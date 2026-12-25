@@ -2,12 +2,14 @@ extends SceneTree
 # Checks and tries scenarios without the game. It needs the free Godot 4.7 program and nothing else:
 #   godot --headless --no-header --script scenario_box/box.gd -- check <pack folder> [--json]
 #   godot --headless --no-header --script scenario_box/box.gd -- dry <pack folder> [name of a dry run] [--json]
+#   godot --headless --no-header --script scenario_box/box.gd -- through <pack folder> [scenario] [--json]
 #   godot --headless --no-header --script scenario_box/box.gd -- map <pack folder> [scenario] [--json]
 #   godot --headless --no-header --script scenario_box/box.gd -- script <pack folder> [scenario [event]]
 #   godot --headless --no-header --script scenario_box/box.gd -- read <pack folder> <scenario> <text file> [--json]
 #   godot --headless --no-header --script scenario_box/box.gd -- rename <pack folder> <scenario> <part.name> <new name>
 #   godot --headless --no-header --script scenario_box/box.gd -- pack <pack folder> <folder for the .zip>
 #   godot --headless --no-header --script scenario_box/box.gd -- translate <pack folder> <language> [file to write]
+# "through" plays each scenario to its end by itself, the straight way from goal to goal, and names what never ran.
 # "rename" changes files: the scenario and the dry runs that name this one. "translate" makes text/<language>.json or
 # brings it up to date, and keeps what is translated already. It works for the folder of The Scenario Box itself, too.
 # "pack" writes a .zip and the text for its page. Nothing else writes.
@@ -21,8 +23,8 @@ func _init() -> void:
 func _run(args: PackedStringArray) -> int:
 	var as_json := args.has("--json")
 	var plain := Array(args).filter(func(a): return not a.begins_with("--"))
-	if plain.size() < 2 or not plain[0] in ["check", "dry", "map", "script", "read", "rename", "pack", "translate"]:
-		printerr("Use it like this:\n  check <pack folder> [--json]\n  dry <pack folder> [name] [--json]\n  map <pack folder> [scenario] [--json]\n"
+	if plain.size() < 2 or not plain[0] in ["check", "dry", "through", "map", "script", "read", "rename", "pack", "translate"]:
+		printerr("Use it like this:\n  check <pack folder> [--json]\n  dry <pack folder> [name] [--json]\n  through <pack folder> [scenario] [--json]\n  map <pack folder> [scenario] [--json]\n"
 			+ "  script <pack folder> [scenario [event]]\n  read <pack folder> <scenario> <text file> [--json]\n  rename <pack folder> <scenario> <part.name> <new name>\n"
 			+ "  pack <pack folder> <folder for the .zip>\n  translate <pack folder> <language> [file]")
 		return 2
@@ -67,7 +69,48 @@ func _run(args: PackedStringArray) -> int:
 		else:
 			print(checker.as_text() + "Mend the errors first, then try it.")
 		return 1
+	if plain[0] == "through":
+		return _through(home, reader, plain[2] if plain.size() > 2 else "", as_json)
 	return _dry(home, reader, plain[2] if plain.size() > 2 else "", as_json)
+
+
+# Each scenario to its end, by itself. A mistake is one that comes to no good end this way.
+func _through(home: String, reader, only: String, as_json: bool) -> int:
+	if only != "" and not reader.scenarios.has(only):
+		printerr("There is no scenario called \"%s\" in this pack." % only)
+		return 2
+	var all := {}
+	var bad := 0
+	for n in reader.scenarios:
+		if only != "" and n != only:
+			continue
+		var plan := {"scenario": n, "then": [], "answers": {}}
+		var dry = load(home + "/story/dry_run.gd").new()
+		load(home + "/story/play_through.gd").answer_all(reader.scenarios[n], plan)
+		dry.begin(load(home + "/story/engine.gd").new(), reader.for_play(n, "", dry.before(plan)), plan, reader.words_list, reader.words)
+		var by_itself = load(home + "/story/play_through.gd").new()
+		by_itself.setup(dry)
+		while dry.is_running():
+			dry.step()
+			by_itself.go_on(plan)
+		var report: Dictionary = dry.finish()
+		report["plan"] = plan
+		all[n] = report
+		bad += int(report.result != "won")
+		if as_json:
+			continue
+		if only != "":
+			for line in report.told:
+				print("%3d:%04.1f  %s" % [int(line.t) / 60, fmod(line.t, 60), line.text])
+		print("%-6s%s: %s after %d:%02d" % ["OK" if report.result == "won" else "STUCK", n, report.ending if report.ended else "no end", int(report.seconds) / 60, int(report.seconds) % 60])
+		for goal in report.goals:
+			if report.goals[goal] != "done" and report.result != "won":
+				print("      goal %s: %s" % [goal, report.goals[goal]])
+		if not report.never_ran.is_empty():
+			print("      never ran: " + ", ".join(report.never_ran))
+	if as_json:
+		print(JSON.stringify(all, "  "))
+	return 1 if bad > 0 else 0
 
 
 # What is on the map of each scenario, in words, for those who can't look at it: AI assistants, for example.

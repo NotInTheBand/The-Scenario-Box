@@ -1,0 +1,461 @@
+extends RefCounted
+## The missions of the open pack as a campaign: their order, where each ending leads, what is remembered, and who stays dead.
+##
+## It lies in a file of its own (`campaigns/<name>.json`), not in the scenario that is open. So every change here is written at
+## once and has an undo of its own.
+
+const MOST_STEPS := 40
+
+var window: CanvasLayer
+var files: RefCounted:
+	get: return window.files
+var mission: RefCounted:
+	get: return window.mission
+var parts: RefCounted:
+	get: return window.parts
+
+var data := {}                     # the campaign as its file has it, {} if there is none
+var called := ""                   # the name of its file
+var _steps := []                   # [[file name, campaign], ...] before each change
+var _of := ""                      # the pack they belong to
+
+
+func say(key: String, values := {}) -> String:
+	return window.look.say("map.campaign." + key, values)
+
+
+## The pack was opened or written: look what it has.
+func look_again() -> void:
+	_checked = null
+	data = {}
+	called = ""
+	if files.folder != _of:
+		_of = files.folder
+		_steps = []
+	var from: RefCounted = files.pack_reader()
+	for n in from.campaigns if from != null and files.is_mine() else {}:
+		var one: Variant = from.campaigns[n]
+		if one is Dictionary and one.get("missions") is Dictionary and (data.is_empty() or from._uses(one, files.name)):
+			data = one.duplicate(true)
+			called = n
+	mission.remembered = remembered()
+
+
+func is_there() -> bool:
+	return not data.is_empty()
+
+
+func missions() -> Dictionary:
+	return _table(data.get("missions"))
+
+
+func remembered() -> Dictionary:
+	return _table(data.get("remember"))
+
+
+func carried() -> Array:
+	var some: Variant = _table(data.get("carry")).get("people")
+	return some.filter(func(p: Variant) -> bool: return p is String) if some is Array else []
+
+
+static func _table(value: Variant) -> Dictionary:
+	return value if value is Dictionary else {}
+
+
+## The mission of the campaign that is open in the editor, or "".
+func open_one() -> String:
+	for m in missions():
+		if scenario_of(m) == files.name:
+			return m
+	return ""
+
+
+func scenario_of(m: String) -> String:
+	return str(_table(missions().get(m)).get("scenario", ""))
+
+
+func _scenario(m: String) -> Dictionary:
+	if scenario_of(m) == files.name and window.desk.edits != null:
+		return window.desk.edits.scenario
+	return _table(files.pack_reader().scenarios.get(scenario_of(m)) if files.pack_reader() != null else null)
+
+
+func title_of(m: String) -> String:
+	var title: String = files.words(_scenario(m).get("title", ""))
+	return window.look.plain(title, 60) if title != "" else mission.readable(m)
+
+
+func in_order() -> Array:
+	return files.in_order(data) if is_there() else []
+
+
+## Does any way lead there?
+func is_reached(m: String) -> bool:
+	return m == str(data.get("start", "")) or missions().keys().any(func(other: String) -> bool: return other != m and ways(other).any(func(way: Dictionary) -> bool: return str(way.get("to", "")) == m))
+
+
+func ways(m: String) -> Array:
+	var all: Variant = _table(missions().get(m)).get("next")
+	return all.filter(func(way: Variant) -> bool: return way is Dictionary) if all is Array else []
+
+
+## The endings of a mission beside won and lost: [[name, title], ...].
+func endings_of(m: String) -> Array:
+	var all := _table(_scenario(m).get("endings"))
+	return all.keys().filter(func(n: Variant) -> bool: return not n in ["won", "lost"]).map(func(n: Variant) -> Array: return [str(n), window.look.plain(files.words(_table(all[n]).get("title", mission.readable(str(n)))), 40)])
+
+
+## The scenarios of the pack that belong to no mission.
+func left_over() -> Array:
+	var from: RefCounted = files.pack_reader()
+	var used: Array = missions().keys().map(scenario_of)
+	return from.scenarios.keys().filter(func(n: String) -> bool: return not n in used) if from != null and files.is_mine() else []
+
+
+## What the checker says about the whole pack: {file: [mistakes]}. The open mission counts as it lies in its file.
+func mistakes() -> Dictionary:
+	if _checked == null:
+		_checked = {}
+		var from: RefCounted = files.reader(files.folder) if files.is_mine() else null
+		if from != null:
+			var checker: RefCounted = files.load_part.call("format/checker.gd").new()
+			checker.setup(from, files.load_part)
+			checker.check()
+			for f in from.found:
+				if f.level == "error":
+					if not _checked.has(f.file):
+						_checked[f.file] = []
+					_checked[f.file].append(f.text)
+	return _checked
+
+var _checked: Variant = null
+
+
+# --- Changing ------------------------------------------------------------------------------------
+
+func can_undo() -> bool:
+	return not _steps.is_empty()
+
+
+func undo() -> void:
+	if _steps.is_empty():
+		return
+	var last: Array = _steps.pop_back()
+	if _write(last[0], last[1]):
+		_changed()
+	else:
+		_steps.append(last)
+
+
+## Writes the campaign as `change` leaves it. False, with a message, if the disk says no.
+func change(how: Callable) -> bool:
+	var now := data.duplicate(true)
+	how.call(now)
+	if parts.same(now, data):
+		return true
+	var before := [called, data]
+	if not _write(called if called != "" else _free("campaign", func(n: String) -> bool: return FileAccess.file_exists(files.folder.path_join("campaigns/%s.json" % n))), now):
+		return false
+	if not before[1].is_empty():
+		_steps.append(before)
+		if _steps.size() > MOST_STEPS:
+			_steps.pop_front()
+	_changed()
+	return true
+
+
+func _write(file: String, now: Dictionary) -> bool:
+	if files.save_campaign(file, now):
+		data = now
+		called = file
+		return true
+	window.toast(window.look.say("map.saved.failed"))
+	return false
+
+
+func _changed() -> void:
+	look_again()
+	window.refresh_all()
+
+
+func set_title(text: String) -> void:
+	change(func(now: Dictionary) -> void: now["title"] = text if text.strip_edges() != "" else say("usual_title"))
+
+
+func set_about(text: String) -> void:
+	change(func(now: Dictionary) -> void:
+		now["about"] = text
+		if text.strip_edges() == "":
+			now.erase("about"))
+
+
+## The open mission becomes the first one of a new campaign.
+func begin() -> bool:
+	if is_there() or files.name == "":
+		return is_there()
+	var title: String = files.words(window.desk.edits.scenario.get("title", ""))
+	return change(func(now: Dictionary) -> void:
+		now.merge({"format": 1, "title": title if title != "" else say("usual_title"), "start": files.name, "missions": {files.name: {"scenario": files.name, "next": _usual_ways("end")}}}))
+
+
+static func _usual_ways(to: String) -> Array:
+	return [{"ended": "won", "to": to}, {"ended": "lost", "to": "retry"}]
+
+
+## A new mission after the open one, or after the last one if that isn't part of it. It has the same sides, players and unit types,
+## and the land if it is wanted. Gives the name of its scenario, or "" with a message.
+func add(title: String, same_map: bool) -> String:
+	if not begin():
+		return ""
+	var from: Dictionary = window.desk.edits.scenario
+	var made := {"format": 1, "version": "0.1", "title": title, "map": _table(from.get("map")).duplicate(true) if same_map else {"code": ""}}
+	for part in ["sides", "seats", "unit_types"]:
+		if from.get(part) is Dictionary and not from[part].is_empty():
+			made[part] = from[part].duplicate(true)
+	for part in ["places", "groups", "goals", "events"]:
+		made[part] = {}
+	var n: String = files.add_scenario(title, made)
+	if n == "":
+		window.toast(window.look.say("map.saved.failed"))
+		return ""
+	return n if put_in(n) else ""
+
+
+## This scenario of the pack becomes the mission after the open one. Where that led goes on from the new one.
+func put_in(n: String) -> bool:
+	return change(func(now: Dictionary) -> void:
+		var before: String = open_one()
+		if before == "" or before == n:
+			before = _last()
+		var m := n
+		var to := "end"
+		for way in _ways_in(now, before):
+			if str(way.get("ended", "")) == "won" and not way.has("if"):
+				to = str(way.get("to", "end"))
+				way["to"] = m
+		now.missions[m] = {"scenario": n, "next": _usual_ways(to if to != "retry" else "end")})
+
+
+# The last one that a win leads to, beginning at the first.
+func _last() -> String:
+	var at := str(data.get("start", ""))
+	for i in missions().size():
+		var to := _after(at)
+		if not missions().has(to):
+			break
+		at = to
+	return at
+
+
+func _after(m: String) -> String:
+	for way in ways(m):
+		if str(way.get("ended", "")) == "won" and not way.has("if"):
+			return str(way.get("to", ""))
+	return ""
+
+
+static func _ways_in(now: Dictionary, m: String) -> Array:
+	var next: Variant = _table(_table(now.get("missions")).get(m)).get("next")
+	return next.filter(func(way: Variant) -> bool: return way is Dictionary) if next is Array else []
+
+
+## Out of the campaign. The scenario stays in the pack, and whatever led here leads to where a win here led.
+func take_out(m: String) -> void:
+	var to := _after(m)
+	if to in ["", m, "retry"]:
+		to = "end"
+	change(func(now: Dictionary) -> void:
+		now.missions.erase(m)
+		if now.missions.is_empty():
+			return
+		for other in now.missions:
+			for way in _ways_in(now, other):
+				if str(way.get("to", "")) == m:
+					way["to"] = to if to != other else "end"
+		if str(now.get("start", "")) == m:
+			now["start"] = to if now.missions.has(to) else now.missions.keys()[0])
+
+
+func set_start(m: String) -> void:
+	change(func(now: Dictionary) -> void: now["start"] = m)
+
+
+## One of the ways out of a mission. `i` is its place in the list, and null takes it away.
+func set_way(m: String, i: int, way: Variant) -> void:
+	change(func(now: Dictionary) -> void:
+		var next: Array = _ways_in(now, m)
+		if way == null:
+			next.remove_at(i)
+		else:
+			next[i] = way
+		now.missions[m]["next"] = next)
+
+
+## A way with a condition comes before the one that always holds, or it would never be asked.
+func add_way(m: String, way: Dictionary) -> void:
+	change(func(now: Dictionary) -> void:
+		var next: Array = _ways_in(now, m)
+		var at := 0
+		while at < next.size() and (str(next[at].get("ended", "")) != str(way.ended) or next[at].has("if")):
+			at += 1
+		next.insert(at, way)
+		now.missions[m]["next"] = next)
+
+
+# --- Trying one with what came before ------------------------------------------------------------
+
+## What the open mission begins with when it is tried: {remember, gone}, with "gone" as a list of people. Only what differs from the start.
+func begins_with() -> Dictionary:
+	return _begins.get(_key(files.name), {"remember": {}, "gone": []})
+
+var _begins := {}                  # "<folder>/<scenario>" -> what the maker has set, or the mission before has left. As long as the window is there
+
+
+func _key(scenario: String) -> String:
+	return files.folder.path_join(scenario)
+
+
+func set_begins(value: String, now: Variant) -> void:
+	var all: Dictionary = begins_with().duplicate(true)
+	all.remember[value] = now
+	_begins[_key(files.name)] = all
+	window.refresh_all()
+
+
+func set_gone(person: String, on: bool) -> void:
+	var all: Dictionary = begins_with().duplicate(true)
+	all.gone.erase(person)
+	if on:
+		all.gone.append(person)
+	_begins[_key(files.name)] = all
+	window.refresh_all()
+
+
+## For a battle, as the campaign brings it: {} for a mission that is in none.
+func for_battle() -> Dictionary:
+	if open_one() == "":
+		return {}
+	var with := _still_there()
+	var gone := {}
+	for p in with.gone:
+		gone[p] = data.carry.get("if_dead", "gone")
+	return {"campaign": called, "mission": open_one(), "remember": with.remember, "gone": gone}
+
+
+## And for a dry run.
+func for_dry_run() -> Dictionary:
+	var with := _still_there() if open_one() != "" else {}
+	for key in with.keys():
+		if with[key].is_empty():
+			with.erase(key)
+	return with
+
+
+# Without what the campaign has forgotten by now, or remembers as something else.
+func _still_there() -> Dictionary:
+	var with: Dictionary = begins_with().duplicate(true)
+	var known := remembered()
+	for v in with.remember.keys():
+		var now: Variant = with.remember[v]
+		var fits := false
+		match str(_table(known.get(v)).get("type", "")):
+			"switch": fits = now is bool
+			"number": fits = now is int or now is float
+			"word": fits = known[v].get("of") is Array and now in known[v].of
+		if not fits:
+			with.remember.erase(v)
+	with.gone = with.gone.filter(func(p: String) -> bool: return p in carried())
+	return with
+
+
+## Where this end of the open mission leads: {scenario, title, remember, gone}, or {} for nowhere else. `report` is the story engine's.
+func next_after(report: Dictionary) -> Dictionary:
+	if open_one() == "" or str(report.get("ending", "")) == "":
+		return {}
+	var campaign: RefCounted = files.load_part.call("format/campaign.gd").new()
+	var step: Dictionary = campaign.leads({"scenario": files.name, "campaign": called, "mission": open_one(), "gone": for_battle().gone}, files.pack_reader(), str(report.ending),
+		str(report.get("result", "")) == "won", report.get("remember", {}), report.get("people", {}))
+	if not missions().has(step.get("to")) or step.to == open_one():
+		return {}
+	return {"scenario": scenario_of(step.to), "title": title_of(step.to), "remember": report.get("remember", {}), "gone": step.get("gone", {}).keys()}
+
+
+## Opens the next mission with what this one has left, and tries it: `how` is called once it stands.
+func go_on(next: Dictionary, how: Callable) -> void:
+	window.open_other(next.scenario, func() -> void:
+		_begins[_key(next.scenario)] = {"remember": next.remember.duplicate(true), "gone": next.gone.duplicate()}
+		window.when_ready(how))
+
+
+# --- What goes along -----------------------------------------------------------------------------
+
+## A switch, number or word of the open mission is remembered from now on. All missions know it then, so it leaves this one's own.
+func remember(value: String) -> void:
+	var about: Variant = mission.all_of("values").get(value)
+	if not about is Dictionary or remembered().has(value):
+		return
+	# What a player picks in a role is asked anew in each mission.
+	if mission.choices().any(func(one: Dictionary) -> bool: return str(one.get("value", "")) == value):
+		window.toast(say("not_a_choice"))
+		return
+	var kept: Dictionary = about.duplicate(true)
+	for field in kept.keys():
+		if not field in ["type", "start", "least", "most", "of"]:
+			kept.erase(field)
+	if change(func(now: Dictionary) -> void: now["remember"] = _table(now.get("remember")).merged({value: kept})):
+		mission.edits.set_part(["values", value], null)
+		window.desk.choose([])
+		window.save()
+
+
+func add_value(text: String, about: Dictionary) -> void:
+	var n := _free(mission.as_name(text, "value"), func(name: String) -> bool: return remembered().has(name) or mission.all_of("values").has(name))
+	change(func(now: Dictionary) -> void: now["remember"] = _table(now.get("remember")).merged({n: about}))
+
+
+func set_value(value: String, about: Variant) -> void:
+	change(func(now: Dictionary) -> void:
+		var all := _table(now.get("remember"))
+		if about == null:
+			all.erase(value)
+			# No way may ask for something that nobody remembers.
+			for m in now.missions.keys().filter(func(one: Variant) -> bool: return now.missions[one] is Dictionary):
+				now.missions[m]["next"] = _ways_in(now, m).filter(func(way: Dictionary) -> bool: return str(_table(way.get("if")).get("value", "")) != value)
+		else:
+			all[value] = about
+		now["remember"] = all
+		if all.is_empty():
+			now.erase("remember"))
+
+
+static func _free(wanted: String, taken: Callable) -> String:
+	var out := wanted
+	var i := 2
+	while taken.call(out):
+		out = "%s_%d" % [wanted, i]
+		i += 1
+	return out
+
+
+## Whoever is in this list and dies doesn't come back in the missions after. For that the whole pack has to know them.
+func carry(person: String, on: bool) -> void:
+	if on and not files.people().has(person):
+		var about: Variant = mission.entry("people." + person)
+		if not about is Dictionary or not files.share_person(person, about):
+			window.toast(window.look.say("map.saved.failed"))
+			return
+	change(func(now: Dictionary) -> void:
+		var some := carried().filter(func(p: String) -> bool: return p != person)
+		if on:
+			some.append(person)
+		var all := _table(now.get("carry"))
+		all["people"] = some
+		if not all.has("if_dead"):
+			all["if_dead"] = "gone"
+		now["carry"] = all
+		if some.is_empty():
+			now.erase("carry"))
+
+
+func set_if_dead(how: String) -> void:
+	change(func(now: Dictionary) -> void: now["carry"] = _table(now.get("carry")).merged({"if_dead": how}, true))

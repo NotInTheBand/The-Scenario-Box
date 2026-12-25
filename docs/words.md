@@ -1693,7 +1693,7 @@ The `do` of a goal.
 | `destroy` | Nobody of the group is left who can fight. Of a side or a list: of all their groups that have come, and none of them can still be sent. | `group`, `count`? |
 | `survive` | This much time passes with someone of its side alive. | `for` |
 | `keep_alive` | Done when the battle ends and they are alive. Fails when they die. | `person`?, `group`? |
-| `story` | Only `finish` and `fail` decide. |  |
+| `story` | Only `finish` and `fail` decide. | `unless_failed`? |
 
 ## Orders
 

@@ -2,6 +2,8 @@ extends RefCounted
 ## One blank of a sentence: the coloured chip, and the small list that opens when somebody clicks it. Sentences, nodes
 ## and the details on the right all use it, so a blank is filled in the same way everywhere.
 
+const NARROW := 330.0
+const WIDE := 560.0
 const COLOURS := {
 	"own": [Color(0.16, 0.27, 0.42), Color(0.45, 0.62, 0.9, 0.7), Color(0.8, 0.88, 1.0)],
 	"enemy": [Color(0.36, 0.16, 0.14), Color(0.86, 0.42, 0.37, 0.7), Color(1.0, 0.82, 0.78)],
@@ -11,8 +13,10 @@ const COLOURS := {
 const EMPTY := Color(0.95, 0.5, 0.44)
 const ON_MAP := ["place", "path", "group", "groups", "group_or_side", "who", "person"]
 const NUMBERS := ["countdown", "show", "hide", "ran_out", "add"]      # words that take only values which are numbers
-const CAN_BE_NEW := {"value": "values", "talk": "talks", "goal": "goals"}
+const CAN_BE_NEW := {"value": "values", "talk": "talks", "goal": "goals", "ending": "endings"}
 const MOST := 60
+const TOWN := "an area on this town"
+const NEW := "make a new one"      # stands for the row that makes what was written
 
 var window: CanvasLayer
 var look: RefCounted:
@@ -109,16 +113,20 @@ func ask(near: Rect2, kind: String, value: Variant, done: Callable, can_go := fa
 	var single: String = {"groups": "group", "persons": "person", "places": "place"}.get(kind, kind)
 	_all = more.duplicate()
 	_all.append_array(mission.options(single))
+	# A town is a place for everybody but the file. Its area is made when it's needed.
+	if single == "place":
+		for id in window.desk.towns_without_area(window.view.to_map(window.view.size * 0.5)):
+			_all.append([{TOWN: id}, mission.read(window.desk.entry(id).name), say("blank.town")])
 	if single == "value" and (field == "set" or field in NUMBERS):       # it is a word, and only the player picks it
 		_all = _all.filter(func(one: Array) -> bool: return not (one[0] is String and one[0] == "difficulty"))
 	if single == "value" and field in NUMBERS:
 		_all = _all.filter(func(one: Array) -> bool:
-			var about: Variant = mission.entry("values." + str(one[0]))
+			var about: Variant = mission.value_of(str(one[0]))
 			return not about is Dictionary or str(about.get("type")) == "number")
 	var writes: bool = single in ["time", "number", "percent", "text", "anything", "sum", "name"]
 	if can_go and (value != null or writes):
 		_all.append([null, say("blank.leave_out"), ""])
-	_open(near, say("list.search") if not writes else say("blank.write_" + ("time" if single == "time" else ("text" if single in ["text", "name"] else "number"))))
+	_open(near, say("blank.write_talk") if single == "talk" else say("list.search") if not writes else say("blank.write_" + ("time" if single == "time" else ("text" if single in ["text", "name"] else "number"))))
 	if CAN_BE_NEW.has(single):
 		_foot(say("new." + CAN_BE_NEW[single]), func() -> void: _make_new(single))
 	if single in ON_MAP and window.mode != "loading":
@@ -150,6 +158,13 @@ func choose_from(near: Rect2, all: Array, hint: String, done: Callable) -> void:
 	_all = all
 	_done = done
 	_open(near, hint)
+	# As wide as its longest row, within reason.
+	var font: Font = _find.get_theme_font("font")
+	var wide := NARROW
+	for one in all.slice(0, 200):
+		var small: String = str(one[2]).left(26) if one.size() > 2 else ""
+		wide = maxf(wide, font.get_string_size(str(one[1]).left(80) + "   " + small, HORIZONTAL_ALIGNMENT_LEFT, -1, look.px(14)).x + 60.0)
+	_over.get_child(0).custom_minimum_size.x = minf(wide, WIDE)
 	_fill()
 
 
@@ -163,7 +178,7 @@ func _open(near: Rect2, hint: String) -> void:
 			close())
 	window._root.add_child(_over)
 	var pane: PanelContainer = parts.sheet("all")
-	pane.custom_minimum_size.x = 330
+	pane.custom_minimum_size.x = NARROW
 	_over.add_child(pane)
 	var all: VBoxContainer = look.column(6)
 	pane.add_child(parts.padded(all, 10, 10))
@@ -226,6 +241,14 @@ func _fill() -> void:
 	if _writes():
 		found = _all.duplicate()
 	_shown = found.slice(0, MOST)
+	# What was written can become something new, also when nobody looks for the button.
+	if wanted != "" and CAN_BE_NEW.has(_kind) and not found.any(func(one: Array) -> bool: return str(one[1]).to_lower() == wanted):
+		var text := _find.text.strip_edges()
+		if _kind == "ending":
+			for how in ["won", "lost"]:
+				_shown.append([{NEW: how}, say("blank.new_ending_" + how, {"text": text}), ""])
+		else:
+			_shown.append([{NEW: ""}, say("blank.new_" + _kind, {"text": text}), ""])
 	_at = clampi(_at, 0, maxi(_shown.size() - 1, 0))
 	var under := ""
 	var chosen: Control = null
@@ -271,7 +294,7 @@ func _row(one: Array, i: int) -> Button:
 	made.custom_minimum_size.y = 44 if long else 29
 	made.add_theme_stylebox_override("normal", look.box(Color(1, 1, 1, 0.09) if i == _at else Color.TRANSPARENT, 8, 2))
 	var ticked: bool = _many != null and one[0] in _many
-	var name: Label = look.label(("✓ " if ticked else "") + look.plain(one[1], 60), 14, look.INK if one[0] != null else look.SOFT, 560)
+	var name: Label = look.label(("✓ " if ticked else "") + look.plain(one[1], 80), 14, look.INK if one[0] != null else look.SOFT, 560)
 	name.set_anchors_preset(Control.PRESET_FULL_RECT)
 	name.offset_left = 9
 	name.offset_right = -9
@@ -346,6 +369,18 @@ func _take() -> void:
 		one = [value]
 	if one == null:
 		return
+	if one[0] is Dictionary and one[0].has(NEW):
+		_make_new(_kind, true, one[0][NEW])
+		return
+	if one[0] is Dictionary and one[0].has(TOWN):
+		var made: String = window.desk.area_on_town(one[0][TOWN])
+		if made == "":
+			window.toast(window.desk.edits.why)
+			return
+		if _many != null:
+			_all.erase(one)
+			_all.append([mission.name_of(made), mission.title(made), ""])
+		one = [mission.name_of(made)]
 	# A name for several groups stands alone, in place of a list of single ones.
 	if _many != null and not (one.size() > 4 and one[4] == "whole"):
 		if one[0] in _many:
@@ -358,14 +393,18 @@ func _take() -> void:
 	then.call(one[0])
 
 
-func _make_new(kind: String) -> void:
+func _make_new(kind: String, at_once := false, how := "") -> void:
 	var then := _done
-	var called := _find.text
+	var called := _find.text.strip_edges()
 	close()
+	if kind == "talk" and at_once:
+		_begin_talk(called, then)
+		return
 	if kind == "talk":
 		_new_talk(called, then)
 		return
-	var made: Dictionary = {"value": {"type": "number", "start": 0} if _field in NUMBERS else {"type": "switch", "start": false}, "talk": {"kind": "story", "lines": []}, "goal": {"do": "story", "text": called if called != "" else say("new.goal_name")}}[kind]
+	var made: Dictionary = {"value": {"type": "number", "start": 0} if _field in NUMBERS else {"type": "switch", "start": false}, "talk": {"kind": "story", "lines": []}, "goal": {"do": "story", "text": called if called != "" else say("new.goal_name")},
+		"ending": {"result": how if how != "" else "won", "title": called if called != "" else say("new.ending_name")}}[kind]
 	var id: String = mission.add(CAN_BE_NEW[kind], made, called if called != "" else say("one." + kind))
 	if id == "":
 		window.toast(window.desk.edits.why)
@@ -375,13 +414,45 @@ func _make_new(kind: String) -> void:
 
 # A talk begins with what is said, and the first words are its name. The other lines are written under Talks.
 func _new_talk(begun: String, then: Callable) -> void:
-	window.ask_for_text(say("talk.first_line"), begun, say("ok"), func(text: String) -> void:
-		var people: Array = mission.options("person")
-		var id: String = mission.add("talks", {"kind": "story", "lines": [{"who": people[0][0] if not people.is_empty() else null, "say": text}]}, " ".join(text.split(" ", false).slice(0, 4)))
-		if id == "":
-			window.toast(window.desk.edits.why)
-		else:
-			then.call(mission.name_of(id)))
+	window.ask_for_text(say("talk.first_line"), begun, say("ok"), _begin_talk.bind(then))
+
+
+func _begin_talk(text: String, then: Callable) -> void:
+	var out := [""]              # a function inside gets only copies of the plain variables outside
+	var speaker: Variant = _likely_speaker()
+	mission._as_one(say("do.add", {"what": say("one.talk")}), func() -> void:
+		# Without anybody in the mission somebody far away speaks, so that a first talk needs nothing else.
+		var who: Variant = speaker
+		if who == null:
+			who = mission.far_away(window.desk.side)
+		out[0] = mission.add("talks", {"kind": "story", "lines": [{"who": who, "say": text}]}, " ".join(text.split(" ", false).slice(0, 4))))
+	if out[0] == "":
+		window.toast(window.desk.edits.why)
+		return
+	then.call(mission.name_of(out[0]))
+	if speaker == null:
+		window.toast(say("talk.far_away_speaks"))
+
+
+## Who speaks in the open trigger: somebody it names, or somebody of a group it is about. Otherwise the first there is, and null
+## if there is nobody.
+func _likely_speaker() -> Variant:
+	var people: Array = mission.options("person").filter(func(one: Array) -> bool: return one[0] is String and not one[0].begins_with("$"))
+	var open: Variant = mission.entry(window.desk.chosen[0]) if window.desk.chosen.size() == 1 else null
+	if open is Dictionary and window.desk.chosen[0].begins_with("events."):
+		var about := JSON.stringify(open.get("when"))
+		# An area that goes along with a group is about that group.
+		for id in mission.ids("areas"):
+			if about.contains('"%s"' % mission.name_of(id)):
+				about += JSON.stringify(mission.entry(id))
+		for one in people:
+			if about.contains('"%s"' % one[0]):
+				return one[0]
+		for one in people:
+			var group: String = mission.group_with(one[0])
+			if group != "" and about.contains('"%s"' % mission.name_of(group)):
+				return one[0]
+	return people[0][0] if not people.is_empty() else null
 
 
 # --- Writing -------------------------------------------------------------------------------------

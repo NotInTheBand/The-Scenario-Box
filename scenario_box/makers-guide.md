@@ -104,9 +104,13 @@ Fewer than you think. One squad and a machine gun against six men in a village i
 
 Ctrl+C and Ctrl+V put a second one of what is chosen where the mouse is, on the map and in 3D. It works from one mission to another, too, also with triggers, talks and goals. What they need comes along.
 
+With nothing chosen, a click with the right mouse button on empty ground asks what should stand there: soldiers of a side, an area, or a goal with its area. An area on a town is called after it.
+
 Choose groups that triggers or the AI lead, and click with the right mouse button: on an area, on a route or on empty ground. They go there when the mission begins. What the AI led follows your triggers from then on.
 
 Hold Shift with the right mouse button to add the next place, and the next. The map numbers them. A trigger named after the group keeps the way, so open that one to change an order or put a talk in between.
+
+For guards who walk round and round, hold Shift and click their first place once more. The same is on the right, under First order.
 
 ### Coming later
 
@@ -114,12 +118,12 @@ Set At the start to Comes later, and the group isn't there until a trigger sends
 
 ### Riding, and one name for several groups
 
-A group can start inside a vehicle of another group: choose the vehicle's group under Starts in. Choose several groups, with Shift or by pulling a frame around them, to change who leads them, how many men they have and their first order all at once. If triggers often speak of the same groups, choose them together and press Give them one name. Triggers can then ask about all of them at once.
+A group can start inside a vehicle of another group: choose the men, click the vehicle with the right mouse button, and take Start in. The same is on the right, behind More about it. Choose several groups, with Shift or by pulling a frame around them, to change who leads them, how many men they have and their first order all at once. If triggers often speak of the same groups, choose them together and press Give them one name. Triggers can then ask about all of them at once.
 
 ## Areas and routes
 <!-- here: areas, routes -->
 
-An area is a circle with a name. Goals, orders and triggers use areas to say where. Click for the middle and pull outwards for the size.
+An area is a circle with a name. Goals, orders and triggers use areas to say where. Click for the middle and pull outwards for the size. The towns of the map need none: they are in every list of places, and choosing one makes its area.
 
 - **30 to 60 metres** suit a farm, a crossroads or a small village.
 - **Below 15 metres** men may never quite stand inside, and your trigger never runs.
@@ -144,7 +148,8 @@ A goal is what the player sees as their task. When all goals that are needed are
 
 The quick way: choose an area, a group or a person on the map and press G. New goal shows all that could be one, so write a few letters of what you want.
 
-- One or two goals at a time are enough. Open the next one when the first is done, with Only after.
+- One or two goals at a time are enough. Open the next one when the first is done: choose the first one and press G, or The next goal.
+- The page of goals shows the way through the mission. Under each goal stand the triggers that have to do with it, and When it is reached adds one.
 - Destroy is hard to finish when one last man hides. A trigger on "has lost half" often makes a better end.
 - Not needed to win makes a bonus. It is for players who want more, so don't tell them how.
 
@@ -157,7 +162,13 @@ A trigger says: when this happens, do that.
 
 The quick way: choose a group, a person or an area on the map, press T, choose what happens to it, then what follows. The trigger opens, and what is still missing is red. Click it and choose from the list.
 
-Many missions need the same things: waves, an ambush, a clock, help that comes. Ready-made has them as one sentence each. Choose the groups on the map, press T, fill in what is missing, and Make it. The triggers it writes are like your own, so open them to see how it is done.
+To free one prisoner, click the map with the right mouse button and choose the soldiers of the player's side, then One person with a name. Press T on them and choose Free somebody. The goals come with it.
+
+For a raid, click an area, press G and choose that players have to blow it up. A button lets them set the charge, and it counts down while they run. G on an enemy group makes an extra goal of staying unseen, and G on a group of the players one of losing nobody. Both count as done at the end if nothing went wrong.
+
+To free a whole group, place them for the player's side and let Triggers lead them. Then press T on them, choose a certain group comes near, and give them to the players. G on them makes the goal to bring them home.
+
+Many missions need the same things: waves, an ambush, a clock, help that comes. Ready-made has them as one sentence each. Choose the groups on the map, press T, fill in what is missing, and Make it. The triggers it writes are like your own, so open them to see how it is done. Waves can grow later: place another group, choose Waves again, and it comes after the last one.
 
 You can look at a trigger as sentences, as nodes or as script. All three show the same trigger. Begin with sentences.
 
@@ -178,10 +189,12 @@ You can look at a trigger as sentences, as nodes or as script. All three show th
 4. When the guards notice somebody, the reserve comes.
 5. When the men to be saved are gone, the mission is lost, and it says why.
 
+When there are many, choose several with Ctrl or Shift and give them one folder. If three trucks do the same, write the triggers for one, choose them and press The same for others.
+
 ## Talks
 <!-- here: talks -->
 
-A talk is a few lines between people. By itself it does nothing. A trigger starts it with the step "somebody speaks".
+A talk is a few lines between people. By itself it does nothing. A trigger starts it with the step "somebody speaks". Type what is said right there and press Enter, and the talk is made. Its other lines, a question and the answers can be written on the right while that step is chosen.
 
 - Two lines are better than five. People are fighting while they read.
 - Say what the player can't see: "More of them behind the village!"
@@ -254,6 +267,19 @@ Players pick the difficulty before the battle. Normal is what you built. What ea
 - A group can be there on some levels only. That is on the right when you choose it, and it is often better than higher numbers.
 - Play it: Hard starts the mission on that level.
 
+## Several missions in a row
+<!-- here: campaign -->
+
+A campaign begins with the mission that is open. Add the next mission makes a second one, on the same map or on another, for the same players. Under Campaign you see all of them, and Open takes you from one to the other.
+
+- Each ending leads somewhere: to another mission, to the same one again, or to the end. Another way makes it depend on an ending of your own or on what is remembered.
+- What is remembered goes from mission to mission. One mission sets "Bridge stands" with a trigger, and a later one asks it, like any switch of its own.
+- Who stays dead has the people whose death counts. Whoever is ticked there and falls isn't in the missions after it.
+
+To try it, play the first mission with Play it or in the dry run. When it ends, you can go on with the next one, which knows what happened before. To try a later mission alone, open it and choose under Try it as if what is remembered and who is dead.
+
+What you change on that page is saved at once and has an Undo of its own. Every mission has to be ready to play by itself. The page says which one isn't yet.
+
 ## Unit types of your own
 <!-- here: unit_types -->
 
@@ -264,7 +290,7 @@ Change little. Men who take twice as much feel wrong to a player who knows the g
 ## Playing it
 <!-- here: play -->
 
-Play it, or F5, starts what is open, saved or not. The bar at the top of the battle leads back to the editor, where everything is as you left it. Then you read which triggers never ran. Often that is where the mistake is.
+Play it, or F5, starts what is open, saved or not. The bar at the top of the battle leads back to the editor, where everything is as you left it. Then you read which triggers never ran. Often that is where the mistake is. What happened, above the triggers, shows when the others ran and what they couldn't do.
 
 Play it like somebody who doesn't know it:
 
@@ -279,7 +305,9 @@ Then let somebody else play it and watch without explaining anything. Nothing te
 
 Dry run, or F6, plays only the triggers, on the map and within seconds. Next thing goes on until something happens. Click a group to let it notice somebody, lose men or arrive somewhere. What a player can call for has a button on the right while it can be pressed. The right side tells what each trigger did, and what the others still wait for.
 
-Save as a test keeps what happened. After every change the editor plays it again, and tells you when it comes out differently. Nobody fights in a dry run, so it never says whether the battle can be won.
+Play it through does the players' part for you. It goes from goal to goal the straight way and tells whether the mission can come to a good end, and which triggers never ran. Try it after every larger change. To go another way, pull a group on the map to where the player would take it.
+
+Save as a test keeps what happened. After every change the editor plays it again, and tells you when it comes out differently. Play from here begins the battle at this moment: groups stand where they are now, and whoever fell is gone. Use it to try the end of a long mission without its beginning. Nobody fights in a dry run, so it never says whether the battle can be won.
 
 ## Building with an AI assistant
 <!-- here: assistant -->
@@ -310,7 +338,7 @@ Everything you wrote into notes is in there, too, and others can read it.
 ## When something doesn't work
 <!-- here: problems -->
 
-| It can't be played yet | Press Play it: a button leads to what is missing. Or click the counter at the top. Each line leads to the place. |
+| It can't be played yet | Press Play it: a button leads to what is missing. Or click the counter at the top. Each line leads to the place, and buttons under it mend what is often forgotten. |
 | A trigger never runs | Is its area large enough? Is the group on the field at all? Is it off at first, or does it ask for somebody who is dead by then? |
 | A trigger runs too early | Add Stays true for. If it asks for "not", remember that this is true from the start. |
 | A group does nothing | Look at who leads it. Orders from triggers only reach groups that triggers lead. |

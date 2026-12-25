@@ -21,16 +21,16 @@ func _ready() -> void:
 
 func fill() -> void:
 	# Whoever is writing goes on. News, such as the look of the map or what the check found, waits until they are done.
-	if desk.edits != null and desk.chosen == _filled_for and desk.work == _filled_as and _is_written_in():
+	var same: bool = _filled_for == [desk.chosen, desk.spots] and _filled_as == desk.work
+	if desk.edits != null and same and _is_written_in():
 		return
-	# A new thing gets its name first. The panel is made anew a moment later, and must not take the cursor away then.
-	var before: LineEdit = mission_details.name_field if is_instance_valid(mission_details.name_field) else null
-	var naming: bool = desk.work == "mission" and desk.chosen == _filled_for and before != null and before.is_inside_tree() and before.has_focus() and before.text == str(before.get_meta("was", ""))
-	_filled_for = desk.chosen.duplicate()
+	_filled_for = [desk.chosen.duplicate(), desk.spots.duplicate()]
 	_filled_as = desk.work
-	_fill_now()
-	if naming:
-		focus_name()
+	# The panel is made anew a moment after every change, and must not take the cursor away from somebody who writes in it.
+	if same:
+		parts.fill_around(_all, _fill_now)
+	else:
+		_fill_now()
 
 var _filled_for := []
 var _filled_as := ""

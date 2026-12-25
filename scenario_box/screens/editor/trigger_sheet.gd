@@ -63,7 +63,7 @@ func _ready() -> void:
 		_views[one] = _put_view(window.scripts["trigger_" + one].new())
 	_sheets = _put_view(window.scripts.sheets.new())
 	_pages = {"seats": _put_view(window.scripts.role_sheet.new()), "unit_types": _put_view(window.scripts.unit_sheet.new()),
-		"briefing": _put_view(window.scripts.briefing_sheet.new()), "difficulty": _put_view(window.scripts.difficulty_sheet.new()), "music": _put_view(window.scripts.media.new())}
+		"briefing": _put_view(window.scripts.briefing_sheet.new()), "difficulty": _put_view(window.scripts.difficulty_sheet.new()), "campaign": _put_view(window.scripts.campaign_sheet.new()), "music": _put_view(window.scripts.media.new())}
 	_ready_to_fill = true
 
 
@@ -170,6 +170,8 @@ func _fill_head() -> void:
 		if not desk.layer in mission.ALONE:
 			_head.add_child(parts.button(say("new." + desk.layer), window.begin_entry.bind(desk.layer), "plus"))
 		return
+	if e == null and window.last_try.is_there():
+		_head.add_child(parts.button(say("last.open"), window.last_try.open, "", say("last.open_tip")))
 	if e == null:
 		_head.add_child(parts.button(say("new.triggers"), window.new_entry.bind("triggers"), "plus"))
 		_head.add_child(parts.button(say("ready.open"), window.ready_made.open, "plus", say("ready.open_tip")))
@@ -316,11 +318,30 @@ func _open_empty(spot: String) -> void:
 		await get_tree().process_frame
 		if not is_inside_tree() or not visible or window.blank.is_open():
 			return
+		# Once it is said when, what then happens is next, if that is still open.
+		if spot.begins_with("when") and empty_bits(spot).is_empty() and mission.at_spot(mission.entry(id), "do.0") is Dictionary:
+			spot = "do.0"
 		for bit in empty_bits(spot):
 			var chip: Variant = _find_chip(now(), bit.spot)
 			if chip != null:
 				fill_blank(chip, bit, true)
 				return
+
+
+## What people say in the talk that this step plays, or "". One line for the sentence, more for its tip.
+func first_words(spot: String, most := 1) -> String:
+	var step: Variant = mission.at_spot(mission.entry(id), spot)
+	var talk: Variant = mission.entry("talks." + step.talk) if step is Dictionary and step.get("talk") is String else null
+	if not talk is Dictionary or not talk.get("lines") is Array:
+		return ""
+	var out := []
+	for l in talk.lines.slice(0, most):
+		if l is Dictionary and l.get("say") is String:
+			var who: String = mission.shown("person", l.who) if l.get("who") is String else ""
+			out.append(look.plain(("%s: " % who if who != "" else "") + "“%s”" % mission.read(l.say), 200))
+	if talk.lines.size() > most and not out.is_empty():
+		out[-1] += "  " + say("lines.more", {"count": talk.lines.size() - most})
+	return "\n".join(out)
 
 
 func empty_bits(spot: String) -> Array:
@@ -334,7 +355,12 @@ func empty_bits(spot: String) -> Array:
 
 ## A list of words. `done` gets a new entry with its blanks still empty.
 func ask_word(part: String, near: Rect2, done: Callable) -> void:
-	window.blank.choose_from(near, all_words(part), say("list.find_word"), func(word: Variant) -> void:
+	var all := all_words(part)
+	if part == "steps":
+		# What has to do with this trigger goes first. The rest by name is found by typing it.
+		var named: Array = window.quick.steps_by_name(id)
+		all = named.filter(func(one: Array) -> bool: return one[3] == say("then.close")) + all + named.filter(func(one: Array) -> bool: return one[3] != say("then.close"))
+	window.blank.choose_from(near, all, say("list.find_word"), func(word: Variant) -> void:
 		done.call(fresh(word, part) if word is String else word.duplicate()))
 
 

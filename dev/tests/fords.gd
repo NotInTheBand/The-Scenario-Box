@@ -72,7 +72,13 @@ func _checks() -> void:
 	_ok("one without a river is a warning", tell.call({"a": {"at": [0, 200], "width": 30}}).begins_with("warning: There is no river here"))
 	_ok("and one under a bridge", tell.call({"a": {"at": [-200, 0], "width": 30}}).begins_with("warning: A bridge stands"))
 	_ok("two in one place are too many", tell.call({"a": {"at": [0, 0], "width": 30}, "b": {"at": [5, 0], "width": 30}}).begins_with("note: This ford and"))
+	var crossed: Dictionary = survey.duplicate(true)
+	crossed.country["roads"] = {"way": {"points": [[-200, -200], [-200, 200]]}}
 	_ok("one that is too long is a mistake", tell.call({"a": {"at": [0, 0], "width": 500}}).contains("error"))
+	var standing := func(at: Array) -> bool:
+		return check.check({"map": {"code": "W1-A", "country": {"fords": {"a": {"at": [0, 0], "width": 30}}}}, "groups": {"g": {"at": at, "units": ["rifles"]}}}, crossed).any(func(f: Dictionary) -> bool: return "in the river" in f.text)
+	_ok("a group can't stand in the river", standing.call([100, 3]))
+	_ok("but in a ford, on a bridge and on the bank", not standing.call([2, 3]) and not standing.call([-200, 3]) and not standing.call([100, 14]))
 
 
 func _lakes() -> void:
@@ -97,8 +103,8 @@ func _lakes() -> void:
 	check.setup(data)
 	var survey := {"code": "W1-A", "half": 560.0, "streets": [], "country": {"roads": {"r": {"points": [[-300, 0], [300, 0]]}},
 		"towns": {"t": {"at": [0, 300], "radius": 64, "kind": "town"}}, "starts": {"s": {"at": [-400, 300]}, "s2": {"at": [400, -400]}}}}
-	var tell := func(made: Dictionary, more := {}) -> String:
-		var found: Array = check.check({"map": {"code": "W1-A", "country": {"lakes": made}}.merged(more), "groups": {"g": {"at": [200, 200]}}}, survey)
+	var tell := func(made: Dictionary, more := {}, units := ["rifles"]) -> String:
+		var found: Array = check.check({"map": {"code": "W1-A", "country": {"lakes": made}}.merged(more), "groups": {"g": {"at": [200, 200], "units": units}}}, survey)
 		return " ".join(found.map(func(f): return "%s %s: %s" % [f.level, f.get("id", ""), f.text]))
 	_ok("a lake in the open is fine", tell.call({"a": {"kind": "lake", "points": [[-100, -200]], "width": 100}}) == "")
 	_ok("more water than land is a mistake", "more than half" in tell.call({"a": {"kind": "lake", "points": [[-500, -400], [500, -400]], "width": 300}, "b": {"kind": "marsh", "points": [[-500, 0], [500, 0]], "width": 300}, "c": {"kind": "marsh", "points": [[-500, 400], [500, 400]], "width": 300}}))
@@ -107,6 +113,10 @@ func _lakes() -> void:
 	_ok("in a starting place it is a mistake", tell.call({"a": {"kind": "lake", "points": [[-400, 300]], "width": 100}}).contains("error country.lakes.a"))
 	_ok("a group can't stand in a lake", "stands in the lake" in tell.call({"a": {"kind": "lake", "points": [[200, 200]], "width": 100}}))
 	_ok("but in a marsh", not "stands in" in tell.call({"a": {"kind": "marsh", "points": [[200, 200]], "width": 100}}))
+	var in_marsh := func(units: Array) -> bool: return "don't get through" in tell.call({"a": {"kind": "marsh", "points": [[200, 200]], "width": 100}}, {}, units)
+	_ok("where only men get through", in_marsh.call(["rifles", "tank"]) and in_marsh.call(["truck"]) and not in_marsh.call(["rifles:8", 7, "gunship"]))
+	_ok("what flies may be over a lake", tell.call({"a": {"kind": "lake", "points": [[200, 200]], "width": 100}}, {}, ["gunship"]) == "")
+	_ok("a wall that ends in one, too, is told", "part of it is left out" in tell.call({"a": {"kind": "lake", "points": [[200, -200]], "width": 60}}, {"props": {"w": {"kind": "stone_wall", "points": [[190, -200], [260, -200]]}}}))
 	_ok("a trench can't be dug in one", "in the water" in tell.call({"a": {"kind": "marsh", "points": [[200, -200]], "width": 100}}, {"works": {"w": {"kind": "trench", "points": [[190, -200], [210, -200]]}}}))
 	var relief = data.relief_of({"code": "W1-A", "country": {"lakes": {"a": one}, "hills": {"h": {"kind": "hill", "points": [[0, 0]], "width": 400, "height": 20}}}})
 	_ok("a hill comes down to a lake", relief == null or relief.at(Vector2(20, 0)) == 0.0)

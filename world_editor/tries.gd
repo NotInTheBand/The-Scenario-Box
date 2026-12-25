@@ -433,8 +433,6 @@ func _from_above(edits: RefCounted, eye: Camera3D) -> void:
 	await wait(0.4)
 	ok("and back, still in the same place", not w.flat and w.field_view.visible and eye.projection == Camera3D.PROJECTION_PERSPECTIVE and eye.aim().distance_to(middle) < 4.0)
 	ok("with the camera leaning as before", absi(eye.leans() - tilt) < 3)
-	await tab()
-	await wait(0.2)
 
 
 func tab() -> void:
@@ -462,7 +460,7 @@ func _works_by_hand(eye: Camera3D) -> void:
 	await wait(0.3)
 	await picture("9-house")
 	await pull(wall, wall + Vector2(90, 0))
-	ok("a house is moved by its wall: %s" % [edits.entry(barn).at], edits.entry(barn).at != [at.x, at.y] and w.desk.chosen == [barn])
+	ok("a house is moved by its wall: %s" % [edits.entry(barn).at], w.desk.map_data.point(edits.entry(barn).at).distance_to(at) > 3.0 and w.desk.chosen == [barn])
 	w.desk.choose([trench])
 	await wait(0.2)
 	await picture("9-trench")
@@ -566,6 +564,22 @@ func _how_to() -> void:
 	w._helper_panel.fill()
 	await wait(0.4)
 	await _shot("7-claude", w._helper.get_global_rect())
+	w._helper_panel.box.visible = false
+	w.link.turn_off()
+	w._start_walk()
+	await until(func() -> bool: return w.mode == "walking")
+	w.set_work("map")
+	var edits: RefCounted = main.editor.edits()
+	edits.add("country.hills", {"kind": "hill", "points": [[-370, 110], [-340, 100]], "width": 110, "height": 14, "top": 10})
+	edits.add("country.lakes", {"kind": "lake", "points": [[-500, 60]], "width": 70})
+	w.desk.take_tool("buildings", "house")
+	await wait(0.2)
+	await press(w._say("many.street"))
+	w.desk.add_many(PackedVector2Array([Vector2(-460, -40), Vector2(-350, -50)]))
+	w.desk.choose([])
+	await wait(1.5)
+	main.walk._eye.look(Vector2(-415, 45), 0, 240.0, -38.0)
+	await _shot("8-land", w._side_box.get_global_rect(), _button(w._say("top.back")))
 
 
 func _button(text: String) -> Rect2:

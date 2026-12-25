@@ -2349,7 +2349,7 @@ func _draw_arrows(on: Control, plan: Control = null, shown: Control = plan) -> v
 	if desk.edits == null or plan == null and (desk.work != "mission" or desk.hidden.has("groups")):
 		return
 	if plan == null:
-		_draw_moving_areas(on)
+		_draw_moving_areas(on, shown)
 	var all := arrows()
 	var few := all.filter(func(a: Dictionary) -> bool: return view.chosen.has(a.group))
 	if few.is_empty() and all.size() <= MOST_ARROWS:
@@ -2383,7 +2383,7 @@ func _draw_arrows(on: Control, plan: Control = null, shown: Control = plan) -> v
 
 # An area that goes along with somebody isn't on the map by itself. How far it reaches is shown around them while it, the
 # group or a trigger that asks about it is chosen.
-func _draw_moving_areas(on: Control) -> void:
+func _draw_moving_areas(on: Control, shown: Control) -> void:
 	if desk.chosen.size() != 1:
 		return
 	var id: String = desk.chosen[0]
@@ -2403,7 +2403,7 @@ func _draw_moving_areas(on: Control) -> void:
 		var ring := PackedVector2Array()
 		for i in 49:
 			ring.append(stands[0] + Vector2.RIGHT.rotated(TAU * i / 48.0) * r)
-		var line: PackedVector2Array = hand.view.on_screen(ring)
+		var line: PackedVector2Array = shown.on_screen(ring)
 		for i in range(0, 48, 2):
 			on.draw_line(line[i], line[i + 1], symbols.side_colour(mission.side_of(group)), 2.0, true)
 

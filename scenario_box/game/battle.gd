@@ -2335,6 +2335,7 @@ func _let_go_of_engine() -> void:
 	_keys.end()
 	if _engine != null:
 		report = _engine.report()
+		report["log"] = _engine.what_happened()
 		_engine.let_go()
 	_engine = null
 

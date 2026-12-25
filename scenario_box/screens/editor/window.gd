@@ -113,6 +113,7 @@ var first_steps: RefCounted
 var quick: RefCounted
 var ready_made: RefCounted
 var same_for: RefCounted
+var last_try: RefCounted
 var anything: RefCounted
 var place_here: RefCounted
 var missions: RefCounted
@@ -637,6 +638,8 @@ func _make_right() -> Control:
 	ready_made.window = self
 	same_for = scripts.same_for.new()
 	same_for.window = self
+	last_try = scripts.last_try.new()
+	last_try.window = self
 	anything = scripts.anything.new()
 	anything.window = self
 	anything.desk = desk
@@ -711,6 +714,8 @@ func work_on(scenario: Dictionary, saved: bool) -> void:
 	edits.changed.connect(link.tools.maker_changed)
 	edits.renamed.connect(tests.renamed)
 	edits.renamed.connect(dry.renamed)
+	edits.renamed.connect(last_try.renamed)
+	last_try.forget()
 	tests.begin()
 	edits.mark_saved()
 	link.tools.begin()
@@ -3563,7 +3568,10 @@ func _played(message: Dictionary) -> void:
 	if not silent.is_empty():
 		var some: String = ", ".join(silent.slice(0, 3)) + (_say("play.more") if silent.size() > 3 else "")
 		text += " " + _say("play.never_ran_one" if silent.size() == 1 else "play.never_ran", {"count": silent.size(), "what": some})
+	last_try.take(message.get("log", []), text)
 	refresh_all()
+	if not silent.is_empty():
+		text += " " + _say("last.where")
 	toast(text, 10.0)
 	if _walk_next:
 		_walk_next = false

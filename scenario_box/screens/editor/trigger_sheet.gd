@@ -170,6 +170,8 @@ func _fill_head() -> void:
 		if not desk.layer in mission.ALONE:
 			_head.add_child(parts.button(say("new." + desk.layer), window.begin_entry.bind(desk.layer), "plus"))
 		return
+	if e == null and window.last_try.is_there():
+		_head.add_child(parts.button(say("last.open"), window.last_try.open, "", say("last.open_tip")))
 	if e == null:
 		_head.add_child(parts.button(say("new.triggers"), window.new_entry.bind("triggers"), "plus"))
 		_head.add_child(parts.button(say("ready.open"), window.ready_made.open, "plus", say("ready.open_tip")))

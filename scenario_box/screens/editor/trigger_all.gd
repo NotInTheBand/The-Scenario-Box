@@ -128,7 +128,17 @@ func _row(id: String) -> Control:
 	var words: VBoxContainer = look.column(1)
 	row.add_child(words)
 	var about: String = mission.about(id)
-	words.add_child(look.paragraph(mission.title(id) + (" (%s)" % about if about != "" else ""), 1, 15, look.INK if about == "" else look.SOFT, 600))
+	var title: Label = look.paragraph(mission.title(id) + (" (%s)" % about if about != "" else ""), 1, 15, look.INK if about == "" else look.SOFT, 600)
+	var ran: String = window.last_try.of(id)
+	if ran == "":
+		words.add_child(title)
+	else:
+		var top: HBoxContainer = look.row(10)
+		top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		top.add_child(title)
+		top.add_child(look.label(ran, 13, look.WARN if window.last_try.never_ran(id) else look.FAINT))
+		words.add_child(top)
 	if window.helper_mark(id) != "":
 		words.add_child(look.label(window.helper_mark(id), 13, window._marks.ON_DARK, 560))
 	words.add_child(look.paragraph(_sentence(id), 2, 14, look.SOFT))

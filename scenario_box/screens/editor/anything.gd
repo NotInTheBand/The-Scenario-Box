@@ -73,6 +73,8 @@ func _to_do() -> Array:
 			_go("buildings", "map")
 			desk.to_house = to
 			desk.take_tool("changes", desk.kinds("changes")[0] if not desk.kinds("changes").is_empty() else ""), say("any.also.houses"))
+	if window.last_try.is_there():
+		add.call(say("last.open"), "", window.last_try.open, say("any.also.last"))
 	if window.mode == "walking":
 		add.call(say("foot.on_foot"), "B", func() -> void: window.stand(not window._on_foot.button_pressed, true), "3d")
 		add.call(say("foot.like_game"), "Home", func() -> void: window._like_game.button_pressed = not window._like_game.button_pressed, "3d")

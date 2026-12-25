@@ -129,7 +129,7 @@ The list of problems at the lower right follows every change. A click leads to t
 
 1. **Play it** (F5) starts what is open, saved or not, after about half a minute of loading. If it can't be played yet, the editor says what is missing instead, and a button leads on: to the next step of a new mission, or to the first mistake. It works from the dry run and from the walk view, too.
 2. In the battle, a bar at the top has **Start again** and **Back to the editor**. The closing screen offers the same two. Leaving through the game's own menu leads back, too.
-3. The editor is as they left it, with the open trigger, the view and undo. It says how the battle ended and which triggers never ran.
+3. The editor is as they left it, with the open trigger, the view and undo. It says how the battle ended and which triggers never ran. **What happened** above all triggers tells when each one ran, when goals opened and closed, and what couldn't be done, such as an order to a group that wasn't on the field. Each line leads to its trigger, and the list of triggers says it beside each one.
 4. **Save** (Ctrl+S). If the mission can't be played yet, the message says what is missing.
 
 A try doesn't count as progress on the Scenarios page.

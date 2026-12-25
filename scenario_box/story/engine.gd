@@ -787,6 +787,7 @@ func _look(n: String) -> void:
 	state.held = -1.0
 	state.dice = {}
 	_note(n, "", "runs" if state.runs == 1 else "runs again (%d)" % state.runs)
+	_log[-1]["run"] = state.runs
 	_begin_run(n, [{"own": "", "in": [], "pc": 0, "fill": cause}])
 
 
@@ -1092,6 +1093,7 @@ func _do(run: Dictionary, step: Dictionary, fixed: bool) -> void:
 			_note(run.event, word, "The step before it found nobody, so this one is left out.")
 			return
 	_note(run.event, word, step.short if fixed else _in_short(step, word))
+	_log[-1]["did"] = true         # nothing but the step itself
 	call("_step_" + word, run, step)
 
 

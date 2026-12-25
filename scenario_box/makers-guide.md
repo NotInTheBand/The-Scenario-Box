@@ -266,7 +266,7 @@ Change little. Men who take twice as much feel wrong to a player who knows the g
 ## Playing it
 <!-- here: play -->
 
-Play it, or F5, starts what is open, saved or not. The bar at the top of the battle leads back to the editor, where everything is as you left it. Then you read which triggers never ran. Often that is where the mistake is.
+Play it, or F5, starts what is open, saved or not. The bar at the top of the battle leads back to the editor, where everything is as you left it. Then you read which triggers never ran. Often that is where the mistake is. What happened, above the triggers, shows when the others ran and what they couldn't do.
 
 Play it like somebody who doesn't know it:
 

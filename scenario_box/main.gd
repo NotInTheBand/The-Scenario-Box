@@ -855,7 +855,7 @@ func _back_to_editor(text := "") -> void:
 	editor.come_back()
 	editor.hear({"m": "played", "text": text, "ended": how.get("ended", false), "won": how.get("result", "") == "won",
 		"seconds": how.get("seconds", 0.0), "never_ran": how.get("never_ran", []),
-		"ending": how.get("ending", ""), "remember": how.get("remember", {}), "people": how.get("people", {})})
+		"ending": how.get("ending", ""), "remember": how.get("remember", {}), "people": how.get("people", {}), "log": how.get("log", [])})
 
 
 func _walk_told(message: Dictionary) -> void:

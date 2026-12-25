@@ -38,6 +38,10 @@ var work := "map"
 ## Called with the sheet above the things, for the arrows that show what triggers do.
 var draw_arrows: Callable
 
+## The real battlefield is behind the map, so the map draws no land of its own. Only what is chosen, and the edges of what `marked` names.
+var on_ground := false
+var marked := ""
+
 var zoom := 0.6
 var centre := Vector2.ZERO
 
@@ -199,6 +203,12 @@ func _draw_land() -> void:
 	var area := Rect2(Vector2.ZERO, size).grow(SPARE)
 	var to := put()
 	_tell_season()
+	if on_ground:
+		_draw_on_ground(to)
+		if not plain:
+			_grid(area, to)
+		_frame(area, to)
+		return
 	_land.draw_rect(area, symbols.paper())
 	var view := seen(SPARE)
 	var land: Array = (things.call() if things.is_valid() else []).filter(func(thing: Array) -> bool: return thing[1] in LAND and _is_seen(thing, view))
@@ -236,6 +246,26 @@ func _draw_game_land(land: Array, to: Transform2D, view: Rect2) -> void:
 		symbols.road_edge(_land, road[0], road[1], road[2])
 	for road in roads:
 		symbols.road_middle(_land, road[0], road[1], road[2])
+
+
+# The land is there already. Lines show where its parts lie, so that they can be taken hold of.
+func _draw_on_ground(to: Transform2D) -> void:
+	var view := seen(SPARE)
+	for thing in things.call() if things.is_valid() else []:
+		if not thing[1] in LAND or not _is_seen(thing, view):
+			continue
+		if chosen.has(thing[0]):
+			symbols.glow(_land, thing[1], thing[2], to)
+		elif thing[1] == marked:
+			var line: PackedVector2Array = to * map_data.points_of(thing[1], thing[2])
+			if map_data.shape_of(thing[1], thing[2]) == "circle" and not line.is_empty():
+				symbols.town_edge(_land, line[0], map_data.width_of(thing[1], thing[2]) * 0.5 * zoom, Color(1, 1, 1, 0.85))
+				continue
+			if map_data.shape_of(thing[1], thing[2]) == "area" and line.size() > 2:
+				line.append(line[0])
+			if line.size() > 1:
+				_land.draw_polyline(line, Color(symbols.INK, 0.5), 4.0, true)
+				_land.draw_polyline(line, Color(1, 1, 1, 0.9), 1.8, true)
 
 
 # A town whose houses are known needs no sign of its own.
@@ -277,6 +307,8 @@ func _draw_things(mission: bool) -> void:
 
 # How strong the one half of the work is drawn, while the maker is at this or the other one.
 func _strength(mission: bool) -> float:
+	if on_ground and not mission:
+		return 0.6                    # the trenches themselves are there, too
 	return 1.0 if mission == (work == "mission") or plain or both else 0.42
 
 
@@ -476,7 +508,7 @@ func _frame(area: Rect2, to: Transform2D) -> void:
 	if half <= 0.0:
 		return
 	var box: Rect2 = to * whole()
-	var dark := Color(0.1, 0.115, 0.125)
+	var dark := Color(0.1, 0.115, 0.125, 0.45 if on_ground else 1.0)
 	for strip in [
 		Rect2(area.position, Vector2(area.size.x, box.position.y - area.position.y)),
 		Rect2(Vector2(area.position.x, box.end.y), Vector2(area.size.x, area.end.y - box.end.y)),

@@ -39,6 +39,7 @@ var _teams := {}
 var _stage: Control              # the editor's view_3d.gd, for the mission side. Null without
 var _press_at: InputEventMouseButton     # the right button, until it is clear whether it was a click
 var _middle_at := Vector2.INF
+var _above                       # above.gd: the camera as a map, while the maker is on the flat map over the battlefield
 var _aside                       # aside.gd: the game's own keys and screen rest meanwhile
 var _wait := {}                  # ids that have to be built again
 var _rest := 0.0
@@ -69,11 +70,13 @@ func setup(load_part: Callable, field_, map_data_, teams_of: Callable, maps) -> 
 	if _field.has_method("hull_number"):
 		_troops_script = load_part.call("game/troops.gd")
 		_ghosts_script = load_part.call("game/ghosts.gd")
+	var above_script = load_part.call("game/above.gd")
 	var war_script = load_part.call("game/war.gd")
 	var land_script = load_part.call("game/land.gd")
-	if not (_eye_script is GDScript and _marks_script is GDScript and aside_script is GDScript and war_script is GDScript and land_script is GDScript):
+	if not (_eye_script is GDScript and _marks_script is GDScript and aside_script is GDScript and above_script is GDScript and war_script is GDScript and land_script is GDScript):
 		return false
 	_war = war_script.new()          # a copy of its own: the one of the last battle can still be put back
+	_above = above_script.new()
 	_aside = aside_script.new()
 	land = land_script.new()
 	land.setup(_field, map_data)
@@ -112,8 +115,11 @@ func hear(message: Dictionary) -> void:
 			if message.get("esc", false) == true and drop():
 				return
 			_leave()
+		"flat":
+			if is_ == Is.OPEN and _stage != null:
+				_show_flat(message)
 		"go":
-			if is_ == Is.OPEN and map_data.is_point(message.get("at")):
+			if is_ == Is.OPEN and not _above.is_on() and map_data.is_point(message.get("at")):
 				if message.get("as_high", false) == true:
 					_eye.go(map_data.point(message.at))
 				else:
@@ -129,6 +135,28 @@ func hear(message: Dictionary) -> void:
 			if message.get("ids") is Array:
 				_stop_drag()
 				_chosen = message.ids.duplicate()
+
+
+# Between the real view and the map over the battlefield. `at` and `tall` (metres from top to bottom) say what was on the map.
+func _show_flat(message: Dictionary) -> void:
+	var on: bool = message.get("on", false) == true and is_instance_valid(_stage.flat)
+	if on == _above.is_on():
+		return
+	drop()
+	_stop_drag()
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if on:
+		_above.begin(_field, _eye)
+	else:
+		_above.end()
+		var tall := float(message.get("tall", 40.0))
+		_eye.look(map_data.point(message.at) if map_data.is_point(message.get("at")) else _eye.aim(), NAN,
+			clampf(tall * 0.5 / tan(deg_to_rad(_eye.fov * 0.5)), 8.0, 600.0))
+	_marks.visible = not on
+	if _troops != null:
+		_troops.visible = not on
+	if land.has_method("follow_anew"):
+		land.follow_anew()
 
 
 ## Lets go of a line that is half drawn, or of what is being dragged. False if there was nothing.
@@ -258,6 +286,7 @@ func _leave() -> void:
 	is_ = Is.LEAVING
 	_run += 1
 	_stop_drag()
+	_above.end()
 	var last := {"at": map_data.to_data(_eye.aim()), "facing": _eye.facing(), "away": roundi(_eye.distance()), "tilt": _eye.leans()}
 	_put_back()
 	_field.leave()
@@ -326,6 +355,7 @@ func _put_back() -> void:
 	_eye = null
 	_marks = null
 	_troops = null
+	_above.end()
 	_aside.end()
 	land.see_as_before()
 	land.give_back()
@@ -352,6 +382,13 @@ func _problem(text: String) -> void:
 func _process(seconds: float) -> void:
 	if not _field.is_open():
 		return _gone()
+	if _above.is_on():
+		var now: Dictionary = _above.keep(_stage.flat)
+		land.follow(now.at, clampf(now.tall, 20.0, 120.0))
+		land.see_from(_above.for_trees(now), 1.0, 90.0)
+		_aside.keep(seconds)
+		_build_when_still(seconds)
+		return
 	if not _types():
 		_eye.hold_keys(seconds)
 	land.follow(_eye.aim(), clampf(_eye.position.distance_to(_marks.on_ground(_eye.aim())), 20.0, 120.0))
@@ -366,6 +403,10 @@ func _process(seconds: float) -> void:
 	_draw()
 	if _troops != null:
 		_troops.show_groups(edits.scenario, seconds)
+	_build_when_still(seconds)
+
+
+func _build_when_still(seconds: float) -> void:
 	if _wait.is_empty() or _building or not _drag.is_empty():
 		return
 	_rest -= seconds
@@ -470,6 +511,8 @@ func _thing_on(from: Vector3, way: Vector3, hit: Vector3) -> String:
 # --- Mouse and keys ----------------------------------------------------------------------------
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _above.is_on():
+		return                       # the map over the battlefield has the mouse and the keys
 	if event is InputEventMouseMotion:
 		_inside = true
 		if not _look.is_empty():

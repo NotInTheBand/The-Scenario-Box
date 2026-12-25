@@ -241,7 +241,7 @@ func _mission() -> void:
 		_all.add_child(parts.button(say("next.show"), window.first_steps.hide.bind(false)))
 		_all.add_child(look.gap(4))
 	_heading(say("info.keys"))
-	for i in range(1, 10):
+	for i in range(1, 11):
 		window._details.key_line(say("mission.key_%d" % i))
 
 

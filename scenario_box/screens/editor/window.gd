@@ -112,6 +112,11 @@ var helper_name := "Claude"
 var view: Control
 var field_view: Control         # the same for the walk view, see _show_field
 var mode := "map"              # "map", "dry", "loading", "walking"
+var flat := false              # while walking: the flat map lies over the battlefield, seen from straight above
+var _with_ground := true       # and shows the battlefield, not a drawing of it
+var _ground_switch: Button
+var _above_switch: Button
+var _look_switch: Button
 var found := []
 
 var _root: Control
@@ -515,11 +520,22 @@ func _make_middle() -> Control:
 	row.add_child(things)
 	var grid: Button = _switch(_say("foot.grid"), desk.snap_grid, func(on: bool) -> void: desk.snap_grid = on, _say("foot.grid_tip"))
 	row.add_child(grid)
-	row.add_child(_switch(_say("foot.look"), symbols.game_look, func(on: bool) -> void:
+	_look_switch = _switch(_say("foot.look"), symbols.game_look, func(on: bool) -> void:
 		symbols.game_look = on
 		view.refresh()
 		_overview.refresh()
-		said.emit({"m": "map_look", "to": "game" if on else "drawing"}), _say("foot.look_tip")))
+		said.emit({"m": "map_look", "to": "game" if on else "drawing"}), _say("foot.look_tip"))
+	row.add_child(_look_switch)
+	_ground_switch = _switch(_say("foot.ground"), _with_ground, func(on: bool) -> void:
+		_with_ground = on
+		view.on_ground = flat and on
+		_look_switch.visible = not view.on_ground
+		view.refresh(), _say("foot.ground_tip"))
+	_ground_switch.visible = false
+	row.add_child(_ground_switch)
+	_above_switch = _switch(_say("foot.above"), false, look_flat, _say("foot.above_tip"))
+	_above_switch.visible = false
+	row.add_child(_above_switch)
 	_fit = parts.button("", func() -> void: view.fit(view.whole(), 24.0), "fit", _say("foot.fit"))
 	row.add_child(_fit)
 	_with_overview = _switch(_say("foot.overview"), true, func(on: bool) -> void:
@@ -1965,7 +1981,7 @@ func look_at_thing(id: String) -> void:
 	var area: Rect2 = desk.map_data.bounds_of(which, desk.drawn(id))
 	if which == "groups":
 		area = area.grow(20.0)
-	if mode == "walking":
+	if is_in_3d():
 		said.emit({"m": "go", "at": _pair(area.get_center())})
 	elif not view.seen(-30.0).encloses(area) or maxf(area.size.x, area.size.y) * view.zoom < 12.0:
 		view.zoom = clampf(view.zoom, 0.8, 3.0) if area.size.length() * view.zoom < view.size.y * 0.8 else view.zoom
@@ -1975,7 +1991,7 @@ func look_at_thing(id: String) -> void:
 
 
 func go_to(p: Vector2) -> void:
-	if mode == "walking":
+	if is_in_3d():
 		said.emit({"m": "go", "at": _pair(p)})
 	else:
 		view.zoom = maxf(view.zoom, 1.2)
@@ -2007,7 +2023,7 @@ func _chosen_changed() -> void:
 			row.get_theme_stylebox("normal").bg_color = Color(1, 1, 1, 0.1) if on else Color.TRANSPARENT
 	_show_hint()
 	if mode == "walking" and not _quiet:
-		said.emit({"m": "chosen", "ids": [] if in_field() else desk.chosen.duplicate()})
+		said.emit({"m": "chosen", "ids": [] if in_field() or flat else desk.chosen.duplicate()})
 
 var _quiet := false
 
@@ -2018,9 +2034,9 @@ func _layer_changed() -> void:
 	_fill_strip()
 	_fill_list()
 	_details.fill()
+	_show_field()
 	view.refresh()
 	if mode == "walking":
-		_show_field()
 		_tell_tool()
 		_show_hint()
 
@@ -2039,7 +2055,7 @@ func _tool_changed() -> void:
 
 func _tell_tool() -> void:
 	# What belongs to the mission and the land is placed by our own hand, over there as well.
-	if in_field():
+	if in_field() or flat:
 		said.emit({"m": "tool", "layer": "", "kind": ""})
 		return
 	var fields := {"side": desk.side} if desk.tool.layer == "works" else {}
@@ -2060,11 +2076,11 @@ func _fill_hint() -> void:
 		_hint.text = _pick.text
 		return
 	var key := "hint.select"
-	if mode == "walking" and desk.work == "map" and hand.placing.is_empty() and desk.tool.layer == "" and (not in_field() or desk.chosen.is_empty()):
+	if is_in_3d() and desk.work == "map" and hand.placing.is_empty() and desk.tool.layer == "" and (not in_field() or desk.chosen.is_empty()):
 		key = "hint.walking_land" if in_field() else "hint.walking"
 	elif mode == "dry":
 		key = "hint.dry"
-	elif mode == "walking" and desk.work == "mission" and hand.placing.is_empty() and desk.tool.layer == "" and not _mission_sheet.visible:
+	elif is_in_3d() and desk.work == "mission" and hand.placing.is_empty() and desk.tool.layer == "" and not _mission_sheet.visible:
 		key = "hint.walking_mission"
 	elif not hand.placing.is_empty():
 		key = "hint.copy"
@@ -2125,7 +2141,7 @@ func _draw_over(on: Control) -> void:
 	on.draw_polyline(PackedVector2Array([from + Vector2(0, -6), from, from + Vector2(wide, 0), from + Vector2(wide, -6)]), Color(symbols.PAPER, 0.9), 4.0, true)
 	on.draw_polyline(PackedVector2Array([from + Vector2(0, -6), from, from + Vector2(wide, 0), from + Vector2(wide, -6)]), symbols.INK, 1.6, true)
 	view.write(on, from + Vector2(wide * 0.5, -9), "%d m" % roundi(step), 12)
-	if view.stale:
+	if view.stale and not view.on_ground:
 		view.write(on, Vector2(on.size.x * 0.5, 24), _say("land.working"), 14)
 
 
@@ -2248,7 +2264,7 @@ func helper_changed(ids: Array, what: String) -> void:
 func go_to_area(area: Rect2) -> void:
 	if not area.has_area():
 		return
-	if mode == "walking":
+	if is_in_3d():
 		said.emit({"m": "go", "at": _pair(area.get_center())})
 	elif not view.seen(-30.0).encloses(area) or area.size.length() < view.seen().size.length() * 0.5:
 		view.fit(area.grow(60.0))
@@ -2276,7 +2292,7 @@ func _view_input(event: InputEvent) -> void:
 	if mode == "dry" and dry.map_input(event):
 		view.accept_event()
 		return
-	if desk.edits == null or mode != "map":
+	if desk.edits == null or (mode != "map" and not flat):
 		return
 	if event is InputEventMouseButton and event.pressed:
 		_close_menu()
@@ -2406,14 +2422,20 @@ func _key(event: InputEventKey, writing: bool) -> bool:
 			show_panels(true)
 			_details.focus_name()
 			return true
+	if event.keycode == KEY_TAB and not event.shift_pressed and mode in ["map", "walking"] and (get_viewport().gui_get_focus_owner() == null or view.has_focus()) and desk.edits != null and not _mission_sheet.visible:
+		if mode == "walking":
+			look_flat(not flat)
+		else:
+			_walk_or_back()
+		return true
 	if event.keycode == KEY_H and not event.shift_pressed and mode != "loading" and not _mission_sheet.visible:
 		show_panels(not _panels.button_pressed)
 		return true
 	if mode == "loading" or _mission_sheet.visible:
 		return false
-	if mode == "walking" and not in_field() and not (event.keycode in [KEY_M, KEY_X, KEY_V, KEY_F] or event.keycode >= KEY_1 and event.keycode <= KEY_9):
+	if is_in_3d() and not in_field() and not (event.keycode in [KEY_M, KEY_X, KEY_V, KEY_F] or event.keycode >= KEY_1 and event.keycode <= KEY_9):
 		return false            # the rest is the walk view's own, see _key in walk.gd
-	if mode == "walking" and event.keycode in [KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN, KEY_P, KEY_PLUS, KEY_EQUAL, KEY_KP_ADD, KEY_MINUS, KEY_KP_SUBTRACT]:
+	if is_in_3d() and event.keycode in [KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN, KEY_P, KEY_PLUS, KEY_EQUAL, KEY_KP_ADD, KEY_MINUS, KEY_KP_SUBTRACT]:
 		return false            # these move the camera there, or mean nothing
 	match event.keycode:
 		KEY_ENTER, KEY_KP_ENTER:
@@ -2447,7 +2469,7 @@ func _key(event: InputEventKey, writing: bool) -> bool:
 				link.clear_pins()
 			else:
 				link.pin(view.to_map(hand.pointer))
-		KEY_F when mode == "walking":
+		KEY_F when is_in_3d():
 			if not desk.chosen.is_empty():
 				look_at_thing(desk.chosen[0])
 		KEY_F:
@@ -2495,7 +2517,7 @@ func _escape() -> void:
 		desk.take_layer("groups")
 	elif in_field() and desk.tool.layer == "" and not desk.chosen.is_empty():
 		desk.choose([])
-	elif mode == "walking":
+	elif is_in_3d():
 		if desk.tool.layer != "":
 			desk.take_tool("", "")
 		else:
@@ -2571,7 +2593,7 @@ func paste() -> void:
 
 ## The copy lies in our own hand, in the walk view as well, until it is placed or let go of.
 func _hold_copy(piece: Dictionary) -> void:
-	if mode == "walking" and not _copying:
+	if is_in_3d() and not _copying:
 		desk.take_tool("", "")
 		_copying = true
 		_show_field()
@@ -2585,7 +2607,7 @@ func _copy_is_done() -> void:
 	_tell_tool()
 	_show_hint()
 	if mode == "walking":
-		said.emit({"m": "chosen", "ids": [] if in_field() else desk.chosen.duplicate()})
+		said.emit({"m": "chosen", "ids": [] if in_field() or flat else desk.chosen.duplicate()})
 
 var _copying := false            # a copy is in the hand in the walk view
 
@@ -3296,7 +3318,14 @@ func _set_mode(now: String) -> void:
 	mode = now
 	_cover.visible = mode == "loading"
 	_fill_mission()
-	view.visible = mode in ["map", "dry"]
+	if now != "walking":
+		_leave_flat()
+	view.visible = mode in ["map", "dry"] or flat
+	view.on_ground = flat and _with_ground
+	_above_switch.visible = mode == "walking"
+	_above_switch.set_pressed_no_signal(flat)
+	_ground_switch.visible = flat
+	_look_switch.visible = not view.on_ground       # it changes nothing there
 	_fit.visible = view.visible
 	_show_field()
 	_middle.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -3312,20 +3341,53 @@ func _show_field() -> void:
 		hand.stop()
 	hand.view = field_view if on else view
 	field_view.visible = on
-	_with_overview.visible = mode == "walking"
+	_with_overview.visible = is_in_3d()
+	view.marked = desk.layer if desk.work == "map" and desk.is_land(desk.layer) else ""
 	_again.visible = _again.visible and mode == "walking"
 	_overview.map.survey = view.survey
 	_overview.map.half = view.half
 	_overview.map.work = desk.work
-	_overview.visible = mode == "walking" and _with_overview.button_pressed and desk.edits != null
+	_overview.visible = is_in_3d() and _with_overview.button_pressed and desk.edits != null
 	_overview.refresh()
 	field_view.chosen = view.chosen
 	_overview.map.chosen = view.chosen
 	desk.pointer_inside = on
 
 
+func is_in_3d() -> bool:
+	return mode == "walking" and not flat
+
+
+## Between the 3D view and the flat map over the same battlefield. Place, size, what is chosen and the tool in hand stay.
+func look_flat(on: bool) -> void:
+	if mode != "walking" or on == flat or field_view.camera == null:
+		return _above_switch.set_pressed_no_signal(flat)
+	hand.stop()
+	if on:
+		var shown: Dictionary = field_view.shown()
+		view.zoom = clampf(view.get_viewport().get_visible_rect().size.y / maxf(shown.tall, 1.0) / view.get_global_transform_with_canvas().get_scale().y, view.LEAST_ZOOM, view.MOST_ZOOM)
+		view.go_to(shown.at)
+		flat = true
+		field_view.flat = view
+		said.emit({"m": "flat", "on": true})
+	else:
+		var tall: float = view.get_viewport().get_visible_rect().size.y / view.get_global_transform_with_canvas().get_scale().y / view.zoom
+		_leave_flat()
+		said.emit({"m": "flat", "on": false, "at": _pair(view.centre), "tall": snappedf(tall, 0.1)})
+	_set_mode("walking")
+	view.refresh()
+	_tell_tool()
+	said.emit({"m": "chosen", "ids": [] if in_field() or flat else desk.chosen.duplicate()})
+
+
+func _leave_flat() -> void:
+	flat = false
+	field_view.flat = null
+	view.on_ground = false
+
+
 func in_field() -> bool:
-	return mode == "walking" and desk.edits != null and (desk.work == "mission" or desk.is_land(desk.layer) or _copying)
+	return is_in_3d() and desk.edits != null and (desk.work == "mission" or desk.is_land(desk.layer) or _copying)
 
 
 func _field_input(event: InputEvent) -> bool:
@@ -3363,7 +3425,7 @@ func hear(message: Dictionary) -> void:
 			if _told_after != "":
 				toast(_told_after, 10.0)       # the map took longer to load than that was to be read
 				_told_after = ""
-			said.emit({"m": "chosen", "ids": [] if in_field() else desk.chosen.duplicate()})
+			said.emit({"m": "chosen", "ids": [] if in_field() or flat else desk.chosen.duplicate()})
 			_show_field()
 		"built":
 			_built[str(message.get("id", ""))] = message
@@ -3379,8 +3441,9 @@ func hear(message: Dictionary) -> void:
 			if symbols.is_point(message.get("at")):
 				_show_where(Vector2(message.at[0], message.at[1]))
 		"left":
+			var was_flat := flat
 			_set_mode("map")
-			if symbols.is_point(message.get("at")):
+			if not was_flat and symbols.is_point(message.get("at")):
 				view.go_to(Vector2(message.at[0], message.at[1]))
 				_looked = {"centre": view.centre, "picture": {"at": message.at, "facing": message.get("facing", 0)}}
 				for n in ["away", "tilt"]:

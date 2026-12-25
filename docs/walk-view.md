@@ -1,6 +1,6 @@
 # The walk view
 
-The part of the map editor where the maker flies through the built map and digs, builds and breaks there. It is in `scenario_box/game/`: `walk.gd` holds it together, `eye.gd` is the camera (looking flat over the ground, it lets the far ground fade into the game's background colour), `marks.gd` draws outlines and handles, `land.gd` changes the map, `troops.gd` shows who stands where. The same `land.gd` applies a scenario's changes when a battle starts.
+The part of the map editor where the maker flies through the built map and digs, builds and breaks there. It is in `scenario_box/game/`: `walk.gd` holds it together, `eye.gd` is the camera (looking flat over the ground, it lets the far ground fade into the game's background colour), `above.gd` turns the camera into a map, `marks.gd` draws outlines and handles, `land.gd` changes the map, `troops.gd` shows who stands where. The same `land.gd` applies a scenario's changes when a battle starts.
 
 **It has only run in a stand-in for the game so far.** See "Not tried yet" at the end.
 
@@ -22,6 +22,16 @@ The switch **Map | Mission** at the top works in the walk view too. "Play it" an
 - **H**, or "Panels" at the bottom, hides the lists and tools, so that nearly the whole window shows the battlefield. A list or trigger that is open always keeps its panel.
 - In both, see-through men and vehicles (`troops.gd`, `ghosts.gd`) stand where the groups will stand, for the nearest groups. They are pictures only. The World Editor program has no game to take them from, so it shows the signs alone.
 
+## The battlefield as a map
+
+**Tab**, or "From above" below the map, changes between 3D and the flat map over the same battlefield (`look_flat` in `window.gd`). The map (`map_view.gd` with `on_ground`) then draws no land of its own, only what is chosen, thin lines around the parts of the layer that is worked on, and works, groups, areas, routes and names. Behind it the walk view's camera looks straight down without depth (`above.gd`), and in every frame it takes its place from the map. So the two never drift apart, and there is no second picture to pay for.
+
+- The flat map has the mouse and the keys, for every layer. `walk.gd` only builds what has changed.
+- Place, size, tool and what is chosen stay on every change. The 3D camera keeps its direction and how steeply it looks.
+- "Battlefield" switches to the drawn map and back while the battlefield stays loaded.
+- What the camera would only see as snow in the air is hidden meanwhile.
+- "Back to the map" and Tab from the flat map without a battlefield are the usual way out and in.
+
 ## To the walk view
 
 | `m` | Also in it | Meaning |
@@ -31,6 +41,7 @@ The switch **Map | Mission** at the top works in the walk view too. "Play it" an
 | `tool` | `layer`, `kind`, `fields` | What the next click places. An empty `layer` puts the tool down |
 | `chosen` | `ids` | These are chosen now |
 | `show` | `ids` | Build these anew. Changes made through `edits` are noticed without it |
+| `flat` | `on`, and on the way back `at`, `tall` | The map lies over the battlefield, or 3D again: around this spot, with so many metres from top to bottom |
 | `back` | `esc`? | Leave and clean up. With `"esc": true` it first lets go of a line that is half drawn, and then doesn't leave |
 
 ## From the walk view
@@ -74,4 +85,4 @@ Clicks on the window's own parts don't reach the map. The middle of the window h
 
 ## Not tried yet
 
-In the real game, nothing of this. To look at first: whether the see-through men and vehicles look right (a vehicle may show parts that the game hides), filling a trench again, taking buildings away, whether men use placed trenches, guns and sandbags, and whether ways, sight and cover know the added buildings.
+In the real game, nothing of this. To look at first: the battlefield from straight above (shadows, trees of a large picture, speed), whether the see-through men and vehicles look right (a vehicle may show parts that the game hides), filling a trench again, taking buildings away, whether men use placed trenches, guns and sandbags, and whether ways, sight and cover know the added buildings.

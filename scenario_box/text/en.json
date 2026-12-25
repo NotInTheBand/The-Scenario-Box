@@ -410,7 +410,7 @@
   "map.hint.no_ground_things": "There is no free ground here.",
   "map.hint.added_things": "{count} placed. All of them are chosen: Delete takes them away again.",
   "map.hint.pull_area": "Hold the button and pull a frame over the ground for the houses.",
-  "map.hint.piece_wrong": "{count} of {all} don't fit here. Move on, or place it and mend them.",
+  "map.hint.piece_wrong": "{count} of {all} don't fit here. They can be mended afterwards, too.",
   "map.hint.no_ground": "There is no free ground for a building here.",
   "map.hint.added_many": "{count} buildings. All of them are chosen: Delete takes them away again.",
   "map.hint.houses_ruined": "{count} buildings are ruins now.",

@@ -564,6 +564,12 @@ func draw(on: Control) -> void:
 			view.draw_thing(on, desk.layer_of(id), entry, "bad" if bad else "ghost", at)
 		if lost > 0:
 			_warn(on, view.to_screen(at) + Vector2(0, 44), desk.say("hint.piece_wrong", {"count": lost, "all": placing.edits.ids().size()}))
+	if doing in ["move", "size", "turn", "point"]:
+		var wrong: Dictionary = desk.troubles_in_hand()
+		for id in wrong:
+			view.draw_thing(on, desk.layer_of(id), desk.entry(id), "bad")
+		if not wrong.is_empty():
+			_warn(on, pointer + Vector2(0, 44), look.again(wrong.values()[0]) if desk.chosen.size() == 1 else desk.say("hint.piece_wrong", {"count": wrong.size(), "all": desk.chosen.size()}))
 	if doing == "band":
 		var box := Rect2(_from, Vector2.ZERO).expand(pointer)
 		on.draw_rect(box, Color(symbols.CHOSEN, 0.12))

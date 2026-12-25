@@ -570,6 +570,8 @@ func entry_with_tool(line: PackedVector2Array) -> Dictionary:
 # --- Many houses at once -------------------------------------------------------------------------
 
 var _ground_known := false       # `street.check` has looked at the map as it is now
+const MOST_IN_HAND := 60
+var _ground_without := []        # [ids, step]: `street.check` has looked at the map without these
 var ground_says := Callable()    # called with (layer, entry), gives why the standing map has no room for it. "" on the flat map
 var _planned := []               # [what was asked, the answer]
 var _planned_roads := []
@@ -593,7 +595,33 @@ func way_of_many() -> String:
 func _know_ground() -> void:
 	if not _ground_known:
 		_ground_known = true
+		_ground_without = []
 		street.check.check(edits.scenario, survey)
+
+
+## What the check would say about what is being moved, turned or pulled right now: id -> why. The things in the hand don't count
+## for each other.
+func troubles_in_hand() -> Dictionary:
+	if chosen.size() > MOST_IN_HAND or not edits.is_under_way():
+		return {}
+	var now := [chosen.duplicate(), edits.last_step()]
+	if _ground_without != now:
+		var rest: Dictionary = edits.scenario.duplicate()
+		rest["map"] = rest.get("map", {}).duplicate()
+		for id in chosen:
+			var at: Array = map_data.split(id)
+			if at.size() == 2 and at[0] in ["buildings", "works", "props", "craters"]:
+				rest.map[at[0]] = rest.map[at[0]].duplicate()
+				rest.map[at[0]].erase(at[1])
+		street.check.check(rest, survey)
+		_ground_without = now
+		_ground_known = false
+	var out := {}
+	for id in chosen:
+		var why: String = street.check.trouble(layer_of(id), entry(id)) if entry(id) != null else ""
+		if why != "":
+			out[id] = why
+	return out
 
 
 ## What the check would say about this new thing, "" if nothing.

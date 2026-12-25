@@ -800,6 +800,7 @@ func _open_editor() -> void:
 		return screens.tell_page({"text": screens.look.say("editor.broken")})
 	screens.close_page()
 	screens.look.share(editor.look)
+	editor.map_look = settings.value("map_look")
 	_was_online = _online()
 	editor.examples = _folders().map(func(place): return place.folder).filter(func(folder): return not folder.begins_with(MINE))
 	editor.open()
@@ -809,6 +810,8 @@ func _edit_said(message: Dictionary) -> void:
 	match message.m:
 		"settings", "roll", "survey":
 			battle.maps.hear(message)
+		"map_look":
+			settings.put("map_look", message.to)
 		"play":
 			_play_from_editor(message)
 		"walk":

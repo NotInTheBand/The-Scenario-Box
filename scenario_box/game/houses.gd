@@ -1,0 +1,206 @@
+extends RefCounted
+## Takes a building away that the map has by itself, together with its yard, so that the ground is free as if it had never been
+## there: no rubble, no walls, nothing to hide behind. For land.gd, which adds and ruins buildings and works out ways, cover
+## and sight anew afterwards.
+##
+## The game knows its buildings by their number, also between the PCs of a match. So the place in its list stays, as for one
+## that has fallen, and everybody has to take the same ones away in the same order.
+
+const NEEDS := {
+	"world/arena.gd": ["boxes", "buildings", "frames", "blocks", "halls", "village", "upper_slots", "_no_build", "way", "remove_box",
+		"box_indices_in", "building_at", "_recull_planting_within"],
+	"world/building.gd": ["free_roof_body", "release_roof_merges"],
+	"world/building.gd:Building": ["rect", "centre", "wings", "fallen", "parts", "doors", "windows", "openings", "rooms", "upper_slots",
+		"block", "hall", "frame_node", "chimneys"],
+	"world/building_frame.gd": ["owned", "props"],
+	"world/village_dress.gd": ["_runs", "_fence_chunks", "_rebuild_fence", "_props", "_prop_chunks", "_rebuild_props", "_chimneys", "smoke"],
+}
+## Everything a building has put into the scene, whatever it is called.
+const PARTS := ["parts", "roof", "roof_parts", "roof_sections", "roof_gables", "shadow_roofs", "inside_parts", "floor_parts", "shadow_floors", "upper_parts", "frame_node"]
+const NEAR := 14.0                  # so far from the middle of a yard a house still belongs to it
+
+var field                           # field.gd
+
+
+func setup(field_) -> void:
+	field = field_
+
+
+func missing() -> Array:
+	return field.missing(NEEDS, {}, [])
+
+
+## The building an entry of the scenario means, or null. The flat map knows the houses of a village by their yards, and the
+## middle of a yard is often beside the house. So `was` counts, too.
+func find(at: Vector2, yard: Rect2):
+	var arena = field.game().arena
+	var house = arena.building_at(Vector3(at.x, 0.0, at.y), 0.0)
+	if house != null or not yard.has_area():
+		return house
+	var best := NEAR
+	for b in arena.buildings:
+		if b == null or b.fallen:
+			continue
+		var middle := Vector2(b.centre.x, b.centre.z)
+		if yard.grow(0.5).has_point(middle) and middle.distance_to(at) < best:
+			best = middle.distance_to(at)
+			house = b
+	return house
+
+
+## Gives the ground that has become free.
+func take(house, yard := Rect2()) -> Rect2:
+	var arena = field.game().arena
+	var i: int = arena.buildings.find(house)
+	var here: Rect2 = house.rect
+	for w in house.wings:
+		here = here.merge(w)
+	var ours := here.grow(0.7)
+	# What it stands on the ground with. Its own list first, because a porch or steps may reach further than its walls.
+	var gone := {}
+	var frame = arena.frames[i]
+	if frame != null:
+		for id in frame.owned:
+			gone[id] = true
+	for id in arena.box_indices_in(ours):
+		var box: Dictionary = arena.boxes[id]
+		if not box.get("dead", false) and not box.get("fence", false) and ours.has_point(Vector2(box.center.x, box.center.z)):
+			gone[id] = true
+	for id in gone:
+		arena.remove_box(id)
+	_take_nodes(house, frame)
+	if house.block != null and is_instance_valid(house.block):
+		arena.blocks.erase(house.block)
+		house.block.queue_free()
+	if house.hall != null and is_instance_valid(house.hall):
+		_hide(house.hall)               # the game counts these when it tells other PCs of a match, so it stays in the list
+	if frame != null:
+		arena.frames[i] = null
+	var slots := {}
+	for s in house.upper_slots:
+		slots[s] = true
+	if not slots.is_empty():
+		arena.upper_slots = arena.upper_slots.filter(func(s) -> bool: return not slots.has(s))
+	house.fallen = true
+	for list in [house.wings, house.doors, house.windows, house.openings, house.rooms, house.upper_slots]:
+		list.clear()
+	house.chimneys = PackedVector3Array()
+	for list in [arena._no_build, arena.way.keep if arena.way != null else []]:
+		for k in range(list.size() - 1, -1, -1):
+			if ours.encloses(list[k]) or yard.has_area() and yard.grow(0.6).encloses(list[k]):
+				list.remove_at(k)
+	var free := here
+	if yard.has_area():
+		free = free.merge(yard)
+	if arena.village != null and is_instance_valid(arena.village):
+		if yard.has_area():
+			_clear_yard(arena, yard)
+		_no_smoke(arena.village, ours)
+	house.rect = Rect2(here.get_center(), Vector2.ZERO)
+	arena._recull_planting_within(free.grow(1.0))
+	return free
+
+
+func _take_nodes(house, frame) -> void:
+	var gen: GDScript = field.script("world/building.gd")
+	gen.release_roof_merges(house)
+	var all := []
+	for part in PARTS:
+		_gather(house.get(part), all, 0)
+	if frame != null:
+		_gather(frame.props, all, 0)
+	for n in all:
+		if is_instance_valid(n) and not n.is_queued_for_deletion():
+			gen.free_roof_body(n)
+			if n.has_meta("prop_body") and is_instance_valid(n.get_meta("prop_body")):
+				n.get_meta("prop_body").queue_free()
+			n.queue_free()
+	for part in PARTS:
+		var list = house.get(part)
+		if typeof(list) == TYPE_ARRAY:
+			list.clear()
+		elif typeof(list) == TYPE_OBJECT:
+			house.set(part, null)
+
+
+# Some of the lists hold nodes, others small lists or objects with nodes in them.
+func _gather(what, into: Array, deep: int) -> void:
+	if what is Array:
+		for x in what:
+			_gather(x, into, deep + 1)
+	elif what is Dictionary and deep < 4:
+		for key in what:
+			_gather(what[key], into, deep + 1)
+	elif typeof(what) == TYPE_OBJECT and is_instance_valid(what) and what is Node3D:
+		into.append(what)
+
+
+# Out of sight, and nothing to run into.
+func _hide(node: Node3D) -> void:
+	node.visible = false
+	node.process_mode = Node.PROCESS_MODE_DISABLED
+	for body in node.find_children("*", "CollisionObject3D", true, false):
+		body.collision_layer = 0
+		body.collision_mask = 0
+
+
+# Fences, sheds, haystacks and woodpiles of a yard. They are drawn together with those of the neighbours, so each is marked as
+# down and its part of the village drawn anew.
+func _clear_yard(arena, yard: Rect2) -> void:
+	var village = arena.village
+	var inside := yard.grow(0.6)
+	var fences := {}
+	for run in village._runs:
+		if inside.has_point(run.a) and inside.has_point(run.b):
+			run.down.fill(1)
+			run.post_down.fill(1)
+			for x in run.boxes:
+				arena.remove_box(x.x)
+			run.boxes.clear()
+			fences[run.chunk] = true
+	for key in fences:
+		if village._fence_chunks.has(key):
+			village._rebuild_fence(village._fence_chunks[key])
+	var props := {}
+	for prop in village._props:
+		if not prop.down and inside.has_point(prop.c):
+			prop.down = true
+			prop.finished = true
+			arena.remove_box(prop.box)
+			prop.box = -1
+			if is_instance_valid(prop.body):
+				prop.body.collision_layer = 0
+			props[prop.chunk] = true
+	for key in props:
+		if village._prop_chunks.has(key):
+			village._rebuild_props(village._prop_chunks[key])
+
+
+# The smoke of all chimneys is one thing, so it is lit anew without this one.
+func _no_smoke(village, where: Rect2) -> void:
+	var left := PackedVector3Array()
+	for p in village._chimneys:
+		if not where.has_point(Vector2(p.x, p.z)):
+			left.append(p)
+	if left.size() == village._chimneys.size():
+		return
+	village._chimneys = left
+	var smoke = village.smoke
+	var wind = _wind()
+	if not is_instance_valid(smoke) or not smoke.has_method("light") or wind == null:
+		return                          # better smoke from nowhere than none over the whole village
+	var again: Node = smoke.get_script().new()
+	village.remove_child(smoke)
+	smoke.queue_free()
+	village.smoke = again
+	village.add_child(again)
+	again.light(left, wind)
+
+
+# Its file isn't known, only its name.
+func _wind():
+	for entry in ProjectSettings.get_global_class_list():
+		if entry["class"] == "Weather":
+			var weather = ResourceLoader.load(entry.path)
+			return weather.get("wind") if weather is GDScript else null
+	return null

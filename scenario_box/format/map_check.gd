@@ -44,6 +44,7 @@ var _map := {}
 var _half := 0.0
 var _land := {}
 var _survey := {}
+var _plots := []                 # the ground of each house in the survey, worked out once
 var _root := "map."         # what goes before an id to say where it is
 var _good := {}             # layer -> name -> entry: what has a usable shape
 var _is_name := RegEx.create_from_string("^[a-z][a-z0-9_]{0,47}\\z")
@@ -60,6 +61,7 @@ func check(scenario: Dictionary, survey := {}) -> Array:
 	_root = "map."
 	_s = scenario
 	_survey = survey
+	_plots = []
 	_good = {}
 	_map = scenario.map if scenario.get("map") is Dictionary else {}
 	_half = _d.half_of(_map, survey)
@@ -93,6 +95,38 @@ func check(scenario: Dictionary, survey := {}) -> Array:
 	return _sorted()
 
 
+## After `check`: whether a building could stand here without a word from us. For who plans many at once.
+func has_room(r: Rect2) -> bool:
+	if _houses == null or _half > 0.0 and not Rect2(-_half, -_half, _half * 2.0, _half * 2.0).grow(-8.0).encloses(r):
+		return false
+	if _laid == null:
+		_laid = Ground.new()
+		for n in _good.works:
+			var line: PackedVector2Array = _d.points_of("works", _good.works[n])
+			var wide: float = maxf(2.0, _d.width_of("works", _good.works[n]))
+			if line.size() == 1:
+				line.append(line[0] + Vector2(0.1, 0.0))
+				wide = maxf(wide, 5.0)
+			_laid.add_line(line, wide, n)
+	for ground in [_houses, _roads, _water, _cliffs, _laid]:
+		ground.spent = 0
+	return _houses.at(r.grow(TO_HOUSE)).is_empty() and not _roads.at(r.grow(TO_ROAD)).any(func(s): return _touches(s, r.grow(TO_ROAD))) \
+		and not (_water.at(r.grow(1.0)) + _cliffs.at(r.grow(1.0)) + _laid.at(r.grow(1.0))).any(func(s): return _touches(s, r.grow(1.0))) \
+		and not _land.starts.values().any(func(e): return e is Dictionary and _d.is_point(e.get("at")) and r.grow(TO_START).has_point(_d.point(e.at)))
+
+
+## After `check`: half the width of the road that runs through here, 0 if there is none.
+func road_at(p: Vector2, room: float) -> float:
+	if _roads == null:
+		return 0.0
+	_roads.spent = 0
+	var wide := 0.0
+	for s in _roads.at(Rect2(p, Vector2.ZERO).grow(room)):
+		if Geometry2D.get_closest_point_to_segment(p, s[0], s[1]).distance_to(p) <= room:
+			wide = maxf(wide, s[2])
+	return wide
+
+
 ## Entries of a piece, or of anything else with the same layers: only their shape, not what lies around them.
 func check_entries(holder: Dictionary, sides: Array) -> Array:
 	_found = []
@@ -100,6 +134,7 @@ func check_entries(holder: Dictionary, sides: Array) -> Array:
 	_root = ""
 	_s = {"sides": _set_of(sides)}
 	_survey = {}
+	_plots = []
 	_good = {}
 	_half = 0.0
 	_map = holder
@@ -177,6 +212,11 @@ func _entry(layer: String, id: String, e: Dictionary) -> int:
 			_field(id, f, fields[f], e[f], e)
 		elif fields[f].needed:
 			_say("error", id, "This needs \"%s\"." % f)
+	var one_of: Array = _d.about(layer, e).get("one_of", [])
+	if not one_of.is_empty() and not one_of.any(func(f): return e.has(f)):
+		_say("error", id, "This needs \"%s\"." % "\" or \"".join(one_of))
+	if layer == "changes" and _is_gone(e) and _number(e.get("damage")) and e.damage > 0:
+		_say("warning", id, "This building is taken away, so its \"damage\" does nothing.")
 	if e.get("damage") is float or e.get("damage") is int:
 		if layer == "buildings" and not _d.about(layer, e).has("section") and not is_zero_approx(fmod(e.damage, 100.0)):
 			_say("error", id, "Only a block of flats can be partly damaged. For this it is 0, or 100 for a collapsed one.")
@@ -184,6 +224,38 @@ func _entry(layer: String, id: String, e: Dictionary) -> int:
 		_say("error", id, "\"was\" has to be an entry with { }.")
 	_on_the_map(id, layer, e, place)
 	return points
+
+
+static func _is_gone(e: Dictionary) -> bool:
+	return e.get("gone") is bool and e.gone
+
+
+# The houses of the map that the maker has taken away: their ground is free.
+func _gone_houses() -> Dictionary:
+	var out := {}
+	for n in _good.changes:
+		if _is_gone(_good.changes[n]):
+			var i := _house_of_map(_d.point(_good.changes[n].at))[0] as int
+			if i >= 0:
+				out[i] = true
+	return out
+
+
+# [which house of the survey is meant by this spot, how far away it is]
+func _house_of_map(at: Vector2) -> Array:
+	if _plots.is_empty():
+		for h in _survey.get("houses", []):
+			_plots.append(_d.footprint(h.merged({"kind": ""}, true)) if _d.is_point(h.get("at")) and _d.is_point(h.get("size")) else null)
+	var best := -1
+	var far := INF
+	for i in _plots.size():
+		if _plots[i] != null:
+			var here := at.distance_squared_to(at.clamp(_plots[i].position, _plots[i].end))
+			if here < far:
+				far = here
+				best = i
+	far = sqrt(far)
+	return [best if far <= 3.0 else -1, far]
 
 
 func _line(id: String, layer: String, e: Dictionary, place: String, closed: bool) -> int:
@@ -230,6 +302,9 @@ func _field(id: String, f: String, about: Dictionary, value, e: Dictionary) -> v
 		"text":
 			if not value is String or value.length() > 60:
 				_say("error", id, "\"%s\" has to be a short text." % f)
+		"yes_no":
+			if not value is bool:
+				_say("error", id, "\"%s\" has to be true or false, without quotes." % f)
 		"size":
 			if not _d.is_point(value):
 				_say("error", id, "\"size\" is written as [front, depth] in metres.")
@@ -337,6 +412,7 @@ var _roads: Ground
 var _water: Ground
 var _cliffs: Ground
 var _trenches: Ground       # fire trenches of the maker
+var _laid: Ground           # everything they dug or laid, only for has_room
 
 
 func _things_together() -> void:
@@ -345,6 +421,7 @@ func _things_together() -> void:
 	_water = Ground.new()
 	_cliffs = Ground.new()
 	_trenches = Ground.new()
+	_laid = null
 	for n in _land.roads:
 		if _usable("country.roads", n):
 			_roads.add_line(_d.points_of("country.roads", _land.roads[n]), _d.width_of("country.roads", _land.roads[n]), n)
@@ -356,7 +433,12 @@ func _things_together() -> void:
 			_cliffs.add_line(_d.points_of("country.plateaus", _land.plateaus[n]), 2.0, n, true)
 	for s in _survey.get("streets", []):
 		_roads.add_line(_d._points(s.get("points")), float(s.get("width", 6.0)), "")
-	for h in _survey.get("houses", []):
+	var gone := _gone_houses()
+	var of_map = _survey.get("houses", [])
+	for i in of_map.size():
+		var h = of_map[i]
+		if gone.has(i):
+			continue
 		if _d.is_point(h.get("at")) and _d.is_point(h.get("size")):
 			var r: Rect2 = _d.footprint(h.merged({"kind": ""}, true))
 			_houses.add(r, [r, ""])
@@ -473,27 +555,21 @@ func _changes() -> void:
 		var e: Dictionary = _good.changes[n]
 		var at: Vector2 = _d.point(e.at)
 		for h in _houses.at(Rect2(at, Vector2.ZERO)):
-			if h[1] != "" and h[0].has_point(at):
+			if h[1] != "" and h[0].has_point(at) and not _is_gone(e):
 				_say("warning", id, "This is a building you added yourself. Give \"%s\" its own \"damage\" instead." % h[1].trim_prefix("buildings."))
 		if not _survey.has("houses"):
 			continue
-		var best := -1
-		var far := INF
-		for i in houses.size():
-			if _d.is_point(houses[i].get("at")) and _d.is_point(houses[i].get("size")):
-				var r: Rect2 = _d.footprint(houses[i].merged({"kind": ""}, true))
-				var here: float = 0.0 if r.has_point(at) else (at - at.clamp(r.position, r.end)).length()
-				if here < far:
-					far = here
-					best = i
-		if far > 3.0:
+		var found := _house_of_map(at)
+		var best: int = found[0]
+		var far: float = found[1]
+		if best < 0:
 			_say("warning", id, "There is no building here%s." % (", the nearest is %d m away" % roundi(far) if far < 200.0 else ""))
 			continue
 		if taken.has(best):
 			_say("warning", id, "\"%s\" already changes this building." % taken[best])
 		taken[best] = n
 		var h: Dictionary = houses[best]
-		if not _same(h.get("kind"), "block") and fmod(e.damage, 100.0) != 0.0:
+		if not _is_gone(e) and not _same(h.get("kind"), "block") and fmod(e.damage, 100.0) != 0.0:
 			_say("error", id, "Only a block of flats can be partly damaged. Here it is 0, or 100 to let it collapse.")
 		var was: Dictionary = e.was if e.get("was") is Dictionary else {}
 		if was.has("kind") and not _same(was.kind, h.get("kind")) or _d.is_point(was.get("size")) and _d.point(was.size).distance_to(_d.point(h.size)) > 1.5:

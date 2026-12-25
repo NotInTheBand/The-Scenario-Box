@@ -267,6 +267,20 @@ func _answer(id: String, choices: Array, i: int, all: VBoxContainer) -> void:
 		if v is String:
 			mission.put_in(id, spot + ".set", mission_with(sets, v, _first_of(v)))))
 	row.add_child(remember)
+	# What follows is written in triggers. Here is the way to them, and to a first one.
+	var after: Array = sheet.window.quick.after_answer(id, i)
+	var then: Button = sheet.parts.button(say("ask.then") if after.is_empty() else "→ " + mission.title(after[0]) + ("" if after.size() == 1 else " +%d" % (after.size() - 1)), Callable(), "plus" if after.is_empty() else "", say("ask.then_tip"))
+	then.clip_text = not after.is_empty()
+	then.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	if not after.is_empty():
+		then.custom_minimum_size.x = sheet.look.px(150)
+	then.pressed.connect(func() -> void:
+		sheet.window._let_go()
+		if after.is_empty():
+			sheet.window.quick.when_answered(id, i, then.get_global_rect())
+		else:
+			sheet.window.choose_thing(after[0]))
+	row.add_child(then)
 	var gone: Button = sheet.parts.button("", func() -> void: mission.take_out(id, [spot]), "cross", say("menu.remove"))
 	gone.disabled = choices.size() <= 2
 	row.add_child(gone)

@@ -9,8 +9,9 @@ const MOST_BYTES := 2 * 1024 * 1024
 const MOST_COPIES := 200                 # of maps, and as many of maps with drawn land. The oldest go first
 const FAR := 5000.0
 ## How many entries a list may have. More than twice what the largest map has.
-const MOST := {"streets": 4000, "houses": 4000, "gardens": 8000, "bridges": 200, "problems": 200}
-const LAYERS := ["towns", "roads", "rivers", "woods", "plateaus", "hills", "fords", "starts"]
+const MOST := {"streets": 4000, "houses": 4000, "bridges": 200, "problems": 200, "grounds": 8000}
+const MOST_RELIEF := 40000               # letters
+const LAYERS := ["towns", "roads", "rivers", "woods", "plateaus", "hills", "lakes", "fords", "starts"]
 const MOST_IN_LAYER := 1000
 const MOST_POINTS := 400
 const MOST_RAMPS := 24
@@ -140,6 +141,10 @@ static func sound(survey: Dictionary) -> Dictionary:
 	for part in MOST:
 		var from: Variant = survey.get(part)
 		out[part] = from.slice(0, MOST[part]).filter(_is_sound.bind(part)) if from is Array else []
+	# The heights behind the lines on the map, as bytes in base64.
+	var relief: Variant = survey.get("relief")
+	if relief is String and relief.length() <= MOST_RELIEF and relief.length() % 4 == 0 and RegEx.create_from_string("^[A-Za-z0-9+/]*=?=?$").search(relief) != null:
+		out["relief"] = relief
 	return out
 
 
@@ -170,7 +175,7 @@ static func _is_sound(entry: Variant, part: String) -> bool:
 			return entry.has("points")
 		"woods", "plateaus":
 			return entry.has("outline")
-		"houses", "gardens":
+		"houses", "grounds":
 			return entry.has("at") and entry.has("size")
 		"problems":
 			return entry.has("text")

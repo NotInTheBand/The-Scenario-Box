@@ -175,6 +175,7 @@ Gods Eye View adds, all explained in [gods-eye.md](gods-eye.md), "With others":
 | `eye` | `on`, `used` | The host is in Gods Eye View now, and has changed something in this battle |
 | `reins` | `men`, `vehicles`: numbers in short, such as `"12-19,40"` | What this player can't lead now. For the game layer of a guest, never shown |
 | `eye_led` | `quiet` | The host leads some of this player's units for now. `quiet`: they hold their fire until an enemy is close |
+| `ruins` | `fell` | Not for a screen: which added buildings have fallen since the start, as JSON, for somebody who comes in late (`let_fall` in `land.gd`) |
 
 `line` and `sign` carry `name` and `side` if the person was only added during the battle, and `end` has `helped` if the host changed anything.
 

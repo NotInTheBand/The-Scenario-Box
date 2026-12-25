@@ -227,9 +227,9 @@ func _plain(land: Dictionary, survey: Dictionary, half: float, own: Dictionary) 
 	for e in own.changes.values() if own.get("changes") is Dictionary else []:
 		if e is Dictionary and e.get("gone") == true:
 			gone.append_array(Array(_points([e.get("at")])))
-	for list in [survey.get("houses"), survey.get("gardens"), own.buildings.values() if own.get("buildings") is Dictionary else null]:
+	for list in [survey.get("houses"), survey.get("grounds"), own.buildings.values() if own.get("buildings") is Dictionary else null]:
 		for h in list if list is Array else []:
-			if h is Dictionary:
+			if h is Dictionary and str(h.get("kind")) != "quarter":
 				var size := _points([h.get("size")])
 				if _is_number(h.get("sections")):
 					size = PackedVector2Array([Vector2(clampf(h.sections, 1.0, 8.0) * 15.0, 12.0)])

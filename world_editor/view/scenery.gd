@@ -26,7 +26,10 @@ var map_data: RefCounted
 var half := 560.0
 var relief                               # format/relief.gd with the hills, or null
 var fords := []                         # as format/fords.gd finds them
-var houses := []                         # of the map, as in the survey
+var houses := []                         # of the map, as in the survey, without those that are taken away
+
+var _all_houses := []
+var _standing: MeshInstance3D
 
 var _tops := []                          # [{"line", "box", "y", "low", "ramps"}, ...], the lowest first
 var _look := {}
@@ -34,7 +37,8 @@ var _look := {}
 
 func build(survey: Dictionary, guesses: Array) -> void:
 	half = survey.half
-	houses = survey.get("houses", [])
+	_all_houses = survey.get("houses", [])
+	houses = _all_houses
 	_look = {}
 	var looks: Dictionary = LOOKS.get(str(survey.get("code", "")).left(1), LOOKS.A)
 	for part in looks:
@@ -42,7 +46,7 @@ func build(survey: Dictionary, guesses: Array) -> void:
 	_light()
 	_find_tops(survey.country.get("plateaus", {}))
 	_lay(survey)
-	_stand(houses, false)
+	_standing = _stand(houses, false)
 	_stand(guesses, true)
 	_plant(survey)
 
@@ -160,13 +164,28 @@ func _lay(survey: Dictionary) -> void:
 
 # --- Houses
 
-func _stand(all: Array, guessed: bool) -> void:
-	if all.is_empty():
+## The houses of the map at these spots are gone, all others stand.
+func without(spots: Array) -> void:
+	var left := _all_houses.filter(func(house: Dictionary) -> bool:
+		var box: Rect2 = map_data.footprint(house.merged({"kind": "house"}, false))
+		return not spots.any(func(p: Vector2) -> bool: return box.has_point(p)))
+	if left.size() == houses.size() and left == houses:
 		return
+	houses = left
+	if is_instance_valid(_standing):
+		_standing.free()
+	_standing = _stand(houses, false)
+
+
+func _stand(all: Array, guessed: bool) -> MeshInstance3D:
+	if all.is_empty():
+		return null
 	var s := _shapes()
 	for house in all:
 		building(s, house, _look.roof, guessed)
-	add_child(s.instance())
+	var made: MeshInstance3D = s.instance()
+	add_child(made)
+	return made
 
 
 ## One building in the words of a scenario. A guessed one is a pale box, so that nobody takes it for the real one.

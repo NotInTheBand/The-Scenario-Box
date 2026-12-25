@@ -95,7 +95,7 @@ func _nonsense() -> void:
 	for x in [null, 7, "x", [], {}, [1], [[0, 0]], [[INF, 0]], [["a", "b"]], NAN, -5, 1e30]:
 		for f in ["points", "width", "height", "top", "kind"]:
 			var r := _of({"a": _hill([[0, 0]]).merged({f: x}, true), "b": x}, {"roads": {"r": x, "s": {"points": x}}, "rivers": x, "towns": {"t": {"at": x, "radius": x}}},
-				{"houses": x, "streets": [x, {"points": x, "width": x}], "gardens": [{"at": [0, 0], "size": x}]}, {"works": {"w": x}, "buildings": x, "craters": {"c": {"at": x, "radius": x}}})
+				{"houses": x, "streets": [x, {"points": x, "width": x}], "grounds": [{"at": [0, 0], "size": x}]}, {"works": {"w": x}, "buildings": x, "craters": {"c": {"at": x, "radius": x}}})
 			good = good and is_finite(r.at(Vector2(3, 3)))
 	_ok("nonsense makes no hill and no noise", good)
 

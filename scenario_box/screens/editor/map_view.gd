@@ -40,6 +40,9 @@ var draw_arrows: Callable
 
 ## hills.gd, or null where hills are only drawn as signs.
 var hills: RefCounted
+## The real battlefield is behind the map, so the map draws no land of its own. Only what is chosen, and the edges of what `marked` names.
+var on_ground := false
+var marked := ""
 
 var zoom := 0.6
 var centre := Vector2.ZERO
@@ -56,6 +59,8 @@ var _taken := {}                # Vector2i -> [Rect2, ...]: where words and sign
 var _written := []              # [[words, Rect2, id], ...]: what is on the map now
 var _due := true                # it is drawn anew with the next picture
 var _drawn_at := {}
+var _houses := PackedVector2Array()
+var _houses_of := []            # which survey they are from
 
 
 func _ready() -> void:
@@ -210,20 +215,96 @@ func _draw_land() -> void:
 	_due = false
 	var area := Rect2(Vector2.ZERO, size).grow(SPARE)
 	var to := put()
-	_land.draw_rect(area, symbols.PAPER)
+	_tell_season()
+	if on_ground:
+		_draw_on_ground(to)
+		if not plain:
+			_grid(area, to)
+		_frame(area, to)
+		return
+	_land.draw_rect(area, symbols.paper())
 	var view := seen(SPARE)
-	for thing in things.call() if things.is_valid() else []:
-		if thing[1] in LAND and _is_seen(thing, view):
+	var land: Array = (things.call() if things.is_valid() else []).filter(func(thing: Array) -> bool: return thing[1] in LAND and _is_seen(thing, view))
+	if symbols.game_look:
+		_draw_game_land(land, to, view)
+	else:
+		for thing in land:
 			_draw_one(_land, thing, to)
 	symbols.survey(_land, survey, to, view.grow(30.0), 0.35 if stale else 1.0)
 	if work == "mission" and not both:
-		_land.draw_rect(area, Color(symbols.PAPER, 0.4))
+		_land.draw_rect(area, Color(symbols.paper(), 0.4))
 	if not plain:
 		_grid(area, to)
 	_frame(area, to)
 
 
+# As the game's own maps do it: height lines, woods below high ground, and every edge of a road below every road.
+func _draw_game_land(land: Array, to: Transform2D, view: Rect2) -> void:
+	symbols.relief(_land, survey, to, view)
+	var roads := []
+	for layer in ["country.woods", "country.plateaus", "country.towns", "country.rivers", "country.roads"]:
+		for thing in land:
+			if thing[1] != layer or (layer == "country.towns" and _has_houses(thing[2]) and not stale):
+				if thing[1] == layer and chosen.has(thing[0]):
+					symbols.glow(_land, layer, thing[2], to)
+				continue
+			var line: PackedVector2Array = to * map_data.points_of(layer, thing[2])
+			if layer == "country.roads" and line.size() > 1:
+				if chosen.has(thing[0]):
+					symbols.glow(_land, layer, thing[2], to)
+				roads.append([line, symbols.road_width(thing[2], zoom), 0.55 if thing.size() > 3 and thing[3] == "ghost" else 1.0])
+			else:
+				_draw_one(_land, thing, to)
+	for road in roads:
+		symbols.road_edge(_land, road[0], road[1], road[2])
+	for road in roads:
+		symbols.road_middle(_land, road[0], road[1], road[2])
+
+
+# The land is there already. Lines show where its parts lie, so that they can be taken hold of.
+func _draw_on_ground(to: Transform2D) -> void:
+	var view := seen(SPARE)
+	for thing in things.call() if things.is_valid() else []:
+		if not thing[1] in LAND or not _is_seen(thing, view):
+			continue
+		if chosen.has(thing[0]):
+			symbols.glow(_land, thing[1], thing[2], to)
+		elif thing[1] == marked:
+			var line: PackedVector2Array = to * map_data.points_of(thing[1], thing[2])
+			if map_data.shape_of(thing[1], thing[2]) == "circle" and not line.is_empty():
+				symbols.town_edge(_land, line[0], map_data.width_of(thing[1], thing[2]) * 0.5 * zoom, Color(1, 1, 1, 0.85))
+				continue
+			if map_data.shape_of(thing[1], thing[2]) == "area" and line.size() > 2:
+				line.append(line[0])
+			if line.size() > 1:
+				_land.draw_polyline(line, Color(symbols.INK, 0.5), 4.0, true)
+				_land.draw_polyline(line, Color(1, 1, 1, 0.9), 1.8, true)
+
+
+# A town whose houses are known needs no sign of its own.
+func _has_houses(town: Dictionary) -> bool:
+	var spots: PackedVector2Array = map_data.points_of("country.towns", town)
+	var key := [survey.get("code"), survey.get("houses", []).size() if survey.get("houses") is Array else 0]
+	if key != _houses_of:
+		_houses_of = key
+		_houses = PackedVector2Array()
+		for house in survey.houses if key[1] > 0 else []:
+			if house is Dictionary and symbols.is_point(house.get("at")):
+				_houses.append(Vector2(house.at[0], house.at[1]))
+	var far: float = map_data.width_of("country.towns", town) * 0.5
+	for p in _houses:
+		if not spots.is_empty() and p.distance_to(spots[0]) < far:
+			return true
+	return false
+
+
+# Maps side by side share the symbols, so each says its own before it draws.
+func _tell_season() -> void:
+	symbols.season = symbols.season_of(survey.get("code"))
+
+
 func _draw_things(mission: bool) -> void:
+	_tell_season()
 	var sheet := _mission if mission else _upon
 	sheet.modulate.a = _strength(mission)
 	if mission:
@@ -244,6 +325,8 @@ func _draw_hills() -> void:
 
 # How strong the one half of the work is drawn, while the maker is at this or the other one.
 func _strength(mission: bool) -> float:
+	if on_ground and not mission:
+		return 0.6                    # the trenches themselves are there, too
 	return 1.0 if mission == (work == "mission") or plain or both else 0.42
 
 
@@ -272,6 +355,7 @@ func say_along(_on: Control, line: PackedVector2Array, text: String, colour: Col
 # routes, then the land, then what arrows say. A name without room stays away until its thing is chosen or the map is closer.
 # This is always asked for after the mission's own sheet, so `_ways` is there by then.
 func _draw_words() -> void:
+	_tell_season()
 	_taken = {}
 	_written = []
 	if plain:
@@ -389,7 +473,7 @@ func _name(thing: Array, to: Transform2D) -> Array:
 		spots = [at + Vector2(0, 13), at + Vector2(0, -13), at + Vector2(0, 28)]
 	elif thing[1] == "country.starts":
 		strength = _strength(false)
-		spots = [at + Vector2(0, 16), at + Vector2(0, -34)]
+		spots = [at + Vector2(0, 20), at + Vector2(0, -22)] if symbols.game_look else [at + Vector2(0, 16), at + Vector2(0, -34)]
 	elif thing[1] == "places" and thing[2].has("path"):
 		first = 3
 		strength = _strength(true)
@@ -414,7 +498,7 @@ func write(on: Control, at: Vector2, text: String, big := 13, colour := Color("2
 	var font: Font = look.font(weight)
 	var wide := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x
 	var from := (at + Vector2(-wide * 0.5, big * 0.36)).round()
-	on.draw_string_outline(font, from, text, HORIZONTAL_ALIGNMENT_LEFT, -1, big, 5, Color(symbols.PAPER, 0.9 * colour.a))
+	on.draw_string_outline(font, from, text, HORIZONTAL_ALIGNMENT_LEFT, -1, big, 5, Color(symbols.paper(), 0.9 * colour.a))
 	on.draw_string(font, from, text, HORIZONTAL_ALIGNMENT_LEFT, -1, big, colour)
 
 
@@ -438,7 +522,7 @@ func _grid(area: Rect2, to: Transform2D) -> void:
 			a[way] = i * step
 			b[way] = i * step
 			var strong := i == 0 or i % 5 == 0
-			_land.draw_line((to * a).round(), (to * b).round(), Color(symbols.INK, 0.2 if strong else 0.075), 1.0)
+			_land.draw_line((to * a).round(), (to * b).round(), Color(symbols.INK, 0.2 if strong else 0.05 if symbols.game_look else 0.075), 1.0)
 			i += 1
 
 
@@ -446,7 +530,7 @@ func _frame(area: Rect2, to: Transform2D) -> void:
 	if half <= 0.0:
 		return
 	var box: Rect2 = to * whole()
-	var dark := Color(0.1, 0.115, 0.125)
+	var dark := Color(0.1, 0.115, 0.125, 0.45 if on_ground else 1.0)
 	for strip in [
 		Rect2(area.position, Vector2(area.size.x, box.position.y - area.position.y)),
 		Rect2(Vector2(area.position.x, box.end.y), Vector2(area.size.x, area.end.y - box.end.y)),

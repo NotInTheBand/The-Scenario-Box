@@ -123,6 +123,8 @@ func shape_of(layer: String, entry: Dictionary) -> String:
 
 ## What the word list says about this layer, with what it says about the entry's kind on top.
 func about(layer: String, entry := {}) -> Dictionary:
+	if layer == "houses":
+		layer = "buildings"         # the editor's name for those that the map has by itself
 	var kind = entry.get("kind")
 	var key := "%s/%s" % [layer, kind if kind is String else ""]
 	if not _about.has(key):
@@ -217,7 +219,7 @@ func footprint(building: Dictionary) -> Rect2:
 ## [along the front, depth] as Vector2. A block has whole sections instead of a size.
 func size_of(building: Dictionary) -> Vector2:
 	var kind := about("buildings", building)
-	if kind.has("section"):
+	if kind.has("section") and (building.has("sections") or not is_point(building.get("size"))):      # a survey only knows the size
 		return Vector2(kind.section[0] * clampf(_number(building.get("sections"), 1.0), 1.0, 50.0), kind.section[1])
 	return point(building.size).abs() if is_point(building.get("size")) else Vector2.ZERO
 
@@ -431,9 +433,19 @@ func _ids_with_lines(scenario: Dictionary, country: Dictionary, only_trenches: b
 ## A short text that is the same for the same land. Only from a survey of the code alone, without anything drawn.
 func fingerprint(survey: Dictionary) -> String:
 	var lines := PackedStringArray()
-	_write_down("", {"half": survey.get("half"), "country": survey.get("country"), "houses": survey.get("houses"), "streets": survey.get("streets")}, lines)
+	var houses = survey.get("houses")
+	if houses is Array:
+		# What we know better by now about the same house doesn't make it another map.
+		houses = houses.map(func(h): return _without(h, "yard") if h is Dictionary else h)
+	_write_down("", {"half": survey.get("half"), "country": survey.get("country"), "houses": houses, "streets": survey.get("streets")}, lines)
 	lines.sort()
 	return "\n".join(lines).sha256_text().left(12)
+
+
+static func _without(entry: Dictionary, key: String) -> Dictionary:
+	var out := entry.duplicate()
+	out.erase(key)
+	return out
 
 
 # Whole decimetres, and one line for each value, so that neither order nor the last digit counts.

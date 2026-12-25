@@ -1,7 +1,7 @@
 extends Node
 ## A battle on somebody else's computer, seen from here: into the host's match by the game's own way, and out again.
 ## The game brings the map, the units and what they do. Of ours there are only a drawn map, which has to be the same on
-## both sides, the fog of war, the copy of the saved war, and what the screens show, which comes from the host (online/story.gd).
+## both sides, the houses that the scenario adds or takes away, the fog of war, the copy of the saved war, and what the screens show, which comes from the host (online/story.gd).
 
 signal told(message: Dictionary)     # as from battle.gd: loading, in, left, problem
 signal log_line(text: String)
@@ -16,10 +16,14 @@ const PATIENCE := 240.0              # seconds until going in counts as failed. 
 var field
 var war
 var maps
+var land                              # land.gd: every computer changes the houses for itself, the game sends the rest
 var lobby                            # lobby.gd
 var is_ := Is.IDLE
 
 var _wait := 0.0
+var _map := {}                        # what has to be built here, too (for_guest in land.gd)
+var _builds := false                  # and is being built now
+var _run := 0
 var _soldiers := {}                   # person -> the number the game gave this man on every computer
 var _finds := false
 var _fog := false                     # the scenario has fog of war. Each computer draws its own, for the side of its player
@@ -45,6 +49,9 @@ func go(scenario: Dictionary, say: Callable) -> void:
 	if why != "":
 		return _no(why)
 	is_ = Is.GOING
+	_run += 1
+	_builds = false
+	_map = land.for_guest(scenario.map) if scenario.get("map") is Dictionary else {}
 	_soldiers = {}
 	_finds = field.missing(NEEDS, {}, []).is_empty()
 	if not _finds:
@@ -63,10 +70,21 @@ func leave() -> void:
 		_over()
 
 
-## What the host tells the screens. Signs say which soldier a person is.
-func hear(message: Dictionary) -> void:
+## In the match, and with everything of the map in its place. What falls from now on the game tells by itself.
+func is_ready() -> bool:
+	return is_ == Is.IN and not _builds
+
+
+## What the host tells the screens. Signs say which soldier a person is. True if it isn't for a screen.
+func hear(message: Dictionary) -> bool:
+	if message.get("m") == "ruins":
+		var json := JSON.new()              # says nothing about nonsense
+		if is_ready() and json.parse(str(message.get("fell"))) == OK and json.data is Dictionary:
+			land.let_fall(json.data)
+		return true
 	if message.get("m") == "sign" and message.get("on") == true and message.has("who") and message.has("soldier") and _soldiers.size() < MOST:
 		_soldiers[message.who] = int(message.soldier)
+	return false
 
 
 ## As in battle.gd, for people with a sign. Other things aren't known here: null.
@@ -92,7 +110,10 @@ func _process(seconds: float) -> void:
 			# On other land than the host's, the game itself says so and doesn't let anybody in.
 			if not maps.end():
 				log_line.emit("The drawn land of this map wasn't built here.")
+			_builds = land.has_work(_map)
 			told.emit({"m": "in"})
+			if _builds:
+				_build()
 		elif _wait <= 0.0 or lobby.ours == 0:
 			_give_back()
 			if not field.menu_is_up():
@@ -100,6 +121,22 @@ func _process(seconds: float) -> void:
 			told.emit({"m": "problem", "text": "The match of the host couldn't be joined. You can try it again."})
 	elif is_ == Is.IN and field.menu_is_up():
 		_over()
+
+
+# The game has compared the maps by now, as they were before anybody changed them.
+func _build() -> void:
+	var run := _run
+	if land.missing().is_empty():
+		field.is_guest()
+		var came: Array = await land.lay(_map, {})
+		if run != _run or is_ != Is.IN:
+			return
+		for x in came:
+			if x.why != "":
+				log_line.emit("map.%s: %s" % [x.id, x.why])
+	else:
+		log_line.emit("The houses that this scenario changes can't be changed here. This version of the game lacks what that needs.")
+	_builds = false
 
 
 func _over() -> void:
@@ -114,6 +151,10 @@ func _over() -> void:
 func _give_back() -> void:
 	is_ = Is.IDLE
 	_soldiers = {}
+	_map = {}
+	_builds = false
+	_run += 1
+	land.give_back()
 	maps.end()
 	field.give_back()
 

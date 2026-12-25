@@ -48,6 +48,7 @@ var draw_arrows: Callable
 ## The map shows the real battlefield, so it draws no land of its own. Only what is chosen, the edges of what `marked` names, and
 ## what isn't there yet. With `live` the battlefield itself lies behind the map, or else `picture` is drawn, a square of the whole map.
 var on_ground := false
+var small := false               # the map in the corner: groups are dots
 var live := false
 var picture: Texture2D
 var houses := Callable()        # the houses of the map that are still there. Without it, all of the survey
@@ -472,11 +473,26 @@ func _strength(mission: bool) -> float:
 
 
 func _draw_one(on: Control, thing: Array, to: Transform2D) -> void:
+	if small and thing[1] in MISSION:
+		_draw_small(on, thing, to)
+		return
 	if chosen.has(thing[0]):
 		symbols.glow(on, thing[1], thing[2], to)
 	if thing[1] == "country.hills" and hills != null:
 		return
 	symbols.draw(on, thing[1], thing[2], to, thing[3] if thing.size() > 3 else "")
+
+
+# On a map as small as a stamp the signs of groups would cover everything. So there a group is a dot, and areas and routes stay away.
+func _draw_small(on: Control, thing: Array, to: Transform2D) -> void:
+	var line: PackedVector2Array = map_data.points_of(thing[1], thing[2])
+	if line.is_empty() or thing[1] != "groups" and not chosen.has(thing[0]):
+		return
+	var at: Vector2 = to * line[0]
+	if chosen.has(thing[0]):
+		on.draw_circle(at, 6.0, symbols.CHOSEN, true, -1.0, true)
+	on.draw_circle(at, 3.6, Color.WHITE, true, -1.0, true)
+	on.draw_circle(at, 2.8, symbols.side_colour(thing[2].get("side")) if thing[1] == "groups" else symbols.INK, true, -1.0, true)
 
 
 func _is_seen(thing: Array, view: Rect2) -> bool:

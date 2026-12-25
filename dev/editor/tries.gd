@@ -94,6 +94,7 @@ func _second_half() -> void:
 	await _a_rescue()
 	await _by_itself()
 	await _a_raid()
+	await _a_convoy()
 	await _ground_stays()
 	await _mended()
 	await _goal_after_goal()
@@ -5729,6 +5730,38 @@ func _a_raid() -> void:
 	ok("it can be won, and only what loses something never ran: " + w.dry._outcome, w.dry.run.engine.report().result == "won" and w.dry.run.engine.report().goals.values().all(func(how: String) -> bool: return how == "done") and not w.dry._outcome.contains("never"))
 	w.leave_dry_run()
 
+
+
+## A convoy: a way on the map, the goal to stop it in time, and the first drawing of the briefing where they meet.
+func _a_convoy() -> void:
+	print("--- a convoy")
+	w.work_on(w.files.fresh("Convoy"), false)
+	w._close_picker()
+	edits.set_part(["map", "code"], "W2-MADE-UP-1")
+	w.set_work("mission")
+	await look(0, 0, 1.6)
+	mission.add("groups", {"name": "Ambush", "side": "west", "seat": "first", "units": ["rifles"], "at": [20, 90]}, "ambush")
+	mission.add("groups", {"name": "Convoy", "side": "east", "owner": "story", "units": ["rifles"], "at": [-200, 0]}, "convoy")
+	desk.choose(["groups.convoy"])
+	await t._wait(0.1)
+	await t.click(on(-60, 10), MOUSE_BUTTON_RIGHT, true)
+	await t._wait(0.1)
+	await t.click(on(120, 0), MOUSE_BUTTON_RIGHT, true)
+	await t._wait(0.1)
+	var way: Array = w.quick.way_of("groups.convoy").map(func(order: Dictionary) -> String: return order.place)
+	await t.key(KEY_G)
+	await t._wait(0.1)
+	await t.write("before it")
+	await t.key(KEY_ENTER)
+	await t._wait(0.3)
+	ok("G on a group with a way: stop it before its end", way.size() == 2 and mission.ids("goals").size() == 1 and mission.ids("triggers").any(func(id: String) -> bool: return mission.entry(id).get("when") == {"enters": way[1], "who": "convoy"} and mission.entry(id).do[0].has("fail")))
+	await layer("briefing")
+	await t._wait(0.2)
+	await t.push(say("briefing.add_arrow"))
+	await t._wait(0.2)
+	var arrow: Dictionary = mission.briefing()[-1]
+	ok("the first arrow leads from the players to where they meet it %s" % [arrow], arrow.get("to") == way[0] and arrow.has("from") and desk.map_data.point(mission.entry("places." + arrow.from).at) == Vector2(20, 90))
+	ok("and nothing is wrong with it", _wrong_with("briefing").is_empty())
 
 
 ## Choosing a group while areas are in hand brings more tools above the map. The ground stays under the mouse meanwhile.

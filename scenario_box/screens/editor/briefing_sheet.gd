@@ -173,7 +173,7 @@ func _new_line(at: int) -> void:
 # It leads from where the players start to their first goal, or marks that goal, if both are at places that stay.
 func _new_drawing(what: String) -> void:
 	var made := {"draw": what, "ink": "blue" if what == "arrow" else "red"}
-	var goals: Array = mission.ids("goals").map(func(id: String) -> Variant: return mission.entry(id).get("place") if mission.entry(id) is Dictionary and not mission._yes(mission.entry(id).get("waits")) else null)
+	var goals: Array = mission.ids("goals").map(_where_the_goal_is)
 	goals = goals.filter(func(place: Variant) -> bool: return _middle(place) != null)
 	mission._as_one(say("do.add", {"what": say("briefing." + what)}), func() -> void:
 		if not goals.is_empty():
@@ -183,6 +183,19 @@ func _new_drawing(what: String) -> void:
 			if from != null and from != made.get("to"):
 				made["from"] = from
 		_put_at(mission.briefing().size(), made))
+
+
+# The place of a goal that is open from the start. Whoever has to be stopped on a way is met where that way leads first.
+func _where_the_goal_is(id: String) -> Variant:
+	var goal: Variant = mission.entry(id)
+	if not goal is Dictionary or mission._yes(goal.get("waits")):
+		return null
+	if goal.has("place") or not goal.get("group") is String:
+		return goal.get("place")
+	for order in sheet.window.quick.way_of("groups." + goal.group):
+		if order is Dictionary and _middle(order.get("place")) != null:
+			return order.place
+	return null
 
 
 # The area in which the first group of a player stands, a new one if there is none, and null without such a group.

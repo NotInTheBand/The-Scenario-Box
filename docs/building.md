@@ -96,7 +96,7 @@ The quick way: choose a group, a person or an area on the map, or a goal, a talk
 
 **A rescue:** a right click on the map, "One person with a name", puts one man there who is somebody. T on him offers "Free somebody": he stands still and nothing hurts him until the players are with him, then he is theirs to bring to a place. Goals come with it.
 
-**A convoy:** G on an enemy group that has a way offers "Players have to destroy it before it gets to" its last place: the goal, and the trigger that fails it.
+**A convoy:** G on an enemy group that has a way offers "Players have to destroy it before it gets to" its last place: the goal, and the trigger that fails it. The first arrow of a briefing leads from the players' start to their first goal, here to the first place on the convoy's way.
 
 **A raid:** G on an area offers "Players have to blow it up" and opens the ready-made "Blow something up": a button while somebody is there, a countdown, an explosion, and the goal is reached. G on an enemy group makes the extra goal of not being noticed by them, G on a group of the players that of losing nobody. Each comes with the trigger that fails it, and counts as done at the end otherwise (`unless_failed` in the format).
 
@@ -128,7 +128,7 @@ The list of problems at the lower right follows every change. A click leads to t
 
 **Dry run** (F6) plays the triggers on the map without a battle. Nobody fights: the maker says who falls, who is noticed and what a player answers, with the buttons under the map or a click on a group. What a player could call for at that moment has a button on the right. The groups walk where they are ordered. On the right stands what happened, and for each trigger that hasn't run, what it still waits for. A click on the line of time goes back or ahead. **Save as a test** keeps what they let happen and what came of it. A saved test runs again after every change and turns up among the problems when something comes out differently.
 
-**Play it through** plays the players' part, too: from goal to goal the straight way, past everything that lies between. Then it says whether and how the mission ends, and which triggers never ran. Its steps stand in the same plan, so any of them can be taken out, or the whole kept as a test. Of the twenty missions that come with the mod it brings nineteen to a good end by itself; the twentieth needs four trucks that go to and fro. A group can also be **pulled** somewhere with the mouse, and walks there.
+**Play it through** plays the players' part, too: from goal to goal the straight way, past everything that lies between. Then it says whether and how the mission ends, and which triggers never ran. Its steps stand in the same plan, so any of them can be taken out, or the whole kept as a test. It brings every mission that comes with the mod to a good end by itself, except *Nine Loads*, which needs four trucks that go to and fro. A group can also be **pulled** somewhere with the mouse, and walks there.
 
 **Play from here**, beside it, begins the real battle at that moment, without the briefing. Groups stand where the dry run had them, with as many as it had left. Whoever fell is gone, counted values and goals stay, and orders under way go on. Afterwards the editor shows that moment of the dry run again. "Start again" in the battle goes back to the same moment. So the end of a long mission can be tried without playing its beginning. Tried outside the game only (December 2026).
 

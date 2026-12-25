@@ -128,6 +128,14 @@ func test_sentences_are_still_the_same() -> void:
 			check(plain.contains("\"%s\"" % text), "%s isn't said anywhere: %s" % [key, english[key]])
 	for x in [["why.gone_notice", "notices what soldiers see"], ["why.gone_people", "has people with a name and a skill of their own"], ["why.gone_supplies", "asks about ammunition or helps up the wounded"]]:
 		check(plain.contains(x[1]) and english[x[0]].contains(x[1]), x[0])
+	for layer in words.map.layers:
+		same(english.get("map.kind." + layer), words.map.layers[layer].one, "the layer " + layer)
+		for kind in words.map.layers[layer].get("kinds", {}):
+			same(english.get("map.kind." + kind), words.map.layers[layer].kinds[kind].one, "the kind " + kind)
+	for f in words.map.fields:
+		same(english.get("map.what." + f), words.map.fields[f].text, "the field " + f)
+		for one in words.map.fields[f].get("choices", {}):
+			same(english.get("map.what.%s.%s" % [f, one]), words.map.fields[f].choices[one], "the choice " + one)
 	for n in words.units:
 		same(english.get("unit." + n), words.units[n].says, "the unit " + n)
 	for n in words.orders:

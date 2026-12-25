@@ -512,7 +512,12 @@ func kind_name(which: String, kind: String) -> String:
 		return mission.unit_name(kind)
 	if is_mission(which) or mission.ONES.has(which):
 		return say("one." + mission.ONES.get(which, which.trim_suffix("s")))
-	return str(map_data.about(which, {"kind": kind} if kind != "" else {}).get("one", say("layer." + which)))
+	return called("kind." + (kind if kind != "" and map_data.kinds(which).has(kind) else which), str(map_data.about(which, {"kind": kind} if kind != "" else {}).get("one", say("layer." + which))))
+
+
+## A name out of the list of words, in the maker's language if somebody has translated it.
+func called(key: String, otherwise: String) -> String:
+	return say(key) if look.words.has("map." + key) else otherwise
 
 
 ## The name of a thing for people: its own, or its kind and number.

@@ -229,7 +229,7 @@ func _field(f: String, about: Dictionary, ids: Array) -> void:
 	if about.get("type") in ["number", "percent", "degrees"] and not (value is int or value is float):
 		value = about.get("usual", about.get("least", 0))
 	var give := func(now: Variant) -> void: desk.set_fields({f: now})
-	var text := str(about.get("text", f))
+	var text: String = desk.called("what." + f, str(about.get("text", f)))
 	match about.get("type"):
 		"yes_no":
 			_all.add_child(parts.check(text, value == true, give))
@@ -238,7 +238,7 @@ func _field(f: String, about: Dictionary, ids: Array) -> void:
 		"choice":
 			var choices := []
 			for one in about.get("choices", {}):
-				choices.append([one, str(about.choices[one])])
+				choices.append([one, desk.called("what.%s.%s" % [f, one], str(about.choices[one]))])
 			_tall(text, parts.choice(choices, null if mixed else value, give))
 		"degrees":
 			if int(about.get("step", 1)) == 90:

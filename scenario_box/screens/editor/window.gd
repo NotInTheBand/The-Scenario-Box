@@ -2194,12 +2194,17 @@ func _fill_pieces() -> void:
 	_fill_piece_rows(own)
 	_list.add_child(parts.padded(look.heading(_say("pieces.ready"), look.SOFT), 8, 12, 8, 4))
 	var ready: Array = desk.pieces.list(home.path_join("pieces"))
+	var land := []
 	for one in ready:
 		var key: String = "map.piece." + one.file.get_file().get_basename()
 		if look.words.has(key):
 			one.name = look.say(key)
 			one.about = look.say(key + ".about")
-	_fill_piece_rows(ready)
+		if one.get("land", false):
+			land.append(one)
+	_fill_piece_rows(ready.filter(func(one: Dictionary) -> bool: return not one in land))
+	_list.add_child(parts.padded(look.heading(_say("pieces.land"), look.SOFT), 8, 12, 8, 4))
+	_fill_piece_rows(land)
 
 
 func _fill_piece_rows(all: Array) -> void:
@@ -2231,7 +2236,7 @@ func _fill_piece_rows(all: Array) -> void:
 		var name: Label = look.label(one.name, 14, look.INK, 540)
 		name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		words.add_child(name)
-		words.add_child(look.label(_say("pieces.size", {"count": int(one.get("things", 0)), "wide": roundi(one.size[0]), "deep": roundi(one.size[1])}), 12, look.FAINT))
+		words.add_child(look.label(_say("pieces.size_one" if int(one.get("things", 0)) == 1 else "pieces.size", {"count": int(one.get("things", 0)), "wide": roundi(one.size[0]), "deep": roundi(one.size[1])}), 12, look.FAINT))
 		inside.add_child(words)
 		row.pressed.connect(func() -> void:
 			hand.hold_copy(read.piece)

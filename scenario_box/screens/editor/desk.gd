@@ -1413,7 +1413,10 @@ func sides_for_piece() -> Dictionary:
 
 
 func lay_out(piece: Dictionary, degrees: int, mirrored: bool) -> RefCounted:
-	var other = make_edits.call({"map": {}, "sides": edits.scenario.get("sides", {}).duplicate(true)})
+	var country := {}                # land of its own, or none could be added
+	for part in piece.get("country", {}) if piece.get("country") is Dictionary else {}:
+		country[part] = {}
+	var other = make_edits.call({"map": {"country": country}, "sides": edits.scenario.get("sides", {}).duplicate(true)})
 	other.place(piece, Vector2.ZERO, degrees, mirrored, sides_for_piece())
 	return other
 

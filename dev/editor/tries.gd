@@ -38,6 +38,7 @@ func run(part := "") -> void:
 	await _lakes()
 	await _fields()
 	await _rivers()
+	await _ready_land()
 	await _layers_and_details()
 	await _looks()
 	await _undo_everything()
@@ -679,9 +680,9 @@ func _copies_and_pieces() -> void:
 	await t.write("Strongpoint")
 	await t.key(KEY_ENTER)
 	await t._wait(0.1)
-	ok("a piece is saved and listed", desk.pieces.list(w.pieces_folder).size() == 1 and w._list.get_child_count() == 10)
+	ok("a piece is saved and listed", desk.pieces.list(w.pieces_folder).size() == 1 and w._list.get_child_count() == 3 + desk.pieces.list(w.home.path_join("pieces")).size())
 	ok("those that come with the Box are good: %s" % [desk.pieces.list(w.home.path_join("pieces")).filter(func(one): return one.get("broken") or not one.found.is_empty()).map(func(one): return one.found)],
-		desk.pieces.list(w.home.path_join("pieces")).size() == 8 and desk.pieces.list(w.home.path_join("pieces")).all(func(one): return one.found.is_empty()))
+		desk.pieces.list(w.home.path_join("pieces")).size() >= 15 and desk.pieces.list(w.home.path_join("pieces")).all(func(one): return one.found.is_empty()))
 	await escape(2)
 	await t.click(w._list.get_child(0).get_global_rect().get_center())
 	await t.key(KEY_M)
@@ -704,7 +705,10 @@ func _copies_and_pieces() -> void:
 	await look(300, 330, 2.6)
 	var i := 0
 	for one in desk.pieces.list(w.home.path_join("pieces")):
-		w.hand.hold_copy(desk.pieces.read(one.file).piece)
+		var piece: Dictionary = desk.pieces.read(one.file).piece
+		if piece.has("country"):
+			continue                 # land has a try of its own
+		w.hand.hold_copy(piece)
 		var at := on(150 + (i % 4) * 95, 285 + (i / 4) * 90)
 		await t.move_to(at)
 		await t.click(at)
@@ -833,6 +837,45 @@ func _fields() -> void:
 	ok("two undos take both away", edits.ids("country.fields").is_empty())
 
 
+# The ready-made pieces of land, each on a spot of its own, turned, and taken back in one step.
+func _ready_land() -> void:
+	var had: Vector2 = w.view.centre
+	await t.push(say("list.pieces"))
+	await t._wait(0.3)
+	(w._list.get_parent() as ScrollContainer).scroll_vertical = 100000
+	await t._wait(0.3)
+	await t.shot("12-land-list")
+	var i := 0
+	for one in desk.pieces.list(w.home.path_join("pieces")):
+		var piece: Dictionary = desk.pieces.read(one.file).piece
+		if not piece.has("country"):
+			continue
+		await look(-120, 200, 0.8)
+		var before: Dictionary = edits.scenario.map.duplicate(true)
+		w.hand.hold_copy(piece)
+		await t.move_to(on(-220, 280))
+		ok("%s is seen beforehand" % one.name, not w.hand.placing.edits.ids().is_empty())
+		await t.key(KEY_R)
+		await t.click(on(-220, 280))
+		var all := 0
+		var there := 0
+		for layer_ in piece.country:
+			all += piece.country[layer_].size()
+			there += desk.chosen.filter(func(id: String) -> bool: return desk.layer_of(id) == "country." + layer_).size()
+		ok("%s is placed whole: %s" % [one.name, edits.why], there == all and all > 0)
+		await escape(2)
+		w.hills.finish()
+		await t._wait(0.4)
+		await t.shot("12-land-%d" % i)
+		await t.key(KEY_Z, true)
+		ok("and goes with one undo", edits.scenario.map == before)
+		i += 1
+	ok("there are seven or more of them", i >= 7)
+	await t.push(say("list.things"))
+	await escape(2)
+	w.view.go_to(had)
+
+
 func _lakes() -> void:
 	await layer("country.lakes")
 	var had: Vector2 = w.view.centre
@@ -905,6 +948,13 @@ func _fords() -> void:
 	desk.choose([ford])
 	await t._wait(0.2)
 	await t.shot("15-ford-chosen")
+	var little: Control = w._little_map(edits.scenario, false)
+	little.position = Vector2(400, 300)
+	little.size = Vector2(300, 200)
+	little.find = func(_of: Dictionary) -> Dictionary: return w.view.survey
+	w.view.add_child(little)
+	ok("a small map knows its own rivers, so the ford is drawn there, too", await _until(func() -> bool: return little.map != null and not little.map.symbols.ford_of(edits.entry(ford)).is_empty()))
+	little.free()
 	await escape(2)
 	desk.choose([ford])
 	await t.key(KEY_DELETE)

@@ -52,6 +52,7 @@ const FILTERS := ["all", "new", "several", "mine"]
 
 var look: RefCounted
 var plan_script: GDScript
+var land := Callable()          # for plan.gd
 var tips: RefCounted
 var before_all: Control        # what the player should know first (notice.gd), or null
 var entries := []
@@ -454,6 +455,7 @@ func _sheet(entry: Dictionary) -> Control:
 	else:
 		picture = plan_script.new()
 		picture.look = look
+		picture.land = land
 		picture.content = entry.get("plan", {})
 	picture.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	# Large text needs the room more than the picture does.

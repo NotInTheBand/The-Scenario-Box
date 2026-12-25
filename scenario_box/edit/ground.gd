@@ -24,6 +24,8 @@ var screens := []               # [[from, to, name]]: walls, fences and trucks t
 func setup(the_map_data: RefCounted, scenario: Dictionary, survey: Dictionary, words_of := Callable()) -> void:
 	map_data = the_map_data
 	words = words_of
+	houses = []
+	things = []
 	var map: Dictionary = scenario.get("map") if scenario.get("map") is Dictionary else {}
 	land = map_data.land(map, survey)
 	for layer in ["woods", "plateaus"]:

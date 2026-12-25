@@ -30,7 +30,7 @@ Our own folder is `Scenario Box World Editor`, on Windows in `%APPDATA%`. `home.
 There are three kinds, and `stand_in.gd` answers the messages of [`map.md`](map.md) for all of them.
 
 - **Made here** (`own_land.gd`). All six layers of it are drawn land in the scenario, so the game builds it as it stands and needs nothing from us. Its survey has `"own": true`, and the window then puts the country into the scenario together with the code. It has no `houses`, because Defilade fills towns by itself. The 3D view shows pale blocks there and says that they are a guess.
-- **Seen in the game.** `scenario_box/format/atlas.gd` keeps a copy of every survey that the game's side sends to the editor, in `user://scenario_box/maps`: `<CODE>.json`, for drawn land `<CODE>_<fingerprint>.json`, at most 200 of each. **These copies come from the game. They stay on the player's PC and never go into a pack, a lobby, this repository or a download.** `about.json` says which versions made them.
+- **Seen in the game.** `scenario_box/format/atlas.gd` keeps a copy of every survey that the game's side sends to the editor, in `user://scenario_box/maps`: `<CODE>.json`, for drawn land `<CODE>_<fingerprint>.json`, at most 200 of each. **These copies come from the game. They stay on the player's PC and never go into a pack, a lobby, this repository or a download.** `pictures/` holds up to 30 pictures of battlefields from above (`format/photos.gd`), so that the map can show the real ground here, too. `about.json` says which versions made them.
 - **Unknown.** A mission on a map from a code that nobody on this PC has looked at. The program says to open it in the game's editor once. It never guesses land.
 
 If only a part of the land is drawn, the copy of the bare map is used with the drawn parts on top. Houses near a town that changed are left out. The game also lays some roads, woods and high ground anew then, which only it can show, and the list of problems says so.
@@ -38,6 +38,8 @@ If only a part of the land is drawn, the copy of the bare map is used with the d
 ## The 3D view
 
 It is `game/walk.gd` of the mod, with stand-ins for what needs the game: `view/field.gd` for the battlefield, `view/land.gd` and `view/scenery.gd` for the ground and everything on it, `view/war.gd` for the saved war. `view/shapes.gd` makes the meshes. Nothing in it is copied from the game. Where things lie is right. How high and how they look is only about right. Groups, areas and routes are moved there with the same hand as on the map (docs/walk-view.md). Whether something really fits, only the game can say.
+
+Tab and "From above" work here, too: the same land from straight above, as a map.
 
 When `walk.gd` calls something new, it needs an answer here too.
 

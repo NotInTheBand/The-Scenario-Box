@@ -35,6 +35,9 @@ var land: Variant = null
 var plan_script: GDScript
 var _plan: Node3D                # plan.gd
 
+## The flat map, while it lies over the battlefield and the camera looks straight down for it. Otherwise null.
+var flat: Control
+
 var camera: Camera3D
 var _land                        # game/land.gd, or what stands in for it
 var _pull: Callable              # (from, to) on the screen: moves the camera
@@ -125,6 +128,15 @@ func where() -> Dictionary:
 	var ahead := Vector2(way.x, way.z).normalized() * 150.0
 	var at := Vector2(hit.x, hit.z) if hit != Vector3.INF and Vector2(hit.x, hit.z).distance_to(from) < 400.0 else from + ahead
 	return {"at": [snappedf(at.x, 0.1), snappedf(at.y, 0.1)], "from": [snappedf(from.x, 0.1), snappedf(from.y, 0.1)]}
+
+
+## What the picture shows, for the flat map: the ground in its middle, and how many metres fit from top to bottom.
+func shown() -> Dictionary:
+	if camera == null:
+		return {}
+	var at: Array = where().at
+	var away := camera.global_position.distance_to(Vector3(at[0], _land.ground_at(Vector2(at[0], at[1])), at[1]))
+	return {"at": Vector2(at[0], at[1]), "tall": 2.0 * away * tan(deg_to_rad(camera.fov * 0.5))}
 
 
 func _process(seconds: float) -> void:

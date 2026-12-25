@@ -10,6 +10,7 @@ signal camera_moved
 const SPARE := 260.0
 const LEAST_ZOOM := 0.12
 const MOST_ZOOM := 12.0
+const PICTURE := Color(0.94, 0.94, 0.94)      # a little darker than it was taken, so that signs stand out
 const MISSION := ["places", "groups"]
 const NAMED := ["country.starts", "places", "groups"]
 const LAND := ["country.plateaus", "country.woods", "country.towns", "country.rivers", "country.roads"]
@@ -26,11 +27,17 @@ var things: Callable
 var chosen := {}
 ## Called with the topmost sheet, to draw handles, a line in the making and the like.
 var draw_over: Callable
+## Called with a sheet between the land and the things.
+var draw_light: Callable
+## The same for one that is see-through as a whole, however much of it lies one over the other.
+var draw_fans: Callable
 var names_of: Callable
 ## Is the land being worked out anew? Then what belongs to the old one is faint.
 var stale := false
 ## For small previews: no grid, no numbers.
 var plain := false
+## The ground goes on past the edge of the map, for a picture that is wider than the map.
+var endless := false
 ## For a picture that shows both: neither is pale.
 var both := false
 ## What is being worked on: "map" or "mission". The other one is pale.
@@ -38,10 +45,23 @@ var work := "map"
 ## Called with the sheet above the things, for the arrows that show what triggers do.
 var draw_arrows: Callable
 
+## The map shows the real battlefield, so it draws no land of its own. Only what is chosen, the edges of what `marked` names, and
+## what isn't there yet. With `live` the battlefield itself lies behind the map, or else `picture` is drawn, a square of the whole map.
+var on_ground := false
+var live := false
+var picture: Texture2D
+var houses := Callable()        # the houses of the map that are still there. Without it, all of the survey
+var left_out := {}               # layers that aren't to be seen
+var picture_land := {}           # the drawn land that the picture shows, as "country" in a survey. {} if nobody knows
+var marked := ""
+
 var zoom := 0.6
 var centre := Vector2.ZERO
 
 var _land: Control
+var _fans: Control              # what is yellow, drawn in a picture of its own: see-through as a whole, not one over the other
+var _yellow: SubViewport
+var _light: Control             # what somebody sees, over the land and below everything that stands on it
 var _upon: Control
 var _mission: Control
 var _words: Control              # every name, so that none lies on another
@@ -52,11 +72,19 @@ var _taken := {}                # Vector2i -> [Rect2, ...]: where words and sign
 var _written := []              # [[words, Rect2, id], ...]: what is on the map now
 var _due := true                # it is drawn anew with the next picture
 var _drawn_at := {}
+var _houses := PackedVector2Array()
+var _compared := {}             # id -> [entry of the picture, entry of the map, whether they are the same]
+var _houses_of := []            # which survey they are from
 
 
 func _ready() -> void:
 	clip_contents = true
 	_land = _layer(_draw_land)
+	_light = _layer(func() -> void:
+		if _yellow != null and draw_fans.is_valid():
+			_light.draw_texture_rect(_yellow.get_texture(), Rect2(Vector2.ZERO, size), false, Color(1, 1, 1, 0.36))
+		if draw_light.is_valid():
+			draw_light.call(_light))
 	_upon = _layer(_draw_things.bind(false))
 	_mission = _layer(_draw_things.bind(true))
 	_words = _layer(_draw_words)
@@ -153,7 +181,8 @@ func refresh() -> void:
 	_drawn_at = {"centre": centre, "zoom": zoom}
 	_due = true
 	_spots = {}
-	for sheet in [_land, _upon, _mission, _words, _over]:
+	_draw_fans_anew()
+	for sheet in [_land, _light, _upon, _mission, _words, _over]:
 		if sheet != null:
 			sheet.position = Vector2.ZERO
 			sheet.queue_redraw()
@@ -178,6 +207,32 @@ func refresh_units() -> void:
 		refresh()
 
 
+func refresh_light() -> void:
+	if _light != null:
+		_light.position = Vector2.ZERO
+		_light.queue_redraw()
+		_draw_fans_anew()
+
+
+# The picture is made when somebody looks, and only then drawn.
+func _draw_fans_anew() -> void:
+	if not draw_fans.is_valid():
+		return
+	if _yellow == null:
+		_yellow = SubViewport.new()
+		_yellow.transparent_bg = true
+		_yellow.disable_3d = true
+		_yellow.gui_disable_input = true
+		_yellow.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		add_child(_yellow)
+		_fans = Control.new()
+		_fans.draw.connect(func() -> void: draw_fans.call(_fans))
+		_yellow.add_child(_fans)
+	_yellow.size = Vector2i(size.max(Vector2(2, 2)))
+	_yellow.render_target_update_mode = SubViewport.UPDATE_ONCE
+	_fans.queue_redraw()
+
+
 func refresh_over() -> void:
 	if _over != null:
 		_over.queue_redraw()
@@ -192,6 +247,7 @@ func _shift() -> void:
 		refresh()
 		return
 	_land.position = by
+	refresh_light()
 	_upon.position = by
 	_mission.position = by
 	_words.position = by
@@ -204,20 +260,160 @@ func _draw_land() -> void:
 	_due = false
 	var area := Rect2(Vector2.ZERO, size).grow(SPARE)
 	var to := put()
-	_land.draw_rect(area, symbols.PAPER)
+	_tell_season()
+	if on_ground:
+		if not live:
+			_draw_picture(area, to)
+		_draw_on_ground(to)
+		if not plain:
+			_grid(area, to)
+		_frame(area, to)
+		return
+	_land.draw_rect(area, symbols.paper())
 	var view := seen(SPARE)
-	for thing in things.call() if things.is_valid() else []:
-		if thing[1] in LAND and _is_seen(thing, view):
+	var land: Array = (things.call() if things.is_valid() else []).filter(func(thing: Array) -> bool: return thing[1] in LAND and _is_seen(thing, view))
+	if symbols.game_look:
+		_draw_game_land(land, to, view)
+	else:
+		for thing in land:
 			_draw_one(_land, thing, to)
-	symbols.survey(_land, survey, to, view.grow(30.0), 0.35 if stale else 1.0)
+	symbols.survey(_land, survey, to, view.grow(30.0), 0.35 if stale else 1.0, houses.call() if houses.is_valid() and not stale else null)
 	if work == "mission" and not both:
-		_land.draw_rect(area, Color(symbols.PAPER, 0.4))
+		_land.draw_rect(area, Color(symbols.paper(), 0.4))
 	if not plain:
 		_grid(area, to)
 	_frame(area, to)
 
 
+# As the game's own maps do it: height lines, woods below high ground, and every edge of a road below every road.
+func _draw_game_land(land: Array, to: Transform2D, view: Rect2) -> void:
+	symbols.relief(_land, survey, to, view)
+	_draw_new_land(land, to)
+
+
+func _draw_new_land(land: Array, to: Transform2D, with_signs := false) -> void:
+	var roads := []
+	for layer in ["country.woods", "country.plateaus", "country.towns", "country.rivers", "country.roads"]:
+		for thing in land:
+			if thing[1] != layer or (layer == "country.towns" and _has_houses(thing[2]) and not stale and not with_signs):
+				if thing[1] == layer and chosen.has(thing[0]):
+					symbols.glow(_land, layer, thing[2], to)
+				continue
+			var line: PackedVector2Array = to * symbols.shape(layer, thing[2])[0]
+			if layer == "country.roads" and line.size() > 1:
+				if chosen.has(thing[0]):
+					symbols.glow(_land, layer, thing[2], to)
+				roads.append([line, symbols.road_width(thing[2], zoom), 0.55 if thing.size() > 3 and thing[3] == "ghost" else 1.0])
+			else:
+				_draw_one(_land, thing, to)
+	for road in roads:
+		symbols.road_edge(_land, road[0], road[1], road[2])
+	for road in roads:
+		symbols.road_middle(_land, road[0], road[1], road[2])
+
+
+# What was drawn since the picture was taken lies over it as on the map, and what is gone is covered.
+func _draw_picture(area: Rect2, to: Transform2D) -> void:
+	_land.draw_rect(area, symbols.paper())
+	if half <= 0.0 or picture == null:
+		return
+	_land.draw_texture_rect(picture, to * Rect2(-half, -half, half * 2.0, half * 2.0), false, PICTURE)
+	if picture_land.is_empty():
+		return
+	var known := {}
+	var all: Array = things.call() if things.is_valid() else []
+	var new_: Array = []
+	for thing in all:
+		if not thing[1] in LAND:
+			continue
+		var there: Variant = picture_land.get(str(thing[1]).trim_prefix("country."), {})
+		var before: Variant = there.get(str(thing[0]).get_slice(".", 2)) if there is Dictionary else null
+		if before is Dictionary and _is_same(thing[0], before, thing[2]):
+			known[thing[0]] = true
+		else:
+			new_.append(thing)
+	for layer in picture_land:
+		for n in picture_land[layer] if picture_land[layer] is Dictionary else {}:
+			if not left_out.has("country." + layer) and not known.has("country.%s.%s" % [layer, n]) and "country." + layer in LAND:
+				_cover("country." + layer, picture_land[layer][n], to)
+	_draw_new_land(new_, to, true)
+
+
+# Asked for every road and wood at every zoom, so the answers are kept until something is another one.
+func _is_same(id: String, before: Dictionary, entry: Dictionary) -> bool:
+	var last: Array = _compared.get(id, [])
+	if last.size() == 3 and is_same(last[0], before) and is_same(last[1], entry):
+		return last[2]
+	var tidy := func(e: Dictionary) -> String:
+		var out: Dictionary = map_data.rounded(e)
+		for n in ["name", "locked", "note", "part_of"]:
+			out.erase(n)
+		return JSON.stringify(out, "", true).replace(".0,", ",").replace(".0]", "]").replace(".0}", "}")
+	var same: bool = tidy.call(before) == tidy.call(entry)
+	_compared[id] = [before, entry, same]
+	return same
+
+
+# Land that the picture shows and that is gone.
+func _cover(layer: String, entry: Dictionary, to: Transform2D) -> void:
+	var line: PackedVector2Array = to * map_data.points_of(layer, entry)
+	var colour := Color(symbols.paper(), 0.93)
+	match map_data.shape_of(layer, entry):
+		"line":
+			if line.size() > 1:
+				_land.draw_polyline(line, colour, maxf(map_data.width_of(layer, entry) * zoom * 1.5, 2.0), true)
+		"area":
+			if line.size() > 2 and not Geometry2D.triangulate_polygon(line).is_empty():
+				_land.draw_colored_polygon(line, colour)
+		_:
+			if not line.is_empty():
+				_land.draw_circle(line[0], map_data.width_of(layer, entry) * 0.5 * zoom, colour, true, -1.0, true)
+
+
+# The land is there already. Lines show where its parts lie, so that they can be taken hold of.
+func _draw_on_ground(to: Transform2D) -> void:
+	var view := seen(SPARE)
+	for thing in things.call() if things.is_valid() else []:
+		if not thing[1] in LAND or not _is_seen(thing, view):
+			continue
+		if chosen.has(thing[0]):
+			symbols.glow(_land, thing[1], thing[2], to)
+		elif thing[1] == marked:
+			var line: PackedVector2Array = to * map_data.points_of(thing[1], thing[2])
+			if map_data.shape_of(thing[1], thing[2]) == "circle" and not line.is_empty():
+				symbols.town_edge(_land, line[0], map_data.width_of(thing[1], thing[2]) * 0.5 * zoom, Color(1, 1, 1, 0.85))
+				continue
+			if map_data.shape_of(thing[1], thing[2]) == "area" and line.size() > 2:
+				line.append(line[0])
+			if line.size() > 1:
+				_land.draw_polyline(line, Color(symbols.INK, 0.5), 4.0, true)
+				_land.draw_polyline(line, Color(1, 1, 1, 0.9), 1.8, true)
+
+
+# A town whose houses are known needs no sign of its own.
+func _has_houses(town: Dictionary) -> bool:
+	var spots: PackedVector2Array = map_data.points_of("country.towns", town)
+	var key := [survey.get("code"), survey.get("houses", []).size() if survey.get("houses") is Array else 0]
+	if key != _houses_of:
+		_houses_of = key
+		_houses = PackedVector2Array()
+		for house in survey.houses if key[1] > 0 else []:
+			if house is Dictionary and symbols.is_point(house.get("at")):
+				_houses.append(Vector2(house.at[0], house.at[1]))
+	var far: float = map_data.width_of("country.towns", town) * 0.5
+	for p in _houses:
+		if not spots.is_empty() and p.distance_to(spots[0]) < far:
+			return true
+	return false
+
+
+# Maps side by side share the symbols, so each says its own before it draws.
+func _tell_season() -> void:
+	symbols.season = symbols.season_of(survey.get("code"))
+
+
 func _draw_things(mission: bool) -> void:
+	_tell_season()
 	var sheet := _mission if mission else _upon
 	sheet.modulate.a = _strength(mission)
 	if mission:
@@ -233,6 +429,8 @@ func _draw_things(mission: bool) -> void:
 
 # How strong the one half of the work is drawn, while the maker is at this or the other one.
 func _strength(mission: bool) -> float:
+	if live and on_ground and not mission:
+		return 0.6                    # the trenches themselves are there, too
 	return 1.0 if mission == (work == "mission") or plain or both else 0.42
 
 
@@ -243,7 +441,8 @@ func _draw_one(on: Control, thing: Array, to: Transform2D) -> void:
 
 
 func _is_seen(thing: Array, view: Rect2) -> bool:
-	return view.intersects(map_data.bounds_of(thing[1], thing[2]).grow((130.0 if thing[1] == "groups" else 12.0) / zoom + 1.0), true)
+	var box: Rect2 = symbols.shape(thing[1], thing[2])[1] if thing[1] in LAND else map_data.bounds_of(thing[1], thing[2])
+	return view.intersects(box.grow((130.0 if thing[1] == "groups" else 12.0) / zoom + 1.0), true)
 
 
 # --- Names ---------------------------------------------------------------------------------------
@@ -259,6 +458,7 @@ func say_along(_on: Control, line: PackedVector2Array, text: String, colour: Col
 # routes, then the land, then what arrows say. A name without room stays away until its thing is chosen or the map is closer.
 # This is always asked for after the mission's own sheet, so `_ways` is there by then.
 func _draw_words() -> void:
+	_tell_season()
 	_taken = {}
 	_written = []
 	if plain:
@@ -374,7 +574,7 @@ func _name(thing: Array, to: Transform2D) -> Array:
 			Vector2(c.x, box.end.y + 26.0), Vector2(c.x, box.position.y - 26.0)]
 	elif thing[1] == "country.starts":
 		strength = _strength(false)
-		spots = [at + Vector2(0, 16), at + Vector2(0, -34)]
+		spots = [at + Vector2(0, 20), at + Vector2(0, -22)] if symbols.game_look else [at + Vector2(0, 16), at + Vector2(0, -34)]
 	elif thing[1] == "places" and thing[2].has("path"):
 		first = 3
 		strength = _strength(true)
@@ -399,7 +599,7 @@ func write(on: Control, at: Vector2, text: String, big := 13, colour := Color("2
 	var font: Font = look.font(weight)
 	var wide := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x
 	var from := (at + Vector2(-wide * 0.5, big * 0.36)).round()
-	on.draw_string_outline(font, from, text, HORIZONTAL_ALIGNMENT_LEFT, -1, big, 5, Color(symbols.PAPER, 0.9 * colour.a))
+	on.draw_string_outline(font, from, text, HORIZONTAL_ALIGNMENT_LEFT, -1, big, 5, Color(symbols.paper(), 0.9 * colour.a))
 	on.draw_string(font, from, text, HORIZONTAL_ALIGNMENT_LEFT, -1, big, colour)
 
 
@@ -423,15 +623,17 @@ func _grid(area: Rect2, to: Transform2D) -> void:
 			a[way] = i * step
 			b[way] = i * step
 			var strong := i == 0 or i % 5 == 0
-			_land.draw_line((to * a).round(), (to * b).round(), Color(symbols.INK, 0.2 if strong else 0.075), 1.0)
+			_land.draw_line((to * a).round(), (to * b).round(), Color(symbols.INK, 0.2 if strong else 0.05 if symbols.game_look else 0.075), 1.0)
 			i += 1
 
 
 func _frame(area: Rect2, to: Transform2D) -> void:
+	if endless:
+		return
 	if half <= 0.0:
 		return
 	var box: Rect2 = to * whole()
-	var dark := Color(0.1, 0.115, 0.125)
+	var dark := Color(0.1, 0.115, 0.125, 0.45 if on_ground else 1.0)
 	for strip in [
 		Rect2(area.position, Vector2(area.size.x, box.position.y - area.position.y)),
 		Rect2(Vector2(area.position.x, box.end.y), Vector2(area.size.x, area.end.y - box.end.y)),

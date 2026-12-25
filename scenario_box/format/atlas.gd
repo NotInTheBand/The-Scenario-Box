@@ -9,7 +9,8 @@ const MOST_BYTES := 2 * 1024 * 1024
 const MOST_COPIES := 200                 # of maps, and as many of maps with drawn land. The oldest go first
 const FAR := 5000.0
 ## How many entries a list may have. More than twice what the largest map has.
-const MOST := {"streets": 4000, "houses": 4000, "bridges": 200, "problems": 200}
+const MOST := {"streets": 4000, "houses": 4000, "bridges": 200, "problems": 200, "grounds": 8000}
+const MOST_RELIEF := 40000               # letters
 const LAYERS := ["towns", "roads", "rivers", "woods", "plateaus", "starts"]
 const MOST_IN_LAYER := 1000
 const MOST_POINTS := 400
@@ -29,7 +30,7 @@ func setup(the_map_data: RefCounted, folder := HOME) -> void:
 
 ## `map` is the one that was asked for. False if there is nothing to keep, or it couldn't be written.
 func keep(map: Dictionary, survey: Dictionary) -> bool:
-	var name := _name_of(map)
+	var name := name_of(map)
 	if name == "" or not survey.get("country") is Dictionary or DirAccess.make_dir_recursive_absolute(home) != OK:
 		return false
 	var path := home.path_join(name)
@@ -41,12 +42,12 @@ func keep(map: Dictionary, survey: Dictionary) -> bool:
 
 ## The copy of exactly this map, with what is drawn on it. {} if there is none.
 func find(map: Dictionary) -> Dictionary:
-	return _read(_name_of(map))
+	return _read(name_of(map))
 
 
 ## The copy of the map that a code gives, without anything drawn.
 func of_code(code: Variant) -> Dictionary:
-	return _read(_name_of({"code": code}))
+	return _read(name_of({"code": code}))
 
 
 ## The codes of all maps there are copies of, the last one first.
@@ -68,13 +69,22 @@ func sign(box: String, game: String) -> void:
 
 # --- Files
 
-func _name_of(map: Dictionary) -> String:
+## What the copy of a map is called, or "" if it can't have one.
+func name_of(map: Dictionary) -> String:
 	if not map.get("code") is String or _code.search(map.code) == null:
 		return ""
 	var country: Variant = map.get("country")
 	if not country is Dictionary or country.is_empty():
 		return map.code + ".json"
 	return "%s_%s.json" % [map.code, map_data.fingerprint({"country": country})]
+
+
+func is_name(name: String) -> bool:
+	return _file.search(name) != null
+
+
+func of_name(name: String) -> Dictionary:
+	return _read(name) if is_name(name) else {}
 
 
 # [[date, name], ...], the newest first.
@@ -140,6 +150,10 @@ static func sound(survey: Dictionary) -> Dictionary:
 	for part in MOST:
 		var from: Variant = survey.get(part)
 		out[part] = from.slice(0, MOST[part]).filter(_is_sound.bind(part)) if from is Array else []
+	# The heights behind the lines on the map, as bytes in base64.
+	var relief: Variant = survey.get("relief")
+	if relief is String and relief.length() <= MOST_RELIEF and relief.length() % 4 == 0 and RegEx.create_from_string("^[A-Za-z0-9+/]*=?=?$").search(relief) != null:
+		out["relief"] = relief
 	return out
 
 
@@ -170,7 +184,7 @@ static func _is_sound(entry: Variant, part: String) -> bool:
 			return entry.has("points")
 		"woods", "plateaus":
 			return entry.has("outline")
-		"houses":
+		"houses", "grounds":
 			return entry.has("at") and entry.has("size")
 		"problems":
 			return entry.has("text")

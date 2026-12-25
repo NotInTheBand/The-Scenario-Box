@@ -52,6 +52,10 @@ Small maps load faster and keep the fight together. Take a small or medium one f
 
 If the mission has its groups already, they are put where they fit once you choose a map. Look through them afterwards, because the plan of a map doesn't show everything.
 
+The map looks as Defilade's own maps do: thin grey lines are its height lines, hatched grey is high ground, triangles are starting places. The height lines are only shading, soldiers there stand on flat ground. Below the map you can choose another look: a plain drawing, or the real battlefield from above. The first time, that one takes half a minute to open. A picture of it stays on your PC, so later it is there at once.
+
+**Sight** below the map, or L, shows in yellow what lies open to the group, trench or gun that is chosen. With nothing chosen it looks from the spot under the mouse. At the top left of the map you can also let a whole side look: what stays plain then is a way to come close to them unseen. Point anywhere to read how far it is and what is in the way. Use it to find a spot that sees the road, or a wood where an ambush stays hidden. It goes by the map: houses, woods and high ground. Men in a battle notice less than that, because of smoke, distance and where they look.
+
 ## Changing the map
 <!-- here: works, buildings, changes, props, craters, country.towns, country.roads, country.rivers, country.woods, country.plateaus, country.starts, walk -->
 
@@ -69,6 +73,7 @@ The upper rows on the left are things you put on the land: trenches, wire, mines
 - Many trees at once: choose Tree, then "In a row" or "Strewn" over the map. "Both sides" makes an avenue along a road. "Clear the trees" takes away the trees and bushes that the map has by itself.
 - Under Pieces, below the list on the left, lie ready-made ones: a roadblock, a walled farm, an orchard and more. Click one, turn it with R, and click where it goes. What you place often you can save there, too.
 - Look in 3D shows the map in the game, without a battle. You can go on building there. The land can be drawn there too, right on the ground. Roads and trees change at once. Other land lies there see-through at first, and red where something is to go. Build it again makes it real, with paths, bridges and fences.
+- Tab in the 3D view, or From above, turns it into a map: the same battlefield from straight above, where everything is placed and moved as on the flat map. Tab again leads back to 3D at the same spot.
 - In 3D, B puts you on the ground with the eyes of a soldier, at what is chosen or under the mouse. Walk around, kneel with Q, and see what a wall or a trench really hides. B again leads back up.
 
 Use trenches and ruins to tell people something. A line of trenches says where the enemy expects you, and a gap in the wire says where to go.
@@ -324,6 +329,8 @@ The half-finished missions show the first four. Begin one and look at its trigge
 | Bring them home | Men who join the player |
 | Find the commander | A named man, guards who notice, a switch |
 
-Beside each of your own scenarios on the first page are two small buttons. One makes a copy, to try something on. The other takes the scenario out of the list. It isn't deleted: its folder moves to `removed`, beside your other scenarios.
+Each scenario on the first page has a small map of where it happens. On your own, dots show the groups. A map of the game appears there once you have looked at it on this PC.
+
+Beside each of your own scenarios are two small buttons. One makes a copy, to try something on. The other takes the scenario out of the list. It isn't deleted: its folder moves to `removed`, beside your other scenarios.
 
 The examples on the first page of the editor are finished missions. Open a copy, press Mission, and take it apart.

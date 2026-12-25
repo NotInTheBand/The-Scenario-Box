@@ -2,13 +2,18 @@ extends Control
 ## The picture of a scenario that brings none: a sketch made from its own places and groups.
 ##
 ## Only what the player may know beforehand is on it: places, routes and their own groups.
-## The height lines are decoration, always the same for the same scenario. They don't show the real ground.
+## Below it lies the land, if the maker drew it or this PC has seen the map (`land`). Otherwise there are height lines, always the
+## same for the same scenario, which don't show the real ground.
 
 const PAPER := Color(0.07, 0.1, 0.135)
 const STEP := 16.0
+const DIM := Color(0.4, 0.46, 0.54)         # the land, so that the sketch stands out on it
+const CLOSEST := 1.4                       # pixels for a metre of land. Closer, there would be nothing but grass
 
 var look: RefCounted
-## `id` (text), `places` and `groups` as in a scenario file, `side` (the player's), `goals` (names of places).
+## Gives a little_map.gd, ready but for `scenario`, or null. Not set where there is none.
+var land := Callable()
+## `id` (text), `places` and `groups` as in a scenario file, `side` (the player's), `goals` (names of places), `map` as in the file.
 ## From a briefing: `drawings` as in the file, with `text` ready to show, and `spots` (names of places that get a number, in order).
 var content := {}:
 	set(value):
@@ -16,6 +21,7 @@ var content := {}:
 		_lines.clear()
 		queue_redraw()
 var _lines := {}
+var _land: Control            # little_map.gd
 var _unknown: Control        # our box, where nothing is known about the map
 
 
@@ -31,25 +37,47 @@ func _ready() -> void:
 	_unknown.offset_bottom = 55
 	_unknown.hide()
 	add_child(_unknown)
+	if land.is_valid() and content.get("map") is Dictionary:
+		_land = land.call()
+	if _land != null:
+		_land.scenario = {"map": content.map}
+		_land.with_works = false
+		_land.show_behind_parent = true
+		_land.modulate = DIM
+		_land.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_land.made.connect(queue_redraw)
+		add_child(_land)
 	resized.connect(func() -> void:
 		_lines.clear()
 		queue_redraw())
 
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), PAPER)
 	if size.x < 8.0 or size.y < 8.0:
 		return
+	if _has_land():
+		_grid()
+		_draw_places()
+		return
+	draw_rect(Rect2(Vector2.ZERO, size), PAPER)
 	if _lines.is_empty():
 		_lines = _heights()
 	for level in _lines:
 		if _lines[level].size() > 1:
 			draw_multiline(_lines[level], Color(0.6, 0.77, 0.95, 0.2 if int(level) % 3 == 0 else 0.09), 1.0, true)
+	_grid()
+	_draw_places()
+
+
+func _grid() -> void:
 	for x in range(0, int(size.x), 80):
 		draw_line(Vector2(x, 0), Vector2(x, size.y), Color(1, 1, 1, 0.035))
 	for y in range(0, int(size.y), 80):
 		draw_line(Vector2(0, y), Vector2(size.x, y), Color(1, 1, 1, 0.035))
-	_draw_places()
+
+
+func _has_land() -> bool:
+	return _land != null and not _land.is_empty()
 
 
 func _draw_places() -> void:
@@ -72,11 +100,16 @@ func _draw_places() -> void:
 		for p in line if line.size() else [spots[name].at]:
 			var around := Rect2(p, Vector2.ZERO).grow(spots[name].wide)
 			bounds = around if bounds == Rect2() else bounds.merge(around)
-	_unknown.visible = spots.is_empty()
+	_unknown.visible = spots.is_empty() and not _has_land()
 	if spots.is_empty():
+		if _has_land():
+			_land.show_at(Vector2.ZERO, minf(size.x, size.y) / _land.wide())
 		return
 	var room := size - Vector2(150, 110)
 	var scale_by := minf(room.x / maxf(bounds.size.x, 60.0), room.y / maxf(bounds.size.y, 60.0))
+	if _has_land():
+		scale_by = minf(scale_by, CLOSEST)
+		_land.show_at(bounds.get_center() + Vector2(0, 10) / scale_by, scale_by)
 	var put := func(p: Vector2) -> Vector2: return (p - bounds.get_center()) * scale_by + size * 0.5 + Vector2(0, -10)
 
 	for name in spots:

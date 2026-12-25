@@ -19,6 +19,8 @@ var look: RefCounted
 var sound: Node
 ## The lines about our mod manager, and the sheet behind them.
 var tips: RefCounted
+## Gives an empty little_map.gd for the land below a sketch, see plan.gd. Not set without the editor's files.
+var land := Callable()
 ## What the player has set (settings.gd).
 var settings: RefCounted
 ## The manager that is there, "" for none, and where to get it.
@@ -168,6 +170,7 @@ func show_page(entries: Array, blocked := "") -> void:
 		_page = _scripts.page.new()
 		_page.look = look
 		_page.plan_script = _scripts.plan
+		_page.land = land
 		_page.tips = tips
 		_page.manager.connect(show_manager)
 		_page.options.connect(show_options)
@@ -695,6 +698,7 @@ func _show_briefing() -> void:
 	_briefing = _scripts.briefing.new()
 	_briefing.look = look
 	_briefing.plan_script = _scripts.plan
+	_briefing.land = land
 	_briefing.portrait_script = _scripts.portrait
 	_briefing.sound = sound
 	_briefing.briefing = shown

@@ -1438,7 +1438,11 @@
       "country.roads": { "one": "Road", "many": "Roads", "shape": "line", "wide": 7, "fields": {} },
       "country.rivers": { "one": "River", "many": "Rivers", "shape": "line", "needs": ["width"], "fields": { "width": { "least": 12, "most": 26, "step": 1, "usual": 20 } } },
       "country.woods": { "one": "Wood", "many": "Woods", "shape": "area", "fields": { "density": {} } },
-      "country.plateaus": { "one": "Plateau", "many": "Plateaus", "shape": "area", "needs": ["level"], "fields": { "level": {}, "ramps": {} } }
+      "country.plateaus": { "one": "Plateau", "many": "Plateaus", "shape": "area", "needs": ["level"], "fields": { "level": {}, "ramps": {} } },
+      "country.hills": { "one": "Hill", "many": "Hills", "shape": "line", "least": 0, "least_points": 1, "kinds": {
+        "hill": { "one": "Hill", "many": "Hills", "needs": ["width", "height"], "fields": { "width": { "least": 30, "most": 600, "step": 10, "usual": 140 }, "height": {}, "top": {} } },
+        "hollow": { "one": "Hollow", "many": "Hollows", "needs": ["width", "height"], "fields": { "width": { "least": 20, "most": 400, "step": 10, "usual": 60 }, "height": { "text": "Depth", "usual": 8 }, "top": { "text": "Flat floor" } } }
+      } }
     },
     "fields": {
       "side": { "type": "side", "text": "Belongs to" },
@@ -1450,6 +1454,8 @@
       "floors": { "type": "number", "text": "Floors", "least": 1, "step": 1, "usual": 1 },
       "seed": { "type": "dice", "text": "Look", "least": 1, "most": 2147483647, "step": 1 },
       "damage": { "type": "percent", "text": "Damage", "least": 0, "most": 100, "usual": 0 },
+      "height": { "type": "number", "text": "Height", "least": 1, "most": 30, "step": 1, "usual": 12 },
+      "top": { "type": "percent", "text": "Flat on top", "least": 0, "most": 80, "step": 10, "usual": 0 },
       "radius": { "type": "number", "text": "Radius" },
       "width": { "type": "number", "text": "Width" },
       "name": { "type": "text", "text": "Name" },
@@ -1509,6 +1515,7 @@
     "rivers": 4,
     "woods": 500,
     "plateaus": 24,
+    "hills": 60,
     "pieces": 100,
     "step_depth": 8,
     "times": 100,

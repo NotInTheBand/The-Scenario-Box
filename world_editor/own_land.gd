@@ -58,7 +58,7 @@ func _begin(settings: Dictionary, seed_: int) -> void:
 
 
 static func _no_land() -> Dictionary:
-	return {"towns": {}, "roads": {}, "rivers": {}, "woods": {}, "plateaus": {}, "starts": {}}
+	return {"towns": {}, "roads": {}, "rivers": {}, "woods": {}, "plateaus": {}, "hills": {}, "starts": {}}
 
 
 func _once(settings: Dictionary, seed_: int) -> Dictionary:

@@ -38,7 +38,7 @@ static func _points(line: Variant) -> Array:
 
 
 func _country() -> Dictionary:
-	var land := {"towns": {}, "roads": {}, "rivers": {}, "woods": {}, "plateaus": {}, "starts": {}}
+	var land := {"towns": {}, "roads": {}, "rivers": {}, "woods": {}, "plateaus": {}, "hills": {}, "starts": {}}
 	var turn := _dice.randf() * TAU
 	var river := []
 	for i in 15:

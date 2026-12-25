@@ -12,7 +12,7 @@ const LEAST_ZOOM := 0.12
 const MOST_ZOOM := 12.0
 const MISSION := ["places", "groups"]
 const NAMED := ["country.starts", "places", "groups"]
-const LAND := ["country.plateaus", "country.woods", "country.towns", "country.rivers", "country.roads"]
+const LAND := ["country.plateaus", "country.hills", "country.woods", "country.towns", "country.rivers", "country.roads"]
 
 var look: RefCounted
 var symbols: RefCounted
@@ -38,10 +38,14 @@ var work := "map"
 ## Called with the sheet above the things, for the arrows that show what triggers do.
 var draw_arrows: Callable
 
+## hills.gd, or null where hills are only drawn as signs.
+var hills: RefCounted
+
 var zoom := 0.6
 var centre := Vector2.ZERO
 
 var _land: Control
+var _high: Control              # the hills, over the land and under everything that stands on it
 var _upon: Control
 var _mission: Control
 var _words: Control              # every name, so that none lies on another
@@ -57,6 +61,7 @@ var _drawn_at := {}
 func _ready() -> void:
 	clip_contents = true
 	_land = _layer(_draw_land)
+	_high = _layer(_draw_hills)
 	_upon = _layer(_draw_things.bind(false))
 	_mission = _layer(_draw_things.bind(true))
 	_words = _layer(_draw_words)
@@ -145,7 +150,7 @@ func refresh() -> void:
 	_drawn_at = {"centre": centre, "zoom": zoom}
 	_due = true
 	_spots = {}
-	for sheet in [_land, _upon, _mission, _words, _over]:
+	for sheet in [_land, _high, _upon, _mission, _words, _over]:
 		if sheet != null:
 			sheet.position = Vector2.ZERO
 			sheet.queue_redraw()
@@ -170,6 +175,14 @@ func refresh_units() -> void:
 		refresh()
 
 
+## Only the hills have changed.
+func refresh_hills() -> void:
+	if _high != null and _drawn_at.get("zoom", 0.0) == zoom and _drawn_at.get("centre", centre) == centre:
+		_high.queue_redraw()
+	else:
+		refresh()
+
+
 func refresh_over() -> void:
 	if _over != null:
 		_over.queue_redraw()
@@ -184,6 +197,7 @@ func _shift() -> void:
 		refresh()
 		return
 	_land.position = by
+	_high.position = by
 	_upon.position = by
 	_mission.position = by
 	_words.position = by
@@ -223,6 +237,11 @@ func _draw_things(mission: bool) -> void:
 			_draw_one(sheet, thing, to)
 
 
+func _draw_hills() -> void:
+	if hills != null:
+		hills.draw(_high, put(), 0.6 if work == "mission" and not both else 1.0)
+
+
 # How strong the one half of the work is drawn, while the maker is at this or the other one.
 func _strength(mission: bool) -> float:
 	return 1.0 if mission == (work == "mission") or plain or both else 0.42
@@ -231,6 +250,8 @@ func _strength(mission: bool) -> float:
 func _draw_one(on: Control, thing: Array, to: Transform2D) -> void:
 	if chosen.has(thing[0]):
 		symbols.glow(on, thing[1], thing[2], to)
+	if thing[1] == "country.hills" and hills != null:
+		return
 	symbols.draw(on, thing[1], thing[2], to, thing[3] if thing.size() > 3 else "")
 
 
@@ -259,7 +280,7 @@ func _draw_words() -> void:
 	var view := seen(SPARE)
 	var all := []                   # [what goes first, id, words, [spots], size, colour, weight]
 	for thing in things.call() if things.is_valid() else []:
-		if (thing[1] in NAMED or thing[1] in ["country.towns", "country.plateaus"]) and _is_seen(thing, view):
+		if (thing[1] in NAMED or thing[1] in ["country.towns", "country.plateaus", "country.hills"]) and _is_seen(thing, view):
 			if thing[1] == "groups":
 				_take(_sign(thing, to))
 			var one := _name(thing, to)
@@ -364,6 +385,8 @@ func _name(thing: Array, to: Transform2D) -> Array:
 		var right := box.end.x + (20.0 if int(thing[2].get("more", 0)) > 0 else 2.0)
 		spots = [Vector2(c.x, box.end.y + 10.0), Vector2(c.x, box.position.y - 10.0), [Vector2(right, c.y), 1.0], [Vector2(box.position.x - 2.0, c.y), -1.0],
 			Vector2(c.x, box.end.y + 26.0), Vector2(c.x, box.position.y - 26.0)]
+	elif thing[1] == "country.hills":
+		spots = [at + Vector2(0, 13), at + Vector2(0, -13), at + Vector2(0, 28)]
 	elif thing[1] == "country.starts":
 		strength = _strength(false)
 		spots = [at + Vector2(0, 16), at + Vector2(0, -34)]

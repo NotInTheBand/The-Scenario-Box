@@ -7,6 +7,7 @@ extends RefCounted
 signal chosen_changed
 signal layer_changed
 signal tool_changed
+signal brush_changed
 signal seen_changed
 signal told(text: String)
 signal menu_wanted(at: Vector2, p: Vector2)
@@ -15,7 +16,7 @@ signal pointer_at(p: Vector2)
 const MOST_RAMPS := 12           # as map_check.gd has it
 const LAND := "country."
 ## From bottom to top on the paper, so from the last to the first when somebody points at something.
-const ORDER := ["country.plateaus", "country.woods", "country.towns", "country.rivers", "country.roads",
+const ORDER := ["country.plateaus", "country.hills", "country.woods", "country.towns", "country.rivers", "country.roads",
 	"craters", "changes", "buildings", "works", "country.starts"]
 const FIRST_ROW := {"map": "works", "mission": "groups"}
 
@@ -40,6 +41,8 @@ var spots := []
 var layer := "works"
 var tool := {"layer": "", "kind": ""}
 var side := ""
+## What the brush for hills is set to: kind -> {"width", "height", "top"}. Only what the maker has changed.
+var brush := {}
 var hidden := {}
 var locked := {}
 var snap_grid := true
@@ -291,6 +294,9 @@ func zoom() -> float:
 func _is_hit(thing: Array, p: Vector2, room: float) -> bool:
 	if thing[1] == "changes":
 		return map_data.footprint(symbols.stood(thing[2])).grow(room).has_point(p)
+	if thing[1] == "country.hills":
+		# By its middle, so that the ground between hills stays free for a frame.
+		return map_data.distance_to_line(map_data.points_of(thing[1], thing[2]), p) <= maxf(map_data.width_of(thing[1], thing[2]) * 0.35, room)
 	return map_data.is_hit(thing[1], thing[2], p, room)
 
 
@@ -377,7 +383,26 @@ func movable() -> Array:
 func can_turn() -> bool:
 	if movable().is_empty() or chosen_locked() or not chosen.any(func(id: String) -> bool: return not points_of(id).is_empty()):
 		return false
+	if chosen.size() == 1 and shape_of(chosen[0]) == "line" and points_of(chosen[0]).size() < 2:
+		return false
 	return chosen.size() > 1 or layer_of(chosen[0]) == "groups" or shape_of(chosen[0]) in ["line", "area", "box"] or map_data.fields_of(layer_of(chosen[0]), entry(chosen[0])).has("facing")
+
+
+## What the brush makes of one of its settings. `by` in steps, such as 1 or -1.
+func turn_brush(f: String, by: int) -> void:
+	var about: Dictionary = map_data.fields_of("country.hills", {"kind": tool.kind}).get(f, {})
+	set_brush(f, clampf(brush_value(f) + by * float(about.get("step", 1)), about.get("least", 0), about.get("most", 100)))
+
+
+func set_brush(f: String, to: float) -> void:
+	if not brush.has(tool.kind):
+		brush[tool.kind] = {}
+	brush[tool.kind][f] = int(to) if to == floorf(to) else to
+	brush_changed.emit()
+
+
+func brush_value(f: String) -> float:
+	return float(brush.get(tool.kind, {}).get(f, map_data.fields_of("country.hills", {"kind": tool.kind}).get(f, {}).get("usual", 0)))
 
 
 # --- Layers and tools ----------------------------------------------------------------------------
@@ -487,6 +512,8 @@ func entry_with_tool(line: PackedVector2Array) -> Dictionary:
 	match tool_shape():
 		"line": made["points"] = points
 		"area": made["outline"] = points
+	if tool.layer == "country.hills":
+		made.merge(brush.get(tool.kind, {}), true)
 	if tool.layer == "works" or tool.layer == "country.starts":
 		made["side"] = side
 	return made
@@ -561,6 +588,14 @@ func aim(id: String, p: Vector2, free: bool) -> void:
 		edits.change(id, {"facing": posmod(roundi(snappedf(rad_to_deg(way.angle()) + 90.0, 1.0 if free else 5.0)), 360)})
 
 
+## Pulls the width or the height of a hill to what fits its limits.
+func shape_hill(id: String, f: String, to: float) -> void:
+	var about: Dictionary = map_data.fields_of("country.hills", entry(id)).get(f, {})
+	var now := clampf(snappedf(to, float(about.get("step", 1))), about.get("least", 1), about.get("most", 100))
+	if not is_equal_approx(now, float(entry(id).get(f, 0))):
+		edits.change(id, {f: now})
+
+
 func change_house(house: Dictionary) -> void:
 	for id in edits.ids("changes"):
 		if map_data.middle_of("changes", edits.entry(id)).distance_to(Vector2(house.at[0], house.at[1])) < 2.0:
@@ -587,6 +622,10 @@ func own(which: String) -> bool:
 	if is_drawn(which) or is_mission(which):
 		return true
 	var n := which.substr(LAND.length())
+	if n == "hills":
+		# No code has any, so there is nothing to lose and nothing to tell.
+		edits.take_over(which, {"country": {n: {}}})
+		return true
 	if not code_land.has(n) and str(edits.scenario.get("map", {}).get("code", "")) != "":
 		edits.why = ""
 		tell(say("hint.land_unknown"))

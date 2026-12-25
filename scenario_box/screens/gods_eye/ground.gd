@@ -18,6 +18,7 @@ func setup(kit_: RefCounted, load_part: Callable) -> void:
 	kit = kit_
 	map_data = load_part.call("format/map_data.gd").new()
 	map_data.setup(kit.words_list)
+	map_data.relief = load_part.call("format/relief.gd")
 	symbols = load_part.call("screens/editor/symbols.gd").new()
 	symbols.map_data = map_data
 	view = load_part.call("screens/editor/map_view.gd").new()

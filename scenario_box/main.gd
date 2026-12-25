@@ -138,7 +138,7 @@ func _load_parts() -> bool:
 	words_list = api.load_json("format/words.json", {})
 	var words = api.load_json("text/en.json", {})
 	for path in ["screens/screens.gd", "game/battle.gd", "game/walk.gd", "game/main_menu.gd", "format/library.gd", "format/saves.gd", "format/reader.gd", "format/checker.gd", "format/check_job.gd", "format/script.gd",
-			"format/map_data.gd", "format/map_check.gd", "format/pieces.gd", "story/engine.gd", "screens/editor/editor.gd", "send/parcel.gd", "send/store.gd", "online/online.gd", "manager/link.gd", "settings.gd", "format/writer.gd", "format/atlas.gd", "format/media.gd", "format/language.gd",
+			"format/map_data.gd", "format/map_check.gd", "format/relief.gd", "format/pieces.gd", "story/engine.gd", "screens/editor/editor.gd", "send/parcel.gd", "send/store.gd", "online/online.gd", "manager/link.gd", "settings.gd", "format/writer.gd", "format/atlas.gd", "format/media.gd", "format/language.gd",
 			"share/shelf.gd", "share/versions.gd", "share/unzip.gd", "share/packer.gd", "care/diary.gd", "care/health.gd"]:
 		if _part(path) == null:
 			return false

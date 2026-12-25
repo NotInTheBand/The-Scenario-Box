@@ -52,6 +52,12 @@ func setup(load_part: Callable, field_, map_data_ = null) -> bool:
 	map_data = map_data_
 	maker = script.new()
 	maker.setup(field.script)
+	var hills = load_part.call("game/hills.gd")
+	var relief = load_part.call("format/relief.gd")
+	if hills is GDScript and relief is GDScript and _lost(hills.NEEDS, hills.PARTS).is_empty():
+		maker.hills = hills.new()
+		maker.hills.setup(field.script)
+		maker.relief = relief
 	return true
 
 
@@ -62,10 +68,14 @@ func _ready() -> void:
 ## What is needed and the game doesn't have, to show a map or to build a drawn one. A battle on a map from
 ## a code does without all of this.
 func missing(to_build := false) -> Array:
-	var out: Array = field.missing(maker.NEEDS, {}, []) + (field.missing(NEEDS, {}, []) if to_build else [])
-	for path in maker.PARTS:
+	return _lost(maker.NEEDS, maker.PARTS) + (field.missing(NEEDS, {}, []) if to_build else [])
+
+
+func _lost(needs: Dictionary, parts: Dictionary) -> Array:
+	var out: Array = field.missing(needs, {}, [])
+	for path in parts:
 		var s: GDScript = theirs(path)
-		for n in maker.PARTS[path] if s != null else []:
+		for n in parts[path] if s != null else []:
 			if not s.get_script_constant_map().has(n):
 				out.append(path + ": " + n)
 	return out
@@ -190,6 +200,7 @@ func survey(map: Dictionary, sides := []) -> Dictionary:
 		if not _can_draw(s):
 			return _no("Nothing can be drawn on this kind of map: it is one big city.")
 		country = in_order(country, sides, Callable(), _reach(s))
+		maker.own = map
 	else:
 		country = {}
 	return _survey_of(gen.played(s), country)
@@ -319,6 +330,7 @@ func begin(scenario: Dictionary, say := Callable(), ready := false) -> String:
 	if s == null or not _can_draw(s):
 		return "Nothing can be drawn on this kind of map: it is one big city."
 	_drawn = in_order(map.country, first_first(sides), say, _reach(s))
+	maker.own = map
 	if not ready:
 		get_ready()
 	field.tree.process_frame.connect(_look)
@@ -368,6 +380,10 @@ func _look() -> void:
 func end() -> bool:
 	var good := _drawn.is_empty()
 	_drawn = {}
+	if good and maker != null and maker.hills != null and field.game() != null:
+		var arena = field.game().get("arena")
+		if is_instance_valid(arena):
+			maker.hills.raise(arena)
 	_let_go()
 	return good
 

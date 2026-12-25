@@ -52,7 +52,7 @@ The folder is `user://scenario_box/assistant`, which on Windows is `%APPDATA%\Go
 | `read` | Entries in full, triggers also as a [script](script.md) |
 | `ground` | What lies around a spot, how far one sees from it, what stands between two spots |
 | `picture` | The plan from above |
-| `change` | `put`, `set`, `drop`, `move`, `turn`, `rename` and `script`, all of a list or nothing, as one step |
+| `change` | `put`, `set`, `drop`, `move`, `turn`, `rename` and `script`, all of a list or nothing, as one step. `build` lays a village, a row of trees or a field of craters, `ruin` and `clear` change the houses in an area, also those of the map |
 | `take_back` | Takes back one of its own changes and leaves what came later |
 | `try` | A dry run |
 | `show` | Moves the maker's view |

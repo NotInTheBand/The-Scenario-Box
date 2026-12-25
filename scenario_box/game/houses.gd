@@ -70,7 +70,10 @@ func take(house, yard := Rect2()) -> Rect2:
 		arena.remove_box(id)
 	_take_nodes(house, frame)
 	if house.block != null and is_instance_valid(house.block):
-		arena.blocks.erase(house.block)
+		# Its place stays, or the blocks behind it get other numbers than on the PC of somebody who joins later. A new list,
+		# because the game looks for changes by that.
+		var block = house.block
+		arena.blocks = arena.blocks.map(func(x): return null if is_same(x, block) else x)
 		house.block.queue_free()
 	if house.hall != null and is_instance_valid(house.hall):
 		_hide(house.hall)               # the game counts these when it tells other PCs of a match, so it stays in the list

@@ -6,6 +6,8 @@ const WAYS := ["north", "north-east", "east", "south-east", "south", "south-west
 const SHORT := ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"]
 const THICK := 20.0             # metres of wood that count as "can't see through". A guess.
 const MOST_FAR := 1500.0
+const EYES := 1.5               # metres: a wall or fence from this height on hides a standing man
+const TRUCK := Vector2(7.0, 2.4)
 
 var map_data: RefCounted
 var land := {}                  # layer -> name -> entry, as map_data.land gives it
@@ -17,6 +19,7 @@ var relief: RefCounted          # how high the hills are, or null without any
 var words: Callable             # turns "@town.mill" into words. May be empty.
 
 var _outlines := {}
+var screens := []               # [[from, to, name]]: walls, fences and trucks that are high enough to hide behind
 
 
 func setup(the_map_data: RefCounted, scenario: Dictionary, survey: Dictionary, words_of := Callable()) -> void:
@@ -48,17 +51,34 @@ func setup(the_map_data: RefCounted, scenario: Dictionary, survey: Dictionary, w
 			_add_house(_table(house), "")
 	streets = survey.get("streets", [])
 	bridges = survey.get("bridges", [])
-	for layer in ["works", "craters", "places"]:
+	for layer in ["works", "craters", "props", "places"]:
 		var all: Dictionary = map_data.layer_in(scenario, layer)
 		for n in all:
 			if all[n] is Dictionary and not map_data.points_of(layer, all[n]).is_empty():
 				things.append(["%s.%s" % [layer, n], layer, all[n]])
+				if layer == "props":
+					_add_screen(all[n], "props.%s" % n)
 
 
 func _add_house(house: Dictionary, name: String) -> void:
 	var box: Rect2 = map_data.footprint(house)
 	if box.has_area():
 		houses.append({"box": box, "name": name if name != "" else str(house.get("kind", "house")).left(30)})
+
+
+func _add_screen(e: Dictionary, name: String) -> void:
+	var points: PackedVector2Array = map_data.points_of("props", e)
+	var kind := str(e.get("kind"))
+	if kind == "truck":
+		var along: Vector2 = map_data.direction(map_data.facing_of(e)) * TRUCK.x * 0.5
+		var across := along.orthogonal().normalized() * TRUCK.y * 0.5
+		screens.append([points[0] - along, points[0] + along, name])
+		screens.append([points[0] - across, points[0] + across, name])
+	elif kind in ["stone_wall", "fence"]:
+		var usual: float = map_data.fields_of("props", e).tall.usual
+		if map_data._number(e.get("tall"), usual) >= EYES:
+			for i in range(1, points.size()):
+				screens.append([points[i - 1], points[i], name])
 
 
 # --- Where is it
@@ -197,6 +217,10 @@ func line(from: Vector2, to: Vector2) -> Dictionary:
 		var far := _enters(from, to, box)
 		if far < out.far:
 			out = {"clear": false, "far": far, "why": house.name if house.name.contains(".") else "a %s at %s" % [house.name, _pair(box.get_center())]}
+	for screen in screens:
+		var hit = Geometry2D.segment_intersects_segment(from, to, screen[0], screen[1])
+		if hit != null and from.distance_to(hit) < out.far:
+			out = {"clear": false, "far": from.distance_to(hit), "why": screen[2]}
 	for n in _outlines.woods:
 		var deep := 0.0
 		for part in Geometry2D.intersect_polyline_with_polygon(PackedVector2Array([from, to]), _outlines.woods[n]):

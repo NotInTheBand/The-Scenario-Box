@@ -18,6 +18,7 @@ class Part:
 	func missing_for_looking() -> Array: return []
 	func missing_hills() -> Array: return []
 	func missing_fords() -> Array: return []
+	func missing_things() -> Array: return []
 
 class Field:
 	var used := {}

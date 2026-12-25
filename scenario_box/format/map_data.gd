@@ -6,7 +6,7 @@ extends RefCounted
 
 # From the bottom to the top, as they are drawn.
 const LAYERS := ["country.plateaus", "country.hills", "country.rivers", "country.woods", "country.roads", "country.towns", "country.starts",
-	"changes", "craters", "buildings", "works"]
+	"changes", "craters", "props", "buildings", "works"]
 const COUNTRY := ["plateaus", "hills", "rivers", "woods", "roads", "towns", "starts"]
 ## Everything else in a scenario that has entries with names. Only places, and groups with a spot of their own, lie on the map.
 const SCENARIO_LAYERS := ["places", "groups", "people", "events", "goals", "talks", "values", "own_steps", "sides", "seats", "endings", "unit_types", "posts", "music"]

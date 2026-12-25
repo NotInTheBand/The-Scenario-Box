@@ -158,7 +158,7 @@ func _one(id: String) -> void:
 	if not free:
 		_all.add_child(look.paragraph(desk.say("one.locked"), 3, 13, look.WARN))
 	elif layer != "places":
-		_kinds(layer, entry)
+		_kinds([id])
 		_all.add_child(look.gap(2))
 		_fields([id])
 		_place(id, layer, entry)
@@ -173,16 +173,25 @@ func _one(id: String) -> void:
 		_all.add_child(lock)
 
 
-## Another kind of the same shape can take its place without being drawn again.
-func _kinds(layer: String, entry: Dictionary) -> void:
+## Another kind of the same shape can take its place without being drawn again. For several only if they are of one layer.
+func _kinds(ids: Array) -> void:
+	var layer: String = desk.layer_of(ids[0])
+	var entry: Dictionary = desk.entry(ids[0])
 	var shape: String = desk.map_data.shape_of(layer, entry)
+	if ids.any(func(id: String) -> bool: return desk.layer_of(id) != layer or desk.map_data.shape_of(layer, desk.entry(id)) != shape):
+		return
 	var same := []
 	for kind in desk.kinds(layer):
 		if kind != "" and desk.map_data.shape_of(layer, {"kind": kind}) == shape:
 			same.append([kind, desk.kind_name(layer, kind)])
 	if same.size() < 2:
 		return
-	var pick: OptionButton = parts.chooser(same, entry.get("kind"), func(kind: String) -> void: desk.change_kind(desk.chosen[0], kind))
+	var mixed: bool = ids.any(func(id: String) -> bool: return not parts.same(desk.entry(id).get("kind"), entry.get("kind")))
+	if mixed:
+		same.push_front(["", desk.say("one.mixed")])
+	var pick: OptionButton = parts.chooser(same, "" if mixed else entry.get("kind"), func(kind: String) -> void:
+		if kind != "":
+			desk.change_kind(kind))
 	pick.custom_minimum_size.x = 178
 	_all.add_child(parts.pair(desk.say("one.kind"), pick))
 
@@ -385,6 +394,7 @@ func _many() -> void:
 	_all.add_child(look.gap(2))
 	var free: bool = not desk.chosen_locked()
 	if free:
+		_kinds(desk.chosen)
 		_fields(desk.chosen)
 	_all.add_child(look.gap(4))
 	_buttons(free)

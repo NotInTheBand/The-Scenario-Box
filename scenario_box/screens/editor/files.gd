@@ -557,7 +557,7 @@ func wrong_shape(scenario: Dictionary) -> String:
 	var map: Dictionary = scenario.get("map", {})
 	if not map.get("code", "") is String:
 		return "\"map.code\" has to be a text."
-	for key in ["works", "buildings", "changes", "craters"]:
+	for key in ["works", "buildings", "changes", "props", "craters"]:
 		if not map.get(key, {}) is Dictionary:
 			return text % ("map." + key)
 	if map.get("country") != null:
@@ -574,7 +574,7 @@ func wrong_shape(scenario: Dictionary) -> String:
 func _too_much(scenario: Dictionary) -> String:
 	var map: Dictionary = scenario.get("map", {})
 	var layers := {"places": scenario.get("places", {}), "groups": scenario.get("groups", {})}
-	for key in ["works", "buildings", "changes", "craters"]:
+	for key in ["works", "buildings", "changes", "props", "craters"]:
 		layers[key] = map.get(key, {})
 	for key in map.country if map.get("country") is Dictionary else {}:
 		layers[key] = map.country[key]

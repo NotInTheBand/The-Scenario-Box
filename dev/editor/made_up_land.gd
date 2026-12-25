@@ -74,7 +74,7 @@ func _country() -> Dictionary:
 		open.erase(best[2])
 	for i in 3:
 		var a: Vector2 = spots[_dice.randi() % spots.size()]
-		_road(land.roads, a, a.normalized() * _half * 1.6)
+		_road(land.roads, a, a.normalized() * minf(_half * 1.6, _half + 380.0))     # no real one goes on further outside
 	for i in 11:
 		var p := Vector2(_dice.randf_range(-0.95, 0.95), _dice.randf_range(-0.95, 0.95)) * _half
 		if _from(p, river) > 90.0 and spots.all(func(q: Vector2) -> bool: return q.distance_to(p) > 150.0):

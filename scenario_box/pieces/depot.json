@@ -1,0 +1,18 @@
+{
+  "format": 1,
+  "name": "Supply yard",
+  "about": "Crates and trucks behind a board fence, open to the south",
+  "props": {
+    "fence": {"kind": "fence", "points": [[-5, 16], [-17, 16], [-17, -14], [17, -14], [17, 16], [5, 16]], "tall": 1.7},
+    "crates_1": {"kind": "crates", "at": [-13, -10], "seed": 1},
+    "crates_2": {"kind": "crates", "at": [-13, -7], "seed": 2},
+    "crates_3": {"kind": "crates", "at": [-10, -10], "seed": 3},
+    "crates_4": {"kind": "crates", "at": [-10, -7], "seed": 4},
+    "crates_5": {"kind": "crates", "at": [13, -10], "seed": 5},
+    "crates_6": {"kind": "crates", "at": [13, -7], "seed": 6},
+    "truck_1": {"kind": "truck", "at": [-2, -6], "facing": 0, "seed": 4},
+    "truck_2": {"kind": "truck", "at": [3.5, -6], "facing": 0, "seed": 9},
+    "car": {"kind": "car", "at": [12, 8], "facing": 270, "seed": 2},
+    "hay": {"kind": "bale", "at": [-13, 10], "seed": 1}
+  }
+}

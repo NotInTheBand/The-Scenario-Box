@@ -43,6 +43,10 @@ func far(from: Vector2, reach: float) -> PackedFloat32Array:
 		if _is_beyond(from, box, reach) or box.grow(0.5).has_point(from):
 			continue        # who is in a house looks out of its windows
 		_nearest(from, PackedVector2Array([box.position, Vector2(box.end.x, box.position.y), box.end, Vector2(box.position.x, box.end.y)]), out)
+	for screen in ground.screens:                       # walls, and the like
+		var frame := Rect2(screen[0], Vector2.ZERO).expand(screen[1])
+		if not _is_beyond(from, frame, reach):
+			_nearest(from, PackedVector2Array([screen[0], screen[1]]), out)
 	for wood in _raised.woods:
 		if not _is_beyond(from, wood[1], reach):
 			_into_wood(from, wood[0], reach, out)

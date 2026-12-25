@@ -118,7 +118,7 @@ func _sorted(things: Array) -> Dictionary:
 func tick(seconds: float) -> void:
 	if not is_instance_valid(_arena):
 		return
-	# The road's picture is worked out on another core. The game takes it over by itself too, if it isn't paused.
+	# This takes a few frames.
 	if _arena.field.rebake_out() and _arena.field.rebake_pay():
 		_arena.field.apply_to(_arena.ground_material())
 	_rest -= seconds

@@ -183,6 +183,7 @@ var _find: LineEdit
 var _middle: Control
 var _strip: HFlowContainer
 var _tight := false              # its tools show without their names
+var _wide := WIDE                # how wide each of them is
 var _strip_box: Control
 var hills: RefCounted            # hills.gd: the shape of the land, for the picture of it
 var _side_box: Control
@@ -190,6 +191,8 @@ var _left: Control
 var _right: Control
 const MOST_HERE := 6              # names of what else lies at a spot, in the menu
 const LEAST_HINT := 200.0
+const WIDE := 97.0
+const NARROW := 80.0              # a tool with its name in two lines
 const LITTLE := Vector2(92, 56)      # the small maps on the first page
 ## Gives the copy of a map on this PC, or {}: `find` in format/atlas.gd. Not set where there are none.
 var find_survey := Callable()
@@ -413,7 +416,7 @@ func _make_middle() -> Control:
 	_strip_box.add_child(parts.padded(_strip, 8, 6))
 	_middle.add_child(_strip_box)
 	_middle.resized.connect(func() -> void:
-		if desk.edits != null and _is_tight() != _tight:
+		if desk.edits != null and (_is_tight() != _tight or _tile_width() != _wide):
 			_fill_strip.call_deferred())
 
 	var stage := Control.new()
@@ -1445,6 +1448,7 @@ func _fill_strip() -> void:
 	if desk.edits == null:
 		return
 	_tight = _is_tight()
+	_wide = _tile_width()
 	_strip.add_child(_tile("", "", _say("tool.select")))
 	if desk.layer == "people":
 		_strip.add_child(parts.button(_say("new.people"), new_entry.bind("people"), "plus"))
@@ -1461,9 +1465,15 @@ func _is_tight() -> bool:
 	return _middle.size.x > 0.0 and desk.kinds(desk.layer).size() + 1 > in_row * 2
 
 
+# A little narrower if that saves a second row for one or two tools.
+func _tile_width() -> float:
+	var each := floorf((_middle.size.x - 16.0) / (desk.kinds(desk.layer).size() + 1)) - 2.0
+	return each if each >= NARROW and each < WIDE else WIDE
+
+
 func _tile(which: String, kind: String, text: String) -> Button:
 	var made: Button = parts.toggle("", null, "", text)
-	made.custom_minimum_size = Vector2(50, 40) if _tight else Vector2(97, 66)
+	made.custom_minimum_size = Vector2(50, 40) if _tight else Vector2(_wide, 66)
 	var on: bool = desk.tool.layer == which and (which == "" or desk.tool.kind == kind)
 	made.button_pressed = on
 	made.pressed.connect(func() -> void:

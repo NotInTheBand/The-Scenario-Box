@@ -257,6 +257,8 @@ func _field(f: String, about: Dictionary, ids: Array) -> void:
 		value = about.get("usual", about.get("least", 0))
 	var give := func(now: Variant) -> void: desk.set_fields({f: now})
 	var text: String = desk.called("what." + f, str(about.get("text", f)))
+	for which in [desk.layer_of(ids[0]), str(entry.get("kind", ""))]:       # some call it something else, as a hollow its height
+		text = desk.called("what.%s.%s" % [which, f], text)
 	match about.get("type"):
 		"yes_no":
 			_all.add_child(parts.check(text, value == true, give))

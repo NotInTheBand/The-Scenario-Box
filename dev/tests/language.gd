@@ -132,6 +132,11 @@ func test_sentences_are_still_the_same() -> void:
 		same(english.get("map.kind." + layer), words.map.layers[layer].one, "the layer " + layer)
 		for kind in words.map.layers[layer].get("kinds", {}):
 			same(english.get("map.kind." + kind), words.map.layers[layer].kinds[kind].one, "the kind " + kind)
+			var own = words.map.layers[layer].kinds[kind].get("fields", {})
+			for f in own:
+				same(english.get("map.what.%s.%s" % [kind, f]), own[f].get("text"), "the field %s of %s" % [f, kind])
+		for f in words.map.layers[layer].get("fields", {}):
+			same(english.get("map.what.%s.%s" % [layer, f]), words.map.layers[layer].fields[f].get("text"), "the field %s of %s" % [f, layer])
 	for f in words.map.fields:
 		same(english.get("map.what." + f), words.map.fields[f].text, "the field " + f)
 		for one in words.map.fields[f].get("choices", {}):

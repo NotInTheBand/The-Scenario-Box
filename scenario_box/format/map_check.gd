@@ -14,7 +14,7 @@ const MOST_FOUND := 300
 # Metres
 const BESIDE_EDGE := 6.0            # what is built keeps this far from the edge of the map
 const PAST_EDGE := 400.0            # how far a road or river may go on outside
-const LONGEST := {"country.rivers": 3.0, "country.roads": 6.0}      # times the way from the middle to where they have to stop
+const LONGEST := {"country.rivers": 3.0, "country.roads": 6.0, "country.hills": 3.0}      # times the way from the middle to where they have to stop
 const TO_ROAD := 0.6
 const TO_HOUSE := 1.3
 const TO_START := 8.0
@@ -260,7 +260,7 @@ func _house_of_map(at: Vector2) -> Array:
 
 func _line(id: String, layer: String, e: Dictionary, place: String, closed: bool) -> int:
 	var list = e.get(place)
-	var least := 3 if closed else 2
+	var least := 3 if closed else int(_d.about(layer, e).get("least_points", 2))
 	if not list is Array:
 		_say("error", id, "It needs \"%s\", a list of positions like [[0, 0], [10, 5]]." % place)
 		return 0
@@ -608,6 +608,7 @@ func _country() -> void:
 	_towns()
 	_rivers()
 	_plateaus()
+	_hills()
 	_starts()
 	_road_net()
 	for p in _survey.get("problems", []):
@@ -729,6 +730,69 @@ func _plateaus() -> void:
 					break
 		for list in [[_water, "rivers", "river", HILL_TO_WATER], [_roads, "roads", "road", HILL_TO_ROAD]]:
 			_along_hill(id, str(names[i]), outline, list[0], list[1], list[2], list[3])
+
+
+# Hills give way by themselves to what has to lie flat, so nothing here is an error. What is left of each is worth knowing.
+func _hills() -> void:
+	if not _d.is_drawn(_map, "hills") or _map.country.hills.is_empty():
+		return
+	# What is wrong with a layer was told already, and it may be far too much to work with.
+	for layer in ["hills", "rivers", "roads"]:
+		if _d.is_drawn(_map, layer) and _good["country." + layer].size() < _map.country[layer].size():
+			return
+	var relief = _d.relief_of(_map, _survey)
+	if _d.hills_left_out > 0:
+		_say("error", "", "The hills and what has to stay flat beside them are too much together, so %d of the hills are left out. Use fewer, or make them smaller." % _d.hills_left_out, "map.country.hills")
+		return
+	var hills: Dictionary = _good["country.hills"]
+	var hollows := []
+	if _points_in(hills.values()) > 700:
+		return
+	for n in hills:
+		if hills[n].kind == "hollow":
+			hollows.append([_d.points_of("country.hills", hills[n]), _d.width_of("country.hills", hills[n]) * 0.5])
+	for n in hills:
+		var id := "country.hills." + str(n)
+		var e: Dictionary = hills[n]
+		var line: PackedVector2Array = _d.points_of("country.hills", e)
+		var reach: float = _d.width_of("country.hills", e) * 0.5
+		if e.kind == "hollow":
+			if not hills.values().any(func(h): return h.kind == "hill" and _come_close(line, _d.points_of("country.hills", h)) < reach + _d.width_of("country.hills", h) * 0.5):
+				_say("warning", id, "There is no hill here. A hollow only takes away from hills, because the plain is the lowest ground there is.")
+			continue
+		if relief == null and _d.relief == null:
+			continue
+		var flat: float = clampf(_number_or(e.get("top"), 0.0) / 100.0, 0.0, 0.8)
+		var most: float = reach * (1.0 - flat) * _d.relief.STEEPEST / 1.5
+		if e.height > most + 0.5:
+			_say("note", id, "Its sides would be too steep to walk up, so it gets lower or loses its round shape. With this width, %d m of height is good." % maxi(1, floori(most)))
+		if hollows.any(func(h): return _come_close(line, h[0]) < h[1] + reach * 0.5):
+			continue
+		var want: float = minf(e.height, reach * _d.relief.STEEPEST)
+		var got := 0.0
+		for i in line.size():
+			got = maxf(got, relief.at(line[i]) if relief != null else 0.0)
+			if i > 0:
+				got = maxf(got, relief.at((line[i] + line[i - 1]) * 0.5) if relief != null else 0.0)
+		if got < want * 0.6:
+			_say("warning", id, "Only %d of %d m are left of this hill, because something beside it has to lie flat: a road, houses, water, a starting place, a trench or the edge of the map." % [roundi(got), roundi(e.height)])
+		for m in _all_of("plateaus"):
+			var edge: PackedVector2Array = _d.points_of("country.plateaus", _land.plateaus[m])
+			if _come_close(line, _closed(edge)) < reach * 0.8 or Geometry2D.is_point_in_polygon(line[0], edge):
+				_say("warning", id, "This hill lies on the plateau \"%s\". The cliff still stands in the way there, so leave some room between them." % m)
+
+
+static func _points_in(lines: Array) -> int:
+	return lines.reduce(func(sum: int, e: Dictionary) -> int: return sum + e.points.size(), 0)
+
+
+static func _come_close(a: PackedVector2Array, b: PackedVector2Array) -> float:
+	var best := INF
+	for i in range(1, maxi(a.size(), 2)):
+		for k in range(1, maxi(b.size(), 2)):
+			var two := Geometry2D.get_closest_points_between_segments(a[i - 1], a[mini(i, a.size() - 1)], b[k - 1], b[mini(k, b.size() - 1)])
+			best = minf(best, two[0].distance_to(two[1]))
+	return best
 
 
 # Rivers and roads keep off the edge of a plateau. A road may lie on top of one, but nothing leads it over the edge.

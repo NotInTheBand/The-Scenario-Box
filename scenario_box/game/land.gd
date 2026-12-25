@@ -1014,6 +1014,26 @@ func into_trench(p: Vector2) -> Vector2:
 
 ## Where a ray meets the ground, or INF.
 func ground_on_ray(from: Vector3, way: Vector3) -> Vector3:
+	var land = field.script("world/terraces.gd").get("cur")
+	if land != null and "relief" in land and land.relief.width > 0 and way.y < -0.002:
+		# Hills are no steps. So the line goes down to where it is under the ground for the first time.
+		var low: float = maxf(land.relief.top, 12.0) + 1.0
+		var at := maxf((low - from.y) / way.y, 0.0)
+		var end := from.y / -way.y
+		var step := maxf(1.0, (end - at) / 400.0)
+		while at < end:
+			var next := minf(at + step, end)
+			var p := from + way * next
+			if ground_at(Vector2(p.x, p.z)) >= p.y:
+				for i in 8:
+					var half := (at + next) * 0.5
+					p = from + way * half
+					if ground_at(Vector2(p.x, p.z)) >= p.y:
+						next = half
+					else:
+						at = half
+				return from + way * next
+			at = next
 	var hill: Vector3 = field.script("world/terraces.gd").ray_ground(from, way)
 	if hill != Vector3.INF:
 		return hill

@@ -103,7 +103,7 @@ func _map() -> void:
 			desk.tell(desk.say("info.code_copied"))))
 	_all.add_child(row)
 	var drawn := []
-	for which in ["country.towns", "country.roads", "country.rivers", "country.woods", "country.plateaus", "country.starts"]:
+	for which in ["country.towns", "country.roads", "country.rivers", "country.woods", "country.plateaus", "country.hills", "country.starts"]:
 		if desk.is_drawn(which):
 			drawn.append(desk.say("layer." + which))
 	_all.add_child(look.gap(4))
@@ -268,7 +268,7 @@ func _field(f: String, about: Dictionary, ids: Array) -> void:
 			var least := float(about.get("least", 0))
 			var most := float(about.get("most", 1000))
 			var step := float(about.get("step", 1))
-			var unit := "%" if about.type == "percent" else ("m" if f in ["radius", "width"] else "")
+			var unit := "%" if about.type == "percent" else ("m" if f in ["radius", "width", "height"] else "")
 			if most <= least:
 				return
 			if (most - least) / step <= 1.0:

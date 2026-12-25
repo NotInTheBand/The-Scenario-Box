@@ -451,7 +451,7 @@ func _lies(at) -> String:
 		return ", among houses"
 	if land._outlines.get("woods", {}).values().any(func(line): return Geometry2D.is_point_in_polygon(p, line)):
 		return ", in a wood"
-	return ", on high ground" if land.level(p) > 0 else ", in the open"
+	return ", on high ground" if land.level(p) > 0 or land.height(p) >= 3.0 else ", in the open"
 
 
 func _strength(g: Dictionary, at_first: int) -> String:

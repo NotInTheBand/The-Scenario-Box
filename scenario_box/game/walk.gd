@@ -45,6 +45,8 @@ var _wait := {}                  # ids that have to be built again
 var _pause := 0.0                # until then
 var _carried := {}               # ids of buildings that were only moved: shown there already, built once the hand rests
 var _rest := 0.0
+var _hills_wait := false         # hills have changed. They are the one part of the land that a standing map can follow
+var _survey := {}                # what the land of this map looks like, from the window
 var _building := false
 
 var _on_foot := false             # what the window was told last
@@ -173,6 +175,8 @@ func start(message: Dictionary) -> void:
 	if why != "":
 		return _problem(why)
 	is_ = Is.LOADING
+	_survey = message.get("survey", {}) if message.get("survey") is Dictionary else {}
+	_hills_wait = false
 	_run += 1
 	var run := _run
 	var scenario: Dictionary = edits.scenario
@@ -410,7 +414,7 @@ func _build_when_still(seconds: float) -> void:
 	if not _carried.is_empty() and _rest <= 0.0 and not edits.is_under_way():
 		_wait.merge(_carried)
 		_carried.clear()
-	if not _wait.is_empty() and _pause <= 0.0:
+	if (_hills_wait or not _wait.is_empty()) and _pause <= 0.0:
 		_build()
 
 
@@ -423,6 +427,10 @@ func _changed(ids: Array) -> void:
 	if is_ == Is.IDLE:
 		return
 	for id in ids:
+		if id.begins_with("country.hills") and _survey.has("country") and _maps.has_method("shape"):
+			if _wait.is_empty() and not _hills_wait:
+				_pause = maxf(_pause, PAUSES[0])
+			_hills_wait = true
 		if map_data.split(id) == [] or not id.get_slice(".", 0) in land.LAYERS:
 			continue
 		_carried.erase(id)
@@ -441,6 +449,15 @@ func _changed(ids: Array) -> void:
 func _build() -> void:
 	_building = true
 	var run := _run
+	var began := Time.get_ticks_msec()
+	if _hills_wait:
+		_hills_wait = false
+		var wrong: String = await _maps.shape(edits.scenario.map, _survey)
+		if run != _run:
+			_building = false
+			return
+		if wrong != "":
+			_problem(wrong)
 	var todo := {}
 	for id in _wait:
 		if not _can_wait(id):
@@ -449,9 +466,9 @@ func _build() -> void:
 		_wait.erase(id)
 	if todo.is_empty():
 		_building = false
+		_pause = clampf((Time.get_ticks_msec() - began) * 0.001 * BREATH, PAUSES[0], PAUSES[1])
 		return
 	_teams = _teams_of.call(_sides(edits.scenario))
-	var began := Time.get_ticks_msec()
 	var all: Array = await land.change(todo, _teams)
 	_building = false
 	_pause = clampf((Time.get_ticks_msec() - began) * 0.001 * BREATH, PAUSES[0], PAUSES[1])
@@ -509,6 +526,8 @@ func _unhandled_input(event: InputEvent) -> void:
 func _button(event: InputEventMouseButton) -> void:
 	match event.button_index:
 		MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN:
+			if (event.shift_pressed or event.ctrl_pressed) and _is_stage() and _stage.input(event):
+				return              # it changes the brush in the hand
 			if event.pressed:
 				var hit: Vector3 = land.ground_on_ray(_eye.project_ray_origin(_mouse), _eye.project_ray_normal(_mouse))
 				if hit == Vector3.INF:

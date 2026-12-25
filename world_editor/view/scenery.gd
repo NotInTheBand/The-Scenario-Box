@@ -24,6 +24,7 @@ const RUBBLE := Color("7f7a72")
 
 var map_data: RefCounted
 var half := 560.0
+var relief                               # format/relief.gd with the hills, or null
 var houses := []                         # of the map, as in the survey, without those that are taken away
 
 var _all_houses := []
@@ -85,7 +86,7 @@ static func _ramp(line: PackedVector2Array, at: Vector2, wide: float) -> Diction
 
 
 func ground_at(p: Vector2) -> float:
-	var y := 0.0
+	var y: float = relief.at(p) if relief != null else 0.0
 	for top in _tops:
 		if top.box.has_point(p) and Geometry2D.is_point_in_polygon(p, top.line):
 			y = maxf(y, top.y)
@@ -102,6 +103,13 @@ func ground_at(p: Vector2) -> float:
 func ground_on_ray(from: Vector3, way: Vector3) -> Vector3:
 	if way.y > -0.002:
 		return Vector3.INF
+	if relief != null and from.y > 0.0:
+		var at := maxf((relief.top - from.y) / way.y, 0.0)
+		while from.y + way.y * at > 0.0:
+			var p := from + way * at
+			if relief.at(Vector2(p.x, p.z)) >= p.y:
+				return p
+			at += 0.5
 	for i in range(_tops.size() - 1, -1, -1):
 		var hit: Vector3 = from + way * ((from.y - _tops[i].y) / -way.y)
 		if from.y > _tops[i].y and _tops[i].box.has_point(Vector2(hit.x, hit.z)) and Geometry2D.is_point_in_polygon(Vector2(hit.x, hit.z), _tops[i].line):
@@ -122,6 +130,8 @@ func _lay(survey: Dictionary) -> void:
 	var far := half + BEYOND
 	s.area(PackedVector2Array([Vector2(-far, -far), Vector2(far, -far), Vector2(far, far), Vector2(-far, far)]), -0.4, _look.beyond)
 	s.area(PackedVector2Array([Vector2(-half, -half), Vector2(half, -half), Vector2(half, half), Vector2(-half, half)]), 0.0, _look.ground)
+	if relief != null:
+		_hills(s)
 	for top in _tops:
 		s.area(top.line, top.y, _look.ground.lightened(0.05))
 		s.edge(top.line, top.low - 0.5, top.y, _look.cliff)
@@ -246,6 +256,26 @@ func house_at(p: Vector2) -> Dictionary:
 		if map_data.footprint(house.merged({"kind": "house"}, false)).has_point(p):
 			return house
 	return {}
+
+
+func _hills(s: RefCounted) -> void:
+	var w: int = relief.width
+	var h: PackedFloat32Array = relief.heights
+	for k in relief.depth - 1:
+		for x in w - 1:
+			var i: int = k * w + x
+			if maxf(maxf(h[i], h[i + 1]), maxf(h[i + w], h[i + w + 1])) <= 0.0:
+				continue
+			var p: Vector2 = relief.from + Vector2(x, k) * relief.CELL
+			var a: Vector3 = s.flat(p, h[i] + 0.02)
+			var b: Vector3 = s.flat(p + Vector2(relief.CELL, 0), h[i + 1] + 0.02)
+			var c: Vector3 = s.flat(p + Vector2(relief.CELL, relief.CELL), h[i + w + 1] + 0.02)
+			var d: Vector3 = s.flat(p + Vector2(0, relief.CELL), h[i + w] + 0.02)
+			# Lighter towards the light and darker away from it, more than the light alone does, or a green hill on green land
+			# can't be told from the plain.
+			var rise := (b.y + c.y - a.y - d.y) + (c.y + d.y - a.y - b.y)
+			var shade := clampf(rise * 0.08, -0.3, 0.3)
+			s.four(a, b, c, d, _look.ground.lightened(shade) if shade > 0.0 else _look.ground.darkened(-shade))
 
 
 # --- Trees

@@ -25,6 +25,7 @@ func _init() -> void:
 	words = load(HOME + "format/reader.gd").read_words(HOME + "format/words.json")
 	data = load(HOME + "format/map_data.gd").new()
 	data.setup(words)
+	data.relief = load(HOME + "format/relief.gd")
 	checker = load(HOME + "format/map_check.gd").new()
 	checker.setup(data)
 	var only := OS.get_cmdline_user_args()
@@ -691,7 +692,7 @@ func test_mistakes_in_one_thing() -> void:
 	finds(func(s): s.map.craters.hole.erase("at"), "needs \"at\"")
 	finds(func(s): s.map["wroks"] = {}, "isn't known here")
 	finds(func(s): s.map.works = [], "entries with names")
-	finds(func(s): s.map["country"] = {"hills": {}}, "no layer of the land")
+	finds(func(s): s.map["country"] = {"lakes": {}}, "no layer of the land")
 	finds(func(s): s.map["country"] = {"woods": {"w": {"outline": [[0, 0], [90, 90], [90, 0], [0, 90]]}}}, "crosses itself")
 	finds(func(s): s.map["country"] = {"plateaus": {"p": {"outline": [[0, 0], [90, 0], [90, 90]], "level": 1, "ramps": [{"at": [45, 45], "width": 14}, {"at": [70, 10], "width": 14}]}}}, "Ramp 2 isn't on the edge")
 	finds(func(s):

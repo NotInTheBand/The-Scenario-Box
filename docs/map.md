@@ -67,6 +67,7 @@ They are drawn on the ground. They aren't hollows, and give no cover.
   "rivers": { "river": { "points": [[-760, 210], [0, 200], [760, 230]], "width": 20 } },
   "woods": { "wood_1": { "outline": [[300, -200], [380, -190], [360, -110]], "density": 70 } },
   "plateaus": { "hill": { "outline": [[-400, -300], [-280, -300], [-280, -210], [-400, -210]], "level": 1, "ramps": [{ "at": [-340, -210], "width": 14 }] } },
+  "hills": { "ridge": { "kind": "hill", "points": [[-200, 100], [-60, 140]], "width": 140, "height": 12 } },
   "starts": { "west_start": { "at": [0, 390], "side": "west" }, "east_start": { "at": [120, -600], "side": "east" } }
 }
 ```
@@ -75,7 +76,10 @@ They are drawn on the ground. They aren't hollows, and give no cover.
 - Bridges aren't drawn. One appears where a road crosses a river.
 - Rivers begin and end past the edge of the map, or end in another river.
 - A river is at most 3 times as long as the way from the middle of the map to 400 m past its edge, a road 6 times.
-- Outlines have 3 to 64 corners and don't cross themselves. A plateau of `level` 2 lies on one of level 1. A ramp's `at` lies on the outline. On level 2 it is at most 30 m wide. There are no free hills: the ground is flat, or a plateau.
+- Outlines have 3 to 64 corners and don't cross themselves. A plateau of `level` 2 lies on one of level 1. A ramp's `at` lies on the outline. On level 2 it is at most 30 m wide.
+- `hills` have smooth sides that men and vehicles go up and down anywhere, without ramps. No map code makes any, so there is nothing to take over: `{ "kind": "hill", "points": [[-200, 100], [-60, 140]], "width": 140, "height": 12, "top": 20 }`. One point is a round hill, 2 to 64 a ridge. `height` is 1 to 30 m, `top` how much of the width is flat on top, in percent. A `hollow` has the same fields and takes away from the hills it touches. The plain is the lowest ground there is, so a hollow alone does nothing.
+- Hills add up where they meet, no side gets steeper than 1 m up for 2 m along, and they come down to the plain by themselves beside roads, streets, houses, water, towns, starting places, works, craters, buildings and the edge of the map. `format/relief.gd` works this out, the same for the flat map, the checks, the game and the World Editor.
+- Woods grow over hills, drawn ones and those of the map. The game's own fields, hedges and villages keep off them.
 - `starts`: 2 to 6. Their order is the order of the sides.
 
 ## Reusable pieces

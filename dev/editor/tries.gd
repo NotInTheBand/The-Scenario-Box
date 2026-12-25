@@ -33,6 +33,7 @@ func run(part := "") -> void:
 	await _buildings_and_craters()
 	await _copies_and_pieces()
 	await _land()
+	await _hills()
 	await _layers_and_details()
 	await _looks()
 	await _undo_everything()
@@ -514,6 +515,94 @@ func _land() -> void:
 
 # --- Left and right ------------------------------------------------------------------------------
 
+## Raising and cutting the land with the brush, and shaping what is there.
+func _hills() -> void:
+	await layer("country.hills")
+	var had: Vector2 = w.view.centre
+	await look(-300, 250, 0.9)
+	var free := Vector2(-300, 250)
+	for p in [Vector2(-300, 250), Vector2(300, 300), Vector2(-320, -300), Vector2(330, -320), Vector2(0, 380)]:
+		if not _something_near(p, 130.0):
+			free = p
+			break
+	await look(free.x, free.y, 0.9)
+	await t.push("Hill")
+	ok("the brush has its settings beside it", w._side_box.visible and w._brush_pulls.size() == 3)
+	await t.move_to(on(free.x, free.y))
+	w.hand.input(_wheel(true, false))
+	ok("Shift and the wheel make it wider", desk.brush_value("width") == 150.0 and w._brush_pulls.width.value == 150.0)
+	w.hand.input(_wheel(false, true))
+	ok("Ctrl and the wheel make it higher", desk.brush_value("height") == 13.0)
+	await t.click(on(free.x, free.y))
+	var hill: String = edits.ids("country.hills").back() if not edits.ids("country.hills").is_empty() else ""
+	ok("one click is a round hill", hill != "" and points(hill).size() == 1 and edits.entry(hill).width == 150)
+	w.hills.finish()
+	ok("the land is high there", w.hills.height(free) > 9.0)
+	await t.shot("14-hill")
+	await t.drag([on(free.x - 90, free.y + 60), on(free.x - 60, free.y + 90), on(free.x, free.y + 100), on(free.x + 60, free.y + 80), on(free.x + 100, free.y + 30)])
+	var ridge: String = edits.ids("country.hills").back()
+	ok("a stroke is a ridge", ridge != hill and points(ridge).size() in range(3, 12))
+	ok("and the height of the first stands on the map", w._name_on_map(hill).ends_with(" m"))
+	await t.push("Hollow")
+	await t.drag([on(free.x, free.y + 150), on(free.x + 5, free.y + 100), on(free.x, free.y + 40)])
+	var cut: String = edits.ids("country.hills").back()
+	ok("a hollow cuts into it", edits.entry(cut).kind == "hollow")
+	w.hills.finish()
+	await t.shot("14-hollow")
+	var little: Control = w._little_map(edits.scenario, false)
+	little.position = Vector2(400, 300)
+	little.size = Vector2(300, 200)
+	little.show_at(free, 0.6)
+	w.view.add_child(little)
+	ok("a small map has the hills, too", await _until(func() -> bool: return little.map != null and little.map.hills != null and little.map.hills.relief != null))
+	await t._wait(0.1)
+	await t.shot("14-little")
+	little.free()
+	await escape(1)
+	desk.choose([hill])
+	await t._wait(0.1)
+	var pulls: Dictionary = w.hand._hill_handles()
+	var origin: Vector2 = w.view.get_global_transform().origin
+	var before: float = edits.entry(hill).height
+	await t.drag([origin + pulls.high, origin + pulls.high + Vector2(0, -12), origin + pulls.high + Vector2(0, -21)])
+	ok("the arrow in the middle makes it higher", edits.entry(hill).height == before + 7)
+	pulls = w.hand._hill_handles()
+	await t.drag([origin + pulls.wide, origin + pulls.wide + (pulls.wide - pulls.other).normalized() * 18.0])
+	ok("the one at the side makes it wider", edits.entry(hill).width == 190)
+	await t.key(KEY_Z, true)
+	ok("one undo for one pull", edits.entry(hill).width == 150)
+	await t.drag([on(free.x + 10, free.y + 10), on(free.x + 40, free.y + 10)])
+	ok("a hill is moved by its middle", absf(points(hill)[0][0] - free.x - 30.0) <= 5.0)
+	await t._wait(0.2)
+	w.hills.finish()
+	await t.shot("14-hill-chosen")
+	for i in 7:
+		await t.key(KEY_Z, true)
+	w._process(0.0)
+	w.hills.finish()
+	ok("undone, the land is flat again", w.hills.relief == null and edits.ids("country.hills").is_empty())
+	await escape(2)
+	w.view.go_to(had)
+
+
+func _something_near(p: Vector2, room: float) -> bool:
+	for which in ["country.towns", "country.roads", "country.rivers", "country.starts"]:
+		for id in desk.ids(which):
+			if desk.map_data.distance_to(which, desk.entry(id), p) < room:
+				return true
+	return false
+
+
+func _wheel(shift: bool, ctrl: bool) -> InputEventMouseButton:
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_WHEEL_UP
+	event.pressed = true
+	event.shift_pressed = shift
+	event.ctrl_pressed = ctrl
+	event.position = w.hand.pointer
+	return event
+
+
 func _layers_and_details() -> void:
 	await look(0, 0, 1.6)
 	await layer("works")
@@ -894,6 +983,7 @@ func _walk() -> void:
 	ok("walking covers the map while it is built", w.mode == "loading" and w._cover.visible)
 	await _until(func() -> bool: return w.mode == "walking" and not w._cover.visible)
 	ok("then the middle is free", w.mode == "walking" and not w.view.visible and not w._cover.visible)
+	t.game.heard.clear()          # before it goes there, it may ask what the map looks like by now
 	await t.shot("21-walking")
 	var middle: Vector2 = w.view.get_global_rect().get_center()
 	await t.move_to(middle)

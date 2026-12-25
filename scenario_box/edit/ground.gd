@@ -13,6 +13,7 @@ var houses := []                # [{"box": Rect2, "name"}]
 var streets := []
 var bridges := []
 var things := []                # [[id, layer, entry]]: works, craters, places
+var relief: RefCounted          # how high the hills are, or null without any
 var words: Callable             # turns "@town.mill" into words. May be empty.
 
 var _outlines := {}
@@ -25,6 +26,7 @@ func setup(the_map_data: RefCounted, scenario: Dictionary, survey: Dictionary, w
 	things = []
 	var map: Dictionary = scenario.get("map") if scenario.get("map") is Dictionary else {}
 	land = map_data.land(map, survey)
+	relief = map_data.relief_of(map, survey)
 	for layer in ["woods", "plateaus"]:
 		_outlines[layer] = {}
 		for n in land[layer]:
@@ -103,10 +105,15 @@ func level(p: Vector2) -> int:
 	return out
 
 
+## Metres over the plain, on a hill.
+func height(p: Vector2) -> float:
+	return relief.at(p) if relief != null else 0.0
+
+
 # --- What lies around it
 
 func around(p: Vector2, reach: float) -> Array:
-	var out := ["%s, %s." % [spot(p), "on high ground of level %d" % level(p) if level(p) > 0 else "on the plain"]]
+	var out := ["%s, %s." % [spot(p), "on high ground of level %d" % level(p) if level(p) > 0 else ("on a hill, %d m high" % roundi(height(p)) if height(p) >= 1.0 else "on the plain")]]
 	for n in _outlines.woods:
 		if Geometry2D.is_point_in_polygon(p, _outlines.woods[n]):
 			out.append("It is inside country.woods.%s." % n)
@@ -121,7 +128,7 @@ func around(p: Vector2, reach: float) -> Array:
 			var box: Rect2 = h[1].box
 			return "%s %d x %d m at %s, %d m %s" % [h[1].name, roundi(box.size.x), roundi(box.size.y), _pair(box.get_center()), roundi(h[0]), way(box.get_center() - p)]))])
 	var rows := []
-	for layer in ["towns", "roads", "rivers", "woods", "plateaus", "starts"]:
+	for layer in ["towns", "roads", "rivers", "woods", "plateaus", "hills", "starts"]:
 		for n in land[layer]:
 			_row(rows, "country.%s.%s" % [layer, n], "country." + layer, _table(land[layer][n]), p, reach)
 	for thing in things:
@@ -208,6 +215,10 @@ func line(from: Vector2, to: Vector2) -> Dictionary:
 			var far: float = minf((part[0] - from).dot(ahead), (part[-1] - from).dot(ahead))
 			if far < out.far:
 				out = {"clear": false, "far": far, "why": "the high ground country.plateaus.%s" % n}
+	if relief != null and relief.hides(from, to):
+		var top: Vector2 = relief.crest(from, to)
+		if from.distance_to(top) < out.far:
+			out = {"clear": false, "far": from.distance_to(top), "why": "a hill, %d m high there" % roundi(height(top))}
 	return out
 
 

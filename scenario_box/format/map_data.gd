@@ -5,9 +5,9 @@ extends RefCounted
 ## Works on files that were never checked, too: what has a wrong shape counts as not there.
 
 # From the bottom to the top, as they are drawn.
-const LAYERS := ["country.plateaus", "country.rivers", "country.woods", "country.roads", "country.towns", "country.starts",
+const LAYERS := ["country.plateaus", "country.hills", "country.rivers", "country.woods", "country.roads", "country.towns", "country.starts",
 	"changes", "craters", "buildings", "works"]
-const COUNTRY := ["plateaus", "rivers", "woods", "roads", "towns", "starts"]
+const COUNTRY := ["plateaus", "hills", "rivers", "woods", "roads", "towns", "starts"]
 ## Everything else in a scenario that has entries with names. Only places, and groups with a spot of their own, lie on the map.
 const SCENARIO_LAYERS := ["places", "groups", "people", "events", "goals", "talks", "values", "own_steps", "sides", "seats", "endings", "unit_types", "posts", "music"]
 const LINES := ["points", "outline", "path"]
@@ -16,6 +16,8 @@ const FAR := 100000.0
 
 var units := {}             # the part "units" of it, for whoever shows who stands where
 var w := {}                 # the part "map" of words.json
+var hills_left_out := 0     # by the last `relief_of`, because there was too much to work out
+var relief: GDScript        # format/relief.gd, for whoever wants to know how high the land is. May be null
 var limits := {}            # how much there may be of everything
 
 var _about := {}
@@ -79,6 +81,18 @@ func land(map: Dictionary, survey := {}) -> Dictionary:
 		var country = from.get("country")
 		out[n] = country[n] if country is Dictionary and country.get(n) is Dictionary else {}
 	return out
+
+
+## How high the land is, as a relief.gd that has worked it out. null if there are no hills, or nobody gave us that script.
+func relief_of(map: Dictionary, survey := {}):
+	hills_left_out = 0
+	if relief == null or not is_drawn(map, "hills") or map.country.hills.is_empty():
+		return null
+	var out = relief.new()
+	var half := half_of(map, survey)
+	var made: bool = out.make(land(map, survey), survey, half if half > 0.0 else w.get("halves", {}).get("3", 1118.0), map)
+	hills_left_out = out.left_out
+	return out if made else null
 
 
 # --- Shapes

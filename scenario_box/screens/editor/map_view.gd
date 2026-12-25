@@ -13,7 +13,7 @@ const MOST_ZOOM := 12.0
 const PICTURE := Color(0.94, 0.94, 0.94)      # a little darker than it was taken, so that signs stand out
 const MISSION := ["places", "groups"]
 const NAMED := ["country.starts", "places", "groups"]
-const LAND := ["country.plateaus", "country.woods", "country.towns", "country.rivers", "country.roads"]
+const LAND := ["country.plateaus", "country.hills", "country.woods", "country.towns", "country.rivers", "country.roads"]
 
 var look: RefCounted
 var symbols: RefCounted
@@ -55,10 +55,14 @@ var left_out := {}               # layers that aren't to be seen
 var picture_land := {}           # the drawn land that the picture shows, as "country" in a survey. {} if nobody knows
 var marked := ""
 
+## hills.gd, or null where hills are only drawn as signs.
+var hills: RefCounted
+
 var zoom := 0.6
 var centre := Vector2.ZERO
 
 var _land: Control
+var _high: Control              # the hills, over the land and under everything that stands on it
 var _fans: Control              # what is yellow, drawn in a picture of its own: see-through as a whole, not one over the other
 var _yellow: SubViewport
 var _light: Control             # what somebody sees, over the land and below everything that stands on it
@@ -80,6 +84,7 @@ var _houses_of := []            # which survey they are from
 func _ready() -> void:
 	clip_contents = true
 	_land = _layer(_draw_land)
+	_high = _layer(_draw_hills)
 	_light = _layer(func() -> void:
 		if _yellow != null and draw_fans.is_valid():
 			_light.draw_texture_rect(_yellow.get_texture(), Rect2(Vector2.ZERO, size), false, Color(1, 1, 1, 0.36))
@@ -174,7 +179,7 @@ func refresh() -> void:
 	_due = true
 	_spots = {}
 	_draw_fans_anew()
-	for sheet in [_land, _light, _upon, _mission, _words, _over]:
+	for sheet in [_land, _high, _light, _upon, _mission, _words, _over]:
 		if sheet != null:
 			sheet.position = Vector2.ZERO
 			sheet.queue_redraw()
@@ -225,6 +230,14 @@ func _draw_fans_anew() -> void:
 	_fans.queue_redraw()
 
 
+## Only the hills have changed.
+func refresh_hills() -> void:
+	if _high != null and _drawn_at.get("zoom", 0.0) == zoom and _drawn_at.get("centre", centre) == centre:
+		_high.queue_redraw()
+	else:
+		refresh()
+
+
 func refresh_over() -> void:
 	if _over != null:
 		_over.queue_redraw()
@@ -239,6 +252,7 @@ func _shift() -> void:
 		refresh()
 		return
 	_land.position = by
+	_high.position = by
 	refresh_light()
 	_upon.position = by
 	_mission.position = by
@@ -316,8 +330,8 @@ func _draw_picture(area: Rect2, to: Transform2D) -> void:
 	var all: Array = things.call() if things.is_valid() else []
 	var new_: Array = []
 	for thing in all:
-		if not thing[1] in LAND:
-			continue
+		if not thing[1] in LAND or thing[1] == "country.hills":
+			continue                 # hills have a sheet of their own, over this one
 		var there: Variant = picture_land.get(str(thing[1]).trim_prefix("country."), {})
 		var before: Variant = there.get(str(thing[0]).get_slice(".", 2)) if there is Dictionary else null
 		if before is Dictionary and _is_same(thing[0], before, thing[2]):
@@ -326,7 +340,7 @@ func _draw_picture(area: Rect2, to: Transform2D) -> void:
 			new_.append(thing)
 	for layer in picture_land:
 		for n in picture_land[layer] if picture_land[layer] is Dictionary else {}:
-			if not left_out.has("country." + layer) and not known.has("country.%s.%s" % [layer, n]) and "country." + layer in LAND:
+			if not left_out.has("country." + layer) and not known.has("country.%s.%s" % [layer, n]) and "country." + layer in LAND and layer != "hills":
 				_cover("country." + layer, picture_land[layer][n], to)
 	_draw_new_land(new_, to, true)
 
@@ -419,6 +433,22 @@ func _draw_things(mission: bool) -> void:
 			_draw_one(sheet, thing, to)
 
 
+func _draw_hills() -> void:
+	# The battlefield itself has them, and so has its picture, as long as they are the same as then.
+	if on_ground and (live or picture_land.get("hills", {}) == _hills_now()):
+		return
+	if hills != null:
+		hills.draw(_high, put(), 0.6 if work == "mission" and not both else 1.0)
+
+
+func _hills_now() -> Dictionary:
+	var out := {}
+	for thing in things.call() if things.is_valid() else []:
+		if thing[1] == "country.hills":
+			out[str(thing[0]).get_slice(".", 2)] = thing[2]
+	return out
+
+
 # How strong the one half of the work is drawn, while the maker is at this or the other one.
 func _strength(mission: bool) -> float:
 	if live and on_ground and not mission:
@@ -429,6 +459,8 @@ func _strength(mission: bool) -> float:
 func _draw_one(on: Control, thing: Array, to: Transform2D) -> void:
 	if chosen.has(thing[0]):
 		symbols.glow(on, thing[1], thing[2], to)
+	if thing[1] == "country.hills" and hills != null:
+		return
 	symbols.draw(on, thing[1], thing[2], to, thing[3] if thing.size() > 3 else "")
 
 
@@ -459,7 +491,7 @@ func _draw_words() -> void:
 	var view := seen(SPARE)
 	var all := []                   # [what goes first, id, words, [spots], size, colour, weight]
 	for thing in things.call() if things.is_valid() else []:
-		if (thing[1] in NAMED or thing[1] in ["country.towns", "country.plateaus"]) and _is_seen(thing, view):
+		if (thing[1] in NAMED or thing[1] in ["country.towns", "country.plateaus", "country.hills"]) and _is_seen(thing, view):
 			if thing[1] == "groups":
 				_take(_sign(thing, to))
 			var one := _name(thing, to)
@@ -564,6 +596,8 @@ func _name(thing: Array, to: Transform2D) -> Array:
 		var right := box.end.x + (20.0 if int(thing[2].get("more", 0)) > 0 else 2.0)
 		spots = [Vector2(c.x, box.end.y + 10.0), Vector2(c.x, box.position.y - 10.0), [Vector2(right, c.y), 1.0], [Vector2(box.position.x - 2.0, c.y), -1.0],
 			Vector2(c.x, box.end.y + 26.0), Vector2(c.x, box.position.y - 26.0)]
+	elif thing[1] == "country.hills":
+		spots = [at + Vector2(0, 13), at + Vector2(0, -13), at + Vector2(0, 28)]
 	elif thing[1] == "country.starts":
 		strength = _strength(false)
 		spots = [at + Vector2(0, 20), at + Vector2(0, -22)] if symbols.game_look else [at + Vector2(0, 16), at + Vector2(0, -34)]

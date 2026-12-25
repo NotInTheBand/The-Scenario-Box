@@ -3,6 +3,7 @@ extends RefCounted
 ## Everything it changes goes through the window's `edits`, one step for one movement of the hand.
 
 const NEAR := 9.0          # pixels
+const A_METRE := 3.0         # pixels the mouse goes up for one metre of a hill
 const HAND_HELD := 5.0     # pixels before a press counts as a drag
 const DARK := Color("2a2622")
 
@@ -11,7 +12,7 @@ var view: Control
 var look: RefCounted
 var symbols: RefCounted
 
-## What the mouse is doing: "", "pan", "band", "move", "point", "turn", "aim", "free" (drawing by hand), "press"
+## What the mouse is doing: "", "pan", "band", "move", "point", "turn", "wide", "high", "aim", "free" (drawing by hand), "press"
 var doing := ""
 var draft := PackedVector2Array()        # the line or outline being drawn
 var placing := {}                        # a copy at the pointer: {piece, turn, mirrored, edits}
@@ -41,7 +42,7 @@ func busy() -> bool:
 ## Everything unfinished is dropped. Says whether there was anything.
 func stop() -> bool:
 	var had := busy() or measuring
-	if doing in ["move", "point", "turn", "aim"]:
+	if doing in ["move", "point", "turn", "wide", "high", "aim"]:
 		desk.edits.cancel()
 	doing = ""
 	draft.clear()
@@ -58,6 +59,11 @@ func stop() -> bool:
 func input(event: InputEvent) -> bool:
 	if event is InputEventMouseButton:
 		pointer = event.position
+		if desk.tool.layer == "country.hills" and event.pressed and (event.shift_pressed or event.ctrl_pressed):
+			var by: int = {MOUSE_BUTTON_WHEEL_UP: 1, MOUSE_BUTTON_WHEEL_LEFT: 1, MOUSE_BUTTON_WHEEL_DOWN: -1, MOUSE_BUTTON_WHEEL_RIGHT: -1}.get(event.button_index, 0)
+			if by != 0:
+				desk.turn_brush("height" if event.ctrl_pressed else "width", by)
+				return true
 		match event.button_index:
 			MOUSE_BUTTON_WHEEL_UP:
 				if event.pressed:
@@ -136,6 +142,12 @@ func _press(event: InputEventMouseButton) -> void:
 		desk.own_chosen()
 		desk.loosen_chosen(true)
 		return
+	if handle in ["wide", "high"]:
+		doing = handle
+		_was_high = float(desk.entry(desk.chosen[0]).get("height", 0))
+		desk.edits.begin(desk.say("do.shape"))
+		desk.own_chosen()
+		return
 	if handle.begins_with("point:"):
 		point = int(handle.get_slice(":", 1))
 		if event.double_click and desk.remove_point(desk.chosen[0], point):
@@ -213,7 +225,7 @@ func finish_draft() -> void:
 	var line := draft.duplicate()
 	draft.clear()
 	doing = ""
-	var least := 3 if desk.tool_shape() == "area" else 2
+	var least := 3 if desk.tool_shape() == "area" else 1 if desk.tool.layer == "country.hills" else 2
 	if desk.plans_many() and line.size() >= least:
 		desk.add_many(line)
 	elif line.size() >= least:
@@ -307,6 +319,11 @@ func _motion(event: InputEventMouseMotion, by: Vector2) -> void:
 			if absf(more) >= 0.99:
 				desk.edits.turn(desk.movable(), more, _around)
 				_turned = now
+		"wide":
+			var line: PackedVector2Array = desk.points_of(desk.chosen[0])
+			desk.shape_hill(desk.chosen[0], "width", 2.0 * desk.map_data.distance_to_line(line, view.to_map(event.position)))
+		"high":
+			desk.shape_hill(desk.chosen[0], "height", _was_high + (_from.y - event.position.y) / A_METRE)
 		"aim":
 			if _from.distance_to(event.position) > HAND_HELD * 2.0:
 				desk.aim(_new, view.to_map(event.position), event.alt_pressed)
@@ -324,6 +341,7 @@ func _motion(event: InputEventMouseMotion, by: Vector2) -> void:
 
 
 var _free_hand := false
+var _was_high := 0.0
 ## The house of the map under the button. While other things are in hand, only a click takes it, and a pull is a frame.
 var _above := ""                 # chosen when Alt was pressed with the mouse
 var _house := ""
@@ -376,7 +394,7 @@ func _release(event: InputEventMouseButton) -> void:
 			else:
 				var house := house_under(_from)
 				desk.change_house_at(desk.map_data.point(house.at) if not house.is_empty() else _from_map)
-		"move", "point", "turn":
+		"move", "point", "turn", "wide", "high":
 			desk.edits.finish()
 		"press":
 			# A click without a drag on one of several: now only this one.
@@ -390,8 +408,12 @@ func _release(event: InputEventMouseButton) -> void:
 			if _free_hand:
 				_free_hand = false
 				doing = ""
-				draft = _simple(draft, 5.0 / view.zoom)
+				draft = _simple(draft, maxf(5.0 / view.zoom, desk.brush_value("width") * 0.03 if desk.tool.layer == "country.hills" else 0.0))
 				# One long pull is a whole line. For an outline it has to come round again.
+				finish_draft()
+				return
+			if desk.tool.layer == "country.hills":
+				# One click is a round hill.
 				finish_draft()
 				return
 	if doing != "":
@@ -536,9 +558,32 @@ func _bends() -> bool:
 	return desk.chosen.size() == 1 and desk.shape_of(desk.chosen[0]) in ["line", "area"]
 
 
+# For the one chosen hill: where its width and its height are pulled.
+func _hill_handles() -> Dictionary:
+	if desk.chosen.size() != 1 or desk.layer_of(desk.chosen[0]) != "country.hills" or desk.tool.layer != "":
+		return {}
+	var id: String = desk.chosen[0]
+	var line: PackedVector2Array = desk.points_of(id)
+	if line.is_empty():
+		return {}
+	var middle: Vector2 = desk.map_data.middle_of("country.hills", desk.entry(id))
+	var way := Vector2.DOWN
+	for i in range(1, line.size()):
+		if Geometry2D.get_closest_point_to_segment(middle, line[i - 1], line[i]).distance_to(middle) < 0.5:
+			way = (line[i] - line[i - 1]).normalized()
+	var reach: float = desk.map_data.width_of("country.hills", desk.entry(id)) * 0.5
+	var foot: Vector2 = view.to_screen(middle) + Vector2(18, 0)
+	return {"wide": view.to_screen(middle + way.orthogonal() * reach), "other": view.to_screen(middle - way.orthogonal() * reach), "foot": foot,
+		"high": foot - Vector2(0, 16.0 + float(desk.entry(id).get("height", 0)) * A_METRE)}
+
+
 func _handle_at(at: Vector2) -> String:
 	if desk.chosen.is_empty() or desk.chosen_locked():
 		return ""
+	var hill := _hill_handles()
+	for which in ["high", "wide", "other"] if not hill.is_empty() else []:
+		if hill[which].distance_to(at) < NEAR + 2.0:
+			return "high" if which == "high" else "wide"
 	if _bends():
 		var line: PackedVector2Array = view.on_screen(desk.points_of(desk.chosen[0]))
 		for i in line.size():
@@ -642,6 +687,18 @@ func _draw_handles(on: Control) -> void:
 			var box := Rect2(line[i] - Vector2(4.5, 4.5), Vector2(9, 9))
 			on.draw_rect(box, symbols.CHOSEN if i == point else Color.WHITE)
 			on.draw_rect(box, DARK, false, 1.4)
+	var hill := _hill_handles()
+	if not hill.is_empty() and not doing in ["move", "point"]:
+		var e: Dictionary = desk.entry(desk.chosen[0])
+		on.draw_line(hill.foot, hill.high, Color.WHITE, 4.0, true)
+		on.draw_line(hill.foot, hill.high, DARK, 1.6, true)
+		_arrow(on, hill.high, Vector2.UP if str(e.get("kind")) != "hollow" else Vector2.DOWN, doing == "high")
+		view.write(on, hill.high + Vector2(26, 0), "%d m" % roundi(float(e.get("height", 0))), 14)
+		for which in ["wide", "other"]:
+			var out: Vector2 = (hill[which] - hill.foot + Vector2(18, 0)).normalized()
+			_arrow(on, hill[which], out, doing == "wide")
+		if doing == "wide":
+			view.write(on, hill.wide + Vector2(0, -16), "%d m" % roundi(float(e.get("width", 0))), 14)
 	if desk.chosen.size() > 1:
 		on.draw_rect(view.area_on_screen(desk.bounds_of_chosen()).grow(12.0), Color(symbols.CHOSEN, 0.7), false, 1.2)
 	if desk.can_turn() and doing != "move":
@@ -650,6 +707,14 @@ func _draw_handles(on: Control) -> void:
 		on.draw_circle(at, 7.0, Color.WHITE, true, -1, true)
 		on.draw_arc(at, 7.0, 0, TAU, 24, DARK, 1.4, true)
 		on.draw_arc(at, 3.2, -0.5, 3.8, 12, DARK, 1.4, true)
+
+
+func _arrow(on: Control, at: Vector2, way: Vector2, held: bool) -> void:
+	var side := way.orthogonal() * 7.0
+	var line := PackedVector2Array([at + way * 9.0, at - way * 4.0 + side, at - way * 4.0 - side])
+	on.draw_colored_polygon(line, symbols.CHOSEN if held else Color.WHITE)
+	line.append(line[0])
+	on.draw_polyline(line, DARK, 1.4, true)
 
 
 func _draw_draft(on: Control) -> void:
@@ -668,7 +733,10 @@ func _draw_draft(on: Control) -> void:
 			on.draw_polyline(view.on_screen(line), Color(symbols.CHOSEN, 0.8), 1.6, true)
 			view.write(on, view.to_screen(line[-1]) + Vector2(18, 18), many)
 		else:
-			view.draw_thing(on, desk.tool.layer if not desk.tool.layer in ["areas", "routes"] else "places", desk.entry_with_tool(line), "ghost")
+			if desk.tool.layer == "country.hills":
+				symbols.glow(on, desk.tool.layer, desk.entry_with_tool(line), view.put()) if view.has_method("put") else view.draw_thing(on, desk.tool.layer, desk.entry_with_tool(line), "ghost")
+			else:
+				view.draw_thing(on, desk.tool.layer if not desk.tool.layer in ["areas", "routes"] else "places", desk.entry_with_tool(line), "ghost")
 			on.draw_polyline(view.on_screen(line), Color(symbols.CHOSEN, 0.8), 1.2, true)
 	if not _free_hand:
 		for p in draft:
@@ -685,6 +753,13 @@ func _draw_next(on: Control) -> void:
 	var at: Vector2 = snapped.get("at", view.to_map(pointer))
 	match desk.tool_shape():
 		"line", "area":
+			if desk.tool.layer == "country.hills":
+				at = view.to_map(pointer)
+				for edge in symbols.hill_edges(desk.entry_with_tool(PackedVector2Array([at])), PackedVector2Array([at]), 1.0):
+					on.draw_polyline(view.on_screen(edge), DARK, 3.0, true)
+					on.draw_polyline(view.on_screen(edge), symbols.CHOSEN, 1.6, true)
+				view.write(on, pointer + Vector2(0, -20), "%s%d m" % ["-" if desk.tool.kind == "hollow" else "+", roundi(desk.brush_value("height"))], 14)
+				return
 			on.draw_arc(view.to_screen(at), 4.0, 0, TAU, 16, symbols.CHOSEN, 1.6, true)
 		"frame" when desk.plans_many():
 			on.draw_arc(view.to_screen(at), 4.0, 0, TAU, 16, symbols.CHOSEN, 1.6, true)

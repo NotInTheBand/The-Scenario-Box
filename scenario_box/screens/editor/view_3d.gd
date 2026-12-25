@@ -391,6 +391,14 @@ func draw_thing(on: CanvasItem, layer: String, entry: Dictionary, look_ := "", b
 	var wide: float = map_data.width_of(layer, entry)
 	if layer == "country.starts":
 		wide = 24.0
+	if layer == "country.hills":
+		# Lines further up show how it rises, because plain ground looks the same at every height.
+		for share in [1.0, 0.75, 0.5, 0.25] if look_ in ["chosen", "ghost"] else [1.0]:
+			for edge in symbols.hill_edges(entry, points, share):
+				_line(on, edge, Color(colour, colour.a * (1.0 if share == 1.0 else 0.5)), false)
+		if points.size() > 1:
+			_line(on, points, Color(colour, colour.a * 0.6), false)
+		return
 	var step := STEP
 	if layer.begins_with("country."):
 		# A map has a lot of land, so nothing is worked out that can't be seen anyway.
@@ -421,7 +429,7 @@ func draw_thing(on: CanvasItem, layer: String, entry: Dictionary, look_ := "", b
 
 const PLACE := Color(0.96, 0.97, 1.0)
 const LAND := {"country.towns": Color("f0dcc0"), "country.roads": Color("e8d7a8"), "country.rivers": Color("8fc4ea"),
-	"country.woods": Color("a8d08a"), "country.plateaus": Color("d9b08c")}
+	"country.woods": Color("a8d08a"), "country.plateaus": Color("d9b08c"), "country.hills": Color("e6c79c")}
 
 
 # True if all of it lies on one side of the picture, or behind the camera.

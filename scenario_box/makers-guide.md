@@ -57,13 +57,15 @@ The map looks as Defilade's own maps do: thin grey lines are its height lines, h
 **Sight** below the map, or L, shows in yellow what lies open to the group, trench or gun that is chosen. With nothing chosen it looks from the spot under the mouse. At the top left of the map you can also let a whole side look: what stays plain then is a way to come close to them unseen. Point anywhere to read how far it is and what is in the way. Use it to find a spot that sees the road, or a wood where an ambush stays hidden. It goes by the map: houses, woods and high ground. Men in a battle notice less than that, because of smoke, distance and where they look.
 
 ## Changing the map
-<!-- here: works, buildings, changes, craters, country.towns, country.roads, country.rivers, country.woods, country.plateaus, country.starts, walk -->
+<!-- here: works, buildings, changes, craters, country.towns, country.roads, country.rivers, country.woods, country.plateaus, country.hills, country.starts, walk -->
 
 You don't have to change the map at all. Most good missions use it as it is.
 
-The upper rows on the left are things you put on the land: trenches, wire, mines, buildings and craters. The lower rows are the land itself: towns, roads, rivers, woods and high ground. Your first change to a row of the land makes that whole row yours, and it no longer comes from the map's code. A button above the map gives it back.
+The upper rows on the left are things you put on the land: trenches, wire, mines, buildings and craters. The lower rows are the land itself: towns, roads, rivers, woods, high ground and hills. Your first change to a row of the land makes that whole row yours, and it no longer comes from the map's code. A button above the map gives it back.
 
 - Lines such as trenches are clicked point by point. Right click ends them.
+- Hills are drawn with a brush. One click makes a round hill, a pull makes a ridge, and Hollow takes away from hills, for a valley or a pass. Shift and the wheel make the brush wider, Ctrl and the wheel make it higher. On a hill you have chosen, pull the arrow in the middle for its height and those at the sides for its width. Men and vehicles can go up anywhere, and nobody sees through a hill. Beside roads, houses, water and trenches the ground stays flat by itself.
+- High ground is something else: a plateau with cliffs, which is climbed only by its ramps.
 - R turns what is chosen, M mirrors it, X makes it face the other way.
 - Things often lie on top of each other. A right click names everything at that spot under "Also here", and Alt + click goes on to the next one below.
 - Close up, a small map of everything comes into the corner. Click or pull on it to go somewhere else.

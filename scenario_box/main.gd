@@ -142,7 +142,7 @@ func _load_parts() -> bool:
 	words_list = api.load_json("format/words.json", {})
 	var words = api.load_json("text/en.json", {})
 	for path in ["screens/screens.gd", "game/battle.gd", "game/walk.gd", "game/main_menu.gd", "format/library.gd", "format/saves.gd", "format/reader.gd", "format/checker.gd", "format/check_job.gd", "format/script.gd",
-			"format/map_data.gd", "format/map_check.gd", "format/pieces.gd", "story/engine.gd", "screens/editor/editor.gd", "send/parcel.gd", "send/store.gd", "online/online.gd", "manager/link.gd", "settings.gd", "format/writer.gd", "format/atlas.gd", "format/photos.gd", "format/media.gd", "format/language.gd",
+			"format/map_data.gd", "format/map_check.gd", "format/relief.gd", "format/pieces.gd", "story/engine.gd", "screens/editor/editor.gd", "send/parcel.gd", "send/store.gd", "online/online.gd", "manager/link.gd", "settings.gd", "format/writer.gd", "format/atlas.gd", "format/photos.gd", "format/media.gd", "format/language.gd",
 			"share/shelf.gd", "share/versions.gd", "share/unzip.gd", "share/packer.gd", "care/diary.gd", "care/health.gd"]:
 		if _part(path) == null:
 			return false
@@ -193,7 +193,7 @@ func _load_parts() -> bool:
 # The land below the sketch of a scenario: what its maker drew, and what the game made if this PC has a copy of the map.
 func _land_below() -> Control:
 	var parts := {}
-	for file in ["little_map", "map_view", "symbols"]:
+	for file in ["little_map", "map_view", "symbols", "hills"]:
 		parts[file] = _part("screens/editor/%s.gd" % file)
 		if parts[file] == null:
 			return null              # the sketch does without
@@ -202,6 +202,7 @@ func _land_below() -> Control:
 	made.look = screens.look
 	made.map_data = editor.map_data()
 	made.view_script = parts.map_view
+	made.hills_script = parts.hills
 	made.symbols = parts.symbols.new()
 	made.symbols.map_data = made.map_data
 	made.find = atlas.find

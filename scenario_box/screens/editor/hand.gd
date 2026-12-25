@@ -311,7 +311,13 @@ func _motion(event: InputEventMouseMotion, by: Vector2) -> void:
 		"free":
 			if _from.distance_to(event.position) > HAND_HELD * 2.0:
 				var p: Vector2 = view.to_map(event.position)
-				if draft[-1].distance_to(p) * view.zoom > 6.0:
+				if desk.tool.layer == "country.fields" and (draft.size() == 1 or _box):
+					# Fields have corners.
+					p = _snap(event.position, event)
+					draft = PackedVector2Array([draft[0], Vector2(p.x, draft[0].y), p, Vector2(draft[0].x, p.y)])
+					_box = true
+					_free_hand = true
+				elif draft[-1].distance_to(p) * view.zoom > 6.0:
 					draft.append(p)
 					_free_hand = true
 		_:
@@ -322,6 +328,7 @@ func _motion(event: InputEventMouseMotion, by: Vector2) -> void:
 
 
 var _free_hand := false
+var _box := false                # and it is a rectangle
 var _was_high := 0.0
 ## The house of the map under the button. While other things are in hand, only a click takes it, and a pull is a frame.
 var _house := ""
@@ -377,6 +384,13 @@ func _release(event: InputEventMouseButton) -> void:
 			if _free_hand:
 				_free_hand = false
 				doing = ""
+				if _box:
+					_box = false
+					var wide := (draft[2] - draft[0]).abs()
+					if minf(wide.x, wide.y) < 5.0:
+						draft.clear()
+					finish_draft()
+					return
 				draft = _simple(draft, maxf(5.0 / view.zoom, desk.brush_value("width") * 0.03 if desk.paints() else 0.0))
 				# One long pull is a whole line. For an outline it has to come round again.
 				finish_draft()

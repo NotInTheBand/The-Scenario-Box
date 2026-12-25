@@ -41,6 +41,10 @@ var _waiting := {}              # kind of question -> the newest one
 var _answering := false
 var _no_hills := Callable()
 var _no_fords := Callable()
+var _no_fields := Callable()
+var fields                       # fields.gd, null if there can't be any
+var only_look := false           # the walk view takes trees off a field in its own way, so that they can come back
+var _to_lay := {}                # the fields of the map that is on its way
 var _fords                      # fords.gd, null if there can't be any
 var _drawn := {}                # what is to be drawn while a battle is loaded
 var _was := []                  # what is switched while a drawn map is loaded, as it was before
@@ -72,6 +76,11 @@ func setup(load_part: Callable, field_, map_data_ = null) -> bool:
 			_fords = fords.new()
 			_fords.setup(field.script, shape)
 			maker.ford_maker = shape
+	var fields_script = load_part.call("game/fields.gd")
+	if fields_script is GDScript:
+		_no_fields = _lost.bind(fields_script.NEEDS, fields_script.PARTS)
+		if missing_fields().is_empty():
+			fields = fields_script.new()
 	return true
 
 
@@ -93,6 +102,11 @@ func missing_hills() -> Array:
 ## The same for fords. They also need what hills need, because the land goes down to the water.
 func missing_fords() -> Array:
 	return _no_fords.call() if _no_fords.is_valid() else []
+
+
+## The same for fields.
+func missing_fields() -> Array:
+	return _no_fields.call() if _no_fields.is_valid() else []
 
 
 func _lost(needs: Dictionary, parts: Dictionary) -> Array:
@@ -354,6 +368,7 @@ func begin(scenario: Dictionary, say := Callable(), ready := false) -> String:
 	if s == null or not _can_draw(s):
 		return "Nothing can be drawn on this kind of map: it is one big city."
 	_drawn = in_order(map.country, first_first(sides), say, _reach(s))
+	_to_lay = _drawn.get("fields", {})
 	maker.own = map
 	if not ready:
 		get_ready()
@@ -416,12 +431,26 @@ func shape(map: Dictionary, survey: Dictionary) -> String:
 func end() -> bool:
 	var good := _drawn.is_empty()
 	_drawn = {}
-	if good and maker != null and maker.hills != null and field.game() != null:
+	var lay := _to_lay
+	_to_lay = {}
+	if good and maker != null and field.game() != null:
 		var arena = field.game().get("arena")
-		if is_instance_valid(arena):
+		if is_instance_valid(arena) and maker.hills != null:
 			maker.hills.raise(arena)
+		if is_instance_valid(arena) and not lay.is_empty():
+			_lay_fields(arena, lay)
 	_let_go()
 	return good
+
+
+func _lay_fields(arena, lay: Dictionary) -> void:
+	if fields == null:
+		log_line.emit("This version of Defilade can't have drawn fields, so they are left out.")
+		return
+	if not fields.paint(arena, lay):
+		log_line.emit(fields.why)
+	if not only_look:
+		fields.clear(arena, lay)
 
 
 func _let_go() -> void:

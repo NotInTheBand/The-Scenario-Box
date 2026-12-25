@@ -8,6 +8,7 @@ const SHALLOW := Color("cfe0e0")
 const WOOD := Color("a9b48c")
 const TREE := Color("7d8f62")
 const HIGH := [Color("cbbf9c"), Color("bdab82")]
+const FIELDS := {"ploughed": Color("a08463"), "stubble": Color("d9c078"), "green": Color("9dbb70"), "sunflowers": Color("e3b93f"), "fallow": Color("b9b58a")}
 const SLOPE := Color("8a7650")
 const TOWN := Color("c4b8a2")
 const ROAD := Color("f2ecd8")
@@ -87,6 +88,7 @@ func draw(on: CanvasItem, layer: String, entry: Dictionary, put: Transform2D, lo
 		"country.woods": _wood(on, entry, points, line, put, alpha)
 		"country.plateaus": _plateau(on, entry, line, put, alpha)
 		"country.hills": _hill(on, entry, points, put, alpha)
+		"country.fields": _field(on, entry, points, line, put, alpha)
 		"country.lakes": _lake(on, entry, put, alpha)
 		"country.starts": _start(on, entry, line[0], s, alpha)
 		"places": _place(on, entry, line, s, alpha)
@@ -223,6 +225,45 @@ func _wood(on: CanvasItem, entry: Dictionary, points: PackedVector2Array, line: 
 			return
 	for tree in _trees_in(points, density):
 		on.draw_circle(put * Vector2(tree.x, tree.y), maxf(tree.z * s, 1.2), tree_colour, true, -1, true)
+
+
+# A field: its colour, and rows along its longest side. A clearing is only the ground, where a wood would be.
+func _field(on: CanvasItem, entry: Dictionary, points: PackedVector2Array, line: PackedVector2Array, put: Transform2D, alpha: float) -> void:
+	var kind := str(entry.get("kind"))
+	var ground := paper()
+	if not FIELDS.has(kind):
+		_fill(on, line, Color(ground, alpha))
+		_dashes(on, _closed(line), Color(TREE, 0.8 * alpha), 1.4, 5.0, 4.0)
+		return
+	_fill(on, line, Color(ground.lerp(FIELDS[kind], 0.55), alpha))
+	_outline(on, line, Color(FIELDS[kind].darkened(0.2), 0.7 * alpha), 1.2)
+	var s := put.get_scale().x
+	var way := Vector2.RIGHT
+	for i in points.size():
+		if (points[i] - points[i - 1]).length() > way.length() + 0.01:
+			way = points[i] - points[i - 1]
+	way = way.normalized()
+	var across := way.orthogonal()
+	var box: Rect2 = map_data.bounds_of("country.fields", entry)
+	var gap := maxf(maxf(6.0, 5.0 / s), box.size.length() / 120.0)
+	var reach := box.size.length() * 0.5
+	var middle := box.get_center()
+	var first: float = snappedf(middle.dot(across) - reach, gap) - middle.dot(across)
+	var rows := PackedVector2Array()
+	for i in int(reach * 2.0 / gap) + 1:
+		var at := middle + across * (first + i * gap)
+		for part in Geometry2D.intersect_polyline_with_polygon(PackedVector2Array([at - way * reach, at + way * reach]), points):
+			if part.size() > 1:
+				rows.append(put * part[0])
+				rows.append(put * part[-1])
+	if not rows.is_empty():
+		on.draw_multiline(rows, Color(FIELDS[kind].darkened(0.25), 0.5 * alpha), 1.0, true)
+
+
+static func _closed(line: PackedVector2Array) -> PackedVector2Array:
+	var out := line.duplicate()
+	out.append(line[0])
+	return out
 
 
 func _trees_in(points: PackedVector2Array, density: float) -> PackedVector3Array:

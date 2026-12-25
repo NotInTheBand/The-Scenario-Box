@@ -274,7 +274,7 @@ func _line(id: String, layer: String, e: Dictionary, place: String, closed: bool
 	var points: PackedVector2Array = _d._points(list)
 	if closed:
 		if _crosses_itself(points):
-			_say("warning" if layer == "country.woods" else "error", id, "The outline crosses itself.")
+			_say("warning" if layer in ["country.woods", "country.fields"] else "error", id, "The outline crosses itself.")
 		elif absf(_area(points)) < 25.0:
 			_say("error", id, "This is too small to be anything.")
 		return points.size()
@@ -343,7 +343,7 @@ func _on_the_map(id: String, layer: String, e: Dictionary, place: String) -> voi
 		return
 	var points: PackedVector2Array = _d.points_of(layer, e)
 	var room := _half
-	if layer in ["country.roads", "country.rivers", "country.woods"]:
+	if layer in ["country.roads", "country.rivers", "country.woods", "country.fields"]:
 		room = _half + PAST_EDGE
 	elif layer in ["works", "buildings"]:
 		room = _half - BESIDE_EDGE

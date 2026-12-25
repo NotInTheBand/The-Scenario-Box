@@ -12,7 +12,7 @@ const LEAST_ZOOM := 0.12
 const MOST_ZOOM := 12.0
 const MISSION := ["places", "groups"]
 const NAMED := ["country.starts", "places", "groups"]
-const LAND := ["country.plateaus", "country.hills", "country.woods", "country.towns", "country.lakes", "country.rivers", "country.fords", "country.roads"]
+const LAND := ["country.plateaus", "country.hills", "country.woods", "country.fields", "country.towns", "country.lakes", "country.rivers", "country.fords", "country.roads"]
 
 var look: RefCounted
 var symbols: RefCounted
@@ -251,7 +251,7 @@ func _draw_game_land(land: Array, to: Transform2D, view: Rect2) -> void:
 	if hills == null or hills.relief == null:
 		symbols.relief(_land, survey, to, view)
 	var roads := []
-	for layer in ["country.woods", "country.plateaus", "country.hills", "country.towns", "country.lakes", "country.rivers", "country.fords", "country.roads"]:
+	for layer in ["country.woods", "country.fields", "country.plateaus", "country.hills", "country.towns", "country.lakes", "country.rivers", "country.fords", "country.roads"]:
 		for thing in land:
 			if thing[1] != layer or (layer == "country.towns" and _has_houses(thing[2]) and not stale):
 				if thing[1] == layer and chosen.has(thing[0]):

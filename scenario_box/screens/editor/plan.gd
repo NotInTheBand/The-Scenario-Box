@@ -11,7 +11,7 @@ const APART := 8.0               # metres between two of them
 const TOWN_WALL := 5.0
 const GONE := Color(0.95, 0.25, 0.2, 0.4)
 const COLOURS := {"country.roads": Color(0.93, 0.84, 0.6, 0.65), "country.rivers": Color(0.35, 0.65, 0.95, 0.65), "country.lakes": Color(0.35, 0.65, 0.95, 0.65), "country.woods": Color(0.3, 0.62, 0.3, 0.55),
-	"country.plateaus": Color(0.85, 0.66, 0.45, 0.6), "country.towns": Color(0.96, 0.86, 0.72, 0.4)}
+	"country.plateaus": Color(0.85, 0.66, 0.45, 0.6), "country.towns": Color(0.96, 0.86, 0.72, 0.4), "country.fields": Color(0.86, 0.8, 0.5, 0.45)}
 
 var map_data: RefCounted
 var ground: Callable             # Vector2 -> metres
@@ -98,6 +98,8 @@ func _shape(layer: String, entry: Dictionary, colour: Color) -> Array:
 	match layer:
 		"country.roads", "country.rivers":
 			_ribbon(s, points, map_data.width_of(layer, entry), OVER * (1.4 if gone else 1.0), colour)
+		"country.fields":
+			_top(s, points, 0.0, colour)
 		"country.lakes":
 			for edge in map_data.rim(layer, entry):
 				_top(s, edge, 0.0, colour if entry.get("kind") != "marsh" else Color(colour, colour.a * 0.6))

@@ -5,11 +5,11 @@ extends RefCounted
 ## Works on files that were never checked, too: what has a wrong shape counts as not there.
 
 # From the bottom to the top, as they are drawn.
-const LAYERS := ["country.plateaus", "country.hills", "country.lakes", "country.rivers", "country.fords", "country.woods", "country.roads", "country.towns", "country.starts",
+const LAYERS := ["country.plateaus", "country.hills", "country.fields", "country.lakes", "country.rivers", "country.fords", "country.woods", "country.roads", "country.towns", "country.starts",
 	"changes", "craters", "buildings", "works"]
-const COUNTRY := ["plateaus", "hills", "lakes", "rivers", "fords", "woods", "roads", "towns", "starts"]
+const COUNTRY := ["plateaus", "hills", "fields", "lakes", "rivers", "fords", "woods", "roads", "towns", "starts"]
 ## No map code makes these, so there is nothing to take over.
-const ONLY_DRAWN := ["country.hills", "country.lakes", "country.fords"]
+const ONLY_DRAWN := ["country.hills", "country.fields", "country.lakes", "country.fords"]
 ## These are drawn with a brush: a line, or one point, as wide as it says all around.
 const BRUSHED := ["country.hills", "country.lakes"]
 ## Everything else in a scenario that has entries with names. Only places, and groups with a spot of their own, lie on the map.

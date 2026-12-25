@@ -436,7 +436,7 @@ func draw_thing(on: CanvasItem, layer: String, entry: Dictionary, look_ := "", b
 
 const PLACE := Color(0.96, 0.97, 1.0)
 const LAND := {"country.towns": Color("f0dcc0"), "country.roads": Color("e8d7a8"), "country.rivers": Color("8fc4ea"),
-	"country.woods": Color("a8d08a"), "country.plateaus": Color("d9b08c"), "country.hills": Color("e6c79c"), "country.lakes": Color("8fc4ea"), "country.fords": Color("cfe6ee")}
+	"country.woods": Color("a8d08a"), "country.plateaus": Color("d9b08c"), "country.hills": Color("e6c79c"), "country.lakes": Color("8fc4ea"), "country.fields": Color("dccf8e"), "country.fords": Color("cfe6ee")}
 
 
 # True if all of it lies on one side of the picture, or behind the camera.

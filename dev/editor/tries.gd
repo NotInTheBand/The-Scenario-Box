@@ -36,6 +36,7 @@ func run(part := "") -> void:
 	await _hills()
 	await _fords()
 	await _lakes()
+	await _fields()
 	await _layers_and_details()
 	await _looks()
 	await _undo_everything()
@@ -510,6 +511,39 @@ func _land() -> void:
 # --- Left and right ------------------------------------------------------------------------------
 
 ## Standing water, with the same brush as the hills.
+func _fields() -> void:
+	await layer("country.fields")
+	var wood: Array = desk.map_data.points_of("country.woods", desk.entry(desk.ids("country.woods")[0]))
+	var free: Vector2 = desk.map_data.bounds_of("country.woods", desk.entry(desk.ids("country.woods")[0])).get_center()
+	ok("there is a wood to clear", wood.size() > 2)
+	await look(free.x, free.y, 1.4)
+	await t.push("Clearing")
+	await t.drag([on(free.x - 30, free.y - 25), on(free.x, free.y), on(free.x + 40, free.y + 25)])
+	var gap: String = edits.ids("country.fields").back() if not edits.ids("country.fields").is_empty() else ""
+	ok("a pull is a rectangle", gap != "" and edits.entry(gap).outline.size() == 4 and edits.entry(gap).kind == "clearing" \
+		and is_equal_approx(desk.map_data.bounds_of("country.fields", edits.entry(gap)).size.x, 70.0))
+	ok("the wood stays the map's own", not desk.is_drawn("country.woods"))
+	await t.push("Stubble field")
+	for p in [Vector2(60, -40), Vector2(170, -60), Vector2(190, 30), Vector2(70, 50)]:
+		await t.click(on(free.x + p.x, free.y + p.y))
+	await t.click(on(free.x + 90, free.y), MOUSE_BUTTON_RIGHT)
+	var field: String = edits.ids("country.fields").back()
+	ok("corner by corner is a field of any shape", field != gap and edits.entry(field).outline.size() == 4 and edits.entry(field).kind == "stubble")
+	await escape(2)
+	await t.drag([on(free.x + 200, free.y), on(free.x + 201, free.y + 1)])
+	ok("without a tool nothing new is drawn", edits.ids("country.fields").size() == 2)
+	await t._wait(0.2)
+	await t.shot("17-fields")
+	await t.click(on(free.x + 120, free.y))
+	ok("a click on a field chooses it", desk.chosen == [field])
+	await t._wait(0.1)
+	await t.shot("17-field-chosen")
+	await escape(2)
+	for i in 2:
+		edits.undo()
+	ok("two undos take both away", edits.ids("country.fields").is_empty())
+
+
 func _lakes() -> void:
 	await layer("country.lakes")
 	var had: Vector2 = w.view.centre

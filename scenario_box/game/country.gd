@@ -31,12 +31,12 @@ const PARTS := {
 	"world/map_gen_look.gd": ["GATE_M", "GATE_LEN", "GATE_FAR_PAST", "CITY_GATE_M", "CITY_GATE_LEN"],
 }
 
-const LAYERS := ["towns", "roads", "rivers", "woods", "plateaus", "hills", "lakes", "fords", "starts"]
+const LAYERS := ["towns", "roads", "rivers", "woods", "plateaus", "hills", "lakes", "fords", "fields", "starts"]
 const MIDDLE := 40.0            # a town this close to the middle of the map is the town in the middle
 const JOIN := 25.0              # a river ends in another one if its end is this close to it
 ## The most there may be of everything, because a stranger's scenario may not hold up the game. The same as in
 ## words.json, which counts if it is there.
-const MOST := {"towns": 25, "roads": 80, "rivers": 4, "woods": 500, "plateaus": 24, "hills": 60, "lakes": 24, "fords": 24, "starts": 6, "line_points": 64}
+const MOST := {"towns": 25, "roads": 80, "rivers": 4, "woods": 500, "plateaus": 24, "hills": 60, "lakes": 24, "fords": 24, "fields": 60, "starts": 6, "line_points": 64}
 const MOST_RAMPS := 12
 const MOST_WOODS := 480         # taken over from the game's own land, so that a maker can still add some
 const RELIEF := 96             # so many heights across the map
@@ -113,13 +113,13 @@ static func usable(country: Dictionary, most := MOST, far := FARTHEST, left_out 
 			var x = country[layer][n]
 			if not x is Dictionary:
 				continue
-			var line = {"roads": "points", "rivers": "points", "woods": "outline", "plateaus": "outline", "hills": "points", "lakes": "points"}.get(layer, "")
+			var line = {"roads": "points", "rivers": "points", "woods": "outline", "plateaus": "outline", "hills": "points", "lakes": "points", "fields": "outline"}.get(layer, "")
 			var points = x.get(line) if line != "" else [x.get("at")]
 			var id := "country.%s.%s" % [layer, n]
 			if points is Array and points.size() > int(most.line_points):
 				left_out.append({"id": id, "at": [0.0, 0.0], "text": "This has %d points. It can have %d, so it is left out." % [points.size(), most.line_points]})
 				continue
-			if not points is Array or points.size() < {"roads": 2, "rivers": 2, "woods": 3, "plateaus": 3}.get(layer, 1) or not points.all(_is_point):
+			if not points is Array or points.size() < {"roads": 2, "rivers": 2, "woods": 3, "plateaus": 3, "fields": 3}.get(layer, 1) or not points.all(_is_point):
 				continue
 			if not points.all(func(p): return _is_near(p, far)):
 				left_out.append({"id": id, "at": [0.0, 0.0], "text": "This lies too far outside the map, so it is left out."})
@@ -822,7 +822,7 @@ func _hills(front, settings, country: Dictionary, o: Vector2) -> void:
 func survey(front, settings) -> Dictionary:
 	var gen: GDScript = theirs.call("world/map_gen.gd")
 	var o: Vector2 = front.extent() * 0.5
-	var land := {"towns": {}, "roads": {}, "rivers": {}, "woods": {}, "plateaus": {}, "hills": {}, "lakes": {}, "fords": {}, "starts": {}}
+	var land := {"towns": {}, "roads": {}, "rivers": {}, "woods": {}, "plateaus": {}, "hills": {}, "lakes": {}, "fords": {}, "fields": {}, "starts": {}}
 	for i in front.towns():
 		var s = front.sectors[i]
 		var rec: Dictionary = front.nature.town_of(i)

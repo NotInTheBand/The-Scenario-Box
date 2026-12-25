@@ -1447,6 +1447,14 @@
         "lake": { "one": "Lake", "many": "Lakes", "needs": ["width"], "fields": { "width": { "least": 30, "most": 300, "step": 10, "usual": 100 } } },
         "marsh": { "one": "Marsh", "many": "Marshes", "needs": ["width"], "fields": { "width": { "least": 30, "most": 300, "step": 10, "usual": 120 } } }
       } },
+      "country.fields": { "one": "Field", "many": "Fields and clearings", "shape": "area", "kinds": {
+        "ploughed": { "one": "Ploughed field", "many": "Ploughed fields", "fields": {} },
+        "stubble": { "one": "Stubble field", "many": "Stubble fields", "fields": {} },
+        "green": { "one": "Green field", "many": "Green fields", "fields": {} },
+        "sunflowers": { "one": "Sunflowers", "many": "Fields of sunflowers", "fields": {} },
+        "fallow": { "one": "Fallow field", "many": "Fallow fields", "fields": {} },
+        "clearing": { "one": "Clearing", "many": "Clearings", "fields": {} }
+      } },
       "country.fords": { "one": "Ford", "many": "Fords", "shape": "spot", "needs": ["width"], "fields": { "width": { "text": "Length", "least": 10, "most": 120, "step": 5, "usual": 25 } } }
     },
     "fields": {
@@ -1524,6 +1532,7 @@
     "plateaus": 24,
     "hills": 60,
     "lakes": 24,
+    "fields": 60,
     "fords": 24,
     "pieces": 100,
     "step_depth": 8,

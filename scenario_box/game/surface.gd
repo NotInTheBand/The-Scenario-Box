@@ -4,7 +4,7 @@ extends RefCounted
 ## and so does the kind of tree. Nothing of the game's own plan is changed, so a battle never sees any of this.
 ## land.gd has one of these. What the game no longer has is said by `missing`; then plan.gd shows the shapes instead.
 
-const LAYERS := ["country.roads", "country.woods"]
+const LAYERS := ["country.roads", "country.woods", "country.fields"]
 const NEEDS := {
 	"world/arena.gd": ["field", "plan", "growth", "skin", "flags", "half", "ground_material", "dress_ok", "_planting_keep", "_planting_ready", "_deck_rects"],
 	"world/road_field.gd": ["rebake_owed", "rebake_out", "rebake_pay", "apply_to", "distance_at"],
@@ -25,6 +25,7 @@ const PAUSE := 6.0               # times what one round took, until the next one
 var field                        # field.gd
 var country                      # country.gd, for the shape of roads and woods
 var map_data
+var fields                       # fields.gd, or null
 var height: Callable             # Vector2 -> metres
 var planted := []                # the nodes of our own trees, for land.gd, which draws them simply from far away
 
@@ -40,6 +41,8 @@ var _new_roads := []             # [from, to, half its width] for each piece
 var _bare := []                  # outlines where a wood was
 var _green := []                 # outlines of all woods that are drawn
 var _thin := {}                  # outline's place in `_green` -> how many of its trees stay, 0 to 1
+var _open := {}                  # id -> outline: the fields as they are drawn, without a tree
+var _shown_open := {}            # the same, when the plants were looked at last
 var _trees := {}                 # id -> {"entry", "node"...}: our own trees in a wood
 var _kinds := []                 # [name of a tree, a patch of the game's with such trees], the most common first
 var _rest := 0.0
@@ -71,6 +74,11 @@ func begin(things: Array) -> void:
 	if is_instance_valid(arena.growth) and is_instance_valid(arena.skin):
 		_able.append("country.woods")
 		_find_kinds()
+		# The map came with its fields laid, but with the trees on them, because only those can come back.
+		if fields != null:
+			_able.append("country.fields")
+			if not _was["country.fields"].is_empty():
+				_owed["country.fields"] = true
 
 
 func let_go() -> void:
@@ -81,7 +89,7 @@ func let_go() -> void:
 	_arena = null
 	for list in [_able, _roads, _areas, _new_roads, _bare, _green, _kinds]:
 		list.clear()
-	for list in [_owed, _thin, _trees]:
+	for list in [_owed, _thin, _trees, _open, _shown_open]:
 		list.clear()
 	_was = {}
 	_now = {}
@@ -126,9 +134,17 @@ func tick(seconds: float) -> void:
 		return
 	var t0 := Time.get_ticks_usec()
 	var roads: bool = _owed.has("country.roads")
+	var sown: bool = _owed.has("country.fields")
 	_owed.clear()
 	if roads:
 		_lay_roads()
+	if sown:
+		_open.clear()
+		for id in _now["country.fields"]:
+			var line: PackedVector2Array = map_data.points_of("country.fields", _now["country.fields"][id])
+			if line.size() > 2 and line.size() <= POINTS:
+				_open[id] = line
+		fields.paint(_arena, _now["country.fields"])
 	if "country.woods" in _able:
 		_plant()
 	_rest = (Time.get_ticks_usec() - t0) / 1e6 * PAUSE
@@ -233,6 +249,13 @@ func _plant() -> void:
 			_fell(id)
 	for r in _new_roads:
 		areas.append(Rect2(r[0], Vector2.ZERO).expand(r[1]).grow(r[2] + TREES_OFF + 0.1))
+	for id in _open:
+		if _shown_open.get(id) != _open[id]:
+			areas.append(_around(_open[id]).grow(0.1))
+	for id in _shown_open:
+		if _open.get(id) != _shown_open[id]:
+			areas.append(_around(_shown_open[id]).grow(0.1))
+	_shown_open = _open.duplicate()
 	# Where something was changed the last time, too: it may have been taken back.
 	var all := areas.duplicate()
 	for a in _areas:
@@ -240,14 +263,14 @@ func _plant() -> void:
 			all.append(a)
 	_areas = areas
 	_look_at(all)
-	# A road laid through a wood that was only drawn, too.
+	# A road or a field laid through a wood that was only drawn, too.
 	for id in _trees:
 		_clear_roads(_trees[id])
 
 
 ## The game has looked at the plants here anew, after a trench or a building. It knows nothing of our changes.
 func again(area: Rect2) -> void:
-	if is_instance_valid(_arena) and _areas.any(func(a): return a.intersects(area)):
+	if is_instance_valid(_arena) and (_areas.any(func(a): return a.intersects(area)) or _open.values().any(func(line): return _around(line).intersects(area))):
 		_look_at([area])
 
 
@@ -268,7 +291,7 @@ func _look_at(areas: Array) -> void:
 
 
 func _may_stand(p: Vector2) -> bool:
-	if _on_road(p):
+	if _on_road(p) or _in_field(p):
 		return false
 	for i in _thin:
 		if Geometry2D.is_point_in_polygon(p, _green[i]) and _dice(p) > _thin[i]:
@@ -277,6 +300,13 @@ func _may_stand(p: Vector2) -> bool:
 		if (Geometry2D.is_point_in_polygon(p, line) or _off_edge(p, line) < EDGE) and not _green.any(func(g): return Geometry2D.is_point_in_polygon(p, g) or _off_edge(p, g) < EDGE):
 			return false
 	return true
+
+
+func _in_field(p: Vector2) -> bool:
+	for id in _open:
+		if Geometry2D.is_point_in_polygon(p, _open[id]):
+			return true
+	return false
 
 
 func _on_road(p: Vector2) -> bool:
@@ -413,7 +443,8 @@ func _clear_roads(wood: Dictionary) -> void:
 		var all: PackedFloat32Array = wood.rows[i]
 		var data := PackedFloat32Array()
 		for at in range(0, all.size(), ROW):
-			if not _on_road(Vector2(all[at + 3], all[at + 11])):
+			var p := Vector2(all[at + 3], all[at + 11])
+			if not _on_road(p) and not _in_field(p):
 				data.append_array(all.slice(at, at + ROW))
 		if data.size() != wood.nodes[i].multimesh.instance_count * ROW:
 			_fill(wood.nodes[i], data)

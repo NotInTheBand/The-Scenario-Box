@@ -17,7 +17,7 @@ signal pointer_at(p: Vector2)
 const MOST_RAMPS := 12           # as map_check.gd has it
 const LAND := "country."
 ## From bottom to top on the paper, so from the last to the first when somebody points at something.
-const ORDER := ["country.plateaus", "country.hills", "country.woods", "country.towns", "country.lakes", "country.rivers", "country.fords", "country.roads",
+const ORDER := ["country.plateaus", "country.hills", "country.woods", "country.fields", "country.towns", "country.lakes", "country.rivers", "country.fords", "country.roads",
 	"craters", "changes", "buildings", "works", "country.starts"]
 const FIRST_ROW := {"map": "works", "mission": "groups"}
 

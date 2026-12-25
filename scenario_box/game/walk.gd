@@ -79,6 +79,7 @@ func setup(load_part: Callable, field_, map_data_, teams_of: Callable, maps) -> 
 		land.surface.field = _field
 		land.surface.map_data = map_data
 		land.surface.height = land.ground_at
+		land.surface.fields = _maps.fields
 		land.surface.country = country_script.new()
 		land.surface.country.setup(_field.script)
 	return true
@@ -169,7 +170,11 @@ func start(message: Dictionary) -> void:
 	var scenario: Dictionary = edits.scenario
 	told.emit({"m": "loading", "part": "map", "share": 0.1})
 	var title := str(scenario.get("title", "")).left(80)
+	if "only_look" in _maps:
+		_maps.only_look = land.get("surface") != null and land.surface.missing().is_empty()
 	var wrong: String = await _maps.load_map(scenario, title)
+	if "only_look" in _maps:
+		_maps.only_look = false
 	if wrong != "":
 		if run == _run:
 			_field.leave()

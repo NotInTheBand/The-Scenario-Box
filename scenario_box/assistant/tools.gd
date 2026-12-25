@@ -125,7 +125,7 @@ func _look() -> Dictionary:
 			var line: PackedVector2Array = map_data.points_of("country." + layer, _table(land[layer][n]))
 			if line.size() > 1:
 				out.append("- country.%s.%s from %s to %s" % [layer, n, g.spot(line[0]), g.spot(line[-1])])
-	for layer in ["woods", "plateaus", "hills", "lakes"]:
+	for layer in ["woods", "plateaus", "hills", "lakes", "fields"]:
 		for n in land[layer]:
 			var box: Rect2 = map_data.bounds_of("country." + layer, _table(land[layer][n]))
 			if box.has_area():

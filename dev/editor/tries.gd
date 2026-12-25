@@ -1746,6 +1746,8 @@ func _four_wishes(at: Vector2) -> void:
 	ok("it plays from the lookout to the counter-attack and its end", got.ok and not got.text.contains("Not as expected") and got.text.contains("reserve: attack command_post"))
 	got = await ask("try", {"minutes": 5, "expect": {"never": ["lookout_sees", "riker_dies"]}})
 	ok("and nothing of it happens by itself", got.ok and not got.text.contains("Not as expected"))
+	got = await ask("try", {"through": true})
+	ok("with the players' part played, too, it can be won", got.ok and got.text.begins_with("Ended with \"won\"") and got.text.contains("as a `then` of your own"))
 
 	var before: String = JSON.stringify(edits.scenario)
 	await t.key(KEY_2, true)

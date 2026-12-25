@@ -54,7 +54,7 @@ The folder is `user://scenario_box/assistant`, which on Windows is `%APPDATA%\Go
 | `picture` | The plan from above |
 | `change` | `put`, `set`, `drop`, `move`, `turn`, `rename` and `script`, all of a list or nothing, as one step |
 | `take_back` | Takes back one of its own changes and leaves what came later |
-| `try` | A dry run |
+| `try` | A dry run, with `through` also the players' part, as "Play it through" in the window does |
 | `show` | Moves the maker's view |
 | `words` | The words of a mission and the chapters of the guide |
 

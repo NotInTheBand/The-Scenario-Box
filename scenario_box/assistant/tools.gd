@@ -722,6 +722,8 @@ func _try(with: Dictionary) -> Dictionary:
 	if not errors.is_empty():
 		return _no("It can't be tried before these errors are mended:\n" + "\n".join(errors.slice(0, 25).map(func(f: Dictionary) -> String: return "- " + _finding(f))))
 	var plan := with.duplicate(true)
+	var by_itself: bool = plan.get("through") is bool and plan.through
+	plan.erase("through")
 	plan["scenario"] = window.files.check_name()
 	var script: GDScript = load_part.call("story/dry_run.gd")
 	var wrong: Array = script.mistakes(plan, pack.reader.scenarios, window.files.people())
@@ -731,7 +733,7 @@ func _try(with: Dictionary) -> Dictionary:
 		return _no("The dry run can't be played:\n- " + "\n- ".join(wrong))
 	if not plan.has("minutes"):
 		plan["minutes"] = minf(90.0, _number(edits.scenario.get("minutes"), 15.0) * 2.0)
-	var report: Dictionary = script.new().play(load_part.call("story/engine.gd").new(), pack.reader.for_play(plan.scenario, "", script.before(plan)), plan, words_list, pack.reader.words)
+	var report := _played(script, pack, plan, by_itself)
 	var out := ["%s after %d:%02d." % ["Ended with \"%s\"" % report.ending if report.ended else "NO END: it still ran", int(report.seconds) / 60, int(report.seconds) % 60]]
 	for text in report.wrong:
 		out.append("Not as expected: " + text)
@@ -740,8 +742,28 @@ func _try(with: Dictionary) -> Dictionary:
 	var never: Array = report.get("never_ran", [])
 	if not never.is_empty():
 		out.append("Never ran: " + ", ".join(never))
+	if by_itself and not plan.then.is_empty():
+		out.append("What was done for it, as a `then` of your own: " + JSON.stringify(plan.then))
 	out.append("Nobody fights in a dry run. It shows whether the story holds together, not whether the fight is fair.")
 	return _yes(_lines(out, MOST_LINES))
+
+
+# With `by_itself` the players' part is played, too, and what it does is added to the plan.
+func _played(script: GDScript, pack: Dictionary, plan: Dictionary, by_itself: bool) -> Dictionary:
+	var run: RefCounted = script.new()
+	var player: RefCounted = null
+	if by_itself:
+		plan.merge({"then": [], "answers": {}})
+		load_part.call("story/play_through.gd").answer_all(edits.scenario, plan)
+		player = load_part.call("story/play_through.gd").new()
+	run.begin(load_part.call("story/engine.gd").new(), pack.reader.for_play(plan.scenario, "", script.before(plan)), plan, words_list, pack.reader.words)
+	if player != null:
+		player.setup(run)
+	while run.is_running():
+		run.step()
+		if player != null:
+			player.go_on(plan)
+	return run.finish()
 
 
 func _show(with: Dictionary) -> Dictionary:

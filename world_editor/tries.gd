@@ -222,6 +222,7 @@ func _view() -> void:
 	ok("and is moved by it", edits.entry("groups.patrol").at != was and w.desk.chosen == ["groups.patrol"])
 	await picture("9-by-hand")
 	edits.undo()
+	await _from_above(edits, eye)
 	w.set_work("map")
 	await _works_by_hand(eye)
 	main.editor.said.emit({"m": "back"})
@@ -232,6 +233,52 @@ func _view() -> void:
 	await until(func() -> bool: return w.is_saved())
 	var at: String = main.home.folder.path_join("mine/commander_riker/scenarios")
 	ok("saving puts it into the game's list", DirAccess.dir_exists_absolute(at) and not DirAccess.get_files_at(at).is_empty())
+
+
+## The flat map over the same land, and back.
+func _from_above(edits: RefCounted, eye: Camera3D) -> void:
+	var group: Vector2 = w.desk.map_data.point(edits.entry("groups.patrol").at)
+	var tilt: int = eye.leans()
+	await tab()
+	await wait(0.4)
+	ok("Tab leads to the map over the battlefield", w.flat and w.view.visible and not w.field_view.visible and eye.projection == Camera3D.PROJECTION_ORTHOGONAL)
+	ok("at the same place", w.view.centre.distance_to(group) < 6.0)
+	# What the map says has to be what the camera sees there.
+	for p in [group, group + Vector2(-60, 25), group + Vector2(50, -30)]:
+		var on: Vector2 = w.view.get_global_transform_with_canvas() * w.view.to_screen(p)
+		ok("the ground lies where the map says", eye.unproject_position(Vector3(p.x, 0.0, p.y)).distance_to(on) < 1.0)
+	await picture("9-above")
+	var at: Vector2 = w.view.get_global_transform() * w.view.to_screen(group)
+	await pull(at, at + Vector2(80, 30))
+	ok("a group is pulled there", w.desk.map_data.point(edits.entry("groups.patrol").at).distance_to(group + Vector2(80, 30) / w.view.zoom) < 6.0 and w.desk.chosen == ["groups.patrol"])
+	edits.undo()
+	w.set_work("map")
+	w.desk.take_layer("country.roads")
+	w.view.fit(w.view.whole(), 0.0)
+	await wait(0.4)
+	await picture("9-above-whole")
+	var trench: String = edits.add("works", {"kind": "trench", "points": [[-300, 80], [-260, 90]]})
+	ok("what is built shows there, too", await until(func() -> bool: return main.land._parts.has(trench)))
+	edits.undo()
+	w.view.zoom = 4.0
+	w.view.go_to(group + Vector2(30, 0))
+	w.set_work("mission")
+	await tab()
+	await wait(0.4)
+	ok("and back, still in the same place", not w.flat and w.field_view.visible and eye.projection == Camera3D.PROJECTION_PERSPECTIVE and eye.aim().distance_to(group + Vector2(30, 0)) < 6.0)
+	ok("with the camera leaning as before", absi(eye.leans() - tilt) < 3)
+	await tab()
+	await wait(0.2)
+
+
+func tab() -> void:
+	for down in [true, false]:
+		var event := InputEventKey.new()
+		event.keycode = KEY_TAB
+		event.physical_keycode = KEY_TAB
+		event.pressed = down
+		Input.parse_input_event(event)
+		await wait(0.05)
 
 
 # What stands on the land, with the same hand: a house is pulled by its wall, and a trench drawn.

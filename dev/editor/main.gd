@@ -136,6 +136,15 @@ func key(code: Key, ctrl := false, shift := false) -> void:
 		await _wait(0.02)
 
 
+func press_key(code: Key, down: bool) -> void:
+	var event := InputEventKey.new()
+	event.keycode = code
+	event.physical_keycode = code
+	event.pressed = down
+	Input.parse_input_event(event)
+	await _wait(0.05)
+
+
 ## `p` in window coordinates (1600 by 900).
 func move_to(p: Vector2, held := 0, shift := false, alt := false) -> void:
 	var event := InputEventMouseMotion.new()
@@ -148,7 +157,7 @@ func move_to(p: Vector2, held := 0, shift := false, alt := false) -> void:
 	await _wait(0.02)
 
 
-func press(p: Vector2, down: bool, button := MOUSE_BUTTON_LEFT, twice := false, shift := false) -> void:
+func press(p: Vector2, down: bool, button := MOUSE_BUTTON_LEFT, twice := false, shift := false, alt := false) -> void:
 	var event := InputEventMouseButton.new()
 	event.button_index = button
 	event.pressed = down
@@ -157,6 +166,7 @@ func press(p: Vector2, down: bool, button := MOUSE_BUTTON_LEFT, twice := false, 
 	event.global_position = event.position
 	event.button_mask = (1 << (button - 1)) if down else 0
 	event.shift_pressed = shift
+	event.alt_pressed = alt
 	Input.parse_input_event(event)
 	await _wait(0.02)
 

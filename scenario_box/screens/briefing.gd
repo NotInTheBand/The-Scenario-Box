@@ -10,6 +10,7 @@ signal left
 
 var look: RefCounted
 var plan_script: GDScript
+var land := Callable()          # for plan.gd
 var portrait_script: GDScript
 var sound: Node
 var briefing := {}
@@ -43,6 +44,7 @@ func _ready() -> void:
 	all.add_child(middle)
 	var plan: Control = plan_script.new()
 	plan.look = look
+	plan.land = land
 	plan.content = briefing.get("plan", {})
 	plan.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	middle.add_child(plan)

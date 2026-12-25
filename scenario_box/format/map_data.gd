@@ -188,7 +188,7 @@ func footprint(building: Dictionary) -> Rect2:
 ## [along the front, depth] as Vector2. A block has whole sections instead of a size.
 func size_of(building: Dictionary) -> Vector2:
 	var kind := about("buildings", building)
-	if kind.has("section"):
+	if kind.has("section") and (building.has("sections") or not is_point(building.get("size"))):      # a survey only knows the size
 		return Vector2(kind.section[0] * clampf(_number(building.get("sections"), 1.0), 1.0, 50.0), kind.section[1])
 	return point(building.size).abs() if is_point(building.get("size")) else Vector2.ZERO
 

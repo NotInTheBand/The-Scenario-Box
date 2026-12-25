@@ -39,6 +39,7 @@ const JOIN := 25.0              # a river ends in another one if its end is this
 const MOST := {"towns": 25, "roads": 80, "rivers": 4, "woods": 500, "plateaus": 24, "starts": 6, "line_points": 64}
 const MOST_RAMPS := 12
 const MOST_WOODS := 480         # taken over from the game's own land, so that a maker can still add some
+const RELIEF := 96             # so many heights across the map
 const MOST_WOOD_POINTS := 13500 # of all of them, because the outlines of a scenario share one limit
 const FARTHEST := 1518.0        # metres from the middle: half of the largest map, and what may lie outside it
 const OUTSIDE := 400.0          # how far what is drawn may go on outside the map
@@ -750,13 +751,27 @@ func survey(front, settings) -> Dictionary:
 		land.starts["start_%d" % (i + 1)] = {"at": to_list(front.depots[i] - o)}
 	var streets := []
 	var houses := []
+	var grounds := []
 	for l in gen.layouts(front, settings):
-		_town_plan(l[0], l[1] - o, streets, houses)
+		_town_plan(l[0], l[1] - o, streets, houses, grounds)
 	_find_wet_roads(front, o)
 	_find_lonely(front, land, o)
 	_find_bridges(front, land, bridges)
-	return {"half": snappedf(half, 0.1), "country": land, "streets": streets, "houses": houses,
-		"bridges": bridges, "problems": problems.duplicate(true)}
+	return {"half": snappedf(half, 0.1), "country": land, "streets": streets, "houses": houses, "grounds": grounds,
+		"bridges": bridges, "relief": _relief(gen, settings, o - Vector2(half, half), half * 2.0), "problems": problems.duplicate(true)}
+
+
+## The heights behind the lines on the game's own maps, as bytes in base64, row by row from the north-west.
+## "" if this version of the game can't tell. The map is only plainer then, so it isn't in NEEDS.
+static func _relief(gen: GDScript, settings, from: Vector2, wide: float) -> String:
+	if not gen.get_script_method_list().any(func(m: Dictionary) -> bool: return m.name == "relief_at" and m.args.size() == 2):
+		return ""
+	var heights := PackedByteArray()
+	for y in RELIEF:
+		for x in RELIEF:
+			var high = gen.relief_at(settings.seed, from + Vector2(x + 0.5, y + 0.5) * wide / RELIEF)
+			heights.append(clampi(roundi(high * 255.0), 0, 255) if high is float else 0)
+	return Marshalls.raw_to_base64(heights)
 
 
 ## The parts of a wood that a scenario can hold: nothing far outside the map, no scraps, and no outline that crosses itself.
@@ -860,19 +875,41 @@ func _find_lonely(front, land: Dictionary, o: Vector2) -> void:
 			_say(p.id, p.at, "The roads from this %s don't lead to the other places." % p.is)
 
 
-func _town_plan(plan, at: Vector2, streets: Array, houses: Array) -> void:
+func _town_plan(plan, at: Vector2, streets: Array, houses: Array, grounds: Array) -> void:
 	for s in plan.streets:
 		streets.append({"points": to_lists(_thin(s.pts, 0.5), at), "width": snappedf(s.width, 0.1)})
 	for p in plan.plots:
 		if p.square or p.park:
+			grounds.append({"kind": "park" if p.park else "square", "at": to_list(p.rect.get_center() + at), "size": to_list(p.rect.size)})
 			continue
 		var house := _house(p.rect, at, "church" if p.church else ("block" if p.block else "house"), maxi(p.storeys, 1), p.front)
 		if house.kind == "house" and not plan.get("industries") is Array:
 			house["yard"] = true        # a village: the house itself stands somewhere in there
 		houses.append(house)
+	for q in plan.get("quarters") if plan.get("quarters") is Array else []:
+		grounds.append({"kind": "quarter", "at": to_list(q.get_center() + at), "size": to_list(q.size)})
+	for g in plan.get("gardens") if plan.get("gardens") is Array else []:
+		if g is Object and g.get("rect") is Rect2:
+			grounds.append({"kind": "garden", "at": to_list(g.rect.get_center() + at), "size": to_list(g.rect.size)})
+	# From the end of a street to where a road begins.
+	for g in plan.get("gate_doors") if plan.get("gate_doors") is Array else []:
+		if g.size() > 3 and g[2] is Vector2 and g[3] is Vector2 and g[0] != null and g[0].pts.size() > 1:
+			var pts: PackedVector2Array = g[0].pts
+			var first := int(g[1]) == 0
+			var from := pts[0] if first else pts[-1]
+			var out := (from - (pts[1] if first else pts[-2])).normalized()
+			streets.append({"points": to_lists(_bend(from, out, g[2], g[3]), at), "width": 6.0})
 	for list in [plan.town_blocks, plan.get("sites")]:
 		for b in list if list is Array else []:
 			houses.append(_house(b.rect, at, "block", b.storeys, Vector2.DOWN))
+
+
+static func _bend(from: Vector2, out: Vector2, to: Vector2, on: Vector2) -> PackedVector2Array:
+	var pull := from.distance_to(to) * 0.4
+	var line := PackedVector2Array()
+	for i in 9:
+		line.append(from.bezier_interpolate(from + out * pull, to - on * pull, to, i / 8.0))
+	return line
 
 
 ## `size` is what stands along the front first, however the house is turned.

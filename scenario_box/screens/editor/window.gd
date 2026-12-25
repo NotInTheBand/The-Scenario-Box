@@ -3369,6 +3369,7 @@ func save_piece() -> void:
 
 func _open_menu(at: Vector2, p: Vector2) -> void:
 	_close_menu()
+	_toast_left = minf(_toast_left, 0.2)      # it would lie on the menu
 	_menu = parts.sheet("all")
 	var all: VBoxContainer = look.column(0)
 	_menu.add_child(parts.padded(all, 4, 4))

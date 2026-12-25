@@ -1513,7 +1513,7 @@ func _fill_side() -> void:
 func _fill_brush() -> void:
 	_side_box.visible = true
 	parts.clear(_side_box)
-	var row: HBoxContainer = look.row(14)
+	var row := _flowing()
 	_side_box.add_child(parts.padded(row, 12, 6, 6))
 	var fields: Dictionary = desk.map_data.fields_of(desk.tool.layer, {"kind": desk.tool.kind})
 	for f in ["width", "height", "top"].filter(func(n: String) -> bool: return fields.has(n)):
@@ -1540,7 +1540,7 @@ func _fill_brush() -> void:
 		_brush_pulls[f] = pull
 	if desk.tool.layer == "country.hills" and desk.tool.kind == "hill":
 		_add_roll(row)
-	_side_box.reset_size()
+	_let_flow(row)
 
 
 # Hills all over the map at once. Also there before a tool is taken.
@@ -1562,9 +1562,7 @@ func _brush_turned() -> void:
 func _fill_side_of_houses() -> void:
 	_side_box.visible = true
 	parts.clear(_side_box)
-	var row: HFlowContainer = HFlowContainer.new()
-	row.add_theme_constant_override("h_separation", 14)
-	row.add_theme_constant_override("v_separation", 6)
+	var row := _flowing()
 	_side_box.add_child(parts.padded(row, 12, 6, 6))
 	var add := func(choices: Array, now: Variant, done: Callable) -> void:
 		row.add_child(parts.choice(choices.map(func(c: String) -> Array: return [c, _say("many." + c)]), now, func(value: String) -> void:
@@ -1583,6 +1581,18 @@ func _fill_side_of_houses() -> void:
 			var mixed: Button = parts.check(_say("many.mixed"), desk.many.mixed, func(on: bool) -> void: desk.many.mixed = on)
 			mixed.tooltip_text = _say("many.mixed_tip")
 			row.add_child(mixed)
+	_let_flow(row)
+
+
+# A row that goes on below where the window is narrow or the words are long.
+func _flowing() -> HFlowContainer:
+	var row := HFlowContainer.new()
+	row.add_theme_constant_override("h_separation", 14)
+	row.add_theme_constant_override("v_separation", 6)
+	return row
+
+
+func _let_flow(row: HFlowContainer) -> void:
 	var wide := 0.0
 	for child in row.get_children():
 		wide += child.get_combined_minimum_size().x + 14.0

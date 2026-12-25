@@ -13,6 +13,7 @@ signal menu_wanted(at: Vector2, p: Vector2)
 signal order_wanted(p: Vector2)
 signal pointer_at(p: Vector2)
 
+const SIGN_IN_AREA := 70.0         # pixels: an area smaller than this lies under the sign of a group
 const MOST_RAMPS := 12           # as map_check.gd has it
 const LAND := "country."
 ## From bottom to top on the paper, so from the last to the first when somebody points at something.
@@ -309,9 +310,11 @@ func area_at(p: Vector2) -> String:
 
 
 ## Groups come first. An area is taken by its edge, so that a click inside it can begin a frame around several groups,
-## or anywhere in it while areas are in hand.
+## or anywhere in it while areas are in hand. Even then the sign of a group in it is the group, unless it covers the area.
 func _mission_at(p: Vector2, room: float) -> String:
 	var found := ""
+	var group := ""
+	var wide := 0.0              # the area that was hit, in pixels
 	var all := things()
 	for i in range(all.size() - 1, -1, -1):
 		var thing: Array = all[i]
@@ -326,11 +329,12 @@ func _mission_at(p: Vector2, room: float) -> String:
 				var r: float = map_data.width_of("places", thing[2]) * 0.5
 				hit = far <= r + room and (layer == "areas" or far >= r - room)
 			_: hit = map_data.is_hit("places", thing[2], p, room)
-		if hit and row == layer:
-			return thing[0]
-		if hit and found == "":
+		if hit and row == "groups" and group == "":
+			group = thing[0]
+		if hit and (found == "" or row == layer and row_of(found) != layer):
 			found = thing[0]
-	return found
+			wide = map_data.width_of("places", thing[2]) * zoom() if row == "areas" else 0.0
+	return group if group != "" and wide > SIGN_IN_AREA else found
 
 
 func zoom() -> float:

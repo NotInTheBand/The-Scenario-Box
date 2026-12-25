@@ -305,7 +305,7 @@ For things that people often want. Use your own names.
 
 ## Goals and endings
 
-A goal is what the player sees in the list. It opens at the start, after another goal (`"after": "take_well"`), or, with `"waits": true`, when an event starts it. `"optional": true` makes it a bonus. A `story` goal is decided only by your steps `finish` and `fail`. Those two work on every goal, but `start` it first, or the player is told about a goal they never saw.
+A goal is what the player sees in the list. It opens at the start, after another goal (`"after": "take_well"`), or, with `"waits": true`, when an event starts it. `"optional": true` makes it a bonus. A `story` goal is decided only by your steps `finish` and `fail`. With `"unless_failed": true` it is done at the end by itself if no `fail` came: "Stay unseen", "Lose no truck". Those two work on every goal, but `start` it first, or the player is told about a goal they never saw.
 
 **`reach` without a `group` counts anyone on the players' side**, also people who are already there. In a rescue, name the group that has to come.
 

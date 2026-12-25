@@ -280,7 +280,8 @@ func _tell_outcome() -> void:
 	else:
 		var open: Array = report.goals.keys().filter(func(n: String) -> bool: return report.goals[n] == "open")
 		_outcome = _say("through_stuck", {"goals": ", ".join(open.slice(0, 3).map(func(n: String) -> String: return mission.title("goals." + n)))}) if not open.is_empty() else _say("through_no_end")
-	var never: int = report.never_ran.size()
+	# Those that lose something are left alone on purpose.
+	var never: int = report.never_ran.filter(func(n: String) -> bool: return _by_itself == null or not _by_itself.loses(n)).size()
 	if never > 0:
 		_outcome += " " + _say("through_never" if never > 1 else "through_never_one", {"count": never})
 

@@ -2577,6 +2577,11 @@ func _own_side(side: String) -> String:
 	return side if side in _led else _players
 
 
+# Whether this goal is done when the battle ends, as long as nothing has made it fail.
+func _lasts(n: String) -> bool:
+	return s.goals[n].do == "keep_alive" or s.goals[n].get("unless_failed") == true
+
+
 func _open(n: String) -> void:
 	if s.goals[n].do == "keep_alive" and s.get("people", {}).get(s.goals[n].get("person", ""), {}).has("gone"):
 		return
@@ -2765,7 +2770,7 @@ func _goals_say(side: String) -> String:
 	var counted: Array = _m.goals.keys().filter(func(n): return _m.goals[n].state != "gone" and s.goals[n].get("optional", false) != true and _side_of_goal(n) == side)
 	if counted.any(func(n): return _m.goals[n].state == "failed"):
 		return "lost"
-	var guards: Array = counted.filter(func(n): return s.goals[n].do == "keep_alive" and _m.goals[n].state == "open")
+	var guards: Array = counted.filter(func(n): return _lasts(n) and _m.goals[n].state == "open")
 	return "won" if guards.size() < counted.size() and counted.all(func(n): return n in guards or _m.goals[n].state == "done") else ""
 
 
@@ -3103,7 +3108,7 @@ func _end(ending: String, result: String, why: String, side := "", nobody_left :
 	if _against():
 		result = results[_players]
 	for n in _m.goals:
-		if s.goals[n].do == "keep_alive" and _m.goals[n].state == "open":
+		if _lasts(n) and _m.goals[n].state == "open":
 			_goal(n, 0.0)
 			_close(n, "done")
 	if _m.speaking != null:

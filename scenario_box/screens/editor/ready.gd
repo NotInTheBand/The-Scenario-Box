@@ -12,6 +12,7 @@ const ALL := {
 	"chance": {"groups": ["groups", null], "place": ["place", null], "time": ["time", "5:00"]},
 	"clock": {"time": ["time", "10:00"], "ending": ["ending", "lost"]},
 	"rescue": {"who": ["who", "player"], "person": ["person", null], "place": ["place", null]},
+	"charge": {"who": ["who", "player"], "place": ["place", null], "time": ["time", "0:20"]},
 	"exit": {"who": ["who", "player"], "place": ["place", null], "ending": ["ending", "won"]},
 	"all_gone": {"groups": ["groups", null], "ending": ["ending", "won"]},
 	"opening": {"time": ["time", "0:03"], "person": ["person", null], "text": ["text", null]},
@@ -70,7 +71,7 @@ func _begin(name: String) -> void:
 	values = {}
 	var groups: Array = _from.filter(func(id: String) -> bool: return mission.part_of(id) == "groups").map(mission.name_of)
 	# Whoever attacks isn't led by players. So their groups don't fill that blank, only "help" is for them, too.
-	if not name in ["help", "all_gone", "rescue"] and groups.any(func(n: String) -> bool: return mission.leader(mission.entry("groups." + n)) == "player"):
+	if not name in ["help", "all_gone", "rescue", "charge"] and groups.any(func(n: String) -> bool: return mission.leader(mission.entry("groups." + n)) == "player"):
 		groups = groups if ALL[name].has("group") else []
 	var areas: Array = _from.filter(func(id: String) -> bool: return mission.row_of(id) == "areas").map(mission.name_of)
 	var people: Array = _from.filter(func(id: String) -> bool: return mission.part_of(id) == "people").map(mission.name_of)
@@ -364,6 +365,22 @@ func _make_rescue() -> void:
 	var comes: Array = some.map(func(n: String) -> Dictionary: return {"enters": near, "who": n})
 	_trigger(say("rescue.free", {"who": who}), comes[0] if comes.size() == 1 else {"any": comes}, [{"protect": values.person, "how": "no"},
 		{"owner": group, "to": "player", "seat": mission.first_seat(side)}, {"finish": free}, {"start": bring}])
+
+
+# The button is there while they are in the place. The goal is reached once it has gone up.
+func _make_charge() -> void:
+	var what := {"what": mission.title("places." + values.place)}
+	var side: String = values.who if values.who in desk.symbols.sides else mission.side_of("groups." + str(values.who))
+	var goal := {"do": "story", "text": say("charge.goal", what)}
+	if mission.led_by_players().size() > 1:
+		goal["side"] = side
+	var made: String = mission.name_of(mission.add("goals", goal, goal.text))
+	var left: String = mission.name_of(mission.add("values", {"type": "number", "start": 0}, say("charge.left")))
+	if made == "" or left == "":
+		return
+	_trigger(goal.text, {"all": [{"enters": values.place, "who": values.who}, {"called": say("charge.call", what)}]}, [
+		{"countdown": left, "for": values.time}, {"show": left, "text": say("charge.left"), "like": "time"}, {"wait_until": {"ran_out": left}},
+		{"hide": left}, {"explode": values.place, "size": "large"}, {"finish": made}])
 
 
 func _make_all_gone() -> void:

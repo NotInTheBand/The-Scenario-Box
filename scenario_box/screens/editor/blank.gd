@@ -2,6 +2,8 @@ extends RefCounted
 ## One blank of a sentence: the coloured chip, and the small list that opens when somebody clicks it. Sentences, nodes
 ## and the details on the right all use it, so a blank is filled in the same way everywhere.
 
+const NARROW := 330.0
+const WIDE := 560.0
 const COLOURS := {
 	"own": [Color(0.16, 0.27, 0.42), Color(0.45, 0.62, 0.9, 0.7), Color(0.8, 0.88, 1.0)],
 	"enemy": [Color(0.36, 0.16, 0.14), Color(0.86, 0.42, 0.37, 0.7), Color(1.0, 0.82, 0.78)],
@@ -156,6 +158,13 @@ func choose_from(near: Rect2, all: Array, hint: String, done: Callable) -> void:
 	_all = all
 	_done = done
 	_open(near, hint)
+	# As wide as its longest row, within reason.
+	var font: Font = _find.get_theme_font("font")
+	var wide := NARROW
+	for one in all.slice(0, 200):
+		var small: String = str(one[2]).left(26) if one.size() > 2 else ""
+		wide = maxf(wide, font.get_string_size(str(one[1]).left(80) + "   " + small, HORIZONTAL_ALIGNMENT_LEFT, -1, look.px(14)).x + 60.0)
+	_over.get_child(0).custom_minimum_size.x = minf(wide, WIDE)
 	_fill()
 
 
@@ -169,7 +178,7 @@ func _open(near: Rect2, hint: String) -> void:
 			close())
 	window._root.add_child(_over)
 	var pane: PanelContainer = parts.sheet("all")
-	pane.custom_minimum_size.x = 330
+	pane.custom_minimum_size.x = NARROW
 	_over.add_child(pane)
 	var all: VBoxContainer = look.column(6)
 	pane.add_child(parts.padded(all, 10, 10))
@@ -285,7 +294,7 @@ func _row(one: Array, i: int) -> Button:
 	made.custom_minimum_size.y = 44 if long else 29
 	made.add_theme_stylebox_override("normal", look.box(Color(1, 1, 1, 0.09) if i == _at else Color.TRANSPARENT, 8, 2))
 	var ticked: bool = _many != null and one[0] in _many
-	var name: Label = look.label(("✓ " if ticked else "") + look.plain(one[1], 60), 14, look.INK if one[0] != null else look.SOFT, 560)
+	var name: Label = look.label(("✓ " if ticked else "") + look.plain(one[1], 80), 14, look.INK if one[0] != null else look.SOFT, 560)
 	name.set_anchors_preset(Control.PRESET_FULL_RECT)
 	name.offset_left = 9
 	name.offset_right = -9

@@ -35,6 +35,11 @@ static func answer_all(scenario: Dictionary, plan: Dictionary) -> void:
 			plan.answers[n] = 1
 
 
+## Whether this event loses a goal or the battle. It never sets one of these off.
+func loses(event: String) -> bool:
+	return _hurts.has(event)
+
+
 ## For this run, which has begun.
 func setup(run: RefCounted) -> void:
 	_run = run
@@ -124,7 +129,7 @@ func _towards_a_goal() -> Dictionary:
 	var goals: Dictionary = _run.s.get("goals", {})
 	var states: Dictionary = _run.engine.report().goals
 	var ours: Array = goals.keys().filter(func(n: String) -> bool: return goals[n].get("side", side) == side)
-	var open: Array = ours.filter(func(n: String) -> bool: return states.get(n) == "open")
+	var open: Array = ours.filter(func(n: String) -> bool: return states.get(n) == "open" and goals[n].get("unless_failed") != true)
 	open.sort_custom(func(a: String, b: String) -> bool: return not goals[a].get("optional", false) and goals[b].get("optional", false))
 	var out := _first(open.map(func(n: String) -> Callable: return _for_goal.bind(n, 0)))
 	if not out.is_empty():

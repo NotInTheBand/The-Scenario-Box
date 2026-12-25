@@ -302,11 +302,11 @@ The Box comes with some own steps, such as `take_a_look` and `counter_attack`: [
 "save_orlov":  { "do": "keep_alive", "person": "orlov", "optional": true, "text": "@bridge.orlov" }
 ```
 
-A goal opens at the start, or when the one in `after` is done, or with `"waits": true` when an event starts it. `heard_by` is a side or seat, if not the whole side of the players. `side` says whose goal it is, see [Players on both sides](#players-on-both-sides). The steps `start`, `finish` and `fail` work with every goal.
+A goal opens at the start, or when the one in `after` is done, or with `"waits": true` when an event starts it. `heard_by` is a side or seat, if not the whole side of the players. `side` says whose goal it is, see [Players on both sides](#players-on-both-sides). The steps `start`, `finish` and `fail` work with every goal. A `story` goal with `"unless_failed": true` is for what players mustn't do or lose, such as "Stay unseen": an event fails it, and otherwise it is done when the battle ends.
 
 ## How it ends
 
-- **`"ends_by": "goals"`**, the default: `won` when every goal that isn't `optional` is done (`keep_alive` counts as done while they live, if there is another goal), `lost` as soon as one has failed. An `end` step works too, and earlier.
+- **`"ends_by": "goals"`**, the default: `won` when every goal that isn't `optional` is done (`keep_alive` counts as done while they live, and a `story` goal with `unless_failed` while nothing has failed it, if there is another goal), `lost` as soon as one has failed. An `end` step works too, and earlier.
 - **`"ends_by": "events"`**: only an `end` step ends it.
 - When the goals decide, the steps and talks that this set off are finished first, for at most a minute. So an event on the last goal can still say something, or choose another ending with `end`.
 - In both, it is `lost` when no player has anyone left to lead and nobody is still to come, 10 seconds after the last steps are finished. A group that the story or the AI leads doesn't keep a player in the battle, unless an event can still hand it to them. An event that waits for something that can't happen any more, such as a goal only the dead could reach, doesn't count. `"wiped_out": "goes_on"` turns all of this off. If the host of Gods Eye View took them away, it waits until the host goes back to their team.

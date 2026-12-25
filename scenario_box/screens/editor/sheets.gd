@@ -91,7 +91,7 @@ func _goal(id: String) -> void:
 		_all.add_child(in_front)
 		into = sheet.look.column(0)
 		in_front.add_child(into)
-	var what: String = sheet.tell.plain(sheet.tell.goal(mission.entry(id))) if str(mission.entry(id).get("do")) != "story" else say("goal.story_decides")
+	var what: String = sheet.tell.plain(sheet.tell.goal(mission.entry(id))) if str(mission.entry(id).get("do")) != "story" else say("goal.unless_failed" if sheet.mission._yes(mission.entry(id).get("unless_failed")) else "goal.story_decides")
 	var all := _simple(id, what if what.to_lower() != mission.title(id).to_lower() else "", _goal_words(id), into)
 	var seen := {}
 	for one in mission.used_by(id):

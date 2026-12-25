@@ -35,6 +35,18 @@ The switch **Map | Mission** at the top works in the walk view too. "Play it" an
 - Esc lets go of a line, the tool and what is chosen, one after the other, and then leads back into 3D.
 - "Back to the map" and Tab from the flat map without a battlefield are the usual way out and in.
 
+## Map and 3D side by side
+
+**U**, or "Side by side" below the map, shows the flat map on the left and the 3D view on the right (`show_beside` in `window.gd`), where the window has at least 940 pixels between the panels. Narrower, everything is as without it, and the button isn't there. It is remembered in the setting `map_beside`. The line between the two can be pulled, and a double click puts it back in the middle.
+
+- **Both show the same scenario,** so whatever changes in one is in the other with the next picture. What is chosen, drawn, held or measured is drawn in both, and a ring shows where the mouse is in the other one.
+- **One hand for both.** `hand.view` is the one that the mouse was over last (`_work_in`), and a blue line on top marks it. It never changes in the middle of a pull. A line begun in one can be finished in the other, because it lies on the ground.
+- `shows_3d()` asks whether the 3D view is there, `is_in_3d()` whether the hand is at work in it. The arrow keys belong to the side with the hand, W A S D always to the camera.
+- **The battlefield still fills the window,** and the map covers its left part. `aside` in `eye.gd` moves the lens for it, so that whatever the camera looks at is in the middle of the free part. Godot's `project_ray_normal` forgets that (4.7.1): use `ray` in `eye.gd` for everything under the mouse. `unproject_position` is right.
+- **They stay together** (`_keep_together`): the map shows a blue wedge where the camera is. Once the middle of the 3D picture has left the map, the one that wasn't moved comes along, and not before, or it would never be still. "Look here in 3D" in the map's right-click menu sends the camera there.
+- Tab leads from both to the battlefield from above, which has the whole width, and back to both.
+- What it costs outside the game, on a map with 400 works, 300 craters and 105 groups: 9.2 ms of our own work a picture instead of 7.5 while the camera turns, and 22 instead of 17 for a step while a group is pulled on the flat map. The game draws the covered part, too.
+
 ## To the walk view
 
 | `m` | Also in it | Meaning |
@@ -81,6 +93,7 @@ The switch **Map | Mission** at the top works in the walk view too. "Play it" an
 | R, Shift+R | Turn by 15 degrees, buildings by 90 |
 | Enter, double click, right click, or the first point again | Finish a line. So does leaving, by a button or by "Play it" |
 | Backspace | Take the last point back |
+| U | The flat map beside the 3D view, where the window is wide enough |
 
 Clicks on the window's own parts don't reach the map. The middle of the window has to let the mouse through (`MOUSE_FILTER_IGNORE`).
 
@@ -103,4 +116,4 @@ Between the finished map and our own works, `photo.gd` takes a picture of the wh
 
 On December 24, 2026, with DefiladeSE 1.2.1: the view, the camera, digging, filling in, houses put up, moved and taken away, ways and cover ran by a script that called the code directly. A trench or wire took up to 61 ms, a house about 2 seconds. Most of that was a slow search of ours, which is gone since, but nobody has measured it there again.
 
-Not there yet: the battlefield from straight above (to look at: shadows, trees in a large picture, speed), the one hand with the real mouse, buildings that go along, trenches that follow the pointer, and whether the see-through men and vehicles look right (a vehicle may show parts that the game hides).
+Not there yet: the battlefield from straight above (to look at: shadows, trees in a large picture, speed), the map beside the 3D view (to look at: sky, shadows and smoke with the moved lens, speed), the one hand with the real mouse, buildings that go along, trenches that follow the pointer, and whether the see-through men and vehicles look right (a vehicle may show parts that the game hides).

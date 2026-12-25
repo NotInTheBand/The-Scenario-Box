@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Tries the World Editor with a made-up Defilade in a temporary folder: python3 dev/world_editor.py [folder for pictures]
 
+With --only=beside at the end it tries only the flat map beside the 3D view.
+
 It needs a screen (or xvfb-run -a in front) and Godot 4.7.1, as "godot" or in the variable GODOT."""
 import os
 import shutil
@@ -23,6 +25,7 @@ def main() -> int:
     how_to = sys.argv[1:] == ["--how-to"]
     if how_to:
         sys.argv[1:] = [str(HOME / "world_editor/how_to")]
+    only = [sys.argv.pop()] if sys.argv[-1].startswith("--only=") else []
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
         at = Path(folder)
         (at / "home" / PLACES.get(sys.platform, PROTON)).mkdir(parents=True)
@@ -33,7 +36,7 @@ def main() -> int:
         pictures = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else at / "pictures"
         return subprocess.run([GODOT, "--no-header", "--audio-driver", "Dummy", "--resolution", "1600x900", "--path", str(HOME / "world_editor"), "--",
                                f"--box={(HOME / 'scenario_box').as_posix()}", f"--home={(at / 'home').as_posix()}", f"--own={(at / 'own').as_posix()}",
-                               f"--try={pictures.as_posix()}", *(["--how-to"] if how_to else [])], timeout=300).returncode
+                               f"--try={pictures.as_posix()}", *(["--how-to"] if how_to else []), *only], timeout=300).returncode
 
 
 if __name__ == "__main__":

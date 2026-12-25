@@ -31,10 +31,17 @@ func run(the_main: Node, folder: String) -> void:
 	await _bring()
 	await _first_time()
 	await _example()
-	await _view()
-	await _new_land()
-	await _seen()
-	await _unknown()
+	if main.options.get("only") == "beside":          # one part alone, for whoever works on it
+		w._start_walk()
+		await until(func() -> bool: return w.mode == "walking")
+		var edits: RefCounted = main.editor.edits()
+		main.walk._eye.look(w.desk.map_data.point(edits.entry("groups.patrol").at), 0, 90.0)
+		await _side_by_side(edits, main.walk._eye)
+	else:
+		await _view()
+		await _new_land()
+		await _seen()
+		await _unknown()
 	for error in catcher.errors.slice(0, 12):
 		ok("script error: " + error, false)
 	print("All tries passed." if failed == 0 else "%d tries failed." % failed)
@@ -325,6 +332,7 @@ func _view() -> void:
 	edits.undo()
 	await _way_by_hand()
 	await _from_above(edits, eye)
+	await _side_by_side(edits, eye)
 	w.set_work("map")
 	await _works_by_hand(eye)
 	main.editor.said.emit({"m": "back"})
@@ -413,6 +421,140 @@ func _from_above(edits: RefCounted, eye: Camera3D) -> void:
 	ok("and back, still in the same place", not w.flat and w.field_view.visible and eye.projection == Camera3D.PROJECTION_PERSPECTIVE and eye.aim().distance_to(middle) < 4.0)
 	ok("with the camera leaning as before", absi(eye.leans() - tilt) < 3)
 	await tab()
+	await wait(0.2)
+
+
+## The flat map and the 3D view next to each other.
+func _side_by_side(edits: RefCounted, eye: Camera3D) -> void:
+	var steps: int = edits._done.size()
+	var map: Control = w.view
+	var field: Control = w.field_view
+	w.set_work("mission")
+	w.desk.take_layer("groups")
+	w.desk.choose([])
+	if w.flat:
+		await tab()
+	await wait(0.3)
+	var look_at: Vector2 = eye.aim()
+	await key(KEY_U)
+	await wait(0.4)
+	ok("U shows both side by side", w.beside and map.visible and field.visible and map.get_global_rect().end.x <= field.get_global_rect().position.x + 1.0)
+	ok("the camera still looks at the same spot", eye.aim().distance_to(look_at) < 1.0)
+	var there := func(p: Vector2) -> Vector2: return field.get_global_transform() * field.to_screen(p)
+	var here := func(p: Vector2) -> Vector2: return map.get_global_transform() * map.to_screen(p)
+	ok("and has it in the middle of its half", absf(there.call(look_at).x - field.get_global_rect().get_center().x) < 3.0)
+	for by in [Vector2.ZERO, Vector2(12, 6), Vector2(-9, -20)]:
+		ok("a spot in the 3D view is the spot that the mouse means", field.to_map(field.to_screen(look_at + by)).distance_to(look_at + by) < 0.1)
+	ok("it is on the map, too", map.seen().has_point(look_at))
+	# Pulled on the map, and pulled in 3D.
+	var group: Vector2 = w.desk.map_data.point(edits.entry("groups.patrol").at)
+	w.go_to(group)
+	await wait(1.0)
+	ok("a place in a list is shown in both", map.seen().has_point(group) and eye.aim().distance_to(group) < 3.0)
+	await picture("9-beside")
+	await pull(here.call(group), here.call(group) + Vector2(60, 24))
+	var now: Vector2 = w.desk.map_data.point(edits.entry("groups.patrol").at)
+	ok("a group is pulled on the map: %s to %s, %s" % [group, now, map.zoom], now.distance_to(group + Vector2(60, 24) / map.zoom) < 6.0 and not w.is_in_3d())
+	await wait(0.2)
+	var sign_: Rect2 = field._signs.get("groups.patrol", Rect2())
+	ok("and its sign goes along in 3D", (sign_.get_center() + Vector2(0, field.UP)).distance_to(field.to_screen(now)) < 14.0)
+	var from: Vector2 = field.get_global_transform() * sign_.get_center()
+	await pull(from, from + Vector2(-70, 20))
+	var then: Vector2 = w.desk.map_data.point(edits.entry("groups.patrol").at)
+	ok("and pulled in 3D it moves on the map: %s to %s, %s" % [now, then, w.is_in_3d()], then.distance_to(now) > 1.0 and w.is_in_3d() and map._mission.is_visible_in_tree())
+	# Over the border, and what is pulled stays in the hand.
+	sign_ = field._signs.get("groups.patrol", Rect2())
+	from = field.get_global_transform() * sign_.get_center()
+	await pull(from, Vector2(map.get_global_rect().get_center().x, from.y))
+	ok("a pull from 3D goes on over the map", w.desk.map_data.point(edits.entry("groups.patrol").at).distance_to(then) > 5.0 and w.hand.doing == "" and map.mouse_filter == Control.MOUSE_FILTER_STOP)
+	# The two stay together.
+	w._work_in(map)
+	map.zoom = 6.0
+	map.go_to(group + Vector2(150, 0))
+	await wait(1.2)
+	ok("the 3D view comes along with the map: %s, %s" % [map.centre, eye.aim()], map.seen().has_point(eye.aim()) and map.centre.distance_to(group + Vector2(150, 0)) < 1.0)
+	w.said.emit({"m": "go", "at": [group.x, group.y], "as_high": true})
+	await wait(1.2)
+	ok("and the map with the 3D view: %s, %s" % [map.centre, eye.aim()], map.seen().has_point(eye.aim()) and eye.aim().distance_to(group) < 3.0)
+	# A line begun on one side is finished on the other.
+	map.zoom = 2.0
+	map.go_to(group)
+	w.set_work("map")
+	w.desk.take_layer("works")
+	w.desk.take_tool("works", "trench")
+	await wait(0.4)
+	var count: int = edits.ids("works").size()
+	await click(here.call(group + Vector2(-20, 30)))
+	ok("a line begins on the map", w.hand.draft.size() == 1)
+	await picture("9-beside-line")
+	await click(there.call(group + Vector2(10, 5)))
+	ok("and goes on in 3D", w.hand.draft.size() == 2 and w.hand.view == field)
+	await key(KEY_ENTER)
+	var line: PackedVector2Array = w.desk.points_of(edits.ids("works")[-1]) if edits.ids("works").size() > count else PackedVector2Array()
+	ok("as one trench: %s" % [line], line.size() == 2 and line[0].distance_to(group + Vector2(-20, 30)) < 4.0 and line[1].distance_to(group + Vector2(10, 5)) < 4.0)
+	await wait(0.5)
+	await picture("9-beside-trench")
+	w.desk.take_tool("", "")
+	# From above, and back to both.
+	var middle: Vector2 = eye.aim()
+	await tab()
+	await wait(0.3)
+	ok("Tab leads to the map from above alone", w.flat and not w.beside and eye.projection == Camera3D.PROJECTION_ORTHOGONAL and map.centre.distance_to(middle) < 4.0)
+	await tab()
+	await wait(0.4)
+	ok("and back to both", w.beside and not w.flat and eye.aim().distance_to(middle) < 4.0 and map.seen().has_point(middle))
+	# Without room there is only one, and both are back as soon as there is.
+	w._share = 0.6
+	w._share_out()
+	await wait(0.2)
+	ok("the border can be moved", absf(there.call(eye.aim()).x - field.get_global_rect().get_center().x) < 3.0)
+	w._share = 0.5
+	w._share_out()
+	w._left.custom_minimum_size.x += 200
+	await wait(0.4)
+	ok("in a narrow window only the 3D view is there", not w.beside and field.visible and not map.visible and not w._beside_switch.visible and w.is_in_3d() and eye.projection == Camera3D.PROJECTION_PERSPECTIVE)
+	w._left.custom_minimum_size.x -= 200
+	await wait(0.4)
+	ok("and with room both are back", w.beside and map.visible)
+	await key(KEY_U)
+	await wait(0.2)
+	ok("U leads back to one", not w.beside and not map.visible and w.hand.view == field and eye.projection == Camera3D.PROJECTION_PERSPECTIVE)
+	# From the flat map alone, U leads to both.
+	w.set_work("mission")
+	w.desk.take_layer("groups")
+	await wait(1.0)
+	w._walk_or_back()
+	await until(func() -> bool: return w.mode == "map")
+	await wait(0.3)
+	ok("the flat map alone has the whole width again", map.visible and not field.visible and map.size.x == map.get_parent().size.x and w.hand.view == map)
+	await key(KEY_U)
+	ok("from there U leads to both", await until(func() -> bool: return w.beside) and map.visible and field.visible)
+	eye = main.walk._eye
+	await wait(0.5)
+	group = w.desk.map_data.point(edits.entry("groups.patrol").at)
+	w.go_to(group)
+	await wait(1.0)
+	await pull(here.call(group), here.call(group) + Vector2(60, 24))
+	ok("where everything works as before", w.desk.map_data.point(edits.entry("groups.patrol").at) != group and not w.is_in_3d() and field.camera == eye)
+	await key(KEY_U)
+	while edits._done.size() > steps:
+		edits.undo()
+	w.set_work("mission")
+	w.desk.take_layer("groups")
+	w.desk.choose([])
+	await wait(0.2)
+
+
+func click(at: Vector2) -> void:
+	for i in 3:
+		var e: InputEventMouse = InputEventMouseMotion.new() if i == 0 else InputEventMouseButton.new()
+		e.position = main.get_viewport().get_final_transform() * at
+		e.global_position = e.position
+		if e is InputEventMouseButton:
+			e.button_index = MOUSE_BUTTON_LEFT
+			e.pressed = i == 1
+		Input.parse_input_event(e)
+		Input.flush_buffered_events()
 	await wait(0.2)
 
 

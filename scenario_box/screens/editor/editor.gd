@@ -22,6 +22,7 @@ var in_the_way := Callable()
 ## Other places for the maker's files, for tests.
 var folders := {}
 var map_look := "game"            # how the land looks at first, see land_look.gd
+var wants_beside := false         # the flat map and the 3D view side by side, where there is room
 ## Finds and reads pictures of battlefields: photos.gd. Without it there is only what is drawn.
 var photos: RefCounted
 
@@ -144,6 +145,7 @@ func open() -> void:
 		window.ground.find = photos.find
 		window.ground.read = photos.read
 		window.find_survey = photos.atlas.find
+	window.wants_beside = wants_beside
 	window.parts = parts
 	window.symbols = symbols
 	window.desk = desk

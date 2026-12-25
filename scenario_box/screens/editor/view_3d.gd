@@ -51,7 +51,11 @@ var _lines: MeshInstance3D
 ## The flat map, while it lies over the battlefield and the camera looks straight down for it. Otherwise null.
 var flat: Control
 
-var camera: Camera3D
+## The flat map lies beside this view, so the camera has only a part of the window.
+var beside := false
+var has_arrows := true           # the arrow keys move this camera, and not something on the map beside it
+
+var camera: Camera3D             # game/eye.gd
 var _land                        # game/land.gd, or what stands in for it
 var _pull: Callable              # (from, to) on the screen: moves the camera
 ## Pixels a metre is wide at the pointer.
@@ -146,6 +150,11 @@ func ground_shows_all() -> bool:
 	return is_instance_valid(_plan) and _plan.is_empty()
 
 
+## Where the middle of this view lies across the window: -1 at its left edge, 0 in the middle, 1 at the right.
+func middle() -> float:
+	return get_global_rect().get_center().x / get_viewport_rect().size.x * 2.0 - 1.0 if beside else 0.0
+
+
 ## Where the camera is and what it looks at, for the small map.
 func where() -> Dictionary:
 	if camera == null:
@@ -193,7 +202,7 @@ func to_map(at: Vector2) -> Vector2:
 	if camera == null:
 		return _last
 	var on := get_global_transform() * at
-	var hit := _on_held(camera.project_ray_origin(on), camera.project_ray_normal(on))
+	var hit := _on_held(camera.project_ray_origin(on), camera.ray(on))
 	if hit != Vector3.INF:
 		_last = Vector2(hit.x, hit.z)
 	return _last                # over the horizon there is no ground, so the last spot stays
@@ -217,7 +226,7 @@ func grab(id: String, at: Vector2) -> void:
 		return
 	var on := get_global_transform() * at
 	var from := camera.project_ray_origin(on)
-	var way := camera.project_ray_normal(on)
+	var way: Vector3 = camera.ray(on)
 	var hit: Vector3 = _land.ground_on_ray(from, way)
 	var high := INF
 	for thing in things.call():
@@ -324,7 +333,7 @@ func sign_at(at: Vector2) -> String:
 			return id
 	var on := get_global_transform() * at
 	var from := camera.project_ray_origin(on)
-	var way := camera.project_ray_normal(on)
+	var way: Vector3 = camera.ray(on)
 	var found := ""
 	var best := _far_ground(from, way)
 	for thing in things.call():
@@ -342,7 +351,7 @@ func house_at(at: Vector2) -> Dictionary:
 		return {}
 	var on := get_global_transform() * at
 	var from := camera.project_ray_origin(on)
-	var way := camera.project_ray_normal(on)
+	var way: Vector3 = camera.ray(on)
 	var found := {}
 	var best := _far_ground(from, way) + 2.0
 	for house in houses.call():
@@ -553,6 +562,11 @@ func _measure(at: Vector2) -> void:
 # One metre to the right of the picture.
 func _aside() -> Vector2:
 	return Vector2(camera.global_basis.x.x, camera.global_basis.x.z).normalized()
+
+
+## Whether a spot on the ground can be in the picture at all.
+func is_ahead(p: Vector2) -> bool:
+	return camera != null and _is_ahead(p)
 
 
 func _is_ahead(p: Vector2) -> bool:

@@ -187,6 +187,7 @@ var _strip_box: Control
 var _side_box: Control
 var _left: Control
 var _right: Control
+const LEAST_HINT := 200.0
 const LITTLE := Vector2(92, 56)      # the small maps on the first page
 ## Gives the copy of a map on this PC, or {}: `find` in format/atlas.gd. Not set where there are none.
 var find_survey := Callable()
@@ -562,7 +563,9 @@ func _make_middle() -> Control:
 	_foot = foot
 	_middle.add_child(foot)
 	var row: HBoxContainer = look.row(6)
-	foot.add_child(parts.padded(row, 12, 3, 8))
+	var lines: VBoxContainer = look.column(0)
+	foot.add_child(parts.padded(lines, 12, 3, 8))
+	lines.add_child(row)
 	_hint = look.paragraph("", 2, 13, look.SOFT)
 	_hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_hint.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -3666,6 +3669,16 @@ func _fit_foot() -> void:
 	for one: Control in wanted:
 		if _foot.get_combined_minimum_size().x > room:
 			one.visible = false
+	# The hint gets a line of its own before it is cut to two words. That depends on the window and never on what it says, or the map
+	# would move under the hand.
+	var row: Control = _where.get_parent()
+	var alone := room - _foot.get_combined_minimum_size().x < LEAST_HINT
+	if alone != (_hint.get_parent() != row):
+		_hint.reparent(row.get_parent() if alone else row, false)
+		_hint.get_parent().move_child(_hint, 0)
+		_hint.max_lines_visible = 1 if alone else 2
+		_hint.custom_minimum_size.y = 20.0 if alone else 0.0
+		_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 
 func is_in_3d() -> bool:

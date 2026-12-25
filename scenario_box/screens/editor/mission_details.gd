@@ -259,6 +259,7 @@ func _several() -> void:
 			waits[mission._yes(mission.entry(id).get("waits"))] = true
 		var all_groups: Array = desk.chosen.map(func(id: String) -> String: return mission.name_of(id))
 		_all.add_child(parts.button(say("lists.make"), func() -> void: _new_list(all_groups), "plus", say("lists.about")))
+		_all.add_child(parts.button(say("ready.open"), window.ready_made.open, "plus", "T"))
 		_tall(say("group.start"), parts.choice([[false, say("group.there")], [true, say("group.waits")]], waits.keys()[0] if waits.size() == 1 else null, func(on: bool) -> void: desk.set_fields({"waits": true if on else null}), true))
 	_all.add_child(look.gap(4))
 	_all.add_child(parts.button(say("menu.remove"), window.remove_chosen, "trash"))

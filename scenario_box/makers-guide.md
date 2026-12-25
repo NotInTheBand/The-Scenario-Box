@@ -134,6 +134,8 @@ A trigger says: when this happens, do that.
 
 The quick way: choose a group, a person or an area on the map, press T, choose what happens to it, then what follows. The trigger opens, and what is still missing is red. Click it and choose from the list.
 
+Many missions need the same things: waves, an ambush, a clock, help that comes. Ready-made has them as one sentence each. Choose the groups on the map, press T, fill in what is missing, and Make it. The triggers it writes are like your own, so open them to see how it is done.
+
 You can look at a trigger as sentences, as nodes or as script. All three show the same trigger. Begin with sentences.
 
 ### What to know

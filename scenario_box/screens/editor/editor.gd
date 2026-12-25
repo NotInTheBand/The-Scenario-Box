@@ -6,7 +6,7 @@ signal said(message: Dictionary)
 signal closed
 
 const FILES := ["parts", "symbols", "map_view", "view_3d", "overview", "hand", "desk", "files", "details", "picker", "window",
-	"mission", "mission_details", "blank", "trigger_sheet", "trigger_lines", "trigger_nodes", "trigger_script", "sheets", "role_sheet", "briefing_sheet", "difficulty_sheet", "unit_sheet", "media", "first_steps", "quick", "begin", "guided", "handbook", "dry_view", "dry_tests", "share"]
+	"mission", "mission_details", "blank", "trigger_sheet", "trigger_lines", "trigger_nodes", "trigger_script", "sheets", "role_sheet", "briefing_sheet", "difficulty_sheet", "unit_sheet", "media", "first_steps", "quick", "ready", "begin", "guided", "handbook", "dry_view", "dry_tests", "share"]
 const OTHERS := ["format/map_data.gd", "edit/edits.gd", "edit/mentions.gd", "format/map_check.gd", "format/pieces.gd", "format/writer.gd", "format/reader.gd", "format/checker.gd", "story/dry_run.gd",
 	"story/engine.gd", "edit/ground.gd", "edit/fit.gd", "assistant/link.gd", "assistant/tools.gd", "assistant/marks.gd", "assistant/panel.gd", "story/tell.gd", "story/links.gd", "screens/sound.gd", "screens/portrait.gd", "format/media.gd"]
 

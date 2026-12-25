@@ -79,6 +79,7 @@ var hand: RefCounted
 var files: RefCounted
 var first_steps: RefCounted
 var quick: RefCounted
+var ready_made: RefCounted
 var dry: Control                    # the dry run
 var tests: RefCounted
 ## "New scenario", and putting a mission on its map.
@@ -561,6 +562,8 @@ func _make_right() -> Control:
 	first_steps.setup()
 	quick = scripts.quick.new()
 	quick.window = self
+	ready_made = scripts.ready.new()
+	ready_made.window = self
 	begin = scripts.begin.new()
 	begin.window = self
 	begin.fit = scripts["edit/fit.gd"].new()
@@ -1095,6 +1098,7 @@ func _fill_mission() -> void:
 
 ## Asks for a click on something of this kind. `done` gets its name, or a new area for a click on empty ground.
 func pick_on_map(kind: String, text: String, done: Callable) -> void:
+	_drop_sheet()
 	_pick = {"kind": kind, "text": text, "done": done}
 	_fill_mission()
 	_strip_box.visible = false
@@ -1398,6 +1402,10 @@ func _fill_list() -> void:
 			var new_one: Button = parts.button(_say("new." + desk.layer), begin_entry.bind(desk.layer), "plus")
 			new_one.add_theme_stylebox_override("normal", look.box(Color.TRANSPARENT, 38, 5))
 			_list.add_child(new_one)
+			if desk.layer == "triggers":
+				var ready_one: Button = parts.button(_say("ready.open"), ready_made.open, "plus", _say("ready.open_tip"))
+				ready_one.add_theme_stylebox_override("normal", look.box(Color.TRANSPARENT, 38, 5))
+				_list.add_child(ready_one)
 	elif desk.work == "mission":
 		all = _found_in_mission(wanted)
 		if _says(mission.briefing(), wanted, 0):
@@ -2328,6 +2336,9 @@ func _key(event: InputEventKey, writing: bool) -> bool:
 		_close_menu()
 		handbook.open()
 		return true
+	# A list can lie over a sheet, for its blanks.
+	if blank.is_open() and _sheet != null:
+		return blank.key(event)
 	if _sheet != null or _picker != null or _empty != null:
 		if event.keycode == KEY_ESCAPE:
 			_escape_over()
@@ -2375,6 +2386,9 @@ func _key(event: InputEventKey, writing: bool) -> bool:
 		return true
 	if event.keycode == KEY_T and not ctrl and desk.work == "mission" and desk.chosen.size() == 1 and quick.can_happen(desk.chosen[0]):
 		quick.when_this()
+		return true
+	if event.keycode == KEY_T and not ctrl and desk.work == "mission" and desk.chosen.size() > 1 and desk.chosen.any(func(id: String) -> bool: return mission.part_of(id) == "groups"):
+		ready_made.open()
 		return true
 	if event.keycode == KEY_G and not ctrl and desk.work == "mission" and (desk.chosen.is_empty() or desk.chosen.size() == 1 and quick.can_be_goal(desk.chosen[0])):
 		quick.ask_goal(quick._middle(), "" if desk.chosen.is_empty() else desk.chosen[0])

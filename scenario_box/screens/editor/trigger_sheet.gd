@@ -172,6 +172,7 @@ func _fill_head() -> void:
 		return
 	if e == null:
 		_head.add_child(parts.button(say("new.triggers"), window.new_entry.bind("triggers"), "plus"))
+		_head.add_child(parts.button(say("ready.open"), window.ready_made.open, "plus", say("ready.open_tip")))
 	for one in now().tools():
 		_head.add_child(one)
 	var pair := ButtonGroup.new()

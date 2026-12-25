@@ -65,6 +65,7 @@ func _second_half() -> void:
 	await _sounds_and_faces()
 	await _posts_and_orders()
 	await _quick_ways()
+	await _ready_made()
 	await _dry_run()
 	await _dry_calls()
 	await _rest_of_the_format()
@@ -3208,6 +3209,63 @@ func _quick_ways() -> void:
 	w._fill_problems()
 	await t._wait(0.1)
 	ok("without problems their list is small", w._problem_box.size.y < 110.0)
+
+
+## Every ready-made trigger, filled in and made: the checker finds nothing wrong with any of them, and a dry run goes through.
+func _ready_made() -> void:
+	await _in_the_mission()
+	await layer("groups")
+	await look(0, 0, 1.6)
+	var ready: RefCounted = w.ready_made
+	desk.choose(["groups.lookout", "groups.patrol", "groups.reserve"])
+	await t.key(KEY_T)
+	await t._wait(0.1)
+	ok("T with several groups offers what is ready-made", ready.is_open() and ready.values.groups == ["lookout", "patrol", "reserve"] and ready._go.disabled)
+	await t.push(say("blank.place"))
+	await t._wait(0.05)
+	ok("its blanks open over it", w.blank.is_open())
+	await t.key(KEY_ESCAPE)
+	ok("Esc closes only the list", not w.blank.is_open() and ready.is_open())
+	await t.push(say("blank.place"))
+	await t._wait(0.05)
+	await t.push(say("blank.on_map"))
+	await t._wait(0.1)
+	ok("for a click on the map it goes away", w._sheet == null)
+	await t.click(on(-20, 12))
+	await t._wait(0.1)
+	ok("and comes back with the place", ready.is_open() and ready.values.place == "bridge" and not ready._go.disabled)
+	await t.shot("67-ready-made")
+	var before := JSON.stringify(edits.scenario)
+	var steps: int = edits.steps().size()
+	await t.push(say("ready.go"))
+	await t._wait(0.1)
+	ok("one step for undo", edits.steps().size() == steps + 1 and w._sheet == null and desk.layer == "groups")
+	var made: Array = mission.ids("triggers").filter(func(id: String) -> bool: return mission.entry(id).get("folder") == say("ready.waves"))
+	ok("three waves, each after the one before", made.size() == 3 and mission.entry(made[2]).when.any[1].since == mission.name_of(made[1]) and mission.entry(made[1]).do == [{"send": "patrol"}])
+	edits.undo()
+	var usual := {"groups": ["patrol", "reserve"], "group": "lookout", "place": "bridge", "who": "west", "person": "hale", "text": "Here they come!", "ending": "lost", "time": "2:00", "count": 1}
+	for name in ready.ALL:
+		desk.choose([])
+		ready.open(name)
+		for blank in ready.ALL[name]:
+			ready.values[blank] = usual[blank]
+		ready._fill()
+		await t._wait(0.02)
+		ok("%s: every blank is in its sentence" % name, ready.ALL[name].keys().all(func(blank: String) -> bool: return say("ready.%s.says" % name).contains("{%s}" % blank)))
+		var was: Array = mission.ids("triggers")
+		ready.make()
+		var fresh: Array = mission.ids("triggers").filter(func(id: String) -> bool: return not id in was)
+		w._wait_check = 0.0
+		await t._wait(0.5)
+		var wrong: Array = w.found.filter(func(f: Dictionary) -> bool: return f.level == "error" and fresh.any(func(id: String) -> bool: return str(f.where).begins_with(id)))
+		ok("%s: it becomes triggers without a mistake %s" % [name, wrong], not fresh.is_empty() and wrong.is_empty())
+		ok("%s: and none has a blank left" % name, fresh.all(func(id: String) -> bool: return not JSON.stringify(mission.entry(id)).contains("null")))
+		edits.undo()
+	ok("nothing of them stays", JSON.stringify(edits.scenario) == before)
+	await layer("triggers")
+	await t.push(say("ready.open"))
+	ok("it is there under Triggers, too", ready.is_open())
+	await escape(2)
 
 
 func _example() -> Dictionary:

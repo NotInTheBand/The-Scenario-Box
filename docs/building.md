@@ -91,6 +91,8 @@ The quick way: choose a group, a person or an area on the map, or a goal, a talk
 
 **When somebody comes near** a group or a person, for example to free prisoners: T, then "West comes near" or "a certain group comes near". The editor makes the area that goes along with them. Beside the usual steps the list then has "give Prisoners to the players".
 
+**Many triggers:** without one open, all of them stand there as sentences. Words above them leave only those that fit. Ctrl and Shift choose several, and the panel then sets their folder, stage and whether they listen, for all at once. A drag puts them in order or into another folder. **The same for others** writes the chosen triggers once more with another group, person or area in them: what truck 1 does, trucks 2 to 4 do as well, each with its own “Truck 1 full”.
+
 **Ready-made** writes what many missions need from one sentence with blanks: waves of attackers, an ambush, an alarm, help that arrives, one of several groups by chance, a clock, a way out, an end when they are gone, and opening words. It is under Triggers, and T opens it with several groups chosen, which are filled in already. What comes out are plain triggers in a folder of their own, to read and to change.
 
 The other way is **Triggers**, New trigger. Each can be written as sentences, as nodes or as script, and all three show the same trigger. The lists find words in any order, and the words that other editors use: "spawn" finds "Send a group in".

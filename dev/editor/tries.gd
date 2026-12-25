@@ -82,6 +82,7 @@ func _second_half() -> void:
 	await _against_each_other()
 	await _wave_after_wave()
 	await _campaign()
+	await _long_mission()
 	await _change_of_mind()
 	await _beginnings()
 	await _guided()
@@ -4686,3 +4687,84 @@ func _handbook() -> void:
 	await escape()
 	ok("and leaves the first page as it was", w._empty != null and not book.is_open())
 	await t.shot("89-first-page")
+
+
+## A long mission: choose several triggers, order and folders, and "The same for others".
+func _long_mission() -> void:
+	print("--- a long mission")
+	w.open_file(t.box.path_join("examples/side_by_side"), "nine_loads", true)
+	await t._wait(0.5)
+	w.set_work("mission")
+	await t._wait(0.3)
+	desk.take_layer("triggers")
+	await t._wait(0.3)
+	var every: RefCounted = w._mission_sheet.now()._every
+	var row := func(id: String) -> Rect2: return every._rows.filter(func(r: Dictionary) -> bool: return r.id == id)[0].row.get_global_rect()
+	var trucks := ["events.truck_1_loads", "events.truck_1_unloads", "events.truck_1_is_lost"]
+	var all: Array = mission.ids("triggers")
+	ok("the mission is one with trucks", trucks.all(func(id: String) -> bool: return id in all) and all.size() > every.SEARCH_FROM)
+
+	# What the makers of the mission wrote by hand for truck 2 has to come out again.
+	var was := {}
+	for id in ["events.truck_2_loads", "events.truck_2_unloads", "events.truck_2_is_lost", "values.truck_2_full"]:
+		was[id] = mission.entry(id).duplicate(true)
+	mission.remove(was.keys())
+	await t._wait(0.3)
+	desk.choose(trucks)
+	await t._wait(0.3)
+	await t.push(say("same_for.open"))
+	ok("what is named most is offered first, and its switch with it", w.same_for.of == "groups.truck_1" and w.same_for.own == ["values.truck_1_full"])
+	await t.push(mission.title("groups.truck_2"))
+	await t._wait(0.1)
+	await t.shot("47-the-same-for-others")
+	await t.push(say("same_for.go", {"count": 3}))
+	await t._wait(0.3)
+	ok("the same for truck 2 is what was written by hand", was.keys().all(func(id: String) -> bool:
+		var now: Variant = mission.entry(id)
+		if now == null:
+			return false
+		now = now.duplicate(true)
+		var before: Dictionary = was[id].duplicate(true)
+		now.erase("name")
+		before.erase("name")
+		return JSON.stringify(now) == JSON.stringify(before)))
+	ok("they are chosen, and stand behind the others", desk.chosen.size() == 3 and mission.ids("triggers").find(desk.chosen[0]) == mission.ids("triggers").find(trucks[2]) + 1)
+	ok("nothing is wrong with them", w.found.filter(func(f: Dictionary) -> bool: return f.level == "error").is_empty())
+	desk.edits.undo()
+	ok("one step back takes them away", was.keys().all(func(id: String) -> bool: return mission.entry(id) == null))
+	desk.edits.undo()
+	ok("a name inside another one stays", w.same_for.with_name("truck_1 truck_10 Truck_1", "truck_1", "x") == "x truck_10 x" and w.same_for.with_name("Truck 1 is lost", "Truck 1", "Truck 2") == "Truck 2 is lost")
+
+	# With the mouse: Shift takes all between, a drag moves them.
+	desk.choose([])
+	await t._wait(0.3)
+	w.choose_up_to(trucks[0])
+	w.choose_up_to(trucks[2])
+	await t._wait(0.3)
+	ok("Shift chooses all between", desk.chosen.size() == 3 and trucks.all(func(id: String) -> bool: return id in desk.chosen))
+	mission.put_in_folder(trucks, "Trucks")
+	await t._wait(0.3)
+	var loads := "events.truck_2_loads"
+	var to: Rect2 = row.call(trucks[1])
+	await t.drag([row.call(loads).get_center(), Vector2(to.get_center().x, to.position.y + 2)])
+	await t._wait(0.3)
+	ok("a drag moves a trigger between two others, into their folder", mission.folder(loads) == "Trucks" and mission.ids("triggers").filter(func(id: String) -> bool: return mission.folder(id) == "Trucks") == [trucks[0], loads, trucks[1], trucks[2]])
+	desk.edits.undo()
+	await t._wait(0.2)
+	ok("and one step back undoes it", mission.folder(loads) == "" and mission.ids("triggers") == all)
+	await t.click(every._rows[0].row.get_global_rect().get_center())
+	await t._wait(0.2)
+	ok("a folder can be closed", every._rows.filter(func(r: Dictionary) -> bool: return r.folder == "Trucks").size() == 1)
+	await t.click(every._rows[0].row.get_global_rect().get_center())
+	await t._wait(0.2)
+	every._wanted = "truck 1 lost"
+	every._fill_rows()
+	var found: Array = every._rows.filter(func(r: Dictionary) -> bool: return r.id != "").map(func(r: Dictionary) -> String: return r.id)
+	ok("words find triggers", trucks[2] in found and not "events.opening" in found and found.size() < all.size())
+	every._wanted = ""
+	every._fill_rows()
+	await t._wait(0.2)
+	await t.shot("48-long-mission")
+	await t.click(row.call(trucks[0]).get_center())
+	await t._wait(0.3)
+	ok("a click opens one", w._mission_sheet.id == trucks[0])

@@ -165,6 +165,8 @@ You can look at a trigger as sentences, as nodes or as script. All three show th
 4. When the guards notice somebody, the reserve comes.
 5. When the men to be saved are gone, the mission is lost, and it says why.
 
+When there are many, choose several with Ctrl or Shift and give them one folder. If three trucks do the same, write the triggers for one, choose them and press The same for others.
+
 ## Talks
 <!-- here: talks -->
 

@@ -112,6 +112,7 @@ var files: RefCounted
 var first_steps: RefCounted
 var quick: RefCounted
 var ready_made: RefCounted
+var same_for: RefCounted
 var anything: RefCounted
 var place_here: RefCounted
 var missions: RefCounted
@@ -634,6 +635,8 @@ func _make_right() -> Control:
 	quick.window = self
 	ready_made = scripts.ready.new()
 	ready_made.window = self
+	same_for = scripts.same_for.new()
+	same_for.window = self
 	anything = scripts.anything.new()
 	anything.window = self
 	anything.desk = desk
@@ -1646,7 +1649,9 @@ var _folded := {}
 
 func _thing_row(id: String, deep := 0) -> Button:
 	var row: Button = parts.button(desk.title_of(id), func() -> void:
-		if Input.is_key_pressed(KEY_CTRL) or Input.is_key_pressed(KEY_SHIFT):
+		if Input.is_key_pressed(KEY_SHIFT):
+			choose_up_to(id)
+		elif Input.is_key_pressed(KEY_CTRL):
 			desk.choose_also(id)
 		else:
 			choose_thing(id))
@@ -1662,6 +1667,33 @@ func _thing_row(id: String, deep := 0) -> Button:
 	if desk.work == "mission":
 		_dress_row(row, id, deep)
 	return row
+
+
+## With Shift in a list: everything between the last one chosen and this one, in the order of the list.
+func choose_up_to(id: String) -> void:
+	var all: Array = in_order(desk.ids(desk.row_of(id)))
+	var from := all.find(desk.chosen[-1]) if not desk.chosen.is_empty() else -1
+	var to := all.find(id)
+	if from < 0 or to < 0:
+		desk.choose_also(id)
+		return
+	var some: Array = all.slice(mini(from, to), maxi(from, to) + 1)
+	desk.choose(desk.chosen.filter(func(one: String) -> bool: return not one in some) + some.filter(func(one: String) -> bool: return one != all[from]) + [all[from]])
+
+
+## As the lists show them: folder by folder, and those without one last.
+func in_order(all: Array) -> Array:
+	var by := {}
+	for id in all:
+		var folder: String = mission.folder(id) if mission.part_of(id) != "" else ""
+		if not by.has(folder):
+			by[folder] = []
+		by[folder].append(id)
+	var out := []
+	for f in by:
+		if f != "":
+			out += by[f]
+	return out + by.get("", [])
 
 
 ## In front the colour of its side, behind it a small word: who leads it, or that it's off.
@@ -1693,7 +1725,8 @@ func _dress_row(row: Button, id: String, deep: int) -> void:
 		row.get_theme_stylebox(state).content_margin_right = 14 + room
 	row.gui_input.connect(func(event: InputEvent) -> void:
 		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
-			desk.choose([id])
+			if not id in desk.chosen:
+				desk.choose([id])
 			open_entry_menu.call_deferred(row.get_global_rect().position + event.position))
 
 
@@ -1791,6 +1824,10 @@ func open_entry_menu(at: Vector2) -> void:
 		all.append(["group.when", quick.when_this.bind(Rect2(at, Vector2.ZERO))])
 	if quick.can_be_goal(id):
 		all.append(["group.goal", quick.ask_goal.bind(Rect2(at, Vector2.ZERO), id)])
+	if desk.chosen.size() > 1:
+		all = [["menu.duplicate", duplicate_chosen]]
+	if same_for.can(desk.chosen):
+		all.append(["same_for.open", same_for.open])
 	open_list_menu(at, all + [["menu.remove", remove_chosen]])
 
 

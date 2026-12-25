@@ -591,6 +591,37 @@ func remove(some: Array) -> void:
 				set_nodes(id, null))
 
 
+## Triggers in a folder, or in none with "".
+func put_in_folder(some: Array, folder: String) -> void:
+	_as_one(say("do.change"), func() -> void:
+		for id in some:
+			if folder.strip_edges() != str(entry(id).get("folder", "")):
+				change(id, {"folder": folder.strip_edges() if folder.strip_edges() != "" else null}))
+
+
+## Triggers to another place in the list: into this folder, before this one or, with "", behind the others there.
+func move_triggers(some: Array, to: String, before: String) -> void:
+	var all: Array = ids("triggers")
+	some = all.filter(func(id: String) -> bool: return id in some)
+	if before in some:
+		var rest: Array = all.slice(all.find(before)).filter(func(id: String) -> bool: return not id in some and folder(id) == to)
+		before = rest[0] if not rest.is_empty() else ""
+	_as_one(say("do.move_triggers"), func() -> void:
+		for id in some:
+			if folder(id) != to:
+				change(id, {"folder": to if to != "" else null})
+		var order: Array = all.filter(func(id: String) -> bool: return not id in some)
+		var at := order.find(before)
+		if at < 0:
+			at = order.size()
+			for i in order.size():
+				if folder(order[i]) == to:
+					at = i + 1
+		order = order.slice(0, at) + some + order.slice(at)
+		edits.sort_part("events", order.filter(func(id: String) -> bool: return part_of(id) == "events").map(name_of))
+		edits.sort_part("own_steps", order.filter(func(id: String) -> bool: return part_of(id) == "own_steps").map(name_of)))
+
+
 func duplicate_entry(id: String) -> String:
 	var e: Variant = entry(id)
 	if e == null:

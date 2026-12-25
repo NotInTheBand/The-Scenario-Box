@@ -260,7 +260,7 @@ func _mission() -> void:
 
 func _several() -> void:
 	_heading(desk.say("many.chosen"))
-	_all.add_child(look.label(desk.say("many.count", {"count": desk.chosen.size()}), 19, look.INK, 640))
+	_all.add_child(look.label(desk.say("many.triggers" if desk.chosen.all(func(id: String) -> bool: return mission.row_of(id) == "triggers") else "many.count", {"count": desk.chosen.size()}), 19, look.INK, 640))
 	var groups: bool = desk.chosen.all(func(id: String) -> bool: return mission.part_of(id) == "groups")
 	if groups:
 		var sides := {}
@@ -275,8 +275,30 @@ func _several() -> void:
 		_all.add_child(look.gap(4))
 		_all.add_child(parts.button(say("ready.open"), window.ready_made.open, "plus", "T"))
 		_all.add_child(parts.button(say("lists.make"), func() -> void: _new_list(all_groups), "plus", say("lists.about")))
+	if desk.chosen.all(func(id: String) -> bool: return mission.row_of(id) == "triggers"):
+		_triggers_together()
 	_all.add_child(look.gap(4))
+	if desk.chosen.all(func(id: String) -> bool: return mission.part_of(id) != "seats"):
+		_all.add_child(parts.button(say("menu.duplicate"), window.duplicate_chosen))
 	_all.add_child(parts.button(say("menu.remove"), window.remove_chosen, "trash"))
+
+
+func _triggers_together() -> void:
+	var folder: Variant = _in_common(func(e: Dictionary) -> Variant: return mission.read(e.get("folder", "")))
+	var field: LineEdit = parts.field(folder if folder is String else "", func(text: String) -> void:
+		if folder != null or text != "":
+			_change_all(func(_e: Dictionary) -> Dictionary: return {"folder": text if text != "" else null}), say("many.differ") if folder == null else "", 40)
+	_all.add_child(parts.pair(say("trigger.folder"), field))
+	if not desk.chosen.all(func(id: String) -> bool: return mission.part_of(id) == "events"):
+		return
+	_tall(say("trigger.listens"), parts.choice([[false, say("trigger.from_start")], [true, say("trigger.off")]], _in_common(func(e: Dictionary) -> Variant: return mission._yes(e.get("off"))), func(on: bool) -> void: _change_all(func(_e: Dictionary) -> Dictionary: return {"off": true if on else null}), true))
+	if not mission.stages().is_empty():
+		var now: Variant = _in_common(func(e: Dictionary) -> Variant: return str(e.get("stage", "")))
+		_tall(say("trigger.stage"), parts.chooser(([[null, say("many.differ")]] if now == null else []) + [["", say("trigger.any_stage")]] + mission.stages().map(func(n: String) -> Array: return [n, mission.readable(n)]), now, func(to: Variant) -> void:
+			if to != null:
+				_change_all(func(_e: Dictionary) -> Dictionary: return {"stage": to if to != "" else null})))
+	if window.same_for.can(desk.chosen):
+		_all.add_child(parts.button(say("same_for.open"), window.same_for.open, "plus", say("same_for.tip")))
 
 
 # What all chosen groups have alike, or null if they differ. `what` gives it for one of them.

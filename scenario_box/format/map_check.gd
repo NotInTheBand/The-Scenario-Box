@@ -16,6 +16,7 @@ const MOST_DEEP := 24
 # Metres
 const BESIDE_EDGE := 6.0            # what is built keeps this far from the edge of the map
 const PAST_EDGE := 400.0            # how far a road or river may go on outside
+const FLYING := ["gunship", "helicopter"]
 const MOST_WATER := 0.5         # of the map may be lakes and marshes
 const FIELD_WORK := 1.0e8       # square metres around all fields, each times its corners: about three seconds
 const LONGEST := {"country.rivers": 3.0, "country.roads": 6.0, "country.hills": 3.0, "country.lakes": 3.0}      # times the way from the middle to where they have to stop
@@ -133,11 +134,11 @@ func is_clear(p: Vector2, wide: float, on_roads := false) -> bool:
 			var line: PackedVector2Array = _d.points_of("props", _good.props[n])
 			if _good.props[n].kind != "clearing" and not line.is_empty():
 				_strewn.add_line(line if line.size() > 1 else PackedVector2Array([line[0], line[0] + Vector2(0.1, 0.0)]), minf(_d.width_of("props", _good.props[n]), 3.0), n)
-	for ground in [_houses, _roads, _water, _cliffs, _laid, _strewn]:
+	for ground in [_houses, _roads, _water, _pools, _cliffs, _laid, _strewn]:
 		ground.spent = 0
 	if _strewn.at(r).any(func(s): return _touches(s, r)):
 		return false
-	return _houses.at(r.grow(0.5)).is_empty() and not (_water.at(r) + _cliffs.at(r) + _laid.at(r) + ([] if on_roads else _roads.at(r))).any(func(s): return _touches(s, r))
+	return _houses.at(r.grow(0.5)).is_empty() and not (_water.at(r) + _pools.at(r) + _cliffs.at(r) + _laid.at(r) + ([] if on_roads else _roads.at(r))).any(func(s): return _touches(s, r))
 
 
 ## After `check`: whether a building stands on a strip from here to there.
@@ -500,6 +501,7 @@ var _houses: Ground         # [rect, id or ""]
 var _roads: Ground
 var _water: Ground
 var _pools: Ground          # lakes and marshes
+var _shallow: Variant       # the fords, once somebody has asked for them
 var _cliffs: Ground
 var _trenches: Ground       # fire trenches of the maker
 var _laid: Ground           # everything they dug or laid, only for has_room
@@ -515,6 +517,7 @@ func _things_together() -> void:
 	_trenches = Ground.new()
 	_laid = null
 	_strewn = null
+	_shallow = null
 	for n in _land.roads:
 		if _usable("country.roads", n):
 			_roads.add_line(_d.points_of("country.roads", _land.roads[n]), _d.width_of("country.roads", _land.roads[n]), n)
@@ -649,7 +652,7 @@ func _prop(id: String, e: Dictionary) -> void:
 	for i in range(1, points.size()):
 		var mine := [points[i - 1], points[i], half_wide, ""]
 		var area := Rect2(points[i - 1], Vector2.ZERO).expand(points[i]).grow(half_wide)
-		for list in [["house", _houses], ["water", _water], ["road", _roads]]:
+		for list in [["house", _houses], ["water", _water], ["water", _pools], ["road", _roads]]:
 			if not hits.has(list[0]):
 				for s in list[1].at(area):
 					if _touches(mine, s[0]) if list[0] == "house" else _touches_line(mine, s):
@@ -782,11 +785,32 @@ func _groups() -> void:
 		if _d.is_point(at) and _outside(_d.point(at)):
 			_say("warning", "groups." + str(n), "This group stands outside the map, which ends %d m from the middle." % _half, "groups." + str(n), at)
 		elif _d.is_point(at):
-			var p: Vector2 = _d.point(at)
-			for s in _pools.at(Rect2(p, Vector2.ZERO)):
-				if _land.lakes[s[3]].get("kind") != "marsh" and Geometry2D.get_closest_point_to_segment(p, s[0], s[1]).distance_to(p) < s[2]:
-					_say("warning", "groups." + str(n), "This group stands in the lake \"%s\"." % s[3], "groups." + str(n), at)
-					break
+			var why := _in_water(_d.point(at), _s.groups[n].get("units"))
+			if why != "":
+				_say("warning", "groups." + str(n), why, "groups." + str(n), at)
+
+
+# Why these units can't stand here, or "". What flies can be anywhere.
+func _in_water(p: Vector2, units: Variant) -> String:
+	var kinds: Array = units.filter(func(u: Variant) -> bool: return u is String).map(func(u: String) -> String: return u.get_slice(":", 0)) if units is Array else []
+	if not kinds.is_empty() and kinds.all(func(k: String) -> bool: return k in FLYING):
+		return ""
+	var spot := Rect2(p, Vector2.ZERO)
+	var over := func(s: Array, less: float) -> bool: return Geometry2D.get_closest_point_to_segment(p, s[0], s[1]).distance_to(p) < s[2] - less
+	for s in _pools.at(spot):
+		if not over.call(s, 0.0):
+			continue
+		if _land.lakes[s[3]].get("kind") != "marsh":
+			return "This group stands in the lake \"%s\"." % s[3]
+		if kinds.any(func(k: String) -> bool: return _d.units.get(k, {}).get("vehicle", false) and not k in FLYING):
+			return "This group stands in the marsh \"%s\", where vehicles don't get through." % s[3]
+	# On a bridge or in a ford they are fine.
+	if _water.at(spot).any(over.bind(2.0)) and not _roads.at(spot).any(over.bind(-2.0)):
+		if _shallow == null:
+			_shallow = _d.fords_of(_map, _survey)
+		if not _shallow.any(func(ford: Dictionary) -> bool: return _d.fords.share(ford, p) > 0.0):
+			return "This group stands in the river."
+	return ""
 
 
 # --- The land

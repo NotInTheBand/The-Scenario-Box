@@ -100,7 +100,11 @@ func area_on_screen(area: Rect2) -> Rect2:
 
 
 func draw_thing(on: CanvasItem, layer: String, entry: Dictionary, how := "", by := Vector2.ZERO) -> void:
-	symbols.draw(on, layer, entry, put() * Transform2D(0.0, by), how)
+	symbols.draw(on, layer, entry, put() * Transform2D(0.0, by), "ghost" if how == "bad" else how)
+	if how == "bad":                                 # it wouldn't be right there
+		var frame := area_on_screen(map_data.bounds_of(layer, entry)).grow(5.0)
+		on.draw_rect(frame, Color(symbols.RED, 0.16))
+		on.draw_rect(frame, symbols.RED, false, 2.0)
 
 
 func seen(spare := 0.0) -> Rect2:

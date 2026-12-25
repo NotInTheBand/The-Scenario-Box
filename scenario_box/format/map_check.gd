@@ -18,6 +18,7 @@ const LONGEST := {"country.rivers": 3.0, "country.roads": 6.0}      # times the 
 const TO_ROAD := 0.6
 const TO_HOUSE := 1.3
 const TO_START := 8.0
+const TO_LAST_HOUSE := 16.0         # a road that ends this close to a building leads there
 const TO_TRENCH := 3.4              # sandbags and nets catch a trench this close
 const JOINS := 30.0                 # the end of a road this close to another road joins it
 const TO_VILLAGE_STREET := 50.0     # a road this close to a town: the street of the town leads out to it
@@ -133,6 +134,28 @@ func is_clear(p: Vector2, wide: float, on_roads := false) -> bool:
 	return _houses.at(r.grow(0.5)).is_empty() and not (_water.at(r) + _cliffs.at(r) + _laid.at(r) + ([] if on_roads else _roads.at(r))).any(func(s): return _touches(s, r))
 
 
+## After `check`: whether a building stands on a strip from here to there.
+func house_between(a: Vector2, b: Vector2, half_wide: float) -> bool:
+	if _houses == null:
+		return false
+	_houses.spent = 0
+	return _houses.at(Rect2(a, Vector2.ZERO).expand(b).grow(half_wide)).any(func(h): return _touches([a, b, half_wide, ""], h[0]))
+
+
+## After `check`: how far a building has to go this way until it is far enough from every road, NAN if `most` isn't enough.
+func off_the_road(r: Rect2, way: Vector2, most: float) -> float:
+	if _roads == null:
+		return 0.0
+	_roads.spent = 0
+	var by := 0.0
+	while by <= most:
+		var there := Rect2(r.position + way * by, r.size).grow(TO_ROAD)
+		if not _roads.at(there).any(func(s): return _touches(s, there)):
+			return by
+		by += 0.2
+	return NAN
+
+
 ## After `check`: half the width of the road that runs through here, 0 if there is none.
 func road_at(p: Vector2, room: float) -> float:
 	if _roads == null:
@@ -143,6 +166,32 @@ func road_at(p: Vector2, room: float) -> float:
 		if Geometry2D.get_closest_point_to_segment(p, s[0], s[1]).distance_to(p) <= room:
 			wide = maxf(wide, s[2])
 	return wide
+
+
+## After `check`: what would be said first about this new thing if it stood on the map, "" if nothing. For the picture under the
+## pointer, so that nobody has to place it first.
+func trouble(layer: String, e: Dictionary) -> String:
+	if _houses == null or _d.points_of(layer, e).is_empty():
+		return ""
+	for ground in [_houses, _roads, _water, _cliffs, _trenches]:
+		ground.spent = 0
+	var before := [_found, _wrong]
+	_found = []
+	_wrong = 0
+	# Without a name it is told about every other thing, also about those that would have named it themselves.
+	match layer:
+		"buildings":
+			_building("", e)
+		"works":
+			_work("", e)
+		"props":
+			_prop("props.", e)
+		"craters":
+			_crater("", e)
+	var said := _found.filter(func(f: Dictionary) -> bool: return f.level != "note")
+	_found = before[0]
+	_wrong = before[1]
+	return "" if said.is_empty() else str(said[0].text)
 
 
 ## Entries of a piece, or of anything else with the same layers: only their shape, not what lies around them.
@@ -475,9 +524,13 @@ func _things_together() -> void:
 	for n in _good.props:
 		_prop("props." + n, _good.props[n])
 	for n in _good.craters:
-		var at: Vector2 = _d.point(_good.craters[n].at)
-		if _houses.at(Rect2(at, Vector2.ZERO)).any(func(h): return h[0].has_point(at)):
-			_say("warning", "craters." + n, "This crater is under a building.")
+		_crater(n, _good.craters[n])
+
+
+func _crater(n: String, e: Dictionary) -> void:
+	var at: Vector2 = _d.point(e.at)
+	if _houses.at(Rect2(at, Vector2.ZERO)).any(func(h): return h[0].has_point(at)):
+		_say("warning", "craters." + n, "This crater is under a building.")
 
 
 # Whether an entry of the land can be looked at: the maker's own only if it has no mistakes.
@@ -559,7 +612,8 @@ func _prop(id: String, e: Dictionary) -> void:
 	var points: PackedVector2Array = _d.points_of("props", e)
 	var solid: bool = _d.about("props", e).get("solid", false) or e.kind == "tree"
 	var half_wide := 0.4 if e.kind in ["tree", "bush", "hedge"] else minf(_d.width_of("props", e) * 0.5, 1.2)
-	if points.size() == 1:
+	var spot := points.size() == 1
+	if spot:
 		points.append(points[0])
 	var hits := {}
 	for i in range(1, points.size()):
@@ -572,9 +626,9 @@ func _prop(id: String, e: Dictionary) -> void:
 						hits[list[0]] = _middle_in([points[i - 1], points[i]], area)
 						break
 	if hits.has("house"):
-		_say("warning", id, "This goes through a building, so part of it is left out.", "", hits.house)
+		_say("warning", id, "This stands in a building, so it is left out." if spot else "This goes through a building, so part of it is left out.", "", hits.house)
 	if hits.has("water"):
-		_say("warning", id, "This is in the water, so part of it is left out.", "", hits.water)
+		_say("warning", id, "This is in the water, so %s left out." % ("it is" if spot else "part of it is"), "", hits.water)
 	if hits.has("road") and solid and not e.kind in ["car", "truck"]:
 		_say("note", id, "This stands on a road, and vehicles have to go around it.", "", hits.road)
 
@@ -880,7 +934,9 @@ func _road_net() -> void:
 					if line[-e].distance_to(places[p][1]) <= places[p][2]:
 						ends[[i, e]] = true
 		for e in [0, 1]:
-			if not ends.has([i, e]) and not (_half > 0.0 and _outside(line[-e])):
+			# A street of the maker's may end at its last house.
+			var at_house: bool = _houses.at(Rect2(line[-e], Vector2.ZERO).grow(TO_LAST_HOUSE)).any(func(h): return h[1] != "")
+			if not ends.has([i, e]) and not at_house and not (_half > 0.0 and _outside(line[-e])):
 				_about_land("warning", [id], "One end of this road leads nowhere.", [line[-e].x, line[-e].y])
 		for n in _all_of("rivers"):
 			_bridges(id, line, n)

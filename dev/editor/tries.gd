@@ -50,6 +50,7 @@ func run(part := "") -> void:
 	await _houses_of_the_map()
 	await _many_houses()
 	await _trees_and_things()
+	await _pulled_larger()
 	if part == "":
 		await _second_half()
 
@@ -363,10 +364,21 @@ func _many_houses() -> void:
 	w.set_work(work)
 
 
+# An empty scenario on the map with open ground around (0, 300), whatever ran before.
+func _open_ground() -> void:
+	w.work_on(w.files.fresh("Open ground"), false)
+	w._close_over()
+	w._close_picker()
+	edits.set_part(["map", "code"], "W2-MADE-UP-3")
+	w.ask_survey()
+	w.set_work("map")
+	await t._wait(0.6)
+
+
 func _trees_and_things() -> void:
 	print("--- trees, fences and other things")
 	var work: String = desk.work
-	w.set_work("map")
+	await _open_ground()
 	await escape(2)
 	await look(0, 300, 6.0)
 	await layer("props")
@@ -422,6 +434,111 @@ func _trees_and_things() -> void:
 	await t.key(KEY_DELETE)
 	ok("and Delete clears them", edits.ids("props").is_empty())
 	w.set_work(work)
+
+
+func _pulled_larger() -> void:
+	print("--- sizes pulled with the mouse, houses that look at the road, craters and ruins strewn")
+	await _open_ground()
+	await escape(2)
+	await look(0, 300, 6.0)
+	await layer("buildings")
+	await t.push("House")
+	await t.click(on(-20, 300))
+	var id: String = edits.ids("buildings").back()
+	await escape(2)
+	await layer("props")
+	await t.push("Tree")
+	await t.move_to(on(-20, 300))
+	ok("a tree in a house is wrong before it is placed: %s" % desk.trouble_with("props", desk.entry_with_tool(PackedVector2Array([Vector2(-20, 300)]))), desk.trouble_with("props", desk.entry_with_tool(PackedVector2Array([Vector2(-20, 300)]))).contains("left out"))
+	await t.shot("8-wrong-place")
+	await escape(2)
+	await layer("buildings")
+	desk.choose([id])
+	var was: Dictionary = edits.entry(id).duplicate(true)
+	var box: Rect2 = desk.map_data.footprint(was)
+	await t.shot("8-edges")
+	await t.drag([on(box.end.x, box.get_center().y), on(box.end.x + 3, 300), on(box.end.x + 5, 302)])
+	var now: Rect2 = desk.map_data.footprint(edits.entry(id))
+	ok("the east side comes along, the west side stays: %s, %s" % [box, now], absf(now.end.x - box.end.x - 5) < 0.6 and absf(now.position.x - box.position.x) < 0.11 and now.size.y == box.size.y)
+	await t.key(KEY_R)
+	box = desk.map_data.footprint(edits.entry(id))
+	await t.drag([on(box.get_center().x, box.position.y), on(box.get_center().x, box.position.y - 2), on(box.get_center().x, box.position.y - 4)])
+	now = desk.map_data.footprint(edits.entry(id))
+	ok("also when it is turned: %s, %s" % [box, now], absf(box.position.y - now.position.y - 4) < 0.6 and absf(now.end.y - box.end.y) < 0.11 and now.size.x == box.size.x)
+	await t.drag([on(now.end.x, now.get_center().y), on(now.end.x + 60, 300), on(now.end.x + 90, 300)])
+	ok("never larger than it may be", w.found.filter(func(f): return f.level == "error").is_empty() and desk.map_data.footprint(edits.entry(id)).size.x <= 24.0)
+	ok("and it says so: %s" % desk.size_in_words(id), desk.size_in_words(id).ends_with(desk.say("size.most")))
+	for i in 5:
+		edits.undo()
+	ok("each pull is one step", not id in edits.ids("buildings"))
+	await escape(2)
+	await layer("buildings")
+	await t.push("Block of flats")
+	await t.click(on(-20, 300))
+	id = edits.ids("buildings").back()
+	await escape(2)
+	desk.choose([id])
+	was = edits.entry(id).duplicate(true)
+	box = desk.map_data.footprint(was)
+	var way: Array = [w.hand._edges().back()[0], w.view.get_global_transform() * w.hand._edges().back()[1]]
+	await t.drag([way[1], way[1] + (on(8, 0) - on(0, 0) if way[0] < 2 else on(0, 8) - on(0, 0)), way[1] + (on(17, 0) - on(0, 0) if way[0] < 2 else on(0, 17) - on(0, 0))])
+	ok("a block of flats gets longer by whole parts: %d, then %d, %s" % [was.sections, edits.entry(id).sections, desk.size_in_words(id)], w.hand._edges().size() == 2 and edits.entry(id).sections == was.sections + 1)
+	edits.undo()
+	edits.undo()
+	await look(0, 300, 4.0)
+	await t.push("House")
+	await t.push("Fill an area")
+	await t.push("With roads")
+	await t.drag([on(-80, 260), on(0, 300), on(60, 350)])
+	var of_code: int = desk.survey.country.roads.size()
+	ok("a small village with its roads: %d houses, %d roads" % [edits.ids("buildings").size(), edits.ids("country.roads").size() - of_code], edits.ids("buildings").size() > 10 and edits.ids("country.roads").size() > of_code + 1)
+	await t._wait(1.0)
+	await t.shot("8-village")
+	ok("and its roads lead to the next one: %s" % [w.found.filter(func(f): return f.text.contains("nowhere")).size()], w.found.filter(func(f): return f.text.contains("nowhere")).size() < 2)
+	edits.undo()
+	ok("which is one step", edits.ids("buildings").is_empty() and not desk.is_drawn("country.roads"))
+	await t._wait(1.0)
+	await t.push("With roads")
+	await t.push("One")
+	await look(0, 300, 6.0)
+	var road: Dictionary = desk.survey.country.roads.values()[0]
+	var a: Vector2 = desk.map_data.point(road.points[0])
+	var b: Vector2 = desk.map_data.point(road.points[1])
+	var out := (b - a).orthogonal().normalized() * 18.0
+	desk.take_tool("buildings", "house")
+	var all := []
+	for side in [1.0, -1.0]:
+		var p: Vector2 = (a + b) * 0.5 + out * side
+		var made: Dictionary = desk.entry_with_tool(PackedVector2Array([p]))
+		var near: Dictionary = desk.map_data.snap(p, edits.scenario, desk.survey, {"to": ["road"], "room": 30.0})
+		all.append(near.to == "road" and desk.map_data.direction(made.facing).dot(near.at - p) > 0.0)
+	ok("a house looks at the road beside it, from both sides", all == [true, true])
+	var on_it: Vector2 = desk.map_data.snap((a + b) * 0.5 + out * 0.6, edits.scenario, desk.survey, {"to": ["road"], "room": 30.0}).at + out.normalized() * 2.0
+	var beside: Dictionary = desk.entry_with_tool(PackedVector2Array([on_it]))
+	desk.snap_things = false
+	var as_put: Dictionary = desk.entry_with_tool(PackedVector2Array([on_it]))
+	desk.snap_things = true
+	ok("one that would stand on the road goes beside it: %s, %s, \"%s\"" % [as_put.at, beside.at, desk.trouble_with("buildings", beside)], desk.trouble_with("buildings", as_put).contains("on a road") and not desk.trouble_with("buildings", beside).contains("on a road"))
+	await layer("craters")
+	await t.push("Crater")
+	await t.push("Strewn")
+	await t.drag([on(-60, 290), on(0, 310), on(50, 340)])
+	ok("craters are strewn: %d" % edits.ids("craters").size(), edits.ids("craters").size() > 20)
+	await t.shot("8-shelled")
+	edits.undo()
+	await t.push("One")
+	await layer("changes")
+	await t.push(desk.kind_name("changes", ""))
+	await t.push("Half")
+	var before: int = edits.ids("changes").size()
+	var h: Vector2 = desk.map_data.point(desk.survey.houses[0].at)
+	var area := Rect2(h - Vector2(70, 70), Vector2(140, 140))
+	var there: int = desk.houses.inside(area).size()
+	desk.change_houses_in(area)
+	ok("half of the houses in a frame: %d of %d" % [edits.ids("changes").size() - before, there], edits.ids("changes").size() - before == maxi(1, roundi(there * 0.5)))
+	edits.undo()
+	await t.push("All")
+	await escape(2)
 
 
 func _buildings_and_craters() -> void:

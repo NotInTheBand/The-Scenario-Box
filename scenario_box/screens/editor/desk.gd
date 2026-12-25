@@ -27,11 +27,13 @@ var pieces: RefCounted
 var houses: RefCounted
 var street: RefCounted           # edit/street.gd: many buildings at once
 ## How the tool for buildings works: "way" ("one", "street", "area"), and for many at once "sides", "gap" and "mixed".
-var many := {"way": "one", "sides": "both", "gap": "usual", "mixed": false}
+var many := {"way": "one", "sides": "both", "gap": "usual", "mixed": false, "road": false}
 ## The same for trees, cars and other things that stand on a spot.
 var rows := {"way": "one", "sides": "on", "gap": "usual"}
 ## What the tool for the map's own houses does to them: "damage" or "gone".
 var to_house := "damage"
+## And to how many of those in a frame: "all", "half" or "few".
+var to_share := "all"
 var symbols: RefCounted
 ## What is in the mission: groups, areas, triggers and so on.
 var mission: RefCounted
@@ -53,6 +55,7 @@ var hidden := {}
 var locked := {}
 var snap_grid := true
 var snap_things := true
+const BESIDE := 14.0                 # as far as a new house gives way to a road
 var grid := 5.0
 var pointer_inside := false
 
@@ -140,6 +143,7 @@ func _surveyed(which: String) -> Dictionary:
 func take_survey(now: Dictionary) -> void:
 	_ground_known = false
 	_planned = []
+	_planned_roads = []
 	if now.get("code") != survey.get("code"):
 		code_land = {}
 	survey = now
@@ -215,6 +219,7 @@ func forget() -> void:
 	_things_known = false
 	_ground_known = false
 	_planned = []
+	_planned_roads = []
 	houses.forget()
 	chosen = chosen.filter(func(id: String) -> bool: return entry(id) != null)
 	if spots.any(func(spot: String) -> bool: return chosen.size() != 1 or mission.at_spot(entry(chosen[0]), spot) == null):
@@ -515,7 +520,7 @@ func tool_shape() -> String:
 		"areas": return "circle"
 		"routes": return "line"
 		"changes": return "frame"
-		"buildings", "props":
+		"buildings", "props", "craters":
 			if plans_many():
 				return "line" if way_of_many() == "street" else "frame"
 	return map_data.shape_of(tool.layer, {"kind": tool.kind} if tool.kind != "" else {})
@@ -540,6 +545,20 @@ func entry_with_tool(line: PackedVector2Array) -> Dictionary:
 	var points := []
 	for p in line:
 		points.append([snappedf(p.x, 0.1), snappedf(p.y, 0.1)])
+	# One on its own looks at the road beside it, and a car stands along it. Pulling while placing turns it otherwise.
+	if line.size() == 1 and (tool.layer == "buildings" or made.get("kind") in ["car", "truck"]) and made.has("facing"):
+		var road: Dictionary = map_data.snap(line[0], edits.scenario, survey, {"to": ["road"], "room": 30.0 if tool.layer == "buildings" else 8.0})
+		if road.to == "road":
+			var way: float = map_data.degrees(road.at - line[0]) if tool.layer == "buildings" else road.facing
+			if tool.layer != "buildings" or road.at.distance_to(line[0]) > 0.5:
+				made["facing"] = posmod(roundi(way / 90.0) * 90, 360)
+				# With "Snap", one that would stand a little on the road stands beside it.
+				if tool.layer == "buildings" and snap_things:
+					_know_ground()
+					var back: Vector2 = road.at.direction_to(line[0])
+					var by: float = street.check.off_the_road(map_data.footprint(made), back, BESIDE)
+					if is_finite(by) and by > 0.0:
+						made["at"] = map_data.to_data(line[0] + back * by)
 	match tool_shape():
 		"line": made["points"] = points
 		"area": made["outline"] = points
@@ -552,6 +571,7 @@ func entry_with_tool(line: PackedVector2Array) -> Dictionary:
 
 var _ground_known := false       # `street.check` has looked at the map as it is now
 var _planned := []               # [what was asked, the answer]
+var _planned_roads := []
 var _look_of := randi_range(1, 999999)
 
 
@@ -561,12 +581,26 @@ func plans_many() -> bool:
 
 ## Whether the tool puts something small on a spot, of which people want many.
 func can_strew() -> bool:
-	return tool.layer == "props" and map_data.shape_of("props", {"kind": tool.kind}) == "spot"
+	return tool.layer == "craters" or tool.layer == "props" and map_data.shape_of("props", {"kind": tool.kind}) == "spot"
 
 
 ## How the tool in hand lays many: "one", "street" or "area".
 func way_of_many() -> String:
 	return many.way if tool.layer == "buildings" else rows.way if can_strew() else "one"
+
+
+func _know_ground() -> void:
+	if not _ground_known:
+		_ground_known = true
+		street.check.check(edits.scenario, survey)
+
+
+## What the check would say about this new thing, "" if nothing.
+func trouble_with(which: String, new: Dictionary) -> String:
+	if not which in ["buildings", "works", "props", "craters"]:
+		return ""
+	_know_ground()
+	return street.check.trouble(which, new)
 
 
 ## What the tool would build along this line, or in the area between its first and last point.
@@ -578,10 +612,8 @@ func plan(line: PackedVector2Array) -> Array:
 	var ask := [line, tool.kind, (rows if small else many).duplicate(), _look_of, most]
 	if not _planned.is_empty() and _planned[0] == ask:
 		return _planned[1]
-	if not _ground_known:
-		_ground_known = true
-		street.check.check(edits.scenario, survey)
-	var how := {"kind": tool.kind, "seed": _look_of, "most": most}
+	_know_ground()
+	var how := {"layer": tool.layer, "kind": tool.kind, "seed": _look_of, "most": most}
 	how.merge(rows if small else many)
 	var out: Array = []
 	if small:
@@ -591,6 +623,21 @@ func plan(line: PackedVector2Array) -> Array:
 	out = street.along(line, how) if many.way == "street" else street.inside(Rect2(line[0], Vector2.ZERO).expand(line[-1]), how)
 	_planned = [ask, out]
 	return out
+
+
+## The roads that come with the houses of `plan`, if the maker wants any.
+func plan_roads(line: PackedVector2Array) -> Array:
+	if tool.layer != "buildings" or not many.road or plan(line).is_empty():
+		return []
+	var ask := [_planned[0], survey.get("country", {}).get("roads", {}).size()]
+	if not _planned_roads.is_empty() and _planned_roads[0] == ask:
+		return _planned_roads[1]
+	var roads: Array = street.ways(line) if many.way == "street" else street.ways_inside(Rect2(line[0], Vector2.ZERO).expand(line[-1]), many.merged({"kind": tool.kind}))
+	roads = street.joined(roads, plan(line), func(p: Vector2) -> Variant:
+		var near: Dictionary = map_data.snap(p, edits.scenario, survey, {"to": ["road"], "room": 120.0})
+		return near.at if near.to == "road" else null)
+	_planned_roads = [ask, roads]
+	return roads
 
 
 ## All of them, as one step.
@@ -603,8 +650,13 @@ func add_many(line: PackedVector2Array) -> void:
 			edits.why = ""
 			tell(say("hint.no_ground" + ("_things" if can_strew() else "")))
 		return
+	var roads := plan_roads(line)
 	edits.begin(say("do.add" + words, {"count": all.size()}))
 	var made := []
+	if not roads.is_empty() and own("country.roads"):
+		for road in roads:
+			if edits.add("country.roads", {"points": Array(road).map(func(p: Vector2) -> Array: return map_data.to_data(p))}) == "":
+				tell(edits.why)
 	for house in all:
 		var id: String = edits.add(layer_, house)
 		if id == "":
@@ -627,6 +679,13 @@ func change_houses_in(area: Rect2) -> void:
 	if of_map.is_empty() and own_ones.is_empty():
 		tell(say("hint.no_house"))
 		return
+	if to_share != "all":
+		# Of those that still stand. A second frame over the same ones takes some more.
+		var some := of_map.map(func(id: String) -> Array: return [id, true]) + own_ones.filter(func(id: String) -> bool: return entry(id).get("damage", 0) == 0).map(func(id: String) -> Array: return [id, false])
+		some.shuffle()
+		some = some.slice(0, maxi(1, roundi(some.size() * (0.5 if to_share == "half" else 0.2))))
+		of_map = some.filter(func(x: Array) -> bool: return x[1]).map(func(x: Array) -> String: return x[0])
+		own_ones = some.filter(func(x: Array) -> bool: return not x[1]).map(func(x: Array) -> String: return x[0])
 	edits.begin(say("do.gone_many" if to_house == "gone" else "do.ruin_many", {"count": of_map.size() + own_ones.size()}))
 	var made := _change_houses(of_map, {"gone": true} if to_house == "gone" else {"damage": 100})
 	if to_house == "gone":
@@ -706,6 +765,83 @@ func aim(id: String, p: Vector2, free: bool) -> void:
 		edits.change(id, {"facing": posmod(roundi((rad_to_deg(way.angle()) + 90.0) / 90.0) * 90, 360)})
 	elif which == "works" and map_data.fields_of(which, found).has("facing"):
 		edits.change(id, {"facing": posmod(roundi(snappedf(rad_to_deg(way.angle()) + 90.0, 1.0 if free else 5.0)), 360)})
+
+
+## Where the one chosen thing can be pulled larger: [[side, spot on the map]]. A circle has one such spot, in the east.
+func edges_of(id: String) -> Array:
+	var found: Variant = entry(id)
+	if not found is Dictionary or not map_data.is_point(found.get("at")):
+		return []
+	var which := layer_of(id)
+	if which == "buildings" and (houses.is_one(id) or edits.entry(id) != null):
+		var r: Rect2 = map_data.footprint(houses.as_own(found) if houses.is_one(id) else found)
+		if not r.has_area():
+			return []
+		var c := r.get_center()
+		var all := [[0, Vector2(r.position.x, c.y)], [1, Vector2(r.end.x, c.y)], [2, Vector2(c.x, r.position.y)], [3, Vector2(c.x, r.end.y)]]
+		# A block of flats only gets longer or shorter.
+		if found.has("sections"):
+			return all.slice(0, 2) if roundi(map_data.facing_of(found) / 90.0) % 2 == 0 else all.slice(2)
+		return all
+	if map_data._is_number(found.get("radius")) and shape_of(id) == "circle":
+		return [[1, map_data.point(found.at) + Vector2(found.radius, 0.0)]]
+	return []
+
+
+## Pulls one side to `p`, from how it `was` when the hand took it. The other side stays where it is.
+func resize(id: String, was: Dictionary, side_: int, p: Vector2, free := false) -> void:
+	var which := layer_of(id)
+	var fields: Dictionary = map_data.fields_of(which, was)
+	if was.has("radius"):
+		var about: Dictionary = fields.get("radius", {"least": 1, "most": 300})
+		edits.change(id, {"radius": clampf(snappedf(p.distance_to(map_data.point(was.at)), float(about.get("step", 1))), about.least, about.most)})
+		return
+	var box: Rect2 = map_data.footprint(was)
+	var flat := side_ < 2                       # west or east
+	var k := _part_of_size(was, side_)
+	var to := (p.x if flat else p.y)
+	var long := to - (box.position.x if flat else box.position.y) if side_ % 2 == 1 else (box.end.x if flat else box.end.y) - to
+	var change := {}
+	if fields.has("sections"):
+		var piece: float = map_data.about("buildings", was).section[0]
+		change["sections"] = clampi(roundi(long / piece), int(fields.sections.least), int(fields.sections.most))
+		long = change.sections * piece
+	else:
+		long = clampf(snappedf(long, 0.5 if free else 1.0), fields.size.least[k], fields.size.most[k])
+		change["size"] = was.size.duplicate()
+		change.size[k] = long
+	var more := long - (box.size.x if flat else box.size.y)
+	var by := (Vector2(more, 0.0) if flat else Vector2(0.0, more)) * (0.5 if side_ % 2 == 1 else -0.5)
+	change["at"] = map_data.to_data(box.get_center() + by)
+	edits.change(id, change)
+
+
+## Which of [along the front, depth] this side changes.
+func _part_of_size(building: Dictionary, side_: int) -> int:
+	return int((side_ < 2) == (roundi(map_data.facing_of(building) / 90.0) % 2 != 0))
+
+
+## How large it is by now, and whether there is no more to be had, so that nobody goes on pulling for nothing.
+func size_in_words(id: String, side_ := 1) -> String:
+	var found: Dictionary = entry(id)
+	var fields: Dictionary = map_data.fields_of(layer_of(id), found)
+	if found.has("radius"):
+		return _with_limit("%s m" % map_data._neat(found.radius), [[found.radius, fields.get("radius", {})]])
+	var size: Vector2 = map_data.size_of(found)
+	var limits := []
+	if found.has("sections"):
+		limits = [[found.sections, fields.sections]]
+	elif fields.has("size"):
+		var k := _part_of_size(found, side_)
+		limits = [[found.size[k], {"least": fields.size.least[k], "most": fields.size.most[k]}]]
+	return _with_limit("%s × %s m" % [map_data._neat(size.x), map_data._neat(size.y)], limits)
+
+
+func _with_limit(text: String, limits: Array) -> String:
+	for word in ["most", "least"]:
+		if limits.any(func(one: Array) -> bool: return one[1].has(word) and is_equal_approx(one[0], one[1][word])):
+			return "%s, %s" % [text, say("size." + word)]
+	return text
 
 
 ## A click with the tool that ruins houses.

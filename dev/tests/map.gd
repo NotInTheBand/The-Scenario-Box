@@ -741,6 +741,36 @@ func test_many_things_at_once() -> void:
 			var found: Array = checker.check(s, survey()).filter(func(f): return f.where.contains("new_"))
 			check(found.is_empty(), "nothing wrong with them: %s" % [found.slice(0, 2)])
 	checker.check(scenario(), survey())
+	for area in [false, true]:
+		var how := {"kind": "house", "seed": 3, "road": true, "gap": "usual"}
+		var through := PackedVector2Array([Vector2(-150, 270), Vector2(60, 300)])
+		var box := Rect2(-150, 240, 210, 130)
+		var houses: Array = street.inside(box, how) if area else street.along(through, how)
+		var roads: Array = street.ways_inside(box, how) if area else street.ways(through)
+		var built := scenario()
+		built.map.country = survey().country.duplicate(true)
+		for i in houses.size():
+			built.map.buildings["new_%d" % i] = houses[i]
+		for i in roads.size():
+			built.map.country.roads["new_%d" % i] = {"points": Array(roads[i]).map(func(p): return [p.x, p.y])}
+		var bad: Array = checker.check(built, survey()).filter(func(f): return f.level == "error" and f.where.contains("new_"))
+		check(houses.size() > 12 and (roads.size() > 1 if area else roads.size() == 1) and bad.is_empty(), "houses with roads of their own: %d, %d %s" % [houses.size(), roads.size(), bad.slice(0, 2)])
+	checker.check(scenario(), survey())
+	var lone := [PackedVector2Array([Vector2(0, 300), Vector2(50, 300)])]
+	var led: Array = street.joined(lone, [], func(p): return Vector2(p.x + 20.0, 330) if p.x > 10.0 else Vector2(0, 500))
+	check(led == [PackedVector2Array([Vector2(0, 300), Vector2(50, 300), Vector2(70, 330)])] and lone[0].size() == 2, "the nearest end is led on to a road")
+	var in_between := {"kind": "house", "at": [60, 315], "size": [10, 10], "facing": 0, "floors": 1, "seed": 1}
+	check(street.joined(lone, [in_between], func(p): return Vector2(p.x + 20.0, 330) if p.x > 10.0 else null) == lone, "but not through a house")
+	var told: Array = checker._found.duplicate()
+	var stands: Array = scenario().map.buildings.values()
+	check(stands.all(func(e): return checker.trouble("buildings", e).contains("This building stands in")) and checker.trouble("props", {"kind": "tree", "at": stands[0].at, "tall": 6, "seed": 1}) == "This stands in a building, so it is left out.", "a new thing in a house of the maker's is named beforehand")
+	check(checker.trouble("craters", {"at": stands[0].at, "radius": 3}) != "" and checker.trouble("craters", {"at": [0, 5000], "radius": 3}) == "" and checker._found == told, "and nothing of that stays in what was found")
+	var holes: Array = street.strewn(Rect2(-100, 240, 200, 130), {"layer": "craters", "kind": "", "seed": 7})
+	var shelled := scenario()
+	for i in holes.size():
+		shelled.map.craters["new_%d" % i] = holes[i]
+	check(holes.size() > 40 and holes.any(func(x): return x.radius > 3.5) and checker.check(shelled, survey()).all(func(f): return not f.where.contains("new_")), "craters of all sizes: %d" % holes.size())
+	checker.check(scenario(), survey())
 	var one: Array = street.row(line, {"kind": "tree", "seed": 7})
 	check(one == street.row(line, {"kind": "tree", "seed": 7}) and one != street.row(line, {"kind": "tree", "seed": 8}), "the same wish gives the same trees")
 	check(street.row(line, {"kind": "car", "seed": 7})[0].facing == 90, "cars stand along the line")
@@ -848,6 +878,10 @@ func test_mistakes_in_the_land() -> void:
 	finds(with.call(func(c): c.starts.south.at = [0, 700]), "too close to the edge")
 	finds(with.call(func(c): c.starts.south.at = [250, -300]), "only 206 m apart")
 	finds(with.call(func(c): c.roads.road_2.points = [[0, 500], [0, 90]]), "leads nowhere")
+	var to_house := scenario()
+	with.call(func(c): c.roads.road_2.points = [[0, 500], [0, 90]]).call(to_house)
+	to_house.map.buildings = {"last": {"kind": "house", "at": [0, 78], "size": [10, 10], "facing": 0, "floors": 1, "seed": 1}}
+	check(not checker.check(to_house, survey()).any(func(f): return f.get("id") == "country.roads.road_2" and f.text.contains("nowhere")), "a road may end at a house")
 	finds(with.call(func(c): c.roads.erase("road_1")), "No road leads from the")
 	fine(with.call(func(c): c.towns.mill.at = [300, 100]), {}, "a road beside a town")
 	fine(with.call(func(c): c.roads["r"] = {"points": [[-300, 0], [-290, -200], [-290, -800]]}), {}, "a road 10 m from a plateau")

@@ -60,8 +60,9 @@ The upper rows on the left are things you put on the land: trenches, wire, mines
 - Lines such as trenches are clicked point by point. Right click ends them.
 - R turns what is chosen, M mirrors it, X makes it face the other way.
 - The houses that the map already has can be changed, too. Click one, then pull it somewhere else, turn it, give it another size, or press Delete. In a village its fences and sheds go with it. Everything you changed is under "Ruined and removed", and deleting it there puts the house back.
+- A building that is chosen has a white dot on each side: pull it to make the building larger. A crater or an area has one. A house that you place looks at the road beside it.
 - Many houses at once: choose House or another building, then "Along a street" or "Fill an area" over the map. You see the houses before they are built, and one undo takes all of them away. "Mixed" makes it look like a village.
-- To clear or ruin a whole village, go to "Ruined and removed", choose "Change to a building", then Ruin or Take away, and pull a frame over it.
+- To clear or ruin a whole village, go to "Ruined and removed", choose "Change to a building", then Ruin or Take away, and pull a frame over it. "Half" and "A few" leave the others standing, as after a battle. Craters can be strewn over a field, too. "With roads" lays a road along the houses and leads it to the nearest one, so that a new village can be reached.
 - "Trees and things" has single trees, bushes, hedges, walls, fences, cars, trucks, hay and crates. Walls, cars, hay and crates give cover, and a car can be burnt out. Hedges and bushes are only to look at: nobody is hidden behind them.
 - Many trees at once: choose Tree, then "In a row" or "Strewn" over the map. "Both sides" makes an avenue along a road. "Clear the trees" takes away the trees and bushes that the map has by itself.
 - Under Pieces, below the list on the left, lie ready-made ones: a roadblock, a walled farm, an orchard and more. Click one, turn it with R, and click where it goes. What you place often you can save there, too.

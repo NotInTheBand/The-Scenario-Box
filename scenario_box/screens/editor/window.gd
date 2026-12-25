@@ -1374,6 +1374,7 @@ func _fill_side_of_houses() -> void:
 			_fill_side.call_deferred(), true))
 	if desk.tool.layer == "changes":
 		add.call(["damage", "gone"], desk.to_house, func(value: String) -> void: desk.to_house = value)
+		add.call(["all", "half", "few"], desk.to_share, func(value: String) -> void: desk.to_share = value)
 	elif desk.can_strew():
 		add.call(["one", "row", "strewn"], {"one": "one", "street": "row", "area": "strewn"}[desk.rows.way], func(value: String) -> void: desk.rows.way = {"one": "one", "row": "street", "strewn": "area"}[value])
 		if desk.rows.way == "street":
@@ -1389,6 +1390,9 @@ func _fill_side_of_houses() -> void:
 			var mixed: Button = parts.check(_say("many.mixed"), desk.many.mixed, func(on: bool) -> void: desk.many.mixed = on)
 			mixed.tooltip_text = _say("many.mixed_tip")
 			row.add_child(mixed)
+			var road: Button = parts.check(_say("many.road"), desk.many.road, func(on: bool) -> void: desk.many.road = on)
+			road.tooltip_text = _say("many.road_tip")
+			row.add_child(road)
 	var wide := 0.0
 	for child in row.get_children():
 		wide += child.get_combined_minimum_size().x + 14.0

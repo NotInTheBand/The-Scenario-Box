@@ -1199,18 +1199,20 @@ func _save_now(then: Callable) -> void:
 func undo() -> void:
 	_let_go()
 	var held: Dictionary = desk.held_steps()
-	_step(desk.edits.undo_text(), desk.edits.undo(), "undone")
+	var before := _areas_of(desk.edits.next_ids(true))
+	_step(desk.edits.undo_text(), desk.edits.undo(), "undone", before)
 	desk.follow_steps(held, true)
 
 
 func redo() -> void:
 	_let_go()
 	var held: Dictionary = desk.held_steps()
-	_step(desk.edits.redo_text(), desk.edits.redo(), "redone")
+	var before := _areas_of(desk.edits.next_ids(false))
+	_step(desk.edits.redo_text(), desk.edits.redo(), "redone", before)
 	desk.follow_steps(held, true)
 
 
-func _step(text: String, ids: Array, how: String) -> void:
+func _step(text: String, ids: Array, how: String, before: Array) -> void:
 	if ids.is_empty():
 		return
 	# Only what can be seen now. A step in the other half of the work is named, and that's enough.
@@ -1219,7 +1221,31 @@ func _step(text: String, ids: Array, how: String) -> void:
 		return here and desk.entry(str(id)) != null and not desk.hidden.has(desk.row_of(str(id)))) if ids.size() <= 200 else []
 	if seen != desk.chosen:
 		desk.choose(seen)
+	_bring_into_sight(_areas_of(ids) + before)
 	toast(_say(how, {"what": text}), 1.6)
+
+
+# Where these things lie, those of the half that is worked on.
+func _areas_of(ids: Array) -> Array:
+	var out := []
+	for id in ids if ids.size() <= 200 else []:
+		var which: String = desk.layer_of(str(id))
+		if which != "" and (mission.part_of(str(id)) != "") == (desk.work == "mission") and desk.entry(str(id)) is Dictionary and not desk.points_of(str(id)).is_empty():
+			out.append(desk.map_data.bounds_of(which, desk.drawn(str(id))))
+	return out
+
+
+# Undo far away from here would otherwise change something that nobody sees. The map moves only if none of it is in the picture.
+func _bring_into_sight(areas: Array) -> void:
+	if areas.is_empty() or not in_field() and not view.visible:
+		return
+	var sight: Rect2 = field_view.seen() if in_field() else view.seen()
+	if areas.any(func(area: Rect2) -> bool: return sight.intersects(area, true)):
+		return
+	if in_field():
+		said.emit({"m": "go", "at": _pair(areas[0].get_center())})
+	else:
+		view.go_to(areas[0].get_center())
 
 
 ## An assistant or a text editor wrote the file while it was open here.

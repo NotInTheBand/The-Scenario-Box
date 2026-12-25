@@ -671,6 +671,13 @@ func can_redo() -> bool:
 	return not _undone.is_empty() and _open.is_empty()
 
 
+## What undo, or redo, would change.
+func next_ids(back: bool) -> Array:
+	finish()
+	var steps := _done if back else _undone
+	return _ids_of(steps[-1]) if not steps.is_empty() else []
+
+
 func undo_text() -> String:
 	return _done[-1].text if not _done.is_empty() else ""
 

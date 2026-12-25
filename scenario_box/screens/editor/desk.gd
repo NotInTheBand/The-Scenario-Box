@@ -34,6 +34,7 @@ var rows := {"way": "one", "sides": "on", "gap": "usual"}
 var to_house := "damage"
 ## And to how many of those in a frame: "all", "half" or "few".
 var to_share := "all"
+var to_craters := false           # and craters around those that are ruined
 var symbols: RefCounted
 ## What is in the mission: groups, areas, triggers and so on.
 var mission: RefCounted
@@ -718,10 +719,32 @@ func change_houses_in(area: Rect2) -> void:
 		tell(say("hint.no_house"))
 		return
 	edits.begin(say("do.gone_many" if to_house == "gone" else "do.ruin_many", {"count": some.size()}))
+	var struck := some.map(func(id: String) -> Rect2: return _ground_of(id))
 	var made := change_these(some, to_house == "gone")
+	if to_craters and to_house != "gone":
+		for crater in craters_around(struck):
+			edits.add("craters", crater)
 	edits.finish()
 	if made.size() == some.size():
 		tell(say("hint.houses_gone" if to_house == "gone" else "hint.houses_ruined", {"count": some.size()}))
+
+
+func _ground_of(id: String) -> Rect2:
+	return map_data.footprint(entry(id))
+
+
+## Two or three craters beside each of these, as shells leave them that were meant for the houses. None in what stands there.
+func craters_around(struck: Array) -> Array:
+	var room: int = int(map_data.limits.craters) - edits.ids("craters").size()
+	if struck.is_empty() or room <= 0:
+		return []
+	_know_ground()
+	var out := []
+	for i in struck.size():
+		var most := mini(3, room - out.size())
+		if most > 0:
+			out += street.strewn(struck[i].grow(9.0), {"layer": "craters", "kind": "", "seed": _look_of + i, "most": most, "gap": "usual"})
+	return out
 
 
 ## The houses that stand whole in an area, the map's and the maker's, or only some of them. A second call over the same ones

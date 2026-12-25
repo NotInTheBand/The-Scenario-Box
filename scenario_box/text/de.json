@@ -351,6 +351,8 @@
   "map.many.mixed_tip": "Kleine und große Häuser, Bauernhäuser und Scheunen, wie in einem Dorf",
   "map.many.road": "Mit Straßen",
   "map.many.road_tip": "Eine Straße vor den Häusern, wo noch keine ist. Alle Straßen der Karte gehören dann dir.",
+  "map.many.craters": "Mit Kratern",
+  "map.many.craters_tip": "Zwei oder drei Krater neben jedem zerstörten Haus im Rahmen, wie nach Beschuss.",
   "map.many.damage": "Zerstören",
   "map.many.gone": "Wegnehmen",
   "map.land.code": "Aus dem Kartencode. Mit deiner ersten Änderung wird diese Ebene deine.",

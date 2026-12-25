@@ -1376,6 +1376,10 @@ func _fill_side_of_houses() -> void:
 	if desk.tool.layer == "changes":
 		add.call(["damage", "gone"], desk.to_house, func(value: String) -> void: desk.to_house = value)
 		add.call(["all", "half", "few"], desk.to_share, func(value: String) -> void: desk.to_share = value)
+		if desk.to_house == "damage":
+			var craters: Button = parts.check(_say("many.craters"), desk.to_craters, func(on: bool) -> void: desk.to_craters = on)
+			craters.tooltip_text = _say("many.craters_tip")
+			row.add_child(craters)
 	elif desk.can_strew():
 		add.call(["one", "row", "strewn"], {"one": "one", "street": "row", "area": "strewn"}[desk.rows.way], func(value: String) -> void: desk.rows.way = {"one": "one", "row": "street", "strewn": "area"}[value])
 		if desk.rows.way == "street":

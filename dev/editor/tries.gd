@@ -563,6 +563,19 @@ func _pulled_larger() -> void:
 	desk.change_houses_in(area)
 	ok("half of the houses in a frame: %d of %d" % [edits.ids("changes").size() - before, there], edits.ids("changes").size() - before == maxi(1, roundi(there * 0.5)))
 	edits.undo()
+	await t.push("With craters")
+	var holes: int = edits.ids("craters").size()
+	desk.change_houses_in(area)
+	await look(h.x, h.y, 5.0)
+	var struck: int = edits.ids("changes").size() - before
+	var made: int = edits.ids("craters").size() - holes
+	ok("with craters around them: %d beside %d houses" % [made, struck], made >= struck and made <= struck * 3)
+	ok("none in a house: %s" % [edits.ids("craters").map(func(id: String) -> String: return desk.trouble_with("craters", edits.entry(id))).filter(func(x: String) -> bool: return x != "")],
+		edits.ids("craters").all(func(id: String) -> bool: return desk.trouble_with("craters", edits.entry(id)) == ""))
+	await t.shot("8-shelled-village")
+	edits.undo()
+	ok("all of it one step", edits.ids("changes").size() == before and edits.ids("craters").size() == holes)
+	await t.push("With craters")
 	await t.push("All")
 	await escape(2)
 

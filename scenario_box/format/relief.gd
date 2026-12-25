@@ -256,7 +256,7 @@ func _plain(land: Dictionary, survey: Dictionary, half: float, own: Dictionary) 
 	for e in land.get("rivers", {}).values() if land.get("rivers") is Dictionary else []:
 		if e is Dictionary:
 			var line := _points(e.get("points"))
-			_near_line(line, clampf(e.width, 0.0, 60.0) * 0.5 + AROUND.river if _is_number(e.get("width")) else 20.0, out)
+			_near_line(line, clampf(maxf(e.width, e.mouth if _is_number(e.get("mouth")) else 0.0), 0.0, 60.0) * 0.5 + AROUND.river if _is_number(e.get("width")) else 20.0, out)
 			water.append(line)
 	for e in land.get("roads", {}).values() if land.get("roads") is Dictionary and not water.is_empty() else []:
 		if e is Dictionary:

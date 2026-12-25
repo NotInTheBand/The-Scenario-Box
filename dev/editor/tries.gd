@@ -37,6 +37,7 @@ func run(part := "") -> void:
 	await _fords()
 	await _lakes()
 	await _fields()
+	await _rivers()
 	await _layers_and_details()
 	await _looks()
 	await _undo_everything()
@@ -509,6 +510,28 @@ func _land() -> void:
 
 
 # --- Left and right ------------------------------------------------------------------------------
+
+## A river that gets wider on its way.
+func _rivers() -> void:
+	await layer("country.rivers")
+	if desk.ids("country.rivers").is_empty():
+		return
+	desk.own("country.rivers")
+	var river: String = edits.ids("country.rivers")[0]
+	desk.choose([river])
+	await t._wait(0.2)
+	desk.set_fields({"width": 12})
+	desk.set_fields({"mouth": 26})
+	await t._wait(0.2)
+	ok("a river may end wider than it begins", edits.entry(river).mouth == 26 and desk.map_data.width_of("country.rivers", edits.entry(river)) == 26.0)
+	ok("and that is no problem", not w.found.any(func(f: Dictionary) -> bool: return f.level == "error"))
+	w.view.fit(w.view.whole(), 24.0)
+	await t.shot("18-river")
+	for i in 2:
+		await t.key(KEY_Z, true)
+	ok("undone, it is as wide everywhere", not edits.entry(river).has("mouth"))
+	await escape(2)
+
 
 ## What grows somewhere, and an area without trees.
 func _fields() -> void:

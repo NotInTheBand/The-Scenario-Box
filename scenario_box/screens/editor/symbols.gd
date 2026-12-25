@@ -83,7 +83,7 @@ func draw(on: CanvasItem, layer: String, entry: Dictionary, put: Transform2D, lo
 		"craters": _crater(on, line[0], maxf(_number(entry.get("radius"), 3.0) * s, 3.0), alpha)
 		"country.towns": _town(on, entry, line[0], s, alpha)
 		"country.roads": _road(on, line, maxf(_number(entry.get("width"), 7.0) * s, 2.4), alpha)
-		"country.rivers": _river(on, line, maxf(_number(entry.get("width"), 20.0) * s, 2.5), alpha)
+		"country.rivers": _river(on, line, map_data.widths_of(entry, points), s, alpha)
 		"country.fords": _ford(on, entry, line[0], put, alpha)
 		"country.woods": _wood(on, entry, points, line, put, alpha)
 		"country.plateaus": _plateau(on, entry, line, put, alpha)
@@ -141,8 +141,16 @@ func road_width(entry: Dictionary, s: float) -> float:
 	return maxf(_number(entry.get("width"), 7.0) * s, 2.0)
 
 
-func _river(on: CanvasItem, line: PackedVector2Array, wide: float, alpha: float) -> void:
+func _river(on: CanvasItem, line: PackedVector2Array, widths: PackedFloat32Array, s: float, alpha: float) -> void:
 	if line.size() < 2:
+		return
+	var wide := maxf(widths[0] * s, 2.5)
+	if absf(widths[0] - widths[-1]) > 0.1:
+		if not game_look:
+			_water(on, line, widths, s, 1.25, Color(BANK, alpha))
+		_water(on, line, widths, s, 0.0, Color(RIVER if game_look else WATER, alpha))
+		if alpha == 1.0 and wide > 9.0:
+			_flow(on, line, Color(RIVER.lightened(0.3), 0.75) if game_look else Color(BANK, 0.8))
 		return
 	if game_look:
 		on.draw_polyline(line, Color(RIVER, alpha), wide, true)
@@ -156,6 +164,24 @@ func _river(on: CanvasItem, line: PackedVector2Array, wide: float, alpha: float)
 	_joints(on, line, wide * 0.5, Color(WATER, alpha))
 	if alpha == 1.0 and wide > 9.0:
 		_flow(on, line, Color(BANK, 0.8))
+
+
+# Water that isn't as wide everywhere, `more` pixels wider on both sides.
+func _water(on: CanvasItem, line: PackedVector2Array, widths: PackedFloat32Array, s: float, more: float, colour: Color) -> void:
+	var left := PackedVector2Array()
+	var right := PackedVector2Array()
+	for i in line.size():
+		var before := (line[i] - line[maxi(i - 1, 0)]).normalized()
+		var after := (line[mini(i + 1, line.size() - 1)] - line[i]).normalized()
+		var way := (before + after).normalized() if (before + after).length() > 0.01 else after
+		var bend := maxf(way.dot(after if i == 0 else before), 0.5)
+		var side := way.orthogonal() * (maxf(widths[i] * s, 2.5) * 0.5 + more) / bend
+		left.append(line[i] + side)
+		right.append(line[i] - side)
+	for i in range(1, line.size()):
+		for half in [[left[i - 1], right[i - 1], right[i]], [left[i - 1], right[i], left[i]]]:
+			if absf((half[1] - half[0]).cross(half[2] - half[0])) > 0.01:
+				on.draw_colored_polygon(PackedVector2Array(half), colour)
 
 
 # Small arrows that show which way the water runs.

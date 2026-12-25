@@ -97,7 +97,8 @@ func _shape(layer: String, entry: Dictionary, colour: Color) -> Array:
 	var out := []
 	match layer:
 		"country.roads", "country.rivers":
-			_ribbon(s, points, map_data.width_of(layer, entry), OVER * (1.4 if gone else 1.0), colour)
+			var widths: PackedFloat32Array = map_data.widths_of(entry, points) if layer == "country.rivers" else PackedFloat32Array([map_data.width_of(layer, entry)])
+			_ribbon(s, points, widths[0], OVER * (1.4 if gone else 1.0), colour, widths[-1])
 		"country.fields":
 			_top(s, points, 0.0, colour)
 		"country.lakes":
@@ -147,7 +148,7 @@ func _four(s: Dictionary, a: Vector3, b: Vector3, c: Vector3, d: Vector3, low: C
 	s.colour.append_array(PackedColorArray([low, low, high, low, high, high]))
 
 
-func _ribbon(s: Dictionary, points: PackedVector2Array, wide: float, up: float, colour: Color) -> void:
+func _ribbon(s: Dictionary, points: PackedVector2Array, wide: float, up: float, colour: Color, end := -1.0) -> void:
 	var line := PackedVector2Array()
 	for i in range(1, points.size()):
 		var steps := clampi(ceili(points[i - 1].distance_to(points[i]) / STEP), 1, 200)
@@ -158,7 +159,7 @@ func _ribbon(s: Dictionary, points: PackedVector2Array, wide: float, up: float, 
 	line.append(points[-1])
 	var last := []
 	for i in line.size():
-		var side := (line[mini(i + 1, line.size() - 1)] - line[maxi(i - 1, 0)]).normalized().orthogonal() * wide * 0.5
+		var side := (line[mini(i + 1, line.size() - 1)] - line[maxi(i - 1, 0)]).normalized().orthogonal() * (wide if end < 0.0 else lerpf(wide, end, float(i) / (line.size() - 1))) * 0.5
 		var now := [_on(line[i] - side) + Vector3.UP * up, _on(line[i] + side) + Vector3.UP * up]
 		if not last.is_empty():
 			_four(s, last[0], last[1], now[1], now[0], colour)

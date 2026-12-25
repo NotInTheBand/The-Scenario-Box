@@ -79,13 +79,15 @@ func box(at: Transform3D, size: Vector3, colour: Color, top := Color.TRANSPARENT
 
 
 ## A band along a line that follows the ground, `wide` metres across and `up` above it.
-func band(line: PackedVector2Array, wide: float, up: float, colour: Color) -> void:
+func band(line: PackedVector2Array, wide: float, up: float, colour: Color, end := -1.0) -> void:
 	var points := fine(line, 5.0)
 	for i in range(1, points.size()):
-		var a0 := _beside(points, i - 1, wide * 0.5, up)
-		var b0 := _beside(points, i - 1, -wide * 0.5, up)
-		var a1 := _beside(points, i, wide * 0.5, up)
-		var b1 := _beside(points, i, -wide * 0.5, up)
+		var from := wide if end < 0.0 else lerpf(wide, end, float(i - 1) / (points.size() - 1))
+		var to := wide if end < 0.0 else lerpf(wide, end, float(i) / (points.size() - 1))
+		var a0 := _beside(points, i - 1, from * 0.5, up)
+		var b0 := _beside(points, i - 1, -from * 0.5, up)
+		var a1 := _beside(points, i, to * 0.5, up)
+		var b1 := _beside(points, i, -to * 0.5, up)
 		four(a0, b0, b1, a1, colour)
 
 

@@ -84,6 +84,11 @@ func _lakes() -> void:
 	data.setup(load(HOME + "format/reader.gd").read_words(HOME + "format/words.json"))
 	data.relief = load(HOME + "format/relief.gd")
 	data.fords = fords
+	var widths: PackedFloat32Array = data.widths_of({"width": 12, "mouth": 26}, PackedVector2Array([Vector2.ZERO, Vector2(50, 0), Vector2(100, 0)]))
+	_ok("a river gets wider evenly", widths == PackedFloat32Array([12, 19, 26]) and data.width_of("country.rivers", {"width": 12, "mouth": 26}) == 26.0)
+	_ok("or stays as it is", data.widths_of({"width": 15}, PackedVector2Array([Vector2.ZERO, Vector2(50, 0)])) == PackedFloat32Array([15, 15]))
+	var on_it: Array = data.fords_of({"code": "W1-A", "country": {"rivers": {"r": {"points": [[-500, 0], [500, 0]], "width": 12, "mouth": 26}}, "fords": {"f": {"at": [490, 5], "width": 20}, "g": {"at": [-490, 5], "width": 20}}}})
+	_ok("a ford is as wide as the river there", on_it.size() == 2 and absf(on_it[0].half - on_it[1].half) > 5.0)
 	var one := {"kind": "lake", "points": [[0, 0]], "width": 100}
 	_ok("its rim is a circle", data.rim("country.lakes", one).size() == 1 and data.rim("country.lakes", one)[0][7].length() > 49.0)
 	_ok("or goes around a line", data.rim("country.lakes", {"kind": "lake", "points": [[0, 0], [100, 0]], "width": 100}, 10.0).size() == 1)

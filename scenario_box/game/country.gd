@@ -77,6 +77,7 @@ var hills                       # hills.gd, null if there can't be any
 var relief: GDScript            # format/relief.gd
 var ford_maker: GDScript        # format/fords.gd, null if there can't be any
 var fords := []                 # those of the land that was drawn last, for game/fords.gd
+var _mouths := {}                # drawn rivers that end wider or narrower than they begin: which one -> how wide
 var lakes := []                 # the same for lakes: [{line, half, marsh}]
 var own := {}                   # the part "map" of the scenario: hills make room for what is built and dug
 var problems := []              # what couldn't be done as drawn: {"id", "text", "at"}
@@ -141,7 +142,7 @@ static func _tidy(x: Dictionary, line: String, has_ramps: bool, far: float, id: 
 	for f in ["at", line]:
 		if x.has(f):
 			out[f] = x[f].duplicate()
-	for f in ["radius", "seed", "width", "density", "level", "height", "top"]:
+	for f in ["radius", "seed", "width", "density", "level", "height", "top", "mouth"]:
 		if _is_number(x.get(f)):
 			out[f] = x[f]
 	for f in ["name", "kind", "side"]:
@@ -219,6 +220,8 @@ func draw(front, settings, country: Dictionary) -> void:
 	if has.roads or moved:
 		front.nature.smooth_roads(front)
 		_water(front, not has.roads)
+	if not has.rivers:
+		_mouths = {}
 	lakes = []
 	if has.lakes:
 		_lakes(front, country.lakes, o)
@@ -467,13 +470,17 @@ func _rivers(front, settings, rivers: Dictionary, o: Vector2) -> void:
 					best = k
 		into.append(best)
 	var names := rivers.keys()
+	_mouths = {}
 	for i in lines.size():
 		var c = dr.Course.new()
 		c.kind = dr.Kind.ARM
 		c.pts = dr._resample(_soft(lines[i]), dr.STEP)
-		var half := clampf(float(rivers[names[i]].get("width", 20)) * 0.5, 6.0, 13.0)
-		c.hw.resize(c.pts.size())
-		c.hw.fill(half)
+		var wide := float(rivers[names[i]].get("width", 20))
+		var end := float(rivers[names[i]].get("mouth", wide))
+		for k in c.pts.size():
+			c.hw.append(clampf(lerpf(wide, end, float(k) / maxi(c.pts.size() - 1, 1)) * 0.5, 6.0, 13.0))
+		if absf(end - wide) >= 1.0:
+			_mouths[i] = end
 		c.from = -1
 		c.into = into[i]
 		net.courses.append(c)
@@ -841,6 +848,8 @@ func survey(front, settings) -> Dictionary:
 			if c.has_meta(&"box_lake"):
 				continue
 			land.rivers["river_%d" % (i + 1)] = {"points": to_lists(_few(c.pts, 1.0), -o), "width": snappedf(c.hw[c.hw.size() / 2] * 2.0, 0.1)}
+			if _mouths.has(i):
+				land.rivers["river_%d" % (i + 1)].merge({"width": snappedf(c.hw[0] * 2.0, 0.1), "mouth": snappedf(c.hw[-1] * 2.0, 0.1)}, true)
 		for x in front.river_net.crossings:
 			bridges.append({"at": to_list(x.at - o), "facing": facing(x.dir.orthogonal())})
 	var half: float = gen._map_rect_of(front, settings).size.x * 0.5

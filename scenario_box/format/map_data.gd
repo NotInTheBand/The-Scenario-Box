@@ -107,7 +107,11 @@ func waters(map: Dictionary, survey := {}) -> Array:
 	for n in rivers:
 		var line := points_of("country.rivers", rivers[n]) if rivers[n] is Dictionary else PackedVector2Array()
 		if line.size() > 1:
-			out.append({"points": fords.soft(line) if fords != null else line, "half": clampf(width_of("country.rivers", rivers[n]) * 0.5, 6.0, 13.0)})
+			line = fords.soft(line) if fords != null else line
+			var half := widths_of(rivers[n], line)
+			for i in half.size():
+				half[i] = clampf(half[i] * 0.5, 6.0, 13.0)
+			out.append({"points": line, "half": half})
 	return out
 
 
@@ -176,7 +180,20 @@ func points_of(layer: String, entry: Dictionary) -> PackedVector2Array:
 	return PackedVector2Array([point(entry.at)]) if is_point(entry.get("at")) else PackedVector2Array()
 
 
-## How wide it is: a line across, the others from side to side.
+## How wide a river is at the points of a line along it: it may get wider or narrower towards its end (`mouth`).
+func widths_of(river: Dictionary, line: PackedVector2Array) -> PackedFloat32Array:
+	var first := clampf(_number(river.get("width"), 20.0), 0.0, 100.0)
+	var last := clampf(_number(river.get("mouth"), first), 0.0, 100.0)
+	var out := PackedFloat32Array()
+	var long := maxf(length_of(line), 0.001)
+	var gone := 0.0
+	for i in line.size():
+		gone += line[i].distance_to(line[i - 1]) if i > 0 else 0.0
+		out.append(lerpf(first, last, gone / long))
+	return out
+
+
+## How wide it is: a line across, the others from side to side. A river: where it is widest.
 func width_of(layer: String, entry: Dictionary) -> float:
 	if layer == "places":
 		return 0.0 if entry.has("path") else clampf(_number(entry.get("radius"), 30.0), 0.0, 10000.0) * 2.0
@@ -186,7 +203,8 @@ func width_of(layer: String, entry: Dictionary) -> float:
 		return clampf(_number(entry.get("rows"), w.fields.rows.usual), 1.0, 5.0) * MINE_ROW
 	if fields.has("radius") or layer == "country.towns":
 		return clampf(_number(entry.get("radius"), fields.get("radius", {}).get("usual", 64.0)), 0.0, 10000.0) * 2.0
-	return clampf(_number(entry.get("width"), fields.get("width", {}).get("usual", what.get("wide", 0.0))), 0.0, 10000.0)
+	var wide := _number(entry.get("width"), fields.get("width", {}).get("usual", what.get("wide", 0.0)))
+	return clampf(maxf(wide, _number(entry.get("mouth"), 0.0)) if fields.has("mouth") else wide, 0.0, 10000.0)
 
 
 ## The outlines of what a brush drew, `more` metres outside its edge or, with `share`, part of the way from its middle to there.

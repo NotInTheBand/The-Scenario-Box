@@ -1436,7 +1436,7 @@
         "industry": { "one": "Industrial town", "many": "Industrial towns", "apart": 400, "apart_large": 560, "needs": ["radius"], "fields": { "radius": { "least": 176, "most": 176, "step": 1, "usual": 176 }, "name": {}, "seed": {} } }
       } },
       "country.roads": { "one": "Road", "many": "Roads", "shape": "line", "wide": 7, "fields": {} },
-      "country.rivers": { "one": "River", "many": "Rivers", "shape": "line", "needs": ["width"], "fields": { "width": { "least": 12, "most": 26, "step": 1, "usual": 20 } } },
+      "country.rivers": { "one": "River", "many": "Rivers", "shape": "line", "needs": ["width"], "fields": { "width": { "least": 12, "most": 26, "step": 1, "usual": 20 }, "mouth": {} } },
       "country.woods": { "one": "Wood", "many": "Woods", "shape": "area", "fields": { "density": {} } },
       "country.plateaus": { "one": "Plateau", "many": "Plateaus", "shape": "area", "needs": ["level"], "fields": { "level": {}, "ramps": {} } },
       "country.hills": { "one": "Hill", "many": "Hills", "shape": "line", "least": 0, "least_points": 1, "kinds": {
@@ -1469,6 +1469,7 @@
       "damage": { "type": "percent", "text": "Damage", "least": 0, "most": 100, "usual": 0 },
       "height": { "type": "number", "text": "Height", "least": 1, "most": 30, "step": 1, "usual": 12 },
       "top": { "type": "percent", "text": "Flat on top", "least": 0, "most": 80, "step": 10, "usual": 0 },
+      "mouth": { "type": "number", "text": "At its end", "least": 12, "most": 26, "step": 1 },
       "gone": { "type": "yes_no", "text": "Taken away", "usual": false },
       "keep_yard": { "type": "yes_no", "text": "Keep fences and sheds", "usual": false },
       "radius": { "type": "number", "text": "Radius" },

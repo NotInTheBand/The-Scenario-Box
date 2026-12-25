@@ -29,12 +29,13 @@ static func find(fords, rivers: Array, lonely := []) -> Array:
 			var gone := 0.0
 			for i in range(1, line.size()):
 				var q := Geometry2D.get_closest_point_to_segment(at, line[i - 1], line[i])
-				var half: float = river.half[i] if not river.half is float else river.half
+				var part := line[i - 1].distance_to(line[i])
+				var half: float = river.half if river.half is float else lerpf(river.half[i - 1], river.half[i], line[i - 1].distance_to(q) / part if part > 0.001 else 0.0)
 				var d := q.distance_to(at) - half
 				if d < gap:
 					gap = d
 					best = {"line": line, "along": gone + line[i - 1].distance_to(q), "half": half, "at": q}
-				gone += line[i - 1].distance_to(line[i])
+				gone += part
 		if gap > NEAR:
 			lonely.append(id)
 			continue

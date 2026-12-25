@@ -77,8 +77,9 @@ They are drawn on the ground. They aren't hollows, and give no cover.
 
 - Towns, starting places and roads should hang together. A road joins another if it ends within 30 m of it, and reaches a town if it comes within 50 m of its edge.
 - Bridges aren't drawn. One appears where a road crosses a river.
-- `fields` are areas: `ploughed`, `stubble`, `green`, `sunflowers` or `fallow` land, with rows along the longest side, or a `clearing`, which is a clearing. All of them take the trees and bushes off, also in a wood, and roads stay. They change only how the ground looks and what stands on it, not how men walk. No map code makes any here, so there is nothing to take over.
+- `fields` are areas: `ploughed`, `stubble`, `green`, `sunflowers` or `fallow` land, with rows along the longest side, or a `clearing`, where nothing grows. All of them take the trees and bushes off, also in a wood, and roads stay. They change only how the ground looks and what stands on it, not how men walk. No map code makes any here, so there is nothing to take over.
 - `lakes` are standing water: a line, or one point, and `width` metres across, with round ends. Nobody crosses a `lake`. A `marsh` is shallow: men wade through it, vehicles stay out. No map code makes any, so there is nothing to take over. They come into the land after the roads, so no road goes around one and no bridge leads over it: the checks say where a road runs into one.
+- A river is `width` metres wide (12 to 26). With `mouth` it changes evenly to that width at its last point. For wider water, draw a lake over it.
 - `fords` make a river shallow for `width` metres along it, 10 to 120, so that men and vehicles go through, and lay its banks flatter there. `at` is on the river or at most 25 m beside the water. No map code makes any, so there is nothing to take over, and they work on the map's own rivers too. `format/fords.gd` works out where they are for everybody.
 - Rivers begin and end past the edge of the map, or end in another river.
 - A river is at most 3 times as long as the way from the middle of the map to 400 m past its edge, a road 6 times.

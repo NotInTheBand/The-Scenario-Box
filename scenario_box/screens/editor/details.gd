@@ -212,6 +212,8 @@ func _fields(ids: Array) -> void:
 
 func _field(f: String, about: Dictionary, ids: Array) -> void:
 	var entry: Dictionary = desk.entry(ids[0])
+	if f == "mouth":
+		about = about.merged({"usual": entry.get("width", about.least)})         # as wide as at its beginning
 	var value: Variant = entry.get(f, about.get("usual"))
 	if f == "facing":
 		value = desk.map_data.facing_of(entry)
@@ -243,7 +245,7 @@ func _field(f: String, about: Dictionary, ids: Array) -> void:
 			var least := float(about.get("least", 0))
 			var most := float(about.get("most", 1000))
 			var step := float(about.get("step", 1))
-			var unit := "%" if about.type == "percent" else ("m" if f in ["radius", "width", "height"] else "")
+			var unit := "%" if about.type == "percent" else ("m" if f in ["radius", "width", "mouth", "height"] else "")
 			if most <= least:
 				return
 			if (most - least) / step <= 1.0:

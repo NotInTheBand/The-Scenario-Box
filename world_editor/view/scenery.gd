@@ -147,9 +147,11 @@ func _lay(survey: Dictionary) -> void:
 	var land: Dictionary = survey.country
 	for river in land.get("rivers", {}).values():
 		var line: PackedVector2Array = map_data.points_of("country.rivers", river)
-		var wide: float = map_data.width_of("country.rivers", river)
-		s.band(line, wide + 5.0, 0.05, _look.ground.darkened(0.22))
-		s.band(line, wide, 0.12, WATER)
+		var wide: PackedFloat32Array = map_data.widths_of(river, line)
+		if line.size() < 2:
+			continue
+		s.band(line, wide[0] + 5.0, 0.05, _look.ground.darkened(0.22), wide[-1] + 5.0)
+		s.band(line, wide[0], 0.12, WATER, wide[-1])
 	for field in land.get("fields", {}).values():
 		var rows: PackedVector2Array = map_data.points_of("country.fields", field)
 		if FIELDS.has(field.get("kind")) and rows.size() > 2:

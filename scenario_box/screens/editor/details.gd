@@ -103,8 +103,8 @@ func _map() -> void:
 			desk.tell(desk.say("info.code_copied"))))
 	_all.add_child(row)
 	var drawn := []
-	for which in ["country.towns", "country.roads", "country.rivers", "country.woods", "country.plateaus", "country.hills", "country.starts"]:
-		if desk.is_drawn(which):
+	for which in ["country.towns", "country.roads", "country.rivers", "country.lakes", "country.fords", "country.woods", "country.fields", "country.plateaus", "country.hills", "country.starts"]:
+		if desk.is_drawn(which) and not (which in desk.map_data.ONLY_DRAWN and desk.ids(which).is_empty()):
 			drawn.append(desk.say("layer." + which))
 	_all.add_child(look.gap(4))
 	_all.add_child(look.paragraph(desk.say("info.land_code") if drawn.is_empty() else desk.say("info.land_drawn", {"layers": ", ".join(drawn)}), 4, 13, look.FAINT))
@@ -246,6 +246,8 @@ func _fields(ids: Array) -> void:
 
 func _field(f: String, about: Dictionary, ids: Array) -> void:
 	var entry: Dictionary = desk.entry(ids[0])
+	if f == "mouth":
+		about = about.merged({"usual": entry.get("width", about.least)})         # as wide as at its beginning
 	var value: Variant = entry.get(f, about.get("usual"))
 	if f == "facing":
 		value = desk.map_data.facing_of(entry)
@@ -277,7 +279,7 @@ func _field(f: String, about: Dictionary, ids: Array) -> void:
 			var least := float(about.get("least", 0))
 			var most := float(about.get("most", 1000))
 			var step := float(about.get("step", 1))
-			var unit := "%" if about.type == "percent" else ("m" if f in ["radius", "width", "height"] else "")
+			var unit := "%" if about.type == "percent" else ("m" if f in ["radius", "width", "mouth", "height"] else "")
 			if most <= least:
 				return
 			if (most - least) / step <= 1.0:

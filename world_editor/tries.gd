@@ -221,20 +221,6 @@ func _view() -> void:
 	ok("land that changes is built again", await until(func() -> bool: return land.scenery.get_instance_id() != before) and land._parts.size() == 4)
 	before = land.scenery.get_instance_id()
 	edits.undo()
-	await until(func() -> bool: return land.scenery.get_instance_id() != before)
-	await wait(1.0)
-	# With the first entry of a layer the whole land is built again, which would forget these made-up houses.
-	edits.add("changes", {"at": [200, 200], "gone": true})
-	await wait(2.0)
-	# Two houses, as if this map had been seen in the game.
-	land.scenery._all_houses = [{"at": [10, 10], "size": [10, 8], "facing": 0, "kind": "house", "floors": 2}, {"at": [40, 10], "size": [10, 8], "facing": 0, "kind": "house"}]
-	land.scenery.without([])
-	edits.add("changes", {"at": [11, 9], "gone": true})
-	ok("a house of the map that is taken away is gone here, too", await until(func() -> bool: return land.scenery.houses.size() == 1 and land.scenery.houses[0].at == [40, 10]))
-	edits.undo()
-	ok("and stands again", await until(func() -> bool: return land.scenery.houses.size() == 2))
-	edits.undo()
-	await wait(1.0)
 	var top: String = edits.add("country.hills", {"kind": "hill", "points": [[-140, 300], [-60, 330]], "width": 160, "height": 14, "top": 10})
 	ok("a hill stands there at once", await until(func() -> bool: return land.ground_at(Vector2(-100, 315)) > 10.0))
 	var met: Vector3 = land.ground_on_ray(Vector3(-100, 120, 415), Vector3(0, -120, -100).normalized())
@@ -274,6 +260,20 @@ func _view() -> void:
 	edits.undo()
 	ok("undo makes it flat again", await until(func() -> bool: return land.ground_at(Vector2(-100, 315)) == 0.0))
 	await wait(0.5)
+	await until(func() -> bool: return land.scenery.get_instance_id() != before)
+	await wait(1.0)
+	# With the first entry of a layer the whole land is built again, which would forget these made-up houses.
+	edits.add("changes", {"at": [200, 200], "gone": true})
+	await wait(2.0)
+	# Two houses, as if this map had been seen in the game.
+	land.scenery._all_houses = [{"at": [10, 10], "size": [10, 8], "facing": 0, "kind": "house", "floors": 2}, {"at": [40, 10], "size": [10, 8], "facing": 0, "kind": "house"}]
+	land.scenery.without([])
+	edits.add("changes", {"at": [11, 9], "gone": true})
+	ok("a house of the map that is taken away is gone here, too", await until(func() -> bool: return land.scenery.houses.size() == 1 and land.scenery.houses[0].at == [40, 10]))
+	edits.undo()
+	ok("and stands again", await until(func() -> bool: return land.scenery.houses.size() == 2))
+	edits.undo()
+	await wait(1.0)
 	var people: int = land._people.get_instance_id()
 	edits.change("groups.patrol", {"at": [40, 60]})
 	ok("so are the people on it", await until(func() -> bool: return is_instance_valid(land._people) and land._people.get_instance_id() != people))
@@ -385,7 +385,7 @@ func _new_land() -> void:
 	w._picker._take()
 	await wait(0.3)
 	var map: Dictionary = main.editor.edits().scenario.map
-	ok("and is in the mission as drawn land", map.country.size() == 7 and w._picker == null)
+	ok("and is in the mission as drawn land", map.country.size() == main.editor.map_data().COUNTRY.size() and w._picker == null)
 	ok("which our own checks like", w.found.all(func(f: Dictionary) -> bool: return f.level != "error"))
 	w.undo()
 	ok("undo takes all of it back", not main.editor.edits().scenario.map.has("country"))

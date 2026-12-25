@@ -89,17 +89,24 @@ They are drawn on the ground. They aren't hollows, and give no cover.
   "woods": { "wood_1": { "outline": [[300, -200], [380, -190], [360, -110]], "density": 70 } },
   "plateaus": { "hill": { "outline": [[-400, -300], [-280, -300], [-280, -210], [-400, -210]], "level": 1, "ramps": [{ "at": [-340, -210], "width": 14 }] } },
   "hills": { "ridge": { "kind": "hill", "points": [[-200, 100], [-60, 140]], "width": 140, "height": 12 } },
+  "fields": { "wheat": { "kind": "stubble", "outline": [[0, 0], [120, 0], [120, 80], [0, 80]] } },
+  "lakes": { "mere": { "kind": "lake", "points": [[-150, -120]], "width": 160 }, "bog": { "kind": "marsh", "points": [[-250, 200], [-50, 260]], "width": 140 } },
+  "fords": { "ford": { "at": [120, 205], "width": 25 } },
   "starts": { "west_start": { "at": [0, 390], "side": "west" }, "east_start": { "at": [120, -600], "side": "east" } }
 }
 ```
 
 - Towns, starting places and roads should hang together. A road joins another if it ends within 30 m of it, and reaches a town if it comes within 50 m of its edge.
 - Bridges aren't drawn. One appears where a road crosses a river.
+- `fields` are areas: `ploughed`, `stubble`, `green`, `sunflowers` or `fallow` land, with rows along the longest side. All of them take the trees and bushes off, also in a wood, and roads stay. They change only how the ground looks and what stands on it, not how men walk. No map code makes any here, so there is nothing to take over.
+- `lakes` are standing water: a line, or one point, and `width` metres across, with round ends. Nobody crosses a `lake`. A `marsh` is shallow: men wade through it, vehicles stay out. No map code makes any, so there is nothing to take over. They come into the land after the roads, so no road goes around one and no bridge leads over it: the checks say where a road runs into one.
+- A river is `width` metres wide (12 to 26). With `mouth` it changes evenly to that width at its last point. For wider water, draw a lake over it.
+- `fords` make a river shallow for `width` metres along it, 10 to 120, so that men and vehicles go through, and lay its banks flatter there. `at` is on the river or at most 25 m beside the water. No map code makes any, so there is nothing to take over, and they work on the map's own rivers too. `format/fords.gd` works out where they are for everybody.
 - Rivers begin and end past the edge of the map, or end in another river.
 - A river is at most 3 times as long as the way from the middle of the map to 400 m past its edge, a road 6 times.
 - Outlines have 3 to 64 corners and don't cross themselves. A plateau of `level` 2 lies on one of level 1. A ramp's `at` lies on the outline. On level 2 it is at most 30 m wide.
 - `hills` have smooth sides that men and vehicles go up and down anywhere, without ramps. No map code makes any, so there is nothing to take over: `{ "kind": "hill", "points": [[-200, 100], [-60, 140]], "width": 140, "height": 12, "top": 20 }`. One point is a round hill, 2 to 64 a ridge. `height` is 1 to 30 m, `top` how much of the width is flat on top, in percent. A `hollow` has the same fields and takes away from the hills it touches. The plain is the lowest ground there is, so a hollow alone does nothing.
-- Hills add up where they meet, no side gets steeper than 1 m up for 2 m along, and they come down to the plain by themselves beside roads, streets, houses, water, towns, starting places, works, craters, buildings and the edge of the map. `format/relief.gd` works this out, the same for the flat map, the checks, the game and the World Editor.
+- Hills add up where they meet, no side gets steeper than 1 m up for 2 m along, and they come down to the plain by themselves beside streets, houses, water, bridges, towns, starting places, works, craters, buildings and the edge of the map. `format/relief.gd` works this out, the same for the flat map, the checks, the game and the World Editor. Roads lead over hills: level from side to side, never steeper than 1 m up for 5 m along, so a steep hill gets a cutting. `edit/rolling.gd` lays them all over a map with dice ("Roll hills"): it asks the same file how high a hill can be at each spot, so the checks have nothing against what it makes.
 - Woods grow over hills, drawn ones and those of the map. The game's own fields, hedges and villages keep off them.
 - `starts`: 2 to 6. Their order is the order of the sides.
 

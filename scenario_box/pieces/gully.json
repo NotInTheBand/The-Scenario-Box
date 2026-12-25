@@ -1,0 +1,11 @@
+{
+  "format": 1,
+  "name": "Hill with a gully",
+  "about": "A broad hill with a covered way up from the south",
+  "country": {
+    "hills": {
+      "hill": {"kind": "hill", "points": [[-70, 0], [70, 0]], "width": 240, "height": 18, "top": 20},
+      "way": {"kind": "hollow", "points": [[10, 135], [-6, 85], [12, 40], [0, 5]], "width": 50, "height": 9, "top": 20}
+    }
+  }
+}

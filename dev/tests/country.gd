@@ -108,6 +108,7 @@ func _half_done() -> void:
 	_check("what is half done is left out", left == 0)
 	var good := {"towns": {"a": {"at": [1, 2], "radius": "big"}}, "plateaus": {"a": {"outline": [[0, 0], [90, 0], [90, 90]], "ramps": [{"at": [0, 0]}, 5]}}}
 	var kept: Dictionary = land.usable(good)
+	_check("how wide a river ends stays", land.usable({"rivers": {"r": {"points": [[0, 0], [90, 0]], "width": 12, "mouth": 26}}}).rivers.get("r", {}).get("mouth") == 26)
 	_check("what is good stays, without its bad parts", kept.towns.a == {"at": [1, 2]} and kept.plateaus.a.ramps.size() == 1 and kept.size() == 2)
 
 

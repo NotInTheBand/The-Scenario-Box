@@ -40,13 +40,13 @@ func want(map: Dictionary, survey: Dictionary, also := {}) -> void:
 		return
 	var land: Dictionary = map_data.land(map, survey)
 	var parts := {"buildings": map.get("buildings"), "works": map.get("works"), "craters": map.get("craters"), "changes": map.get("changes")}
-	var key := hash([hills, also, land.roads, land.rivers, land.towns, land.starts, parts, survey.get("code"), survey.get("houses", []).size()])
+	var key := hash([hills, also, land.roads, land.rivers, land.lakes, land.towns, land.starts, parts, survey.get("code"), survey.get("houses", []).size()])
 	if key == _asked:
 		return
 	_asked = key
 	var half: float = map_data.half_of(map, survey)
 	var some := {"hills": hills.merged(also).duplicate(true)}
-	for n in ["roads", "rivers", "towns", "starts"]:
+	for n in ["roads", "rivers", "lakes", "towns", "starts"]:
 		some[n] = land[n].duplicate(true)
 	_next = [some, survey, half if half > 0.0 else 1118.0, parts.duplicate(true)]
 	_go_on()

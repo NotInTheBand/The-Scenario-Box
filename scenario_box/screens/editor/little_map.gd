@@ -92,7 +92,11 @@ func _make() -> void:
 		return                       # no map yet, or one that this PC never saw
 	map = view_script.new()
 	map.look = look
-	map.symbols = symbols
+	# Symbols of its own, because fords are drawn by the rivers of this map, not by those of the open one.
+	map.symbols = symbols.get_script().new()
+	for known in ["map_data", "sides", "game_look", "own_house"]:
+		map.symbols.set(known, symbols.get(known))
+	map.symbols.waters = map_data.waters(of, survey)
 	map.map_data = map_data
 	map.plain = true
 	map.both = true

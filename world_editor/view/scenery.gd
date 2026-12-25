@@ -17,6 +17,7 @@ const LOOKS := {
 	"D": {"ground": "c9ad7c", "beyond": "b0976c", "road": "9c8561", "roof": "b59a74", "cliff": "a3865c", "sky": "c5cbd0", "leaf": "7f8450", "pine": "6c7648"},
 }
 const WATER := Color("4c6675")
+const FIELDS := {"ploughed": Color("6b5642"), "stubble": Color("a8925a"), "green": Color("6d8a4a"), "sunflowers": Color("b0913a"), "fallow": Color("85825f")}
 const BRIDGE := Color("8f8c86")
 const WALLS := {"house": "cfc3a8", "farm": "c6b596", "barn": "7d614a", "church": "d8d2c4", "block": "aeb0ae", "": "c6bba4"}
 const GUESS := Color(0.75, 0.78, 0.8)
@@ -26,6 +27,7 @@ const RUBBLE := Color("7f7a72")
 var map_data: RefCounted
 var half := 560.0
 var relief                               # format/relief.gd with the hills, or null
+var fords := []                         # as format/fords.gd finds them
 var houses := []                         # of the map, as in the survey, without those that are taken away
 
 var _all_houses := []
@@ -149,9 +151,24 @@ func _lay(survey: Dictionary) -> void:
 	var land: Dictionary = survey.country
 	for river in land.get("rivers", {}).values():
 		var line: PackedVector2Array = map_data.points_of("country.rivers", river)
-		var wide: float = map_data.width_of("country.rivers", river)
-		s.band(line, wide + 5.0, 0.05, _look.ground.darkened(0.22))
-		s.band(line, wide, 0.12, WATER)
+		var wide: PackedFloat32Array = map_data.widths_of(river, line)
+		if line.size() < 2:
+			continue
+		s.band(line, wide[0] + 5.0, 0.05, _look.ground.darkened(0.22), wide[-1] + 5.0)
+		s.band(line, wide[0], 0.12, WATER, wide[-1])
+	for field in land.get("fields", {}).values():
+		var rows: PackedVector2Array = map_data.points_of("country.fields", field)
+		if FIELDS.has(field.get("kind")) and rows.size() > 2:
+			s.area(rows, 0.03, _look.ground.lerp(FIELDS[field.kind], 0.6))
+	for lake in land.get("lakes", {}).values():
+		var edges := func(more: float) -> Array: return map_data.rim("country.lakes", lake, more)
+		for edge in edges.call(3.0):
+			s.area(edge, 0.05, _look.ground.darkened(0.22))
+		for edge in edges.call(0.0):
+			s.area(edge, 0.11, WATER.lerp(_look.ground, 0.55) if lake.get("kind") == "marsh" else WATER)
+	for ford in fords:
+		s.band(ford.line, ford.half * 2.0 + 14.0, 0.14, _look.road.lerp(_look.ground, 0.5))
+		s.band(ford.line, ford.half * 2.0, 0.16, WATER.lerp(_look.road, 0.45))
 	for road in land.get("roads", {}).values():
 		s.band(map_data.points_of("country.roads", road), 6.0, 0.2, _look.road)
 	for street in survey.get("streets", []):
@@ -293,6 +310,9 @@ func _plant(survey: Dictionary) -> void:
 	_trees = []
 	_trees_near = {}
 	_felled = {}
+	var bare := []
+	for field in survey.country.get("fields", {}).values():
+		bare.append(map_data.points_of("country.fields", field))
 	var spots := [[], []]
 	var inside := Rect2(-half, -half, half * 2.0, half * 2.0)
 	for wood in survey.country.get("woods", {}).values():
@@ -305,6 +325,7 @@ func _plant(survey: Dictionary) -> void:
 		for i in mini(int(box.get_area() / TREE_ROOM * density), MOST_TREES):
 			var p := box.position + Vector2(dice.randf(), dice.randf()) * box.size
 			if spots[0].size() + spots[1].size() < MOST_TREES and inside.has_point(p) and Geometry2D.is_point_in_polygon(p, line) \
+					and not bare.any(func(f: PackedVector2Array) -> bool: return Geometry2D.is_point_in_polygon(p, f)) \
 					and not near.any(func(w: PackedVector2Array) -> bool: return map_data.distance_to_line(w, p) < 5.5):
 				spots[0 if dice.randf() < 0.55 else 1].append(p)
 	for kind in 2:

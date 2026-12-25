@@ -18,7 +18,7 @@ GUIDE = HOME / "scenario_box/assistant-guide.md"
 MAPS = HOME / "scenario_box/assistant-guide-maps.md"
 MOST = 84 * 1024       # so that it fits into one message to an assistant
 TOLD = {"name", "side", "soldier", "class", "if_dead", "voice", "picture"}        # the guide explains these in its own words
-ON_THE_MAP = {"works", "buildings", "changes", "props", "props_metres", "clearings", "craters", "line_points", "line_metres", "map_points", "towns", "roads", "rivers", "woods", "plateaus", "hills", "pieces", "desk_positions", "watched_groups"}
+ON_THE_MAP = {"works", "buildings", "changes", "props", "props_metres", "clearings", "craters", "line_points", "line_metres", "map_points", "towns", "roads", "rivers", "woods", "plateaus", "hills", "lakes", "fords", "fields", "pieces", "desk_positions", "watched_groups"}
 OF_THE_PACK = {"pack_kb", "languages", "campaigns", "scenarios"}      # nobody who writes one scenario comes near these
 
 

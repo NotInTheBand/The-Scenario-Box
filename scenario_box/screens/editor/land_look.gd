@@ -8,6 +8,7 @@ signal changed
 const LOOKS := ["drawing", "game", "field"]
 
 var view: Control                # map_view.gd
+var small: Control               # the whole map in the corner of the 3D view, a map_view.gd as well
 var symbols: RefCounted
 var find: Callable               # map -> {"path", "country"}, or {}
 var read: Callable               # path -> Image or null, on any core
@@ -95,4 +96,10 @@ func _apply() -> void:
 	view.on_ground = now == "field" and (live or view.picture != null)
 	view.live = live
 	view.refresh()
+	if small != null:
+		small.picture = view.picture
+		small.picture_land = view.picture_land
+		small.on_ground = now == "field" and view.picture != null
+		if small.is_visible_in_tree():
+			small.refresh()
 	changed.emit()

@@ -248,7 +248,7 @@ func _draw_new_land(land: Array, to: Transform2D, with_signs := false) -> void:
 				if thing[1] == layer and chosen.has(thing[0]):
 					symbols.glow(_land, layer, thing[2], to)
 				continue
-			var line: PackedVector2Array = to * map_data.points_of(layer, thing[2])
+			var line: PackedVector2Array = to * symbols.shape(layer, thing[2])[0]
 			if layer == "country.roads" and line.size() > 1:
 				if chosen.has(thing[0]):
 					symbols.glow(_land, layer, thing[2], to)
@@ -390,7 +390,8 @@ func _draw_one(on: Control, thing: Array, to: Transform2D) -> void:
 
 
 func _is_seen(thing: Array, view: Rect2) -> bool:
-	return view.intersects(map_data.bounds_of(thing[1], thing[2]).grow((130.0 if thing[1] == "groups" else 12.0) / zoom + 1.0), true)
+	var box: Rect2 = symbols.shape(thing[1], thing[2])[1] if thing[1] in LAND else map_data.bounds_of(thing[1], thing[2])
+	return view.intersects(box.grow((130.0 if thing[1] == "groups" else 12.0) / zoom + 1.0), true)
 
 
 # --- Names ---------------------------------------------------------------------------------------

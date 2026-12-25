@@ -423,6 +423,8 @@ func _make_middle() -> Control:
 	small.map_data = desk.map_data
 	small.things = desk.things
 	_overview.setup(look, symbols, small, field_view.where)
+	small.left_out = desk.hidden
+	ground.small = small
 	_overview.visible = false
 	_overview.go.connect(func(p: Vector2) -> void: said.emit({"m": "go", "at": _pair(p), "as_high": true}))
 	stage.add_child(_overview)

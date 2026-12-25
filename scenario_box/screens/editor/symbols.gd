@@ -37,6 +37,8 @@ var game_look := true
 var season := 1
 var _trees := {}
 var _relief := {}                      # what was worked out from the last few surveys
+var _shapes := {}
+var _triangles := {}             # of a filled outline: hash -> [its points, the triangles]
 var _hatch: ImageTexture
 
 
@@ -61,8 +63,19 @@ func place(points: PackedVector2Array, put: Transform2D) -> PackedVector2Array:
 	return put * points
 
 
+## The points of a thing of the land, and the box around them. Kept by what is in the entry, because a wood has dozens of points
+## and a map hundreds of woods.
+func shape(layer: String, entry: Dictionary) -> Array:
+	var key := [layer, entry.hash()]
+	if not _shapes.has(key):
+		if _shapes.size() > 4000:
+			_shapes.clear()
+		_shapes[key] = [map_data.points_of(layer, entry), map_data.bounds_of(layer, entry)]
+	return _shapes[key]
+
+
 func draw(on: CanvasItem, layer: String, entry: Dictionary, put: Transform2D, look := "") -> void:
-	var points: PackedVector2Array = map_data.points_of(layer, entry)
+	var points: PackedVector2Array = shape(layer, entry)[0] if layer.begins_with("country.") else map_data.points_of(layer, entry)
 	if points.is_empty():
 		return
 	var line := place(points, put)
@@ -169,13 +182,13 @@ func _wood(on: CanvasItem, entry: Dictionary, points: PackedVector2Array, line: 
 	var density := _number(entry.get("density"), 60.0)
 	var tree_colour := Color(TREE, 0.62 * alpha)
 	if game_look:
-		_fill(on, line, Color(GROUND[season].lerp(FOREST[season], lerpf(0.55, 1.0, clampf(density, 0.0, 100.0) / 100.0)), alpha))
+		_fill(on, points, line, Color(GROUND[season].lerp(FOREST[season], lerpf(0.55, 1.0, clampf(density, 0.0, 100.0) / 100.0)), alpha))
 		# Single trees only where there is room to see them.
 		tree_colour = Color(FOREST[season].darkened(0.22), smoothstep(0.7, 1.6, s) * 0.55 * alpha)
 		if tree_colour.a < 0.02:
 			return
 	else:
-		_fill(on, line, Color(WOOD, 0.85 * alpha))
+		_fill(on, points, line, Color(WOOD, 0.85 * alpha))
 		_outline(on, line, Color(TREE, alpha), 1.4)
 		if s < 0.18:
 			return
@@ -187,7 +200,7 @@ func _trees_in(points: PackedVector2Array, density: float) -> PackedVector3Array
 	var key := hash([points, density])
 	if _trees.has(key):
 		return _trees[key]
-	if _trees.size() > 400:
+	if _trees.size() > 1000:
 		_trees.clear()
 	var box := Rect2(points[0], Vector2.ZERO)
 	for p in points:
@@ -214,11 +227,11 @@ func _plateau(on: CanvasItem, entry: Dictionary, line: PackedVector2Array, put: 
 	var level := clampi(int(_number(entry.get("level"), 1.0)), 1, 2)
 	var edge := SLOPE
 	if game_look:
-		_fill(on, line, Color(ROCK.darkened(0.08 * (level - 1)), alpha))
+		_fill(on, shape("country.plateaus", entry)[0], line, Color(ROCK.darkened(0.08 * (level - 1)), alpha))
 		_hatched(on, line, put.origin, Color(ROCK_LINE, alpha))
 		edge = ROCK_LINE
 	else:
-		_fill(on, line, Color(HIGH[level - 1], 0.9 * alpha))
+		_fill(on, shape("country.plateaus", entry)[0], line, Color(HIGH[level - 1], 0.9 * alpha))
 	_outline(on, line, Color(edge, alpha), 1.6 if not game_look else 1.0)
 	var ramps := []
 	var s := put.get_scale().x
@@ -746,10 +759,20 @@ func glow(on: CanvasItem, layer: String, entry: Dictionary, put: Transform2D, co
 
 
 
-func _fill(on: CanvasItem, line: PackedVector2Array, colour: Color) -> void:
+# `points` is the same in metres. Its triangles are kept, because a map can have hundreds of woods and is drawn anew at every zoom.
+func _fill(on: CanvasItem, points: PackedVector2Array, line: PackedVector2Array, colour: Color) -> void:
 	# An outline that crosses itself can't be filled. Its line is still shown, and the checker says why.
-	if line.size() >= 3 and not Geometry2D.triangulate_polygon(line).is_empty():
-		on.draw_colored_polygon(line, colour)
+	if line.size() < 3:
+		return
+	var key := hash(points)
+	if not _triangles.has(key):
+		if _triangles.size() > 2000:
+			_triangles.clear()
+		_triangles[key] = [points, Geometry2D.triangulate_polygon(points)]
+	var known: Array = _triangles[key]
+	var triangles: PackedInt32Array = known[1] if known[0] == points else Geometry2D.triangulate_polygon(points)
+	if not triangles.is_empty():
+		RenderingServer.canvas_item_add_triangle_array(on.get_canvas_item(), triangles, line, PackedColorArray([colour]))
 
 
 func _outline(on: CanvasItem, line: PackedVector2Array, colour: Color, wide: float) -> void:

@@ -19,9 +19,9 @@ The switch **Map | Mission** at the top works in the walk view too. "Play it" an
 - **Map, the land:** towns, roads, rivers, woods, high ground and starting places are lines on the ground. The hand first copies what the map's code made (`own` in `desk.gd`), so a drawn road doesn't take the place of all others. `game/surface.gd` changes roads and trees on the standing ground while they are drawn, as a preview that a battle never sees. Hills are the other thing that a standing map can follow: `shape` in `maps.gd` and `remake` in `hills.gd` raise the ground anew at each pause of the hand. The rest of the land can't change there: as soon as what is drawn differs from what was built, "Build it again" is there (`build_again` in `window.gd`), which leaves, builds the map anew and comes back to the same spot. Until then `plan.gd` shows the difference in the world, see-through: rivers, woods with trees, high ground with its ramps, towns, and red where something was that isn't drawn like that any more. Where the trees and houses will stand is a guess, because only the game knows. Before every way in, the window waits for the newest look of the map (`_look_first`), because undrawn land moves when something else is drawn.
 - **Mission:** groups, areas, routes, arrows of the triggers, and the lists and trigger sheets of the window. A sign hangs above each group; click or pull that.
 - A trigger's blank for a group, area or route can be filled by clicking it on the battlefield, like on the flat map.
-- **Overview** at the bottom shows the whole map, small, in the corner (`screens/editor/overview.gd`), with where the camera looks. A click or pull on it flies there. It is there by itself where the window has room.
+- **View** at the foot opens a small list of ways to look at the ground. **Overview** there shows the whole map, small, in the corner (`screens/editor/overview.gd`), with where the camera looks. A click or pull on it flies there. It is there by itself where the window has room.
 - **H**, or "Panels" at the bottom, hides the lists and tools, so that nearly the whole window shows the battlefield. A list or trigger that is open always keeps its panel.
-- In both, see-through men and vehicles (`troops.gd`, `ghosts.gd`) stand where the groups will stand, for the nearest groups. They are pictures only. The World Editor program has no game to take them from, so it shows the signs alone.
+- In both, see-through men and vehicles (`troops.gd`, `ghosts.gd`) stand where the groups will stand, for the nearest groups. Those at the pointer that nobody has put down yet stand there, too (`in_hand` in `view_3d.gd`), and a building in the hand has walls and a roof. They are pictures only. The World Editor program has no game to take them from, so it shows the signs alone.
 
 ## The battlefield as a map
 
@@ -67,8 +67,8 @@ The switch **Map | Mission** at the top works in the walk view too. "Play it" an
 | Right button held | Look around |
 | Alt and right button held, or Alt and arrows | Go around what is in the middle |
 | Middle button held | Pull the ground along |
-| Home, or "As in battle" at the foot | Look at the ground the way players will, and back |
-| B, or "On foot" at the foot | Stand at what is chosen, else under the mouse. W A S D walk, Q kneels and lies down, E gets up. B, Esc or the wheel backwards lead back up. It goes down into trenches, and walks through walls |
+| Home, or "As in battle" under View | Look at the ground the way players will, and back |
+| B, or "On foot" under View | Stand at what is chosen, else under the mouse. W A S D walk, Q kneels and lies down, E gets up. B, Esc or the wheel backwards lead back up. It goes down into trenches, and walks through walls |
 | N | Measure: each click sets a point, Esc or a right click ends it. The same on the flat map (`measure` in `hand.gd`) |
 | F | Fly to what is chosen |
 | Wheel | Closer, further. With Shift or Ctrl, the brush for hills |

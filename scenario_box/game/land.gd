@@ -14,6 +14,7 @@ const ON_TRENCH := ["sandbags", "gun_nest", "net"]     # laid anew when a trench
 const GRID := 3.6                # mines, walls and guns stand on this grid
 const SMALL := Vector2(10, 9)    # a house below this is one of the small village houses
 const MOST_POINTS := 64
+const SLICE := 40                # milliseconds of building at a time while somebody watches
 const FLOOR := 2.8               # height of one floor, near enough for choosing a building with the mouse
 
 const NEEDS := {
@@ -231,12 +232,21 @@ func change(entries: Dictionary, teams: Dictionary) -> Array:
 	all.sort_custom(func(a, b): return _turn_of(a) < _turn_of(b))
 	var out := []
 	var arena = _arena
+	var since := Time.get_ticks_msec()
 	for x in all:
 		await _lay(x[0], x[1])
 		if not _stands(arena):
 			_close_after(arena)
 			return out
 		out.append(told_of(x[0]))
+		# Many at once, such as a whole street, may not stop the picture.
+		if Time.get_ticks_msec() - since > SLICE:
+			_close()
+			await field.frames(1)
+			if not _stands(arena):
+				return out
+			_open()
+			since = Time.get_ticks_msec()
 	for id in entries:
 		if entries[id] == null:
 			if _built.has(id):
@@ -248,6 +258,24 @@ func change(entries: Dictionary, teams: Dictionary) -> Array:
 	_close()
 	field.game().rebuild_terrain_owed()
 	return out
+
+
+## Which things on the ground aren't what this map says any more, or are missing there.
+func unlike(map: Dictionary) -> Array:
+	var out := _built.keys().filter(func(id): return not _entry_in(map, id) is Dictionary)
+	for layer in LAYERS:
+		if map.get(layer) is Dictionary:
+			for n in map[layer]:
+				var id: String = layer + "." + str(n)
+				var entry: Variant = map[layer][n]
+				if entry is Dictionary and (not _built.has(id) or _built[id].entry != entry):
+					out.append(id)
+	return out
+
+
+func _entry_in(map: Dictionary, id: String) -> Variant:
+	var layer: Variant = map.get(id.get_slice(".", 0))
+	return layer.get(id.substr(id.find(".") + 1)) if layer is Dictionary else null
 
 
 func told_of(id: String) -> Dictionary:
@@ -356,12 +384,12 @@ func _still_there(id: String) -> bool:
 	if id.begins_with("props."):
 		return props.is_whole(b)
 	if id.begins_with("works."):
-		return DUG.has(b.entry.kind) and b.strokes.all(func(s): return _trench().strokes.has(s))
+		return DUG.has(b.entry.get("kind")) and b.strokes.all(func(s): return _trench().strokes.has(s))
 	return true
 
 
 func _hangs_on(id: String, entries: Dictionary) -> bool:
-	if not id.begins_with("works.") or not str(_built[id].entry.kind) in ON_TRENCH:
+	if not id.begins_with("works.") or not str(_built[id].entry.get("kind")) in ON_TRENCH:
 		return false
 	var here: Rect2 = map_data.bounds_of("works", _built[id].entry).grow(8.0)
 	for other in entries:
@@ -412,6 +440,8 @@ func _wrong(layer: String, entry: Dictionary) -> String:
 	if not kinds.is_empty() and not entry.get("kind") in kinds:
 		return "This version of The Scenario Box doesn't know this kind of thing."
 	var points: PackedVector2Array = map_data.points_of(layer, entry)
+	if entry.has("at") and not map_data.is_point(entry.at):
+		return "It has no place on the map, or too few or too many points."
 	if points.size() < (2 if map_data.shape_of(layer, entry) == "line" else 1) or points.size() > MOST_POINTS:
 		return "It has no place on the map, or too few or too many points."
 	var half: float = field.game().arena.half

@@ -1252,7 +1252,7 @@ func _walk() -> void:
 	await t._wait(0.3)
 	await _until(func() -> bool: return w._play.get_global_rect().end.x <= 1280.0, 3.0)          # the name gives way a picture later
 	ok("in a small window, every button is still inside: %s" % w._play.get_global_rect(), w._play.get_global_rect().end.x <= 1280.0 and w._play.get_global_rect().end.x > 1200.0)
-	ok("the coordinates give way there, not the switches", not w._where.visible and w._on_foot.visible and w._panels.get_global_rect().end.x < w._right.get_global_rect().position.x)
+	ok("and every switch at the foot, too", w._views_open.visible and w._above_switch.visible and w._panels.get_global_rect().end.x < w._right.get_global_rect().position.x)
 	window.size = was[0]
 	window.content_scale_mode = was[1]
 	await t._wait(0.3)

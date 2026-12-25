@@ -5137,7 +5137,8 @@ func _at_random(seconds := 60.0) -> void:
 	await escape(3)
 	edits.finish()
 	var before := JSON.stringify(edits.scenario, "", true)
-	var had: int = edits._done.size()
+	edits._done.clear()             # or Ctrl+Z on the way would take back what was there before
+	var had := 0
 	var last := []
 	var until := Time.get_ticks_msec() + seconds * 1000.0
 	while Time.get_ticks_msec() < until and t.catcher.errors.is_empty():

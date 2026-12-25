@@ -449,7 +449,7 @@ func _changed(ids: Array) -> void:
 		return
 	if ids.any(func(id): return str(id) == "map" or str(id).begins_with("map.")):
 		# The file was changed outside, and nobody can tell what in it.
-		ids = ids + land.unlike(edits.scenario.map if edits.scenario.get("map") is Dictionary else {})
+		ids = ids + land.unlike(edits.scenario.map if edits.scenario.get("map") is Dictionary else {}) + ["country.hills"]
 	for id in ids:
 		if _moves_hills(id) and edits.is_under_way() and not id.begins_with("country.hills"):
 			_hills_later = true

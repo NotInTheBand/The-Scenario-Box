@@ -55,13 +55,13 @@ func run(part := "") -> void:
 	await _names_apart()
 	await _houses_of_the_map()
 	await _many_houses()
-	await _trees_and_things()
-	await _pulled_larger()
 	await _sight()
 	await _what_lies_below()
 	await _measuring()
 	await _as_it_was()
 	await _small_map()
+	await _trees_and_things()
+	await _pulled_larger()
 	if part == "":
 		await _second_half()
 
@@ -946,6 +946,22 @@ func _hills() -> void:
 	ok("a hollow cuts into it", edits.entry(cut).kind == "hollow")
 	w.hills.finish()
 	await t.shot("14-hollow")
+	var little: Control = w._little_map(edits.scenario, false)
+	little.position = Vector2(400, 300)
+	little.size = Vector2(300, 200)
+	little.show_at(free, 0.6)
+	w.view.add_child(little)
+	ok("a small map has the hills, too", await _until(func() -> bool: return little.map != null and little.map.hills != null and little.map.hills.relief != null))
+	await t._wait(0.1)
+	await t.shot("14-little")
+	little.free()
+	w.view.on_ground = true
+	w.view.picture_land = {"hills": w.view._hills_now()}
+	w.view.refresh()
+	await t._wait(0.1)
+	await t.shot("14-on-the-field")
+	w.view.on_ground = false
+	w.view.refresh()
 	await escape(1)
 	desk.choose([hill])
 	await t._wait(0.1)
@@ -1403,7 +1419,7 @@ func _walk() -> void:
 	await t._wait(0.3)
 	await _until(func() -> bool: return w._play.get_global_rect().end.x <= 1280.0, 3.0)          # the name gives way a picture later
 	ok("in a small window, every button is still inside: %s" % w._play.get_global_rect(), w._play.get_global_rect().end.x <= 1280.0 and w._play.get_global_rect().end.x > 1200.0)
-	ok("the switches are all there, too", w._on_foot.visible and w._panels.get_global_rect().end.x < w._right.get_global_rect().position.x)
+	ok("and every switch at the foot, too", w._views_open.visible and w._above_switch.visible and w._panels.get_global_rect().end.x < w._right.get_global_rect().position.x)
 	window.size = was[0]
 	window.content_scale_mode = was[1]
 	await t._wait(0.3)

@@ -193,7 +193,7 @@ func _load_parts() -> bool:
 # The land below the sketch of a scenario: what its maker drew, and what the game made if this PC has a copy of the map.
 func _land_below() -> Control:
 	var parts := {}
-	for file in ["little_map", "map_view", "symbols"]:
+	for file in ["little_map", "map_view", "symbols", "hills"]:
 		parts[file] = _part("screens/editor/%s.gd" % file)
 		if parts[file] == null:
 			return null              # the sketch does without
@@ -202,6 +202,7 @@ func _land_below() -> Control:
 	made.look = screens.look
 	made.map_data = editor.map_data()
 	made.view_script = parts.map_view
+	made.hills_script = parts.hills
 	made.symbols = parts.symbols.new()
 	made.symbols.map_data = made.map_data
 	made.find = atlas.find

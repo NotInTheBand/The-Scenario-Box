@@ -911,7 +911,7 @@ func _changed(ids: Array) -> void:
 	_unkept = true
 	if ids.is_empty() or ids.any(func(id: Variant) -> bool: return not str(id).get_slice(".", 0) in ["works", "buildings", "changes", "props", "craters", "country"]):
 		_mission_errors = -1
-	if ids.is_empty() or ids.any(func(id: Variant) -> bool: return str(id).get_slice(".", 0) in ["buildings", "changes", "country"]):
+	if ids.is_empty() or ids.any(func(id: Variant) -> bool: return str(id).get_slice(".", 0) in ["buildings", "changes", "props", "country"]):
 		eyes.forget()
 	_wait_check = CHECK_AFTER
 	_tests_late = true
@@ -2927,7 +2927,7 @@ func show_before(on: bool) -> void:
 	if not on or not find_survey.is_valid() or not view.visible:
 		return
 	var of: Dictionary = _table(desk.edits.scenario.get("map")).duplicate()
-	for drawn in ["country", "buildings", "works", "changes"]:
+	for drawn in ["country", "buildings", "works", "changes", "props", "craters"]:
 		of.erase(drawn)
 	if find_survey.call(of).is_empty():
 		toast(_say("before.none"))
@@ -3586,6 +3586,7 @@ func _little_map(of: Dictionary, with_groups: bool) -> Control:
 	made.symbols = symbols
 	made.map_data = desk.map_data
 	made.view_script = scripts.map_view
+	made.hills_script = scripts.hills
 	made.scenario = of if files.wrong_shape(of) == "" else {}          # nothing that would stop the window
 	made.find = find_survey
 	made.with_groups = with_groups
@@ -3924,10 +3925,10 @@ func _show_field() -> void:
 		hand.stop()
 	hand.view = field_view if on else view
 	field_view.visible = on
-	_views_open.visible = is_in_3d()
-	if not is_in_3d():
-		_close_views()
 	view.marked = desk.layer if desk.work == "map" and desk.is_land(desk.layer) else ""
+	_views_open.visible = on
+	if not on:
+		_close_views()
 	_fit_foot()
 	_again.visible = _again.visible and mode == "walking"
 	_place_overview()

@@ -39,7 +39,7 @@ func want(map: Dictionary, survey: Dictionary, also := {}) -> void:
 			_take({})
 		return
 	var land: Dictionary = map_data.land(map, survey)
-	var parts := {"buildings": map.get("buildings"), "works": map.get("works"), "craters": map.get("craters")}
+	var parts := {"buildings": map.get("buildings"), "works": map.get("works"), "craters": map.get("craters"), "changes": map.get("changes")}
 	var key := hash([hills, also, land.roads, land.rivers, land.lakes, land.towns, land.starts, parts, survey.get("code"), survey.get("houses", []).size()])
 	if key == _asked:
 		return
@@ -70,16 +70,26 @@ func finish() -> void:
 		_go_on()
 
 
+func is_busy() -> bool:
+	return _job >= 0
+
+
 func height(p: Vector2) -> float:
 	return relief.at(p) if relief != null else 0.0
 
 
-func draw(on: CanvasItem, put: Transform2D, strength := 1.0) -> void:
+## With `only_lines` over the battlefield itself, where straight from above nobody can tell how high something is.
+func draw(on: CanvasItem, put: Transform2D, strength := 1.0, only_lines := false) -> void:
 	if relief == null or texture == null:
 		return
 	var s := put.get_scale().x
-	on.draw_texture_rect(texture, put * area, false, Color(1, 1, 1, strength))
+	if not only_lines:
+		on.draw_texture_rect(texture, put * area, false, Color(1, 1, 1, strength))
 	on.draw_set_transform_matrix(put)
+	if only_lines and s > 0.16:
+		for lines: PackedVector2Array in [strong, thin if s > 0.35 else PackedVector2Array()]:
+			if not lines.is_empty():
+				on.draw_multiline(lines, Color(1, 1, 1, 0.5), 3.0 / s)
 	if s > 0.35 and not thin.is_empty():
 		on.draw_multiline(thin, Color(DARK, 0.34 * strength), 1.0 / s)
 	if s > 0.16 and not strong.is_empty():

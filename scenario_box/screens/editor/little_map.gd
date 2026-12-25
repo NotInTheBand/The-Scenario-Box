@@ -15,6 +15,7 @@ var look: RefCounted
 var symbols: RefCounted
 var map_data: RefCounted
 var view_script: GDScript
+var hills_script: GDScript       # hills.gd. Without it hills are left out
 var scenario := {}
 ## Gives the copy of a map, or {}. Not set without copies.
 var find := Callable()
@@ -43,9 +44,14 @@ func _process(_seconds: float) -> void:
 	if _busy_in == Engine.get_process_frames() or not is_in_sight():
 		return
 	_busy_in = Engine.get_process_frames()
-	set_process(false)
-	_make()
-	made.emit()
+	if map == null:
+		_make()
+		made.emit()
+	elif map.hills != null:
+		map.hills.tick()             # they are worked out beside the window
+		if not map.hills.is_busy():
+			map.refresh_hills()
+	set_process(map != null and map.hills != null and map.hills.is_busy())
 
 
 ## Does the player see any of it? The list it is in may be scrolled away from it.
@@ -78,6 +84,7 @@ func _make() -> void:
 		if n == "starts" and not with_works:
 			continue                 # it would tell from where the enemy comes
 		_add("country." + n, land[n])
+	_add("props", of.get("props"))
 	_add("buildings", of.get("buildings"))
 	if with_works:
 		_add("works", of.get("works"))
@@ -85,7 +92,11 @@ func _make() -> void:
 		return                       # no map yet, or one that this PC never saw
 	map = view_script.new()
 	map.look = look
-	map.symbols = symbols
+	# Symbols of its own, because fords are drawn by the rivers of this map, not by those of the open one.
+	map.symbols = symbols.get_script().new()
+	for known in ["map_data", "sides", "game_look", "own_house"]:
+		map.symbols.set(known, symbols.get(known))
+	map.symbols.waters = map_data.waters(of, survey)
 	map.map_data = map_data
 	map.plain = true
 	map.both = true
@@ -95,8 +106,18 @@ func _make() -> void:
 	map.things = func() -> Array: return _things
 	map.draw_over = _draw_groups
 	map.mouse_filter = MOUSE_FILTER_IGNORE
+	if hills_script != null and not land.get("hills", {}).is_empty():
+		map.hills = hills_script.new()
+		map.hills.map_data = map_data
+		map.hills.want(of, survey)
 	add_child(map)
 	_look()
+
+
+# A task that is still at work writes into what it was given, so it is waited for.
+func _exit_tree() -> void:
+	if map != null and map.hills != null:
+		map.hills.finish()
 
 
 func _look() -> void:

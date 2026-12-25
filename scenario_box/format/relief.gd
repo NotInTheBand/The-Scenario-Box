@@ -274,7 +274,9 @@ func _plain(land: Dictionary, survey: Dictionary, half: float, own: Dictionary) 
 				gone.get_or_add(Vector2i((p / GONE).floor()), []).append(p)
 	for list in [survey.get("houses"), survey.get("grounds"), own.buildings.values() if own.get("buildings") is Dictionary else null]:
 		for h in list if list is Array else []:
-			if h is Dictionary and str(h.get("kind")) != "quarter":
+			if h is Dictionary:
+				if is_same(list, survey.get("grounds")) and h.get("kind") == "quarter":
+					continue        # it holds whole blocks, and those are among the houses
 				var size := _points([h.get("size")])
 				if _is_number(h.get("sections")):
 					size = PackedVector2Array([Vector2(clampf(h.sections, 1.0, 8.0) * 15.0, 12.0)])

@@ -45,8 +45,6 @@ var work := "map"
 ## Called with the sheet above the things, for the arrows that show what triggers do.
 var draw_arrows: Callable
 
-## hills.gd, or null where hills are only drawn as signs.
-var hills: RefCounted
 ## The map shows the real battlefield, so it draws no land of its own. Only what is chosen, the edges of what `marked` names, and
 ## what isn't there yet. With `live` the battlefield itself lies behind the map, or else `picture` is drawn, a square of the whole map.
 var on_ground := false
@@ -55,7 +53,15 @@ var picture: Texture2D
 var houses := Callable()        # the houses of the map that are still there. Without it, all of the survey
 var left_out := {}               # layers that aren't to be seen
 var picture_land := {}           # the drawn land that the picture shows, as "country" in a survey. {} if nobody knows
-var marked := ""
+var marked := "":
+	set(layer):
+		if layer != marked and _high != null:
+			_land.queue_redraw()
+			_high.queue_redraw()
+		marked = layer
+
+## hills.gd, or null where hills are only drawn as signs.
+var hills: RefCounted
 
 var zoom := 0.6
 var centre := Vector2.ZERO
@@ -346,8 +352,8 @@ func _draw_picture(area: Rect2, to: Transform2D) -> void:
 	var all: Array = things.call() if things.is_valid() else []
 	var new_: Array = []
 	for thing in all:
-		if not thing[1] in LAND:
-			continue
+		if not thing[1] in LAND or thing[1] == "country.hills":
+			continue                 # hills have a sheet of their own, over this one
 		var there: Variant = picture_land.get(str(thing[1]).trim_prefix("country."), {})
 		var before: Variant = there.get(str(thing[0]).get_slice(".", 2)) if there is Dictionary else null
 		if before is Dictionary and _is_same(thing[0], before, thing[2]):
@@ -356,7 +362,7 @@ func _draw_picture(area: Rect2, to: Transform2D) -> void:
 			new_.append(thing)
 	for layer in picture_land:
 		for n in picture_land[layer] if picture_land[layer] is Dictionary else {}:
-			if not left_out.has("country." + layer) and not known.has("country.%s.%s" % [layer, n]) and "country." + layer in LAND:
+			if not left_out.has("country." + layer) and not known.has("country.%s.%s" % [layer, n]) and "country." + layer in LAND and layer != "hills":
 				_cover("country." + layer, picture_land[layer][n], to)
 	_draw_new_land(new_, to, true)
 
@@ -455,8 +461,21 @@ func _draw_things(mission: bool) -> void:
 
 
 func _draw_hills() -> void:
+	# The battlefield itself has them, and so has its picture, as long as they are the same as then.
+	if on_ground and (live or picture_land.get("hills", {}) == _hills_now()):
+		if hills != null and marked == "country.hills":
+			hills.draw(_high, put(), 1.0, true)
+		return
 	if hills != null:
 		hills.draw(_high, put(), 0.6 if work == "mission" and not both else 1.0)
+
+
+func _hills_now() -> Dictionary:
+	var out := {}
+	for thing in things.call() if things.is_valid() else []:
+		if thing[1] == "country.hills":
+			out[str(thing[0]).get_slice(".", 2)] = thing[2]
+	return out
 
 
 # How strong the one half of the work is drawn, while the maker is at this or the other one.

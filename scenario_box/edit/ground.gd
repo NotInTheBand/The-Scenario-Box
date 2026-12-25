@@ -27,6 +27,7 @@ func setup(the_map_data: RefCounted, scenario: Dictionary, survey: Dictionary, w
 	words = words_of
 	houses = []
 	things = []
+	screens = []
 	var map: Dictionary = scenario.get("map") if scenario.get("map") is Dictionary else {}
 	land = map_data.land(map, survey)
 	relief = map_data.relief_of(map, survey)

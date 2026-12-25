@@ -29,9 +29,15 @@ func _init() -> void:
 		survey.country.woods["w%d" % i] = {"outline": _blob(randf_range(12, 60))}
 	for i in 6:
 		survey.country.plateaus["p%d" % i] = {"outline": _blob(randf_range(40, 120)), "level": 1 + i % 2}
-	ground.setup(data, {}, survey)
+	var props := {}
+	for i in 60:
+		var p := Vector2(randf_range(-600, 600), randf_range(-600, 600))
+		var q := p + Vector2.from_angle(randf_range(0.0, TAU)) * randf_range(10, 60)
+		props["wall%d" % i] = {"kind": "stone_wall", "points": [[p.x, p.y], [q.x, q.y]], "tall": 2.2}
+		props["truck%d" % i] = {"kind": "truck", "at": [q.x + 15.0, q.y], "facing": i * 6}
+	ground.setup(data, {"map": {"props": props}}, survey)
 	sight.setup(ground)
-	_check("the made-up land has houses, woods and high ground", ground.houses.size() == 220 and sight._raised.woods.size() == 200 and sight._raised.plateaus.size() == 6)
+	_check("the made-up land has houses, walls, woods and high ground", ground.houses.size() == 220 and ground.screens.size() == 180 and sight._raised.woods.size() == 200 and sight._raised.plateaus.size() == 6)
 	var others := 0
 	var looked := 0
 	var ended := 0

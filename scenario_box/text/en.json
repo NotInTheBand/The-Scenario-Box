@@ -398,6 +398,7 @@
   "map.sight.chosen": "Chosen, or the mouse",
   "map.sight.seen": "{far} m, in sight",
   "map.sight.house": "{far} m, hidden by a house",
+  "map.sight.wall": "{far} m, hidden by a wall or a truck",
   "map.sight.wood": "{far} m, hidden by a wood",
   "map.sight.hill": "{far} m, hidden by a hill",
   "map.sight.high": "{far} m, hidden by high ground",

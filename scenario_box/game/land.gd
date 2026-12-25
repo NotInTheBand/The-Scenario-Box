@@ -56,6 +56,8 @@ const VALUES := {
 var field                        # field.gd: the way to the game
 var map_data                     # format/map_data.gd
 
+var surface                      # surface.gd for the walk view, or null: roads and woods that change while they are drawn
+
 var _teams := {}                 # side -> team
 var _arena                       # the ground that `_built` belongs to
 var _built := {}                 # id -> {entry, state, why} and what came of it, see the _lay_... functions
@@ -692,7 +694,7 @@ func _raise(b: Dictionary, entry: Dictionary) -> void:
 	b.slots = arena.upper_slots.slice(slots)
 	b.nodes = _new_in(arena, before)
 	b.keep = r
-	arena._recull_planting_within(r.grow(1.0))
+	_plants_anew(arena, r.grow(1.0))
 	b.lift = _take_building
 	_bring_down(b.index, int(entry.get("damage", 0)), seed_)
 	b.boxes[1] = arena.boxes.size()          # with the rubble
@@ -763,8 +765,14 @@ func _take_building(b: Dictionary) -> bool:
 	for n in b.nodes:
 		if is_instance_valid(n):
 			n.queue_free()
-	arena._recull_planting_within(b.keep.grow(1.0))
+	_plants_anew(arena, b.keep.grow(1.0))
 	return true
+
+
+func _plants_anew(arena, r: Rect2) -> void:
+	arena._recull_planting_within(r)
+	if surface != null:
+		surface.again(r)
 
 
 # 0 north, 1 south, 2 west, 3 east.
@@ -1019,6 +1027,8 @@ func _find_plants(arena) -> void:
 			for id in growth._far_ids:
 				if growth._nodes.get(id) is Array:
 					_plants.append({"all": growth._nodes[id], "of": growth, "far": "_far", "limits": SIMPLE_PLANTS})
+	if surface != null:
+		_plants.append({"all": surface.planted, "of": arena, "far": "", "limits": SIMPLE_PLANTS})
 	var water = arena.get("water")
 	if is_instance_valid(water):
 		for x in [["_level_nodes", "_far_plants", SIMPLE_PLANTS], ["_stone_nodes", "_far_stones", SIMPLE_STONES]]:

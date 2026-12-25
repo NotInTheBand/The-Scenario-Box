@@ -663,7 +663,7 @@ func _bridge(one: Dictionary, ids: Array) -> String:
 		if not p is Vector2:
 			return p
 		line.append(p)
-	line = desk.over_water(line)
+	line = desk.over_water(line, true)
 	if line.size() != 2:
 		return "There is no water at this spot."
 	var entry := {"kind": one.build, "points": Array(line).map(func(p: Vector2) -> Array: return map_data.to_data(p))}

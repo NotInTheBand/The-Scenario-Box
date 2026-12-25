@@ -808,7 +808,9 @@ func crosses() -> bool:
 
 
 ## A line over water as a bridge needs it, from dry ground to dry ground. From one point in the water, the shortest way across.
-func over_water(line: PackedVector2Array) -> PackedVector2Array:
+## `anew`: water may have been drawn in the step that is still under way.
+func over_water(line: PackedVector2Array, anew := false) -> PackedVector2Array:
+	_ground_known = _ground_known and not anew
 	_know_ground()
 	return street.check.across(line)
 

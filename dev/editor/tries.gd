@@ -51,6 +51,7 @@ func run(part := "") -> void:
 	await _houses_of_the_map()
 	await _many_houses()
 	await _sight()
+	await _what_lies_below()
 	if part == "":
 		await _second_half()
 
@@ -591,6 +592,36 @@ func _sight() -> void:
 		desk.edits.undo()
 	await t.key(KEY_L)
 	ok("and L switches it off", not w.eyes.on)
+
+
+## Things that lie on top of each other, by name and with Alt.
+func _what_lies_below() -> void:
+	desk.edits.remove(desk.ids("groups") + desk.ids("places"))
+	w.set_work("mission")
+	w.view.fit(Rect2(-250, -190, 500, 380), 0.0)
+	var large: String = w.mission.add("places", {"at": [0, 120], "radius": 90}, "large")
+	var small: String = w.mission.add("places", {"at": [10, 120], "radius": 40}, "small")
+	var group: String = w.mission.add("groups", {"side": "west", "units": ["rifles"], "at": [10, 120]}, "on_top")
+	await t.click(on(10, 120))
+	ok("the topmost comes first", desk.chosen == [group])
+	var alt := func() -> void:
+		await t.press(on(10, 120), true, MOUSE_BUTTON_LEFT, false, false, true)
+		await t.press(on(10, 120), false, MOUSE_BUTTON_LEFT, false, false, true)
+	var seen := []
+	for i in 3:
+		await alt.call()
+		seen.append(desk.chosen[0] if desk.chosen.size() == 1 else "")
+	ok("Alt goes down one by one, the smaller area first, and round again", seen == [small, large, group])
+	await t.click(on(10, 120), MOUSE_BUTTON_RIGHT)
+	await t.shot("menu-here")
+	ok("the menu names the others", t.button(desk.title_of(small)) != null and t.button(desk.title_of(large)) != null)
+	await t.push(desk.title_of(large))
+	ok("and takes one of them in hand", desk.chosen == [large] and w._menu == null)
+	w.set_work("map")
+	var road: Array = desk.ids("country.roads").filter(func(id: String) -> bool: return desk.is_land(desk.layer_of(id)))
+	ok("on the map side the land counts, too, and nothing of the mission", desk.things_here(desk.map_data.middle_of("country.roads", desk.entry(road[0])), 5.0).any(func(id: String) -> bool: return desk.is_land(desk.layer_of(id))) and not desk.things_here(Vector2(10, 120), 5.0).has(group))
+	for i in 3:
+		desk.edits.undo()
 
 
 ## A picture of the battlefield from above, made up here, and what was drawn since.

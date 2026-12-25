@@ -133,6 +133,7 @@ func _press(event: InputEventMouseButton) -> void:
 		doing = "between"
 		return
 	var id := thing_under(event.position)
+	_above = desk.chosen[0] if event.alt_pressed and desk.chosen.size() == 1 else ""
 	if id == "":
 		doing = "band"
 		_band_before = desk.chosen.duplicate() if event.shift_pressed or event.ctrl_pressed else []
@@ -306,10 +307,22 @@ func _motion(event: InputEventMouseMotion, by: Vector2) -> void:
 
 var _free_hand := false
 ## The house of the map under the button. While other things are in hand, only a click takes it, and a pull is a frame.
+var _above := ""                 # chosen when Alt was pressed with the mouse
 var _house := ""
 
 
 func _release(event: InputEventMouseButton) -> void:
+	# Alt while pulling is for moving without snapping. Without a pull it is a click, which goes on to what lies below.
+	if _above != "" and doing in ["press", "band"] and _from.distance_to(event.position) <= HAND_HELD:
+		var here: Array = desk.things_here(_from_map, NEAR / view.zoom)
+		if here.size() > 1 and _above in here:
+			desk.choose([here[(here.find(_above) + 1) % here.size()]])
+			_above = ""
+			_house = ""
+			doing = ""
+			_let_go()
+			return
+	_above = ""
 	match doing:
 		"band":
 			var area := Rect2(_from_map, Vector2.ZERO).expand(view.to_map(event.position))

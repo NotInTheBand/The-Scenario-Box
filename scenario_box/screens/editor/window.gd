@@ -187,6 +187,7 @@ var _strip_box: Control
 var _side_box: Control
 var _left: Control
 var _right: Control
+const MOST_HERE := 6              # names of what else lies at a spot, in the menu
 const LEAST_HINT := 200.0
 const LITTLE := Vector2(92, 56)      # the small maps on the first page
 ## Gives the copy of a map on this PC, or {}: `find` in format/atlas.gd. Not set where there are none.
@@ -2876,8 +2877,8 @@ func _open_menu(at: Vector2, p: Vector2) -> void:
 	_menu = parts.sheet("all")
 	var all: VBoxContainer = look.column(0)
 	_menu.add_child(parts.padded(all, 4, 4))
-	var add := func(key: String, keys: String, press: Callable, on := true) -> void:
-		var b: Button = parts.button(_say(key), func() -> void:
+	var add := func(key: String, keys: String, press: Callable, on := true, name := "") -> void:
+		var b: Button = parts.button(_say(key) if name == "" else name, func() -> void:
 			_close_menu()
 			press.call())
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -2887,6 +2888,7 @@ func _open_menu(at: Vector2, p: Vector2) -> void:
 		var hint: Label = look.label(keys, 12, look.FAINT)
 		hint.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
 		hint.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+		hint.grow_vertical = Control.GROW_DIRECTION_BOTH
 		hint.offset_right = -12
 		b.add_child(hint)
 		all.add_child(b)
@@ -2917,6 +2919,12 @@ func _open_menu(at: Vector2, p: Vector2) -> void:
 		add.call("menu.paste", "Ctrl+V", paste)
 	if not any:
 		add.call("menu.all", "Ctrl+A", desk.choose_all)
+	var here: Array = desk.things_here(p, 9.0 / hand.view.zoom).filter(func(id: String) -> bool: return not id in desk.chosen)
+	if not here.is_empty():
+		var over: Label = look.heading(_say("menu.here"))
+		all.add_child(parts.padded(over, 12, 8, 2))
+		for id in here.slice(0, MOST_HERE):
+			add.call("", _say("key.alt_click") if id == here[0] else "", desk.choose.bind([id]), true, desk.title_of(id))
 	hand.view.add_child(_menu)
 	_menu.reset_size()
 	_menu.position = at.min(view.size - _menu.size - Vector2(8, 8)).max(Vector2.ZERO)

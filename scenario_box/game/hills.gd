@@ -304,7 +304,7 @@ func _piece(where: Node3D, relief, middle: Vector2, x0: int, k0: int, paint: Mat
 
 
 ## Other hills on a map that already stands, for the walk view. `relief` is null if there are none any more.
-## What the game put on the map stays where it is, so trees may end up inside of a new hill until the map is built again.
+## What the game put on the map stays where it is. Only trees go along, and `surface.gd` sees to that.
 ## False if it can't be done, and `why` says so.
 func remake(arena, relief) -> bool:
 	var kind = theirs.call("world/terraces.gd")

@@ -474,10 +474,15 @@ func _build() -> void:
 	var began := Time.get_ticks_msec()
 	if _hills_wait:
 		_hills_wait = false
+		var plants = land.get("surface")
+		if plants != null:
+			plants.before_hills()
 		var wrong: String = await _maps.shape(edits.scenario.map, _survey)
 		if run != _run:
 			_building = false
 			return
+		if plants != null:
+			plants.after_hills()
 		if wrong != "":
 			_problem(wrong)
 	var todo := {}

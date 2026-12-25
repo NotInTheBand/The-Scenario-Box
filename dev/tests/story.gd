@@ -2312,7 +2312,7 @@ func random_event(dice: RandomNumberGenerator) -> Dictionary:
 	if dice.randi() % 6 == 0: e["off"] = true
 	for i in 1 + dice.randi() % 3:
 		e.do.append(pick.call([{"card": "x"}, {"set": "alarm", "to": dice.randi() % 2 == 0}, {"add": "r", "by": 1}, {"add": "n", "by": dice.randi() % 5 - 2}, {"event": "e%d" % (dice.randi() % 14), "on": dice.randi() % 3 > 0},
-			{"stage": pick.call(["first", "second"])}, {"collapse": pick.call(["hill", "farm"])}, {"wait": "0:%02d" % (dice.randi() % 4)}, {"order": pick.call(["us", "them", "late"]), "do": "hold", "place": "hill"}, {"send": "late"}, {"send": pick.call(["late", "them", "more"]), "anew": true, "at": "farm"}, {"cancel": "e%d" % (dice.randi() % 14)},
+			{"stage": pick.call(["first", "second"])}, {"collapse": pick.call(["hill", "farm"])}, {"put": pick.call(["us", "them", "late"]), "at": "farm"}, {"lay_mines": "farm", "side": "east"}, {"resume": "us"}, {"wait": "0:%02d" % (dice.randi() % 4)}, {"order": pick.call(["us", "them", "late"]), "do": "hold", "place": "hill"}, {"send": "late"}, {"send": pick.call(["late", "them", "more"]), "anew": true, "at": "farm"}, {"cancel": "e%d" % (dice.randi() % 14)},
 			{"if": {"value": "n", "at_most": 9}, "then": [{"pick": ["us", "them", "late", "more"], "only": pick.call(["there", "waiting", "away"]), "as": "g"}, {"pick_place": ["hill", "farm"], "as": "p"}, pick.call([{"order": "$g", "do": "move", "place": "$p"}, {"send": "$g", "at": "$p", "anew": true}]), {"wait_until": {"any": [{"gone": "$g"}, {"is": "=men_lost(g) > 4"}]}, "give_up": "0:06"}, {"add": "r", "by": 1}]},
 			{"start": pick.call(["g1", "g3"])}, {"finish": "g3"}, {"talk": pick.call(["t1", "t2"])}, {"wait_until": random_condition(dice), "give_up": "0:05"}, {"use": "own", "who": pick.call(["us", "them"])},
 			{"countdown": pick.call(["left", "n"]), "for": "0:%02d" % (dice.randi() % 6)}, {"countdown": "left", "on": dice.randi() % 2 == 0}, pick.call([{"show": "left", "text": "{n} {alarm}", "like": "time"}, {"show": "n", "text": "{left:time}", "of": 6}]), {"hide": pick.call(["left", "n"])},
@@ -3211,3 +3211,64 @@ func test_buildings_in_a_dry_run() -> void:
 	check(said.contains("TITLE  depot") and said.contains("TITLE  far") and not said.contains("TITLE  yard"), "only what lies in it: " + said)
 	var wrong: Array = dry.mistakes({"scenario": "x", "then": [{"at": "0:10", "ruin": "nowhere"}]}, {"x": s}, s.get("people", {}))
 	check("".join(wrong).contains("no place called"), "a place that isn't there: %s" % [wrong])
+
+
+# --- What other editors have, too: setting a group down somewhere at once, and laying mines
+
+func test_setting_down_at_once() -> void:
+	var p := play({"events": {
+		"go": ev({"after": "0:01"}, [{"order": "us", "do": "move", "place": "hill"}]),
+		"there": ev({"arrived": "us"}, [{"card": "there"}], {"repeat": {"rest": "0:01"}}),
+		"put": ev({"after": "0:05"}, [{"put": "us", "at": "farm", "facing": 450}, {"put": "us", "at": [7, 8]}, {"put": "late", "at": "farm"}]),
+		"back": ev({"after": "0:15"}, [{"resume": "us"}])}}, {}, true)
+	p.run(4)
+	check(p.ran("there") > 0, "they arrived")
+	p.run(3)
+	var ran: int = p.ran("there")
+	same(p.orders("put").map(func(m): return [m.group, m.get("place", m.get("at")), m.get("facing")]), [["us", "farm", 90.0], ["us", [7, 8], null]], "a place or a point, and only who is on the field")
+	check(p.e.what_happened().any(func(x): return x.event == "put" and x.text.contains("on the field")), "the maker reads why the other did nothing")
+	p.run(5)
+	same(p.ran("there"), ran, "where they had arrived they aren't any more")
+	p.run(5)
+	same(p.orders("order").map(func(m): return [m["do"], m.get("place")]), [["move", "hill"], ["move", "hill"]], "and `resume` leads back to what they did")
+	# An order right behind it counts, although the answer to `put` comes later.
+	p = play({"events": {"e": ev({"after": "0:01"}, [{"put": "us", "at": "farm"}, {"order": "us", "do": "hold", "place": "hill"}]), "there": ev({"arrived": "us"}, [])}}, {}, true)
+	p.answer_orders = false
+	p.run(2)
+	var put: Dictionary = p.orders("put")[0]
+	var order: Dictionary = p.orders("order")[0]
+	p.e.hear({"m": "done", "id": order.id})
+	p.e.hear({"m": "done", "id": put.id})
+	p.run(1)
+	same(p.ran("there"), 1, "the newer order was carried out")
+	# Without room they stay where they are and go on with what they did.
+	p = play({"events": {"a": ev({"after": "0:01"}, [{"order": "us", "do": "move", "place": "hill"}]), "b": ev({"after": "0:02"}, [{"put": "us", "at": "farm"}]), "there": ev({"arrived": "us"}, [])}}, {}, true)
+	p.answer_orders = false
+	p.run(3)
+	p.e.hear({"m": "failed", "id": p.orders("put")[0].id, "why": "no_room"})
+	p.e.hear({"m": "done", "id": p.orders("order")[0].id})
+	p.run(1)
+	same(p.ran("there"), 1, "no room: the old order goes on")
+
+
+func test_laying_mines() -> void:
+	var p := play({"events": {"e": ev({"after": "0:01"}, [{"lay_mines": "hill", "side": "east"}, {"lay_mines": [7, 8], "side": "west", "count": 500}])}}).run(2)
+	same(p.orders("lay_mines").map(func(m): return [m.get("place", m.get("at")), m.side, m.count]), [["hill", "east", 12], [[7, 8], "west", 60]], "whose, where, and never too many")
+	for wrong in [[{"lay_mines": "hill"}, "side"], [{"lay_mines": "hill", "side": "north"}, "north"], [{"lay_mines": "hil", "side": "east"}, "hil"], [{"lay_mines": "hill", "side": "east", "count": 61}, "60"], [{"put": "us"}, "at"], [{"put": "us", "at": "hil"}, "hil"], [{"put": "uss", "at": "hill"}, "uss"], [{"put": "us", "at": "hill", "facing": "north"}, "facing"]]:
+		var o := opened(LOOKOUT)
+		var s: Dictionary = o[0].scenarios.lookout
+		var named: String = JSON.stringify(wrong[0]).replace("\"hill\"", JSON.stringify(s.places.keys()[0])).replace("\"us\"", JSON.stringify(s.groups.keys()[0])).replace("\"east\"", JSON.stringify(s.sides.keys()[1]))
+		s.events["x"] = {"when": {"after": "0:01"}, "do": [JSON.parse_string(named)]}
+		o[1].check()
+		check(o[0].found.any(func(f): return f.level == "error" and (f.text + f.where).contains(wrong[1])), "%s: %s" % [wrong[0], o[0].found.map(func(f): return f.text)])
+
+
+func test_both_in_a_dry_run() -> void:
+	var s := base()
+	s.places["depot"] = {"at": [400, 0], "radius": 20}
+	s.events = {"e": {"when": {"after": "0:05"}, "do": [{"order": "us", "do": "move", "place": "hill"}, {"wait": "0:01"}, {"put": "us", "at": "depot"}, {"lay_mines": "depot", "side": "east", "count": 5}]},
+		"in": {"when": {"enters": "depot", "who": "us"}, "do": [{"card": "in"}]}, "no": {"when": {"arrived": "us"}, "do": [{"card": "arrived"}]}}
+	var report: Dictionary = load(HOME + "story/dry_run.gd").new().play(load(HOME + "story/engine.gd").new(), s, {"minutes": 10}, words, func(x): return str(x))
+	var said := "\n".join(report.told.map(func(x): return x.text))
+	check(said.contains("us stands at depot at once") and said.contains("5 mines of east lie at depot"), "both are told: " + said)
+	check(said.contains("TITLE  in") and not said.contains("TITLE  arrived"), "they are there at once, and the walk is over: " + said)

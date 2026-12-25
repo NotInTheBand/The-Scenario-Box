@@ -336,6 +336,15 @@ func test_every_pack_can_be_kept() -> void:
 					_read(made)
 
 
+func test_points_become_places() -> void:
+	var made := {"places": {"farm": {"at": [1, 2], "radius": 30}}}
+	var steps := [{"put": "a", "at": [10.4, 20], "facing": 90}, {"send": "b", "anew": true, "at": "farm"}, {"lay_mines": [30, 40], "side": "east"}, {"if": {"alive": "a"}, "then": [{"put": "a", "at": [10, 20]}]}, {"order": "a", "do": "move", "at": [50, 60], "radius": 20}]
+	for step in steps:
+		keep._name_points(made, step)
+	check(JSON.stringify(steps) == JSON.stringify([{"put": "a", "at": "eye_spot_1", "facing": 90}, {"send": "b", "anew": true, "at": "farm"}, {"lay_mines": "eye_spot_1_2", "side": "east"}, {"if": {"alive": "a"}, "then": [{"put": "a", "at": "eye_spot_1"}]}, {"order": "a", "do": "move", "place": "eye_spot_1_3"}]), "each step names its place where it wants one: %s" % [steps])
+	check(made.places.size() == 4 and made.places.eye_spot_1.at == [10.0, 20.0], "and one spot is one place: %s" % [made.places])
+
+
 func test_units_shrink() -> void:
 	var shrunk: Callable = keep.shrunk
 	same(shrunk.call(["rifles"], 8, 0, words, {}), ["rifles:8"], "all")

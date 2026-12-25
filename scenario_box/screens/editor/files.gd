@@ -48,7 +48,11 @@ func own() -> Array:
 		return []
 	var out := in_folders(Array(DirAccess.get_directories_at(mine)).map(func(n: String) -> String: return mine.path_join(n)))
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.date > b.date)
-	# The missions of a campaign stand together, where the one changed last would, and in the order in which they are played.
+	return by_campaign(out)
+
+
+## The missions of a campaign stand together, where the first of them in the list would, and in the order in which they are played.
+static func by_campaign(out: Array) -> Array:
 	var together := []
 	for one in out:
 		if one.campaign == "":
@@ -96,9 +100,10 @@ func in_folders(folders: Array) -> Array:
 	return out
 
 
-# The first campaign of a pack: {title, all}, with its scenarios in order.
+# The first campaign of a pack: {name, title, all}, with its scenarios in order.
 func _in_campaign(from: RefCounted) -> Dictionary:
-	for c in from.campaigns.values():
+	for called in from.campaigns:
+		var c: Variant = from.campaigns[called]
 		if not c is Dictionary or not c.get("missions") is Dictionary:
 			continue
 		var some := []
@@ -108,8 +113,8 @@ func _in_campaign(from: RefCounted) -> Dictionary:
 				some.append(about.scenario)
 		if some.size() > 1:
 			var title: String = from.words(c.get("title", "")).strip_edges() if c.get("title") is String else ""
-			return {"title": title if title != "" else from.folder.get_file(), "all": some}
-	return {"title": "", "all": []}
+			return {"name": called, "title": title if title != "" else from.folder.get_file(), "all": some}
+	return {"name": "", "title": "", "all": []}
 
 
 ## The missions of a campaign as a player meets them who wins: from the first one along the ways that always hold, then what only
@@ -181,6 +186,63 @@ func copy_of(from: RefCounted) -> void:
 	name = ""
 	_title_before = ""
 	_become_new()
+
+
+## Copies a pack with all of its missions, its campaign, words, people, dry runs, sounds and pictures into a new one of the maker's own.
+## Only what the reader let through goes along. Gives the new folder, or "" with `why`.
+func copy_pack(of: String, title: String) -> String:
+	why = "start.copy_unread"
+	var from: RefCounted = load_part.call("format/reader.gd").new()
+	from.words_list = words_list
+	from.with_pieces = true
+	if not from.open(of):
+		return ""
+	# What can't be read now would be missing in the copy, and nobody would notice before a player does.
+	for part in ["scenarios", "campaigns", "pieces"]:
+		if from.pack.get(part, []) is Array and from.pack.get(part, []).size() != from.get(part).size():
+			return ""
+	var media: Array = from.files.keys().filter(func(path: String) -> bool: return path.get_extension() in ["ogg", "png"])
+	if media.reduce(func(sum: int, path: String) -> int: return sum + from.files[path], 0) > MOST_COPIED:
+		why = "start.copy_too_large"
+		return ""
+	var written := {}
+	for n in from.texts:
+		written["text/%s.json" % n] = from.texts[n]
+	for part in ["scenarios", "campaigns", "pieces"]:
+		for n in from.get(part):
+			written["%s/%s.json" % [part, n]] = from.get(part)[n]
+	for path in from.files:
+		if path.get_base_dir() == "dry" and path.get_extension() == "json":
+			var plan: Variant = from._read(path)
+			if plan == null:
+				return ""
+			written[path] = plan
+	var free := _free_name(title)
+	var mod: Variant = from._read("mod.json") if from.files.has("mod.json") else null
+	var needs: Array = mod.depends.filter(func(x: Variant) -> bool: return from.is_name(x)) if mod is Dictionary and mod.get("depends") is Array else []
+	if not "scenario_box" in needs:
+		needs.push_front("scenario_box")
+	written["mod.json"] = {"id": free, "name": title, "version": "0.1", "depends": needs}
+	# Its page on Nexus Mods, its name and what was new in each version belong to the one it was copied from.
+	var pack: Dictionary = from.pack.duplicate(true)
+	pack.erase("name")
+	pack.erase("changes")
+	if pack.get("pages") is Dictionary and mod is Dictionary:
+		pack.pages.erase(mod.get("id"))
+	written["pack.json"] = pack
+	var called: String = _in_campaign(from).name
+	if called != "":
+		written["campaigns/%s.json" % called]["title"] = title
+	why = "start.copy_failed"
+	var to := mine.path_join(free)
+	if DirAccess.make_dir_recursive_absolute(to.path_join("scenarios")) != OK:
+		return ""
+	if not written.keys().all(func(path: String) -> bool: return _write(to, path, written[path])) \
+			or not media.all(func(path: String) -> bool: return _write_bytes(to, path, from.bytes(path))):
+		_take_down(to)
+		return ""
+	why = ""
+	return to
 
 
 func _scenarios_in(campaign: Dictionary) -> Array:
@@ -382,15 +444,17 @@ func _make_pack(scenario: Dictionary) -> bool:
 	return true
 
 
-# Removes a pack that was begun a moment ago and couldn't be finished. It holds nothing but what `_make_pack` wrote.
-func _take_down(to: String) -> void:
-	if not to.begins_with(mine + "/") or to.simplify_path() != to:
+# Removes a pack that was begun a moment ago and couldn't be finished. It holds nothing but what we wrote.
+func _take_down(to: String, deep := 0) -> void:
+	if not to.begins_with(mine + "/") or to.simplify_path() != to or deep > 8:
 		return
-	for part in ["scenarios", "text", "media", ""]:
-		var at := to.path_join(part) if part != "" else to
-		for n in DirAccess.get_files_at(at) if DirAccess.dir_exists_absolute(at) else PackedStringArray():
-			DirAccess.remove_absolute(at.path_join(n))
-		DirAccess.remove_absolute(at)
+	var at := DirAccess.open(to)
+	for n in at.get_directories() if at != null else PackedStringArray():
+		if not at.is_link(n):
+			_take_down(to.path_join(n), deep + 1)
+	for n in DirAccess.get_files_at(to) if at != null else PackedStringArray():
+		DirAccess.remove_absolute(to.path_join(n))
+	DirAccess.remove_absolute(to)
 
 
 func _copy_media(scenario: Dictionary, people_: Variant, to: String) -> bool:

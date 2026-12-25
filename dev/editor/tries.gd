@@ -2665,6 +2665,12 @@ func _many_by_asking() -> void:
 		edits.undo()
 	ok("each is one step", JSON.stringify(edits.scenario) == before)
 	await t._wait(1.0)
+	got = await ask("change", {"what": "Hills in the west", "do": [{"build": "hills", "in": [[-700, -700], [0, 700]], "amount": "many", "height": 10}]})
+	var hills: Array = edits.ids("country.hills")
+	ok("Claude rolls hills over a part of the map: %d, %s" % [hills.size(), got.text.left(200)], got.ok and hills.size() > 2 and hills.all(func(id: String) -> bool: return edits.entry(id).points.all(func(p: Array) -> bool: return p[0] <= 0.0)))
+	edits.undo()
+	ok("as one step, too", JSON.stringify(edits.scenario) == before)
+	await t._wait(1.0)
 
 
 func _bad_asks() -> void:
@@ -2685,7 +2691,7 @@ func _bad_asks() -> void:
 			{"what": "x", "do": [{"put": "people.a", "as": {"name": {}, "side": 3}}]},
 			{"what": "x", "do": [{"build": 3, "in": [[0, 0], [9, 9]]}]}, {"what": "x", "do": [{"build": "house"}]}, {"what": "x", "do": [{"build": "house", "in": [[0, 0], [0, 0]]}]}, {"what": "x", "do": [{"build": "house", "along": [[0, 0]]}]},
 			{"what": "x", "do": [{"build": "trench", "along": [[0, 0], [9, 9]]}]}, {"what": "x", "do": [{"build": "tree", "in": [[0, 0], [9, 9]], "roads": true}]}, {"what": "x", "do": [{"build": "house", "in": [[0, 0], [90, 90]], "gap": {}}]},
-			{"what": "x", "do": [{"ruin": "everything"}]}, {"what": "x", "do": [{"ruin": [[5000, 5000], [5010, 5010]]}]}, {"what": "x", "do": [{"clear": [[0, 0], [90, 90]], "share": "all"}]}]:
+			{"what": "x", "do": [{"build": "hills", "amount": []}]}, {"what": "x", "do": [{"build": "hills", "in": 4}]}, {"what": "x", "do": [{"build": "hills", "height": "high"}]}, {"what": "x", "do": [{"build": "hills", "on": 1}]}, {"what": "x", "do": [{"ruin": "everything"}]}, {"what": "x", "do": [{"ruin": [[5000, 5000], [5010, 5010]]}]}, {"what": "x", "do": [{"clear": [[0, 0], [90, 90]], "share": "all"}]}]:
 		var got := await ask("change", with)
 		if got.get("ok") != false:
 			print("        let through: ", JSON.stringify(with))

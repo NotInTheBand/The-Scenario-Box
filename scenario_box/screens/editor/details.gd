@@ -108,11 +108,17 @@ func _map() -> void:
 			drawn.append(desk.say("layer." + which))
 	_all.add_child(look.gap(4))
 	_all.add_child(look.paragraph(desk.say("info.land_code") if drawn.is_empty() else desk.say("info.land_drawn", {"layers": ", ".join(drawn)}), 4, 13, look.FAINT))
+	if window.mode == "map" and code != "" and (not drawn.is_empty() or ["buildings", "changes"].any(func(which: String) -> bool: return not desk.ids(which).is_empty())):
+		var before: Button = parts.button(desk.say("info.before"), Callable())
+		before.tooltip_text = desk.say("info.before_tip")
+		before.button_down.connect(window.show_before.bind(true))
+		before.button_up.connect(window.show_before.bind(false))
+		_all.add_child(before)
 	_all.add_child(look.gap(6))
 	_all.add_child(look.rule())
 	_all.add_child(look.gap(2))
 	_all.add_child(look.heading(desk.say("info.keys")))
-	for i in range(1, 12):
+	for i in range(1, 14):
 		key_line(desk.say("info.key_%d" % i))
 
 

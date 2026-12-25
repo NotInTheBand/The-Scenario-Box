@@ -924,6 +924,9 @@ func _process(seconds: float) -> void:
 		_look_first -= seconds
 		if not _waiting_survey or _look_first < 0.0:
 			_walk_there()
+	# Asked for, not waited for: a key that is let go while another window is in front never says so.
+	if _before != null and not Input.is_key_pressed(KEY_O) and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		show_before(false)
 	if in_field():
 		desk.pointer_inside = get_viewport().gui_get_hovered_control() == null       # over our own panels nothing is placed
 	if _again.visible:
@@ -2636,6 +2639,10 @@ func _key(event: InputEventKey, writing: bool) -> bool:
 		else:
 			measure()
 		return true
+	if event.keycode == KEY_O and not ctrl and not event.shift_pressed and mode == "map" and not hand.busy():
+		if not event.echo:
+			show_before(true)
+		return true
 	if event.keycode == KEY_L and not ctrl and not is_in_3d():
 		_sight.button_pressed = not _sight.button_pressed
 		return true
@@ -2697,6 +2704,36 @@ func _key(event: InputEventKey, writing: bool) -> bool:
 				return true
 			return false
 	return true
+
+
+## The land as the map's code makes it, without anything that the maker drew or took away, while O or its button is held down.
+## It comes from the copy of the map on this PC.
+func show_before(on: bool) -> void:
+	if _before != null:
+		_before.queue_free()
+		_before = null
+	if not on or not find_survey.is_valid() or not view.visible:
+		return
+	var of: Dictionary = _table(desk.edits.scenario.get("map")).duplicate()
+	for drawn in ["country", "buildings", "works", "changes"]:
+		of.erase(drawn)
+	if find_survey.call(of).is_empty():
+		toast(_say("before.none"))
+		return
+	_before = _little_map({"map": of}, false)
+	var made: Control = _before
+	_before.position = Vector2.ZERO
+	_before.size = view.size
+	_before.show_at(view.centre, view.zoom)
+	view.add_child(_before)
+	var what: Label = look.label(_say("before.title"), 14, look.INK, 600)
+	var plate: PanelContainer = parts.sheet("all")
+	plate.add_child(parts.padded(what, 12, 7))
+	plate.position = Vector2(12, 12)
+	_before.add_child(plate)
+	made.made.connect(func() -> void: made.move_child(plate, -1))
+
+var _before: Control = null
 
 
 ## How far something is. In the way of a tool, so it lets go of the one in hand.

@@ -807,7 +807,7 @@ func _fields() -> void:
 			box = box.expand(p)
 		work += (box.size.x + 25.0) * (box.size.y + 25.0) * line.size()
 	if work > FIELD_WORK:
-		_say("error", "", "The fields and clearings are too large together for the corners they have. Use fewer, make them smaller, or draw them with fewer corners.", "map.country.fields")
+		_say("error", "", "The fields are too large together for the corners they have. Use fewer, make them smaller, or draw them with fewer corners.", "map.country.fields")
 
 
 # A ford needs its river, and a bridge beside it makes no sense of it.

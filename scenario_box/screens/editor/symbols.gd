@@ -253,7 +253,7 @@ func _wood(on: CanvasItem, entry: Dictionary, points: PackedVector2Array, line: 
 		on.draw_circle(put * Vector2(tree.x, tree.y), maxf(tree.z * s, 1.2), tree_colour, true, -1, true)
 
 
-# A field: its colour, and rows along its longest side. A clearing is only the ground, where a wood would be.
+# A field: its colour, and rows along its longest side. A kind that nobody knows is only an outline.
 func _field(on: CanvasItem, entry: Dictionary, points: PackedVector2Array, line: PackedVector2Array, put: Transform2D, alpha: float) -> void:
 	var kind := str(entry.get("kind"))
 	var ground := paper()

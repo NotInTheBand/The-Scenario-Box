@@ -2318,7 +2318,7 @@ func _fill_hint() -> void:
 	elif desk.tool.layer == "country.hills":
 		key = "hint.hollow" if desk.tool.kind == "hollow" else "hint.hill"
 	elif desk.tool.layer == "country.fields":
-		key = "hint.clearing" if desk.tool.kind == "clearing" else "hint.field"
+		key = "hint.field"
 	elif desk.tool.layer == "country.lakes":
 		key = "hint.marsh" if desk.tool.kind == "marsh" else "hint.lake"
 	elif desk.plans_many():

@@ -1,5 +1,5 @@
 extends SceneTree
-## Tests drawn fields and clearings (scenario_box/game/fields.gd) on made-up ground, and what the checks say about them:
+## Tests drawn fields (scenario_box/game/fields.gd) on made-up ground, and what the checks say about them:
 ##   godot --headless --no-header --path . --script dev/tests/fields.gd
 
 const HOME := "res://scenario_box/"
@@ -83,8 +83,8 @@ func _paint() -> void:
 	_ok("it is there", farm.at(Vector2(0, 0)) == Farm.Kind.PLOUGH and farm.at(Vector2(90, 0)) == Farm.Kind.PLOUGH)
 	_ok("the road through it stays a road", farm.at(Vector2(60, 0)) == 0)
 	_ok("beside it the old one goes on", farm.at(Vector2(-80, 0)) == Farm.Kind.STUBBLE and farm.at(Vector2(0, 90)) == Farm.Kind.STUBBLE)
-	_ok("another list takes its place", fields.paint(g, {"b": {"kind": "clearing", "outline": [[-50, 60], [50, 60], [50, 150], [-50, 150]]}}) and farm.at(Vector2(0, 0)) == Farm.Kind.STUBBLE)
-	_ok("a clearing has nothing on it, and no rough grass under trees that are gone", farm.at(Vector2(0, 100)) == 0 and farm.at(Vector2(0, 80)) == 0 and farm.at(Vector2(-100, 100)) == Farm.Kind.HEDGE)
+	_ok("another list takes its place", fields.paint(g, {"b": {"kind": "green", "outline": [[-50, 60], [50, 60], [50, 150], [-50, 150]]}}) and farm.at(Vector2(0, 0)) == Farm.Kind.STUBBLE)
+	_ok("a field across a wood has no rough grass left under trees that are gone", farm.at(Vector2(0, 100)) == Farm.Kind.SHOOTS and farm.at(Vector2(0, 80)) == Farm.Kind.SHOOTS and farm.at(Vector2(-100, 100)) == Farm.Kind.HEDGE)
 	_ok("without fields all is as it was", fields.paint(g, {}) and farm.map_bytes == was)
 	var turned := {}
 	for shape in [SQUARE, [[-20, -50], [20, -50], [20, 50], [-20, 50]]]:
@@ -98,7 +98,7 @@ func _paint() -> void:
 func _clear() -> void:
 	var g := _ground()
 	var fields = maker.new()
-	fields.clear(g, {"a": {"kind": "clearing", "outline": SQUARE}, "odd": {"kind": "clearing", "outline": [[0, 0]]}})
+	fields.clear(g, {"a": {"kind": "fallow", "outline": SQUARE}, "odd": {"kind": "fallow", "outline": [[0, 0]]}})
 	_ok("the bushes on it go, the others stay", g.skin.bushes == [Vector3(-150, 0, 0)])
 	_ok("a rectangle is cleared in one piece", g.growth.cleared == [Rect2(-50, -50, 150, 100)])
 

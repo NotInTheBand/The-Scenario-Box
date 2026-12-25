@@ -533,18 +533,18 @@ func _rivers() -> void:
 	await escape(2)
 
 
-## What grows somewhere, and an area without trees.
+## What grows somewhere, also across a wood.
 func _fields() -> void:
 	await layer("country.fields")
 	var woods: bool = desk.is_drawn("country.woods")
 	var wood: Array = desk.map_data.points_of("country.woods", desk.entry(desk.ids("country.woods")[0]))
 	var free: Vector2 = desk.map_data.bounds_of("country.woods", desk.entry(desk.ids("country.woods")[0])).get_center()
-	ok("there is a wood to clear", wood.size() > 2)
+	ok("there is a wood for a field to open", wood.size() > 2)
 	await look(free.x, free.y, 1.4)
-	await t.push("Clearing")
+	await t.push("Ploughed field")
 	await t.drag([on(free.x - 30, free.y - 25), on(free.x, free.y), on(free.x + 40, free.y + 25)])
 	var gap: String = edits.ids("country.fields").back() if not edits.ids("country.fields").is_empty() else ""
-	ok("a pull is a rectangle", gap != "" and edits.entry(gap).outline.size() == 4 and edits.entry(gap).kind == "clearing" \
+	ok("a pull is a rectangle", gap != "" and edits.entry(gap).outline.size() == 4 and edits.entry(gap).kind == "ploughed" \
 		and is_equal_approx(desk.map_data.bounds_of("country.fields", edits.entry(gap)).size.x, 70.0))
 	ok("nothing happens to the wood itself", desk.is_drawn("country.woods") == woods)
 	await t.push("Stubble field")
@@ -705,6 +705,7 @@ func _hills() -> void:
 	w.hills.finish()
 	ok("undone, the land is flat again", w.hills.relief == null and edits.ids("country.hills").is_empty())
 	w.view.fit(w.view.whole(), 24.0)
+	await layer("country.hills")
 	await t.push("Roll hills")
 	var rolled: Array = edits.ids("country.hills")
 	ok("one press lays hills all over the map", rolled.size() > 2)

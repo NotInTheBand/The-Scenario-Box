@@ -1811,7 +1811,6 @@ How they work is in [map.md](map.md). Metres, and degrees clockwise from north.
 | `country.fields` | `green` | Green field | `outline` |
 | `country.fields` | `sunflowers` | Sunflowers | `outline` |
 | `country.fields` | `fallow` | Fallow field | `outline` |
-| `country.fields` | `clearing` | Clearing | `outline` |
 | `country.fords` |  | Ford | `at`, `width` (10 to 120) |
 
 ## Gods Eye View

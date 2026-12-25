@@ -1,5 +1,5 @@
 extends RefCounted
-## Drawn fields and clearings, on the ground of the map that stands: what grows there, in rows along the longest side,
+## Drawn fields, on the ground of the map that stands: what grows there, in rows along the longest side,
 ## and no tree or bush on it. Roads stay as they are.
 ## Everybody in a match does this alone from the same scenario, always in the same order.
 
@@ -12,7 +12,7 @@ const NEEDS := {
 	"world/ground_style.gd": ["cull_shrubs_within", "cull_shrubs_flush", "shrubs_culled"],
 }
 const PARTS := {"world/farm_plan.gd": ["Kind"]}
-const KINDS := {"ploughed": "PLOUGH", "stubble": "STUBBLE", "fallow": "FALLOW", "green": "SHOOTS", "sunflowers": "SUNFLOWER"}          # and "clearing", which is none of them
+const KINDS := {"ploughed": "PLOUGH", "stubble": "STUBBLE", "fallow": "FALLOW", "green": "SHOOTS", "sunflowers": "SUNFLOWER"}
 const BYTES := 4                # for each spot of the ground: what grows, which way, its shade, how far from the edge
 const TO_ROAD := 5.3          # metres from the middle of a road to the first row
 const BESIDE := 1.5             # metres of grass between a drawn field and the next one
@@ -47,7 +47,7 @@ func paint(arena, fields: Dictionary) -> bool:
 			continue
 		work += _around(line).grow(12.5).get_area() * line.size()
 		if work > PATIENCE:
-			why = "The fields and clearings are too large together, so some are left out."
+			why = "The fields are too large together, so some are left out."
 			break
 		_lay(arena, farm, data, str(id), fields[id])
 	farm.map_bytes = data
@@ -64,6 +64,8 @@ func _lay(arena, farm, data: PackedByteArray, id: String, field: Dictionary) -> 
 	var one: float = farm.half * 2.0 / farm.map_px
 	var kinds := _kinds(farm)
 	var kind: int = kinds.get(KINDS.get(field.get("kind"), ""), 0)
+	if kind == 0:
+		return
 	var turn := int(fposmod(_longest(line).angle(), PI) / PI * 255.0)
 	var shade: int = id.hash() & 0xff
 	for j in range(maxi(int((box.position.y + farm.half) / one), 0), mini(int((box.end.y + farm.half) / one) + 1, farm.map_px)):
@@ -74,7 +76,7 @@ func _lay(arena, farm, data: PackedByteArray, id: String, field: Dictionary) -> 
 			var far := _to_edge(p, line)
 			var k: int = (j * farm.map_px + i) * BYTES
 			var inside := Geometry2D.is_point_in_polygon(p, line)
-			if inside and kind != 0:
+			if inside:
 				if arena.field != null:
 					far = minf(far, arena.field.distance_at(Vector3(p.x, 0.0, p.y)) - TO_ROAD)
 				data[k] = kind
@@ -82,14 +84,9 @@ func _lay(arena, farm, data: PackedByteArray, id: String, field: Dictionary) -> 
 				data[k + 2] = shade
 				data[k + 3] = farm.enc_edge(far)
 				continue
-			# A clearing, or what lies beside a field: the game's own ends here.
-			if inside or far < 10.0:
-				var own: int = farm.kind_of(data, k)
-				if own == kinds.get("HEDGE") and inside:
-					data[k] = 0
-					data[k + 3] = farm.enc_edge(-far)
-				elif own != kinds.get("HEDGE"):
-					data[k + 3] = farm.enc_edge(minf(farm.dec_edge(data[k + 3]), -far if inside else far - BESIDE))
+			# Beside a field, the game's own ends.
+			if far < 10.0 and farm.kind_of(data, k) != kinds.get("HEDGE"):
+				data[k + 3] = farm.enc_edge(minf(farm.dec_edge(data[k + 3]), far - BESIDE))
 
 
 ## Takes the trees and bushes off these fields, for good.

@@ -200,6 +200,33 @@ func area(text: String, done: Callable, hint := "", most := 300, lines := 3) -> 
 	return made
 
 
+## What somebody says: as many lines high as the words need, so that they can be read while they are written. Enter is done
+## with it and calls `next`.
+func speech(text: String, done: Callable, next: Callable, hint := "", most := 400) -> TextEdit:
+	var made := area(text.replace("\n", " "), func(now: String) -> void: done.call(now.replace("\n", " ")), hint, most, 1)
+	made.custom_minimum_size.y = HIGH
+	made.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventKey and event.pressed and event.keycode in [KEY_ENTER, KEY_KP_ENTER]:
+			made.accept_event()
+			made.release_focus()
+			if not event.echo:
+				next.call()
+		elif event is InputEventKey and event.pressed and event.keycode == KEY_TAB:
+			# As in every other field: on to the next one.
+			made.accept_event()
+			var other: Control = made.find_prev_valid_focus() if event.shift_pressed else made.find_next_valid_focus()
+			if other != null:
+				other.grab_focus())
+	return made
+
+
+## A row with such words in it: everything else stays at the top beside them.
+func beside_speech(row: Control) -> void:
+	for one in row.get_children():
+		if not one is TextEdit:
+			one.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+
+
 ## A number to fill in. What isn't a number, or is outside, goes back to what was there.
 func number(value: float, least: float, most: float, step: float, done: Callable) -> LineEdit:
 	var shown := number_text(value)

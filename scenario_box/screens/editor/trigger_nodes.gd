@@ -283,16 +283,9 @@ func _lay_out_all() -> void:
 				_cards[id] = {"at": Vector2(14, y + 5), "size": Vector2(CARD.x, 28), "card": null, "in": n}
 			most.y = -16
 		else:
-			var columns := _columns(by[n])
-			var rows := {}
+			var places := _places(by[n])
 			for id in by[n]:
-				var column: int = columns[id]
-				# Many without lines between them stand in several columns beside each other.
-				if columns.values().max() == 0 and by[n].size() > 4:
-					column = by[n].find(id) % 4
-				var row: int = rows.get(column, 0)
-				rows[column] = row + 1
-				var at := Vector2(14 + column * (CARD.x + 84), y + FRAME + row * (CARD.y + 18))
+				var at := Vector2(14 + places[id][0] * (CARD.x + 84), y + FRAME + places[id][1] * (CARD.y + 18))
 				_cards[id] = {"at": at, "size": CARD, "card": null, "in": n}
 				most = most.max(Vector2(at.x - 14 + CARD.x, at.y - y - FRAME + CARD.y))
 		_folders.append({"name": n, "count": by[n].size(), "closed": closed, "rect": Rect2(0, y, most.x + 28, most.y + FRAME + 16)})
@@ -310,27 +303,80 @@ func _lay_out_all() -> void:
 			_wires.append({"from": from, "to": to, "colour": LINE, "text": _link_text(l), "down": false})
 
 
-## How many others have to come before it. Circles end where they began.
-func _columns(ids: Array) -> Dictionary:
+## Where each trigger stands, as [column, row]: right of all it waits for, and near them. Those without a line stand below,
+## several beside each other.
+func _places(ids: Array) -> Dictionary:
+	var after := {}
 	var before := {}
-	for l in _links:
-		var to := "events." + str(l.to)
-		if not before.has(to):
-			before[to] = []
-		before[to].append("events." + str(l.from))
-	var out := {}
 	for id in ids:
-		out[id] = 0
-	# Each round moves what still stands too far left. Enough rounds for a chain through all of them, but never endless.
-	for i in mini(ids.size(), 24):
-		var moved := false
-		for id in ids:
-			for b in before.get(id, []):
-				if out.has(b) and out[id] <= out[b] and out[b] < i + 1:
-					out[id] = out[b] + 1
-					moved = true
-		if not moved:
-			break
+		after[id] = []
+		before[id] = []
+	for l in _links:
+		var from := "events." + str(l.from)
+		var to := "events." + str(l.to)
+		if from != to and after.has(from) and after.has(to) and not to in after[from]:
+			after[from].append(to)
+			before[to].append(from)
+	var linked: Array = ids.filter(func(id: String) -> bool: return not after[id].is_empty() or not before[id].is_empty())
+	# Goes along every line once. A line that leads back to where it came from closes a circle and doesn't count.
+	var order := []
+	var state := {}               # 1 under way, 2 done
+	var ahead := {}
+	linked.sort_custom(func(a: String, b: String) -> bool:
+		return ids.find(a) < ids.find(b) if before[a].is_empty() == before[b].is_empty() else before[a].is_empty())
+	for first in linked:
+		var way := [first] if not state.has(first) else []
+		while not way.is_empty():
+			var id: String = way[-1]
+			if not state.has(id):
+				state[id] = 1
+				ahead[id] = []
+			var next := ""
+			for to in after[id]:
+				if state.get(to, 0) != 1 and not to in ahead[id]:
+					ahead[id].append(to)
+					if not state.has(to):
+						next = to
+						break
+			if next != "":
+				way.append(next)
+			else:
+				state[id] = 2
+				order.append(way.pop_back())
+	order.reverse()
+	var column := {}
+	for id in order:
+		column[id] = column.get(id, 0)
+		for to in ahead[id]:
+			column[to] = maxi(column.get(to, 0), column[id] + 1)
+	# What waits for nothing stands just before the first that waits for it, so that no line crosses everything.
+	for id in order:
+		if before[id].is_empty() and not ahead[id].is_empty():
+			column[id] = maxi(0, ahead[id].map(func(to: String) -> int: return column[to]).min() - 1)
+	var out := {}
+	var rows := {}
+	var last := 0
+	for c in range(0, linked.size()):
+		var here: Array = linked.filter(func(id: String) -> bool: return column[id] == c)
+		var wish := {}
+		for id in here:
+			var sum := 0.0
+			var some: Array = before[id].filter(func(b: String) -> bool: return out.has(b))
+			for b in some:
+				sum += out[b][1]
+			wish[id] = sum / some.size() if not some.is_empty() else 1000.0 + ids.find(id)
+		here.sort_custom(func(a: String, b: String) -> bool: return wish[a] < wish[b] or wish[a] == wish[b] and ids.find(a) < ids.find(b))
+		for id in here:
+			var row: int = maxi(rows.get(c, 0), floori(wish[id]) if wish[id] < 1000.0 else 0)
+			out[id] = [c, row]
+			rows[c] = row + 1
+			last = maxi(last, row + 1)
+	var wide: int = maxi(4, column.values().max() + 1 if not column.is_empty() else 0)
+	var alone: Array = ids.filter(func(id: String) -> bool: return not id in linked)
+	if linked.is_empty() and alone.size() <= 4:
+		wide = 1
+	for i in alone.size():
+		out[alone[i]] = [i % wide, last + floori(float(i) / wide)]
 	return out
 
 
@@ -487,6 +533,7 @@ func _draw_lines() -> void:
 		_lines.draw_string(sheet.look.font(620), f.rect.position + Vector2(14, 25), text.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, f.rect.size.x - 30, 12, sheet.look.FAINT)
 	var here := seen().grow(60)
 	var near: String = sheet.desk.chosen[0] if sheet.id == "" and not sheet.desk.chosen.is_empty() else ""
+	var said := []
 	for wire in _wires:
 		if not _cards.has(wire.from) or not _cards.has(wire.to):
 			continue
@@ -498,12 +545,21 @@ func _draw_lines() -> void:
 		if near != "" and near != wire.from and near != wire.to:
 			colour.a = 0.3
 		_curve(_lines, a, b, wire.down, colour)
-		if sheet.id == "" and wire.text != "" and zoom > 0.4:
+		# The same words once for all lines out of one trigger, and never over a card.
+		var words := [wire.from, wire.text]
+		if sheet.id == "" and wire.text != "" and zoom > 0.4 and not words in said:
+			said.append(words)
 			var font: Font = sheet.look.font(520)
-			var wide: float = minf(font.get_string_size(wire.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x, 130)
+			var room: float = clampf(absf(b.x - a.x) - 14.0, 40.0, 130.0)
+			var text: String = wire.text
+			while text.length() > 3 and font.get_string_size(text + ("…" if text != wire.text else ""), HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x > room:
+				text = text.left(-1)
+			if text != wire.text:
+				text = text.strip_edges() + "…"
+			var wide: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
 			var middle := a.lerp(b, 0.5) - Vector2(wide * 0.5, 0)
-			_lines.draw_rect(Rect2(middle - Vector2(5, 20), Vector2(wide + 10, 18)), Color(0.05, 0.058, 0.066, 0.92))
-			_lines.draw_string(font, middle - Vector2(0, 7), wire.text, HORIZONTAL_ALIGNMENT_LEFT, 130, 12, sheet.look.SOFT)
+			_lines.draw_rect(Rect2(middle - Vector2(3, 20), Vector2(wide + 6, 18)), Color(0.05, 0.058, 0.066, 0.92))
+			_lines.draw_string(font, middle - Vector2(0, 7), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, sheet.look.SOFT)
 
 
 func _curve(on: Control, a: Vector2, b: Vector2, down: bool, colour: Color) -> void:
@@ -527,10 +583,10 @@ func _draw_over() -> void:
 		if on != "" and on != _held.get("spot"):
 			_over.draw_rect(Rect2(_cards[on].at, _cards[on].size).grow(4), sheet.look.ACCENT, false, 2.0)
 		_over.draw_set_transform(Vector2.ZERO)
-	if _cards.size() < 15:
-		return
-	# The whole thing small, with a frame around what is seen.
+	# The whole thing small, with a frame around what is seen, unless that is everything.
 	var area := _whole()
+	if _cards.size() < 15 or seen().grow(1).encloses(area):
+		return
 	var room := Rect2(size - Vector2(190, 126), Vector2(176, 112))
 	_over.draw_rect(room, Color(0.05, 0.058, 0.066, 0.94))
 	_over.draw_rect(room, sheet.look.LINE, false)

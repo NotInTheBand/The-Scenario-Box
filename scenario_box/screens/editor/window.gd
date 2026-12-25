@@ -1915,6 +1915,19 @@ func show_used(id: String) -> void:
 
 
 ## Deletes what is chosen. If triggers or others name it, that is said first, because they will have a gap afterwards.
+func _some_names(all: Array) -> String:
+	return ", ".join(all.slice(0, 6).map(desk.title_of)) + (" …" if all.size() > 6 else "")
+
+
+## Also what makes no sense without it (`with_it.gd`), in one step back.
+func _remove_with_it(some: Array, plan: Dictionary) -> void:
+	mission._as_one(_say("do.remove", {"count": some.size() + plan.gone.size()}), func() -> void:
+		for id in plan.changed:
+			mission.put(id, plan.changed[id])
+		mission.remove(some + plan.gone))
+	desk.choose([])
+
+
 func remove_chosen() -> void:
 	if desk.work == "mission" and desk.chosen.size() > 0 and not desk.chosen_locked():
 		var gone: Array = desk.chosen
@@ -1924,9 +1937,18 @@ func remove_chosen() -> void:
 				if not one.id in gone:
 					users[one.id] = true
 		if not users.is_empty():
-			ask_people(_say("used.remove", {"what": desk.title_of(gone[0]) if gone.size() == 1 else _say("many.count", {"count": gone.size()})}),
-				_say("used.remove_text", {"by": ", ".join(users.keys().slice(0, 6).map(desk.title_of)) + (" …" if users.size() > 6 else "")}),
-				[[_say("menu.remove"), desk.remove], [_say("close"), Callable()]])
+			var text := _say("used.remove_text", {"by": _some_names(users.keys())})
+			var plan: Dictionary = scripts.with_it.new().plan(desk.edits.scenario, gone, desk.edits.mentions, desk.map_data)
+			var answers := [[_say("used.remove_only"), desk.remove], [_say("close"), Callable()]]
+			if plan.steps > 0 or not plan.gone.is_empty():
+				var goes := []
+				if plan.steps > 0:
+					goes.append(_say("used.steps_one" if plan.steps == 1 else "used.steps", {"count": plan.steps, "in": _some_names(plan.changed.keys())}))
+				if not plan.gone.is_empty():
+					goes.append(_some_names(plan.gone))
+				text += "\n\n" + _say("used.with_it", {"what": ", ".join(goes)})
+				answers.push_front([_say("used.remove_all"), _remove_with_it.bind(gone.duplicate(), plan)])
+			ask_people(_say("used.remove", {"what": desk.title_of(gone[0]) if gone.size() == 1 else _say("many.count", {"count": gone.size()})}), text, answers)
 			return
 	desk.remove()
 

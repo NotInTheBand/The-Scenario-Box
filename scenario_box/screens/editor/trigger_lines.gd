@@ -176,6 +176,17 @@ func _line(spot: String, bits: Array, deep: int, before: String, can_choose: boo
 	row.add_child(words)
 	var high: float = words.size.y + LINE_ROOM * 2
 	var bad := Color.TRANSPARENT
+	var talk: String = sheet.first_words(spot) if can_choose else ""
+	if talk != "":
+		var said: Label = sheet.look.label(talk, 13, sheet.look.FAINT)
+		said.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		said.clip_text = true
+		said.tooltip_text = sheet.first_words(spot, 12)
+		said.mouse_filter = Control.MOUSE_FILTER_PASS
+		said.position = Vector2(at + 4, high - 5)
+		said.size = Vector2(minf(wide, 720), 20)
+		row.add_child(said)
+		high += 20
 	if can_choose:
 		for f in sheet.problems_at(spot).slice(0, 2):
 			var why: Label = sheet.look.paragraph(f.text, 2, 13, sheet.look.THEIRS if f.level == "error" else sheet.look.WARN)

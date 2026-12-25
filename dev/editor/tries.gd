@@ -68,6 +68,7 @@ func _second_half() -> void:
 	await _posts_and_orders()
 	await _quick_ways()
 	await _rescue()
+	await _change_of_mind()
 	await _ready_made()
 	await _carried()
 	await _own_ones()
@@ -3295,6 +3296,65 @@ func _rescue() -> void:
 	await t._wait(0.2)
 	ok("a second trigger uses the same area, and the open order is asked for at once", mission.ids("areas").size() == areas and w.blank.is_open())
 	await escape(4)
+
+
+## A finished mission, and its maker wants it otherwise.
+func _change_of_mind() -> void:
+	await escape(3)
+	var from: String = t.editor.examples.filter(func(f: String) -> bool: return f.get_file() == "last_truck")[0]
+	w.open_file(from, "last_truck", true)
+	await t._wait(0.6)
+	w._close_over()
+	w.set_work("mission")
+	await t._wait(0.3)
+	await layer("triggers")
+	w._mission_sheet.show_as("nodes")
+	await t._wait(0.3)
+	var nodes: Control = w._mission_sheet.now()
+	ok("all triggers of a long mission are in the picture at once", nodes.seen().grow(1).encloses(nodes._whole()) and nodes._cards.size() == mission.ids("triggers").size())
+	var cards: Array = nodes._cards.values()
+	ok("none lies on another", not cards.any(func(a: Dictionary) -> bool: return cards.any(func(b: Dictionary) -> bool: return a != b and Rect2(a.at, a.size).intersects(Rect2(b.at, b.size)))))
+	ok("most lines lead to the right: circles can't", nodes._wires.filter(func(x: Dictionary) -> bool: return nodes._cards[x.from].at.x >= nodes._cards[x.to].at.x).size() * 4 < nodes._wires.size())
+	w._mission_sheet.show_as("lines")
+	desk.choose(["events.column_two_calls"])
+	await t._wait(0.3)
+	ok("a trigger shows what is said in its talks", w._mission_sheet.first_words("do.0").contains("falling back") and w._mission_sheet.first_words("do.1") == "")
+	await layer("talks")
+	desk.choose(["talks.opening"])
+	await t._wait(0.3)
+	var says: Array = w._mission_sheet.find_children("*", "TextEdit", true, false).filter(func(x: TextEdit) -> bool: return x.is_visible_in_tree())
+	ok("a long line is read in full", says.any(func(x: TextEdit) -> bool: return x.text.length() > 90 and x.get_v_scroll_bar().max_value <= x.get_v_scroll_bar().page + 0.5 and x.size.y > 50))
+	says[0].grab_focus()
+	await t.key(KEY_END, true)
+	await t.write(" Over.")
+	await t.key(KEY_ENTER)
+	await t._wait(0.3)
+	var lines: Array = mission.entry("talks.opening").lines
+	ok("Enter keeps it and begins the next line", mission.read(lines[0].say).ends_with(" Over.") and lines[1].say == "" and t.get_viewport().gui_get_focus_owner() is TextEdit)
+	await t.write("Out.")
+	await escape(3)
+	ok("which is then written", mission.entry("talks.opening").lines[1].say == "Out.")
+
+	await layer("groups")
+	desk.choose(["groups.cut_off"])
+	var before := JSON.stringify(edits.scenario)
+	await t.key(KEY_DELETE)
+	await t._wait(0.1)
+	await _press_in_sheet(say("used.remove_all"))
+	await t._wait(0.5)
+	ok("a group goes with the steps, triggers and goals that make no sense without it", mission.entry("groups.cut_off") == null and mission.entry("goals.crossroads") == null and
+		mission.entry("events.crossroads_clear") == null and edits.used_by("groups.cut_off").is_empty() and w.files.to_play(edits.scenario).wrong.is_empty())
+	ok("the rest of a trigger stays", mission.entry("events.trucks_roll").do.size() == 7)
+	await t.key(KEY_Z, true)
+	ok("one step back brings all of it back", JSON.stringify(edits.scenario) == before)
+	# Every group and area once: whatever is found, what comes out has to stay whole.
+	var with_it: RefCounted = w.scripts.with_it.new()
+	var broken := []
+	for id in mission.ids("groups") + mission.ids("areas") + mission.ids("goals") + mission.ids("talks") + mission.ids("values"):
+		var plan: Dictionary = with_it.plan(edits.scenario, [id], edits.mentions, desk.map_data)
+		if plan.gone.has(id) or plan.changed.keys().any(func(c: String) -> bool: return c in plan.gone or not plan.changed[c].get("do") is Array):
+			broken.append(id)
+	ok("no plan contradicts itself: %s" % [broken], broken.is_empty() and JSON.stringify(edits.scenario) == before)
 
 
 func _quick_ways() -> void:

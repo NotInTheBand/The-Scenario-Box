@@ -114,8 +114,7 @@ func _line(all: Array, i: int, e: Dictionary, number: int) -> void:
 	var who: OptionButton = parts.chooser(mission.options("person").map(func(o: Array) -> Array: return [o[0], o[1]]), e.get("who"), func(now: String) -> void: _change(i, "who", now))
 	who.custom_minimum_size.x = 150
 	row.add_child(who)
-	var text: LineEdit = parts.field(mission.read(e.get("say", "")), func(now: String) -> void: _change(i, "say", now), say("talk.says"), 600)
-	text.text_submitted.connect(func(_t: String) -> void: _new_line(i + 1))
+	var text: TextEdit = parts.speech(mission.read(e.get("say", "")), func(now: String) -> void: _change(i, "say", now), _new_line.bind(i + 1), say("talk.says"), 600)
 	row.add_child(text)
 	row.add_child(place_chip(sheet, e.get("look"), say("briefing.look"), func(now: Variant) -> void: _change(i, "look", now)))
 	row.add_child(sheet.media.voice_button(e.get("voice"), func(now: Variant) -> void: _change(i, "voice", now)))
@@ -124,6 +123,7 @@ func _line(all: Array, i: int, e: Dictionary, number: int) -> void:
 	up.disabled = before < 0
 	row.add_child(up)
 	row.add_child(parts.button("", _put_at.bind(i, null), "cross", say("menu.remove")))
+	parts.beside_speech(row)
 	_all.add_child(row)
 	if _next == i:
 		_next = -1

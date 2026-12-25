@@ -170,9 +170,7 @@ func _talk(id: String) -> void:
 		how.custom_minimum_size.x = 104
 		row.add_child(how)
 		var raw: String = str(line.get("say", ""))
-		var text: LineEdit = sheet.parts.field(mission.read(raw), func(now: String) -> void: mission.put_in(id, "lines.%d.say" % i, now), say("talk.says"), 400)
-		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		text.text_submitted.connect(func(_t: String) -> void: _next_line(id, i))
+		var text: TextEdit = sheet.parts.speech(mission.read(raw), func(now: String) -> void: mission.put_in(id, "lines.%d.say" % i, now), _next_line.bind(id, i), say("talk.says"))
 		row.add_child(text)
 		if line.has("look") or not sheet.mission.ids("areas").is_empty():
 			row.add_child(sheet.window.scripts.briefing_sheet.place_chip(sheet, line.get("look"), say("talk.look"), func(now: Variant) -> void:
@@ -182,6 +180,7 @@ func _talk(id: String) -> void:
 					mission.put_in(id, "lines.%d.look" % i, now)))
 		row.add_child(sheet.media.voice_button(line.get("voice"), func(now: Variant) -> void: mission.put_in(id, "lines.%d.voice" % i, now)))
 		row.add_child(sheet.parts.button("", func() -> void: mission.take_out(id, ["lines.%d" % i]), "cross", say("menu.remove")))
+		sheet.parts.beside_speech(row)
 		all.add_child(row)
 		if _after == [id, i]:
 			_after = []

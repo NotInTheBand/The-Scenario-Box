@@ -326,6 +326,22 @@ func _open_empty(spot: String) -> void:
 				return
 
 
+## What people say in the talk that this step plays, or "". One line for the sentence, more for its tip.
+func first_words(spot: String, most := 1) -> String:
+	var step: Variant = mission.at_spot(mission.entry(id), spot)
+	var talk: Variant = mission.entry("talks." + step.talk) if step is Dictionary and step.get("talk") is String else null
+	if not talk is Dictionary or not talk.get("lines") is Array:
+		return ""
+	var out := []
+	for l in talk.lines.slice(0, most):
+		if l is Dictionary and l.get("say") is String:
+			var who: String = mission.shown("person", l.who) if l.get("who") is String else ""
+			out.append(look.plain(("%s: " % who if who != "" else "") + "“%s”" % mission.read(l.say), 200))
+	if talk.lines.size() > most and not out.is_empty():
+		out[-1] += "  " + say("lines.more", {"count": talk.lines.size() - most})
+	return "\n".join(out)
+
+
 func empty_bits(spot: String) -> Array:
 	var whole: Variant = mission.entry(id)
 	var entry: Variant = mission.at_spot(whole, spot)

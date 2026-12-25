@@ -75,6 +75,8 @@ An **area** lies still, goes with a group or a person, or is where a group last 
 
 The quick way: choose a group, a person or an area on the map, or a goal, a talk or a switch in its list. Press **T**, pick what happens to it, then what follows. The trigger opens with its next empty blank.
 
+**Changing a finished mission:** deleting something that triggers name offers to take out the steps, goals and triggers that make no sense without it, too, in one step back. **Nodes** without a trigger open shows how all of them lead to each other, from left to right. A trigger shows below each talk what is said in it.
+
 **When somebody comes near** a group or a person, for example to free prisoners: T, then "West comes near" or "a certain group comes near". The editor makes the area that goes along with them. Beside the usual steps the list then has "give Prisoners to the players".
 
 **Ready-made** writes what many missions need from one sentence with blanks: waves of attackers, an ambush, an alarm, help that arrives, one of several groups by chance, a clock, a way out, an end when they are gone, and opening words. It is under Triggers, and T opens it with several groups chosen, which are filled in already. What comes out are plain triggers in a folder of their own, to read and to change.

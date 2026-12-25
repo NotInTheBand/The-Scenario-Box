@@ -9,6 +9,7 @@ const STEPS_IN_MOMENT := 500
 const LOOK_AHEAD := 12            # links in a chain of events, beyond which anything counts as possible
 const PARTS_AHEAD := 20000       # parts of steps and conditions that one look ahead goes through, then the same
 const EVENTS_IN_MOMENT := 256
+const WORK_IN_MOMENT := 200000      # conditions, parts of sums and groups looked at, about 0.15 s. One step can ask for more than 500 steps do
 const WAITING := 256            # lists of steps that may be under way at once
 const OWN_STEP_DEPTH := 8
 const ROUNDS := 100             # of one repeat
@@ -48,6 +49,7 @@ var _unanswered := {}
 var _dice := RandomNumberGenerator.new()
 var _steps := 0                 # in this moment
 var _events := 0
+var _work := 0
 var _walked := {}               # own steps gone through in this round of it, and whether they come to their end
 var _ahead := 0                 # parts this look ahead may still go through
 var _order_of_events := []
@@ -303,6 +305,7 @@ func tick(seconds: float) -> void:
 	_m.t = snappedf(_m.t + maxf(seconds, 0.0), 0.000001)
 	_steps = 0
 	_events = 0
+	_work = 0
 	if not _m.begun:
 		_begin()
 	for message in _heard:
@@ -769,7 +772,10 @@ func _look(n: String) -> void:
 		return
 	if not state.dice.is_empty() and _m.t - state.dice_at >= _events_[n].rest - 0.001:
 		state.dice = {}
-	if not _is(_when_of(n), state):
+	var met := _is(_when_of(n), state)
+	if _too_much(n):
+		return
+	if not met:
 		state.held = -1.0
 		return
 	if state.held < 0.0:
@@ -853,7 +859,10 @@ func _carry_on() -> void:
 			continue
 		if _m.t < _sleeps.get(run.n, 0.0) - 0.002:
 			continue
-		if _may_go_on(run):
+		var may := _may_go_on(run)
+		if _too_much(run.event):
+			continue
+		if may:
 			_wait_is_over(run)
 			run.wait = null
 			_go(run)
@@ -957,6 +966,9 @@ func _go(run: Dictionary) -> void:
 			_stop(run.event, "Too many steps in one moment.")
 			run.stack = []
 			return
+		if _too_much(run.event):
+			run.stack = []
+			return
 		if frame.pc >= list.size():
 			if not _next_round(run, frame):
 				run.stack.pop_back()
@@ -977,7 +989,11 @@ func _go(run: Dictionary) -> void:
 		if step.has("inner"):
 			_steer(run, frame, step)
 		else:
-			_do(run, step if step.fixed else _fill(step, frame.fill), step.fixed)
+			var full: Dictionary = step if step.fixed else _fill(step, frame.fill)
+			if _too_much(run.event):
+				run.stack = []
+				return
+			_do(run, full, step.fixed)
 
 
 ## If, repeats and results. They begin a list inside of the list, or leave one.
@@ -1068,6 +1084,7 @@ func _fill(step, fill: Dictionary, sums := true):
 		return fill.get(step.substr(1), step) if step.begins_with("$") else step
 	if step is Sum:
 		return _work_out(step.tree, fill) if sums else step
+	_work += 1
 	if step is Dictionary:
 		var full := {}
 		for key in step:
@@ -1098,6 +1115,9 @@ func _do(run: Dictionary, step: Dictionary, fixed: bool) -> void:
 # --- Sums
 
 func _work_out(e: Dictionary, fill: Dictionary):
+	_work += 1
+	if _work > WORK_IN_MOMENT:
+		return 0
 	match e.k:
 		"number", "text", "bool":
 			return e.v
@@ -1510,6 +1530,14 @@ func _step_end(_run, step) -> void:
 	_end(n, about.get("result", n if n in ["won", "lost"] else "won"), step.get("why", ""), step.get("side", about.get("side", "")))
 
 
+## Whether this event had more worked out than there is time for in one moment. Then what came out doesn't count, and it is stopped.
+func _too_much(event: String) -> bool:
+	if _work <= WORK_IN_MOMENT:
+		return false
+	_stop(event, "Too much to work out in one moment.")
+	return true
+
+
 func _stop(event: String, why: String) -> void:
 	if _live_stops(event, why):
 		return
@@ -1527,6 +1555,9 @@ func _is(c: Dictionary, dice: Dictionary) -> bool:
 
 ## [is it met, what there is, what is needed]
 func _judge(c: Dictionary, dice: Dictionary) -> Array:
+	_work += 1
+	if _work > WORK_IN_MOMENT:
+		return [false, null, null]
 	if c.has("all"):
 		for i in c.all.size():
 			if not _judge(c.all[i], dice)[0]:
@@ -1788,6 +1819,7 @@ func why_not(event: String) -> Dictionary:
 	var state: Dictionary = _m.events[event].duplicate(true)       # asking mustn't throw dice
 	var before := _dice.state
 	var list := []
+	_work = 0                            # nobody may have ticked since the last question
 	_each(_when_of(event), state, false, list)
 	_dice.state = before
 	var out := {"event": event, "runs": state.runs, "listens": _why_deaf(event) == "", "why": _why_deaf(event), "conditions": list}
@@ -2243,11 +2275,16 @@ func _is_list(n) -> bool:
 
 ## The groups of a list. Of anything else only itself.
 func _all_in(n) -> Array:
-	return _lists[n] if _is_list(n) else [n]
+	if not _is_list(n):
+		return [n]
+	_work += _lists[n].size()
+	return _lists[n]
 
 
 func _side_groups(side) -> Array:
-	return _on_side.get(side, [])
+	var all: Array = _on_side.get(side, [])
+	_work += all.size()
+	return all
 
 
 ## Whether it is asked group by group: a list or a side.
@@ -2556,6 +2593,8 @@ func _offer(n: String) -> Dictionary:
 		if not _judge(_when_of(n), {"dice": {}, "dice_at": 0.0})[0]:
 			out.state = "busy"
 		_presume = false
+		if _too_much(n):
+			return {}
 	return _with_values(out)
 
 
@@ -2964,7 +3003,7 @@ func _may_be_there(can: Dictionary, n: String) -> bool:
 ## Whether this condition is true or may become true.
 func _may_be(can: Dictionary, c: Dictionary) -> bool:
 	_ahead -= 1
-	if _ahead <= 0:
+	if _ahead <= 0 or _work > WORK_IN_MOMENT:
 		return true
 	if c.has("all"):
 		return c.all.all(func(x): return _may_be(can, x))
@@ -3537,6 +3576,7 @@ func live_do(steps: Array, _by := "host", sums := {}) -> String:
 	if _asks_something(_events_[n].do):
 		_live_ready()                    # the game layer has to know what it will be asked
 	_steps = 0
+	_work = 0
 	_begin_run(n, [{"own": "", "in": [], "pc": 0, "fill": {}}])
 	return ""
 
@@ -3563,6 +3603,7 @@ func live_run(n: String) -> String:
 		return why
 	_hear_now()
 	_steps = 0
+	_work = 0
 	_note(n, "", "is set off by the host")
 	# "In five minutes" is a wait at the start. Whoever sets it off now doesn't want to wait for it, nor see it happen twice.
 	var is_timer: bool = s.events[n].when is Dictionary and s.events[n].when.keys() == ["after"] and _time(s.events[n].when.after) == 0.0 \
@@ -3837,6 +3878,7 @@ func _live_stops(event: String, why: String) -> bool:
 		_m.events[guilty].on = false
 	_steps = 0
 	_events = 0
+	_work = 0
 	_note(guilty, "", why + " It is turned off, everything else goes on.")
 	_show({"m": "trouble", "text": why, "event": guilty, "only": true, "to": _m.host if _m.host is String and _m.host != "" else _everybody()})
 	return true

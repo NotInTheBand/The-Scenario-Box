@@ -307,6 +307,7 @@ func planning() -> void:
 	for x in [{"orders": []}, {"orders": 5}, {"orders": [5]}, {"orders": [{"who": ["e1"], "do": "move", "to": [0, 0]}, {"who": ["alpha"], "do": "stop"}]}, {"orders": [{"who": ["e1"], "do": "stop"}, {"who": ["e1"], "do": "hold"}]},
 			{"who": ["e1"], "do": "hold", "after": ["alpha"]}, {"who": ["e1"], "do": "hold", "after": 5}, {"who": ["e1"], "do": "hold", "in": -1}, {"who": ["e1"], "do": "hold", "in": NAN}, {"who": ["e1"], "do": "hold", "in": "x"},
 			{"who": ["e1"], "do": "hold", "fall_back": 5}, {"who": ["e1"], "do": "hold", "fall_back": {"left": 0, "to": [0, 0]}}, {"who": ["e1"], "do": "hold", "fall_back": {"left": 2, "to": "secret"}}, {"who": ["e1"], "do": "join"}, {"who": ["e1", "alpha"], "do": "join"},
+			{"who": ["e1"], "do": "stop", "to": []}, {"who": ["e1"], "do": "stop", "to": ["x", null], "in": 5}, {"who": ["e1"], "do": "unload", "to": {}},
 			{"who": ["e1"], "do": "move", "to": "secret", "in": 5}, {"orders": range(13).map(func(_i): return {"who": ["e1"], "do": "stop", "queue": true})}]:
 		no("battle_order", x, "nonsense %s" % str(x).left(50))
 	mode.battle.now.e2.at = [390, 0]

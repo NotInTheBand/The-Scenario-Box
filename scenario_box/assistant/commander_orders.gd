@@ -121,6 +121,8 @@ func _wrong(one) -> String:
 		return no
 	if not one.get("do") in c.ORDERS:
 		return "\"do\" is one of: %s." % ", ".join(c.ORDERS)
+	if one.get("to") != null and not one.to is String and not c._is_point(one.to):      # also where it isn't needed, because it is written down
+		return "\"to\" is a point such as [120, -340], one of the places, or a group that you know of."
 	if one.has("after"):
 		if not one.after is Array or one.after.is_empty() or one.after.size() > c.MOST_WHO:
 			return "\"after\" is a list of your groups."

@@ -83,6 +83,8 @@ The quick way: choose a group, a person or an area on the map, or a goal, a talk
 
 **Two people against each other:** choosing "A player" for the other side gives it a role and the groups that nobody else leads, and keeps the goals for the first side. "The same goal for East" in a goal makes the second one.
 
+**A campaign:** "Campaign" under "Before and after" makes the next mission in the same folder, with the same sides, players and unit types, on this map or another. The page shows all missions, where each ending leads, what is remembered and who stays dead. It is a file of its own, so changes there are written at once and have their own undo. Its first mission has to be saved, which the button does. People who stay dead belong to all missions: changing one anywhere changes them everywhere. Playing a whole campaign from the editor isn't possible yet, only each mission. From the Scenarios page it is.
+
 **Waves:** T on a group finds the ready-made triggers by name, too. "Waves" says what happens once all are beaten. Opened again with another group, it adds a wave after the last one.
 
 **Towns are places:** wherever a place is asked for, also for a goal, the map's named towns are in the list. Choosing one makes its area.

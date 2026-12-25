@@ -18,7 +18,7 @@ const GROUPS := {
 	"mission": [
 		["group.upon", ["groups", "areas", "routes"]],
 		["group.story", ["triggers", "people", "posts", "talks", "music", "goals", "values", "seats"]],
-		["group.around", ["briefing", "endings", "difficulty"]],
+		["group.around", ["briefing", "endings", "difficulty", "campaign"]],
 		["group.made", ["unit_types"]],
 	],
 }
@@ -114,6 +114,7 @@ var quick: RefCounted
 var ready_made: RefCounted
 var anything: RefCounted
 var place_here: RefCounted
+var missions: RefCounted
 var carry: RefCounted
 var dry: Control                    # the dry run
 var tests: RefCounted
@@ -637,6 +638,8 @@ func _make_right() -> Control:
 	anything.window = self
 	anything.desk = desk
 	anything.mission = mission
+	missions = scripts.missions.new()
+	missions.window = self
 	place_here = scripts.place_here.new()
 	place_here.window = self
 	place_here.desk = desk
@@ -684,6 +687,7 @@ func work_on(scenario: Dictionary, saved: bool) -> void:
 	mission.edits = edits
 	mission.words_of = files.words
 	mission.shared = files.people()
+	missions.look_again()
 	_find_own_units()
 	tell.own_steps = mission.all_of("own_steps")
 	# An answer that is still on its way belongs to the scenario before.
@@ -1047,6 +1051,8 @@ func save(then := Callable()) -> void:
 func _save_now(then: Callable) -> void:
 	if files.save(desk.edits.scenario):
 		_mark_saved()
+		mission.shared = files.people()
+		missions.look_again()
 		tests.save()
 		link.tools.keep_all()
 		if not is_saved():
@@ -1286,7 +1292,7 @@ func _layer_row(which: String) -> Control:
 	name.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	inside.add_child(name)
-	var count: int = mission.briefing().size() if which == "briefing" else (0 if which in mission.ALONE else desk.ids(which).size())
+	var count: int = mission.briefing().size() if which == "briefing" else missions.missions().size() if which == "campaign" else (0 if which in mission.ALONE else desk.ids(which).size())
 	var from_code: bool = desk.is_land(which) and not desk.is_drawn(which)
 	var after: Label = look.label("" if count == 0 else str(count), 13, look.FAINT if from_code else look.SOFT)
 	after.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -1529,10 +1535,33 @@ func _fill_list() -> void:
 		return
 	for id in all.slice(0, MOST_ROWS):
 		_list.add_child(_thing_row(id))
-	if all.is_empty() and not desk.layer in mission.ALONE:
+	if desk.layer == "people" and wanted == "":
+		_fill_shared()
+	if all.is_empty() and not desk.layer in mission.ALONE and not (desk.layer == "people" and wanted == "" and not mission.shared.is_empty()):
 		_list.add_child(parts.padded(look.paragraph(_say("list.nothing" if wanted != "" else ("list.empty_story" if desk.has_sheet(desk.layer) or desk.layer == "people" else "list.empty")), 4, 13, look.FAINT), 8, 6))
 	elif all.size() > MOST_ROWS:
 		_list.add_child(parts.padded(look.label(_say("list.more", {"count": all.size() - MOST_ROWS}), 13, look.FAINT), 8, 6))
+
+
+## People whom all missions of the campaign know. A click brings one in here to be changed, and that then counts everywhere.
+func _fill_shared() -> void:
+	for p in mission.shared:
+		if mission.all_of("people").has(p):
+			continue
+		var row: Button = parts.button(mission.title("people." + str(p)), func() -> void:
+			if mission.own_person(str(p)):
+				desk.choose(["people." + str(p)]), "", _say("campaign.person_tip") if missions.is_there() else "")
+		row.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		row.add_theme_font_size_override("font_size", 13)
+		row.add_theme_stylebox_override("normal", look.box(Color.TRANSPARENT, 8, 2))
+		row.custom_minimum_size.y = 27
+		var after: Label = look.label(_say("mission.shared"), 12, look.FAINT)
+		after.set_anchors_preset(Control.PRESET_FULL_RECT)
+		after.offset_right = -10
+		after.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		after.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		row.add_child(after)
+		_list.add_child(row)
 
 
 ## Everything in the mission that has these words in its name, its texts or its notes.
@@ -3226,8 +3255,12 @@ func _start_list(title: String, all: Array, copy_: bool, none: String) -> Contro
 	made.add_child(look.gap(8))
 	var rows: VBoxContainer = look.column(2)
 	made.add_child(parts.scroll(rows))
+	var folder := ""
 	for one in all.slice(0, 100):
-		var b: Button = parts.button(one.title, func() -> void: open_file(one.folder, one.name, copy_))
+		if not copy_ and one.campaign != "" and one.folder != folder:
+			rows.add_child(parts.padded(look.label(_say("start.campaign", {"what": look.plain(one.campaign, 60)}), 13, look.SOFT, 560), 13, 8, 8, 2))
+		folder = one.folder
+		var b: Button = parts.button(("%d. %s" % [one.step + 1, one.title]) if not copy_ and one.campaign != "" else one.title, func() -> void: open_file(one.folder, one.name, copy_))
 		b.custom_minimum_size.y = 40
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.clip_text = true

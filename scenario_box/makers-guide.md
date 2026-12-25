@@ -241,6 +241,17 @@ Players pick the difficulty before the battle. Normal is what you built. What ea
 - A group can be there on some levels only. That is on the right when you choose it, and it is often better than higher numbers.
 - Play it: Hard starts the mission on that level.
 
+## Several missions in a row
+<!-- here: campaign -->
+
+A campaign begins with the mission that is open. Add the next mission makes a second one, on the same map or on another, for the same players. Under Campaign you see all of them, and Open takes you from one to the other.
+
+- Each ending leads somewhere: to another mission, to the same one again, or to the end. Another way makes it depend on an ending of your own or on what is remembered.
+- What is remembered goes from mission to mission. One mission sets "Bridge stands" with a trigger, and a later one asks it, like any switch of its own.
+- Who stays dead has the people whose death counts. Whoever is ticked there and falls isn't in the missions after it.
+
+What you change on that page is saved at once and has an Undo of its own. Every mission has to be ready to play by itself. The page says which one isn't yet.
+
 ## Unit types of your own
 <!-- here: unit_types -->
 

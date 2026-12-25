@@ -48,7 +48,16 @@ func own() -> Array:
 		return []
 	var out := in_folders(Array(DirAccess.get_directories_at(mine)).map(func(n: String) -> String: return mine.path_join(n)))
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.date > b.date)
-	return out
+	# The missions of a campaign stand together, where the one changed last would, and in the order in which they are played.
+	var together := []
+	for one in out:
+		if one.campaign == "":
+			together.append(one)
+		elif not one in together:
+			var with: Array = out.filter(func(other: Dictionary) -> bool: return other.folder == one.folder and other.campaign != "")
+			with.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.step < b.step)
+			together.append_array(with)
+	return together
 
 
 ## Takes a pack of the maker's own out of their list. It isn't deleted: the folder moves to `removed`, beside `mine`. Gives where it
@@ -79,9 +88,44 @@ func in_folders(folders: Array) -> Array:
 		var from := reader(one)
 		if from == null:
 			continue
+		var order := _in_campaign(from)
 		for n in from.scenarios:
-			out.append({"folder": one, "name": n, "title": from.words(from.scenarios[n].get("title", n)),
+			out.append({"folder": one, "name": n, "campaign": order.title if n in order.all else "", "step": order.all.find(n), "title": from.words(from.scenarios[n].get("title", n)),
 				"about": from.words(from.scenarios[n].get("about", "")), "date": FileAccess.get_modified_time(_file(one, n))})
+	return out
+
+
+# The first campaign of a pack: {title, all}, with its scenarios in order.
+func _in_campaign(from: RefCounted) -> Dictionary:
+	for c in from.campaigns.values():
+		if not c is Dictionary or not c.get("missions") is Dictionary:
+			continue
+		var some := []
+		for m in in_order(c):
+			var about: Variant = c.missions[m]
+			if about is Dictionary and about.get("scenario") is String and not about.scenario in some:
+				some.append(about.scenario)
+		if some.size() > 1:
+			var title: String = from.words(c.get("title", "")).strip_edges() if c.get("title") is String else ""
+			return {"title": title if title != "" else from.folder.get_file(), "all": some}
+	return {"title": "", "all": []}
+
+
+## The missions of a campaign as a player meets them who wins: from the first one along the ways that always hold, then what only
+## a condition or a defeat leads to, and last those that nothing leads to.
+static func in_order(campaign: Dictionary) -> Array:
+	var missions: Dictionary = campaign.missions
+	var out := []
+	var todo: Array = [campaign.get("start")] + missions.keys()
+	while not todo.is_empty() and out.size() < 200:
+		var m: Variant = todo.pop_front()
+		if m in out or not missions.has(m):
+			continue
+		out.append(m)
+		var next: Variant = missions[m].get("next") if missions[m] is Dictionary else null
+		var ways: Array = next.filter(func(way: Variant) -> bool: return way is Dictionary) if next is Array else []
+		var always: Array = ways.filter(func(way: Dictionary) -> bool: return not way.has("if") and str(way.get("ended", "")) == "won")
+		todo = (always + ways).map(func(way: Dictionary) -> Variant: return way.get("to")) + todo
 	return out
 
 
@@ -143,6 +187,98 @@ func _scenarios_in(campaign: Dictionary) -> Array:
 	return missions.values().map(func(m: Variant) -> String: return str(m.get("scenario", "")) if m is Dictionary else "") if missions is Dictionary else []
 
 
+# --- The other missions of the pack --------------------------------------------------------------
+
+## Writes a campaign of the open pack, and names it in pack.json.
+func save_campaign(called: String, data: Dictionary) -> bool:
+	if not is_mine() or not _is_plain(called):
+		return false
+	var file := "campaigns/%s.json" % called
+	var good := _write(folder, file, data) and _name_in_pack("campaigns", called)
+	look_again()
+	if good and data.get("title") is String:
+		_name_mod(words(data.title))
+	return good
+
+
+## Another scenario in the open pack. Gives its name, or "" if it couldn't be written.
+func add_scenario(title: String, scenario: Dictionary) -> String:
+	if not is_mine():
+		return ""
+	var plain := _plain_name(title)
+	var out := plain
+	var i := 2
+	while FileAccess.file_exists(_file(folder, out)):
+		out = "%s_%d" % [plain, i]
+		i += 1
+	if not _write(folder, "scenarios/%s.json" % out, scenario) or not _name_in_pack("scenarios", out):
+		return ""
+	look_again()
+	return out
+
+
+## From now on every mission of the pack knows this person.
+func share_person(called: String, about: Dictionary) -> bool:
+	var good := is_mine() and _change_file("pack.json", func(pack: Dictionary) -> void:
+		var all: Dictionary = pack.people if pack.get("people") is Dictionary else {}
+		all[called] = about.duplicate(true)
+		pack["people"] = all)
+	look_again()
+	return good
+
+
+# A person of the campaign is the same in all missions. So what was changed about them here counts for the others, too, and a
+# scenario that has them with older words lets go of those.
+func _share_changes(scenario: Dictionary) -> void:
+	var from := reader(folder)
+	var own: Variant = scenario.get("people")
+	if from == null or from.campaigns.is_empty() or not own is Dictionary or not from.pack.get("people") is Dictionary:
+		return
+	var both: Array = own.keys().filter(func(p: Variant) -> bool: return own[p] is Dictionary and from.pack.people.has(p))
+	if both.is_empty():
+		return
+	if both.any(func(p: Variant) -> bool: return JSON.stringify(own[p], "", true) != JSON.stringify(from.pack.people[p], "", true)):
+		_change_file("pack.json", func(pack: Dictionary) -> void:
+			for p in both:
+				pack.people[p] = own[p].duplicate(true))
+	for n in from.scenarios:
+		var theirs: Variant = from.scenarios[n].get("people")
+		if n != name and theirs is Dictionary and both.any(func(p: Variant) -> bool: return theirs.has(p)):
+			_change_file("scenarios/%s.json" % n, func(other: Dictionary) -> void:
+				for p in both:
+					other.people.erase(p)
+				if other.people.is_empty():
+					other.erase("people"))
+	look_again()
+
+
+func _name_in_pack(part: String, called: String) -> bool:
+	return _change_file("pack.json", func(pack: Dictionary) -> void:
+		var all: Array = pack[part] if pack.get(part) is Array else []
+		if not called in all:
+			all.append(called)
+		pack[part] = all)
+
+
+# Others see the name of the mod: the campaign's, once there is one.
+func _name_mod(title: String) -> void:
+	if title.strip_edges() != "":
+		_change_file("mod.json", func(mod: Dictionary) -> void: mod["name"] = title.strip_edges())
+
+
+# Reads a file of the open pack, changes it and writes it. One that can't be read stays as it is.
+func _change_file(path: String, how: Callable) -> bool:
+	var file := folder.path_join(path)
+	if not is_mine() or not _is_inside(folder, path) or not FileAccess.file_exists(file) or FileAccess.get_size(file) > 4 * 1024 * 1024:
+		return false
+	var json := JSON.new()
+	if json.parse(FileAccess.get_file_as_string(file)) != OK or not json.data is Dictionary:
+		return false
+	var before := JSON.stringify(json.data)
+	how.call(json.data)
+	return JSON.stringify(json.data) == before or _write(folder, path, json.data)
+
+
 func _become_new(kept_as := "") -> void:
 	folder = ""
 	_date = 0
@@ -188,6 +324,7 @@ func save(scenario: Dictionary) -> bool:
 	_unread = false
 	_date = FileAccess.get_modified_time(_file(folder, name))
 	_name_pack(scenario)
+	_share_changes(scenario)
 	forget_kept(safe)
 	if _reader == null or _reader.folder != folder:
 		look_again()
@@ -357,6 +494,16 @@ func drop_dry_run(called: String) -> void:
 
 # "Hold the village!" becomes hold_the_village, or hold_the_village_2 when there is one.
 func _free_name(title: String) -> String:
+	var plain := _plain_name(title)
+	var out := plain
+	var i := 2
+	while DirAccess.dir_exists_absolute(mine.path_join(out)):
+		out = "%s_%d" % [plain, i]
+		i += 1
+	return out
+
+
+static func _plain_name(title: String) -> String:
 	var plain := ""
 	for c in title.to_lower().replace("ä", "ae").replace("ö", "oe").replace("ü", "ue").replace("ß", "ss").left(40):
 		plain += c if (c >= "a" and c <= "z") or (c >= "0" and c <= "9") else "_"
@@ -366,12 +513,7 @@ func _free_name(title: String) -> String:
 	# Windows keeps names such as "con" and "nul" for itself.
 	if plain == "" or not (plain[0] >= "a" and plain[0] <= "z") or plain in ["con", "prn", "aux", "nul"] or plain.length() == 4 and plain.left(3) in ["com", "lpt"]:
 		plain = ("map_" + plain).trim_suffix("_")
-	var out := plain
-	var i := 2
-	while DirAccess.dir_exists_absolute(mine.path_join(out)):
-		out = "%s_%d" % [plain, i]
-		i += 1
-	return out
+	return plain
 
 
 static func _file(of: String, which: String) -> String:

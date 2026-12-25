@@ -9,11 +9,11 @@ extends RefCounted
 const PARTS := {
 	"groups": ["groups"], "areas": ["places"], "routes": ["places"], "triggers": ["events", "own_steps"], "people": ["people"],
 	"posts": ["posts"], "talks": ["talks"], "goals": ["goals"], "values": ["values"], "music": ["music"], "seats": ["seats"], "unit_types": ["unit_types"],
-	"briefing": [], "difficulty": [], "endings": ["endings"],
+	"briefing": [], "difficulty": [], "endings": ["endings"], "campaign": [],
 }
 const ON_MAP := ["areas", "routes", "groups"]
-const SHEETS := ["triggers", "posts", "talks", "music", "goals", "values", "seats", "unit_types", "briefing", "endings", "difficulty"]
-const ALONE := ["briefing", "difficulty"]      # sheets for one thing, without a list of entries
+const SHEETS := ["triggers", "posts", "talks", "music", "goals", "values", "seats", "unit_types", "briefing", "endings", "difficulty", "campaign"]
+const ALONE := ["briefing", "difficulty", "campaign"]      # sheets for one thing, without a list of entries
 const ONES := {"events": "trigger", "own_steps": "own_step", "groups": "group", "places": "area", "people": "person", "talks": "talk", "goals": "goal", "values": "value", "music": "music",
 	"seats": "seat", "posts": "post", "unit_types": "unit_type", "endings": "ending"}
 ## These share their names in the file with each other, because orders and conditions only say "guard".
@@ -28,6 +28,8 @@ var map_data: RefCounted
 var words_of: Callable
 ## People that the whole pack shares. They can be used here, but not changed.
 var shared := {}
+## What the campaign remembers from one mission to the next. It can be asked and set here like the mission's own values.
+var remembered := {}
 ## Unit types that the mission or its pack has made, as the reader worked them out.
 var own_units := {}
 
@@ -66,6 +68,12 @@ func entry(id: String) -> Variant:
 	return found if found is Dictionary else null
 
 
+## A switch, number or word of the mission or of its campaign, or null.
+func value_of(name: String) -> Variant:
+	var own: Variant = entry("values." + name)
+	return own if own != null or not remembered.get(name) is Dictionary else remembered[name]
+
+
 func ids(row: String) -> Array:
 	var out := []
 	for part in PARTS.get(row, []):
@@ -81,6 +89,8 @@ func title(id: String) -> String:
 	var e: Variant = entry(id)
 	if e == null:
 		e = shared.get(name_of(id)) if part_of(id) == "people" else all_of(id.get_slice(".", 0)).get(name_of(id))
+	if e == null and part_of(id) == "values":
+		e = remembered.get(name_of(id))
 	for key in {"goals": ["name", "text"], "endings": ["title"]}.get(part_of(id), ["name"]):
 		if e is Dictionary and e.get(key) is String and e[key] != "":
 			return look.plain(read(e[key]), 60)
@@ -416,6 +426,9 @@ func options(kind: String) -> Array:
 		"talk": add.call("talks", " ")
 		"value":
 			add.call("values")
+			for n in remembered:
+				if not all_of("values").has(n):
+					out.append([str(n), title("values." + str(n)), say("campaign.remembered")])
 			if words.has("difficulty"):
 				out.append(["difficulty", say("mission.difficulty"), " "])
 		"event": add.call("events")
@@ -458,6 +471,17 @@ func add(part: String, new_entry: Dictionary, called: String) -> String:
 			edits.set_part([part], {})
 		edits.set_part([part, name], new_entry))
 	return "%s.%s" % [part, name]
+
+
+## Somebody whom the pack shares stands in this mission from now on, so that they can be changed.
+func own_person(name: String) -> bool:
+	if not shared.get(name) is Dictionary or all_of("people").has(name):
+		return false
+	_as_one(say("do.change_one", {"what": title("people." + name)}), func() -> void:
+		if not edits.scenario.get("people") is Dictionary:
+			edits.set_part(["people"], {})
+		edits.set_part(["people", name], shared[name].duplicate(true)))
+	return entry("people." + name) != null
 
 
 # Several changes as one step. Inside a step that somebody else began, they become a part of that one.

@@ -301,14 +301,14 @@ static func mission_with(what: Dictionary, key: String, value: Variant) -> Dicti
 
 # What an answer sets a switch, counter or word to, before the maker says more.
 func _first_of(v: String) -> Variant:
-	var e: Variant = sheet.mission.entry("values." + v)
+	var e: Variant = sheet.mission.value_of(v)
 	var type: Variant = e.get("type") if e != null else "switch"
 	return true if sheet.parts.same(type, "switch") else e.get("start", 0)
 
 
 func _what_to_set(chip: Button, id: String, spot: String, sets: Dictionary, v: String) -> void:
 	var mission: RefCounted = sheet.mission
-	var e: Variant = mission.entry("values." + v)
+	var e: Variant = mission.value_of(v)
 	var put := func(now: Variant) -> void:
 		if now == null:
 			mission.take_out(id, ["%s.set.%s" % [spot, v]] if sets.size() > 1 else [spot + ".set"])

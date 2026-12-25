@@ -119,7 +119,7 @@ func ask(near: Rect2, kind: String, value: Variant, done: Callable, can_go := fa
 		_all = _all.filter(func(one: Array) -> bool: return not (one[0] is String and one[0] == "difficulty"))
 	if single == "value" and field in NUMBERS:
 		_all = _all.filter(func(one: Array) -> bool:
-			var about: Variant = mission.entry("values." + str(one[0]))
+			var about: Variant = mission.value_of(str(one[0]))
 			return not about is Dictionary or str(about.get("type")) == "number")
 	var writes: bool = single in ["time", "number", "percent", "text", "anything", "sum", "name"]
 	if can_go and (value != null or writes):

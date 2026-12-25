@@ -61,7 +61,7 @@ The upper rows on the left are things you put on the land: trenches, wire, mines
 
 - Lines such as trenches are clicked point by point. Right click ends them.
 - R turns what is chosen, M mirrors it, X makes it face the other way.
-- Look in 3D shows the map in the game, without a battle. You can go on building there. The land can be drawn there too, right on the ground, and Build it again shows how it came out.
+- Look in 3D shows the map in the game, without a battle. You can go on building there. The land can be drawn there too, right on the ground. It lies there see-through at first, and red where something is to go. Build it again makes it real.
 
 Use trenches and ruins to tell people something. A line of trenches says where the enemy expects you, and a gap in the wire says where to go.
 
@@ -166,7 +166,7 @@ A talk is a few lines between people. By itself it does nothing. A trigger start
 - Say what the player can't see: "More of them behind the village!"
 - Story talks are always heard. Battle talks are dropped when they would come too late. Chatter only fills silence.
 - Anybody on the field can die, and then somebody else says their lines. So avoid "I" with a story behind it.
-- A talk can end with a question to the player. Let each answer set a switch, and a trigger wait for that switch. The green tick is the answer that counts when nobody gives one.
+- A talk can end with a question to the player. Press Then… beside an answer and pick what follows: it becomes a trigger that waits for this answer. The green tick is the answer that counts when nobody gives one.
 
 ## Sounds and faces
 <!-- here: music -->
@@ -306,7 +306,7 @@ You have a mission. These make it a better one, the easiest first:
 2. **A second way to end.** What if the player saves everybody, or nobody?
 3. **Guards who notice.** Let a patrol walk a route, and let something happen when it sees the player.
 4. **Somebody with a name.** A commander on the other side is worth more than twenty men.
-5. **A choice.** A talk can end with a question, and the answer turns a switch.
+5. **A choice.** A talk can end with a question, and Then… beside each answer says what follows.
 
 The half-finished missions show the first four. Begin one and look at its triggers:
 

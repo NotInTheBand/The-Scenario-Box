@@ -422,11 +422,15 @@ func _make_middle() -> Control:
 	field_view.look = look
 	field_view.symbols = symbols
 	field_view.map_data = desk.map_data
+	field_view.plan_script = scripts.plan
 	field_view.set_anchors_preset(Control.PRESET_FULL_RECT)
 	field_view.things = func() -> Array:
-		if desk.work == "map" and not desk.is_land(desk.layer):
-			return []
-		return desk.things().filter(func(thing: Array) -> bool: return desk.is_land(thing[1]) if desk.work == "map" else thing[1] in ["places", "groups"])
+		var land: bool = desk.is_land(desk.layer)
+		return desk.things().filter(func(thing: Array) -> bool: return (thing[1] in ["places", "groups"]) == (desk.work == "mission") and (land or not desk.is_land(thing[1])))
+	field_view.built_as = func(id: String) -> Dictionary: return _built.get(id, {})
+	field_view.houses = func() -> Array: return desk.survey.get("houses", [])
+	field_view.over_of = func(at: Vector2) -> String:
+		return hand.thing_under(at) if desk.pointer_inside and desk.work == "map" and desk.tool.layer == "" and not hand.busy() else ""
 	field_view.names_of = func(id: String) -> String:
 		return "" if _ground_follows and id.begins_with("country.towns") else _name_on_map(id)       # that ground has them already
 	field_view.draw_arrows = func(on: Control) -> void:
@@ -786,6 +790,7 @@ func _changed(ids: Array) -> void:
 		_fill_land_note.call_deferred()
 		if mode == "walking":
 			_again.visible = not _ground_follows and _land_drawn() != _land_shown
+			field_view.land_changed()
 	if mode == "walking":
 		said.emit({"m": "show", "ids": ids})
 
@@ -834,8 +839,8 @@ func _process(seconds: float) -> void:
 		_look_first -= seconds
 		if not _waiting_survey or _look_first < 0.0:
 			_walk_there()
-	if _copying and hand.placing.is_empty():
-		_copy_is_done()
+	if in_field():
+		desk.pointer_inside = get_viewport().gui_get_hovered_control() == null       # over our own panels nothing is placed
 	if _again.visible:
 		var over: Control = _land_note if _land_note.visible else _side_box
 		_again.position = Vector2(12, over.position.y + over.size.y + 8.0 if over.visible else 12.0)
@@ -1116,8 +1121,6 @@ func set_work(now: String) -> void:
 	_show_field()
 	refresh_all()
 	_wait_check = 0.0
-	if mode == "walking":
-		_tell_tool()
 
 
 ## What has no place on the map gets a sheet over it. The map keeps its place and size behind it.
@@ -1393,9 +1396,7 @@ func _fill_side() -> void:
 	row.add_child(parts.choice(side_choices(), desk.side, func(value: String) -> void:
 		desk.side = value
 		if desk.tool.layer == "groups":
-			_fill_strip.call_deferred()
-		if mode == "walking":
-			_tell_tool(), true))
+			_fill_strip.call_deferred(), true))
 	_side_box.reset_size()
 
 
@@ -1897,7 +1898,7 @@ func _fill_pieces() -> void:
 		words.add_child(look.label(_say("pieces.size", {"count": int(one.get("things", 0)), "wide": roundi(one.size[0]), "deep": roundi(one.size[1])}), 12, look.FAINT))
 		inside.add_child(words)
 		row.pressed.connect(func() -> void:
-			_hold_copy(read.piece)
+			hand.hold_copy(read.piece)
 			_show_hint())
 		_list.add_child(row)
 	if all.is_empty():
@@ -2061,10 +2062,6 @@ func _chosen_changed() -> void:
 			var on: bool = row.get_meta("id") in desk.chosen
 			row.get_theme_stylebox("normal").bg_color = Color(1, 1, 1, 0.1) if on else Color.TRANSPARENT
 	_show_hint()
-	if mode == "walking" and not _quiet:
-		said.emit({"m": "chosen", "ids": [] if in_field() else desk.chosen.duplicate()})
-
-var _quiet := false
 
 
 func _layer_changed() -> void:
@@ -2076,7 +2073,6 @@ func _layer_changed() -> void:
 	view.refresh()
 	if mode == "walking":
 		_show_field()
-		_tell_tool()
 		_show_hint()
 
 
@@ -2088,17 +2084,6 @@ func _tool_changed() -> void:
 	_details.fill()
 	view.mouse_default_cursor_shape = Control.CURSOR_ARROW if desk.tool.layer == "" else Control.CURSOR_CROSS
 	view.refresh_over()
-	if mode == "walking":
-		_tell_tool()
-
-
-func _tell_tool() -> void:
-	# What belongs to the mission and the land is placed by our own hand, over there as well.
-	if in_field():
-		said.emit({"m": "tool", "layer": "", "kind": ""})
-		return
-	var fields := {"side": desk.side} if desk.tool.layer == "works" else {}
-	said.emit({"m": "tool", "layer": desk.tool.layer, "kind": desk.tool.kind, "fields": fields})
 
 
 func _show_where(p: Vector2) -> void:
@@ -2115,8 +2100,8 @@ func _fill_hint() -> void:
 		_hint.text = _pick.text
 		return
 	var key := "hint.select"
-	if mode == "walking" and desk.work == "map" and hand.placing.is_empty() and desk.tool.layer == "" and (not in_field() or desk.chosen.is_empty()):
-		key = "hint.walking_land" if in_field() else "hint.walking"
+	if mode == "walking" and desk.work == "map" and hand.placing.is_empty() and desk.tool.layer == "" and desk.chosen.is_empty():
+		key = "hint.walking_land" if desk.is_land(desk.layer) else "hint.walking"
 	elif mode == "dry":
 		key = "hint.dry"
 	elif mode == "walking" and desk.work == "mission" and hand.placing.is_empty() and desk.tool.layer == "" and not _mission_sheet.visible:
@@ -2478,8 +2463,6 @@ func _key(event: InputEventKey, writing: bool) -> bool:
 		return true
 	if mode == "loading" or _mission_sheet.visible:
 		return false
-	if mode == "walking" and not in_field() and not (event.keycode in [KEY_M, KEY_X, KEY_V, KEY_F] or event.keycode >= KEY_1 and event.keycode <= KEY_9):
-		return false            # the rest is the walk view's own, see _key in walk.gd
 	if mode == "walking" and event.keycode in [KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN, KEY_P, KEY_PLUS, KEY_EQUAL, KEY_KP_ADD, KEY_MINUS, KEY_KP_SUBTRACT]:
 		return false            # these move the camera there, or mean nothing
 	match event.keycode:
@@ -2566,7 +2549,7 @@ func _escape() -> void:
 		if desk.tool.layer != "":
 			desk.take_tool("", "")
 		else:
-			said.emit({"m": "back", "esc": true})
+			said.emit({"m": "back"})
 	elif hand.stop():
 		_show_hint()
 	elif desk.tool.layer != "":
@@ -2644,29 +2627,8 @@ func paste() -> void:
 		var why: Array = read.get("found", [])
 		toast(_say("copy.nothing") if why.is_empty() else _say("copy.wrong", {"why": why[0].text}))
 		return
-	_hold_copy(read.piece)
+	hand.hold_copy(read.piece)
 	_show_hint()
-
-
-## The copy lies in our own hand, in the walk view as well, until it is placed or let go of.
-func _hold_copy(piece: Dictionary) -> void:
-	if mode == "walking" and not _copying:
-		desk.take_tool("", "")
-		_copying = true
-		_show_field()
-		_tell_tool()
-	hand.hold_copy(piece)
-
-
-func _copy_is_done() -> void:
-	_copying = false
-	_show_field()
-	_tell_tool()
-	_show_hint()
-	if mode == "walking":
-		said.emit({"m": "chosen", "ids": [] if in_field() else desk.chosen.duplicate()})
-
-var _copying := false            # a copy is in the hand in the walk view
 
 
 ## With `to`, the middle of the copies comes to lie there, or else a little beside the first ones.
@@ -3475,8 +3437,7 @@ func _set_mode(now: String) -> void:
 	_show_hint()
 
 
-## While the maker looks at the real battlefield, groups, areas, routes and the land are worked on there with the same hand as on
-## the map. What stands on the land (trenches, buildings, craters) is walk.gd's own.
+## While the maker looks at the real battlefield, everything is worked on there with the same hand as on the map.
 func _show_field() -> void:
 	var on := in_field()
 	if (hand.view == field_view) != on:
@@ -3496,7 +3457,7 @@ func _show_field() -> void:
 
 
 func in_field() -> bool:
-	return mode == "walking" and desk.edits != null and (desk.work == "mission" or desk.is_land(desk.layer) or _copying)
+	return mode == "walking" and desk.edits != null
 
 
 func _field_input(event: InputEvent) -> bool:
@@ -3529,26 +3490,19 @@ func hear(message: Dictionary) -> void:
 				_cover_text.text = _say("walk.loading") + "\n%d %%" % roundi(clampf(float(message.get("share", 0.0)), 0.0, 1.0) * 100.0)
 		"walking":
 			_ground_follows = message.get("follows") == true
+			if not _ground_follows:
+				field_view.land_built(desk.land)
 			_set_mode("walking")
-			_tell_tool()
 			if _told_after != "":
 				toast(_told_after, 10.0)       # the map took longer to load than that was to be read
 				_told_after = ""
-			said.emit({"m": "chosen", "ids": [] if in_field() else desk.chosen.duplicate()})
-			_show_field()
 		"built":
 			_built[str(message.get("id", ""))] = message
+			field_view.refresh()
 			if message.get("state") == "later":
 				toast(_say("walk.later"))
 			elif message.get("state") == "refused":
 				_wait_check = CHECK_AFTER
-		"chosen":
-			_quiet = true
-			desk.choose(message.get("ids", []))
-			_quiet = false
-		"pointed":
-			if symbols.is_point(message.get("at")):
-				_show_where(Vector2(message.at[0], message.at[1]))
 		"left":
 			_set_mode("map")
 			if symbols.is_point(message.get("at")):

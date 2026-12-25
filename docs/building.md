@@ -35,7 +35,7 @@ In a new mission without the guide on, a list on the right says **what comes nex
 1. Size, season, towns, cities and high ground, then **Roll a map** until one fits. Or type the code of a map they know.
 2. **Use this map** opens the editor on the side **Map**.
 3. If they like: trenches, buildings, ruins and craters, or towns, roads, rivers, woods, high ground and starting places of their own. The first change to a layer of the land makes that layer theirs.
-4. **Look in 3D** builds the map in the game in about half a minute. Everything can be built there as well: works, groups, areas, routes, triggers and the land. After a change to the land, "Build it again" shows the new ground from the same spot. Esc leads back.
+4. **Look in 3D** builds the map in the game in about half a minute. Everything can be built there as well: works, groups, areas, routes, triggers and the land. A house or a trench goes along while it is pulled. Drawn land is see-through at first, and "Build it again" shows the new ground from the same spot. Esc leads back.
 
 Nobody has to change the map. While the mission can't be played yet, the counter at the top says "Map is fine" instead of "No problems", and the list of problems has a button to the mission.
 
@@ -83,7 +83,7 @@ Esc leads from an open trigger to the list of all, and from there back to the ma
 
 **Talks** are lines between people. Without anybody to speak, the talk itself offers to add somebody. **Switches and counters** let one trigger wait for another. Talks, switches and counters are renamed like everything else (F2), and what uses them follows.
 
-A talk can end with a **question** to the players, with up to four answers. What an answer sets, a trigger can ask about. **Stages** divide a longer mission: they are on the right while no trigger is chosen, and each trigger can belong to one.
+A talk can end with a **question** to the players, with up to four answers. **Then…** beside an answer makes a trigger for what follows it. The word that remembers the answers comes along by itself, and the button leads to that trigger from then on. **Stages** divide a longer mission: they are on the right while no trigger is chosen, and each trigger can belong to one.
 
 **Before and after** has the **Briefing**, with what is said and what is drawn on the map, the **Endings**: words of one's own for won and lost, and others that a trigger leads to, and the **Difficulty**: what easy and hard change in percent, or that there is only normal. Each level can be played from there, and a group can be there on some levels only.
 

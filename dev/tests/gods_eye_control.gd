@@ -466,9 +466,17 @@ func test_into_cover() -> void:
 	b.cover = rocks.call(560.0, 0.0)
 	act(order.merged({"cover": true}))
 	same(b.orders.a.at, [500.0, 0.0], "not far out of the way")
+	b.at.a = [0, -13]
+	b.at.c = [0, 13]
+	b.cover = rocks.call(498.0, 11.0)          # where the second one goes anyway
+	act(order.merged({"who": ["a", "c"], "cover": true}, true))
+	same([b.orders.a.at, b.orders.c.at], [[500.0, -13.0], [500.0, 13.0]], "nor to a spot that another one of the same order gets")
+	act({"a": "order", "who": ["a"], "do": "stop"})
+	act({"a": "order", "who": ["c"], "do": "stop"})
+	b.at.a = [0, 0]
 	b.cover = rocks.call(498.0, -2.0) + rocks.call(520.0, 0.0) + rocks.call(522.0, 0.0)
 	act(order.merged({"cover": true}))
-	same(b.orders.a.at, [500.0, 0.0], "whoever has enough there stays")
+	same([b.orders.a.at, b.orders.a.radius], [[500.0, 0.0], 11.0], "whoever has enough there stays, but comes right up to it")
 	b.cover = range(8000).map(func(i): return Vector2(450 + i % 100, -40 + i / 100))
 	var began := Time.get_ticks_usec()
 	act(order.merged({"cover": true, "at": [440, 0]}, true))

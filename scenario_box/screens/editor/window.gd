@@ -248,6 +248,7 @@ var _ask := 0
 var _waiting_survey := false
 var _built := {}
 var _things_dirty := false
+var _only_pulled := []           # what the hand is pulling, if nothing else on the map has changed
 var _copied := ""
 var _held := ""                # what was copied of a mission, where the computer has no clipboard for us
 var _alt := false
@@ -977,7 +978,8 @@ func make_new() -> void:
 # --- Every change --------------------------------------------------------------------------------
 
 func _changed(ids: Array) -> void:
-	desk.forget()
+	desk.forget(ids if hand.busy() else [])
+	_only_pulled = ids if hand.busy() and desk.are_alone(ids) and (not _things_dirty or _only_pulled == ids) else []
 	tell.own_steps = mission.all_of("own_steps")
 	if ids.any(func(id: Variant) -> bool: return str(id).begins_with("unit_types")):
 		_find_own_units()
@@ -1090,7 +1092,11 @@ func _process(seconds: float) -> void:
 	if _things_dirty:
 		_things_dirty = false
 		_mark_chosen()
-		view.refresh()
+		if _only_pulled.is_empty() or eyes.on:
+			view.refresh()
+		else:
+			view.refresh_held(_only_pulled)
+		_only_pulled = []
 		if is_in_3d() or not hand.busy():
 			_overview.refresh()
 		if not hand.busy() and not _is_pressing():

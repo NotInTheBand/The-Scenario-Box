@@ -17,7 +17,7 @@ If you don't know which one to take, do the first one once and use half-finished
 
 Ctrl+K opens one list with everything: tools, new things, pages and whatever is in your scenario. Type a few letters of what you want and press Enter.
 
-You can't break anything. Ctrl+Z takes back every change, and work that you haven't saved is kept as a copy.
+You can't break anything. Ctrl+Z takes back every change and shows you where it was, and work that you haven't saved is kept as a copy.
 
 ## What a mission is made of
 <!-- here: people -->
@@ -52,7 +52,7 @@ Small maps load faster and keep the fight together. Take a small or medium one f
 
 If the mission has its groups already, they are put where they fit once you choose a map. Look through them afterwards, because the plan of a map doesn't show everything.
 
-The map looks as Defilade's own maps do: thin grey lines are its height lines, hatched grey is high ground, triangles are starting places. The height lines are only shading, soldiers there stand on flat ground. Below the map you can choose another look: a plain drawing, or the real battlefield from above. The first time, that one takes half a minute to open. A picture of it stays on your PC, so later it is there at once.
+The map looks as Defilade's own maps do: thin grey lines are its height lines, hatched grey is high ground, triangles are starting places. Those height lines are only shading, soldiers there stand on flat ground. Hills that you draw yourself are real, and have lines and shade of their own. Below the map you can choose another look: a plain drawing, or the real battlefield from above. The first time, that one takes half a minute to open. A picture of it stays on your PC, so later it is there at once.
 
 **Sight** below the map, or L, shows in yellow what lies open to the group, trench or gun that is chosen. With nothing chosen it looks from the spot under the mouse. At the top left of the map you can also let a whole side look: what stays plain then is a way to come close to them unseen. Point anywhere to read how far it is and what is in the way. Use it to find a spot that sees the road, or a wood where an ambush stays hidden. It goes by the map: houses, woods and high ground. Men in a battle notice less than that, because of smoke, distance and where they look.
 
@@ -86,7 +86,7 @@ The upper rows on the left are things you put on the land: trenches, wire, mines
 - To change all things of one kind, choose one and press Ctrl+Shift+A, or right click it: every tree or every wreck is chosen then, and the panel on the right changes all of them at once. Ctrl+L puts what is chosen on a straight line with even gaps.
 - Under Pieces, below the list on the left, lie ready-made ones: a roadblock, a walled farm, an orchard, but also land: a ridge with a pass, a valley, a pond with a marsh, farmland and more. Click one, turn it with R, and click where it goes. What you place often you can save there, too.
 - Look in 3D shows the map in the game, without a battle. You can go on building there. The land can be drawn there too, right on the ground. Hills, fields, roads and trees change at once. Inside a town a road goes over into the town's own streets, so its line is faint there. While the row Hills is chosen, height lines lie on the slopes, one for every 2 metres. Other land lies there see-through at first, and red where something is to go. Build it again makes it real, with paths, bridges and fences.
-- Tab in the 3D view, or From above, turns it into a map: the same battlefield from straight above, where everything is placed and moved as on the flat map. Tab again leads back to 3D at the same spot.
+- Tab in the 3D view, or From above, turns it into a map: the same battlefield from straight above, where everything is placed and moved as on the flat map. While you work on hills there, height lines show how high they are. Tab again leads back to 3D at the same spot.
 - In 3D, B puts you on the ground with the eyes of a soldier, at what is chosen or under the mouse. Walk around, kneel with Q, and see what a wall or a trench really hides. B again leads back up.
 
 Use trenches and ruins to tell people something. A line of trenches says where the enemy expects you, and a gap in the wire says where to go.

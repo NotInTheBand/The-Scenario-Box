@@ -169,7 +169,9 @@ Three looks, chosen below the map (`land_look.gd`). **Defilade's map**, the firs
 
 **Sight** (`eyes.gd`, below the map, or L) shows what lies open to whoever is chosen, to a whole side, or to somebody where the mouse is, up to 400 m. `edit/sight.gd` works it out for 360 directions at once, by the same rules as `line` in `edit/ground.gd`, which answers the assistants: houses, more than 20 m of one wood, and higher ground end the view. A new kind of land that hides something needs its place in both, and `dev/tests/sight.gd` compares them. It is worked out from the plan. What men in a battle notice depends on more than that.
 
-**Before your changes** (hold O): `show_before` in `window.gd` lays a map without anything drawn over the flat one, from the copy that `format/atlas.gd` keeps. **The small map** in the corner is `overview.gd` as in 3D. On the flat map it is there while less than a third of the map is in sight.
+**Before your changes** (hold O): `show_before` in `window.gd` lays a map without anything drawn over the flat one, from the copy that `format/atlas.gd` keeps. **The small map** in the corner is `overview.gd` as in 3D. On the flat map it is there while less than a third of the map is in sight. Groups are dots in it (`small` in `map_view.gd`).
+
+**Undo and redo** move the map to what they changed (`_bring_into_sight` in `window.gd`), only if nothing of it is in sight.
 
 Only a town whose houses aren't known yet gets a disc in Defilade's look. Signs of works, buildings, groups and areas are the same in all.
 

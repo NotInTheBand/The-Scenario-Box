@@ -77,6 +77,7 @@ var words_of: Callable
 var zoom_of: Callable
 var measured := Callable()          # the hand has put the ruler away
 var _things := []
+var _places_in_things := {}      # id -> its place in `_things`, once it is asked for
 var _things_known := false
 
 
@@ -197,6 +198,7 @@ func ids(which: String) -> Array:
 func things() -> Array:
 	if not _things_known and edits != null:
 		_things = []
+		_places_in_things = {}
 		for which in ORDER:
 			if hidden.has(which):
 				continue
@@ -207,6 +209,19 @@ func things() -> Array:
 		_things.append_array(mission.things(mission.ON_MAP.filter(func(row: String) -> bool: return not hidden.has(row))))
 		_things_known = true
 	return _things
+
+
+# Only with the same things as before, no new ones and none gone.
+func _put_anew(ids: Array) -> bool:
+	if _places_in_things.is_empty():
+		for i in _things.size():
+			_places_in_things[_things[i][0]] = i
+	for id in ids:
+		var found: Variant = entry(id)
+		if not _places_in_things.has(id) or not found is Dictionary or map_data.points_of(layer_of(id), found).is_empty():
+			return false
+		_things[_places_in_things[id]] = [id, layer_of(id), found]
+	return true
 
 
 ## The chosen houses of the map, for the ring around them. They aren't among `things`, because the land shows them already.
@@ -225,9 +240,16 @@ func land() -> Array:
 	return out
 
 
-## Call this after every change, before anything is drawn.
-func forget() -> void:
-	_things_known = false
+## Things that nothing else on the map depends on, so while they are pulled only they have to be looked at and drawn anew.
+const ALONE := ["works", "buildings", "props", "craters"]
+
+static func are_alone(ids: Array) -> bool:
+	return not ids.is_empty() and ids.size() <= 60 and ids.all(func(id: Variant) -> bool: return str(id).get_slice(".", 0) in ALONE and str(id).contains("."))
+
+
+## Call this after every change, before anything is drawn. `ids` is what has changed, or nothing if that isn't known.
+func forget(ids := []) -> void:
+	_things_known = _things_known and are_alone(ids) and _put_anew(ids)
 	_ground_known = false
 	_planned = []
 	_planned_roads = []

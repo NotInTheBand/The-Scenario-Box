@@ -12,7 +12,7 @@ const LEFT := 264.0
 const RIGHT := 330.0
 const GROUPS := {
 	"map": [
-		["group.upon", ["works", "buildings", "changes", "craters"]],
+		["group.upon", ["works", "buildings", "changes", "props", "craters"]],
 		["group.land", ["country.towns", "country.roads", "country.rivers", "country.woods", "country.plateaus", "country.starts"]],
 	],
 	"mission": [
@@ -726,7 +726,7 @@ func _changed(ids: Array) -> void:
 	_arrows_known = false
 	_things_dirty = true
 	_unkept = true
-	if ids.is_empty() or ids.any(func(id: Variant) -> bool: return not str(id).get_slice(".", 0) in ["works", "buildings", "changes", "craters", "country"]):
+	if ids.is_empty() or ids.any(func(id: Variant) -> bool: return not str(id).get_slice(".", 0) in ["works", "buildings", "changes", "props", "craters", "country"]):
 		_mission_errors = -1
 	_wait_check = CHECK_AFTER
 	_tests_late = true
@@ -1325,6 +1325,10 @@ func _draw_tile(on: Control, which: String, kind: String) -> void:
 				var size: Vector2 = desk.map_data.size_of(entry)
 				s = 1.0 if size.x <= 0.0 else minf(40.0 / size.x, 18.0 / size.y)
 		_:
+			if which == "props":
+				entry["facing"] = 90
+				middle += Vector2(0, -2)
+				s = {"tree": 3.0, "bush": 5.0, "car": 6.0, "truck": 5.0, "bale": 9.0, "crates": 9.0}.get(kind, 1.0)
 			if which == "country.starts":
 				middle += Vector2(-7, 12)
 			else:

@@ -47,6 +47,7 @@ func draw(on: CanvasItem, layer: String, entry: Dictionary, put: Transform2D, lo
 		"works": _work(on, entry, line, s, alpha)
 		"buildings": _building(on, entry, put, alpha)
 		"changes": _change(on, entry, put, alpha)
+		"props": _prop(on, entry, line, s, alpha)
 		"houses": pass              # one of the map that is chosen. It is drawn with the land
 		"craters": _crater(on, line[0], maxf(_number(entry.get("radius"), 3.0) * s, 3.0), alpha)
 		"country.towns": _town(on, entry, line[0], s, alpha)
@@ -372,6 +373,53 @@ func _crater(on: CanvasItem, at: Vector2, r: float, alpha: float) -> void:
 		var way := Vector2.RIGHT.rotated(TAU * i / 8.0)
 		on.draw_line(at + way * r, at + way * (r + minf(r * 0.45, 4.0)), Color(INK, 0.7 * alpha), 1.1, true)
 
+
+
+# Small things. They keep a size that can still be seen and clicked when the map is far away.
+func _prop(on: CanvasItem, entry: Dictionary, line: PackedVector2Array, s: float, alpha: float) -> void:
+	var ink := Color(INK, 0.85 * alpha)
+	var at := line[0]
+	match str(entry.get("kind")):
+		"tree", "bush":
+			var r := maxf((clampf(_number(entry.get("tall"), 8.0), 3.0, 14.0) * 0.33 if entry.kind == "tree" else 1.2) * s, 3.4 if entry.kind == "tree" else 2.4)
+			on.draw_circle(at, r, Color(TREE.darkened(0.12), 0.9 * alpha), true, -1, true)
+			on.draw_arc(at, r, 0, TAU, 20, Color(ink, 0.6 * alpha), 1.0, true)
+			if entry.kind == "tree":
+				on.draw_circle(at, maxf(r * 0.16, 1.0), ink, true, -1, true)
+		"hedge":
+			var wide := maxf(1.8 * s, 3.6)
+			on.draw_polyline(line, Color(TREE.darkened(0.12), 0.9 * alpha), wide, true)
+			_along(line, wide * 1.1, func(p: Vector2, _way: Vector2) -> void: on.draw_circle(p, wide * 0.68, Color(TREE.darkened(0.12), alpha), true, -1, true))
+		"stone_wall":
+			var wide := maxf(0.5 * s, 2.2)
+			on.draw_polyline(line, ink, wide + 1.8, true)
+			on.draw_polyline(line, Color(Color("a59a86"), alpha), wide, true)
+		"fence":
+			on.draw_polyline(line, ink, 1.2, true)
+			_along(line, maxf(3.0 * s, 7.0), func(p: Vector2, way: Vector2) -> void: on.draw_line(p - way.orthogonal() * 2.6, p + way.orthogonal() * 2.6, ink, 1.2, true))
+		"car", "truck":
+			var long := maxf((7.2 if entry.kind == "truck" else 4.5) * s, 11.0 if entry.kind == "truck" else 8.0)
+			var way: Vector2 = map_data.direction(map_data.facing_of(entry)) * long * 0.5
+			var side := way.orthogonal() * (0.36 if entry.kind == "truck" else 0.42)
+			var burnt: bool = entry.get("burnt") == true
+			var body := PackedVector2Array([at + way + side, at + way - side, at - way - side, at - way + side])
+			on.draw_colored_polygon(body, Color(Color("5a5148") if burnt else Color("b9ae98"), alpha))
+			_outline(on, body, ink, 1.2)
+			on.draw_line(at + way * 0.4 + side, at + way * 0.4 - side, ink, 1.2, true)
+			if burnt:
+				on.draw_line(at + way + side, at - way - side, ink, 1.0, true)
+				on.draw_line(at + way - side, at - way + side, ink, 1.0, true)
+		"bale":
+			var r := maxf(0.75 * s, 3.0)
+			on.draw_circle(at, r, Color(Color("cdb673"), alpha), true, -1, true)
+			on.draw_arc(at, r, 0, TAU, 18, ink, 1.0, true)
+			on.draw_arc(at, r * 0.5, 0, TAU, 12, Color(ink, 0.6 * alpha), 0.9, true)
+		_:
+			var half := maxf(0.55 * s, 2.6)
+			for x in [-1.0, 1.0]:
+				var box := Rect2(at + Vector2(x * half, 0.0) - Vector2(half, half), Vector2(half, half) * 2.0)
+				on.draw_rect(box, Color(Color("a58a5c"), alpha))
+				on.draw_rect(box, ink, false, 1.0)
 
 
 func _place(on: CanvasItem, entry: Dictionary, line: PackedVector2Array, s: float, alpha: float) -> void:

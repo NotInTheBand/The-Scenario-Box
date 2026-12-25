@@ -49,6 +49,7 @@ func run(part := "") -> void:
 	await _names_apart()
 	await _houses_of_the_map()
 	await _many_houses()
+	await _trees_and_things()
 	if part == "":
 		await _second_half()
 
@@ -359,6 +360,41 @@ func _many_houses() -> void:
 	await escape(2)
 	desk.to_house = "damage"
 	desk.many.mixed = false
+	w.set_work(work)
+
+
+func _trees_and_things() -> void:
+	print("--- trees, fences and other things")
+	var work: String = desk.work
+	w.set_work("map")
+	await escape(2)
+	await look(0, 300, 6.0)
+	await layer("props")
+	var x := -60.0
+	for tile in ["Tree", "Bush", "Car", "Truck", "Bale of hay", "Stack of crates"]:
+		await t.push(tile)
+		await t.click(on(x, 280))
+		x += 14.0
+	ok("each is placed with one click", edits.ids("props").size() == 6)
+	x = 285.0
+	for tile in ["Hedge", "Stone wall", "Board fence"]:
+		await t.push(tile)
+		x += 12.0
+		await t.click(on(-60, x))
+		await t.click(on(-10, x))
+		await t.click(on(20, x + 8.0))
+		await t.click(on(20, x + 8.0), MOUSE_BUTTON_RIGHT)
+	ok("and lines are drawn: %s" % [edits.ids("props")], edits.ids("props").size() == 9)
+	await escape(2)
+	await t.click(on(-32, 280))
+	ok("a car can be chosen", desk.chosen.size() == 1 and edits.entry(desk.chosen[0]).kind == "car")
+	await t.push("Burnt out")
+	ok("and be a wreck", edits.entry(desk.chosen[0]).get("burnt") == true)
+	await t.shot("8-things")
+	await t.drag([on(-75, 268), on(0, 290), on(60, 345)])
+	ok("a frame takes them all", desk.chosen.size() == 9)
+	await t.key(KEY_DELETE)
+	ok("and Delete clears them", edits.ids("props").is_empty())
 	w.set_work(work)
 
 

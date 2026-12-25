@@ -16,6 +16,7 @@ class Part:
 	var needs := {}
 	func missing(_all := false) -> Array: return field.missing(needs)
 	func missing_for_looking() -> Array: return []
+	func missing_things() -> Array: return []
 
 class Field:
 	var used := {}

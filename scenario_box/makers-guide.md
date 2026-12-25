@@ -51,17 +51,18 @@ Small maps load faster and keep the fight together. Take a small or medium one f
 If the mission has its groups already, they are put where they fit once you choose a map. Look through them afterwards, because the plan of a map doesn't show everything.
 
 ## Changing the map
-<!-- here: works, buildings, changes, craters, country.towns, country.roads, country.rivers, country.woods, country.plateaus, country.starts, walk -->
+<!-- here: works, buildings, changes, props, craters, country.towns, country.roads, country.rivers, country.woods, country.plateaus, country.starts, walk -->
 
 You don't have to change the map at all. Most good missions use it as it is.
 
-The upper rows on the left are things you put on the land: trenches, wire, mines, buildings and craters. The lower rows are the land itself: towns, roads, rivers, woods and high ground. Your first change to a row of the land makes that whole row yours, and it no longer comes from the map's code. A button above the map gives it back.
+The upper rows on the left are things you put on the land: trenches, wire, mines, buildings, trees and things, and craters. The lower rows are the land itself: towns, roads, rivers, woods and high ground. Your first change to a row of the land makes that whole row yours, and it no longer comes from the map's code. A button above the map gives it back.
 
 - Lines such as trenches are clicked point by point. Right click ends them.
 - R turns what is chosen, M mirrors it, X makes it face the other way.
 - The houses that the map already has can be changed, too. Click one, then pull it somewhere else, turn it, give it another size, or press Delete. In a village its fences and sheds go with it. Everything you changed is under "Ruined and removed", and deleting it there puts the house back.
 - Many houses at once: choose House or another building, then "Along a street" or "Fill an area" over the map. You see the houses before they are built, and one undo takes all of them away. "Mixed" makes it look like a village.
 - To clear or ruin a whole village, go to "Ruined and removed", choose "Change to a building", then Ruin or Take away, and pull a frame over it.
+- "Trees and things" has single trees, bushes, hedges, walls, fences, cars, trucks, hay and crates. Walls, cars, hay and crates give cover, and a car can be burnt out. Hedges and bushes are only to look at: nobody is hidden behind them.
 - Look in 3D shows the map in the game, without a battle. You can go on building there. The land can be drawn there too, right on the ground. It lies there see-through at first, and red where something is to go. Build it again makes it real.
 
 Use trenches and ruins to tell people something. A line of trenches says where the enemy expects you, and a gap in the wire says where to go.

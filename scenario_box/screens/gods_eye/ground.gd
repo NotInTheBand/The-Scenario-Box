@@ -2,7 +2,7 @@ extends RefCounted
 ## The editor's map with the running battle on it, for the map window (second.gd) and for the small map in the corner of the
 ## 3D view (desk.gd): the land, once for the whole battle, and the units and places of each picture.
 
-const EXTRA := ["craters", "changes", "buildings", "works"]      # what a scenario puts on the land, from bottom to top
+const EXTRA := ["craters", "changes", "props", "buildings", "works"]      # what a scenario puts on the land, from bottom to top
 
 var kit: RefCounted
 var map_data: RefCounted

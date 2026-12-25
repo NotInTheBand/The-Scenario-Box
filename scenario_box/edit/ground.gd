@@ -44,7 +44,7 @@ func setup(the_map_data: RefCounted, scenario: Dictionary, survey: Dictionary, w
 			_add_house(_table(house), "")
 	streets = survey.get("streets", [])
 	bridges = survey.get("bridges", [])
-	for layer in ["works", "craters", "places"]:
+	for layer in ["works", "craters", "props", "places"]:
 		var all: Dictionary = map_data.layer_in(scenario, layer)
 		for n in all:
 			if all[n] is Dictionary and not map_data.points_of(layer, all[n]).is_empty():

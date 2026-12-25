@@ -5,9 +5,9 @@ extends RefCounted
 ## Without a look at the map (a "survey") it checks what the file itself tells. With one, also against the roads, houses, water
 ## and cliffs that are there already. It complains only about what the maker has drawn, never about the game's own land.
 
-const PARTS := ["code", "game", "land", "works", "buildings", "changes", "craters", "country"]
+const PARTS := ["code", "game", "land", "works", "buildings", "changes", "props", "craters", "country"]
 const TAGS := ["note", "part_of", "locked"]
-const OWN_LAYERS := ["works", "buildings", "changes", "craters"]
+const OWN_LAYERS := ["works", "buildings", "changes", "props", "craters"]
 const ORDER := {"error": 0, "warning": 1, "note": 2}
 const MOST_FOUND := 300
 
@@ -320,7 +320,7 @@ func _field(id: String, f: String, about: Dictionary, value, e: Dictionary) -> v
 			elif f in ["rows", "sections", "floors", "seed", "level"] and value != floorf(value):
 				_say("error", id, "\"%s\" has to be a whole number." % f)
 			elif f == "facing" and about.step == 90 and fmod(value, 90.0) != 0.0:
-				_say("error", id, "Buildings stand square to the map, so \"facing\" is 0, 90, 180 or 270.")
+				_say("error", id, ("Buildings stand" if id.begins_with("buildings.") else "This stands") + " square to the map, so \"facing\" is 0, 90, 180 or 270.")
 
 
 func _ramps(id: String, about: Dictionary, value, e: Dictionary) -> void:
@@ -452,6 +452,8 @@ func _things_together() -> void:
 		_building(n, _good.buildings[n])
 	for n in _good.works:
 		_work(n, _good.works[n])
+	for n in _good.props:
+		_prop("props." + n, _good.props[n])
 	for n in _good.craters:
 		var at: Vector2 = _d.point(_good.craters[n].at)
 		if _houses.at(Rect2(at, Vector2.ZERO)).any(func(h): return h[0].has_point(at)):
@@ -528,6 +530,36 @@ func _work(n: String, e: Dictionary) -> void:
 		_say("warning", id, "This only holds on a fire trench, and none of yours is within %.1f m." % TO_TRENCH)
 	if e.kind == "trench" and pieces.any(func(p): return _runs_along(n, p)):
 		_say("warning", id, "This runs along another trench. Trenches may cross or meet, but not lie on each other.")
+
+
+# Trees and fences are small, so only what would look like a mistake is named, and what keeps men and vehicles out.
+func _prop(id: String, e: Dictionary) -> void:
+	var points: PackedVector2Array = _d.points_of("props", e)
+	var solid: bool = _d.about("props", e).get("solid", false) or e.kind == "tree"
+	var half_wide := 0.4 if e.kind in ["tree", "bush", "hedge"] else minf(_d.width_of("props", e) * 0.5, 1.2)
+	if points.size() == 1:
+		points.append(points[0])
+	var hits := {}
+	for i in range(1, points.size()):
+		var mine := [points[i - 1], points[i], half_wide, ""]
+		var area := Rect2(points[i - 1], Vector2.ZERO).expand(points[i]).grow(half_wide)
+		for list in [["house", _houses], ["water", _water], ["road", _roads]]:
+			if not hits.has(list[0]):
+				for s in list[1].at(area):
+					if _touches(mine, s[0]) if list[0] == "house" else _touches_line(mine, s):
+						hits[list[0]] = _middle_in([points[i - 1], points[i]], area)
+						break
+	if hits.has("house"):
+		_say("warning", id, "This goes through a building, so part of it is left out.", "", hits.house)
+	if hits.has("water"):
+		_say("warning", id, "This is in the water, so part of it is left out.", "", hits.water)
+	if hits.has("road") and solid and not e.kind in ["car", "truck"]:
+		_say("note", id, "This stands on a road, and vehicles have to go around it.", "", hits.road)
+
+
+static func _touches_line(mine: Array, s: Array) -> bool:
+	var close := Geometry2D.get_closest_points_between_segments(mine[0], mine[1], s[0], s[1])
+	return close[0].distance_to(close[1]) < s[2] + mine[2]
 
 
 func _runs_along(n: String, p: Array) -> bool:

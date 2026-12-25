@@ -4,7 +4,7 @@ extends RefCounted
 ## The entries are those of docs/map.md. Only this file calls the game for them; after an update, `missing`
 ## says what is no longer there. A thing that can't be built is left out, with the reason, and the rest goes on.
 
-const LAYERS := ["changes", "buildings", "works", "craters"]     # in the order in which they are built
+const LAYERS := ["changes", "buildings", "props", "works", "craters"]     # in the order in which they are built
 ## Trenches come before what stands in or beside them.
 const WORKS := ["trench", "comm_trench", "sap", "dugout", "foxhole", "ditch", "wall", "tank_traps", "wire", "mines", "sandbags", "gun_nest", "net"]
 const DUG := {"trench": "FIRE", "comm_trench": "COMMS", "sap": "SAP", "foxhole": "PIT", "dugout": "DUGOUT"}
@@ -58,6 +58,7 @@ const VALUES := {
 var field                        # field.gd: the way to the game
 var map_data                     # format/map_data.gd
 var houses                       # houses.gd: takes the map's own away
+var props                        # props.gd: trees, fences, cars and the like
 
 var _teams := {}                 # side -> team
 var _match_ = null               # whether MATCH_NEEDS are there, null until somebody asks
@@ -68,16 +69,24 @@ var _followed_yaw := 0.0
 var _game_was := {}              # what was switched in the game while we build
 
 
-func setup(field_, map_data_, houses_ = null) -> void:
+func setup(field_, map_data_, houses_ = null, props_ = null) -> void:
 	field = field_
 	map_data = map_data_
 	houses = houses_
 	if houses != null:
 		houses.setup(field)
+	props = props_
+	if props != null:
+		props.setup(field, map_data)
 
 
 func missing() -> Array:
 	return field.missing(NEEDS, VALUES, GAME_NEEDS) + (houses.missing() if houses != null else ["game/houses.gd"])
+
+
+## The same for trees, walls and cars. Without these the rest is still built.
+func missing_things() -> Array:
+	return props.missing() if props != null else []
 
 
 func missing_for_looking() -> Array:
@@ -111,7 +120,7 @@ func lay(map: Dictionary, teams: Dictionary, each := Callable()) -> Array:
 		var id: String = all[i][0]
 		if not _still_there(id):
 			_open()
-			if id.begins_with("works."):
+			if id.begins_with("works.") or id.begins_with("props."):
 				_lift(id)
 			else:
 				_built.erase(id)       # the game took it away itself, so there is nothing to lift
@@ -127,6 +136,8 @@ func lay(map: Dictionary, teams: Dictionary, each := Callable()) -> Array:
 			await field.frames(1)
 			if not _stands(arena):
 				return out
+	if props != null:
+		props.finish()
 	await settle()
 	return out
 
@@ -135,7 +146,7 @@ func lay(map: Dictionary, teams: Dictionary, each := Callable()) -> Array:
 ## Always in the same order, so that a house has the same number everywhere.
 static func for_guest(map: Dictionary) -> Dictionary:
 	var out := {}
-	for layer in ["changes", "buildings"]:
+	for layer in ["changes", "buildings", "props"]:
 		if map.get(layer) is Dictionary:
 			out[layer] = map[layer]
 	return out
@@ -229,6 +240,8 @@ func change(entries: Dictionary, teams: Dictionary) -> Array:
 				out.append({"id": id, "state": "later", "why": _built[id].why})
 			else:
 				out.append({"id": id, "state": "there", "why": ""})
+	if props != null:
+		props.finish()
 	_close()
 	field.game().rebuild_terrain_owed()
 	return out
@@ -278,6 +291,8 @@ func give_back() -> void:
 	_close()
 	_built.clear()
 	_arena = null
+	if props != null:
+		props.forget()
 	_followed = Vector3.INF
 
 
@@ -287,6 +302,8 @@ func _look_at_ground() -> void:
 	if not is_same(now, _arena):
 		_built.clear()
 		_arena = now
+		if props != null:
+			props.forget()
 
 
 func _turn_of(x: Array) -> int:
@@ -333,6 +350,8 @@ func _still_there(id: String) -> bool:
 	if b.has("house"):
 		var houses: Array = field.game().arena.buildings
 		return b.index < houses.size() and is_same(houses[b.index], b.house) and (b.house.fallen or not b.fell)
+	if id.begins_with("props."):
+		return props.is_whole(b)
 	if id.begins_with("works."):
 		return DUG.has(b.entry.kind) and b.strokes.all(func(s): return _trench().strokes.has(s))
 	return true
@@ -370,6 +389,10 @@ func _lay(id: String, entry: Dictionary) -> void:
 			await _raise(b, entry)
 		"craters":
 			_crater(b, entry)
+		"props":
+			var why: String = props.lay(b, entry, ground_at) if props != null else "This version of The Scenario Box doesn't know this kind of thing."
+			if why != "":
+				_refuse(b, why)
 		"works":
 			if DUG.has(kind):
 				_dig(b, entry, kind)
@@ -433,6 +456,8 @@ func fits(layer: String, entry: Dictionary) -> String:
 	var kind := str(entry.get("kind", ""))
 	if layer == "buildings":
 		return _no_room(entry)
+	if layer == "props":
+		return props.fits(entry) if props != null else ""
 	if layer != "works":
 		return ""
 	if kind == "gun_nest":

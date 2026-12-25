@@ -16,7 +16,7 @@ const MOST_RAMPS := 12           # as map_check.gd has it
 const LAND := "country."
 ## From bottom to top on the paper, so from the last to the first when somebody points at something.
 const ORDER := ["country.plateaus", "country.woods", "country.towns", "country.rivers", "country.roads",
-	"craters", "changes", "buildings", "works", "country.starts"]
+	"craters", "changes", "props", "buildings", "works", "country.starts"]
 const FIRST_ROW := {"map": "works", "mission": "groups"}
 
 var look: RefCounted

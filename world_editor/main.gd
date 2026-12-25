@@ -38,7 +38,8 @@ func _ready() -> void:
 	editor.open()
 	if options.has("check"):
 		_tries = preload("res://self_check.gd").new()
-		return _tries.run(self, options.check)
+		_tries.run(self, options.check)
+		return
 	_offer_to_bring()
 	if options.has("try") and ResourceLoader.exists("res://tries.gd"):
 		_tries = load("res://tries.gd").new()

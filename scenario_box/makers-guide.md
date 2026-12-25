@@ -188,6 +188,8 @@ You can look at a trigger as sentences, as nodes or as script. All three show th
 - Several triggers can run at the same time. They don't know of each other.
 - Stays true for is the cure for things that flicker. "The player holds the bridge" is true as soon as one man runs across it. Ask for 15 seconds.
 - A trigger can bring buildings down, and ask whether they are down: "destroy the depot" is a small area around the depot and "Buildings are down". One shell often leaves a house standing, so give the player explosives, tanks or artillery for it.
+- Move a group somewhere at once sets it down at another place, which other editors call teleport or set position. Whatever it was doing is over, and men in its own vehicles come along. The player sees men vanish, so do it out of sight or while a title is on the screen. A group that comes later needs no such step: Send it takes a place, too.
+- Lay mines puts them into an area, for the side you name. Only the other side sets them off, and men who come close can see them. Nobody has to walk there. To make it look as if engineers did it, order them there and wait until they have arrived, let them stay for half a minute, and then lay the mines. They stay where they are until the mission starts again.
 - Write triggers about what happens, not about minutes. Nobody knows how long a fight takes.
 - A long mission can have stages. A trigger that belongs to one listens only during it, and the step "Next stage" leads on.
 
@@ -288,6 +290,8 @@ A campaign begins with the mission that is open. Add the next mission makes a se
 
 To try it, play the first mission with Play it or in the dry run. When it ends, you can go on with the next one, which knows what happened before. To try a later mission alone, open it and choose under Try it as if what is remembered and who is dead.
 
+To build on a finished campaign, or to try a large change, copy all of it: Copy all is on the first page of the editor, beside its name.
+
 What you change on that page is saved at once and has an Undo of its own. Every mission has to be ready to play by itself. The page says which one isn't yet.
 
 ## Unit types of your own
@@ -378,5 +382,7 @@ The half-finished missions show the first four. Begin one and look at its trigge
 Each scenario on the first page has a small map of where it happens. On your own, dots show the groups. A map of the game appears there once you have looked at it on this PC.
 
 Beside each of your own scenarios are two small buttons. One makes a copy, to try something on. The other takes the scenario out of the list. It isn't deleted: its folder moves to `removed`, beside your other scenarios.
+
+Above the missions of a campaign stands Copy all. It copies the whole campaign, with every mission, the ways between them, the people, the sounds and the dry runs. The copy lies under Yours at once, with a name of its own, and what you change there leaves the first one as it was. The button beside a single mission copies only that one, and it belongs to no campaign then.
 
 The examples on the first page of the editor are finished missions. Open a copy, press Mission, and take it apart.

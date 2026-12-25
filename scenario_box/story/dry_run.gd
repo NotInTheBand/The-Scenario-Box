@@ -605,12 +605,7 @@ func _ordered(message: Dictionary, travel: float) -> void:
 	var n: String = message.get("group", "")
 	match message.m:
 		"order":
-			_walks.erase(n)
-			for d in _due.duplicate():
-				if d.message.m == "order" and d.message.group == n:
-					_due.erase(d)
-					engine.hear({"m": "failed", "id": d.message.id, "why": "replaced"})
-			_follows.erase(n)
+			_stops(n)
 			if message["do"] == "stop":
 				_tell("%s: stop" % n, {"order": message})
 				engine.hear({"m": "done", "id": message.id})
@@ -648,6 +643,17 @@ func _ordered(message: Dictionary, travel: float) -> void:
 			_walks.erase(n)
 			_place(n, there)
 			_tell("%s comes onto the field%s" % [n, " at %s" % _place_text(message) if there != null else ""], {"does": {"send": n}})
+		"put":
+			var to = message.get("at", _middle(message.place) if message.has("place") else null)
+			if to == null or not groups.has(n):
+				engine.hear({"m": "failed", "id": message.id, "why": "unknown", "text": "\"%s\" isn't anywhere yet." % message.get("place", n)})
+				return
+			_stops(n)
+			groups[n].at = [to[0], to[1]]
+			groups[n]["in"] = ""
+			_tell("%s stands at %s at once" % [n, _place_text(message)], {"does": {"put": n, "at": message.get("place", message.get("at"))}})
+		"lay_mines":
+			_tell("%d mines of %s lie at %s" % [message.count, message.side, _place_text(message)], {"does": {"lay_mines": message.get("place", message.get("at")), "side": message.side, "count": message.count}})
 		"remove":
 			groups.erase(n)
 			_walks.erase(n)
@@ -698,6 +704,16 @@ func _ordered(message: Dictionary, travel: float) -> void:
 			_due.append({"at": t + message.seconds, "message": message})
 			return
 	engine.hear({"m": "done", "id": message.id})
+
+
+# Whatever they were doing is over.
+func _stops(n: String) -> void:
+	_walks.erase(n)
+	for d in _due.duplicate():
+		if d.message.m == "order" and d.message.group == n:
+			_due.erase(d)
+			engine.hear({"m": "failed", "id": d.message.id, "why": "replaced"})
+	_follows.erase(n)
 
 
 ## What is left of a path from where they are: it begins at the end of the stretch they are nearest to.

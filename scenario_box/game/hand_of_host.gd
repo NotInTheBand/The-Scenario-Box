@@ -20,6 +20,7 @@ const AT_ONCE := 25.0                   # metres. A group set down stands within
 const SIGHT := 350.0                    # further away nobody notices who appears
 const LOOKERS := 24                     # and at most this many are asked. The nearest first
 
+var works := true                # false if this version of the game lacks something
 var field
 var types
 var height := Callable()                # Vector2 -> how high the ground is there
@@ -78,6 +79,14 @@ func newest(n: String) -> String:
 static func facing(u) -> float:
 	var ahead: Vector3 = -u.global_transform.basis.z
 	return fposmod(rad_to_deg(atan2(ahead.x, -ahead.z)), 360.0)
+
+
+## Where they look on the whole.
+static func facing_of(units: Array) -> float:
+	var sum := Vector2.ZERO
+	for u in units:
+		sum += Vector2.from_angle(deg_to_rad(facing(u)))
+	return fposmod(rad_to_deg(sum.angle()), 360.0)
 
 
 # --- Setting down ------------------------------------------------------------------------------

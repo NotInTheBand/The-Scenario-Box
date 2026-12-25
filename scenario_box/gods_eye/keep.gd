@@ -586,10 +586,14 @@ static func _whose(x: Dictionary) -> Dictionary:
 static func _name_points(made: Dictionary, step) -> void:
 	if not step is Dictionary:
 		return
-	if step.get("at") is Array and not step.has("place"):
-		step["place"] = step.at
-	step.erase("at")
-	for key in ["place", "look", "fire", "smoke", "explode", "collapse", "warn_at"]:
+	if step.has("send") or step.has("put"):        # these two say themselves where `at` is
+		if step.get("at") is Array:
+			step["at"] = _place_at(made, step.at, float(step.get("radius", 0.0)))
+	else:
+		if step.get("at") is Array and not step.has("place"):
+			step["place"] = step.at
+		step.erase("at")
+	for key in ["place", "look", "fire", "smoke", "explode", "collapse", "lay_mines", "warn_at"]:
 		if step.get(key) is Array:
 			step[key] = _place_at(made, step[key], float(step.get("radius", 0.0)))
 	step.erase("radius")

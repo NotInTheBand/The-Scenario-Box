@@ -12,7 +12,8 @@ const EDGE := 20.0
 var map_data: RefCounted
 
 
-## `how`: "seed", "amount" (a key of AMOUNT), "width", "height", "top" as the brush has them, and "most".
+## `how`: "seed", "amount" (a key of AMOUNT), "width", "height", "top" as the brush has them, "most", and if only
+## a part of the map is meant, "inside" (a Rect2).
 func roll(map: Dictionary, survey: Dictionary, how: Dictionary) -> Array:
 	var half: float = map_data.half_of(map, survey)
 	if half <= 0.0 or map_data.relief == null:
@@ -34,13 +35,19 @@ func roll(map: Dictionary, survey: Dictionary, how: Dictionary) -> Array:
 	for n in land.plateaus:
 		if land.plateaus[n] is Dictionary:
 			cliffs.append(map_data.points_of("country.plateaus", land.plateaus[n]))
+	var where := Rect2(-half, -half, half * 2.0, half * 2.0).grow(-EDGE * 2.0)
 	var area := pow(half * 2.0 / 1000.0, 2.0)
+	if how.get("inside") is Rect2:
+		where = where.intersection(how.inside)
+		area = where.get_area() / 1e6
+		if not where.has_area():
+			return []
 	var want := mini(maxi(1, roundi(AMOUNT.get(how.get("amount"), AMOUNT.some) * area)), int(how.get("most", 60)))
 	var out := []
 	for i in want * TRIES:
 		if out.size() >= want:
 			break
-		var at := Vector2(dice.randf_range(-1.0, 1.0), dice.randf_range(-1.0, 1.0)) * (half - EDGE * 2.0)
+		var at := where.get_center() + Vector2(dice.randf_range(-1.0, 1.0), dice.randf_range(-1.0, 1.0)) * where.size * 0.5
 		var up := high * dice.randf_range(0.6, 1.2)
 		var reach := wide * 0.5 * dice.randf_range(0.7, 1.35)
 		var long := dice.randi_range(0, 3)
@@ -54,7 +61,7 @@ func roll(map: Dictionary, survey: Dictionary, how: Dictionary) -> Array:
 		var line := PackedVector2Array([at])
 		for k in long:
 			var next := line[-1] + Vector2.from_angle(way + turn * k) * reach * 0.7
-			if room.at(next) < up * 0.7:
+			if room.at(next) < up * 0.7 or not where.has_point(next):
 				break
 			line.append(next)
 		if others.any(func(o: Array) -> bool: return _gap(line, o[0]) < (reach + o[1]) * APART) \

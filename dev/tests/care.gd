@@ -20,6 +20,7 @@ class Part:
 	func missing_fords() -> Array: return []
 	func missing_fields() -> Array: return []
 	func missing_things() -> Array: return []
+	func missing_bridges() -> Array: return []
 
 class Field:
 	var used := {}

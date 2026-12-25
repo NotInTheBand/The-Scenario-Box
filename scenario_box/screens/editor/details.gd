@@ -118,7 +118,7 @@ func _map() -> void:
 	_all.add_child(look.rule())
 	_all.add_child(look.gap(2))
 	_all.add_child(look.heading(desk.say("info.keys")))
-	for i in range(1, 14):
+	for i in range(1, 15):
 		key_line(desk.say("info.key_%d" % i))
 
 

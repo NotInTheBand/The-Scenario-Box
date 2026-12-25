@@ -98,6 +98,10 @@ func missing_things() -> Array:
 	return props.missing() if props != null else []
 
 
+func missing_bridges() -> Array:
+	return props.missing_crossings() if props != null else []
+
+
 func missing_for_looking() -> Array:
 	return field.missing(LOOK_NEEDS, {}, [])
 

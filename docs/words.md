@@ -75,6 +75,25 @@ Noticed: within a quarter of a second.
 
 - **Not:** Only `holds`, for a place that was fought over. **But:** Add `stays_true` beside `when`, such as `"0:15"`. Otherwise one man running through is enough.
 
+#### `ruined`
+
+There are buildings in this place, and none of them stands any more. Buildings of the map count like your own. One of which a part still stands isn't down yet.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `ruined` | place | The place, such as a small area around the building. |
+
+```json
+{"ruined": "depot"}
+```
+```lua
+ruined("depot")
+```
+
+Noticed: usually within a quarter of a second.
+
+- **Not:** A place that also reaches the houses next door. **But:** A small area around the one building, or it only comes true when all of them are down.
+
 ### Groups
 
 #### `gone`
@@ -1033,6 +1052,23 @@ Artillery on the place, for 20 seconds unless you say otherwise.
 fire("bridge", { seconds = 30 })
 ```
 
+#### `collapse`
+
+The buildings in the place come down. They shake for a moment first, and soldiers inside run out if they can. At most 40 at once.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `collapse` | place | The place, such as a small area around the building. |
+
+```json
+{"collapse": "depot"}
+```
+```lua
+collapse("depot")
+```
+
+- **Not:** `explode` to bring a house down. **But:** `collapse`, with an `explode` before it for the bang. One explosion often leaves a house standing.
+
 #### `smoke`
 
 Smoke on the place. Soldiers don't see through it.
@@ -1809,11 +1845,19 @@ How they work is in [map.md](map.md). Metres, and degrees clockwise from north.
 | `country.towns` | `city` | City | `at`, `radius` (always 176), `name`? (a text), `seed`? (1 to 2147483647) |
 | `country.towns` | `industry` | Industrial town | `at`, `radius` (always 176), `name`? (a text), `seed`? (1 to 2147483647) |
 | `country.roads` |  | Road | `points` |
-| `country.rivers` |  | River | `points`, `width` (12 to 26) |
+| `country.rivers` |  | River | `points`, `width` (12 to 26), `mouth`? (12 to 26) |
 | `country.woods` |  | Wood | `outline`, `density`? (20 to 100) |
 | `country.plateaus` |  | Plateau | `outline`, `level` (1 to 2), `ramps`? (list of `{ "at": [x, z], "width": 14 }`, 8 to 40 m wide) |
 | `country.hills` | `hill` | Hill | `points`, `width` (30 to 600), `height` (1 to 30), `top`? (0 to 80) |
 | `country.hills` | `hollow` | Hollow | `points`, `width` (20 to 400), `height` (1 to 30), `top`? (0 to 80) |
+| `country.lakes` | `lake` | Lake | `points`, `width` (30 to 300) |
+| `country.lakes` | `marsh` | Marsh | `points`, `width` (30 to 300) |
+| `country.fields` | `ploughed` | Ploughed field | `outline` |
+| `country.fields` | `stubble` | Stubble field | `outline` |
+| `country.fields` | `green` | Green field | `outline` |
+| `country.fields` | `sunflowers` | Sunflowers | `outline` |
+| `country.fields` | `fallow` | Fallow field | `outline` |
+| `country.fords` |  | Ford | `at`, `width` (10 to 120) |
 
 ## Gods Eye View
 
@@ -1914,6 +1958,9 @@ A scenario from a stranger mustn't freeze the game, so there are upper limits.
 | woods | 500 |
 | plateaus | 24 |
 | hills | 60 |
+| lakes | 24 |
+| fields | 60 |
+| fords | 24 |
 | pieces | 100 |
 | step depth | 8 |
 | times | 100 |

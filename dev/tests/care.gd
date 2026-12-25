@@ -18,6 +18,7 @@ class Part:
 	func missing_for_looking() -> Array: return []
 	func missing_hills() -> Array: return []
 	func missing_fords() -> Array: return []
+	func missing_fields() -> Array: return []
 	func missing_things() -> Array: return []
 
 class Field:
@@ -41,12 +42,13 @@ class Battle extends Node:
 	var noticing := Part.new()
 	var people := Part.new()
 	var supplies := Part.new()
+	var buildings := Part.new()
 	var reins := Part.new()
 	var types := Part.new()
 	var land := Part.new()
 	var maps := Part.new()
 	func _init() -> void:
-		for part in [noticing, people, supplies, reins, types, land, maps]:
+		for part in [noticing, people, supplies, buildings, reins, types, land, maps]:
 			part.field = field
 
 class Online extends Node:

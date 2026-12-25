@@ -22,7 +22,7 @@ const FIELDS := {
 }
 ## The same for a dry run, which lies in a file of its own.
 const IN_DRY_RUN := {"kill": ["groups"], "put": ["groups"], "walk": ["groups"], "to": ["places", "groups"], "place": ["places"], "notice": ["groups"], "what": ["groups"], "die": ["people"],
-	"wound": ["people"], "capture": ["people", "groups"], "shoot_at": ["people", "groups"], "call": ["events"], "run_low": ["people", "groups"]}
+	"wound": ["people"], "capture": ["people", "groups"], "shoot_at": ["people", "groups"], "call": ["events"], "run_low": ["people", "groups"], "ruin": ["places"]}
 const EXPECTED := {"ending": "endings", "ran": "events", "never": "events", "done": "goals", "failed": "goals", "winner": "sides"}
 const LINE := {"who": "person", "say": "text", "look": "place", "from": "place", "to": "place", "at": "place"}
 const MOST_DEEP := 24

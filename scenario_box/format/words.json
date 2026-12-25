@@ -408,6 +408,18 @@
       "under": "People",
       "menu": "Is badly wounded"
     },
+    "ruined": {
+      "takes": "place",
+      "says": "There are buildings in this place, and none of them stands any more. Buildings of the map count like your own. One of which a part still stands isn't down yet.",
+      "fields": {"ruined": "The place, such as a small area around the building."},
+      "wakes": "Usually within a quarter of a second.",
+      "example": {"ruined": "depot"},
+      "mistakes": [{"wrong": "A place that also reaches the houses next door", "right": "A small area around the one building, or it only comes true when all of them are down"}],
+      "sentence": "the buildings in {ruined} are down",
+      "sentence_not": "a building in {ruined} still stands",
+      "under": "Places",
+      "menu": "Buildings are down"
+    },
     "captured": {
       "takes": "who",
       "lists": ["captured"],
@@ -686,6 +698,16 @@
       "sentence": "artillery on {fire}[, {size}][ for {for}]",
       "under": "On the map",
       "menu": "Artillery"
+    },
+    "collapse": {
+      "takes": "place",
+      "says": "The buildings in the place come down. They shake for a moment first, and soldiers inside run out if they can. At most 40 at once.",
+      "fields": {"collapse": "The place, such as a small area around the building."},
+      "example": {"collapse": "depot"},
+      "mistakes": [{"wrong": "`explode` to bring a house down", "right": "`collapse`, with an `explode` before it for the bang. One explosion often leaves a house standing"}],
+      "sentence": "the buildings in {collapse} come down",
+      "under": "On the map",
+      "menu": "Buildings come down"
     },
     "smoke": {
       "takes": "place",
@@ -1456,13 +1478,25 @@
         "industry": { "one": "Industrial town", "many": "Industrial towns", "apart": 400, "apart_large": 560, "needs": ["radius"], "fields": { "radius": { "least": 176, "most": 176, "step": 1, "usual": 176 }, "name": {}, "seed": {} } }
       } },
       "country.roads": { "one": "Road", "many": "Roads", "shape": "line", "wide": 7, "fields": {} },
-      "country.rivers": { "one": "River", "many": "Rivers", "shape": "line", "needs": ["width"], "fields": { "width": { "least": 12, "most": 26, "step": 1, "usual": 20 } } },
+      "country.rivers": { "one": "River", "many": "Rivers", "shape": "line", "needs": ["width"], "fields": { "width": { "least": 12, "most": 26, "step": 1, "usual": 20 }, "mouth": {} } },
       "country.woods": { "one": "Wood", "many": "Woods", "shape": "area", "fields": { "density": {} } },
       "country.plateaus": { "one": "Plateau", "many": "Plateaus", "shape": "area", "needs": ["level"], "fields": { "level": {}, "ramps": {} } },
       "country.hills": { "one": "Hill", "many": "Hills", "shape": "line", "least": 0, "least_points": 1, "kinds": {
         "hill": { "one": "Hill", "many": "Hills", "needs": ["width", "height"], "fields": { "width": { "least": 30, "most": 600, "step": 10, "usual": 140 }, "height": {}, "top": {} } },
         "hollow": { "one": "Hollow", "many": "Hollows", "needs": ["width", "height"], "fields": { "width": { "least": 20, "most": 400, "step": 10, "usual": 60 }, "height": { "text": "Depth", "usual": 8 }, "top": { "text": "Flat floor" } } }
-      } }
+      } },
+      "country.lakes": { "one": "Lake", "many": "Lakes and marshes", "shape": "line", "least": 0, "least_points": 1, "kinds": {
+        "lake": { "one": "Lake", "many": "Lakes", "needs": ["width"], "fields": { "width": { "least": 30, "most": 300, "step": 10, "usual": 100 } } },
+        "marsh": { "one": "Marsh", "many": "Marshes", "needs": ["width"], "fields": { "width": { "least": 30, "most": 300, "step": 10, "usual": 120 } } }
+      } },
+      "country.fields": { "one": "Field", "many": "Fields", "shape": "area", "kinds": {
+        "ploughed": { "one": "Ploughed field", "many": "Ploughed fields", "fields": {} },
+        "stubble": { "one": "Stubble field", "many": "Stubble fields", "fields": {} },
+        "green": { "one": "Green field", "many": "Green fields", "fields": {} },
+        "sunflowers": { "one": "Sunflowers", "many": "Fields of sunflowers", "fields": {} },
+        "fallow": { "one": "Fallow field", "many": "Fallow fields", "fields": {} }
+      } },
+      "country.fords": { "one": "Ford", "many": "Fords", "shape": "spot", "needs": ["width"], "fields": { "width": { "text": "Length", "least": 10, "most": 120, "step": 5, "usual": 25 } } }
     },
     "fields": {
       "side": { "type": "side", "text": "Belongs to" },
@@ -1474,12 +1508,13 @@
       "floors": { "type": "number", "text": "Floors", "least": 1, "step": 1, "usual": 1 },
       "seed": { "type": "dice", "text": "Look", "least": 1, "most": 2147483647, "step": 1 },
       "damage": { "type": "percent", "text": "Damage", "least": 0, "most": 100, "usual": 0 },
+      "height": { "type": "number", "text": "Height", "least": 1, "most": 30, "step": 1, "usual": 12 },
+      "top": { "type": "percent", "text": "Flat on top", "least": 0, "most": 80, "step": 10, "usual": 0 },
+      "mouth": { "type": "number", "text": "At its end", "least": 12, "most": 26, "step": 1 },
       "gone": { "type": "yes_no", "text": "Taken away", "usual": false },
       "tall": { "type": "number", "text": "Height", "step": 0.1 },
       "burnt": { "type": "yes_no", "text": "Burnt out", "usual": false },
       "keep_yard": { "type": "yes_no", "text": "Keep fences and sheds", "usual": false },
-      "height": { "type": "number", "text": "Height", "least": 1, "most": 30, "step": 1, "usual": 12 },
-      "top": { "type": "percent", "text": "Flat on top", "least": 0, "most": 80, "step": 10, "usual": 0 },
       "radius": { "type": "number", "text": "Radius" },
       "width": { "type": "number", "text": "Width" },
       "name": { "type": "text", "text": "Name" },
@@ -1543,6 +1578,9 @@
     "woods": 500,
     "plateaus": 24,
     "hills": 60,
+    "lakes": 24,
+    "fields": 60,
+    "fords": 24,
     "pieces": 100,
     "step_depth": 8,
     "times": 100,

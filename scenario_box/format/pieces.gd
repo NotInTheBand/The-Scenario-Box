@@ -132,7 +132,8 @@ func told(piece: Dictionary) -> Dictionary:
 			var b: Rect2 = _data.bounds_of(layer, all[n])
 			area = b if things == 0 else area.merge(b)
 			things += 1
-	return {"name": piece.name, "about": piece.get("about", ""), "size": [roundi(area.size.x), roundi(area.size.y)], "things": things}
+	return {"name": piece.name, "about": piece.get("about", ""), "size": [roundi(area.size.x), roundi(area.size.y)], "things": things,
+		"land": things > 0 and piece.get("country") is Dictionary and not piece.country.is_empty()}
 
 
 ## Keeps a piece in a folder. The file is named after it, and gets a number if that name is taken. "": look at `why`.

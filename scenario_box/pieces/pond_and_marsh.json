@@ -1,0 +1,14 @@
+{
+  "format": 1,
+  "name": "Pond with a marsh",
+  "about": "Open water that nobody crosses, and soft ground beside it that only men get through",
+  "country": {
+    "lakes": {
+      "pond": {"kind": "lake", "points": [[-60, 0], [-20, -18]], "width": 90},
+      "marsh": {"kind": "marsh", "points": [[60, 10], [95, -15]], "width": 90}
+    },
+    "woods": {
+      "willows": {"outline": [[-125, 50], [-70, 62], [-30, 58], [-35, 82], [-90, 88], [-128, 75]]}
+    }
+  }
+}

@@ -7,6 +7,7 @@ extends RefCounted
 
 signal ready_now
 
+const ABOVE := 0.25              # metres over the ground, so that it doesn't swallow them in 3D
 const LINE_EVERY := 2.0         # metres of height between two lines
 const STRONG_EVERY := 5         # every so many lines, a strong one
 const LIGHT := Vector3(-0.55, 0.62, -0.55)      # from the north-west, as on printed maps
@@ -40,13 +41,13 @@ func want(map: Dictionary, survey: Dictionary, also := {}) -> void:
 		return
 	var land: Dictionary = map_data.land(map, survey)
 	var parts := {"buildings": map.get("buildings"), "works": map.get("works"), "craters": map.get("craters"), "changes": map.get("changes")}
-	var key := hash([hills, also, land.roads, land.rivers, land.towns, land.starts, parts, survey.get("code"), survey.get("houses", []).size()])
+	var key := hash([hills, also, land.roads, land.rivers, land.lakes, land.towns, land.starts, parts, survey.get("code"), survey.get("houses", []).size()])
 	if key == _asked:
 		return
 	_asked = key
 	var half: float = map_data.half_of(map, survey)
 	var some := {"hills": hills.merged(also).duplicate(true)}
-	for n in ["roads", "rivers", "towns", "starts"]:
+	for n in ["roads", "rivers", "lakes", "towns", "starts"]:
 		some[n] = land[n].duplicate(true)
 	_next = [some, survey, half if half > 0.0 else 1118.0, parts.duplicate(true)]
 	_go_on()
@@ -97,6 +98,36 @@ func draw(on: CanvasItem, put: Transform2D, strength := 1.0, only_lines := false
 	on.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
+## The same height lines for the 3D view, lying on the slopes. Null where there is no hill.
+func lines() -> ArrayMesh:
+	if _lines == null:
+		for i in _raised_lines.size():
+			if _raised_lines[i].is_empty():
+				continue
+			_lines = ArrayMesh.new() if _lines == null else _lines
+			var arrays := []
+			arrays.resize(Mesh.ARRAY_MAX)
+			arrays[Mesh.ARRAY_VERTEX] = _raised_lines[i]
+			_lines.add_surface_from_arrays(Mesh.PRIMITIVE_LINES, arrays)
+			var paint := StandardMaterial3D.new()
+			paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			paint.albedo_color = Color(DARK, [0.6, 0.95][i])
+			_lines.surface_set_material(_lines.get_surface_count() - 1, paint)
+	return _lines
+
+var _raised_lines := []          # PackedVector3Array of the thin ones, then of the strong ones
+var _lines: ArrayMesh
+
+
+static func _raised(line: PackedVector2Array, shape: RefCounted) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	out.resize(line.size())
+	for i in line.size():
+		out[i] = Vector3(line[i].x, shape.at(line[i]) + ABOVE, line[i].y)
+	return out
+
+
 func _go_on() -> void:
 	if _job >= 0 or _next.is_empty() or map_data.relief == null:
 		return
@@ -113,6 +144,8 @@ func _take(made: Dictionary) -> void:
 	area = made.get("area", Rect2())
 	thin = made.get("thin", PackedVector2Array())
 	strong = made.get("strong", PackedVector2Array())
+	_raised_lines = made.get("raised", [])
+	_lines = null
 	ready_now.emit()
 
 
@@ -171,6 +204,7 @@ static func _work(shape: RefCounted, from: Array, made: Dictionary) -> void:
 	made["picture"] = Image.create_from_data(w, d, false, Image.FORMAT_RGBA8, bytes)
 	made["thin"] = thin_
 	made["strong"] = strong_
+	made["raised"] = [_raised(thin_, shape), _raised(strong_, shape)]
 	made["relief"] = shape
 
 

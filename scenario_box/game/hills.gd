@@ -29,10 +29,13 @@ var middle := Vector2.ZERO      # where the middle of the map lies for us
 var spare := -1                 # the number of a plateau that is only there so that our heights count
 var is_built := false           # until then nothing asks for slopes
 var _slope
-var ground := Callable()        # () -> the arena, while woods may grow on hills
+var ground := Callable()        # () -> the arena
+var plants := false             # whether woods may grow on hills
 var _growing                    # what plants them
 var _lifted := {}               # kind of plant -> how many of them stand at their height already
 var _trunks := 0
+var fords := []                 # as format/fords.gd finds them, with `shape`: there the land goes down to the water
+var shape
 
 
 func hill(p: Vector2) -> float:
@@ -49,6 +52,9 @@ func localize(o: Vector2) -> TerraceSet:
 	c.middle = middle - o
 	c.spare = spare
 	c.ground = ground
+	c.plants = plants
+	c.fords = fords
+	c.shape = shape
 	for key in get_meta_list():
 		c.set_meta(key, get_meta(key))
 	return c
@@ -71,7 +77,19 @@ func build_raster_over(lo: Vector2, size: float) -> void:
 
 
 func y_at(p: Vector2) -> float:
-	return maxf(super(p), hill(p))
+	var y := maxf(super(p), hill(p))
+	return ford(p) if y <= 0.0 and not fords.is_empty() else y
+
+
+## How far down the way through a ford is: 0 beside it.
+func ford(p: Vector2) -> float:
+	if not is_built:
+		return 0.0
+	for f in fords:
+		if shape.share(f, p - middle) > 0.0:
+			var arena = ground.call()
+			return minf(arena.water.ground_y(p), 0.0) if is_instance_valid(arena) and is_instance_valid(arena.water) else 0.0
+	return 0.0
 
 
 ## Only the plateaus have levels. Nobody has to look for a way up a hill, so men and vehicles march straight over it.
@@ -81,7 +99,7 @@ func level_at(p: Vector2) -> int:
 
 func ramp_at(p: Vector2) -> Ramp:
 	var r := super(p)
-	return _any_slope() if r == null and is_built and hill(p) > relief.LEAST else r
+	return _any_slope() if r == null and is_built and (hill(p) > relief.LEAST or ford(p) < -relief.LEAST) else r
 
 
 func ramp_near(p: Vector2, pad: float) -> bool:
@@ -89,7 +107,7 @@ func ramp_near(p: Vector2, pad: float) -> bool:
 
 
 func rock_near(p: Vector2, pad := 0.0) -> bool:
-	if not is_built and ground.is_valid() and hill(p) > 0.0 and _is_wood(p):
+	if not is_built and plants and hill(p) > 0.0 and _is_wood(p):
 		return super(p, pad)
 	return relief.is_near(p - middle, pad) or super(p, pad)
 
@@ -155,13 +173,15 @@ var why := ""
 
 var _script: GDScript
 var _game_of := Callable()
+var _woods := false
 var _pieces := []               # the nodes of the ground that was built
 
 
-## `game_of` is () -> the game if woods can grow on hills.
-func setup(get_script_of: Callable, game_of := Callable()) -> void:
+## `game_of` is () -> the game, and `woods` whether they can grow on hills.
+func setup(get_script_of: Callable, game_of := Callable(), woods := true) -> void:
 	theirs = get_script_of
 	_game_of = game_of
+	_woods = woods and game_of.is_valid()
 
 
 func arena():
@@ -186,6 +206,7 @@ func with_hills(plain, relief, middle: Vector2):
 	if _game_of.is_valid():
 		# Never a lambda: the game may keep this object until it closes, and one of those crashed Godot then.
 		out.ground = arena
+		out.plants = _woods
 	if plain != null:
 		for n in ["terraces", "ramps", "passes", "ridges", "sites", "tracks", "hamlets", "shut"]:
 			out.get(n).assign(plain.get(n))
@@ -283,7 +304,7 @@ func _piece(where: Node3D, relief, middle: Vector2, x0: int, k0: int, paint: Mat
 
 
 ## Other hills on a map that already stands, for the walk view. `relief` is null if there are none any more.
-## What the game put on the map stays where it is, so trees may end up inside of a new hill until the map is built again.
+## What the game put on the map stays where it is. Only trees go along, and `surface.gd` sees to that.
 ## False if it can't be done, and `why` says so.
 func remake(arena, relief) -> bool:
 	var kind = theirs.call("world/terraces.gd")

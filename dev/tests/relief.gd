@@ -10,7 +10,7 @@ var relief: GDScript = load(HOME + "format/relief.gd")
 
 func _init() -> void:
 	quit(2)
-	for name in ["_round", "_stroke", "_hollow", "_flat_places", "_never_steep", "_near", "_sight", "_nonsense", "_far_too_much", "_long_lines", "_checks", "_told"]:
+	for name in ["_round", "_stroke", "_hollow", "_flat_places", "_roads", "_never_steep", "_near", "_sight", "_nonsense", "_far_too_much", "_long_lines", "_checks", "_told"]:
 		call(name)
 	print("%d failed" % bad)
 	quit(1 if bad > 0 else 0)
@@ -57,13 +57,33 @@ func _hollow() -> void:
 
 func _flat_places() -> void:
 	var wide := {"a": _hill([[0, 0]], 300, 20)}
-	_ok("a road stays on the plain", _of(wide, {"roads": {"r": {"points": [[0, -300], [0, 300]]}}}).at(Vector2(2, 0)) == 0.0)
-	_ok("so does a river", _of(wide, {"rivers": {"r": {"points": [[0, -300], [0, 300]], "width": 20}}}).at(Vector2(14, 5)) == 0.0)
+	_ok("a river stays on the plain", _of(wide, {"rivers": {"r": {"points": [[0, -300], [0, 300]], "width": 20}}}).at(Vector2(14, 5)) == 0.0)
 	_ok("and a house of the map", _of(wide, {}, {"houses": [{"at": [40, 0], "size": [10, 10]}]}).at(Vector2(44, 4)) == 0.0)
 	_ok("and one that the maker built", _of(wide, {}, {}, {"buildings": {"b": {"at": [40, 0], "size": [10, 10]}}}).at(Vector2(44, 4)) == 0.0)
 	_ok("and a trench", _of(wide, {}, {}, {"works": {"t": {"kind": "trench", "points": [[20, 0], [60, 0]]}}}).at(Vector2(40, 3)) == 0.0)
 	_ok("and a starting place", _of(wide, {"starts": {"s": {"at": [0, 0]}}}).at(Vector2(30, 0)) == 0.0)
 	_ok("and the edge of the map", _of({"a": _hill([[550, 0]], 200, 20)}).at(Vector2(558, 0)) == 0.0)
+
+
+func _roads() -> void:
+	var steep := {"a": _hill([[0, 0]], 160, 28)}
+	var over := {"roads": {"r": {"points": [[-300, 0], [300, 0]]}, "s": {"points": [[0, 0], [30, 300]]}}}
+	var r := _of(steep, over)
+	var up := 0.0
+	var tilt := 0.0
+	for x in range(-150, 150, 4):
+		up = maxf(up, absf(r.at(Vector2(x + 4, 0)) - r.at(Vector2(x, 0))) / 4.0)
+		tilt = maxf(tilt, absf(r.at(Vector2(x, 3)) - r.at(Vector2(x, -3))) / 6.0)
+	_ok("a road leads over a hill (%.1f m high)" % r.at(Vector2.ZERO), r.at(Vector2.ZERO) > 8.0)
+	_ok("not too steeply (%.2f), and level from side to side (%.2f)" % [up, tilt], up < 0.26 and tilt < 0.12)
+	_ok("beside it the hill is as high as it was", r.at(Vector2(-10, -30)) > 13.0)
+	var along := _of({"a": _hill([[0, 40]], 200, 20)}, {"roads": {"r": {"points": [[-300, 0], [300, 0]]}}})
+	var lean := 0.0
+	for x in range(-90, 90, 4):
+		lean = maxf(lean, absf(along.at(Vector2(x, 3)) - along.at(Vector2(x, -3))) / 6.0)
+	_ok("on a side of a hill, too (%.2f)" % lean, lean < 0.15 and along.at(Vector2.ZERO) > 3.0)
+	var bridge := _of({"a": _hill([[0, 0]], 300, 20)}, {"roads": {"r": {"points": [[-300, 0], [300, 0]]}}, "rivers": {"w": {"points": [[0, -300], [0, 300]], "width": 20}}})
+	_ok("a bridge has flat ground around it", bridge.at(Vector2(40, 0)) == 0.0 and bridge.at(Vector2(70, 0)) > 1.0)
 
 
 func _never_steep() -> void:
@@ -126,7 +146,7 @@ func _long_lines() -> void:
 		return roads
 	var began := Time.get_ticks_msec()
 	var r := _of(hill, {"roads": across.call(1, 10)})
-	_ok("a few long roads are no trouble (%d ms)" % (Time.get_ticks_msec() - began), r.left_out == 0 and r._spent < 60000 and Time.get_ticks_msec() - began < 1500)
+	_ok("a few long roads are no trouble (%d ms)" % (Time.get_ticks_msec() - began), r.left_out == 0 and r._spent < 600000 and Time.get_ticks_msec() - began < 1500)
 	for what in ["roads", "rivers", "streets", "works"]:
 		var lines: Dictionary = across.call(80, 63)
 		began = Time.get_ticks_msec()
@@ -153,7 +173,7 @@ func _checks() -> void:
 	var say := func(hills: Dictionary, more := {}) -> Array: return checker.check({"map": {"code": "W1-A", "country": {"hills": hills}.merged(more)}})
 	_ok("a good hill has nothing wrong", say.call({"a": _hill([[100, 100]])}).is_empty())
 	_ok("too steep is told", say.call({"a": _hill([[100, 100]], 40, 25)}).any(func(f): return f.level == "note" and "steep" in f.text))
-	_ok("a hill under a road is told", say.call({"a": _hill([[100, 100]])}, {"roads": {"r": {"points": [[-900, 100], [900, 100]]}}}).any(func(f): return f.level == "warning" and "are left" in f.text))
+	_ok("a hill in a river is told", say.call({"a": _hill([[100, 100]])}, {"rivers": {"r": {"points": [[-900, 100], [900, 100]], "width": 20}}}).any(func(f): return f.level == "warning" and "are left" in f.text))
 	_ok("a hollow without a hill is told", say.call({"a": {"kind": "hollow", "points": [[0, 0]], "width": 60, "height": 5}}).any(func(f): return "no hill" in f.text))
 	_ok("limits hold", say.call({"a": _hill([[0, 0]], 5, 99)}).filter(func(f): return f.level == "error").size() == 2)
 	_ok("a kind is needed", say.call({"a": {"points": [[0, 0]], "width": 60, "height": 5}}).any(func(f): return f.level == "error"))

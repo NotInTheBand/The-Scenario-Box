@@ -1,0 +1,10 @@
+{
+  "format": 1,
+  "name": "Horseshoe",
+  "about": "A hill bent around a hidden hollow, open to the south",
+  "country": {
+    "hills": {
+      "bow": {"kind": "hill", "points": [[-120, 90], [-135, 0], [-90, -85], [0, -115], [90, -85], [135, 0], [120, 90]], "width": 110, "height": 13}
+    }
+  }
+}

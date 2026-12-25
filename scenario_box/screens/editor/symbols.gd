@@ -4,9 +4,11 @@ const PAPER := Color("d6d1bd")
 const INK := Color("2a2622")
 const WATER := Color("8fb0bd")
 const BANK := Color("5f8494")
+const SHALLOW := Color("cfe0e0")
 const WOOD := Color("a9b48c")
 const TREE := Color("7d8f62")
 const HIGH := [Color("cbbf9c"), Color("bdab82")]
+const FIELDS := {"ploughed": Color("a08463"), "stubble": Color("d9c078"), "green": Color("9dbb70"), "sunflowers": Color("e3b93f"), "fallow": Color("b9b58a")}
 const SLOPE := Color("8a7650")
 const TOWN := Color("c4b8a2")
 const ROAD := Color("f2ecd8")
@@ -32,6 +34,7 @@ const YARD := 7.0                      # metres of open ground around a plot
 
 var map_data: RefCounted
 var sides := []
+var waters := []                # the rivers, as map_data.waters gives them, for the fords
 ## Is the land drawn as on Defilade's own maps? If not, as a drawing on paper.
 var game_look := true
 var season := 1
@@ -83,7 +86,7 @@ func draw(on: CanvasItem, layer: String, entry: Dictionary, put: Transform2D, lo
 	var line := place(points, put)
 	var s := put.get_scale().x
 	var alpha := 0.55 if look == "ghost" else 1.0
-	if line.size() < 2 and map_data.shape_of(layer, entry) in ["line", "area"] and layer != "country.hills":
+	if line.size() < 2 and map_data.shape_of(layer, entry) in ["line", "area"] and not layer in map_data.BRUSHED:
 		# Half a line can come from a damaged file. It has to be seen to be mended.
 		on.draw_circle(line[0], 5.0, Color(RED, alpha), true, -1, true)
 		return
@@ -96,10 +99,13 @@ func draw(on: CanvasItem, layer: String, entry: Dictionary, put: Transform2D, lo
 		"craters": _crater(on, line[0], maxf(_number(entry.get("radius"), 3.0) * s, 3.0), alpha)
 		"country.towns": _town(on, entry, line[0], s, alpha)
 		"country.roads": _road(on, line, maxf(_number(entry.get("width"), 7.0) * s, 2.4), alpha)
-		"country.rivers": _river(on, line, maxf(_number(entry.get("width"), 20.0) * s, 2.5), alpha)
+		"country.rivers": _river(on, line, map_data.widths_of(entry, points), s, alpha)
+		"country.fords": _ford(on, entry, line[0], put, alpha)
 		"country.woods": _wood(on, entry, points, line, put, alpha)
 		"country.plateaus": _plateau(on, entry, line, put, alpha)
 		"country.hills": _hill(on, entry, points, put, alpha)
+		"country.fields": _field(on, entry, points, line, put, alpha)
+		"country.lakes": _lake(on, entry, put, alpha)
 		"country.starts": _start(on, entry, line[0], s, alpha)
 		"places": _place(on, entry, line, s, alpha)
 		"groups": group(on, entry, line[0], s, alpha)
@@ -151,8 +157,16 @@ func road_width(entry: Dictionary, s: float) -> float:
 	return maxf(_number(entry.get("width"), 7.0) * s, 2.0)
 
 
-func _river(on: CanvasItem, line: PackedVector2Array, wide: float, alpha: float) -> void:
+func _river(on: CanvasItem, line: PackedVector2Array, widths: PackedFloat32Array, s: float, alpha: float) -> void:
 	if line.size() < 2:
+		return
+	var wide := maxf(widths[0] * s, 2.5)
+	if absf(widths[0] - widths[-1]) > 0.1:
+		if not game_look:
+			_water(on, line, widths, s, 1.25, Color(BANK, alpha))
+		_water(on, line, widths, s, 0.0, Color(RIVER if game_look else WATER, alpha))
+		if alpha == 1.0 and wide > 9.0:
+			_flow(on, line, Color(RIVER.lightened(0.3), 0.75) if game_look else Color(BANK, 0.8))
 		return
 	if game_look:
 		on.draw_polyline(line, Color(RIVER, alpha), wide, true)
@@ -168,11 +182,65 @@ func _river(on: CanvasItem, line: PackedVector2Array, wide: float, alpha: float)
 		_flow(on, line, Color(BANK, 0.8))
 
 
+# Water that isn't as wide everywhere, `more` pixels wider on both sides.
+func _water(on: CanvasItem, line: PackedVector2Array, widths: PackedFloat32Array, s: float, more: float, colour: Color) -> void:
+	var left := PackedVector2Array()
+	var right := PackedVector2Array()
+	for i in line.size():
+		var before := (line[i] - line[maxi(i - 1, 0)]).normalized()
+		var after := (line[mini(i + 1, line.size() - 1)] - line[i]).normalized()
+		var way := (before + after).normalized() if (before + after).length() > 0.01 else after
+		var bend := maxf(way.dot(after if i == 0 else before), 0.5)
+		var side := way.orthogonal() * (maxf(widths[i] * s, 2.5) * 0.5 + more) / bend
+		left.append(line[i] + side)
+		right.append(line[i] - side)
+	for i in range(1, line.size()):
+		for half in [[left[i - 1], right[i - 1], right[i]], [left[i - 1], right[i], left[i]]]:
+			if absf((half[1] - half[0]).cross(half[2] - half[0])) > 0.01:
+				on.draw_colored_polygon(PackedVector2Array(half), colour)
+
+
 # Small arrows that show which way the water runs.
 func _flow(on: CanvasItem, line: PackedVector2Array, colour: Color) -> void:
 	_along(line, 90.0, func(at: Vector2, way: Vector2) -> void:
 		var side := way.orthogonal() * 3.2
 		on.draw_polyline(PackedVector2Array([at - way * 4.0 + side, at + way * 3.0, at - way * 4.0 - side]), colour, 1.3, true))
+
+
+## The ford an entry makes, as format/fords.gd finds it, or {} if there is no river near it.
+func ford_of(entry: Dictionary) -> Dictionary:
+	var found: Array = map_data.fords.find({"it": entry}, waters) if map_data.fords != null else []
+	return found[0] if not found.is_empty() else {}
+
+
+## The two ends of a ford, across the river and up both banks.
+func ford_edges(ford: Dictionary) -> Array:
+	var line: PackedVector2Array = ford.line
+	var a: Vector2 = (line[1] - line[0]).normalized().orthogonal() * (ford.half + 8.0)
+	var b: Vector2 = (line[-1] - line[-2]).normalized().orthogonal() * (ford.half + 8.0)
+	return [PackedVector2Array([line[0] - a, line[0] + a]), PackedVector2Array([line[-1] - b, line[-1] + b])]
+
+
+func _ford(on: CanvasItem, entry: Dictionary, at: Vector2, put: Transform2D, alpha: float) -> void:
+	var ford := ford_of(entry)
+	if ford.is_empty():
+		on.draw_circle(at, 7.0, Color(RED, alpha), false, 2.0, true)
+		on.draw_line(at + Vector2(-5, 5), at + Vector2(5, -5), Color(RED, alpha), 2.0, true)
+		return
+	var s := put.get_scale().x
+	var wide := maxf(ford.half * 2.0 * s, 4.0)
+	var line: PackedVector2Array = put * ford.line
+	var ends := ford_edges(ford)
+	var land := PackedVector2Array([ends[0][0], ends[0][1], ends[1][1], ends[1][0]])
+	on.draw_colored_polygon(put * land, Color(ROAD, 0.7 * alpha))
+	on.draw_polyline(line, Color(SHALLOW, alpha), wide, true)
+	for edge in ends:
+		on.draw_polyline(put * edge, Color(BANK, alpha), 1.4, true)
+	# Dots across, like stepping stones, so that it can't be taken for a bridge.
+	var way: Array = map_data.fords.way(ford, 4.0)
+	var steps := clampi(int(way[0].distance_to(way[1]) * s / 7.0), 2, 12)
+	for i in steps + 1:
+		on.draw_circle(put * way[0].lerp(way[1], float(i) / steps), 1.6, Color(BANK, alpha), true, -1, true)
 
 
 func _joints(on: CanvasItem, line: PackedVector2Array, r: float, colour: Color) -> void:
@@ -199,6 +267,45 @@ func _wood(on: CanvasItem, entry: Dictionary, points: PackedVector2Array, line: 
 			return
 	for tree in _trees_in(points, density):
 		on.draw_circle(put * Vector2(tree.x, tree.y), maxf(tree.z * s, 1.2), tree_colour, true, -1, true)
+
+
+# A field: its colour, and rows along its longest side. A kind that nobody knows is only an outline.
+func _field(on: CanvasItem, entry: Dictionary, points: PackedVector2Array, line: PackedVector2Array, put: Transform2D, alpha: float) -> void:
+	var kind := str(entry.get("kind"))
+	var ground := paper()
+	if not FIELDS.has(kind):
+		_fill(on, points, line, Color(ground, alpha))
+		_dashes(on, _closed(line), Color(TREE, 0.8 * alpha), 1.4, 5.0, 4.0)
+		return
+	_fill(on, points, line, Color(ground.lerp(FIELDS[kind], 0.55), alpha))
+	_outline(on, line, Color(FIELDS[kind].darkened(0.2), 0.7 * alpha), 1.2)
+	var s := put.get_scale().x
+	var way := Vector2.RIGHT
+	for i in points.size():
+		if (points[i] - points[i - 1]).length() > way.length() + 0.01:
+			way = points[i] - points[i - 1]
+	way = way.normalized()
+	var across := way.orthogonal()
+	var box: Rect2 = map_data.bounds_of("country.fields", entry)
+	var gap := maxf(maxf(6.0, 5.0 / s), box.size.length() / 120.0)
+	var reach := box.size.length() * 0.5
+	var middle := box.get_center()
+	var first: float = snappedf(middle.dot(across) - reach, gap) - middle.dot(across)
+	var rows := PackedVector2Array()
+	for i in int(reach * 2.0 / gap) + 1:
+		var at := middle + across * (first + i * gap)
+		for part in Geometry2D.intersect_polyline_with_polygon(PackedVector2Array([at - way * reach, at + way * reach]), points):
+			if part.size() > 1:
+				rows.append(put * part[0])
+				rows.append(put * part[-1])
+	if not rows.is_empty():
+		on.draw_multiline(rows, Color(FIELDS[kind].darkened(0.25), 0.5 * alpha), 1.0, true)
+
+
+static func _closed(line: PackedVector2Array) -> PackedVector2Array:
+	var out := line.duplicate()
+	out.append(line[0])
+	return out
 
 
 func _trees_in(points: PackedVector2Array, density: float) -> PackedVector3Array:
@@ -257,6 +364,65 @@ func _plateau(on: CanvasItem, entry: Dictionary, line: PackedVector2Array, put: 
 		on.draw_arc(ramp[0], maxf(ramp[1], 4.0 if not game_look else 2.5), 0, TAU, 24, Color(edge, alpha), 1.2, true)
 
 
+# Where nobody works out the shape, such as in a small picture: rings that say "high" or, for a hollow, "deep".
+func _hill(on: CanvasItem, entry: Dictionary, points: PackedVector2Array, put: Transform2D, alpha: float) -> void:
+	var deep := str(entry.get("kind")) == "hollow"
+	for share in [1.0, 0.66, 0.33]:
+		for edge in hill_edges("country.hills", entry, share):
+			var line: PackedVector2Array = put * edge
+			if line.size() > 3:
+				if not Geometry2D.triangulate_polygon(line.slice(0, -1)).is_empty():
+					on.draw_colored_polygon(line.slice(0, -1), Color(PAPER.lightened(0.25) if deep else HIGH[1], 0.4 * alpha))
+				on.draw_polyline(line, Color(SLOPE, 0.8 * alpha), 1.3, true)
+	if deep:
+		return
+	var top: Vector2 = put * points[points.size() / 2]
+	on.draw_circle(top, 2.0, Color(SLOPE, alpha), true, -1, true)
+
+
+## Closed lines around what a brush drew, at a share of the way from its middle to its edge.
+func hill_edges(layer: String, entry: Dictionary, share: float) -> Array:
+	return map_data.rim(layer, entry, 0.0, share).map(func(edge: PackedVector2Array) -> PackedVector2Array:
+		edge.append(edge[0])
+		return edge)
+
+
+# Standing water. A marsh is the same with ground showing through, and reeds.
+func _lake(on: CanvasItem, entry: Dictionary, put: Transform2D, alpha: float) -> void:
+	var is_marsh := str(entry.get("kind")) == "marsh"
+	var water: Color = RIVER if game_look else WATER
+	var shore: Color = GROUND[season].lightened(0.35) if game_look else BANK
+	var fill := water.lerp(paper(), 0.55) if is_marsh else water
+	var all: Array = map_data.rim("country.lakes", entry)
+	for rim: PackedVector2Array in all:
+		var edge: PackedVector2Array = put * rim
+		if Geometry2D.is_polygon_clockwise(rim) != Geometry2D.is_polygon_clockwise(all[0]):
+			_fill(on, rim, edge, Color(paper(), alpha))        # an island, where the line comes round again
+		else:
+			_fill(on, rim, edge, Color(fill, alpha))
+		edge.append(edge[0])
+		on.draw_polyline(edge, Color(shore, alpha), 2.0, true)
+	var s := put.get_scale().x
+	if not is_marsh or all.is_empty():
+		return
+	# The marks stand still on the land while the marsh is drawn or moved over them.
+	var gap := maxf(24.0, 16.0 / s)
+	var box: Rect2 = map_data.bounds_of("country.lakes", entry)
+	gap = maxf(gap, sqrt(box.get_area() / 400.0))
+	var line: PackedVector2Array = map_data.points_of("country.lakes", entry)
+	var reach: float = map_data.width_of("country.lakes", entry) * 0.5 - minf(6.0, gap * 0.3)
+	var colour := Color(water.darkened(0.35), 0.8 * alpha)
+	for z in range(floori(box.position.y / gap), ceili(box.end.y / gap) + 1):
+		for x in range(floori(box.position.x / gap), ceili(box.end.x / gap) + 1):
+			var p := Vector2(x + (0.5 if posmod(z, 2) == 1 else 0.0), z) * gap
+			if map_data.distance_to_line(line, p) > reach:
+				continue
+			var at := put * p
+			on.draw_line(at + Vector2(-5, 2), at + Vector2(5, 2), colour, 1.2, true)
+			for way in [-3.0, 0.0, 3.0]:
+				on.draw_line(at + Vector2(way * 0.6, 2), at + Vector2(way, -4 + absf(way) * 0.5), colour, 1.2, true)
+
+
 func _hatched(on: CanvasItem, line: PackedVector2Array, from: Vector2, colour: Color) -> void:
 	if line.size() < 3 or Geometry2D.triangulate_polygon(line).is_empty():
 		return
@@ -272,40 +438,6 @@ func _hatched(on: CanvasItem, line: PackedVector2Array, from: Vector2, colour: C
 		uvs.append((p - from) / 8.0)
 	on.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	on.draw_colored_polygon(line, colour, uvs, _hatch)
-
-
-# Where nobody works out the shape, such as in a small picture: rings that say "high" or, for a hollow, "deep".
-func _hill(on: CanvasItem, entry: Dictionary, points: PackedVector2Array, put: Transform2D, alpha: float) -> void:
-	var deep := str(entry.get("kind")) == "hollow"
-	for share in [1.0, 0.66, 0.33]:
-		for edge in hill_edges(entry, points, share):
-			var line: PackedVector2Array = put * edge
-			if line.size() > 3:
-				if not Geometry2D.triangulate_polygon(line.slice(0, -1)).is_empty():
-					on.draw_colored_polygon(line.slice(0, -1), Color(PAPER.lightened(0.25) if deep else HIGH[1], 0.4 * alpha))
-				on.draw_polyline(line, Color(SLOPE, 0.8 * alpha), 1.3, true)
-	if deep:
-		return
-	var top: Vector2 = put * points[points.size() / 2]
-	on.draw_circle(top, 2.0, Color(SLOPE, alpha), true, -1, true)
-
-
-## Closed lines around a hill, at a share of the way from its middle to its edge.
-func hill_edges(entry: Dictionary, points: PackedVector2Array, share: float) -> Array:
-	var reach: float = map_data.width_of("country.hills", entry) * 0.5 * share
-	if points.is_empty() or reach < 0.5:
-		return []
-	if points.size() == 1:
-		var ring := PackedVector2Array()
-		for i in 49:
-			ring.append(points[0] + Vector2.from_angle(TAU * i / 48.0) * reach)
-		return [ring]
-	var out := []
-	for edge in Geometry2D.offset_polyline(points, reach, Geometry2D.JOIN_ROUND, Geometry2D.END_ROUND):
-		if edge.size() > 2:
-			edge.append(edge[0])
-			out.append(edge)
-	return out
 
 
 func _start(on: CanvasItem, entry: Dictionary, at: Vector2, s: float, alpha: float) -> void:
@@ -845,10 +977,16 @@ func glow(on: CanvasItem, layer: String, entry: Dictionary, put: Transform2D, co
 		on.draw_rect(Rect2(line[0] + box.position, box.size).grow(4.0), colour, false, 3.0)
 		return
 	var shape: String = "box" if layer == "changes" else map_data.shape_of(layer, entry)
-	if layer == "country.hills" and not line.is_empty():
-		for edge in hill_edges(entry, map_data.points_of(layer, entry), 1.0):
+	if layer in map_data.BRUSHED and not line.is_empty():
+		for edge in hill_edges(layer, entry, 1.0):
 			_dashes(on, put * edge, Color(colour, 0.95), 2.4, 9.0, 6.0)
 		return
+	if layer == "country.fords":
+		var ford := ford_of(entry)
+		if not ford.is_empty():
+			var ends := ford_edges(ford)
+			on.draw_polyline(put * PackedVector2Array([ends[0][0], ends[0][1], ends[1][1], ends[1][0], ends[0][0]]), Color(colour, 0.95), 5.0, true)
+			return
 	if line.is_empty() or (line.size() < 2 and shape in ["line", "area"]):
 		return
 	var s := put.get_scale().x

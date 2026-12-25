@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "name": "Wooded knoll",
+  "about": "A round hill, level on top, with trees on its back",
+  "country": {
+    "hills": {
+      "knoll": {"kind": "hill", "points": [[0, 0]], "width": 200, "height": 15, "top": 30}
+    },
+    "woods": {
+      "trees": {"outline": [[-55, -12], [-10, -20], [45, -14], [60, -45], [25, -75], [-30, -72], [-62, -45]]}
+    }
+  }
+}

@@ -103,8 +103,8 @@ func _map() -> void:
 			desk.tell(desk.say("info.code_copied"))))
 	_all.add_child(row)
 	var drawn := []
-	for which in ["country.towns", "country.roads", "country.rivers", "country.woods", "country.plateaus", "country.hills", "country.starts"]:
-		if desk.is_drawn(which):
+	for which in ["country.towns", "country.roads", "country.rivers", "country.lakes", "country.fords", "country.woods", "country.fields", "country.plateaus", "country.hills", "country.starts"]:
+		if desk.is_drawn(which) and not (which in desk.map_data.ONLY_DRAWN and desk.ids(which).is_empty()):
 			drawn.append(desk.say("layer." + which))
 	_all.add_child(look.gap(4))
 	_all.add_child(look.paragraph(desk.say("info.land_code") if drawn.is_empty() else desk.say("info.land_drawn", {"layers": ", ".join(drawn)}), 4, 13, look.FAINT))
@@ -246,6 +246,8 @@ func _fields(ids: Array) -> void:
 
 func _field(f: String, about: Dictionary, ids: Array) -> void:
 	var entry: Dictionary = desk.entry(ids[0])
+	if f == "mouth":
+		about = about.merged({"usual": entry.get("width", about.least)})         # as wide as at its beginning
 	var value: Variant = entry.get(f, about.get("usual"))
 	if f == "facing":
 		value = desk.map_data.facing_of(entry)
@@ -254,7 +256,9 @@ func _field(f: String, about: Dictionary, ids: Array) -> void:
 	if about.get("type") in ["number", "percent", "degrees"] and not (value is int or value is float):
 		value = about.get("usual", about.get("least", 0))
 	var give := func(now: Variant) -> void: desk.set_fields({f: now})
-	var text := str(about.get("text", f))
+	var text: String = desk.called("what." + f, str(about.get("text", f)))
+	for which in [desk.layer_of(ids[0]), str(entry.get("kind", ""))]:       # some call it something else, as a hollow its height
+		text = desk.called("what.%s.%s" % [which, f], text)
 	match about.get("type"):
 		"yes_no":
 			_all.add_child(parts.check(text, value == true, give))
@@ -263,7 +267,7 @@ func _field(f: String, about: Dictionary, ids: Array) -> void:
 		"choice":
 			var choices := []
 			for one in about.get("choices", {}):
-				choices.append([one, str(about.choices[one])])
+				choices.append([one, desk.called("what.%s.%s" % [f, one], str(about.choices[one]))])
 			_tall(text, parts.choice(choices, null if mixed else value, give))
 		"degrees":
 			if int(about.get("step", 1)) == 90:
@@ -277,7 +281,7 @@ func _field(f: String, about: Dictionary, ids: Array) -> void:
 			var least := float(about.get("least", 0))
 			var most := float(about.get("most", 1000))
 			var step := float(about.get("step", 1))
-			var unit := "%" if about.type == "percent" else ("m" if f in ["radius", "width", "height"] else "")
+			var unit := "%" if about.type == "percent" else ("m" if f in ["radius", "width", "mouth", "height"] else "")
 			if most <= least:
 				return
 			if (most - least) / step <= 1.0:

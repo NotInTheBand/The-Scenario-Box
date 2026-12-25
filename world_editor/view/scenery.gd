@@ -8,6 +8,7 @@ const SLOPE := 4.0                       # metres that a ramp goes out for each 
 const FLOOR := 3.0
 const TREE_ROOM := 95.0                  # square metres for a tree in the thickest wood
 const MOST_TREES := 9000
+const SQUARE := 24.0                     # metres, to find the trees of a place quickly
 const BEYOND := 700.0                    # metres of plain land around the map
 
 const LOOKS := {
@@ -16,6 +17,7 @@ const LOOKS := {
 	"D": {"ground": "c9ad7c", "beyond": "b0976c", "road": "9c8561", "roof": "b59a74", "cliff": "a3865c", "sky": "c5cbd0", "leaf": "7f8450", "pine": "6c7648"},
 }
 const WATER := Color("4c6675")
+const FIELDS := {"ploughed": Color("6b5642"), "stubble": Color("a8925a"), "green": Color("6d8a4a"), "sunflowers": Color("b0913a"), "fallow": Color("85825f")}
 const BRIDGE := Color("8f8c86")
 const WALLS := {"house": "cfc3a8", "farm": "c6b596", "barn": "7d614a", "church": "d8d2c4", "block": "aeb0ae", "": "c6bba4"}
 const GUESS := Color(0.75, 0.78, 0.8)
@@ -25,6 +27,7 @@ const RUBBLE := Color("7f7a72")
 var map_data: RefCounted
 var half := 560.0
 var relief                               # format/relief.gd with the hills, or null
+var fords := []                         # as format/fords.gd finds them
 var houses := []                         # of the map, as in the survey, without those that are taken away
 
 var _all_houses := []
@@ -32,6 +35,9 @@ var _standing: MeshInstance3D
 
 var _tops := []                          # [{"line", "box", "y", "low", "ramps"}, ...], the lowest first
 var _look := {}
+var _trees := []                         # [[MultiMesh, its number in there, where, Transform3D], ...]
+var _trees_near := {}                    # square of the map -> [numbers in _trees]
+var _felled := {}                        # numbers in _trees
 
 
 func build(survey: Dictionary, guesses: Array) -> void:
@@ -145,9 +151,25 @@ func _lay(survey: Dictionary) -> void:
 	var land: Dictionary = survey.country
 	for river in land.get("rivers", {}).values():
 		var line: PackedVector2Array = map_data.points_of("country.rivers", river)
-		var wide: float = map_data.width_of("country.rivers", river)
-		s.band(line, wide + 5.0, 0.05, _look.ground.darkened(0.22))
-		s.band(line, wide, 0.12, WATER)
+		var wide: PackedFloat32Array = map_data.widths_of(river, line)
+		if line.size() < 2:
+			continue
+		s.band(line, wide[0] + 5.0, 0.05, _look.ground.darkened(0.22), wide[-1] + 5.0)
+		s.band(line, wide[0], 0.12, WATER, wide[-1])
+	for field in land.get("fields", {}).values():
+		var rows: PackedVector2Array = map_data.points_of("country.fields", field)
+		if FIELDS.has(field.get("kind")) and rows.size() > 2:
+			s.area(rows, 0.03, _look.ground.lerp(FIELDS[field.kind], 0.6))
+			_rows(s, rows, _look.ground.lerp(FIELDS[field.kind].darkened(0.25), 0.75))
+	for lake in land.get("lakes", {}).values():
+		var edges := func(more: float) -> Array: return map_data.rim("country.lakes", lake, more)
+		for edge in edges.call(3.0):
+			s.area(edge, 0.05, _look.ground.darkened(0.22))
+		for edge in edges.call(0.0):
+			s.area(edge, 0.11, WATER.lerp(_look.ground, 0.55) if lake.get("kind") == "marsh" else WATER)
+	for ford in fords:
+		s.band(ford.line, ford.half * 2.0 + 14.0, 0.14, _look.road.lerp(_look.ground, 0.5))
+		s.band(ford.line, ford.half * 2.0, 0.16, WATER.lerp(_look.road, 0.45))
 	for road in land.get("roads", {}).values():
 		s.band(map_data.points_of("country.roads", road), 6.0, 0.2, _look.road)
 	for street in survey.get("streets", []):
@@ -258,24 +280,58 @@ func house_at(p: Vector2) -> Dictionary:
 	return {}
 
 
+# The rows in a field, along its longest side.
+func _rows(s: RefCounted, line: PackedVector2Array, colour: Color) -> void:
+	var way := Vector2.ZERO
+	for i in line.size():
+		if (line[i] - line[i - 1]).length_squared() > way.length_squared():
+			way = line[i] - line[i - 1]
+	way = way.normalized()
+	var box := Rect2(line[0], Vector2.ZERO)
+	for p in line:
+		box = box.expand(p)
+	var reach := box.size.length() * 0.5
+	var gap := maxf(4.0, box.size.length() / 100.0)
+	for i in int(reach * 2.0 / gap):
+		var at := box.get_center() + way.orthogonal() * (i * gap - reach)
+		for part in Geometry2D.intersect_polyline_with_polygon(PackedVector2Array([at - way * reach, at + way * reach]), line):
+			if part.size() > 1:
+				s.band(part, gap * 0.4, 0.05, colour)
+
+
 func _hills(s: RefCounted) -> void:
 	var w: int = relief.width
 	var h: PackedFloat32Array = relief.heights
+	var ways := {}               # number of a grid point -> [its normal, its colour]
 	for k in relief.depth - 1:
 		for x in w - 1:
 			var i: int = k * w + x
 			if maxf(maxf(h[i], h[i + 1]), maxf(h[i + w], h[i + w + 1])) <= 0.0:
 				continue
-			var p: Vector2 = relief.from + Vector2(x, k) * relief.CELL
-			var a: Vector3 = s.flat(p, h[i] + 0.02)
-			var b: Vector3 = s.flat(p + Vector2(relief.CELL, 0), h[i + 1] + 0.02)
-			var c: Vector3 = s.flat(p + Vector2(relief.CELL, relief.CELL), h[i + w + 1] + 0.02)
-			var d: Vector3 = s.flat(p + Vector2(0, relief.CELL), h[i + w] + 0.02)
-			# Lighter towards the light and darker away from it, more than the light alone does, or a green hill on green land
-			# can't be told from the plain.
-			var rise := (b.y + c.y - a.y - d.y) + (c.y + d.y - a.y - b.y)
-			var shade := clampf(rise * 0.08, -0.3, 0.3)
-			s.four(a, b, c, d, _look.ground.lightened(shade) if shade > 0.0 else _look.ground.darkened(-shade))
+			var corners := []
+			var normals := []
+			var colours := []
+			for step: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1)]:
+				var n := i + step.y * w + step.x
+				if not ways.has(n):
+					ways[n] = _slope(n)
+				corners.append(s.flat(relief.from + Vector2(x + step.x, k + step.y) * relief.CELL, h[n] + 0.02))
+				normals.append(ways[n][0])
+				colours.append(ways[n][1])
+			s.soft(corners, normals, colours)
+
+
+# Which way the ground looks at a grid point, and its colour: lighter towards the light and darker away from it, more than the
+# light alone does, or a green hill on green land can't be told from the plain.
+func _slope(n: int) -> Array:
+	var w: int = relief.width
+	var h: PackedFloat32Array = relief.heights
+	var x := n % w
+	var k := n / w
+	var east: float = h[n + 1 if x < w - 1 else n] - h[n - 1 if x > 0 else n]
+	var south: float = h[n + w if k < relief.depth - 1 else n] - h[n - w if k > 0 else n]
+	var shade := clampf((east + south) * 0.08, -0.3, 0.3)
+	return [Vector3(-east, 2.0 * relief.CELL, -south).normalized(), _look.ground.lightened(shade) if shade > 0.0 else _look.ground.darkened(-shade)]
 
 
 # --- Trees
@@ -286,6 +342,12 @@ func _plant(survey: Dictionary) -> void:
 	var ways := []
 	for road in survey.country.get("roads", {}).values():
 		ways.append(map_data.points_of("country.roads", road))
+	_trees = []
+	_trees_near = {}
+	_felled = {}
+	var bare := []
+	for field in survey.country.get("fields", {}).values():
+		bare.append(map_data.points_of("country.fields", field))
 	var spots := [[], []]
 	var inside := Rect2(-half, -half, half * 2.0, half * 2.0)
 	for wood in survey.country.get("woods", {}).values():
@@ -298,6 +360,7 @@ func _plant(survey: Dictionary) -> void:
 		for i in mini(int(box.get_area() / TREE_ROOM * density), MOST_TREES):
 			var p := box.position + Vector2(dice.randf(), dice.randf()) * box.size
 			if spots[0].size() + spots[1].size() < MOST_TREES and inside.has_point(p) and Geometry2D.is_point_in_polygon(p, line) \
+					and not bare.any(func(f: PackedVector2Array) -> bool: return Geometry2D.is_point_in_polygon(p, f)) \
 					and not near.any(func(w: PackedVector2Array) -> bool: return map_data.distance_to_line(w, p) < 5.5):
 				spots[0 if dice.randf() < 0.55 else 1].append(p)
 	for kind in 2:
@@ -308,10 +371,44 @@ func _plant(survey: Dictionary) -> void:
 		for i in spots[kind].size():
 			var p: Vector2 = spots[kind][i]
 			var size := dice.randf_range(0.75, 1.3)
-			many.set_instance_transform(i, Transform3D(Basis(Vector3.UP, dice.randf() * TAU).scaled(Vector3(size, size, size)), Vector3(p.x, ground_at(p), p.y)))
+			var stands := Transform3D(Basis(Vector3.UP, dice.randf() * TAU).scaled(Vector3(size, size, size)), Vector3(p.x, ground_at(p), p.y))
+			many.set_instance_transform(i, stands)
+			_trees_near.get_or_add(Vector2i((p / SQUARE).floor()), []).append(_trees.size())
+			_trees.append([many, i, p, stands])
 		var made := MultiMeshInstance3D.new()
 		made.multimesh = many
 		add_child(made)
+
+
+## Takes away the trees inside these outlines and rectangles. All others stand (again).
+func fell(outlines: Array, boxes: Array) -> void:
+	var now := {}
+	for line: PackedVector2Array in outlines:
+		for i in _trees_in(map_data._around(line)):
+			if Geometry2D.is_point_in_polygon(_trees[i][2], line):
+				now[i] = true
+	for box: Rect2 in boxes:
+		for i in _trees_in(box):
+			now[i] = true
+	for i in _felled:
+		if not now.has(i):
+			_trees[i][0].set_instance_transform(_trees[i][1], _trees[i][3])
+	for i in now:
+		if not _felled.has(i):
+			_trees[i][0].set_instance_transform(_trees[i][1], Transform3D(Basis().scaled(Vector3.ZERO), _trees[i][3].origin))
+	_felled = now
+
+
+func _trees_in(box: Rect2) -> Array:
+	var out := []
+	box = box.intersection(Rect2(-half, -half, half * 2.0, half * 2.0))
+	if not box.has_area():
+		return out
+	var last := Vector2i((box.end / SQUARE).floor())
+	for x in range(floori(box.position.x / SQUARE), last.x + 1):
+		for y in range(floori(box.position.y / SQUARE), last.y + 1):
+			out.append_array(_trees_near.get(Vector2i(x, y), []).filter(func(i: int) -> bool: return box.has_point(_trees[i][2])))
+	return out
 
 
 func _tree(pine: bool) -> ArrayMesh:

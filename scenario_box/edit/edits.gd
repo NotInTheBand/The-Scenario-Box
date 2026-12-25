@@ -783,8 +783,7 @@ func _movable(some: Array) -> Array:
 func _may_add(layer: String) -> bool:
 	if not layer in _data.layers() + _data.SCENARIO_LAYERS:
 		return _no("There is no layer called \"%s\"." % layer, false)
-	# No map code makes hills, so there is nothing to take over.
-	if _is_country(layer) and layer != "country.hills" and not _data.is_drawn(_map(), layer):
+	if _is_country(layer) and not layer in _data.ONLY_DRAWN and not _data.is_drawn(_map(), layer):
 		return _no("%s still come from the map code. Take them over first." % _data.about(layer).get("many", layer), false)
 	return true
 

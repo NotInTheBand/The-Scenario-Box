@@ -65,6 +65,15 @@ func four(a: Vector3, b: Vector3, c: Vector3, d: Vector3, colour: Color, out := 
 	face(a, c, d, colour, out)
 
 
+## Four corners, one after the other round it, of ground that is round and not made of planes: each has its own colour and says
+## itself which way it looks.
+func soft(corners: Array, normals: Array, colours: Array) -> void:
+	for i in [0, 1, 2, 0, 2, 3]:
+		_corners.append(corners[i])
+		_normals.append(normals[i])
+		_colours.append(colours[i])
+
+
 # --- Bodies
 
 ## A box around `middle`, turned by `at`. `colour` is lighter on top.

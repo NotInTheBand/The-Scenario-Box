@@ -228,6 +228,13 @@ func _view() -> void:
 	w.desk.choose([top])
 	eye.look(Vector2(-100, 300), 20, 170.0)
 	await wait(0.8)
+	var row: String = w.desk.layer
+	w.desk.take_layer("country.towns")
+	ok("height lines are only there while hills are worked on", w.field_view._lines.mesh == null)
+	w.desk.take_layer("country.hills")
+	ok("then they lie on the slopes", await until(func() -> bool: return w.field_view._lines.mesh != null))
+	w.desk.take_layer(row)
+	w.desk.choose([top])
 	await picture("8-raised")
 	var arrows: Dictionary = w.hand._hill_handles()
 	var up: Vector2 = w.field_view.get_global_transform() * arrows.high

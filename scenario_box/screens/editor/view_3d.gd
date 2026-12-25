@@ -35,6 +35,15 @@ var land: Variant = null
 var plan_script: GDScript
 var _plan: Node3D                # plan.gd
 
+## hills.gd, whose height lines lie on the slopes while `with_lines` is set.
+var hills: RefCounted
+var with_lines := false:
+	set(on):
+		if on != with_lines:
+			with_lines = on
+			show_lines()
+var _lines: MeshInstance3D
+
 ## The flat map, while it lies over the battlefield and the camera looks straight down for it. Otherwise null.
 var flat: Control
 
@@ -65,6 +74,18 @@ func begin(camera_: Camera3D, land, pull: Callable) -> void:
 	_land = land
 	_pull = pull
 	set_process(true)
+	show_lines()
+
+
+## The height lines as they are now. A slope is hard to see from above, and on snow it can't be seen at all.
+func show_lines() -> void:
+	if camera == null or hills == null:
+		return
+	if not is_instance_valid(_lines):
+		_lines = MeshInstance3D.new()
+		_lines.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		camera.get_parent().add_child(_lines)
+	_lines.mesh = hills.lines() if with_lines else null
 
 
 func end() -> void:
@@ -75,6 +96,9 @@ func end() -> void:
 	if is_instance_valid(_plan):
 		_plan.queue_free()
 	_plan = null
+	if is_instance_valid(_lines):
+		_lines.queue_free()
+	_lines = null
 	_signs = {}
 	_held = INF
 	over = ""

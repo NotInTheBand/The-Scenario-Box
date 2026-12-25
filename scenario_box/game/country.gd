@@ -698,38 +698,53 @@ static func _dense(line: PackedVector2Array) -> PackedVector2Array:
 
 func _woods(front, woods: Dictionary, o: Vector2) -> void:
 	var nature = front.nature
-	if _wood == null:
-		_wood = GDScript.new()
-		_wood.source_code = WOOD
-		if _wood.reload() != OK:
-			_wood = null
-			_say("country.woods", Vector2.ZERO, "The woods of this version of the game work differently. They are left as they were.")
-			return
+	if not _knows_woods():
+		_say("country.woods", Vector2.ZERO, "The woods of this version of the game work differently. They are left as they were.")
+		return
 	nature.woods.clear()
 	nature._woods_of.clear()
 	nature.wood_trees_max = maxi(nature.wood_trees_max, TREES) if not woods.is_empty() else nature.wood_trees_max
 	for n in woods:
-		var w = _wood.new()
-		for p in woods[n].outline:
-			w.outline.append(to_point(p) + o)
-		w.id = nature.woods.size()
-		w.seed = absi(hash(n))
-		w.thick = clampf(float(woods[n].get("density", 70)) / 100.0, 0.2, 1.0)
-		w.deepest = maxf((w.thick - 0.2) * 14.0, 0.01)
-		for part in Geometry2D.decompose_polygon_in_convex(w.outline):
-			w.blobs.append(_blob(part, theirs.call("world/front_nature.gd").BINS))
-		if w.blobs.is_empty():
-			_say("country.woods." + n, w.outline[0] - o, "The game can't build a wood of this shape.")
+		var w = a_wood(n, woods[n], o)
+		if w == null:
+			_say("country.woods." + n, to_point(woods[n].outline[0]), "The game can't build a wood of this shape.")
 			continue
-		w.rect = Rect2(w.outline[0], Vector2.ZERO)
-		for p in w.outline:
-			w.rect = w.rect.expand(p)
-		w.centre = w.rect.get_center()
+		w.id = nature.woods.size()
 		nature.woods.append(w)
 		for i in nature._sectors_touching(front, w.rect.grow(4.0)):
 			var list: PackedInt32Array = nature._woods_of.get(i, PackedInt32Array())
 			list.append(w.id)
 			nature._woods_of[i] = list
+
+
+func _knows_woods() -> bool:
+	if _wood == null:
+		_wood = GDScript.new()
+		_wood.source_code = WOOD
+		if _wood.reload() != OK:
+			_wood = null
+	return _wood != null
+
+
+## One wood as the game wants it, or null if it can't be built. `o` is the middle of the map in the game's own numbers.
+func a_wood(n: String, entry: Dictionary, o: Vector2):
+	if not _knows_woods() or entry.get("outline", []).size() < 3:
+		return null
+	var w = _wood.new()
+	for p in entry.outline:
+		w.outline.append(to_point(p) + o)
+	w.seed = absi(hash(n))
+	w.thick = clampf(float(entry.get("density", 70)) / 100.0, 0.2, 1.0)
+	w.deepest = maxf((w.thick - 0.2) * 14.0, 0.01)
+	for part in Geometry2D.decompose_polygon_in_convex(w.outline):
+		w.blobs.append(_blob(part, theirs.call("world/front_nature.gd").BINS))
+	if w.blobs.is_empty():
+		return null
+	w.rect = Rect2(w.outline[0], Vector2.ZERO)
+	for p in w.outline:
+		w.rect = w.rect.expand(p)
+	w.centre = w.rect.get_center()
+	return w
 
 
 ## A middle and how far the edge is from it in every direction.

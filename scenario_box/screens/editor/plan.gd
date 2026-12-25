@@ -40,11 +40,12 @@ func built(things: Array) -> void:
 	show_land(things)
 
 
-## Shows what differs from that. Only what has changed since the last time is made anew.
-func show_land(things: Array) -> void:
+## Shows what differs from that. Only what has changed since the last time is made anew. The ground itself already shows what is
+## drawn on the layers in `done`.
+func show_land(things: Array, done := []) -> void:
 	var there := {}
 	for thing in things:
-		if not COLOURS.has(thing[1]):
+		if not COLOURS.has(thing[1]) or thing[1] in done:
 			continue
 		var id: String = thing[0]
 		there[id] = true
@@ -57,12 +58,16 @@ func show_land(things: Array) -> void:
 				made.append_array(_shape(_built[id].layer, _built[id].entry, GONE))
 			_shown[id] = {"entry": thing[2].duplicate(true), "nodes": made}
 	for id in _built:
-		if not there.has(id) and (not _shown.has(id) or not _shown[id].entry.is_empty()):
+		if not there.has(id) and not _built[id].layer in done and (not _shown.has(id) or not _shown[id].entry.is_empty()):
 			_drop(id)
 			_shown[id] = {"entry": {}, "nodes": _shape(_built[id].layer, _built[id].entry, GONE)}
 	for id in _shown.keys():
-		if not there.has(id) and not _built.has(id):
+		if not there.has(id) and (not _built.has(id) or _built[id].layer in done):
 			_drop(id)
+
+
+func is_empty() -> bool:
+	return _shown.is_empty()
 
 
 func _drop(id: String) -> void:

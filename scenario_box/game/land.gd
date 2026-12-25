@@ -253,7 +253,8 @@ func unlike(map: Dictionary) -> Array:
 		if map.get(layer) is Dictionary:
 			for n in map[layer]:
 				var id: String = layer + "." + str(n)
-				if not _built.has(id) or _built[id].entry != map[layer][n]:
+				var entry: Variant = map[layer][n]
+				if entry is Dictionary and (not _built.has(id) or _built[id].entry != entry):
 					out.append(id)
 	return out
 

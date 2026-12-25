@@ -56,6 +56,7 @@ const VALUES := {
 	"world/building_frame.gd": {"State": ["FALLEN"]},
 }
 
+const MOST_AGAIN := 40              # houses of the map taken back at once. For more, building the map anew is quicker
 const LATER := "This shows only after the map is built again."
 
 var field                        # field.gd: the way to the game
@@ -242,7 +243,7 @@ func change(entries: Dictionary, teams: Dictionary) -> Array:
 	var like := {}
 	for id in stand:
 		if not _same_fate(_built[id].fate, entries[id]):
-			_built[id].id = id
+			_built[id].merge({"id": id, "too_many": stand.size() > MOST_AGAIN}, true)
 			_owed.append(_built[id])
 			_built.erase(id)
 	for b in _owed.duplicate():
@@ -250,7 +251,7 @@ func change(entries: Dictionary, teams: Dictionary) -> Array:
 		if not again.is_empty():
 			_built[again[0]] = b
 			_owed.erase(b)
-		elif await _stand_again(b):
+		elif not b.too_many and await _stand_again(b):
 			_owed.erase(b)
 			like[b.id] = true
 		if not _stands(arena):

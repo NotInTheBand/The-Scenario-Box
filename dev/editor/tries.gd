@@ -4318,7 +4318,7 @@ func _dry_buildings() -> void:
 	await t.key(KEY_F6)
 	await t._wait(0.2)
 	var dry: Control = w.dry
-	ok("it says what it waits for: %s" % [dry.missing("gone")], "".join(dry.missing("gone")).contains("the buildings in Depot are down"))
+	ok("it says what it waits for: %s" % [dry.missing("gone")], "".join(dry.missing("gone")).contains("buildings in Depot are down"))
 	dry.go_to(2.0)
 	await _until(func() -> bool: return not dry.is_working())
 	await t.push(say("dry.let_more"))

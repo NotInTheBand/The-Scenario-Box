@@ -635,6 +635,7 @@ func _walk() -> void:
 	ok("walking covers the map while it is built", w.mode == "loading" and w._cover.visible)
 	await t._wait(0.6)
 	ok("then the middle is free", w.mode == "walking" and not w.view.visible and not w._cover.visible)
+	t.game.heard.clear()          # before it goes there, it may ask what the map looks like by now
 	await t.shot("21-walking")
 	var middle: Vector2 = w.view.get_global_rect().get_center()
 	await t.move_to(middle)

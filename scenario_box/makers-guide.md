@@ -61,7 +61,8 @@ The upper rows on the left are things you put on the land: trenches, wire, mines
 - Hills are drawn with a brush. One click makes a round hill, a pull makes a ridge, and Hollow takes away from hills, for a valley or a pass. Shift and the wheel make the brush wider, Ctrl and the wheel make it higher. On a hill you have chosen, pull the arrow in the middle for its height and those at the sides for its width. Men and vehicles can go up anywhere, and nobody sees through a hill. Beside roads, houses, water and trenches the ground stays flat by itself.
 - High ground is something else: a plateau with cliffs, which is climbed only by its ramps.
 - R turns what is chosen, M mirrors it, X makes it face the other way.
-- Look in 3D shows the map in the game, without a battle. You can go on building there. The land can be drawn there too, right on the ground. It lies there see-through at first, and red where something is to go. Build it again makes it real.
+- Look in 3D shows the map in the game, without a battle. You can go on building there. The land can be drawn there too, right on the ground. Roads and trees change at once. Other land lies there see-through at first, and red where something is to go. Build it again makes it real, with paths, bridges and fences.
+- In 3D, B puts you on the ground with the eyes of a soldier, at what is chosen or under the mouse. Walk around, kneel with Q, and see what a wall or a trench really hides. B again leads back up.
 
 Use trenches and ruins to tell people something. A line of trenches says where the enemy expects you, and a gap in the wire says where to go.
 

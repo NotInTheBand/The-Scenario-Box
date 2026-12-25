@@ -67,8 +67,6 @@ func _second_half() -> void:
 	await _sounds_and_faces()
 	await _posts_and_orders()
 	await _quick_ways()
-	await _rescue()
-	await _change_of_mind()
 	await _ready_made()
 	await _carried()
 	await _own_ones()
@@ -78,6 +76,8 @@ func _second_half() -> void:
 	await _dry_calls()
 	await _rest_of_the_format()
 	# These begin other missions, so nothing that counts on this one comes after them.
+	await _rescue()
+	await _change_of_mind()
 	await _beginnings()
 	await _guided()
 	await _handbook()
@@ -3244,7 +3244,9 @@ func _rescue() -> void:
 			"captives": {"units": ["rifles:4"], "side": "west", "owner": "story", "at": [100, 0], "name": "Captives"},
 			"guards": {"units": ["rifles"], "side": "east", "at": [100, 60], "name": "Guards"}}}, false)
 	await t._wait(0.4)
+	w._close_over()
 	w.set_work("mission")
+	await t._wait(0.3)
 	await layer("groups")
 	await look(0, 0, 1.6)
 	desk.choose(["groups.squad"])

@@ -556,6 +556,7 @@ func _layers_and_details() -> void:
 
 ## "Sight": what lies open to the mouse, to a group and to a trench. A new house gets in the way at once.
 func _sight() -> void:
+	desk.edits.remove(desk.ids("groups"))          # another part fills the map with as many as there may be
 	w.view.fit(Rect2(-250, -190, 500, 380), 0.0)
 	desk.choose([])
 	await t.key(KEY_L)

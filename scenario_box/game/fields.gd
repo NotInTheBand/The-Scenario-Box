@@ -16,6 +16,7 @@ const KINDS := {"ploughed": "PLOUGH", "stubble": "STUBBLE", "fallow": "FALLOW", 
 const BYTES := 4                # for each spot of the ground: what grows, which way, its shade, how far from the edge
 const TO_ROAD := 5.3          # metres from the middle of a road to the first row
 const BESIDE := 1.5             # metres of grass between a drawn field and the next one
+const PATIENCE := 1.2e8         # square metres times corners, a little more than the checks allow. After that no more fields
 const ROWS := 40                # strips in which a field is cleared
 const STRIP := 4.0              # metres that each is wide at least
 
@@ -39,12 +40,20 @@ func paint(arena, fields: Dictionary) -> bool:
 	elif farm.map_bytes == _first and fields.is_empty():
 		return true
 	var data := _first.duplicate()
+	var work := 0.0
 	for id in fields:
+		var line := outline_of(fields[id])
+		if line.size() < 3:
+			continue
+		work += _around(line).grow(12.5).get_area() * line.size()
+		if work > PATIENCE:
+			why = "The fields and clearings are too large together, so some are left out."
+			break
 		_lay(arena, farm, data, str(id), fields[id])
 	farm.map_bytes = data
 	if farm.texture != null:
 		farm.texture.update(Image.create_from_data(farm.map_px, farm.map_px, false, Image.FORMAT_RGBA8, data))
-	return true
+	return why == ""
 
 
 func _lay(arena, farm, data: PackedByteArray, id: String, field: Dictionary) -> void:

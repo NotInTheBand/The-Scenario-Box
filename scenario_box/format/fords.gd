@@ -52,7 +52,7 @@ static func find(fords, rivers: Array, lonely := []) -> Array:
 
 ## A marsh: shallow all over, for men and not for vehicles. `line` and `half` as for a lake.
 static func marsh(id: String, line: PackedVector2Array, half: float) -> Dictionary:
-	line = soft(line)
+	line = _fewer(soft(line), half * 0.1)
 	var box := Rect2(line[0], Vector2.ZERO)
 	for p in line:
 		box = box.expand(p)
@@ -108,6 +108,15 @@ static func soft(line: PackedVector2Array) -> PackedVector2Array:
 		out.append(line[-1])
 		line = out
 	return line
+
+
+## Without the points that lie closer together than `gap`. The first and the last stay.
+static func _fewer(line: PackedVector2Array, gap: float) -> PackedVector2Array:
+	var out := PackedVector2Array([line[0]])
+	for i in range(1, line.size()):
+		if out[-1].distance_to(line[i]) >= gap or i == line.size() - 1:
+			out.append(line[i])
+	return out
 
 
 ## The stretch of a line between two lengths along it, with points close together.

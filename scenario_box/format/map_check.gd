@@ -14,6 +14,8 @@ const MOST_FOUND := 300
 # Metres
 const BESIDE_EDGE := 6.0            # what is built keeps this far from the edge of the map
 const PAST_EDGE := 400.0            # how far a road or river may go on outside
+const MOST_WATER := 0.5         # of the map may be lakes and marshes
+const FIELD_WORK := 1.0e8       # square metres around all fields, each times its corners: about three seconds
 const LONGEST := {"country.rivers": 3.0, "country.roads": 6.0, "country.hills": 3.0, "country.lakes": 3.0}      # times the way from the middle to where they have to stop
 const TO_ROAD := 0.6
 const TO_HOUSE := 1.3
@@ -623,6 +625,7 @@ func _country() -> void:
 	_rivers()
 	_plateaus()
 	_lakes()
+	_fields()
 	_hills()
 	_fords()
 	_starts()
@@ -752,6 +755,13 @@ func _plateaus() -> void:
 func _lakes() -> void:
 	if not _d.is_drawn(_map, "lakes"):
 		return
+	var wide := 0.0
+	for e in _good["country.lakes"].values():
+		var half: float = _d.width_of("country.lakes", e) * 0.5
+		wide += _d.length_of(_d.points_of("country.lakes", e)) * half * 2.0 + PI * half * half
+	var side := (_half if _half > 0.0 else 1118.0) * 2.0
+	if wide > side * side * MOST_WATER:
+		_say("error", "", "Lakes and marshes cover more than half of the map. Use fewer, or make them smaller.", "map.country.lakes")
 	for n in _good["country.lakes"]:
 		var id := "country.lakes." + str(n)
 		var e: Dictionary = _good["country.lakes"][n]
@@ -783,6 +793,21 @@ func _lakes() -> void:
 					far = _d.distance_to_line(line, _d.middle_of("country." + list[0], other)) - half - (_d.width_of("country.towns", other) * 0.5 if list[0] == "towns" else 0.0)
 				if far < list[2]:
 					_say("error" if list[0] == "starts" and far < 5.0 else "warning", id, "This %s is %s the %s \"%s\". It needs %d m of room." % [what, "in" if far <= 0.0 else "too close to", list[1], m, list[2]])
+
+
+# How long it takes to lay fields depends on how large they are and how many corners they have.
+func _fields() -> void:
+	if not _d.is_drawn(_map, "fields"):
+		return
+	var work := 0.0
+	for e in _good["country.fields"].values():
+		var line: PackedVector2Array = _d.points_of("country.fields", e)
+		var box := Rect2(line[0], Vector2.ZERO)
+		for p in line:
+			box = box.expand(p)
+		work += (box.size.x + 25.0) * (box.size.y + 25.0) * line.size()
+	if work > FIELD_WORK:
+		_say("error", "", "The fields and clearings are too large together for the corners they have. Use fewer, make them smaller, or draw them with fewer corners.", "map.country.fields")
 
 
 # A ford needs its river, and a bridge beside it makes no sense of it.

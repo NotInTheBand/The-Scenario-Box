@@ -131,6 +131,11 @@ func _checks() -> void:
 	for i in 61:
 		many["f%d" % i] = {"kind": "green", "outline": SQUARE}
 	_ok("and 61 are too many", tell.call(many).contains("error"))
+	var round := range(60).map(func(i): return [550.0 * cos(i * TAU / 60), 550.0 * sin(i * TAU / 60)])
+	var large := {}
+	for i in 60:
+		large["f%d" % i] = {"kind": "green", "outline": round}
+	_ok("fields that take too long to lay are a mistake", tell.call(large).contains("too large together"))
 	var usable: Dictionary = load(HOME + "game/country.gd").usable({"fields": many.merged({"bad": {"kind": "green", "outline": "x"}})})
 	_ok("only as many as a map may have are laid", usable.fields.size() == 60)
 	_ok("drawn fields alone make a drawn map", load(HOME + "game/country.gd").is_drawn({"fields": {"a": {"kind": "green", "outline": SQUARE}}}))

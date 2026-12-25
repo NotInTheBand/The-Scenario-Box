@@ -96,6 +96,7 @@ func _lakes() -> void:
 		var found: Array = check.check({"map": {"code": "W1-A", "country": {"lakes": made}}.merged(more), "groups": {"g": {"at": [200, 200]}}}, survey)
 		return " ".join(found.map(func(f): return "%s %s: %s" % [f.level, f.get("id", ""), f.text]))
 	_ok("a lake in the open is fine", tell.call({"a": {"kind": "lake", "points": [[-100, -200]], "width": 100}}) == "")
+	_ok("more water than land is a mistake", "more than half" in tell.call({"a": {"kind": "lake", "points": [[-500, -400], [500, -400]], "width": 300}, "b": {"kind": "marsh", "points": [[-500, 0], [500, 0]], "width": 300}, "c": {"kind": "marsh", "points": [[-500, 400], [500, 400]], "width": 300}}))
 	_ok("one on a road is a warning", "A road runs into this lake" in tell.call({"a": {"kind": "lake", "points": [[0, -40]], "width": 100}}))
 	_ok("and one beside a town", "too close to the town" in tell.call({"a": {"kind": "marsh", "points": [[80, 250]], "width": 40}}))
 	_ok("in a starting place it is a mistake", tell.call({"a": {"kind": "lake", "points": [[-400, 300]], "width": 100}}).contains("error country.lakes.a"))

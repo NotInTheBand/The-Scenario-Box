@@ -1,0 +1,13 @@
+{
+  "scenario": "ambush",
+  "seed": 1,
+  "minutes": 10,
+  "travel": "1:50",
+  "note": "Found long before the trucks are there, and the escort is dead. The trucks stand at the hole, but that doesn't count as won",
+  "then": [
+    { "at": "0:20", "shoot_at": "gunners" },
+    { "at": "2:20", "kill": "escort" },
+    { "at": "2:20", "kill": "escort_men" }
+  ],
+  "expect": { "ending": "lost", "ran": ["hand_over", "spring_the_trap", "trucks_away"], "never": ["trucks_stand"] }
+}

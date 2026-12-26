@@ -1178,6 +1178,7 @@ func _connect_online() -> void:
 	online.clock.connect(screens.tick)
 	online.to_engine.connect(battle.hear)
 	battle.others_in = online.may_go_on
+	battle.others_lost = online.broke_off
 	add_child(online)
 
 

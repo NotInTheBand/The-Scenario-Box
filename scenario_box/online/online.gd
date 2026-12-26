@@ -286,6 +286,11 @@ func may_go_on() -> bool:
 	return not is_in() or lobby.match_runs()
 
 
+## Why the host's battle doesn't have to wait any longer: the game gave up opening the match, so nobody will ever be in.
+func broke_off() -> String:
+	return "The match couldn't be opened for the others. The lobby is still there, so you can try again." if is_in() and lobby.state() == "open" else ""
+
+
 ## What the engine says. False if it isn't for the player at this computer.
 func pass_on(message: Dictionary, seat: String, seats: Dictionary) -> bool:
 	if not story.tells():

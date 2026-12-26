@@ -107,7 +107,7 @@ As JSON, only between the host and one other player. `mods` goes over the connec
 | `story` | host | `show`: a message for the screens from [messages.md](messages.md) |
 | `answer` | player | `do`: `"here"`, `"choice"` with `ask` and `choice`, or `"call"` with `call`, the event. The host fills in the seat. Also `"host"` with `at`, `[x, z]`: the player asks the host to look, in a match with Gods Eye View ([gods-eye.md](gods-eye.md)) |
 
-`story.gd` lets only known messages with values of the right kind through. What `to` in a message doesn't allow somebody to see isn't sent to them. What the host's own files say, such as campaign progress, never goes along. A guest's screen only takes goals and names above people that the scenario has, because each of them stays there: with made-up ones a host could fill it until the game crashes. The only exception are 40 of each whose names begin with `eye_`, which the host adds in Gods Eye View. The host takes at most 4 answers a second from one player.
+`story.gd` lets only known messages with values of the right kind through. What `to` in a message doesn't allow somebody to see isn't sent to them. What the host's own files say, such as campaign progress, never goes along. A guest's screen only takes goals and names above people that the scenario has, because each of them stays there: with made-up ones a host could fill it until the game crashes. The only exception are 40 of each at a time whose names begin with `eye_`, which the host adds in Gods Eye View. The host takes at most 4 answers a second from one player.
 
 ### Notes
 
@@ -124,7 +124,7 @@ Names above people work for everyone: a `sign` carries the number the game gave 
 ## From the start to the end of a match
 
 1. The host presses Start. The Box makes the list of files again. If something has changed, the others get it first.
-2. The host's map loads. Then the game opens the match and waits, two minutes at most, for those who have the scenario. Nothing is placed on the map before that, because the game compares the maps.
+2. The host's map loads. Then the game opens the match and waits, two minutes at most, for those who have the scenario. Nothing is placed on the map before that, because the game compares the maps. If the game can't open the match, it sets the lobby back to open. Then the host reads why and is back in the lobby (`broke_off` in `online.gd`).
 3. Each of the others gets their own copy of the drawn land ready, copies their saved war and goes in by the game's own way. Who has the scenario from another day can come in later. Who doesn't have it gets it after the match.
 4. Trenches, buildings and groups are placed. Then the battle begins.
 5. Whoever is in first changes the houses as the host did: `changes`, `buildings` and `props` of the map, in the same order, because the game knows houses by their number (`for_guest` in `land.gd`). The game compared the maps before that, on the host's side as they were when they were loaded. Trenches and whatever falls from now on come from the game itself. Then this computer says `here` and gets the whole picture, then all that follows. A seat whose player isn't there after 30 seconds, or leaves, counts as empty, and `if_empty` in the scenario says who leads its groups.

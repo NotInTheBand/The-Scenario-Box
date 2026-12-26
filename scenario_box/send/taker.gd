@@ -93,8 +93,10 @@ func get_media() -> void:
 		_ask()
 
 
+## Takes back an earlier yes to this pack, too: whatever the host offers next is asked about again.
 func no() -> void:
 	if state in ["offered", "getting", "checking"]:
+		_yes.erase(parcel.get("id", ""))
 		_forget_check()
 		_close()
 		_be("no")

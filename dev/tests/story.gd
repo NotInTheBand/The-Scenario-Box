@@ -1698,6 +1698,14 @@ func test_owner_with_a_seat() -> void:
 	p.e.hear({"m": "taken", "group": "us"})
 	p.run(1)
 	same([p.e.about_group("us").owner, p.e._m.groups.us.has("lent")], ["player", false], "and taken back")
+	# The loan was for those who are gone.
+	change = {"groups": {"more": {"side": "west", "units": ["mg"], "at": "farm", "seat": "one", "owner": "story"}},
+		"events": {"e": {"when": {"after": "0:02"}, "do": [{"owner": "more", "to": "player"}, {"owner": "more", "to": "story", "lend": true}]}, "f": {"when": {"after": "0:05"}, "do": [{"send": "more", "anew": true}]}}}
+	p = play(change).run(3)
+	check(p.e._m.groups.more.get("lent", false), "on loan again")
+	p.f.men("more", 0)
+	p.run(3)
+	same([p.orders("send").size(), p.e._m.groups.more.has("lent")], [1, false], "those who come anew aren't on loan")
 
 
 func test_goals() -> void:

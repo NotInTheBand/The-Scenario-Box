@@ -1287,6 +1287,7 @@ func _step_send(run, step) -> void:
 		if state["is"] == "here":
 			state["fell"] = [_lost([step.send], "men"), _lost([step.send], "vehicles")]
 		state.merge({"went": "", "order": 0, "before": {}, "current": {}, "warned": false}, true)
+		state.erase("lent")              # nobody has lent out the new ones
 		_wake("warned " + step.send)
 	state["is"] = "comes"
 	_wake("group " + step.send)

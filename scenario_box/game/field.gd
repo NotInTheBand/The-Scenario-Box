@@ -61,6 +61,9 @@ const SAVE_NEEDS := {
 	"core/save_store.gd": ["root", "use_root", "generations", "delete"],
 	"core/game.gd": ["soldiers", "vehicles"],
 }
+## After a war of the player's the game may go on saving it for a moment, in a second program. Without this nobody waits for that.
+const WAR_NEEDS := {"core/solo_split.gd": ["saving_war"]}
+const WAR_SAVED := 25.0          # seconds, then it isn't coming any more
 const KEY_NEEDS := {"core/save_ids.gd": ["key_of", "_stamp"]}
 const FOG_NEEDS := {"ui/fog_shroud.gd": ["_img", "settle", "restore_found"]}
 const STORY := &"scenario_story"        # the story, on what the game saves with the battle
@@ -1487,6 +1490,17 @@ func _give_save_key(node, key: String) -> void:
 	if meta != null:
 		node.set_meta(meta, key)
 		ids._stamp(node, key)
+
+
+func saves_a_war() -> bool:
+	return _can(WAR_NEEDS) and script("core/solo_split.gd").saving_war() == true
+
+
+## Until the war that the player just left is written down. Otherwise it would look as if our battle had changed it.
+func war_saved() -> void:
+	var until := Time.get_ticks_msec() + int(WAR_SAVED * 1000.0)
+	while saves_a_war() and Time.get_ticks_msec() < until:
+		await tree.process_frame
 
 
 func menu_is_up() -> bool:

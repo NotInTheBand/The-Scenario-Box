@@ -57,7 +57,16 @@ static func from_text(text: String) -> Dictionary:
 		return {}
 	if story.version != VERSION or story.get("test") == true:
 		return story
+	if story.get("start") is Dictionary:
+		_only_ours(story.start)
 	return story if PARTS.keys().all(func(n): return typeof(story.get(n)) == PARTS[n]) and story.get("above", {}) is Dictionary and _is_start(story.start) else {}
+
+
+# What `start` may say besides, such as other players or a pack, never comes out of a file.
+static func _only_ours(start: Dictionary) -> void:
+	for n in start.keys():
+		if not n in START:
+			start.erase(n)
 
 
 static func _is_start(start: Dictionary) -> bool:
@@ -103,6 +112,7 @@ func about(id: String, scenario: String) -> Dictionary:
 		return {}
 	if note.start.get("scenario") != scenario or not ["clock", "made"].all(func(n): return note.get(n) is float and is_finite(note[n])):
 		return {}
+	_only_ours(note.start)
 	return note if _is_start(note.start) else {}
 
 

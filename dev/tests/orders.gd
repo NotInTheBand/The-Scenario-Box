@@ -27,6 +27,7 @@ class Field:
 	func stop_pushing(_units) -> void: pass
 	func stay(_units) -> void: pass
 	func leave_guns(_units) -> void: pass
+	func is_artillery(_x) -> bool: return true
 
 
 class Noticing:
@@ -72,7 +73,7 @@ func _begin(ours: float, theirs: float, guide := 0.0) -> void:
 			men.append(Man.new())
 			men[-1].position = Vector3(x[3], 0, 0)
 			root.add_child(men[-1])
-		b._groups[x[0]] = {"men": men, "vehicles": [], "team": x[1], "owner": "story", "quiet": false, "general": null, "players": false, "lent": false}
+		b._groups[x[0]] = {"men": men, "vehicles": [], "team": x[1], "owner": "story", "quiet": false, "general": null, "players": false, "lent": false, "seat": ""}
 
 
 func _end() -> void:
@@ -105,7 +106,27 @@ func _answer(each := Callable(), most := HOUR) -> Array:
 	return [said.m, said.get("why", ""), b._clock - from]
 
 
+# What a step said about players stays true for those who come anew, as in the engine. And what a save may say about a group.
+func _groups_keep() -> void:
+	_begin(0, 5)
+	b._s["groups"] = {"ours": {"side": "west", "players": true}, "theirs": {"side": "east"}, "guide": {"side": "west"}}
+	b._teams = {"west": 0, "east": 1}
+	var before: Dictionary = b._groups.ours
+	b._groups.erase("ours")
+	b._groups["ours"] = b._new_group("ours")
+	_check("at first it is as the scenario says", b._groups.ours.players == true)
+	b._carry_out({"m": "may_lead", "id": 1, "group": "ours", "on": false})
+	b._groups["ours"] = b._new_group("ours")
+	_check("whoever comes anew is as closed to players as those before", b._groups.ours.players == false)
+	var save := {"orders": {}, "shells": [], "falling": [], "people": {}, "were": {}, "said": []}
+	_check("a save says who leads a group", b._is_ours(save.merged({"groups": {"ours": {"owner": "ai", "players": false}}})) == true)
+	for x in ["men", "vehicles", "side", "team"]:
+		_check("a save can't bring its own \"%s\"" % x, b._is_ours(save.merged({"groups": {"ours": {x: b._groups.ours[x]}}})) == false)
+	b._groups["ours"] = before
+
+
 func try() -> void:
+	_groups_keep()
 	_begin(0, 5)
 	_give("attack")
 	var got := _answer()

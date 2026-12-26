@@ -35,8 +35,10 @@ const LISTEN := 0.25             # a group is asked this often whether a player 
 const LISTENING := 100           # microseconds for that in one tick
 const MOST_FIRES := 100          # artillery and smoke under way at once, and explosions in one second. More would only stop the game
 const FOLLOWING := 200           # microseconds for following orders in one tick. The rest waits for the next tick
-## What an order under way always has, see `_order`.
+## What a save says about each group, see `_story`. Never who is in it: the men and vehicles come with the battle.
+const OF_GROUP := ["men_at_start", "vehicles_at_start", "owner", "seat", "players", "aim", "seated", "sent", "lent", "quiet"]
 const NOTE_AFTER := 0.3          # real seconds after the last change from above in a pause
+## What an order under way always has, see `_order`.
 const ORDER := {"id": TYPE_INT, "do": TYPE_STRING, "place": TYPE_STRING, "vehicle": TYPE_STRING, "way": TYPE_ARRAY, "leg": TYPE_INT, "left": TYPE_FLOAT,
 	"since": TYPE_FLOAT, "again": TYPE_BOOL, "out_first": TYPE_BOOL, "look": TYPE_FLOAT, "radius": TYPE_FLOAT, "moves": TYPE_BOOL, "given": TYPE_FLOAT,
 	"answered": TYPE_BOOL, "stands": TYPE_BOOL, "until": TYPE_FLOAT, "seconds": TYPE_FLOAT, "back": TYPE_BOOL, "pressed": TYPE_FLOAT, "rounds": TYPE_INT, "quiet": TYPE_BOOL}
@@ -248,7 +250,9 @@ func start(message: Dictionary) -> void:
 	told.emit({"m": "loading", "part": "checking", "share": 0.0})
 	if not _check():
 		return
-	if not war.remember():
+	if not await _war_is_saved(run):
+		return
+	if not war.remember(message.get("same_war") == true):
 		return _problem("Your saved war couldn't be copied first, so nothing was started.")
 	told.emit({"m": "loading", "part": "map", "share": 0.1})
 	var words: String = _reader.words(_s.get("title", "")).left(80)
@@ -270,6 +274,22 @@ func start(message: Dictionary) -> void:
 			return _gone()
 	if run == _run:
 		await _set_up(run)
+
+
+# Waits while the game still writes down a war that the player just left. False if this start isn't wanted any more after that:
+# meanwhile the player may have gone into a lobby, for example.
+func _war_is_saved(run: int) -> bool:
+	if not field.saves_a_war():
+		return true
+	await field.war_saved()
+	if run != _run:
+		return false
+	var why: String = busy.call() if busy.is_valid() else ""
+	if why == "" and not field.menu_is_up():
+		why = "A scenario can only be started from the main menu."
+	if why != "":
+		_problem(why)
+	return why == ""
 
 
 # Everything that can be wrong before the map is loaded. Without `from_menu` the game is loading a battle already.
@@ -487,6 +507,8 @@ func _begin_in_the_middle(from: Dictionary) -> void:
 	_engine.load_state(from.engine)
 	for n in from.groups:
 		var was: Dictionary = from.engine.groups[n]
+		if was.has("players"):           # a step said it. The engine has it already, and `owner` below asks for it
+			_groups[n].players = was.players
 		if was.owner != "" and not _units(n).is_empty():
 			var message := {"m": "owner", "group": n, "who": was.owner, "seat": was.get("seat", _groups[n].seat), "lent": was.get("lent", false)}
 			if was.get("aim", "") is Array or was.get("aim", "") != "":
@@ -586,10 +608,10 @@ func _begin() -> void:
 
 # --- Groups ------------------------------------------------------------------------------------
 
-# Whose it was stays known, for a group that comes once more.
+# Whose it was stays known, for a group that comes once more, and so does what a step said about players. The engine keeps both, too.
 func _new_group(n: String) -> Dictionary:
 	return {"side": _s.groups[n].side, "team": _teams[_s.groups[n].side], "men": [], "vehicles": [], "men_at_start": 0, "vehicles_at_start": 0,
-		"owner": "", "seat": seat_of(n), "players": _s.groups[n].get("players"), "lent": false, "general": null, "aim": Vector3.INF, "seated": false, "sent": false, "quiet": false}
+		"owner": "", "seat": seat_of(n), "players": _groups[n].players if _groups.has(n) else _s.groups[n].get("players"), "lent": false, "general": null, "aim": Vector3.INF, "seated": false, "sent": false, "quiet": false}
 
 
 # Groups others ride in come first.
@@ -1110,7 +1132,7 @@ func _story() -> Dictionary:
 		if not there.has(n):         # the host took it away for good
 			continue
 		groups[n] = {}
-		for x in ["men_at_start", "vehicles_at_start", "owner", "seat", "players", "aim", "seated", "sent", "lent", "quiet"]:
+		for x in OF_GROUP:
 			groups[n][x] = _groups[n][x]
 	var orders := {}
 	for n in _orders:
@@ -1145,6 +1167,8 @@ func go_on(message: Dictionary) -> void:
 	if not field.no_saving().is_empty():
 		log_line.emit("Missing in this version of the game: " + ", ".join(field.no_saving()))
 		return _problem("This version of Defilade saves battles in another way, so The Scenario Box can't go on from a save yet. An update of the mod is needed.")
+	if not await _war_is_saved(run):
+		return
 	if not war.remember():
 		return _problem("Your saved war couldn't be copied first, so nothing was started.")
 	_loads = true
@@ -1337,7 +1361,7 @@ func _is_ours(story: Dictionary) -> bool:
 	var none := _new_group(_groups.keys()[0]) if not _groups.is_empty() else {}
 	for n in story.groups:
 		var g = story.groups[n]
-		if not _groups.has(n) or not g is Dictionary or not g.keys().all(func(x): return none.has(x) and (typeof(none[x]) == typeof(g[x]) or x == "players")):
+		if not _groups.has(n) or not g is Dictionary or not g.keys().all(func(x): return x in OF_GROUP and (typeof(none[x]) == typeof(g[x]) or x == "players")):
 			return false
 		if not (g.get("players") == null or g.players is bool) or g.get("seat", "") != "" and not _s.get("seats", {}).has(g.seat):
 			return false
@@ -2328,6 +2352,7 @@ func _again_from_the_map() -> void:
 	var message := _start.duplicate()
 	message.erase("slot")
 	message["m"] = "start"
+	message["same_war"] = true
 	await _leave("again")
 	if is_ == Is.IDLE:
 		start(message)

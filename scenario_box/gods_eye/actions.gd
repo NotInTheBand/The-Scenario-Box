@@ -51,7 +51,7 @@ const ENTRIES := {"groups": "units", "places": "", "goals": "triggers", "talks":
 const STEPS := {
 	"explode": "effects", "fire": "effects", "smoke": "effects", "collapse": "effects", "lay_mines": "effects",
 	"card": "messages", "mark": "messages", "look": "messages", "talk": "messages", "start": "messages", "finish": "messages", "fail": "messages",
-	"order": "control", "owner": "control", "may_lead": "control", "resume": "control", "warn": "control",
+	"order": "control", "owner": "control", "may_lead": "control", "resume": "control", "warn": "control", "use": "control",
 	"send": "units", "put": "units", "remove": "units", "kill": "units", "surrender": "units", "protect": "units",
 }
 
@@ -79,13 +79,14 @@ static func wrong(action, inside := false) -> String:
 	return ""
 
 
-## The rights this action needs, each once.
-static func rights_for(action: Dictionary) -> Array:
+## The rights this action needs, each once. What a trigger does later counts like doing it now, or it would be a way around
+## what the maker or the players allow. `as_it_was`: for undo, which only brings back a trigger that was there.
+static func rights_for(action: Dictionary, as_it_was := false) -> Array:
 	var out := {}
 	match action.a:
 		"many":
 			for x in action.actions:
-				for right in rights_for(x):
+				for right in rights_for(x, as_it_was):
 					out[right] = true
 		"do":
 			for right in _rights_of(action.steps):
@@ -93,6 +94,9 @@ static func rights_for(action: Dictionary) -> Array:
 		_:
 			if LIST[action.a].may != "":
 				out[LIST[action.a].may] = true
+			if action.a == "trigger" and not as_it_was and action.event is Dictionary and action.event.get("do") is Array:
+				for right in _rights_of(action.event["do"].filter(func(x): return x is Dictionary)):
+					out[right] = true
 	for part in action.get("with", {}):
 		if ENTRIES[part] != "":
 			out[ENTRIES[part]] = true

@@ -117,6 +117,11 @@ func shapes() -> void:
 	check(a.rights_for({"a": "do", "steps": [{"explode": "x"}]}) == ["effects"], "a shell needs effects")
 	check(a.rights_for({"a": "do", "steps": [{"if": {"chance": 5}, "then": [{"owner": "x", "to": "ai"}], "else": [{"card": "Hi"}]}]}) == ["control", "messages"], "steps inside of steps count")
 	check(a.rights_for({"a": "do", "steps": [{"set": "x", "to": 1}]}) == ["triggers"], "everything else needs triggers")
+	var trap := {"a": "trigger", "event": {"when": {"after": "0:10"}, "do": [{"if": {"chance": 5}, "then": [{"fire": "x"}, {"use": "fall_back"}]}, {"set": "x", "to": 1}]}}
+	check(a.rights_for(trap) == ["triggers", "effects", "control"], "what a trigger does later needs the same as doing it now")
+	check(a.rights_for({"a": "many", "actions": [trap]}) == ["triggers", "effects", "control"], "also among others")
+	check(a.rights_for(trap, true) == ["triggers"], "but one that was there can come back")
+	check(a.rights_for({"a": "trigger", "name": "x", "event": null}) == ["triggers"], "or be taken away")
 	check(a.rights_for({"a": "many", "actions": [good, good, {"a": "say", "text": "x"}]}) == ["units", "messages"], "several need all of theirs")
 	for n in a.LIST:
 		check(a.LIST[n].part in ["", "units", "control", "story", "keep"] and (a.LIST[n].may == "" or a.LIST[n].may in a.RIGHTS), "the entry " + n)

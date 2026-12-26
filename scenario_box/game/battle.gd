@@ -67,6 +67,7 @@ var reins                        # reins.gd: whether a player gave an order, and
 var types                        # types.gd: the scenario's own unit types
 var busy := Callable()           # gives a sentence while something else holds the game, or ""
 var others_in := Callable()      # with others: whether everybody is in, or nobody waits any longer
+var others_lost := Callable()    # with others: why nobody can come in any more, or ""
 var saves                        # saves.gd: the story as a text, and where our saves are
 var pack_of := Callable()        # for a save that the player loads on the game's own page: story -> {pack, reader, id} or {text}
 var said_so_far := Callable()    # what the pause shows of the talks, to be saved along
@@ -260,6 +261,10 @@ func start(message: Dictionary) -> void:
 	if _start.get("others") is Array:
 		told.emit({"m": "loading", "part": "players", "share": 0.5})
 		while run == _run and field.is_open() and not others_in.call():
+			var lost: String = others_lost.call() if others_lost.is_valid() else ""
+			if lost != "":
+				await _give_up(lost)
+				return
 			await get_tree().process_frame
 		if run == _run and not field.is_open():
 			return _gone()

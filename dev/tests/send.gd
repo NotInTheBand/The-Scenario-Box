@@ -337,6 +337,23 @@ func test_host_changes_it() -> void:
 	is_true(t.state == "no" and g.guests[2].state == "no", "no is no")
 
 
+# "Get", then "Not now": the first word doesn't count any longer, whatever the host offers next.
+func test_no_takes_back_the_yes() -> void:
+	var r = open_pack(big_pack(3, 100, "3.0")); var p: Dictionary = parcel_gd.list_of(r, "bridge")
+	var r2 = open_pack(big_pack(3, 100, "3.1")); var p2: Dictionary = parcel_gd.list_of(r2, "bridge")
+	var g = giver(p, r); var t = taker()
+	g.offer(2); run(g, {2: t}, 4.0); t.yes(); rate = 2048.0; run(g, {2: t}, 1.0)
+	is_true(t.state == "getting", "on its way: " + t.state)
+	t.no(); rate = 256.0 * 1024; lines = {}; run(g, {2: t}, 4.0)
+	g.offer(2); run(g, {2: t}, 4.0)
+	is_true(t.state == "offered", "the same one is asked about: " + t.state)
+	g.bytes_of_file = func(path): return r2.bytes(path)
+	t.no(); g.setup(p2); run(g, {2: t}, 4.0)
+	is_true(t.state == "offered" and not DirAccess.dir_exists_absolute(t._incoming()), "a changed one, too: " + t.state)
+	t.yes(); run(g, {2: t}, 10.0)
+	is_true(t.state == "ready", "and a new yes counts: %s %s" % [t.state, t.why])
+
+
 # A host may not keep the player's computer busy with offer after offer.
 func test_too_many_offers() -> void:
 	var a = open_pack(big_pack(1, 10, "8.0")); var b = open_pack(big_pack(1, 10, "8.1"))

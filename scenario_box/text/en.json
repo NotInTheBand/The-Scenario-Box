@@ -276,6 +276,7 @@
   "why.not_removed": "The game didn't remove this player. Try it on the game's own page.",
   "why.host_starts": "Only the host starts.",
   "why.not_ready": "The game isn't ready to host.",
+  "why.not_opened": "The match couldn't be opened for the others. The lobby is still there, so you can try again.",
   "why.steam_silent": "Steam doesn't answer. Try again in a moment.",
   "why.side_full": "This side is full. Defilade lets {count} people play on it.",
   "why.changed": "The scenario has changed since the lobby was opened. The others get the new one now. Start again in a moment.",

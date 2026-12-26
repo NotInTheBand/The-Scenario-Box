@@ -76,7 +76,7 @@ static func is_good(key: String, to) -> bool:
 	if known.first is bool:
 		return to is bool
 	if known.has("code"):
-		return to is String and to.length() <= 12 and RegEx.create_from_string("^[a-z][a-z0-9_]*$").search(to) != null
+		return to is String and to.length() <= 12 and RegEx.create_from_string("^[a-z][a-z0-9_]*\\z").search(to) != null
 	if known.has("numbers"):
 		return to is Array and to.size() in [0, known.numbers] and to.all(func(n) -> bool: return (n is int or n is float) and absf(n) <= 100000.0 and n == floorf(n))
 	if known.first is Array:

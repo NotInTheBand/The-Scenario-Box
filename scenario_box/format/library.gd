@@ -383,7 +383,7 @@ func _made_of(place: Dictionary, installed: Array, job: RefCounted) -> Array:
 			problems.append("It needs the mod \"%s\", which isn't there or is off." % id if page <= 0 else "It needs the mod \"%s\", which isn't there or is off. Its page: %s" % [id, address(page)])
 		if problems.is_empty() and str(s.map.code).begins_with("NOT-CHOSEN"):
 			problems.append("Nobody has chosen a map for it yet.")
-		out.append(_entry(place, n, s, reader, problems, needs))
+		out.append(_entry(place, n, s, reader, problems, needs, not checker.stops(n).is_empty()))
 		out.back()["lacks"] = lacks
 		out.back()["page"] = page_number(reader, id_of(place.folder))
 	var stands: Dictionary = campaign().where(id_of(place.folder), reader)
@@ -405,7 +405,7 @@ static func _told(f: Dictionary) -> String:
 	return "%s: %s" % [f.file, f.text]
 
 
-func _entry(place: Dictionary, n: String, s: Dictionary, reader, problems: Array, needs: Array) -> Dictionary:
+func _entry(place: Dictionary, n: String, s: Dictionary, reader, problems: Array, needs: Array, has_mistakes := false) -> Dictionary:
 	var e := {"pack": place.folder, "scenario": n, "title": n, "about": "", "group": place.name, "mods": needs, "problems": problems}
 	_where_from(e, place)
 	for kind in ["mine", "ours"]:
@@ -431,17 +431,20 @@ func _entry(place: Dictionary, n: String, s: Dictionary, reader, problems: Array
 		e["progress"] = {"level": str(p.get("level", "")), "won": p.won, "times": int(p.times), "last": float(p.last) if p.get("last") is float else 0.0, "endings": _endings(s, reader, p.endings)}
 		if p.won:                       # a time in which it was lost is no best time
 			e.progress["best"] = float(p.best)
-	var saved := saved_in(id_of(place.folder), n, reader)
+	var saved := saved_in(id_of(place.folder), n, reader, has_mistakes)
 	if not saved.is_empty():
 		e["saved"] = saved
 	return e
 
 
 ## The battle of this scenario that was saved in the middle: {time, changed}, or {}. `changed`: the scenario isn't the same any more.
-func saved_in(id: String, scenario: String, reader) -> Dictionary:
+func saved_in(id: String, scenario: String, reader, has_mistakes := false) -> Dictionary:
 	var note: Dictionary = saves.about(id, scenario) if saves != null else {}
 	if note.is_empty():
 		return {}
+	# With mistakes in it, nothing can go on from there, and only a scenario without any may be made ready for a battle.
+	if has_mistakes:
+		return {"time": note.clock, "changed": true}
 	return {"time": note.clock, "changed": not saves.fits(note, reader.for_play(scenario, note.start.get("campaign", ""), note.start))}
 
 

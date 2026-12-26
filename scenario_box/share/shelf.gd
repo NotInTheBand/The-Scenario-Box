@@ -12,7 +12,9 @@ const OURS := ["added", "replaced", "adding"]
 const LEFTOVERS := [".ds_store", "thumbs.db", "desktop.ini"]     # what Windows and Mac put into folders
 const MOST_PACKS := 20              # in one go
 const MOST_FILES := 2000            # in one pack
-const MOST_BYTES := 300 * 1024 * 1024
+const MOST_BYTES := 300 * 1024 * 1024     # of one pack, and of everything that is unpacked in one go
+const MOST_TRIED := 40              # folders with a pack.json that are looked at in one go, also those that turn out to be no good
+const MOST_FOLDERS := 20            # one inside the other, down to a pack.json
 const MOST_CARD := 64 * 1024        # of mod.json
 const MOST_PLAIN := 256 * 1024      # of a text that only lies beside the scenario
 const MOST_NEWS := 5
@@ -32,6 +34,7 @@ var _to_judge := []                 # packs of it that aren't checked yet
 var _job: RefCounted                # the check of the first of them
 var _ending := []                   # checks that nobody waits for any more. They end by themselves, and until then we keep them
 var _turn := 0
+var _left := 0                      # bytes that may still be unpacked in this look
 var _from_mods := []
 var _installed := []
 
@@ -137,6 +140,8 @@ func _is_scenario_zip(path: String) -> bool:
 					var raw = zip.bytes(mod)
 					if raw != null:
 						cards.append(card_from(raw))
+					if cards.size() >= MOST_PACKS:
+						break
 			zip.close()
 		_waiting_known[path] = [when, cards]
 	return _waiting_known[path][1].any(func(c): return not _is_here(c))
@@ -218,6 +223,8 @@ func look(paths: Array, from_mods: Array, installed: Array) -> Dictionary:
 
 func _unpacked(paths: Array) -> Dictionary:
 	var out := {"packs": [], "wrong": []}
+	var tried := 0
+	_left = MOST_BYTES
 	for path in paths.slice(0, MOST_PACKS):
 		var from := _open(str(path))
 		if from.has("why"):
@@ -227,7 +234,8 @@ func _unpacked(paths: Array) -> Dictionary:
 		if roots.is_empty():
 			out.wrong.append(_wrong(path, _what_else(from.names)))
 		for root in roots:
-			if out.packs.size() >= MOST_PACKS:
+			tried += 1
+			if out.packs.size() >= MOST_PACKS or tried > MOST_TRIED:
 				out.wrong.append(_wrong(path, "too_many"))
 				break
 			var pack := _stage(from, root, str(path), "%d/%d" % [_turn, out.packs.size()])
@@ -293,8 +301,16 @@ func _list(folder: String, as_name: String, names: Dictionary, deep: int) -> Str
 
 # The folders with a pack.json, and none inside another. "" is the top of the .zip.
 static func _roots(names: Dictionary) -> Array:
-	var all := names.keys().filter(func(n): return n.get_file() == "pack.json" and not n.begins_with("__MACOSX/")).map(func(n): return n.get_base_dir())
-	return all.filter(func(r): return not all.any(func(o): return o != r and (o == "" or r.begins_with(o + "/"))))
+	var all := {}
+	for n in names:
+		if n.get_file() == "pack.json" and not n.begins_with("__MACOSX/") and n.count("/") <= MOST_FOLDERS:
+			all[n.get_base_dir()] = true
+	return all.keys().filter(func(r):
+		while r != "":
+			r = r.left(maxi(r.rfind("/"), 0))
+			if all.has(r):
+				return false
+		return true)
 
 
 # No scenario in it. What is it then? So that the player hears what to do with it.
@@ -347,6 +363,9 @@ func _stage(from: Dictionary, root: String, path: String, number: String) -> Dic
 		return {"why": "no_id"}
 	if id in ours or id == "scenario_box":
 		return {"why": "ours", "with": {"name": id}}
+	if bytes > _left:
+		return {"why": "too_many"}
+	_left -= bytes
 	var to := "%s/adding/%s/%s" % [home, number, id]
 	for short in take:
 		var raw = from.read.call(inside + short)

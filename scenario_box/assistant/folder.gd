@@ -23,7 +23,7 @@ var _broken := {}                # file -> since when it can't be read
 var _held := {}                  # file -> when it was found that another program still holds it
 var _lines := {}                 # name -> an ask that came as a line
 var _read_to := 0                # how far LINES has been read
-var _name := RegEx.create_from_string("^[A-Za-z0-9_-]{1,40}\\.json$")
+var _name := RegEx.create_from_string("^[A-Za-z0-9_-]{1,40}\\.json\\z")
 var _answers := []
 
 

@@ -548,7 +548,7 @@ func save_dry_run(called: String, plan: Dictionary) -> bool:
 
 
 static func _is_plain(called: String) -> bool:
-	return RegEx.create_from_string("^[a-z0-9_]{1,60}$").search(called) != null
+	return RegEx.create_from_string("^[a-z0-9_]{1,60}\\z").search(called) != null
 
 
 func drop_dry_run(called: String) -> void:

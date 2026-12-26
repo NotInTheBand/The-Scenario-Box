@@ -49,7 +49,7 @@ func all() -> Dictionary:
 
 
 static func is_code(text) -> bool:
-	return text is String and text.length() <= 12 and RegEx.create_from_string("^[a-z][a-z0-9_]*$").search(text) != null
+	return text is String and text.length() <= 12 and RegEx.create_from_string("^[a-z][a-z0-9_]*\\z").search(text) != null
 
 
 ## Whether there is one for the player: what they have set, or else what the game speaks. `locale` is such as "pt_BR".

@@ -141,9 +141,20 @@ static func is_land(which: String) -> bool:
 	return which.begins_with(LAND)
 
 
+## Can this layer of the land come from the map's code? Lakes only do on the maps that have some by themselves: L1 or L2 in
+## the code. Asked of the code, because a saved scenario with lakes of its own is opened without knowing the map's.
+func has_by_itself(which: String) -> bool:
+	if not is_land(which):
+		return false
+	if which == LAND + "lakes":
+		var rolled := str(edits.scenario.get("map", {}).get("code", "")).get_slice("-", 2)
+		return rolled.contains("L") and not rolled.contains("L0")
+	return not which in map_data.ONLY_DRAWN
+
+
 ## Is this layer of the land drawn by hand? Otherwise it comes from the map's code.
 func is_drawn(which: String) -> bool:
-	if not is_land(which) or which in map_data.ONLY_DRAWN:
+	if not has_by_itself(which):
 		return true
 	var country = edits.scenario.get("map", {}).get("country")
 	return country is Dictionary and country.get(which.substr(LAND.length())) is Dictionary

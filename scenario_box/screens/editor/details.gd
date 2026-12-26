@@ -104,7 +104,7 @@ func _map() -> void:
 	_all.add_child(row)
 	var drawn := []
 	for which in ["country.towns", "country.roads", "country.rivers", "country.lakes", "country.fords", "country.woods", "country.fields", "country.plateaus", "country.hills", "country.starts"]:
-		if desk.is_drawn(which) and not (which in desk.map_data.ONLY_DRAWN and desk.ids(which).is_empty()):
+		if desk.is_drawn(which) and (desk.has_by_itself(which) or not desk.ids(which).is_empty()):
 			drawn.append(desk.say("layer." + which))
 	_all.add_child(look.gap(4))
 	_all.add_child(look.paragraph(desk.say("info.land_code") if drawn.is_empty() else desk.say("info.land_drawn", {"layers": ", ".join(drawn)}), 4, 13, look.FAINT))

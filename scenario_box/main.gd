@@ -73,9 +73,9 @@ func _mod_init(the_api) -> void:
 	battle.ticked.connect(screens.tick)
 	battle.log_line.connect(_note)
 	battle.busy = func():
-		if not _playing.has("others") and (_online() or api.is_in_match()):
-			return "Leave the lobby or match first."
-		return "Go back from the map to the editor first." if walk.is_open() else ""
+		if walk.is_open():                 # first, because the game counts that as a match, too
+			return "Go back from the map to the editor first."
+		return "Leave the lobby or match first." if not _playing.has("others") and (_online() or api.is_in_match()) else ""
 	battle.pack_of = _pack_of
 	battle.said_so_far = screens.said_so_far
 	walk.may_start = _why_no_walk

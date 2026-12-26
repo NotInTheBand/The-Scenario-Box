@@ -217,6 +217,9 @@ func _look() -> void:
 			_hold(_lb.starting, net._lobby_starting)
 		_hold(_lb.ready_to_join, net._lobby_ready)
 		_lb.ready_to_join.connect(_match_up)
+		# Since version 0.1.275 the game leads to its own lobby page when the host leaves. Ours closes the lobby and says why.
+		if net.has_method("_host_left"):
+			_hold(_lb.changed, net._host_left)
 		entered.emit()
 	if ours == 0:
 		return

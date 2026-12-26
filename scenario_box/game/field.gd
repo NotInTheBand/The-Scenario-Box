@@ -645,8 +645,7 @@ func open_near(at: Vector3, room := 0.0) -> Vector3:
 
 func is_open_ground(at: Vector3, room := 0.0) -> bool:
 	var g := game()
-	var water = g.arena.get("water") if g.arena != null else null
-	if water != null and water.has_method("wet") and water.wet(flat(at), maxf(room, 1.0)):
+	if g.arena != null and _waters(g.arena).any(func(w) -> bool: return is_instance_valid(w) and w.has_method("wet") and w.wet(flat(at), maxf(room, 1.0))):
 		return false
 	var map = g.get("map")
 	if map == null or not map.has_method("is_solid_world"):
@@ -654,6 +653,11 @@ func is_open_ground(at: Vector3, room := 0.0) -> bool:
 	if map.is_solid_world(at):
 		return false
 	return room <= 0.0 or range(8).all(func(i): return not map.is_solid_world(at + Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 8.0) * room))
+
+
+# All the water on the map, in case there is ever more than one.
+static func _waters(arena) -> Array:
+	return arena.water_views() if arena.has_method("water_views") else [arena.get("water")]
 
 
 ## The same place, or the nearest one on the map.

@@ -547,6 +547,8 @@ func test_saves() -> void:
 	same([saves.why_not(story, s), saves.why_not({}, s) != "", saves.why_not(story.merged({"version": 99}, true), s) != "", saves.why_not({"version": 1, "test": true}, s) != ""], ["", true, true, true], "why it can't go on")
 	for bad_ in ["", "[]", "{", "null", text.left(200), text.replace("s:clock", "s:clocks"), saves.to_text(story.merged({"clock": "x"}, true)), saves.to_text(story.merged({"start": {"scenario": 3}}, true)), "[".repeat(5000)]:
 		same(saves.from_text(bad_), {}, "damaged: " + bad_.left(30))
+	var odd: Dictionary = story.merged({"start": {"scenario": "bridge", "seat": "assault", "others": ["support"], "reader": {}, "pack": "/elsewhere"}}, true)
+	same(saves.from_text(saves.to_text(odd)).start, story.start, "a save can't say that others are playing, or name another pack")
 
 	var entry := func() -> Dictionary: return lib.entries([{"folder": folder, "name": "N"}], []).filter(func(e): return e.scenario == "bridge")[0].get("saved", {})
 	same(entry.call(), {}, "nothing is saved")
@@ -561,6 +563,8 @@ func test_saves() -> void:
 	var file := folder + "/scenarios/bridge.json"
 	put(file, FileAccess.get_file_as_string(file).replace("\"radius\": 45", "\"radius\": 46"))
 	same(entry.call().changed, true, "another place isn't")
+	put(place + ".json", FileAccess.get_file_as_string(place + ".json").replace("\"seat\"", "\"others\": [], \"seat\""))
+	same(saves.about("night_bridge", "bridge").start, story.start, "nor can its note")
 	for bad_ in ["", "[]", "{\"start\": 3}", FileAccess.get_file_as_string(place + ".json").replace("bridge", "other"), FileAccess.get_file_as_string(place + ".json").replace("12.5", "\"x\"")]:
 		put(place + ".json", bad_)
 		same(entry.call(), {}, "a damaged note")
@@ -829,6 +833,22 @@ func test_war_is_put_back() -> void:
 	put(w._copy, "damaged")
 	same(w.put_back(), false, "whether a damaged copy is put back")
 	same(FileAccess.get_file_as_string(w.file), "changed", "the war")
+
+
+## The scenario begins anew from its map, and the war was changed in the round before.
+func test_war_of_the_first_round() -> void:
+	DirAccess.make_dir_recursive_absolute(HERE + "/campaigns")
+	var w := war()
+	put(w.file, "my war")
+	check(w.remember() and w.remember(true) and not w.can_put_back(), "nothing happened to it")
+	put(w.file, "another war")
+	check(w.remember(true) and w.can_put_back() and w.put_back(), "the one from before the first round is still offered")
+	same(FileAccess.get_file_as_string(w.file), "my war", "the war")
+	put(w.file, "a newer war")
+	check(w.remember() and not w.can_put_back(), "another scenario begins with what is there")
+	put(w.file, "changed")
+	put(w._copy, "damaged")
+	check(w.remember(true) and not w.can_put_back(), "a damaged copy is no use, so what is there now is copied")
 
 
 ## A war that can't be read can't be copied, so nothing may start.

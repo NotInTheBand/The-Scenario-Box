@@ -135,7 +135,7 @@ Whoever plays alone, or the host of a lobby, can change the running battle from 
 | `true` | Every player of its side, whoever leads it. The first order of a player takes it over: what the story or the AI had told it counts no longer, and it belongs to the players until a step gives it something else to do. With a `seat`, only the player in that seat, once it is handed to them |
 | `false` | Nobody, even if its `owner` is `player`. An order that comes anyway is taken back within about half a second |
 
-The step `may_lead` changes it during the battle. `frozen` groups can't be chosen whatever it says. On a side that nobody plays it means nothing. Tried outside the game only (December 2026).
+The step `may_lead` changes it during the battle. That stays so for a group that is sent `anew`. `frozen` groups can't be chosen whatever it says. On a side that nobody plays it means nothing. Tried outside the game only (December 2026).
 
 ## Roles
 

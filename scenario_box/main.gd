@@ -72,7 +72,10 @@ func _mod_init(the_api) -> void:
 	battle.told.connect(_told)
 	battle.ticked.connect(screens.tick)
 	battle.log_line.connect(_note)
-	battle.busy = func(): return "Go back from the map to the editor first." if walk.is_open() else ""
+	battle.busy = func():
+		if not _playing.has("others") and (_online() or api.is_in_match()):
+			return "Leave the lobby or match first."
+		return "Go back from the map to the editor first." if walk.is_open() else ""
 	battle.pack_of = _pack_of
 	battle.said_so_far = screens.said_so_far
 	walk.may_start = _why_no_walk
@@ -916,6 +919,8 @@ func _why_no_walk() -> String:
 
 
 func _start(message: Dictionary) -> void:
+	if battle.is_ != battle.Is.IDLE:
+		return                             # pressed once more while the first one is on its way
 	# A lobby or a match of others is never touched.
 	if not message.has("others") and (_online() or api.is_in_match()):
 		return screens.show({"m": "problem", "pack": message.pack, "scenario": message.scenario, "text": "Leave the lobby or match first."})

@@ -13,7 +13,10 @@ var _copy := ""
 
 
 ## False if there is a war that couldn't be copied: then better don't start.
-func remember() -> bool:
+## `same`: the scenario begins anew. If the war was changed meanwhile, the copy from before the first time is still the one to offer.
+func remember(same := false) -> bool:
+	if same and can_put_back() and _copy != "" and _print_of(_copy) == _before:
+		return true
 	_before = _print_of(file)
 	_copy = ""
 	if _before == "":

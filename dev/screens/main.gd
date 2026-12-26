@@ -57,8 +57,9 @@ func _ready() -> void:
 	add_child(back)
 	if options.has("size"):
 		get_window().size = Vector2i(int(options.size.get_slice("x", 0)), int(options.size.get_slice("x", 1)))
-	# A mistake in a script stops what waits for it. Then this ends the run.
-	get_tree().create_timer(90.0).timeout.connect(func() -> void:
+	# A mistake in a script stops what waits for it. Then this ends the run. All of it takes about 80 seconds here, and more on
+	# GitHub's computers, where 90 was too short (December 2026).
+	get_tree().create_timer(240.0).timeout.connect(func() -> void:
 		print("FAILED  the tries stopped on the way")
 		get_tree().quit(1))
 	await _wait(0.3)

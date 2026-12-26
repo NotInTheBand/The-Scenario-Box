@@ -24,6 +24,8 @@ func _init() -> void:
 	_too_much()
 	_missing()
 	_handed_over()
+	_own_names()
+	_lakes_of_the_map()
 	print("All good." if bad == 0 else "%d failed." % bad)
 	quit(mini(bad, 1))
 
@@ -223,3 +225,47 @@ func _handed_over() -> void:
 	# Without the part for heights, hills on a standing map came to nothing without a word.
 	var told := FileAccess.get_file_as_string("res://scenario_box/game/battle.gd")
 	_check("a battle's map data knows heights and fords", "map_data.relief = load_part" in told and "map_data.fords = load_part" in told)
+
+
+## Our water is a script on top of the game's. If the game gives its own a variable that ours has, too, nothing of ours compiles:
+## in December 2026 an update brought one called `lakes`, and fords and marshes were gone.
+func _own_names() -> void:
+	var water: String = load("res://scenario_box/game/fords.gd").WATER
+	var plain := Array(water.split("\n")).filter(func(l: String) -> bool: return l.begins_with("var ") and not l.begins_with("var our_") and not l.begins_with("var _"))
+	_check("what others set in our water begins with our_ %s" % [plain], plain.is_empty())
+
+
+class MadeOfThisMap:
+	var pools := PackedVector3Array()
+	var ridges := []
+
+
+class SettingsOfTheMap:
+	var autumn_v2 := true
+	var lakes := 2
+	var made := MadeOfThisMap.new()
+
+	func survey() -> Object:
+		return made
+
+
+## The kind of map that has lakes and mountains by itself.
+func _lakes_of_the_map() -> void:
+	var settings := SettingsOfTheMap.new()
+	for i in 2:
+		for k in 11:
+			settings.made.pools.append(Vector3(i * 400 + k * 10, sin(k) * 9.0, 40.0 - absf(k - 5) * 5.0))
+	settings.made.ridges = [{"shape": _line([[-300, 0], [-200, 0], [-200, 60], [-300, 60]])}, {"none": 1}]
+	var of := {"lakes": {}, "plateaus": {}}
+	var one = land.new()
+	one._survey_v2(settings, of)
+	_check("a lake comes in three parts", of.lakes.size() == 6 and of.lakes.has("lake_2_c"))
+	_check("that hang together", of.lakes.lake_1.points[-1] == of.lakes.lake_1_b.points[0] and of.lakes.lake_1_b.points[-1] == of.lakes.lake_1_c.points[0])
+	_check("wide in the middle", of.lakes.lake_1_b.width > of.lakes.lake_1.width and of.lakes.lake_1_b.width <= 80.0)
+	_check("a mountain is a plateau without a way up", of.plateaus.size() == 1 and of.plateaus.mountain_1.ramps.is_empty() and of.plateaus.mountain_1.outline.size() == 4)
+	settings.lakes = 0
+	settings.made.pools.clear()
+	of.lakes = {}
+	one._survey_v2(settings, of)
+	_check("no lakes, none told", of.lakes.is_empty())
+	_check("other maps have none of this", not land.is_autumn_v2(MadeOfThisMap.new()))

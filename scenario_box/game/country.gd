@@ -56,6 +56,7 @@ const ALL_BRIDGES := 60
 const LONGEST := {"road": 6.0, "river": 3.0, "hill": 3.0, "lake": 3.0}    # in lengths from the middle to where nothing may be any more
 const RAMP_LEAST := 8.0         # narrower than this and vehicles can't use it
 const TOWN_SIZES := [40.0, 90.0]
+const V2_LAND := "world/autumn_valleys.gd"      # lays the lakes and mountains of one kind of map. Older versions of the game don't have it
 
 ## A wood with the outline that was drawn. The game asks a wood how far a point is from its edge.
 const WOOD := """extends "res://scripts/world/front_nature.gd".Wood
@@ -201,6 +202,11 @@ func draw(front, settings, country: Dictionary) -> void:
 		has[l] = country.get(l) is Dictionary
 	var o: Vector2 = front.extent() * 0.5
 	var moved: bool = has.towns or has.starts or has.rivers
+	var by_itself := is_autumn_v2(settings)
+	if by_itself:
+		# What is drawn takes the place of the map's own. Whoever calls hands us settings that nobody else has.
+		settings.lakes = 0 if has.lakes else settings.lakes
+		settings.high = 0 if has.plateaus else settings.high
 	if has.starts:
 		_starts(front, country.starts, o)
 	if has.rivers:
@@ -229,7 +235,7 @@ func draw(front, settings, country: Dictionary) -> void:
 	if has.plateaus:
 		_plateaus(front, country.plateaus, o)
 	elif has.roads or moved:
-		front.terraces = theirs.call("world/terrace_set.gd").lay_front(front, front.nature) if settings.high > 0 else null
+		front.terraces = theirs.call("world/terrace_set.gd").lay_front(front, front.nature) if settings.high > 0 and not by_itself else null
 	if has.woods:
 		_woods(front, country.woods, o)
 	elif moved and theirs.call("world/map_gen_look.gd").balkas():
@@ -241,11 +247,26 @@ func draw(front, settings, country: Dictionary) -> void:
 		if t.has("gen_axis") and t.has("gen_bearing"):
 			t.gen_bearing = 0.0 if t.gen_axis == 0 else PI * 0.5
 	theirs.call("world/gen_budget.gd").deal(front, front.nature)
+	if by_itself:
+		_v2_land(front, settings)
 	banks = _banks(country)
 	fords = _fords(front, country.fords, o) if has.fords else []
 	fords.append_array(_marshes(country.lakes if has.lakes else {}))
 	if has.hills or not fords.is_empty():
 		_hills(front, settings, country, o)
+
+
+## Whether this is a map of "Realistic Autumn V2" (Defilade 0.1.275 and later). It gets lakes and mountains last, in the room
+## that everything else has left.
+static func is_autumn_v2(settings) -> bool:
+	return settings.get("autumn_v2") == true
+
+
+## They were laid around the land as it was. So they are laid once more, around the drawn one.
+func _v2_land(front, settings) -> void:
+	var script: GDScript = theirs.call(V2_LAND)
+	if script != null:
+		settings._survey = script.new(front, settings)
 
 
 func _say(id: String, at: Vector2, text: String) -> void:
@@ -888,6 +909,8 @@ func survey(front, settings) -> Dictionary:
 				var ramp = front.terraces.ramps[r]
 				ramps.append({"at": to_list(ramp.head - o), "width": snappedf(ramp.hw * 2.0, 0.1)})
 			land.plateaus["plateau_%d" % (t.id + 1)] = {"outline": to_lists(_corners(t.outline), -o), "level": t.level, "ramps": ramps}
+	if is_autumn_v2(settings):
+		_survey_v2(settings, land)
 	for i in front.depots.size():
 		land.starts["start_%d" % (i + 1)] = {"at": to_list(front.depots[i] - o)}
 	var streets := []
@@ -900,6 +923,29 @@ func survey(front, settings) -> Dictionary:
 	_find_bridges(front, land, bridges)
 	return {"half": snappedf(half, 0.1), "country": land, "streets": streets, "houses": houses, "grounds": grounds,
 		"bridges": bridges, "relief": _relief(gen, settings, o - Vector2(half, half), half * 2.0), "problems": problems.duplicate(true)}
+
+
+## Lakes and mountains of such a map in our words: a lake is as wide as it is on average, in three parts, and a mountain is a
+## plateau without a way up. Both are counted from the middle of the map already.
+func _survey_v2(settings, land: Dictionary) -> void:
+	var made = settings.survey()
+	if made == null or not made.get("pools") is PackedVector3Array or not made.get("ridges") is Array:
+		return
+	var pools: PackedVector3Array = made.pools
+	var many := int(settings.lakes)
+	var each := pools.size() / many if many > 0 else 0
+	for i in many if each > 0 else 0:
+		var parts := [[0, each / 4], [each / 4, each - 1 - each / 4], [each - 1 - each / 4, each - 1]]
+		for k in parts.size():
+			var line := PackedVector2Array()
+			var wide := 0.0
+			for j in range(i * each + parts[k][0], i * each + parts[k][1] + 1):
+				line.append(Vector2(pools[j].x, pools[j].y))
+				wide += pools[j].z * 2.0
+			land.lakes["lake_%d%s" % [i + 1, ["", "_b", "_c"][k]]] = {"kind": "lake", "points": to_lists(_few(line, 1.0), Vector2.ZERO), "width": snappedf(wide / line.size(), 0.1)}
+	for ridge in made.ridges:
+		if ridge is Dictionary and ridge.get("shape") is PackedVector2Array:
+			land.plateaus["mountain_%d" % (land.plateaus.size() + 1)] = {"outline": to_lists(_corners(ridge.shape), Vector2.ZERO), "level": 1, "ramps": []}
 
 
 ## The heights behind the lines on the game's own maps, as bytes in base64, row by row from the north-west.

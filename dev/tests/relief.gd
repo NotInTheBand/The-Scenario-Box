@@ -10,7 +10,7 @@ var relief: GDScript = load(HOME + "format/relief.gd")
 
 func _init() -> void:
 	quit(2)
-	for name in ["_round", "_stroke", "_hollow", "_flat_places", "_roads", "_never_steep", "_near", "_sight", "_nonsense", "_far_too_much", "_long_lines", "_checks", "_told"]:
+	for name in ["_round", "_stroke", "_hollow", "_flat_places", "_roads", "_never_steep", "_near", "_sight", "_nonsense", "_far_too_much", "_long_lines", "_checks", "_told", "_picture"]:
 		call(name)
 	print("%d failed" % bad)
 	quit(1 if bad > 0 else 0)
@@ -198,3 +198,25 @@ func _told() -> void:
 	var seen: Dictionary = ground.line(Vector2(-200, 0), Vector2(200, 0))
 	_ok("and that nobody sees through it", not seen.clear and seen.far > 100.0 and seen.far < 205.0 and "hill" in seen.why)
 	_ok("but past it", ground.line(Vector2(-200, 200), Vector2(200, 200)).clear)
+
+
+# The hills on the flat map have to be those of the check and the game, also beside a bridge.
+func _picture() -> void:
+	var data = load(HOME + "format/map_data.gd").new()
+	data.setup(load(HOME + "format/reader.gd").read_words(HOME + "format/words.json"))
+	data.relief = relief
+	var hills = load(HOME + "screens/editor/hills.gd").new()
+	hills.map_data = data
+	var map := {"code": "W1-T1", "country": {"hills": {"a": _hill([[0, 0]])}}, "props": {"tree": {"kind": "tree", "at": [5, 5]}}}
+	var survey := {"half": 560.0, "country": {}}
+	hills.want(map, survey)
+	hills.finish()
+	_ok("the flat map has the hill", hills.height(Vector2(0, 30)) > 5.0)
+	var before: int = hills._asked
+	map.props["other"] = {"kind": "tree", "at": [9, 9]}
+	hills.want(map, survey)
+	_ok("another tree doesn't have it worked out anew", hills._asked == before)
+	map.props["b"] = {"kind": "bridge", "points": [[-40, 30], [40, 30]]}
+	hills.want(map, survey)
+	hills.finish()
+	_ok("it lies flat under a bridge there, too", hills.height(Vector2(0, 30)) < 0.5)

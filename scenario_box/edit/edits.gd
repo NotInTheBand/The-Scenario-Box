@@ -71,9 +71,11 @@ func with_parts(some: Array) -> Array:
 	return out
 
 
-## The smallest turn, in degrees, that all of these can make: buildings stand square to the map.
+## The smallest turn, in degrees, that all of these can make: buildings, cars and trucks stand square to the map.
 func turn_step(some: Array) -> int:
-	return 90 if some.any(func(id): return id.begins_with("buildings.")) else 1
+	return 90 if some.any(func(id: String) -> bool:
+		var e = entry(id)
+		return e is Dictionary and _data.fields_of(_data.split(id)[0], e).get("facing", {}).get("step") == 90) else 1
 
 
 # --- One thing
@@ -317,7 +319,7 @@ func move(some: Array, by: Vector2) -> bool:
 	return _all("Move", some, func(layer, e): return _data.placed(layer, e, by))
 
 
-## Clockwise. With buildings among them, only by quarters.
+## Clockwise. With buildings, cars or trucks among them, only by quarters.
 func turn(some: Array, degrees: float, around: Vector2) -> bool:
 	degrees = snappedf(degrees, turn_step(some))
 	return _all("Turn", some, func(layer, e): return _data.placed(layer, _data.placed(layer, e, -around), around, degrees))

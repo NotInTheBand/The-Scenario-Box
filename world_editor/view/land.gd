@@ -289,7 +289,7 @@ func _prop(s: RefCounted, entry: Dictionary) -> void:
 		"car", "truck":
 			var truck: bool = entry.kind == "truck"
 			var turned := Transform3D(Basis(Vector3.UP, -map_data.direction(map_data.facing_of(entry)).angle()), s.on(at))
-			var paint := Color("4a443e") if entry.get("burnt") == true else Color("5c6b4c") if truck else Color("8a4a40")
+			var paint := Color("4a443e") if entry.get("burnt") is bool and entry.burnt else Color("5c6b4c") if truck else Color("8a4a40")
 			s.box(turned.translated_local(Vector3(0, 0.7, 0)), Vector3(7.2 if truck else 4.5, 0.9, 2.5 if truck else 1.8), paint)
 			s.box(turned.translated_local(Vector3(-1.0 if truck else -0.2, 1.7 if truck else 1.3, 0)), Vector3(4.6 if truck else 2.4, 1.5 if truck else 0.6, 2.4 if truck else 1.6), paint.darkened(0.15))
 		"bale":

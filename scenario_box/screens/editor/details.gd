@@ -153,7 +153,7 @@ func _one(id: String) -> void:
 		_all.add_child(look.paragraph(desk.say(("one.map_yard" if entry.get("yard") == true else "one.map_house") if desk.houses.is_one(id) else "one.from_code"), 5, 13, look.FAINT))
 	if layer == "country.roads" and _meets_town(entry):
 		_all.add_child(look.paragraph(desk.say("one.road_in_town"), 4, 13, look.FAINT))
-	if layer == "changes" and entry.get("gone") == true:
+	if layer == "changes" and entry.get("gone") is bool and entry.gone:
 		_all.add_child(look.paragraph(desk.say("one.gone"), 4, 13, look.FAINT))
 		if free:
 			_all.add_child(parts.button(desk.say("one.put_back"), desk.remove))
@@ -180,7 +180,7 @@ func _one(id: String) -> void:
 		if free:
 			var note: LineEdit = parts.field(str(entry.get("note", "")), func(text: String) -> void: desk.set_fields({"note": text if text != "" else null}), desk.say("one.note"), 200)
 			_all.add_child(note)
-		var lock: Button = parts.check(desk.say("one.lock"), entry.get("locked") == true, func(on: bool) -> void: desk.lock_thing(id, on))
+		var lock: Button = parts.check(desk.say("one.lock"), entry.get("locked") is bool and entry.locked, func(on: bool) -> void: desk.lock_thing(id, on))
 		_all.add_child(lock)
 
 
@@ -247,7 +247,7 @@ func _fields(ids: Array) -> void:
 		for f in all.keys():
 			if not one.has(f) or one[f].get("type") != all[f].get("type") or one[f].get("least") != all[f].get("least") or one[f].get("most") != all[f].get("most"):
 				all.erase(f)
-	var gone: bool = ids.any(func(id: String) -> bool: return desk.layer_of(id) == "changes" and desk.entry(id).get("gone") == true)
+	var gone: bool = ids.any(func(id: String) -> bool: return desk.layer_of(id) == "changes" and desk.entry(id).get("gone") is bool and desk.entry(id).gone)
 	for f in all:
 		# A house that is gone has no damage, and one that stands keeps its yard anyway.
 		if f == "gone" or gone and f == "damage" or not gone and f == "keep_yard":
@@ -272,7 +272,7 @@ func _field(f: String, about: Dictionary, ids: Array) -> void:
 		text = desk.called("what.%s.%s" % [which, f], text)
 	match about.get("type"):
 		"yes_no":
-			_all.add_child(parts.check(text, value == true, give))
+			_all.add_child(parts.check(text, value is bool and value, give))
 		"side":
 			_tall(text, parts.choice(window.side_choices(), null if mixed else value, give))
 		"choice":

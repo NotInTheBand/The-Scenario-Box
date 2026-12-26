@@ -11,7 +11,8 @@ const APART := 8.0               # metres between two of them
 const TOWN_WALL := 5.0
 const GONE := Color(0.95, 0.25, 0.2, 0.4)
 const COLOURS := {"country.roads": Color(0.93, 0.84, 0.6, 0.65), "country.rivers": Color(0.35, 0.65, 0.95, 0.65), "country.lakes": Color(0.35, 0.65, 0.95, 0.65), "country.woods": Color(0.3, 0.62, 0.3, 0.55),
-	"country.plateaus": Color(0.85, 0.66, 0.45, 0.6), "country.towns": Color(0.96, 0.86, 0.72, 0.4), "country.fields": Color(0.86, 0.8, 0.5, 0.45)}
+	"country.plateaus": Color(0.85, 0.66, 0.45, 0.6), "country.towns": Color(0.96, 0.86, 0.72, 0.4), "country.fields": Color(0.86, 0.8, 0.5, 0.45),
+	"country.fords": Color(0.8, 0.92, 0.95, 0.6)}
 
 var map_data: RefCounted
 var ground: Callable             # Vector2 -> metres
@@ -122,6 +123,10 @@ func _shape(layer: String, entry: Dictionary, colour: Color) -> Array:
 					round_.append(points[0] + Vector2.from_angle(TAU * i / 48) * maxf(map_data.width_of(layer, entry) * 0.5, 5.0))
 				_top(s, round_, 0.0, Color(colour, colour.a * 0.6))
 				_wall(s, round_, 0.0, TOWN_WALL, colour, true)
+		"country.fords":
+			if not points.is_empty():
+				var half := maxf(map_data.width_of(layer, entry) * 0.5, 5.0)
+				_top(s, PackedVector2Array(range(24).map(func(i: int) -> Vector2: return points[0] + Vector2.from_angle(TAU * i / 24) * half)), 0.0, colour)
 	if not s.at.is_empty():
 		var parts := []
 		parts.resize(Mesh.ARRAY_MAX)

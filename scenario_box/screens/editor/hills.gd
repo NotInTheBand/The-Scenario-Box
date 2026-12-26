@@ -40,7 +40,7 @@ func want(map: Dictionary, survey: Dictionary, also := {}) -> void:
 			_take({})
 		return
 	var land: Dictionary = map_data.land(map, survey)
-	var parts := {"buildings": map.get("buildings"), "works": map.get("works"), "craters": map.get("craters"), "changes": map.get("changes")}
+	var parts := {"buildings": map.get("buildings"), "works": map.get("works"), "craters": map.get("craters"), "changes": map.get("changes"), "props": _crossings(map.get("props"))}
 	var key := hash([hills, also, land.roads, land.rivers, land.lakes, land.towns, land.starts, parts, survey.get("code"), survey.get("houses", []).size()])
 	if key == _asked:
 		return
@@ -51,6 +51,15 @@ func want(map: Dictionary, survey: Dictionary, also := {}) -> void:
 		some[n] = land[n].duplicate(true)
 	_next = [some, survey, half if half > 0.0 else 1118.0, parts.duplicate(true)]
 	_go_on()
+
+
+# The land is flat along bridges and causeways. Trees and the like change nothing, so they don't have it worked out anew.
+func _crossings(props: Variant) -> Dictionary:
+	var out := {}
+	for n in props if props is Dictionary else {}:
+		if props[n] is Dictionary and map_data.about("props", props[n]).get("crosses", false):
+			out[n] = props[n]
+	return out
 
 
 ## In every frame. Takes what is done and begins what is next.

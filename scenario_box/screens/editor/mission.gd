@@ -552,6 +552,9 @@ func call_it(id: String, text: String) -> String:
 	for usual in [as_name(str(entry(id).get("name", "")), kind), as_name(say("one." + kind), kind)]:
 		var rest := name_of(id).trim_prefix(usual)
 		follows = follows or name_of(id).begins_with(usual) and (rest == "" or rest.begins_with("_") and rest.substr(1).is_valid_int())
+	# The other missions of the pack know a shared person by the name in the files, and so does the campaign.
+	if part == "people" and shared.has(name_of(id)):
+		follows = false
 	var out := [id]
 	_as_one(say("do.change"), func() -> void:
 		change(id, {"name": text})

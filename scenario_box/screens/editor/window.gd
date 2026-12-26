@@ -884,6 +884,7 @@ func work_on(scenario: Dictionary, saved: bool) -> void:
 	edits.changed.connect(_changed)
 	edits.changed.connect(link.tools.maker_changed)
 	edits.renamed.connect(tests.renamed)
+	edits.renamed.connect(_mission_sheet.renamed)
 	edits.renamed.connect(dry.renamed)
 	edits.renamed.connect(last_try.renamed)
 	last_try.forget()
@@ -994,8 +995,11 @@ func _open_now(folder: String, name: String, copy: bool, kept := {}) -> bool:
 	return true
 
 
-# What the maker had begun to write as a script, from a safety copy.
+# What the maker had begun to write as a script, and their dry runs, from a safety copy.
 func _take_scripts(file: String) -> void:
+	var runs: Variant = files.kept_dry_runs(file)
+	if runs != null:
+		tests.take(runs)
 	var ids: Array = _mission_sheet.take_unfinished(files.kept_scripts(file))
 	if not ids.is_empty():
 		toast(_say("script.back", {"what": mission.title(ids[0]) if ids[0] != "" else _say("script.whole")}), 10.0)
@@ -1210,7 +1214,7 @@ func keep() -> void:
 	if is_saved():
 		# Everything was taken back. An older copy would be offered as newer work.
 		files.drop_kept()
-	elif files.keep(desk.edits.scenario, _mission_sheet.unfinished()):
+	elif files.keep(desk.edits.scenario, _mission_sheet.unfinished(), tests.unsaved()):
 		_keep_failed = false
 	else:
 		_unkept = true           # tried again after a while, and never called kept
@@ -1271,6 +1275,11 @@ func hands_off(ids: Dictionary) -> void:
 
 
 var _is_script_open := false
+
+
+## Something beside the mission changed that lies in no file yet, so the next safety copy has to have it.
+func not_kept_yet() -> void:
+	_unkept = true
 
 
 ## The window goes away. What isn't saved is kept, also what still stands in an open field.
@@ -3431,6 +3440,10 @@ func _escape_over() -> void:
 		if desk.edits != null:
 			_dropping = ""
 			_drop_empty()
+			if files.folder == "" and is_saved():
+				_never_saved = true        # it was taken out of the list while it was open, so it lies in no file any more
+				_unkept = true
+				_fill_top()
 		else:
 			closed.emit()
 
@@ -3957,6 +3970,8 @@ func show_start() -> void:
 		var back: Button = parts.button(_say("start.back", {"what": look.plain(_removed.title, 40)}), func() -> void:
 			if not files.take_back(_removed.from, _removed.to):
 				toast(_say("start.not_removed"))
+			elif _removed.edits != null and _removed.edits == desk.edits and files.folder == "":
+				_belongs_to(_removed.to)
 			_removed = {}
 			show_start(), "undo")
 		back.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -3966,8 +3981,7 @@ func show_start() -> void:
 
 # A second one to try something on, with its own name. Nothing is written before it is saved.
 func _copy_own(one: Dictionary) -> void:
-	open_file(one.folder, one.name, true)
-	if desk.edits != null and _is_copy:
+	if _open_now(one.folder, one.name, true):
 		desk.edits.set_part(["title"], _say("mission.copy_of", {"what": one.title}).left(60))
 
 
@@ -3995,14 +4009,32 @@ func _ask_remove_own(one: Dictionary) -> void:
 
 
 func _remove_own(one: Dictionary) -> void:
-	if one.folder == files.folder:
-		files.let_go()                # it was open. What is in the window becomes a new one, should they go back to it
+	var was_open: bool = one.folder == files.folder
+	if was_open:
+		files.let_go()                # What is in the window becomes a new one, should they go back to it
 	var to: String = files.put_aside(one.folder)
 	if to == "":
 		toast(_say("start.not_removed"))
+		if was_open:
+			_belongs_to(one.folder)
 	else:
-		_removed = {"title": one.title, "from": to, "to": one.folder}
+		if was_open:
+			files.follow(to)
+		_removed = {"title": one.title, "from": to, "to": one.folder, "edits": desk.edits if was_open else null}
 	show_start()
+
+
+# What is open lies in this pack of the maker's again. Its safety copy as one without a file goes, and one for that file follows.
+func _belongs_to(folder: String) -> void:
+	var before: String = files.kept_file()
+	files.follow(folder)
+	if files.folder == "":
+		return
+	files.forget_kept(before)
+	if _dropping == before:
+		_dropping = files.kept_file()
+	_unkept = not is_saved()
+
 
 var _removed := {}                 # the last one taken out of the list, as long as the editor is open
 

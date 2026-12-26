@@ -52,6 +52,7 @@ func run(part := "") -> void:
 	await _walk()
 	await _large()
 	await _strangers()
+	await _damaged_things()
 	await _hostile()
 	await _assistant()
 	await _letterbox_troubles()
@@ -1722,6 +1723,44 @@ func _large() -> void:
 
 ## A file from a stranger, or one that somebody damaged by hand.
 ## Packs made to do harm or to make the window stand still.
+# Every kind of thing with every field of a wrong type. The check names it, and the window has to go on.
+func _damaged_things() -> void:
+	var list: Dictionary = desk.map_data.w.layers
+	var spots := 0
+	var map := {"code": "W2-X", "country": {}}
+	for layer: String in list:
+		var all := {}
+		for kind: String in desk.map_data.kinds(layer) if not desk.map_data.kinds(layer).is_empty() else [""]:
+			for bad: Variant in [{}, ["x"], "x", true, -1e30]:
+				var at := [spots % 24 * 40.0 - 480.0, spots / 24 * 40.0 - 300.0]
+				spots += 1
+				var made := {"locked": bad, "note": bad}
+				for f: String in desk.map_data.fields_of(layer, {"kind": kind}):
+					made[f] = bad
+				if kind != "":
+					made["kind"] = kind
+				# Whichever of these the layer uses for its place.
+				made.merge({"at": at, "points": [at, [at[0] + 25.0, at[1]]], "outline": [at, [at[0] + 25.0, at[1]], [at[0] + 25.0, at[1] + 25.0]]}, true)
+				all["%s_%d" % [kind if kind != "" else "one", spots]] = made
+		if layer.begins_with("country."):
+			map.country[layer.trim_prefix("country.")] = all
+		else:
+			map[layer] = all
+	w.work_on(w.files.fresh("Damaged").merged({"map": map}, true), false)
+	w._close_over()
+	w.set_work("map")
+	await t._wait(0.3)
+	w.check()
+	var seen := 0
+	for thing in desk.things().duplicate():
+		if thing[1] in ["groups", "places"]:
+			continue
+		desk.choose([thing[0]])
+		await t.get_tree().process_frame
+		seen += 1
+	ok("%d damaged things can be looked at" % seen, seen > 100)
+
+
 func _strangers() -> void:
 	var good := {"format": 1, "version": "0.1", "title": "Trap", "about": "x", "map": {"code": "W2-X"}, "sides": {"west": {"led_by": "players"}}, "seats": {"first": {"title": "x", "side": "west"}}}
 	var folder: String = t.at.path_join("strange/trap")
@@ -2241,6 +2280,7 @@ func _kept_safe() -> void:
 	await _kept_when_disk_is_full()
 	await _kept_behind_a_battle()
 	await _kept_from_others()
+	await _kept_further()
 	w._drop_sheet()
 	w.files.fresh("")
 	w.work_on(before, true)
@@ -2254,7 +2294,7 @@ func _kept_scripts() -> void:
 	w.work_on(w.files.fresh("Scripts"), false)
 	w._close_over()
 	edits.set_part(["map", "code"], "W1-MADE-UP-1")
-	edits.set_part(["events"], {"alarm": {"name": "Alarm", "when": {"time": 5}, "do": [{"wait": 3}]}})
+	edits.set_part(["events"], {"alarm": {"name": "Alarm", "when": {"after": "0:05"}, "do": [{"wait": "0:03"}]}})
 	w.save()
 	w._drop_sheet()
 	await t._wait(0.2)
@@ -2377,6 +2417,118 @@ func _kept_from_others() -> void:
 	ok("a safety copy is offered when its pack is gone", w.files.kept_new().any(func(one: Dictionary) -> bool: return one.title == "Moved away"))
 	DirAccess.rename_absolute(t.at.path_join("elsewhere"), folder)
 	ok("but not twice when it is there", not w.files.kept_new().any(func(one: Dictionary) -> bool: return one.title == "Moved away"))
+
+
+func _kept_further() -> void:
+	# A trigger gets another name while its script isn't finished.
+	w.work_on(w.files.fresh("Further"), false)
+	w._close_over()
+	edits.set_part(["map", "code"], "W1-MADE-UP-1")
+	edits.set_part(["events"], {"alarm": {"name": "Alarm", "when": {"after": "0:05"}, "do": [{"wait": "0:03"}]}})
+	w.set_work("mission")
+	desk.choose(["events.alarm"])
+	w._mission_sheet.show_as("script")
+	await t._wait(0.2)
+	var view: Control = w._mission_sheet.now()
+	view._code.text += "\nevent(\"half_written\", { when = "
+	view._typed()
+	await t._wait(1.0)
+	var mine: String = view._code.text
+	ok("an unfinished script", view._found.size() > 0)
+	var now: String = mission.call_it("events.alarm", "Second alarm")
+	desk.choose([now])
+	await t._wait(0.2)
+	ok("stays when its trigger gets another name: %s %s" % [now, w._mission_sheet.unfinished().keys()], view._code.text == mine.replace("event(\"alarm\"", "event(\"second_alarm\"") and w._mission_sheet.unfinished().keys() == [now])
+	edits.undo()
+	desk.choose(["events.alarm"])
+	await t._wait(0.2)
+	ok("and when that is taken back", view._code.text == mine)
+	edits.redo()
+	desk.choose([now])
+	await t._wait(0.2)
+	view._code.text = view._code.text.replace("\nevent(\"half_written\", { when = ", "").replace("wait(3)", "wait(4)")
+	view._typed()
+	view.settle()
+	if view._clash:
+		view._take_over(true)
+	ok("finished, it changes the trigger under its new name: %s" % [mission.all_of("events")], mission.all_of("events").keys() == ["second_alarm"] and mission.all_of("events").second_alarm.do[0].wait == "0:04")
+	w._mission_sheet.show_as("lines")
+
+	# Saved dry runs before the mission has a file.
+	w.work_on(_dry_mission(), false)
+	w._close_over()
+	w.set_work("mission")
+	await t._wait(0.3)
+	w.tests.keep("hold", {"minutes": 1, "seed": 1, "then": [{"at": "0:10", "die": "riker"}]})
+	w.put_away()
+	var kept: String = w.files.kept_file()
+	w.work_on(w.files.fresh("Between"), false)
+	w._close_over()
+	w.work_on(w.files.take_kept(kept), false)
+	w._take_scripts(kept)
+	w._close_over()
+	ok("a dry run saved before the mission is in the safety copy: %s" % [w.tests.plans], w.tests.plans.has("hold"))
+	w.save()
+	w._drop_sheet()
+	var folder: String = w.files.folder
+	ok("and is written", w.files.reader(folder).files.has("dry/hold.json"))
+	# Another mission of the same pack has one with the same name.
+	var first: String = w.files.name
+	ok("a campaign begins", w.missions.add("Next one", true) == "next_one")
+	w.open_file(folder, "next_one")
+	await t._wait(0.3)
+	w._close_over()
+	ok("a name that another mission's dry run has isn't free", not w.tests.is_free("hold"))
+	# The campaign was written by somebody else meanwhile.
+	var file: String = folder.path_join("campaigns/campaign.json")
+	var other: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(file))
+	other["about"] = "Written by hand"
+	await t._wait(1.1)
+	w.files.writer.save(file, other)
+	w.missions.set_title("From here")
+	other = JSON.parse_string(FileAccess.get_file_as_string(file))
+	ok("what somebody else wrote into the campaign stays: %s, %s" % [other.get("title"), other.get("about")], other.title == "From here" and other.get("about") == "Written by hand")
+	# Somebody of the campaign gets another name in one mission.
+	w.open_file(folder, first)
+	await t._wait(0.3)
+	w._close_over()
+	w.set_work("mission")
+	w.missions.carry("riker", true)
+	w.save()
+	w._drop_sheet()
+	ok("riker belongs to the whole pack", w.files.people().has("riker"))
+	if mission.entry("people.riker") == null:
+		mission.own_person("riker")
+	now = mission.call_it("people.riker", "Colonel Riker")
+	w.save()
+	w._drop_sheet()
+	var pack: RefCounted = w.files.reader(folder)
+	ok("he stays the same man for the others: %s %s" % [now, pack.pack.people], pack.pack.people.riker.name == "Colonel Riker" and w.missions.carried() == ["riker"])
+	# It is taken out of the list while it is open, and the maker goes back to it.
+	DirAccess.make_dir_recursive_absolute(folder.path_join("media"))
+	DirAccess.copy_absolute(t.box.path_join("../test_scenarios/test_range/media/calm.ogg"), folder.path_join("media/calm.ogg"))
+	w.files.look_again()
+	edits.set_part(["music"], {"calm": {"file": "media/calm.ogg"}})
+	w.save()
+	w._drop_sheet()
+	w._remove_own(w.files.own().filter(func(o: Dictionary) -> bool: return o.folder == folder)[0])
+	w._escape_over()
+	ok("what lies in no file any more isn't called saved", w._empty == null and not w.is_saved())
+	w.save()
+	w._drop_sheet()
+	pack = w.files.reader(w.files.folder)
+	ok("it has a new place", w.files.folder != "" and DirAccess.dir_exists_absolute(w._removed.from))
+	ok("saving it makes a whole pack again: %s" % [pack.files], w.files.folder != "" and pack.files.has("dry/hold.json") and pack.files.has("media/calm.ogg") and FileAccess.get_size(w.files.folder.path_join("media/calm.ogg")) > 0)
+	# And one that is put back at once is the same as before.
+	folder = w.files.folder
+	w._remove_own(w.files.own().filter(func(o: Dictionary) -> bool: return o.folder == folder)[0])
+	ok("taken out", w.files.folder == "" and not DirAccess.dir_exists_absolute(folder))
+	for b in w._empty.find_children("*", "Button", true, false):
+		if b.text.contains(w._removed.get("title", "?")):
+			b.pressed.emit()
+			break
+	w._escape_over()
+	ok("put back, it lies in its file again: %s" % w.files.folder, w.files.folder == folder and w.is_saved() and not w.files.is_changed_outside())
 
 
 # --- An assistant --------------------------------------------------------------------------------

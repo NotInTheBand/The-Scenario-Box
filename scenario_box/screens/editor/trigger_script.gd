@@ -29,6 +29,7 @@ var _was := {}                     # id -> entry, as the mission had it when the
 var _clash := false                # somebody else changed what this text changes, too
 var _drafts := {}                  # id -> {"text", "base", "had", "was"}: with mistakes, kept while the maker looks at something else
 var _filling := false
+var _taking := false               # the text is becoming a change of the mission right now
 
 
 func say(key: String, values := {}) -> String:
@@ -176,6 +177,47 @@ func take_unfinished(all: Dictionary) -> Array:
 		_show_draft(_drafts[_open])
 	_tell_helper()
 	return _drafts.keys()
+
+
+## A trigger or own step goes by another name, perhaps only because that was undone. A text that isn't finished goes with it.
+func renamed(part: String, from: String, to: String) -> void:
+	if not part in ["events", "own_steps"]:
+		return
+	var old := "%s.%s" % [part, from]
+	var now := "%s.%s" % [part, to]
+	for id in _drafts.keys():
+		if id == old or old in _drafts[id].had:
+			var draft: Dictionary = _drafts[id]
+			_drafts.erase(id)
+			_drafts[now if id == old else id] = {"text": _with_name(draft.text, part, from, to), "base": _with_name(draft.base, part, from, to),
+				"had": draft.had.map(func(one: String) -> String: return now if one == old else one), "was": _moved(draft.was, old, now)}
+	if not _taking and _open != "-" and _code.text != _base and (_open == old or old in _had):
+		var line := _code.get_caret_line()
+		var column := _code.get_caret_column()
+		_filling = true
+		_code.text = _with_name(_code.text, part, from, to)
+		_code.set_caret_line(mini(line, _code.get_line_count() - 1))
+		_code.set_caret_column(column)
+		_filling = false
+		_base = _with_name(_base, part, from, to)
+		_had = _had.map(func(one: String) -> String: return now if one == old else one)
+		_was = _moved(_was, old, now)
+		if _open == old:
+			_open = now
+	_tell_helper()
+
+
+# Where the text defines it and where it names it like that. Otherwise the old name in the text would count as a new one.
+static func _with_name(text: String, part: String, from: String, to: String) -> String:
+	var where := "(event(?:_json)?\\(\\s*\")%s(?=\")" % from if part == "events" else "((?:own_step_json\\(\\s*\"|(?<![\\w.\"])))%s(?=\"|\\s*\\()" % from
+	return RegEx.create_from_string(where).sub(text, "${1}" + to, true)
+
+
+static func _moved(all: Dictionary, old: String, now: String) -> Dictionary:
+	var out := {}
+	for id in all:
+		out[now if id == old else id] = all[id]
+	return out
 
 
 ## What was typed a moment ago counts now, as when the maker saves.
@@ -331,6 +373,7 @@ func _take_over(mine_counts := false) -> bool:
 		return false
 	_base = _code.text
 	var open := [_open]
+	_taking = true
 	mission._as_one(say("do.script"), func() -> void:
 		if renamed != "":
 			open[0] = sheet.desk.edits.rename(_open, mission.name_of(renamed))
@@ -346,6 +389,7 @@ func _take_over(mine_counts := false) -> bool:
 		if _open == "":                            # the text of the whole mission also says what comes first
 			for part in ["values", "own_steps", "events"]:
 				sheet.desk.edits.sort_part(part, got[part].keys()))
+	_taking = false
 	_had = mine.keys()
 	_was = _entries()
 	_drafts.erase(_open)

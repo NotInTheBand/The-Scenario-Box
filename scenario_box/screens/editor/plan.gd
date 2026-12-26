@@ -104,7 +104,7 @@ func _shape(layer: String, entry: Dictionary, colour: Color) -> Array:
 			_top(s, points, 0.0, colour)
 		"country.lakes":
 			for edge in map_data.rim(layer, entry):
-				_top(s, edge, 0.0, colour if entry.get("kind") != "marsh" else Color(colour, colour.a * 0.6))
+				_top(s, edge, 0.0, colour if str(entry.get("kind")) != "marsh" else Color(colour, colour.a * 0.6))
 		"country.woods":
 			_top(s, points, 0.0, Color(colour, colour.a * 0.5))
 			if not gone:

@@ -123,15 +123,20 @@ func _all_drawn(map: Dictionary, country: Dictionary) -> Dictionary:
 	var half: float = map_data.half_of(map)
 	if half <= 0.0 or not LAYERS.all(func(n: String) -> bool: return "country." + n in map_data.ONLY_DRAWN or country.get(n) is Dictionary):
 		return {}
-	return {"code": str(map.get("code", "")), "game": str(map.get("game", "")), "half": half, "country": country.duplicate(true), "streets": [],
-		"bridges": own_land.bridges(country), "problems": []}
+	return _sound({"code": str(map.get("code", "")), "game": str(map.get("game", "")), "half": half, "country": country.duplicate(true), "streets": [],
+		"bridges": own_land.bridges(country), "problems": []})
+
+
+# The scenario may be damaged or half done, and the 3D view believes everything in a survey. The check names what is left out here.
+func _sound(survey: Dictionary) -> Dictionary:
+	return atlas.sound(survey)
 
 
 # The copy with what was drawn since. Houses stay where nothing near them has changed.
 func _drawn_on(base: Dictionary, map: Dictionary, country: Dictionary) -> Dictionary:
 	var out := base.duplicate(true)
 	var before: Dictionary = base.country
-	out.country = map_data.land(map, base).duplicate(true)
+	out.country = _sound({"half": base.half, "country": map_data.land(map, base).duplicate(true)}).country
 	if country.has("roads") or country.has("rivers"):
 		out.bridges = own_land.bridges(out.country)
 	# The game lays what comes from the code anew around new towns, starting places and rivers. How, only the game knows.

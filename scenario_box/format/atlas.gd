@@ -167,13 +167,14 @@ static func _is_sound(entry: Variant, part: String) -> bool:
 				if not _is_point(value):
 					return false
 			"points", "outline":
-				if not value is Array or value.size() < 2 or value.size() > MOST_POINTS or not value.all(_is_point):
+				# A round hill or lake has a single point.
+				if not value is Array or value.size() < (1 if part in ["hills", "lakes"] else 2) or value.size() > MOST_POINTS or not value.all(_is_point):
 					return false
 			"ramps":
 				if not value is Array or value.size() > MOST_RAMPS or not value.all(func(r: Variant) -> bool:
 						return r is Dictionary and _is_point(r.get("at")) and _is_number(r.get("width"))):
 					return false
-			"kind", "name", "text", "id", "side":
+			"kind", "name", "text", "id", "side", "banks", "note", "part_of":
 				if not value is String or value.length() > 300:
 					return false
 			_:

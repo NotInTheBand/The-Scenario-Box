@@ -154,7 +154,7 @@ func _press(event: InputEventMouseButton) -> void:
 		return
 	if handle in ["wide", "high"]:
 		doing = handle
-		_was_high = float(desk.entry(desk.chosen[0]).get("height", 0))
+		_was_high = desk.map_data._number(desk.entry(desk.chosen[0]).get("height"), 0.0)
 		desk.edits.begin(desk.say("do.shape"))
 		desk.own_chosen()
 		return
@@ -621,7 +621,7 @@ func _hill_handles() -> Dictionary:
 	var out := {"wide": view.to_screen(middle + way.orthogonal() * reach), "other": view.to_screen(middle - way.orthogonal() * reach)}
 	if layer != "country.hills":
 		return out
-	return {"wide": out.wide, "other": out.other, "foot": foot, "high": foot - Vector2(0, 16.0 + float(desk.entry(id).get("height", 0)) * A_METRE)}
+	return {"wide": out.wide, "other": out.other, "foot": foot, "high": foot - Vector2(0, 16.0 + desk.map_data._number(desk.entry(id).get("height"), 0.0) * A_METRE)}
 
 
 func _handle_at(at: Vector2) -> String:
@@ -793,12 +793,12 @@ func _draw_handles(on: Control) -> void:
 			on.draw_line(hill.foot, hill.high, Color.WHITE, 4.0, true)
 			on.draw_line(hill.foot, hill.high, DARK, 1.6, true)
 			_arrow(on, hill.high, Vector2.UP if str(e.get("kind")) != "hollow" else Vector2.DOWN, doing == "high")
-			view.write(on, hill.high + Vector2(26, 0), "%d m" % roundi(float(e.get("height", 0))), 14)
+			view.write(on, hill.high + Vector2(26, 0), "%d m" % roundi(desk.map_data._number(e.get("height"), 0.0)), 14)
 		for which in ["wide", "other"]:
 			var out: Vector2 = (hill[which] - (hill.wide + hill.other) * 0.5).normalized()
 			_arrow(on, hill[which], out, doing == "wide")
 		if doing == "wide":
-			view.write(on, hill.wide + Vector2(0, -16), "%d m" % roundi(float(e.get("width", 0))), 14)
+			view.write(on, hill.wide + Vector2(0, -16), "%d m" % roundi(desk.map_data._number(e.get("width"), 0.0)), 14)
 	for edge in _edges():
 		if edge[0] == ROOF:                          # this one goes up and down
 			on.draw_line(edge[1] - Vector2(0, 13), edge[1] + Vector2(0, 13), DARK, 5.0, true)

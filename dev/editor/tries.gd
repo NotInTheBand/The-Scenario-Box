@@ -56,6 +56,7 @@ func run(part := "") -> void:
 	await _assistant()
 	await _letterbox_troubles()
 	await _another_map()
+	await _lakes_by_itself()
 	await _names_apart()
 	await _houses_of_the_map()
 	await _many_houses()
@@ -2146,6 +2147,32 @@ func _another_map() -> void:
 
 
 # No name on the map lies on another one, or on the sign of a group.
+## "Realistic autumn" maps have lakes before anybody draws one. Until 26 December 2026 the flat map didn't show them.
+func _lakes_by_itself() -> void:
+	print("--- a map that has lakes by itself")
+	w.work_on(w.files.fresh("Lakes"), false)
+	w._close_over()
+	edits.set_part(["map", "code"], "A2-1C4T-R1L2H2W1-F-DB9")
+	await t._wait(1.2)
+	var of := "country.lakes"
+	var shown := func() -> Array: return desk.things().filter(func(thing: Array) -> bool: return thing[1] == of)
+	ok("its lakes are on the flat map", desk.ids(of).size() == 2 and shown.call().size() == 2 and not desk.is_drawn(of))
+	await layer(of)
+	ok("and it says where they come from", w._land_note.visible)
+	await t.shot("77-lakes-by-itself")
+	edits.add("places", {"at": [0, 0], "radius": 20}, "somewhere")
+	ok("nothing else takes them away", desk.ids(of).size() == 2)
+	ok("the first change makes them the maker's", desk.own(of) and edits.ids(of).size() == 2 and desk.is_drawn(of))
+	ok("one more comes beside them", edits.add(of, {"kind": "lake", "points": [[0, 600]], "width": 60}) != "" and shown.call().size() == 3)
+	desk.give_back(of)
+	await t._wait(1.2)
+	ok("and the map's own can come back", edits.ids(of).is_empty() and shown.call().size() == 2)
+	edits.set_part(["map", "code"], "A2-1C4T-R1L0H2W1-F-DB9")
+	await t._wait(1.2)
+	ok("without any it is as on other maps", shown.call().is_empty() and desk.is_drawn(of) and not w._land_note.visible)
+	w.files.drop_kept()
+
+
 func _names_apart() -> void:
 	print("--- names on the map keep apart")
 	w.work_on(w.files.fresh("Crowded"), false)

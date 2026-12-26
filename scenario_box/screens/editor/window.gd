@@ -1931,7 +1931,7 @@ func side_choices() -> Array:
 ## Says where a layer of the land comes from, because that decides what a change does.
 func _fill_land_note() -> void:
 	var which: String = desk.layer
-	_land_note.visible = desk.is_land(which) and not which in desk.map_data.ONLY_DRAWN and not _side_box.visible
+	_land_note.visible = desk.has_by_itself(which) and not _side_box.visible
 	if not _land_note.visible:
 		return
 	parts.clear(_land_note)

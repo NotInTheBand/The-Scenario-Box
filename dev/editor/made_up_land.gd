@@ -11,6 +11,8 @@ func survey(map: Dictionary) -> Dictionary:
 	_dice.seed = hash(code)
 	_half = {"1": 560.0, "2": 726.0, "3": 1118.0}.get(code.substr(1, 1), 726.0)
 	var land := _country()
+	if code.get_slice("-", 2).contains("L2"):          # the kind of map that has lakes by itself
+		land.lakes = {"lake_1": {"kind": "lake", "points": [[-300, -500], [-200, -480]], "width": 80}, "lake_2": {"kind": "lake", "points": [[350, 520]], "width": 100}}
 	var drawn = map.get("country")
 	if drawn is Dictionary:
 		for layer in drawn:

@@ -150,7 +150,8 @@
           { "alive": "trucks" },
           {
             "any": [
-              { "all": [{ "after": "4:00", "since": "hand_over" }, { "gone": "escort" }, { "gone": "escort_men" }] },
+              { "all": [{ "after": "4:00", "since": "spring_the_trap" }, { "gone": "escort" }, { "gone": "escort_men" }] },
+              { "all": [{ "after": "6:00", "since": "hand_over" }, { "gone": "escort" }, { "gone": "escort_men" }] },
               { "after": "8:00", "since": "hand_over" }
             ]
           }

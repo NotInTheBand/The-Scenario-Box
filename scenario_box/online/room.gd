@@ -75,6 +75,8 @@ var _mods_sent := {}
 
 ## The host: opens a lobby for a scenario. `kind`: "everyone" or "invited". `with_eye`: with Gods Eye View from the start.
 func open(folder: String, name_: String, kind := "everyone", with_eye := false) -> void:
+	if role != "":                        # the one that is open keeps its scenario. Another goes through `choose`
+		return
 	_eye_first = with_eye
 	var why := _choose(folder, name_)
 	if why != "":

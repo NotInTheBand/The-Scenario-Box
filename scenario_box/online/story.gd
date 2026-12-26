@@ -9,6 +9,7 @@ const ANSWERS := 4.0                 # of one player in a second. More would pus
 const TEXT := 600
 const MOST_IN_A_LIST := 100
 const NUMBERS := 5000                # letters of a list of units
+const MOST_WAITING := 200            # messages for one player besides the whole picture. A large picture may not start itself over
 const MOST_MADE := 40                # goals, people and the like that a host may add to those of the scenario
 ## Messages about something that stays on the screen until it's taken away, and what names it.
 const STAYS := {"goal": "goal", "sign": "who", "counter": "counter", "call": "call"}
@@ -43,7 +44,7 @@ var sides := {}                      # seat -> side
 var host := 0                        # on a guest
 var expected := []                   # seats whose players should be here soon, on the host
 
-var _here := {}                      # id -> {"seat", "wait", "queue", "answers", "shown", "again"}: who is in the battle
+var _here := {}                      # id -> {"seat", "wait", "queue", "answers", "shown", "again", "picture": messages in the last whole one}: who is in the battle
 var _signs := {}                     # [who, to] -> message: the signs that are on. The engine's picture doesn't have them
 var _running := false
 var _known := {"goal": {}, "sign": {}}   # the goals and people of the scenario: nothing else is shown on a guest's screen
@@ -155,7 +156,7 @@ func tells() -> bool:
 
 # A slow line loses nothing of the story, but it can't fill the memory either: then the whole picture comes anew.
 func _send(id: int, message: Dictionary) -> void:
-	if _here[id].queue.size() > 200:
+	if _here[id].queue.size() > MOST_WAITING + _here[id].picture:
 		_whole(id)
 	_here[id].queue.append(message)
 
@@ -175,6 +176,7 @@ func _whole(id: int) -> void:
 		if not stays.has(what):
 			g.queue.append({"m": "story", "show": g.shown[what]})
 	g.queue.append_array(now)
+	g.picture = g.queue.size()
 
 
 # Writes into `shown` what stays on a screen after this message, together with the one that takes it away.
@@ -209,7 +211,7 @@ func hear(from: int, d: Dictionary) -> void:
 		var message := clean(d.get("show"))
 		# Each goal and sign stays on the screen. With names that a host makes up there would be no end to them, until the game runs out of memory.
 		if not message.is_empty() and (not STAYS.has(message.m) or _is_known(message.m, message.get(STAYS[message.m]))):
-			if message.get("state") == "gone":                  # off the screen, so there is room for another
+			if message.get("state") == "gone" or message.m == "sign" and message.get("on") != true:     # off the screen, so there is room for another
 				_made.get(message.m, {}).erase(message.get(STAYS.get(message.m)))
 			show.emit(message)
 		return
@@ -217,7 +219,7 @@ func hear(from: int, d: Dictionary) -> void:
 		return
 	match d.get("do"):
 		"here":
-			var g: Dictionary = _here.get(from, {"seat": "", "wait": 0.0, "queue": [], "answers": ANSWERS, "shown": {}, "again": false})
+			var g: Dictionary = _here.get(from, {"seat": "", "wait": 0.0, "queue": [], "answers": ANSWERS, "shown": {}, "again": false, "picture": 0})
 			if g.wait > 0.0:                    # out and in again at once: they wait for it, so they get it a little later
 				g.again = true
 				return

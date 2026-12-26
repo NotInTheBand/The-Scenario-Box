@@ -263,6 +263,7 @@
   "why.not_removed": "Das Spiel hat diesen Spieler nicht entfernt. Versuch es auf der Seite des Spiels.",
   "why.host_starts": "Nur der Host startet.",
   "why.not_ready": "Das Spiel ist noch nicht bereit, ein Match zu eröffnen.",
+  "why.not_opened": "Das Match konnte für die anderen nicht geöffnet werden. Die Lobby ist noch da, du kannst es also noch einmal versuchen.",
   "why.steam_silent": "Steam antwortet nicht. Versuch es gleich noch einmal.",
   "why.side_full": "Diese Seite ist voll. Defilade lässt {count} Leute auf ihr spielen.",
   "why.changed": "Das Szenario wurde geändert, seit die Lobby offen ist. Die anderen bekommen jetzt das neue. Starte gleich noch einmal.",

@@ -949,6 +949,12 @@ func test_another_scenario() -> void:
 	is_true(g.room.pack != first and g.room.pack != "" and h.room.start() == "", "then it starts")
 
 
+func test_opening_twice() -> void:
+	var h := hosted(); pass_time(1.0)
+	h.room.open("res://dev/tests/waves", open_pack("res://dev/tests/waves").scenarios.keys()[0])
+	is_true(h.room.pack == "res://dev/tests/night_bridge" and h.room.scenario == "bridge", "a lobby that is open keeps its scenario: %s" % h.room.pack)
+
+
 func test_already_here() -> void:
 	hosted()
 	var g := computer(2, "Bo"); g.packs = ["res://dev/tests/night_bridge"]; come_in(g, "Bo"); pass_time(5.0)
@@ -1444,6 +1450,26 @@ func test_story_too_much() -> void:
 	is_true(sent == ["sign"], "and goes with the last one")
 
 
+# A scenario close to its limits has more on the screen than the line usually holds. The picture still gets there, and to its end.
+func test_story_large_picture() -> void:
+	var h = a_story(); var sent := []; var way := [0]
+	h.seat_of = func(_id): return "left"
+	h.picture = func(): return range(260).map(func(i): return {"m": "mark", "mark": i, "text": "x"})
+	h.post = func(_to, m):
+		if way[0] <= 0: return false
+		way[0] -= 1; sent.append(m.show)
+		return true
+	h.hear(2, {"m": "answer", "do": "here"})
+	for k in 60:
+		way[0] = 8; h.pass_on({"m": "card", "text": "news %d" % k}); h.tick_host(0.1, 5.0, [2])
+	var marks := sent.filter(func(m): return m.m == "mark").map(func(m): return int(m.mark))
+	is_true(marks == range(260), "all of it once: %d sent, up to %s" % [marks.size(), marks.max()])
+	is_true(sent.back() == {"m": "card", "text": "news 59"}, "and then the news: %s" % [sent.back()])
+	way[0] = 0
+	for k in 5000: h.pass_on({"m": "card", "text": "x"})
+	is_true(h._here[2].queue.size() <= 470, "still no end of memory: %d" % h._here[2].queue.size())
+
+
 func test_story_from_strangers() -> void:
 	var g = a_story(HOST); var seen := []
 	g.show.connect(func(m): seen.append(m))
@@ -1669,6 +1695,10 @@ func test_eye_hostile_host() -> void:
 		g.story.hear(HOST, {"m": "story", "show": {"m": "goal", "goal": "eye_goal_%d" % i, "state": "open", "text": "x"}})
 		g.story.hear(HOST, {"m": "story", "show": {"m": "sign", "who": "eye_%d" % i, "on": true, "soldier": i}})
 	is_true(g.seen.filter(func(m): return m.m == "goal").size() == g.story.MOST_MADE and g.seen.filter(func(m): return m.m == "sign").size() == g.story.MOST_MADE, "only a few made up ones")
+	g.story.end(); g.story.begin({}, HOST); g.seen.clear()
+	for i in 100:
+		for on in [true, false]: g.story.hear(HOST, {"m": "story", "show": {"m": "sign", "who": "eye_%d" % i, "on": on, "soldier": i}})
+	is_true(g.seen.size() == 200, "a name that is off the screen makes room for another: %d" % g.seen.size())
 	for text in ["1-999999999", "-5", "5-1", "a", "1-2-3", "0-1999,3000-3001", "99999999999", " 7", "+7"]:
 		var list: Array = g.eye.in_full(text)
 		is_true(list.size() <= g.eye.MOST_NUMBERS and list.all(func(n): return n is int and n >= 0), "%s: %d" % [text, list.size()])

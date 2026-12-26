@@ -640,7 +640,7 @@ func taken_back() -> void:
 	mode.rights.commander = false
 	mode.opened = false
 	var text := await answer(ask("battle_look"))
-	check(not ai.on and text != "" and text.contains("may not command") and not "3" in text, "nothing of the battle after a yes was taken back, also not how it stands: " + text)
+	check(not ai.on and text != "" and text.contains("may not command") and not "commanded for" in text, "nothing of the battle after a yes was taken back, also not how it stands: " + text)
 	mode.is_alone = true
 	mode.rights.commander = true
 

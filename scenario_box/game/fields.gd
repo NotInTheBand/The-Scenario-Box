@@ -118,7 +118,9 @@ static func _kinds(farm) -> Dictionary:
 
 static func outline_of(field: Dictionary) -> PackedVector2Array:
 	var out := PackedVector2Array()
-	for p in field.get("outline", []):
+	for p in field.outline if field.get("outline") is Array else []:
+		if not p is Array or p.size() != 2 or not p.all(func(n) -> bool: return n is float or n is int):
+			return PackedVector2Array()              # from a damaged file that is open in the editor
 		out.append(Vector2(p[0], p[1]))
 	return out
 

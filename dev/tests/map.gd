@@ -1008,6 +1008,9 @@ func test_pieces_are_kept_and_placed() -> void:
 	same(ids.map(func(id): return e.entry(id).get("side")).count("east"), 3, "the new side")
 	fine(func(s): s.map = e.scenario.map, {}, "after placing")
 	check(p.read(folder + "/none.json").piece.is_empty(), "a missing file")
+	for name in ["con", "NUL", "Com1"]:
+		one.name = name
+		same(p.save(folder, one), folder + "/piece_%s.json" % name.to_lower(), "a name that Windows keeps for itself")
 	one.name = ""
 	same(p.save(folder, one), "", "no name")
 	check(p.why.contains("name"), "and it says why")
@@ -1055,7 +1058,11 @@ func try_damaged_maps(number: int) -> void:
 	for i in 1000:
 		var s := scenario()
 		s.map["country"] = survey().country
-		s.map["changes"] = {"c": {"at": [320, 20], "damage": 100, "was": {"kind": "house", "size": [10, 8]}}}
+		s.map["changes"] = {"c": {"at": [320, 20], "damage": 100, "was": {"kind": "house", "size": [10, 8]}}, "g": {"at": [320, 20], "gone": true}}
+		s.map.country["hills"] = {"h": {"kind": "hill", "points": [[-100, 300], [100, 330]], "width": 140, "height": 12, "top": 10}, "l": {"kind": "hollow", "points": [[0, 300]], "width": 60, "height": 8}}
+		s.map.country["lakes"] = {"l": {"kind": "lake", "points": [[-100, -300], [100, -330]], "width": 100, "banks": "reeds"}, "m": {"kind": "marsh", "points": [[500, 0]], "width": 60}}
+		s.map.country["fords"] = {"f": {"at": [100, 200], "width": 25}}
+		s.map["props"] = {"b": {"kind": "bridge", "points": [[0, 160], [0, 250]]}, "w": {"kind": "stone_wall", "points": [[0, -20], [20, -20]], "tall": 2}, "c": {"kind": "car", "at": [30, 9], "facing": 90}}
 		for k in dice.randi_range(1, 4):
 			damage(s.map if s.get("map") is Dictionary and dice.randf() < 0.95 else s, dice, odd)
 		checker.check(s, survey() if i % 2 == 0 else {})
@@ -1065,6 +1072,11 @@ func try_damaged_maps(number: int) -> void:
 					data.is_hit(layer, data.layer_in(s, layer)[n], Vector2.ZERO, 1.0)
 					data.bounds_of(layer, data.layer_in(s, layer)[n])
 		data.snap(Vector2.ZERO, s, survey(), {"to": ["point", "trench", "road", "edge", "grid"]})
+		if i % 4 == 0:
+			var ground = load(HOME + "edit/ground.gd").new()
+			ground.setup(data, s, survey())
+			ground.around(Vector2(100, 100), 400.0)
+			ground.line(Vector2.ZERO, Vector2(300, 300))
 		e.setup(data, s)
 		var some: Array = e.ids()
 		e.move(some, Vector2.ONE)
@@ -1094,6 +1106,29 @@ func damage(from, dice: RandomNumberGenerator, odd: Array) -> void:
 		else:
 			from[key] = value.duplicate(true) if value is Array or value is Dictionary else value
 		return
+
+
+# These stopped the check halfway without a word: what came after them was never looked at.
+func test_odd_values_dont_end_the_check() -> void:
+	for odd in [{}, [], "x", null, true, INF]:
+		var s := scenario()
+		s.map["country"] = survey().country
+		s.map.country["hills"] = {"h": {"kind": "hill", "points": [[0, 300]], "width": 100, "height": 8}}
+		s.map.country["fords"] = {"f": {"at": [100, 200], "width": odd}}
+		s.map["changes"] = {"c": {"at": [320, 20], "gone": odd}}
+		s.map["props"] = {"b": {"kind": "bridge", "points": [[0, 0]]}}
+		check(checker.check(s, {}).any(func(f): return str(f.get("id")) == "props.b"), "%s: the bridge behind it is still looked at" % [odd])
+		check(catcher.errors.is_empty(), "%s: no script error" % [odd])
+
+
+# Buildings, cars and trucks stand square to the map, or the check refuses them.
+func test_square_things_turn_by_quarters() -> void:
+	var s := scenario()
+	s.map["props"] = {"c": {"kind": "car", "at": [30, 9], "facing": 90}, "t": {"kind": "truck", "at": [60, 9], "facing": 0}, "tree": {"kind": "tree", "at": [90, 9]}}
+	var e = opened(s)
+	for id in ["props.c", "props.t", "buildings.farmhouse"]:
+		same(e.turn_step([id]), 90, id)
+	check(e.turn_step(["props.tree"]) < 90, "a tree turns freely")
 
 
 ## The largest map the limits allow, with everything in one heap: a stranger's file may not stop the game for long.
@@ -1245,3 +1280,35 @@ func test_cost() -> void:
 		check(not found.any(func(f): return f.text.contains("On a map of this size") or f.text.contains("together have")), "everything in the heap is looked at")
 		print("  %d m, %d finds: %d ms" % [heap, found.size(), took])
 		check(took < 4000, "a heap of %d m took %d ms" % [heap, took])
+
+
+# Every road over every lake has to be on a bridge or causeway. As many of all three as a map may have, in one place.
+func test_cost_of_roads_over_lakes() -> void:
+	var s := scenario()
+	s.map = {"code": s.map.code, "country": {"roads": {}, "lakes": {}}, "props": {}}
+	for i in 16:
+		s.map.props["b%d" % i] = {"kind": "causeway", "points": [[-150, i * 0.1], [150, i * 0.1]]}
+	for i in 24:
+		s.map.country.lakes["l%d" % i] = {"kind": "lake", "width": 100, "points": range(64).map(func(k): return [k % 2 * 3 - 60 + k, k % 3])}
+	for i in 80:
+		s.map.country.roads["r%d" % i] = {"points": range(64).map(func(k): return [50 * (1 if k % 2 else -1), 0.01 * k])}
+	var from := Time.get_ticks_msec()
+	var found: Array = checker.check(s, {})
+	var took := Time.get_ticks_msec() - from
+	print("  roads over lakes: %d ms" % took)
+	check(took < 10000, "it took %d ms" % took)
+	check(found.any(func(f): return f.level == "error" and f.text.contains("so much in one place")), "and it says that it's too much")
+
+
+# In the 3D view the hills are made anew for whatever the land is flat around.
+func test_bridges_move_the_hills_in_3d() -> void:
+	var s := scenario()
+	s.map["country"] = {"hills": {"h": {"kind": "hill", "points": [[0, 0]], "width": 100, "height": 8}}}
+	s.map["props"] = {"b": {"kind": "bridge", "points": [[-30, 0], [30, 0]]}, "tree": {"kind": "tree", "at": [9, 9]}}
+	var walk = load(HOME + "game/walk.gd").new()
+	walk.map_data = data
+	walk.edits = opened(s)
+	check(walk._moves_hills("props.b"), "a bridge does")
+	check(walk._moves_hills("props.gone"), "one that was deleted could have been one")
+	check(not walk._moves_hills("props.tree"), "a tree doesn't")
+	walk.free()

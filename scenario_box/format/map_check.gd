@@ -18,6 +18,7 @@ const BESIDE_EDGE := 6.0            # what is built keeps this far from the edge
 const PAST_EDGE := 400.0            # how far a road or river may go on outside
 const FLYING := ["gunship", "helicopter"]
 const MOST_WATER := 0.5         # of the map may be lakes and marshes
+const CARRIED_WORK := 1.2e7     # spots of roads in lakes, each times the points and bridges it is compared with: about two seconds
 const FIELD_WORK := 1.0e8       # square metres around all fields, each times its corners: about three seconds
 const LONGEST := {"country.rivers": 3.0, "country.roads": 6.0, "country.hills": 3.0, "country.lakes": 3.0}      # times the way from the middle to where they have to stop
 const TO_ROAD := 0.6
@@ -72,6 +73,7 @@ func check(scenario: Dictionary, survey := {}) -> Array:
 	_s = scenario
 	_survey = survey
 	_plots = []
+	_carried_work = 0.0
 	_good = {}
 	_map = scenario.map if scenario.get("map") is Dictionary else {}
 	_half = _d.half_of(_map, survey)
@@ -103,7 +105,7 @@ func check(scenario: Dictionary, survey := {}) -> Array:
 	_routes()
 	_country()
 	_same_map()
-	if [_houses, _roads, _water, _pools, _cliffs, _trenches].any(func(g): return g.spent > Ground.PATIENCE):
+	if _carried_work > CARRIED_WORK or [_houses, _roads, _water, _pools, _cliffs, _trenches].any(func(g): return g.spent > Ground.PATIENCE):
 		_found.push_front({"level": "error", "text": "There is so much in one place that it can't be checked. Spread it out, or use fewer lines and points.", "where": "map"})
 	return _sorted()
 
@@ -524,6 +526,7 @@ var _cliffs: Ground
 var _trenches: Ground       # fire trenches of the maker
 var _laid: Ground           # everything they dug or laid, only for has_room
 var _spans := {}            # bridges and causeways of the maker: name -> from one end to the other
+var _carried_work := 0.0    # by the last `check`
 var _strewn: Ground         # and the small things, only for is_clear
 
 
@@ -706,16 +709,26 @@ func is_on_span(p: Vector2, more := 0.0) -> bool:
 func is_carried(road: PackedVector2Array, water: PackedVector2Array, half: float) -> bool:
 	if _spans.is_empty():
 		return false
+	var near := Rect2(water[0], Vector2.ZERO)
+	for p in water:
+		near = near.expand(p)
+	near = near.grow(half + 2.0)
 	for i in range(1, road.size()):
+		if not near.intersects(Rect2(road[i - 1], Vector2.ZERO).expand(road[i]), true):
+			continue
 		var close := Geometry2D.get_closest_points_between_segments(road[i - 1], road[i], water[0], water[-1])
 		if water.size() < 3 and close[0].distance_to(close[1]) > half + 4.0:
 			continue
-		var count := clampi(ceili(road[i - 1].distance_to(road[i]) / 3.0), 1, 400)
+		var count := _spots(road[i - 1], road[i])
 		for k in count + 1:
 			var p := road[i - 1].lerp(road[i], float(k) / count)
 			if _d.distance_to_line(water, p) < half + 2.0 and not is_on_span(p, 3.0):
 				return false
 	return true
+
+
+static func _spots(from: Vector2, to: Vector2) -> int:
+	return clampi(ceili(from.distance_to(to) / 3.0), 1, 400)
 
 
 func _span(id: String, points: PackedVector2Array) -> void:
@@ -1143,10 +1156,18 @@ func _lakes() -> void:
 		if pieces.is_empty():
 			pieces.append([line[0], line[0]])
 		var wet: Variant = null
+		var asked := {}             # a road beside many pieces of this lake has one answer for all of them
 		for p in pieces:
 			for s in _roads.at(Rect2(p[0], Vector2.ZERO).expand(p[1]).grow(half)) if wet == null else []:
 				var close := Geometry2D.get_closest_points_between_segments(p[0], p[1], s[0], s[1])
-				if close[0].distance_to(close[1]) < half + s[2] and not is_carried(PackedVector2Array([s[0], s[1]]), line, half):
+				if asked.has(s) or close[0].distance_to(close[1]) >= half + s[2]:
+					continue
+				asked[s] = true
+				if not _spans.is_empty():
+					_carried_work += _spots(s[0], s[1]) * (line.size() + _spans.size())
+				if _carried_work > CARRIED_WORK:
+					break
+				if not is_carried(PackedVector2Array([s[0], s[1]]), line, half):
 					wet = [close[1].x, close[1].y]
 					break
 		if wet != null:

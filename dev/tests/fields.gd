@@ -98,7 +98,7 @@ func _paint() -> void:
 func _clear() -> void:
 	var g := _ground()
 	var fields = maker.new()
-	fields.clear(g, {"a": {"kind": "fallow", "outline": SQUARE}, "odd": {"kind": "fallow", "outline": [[0, 0]]}})
+	fields.clear(g, {"a": {"kind": "fallow", "outline": SQUARE}, "odd": {"kind": "fallow", "outline": [[0, 0]]}, "damaged": {"kind": "fallow", "outline": [[0, 0], "x", {}, [1]]}, "more": {"kind": "fallow", "outline": 5}})
 	_ok("the bushes on it go, the others stay", g.skin.bushes == [Vector3(-150, 0, 0)])
 	_ok("a rectangle is cleared in one piece", g.growth.cleared == [Rect2(-50, -50, 150, 100)])
 

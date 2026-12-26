@@ -236,7 +236,8 @@ func line(from: Vector2, to: Vector2) -> Dictionary:
 				break
 	var high := maxi(level(from), level(to))
 	for n in _outlines.plateaus:
-		var up := int(_table(land.plateaus[n]).get("level", 1))
+		var one = _table(land.plateaus[n]).get("level")
+		var up := int(one) if one is int or one is float else 1
 		if up <= high:
 			continue
 		for part in Geometry2D.intersect_polyline_with_polygon(PackedVector2Array([from, to]), _outlines.plateaus[n]):

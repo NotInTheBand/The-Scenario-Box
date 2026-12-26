@@ -39,7 +39,8 @@ static func find(fords, rivers: Array, lonely := []) -> Array:
 		if gap > NEAR:
 			lonely.append(id)
 			continue
-		var wide := clampf(float(ford.get("width", 20)), 4.0, 400.0)
+		var width: Variant = ford.get("width")          # a file that isn't checked yet can hold anything
+		var wide := clampf(float(width) if (width is float or width is int) and is_finite(width) else 20.0, 4.0, 400.0)
 		var part := _part(best.line, best.along - wide * 0.5, best.along + wide * 0.5)
 		if part.size() < 2:
 			lonely.append(id)

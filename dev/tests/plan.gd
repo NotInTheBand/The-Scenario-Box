@@ -50,11 +50,13 @@ func _init() -> void:
 	now.remove_at(1)
 	plan.show_land(now)
 	check(plan._shown["country.woods.w"].entry.is_empty(), "a wood that is gone lies under red")
+	plan.show_land(land + [["country.fords.f", "country.fords", {"at": [40, 90], "width": 20}]])
+	check(not plan.is_empty(), "a ford that isn't built yet is shown")
 	plan.show_land(land)
 	check(plan._shown.is_empty(), "back as it was: nothing")
 	# Whatever may stand in a file that somebody else wrote.
 	var odd := [null, true, "x", -1, 1e9, [], {}, [1], [[0, 0], "a"], [[0, 0], [0, 0], [0, 0]], [[1e9, 0], [0, 1e9], [-1e9, 0]], [[0, 0], [10, 10], [10, 0], [0, 10]]]
-	for layer in ["roads", "rivers", "woods", "plateaus", "towns"]:
+	for layer in ["roads", "rivers", "woods", "plateaus", "towns", "fords"]:
 		for value in odd:
 			for key in ["points", "outline", "at", "width", "radius", "density", "level", "ramps"]:
 				var e := {"points": [[0, 0], [50, 0]], "outline": square, "at": [5, 5], "level": 1}

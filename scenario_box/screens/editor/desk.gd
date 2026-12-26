@@ -341,7 +341,7 @@ func shape_of(id: String) -> String:
 
 func is_locked(id: String) -> bool:
 	var found = entry(id)
-	return locked.has(row_of(id)) or (found is Dictionary and found.get("locked") == true)
+	return locked.has(row_of(id)) or (found is Dictionary and found.get("locked") is bool and found.locked)
 
 
 ## The topmost thing at `p`. The layer in hand comes first. The land is only chosen while a layer of the
@@ -543,7 +543,7 @@ func can_choose_alike() -> bool:
 
 func _kind_mark(id: String) -> String:
 	var e: Dictionary = entry(id)
-	return "%s %s %s" % [layer_of(id), e.get("kind", ""), e.get("gone") == true]
+	return "%s %s %s" % [layer_of(id), e.get("kind", ""), e.get("gone") is bool and e.gone]
 
 
 func bounds_of_chosen() -> Rect2:

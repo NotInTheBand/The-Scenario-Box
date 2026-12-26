@@ -270,7 +270,7 @@ func _plain(land: Dictionary, survey: Dictionary, half: float, own: Dictionary) 
 			_near_line(_points(s.get("points")), (clampf(s.width, 0.0, 40.0) * 0.5 if _is_number(s.get("width")) else 3.0) + AROUND.street, out)
 	var gone := {}              # houses of the map that the maker took away: square of 3 m -> places in it
 	for e in own.changes.values() if own.get("changes") is Dictionary else []:
-		if e is Dictionary and e.get("gone") == true:
+		if e is Dictionary and e.get("gone") is bool and e.gone:
 			for p in _points([e.get("at")]):
 				gone.get_or_add(Vector2i((p / GONE).floor()), []).append(p)
 	for list in [survey.get("houses"), survey.get("grounds"), own.buildings.values() if own.get("buildings") is Dictionary else null]:

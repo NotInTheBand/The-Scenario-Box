@@ -518,7 +518,7 @@ func _car(b: Dictionary, entry: Dictionary, height: Callable) -> String:
 		size = Vector2(size.y, size.x)
 	if not _is_free(Rect2(p - size * 0.5, size)):
 		return NO_ROOM
-	var made: Dictionary = _cars._place_vehicle(model, p, along_x, PI * 0.5 - facing * PI * 0.5, _cars.BURNT_TINT if entry.get("burnt") == true else Color.WHITE, true, false)
+	var made: Dictionary = _cars._place_vehicle(model, p, along_x, PI * 0.5 - facing * PI * 0.5, _cars.BURNT_TINT if entry.get("burnt") is bool and entry.burnt else Color.WHITE, true, false)
 	if made.is_empty():
 		return "The game couldn't put this here."
 	b.solid.append(made.box)

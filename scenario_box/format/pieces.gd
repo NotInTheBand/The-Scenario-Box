@@ -159,8 +159,9 @@ func save(folder: String, piece: Dictionary) -> String:
 	while plain.contains("__"):
 		plain = plain.replace("__", "_")
 	plain = plain.lstrip("_0123456789").left(40).rstrip("_")
-	if plain == "":
-		plain = "piece"
+	# Windows keeps names such as "con" and "nul" for itself.
+	if plain == "" or plain in ["con", "prn", "aux", "nul"] or plain.length() == 4 and plain.left(3) in ["com", "lpt"]:
+		plain = ("piece_" + plain).trim_suffix("_")
 	var file := plain
 	var i := 2
 	while FileAccess.file_exists(folder.path_join(file + ".json")):

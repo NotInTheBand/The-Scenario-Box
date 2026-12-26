@@ -829,7 +829,7 @@ func _prop(on: CanvasItem, entry: Dictionary, line: PackedVector2Array, s: float
 			var long := maxf((7.2 if entry.kind == "truck" else 4.5) * s, (11.0 if entry.kind == "truck" else 8.0) * least)
 			var way: Vector2 = map_data.direction(map_data.facing_of(entry)) * long * 0.5
 			var side := way.orthogonal() * (0.36 if entry.kind == "truck" else 0.42)
-			var burnt: bool = entry.get("burnt") == true
+			var burnt: bool = entry.get("burnt") is bool and entry.burnt
 			var body := PackedVector2Array([at + way + side, at + way - side, at - way - side, at - way + side])
 			on.draw_colored_polygon(body, Color(Color("5a5148") if burnt else Color("b9ae98"), alpha))
 			_outline(on, body, ink, 1.2)

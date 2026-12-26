@@ -443,6 +443,9 @@ func _moves_hills(id: String) -> bool:
 	var country = edits.scenario.map.get("country") if edits.scenario.get("map") is Dictionary else null
 	if not country is Dictionary or not country.get("hills") is Dictionary or country.hills.is_empty():
 		return false
+	if id.begins_with("props."):              # one that was deleted could have been a bridge, too
+		var e = edits.entry(id)
+		return not e is Dictionary or map_data.about("props", e).get("crosses", false)
 	return id.get_slice(".", 0) in ["buildings", "changes", "works", "craters"] or id.get_slice(".", 1) in ["roads", "towns", "rivers", "lakes", "starts"] and id.begins_with("country.")
 
 

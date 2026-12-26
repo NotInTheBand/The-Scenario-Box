@@ -57,7 +57,7 @@
     "gunners": { "side": "west", "units": ["mg"], "at": "farm_east", "seat": "platoon", "people": ["lind"] },
     "rockets": { "side": "west", "units": ["at"], "at": "farm", "seat": "platoon" },
     "sappers": { "side": "west", "units": ["engineers:6"], "at": "yard", "people": ["sima"], "seat": "platoon", "waits": true },
-    "trucks": { "side": "west", "units": ["truck", "truck", "truck"], "at": "yard", "owner": "frozen" },
+    "trucks": { "side": "west", "units": ["truck", "truck", "truck"], "at": "yard", "owner": "story" },
     "scouts": {
       "side": "east",
       "units": ["rifles:6"],
@@ -293,7 +293,6 @@
       "when": { "value": "trucks_go" },
       "do": [
         { "finish": "hold_farm" },
-        { "owner": "trucks", "to": "story" },
         { "order": "trucks", "do": "move", "along": "west_road" },
         { "send": "cut_off" },
         { "start": "clear_crossroads" },

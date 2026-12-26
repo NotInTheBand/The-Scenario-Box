@@ -690,7 +690,9 @@ A group is one or more units that you name and order together. Every group has o
 
 - **One seat may have several groups.** A group with a seat may start with another owner and come to the player later: `"seat": "leader", "owner": "story"`, then `{ "owner": "stranded", "to": "player" }`. That is how people are rescued.
 - **`"players": true`** lets all players of the side give the group orders, whoever leads it; their first one takes it over. `false`: nobody can. The step `may_lead` changes it.
-- **An ambush of `frozen` men hides nobody.** `notices` never comes true for them either. Put them where a house or a wood hides them, ask with `enters` who comes close, then hand them to `story` or `ai`.
+- **An ambush of `frozen` men hides nobody.** They are seen, shot at from afar and don't defend themselves, and `notices` never comes true for them. Lay the ambush with `"owner": "story"` and the order `{ "do": "hold", "place": "wood", "quiet": true }`, in a place with trees or walls. Hand it over when `enters` says that the enemy is close, or when `shot_at` says that it was found. *The Quiet Road* in `examples/` does this.
+- **Whoever only drives past is gone in seconds.** Give the player time: let the column stop for a while with the order `stop`, and go on with `resume`.
+- **A `truck` is armed.** It has a gun on its roof and shoots at whoever it sees. A `frozen` one doesn't.
 - **Reinforcements** have `"waits": true`, and an event sends them. Place them out of sight and at least 250 metres away.
 - **Endless waves need one group:** an event with `{ "gone": "wave" }`, a `repeat` and `{ "send": "wave", "anew": true }`. See the recipe "Endless waves". `pick` and `pick_place` make each battle different.
 - **Ask about a whole side** with its name instead of a group: `{ "men": "east", "at_most": 10 }`, or the goal `{ "do": "destroy", "group": "east", "count": true }`. It counts those who have come so far.

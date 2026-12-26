@@ -4,6 +4,6 @@
   "minutes": 15,
   "travel": "9:00",
   "note": "The trucks stand on the road and nobody drives them",
-  "then": [{ "at": "4:30", "kill": "escort" }],
+  "then": [{ "at": "5:00", "kill": "escort" }, { "at": "5:00", "kill": "escort_men" }],
   "expect": { "ending": "won", "ran": ["trucks_stand"], "never": ["trucks_away", "trucks_stopped"] }
 }

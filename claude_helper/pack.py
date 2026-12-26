@@ -9,6 +9,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 TOOLS = ROOT / "scenario_box/assistant/tools.json"
 BATTLE = ROOT / "scenario_box/assistant/battle_tools.json"
+WHEN = (2026, 1, 1, 0, 0, 0)      # the same in every zip
 
 
 def manifest(tools: dict, battle: dict) -> dict:
@@ -31,9 +32,14 @@ def manifest(tools: dict, battle: dict) -> dict:
 
 
 def put(to: Path, files: dict) -> None:
-    with zipfile.ZipFile(to, "w", zipfile.ZIP_DEFLATED) as z:
-        for name, data in files.items():
-            z.writestr(name, data)
+    """The same files always give the same zip. The other downloads are packed with this, too."""
+    with zipfile.ZipFile(to, "w") as z:
+        for name in sorted(files):
+            about = zipfile.ZipInfo(name, WHEN)
+            about.compress_type = zipfile.ZIP_DEFLATED
+            about.create_system = 3
+            about.external_attr = 0o644 << 16
+            z.writestr(about, files[name])
 
 
 def make(build: Path) -> Path:

@@ -27,6 +27,7 @@ func say(key: String, values := {}) -> String:
 ## The pack was opened or written: look what it has.
 func look_again() -> void:
 	_checked = null
+	var before := [called, data]
 	data = {}
 	called = ""
 	if files.folder != _of:
@@ -38,7 +39,23 @@ func look_again() -> void:
 		if one is Dictionary and one.get("missions") is Dictionary and (data.is_empty() or from._uses(one, files.name)):
 			data = one.duplicate(true)
 			called = n
+	# Another program wrote it. The steps go back to whole campaigns, and would take away what that program did.
+	if called == before[0] and not _is_same(data, before[1]):
+		_steps = []
 	mission.remembered = remembered()
+
+
+# Read from a file and as it is in memory: 3 is 3.0 then.
+func _is_same(a: Dictionary, b: Dictionary) -> bool:
+	return files.writer.to_text(a) == files.writer.to_text(b)
+
+
+# The campaign as it lies on the disk now, because an assistant or a second window may have changed it. False if it is gone.
+func _read_now() -> bool:
+	var was := called
+	files.look_again()
+	look_again()
+	return was == "" or called == was
 
 
 func is_there() -> bool:
@@ -138,7 +155,9 @@ func can_undo() -> bool:
 
 
 func undo() -> void:
+	_read_now()
 	if _steps.is_empty():
+		window.refresh_all()
 		return
 	var last: Array = _steps.pop_back()
 	if _write(last[0], last[1]):
@@ -149,9 +168,16 @@ func undo() -> void:
 
 ## Writes the campaign as `change` leaves it. False, with a message, if the disk says no.
 func change(how: Callable) -> bool:
+	var seen := data
+	if not _read_now():
+		window.toast(window.look.say("map.saved.failed"))
+		window.refresh_all()
+		return false
 	var now := data.duplicate(true)
 	how.call(now)
 	if parts.same(now, data):
+		if not _is_same(seen, data):
+			window.refresh_all()
 		return true
 	var before := [called, data]
 	if not _write(called if called != "" else _free("campaign", func(n: String) -> bool: return FileAccess.file_exists(files.folder.path_join("campaigns/%s.json" % n))), now):
@@ -282,18 +308,31 @@ func set_start(m: String) -> void:
 
 ## One of the ways out of a mission. `i` is its place in the list, and null takes it away.
 func set_way(m: String, i: int, way: Variant) -> void:
+	var shown: Array = ways(m)
+	if i >= shown.size():
+		return
+	var before: Dictionary = shown[i]
 	change(func(now: Dictionary) -> void:
 		var next: Array = _ways_in(now, m)
+		# If somebody else changed the list, it may stand elsewhere by now, or be gone.
+		var at := i if i < next.size() and _is_same(next[i], before) else -1
+		for k in next.size():
+			if at < 0 and _is_same(next[k], before):
+				at = k
+		if at < 0:
+			return
 		if way == null:
-			next.remove_at(i)
+			next.remove_at(at)
 		else:
-			next[i] = way
+			next[at] = way
 		now.missions[m]["next"] = next)
 
 
 ## A way with a condition comes before the one that always holds, or it would never be asked.
 func add_way(m: String, way: Dictionary) -> void:
 	change(func(now: Dictionary) -> void:
+		if not now.missions.get(m) is Dictionary:
+			return
 		var next: Array = _ways_in(now, m)
 		var at := 0
 		while at < next.size() and (str(next[at].get("ended", "")) != str(way.ended) or next[at].has("if")):

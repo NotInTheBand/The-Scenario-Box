@@ -118,8 +118,9 @@ func problems() -> Array:
 	return out
 
 
+## All missions of a pack have theirs in one folder, so another one's name isn't free either.
 func is_free(called: String) -> bool:
-	return called != "" and not plans.has(called)
+	return called != "" and not plans.has(called) and not files.has_dry_run(called)
 
 
 ## Keeps a plan as a test. It goes into the file at once if the mission has one, and otherwise when that is saved.
@@ -128,6 +129,30 @@ func keep(called: String, plan: Dictionary) -> void:
 	results[called] = []
 	if files.save_dry_run(called, plans[called]):
 		_written[called] = _text(plans[called])
+	else:
+		window.not_kept_yet()
+
+
+## Those that lie in no file as they are now, for the safety copy.
+func unsaved() -> Dictionary:
+	var out := {}
+	for n in plans:
+		if _is_late(n):
+			out[n] = plans[n]
+	return out
+
+
+# Also after the pack was taken away and a new one was made, which has none of them yet.
+func _is_late(called: String) -> bool:
+	return _written.get(called) != _text(plans[called]) or not files.has_dry_run(called)
+
+
+## From a safety copy, after `begin`. One of a mission without a file has all of them, also in what isn't there any more.
+func take(some: Dictionary) -> void:
+	if files.folder == "":
+		plans = {}
+	plans.merge(some, true)
+	start_again()
 
 
 func drop(called: String) -> void:
@@ -150,7 +175,7 @@ func renamed(part: String, from: String, to: String) -> void:
 ## The mission was written, so what changed in the tests is as well.
 func save() -> void:
 	for n in plans:
-		if _written.get(n) != _text(plans[n]) and files.save_dry_run(n, plans[n]):
+		if _is_late(n) and files.save_dry_run(n, plans[n]):
 			_written[n] = _text(plans[n])
 
 

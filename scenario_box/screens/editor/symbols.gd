@@ -829,7 +829,7 @@ func _prop(on: CanvasItem, entry: Dictionary, line: PackedVector2Array, s: float
 			var long := maxf((7.2 if entry.kind == "truck" else 4.5) * s, (11.0 if entry.kind == "truck" else 8.0) * least)
 			var way: Vector2 = map_data.direction(map_data.facing_of(entry)) * long * 0.5
 			var side := way.orthogonal() * (0.36 if entry.kind == "truck" else 0.42)
-			var burnt: bool = entry.get("burnt") == true
+			var burnt: bool = is_same(entry.get("burnt"), true)
 			var body := PackedVector2Array([at + way + side, at + way - side, at - way - side, at - way + side])
 			on.draw_colored_polygon(body, Color(Color("5a5148") if burnt else Color("b9ae98"), alpha))
 			_outline(on, body, ink, 1.2)
@@ -885,7 +885,7 @@ func _span(on: CanvasItem, entry: Dictionary, line: PackedVector2Array, s: float
 		_along(line, maxf(4.0 * s, 6.0), func(p: Vector2, _way: Vector2) -> void:
 			for hand in [-1.0, 1.0]:
 				on.draw_line(p + side * hand, p + side * hand * 1.6, Color(INK, 0.45 * alpha), 1.0, true))
-	on.draw_line(line[0], line[-1], Color(ROAD if entry.kind == "causeway" or entry.get("look") != "concrete" else Color("d3d2cc"), alpha), half * 2.0, true)
+	on.draw_line(line[0], line[-1], Color(ROAD if entry.kind == "causeway" or str(entry.get("look")) != "concrete" else Color("d3d2cc"), alpha), half * 2.0, true)
 	var out := minf(6.0 * s, line[0].distance_to(line[-1]) * 0.2)
 	for hand in [-1.0, 1.0]:
 		var edge := PackedVector2Array([line[0] + way * out + side * hand, line[-1] - way * out + side * hand])

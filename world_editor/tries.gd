@@ -42,6 +42,7 @@ func run(the_main: Node, folder: String) -> void:
 		await _new_land()
 		await _seen()
 		await _unknown()
+		await _damaged()
 	for error in catcher.errors.slice(0, 12):
 		ok("script error: " + error, false)
 	print("All tries passed." if failed == 0 else "%d tries failed." % failed)
@@ -668,6 +669,29 @@ func _unknown() -> void:
 
 
 # --- The pictures of the page "How to"
+
+# A file that is damaged or half done. What can't be shown is left out, and the rest stands there.
+func _damaged() -> void:
+	w.open_file("res://example", w.files.in_folders(["res://example"])[0].name, true)
+	w._close_over()
+	var edits: RefCounted = main.editor.edits()
+	var good: int = edits.scenario.map.country.roads.size()
+	for part in ["roads", "lakes", "hills", "towns", "woods", "plateaus"]:
+		var all: Dictionary = edits.scenario.map.country.get(part, {}).duplicate(true)
+		var junk := [null, "x", {}, {"points": [[null, 3]], "outline": "x", "at": 5}]
+		for i in junk.size():
+			all["junk_%d" % i] = junk[i]
+		edits.set_part(["map", "country", part], all)
+	edits.set_part(["map", "buildings"], {"odd": {"kind": {}, "at": [60, 60], "size": [12, 9], "floors": [], "damage": "x"}})
+	edits.set_part(["map", "works"], {"odd": {"kind": "mines", "points": [[90, 90], [120, 90]], "rows": {}}})
+	edits.set_part(["map", "props"], {"odd": {"kind": "car", "at": [80, 80], "burnt": {}, "tall": []}})
+	w._start_walk()
+	ok("a damaged mission can be seen in 3D", await until(func() -> bool: return w.mode == "walking"))
+	await wait(0.5)
+	ok("with the roads that are sound", main.stand_in.survey_of(edits.scenario.map).country.roads.size() == good and is_instance_valid(main.land.scenery))
+	w.said.emit({"m": "back"})
+	await until(func() -> bool: return w.mode == "map")
+
 
 func _how_to() -> void:
 	w._drop_sheet()

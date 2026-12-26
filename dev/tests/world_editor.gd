@@ -187,8 +187,20 @@ func test_answers() -> void:
 	is_true(not s.survey_of({"code": made.code, "country": made.survey.country}).is_empty(), "land that is all drawn needs no copy")
 	is_true(s.survey_of({"code": "W1-A"}).is_empty() and s.survey_of({}).is_empty() and s.survey_of({"country": 5}).is_empty(), "otherwise it is unknown")
 	is_true(s._why_unknown({"code": "W2-MADE-UP-5"}) == "land.first_try" and s._why_unknown({"code": "W1-A"}) == "land.unknown", "and it says why")
+	# What a maker can draw is in the survey, and what is damaged isn't, because the 3D view believes all of it.
+	var drawn: Dictionary = made.survey.country.duplicate(true)
+	drawn.lakes["pond"] = {"kind": "lake", "points": [[0, 0]], "width": 60, "banks": "reeds", "note": "Shallow"}
+	drawn.hills["knoll"] = {"kind": "hill", "points": [[200, 0]], "width": 90, "height": 8, "part_of": "a"}
+	var sound: Dictionary = s.survey_of({"code": made.code, "country": drawn}).country
+	is_true(sound.lakes.has("pond") and sound.hills.has("knoll") and same(sound.roads, drawn.roads) and same(sound.rivers, drawn.rivers), "all that can be drawn is there")
+	for part in LAYERS:
+		for junk in [null, 5, "x", [], {}, {"points": "x", "outline": 3, "at": null}, {"points": [[null, 3]], "outline": [[1e30, "x"]], "at": [true, 1]}]:
+			drawn[part]["junk"] = junk
+			is_true(not s.survey_of({"code": made.code, "country": drawn}).country[part].has("junk"), "junk in %s isn't: %s" % [part, junk])
+		drawn[part].erase("junk")
 	var seen := from_game("W1-A")
 	a.keep({"code": "W1-A"}, seen)
+	is_true(not s.survey_of({"code": "W1-A", "country": {"lakes": {"junk": 5}}}).country.lakes.has("junk"), "nor on a map that the game has shown")
 	is_true(s.rows({})[0].choices.size() == 3 and s.rows({"land": "seen"}).size() == 2, "a copy can be chosen")
 	is_true(s._roll({"code": "w1-a"}).code == "W1-A" and s._roll({"settings": {"land": "seen", "map": "W1-A"}}).code == "W1-A", "by its code and from the list")
 	is_true(s.unseen_towns(s.survey_of({"code": "W1-A"})).is_empty(), "its houses are known")

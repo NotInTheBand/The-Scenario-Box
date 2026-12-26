@@ -121,6 +121,11 @@ func unfinished() -> Dictionary:
 	return _views.script.unfinished() if _views.has("script") else {}
 
 
+func renamed(part: String, from: String, to: String) -> void:
+	if _views.has("script"):
+		_views.script.renamed(part, from, to)
+
+
 func take_unfinished(all: Dictionary) -> Array:
 	return _views.script.take_unfinished(all) if _views.has("script") else []
 

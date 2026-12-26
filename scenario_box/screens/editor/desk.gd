@@ -341,7 +341,7 @@ func shape_of(id: String) -> String:
 
 func is_locked(id: String) -> bool:
 	var found = entry(id)
-	return locked.has(row_of(id)) or (found is Dictionary and found.get("locked") == true)
+	return locked.has(row_of(id)) or (found is Dictionary and is_same(found.get("locked"), true))
 
 
 ## The topmost thing at `p`. The layer in hand comes first. The land is only chosen while a layer of the
@@ -543,7 +543,7 @@ func can_choose_alike() -> bool:
 
 func _kind_mark(id: String) -> String:
 	var e: Dictionary = entry(id)
-	return "%s %s %s" % [layer_of(id), e.get("kind", ""), e.get("gone") == true]
+	return "%s %s %s" % [layer_of(id), e.get("kind", ""), is_same(e.get("gone"), true)]
 
 
 func bounds_of_chosen() -> Rect2:
@@ -1375,7 +1375,7 @@ func _with_limit(text: String, limits: Array) -> String:
 func change_house_at(p: Vector2) -> void:
 	var there: String = houses.change_at(p)
 	if there != "":
-		if to_house == "gone" and entry(there).get("gone") != true:
+		if to_house == "gone" and not is_same(entry(there).get("gone"), true):
 			edits.change(there, {"gone": true, "damage": null})
 	else:
 		var house := house_at(p)

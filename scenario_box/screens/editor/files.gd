@@ -29,6 +29,7 @@ var why := ""
 var folder := ""
 var name := ""
 var _date := 0
+var _bytes := 0                    # its size then. Dates count whole seconds, and an assistant can write in the same one as we do
 var _unread := false               # another program changed the file, and what it wrote can't be read
 var _reader: RefCounted
 var _title_before := ""            # as it stands in the file
@@ -75,7 +76,9 @@ func put_aside(of: String) -> String:
 	var to := mine.get_base_dir().path_join("removed")
 	DirAccess.make_dir_recursive_absolute(to)
 	to = to.path_join("%s_%d" % [of.get_file(), Time.get_unix_time_from_system()])
-	if DirAccess.dir_exists_absolute(to) or DirAccess.rename_absolute(of, to) != OK:
+	while DirAccess.dir_exists_absolute(to):
+		to += "_2"
+	if DirAccess.rename_absolute(of, to) != OK:
 		why = "move"
 		return ""
 	return to
@@ -151,7 +154,7 @@ func open(of: String, which: String) -> Dictionary:
 	folder = of
 	name = which
 	_unread = false
-	_date = FileAccess.get_modified_time(_file(folder, name))
+	_note_date()
 	_title_before = words(from.scenarios[which].get("title", "")).strip_edges()
 	return from.scenarios[which]
 
@@ -355,6 +358,22 @@ func let_go() -> void:
 	_become_new()
 
 
+## What is open was let go of, and its pack lies here now: in the maker's list again, or taken out of it. Sounds and pictures are
+## read from there.
+func follow(of: String) -> void:
+	var from := reader(of)
+	if from == null or not from.scenarios.has(name):
+		return
+	_reader = from
+	media_reader.forget()
+	_not_media.clear()
+	if of.begins_with(mine + "/"):
+		folder = of
+		_new_kept = ""
+		_unread = false
+		_note_date()
+
+
 func is_mine() -> bool:
 	return folder.begins_with(mine + "/")
 
@@ -385,7 +404,7 @@ func save(scenario: Dictionary) -> bool:
 			_take_down(made)
 		return false
 	_unread = false
-	_date = FileAccess.get_modified_time(_file(folder, name))
+	_note_date()
 	_name_pack(scenario)
 	_share_changes(scenario)
 	forget_kept(safe)
@@ -465,6 +484,8 @@ func _copy_media(scenario: Dictionary, people_: Variant, to: String) -> bool:
 	for path in named:
 		if _reader.has_file(path, path.get_extension()):
 			var bytes: PackedByteArray = _reader.bytes(path)
+			if bytes.is_empty():       # gone meanwhile. An empty file would look as if it were there
+				continue
 			room -= bytes.size()
 			if room >= 0 and not _write_bytes(to, path, bytes):
 				return false
@@ -545,6 +566,11 @@ func save_dry_run(called: String, plan: Dictionary) -> bool:
 		return false
 	plan["scenario"] = name
 	return _write(folder, "dry/%s.json" % called, plan)
+
+
+## Is there a dry run of this name in the pack, whichever mission it belongs to?
+func has_dry_run(called: String) -> bool:
+	return folder != "" and is_mine() and _is_plain(called) and FileAccess.file_exists(folder.path_join("dry/%s.json" % called))
 
 
 static func _is_plain(called: String) -> bool:
@@ -727,15 +753,20 @@ func is_changed_outside() -> bool:
 	if folder == "":
 		return false
 	var now := FileAccess.get_modified_time(_file(folder, name))
-	return now != 0 and (now != _date or _unread)
+	return now != 0 and (now != _date or FileAccess.get_size(_file(folder, name)) != _bytes or _unread)
+
+
+func _note_date() -> void:
+	_date = FileAccess.get_modified_time(_file(folder, name))
+	_bytes = FileAccess.get_size(_file(folder, name))
 
 
 ## The same, but true only once for each time.
 func changed_outside() -> bool:
 	var now := FileAccess.get_modified_time(_file(folder, name)) if folder != "" else 0
-	if now == 0 or now == _date:
+	if now == 0 or now == _date and FileAccess.get_size(_file(folder, name)) == _bytes:
 		return false
-	_date = now
+	_note_date()
 	return true
 
 
@@ -867,12 +898,14 @@ func kept_file(of := folder, which := name) -> String:
 
 
 ## Beside the maker's file, never into it: only Save changes that one. `scripts` are the texts of triggers that still have a
-## mistake, so that the scenario doesn't hold them.
-func keep(scenario: Dictionary, scripts := {}) -> bool:
+## mistake, so that the scenario doesn't hold them, and `dry` the dry runs that lie in no file yet.
+func keep(scenario: Dictionary, scripts := {}, dry := {}) -> bool:
 	DirAccess.make_dir_recursive_absolute(kept)
 	var data := {"of": folder, "name": name, "scenario": scenario}
 	if not scripts.is_empty():
 		data["scripts"] = scripts
+	if not dry.is_empty() or folder == "":
+		data["dry"] = dry
 	if _reader != null:
 		# A copy of somebody's scenario has no pack to find its people and words in yet, and a pack can be gone later.
 		if folder == "":
@@ -902,6 +935,18 @@ func kept_scenario(of := folder, which := name) -> Dictionary:
 func kept_scripts(file: String) -> Dictionary:
 	var all: Variant = _read_kept(file).get("scripts")
 	return all if all is Dictionary else {}
+
+
+## The dry runs in it: {name: plan}, or null if it says nothing about them.
+func kept_dry_runs(file: String) -> Variant:
+	var all: Variant = _read_kept(file).get("dry")
+	if not all is Dictionary:
+		return null
+	var out := {}
+	for n in all:
+		if _is_plain(n) and all[n] is Dictionary and out.size() < MOST_DRY_RUNS:
+			out[n] = all[n]
+	return out
 
 
 ## Was the scenario's file written after its safety copy?

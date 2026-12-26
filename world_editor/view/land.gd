@@ -166,9 +166,24 @@ func _take(id: String) -> void:
 	_entries.erase(id)
 
 
+# An entry without what is of the wrong kind, because a file can be damaged. The check names it, and here the usual counts.
+static func _tidy(entry: Dictionary) -> Dictionary:
+	var out := entry.duplicate()
+	for key: String in ["rows", "tall", "damage", "floors", "slot"]:
+		if out.has(key) and not (out[key] is int or out[key] is float):
+			out.erase(key)
+	for key: String in ["kind", "look"]:
+		if out.has(key) and not out[key] is String:
+			out.erase(key)
+	if out.has("burnt") and not out.burnt is bool:
+		out.erase("burnt")
+	return out
+
+
 func _put(id: String, entry: Dictionary) -> Dictionary:
 	var parts: Array = map_data.split(id)
 	_entries[id] = entry.duplicate(true)
+	entry = _tidy(entry)
 	var s := Shapes.new()
 	s.ground = ground_at
 	match parts[0]:
@@ -355,7 +370,7 @@ func show_people() -> void:
 	s.ground = ground_at
 	var names := 0
 	for thing in things.call():
-		var entry: Dictionary = thing[2]
+		var entry := _tidy(thing[2])
 		var line: PackedVector2Array = map_data.points_of(thing[1], entry)
 		if line.is_empty():
 			continue
@@ -454,6 +469,7 @@ func fits(layer: String, entry: Dictionary) -> String:
 
 
 static func height_of(entry: Dictionary) -> float:
+	entry = _tidy(entry)
 	if int(entry.get("damage", 0)) >= 100:
 		return 2.0
 	if entry.get("kind") == "church":

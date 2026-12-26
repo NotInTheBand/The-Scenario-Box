@@ -8,6 +8,17 @@ const FILE := "user://settings_test.json"
 var bad := 0
 
 
+# What the mod asks of DefiladeSE to find a free key.
+class Se extends RefCounted:
+	var registered_hotkeys := []
+
+
+class Api extends RefCounted:
+	var mod_id := "scenario_box"
+	var se := Se.new()
+	func get_se() -> Se: return se
+
+
 func _initialize() -> void:
 	var a := fresh()
 	check(not a.open(), "without a file everything is as at first")
@@ -35,8 +46,24 @@ func _initialize() -> void:
 		check(row.of.all(func(v): return b.is_good(row.key, v)) and b.KNOWN[row.key].first in row.of, "the row for %s" % row.key)
 		check(words.has("options." + row.key) and words.has("options.%s.about" % row.key), "the words for %s" % row.key)
 	DirAccess.remove_absolute(FILE)
+	free_key()
 	print("%d failed" % bad)
 	quit(mini(bad, 1))
+
+
+# "Any free" for Gods Eye View: keys that Defilade uses itself come only when nothing else is left.
+func free_key() -> void:
+	var box = load(HOME + "main.gd").new()
+	box.api = Api.new()
+	box.settings = load(HOME + "settings.gd").new()
+	var got := []
+	for i in 6:
+		got.append(box._eye_key())
+		box.api.se.registered_hotkeys.append({"mod_id": "other", "keycode": OS.find_keycode_from_string(got[-1])})
+	check(got == ["F7", "Insert", "F5", "Home", "F10", "F7"], "the free key, one after the other: %s" % [got])
+	box.api.se.registered_hotkeys = [{"mod_id": "scenario_box", "keycode": KEY_F7}, "strange", {}]
+	check(box._eye_key() == "F7", "our own entry and strange ones take no key")
+	box.free()
 
 
 func fresh() -> RefCounted:

@@ -362,6 +362,7 @@ func _show_eye_card() -> void:
 
 
 # The key the player chose, or else the first one that no other mod has asked DefiladeSE for. Never F6, which answers questions.
+# Home and F10 come last, because Defilade uses them itself: for a look into buildings and, since 0.1.275, for the light.
 func _eye_key() -> String:
 	var chosen: String = settings.value("eye_key")
 	if chosen != "auto":
@@ -371,7 +372,7 @@ func _eye_key() -> String:
 	for x in all if all is Array else []:
 		if x is Dictionary and x.get("mod_id") != api.mod_id:
 			taken.append(OS.get_keycode_string(int(x.get("keycode", 0))))
-	for n in ["F7", "Home", "Insert", "F10", "F5"]:
+	for n in ["F7", "Insert", "F5", "Home", "F10"]:
 		if not n in taken:
 			return n
 	return "F7"

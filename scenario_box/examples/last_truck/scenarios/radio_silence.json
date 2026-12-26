@@ -212,7 +212,7 @@
       "when": { "value": "alarm" },
       "do": [
         { "if": { "not": { "done": "unseen" } }, "then": [{ "fail": "unseen" }] },
-        { "talk": "alarm", "meanwhile": true },
+        { "if": { "not": { "value": "down" } }, "then": [{ "talk": "alarm", "meanwhile": true }] },
         {
           "if": { "not": { "value": "down" } },
           "then": [

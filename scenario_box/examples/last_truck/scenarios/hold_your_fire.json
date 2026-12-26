@@ -457,6 +457,7 @@
       "stays_true": "0:05",
       "do": [
         { "set": "held_out", "to": true },
+        { "cancel": "last_attack" },
         { "finish": "last_attack" },
         { "finish": "hold_line" },
         {
@@ -506,7 +507,14 @@
       "do": [{ "end": "lost", "why": "@hold_your_fire.line_lost" }]
     },
     "platoon_lost": {
-      "when": { "all": [{ "gone": "lantern" }, { "not": { "value": "held_out" } }] },
+      "when": {
+        "all": [
+          { "gone": "lantern" },
+          { "not": { "alive": "column_two" } },
+          { "not": { "alive": "column_four" } },
+          { "not": { "value": "held_out" } }
+        ]
+      },
       "stays_true": "0:05",
       "do": [{ "end": "lost", "why": "@hold_your_fire.platoon_lost" }]
     },

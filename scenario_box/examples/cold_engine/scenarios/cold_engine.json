@@ -119,9 +119,11 @@
         { "start": "save_crates" },
         { "talk": "loading" },
         { "wait": "1:00" },
-        { "set": "cargo", "to": true },
         { "owner": "stranded", "to": "player" },
-        { "talk": "loaded" }
+        {
+          "if": { "vehicles": "carrier", "at_least": 1 },
+          "then": [{ "set": "cargo", "to": true }, { "talk": "loaded" }]
+        }
       ]
     },
     "leaving": {

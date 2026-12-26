@@ -107,6 +107,6 @@
       "when": { "enters": "way_out", "who": "varga" },
       "do": [{ "fail": "stop_varga" }, { "end": "lost", "why": "Varga got away." }]
     },
-    "varga_dead": { "name": "Varga is dead", "when": { "dead": "varga" }, "do": [{ "finish": "stop_varga" }, { "talk": "varga_dead" }] }
+    "varga_dead": { "name": "Varga is dead or caught", "when": { "any": [{ "dead": "varga" }, { "captured": "varga" }] }, "do": [{ "finish": "stop_varga" }, { "talk": "varga_dead" }] }
   }
 }

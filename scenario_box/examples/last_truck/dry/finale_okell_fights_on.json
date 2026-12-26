@@ -1,0 +1,21 @@
+{
+  "scenario": "hold_your_fire",
+  "seed": 1,
+  "minutes": 30,
+  "travel": "0:40",
+  "note": "The platoon falls, but Okell's men are at the line by then and the player leads them",
+  "then": [
+    { "at": "4:00", "kill": "first_wave" },
+    { "at": "4:30", "kill": "hauke_men" },
+    { "at": "9:00", "kill": "rifles_1" },
+    { "at": "9:00", "kill": "rifles_2" },
+    { "at": "9:00", "kill": "gunners" },
+    { "at": "9:00", "kill": "rockets" },
+    { "at": "9:00", "kill": "reserve_1" },
+    { "at": "9:00", "kill": "reserve_2" },
+    { "at": "9:10", "put": "column_two", "place": "line" },
+    { "at": "14:00", "kill": "last_wave" }
+  ],
+  "answers": { "who_both": 1 },
+  "expect": { "ending": "by_name", "ran": ["okell_comes"], "never": ["platoon_lost"] }
+}

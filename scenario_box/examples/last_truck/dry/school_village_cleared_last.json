@@ -1,0 +1,15 @@
+{
+  "scenario": "house_call",
+  "seed": 1,
+  "minutes": 30,
+  "travel": "0:40",
+  "note": "They went around Orsa, and its guard only falls while the truck is on its way out. It must not be sent back to the school",
+  "remember": { "doctor": "left" },
+  "then": [
+    { "at": "4:00", "put": "rifles_1", "place": "school" },
+    { "at": "4:20", "kill": "school_guard" },
+    { "at": "6:25", "kill": "village_guard", "leave": 3 }
+  ],
+  "answers": { "found": 2 },
+  "expect": { "ending": "in_a_hurry", "ran": ["they_rush", "home"], "done": ["clear_way", "bring_out"] }
+}

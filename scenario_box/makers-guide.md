@@ -104,7 +104,7 @@ Choose the side, choose a unit above the map, click. In a small window the units
 | A player | Whoever plays gives the orders. |
 | The game's AI | Without an order it goes for the nearest enemies. With one to go, attack or hold it makes for that place in its own way, and may leave it again. Good for attacks and for enemies who should be clever, not for guards who have to stay. |
 | Triggers | They do exactly what you order, and defend themselves. Good for guards, convoys and scenes. With the order to hold a place, they also man the machine guns you built there for their side. |
-| Nobody, frozen | They stand still and notice nothing, until a trigger hands them to somebody. |
+| Nobody, frozen | They stand still, notice nothing and don't defend themselves, until a trigger hands them to somebody. The enemy sees and shoots them all the same, so for an ambush take Triggers and an order to hold a place, lying in wait. |
 
 ### How many
 

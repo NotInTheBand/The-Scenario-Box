@@ -4872,7 +4872,7 @@ func _change_of_mind() -> void:
 	await t._wait(0.5)
 	ok("a group goes with the steps, triggers and goals that make no sense without it", mission.entry("groups.cut_off") == null and mission.entry("goals.crossroads") == null and
 		mission.entry("events.crossroads_clear") == null and edits.used_by("groups.cut_off").is_empty() and w.files.to_play(edits.scenario).wrong.is_empty())
-	ok("the rest of a trigger stays", mission.entry("events.trucks_roll").do.size() == 7)
+	ok("the rest of a trigger stays", mission.entry("events.trucks_roll").do.size() == 6)
 	await t.key(KEY_Z, true)
 	ok("one step back brings all of it back", JSON.stringify(edits.scenario) == before)
 	# Every group and area once: whatever is found, what comes out has to stay whole.

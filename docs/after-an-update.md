@@ -14,7 +14,7 @@ The Scenario Box calls parts of Defilade that weren't made for mods. An update c
 
 ## What we do
 
-1. **Compare.** A private tool (not here, because it reads the game's scripts) looks for every name and every call in the new version, and lists the functions we use that have changed inside. A function can keep its name and do something else, so those have to be read.
+1. **Compare.** A private tool (not here, because it reads the game's scripts) looks for every name and every call in the new version, and lists the functions we use that have changed inside. A function can keep its name and do something else, so those have to be read. Four of our scripts are laid on top of one of the game's (`WATER`, `LAND`, `WOOD` and `CAUSEWAY` in `game/`). If the game's gets a variable that ours has, too, ours no longer compiles, although no name is missing. The tool looks for that as well.
 2. **Mend** in `scenario_box/game/`. Nothing outside that folder calls the game, apart from `send/steam_line.gd` and `main.gd`.
 3. **Run the try in the real game,** in a separate copy. The most important steps first: start a battle on empty ground, play one mission to its end, leave it, and see that the saved war is as before.
 4. **Add the mark** from the report of that run to `TRIED`, with the version of the game.

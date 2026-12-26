@@ -40,7 +40,7 @@ New person makes somebody who can speak. To put them on the field alone, press P
 ## Choosing a map
 <!-- here: picker -->
 
-Choose size, season and how many towns there are, then press Roll a map until you like one. The maps you have seen stay in the row at the bottom, so you can go back to one. If you know the code of a map from the game, type it on the left.
+Choose size, season and how many towns there are, then press Roll a map until you like one. Realistic autumn, in newer versions of Defilade, comes with lakes and mountains. The maps you have seen stay in the row at the bottom, so you can go back to one. If you know the code of a map from the game, type it on the left.
 
 What to look for:
 

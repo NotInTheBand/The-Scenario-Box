@@ -24,6 +24,7 @@ const SETTINGS := [
 	["industry", "industrial", "Industrial towns", [], 0],
 	["towns", "towns", "Towns", [], 3],
 	["rivers", "rivers", "Rivers", [], 1],
+	["lakes", "lakes", "Lakes", ["None", "One", "Two"], 1],
 	["hills", "high", "Hills", ["None", "Some", "Many"], 1],
 	["woods", "woods", "Woods", ["Few", "Some", "Many"], 1],
 	["starts", "starts", "Starting places", ["Facing each other", "In opposite corners", "Either"], 0],
@@ -31,6 +32,7 @@ const SETTINGS := [
 	["time", "time", "Time of day", ["Day", "Dusk"], 0],
 ]
 const MOST_SEED := 60466175
+const AUTUMN_V2 := 3                    # a fourth season for us, in Defilade 0.1.275 and later. For the game it's a kind of autumn
 
 var field                       # field.gd
 var maker                       # country.gd
@@ -172,7 +174,7 @@ func rows(chosen: Dictionary) -> Array:
 	var out := []
 	var now = _settings(chosen)
 	for r in SETTINGS:
-		if not r[1] in now:
+		if not _has(now, r):
 			continue
 		var choices := []
 		if r[3].is_empty():
@@ -181,8 +183,10 @@ func rows(chosen: Dictionary) -> Array:
 		else:
 			for i in r[3].size():
 				choices.append({"value": i, "text": r[3][i]})
+		if r[0] == "season" and _offers_autumn_v2():
+			choices.append({"value": AUTUMN_V2, "text": "Realistic autumn"})
 		if choices.size() > 1:
-			out.append({"name": r[0], "text": r[2], "choices": choices, "usual": r[4]})
+			out.append({"name": r[0], "text": "Mountains" if r[0] == "hills" and maker.is_autumn_v2(now) else r[2], "choices": choices, "usual": r[4]})
 	return out
 
 
@@ -194,12 +198,26 @@ func _most(settings, field: String) -> int:
 	return s.get(field)
 
 
+## Only one kind of map has lakes by itself, although all of them have the number.
+func _has(settings, row: Array) -> bool:
+	return row[1] in settings and (row[0] != "lakes" or maker.is_autumn_v2(settings))
+
+
+func _offers_autumn_v2() -> bool:
+	var gen: GDScript = theirs("world/map_gen.gd")
+	return gen.get_script_method_list().any(func(m: Dictionary) -> bool: return m.name == "autumn_v2_offered") and gen.autumn_v2_offered() == true
+
+
 func _settings(chosen: Dictionary):
 	var s = theirs("world/map_gen.gd").Settings.new()
 	for r in SETTINGS:
 		if r[1] in s:
 			var v = chosen.get(r[0], r[4])
 			s.set(r[1], int(v) if v is int or v is float else r[4])
+	if chosen.get("season") == AUTUMN_V2:
+		s.biome = 1
+		if _offers_autumn_v2():
+			s.autumn_v2 = true
 	var dice = chosen.get("dice", 0)
 	s.seed = clampi(int(dice), 1, MOST_SEED) if (dice is int or dice is float) and dice > 0 else randi_range(1, MOST_SEED)
 	s.fit()
@@ -209,8 +227,10 @@ func _settings(chosen: Dictionary):
 func _chosen(settings) -> Dictionary:
 	var out := {"dice": settings.seed}
 	for r in SETTINGS:
-		if r[1] in settings:
+		if _has(settings, r):
 			out[r[0]] = settings.get(r[1])
+	if maker.is_autumn_v2(settings):
+		out["season"] = AUTUMN_V2
 	return out
 
 
@@ -263,6 +283,9 @@ func _can_draw(settings) -> bool:
 
 func _survey_of(settings, country: Dictionary) -> Dictionary:
 	var gen: GDScript = theirs("world/map_gen.gd")
+	var code: String = settings.code()
+	if maker.is_autumn_v2(settings):
+		settings = settings.duplicate()         # `draw` changes them
 	var front = gen.front_for(settings)
 	maker.problems = []
 	if not country.is_empty():
@@ -273,7 +296,7 @@ func _survey_of(settings, country: Dictionary) -> Dictionary:
 	var out: Dictionary = maker.survey(front, settings)
 	if not country.is_empty():
 		out.problems = _left_out + out.problems
-	out["code"] = settings.code()
+	out["code"] = code
 	out["game"] = version()
 	return out
 
@@ -408,6 +431,8 @@ func _look() -> void:
 	# The load goes on at its usual pace, which the game sets in both places. `end` gives each its own again.
 	theirs("core/load_slices.gd").slice_us = _was[0]
 	theirs("modes/campaign_build.gd").slice_us = _was[0]
+	if maker.is_autumn_v2(gen.active):
+		gen.active = gen.active.duplicate()     # the game keeps the settings of a code for the next time
 	maker.draw(stage.front, gen.active, country)
 	if _fords != null and not _fords.wait_for(field.game().get("arena"), maker.fords, maker.lakes, maker.banks):
 		log_line.emit(_fords.why)

@@ -52,11 +52,12 @@ const BLOCK := 4                # cells
 const MOST_REEDS := 2500.0
 const OPEN := 0.8               # so much has to belong to a ford before vehicles may drive there
 
-var fords := []                 # as format/fords.gd finds them
-var lakes := []                 # [{line, half, marsh}]
-var banks := []                 # [{line, look}]: rivers and lakes whose banks were chosen
+# Names of ours begin with `our_`, because the game gives its water new ones and nothing compiles if two are the same.
+var our_fords := []             # as format/fords.gd finds them
+var our_lakes := []             # [{line, half, marsh}]
+var our_banks := []             # [{line, look}]: rivers and lakes whose banks were chosen
 var _look := ""                 # of the water whose banks are being made
-var shape                       # format/fords.gd
+var our_shape                   # format/fords.gd
 var _bog := PackedByteArray()   # 1 in a marsh and on its banks
 var _way := PackedByteArray()   # 1 where vehicles go through
 
@@ -67,13 +68,13 @@ func _rasterise() -> void:
 	_way.fill(0)
 	_bog.resize(_sd.size())
 	_bog.fill(0)
-	for ford in fords:
+	for ford in our_fords:
 		if ford.has("marsh"):
 			_soak(ford)
 			continue
 		for j in range(_cz(ford.box.position.y), _cz(ford.box.end.y) + 1):
 			for i in range(_cx(ford.box.position.x), _cx(ford.box.end.x) + 1):
-				var part: float = shape.share(ford, _cell_world(i, j))
+				var part: float = our_shape.share(ford, _cell_world(i, j))
 				if part <= 0.0:
 					continue
 				var k := j * _n + i
@@ -92,7 +93,7 @@ func _soak(marsh: Dictionary) -> void:
 	while j <= _cz(marsh.box.end.y):
 		var i := _cx(marsh.box.position.x)
 		while i <= _cx(marsh.box.end.x):
-			if shape.share(marsh, _cell_world(i + BLOCK / 2, j + BLOCK / 2)) > 0.0:
+			if our_shape.share(marsh, _cell_world(i + BLOCK / 2, j + BLOCK / 2)) > 0.0:
 				for b in range(j, mini(j + BLOCK, _n)):
 					for k in range(b * _n + i, b * _n + mini(i + BLOCK, _n)):
 						_bog[k] = 1
@@ -108,10 +109,10 @@ func ground_y(p: Vector2) -> float:
 	var y := super(p)
 	if not _bog.is_empty() and _bog[_cz(p.y) * _n + _cx(p.x)] == 1:
 		return SHORE_Y - depth_at(p) + (LIP_Y - SHORE_Y) * clampf((edge_at(p) - 0.3) / (HOLE_PAD - 0.6), 0.0, 1.0)
-	for ford in fords:
+	for ford in our_fords:
 		if ford.has("marsh"):
 			continue
-		var part: float = shape.share(ford, p)
+		var part: float = our_shape.share(ford, p)
 		if part > 0.0:
 			var up := clampf((edge_at(p) - 0.3) / (HOLE_PAD - 0.6), 0.0, 1.0)
 			y = lerpf(y, SHORE_Y - depth_at(p) + (LIP_Y - SHORE_Y) * up, part)
@@ -119,7 +120,7 @@ func ground_y(p: Vector2) -> float:
 
 
 func belongs(ford: Dictionary, p: Vector2) -> bool:
-	return shape.share(ford, p) > 0.0
+	return our_shape.share(ford, p) > 0.0
 
 
 func _mesh_blocks() -> void:
@@ -131,8 +132,8 @@ func _mesh_blocks() -> void:
 
 
 func _bridge_near(p: Vector2, crossings: Array, pad: float) -> bool:
-	for ford in fords:
-		if not ford.has("marsh") and shape.share(ford, p) > 0.0:
+	for ford in our_fords:
+		if not ford.has("marsh") and our_shape.share(ford, p) > 0.0:
 			return true
 	return super(p, crossings, pad)
 
@@ -140,7 +141,7 @@ func _bridge_near(p: Vector2, crossings: Array, pad: float) -> bool:
 ## What grows and lies along the water. A lake is only a few points long, so its shore is walked instead of its line.
 func _belt_along(r: River, crossings: Array, arena, bins: Dictionary) -> void:
 	_look = _look_of(r.pts)
-	for lake in lakes:
+	for lake in our_lakes:
 		if r.pts.size() > 1 and r.pts[0].distance_to(lake.line[0]) < 4.0 and absf(r.hw[0] - lake.half) < 0.1:
 			_shore(lake, crossings, arena, bins)
 			return
@@ -151,7 +152,7 @@ func _belt_along(r: River, crossings: Array, arena, bins: Dictionary) -> void:
 func _look_of(points: PackedVector2Array) -> String:
 	var best := 20.0
 	var out := ""
-	for one in banks:
+	for one in our_banks:
 		var sum := 0.0
 		for i in 9:
 			var p := points[(points.size() - 1) * i / 8]
@@ -301,16 +302,18 @@ func _look(node: Node) -> void:
 	if node != _arena.get("water") or node.get_script() == _script:
 		return
 	var ours = _script.new()
-	ours.fords = _fords
-	ours.lakes = _lakes
-	ours.banks = _banks
-	ours.shape = shape
+	ours.our_fords = _fords
+	ours.our_lakes = _lakes
+	ours.our_banks = _banks
+	ours.our_shape = shape
 	ours.open_edge = node.open_edge
+	if "lakes" in node:
+		ours.lakes = node.lakes                 # those that the map has by itself
 	node.name = "WaterBefore"
 	ours.name = "Water"
 	var arena = _arena
 	let_go()
-	var down := ride(ours, ours.fords)
+	var down := ride(ours, ours.our_fords)
 	if down != null:
 		ours.add_child(down)
 	arena.water = ours

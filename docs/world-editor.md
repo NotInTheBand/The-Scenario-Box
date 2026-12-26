@@ -4,7 +4,7 @@ A program of its own for Windows, Mac and Linux with the same editor as in the g
 
 The code is in [`world_editor/`](../world_editor/), a small Godot project. The mod's own folder `scenario_box/` goes into the program as it is, and its scripts are compiled from text like in the game. So whatever is built into the editor is in both, and nothing of the editor may be written twice. The program only has what the game would have done.
 
-**Tried in December 2026:** all of it on Linux, starting it on Windows through Wine, and the land that it makes with the game's own map maker outside the game. Never on a real Mac, and none of its missions in the real game.
+**Tried in December 2026:** all of it on Linux, starting it and its own check on Windows 11, and the land that it makes with the game's own map maker outside the game. Never on a real Mac, and none of its missions in the real game.
 
 ## What a maker meets
 

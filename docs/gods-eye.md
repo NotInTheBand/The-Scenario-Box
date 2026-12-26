@@ -16,7 +16,7 @@ The host presses a key and goes from leading their team to changing the running 
 | File | |
 | --- | --- |
 | `gods_eye/mode.gd` | In and out, `act`, taking back, the picture for the screen |
-| `gods_eye/actions.gd` | The list of actions, their shape, and which right each needs |
+| `gods_eye/actions.gd` | The list of actions, their shape, and which right each needs. A trigger needs the rights of its steps, too, or shells would come through one where only triggers are allowed. Taking back brings one back without that |
 | `gods_eye/units.gd` | Placing, moving, healing, removing |
 | `gods_eye/control.gd` | Orders, queues, who leads whom, the host's own team meanwhile |
 | `gods_eye/live_story.gd` | Triggers, steps and messages in the running story |

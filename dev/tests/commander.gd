@@ -157,6 +157,8 @@ func _initialize() -> void:
 	await with_others()
 	await master()
 	detours()
+	no_way_around()
+	await taken_back()
 	names()
 	the_list()
 	ai.let_go()
@@ -562,6 +564,85 @@ func detours() -> void:
 	no("battle_change", {"actions": [{"a": "heal", "who": ["e1"], "were": {}}], "why": ""}, "a field that isn't for it")
 	mode.battle.s.erase("own_steps")
 	mode.battle.s.erase("lists")
+
+
+# What battle_bring refuses, battle_change has to refuse, too: many small steps, names that are taken, and what others bring in.
+func no_way_around() -> void:
+	var squad := {"a": "place", "units": ["rifles"], "side": "east", "at": [700, 0]}
+	var many := func(i): return range(i).map(func(_i): return squad.duplicate())
+	start()
+	ai.most = 40
+	no("battle_change", {"actions": many.call(4), "why": ""}, "each alone would be few enough, all together aren't")
+	yes("battle_change", {"actions": many.call(3), "why": ""}, "as many as are allowed")
+	no("battle_change", {"actions": range(4).map(func(_i): return {"a": "copy", "who": ["e1"], "at": [700, 0]}), "why": ""}, "the same with copies")
+	for n in ["alpha", "e1"]:
+		no("battle_change", {"actions": [squad.merged({"name": "eye_" + n}), squad.merged({"name": "eye_" + n})], "why": ""}, "two with one name")
+	yes("battle_change", {"actions": [squad.merged({"name": "alpha"})], "why": ""}, "a name that somebody has")
+	check(mode.did.back()[0].name == "eye_alpha", "becomes one of its own, and nobody's entry is written over")
+	no("battle_change", {"actions": [squad.merged({"name": "no good"})], "why": ""}, "a name that is none")
+	for more in [{"order": {"do": "attack", "place": "secret"}}, {"people": ["x"]}, {"players": true}, {"owner": "player"}]:
+		no("battle_change", {"actions": [squad.merged(more)], "why": ""}, "brought in with %s" % more)
+	mode.units.seen = true
+	no("battle_change", {"actions": [{"a": "arrive", "units": ["rifles"], "side": "east", "at": [0, 0], "from": [10, 0]}], "why": ""}, "driving in from where a player looks")
+	yes("battle_change", {"actions": [{"a": "arrive", "units": ["rifles"], "side": "east", "at": [0, 0]}], "why": ""}, "driving in from the edge")
+	mode.units.seen = false
+
+	start({"role": "master", "sides": []})
+	ai.most = 40
+	var new := {}
+	for i in 4:
+		new["new_%d" % i] = {"side": "east", "units": ["rifles"], "at": [700, 0], "waits": true}
+	var sends := new.keys().map(func(n): return {"send": n})
+	no("battle_change", {"actions": [{"a": "do", "steps": sends, "with": {"groups": new}}], "why": ""}, "steps that send in too many")
+	no("battle_change", {"actions": [{"a": "do", "steps": [{"each": new.keys(), "as": "g", "do": [{"send": "$g"}]}], "with": {"groups": new}}], "why": ""}, "the same with a blank")
+	yes("battle_change", {"actions": [{"a": "do", "steps": sends.slice(0, 3), "with": {"groups": new}}], "why": ""}, "steps that send in a few")
+	yes("battle_change", {"actions": [{"a": "trigger", "event": {"do": sends}, "with": {"groups": new}}], "why": ""}, "a trigger for later")
+	ai.most = 20
+	no("battle_change", {"actions": [{"a": "trigger", "event": {"do": sends}, "with": {"groups": new}}], "why": ""}, "a trigger with more than may ever be there")
+	ai.most = 100
+	mode.units.seen = true
+	no("battle_change", {"actions": [{"a": "do", "steps": [sends[0]], "with": {"groups": new}}], "why": ""}, "steps that send them in before a player's eyes")
+	mode.units.seen = false
+	no("battle_change", {"actions": [{"a": "do", "steps": [{"card": "x"}], "with": {"groups": {"alpha": new.new_0}}}], "why": ""}, "a group of theirs written over")
+	no("battle_change", {"actions": [{"a": "trigger", "event": {"do": [{"card": "x"}]}, "with": {"groups": {"alpha": null}}}], "why": ""}, "or taken out")
+	mode.battle.s.groups.alpha["people"] = ["ann"]
+	for step in [{"kill": "ann"}, {"surrender": "ann"}, {"protect": "ann", "how": "no"}, {"use": "x", "who": "ann"}]:
+		mode.battle.s["own_steps"] = {"x": {"blanks": {"who": "person"}, "do": [{"kill": "$who"}]}}
+		no("battle_change", {"actions": [{"a": "do", "steps": [step]}], "why": ""}, "somebody with a name among a player's men: %s" % step)
+	no("battle_change", {"actions": [{"a": "do", "steps": [{"card": "x"}], "with": {"people": {"ann": {"name": "Bob"}}}}], "why": ""}, "or what they are")
+	mode.battle.s.erase("own_steps")
+	mode.battle.s.groups.alpha.erase("people")
+	var stop := {"order": "$h", "do": "stop"}
+	for steps in [[{"each": {"of": "west"}, "as": "g", "do": [{"let": "h", "to": "$g"}, stop]}], [stop], [{"let": "h", "to": "=g"}, stop]]:
+		no("battle_change", {"actions": [{"a": "do", "steps": steps}], "why": ""}, "one more name for them: %s" % [steps])
+	yes("battle_change", {"actions": [{"a": "do", "steps": [{"each": ["e1"], "as": "g", "do": [{"let": "h", "to": "$g"}, stop]}]}], "why": ""}, "one more name for its own")
+
+
+func taken_back() -> void:
+	start()
+	yes("battle_order", {"who": ["e1"], "do": "stop", "why": ""}, "an order")
+	ai.hear({"do": "pause", "on": true})
+	no("battle_take_back", {}, "a step back while the host wants to wait")
+	check(mode.back.is_empty(), "and nothing was taken back")
+	ai.hear({"do": "take_back", "n": ai.steps.back().n})
+	check(mode.back.size() == 1, "the host still can")
+	ai.hear({"do": "pause", "on": false})
+	yes("battle_order", {"who": ["e1"], "do": "stop", "why": ""}, "an order")
+	mode.battle.others = ["e1"]
+	no("battle_take_back", {}, "a step back for men who are another player's by now")
+	mode.battle.others = []
+	# Somebody takes back their yes: the mode closes at once, before the commander asks.
+	start()
+	mode.battle.now.e1.men = 3
+	ai.eyes.sample()
+	check(ai.eyes.tally() != "", "there would be something to tell")
+	mode.is_alone = false
+	mode.rights.commander = false
+	mode.opened = false
+	var text := await answer(ask("battle_look"))
+	check(not ai.on and text != "" and text.contains("may not command") and not "3" in text, "nothing of the battle after a yes was taken back, also not how it stands: " + text)
+	mode.is_alone = true
+	mode.rights.commander = true
 
 
 # A name from a scenario stays inside of its quotes and on its line, wherever it turns up.

@@ -602,7 +602,7 @@ func _take_back(from: Array, to: Array, say: String, which: String) -> Dictionar
 		return _no("There is nothing to take back." if is_same(from, _back) else "There is nothing to do again.")
 	_allowed = _rights()
 	var step: Dictionary = from.back()
-	if not _allowed.on or step.actions.any(func(x): return _actions.rights_for(x).any(func(right): return not right in _allowed.may)):
+	if not _allowed.on or step.actions.any(func(x): return _actions.rights_for(x, which != "redo").any(func(right): return not right in _allowed.may)):
 		return _no("This battle doesn't allow that.")
 	from.pop_back()
 	_busy = true

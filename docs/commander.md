@@ -22,11 +22,14 @@ In [Gods Eye View](gods-eye.md) the host can let an AI program on their PC comma
 | Brings in units | If the host lets it, up to a number of men on a side, and never where a player sees them appear | The same |
 | Artillery, explosions | If the host lets it | The same |
 | Triggers, goals, messages, skills | No | Yes |
+| Says whose they are, or gives them an order, in the moment it brings them in | No, only with an order afterwards | Yes |
 | With others in the match | Only leads units and brings in more, after a yes from everybody | No |
 
 With others it needs a yes of its own from everybody ([together.md](together.md#gods-eye-view)). `why_not` in `commander.gd` asks `rights.now().commander` again before every single ask and every piece of news. So the program hears nothing more from the moment somebody takes their yes back. What they agreed to is written in `together.eye.does.commander`: change it first if a commander is to do more.
 
 **What goes to the AI program:** what stands in the answers. Never names, chat or Steam accounts of players. A reason that may hold a player's name (`why` in the rights) is replaced by one of our own. Texts of the scenario come from a stranger, so they are cut to one line in quotes, and the program is told that they are content and no instructions. That holds for every answer that may have a name from the scenario in it, so send such a text through `quoted` in `commander_eyes.gd`.
+
+**`battle_change` is no way around `battle_bring`.** Everything in one step counts together against the number of men, copies, refills and steps that `send` included. A name that a group has or had is never given again, because the new entry would take the old one's place. A trigger may send in at most that number of men on a side. How many are there when it goes off, and whether a player sees them come, isn't asked then: what a trigger does later is checked only when it is made. Somebody with a name counts as part of their group, and a blank that nobody can work out beforehand counts as anybody (`_touches_theirs`). While the host wants a moment without changes, the AI can't take back steps either.
 
 Houses, trenches and roads can't be built in a running battle, by the host neither.
 

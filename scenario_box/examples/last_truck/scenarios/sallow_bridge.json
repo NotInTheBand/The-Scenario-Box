@@ -285,9 +285,14 @@
       ]
     },
     "sappers_lost": {
-      "when": { "all": [{ "started": "fetch_sima" }, { "gone": "sappers" }, { "not": { "value": "engineers" } }] },
+      "when": { "all": [{ "started": "fetch_sima" }, { "gone": "sappers" }, { "not": { "done": "bring_sima" } }, { "not": { "value": "engineers" } }] },
       "stays_true": "0:03",
       "do": [{ "fail": "fetch_sima" }, { "fail": "bring_sima" }, { "talk": "lost_them" }, { "set": "bank", "to": true }]
+    },
+    "sappers_fall_later": {
+      "when": { "all": [{ "value": "engineers" }, { "gone": "sappers" }] },
+      "do": [{ "set": "engineers", "to": false }],
+      "note": "They came back over the bridge and fell on the bank, so no later mission may have them"
     },
     "nobody_comes": {
       "when": { "all": [{ "started": "fetch_sima" }, { "not": { "value": "bank" } }] },
@@ -327,7 +332,11 @@
         {
           "if": { "value": "bridge_blown" },
           "then": [{ "end": "bridge_down" }],
-          "else": [{ "if": { "value": "engineers" }, "then": [{ "end": "six_more" }], "else": [{ "end": "open_bridge" }] }]
+          "else": [
+            { "if": { "value": "engineers" }, "then": [{ "end": "six_more" }] },
+            { "if": { "done": "bring_sima" }, "then": [{ "end": "open_bridge", "why": "@sallow_bridge.end.fell_later" }] },
+            { "end": "open_bridge" }
+          ]
         }
       ]
     },

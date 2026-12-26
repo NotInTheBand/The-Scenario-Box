@@ -31,6 +31,6 @@ You can add things to the map of a scenario when your person asks for them. They
 - Hills are the other exception: the map has none of its own, so `"hills": { "ridge": { "kind": "hill", "points": [[-200, 100], [-60, 140]], "width": 140, "height": 12 } }` in `country` adds one and replaces nothing. One point makes a round hill. Men and vehicles go over it anywhere, and it hides what is behind it. A `hollow` cuts into hills, for a valley or a pass; it can't go below the plain. Hills come down by themselves beside houses, water, bridges and trenches, so leave them 60 m or more of room. Roads lead over them by themselves. Eight metres of height need a width of about 60 m.
 - The checker finds what stands in each other's way. It can't know the houses and roads that the map has by itself, so say that your person has to look at the spots in the editor or the game.
 - `box.gd -- map <pack folder>` tells in words what is on the map.
-- This part is new, and nobody has tried it in the game.
+- This part is new. Hills, lakes, marshes, fords, roads and woods were seen in the game (December 2026), much of the rest wasn't, so your person has to look at it there.
 
 <!-- things -->

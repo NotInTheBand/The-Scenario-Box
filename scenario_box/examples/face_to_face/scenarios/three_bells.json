@@ -375,7 +375,7 @@
       "do": [{ "card": "@bells.west.90", "sub": "@bells.of", "to": "everyone" }]
     },
     "west_120": {
-      "when": { "value": "west_points", "at_least": 120 },
+      "when": { "all": [{ "value": "west_points", "at_least": 120 }, { "is": "=west_points > east_points" }] },
       "do": [{ "finish": "west_points" }, { "end": "won", "side": "west", "why": "@bells.won" }]
     },
     "west_has_all": {
@@ -416,7 +416,7 @@
       "do": [{ "card": "@bells.east.90", "sub": "@bells.of", "to": "everyone" }]
     },
     "east_120": {
-      "when": { "value": "east_points", "at_least": 120 },
+      "when": { "all": [{ "value": "east_points", "at_least": 120 }, { "is": "=east_points > west_points" }] },
       "do": [{ "finish": "east_points" }, { "end": "won", "side": "east", "why": "@bells.won" }]
     },
     "east_has_all": {

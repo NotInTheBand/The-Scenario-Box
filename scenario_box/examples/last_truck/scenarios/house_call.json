@@ -211,7 +211,7 @@
       "do": [{ "talk": "still_here_later" }]
     },
     "village_clear": {
-      "when": { "all": [{ "half": "village_guard" }, { "men": "village_guard", "at_most": 4 }] },
+      "when": { "all": [{ "half": "village_guard" }, { "men": "village_guard", "at_most": 4 }, { "not": { "value": "open_road" } }] },
       "stays_true": "0:05",
       "do": [
         { "set": "open_road", "to": true },

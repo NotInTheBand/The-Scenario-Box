@@ -494,7 +494,7 @@
       ]
     },
     "sunrise": {
-      "when": { "all": [{ "after": "17:00" }, { "not": { "value": "blown" } }] },
+      "when": { "all": [{ "after": "17:00" }, { "value": "charges", "at_most": 2 }] },
       "do": [{ "end": "lost", "why": "@three.lost.sun" }]
     }
   },

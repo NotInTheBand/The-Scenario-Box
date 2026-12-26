@@ -1,0 +1,11 @@
+{
+  "scenario": "find_the_commander",
+  "minutes": 20,
+  "note": "He puts his hands up instead of fighting on",
+  "then": [
+    { "at": "2:00", "kill": "guards" },
+    { "at": "3:00", "put": "squad", "place": "camp" },
+    { "at": "3:10", "capture": "varga" }
+  ],
+  "expect": { "ending": "won", "done": ["stop_varga"] }
+}

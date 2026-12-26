@@ -1,0 +1,13 @@
+{
+  "scenario": "nine_loads",
+  "seed": 1,
+  "minutes": 20,
+  "travel": "1:00",
+  "note": "The attackers of the north depot are shot just after it fell. Whoever holds it then finds no crates, but it wasn't emptied by us",
+  "then": [
+    { "at": "1:00", "kill": "fenn_scouts" },
+    { "at": "1:00", "kill": "fenn_snipers" },
+    { "at": "2:44", "kill": "north_attack" }
+  ],
+  "expect": { "ending": "lost", "ran": ["north_falls"] }
+}

@@ -54,6 +54,10 @@ func _initialize() -> void:
 	var reader = load(HOME + "format/reader.gd").new()
 	reader.words_list = words
 	check(reader.open(PACK), "the pack can be read")
+	# The checker reads the sums. Without it, a condition with a sum means something else than in the game.
+	var checker = load(HOME + "format/checker.gd").new()
+	checker.setup(reader, func(path): return load(HOME + path))
+	checker.check()
 	for way in WAYS:
 		var before := bad
 		_play(reader, words, WAYS[way])

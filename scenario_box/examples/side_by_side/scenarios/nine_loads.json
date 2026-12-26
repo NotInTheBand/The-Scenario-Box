@@ -533,11 +533,11 @@
       "when": { "holds": "north", "side": "east" },
       "stays_true": "0:20",
       "do": [
+        { "event": "north_is_empty", "on": false },
         {
           "if": { "value": "left_north", "at_least": 1 },
           "then": [{ "set": "left_north", "to": 0 }, { "talk": "north_lost" }]
         },
-        { "event": "north_is_empty", "on": false },
         { "order": "north_attack", "do": "attack", "place": "middle" }
       ]
     },
@@ -545,11 +545,11 @@
       "when": { "holds": "south", "side": "east" },
       "stays_true": "0:20",
       "do": [
+        { "event": "south_is_empty", "on": false },
         {
           "if": { "value": "left_south", "at_least": 1 },
           "then": [{ "set": "left_south", "to": 0 }, { "talk": "south_lost" }]
         },
-        { "event": "south_is_empty", "on": false },
         { "order": "south_attack", "do": "attack", "place": "middle" }
       ]
     },
@@ -557,11 +557,11 @@
       "when": { "holds": "middle", "side": "east" },
       "stays_true": "0:20",
       "do": [
+        { "event": "middle_is_empty", "on": false },
         {
           "if": { "value": "left_middle", "at_least": 1 },
           "then": [{ "set": "left_middle", "to": 0 }, { "talk": "middle_lost" }]
         },
-        { "event": "middle_is_empty", "on": false },
         { "order": "middle_attack", "do": "attack", "place": "bridge" },
         { "order": "middle_armour", "do": "attack", "place": "bridge" }
       ]

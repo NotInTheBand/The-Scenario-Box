@@ -268,7 +268,7 @@
       ]
     },
     "trucks_follow": {
-      "when": { "all": [{ "value": "short_way" }, { "enters": "fork", "who": "lantern" }] },
+      "when": { "all": [{ "value": "short_way" }, { "enters": "fork", "who": "lantern" }, { "not": { "value": "last_leg" } }] },
       "stays_true": "0:20",
       "do": [
         {

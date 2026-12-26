@@ -1,0 +1,15 @@
+{
+  "scenario": "hold_your_fire",
+  "seed": 1,
+  "minutes": 30,
+  "travel": "0:40",
+  "remember": { "bridge_blown": false, "voice": "taken" },
+  "note": "The last wave breaks early. Whoever withdraws then may not be sent back at the line during the roll call",
+  "then": [
+    { "at": "4:00", "kill": "first_wave" },
+    { "at": "4:30", "kill": "hauke_men" },
+    { "at": "7:00", "kill": "last_wave" }
+  ],
+  "answers": { "who_one": 1 },
+  "expect": { "ending": "by_name", "ran": ["last_attack", "it_is_over"] }
+}

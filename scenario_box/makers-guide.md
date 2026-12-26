@@ -2,7 +2,7 @@
 
 How to build missions with The Scenario Box, for people who have never built one. In the editor, F1 opens this guide at the chapter for what you are doing.
 
-The Scenario Box isn't released yet, and nothing here has been tried in the real game so far (December 2026). What this guide says about building was tried in the editor outside the game. What it says about battles is a plan and good advice, not experience.
+The Scenario Box isn't released yet, and only a little of it has been tried in the real game so far (December 2026). What this guide says about building was mostly tried in the editor outside the game. What it says about battles is a plan and good advice, not experience.
 
 ## Your first ten minutes
 <!-- here: start, guided -->
@@ -348,7 +348,9 @@ It can't play the mission and can't judge a fight. That stays with you.
 
 Ctrl+S saves. Your mission is then on the Scenarios page. A mission that can't be played yet can be saved, too.
 
-To share it, go to Mission with nothing chosen. At the end of the right side, Share it copies the path of its folder. Zip that folder and send it. Whoever gets it unpacks it into Defilade's mods folder, beside The Scenario Box. It holds only data, never a program.
+To share it, go to Mission with nothing chosen. At the end of the right side, press Share it, fill in your name and what is new, and press Make the file. Copy its path from there, and send that one .zip to friends or put it on Nexus Mods. Players press Add a scenario on the Scenarios page and choose it, or drop it onto the game's window. Nobody has to unpack anything. It holds only data, never a program.
+
+Take a higher version each time you share it again. Then players see that yours is newer, and what has changed.
 
 Everything you wrote into notes is in there, too, and others can read it.
 

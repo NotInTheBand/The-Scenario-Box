@@ -34,7 +34,7 @@ Sgt. Reyk, Cpl. Lind and Cpl. Sima stay dead if they die, and somebody else says
 | --- | --- | --- |
 | `side_by_side` | *Until Morning*, together, about 20 minutes. A village, a winter night, attacks from three sides, and one lorry that could take the villagers away | Waves that somebody can stop early, a vote that costs something, several endings |
 | | *On Three*, together, about 15 minutes. Three teams, three targets, and an alarm that starts with the first bang | Jobs that have to be done at the same moment, an optional goal |
-| | *Nine Loads*, together, about 14 minutes. Three villages, two trucks, and a bridge that won't stay | Driving back and forth, a score that decides the ending |
+| | *Nine Loads*, together, about 14 minutes. Three villages, three trucks, and a bridge that won't stay | Driving back and forth, a score that decides the ending |
 | `face_to_face` | *Three Bells*, against each other, about 15 minutes. Three villages give points to whoever holds them | A score for each side, new men for everybody, a draw |
 | | *The Fox*, one against up to three, about 14 minutes. The fox picks one of three ways out, and the hunters hear rumours | Sides that know different things, hints that may be wrong |
 | | *Three Lines*, attack against defence, up to 18 minutes. The clock starts anew with each line that falls | Times counted from another trigger, a step of your own used three times |

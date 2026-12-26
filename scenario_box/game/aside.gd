@@ -13,6 +13,8 @@ const AWAY := Vector2(0, 100000) # where a layer rests that the game goes on sho
 ## Effects over the picture of the battle. They aren't the game's screen and stay.
 const PICTURE := ["film", "bokeh", "turn_blur", "men_mask", "net_outline", "snowfall"]
 const LOADER := "DefiladeSE_ModMenu"
+## What hears a key without hanging below the game's own node. F8 moves the game's camera, which would no longer be put back as it was.
+const BESIDE := ["res://scripts/fx/tiltshift/tiltshift.gd"]
 const LISTENS := [["is_processing_input", "set_process_input"], ["is_processing_unhandled_input", "set_process_unhandled_input"],
 	["is_processing_unhandled_key_input", "set_process_unhandled_key_input"], ["is_processing_shortcut_input", "set_process_shortcut_input"]]
 
@@ -77,7 +79,8 @@ func begin_hands(field_) -> void:
 
 
 func _quiet(g: Node) -> void:
-	for n in _listeners(g):
+	var beside := g.get_tree().root.get_children().filter(func(n: Node) -> bool: return n.get_script() != null and n.get_script().resource_path in BESIDE)
+	for n in _listeners(g) + beside:
 		for x in LISTENS:
 			if n.call(x[0]):
 				_hold(n, n.get(x[1]), true, false)

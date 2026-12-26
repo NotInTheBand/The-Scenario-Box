@@ -71,7 +71,7 @@ func about_lobby() -> Dictionary:
 
 
 ## The page of the main menu on which a skirmish alone is started: {"second": it would run in a second program, "always_here": the game
-## never does that with this kind, "sides"}. Empty on every other page, and in a lobby.
+## never does that with this kind, as with infantry only before version 0.1.275, "sides"}. Empty on every other page, and in a lobby.
 func page() -> Dictionary:
 	var g = field.game()
 	var menu = g.get("tester_menu") if is_instance_valid(g) else null
@@ -85,7 +85,8 @@ func page() -> Dictionary:
 	var sides := 3 if menu.three_sides or int(menu.many_sides) > 0 else 2
 	if _seats_work and field.script("ui/seats_page.gd").on():
 		sides = int(field.script("ui/seats_page.gd").lay.x)
-	return {"second": bool(field.script("core/solo_split.gd").get("on")), "always_here": bool(menu.infantry), "sides": sides}
+	var second: GDScript = field.script("core/solo_split.gd")
+	return {"second": bool(second.get("on")), "always_here": bool(menu.infantry) and second.get("infantry_on") != true, "sides": sides}
 
 
 # --- The battle --------------------------------------------------------------------------------
@@ -140,7 +141,7 @@ static func lines(text: String) -> PackedStringArray:
 # --- One window --------------------------------------------------------------------------------
 
 ## The game runs a match with others in a second program beside the host's window, and in there nobody could press a key. With this, the next
-## match runs in the window itself, as the game's quick matches do. `false` puts back what was there.
+## match runs in the window itself. `false` puts back what was there.
 func one_window(yes: bool) -> void:
 	var script: GDScript = field.script("core/mp_split.gd")
 	if script == null or yes == (_was_split != null):

@@ -101,6 +101,7 @@ var mode_: Mode
 func _initialize() -> void:
 	alone()
 	before()
+	on_the_page()
 	asked()
 	on_the_way()
 	long_words()
@@ -204,6 +205,47 @@ func before() -> void:
 	var was := se.own.duplicate()
 	s.choose(true)
 	check(not s.look().can and se.own == was, "a game without a second program: nothing to choose, nothing changed")
+
+
+# What game/normal.gd makes of the page on which a skirmish alone is started. Game and page are made up.
+class Page extends CanvasLayer:
+	var _on_side := true
+	var _net_role := 0
+	var infantry := false
+	var three_sides := false
+	var many_sides := 0
+
+
+class Game extends Node:
+	var tester_menu
+
+
+class PageField extends RefCounted:
+	var made: Node
+	var split: GDScript
+	func game(): return made
+	func missing(needs: Dictionary, _values, _list) -> Array: return [] if needs.has("ui/tester_menu.gd") else ["gone"]
+	func script(_path: String) -> GDScript: return split
+
+
+func on_the_page() -> void:
+	var field := PageField.new()
+	var menu := Page.new()
+	field.made = Game.new()
+	field.made.tester_menu = menu
+	var page: RefCounted = load(HOME + "game/normal.gd").new()
+	page.field = field
+	# A version of the game with the switch on, one with it off, and an older one that never does it.
+	for x in [["static var infantry_on := true", false], ["static var infantry_on := false", true], ["", true]]:
+		field.split = GDScript.new()
+		field.split.source_code = "static var on := true\n%s\n" % x[0]
+		field.split.reload()
+		menu.infantry = false
+		check(page.page() == {"second": true, "always_here": false, "sides": 2}, "a skirmish can run in a second program (%s)" % x[0])
+		menu.infantry = true
+		check(page.page().always_here == x[1], "with infantry only: %s" % ("always in the window" if x[1] else "that one, too"))
+	field.made.free()
+	menu.free()
 
 
 class Settings extends RefCounted:

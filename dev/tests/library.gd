@@ -585,6 +585,15 @@ func test_record() -> void:
 	same([faster.best, faster.before, faster.new_best], [80.0, 100.0, true], "a faster one")
 
 
+# What the page gets to see: a mission that was only lost has no best time.
+func test_no_best_time_after_losing() -> void:
+	var pack := HOME.replace("scenario_box/", "") + "dev/tests/night_bridge"
+	for won in [false, true]:
+		library().remember("night_bridge", "bridge", "x", won, 100.0)
+		var all: Array = library().entries([{"folder": pack, "name": "Night Bridge"}], []).filter(func(e): return e.scenario == "bridge")
+		same([all[0].progress.times, all[0].progress.get("best")], [2 if won else 1, 100.0 if won else null], "after a %s" % ("victory" if won else "defeat"))
+
+
 func test_next_mission() -> void:
 	var lib := library()
 	var pack := HOME.replace("scenario_box/", "") + "dev/tests/night_bridge"

@@ -428,7 +428,9 @@ func _entry(place: Dictionary, n: String, s: Dictionary, reader, problems: Array
 	var p: Dictionary = _progress.get(id_of(place.folder) + "/" + n, {})
 	e["levels"] = reader.levels(s).keys()
 	if not p.is_empty():
-		e["progress"] = {"level": str(p.get("level", "")), "won": p.won, "times": int(p.times), "best": float(p.best), "last": float(p.last) if p.get("last") is float else 0.0, "endings": _endings(s, reader, p.endings)}
+		e["progress"] = {"level": str(p.get("level", "")), "won": p.won, "times": int(p.times), "last": float(p.last) if p.get("last") is float else 0.0, "endings": _endings(s, reader, p.endings)}
+		if p.won:                       # a time in which it was lost is no best time
+			e.progress["best"] = float(p.best)
 	var saved := saved_in(id_of(place.folder), n, reader)
 	if not saved.is_empty():
 		e["saved"] = saved

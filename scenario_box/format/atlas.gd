@@ -19,8 +19,8 @@ const MOST_RAMPS := 24
 var home := HOME
 var map_data: RefCounted
 
-var _code := RegEx.create_from_string("^[A-Z0-9][A-Z0-9-]{0,59}$")
-var _file := RegEx.create_from_string("^([A-Z0-9][A-Z0-9-]{0,59})(_[0-9a-f]{12})?\\.json$")
+var _code := RegEx.create_from_string("^[A-Z0-9][A-Z0-9-]{0,59}\\z")
+var _file := RegEx.create_from_string("^([A-Z0-9][A-Z0-9-]{0,59})(_[0-9a-f]{12})?\\.json\\z")
 
 
 func setup(the_map_data: RefCounted, folder := HOME) -> void:
@@ -152,7 +152,7 @@ static func sound(survey: Dictionary) -> Dictionary:
 		out[part] = from.slice(0, MOST[part]).filter(_is_sound.bind(part)) if from is Array else []
 	# The heights behind the lines on the map, as bytes in base64.
 	var relief: Variant = survey.get("relief")
-	if relief is String and relief.length() <= MOST_RELIEF and relief.length() % 4 == 0 and RegEx.create_from_string("^[A-Za-z0-9+/]*=?=?$").search(relief) != null:
+	if relief is String and relief.length() <= MOST_RELIEF and relief.length() % 4 == 0 and RegEx.create_from_string("^[A-Za-z0-9+/]*=?=?\\z").search(relief) != null:
 		out["relief"] = relief
 	return out
 

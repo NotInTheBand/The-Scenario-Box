@@ -154,6 +154,7 @@ func test_ours() -> void:
 		if file == "en.json":
 			continue
 		var theirs: Dictionary = l.read(HOME + "text/" + file)
+		check(not l.is_code(file.get_basename() + "\n"), "a line break is no part of a code")
 		check(l.is_code(file.get_basename()) and str(theirs.get("language.name", "")).length() in range(1, 31), "%s says which language it is" % file)
 		for key in theirs:
 			if english.has(key):

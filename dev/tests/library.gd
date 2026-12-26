@@ -278,8 +278,22 @@ func test_hostile_packs_are_quick() -> void:
 		"who gives up": {"people": {"p": {"name": "A", "soldier": true}}, "events": {"e": {"when": {"any": list.call(40000, func(_i): return {"dead": "p"})}, "do": list.call(30000, func(_i): return {"surrender": "p"})}}},
 		"names in steps": {"events": {"e": {"when": {"after": "0:10"}, "do": list.call(30000, func(i): return {"let": "a%d" % i, "to": 1}) + list.call(20000, func(_i): return {"if": {}, "then": []})}}},
 	}
+	scenarios.merge({
+		"groups and unknown words": {"lists": {"l": list.call(40, func(i): return "n%d" % i)}, "groups": named.call(200, func(_i): return {"side": "us", "units": ["truck"], "waits": true}),
+			"events": {"e": {"when": {"after": "0:10"}, "do": [{"each": {"list": "l"}, "as": "g", "do": [named.call(80000, func(_i): return "$g").merged({"send": "$g"})]}]}}},
+		"blanks of one own step": {"own_steps": {"u": {"blanks": named.call(20000, func(_i): return "text"), "do": [{"wait": "0:01"}]}}, "events": {"e": {"when": {"after": "0:10"}, "do": list.call(20000, func(_i): return {"use": "u"})}}},
+		"endings and moments": {"endings": named.call(1000, func(_i): return {"result": "won", "title": "x", "text": "x"}), "music": {"m": {"file": "x.ogg", "for": list.call(150000, func(_i): return "won")}}},
+		"people in one post": {"people": {"p": {"name": "A", "soldier": true}}, "posts": {"p": {"side": "us", "held_by": ["q"] + list.call(150000, func(_i): return "p")}}},
+		"places that name one text": {"values": named.call(100, func(_i): return {"type": "number", "start": 1}), "people": named.call(1000, func(_i): return {"name": "@much", "soldier": true}),
+			"talks": named.call(400, func(_i): return {"lines": list.call(100, func(_k): return {"who": "n1", "say": "@much"})})},
+	})
 	for what in scenarios:
 		var to := copied(PACKS[0], "pack")
+		if what == "places that name one text":
+			var languages: Array = list.call(40, func(i): return "l%s%s" % [char(97 + i / 26), char(97 + i % 26)])
+			put(to + "/pack.json", JSON.stringify(read(to + "/pack.json").merged({"languages": languages}, true)))
+			for l in languages:
+				put(to + "/text/%s.json" % l, JSON.stringify({"much": "".join(list.call(100, func(i): return "{n%d}" % i))}))
 		var s = read(to + "/scenarios/bridge.json")
 		s.merge(scenarios[what], true)
 		put(to + "/scenarios/bridge.json", JSON.stringify(s))
@@ -556,11 +570,15 @@ func test_saves() -> void:
 	DirAccess.make_dir_recursive_absolute(place)
 	put(place + "/g1.dsav", "x")
 	same(entry.call(), {"time": 12.5, "changed": false}, "the page knows of the save")
-	put(folder + "/text/en.json", FileAccess.get_file_as_string(folder + "/text/en.json").replace("a", "e"))
+	put(folder + "/text/en.json", FileAccess.get_file_as_string(folder + "/text/en.json").replace("The Bridge", "A Bridge"))
 	same(entry.call().changed, false, "other words are the same scenario")
 	var file := folder + "/scenarios/bridge.json"
 	put(file, FileAccess.get_file_as_string(file).replace("\"radius\": 45", "\"radius\": 46"))
 	same(entry.call().changed, true, "another place isn't")
+	var good := FileAccess.get_file_as_string(file)
+	put(file, JSON.stringify(read(file).merged({"talks": {"x": {"lines": ["x", 5]}}}, true)))
+	same(entry.call(), {"time": 12.5, "changed": true}, "nor is a new version full of mistakes")
+	put(file, good)
 	for bad_ in ["", "[]", "{\"start\": 3}", FileAccess.get_file_as_string(place + ".json").replace("bridge", "other"), FileAccess.get_file_as_string(place + ".json").replace("12.5", "\"x\"")]:
 		put(place + ".json", bad_)
 		same(entry.call(), {}, "a damaged note")

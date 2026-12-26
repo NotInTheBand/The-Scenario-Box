@@ -36,6 +36,7 @@ const SEND_DATA := 4 * 1024 * 1024
 const SEND_MEDIA := 32 * 1024 * 1024
 const SEND_EACH := {"json": 2 * 1024 * 1024, "ogg": 4 * 1024 * 1024, "png": 2 * 1024 * 1024}
 const MOST_COMPARED := 200000
+const MOST_FILLED := 500000           # values looked up in texts
 const ONLY_PICKED := "The player picks the difficulty before the battle, and it can't change afterwards."
 const HOW := ["radio", "near", "shout", "thought"]
 
@@ -76,6 +77,8 @@ var _it := false            # whether "$it" means something here
 var _hidden := RegEx.create_from_string("[\\x00-\\x09\\x0b-\\x1f\\x7f-\\x9f\\x{202a}-\\x{202e}\\x{2066}-\\x{2069}]")
 var _joined := {}           # lists of names put together from several parts, kept while one scenario is checked
 var _uses_of := {}          # own step -> {"used": names of own steps in it, "waits", "with": what it does with its blanks, "sends": blank -> whether it comes again -> such a step}
+var _good_texts := {}       # keys of texts in which nothing was wrong, with whether values are filled in there. Kept while one scenario is checked
+var _filled := 0            # how many values in texts were looked up
 var _quiet := false         # nothing is said, because it was said before
 var _seen := {}             # what events do: "send:column", "ended:won" ...
 
@@ -103,6 +106,7 @@ func check() -> bool:
 	_used = {}
 	_complained = {}
 	_compared = 0
+	_filled = 0
 	_sums = {}
 	r.sums = {}
 	_file = "pack.json"
@@ -303,6 +307,7 @@ func _scenario(n: String) -> void:
 	_noticing = {}
 	_group_people = {}
 	_joined = {}
+	_good_texts = {}
 	_uses_of = {}
 	_format(_s)
 	_unknown("", _s, TOP)
@@ -345,6 +350,7 @@ func _scenario(n: String) -> void:
 	_people = shared.duplicate()
 	_people.merge(_part("people"), true)
 	_joined = {}                    # what was kept so far didn't know the campaign
+	_good_texts = {}
 	for part in PARTS:
 		for e in _part(part):
 			if not r.is_name(e):
@@ -562,8 +568,15 @@ func _choice(at: String, n, choice: Dictionary) -> void:
 	elif words is Array and (words.size() != of.size() or not words.all(func(x): return x is String and of.has(x))):
 		_say("error", at + ".of", "The answers have to be the same words as in \"of\" of the value \"%s\"." % value)
 	if not _part("groups").values().any(func(g): return g is Dictionary and g.get("with") is Dictionary and g["with"].has(value)) \
-			and not JSON.stringify([_part("events"), _part("own_steps")]).contains(value):
+			and not _events_as_text().contains(value):
 		_say("warning", at, "No group and no event asks for \"%s\", so it makes no difference what is picked." % value)
+
+
+# Made once, because every choice looks into it.
+func _events_as_text() -> String:
+	if not _joined.has("as text"):
+		_joined["as text"] = JSON.stringify([_part("events"), _part("own_steps")])
+	return _joined["as text"]
 
 
 ## A group that is only there if something was picked. Says so where others count on it.
@@ -617,7 +630,7 @@ func _lists() -> void:
 		var list := _list(lists[n], at)
 		if lists[n] is Array and (list.is_empty() or list.size() > r.limit("groups_in_list", 40)):
 			_say("error", at, "This is a list of 1 to %d groups." % r.limit("groups_in_list", 40))
-		for i in list.size():
+		for i in mini(list.size(), r.limit("groups_in_list", 40)):          # more is a mistake already
 			if _known("%s[%d]" % [at, i], list[i], _part("groups"), "group") and list.find(list[i]) < i:
 				_say("error", "%s[%d]" % [at, i], "\"%s\" is in this list twice." % list[i])
 
@@ -802,7 +815,7 @@ func _posts() -> void:
 		var people := _list(p.get("held_by"), at + ".held_by")
 		if people.is_empty() or people.size() > r.limit("people_in_post", 6):
 			_say("error", at + ".held_by", "Between 1 and %d people can hold a post, one after the other." % r.limit("people_in_post", 6))
-		for i in people.size():
+		for i in mini(people.size(), r.limit("people_in_post", 6)):
 			var spot := "%s.held_by[%d]" % [at, i]
 			if not _known(spot, people[i], _people, "person"):
 				continue
@@ -1195,7 +1208,7 @@ func _music() -> void:
 		if e.has("once"):
 			_yes_no(at + ".once", e.once)
 		for moment in (e["for"] if e.get("for") is Array else [e["for"]]) if e.has("for") else []:
-			if not _known(at + ".for", moment, _both_of({"briefing": 1, "battle": 1, "won": 1, "lost": 1}, _part("endings")), "moment"):
+			if not _known(at + ".for", moment, _names_of(["briefing or battle", "won or lost", "endings"]), "moment"):
 				continue
 			if moments.has(moment):
 				_say("warning", at + ".for", "\"%s\" already plays then, so this isn't heard." % moments[moment])
@@ -1236,7 +1249,7 @@ func _briefing_if(at: String, asked) -> void:
 		_say("error", at, "This is a question about one value, like { \"value\": \"bridge_blown\" }.")
 		return
 	_unknown(at, asked, ["value", "equals", "at_least", "at_most"])
-	_known(at + ".value", asked.get("value"), _both_of(_part("values"), _remember), "value")
+	_known(at + ".value", asked.get("value"), _names_of(["values", "remember"]), "value")
 	for k in ["at_least", "at_most"]:
 		if asked.has(k) and not _is_number(asked[k]):
 			_say("error", "%s.%s" % [at, k], "\"%s\" is a number." % k)
@@ -1572,16 +1585,17 @@ func _steer(at: String, word: String, step: Dictionary) -> void:
 			elif step.each is Dictionary:
 				_unknown(at + ".each", step.each, ["of"])
 				_kind(at + ".each.of", "side", step.each.get("of"))
-				names = _part("groups").keys().filter(func(n): return _is(_entry(_part("groups"), n).get("side"), step.each.get("of")))
+				names = _of_side(step.each.get("of"))
 			else:
 				_kind(at + ".each", "groups", step.each)
-				names = step.each if step.each is Array else []
+				names = step.each.filter(func(n): return n is String and _part("groups").has(n)) if step.each is Array and step.each.size() <= r.limit("groups_in_list", 40) else []
 			var done := {}              # with each of them. Many steps may do the same
 			var sends := {}             # whether they come again -> such a step
 			for inside in _all_steps(step.get("do")):
 				for key in inside:
 					if inside[key] is String and name != "" and inside[key] == "$" + name:
-						done[key] = true
+						if w.steps.has(key):
+							done[key] = true
 						if inside.has("use"):
 							done["order"] = true
 							if inside.use is String:
@@ -1592,12 +1606,10 @@ func _steer(at: String, word: String, step: Dictionary) -> void:
 							sends[_may_be_again(inside)] = inside
 			for what in done:
 				for n in names:
-					if n is String:
-						_seen["%s:%s" % [what, n]] = at
+					_seen["%s:%s" % [what, n]] = at
 			for n in names if not sends.is_empty() else []:
 				for step_ in sends.values():
-					if n is String:
-						_sent(n, step_, at)
+					_sent(n, step_, at)
 			_inner(at + ".do", step.get("do", []), name, "group", true)
 		"let":
 			var name := _new_name(at + ".let", step["let"])
@@ -1614,6 +1626,15 @@ func _steer(at: String, word: String, step: Dictionary) -> void:
 			for x in _list(step.aside, at + ".aside"):
 				if not x is Dictionary:
 					_say("error", at + ".aside", "Every step is an entry with { }.")
+
+
+# The groups of this side.
+func _of_side(side) -> Array:
+	if not side is String or not _part("sides").has(side):
+		return []
+	if not _joined.has("of side:" + side):
+		_joined["of side:" + side] = _part("groups").keys().filter(func(n): return _is(_entry(_part("groups"), n).get("side"), side))
+	return _joined["of side:" + side]
 
 
 func _step(at: String, step) -> void:
@@ -1636,7 +1657,7 @@ func _step(at: String, step) -> void:
 		if not _known(at, value, _joined.own, "own step"):
 			return
 		var blanks = _entry(_own, value).get("blanks", {})
-		if not blanks is Dictionary:
+		if not blanks is Dictionary or blanks.size() > r.limit("blanks", 200):          # which is a mistake of its own
 			return
 		_unknown(at, step, ["use", "meanwhile"] + blanks.keys())
 		for b in blanks:
@@ -2161,7 +2182,7 @@ func _kind(at: String, kind: String, value) -> void:
 				if list[i] is String and not list[i].begins_with("$"):
 					_seen["order:" + list[i]] = at       # whoever is picked from the list may get an order
 		"group_or_side":
-			_known(at, value, _both_of(_part("groups"), _part("sides")), "group or side")
+			_known(at, value, _names_of(["groups", "sides"]), "group or side")
 		"places":
 			var list := _list(value, at)
 			if value is Array and (list.is_empty() or list.size() > r.limit("groups_in_list", 40)):
@@ -2185,9 +2206,9 @@ func _kind(at: String, kind: String, value) -> void:
 		"value":
 			_known(at, value, _all_values(), "value")
 		"ending":
-			_known(at, value, _both_of({"won": 1, "lost": 1}, _part("endings")), "ending")
+			_known(at, value, _names_of(["won or lost", "endings"]), "ending")
 		"music":
-			_known(at, value, _both_of({"none": 1}, _part("music")), "music")
+			_known(at, value, _names_of(["none", "music"]), "music")
 		"stage":
 			_known(at, value, _names_of(["stages"]), "stage")
 		"person":
@@ -2271,17 +2292,30 @@ func _near(value: String, among) -> String:      # a list, or a Dictionary for i
 
 
 func _text(at: String, value) -> void:
+	if r.stopped:
+		return
 	if not value is String or value == "":
 		_say("error", at, "Text is missing here.")
 	elif value.begins_with("@"):
 		var key: String = value.substr(1)
 		_used[key] = true
-		for lang in r.texts:
+		# Many places may name the same text, and there are up to 40 languages with up to 200 values in each. So a text in which nothing
+		# was wrong is looked at once. When no more remarks are kept, only a missing text still matters.
+		var looked := "%s %s" % [key, _fills_in(at)]
+		if _good_texts.has(looked):
+			return
+		var before := found.size()
+		var full: bool = before >= r.MOST_FOUND
+		for lang in r.texts if not full else [r.main_language()]:
+			if full and not r.texts.has(lang):
+				break
 			# A player whose language isn't finished yet reads the maker's own instead. So that stops nobody.
 			if not r.texts[lang].has(key) or _is(r.texts[lang][key], ""):
 				_say("error" if lang == r.main_language() else "warning", at, "The text %s is not in text/%s.json." % [value.left(60), lang], "" if r.texts[lang].has(key) else _near(key, r.texts[lang]))
 			else:
 				_filled_in(at, r.texts[lang][key])
+		if not full and found.size() == before:
+			_good_texts[looked] = true
 	else:
 		_used["text:" + value] = true
 		_letters(at, value)
@@ -2292,18 +2326,23 @@ var _in_braces := RegEx.create_from_string("\\{([a-z][a-z0-9_]*)(:time)?\\}")
 
 ## The values between { and } in a text.
 func _filled_in(at: String, text) -> void:
-	if not text is String or not text.contains("{"):
+	if not text is String or not text.contains("{") or found.size() >= r.MOST_FOUND or _filled > MOST_FILLED:
 		return
-	var part := at.get_slice(".", 0).get_slice("[", 0)
+	var fills := _fills_in(at)
 	for found in _in_braces.search_all(text.left(r.limit("text_letters", 600))):
 		var n: String = found.get_string(1)
 		var type = _entry(_all_values(), n).get("type")
-		if not part in ["events", "own_steps", "talks", "goals", "endings"]:
+		_filled += 1
+		if not fills:
 			_say("warning", at, "\"%s\" stays as it is here. Values are only filled in during the battle." % found.get_string())
 		elif not _all_values().has(n):
 			_say("warning", at, "There is no value called \"%s\", so \"%s\" stays as it is." % [n, found.get_string()], _near(n, _all_values().keys()))
 		elif type is String and type == "switch":
 			_say("warning", at, "\"%s\" is a switch, and that says nothing in a text. Use a number or a word." % n)
+
+
+func _fills_in(at: String) -> bool:
+	return at.get_slice(".", 0).get_slice("[", 0) in ["events", "own_steps", "talks", "goals", "endings"]
 
 
 ## Every text of the pack for whoever translates it: key -> what it says in the maker's language. After `check`.
@@ -2355,7 +2394,9 @@ func _person(n: String, among: Dictionary, at: String) -> void:
 			_say("warning", "%s.%s" % [at, key], "Only somebody with \"soldier\": true has this. Otherwise it does nothing.")
 	if _is(p.get("soldier"), true) and p.get("name") is String:
 		var names := [p.name]
-		if p.name.begins_with("@"):
+		if found.size() >= r.MOST_FOUND:
+			names = []                  # no more remarks are kept
+		elif p.name.begins_with("@"):
 			names = r.texts.values().map(func(t): return t.get(p.name.substr(1), ""))
 		for name_ in names:
 			if name_ is String and name_ != "" and _soldier_name.search(name_) == null:
@@ -2548,6 +2589,10 @@ func _names_of(parts: Array) -> Dictionary:
 					all.merge(_remember)
 				"difficulty":
 					all["difficulty"] = r.difficulty_value()
+				"briefing or battle", "won or lost":
+					all.merge(_as_set(part.split(" or ")))
+				"none":
+					all["none"] = true
 				"stages":
 					all.merge(_as_set(_s.stages.slice(0, r.limit("stages", 100)) if _s.get("stages") is Array else []))
 				_:

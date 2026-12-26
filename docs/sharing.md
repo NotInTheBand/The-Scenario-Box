@@ -74,7 +74,7 @@ A version is numbers with dots: 0.9 comes before 0.10, 1.0 is the same as 1.0.0,
 ## What a stranger's file can do
 
 - Only `.json`, `.ogg` and `.png` get in, besides `.txt`, `.md` and a licence. The same reader and checker look at it as at every other pack. Nothing goes through Godot's `load`.
-- Names and sizes are read before anything is unpacked. At most 2,000 files and 300 MB in a pack, 20 packs in one go. A file that unpacks to more than it said is damaged.
+- Names and sizes are read before anything is unpacked. At most 2,000 files and 300 MB in a pack, and 20 packs and 300 MB in one go. A file that unpacks to more than it said is damaged, and so is a .zip whose files share their bytes.
 - No links, no paths out of the folder, and no names that Windows treats in a special way.
 - Everything is unpacked into `adding/`, looked at there on a processor core of its own (`format/check_job.gd`), and then moved in one step. If that fails, the old version comes back.
 - A new kind of file or a new limit needs a try in `dev/tests/share.gd`.

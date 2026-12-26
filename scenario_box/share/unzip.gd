@@ -44,6 +44,7 @@ func open(path: String) -> bool:
 	var list := _file.get_buffer(length)
 	var p := 0
 	var seen := {}
+	var packed := 0
 	for i in count:
 		if p + 46 > list.size() or list.decode_u32(p) != 0x02014b50:
 			return _no("damaged")
@@ -64,6 +65,10 @@ func open(path: String) -> bool:
 			seen[name.to_lower()] = true
 			names[name] = list.decode_u32(p + 24)
 			_at[name] = [list.decode_u32(p + 42), list.decode_u32(p + 20), list.decode_u16(p + 10), list.decode_u32(p + 16)]
+			packed += list.decode_u32(p + 20)
+			# Files that lie on top of each other. No honest program writes that, and a small .zip could fill the disk with it.
+			if packed > size:
+				return _no("damaged")
 		p = after + list.decode_u16(p + 30) + list.decode_u16(p + 32)
 	return true
 

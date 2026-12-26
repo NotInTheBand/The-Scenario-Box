@@ -297,6 +297,43 @@ func test_a_bomb_stays_small() -> void:
 	same(shelf().look([HERE + "/odd.zip"], [], []).wrong[0].why, "damaged", "more than it said")
 
 
+## A small .zip whose list names the same bytes many times, one with far too many packs, and one that is too much in one go.
+func test_a_small_zip_takes_no_room_and_no_time() -> void:
+	var zeros := PackedByteArray()
+	zeros.resize(20 * 1024 * 1024)
+	var gz := zeros.compress(FileAccess.COMPRESSION_GZIP)
+	var sum := {"method": 8, "size": zeros.size(), "crc": gz.decode_u32(gz.size() - 8)}
+	var packed := gz.slice(10, gz.size() - 8)
+	var files := plain_pack()
+	var at := 0
+	for f in files:
+		at += 30 + f[0].to_utf8_buffer().size() + f[1].to_utf8_buffer().size()
+	files.append(["camp/media/a.ogg", packed, sum])
+	for i in 5:
+		files.append(["camp/media/b%d.ogg" % i, "", sum.merged({"at": at, "packed": packed.size()})])
+	same(says(files), "damaged", "files that share their bytes")
+	files = []
+	for name in ["one", "two"]:
+		files.append_array(plain_pack(name, name + "/"))
+		for i in 8:
+			files.append(["%s/media/a%d.ogg" % [name, i], packed, sum])
+	raw_zip(HERE + "/odd.zip", files)
+	var s := shelf()
+	s.look_into([HERE + "/odd.zip"], [], [])
+	same([s._looked.packs.map(func(p): return p.id), s._looked.wrong.map(func(x): return x.why)], [["one"], ["too_many"]], "320 MB in one go: the first fits, the other is for later")
+	s.stop_looking()
+	files = []
+	for i in 4000:
+		files.append(["p%d/pack.json" % i, "{}"])
+	raw_zip(HERE + "/odd.zip", files)
+	var from := Time.get_ticks_msec()
+	s.look_into([HERE + "/odd.zip"], [], [])
+	var took := Time.get_ticks_msec() - from
+	check(took < 1500, "4,000 packs take %d ms" % took)
+	same([s._looked.packs.size(), s._looked.wrong.back().why], [20, "too_many"], "and 20 of them are looked at")
+	s.stop_looking()
+
+
 ## Honest .zips damaged at random: a reason or a pack, but no script error and nothing outside.
 func test_damaged_zips() -> void:
 	var whole := FileAccess.get_file_as_bytes(zipped(made("camp", "0.3")))

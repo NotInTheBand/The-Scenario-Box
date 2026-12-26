@@ -18,20 +18,9 @@ HOME = Path(__file__).resolve().parent
 MOD = HOME / "scenario_box"
 NOT_FOR_PLAYERS = {"README.md", "examples/README.md"}      # both are for people who work on the mod
 KINDS = {".gd", ".json", ".md", ".ogg", ".png"}
-WHEN = (2026, 1, 1, 0, 0, 0)      # the same in every zip
 
 sys.path.insert(0, str(HOME / "claude_helper"))
 import pack as helper  # noqa: E402  claude_helper/pack.py
-
-
-def put(to, files):
-    with zipfile.ZipFile(to, "w") as z:
-        for name in sorted(files):
-            about = zipfile.ZipInfo(name, WHEN)
-            about.compress_type = zipfile.ZIP_DEFLATED
-            about.create_system = 3
-            about.external_attr = 0o644 << 16
-            z.writestr(about, files[name])
 
 
 def the_mod():
@@ -62,8 +51,7 @@ def make(build):
     build.mkdir(parents=True, exist_ok=True)
     version, files = the_mod()
     mod = build / f"scenario-box-{version}.zip"
-    put(mod, files)
-    helper.put = put
+    helper.put(mod, files)
     return [mod, helper.make(build)]
 
 
@@ -88,6 +76,12 @@ def main():
             again = make(Path(place) / "two")
             if any(a.read_bytes() != b.read_bytes() for a, b in zip(first, again)):
                 sys.exit("Making the download twice gave two different files.")
+            alone = Path(place) / "alone"
+            alone.mkdir()
+            by_itself = "import sys, pathlib; sys.path.insert(0, sys.argv[1]); import pack; pack.make(pathlib.Path(sys.argv[2]))"
+            subprocess.run([sys.executable, "-c", by_itself, str(HOME / "claude_helper"), str(alone)], check=True)
+            if (alone / first[1].name).read_bytes() != first[1].read_bytes():
+                sys.exit("claude_helper/pack.py by itself makes another file than this does.")
             return try_it(first[0], Path(place) / "unpacked")
     for path in make(HOME / "build"):
         print(f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.relative_to(HOME).as_posix()}  ({path.stat().st_size // 1024} KB)")

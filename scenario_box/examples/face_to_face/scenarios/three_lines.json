@@ -917,6 +917,7 @@
       ]
     },
     "second_try": {
+      "name": "The attackers get another try",
       "folder": "More men for the attack",
       "note": "An attack that breaks down gets its next men at once, but then none when the line falls.",
       "when": {
@@ -1131,6 +1132,7 @@
       "do": [{ "talk": "midway_3_west", "meanwhile": true }, { "talk": "midway_3_east", "meanwhile": true }]
     },
     "kit_calls": {
+      "name": "Kit telephones from behind",
       "folder": "The man with the telephone",
       "note": "One man stays behind in the lost first line and telephones, until somebody finds him.",
       "when": { "all": [{ "value": "line", "at_least": 2 }, { "value": "line", "at_most": 3 }, { "not": { "value": "kit_found" } }] },
@@ -1212,6 +1214,7 @@
       ]
     },
     "fight_for": {
+      "name": "Fight for a line",
       "folder": "Own steps",
       "note": "Fifteen seconds that both sides see. One man in a cellar doesn't hold a line: three do.",
       "blanks": { "at": "place" },
@@ -1241,6 +1244,7 @@
       ]
     },
     "next_line": {
+      "name": "What a new line brings",
       "folder": "Own steps",
       "note": "More time for the attackers, new shells for both batteries, and something nobody planned for.",
       "do": [

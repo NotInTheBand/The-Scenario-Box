@@ -276,6 +276,7 @@
       ]
     },
     "truck_goes": {
+      "name": "The truck sets out, an attack begins",
       "folder": "One trip after another",
       "note": "One trip: twelve people there, whatever was ordered back. Each trip brings one of the five attacks, never the same twice",
       "when": {
@@ -300,6 +301,7 @@
       ]
     },
     "truck_there": {
+      "name": "Twelve more are safe",
       "folder": "One trip after another",
       "when": { "all": [{ "enters": "west_end", "who": "bus" }, { "value": "bus_is", "equals": 1 }] },
       "repeat": { "rest": "0:01" },
@@ -318,6 +320,7 @@
       ]
     },
     "truck_back": {
+      "name": "The truck brings what was ordered",
       "folder": "One trip after another",
       "when": { "all": [{ "enters": "stop", "who": "bus" }, { "value": "bus_is", "equals": 2 }, { "not": { "value": "leaving_now" } }] },
       "repeat": { "rest": "0:01" },
@@ -498,6 +501,7 @@
       ]
     },
     "away": {
+      "name": "Everybody is away",
       "folder": "Endings",
       "when": { "all": [{ "value": "leaving_now" }, { "started": "get_away" }, { "enters": "west_end", "who": "us", "share": "half" }] },
       "do": [
@@ -515,6 +519,7 @@
       ]
     },
     "slow": {
+      "name": "They stayed too long",
       "folder": "Endings",
       "note": "Whoever stays behind to fight is asked once, and then it is over",
       "when": { "all": [{ "value": "leaving_now" }, { "started": "get_away" }] },

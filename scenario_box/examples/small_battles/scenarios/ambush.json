@@ -197,6 +197,7 @@
   },
   "own_steps": {
     "home": {
+      "name": "Home: which ending",
       "folder": "Own steps",
       "blanks": {},
       "do": [
@@ -246,6 +247,7 @@
       ]
     },
     "in_sight": {
+      "name": "The trucks are in sight",
       "folder": "The trucks come",
       "when": { "enters": "in_sight", "who": "trucks" },
       "do": [
@@ -261,6 +263,7 @@
       ]
     },
     "now": {
+      "name": "The player calls \"Now!\"",
       "folder": "Who leads the ambush",
       "note": "Too early, and the trucks are still far away. Too late, and they are gone",
       "off": true,
@@ -273,6 +276,7 @@
       ]
     },
     "ambushers_found": {
+      "name": "The riflemen are found",
       "folder": "Who leads the ambush",
       "note": "Only those who were found get up. The others stay hidden, until the player calls or the trucks are in the trap",
       "when": { "all": [{ "shot_at": "ambushers" }, { "not": { "value": "led" } }] },
@@ -291,6 +295,7 @@
       ]
     },
     "gunners_found": {
+      "name": "The gunners are found",
       "folder": "Who leads the ambush",
       "note": "Only those who were found get up. The others stay hidden, until the player calls or the trucks are in the trap",
       "when": { "all": [{ "shot_at": "gunners" }, { "not": { "value": "led" } }] },
@@ -309,6 +314,7 @@
       ]
     },
     "hand_over": {
+      "name": "The player gets the men",
       "folder": "Who leads the ambush",
       "when": {
         "any": [
@@ -342,6 +348,7 @@
       ]
     },
     "shut_in": {
+      "name": "The second charge",
       "folder": "The trap",
       "note": "The second charge behind the last truck: it takes them longer to find a way around",
       "when": { "all": [{ "value": "charge_behind" }, { "after": "0:05", "since": "spring_the_trap" }] },
@@ -415,6 +422,7 @@
       "do": [{ "fail": "few_lost" }, { "talk": "losses" }]
     },
     "away": {
+      "name": "The village has heard it",
       "folder": "Getting away",
       "note": "The second half: the village has heard it",
       "when": { "done": "stop_trucks" },
@@ -429,6 +437,7 @@
       ]
     },
     "papers": {
+      "name": "Papers at the trucks",
       "folder": "Getting away",
       "when": {
         "all": [{ "any": [{ "started": "papers" }, { "started": "need_papers" }] }, { "any": [{ "enters": "by_trucks", "who": "us", "at_least": 2 }, { "enters": "trap", "who": "us", "at_least": 2 }] }]
@@ -447,6 +456,7 @@
       "do": [{ "if": { "value": "from_west", "equals": 1 }, "then": [{ "talk": "from_west" }], "else": [{ "talk": "from_village" }] }]
     },
     "reserve": {
+      "name": "The pursuers come",
       "folder": "Getting away",
       "when": { "ran_out": "to_reserve" },
       "do": [

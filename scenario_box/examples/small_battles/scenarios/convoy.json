@@ -204,6 +204,7 @@
       ]
     },
     "contact": {
+      "name": "They stop before the village",
       "folder": "Clearing the village",
       "when": { "any": [{ "enters": "stop", "who": "trucks" }, { "enters": "stop", "who": "carrier" }, { "after": "2:30" }] },
       "do": [
@@ -288,6 +289,7 @@
       ]
     },
     "road_open": {
+      "name": "The trucks drive, the raiders come",
       "folder": "The road and the raiders",
       "when": { "value": "road_open" },
       "do": [
@@ -304,6 +306,7 @@
       ]
     },
     "wait_here": {
+      "name": "The player says: wait",
       "folder": "Buttons for the player",
       "note": "The trucks stop and go on whenever the player wants. Nobody waits longer than two minutes",
       "off": true,
@@ -320,6 +323,7 @@
       "do": [{ "set": "waiting", "to": true }, { "order": "trucks", "do": "stop" }, { "talk": "wait_here", "meanwhile": true }]
     },
     "go_on": {
+      "name": "The player says: go on",
       "folder": "Buttons for the player",
       "note": "On hard it also sends them past whoever lies beside the road",
       "off": true,
@@ -376,6 +380,7 @@
       "do": [{ "talk": "stove_out" }]
     },
     "standing": {
+      "name": "The trucks stand still",
       "folder": "The road and the raiders",
       "when": {
         "all": [

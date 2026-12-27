@@ -474,6 +474,7 @@
   },
   "events": {
     "who_is_here": {
+      "name": "Who came through",
       "folder": "What comes from earlier missions",
       "when": { "after": "0:01" },
       "do": [
@@ -502,6 +503,7 @@
       ]
     },
     "charge": {
+      "name": "A charge under the road",
       "folder": "What comes from earlier missions",
       "when": {
         "all": [
@@ -548,6 +550,7 @@
       "do": [{ "use": "mortars_fire", "at": "south_field" }]
     },
     "guns_fire": {
+      "name": "Their guns shoot",
       "folder": "What comes from earlier missions",
       "when": { "all": [{ "after": "1:00" }, { "not": { "value": "guns_silent" } }] },
       "do": [
@@ -602,6 +605,7 @@
       ]
     },
     "somebody_calls": {
+      "name": "Two voices call",
       "folder": "Which voice is right",
       "when": {
         "any": [

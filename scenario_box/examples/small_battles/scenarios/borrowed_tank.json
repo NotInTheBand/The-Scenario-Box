@@ -274,6 +274,7 @@
   },
   "events": {
     "rockets_hide": {
+      "name": "The rocket team picks a place",
       "folder": "Start",
       "when": { "after": "0:01" },
       "do": [
@@ -479,11 +480,13 @@
       ]
     },
     "stays": {
+      "name": "The tank stays",
       "folder": "Keep the tank or send it home",
       "when": { "value": "tank_stays" },
       "do": [{ "if": { "vehicles": "marigold", "at_least": 1 }, "then": [{ "talk": "stays" }] }]
     },
     "goes": {
+      "name": "The tank goes home",
       "folder": "Keep the tank or send it home",
       "note": "The tank drives home around the mines, on the side without the rocket team, and leaves its rockets behind",
       "when": { "all": [{ "value": "tank_goes" }, { "vehicles": "marigold", "at_least": 1 }] },

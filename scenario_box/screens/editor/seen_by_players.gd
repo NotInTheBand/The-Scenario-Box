@@ -74,6 +74,7 @@ func _land() -> Control:
 	made.size = Vector2.ZERO
 	made.symbols = window.scripts.symbols.new()          # the editor's own go with the look chosen there
 	made.symbols.map_data = made.map_data
+	made.symbols.shapes = window.look.shapes
 	# The game keeps a copy of a map once it has made it, and the editor has seen this one.
 	var survey: Dictionary = window.desk.survey
 	made.find = func(_map: Dictionary) -> Dictionary: return survey

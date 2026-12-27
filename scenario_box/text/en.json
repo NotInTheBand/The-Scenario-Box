@@ -158,6 +158,8 @@
   "options.text_size.100": "Normal",
   "options.contrast": "Strong contrast",
   "options.contrast.about": "Brighter text on black, with clear edges.",
+  "options.side_shapes": "Enemies by shape, too",
+  "options.side_shapes.about": "On maps and in Gods Eye View, signs of enemies have a point at each side, so that nobody has to tell blue from red.",
   "options.calm": "Less motion",
   "options.calm.about": "Nothing fades in or out, and lines are there at once.",
   "options.reading": "Time to read",

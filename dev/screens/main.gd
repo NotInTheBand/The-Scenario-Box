@@ -34,6 +34,7 @@ func _ready() -> void:
 	settings.put("text_size", int(options.get("text", "100")))
 	settings.put("contrast", options.has("contrast"))
 	settings.put("calm", options.has("calm"))
+	settings.put("side_shapes", options.has("shapes"))
 	screens.use_settings(settings)
 	var map_data: RefCounted = _script("format/map_data.gd").new()
 	map_data.setup(JSON.parse_string(FileAccess.get_file_as_string(box.path_join("format/words.json"))))

@@ -104,6 +104,7 @@ Still rough: who died and is in the campaign's `carry` doesn't come back in the 
 **Options** on the page and in the bar above the pause menu opens one sheet. Every change holds at once and stays for the next time (`settings.gd`, in `user://scenario_box/settings.json`).
 
 - **Text size** up to 150%, **strong contrast**, and **less motion**: nothing fades, and lines are there at once.
+- **Enemies by shape, too**: on maps and in Gods Eye View the signs of enemies get a point at each side, and their dots are diamonds. For players who can't tell blue from red.
 - **Time to read**: lines, title cards and questions stay up to three times as long. In a lobby the host's setting counts for everybody, because the host's computer runs the story.
 - The game's own text and the editor stay as they are.
 

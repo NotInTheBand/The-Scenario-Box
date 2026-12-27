@@ -113,6 +113,8 @@
   "options.text_size.100": "Normal",
   "options.contrast": "Starker Kontrast",
   "options.contrast.about": "Hellerer Text auf Schwarz, mit klaren Kanten.",
+  "options.side_shapes": "Gegner auch an der Form erkennen",
+  "options.side_shapes.about": "Auf Karten und in Gods Eye View haben die Zeichen der Gegner links und rechts eine Spitze. So muss niemand Blau und Rot unterscheiden.",
   "options.calm": "Weniger Bewegung",
   "options.calm.about": "Nichts wird ein- oder ausgeblendet, und Texte sind sofort da.",
   "options.reading": "Lesezeit",

@@ -225,6 +225,15 @@
         { "who": "voss", "say": "@their_frequency.tarn.2", "by": "radio" }
       ]
     },
+    "hauke_asks": {
+      "kind": "story",
+      "lines": [
+        { "who": "hauke", "say": "@their_frequency.hauke_asks.1", "by": "radio" },
+        { "who": "depot", "say": "@their_frequency.hauke_asks.2", "by": "radio" },
+        { "who": "hauke", "say": "@their_frequency.hauke_asks.3", "by": "radio" },
+        { "who": "lind", "say": "@their_frequency.hauke_asks.4", "by": "near" }
+      ]
+    },
     "hauke": {
       "kind": "story",
       "lines": [
@@ -369,7 +378,19 @@
       ]
     },
     "net_1": { "when": { "all": [{ "after": "0:50" }, { "not": { "value": "loud" } }] }, "do": [{ "talk": "net_1" }] },
-    "net_2": { "when": { "all": [{ "after": "2:20" }, { "not": { "value": "loud" } }] }, "do": [{ "talk": "net_2" }] },
+    "hauke_asks": {
+      "when": {
+        "all": [
+          { "after": "1:30" },
+          { "not": { "value": "loud" } },
+          { "value": "doctor", "equals": "rescued" },
+          { "not": { "value": "truce" } }
+        ]
+      },
+      "do": [{ "talk": "hauke_asks" }],
+      "note": "Whoever took the doctor away at once hears what became of the boy on her table"
+    },
+    "net_2": { "when": { "all": [{ "after": "1:55" }, { "not": { "value": "loud" } }] }, "do": [{ "talk": "net_2" }] },
     "net_3": { "when": { "all": [{ "after": "3:40" }, { "not": { "value": "loud" } }] }, "do": [{ "talk": "net_3" }] },
     "voice_guns": {
       "when": {

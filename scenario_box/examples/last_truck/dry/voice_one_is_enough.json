@@ -3,7 +3,7 @@
   "seed": 1,
   "minutes": 30,
   "travel": "0:40",
-  "remember": { "engineers": true },
+  "remember": { "engineers": true, "doctor": "rescued", "truce": false },
   "then": [
     { "at": "4:00", "put": "rifles_1", "place": "guns" },
     { "at": "4:10", "kill": "gun_crews" },
@@ -13,5 +13,5 @@
     { "at": "7:00", "put": "gunners", "place": "home" },
     { "at": "7:00", "put": "rockets", "place": "home" }
   ],
-  "expect": { "ending": "one_down", "remember": { "guns_silent": true, "fuel_burned": false, "strake_dead": false } }
+  "expect": { "ending": "one_down", "ran": ["hauke_asks"], "remember": { "guns_silent": true, "fuel_burned": false, "strake_dead": false } }
 }

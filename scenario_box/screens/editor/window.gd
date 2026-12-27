@@ -4863,8 +4863,8 @@ func _take_survey(survey: Dictionary) -> void:
 # --- To a battle and back ------------------------------------------------------------------------
 
 ## Starts what is open here, saved or not. The window waits behind the battle (`step_aside` in editor.gd).
-## Normal, or on another `level`.
-func play_it(level := "normal", from := {}) -> void:
+## Normal, or on another `level`. In the first role, or in the one called `seat`.
+func play_it(level := "normal", from := {}, seat := "") -> void:
 	if desk.edits != null and _no_longer_writing(true):
 		check()
 	if desk.edits == null or mode == "loading" or _sheet != null or _picker != null or _empty != null:
@@ -4889,9 +4889,10 @@ func play_it(level := "normal", from := {}) -> void:
 	if mode == "walking":
 		# The game can't begin a battle on the map it shows. So it's left first, and "left" comes back here.
 		_play_next = level
+		_play_next_as = seat
 		said.emit({"m": "back"})
 		return
-	said.emit({"m": "play", "reader": made.reader, "scenario": files.check_name(), "difficulty": level, "before": missions.for_battle()}.merged(from))
+	said.emit({"m": "play", "reader": made.reader, "scenario": files.check_name(), "difficulty": level, "before": missions.for_battle()}.merged({} if seat == "" else {"seat": seat}).merged(from))
 
 
 ## What is missing, and a button that leads on: to the next step of a new mission, or to the first mistake.
@@ -5058,6 +5059,7 @@ func _played(message: Dictionary) -> void:
 ## A battle that began at a moment of the dry run leads back to that moment, with the same plan.
 var _dry_back := {}
 var _play_next := ""             # the level, while the map is left for a battle
+var _play_next_as := ""          # and the role
 
 ## The battle began there, so it leads back there, with this said once more.
 var _walk_next := false
@@ -5549,7 +5551,7 @@ func hear(message: Dictionary) -> void:
 				ask_people(_say("walk.warning"), str(message.warning), [[_say("close"), Callable()]])
 			elif play_now != "":
 				_walk_next = true
-				play_it(play_now)
+				play_it(play_now, {}, _play_next_as)
 				_walk_next = _walk_next and _sheet == null
 			elif again:
 				_start_walk.call_deferred()

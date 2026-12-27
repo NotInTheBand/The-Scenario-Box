@@ -4,7 +4,7 @@ extends Control
 ##
 ## A file is written when it is added, a mission only when it is saved. So a mission that has no folder yet is saved first.
 
-const MEDIA := ["ogg", "mp3", "wav", "png"]     # as in reader.gd
+const MEDIA := ["ogg", "mp3", "wav", "qoa", "png"]     # as in reader.gd
 ## The tabs and their files. Each has `media` and fill(all), and may have came(files): files came into the pack, how many of them found
 ## their place?
 const TABS := {"voices": "voices", "music": "media_music", "around": "media_around", "files": "media_files"}

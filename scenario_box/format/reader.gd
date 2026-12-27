@@ -2,9 +2,9 @@ extends RefCounted
 # Reads a scenario pack from its folder. A pack comes from a stranger: only the kinds in DATA count, nothing goes
 # through the engine's own loading, and no path may leave the folder.
 
-const SOUNDS := ["ogg", "mp3", "wav"]     # what can be heard. Whoever has to know asks here
-const MEDIA := ["ogg", "mp3", "wav", "png"]
-const DATA := ["json", "ogg", "mp3", "wav", "png"]
+const SOUNDS := ["ogg", "mp3", "wav", "qoa"]     # what can be heard. Whoever has to know asks here
+const MEDIA := ["ogg", "mp3", "wav", "qoa", "png"]
+const DATA := ["json", "ogg", "mp3", "wav", "qoa", "png"]
 const PLAIN := ["txt", "md"]        # may lie in the folder, are never read
 const LEFTOVERS := [".ds_store", "thumbs.db", "desktop.ini"]     # Windows and Mac put these there by themselves. Never read
 const MOST_FILES := 2000
@@ -207,6 +207,7 @@ func whole_seconds(path: String) -> float:
 			"ogg": _seconds[path] = _length_of(FileAccess.open(folder.path_join(path), FileAccess.READ))
 			"mp3": _seconds[path] = _mp3_seconds(bytes(path))
 			"wav": _seconds[path] = _wav_seconds(FileAccess.open(folder.path_join(path), FileAccess.READ))
+			"qoa": _seconds[path] = _qoa_seconds(FileAccess.open(folder.path_join(path), FileAccess.READ))
 	return _seconds[path]
 
 
@@ -290,6 +291,16 @@ static func _wav_seconds(f: FileAccess) -> float:
 			return minf(float(mini(size, f.get_length() - here)) / a_second, 3600.0) if a_second >= 8000 else 0.0
 		f.seek(mini(here + size + (size & 1), f.get_length()))
 	return 0.0
+
+
+# As many samples as it says, but never more than its size can hold.
+static func _qoa_seconds(f: FileAccess) -> float:
+	var b := f.get_buffer(16) if f != null else PackedByteArray()
+	if b.size() < 16 or b.slice(0, 4).get_string_from_ascii() != "qoaf":
+		return 0.0
+	var rate := b[9] << 16 | b[10] << 8 | b[11]
+	var count := mini(b[4] << 24 | b[5] << 16 | b[6] << 8 | b[7], f.get_length() * 5 / 2 / maxi(b[8], 1))
+	return minf(float(count) / rate, 3600.0) if rate >= 8000 else 0.0
 
 
 static func _length_of(f: FileAccess) -> float:
@@ -583,7 +594,7 @@ func _list(inside: String, deep: int) -> void:
 		elif kind in PLAIN or n == "LICENSE" or n.to_lower() in LEFTOVERS or n.begins_with("._"):
 			continue
 		elif not kind in DATA:
-			say("error", path, "", "A scenario pack holds only data: .json, .ogg, .mp3, .wav and .png. This kind of file isn't allowed.")
+			say("error", path, "", "A scenario pack holds only data: .json, .ogg, .mp3, .wav, .qoa and .png. This kind of file isn't allowed.")
 		elif _path.search(path) == null:
 			say("error", path, "", "File names here may only have letters, digits, _, - and spaces, and the ending in small letters.")
 		else:

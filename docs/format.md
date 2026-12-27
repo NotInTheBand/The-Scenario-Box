@@ -12,7 +12,7 @@ night_bridge/
   scenarios/<name>.json  one mission
   pieces/<name>.json     reusable pieces of a map, for the editor only
   text/<language>.json   every word a player reads
-  media/                 sounds (.ogg, .mp3, .wav) and pictures (.png)
+  media/                 sounds (.ogg, .mp3, .wav, .qoa) and pictures (.png)
   dry/<name>.json        dry runs, for the maker only
 ```
 
@@ -396,7 +396,7 @@ Everything to hear and see lies in `media/`. None of it was tried in the real ga
   ```
 
   `gain` is how much louder (or, below 0, softer) it gets, from -24 to 12 decibels, and counts wherever the sound is used. `from` and `to` are seconds of the file and cut off silence. They count for recordings, not for music. All three are optional. What makes no sense there is left out, and the maker gets a warning. The editor writes this by itself for recordings that come in.
-- **Files:** `.png` for pictures. Sounds are Ogg Vorbis (`.ogg`), `.mp3` or `.wav`, with one or two channels, up to 20 MB each. The ending has to fit what is inside: an Opus sound called `.ogg` doesn't work. A `.wav` holds plain samples with 8, 16, 24 or 32 bits, and is about ten times larger than the others. The editor also takes `.m4a`, `.flac` and `.aiff` and turns them into a `.wav`. For joining players, a sound may have 4 MB and a picture 2 MB, see [Sending it](#sending-it-to-joining-players).
+- **Files:** `.png` for pictures. Sounds are Ogg Vorbis (`.ogg`), `.mp3`, `.wav` or `.qoa` ([Quite OK Audio](https://qoaformat.org)), with one or two channels, up to 20 MB each. The ending has to fit what is inside: an Opus sound called `.ogg` doesn't work. A `.wav` holds plain samples with 8, 16, 24 or 32 bits, and is about ten times larger than an `.ogg` or `.mp3`. A `.qoa` is about a fifth of a `.wav`. The editor also takes `.m4a`, `.flac` and `.aiff`, and turns these and every `.wav` into a `.qoa`. For joining players, a sound may have 4 MB and a picture 2 MB, see [Sending it](#sending-it-to-joining-players).
 - **Only use what you may pass on:** your own recordings, or files whose licence allows it. Name the source in a `.txt` in the pack.
 
 ## Dry runs

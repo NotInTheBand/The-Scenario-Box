@@ -37,7 +37,7 @@ Sgt. Reyk, Cpl. Lind and Cpl. Sima stay dead if they die, and somebody else says
 | | *Nine Loads*, together, about 12 minutes. Three villages, three trucks, and a bridge that won't stay. More time can be had, at a price | Driving back and forth, signs that count down, a score that decides the ending, a deal with a cost |
 | `face_to_face` | *Three Bells*, against each other, about 15 minutes. Three bells give points to whoever holds their villages, and now and then one counts double. The AI leads a side without players | A score for each side on the screen, signs that change, buttons for a barrage, a draw |
 | | *The Fox*, one against up to three, about 14 minutes. The fox pays for one of three roads and has to stay alive until its guard comes on. The hunters hear rumours, and some are lies. The AI leads a side without players | Sides that know different things, false hints, calls for each role, a countdown for both |
-| | *Three Lines*, attack against defence, up to 18 minutes. The clock starts anew with each line that falls | Times counted from another trigger, a step of your own used three times |
+| | *Three Lines*, attack against defence, up to 18 minutes. Each line that falls gives six more minutes, and both sides a group picked by chance. The AI leads a side without players | A clock that is added to, steps of your own for a fight over a place, calls for each role |
 
 ## The files
 

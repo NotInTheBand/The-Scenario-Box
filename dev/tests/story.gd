@@ -2659,6 +2659,18 @@ func test_the_nearest_group() -> void:
 	same(p.run(5).shown("card").size(), 1, "nobody is left to choose")
 
 
+func test_a_picked_group_is_sent() -> void:
+	for plan in [["waiting", 0], ["there", 1]]:
+		var to := copied("picked")
+		var file := to + "/scenarios/bridge.json"
+		var s: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(file))
+		s.groups["spare"] = {"side": "east", "units": ["rifles"], "at": s.places.keys()[0], "waits": true}
+		s.events["gift"] = {"when": {"after": "0:01"}, "do": [{"pick": ["spare"], "only": plan[0], "as": "g"}, {"if": {"is": "=g"}, "then": [{"send": "$g"}]}]}
+		put(file, JSON.stringify(s))
+		var c = opened(to)[1]
+		same(c.found.filter(func(f): return f.text.contains("no event ever sends it")).size(), plan[1], "picked from those %s: %s" % [plan[0], c.as_text()])
+
+
 func command(more := {}) -> Play:
 	var p := play({"posts": {"p": {"side": "east", "held_by": ["ben", "cat"], "takes": "0:10", "leads": ["them", "us"], "while_vacant": "hold"}}, "events": {
 		"ai": {"when": {"after": "0:01"}, "do": [{"owner": "them", "to": "ai", "place": "farm"}]},

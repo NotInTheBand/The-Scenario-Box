@@ -3,6 +3,10 @@
   "seed": 1,
   "minutes": 25,
   "then": [
+    { "at": "1:00", "call": "shells_are_called" },
+    { "at": "1:20", "call": "smoke_is_called" },
+    { "at": "1:30", "call": "the_answer_is_called" },
+    { "at": "1:40", "call": "men_come_early" },
     { "at": "2:00", "kill": "warden_1" },
     { "at": "2:00", "kill": "warden_2" },
     { "at": "2:00", "kill": "warden_medics" },
@@ -20,8 +24,13 @@
     { "at": "10:00", "kill": "reserve_more" },
     { "at": "10:00", "kill": "warden_3" },
     { "at": "10:00", "kill": "nest_3" },
+    { "at": "10:00", "kill": "gift_west_squad" },
     { "at": "10:10", "put": "storm_1", "place": "line_3" }
   ],
-  "answers": { "guns_1": 1, "guns_2": 2 },
-  "expect": { "winner": "east", "done": ["take_1", "take_2", "take_3"] }
+  "expect": {
+    "winner": "east",
+    "done": ["take_1", "take_2", "take_3"],
+    "failed": ["keep"],
+    "ran": ["shells_are_called", "smoke_is_called", "the_answer_is_called", "men_come_early"]
+  }
 }

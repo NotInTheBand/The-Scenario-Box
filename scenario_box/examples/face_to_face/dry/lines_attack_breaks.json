@@ -1,0 +1,23 @@
+{
+  "scenario": "three_lines",
+  "seed": 1,
+  "minutes": 25,
+  "note": "The first attack breaks down, then the second, then the third",
+  "then": [
+    { "at": "1:00", "kill": "storm_1" },
+    { "at": "1:00", "kill": "storm_2" },
+    { "at": "1:00", "kill": "storm_medics" },
+    { "at": "1:00", "kill": "steel_tank" },
+    { "at": "1:00", "kill": "steel_carrier" },
+    { "at": "1:00", "kill": "gun_engineers" },
+    { "at": "1:00", "kill": "gun_mortar" },
+    { "at": "1:00", "kill": "gun_mg" },
+    { "at": "2:00", "kill": "storm_3" },
+    { "at": "2:00", "kill": "steel_3" },
+    { "at": "2:00", "kill": "gun_3" },
+    { "at": "3:00", "kill": "storm_4" },
+    { "at": "3:00", "kill": "steel_4" },
+    { "at": "3:00", "kill": "gun_4" }
+  ],
+  "expect": { "winner": "west", "ran": ["second_try", "attack_is_gone"], "failed": ["take_1"] }
+}

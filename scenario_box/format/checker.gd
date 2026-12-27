@@ -1717,6 +1717,11 @@ func _step(at: String, step) -> void:
 		_say("error", at, "This step only picks a place. Say with \"as\" how the steps after it call the place.")
 	if word in ["nearest", "pick"] and not step.has("as"):
 		_say("error", at, "This step only finds a group. Say with \"as\" how the steps after it call the group.")
+	if word == "pick" and step.has("as") and step.get("only") in ["waiting", "away"] and value is Array:   # taken in order to be sent
+		for n in value:
+			if n is String and _part("groups").has(n):
+				_seen["send:" + n] = at
+				_seen["on_field:" + n] = at
 	if word == "warn" and not _caused:
 		_say("warning", at, "Nobody set this event off, so nobody can tell the others. It needs a \"when\" about a group.")
 	if word == "send" and value is String and _part("groups").has(value):

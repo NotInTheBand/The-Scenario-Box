@@ -588,7 +588,7 @@ event("fresh_men", {
 
 ## Goals and endings
 
-A goal is what the player sees in the list. It opens at the start, after another goal (`"after": "take_well"`), or, with `"waits": true`, when an event starts it. `"optional": true` makes it a bonus. A `story` goal is decided only by your steps `finish` and `fail`. With `"unless_failed": true` it is done at the end by itself if no `fail` came: "Stay unseen", "Lose no truck". Those two work on every goal, but `start` it first, or the player is told about a goal they never saw.
+A goal is what the player sees in the list. It opens at the start, after another goal (`"after": "take_well"`), or, with `"waits": true`, when an event starts it. `"optional": true` makes it a bonus. A `story` goal is decided only by your steps `finish` and `fail`. Give it a `place` if it has to be done somewhere: the player then sees its sign there. With `"unless_failed": true` it is done at the end by itself if no `fail` came: "Stay unseen", "Lose no truck". Those two work on every goal, but `start` it first, or the player is told about a goal they never saw.
 
 **`reach` without a `group` counts anyone on the players' side**, also people who are already there. In a rescue, name the group that has to come.
 
@@ -1011,7 +1011,7 @@ For `do`. `"meanwhile": true` lets the next step begin without waiting for this 
 - **`talk`** (talk) People speak. The next step waits until they are finished, and until a question at the end is answered. `talk("bridge_taken")`
 - **`card`** (text, `sub`? (text), `for`? (time), `to`? (hearer)) A title across the screen, for 5 seconds unless you say otherwise. `card("@bridge.title", "@bridge.time")`
 - **`music`** (music, `fade`? (time), `to`? (hearer)) Plays a piece of `music` in place of the one before, or `none`. The next step doesn't wait. `music("attack", 4)`
-- **`mark`** (text, `place` (place), `ink`? (ink), `to`? (hearer)) Words on the map that stay. `mark("@mark.column", "ridge", "red")`
+- **`mark`** (text, `place` (place), `ink`? (ink), `to`? (hearer)) Words on the map that stay. New ones at the same place, for the same people, take the place of the old ones. `mark("@mark.column", "ridge", "red")`
 - **`look`** (place, `text`? (text), `to`? (hearer)) A marker, and a key to look there. The camera stays with the player. `look("ridge")`
 - **`send`** (group, `at`? (place), `anew`? (yes no)) A group that waits comes onto the field, and its first order begins. The next step waits until it is there. A second time does nothing, unless `anew` is set: then a group that has nobody left comes once more, as fresh as the first time. `send("column")`
 - **`order`** (group, `do` (order), `place`? (place), `along`? (path), `vehicle`? (group), `and_wait`? (yes no), `give_up`? (time), `for`? (time), `rounds`? (number: 1 to 100), `quiet`? (yes no)) Gives an order, which replaces the one before. The next step begins at once, unless `and_wait` is true: then it waits until the order is done or has failed. Does nothing for a group that isn't on the field. Not for a group that a player leads. One that the AI leads takes the place of `move`, `attack` or `hold` as its aim, and goes for enemies it knows of first. With any other order it changes over to the story. `order("column", "attack", "bridge")`
@@ -1116,7 +1116,7 @@ The `do` of a goal.
 | `destroy` | Nobody of the group is left who can fight. Of a side or a list: of all their groups that have come, and none of them can still be sent. | `group`, `count`? |
 | `survive` | This much time passes with someone of its side alive. | `for` |
 | `keep_alive` | Done when the battle ends and they are alive. Fails when they die. | `person`?, `group`? |
-| `story` | Only `finish` and `fail` decide. | `unless_failed`? |
+| `story` | Only `finish` and `fail` decide. | `place`?, `unless_failed`? |
 
 ### Orders
 

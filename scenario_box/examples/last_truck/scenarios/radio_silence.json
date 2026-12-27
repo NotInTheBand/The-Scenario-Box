@@ -152,6 +152,7 @@
     { "draw": "circle", "at": "station", "ink": "red" }
   ],
   "talks": {
+    "light_soon": { "kind": "story", "lines": [{ "who": "voss", "say": "@radio_silence.light_soon.1", "by": "radio" }] },
     "opening": {
       "kind": "story",
       "lines": [
@@ -421,6 +422,10 @@
     },
     "road_closes": { "when": { "all": [{ "started": "go_home" }, { "value": "road_left", "at_most": 90 }] }, "do": [{ "talk": "road_closes" }] },
     "cut_off": { "when": { "ran_out": "road_left" }, "do": [{ "fail": "go_home" }, { "end": "lost", "why": "@radio_silence.cut_off" }] },
+    "light_soon": {
+      "when": { "all": [{ "value": "light_left", "at_most": 220 }, { "not": { "value": "down" } }] },
+      "do": [{ "talk": "light_soon" }]
+    },
     "platoon_lost": {
       "when": { "gone": "lantern" },
       "stays_true": "0:05",

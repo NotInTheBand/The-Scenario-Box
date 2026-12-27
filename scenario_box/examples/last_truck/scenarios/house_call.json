@@ -136,7 +136,9 @@
     { "draw": "arrow", "from": "orsa", "to": "school", "ink": "blue" }
   ],
   "talks": {
-    "nudge_1": { "kind": "story", "lines": [{ "who": "reyk", "say": "@house_call.nudge_1.1", "by": "radio" }] },
+    "nudge_5": { "kind": "story", "lines": [{ "who": "voss", "say": "@house_call.nudge_5.1", "by": "radio" }] },
+    "nudge_4": { "kind": "story", "lines": [{ "who": "voss", "say": "@house_call.nudge_4.1", "by": "radio" }] },
+    "nudge_1": { "kind": "story", "lines": [{ "who": "voss", "say": "@house_call.nudge_1.1", "by": "radio" }] },
     "nudge_2": { "kind": "story", "lines": [{ "who": "voss", "say": "@house_call.nudge_2.1", "by": "radio" }] },
     "nudge_3": { "kind": "chatter", "lines": [{ "who": "hauke", "say": "@house_call.nudge_3.1", "by": "radio" }] },
     "opening": {
@@ -450,6 +452,14 @@
     "nudge_3": {
       "when": { "all": [{ "after": "11:40" }, { "not": { "done": "find_doctor" } }] },
       "do": [{ "talk": "nudge_3" }]
+    },
+    "nudge_4": {
+      "when": { "all": [{ "value": "dark_left", "at_most": 465 }, { "not": { "done": "find_doctor" } }] },
+      "do": [{ "talk": "nudge_4" }]
+    },
+    "nudge_5": {
+      "when": { "all": [{ "value": "dark_left", "at_most": 215 }, { "not": { "done": "find_doctor" } }] },
+      "do": [{ "talk": "nudge_5" }]
     },
     "platoon_lost": {
       "when": { "all": [{ "gone": "lantern" }, { "not": { "value": "rolling" } }] },

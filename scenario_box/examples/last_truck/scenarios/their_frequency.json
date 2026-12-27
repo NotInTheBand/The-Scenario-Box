@@ -184,7 +184,7 @@
       ]
     },
     "net_5": { "kind": "chatter", "lines": [{ "who": "patrol", "say": "@their_frequency.net_5.1", "by": "radio" }] },
-    "nudge_1": { "kind": "story", "lines": [{ "who": "reyk", "say": "@their_frequency.nudge_1.1", "by": "radio" }] },
+    "nudge_1": { "kind": "story", "lines": [{ "who": "voss", "say": "@their_frequency.nudge_1.1", "by": "radio" }] },
     "nudge_2": { "kind": "story", "lines": [{ "who": "voss", "say": "@their_frequency.nudge_2.1", "by": "radio" }] },
     "nudge_3": { "kind": "story", "lines": [{ "who": "voss", "say": "@their_frequency.nudge_3.1", "by": "radio" }] },
     "by_hand_again": { "kind": "battle", "lines": [{ "who": "lind", "say": "@their_frequency.by_hand_again.1", "by": "radio" }] },

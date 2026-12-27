@@ -1281,6 +1281,14 @@ func _lakes() -> void:
 	await t.drag([on(free.x + 60, free.y + 90), on(free.x + 100, free.y + 110), on(free.x + 150, free.y + 100), on(free.x + 190, free.y + 130)])
 	var marsh: String = edits.ids("country.lakes").back()
 	ok("a pull is a long marsh", marsh != lake and edits.entry(marsh).kind == "marsh" and edits.entry(marsh).points.size() > 1)
+	var half: float = w.view.half
+	await look(-half, free.y, 1.0)
+	await t.drag([on(-half - 120, free.y - 40), on(-half - 60, free.y - 20), on(-half + 20, free.y), on(-half + 60, free.y + 10)])
+	var edge: String = edits.ids("country.lakes").back()
+	ok("one that begins beside the map begins at its edge: %s" % [edits.entry(edge).get("points")], edge != marsh and edits.entry(edge).points[0][0] == -half)
+	w.undo()
+	ok("and one undo takes it away", not edge in edits.ids("country.lakes"))
+	await look(free.x, free.y, 1.2)
 	await escape(2)
 	await t._wait(0.2)
 	await t.shot("16-lakes")
@@ -1999,6 +2007,12 @@ func _walk() -> void:
 	await escape(2)
 	await t._wait(0.2)
 	ok("Esc leads back to the map", w.mode == "map" and w.view.visible and w.view.centre == Vector2(50, 50))
+	w.view.fit(w.view.whole(), 24.0)
+	w._start_walk()
+	await _until(func() -> bool: return w.mode == "walking" and not w._cover.visible)
+	await escape(2)
+	await t._wait(0.2)
+	ok("whoever saw the whole map before sees it again", w.mode == "map" and w.view.seen(4.0).encloses(w.view.whole()))
 	while edits._done.size() > steps:
 		edits.undo()
 	w.keep()          # or the copy of these changes would be offered to the tries after this one

@@ -5228,6 +5228,7 @@ var _play_next_as := ""          # and the role
 ## The battle began there, so it leads back there, with this said once more.
 var _walk_next := false
 var _told_after := ""
+var _saw_whole := false          # whoever saw the whole map before the walk view sees it afterwards, too
 var _looked := {}                # what the walk view showed when it was left
 
 ## Was it tried since it was opened?
@@ -5283,6 +5284,7 @@ var _look_first := -1.0
 
 func _walk_there() -> void:
 	_look_first = -1.0
+	_saw_whole = view.half > 0.0 and view.seen(4.0).encloses(view.whole())
 	# The picture that the maker left here, as long as they didn't go elsewhere on the flat map.
 	var message := {"m": "walk", "scenario": desk.edits.scenario, "at": _pair(view.centre), "facing": 0, "survey": desk.survey}
 	if _looked.has("centre") and _looked.centre.distance_to(view.centre - view.gone_along) < 0.1:
@@ -5701,7 +5703,10 @@ func hear(message: Dictionary) -> void:
 			_set_mode("map")
 			view.stale = _wait_survey >= 0.0
 			if not was_flat and symbols.is_point(message.get("at")):
-				view.go_to(Vector2(message.at[0], message.at[1]))
+				if _saw_whole:
+					view.fit(view.whole(), 24.0)
+				else:
+					view.go_to(Vector2(message.at[0], message.at[1]))
 				_looked = {"centre": view.centre - view.gone_along, "picture": {"at": message.at, "facing": message.get("facing", 0)}}
 				for n in ["away", "tilt"]:
 					if message.has(n):

@@ -216,6 +216,8 @@ func _press(event: InputEventMouseButton) -> void:
 func _press_with_tool(event: InputEventMouseButton) -> void:
 	var at := _snap(event.position, event)
 	var layer: String = desk.tool.layer
+	if desk.tool_shape() in ["line", "area"]:
+		at = desk.kept_in(at, layer)
 	match desk.tool_shape():
 		"frame":
 			doing = "frame"
@@ -339,7 +341,7 @@ func _motion(event: InputEventMouseMotion, by: Vector2) -> void:
 			var at := _snap(event.position, event, desk.chosen)
 			if event.shift_pressed and line.size() > 1:
 				at = _straight(line[point - 1 if point > 0 else 1], at)
-			desk.edits.set_point(desk.chosen[0], point, at)
+			desk.edits.set_point(desk.chosen[0], point, desk.kept_in(at, desk.layer_of(desk.chosen[0])))
 		"turn":
 			var now := rad_to_deg((view.to_map(event.position) - _around).angle()) + 90.0
 			var step: float = desk.edits.turn_step(desk.movable())
@@ -366,10 +368,10 @@ func _motion(event: InputEventMouseMotion, by: Vector2) -> void:
 				desk.aim(_new, view.to_map(event.position), event.alt_pressed)
 		"free":
 			if _from.distance_to(event.position) > HAND_HELD * 2.0:
-				var p: Vector2 = view.to_map(event.position)
+				var p: Vector2 = desk.kept_in(view.to_map(event.position), desk.tool.layer)
 				if desk.tool.layer == "country.fields" and (draft.size() == 1 or _box):
 					# Fields have corners.
-					p = _snap(event.position, event)
+					p = desk.kept_in(_snap(event.position, event), desk.tool.layer)
 					draft = PackedVector2Array([draft[0], Vector2(p.x, draft[0].y), p, Vector2(draft[0].x, p.y)])
 					_box = true
 					_free_hand = true

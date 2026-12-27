@@ -59,13 +59,14 @@ func _ready() -> void:
 	var all: VBoxContainer = look.column()
 	sheet.add_child(all)
 	var says := all
-	if ending.get("cover") != null:
+	if ending.get("cover") != null and look.big < 1.3:
+		# As high as the headline and the reason are together.
 		var beside: HBoxContainer = look.row(24)
 		all.add_child(beside)
 		says = look.column()
 		says.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		beside.add_child(says)
-		_cover = look.stand(ending.cover, Vector2(225, 150))
+		_cover = look.stand(ending.cover, Vector2(200, 0))
 		beside.add_child(_cover)
 	var top: HBoxContainer = look.row(14)
 	says.add_child(top)
@@ -253,7 +254,7 @@ func _fit(sheet: Control, scroll: Control, inside: Control) -> void:
 		return
 	var rest := sheet.get_combined_minimum_size().y - scroll.custom_minimum_size.y
 	var room := get_viewport().get_visible_rect().size.y - 40.0 - rest
-	# What there is to read goes before the picture.
+	# Beside the picture the reason can need a line more. What there is to read goes first.
 	if room < inside.get_combined_minimum_size().y and _cover != null and _cover.visible:
 		_cover.hide()
 		sheet.reset_size()
@@ -340,7 +341,7 @@ func _add_next(into: VBoxContainer, title: String, what: Dictionary, lines: int)
 	if cover != null and lines > 1:
 		var beside: HBoxContainer = look.row(18)
 		sheet.add_child(beside)
-		beside.add_child(look.stand(cover, Vector2(108, 72)))
+		beside.add_child(look.stand(cover, Vector2(92, 0)))
 		all.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		beside.add_child(all)
 	else:

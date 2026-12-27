@@ -47,6 +47,8 @@ func _ready() -> void:
 		var place: Control = look.gap(0, 190)
 		var stands: Control = look.stand(briefing.cover)
 		stands.set_anchors_preset(Control.PRESET_FULL_RECT)
+		stands.offset_left = -26               # beside the cut corner
+		stands.offset_right = -26
 		stands.offset_top = -36
 		stands.offset_bottom = 22
 		place.add_child(stands)

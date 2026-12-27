@@ -250,6 +250,7 @@ var _problem_scroll: ScrollContainer
 var _menu: Control
 var _sheet: Control
 var _picker: Control
+var _maps_seen := []             # the maps in the picker, as long as the editor is there
 var _empty: Control
 var _cover: Control
 var _cover_text: Label
@@ -2400,7 +2401,13 @@ func _draw_arrows(on: Control, plan: Control = null, shown: Control = plan) -> v
 		var spot := Vector2i(line[0].lerp(line[1], 0.5) / 24.0)
 		if (strong or few.size() <= 6) and shown.zoom > 0.4 and not told.has(spot):
 			told[spot] = true
-			shown.say_along(on, line, a.text, colour.darkened(0.25) if strong else Color(colour.darkened(0.3), 0.8), strong)
+			var text: String = a.text
+			# How far and how long, where there is room for it.
+			if strong and line[0].distance_to(line[1]) > look.px(190):
+				var long: float = desk.map_data.length_of(PackedVector2Array([a.from]) + a.to)
+				var units: Variant = _table(desk.entry(a.group)).get("units")
+				text = "%s, %d m, %s" % [text, roundi(long), desk.time_for(long, units is Array and not units.is_empty() and units.all(mission.is_vehicle), true)]
+			shown.say_along(on, line, text, colour.darkened(0.25) if strong else Color(colour.darkened(0.3), 0.8), strong)
 
 
 # An area that goes along with somebody isn't on the map by itself. How far it reaches is shown around them while it, the
@@ -4143,6 +4150,7 @@ func open_picker() -> void:
 	_picker.desk = desk
 	_picker.view_script = scripts.map_view
 	_picker.symbols = symbols
+	_picker.seen = _maps_seen
 	_picker.has_things = desk.edits.ids().any(func(id: String) -> bool: return not id.begins_with("places"))
 	_picker.ask.connect(func(message: Dictionary) -> void: said.emit(message))
 	_picker.closed.connect(_close_picker)
@@ -4151,6 +4159,8 @@ func open_picker() -> void:
 	var now := str(_table(desk.edits.scenario.get("map")).get("code", ""))
 	if now != "" and not desk.survey.is_empty() and _table(desk.edits.scenario.map.get("country")).is_empty():
 		_picker.add(now, desk.survey)
+	else:
+		_picker.show_again(now)
 
 
 func _close_picker() -> void:

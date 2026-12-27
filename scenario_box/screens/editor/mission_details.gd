@@ -544,6 +544,10 @@ func _place(e: Dictionary) -> void:
 	_name(e)
 	if e.has("path"):
 		_all.add_child(parts.pair(say("one.length"), look.label(say("one.length_is", {"long": roundi(desk.map_data.length_of(desk.points_of(_id))), "count": desk.points_of(_id).size()}), 14, look.INK)))
+		var takes: VBoxContainer = look.column(2)
+		for drive in [false, true]:
+			takes.add_child(look.label(desk.time_for(desk.map_data.length_of(desk.points_of(_id)), drive), 14, look.INK))
+		_all.add_child(parts.pair(say("one.takes"), takes))
 	else:
 		var r: float = desk.map_data.width_of("places", e) * 0.5
 		var both: HBoxContainer = look.row(8)

@@ -4545,6 +4545,11 @@ func _say_not_yet(text: String) -> void:
 		text += "\n\n" + _say("next.short", {"what": _say("next." + step)})
 		answers.push_front([_say("next.do_" + step), first_steps.do_it.bind(step)])
 	elif not wrong.is_empty():
+		# The one that the button leads to, with its name in front.
+		var id := str(wrong[0].get("id", ""))
+		text = str(wrong[0].text)
+		if id != "" and desk.entry(id) != null and not text.contains(desk.title_of(id)):
+			text = "%s: %s" % [desk.title_of(id), text]
 		answers.push_front([_say("play.show_me"), _go_to_problem.bind(wrong[0])])
 	ask_people(_say("play.not_yet"), text, answers)
 

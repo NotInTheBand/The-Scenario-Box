@@ -399,6 +399,8 @@ func _group(e: Dictionary) -> void:
 		var pick: OptionButton = parts.chooser(mission.all_units().keys().map(func(k: String) -> Array: return [k, mission.unit_name(k)]), kind, func(now: String) -> void: _set_unit(i, now))
 		pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		pick.fit_to_longest_item = false          # or the panel grows, and the map jumps to the side
+		pick.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		pick.tooltip_text = mission.unit_name(kind)
 		row.add_child(pick)
 		if not vehicle:
 			var men: LineEdit = parts.number(mission.men_in(units[i]), 1, 40, 1, func(now: float) -> void: _set_unit(i, "%s:%d" % [kind, int(now)]))

@@ -209,7 +209,7 @@ func _mission() -> void:
 	name_field = title
 	_all.add_child(title)
 	# Hardly anybody needs the settings before the mission has soldiers and a goal. Until then one sentence says how they are.
-	if window.first_steps.is_wanted() and not settings_open:
+	if window.first_steps.is_beginning() and not settings_open:
 		_all.add_child(look.paragraph(_settings_in_words(s), 6, 13, look.SOFT))
 		_all.add_child(parts.button(say("mission.settings"), func() -> void:
 			settings_open = true

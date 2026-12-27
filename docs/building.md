@@ -23,7 +23,7 @@ Under each example stands what it is about. **Read the guide** opens the maker's
 
 A **half-finished mission** (`scenario_box/starters/`) can be played as soon as it has a map: choosing one puts its groups, areas and routes on fitting ground, all turned and moved together, towns to a town and convoys along a road ([`edit/fit.gd`](../scenario_box/edit/fit.gd)). One Ctrl+Z takes back the map and all of that. If a mission that already stands on a map gets another one, the editor asks whether things should find new places or stay.
 
-The **guided first mission** shows one step at a time on a card, with a white ring around what to press: map, own soldiers, enemy, area, goal, a talk, a trigger, play it. It looks at the mission itself to see what is done, so the maker may do things in another order, undo them, or leave the guide with the X at any time.
+The **guided first mission** shows one step at a time on a card, with a white ring around what to press: map, own soldiers, enemy, goal, a trigger that lets somebody speak, play it. It goes the short ways: the enemy is put into a village and holds it, the goal is the first line of the list, and what is said is written straight into the trigger. What is still missing counts as steps there, too, and not as problems. It looks at the mission itself to see what is done, so the maker may do things in another order, undo them, or leave the guide with the X at any time.
 
 **Still open:** the folder of a scenario of one's own can't be found from here.
 
@@ -75,7 +75,7 @@ An **area** lies still, goes with a group or a person, or is where a group last 
 2. Or **Goals**, New goal: a list of everything that could be a goal here, such as "Take Mill" or "Destroy Lookout". A few letters are enough to find it.
 3. **One after the other:** G on a goal, or "The next goal", makes one that opens once it is reached. The page of goals shows them further in, each with its triggers, and "When it is reached" adds one. Arrows change the order.
 4. **Won too early:** enemies who are sent when the last goal is reached come for nothing, because the mission is won at that moment. A warning says so, with buttons for a goal that comes after it: hold the place, destroy those who come, or another one. With several goals open at once only the dry run can tell: "Play it through" says it then.
-5. Without a goal that has to be reached, or a trigger that ends the mission, it can't be played. "What comes next" says so from the start, and the list of problems once that is hidden. The panel of a goal to take a place warns when its defenders would run off, and lets them stay with one click.
+5. Without a goal that has to be reached, or a trigger that ends the mission, it can't be played. "What comes next" says so from the start, and the list of problems once that is hidden. An enemy who is put into a village or an area holds it from the start. When the defenders of a goal would run off, that is among the problems, with a button that lets them stay. The last step before playing is a line or two for the briefing.
 
 ## 5. What happens
 

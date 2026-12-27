@@ -49,6 +49,11 @@ func is_wanted() -> bool:
 	return _is_new
 
 
+## Whether the mission is still being begun, with this list or with the guide: what is missing is a step then and no mistake.
+func is_beginning() -> bool:
+	return window.guided.on or is_wanted()
+
+
 func is_done(step: String) -> bool:
 	match step:
 		"map":
@@ -85,7 +90,7 @@ func _wrong() -> Array:
 func covers(f: Dictionary) -> bool:
 	var said: Array = window.advice.on(str(f.get("raw", "")))
 	var step: String = {"no_end": "goal", "no_group": "ours"}.get(said[0] if not said.is_empty() else "", "")
-	return step != "" and is_wanted() and not is_done(step)
+	return step != "" and is_beginning() and not is_done(step)
 
 
 ## How many steps are missing before it can be played.

@@ -7,8 +7,8 @@ const HOME := "res://scenario_box/"
 const PACKS := ["scenario_box/examples/cold_engine", "scenario_box/examples/face_to_face", "scenario_box/examples/last_truck", "scenario_box/examples/side_by_side", "scenario_box/examples/small_battles",
 	"scenario_box/starters", "test_scenarios/test_range", "dev/tests/night_bridge", "dev/tests/two_sides", "dev/tests/roles", "dev/tests/lookout"]
 # Four trucks go to and fro there, and which one goes where is for the players to decide.
-# In the other two the players only have to stay and fight, and it goes out to meet every wave.
-const TOO_MUCH := ["nine_loads", "one_more_trip", "as_long_as_you_can"]
+# In the other one the players only have to stay and fight, and it goes out to meet the enemy.
+const TOO_MUCH := ["nine_loads", "one_more_trip"]
 
 var checks := 0
 var wrong := 0

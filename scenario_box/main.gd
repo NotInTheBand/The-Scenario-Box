@@ -982,7 +982,7 @@ func _start(message: Dictionary) -> void:
 	_playing["pace"] = _pace()
 	_playing["reader"] = _reader
 	if not _playing.has("chosen"):
-		_playing["chosen"] = {"difficulty": settings.value("difficulty")}
+		_playing["chosen"] = {"difficulty": settings.value("difficulty")}.merged(message.get("picks", {}))
 	if not from_others.is_empty():
 		_playing["absent"] = from_others.absent
 		store.played(from_others.key)

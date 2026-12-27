@@ -28,7 +28,7 @@ extends CanvasLayer
 ##   added              {before}: the player added it here, so it can be removed here. `before`: the version it replaced, or ""
 ##   received           {keep, days}: it came from another player and goes away in so many days, unless it is kept. Missing for all others
 
-signal play(pack: String, scenario: String)
+signal play(pack: String, scenario: String)     # with what `picks` says
 ## "easy", "normal" or "hard"
 signal level_picked(to: String)
 signal closed
@@ -88,6 +88,7 @@ var _shown: Array[int] = []  # for each row, which of `entries` it is. The one p
 var _chosen := -1           # which of `entries`
 var _at := -1               # which row
 var _touched := false       # whether the player has done anything here yet
+var _brings := {}           # [pack, scenario] -> {value: answer}, what is taken along alone
 var _chosen_name := []      # pack and scenario, because `entries` may be new
 
 
@@ -625,6 +626,8 @@ func _sheet(entry: Dictionary) -> Control:
 
 	if not (entry.get("lacks", []) as Array).is_empty() and not _is_small():
 		under.add_child(tips.line("needs"))
+	if not stopped and not entry.has("checking") and not _is_saved(entry) and not (entry.get("brings", []) as Array).is_empty():
+		_add_brings(under, entry)
 	var foot: HBoxContainer = look.row(20)
 	under.add_child(foot)
 	var needs: Array = entry.get("mods", [])
@@ -836,6 +839,33 @@ func _no_scenarios() -> Control:
 # Whether it takes somebody on the other side.
 static func _needs_others(entry: Dictionary) -> bool:
 	return entry.get("versus", false) == true and int(entry.get("seats", 1)) > 1
+
+
+# Alone, somebody plays all roles of a side, so they pick for all of them. Each button goes on to the next answer.
+func _add_brings(into: Control, entry: Dictionary) -> void:
+	var flow := HFlowContainer.new()
+	flow.add_theme_constant_override("h_separation", 10)
+	flow.add_theme_constant_override("v_separation", 6)
+	into.add_child(flow)
+	var label: Label = look.label(look.say("page.brings"), 14, look.SOFT)
+	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	flow.add_child(label)
+	for c in entry.brings:
+		var at := func() -> int:
+			var now: String = picks(entry.pack, entry.scenario).get(c.value, c.now)
+			return maxi(0, c.of.find_custom(func(a: Dictionary) -> bool: return a.answer == now))
+		var made: Button = look.button(c.of[at.call()].name)
+		made.set_meta("id", "brings_" + c.value)
+		made.pressed.connect(func() -> void:
+			var next: Dictionary = c.of[(at.call() + 1) % c.of.size()]
+			_brings.get_or_add([entry.pack, entry.scenario], {})[c.value] = next.answer
+			made.text = next.name.to_upper())
+		flow.add_child(made)
+
+
+## What was picked for a battle alone: value -> answer.
+func picks(pack: String, scenario: String) -> Dictionary:
+	return _brings.get([pack, scenario], {})
 
 
 # On with the saved battle if there is one, unless it is to be from the start. Enter and a double click do what the main button does.

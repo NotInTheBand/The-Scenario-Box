@@ -471,6 +471,8 @@ func _entry(place: Dictionary, n: String, s: Dictionary, reader, problems: Array
 	e["plan"] = plan_of(place.name + "/" + n, s, first_seat(s), reader.words)
 	if not problems.is_empty():
 		e.plan.erase("map")             # nobody knows how much is in it
+	elif e.seats > 1 and not _brings_of(s, reader).is_empty():
+		e["brings"] = _brings_of(s, reader)
 	var p: Dictionary = _progress.get(id_of(place.folder) + "/" + n, {})
 	e["levels"] = reader.levels(s).keys()
 	e["levels_say"] = reader.levels_say(s)
@@ -482,6 +484,17 @@ func _entry(place: Dictionary, n: String, s: Dictionary, reader, problems: Array
 	if not saved.is_empty():
 		e["saved"] = saved
 	return e
+
+
+# What the roles of the first side can bring, for somebody who plays them all alone: [{"value", "now", "of": [{"answer", "name"}]}]
+func _brings_of(s: Dictionary, reader) -> Array:
+	var out := []
+	var side = s.seats.get(first_seat(s), {}).get("side")
+	for seat in s.seats.values():
+		for choice in seat.get("choices", {}).values() if seat.get("side") == side else []:
+			if not out.any(func(c): return c.value == choice.value) and s.get("values", {}).get(choice.value) is Dictionary:
+				out.append({"value": choice.value, "now": str(s["values"][choice.value].get("start", "")), "of": choice.of.keys().map(func(a): return {"answer": a, "name": reader.words(choice.of[a].get("name", a))})})
+	return out
 
 
 # For how many it is, their roles, and what the first of them has to do.

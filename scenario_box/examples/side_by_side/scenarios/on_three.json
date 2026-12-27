@@ -250,7 +250,6 @@
       "kind": "story",
       "lines": [
         { "who": "heron", "say": "@three.o1", "by": "near" },
-        { "who": "wren", "say": "@three.o2", "by": "near" },
         { "who": "mole", "say": "@three.o3", "by": "near" },
         { "who": "badger", "say": "@three.o4", "by": "near" }
       ]

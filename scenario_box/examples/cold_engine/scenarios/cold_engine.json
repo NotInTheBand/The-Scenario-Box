@@ -277,11 +277,11 @@
     },
     "both_dead": {
       "when": { "all": [{ "gone": "stranded" }, { "not": { "value": "home" } }] },
-      "do": [{ "fail": "reach_truck" }, { "fail": "bring_home" }, { "end": "lost", "why": "@end.dead" }]
+      "do": [{ "fail": "reach_truck" }, { "fail": "bring_home" }, { "if": { "started": "save_crates" }, "then": [{ "fail": "save_crates" }] }, { "end": "lost", "why": "@end.dead" }]
     },
     "too_late": {
       "when": { "all": [{ "ran_out": "to_closed" }, { "not": { "value": "home" } }] },
-      "do": [{ "fail": "reach_truck" }, { "fail": "bring_home" }, { "end": "lost", "why": "@end.late" }]
+      "do": [{ "fail": "reach_truck" }, { "fail": "bring_home" }, { "if": { "started": "save_crates" }, "then": [{ "fail": "save_crates" }] }, { "end": "lost", "why": "@end.late" }]
     },
     "one_dead": {
       "when": { "any": [{ "dead": "ilva" }, { "dead": "tomas" }] },

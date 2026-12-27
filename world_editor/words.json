@@ -5,7 +5,7 @@
 	"map.pick.about": "Make land from these settings until you like it, then redraw any of it. Maps that you have seen in Defilade's own editor can be opened here, too.",
 	"map.pick.roll": "Make a map",
 	"map.pick.asking": "One moment",
-	"map.pick.facts": "{km} km across. Towns: {towns}, bridges: {bridges}.",
+	"map.pick.facts": "{km} km across, {least} to {most} minutes on foot. Towns: {towns}, bridges: {bridges}.",
 	"map.foot.no_picture_text": "Defilade takes one when you look at this map in 3D in the editor there, and then it shows here, too. Until then you can see the land from above in plain shapes.",
 	"map.walk.loading": "Building the view",
 	"map.walk.failed": "The view couldn't be opened",

@@ -31,6 +31,7 @@ var houses: RefCounted
 var street: RefCounted           # edit/street.gd: many buildings at once
 var rolling: RefCounted          # edit/rolling.gd: hills all over the map
 var detour: RefCounted           # edit/detour.gd: roads around a lake
+var good_for: RefCounted         # edit/good_for.gd: what a map is good for
 var ways: RefCounted             # edit/ways.gd: round bends, and a road to a town
 var roll_amount := "some"        # few, some or many of them
 ## How the tool for buildings works: "way" ("one", "street", "area"), and for many at once "sides", "gap" and "mixed".
@@ -1106,6 +1107,17 @@ func roads_over(id: String) -> Dictionary:
 		if span.size() == 2 and map_data.length_of(span) <= map_data.about("props", {"kind": "bridge"}).most:
 			out[n] = {"span": span, "points": detour.over(road, span)}
 	return out
+
+
+## How long a way of so many metres takes, in words: "2 to 3 min on foot".
+func time_for(metres: float, drive := false, short := false) -> String:
+	var both: Array = good_for.minutes(metres, drive)
+	var unit := "min"
+	if good_for.seconds(metres, drive)[1] < 100:
+		both = good_for.seconds(metres, drive)
+		unit = "s"
+	var time: String = "%d %s" % [both[0], unit] if both[0] == both[1] else say("one.from_to", {"least": both[0], "most": "%d %s" % [both[1], unit]})
+	return time if short else say("one.by_vehicle" if drive else "one.on_foot", {"time": time})
 
 
 func _lines_of(which: String, land: Dictionary, without := "") -> Array:

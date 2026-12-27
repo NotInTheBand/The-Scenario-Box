@@ -40,7 +40,7 @@ New person makes somebody who can speak. To put them on the field alone, press P
 ## Choosing a map
 <!-- here: picker -->
 
-Choose size, season and how many towns there are, then press Roll a map until you like one. Realistic autumn, in newer versions of Defilade, comes with lakes and mountains. The maps you have seen stay in the row at the bottom, so you can go back to one. If you know the code of a map from the game, type it on the left.
+Choose size, season and how many towns there are, then press Roll a map until you like one. Realistic autumn, in newer versions of Defilade, comes with lakes and mountains. When you change a setting, a new map comes by itself. Above the map stands what it is good for, such as holding a bridge or an ambush on a road: press it to see where. The maps you have seen stay in the row at the bottom, so you can go back to one, also when you come back to this page later. If you know the code of a map from the game, type it on the left.
 
 What to look for:
 
@@ -369,7 +369,7 @@ Everything you wrote into notes is in there, too, and others can read it.
 | A group does nothing, or leaves its place | Look at what they do, and read the sentence below that. With "Go for the enemy" they decide for themselves. All others do exactly what an order says. |
 | The enemy isn't there | It comes later, and no trigger sends it. |
 | The mission doesn't end | A goal that is needed is decided by a trigger, and no trigger does. |
-| Men arrive too late | A minute for 150 metres is a guess, and under fire it takes much longer. Put them closer, or send them earlier. |
+| Men arrive too late | The times beside ways and the ruler (N) are for a clear way, and under fire it takes much longer. Put them closer, or send them earlier. |
 
 ## What to try next
 <!-- here: next -->

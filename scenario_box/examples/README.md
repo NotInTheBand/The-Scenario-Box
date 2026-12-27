@@ -1,14 +1,14 @@
 # Scenarios that come with the mod
 
-**None of these has been won in the game yet.** *The Quiet Road* was started there several times in December 2026. The hidden men were found and the trucks were gone at once, so it was rebuilt, and the new version hasn't been tried there. Strengths and times are guesses until then. `cold_engine`, *The Quiet Road* and *Bread Run* are on maps of the game that were picked for them, and their places were set by pictures of those maps. *The Chapel* has land drawn for it, because none of those had a chapel. `last_truck` draws its own towns, roads, rivers and woods, so its places already fit the land. `side_by_side` and `face_to_face` have maps drawn for them.
+**None of these has been won in the game yet.** *The Quiet Road* was started there several times in December 2026. The hidden men were found and the trucks were gone at once, so it was rebuilt, and the new version hasn't been tried there. Nor has anything that was added to these battles since: the choices, calls, countdowns and second halves. Strengths and times are guesses until then. `cold_engine`, *The Quiet Road* and *Bread Run* are on maps of the game that were picked for them, and their places were set by pictures of those maps. *The Chapel* has land drawn for it, because none of those had a chapel. `last_truck` draws its own towns, roads, rivers and woods, so its places already fit the land. `side_by_side` and `face_to_face` have maps drawn for them.
 
 | Pack | What it is | Worth copying for |
 | --- | --- | --- |
 | `last_truck` | *Hold Your Fire*, a campaign for one player. Seven missions of about 12 to 18 minutes, six on each way through | See below |
-| `small_battles` | *The Quiet Road*, an ambush | Men who lie in wait, then change hands during the battle. A column that stops and drives on |
-| | *The Chapel*, a last stand | Waves, an optional goal, help that arrives |
-| | *Bread Run*, a convoy | Vehicles on a route, men who ride and climb out, two ways to win |
-| `cold_engine` | *Cold Engine*, a rescue of about 8 minutes. An AI assistant wrote it from the guide and nothing else, as a test of the guide | People who are handed over to the player when they are found, a choice, a pursuit that depends on it |
+| `small_battles` | *The Quiet Road*, an ambush of about 6 minutes, and the way home from it | Men who lie in wait, then change hands during the battle, sooner if the player says "Now!". A column that stops and drives on. An optional goal that costs time |
+| | *The Chapel*, a last stand of about 8 minutes | Waves from a side that changes from start to start, a minute to prepare with a question, artillery that the player calls for, help that arrives |
+| | *Bread Run*, a convoy of about 8 minutes | Vehicles on a route that wait and go on when the player says so, men who ride and climb out, a countdown, houses added to a map of the game |
+| `cold_engine` | *Cold Engine*, a rescue of about 8 minutes. An AI assistant wrote it from the guide and nothing else, as a test of the guide | People who are handed over to the player when they are found, a choice, a pursuit that depends on it and comes from one of two sides |
 
 ## Hold Your Fire
 

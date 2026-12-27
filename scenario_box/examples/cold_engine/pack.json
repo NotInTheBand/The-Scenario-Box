@@ -6,8 +6,8 @@
   "scenarios": ["cold_engine"],
   "people": {
     "roan": { "name": "Cpl. Roan", "side": "west", "soldier": true, "if_dead": "base" },
-    "ilva": { "name": "Ilva, medic", "side": "west", "soldier": true, "if_dead": "tomas" },
-    "tomas": { "name": "Tomas, driver", "side": "west", "soldier": true, "if_dead": "ilva" },
+    "ilva": { "name": "Ilva", "side": "west", "soldier": true, "if_dead": "tomas" },
+    "tomas": { "name": "Tomas", "side": "west", "soldier": true, "if_dead": "ilva" },
     "base": { "name": "Base", "side": "west" }
   }
 }

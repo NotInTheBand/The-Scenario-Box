@@ -752,6 +752,7 @@ func _draw_tape(on: Control) -> void:
 			if line.size() > 2 and long * view.zoom > 60.0:
 				view.write(on, view.to_screen(line[i - 1].lerp(line[i], 0.5)) + Vector2(0, -12), "%d m" % roundi(long), 12)
 		view.write(on, view.to_screen(line[-1]) + Vector2(0, -24), "%d m" % roundi(whole), 16)
+		view.write(on, view.to_screen(line[-1]) + Vector2(0, -44), desk.time_for(whole), 13)
 	for p in tape:
 		var at: Vector2 = view.to_screen(p)
 		on.draw_circle(at, 4.0, Color.WHITE, true, -1, true)
@@ -897,6 +898,9 @@ func _draw_draft(on: Control) -> void:
 			var long := draft[-1].distance_to(next)
 			if long * view.zoom > 30.0:
 				view.write(on, view.to_screen(draft[-1].lerp(next, 0.5)) + Vector2(0, -14), "%d m" % roundi(long))
+		if desk.tool.layer == "routes" and line.size() > 1:
+			var whole: float = desk.map_data.length_of(line)
+			view.write(on, view.to_screen(line[-1]) + Vector2(0, -26), "%d m, %s" % [roundi(whole), desk.time_for(whole)], 14)
 
 
 # On a ground of its own, because it is read over houses and trees.

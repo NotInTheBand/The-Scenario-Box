@@ -695,6 +695,12 @@ func _trees_and_things() -> void:
 	var x := -60.0
 	for tile in ["Tree", "Bush", "Car", "Truck", "Bale of hay", "Stack of crates"]:
 		await t.push(tile)
+		if tile in ["Tree", "Car"]:
+			w.toast("something that was said before")
+			w._toast_since -= 2000
+			w._tool_changed()
+			await t._wait(0.6)
+			ok("%s: the line below the map speaks of turning only if it has a front, and nothing older covers it" % tile, w._hint.visible and w._hint.text == say("hint.spot" if tile == "Car" else "hint.spot_only"))
 		await t.click(on(x, 280))
 		x += 14.0
 	ok("each is placed with one click", edits.ids("props").size() == 6)
@@ -4027,7 +4033,10 @@ func _next_and_play() -> void:
 	ok("why it didn't start is said", w._sheet != null)
 	await _answer(say("close"))
 	w._start_walk()
-	await t._wait(0.6)
+	for i in 30:                  # on a busy computer the land takes longer
+		await t._wait(0.2)
+		if w.mode == "walking":
+			break
 	ok("the mission's side is there in the walk view", w.mode == "walking" and w.in_field() and w.field_view.visible)
 	await t.push(say("top.play"))
 	await t._wait(0.3)

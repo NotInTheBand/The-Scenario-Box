@@ -267,6 +267,7 @@ var _was_sharp := 0.0
 var _toast_here: StyleBoxFlat
 var _toast_is_long := false       # it has the place of the switches, too, while it is there
 var _foot_has_switches := true
+var _toast_since := 0             # when it came, in milliseconds
 var _toast_of_tool := false      # it came while a tool was in the hand
 var _details: Control
 var _problems: VBoxContainer
@@ -3196,8 +3197,10 @@ func _tool_changed() -> void:
 	hand.draft.clear()
 	if desk.tool.layer != "" and hand.measuring:
 		hand.stop()
-	if desk.tool.layer == "" and _toast_of_tool:
-		_toast_left = minf(_toast_left, 0.4)        # what a tool said to do is over with it
+	# What a tool said to do is over with it, and a new tool says what to do in the same place. Something said
+	# together with taking the tool stays.
+	if (_toast_of_tool if desk.tool.layer == "" else Time.get_ticks_msec() - _toast_since > 1500):
+		_toast_left = minf(_toast_left, 0.4)
 	_fill_strip()
 	_details.fill()
 	view.mouse_default_cursor_shape = Control.CURSOR_ARROW if desk.tool.layer == "" else Control.CURSOR_CROSS
@@ -3258,6 +3261,8 @@ func _fill_hint() -> void:
 		key = "hint.bridge"
 	elif desk.tool.layer != "":
 		key = {"line": "hint.line", "area": "hint.area", "circle": "hint.circle"}.get(desk.tool_shape(), "hint.spot")
+		if key == "hint.spot" and desk.tool.layer != "groups" and not desk.map_data.fields_of(desk.tool.layer, {"kind": desk.tool.kind}).has("facing"):
+			key = "hint.spot_only"     # a tree has no front
 	elif desk.chosen.size() == 1 and desk.layer_of(desk.chosen[0]) == "country.hills":
 		key = "hint.hill_chosen"
 	elif desk.chosen.size() == 1 and desk.layer_of(desk.chosen[0]) == "country.lakes":
@@ -3300,6 +3305,7 @@ func toast(text: String, seconds := 4.0) -> void:
 	_put_toast_away()
 	_toast_text.text = look.plain(text, 300)
 	_toast_left = seconds
+	_toast_since = Time.get_ticks_msec()
 	_toast_of_tool = desk.tool.layer != ""
 	_toast.modulate.a = 1.0
 	_toast.visible = true
@@ -4806,7 +4812,7 @@ func _take_map(code: String, survey: Dictionary) -> void:
 	if put != "":
 		set_work("mission")
 		desk.take_layer("groups")
-		view.fit(_everything(), 24.0)
+		_fit_opened()
 		toast(put, 9.0)
 	elif not is_first and begin.has_things():
 		ask_people(_say("begin.move"), _say("begin.move_text"), [

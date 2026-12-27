@@ -641,6 +641,7 @@
   "map.hint.ford": "Click on a river where men and vehicles can go through the water.",
   "map.hint.ford_river": "A ford has to be on a river.",
   "map.hint.spot": "Click to place. Keep the button held and pull to turn it.",
+  "map.hint.spot_only": "Click to place. Each click places one more. Right click or Esc ends it.",
   "map.hint.circle": "Click to place. Keep the button held and pull to make it larger.",
   "map.hint.changes": "Click a building of the map to ruin it, or pull a frame over several. How much is set on the right.",
   "map.hint.changes_gone": "Click a building of the map to take it away, or pull a frame over several.",

@@ -58,6 +58,10 @@
     "find_them": { "do": "reach", "group": "squad", "place": "hideout", "text": "Reach the stranded men" },
     "bring_home": { "do": "reach", "group": "stranded", "place": "home", "share": "half", "waits": true, "text": "Bring them home" }
   },
+  "briefing": [
+    { "say": "Four of ours are cut off in that wood. Bring them home.", "who": "base", "look": "hideout" },
+    { "draw": "arrow", "from": "home", "to": "hideout", "ink": "blue" }
+  ],
   "talks": {
     "opening": {
       "kind": "story",

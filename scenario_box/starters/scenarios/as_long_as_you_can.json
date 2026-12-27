@@ -1,0 +1,169 @@
+{
+  "format": 1,
+  "version": "0.1",
+  "title": "As long as you can",
+  "about": "Wave after wave, each from another side. How many can you beat?",
+  "minutes": 12,
+  "note": "Shows waves that never stop, places picked by chance, a number that counts, and an ending that tells it.",
+  "map": { "code": "NOT-CHOSEN-YET" },
+  "sides": {
+    "west": { "led_by": "players" },
+    "east": { "led_by": "story" }
+  },
+  "seats": { "first": { "name": "Commander", "side": "west" } },
+  "people": {
+    "sergeant": { "name": "Sgt. Hale", "side": "west", "soldier": true, "if_dead": "base" },
+    "base": { "name": "Base", "side": "west" }
+  },
+  "places": {
+    "camp": { "name": "Camp", "at": [0, 0], "radius": 45 },
+    "side_a": { "name": "First side", "at": [20, -290], "radius": 30 },
+    "side_b": { "name": "Second side", "at": [300, 60], "radius": 30 },
+    "side_c": { "name": "Third side", "at": [-60, 290], "radius": 30 }
+  },
+  "groups": {
+    "squad": {
+      "name": "Your squads",
+      "side": "west",
+      "units": ["rifles", "rifles", "mg"],
+      "at": "camp",
+      "people": ["sergeant"],
+      "seat": "first"
+    },
+    "fresh_men": { "name": "Fresh men", "side": "west", "units": ["rifles:6"], "at": "camp", "waits": true, "seat": "first" },
+    "wave": {
+      "name": "Wave",
+      "side": "east",
+      "units": ["rifles", "rifles:4"],
+      "at": "side_a",
+      "waits": true,
+      "order": { "do": "attack", "place": "camp" }
+    },
+    "more_men": {
+      "name": "More men",
+      "note": "Come along from the fourth wave on",
+      "side": "east",
+      "units": ["rifles"],
+      "at": "side_c",
+      "waits": true,
+      "order": { "do": "attack", "place": "camp" }
+    },
+    "carrier": {
+      "name": "Carrier",
+      "note": "Comes with every third wave",
+      "side": "east",
+      "units": ["apc"],
+      "at": "side_b",
+      "waits": true,
+      "order": { "do": "attack", "place": "camp" }
+    }
+  },
+  "values": {
+    "beaten": { "type": "number", "start": 0, "least": 0, "most": 99 },
+    "fighting": { "type": "switch", "start": false, "note": "On while a wave is there" },
+    "to_next": { "type": "number", "start": 0, "least": 0, "most": 120 }
+  },
+  "goals": { "hold_on": { "do": "story", "place": "camp", "text": "Hold the camp for five waves, or longer" } },
+  "ends_by": "events",
+  "endings": {
+    "held": {
+      "result": "won",
+      "title": "Long enough",
+      "text": "You beat {beaten} waves. Everybody else got away while they were busy with you."
+    }
+  },
+  "wiped_out": "goes_on",
+  "briefing": [
+    { "say": "Hold that camp. Every wave you beat gives the others more time.", "who": "base", "look": "camp" },
+    { "say": "Nobody knows from where they'll come next. After five waves you've done enough.", "who": "base" },
+    { "draw": "circle", "at": "camp", "ink": "blue", "text": "You" }
+  ],
+  "talks": {
+    "opening": {
+      "kind": "story",
+      "lines": [{ "who": "sergeant", "say": "Ammunition to the middle. We'll be here for a while.", "by": "radio" }]
+    },
+    "they_come": { "kind": "battle", "lines": [{ "who": "sergeant", "say": "Here they come again!", "by": "shout" }] },
+    "help": { "kind": "battle", "lines": [{ "who": "base", "say": "Six men are with you, and there's fresh ammunition.", "by": "radio" }] },
+    "enough": {
+      "kind": "story",
+      "lines": [{ "who": "base", "say": "That's five. You've done enough. Everything now is a gift.", "by": "radio" }]
+    },
+    "camp_lost": { "kind": "battle", "lines": [{ "who": "sergeant", "say": "They're in the camp! Throw them out!", "by": "shout" }] }
+  },
+  "events": {
+    "opening": {
+      "name": "Opening",
+      "when": { "after": "0:03" },
+      "do": [
+        { "show": "beaten", "text": "Waves beaten" },
+        { "countdown": "to_next", "for": "0:45" },
+        { "show": "to_next", "text": "Next wave", "like": "time" },
+        { "talk": "opening" }
+      ]
+    },
+    "next_wave": {
+      "name": "The next wave",
+      "note": "The side is picked anew each time. Change the units of \"Wave\" to make it harder.",
+      "when": { "all": [{ "ran_out": "to_next" }, { "not": { "value": "fighting" } }] },
+      "repeat": { "rest": "0:05" },
+      "do": [
+        { "hide": "to_next" },
+        { "pick_place": ["side_a", "side_b", "side_c"], "as": "side" },
+        { "send": "wave", "at": "$side", "anew": true },
+        { "set": "fighting", "to": true },
+        { "look": "$side" },
+        { "talk": "they_come", "meanwhile": true },
+        { "if": { "value": "beaten", "at_least": 3 }, "then": [{ "send": "more_men", "at": "$side", "anew": true }] },
+        { "if": { "is": "=beaten % 3 == 2" }, "then": [{ "send": "carrier", "at": "$side", "anew": true }] }
+      ]
+    },
+    "wave_beaten": {
+      "name": "A wave is beaten",
+      "when": { "all": [{ "gone": "wave" }, { "value": "fighting" }] },
+      "repeat": { "rest": "0:05" },
+      "do": [
+        { "set": "fighting", "to": false },
+        { "add": "beaten", "by": 1 },
+        { "countdown": "to_next", "for": "0:40" },
+        { "show": "to_next", "text": "Next wave", "like": "time" }
+      ]
+    },
+    "help": {
+      "name": "Help after the third wave",
+      "when": { "value": "beaten", "at_least": 3 },
+      "do": [{ "send": "fresh_men" }, { "resupply": "squad" }, { "talk": "help" }]
+    },
+    "enough": {
+      "name": "Five waves are enough",
+      "when": { "value": "beaten", "at_least": 5 },
+      "do": [{ "finish": "hold_on" }, { "talk": "enough" }]
+    },
+    "all_of_them": {
+      "name": "Ten waves",
+      "note": "The enemy has nobody left. Without this it would really go on for ever.",
+      "when": { "value": "beaten", "at_least": 10 },
+      "do": [{ "end": "held" }]
+    },
+    "in_the_camp": {
+      "name": "They are in the camp",
+      "when": { "holds": "camp", "side": "east" },
+      "stays_true": "0:05",
+      "repeat": { "rest": "0:45" },
+      "do": [{ "talk": "camp_lost" }]
+    },
+    "over": {
+      "name": "The camp is lost",
+      "note": "With five waves or more it counts as won.",
+      "when": { "any": [{ "gone": "west" }, { "holds": "camp", "side": "east" }] },
+      "stays_true": "0:40",
+      "do": [
+        {
+          "if": { "value": "beaten", "at_least": 5 },
+          "then": [{ "end": "held" }],
+          "else": [{ "fail": "hold_on" }, { "end": "lost", "why": "The camp fell too early. The others needed more time." }]
+        }
+      ]
+    }
+  }
+}

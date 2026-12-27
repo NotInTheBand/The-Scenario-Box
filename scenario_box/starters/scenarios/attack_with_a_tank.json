@@ -1,0 +1,150 @@
+{
+  "format": 1,
+  "version": "0.1",
+  "title": "Attack with a tank",
+  "about": "An attack with a tank and infantry. Rockets wait on the way, and one load of shells is ready.",
+  "minutes": 9,
+  "note": "Shows how a player calls for something, how an enemy lies in wait, and what comes only on hard.",
+  "map": { "code": "NOT-CHOSEN-YET" },
+  "sides": {
+    "west": { "led_by": "players" },
+    "east": { "led_by": "ai" }
+  },
+  "seats": { "first": { "name": "Commander", "side": "west" } },
+  "people": {
+    "sergeant": { "name": "Sgt. Hale", "side": "west", "soldier": true, "if_dead": "base" },
+    "base": { "name": "Base", "side": "west" }
+  },
+  "places": {
+    "start": { "name": "Start", "at": [-330, 20], "radius": 30 },
+    "hilltop": { "name": "Hilltop", "at": [0, 0], "radius": 45 },
+    "rocket_wood": { "name": "Rockets in the wood", "at": [-120, -90], "radius": 22 },
+    "far_side": { "name": "Behind the hilltop", "at": [300, -40], "radius": 30 }
+  },
+  "groups": {
+    "tank": { "name": "Your tank", "side": "west", "units": ["tank"], "at": "start", "seat": "first" },
+    "squad": {
+      "name": "Your squads",
+      "side": "west",
+      "units": ["rifles", "rifles"],
+      "at": "start",
+      "people": ["sergeant"],
+      "seat": "first"
+    },
+    "defenders": {
+      "name": "Defenders",
+      "side": "east",
+      "units": ["rifles", "mg"],
+      "at": "hilltop",
+      "owner": "story",
+      "order": { "do": "hold", "place": "hilltop" }
+    },
+    "rockets": {
+      "name": "Rocket team",
+      "side": "east",
+      "units": ["at"],
+      "at": "rocket_wood",
+      "owner": "story",
+      "order": { "do": "hold", "place": "rocket_wood", "quiet": true }
+    },
+    "their_tank": {
+      "name": "Their tank",
+      "note": "Comes only on hard",
+      "side": "east",
+      "units": ["tank"],
+      "at": "far_side",
+      "waits": true,
+      "with": { "difficulty": "hard" },
+      "owner": "story",
+      "order": { "do": "attack", "place": "hilltop" }
+    },
+    "reserve": {
+      "name": "Reserve",
+      "side": "east",
+      "units": ["rifles", "rifles:5"],
+      "at": "far_side",
+      "waits": true,
+      "owner": "story",
+      "order": { "do": "attack", "place": "hilltop" }
+    }
+  },
+  "values": {
+    "shells": { "type": "number", "start": 1, "least": 0, "most": 3 },
+    "time_left": { "type": "number", "start": 0, "least": 0, "most": 1800 }
+  },
+  "goals": {
+    "take_hilltop": { "do": "take", "place": "hilltop", "text": "Take the hilltop" },
+    "beat_reserve": { "do": "destroy", "group": "reserve", "share": 0.7, "after": "take_hilltop", "text": "Beat back the counter-attack" },
+    "keep_tank": { "do": "story", "optional": true, "unless_failed": true, "text": "Bring the tank through" }
+  },
+  "briefing": [
+    { "say": "Take that hilltop. A squad and a machine gun hold it.", "who": "base", "look": "hilltop" },
+    { "say": "There may be rockets in the wood beside the way. We have one load of shells for you.", "who": "base", "look": "rocket_wood" },
+    { "draw": "arrow", "from": "start", "to": "hilltop", "ink": "blue" },
+    { "draw": "circle", "at": "rocket_wood", "ink": "red", "text": "Rockets?" }
+  ],
+  "talks": {
+    "opening": {
+      "kind": "story",
+      "lines": [{ "who": "sergeant", "say": "The tank stays behind us until that wood is clear.", "by": "radio" }]
+    },
+    "shells": { "kind": "battle", "lines": [{ "who": "base", "say": "Shells on the way. That's all we have.", "by": "radio" }] },
+    "rockets_seen": { "kind": "battle", "lines": [{ "who": "sergeant", "say": "Rockets in the wood! Get the tank back!", "by": "shout" }] },
+    "counter": { "kind": "battle", "lines": [{ "who": "sergeant", "say": "They want it back! From the other side!", "by": "shout" }] },
+    "tank_lost": { "kind": "battle", "lines": [{ "who": "sergeant", "say": "We've lost the tank. On foot, then.", "by": "radio" }] }
+  },
+  "events": {
+    "opening": {
+      "name": "Opening",
+      "when": { "after": "0:03" },
+      "do": [
+        { "countdown": "time_left", "for": "13:00" },
+        { "show": "time_left", "text": "Time left", "like": "time" },
+        { "talk": "opening" }
+      ]
+    },
+    "shells_wood": {
+      "name": "Shells on the wood",
+      "note": "The player gets a button for this. Both buttons share the same load.",
+      "when": { "all": [{ "called": "Shells on the wood" }, { "value": "shells", "at_least": 1 }] },
+      "do": [
+        { "add": "shells", "by": -1 },
+        { "talk": "shells", "meanwhile": true },
+        { "wait": "0:08" },
+        { "fire": "rocket_wood", "size": "medium", "for": "0:15" }
+      ]
+    },
+    "shells_hilltop": {
+      "name": "Shells on the hilltop",
+      "when": { "all": [{ "called": "Shells on the hilltop" }, { "value": "shells", "at_least": 1 }] },
+      "do": [
+        { "add": "shells", "by": -1 },
+        { "talk": "shells", "meanwhile": true },
+        { "wait": "0:08" },
+        { "fire": "hilltop", "size": "medium", "for": "0:15" }
+      ]
+    },
+    "rockets_seen": {
+      "name": "Somebody sees the rockets",
+      "when": { "notices": "squad", "what": "rockets", "how": "seen" },
+      "do": [{ "look": "rocket_wood" }, { "talk": "rockets_seen" }]
+    },
+    "tank_lost": {
+      "name": "The tank is lost",
+      "when": { "vehicles": "tank", "at_most": 0 },
+      "do": [{ "fail": "keep_tank" }, { "talk": "tank_lost" }]
+    },
+    "counter_attack": {
+      "name": "Counter-attack",
+      "when": { "done": "take_hilltop" },
+      "do": [{ "wait": "0:30" }, { "send": "their_tank" }, { "send": "reserve" }, { "talk": "counter" }]
+    },
+    "time_is_up": {
+      "name": "Time is up",
+      "note": "Without this, a player who stops could sit here for ever. Change the time in \"Opening\", or delete both.",
+      "when": { "all": [{ "ran_out": "time_left" }, { "not": { "done": "take_hilltop" } }] },
+      "do": [{ "end": "lost", "why": "It took too long. They have brought more men up." }]
+    },
+    "no_time_any_more": { "name": "The clock stops", "when": { "done": "take_hilltop" }, "do": [{ "hide": "time_left" }] }
+  }
+}

@@ -56,6 +56,11 @@
     }
   },
   "goals": { "hold_out": { "do": "hold", "place": "crossroads", "for": "6:00", "text": "Hold the crossroads" } },
+  "briefing": [
+    { "say": "Hold the crossroads for six minutes. Then help is there.", "who": "base", "look": "crossroads" },
+    { "say": "They'll try more than one side.", "who": "base" },
+    { "draw": "circle", "at": "crossroads", "ink": "blue", "text": "You" }
+  ],
   "talks": {
     "opening": {
       "kind": "story",

@@ -1,6 +1,6 @@
 extends PanelContainer
 ## One thing the player should know before they choose: the game stopped last time, or an update of Defilade has switched a
-## part of the Box off. With a report to copy, and gone with one click.
+## part of the Box off. One line, and the rest on demand: the page below needs the room. With a report to copy, and gone with one click.
 
 signal copied
 signal hidden_by_player
@@ -19,9 +19,17 @@ func _ready() -> void:
 	add_theme_stylebox_override("panel", back)
 	var all: HBoxContainer = look.row(20)
 	add_child(all)
-	var words: Label = look.paragraph(text, 4, 15, look.INK)
+	var first := text.find(". ") + 1
+	var words: Label = look.paragraph(text.left(first) if first > 0 else text, 6, 15, look.INK)
 	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	all.add_child(words)
+	var more: Button = look.button(look.say("care.more"))
+	more.visible = first > 0
+	more.pressed.connect(func() -> void:
+		words.text = text
+		more.hide()
+		_copy.grab_focus())
+	all.add_child(more)
 	_copy = look.button(look.say("care.copy"))
 	_copy.pressed.connect(func() -> void:
 		copied.emit()
@@ -30,5 +38,5 @@ func _ready() -> void:
 	var away: Button = look.button(look.say("care.hide"))
 	away.pressed.connect(func() -> void: hidden_by_player.emit())
 	all.add_child(away)
-	for b in [_copy, away]:
+	for b in [more, _copy, away]:
 		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER

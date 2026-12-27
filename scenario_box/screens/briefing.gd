@@ -84,7 +84,12 @@ func _ready() -> void:
 	var back: Button = look.button(look.say("page.back"))
 	back.pressed.connect(_end.bind(left))
 	foot.add_child(back)
-	foot.add_child(look.keys(look.say("briefing.keys")))
+	var keys: Label = look.keys(look.say("briefing.keys"))
+	foot.add_child(keys)
+	# Whoever can't see all of it should know that there is more.
+	var bar := _scroll.get_v_scroll_bar()
+	bar.changed.connect(func() -> void:
+		keys.text = look.say("briefing.keys_more" if bar.max_value > bar.page + 1.0 else "briefing.keys"))
 	if lines.any(func(line: Dictionary) -> bool: return line.get("voice") != null):
 		_listen = look.button("")
 		_listen.pressed.connect(func() -> void:

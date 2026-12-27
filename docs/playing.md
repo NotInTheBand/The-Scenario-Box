@@ -17,7 +17,7 @@ Every way through the player's half of the Box, step by step, for people who cha
 ## 1. Choose
 
 1. The main menu has the button **Scenarios**. If it can't be placed after an update of the game, F7 opens the page.
-2. The page shows the list on the left and the chosen scenario on the right: map, length, players, what it's about, own progress, needed mods. Whoever hasn't played it yet reads the first goals in the place of their progress, or the roles if there are several. A campaign is a line of numbered missions: what is won has a tick, and the next one is filled. Where people play against each other, "With others" is the main button.
+2. The page shows the list on the left and the chosen scenario on the right: map, length, players, what it's about, own progress, needed mods. Whoever hasn't played it yet reads the first goals in the place of their progress, or the roles if there are several. A campaign is a line of numbered missions: what is won has a tick, and the next one is filled. Where people play against each other, "With others" is the main button. With large text in a small window the sketch gives way to the words, and so do the tips. Tips come only once something was played.
    - Of the scenarios that come with the mod, the campaign stands first, and those for several players last. A mission of a campaign has its number. As long as nothing was played, the first one says that it's a good place to begin, and is chosen.
    - With several roles, **With others** leads to the lobbies.
    - Arrows choose, Enter or a double click plays, Esc leads back.

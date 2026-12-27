@@ -44,6 +44,7 @@ var _choices: Array[Button] = []
 var _on := -1               # which choice the keys stand at, -1 while the keys belong to the battle
 var _card: Control
 var _notice: PanelContainer
+var _later := []               # notices that came while the title was there: [text, colour, seconds]
 var _goals_box: PanelContainer
 var _goals_list: VBoxContainer
 var _goals_title: Label
@@ -169,6 +170,7 @@ func clear() -> void:
 	_notice = null
 	_goals.clear()
 	_changed.clear()
+	_later.clear()
 	_began = -1.0
 	_news.clear()
 	_drop(_told)
@@ -185,6 +187,8 @@ func tick(battle_time: float) -> void:
 	_began = now if _began < 0.0 or now < _began else _began
 	if now >= _settles:
 		_show_goals()
+	if not _later.is_empty() and not _is_up(_card) and not _is_up(_notice):
+		show_notice.callv(_later.pop_front())
 	_tell_news()
 	if _line != null and _line_at.seconds > 0.0:
 		var gone := clampf((now - _line_at.from) / _line_at.seconds, 0.0, 1.0)
@@ -404,6 +408,13 @@ func _choice(text: Variant, by_default: bool, lines: int) -> Button:
 
 func show_card(text: String, under: String, seconds: float) -> void:
 	_drop(_card)
+	# The title has the top for itself.
+	if _is_up(_notice) and _notice.has_meta("told") and not _notice.get_meta("told")[1] == look.WARN:
+		_later.push_front(_notice.get_meta("told"))
+		_drop(_notice)
+		_notice = null
+	_drop(_told)
+	_told = null
 	_card = Control.new()
 	_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_card.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -469,13 +480,18 @@ func end_card() -> void:
 	_card = null
 
 
-## A short message at the top, for notes and for trouble.
+## A short message at the top, for notes and for trouble. It waits until a title is over, but trouble doesn't.
 func show_notice(text: String, colour: Color, seconds := 8.0) -> void:
+	if _is_up(_card) and colour != look.WARN:
+		_later.append([text, colour, seconds])
+		_later = _later.slice(-4)
+		return
 	_drop(_notice)
 	# Both have the same place. What was told about a goal can also be seen in the list.
 	_drop(_told)
 	_told = null
 	_notice = look.pane(14, colour)
+	_notice.set_meta("told", [text, colour, seconds])
 	_notice.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_notice.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_notice.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -520,6 +536,10 @@ func show_goal(goal: Dictionary) -> void:
 		row.create_tween().tween_property(row, "modulate", Color.WHITE, 2.5)
 
 
+static func _is_up(what) -> bool:
+	return is_instance_valid(what) and what.visible
+
+
 # At the top, where nobody misses it: a new goal, or one that is done or failed. It waits for the title and for notices.
 func _tell_news() -> void:
 	if is_instance_valid(_told) and now >= _told_until:
@@ -528,7 +548,7 @@ func _tell_news() -> void:
 		_told = null
 	# Meanwhile it may be true no longer.
 	_news = _news.filter(func(one: Array) -> bool: return _goals.has(one[2]) and _goals[one[2]].state == one[3])
-	if _news.is_empty() or covered or [_told, _card, _notice].any(func(one) -> bool: return is_instance_valid(one) and one.visible):
+	if _news.is_empty() or covered or [_told, _card, _notice].any(_is_up):
 		return
 	# What has to be done comes before what may be done.
 	_news.sort_custom(func(a: Array, b: Array) -> bool: return a[0] != "extra" and b[0] == "extra")

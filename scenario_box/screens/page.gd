@@ -471,7 +471,12 @@ func _choose_row(row: int) -> void:
 	_empty_detail()
 	_detail.add_child(_sheet(entries[i]))
 	# One line about it is enough at a time.
-	tips.rest(_tip, not notice.is_empty() or not (entries[i].get("lacks", []) as Array).is_empty())
+	tips.rest(_tip, not notice.is_empty() or _is_small() or not (entries[i].get("lacks", []) as Array).is_empty() or blocked == "" and _played_last() < 0)
+
+
+# Large text in a small window: there is only room for what the page is about.
+func _is_small() -> bool:
+	return look.big >= 1.3 and get_viewport().get_visible_rect().size.y < 900.0
 
 
 func _keep_in_sight() -> void:
@@ -507,7 +512,7 @@ func _sheet(entry: Dictionary) -> Control:
 	picture.custom_minimum_size.y = 150 if look.big < 1.3 else 40
 	all.add_child(picture)
 	# With big text the lines about a save need its room, or "Back" would lie outside of a small window.
-	picture.visible = not (entry.get("saved") is Dictionary and look.big > 1.2)
+	picture.visible = not _is_small() and not (entry.get("saved") is Dictionary and look.big > 1.2)
 
 	var frame := MarginContainer.new()
 	for side in ["left", "right"]:
@@ -607,7 +612,7 @@ func _sheet(entry: Dictionary) -> Control:
 		under.add_child(own)
 		_add_removing(own, entry)
 
-	if not (entry.get("lacks", []) as Array).is_empty():
+	if not (entry.get("lacks", []) as Array).is_empty() and not _is_small():
 		under.add_child(tips.line("needs"))
 	var foot: HBoxContainer = look.row(20)
 	under.add_child(foot)

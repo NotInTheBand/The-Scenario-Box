@@ -55,6 +55,9 @@ func _ready() -> void:
 	backdrop.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	back.add_child(backdrop)
 	add_child(back)
+	# Every pixel as it is. Without it a small window shows as much as one of 1600x900, only smaller.
+	if options.has("unscaled"):
+		get_window().content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
 	if options.has("size"):
 		get_window().size = Vector2i(int(options.size.get_slice("x", 0)), int(options.size.get_slice("x", 1)))
 	# A mistake in a script stops what waits for it. Then this ends the run. All of it takes about 80 seconds here, and more on
@@ -354,10 +357,12 @@ func _notice() -> void:
 	screens.tell_notice(told)
 	screens.show_page(_entries())
 	await _wait(0.1)
-	_check("the page says that the game stopped", _shows(told))
+	_check("the page says in one line that the game stopped", _shows(told.left(told.find(". ") + 1)) and not _shows(told))
 	_check("the list still has the focus", screens._page._rows[screens._page._at].has_focus())
 	await _shot("5d-notice")
 	said.clear()
+	await _press("care.more")
+	_check("and the rest when asked", _shows(told))
 	await _press("care.copy")
 	_check("the report is asked for", said == [{m = "copy_report"}] and screens._page.before_all._copy.text == words["care.copied"].to_upper())
 	said.clear()

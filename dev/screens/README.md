@@ -10,6 +10,7 @@ godot --path dev/screens -- --shots=/some/folder   # also save a picture of each
 It ends with "All tries passed." or names what failed, and the exit code says the same. On a computer without a screen, put `xvfb-run -a` in front.
 
 - `--resolution 1280x720` (before the `--`) tries another size of window.
+- `--unscaled` draws a small window with every pixel as it is, which is harder than what we fit everything to: `--resolution 1280x720` shows as much as 1600x900 otherwise. Not all tries pass with it.
 - `--text=150`, `--contrast` and `--calm` show everything with these settings of a player.
 - `--long` makes every text of ours 40% longer, as in other languages.
 - `--language=de` shows our texts in that language, for the first scene, `together.tscn` and `gods_eye.tscn`.

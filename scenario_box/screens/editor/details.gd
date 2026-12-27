@@ -61,6 +61,7 @@ func _fill_now() -> void:
 	if window.fill_helper_side(_all):
 		return
 	window.last_try.fill(_all)
+	window.lesson.fill(_all)
 	window.first_steps.fill(_all)
 	if desk.work == "mission":
 		mission_details.fill(_all)

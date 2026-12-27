@@ -1,6 +1,7 @@
 {
   "format": 1,
   "version": "0.1",
+  "desk": { "demo": "convoy" },
   "title": "@convoy.title",
   "about": "@convoy.about",
   "minutes": 8,

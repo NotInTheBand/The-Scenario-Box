@@ -1,6 +1,7 @@
 {
   "format": 1,
   "version": "0.1",
+  "desk": { "demo": "hold_your_fire" },
   "title": "@hold_your_fire.title",
   "about": "@hold_your_fire.about",
   "minutes": 16,

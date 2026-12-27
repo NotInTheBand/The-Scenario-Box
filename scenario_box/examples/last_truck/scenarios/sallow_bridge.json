@@ -1,6 +1,7 @@
 {
   "format": 1,
   "version": "0.1",
+  "desk": { "demo": "sallow_bridge" },
   "title": "@sallow_bridge.title",
   "about": "@sallow_bridge.about",
   "minutes": 10,

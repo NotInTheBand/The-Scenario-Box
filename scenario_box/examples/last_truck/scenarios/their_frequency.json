@@ -1,6 +1,7 @@
 {
   "format": 1,
   "version": "0.1",
+  "desk": { "demo": "their_frequency" },
   "title": "@their_frequency.title",
   "about": "@their_frequency.about",
   "minutes": 15,

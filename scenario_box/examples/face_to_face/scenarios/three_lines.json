@@ -1,6 +1,7 @@
 {
   "format": 1,
   "version": "0.1",
+  "desk": { "demo": "three_lines" },
   "title": "@lines.title",
   "about": "@lines.about",
   "minutes": 18,

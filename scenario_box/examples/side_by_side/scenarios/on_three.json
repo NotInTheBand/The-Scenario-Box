@@ -1,6 +1,7 @@
 {
   "format": 1,
   "version": "0.1",
+  "desk": { "demo": "on_three" },
   "title": "@three.title",
   "about": "@three.about",
   "minutes": 14,

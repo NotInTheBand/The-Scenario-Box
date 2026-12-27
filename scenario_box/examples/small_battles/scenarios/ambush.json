@@ -1,6 +1,7 @@
 {
   "format": 1,
   "version": "0.1",
+  "desk": { "demo": "ambush" },
   "title": "@ambush.title",
   "about": "@ambush.about",
   "minutes": 5,

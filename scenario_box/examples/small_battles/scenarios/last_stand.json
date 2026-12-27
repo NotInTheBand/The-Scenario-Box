@@ -1,6 +1,7 @@
 {
   "format": 1,
   "version": "0.1",
+  "desk": { "demo": "last_stand" },
   "title": "@stand.title",
   "about": "@stand.about",
   "minutes": 8,

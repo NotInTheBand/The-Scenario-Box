@@ -1,6 +1,7 @@
 {
   "format": 1,
   "version": "1.0",
+  "desk": { "demo": "cold_engine" },
   "note": "The way out runs west along one road, over a crossing about halfway to the truck. A wood south of the crossing hides whoever comes that way. The patrol comes from the north-west, behind hedges, or down the road from the village: it differs from start to start. On hard the patrol is on its way from the start, so somebody has to be at the truck before it.",
   "title": "@cold.title",
   "about": "@cold.about",

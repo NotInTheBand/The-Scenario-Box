@@ -1,6 +1,7 @@
 {
   "format": 1,
   "version": "0.1",
+  "desk": { "demo": "house_call" },
   "title": "@house_call.title",
   "about": "@house_call.about",
   "minutes": 13,

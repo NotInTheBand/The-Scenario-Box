@@ -66,6 +66,7 @@ It ends with "All tries passed." or names what failed, and the exit code says th
   - `broken_silence` (words put on the players' way where a dry run was silent)
   - `opened_by_answer` (a question to the players, and the goal that an answer opens)
   - `long_ways` (a dry run whose groups go around water, or have no way)
+  - `lessons` (what stands beside a copy of each Demo Mission, and where it leads)
   - `mended`, `gone_mended` and `advised` (what is said about a problem, and the buttons under it)
   - `asked_on_the_page` (a question typed on the page of talks)
   - `rescue` (a group in a vehicle by right click, bringing somebody somewhere, somebody comes near)

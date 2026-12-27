@@ -1,6 +1,7 @@
 {
   "format": 1,
   "version": "0.1",
+  "desk": { "demo": "until_morning" },
   "title": "@night.title",
   "about": "@night.about",
   "minutes": 20,

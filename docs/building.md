@@ -17,7 +17,7 @@ Main menu, **Scenarios**, **Build your own**.
 | To make another like it, or clear up | The two small buttons beside one of "Yours" | A copy with a name of its own, written when it is saved. Or it leaves the list: its folder moves to `removed`, beside `mine`, and nothing is deleted. One press brings it back as long as the editor is open |
 | A whole campaign once more, their own or the demo | "Copy all" beside its name, in either list | A copy with all missions, the ways between them, people, words, sounds and dry runs, written at once under "Yours". If one of its files can't be read, nothing is copied and they are told |
 | To go on | One of "Yours", the latest first, or "Open in the editor" beside it on the Scenarios page | The editor. If there is newer work that was never saved, they are asked which one they want |
-| To learn from a Demo Mission | On the Scenarios page "Open a copy in the editor" beside it, or in the editor one of "Open a copy of a Demo Mission" | A copy, open at its mission with the groups on the map. The demo stays as it is |
+| To learn from a Demo Mission | On the Scenarios page "Open a copy in the editor" beside it, or in the editor one of "Open a copy of a Demo Mission" | A copy, open at its mission with the groups on the map. While nothing is chosen, "What this demo shows" on the right has three or four things to look at and one or two to change first. A press chooses one, with a sentence about what to notice above its settings, and "Next" leads on. The cross takes the hints away for good, undo brings them back. The triggers lie in named folders. The demo stays as it is |
 
 Under each demo stands what it is about. **Read the guide** opens the maker's guide.
 

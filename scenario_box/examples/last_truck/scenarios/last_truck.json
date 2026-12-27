@@ -1,6 +1,7 @@
 {
   "format": 1,
   "version": "0.1",
+  "desk": { "demo": "last_truck" },
   "title": "@last_truck.title",
   "about": "@last_truck.about",
   "minutes": 13,

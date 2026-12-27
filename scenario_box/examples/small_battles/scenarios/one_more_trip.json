@@ -1,6 +1,7 @@
 {
   "format": 1,
   "version": "0.1",
+  "desk": { "demo": "one_more_trip" },
   "title": "@trip.title",
   "about": "@trip.about",
   "minutes": 11,

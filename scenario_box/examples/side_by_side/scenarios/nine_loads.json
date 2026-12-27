@@ -1,6 +1,7 @@
 {
   "format": 1,
   "version": "0.1",
+  "desk": { "demo": "nine_loads" },
   "title": "@loads.title",
   "about": "@loads.about",
   "minutes": 12,

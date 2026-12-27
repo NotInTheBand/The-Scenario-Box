@@ -139,6 +139,11 @@ var last_try: RefCounted:
 		if last_try == null:
 			last_try = _put_in("last_try")
 		return last_try
+var lesson: RefCounted:
+	get:
+		if lesson == null:
+			lesson = _put_in("lesson")
+		return lesson
 var leads: RefCounted
 var mend: RefCounted:
 	get:

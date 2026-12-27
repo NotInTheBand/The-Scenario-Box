@@ -63,7 +63,37 @@
           "density": 60
         }
       },
-      "starts": { "west_start": { "at": [-460, 0], "side": "west" }, "east_start": { "at": [460, 0], "side": "east" } }
+      "starts": { "west_start": { "at": [-460, 0], "side": "west" }, "east_start": { "at": [460, 0], "side": "east" } },
+      "hills": {
+        "rise_w": { "kind": "hill", "points": [[95, -215], [105, -150]], "width": 90, "height": 6, "top": 20 },
+        "rise_e": { "kind": "hill", "points": [[-95, 215], [-105, 150]], "width": 90, "height": 6, "top": 20 }
+      },
+      "fields": {
+        "road_field_w": { "kind": "stubble", "outline": [[-390, -18], [-262, -16], [-262, -95], [-335, -98]] },
+        "road_field_e": { "kind": "stubble", "outline": [[390, 18], [262, 16], [262, 95], [335, 98]] },
+        "mill_field_w": { "kind": "green", "outline": [[-88, -155], [-12, -158], [-14, -245], [-84, -245]] },
+        "mill_field_e": { "kind": "green", "outline": [[88, 155], [12, 158], [14, 245], [84, 245]] },
+        "church_field_w": { "kind": "stubble", "outline": [[-96, 72], [-34, 72], [-34, 130], [-98, 132]] },
+        "church_field_e": { "kind": "stubble", "outline": [[96, -72], [34, -72], [34, -130], [98, -132]] }
+      }
+    },
+    "props": {
+      "road_hedge_w": { "kind": "hedge", "points": [[-255, -20], [-255, -92]], "seed": 3 },
+      "road_hedge_e": { "kind": "hedge", "points": [[255, 20], [255, 92]], "seed": 3 },
+      "mill_hedge_w": { "kind": "hedge", "points": [[-92, -158], [-90, -242]], "seed": 3 },
+      "mill_hedge_e": { "kind": "hedge", "points": [[92, 158], [90, 242]], "seed": 3 },
+      "church_hedge_w": { "kind": "hedge", "points": [[-104, 74], [-106, 128]], "seed": 3 },
+      "church_hedge_e": { "kind": "hedge", "points": [[104, -74], [106, -128]], "seed": 3 },
+      "church_wall_w": { "kind": "stone_wall", "points": [[-100, -22], [-102, -46]], "tall": 1.1 },
+      "church_wall_e": { "kind": "stone_wall", "points": [[100, 22], [102, 46]], "tall": 1.1 },
+      "far_wall_w": { "kind": "stone_wall", "points": [[-60, -374], [-62, -398]], "tall": 1.1 },
+      "far_wall_e": { "kind": "stone_wall", "points": [[60, 374], [62, 398]], "tall": 1.1 },
+      "bale_1_w": { "kind": "bale", "at": [-310, -52], "seed": 1 },
+      "bale_1_e": { "kind": "bale", "at": [310, 52], "seed": 1 },
+      "bale_2_w": { "kind": "bale", "at": [-300, -60], "seed": 2 },
+      "bale_2_e": { "kind": "bale", "at": [300, 60], "seed": 2 },
+      "bale_3_w": { "kind": "bale", "at": [-70, 104], "seed": 3 },
+      "bale_3_e": { "kind": "bale", "at": [70, -104], "seed": 3 }
     }
   },
   "sides": { "west": { "led_by": "players" }, "east": { "led_by": "players" } },
@@ -511,6 +541,13 @@
       "kind": "battle",
       "heard_by": "east",
       "lines": [{ "who": "ringer_east", "say": "@bells.x.early_east", "by": "radio" }]
+    },
+    "swallows": { "kind": "battle", "lines": [{ "who": "sexton", "say": "@bells.x.swallows", "by": "radio" }], "heard_by": "everyone" },
+    "window": { "kind": "battle", "lines": [{ "who": "sexton", "say": "@bells.x.window", "by": "radio" }], "heard_by": "everyone" },
+    "still_hangs": {
+      "kind": "battle",
+      "lines": [{ "who": "sexton", "say": "@bells.x.still_hangs", "by": "radio" }],
+      "heard_by": "everyone"
     }
   },
   "events": {
@@ -635,8 +672,13 @@
           "then": [
             { "event": "west_shells", "on": false },
             { "card": "@bells.shells.church.soon", "sub": "@bells.shells.sub", "to": "everyone" },
+            { "talk": "swallows", "meanwhile": true },
             { "wait": "0:20" },
-            { "fire": "church", "size": "medium", "for": "0:20" }
+            { "fire": "church", "size": "medium", "for": "0:20" },
+            { "wait": "0:08" },
+            { "talk": "window", "meanwhile": true },
+            { "wait": "0:22" },
+            { "talk": "still_hangs", "meanwhile": true }
           ]
         },
         {
@@ -671,8 +713,13 @@
           "then": [
             { "event": "east_shells", "on": false },
             { "card": "@bells.shells.church.soon", "sub": "@bells.shells.sub", "to": "everyone" },
+            { "talk": "swallows", "meanwhile": true },
             { "wait": "0:20" },
-            { "fire": "church", "size": "medium", "for": "0:20" }
+            { "fire": "church", "size": "medium", "for": "0:20" },
+            { "wait": "0:08" },
+            { "talk": "window", "meanwhile": true },
+            { "wait": "0:22" },
+            { "talk": "still_hangs", "meanwhile": true }
           ]
         },
         {
@@ -1193,8 +1240,13 @@
       "stays_true": "0:40",
       "do": [
         { "card": "@bells.shells.church.soon", "sub": "@bells.shells.sub", "to": "everyone" },
+        { "talk": "swallows", "meanwhile": true },
         { "wait": "0:20" },
-        { "fire": "church", "size": "medium", "for": "0:20" }
+        { "fire": "church", "size": "medium", "for": "0:20" },
+        { "wait": "0:08" },
+        { "talk": "window", "meanwhile": true },
+        { "wait": "0:22" },
+        { "talk": "still_hangs", "meanwhile": true }
       ]
     },
     "east_calls_shells": {
@@ -1204,8 +1256,13 @@
       "stays_true": "0:40",
       "do": [
         { "card": "@bells.shells.church.soon", "sub": "@bells.shells.sub", "to": "everyone" },
+        { "talk": "swallows", "meanwhile": true },
         { "wait": "0:20" },
-        { "fire": "church", "size": "medium", "for": "0:20" }
+        { "fire": "church", "size": "medium", "for": "0:20" },
+        { "wait": "0:08" },
+        { "talk": "window", "meanwhile": true },
+        { "wait": "0:22" },
+        { "talk": "still_hangs", "meanwhile": true }
       ]
     },
     "sexton_has_rested": {

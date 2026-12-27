@@ -106,6 +106,12 @@
       "when": { "gone": "stranded" },
       "do": [{ "end": "lost", "why": "There is nobody left to bring home." }]
     },
+    "squad_lost": {
+      "name": "Nobody left to go there",
+      "note": "This counts only until they are found.",
+      "when": { "gone": "squad" },
+      "do": [{ "fail": "find_them" }]
+    },
     "time_is_up": {
       "name": "Time is up",
       "note": "Without this, a player who stops could sit here for ever. Change the time in \"Opening\", or delete both.",

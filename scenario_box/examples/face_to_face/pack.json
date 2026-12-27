@@ -20,7 +20,8 @@
     "vixen": { "name": "The guide", "side": "east" },
     "huntsman": { "name": "Huntsman", "side": "west" },
     "holt": { "name": "Maj. Holt", "side": "west", "if_dead": "nobody" },
-    "sand": { "name": "Maj. Sander", "side": "east", "if_dead": "nobody" }
+    "sand": { "name": "Maj. Sander", "side": "east", "if_dead": "nobody" },
+    "kit": { "name": "Kit, first line", "side": "west" }
   },
   "unit_types": {
     "officer": { "from": "rifles", "name": "@unit.officer", "men": ["marksman"], "skill": "veteran", "health": 150, "uniform": 4 },

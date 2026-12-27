@@ -18,6 +18,7 @@ const MOST := 60
 const CLOSEST := 8                 # shown if nothing has all of the words
 const TOWN := "an area on this town"
 const AROUND := "an area around this group"
+const OTHERWISE := "look elsewhere"
 const NEW := "make a new one"      # stands for the row that makes what was written
 
 var window: CanvasLayer
@@ -201,8 +202,11 @@ func _those_first(some: Array, field: String) -> Array:
 
 
 ## A list of anything: `all` is [[value, text, small words, heading], ...].
+var otherwise := Callable()        # for what the list doesn't have: gets the text, gives [name, small words, what to do] or []
+
 func choose_from(near: Rect2, all: Array, hint: String, done: Callable) -> void:
 	close()
+	otherwise = Callable()
 	_kind = "list"
 	_all = all
 	_done = done
@@ -367,6 +371,10 @@ func _fill() -> void:
 			chosen = row
 	if _shown.is_empty() and not _writes():
 		_rows.add_child(parts.padded(look.paragraph(say("blank.nothing" if wanted != "" or not CAN_BE_NEW.has(_kind) else "blank.no_talks" if _kind == "talk" else "blank.none_yet"), 3, 13, look.FAINT), 8, 6))
+		var other: Array = otherwise.call(_find.text.strip_edges()) if _kind == "list" and otherwise.is_valid() and wanted != "" else []
+		if not other.is_empty():
+			_shown = [[{OTHERWISE: other[2]}, other[0], other[1]]]
+			_rows.add_child(_row(_shown[0], 0))
 	_lay_out()
 	if chosen != null:
 		_show_row.call_deferred(chosen)
@@ -476,6 +484,10 @@ func _take() -> void:
 			return
 		one = [value]
 	if one == null:
+		return
+	if one[0] is Dictionary and one[0].has(OTHERWISE):
+		close()
+		one[0][OTHERWISE].call()
 		return
 	if one[0] is Dictionary and one[0].has(NEW):
 		_make_new(_kind, true, one[0][NEW])

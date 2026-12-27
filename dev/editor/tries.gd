@@ -2617,6 +2617,23 @@ func _roads_and_names() -> void:
 		ok("then nothing is wrong with its ends", not w.found.any(func(f: Dictionary) -> bool: return f.get("id") == stream and str(f.raw).contains("in the middle of the land")))
 		edits.undo()
 	edits.undo()
+	var ring := func(r: float) -> Array: return range(8).map(func(i: int) -> Array: return desk.map_data.to_data(alone + Vector2.from_angle(TAU * i / 8.0) * r))
+	var high: String = edits.add("country.plateaus", {"outline": ring.call(70.0), "level": 1})
+	var top: String = edits.add("country.plateaus", {"outline": ring.call(25.0), "level": 2})
+	stream = edits.add("country.rivers", {"points": [[-w.view.half - 20.0, alone.y + 40], [w.view.half + 20.0, alone.y + 40]], "width": 12})
+	w.check()
+	var cliff: Array = w.found.filter(func(f: Dictionary) -> bool: return f.get("id") == stream and str(f.raw).contains("over the edge of the plateau \"" + desk.name_of(high)))
+	ok("a river through high ground has a button", not cliff.is_empty() and w.mend.ways(cliff[0]).size() == 1)
+	if not cliff.is_empty():
+		var off: Vector2 = desk.hold_of(top) - desk.hold_of(high)
+		var was_at: Vector2 = desk.hold_of(high)
+		w.mend.ways(cliff[0])[0][1].call()
+		w.check()
+		ok("that takes it out of the way, and the upper level goes along", desk.hold_of(high) != was_at and (desk.hold_of(top) - desk.hold_of(high)).distance_to(off) < 0.5 and not w.found.any(func(f: Dictionary) -> bool: return f.get("id") in [high, top, stream] and str(f.raw).contains("plateau \"" + desk.name_of(high))))
+		edits.undo()
+		ok("one undo brings both back", desk.hold_of(high) == was_at and desk.hold_of(top) - desk.hold_of(high) == off)
+	for i in 3:
+		edits.undo()
 	var mid: Vector2 = desk.map_data.middle_of("country.towns", desk.entry(town))
 	var wrong := [["country.lakes", {"points": [[mid.x, mid.y]], "width": 60, "kind": "lake"}, " m of room."],
 		["country.hills", {"points": [[mid.x, mid.y]], "width": 140, "height": 12, "kind": "hill"}, " m are left of this hill"], ["country.starts", {"at": [w.view.half - 5.0, 0], "side": "west"}, "This starting place is too close to the edge"],

@@ -36,6 +36,8 @@ const FOR := {
 	"This starting place is too close to the edge": "_onto_map",
 	"The starting place \"": "_free_spot",
 	"The town \"": "_free_spot",
+	"over the edge of the plateau \"": "_cliff_away",
+	"is too close to the plateau \"": "_cliff_away",
 	"There is no river here, so there won't be a ford.": "_onto_river",
 	"One end of this road leads nowhere.": "_join",
 	"This plateau has no ramp": "_ramp",
@@ -160,6 +162,18 @@ func _free_spot(f: Dictionary, _name: String) -> Array:
 	return _with_it(f, "one.free_spot", func(id: String) -> void:
 		if not window.desk.to_free_spot(id):
 			window.desk.tell(window._say("one.no_free_spot")))
+
+
+# A road or river stays as it was drawn. The high ground goes out of its way.
+func _cliff_away(f: Dictionary, name: String) -> Array:
+	if not f.id.get_slice(".", 1) in ["roads", "rivers"]:
+		return _free_spot(f, name)
+	var plateau := "country.plateaus." + str(f.raw).get_slice("the plateau \"", 1).get_slice("\"", 0)
+	if not window.desk.entry(plateau) is Dictionary or window.desk.is_locked(plateau):
+		return []
+	return [[window._say("one.cliff_away"), func() -> void:
+		if not window.desk.own("country.plateaus") or not window.desk.to_free_spot(plateau):
+			window.desk.tell(window._say("one.no_free_spot"))]]
 
 
 func _join(f: Dictionary, _name: String) -> Array:

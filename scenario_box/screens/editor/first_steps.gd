@@ -68,7 +68,8 @@ func is_done(step: String) -> bool:
 			return mission.ids("goals").any(func(id: String) -> bool: return _counts(id) and can_be_reached(id)) or _uses(mission.all_of("events"), "end")
 		"trigger":
 			# One that nobody has filled in yet doesn't say anything.
-			return mission.all_of("events").values().any(func(e: Variant) -> bool: return e is Dictionary and e.has("when") and e.get("do") is Array and not e.do.is_empty())
+			return mission.all_of("events").values().any(func(e: Variant) -> bool: return e is Dictionary and e.has("when") and e.get("do") is Array and not e.do.is_empty() \
+				and not (e.do.size() == 1 and e.do[0] is Dictionary and e.do[0].keys() == ["fail"]))      # the editor puts that one there with a goal
 		"tell":
 			return mission.briefing().any(func(line: Variant) -> bool: return line is Dictionary and str(line.get("say", "")) != "")
 	return window.played

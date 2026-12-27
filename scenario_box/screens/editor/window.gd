@@ -40,6 +40,8 @@ func _mission_found() -> Array:
 	# What only the editor notices, because the checker doesn't know who stands where on this land.
 	for one in _details.mission_details.leavers().slice(0, 4):
 		out.append({"level": "warning", "id": one[0], "where": one[0], "spot": "", "raw": mend.THEY_LEAVE, "text": _say("acts.leaves", {"who": ", ".join(one[1].slice(0, 3).map(mission.title))})})
+	for id in quick.dead_ends().slice(0, 4):
+		out.append({"level": "warning", "id": id, "where": id, "spot": "", "raw": mend.DEAD_END, "text": _say("goal.dead_end", {"who": mission.title("groups." + mission.entry(id).group), "goal": mission.title(id)})})
 	return out
 
 
@@ -1611,7 +1613,10 @@ func _picked(at: Vector2) -> void:
 		done.call(name)
 	elif _pick.kind == "place":
 		stop_picking()
-		var made: String = desk.add_area(desk.map_data.fresh("places", "", p.round()))
+		# In the middle of a town the whole town is meant, or trucks would have to stand in a small circle there.
+		var made: String = desk.middle_of_town(p)
+		if made == "":
+			made = desk.add_area(desk.map_data.fresh("places", "", p.round()))
 		if made != "":
 			done.call(desk.name_of(made))
 	else:

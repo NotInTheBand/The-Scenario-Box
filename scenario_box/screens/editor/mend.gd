@@ -53,9 +53,11 @@ const FOR := {
 	"The players lose here because": "_show_time",
 	"No event ever goes to the stage": "_stage_out",
 	THEY_LEAVE: "_let_stay",
+	DEAD_END: "_fail_without_them",
 }
 ## What the editor finds by itself (`_mission_found` in `window.gd`): nobody is left at a goal.
 const THEY_LEAVE := "The defenders of this place go for the enemy."
+const DEAD_END := "Nothing happens when the group of this goal is lost."
 const LATER := "1:00"
 const SOON := "0:05"
 const REST := "0:30"
@@ -130,6 +132,10 @@ func _let_stay(f: Dictionary, _name: String) -> Array:
 		if one[0] == f.get("id"):
 			return [[window._say("acts.let_stay"), window._details.mission_details.let_stay.bind(one[1])]]
 	return []
+
+
+func _fail_without_them(f: Dictionary, _name: String) -> Array:
+	return [[window._say("goal.then_lost"), window.quick.fail_without_them.bind(f.id)]] if f.get("id") in window.quick.dead_ends() else []
 
 
 func _nobody_sends(f: Dictionary, _name: String) -> Array:

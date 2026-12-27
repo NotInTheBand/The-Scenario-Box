@@ -339,7 +339,7 @@ func is_enemy(side: String) -> bool:
 
 
 func enemy_name(unit: Variant, many := false) -> String:
-	return say("new.enemy", unit_words(unit) if not many else _within(many_name(unit)))
+	return say("new.enemy", unit_words(unit, many))
 
 
 ## "Trucks", for several of the same. A unit type of one's own has only one name.
@@ -360,7 +360,7 @@ func _name_with(id: String, units: Array, side: String) -> Dictionary:
 	if units.is_empty() or not has_usual_name(id):
 		return {}
 	var kind := str(units[0]).get_slice(":", 0)
-	var many: bool = units.size() > 1 and units.all(func(u: Variant) -> bool: return str(u).get_slice(":", 0) == kind)
+	var many := are_same(units)
 	var called := enemy_name(kind, many) if is_enemy(side) else (many_name(kind) if many else unit_name(kind))
 	if _is_numbered(title(id), called):
 		return {}
@@ -380,8 +380,13 @@ static func _is_numbered(name: String, usual: String) -> bool:
 
 
 ## For texts: a unit's name as it is, and as it stands within a sentence.
-func unit_words(unit: Variant) -> Dictionary:
-	return _within(unit_name(unit))
+func unit_words(unit: Variant, many := false) -> Dictionary:
+	return _within(many_name(unit) if many else unit_name(unit))
+
+
+## Several of one kind, such as three trucks.
+func are_same(units: Array) -> bool:
+	return units.size() > 1 and units.all(func(u: Variant) -> bool: return str(u).get_slice(":", 0) == str(units[0]).get_slice(":", 0))
 
 
 static func _within(name: String) -> Dictionary:

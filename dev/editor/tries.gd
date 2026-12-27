@@ -6834,8 +6834,46 @@ func _long_mission() -> void:
 
 
 ## One man with a name, guards who walk round and round, and "Free somebody": a rescue from three clicks on an empty map.
+func _trucks_home() -> void:
+	w.work_on(w.files.fresh("Convoy"), false)
+	w._close_picker()
+	edits.set_part(["map", "code"], "W2-MADE-UP-1")
+	w.set_work("mission")
+	mission.add("groups", {"name": "Trucks", "side": "west", "seat": "first", "units": ["truck", "truck", "truck"], "at": [-150, 0]}, "trucks")
+	mission.add("groups", {"name": "Guards", "side": "west", "seat": "first", "units": ["rifles"], "at": [-150, 40]}, "guards")
+	mission.add("groups", {"name": "Enemy rifle squad", "side": "east", "units": ["rifles"], "at": [140, 40]}, "foe")
+	await look(0, 0, 1.0)
+	w.quick.ask_goal()
+	await t._wait(0.1)
+	ok("bringing the trucks somewhere is the first thing in the list", str(w.blank._shown[0][1]).contains("the trucks"))
+	await t.key(KEY_ENTER)
+	await t._wait(0.1)
+	await t.click(on(200, -120))
+	await t._wait(0.2)
+	var goal: Dictionary = mission.entry(mission.ids("goals")[0])
+	ok("the goal knows whom and where: %s" % [goal.text], goal["do"] == "reach" and goal.group == "trucks" and goal.share == "all" and goal.text.begins_with("Bring the trucks to "))
+	ok("with a trigger for the case that they are lost", mission.ids("triggers").map(mission.entry).any(func(e: Dictionary) -> bool: return e.when == {"gone": "trucks"} and e.do[0].has("fail")))
+	ok("which isn't yet what happens in the mission", not w.first_steps.is_done("trigger"))
+	w.check()
+	ok("so nothing is a dead end", w.quick.dead_ends().is_empty())
+	mission.remove([mission.ids("triggers")[0]])
+	w.check()
+	var said: Array = w.found.filter(func(f: Dictionary) -> bool: return f.get("raw") == w.mend.DEAD_END)
+	ok("without it the list of problems says so: %s" % [said.map(func(f: Dictionary) -> String: return f.text)], said.size() == 1)
+	var ways: Array = w.mend.ways(said[0])
+	ok("and one press mends it", ways.size() == 1)
+	ways[0][1].call()
+	ok("done", w.quick.dead_ends().is_empty() and mission.ids("triggers").size() == 1)
+	for folder in t.editor.examples:
+		for one in w.files.in_folders([folder]):
+			w.open_file(folder, one.name, true)
+			await t._wait(0.05)
+			ok("%s has no dead end %s" % [one.name, w.quick.dead_ends()], w.quick.dead_ends().is_empty())
+
+
 func _a_rescue() -> void:
 	print("--- a rescue")
+	await _trucks_home()
 	w.work_on(w.files.fresh("Rescue"), false)
 	w._close_picker()
 	edits.set_part(["map", "code"], "W2-MADE-UP-1")

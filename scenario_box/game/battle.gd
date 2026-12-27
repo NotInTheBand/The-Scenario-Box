@@ -40,6 +40,7 @@ const HIDING := 25.0             # seconds until somebody who lies in wait shoul
 const BACK := 15.0               # seconds between two looks for those who have strayed from where their group stays
 const COMING := 100.0            # and so long the last of those who pull back may take after the others are there
 const HOME := 20.0               # so far from there everybody may be
+const IN_SIGHT := 60.0           # metres from the middle of the view at which somebody is still seen
 const HIDE_TRIES := 2            # and so often those who aren't look for another spot
 const OF_GROUP := ["men_at_start", "vehicles_at_start", "owner", "seat", "players", "aim", "seated", "sent", "lent", "quiet"]
 const NOTE_AFTER := 0.3          # real seconds after the last change from above in a pause
@@ -624,10 +625,40 @@ func _begin() -> void:
 	_clock = 0.0
 	field.set_clock(_clock)
 	is_ = Is.RUNNING
+	_look_at_own()
 	if _level_lost:
 		told.emit({"m": "card", "text": "This battle is as on Normal", "sub": "Defilade has changed, and the Box can't make men stronger or weaker in it yet.", "seconds": 8.0})
 	if _mines_lost:
 		told.emit({"m": "card", "text": "No mines in this battle", "sub": "Defilade has changed, and the Box can't lay mines in it yet. Everything else goes on.", "seconds": 8.0})
+
+
+# A battle begins with the view on the player's own men. The game's own view was on the middle of the map, so whoever began The
+# Quiet Road looked at an empty village and never saw the trucks (the user, December 2026).
+func _look_at_own() -> void:
+	var seat := own_seat()
+	var side: String = _s.get("seats", {}).get(seat, {}).get("side", "")
+	var all := _groups.keys().filter(func(n: String) -> bool: return _groups[n].side == side or side == "" and may_lead(n, seat))
+	# Those of others, or that the player only finds later, count only if there is nobody else.
+	var own := all.filter(func(n: String) -> bool: return may_lead(n, seat) or seat != "" and _groups[n].seat == seat)
+	for some in [own, all]:
+		var units := []
+		for n in some:
+			units.append_array(field.able(_units(n)))
+		if not units.is_empty():
+			field.look_at(middle_to_see(units.map(func(u) -> Vector3: return u.global_position)))
+			return
+
+
+## The middle of them all, or the one nearest to it if nobody would be in sight there.
+static func middle_to_see(at: Array) -> Vector3:
+	var middle := Vector3.ZERO
+	for p in at:
+		middle += p / at.size()
+	var nearest: Vector3 = at[0]
+	for p in at:
+		if p.distance_squared_to(middle) < nearest.distance_squared_to(middle):
+			nearest = p
+	return middle if nearest.distance_to(middle) <= IN_SIGHT else nearest
 
 
 # --- Groups ------------------------------------------------------------------------------------

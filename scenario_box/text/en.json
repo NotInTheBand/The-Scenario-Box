@@ -1402,7 +1402,7 @@
   "together.question.why": "Why: {why}",
   "together.question.needs": "To play it you also need these mods: {mods}. Turn them on, then join this lobby again.",
   "together.question.safe": "It holds only text, sound and pictures, no program code. It is checked before you play.",
-  "together.question.by_hand": "It can't be sent here. Ask {host} where to get it, and put it into the game's mods folder.",
+  "together.question.by_hand": "It can't be sent here. Ask {host} where to get it, and put it into the game's mods folder. It is noticed as soon as you come back to the game.",
   "together.get": "Get it and play",
   "together.get_only": "Get the scenario",
   "together.get_without": "Without voices and pictures",

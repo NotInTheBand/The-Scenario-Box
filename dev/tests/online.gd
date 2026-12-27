@@ -973,6 +973,8 @@ func test_without_steams_functions() -> void:
 	pass_time(3.0)
 	is_true(g.room.view().question.get("state") == "missing" and g.room.view().question.title != "", "which one to get by hand")
 	is_true(x.room.pack != "" and x.room.scenario == "bridge" and person(h, "Fi").state == "ready" and person(h, "Bo").state == "missing", "and it works for those who have it: %s" % [x.room.view().people])
+	g.packs = x.packs; g.room.look_anew(); pass_time(3.0)
+	is_true(g.room.scenario == "bridge" and person(h, "Bo").state == "ready", "put into the mods folder meanwhile, it is found without leaving the lobby")
 
 
 func test_mods() -> void:

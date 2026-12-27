@@ -4847,6 +4847,18 @@ func _roles() -> void:
 	await t.push(say("seat.add_group"))
 	await _take("First platoon")
 	ok("a group is given to the role", mission.entry("groups.first_platoon").seat == mission.name_of(id))
+	desk.place_for(id)
+	desk.take_tool("groups", "scouts")
+	await look(0, 0, 1.0)
+	await t.click(on(-200, 200))
+	await t._wait(0.1)
+	var placed: String = desk.chosen[0] if not desk.chosen.is_empty() else ""
+	ok("a new group can be placed for a role: %s" % [mission.entry(placed)], mission.part_of(placed) == "groups" and mission.entry(placed).get("seat") == mission.name_of(id))
+	w.undo()
+	desk.take_tool("", "")
+	await layer("seats")
+	desk.choose([id])
+	await t._wait(0.2)
 	var asked := []
 	var hear := func(m: Dictionary) -> void: asked.append(m)
 	w.said.connect(hear)

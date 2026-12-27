@@ -3241,6 +3241,8 @@
   "map.seat.leads": "Groups that this role leads",
   "map.seat.leads_nobody": "No group yet, so this player has nobody to lead.",
   "map.seat.add_group": "Add a group",
+  "map.seat.new_group": "A new one, placed on the map",
+  "map.seat.place_for": "Choose a unit above and click on the map. {who} leads what you place. Esc stops.",
   "map.seat.play": "Play as this role",
   "map.seat.play_tip": "Starts the battle with you in this role. The other roles count as not taken.",
   "map.seat.picks": "What the player picks",

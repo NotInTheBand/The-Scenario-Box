@@ -247,7 +247,10 @@ func tick(battle_time: float) -> void:
 	if _line != null and _line_at.seconds > 0.0:
 		var gone := clampf((now - _line_at.from) / _line_at.seconds, 0.0, 1.0)
 		_line.left = 1.0 - gone
-		_line_words.visible_ratio = 1.0 if look.calm else clampf((now - _line_at.from) / _line_at.typing, 0.0, 1.0)
+		if look.calm or _line_at.at.is_empty():
+			_line_words.visible_ratio = 1.0 if look.calm else clampf((now - _line_at.from) / _line_at.typing, 0.0, 1.0)
+		else:
+			_line_words.visible_ratio = (_line_at.at.bsearch(now - _line_at.from + 0.001) + 0.001) / _line_at.at.size()
 	if _ask != null:
 		var left := maxf(_ask_at.until - now, 0.0)
 		_ask_left.text = look.clock(left)
@@ -261,10 +264,11 @@ func tick(battle_time: float) -> void:
 
 
 ## `line`: talk, line, name, text, colour, soldier, picture, by, seconds, others (true when somebody else plays too),
+## at (when each letter appears, in seconds from now; without it, all of them one after the other),
 ## silent (true: its text stays away, because the player wants no subtitles and can hear it).
 func show_line(line: Dictionary) -> void:
 	end_line()
-	_line_at = {from = now, seconds = float(line.get("seconds", 0.0)), typing = maxf(str(line.text).length() / 55.0, 0.1), talk = line.get("talk", ""), line = int(line.get("line", 1))}
+	_line_at = {from = now, seconds = float(line.get("seconds", 0.0)), typing = maxf(str(line.text).length() / 55.0, 0.1), talk = line.get("talk", ""), line = int(line.get("line", 1)), at = line.get("at", PackedFloat32Array())}
 	var by: String = line.get("by", "near")
 	var colour: Color = line.get("colour", look.OURS)
 	var sheet: PanelContainer = look.pane(0)

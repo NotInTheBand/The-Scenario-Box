@@ -631,7 +631,7 @@ func options(kind: String) -> Array:
 				if not n in ["won", "lost"]:
 					out.append([str(n), title("endings." + str(n)), ""])
 		"yes_no": out = [[true, say("yes"), ""], [false, say("no"), ""]]
-		"order", "owner", "size", "ink", "skill", "temper", "sign", "protection":
+		"order", "owner", "size", "ink", "skill", "temper", "sign", "protection", "noise", "talking":
 			var list: Variant = words.get(kind + "s", words.get(kind, {}))
 			for n in list if list is Dictionary else {}:
 				var means: Variant = list[n]

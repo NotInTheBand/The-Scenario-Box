@@ -260,7 +260,11 @@ func for_play(scenario: String, campaign := "", before := {}) -> Dictionary:
 		s["briefing"] = s.briefing.filter(func(b): return not b.has("if") or fits(b["if"], known))
 	for t in s.get("talks", {}).values():
 		for line in t.get("lines", []):
+			line["talking"] = talking_of(line, people.get(line.get("who")), s)
 			line["seconds"] = line_seconds(line)
+	for line in s.get("briefing", []):
+		if line.has("say"):
+			line["talking"] = talking_of(line, people.get(line.get("who")), s)
 	var units := units_for(s["unit_types"])
 	for g in s.get("groups", {}).values():
 		g["counted_in"] = "vehicles" if _only_vehicles(g, units) and own_men(g, people).is_empty() else "men"
@@ -344,9 +348,23 @@ func difficulty_value() -> Dictionary:
 	return {"type": "word", "of": words_list.get("difficulty", {}).get("levels", {}).keys(), "start": "normal"}
 
 
+## How a line is heard: `voices` (its recording), `noises`, `mixed` (noises where there is no recording) or `text`. The line says
+## it, or else whoever speaks, or else the scenario. Each may be anything, because the editor asks about damaged ones, too.
+static func talking_of(line: Variant, person: Variant = null, scenario: Variant = null) -> String:
+	for one in [line, person, scenario]:
+		if one is Dictionary and one.get("talking") is String and one.talking in ["voices", "noises", "mixed", "text"]:
+			return one.talking
+	return "voices"
+
+
+## Whether a recording of this line would be played. In a line of `for_play` its own word is enough.
+static func wants_recording(line: Variant, person: Variant = null, scenario: Variant = null) -> bool:
+	return talking_of(line, person, scenario) in ["voices", "mixed"]
+
+
 ## How long a line stays: its voice, or the longest of its texts, so that nobody's language is cut short.
 func line_seconds(line: Dictionary) -> float:
-	var voice := ogg_seconds(line["voice"]) if line.has("voice") else 0.0
+	var voice := ogg_seconds(line["voice"]) if line.has("voice") and wants_recording(line) else 0.0
 	if voice > 0.0:
 		return voice + 0.3
 	var say_ = line.get("say", "")

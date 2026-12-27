@@ -6,13 +6,13 @@ extends Node
 
 signal line_over                     # a recording has reached its end by itself
 
-const CHANNELS := {"voices": "ScenarioBoxVoices", "radio": "ScenarioBoxRadio", "music": "ScenarioBoxMusic", "signals": "ScenarioBoxSignals"}
+const CHANNELS := {"voices": "ScenarioBoxVoices", "radio": "ScenarioBoxRadio", "noises": "ScenarioBoxNoises", "music": "ScenarioBoxMusic", "signals": "ScenarioBoxSignals"}
 const UNDER_VOICES := 0.4            # how loud music stays while somebody speaks
 const STANDS_STILL := 0.3            # seconds without a step of the battle until a recording waits, too
 const SILENT := 0.0001
 
 ## From the player's settings. `voices`, `music` and `signals` from 0 to 100. Without `subtitles` a line's text goes while its recording plays.
-var volumes := {"voices": 100.0, "music": 70.0, "signals": 25.0}
+var volumes := {"voices": 100.0, "noises": 60.0, "music": 70.0, "signals": 25.0}
 var subtitles := true
 
 var _voice: AudioStreamPlayer
@@ -20,6 +20,8 @@ var _with_battle := false            # whether the recording waits when the batt
 var _since_step := 0.0
 var _battle_time := -1.0
 var _held := false
+var _noise := false                  # the voice is noises
+var _said_at := 0.0                  # when they began, by the battle's clock
 var _music: AudioStreamPlayer        # the one that plays or comes
 var _file := ""
 var _under := 1.0
@@ -64,9 +66,26 @@ func say_line(stream: AudioStream, by := "near", from := 0.0, with_battle := tru
 	return true
 
 
+## The noises of a line (noises.gd), in place of a recording. After a pause they go on where the text is.
+func say_noises(stream: AudioStream, by := "near", with_battle := true) -> bool:
+	if volumes.noises <= 0.0 or not say_line(stream, "near", 0.0, with_battle):
+		return false
+	_voice.bus = CHANNELS.noises
+	_voice.volume_linear = {"shout": 1.4, "thought": 0.6}.get(by, 1.0)
+	_noise = true
+	_said_at = _battle_time
+	return true
+
+
+## Whether what is heard now is noises.
+func is_noise() -> bool:
+	return _voice != null and _noise
+
+
 func stop_line() -> void:
 	_remove(_voice)
 	_voice = null
+	_noise = false
 
 
 func is_talking() -> bool:
@@ -165,6 +184,8 @@ func _process(seconds: float) -> void:
 		if still != _held:
 			_held = still
 			_voice.stream_paused = still
+			if _noise and not still:
+				_voice.seek(clampf(_battle_time - _said_at, 0.0, _voice.stream.get_length() - 0.01))
 	var wanted := UNDER_VOICES if _voice != null and not _held else 1.0
 	if _under != wanted:
 		_under = move_toward(_under, wanted, seconds * 2.0)
@@ -204,7 +225,7 @@ func _remove(what: Node) -> void:
 func _make_channels() -> void:
 	if CHANNELS.values().all(func(name_: String) -> bool: return AudioServer.get_bus_index(name_) > 0):
 		return
-	for what in ["voices", "music", "signals", "radio"]:
+	for what in ["voices", "noises", "music", "signals", "radio"]:
 		if AudioServer.get_bus_index(CHANNELS[what]) > 0:
 			continue
 		var i := AudioServer.bus_count

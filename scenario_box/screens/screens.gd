@@ -7,7 +7,7 @@ extends Node
 
 signal said(message: Dictionary)
 
-const FILES := ["look", "plan", "portrait", "page", "briefing", "pause", "talk", "ending", "saved_war", "sheet", "signs", "together", "roles", "eye_room", "eye_sign", "tips", "manager", "testing", "add", "options", "sound", "notice", "chime"]
+const FILES := ["look", "plan", "portrait", "page", "briefing", "pause", "talk", "ending", "saved_war", "sheet", "signs", "together", "roles", "eye_room", "eye_sign", "tips", "manager", "testing", "add", "options", "sound", "notice", "chime", "noises"]
 const AT_ONCE := ["look", "sound", "tips"]        # the rest is loaded when it is first shown, or by main.gd while the main menu stands there
 
 
@@ -51,6 +51,7 @@ var _talk: CanvasLayer
 var _taken := 0.0                    # down to where the top of the middle is taken
 var _signs: CanvasLayer
 var _chime: RefCounted
+var _noises: RefCounted          # noises.gd, once somebody talks that way
 var signs_there := Callable()    # gives the Rect2 of signs that aren't ours, so that ours make way
 var eye_key := "F7"            # the key for Gods Eye View
 var _eye: CanvasLayer          # Gods Eye View with others: the sign, and the question
@@ -118,7 +119,7 @@ func use_settings(the_settings: RefCounted) -> void:
 
 # Also in the middle of a line: nobody is left with neither words nor voice.
 func _use_volumes() -> void:
-	sound.use({voices = settings.value("voices"), music = settings.value("music"), signals = settings.value("signals"), subtitles = settings.value("subtitles")})
+	sound.use({voices = settings.value("voices"), music = settings.value("music"), noises = settings.value("noises"), signals = settings.value("signals"), subtitles = settings.value("subtitles")})
 	if _talk != null and (sound.subtitles or sound.volumes.voices <= 0.0):
 		_talk.show_words()
 
@@ -422,6 +423,7 @@ func begin_scenario(play: Dictionary) -> void:
 			_talk.end_line()
 			sound.stop_line())
 	add_child(_talk)
+	_prepare_noises()
 	_signs = _scripts.signs.new()
 	_signs.look = look
 	_signs.where = play.get("where", Callable())
@@ -639,13 +641,14 @@ func show(message: Dictionary) -> bool:
 				_talk.show_card(card, _words(message.get("sub", ""), message.get("with")), float(message.get("seconds", 5)))
 		"line":
 			var line := _line(message)
-			line.silent = _say_line(message) and not sound.subtitles and sound.volumes.voices > 0.0
+			line.at = _times(message, line)
+			line.silent = _say_line(message, line) and not sound.subtitles and sound.volumes.voices > 0.0
 			_talk.show_line(line)
 			_note_said(message, line.name, line.text, line.colour)
 		"line_end":
 			_talk.end_line()
-			# When the battle runs faster than usual, the line's time is up before the recording is. Then it may finish.
-			if message.get("cut") == true:
+			# When the battle runs faster than usual, the line's time is up before the recording is. Then it may finish. Noises are nothing without their text.
+			if message.get("cut") == true or sound.is_noise():
 				sound.stop_line()
 		"music":
 			_play_music(str(message.get("music", "")), float(message.get("fade", 2.0)))
@@ -740,6 +743,7 @@ func read_briefing(play: Dictionary) -> void:
 	_play = {}
 	for line in shown.lines:
 		line.voice = null            # the lobby talks meanwhile
+		line.noises = null
 	_reading = _new_briefing(shown)
 	_reading.reading = true
 	_reading.left.connect(_end_reading)
@@ -799,7 +803,9 @@ func _briefing_of_play(heard := true) -> Dictionary:
 					plan.spots.append(entry.look)
 				spot = plan.spots.find(entry.look) + 1
 			shown.lines.append({name = _words(person.get("name", entry.get("who", ""))), text = _words(entry.say), colour = _colour(person.get("side", "")), spot = spot,
-				picture = _picture(person.get("picture")), soldier = person.get("soldier", false) == true, by = str(entry.get("by", "near")), voice = _sound(entry.get("voice")) if heard else null})
+				picture = _picture(person.get("picture")), soldier = person.get("soldier", false) == true, by = str(entry.get("by", "near")), voice = _sound(entry.get("voice")) if heard and entry.get("talking", "voices") in ["voices", "mixed"] else null})
+			if heard and entry.get("talking") in ["noises", "mixed"]:
+				shown.lines[-1].noises = _noise_of.bind(entry.get("who", ""), person, shown.lines[-1].text, INF, shown.lines[-1].by)
 	for goal in _table(data.get("goals")).values():
 		# The others come up during the battle, and some are a surprise.
 		if goal is Dictionary and not goal.get("waits", false) and not goal.has("after") and str(goal.get("side", _side())) == _side():
@@ -1248,13 +1254,46 @@ func _sound(file: Variant) -> AudioStream:
 
 
 # Whether there is something to hear. Who comes in the middle of a line begins in the middle of its recording.
-func _say_line(message: Dictionary) -> bool:
+func _say_line(message: Dictionary, line: Dictionary) -> bool:
 	var stream := _sound(message.get("voice"))
 	if stream == null:
 		sound.stop_line()
+		if message.get("noises") == true and sound.volumes.noises > 0.0:
+			sound.say_noises(_noise_of(message.get("who", ""), _person(message), line.text, line.seconds, line.by), line.by)
 		return false
 	var gone := stream.get_length() - float(message.get("seconds", 0.0))
 	return sound.say_line(stream, str(message.get("by", "near")), gone if gone > 0.5 else 0.0)
+
+
+# The letters come with the noises, also for somebody who has them turned off: without a sound the text keeps its own pace.
+func _times(message: Dictionary, line: Dictionary) -> PackedFloat32Array:
+	if message.get("noises") != true or _sound(message.get("voice")) != null:
+		return PackedFloat32Array()
+	return _scripts.noises.times(line.text, line.seconds)
+
+
+func _noise_of(who: Variant, person: Dictionary, text: String, seconds: float, by: String) -> AudioStream:
+	if _noises == null:
+		_noises = _scripts.noises.new()
+	return _noises.line(text, _noises.voice_of(person, str(who)), seconds, by)
+
+
+# The noises of everybody who will talk that way, before the first of them does. `_process` makes them.
+func _prepare_noises() -> void:
+	var data := _table(_play.get("data"))
+	var lines: Array = data.briefing.duplicate() if data.get("briefing") is Array else []
+	for talk in _table(data.get("talks")).values():
+		lines.append_array(talk.lines if _table(talk).get("lines") is Array else [])
+	for line in lines:
+		if _table(line).get("talking") in ["noises", "mixed"] and line.get("who") is String:
+			if _noises == null:
+				_noises = _scripts.noises.new()
+			_noises.prepare(_noises.voice_of(_table(_table(_play.get("people")).get(line.who)), line.who), str(line.get("by", "radio")))
+
+
+func _process(_seconds: float) -> void:
+	if _noises != null:
+		_noises.make_some()
 
 
 # Without a recording to listen to, a text that was hidden for it has to come back.

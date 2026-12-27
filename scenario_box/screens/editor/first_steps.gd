@@ -92,12 +92,11 @@ func fill(all: VBoxContainer) -> void:
 		if now == "play":
 			# All is done, and the button for it is at the top. So one line instead of five ticks and the same button again.
 			var row: HBoxContainer = look.row(10)
-			_said_ready = can_be_played()
-			row.add_child(_sign("good", look.GOOD) if _said_ready else _sign("warn", look.THEIRS))
+			row.add_child(_sign("good", look.GOOD))
 			var text: VBoxContainer = look.column(3)
 			text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			text.add_child(look.paragraph(_say("next.ready" if _said_ready else "next.not_ready"), 2, 14, look.INK, 600))
-			text.add_child(look.paragraph(_say("next.about_ready" if _said_ready else "next.about_not_ready"), 4, 13, look.FAINT))
+			text.add_child(look.paragraph(_say("next.ready"), 2, 14, look.INK, 600))
+			text.add_child(look.paragraph(_say("next.about_ready"), 4, 13, look.FAINT))
 			row.add_child(text)
 			all.add_child(row)
 		else:
@@ -107,18 +106,6 @@ func fill(all: VBoxContainer) -> void:
 	all.add_child(look.gap(2))
 	all.add_child(look.rule())
 	all.add_child(look.gap(2))
-
-
-## Nothing that was found keeps the mission from being played.
-func can_be_played() -> bool:
-	return window._map_errors <= 0 and window._mission_errors <= 0
-
-
-var _said_ready := true
-
-## The check has found something else than what the list says.
-func is_behind() -> bool:
-	return desk.chosen.is_empty() and is_wanted() and next() == "play" and _said_ready != can_be_played()
 
 
 func do_it(step: String) -> void:

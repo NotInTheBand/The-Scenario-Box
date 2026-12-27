@@ -852,8 +852,6 @@
   "map.next.do_trigger": "New trigger",
   "map.next.play": "Play it",
   "map.next.ready": "The mission can be played",
-  "map.next.not_ready": "Nearly there",
-  "map.next.about_not_ready": "Something still keeps the mission from being played. It stands below, under Problems. Click it to get there.",
   "map.next.about_ready": "Press Play it at the top. Loading takes about half a minute, then you come back here. Dry run shows without a battle whether the triggers do what you want.",
   "map.next.no_side": "This mission needs two sides for that.",
   "map.next.nobody_leads": "No side is led by a player yet. On the right, under This mission, choose A player for one.",

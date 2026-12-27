@@ -1336,8 +1336,6 @@ func check() -> void:
 	_details.mission_details.show_problems()
 	_fill_problems()
 	_fill_top()
-	if first_steps.is_behind():
-		_details.fill()
 
 
 ## What the saved dry runs came to is known.

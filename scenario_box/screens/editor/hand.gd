@@ -492,12 +492,17 @@ func _right(event: InputEventMouseButton) -> void:
 		finish_draft()
 	elif not placing.is_empty():
 		stop()
-	elif desk.tool.layer != "":
+	elif desk.tool.layer != "" and not (desk.tool.layer == "groups" and desk.chosen.size() == 1 and desk.row_of(desk.chosen[0]) == "groups"):
 		desk.take_tool("", "")
 	elif doing == "" and event.shift_pressed and desk.work == "mission" and not desk.chosen.is_empty() and desk.chosen.all(func(one: String) -> bool: return desk.row_of(one) == "groups"):
 		desk.order_wanted.emit(view.to_map(event.position))
 	elif doing == "":
 		var at: Vector2 = view.to_map(event.position)
+		# A group that was just put down is still chosen, and says where it goes without another click in between.
+		if desk.tool.layer != "":
+			var just: Array = desk.chosen.duplicate()
+			desk.take_tool("", "")
+			desk.choose(just)
 		var id := thing_under(event.position)
 		# With groups chosen, a right click on an area or a route sends them there.
 		var sends: bool = desk.work == "mission" and not desk.chosen.is_empty() and (desk.chosen + [id]).all(func(one: String) -> bool: return desk.row_of(one) == "groups" or one == id and desk.row_of(id) in ["areas", "routes"])

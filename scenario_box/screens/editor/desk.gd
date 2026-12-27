@@ -1379,6 +1379,16 @@ func area_on_town_at(p: Vector2) -> String:
 	return ""
 
 
+## The area of the town in whose middle a point lies, a new one if need be. "" anywhere else, or if the name is taken by a place
+## somewhere in it.
+func middle_of_town(p: Vector2) -> String:
+	for id in towns_without_area(p).slice(0, 1):
+		var town: Dictionary = entry(id)
+		if p.distance_to(map_data.point(town.at)) <= map_data.width_of("country.towns", town) * 0.25:
+			return area_on_town(id)
+	return ""
+
+
 ## The building at `p`, one of the maker's own or of the map, or {}.
 func building_at(p: Vector2) -> Dictionary:
 	for id in ids("buildings"):

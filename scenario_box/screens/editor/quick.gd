@@ -411,7 +411,10 @@ func ask_goal(near := _middle(), about := "", after := "") -> void:
 				all.append([_as_long_as(lost, say("goal.nobody_falls", {"who": desk.title_of(id)})), say("goal.this.nobody_falls"), "", desk.title_of(id)])
 			# Bringing them somewhere: to every area by name, or to one that is clicked.
 			if about != "":
-				for area in mission.ids("areas").slice(0, MOST):
+				# Where they go anyway comes first.
+				var aim: Array = way_of(id).map(func(one: Dictionary) -> String: return "places." + str(one.get("place"))).slice(-1)
+				var areas: Array = mission.ids("areas")
+				for area in (aim.filter(func(one: String) -> bool: return one in areas) + areas.filter(func(one: String) -> bool: return not one in aim)).slice(0, MOST):
 					# The circle that goes along with them is where they always are.
 					if window.parts.same(mission.entry(area).get("around"), mission.name_of(id)):
 						continue
@@ -524,10 +527,22 @@ func text_for(goal: Dictionary) -> String:
 	if goal.do == "story":
 		return say("new.goal_name")
 	if goal.do == "reach" and goal.get("group") is String and goal.get("place") is String:
-		return say("goal.as.bring", {"who": mission.title("groups." + goal.group), "what": mission.title("places." + goal.place)})
+		return say("goal.as.bring", {"who": _our_own("groups." + goal.group), "what": mission.title("places." + goal.place)})
+	if goal.do == "keep_alive" and goal.get("group") is String:
+		return say("goal.as.keep_alive", {"what": _our_own(about)})
 	if goal.do == "destroy" and about != "" and mission.has_usual_name(about):
 		return _the_enemy(about)
 	return say("goal.as." + goal.do, {"what": desk.title_of(about) if about != "" else "…"})
+
+
+# "Bring the truck to Weir", not "Bring Truck 2 to Weir". A name that the maker gave stays.
+func _our_own(group: String) -> String:
+	var units: Variant = mission.entry(group).get("units") if mission.entry(group) is Dictionary else null
+	if not mission.has_usual_name(group) or not units is Array or units.is_empty():
+		return mission.title(group)
+	if units.size() == 1:
+		return say("goal.own.one", mission.unit_words(units[0]))
+	return say("goal.own.vehicles" if units.all(mission.is_vehicle) else "goal.own.men")
 
 
 # Players never hear of "Enemy rifle squad 2". So a group that the maker gave no name is called by where it stands.

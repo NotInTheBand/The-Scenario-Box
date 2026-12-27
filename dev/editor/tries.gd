@@ -4499,7 +4499,17 @@ func _posts_and_orders() -> void:
 	desk.choose(["groups.first_platoon"])
 	await t.click(on(-20, 10), MOUSE_BUTTON_RIGHT)
 	await t._wait(0.05)
-	ok("whom a player leads gets no first order", t.button(say("menu.no_order")).disabled)
+	await t.push(say("menu.bring_here"))
+	var goal: Dictionary = mission.entry(mission.ids("goals")[-1])
+	ok("whom a player leads can be brought there, as a goal", goal.do == "reach" and goal.group == "first_platoon" and goal.place == "bridge" and not mission.entry("groups.first_platoon").has("order"))
+	edits.undo()
+	desk.choose(["groups.first_platoon"])
+	await t.click(on(-20, 10), MOUSE_BUTTON_RIGHT)
+	await t._wait(0.05)
+	await t.push(say("menu.go_alone"))
+	ok("or goes there without the player", mission.leader(mission.entry("groups.first_platoon")) == "story" and mission.entry("groups.first_platoon").order == {"do": "move", "place": "bridge"})
+	edits.undo()
+	ok("which is one step for undo", mission.leader(mission.entry("groups.first_platoon")) == "player" and not mission.entry("groups.first_platoon").has("order"))
 	await escape(2)
 
 
@@ -6866,6 +6876,40 @@ func _a_convoy() -> void:
 	var arrow: Dictionary = mission.briefing()[-1]
 	ok("the first arrow leads from the players to where they meet it %s" % [arrow], arrow.get("to") == way[0] and arrow.has("from") and desk.map_data.point(mission.entry("places." + arrow.from).at) == Vector2(20, 90))
 	ok("and nothing is wrong with it", _wrong_with("briefing").is_empty())
+	await _trucks_to_a_town()
+
+
+## Trucks that go by themselves and have to arrive: put down, sent, and asked for, with the tool still in the hand.
+func _trucks_to_a_town() -> void:
+	w.work_on(w.files.fresh("Trucks"), false)
+	w._close_picker()
+	edits.set_part(["map", "code"], "W2-MADE-UP-1")
+	w.set_work("mission")
+	await look(0, 0, 1.0)
+	await t._wait(0.3)
+	var towns: Array = desk.towns_without_area(Vector2.ZERO)
+	var town: Dictionary = desk.entry(towns[0])
+	var middle: Vector2 = desk.map_data.point(town.at)
+	desk.take_tool("groups", "truck")
+	var truck: String = mission.add("groups", {"side": "west", "seat": "first", "units": ["truck", "truck"], "at": [middle.x - 150, middle.y]}, "truck")
+	mission.add("places", {"at": [middle.x - 150, middle.y + 120], "radius": 20, "name": "Elsewhere"}, "elsewhere")
+	desk.choose([truck])
+	await t.click(on(middle.x, middle.y), MOUSE_BUTTON_RIGHT)
+	await t._wait(0.1)
+	ok("a right click with the tool in the hand asks at once where they go", w._menu != null and desk.chosen == [truck] and desk.tool.layer == "")
+	await t.push(say("menu.go_alone"))
+	var aim: Variant = mission.entry(truck).get("order", {}).get("place")
+	ok("in the middle of a town the whole town is meant", aim is String and mission.title("places." + str(aim)) == str(town.name))
+	await t.key(KEY_G)
+	await t._wait(0.1)
+	var rows: Array = w.blank._shown.map(func(one: Variant) -> String: return str(one))
+	var first := rows.find_custom(func(one: String) -> bool: return one.contains(say("goal.this.bring", {"place": town.name})))
+	var other := rows.find_custom(func(one: String) -> bool: return one.contains(say("goal.this.bring", {"place": "Elsewhere"})))
+	ok("G offers the place where they go before all others", first >= 0 and first < other)
+	await t.write(say("goal.this.bring", {"place": town.name}))
+	await t.key(KEY_ENTER)
+	await t._wait(0.2)
+	ok("and the goal says what players bring where", mission.title(mission.ids("goals")[-1]) == say("goal.as.bring", {"who": say("goal.own.vehicles"), "what": town.name}))
 
 
 ## Choosing a group while areas are in hand brings more tools above the map. The ground stays under the mouse meanwhile.

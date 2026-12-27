@@ -3703,7 +3703,15 @@ func _offer_orders(add: Callable, p: Vector2) -> void:
 	var some: Array = desk.chosen.duplicate()
 	# Players give their groups orders of their own. What the game's AI leads changes over to the triggers.
 	if some.any(func(id: String) -> bool: return mission.leader(mission.entry(id)) == "player"):
-		add.call("menu.no_order", "", Callable(), false)
+		if some.size() == 1:
+			add.call("menu.bring_here", "", func() -> void: _bring_here(some[0], p))
+		add.call("menu.go_alone", "", func() -> void:
+			mission._as_one(_say("do.order"), func() -> void:
+				var place := _place_at(p, some)
+				if place != "":
+					for id in some:
+						mission.change(id, {"owner": "story", "seat": null})
+					_first_order(some, "move", {"place": place})))
 		return
 	var there := _under(p)
 	# What is offered after the first order has the keys, because that is what one does again and again.
@@ -3738,9 +3746,21 @@ func _under(p: Vector2) -> Dictionary:
 	return out
 
 
+# The goal to bring a player's group to this spot.
+func _bring_here(id: String, p: Vector2) -> void:
+	mission._as_one(_say("do.add", {"what": _say("one.goal")}), func() -> void:
+		var place := _place_at(p, [id])
+		if place != "":
+			quick._new_goal({"do": "reach", "group": mission.name_of(id), "place": place, "share": "all"}, true))
+
+
 # The area there, or a new one for these groups. "" when there is no room for more.
 func _place_at(p: Vector2, some: Array) -> String:
 	var area: String = _under(p).area
+	if area != "":
+		return area
+	# In the middle of a town the whole town is meant.
+	area = desk.name_of(desk.middle_of_town(p))
 	if area != "":
 		return area
 	var made: Dictionary = desk.map_data.fresh("places", "", p.round())

@@ -205,9 +205,15 @@ func _at_random() -> void:
 	check(wrong < 12, "their length is known beforehand: %d are off" % wrong)
 
 
+var m4a: GDScript = load(HOME + "edit/m4a.gd")
+var m4a_tables: GDScript = load(HOME + "edit/m4a_tables.gd")
+
+
 func take(b: PackedByteArray) -> Dictionary:
 	var made = load(HOME + "edit/take_in.gd").new()
 	made.media = media
+	made.m4a = m4a
+	made.m4a_tables = m4a_tables
 	return made.take(b)
 
 
@@ -247,6 +253,7 @@ func _taken_in() -> void:
 	var long := flac.duplicate()
 	long[22] = 255
 	check(take(long).why.contains("too long"), "one that says it is endless is refused at once")
+	_unpacked_m4a()
 	var law := PackedByteArray(); law.resize(4410); law.fill(0xd5)
 	for form in [6, 7]:
 		x = media.look_through(take(media.wav_file(law, 44100, 1, 8)).data)
@@ -257,6 +264,35 @@ func _taken_in() -> void:
 	var mp3 := FileAccess.get_file_as_bytes("res://dev/tests/sounds/low.mp3")
 	check(take(mp3).kind == "mp3" and take(mp3).data == media.look_through(mp3).data, "an .mp3 stays one")
 	check(take("Hello, this is a text.".to_ascii_buffer()).why != "" and take(PackedByteArray()).why != "", "anything else is refused")
+
+
+# What was packed in two.m4a: silence, a tone that begins and ends at once, another one that fades. Left and right differ.
+func _two(i: int, right: bool) -> float:
+	var t := i / 24000.0
+	if t > 0.2 and t < 0.45:
+		return 0.5 * sin(TAU * (700 if right else 300) * t)
+	return 0.3 * sin(TAU * 900 * t) * exp(-(t - 0.5) * 12) if t >= 0.5 else 0.0
+
+
+func _unpacked_m4a() -> void:
+	var b := FileAccess.get_file_as_bytes("res://dev/tests/sounds/two.m4a")
+	var x := take(b)
+	var all: Dictionary = media.look_through(x.data)
+	check(x.why == "" and x.from == "AAC" and x.kind == "wav" and all.rate == 24000 and all.channels == 2, "what a phone records becomes a .wav: %s" % x.why)
+	check(all.samples.size() == 18000 * 4, "without what the packing put around it: %d" % (all.samples.size() / 4))
+	var wrong := 0.0
+	var whole := 0.0
+	for i in all.samples.size() / 4:
+		for c in 2:
+			var meant := _two(i, c == 1)
+			wrong += pow(all.samples.decode_s16(i * 4 + c * 2) / 32768.0 - meant, 2)
+			whole += meant * meant
+	check(wrong < whole * 0.003, "and it sounds like what went in: %.5f of it is wrong" % (wrong / whole))
+	var other := b.duplicate()
+	var at := b.hex_encode().find("6d703461", b.hex_encode().find("73747364")) / 2     # "mp4a" after "stsd"
+	for i in 4: other[at + i] = "alac".unicode_at(i)
+	check(take(other).why.contains("can't be read"), "one that is packed in another way says so: %s" % take(other).why)
+	check(take(b.slice(0, b.size() / 2)).why != "", "half a file is refused")
 
 
 func _evened() -> void:
@@ -287,14 +323,14 @@ func _taken_at_random() -> void:
 	var ima: PackedByteArray = media.wav_file(tone(44100, 0.05), 44100, 1)
 	ima.encode_u16(20, 17)
 	ima.encode_u16(32, 256)
-	var good := [FileAccess.get_file_as_bytes("res://dev/tests/sounds/low.flac"), aiff(turned), ima]
+	var good := [FileAccess.get_file_as_bytes("res://dev/tests/sounds/low.flac"), aiff(turned), ima, FileAccess.get_file_as_bytes("res://dev/tests/sounds/two.m4a")]
 	var through := 0
 	var before := Time.get_ticks_msec()
 	var longest := 0
-	for i in 600:
-		var b: PackedByteArray = good[i % 3].duplicate()
+	for i in 800:
+		var b: PackedByteArray = good[i % 4].duplicate()
 		for k in dice.randi_range(1, 8):
-			b[dice.randi() % (b.size() if i % 2 else 100)] = dice.randi() % 256
+			b[dice.randi() % (b.size() if i % 8 < 4 else 100 if i % 4 < 3 else 900)] = dice.randi() % 256
 		var now := Time.get_ticks_msec()
 		var x := take(b)
 		longest = maxi(longest, Time.get_ticks_msec() - now)
@@ -303,7 +339,7 @@ func _taken_at_random() -> void:
 			if media.look_through(x.data).why != "":
 				check(false, "damage %d made something that can't be played" % i)
 	OS.remove_logger(catcher)
-	check(through > 100, "of 600 damaged files %d get through, in %d ms, the longest in %d" % [through, Time.get_ticks_msec() - before, longest])
+	check(through > 100, "of 800 damaged files %d get through, in %d ms, the longest in %d" % [through, Time.get_ticks_msec() - before, longest])
 
 
 ## A pack with sounds of all kinds and what pack.json says about them.

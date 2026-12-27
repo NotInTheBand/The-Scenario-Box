@@ -273,9 +273,10 @@ func _second_half() -> void:
 	await _roles()
 	await _unit_types()
 	await _sounds_and_faces()
-	await _music_queue()
 	await _voices()
 	await _how_they_talk()
+	await _own_recordings()
+	await _music_queue()
 	await _posts_and_orders()
 	await _quick_ways()
 	await _ready_made()
@@ -5138,6 +5139,81 @@ func _roles() -> void:
 	ok("the group says what it waits for", t.button("Mortar") != null)
 
 
+## Recordings, noises or only text: for the mission, for a person and for one line, and all of it heard and seen in the editor.
+func _how_they_talk() -> void:
+	await _in_the_mission()
+	var folder: String = w.files.folder
+	edits.set_part(["people"], {"riker": {"name": "Riker", "side": "east"}, "bird": {"name": "Bird", "side": "east"}})
+	edits.set_part(["talks"], {"radio_check": {"kind": "story", "lines": [{"who": "riker", "say": "Do you hear me?"}, {"who": "bird", "say": "Good.", "voice": "media/bird.ogg"}]}})
+	edits.set_part(["briefing"], [{"say": "Listen.", "who": "riker"}])
+	await layer("talks")
+	var talking: RefCounted = sheet.talking
+	var line := func(i: int) -> Dictionary: return mission.entry("talks.radio_check").lines[i]
+	# The loudspeakers beside the lines, by what they say.
+	var tips := func() -> Array: return sheet.now().find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.is_visible_in_tree() and b.has_meta("sign") and b.get_meta("sign").kind in ["sound", "noise", "silent"])
+	ok("a mission talks with recordings, as before", talking.of_line(line.call(0)) == "voices" and tips.call().map(func(b: Button) -> String: return b.tooltip_text) == [say("talk.no_voice"), say("talk.voice", {"file": "bird.ogg"})])
+	await t.push(say("talking.noises"))
+	await t._wait(0.1)
+	ok("one click makes everybody talk in noises", edits.scenario.get("talking") == "noises" and talking.has_noises(line.call(0)))
+	ok("and says which recordings aren't played", _texts(sheet.now()).contains(say("talking.unused", {"count": 1})) and tips.call()[1].tooltip_text.contains("bird.ogg"))
+	await t.shot("69-talking-in-noises")
+	await t.push(say("talking.mixed"))
+	await t._wait(0.1)
+	ok("with both, the recording is played again", not _texts(sheet.now()).contains(say("talking.unused", {"count": 1})) and talking.is_used(line.call(1)) and talking.has_noises(line.call(0)))
+	w.sound.let_go()
+	w.listen.play("talks.radio_check")
+	ok("a talk played in the editor has its noises", w.sound.is_noise())
+	w.listen.stop()
+	ok("which stop with it", not w.sound.is_talking())
+	# One line.
+	await t.click(tips.call()[0].get_global_rect().get_center())
+	await _take(say("talking.this_text"))
+	await t._wait(0.1)
+	ok("one line can be only text", line.call(0).get("talking") == "text" and tips.call()[0].tooltip_text == say("talking.line_text"))
+	await t.click(tips.call()[0].get_global_rect().get_center())
+	await _take(say("talking.as_others", {"how": say("talking.mixed")}))
+	await t._wait(0.1)
+	ok("and like the others again", not line.call(0).has("talking"))
+	edits.set_part(["talking"], "noises")
+	var fields := {}
+	talking._choose_for(Rect2(300, 300, 20, 20), {"who": "riker", "say": "x"}, func(some: Dictionary) -> void: fields.merge(some, true))
+	w.blank._done.call("media/x.ogg")
+	w.blank.close()
+	ok("whoever picks a recording also hears it", fields == {"voice": "media/x.ogg", "talking": "voices"})
+	# A person.
+	desk.choose(["people.riker"])
+	await t._wait(0.1)
+	var usual: Dictionary = talking.voice_of("riker")
+	await t.push(say("talking.by_itself", {"how": mission.shown("noise", usual.kind)}))
+	await _take(say("talking.noise_robot"))
+	await t._wait(0.1)
+	ok("a person gets noises of their own, and says something at once", mission.entry("people.riker").get("noise") == "robot" and w.sound.is_noise())
+	await t.shot("69b-a-person-and-their-noises")
+	await t.push(say("talking.as_mission", {"how": say("talking.noises")}))
+	await _take(say("talking.text"))
+	await t._wait(0.1)
+	ok("or talks in another way than the mission", mission.entry("people.riker").get("talking") == "text" and talking.of_line(line.call(0)) == "text" and talking.of_line(line.call(1)) == "noises")
+	mission.change("people.riker", {"talking": null})
+	await layer("briefing")
+	await t._wait(0.1)
+	ok("the briefing has them, too", tips.call().any(func(b: Button) -> bool: return b.tooltip_text == say("talking.line_noises", {"how": mission.shown("noise", "robot")})))
+	var bad: Array = w.files.check_all(edits.scenario).found.filter(func(f: Dictionary) -> bool: return f.level == "error" and (f.raw if f.has("raw") else f.text).contains("nois"))
+	ok("the checker lets all of it through %s" % [bad], bad.is_empty())
+	# Anything can stand there in a damaged file.
+	for wrong in [3, [], {}, "x", null, true]:
+		edits.set_part(["talking"], wrong)
+		edits.set_part(["people", "riker"], {"name": "Riker", "side": "east", "talking": wrong, "noise": wrong, "noise_pitch": wrong})
+		edits.set_part(["talks", "radio_check"], {"kind": "story", "lines": [{"who": "riker", "say": "x", "talking": wrong, "voice": wrong, "by": wrong}, {"who": wrong, "say": wrong}]})
+		await layer("talks")
+		desk.choose(["people.riker"])
+		await t._wait(0.05)
+		w.listen.play("talks.radio_check")
+		await t._wait(0.05)
+		w.listen.stop()
+	ok("a damaged one opens, too", sheet.talking.of_line({}) == "voices")
+	ok("nothing of it writes a file", w.files.folder == folder)
+
+
 ## Music of several tracks: put together, heard as in the battle, and left without a trace.
 func _music_queue() -> void:
 	await _in_the_mission()
@@ -5154,11 +5230,11 @@ func _music_queue() -> void:
 	var music: RefCounted = media.tab("music")
 	desk.choose([])
 	w.get_window().files_dropped.emit(PackedStringArray(["drums", "brass", "low strings"].map(func(n: String) -> String: return pc.path_join(n + ".ogg"))))
-	await t._wait(0.3)
+	await _files_are_in()
 	var id: String = desk.chosen[0] if not desk.chosen.is_empty() else ""
 	ok("three files dropped onto the music make one queue", mission.entry(id) == {"files": ["media/drums.ogg", "media/brass.ogg", "media/low_strings.ogg"]} and id == "music.drums")
 	w.get_window().files_dropped.emit(PackedStringArray([pc.path_join("alarm.ogg")]))
-	await t._wait(0.3)
+	await _files_are_in()
 	ok("one more goes to the chosen one", music.tracks(mission.entry(id)).size() == 4 and mission.ids("music").size() == 1)
 	edits.undo()
 	ok("which can be undone", music.tracks(mission.entry(id)).size() == 3)
@@ -5244,82 +5320,108 @@ func _music_queue() -> void:
 	ok("damaged ones are shown, too", sheet.visible)
 
 
-## Recordings, noises or only text: for the mission, for a person and for one line, and all of it heard and seen in the editor.
-func _how_they_talk() -> void:
-	await _in_the_mission()
-	var folder: String = w.files.folder
-	edits.set_part(["people"], {"riker": {"name": "Riker", "side": "east"}, "bird": {"name": "Bird", "side": "east"}})
-	edits.set_part(["talks"], {"radio_check": {"kind": "story", "lines": [{"who": "riker", "say": "Do you hear me?"}, {"who": "bird", "say": "Good.", "voice": "media/bird.ogg"}]}})
-	edits.set_part(["briefing"], [{"say": "Listen.", "who": "riker"}])
-	await layer("talks")
-	var talking: RefCounted = sheet.talking
-	var line := func(i: int) -> Dictionary: return mission.entry("talks.radio_check").lines[i]
-	# The loudspeakers beside the lines, by what they say.
-	var tips := func() -> Array: return sheet.now().find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.is_visible_in_tree() and b.has_meta("sign") and b.get_meta("sign").kind in ["sound", "noise", "silent"])
-	ok("a mission talks with recordings, as before", talking.of_line(line.call(0)) == "voices" and tips.call().map(func(b: Button) -> String: return b.tooltip_text) == [say("talk.no_voice"), say("talk.voice", {"file": "bird.ogg"})])
-	await t.push(say("talking.noises"))
-	await t._wait(0.1)
-	ok("one click makes everybody talk in noises", edits.scenario.get("talking") == "noises" and talking.has_noises(line.call(0)))
-	ok("and says which recordings aren't played", _texts(sheet.now()).contains(say("talking.unused", {"count": 1})) and tips.call()[1].tooltip_text.contains("bird.ogg"))
-	await t.shot("69-talking-in-noises")
-	await t.push(say("talking.mixed"))
-	await t._wait(0.1)
-	ok("with both, the recording is played again", not _texts(sheet.now()).contains(say("talking.unused", {"count": 1})) and talking.is_used(line.call(1)) and talking.has_noises(line.call(0)))
-	w.sound.let_go()
-	w.listen.play("talks.radio_check")
-	ok("a talk played in the editor has its noises", w.sound.is_noise())
-	w.listen.stop()
-	ok("which stop with it", not w.sound.is_talking())
-	# One line.
-	await t.click(tips.call()[0].get_global_rect().get_center())
-	await _take(say("talking.this_text"))
-	await t._wait(0.1)
-	ok("one line can be only text", line.call(0).get("talking") == "text" and tips.call()[0].tooltip_text == say("talking.line_text"))
-	await t.click(tips.call()[0].get_global_rect().get_center())
-	await _take(say("talking.as_others", {"how": say("talking.mixed")}))
-	await t._wait(0.1)
-	ok("and like the others again", not line.call(0).has("talking"))
-	edits.set_part(["talking"], "noises")
-	var fields := {}
-	talking._choose_for(Rect2(300, 300, 20, 20), {"who": "riker", "say": "x"}, func(some: Dictionary) -> void: fields.merge(some, true))
-	w.blank._done.call("media/x.ogg")
-	w.blank.close()
-	ok("whoever picks a recording also hears it", fields == {"voice": "media/x.ogg", "talking": "voices"})
-	# A person.
-	desk.choose(["people.riker"])
-	await t._wait(0.1)
-	var usual: Dictionary = talking.voice_of("riker")
-	await t.push(say("talking.by_itself", {"how": mission.shown("noise", usual.kind)}))
-	await _take(say("talking.noise_robot"))
-	await t._wait(0.1)
-	ok("a person gets noises of their own, and says something at once", mission.entry("people.riker").get("noise") == "robot" and w.sound.is_noise())
-	await t.shot("69b-a-person-and-their-noises")
-	await t.push(say("talking.as_mission", {"how": say("talking.noises")}))
-	await _take(say("talking.text"))
-	await t._wait(0.1)
-	ok("or talks in another way than the mission", mission.entry("people.riker").get("talking") == "text" and talking.of_line(line.call(0)) == "text" and talking.of_line(line.call(1)) == "noises")
-	mission.change("people.riker", {"talking": null})
-	await layer("briefing")
-	await t._wait(0.1)
-	ok("the briefing has them, too", tips.call().any(func(b: Button) -> bool: return b.tooltip_text == say("talking.line_noises", {"how": mission.shown("noise", "robot")})))
-	var bad: Array = w.files.check_all(edits.scenario).found.filter(func(f: Dictionary) -> bool: return f.level == "error" and (f.raw if f.has("raw") else f.text).contains("nois"))
-	ok("the checker lets all of it through %s" % [bad], bad.is_empty())
-	# Anything can stand there in a damaged file.
-	for wrong in [3, [], {}, "x", null, true]:
-		edits.set_part(["talking"], wrong)
-		edits.set_part(["people", "riker"], {"name": "Riker", "side": "east", "talking": wrong, "noise": wrong, "noise_pitch": wrong})
-		edits.set_part(["talks", "radio_check"], {"kind": "story", "lines": [{"who": "riker", "say": "x", "talking": wrong, "voice": wrong, "by": wrong}, {"who": wrong, "say": wrong}]})
-		await layer("talks")
-		desk.choose(["people.riker"])
-		await t._wait(0.05)
-		w.listen.play("talks.radio_check")
-		await t._wait(0.05)
-		w.listen.stop()
-	ok("a damaged one opens, too", sheet.talking.of_line({}) == "voices")
-	ok("nothing of it writes a file", w.files.folder == folder)
-
-
 ## Files from the maker's PC, by their names to their lines, and music with everything that can be set.
+## Files are looked through beside the window.
+func _files_are_in() -> void:
+	while sheet.media.is_working():
+		await t.get_tree().process_frame
+	await t._wait(0.05)
+
+
+# Somebody who speaks for a second, with silence around it, as .wav.
+func _spoken(media: GDScript, loud: float, before: float, after: float) -> PackedByteArray:
+	var b := PackedByteArray()
+	b.resize(int((before + 1.0 + after) * 22050) * 2)
+	for i in 22050:
+		b.encode_s16((int(before * 22050) + i) * 2, int(sin(i * 0.06) * (0.6 + 0.4 * sin(i * 0.002)) * loud * 32767.0))
+	return media.wav_file(b, 22050, 1)
+
+
+## Recordings of the maker's own: .wav, .mp3 and .flac, trimmed and evened out.
+func _own_recordings() -> void:
+	await _in_the_mission()
+	var maker: GDScript = w.late.call("format/media.gd")
+	var pc: String = t.at.path_join("own")
+	DirAccess.make_dir_recursive_absolute(pc)
+	var put := func(called: String, b: PackedByteArray) -> String:
+		FileAccess.open(pc.path_join(called), FileAccess.WRITE).store_buffer(b)
+		return pc.path_join(called)
+	edits.set_part(["talks"], {"gate": {"kind": "story", "lines": [{"say": "Open the gate."}, {"say": "Wait."}, {"say": "Now."}, {"say": "Go."}]}})
+	await layer("music")
+	var media: Control = sheet.media
+	if not w.files.is_mine():
+		w.save()
+		await t._wait(0.3)
+	var before: int = w.files.media().size()
+	var tests: String = t.box.path_join("../dev/tests/sounds").simplify_path()
+	var some := [put.call("gate_1.wav", _spoken(maker, 0.05, 0.8, 1.2)), put.call("gate_2.mp3", FileAccess.get_file_as_bytes(tests.path_join("low.mp3"))),
+		put.call("gate_3.flac", FileAccess.get_file_as_bytes(tests.path_join("low.flac"))),
+		put.call("gate_4.m4a", FileAccess.get_file_as_bytes(tests.path_join("two.m4a"))), put.call("wind.wav", _spoken(maker, 0.05, 0.5, 0.5))]
+	media.add_files(some)
+	ok("the window goes on while files are looked through", media.is_working())
+	await _files_are_in()
+	ok("a .wav, an .mp3, a .flac and what a phone recorded find their lines", mission.entry("talks.gate").lines.map(func(l: Dictionary) -> Variant: return l.get("voice")) == ["media/gate_1.wav", "media/gate_2.mp3", "media/gate_3.wav", "media/gate_4.wav"])
+	var clip: Dictionary = w.files.clip("media/gate_1.wav")
+	ok("a soft voice with silence around it is evened out by itself", clip.get("gain", 0.0) > 3.0 and absf(clip.get("from", 0.0) - 0.74) < 0.05 and absf(clip.get("to", 9.0) - 1.98) < 0.05)
+	ok("what nobody says stays as it was", w.files.clip("media/wind.wav") == {} and w.files.media().size() == before + 5)
+	ok("a line lasts as long as what is heard of it", absf(w.files.pack_reader().sound_seconds("media/gate_1.wav") - 1.24) < 0.1)
+	var tab: RefCounted = media.tab("files")
+	media.show_tab("files")
+	tab._open("media/gate_1.wav")
+	await t._wait(0.2)
+	await _show(tab.wave)
+	await t.shot("64b-one-recording")
+	var at := func(seconds: float) -> Vector2: return tab.wave.get_global_rect().position + Vector2(tab.wave._x(seconds), 30)
+	await t.drag([at.call(tab.wave.from), at.call(1.0), at.call(1.2)])
+	await t._wait(0.1)
+	ok("pulling the line cuts more off", absf(w.files.clip("media/gate_1.wav").get("from", 0.0) - 1.2) < 0.03 and w.files.clip("media/gate_1.wav").gain == clip.gain)
+	await _show(tab.wave)
+	await t.click(at.call(1.5))
+	ok("a click plays from there", w.sound.is_talking() and absf(w.sound.voice_at() - 1.5) < 0.2)
+	await t.push(say("clip.as_recorded"))
+	ok("as recorded takes all of it back, and stops what plays", w.files.clip("media/gate_1.wav") == {} and not w.sound.is_talking())
+	ok("and nothing of it is left in pack.json", not FileAccess.get_file_as_string(w.files.folder.path_join("pack.json")).contains("gate_1"))
+	await t.push(say("clip.even"))
+	ok("even out does it again", w.files.clip("media/gate_1.wav") == clip)
+	tab._put("media/gate_1.wav", {"gain": 40.0, "from": 7.0})
+	ok("what makes no sense is left out", w.files.clip("media/gate_1.wav").get("gain") == 12.0 and not w.files.clip("media/gate_1.wav").has("from"))
+	put.call("gate_1.wav", _spoken(maker, 0.12, 0.0, 0.0))
+	media.add_files([pc.path_join("gate_1.wav")])
+	await _files_are_in()
+	await t.push(say("media.replace"))
+	var newer: Dictionary = w.files.clip("media/gate_1.wav")
+	ok("a new recording under the old name is evened out anew, with nothing of the old one", not newer.has("from") and newer.get("gain", 12.0) < 12.0)
+	w.files.set_clips({"media/gate_1.wav": null})
+	media.fill()
+	await t._wait(0.1)
+	await t.push(say("clip.even_all", {"count": tab.voices().filter(func(f: String) -> bool: return w.files.clip(f).is_empty()).size()}))
+	await _files_are_in()
+	ok("all voices are evened out at once", w.files.clip("media/gate_1.wav").has("gain"))
+	var copy: String = w.files.copy_pack(w.files.folder, "Copied")
+	ok("a copy of the pack has it, too", copy != "" and FileAccess.get_file_as_string(copy.path_join("pack.json")).contains("gate_1.wav"))
+	# Forty at once, a second each.
+	var many := range(40).map(func(i: int) -> String: return put.call("crowd %d.wav" % i, _spoken(maker, 0.01 * i + 0.02, 0.3, 0.3)))
+	media.add_files(many)
+	var longest := 0
+	var last := Time.get_ticks_msec()
+	while media.is_working():
+		await t.get_tree().process_frame
+		longest = maxi(longest, Time.get_ticks_msec() - last)
+		last = Time.get_ticks_msec()
+	ok("forty files come in at once", w.files.media().size() == before + 45)
+	print("        the longest picture meanwhile took %d ms" % longest)
+	await t.shot("64c-many-recordings")
+	for file in w.files.media().filter(func(f: Dictionary) -> bool: return f.file.contains("crowd")):
+		w.files.remove_media(file.file)
+	media.fill()
+
+
+# Rolls until this can be seen.
+func _show(what: Control) -> void:
+	sheet.media._scroll.ensure_control_visible(what)
+	await t._wait(0.05)
+
+
 func _sounds_and_faces() -> void:
 	await _in_the_mission()
 	var from: String = t.box.path_join("../test_scenarios/test_range/media").simplify_path()
@@ -5337,7 +5439,7 @@ func _sounds_and_faces() -> void:
 	await layer("music")
 	var media: Control = sheet.media
 	ok("sounds and faces have a sheet", sheet.visible and sheet.now() == media)
-	ok("every line that can be recorded has a name", media.tab("voices").all_lines().map(func(l: Dictionary) -> String: return l.called) == ["radio_check_1", "radio_check_2", "briefing_1"])
+	ok("every line that can be recorded has a name", media.tab("voices").lines().map(func(l: Dictionary) -> String: return l.called) == ["radio_check_1", "radio_check_2", "briefing_1"])
 	if not w.files.is_mine():
 		w.get_window().files_dropped.emit(PackedStringArray([pc.path_join("night watch.ogg")]))
 		await t._wait(0.1)
@@ -5358,16 +5460,16 @@ func _sounds_and_faces() -> void:
 	ok("a large photo is made smaller", w.files.media().any(func(f: Dictionary) -> bool: return f.file == "media/riker.png" and f.size.y == 512))
 	DirAccess.copy_absolute(from.path_join("low.ogg"), pc.path_join("night watch.ogg"))
 	media.add_files([pc.path_join("night watch.ogg")])
-	await t._wait(0.1)
+	await _files_are_in()
 	ok("another file with the same name is asked about", w._sheet != null)
 	await t.push(say("media.keep_both"))
 	ok("both are kept", w.files.media().any(func(f: Dictionary) -> bool: return f.file == "media/night_watch_2.ogg"))
 	media.add_files([pc.path_join("night watch.ogg")])
-	await t._wait(0.1)
+	await _files_are_in()
 	await t.push(say("media.replace"))
 	ok("or the old one goes", FileAccess.get_file_as_bytes(folder.path_join("media/night_watch.ogg")) == FileAccess.get_file_as_bytes(from.path_join("low.ogg")))
 	media.add_files([pc.path_join("night watch.ogg")])
-	await t._wait(0.1)
+	await _files_are_in()
 	ok("the same file once more changes nothing", w._sheet == null and w.files.media().size() == 5)
 	await t.push(say("new.music"))
 	await _take("night_watch.ogg")
@@ -5424,6 +5526,7 @@ func _sounds_and_faces() -> void:
 	DirAccess.copy_absolute(from.path_join("high.ogg"), pc.path_join("briefing_1.ogg"))
 	DirAccess.copy_absolute(from.path_join("high.ogg"), pc.path_join("ending_won.ogg"))
 	media.add_files([pc.path_join("briefing_1.ogg"), pc.path_join("ending_won.ogg")])
+	await _files_are_in()
 	ok("recordings find the briefing and the ending, too", edits.scenario.briefing[0].get("voice") == "media/briefing_1.ogg" and mission.entry("endings.won").get("voice") == "media/ending_won.ogg")
 	await layer("briefing")
 	await t._wait(0.1)
@@ -5464,7 +5567,7 @@ func _voices() -> void:
 	media.fill()
 	await t._wait(0.1)
 	await t.shot("69-voices")
-	ok("all lines are there, and none has a clip", voices.all_lines().size() == 6 and _texts(sheet).contains(say("lines.is_missing")))
+	ok("all lines are there, and none has a clip", voices.lines().size() == 6 and _texts(sheet).contains(say("lines.is_missing")))
 	await t.push(say("lines.program"))
 	await t._wait(0.1)
 	voices._who = "hale"
@@ -5477,25 +5580,26 @@ func _voices() -> void:
 	var paths := []
 	for i in [4, 0, 2]:
 		paths.append(pc.path_join("ElevenLabs_2026-12-27T18_4%d_00_George_pre_sp100_s50_sb75.wav" % i))
-		FileAccess.open(paths[-1], FileAccess.WRITE).store_buffer(_spoken([long[i]]))
+		FileAccess.open(paths[-1], FileAccess.WRITE).store_buffer(_many_spoken([long[i]]))
 	w.get_window().files_dropped.emit(PackedStringArray(paths))
 	await t._wait(0.6)
-	ok("nothing is changed before the maker has seen it", w._sheet != null and voices.all_lines().all(func(l: Dictionary) -> bool: return l.voice == null) and w.files.media().is_empty())
+	ok("nothing is changed before the maker has seen it", w._sheet != null and voices.lines().all(func(l: Dictionary) -> bool: return l.voice == null) and w.files.media().is_empty())
 	await t.shot("69-which-clip")
 	ok("the voice is his", voices.clips_in.clips.by_voice == {"George": "hale"})
 	await t.push(say("lines.in.take", {"count": 3}))
 	await t._wait(0.2)
-	var have: Array = voices.all_lines().map(func(l: Dictionary) -> Variant: return l.voice)
+	var have: Array = voices.lines().map(func(l: Dictionary) -> Variant: return l.voice)
 	ok("three clips are on their lines: %s" % [have], have == ["media/road_1_the_road_is_watched.wav", null, "media/road_3_how_many_do_you.wav", null, "media/road_5_then_we_wait_for.wav", null])
-	ok("each is the right one", range(3).all(func(i: int) -> bool: return absf(w.files.media()[i].seconds - long[i * 2] - 0.6) < 0.2))
+	ok("each is the right one", range(3).all(func(i: int) -> bool: return absf(w.files.media()[i].seconds - long[i * 2]) < 0.7))
+	ok("and evened out", not w.files.clip(have[0]).is_empty())
 	ok("and whose voice it was is known the next time", voices.noted().names == {"hale": "George"})
 	edits.undo()
-	ok("all of it is one step back", voices.all_lines().all(func(l: Dictionary) -> bool: return l.voice == null) and voices.noted().names == {})
+	ok("all of it is one step back", voices.lines().all(func(l: Dictionary) -> bool: return l.voice == null) and voices.noted().names == {})
 	edits.redo()
 	# A line that changes afterwards.
 	mission.put_in("talks.road", "lines.0.say", "The road is watched! Keep your heads down...")
 	media.fill()
-	ok("other signs change nothing that can be heard", voices._lines.state(voices.all_lines()[0], voices.noted().said) == "there")
+	ok("other signs change nothing that can be heard", voices._lines.state(voices.lines()[0], voices.noted().said) == "there")
 	mission.put_in("talks.road", "lines.0.say", "The bridge is watched. Keep your heads down.")
 	media.fill()
 	await t._wait(0.1)
@@ -5506,10 +5610,10 @@ func _voices() -> void:
 	await t._wait(0.1)
 	await t.shot("69-changed")
 	await t.push(say("lines.still_fits"))
-	ok("or the maker says that it still fits", voices._lines.state(voices.all_lines()[0], voices.noted().said) == "there")
+	ok("or the maker says that it still fits", voices._lines.state(voices.lines()[0], voices.noted().said) == "there")
 	# One long recording with all that is missing.
 	var one: String = pc.path_join("orlov all.wav")
-	FileAccess.open(one, FileAccess.WRITE).store_buffer(_spoken([long[1], long[3], long[5]]))
+	FileAccess.open(one, FileAccess.WRITE).store_buffer(_many_spoken([long[1], long[3], long[5]]))
 	voices._out = true
 	w.get_window().files_dropped.emit(PackedStringArray([one]))
 	await t._wait(0.6)
@@ -5517,7 +5621,7 @@ func _voices() -> void:
 	await t.shot("69-one-long-one")
 	await t.push(say("lines.in.take", {"count": 3}))
 	await t._wait(0.2)
-	ok("and each line has its part", voices.all_lines().all(func(l: Dictionary) -> bool: return l.voice is String) and absf(w.files.media().filter(func(f: Dictionary) -> bool: return f.file.contains("road_4"))[0].seconds - long[3]) < 0.4)
+	ok("and each line has its part", voices.lines().all(func(l: Dictionary) -> bool: return l.voice is String) and absf(w.files.media().filter(func(f: Dictionary) -> bool: return f.file.contains("road_4"))[0].seconds - long[3]) < 0.4)
 	ok("the checker finds nothing wrong with it", not w.files.check_all(edits.scenario).found.any(func(f: Dictionary) -> bool: return f.level == "error" and (f.text.contains("file") or str(f.get("at", "")).contains("desk"))))
 	# In large letters, without a mouse, and with one file that is none.
 	for l in ["talks.road"]:
@@ -5549,23 +5653,42 @@ func _voices() -> void:
 	w.look.larger = 1.0
 	w._fit_window()
 	media.fill()
+	# Two songs are no voices: not on the tab for music, and elsewhere if the maker says so.
+	var songs := []
+	for n in ["track one.wav", "track two.wav", "track three.wav", "track four.wav"]:
+		songs.append(pc.path_join(n))
+		FileAccess.open(songs[-1], FileAccess.WRITE).store_buffer(_many_spoken([1.0 + songs.size() * 0.1]))
+	media.show_tab("music")
+	await t._wait(0.1)
+	w.get_window().files_dropped.emit(PackedStringArray(songs.slice(0, 2)))
+	await t._wait(0.4)
+	ok("on the tab for music sounds just come in", w._sheet == null and w.files.media().any(func(f: Dictionary) -> bool: return f.file == "media/track_two.wav"))
+	media.show_tab("voices")
+	await t._wait(0.1)
+	mission.put_in("talks.road", "lines.0.say", "This has changed once more.")
+	w.get_window().files_dropped.emit(PackedStringArray(songs.slice(2)))
+	await t._wait(0.6)
+	ok("beside the lines it is asked", w._sheet != null)
+	await t.push(say("lines.in.no_voices"))
+	await t._wait(0.3)
+	ok("and the maker can say that these are no voices", w._sheet == null and w.files.media().any(func(f: Dictionary) -> bool: return f.file == "media/track_four.wav") and voices.lines()[0].voice != "media/track_three.wav")
 	# Whoever talks in noises needs no clip.
 	edits.set_part(["people", "orlov", "talking"], "noises")
 	media.fill()
 	await t._wait(0.1)
 	await t.shot("69-noises")
-	ok("whoever talks in noises needs no clip", _texts(sheet).contains(say("lines.is_noises")) and voices.all_lines().filter(func(l: Dictionary) -> bool: return voices._lines.state(l, voices.noted().said) == "quiet").size() == 3)
+	ok("whoever talks in noises needs no clip", _texts(sheet).contains(say("lines.is_noises")) and voices.lines().filter(func(l: Dictionary) -> bool: return voices._lines.state(l, voices.noted().said) == "quiet").size() == 3)
 	edits.undo()
 	# Somebody else's sound isn't taken for a voice.
 	voices._out = false
-	FileAccess.open(pc.path_join("evening.wav"), FileAccess.WRITE).store_buffer(_spoken([2.0]))
+	FileAccess.open(pc.path_join("evening.wav"), FileAccess.WRITE).store_buffer(_many_spoken([2.0]))
 	w.get_window().files_dropped.emit(PackedStringArray([pc.path_join("evening.wav")]))
 	await t._wait(0.3)
 	ok("one sound with a name of its own just comes in", w._sheet == null and w.files.media().any(func(f: Dictionary) -> bool: return f.file == "media/evening.wav"))
 
 
 # A .wav that is loud for so many seconds each time, with pauses in between.
-func _spoken(seconds: Array) -> PackedByteArray:
+func _many_spoken(seconds: Array) -> PackedByteArray:
 	const RATE := 22050
 	var samples := PackedByteArray()
 	samples.resize(int(RATE * 0.3) * 2)

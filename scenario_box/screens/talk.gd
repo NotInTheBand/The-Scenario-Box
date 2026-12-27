@@ -250,7 +250,9 @@ func tick(battle_time: float) -> void:
 		if look.calm or _line_at.at.is_empty():
 			_line_words.visible_ratio = 1.0 if look.calm else clampf((now - _line_at.from) / _line_at.typing, 0.0, 1.0)
 		else:
-			_line_words.visible_ratio = (_line_at.at.bsearch(now - _line_at.from + 0.001) + 0.001) / _line_at.at.size()
+			var said: int = _line_at.at.bsearch(now - _line_at.from + 0.001)
+			_line_words.visible_ratio = (said + 0.001) / _line_at.at.size()
+			_line_at.face.nod = _nod(said)
 	if _ask != null:
 		var left := maxf(_ask_at.until - now, 0.0)
 		_ask_left.text = look.clock(left)
@@ -261,6 +263,15 @@ func tick(battle_time: float) -> void:
 			_say_state(name)
 		elif _calls[name].state == "rests":
 			_say_state(name)
+
+
+# Whoever talks in noises nods with each word, as faces did in old games: down as it begins, and up again soon.
+func _nod(said: int) -> float:
+	var text: String = _line_words.text
+	var begun := mini(said, text.length()) - 1
+	while begun > 0 and not text[begun - 1] in " \n":
+		begun -= 1
+	return 1.0 - clampf((now - _line_at.from - _line_at.at[begun]) / 0.14, 0.0, 1.0) if begun >= 0 and begun < _line_at.at.size() and not text[begun] in " \n" else 0.0
 
 
 ## `line`: talk, line, name, text, colour, soldier, picture, by, seconds, others (true when somebody else plays too),
@@ -281,6 +292,7 @@ func show_line(line: Dictionary) -> void:
 	var across: HBoxContainer = look.row(18)
 	sheet.add_child(across)
 	var face: Control = portrait_script.new()
+	_line_at.face = face
 	face.look = look
 	face.person = {picture = line.get("picture"), colour = colour, soldier = line.get("soldier", false), radio = by == "radio", called = str(line.get("name", ""))}
 	var silent: bool = line.get("silent", false)

@@ -180,7 +180,7 @@ func panel(details: Object, e: Dictionary) -> void:
 	var add: Button = parts.button(say("queue.add"), Callable(), "plus", say("queue.add_tip"))
 	add.pressed.connect(func() -> void: media.choose(add.get_global_rect(), "sound", null, func(some: Variant) -> void:
 		if some is Array:
-			add_tracks(id, some), false, [], Callable(), true))
+			add_tracks(id, some), false, false, true))
 	add.disabled = all.size() >= most()
 	details._all.add_child(add)
 	var when: VBoxContainer = look.column(2)

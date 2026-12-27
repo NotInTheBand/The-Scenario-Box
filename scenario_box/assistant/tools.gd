@@ -112,9 +112,13 @@ func _look() -> Dictionary:
 	var map: Dictionary = _table(s.get("map"))
 	var half: float = map_data.half_of(map, desk.survey)
 	out.append("Code %s%s. x grows to the east, z to the south." % [_short(map.get("code", ""), 80), ", from %d to %d in both directions" % [-half, half] if half > 0.0 else ", size not known"])
+	if map_data.is_dusk(map.get("code")):
+		out.append("It is dusk there. It never gets darker than that.")
+	var g := _make_ground()
 	if desk.survey.is_empty():
 		out.append("The editor doesn't know the land of this map yet, only what was drawn here.")
-	var g := _make_ground()
+	else:
+		out.append_array(_good_for(g))
 	var land := map_data.land(map, desk.survey) as Dictionary
 	for n in land.towns:
 		var town := _table(land.towns[n])
@@ -156,6 +160,19 @@ func _look() -> Dictionary:
 	if found.size() > 40:
 		out.append("- and %d more" % (found.size() - 40))
 	return _yes(_lines(out, MOST_LINES * 2))
+
+
+# The same that the maker sees as "Good for", so that both speak of the same bridge.
+func _good_for(g: RefCounted) -> Array:
+	var out := []
+	for one in desk.what_for():
+		var text: String = {"bridge": "holding a bridge: only {count} over the water", "crossing": "holding a crossing: only {count} bridges and fords over the water",
+			"ambush": "an ambush on a road that runs along a wood for {metres} m", "town": "fighting from house to house in {town}, {houses} houses",
+			"open": "tanks and long shots: only {percent} % wood", "wooded": "small patrols: {percent} % wood", "high": "storming high ground, {metres} m across, with ramps as the only ways up"}.get(one.what, "")
+		if text != "":
+			text = text.format(one.merged({"town": _said(one.get("town", ""))}, true))
+			out.append("- good for " + text + (", one of them at " if one.get("count", 1) > 1 else ", at ") + g.spot(one.at) if one.has("at") else "- good for " + text)
+	return out
 
 
 func _part_lines(out: Array, s: Dictionary, part: String, g: RefCounted) -> void:

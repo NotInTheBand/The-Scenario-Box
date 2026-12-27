@@ -113,8 +113,8 @@ func _make() -> void:
 	_add("buildings", of.get("buildings"))
 	if with_works:
 		_add("works", of.get("works"))
-	if _things.is_empty():
-		return                       # no map yet, or one that this PC never saw
+	if _things.is_empty() or says_unknown and not knows_land():
+		return                       # no map yet, or one that this PC never saw. Two houses on empty paper would look like all of it
 	map = view_script.new()
 	map.look = look
 	# Symbols of its own, because fords are drawn by the rivers of this map, not by those of the open one.

@@ -77,7 +77,7 @@ The upper rows on the left are things you put on the land: trenches, wire, mines
 - A plateau is something else: high ground with cliffs, which is climbed only by its ramps. A new one has a ramp in its longest side.
 - **Ready-made** beside the tools lists places by what they are for: a strongpoint or a roadblock to hold, a gully or an orchard to get close, a farm yard to look lived in. Choose one and click where it goes. What has a front turns to the enemy while you carry it, and the arrow shows where it looks. A roadblock and a shot-up column lie along the road. R turns them as you like.
 - A trench over a road stops vehicles. "Leave a gap for the road", under the problem at the lower right, parts it there.
-- Many other problems have such a button, too: "Move it to free ground" for a house that stands on a road or in another one, "Lead it past the edge" for a river that begins in the open, "Add a ramp" for a plateau nobody gets up. Undo takes each back.
+- Many other problems have such a button, too: "Move it to free ground" for a house that stands on a road or in another one and for a lake in a town, "Bring it onto the map" for whatever lies outside, "Move it onto the river" for a ford, "Lead it past the edge" for a river that begins in the open, "Add a ramp" for a plateau nobody gets up. Undo takes each back.
 - R turns what is chosen, M mirrors it, X makes it face the other way.
 - **I** takes up another one like what is under the mouse, or like what is chosen: the same kind, size and side. Click where it goes. A right click has "Another like this", too.
 - The arrow keys move what is chosen by one metre, with Shift by ten. In 3D, hold Ctrl as well, because the arrows alone move the camera there.

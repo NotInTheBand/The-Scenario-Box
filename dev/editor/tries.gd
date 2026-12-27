@@ -2520,6 +2520,24 @@ func _roads_and_names() -> void:
 		ok("then nothing is wrong with its ends", not w.found.any(func(f: Dictionary) -> bool: return f.get("id") == stream and str(f.raw).contains("in the middle of the land")))
 		edits.undo()
 	edits.undo()
+	var mid: Vector2 = desk.map_data.middle_of("country.towns", desk.entry(town))
+	var wrong := [["country.lakes", {"points": [[mid.x, mid.y]], "width": 60, "kind": "lake"}, " m of room."], ["country.starts", {"at": [w.view.half - 5.0, 0], "side": "west"}, "This starting place is too close to the edge"],
+		["country.starts", {"at": [5000, 0], "side": "west"}, "It lies outside the map"], ["places", {"at": [0, -3000], "radius": 30}, "This place lies outside the map"],
+		["country.fords", {"at": [alone.x, alone.y], "width": 20}, "There is no river here"]]
+	for one in wrong:
+		var its_id: String = edits.add(one[0], one[1])
+		w.check()
+		var is_so := func(f: Dictionary) -> bool: return f.get("id") == its_id and str(f.raw).contains(one[2])
+		var about: Array = w.found.filter(is_so)
+		ok("%s in a wrong place has a button: %s" % [one[0], w.found.filter(func(f: Dictionary) -> bool: return f.get("id") == its_id).map(func(f: Dictionary) -> String: return f.raw)], not about.is_empty() and w.mend.ways(about[0]).size() == 1)
+		if not about.is_empty() and not w.mend.ways(about[0]).is_empty():
+			var since := Time.get_ticks_msec()
+			w.mend.ways(about[0])[0][1].call()
+			var took := Time.get_ticks_msec() - since
+			w.check()
+			ok("and is right afterwards, in %d ms" % took, not w.found.any(is_so) and took < 3500)
+			edits.undo()
+		edits.undo()
 	desk.choose([loose])
 	edits.undo()
 	await t.key(KEY_Z, true)

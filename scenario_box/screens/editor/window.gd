@@ -1424,7 +1424,7 @@ func check() -> void:
 # they leave it, or want to play. Afterwards one line for each step is enough.
 var _writing := ""
 var _blanks_left := 0             # how many steps of it still have empty blanks
-const STILL_OPEN := ["nothing_chosen", "needs", "needs_one", "no_condition", "no_when", "empty"]
+const STILL_OPEN := ["nothing_chosen", "needs", "needs_one", "no_condition", "no_when", "no_step", "no_text", "empty"]
 
 func filling(trigger: String) -> void:
 	_writing = trigger
@@ -2572,6 +2572,8 @@ func new_entry(row: String) -> void:
 	if id == "":
 		toast(desk.edits.why)
 		return
+	if row == "triggers":
+		filling(id)
 	desk.choose([id])
 	if row == "triggers":
 		_mission_sheet.begin(id)

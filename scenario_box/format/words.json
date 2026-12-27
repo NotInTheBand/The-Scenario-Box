@@ -788,6 +788,15 @@
       "under": "Goals",
       "menu": "Goal has failed"
     },
+    "drop": {
+      "takes": "goal",
+      "says": "Takes a goal away that no longer matters, such as after a choice of the players. It leaves the list without a cross and counts neither as done nor as failed. Goals that only wait for it don't count either. Does nothing if it is done or has failed already.",
+      "fields": {"drop": "The goal."},
+      "example": {"drop": "warn_hale"},
+      "sentence": "take the goal {drop} away",
+      "under": "Goals",
+      "menu": "Take a goal away"
+    },
     "countdown": {
       "takes": "value",
       "may": {"for": "time", "on": "yes_no"},

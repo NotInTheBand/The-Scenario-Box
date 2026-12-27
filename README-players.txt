@@ -27,7 +27,8 @@ To remove it, delete the folder. The game's own files are never changed.
 Make a mission
 --------------
 In the game, choose "Scenarios", then "Build your own". A guided first mission shows the way, and F1 opens the guide.
-"Play it" tries your mission at once and brings you back to the editor. "Publish" makes a mod of it, one .zip for Nexus Mods or a friend.
+"Play it" tries your mission at once and brings you back to the editor. "Publish" makes a mod of it: one .zip for a
+friend or for Nexus Mods, with the text for its page. You do the upload yourself.
 
 The missions that come with this download are Demo Missions. They show what can be built, and you can open a copy of
 each in the editor to see how it was made. The missions to come are yours.
@@ -36,7 +37,8 @@ each in the editor to see how it was made. The missions to come are yours.
 Scenarios from others
 ---------------------
 In the game, choose "Scenarios", then "Add a scenario", and pick the .zip you downloaded, or drop it onto the window.
-You update and remove it there, too. Or unpack it and copy its folder into "mods", beside scenario_box.
+You update and remove it there, too. Our mod manager, Defilade Mod Management, can install the same .zip as a mod.
+Or unpack it and copy its folder into "mods", beside scenario_box.
 It holds only text, sounds and pictures. If one comes with other files, such as .gd or .dll, it is more than a
 scenario: only use it if you trust who made it.
 

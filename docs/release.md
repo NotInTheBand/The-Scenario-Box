@@ -33,6 +33,8 @@ State: December 27, 2026. **Not ready.**
 - [ ] Each one starts, shows what it is there for, and comes to an end without a fault. Three were played to an end on December 27, as they were that day: *The Quiet Road*, *The Sallow Bridge* and *One More Trip*.
 - [x] The way from a won mission to the next one of the campaign (December 27).
 - [ ] Save in the middle and go on, with goals and talks as they were.
+- [ ] Two faults of December 24 were mended and have to be seen gone: countdowns ran out too early from the second battle on, and W, A, S, D, Q and E moved the camera behind the briefing.
+- [ ] "Start over" gives the same mission once more, and so does its fresh map.
 
 ### What belongs to the player
 
@@ -61,11 +63,12 @@ These need a second person with a PC and a Steam account of their own, so they s
 
 ### The release
 
-- [ ] The version of our mod manager that the Box and its guide speak of is out **before** the Box. 0.6.1 is out and installs makers' files. That it shows them as add-ons, and says when the Box is missing or too old, comes with the version after it.
-- [ ] The Box knows the number of its own page on Nexus Mods, because the texts for makers' pages lead there. So the page is begun, unseen, before the file is made.
+- [ ] Everything the Box says about our mod manager is true for the version that is out by then. For makers' files that is so: 0.6.1 installs them, and only the add-on label comes with 0.6.2. Each tip in `screens/tips.gd` still has to be compared with it.
+- [ ] The Box knows the number of its own page on Nexus Mods (`BOX_PAGE` in `scenario_box/share/packer.gd`), because the texts for makers' pages lead there. So the page is begun, unseen, before the file is made.
 - [ ] The format holds: every mission that works in 0.1.0 has to go on working after it.
 - [ ] `README.md`, `README-players.txt` and the page on Nexus Mods say what works and what was never tried, with pictures from the game.
 - [ ] The mark of this version of Defilade is in `TRIED` in `care/health.gd` ([after an update](after-an-update.md)).
+- [ ] Every sound, picture and font that isn't ours is named in `README.md` with its licence.
 - [ ] `python3 dev/check.py` and the checks on GitHub pass for the commit that goes out.
 - [ ] The file that is uploaded is, byte for byte, the one that was tried in the game. Our mod manager's safety check has looked at it, and what it says is true.
 - [ ] **The user has said yes to this release.**

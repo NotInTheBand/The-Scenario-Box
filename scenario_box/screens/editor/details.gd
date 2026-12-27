@@ -2,6 +2,8 @@ extends PanelContainer
 ## The right side of the window: what the chosen things are and what can be set on them. Which fields there are
 ## comes from the word list, so a new kind needs nothing here.
 
+const MOST_WIDE := 286.0          # what one line may take here
+
 var look: RefCounted
 var parts: RefCounted
 var desk: RefCounted
@@ -68,6 +70,22 @@ func _fill_now() -> void:
 		_one(desk.chosen[0])
 	else:
 		_many()
+	_keep_width(_all)
+
+
+# Words of other languages can be longer than the panel is wide, and it would push "Play it" out of a small window. So a button ends
+# in "..." then, and a line goes on below.
+func _keep_width(box: Control) -> void:
+	for one in box.get_children():
+		if one is Button and not one is OptionButton and one.text != "" and one.get_combined_minimum_size().x > MOST_WIDE:
+			one.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			one.custom_minimum_size.x = MOST_WIDE
+			if one.tooltip_text == "":
+				one.tooltip_text = one.text
+		elif one is Label and box is VBoxContainer and one.autowrap_mode == TextServer.AUTOWRAP_OFF and one.get_combined_minimum_size().x > MOST_WIDE:
+			one.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		elif one is Container:
+			_keep_width(one)
 
 
 ## Back to the top, for what is new there.
@@ -125,7 +143,11 @@ func _map() -> void:
 	if window.view.half > 0.0:
 		_all.add_child(look.label(desk.say("info.size", {"km": "%.2f" % (window.view.half * 0.002)}), 13, look.SOFT))
 		_good_for()
-	var row: HBoxContainer = look.row(6)
+	if desk.map_data.in_light(code, true) != "":
+		var light: Control = parts.choice([[false, desk.say("light.day_short")], [true, desk.say("light.dusk_short")]], desk.map_data.is_dusk(code), window.set_dusk, true)
+		light.tooltip_text = desk.say("light.tip")
+		_all.add_child(parts.pair(desk.say("light.title"), light))
+	var row: HFlowContainer = look.flow(6)          # longer words stand below one another
 	row.add_child(parts.button(desk.say("info.other" if code != "" else "pick.title"), window.open_picker))
 	if code != "":
 		row.add_child(parts.button(desk.say("info.copy_code"), func() -> void:
@@ -303,7 +325,7 @@ func _place(id: String, layer: String, entry: Dictionary) -> void:
 		one.custom_minimum_size.x = 70
 		row.add_child(one)
 	_all.add_child(parts.pair(desk.say("one.place"), row, "m"))
-	if desk.map_data.shape_of(layer, entry) == "line":
+	if desk.map_data.shape_of(layer, entry) == "line" and desk.points_of(id).size() > 1:        # a round lake or hill is one point
 		var points: PackedVector2Array = desk.points_of(id)
 		_all.add_child(parts.pair(desk.say("one.length"), look.label(desk.say("one.length_is", {"long": roundi(desk.map_data.length_of(points)), "count": points.size()}), 14, look.INK)))
 		if layer == "country.roads":
@@ -408,7 +430,7 @@ func _field(f: String, about: Dictionary, ids: Array) -> void:
 
 func _tall(text: String, what: Control) -> void:
 	var made: VBoxContainer = look.column(5)
-	made.add_child(look.label(text, 14, look.SOFT))
+	made.add_child(look.paragraph(text, 2, 14, look.SOFT))
 	made.add_child(what)
 	_all.add_child(made)
 

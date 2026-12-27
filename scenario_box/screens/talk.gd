@@ -65,6 +65,8 @@ var _news := []               # what is to be told at the top about goals: [kind
 var _told: PanelContainer
 var _told_until := 0.0
 var _making_room := false
+var _tight := 0               # how far the goals had to give way to stay in the window, see `_keep_in`
+var _keeping := false
 
 
 func _ready() -> void:
@@ -146,10 +148,48 @@ func _add_goals_box() -> void:
 	all.add_child(_calls_box)
 	# Grows by itself, but shrinks only when told to.
 	_goals_list.minimum_size_changed.connect(_goals_box.reset_size, CONNECT_DEFERRED)
+	_goals_box.minimum_size_changed.connect(_keep_in, CONNECT_DEFERRED)
+
+
+# Many goals and calls in large letters may be higher than the window. Then what was just done is only counted, after
+# that the letters get smaller and calls lower, and at last each goal gets one line. The pause has them in full.
+func _keep_in() -> void:
+	if _keeping:
+		return
+	_keeping = true
+	while is_inside_tree() and is_instance_valid(_goals_box) and _tight < 3 and _goals_box.visible:
+		if _goals_box.get_combined_minimum_size().y <= get_viewport().get_visible_rect().size.y - GOALS_TOP - 10.0:
+			break
+		_tight += 1
+		for name in _call_buttons:
+			_fit_call(_call_buttons[name])
+		_show_goals()
+		await get_tree().process_frame
+		await get_tree().process_frame
+	_keeping = false
+
+
+func _fit_call(button: Button) -> void:
+	var text: Label = button.get_child(0).get_child(0)
+	text.add_theme_font_size_override("font_size", mini(look.px(14), 19) if _tight > 1 else look.px(16))
+	button.set_meta("around", 8.0 if _tight > 1 else 20.0)
+	text.resized.emit()
+
+
+# Something has gone, so there may be room for all in full again.
+func _loosen() -> void:
+	if _tight == 0:
+		return
+	_tight = 0
+	for name in _call_buttons:
+		_fit_call(_call_buttons[name])
+	_show_goals()
+	_keep_in.call_deferred()
 
 
 ## After the player has changed how text looks. What was already said stays as it is until the next line.
 func restyle() -> void:
+	_tight = 0
 	_drop(_goals_box)
 	_add_goals_box()
 	_counter_rows.clear()
@@ -402,7 +442,7 @@ func _choice(text: Variant, by_default: bool, lines: int) -> Button:
 		inside.add_child(hint)
 	made.custom_minimum_size.y = 44
 	# Two lines need more room than one.
-	words.resized.connect(func() -> void: made.custom_minimum_size.y = maxf(44.0, words.get_minimum_size().y + 20.0))
+	words.resized.connect(func() -> void: made.custom_minimum_size.y = maxf(44.0, words.get_minimum_size().y + made.get_meta("around", 20.0)))
 	return made
 
 
@@ -517,6 +557,7 @@ func show_goal(goal: Dictionary) -> void:
 		_goals.erase(goal.goal)
 		_changed.erase(goal.goal)
 		_show_goals()
+		_loosen()
 		return
 	var before = _goals.get(goal.goal)
 	_goals[goal.goal] = goal
@@ -527,6 +568,8 @@ func show_goal(goal: Dictionary) -> void:
 		if goal.state in ["open", "done", "failed"] and str(goal.text) != "":
 			_news.append([("extra" if goal.get("optional", false) else "new") if goal.state == "open" else goal.state, str(goal.text), goal.goal, goal.state])
 	_show_goals()
+	if before != null and before.state == "open" and goal.state != "open":
+		_loosen()
 	if not look.calm and (before == null or before.state != goal.state):
 		# A short glow, so a change is noticed. One that was done long ago has no row.
 		var row: Control = _goal_rows.get(goal.goal)
@@ -629,6 +672,7 @@ func show_call(offer: Dictionary) -> void:
 			_drop(_call_buttons[name])
 			_calls.erase(name)
 			_call_buttons.erase(name)
+			_loosen()
 	else:
 		_calls[name] = offer
 		if not _call_buttons.has(name):
@@ -644,6 +688,7 @@ func show_call(offer: Dictionary) -> void:
 				called.emit(name))
 			_call_buttons[name] = made
 			_calls_box.add_child(made)
+			_fit_call(made)
 		_call_buttons[name].get_child(0).get_child(0).text = str(offer.get("text", ""))
 		_say_state(name)
 	if _choices.is_empty() and _ready_calls() != usable:
@@ -696,7 +741,7 @@ func _show_goals() -> void:
 	# What is open comes first, then what has just been done. The rest is only counted: the pause has all of it.
 	var fresh := func(name: String) -> bool: return now - _changed.get(name, -INF) < FRESH_FOR
 	var open_ones := names.filter(func(name: String) -> bool: return _goals[name].state == "open")
-	var just := names.filter(func(name: String) -> bool: return _goals[name].state != "open" and fresh.call(name))
+	var just := names.filter(func(name: String) -> bool: return _goals[name].state != "open" and fresh.call(name) and _tight == 0)
 	_settles = INF
 	for name in names:
 		if fresh.call(name):
@@ -712,7 +757,10 @@ func _show_goals() -> void:
 		var both: VBoxContainer = look.column(1)
 		both.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(both)
-		both.add_child(look.paragraph(goal.text, 3, 15, look.INK if open else look.FAINT, 520))
+		var text: Label = look.paragraph(goal.text, 3 if _tight < 3 else 1, 15, look.INK if open else look.FAINT, 520)
+		if _tight > 1:
+			text.add_theme_font_size_override("font_size", mini(look.px(14), 19))
+		both.add_child(text)
 		var under: HBoxContainer = look.row(8)
 		if open and fresh.call(name) and _changed[name] > 3.0:
 			under.add_child(look.label(look.say("goals.fresh"), 13, look.GOLD, 620))
@@ -731,7 +779,7 @@ func _show_goals() -> void:
 			row.add_child(look.label(words, 15, look.GOLD, 600))
 		_goals_list.add_child(row)
 	for state in ["done", "failed"]:
-		var count := names.filter(func(name: String) -> bool: return _goals[name].state == state and not fresh.call(name)).size()
+		var count := names.filter(func(name: String) -> bool: return _goals[name].state == state and not name in just).size()
 		if count > 0:
 			var row: HBoxContainer = look.row(10)
 			row.add_child(look.mark(state, look.GOOD if state == "done" else look.THEIRS, 18))

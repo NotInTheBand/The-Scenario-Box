@@ -27,7 +27,7 @@ const CLOSEST := 1.4                       # pixels for a metre of land. Closer,
 var look: RefCounted
 ## Gives a little_map.gd, ready but for `scenario`, or null. Not set where there is none.
 var land := Callable()
-## `id` (text), `places` and `groups` as in a scenario file, `side` and `seat` (the player's), `goals` (names of places), `map` as in the file.
+## `id` (text), `places` and `groups` as in a scenario file, `side` and `seat` (the player's), `goals` (names of places), `names` (what stands at a place, ready to show), `map` as in the file.
 ## From a briefing: `drawings` as in the file, with `text` ready to show, and `spots` (names of places that get a number, in order).
 var content := {}:
 	set(value):
@@ -153,9 +153,10 @@ func _draw_places() -> void:
 			draw_polyline(line, Color(0.78, 0.84, 0.9, 0.2), 9.0, true)
 			draw_polyline(line, Color(0.78, 0.84, 0.9, 0.5), 1.5, true)
 	var goals := _list(content.get("goals"))
+	var names := _table(content.get("names"))
 	for name in spots:
 		# Where somebody only starts, their sign is enough.
-		if spots[name].wide <= 0.0 or not (name in goals or name in content.get("spots", [])):
+		if spots[name].wide <= 0.0 or not (name in goals or name in content.get("spots", []) or names.has(name)):
 			continue
 		var at: Vector2 = put.call(spots[name].at)
 		var wide := maxf(spots[name].wide * scale_by, 14.0)
@@ -193,11 +194,32 @@ func _draw_places() -> void:
 		draw_circle(at, 12.0, Color(PAPER, 0.95), true, -1, true)
 		draw_arc(at, 12.0, 0, TAU, 28, look.GOLD, 1.6, true)
 		draw_string(look.font(700), at + Vector2(-12, 5), str(i + 1), HORIZONTAL_ALIGNMENT_CENTER, 24, 14, look.GOLD)
-
-
+	_names(names, spots, put, scale_by, signs)
 	if not here.is_empty():
 		_legend(here.keys().any(func(key: Array) -> bool: return key[1]), here.keys().any(func(key: Array) -> bool: return not key[1]),
 			spots.keys().any(func(name: Variant) -> bool: return name in goals and spots[name].wide > 0.0))
+
+
+# What stands at the places, as on the map in battle. A name without room stays away.
+func _names(names: Dictionary, spots: Dictionary, put: Callable, scale_by: float, taken: Array) -> void:
+	var high: int = look.px(14)
+	taken = taken.duplicate()
+	taken.append(Rect2(0, size.y - 26 - high, size.x * 0.5, 26 + high))          # what the signs mean
+	for name in names:
+		if not spots.has(name):
+			continue
+		var text := str(names[name]).left(40)
+		var wide: float = look.font(600).get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, high).x
+		var at: Vector2 = put.call(spots[name].at)
+		var away := maxf(spots[name].wide * scale_by, 14.0)
+		for middle in [at + Vector2(0, away + high), at - Vector2(0, away + high * 0.8), at + Vector2(away + 10 + wide * 0.5, 0), at - Vector2(away + 10 + wide * 0.5, 0)]:
+			var box := Rect2(middle - Vector2(wide * 0.5 + 4, high * 0.7), Vector2(wide + 8, high * 1.4))
+			if Rect2(Vector2.ZERO, size).encloses(box) and not taken.any(func(r: Rect2) -> bool: return r.intersects(box)):
+				taken.append(box)
+				var from := Vector2(box.position.x + 4, middle.y + high * 0.36)
+				draw_string_outline(look.font(600), from, text, HORIZONTAL_ALIGNMENT_LEFT, -1, high, 8, PAPER)
+				draw_string(look.font(600), from, text, HORIZONTAL_ALIGNMENT_LEFT, -1, high, look.INK)
+				break
 
 
 # What the signs mean, at the bottom.

@@ -441,7 +441,7 @@ func _entry(place: Dictionary, n: String, s: Dictionary, reader, problems: Array
 	_tell_of_it(e, s, reader)
 	if str(s.get("gods_eye", "yes")) in ["no", "[]"]:
 		e["no_eye"] = true
-	e["plan"] = plan_of(place.name + "/" + n, s, first_seat(s))
+	e["plan"] = plan_of(place.name + "/" + n, s, first_seat(s), reader.words)
 	if not problems.is_empty():
 		e.plan.erase("map")             # nobody knows how much is in it
 	var p: Dictionary = _progress.get(id_of(place.folder) + "/" + n, {})
@@ -542,7 +542,8 @@ static func first_seat(s: Dictionary) -> String:
 
 ## What the sketch of a scenario shows (screens/plan.gd). Only places that players may know before the battle: where they start,
 ## where their first goals are, and what the briefing speaks of. The others would give away where the enemy comes from.
-static func plan_of(id: String, s: Dictionary, seat: String) -> Dictionary:
+## `words` makes a text of the file ready to show. With it the sketch has the names that stand on the map right away.
+static func plan_of(id: String, s: Dictionary, seat: String, words := Callable()) -> Dictionary:
 	var side := str(s.get("seats", {}).get(seat, {}).get("side", ""))
 	var goals := _goal_places(s, side)
 	var known := goals.duplicate()
@@ -552,11 +553,30 @@ static func plan_of(id: String, s: Dictionary, seat: String) -> Dictionary:
 	for b in s.briefing if s.get("briefing") is Array else []:
 		if b is Dictionary:
 			known.append_array(["look", "from", "to", "at"].map(func(k): return b.get(k)))
+	var names := _names_at_start(s, side, seat, words) if words.is_valid() else {}
+	known.append_array(names.keys())
 	var places := {}
 	for n in s.get("places", {}):
 		if n in known:
 			places[n] = s.places[n]
-	return {"id": id, "places": places, "groups": s.get("groups", {}), "side": side, "seat": seat, "goals": goals, "map": s.get("map")}
+	return {"id": id, "places": places, "groups": s.get("groups", {}), "side": side, "seat": seat, "goals": goals, "names": names, "map": s.get("map")}
+
+
+const AT_ONCE := ["0:00", "0:01", "0:02", "0:03", "0:04", "0:05"]
+
+# What this player reads on the map in the first seconds, whatever happens: {place: text}. Later words might give something away.
+static func _names_at_start(s: Dictionary, side: String, seat: String, words: Callable) -> Dictionary:
+	var out := {}
+	for event in s.events.values() if s.get("events") is Dictionary else []:
+		if not event is Dictionary or event.has("if") or not event.get("when") is Dictionary or event.when.keys() != ["after"] or not str(event.when.after) in AT_ONCE:
+			continue
+		for step in event.do if event.get("do") is Array else []:
+			if not step is Dictionary or not step.has("mark") or not step.get("place") is String or not str(step.get("to", side)) in ["everyone", side, seat]:
+				continue
+			var text: String = words.call(step.mark)
+			if text != "" and not text.contains("{") and not text.contains("\n") and text.length() <= 40:
+				out[step.place] = text
+	return out
 
 
 static func _goal_places(s: Dictionary, side: String) -> Array:

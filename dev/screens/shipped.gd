@@ -61,7 +61,7 @@ func _mission(e: Dictionary) -> void:
 	var run := _played(data, reader)
 	var alone: bool = e.get("seats", 1) < 2
 	screens.begin_scenario({pack = e.pack, scenario = e.scenario, data = data, people = data.get("people", {}), seat = seat, alone = alone, host = true,
-		words = reader.words, units = units, plan = _lib.plan_of(e.scenario, data, seat)})
+		words = reader.words, units = units, plan = _lib.plan_of(e.scenario, data, seat, reader.words)})
 	if data.has("briefing") and alone:
 		screens.show({m = "ready"})
 		await _picture("%s-2-briefing" % e.scenario)

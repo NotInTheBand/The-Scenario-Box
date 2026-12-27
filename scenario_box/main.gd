@@ -1113,7 +1113,7 @@ func _begin_screens(alone := true, host := true) -> void:
 	for one in data.get("music", {}).values():
 		media.sound(_reader, one.file)          # now, while the player waits anyway
 	screens.begin_scenario({"pack": _playing.pack, "scenario": _playing.scenario, "data": data, "people": data.get("people", {}),
-		"seat": _playing.seat, "alone": alone, "host": host, "host_name": online.host_name(), "testing": _playing.has("test"), "may_save": battle.may_save if host else Callable(), "saved": _saved_now().get("time", -1.0), "words": _reader.words, "picture": _picture, "sound": func(file): return media.sound(_reader, file), "units": _unit_names(), "plan": library.plan_of(library.id_of(_playing.pack) + "/" + _playing.scenario, data, _playing.seat),
+		"seat": _playing.seat, "alone": alone, "host": host, "host_name": online.host_name(), "testing": _playing.has("test"), "may_save": battle.may_save if host else Callable(), "saved": _saved_now().get("time", -1.0), "words": _reader.words, "picture": _picture, "sound": func(file): return media.sound(_reader, file), "units": _unit_names(), "plan": library.plan_of(library.id_of(_playing.pack) + "/" + _playing.scenario, data, _playing.seat, _reader.words),
 		"where": battle.where if host else online.match_.where, "can_look": battle.field.can_look()})
 	if not alone:
 		online.show_again()
@@ -1128,7 +1128,7 @@ func _read_briefing(seat: String) -> void:
 	if not data.get("seats", {}).has(seat):
 		seat = library.first_seat(data)
 	screens.read_briefing({"pack": reader.folder, "scenario": online.room.scenario, "data": data, "people": data.get("people", {}), "seat": seat, "words": reader.words,
-		"picture": _lobby_picture, "units": _unit_names(), "plan": library.plan_of(library.id_of(reader.folder) + "/" + online.room.scenario, data, seat)})
+		"picture": _lobby_picture, "units": _unit_names(), "plan": library.plan_of(library.id_of(reader.folder) + "/" + online.room.scenario, data, seat, reader.words)})
 
 
 func _unit_names() -> Dictionary:

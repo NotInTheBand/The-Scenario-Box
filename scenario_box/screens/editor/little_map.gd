@@ -7,6 +7,7 @@ extends Control
 signal made                      # it is there now, or there is nothing to show
 
 const DOT := 2.6
+const EDGE := 40.0               # metres from the edge at which a road counts as leaving the map
 const LEAST := 700.0             # metres from side to side, however close together everything is
 
 static var _busy_in := -1        # the frame in which one of them was made
@@ -88,6 +89,11 @@ func is_empty() -> bool:
 	return _things.is_empty()
 
 
+## Is it known what the land looks like? Without that there are only the houses and things that the maker put there.
+func knows_land() -> bool:
+	return _things.any(func(thing: Array) -> bool: return thing[1].begins_with("country."))
+
+
 ## From one side of the map to the other, in metres.
 func wide() -> float:
 	return map.whole().size.x if map != null else 1.0
@@ -97,6 +103,8 @@ func _make() -> void:
 	var of: Dictionary = scenario.map if scenario.get("map") is Dictionary else {}
 	var survey: Dictionary = find.call(of) if find.is_valid() else {}
 	var land: Dictionary = map_data.land(of, survey)
+	if not with_works:
+		_run_on(land, map_data.half_of(of, survey))
 	for n in land:
 		if n == "starts" and not with_works:
 			continue                 # it would tell from where the enemy comes
@@ -157,6 +165,41 @@ func show_at(middle: Vector2, pixels: float) -> void:
 	at = middle
 	zoom = pixels
 	_look()
+
+
+# Below a sketch the ground goes on past the edge of the map. So do the roads and rivers that reach it, or they would seem to end
+# in the open.
+func _run_on(land: Dictionary, half: float) -> void:
+	if half <= 0.0:
+		return
+	for layer in ["roads", "rivers"]:
+		var longer := {}
+		for n in land.get(layer, {}):
+			var entry: Variant = land[layer][n]
+			var points: PackedVector2Array = map_data.points_of("country." + layer, entry) if entry is Dictionary else PackedVector2Array()
+			if points.size() < 2:
+				continue
+			longer[n] = entry.duplicate()
+			longer[n].points = entry.points.duplicate()
+			if _reaches_edge(points[-1], half):
+				var on := points[-1] + _outwards(points[-1], points[-2]) * half * 4.0
+				longer[n].points.append([on.x, on.y])
+			if _reaches_edge(points[0], half):
+				var on := points[0] + _outwards(points[0], points[1]) * half * 4.0
+				longer[n].points.push_front([on.x, on.y])
+		if not longer.is_empty():
+			land[layer] = land[layer].merged(longer, true)
+
+
+func _reaches_edge(p: Vector2, half: float) -> bool:
+	return maxf(absf(p.x), absf(p.y)) > half - EDGE
+
+
+# On in the same direction, unless that leads back over the map.
+func _outwards(end: Vector2, before: Vector2) -> Vector2:
+	var out := Vector2(signf(end.x), 0) if absf(end.x) > absf(end.y) else Vector2(0, signf(end.y))
+	var way := (end - before).normalized()
+	return way if way.dot(out) > 0.3 else out
 
 
 func _add(layer: String, entries: Variant) -> void:

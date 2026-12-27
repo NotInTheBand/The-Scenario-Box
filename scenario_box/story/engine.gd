@@ -21,6 +21,7 @@ const INNER := ["if", "repeat", "each", "while", "let", "return", "break", "asid
 const WATCHES := 2000           # questions to the game layer, beyond which blanks aren't followed any more
 const FOLLOWS := 50000         # how much work it may be to follow blanks, because they can multiply without end
 const LOG := 4000               # entries kept
+const BARE := 20.0              # seconds without anybody to lead until others share their men, on a side that `shares`
 const COMING := 10.0            # seconds in which everybody comes into the battle, and nobody is told about it
 const LATE := 10.0              # a battle line is dropped when it is this late
 const LONG_WAIT := 60.0
@@ -669,6 +670,63 @@ func _with_fewest_groups(side: String) -> String:
 	return out
 
 
+# On a side that `shares`, whoever has nobody left while the others fight on gets a group: first one that the AI leads for
+# an empty seat, or else one from the player with the most. Everybody keeps their last one, and the people of the story.
+func _share_men() -> void:
+	if _m.t < _m.get("share_at", COMING):
+		return
+	_m["share_at"] = _m.t + 2.0
+	for side in s.sides:
+		if s.sides[side].get("shares") != true or _playing(side) == 0:
+			continue
+		var with := {}                     # who leads them now, "" for the AI -> groups with somebody left
+		var had := {}
+		for n in _m.groups:
+			var seat := _seat_of_group(n)
+			if seat == "" or s.groups[n].side != side:
+				continue
+			var who := _who_has(seat)
+			if _m.groups[n]["is"] == "here" and (_group(n) == null or _strength(n) > 0):
+				if _m.groups[n].owner == "player":
+					with[who] = with.get(who, []) + [n]
+				else:
+					had.erase(who)             # the story has them for a moment, so they aren't lost
+					with[who] = with.get(who, [])
+			elif _m.groups[n]["is"] in ["here", "comes"]:
+				had[who] = true
+		var bare: Dictionary = _m.get_or_add("bare", {})
+		for seat in _m.seats:
+			if s.seats[seat].side != side:
+				continue
+			if _m.seats[seat] != "player" or with.has(seat) or not had.has(seat):
+				bare.erase(seat)
+			elif not bare.has(seat):
+				bare[seat] = _m.t
+			elif _m.t - bare[seat] >= BARE:
+				var from := ""
+				var some: Array = _to_share(with.get("", []))
+				if some.is_empty():
+					for other in with:
+						if with[other].size() > 1 and not _to_share(with[other]).is_empty() and with[other].size() > with.get(from, []).size():
+							from = other
+							some = _to_share(with[other])
+				if some.is_empty():
+					continue
+				bare.erase(seat)
+				var n: String = some.back()
+				with[from].erase(n)
+				with[seat] = [n]
+				_m.groups[n]["seat"] = seat
+				_give_to_player(n)
+				_note("", "", "The seat \"%s\" has nobody left, so it gets \"%s\"." % [seat, n])
+				_show({"m": "card", "text": "%s has nobody left" % s.seats[seat].get("name", seat), "sub": ("Some of %s's men listen to them now." % s.seats[from].get("name", from)) if from != "" else "Some of the AI's men listen to them now.",
+					"seconds": 6.0 * _pace(), "to": side})
+
+
+func _to_share(groups: Array) -> Array:
+	return groups.filter(func(n): return not s.groups[n].has("people"))
+
+
 # Somebody left in the middle, or came back: the others on that side hear who leads those men now.
 func _tell_of_seat(seat: String) -> void:
 	var side: String = s.seats[seat].side
@@ -786,6 +844,7 @@ func _look_around() -> void:
 			return
 		_offer_calls()
 		_long_waits()
+		_share_men()
 		_posts()
 		_m.next = 1
 	while not _alarms.is_empty() and _m.t >= _alarms[0][0] - 0.002:

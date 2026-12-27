@@ -1757,6 +1757,33 @@ func test_who_takes_over_for_an_empty_seat() -> void:
 	same([who.call(["one"], "two"), who.call(["one", "three"], "two")], ["one", "three"], "two that stand in for each other, and neither is there")
 
 
+func test_who_shares_their_men() -> void:
+	var group := func(seat: String) -> Dictionary: return {"side": "west", "units": ["rifles"], "at": "farm", "seat": seat}
+	var change := {"sides": {"west": {"led_by": "players", "shares": true}}, "seats": {"one": {"side": "west", "name": "One"}, "two": {"side": "west", "name": "Two"}, "three": {"side": "west", "name": "Three", "if_empty": "ai"}},
+		"groups": {"us": group.call("one"), "a": group.call("one"), "more": group.call("two"), "c": group.call("three")}}
+	var leads := func(p) -> Array: return ["us", "a", "more", "c"].map(func(n): return p.e._seat_of_group(n))
+	var p := play(change, {"seats": {"one": "player", "two": "player", "three": "player"}}).run(12)
+	p.f.men("more", 0)
+	p.run(15)
+	same(leads.call(p), ["one", "one", "two", "three"], "not at once")
+	p.run(10)
+	same(leads.call(p), ["one", "two", "two", "three"], "from whoever has the most")
+	same([p.orders("owner")[-1].group, p.orders("owner")[-1].seat], ["a", "two"], "and the game hears of it")
+	check(p.shown("card").any(func(m): return m.text == "Two has nobody left" and m.sub == "Some of One's men listen to them now." and m.to == "west"), "their side reads it: %s" % [p.shown("card")])
+	p.f.men("a", 0)
+	p.run(40)
+	same(leads.call(p), ["one", "two", "two", "three"], "everybody keeps their last group")
+	p = play(change, {"seats": {"one": "player", "two": "player", "three": "empty"}}).run(12)
+	p.f.men("more", 0)
+	p.run(25)
+	same(leads.call(p), ["one", "one", "two", "two"], "the AI's first")
+	change.sides.west.erase("shares")
+	p = play(change, {"seats": {"one": "player", "two": "player", "three": "player"}}).run(12)
+	p.f.men("more", 0)
+	p.run(40)
+	same(leads.call(p), ["one", "one", "two", "three"], "only where the maker wants it")
+
+
 func test_owner_with_a_seat() -> void:
 	var change := {"seats": {"one": {"side": "west", "name": "One"}, "two": {"side": "west", "name": "Two", "if_empty": "one"}},
 		"groups": {"us": {"side": "west", "units": ["rifles"], "at": "farm", "seat": "one"}, "more": {"side": "west", "units": ["mg"], "at": "farm", "owner": "story"}},

@@ -70,7 +70,7 @@
       "crates_2": { "kind": "crates", "at": [-246, 56], "seed": 2 }
     }
   },
-  "sides": { "east": { "led_by": "players" }, "west": { "led_by": "players" } },
+  "sides": { "east": { "led_by": "players", "shares": true }, "west": { "led_by": "players", "shares": true } },
   "seats": {
     "storm": {
       "side": "east",

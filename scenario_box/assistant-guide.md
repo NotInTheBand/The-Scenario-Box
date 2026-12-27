@@ -874,7 +874,7 @@ These hold named entries, each with:
 
 | In | An entry may have |
 | --- | --- |
-| `sides` | `led_by`, `name` |
+| `sides` | `led_by`, `name`, `shares`: `true`, and a player who has lost everybody gets a group from the others on that side after 20 seconds |
 | `seats` | `side`, `name`, `if_empty`, and what players read about the role, see [Roles](#roles) |
 | `places` | `at` and `radius`, or `path`; `name` |
 | `groups` | `side`, `units`, `at`, `people`, `seat`, `owner`, `order`, `waits`, `rides`, `name`, `with`, `players` |

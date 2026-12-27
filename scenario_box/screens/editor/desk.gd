@@ -983,26 +983,58 @@ func troubles_in_hand() -> Dictionary:
 		return {}
 	var now := [chosen.duplicate(), edits.last_step()]
 	if _ground_without != now:
-		var rest: Dictionary = edits.scenario.duplicate()
-		rest["map"] = rest.get("map", {}).duplicate()
-		for id in chosen:
-			var at: Array = map_data.split(id)
-			if at.size() == 2 and at[0] in ["buildings", "works", "props", "craters"]:
-				rest.map[at[0]] = rest.map[at[0]].duplicate()
-				rest.map[at[0]].erase(at[1])
-			elif at.size() == 2 and at[0] == "country.towns" and entry(id) != null and edits.entry(id) != null:
-				rest.map["country"] = rest.map.country.duplicate()
-				rest.map.country["towns"] = rest.map.country.towns.duplicate()
-				rest.map.country.towns.erase(at[1])
-		street.check.check(rest, survey)
+		_look_without(chosen)
 		_ground_without = now
-		_ground_known = false
 	var out := {}
 	for id in chosen:
 		var why: String = street.check.trouble(layer_of(id), entry(id)) if entry(id) != null else ""
 		if why != "":
 			out[id] = why
 	return out
+
+
+# `street.check` looks at the map as if these weren't there.
+func _look_without(some: Array) -> void:
+	var rest: Dictionary = edits.scenario.duplicate()
+	rest["map"] = rest.get("map", {}).duplicate()
+	for id in some:
+		var at: Array = map_data.split(id)
+		if at.size() == 2 and at[0] in ["buildings", "works", "props", "craters"]:
+			rest.map[at[0]] = rest.map[at[0]].duplicate()
+			rest.map[at[0]].erase(at[1])
+		elif at.size() == 2 and at[0] == "country.towns" and entry(id) != null and edits.entry(id) != null:
+			rest.map["country"] = rest.map.country.duplicate()
+			rest.map.country["towns"] = rest.map.country.towns.duplicate()
+			rest.map.country.towns.erase(at[1])
+	street.check.check(rest, survey)
+	_ground_known = false
+	_ground_without = []
+
+
+## Sets something down at the nearest spot where the check has nothing against it, in circles around where it is. False if there
+## is none near enough: then nothing changes.
+func to_free_spot(id: String) -> bool:
+	if not entry(id) is Dictionary or not layer_of(id) in ["buildings", "works", "props", "country.towns"] or is_locked(id):
+		return false
+	_look_without([id])
+	var step := 20.0 if layer_of(id) == "country.towns" else 3.0
+	var by := Vector2.INF
+	for ring in range(1, RINGS + 1):
+		var spots := 6 * ring
+		for i in spots:
+			var there := Vector2.from_angle(TAU * i / spots) * step * ring
+			if street.check.trouble(layer_of(id), map_data.placed(layer_of(id), entry(id), there)) == "":
+				by = there
+				break
+		if by != Vector2.INF:
+			break
+	if by == Vector2.INF:
+		return false
+	choose([id])
+	nudge(by)
+	return true
+
+const RINGS := 14
 
 
 ## What the check says names things as the file does: "house_1". Here they are called as in the list, and in the maker's language.

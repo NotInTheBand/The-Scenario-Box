@@ -66,6 +66,7 @@ The upper rows on the left are things you put on the land: trenches, wire, mines
 - Lines such as trenches are clicked point by point. Right click ends them.
 - A road: click where it goes, corner by corner. "Round the bends" on the right makes the corners soft afterwards.
 - A new town has a name, which you can change on the right. If no road leads there, "Lead a road here" draws one to the nearest road.
+- A road that ends in the open has "Join it to the next road" on the right. Each press leads one end on to the road that is nearest.
 - A new trench or gun faces the nearest enemy group, or their starting place. The arrow on it shows which way that is.
 - A ford is a shallow place in a river. Click on the water, and men and vehicles can go through there without a bridge.
 - Fields: pull from corner to corner, or click around the edge. Choose what grows there. The rows follow the longest side. Every field takes the trees and bushes off its ground, also across a wood.
@@ -76,6 +77,7 @@ The upper rows on the left are things you put on the land: trenches, wire, mines
 - A plateau is something else: high ground with cliffs, which is climbed only by its ramps. A new one has a ramp in its longest side.
 - **Ready-made** beside the tools lists places by what they are for: a strongpoint or a roadblock to hold, a gully or an orchard to get close, a farm yard to look lived in. Choose one and click where it goes.
 - A trench over a road stops vehicles. "Leave a gap for the road", under the problem at the lower right, parts it there.
+- Many other problems have such a button, too: "Move it to free ground" for a house that stands on a road or in another one, "Lead it past the edge" for a river that begins in the open, "Add a ramp" for a plateau nobody gets up. Undo takes each back.
 - R turns what is chosen, M mirrors it, X makes it face the other way.
 - **I** takes up another one like what is under the mouse, or like what is chosen: the same kind, size and side. Click where it goes. A right click has "Another like this", too.
 - The arrow keys move what is chosen by one metre, with Shift by ten. In 3D, hold Ctrl as well, because the arrows alone move the camera there.

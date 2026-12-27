@@ -22,6 +22,13 @@ const FOR := {
 	"This doesn't reach far enough over the water": "_longer",
 	"No road leads from the town": "_road_there",
 	"This cuts through a road": "_gap",
+	"This building stands ": "_free_spot",
+	"This building is too close to ": "_free_spot",
+	"This building is in the way of the starting place ": "_free_spot",
+	"This stands in a building": "_free_spot",
+	"This goes through a building": "_free_spot",
+	"This is in the water": "_free_spot",
+	"This town is too close to the edge": "_free_spot",
 	"One end of this road leads nowhere.": "_join",
 	"This plateau has no ramp": "_ramp",
 	"in the middle of the land. Let it": "_to_the_edge",
@@ -67,6 +74,12 @@ func _road_there(_f: Dictionary, name: String) -> Array:
 	if not window.desk.entry(id) is Dictionary or window.desk.has_road(id):
 		return []
 	return [[window._say("one.lead_road"), func() -> void: window.desk.lead_road_to(id)]]
+
+
+func _free_spot(f: Dictionary, _name: String) -> Array:
+	return _with_it(f, "one.free_spot", func(id: String) -> void:
+		if not window.desk.to_free_spot(id):
+			window.desk.tell(window._say("one.no_free_spot")))
 
 
 func _join(f: Dictionary, _name: String) -> Array:

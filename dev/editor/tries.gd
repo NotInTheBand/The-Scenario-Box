@@ -1567,6 +1567,21 @@ func _problems() -> void:
 	w._go_to_problem(first)
 	await t._wait(0.1)
 	ok("a click on one leads there", desk.chosen == [first.id])
+	var house := "buildings.farm"
+	var in_a_house: Array = w.found.filter(func(f: Dictionary) -> bool: return str(f.get("id", "")).begins_with("buildings."))
+	ok("a house in a house has a way out", not in_a_house.is_empty() and not w.mend.ways(in_a_house[0]).is_empty())
+	if not in_a_house.is_empty():
+		house = in_a_house[0].id
+		var began := Time.get_ticks_msec()
+		w.mend.ways(in_a_house[0])[0][1].call()
+		var took := Time.get_ticks_msec() - began
+		w.check()
+		var stands: Array = desk.entry(house).at
+		ok("it goes to the nearest free ground, %.0f m away, in %d ms" % [Vector2(stands[0] - c[0], stands[1] - c[1]).length(), took], not w.found.any(func(f: Dictionary) -> bool: return f.get("id") == house and f.level != "note") and took < 1000)
+		edits.undo()
+		ok("and back in one step", desk.entry(house).at == c or Vector2(desk.entry(house).at[0] - c[0], desk.entry(house).at[1] - c[1]).length() < 0.2)
+		w.check()
+		desk.choose([first.id])
 	await look(c[0], c[1], 2.4)
 	await t.shot("17-problems")
 	await t.push(say("top.walk"))

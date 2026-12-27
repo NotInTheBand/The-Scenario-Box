@@ -1,0 +1,8 @@
+{
+  "scenario": "as_long_as_you_can",
+  "seed": 1,
+  "minutes": 30,
+  "travel": "0:40",
+  "then": [{ "at": "1:20", "kill": "wave" }, { "at": "2:40", "kill": "squad" }],
+  "expect": { "ending": "lost", "failed": ["hold_on"] }
+}

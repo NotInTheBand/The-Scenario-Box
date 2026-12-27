@@ -599,7 +599,7 @@ static func _is_usual(g: Dictionary, s: Dictionary) -> bool:
 		return true
 	for n in g.with:
 		var value = s.values.get(n) if s.get("values") is Dictionary else null
-		var usual = "normal" if n == "difficulty" else value.get("start") if value is Dictionary else null
+		var usual = str(s.get("level", "normal")) if n == "difficulty" else value.get("start") if value is Dictionary else null
 		if not usual in (g.with[n] if g.with[n] is Array else [g.with[n]]):
 			return false
 	return true

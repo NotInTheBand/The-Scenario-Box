@@ -762,7 +762,7 @@ func _troops() -> String:
 		return _words(seat.troops)
 	var count := {}
 	for group in _table(data.get("groups")).values():
-		if not group is Dictionary or str(group.get("seat", "")) != str(_play.get("seat", "")) or group.get("waits", false) or group.has("with") or str(group.get("owner", "")) in ["ai", "story", "frozen"]:
+		if not group is Dictionary or str(group.get("seat", "")) != str(_play.get("seat", "")) or group.get("waits", false) or not _surely_there(group, str(data.get("level", "normal"))) or str(group.get("owner", "")) in ["ai", "story", "frozen"]:
 			continue
 		for unit in group.get("units", []) if group.get("units") is Array else []:
 			var kind := str(unit).get_slice(":", 0)
@@ -770,6 +770,14 @@ func _troops() -> String:
 			var name := _words(own.name) if own.has("name") else str(_table(_play.get("units")).get(kind, kind))
 			count[name] = count.get(name, 0) + 1
 	return ", ".join(count.keys().map(func(name: String) -> String: return name if count[name] == 1 else look.say("briefing.several", {name = name, count = count[name]})))
+
+
+# A group that depends on what somebody picks may be missing. One that depends on the difficulty is there or not.
+func _surely_there(group: Dictionary, level: String) -> bool:
+	var asked := _table(group.get("with"))
+	if not group.has("with"):
+		return true
+	return asked.size() == 1 and asked.has("difficulty") and (level in asked.difficulty if asked.difficulty is Array else str(asked.difficulty) == level)
 
 
 # The entry of a person. Of somebody whom the host added while the battle runs, the message itself says name and side.

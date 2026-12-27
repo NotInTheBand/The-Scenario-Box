@@ -829,7 +829,8 @@ func _briefing(data: Dictionary) -> void:
 	data.goals.ridge = {text = "Take the ridge", waits = true}
 	data.goals.home = {text = "Bring them home", after = "take"}
 	data.groups = {a = {side = "west", seat = "first", units = ["rifles", "rifles", "mg:3"]}, b = {side = "west", seat = "first", units = ["rifles", "guard"]},
-		c = {side = "west", seat = "first", units = ["tank"], waits = true}, d = {side = "east", units = ["tank"]}, e = {side = "west", seat = "first", owner = "story", units = ["truck"]}}
+		c = {side = "west", seat = "first", units = ["tank"], waits = true}, d = {side = "east", units = ["tank"]}, e = {side = "west", seat = "first", owner = "story", units = ["truck"]},
+		f = {side = "west", seat = "first", units = ["tank"], with = {difficulty = "easy"}}, g = {side = "west", seat = "first", units = ["mg"], with = {brings = "mg"}}}
 	data.unit_types = {guard = {name = "Bridge guard"}}
 	data.briefing = [
 		{say = "This is the only crossing for twenty kilometres. A squad guards it. A convoy with wounded men has to be across before it gets light.", who = "hale", look = "bridge"},
@@ -845,6 +846,9 @@ func _briefing(data: Dictionary) -> void:
 	var seen: Array = screens._briefing.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)
 	_check("the briefing waits for the player", said.is_empty() and _waits() == "")
 	_check("it says what they lead", "%s, Machine gun team, Bridge guard" % words["briefing.several"].format({count = 3, name = "Rifle squad"}) in seen)
+	screens._play.data.level = "easy"
+	_check("and on easy what is only there then", screens._troops().ends_with(", Tank"))
+	screens._play.data.level = "normal"
 	_check("and their goals, but none that comes later", "Take the bridge" in seen and not "Take the ridge" in seen and not "Bring them home" in seen)
 	await _key(KEY_P)
 	await _key(KEY_DOWN)

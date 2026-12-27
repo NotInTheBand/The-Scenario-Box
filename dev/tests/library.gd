@@ -205,6 +205,10 @@ func test_the_sketch_keeps_secrets() -> void:
 	s["briefing"] = [{"say": "x", "look": "wood"}, {"draw": "arrow", "from": "camp", "to": "road"}, 5, {"look": [1]}]
 	same(lib.plan_of("x", s, "one").places.keys(), ["camp", "hill", "wood", "road"], "and what the briefing speaks of")
 	same(lib.plan_of("x", {}, "").places, {}, "a scenario without anything")
+	s.groups["only_easy"] = {"side": "west", "units": ["mg"], "at": "camp", "with": {"difficulty": ["easy"]}}
+	same("only_easy" in lib.plan_of("x", s, "one").groups, false, "a group that is only there on easy isn't in the sketch")
+	s.level = "easy"
+	same("only_easy" in lib.plan_of("x", s, "one").groups, true, "but on easy it is")
 	var says := func(t: Variant) -> String: return str(t)
 	s.places["mill"] = {"at": [9, 9]}
 	s["events"] = {"first": {"when": {"after": "0:02"}, "do": [{"mark": "The mill", "place": "mill"}, {"mark": "For them", "place": "wood", "to": "east"}, {"mark": "{left} left", "place": "road"}]},

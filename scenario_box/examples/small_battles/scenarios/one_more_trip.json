@@ -1,0 +1,445 @@
+{
+  "format": 1,
+  "version": "0.1",
+  "title": "@trip.title",
+  "about": "@trip.about",
+  "minutes": 11,
+  "tried_with": [],
+  "needs": [],
+  "note": "Shows a defence that asks how long to stay: a truck that goes back and forth, five attacks in an order that changes, help that has to be ordered one thing at a time, and an ending that knows how many came out. The land is drawn. x grows to the east, z to the south.",
+  "map": {
+    "code": "A1-0C2T-R0H0W1-F-CA",
+    "works": {
+      "north_trench": { "kind": "trench", "side": "west", "points": [[4, -66], [34, -72], [62, -64]], "facing": 10 },
+      "east_trench": { "kind": "trench", "side": "west", "points": [[84, -34], [88, -10]], "facing": 90 },
+      "east_trench_2": { "kind": "trench", "side": "west", "points": [[88, 16], [84, 38]], "facing": 90 },
+      "south_trench": { "kind": "trench", "side": "west", "points": [[10, 66], [40, 72], [66, 62]], "facing": 170 }
+    },
+    "buildings": {
+      "school": { "kind": "farm", "at": [22, -22], "size": [12, 10], "facing": 180, "seed": 5 },
+      "shed": { "kind": "barn", "at": [52, -26], "size": [12, 7.5], "facing": 180, "seed": 2 },
+      "house_1": { "kind": "farm", "at": [24, 30], "size": [10, 9], "facing": 0, "seed": 17 },
+      "house_2": { "kind": "farm", "at": [54, 28], "size": [11, 9], "facing": 0, "seed": 23 }
+    },
+    "props": {
+      "tree_1": { "kind": "tree", "at": [38, -30], "tall": 9, "seed": 3 },
+      "bale_1": { "kind": "bale", "at": [70, -14], "seed": 1 },
+      "bale_2": { "kind": "bale", "at": [72, 16], "seed": 2 },
+      "wall_1": { "kind": "stone_wall", "points": [[118, -40], [122, -14]], "tall": 1.1 },
+      "wall_2": { "kind": "stone_wall", "points": [[-6, 60], [-8, 38]], "tall": 1.1 }
+    },
+    "country": {
+      "towns": { "lowmill": { "kind": "town", "at": [-420, -90], "radius": 50, "name": "Lowmill", "seed": 21 } },
+      "roads": {
+        "main_road": { "points": [[-640, -20], [-420, -6], [-230, 8], [-60, 4], [40, 2], [180, 8], [400, -10], [640, -20]] },
+        "south_track": { "points": [[100, 5], [110, 90], [90, 190], [110, 640]] }
+      },
+      "woods": {
+        "north_wood": { "outline": [[-60, -330], [110, -340], [120, -215], [-50, -205]], "density": 70 },
+        "south_wood": { "outline": [[160, 170], [290, 160], [300, 280], [170, 290]], "density": 65 },
+        "west_wood": { "outline": [[-190, 60], [-110, 55], [-100, 150], [-190, 160]], "density": 60 }
+      },
+      "fields": { "stubble": { "kind": "stubble", "outline": [[140, -120], [280, -125], [280, -30], [140, -25]] } },
+      "hills": {},
+      "rivers": {},
+      "plateaus": {},
+      "starts": { "west_start": { "at": [-300, 4], "side": "west" }, "east_start": { "at": [440, -14], "side": "east" } }
+    }
+  },
+  "sides": {
+    "west": { "led_by": "players" },
+    "east": { "led_by": "story" }
+  },
+  "seats": { "leader": { "side": "west", "name": "@seat.leader" } },
+  "places": {
+    "start": { "at": [30, 2], "radius": 30 },
+    "school": { "at": [36, 2], "radius": 45 },
+    "stop": { "at": [-6, 4], "radius": 30 },
+    "truck_start": { "at": [-6, 4], "radius": 15 },
+    "west_end": { "at": [-270, 6], "radius": 40 },
+    "north_edge": { "at": [30, -200], "radius": 25 },
+    "north_field": { "at": [34, -130], "radius": 25 },
+    "east_road": { "at": [330, -4], "radius": 28 },
+    "mines_east": { "at": [158, 6], "radius": 22 },
+    "south_track": { "at": [104, 290], "radius": 25 },
+    "south_wood": { "at": [210, 200], "radius": 25 },
+    "line_middle": { "at": [86, 4], "radius": 28 },
+    "north_east": { "at": [250, -170], "radius": 25 }
+  },
+  "lists": { "us": ["rifles_1", "rifles_2", "gunners", "early_men", "helpers", "rockets"] },
+  "values": {
+    "people": { "type": "number", "start": 0, "least": 0, "most": 60, "note": "How many are out" },
+    "trips": { "type": "number", "start": 0, "least": 0, "most": 9 },
+    "to_leave": { "type": "number", "start": 0, "least": 0, "most": 120 },
+    "ordered": {
+      "type": "number",
+      "start": 0,
+      "least": 0,
+      "most": 3,
+      "note": "What the truck brings back: 1 men, 2 a rocket team, 3 mines"
+    },
+    "bus_is": { "type": "number", "start": 0, "least": 0, "most": 2, "note": "0: loading, 1: on its way out, 2: on its way back" },
+    "go_now": { "type": "switch", "start": false },
+    "leaving_now": { "type": "switch", "start": false },
+    "over": { "type": "switch", "start": false }
+  },
+  "groups": {
+    "rifles_1": { "side": "west", "units": ["rifles"], "at": "start", "people": ["okoro"], "seat": "leader" },
+    "rifles_2": { "side": "west", "units": ["rifles"], "at": "start", "seat": "leader" },
+    "gunners": { "side": "west", "units": ["mg"], "at": "start", "seat": "leader" },
+    "early_men": { "side": "west", "units": ["rifles:6"], "at": "school", "seat": "leader", "with": { "difficulty": "easy" } },
+    "helpers": { "side": "west", "units": ["rifles:6"], "at": "stop", "waits": true, "seat": "leader" },
+    "rockets": { "side": "west", "units": ["at"], "at": "stop", "waits": true, "seat": "leader" },
+    "bus": { "side": "west", "units": ["truck"], "at": "truck_start", "owner": "story" },
+    "runners": {
+      "side": "east",
+      "units": ["rifles", "rifles:5"],
+      "at": "north_edge",
+      "waits": true,
+      "order": { "do": "attack", "place": "school" }
+    },
+    "lorry": {
+      "side": "east",
+      "units": ["truck", "rifles:7"],
+      "at": "east_road",
+      "waits": true,
+      "order": { "do": "attack", "place": "school" }
+    },
+    "carrier": {
+      "side": "east",
+      "units": ["apc", "rifles:4"],
+      "at": "south_track",
+      "waits": true,
+      "order": { "do": "attack", "place": "school" }
+    },
+    "creepers": {
+      "side": "east",
+      "units": ["rifles:6", "snipers"],
+      "at": "south_wood",
+      "waits": true,
+      "order": { "do": "attack", "place": "school" }
+    },
+    "storm": {
+      "side": "east",
+      "units": ["rifles", "mg"],
+      "at": "east_road",
+      "waits": true,
+      "order": { "do": "attack", "place": "school" }
+    },
+    "more_1": {
+      "side": "east",
+      "units": ["rifles:5"],
+      "at": "north_east",
+      "waits": true,
+      "with": { "difficulty": "hard" },
+      "order": { "do": "attack", "place": "school" }
+    },
+    "more_2": {
+      "side": "east",
+      "units": ["rifles:5"],
+      "at": "north_east",
+      "waits": true,
+      "with": { "difficulty": "hard" },
+      "order": { "do": "attack", "place": "school" }
+    }
+  },
+  "goals": {
+    "bring_out": { "do": "story", "place": "school", "text": "@trip.goal" },
+    "get_away": { "do": "story", "waits": true, "place": "west_end", "text": "@trip.goal.away" },
+    "few_lost": { "do": "story", "optional": true, "unless_failed": true, "text": "@trip.goal.few" }
+  },
+  "ends_by": "events",
+  "wiped_out": "goes_on",
+  "endings": {
+    "all_sixty": { "result": "won", "title": "@trip.all_sixty.title", "text": "@trip.all_sixty" },
+    "most": { "result": "won", "title": "@trip.most.title", "text": "@trip.most" },
+    "some": { "result": "won", "title": "@trip.some.title", "text": "@trip.some" }
+  },
+  "briefing": [
+    { "say": "@trip.brief.1", "who": "haven", "look": "school" },
+    { "say": "@trip.brief.2", "who": "haven" },
+    { "say": "@trip.brief.3", "who": "haven", "look": "north_edge" },
+    { "say": "@trip.brief.4", "who": "driver" },
+    { "say": "@trip.brief.easy", "who": "driver", "if": { "value": "difficulty", "equals": "easy" } },
+    { "say": "@trip.brief.hard", "who": "haven", "if": { "value": "difficulty", "equals": "hard" } },
+    { "draw": "circle", "at": "north_edge", "ink": "red", "text": "@trip.brief.maybe" },
+    { "draw": "circle", "at": "east_road", "ink": "red", "text": "@trip.brief.maybe" },
+    { "draw": "circle", "at": "south_track", "ink": "red", "text": "@trip.brief.maybe" },
+    { "draw": "arrow", "from": "stop", "to": "west_end", "ink": "blue", "text": "@trip.brief.truck" }
+  ],
+  "talks": {
+    "opening": {
+      "kind": "story",
+      "lines": [
+        { "who": "okoro", "say": "@trip.opening.1", "by": "near" },
+        { "who": "driver", "say": "@trip.opening.2", "by": "near" },
+        { "who": "okoro", "say": "@trip.opening.3", "by": "near" }
+      ]
+    },
+    "off": { "kind": "chatter", "lines": [{ "who": "driver", "say": "@trip.off.1", "by": "radio" }] },
+    "trip_1": { "kind": "chatter", "lines": [{ "who": "driver", "say": "@trip.trip_1.1", "by": "radio" }] },
+    "trip_2": { "kind": "chatter", "lines": [{ "who": "driver", "say": "@trip.trip_2.1", "by": "radio" }] },
+    "trip_3": { "kind": "chatter", "lines": [{ "who": "driver", "say": "@trip.trip_3.1", "by": "radio" }] },
+    "trip_4": { "kind": "chatter", "lines": [{ "who": "driver", "say": "@trip.trip_4.1", "by": "radio" }] },
+    "ask_3": {
+      "kind": "story",
+      "lines": [{ "who": "okoro", "say": "@trip.ask.1", "by": "near" }],
+      "then_ask": {
+        "text": "@trip.ask",
+        "within": "0:20",
+        "asked": "west",
+        "choices": [{ "say": "@trip.ask.more", "otherwise": true }, { "say": "@trip.ask.go", "set": { "go_now": true } }]
+      }
+    },
+    "ask_4": {
+      "kind": "story",
+      "lines": [{ "who": "lenz", "say": "@trip.ask.2", "by": "near" }],
+      "then_ask": {
+        "text": "@trip.ask",
+        "within": "0:20",
+        "asked": "west",
+        "choices": [{ "say": "@trip.ask.more", "otherwise": true }, { "say": "@trip.ask.go", "set": { "go_now": true } }]
+      }
+    },
+    "runners": { "kind": "battle", "lines": [{ "who": "lenz", "say": "@trip.runners.1", "by": "shout" }] },
+    "lorry": { "kind": "battle", "lines": [{ "who": "lenz", "say": "@trip.lorry.1", "by": "shout" }] },
+    "carrier": { "kind": "battle", "lines": [{ "who": "lenz", "say": "@trip.carrier.1", "by": "shout" }] },
+    "creepers": {
+      "kind": "battle",
+      "lines": [{ "who": "lenz", "say": "@trip.creepers.1", "by": "near" }, { "who": "lenz", "say": "@trip.creepers.2", "by": "shout" }]
+    },
+    "storm": { "kind": "battle", "lines": [{ "who": "okoro", "say": "@trip.storm.1", "by": "shout" }] },
+    "order_men": { "kind": "chatter", "lines": [{ "who": "driver", "say": "@trip.order_men.1", "by": "radio" }] },
+    "order_rockets": { "kind": "chatter", "lines": [{ "who": "driver", "say": "@trip.order_rockets.1", "by": "radio" }] },
+    "order_mines": { "kind": "chatter", "lines": [{ "who": "driver", "say": "@trip.order_mines.1", "by": "radio" }] },
+    "men_here": { "kind": "chatter", "lines": [{ "who": "driver", "say": "@trip.men_here.1", "by": "near" }] },
+    "rockets_here": { "kind": "chatter", "lines": [{ "who": "driver", "say": "@trip.rockets_here.1", "by": "near" }] },
+    "mines_here": { "kind": "chatter", "lines": [{ "who": "driver", "say": "@trip.mines_here.1", "by": "near" }] },
+    "truck_lost": { "kind": "battle", "lines": [{ "who": "okoro", "say": "@trip.truck_lost.1", "by": "shout" }] },
+    "losses": { "kind": "battle", "lines": [{ "who": "okoro", "say": "@trip.losses.1", "by": "radio" }] },
+    "still_here": { "kind": "battle", "lines": [{ "who": "lenz", "say": "@trip.still_here.1", "by": "shout" }] },
+    "still_here_2": { "kind": "battle", "lines": [{ "who": "driver", "say": "@trip.still_here_2.1", "by": "radio" }] },
+    "go": { "kind": "story", "lines": [{ "who": "okoro", "say": "@trip.go.1", "by": "shout" }] },
+    "all_out": {
+      "kind": "story",
+      "lines": [{ "who": "driver", "say": "@trip.all_out.1", "by": "radio" }, { "who": "okoro", "say": "@trip.all_out.2", "by": "shout" }]
+    }
+  },
+  "events": {
+    "opening": {
+      "when": { "after": "0:02" },
+      "do": [
+        { "card": "@trip.title", "sub": "@trip.time" },
+        { "show": "people", "text": "@trip.people", "of": 60 },
+        { "countdown": "to_leave", "for": "0:50" },
+        { "show": "to_leave", "text": "@trip.to_leave", "like": "time" },
+        { "talk": "opening" }
+      ]
+    },
+    "truck_goes": {
+      "note": "One trip: twelve people there, whatever was ordered back. Each trip brings one of the five attacks, never the same twice",
+      "when": {
+        "all": [
+          { "ran_out": "to_leave" },
+          { "value": "bus_is", "equals": 0 },
+          { "vehicles": "bus", "at_least": 1 },
+          { "not": { "value": "leaving_now" } }
+        ]
+      },
+      "repeat": { "rest": "0:01" },
+      "do": [
+        { "hide": "to_leave" },
+        { "set": "bus_is", "to": 1 },
+        { "order": "bus", "do": "move", "place": "west_end" },
+        { "if": { "value": "trips", "equals": 0 }, "then": [{ "talk": "off", "meanwhile": true }] },
+        { "wait": "0:12" },
+        {
+          "if": { "not": { "value": "leaving_now" } },
+          "then": [
+            { "pick": ["runners", "lorry", "carrier", "creepers", "storm"], "only": "waiting", "as": "next" },
+            { "send": "$next" },
+            { "if": { "value": "trips", "equals": 2 }, "then": [{ "send": "more_1" }] },
+            { "if": { "value": "trips", "equals": 4 }, "then": [{ "send": "more_2" }] }
+          ]
+        }
+      ]
+    },
+    "truck_there": {
+      "when": { "all": [{ "enters": "west_end", "who": "bus" }, { "value": "bus_is", "equals": 1 }] },
+      "repeat": { "rest": "0:01" },
+      "do": [
+        { "set": "bus_is", "to": 2 },
+        { "add": "people", "by": 12 },
+        { "add": "trips", "by": 1 },
+        { "if": { "value": "trips", "equals": 1 }, "then": [{ "talk": "trip_1", "meanwhile": true }] },
+        { "if": { "value": "trips", "equals": 2 }, "then": [{ "talk": "trip_2", "meanwhile": true }] },
+        { "if": { "value": "trips", "equals": 3 }, "then": [{ "talk": "trip_3", "meanwhile": true }] },
+        { "if": { "value": "trips", "equals": 4 }, "then": [{ "talk": "trip_4", "meanwhile": true }] },
+        {
+          "if": { "all": [{ "value": "people", "at_most": 59 }, { "not": { "value": "leaving_now" } }] },
+          "then": [{ "wait": "0:03" }, { "order": "bus", "do": "move", "place": "stop" }]
+        }
+      ]
+    },
+    "truck_back": {
+      "when": { "all": [{ "enters": "stop", "who": "bus" }, { "value": "bus_is", "equals": 2 }, { "not": { "value": "leaving_now" } }] },
+      "repeat": { "rest": "0:01" },
+      "do": [
+        { "set": "bus_is", "to": 0 },
+        { "if": { "value": "ordered", "equals": 1 }, "then": [{ "send": "helpers" }, { "talk": "men_here", "meanwhile": true }] },
+        { "if": { "value": "ordered", "equals": 2 }, "then": [{ "send": "rockets" }, { "talk": "rockets_here", "meanwhile": true }] },
+        {
+          "if": { "value": "ordered", "equals": 3 },
+          "then": [
+            { "lay_mines": "mines_east", "side": "west", "count": 14 },
+            { "mark": "@trip.mark.mines", "place": "mines_east", "ink": "red" },
+            { "talk": "mines_here", "meanwhile": true }
+          ]
+        },
+        { "set": "ordered", "to": 0 },
+        { "countdown": "to_leave", "for": "0:35" },
+        { "show": "to_leave", "text": "@trip.to_leave", "like": "time" },
+        { "if": { "value": "trips", "equals": 3 }, "then": [{ "talk": "ask_3" }] },
+        { "if": { "value": "trips", "equals": 4 }, "then": [{ "talk": "ask_4" }] }
+      ]
+    },
+    "runners": {
+      "when": { "alive": "runners" },
+      "do": [{ "look": "north_edge" }, { "smoke": "north_field", "for": "0:40" }, { "talk": "runners" }]
+    },
+    "lorry": { "when": { "alive": "lorry" }, "do": [{ "look": "east_road" }, { "talk": "lorry" }] },
+    "carrier": { "when": { "alive": "carrier" }, "do": [{ "look": "south_track" }, { "talk": "carrier" }] },
+    "creepers": {
+      "note": "First only a feeling, then where they are",
+      "when": { "alive": "creepers" },
+      "do": [{ "talk": "creepers" }, { "look": "south_wood" }]
+    },
+    "storm": {
+      "note": "Shells on the eastern trench first, so nobody should sit in it",
+      "when": { "alive": "storm" },
+      "do": [
+        { "mark": "@trip.mark.shells", "place": "line_middle", "ink": "red" },
+        { "talk": "storm" },
+        { "wait": "0:10" },
+        { "fire": "line_middle", "size": "medium", "for": "0:18" }
+      ]
+    },
+    "order_men": {
+      "when": {
+        "all": [
+          { "called": "@trip.call.men" },
+          { "value": "ordered", "equals": 0 },
+          { "vehicles": "bus", "at_least": 1 },
+          { "not": { "value": "leaving_now" } },
+          { "value": "people", "at_most": 47 }
+        ]
+      },
+      "do": [{ "set": "ordered", "to": 1 }, { "talk": "order_men", "meanwhile": true }]
+    },
+    "order_rockets": {
+      "when": {
+        "all": [
+          { "called": "@trip.call.rockets" },
+          { "value": "ordered", "equals": 0 },
+          { "vehicles": "bus", "at_least": 1 },
+          { "not": { "value": "leaving_now" } },
+          { "value": "people", "at_most": 47 }
+        ]
+      },
+      "do": [{ "set": "ordered", "to": 2 }, { "talk": "order_rockets", "meanwhile": true }]
+    },
+    "order_mines": {
+      "when": {
+        "all": [
+          { "called": "@trip.call.mines" },
+          { "value": "ordered", "equals": 0 },
+          { "vehicles": "bus", "at_least": 1 },
+          { "not": { "value": "leaving_now" } },
+          { "value": "people", "at_most": 47 }
+        ]
+      },
+      "do": [{ "set": "ordered", "to": 3 }, { "talk": "order_mines", "meanwhile": true }]
+    },
+    "leave_early": {
+      "when": { "all": [{ "value": "go_now" }, { "not": { "value": "leaving_now" } }] },
+      "do": [
+        { "set": "leaving_now", "to": true },
+        { "talk": "go", "meanwhile": true },
+        { "hide": "to_leave" },
+        { "finish": "bring_out" },
+        { "start": "get_away" },
+        { "order": "bus", "do": "move", "place": "west_end" }
+      ]
+    },
+    "all_out": {
+      "when": { "all": [{ "value": "people", "at_least": 60 }, { "not": { "value": "leaving_now" } }] },
+      "do": [
+        { "set": "leaving_now", "to": true },
+        { "hide": "to_leave" },
+        { "finish": "bring_out" },
+        { "start": "get_away" },
+        { "talk": "all_out" }
+      ]
+    },
+    "truck_lost": {
+      "when": { "all": [{ "vehicles": "bus", "at_most": 0 }, { "not": { "value": "leaving_now" } }] },
+      "do": [
+        { "set": "leaving_now", "to": true },
+        { "hide": "to_leave" },
+        { "talk": "truck_lost", "meanwhile": true },
+        {
+          "if": { "value": "people", "at_least": 12 },
+          "then": [{ "finish": "bring_out" }, { "start": "get_away" }],
+          "else": [{ "fail": "bring_out" }, { "wait": "0:05" }, { "end": "lost", "why": "@trip.lost_truck" }]
+        }
+      ]
+    },
+    "away": {
+      "when": { "all": [{ "value": "leaving_now" }, { "started": "get_away" }, { "enters": "west_end", "who": "us", "share": "half" }] },
+      "do": [
+        { "set": "over", "to": true },
+        { "finish": "get_away" },
+        {
+          "if": { "value": "people", "at_least": 60 },
+          "then": [{ "end": "all_sixty" }],
+          "else": [{ "if": { "value": "people", "at_least": 36 }, "then": [{ "end": "most" }], "else": [{ "end": "some" }] }]
+        }
+      ]
+    },
+    "slow": {
+      "note": "Whoever stays behind to fight is asked once, and then it is over",
+      "when": { "all": [{ "value": "leaving_now" }, { "started": "get_away" }] },
+      "stays_true": "4:00",
+      "do": [
+        { "fail": "get_away" },
+        { "set": "over", "to": true },
+        {
+          "if": { "value": "people", "at_least": 60 },
+          "then": [{ "end": "all_sixty" }],
+          "else": [{ "if": { "value": "people", "at_least": 36 }, "then": [{ "end": "most" }], "else": [{ "end": "some" }] }]
+        }
+      ]
+    },
+    "still_here_2": {
+      "when": { "all": [{ "value": "leaving_now" }, { "started": "get_away" }] },
+      "stays_true": "2:35",
+      "do": [{ "talk": "still_here_2" }]
+    },
+    "still_here": {
+      "when": { "all": [{ "value": "leaving_now" }, { "started": "get_away" }] },
+      "stays_true": "1:20",
+      "do": [{ "talk": "still_here" }]
+    },
+    "school_lost": {
+      "when": { "all": [{ "holds": "school", "side": "east" }, { "not": { "value": "leaving_now" } }] },
+      "stays_true": "0:25",
+      "do": [{ "set": "over", "to": true }, { "fail": "bring_out" }, { "end": "lost", "why": "@trip.lost_school" }]
+    },
+    "many_lost": { "when": { "is": "=men_lost(\"us\") > 8" }, "do": [{ "fail": "few_lost" }, { "talk": "losses" }] },
+    "men_lost": {
+      "when": { "all": [{ "gone": "us" }, { "not": { "value": "over" } }] },
+      "stays_true": "0:03",
+      "do": [{ "set": "over", "to": true }, { "fail": "bring_out" }, { "fail": "get_away" }, { "end": "lost", "why": "@trip.lost_men" }]
+    }
+  }
+}

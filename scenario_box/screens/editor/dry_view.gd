@@ -350,6 +350,15 @@ func _tell_outcome() -> void:
 				return
 	# Those that lose something are left alone on purpose.
 	var never: Array = report.never_ran.filter(func(n: String) -> bool: return _by_itself == null or not _by_itself.loses(n))
+	# One that everything was ready for, such as an answer just given, had only no time left.
+	if won and report.ended:
+		for n in never:
+			var why: Dictionary = run.engine.why_not(n)
+			if not why.conditions.is_empty() and why.conditions.all(func(one: Dictionary) -> bool: return one.met) and not mission._yes(mission.entry("events." + n).get("off")):
+				_outcome = _say("through_no_time", {"trigger": mission.title("events." + n)})
+				_warns = true
+				_shows.insert(1, {"text": _outcome, "colour": look.WARN, "id": "events." + n})
+				return
 	if not never.is_empty():
 		_outcome += " " + _say("through_never" if never.size() > 1 else "through_never_one", {"count": never.size()})
 		_shows.append({"text": _say("never_ran"), "colour": look.SOFT, "weight": 640})

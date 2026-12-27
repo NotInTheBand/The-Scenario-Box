@@ -555,7 +555,7 @@ func remember_goal(id: String) -> void:
 	if kept_by(id) != "":
 		return
 	var goal: String = mission.name_of(id)
-	var text := say("goal_reached", {"goal": _short(mission.title(id), 40 - say("goal_reached", {"goal": ""}).length())})
+	var text := _short(mission.title(id), 40)
 	var before: Array = remembered().keys()
 	add_value(text, {"type": "switch", "start": false})
 	var made: Array = remembered().keys().filter(func(v: String) -> bool: return not v in before)

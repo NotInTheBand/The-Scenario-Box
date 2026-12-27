@@ -202,7 +202,7 @@ With nothing chosen, T asks what happens in this mission. What fits it stands fi
 
 Many missions need the same things: waves, an ambush, a clock, help that comes. Ready-made has them as one sentence each. Choose the groups on the map, press T, fill in what is missing, and Make it. Without a choice it takes the groups that come later and that no trigger sends yet. The triggers it writes are like your own, so open them to see how it is done. Waves can grow later: place another group, choose Waves again, and it comes after the last one.
 
-If no enemy is there yet, Waves places three new squads for you, on the enemy's side and out of sight where the map allows it. It also says when a goal to hold that place would end before the last wave comes, and makes it last longer if you like.
+If no enemy is there yet, Waves places three new squads for you, on the enemy's side and out of sight where the map allows it. It also says when a goal to hold that place would end before the last wave comes, and makes it last longer if you like. If the mission has no goal yet, players get one: hold the place. The mission is lost once the attackers have it to themselves for 20 seconds, unless you choose "Nothing" there.
 
 You can look at a trigger as sentences, as nodes or as script. All three show the same trigger. Begin with sentences.
 

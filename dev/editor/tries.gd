@@ -6516,6 +6516,7 @@ func _second_map() -> bool:
 func _guided() -> void:
 	await escape(3)
 	await t.key(KEY_1, true)      # on the mission side, the guide rightly leaves out one press
+	desk._last_row.clear()        # and in a row chosen earlier it rightly asks for one more
 	var g: RefCounted = w.guided
 	w.make_new()
 	await t._wait(0.1)

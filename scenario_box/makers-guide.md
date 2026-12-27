@@ -154,7 +154,7 @@ A goal is what the player sees as their task. When all goals that are needed are
 | Destroy | A group has to be gone. |
 | Survive | Stay alive for some time. |
 | Keep alive | A person or a group must not die. |
-| Decided by the story | Only a trigger finishes it or lets it fail. |
+| Decided by the story | Only a trigger finishes it or lets it fail. Give it an area if there is one, so that its sign stands there. |
 
 The quick way: choose an area, a group or a person on the map and press G. New goal shows all that could be one, so write a few letters of what you want.
 
@@ -169,6 +169,8 @@ The quick way: choose an area, a group or a person on the map and press G. New g
 A trigger says: when this happens, do that.
 
 > When the guards have lost half, send the reserve, and let the sergeant speak.
+
+New trigger asks at once when it runs, and then what it does. Type what you would say, such as "enemy near the bridge" or "spawn enemies": small words and endings don't matter, and if nothing fits all of them, the closest is shown. Until you name it, the trigger is called after what it waits for.
 
 The quick way: choose a group, a person or an area on the map, press T, choose what happens to it, then what follows. The trigger opens, and what is still missing is red. Click it and choose from the list.
 

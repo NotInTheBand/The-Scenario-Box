@@ -588,7 +588,7 @@ event("fresh_men", {
 
 ## Goals and endings
 
-A goal is what the player sees in the list. It opens at the start, after another goal (`"after": "take_well"`), or, with `"waits": true`, when an event starts it. `"optional": true` makes it a bonus. A `story` goal is decided only by your steps `finish` and `fail`. With `"unless_failed": true` it is done at the end by itself if no `fail` came: "Stay unseen", "Lose no truck". Those two work on every goal, but `start` it first, or the player is told about a goal they never saw.
+A goal is what the player sees in the list. It opens at the start, after another goal (`"after": "take_well"`), or, with `"waits": true`, when an event starts it. `"optional": true` makes it a bonus. A `story` goal is decided only by your steps `finish` and `fail`. Give it a `place` if it has to be done somewhere: the player then sees its sign there. With `"unless_failed": true` it is done at the end by itself if no `fail` came: "Stay unseen", "Lose no truck". Those two work on every goal, but `start` it first, or the player is told about a goal they never saw.
 
 **`reach` without a `group` counts anyone on the players' side**, also people who are already there. In a rescue, name the group that has to come.
 
@@ -1116,7 +1116,7 @@ The `do` of a goal.
 | `destroy` | Nobody of the group is left who can fight. Of a side or a list: of all their groups that have come, and none of them can still be sent. | `group`, `count`? |
 | `survive` | This much time passes with someone of its side alive. | `for` |
 | `keep_alive` | Done when the battle ends and they are alive. Fails when they die. | `person`?, `group`? |
-| `story` | Only `finish` and `fail` decide. | `unless_failed`? |
+| `story` | Only `finish` and `fail` decide. | `place`?, `unless_failed`? |
 
 ### Orders
 
@@ -1126,7 +1126,7 @@ The `do` of an order.
 | --- | --- | --- |
 | `move` | Go to the place, or along a path to its end. Once there, they stay. | `place` or `along` |
 | `attack` | Take the place. Done when they are there and no enemy is. | `place` |
-| `hold` | Go to the place, stay there and fight from it. They man a `gun_nest` of their side in it. | `place` |
+| `hold` | Go to the place, stay there and fight from it. They also man the machine guns that their side has there. | `place` |
 | `withdraw` | Get back to the place and avoid fighting. | `place` or `along` |
 | `ride` | Climb aboard. `vehicle` is a group with room for them. Then order that group to move. | `vehicle` |
 | `unload` | Climb out where they are. |  |

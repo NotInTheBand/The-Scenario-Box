@@ -2214,7 +2214,10 @@ func new_entry(row: String) -> void:
 		toast(desk.edits.why)
 		return
 	desk.choose([id])
-	_details.focus_name.call_deferred()
+	if row == "triggers":
+		_mission_sheet.begin(id)
+	else:
+		_details.focus_name.call_deferred()
 
 
 ## A unit of one's own begins as a copy of one that is there, so that is all it asks.

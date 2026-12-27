@@ -107,7 +107,7 @@ The quick way: choose a group, a person or an area on the map, or a goal, a talk
 
 **Ready-made** writes what many missions need from one sentence with blanks: waves of attackers, an ambush, an alarm, help that arrives, one of several groups by chance, a clock, somebody to free, something to blow up, a way out, an end when they are gone, and opening words. It is under Triggers, and T opens it with several groups chosen, which are filled in already. What comes out are plain triggers in a folder of their own, to read and to change.
 
-The other way is **Triggers**, New trigger. Each can be written as sentences, as nodes or as script, and all three show the same trigger. The lists find words in any order, and the words that other editors use: "spawn" finds "Send a group in".
+The other way is **Triggers**, New trigger. Each can be written as sentences, as nodes or as script, and all three show the same trigger. A new one asks at once when it runs and then what it does, and is called after what it waits for until somebody names it. The lists find what people would say, in any order: small words and endings don't count, the words of other editors do ("spawn" finds "Send a group in"), and if nothing has all of the words, the closest is shown. Where a place is asked for, "Wherever Truck is" makes an area that goes along with that group.
 
 Esc leads from an open trigger to the list of all, and from there back to the map.
 

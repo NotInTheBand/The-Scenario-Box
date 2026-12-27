@@ -67,25 +67,42 @@ func fill(id: String, all: VBoxContainer) -> void:
 			all.add_child(look.label(look.say("map.group.more", {"count": found[way].size() - MOST}), 13, look.FAINT))
 
 
-## A trigger as "When" and "Then" below each other. For a step of the maker's own there is only what it does.
-func told(id: String, size: int) -> VBoxContainer:
-	var bits: Dictionary = window.tell.event_bits(mission.entry(id))
+## A trigger as "When" and "Then" below each other, each of its conditions in a line of its own. For a step of the maker's own
+## there is only what it does. `most` lines of each, and then how many more there are.
+func told(id: String, size: int, most := 7) -> VBoxContainer:
+	var lines: Dictionary = window.tell.event_lines(mission.entry(id))
 	var all: VBoxContainer = look.column(0)
 	var wide := 0.0
-	for word in ["when", "then"]:
-		wide = maxf(wide, look.font(450).get_string_size(look.say("map.nodes." + word), HORIZONTAL_ALIGNMENT_LEFT, -1, look.px(size)).x + 8)
-	for word in ["when", "then"]:
-		if word == "when" and mission.part_of(id) != "events":
+	for word in ["map.nodes.when", "map.nodes.then", "map.lines.and"]:
+		wide = maxf(wide, _wide(look.say(word), size))
+	for part in ["when", "then"]:
+		if part == "when" and mission.part_of(id) != "events":
 			continue
-		var row: HBoxContainer = look.row(0)
-		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var head: Label = look.label(look.say("map.nodes." + word), size, look.FAINT)
-		head.custom_minimum_size.x = wide
-		head.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-		row.add_child(head)
-		row.add_child(parts.sentence(bits[word], size, look.SOFT, look.INK, window.tell.shown))
-		all.add_child(row)
+		for i in lines[part].size():
+			var line: Dictionary = lines[part][i]
+			var row: HBoxContainer = look.row(0)
+			row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			var join := " ".join(Array(line.join.split(" ", false)).map(func(w: String) -> String: return look.say("map.lines." + w).to_lower()))
+			var head: Label = look.label(look.say("map.nodes." + part) if i == 0 else join if line.deep == 0 else "", size, look.FAINT)
+			head.custom_minimum_size.x = wide + 18.0 * line.deep
+			head.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+			row.add_child(head)
+			if i == most - 1 and lines[part].size() > most:
+				row.add_child(look.label(look.say("map.group.more", {"count": lines[part].size() - i}), size, look.FAINT))
+				all.add_child(row)
+				break
+			if line.deep > 0 and join != "":
+				var word: Label = look.label(join, size, look.FAINT)
+				word.custom_minimum_size.x = _wide(look.say("map.lines.and") + " " + look.say("map.lines.either"), size)
+				word.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+				row.add_child(word)
+			row.add_child(parts.sentence(line.bits, size, look.SOFT, look.INK, window.tell.shown))
+			all.add_child(row)
 	return all
+
+
+func _wide(word: String, size: int) -> float:
+	return look.font(450).get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, look.px(size)).x + 8
 
 
 # --- How long things take ------------------------------------------------------------------------

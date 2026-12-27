@@ -57,6 +57,12 @@ func when_this(near := _middle()) -> void:
 
 # Somebody comes near a group or person: that needs an area that goes along with them, and one is enough for all triggers.
 func _around(id: String, condition: Dictionary) -> Dictionary:
+	var area := area_around(id)
+	return {"enters": area, "who": condition.near} if area != "" else {}
+
+
+## The area that goes along with somebody. It is made if there is none yet.
+func area_around(id: String) -> String:
 	var who: String = mission.name_of(id)
 	var areas: Dictionary = mission.all_of("places")
 	var area := ""
@@ -65,7 +71,7 @@ func _around(id: String, condition: Dictionary) -> Dictionary:
 			area = str(n)
 	if area == "":
 		area = mission.name_of(mission.add("places", {"name": say("when.near_area", {"who": desk.title_of(id)}), "around": who, "radius": NEAR}, say("when.near_area", {"who": desk.title_of(id)})))
-	return {"enters": area, "who": condition.near} if area != "" else {}
+	return area
 
 
 # [[condition, its words], ...]
@@ -201,9 +207,20 @@ func conditions_by_name() -> Array:
 	for part in ["values", "goals", "talks", "areas", "groups", "people"]:
 		for id in mission.ids(part).slice(0, MOST):
 			for one in _what_happens(id):
-				if not one[0].has("near"):
-					out.append([one[0], say("when.of", {"who": desk.title_of(id), "what": one[1]}), "", say("then.by_name"), "", look.words.get("map.also." + str(one[0].keys()[0]), "")])
+				var entry: Dictionary = one[0] if not one[0].has("near") else one[0].merged({"of": id})
+				out.append([entry, say("when.of", {"who": desk.title_of(id), "what": one[1]}), "", say("then.by_name"), "", look.words.get("map.also." + ("enters" if one[0].has("near") else str(one[0].keys()[0])), "")])
 	return out
+
+
+## Hands `done` the condition of a row in that list. "West comes near Tomas" needs an area that goes along with him first.
+func take_condition(entry: Dictionary, done: Callable) -> void:
+	if not entry.has("near"):
+		done.call(entry.duplicate())
+		return
+	mission._as_one(say("do.add", {"what": say("one.area")}), func() -> void:
+		var made := _around(str(entry.of), entry)
+		if not made.is_empty():
+			done.call(made))
 
 
 func _new_trigger(named: String, condition: Dictionary, step: Dictionary, before := Callable()) -> void:

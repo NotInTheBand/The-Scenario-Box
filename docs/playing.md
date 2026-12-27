@@ -59,15 +59,15 @@ Without a briefing of its own a scenario starts straight away. With others the b
 
 ## 4. The end
 
-1. Won or lost, the text of the ending, goals, time and losses. The ending can be read aloud and have music, both until this screen is left.
+1. Won or lost above the ending's own name, its text, goals, time and losses. What the story asked and what was answered stands below the goals. The ending can be read aloud and have music, both until this screen is left.
 2. Alone: Scenarios, Play again, Main menu, and after a defeat first **From your save**, if there is one. With others there is one button for everybody, **Back to the lobby**, and guests read that the host can start the next battle from there.
 3. If the saved war isn't what it was before, a warning says so and offers to put the copy back.
 
 4. Below the goals stand the endings found so far, the new one first, and the best time. Endings not seen yet only show that they exist.
-5. **Next** leads on. In a campaign it goes where the maker says for this ending, also after a defeat, and takes along what the campaign remembers. Otherwise it is the next scenario of the same mod that isn't won, after a victory. Ours count as one mod.
+5. **Next mission** (or **Play it next** outside of a campaign) leads on. Above it stands what that mission is about, and whether the answers led there. In a campaign it goes where the maker says for this ending, also after a defeat, and takes along what the campaign remembers. Otherwise it is the next scenario of the same mod that isn't won, after a victory. Ours count as one mod.
 
 6. If the host changed the battle in Gods Eye View, the closing screen lists what they did, for everybody. The host can keep it there as a scenario of their own, with **Keep as a scenario**.
-7. How far a campaign has come and what it remembers is kept (`format/campaign.gd`). The page puts the mission where it goes on at the top, under "Your campaign", and Play goes on with what happened so far. Playing an older mission again changes nothing. Only **Next** after an older mission takes the campaign back there, and the closing screen says so before.
+7. How far a campaign has come and what it remembers is kept (`format/campaign.gd`). The page puts the mission where it goes on at the top, under "Your campaign", and Play goes on with what happened so far. Playing an older mission again changes nothing. Only **Next mission** after an older mission takes the campaign back there, and the closing screen says so before.
 
 Still rough: who died and is in the campaign's `carry` doesn't come back in the next mission, but nothing on the page says so.
 

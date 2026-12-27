@@ -525,7 +525,10 @@ func _note_answer(message: Dictionary) -> void:
 	var by := str(message.get("by", ""))
 	var seat := _table(_table(_table(_play.get("data")).get("seats")).get(by))
 	var who: String = look.say("pause.you") if by == str(_play.get("seat", "")) else look.say("pause.vote") if by == "vote" else look.say("pause.nobody") if seat.is_empty() else _words(seat.get("name", by))
+	var before := _said_so_far.size()
 	_note_said(message, who, _words(choices[choice - 1]), look.ACCENT)
+	if _said_so_far.size() > before or before == 300:
+		_said_so_far[-1]["asked"] = _words(_asked.get("text", ""))
 
 
 ## The player is choosing an answer with the keys.
@@ -907,6 +910,8 @@ func _end(message: Dictionary) -> void:
 		shown.record = message.record
 	if str(message.get("next", "")) != "":
 		shown.next = str(message.next)
+		shown.next_is = _table(message.get("next_is"))
+	shown.decided = _said_so_far.filter(func(x: Dictionary) -> bool: return x.get("asked") is String).slice(-_scripts.ending.MOST_DECIDED)
 	if str(message.get("anew", "")) != "":
 		shown.anew = str(message.anew)
 	sound.stop_line()

@@ -530,6 +530,8 @@ func _tell_news() -> void:
 	_news = _news.filter(func(one: Array) -> bool: return _goals.has(one[2]) and _goals[one[2]].state == one[3])
 	if _news.is_empty() or covered or [_told, _card, _notice].any(func(one) -> bool: return is_instance_valid(one) and one.visible):
 		return
+	# What has to be done comes before what may be done.
+	_news.sort_custom(func(a: Array, b: Array) -> bool: return a[0] != "extra" and b[0] == "extra")
 	var kind: String = _news[0][0]
 	var tone: Color = {"done": look.GOOD, "failed": look.THEIRS}.get(kind, look.GOLD)
 	_told = look.pane(14, tone)

@@ -1077,6 +1077,9 @@ func _remember(message: Dictionary) -> Dictionary:
 	_next = {} if _playing.has("others") else library.next_mission(_playing, _reader, mine[0], mine[1], message.get("remember", {}), screens._entries, message.get("people", {}))
 	if not _next.is_empty():
 		own["next"] = _next.title
+		for e in screens._entries:
+			if e.pack == _next.pack and e.scenario == _next.scenario:
+				own["next_is"] = e
 	var level: String = str(_playing.get("chosen", {}).get("difficulty", "")) if not _reader.levels(_reader.scenarios[_playing.scenario]).is_empty() else ""
 	if not library.remember(id, _playing.scenario, mine[0], mine[1], float(message.seconds), level, _was_helped()):
 		_note_error("Your progress couldn't be saved. Is the disk full? What was saved before is still there.")

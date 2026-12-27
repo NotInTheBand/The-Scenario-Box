@@ -851,6 +851,8 @@ func _end_from_above() -> void:
 	await _wait(0.8)
 	await _shot("10b-end-from-above")
 	said.clear()
+	screens._ending._keep.grab_focus()          # with large text it lies further down
+	await _wait(0.2)
 	await _click(screens._ending._keep.get_global_rect().get_center())
 	_check("it can be kept, once", said == [{m = "keep_work"}] and screens._ending._keep.disabled)
 	screens.show({m = "kept", good = true, text = "Kept as \"The Last Truck, with changes\". It's under Scenarios, with your own."})

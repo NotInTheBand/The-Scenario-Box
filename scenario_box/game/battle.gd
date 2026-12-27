@@ -1478,8 +1478,8 @@ func _pass_on(message: Dictionary) -> void:
 func _with_spot(message: Dictionary) -> Dictionary:
 	var aim := []
 	match message.get("m"):
-		"mark", "look":
-			aim = _aim(message)
+		"mark", "look", "sound":
+			aim = _aim(message) if message.has("place") or message.has("at") else []
 		"goal":
 			if message.get("state") == "open":
 				aim = _spot_of(str(_s.get("goals", {}).get(message.goal, {}).get("place", "")))

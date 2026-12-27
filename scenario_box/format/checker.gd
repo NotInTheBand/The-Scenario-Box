@@ -8,7 +8,7 @@ const TIME := "^\\d{1,3}:[0-5]\\d\\z"
 const COMMENT := "note"
 const PLACEHOLDER_MAPS := ["", "NOT-CHOSEN-YET"]
 const TOP := ["format", "version", "title", "about", "minutes", "tried_with", "needs", "map", "sides", "seats", "places", "groups", "values",
-	"goals", "talks", "events", "own_steps", "stages", "briefing", "endings", "ends_by", "wiped_out", "people", "unit_types", "posts", "lists", "desk", "join_late", "difficulty", "music", "gods_eye"]
+	"goals", "talks", "events", "own_steps", "stages", "briefing", "endings", "ends_by", "wiped_out", "people", "unit_types", "posts", "lists", "desk", "join_late", "difficulty", "music", "sounds", "gods_eye"]
 const PEOPLE := ["name", "side", "soldier", "class", "voice", "picture", "if_dead", "face", "skill", "temper", "protected", "leader", "sign"]
 const ON_THE_FIELD := ["skill", "temper", "protected", "leader", "sign"]      # what only a soldier can have
 const PARTS := {
@@ -23,6 +23,7 @@ const PARTS := {
 	"own_steps": ["blanks", "do", "name", "folder"],
 	"endings": ["result", "title", "text", "side", "voice"],
 	"music": ["file", "loudness", "once", "for"],
+	"sounds": ["file", "files", "shuffle", "one", "repeat", "pause", "pause_up_to", "loudness", "at", "reach", "for"],
 	"people": PEOPLE,
 	"posts": ["side", "held_by", "takes", "leads", "while_vacant", "name"],
 }
@@ -342,7 +343,7 @@ func _scenario(n: String) -> void:
 	elif RegEx.create_from_string("^[A-Z][0-9A-Z]-.*[0-9]").search(map.code.strip_edges()) == null or map.code == "MADE-UP-CODE":
 		_say("warning", "map", "\"%s\" doesn't look like a map code of the game. Take one that the game shows for a map." % map.code.left(40))
 	# Everything below compares things with each other. With far too many of them it would take minutes, also on the Scenarios page.
-	if ["groups", "places", "events", "talks", "values", "goals", "posts", "lists", "people", "sides", "seats", "endings", "own_steps", "music"].map(_too_many).has(true):
+	if ["groups", "places", "events", "talks", "values", "goals", "posts", "lists", "people", "sides", "seats", "endings", "own_steps", "music", "sounds"].map(_too_many).has(true):
 		return
 	for f in _maps.check(_s):
 		_put_down(f.level, f)
@@ -389,6 +390,7 @@ func _scenario(n: String) -> void:
 	_on_the_field()
 	_briefing()
 	_music()
+	_sounds()
 	_can_end()
 
 
@@ -1248,6 +1250,47 @@ func _music() -> void:
 				moments[moment] = n
 		if not e.has("for") and not _seen.has("music:" + n):
 			_say("warning", at, "Nothing ever plays this music.")
+
+
+## What is heard around: every entry of `sounds`.
+func _sounds() -> void:
+	var all := _part("sounds")
+	var about: Dictionary = w.parts.sounds.fields
+	for n in all:
+		var at := "sounds.%s" % n
+		var e := _entry(all, n)
+		if n == "all":
+			_say("error", at, "\"all\" means every sound. Give this another name.")
+		var most: int = r.limit("files_in_sound", 12)
+		if not e.has("files"):
+			_sound(at + ".file", e.get("file"))
+		elif e.has("file"):
+			_say("error", at, "This has both \"file\" and \"files\". Take one of them away.")
+		elif not e.files is Array or e.files.is_empty() or e.files.size() > most:
+			_say("error", at + ".files", "This is a list of 1 to %d sound files." % most)
+		else:
+			for i in e.files.size():
+				_sound("%s.files[%d]" % [at, i], e.files[i])
+		for key in ["loudness", "reach"]:
+			if e.has(key) and (not _is_number(e[key]) or e[key] < about[key].least or e[key] > about[key].most):
+				_say("error", "%s.%s" % [at, key], "This is a number from %d to %d." % [about[key].least, about[key].most])
+		for key in ["shuffle", "one"]:
+			if e.has(key):
+				_yes_no("%s.%s" % [at, key], e[key])
+		var times: int = r.limit("sound_times", 100)
+		if e.has("repeat") and not e.repeat is bool and not (_is_number(e.repeat) and e.repeat == floorf(e.repeat) and e.repeat >= 1 and e.repeat <= times):
+			_say("error", at + ".repeat", "This is true, false or a whole number from 1 to %d." % times)
+		for key in ["pause", "pause_up_to"]:
+			if e.has(key):
+				_a_time("%s.%s" % [at, key], e[key])
+		if e.has("pause_up_to") and _is_time(e.pause_up_to) and _seconds(e.pause_up_to) < (_seconds(e.pause) if _is_time(e.get("pause")) else 0.0):
+			_say("error", at + ".pause_up_to", "\"pause_up_to\" is shorter than \"pause\".")
+		if e.has("at"):
+			_kind(at + ".at", "place", e.at)
+		for moment in (e["for"] if e.get("for") is Array else [e["for"]]) if e.has("for") else []:
+			_known(at + ".for", moment, _names_of(["briefing or battle", "won or lost", "endings"]), "moment")
+		if not e.has("for") and not _seen.has("sound:" + n):
+			_say("warning", at, "Nothing ever plays this sound.")
 
 
 func _briefing() -> void:
@@ -2350,6 +2393,8 @@ func _kind(at: String, kind: String, value) -> void:
 			_known(at, value, _names_of(["none", "music"]), "music")
 		"stage":
 			_known(at, value, _names_of(["stages"]), "stage")
+		"sound_or_all":
+			_known(at, value, _names_of(["all", "sounds"]), "sound")
 		"person":
 			_known(at, value, _people, "person")
 		"order", "owner", "size", "ink", "protection":

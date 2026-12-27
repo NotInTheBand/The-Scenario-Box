@@ -28,6 +28,8 @@
     "seat": "The name of a seat, from `seats`. Roles are seats, too.",
     "stage": "One of `stages`.",
     "music": "The name of an entry in `music`, or `none`.",
+    "sound": "The name of an entry in `sounds`.",
+    "sound_or_all": "The name of an entry in `sounds`, or `all`.",
     "ending": "`won`, `lost` or the name of one of `endings`.",
     "own_step": "The name of one of `own_steps`.",
     "condition": "One condition, `{ ... }`.",
@@ -560,6 +562,38 @@
       "sentence": "play the music {music}[ within {fade}][, for {to}]",
       "under": "On the way",
       "menu": "Play music"
+    },
+    "sound": {
+      "takes": "sound",
+      "may": {"at": "place", "loudness": "number", "delay": "time", "fade": "time", "to": "hearer"},
+      "says": "Plays an entry of `sounds`, beside whatever else is heard. The next step doesn't wait. If it is already playing without end at this place, it only changes its loudness.",
+      "fields": {
+        "sound": "The sound.",
+        "at": "Where it comes from, in place of its own `at`. The same sound can play at several places.",
+        "loudness": "In percent, in place of its own.",
+        "delay": "How long until it begins.",
+        "fade": "How long it takes to reach its loudness.",
+        "to": "Who hears it. Left out: everybody."
+      },
+      "usual": {"delay": "0:00", "fade": "0:00"},
+      "least": {"loudness": 1},
+      "most": {"loudness": 100},
+      "example": {"sound": "siren", "at": "town", "delay": "0:03"},
+      "mistakes": [{"wrong": "The file in `sound`", "right": "The name of an entry in `sounds`. The file stands there"}, {"wrong": "A thunderstorm made of ten steps `sound` and `wait`", "right": "One entry with `files`, `shuffle`, `repeat` and `pause`"}],
+      "sentence": "play the sound {sound}[ at {at}][ at {loudness} % loudness][, after {delay}][, fading in over {fade}][, for {to}]",
+      "under": "On the way",
+      "menu": "Play a sound"
+    },
+    "stop_sound": {
+      "takes": "sound_or_all",
+      "may": {"at": "place", "fade": "time", "to": "hearer"},
+      "says": "Ends a sound wherever it plays, or all of them. One that hasn't begun yet doesn't come any more.",
+      "fields": {"stop_sound": "The sound, or `all`.", "at": "Only the one at this place.", "fade": "How long it takes to fall silent.", "to": "For whom. Left out: for everybody."},
+      "usual": {"fade": "0:02"},
+      "example": {"stop_sound": "siren", "fade": "0:04"},
+      "sentence": "stop {stop_sound}[ at {at}][ within {fade}][, for {to}]",
+      "under": "On the way",
+      "menu": "Stop a sound"
     },
     "mark": {
       "takes": "text",
@@ -1377,6 +1411,27 @@
       "example": {
         "night": {"file": "media/night.ogg", "for": ["briefing", "battle"], "loudness": 60}
       }
+    },
+    "sounds": {
+      "about": "In `sounds`: what the world around sounds like, such as rain, a siren or distant guns. The step `sound` plays an entry, or `for` lets it begin by itself. Many can play at once. Nobody has to hear them to understand the story.",
+      "fields": {
+        "file": {"kind": "text", "says": "The sound file, such as `\"media/rain.ogg\"`."},
+        "files": {"kind": "[text, ...]", "says": "Instead of `file`: up to 12, played one after the other."},
+        "shuffle": {"kind": "yes_no", "says": "With `files`: in a random order, never the same twice in a row.", "usual": false},
+        "one": {"kind": "yes_no", "says": "With `files`: only one of them each time, picked at random, so that the same shot or bark doesn't always sound the same.", "usual": false},
+        "repeat": {"kind": "yes_no", "says": "`true`: from the front again, until a step stops it. A number: so many times.", "usual": false},
+        "pause": {"kind": "time", "says": "Silence before the next one."},
+        "pause_up_to": {"kind": "time", "says": "The longest silence. Then each is a random time between the two."},
+        "loudness": {"kind": "number", "says": "In percent. The player's own volume comes on top.", "least": 1, "most": 100, "usual": 100},
+        "at": {"kind": "place", "says": "Where it comes from. It is loudest inside of the place. Left out: heard everywhere."},
+        "reach": {"kind": "number", "says": "With a place: how many metres away from its edge one can still hear it.", "least": 10, "most": 2000, "usual": 200},
+        "for": {"kind": "ending", "says": "Begins by itself: `briefing`, `battle` (when the battle begins) or an ending. Several stand in a list. In a briefing and at the end it is heard without a place."}
+      },
+      "example": {
+        "rain": {"file": "media/rain.ogg", "repeat": true, "for": ["briefing", "battle"], "loudness": 40},
+        "thunder": {"files": ["media/thunder_1.ogg", "media/thunder_2.ogg"], "shuffle": true, "repeat": true, "pause": "0:20", "pause_up_to": "0:50", "for": "battle"},
+        "siren": {"file": "media/siren.ogg", "at": "town", "reach": 400, "repeat": 3}
+      }
     }
   },
   "ready": {
@@ -1608,6 +1663,9 @@
     "steps_in_list": 200,
     "talks": 500,
     "music": 20,
+    "sounds": 40,
+    "files_in_sound": 12,
+    "sound_times": 100,
     "voice_seconds": 180,
     "lines_in_talk": 100,
     "choices": 4,

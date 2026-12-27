@@ -6,13 +6,13 @@ extends Node
 
 signal line_over                     # a recording has reached its end by itself
 
-const CHANNELS := {"voices": "ScenarioBoxVoices", "radio": "ScenarioBoxRadio", "music": "ScenarioBoxMusic", "signals": "ScenarioBoxSignals"}
-const UNDER_VOICES := 0.4            # how loud music stays while somebody speaks
+const CHANNELS := {"voices": "ScenarioBoxVoices", "radio": "ScenarioBoxRadio", "music": "ScenarioBoxMusic", "around": "ScenarioBoxAround", "signals": "ScenarioBoxSignals"}
+const UNDER_VOICES := {"music": 0.4, "around": 0.7}      # how loud these stay while somebody speaks
 const STANDS_STILL := 0.3            # seconds without a step of the battle until a recording waits, too
 const SILENT := 0.0001
 
 ## From the player's settings. `voices`, `music` and `signals` from 0 to 100. Without `subtitles` a line's text goes while its recording plays.
-var volumes := {"voices": 100.0, "music": 70.0, "signals": 25.0}
+var volumes := {"voices": 100.0, "music": 70.0, "around": 80.0, "signals": 25.0}
 var subtitles := true
 
 var _voice: AudioStreamPlayer
@@ -22,7 +22,7 @@ var _battle_time := -1.0
 var _held := false
 var _music: AudioStreamPlayer        # the one that plays or comes
 var _file := ""
-var _under := 1.0
+var _under := 1.0                    # 1: nobody speaks, 0: everything steps back for it
 var _chime: AudioStreamPlayer
 var _chimed := -10.0                 # when, in seconds of the computer's clock
 
@@ -54,7 +54,7 @@ func say_line(stream: AudioStream, by := "near", from := 0.0, with_battle := tru
 	stop_line()
 	if stream == null or from >= stream.get_length() - 0.05:
 		return false
-	_make_channels()
+	make_channels()
 	_voice = _player(stream, CHANNELS.radio if by == "radio" else CHANNELS.voices)
 	_with_battle = with_battle
 	_since_step = 0.0
@@ -97,7 +97,7 @@ func play_music(stream: AudioStream, file := "", loudness := 100.0, once := fals
 		_music = null
 	if stream == null:
 		return
-	_make_channels()
+	make_channels()
 	var own: AudioStreamOggVorbis = stream.duplicate() if stream is AudioStreamOggVorbis else null
 	if own != null:
 		own.loop = not once
@@ -143,7 +143,7 @@ func signal_with(stream: AudioStream, urgent := false) -> void:
 	if stream == null or volumes.signals <= 0.0 or not urgent and now - _chimed < 1.0:
 		return
 	_chimed = now
-	_make_channels()
+	make_channels()
 	_remove(_chime)
 	_chime = _player(stream, CHANNELS.signals)
 	var mine := _chime
@@ -157,7 +157,7 @@ func signal_with(stream: AudioStream, urgent := false) -> void:
 # --- Both --------------------------------------------------------------------------------------------
 
 func _process(seconds: float) -> void:
-	if _voice == null and _music == null and _under == 1.0:
+	if _voice == null and _under == 1.0:
 		return
 	_since_step += seconds
 	if _voice != null:
@@ -165,9 +165,9 @@ func _process(seconds: float) -> void:
 		if still != _held:
 			_held = still
 			_voice.stream_paused = still
-	var wanted := UNDER_VOICES if _voice != null and not _held else 1.0
+	var wanted := 0.0 if _voice != null and not _held else 1.0
 	if _under != wanted:
-		_under = move_toward(_under, wanted, seconds * 2.0)
+		_under = move_toward(_under, wanted, seconds * 3.0)
 		_set_volumes()
 
 
@@ -201,10 +201,10 @@ func _remove(what: Node) -> void:
 
 
 # They stand behind all of the game's own, so that none of those gets another number.
-func _make_channels() -> void:
+func make_channels() -> void:
 	if CHANNELS.values().all(func(name_: String) -> bool: return AudioServer.get_bus_index(name_) > 0):
 		return
-	for what in ["voices", "music", "signals", "radio"]:
+	for what in ["voices", "music", "around", "signals", "radio"]:
 		if AudioServer.get_bus_index(CHANNELS[what]) > 0:
 			continue
 		var i := AudioServer.bus_count
@@ -224,6 +224,6 @@ func _set_volumes() -> void:
 	for what in volumes:
 		var i := AudioServer.get_bus_index(CHANNELS[what])
 		if i > 0:
-			var now: float = volumes[what] / 100.0 * (_under if what == "music" else 1.0)
+			var now: float = volumes[what] / 100.0 * lerpf(UNDER_VOICES.get(what, 1.0), 1.0, _under)
 			AudioServer.set_bus_mute(i, now <= 0.0)
 			AudioServer.set_bus_volume_linear(i, maxf(now, SILENT))

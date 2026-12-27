@@ -166,7 +166,7 @@ func _fill_head() -> void:
 		var repeat: Variant = e.get("repeat")
 		# The usual ones stand in the panel beside it and aren't worth a word here.
 		if repeat is Dictionary:
-			_tag(say("trigger.up_to", {"count": repeat.most}) if repeat.has("most") else say("trigger.again"))
+			_tag(say("trigger.up_to", {"count": int(repeat.most) if repeat.most is float else repeat.most}) if repeat.has("most") else say("trigger.again"))
 		if mission._yes(e.get("off")):
 			_tag(say("trigger.off"))
 		elif e.get("stage") is String:

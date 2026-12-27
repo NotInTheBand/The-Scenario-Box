@@ -252,6 +252,11 @@ func _users(id: String) -> Control:
 	var made: Button = sheet.parts.button(_used_words(id), func() -> void: sheet.window.choose_thing(first[0].id, sheet.window._step_of(str(first[0].spot))), "right", say("leads.open"))
 	made.add_theme_font_size_override("font_size", sheet.look.px(13))
 	made.add_theme_stylebox_override("normal", sheet.look.box(Color.TRANSPARENT, 28, 3))
+	# The name of the talk needs room beside it.
+	var most: float = maxf(_all.custom_minimum_size.x * 0.42, 130.0)
+	if made.get_combined_minimum_size().x > most:
+		made.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		made.custom_minimum_size.x = most
 	return made
 
 
@@ -323,9 +328,11 @@ func _talk(id: String) -> void:
 		var line: Dictionary = lines[i] if lines[i] is Dictionary else {}
 		var row: HBoxContainer = sheet.look.row(6)
 		var who: OptionButton = sheet.parts.chooser(people, line.get("who"), func(now: String) -> void: mission.put_in(id, "lines.%d.who" % i, now))
-		who.custom_minimum_size.x = 170
+		who.fit_to_longest_item = false
+		who.custom_minimum_size.x = 170 if _all.custom_minimum_size.x > 420.0 else 120
 		row.add_child(who)
 		var how: OptionButton = sheet.parts.chooser(HOW.map(func(h: String) -> Array: return [h, say("talk." + h)]), line.get("by", "radio"), func(now: String) -> void: mission.put_in(id, "lines.%d.by" % i, now if now != "radio" else null))
+		how.fit_to_longest_item = false
 		how.custom_minimum_size.x = 104
 		row.add_child(how)
 		var raw: String = str(line.get("say", ""))
@@ -536,7 +543,7 @@ func _usual_endings() -> void:
 	for n in ["won", "lost"]:
 		if sheet.mission.all_of("endings").has(n):
 			continue
-		var row: HBoxContainer = sheet.look.row(10)
+		var row: HFlowContainer = sheet.look.flow(10)
 		var name: Label = sheet.look.label(sheet.mission.readable(sheet.mission.shown("ending", n)), 16, sheet.look.INK, 600)
 		name.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(name)

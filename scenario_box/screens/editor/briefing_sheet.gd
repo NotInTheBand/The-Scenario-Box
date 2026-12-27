@@ -114,7 +114,7 @@ func _line(all: Array, i: int, e: Dictionary, number: int) -> void:
 	mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(mark)
 	var who: OptionButton = parts.chooser(mission.options("person").map(func(o: Array) -> Array: return [o[0], o[1]]), e.get("who"), func(now: String) -> void: _change(i, "who", now))
-	who.custom_minimum_size.x = 150
+	who.custom_minimum_size.x = 150 if _all.custom_minimum_size.x > 420.0 else 110
 	who.fit_to_longest_item = false        # the room belongs to what they say
 	row.add_child(who)
 	var text: TextEdit = parts.speech(mission.read(e.get("say", "")), func(now: String) -> void: _change(i, "say", now), _new_line.bind(i + 1), say("talk.says"), 600)

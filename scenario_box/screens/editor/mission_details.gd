@@ -145,7 +145,7 @@ func _pair(text: String, what: Control) -> void:
 
 func _tall(text: String, what: Control) -> void:
 	var made: VBoxContainer = look.column(5)
-	made.add_child(look.label(text, 14, look.SOFT))
+	made.add_child(look.paragraph(text, 2, 14, look.SOFT))
 	made.add_child(what)
 	_all.add_child(made)
 

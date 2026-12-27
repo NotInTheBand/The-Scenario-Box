@@ -28,6 +28,9 @@ var view := "lines"
 var id := ""                       # the open trigger, or "" for all of them
 var body: Control
 var _head: HBoxContainer
+var _name: Label
+var _name_wide := 0.0
+var _number: Label
 var _views := {}
 var media: Control:                # sounds and faces, also for a talk and a person
 	get: return page("music")
@@ -53,6 +56,7 @@ func _ready() -> void:
 	bar.custom_minimum_size.y = HEAD
 	add_child(bar)
 	_head = look.row(8)
+	resized.connect(_fit_head)
 	bar.add_child(parts.padded(_head, 14, 9, 12, 9))
 	body = Control.new()
 	body.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -99,6 +103,7 @@ func fill() -> void:
 			one.left()
 	now().visible = true
 	_fill_head()
+	_fit_head()
 	now().fill()
 
 
@@ -165,6 +170,9 @@ func _fill_head() -> void:
 	title.custom_minimum_size.x = minf(title.get_combined_minimum_size().x * 1.05 + 14, 170.0 if window._is_narrow else 400.0)
 	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_head.add_child(title)
+	_name = title
+	_name_wide = title.custom_minimum_size.x
+	_number = null
 	# The buttons of the nodes need that room, and the name stands in the panel beside them, too.
 	title.visible = not (window._is_narrow and e is Dictionary and desk.layer == "triggers" and view != "lines")
 	if e is Dictionary and window.helper_mark(id) != "":
@@ -182,6 +190,7 @@ func _fill_head() -> void:
 			_tag(say("trigger.in_stage", {"stage": mission.shown("stage", e.stage)}))
 	elif e == null and not desk.layer in mission.ALONE:
 		_tag(str(many.size()))
+		_number = _head.get_child(-1)
 	_head.add_child(_spread())
 	if desk.layer != "triggers":
 		for one in now().tools():
@@ -204,6 +213,42 @@ func _fill_head() -> void:
 		b.pressed.connect(show_as.bind(one))
 		row.add_child(b)
 	_head.add_child(row)
+
+
+# With large text in a language with longer words the buttons need the room. The list at the left names the same.
+func _fit_head() -> void:
+	if not is_instance_valid(_name) or _name_wide <= 0.0:
+		return
+	_name.custom_minimum_size.x = _name_wide
+	for one in [_name, _number]:
+		if is_instance_valid(one) and one.has_meta("no_room"):
+			one.remove_meta("no_room")
+			one.visible = true
+	var over := _head.get_combined_minimum_size().x + 26.0 - size.x
+	if over <= 0.0 or size.x < 100.0:
+		return
+	if not _name.visible:
+		_trim_first()
+		return
+	_name.custom_minimum_size.x = maxf(_name_wide - over, 60.0)
+	if over > _name_wide - 60.0:
+		for one in [_name, _number]:
+			if is_instance_valid(one):
+				one.set_meta("no_room", true)
+				one.visible = false
+	_trim_first()
+
+
+func _trim_first() -> void:
+	var over := _head.get_combined_minimum_size().x + 26.0 - size.x
+	for one in _head.get_children():
+		if over > 0.0 and one is Button and one.visible and one.text != "" and one != _name:
+			var wide: float = one.get_combined_minimum_size().x
+			one.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			one.custom_minimum_size.x = maxf(wide - over, 60.0)
+			if one.tooltip_text == "":
+				one.tooltip_text = one.text
+			return
 
 
 func _spread() -> Control:

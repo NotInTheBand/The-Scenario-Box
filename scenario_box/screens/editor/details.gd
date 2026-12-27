@@ -2,6 +2,8 @@ extends PanelContainer
 ## The right side of the window: what the chosen things are and what can be set on them. Which fields there are
 ## comes from the word list, so a new kind needs nothing here.
 
+const MOST_WIDE := 290.0          # a button in this panel, or it would grow and the map jump to the side
+
 var look: RefCounted
 var parts: RefCounted
 var desk: RefCounted
@@ -105,7 +107,11 @@ func _good_for() -> void:
 		var key := "pick.good.%s" % one.what
 		var tip: String = desk.say(key + (".one" if one.get("count") == 1 else ".tip"), one)
 		if one.has("at"):
-			row.add_child(parts.button(desk.say(key), window.show_spot.bind(one.at, one.reach), "", tip))
+			var there: Button = parts.button(desk.say(key), window.show_spot.bind(one.at, one.reach), "", tip)
+			if there.get_combined_minimum_size().x > MOST_WIDE:
+				there.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+				there.custom_minimum_size.x = MOST_WIDE
+			row.add_child(there)
 		else:
 			var plain: Label = look.label(desk.say(key), 13, look.SOFT)
 			plain.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -125,7 +131,7 @@ func _map() -> void:
 	if window.view.half > 0.0:
 		_all.add_child(look.label(desk.say("info.size", {"km": "%.2f" % (window.view.half * 0.002)}), 13, look.SOFT))
 		_good_for()
-	var row: HBoxContainer = look.row(6)
+	var row: HFlowContainer = look.flow(6)          # longer words stand below one another
 	row.add_child(parts.button(desk.say("info.other" if code != "" else "pick.title"), window.open_picker))
 	if code != "":
 		row.add_child(parts.button(desk.say("info.copy_code"), func() -> void:
@@ -408,7 +414,7 @@ func _field(f: String, about: Dictionary, ids: Array) -> void:
 
 func _tall(text: String, what: Control) -> void:
 	var made: VBoxContainer = look.column(5)
-	made.add_child(look.label(text, 14, look.SOFT))
+	made.add_child(look.paragraph(text, 2, 14, look.SOFT))
 	made.add_child(what)
 	_all.add_child(made)
 

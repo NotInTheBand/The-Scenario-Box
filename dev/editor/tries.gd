@@ -198,6 +198,11 @@ func _pages_fit() -> void:
 		if w._right.size.x > w.RIGHT + 0.5:
 			wider.append("%s %d" % [id, w._right.size.x])
 	desk.choose([])
+	for work in ["map", "mission"]:
+		w.set_work(work)
+		await t._wait(0.1)
+		if w._right.get_combined_minimum_size().x > w.RIGHT + 0.5:
+			wider.append("%s, nothing chosen %d" % [work, w._right.get_combined_minimum_size().x])
 	ok("the panel at the right keeps its width: %s" % [wider], wider.is_empty())
 	desk.take_layer("talks")
 	await t._wait(0.15)
@@ -215,13 +220,14 @@ func _pages_fit() -> void:
 	var out := _sticking_out(w.dry, w.dry)
 	ok("the dry run fits at 150%%: %s" % [out], w.dry.is_visible_in_tree() and out.is_empty())
 	w.leave_dry_run()
+	var helper: bool = w._helper.visible          # not with longer words
 	w.in_the_way = func() -> Rect2: return Rect2(260, 12, 114, 24)
 	await t._wait(0.3)
 	ok("with a button above the top there is still room for the name and Play it at 150%%: %d, %s" % [w._title.size.x, _sticking_out(w._root, w._root)], w._title.size.x >= 90.0 and w._play.get_global_rect().end.x <= w._root.get_global_rect().end.x)
 	await t.shot("77-button-above-large")
 	w.in_the_way = Callable()
 	await t._wait(0.2)
-	ok("and Claude's button comes back without it", w._helper.visible)
+	ok("and Claude's button comes back without it", w._helper.visible == helper and w._undo.visible)
 	w._give_sharpness_back()
 	w.look.larger = was
 	w._fit_window()
@@ -313,6 +319,7 @@ func _own_missions() -> void:
 	await _guided()
 	await _handbook()
 	await _pages_fit()
+	await _every_thing_fits()
 	await _without_a_mouse()
 
 
@@ -6587,6 +6594,16 @@ func _anything() -> void:
 	ok("what lies open to a group", w.eyes.on)
 	w._sight.button_pressed = false
 	await open.call()
+	await t.write("decision")
+	ok("a page by a word from another editor", not w.blank._shown.is_empty() and str(w.blank._shown[0][1]).to_lower().contains(say("layer.talks").to_lower().left(4)))
+	await t.key(KEY_ESCAPE)
+	await open.call()
+	await t.write("hatched")
+	await t.key(KEY_ENTER)
+	await t._wait(0.3)
+	ok("what the editor doesn't have is looked up in the guide", w.handbook.is_open() and "picker" in w.handbook.chapters[w.handbook.at].here and w.handbook._scroll.scroll_vertical > 0)
+	await t.key(KEY_ESCAPE)
+	await open.call()
 	await t.write("defilade's map")
 	await t.key(KEY_ENTER)
 	ok("the looks of the map", w.ground.now == "game" and w._look_choice.selected == w.ground.LOOKS.find("game"))
@@ -6970,6 +6987,21 @@ func _rest_of_the_format() -> void:
 	await t._wait(0.3)
 	var lines: Array = mission.briefing()
 	ok("the briefing is written line by line", lines.size() == 2 and lines[0].say == "Hold the bridge." and lines[1].say == "They come from the east." and lines[0].who == lines[1].who)
+	var last: Control = sheet.now().find_children("*", "TextEdit", true, false)[1]
+	await t.click(last.get_global_rect().get_center())
+	await t.key(KEY_ENTER)
+	await t._wait(0.2)
+	ok("Enter begins one more", mission.briefing().size() == 3)
+	await t.key(KEY_BACKSPACE)
+	await t._wait(0.2)
+	ok("Backspace takes the empty one away", mission.briefing().size() == 2 and w.get_viewport().gui_get_focus_owner() is TextEdit)
+	await t.key(KEY_ENTER)
+	await t._wait(0.2)
+	await layer("goals")
+	await t._wait(0.2)
+	ok("an empty line that is left goes by itself", mission.briefing().size() == 2)
+	await layer("briefing")
+	await t._wait(0.2)
 	await t.push(say("briefing.look"))
 	await t._wait(0.1)
 	await t.write("bridge")
@@ -8830,3 +8862,58 @@ func _something() -> String:
 	var press: Key = ([KEY_Z, KEY_Z, KEY_Y, KEY_C, KEY_V, KEY_D, KEY_A] if ctrl else [KEY_DELETE, KEY_R, KEY_ENTER, KEY_M, KEY_X, KEY_N, KEY_L, KEY_O, KEY_BACKSPACE, KEY_LEFT, KEY_UP, KEY_V, KEY_F]).pick_random()
 	await t.key(press, ctrl)
 	return ("Ctrl+" if ctrl else "") + OS.get_keycode_string(press)
+
+
+## One of every kind that can be on a map, with each tool: at 150% nothing widens the panel at the right or sticks out of the middle.
+func _every_thing_fits() -> void:
+	var list: Dictionary = desk.map_data.w.layers
+	var map := {"code": "W2-X", "country": {}}
+	var spots := 0
+	for layer: String in list:
+		var all := {}
+		for kind: String in desk.map_data.kinds(layer) if not desk.map_data.kinds(layer).is_empty() else [""]:
+			var at := [spots % 24 * 40.0 - 480.0, spots / 24 * 40.0 - 300.0]
+			spots += 1
+			var made := {} if kind == "" else {"kind": kind}
+			# Whichever of these the layer uses for its place.
+			made.merge({"at": at, "points": [at, [at[0] + 25.0, at[1]]], "outline": [at, [at[0] + 25.0, at[1]], [at[0] + 25.0, at[1] + 25.0]]})
+			all["%s_%d" % [kind if kind != "" else "one", spots]] = made
+		if layer.begins_with("country."):
+			map.country[layer.trim_prefix("country.")] = all
+		else:
+			map[layer] = all
+	w.work_on(w.files.fresh("Every kind").merged({"map": map}, true), false)
+	w._close_over()
+	var was: float = w.look.larger
+	w.look.larger = 1.5
+	w._fit_window()
+	w.set_work("map")
+	await t._wait(0.3)
+	var wider := []
+	var seen := 0
+	for thing in desk.things().duplicate():
+		desk.choose([thing[0]])
+		await t.get_tree().process_frame
+		seen += 1
+		if w._right.get_combined_minimum_size().x > w.RIGHT + 0.5:
+			wider.append("%s %d" % [thing[0], w._right.get_combined_minimum_size().x])
+	ok("%d kinds of things keep the panel at the right as it is: %s" % [seen, wider], seen > 40 and wider.is_empty())
+	desk.choose([])
+	var out := []
+	for work in ["map", "mission"]:
+		w.set_work(work)
+		for layer: String in w._layer_rows:
+			desk.take_layer(layer)
+			await t.get_tree().process_frame
+			await t.get_tree().process_frame
+			out.append_array(_sticking_out(w._middle, w._middle).map(func(s: String) -> String: return "%s: %s" % [layer, s]))
+			for kind: String in desk.map_data.kinds(layer) if list.has(layer) else []:
+				desk.take_tool(layer, kind)
+				await t.get_tree().process_frame
+				out.append_array(_sticking_out(w._side_box, w._middle).map(func(s: String) -> String: return "%s %s: %s" % [layer, kind, s]))
+			desk.take_tool("", "")
+			if w._play.get_global_rect().end.x > w._root.get_global_rect().end.x + 0.5:
+				out.append("%s pushes Play it out" % layer)
+	ok("the tools of every page are inside of the window: %s" % [out], out.is_empty())
+	w.look.larger = was
+	w._fit_window()

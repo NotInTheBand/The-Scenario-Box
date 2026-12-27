@@ -20,6 +20,7 @@ const FROM_ELSEWHERE := 6
 const CLOSEST := 8                 # shown if nothing has all of the words
 const TOWN := "an area on this town"
 const AROUND := "an area around this group"
+const OTHERWISE := "look elsewhere"
 const NEW := "make a new one"      # stands for the row that makes what was written
 
 var window: CanvasLayer
@@ -108,6 +109,7 @@ func field_name(field: String) -> String:
 
 var _field := ""
 var _elsewhere := Callable()     # and once it was asked, its rows
+var otherwise := Callable()      # for what the list has nothing for at all, see choose_from
 var _others := []
 var typed := ""                 # what was looked for when a row was taken: "after 2 minutes" says the time as well
 var not_around := ""         # the group that gets the order: an area around itself is no aim. Counts for the next `ask` only
@@ -212,11 +214,13 @@ func _those_first(some: Array, field: String) -> Array:
 
 
 ## A list of anything: `all` is [[value, text, small words, heading], ...].
+## `otherwise`, set after opening the list, is for what the list doesn't have: it gets the text and gives [name, small words, what to do] or [].
 ## `elsewhere` gives rows that answer another question, each with what to call as its first entry. They are shown only once nothing
 ## in the list has all of the words: whoever is asked "when?" and types "surrender" means something, and hears where it belongs.
 func choose_from(near: Rect2, all: Array, hint: String, done: Callable, elsewhere := Callable()) -> void:
 	close()
 	_elsewhere = elsewhere
+	otherwise = Callable()
 	_kind = "list"
 	_all = all
 	_done = done
@@ -388,6 +392,10 @@ func _fill() -> void:
 			chosen = row
 	if _shown.is_empty() and not _writes():
 		_rows.add_child(parts.padded(look.paragraph(say("blank.nothing" if wanted != "" or not _can_be_new(_kind) else "blank.no_talks" if _kind == "talk" else "blank.none_yet"), 3, 13, look.FAINT), 8, 6))
+		var other: Array = otherwise.call(_find.text.strip_edges()) if _kind == "list" and otherwise.is_valid() and wanted != "" else []
+		if not other.is_empty():
+			_shown = [[{OTHERWISE: other[2]}, other[0], other[1]]]
+			_rows.add_child(_row(_shown[0], 0))
 	_lay_out()
 	if chosen != null:
 		_show_row.call_deferred(chosen)
@@ -512,6 +520,10 @@ func _take() -> void:
 	if one[0] is Dictionary and one[0].has(ELSE):
 		close()
 		one[0][ELSE].call()
+		return
+	if one[0] is Dictionary and one[0].has(OTHERWISE):
+		close()
+		one[0][OTHERWISE].call()
 		return
 	if one[0] is Dictionary and one[0].has(NEW):
 		_make_new(_kind, true, one[0][NEW])

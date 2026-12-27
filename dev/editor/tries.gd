@@ -6201,7 +6201,7 @@ func _anything() -> void:
 	ok("a page by a word from another editor", not w.blank._shown.is_empty() and str(w.blank._shown[0][1]).to_lower().contains(say("layer.talks").to_lower().left(4)))
 	await t.key(KEY_ESCAPE)
 	await open.call()
-	await t.write("night")
+	await t.write("hatched")
 	await t.key(KEY_ENTER)
 	await t._wait(0.3)
 	ok("what the editor doesn't have is looked up in the guide", w.handbook.is_open() and "picker" in w.handbook.chapters[w.handbook.at].here and w.handbook._scroll.scroll_vertical > 0)

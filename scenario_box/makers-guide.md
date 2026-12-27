@@ -50,8 +50,6 @@ What to look for:
 
 Small maps load faster and keep the fight together. Take a small or medium one for your first missions.
 
-There is no setting for night, rain or fog. The briefing can say that it is five in the morning, but don't build a mission on nobody seeing anything.
-
 If the mission has its groups already, they are put where they fit once you choose a map. Look through them afterwards, because the plan of a map doesn't show everything.
 
 The map looks as Defilade's own maps do: thin grey lines are its height lines, hatched grey is a plateau, triangles are starting places. Those height lines are only shading, soldiers there stand on flat ground. Hills that you draw yourself are real, and have lines and shade of their own. Below the map you can choose another look: a plain drawing, or the real battlefield from above. The first time, that one takes half a minute to open. A picture of it stays on your PC, so later it is there at once.

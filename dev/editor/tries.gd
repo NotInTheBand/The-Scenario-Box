@@ -102,6 +102,39 @@ func _larger_text() -> void:
 
 
 ## At 150% every page of the mission side has its buttons and fields in sight, and room for what is said.
+func _without_a_mouse() -> void:
+	await escape(3)
+	var got := []
+	var ask := func() -> void:
+		w.ask_people("Which one?", "", [["One", got.append.bind(1)], ["Two", got.append.bind(2)], ["Three", got.append.bind(3)]])
+	ask.call()
+	await t._wait(0.1)
+	await t.key(KEY_ENTER)
+	ok("Enter takes the usual answer", got == [1] and w._sheet == null)
+	ask.call()
+	await t._wait(0.1)
+	await t.key(KEY_TAB, false, true)
+	var on: Control = w.get_viewport().gui_get_focus_owner()
+	ok("Tab stays inside the question", on is Button and on.text == "Two" and w._sheet.is_ancestor_of(on))
+	await t.key(KEY_LEFT)
+	await t.key(KEY_ENTER)
+	ok("the arrows go to the answer beside it", got == [1, 3] and w._sheet == null)
+	ok("a button that was left takes no focus any more", w.get_viewport().gui_get_focus_owner() == null)
+	w.handbook.open("groups")
+	await t._wait(0.2)
+	await t.key(KEY_PAGEDOWN)
+	ok("Page down reads on in the guide", w.handbook._scroll.scroll_vertical > 0)
+	var chapter: int = w.handbook.at
+	await t.key(KEY_TAB)
+	await t.key(KEY_TAB)
+	await t.key(KEY_DOWN)
+	await t.key(KEY_ENTER)
+	await t._wait(0.1)
+	ok("and its chapters open without a mouse", w.handbook.at == 1 and chapter != 1)
+	await t.key(KEY_ESCAPE)
+	ok("Escape closes it", not w.handbook.is_open())
+
+
 func _pages_fit() -> void:
 	var one: Dictionary = w.files.in_folders(w.examples).filter(func(o: Dictionary) -> bool: return o.name.contains("last_truck"))[0]
 	w.open_file(one.folder, one.name, true)
@@ -224,6 +257,7 @@ func _own_missions() -> void:
 	await _guided()
 	await _handbook()
 	await _pages_fit()
+	await _without_a_mouse()
 
 
 ## What is on the map after `_draw_works`, for a part that is tried alone.

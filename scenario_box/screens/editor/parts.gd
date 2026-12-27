@@ -92,6 +92,15 @@ func stand_out(made: Button, on := true) -> void:
 	made.add_theme_stylebox_override("hover", frame(look.ACCENT.lightened(0.2), look.ACCENT))
 	made.add_theme_stylebox_override("pressed", frame(look.ACCENT.darkened(0.1), look.ACCENT))
 	made.add_theme_font_override("font", look.font(640))
+	made.add_theme_stylebox_override("focus", _ring(look.INK))
+
+
+# Around the button that the keys are on. It is drawn on top, so it's only a frame.
+func _ring(colour: Color) -> StyleBoxFlat:
+	var made := frame(Color.TRANSPARENT, colour)
+	made.set_border_width_all(2)
+	made.set_expand_margin_all(2)
+	return made
 
 
 ## A button that stays down. Buttons of one `group` take turns.
@@ -120,7 +129,7 @@ func _dress(made: Button, text: String, tip: String) -> void:
 	made.add_theme_stylebox_override("hover", frame(Color(1, 1, 1, 0.13), Color(1, 1, 1, 0.2)))
 	made.add_theme_stylebox_override("pressed", frame(Color(1, 1, 1, 0.18), Color(1, 1, 1, 0.2)))
 	made.add_theme_stylebox_override("disabled", frame(Color(1, 1, 1, 0.02), Color(1, 1, 1, 0.05)))
-	made.add_theme_stylebox_override("focus", frame(Color.TRANSPARENT, look.ACCENT))
+	made.add_theme_stylebox_override("focus", _ring(look.ACCENT))
 
 
 func frame(fill: Color, edge: Color, left := 12.0, top := 5.0) -> StyleBoxFlat:

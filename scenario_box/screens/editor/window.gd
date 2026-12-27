@@ -114,6 +114,7 @@ var desk: RefCounted
 var hand: RefCounted
 var files: RefCounted
 var first_steps: RefCounted
+var by_keys: RefCounted            # what lies over the editor, without a mouse
 var quick: RefCounted
 var ready_made: RefCounted
 var same_for: RefCounted
@@ -860,6 +861,7 @@ func _make_right() -> Control:
 	_details.window = self
 	_details.mission_details = scripts.mission_details.new()
 	_details.mission_details.window = self
+	by_keys = scripts.by_keys.new()
 	first_steps = scripts.first_steps.new()
 	first_steps.window = self
 	first_steps.setup()
@@ -3330,7 +3332,7 @@ func _key(event: InputEventKey, writing: bool) -> bool:
 		if event.keycode in [KEY_ESCAPE, KEY_F1]:
 			handbook.close()
 			return true
-		return false
+		return by_keys.key(handbook.over(), event)
 	if event.keycode == KEY_F1 and _sheet == null:
 		_close_menu()
 		handbook.open()
@@ -3342,7 +3344,7 @@ func _key(event: InputEventKey, writing: bool) -> bool:
 		if event.keycode == KEY_ESCAPE:
 			_escape_over()
 			return true
-		return false
+		return by_keys.key(_sheet if _sheet != null else _picker if _picker != null else _empty, event)
 	if desk.edits == null:
 		return false
 	if blank.is_open():
@@ -4045,7 +4047,9 @@ func ask_people(title: String, text: String, answers: Array) -> void:
 	_drop_sheet()
 	_sheet = _over()
 	var all := _sheet_inside(title, text)
-	all.add_child(_answers(answers))
+	var row := _answers(answers)
+	all.add_child(row)
+	by_keys.ready(row.get_child(-1))
 
 
 func ask_for_text(title: String, usual: String, go: String, done: Callable) -> void:

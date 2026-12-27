@@ -15,7 +15,7 @@ Scenarios in the main menu, then Build your own, then New scenario. There are th
 
 If you don't know which one to take, do the first one once and use half-finished missions from then on. Changing something that works is quicker than starting from nothing, also for people who have built many.
 
-Ctrl+K opens one list with everything: tools, new things, pages and whatever is in your scenario. Type a few letters of what you want and press Enter.
+Ctrl+K opens one list with everything: tools, new things, pages and whatever is in your scenario. Type a few letters of what you want and press Enter. The first page, questions and this guide work without a mouse, too: Tab and the arrows lead on, Enter presses, Escape goes back.
 
 You can't break anything. Ctrl+Z takes back every change and shows you where it was, and work that you haven't saved is kept as a copy.
 

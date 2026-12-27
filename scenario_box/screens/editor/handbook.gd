@@ -37,6 +37,10 @@ func is_open() -> bool:
 	return _over != null
 
 
+func over() -> Control:
+	return _over
+
+
 ## `where`: a row on the left, or "start", "picker", "guided". Without one: what the maker is doing now.
 func open(where := "") -> void:
 	if chapters.is_empty():

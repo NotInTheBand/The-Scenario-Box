@@ -111,6 +111,7 @@ func _ready() -> void:
 	more.pressed.connect(func() -> void: add.emit())
 	var others: Button = look.button(look.say("page.together"))
 	others.pressed.connect(func() -> void: together.emit())
+	others.add_child(look.badge(look.say("page.experimental")))
 	var own: Button = look.button(look.say("page.build"))
 	own.pressed.connect(func() -> void: build.emit())
 	for b in [more, others, own]:

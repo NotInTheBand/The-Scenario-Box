@@ -410,7 +410,7 @@ func ask_goal(near := _middle(), about := "", after := "") -> void:
 			add.call("destroy", "group", id)
 			var way: Array = way_of(id) if about != "" else []
 			if not way.is_empty() and way[-1].get("place") is String and not goes_round(id):
-				var stop := {"who": desk.title_of(id), "place": mission.title("places." + way[-1].place)}
+				var stop := {"who": _their_own(id), "place": mission.title("places." + way[-1].place)}
 				all.append([{"do": "destroy", "group": mission.name_of(id), "text": say("goal.stop", stop), "never": {"enters": way[-1].place, "who": mission.name_of(id)}}, say("goal.this.stop", stop), "", desk.title_of(id)])
 	if about == "":
 		all.append([{"do": "destroy", "group": null}, say("goal.on_map.group"), "", say("goal.of.destroy"), "", say("goal.of.destroy")])
@@ -554,6 +554,16 @@ func _our_own(group: String) -> String:
 	if units.size() == 1:
 		return say("goal.own.one", mission.unit_words(units[0]))
 	return say("goal.own.vehicles" if units.all(mission.is_vehicle) else "goal.own.men")
+
+
+# "Stop the enemy truck", "Stop the enemy vehicles", for a group that the maker gave no name.
+func _their_own(group: String) -> String:
+	var units: Variant = mission.entry(group).get("units") if mission.entry(group) is Dictionary else null
+	if not mission.has_usual_name(group) or not units is Array or units.is_empty():
+		return mission.title(group)
+	if units.size() == 1:
+		return say("goal.their.one", mission.unit_words(units[0]))
+	return say("goal.their.vehicles" if units.all(mission.is_vehicle) else "goal.their.men")
 
 
 # Players never hear of "Enemy rifle squad 2". So a group that the maker gave no name is called by where it stands.

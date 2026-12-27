@@ -6308,6 +6308,32 @@ func _handbook() -> void:
 	await t.shot("89-first-page")
 
 
+## A lost battle says first what lost it, and who was gone by then.
+func _why_it_was_lost(log: Array, report: Dictionary) -> void:
+	var before: Dictionary = {"m": "played", "text": "", "ended": false, "won": false, "seconds": 12.0, "never_ran": report.never_ran, "waited": w.last_try._waited.duplicate(true), "goals": report.goals, "log": log}
+	var ours: String = mission.name_of(mission.ids("groups").filter(func(id: String) -> bool: return mission.leader(mission.entry(id)) == "player")[0])
+	var theirs: String = mission.name_of(mission.ids("groups").filter(func(id: String) -> bool: return mission.is_enemy(mission.side_of(id)))[0])
+	var place: String = mission.name_of(mission.ids("areas")[0])
+	mission.add("goals", {"do": "hold", "place": place, "for": "1:00", "text": "Hold it"}, "held")
+	mission.add("goals", {"do": "keep_alive", "group": ours, "text": "Live"}, "alive")
+	mission.add("goals", {"do": "story", "text": "Be quick"}, "quick")
+	var lost: Array = log.duplicate(true) + [{"t": 10.0, "event": "", "step": "goal", "text": "\"held\" is failed"},
+		{"t": 11.0, "event": "too_early", "step": "fail", "text": "fail quick", "did": true}, {"t": 11.0, "event": "", "step": "goal", "text": "\"quick\" is failed"},
+		{"t": 12.0, "event": "", "step": "goal", "text": "\"alive\" is failed"}, {"t": 12.0, "event": "", "step": "end", "text": "lost"}]
+	w.hear(before.merged({"ended": true, "log": lost, "goals": {"held": "failed", "alive": "failed", "quick": "failed"}, "fell": {ours: [0, 8]}, "there": {"held": [theirs]}}, true))
+	await t._wait(0.3)
+	await t.shot("49-why-it-was-lost")
+	var says: Array = w._details.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)
+	for text in [say("last.because.alone_who", {"at": "0:10", "where": mission.title("places." + place), "who": mission.title("groups." + theirs)}), say("last.because.trigger", {"at": "0:11", "what": "Too early"}),
+			say("last.because.dead", {"at": "0:12", "who": mission.title("groups." + ours)}), say("last.silent_lost")]:
+		ok("a lost battle says: " + text, text in says)
+	ok("and what it cost", says.any(func(l: String) -> bool: return l.begins_with(say("last.losses", {"fell": 8, "men": 8})) and l.contains(mission.title("groups." + ours))))
+	for id in ["goals.held", "goals.alive", "goals.quick"]:
+		mission.remove([id])
+	w.hear(before)
+	await t._wait(0.3)
+
+
 ## A long mission: choose several triggers, order and folders, and "The same for others".
 func _long_mission() -> void:
 	print("--- a long mission")
@@ -6409,6 +6435,7 @@ func _long_mission() -> void:
 	await t.shot("48-last-try")
 	var on_right: Array = w._details.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)
 	ok("on the right stands what never ran, and why: %s" % [w.last_try.why("much_later")], w.last_try.why("much_later").size() == 1 and say("last.silent") in on_right and on_right.any(func(l: String) -> bool: return l.contains("9:00") and l.contains("0:12") or l == w.last_try.why(report.never_ran[0])[0]))
+	await _why_it_was_lost(log, report)
 	desk.choose(["events.much_later"])
 	await t._wait(0.2)
 	ok("and beside the trigger itself", w._details.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text == say("last.never_here")))

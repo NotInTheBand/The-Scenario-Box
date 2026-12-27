@@ -341,7 +341,7 @@ func men_in(unit: Variant) -> int:
 
 
 func unit_name(unit: Variant) -> String:
-	return str(_unit(unit).get("says", readable(str(unit).get_slice(":", 0))))
+	return read(str(_unit(unit).get("says", readable(str(unit).get_slice(":", 0)))))
 
 
 # --- On the map ----------------------------------------------------------------------------------

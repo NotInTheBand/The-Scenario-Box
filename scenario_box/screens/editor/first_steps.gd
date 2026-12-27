@@ -55,7 +55,8 @@ func is_done(step: String) -> bool:
 			var map: Variant = desk.edits.scenario.get("map")
 			return map is Dictionary and str(map.get("code", "")) != ""
 		"ours":
-			return _groups().any(func(e: Dictionary) -> bool: return mission.leader(e) == "player")
+			# Triggers may keep somebody's groups until the battle has begun, and hand them over then.
+			return _groups().any(func(e: Dictionary) -> bool: return mission.leader(e) == "player" or e.get("seat") is String) or _uses(mission.all_of("events"), "owner")
 		"theirs":
 			return not _enemies().is_empty()
 		"goal":

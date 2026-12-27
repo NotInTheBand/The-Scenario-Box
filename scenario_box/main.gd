@@ -901,7 +901,7 @@ func _back_to_editor(text := "") -> void:
 	var how: Dictionary = battle.report
 	editor.come_back()
 	editor.hear({"m": "played", "text": text, "ended": how.get("ended", false), "won": how.get("result", "") == "won",
-		"seconds": how.get("seconds", 0.0), "never_ran": how.get("never_ran", []), "waited": how.get("waited", {}), "goals": how.get("goals", {}),
+		"seconds": how.get("seconds", 0.0), "never_ran": how.get("never_ran", []), "waited": how.get("waited", {}), "fell": how.get("fell", {}), "there": how.get("there", {}), "goals": how.get("goals", {}),
 		"ending": how.get("ending", ""), "remember": how.get("remember", {}), "people": how.get("people", {}), "log": how.get("log", [])})
 
 

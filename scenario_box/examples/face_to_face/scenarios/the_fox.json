@@ -344,7 +344,10 @@
     "eleven_east": { "kind": "battle", "heard_by": "east", "lines": [{ "who": "vixen", "say": "@fox.x.eleven_east", "by": "radio" }] },
     "seen_2": { "kind": "battle", "heard_by": "west", "lines": [{ "who": "huntsman", "say": "@fox.x.seen_2", "by": "radio" }] },
     "seen_3": { "kind": "battle", "heard_by": "west", "lines": [{ "who": "huntsman", "say": "@fox.x.seen_3", "by": "radio" }] },
-    "seen_4": { "kind": "battle", "heard_by": "west", "lines": [{ "who": "huntsman", "say": "@fox.x.seen_4", "by": "radio" }] }
+    "seen_4": { "kind": "battle", "heard_by": "west", "lines": [{ "who": "huntsman", "say": "@fox.x.seen_4", "by": "radio" }] },
+    "waits_north": { "kind": "battle", "heard_by": "east", "lines": [{ "who": "vixen", "say": "@fox.x.waits_north", "by": "radio" }] },
+    "waits_west": { "kind": "battle", "heard_by": "east", "lines": [{ "who": "vixen", "say": "@fox.x.waits_west", "by": "radio" }] },
+    "waits_east": { "kind": "battle", "heard_by": "east", "lines": [{ "who": "vixen", "say": "@fox.x.waits_east", "by": "radio" }] }
   },
   "events": {
     "opening": {
@@ -1027,6 +1030,27 @@
     "a_word_at_eleven": {
       "when": { "after": "11:20" },
       "do": [{ "talk": "eleven_west", "meanwhile": true }, { "talk": "eleven_east", "meanwhile": true }]
+    },
+    "hunters_wait_north": {
+      "note": "Lying at a road all night isn't free: the fox hears of it and goes elsewhere.",
+      "when": { "all": [{ "after": "1:00" }, { "enters": "north_exit", "who": "west", "at_least": 3 }] },
+      "stays_true": "0:40",
+      "repeat": { "rest": "1:30" },
+      "do": [{ "look": "north_exit", "text": "@fox.x.waiting", "to": "east" }, { "talk": "waits_north", "meanwhile": true }]
+    },
+    "hunters_wait_west": {
+      "note": "Lying at a road all night isn't free: the fox hears of it and goes elsewhere.",
+      "when": { "all": [{ "after": "1:00" }, { "enters": "west_exit", "who": "west", "at_least": 3 }] },
+      "stays_true": "0:40",
+      "repeat": { "rest": "1:30" },
+      "do": [{ "look": "west_exit", "text": "@fox.x.waiting", "to": "east" }, { "talk": "waits_west", "meanwhile": true }]
+    },
+    "hunters_wait_east": {
+      "note": "Lying at a road all night isn't free: the fox hears of it and goes elsewhere.",
+      "when": { "all": [{ "after": "1:00" }, { "enters": "east_exit", "who": "west", "at_least": 3 }] },
+      "stays_true": "0:40",
+      "repeat": { "rest": "1:30" },
+      "do": [{ "look": "east_exit", "text": "@fox.x.waiting", "to": "east" }, { "talk": "waits_east", "meanwhile": true }]
     }
   },
   "own_steps": {

@@ -4,6 +4,7 @@
   "title": "@stand.title",
   "about": "@stand.about",
   "minutes": 8,
+  "difficulty": { "says": { "easy": "@stand.easy", "hard": "@stand.hard" } },
   "tried_with": [],
   "needs": [],
   "note": "Shows attacks in waves from a side that changes from start to start, a minute to prepare with a question, artillery that the player calls for, and help that arrives. The land is drawn: a chapel that stands alone, with trenches to the north, east and south, and open ground around it. x grows to the east, z to the south.",

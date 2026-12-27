@@ -61,5 +61,7 @@
   "loading_half.1": "Half of it is on the road already. Twenty seconds, no more!",
   "patrol_close.1": "They're here. We're under the truck. Please be quick.",
   "stays.1": "I don't want to complain. But the last time I sat this long behind this truck, it died.",
-  "stays.2": "Roan, the ward keeps asking me when you're here. So I keep asking you."
+  "stays.2": "Roan, the ward keeps asking me when you're here. So I keep asking you.",
+  "cold.easy": "You also have a machine gun team.",
+  "cold.hard": "A race: the patrol is on its way to the truck from the start."
 }

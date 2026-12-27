@@ -5,6 +5,7 @@
   "title": "@cold.title",
   "about": "@cold.about",
   "minutes": 8,
+  "difficulty": { "says": { "easy": "@cold.easy", "hard": "@cold.hard" } },
   "map": {
     "code": "A3-0C5T-R1H1W2-F-KWLT1",
     "game": "0.1.261",

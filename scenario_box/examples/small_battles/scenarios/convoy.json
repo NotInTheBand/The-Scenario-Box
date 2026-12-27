@@ -4,6 +4,7 @@
   "title": "@convoy.title",
   "about": "@convoy.about",
   "minutes": 8,
+  "difficulty": { "says": { "easy": "@convoy.easy", "hard": "@convoy.hard" } },
   "tried_with": [],
   "needs": [],
   "note": "Shows men who ride and climb out, vehicles on a route, trucks that stop and go on when the player says so, an attack from one of two sides, and two ways to win. The road runs from west to east through a village, and the raiders come from the wood in the south or the trees in the north. x grows to the east, z to the south. On hard the road behind the village isn't free: the trucks wait until somebody has cleared it, or the player sends them through.",

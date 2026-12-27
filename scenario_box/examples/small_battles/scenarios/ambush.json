@@ -4,6 +4,7 @@
   "title": "@ambush.title",
   "about": "@ambush.about",
   "minutes": 5,
+  "difficulty": { "says": { "easy": "@ambush.easy", "hard": "@ambush.hard" } },
   "tried_with": [],
   "needs": [],
   "note": "Shows how a group changes hands: the ambushers lie in wait (`quiet`) until the trap closes or somebody finds them, or the player calls \"Now!\", then the player leads them. They aren't `frozen`, because frozen men are seen and shot like anybody else. The road runs from south to north through a village, and the ambushers lie among the trees on both sides of it, well behind the last houses. The trucks stop for two minutes at a hole in the road, or they would be gone before the player has given an order. The carrier only leaves once they are in the village, so it comes into the fight from behind, sooner or later from start to start. x grows to the east, z to the south. On hard the papers aren't a wish but the task.",

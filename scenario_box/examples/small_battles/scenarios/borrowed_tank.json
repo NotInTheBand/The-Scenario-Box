@@ -4,6 +4,7 @@
   "title": "@tank.title",
   "about": "@tank.about",
   "minutes": 10,
+  "difficulty": { "says": { "easy": "@tank.easy", "hard": "@tank.hard" } },
   "tried_with": [],
   "needs": [],
   "note": "Shows an attack with armour: a danger that is in one of two places, one load of shells for either, a way around mines, and a question whether the tank stays. The land is drawn: a stream with a bridge and a ford, a farm behind it, and a low ridge with stone walls. x grows to the east, z to the south.",

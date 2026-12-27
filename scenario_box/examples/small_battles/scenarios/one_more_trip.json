@@ -4,6 +4,7 @@
   "title": "@trip.title",
   "about": "@trip.about",
   "minutes": 11,
+  "difficulty": { "says": { "easy": "@trip.easy", "hard": "@trip.hard" } },
   "tried_with": [],
   "needs": [],
   "note": "Shows a defence that asks how long to stay: a truck that goes back and forth, five attacks in an order that changes, help that has to be ordered one thing at a time, and an ending that knows how many came out. The land is drawn. x grows to the east, z to the south. On hard somebody has to open the truck's own road again.",
@@ -431,6 +432,11 @@
         ]
       },
       "do": [{ "set": "ordered", "to": 3 }, { "talk": "order_mines", "meanwhile": true }]
+    },
+    "no_more_orders": {
+      "note": "A button is only there while it is of use",
+      "when": { "any": [{ "value": "leaving_now" }, { "value": "people", "at_least": 48 }] },
+      "do": [{ "event": "order_men", "on": false }, { "event": "order_rockets", "on": false }, { "event": "order_mines", "on": false }]
     },
     "leave_early": {
       "when": { "all": [{ "value": "go_now" }, { "not": { "value": "leaving_now" } }] },

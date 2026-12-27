@@ -4,6 +4,7 @@
   "title": "@dorn.title",
   "about": "@dorn.about",
   "minutes": 10,
+  "difficulty": { "says": { "easy": "@dorn.easy", "hard": "@dorn.hard" } },
   "tried_with": [],
   "needs": [],
   "note": "Shows a hunt: one man in one of three houses, a call that buys knowledge with time, guards who raise the alarm, a car that fetches him, and a prisoner. The land is drawn. x grows to the east, z to the south.",
@@ -335,6 +336,11 @@
           ]
         }
       ]
+    },
+    "no_more_listening": {
+      "note": "A button is only there while it is of use",
+      "when": { "any": [{ "value": "to_car", "at_most": 149, "at_least": 1 }, { "value": "found" }, { "value": "alarm" }] },
+      "do": [{ "event": "listen", "on": false }]
     },
     "empty_mill": {
       "when": {

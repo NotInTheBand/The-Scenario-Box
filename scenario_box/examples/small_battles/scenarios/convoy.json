@@ -4,6 +4,7 @@
   "title": "@convoy.title",
   "about": "@convoy.about",
   "minutes": 8,
+  "difficulty": { "says": { "easy": "@convoy.easy", "hard": "@convoy.hard" } },
   "tried_with": [],
   "needs": [],
   "note": "Shows men who ride and climb out, vehicles on a route, trucks that stop and go on when the player says so, an attack from one of two sides, and two ways to win. The road runs from west to east through a village, and the raiders come from the wood in the south or the trees in the north. x grows to the east, z to the south. On hard the road behind the village isn't free: the trucks wait until somebody has cleared it, or the player sends them through.",
@@ -216,7 +217,7 @@
         { "talk": "drive_on" },
         {
           "if": { "all": [{ "value": "difficulty", "equals": "hard" }, { "alive": "roadside" }] },
-          "then": [{ "start": "clear_road" }, { "look": "road_middle" }, { "talk": "road" }],
+          "then": [{ "start": "clear_road" }, { "look": "road_middle" }, { "talk": "road" }, { "event": "go_on", "on": true }],
           "else": [{ "set": "road_open", "to": true }]
         }
       ]
@@ -235,7 +236,7 @@
         { "wait": "0:15" },
         {
           "if": { "all": [{ "value": "difficulty", "equals": "hard" }, { "alive": "roadside" }] },
-          "then": [{ "start": "clear_road" }, { "look": "road_middle" }, { "talk": "road" }],
+          "then": [{ "start": "clear_road" }, { "look": "road_middle" }, { "talk": "road" }, { "event": "go_on", "on": true }],
           "else": [{ "set": "road_open", "to": true }]
         }
       ]
@@ -267,6 +268,8 @@
     "road_open": {
       "when": { "value": "road_open" },
       "do": [
+        { "event": "wait_here", "on": true },
+        { "event": "go_on", "on": true },
         { "order": "trucks", "do": "move", "along": "road_to_town" },
         { "set": "rolling", "to": true },
         { "wait": "0:01", "up_to": "0:30" },
@@ -279,6 +282,7 @@
     },
     "wait_here": {
       "note": "The trucks stop and go on whenever the player wants. Nobody waits longer than two minutes",
+      "off": true,
       "when": {
         "all": [
           { "called": "@convoy.call.wait" },
@@ -293,6 +297,7 @@
     },
     "go_on": {
       "note": "On hard it also sends them past whoever lies beside the road",
+      "off": true,
       "when": {
         "all": [
           { "called": "@convoy.call.go" },

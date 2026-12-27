@@ -107,6 +107,9 @@
       "lines": [{ "who": "base", "say": "Your help is on the road. Hold on a little longer.", "by": "radio" }]
     }
   },
+  "endings": {
+    "won": { "result": "won", "title": "Nobody got past", "text": "Six minutes, and help came up the road." }
+  },
   "events": {
     "opening": {
       "name": "Opening",

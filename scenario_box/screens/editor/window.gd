@@ -1049,7 +1049,7 @@ func open_other(scenario: String, then := Callable()) -> void:
 		go.call()
 		return
 	ask_people(_say("campaign.save_first", {"what": files.words(desk.edits.scenario.get("title", ""))}), _say("campaign.save_first_text"), [
-		[_say("campaign.save_and_open"), save.bind(go)], [_say("close"), Callable()]])
+		[_say("campaign.save_and_open"), save.bind(go)], [_say("pick.cancel"), Callable()]])
 
 
 ## Calls this as soon as the land of the open scenario is there.
@@ -1401,7 +1401,7 @@ func save(then := Callable()) -> void:
 		ask_people(_say("outside.title"), _say("outside.text_save"), [
 			[_say("outside.take"), _read_outside.bind(true)],
 			[_say("outside.over"), _save_now.bind(then)],
-			[_say("close"), Callable()]])
+			[_say("pick.cancel"), Callable()]])
 		return
 	_save_now(then)
 
@@ -2721,7 +2721,7 @@ func remove_chosen() -> void:
 		if not users.is_empty():
 			var text := _say("used.remove_text", {"by": _some_names(users.keys())})
 			var plan: Dictionary = scripts.with_it.new().plan(desk.edits.scenario, gone, desk.edits.mentions, desk.map_data)
-			var answers := [[_say("used.remove_only"), desk.remove], [_say("close"), Callable()]]
+			var answers := [[_say("used.remove_only"), desk.remove], [_say("pick.cancel"), Callable()]]
 			if plan.steps > 0 or not plan.gone.is_empty():
 				var goes := []
 				if plan.steps > 0:
@@ -4190,13 +4190,14 @@ func _over() -> Control:
 
 
 ## A question with at most three answers. `answers`: [[text, what to do], ...], the usual one first.
-func ask_people(title: String, text: String, answers: Array) -> void:
+## `for_good`: nothing brings back what it takes away. Then no answer stands out, and Enter takes the last one, which does nothing.
+func ask_people(title: String, text: String, answers: Array, for_good := false) -> void:
 	_drop_sheet()
 	_sheet = _over()
 	var all := _sheet_inside(title, text)
-	var row := _answers(answers)
+	var row := _answers(answers, for_good)
 	all.add_child(row)
-	by_keys.ready(row.get_child(-1))
+	by_keys.ready(row.get_child(0 if for_good else -1))
 
 
 func ask_for_text(title: String, usual: String, go: String, done: Callable) -> void:
@@ -4217,7 +4218,7 @@ func ask_for_text(title: String, usual: String, go: String, done: Callable) -> v
 	field.text_submitted.connect(func(_t: String) -> void: take.call())
 	var row: HBoxContainer = look.row(8)
 	row.alignment = BoxContainer.ALIGNMENT_END
-	row.add_child(parts.button(_say("close"), _drop_sheet))
+	row.add_child(parts.button(_say("pick.cancel"), _drop_sheet))
 	row.add_child(parts.main_button(go, take))
 	all.add_child(row)
 	field.grab_focus()
@@ -4240,7 +4241,7 @@ func _sheet_inside(title: String, text: String) -> VBoxContainer:
 	return all
 
 
-func _answers(answers: Array) -> Control:
+func _answers(answers: Array, for_good := false) -> Control:
 	var row: HBoxContainer = look.row(8)
 	row.alignment = BoxContainer.ALIGNMENT_END
 	for i in range(answers.size() - 1, -1, -1):
@@ -4248,7 +4249,7 @@ func _answers(answers: Array) -> Control:
 			_drop_sheet()
 			if answers[i][1].is_valid():
 				answers[i][1].call()
-		row.add_child(parts.main_button(answers[i][0], press) if i == 0 else parts.button(answers[i][0], press))
+		row.add_child(parts.main_button(answers[i][0], press) if i == 0 and not for_good else parts.button(answers[i][0], press))
 	return row
 
 
@@ -4499,7 +4500,7 @@ func _ask_remove_own(one: Dictionary) -> void:
 		return
 	var with: Array = files.own().filter(func(other: Dictionary) -> bool: return other.folder == one.folder)
 	ask_people(_say("start.remove_ask", {"what": one.title}) if with.size() == 1 else _say("start.remove_ask_all", {"what": ", ".join(with.map(func(o: Dictionary) -> String: return o.title))}), _say("start.remove_text"),
-		[[_say("start.remove"), _remove_own.bind(one)], [_say("close"), Callable()]])
+		[[_say("start.remove"), _remove_own.bind(one)], [_say("pick.cancel"), Callable()]])
 
 
 func _remove_own(one: Dictionary) -> void:

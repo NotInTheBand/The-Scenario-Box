@@ -1298,4 +1298,4 @@ func _drop_test() -> void:
 		plan.erase("expect")
 		window.tests_changed()
 		_drawn = []
-		_fill()], [look.say("map.close"), Callable()]])
+		_fill()], [look.say("map.pick.cancel"), Callable()]], true)

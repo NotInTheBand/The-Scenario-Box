@@ -4678,6 +4678,7 @@ func _sounds_and_faces() -> void:
 	media._ask_remove("media/small.png")
 	await t._wait(0.05)
 	var sure: Array = w._sheet.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.text == say("menu.remove"))
+	ok("Enter alone deletes no file for good", w._sheet.get_viewport().gui_get_focus_owner() is Button and w._sheet.get_viewport().gui_get_focus_owner().text == say("pick.cancel"))
 	await t.click(sure[0].get_global_rect().get_center())
 	ok("one that nobody uses can go", not FileAccess.file_exists(folder.path_join("media/small.png")) and w.files.media().size() == 4)
 	ok("nothing outside of the pack can", not w.files.remove_media("../../x.png") and not w.files._write_bytes(folder, "../x.png", PackedByteArray([1])) and not w.files._write_bytes(folder, "media/x.gd", PackedByteArray([1])))

@@ -173,7 +173,7 @@ func _show() -> void:
 	right.add_child(_sentence)
 	var foot: HBoxContainer = look.row(8)
 	foot.alignment = BoxContainer.ALIGNMENT_END
-	foot.add_child(parts.button(look.say("map.close"), window._drop_sheet))
+	foot.add_child(parts.button(look.say("map.pick.cancel"), window._drop_sheet))
 	_go = parts.main_button(say("go"), make)
 	foot.add_child(_go)
 	all.add_child(foot)

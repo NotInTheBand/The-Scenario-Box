@@ -97,6 +97,10 @@ const ALONE := 1.8               # metres between two who hide
 const AT_TRUNK := 1.0            # and from a tree
 const EDGE := 0.6                # from the side of a trench
 const CROWN := 2.0               # a smaller tree hides nobody
+const WIDE := 3.0                # and one like this is taken first
+const SLIP := 0.1                # metres a hidden man may slip from his spot before he is moved back
+const SLIP_BACK := 0.25          # so far at a time, or it would show
+const SPOT := &"scenario_spot"   # on a man: where he was when he became hidden
 const LOOK_AROUND := [6.0, 18.0] # so far beyond the place somebody may go for a hide. Farther only if there are too few
 const IN_IT := 0.7               # whoever is this close to a hide stays where he is
 const LOOK_NEEDS := {"core/game.gd": ["look_at_ground"]}
@@ -912,7 +916,7 @@ func leave_guns(men: Array) -> void:
 
 ## Where nobody sees a man who keeps still, around a place: in a trench, under a tree that has leaves or needles, or behind something. As [Vector2],
 ## with room between them and none where somebody else stands.
-func hides_near(at: Vector3, radius: float, but := []) -> Array:
+func hides_near(at: Vector3, radius: float, but := [], crown := CROWN) -> Array:
 	var out := []
 	if not _can(HIDE_NEEDS) or game().arena == null:
 		return out
@@ -933,7 +937,7 @@ func hides_near(at: Vector3, radius: float, but := []) -> Array:
 	var growth = game().arena.growth
 	if is_instance_valid(growth):
 		for tree in growth.trees_near(Vector3(at.x, 0.0, at.z), radius):
-			if tree.crown >= CROWN and script("ai/soldier_brain.gd").hides(tree.id):
+			if tree.crown >= crown and script("ai/soldier_brain.gd").hides(tree.id):
 				var trunk := flat(tree.p)
 				var spot := trunk + (middle_ - trunk).normalized() * AT_TRUNK
 				if _has_room(taken, spot):
@@ -974,9 +978,9 @@ func share_hides(men: Array, at: Vector3, radius: float, others := false) -> Dic
 	var out := {}
 	var free := []
 	for more in LOOK_AROUND:
-		free = hides_near(at, radius + more, men)
-		if free.size() >= men.size():
-			break
+		for crown in [WIDE, CROWN]:
+			if free.size() < men.size():
+				free = hides_near(at, radius + more, men, crown)
 	# More than enough to choose from: those nearest to them.
 	var about := flat(average(men)) if not men.is_empty() else flat(at)
 	if free.size() > men.size() * 3 + 10:
@@ -1005,6 +1009,26 @@ func put_in_hides(units: Array, at: Vector3, radius: float) -> void:
 	var spots := share_hides(on_foot(units), at, radius)
 	for m in spots:
 		stand(m, Vector3(spots[m].x, 0.0, spots[m].y), -rad_to_deg(m.global_rotation.y))
+
+
+## Men who hold still slip a little all the same, and one of them slipped out from under his tree that way (seen in the real
+## game, December 2026: 1.3 m in half a minute). So whoever is hidden is kept where he was when he became so. He doesn't walk
+## there, because whoever walks is seen. Ask about once a second.
+func keep_hidden(units: Array) -> void:
+	if not _can(AMBUSH_NEEDS):
+		return
+	for m in on_foot(able(units)):
+		if not m.concealed or m.has_method(&"is_moving") and m.is_moving():
+			m.remove_meta(SPOT)
+			continue
+		var here := flat(m.global_position)
+		var spot: Vector2 = m.get_meta(SPOT, Vector2.INF)
+		var off := here.distance_to(spot)
+		if off > 1.0:                                   # somebody else has put him elsewhere
+			m.set_meta(SPOT, here)
+		elif off > SLIP:
+			var to := here.move_toward(spot, SLIP_BACK)
+			m.global_position = Vector3(to.x, m.global_position.y, to.y)
 
 
 ## How many of these men lie in wait, and how many of those nobody sees: [all, hidden].

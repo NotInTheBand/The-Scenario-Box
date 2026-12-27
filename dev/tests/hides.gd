@@ -143,6 +143,27 @@ func _try() -> void:
 	_check("whoever is still seen looks for another spot than his own", f.flat(men[3].brain.to) == Vector2(-3, -1))
 
 	f = _begin()
+	men = _men(f, 3)
+	men[0].concealed = true
+	men[1].concealed = true
+	for i in 60:
+		f.keep_hidden(men)
+		men[1].moving = i > 30
+		for m in men:
+			m.position.x += 0.05
+	_check("a hidden man doesn't slip away: %.2f m" % men[0].position.x, men[0].position.x < 0.3)
+	_check("whoever walks or is seen isn't held", men[1].position.x > 2.0 and men[2].position.x > 4.9)
+	men[0].position = Vector3(9, 0, 9)
+	f.keep_hidden(men)
+	f.keep_hidden(men)
+	_check("nor is anybody pulled back who was put elsewhere", men[0].position == Vector3(9, 0, 9))
+	f = _begin()
+	f.fake.arena.growth.trees = [[&"pine", 2, 2, 2.1], [&"pine", 7, 0, 4.0]]
+	men = _men(f, 1)
+	f.lie_in_wait(men, true, Vector3.ZERO, 8.0)
+	_check("a wide tree goes before a nearer small one", f.flat(men[0].brain.to).distance_to(Vector2(7, 0)) < 1.1)
+
+	f = _begin()
 	men = _men(f, 8)
 	men[7].position = Vector3(46, 0, 0)
 	f.call_back(men, Vector3.ZERO, 20.0)

@@ -95,6 +95,7 @@ var _teams := {}                 # side -> team
 var _groups := {}                # name -> see _new_group
 var _orders := {}                # group -> order under way
 var _gunners := {}               # group -> {"at", "radius", "next"}: who holds a place and mans the guns there
+var _next_slip := 0.0            # when to look next whether somebody slips out of his hide
 var _last_steps := {}            # group -> {"at", "left", "since"}: there as far as the story is concerned, and still going to the exact point
 var _shells := []                # {id, until}
 var _booms := [0.0, 0]           # explosions: since when they are counted, and how many
@@ -562,6 +563,7 @@ func _forget_all() -> void:
 	_heard_last = -1
 	_begun = false
 	_paused = false
+	_next_slip = 0.0
 	_look = 0.0
 
 
@@ -2314,6 +2316,11 @@ func _stay(n: String, o: Dictionary) -> void:
 # Some may have found no hide, or left it for a spot that isn't one. While nobody is near they look for another, and the
 # maker reads in the notes how many everybody can see in the end.
 func _tend_hidden() -> void:
+	if _clock >= _next_slip or _clock < _next_slip - 2.0:      # the clock of a loaded battle is another one
+		_next_slip = _clock + 1.0
+		for n in _groups:
+			if _groups[n].quiet and _groups[n].owner == "story":
+				field.keep_hidden(_units(n))
 	for n in _groups:
 		var h: Dictionary = _groups[n].hiding
 		if h.is_empty() or _clock < h.next:

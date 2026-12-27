@@ -144,6 +144,8 @@
     { "say": "@dorn.brief.2", "who": "haven", "look": "kiln" },
     { "say": "@dorn.brief.3", "who": "haven", "look": "car_stop" },
     { "say": "@dorn.brief.4", "who": "okoro" },
+    { "say": "@dorn.brief.easy", "who": "haven", "if": { "value": "difficulty", "equals": "easy" } },
+    { "say": "@dorn.brief.hard", "who": "haven", "if": { "value": "difficulty", "equals": "hard" } },
     { "draw": "circle", "at": "mill", "ink": "red", "text": "@dorn.mill" },
     { "draw": "circle", "at": "kiln", "ink": "red", "text": "@dorn.kiln" },
     { "draw": "circle", "at": "fold", "ink": "red", "text": "@dorn.fold" },
@@ -172,6 +174,14 @@
     "seen": {
       "kind": "battle",
       "lines": [{ "who": "lenz", "say": "@dorn.seen.1", "by": "shout" }, { "who": "okoro", "say": "@dorn.seen.2", "by": "shout" }]
+    },
+    "dog": {
+      "kind": "chatter",
+      "lines": [{ "who": "lenz", "say": "@dorn.dog.1", "by": "near" }, { "who": "okoro", "say": "@dorn.dog.2", "by": "near" }]
+    },
+    "birds": {
+      "kind": "chatter",
+      "lines": [{ "who": "lenz", "say": "@dorn.birds.1", "by": "near" }, { "who": "okoro", "say": "@dorn.birds.2", "by": "near" }]
     },
     "nudge": { "kind": "chatter", "lines": [{ "who": "okoro", "say": "@dorn.nudge.1", "by": "near" }] },
     "lights": { "kind": "battle", "lines": [{ "who": "lenz", "say": "@dorn.lights.1", "by": "radio" }] },
@@ -232,6 +242,7 @@
       "do": [
         { "card": "@dorn.title", "sub": "@dorn.time" },
         { "countdown": "to_car", "for": "8:00" },
+        { "if": { "value": "difficulty", "equals": "easy" }, "then": [{ "countdown": "to_car", "for": "10:00" }] },
         { "show": "to_car", "text": "@dorn.to_car", "like": "time" },
         { "mark": "@dorn.mill", "place": "mill", "ink": "red" },
         { "mark": "@dorn.kiln", "place": "kiln", "ink": "red" },
@@ -317,6 +328,23 @@
         "all": [{ "after": "1:50" }, { "not": { "value": "found" } }, { "not": { "value": "alarm" } }, { "not": { "value": "caught" } }]
       },
       "do": [{ "talk": "nudge" }]
+    },
+    "dog": {
+      "when": {
+        "all": [{ "after": "3:05" }, { "not": { "value": "found" } }, { "not": { "value": "alarm" } }, { "not": { "value": "caught" } }]
+      },
+      "do": [{ "talk": "dog" }]
+    },
+    "birds": {
+      "when": {
+        "all": [
+          { "value": "to_car", "at_most": 125, "at_least": 40 },
+          { "after": "5:00" },
+          { "not": { "value": "found" } },
+          { "not": { "value": "caught" } }
+        ]
+      },
+      "do": [{ "talk": "birds" }]
     },
     "seen": {
       "when": { "all": [{ "alive": "dorns" }, { "notices": "west", "what": "dorn", "how": "seen" }] },

@@ -89,7 +89,7 @@ func _ask() -> void:
 	all.add_child(_warn)
 	var row: HBoxContainer = window.look.row(8)
 	row.alignment = BoxContainer.ALIGNMENT_END
-	row.add_child(window.parts.button(window._say("close"), window._drop_sheet))
+	row.add_child(window.parts.button(window._say("pick.cancel"), window._drop_sheet))
 	row.add_child(window.parts.main_button(_say("make"), _take))
 	all.add_child(row)
 	_fields.author.grab_focus()

@@ -13,7 +13,7 @@ Main menu, **Scenarios**, **Build your own**.
 | They want | They do | They see |
 | --- | --- | --- |
 | Their first mission | Show me how | The guided first mission, see below |
-| Something new | New scenario, a name, and how to begin: empty, with every step shown, or from one of five half-finished missions | The map picker |
+| Something new | New scenario, a name, and how to begin: empty, with every step shown, or from one of seven half-finished missions | The map picker |
 | To make another like it, or clear up | The two small buttons beside one of "Yours" | A copy with a name of its own, written when it is saved. Or it leaves the list: its folder moves to `removed`, beside `mine`, and nothing is deleted. One press brings it back as long as the editor is open |
 | A whole campaign once more, their own or the example | "Copy all" beside its name, in either list | A copy with all missions, the ways between them, people, words, sounds and dry runs, written at once under "Yours". If one of its files can't be read, nothing is copied and they are told |
 | To go on | One of "Yours", the latest first | The editor. If there is newer work that was never saved, they are asked which one they want |
@@ -36,7 +36,7 @@ In a new mission without the guide on, a list on the right says **what comes nex
 1. Size, season, towns, cities and high ground, then **Roll a map** until one fits. A changed setting rolls by itself. Above the map stands what it is good for, such as holding a bridge or an ambush on a road, and a press shows where. The maps seen before stay below it, also after leaving the page. Or type the code of a map they know.
 2. **Use this map** opens the editor on the side **Map**.
 3. If they like: trenches, buildings, trees, walls, wrecks and craters, ready-made pieces such as a roadblock or a walled farm, whole streets or villages of houses with their roads, moving or taking away the houses the map has, bridges and causeways, yards around houses, or towns, roads, rivers, lakes, marshes, fords, woods, fields, high ground, hills and starting places of their own. The first change to a layer of the land makes that layer theirs.
-4. **Look in 3D** builds the map in the game in about half a minute. Everything can be built there as well: works, groups, areas, routes, triggers and the land. A house or a trench goes along while it is pulled. Hills rise, and roads, woods and fields change on the ground, while they are drawn. Other drawn land is see-through at first, and "Build it again" shows the new ground from the same spot. Esc leads back. **Tab** ("From above") shows the same battlefield as a map from straight above, with the whole flat map's hand on it, and Tab again leads back into 3D. On a wide screen **U** ("Side by side") shows flat map and 3D next to each other: work in either, and both show it at once.
+4. **Look in 3D** builds the map in the game in about half a minute. Everything can be built there as well: works, groups, areas, routes, triggers and the land. A house or a trench goes along while it is pulled. Hills rise, and roads, woods and fields change on the ground, while they are drawn. Other drawn land is see-through at first, and "Build the map again" shows the new ground from the same spot. Esc leads back. **Tab** ("From above") shows the same battlefield as a map from straight above, with the whole flat map's hand on it, and Tab again leads back into 3D. On a wide screen **U** ("Side by side") shows flat map and 3D next to each other: work in either, and both show it at once.
 
 Nobody has to change the map. While the mission can't be played yet, the counter at the top says "Map is fine" instead of "No problems", and the list of problems has a button to the mission, which says how many steps are missing. On the mission side the counter shows the same steps for as long as "What comes next" is there. They are no problems yet.
 
@@ -48,7 +48,7 @@ The switch **Mission** (Ctrl+2) opens with **Groups**.
    A click beside the map places nothing and says so. A group that ends up out there, for example after another map was chosen, is among the problems.
 2. On the right: more units, what they do (**Stay and defend**, **Go for the enemy**, **Wait for a trigger**, **Follow an order**), whether it comes later, its first order. Below that a sentence says what they will do with that: the game's AI goes for the nearest enemies, and with an order to go, attack or hold it only takes the place as its aim. If it is told to hold, the check says that they may leave again, with a button that lets triggers lead them.
    Told to **hold**, a group gets the area or town it stands in as its place. Other orders ask at once for what they need.
-   Under **Comes later** stands "Comes when": a list of goals, areas and groups, and one click makes the trigger that sends them. Once there is one, its words stand there and lead to it.
+   Under **Comes later** stands "Comes when": a list of goals, areas and groups, and one click makes the trigger that sends them. Once there is one, its words stand there and lead to it. An order in a trigger to a group that comes later and that nothing sends gets the sending in front of it.
    An enemy group is called "Enemy rifle squad" until the maker names it, and a goal to destroy it says where it stands: "Destroy the enemy at Weir".
 3. **Areas** and **Routes** are drawn the same way. Goals and orders need them.
 4. **New person** in a group gives a soldier a name, a skill and more. Somebody who only speaks needs no group. Under **People**, **Put them on the map…** gives one of those a place with a click: alone, on their feet, and led by triggers.
@@ -115,11 +115,11 @@ The other way is **Triggers**, New trigger. Each can be written as sentences, as
 
 Esc leads from an open trigger to the list of all, and from there back to the map.
 
-**Talks** are lines between people. Without anybody to speak, the talk itself offers to add somebody. **Switches and counters** let one trigger wait for another. Talks, switches and counters are renamed like everything else (F2), and what uses them follows.
+**Talks** are lines between people. "New talk" begins with its first line, which also names it, and Enter goes on. Without anybody in the mission, headquarters speaks. **Play** shows a talk as players see it, with its question, and says which triggers follow each answer. **Switches and counters** let one trigger wait for another. Talks, switches and counters are renamed like everything else (F2), and what uses them follows.
 
 A talk can end with a **question** to the players, with up to four answers. **Then…** beside an answer makes a trigger for what follows it. The word that remembers the answers comes along by itself, and the button leads to that trigger from then on. **Stages** divide a longer mission: they are on the right while no trigger is chosen, and each trigger can belong to one.
 
-**Before and after** has the **Briefing**, with what is said and what is drawn on the map, the **Endings**: words of one's own for won and lost, and others that a trigger leads to, and the **Difficulty**: what easy and hard change in percent, or that there is only normal. Each level can be played from there, and a group can be there on some levels only.
+**Before and after** has the **Briefing**, with what is said and what is drawn on the map ("See it as players do" shows the real screen, for the role you choose if there are several), the **Endings**: words of one's own for won and lost, and others that a trigger leads to, and the **Difficulty**: what easy and hard change in percent, or that there is only normal. Each level can be played from there, and a group can be there on some levels only.
 
 **Sounds and faces** has the music, the recordings and the pictures of a mission. Files come in with **Add files**, or by dropping `.ogg`, `.png` and `.jpg` files onto the window. The mission is saved first, because the files go into its folder. A recording finds its line by its name: `bridge_taken_2.ogg` is the second line of the talk "Bridge taken". **Copy the lines to record** puts every line that has no recording yet into the clipboard, with the name its file should get, for whoever speaks them. The loudspeaker beside a line in **Talks** and in the **Briefing**, or in the panel of an ending, chooses a recording by hand, and a person or a role gets a face in its panel. Music starts at a moment of the mission or from a trigger. A file that something uses can't be deleted, and a copy of a mission takes its files along.
 
@@ -133,7 +133,7 @@ A talk can end with a **question** to the players, with up to four answers. **Th
 
 ## 7. Check
 
-The list of problems at the lower right follows every change. A click leads to the place, or to the list where it can be mended. For the usual ones (nobody sends a group that comes later, a speaker who may be dead, a role without soldiers and so on) buttons below mend it, one step each (`mend.gd`). It uses the words of the window and says first what happens to the players (`advice.gd`). It also notices a question whose answers change nothing, and a time after which players lose without being told. A warning doesn't keep the mission from being played, a mistake does.
+The list of problems at the lower right follows every change. A click leads to the place, or to the list where it can be mended. For the usual ones (nobody sends a group that comes later, a speaker who may be dead, a role without soldiers and so on) buttons below mend it, one step each (`mend.gd`). It uses the words of the window and says first what happens to the players (`advice.gd`). It also notices a question whose answers change nothing, and a time after which players lose without being told. While a trigger is being written, its empty blanks aren't called problems: the top of the window says how many steps are left. Afterwards each unfinished step is one line, with a button to its first empty blank. In the dry run, groups that the game's AI leads go for the nearest enemies. A warning doesn't keep the mission from being played, a mistake does.
 
 **Dry run** (F6) plays the triggers on the map without a battle. Nobody fights: the maker says who falls, who is noticed and what a player answers, with the buttons under the map or a click on a group. What a player could call for at that moment has a button on the right. **Try another answer** below a question that was answered, also by "Play it through", goes back to it. The groups walk where they are ordered. On the right stands what happened, and for each trigger that hasn't run, what it still waits for. A click on the line of time goes back or ahead. **Save as a test** keeps what they let happen and what came of it. A saved test runs again after every change and turns up among the problems when something comes out differently.
 
@@ -141,7 +141,9 @@ The list of problems at the lower right follows every change. A click leads to t
 
 **Play from here**, beside it, begins the real battle at that moment, without the briefing. Groups stand where the dry run had them, with as many as it had left. Whoever fell is gone, counted values and goals stay, and orders under way go on. Afterwards the editor shows that moment of the dry run again. "Start again" in the battle goes back to the same moment. So the end of a long mission can be tried without playing its beginning. Tried outside the game only (December 2026).
 
-**Still open:** a dry run knows no ground, no fire and no time that a way really takes. It shows whether the story holds together, not whether the fight is fair.
+**Ways:** in a new dry run an order takes as long as its way, with the speeds of the ruler, and everybody goes around water and cliffs. If nothing leads across, the group stays, its trigger hears that it gave up, and "What this run shows" says so. Older saved tests keep their fixed time.
+
+**Still open:** a dry run knows no fire, no woods and no houses, and its speeds are guessed. It shows whether the story holds together, not whether the fight is fair.
 
 ## 8. Play and save
 

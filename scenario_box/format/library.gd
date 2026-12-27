@@ -471,6 +471,9 @@ func _tell_of_it(e: Dictionary, s: Dictionary, reader) -> void:
 		e["roles"] = roles
 	if e.get("players", []).is_empty() and not on.is_empty():
 		e["players"] = [on.size(), on.values().reduce(func(a, b): return a + b)]
+	if e.versus and _ai_leads(s, on.keys()):
+		e["ai_leads"] = true
+		e.players = [1] + e.players
 	var side := str(s.get("seats", {}).get(first_seat(s), {}).get("side", ""))
 	var goals: Array = s.get("goals", {}).values().filter(func(g): return is_open_goal(g, side) and g.has("text"))
 	e["aims"] = goals.map(func(g): return {"text": reader.words(g.text), "optional": g.get("optional", false) == true})
@@ -547,7 +550,11 @@ static func plan_of(id: String, s: Dictionary, seat: String, words := Callable()
 	var side := str(s.get("seats", {}).get(seat, {}).get("side", ""))
 	var goals := _goal_places(s, side)
 	var known := goals.duplicate()
-	for g in s.get("groups", {}).values():
+	var groups := {}
+	for n in s.get("groups", {}):
+		if _is_usual(s.groups[n], s):
+			groups[n] = s.groups[n]
+	for g in groups.values():
 		if str(g.get("side", "")) == side and not g.get("waits", false):
 			known.append(g.get("at"))
 	for b in s.briefing if s.get("briefing") is Array else []:
@@ -558,14 +565,13 @@ static func plan_of(id: String, s: Dictionary, seat: String, words := Callable()
 	# Where a goal is and what a line speaks of has the name that its maker gave it.
 	for n in goals + (s.briefing.map(func(b: Variant) -> Variant: return b.get("look") if b is Dictionary else null) if s.get("briefing") is Array else []) if words.is_valid() else []:
 		var place: Variant = s.get("places", {}).get(n) if n is String and not names.has(n) else null
-		var called: String = words.call(place.name) if place is Dictionary and place.get("name") is String else ""
-		if called != "" and called.length() <= 40 and not called.contains("\n") and not called.contains("{"):
-			names[n] = called
+		if place is Dictionary and place.get("name") is String:
+			_name_place(names, n, words.call(place.name))
 	var places := {}
 	for n in s.get("places", {}):
 		if n in known:
 			places[n] = s.places[n]
-	return {"id": id, "places": places, "groups": s.get("groups", {}), "side": side, "seat": seat, "goals": goals, "names": names, "map": s.get("map")}
+	return {"id": id, "places": places, "groups": groups, "side": side, "seat": seat, "goals": goals, "names": names, "map": s.get("map")}
 
 
 const AT_ONCE := ["0:00", "0:01", "0:02", "0:03", "0:04", "0:05"]
@@ -573,16 +579,46 @@ const AT_ONCE := ["0:00", "0:01", "0:02", "0:03", "0:04", "0:05"]
 # What this player reads on the map in the first seconds, whatever happens: {place: text}. Later words might give something away.
 static func _names_at_start(s: Dictionary, side: String, seat: String, words: Callable) -> Dictionary:
 	var out := {}
+	# What the briefing writes at a place. Words on the map come second and count, because they are what the player finds there.
+	for b in s.briefing if s.get("briefing") is Array else []:
+		if b is Dictionary and b.has("draw") and not b.has("if") and b.get("at") is String and str(b.get("to", side)) in ["everyone", side, seat]:
+			_name_place(out, b.at, words.call(b.get("text", "")))
 	for event in s.events.values() if s.get("events") is Dictionary else []:
 		if not event is Dictionary or event.has("if") or not event.get("when") is Dictionary or event.when.keys() != ["after"] or not str(event.when.after) in AT_ONCE:
 			continue
 		for step in event.do if event.get("do") is Array else []:
 			if not step is Dictionary or not step.has("mark") or not step.get("place") is String or not str(step.get("to", side)) in ["everyone", side, seat]:
 				continue
-			var text: String = words.call(step.mark)
-			if text != "" and not text.contains("{") and not text.contains("\n") and text.length() <= 40:
-				out[step.place] = text
+			_name_place(out, step.place, words.call(step.mark))
 	return out
+
+
+static func _name_place(names: Dictionary, place: String, text: String) -> void:
+	if text != "" and not text.contains("{") and not text.contains("\n") and text.length() <= 40:
+		names[place] = text
+
+
+# Whether a group stands there on normal difficulty and with the usual picks.
+static func _is_usual(g: Dictionary, s: Dictionary) -> bool:
+	if not g.get("with") is Dictionary:
+		return true
+	for n in g.with:
+		var value = s.values.get(n) if s.get("values") is Dictionary else null
+		var usual = str(s.get("level", "normal")) if n == "difficulty" else value.get("start") if value is Dictionary else null
+		if not usual in (g.with[n] if g.with[n] is Array else [g.with[n]]):
+			return false
+	return true
+
+
+# Whether the scenario itself has the AI lead every side of players that nobody plays: an event waits for "no players there".
+static func _ai_leads(s: Dictionary, sides: Array) -> bool:
+	var asked := {}
+	for event in s.events.values() if s.get("events") is Dictionary else []:
+		if event is Dictionary and event.get("when") is Dictionary:
+			for one in [event.when] + (event.when.all if event.when.get("all") is Array else []):
+				if one is Dictionary and one.get("players") is String and one.get("at_most") is float and one.at_most == 0.0:
+					asked[one.players] = true
+	return sides.all(func(side: String) -> bool: return asked.has(side))
 
 
 static func _goal_places(s: Dictionary, side: String) -> Array:

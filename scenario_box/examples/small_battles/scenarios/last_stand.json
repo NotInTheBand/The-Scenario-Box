@@ -117,6 +117,8 @@
     { "say": "@stand.brief.1", "who": "haven", "look": "chapel" },
     { "say": "@stand.brief.2", "who": "haven", "look": "south_track" },
     { "say": "@stand.brief.3", "who": "haven", "look": "west_road" },
+    { "say": "@stand.brief.easy", "who": "haven", "if": { "value": "difficulty", "equals": "easy" } },
+    { "say": "@stand.brief.hard", "who": "okoro", "if": { "value": "difficulty", "equals": "hard" } },
     { "draw": "circle", "at": "east_field", "ink": "red", "text": "@stand.brief.men" },
     { "draw": "circle", "at": "north_wood", "ink": "red", "text": "@stand.brief.men" },
     { "draw": "arrow", "from": "south_track", "to": "chapel", "ink": "red", "text": "@stand.brief.armour" },
@@ -256,6 +258,7 @@
         { "look": "south_track" },
         { "talk": "third" },
         { "countdown": "to_relief", "for": "2:20" },
+        { "if": { "value": "difficulty", "equals": "easy" }, "then": [{ "countdown": "to_relief", "for": "1:30" }] },
         { "show": "to_relief", "text": "@stand.to_relief", "like": "time" },
         { "wait": "1:15" },
         { "talk": "nearly" }

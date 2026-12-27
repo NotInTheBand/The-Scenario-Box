@@ -128,7 +128,7 @@ func ask(near: Rect2, kind: String, value: Variant, done: Callable, can_go := fa
 	_many = (value.duplicate() if value is Array else []) if kind in ["groups", "persons", "places"] else null
 	var single: String = {"groups": "group", "persons": "person", "places": "place"}.get(kind, kind)
 	_all = more.duplicate()
-	_all.append_array(mission.options(single))
+	_all.append_array(_those_first(mission.options(single), field) if single == "group" else mission.options(single))
 	# A town is a place for everybody but the file. Its area is made when it's needed.
 	if single == "place":
 		for id in window.desk.towns_without_area(window.view.to_map(window.view.size * 0.5)):
@@ -178,6 +178,14 @@ func ask(near: Rect2, kind: String, value: Variant, done: Callable, can_go := fa
 		_as_it_was = [_find.text, value]
 		_find.select_all()
 	_fill()
+
+
+# Whom a trigger can order or send comes first. A group that a player leads doesn't listen to triggers.
+func _those_first(some: Array, field: String) -> Array:
+	var fits := func(one: Array) -> bool:
+		var e: Variant = mission.entry("groups." + str(one[0]))
+		return not e is Dictionary or (mission.leader(e) != "player" if field == "order" else mission._yes(e.get("waits")) if field == "send" else true)
+	return some.filter(fits) + some.filter(func(one: Array) -> bool: return not fits.call(one)).map(func(one: Array) -> Array: return [one[0], one[1], say("blank.led_by_player") if field == "order" else say("blank.is_there")])
 
 
 ## A list of anything: `all` is [[value, text, small words, heading], ...].
@@ -520,7 +528,7 @@ func _begin_talk(text: String, then: Callable) -> void:
 		var who: Variant = speaker
 		if who == null:
 			who = mission.far_away(window.desk.side)
-		out[0] = mission.add("talks", {"kind": "story", "lines": [{"who": who, "say": text}]}, " ".join(text.split(" ", false).slice(0, 4))))
+		out[0] = mission.add("talks", {"kind": "story", "lines": [{"who": who, "say": text}]}, window.scripts.sheets.name_from(text)))
 	if out[0] == "":
 		window.toast(window.desk.edits.why)
 		return
@@ -547,6 +555,10 @@ func _likely_speaker() -> Variant:
 			var group: String = mission.group_with(one[0])
 			if group != "" and about.contains('"%s"' % mission.name_of(group)):
 				return one[0]
+	# Mostly it is one of the players' own.
+	for one in people:
+		if mission.entry("people." + one[0]) != null and mission.entry("people." + one[0]).get("side") in mission.led_by_players():
+			return one[0]
 	return people[0][0] if not people.is_empty() else null
 
 

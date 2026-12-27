@@ -317,7 +317,7 @@ func _when_saved(then: Callable) -> void:
 	if files.is_mine():
 		then.call()
 	else:
-		window.ask_people(say("media.save_first"), say("media.save_first_text"), [[say("media.save"), window.save.bind(then)], [say("close"), Callable()]])
+		window.ask_people(say("media.save_first"), say("media.save_first_text"), [[say("media.save"), window.save.bind(then)], [say("pick.cancel"), Callable()]])
 
 
 ## Takes files from the maker's PC into the pack. What is there under the same name is replaced only if they say so.
@@ -331,7 +331,7 @@ func add_files(some: Array, done := Callable()) -> void:
 		_add(some, false, done)
 		return
 	window.ask_people(say("media.there"), say("media.there_text", {"names": ", ".join(there.slice(0, 5).map(func(path: String) -> String: return files.media_name(path).get_file())) + (" …" if there.size() > 5 else "")}),
-		[[say("media.replace"), _add.bind(some, true, done)], [say("media.keep_both"), _add.bind(some, false, done)], [say("close"), Callable()]])
+		[[say("media.replace"), _add.bind(some, true, done)], [say("media.keep_both"), _add.bind(some, false, done)], [say("pick.cancel"), Callable()]])
 
 
 func _add(some: Array, replace: bool, done: Callable) -> void:
@@ -386,7 +386,7 @@ func _ask_remove(file: String) -> void:
 		if files.remove_media(file):
 			fill()
 		else:
-			sheet.desk.tell(say("saved.failed"))], [say("close"), Callable()]])
+			sheet.desk.tell(say("saved.failed"))], [say("pick.cancel"), Callable()]], true)
 
 
 # --- Choosing one --------------------------------------------------------------------------------

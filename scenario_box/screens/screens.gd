@@ -771,7 +771,7 @@ func _troops() -> String:
 		return _words(seat.troops)
 	var count := {}
 	for group in _table(data.get("groups")).values():
-		if not group is Dictionary or str(group.get("seat", "")) != str(_play.get("seat", "")) or group.get("waits", false) or group.has("with") or str(group.get("owner", "")) in ["ai", "story", "frozen"]:
+		if not group is Dictionary or str(group.get("seat", "")) != str(_play.get("seat", "")) or group.get("waits", false) or not _surely_there(group, str(data.get("level", "normal"))) or str(group.get("owner", "")) in ["ai", "story", "frozen"]:
 			continue
 		for unit in group.get("units", []) if group.get("units") is Array else []:
 			var kind := str(unit).get_slice(":", 0)
@@ -779,6 +779,14 @@ func _troops() -> String:
 			var name := _words(own.name) if own.has("name") else str(_table(_play.get("units")).get(kind, kind))
 			count[name] = count.get(name, 0) + 1
 	return ", ".join(count.keys().map(func(name: String) -> String: return name if count[name] == 1 else look.say("briefing.several", {name = name, count = count[name]})))
+
+
+# A group that depends on what somebody picks may be missing. One that depends on the difficulty is there or not.
+func _surely_there(group: Dictionary, level: String) -> bool:
+	var asked := _table(group.get("with"))
+	if not group.has("with"):
+		return true
+	return asked.size() == 1 and asked.has("difficulty") and (level in asked.difficulty if asked.difficulty is Array else str(asked.difficulty) == level)
 
 
 # The entry of a person. Of somebody whom the host added while the battle runs, the message itself says name and side.
@@ -831,7 +839,10 @@ func _goal_sign(message: Dictionary) -> void:
 		_signs.take(id)
 
 
-# Words that stay on the map. They are also said once, because the place may be anywhere.
+const NAMES_FIRST := 6.0       # until then words on the map are the names of places, and nothing new
+
+# Words that stay on the map. They are also said once, because the place may be anywhere. Not at the beginning: there the
+# title and the first goal need the room, and the sketch before the battle had these names already.
 func _mark(message: Dictionary) -> void:
 	var words := _words(message.get("text", ""), message.get("with"))
 	var ink: Color = {"red": look.THEIRS, "black": look.INK}.get(message.get("ink"), look.OURS)
@@ -842,6 +853,8 @@ func _mark(message: Dictionary) -> void:
 		if _signs.says(id) == words:
 			return
 		_signs.put(id, words, ink, at)
+		if message.has("t") and float(message.t) < NAMES_FIRST:
+			return
 	_talk.show_notice(words, ink)
 
 
@@ -940,6 +953,10 @@ func _end(message: Dictionary) -> void:
 		together = not _play.get("alone", true), testing = _play.get("testing", false),
 		helped = message.get("helped") == true,
 	}
+	var results := _table(message.get("results")) if against else {}
+	if message.get("played") is Array:
+		shown.played = message.played
+		shown.results = results
 	var losses := _table(message.get("losses"))
 	var side := _side()
 	if shown.why == "" and message.get("nobody_left", "") != "":
@@ -971,6 +988,11 @@ func _end(message: Dictionary) -> void:
 		shown.keep = message.get("keep", false) == true
 	if message.has("saved") and not won:
 		shown.saved = float(message.saved)
+	# "easy" comes before "normal", and that before "hard".
+	var levels: Array = _table(_table(_play.get("data")).get("levels")).keys()
+	var lower: int = levels.find(_play.get("level", "")) - 1
+	if not won and _play.get("alone", true) and lower >= 0 and levels[lower] in ["easy", "normal"]:
+		shown.easier = levels[lower]
 	_talk.clear()
 	_remove(_signs)
 	_signs = null
@@ -987,7 +1009,7 @@ func _end(message: Dictionary) -> void:
 		if what == "lobby":
 			what = "page"             # with others, main.gd opens the lobby in its place
 		var goes: bool = what in ["page", "menu", "next", "editor", "saved"]
-		said.emit({m = "leave", then = what} if goes else {m = what}))
+		said.emit({m = "leave", then = what} if goes else {m = "again", level = str(_ending.ending.easier)} if what == "easier" else {m = what}))
 	_ending.keep.connect(func() -> void: said.emit({m = "keep_work"}))
 	add_child(_ending)
 

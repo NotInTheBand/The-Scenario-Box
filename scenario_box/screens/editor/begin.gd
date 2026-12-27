@@ -73,7 +73,7 @@ func open(chosen := "") -> void:
 	field.text_submitted.connect(func(_t: String) -> void: take.call())
 	var foot: HBoxContainer = look.row(8)
 	foot.alignment = BoxContainer.ALIGNMENT_END
-	foot.add_child(parts.button(look.say("map.close"), window._drop_sheet))
+	foot.add_child(parts.button(look.say("map.pick.cancel"), window._drop_sheet))
 	foot.add_child(parts.main_button(look.say("map.new.go"), take))
 	all.add_child(foot)
 	field.grab_focus()

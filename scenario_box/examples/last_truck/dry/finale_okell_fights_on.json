@@ -14,8 +14,19 @@
     { "at": "9:00", "kill": "reserve_1" },
     { "at": "9:00", "kill": "reserve_2" },
     { "at": "9:10", "put": "column_two", "place": "line" },
-    { "at": "14:00", "kill": "last_wave" }
+    { "at": "14:00", "kill": "last_wave" },
+    { "at": "12:30", "put": "column_two", "place": "farm" }
   ],
-  "answers": { "who_both": 1 },
-  "expect": { "ending": "by_name", "ran": ["okell_comes"], "never": ["platoon_lost"] }
+  "answers": {
+    "who_both": 1
+  },
+  "expect": {
+    "ending": "by_name",
+    "ran": [
+      "okell_comes"
+    ],
+    "never": [
+      "platoon_lost"
+    ]
+  }
 }

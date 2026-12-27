@@ -166,7 +166,7 @@ func _fill_head() -> void:
 		var repeat: Variant = e.get("repeat")
 		# The usual ones stand in the panel beside it and aren't worth a word here.
 		if repeat is Dictionary:
-			_tag(say("trigger.up_to", {"count": repeat.most}) if repeat.has("most") else say("trigger.again"))
+			_tag(say("trigger.up_to", {"count": int(repeat.most) if repeat.most is float else repeat.most}) if repeat.has("most") else say("trigger.again"))
 		if mission._yes(e.get("off")):
 			_tag(say("trigger.off"))
 		elif e.get("stage") is String:
@@ -223,6 +223,8 @@ func flow(bits: Array, width: float, big := 15, ink := Color.TRANSPARENT) -> Con
 	for bit in bits:
 		if bit.has("text"):
 			var rest: PackedStringArray = look.plain(bit.text, 400).split(" ", false)
+			if at.x > 0 and not rest.is_empty() and rest[0].left(1) in [",", ".", ":", ";"]:
+				at.x -= space * 0.75          # a comma belongs to the word before it
 			while not rest.is_empty():
 				var text := ""
 				# Not even the first word fits behind what is there: then all of it begins the next line.
@@ -247,7 +249,8 @@ func flow(bits: Array, width: float, big := 15, ink := Color.TRANSPARENT) -> Con
 					at = Vector2(0, at.y + high + 4)
 		else:
 			var chip: Button = window.blank.chip(bit, func(c: Button) -> void: fill_blank(c, bit), big)
-			var wide: float = chip.get_theme_font("font").get_string_size(chip.text, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x + 20
+			# Asked for its smallest size, a button outside of the window keeps the answer. So whoever is too long is cut first.
+			var wide: float = look.font(560).get_string_size(chip.text, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x + 22
 			if wide > width:
 				# Before anybody asks for its least size, or it keeps the one for all of its text.
 				chip.clip_text = true
@@ -288,13 +291,29 @@ func fill_blank(chip: Control, bit: Dictionary, and_next := false) -> void:
 	var holder: Variant = mission.at_spot(mission.entry(trigger), mission.parent_of(spot))
 	var word: String = tell.word_of(holder, part)
 	var must: Array = tell.needed(word, part, holder if holder is Dictionary else {})
+	window.filling(trigger)
 	window.blank.ask(near, bit.kind, bit.value, func(value: Variant) -> void:
 		if bit.kind == "order" and value is String and holder is Dictionary:
 			mission.put_in(trigger, mission.parent_of(spot), window._details.mission_details.order_for(holder, value))
+		elif bit.field == "order" and _has_to_come_first(trigger, step, value):
+			# Nobody hears an order before they are on the field.
+			mission._as_one(window._say("do.change"), func() -> void:
+				mission.put_in(trigger, spot, value)
+				mission.insert(trigger, mission.parent_of(step), int(mission.last_of(step)), [{"send": value}]))
+			window.toast(window._say("then.sent_first", {"who": mission.title("groups." + str(value))}))
+			step = "%s.%d" % [mission.parent_of(step), int(mission.last_of(step)) + 1]
+			desk.spots = [step]
+			desk.chosen_changed.emit()
 		else:
 			mission.put_in(trigger, spot, value)
 		if and_next:
 			next_blank(step), not bit.field in must, window.blanks_for(bit.kind, bit.field, tell.about(word, part) if word != "" else {}), str(bit.field))
+
+
+# A group that comes later, and that no trigger sends in.
+func _has_to_come_first(trigger: String, step: String, group: Variant) -> bool:
+	var e: Variant = mission.entry("groups." + str(group))
+	return group is String and e is Dictionary and mission._yes(e.get("waits")) and mission.last_of(step).is_valid_int() and mission.part_of(trigger) == "events" and window.quick.senders_of("groups." + group).is_empty()
 
 
 # The lines were just built anew and have their places only a frame later.
@@ -376,7 +395,26 @@ func first_words(spot: String, most := 1) -> String:
 			out.append(look.plain(("%s: " % who if who != "" else "") + "“%s”" % mission.read(l.say), 200))
 	if talk.lines.size() > most and not out.is_empty():
 		out[-1] += "  " + say("lines.more", {"count": talk.lines.size() - most})
+	var ask: Variant = talk.get("then_ask")
+	if ask is Dictionary and str(ask.get("text", "")) != "":
+		var answers: Array = (ask.choices if ask.get("choices") is Array else []).filter(func(c: Variant) -> bool: return c is Dictionary and str(c.get("say", "")) != "")
+		out.append(look.plain(say("ask.asks", {"question": mission.read(ask.text), "answers": " / ".join(answers.map(func(c: Dictionary) -> String: return mission.read(c.say)))}), 200))
 	return "\n".join(out)
+
+
+## A trigger in two short texts, "when" and "then". Of a talk they have its first words, because its name says little.
+func in_short(trigger: String) -> Dictionary:
+	var bits: Dictionary = tell.event_bits(mission.entry(trigger))
+	for i in bits.then.size():
+		var bit: Dictionary = bits.then[i]
+		var talk: Variant = mission.entry("talks." + bit.value) if bit.get("kind") == "talk" and bit.get("value") is String else null
+		var line: Variant = talk.lines[0] if talk is Dictionary and talk.get("lines") is Array and not talk.lines.is_empty() else null
+		if line is Dictionary and line.get("say") is String and line.get("who") is String and mission.read(line.say) != "":
+			var more: bool = talk.lines.size() > 1 or talk.get("then_ask") is Dictionary
+			bits.then[i] = {"text": say("lines.says", {"who": mission.shown("person", line.who), "line": look.plain(mission.read(line.say), 70)}) + (" …" if more else "")}
+			if i > 0 and bits.then[i - 1].has("text") and not str(bits.then[i - 1].text).begins_with(","):
+				bits.then[i - 1] = {"text": ""}
+	return {"when": tell.plain({"bits": bits.when}), "then": tell.plain({"bits": bits.then})}
 
 
 func empty_bits(spot: String) -> Array:
@@ -455,6 +493,7 @@ func fresh(word: String, part: String) -> Dictionary:
 func add_step(list: String, at: int, near: Rect2) -> void:
 	var trigger := id
 	ask_word("steps", near, func(entry: Dictionary) -> void:
+		window.filling(trigger)
 		if mission.insert(trigger, list, at, [entry]):
 			_choose_step("%s.%d" % [list, at])
 			next_blank("%s.%d" % [list, at]))
@@ -463,6 +502,7 @@ func add_step(list: String, at: int, near: Rect2) -> void:
 func add_condition(near: Rect2) -> void:
 	var trigger := id
 	ask_word("conditions", near, func(entry: Dictionary) -> void:
+		window.filling(trigger)
 		var spot: String = mission.add_condition(trigger, entry)
 		_choose_step(spot)
 		next_blank(spot))

@@ -161,7 +161,8 @@ func about(id: String) -> String:
 		"values":
 			if e.get("start") is bool:
 				return say("mission.on" if e.start else "mission.off")
-			return look.plain(readable(str(e.get("start", ""))), 20)
+			# Numbers come out of a file as 180.0.
+			return String.num(e.start, 3).trim_suffix(".0") if e.get("start") is float else look.plain(readable(str(e.get("start", ""))), 20)
 		"seats":
 			return look.plain(read(e.kind), 24) if e.get("kind") is String else ""
 		"posts":
@@ -491,6 +492,10 @@ func shown(kind: String, value: Variant) -> String:
 		"hearer":
 			return say("talk.everyone") if name == "everyone" else title(("seats." if all_of("seats").has(name) else "sides.") + name)
 		"place", "path":
+			# An area that only goes along with somebody, and has the name it was made with, is where they are.
+			var e: Variant = all_of("places").get(name)
+			if e is Dictionary and e.get("around") is String and str(e.get("name", "")).begins_with(say("when.near_area", {"who": ""}).strip_edges()):
+				return say("where_is", {"who": shown("who", e.around)})
 			return title("places." + name)
 		"unit":
 			return unit_name(value)

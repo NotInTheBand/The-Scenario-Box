@@ -15,7 +15,7 @@ Scenarios in the main menu, then Build your own, then New scenario. There are th
 
 If you don't know which one to take, do the first one once and use half-finished missions from then on. Changing something that works is quicker than starting from nothing, also for people who have built many.
 
-Ctrl+K opens one list with everything: tools, new things, pages and whatever is in your scenario. Type a few letters of what you want and press Enter.
+Ctrl+K opens one list with everything: tools, new things, pages and whatever is in your scenario. Type a few letters of what you want and press Enter. The first page, questions and this guide work without a mouse, too: Tab and the arrows lead on, Enter presses, Esc goes back.
 
 You can't break anything. Ctrl+Z takes back every change and shows you where it was, and work that you haven't saved is kept as a copy.
 
@@ -40,7 +40,7 @@ New person makes somebody who can speak. To put them on the field alone, press P
 ## Choosing a map
 <!-- here: picker -->
 
-Choose size, season and how many towns there are, then press Roll a map until you like one. Realistic autumn, in newer versions of Defilade, comes with lakes and mountains. When you change a setting, a new map comes by itself. Above the map stands what it is good for, such as holding a bridge or an ambush on a road: press it to see where. The maps you have seen stay in the row at the bottom, so you can go back to one, also when you come back to this page later. If you know the code of a map from the game, type it on the left.
+Choose size, season and how many towns there are, then press Roll a map until you like one. Realistic autumn, in newer versions of Defilade, comes with lakes and mountains. When you change a setting, a new map comes by itself. Above the map stands what it is good for, such as holding a bridge or an ambush on a road: press it to see where. The same stands beside your map later, on the right while nothing is chosen, and it changes with what you build. The maps you have seen stay in the row at the bottom, so you can go back to one, also when you come back to this page later. If you know the code of a map from the game, type it on the left.
 
 What to look for:
 
@@ -65,19 +65,23 @@ The upper rows on the left are things you put on the land: trenches, wire, mines
 
 - Lines such as trenches are clicked point by point. Right click ends them.
 - A road: click where it goes, corner by corner. "Round the bends" on the right makes the corners soft afterwards.
-- A new town has a name, which you can change on the right. If no road leads there, "Lead a road here" draws one to the nearest road.
+- A new town has a name, which you can change on the right. If no road leads there, "Lead a road here" draws one to the nearest road. Your roads follow a town or a starting place that you move.
+- A road that ends in the open has "Join it to the next road" on the right. Each press leads one end on to the road that is nearest.
 - A new trench or gun faces the nearest enemy group, or their starting place. The arrow on it shows which way that is.
 - A ford is a shallow place in a river. Click on the water, and men and vehicles can go through there without a bridge.
 - Fields: pull from corner to corner, or click around the edge. Choose what grows there. The rows follow the longest side. Every field takes the trees and bushes off its ground, also across a wood.
 - A river can get wider or narrower on its way: choose it and set its width at its end. The arrows on it show which end that is.
 - Lakes and marshes are drawn with a brush: one click makes a round one, a pull a long one, and Shift and the wheel make it wider. Nobody crosses a lake. Men wade through a marsh, and vehicles stay out, so it shields a side against tanks. Roads run into them until you say otherwise: choose the lake and press "Lead the roads around it" on the right, or "Lead the roads over it on bridges".
 - Hills are drawn with a brush. One click makes a round hill, a pull makes a ridge, and Hollow takes away from hills, for a valley or a pass. Shift and the wheel make the brush wider, Ctrl and the wheel make it higher. On a hill you have chosen, pull the arrow in the middle for its height and those at the sides for its width. Men and vehicles can go up anywhere, and nobody sees through a hill. Beside houses, water, bridges and trenches the ground stays flat by itself. A road leads over a hill, and cuts into it where it is steep. **Roll hills** above the map lays hills all over it at once, few or many, wherever houses and water leave room. Press it again until you like them. What you changed yourself stays.
-- A plateau is something else: high ground with cliffs, which is climbed only by its ramps.
-- **Ready-made** beside the tools lists places by what they are for: a strongpoint or a roadblock to hold, a gully or an orchard to get close, a farm yard to look lived in. Choose one and click where it goes.
+- A wood: pull straight across the land and it lies there, or draw its edge with the button held. A plateau is made the same way.
+- A plateau is something else: high ground with cliffs, which is climbed only by its ramps. A new one has a ramp in its longest side.
+- **Ready-made** beside the tools lists places by what they are for: a strongpoint or a roadblock to hold, a gully or an orchard to get close, a farm yard to look lived in. Choose one and click where it goes. What has a front turns to the enemy while you carry it, and the arrow shows where it looks. A roadblock and a shot-up column lie along the road. R turns them as you like.
 - A trench over a road stops vehicles. "Leave a gap for the road", under the problem at the lower right, parts it there.
+- Many other problems have such a button, too: "Move it to free ground" for a house that stands on a road or in another one, "Lead it past the edge" for a river that begins in the open, "Add a ramp" for a plateau nobody gets up. Undo takes each back.
 - R turns what is chosen, M mirrors it, X makes it face the other way.
 - **I** takes up another one like what is under the mouse, or like what is chosen: the same kind, size and side. Click where it goes. A right click has "Another like this", too.
 - The arrow keys move what is chosen by one metre, with Shift by ten. In 3D, hold Ctrl as well, because the arrows alone move the camera there.
+- A click on a wood, a road or a river chooses it, whatever row is in hand. While something is chosen, a click beside it only lets go of that, and the next one chooses.
 - Things often lie on top of each other. A right click names everything at that spot under "Also here", and Alt + click goes on to the next one below.
 - Close up, a small map of everything comes into the corner. Click or pull on it to go somewhere else.
 - Hold O to see the land as it was before your changes.
@@ -94,7 +98,7 @@ The upper rows on the left are things you put on the land: trenches, wire, mines
 - To change all things of one kind, choose one and press Ctrl+Shift+A, or right click it: every tree or every wreck is chosen then, and the panel on the right changes all of them at once. Ctrl+L puts what is chosen on a straight line with even gaps.
 - Under Pieces, below the list on the left, lie ready-made ones: a roadblock, a walled farm, an orchard, but also land: a ridge with a pass, a valley, a pond with a marsh, farmland and more. Click one, turn it with R, and click where it goes. What you place often you can save there, too.
 - A click on a heading on the left, such as The land, folds its rows away, so that the list below has more room. Ctrl+K finds every tool, unit and piece by name, wherever you are.
-- Look in 3D shows the map in the game, without a battle. You can go on building there. The land can be drawn there too, right on the ground. Hills, fields, roads and trees change at once. Inside a town a road goes over into the town's own streets, so its line is faint there. While the row Hills is chosen, height lines lie on the slopes, one for every 2 metres. Other land lies there see-through at first, and red where something is to go. Build it again makes it real, with paths, bridges and fences.
+- Look in 3D shows the map in the game, without a battle. You can go on building there. The land can be drawn there too, right on the ground. Hills, fields, roads and trees change at once. Inside a town a road goes over into the town's own streets, so its line is faint there. While the row Hills is chosen, height lines lie on the slopes, one for every 2 metres. Other land lies there see-through at first, and red where something is to go. Build the map again makes it real, with paths, bridges and fences.
 - Tab in the 3D view, or From above, turns it into a map: the same battlefield from straight above, where everything is placed and moved as on the flat map. While you work on hills there, height lines show how high they are. Tab again leads back to 3D at the same spot.
 - On a wide screen, U, or Side by side, shows the flat map and the 3D view next to each other. Work in either, and both show it at once. The blue wedge on the map is what you see in 3D. Right click the map and choose "Look here in 3D" to go somewhere. No room? H hides the lists and tools.
 - In 3D, B puts you on the ground with the eyes of a soldier, at what is chosen or under the mouse. Walk around, kneel with Q, and see what a wall or a trench really hides. B again leads back up.
@@ -131,7 +135,7 @@ For guards who walk round and round, hold Shift and click their first place once
 
 ### Coming later
 
-Set At the start to Comes later, and the group isn't there until a trigger sends it. Comes when, right below, asks what brings them, such as "Take Weir: is done", and makes that trigger. Place it at least 250 metres away and out of sight, or the player sees men appear from nowhere.
+Set At the start to Comes later, and the group isn't there until a trigger sends it. Comes when, right below, asks what brings them, such as "Take Weir: is done", and makes that trigger. Give such a group an order in a trigger, and if nothing sends it yet, a step in front of the order does. Place it at least 250 metres away and out of sight, or the player sees men appear from nowhere.
 
 ### Riding, and one name for several groups
 
@@ -147,6 +151,8 @@ An area is a circle with a name. Goals, orders and triggers use areas to say whe
 - Give areas names that you would say aloud: "Mill", "Behind the mill". You choose them from lists later, and "Area 7" tells you nothing.
 
 A route is a line of clicks. Vehicles go straight across country unless their order names a way. Choose a truck and click with the right mouse button where it should go: "Drive here by road" draws a route along the roads, over bridges and fords. For trucks and carriers, Shift and a right click does that by itself. If an order leads to a place already, press "Take the road there" below it. Vehicles drive from point to point and cut corners, so give a route along a road a point in every bend.
+
+For men on foot there is "Go here under cover" in the same menu. It draws a route behind woods, houses and hills, so that whoever stands there sees them as late as possible, and says for how many metres they are in sight. An enemy who comes that way surprises the player more than one who walks over the field. If nothing hides them, it says so: a wood or a wall in between changes that.
 
 An area can also go along with a group instead of staying where it is. Then "somebody comes near the convoy" works wherever the convoy is.
 
@@ -225,6 +231,8 @@ When there are many, choose several with Ctrl or Shift and give them one folder.
 
 A talk is a few lines between people. By itself it does nothing. A trigger starts it with the step "somebody speaks". Type what is said right there and press Enter, and the talk is made. Its other lines, a question and the answers can be written on the right while that step is chosen.
 
+The row Talks has all of them on one page. New talk begins with its first line, and Enter begins the next. Alt+↑ or ↓ moves a line, and Backspace removes an empty one. Play shows a talk the way players see it, with its recordings and its question.
+
 - Two lines are better than five. People are fighting while they read.
 - Say what the player can't see: "More of them behind the village!"
 - Story talks are always heard. Battle talks are dropped when they would come too late. Chatter only fills silence.
@@ -277,7 +285,9 @@ The briefing is what players read before the battle. Their goals and what they l
 - A line can speak of a place. It gets a number, and the same number stands on the map.
 - Draw an arrow, a circle or a cross on that map, with a word beside it if you like.
 
-The map shows the start of the player, the goals and the places that you name here. So don't name the place of an ambush.
+The map shows the start of the player, the goals and the places that you name here. So don't name the place of an ambush. A goal's place stands there with the name you gave it.
+
+"See it as players do", at the top, shows all of it on the whole screen, as it comes before the battle.
 
 ## How it ends
 <!-- here: endings -->
@@ -334,7 +344,7 @@ Then let somebody else play it and watch without explaining anything. Nothing te
 
 ### Without the battle
 
-Dry run, or F6, plays only the triggers, on the map and within seconds. Next thing goes on until something happens. Click a group to let it notice somebody, lose men or arrive somewhere. What a player can call for has a button on the right while it can be pressed. The right side tells what each trigger did, and what the others still wait for.
+Dry run, or F6, plays only the triggers, on the map and within seconds. An order takes as long as its way, and everybody goes around water and cliffs. If no road, bridge or ford leads across, the group stays where it is and the dry run tells you. Groups that the game's AI leads go for the nearest enemies. From a list or a trigger it opens where the mission takes place, and F shows the whole map. Next thing goes on until something happens. Click a group to let it notice somebody, lose men or arrive somewhere. What a player can call for has a button on the right while it can be pressed. The right side tells what each trigger did, and what the others still wait for.
 
 Play it through does the players' part for you. It goes from goal to goal the straight way and tells whether the mission can come to a good end, and which triggers never ran. How the fight goes it can't know, so it only counts who meets whom. It also says when players hear and see nothing for minutes, and what happens to somebody who just stands there. Try it after every larger change. To go another way, pull a group on the map to where the player would take it.
 

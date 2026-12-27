@@ -193,9 +193,10 @@ func _line(spot: String, bits: Array, deep: int, before: String, can_choose: boo
 		said.tooltip_text = sheet.first_words(spot, 12)
 		said.mouse_filter = Control.MOUSE_FILTER_PASS
 		said.position = Vector2(at + 4, high - 5)
-		said.size = Vector2(minf(wide, 720), 20)
+		var tall := 20 * (1 + talk.count("\n"))
+		said.size = Vector2(minf(wide, 720), tall)
 		row.add_child(said)
-		high += 20
+		high += tall
 	if can_choose:
 		for f in sheet.problems_at(spot).slice(0, 2):
 			var why: Label = sheet.look.paragraph(f.text, 2, 13, sheet.look.THEIRS if f.level == "error" else sheet.look.WARN)

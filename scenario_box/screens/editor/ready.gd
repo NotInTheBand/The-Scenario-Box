@@ -101,6 +101,13 @@ func _begin(name: String) -> void:
 				var led: Array = mission.led_by_players()
 				usual = led[0] if not led.is_empty() else null
 		values[blank] = usual
+	# An enemy who gets there, or players who are gone, is what loses a mission.
+	if name in ["exit", "all_gone"] and not groups.is_empty():
+		var led: Array = mission.led_by_players()
+		var ours: bool = mission.side_of("groups." + groups[0]) in led
+		if name == "exit":
+			values["who"] = groups[0]
+		values["ending"] = "won" if ours == (name == "exit") else "lost"
 	_after = ""
 	if name == "waves":
 		_wins = mission.ids("goals").is_empty()
@@ -181,7 +188,7 @@ func _show() -> void:
 	right.add_child(_sentence)
 	var foot: HBoxContainer = look.row(8)
 	foot.alignment = BoxContainer.ALIGNMENT_END
-	foot.add_child(parts.button(look.say("map.close"), window._drop_sheet))
+	foot.add_child(parts.button(look.say("map.pick.cancel"), window._drop_sheet))
 	_go = parts.main_button(say("go"), make)
 	foot.add_child(_go)
 	all.add_child(foot)

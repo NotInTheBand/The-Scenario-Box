@@ -119,7 +119,15 @@ func picture(called: String) -> Texture2D:
 	return made
 
 
-## The same, ready to be put on a screen, whole and as large as fits into `size`. Null if there is none.
+## The picture of somebody in a scenario, from its own pack, or null. Without our drawn pictures, the people of the missions that come
+## with the mod are drawn by `portrait.gd` again. A picture that a maker chose always stays. `media` is format/media.gd.
+func face(media: RefCounted, reader: RefCounted, file: Variant) -> Texture2D:
+	if not art and art_home != "" and reader != null and reader.folder.begins_with(art_home.get_base_dir().path_join("examples") + "/"):
+		return null
+	return media.picture(reader, file)
+
+
+## The same as `picture`, ready to be put on a screen, whole and as large as fits into `size`. Null if there is none.
 func picture_box(called: String, size: Vector2) -> TextureRect:
 	var texture := picture(called)
 	if texture == null:

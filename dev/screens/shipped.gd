@@ -84,7 +84,9 @@ func _mission(e: Dictionary) -> void:
 		units[n] = _lib.words_list.units[n].get("says", n)
 	var run := _played(data, reader)
 	var alone: bool = e.get("seats", 1) < 2
+	var media: RefCounted = _script("format/media.gd").new()
 	screens.begin_scenario({pack = e.pack, scenario = e.scenario, data = data, people = data.get("people", {}), seat = seat, alone = alone, host = true,
+		picture = func(file: Variant) -> Variant: return media.picture(reader, file) if screens.look.art_home != "" else null,
 		words = reader.words, units = units, plan = _lib.plan_of(e.scenario, data, seat, reader.words)})
 	if data.has("briefing"):
 		screens._play.alone = true               # with others it is read from the lobby, and looks the same

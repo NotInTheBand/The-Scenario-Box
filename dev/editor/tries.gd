@@ -5231,6 +5231,20 @@ func _sounds_and_faces() -> void:
 	await _take("riker.png")
 	ok("a person gets a face", mission.entry("people.riker").get("picture") == "media/riker.png")
 	await t.shot("65-a-face")
+	# The faces that come with the Box are copied into the pack.
+	if not w.files.faces().is_empty():
+		var ours: Dictionary = w.files.faces()[0]
+		media.choose_face(Rect2(900, 300, 100, 30), func(file: String) -> void: mission.change("people.riker", {"picture": file}))
+		await t._wait(0.1)
+		await t.shot("65-faces-to-choose")
+		await _take(say("face." + ours.name))
+		var there: String = mission.entry("people.riker").get("picture", "")
+		ok("a face of ours is copied into the pack", there == w.files.media_name(ours.file) and FileAccess.get_file_as_bytes(folder.path_join(there)) == FileAccess.get_file_as_bytes(t.box.path_join(ours.file)))
+		ok("every face has a name, can be read and stands under a heading", w.files.faces().all(func(f: Dictionary) -> bool:
+			return w.files.face_picture(f.file) != null and not say("face." + f.name).begins_with("map.") and not say("face.of." + f.of).begins_with("map.")))
+		ok("nothing else of the mod can be taken that way", w.files.add_face("../mod.json") == "" and w.files.add_face("main.gd") == "")
+		w.files.remove_media(there)
+		mission.change("people.riker", {"picture": "media/riker.png"})
 	await layer("talks")
 	await t._wait(0.1)
 	await t.shot("66-talk-with-recordings")

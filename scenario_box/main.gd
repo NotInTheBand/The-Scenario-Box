@@ -1362,7 +1362,7 @@ func _packs_with(id: String) -> Array:
 
 
 func _picture(file: String) -> Texture2D:
-	return media.picture(_reader, file)
+	return screens.look.face(media, _reader, file)
 
 
 # Where DefiladeSE's "Mods" button lies. It is above our windows, and the player can move it or switch it off.
@@ -1380,4 +1380,4 @@ func _mods_button() -> Rect2:
 
 # From the scenario of the lobby we are in.
 func _lobby_picture(file: String) -> Texture2D:
-	return media.picture(online.room.reader(), file)
+	return screens.look.face(media, online.room.reader(), file)

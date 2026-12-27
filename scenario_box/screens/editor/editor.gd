@@ -109,6 +109,7 @@ func open() -> void:
 	pieces.setup(reader, checker, writer)
 	var files = _scripts.files.new()
 	files.load_part = _load
+	files.home = home
 	files.words_list = _words_list
 	files.writer = writer
 	files.mine = folders.get("mine", files.mine)

@@ -492,6 +492,7 @@ func pause(open: bool) -> void:
 	_pause.told.may_save = may is Callable and may.is_valid() and may.call()
 	_pause.told.saved = float(_play.get("saved", -1.0))
 	_pause.save.connect(func() -> void: said.emit({m = "save"}))
+	_pause.told.briefing = _briefing_of_play(false).lines if _play.get("data") is Dictionary else []
 	_pause.told.new_map = _play.get("loaded", false)
 	_pause.again.connect(func() -> void: said.emit({m = "again"}))
 	_pause.fresh.connect(func() -> void: said.emit({m = "again", fresh = true}))
@@ -756,7 +757,8 @@ func _new_briefing(shown: Dictionary) -> CanvasLayer:
 	return made
 
 
-func _briefing_of_play() -> Dictionary:
+# `heard`: with its recordings, which take a while to read.
+func _briefing_of_play(heard := true) -> Dictionary:
 	var data := _table(_play.data)
 	var plan: Dictionary = _table(_play.get("plan")).duplicate()
 	var shown := {scenario = _words(data.get("title", "")), lines = [], goals = [], troops = _troops(), facts = "", plan = plan}
@@ -778,7 +780,7 @@ func _briefing_of_play() -> Dictionary:
 					plan.spots.append(entry.look)
 				spot = plan.spots.find(entry.look) + 1
 			shown.lines.append({name = _words(person.get("name", entry.get("who", ""))), text = _words(entry.say), colour = _colour(person.get("side", "")), spot = spot,
-				picture = _picture(person.get("picture")), soldier = person.get("soldier", false) == true, by = str(entry.get("by", "near")), voice = _sound(entry.get("voice"))})
+				picture = _picture(person.get("picture")), soldier = person.get("soldier", false) == true, by = str(entry.get("by", "near")), voice = _sound(entry.get("voice")) if heard else null})
 	for goal in _table(data.get("goals")).values():
 		# The others come up during the battle, and some are a surprise.
 		if goal is Dictionary and not goal.get("waits", false) and not goal.has("after") and str(goal.get("side", _side())) == _side():

@@ -240,7 +240,7 @@ func _saved_on_the_page() -> void:
 	await _key(KEY_ENTER)
 	_check("a save that doesn't fit any more isn't offered", said == [{m = "start", pack = "box_examples", scenario = "stand"}])
 	screens.close_page()
-	screens.tell("This saved battle belongs to \"Ambush\", but without its story: goals and talks don't go on. The scenario isn't there any more.")
+	screens.tell("This saved battle belongs to \"Ambush\", but its story can't go on. The scenario isn't there any more. You can fight on without goals and talks, or leave and start it anew under Scenarios.")
 	await _shot("5d-told")
 	for key in [KEY_TAB, KEY_ENTER]:
 		await _key(key)
@@ -631,12 +631,14 @@ func _pause(data: Dictionary) -> void:
 	_check("the question fits into the window", get_viewport().get_visible_rect().encloses(bar_.call()))
 	await _click(button_.call("pause.again_fresh"))
 	_check("or on a fresh map", said == [{m = "again", fresh = true}])
+	screens._play.data.briefing = [{who = "hale", say = "Take the bridge before the fog lifts, and hold it."}]
 	screens.pause(false)
 	screens.pause(true)
 	await _wait(0.1)
 	await _click(button_.call("pause.told"))
 	await _shot("11l-pause-told")
 	var seen: Array = screens._pause.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)
+	_check("the briefing can be read again above it", screens._pause.told.briefing.all(func(l: Dictionary) -> bool: return l.text in seen) and not screens._pause.told.briefing.is_empty())
 	_check("what was said can be read again, with the answer", "You have ten minutes to leave our bridge." in seen and "The mortars. We hold the bridge." in seen and "8:14" in seen[0] and "Keep Sgt. Orlov alive" in seen)
 	await _key(KEY_ESCAPE)
 	_check("Escape closes only the sheet", screens._pause != null and not screens._pause.is_sheet_open())

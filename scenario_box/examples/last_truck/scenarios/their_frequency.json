@@ -595,17 +595,25 @@
             {
               "if": { "value": "fuel_burned" },
               "then": [
-                { "talk": "guns_alone" },
-                { "wait": "0:10" },
-                { "fire": "fuel", "size": "small", "for": "0:12" },
-                { "wait": "0:15" },
-                { "fire": "command", "size": "small", "for": "0:12" }
+                {
+                  "if": { "alive": "gun_crews" },
+                  "then": [
+                    { "talk": "guns_alone" },
+                    { "wait": "0:10" },
+                    { "fire": "fuel", "size": "small", "for": "0:12" },
+                    { "wait": "0:15" },
+                    { "fire": "command", "size": "small", "for": "0:12" }
+                  ]
+                }
               ],
               "else": [
                 {
-                  "if": { "value": "truce" },
-                  "then": [{ "talk": "fuel_and_hauke" }],
-                  "else": [{ "talk": "fuel_alone" }, { "order": "fuel_guard", "do": "hold", "place": "fuel" }]
+                  "if": { "all": [{ "alive": "fuel_guard" }, { "value": "truce" }] },
+                  "then": [{ "talk": "fuel_and_hauke" }]
+                },
+                {
+                  "if": { "all": [{ "alive": "fuel_guard" }, { "not": { "value": "truce" } }] },
+                  "then": [{ "talk": "fuel_alone" }, { "order": "fuel_guard", "do": "hold", "place": "fuel" }]
                 }
               ]
             }

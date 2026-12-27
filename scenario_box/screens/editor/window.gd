@@ -2321,10 +2321,15 @@ func _flowing() -> HFlowContainer:
 
 
 func _let_flow(row: HFlowContainer, box: Control = _side_box) -> void:
-	var wide := 0.0
-	for child in row.get_children():
-		wide += child.get_combined_minimum_size().x + 14.0
-	row.custom_minimum_size.x = minf(wide, maxf(_middle.size.x - 60.0, 200.0))
+	var room: float = maxf(_middle.size.x - 60.0, 200.0)
+	# As wide as its longest line, or it would cover land with nothing in it.
+	var longest := 0.0
+	var line := 0.0
+	for child: Control in row.get_children():
+		var wide: float = child.get_combined_minimum_size().x
+		line = wide if line == 0.0 or line + 14.0 + wide > room else line + 14.0 + wide
+		longest = maxf(longest, line)
+	row.custom_minimum_size.x = minf(ceilf(longest) + 1.0, room)
 	box.reset_size()
 
 

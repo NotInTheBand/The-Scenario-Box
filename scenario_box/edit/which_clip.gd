@@ -1,0 +1,313 @@
+extends RefCounted
+## Clips that just came from the maker's PC, and the lines they are for, before anything is written. clips_in.gd shows it and hands on
+## what the maker changes. It knows neither window nor game.
+##
+## There are two cases. Either each clip is one line. Or a few long ones hold many lines, and are cut at their pauses.
+
+const BETWEEN := 2.0                # seconds of silence that are put between two long recordings, so that a cut comes there
+
+var lines_gd: GDScript              # edit/lines.gd
+var cut: GDScript                   # format/cut.gd
+
+var clips := []                     # [{"name", "data", "kind", "seconds", "voice", "loud"}], in the order in which they were made
+var lines := []                     # all lines that a clip may go to
+var by_voice := {}                  # voice of the clips ("" for unknown) -> the person who speaks with it, or "" for everybody
+var names := {}                     # person -> voice, from earlier times
+var asked_for := ""                 # whose text the maker copied last, so these are probably theirs
+var together := false               # long recordings with many lines each
+var with_done := false              # also lines that have a clip which fits
+var left_out := {}                  # name of a line -> true: it isn't in the recording
+var rows := []                      # [{"line", "clip", "from", "to"}]: `clip` is -1 for none, `from` and `to` count only for `together`
+
+var _starts := []                   # where each long recording begins, when all are laid one after the other
+var _pauses := []
+var _loud := PackedFloat32Array()
+
+
+func setup(lines_script: GDScript, cut_script: GDScript, all_lines: Array, said: Dictionary, names_: Dictionary) -> void:
+	lines_gd = lines_script
+	cut = cut_script
+	names = names_
+	lines = all_lines.map(func(l: Dictionary) -> Dictionary: return l.merged({"state": lines_gd.state(l, said)}, true))
+
+
+## `some`: as `clips`, in any order.
+func take(some: Array) -> void:
+	var by_name := {}
+	for c in some:
+		by_name[c.name] = c
+	clips = lines_gd.in_order(by_name.keys()).map(func(n: String) -> Dictionary: return by_name[n])
+	together = _looks_long()
+	by_voice = {}
+	for c in clips:
+		if not by_voice.has(c.voice):
+			by_voice[c.voice] = ""
+	var gone := []
+	for v in by_voice:
+		by_voice[v] = _who_speaks(v, gone)
+		gone.append(by_voice[v])
+	settle()
+
+
+# Longer than anybody needs for the longest line, or far fewer clips than their length has lines.
+func _looks_long() -> bool:
+	var open_ := open_lines("")
+	if open_.size() < 2 or clips.is_empty() or not clips.all(func(c: Dictionary) -> bool: return cut.can_cut("x." + c.kind)):
+		return false
+	var longest := 0.0
+	for l in open_:
+		longest = maxf(longest, lines_gd.seconds_for(l.text))
+	var over := clips.filter(func(c: Dictionary) -> bool: return c.seconds > longest * 1.7 + 1.5).size()
+	return over > 0 and over * 2 >= clips.size()
+
+
+## The lines of one person ("" for everybody) that wait for a clip.
+func open_lines(who: String) -> Array:
+	return lines.filter(func(l: Dictionary) -> bool: return (with_done or l.state != "there") and (who == "" or (l.who if l.who is String else "") == who))
+
+
+## Everybody who has a line, with those first that have the most.
+func speakers() -> Array:
+	var count := {}
+	for l in lines:
+		if l.who is String and l.who != "":
+			count[l.who] = count.get(l.who, 0) + 1
+	var out := count.keys()
+	out.sort_custom(func(a: String, b: String) -> bool: return count[a] > count[b])
+	return out
+
+
+# By the name of the voice, if it was heard before. Then whose text went out last. Otherwise whose lines fit best.
+func _who_speaks(voice: String, gone: Array) -> String:
+	if voice != "":
+		for who in names:
+			if names[who].to_lower() == voice.to_lower() and not open_lines(who).is_empty():
+				return who
+	if asked_for != "" and not asked_for in gone and not open_lines(asked_for).is_empty() and (voice == "" or not names.has(asked_for)):
+		return asked_for
+	var mine := clips.filter(func(c: Dictionary) -> bool: return c.voice == voice).map(func(c: Dictionary) -> float: return c.seconds)
+	var best := ""
+	var least := INF
+	for who in [""] + speakers():
+		var some := open_lines(who)
+		if some.is_empty() or who != "" and (who in gone or voice != "" and names.has(who)):
+			continue
+		var off := _how_far_off(mine, some.map(func(l: Dictionary) -> String: return l.text))
+		if off < least - 0.01:
+			least = off
+			best = who
+	return best
+
+
+func _how_far_off(seconds_: Array, texts: Array) -> float:
+	var should := texts.map(func(t: String) -> float: return lines_gd.seconds_for(t))
+	if together:
+		return absf(log((seconds_.reduce(func(a: float, b: float) -> float: return a + b, 1.0)) / (should.reduce(func(a: float, b: float) -> float: return a + b, 1.0))))
+	var got: Array = lines_gd.pair(seconds_, texts)
+	var off := 0.0
+	for i in got.size():
+		off += lines_gd.wrong_by(seconds_[i], should[got[i]]) if got[i] >= 0 else lines_gd.SKIP_CLIP
+	return off + (texts.size() - got.filter(func(l: int) -> bool: return l >= 0).size()) * lines_gd.SKIP_LINE
+
+
+## Works out anew which clip is which line, from what the maker has said so far.
+func settle() -> void:
+	rows = []
+	if together:
+		_cut()
+		return
+	var had := {}
+	for voice in by_voice:
+		var mine := range(clips.size()).filter(func(i: int) -> bool: return clips[i].voice == voice)
+		var some := open_lines(by_voice[voice]).filter(func(l: Dictionary) -> bool: return not had.has(l.called))
+		var got: Array = lines_gd.pair(mine.map(func(i: int) -> float: return clips[i].seconds), some.map(func(l: Dictionary) -> String: return l.text))
+		for at in some.size():
+			var i := got.find(at)
+			had[some[at].called] = mine[i] if i >= 0 else -1
+	for l in lines:
+		if had.has(l.called):
+			rows.append({"line": l, "clip": had[l.called], "from": 0.0, "to": 0.0})
+
+
+func _cut() -> void:
+	_loud = PackedFloat32Array()
+	_starts = []
+	for c in clips:
+		_starts.append(_loud.size() * cut.STEP)
+		_loud.append_array(c.loud)
+		var quiet := PackedFloat32Array()
+		quiet.resize(int(BETWEEN / cut.STEP))
+		_loud.append_array(quiet)
+	_pauses = cut.pauses(_loud)
+	var who: Array = by_voice.values()
+	var some := lines.filter(func(l: Dictionary) -> bool: return (with_done or l.state != "there") and ("" in who or (l.who if l.who is String else "") in who))
+	var there := some.filter(func(l: Dictionary) -> bool: return not left_out.has(l.called))
+	var got: Array = cut.pieces(_loud, there.map(func(l: Dictionary) -> float: return lines_gd.seconds_for(l.text)))
+	var at := 0
+	for l in some:
+		var row := {"line": l, "clip": -1, "from": 0.0, "to": 0.0}
+		if not left_out.has(l.called):
+			if at < got.size():
+				row.from = got[at][0]
+				row.to = got[at][1]
+				row.clip = _clip_at(row.from, row.to)
+			at += 1
+		rows.append(row)
+
+
+# The recording that holds all of this piece, or -1.
+func _clip_at(from: float, to: float) -> int:
+	for i in clips.size():
+		if from >= _starts[i] - 0.001 and to <= _starts[i] + clips[i].loud.size() * cut.STEP + 0.02:
+			return i
+	return -1
+
+
+# --- What the maker changes ----------------------------------------------------------------------
+
+## Gives this line another clip, or none with -1. Whoever had that clip gets the old one, so that none is lost.
+func give(row: int, clip: int) -> void:
+	for other in rows:
+		if clip >= 0 and other.clip == clip:
+			other.clip = rows[row].clip
+	rows[row].clip = clip
+
+
+## All clips from this line on go one line further (1) or one back (-1): a clip is missing, or one is too many.
+func shift(row: int, by: int) -> void:
+	if by > 0:
+		for i in range(rows.size() - 1, row, -1):
+			rows[i].clip = rows[i - 1].clip
+		rows[row].clip = -1
+	else:
+		for i in range(row, rows.size() - 1):
+			rows[i].clip = rows[i + 1].clip
+		if not rows.is_empty():
+			# One that lay in nobody's hands comes in at the end.
+			var free := unused()
+			rows[-1].clip = -1
+			var last := rows.reduce(func(most: int, r: Dictionary) -> int: return maxi(most, r.clip), -1) as int
+			for i in free:
+				if i > last:
+					rows[-1].clip = i
+					break
+
+
+## The numbers of the clips that belong to no line.
+func unused() -> Array:
+	return range(clips.size()).filter(func(i: int) -> bool: return not rows.any(func(r: Dictionary) -> bool: return r.clip == i))
+
+
+## Moves the beginning or the end of a piece to the next pause (1) or the one before (-1). If the neighbour touches it there, it follows.
+func move_edge(row: int, edge: String, by: int) -> bool:
+	var r: Dictionary = rows[row]
+	if r.clip < 0:
+		return false
+	# A piece begins where a pause ends, and ends where one begins.
+	var spots := _pauses.map(func(p: Array) -> float: return p[1] if edge == "from" else p[0])
+	if edge == "from":
+		spots.push_front(0.0)
+	var now: float = r[edge]
+	var to := -1.0
+	for s in spots:
+		if by > 0 and s > now + 0.005:
+			to = s
+			break
+		if by < 0 and s < now - 0.005:
+			to = s
+	if to < 0.0:
+		return false
+	var beside := _neighbour(row, -1 if edge == "from" else 1)
+	var touches := beside >= 0 and _same_pause(rows[beside]["to" if edge == "from" else "from"], now, edge)
+	var from: float = to if edge == "from" else r.from
+	var until: float = to if edge == "to" else r.to
+	if until <= from or _clip_at(from, until) != r.clip:
+		return false
+	if beside >= 0 and rows[beside].clip >= 0:
+		var b: Dictionary = rows[beside]
+		var meets := _other_side(to, edge)
+		if edge == "from" and (touches or b.to > to):
+			if meets <= b.from:
+				return false
+			b.to = meets
+		elif edge == "to" and (touches or b.from < to):
+			if meets >= b.to:
+				return false
+			b.from = meets
+	r[edge] = to
+	return true
+
+
+func _neighbour(row: int, by: int) -> int:
+	var i := row + by
+	while i >= 0 and i < rows.size():
+		if rows[i].clip >= 0:
+			return i
+		i += by
+	return -1
+
+
+# Do an end and a beginning lie at the two sides of one pause?
+func _same_pause(other: float, mine: float, edge: String) -> bool:
+	return is_equal_approx(_other_side(mine, edge), other)
+
+
+# For a beginning at a pause where that pause begins, and the other way round.
+func _other_side(at: float, edge: String) -> float:
+	for p in _pauses:
+		if edge == "from" and is_equal_approx(p[1], at):
+			return p[0]
+		if edge == "to" and is_equal_approx(p[0], at):
+			return p[1]
+	return at
+
+
+# --- What comes of it ----------------------------------------------------------------------------
+
+func seconds(row: Dictionary) -> float:
+	return 0.0 if row.clip < 0 else (row.to - row.from if together else clips[row.clip].seconds)
+
+
+## Is this clip much shorter or longer than its line? Compared with the others here, because voices differ in speed.
+func is_odd(row: Dictionary) -> bool:
+	return row.clip >= 0 and lines_gd.is_odd(seconds(row), lines_gd.seconds_for(row.line.text, speed()))
+
+
+func speed() -> float:
+	var all := []
+	for r in rows:
+		var takes := seconds(r)
+		if takes > 0.0:
+			all.append(lines_gd.as_said(r.line.text).length() / maxf(takes - lines_gd.BEFORE_A_WORD, 0.1))
+	all.sort()
+	return clampf(all[all.size() / 2], 6.0, 30.0) if all.size() > 2 else lines_gd.LETTERS_A_SECOND
+
+
+## The sound for a row, as it will lie in the pack. Empty if it can't be cut.
+func sound_of(row: Dictionary) -> PackedByteArray:
+	if row.clip < 0:
+		return PackedByteArray()
+	var c: Dictionary = clips[row.clip]
+	if not together:
+		return c.data
+	var start: float = _starts[row.clip]
+	var length: float = c.loud.size() * cut.STEP
+	var before := 0.0
+	var after := length
+	for r in rows:
+		if r.clip == row.clip and r != row:
+			if r.to <= row.from:
+				before = maxf(before, r.to - start)
+			elif r.from >= row.to:
+				after = minf(after, r.from - start)
+	var air: Array = cut.with_air([[0.0, before], [row.from - start, row.to - start], [after, length]] , length)[1]
+	return cut.cut(c.data, air[0], air[1])
+
+
+## person -> voice, as far as the names of the clips told it.
+func voices_heard() -> Dictionary:
+	var out := {}
+	for voice in by_voice:
+		if voice != "" and by_voice[voice] != "" and rows.any(func(r: Dictionary) -> bool: return r.clip >= 0 and clips[r.clip].voice == voice):
+			out[by_voice[voice]] = voice
+	return out

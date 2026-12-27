@@ -4,6 +4,7 @@ extends SceneTree
 #   godot --headless --no-header --script scenario_box/box.gd -- dry <pack folder> [name of a dry run] [--json]
 #   godot --headless --no-header --script scenario_box/box.gd -- through <pack folder> [scenario] [--json]
 #   godot --headless --no-header --script scenario_box/box.gd -- map <pack folder> [scenario] [--json]
+#   godot --headless --no-header --script scenario_box/box.gd -- lines <pack folder> [scenario] [--json]
 #   godot --headless --no-header --script scenario_box/box.gd -- script <pack folder> [scenario [event]]
 #   godot --headless --no-header --script scenario_box/box.gd -- read <pack folder> <scenario> <text file> [--json]
 #   godot --headless --no-header --script scenario_box/box.gd -- rename <pack folder> <scenario> <part.name> <new name>
@@ -12,6 +13,7 @@ extends SceneTree
 # "through" plays each scenario to its end by itself, the straight way from goal to goal, and names what never ran.
 # "rename" changes files: the scenario and the dry runs that name this one. "translate" makes text/<language>.json or
 # brings it up to date, and keeps what is translated already. It works for the folder of The Scenario Box itself, too.
+# "lines" lists everything that can be recorded, with the name its file needs and whether its clip is there and still fits.
 # "pack" writes a .zip and the text for its page. Nothing else writes.
 # Exit code: 0 all is well, 1 mistakes were found or a dry run went differently, 2 it couldn't start.
 # The game never runs this file.
@@ -26,8 +28,8 @@ func _init() -> void:
 func _run(args: PackedStringArray) -> int:
 	var as_json := args.has("--json")
 	var plain := Array(args).filter(func(a): return not a.begins_with("--"))
-	if plain.size() < 2 or not plain[0] in ["check", "dry", "through", "map", "script", "read", "rename", "pack", "translate"]:
-		printerr("Use it like this:\n  check <pack folder> [--json]\n  dry <pack folder> [name] [--json]\n  through <pack folder> [scenario] [--json]\n  map <pack folder> [scenario] [--json]\n"
+	if plain.size() < 2 or not plain[0] in ["check", "dry", "through", "map", "lines", "script", "read", "rename", "pack", "translate"]:
+		printerr("Use it like this:\n  check <pack folder> [--json]\n  dry <pack folder> [name] [--json]\n  through <pack folder> [scenario] [--json]\n  map <pack folder> [scenario] [--json]\n  lines <pack folder> [scenario] [--json]\n"
 			+ "  script <pack folder> [scenario [event]]\n  read <pack folder> <scenario> <text file> [--json]\n  rename <pack folder> <scenario> <part.name> <new name>\n"
 			+ "  pack <pack folder> <folder for the .zip>\n  translate <pack folder> <language> [file]")
 		return 2
@@ -55,6 +57,8 @@ func _run(args: PackedStringArray) -> int:
 					reader.say("error", path, "", text)
 	if plain[0] == "map":
 		return _map(home, reader, plain[2] if plain.size() > 2 else "", as_json) if good else 1
+	if plain[0] == "lines":
+		return _lines(home, reader, plain[2] if plain.size() > 2 else "", as_json) if good else 1
 	if plain[0] in ["script", "read"]:
 		return _script(home, reader, plain.slice(2), plain[0] == "read", as_json) if good else 1
 	if plain[0] == "translate":
@@ -168,6 +172,32 @@ func _map(home: String, reader, only: String, as_json: bool) -> int:
 
 
 # The triggers of a scenario as a script, or what a script would become. Neither changes a file.
+# What somebody can record, as a table for a sheet or a voice program.
+func _lines(home: String, reader, only: String, as_json: bool) -> int:
+	var script = load(home + "/edit/lines.gd")
+	var reads = script.new()
+	reads.setup(reader.words, load(home + "/screens/editor/files.gd").media_name)
+	var all := {}
+	var rows := []
+	for n in reader.scenarios:
+		if not only in ["", n]:
+			continue
+		var s: Dictionary = reader.scenarios[n]
+		var said: Dictionary = script.noted(s).said
+		var people: Dictionary = reader.pack.get("people", {}).duplicate() if reader.pack.get("people") is Dictionary else {}
+		people.merge(s.get("people", {}) if s.get("people") is Dictionary else {}, true)
+		all[n] = reads.lines(s).map(func(l):
+			var name = people[l.who].get("name", l.who) if l.who is String and people.get(l.who) is Dictionary else l.who
+			return {"file": script.file_of(l), "who": reader.words(name) if name is String else "", "by": l.by if l.by is String else "", "text": l.text,
+				"state": script.state(l, said), "voice": l.voice if l.voice is String else ""})
+		rows.append_array(all[n].map(func(l): return [n, l.file, l.who, l.by, l.state, l.text]))
+	if all.is_empty():
+		printerr("There is no scenario called \"%s\" in this pack." % only)
+		return 2
+	print(JSON.stringify(all, "  ") if as_json else script.table(["Mission", "File", "Who", "How", "Clip", "Text"], rows))
+	return 0
+
+
 func _script(home: String, reader, args: Array, reads: bool, as_json: bool) -> int:
 	var known: Dictionary = reader.scenarios
 	if not args.is_empty() and not known.has(args[0]):

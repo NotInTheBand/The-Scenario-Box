@@ -273,6 +273,7 @@ func _second_half() -> void:
 	await _roles()
 	await _unit_types()
 	await _sounds_and_faces()
+	await _voices()
 	await _posts_and_orders()
 	await _quick_ways()
 	await _ready_made()
@@ -5153,7 +5154,7 @@ func _sounds_and_faces() -> void:
 	await layer("music")
 	var media: Control = sheet.media
 	ok("sounds and faces have a sheet", sheet.visible and sheet.now() == media)
-	ok("every line that can be recorded has a name", media.lines().map(func(l: Dictionary) -> String: return l.called) == ["radio_check_1", "radio_check_2", "briefing_1"])
+	ok("every line that can be recorded has a name", media.voices.all_lines().map(func(l: Dictionary) -> String: return l.called) == ["radio_check_1", "radio_check_2", "briefing_1"])
 	if not w.files.is_mine():
 		w.get_window().files_dropped.emit(PackedStringArray([pc.path_join("night watch.ogg")]))
 		await t._wait(0.1)
@@ -5206,13 +5207,10 @@ func _sounds_and_faces() -> void:
 	t.editor.step_aside()
 	ok("trying the battle ends it, too", not w.sound.is_talking() and AudioServer.get_bus_index("ScenarioBoxVoices") < 0)
 	t.editor.come_back()
-	var all: Array = [["radio_check_1", "over"], ["radio_check_2", "do_you_hear"], ["radio_check_3", "good"], ["ending_won", "well_done"]].map(func(l: Array) -> Dictionary: return {"called": l[0], "words": l[1]})
-	ok("a recording finds its line after others were put in between", ["radio_check_2_good", "radio_check_2", "radio_check_1_over", "ending_won_well_done", "ending_won", "radio_check_9_what", "other_1"].map(func(file: String) -> String: return media.line_for(file, all).get("called", ""))
-		== ["radio_check_3", "radio_check_2", "radio_check_1", "ending_won", "ending_won", "", ""])
-	media.copy_lines()
+	media.voices.copy_table()
 	var copied := DisplayServer.clipboard_get() if DisplayServer.get_name() != "headless" else ""
 	ok("the lines to record can be copied, without those that are recorded", DisplayServer.get_name() == "headless"
-		or copied.contains("radio_check_2_good.ogg\tRiker\tGood.") and copied.contains("briefing_1_listen.ogg\tRiker\tListen.") and not copied.contains("radio_check_1.ogg"))
+		or copied.contains("radio_check_2_good\tRiker\t") and copied.contains("briefing_1_listen\tRiker\t\tListen.") and not copied.contains("radio_check_1"))
 	desk.choose([])
 	await t._wait(0.5)
 	await t.shot("64-sounds-and-faces")
@@ -5259,6 +5257,101 @@ func _sounds_and_faces() -> void:
 	ok("a copy that isn't saved yet still finds its files", kept.has("media/riker.png"))
 	ok("a copy is saved in a folder of its own", w.files.save(edits.scenario) and w.files.folder != folder)
 	ok("with the files it uses, and only those", w.files.media().map(func(f: Dictionary) -> String: return f.file) == ["media/briefing_1.ogg", "media/ending_won.ogg", "media/night_watch.ogg", "media/radio_check_1.ogg", "media/riker.png"])
+
+
+## Clips from a voice program, whose names say nothing about our lines: one for each line, and one long one with all of them.
+func _voices() -> void:
+	await _in_the_mission()
+	var pc: String = t.at.path_join("strange")
+	DirAccess.make_dir_recursive_absolute(pc)
+	edits.set_part(["people"], {"hale": {"name": "Capt. Hale", "side": "west"}, "orlov": {"name": "Orlov", "side": "west"}})
+	var texts := ["The road is watched. Keep your heads down.", "Copy.", "How many do you see?", "Two trucks and a dozen men, maybe more behind the barn.", "Then we wait for dark.", "And if they move before that?"]
+	var long := [2.9, 0.5, 1.4, 3.6, 1.5, 2.0]
+	edits.set_part(["talks"], {"road": {"lines": range(6).map(func(i: int) -> Dictionary: return {"who": "hale" if i % 2 == 0 else "orlov", "say": texts[i]})}})
+	edits.set_part(["briefing"], [])
+	await layer("music")
+	var media: Control = sheet.media
+	var voices: RefCounted = media.voices
+	if not w.files.is_mine():
+		await t.key(KEY_S, true)
+		await t._wait(0.3)
+	media.fill()
+	await t._wait(0.1)
+	await t.shot("69-voices")
+	ok("all lines are there, and none has a clip", voices.all_lines().size() == 6 and _texts(sheet).contains(say("lines.is_missing")))
+	await t.push(say("lines.program"))
+	await t._wait(0.1)
+	voices._who = "hale"
+	media.fill()
+	await t._wait(0.1)
+	await t.shot("69-voices-out")
+	await t.push(say("lines.copy"))
+	ok("the text of one person goes out", DisplayServer.get_name() == "headless" or DisplayServer.clipboard_get() == "[long pause]".join([texts[0] + "\n\n", "\n\n" + texts[2] + "\n\n", "\n\n" + texts[4]]))
+	# What comes back is called after the hour and the voice.
+	var paths := []
+	for i in [4, 0, 2]:
+		paths.append(pc.path_join("ElevenLabs_2026-12-27T18_4%d_00_George_pre_sp100_s50_sb75.wav" % i))
+		FileAccess.open(paths[-1], FileAccess.WRITE).store_buffer(_spoken([long[i]]))
+	w.get_window().files_dropped.emit(PackedStringArray(paths))
+	await t._wait(0.6)
+	ok("nothing is changed before the maker has seen it", w._sheet != null and voices.all_lines().all(func(l: Dictionary) -> bool: return l.voice == null) and w.files.media().is_empty())
+	await t.shot("69-which-clip")
+	ok("the voice is his", voices.clips_in.clips.by_voice == {"George": "hale"})
+	await t.push(say("lines.in.take", {"count": 3}))
+	await t._wait(0.2)
+	var have: Array = voices.all_lines().map(func(l: Dictionary) -> Variant: return l.voice)
+	ok("three clips are on their lines: %s" % [have], have == ["media/road_1_the_road_is_watched.wav", null, "media/road_3_how_many_do_you.wav", null, "media/road_5_then_we_wait_for.wav", null])
+	ok("each is the right one", range(3).all(func(i: int) -> bool: return absf(w.files.media()[i].seconds - long[i * 2] - 0.6) < 0.2))
+	ok("and whose voice it was is known the next time", voices.noted().names == {"hale": "George"})
+	edits.undo()
+	ok("all of it is one step back", voices.all_lines().all(func(l: Dictionary) -> bool: return l.voice == null) and voices.noted().names == {})
+	edits.redo()
+	# A line that changes afterwards.
+	mission.put_in("talks.road", "lines.0.say", "The road is watched! Keep your heads down...")
+	media.fill()
+	ok("other signs change nothing that can be heard", voices._lines.state(voices.all_lines()[0], voices.noted().said) == "there")
+	mission.put_in("talks.road", "lines.0.say", "The bridge is watched. Keep your heads down.")
+	media.fill()
+	await t._wait(0.1)
+	ok("a changed line is named, with what its clip says", _texts(sheet).contains("“The road is watched. Keep your heads down.”"))
+	voices._out = false
+	voices._who = ""
+	media.fill()
+	await t._wait(0.1)
+	await t.shot("69-changed")
+	await t.push(say("lines.still_fits"))
+	ok("or the maker says that it still fits", voices._lines.state(voices.all_lines()[0], voices.noted().said) == "there")
+	# One long recording with all that is missing.
+	var one: String = pc.path_join("orlov all.wav")
+	FileAccess.open(one, FileAccess.WRITE).store_buffer(_spoken([long[1], long[3], long[5]]))
+	voices._out = true
+	w.get_window().files_dropped.emit(PackedStringArray([one]))
+	await t._wait(0.6)
+	ok("it is seen that it holds many lines", w._sheet != null and voices.clips_in.clips.together and voices.clips_in._good_rows().size() == 3)
+	await t.shot("69-one-long-one")
+	await t.push(say("lines.in.take", {"count": 3}))
+	await t._wait(0.2)
+	ok("and each line has its part", voices.all_lines().all(func(l: Dictionary) -> bool: return l.voice is String) and absf(w.files.media().filter(func(f: Dictionary) -> bool: return f.file.contains("road_4"))[0].seconds - long[3]) < 0.4)
+	ok("the checker finds nothing wrong with it", not w.files.check_all(edits.scenario).found.any(func(f: Dictionary) -> bool: return f.level == "error" and (f.text.contains("file") or str(f.get("at", "")).contains("desk"))))
+	# Somebody else's sound isn't taken for a voice.
+	voices._out = false
+	FileAccess.open(pc.path_join("evening.wav"), FileAccess.WRITE).store_buffer(_spoken([2.0]))
+	w.get_window().files_dropped.emit(PackedStringArray([pc.path_join("evening.wav")]))
+	await t._wait(0.3)
+	ok("one sound with a name of its own just comes in", w._sheet == null and w.files.media().any(func(f: Dictionary) -> bool: return f.file == "media/evening.wav"))
+
+
+# A .wav that is loud for so many seconds each time, with pauses in between.
+func _spoken(seconds: Array) -> PackedByteArray:
+	const RATE := 22050
+	var samples := PackedByteArray()
+	samples.resize(int(RATE * 0.3) * 2)
+	for s in seconds:
+		var at := samples.size()
+		samples.resize(at + (int(s * RATE) + int(RATE * 0.9 if s != seconds[-1] else RATE * 0.3)) * 2)
+		for i in int(s * RATE):
+			samples.encode_s16(at + i * 2, int(sin(i * 0.06) * 9000.0))
+	return w.scripts["format/media.gd"].wav_file(samples, RATE, 1)
 
 
 func _texts(of: Node) -> String:

@@ -5,6 +5,7 @@ extends RefCounted
 ## Every read goes through the pack reader, which trusts nothing, also in our own folder: a pack there may
 ## have come from somebody else.
 
+const MEDIA := ["ogg", "mp3", "wav", "png"]     # what may lie in media/
 const MINE := "user://scenario_box/mine"
 const KEPT := "user://scenario_box/autosave"
 const MOST_KEPT := 8 * 1024 * 1024
@@ -207,7 +208,7 @@ func copy_pack(of: String, title: String) -> String:
 	for part in ["scenarios", "campaigns", "pieces"]:
 		if from.pack.get(part, []) is Array and from.pack.get(part, []).size() != from.get(part).size():
 			return ""
-	var media: Array = from.files.keys().filter(func(path: String) -> bool: return path.get_extension() in ["ogg", "png"])
+	var media: Array = from.files.keys().filter(func(path: String) -> bool: return path.get_extension() in MEDIA)
 	if media.reduce(func(sum: int, path: String) -> int: return sum + from.files[path], 0) > MOST_COPIED:
 		why = "start.copy_too_large"
 		return ""
@@ -496,7 +497,7 @@ func _copy_media(scenario: Dictionary, people_: Variant, to: String) -> bool:
 
 
 static func _named_in(value: Variant, into: Dictionary, deep: int) -> void:
-	if value is String and value.get_extension() in ["ogg", "png"]:
+	if value is String and value.get_extension() in MEDIA:
 		into[value] = true
 	elif deep < 12 and (value is Dictionary or value is Array):
 		for one in value.values() if value is Dictionary else value:
@@ -529,7 +530,7 @@ func _write(to: String, path: String, data: Dictionary) -> bool:
 
 
 func _write_bytes(to: String, path: String, bytes: PackedByteArray) -> bool:
-	if not _is_inside(to, path) or not path.get_extension() in ["ogg", "png"]:
+	if not _is_inside(to, path) or not path.get_extension() in MEDIA:
 		return false
 	var full := to.path_join(path)
 	DirAccess.make_dir_recursive_absolute(full.get_base_dir())
@@ -637,7 +638,7 @@ func media() -> Array:
 	var out := []
 	if _reader == null:
 		return out
-	var all: Array = _reader.files.keys().filter(func(path: String) -> bool: return path.get_extension() in ["ogg", "png"])
+	var all: Array = _reader.files.keys().filter(func(path: String) -> bool: return path.get_extension() in MEDIA)
 	all.sort()
 	for path in all:
 		var kind: String = path.get_extension()
@@ -648,10 +649,10 @@ func media() -> Array:
 
 ## Why a sound of the pack can't be played, in words, or "".
 func why_not_media(path: String) -> String:
-	if path.get_extension() != "ogg":
+	if path.get_extension() == "png":
 		return ""
 	if not _not_media.has(path):
-		_not_media[path] = media_reader.why_no_sound(_reader.bytes(path))
+		_not_media[path] = media_reader.why_no_sound(_reader.bytes(path), path.get_extension())
 	return _not_media[path]
 
 var _not_media := {}
@@ -680,7 +681,8 @@ static func media_name(path: String) -> String:
 	plain = plain.trim_prefix("_").trim_suffix("_")
 	if plain == "" or plain in ["con", "prn", "aux", "nul"] or plain.length() == 4 and plain.left(3) in ["com", "lpt"]:
 		plain = ("file_" + plain).trim_suffix("_")
-	return "media/%s.%s" % [plain, "ogg" if path.get_extension().to_lower() == "ogg" else "png"]
+	var kind := path.get_extension().to_lower()
+	return "media/%s.%s" % [plain, kind if kind in ["ogg", "mp3", "wav"] else "png"]
 
 
 ## Is there a file with this name and something else in it?
@@ -700,7 +702,19 @@ func add_media(path: String, replace := false) -> String:
 	var bytes := _media_from(path)
 	if bytes.is_empty():
 		return ""
-	var usual := media_name(path)
+	return _put_media(media_name(path), bytes, replace)
+
+
+## Writes a clip into the pack that was made or cut from one of the maker's files. `called` is its name with the ending.
+func add_clip(called: String, bytes: PackedByteArray) -> String:
+	why = "write" if not is_mine() else ("media.unreadable" if bytes.is_empty() else media_reader.why_no_sound(bytes, called.get_extension()))
+	if why == "" and bytes.size() > reader_script().MOST_OGG:
+		why = "media.too_large"
+	return _put_media(media_name(called), bytes, false) if why == "" else ""
+
+
+# A file with this name and something else in it stays, unless `replace` is set.
+func _put_media(usual: String, bytes: PackedByteArray, replace: bool) -> String:
 	var to := usual
 	var i := 2
 	while not replace and FileAccess.file_exists(folder.path_join(to)) and FileAccess.get_file_as_bytes(folder.path_join(to)) != bytes:
@@ -718,18 +732,19 @@ func _media_from(path: String) -> PackedByteArray:
 	var nothing := PackedByteArray()
 	var kind := path.get_extension().to_lower()
 	var size := FileAccess.get_size(path) if FileAccess.file_exists(path) else 0
-	if not kind in ["ogg", "png", "jpg", "jpeg"]:
+	if not kind in ["ogg", "mp3", "wav", "png", "jpg", "jpeg"]:
 		why = "media.only_ogg"
 	elif size <= 0:
 		why = "media.unreadable"
-	elif kind == "ogg" and size > reader_script().MOST_OGG or size > MOST_FACE:
+	elif size > (reader_script().MOST_OGG if kind in reader_script().SOUNDS else MOST_FACE):
 		why = "media.too_large"
 	if why != "":
 		return nothing
 	var bytes := FileAccess.get_file_as_bytes(path)
-	if kind == "ogg":
-		why = media_reader.why_no_sound(bytes)
-		return bytes if why == "" else nothing
+	if kind in reader_script().SOUNDS:
+		var x: Dictionary = media_reader.look_through(bytes)
+		why = x.why
+		return x.data if why == "" else nothing
 	var image: Image = media_reader.image_from(bytes)
 	if image == null:
 		why = "media.no_picture"
@@ -742,7 +757,7 @@ func reader_script() -> GDScript:
 
 
 func remove_media(path: String) -> bool:
-	if not is_mine() or not _is_inside(folder, path) or not path.get_extension() in ["ogg", "png"]:
+	if not is_mine() or not _is_inside(folder, path) or not path.get_extension() in MEDIA:
 		return false
 	var good := DirAccess.remove_absolute(folder.path_join(path)) == OK
 	look_again()

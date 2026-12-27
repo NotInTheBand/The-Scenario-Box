@@ -58,7 +58,7 @@ func _plain(value: Variant, deep: int) -> Variant:
 	if value is Dictionary:
 		var out := {}
 		for key in value:
-			if not (key in FILES and value[key] is String and value[key].get_extension() in ["ogg", "png"]):
+			if not (key in FILES and value[key] is String and value[key].get_extension() in ["ogg", "mp3", "wav", "png"]):
 				out[key] = _plain(value[key], deep + 1)
 		return out
 	if value is Array:

@@ -803,6 +803,9 @@ func _shot(name_: String) -> void:
 	var out: Array = load("res://main.gd")._outside(screens)
 	if not out.is_empty():
 		_check("%s: nothing sticks out of the window: %s" % [name_, ", ".join(out)], false)
+	var far: Array = load("res://main.gd")._not_by_key(screens)
+	if not far.is_empty():
+		_check("%s: the keys reach every button: %s" % [name_, ", ".join(far)], false)
 	if shots != "":
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(shots.path_join("together-%s.png" % name_))

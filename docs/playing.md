@@ -29,6 +29,8 @@ Every way through the player's half of the Box, step by step, for people who cha
    - The search looks for every word in name, description and mod. Ctrl+F leads there, Enter or Down to the list, Esc clears it.
    - With large text, Page Up and Page Down move what is said about a scenario, if it needs more room than there is.
    - Nothing found, or no scenario at all: the open box says so, with a button that leads on.
+   - If another copy of the Box in another version lies in a mods folder, a line above the list says which one runs, which doesn't, and what to delete (`_other_copy` in `main.gd`). DefiladeSE takes the first it finds, so an update beside the old folder would never run.
+   - If files of the Box are missing, there is no button and no page. A line at the bottom of the main menu says so and how to mend it (`_say_broken` in `main.gd`).
    - If the Box can't start battles after an update of the game, a line above the list says so, and Play is off everywhere.
    - The filters are All, New, For several and Mine. One that would show nothing isn't offered.
 3. Under a name in the list stands how long it takes and for how many it is, and once there is more to say, its state: finished in, or why it can't be played ("Can't be played yet", "Needs another mod", "Didn't start").

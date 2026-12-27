@@ -24,10 +24,13 @@ const FOR := {
 var _read: Callable                 # (text) -> what stands there in the maker's language, because a text can be a key
 var _plain: Callable                # (path) -> the name of a file in the pack
 
+var _heard: Callable                # (line) -> how it is heard: voices, noises, mixed or text (reader.gd, `talking_of`)
 
-func setup(read: Callable, plain: Callable) -> void:
+
+func setup(read: Callable, plain: Callable, heard := Callable()) -> void:
 	_read = read
 	_plain = plain
+	_heard = heard
 
 
 # --- The lines -----------------------------------------------------------------------------------
@@ -58,7 +61,7 @@ func _into(out: Array, line: Variant, called: String, field: String, part: Array
 	if line is Dictionary and line.get(field) is String and line[field] != "" and out.size() < MOST:
 		var text: String = _read.call(line[field])
 		out.append({"called": called, "words": _first_words(text, 47 - called.length()), "who": line.get("who"), "by": line.get("by"), "text": text,
-			"voice": line.get("voice"), "talking": line.get("talking"), "part": part, "at": at})
+			"voice": line.get("voice"), "talking": _heard.call(line) if _heard.is_valid() and part[0] != "endings" else "voices", "part": part, "at": at})
 
 
 # "The road is watched." as "the_road_is_watched", for the name of a file.
@@ -108,11 +111,19 @@ static func noted(s: Dictionary) -> Dictionary:
 	return out
 
 
-## "missing", "changed" (the clip says something else than the line does now) or "there".
+## "missing", "changed" (the clip says something else than the line does now), "there", or "quiet": it is heard as noises or only read,
+## so it needs no clip.
 static func state(l: Dictionary, said: Dictionary) -> String:
+	if l.get("talking", "") in ["noises", "text"]:
+		return "quiet"
 	if not l.voice is String or l.voice == "":
 		return "missing"
 	return "changed" if said.has(l.voice) and as_said(said[l.voice]) != as_said(l.text) else "there"
+
+
+## Is a clip still to come for a line in this state?
+static func waits(state_: String) -> bool:
+	return state_ in ["missing", "changed"]
 
 
 ## The text as it is compared: signs, spaces and large letters that nobody hears don't count.

@@ -607,7 +607,7 @@ These hold named entries, each with:
 | `endings` | `result`, `title`, `text`, `side`, `voice` (a recording of the text) |
 | `music` | `file`, `loudness`, `once`, `for`, see [Sound and faces](#sound-and-faces) |
 | `own_steps` | `blanks`, `do` |
-| `people` | `name`, `side`, `soldier`, `class`, `if_dead`, `voice`, `picture`. Also in `pack.json`, for all missions |
+| `people` | `name`, `side`, `soldier`, `class`, `if_dead`, `voice`, `picture`, `talking`, `noise`, `noise_pitch`. Also in `pack.json`, for all missions |
 <!-- with: skill -->
 | `people`, more | `face`, `skill`, `temper`, `protected`, `leader`, `sign`, see [People and talks](#people-and-talks) |
 <!-- /with -->
@@ -626,6 +626,7 @@ These hold named entries, each with:
 You can't record anything, so only name files that the maker has. Every text has to work without sound.
 
 - **Recordings:** `"voice": "media/riders_1.ogg"` in a line of a talk or the briefing, or in an ending with `text`. One file for each line, up to 3 minutes. The line stays as long as the recording lasts, and `radio` makes it sound like a radio.
+- **Noises instead of voices, as in an old game:** `"talking": "noises"` at the top level, for a person or in a line. It needs no file. `mixed` plays recordings where there are some. A person can choose `"noise": "gruff"` and `"noise_pitch": 80`, or gets their own by themselves.
 - **Faces:** `"picture": "media/riker.png"` for a person.
 - **Music:** `"music": { "attack": { "file": "media/attack.ogg" }, "night": { "file": "media/night.ogg", "for": ["briefing", "battle"], "loudness": 60 } }`, and the step `{ "music": "attack" }`.
 

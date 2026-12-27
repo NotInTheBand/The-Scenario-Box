@@ -67,6 +67,20 @@ func test_changed_lines_are_noticed() -> void:
 	same(lines_gd.spoken("[whispers] Go <break time=\"1s\" /> now [no end"), "Go now [no end", "directions aren't spoken")
 
 
+func test_lines_that_need_no_clip() -> void:
+	var talking_of: Callable = load(HOME + "format/reader.gd").talking_of
+	var s := {"people": {"robot": {"talking": "noises"}, "hale": {}}, "talks": {"road": {"lines": [{"who": "hale", "say": "Now."}, {"who": "robot", "say": "Beep.", "voice": "media/beep.mp3"},
+		{"who": "robot", "say": "I can speak.", "talking": "voices"}, {"who": "hale", "say": "...", "talking": "text"}, {"who": "hale", "say": "Later.", "talking": "mixed"}]}}, "endings": {"won": {"text": "Home."}}}
+	var reads: RefCounted = lines_gd.new()
+	reads.setup(func(text: String) -> String: return text, files_gd.media_name, func(line: Dictionary) -> String: return talking_of.call(line, s.people.get(line.get("who")), s))
+	var some: Array = reads.lines(s)
+	same(some.map(func(l: Dictionary) -> String: return lines_gd.state(l, {})), ["missing", "quiet", "missing", "quiet", "missing", "missing"], "noises and plain text need no clip")
+	var c := _clips({}, some)
+	c.with_done = true
+	c.take([_clip("1.mp3", 0.5), _clip("2.mp3", 1.0)])
+	check(not c.rows.any(func(r: Dictionary) -> bool: return r.line.state == "quiet"), "and get none")
+
+
 func test_out_for_a_program() -> void:
 	var all := range(200).map(func(i: int) -> Dictionary: return {"text": TEXTS[i % TEXTS.size()], "by": "shout" if i == 1 else "near"})
 	for kind in lines_gd.FOR:

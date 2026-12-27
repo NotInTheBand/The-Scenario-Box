@@ -274,6 +274,7 @@ func _second_half() -> void:
 	await _unit_types()
 	await _sounds_and_faces()
 	await _voices()
+	await _how_they_talk()
 	await _posts_and_orders()
 	await _quick_ways()
 	await _ready_made()
@@ -5136,6 +5137,81 @@ func _roles() -> void:
 	ok("the group says what it waits for", t.button("Mortar") != null)
 
 
+## Recordings, noises or only text: for the mission, for a person and for one line, and all of it heard and seen in the editor.
+func _how_they_talk() -> void:
+	await _in_the_mission()
+	var folder: String = w.files.folder
+	edits.set_part(["people"], {"riker": {"name": "Riker", "side": "east"}, "bird": {"name": "Bird", "side": "east"}})
+	edits.set_part(["talks"], {"radio_check": {"kind": "story", "lines": [{"who": "riker", "say": "Do you hear me?"}, {"who": "bird", "say": "Good.", "voice": "media/bird.ogg"}]}})
+	edits.set_part(["briefing"], [{"say": "Listen.", "who": "riker"}])
+	await layer("talks")
+	var talking: RefCounted = sheet.talking
+	var line := func(i: int) -> Dictionary: return mission.entry("talks.radio_check").lines[i]
+	# The loudspeakers beside the lines, by what they say.
+	var tips := func() -> Array: return sheet.now().find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.is_visible_in_tree() and b.has_meta("sign") and b.get_meta("sign").kind in ["sound", "noise", "silent"])
+	ok("a mission talks with recordings, as before", talking.of_line(line.call(0)) == "voices" and tips.call().map(func(b: Button) -> String: return b.tooltip_text) == [say("talk.no_voice"), say("talk.voice", {"file": "bird.ogg"})])
+	await t.push(say("talking.noises"))
+	await t._wait(0.1)
+	ok("one click makes everybody talk in noises", edits.scenario.get("talking") == "noises" and talking.has_noises(line.call(0)))
+	ok("and says which recordings aren't played", _texts(sheet.now()).contains(say("talking.unused", {"count": 1})) and tips.call()[1].tooltip_text.contains("bird.ogg"))
+	await t.shot("69-talking-in-noises")
+	await t.push(say("talking.mixed"))
+	await t._wait(0.1)
+	ok("with both, the recording is played again", not _texts(sheet.now()).contains(say("talking.unused", {"count": 1})) and talking.is_used(line.call(1)) and talking.has_noises(line.call(0)))
+	w.sound.let_go()
+	w.listen.play("talks.radio_check")
+	ok("a talk played in the editor has its noises", w.sound.is_noise())
+	w.listen.stop()
+	ok("which stop with it", not w.sound.is_talking())
+	# One line.
+	await t.click(tips.call()[0].get_global_rect().get_center())
+	await _take(say("talking.this_text"))
+	await t._wait(0.1)
+	ok("one line can be only text", line.call(0).get("talking") == "text" and tips.call()[0].tooltip_text == say("talking.line_text"))
+	await t.click(tips.call()[0].get_global_rect().get_center())
+	await _take(say("talking.as_others", {"how": say("talking.mixed")}))
+	await t._wait(0.1)
+	ok("and like the others again", not line.call(0).has("talking"))
+	edits.set_part(["talking"], "noises")
+	var fields := {}
+	talking._choose_for(Rect2(300, 300, 20, 20), {"who": "riker", "say": "x"}, func(some: Dictionary) -> void: fields.merge(some, true))
+	w.blank._done.call("media/x.ogg")
+	w.blank.close()
+	ok("whoever picks a recording also hears it", fields == {"voice": "media/x.ogg", "talking": "voices"})
+	# A person.
+	desk.choose(["people.riker"])
+	await t._wait(0.1)
+	var usual: Dictionary = talking.voice_of("riker")
+	await t.push(say("talking.by_itself", {"how": mission.shown("noise", usual.kind)}))
+	await _take(say("talking.noise_robot"))
+	await t._wait(0.1)
+	ok("a person gets noises of their own, and says something at once", mission.entry("people.riker").get("noise") == "robot" and w.sound.is_noise())
+	await t.shot("69b-a-person-and-their-noises")
+	await t.push(say("talking.as_mission", {"how": say("talking.noises")}))
+	await _take(say("talking.text"))
+	await t._wait(0.1)
+	ok("or talks in another way than the mission", mission.entry("people.riker").get("talking") == "text" and talking.of_line(line.call(0)) == "text" and talking.of_line(line.call(1)) == "noises")
+	mission.change("people.riker", {"talking": null})
+	await layer("briefing")
+	await t._wait(0.1)
+	ok("the briefing has them, too", tips.call().any(func(b: Button) -> bool: return b.tooltip_text == say("talking.line_noises", {"how": mission.shown("noise", "robot")})))
+	var bad: Array = w.files.check_all(edits.scenario).found.filter(func(f: Dictionary) -> bool: return f.level == "error" and (f.raw if f.has("raw") else f.text).contains("nois"))
+	ok("the checker lets all of it through %s" % [bad], bad.is_empty())
+	# Anything can stand there in a damaged file.
+	for wrong in [3, [], {}, "x", null, true]:
+		edits.set_part(["talking"], wrong)
+		edits.set_part(["people", "riker"], {"name": "Riker", "side": "east", "talking": wrong, "noise": wrong, "noise_pitch": wrong})
+		edits.set_part(["talks", "radio_check"], {"kind": "story", "lines": [{"who": "riker", "say": "x", "talking": wrong, "voice": wrong, "by": wrong}, {"who": wrong, "say": wrong}]})
+		await layer("talks")
+		desk.choose(["people.riker"])
+		await t._wait(0.05)
+		w.listen.play("talks.radio_check")
+		await t._wait(0.05)
+		w.listen.stop()
+	ok("a damaged one opens, too", sheet.talking.of_line({}) == "voices")
+	ok("nothing of it writes a file", w.files.folder == folder)
+
+
 ## Files from the maker's PC, by their names to their lines, and music with everything that can be set.
 func _sounds_and_faces() -> void:
 	await _in_the_mission()
@@ -5366,6 +5442,13 @@ func _voices() -> void:
 	w.look.larger = 1.0
 	w._fit_window()
 	media.fill()
+	# Whoever talks in noises needs no clip.
+	edits.set_part(["people", "orlov", "talking"], "noises")
+	media.fill()
+	await t._wait(0.1)
+	await t.shot("69-noises")
+	ok("whoever talks in noises needs no clip", _texts(sheet).contains(say("lines.is_noises")) and voices.all_lines().filter(func(l: Dictionary) -> bool: return voices._lines.state(l, voices.noted().said) == "quiet").size() == 3)
+	edits.undo()
 	# Somebody else's sound isn't taken for a voice.
 	voices._out = false
 	FileAccess.open(pc.path_join("evening.wav"), FileAccess.WRITE).store_buffer(_spoken([2.0]))
@@ -7038,7 +7121,7 @@ func _written_line_by_line() -> void:
 	ok("one that is gone leaves the page", sheet._all.get_child_count() == after.size() - 1)
 	edits.undo()
 	await t._wait(0.2)
-	ok("and comes back in its place", sheet._all.get_child_count() == after.size() and sheet._kept[had[0]][1].get_index() == 0)
+	ok("and comes back in its place", sheet._all.get_child_count() == after.size() and sheet._kept[had[0]][1].get_index() == 1)         # below how people talk
 
 
 func _what_they_say() -> void:

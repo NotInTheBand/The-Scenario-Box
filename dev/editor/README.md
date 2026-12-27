@@ -52,6 +52,7 @@ It ends with "All tries passed." or names what failed, and the exit code says th
   - `writing_a_script` (text that isn't finished, or was changed elsewhere meanwhile)
   - `parts_of_a_trigger` (conditions, wires and blanks)
   - `side_by_side` (the maker and an assistant at the same trigger)
+  - `how_they_talk` (recordings, noises or only text, for the mission, a person and a line)
   - `sounds_and_faces` (files from the maker's PC, recordings that find their lines, and music)
   - `voices` (lines out to a voice program, and its clips back on their lines)
   - `roles`

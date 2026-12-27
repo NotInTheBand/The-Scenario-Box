@@ -114,7 +114,7 @@ def used_kinds(words):
     for part in ("conditions", "steps"):
         for w in words[part].values():
             used |= {w["takes"], *w.get("with", {}).values(), *w.get("may", {}).values()}
-    return (used | {"list"}) - {"event", "goal", "talk", "stage", "own_step", "side", "post", "order", "owner", "size", "ink", "protection", "skill", "temper", "sign", "conditions", "condition", "steps"}
+    return (used | {"list"}) - {"event", "goal", "talk", "stage", "own_step", "side", "post", "order", "owner", "size", "ink", "protection", "skill", "temper", "sign", "noise", "talking", "conditions", "condition", "steps"}
 
 
 def fields(words, part):

@@ -27,7 +27,7 @@ var clips_in: RefCounted:           # clips_in.gd
 
 var _lines: GDScript:
 	get: return window.late.call("edit/lines.gd")
-var _shows := "all"                 # all, missing, changed
+var _shows := "all"                 # all, or one state of lines.gd
 var _who := ""                      # only this person, "" for everybody
 var _rows := AT_ONCE
 var _out := false                   # the box for voice programs is open
@@ -45,7 +45,7 @@ func say(key: String, values := {}) -> String:
 
 func all_lines() -> Array:
 	var reads: RefCounted = _lines.new()
-	reads.setup(mission.read, files.media_name)
+	reads.setup(mission.read, files.media_name, sheet.talking.of_line)
 	return reads.lines(sheet.desk.edits.scenario)
 
 
@@ -71,12 +71,13 @@ func who_says(l: Dictionary) -> String:
 # --- The page ------------------------------------------------------------------------------------
 
 func fill(all: VBoxContainer) -> void:
+	all.add_child(sheet.talking.row())
 	var said: Dictionary = noted().said
 	var some := all_lines()
 	if some.is_empty():
 		all.add_child(parts.nothing_yet(say("none"), [[media.say("new.talks"), window.begin_entry.bind("talks")]]))
 		return
-	var states := {"missing": 0, "changed": 0, "there": 0}
+	var states := {"missing": 0, "changed": 0, "there": 0, "quiet": 0}
 	for l in some:
 		l["state"] = _lines.state(l, said)
 		states[l.state] += 1
@@ -96,7 +97,7 @@ func fill(all: VBoxContainer) -> void:
 		_program(all, some, speakers)
 	all.add_child(look.gap(4))
 	var chips: HFlowContainer = look.flow(6)
-	for one in ["all", "missing", "changed"]:
+	for one in ["all", "missing", "changed", "quiet"]:
 		if one == "all" or states[one] > 0:
 			chips.add_child(_chip("%s  %d" % [say("show_" + one), some.size() if one == "all" else states[one]], _shows == one, func() -> void: _shows = one))
 	if speakers.size() > 1:
@@ -138,7 +139,7 @@ func _chip(text: String, on: bool, press: Callable) -> Button:
 func _line(all: VBoxContainer, l: Dictionary, said: Dictionary) -> void:
 	var row: HBoxContainer = media.panel(all, false)
 	var play: Button = media.play_button(l.voice)
-	play.disabled = l.state == "missing"
+	play.disabled = not l.voice is String
 	play.modulate.a = 0.3 if play.disabled else 1.0
 	row.add_child(play)
 	var words: VBoxContainer = look.column(1)
@@ -149,11 +150,12 @@ func _line(all: VBoxContainer, l: Dictionary, said: Dictionary) -> void:
 	var about: String = who_says(l) + " · " + _where(l)
 	match l.state:
 		"there": words.add_child(look.paragraph(about + " · " + look.plain(l.voice.get_file(), 48), 2, 13, look.SOFT))
-		"missing": words.add_child(look.paragraph(about + " · " + say("is_missing"), 2, 13, look.FAINT))
+		"missing": words.add_child(look.paragraph(about + " · " + say("is_missing" if l.talking != "mixed" else "is_mixed"), 2, 13, look.FAINT))
+		"quiet": words.add_child(look.paragraph(about + " · " + say("is_" + l.talking) + (" · " + say("not_played", {"file": look.plain(l.voice.get_file(), 48)}) if l.voice is String else ""), 2, 13, look.FAINT))
 		"changed":
 			words.add_child(look.paragraph(about + " · " + look.plain(l.voice.get_file(), 48), 2, 13, look.SOFT))
 			words.add_child(look.paragraph(say("is_changed", {"text": look.plain(said[l.voice], 160)}), 3, 13, look.WARN))
-	if _lines.has_values(l.text):
+	if _lines.has_values(l.text) and l.state != "quiet":
 		words.add_child(look.paragraph(say("has_values"), 2, 13, look.WARN))
 	if l.state == "changed":
 		var fits: Button = parts.button(say("still_fits"), func() -> void: give([[l, l.voice]], {}, say("do_fits")), "", say("still_fits_tip"))
@@ -230,14 +232,14 @@ func _program(all: VBoxContainer, some: Array, speakers: Dictionary) -> void:
 
 # What still needs a clip, or everything if nothing does.
 func _for_program(some: Array) -> Array:
-	return some.filter(func(l: Dictionary) -> bool: return l.state != "there" and (_who == "" or l.who is String and l.who == _who))
+	return some.filter(func(l: Dictionary) -> bool: return _lines.waits(l.state) and (_who == "" or l.who is String and l.who == _who))
 
 
 ## For whoever records it: one row for each line that is still without a clip, or for all if none is.
 func copy_table() -> void:
 	var said: Dictionary = noted().said
 	var some := all_lines().filter(func(l: Dictionary) -> bool: return _who == "" or l.who is String and l.who == _who)
-	var missing := some.filter(func(l: Dictionary) -> bool: return _lines.state(l, said) != "there")
+	var missing := some.filter(func(l: Dictionary) -> bool: return _lines.waits(_lines.state(l, said)))
 	if not missing.is_empty():
 		some = missing
 	if some.is_empty():
@@ -259,7 +261,7 @@ func takes(paths: Array) -> bool:
 ## Files that came into the pack under names that belong to lines. Gives how many found one that waited.
 func came(some: Array) -> int:
 	var said: Dictionary = noted().said
-	var open_ := all_lines().filter(func(l: Dictionary) -> bool: return _lines.state(l, said) != "there")
+	var open_ := all_lines().filter(func(l: Dictionary) -> bool: return _lines.waits(_lines.state(l, said)))
 	var to := []
 	for file: String in some:
 		var l: Dictionary = _lines.line_for(file.trim_prefix("media/").get_basename(), open_) if files.reader_script().is_sound(file) else {}

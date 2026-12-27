@@ -8,8 +8,8 @@ const TIME := "^\\d{1,3}:[0-5]\\d\\z"
 const COMMENT := "note"
 const PLACEHOLDER_MAPS := ["", "NOT-CHOSEN-YET"]
 const TOP := ["format", "version", "title", "about", "minutes", "tried_with", "needs", "map", "sides", "seats", "places", "groups", "values",
-	"goals", "talks", "events", "own_steps", "stages", "briefing", "endings", "ends_by", "wiped_out", "people", "unit_types", "posts", "lists", "desk", "join_late", "difficulty", "music", "gods_eye"]
-const PEOPLE := ["name", "side", "soldier", "class", "voice", "picture", "if_dead", "face", "skill", "temper", "protected", "leader", "sign"]
+	"goals", "talks", "events", "own_steps", "stages", "briefing", "endings", "ends_by", "wiped_out", "people", "unit_types", "posts", "lists", "desk", "join_late", "difficulty", "music", "gods_eye", "talking"]
+const PEOPLE := ["name", "side", "soldier", "class", "voice", "talking", "noise", "noise_pitch", "picture", "if_dead", "face", "skill", "temper", "protected", "leader", "sign"]
 const ON_THE_FIELD := ["skill", "temper", "protected", "leader", "sign"]      # what only a soldier can have
 const PARTS := {
 	"sides": ["led_by", "name", "shares"],
@@ -27,7 +27,7 @@ const PARTS := {
 	"posts": ["side", "held_by", "takes", "leads", "while_vacant", "name"],
 }
 const TYPE := ["from", "name", "about"]          # in a unit type, besides the fields in words.json
-const LINE := ["who", "say", "by", "look", "voice"]
+const LINE := ["who", "say", "by", "look", "voice", "talking"]
 const INNER := ["then", "else", "do", "repeat"]      # where a step holds other steps
 const KINDS_OF_TALK := ["story", "battle", "chatter"]
 # What a host can send to a joining player. The same numbers as in send/parcel.gd, which a test compares.
@@ -327,6 +327,7 @@ func _scenario(n: String) -> void:
 		_say("error", "minutes", "This is a number of minutes, up to 600.")
 	if _s.has("version") and not _s.version is String:
 		_say("error", "version", "The version is written in quotes, like \"1.0\".")
+	_talking("", _s)
 	for n_ in _list(_s.get("tried_with", []), "tried_with"):
 		if not _is_whole(n_):
 			_say("error", "tried_with", "This is a list of whole numbers.")
@@ -1209,6 +1210,13 @@ func _line(at: String, line) -> void:
 		_known(at + ".look", line.look, _part("places"), "place")
 	if line.has("voice"):
 		_voice(at + ".voice", line.voice)
+	_talking(at, line)
+
+
+## How lines are heard, in the scenario, a person or a line.
+func _talking(at: String, entry: Dictionary) -> void:
+	if entry.has("talking"):
+		_known(at + ".talking" if at != "" else "talking", entry.talking, w.talkings, "way to talk")
 
 
 ## A recording of somebody who speaks. The line stays as long as it lasts, so it can't be endless.
@@ -2553,7 +2561,7 @@ func _person(n: String, among: Dictionary, at: String) -> void:
 		if not _is(p.get("soldier"), true):
 			_say("warning", at + ".class", "This does nothing, because only a soldier is on the field. Add \"soldier\": true.")
 	var about: Dictionary = w.parts.people.fields
-	for key in ["face"] + ON_THE_FIELD:
+	for key in ["face", "talking", "noise", "noise_pitch"] + ON_THE_FIELD:
 		if not p.has(key) or _not_yet("%s.%s" % [at, key], about[key], key):
 			continue
 		if about[key].kind == "yes_no":

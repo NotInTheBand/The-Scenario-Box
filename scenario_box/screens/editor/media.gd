@@ -275,14 +275,17 @@ func _add(some: Array, replace: bool, done: Callable) -> void:
 
 # --- Choosing one --------------------------------------------------------------------------------
 
-## The list of files of one kind, "sound" or "png". `done` gets the name in the pack, or null for none.
-func choose(near: Rect2, kind: String, now: Variant, done: Callable, can_go := true) -> void:
+## The list of files of one kind, "sound" or "png". `done` gets the name in the pack, or null for none. `others` are
+## rows that aren't files, each with what `other` gets when it is chosen.
+func choose(near: Rect2, kind: String, now: Variant, done: Callable, can_go := true, others := [], other := Callable()) -> void:
 	files.look_again()
 	var all := [["+", say("media.from_pc"), "", ""]]
 	if now is String and now != "" and kind == "sound":
 		all.append([">", say("media.play"), "", ""])
 	if now is String and can_go:
 		all.append(["-", say("media.without"), "", ""])
+	for one in others:
+		all.append(["=" + one[0], one[1], one[2], ""])
 	for f in files.media():
 		if f.sound == (kind == "sound"):
 			all.append([f.file, look.plain(f.file.get_file(), 48), look.clock(ceilf(f.seconds)) if f.sound else "", ""])
@@ -291,5 +294,7 @@ func choose(near: Rect2, kind: String, now: Variant, done: Callable, can_go := t
 			ask_for_files.call_deferred(done, kind)
 		elif one == ">":
 			play(now)
+		elif one.begins_with("="):
+			other.call(one.substr(1))
 		else:
 			done.call(null if one == "-" else one))

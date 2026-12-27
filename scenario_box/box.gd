@@ -176,7 +176,6 @@ func _map(home: String, reader, only: String, as_json: bool) -> int:
 func _lines(home: String, reader, only: String, as_json: bool) -> int:
 	var script = load(home + "/edit/lines.gd")
 	var reads = script.new()
-	reads.setup(reader.words, load(home + "/screens/editor/files.gd").media_name)
 	var all := {}
 	var rows := []
 	for n in reader.scenarios:
@@ -186,6 +185,7 @@ func _lines(home: String, reader, only: String, as_json: bool) -> int:
 		var said: Dictionary = script.noted(s).said
 		var people: Dictionary = reader.pack.get("people", {}).duplicate() if reader.pack.get("people") is Dictionary else {}
 		people.merge(s.get("people", {}) if s.get("people") is Dictionary else {}, true)
+		reads.setup(reader.words, load(home + "/screens/editor/files.gd").media_name, func(line): return reader.talking_of(line, people.get(line.get("who")), s))
 		all[n] = reads.lines(s).map(func(l):
 			var name = people[l.who].get("name", l.who) if l.who is String and people.get(l.who) is Dictionary else l.who
 			return {"file": script.file_of(l), "who": reader.words(name) if name is String else "", "by": l.by if l.by is String else "", "text": l.text,

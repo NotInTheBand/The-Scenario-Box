@@ -70,7 +70,7 @@ func _which_text(whose_lines := []) -> void:
 		there[l.called] = l
 	var tries := []
 	for t in texts:
-		var some: Array = t.lines.filter(func(n: Variant) -> bool: return there.has(n) and (with_done or there[n].state != "there"))
+		var some: Array = t.lines.filter(func(n: Variant) -> bool: return there.has(n) and _counts(there[n]))
 		if some.size() > 1:
 			tries.append({"who": t.who, "lines": some.map(func(n: String) -> Dictionary: return there[n]), "off": -0.15})      # these surely went out
 	tries.reverse()
@@ -147,7 +147,12 @@ func _looks_long() -> bool:
 
 ## The lines of one person ("" for everybody) that wait for a clip.
 func open_lines(who: String) -> Array:
-	return lines.filter(func(l: Dictionary) -> bool: return (only.is_empty() or only.has(l.called)) and (with_done or l.state != "there") and (who == "" or (l.who if l.who is String else "") == who))
+	return lines.filter(func(l: Dictionary) -> bool: return (only.is_empty() or only.has(l.called)) and _counts(l) and (who == "" or (l.who if l.who is String else "") == who))
+
+
+# Does this line wait for a clip, or does the maker want all of them? One that is heard as noises or not at all never does.
+func _counts(l: Dictionary) -> bool:
+	return lines_gd.waits(l.state) or with_done and l.state == "there"
 
 
 ## Everybody who has a line, with those first that have the most.
@@ -241,7 +246,7 @@ func _cut() -> void:
 		_loud.append_array(quiet)
 	_pauses = cut.pauses(_loud)
 	var who: Array = by_voice.values()
-	var some := lines.filter(func(l: Dictionary) -> bool: return (only.is_empty() or only.has(l.called)) and (with_done or l.state != "there") and ("" in who or (l.who if l.who is String else "") in who))
+	var some := lines.filter(func(l: Dictionary) -> bool: return (only.is_empty() or only.has(l.called)) and _counts(l) and ("" in who or (l.who if l.who is String else "") in who))
 	var there := some.filter(func(l: Dictionary) -> bool: return not left_out.has(l.called))
 	var got: Array = cut.pieces(_loud, there.map(func(l: Dictionary) -> float: return lines_gd.seconds_for(l.text)))
 	var at := 0

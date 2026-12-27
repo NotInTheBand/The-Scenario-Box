@@ -545,7 +545,7 @@ func _sheet(entry: Dictionary) -> Control:
 		picture.content = entry.get("plan", {})
 	picture.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	# Large text needs the room more than the picture does.
-	picture.custom_minimum_size.y = 150 if look.big < 1.3 else 40
+	picture.custom_minimum_size.y = 90 if look.big < 1.3 else 40
 	all.add_child(picture)
 	# With big text the lines about a save need its room, or "Back" would lie outside of a small window.
 	picture.visible = not _is_small() and not (entry.get("saved") is Dictionary and look.big > 1.2)
@@ -586,6 +586,8 @@ func _sheet(entry: Dictionary) -> Control:
 		story.add_child(_version_line(entry))
 	story.add_child(look.gap(2))
 	story.add_child(look.paragraph(entry.get("about", ""), 5, 16, look.SOFT))
+	if _story != null and _shows(entry) != "":
+		story.add_child(look.paragraph(_shows(entry), 6, 14, look.SOFT))
 
 	var problems: Array = entry.get("problems", [])
 	var side: VBoxContainer = look.column(8)
@@ -767,12 +769,17 @@ func _add_progress(into: VBoxContainer, progress: Dictionary) -> void:
 			into.add_child(line)
 
 
+# What one of our demos is there to show. Which words these are goes by the name of its file.
+func _shows(entry: Dictionary) -> String:
+	var key: String = "page.demo." + str(entry.scenario)
+	return look.say("page.demo_shows", {what = look.say(key)}) if entry.get("ours", false) and look.words.has(key) else ""
+
+
 # The way into the editor, for whoever wants to see how it is made or go on with their own.
 func _add_editing(into: HBoxContainer, entry: Dictionary) -> void:
 	var copy: bool = not entry.get("mine", false)
-	# What a demo is there to show stands beside the button that opens it. Which words these are goes by the name of its file.
-	var shows: String = "page.demo." + str(entry.scenario)
-	var words: String = look.say("page.own_help") if not copy else look.say("page.demo_shows", {what = look.say(shows)}) if look.words.has(shows) else ""
+	# With large text there is no room beside the button, so what it shows stands above, where it can be scrolled.
+	var words: String = look.say("page.own_help") if not copy else _shows(entry) if _story == null else ""
 	_fill_received(into, words, "", Callable(),
 		"page.demo_open" if copy else "page.own_open", func() -> void: edit.emit(entry.pack, entry.scenario, copy))
 	(into.get_child(0) as Label).max_lines_visible = 3

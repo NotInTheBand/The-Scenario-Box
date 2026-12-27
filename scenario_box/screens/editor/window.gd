@@ -1052,6 +1052,8 @@ func _open_now(folder: String, name: String, copy: bool, kept := {}) -> bool:
 		files.make_copy(scenario)
 	work_on(scenario if kept.is_empty() else kept, not copy and kept.is_empty())
 	_is_copy = copy
+	# Who opens a mission wants to see who is in it. Only a map without anybody begins with the map.
+	set_work("mission" if not mission.all_of("groups").is_empty() else "map")
 	if not kept.is_empty():
 		_take_scripts(files.kept_file())
 	return true

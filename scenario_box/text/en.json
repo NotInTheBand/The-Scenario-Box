@@ -2805,7 +2805,7 @@
   "map.guided.trigger_about": "This is the heart of every mission. A trigger says: when this happens, do that.",
   "map.guided.do_trigger_choose": "Press Escape until no tool is in your hand. Then click the enemy squad on the map.",
   "map.guided.do_trigger_press": "Press T. Choose \"has lost half\", then \"somebody speaks\", then your talk.",
-  "map.guided.do_trigger_fill": "Click what is still red and choose from the list, until it says when it happens and who speaks.",
+  "map.guided.do_trigger_fill": "Click what has a dashed line around it and choose from the list, until it says when it happens and who speaks.",
   "map.guided.play": "Play it",
   "map.guided.play_about": "Loading takes about half a minute. A bar at the top of the battle brings you back here.",
   "map.guided.do_play": "Press Play it, at the top right.",

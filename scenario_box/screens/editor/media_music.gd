@@ -22,13 +22,13 @@ func fill(all: VBoxContainer) -> void:
 	var ids: Array = media.mission.ids("music")
 	all.add_child(media.look.paragraph(say("music.none_yet" if ids.is_empty() else "queue.about"), 4, 15 if ids.is_empty() else 14, media.look.SOFT))
 	for id in ids.slice(0, MOST_SHOWN):
-		_row(id)
+		_row(all, id)
 
 
-func _row(id: String) -> void:
+func _row(all: VBoxContainer, id: String) -> void:
 	var look: RefCounted = media.look
 	var e: Dictionary = media.mission.entry(id)
-	var row: HBoxContainer = media._panel(id in media.sheet.desk.chosen)
+	var row: HBoxContainer = media.panel(all, id in media.sheet.desk.chosen)
 	row.get_parent().gui_input.connect(func(event: InputEvent) -> void:
 		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 			media.window._let_go()
@@ -39,7 +39,7 @@ func _row(id: String) -> void:
 	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(words)
 	words.add_child(look.paragraph(media.mission.title(id), 1, 16, look.INK, 600))
-	words.add_child(look.paragraph("%s · %s" % [in_short(e), media._when(id, e)], 2, 13, look.SOFT))
+	words.add_child(look.paragraph("%s · %s" % [in_short(e), _when(id, e)], 2, 13, look.SOFT))
 	var now: Label = look.label("", 13, look.ACCENT)
 	now.visible = false
 	words.add_child(now)
@@ -53,11 +53,18 @@ func _row(id: String) -> void:
 	_tell()
 
 
+func _when(id: String, e: Dictionary) -> String:
+	var out: Array = media.moments_of(e).map(media.moment_name)
+	if media.mission.used_by(id).any(func(one: Dictionary) -> bool: return media.mission.part_of(one.id) in ["events", "own_steps"]):
+		out.append(say("goal.by_trigger"))
+	return ", ".join(out) if not out.is_empty() else say("music.never")
+
+
 ## "3 tracks, mixed · 6:40", or the name of its one file.
 func in_short(e: Dictionary) -> String:
 	var all := tracks(e)
 	if all.size() == 1 and not e.has("files"):
-		return media._called(all[0])
+		return media.called(all[0])
 	var out := say("queue.one_track") if all.size() == 1 else say("queue.tracks", {"count": all.size()})
 	if media.mission._yes(e.get("shuffle")) and all.size() > 1:
 		out += ", " + say("queue.mixed")
@@ -69,7 +76,7 @@ func in_short(e: Dictionary) -> String:
 
 func seconds_of(file: Variant) -> float:
 	var reader: RefCounted = media.files.pack_reader()
-	return reader.ogg_seconds(file) if reader != null and file is String else 0.0
+	return reader.sound_seconds(file) if reader != null and file is String else 0.0
 
 
 # --- Its tracks ----------------------------------------------------------------------------------
@@ -120,24 +127,27 @@ func drop_track(id: String, i: int) -> void:
 		media.mission.change(id, with_tracks(all))
 
 
-## Sounds that came in while the music was in front: into the queue that is chosen, or as a new one.
-func came(files: Array) -> void:
-	files = files.filter(func(f: Variant) -> bool: return f is String and media.is_sound(f))
-	if files.is_empty():
-		return
+## Sounds that came in while this tab is in front: into the queue that is chosen, or as a new one. Says how many.
+func came(files: Array) -> int:
+	files = files.filter(func(f: Variant) -> bool: return f is String and f.get_extension() in media.files.reader_script().SOUNDS)
+	if media.open_tab != "music" or not media.is_visible_in_tree() or files.is_empty():
+		return 0
 	var chosen: Array = media.sheet.desk.chosen
 	if chosen.size() == 1 and media.mission.part_of(chosen[0]) == "music":
+		var before := tracks(media.mission.entry(chosen[0])).size()
 		add_tracks(chosen[0], files)
-		return
-	var made := with_tracks(files.slice(0, most()))
+		return tracks(media.mission.entry(chosen[0])).size() - before
+	files = files.slice(0, most())
+	var made := with_tracks(files)
 	for key in made.keys():
 		if made[key] == null:
 			made.erase(key)
 	var id: String = media.mission.add("music", made, str(files[0]).get_file().get_basename())
 	if id == "":
 		media.sheet.desk.tell(media.sheet.desk.edits.why)
-	else:
-		media.sheet.desk.choose([id])
+		return 0
+	media.sheet.desk.choose([id])
+	return files.size()
 
 
 # --- The panel at the right ----------------------------------------------------------------------
@@ -158,11 +168,9 @@ func panel(details: Object, e: Dictionary) -> void:
 	for i in mini(all.size(), most() + 5):
 		_track(details, id, all, i)
 	var add: Button = parts.button(say("queue.add"), Callable(), "plus", say("queue.add_tip"))
-	add.pressed.connect(func() -> void: media.choose(add.get_global_rect(), "sound", null, func(file: Variant) -> void:
-		if file is String:
-			add_tracks(id, [file])
-		elif file is Array:
-			add_tracks(id, file), false))
+	add.pressed.connect(func() -> void: media.choose(add.get_global_rect(), "sound", null, func(some: Variant) -> void:
+		if some is Array:
+			add_tracks(id, some), false, true))
 	add.disabled = all.size() >= most()
 	details._all.add_child(add)
 	var when: VBoxContainer = look.column(2)
@@ -194,15 +202,13 @@ func _track(details: Object, id: String, all: Array, i: int) -> void:
 	var look: RefCounted = details.look
 	var parts: RefCounted = details.parts
 	var row: HBoxContainer = look.row(2)
-	var hear: Button = media._play_button(all[i], media.mission.entry(id).get("loudness", 100))
+	var hear: Button = media.play_button(all[i], media.mission.entry(id).get("loudness", 100))
 	row.add_child(hear)
-	var name_: Button = parts.button(("%d  " % (i + 1) if all.size() > 1 else "") + media._called(all[i]).get_basename(), Callable(), "", str(all[i]).get_file())
+	var name_: Button = parts.button(("%d  " % (i + 1) if all.size() > 1 else "") + media.called(all[i]).get_basename(), Callable(), "", str(all[i]).get_file())
 	name_.clip_text = true
 	name_.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	name_.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_.pressed.connect(func() -> void: media.choose(name_.get_global_rect(), "sound", all[i], func(file: Variant) -> void:
-		if file is Array and not file.is_empty():
-			file = file[0]
 		var now := tracks(media.mission.entry(id))
 		if file is String and i < now.size():
 			now[i] = file
@@ -326,7 +332,7 @@ func _tell() -> void:
 		if is_instance_valid(line):
 			line.visible = id == _hears and not one.is_empty()
 			if line.visible:
-				line.text = say("queue.silent_now") if one.rests > 0.0 else "%s  %s / %s" % [media._called(one.file), media.look.clock(floorf(one.at)), media.look.clock(roundf(one.long))]
+				line.text = say("queue.silent_now") if one.rests > 0.0 else "%s  %s / %s" % [media.called(one.file), media.look.clock(floorf(one.at)), media.look.clock(roundf(one.long))]
 	for spot in _spots:
 		if is_instance_valid(spot.name):
 			var on: bool = spot.id == _hears and not one.is_empty() and one.rests <= 0.0 and one.order[one.i] == spot.i

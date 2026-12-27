@@ -1209,7 +1209,7 @@ func _music(e: Dictionary) -> void:
 	var sheet: Control = window._mission_sheet
 	_heading(say("one.music"))
 	_short_name()
-	sheet.media.music.panel(self, e)
+	sheet.media.tab("music").panel(self, e)
 	_note(e)
 	_happens()
 	_buttons()

@@ -10,6 +10,7 @@ const HOWS := ["start", "now"]
 const AT_ONCE := 10.0           # what the host brings in the first seconds stands there from the start
 const MOST := 2000              # entries of the diary
 const MOST_LINES := 40
+const MEDIA := ["ogg", "mp3", "wav", "png"]     # as in reader.gd
 const FOLDER := "Gods Eye View" # where the maker finds the new events in the editor
 const MEND := 30                # rounds of leaving out what the checker refuses
 const LATEST := 5999            # seconds, the longest time a scenario writes
@@ -260,7 +261,7 @@ static func _mute(x) -> bool:
 	var had := false
 	if x is Dictionary:
 		for key in ["voice", "picture"]:
-			if x.get(key) is String and x[key].get_extension() in ["ogg", "png"]:      # a person's "voice" is a word
+			if x.get(key) is String and x[key].get_extension() in MEDIA:      # a person's "voice" is a word
 				x.erase(key)
 				had = true
 	if x is Array or x is Dictionary:

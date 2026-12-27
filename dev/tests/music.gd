@@ -277,6 +277,34 @@ func test_played() -> void:
 	sound.free()
 
 
+## "clips" in pack.json can cut the silence off a file and even its loudness out.
+func test_cut_and_evened_out() -> void:
+	var cut := tone(1.0)
+	cut.set_meta("from", 0.2)
+	cut.set_meta("to", 0.7)
+	cut.set_meta("gain", 6.0)
+	var p := player({"m": {"files": ["a", "b"]}, "one": {"file": "a", "loudness": 50}}, {"a": cut, "b": tone(5.0)})
+	var leads: Node = p[0]
+	var sound: Node = p[1]
+	leads.hear({"m": "music", "music": "m", "fade": 0.0})
+	check(absf(leads.now().long - 0.5) < 0.01, "only what is heard counts: %s" % leads.now().long)
+	check(sound._music.get_playback_position() >= 0.19 and sound.music_at() < 0.1, "it begins behind the silence")
+	check(absf(sound._music.volume_linear - db_to_linear(6.0)) < 0.01 and absf(sound.music_loudness_now() - 100.0) < 0.5, "louder, as its entry says")
+	var from := Time.get_ticks_msec()
+	check(await until(func() -> bool: return sound.music_now() == "b") and Time.get_ticks_msec() - from < 800, "and the next comes before the silence at its end")
+	leads.hear({"m": "music", "music": "one", "fade": 0.0})
+	sound.music_loudness(40.0, 0.0)
+	check(absf(sound._music.volume_linear - 0.4 * db_to_linear(6.0)) < 0.01, "another loudness keeps what evens it out")
+	var mine: AudioStreamPlayer = sound._music
+	var latest := 0.0
+	for i in 80:
+		await wait(0.02)
+		latest = maxf(latest, mine.get_playback_position() if is_instance_valid(mine) else 9.0)
+	check(sound._music == mine and latest < 0.76, "alone it goes round without its silence: %s" % latest)
+	leads.free()
+	sound.free()
+
+
 func test_coming_in_late() -> void:
 	var sounds := {"a": tone(10.0), "b": tone(20.0), "c": tone(30.0), "horn": tone(4.0)}
 	var music := {"m": {"files": ["a", "b"]}, "one": {"file": "c"}, "horn": {"file": "horn"}}

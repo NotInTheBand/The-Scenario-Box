@@ -27,7 +27,7 @@ func begin(music: Variant, the_streams: Callable) -> void:
 	stream_of = the_streams
 	queue.length = func(file: String) -> float:
 		var stream := _stream(file)
-		return stream.get_length() if stream != null else 0.0
+		return sound.length_of(stream) if stream != null else 0.0
 
 
 ## What belongs to no message: the briefing and the closing screen. "" for silence.

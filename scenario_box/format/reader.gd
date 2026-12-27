@@ -1,15 +1,19 @@
 extends RefCounted
-# Reads a scenario pack from its folder. A pack comes from a stranger: only .json, .ogg and .png count, nothing goes
+# Reads a scenario pack from its folder. A pack comes from a stranger: only the kinds in DATA count, nothing goes
 # through the engine's own loading, and no path may leave the folder.
 
-const DATA := ["json", "ogg", "png"]
+const SOUNDS := ["ogg", "mp3", "wav"]     # what can be heard. Whoever has to know asks here
+const MEDIA := ["ogg", "mp3", "wav", "png"]
+const DATA := ["json", "ogg", "mp3", "wav", "png"]
 const PLAIN := ["txt", "md"]        # may lie in the folder, are never read
 const LEFTOVERS := [".ds_store", "thumbs.db", "desktop.ini"]     # Windows and Mac put these there by themselves. Never read
 const MOST_FILES := 2000
 const MOST_DEEP := 6
 const MOST_NESTED := 40     # lists and entries inside of each other in a file
 const MOST_FOUND := 500
-const MOST_OGG := 20 * 1024 * 1024
+const MOST_SOUND := 20 * 1024 * 1024
+const LEAST_GAIN := -24.0           # dB, in "clips"
+const MOST_GAIN := 12.0
 const MOST_PNG := 8 * 1024 * 1024
 const MOST_PIXELS := 2048
 
@@ -37,6 +41,7 @@ var _wrong_files := {}              # files with an error in `found`
 var _listed := 0                    # files and folders seen
 var _taken := 0                     # bytes of all .json files read
 var _seconds := {}                  # sound -> its length
+var _clips := {}                    # sound -> its entry in "clips", looked through
 var _name := RegEx.create_from_string("^[a-z][a-z0-9_]*\\z")
 var _path := RegEx.create_from_string("^[A-Za-z0-9_][A-Za-z0-9_ \\-]*(/[A-Za-z0-9_][A-Za-z0-9_ \\-]*)*\\.[a-z0-9]+\\z")
 var _string := RegEx.create_from_string("\"[^\\\\\"]*+(?:\\\\.[^\\\\\"]*+)*+\"")
@@ -60,6 +65,7 @@ func open(from: String) -> bool:
 	_listed = 0
 	_taken = 0
 	_seconds = {}
+	_clips = {}
 	found = []
 	if not DirAccess.dir_exists_absolute(folder):
 		say("error", "", "", "There is no folder here: %s" % folder)
@@ -161,6 +167,19 @@ func names_in(data: Dictionary, key: String, file: String, otherwise: Array) -> 
 	return good
 
 
+static func is_sound(path) -> bool:
+	return path is String and path.get_extension() in SOUNDS
+
+
+static func is_media(path) -> bool:
+	return path is String and path.get_extension() in MEDIA
+
+
+## Whether a scenario may name this sound. Looks only at the list, as `has_file` does.
+func has_sound(path) -> bool:
+	return is_sound(path) and files.has(path)
+
+
 ## Whether a scenario may name this file. Looks only at the text and the list made in open(), never at the disk.
 func has_file(path, ending: String) -> bool:
 	return path is String and path.get_extension() == ending and files.has(path)
@@ -170,13 +189,102 @@ func bytes(path: String) -> PackedByteArray:
 	return FileAccess.get_file_as_bytes(folder.path_join(path)) if files.has(path) else PackedByteArray()
 
 
-## Seconds of an .ogg sound, read from its own headers. 0 if it can't be told. Many lines may name one file, so it is looked at once.
-func ogg_seconds(path: String) -> float:
-	if not has_file(path, "ogg"):
+## How long a sound of the pack is heard, in seconds: without the silence that its entry in "clips" cuts off. 0 if it can't be told.
+func sound_seconds(path) -> float:
+	if not has_sound(path):
+		return 0.0
+	var all := whole_seconds(path)
+	var c := clip(path)
+	return maxf(0.0, minf(all, c.get("to", all)) - c.get("from", 0.0))
+
+
+## How long the file itself is. Many lines may name one, so it is looked at once.
+func whole_seconds(path: String) -> float:
+	if not path.get_extension() in SOUNDS or not files.has(path):
 		return 0.0
 	if not _seconds.has(path):
-		_seconds[path] = _length_of(FileAccess.open(folder.path_join(path), FileAccess.READ))
+		match path.get_extension():
+			"ogg": _seconds[path] = _length_of(FileAccess.open(folder.path_join(path), FileAccess.READ))
+			"mp3": _seconds[path] = _mp3_seconds(bytes(path))
+			"wav": _seconds[path] = _wav_seconds(FileAccess.open(folder.path_join(path), FileAccess.READ))
 	return _seconds[path]
+
+
+## What pack.json says about a sound, as far as it makes sense: {"gain": dB, "from": seconds, "to": seconds}, all optional.
+func clip(path: String) -> Dictionary:
+	var all = pack.get("clips")
+	var c = all.get(path) if all is Dictionary else null
+	if not c is Dictionary or c.is_empty() or not files.has(path):
+		return {}
+	if not _clips.has(path):
+		_clips[path] = clip_from(c, whole_seconds(path))
+	return _clips[path]
+
+
+## The entry without what is wrong in it.
+static func clip_from(c: Dictionary, seconds: float) -> Dictionary:
+	var out := {}
+	for key in ["gain", "from", "to"]:
+		var x = c.get(key)
+		if (x is float or x is int) and is_finite(x):
+			out[key] = float(x)
+	if out.has("gain"):
+		out.gain = clampf(out.gain, LEAST_GAIN, MOST_GAIN)
+	# At least a tenth of a second has to be left.
+	if out.get("from", 0.0) < 0.0 or out.get("to", seconds) > seconds + 0.05 or out.get("to", seconds) - out.get("from", 0.0) < 0.1:
+		out.erase("from")
+		out.erase("to")
+	return out
+
+
+# The pieces of an .mp3 are counted, because what it says itself may be wrong. media.gd looks closer before it is played.
+static func _mp3_seconds(b: PackedByteArray) -> float:
+	const SPEEDS := [[0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 0], [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160, 0]]
+	var at := 0
+	if b.size() > 10 and b.slice(0, 3).get_string_from_ascii() == "ID3":
+		at = 10 + ((b[6] & 127) << 21 | (b[7] & 127) << 14 | (b[8] & 127) << 7 | b[9] & 127) + (10 if b[5] & 16 else 0)
+	var out := 0.0
+	var lost := 0
+	while at >= 0 and at + 4 <= b.size() and lost < 4096:
+		var kind := b[at + 1] >> 3 & 3
+		var third := b[at + 2]
+		var kbit: int = SPEEDS[0 if kind == 3 else 1][third >> 4]
+		if b[at] != 0xff or b[at + 1] & 0xe6 != 0xe2 or kind == 1 or kbit == 0 or third & 0x0c == 0x0c:
+			at = b.find(0xff, at + 1)
+			lost += 1
+			continue
+		var rate: int = [44100, 48000, 32000][third >> 2 & 3] >> [2, 0, 1, 0][kind]
+		var many := 1152 if kind == 3 else 576
+		at += many * 125 * kbit / rate + (third >> 1 & 1)
+		if at <= b.size():
+			out += float(many) / rate
+	# The first piece often only counts the others, and there is a little silence in front and behind.
+	return minf(out, 3600.0) if out > 0.1 else 0.0
+
+
+static func _wav_seconds(f: FileAccess) -> float:
+	if f == null or f.get_length() < 44 or f.get_buffer(4).get_string_from_ascii() != "RIFF":
+		return 0.0
+	f.seek(8)
+	if f.get_buffer(4).get_string_from_ascii() != "WAVE":
+		return 0.0
+	var a_second := 0
+	for i in 100:
+		var name_ := f.get_32()
+		var size := f.get_32()
+		var here := f.get_position()
+		if f.eof_reached() or name_ == 0x20746d66 and size < 16:
+			return 0.0
+		if name_ == 0x20746d66:
+			f.get_16()
+			var channels := f.get_16()
+			var rate := f.get_32()
+			f.seek(here + 14)
+			a_second = channels * rate * f.get_16() / 8
+		elif name_ == 0x61746164:
+			return minf(float(mini(size, f.get_length() - here)) / a_second, 3600.0) if a_second >= 8000 else 0.0
+		f.seek(mini(here + size + (size & 1), f.get_length()))
+	return 0.0
 
 
 static func _length_of(f: FileAccess) -> float:
@@ -346,7 +454,7 @@ func difficulty_value() -> Dictionary:
 
 ## How long a line stays: its voice, or the longest of its texts, so that nobody's language is cut short.
 func line_seconds(line: Dictionary) -> float:
-	var voice := ogg_seconds(line["voice"]) if line.has("voice") else 0.0
+	var voice := sound_seconds(line["voice"]) if line.get("voice") is String else 0.0
 	if voice > 0.0:
 		return voice + 0.3
 	var say_ = line.get("say", "")
@@ -470,13 +578,13 @@ func _list(inside: String, deep: int) -> void:
 		elif kind in PLAIN or n == "LICENSE" or n.to_lower() in LEFTOVERS or n.begins_with("._"):
 			continue
 		elif not kind in DATA:
-			say("error", path, "", "A scenario pack holds only data: .json, .ogg and .png. This kind of file isn't allowed.")
+			say("error", path, "", "A scenario pack holds only data: .json, .ogg, .mp3, .wav and .png. This kind of file isn't allowed.")
 		elif _path.search(path) == null:
 			say("error", path, "", "File names here may only have letters, digits, _, - and spaces, and the ending in small letters.")
 		else:
 			var f := FileAccess.open(here + "/" + n, FileAccess.READ)
 			var size := f.get_length() if f != null else 0
-			var most: int = {"json": limit("file_kb", 2048) * 1024, "ogg": MOST_OGG, "png": MOST_PNG}[kind]
+			var most: int = {"json": limit("file_kb", 2048) * 1024, "png": MOST_PNG}.get(kind, MOST_SOUND)
 			if size > most:
 				say("error", path, "", "This file is too large: %d KB, at most %d." % [size / 1024, most / 1024])
 			else:

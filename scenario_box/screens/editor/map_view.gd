@@ -552,7 +552,10 @@ func _draw_one(on: Control, thing: Array, to: Transform2D) -> void:
 		_draw_small(on, thing, to)
 		return
 	if chosen.has(thing[0]):
-		symbols.glow(on, thing[1], thing[2], to)
+		if small and not thing[1] in LAND:
+			on.draw_circle(to * map_data.middle_of(thing[1], thing[2]), 3.0, symbols.CHOSEN, true, -1.0, true)
+			return
+		symbols.glow(on, thing[1], thing[2], to, symbols.CHOSEN, chosen.size() > 1)
 	if thing[1] == "country.hills" and hills != null:
 		return
 	symbols.draw(on, thing[1], thing[2], to, thing[3] if thing.size() > 3 else "")

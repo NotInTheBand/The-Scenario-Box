@@ -19,6 +19,8 @@ const ALL := {
 }
 const REACH := 12                  # metres in which somebody is found
 const HIDE := 20                   # metres around a group that lies in wait
+const TRAP := 100                  # metres around those who lie in wait: whoever gets there is attacked
+const THEIR_OWN := ""              # the place of an ambush that is made around those who lie in wait
 const BEGIN := "0:20"
 
 var window: CanvasLayer
@@ -77,7 +79,13 @@ func _begin(name: String) -> void:
 	var people: Array = _from.filter(func(id: String) -> bool: return mission.part_of(id) == "people").map(mission.name_of)
 	for n in groups if people.is_empty() else []:
 		people += mission.entry("groups." + n).people if mission.entry("groups." + n).get("people") is Array else []
-	if areas.is_empty() and mission.ids("areas").size() == 1:
+	# With one group of the enemy there is no question who it is. For waves it could just as well be the one that guards something.
+	if groups.is_empty() and name in ["ambush", "all_gone"]:
+		groups = mission.ids("groups").filter(func(id: String) -> bool: return mission.is_enemy(mission.side_of(id))).map(mission.name_of)
+		groups = groups if groups.size() == 1 else []
+	if areas.is_empty() and name == "ambush":
+		areas = [THEIR_OWN]
+	elif areas.is_empty() and mission.ids("areas").size() == 1:
 		areas = [mission.name_of(mission.ids("areas")[0])]
 	if people.is_empty() and mission.ids("people").size() == 1:
 		people = [mission.name_of(mission.ids("people")[0])]
@@ -93,6 +101,13 @@ func _begin(name: String) -> void:
 				var led: Array = mission.led_by_players()
 				usual = led[0] if not led.is_empty() else null
 		values[blank] = usual
+	# An enemy who gets there, or players who are gone, is what loses a mission.
+	if name in ["exit", "all_gone"] and not groups.is_empty():
+		var led: Array = mission.led_by_players()
+		var ours: bool = mission.side_of("groups." + groups[0]) in led
+		if name == "exit":
+			values["who"] = groups[0]
+		values["ending"] = "won" if ours == (name == "exit") else "lost"
 	_after = ""
 	if name == "waves":
 		_wins = mission.ids("goals").is_empty()
@@ -196,6 +211,8 @@ func _fill() -> void:
 			var bit := {"spot": blank, "field": blank, "kind": ALL[which].get(blank, ["text"])[0], "value": values.get(blank)}
 			if bit.value is Array and bit.value.size() > 3:
 				bit["shown"] = say("many", {"count": bit.value.size()})
+			elif bit.kind == "place" and window.parts.same(bit.value, THEIR_OWN):
+				bit["shown"] = say("ambush.around")
 			var chip: Button = window.blank.chip(bit, func(at: Button) -> void: _ask(blank, at.get_global_rect()), 16)
 			if bit.has("shown"):
 				chip.tooltip_text = look.plain(window.tell.value_text(bit.kind, bit.value), 600)
@@ -307,6 +324,19 @@ func _make_each_wave() -> void:
 
 
 func _make_ambush() -> void:
+	var place: String = values.place
+	if place == THEIR_OWN:
+		# In the middle between them, and as wide as they stand apart.
+		var stand: Array = values.groups.map(func(n: String) -> Variant: return mission.stands("groups." + n)).filter(func(at: Variant) -> bool: return at is Vector2)
+		if stand.is_empty():
+			wrong = look.say("map.blank.nothing")
+			return
+		var mid := Vector2.ZERO
+		for at in stand:
+			mid += at / stand.size()
+		var wide: float = stand.map(func(at: Vector2) -> float: return at.distance_to(mid)).max() + TRAP
+		var name: String = say("ambush.place", {"who": _title(values.groups[0])})
+		place = mission.name_of(mission.add("places", {"name": name, "at": [roundf(mid.x), roundf(mid.y)], "radius": roundf(wide)}, name))
 	for n in values.groups:
 		var at: Variant = mission.stands("groups." + n)
 		var fields := {"owner": "story", "seat": null}
@@ -315,7 +345,7 @@ func _make_ambush() -> void:
 			if hide != "":
 				fields["order"] = {"do": "hold", "place": mission.name_of(hide), "quiet": true}
 		mission.change("groups." + n, fields)
-	_trigger(say("ambush"), {"enters": values.place, "who": values.who}, values.groups.map(func(n: String) -> Dictionary: return {"order": n, "do": "attack", "place": values.place}))
+	_trigger(say("ambush"), {"enters": place, "who": values.who}, values.groups.map(func(n: String) -> Dictionary: return {"order": n, "do": "attack", "place": place}))
 
 
 func _make_alarm() -> void:

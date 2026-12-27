@@ -298,7 +298,9 @@
     "half_a_minute": { "kind": "battle", "lines": [{ "who": "warden", "say": "@loads.t.half_a_minute", "by": "shout" }] },
     "no_trucks": { "kind": "story", "lines": [{ "who": "tilly", "say": "@loads.t.no_trucks", "by": "radio" }] },
     "trucks_stand": { "kind": "battle", "lines": [{ "who": "tilly", "say": "@loads.x.trucks_stand", "by": "radio" }] },
-    "trucks_still_stand": { "kind": "battle", "lines": [{ "who": "haddad", "say": "@loads.x.trucks_still_stand", "by": "radio" }] }
+    "trucks_still_stand": { "kind": "battle", "lines": [{ "who": "haddad", "say": "@loads.x.trucks_still_stand", "by": "radio" }] },
+    "clock_seven": { "kind": "battle", "lines": [{ "who": "warden", "say": "@loads.x.clock_seven", "by": "radio" }] },
+    "clock_four": { "kind": "battle", "lines": [{ "who": "warden", "say": "@loads.x.clock_four", "by": "radio" }] }
   },
   "events": {
     "opening": {
@@ -748,6 +750,19 @@
     "trucks_still_stand": {
       "when": { "all": [{ "after": "2:25" }, { "value": "saved", "at_most": 0 }, { "value": "aboard", "at_most": 0 }] },
       "do": [{ "if": { "not": { "after": "3:15" } }, "then": [{ "talk": "trucks_still_stand", "meanwhile": true }] }]
+    },
+    "clock_seven": {
+      "when": { "all": [{ "after": "1:30" }, { "value": "bridge_in", "at_most": 420 }, { "not": { "value": "over" } }] },
+      "do": [{ "talk": "clock_seven", "meanwhile": true }]
+    },
+    "clock_four": {
+      "when": { "all": [{ "after": "1:30" }, { "value": "bridge_in", "at_most": 270 }, { "not": { "value": "over" } }] },
+      "do": [{ "talk": "clock_four", "meanwhile": true }]
+    },
+    "they_are_quicker": {
+      "note": "Hard: the second village has a minute less.",
+      "when": { "all": [{ "after": "2:15" }, { "value": "difficulty", "equals": "hard" }] },
+      "do": [{ "set": "north_is_next", "to": true }, { "set": "south_is_next", "to": true }]
     }
   },
   "endings": { "all_nine": { "result": "won", "title": "@loads.end.nine.title", "text": "@loads.end.nine" } },

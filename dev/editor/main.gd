@@ -128,7 +128,7 @@ func _part(path: String) -> GDScript:
 
 # --- Like a person -------------------------------------------------------------------------------
 
-func key(code: Key, ctrl := false, shift := false) -> void:
+func key(code: Key, ctrl := false, shift := false, alt := false) -> void:
 	for down in [true, false]:
 		var event := InputEventKey.new()
 		event.keycode = code
@@ -136,6 +136,7 @@ func key(code: Key, ctrl := false, shift := false) -> void:
 		event.pressed = down
 		event.ctrl_pressed = ctrl
 		event.shift_pressed = shift
+		event.alt_pressed = alt
 		Input.parse_input_event(event)
 		await _wait(0.02)
 

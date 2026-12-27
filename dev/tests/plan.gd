@@ -50,6 +50,7 @@ func _init() -> void:
 	now.remove_at(1)
 	plan.show_land(now)
 	check(plan._shown["country.woods.w"].entry.is_empty(), "a wood that is gone lies under red")
+	check(plan.waiting().get("country.woods.w") == true and plan.waiting().get("country.towns.t") == false, "and both are named as waiting: %s" % plan.waiting())
 	plan.show_land(land + [["country.fords.f", "country.fords", {"at": [40, 90], "width": 20}]])
 	check(not plan.is_empty(), "a ford that isn't built yet is shown")
 	plan.show_land(land)

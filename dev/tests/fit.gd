@@ -83,7 +83,7 @@ func _points(value, into: Array) -> Array:
 
 
 func test_starters_know_what_they_want() -> void:
-	check(starters.size() == 5, "there are five starters")
+	check(starters.size() == 7, "there are seven starters")
 	for file in starters:
 		var places: Dictionary = starters[file].places
 		check(lands.any(func(l: Dictionary) -> bool: return l.places.has_all(places.keys())),

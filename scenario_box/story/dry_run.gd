@@ -7,6 +7,14 @@ const HEARD := 9.0         # seconds until they forget what a warning told them
 const UNDER_FIRE := 3.0
 const ON_FOOT := 2.5       # metres in a second, for whoever a player leads somewhere. A guess, and in a battle fire slows them down
 const ON_WHEELS := 7.0
+## With "travel": "distance", an order takes as long as its way: between a squad that hurries and men who walk, as on the ruler of the
+## editor (edit/good_for.gd). Older dry runs keep what they were made with.
+const ON_FOOT_ALL_THE_WAY := 2.2
+const ON_WHEELS_ALL_THE_WAY := 5.6
+const FLYING := ["gunship", "helicopter"]
+const LEAST := 5.0           # seconds that an order takes, however near it is
+const LOOK_AROUND := 2.0     # seconds after which the game's AI looks for the nearest enemies again
+const FIGHTS_AT := 60.0      # metres between two groups at which a fight begins. A guess
 const HAPPENS := ["kill", "put", "walk", "die", "wound", "capture", "notice", "shoot_at", "call", "run_low", "ruin"]
 
 var s := {}
@@ -32,6 +40,9 @@ var seen := []
 var expected := {}
 var _by_plan := false       # what happens now stands in the plan
 var _walks := {}             # group -> {way, from, at, to}: where players take it
+var _hunts := {}             # group -> {way, from, at, what}: whom the game's AI leads goes for the nearest enemies
+var _hunted := {}            # group -> true, once it was told
+var _looked := 0.0           # when the hunters last looked around
 var _due := []              # orders under way: {at, message}
 var _shown := []
 var _fought := false         # whether the plan lets anybody be lost, shot at or noticed
@@ -39,6 +50,10 @@ var _last_note = null
 var _then := []              # what still happens by plan
 var _end := 0.0
 var _travel := 30.0
+var _by_distance := false
+## How somebody gets from one place to another: (from, to: Vector2, on_foot: bool) -> PackedVector2Array without `from`, empty if nothing
+## leads there. Without it everybody walks straight ahead, also through water.
+var find_way := Callable()
 var _answers := {}
 var _words: Callable
 var _seats := {}             # seat -> who has it
@@ -57,8 +72,8 @@ static func mistakes(plan: Dictionary, scenarios: Dictionary, everybody := {}) -
 	for key in plan:
 		if not key in ["scenario", "seed", "minutes", "travel", "seats", "chosen", "remember", "gone", "then", "answers", "expect", "note"]:
 			wrong.append("\"%s\" isn't known here." % str(key))
-	if plan.has("travel") and not is_time.call(plan.travel):
-		wrong.append("\"travel\" is a time, like \"0:30\".")
+	if plan.has("travel") and not is_time.call(plan.travel) and not (plan.travel is String and plan.travel == "distance"):
+		wrong.append("\"travel\" is a time, like \"0:30\", or \"distance\".")
 	for key in ["minutes", "seed"]:
 		if plan.has(key) and not (plan[key] is float or plan[key] is int):
 			wrong.append("\"%s\" is a number." % key)
@@ -198,7 +213,8 @@ func begin(new_engine, scenario: Dictionary, plan: Dictionary, words_list: Dicti
 	_then = plan.get("then", []).duplicate()
 	_then.sort_custom(func(a, b): return _seconds(a.at) < _seconds(b.at))
 	_end = float(plan.get("minutes", s.get("minutes", 30) * 2)) * 60.0
-	_travel = _seconds(plan.get("travel", "0:30"))
+	_by_distance = plan.get("travel") is String and plan.get("travel") == "distance"
+	_travel = 30.0 if _by_distance else _seconds(plan.get("travel", "0:30"))
 	_answers = plan.get("answers", {})
 	_words = words
 	_seats = seats
@@ -212,6 +228,9 @@ func is_running() -> bool:
 func step() -> void:
 	while not _then.is_empty() and _seconds(_then[0].at) <= t:
 		_happens(_then.pop_front())
+	if _by_distance and t >= _looked:
+		_looked = t + LOOK_AROUND
+		_hunt()
 	_walk()
 	_carry_out()
 	_tell_changes()
@@ -246,16 +265,19 @@ func ways() -> Dictionary:
 	for d in _due:
 		if not d.has("way") or not groups.has(d.message.group):
 			continue
-		var left: float = _length(d.way) * clampf((t - d.from) / maxf(0.1, d.at - d.from), 0.0, 1.0)
-		var i := 0
-		while i < d.way.size() - 2 and left > _apart(d.way[i], d.way[i + 1]):
-			left -= _apart(d.way[i], d.way[i + 1])
-			i += 1
-		out[d.message.group] = [_where(d.message.group)] + d.way.slice(i + 1)
+		out[d.message.group] = [_where(d.message.group)] + _along(d.way, _part(d))[1]
+	for n in _hunts:
+		if groups.has(n):
+			out[n] = [_where(n)] + _along(_hunts[n].way, _part(_hunts[n]))[1]
 	for n in _walks:
 		if groups.has(n):
-			out[n] = [_where(n), _walks[n].way[1]]
+			out[n] = [_where(n)] + _along(_walks[n].way, _part(_walks[n]))[1]
 	return out
+
+
+## Whether an order takes this group somewhere at the moment.
+func is_under_way(n: String) -> bool:
+	return groups.has(n) and (_hunts.has(n) or _due.any(func(d: Dictionary) -> bool: return d.has("way") and d.message.get("group") == n))
 
 
 ## Whether players are taking this group somewhere at the moment.
@@ -513,7 +535,11 @@ func _make_happen(x: Dictionary) -> void:
 		for d in _due:
 			if d.message.get("group") == n:
 				d.erase("way")
-		_walks[n] = {"way": [from, goal.duplicate()], "from": t, "at": t + _apart(from, goal) / (ON_WHEELS if groups[n].vehicles > 0 else ON_FOOT)}
+		var way := _around([from, goal.duplicate()], n)
+		if way.is_empty():
+			_tell("(%s can't get there: nothing leads across the water)" % n, {"no_way": n, "to": x.to})
+			return
+		_walks[n] = {"way": way, "from": t, "at": t + _length(way) / _pace(n)}
 		_tell("(%s goes to %s)" % [n, x.to if x.to is String else "%d, %d" % x.to])
 	elif x.has("put"):
 		_walks.erase(n)
@@ -630,6 +656,13 @@ func _ordered(message: Dictionary, travel: float) -> void:
 					d.at = t + travel * 2.0 * maxi(1, rounds)
 				elif message["do"] == "search":
 					d["look_for"] = message.seconds
+				d.way = _around(d.way, n)
+				if d.way.is_empty():
+					_tell("(%s can't get there: nothing leads across the water)" % n, {"no_way": n, "to": message.get("along", message.get("place", message.get("at")))})
+					engine.hear({"m": "failed", "id": message.id, "why": "stuck", "text": "Nothing leads there."})
+					return
+				if _by_distance:
+					d.at = t + maxf(LEAST, _length(d.way) / _pace(n))
 				d["from"] = t
 				groups[n]["at"] = d.way[0]
 				groups[n]["in"] = ""
@@ -709,6 +742,7 @@ func _ordered(message: Dictionary, travel: float) -> void:
 # Whatever they were doing is over.
 func _stops(n: String) -> void:
 	_walks.erase(n)
+	_hunts.erase(n)
 	for d in _due.duplicate():
 		if d.message.m == "order" and d.message.group == n:
 			_due.erase(d)
@@ -735,23 +769,111 @@ func _walk() -> void:
 	for n in _follows:
 		if groups.has(n) and _middle(_follows[n]) != null:
 			groups[n].at = _middle(_follows[n]).duplicate()
+	for n in _hunts.keys():
+		if groups.has(n):
+			groups[n].at = _along(_hunts[n].way, _part(_hunts[n]))[0]
+		if _part(_hunts[n]) >= 1.0 or not groups.has(n):
+			_hunts.erase(n)
 	for n in _walks.keys():
 		var w: Dictionary = _walks[n]
-		var part := clampf((t - w.from) / maxf(0.1, w.at - w.from), 0.0, 1.0)
+		var part := _part(w)
 		if groups.has(n):
-			groups[n].at = [lerpf(w.way[0][0], w.way[1][0], part), lerpf(w.way[0][1], w.way[1][1], part)]
+			groups[n].at = _along(w.way, part)[0]
 		if part >= 1.0 or not groups.has(n):
 			_walks.erase(n)
 	for d in _due:
 		if not d.has("way") or not groups.has(d.message.group):
 			continue
-		var left := _length(d.way) * clampf((t - d.from) / maxf(0.1, d.at - d.from), 0.0, 1.0)
-		var i := 0
-		while i < d.way.size() - 2 and left > _apart(d.way[i], d.way[i + 1]):
-			left -= _apart(d.way[i], d.way[i + 1])
-			i += 1
-		var part := clampf(left / maxf(0.001, _apart(d.way[i], d.way[i + 1])), 0.0, 1.0)
-		groups[d.message.group].at = [lerpf(d.way[i][0], d.way[i + 1][0], part), lerpf(d.way[i][1], d.way[i + 1][1], part)]
+		groups[d.message.group].at = _along(d.way, _part(d))[0]
+
+
+# Whom the game's AI leads and who has no order goes for the nearest enemies, as in the battle, and stops where the fight begins.
+func _hunt() -> void:
+	for n in groups:
+		var g: Dictionary = groups[n]
+		var about: Dictionary = engine.about_group(n)
+		if g.men + g.vehicles == 0 or g["in"] != "" or not g.at is Array or about.get("is") != "here" or about.get("owner") != "ai" or about.id != 0 or captured.has(n):
+			_hunts.erase(n)
+			continue
+		var nearest := ""
+		var least := INF
+		for other in groups:
+			if s.groups[other].side == s.groups[n].side or groups[other].men + groups[other].vehicles == 0 or captured.has(other) or not _where(other) is Array or engine.about_group(other).get("is") != "here":
+				continue
+			var far := _apart(_where(n), _where(other))
+			if far < least:
+				least = far
+				nearest = other
+		if nearest == "" or least <= FIGHTS_AT:
+			_hunts.erase(n)
+			continue
+		var to: Array = _where(nearest)
+		if _hunts.has(n) and _hunts[n].what == nearest and _apart(_hunts[n].to, to) < FIGHTS_AT * 0.5:
+			continue
+		var way := _around([_where(n), to], n)
+		if way.size() < 2:
+			_hunts.erase(n)
+			continue
+		var long := _length(way)
+		way = _along_until(way, maxf(1.0, long - FIGHTS_AT))
+		g.at = way[0].duplicate()
+		_hunts[n] = {"way": way, "from": t, "at": t + maxf(0.5, _length(way) / _pace(n)), "what": nearest, "to": to.duplicate()}
+		if not _hunted.has(n):
+			_hunted[n] = true
+			_tell("(%s goes for %s)" % [n, nearest], {"hunts": n, "what": nearest})
+
+
+static func _along_until(way: Array, far: float) -> Array:
+	var whole := _length(way)
+	var cut: Array = _along(way, clampf(far / maxf(0.001, whole), 0.0, 1.0))
+	return way.slice(0, way.size() - cut[1].size()) + [cut[0]]
+
+
+# How far a way is done, from 0 to 1.
+func _part(under_way: Dictionary) -> float:
+	return clampf((t - under_way.from) / maxf(0.1, under_way.at - under_way.from), 0.0, 1.0)
+
+
+## [where one is after this part of a way, the points that are still ahead]
+static func _along(way: Array, part: float) -> Array:
+	var left := _length(way) * part
+	var i := 0
+	while i < way.size() - 2 and left > _apart(way[i], way[i + 1]):
+		left -= _apart(way[i], way[i + 1])
+		i += 1
+	if way.size() < 2:
+		return [way[0].duplicate(), []]
+	var here := clampf(left / maxf(0.001, _apart(way[i], way[i + 1])), 0.0, 1.0)
+	return [[lerpf(way[i][0], way[i + 1][0], here), lerpf(way[i][1], way[i + 1][1], here)], way.slice(i + 1)]
+
+
+func _flies(n: String) -> bool:
+	for u: String in s.groups[n].get("units", []):
+		var kind := u.get_slice(":", 0)
+		if not str(s.get("unit_types", {}).get(kind, {}).get("from", kind)) in FLYING:
+			return false
+	return groups[n].vehicles > 0
+
+
+func _pace(n: String) -> float:
+	var wheels: bool = groups[n].vehicles > 0
+	if _by_distance:
+		return ON_WHEELS_ALL_THE_WAY if wheels else ON_FOOT_ALL_THE_WAY
+	return ON_WHEELS if wheels else ON_FOOT
+
+
+## The same way around whatever is in it, or [] if nothing leads on somewhere.
+func _around(way: Array, n: String) -> Array:
+	if not find_way.is_valid() or _flies(n) or way.any(func(p: Array) -> bool: return absf(p[0]) > 1e5 or absf(p[1]) > 1e5):
+		return way
+	var out := [way[0]]
+	for i in range(1, way.size()):
+		var led: PackedVector2Array = find_way.call(Vector2(way[i - 1][0], way[i - 1][1]), Vector2(way[i][0], way[i][1]), groups[n].vehicles == 0)
+		if led.is_empty():
+			return []
+		for p in led:
+			out.append([p.x, p.y])
+	return out
 
 
 static func _length(way: Array) -> float:
@@ -781,6 +903,8 @@ func _carry_out() -> void:
 				if not d.has("begun") and d.has("way"):          # without one if a dry run put them somewhere
 					d.way = d.way.slice(1)
 					d["begun"] = true
+					if _by_distance:
+						length = maxf(LEAST, _length(d.way) / _pace(m.group))
 				d.from = d.at
 				d.at += length
 				continue
@@ -818,7 +942,7 @@ func _show(m: Dictionary, answers: Dictionary, look_up: Callable) -> void:
 		"card":
 			_tell("TITLE%s  %s%s" % [_for_whom(m), words.call(m.text), "  /  " + words.call(m.sub) if m.has("sub") else ""], {"card": words.call(m.text)})
 		"line":
-			_tell("%s%s: \"%s\"" % [words.call(s.people[m.who].name), _for_whom(m), words.call(m.say)], {"line": words.call(m.say), "by": words.call(s.people[m.who].name)})
+			_tell("%s%s: \"%s\"" % [words.call(s.people[m.who].name), _for_whom(m), words.call(m.say)], {"line": words.call(m.say), "by": words.call(s.people[m.who].name), "talk": m.talk})
 		"ask":
 			_tell("QUESTION%s  %s  [%s]" % [_for_whom(m), words.call(m.text), " | ".join(m.choices.map(words))], {"ask": words.call(m.text), "talk": m.talk, "choices": m.choices.map(words), "answer": answers.get(m.talk)})
 			if answers.has(m.talk):
@@ -866,7 +990,13 @@ func _for_whom(m: Dictionary) -> String:
 func _tell_dropped(notes: Array) -> void:
 	for note in notes:
 		if note.step == "talk" or note.step == "line" and note.text.contains(" is left out"):
-			_tell("(%s)" % note.text, {"dropped": note.event == ""})
+			var about := {"dropped": note.event == ""}
+			if note.step == "line":       # "<talk> <which line> is left out, because ..."
+				var of: PackedStringArray = note.text.split(" ", false, 2)
+				var lines: Array = s.talks.get(of[0], {}).get("lines", []) if of.size() > 2 else []
+				if of.size() > 2 and int(of[1]) in range(1, lines.size() + 1):
+					about = {"unsaid": lines[int(of[1]) - 1].say, "by": s.people.get(lines[int(of[1]) - 1].who, {}).get("name", lines[int(of[1]) - 1].who)}
+			_tell("(%s)" % note.text, about)
 
 
 # What the engine has written down since the last time.

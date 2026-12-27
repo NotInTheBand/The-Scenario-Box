@@ -2,6 +2,7 @@ extends RefCounted
 ## Quick ways from what is chosen on the map to what should happen with it: a trigger (T), a goal (G), and orders one after
 ## the other (Shift and a right click). All of them make plain triggers, goals and areas, which can be changed like any other.
 
+const LEFT := ["gone", "half", "alive", "men", "vehicles"]     # conditions that ask who is left of a group
 const MOST := 200                  # of the same kind in one list
 const NO_ANSWER := "nothing_yet"
 const NEAR := 30                  # metres around somebody whom others come near
@@ -50,11 +51,63 @@ func when_this(near := _middle()) -> void:
 	if mission.part_of(id) == "groups" or mission.row_of(id) == "areas":
 		for name in window.ready_made.fit_for(id):
 			all.append([[name], say("ready." + name), "", say("ready.head")])
+	# Places by name, too: "reaches Altmark". A town gets its area when it's taken.
+	if mission.part_of(id) in ["groups", "people"]:
+		var group: String = mission.name_of(mission.group_with(mission.name_of(id))) if mission.part_of(id) == "people" else mission.name_of(id)
+		if group != "":
+			for place in mission.ids("areas").slice(0, MOST) + desk.towns_without_area(window.view.to_map(window.view.size * 0.5)).slice(0, MOST):
+				var title: String = say("when.enters_named", {"place": desk.title_of(place)})
+				all.append([[{"enters": mission.name_of(place) if mission.part_of(place) == "places" else {"town": place}, "who": group}, title], title, "", say("then.by_name"), "", look.words.get("map.also.enters", "")])
 	window.blank.choose_from(near, all, say("list.search"), func(what: Array) -> void:
+		if what[0] is Dictionary and what[0].get("enters") is Dictionary:
+			var made: String = desk.area_on_town(what[0].enters.town)
+			if made == "":
+				window.toast(desk.edits.why)
+				return
+			what = [{"enters": mission.name_of(made), "who": what[0].who}, what[1]]
 		if what.size() == 1:
 			window.ready_made.open.call_deferred(what[0])
 			return
 		_then_what.call_deferred(near, id, what[0], what[1], _around.bind(id, what[0]) if what[0].has("near") else Callable()))
+
+
+## The same with nothing chosen, for somebody who doesn't know yet what a mission could need: what fits this one stands first,
+## then the ready-made ones, and at the end every condition there is.
+func ask_what_happens(near := _middle()) -> void:
+	var all := []
+	var led: Array = mission.led_by_players()
+	var add := func(id: String, when: Dictionary, words: String) -> void:
+		all.append([[id, when, words], say("when.of", {"who": desk.title_of(id), "what": words}), "", say("goal.of.likely"), "", look.words.get("map.also." + str(when.keys()[0]), "")])
+	all.append([["opening"], say("when.opening"), "", say("goal.of.likely"), "", say("ready.opening")])
+	for id in mission.ids("groups").filter(func(one: String) -> bool: return not mission.side_of(one) in led and not mission._yes(mission.entry(one).get("waits"))).slice(0, 2):
+		if not led.is_empty():
+			add.call(id, {"notices": led[0], "what": mission.name_of(id)}, say("when.seen"))
+		if not _is_alone(id):
+			add.call(id, {"half": mission.name_of(id)}, say("when.half"))
+	# With the last goal the mission is over, so nothing could follow it.
+	for id in mission.ids("goals").slice(0, -1).slice(0, 2):
+		add.call(id, {"done": mission.name_of(id)}, say("when.done"))
+	for id in mission.ids("groups").filter(func(one: String) -> bool: return mission.side_of(one) in led and mission.entry(one).get("units") is Array and mission.entry(one).units.any(mission.is_vehicle)).slice(0, 1):
+		add.call(id, {"shot_at": mission.name_of(id)}, say("when.shot_at"))
+	var later := say("comes.after")
+	all.append([["", {"after": null}, later], later.left(1).to_upper() + later.substr(1), "", say("goal.of.likely"), "", say("comes.also_time")])
+	for name in window.ready_made.ALL:
+		if name != "opening":
+			all.append([[name], say("ready." + name), "", say("ready.head"), "", look.words.get("map.ready.%s.also" % name, "")])
+	for one in conditions_by_name():
+		var when: Dictionary = one[0].duplicate()
+		var id: String = str(when.get("of", ""))
+		when.erase("of")
+		if not all.any(func(o: Array) -> bool: return o[1] == one[1]):
+			all.append([[id, when, one[1]], one[1], "", one[3], "", one[5]])
+	all.append([[], say("when.any_other"), "", say("goal.of.else")])
+	window.blank.choose_from(near, all, say("when.search"), func(what: Array) -> void:
+		if what.is_empty():
+			window.new_entry.call_deferred("triggers")
+		elif what.size() == 1:
+			window.ready_made.open.call_deferred(what[0])
+		else:
+			_then_what.call_deferred(near, what[0], what[1], what[2], _around.bind(what[0], what[1]) if what[1].has("near") else Callable()))
 
 
 ## What becomes of something that the campaign remembers, in the mission that is open.
@@ -172,6 +225,8 @@ func _then_what(near: Rect2, id: String, condition: Dictionary, words: String, b
 		if goal != id and str(mission.entry(goal).get("do", "")) == "story":
 			all.append([{"finish": mission.name_of(goal)}, say("then.finish", {"goal": mission.title(goal)}), "", head])
 	all.append([{"set": null, "to": true}, say("then.set"), "", head])
+	for how in ["won", "lost"]:
+		all.append([{"end": how}, say("then." + how), "", head])
 	all.append([{"end": null}, say("then.end"), "", head])
 	for one in all.filter(func(o: Array) -> bool: return o.size() == 4):
 		var word: String = one[0] if one[0] is String else one[0].keys()[0]
@@ -192,7 +247,7 @@ func _then_what(near: Rect2, id: String, condition: Dictionary, words: String, b
 	for one in window._mission_sheet.all_words("steps"):
 		if not one[0] in here:
 			all.append([one[0] if one[0] is Dictionary else window._mission_sheet.fresh(one[0], "steps"), one[1], one[2], one[3]] + one.slice(4))
-	var named := words if condition.is_empty() else say("then.name" if mission.part_of(id) in ["groups", "people"] and not condition.has("near") else "then.name_at", {"who": desk.title_of(id), "what": words}).left(48)
+	var named := words if condition.is_empty() or id == "" else say("then.name" if mission.part_of(id) in ["groups", "people"] and not condition.has("near") else "then.name_at", {"who": desk.title_of(id), "what": words}).left(48)
 	window.blank.choose_from(near, all, say("list.search"), func(step: Variant) -> void:
 		_new_trigger(named, condition, {"order": null, "do": null} if step is String else step.duplicate(true), before))
 
@@ -211,7 +266,8 @@ func steps_by_name(trigger: String) -> Array:
 		var waits: bool = mission._yes(e.get("waits"))
 		var head := say("then.close") if about.contains('"%s"' % name) else say("then.by_name")
 		var who := {"who": mission.title(id)}
-		if waits:
+		# Whom it sends already isn't sent twice.
+		if waits and not _sends(mission.entry(trigger).get("do") if mission.entry(trigger) is Dictionary else null, name, 0):
 			out.append([{"send": name}, say("then.send", who), "", head, "", look.words.get("map.also.send", "")])
 		if mission.leader(e) != "player":
 			out.append([{"order": name, "do": null}, say("then.order_one", who), "", head, "", look.words.get("map.also.order", "")])
@@ -440,10 +496,15 @@ func ask_goal(near := _middle(), about := "", after := "") -> void:
 				var stop := {"who": _their_own(id), "place": mission.title("places." + way[-1].place)}
 				all.append([{"do": "destroy", "group": mission.name_of(id), "text": say("goal.stop", stop), "never": {"enters": way[-1].place, "who": mission.name_of(id)}}, say("goal.this.stop", stop), "", desk.title_of(id)])
 	if about == "":
+		for id in groups.filter(func(one: String) -> bool: return mission.side_of(one) in led).slice(0, MOST):
+			all.append([_bring(id), say("goal.bring_on_map", {"who": _told_apart(id)}), "", say("goal.of.bring")])
 		all.append([{"do": "destroy", "group": null}, say("goal.on_map.group"), "", say("goal.of.destroy"), "", say("goal.of.destroy")])
 	for id in groups.slice(0, MOST):
 		if mission.side_of(id) in led:
-			add.call("keep_alive", "group", id)
+			if about == "":
+				all.append([{"do": "keep_alive", "group": mission.name_of(id)}, say("goal.as.keep_alive", {"what": _told_apart(id)}), "", say("goal.of.keep_alive")])
+			else:
+				add.call("keep_alive", "group", id)
 			var lost := _lost_one(id)
 			if about != "" and not lost.is_empty():
 				all.append([_as_long_as(lost, say("goal.nobody_falls", {"who": desk.title_of(id)})), say("goal.this.nobody_falls"), "", desk.title_of(id)])
@@ -511,6 +572,12 @@ func _likely_goals(after: String) -> Array:
 	if before is Dictionary and before.get("do") in ["take", "reach"] and before.get("place") is String:
 		add.call({"do": "hold", "place": before.place}, say("goal.as.hold", {"what": mission.title("places." + before.place)}))
 	var led: Array = mission.led_by_players()
+	# Whoever puts trucks there mostly wants them to arrive.
+	for id in mission.ids("groups"):
+		var units: Variant = mission.entry(id).get("units")
+		if mission.side_of(id) in led and units is Array and not units.is_empty() and units.all(func(u: Variant) -> bool: return mission.kind_of_unit(u) == "truck") \
+			and not mission.all_of("goals").values().any(func(g: Variant) -> bool: return g is Dictionary and window.parts.same(g.get("group"), mission.name_of(id))):
+			add.call(_bring(id), say("goal.bring_on_map", {"who": _told_apart(id)}))
 	var enemies: Array = mission.ids("groups").filter(func(id: String) -> bool: return not mission.side_of(id) in led).slice(0, MOST)
 	var has: Array = mission.all_of("goals").values()
 	for id in enemies:
@@ -573,13 +640,24 @@ func text_for(goal: Dictionary) -> String:
 	return say("goal.as." + goal.do, {"what": desk.title_of(about) if about != "" else "…"})
 
 
+func _bring(group: String) -> Dictionary:
+	return {"do": "reach", "group": mission.name_of(group), "place": null, "share": "all"}
+
+
+# "the trucks" in a list of goals, or "Trucks 2" where that could be several.
+func _told_apart(group: String) -> String:
+	var said := _our_own(group)
+	var led: Array = mission.led_by_players()
+	return said if mission.ids("groups").filter(func(id: String) -> bool: return mission.side_of(id) in led and _our_own(id) == said).size() == 1 else desk.title_of(group)
+
+
 # "Bring the truck to Weir", not "Bring Truck 2 to Weir". A name that the maker gave stays.
 func _our_own(group: String) -> String:
 	var units: Variant = mission.entry(group).get("units") if mission.entry(group) is Dictionary else null
 	if not mission.has_usual_name(group) or not units is Array or units.is_empty():
 		return mission.title(group)
-	if units.size() == 1:
-		return say("goal.own.one", mission.unit_words(units[0]))
+	if units.size() == 1 or mission.are_same(units):
+		return say("goal.own.one", mission.unit_words(units[0], units.size() > 1))
 	return say("goal.own.vehicles" if units.all(mission.is_vehicle) else "goal.own.men")
 
 
@@ -588,8 +666,8 @@ func _their_own(group: String) -> String:
 	var units: Variant = mission.entry(group).get("units") if mission.entry(group) is Dictionary else null
 	if not mission.has_usual_name(group) or not units is Array or units.is_empty():
 		return mission.title(group)
-	if units.size() == 1:
-		return say("goal.their.one", mission.unit_words(units[0]))
+	if units.size() == 1 or mission.are_same(units):
+		return say("goal.their.one", mission.unit_words(units[0], units.size() > 1))
 	return say("goal.their.vehicles" if units.all(mission.is_vehicle) else "goal.their.men")
 
 
@@ -601,6 +679,47 @@ func _the_enemy(group: String) -> String:
 		return say("goal.as.destroy_at", {"place": place})
 	var units: Variant = mission.entry(group).get("units")
 	return say("goal.as.destroy_unit", mission.unit_words(units[0])) if units is Array and not units.is_empty() else say("goal.as.destroy_all")
+
+
+# Whether something happens once this group is lost: a trigger, or a goal to keep it alive.
+func _is_minded(group: String) -> bool:
+	return mission.ids("goals").any(func(id: String) -> bool:
+		var e: Variant = mission.entry(id)
+		return e is Dictionary and window.parts.same(e.get("do"), "keep_alive") and window.parts.same(e.get("group"), group) and not mission._yes(e.get("optional"))) \
+		or mission.ids("triggers").any(func(id: String) -> bool:
+			var e: Variant = mission.entry(id)
+			return e is Dictionary and e.get("do") is Array and not e.do.is_empty() and _asks_who_is_left(e.get("when"), group))
+
+
+func _asks_who_is_left(when: Variant, group: String) -> bool:
+	if when is Array:
+		return when.any(_asks_who_is_left.bind(group))
+	if not when is Dictionary:
+		return false
+	for key in when:
+		if key in LEFT and (window.parts.same(when[key], group) or when[key] is String and mission.all_of("lists").get(when[key]) is Array and group in mission.all_of("lists")[when[key]]):
+			return true
+		if (when[key] is Array or when[key] is Dictionary) and _asks_who_is_left(when[key], group):
+			return true
+	return false
+
+
+## Goals that nobody can reach any more once a group is lost, while the mission would go on for ever.
+func dead_ends() -> Array:
+	var led: Array = mission.led_by_players()
+	var fighting: Array = mission.ids("groups").filter(func(id: String) -> bool: return mission.side_of(id) in led)
+	return mission.ids("goals").filter(func(id: String) -> bool:
+		var e: Variant = mission.entry(id)
+		if not e is Dictionary or not window.parts.same(e.get("do"), "reach") or mission._yes(e.get("optional")) or not e.get("group") is String or not "groups." + e.group in fighting:
+			return false
+		# With nobody else left on the side it is lost by itself. And somebody can also fail the goal in another way.
+		return fighting.size() > 1 and not _is_minded(e.group))
+
+
+## Then the goal has failed, and with it the mission.
+func fail_without_them(goal: String) -> void:
+	var e: Dictionary = mission.entry(goal)
+	mission.add("events", {"name": say("goal.failed", {"goal": mission.title(goal)}).left(48), "when": {"gone": e.group}, "do": [{"fail": mission.name_of(goal)}]}, "failed " + mission.name_of(goal))
 
 
 # From the map one stays on the map, because the next thing to do is usually there, too.
@@ -620,6 +739,9 @@ func _new_goal(made: Dictionary, stay: bool) -> void:
 		made["for"] = HOLD
 	var never: Dictionary = made.get("never", {})
 	made.erase("never")
+	# Whoever has to arrive can be lost on the way. Without this the mission would go on for ever then.
+	if never.is_empty() and made.do == "reach" and made.get("group") is String and not _is_minded(made.group):
+		never = {"gone": made.group}
 	var once: Dictionary = made.get("once", {})
 	made.erase("once")
 	if not made.has("text"):
@@ -630,7 +752,7 @@ func _new_goal(made: Dictionary, stay: bool) -> void:
 		if never.has("what"):
 			side = never.what
 		elif not never.is_empty():
-			side = mission.side_of("groups.%s" % never.get("men", never.get("vehicles")))
+			side = mission.side_of("groups.%s" % never.get("men", never.get("vehicles", never.get("gone"))))
 		made["side"] = side if side in led else led[0]
 	var out := [""]              # a function inside gets only copies of the plain variables outside
 	mission._as_one(say("do.add", {"what": say("one.goal")}), func() -> void:
@@ -809,7 +931,10 @@ func has_road_to(some: Array, to: Vector2) -> bool:
 
 ## A route along the roads from here to there, as any that a maker draws. Its name in the file, or "" if there is no way.
 func road_route(from: Vector2, to: Vector2, name: String) -> String:
-	var way: PackedVector2Array = desk.road_way(from, to)
+	return _route(from, desk.road_way(from, to), name)
+
+
+func _route(from: Vector2, way: PackedVector2Array, name: String) -> String:
 	if way.is_empty():
 		return ""
 	if way.size() == 1:
@@ -817,9 +942,13 @@ func road_route(from: Vector2, to: Vector2, name: String) -> String:
 	return desk.name_of(mission.add("places", {"name": name, "path": Array(way).map(func(p: Vector2) -> Array: return desk.map_data.to_data(p))}, name))
 
 
-## Sends groups to a spot along the roads, after all that they have to do already. Those that stand together share a route.
-## Why it can't be, or "".
+## Sends groups to a spot along the roads, after all that they have to do already. Why it can't be, or "".
 func drive_to(some: Array, to: Vector2) -> String:
+	return _send(some, "order.by_road", "order.no_road", func(from: Vector2) -> PackedVector2Array: return desk.road_way(from, to))
+
+
+# Those that stand together share a route.
+func _send(some: Array, name: String, none: String, way: Callable) -> String:
 	var why := [why_no_order(some)]
 	if why[0] != "":
 		return why[0]
@@ -831,13 +960,38 @@ func drive_to(some: Array, to: Vector2) -> String:
 				continue
 			var with: Array = routes.filter(func(r: Array) -> bool: return r[0].distance_to(from) < CONVOY)
 			if with.is_empty():
-				with = [[from, road_route(from, to, say("order.by_road", {"who": desk.title_of(id)}).left(48))]]
+				with = [[from, _route(from, way.call(from), say(name, {"who": desk.title_of(id)}).left(48))]]
 				if with[0][1] == "":
-					why[0] = desk.edits.why if desk.edits.why != "" else say("order.no_road")
+					why[0] = desk.edits.why if desk.edits.why != "" else say(none)
 					return
 				routes.append(with[0])
 			why[0] = then_order([id], "move", {"along": with[0][1]}))
 	return why[0]
+
+
+const NEAR_GOAL := 150.0
+const LOOKOUTS := 6
+
+## Sends men on foot to a spot so that those who are there see them as late as they can: whoever stands at the spot, and the nearest
+## enemy groups around it. [why it can't be or "", metres in sight, metres in sight on the straight way].
+func sneak_to(some: Array, to: Vector2) -> Array:
+	var from: Variant = _before_next(some[0])
+	if not from is Vector2:
+		return [say("order.no_cover"), 0.0, 0.0]
+	var mine := str(mission.entry(some[0]).get("side", ""))
+	var eyes := [to]
+	for id in mission.ids("groups"):
+		var e: Dictionary = mission.entry(id)
+		if str(e.get("side", "")) != mine and desk.map_data.is_point(e.get("at")) and desk.map_data.point(e.at).distance_to(to) < NEAR_GOAL and eyes.size() <= LOOKOUTS:
+			eyes.append(desk.map_data.point(e.at))
+	var seen: Callable = window.eyes.seen_from(eyes)
+	desk.read_ways()
+	var ways: RefCounted = desk.by_road
+	var way: PackedVector2Array = ways.hidden(from, to, seen)
+	if way.is_empty():
+		return [say("order.no_cover"), 0.0, 0.0]
+	var numbers := [ways.in_sight(from, way, seen), ways.in_sight(from, ways.around(from, to), seen)]
+	return [_send(some, "order.under_cover", "order.no_cover", func(at: Vector2) -> PackedVector2Array: return way if at == from else ways.hidden(at, to, seen))] + numbers
 
 
 ## Changes an order to go to a place into one along the roads there. The order as it should be, or {} if no road helps.
@@ -893,5 +1047,8 @@ func next_line(talk: String, i: int) -> bool:
 		who = lines[0].get("who")
 	elif not others.is_empty():
 		who = others[0][0]
+	# One empty line is enough to go on in.
+	if i >= 0 and i == lines.size() - 1 and lines[i] is Dictionary and str(lines[i].get("say", "")) == "":
+		return false
 	mission.insert(talk, "lines", i + 1, [{"who": who, "say": ""}])
 	return true

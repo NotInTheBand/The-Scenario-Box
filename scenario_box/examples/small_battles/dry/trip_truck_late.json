@@ -1,0 +1,18 @@
+{
+  "scenario": "one_more_trip",
+  "seed": 1,
+  "minutes": 16,
+  "travel": "0:41",
+  "then": [
+    { "at": "1:40", "kill": "runners" },
+    { "at": "1:40", "kill": "lorry" },
+    { "at": "1:40", "kill": "carrier" },
+    { "at": "1:40", "kill": "creepers" },
+    { "at": "1:40", "kill": "storm" },
+    { "at": "2:20", "kill": "bus" },
+    { "at": "3:20", "put": "rifles_1", "place": "west_end" },
+    { "at": "3:20", "put": "rifles_2", "place": "west_end" },
+    { "at": "3:20", "put": "gunners", "place": "west_end" }
+  ],
+  "expect": { "ending": "some", "ran": ["truck_lost", "away"] }
+}

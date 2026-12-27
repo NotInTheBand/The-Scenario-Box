@@ -136,7 +136,7 @@ Where groups stand at the start isn't an order. The game layer reads it from the
 | `done` | `id` | See above |
 | `failed` | `id`, `why`: `"replaced"`, `"group_gone"`, `"stuck"`, `"no_room"`, `"unknown"`; `text` for the log | `"replaced"` isn't giving up: neither `arrived` nor `gave_up` comes true with it |
 | `changed` | `watch`: the number of the question | Its answer is another one. Ask `watched` |
-| `seat` | `seat`, `state`: `"player"` or `"empty"` | Someone leaves or takes a seat, also while the battle is still made ready |
+| `seat` | `seat`, `state`: `"player"` or `"empty"` | Someone leaves or takes a seat, also while the battle is still made ready. After the first ten seconds the engine tells that side with a `card` who leads those men now |
 | `taken` | `group` | A player gave an order to a group that somebody else led, and may do so. Its `owner` is `player` now, and its order is over without an end: it neither arrived nor gave up |
 | `lent` | `group` | The host of Gods Eye View gave a player's group to the AI or leads it for a while. As long as it lives, the battle isn't lost for want of anybody to lead. Over as soon as the group is a player's again |
 
@@ -204,7 +204,7 @@ The engine has no part in these.
 | `start` | `pack`, `scenario`, `seat`, perhaps `chosen` (what was picked inside of the roles, as value and word, and `difficulty`), and for tests `stage`, `seed`, `test`. `main.gd` adds `reader`: the pack as it was checked, so that nothing is read a second time. From the editor that is the open scenario, which may not be in a file | `loading` | `part`: `"checking"`, `"map"`, `"players"` (with others: waiting for them), `"works"`, `"placing"`; `share` from 0 to 1 |
 | `begin` | The briefing was read. The clock starts when all are ready | `ready` | Everything stands still. Show the briefing, which is in the scenario |
 | `pause` | `on` | `paused` | `on` |
-| `again` | The same scenario from the start, on the same ground. With `fresh: true` the map is built anew first | `left` | Everything is cleaned up. Show the page that `leave` or `again` asked for |
+| `again` | The same scenario from the start, on the same ground. With `fresh: true` the map is built anew first. With `level` (`"easy"`, `"normal"`) on another difficulty | `left` | Everything is cleaned up. Show the page that `leave` or `again` asked for |
 | `leave` | `then`: `"page"`, `"menu"`, `"next"`, `"editor"` | `problem` | `text`, and `found`: the checker's list, if that is why. Nothing was started |
 | `together` | The player wants to play with others. What the window for that says is in [together.md](together.md) | | |
 | `page_closed` | The player left the Scenarios page. Bring the menu back | | |
@@ -225,7 +225,7 @@ The screens turn `loading` with `players`, `works` or `placing` into a line at t
 
 When the saved war isn't what it was before, the game layer adds a `warning` in plain words to `end` before it passes it on, and to `left` when the player leaves. The screens show both, each with a button for `put_back`, and `war_back` in the same place.
 
-To `end` `main.gd` adds two things for this player's own screen, which are never sent to others: `record`, with the best time and the endings found, and `next`, the title of the next mission. Both come from `format/library.gd`. The button for it says `leave` with `then`: `"next"`. The game layer leaves the battle, and `main.gd` opens the page and starts the next mission from there, so that a reason why it can't start has its place. In a campaign `start` then has `campaign`, `mission` and `remember` as well, and `gone` if people whom it carries along have died: `{"orlov": "gone"}`. `for_play` in the reader takes them out of their groups.
+To `end` `main.gd` adds a few things for this player's own screen, which are never sent to others: with others `played` (who had which role), `record`, with the best time and the endings found, and `next`, the title of the next mission. Both come from `format/library.gd`. The button for it says `leave` with `then`: `"next"`. The game layer leaves the battle, and `main.gd` opens the page and starts the next mission from there, so that a reason why it can't start has its place. In a campaign `start` then has `campaign`, `mission` and `remember` as well, and `gone` if people whom it carries along have died: `{"orlov": "gone"}`. `for_play` in the reader takes them out of their groups.
 
 If the host changed the battle in Gods Eye View, `end` also has `above`: what they did, as lines with the minute. Everybody gets those. `keep` is only for the host's own screen, and puts the button for `keep_work` there.
 

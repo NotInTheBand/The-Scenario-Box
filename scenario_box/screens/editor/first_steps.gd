@@ -65,10 +65,11 @@ func is_done(step: String) -> bool:
 		"theirs":
 			return not _enemies().is_empty()
 		"goal":
-			return mission.ids("goals").any(func(id: String) -> bool: return _counts(id) and can_be_reached(id)) or _uses(mission.all_of("events"), "end")
+			return mission.ids("goals").any(func(id: String) -> bool: return _counts(id) and can_be_reached(id)) or _ends_well()
 		"trigger":
 			# One that nobody has filled in yet doesn't say anything.
-			return mission.all_of("events").values().any(func(e: Variant) -> bool: return e is Dictionary and e.has("when") and e.get("do") is Array and not e.do.is_empty())
+			return mission.all_of("events").values().any(func(e: Variant) -> bool: return e is Dictionary and e.has("when") and e.get("do") is Array and not e.do.is_empty() \
+				and not (e.do.size() == 1 and e.do[0] is Dictionary and e.do[0].keys() == ["fail"]))      # the editor puts that one there with a goal
 		"tell":
 			return mission.briefing().any(func(line: Variant) -> bool: return line is Dictionary and str(line.get("say", "")) != "")
 	return window.played
@@ -173,7 +174,7 @@ func do_it(step: String) -> void:
 				desk.tell(_say("next.fill_goal"))
 		"trigger":
 			window.set_work("mission")
-			window.new_entry("triggers")
+			window.quick.ask_what_happens()
 		"tell":
 			window.set_work("mission")
 			desk.take_layer("briefing")
@@ -260,6 +261,13 @@ func can_be_reached(id: String) -> bool:
 
 
 # Is there a step with this word in there, about `whom` if that is given?
+# A trigger that only loses the mission leaves players without anything to do.
+func _ends_well() -> bool:
+	var own: Dictionary = mission.all_of("endings")
+	var good: Array = ["won"] + own.keys().filter(func(n: Variant) -> bool: return not own[n] is Dictionary or str(own[n].get("result")) != "lost")
+	return good.any(func(n: Variant) -> bool: return _uses(mission.all_of("events"), "end", str(n)))
+
+
 func _uses(what: Variant, word: String, whom := "", deep := 0) -> bool:
 	if deep > 12:
 		return false

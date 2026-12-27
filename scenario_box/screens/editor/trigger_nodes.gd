@@ -403,7 +403,7 @@ func _link_text(l: Dictionary) -> String:
 
 func _overview_card(id: String) -> Control:
 	var e: Dictionary = sheet.mission.entry(id)
-	var told: Dictionary = sheet.tell.event(e)
+	var told: Dictionary = sheet.in_short(id)
 	var card := Control.new()
 	card.size = CARD
 	var about: String = sheet.mission.about(id)

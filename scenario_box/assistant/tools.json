@@ -245,7 +245,7 @@
           },
           "travel": {
             "type": "string",
-            "description": "How long an order takes, such as \"0:30\"."
+            "description": "How long an order takes, such as \"0:30\", or \"distance\": as long as its way."
           },
           "through": {
             "type": "boolean",

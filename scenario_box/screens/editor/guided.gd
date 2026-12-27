@@ -21,6 +21,7 @@ var _box: PanelContainer
 var _ring: Control
 var _shown := []                 # what the card says now, so that it is only built anew when that changes
 var _target: Control
+var _spot := Rect2()             # or what to click on the map, on the screen
 
 
 func say(key: String, values := {}) -> String:
@@ -86,10 +87,13 @@ func refresh() -> void:
 	_ring.get_parent().move_child(_ring, -1)
 	var now := next()
 	var part := _part(now)
+	if now == "end" and not window.first_steps.is_done("tell"):
+		part = "tell"            # the briefing isn't a step, because the mission can be played without it
 	if _shown != [now, part]:
 		_shown = [now, part]
 		_fill(now, part)
 	_target = target(now, part)
+	_spot = _enemy_on_screen() if now == "trigger" and part == "choose" else Rect2()
 	_ring.queue_redraw()
 
 
@@ -159,7 +163,9 @@ func _part(step: String) -> String:
 				return "fill"
 			if desk.layer != "groups":
 				return "layer"
-			return "press" if desk.chosen.size() == 1 and desk.chosen[0] in window.first_steps._enemies() else "choose"
+			if desk.chosen.size() == 1 and desk.chosen[0] in window.first_steps._enemies():
+				return "press"
+			return "drop" if desk.tool.layer != "" else "choose"
 	return ""
 
 
@@ -173,8 +179,24 @@ func target(step: String, part: String) -> Control:
 		"layer": return window._layer_rows.get({"ours": "groups", "theirs": "groups", "goal": "goals", "trigger": "groups"}[step])
 		"tool": return _button(window._strip, mission.unit_name("rifles"))
 		"side": return _button(window._side_box, _side_title(window.first_steps._side(step == "ours")))
-		"new": return _button(window._list, look.say("map.new.goals"))
+		"new":
+			# The large one in the middle, if nothing covers it.
+			var large := _button(window._mission_sheet, look.say("map.new.goals"))
+			return large if large != null and large.is_visible_in_tree() else _button(window._list, look.say("map.new.goals"))
 	return window._play if step == "play" else null
+
+
+# The enemy to click, unless it lies outside of what the map shows.
+func _enemy_on_screen() -> Rect2:
+	var there: Array = window.first_steps._enemies()
+	if there.is_empty() or window._sheet != null or window.is_in_3d():
+		return Rect2()
+	var points: PackedVector2Array = desk.points_of(there[0])
+	if points.is_empty():
+		return Rect2()
+	var at := points[0]
+	var on_screen: Vector2 = window.view.get_global_transform() * window.view.to_screen(at)
+	return Rect2(on_screen, Vector2.ZERO).grow(24.0) if window.view.get_global_rect().has_point(on_screen) else Rect2()
 
 
 func _side_title(side: String) -> String:
@@ -209,8 +231,11 @@ func _fill(step: String, part: String) -> void:
 	all.add_child(head)
 	all.add_child(look.paragraph(say(step), 2, 17, look.INK, 640))
 	if step == "end":
-		all.add_child(look.paragraph(say("end_about"), 8, 14, look.SOFT))
-		all.add_child(parts.main_button(say("read_on"), window.handbook.open.bind("next")))
+		all.add_child(look.paragraph(say("end_tell" if part == "tell" else "end_about"), 8, 14, look.SOFT))
+		var told: bool = window.first_steps.is_done("tell")
+		if not told:
+			all.add_child(parts.main_button(look.say("map.next.do_tell"), window.first_steps.do_it.bind("tell")))
+		all.add_child((parts.main_button if told else parts.button).call(say("read_on"), window.handbook.open.bind("next")))
 		return
 	all.add_child(look.paragraph(say("%s_about" % step), 5, 14, look.SOFT))
 	var what := "do_%s_%s" % [step, part] if part != "" else "do_" + step
@@ -237,8 +262,9 @@ class Ring extends Control:
 
 	func _draw() -> void:
 		var what: Control = guide._target
-		if what == null or not is_instance_valid(what) or not what.is_visible_in_tree():
+		var there: bool = what != null and is_instance_valid(what) and what.is_visible_in_tree()
+		if not there and not guide._spot.has_area():
 			return
-		var box: Rect2 = get_global_transform().affine_inverse() * what.get_global_rect()
+		var box: Rect2 = get_global_transform().affine_inverse() * (what.get_global_rect() if there else guide._spot)
 		var breath := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.004)
 		draw_rect(box.grow(3.0 + 2.0 * breath), Color(guide.look.INK, 0.55 + 0.45 * breath), false, 2.0)

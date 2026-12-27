@@ -7,9 +7,9 @@ signal closed
 
 const FILES := ["parts", "symbols", "map_view", "hills", "view_3d", "plan", "land_look", "overview", "little_map", "hand", "eyes", "desk", "map_houses", "files", "details", "picker", "window",
 	"mission", "mission_details", "blank", "trigger_sheet", "trigger_lines", "trigger_nodes", "trigger_script", "sheets", "role_sheet", "briefing_sheet", "difficulty_sheet", "unit_sheet", "media", "first_steps", "begin", "guided", "handbook", "dry_view", "dry_tests", "share",
-	"quick", "ready", "carry", "anything", "with_it", "place_here", "missions", "campaign_sheet", "same_for", "trigger_all", "last_try", "mend", "advice", "leads", "by_keys"]
+	"quick", "ready", "carry", "anything", "with_it", "place_here", "missions", "campaign_sheet", "same_for", "trigger_all", "last_try", "mend", "advice", "leads", "listen", "by_keys"]
 const OTHERS := ["format/map_data.gd", "edit/edits.gd", "edit/mentions.gd", "format/map_check.gd", "format/pieces.gd", "format/writer.gd", "format/reader.gd", "format/checker.gd", "story/dry_run.gd", "story/play_through.gd", "story/review.gd",
-	"story/engine.gd", "edit/ground.gd", "edit/sight.gd", "edit/fit.gd", "edit/street.gd", "edit/rolling.gd", "edit/detour.gd", "edit/ways.gd", "edit/good_for.gd", "edit/by_road.gd", "assistant/link.gd", "assistant/tools.gd", "assistant/marks.gd", "assistant/panel.gd", "story/tell.gd", "story/links.gd", "screens/sound.gd", "screens/portrait.gd", "format/media.gd"]
+	"story/engine.gd", "edit/ground.gd", "edit/sight.gd", "edit/fit.gd", "edit/street.gd", "edit/rolling.gd", "edit/detour.gd", "edit/ways.gd", "edit/good_for.gd", "edit/by_road.gd", "assistant/link.gd", "assistant/tools.gd", "assistant/marks.gd", "assistant/panel.gd", "story/tell.gd", "story/links.gd", "screens/sound.gd", "screens/talk.gd", "screens/portrait.gd", "format/media.gd"]
 
 var look: RefCounted
 var window: CanvasLayer
@@ -24,6 +24,8 @@ var folders := {}
 var map_look := "game"            # how the land looks at first, see land_look.gd
 var wants_beside := false         # the flat map and the 3D view side by side, where there is room
 ## Finds and reads pictures of battlefields: photos.gd. Without it there is only what is drawn.
+## True in the World Editor: a map that has no copy on this PC was made there, so there is no other land to go back to.
+var makes_land := false
 var photos: RefCounted
 
 var _load: Callable
@@ -151,6 +153,7 @@ func open() -> void:
 		window.ground.find = photos.find
 		window.ground.read = photos.read
 		window.find_survey = photos.atlas.find
+		window.makes_land = makes_land
 	window.wants_beside = wants_beside
 	window.parts = parts
 	window.symbols = symbols
@@ -172,6 +175,9 @@ func open() -> void:
 	window.scripts = _scripts
 	window.sound = _scripts["screens/sound.gd"].new()
 	window.add_child(window.sound)
+	window.listen = _scripts.listen.new()
+	window.listen.window = window
+	window.add_child(window.listen)
 	# Nothing of ours stays among the game's channels longer than it is heard.
 	window.sound.line_over.connect(window.sound.let_go)
 	window.examples = examples
@@ -193,6 +199,7 @@ func open() -> void:
 ## A battle is tried. The window stays as it is behind it, and hears and shows nothing until `come_back`.
 func step_aside() -> void:
 	if window != null:
+		window.listen.stop()
 		window.sound.let_go()
 		window.visible = false
 		window.process_mode = Node.PROCESS_MODE_DISABLED

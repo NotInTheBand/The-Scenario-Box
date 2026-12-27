@@ -3,7 +3,7 @@
   "needs_box": "0.1",
   "languages": ["en"],
   "campaigns": [],
-  "scenarios": ["ambush", "last_stand", "convoy", "borrowed_tank", "he_knows_where"],
+  "scenarios": ["ambush", "last_stand", "convoy", "borrowed_tank", "he_knows_where", "one_more_trip"],
   "people": {
     "okoro": { "name": "Sgt. Okoro", "side": "west", "soldier": true, "if_dead": "lenz" },
     "lenz": { "name": "Pvt. Lenz", "side": "west" },

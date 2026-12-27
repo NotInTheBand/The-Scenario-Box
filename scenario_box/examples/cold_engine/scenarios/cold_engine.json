@@ -56,6 +56,7 @@
       "owner": "story",
       "order": { "do": "hold", "place": "wreck" }
     },
+    "gunners": { "side": "west", "units": ["mg"], "at": "home", "seat": "leader", "with": { "difficulty": "easy" } },
     "dead_truck": { "side": "west", "units": ["truck"], "at": "wreck", "owner": "frozen" },
     "post": { "side": "east", "units": ["rifles:5"], "at": "crossing", "order": { "do": "hold", "place": "crossing" } },
     "patrol": {
@@ -111,6 +112,12 @@
     "hurry": { "kind": "battle", "lines": [{ "who": "base", "say": "@hurry.1", "by": "radio" }] },
     "patrol_village": { "kind": "battle", "lines": [{ "who": "tomas", "say": "@patrol.2", "by": "shout" }] },
     "mourned": { "kind": "battle", "lines": [{ "who": "ilva", "say": "@mourned.1", "by": "near" }] },
+    "cards": {
+      "kind": "chatter",
+      "lines": [{ "who": "ilva", "say": "@cards.1", "by": "radio" }, { "who": "tomas", "say": "@cards.2", "by": "radio" }]
+    },
+    "still_home": { "kind": "chatter", "lines": [{ "who": "base", "say": "@still_home.1", "by": "radio" }] },
+    "walking": { "kind": "chatter", "lines": [{ "who": "ilva", "say": "@walking.1", "by": "radio" }] },
     "waiting": { "kind": "chatter", "lines": [{ "who": "tomas", "say": "@waiting.1", "by": "radio" }] },
     "halfway": {
       "kind": "chatter",
@@ -125,9 +132,13 @@
   "briefing": [
     { "say": "@brief.1", "who": "base", "look": "wreck" },
     { "say": "@brief.4", "who": "base" },
-    { "say": "@brief.2", "who": "base", "look": "crossing" },
+    { "say": "@brief.2", "who": "base", "look": "crossing", "if": { "value": "difficulty", "equals": "easy" } },
+    { "say": "@brief.2", "who": "base", "look": "crossing", "if": { "value": "difficulty", "equals": "normal" } },
+    { "say": "@brief.2.hard", "who": "base", "look": "crossing", "if": { "value": "difficulty", "equals": "hard" } },
     { "say": "@brief.5", "who": "roan", "look": "crossing_wood" },
-    { "say": "@brief.3", "who": "base", "look": "home" },
+    { "say": "@brief.3", "who": "base", "look": "home", "if": { "value": "difficulty", "equals": "normal" } },
+    { "say": "@brief.3", "who": "base", "look": "home", "if": { "value": "difficulty", "equals": "hard" } },
+    { "say": "@brief.3.easy", "who": "base", "look": "home", "if": { "value": "difficulty", "equals": "easy" } },
     { "draw": "arrow", "from": "home", "to": "crossing", "ink": "blue" },
     { "draw": "arrow", "from": "crossing", "to": "wreck", "ink": "blue" },
     { "draw": "cross", "at": "crossing", "ink": "red" }
@@ -226,6 +237,19 @@
     "one_dead": {
       "when": { "any": [{ "dead": "ilva" }, { "dead": "tomas" }] },
       "do": [{ "fail": "everybody" }, { "if": { "alive": "stranded" }, "then": [{ "talk": "mourned" }] }]
+    },
+    "cards": {
+      "when": { "all": [{ "after": "2:35" }, { "not": { "done": "reach_truck" } }, { "alive": "stranded" }] },
+      "do": [{ "talk": "cards" }]
+    },
+    "still_home": {
+      "note": "For whoever hasn't left yet, or got stuck",
+      "when": { "all": [{ "after": "4:10" }, { "not": { "done": "reach_truck" } }, { "alive": "stranded" }] },
+      "do": [{ "talk": "still_home" }]
+    },
+    "walking": {
+      "when": { "all": [{ "after": "5:40" }, { "not": { "done": "reach_truck" } }, { "alive": "stranded" }] },
+      "do": [{ "talk": "walking" }]
     },
     "waiting": {
       "when": { "all": [{ "after": "1:20" }, { "not": { "done": "reach_truck" } }, { "alive": "stranded" }] },

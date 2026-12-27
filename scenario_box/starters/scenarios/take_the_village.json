@@ -46,6 +46,10 @@
     "take_village": { "do": "take", "place": "village", "text": "Take the village" },
     "beat_reserve": { "do": "destroy", "group": "reserve", "waits": true, "text": "Beat back the counter-attack" }
   },
+  "briefing": [
+    { "say": "Take that village and hold it. They won't leave it to you.", "who": "base", "look": "village" },
+    { "draw": "arrow", "from": "start", "to": "village", "ink": "blue" }
+  ],
   "talks": {
     "opening": {
       "kind": "story",

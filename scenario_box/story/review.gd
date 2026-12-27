@@ -7,6 +7,7 @@ extends RefCounted
 
 const QUIET := 150.0
 const LASTING := ["hold", "survive", "keep_alive"]
+const REACH := 80.0         # metres from which it can come to a fight
 const MOST_QUIET := 3            # the longest ones
 # What keeps players busy without a word: a fight, or somebody who has noticed them.
 const FIGHTS := ["lose", "kill", "wipe_out", "notice", "shot", "wound", "capture", "ruin"]
@@ -29,6 +30,35 @@ static func silences(seen: Array, plan: Dictionary, end: float) -> Array:
 		if times[i] - times[i - 1] >= QUIET and times[i] <= end:
 			out.append({"from": times[i - 1], "to": times[i]})
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.to - a.from > b.to - b.from)
+	return out.slice(0, MOST_QUIET)
+
+
+## Who was sent somewhere that no way leads to, once for each group.
+static func no_way(seen: Array) -> Array:
+	var out := {}
+	for one in seen:
+		if one.has("no_way") and not out.has(one.no_way):
+			out[one.no_way] = one
+	return out.values().slice(0, MOST_QUIET)
+
+
+## Enemies whom the players had to destroy, who got away, and who never came near any of theirs on the way: [{group, far}]. `tracks` says
+## where each group was, as points.
+static func passed_nobody(s: Dictionary, report: Dictionary, tracks: Dictionary) -> Array:
+	var out := []
+	var goals: Dictionary = s.get("goals", {})
+	for n in report.goals:
+		var g: Variant = goals.get(n)
+		if report.goals[n] != "failed" or not g is Dictionary or g.get("do") != "destroy" or not tracks.has(g.get("group")) or tracks[g.group].size() < 3:
+			continue
+		var far := INF
+		for other in tracks:
+			if s.groups.has(other) and s.groups[other].side != s.groups[g.group].side:
+				for p: Vector2 in tracks[other]:
+					for i in range(1, tracks[g.group].size()):
+						far = minf(far, p.distance_to(Geometry2D.get_closest_point_to_segment(p, tracks[g.group][i - 1], tracks[g.group][i])))
+		if far > REACH and far < INF:
+			out.append({"group": g.group, "far": far})
 	return out.slice(0, MOST_QUIET)
 
 

@@ -3,7 +3,7 @@
   "seed": 1,
   "minutes": 30,
   "travel": "0:40",
-  "then": [{ "at": "3:00", "kill": "village_guard", "leave": 3 }],
+  "then": [{ "at": "3:00", "kill": "village_guard", "leave": 3 }, { "at": "5:00", "put": "rifles_1", "place": "fork" }],
   "answers": { "fork": 1 },
   "expect": { "ending": "in_time", "ran": ["drivers_risk_it"] }
 }

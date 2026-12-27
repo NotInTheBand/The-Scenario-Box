@@ -1,0 +1,17 @@
+{
+  "scenario": "as_long_as_you_can",
+  "seed": 1,
+  "minutes": 30,
+  "travel": "0:40",
+  "then": [
+    { "at": "1:20", "kill": "wave" },
+    { "at": "2:30", "kill": "wave" },
+    { "at": "3:40", "kill": "wave" },
+    { "at": "4:50", "kill": "wave" },
+    { "at": "6:00", "kill": "wave" },
+    { "at": "4:00", "kill": "carrier" },
+    { "at": "7:00", "kill": "squad" },
+    { "at": "7:01", "kill": "fresh_men" }
+  ],
+  "expect": { "ending": "held", "ran": ["help", "enough"], "done": ["hold_on"] }
+}

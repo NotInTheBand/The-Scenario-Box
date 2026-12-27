@@ -1,7 +1,7 @@
 {
   "format": 1,
   "name": "Shot-up column",
-  "about": "Five vehicles that didn't get through, nose to tail on a road from west to east",
+  "about": "Five vehicles that didn't get through, nose to tail on a road",
   "props": {
     "truck_1": {"kind": "truck", "at": [-20, -1.4], "facing": 90, "seed": 2, "burnt": true},
     "truck_2": {"kind": "truck", "at": [-8.5, 0.8], "facing": 90, "seed": 5, "burnt": true},

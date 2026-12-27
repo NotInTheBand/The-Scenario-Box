@@ -22,6 +22,16 @@ const FOR := {
 	"This doesn't reach far enough over the water": "_longer",
 	"No road leads from the town": "_road_there",
 	"This cuts through a road": "_gap",
+	"This building stands ": "_free_spot",
+	"This building is too close to ": "_free_spot",
+	"This building is in the way of the starting place ": "_free_spot",
+	"This stands in a building": "_free_spot",
+	"This goes through a building": "_free_spot",
+	"This is in the water": "_free_spot",
+	"This town is too close to the edge": "_free_spot",
+	"One end of this road leads nowhere.": "_join",
+	"This plateau has no ramp": "_ramp",
+	"in the middle of the land. Let it": "_to_the_edge",
 	"The map needs a \"code\".": "_choose_map",
 	"No map has been chosen yet.": "_choose_map",
 	"doesn't look like a map code of the game": "_choose_map",
@@ -53,11 +63,14 @@ const FOR := {
 	"The players lose here because": "_show_time",
 	"No event ever goes to the stage": "_stage_out",
 	THEY_LEAVE: "_let_stay",
+	DEAD_END: "_fail_without_them",
 }
 ## What the editor finds by itself (`_mission_found` in `window.gd`): nobody is left at a goal.
 const THEY_LEAVE := "The defenders of this place go for the enemy."
+const DEAD_END := "Nothing happens when the group of this goal is lost."
 const LATER := "1:00"
 const SOON := "0:05"
+const RAMP := 14.0
 const REST := "0:30"
 const PATIENT := "2:00"           # as long as a "wait_until" waits at most, if nobody said
 const COUNTS := "3:00"
@@ -125,11 +138,43 @@ func _road_there(_f: Dictionary, name: String) -> Array:
 	return [[window._say("one.lead_road"), func() -> void: window.desk.lead_road_to(id)]]
 
 
+func _free_spot(f: Dictionary, _name: String) -> Array:
+	return _with_it(f, "one.free_spot", func(id: String) -> void:
+		if not window.desk.to_free_spot(id):
+			window.desk.tell(window._say("one.no_free_spot")))
+
+
+func _join(f: Dictionary, _name: String) -> Array:
+	return _with_it(f, "one.join_road", window.desk.join_road) if window.desk.entry(str(f.get("id", ""))) is Dictionary and not window.desk.loose_ends(str(f.id)).is_empty() else []
+
+
+func _ramp(f: Dictionary, _name: String) -> Array:
+	return _with_it(f, "ramp.add", window.desk.add_ramp.bind(RAMP))
+
+
+func _to_the_edge(f: Dictionary, _name: String) -> Array:
+	return _with_it(f, "one.to_the_edge", window.desk.lead_to_edge)
+
+
+# These change what is chosen, so that is chosen first. The maker sees at once what became of it.
+func _with_it(f: Dictionary, key: String, how: Callable) -> Array:
+	var id := str(f.get("id", ""))
+	if not window.desk.entry(id) is Dictionary or window.desk.is_locked(id):
+		return []
+	return [[window._say(key), func() -> void:
+		window.desk.choose([id])
+		how.call(id)]]
+
+
 func _let_stay(f: Dictionary, _name: String) -> Array:
 	for one in window._details.mission_details.leavers():
 		if one[0] == f.get("id"):
 			return [[window._say("acts.let_stay"), window._details.mission_details.let_stay.bind(one[1])]]
 	return []
+
+
+func _fail_without_them(f: Dictionary, _name: String) -> Array:
+	return [[window._say("goal.then_lost"), window.quick.fail_without_them.bind(f.id)]] if f.get("id") in window.quick.dead_ends() else []
 
 
 func _nobody_sends(f: Dictionary, _name: String) -> Array:

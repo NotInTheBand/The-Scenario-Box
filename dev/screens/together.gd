@@ -211,6 +211,7 @@ func _host() -> void:
 	said.clear()
 	_press_on("sit_scouts")
 	_press_on("start")
+	_check("who isn't ready is named, and starting without them isn't what the page suggests", _shows(words["together.waits_one"].format({"name": "Oskar"})) and _button("start").text == words["together.start_anyway"].to_upper())
 	_check("a free role, and starting", said == [{"m": "sit", "seat": "scouts", "picks": {}}, {"m": "start_together"}])
 	_button("start").grab_focus()
 	v = v.duplicate(true)
@@ -337,7 +338,7 @@ func _guest() -> void:
 	await _shot("7-guest-asked")
 	_check("a tip where mods are missing", _shows(words["tip.question"]))
 	said.clear()
-	_press_on("together.get")
+	_press_on("together.get_only")          # mods are missing, so it can't be played yet
 	_press_on("together.get_without")
 	_press_on("together.get_not")
 	_check("three answers", said == [{"m": "get", "media": true, "to": "abc"}, {"m": "get", "media": false, "to": "abc"}, {"m": "get_not"}])
@@ -452,7 +453,7 @@ func _eye() -> void:
 	await _wait(0.1)
 	said.clear()
 	_press_on("eye_units")
-	_check("the last part stays", said == [{"m": "eye_parts", "parts": ["units"]}] and _shows(words["together.eye.all_agree"]) and _shows_button(words["together.start"]))
+	_check("the last part stays", said == [{"m": "eye_parts", "parts": ["units"]}] and _shows(words["together.eye.all_agree"]) and _shows_button(words["together.start_anyway"]))
 	v = v.duplicate(true)
 	v.eye.on = []
 	v.eye.may = []

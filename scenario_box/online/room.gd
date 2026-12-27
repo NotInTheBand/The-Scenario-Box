@@ -887,6 +887,13 @@ func remove(number: int) -> String:
 	return why
 
 
+## Who had which role, for the closing screen: [{side, side_name, role, who, me}].
+func who_played() -> Array:
+	return _roles.filter(func(r): return _people.has(cast.roles.get(r.seat, {}).get("id", 0))).map(func(r):
+		var id: int = cast.roles[r.seat].id
+		return {"side": r.side, "side_name": r.side_name, "role": r.name, "who": _people[id].name, "me": id == lobby.me()})
+
+
 func _on_side(side: String) -> int:
 	return _roles.filter(func(r): return r.side == side and cast.roles.has(r.seat)).size()
 

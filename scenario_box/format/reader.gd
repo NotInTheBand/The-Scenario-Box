@@ -254,6 +254,7 @@ func for_play(scenario: String, campaign := "", before := {}) -> Dictionary:
 		var level = before.get("chosen", {}).get("difficulty")
 		if level is String and s["levels"].has(level):
 			known["difficulty"] = level
+			s["level"] = level                     # for the sketch and "You lead" (library.is_there)
 		s["briefing"] = s.briefing.filter(func(b): return not b.has("if") or fits(b["if"], known))
 	for t in s.get("talks", {}).values():
 		for line in t.get("lines", []):

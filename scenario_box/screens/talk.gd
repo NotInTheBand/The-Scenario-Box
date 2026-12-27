@@ -63,6 +63,7 @@ var _began := -1.0            # battle time of the first `tick`. Later than a fe
 var _settles := INF           # when the list has to be made anew, because something isn't fresh any more
 var _news := []               # what is to be told at the top about goals: [kind, text, goal, state]
 var _told: PanelContainer
+var _told_before: PanelContainer      # still fading, or hidden
 var _told_until := 0.0
 var _making_room := false
 var _tight := 0               # how far the goals had to give way to stay in the window, see `_keep_in`
@@ -224,6 +225,8 @@ func clear() -> void:
 	_news.clear()
 	_drop(_told)
 	_told = null
+	_drop(_told_before)
+	_told_before = null
 	_show_goals()
 	for name in _counters.keys():
 		show_counter({counter = name, state = "gone"})
@@ -595,8 +598,8 @@ static func _is_up(what) -> bool:
 # At the top, where nobody misses it: a new goal, or one that is done or failed. It waits for the title and for notices.
 func _tell_news() -> void:
 	if is_instance_valid(_told) and now >= _told_until:
-		_told.visibility_changed.connect(_told.queue_free)
 		look.leave(_told, 0.0)
+		_told_before = _told
 		_told = null
 	# Meanwhile it may be true no longer.
 	_news = _news.filter(func(one: Array) -> bool: return _goals.has(one[2]) and _goals[one[2]].state == one[3])
@@ -606,6 +609,9 @@ func _tell_news() -> void:
 	_news.sort_custom(func(a: Array, b: Array) -> bool: return a[0] != "extra" and b[0] == "extra")
 	var kind: String = _news[0][0]
 	var tone: Color = {"done": look.GOOD, "failed": look.THEIRS}.get(kind, look.GOLD)
+	# Never one on the other.
+	_drop(_told_before)
+	_told_before = null
 	_told = look.pane(14, tone)
 	_told.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_told.set_anchors_preset(Control.PRESET_CENTER_TOP)

@@ -9,30 +9,19 @@
     "bridge_blown": false
   },
   "then": [
-    {
-      "at": "3:00",
-      "call": "mortars_north"
-    },
-    {
-      "at": "4:00",
-      "kill": "first_wave"
-    },
-    {
-      "at": "4:30",
-      "kill": "hauke_men"
-    },
-    {
-      "at": "8:00",
-      "call": "mortars_south"
-    },
-    {
-      "at": "9:30",
-      "call": "mortars_north"
-    },
-    {
-      "at": "10:00",
-      "call": "charge"
-    }
+    { "at": "3:00", "call": "mortars_north" },
+    { "at": "4:00", "kill": "first_wave" },
+    { "at": "4:30", "kill": "hauke_men" },
+    { "at": "8:00", "call": "mortars_south" },
+    { "at": "9:30", "call": "mortars_north" },
+    { "at": "10:00", "call": "charge" },
+    { "at": "12:45", "put": "rifles_1", "place": "farm" },
+    { "at": "12:45", "put": "rifles_2", "place": "farm" },
+    { "at": "12:45", "put": "gunners", "place": "farm" },
+    { "at": "12:45", "put": "rockets", "place": "farm" },
+    { "at": "12:45", "put": "reserve_1", "place": "farm" },
+    { "at": "12:45", "put": "reserve_2", "place": "farm" },
+    { "at": "12:45", "put": "sappers", "place": "farm" }
   ],
   "answers": {
     "who_both": 1

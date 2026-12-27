@@ -5,6 +5,7 @@
   "travel": "0:40",
   "then": [
     { "at": "3:00", "kill": "village_guard", "leave": 3 },
+    { "at": "6:00", "put": "rifles_1", "place": "mill_bend" },
     { "at": "6:30", "kill": "truck_2" },
     { "at": "7:00", "kill": "mill_men" }
   ],

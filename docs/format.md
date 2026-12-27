@@ -418,4 +418,4 @@ A mission of a campaign can be tried with what happened before: `"remember": { "
 
 `story/play_through.gd` writes such a plan by itself: it goes from goal to goal the straight way, presses what triggers wait for, and never lets one of the players' own fall. `box.gd -- through <pack folder>` plays all scenarios so, and "Play it through" in the editor the open one.
 
-`travel` is how long an order takes. A question without an entry in `answers` gets no answer, so `otherwise` counts.
+`travel` is how long an order takes, 0:30 if nothing is said. With `"distance"` it takes as long as its way: 2.2 metres in a second on foot, 5.6 on wheels and tracks (between hurrying and walking on the editor's ruler, all of it guessed). The editor starts new dry runs like that and also leads everybody around water and cliffs there; `box.gd` does so by what is drawn in the scenario, without the land that the map's code makes. A question without an entry in `answers` gets no answer, so `otherwise` counts.

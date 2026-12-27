@@ -1698,6 +1698,11 @@ func _step(at: String, step) -> void:
 			_seen["order:" + n] = at          # whoever is picked from it may get an order
 	else:
 		_kind("%s.%s" % [at, word], about.takes, value)
+	# Nobody picks among those who aren't there yet for anything but to send them.
+	if word == "pick" and step.get("only") is String and step.only in ["waiting", "away"]:
+		for n in value if value is Array else _in_list(value) if value is String else []:
+			if n is String:
+				_seen["send:" + n] = at
 	if value is String:
 		_seen["%s:%s" % [word, value]] = at
 	if word == "order":

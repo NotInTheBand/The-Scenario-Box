@@ -4,7 +4,9 @@
   "cold.time": "05:40, fog in the ditches",
   "brief.1": "Our supply truck has died here. Ilva and Tomas are still in it.",
   "brief.2": "A small post holds the crossing. Take it first, or you won't get back.",
+  "brief.2.hard": "A post with a machine gun holds the crossing. Take it first, or you won't get back.",
   "brief.3": "Bring both of them home. The truck stays where it is.",
+  "brief.3.easy": "Take the machine gun team along. Bring both of them home, and leave the truck.",
   "seat.leader": "Squad leader",
   "mark.truck": "The truck",
   "goal.reach": "Reach the broken-down truck",
@@ -41,7 +43,11 @@
   "cold.to_closed": "Until the road is shut",
   "patrol.2": "Engines, down the road from the village! It's the patrol!",
   "mourned.1": "Keep going. One of us still has to get home.",
+  "still_home.1": "Roan, how far are you? They're asking me, and I'm running out of answers.",
+  "walking.1": "If nobody comes, I'll walk. With a crate. Tomas says that's not a plan.",
   "waiting.1": "Still here, both of us. Just saying it in case somebody was wondering.",
+  "cards.1": "We have a deck of cards with four queens missing. Tomas says that's normal.",
+  "cards.2": "It is normal. I took them out.",
   "halfway.1": "There's the crossing. I never thought I'd be happy to see it.",
   "halfway.2": "Be happy on the other side of it."
 }

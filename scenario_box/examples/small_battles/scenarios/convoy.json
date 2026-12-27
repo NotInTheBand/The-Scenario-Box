@@ -6,7 +6,7 @@
   "minutes": 8,
   "tried_with": [],
   "needs": [],
-  "note": "Shows men who ride and climb out, vehicles on a route, trucks that stop and go on when the player says so, and three ways to win. The road runs from west to east through a village, and the wood of the raiders lies south of it. x grows to the east, z to the south.",
+  "note": "Shows men who ride and climb out, vehicles on a route, trucks that stop and go on when the player says so, an attack from one of two sides, and two ways to win. The road runs from west to east through a village, and the raiders come from the wood in the south or the trees in the north. x grows to the east, z to the south.",
   "map": {
     "code": "A3-0C5T-R1H1W2-F-KWLT1",
     "game": "0.1.261",
@@ -25,13 +25,14 @@
     "west": { "led_by": "players" },
     "east": { "led_by": "story" }
   },
-  "seats": { "leader": { "side": "west", "name": "@seat.leader" } },
+  "seats": { "leader": { "side": "west", "name": "@seat.leader", "troops": "@convoy.troops" } },
   "places": {
     "start": { "at": [-281, -18], "radius": 30 },
     "behind_start": { "at": [-307, -17], "radius": 20 },
     "road_to_stop": { "path": [[-284, -18], [-233, -21], [-194, -18], [-155, -11], [-134, -2], [-34, -2]] },
     "stop": { "at": [-20, -1], "radius": 30 },
     "village": { "at": [120, -1], "radius": 55 },
+    "north_trees": { "at": [396, -224], "radius": 30 },
     "south_wood": { "at": [250, 299], "radius": 35 },
     "road_middle": { "at": [280, -1], "radius": 40 },
     "road_to_town": { "path": [[-24, -1], [46, -4], [126, -1], [166, -5], [186, -1], [266, -1], [516, -8]] },
@@ -41,6 +42,7 @@
   "values": {
     "waiting": { "type": "switch", "start": false, "note": "The player told the trucks to wait" },
     "rolling": { "type": "switch", "start": false, "note": "The trucks are on their way to the town" },
+    "from_north": { "type": "number", "start": 0, "least": 0, "most": 1, "note": "1: the raiders come from the north, 0: from the wood in the south" },
     "to_dark": { "type": "number", "start": 0, "least": 0, "most": 600 }
   },
   "groups": {
@@ -55,7 +57,14 @@
       "owner": "story",
       "rides": "carrier"
     },
-    "village_guard": { "side": "east", "units": ["rifles:6", "mg"], "at": "village", "order": { "do": "hold", "place": "village" } },
+    "village_guard": { "side": "east", "units": ["rifles:6"], "at": "village", "order": { "do": "hold", "place": "village" } },
+    "village_gun": {
+      "side": "east",
+      "units": ["mg"],
+      "at": "village",
+      "with": { "difficulty": ["normal", "hard"] },
+      "order": { "do": "hold", "place": "village" }
+    },
     "raiders": {
       "side": "east",
       "units": ["rifles", "rifles:6"],
@@ -86,6 +95,8 @@
     { "say": "@convoy.brief.1", "who": "haven", "look": "town" },
     { "say": "@convoy.brief.2", "who": "haven", "look": "village" },
     { "say": "@convoy.brief.3", "who": "driver" },
+    { "say": "@convoy.brief.easy", "who": "okoro", "if": { "value": "difficulty", "equals": "easy" } },
+    { "say": "@convoy.brief.hard", "who": "okoro", "if": { "value": "difficulty", "equals": "hard" } },
     { "say": "@convoy.brief.4", "who": "haven" },
     { "draw": "arrow", "from": "start", "to": "village", "ink": "blue" },
     { "draw": "arrow", "from": "village", "to": "town", "ink": "blue" }
@@ -99,13 +110,16 @@
       ]
     },
     "contact": { "kind": "battle", "lines": [{ "who": "okoro", "say": "@convoy.contact.1", "by": "radio" }] },
+    "knitting": { "kind": "chatter", "lines": [{ "who": "driver", "say": "@convoy.knitting.1", "by": "radio" }] },
     "hungry": { "kind": "chatter", "lines": [{ "who": "driver", "say": "@convoy.hungry.1", "by": "radio" }] },
+    "lamps": { "kind": "chatter", "lines": [{ "who": "haven", "say": "@convoy.lamps.1", "by": "radio" }] },
     "standing": { "kind": "battle", "lines": [{ "who": "okoro", "say": "@convoy.standing.1", "by": "radio" }] },
     "clear": {
       "kind": "story",
       "lines": [{ "who": "okoro", "say": "@convoy.clear.1", "by": "radio" }, { "who": "driver", "say": "@convoy.clear.2", "by": "radio" }]
     },
     "second": { "kind": "battle", "lines": [{ "who": "okoro", "say": "@convoy.second.1", "by": "radio" }] },
+    "second_north": { "kind": "battle", "lines": [{ "who": "okoro", "say": "@convoy.second_north.1", "by": "radio" }] },
     "arrived": { "kind": "story", "lines": [{ "who": "driver", "say": "@convoy.arrived.1", "by": "radio" }] },
     "wait_here": { "kind": "battle", "lines": [{ "who": "driver", "say": "@convoy.wait_here.1", "by": "radio" }] },
     "go_on": { "kind": "battle", "lines": [{ "who": "driver", "say": "@convoy.go_on.1", "by": "radio" }] },
@@ -123,6 +137,7 @@
     "opening": {
       "when": { "after": "0:02" },
       "do": [
+        { "set": "from_north", "to": "=math.random(0, 1)" },
         { "card": "@convoy.title", "sub": "@convoy.time" },
         { "order": "trucks", "do": "move", "along": "road_to_stop" },
         { "wait": "0:05" },
@@ -158,9 +173,11 @@
         { "order": "trucks", "do": "move", "along": "road_to_town" },
         { "set": "rolling", "to": true },
         { "wait": "0:01", "up_to": "0:30" },
-        { "send": "raiders" },
-        { "look": "south_wood" },
-        { "talk": "second" }
+        {
+          "if": { "value": "from_north", "equals": 1 },
+          "then": [{ "send": "raiders", "at": "north_trees" }, { "look": "north_trees" }, { "talk": "second_north" }],
+          "else": [{ "send": "raiders" }, { "look": "south_wood" }, { "talk": "second" }]
+        }
       ],
       "stays_true": "0:03"
     },
@@ -193,10 +210,20 @@
       "when": { "all": [{ "value": "waiting" }, { "gone": "infantry" }] },
       "do": [{ "set": "waiting", "to": false }, { "resume": "trucks" }]
     },
+    "knitting": {
+      "when": { "all": [{ "started": "clear_village" }, { "not": { "done": "clear_village" } }] },
+      "stays_true": "1:25",
+      "do": [{ "talk": "knitting" }]
+    },
     "hungry": {
       "when": { "all": [{ "started": "clear_village" }, { "not": { "done": "clear_village" } }] },
-      "stays_true": "3:30",
+      "stays_true": "2:45",
       "do": [{ "talk": "hungry" }]
+    },
+    "lamps": {
+      "when": { "all": [{ "started": "clear_village" }, { "not": { "done": "clear_village" } }] },
+      "stays_true": "4:20",
+      "do": [{ "talk": "lamps" }]
     },
     "standing": {
       "when": {

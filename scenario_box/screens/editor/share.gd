@@ -3,6 +3,7 @@ extends RefCounted
 ## The .zip goes into `shared` beside the maker's own scenarios. Nothing is sent anywhere, and nothing is opened.
 
 const NEWS := 300
+const ABOUT := 300
 const NUMBER := "^\\d{1,7}$"
 
 var window: CanvasLayer
@@ -11,6 +12,7 @@ var box_version := ""
 
 var _fields := {}
 var _warn: Label
+var _unfold := Callable()        # shows what is folded away at the first time
 var _reader: RefCounted
 var _print := ""
 
@@ -51,23 +53,43 @@ func _ask() -> void:
 	_fields = {}
 	_field(all, "name", card.name, 60)
 	_field(all, "author", card.author if card.author != "" else str(_kept("maker.json").get("name", "")), 60)
-	_field(all, "version", version, 24)
+	# Players read it on the Scenarios page. Of several missions each has its own, which is written there.
+	var asks_about: bool = "about" in about.hints and about.all == 1
+	if asks_about:
+		_field(all, "what", "", ABOUT)
+	# The first file mostly goes to a friend, who needs neither a number nor a page.
+	var number: int = load_part.call("format/library.gd").page_number(_reader, _id())
+	var more: VBoxContainer = window.look.column(12)
+	if before == "" and number == 0 and version == "0.1":
+		more.visible = false
+		var unfold: Button = window.parts.button(_say("more"), Callable(), "down")
+		unfold.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		unfold.pressed.connect(func() -> void:
+			more.visible = true
+			unfold.visible = false)
+		all.add_child(unfold)
+		_unfold = func() -> void:
+			more.visible = true
+			unfold.visible = false
+	else:
+		_unfold = Callable()
+	all.add_child(more)
+	_field(more, "version", version, 24)
 	if before != "":
-		all.add_child(window.look.label(_say("last", {"version": before}), 13, window.look.FAINT))
+		more.add_child(window.look.label(_say("last", {"version": before}), 13, window.look.FAINT))
 	var changes: Dictionary = _reader.pack.changes if _reader.pack.get("changes") is Dictionary else {}
 	if before != "" or not changes.is_empty():
-		_field(all, "news", _reader.words(changes.get(version, "")) if changes.get(version, "") is String else "", NEWS)
-	var number: int = load_part.call("format/library.gd").page_number(_reader, _id())
-	_field(all, "page", str(number) if number > 0 else "", 7)
+		_field(more, "news", _reader.words(changes.get(version, "")) if changes.get(version, "") is String else "", NEWS)
+	_field(more, "page", str(number) if number > 0 else "", 7)
 	for hint in about.hints:
-		if hint != "author":
+		if hint != "author" and not (hint == "about" and asks_about):
 			all.add_child(window.look.paragraph("·  " + _say("hint." + hint), 3, 13, window.look.SOFT))
 	_warn = window.look.paragraph("", 3, 14, window.look.WARN)
 	_warn.visible = false
 	all.add_child(_warn)
 	var row: HBoxContainer = window.look.row(8)
 	row.alignment = BoxContainer.ALIGNMENT_END
-	row.add_child(window.parts.button(window._say("close"), window._drop_sheet))
+	row.add_child(window.parts.button(window._say("pick.cancel"), window._drop_sheet))
 	row.add_child(window.parts.main_button(_say("make"), _take))
 	all.add_child(row)
 	_fields.author.grab_focus()
@@ -76,10 +98,22 @@ func _ask() -> void:
 func _field(into: Control, key: String, text: String, most: int) -> void:
 	var field: LineEdit = window.parts.field(text, Callable(), _say(key + ".empty"), most)
 	field.custom_minimum_size.x = 330
-	field.text_submitted.connect(func(_t: String) -> void: _take())
+	field.text_submitted.connect(_go_on.bind(key).unbind(1))
 	field.set_meta("id", key)
 	_fields[key] = field
 	into.add_child(window.parts.pair(_say(key), field))
+
+
+# Enter goes to the next empty field that players will miss, before it makes the file.
+func _go_on(from: String) -> void:
+	for key in ["name", "author", "what"]:
+		if from in ["name", "author"] and _fields[from].text.strip_edges() == "":
+			break                    # that one is needed, and it says so
+		if key != from and key in _fields and _fields[key].text.strip_edges() == "":
+			_fields[key].grab_focus()
+			_fields[key].edit.call_deferred()
+			return
+	_take()
 
 
 func _take() -> void:
@@ -98,6 +132,17 @@ func _take() -> void:
 		return _no("why.old_version", "version", {"version": before, "next": versions.next(before)})
 	if said.page != "" and RegEx.create_from_string(NUMBER).search(said.page) == null:
 		return _no("why.page", "page")
+	if said.get("what", "") != "":
+		window.desk.edits.set_part(["about"], said.what)
+		window.save(_make.bind(said))
+	else:
+		_make(said)
+
+
+func _make(said: Dictionary) -> void:
+	_reader = window.files.reader(window.files.folder)
+	if _reader == null:
+		return _no("why.read", "name")
 	if not _write(said):
 		return _no("why.write", "name")
 	var packer: RefCounted = _packer()
@@ -110,16 +155,19 @@ func _take() -> void:
 	if beside != null:
 		beside.store_string(text)
 		beside.close()
+	_print = packer.print_of(_reader)
 	var all := _kept("shared.json")
 	all[_id()] = {"version": said.version, "print": _print}
 	_keep("shared.json", all)
 	_keep("maker.json", {"name": said.author})
-	_done(path, text)
+	_done(path, text, _say("letter", {"name": said.name, "author": said.author, "file": path.get_file()}))
 
 
 func _no(key: String, field: String, values := {}) -> void:
 	_warn.text = _say(key, values)
 	_warn.visible = true
+	if not _fields[field].is_visible_in_tree() and _unfold.is_valid():
+		_unfold.call()
 	_fields[field].grab_focus()
 	# After Enter a field has the focus, but takes no letters until this.
 	_fields[field].edit.call_deferred()
@@ -153,17 +201,26 @@ func _write(said: Dictionary) -> bool:
 	return files._write(files.folder, "mod.json", mod) and files._write(files.folder, "pack.json", pack)
 
 
-func _done(path: String, text: String) -> void:
+func _done(path: String, text: String, letter: String) -> void:
 	var all := _sheet(_say("done"))
 	all.add_child(window.look.paragraph(path.get_file(), 2, 17, window.look.INK, 600))
 	all.add_child(window.look.paragraph(_say("done_text"), 6, 15, window.look.SOFT))
+	# What a friend has to do with it, ready to be sent along.
+	var card: PanelContainer = window.look.told()
+	var inside: VBoxContainer = window.look.column(10)
+	inside.add_child(window.look.paragraph(letter, 8, 14, window.look.INK))
+	card.add_child(inside)
+	all.add_child(card)
+	for one in [["copy_letter", letter, "letter_copied", inside], ["copy_page", text, "page_copied", all]]:
+		var copy: Button = window.parts.button(_say(one[0]), func() -> void:
+			DisplayServer.clipboard_set(one[1])
+			window.toast(_say(one[2]), 5.0))
+		copy.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		one[3].add_child(copy)
 	all.add_child(window.look.gap(4))
 	var row: HBoxContainer = window.look.row(8)
 	row.alignment = BoxContainer.ALIGNMENT_END
 	row.add_child(window.parts.button(window._say("close"), window._drop_sheet))
-	row.add_child(window.parts.button(_say("copy_page"), func() -> void:
-		DisplayServer.clipboard_set(text)
-		window.toast(_say("page_copied"), 5.0)))
 	row.add_child(window.parts.main_button(_say("copy_path"), copy_path.bind(path)))
 	all.add_child(row)
 

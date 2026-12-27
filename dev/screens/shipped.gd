@@ -62,10 +62,12 @@ func _mission(e: Dictionary) -> void:
 	var alone: bool = e.get("seats", 1) < 2
 	screens.begin_scenario({pack = e.pack, scenario = e.scenario, data = data, people = data.get("people", {}), seat = seat, alone = alone, host = true,
 		words = reader.words, units = units, plan = _lib.plan_of(e.scenario, data, seat, reader.words)})
-	if data.has("briefing") and alone:
+	if data.has("briefing"):
+		screens._play.alone = true               # with others it is read from the lobby, and looks the same
 		screens.show({m = "ready"})
 		await _picture("%s-2-briefing" % e.scenario)
 		screens._briefing.begun.emit()
+		screens._play.alone = alone
 	# The moments with the longest line, the longest question and the most at the side, and the end.
 	var most := {}
 	var goals := {}
@@ -124,7 +126,9 @@ func _hear(x: Array, data: Dictionary, seat: String) -> void:
 			var step: Dictionary = _lib.campaign().leads(play, reader, m.ending, m.result == "won", m.get("remember", {}), m.get("people", {}))
 			if not step.is_empty():
 				_lib.campaign().ended(_lib.id_of(play.pack), reader, step, m.get("remember", {}))
-		screens.show(m)
+		# In a battle the first names stand on the map and aren't said. Here is no map.
+		if m.m != "mark" or not m.has("place") or x[0] >= screens.NAMES_FIRST:
+			screens.show(m)
 
 
 static func _is_for(m: Dictionary, data: Dictionary, seat: String) -> bool:
@@ -153,6 +157,10 @@ func _picture(name: String) -> void:
 	await _wait(0.1)
 	while screens._talk != null and screens._talk._keeping:          # the goals are still finding a size that fits
 		await _wait(0.1)
+	if screens._talk != null:
+		screens._talk.show_words()
+		if screens._talk._line != null:
+			screens._talk._line_words.visible_ratio = 1.0
 	await _shot(name)
 	for l: Label in screens.find_children("*", "Label", true, false):
 		if not l.is_visible_in_tree() or l.text == "" or _cut.has(l.text):

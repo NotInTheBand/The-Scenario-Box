@@ -15,6 +15,6 @@
     "ending": "open_bridge",
     "remember": { "bridge_blown": false, "engineers": false },
     "ran": ["sappers_lost"],
-    "failed": ["bring_sima"]
+    "failed": []
   }
 }

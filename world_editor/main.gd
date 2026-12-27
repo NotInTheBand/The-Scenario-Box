@@ -69,6 +69,7 @@ func start() -> bool:
 	stand_in.map_data = editor.map_data()
 	stand_in.atlas = _part("format/atlas.gd").new()
 	stand_in.atlas.setup(editor.map_data(), folder.path_join("maps"))
+	editor.makes_land = true
 	editor.photos = _part("format/photos.gd").new()
 	editor.photos.atlas = stand_in.atlas
 	stand_in.own_land = preload("res://own_land.gd").new()

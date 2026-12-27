@@ -730,11 +730,17 @@ func title_of(id: String) -> String:
 		return look.plain(words_of.call(found.name) if words_of.is_valid() else found.name, 60)
 	if houses.is_one(id):
 		return say("one.of_map", {"what": kind_name("buildings", str(found.get("kind", "house")))})
-	return look.plain(name_of(id).replace("_", " ").capitalize(), 60)
+	# "comm_trench_2" got its name by itself, so it is called like its tool.
+	var name := name_of(id)
+	var kind := str(found.get("kind", "")) if found is Dictionary else ""
+	if kind != "" and map_data.kinds(layer_of(id)).has(kind) and name.trim_prefix(kind).trim_prefix("_").is_valid_int() and name.begins_with(kind + "_"):
+		return "%s %s" % [kind_name(layer_of(id), kind), name.trim_prefix(kind + "_")]
+	return mission.readable(name)
 
 
 
 const NEAR_TOWN := 250.0
+const SIDES := ["east", "southeast", "south", "southwest", "west", "northwest", "north", "northeast"]      # clockwise, as angles go
 
 ## Where a piece of land lies, for lists full of "Road 3" and "Wood 5": which towns a road joins, and near which town the rest is.
 func where_is(id: String) -> String:
@@ -750,8 +756,9 @@ func where_is(id: String) -> String:
 					passed.append(town)
 		if passed.size() > 1:
 			return say("where.joins", {"from": title_of(passed[0]), "to": title_of(passed[-1])})
-		return say("where.near", {"town": title_of(passed[0])}) if passed.size() == 1 else ""
-	var at: Vector2 = map_data.middle_of(layer, drawn(id))
+		if passed.size() == 1:
+			return say("where.near", {"town": title_of(passed[0])})
+	var at: Vector2 = map_data.middle_of(layer, drawn(id)) if shape_of(id) != "line" else points_of(id)[points_of(id).size() / 2] if not points_of(id).is_empty() else Vector2.ZERO
 	var best := ""
 	var least := INF
 	for town in towns:
@@ -761,7 +768,12 @@ func where_is(id: String) -> String:
 		if far < least:
 			best = town
 			least = far
-	return say("where.near", {"town": title_of(best)}) if least < NEAR_TOWN else ""
+	if least < NEAR_TOWN:
+		return say("where.near", {"town": title_of(best)})
+	var half: float = map_data.half_of(edits.scenario.map if edits.scenario.get("map") is Dictionary else {}, survey)
+	if at.length() < half * 0.25:
+		return say("where.middle")
+	return say("where.side", {"side": say("sight.side." + SIDES[posmod(roundi(at.angle() / TAU * 8.0), 8)])})
 
 
 func tool_shape() -> String:
@@ -838,15 +850,7 @@ func entry_with_tool(line: PackedVector2Array) -> Dictionary:
 ## line only looks to one of its two sides.
 func _face_enemy(made: Dictionary, line: PackedVector2Array) -> void:
 	var from := line[0].lerp(line[-1], 0.5)
-	var there := Vector2.INF
-	for which in ["groups", "country.starts"]:
-		for id in ids(which):
-			var other: Variant = entry(id)
-			if other is Dictionary and other.get("side") is String and other.side != side and map_data.is_point(other.get("at")):
-				if map_data.point(other.at).distance_to(from) < there.distance_to(from):
-					there = map_data.point(other.at)
-		if there.is_finite():
-			break
+	var there := nearest_enemy(from)
 	if not there.is_finite() or there.distance_to(from) < 1.0:
 		return
 	var way: float = map_data.degrees(there - from)
@@ -856,6 +860,63 @@ func _face_enemy(made: Dictionary, line: PackedVector2Array) -> void:
 			made["facing"] = posmod(roundi(left) + 180, 360)
 	else:
 		made["facing"] = posmod(roundi(way / 15.0) * 15, 360)
+
+
+## Where the others are, seen from here: their nearest group, or their starting place. INF if they are nowhere yet.
+func nearest_enemy(from: Vector2) -> Vector2:
+	var there := Vector2.INF
+	for which in ["groups", "country.starts"]:
+		for id in ids(which):
+			var other: Variant = entry(id)
+			if other is Dictionary and other.get("side") is String and other.side != side and map_data.is_point(other.get("at")):
+				if map_data.point(other.at).distance_to(from) < there.distance_to(from):
+					there = map_data.point(other.at)
+		if there.is_finite():
+			break
+	return there
+
+
+## Which way trenches and guns look together, as a direction. ZERO if none does, or if they look all around.
+func front_of(all: Array) -> Vector2:
+	var sum := Vector2.ZERO
+	var count := 0
+	for e in all:
+		if e is Dictionary and str(e.get("kind")) in FIGHTS:
+			sum += map_data.direction(map_data.facing_of(e))
+			count += 1
+	return sum.normalized() if count > 0 and sum.length() > count * 0.7 else Vector2.ZERO
+
+
+const FIGHTS := ["trench", "foxhole", "gun_nest"]       # men shoot from these. The way to them may run anywhere
+
+
+func road_near(at: Vector2) -> Dictionary:
+	return map_data.snap(at, edits.scenario, survey, {"to": ["road"], "room": 30.0})
+
+
+## How far a piece has to be turned at this spot so that it stands right by itself: along a road it was made for (`road` is how
+## that road runs in it), and with its front to the enemy.
+func turn_for(piece: Dictionary, at: Vector2, road := -1) -> int:
+	var things := []
+	var quarters := false            # houses, cars and trucks only stand square to the map
+	for layer in ["works", "buildings", "props"]:
+		for e in piece.get(layer, {}).values() if piece.get(layer) is Dictionary else []:
+			if e is Dictionary:
+				things.append([layer, e])
+				quarters = quarters or map_data.fields_of(layer, e).get("facing", {}).get("step") == 90
+	var front := front_of(things.filter(func(t: Array) -> bool: return t[0] == "works").map(func(t: Array) -> Dictionary: return t[1]))
+	var there := nearest_enemy(at)
+	var way: float = map_data.degrees(there - at) if there.is_finite() and there.distance_to(at) > 1.0 else 0.0
+	var turned: float = way - map_data.degrees(front) if front != Vector2.ZERO and there.is_finite() else 0.0
+	if road >= 0:
+		var near := road_near(at)
+		if near.to == "road":
+			var along: float = near.facing - road
+			if front != Vector2.ZERO and absf(angle_difference(deg_to_rad(along), deg_to_rad(turned))) > PI * 0.5:
+				along += 180.0
+			turned = along
+	var step := 90 if quarters else 15
+	return posmod(roundi(turned / step) * step, 360)
 
 
 # A name that no town here has yet. The next one stays the same until it is used.
@@ -983,26 +1044,66 @@ func troubles_in_hand() -> Dictionary:
 		return {}
 	var now := [chosen.duplicate(), edits.last_step()]
 	if _ground_without != now:
-		var rest: Dictionary = edits.scenario.duplicate()
-		rest["map"] = rest.get("map", {}).duplicate()
-		for id in chosen:
-			var at: Array = map_data.split(id)
-			if at.size() == 2 and at[0] in ["buildings", "works", "props", "craters"]:
-				rest.map[at[0]] = rest.map[at[0]].duplicate()
-				rest.map[at[0]].erase(at[1])
-			elif at.size() == 2 and at[0] == "country.towns" and entry(id) != null and edits.entry(id) != null:
-				rest.map["country"] = rest.map.country.duplicate()
-				rest.map.country["towns"] = rest.map.country.towns.duplicate()
-				rest.map.country.towns.erase(at[1])
-		street.check.check(rest, survey)
+		_look_without(chosen)
 		_ground_without = now
-		_ground_known = false
 	var out := {}
 	for id in chosen:
 		var why: String = street.check.trouble(layer_of(id), entry(id)) if entry(id) != null else ""
 		if why != "":
 			out[id] = why
 	return out
+
+
+# `street.check` looks at the map as if these weren't there.
+func _look_without(some: Array) -> void:
+	var rest: Dictionary = edits.scenario.duplicate()
+	rest["map"] = rest.get("map", {}).duplicate()
+	for id in some:
+		var at: Array = map_data.split(id)
+		if at.size() == 2 and at[0] in ["buildings", "works", "props", "craters"]:
+			rest.map[at[0]] = rest.map[at[0]].duplicate()
+			rest.map[at[0]].erase(at[1])
+		elif at.size() == 2 and at[0] == "country.towns" and entry(id) != null and edits.entry(id) != null:
+			rest.map["country"] = rest.map.country.duplicate()
+			rest.map.country["towns"] = rest.map.country.towns.duplicate()
+			rest.map.country.towns.erase(at[1])
+	street.check.check(rest, survey)
+	_ground_known = false
+	_ground_without = []
+
+
+## Sets something down at the nearest spot where the check has nothing against it, in circles around where it is. False if there
+## is none near enough: then nothing changes.
+func to_free_spot(id: String) -> bool:
+	if not entry(id) is Dictionary or not layer_of(id) in ["buildings", "works", "props", "country.towns"] or is_locked(id):
+		return false
+	_look_without([id])
+	var step := 20.0 if layer_of(id) == "country.towns" else 3.0
+	var by := Vector2.INF
+	for ring in range(1, RINGS + 1):
+		var spots := 6 * ring
+		for i in spots:
+			var there := Vector2.from_angle(TAU * i / spots) * step * ring
+			if street.check.trouble(layer_of(id), map_data.placed(layer_of(id), entry(id), there)) == "":
+				by = there
+				break
+		if by != Vector2.INF:
+			break
+	if by == Vector2.INF:
+		return false
+	choose([id])
+	nudge(by)
+	return true
+
+const RINGS := 14
+
+
+## What all that is chosen was placed or put together as, such as "strongpoint_1". "" if there is more, or something else, too.
+func one_part() -> String:
+	var parts := {}
+	for id in chosen:
+		parts[str(entry(id).get("part_of", ""))] = true
+	return parts.keys()[0] if parts.size() == 1 and chosen.size() > 1 else ""
 
 
 ## What the check says names things as the file does: "house_1". Here they are called as in the list, and in the maker's language.
@@ -1194,6 +1295,28 @@ func roads_over(id: String) -> Dictionary:
 	return out
 
 
+## What the map is good for as it is now, with all that the maker has drawn and built (`edit/good_for.gd`).
+func what_for() -> Array:
+	if _good_step != edits.last_step() or not is_same(_good_survey, survey):
+		_good_step = edits.last_step()
+		_good_survey = survey
+		var map: Dictionary = edits.scenario.map if edits.scenario.get("map") is Dictionary else {}
+		var as_it_is := survey.duplicate()
+		as_it_is["country"] = map_data.land(map, survey)
+		as_it_is["half"] = map_data.half_of(map, survey)
+		var bridges: Array = survey.bridges.duplicate() if survey.get("bridges") is Array else []
+		for id in ids("props"):
+			if map_data.about("props", entry(id)).get("crosses", false):
+				bridges.append({"at": map_data.to_data(map_data.middle_of("props", entry(id)))})
+		as_it_is["bridges"] = bridges
+		_good = good_for.read(as_it_is)
+	return _good
+
+var _good := []
+var _good_step := -1
+var _good_survey := {}
+
+
 ## How long a way of so many metres takes, in words: "2 to 3 min on foot".
 func time_for(metres: float, drive := false, short := false) -> String:
 	var both: Array = good_for.minutes(metres, drive)
@@ -1207,8 +1330,12 @@ func time_for(metres: float, drive := false, short := false) -> String:
 
 ## The way for a vehicle along the roads, without where it begins. Empty if no road helps.
 func road_way(from: Vector2, to: Vector2) -> PackedVector2Array:
-	by_road.read(edits.scenario.map if edits.scenario.get("map") is Dictionary else {}, survey)
+	read_ways()
 	return by_road.way(from, to)
+
+
+func read_ways() -> void:
+	by_road.read(edits.scenario.map if edits.scenario.get("map") is Dictionary else {}, survey)
 
 
 func _lines_of(which: String, land: Dictionary, without := "") -> Array:
@@ -1256,14 +1383,7 @@ func has_road(id: String) -> bool:
 func lead_road_to(id: String) -> void:
 	if not has_room("country.roads"):
 		return
-	var land: Dictionary = map_data.land(edits.scenario.map if edits.scenario.get("map") is Dictionary else {}, survey)
-	var towns := ids("country.towns").filter(func(other: String) -> bool: return other != id).map(hold_of)
-	var closed := []
-	for which in ["plateaus", "lakes"]:
-		for n in land[which] if land.get(which) is Dictionary else {}:
-			if land[which][n] is Dictionary:
-				closed.append_array(map_data.rim("country.lakes", land.lakes[n], 5.0) if which == "lakes" else [map_data.points_of("country.plateaus", land.plateaus[n])])
-	var way: PackedVector2Array = ways.to_roads(hold_of(id), _lines_of("roads", land), towns, _lines_of("rivers", land), closed)
+	var way := _way_to_road(hold_of(id), ids("country.towns").filter(func(other: String) -> bool: return other != id), "")
 	if way.size() < 2:
 		tell(say("hint.no_way"))
 		return
@@ -1275,6 +1395,84 @@ func lead_road_to(id: String) -> void:
 	edits.finish()
 	if made != "":
 		choose([made])
+
+
+# Straight from here to the nearest road, or to one of these towns if there is none.
+func _way_to_road(from: Vector2, towns: Array, without: String) -> PackedVector2Array:
+	var land: Dictionary = map_data.land(edits.scenario.map if edits.scenario.get("map") is Dictionary else {}, survey)
+	var closed := []
+	for which in ["plateaus", "lakes"]:
+		for n in land[which] if land.get(which) is Dictionary else {}:
+			if land[which][n] is Dictionary:
+				closed.append_array(map_data.rim("country.lakes", land.lakes[n], 5.0) if which == "lakes" else [map_data.points_of("country.plateaus", land.plateaus[n])])
+	return ways.to_roads(from, _lines_of("roads", land, without), towns.map(hold_of), _lines_of("rivers", land), closed)
+
+
+const JOINED := 12.0
+
+## Which ends of a road lie in open land: [0], [-1], both or none. One that leaves the map leads somewhere, too.
+func loose_ends(id: String) -> Array:
+	var line := points_of(id)
+	if line.size() < 2:
+		return []
+	var land: Dictionary = map_data.land(edits.scenario.map if edits.scenario.get("map") is Dictionary else {}, survey)
+	var others: Array = _lines_of("roads", land, name_of(id))
+	var half: float = map_data.half_of(edits.scenario.map if edits.scenario.get("map") is Dictionary else {}, survey)
+	var starts := ids("country.starts").filter(func(start: String) -> bool: return entry(start) is Dictionary).map(hold_of)
+	var is_loose := func(end: int) -> bool:
+		var p: Vector2 = line[end]
+		if half > 0.0 and maxf(absf(p.x), absf(p.y)) > half - 20.0 or town_at(p) != "" or ways.is_reached(p, JOINED, others):
+			return false
+		return not starts.any(func(start: Vector2) -> bool: return start.distance_to(p) < 40.0)
+	return [0, -1].filter(is_loose)
+
+
+## Leads the loose end of a road on to the nearest other one. With two of them, the one that has the shorter way.
+func join_road(id: String) -> void:
+	var line := points_of(id)
+	var best := PackedVector2Array()
+	var at := 0
+	for end in loose_ends(id):
+		var way := _way_to_road(line[end], [], name_of(id))
+		if way.size() > 1 and (best.is_empty() or map_data.length_of(way) < map_data.length_of(best)):
+			best = way
+			at = end
+	if best.is_empty():
+		tell(say("hint.no_way"))
+		return
+	for p in best.slice(1):
+		if at == 0:
+			line.insert(0, p)
+		else:
+			line.append(p)
+	do(say("do.join_road"), func(all: Array) -> void:
+		for one in all:
+			edits.change(one, {"points": Array(line).map(func(p: Vector2) -> Array: return map_data.to_data(p))}))
+	tell(say("hint.joined"))
+
+
+## Leads the ends of a river that lie within the map straight on past its edge, on the side that is nearest.
+func lead_to_edge(id: String) -> void:
+	var line := points_of(id)
+	var half: float = map_data.half_of(edits.scenario.map if edits.scenario.get("map") is Dictionary else {}, survey)
+	if line.size() < 2 or half <= 0.0:
+		return
+	var land: Dictionary = map_data.land(edits.scenario.map if edits.scenario.get("map") is Dictionary else {}, survey)
+	var others: Array = _lines_of("rivers", land, name_of(id))
+	for end in [0, -1]:
+		var p := line[end]
+		if maxf(absf(p.x), absf(p.y)) >= half or ways.is_reached(p, map_data.width_of("country.rivers", entry(id)), others):
+			continue
+		var out := Vector2(signf(p.x) * (half + PAST_EDGE), p.y) if absf(p.x) > absf(p.y) else Vector2(p.x, signf(p.y) * (half + PAST_EDGE))
+		if end == 0:
+			line.insert(0, out)
+		else:
+			line.append(out)
+	do(say("do.to_the_edge"), func(all: Array) -> void:
+		for one in all:
+			edits.change(one, {"points": Array(line).map(func(p: Vector2) -> Array: return map_data.to_data(p))}))
+
+const PAST_EDGE := 60.0
 
 
 func bridge_over(id: String, kind := "bridge") -> void:
@@ -1569,7 +1767,7 @@ func town_at(p: Vector2) -> String:
 	var near := INF
 	for id in ids("country.towns"):
 		var town: Variant = entry(id)
-		if not town is Dictionary or not town.get("name") is String or town.name.strip_edges() == "":
+		if not town is Dictionary or not town.get("name") is String or town.name.strip_edges() == "" or not map_data.is_point(town.get("at")):
 			continue
 		var far := p.distance_to(map_data.point(town.at))
 		if far < near and far <= map_data.width_of("country.towns", town) * 0.5:
@@ -1591,6 +1789,8 @@ func add_line_with_tool(line: PackedVector2Array) -> void:
 		tell(edits.why)
 		edits.cancel()
 		return
+	if tool.layer == "country.plateaus" and not made.get("ramps"):
+		edits.change(id, {"ramps": [_new_ramp(id, [], float(map_data.fields_of(tool.layer, made).get("ramps", {}).get("usual", 14.0)))]})      # or nobody gets up
 	edits.finish()
 	choose([id])
 
@@ -1937,6 +2137,40 @@ func mirror() -> void:
 
 
 # As `do`, for what takes things elsewhere.
+var _roads_held := []            # [road, point, town or starting place, how far from its middle]
+
+## Before a town or a starting place moves: which points of the maker's roads lie in it. `roads_follow` puts them there again, so that
+## the roads still lead to it. Roads from the map's code are laid anew by the game.
+func hold_roads() -> void:
+	_roads_held = []
+	if not is_drawn("country.roads"):
+		return
+	for id in chosen:
+		if not layer_of(id) in ["country.towns", "country.starts"]:
+			continue
+		var middle := hold_of(id)
+		var reach := maxf(HOLDS, float(entry(id).get("radius", 0.0)) if entry(id).get("radius") is float or entry(id).get("radius") is int else 0.0)
+		for road in ids("country.roads"):
+			if road in chosen or is_locked(road):
+				continue
+			var line := points_of(road)
+			for i in line.size():
+				if line[i].distance_to(middle) <= reach:
+					_roads_held.append([road, i, id, line[i] - middle])
+
+const HOLDS := 25.0
+
+
+func roads_follow() -> void:
+	var lines := {}
+	for one in _roads_held:
+		if not lines.has(one[0]):
+			lines[one[0]] = points_of(one[0])
+		lines[one[0]][one[1]] = hold_of(one[2]) + one[3]
+	for road in lines:
+		edits.change(road, {"points": Array(lines[road]).map(func(p: Vector2) -> Array: return map_data.to_data(p))})
+
+
 func _do_moving(text: String, how: Callable) -> void:
 	if chosen.is_empty():
 		return
@@ -1983,7 +2217,9 @@ static func _furthest(at: Dictionary, from: Vector2) -> String:
 func nudge(by: Vector2) -> void:
 	_do_moving(say("do.move", {"count": movable().size()}), func(all: Array) -> void:
 		loosen_chosen()
-		edits.move(all, by))
+		hold_roads()
+		edits.move(all, by)
+		roads_follow())
 
 
 ## The enemy is on the other side: turns what a line or spot looks at by half a circle.
@@ -2036,11 +2272,17 @@ func lock_thing(id: String, on: bool) -> void:
 
 ## A new ramp goes to the middle of the longest side that has none yet.
 func add_ramp(id: String, wide: float) -> void:
-	var line := points_of(id)
 	var all: Array = entry(id).get("ramps", []).duplicate(true)
 	if all.size() >= MOST_RAMPS:
 		tell(say("hint.ramps", {"most": MOST_RAMPS}))
 		return
+	all.append(_new_ramp(id, all, wide))
+	set_fields({"ramps": all})
+
+
+# In the middle of the longest side that has none yet.
+func _new_ramp(id: String, all: Array, wide: float) -> Dictionary:
+	var line := points_of(id)
 	var best := -1.0
 	var at := Vector2.ZERO
 	for i in line.size():
@@ -2051,8 +2293,7 @@ func add_ramp(id: String, wide: float) -> void:
 		if long > best:
 			best = long
 			at = middle
-	all.append({"at": [snappedf(at.x, 0.1), snappedf(at.y, 0.1)], "width": wide})
-	set_fields({"ramps": all})
+	return {"at": [snappedf(at.x, 0.1), snappedf(at.y, 0.1)], "width": wide}
 
 
 ## On to the middle of the next side.

@@ -18,6 +18,7 @@ const ALL := {
 	"charge": {"who": ["who", "player"], "place": ["place", null], "time": ["time", "0:20"]},
 	"exit": {"who": ["who", "player"], "place": ["place", null], "ending": ["ending", "won"]},
 	"all_gone": {"groups": ["groups", null], "ending": ["ending", "won"]},
+	"fight_music": {"who": ["who", "player"], "music": ["music", null], "time": ["time", "0:20"], "calm": ["music", "none"]},
 	"opening": {"time": ["time", "0:03"], "person": ["person", null], "text": ["text", null]},
 	"question": {"time": ["time", "1:00"], "person": ["person", null], "text": ["text", null], "question": ["text", null], "first": ["text", null], "second": ["text", null]},
 }
@@ -125,6 +126,8 @@ func _begin(name: String) -> void:
 				var led: Array = mission.led_by_players()
 				usual = led[0] if not led.is_empty() else null
 		values[blank] = usual
+	if name == "fight_music":
+		_music_for_both()
 	if name == "clock":
 		values["what"] = say("clock.left")
 	# An enemy who gets there, or players who are gone, is what loses a mission.
@@ -736,6 +739,30 @@ func _make_charge() -> void:
 		{"hide": left}] + ([{"explode": values.place, "size": "large"}, {"wait": "0:01"}] if bridge else []) + [{"explode": values.place, "size": "large"}, {"collapse": values.place} if falls else {"finish": made}])
 	if falls:
 		_trigger(say("charge.down", what), {"ruined": values.place}, [{"finish": made}])
+
+
+# What is in the battle from its start is for the quiet, and of the others the one whose name says so is for the fight.
+func _music_for_both() -> void:
+	var all: Array = mission.ids("music").map(mission.name_of)
+	var quiet: Array = all.filter(func(n: String) -> bool: return JSON.stringify(mission.entry("music." + n).get("for")).contains("\"battle\""))
+	var others: Array = all.filter(func(n: String) -> bool: return not n in quiet)
+	if not quiet.is_empty():
+		values["calm"] = quiet[0]
+	var meant: Array = others.filter(func(n: String) -> bool: return Array(say("fight_music.names").split(" ")).any(func(word: String) -> bool: return (n + " " + mission.title("music." + n)).to_lower().contains(word)))
+	if not meant.is_empty() or others.size() == 1:
+		values["music"] = meant[0] if not meant.is_empty() else others[0]
+	for id in desk.chosen:
+		if mission.part_of(id) == "music" and not mission.name_of(id) in quiet:
+			values["music"] = mission.name_of(id)
+
+
+# A lull doesn't end it: only after `time` without a shot at them.
+func _make_fight_music() -> void:
+	var shot := {"shot_at": values.who}
+	var id := _trigger(say("fight_music"), shot, [{"music": values.music}, {"while": shot.duplicate(), "do": [
+		{"wait_until": {"not": shot.duplicate()}, "give_up": "5:00"}, {"wait_until": shot.duplicate(), "give_up": values.time}]}, {"music": values.calm, "fade": "0:05"}])
+	if id != "":
+		mission.change("events." + id, {"repeat": {"rest": "0:01"}})
 
 
 func _make_all_gone() -> void:

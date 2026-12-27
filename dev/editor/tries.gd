@@ -6534,6 +6534,7 @@ func _quick_ways() -> void:
 ## Every ready-made trigger, filled in and made: the checker finds nothing wrong with any of them, and a dry run goes through.
 func _ready_made() -> void:
 	await _in_the_mission()
+	mission.add("music", {"file": "media/march.ogg"}, "march")
 	await layer("groups")
 	await look(0, 0, 1.6)
 	var ready: RefCounted = w.ready_made
@@ -6570,7 +6571,7 @@ func _ready_made() -> void:
 	edits.undo()
 	await _waves_from_nothing(ready)
 	_names_and_words()
-	var usual := {"what": "Boats leave in", "groups": ["patrol", "reserve"], "group": "lookout", "place": "bridge", "who": "west", "person": "hale", "text": "Here they come!", "question": "Hold or go?", "first": "Hold", "second": "Go", "ending": "lost", "time": "2:00", "count": 1}
+	var usual := {"what": "Boats leave in", "groups": ["patrol", "reserve"], "group": "lookout", "place": "bridge", "who": "west", "person": "hale", "text": "Here they come!", "question": "Hold or go?", "first": "Hold", "second": "Go", "ending": "lost", "time": "2:00", "count": 1, "music": "march", "calm": "none"}
 	for name in ready.ALL:
 		desk.choose([])
 		ready.open(name)

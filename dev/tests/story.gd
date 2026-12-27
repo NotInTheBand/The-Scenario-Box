@@ -644,6 +644,21 @@ func test_music_queue() -> void:
 	same(twin.shown("music")[0].get("seed"), seed_, "the same battle has the same order")
 
 
+## The trigger that `_make_fight_music` in the editor's ready.gd makes.
+func test_music_for_a_fight() -> void:
+	var shot := {"shot_at": "us"}
+	var p := play({"music": {"calm": {"file": "a.ogg", "for": "battle"}, "fight": {"file": "b.ogg"}}, "events": {"e": {"when": shot, "repeat": {"rest": "0:01"}, "do": [
+		{"music": "fight"}, {"while": shot, "do": [{"wait_until": {"not": shot}, "give_up": "0:30"}, {"wait_until": shot, "give_up": "0:20"}]}, {"music": "calm"}]}}}, {}, true)
+	var heard := func(): return p.shown("music").map(func(m): return m.music)
+	p.run(2)
+	for part in [[true, 70, ["calm", "fight"], "a long fight has its music all the time"], [false, 15, ["calm", "fight"], "a lull doesn't end it"], [true, 3, ["calm", "fight"], "with the next shot it goes on"],
+			[false, 17, ["calm", "fight"], "and the quiet counts anew"], [false, 6, ["calm", "fight", "calm"], "then it is over"], [false, 60, ["calm", "fight", "calm"], "and stays so"], [true, 2, ["calm", "fight", "calm", "fight"], "until somebody shoots again"]]:
+		p.f.known["shot_at us"] = part[0]
+		p.f.tell()
+		p.run(part[1])
+		same(heard.call(), part[2], part[3])
+
+
 func test_the_music_log_stays_small() -> void:
 	var p := play({"music": {"calm": {"files": ["a.ogg", "b.ogg"], "for": "battle"}}, "events": {"a": {"when": {"after": "0:01"}, "do": [{"repeat": [{"next_track": true}, {"music": "calm"}, {"music": "calm", "after": true}], "times": 100}]}}})
 	p.run(3)

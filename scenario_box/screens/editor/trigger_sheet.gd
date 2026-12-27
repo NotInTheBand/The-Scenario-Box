@@ -152,7 +152,7 @@ func _fill_head() -> void:
 	if e is Dictionary:
 		_head.add_child(parts.button("", func() -> void: desk.choose([]), "left", say(desk.layer + ".back")))
 	var title: Label = look.label(mission.title(id) if e is Dictionary else say("head." + desk.layer), 17, look.INK, 640)
-	title.custom_minimum_size.x = minf(title.get_combined_minimum_size().x * 1.05 + 14, 400.0)
+	title.custom_minimum_size.x = minf(title.get_combined_minimum_size().x * 1.05 + 14, 180.0 if window._is_narrow else 400.0)
 	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_head.add_child(title)
 	if e is Dictionary and window.helper_mark(id) != "":
@@ -161,11 +161,13 @@ func _fill_head() -> void:
 		_head.add_child(made)
 	if e is Dictionary and mission.part_of(id) == "events":
 		var repeat: Variant = e.get("repeat")
-		var again: String = say("trigger.once")
+		# The usual ones stand in the panel beside it and aren't worth a word here.
 		if repeat is Dictionary:
-			again = say("trigger.up_to", {"count": repeat.most}) if repeat.has("most") else say("trigger.again")
-		_tag(again)
-		_tag(say("trigger.off") if mission._yes(e.get("off")) else (say("trigger.in_stage", {"stage": mission.shown("stage", e.stage)}) if e.get("stage") is String else say("trigger.from_start")))
+			_tag(say("trigger.up_to", {"count": repeat.most}) if repeat.has("most") else say("trigger.again"))
+		if mission._yes(e.get("off")):
+			_tag(say("trigger.off"))
+		elif e.get("stage") is String:
+			_tag(say("trigger.in_stage", {"stage": mission.shown("stage", e.stage)}))
 	elif e == null and not desk.layer in mission.ALONE:
 		_tag(str(many.size()))
 	_head.add_child(_spread())

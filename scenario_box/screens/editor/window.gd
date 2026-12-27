@@ -179,6 +179,7 @@ var found := []
 var _root: Control
 var _title: Button
 var _room: Control                       # before the name, see _make_room
+var _fill: Control                # in the place of that, in a narrow window
 var _save: Button
 var _saved: Label
 var _undo: Button
@@ -244,6 +245,11 @@ var _toast: PanelContainer
 var _stage: Control                # the middle, with the map
 var _toast_text: Label
 var _toast_left := 0.0
+const TWO_LINES := 40.0            # always kept free for the hint, or the foot would grow and shrink with it
+const SAYS_LESS := 1240.0              # less than this, and the top bar says less
+var _is_narrow := false
+var _layers_in: ScrollContainer
+var _was_sharp := 0.0
 var _toast_here: StyleBoxFlat
 var _toast_is_long := false       # it has the place of the switches, too, while it is there
 var _foot_has_switches := true
@@ -292,6 +298,15 @@ func _ready() -> void:
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_root)
+	_was_sharp = get_viewport().oversampling_override
+	get_viewport().size_changed.connect(_fit_window)
+	visibility_changed.connect(func() -> void:
+		if visible:
+			_fit_window()
+		else:
+			_give_sharpness_back())
+	tree_exiting.connect(_give_sharpness_back)
+	_fit_window()
 	var all: VBoxContainer = look.column(0)
 	all.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(all)
@@ -354,6 +369,9 @@ func _make_top() -> Control:
 	_saved.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_saved.custom_minimum_size.x = 60
 	row.add_child(_saved)
+	_fill = look.gap(0, 0)
+	_fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(_fill)
 	# One frame around both, because one of the two always counts.
 	var both := PanelContainer.new()
 	both.add_theme_stylebox_override("panel", parts.frame(parts.DEEP, parts.EDGE, 2, 2))
@@ -403,7 +421,7 @@ func _fit_top(bar: Control) -> void:
 	var most := 300.0 if not _room.visible else maxf(300.0 - _room.custom_minimum_size.x, 170.0)
 	# No wider than the name, so that what belongs to the file stands right behind it.
 	most = minf(most, ceilf(_title.get_theme_font("font").get_string_size(_title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x) + 22.0)
-	var wide := clampf(floorf(bar.get_viewport_rect().size.x - others), 60.0, most)
+	var wide := clampf(floorf(_root.size.x - others), 60.0, most)
 	if wide != _title.custom_minimum_size.x:
 		_title.custom_minimum_size.x = wide
 
@@ -415,7 +433,7 @@ func _make_room() -> void:
 	var from: float = (_room if _room.visible else _title).get_global_transform_with_canvas().origin.x
 	var wide := 0.0
 	if over.has_area() and over.intersects(bar.grow(8.0)) and over.end.x > from and over.position.x < from + 300.0:
-		wide = ceilf(over.end.x - from)
+		wide = ceilf((over.end.x - from) / look.larger)
 	if wide != _room.custom_minimum_size.x:
 		_room.custom_minimum_size.x = wide
 		_room.visible = wide > 0.0
@@ -428,7 +446,10 @@ func _make_left() -> Control:
 	var all: VBoxContainer = look.column(0)
 	side.add_child(all)
 	_layers = look.column(0)
-	all.add_child(parts.padded(_layers, 8, 10, 8, 8))
+	_layers_in = parts.scroll(_layers)
+	_layers_in.size_flags_vertical = Control.SIZE_FILL
+	_layers.minimum_size_changed.connect(_fit_layers)
+	all.add_child(parts.padded(_layers_in, 8, 10, 4, 8))
 	all.add_child(look.rule())
 	var tabs: HBoxContainer = look.row(4)
 	var group := ButtonGroup.new()
@@ -655,6 +676,7 @@ func _make_middle() -> Control:
 	_hint.mouse_filter = Control.MOUSE_FILTER_PASS
 	# Room for two lines all the time, so that the map doesn't move under the hand when the hint gets longer.
 	foot.custom_minimum_size.y = 46
+	_hint.custom_minimum_size.y = TWO_LINES
 	row.add_child(_hint)
 	_toast = PanelContainer.new()
 	_toast_text = look.paragraph("", 3, 14, look.INK, 520)
@@ -1565,6 +1587,9 @@ func _fill_top() -> void:
 	var mission_waits: bool = desk.work == "map" and _mission_errors > 0
 	_count.tooltip_text = _say("problems.mission", {"count": _mission_errors}) if mission_waits else ""
 	_count.text = _say("problems.none_map" if mission_waits else "problems.none") if bad == 0 else (_say("problems.one") if bad == 1 else _say("problems.many", {"count": bad}))
+	if _is_narrow:
+		_count.tooltip_text = _count.text
+		_count.text = "" if bad == 0 else str(bad)
 	_count.get_meta("sign").kind = "good" if bad == 0 else "warn"
 	var worst: bool = found.any(func(f: Dictionary) -> bool: return f.level == "error")
 	var tone: Color = look.GOOD if bad == 0 else (look.THEIRS if worst else look.WARN)
@@ -1573,7 +1598,9 @@ func _fill_top() -> void:
 	parts.ink(_save, look.INK if open and not is_saved() else look.FAINT)
 	for one in _works:
 		_works[one].disabled = not open or mode in ["loading", "dry"]
-	_walk.text = _say("top.back" if mode in ["walking", "loading"] else "top.walk")
+	_walk.text = _say("top.back" if mode in ["walking", "loading"] else ("top.walk_short" if _is_narrow else "top.walk"))
+	_saved.visible = not _is_narrow
+	_fill.visible = _is_narrow
 	_walk.disabled = not open or mode in ["loading", "dry"]
 	_play.disabled = not open or mode == "loading"
 	_dry_button.disabled = not open or mode == "loading"
@@ -1711,9 +1738,15 @@ func _tile_width() -> float:
 	return each if each >= NARROW and each < WIDE else WIDE
 
 
+# Two rows, if tools that are a little narrower do for that.
+func _tight_width() -> float:
+	var in_row := ceilf((desk.kinds(desk.layer).size() + 1) / 2.0)
+	return clampf(floorf((_middle.size.x - 16.0) / in_row) - 2.0, 40.0, 50.0)
+
+
 func _tile(which: String, kind: String, text: String) -> Button:
 	var made: Button = parts.toggle("", null, "", text)
-	made.custom_minimum_size = Vector2(50, 40) if _tight else Vector2(_wide, 66)
+	made.custom_minimum_size = Vector2(_tight_width(), 40) if _tight else Vector2(_wide, 66)
 	var on: bool = desk.tool.layer == which and (which == "" or desk.tool.kind == kind)
 	made.button_pressed = on
 	made.pressed.connect(func() -> void:
@@ -1736,7 +1769,7 @@ func _tile(which: String, kind: String, text: String) -> Button:
 		picture.draw.connect(_draw_tile.bind(picture, which, kind))
 	made.add_child(picture)
 	var press: int = desk.kinds(which).find(kind) + 1 if which != "" else 0
-	if which == "" or press in range(1, 10):
+	if not _tight and (which == "" or press in range(1, 10)):
 		var keyed: Label = look.label("V" if which == "" else str(press), 11, look.ACCENT if on else look.FAINT, 560)
 		keyed.position = Vector2(5, 2)
 		made.add_child(keyed)
@@ -1759,7 +1792,8 @@ func _tile(which: String, kind: String, text: String) -> Button:
 
 ## The sign of a tool is the thing itself, as it will look on the map, on a scrap of the same paper.
 func _draw_tile(on: Control, which: String, kind: String) -> void:
-	var paper := Rect2(on.size.x * 0.5 - 25, 6, 50, 26)
+	var broad := minf(on.size.x - 2.0, 50.0)
+	var paper := Rect2((on.size.x - broad) * 0.5, 6, broad, 26)
 	on.draw_rect(paper, symbols.paper())
 	var middle := paper.get_center()
 	if which == "groups":
@@ -3899,6 +3933,33 @@ func _close_menu() -> void:
 
 # --- Sheets over the window ----------------------------------------------------------------------
 
+## Larger text makes everything larger, as a smaller window would. So the whole window is drawn larger, and whoever compares
+## with a place in the picture of the 3D view has to ask `get_global_transform_with_canvas`.
+func _fit_window() -> void:
+	var viewport := get_viewport()
+	scale = Vector2.ONE * look.larger
+	_root.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	_root.position = Vector2.ZERO
+	_root.size = viewport.get_visible_rect().size / look.larger
+	if look.larger > 1.0 and visible:
+		viewport.oversampling_override = viewport.get_stretch_transform().get_scale().y * look.larger        # or letters are blurred
+	_is_narrow = _root.size.x < SAYS_LESS
+	if _title != null:
+		_fill_top()
+		_fit_layers()
+
+
+func _give_sharpness_back() -> void:
+	if look.larger > 1.0:
+		get_viewport().oversampling_override = _was_sharp
+
+
+# In a low window the rows above leave room for the list below.
+func _fit_layers() -> void:
+	if _layers_in != null:
+		_layers_in.custom_minimum_size.y = minf(_layers.get_combined_minimum_size().y, maxf(_root.size.y - 52.0 - 250.0, 130.0))
+
+
 func _over() -> Control:
 	var cover := ColorRect.new()
 	cover.color = Color(0.02, 0.025, 0.03, 0.7)
@@ -4049,7 +4110,7 @@ func show_start() -> void:
 	halves.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	all.add_child(halves)
 	var left: VBoxContainer = look.column(0)
-	left.custom_minimum_size.x = 430
+	left.custom_minimum_size.x = 340 if _is_narrow else 430
 	halves.add_child(left)
 	var new_one: Button = look.button(_say("start.new"), true)
 	new_one.pressed.connect(make_new)
@@ -4113,7 +4174,7 @@ func show_start() -> void:
 		folder = one.folder if one.campaign != "" else ""
 		if grid == null:
 			grid = GridContainer.new()
-			grid.columns = 2
+			grid.columns = 1 if _is_narrow else 2
 			grid.add_theme_constant_override("h_separation", 8)
 			grid.add_theme_constant_override("v_separation", 8)
 			some.add_child(grid)
@@ -4710,7 +4771,7 @@ func show_overview(on: bool) -> void:
 func _fit_foot() -> void:
 	if not is_inside_tree() or _foot == null or _toast_is_long:
 		return
-	var room: float = _foot.get_viewport_rect().size.x
+	var room: float = _root.size.x
 	for side in [_left, _right]:
 		if side != null and side.visible:
 			room -= side.get_combined_minimum_size().x
@@ -4722,7 +4783,7 @@ func _fit_foot() -> void:
 		_hint.reparent(row.get_parent() if alone else row, false)
 		_hint.get_parent().move_child(_hint, 0)
 		_hint.max_lines_visible = 1 if alone else 2
-		_hint.custom_minimum_size.y = 20.0 if alone else 0.0
+		_hint.custom_minimum_size.y = 20.0 if alone else TWO_LINES
 		_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 
@@ -4821,7 +4882,7 @@ func _work_in(which: Control) -> void:
 
 # Something is pulled in the 3D view. Without this the map would take the mouse away as soon as it comes over there.
 func _keep_pull(event: InputEventMouseButton) -> void:
-	var rests: bool = event.pressed and field_view.get_global_rect().has_point(event.position)
+	var rests: bool = event.pressed and (field_view.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, field_view.size)).has_point(event.position)
 	if rests or hand.doing == "" or not event.pressed and event.button_mask == 0:
 		for one: Control in [view, _border]:
 			one.mouse_filter = Control.MOUSE_FILTER_IGNORE if rests else Control.MOUSE_FILTER_STOP
@@ -4849,8 +4910,10 @@ func _keep_together(seconds: float) -> void:
 		view.refresh_over()
 	if hand.doing != "":
 		return
-	var moved: bool = not _beside_map.is_empty() and _beside_map != [view.centre, view.zoom]
-	_beside_map = [view.centre, view.zoom]
+	# A panel or a second line at the foot shifts the middle, too. That is nobody who looks elsewhere.
+	var stands := [(view.centre - view.gone_along).snappedf(0.01), view.zoom]
+	var moved: bool = not _beside_map.is_empty() and _beside_map != stands
+	_beside_map = stands
 	var at := Vector2(eye.at[0], eye.at[1]).clamp(view.whole().position, view.whole().end)
 	if view.seen(-24.0).has_point(at):
 		return
@@ -4859,7 +4922,7 @@ func _keep_together(seconds: float) -> void:
 			_send_camera(view.centre, true)
 	elif turned and _beside_on_way <= 0.0:
 		view.go_to(at)
-		_beside_map = [view.centre, view.zoom]
+		_beside_map = [(view.centre - view.gone_along).snappedf(0.01), view.zoom]
 
 
 ## Between the 3D view and the flat map over the same battlefield. Place, size, what is chosen and the tool in hand stay.

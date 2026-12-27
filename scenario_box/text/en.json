@@ -300,6 +300,7 @@
   "map.top.files_tip": "Open another scenario, or go back to the game",
   "map.top.rename": "Rename this scenario",
   "map.top.save": "Save",
+  "map.top.walk_short": "3D",
   "map.top.walk": "Look in 3D",
   "map.top.walk_tip": "The map in the game itself, without a battle. You can go on building there",
   "map.top.play": "Play it",

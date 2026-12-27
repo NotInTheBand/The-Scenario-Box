@@ -69,9 +69,35 @@ func run(part := "") -> void:
 	await _trees_and_things()
 	await _bridges_and_yards()
 	await _pulled_larger()
+	await _larger_text()
 	if part == "":
 		await _second_half()
 		await _own_missions()
+
+
+## With larger text the whole window is drawn larger. Nothing may stick out of it, and the mouse has to mean the same place.
+func _larger_text() -> void:
+	desk.choose([])
+	var was: float = w.look.larger
+	for much in [1.15, 1.5]:
+		w.look.larger = much
+		w._fit_window()
+		await t._wait(0.3)
+		var room: Vector2 = w.get_viewport().get_visible_rect().size / much
+		ok("at %d%% every button at the top is inside: %s" % [much * 100, w._play.get_global_rect()], w._play.get_global_rect().end.x <= room.x + 0.5 and w._right.get_global_rect().end.x <= room.x + 0.5)
+		ok("and the list and the foot, too", w._list.get_global_rect().position.y < room.y - 60.0 and w._foot.get_global_rect().end.y <= room.y + 0.5)
+		ok("letters are drawn as sharp as they are large", w.get_viewport().oversampling_override >= much * w.get_viewport().get_stretch_transform().get_scale().y * 0.99)
+	var middle: Vector2 = w.view.size * 0.5
+	await t.move_to(w.view.get_global_transform_with_canvas() * middle)
+	var there: Vector2 = w.view.to_map(middle)
+	ok("the mouse means the place it is at: %s" % w._where_text.text, w._where_text.text == "%d, %d" % [roundi(there.x), roundi(there.y)])
+	w.show_start()
+	await t._wait(0.2)
+	ok("the first page has everything inside", w._empty.find_children("*", "Button", true, false).all(func(b: Button) -> bool: return b.get_global_rect().end.x <= w._root.size.x))
+	w._drop_empty()
+	w._give_sharpness_back()
+	w.look.larger = was
+	w._fit_window()
 
 
 func _second_half() -> void:

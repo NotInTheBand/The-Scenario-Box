@@ -40,6 +40,10 @@ func _ready() -> void:
 		language.use(options.language)
 		look.words = language.words
 		look.language = language
+	look.larger = float(options.get("text", "100")) / 100.0
+	look.strong = options.has("contrast")
+	for colour in look.STRONG if look.strong else {}:
+		look.set(colour, look.STRONG[colour])
 	game = preload("res://made_up_game.gd").new()
 	add_child(game)
 	editor = _part("screens/editor/editor.gd").new()

@@ -2,14 +2,22 @@ extends RefCounted
 ## The small things the editor's window is made of: buttons, fields, rows and signs.
 ## Colours and type come from `look.gd`. Every text goes through `look.plain`, as on the other screens.
 
-const PANEL := Color(0.082, 0.094, 0.104)
-const DEEP := Color(0.05, 0.058, 0.066)
-const RAISED := Color(0.112, 0.127, 0.141)
-const EDGE := Color(1, 1, 1, 0.1)
-const LIT := Color(1, 1, 1, 0.07)
+var PANEL := Color(0.082, 0.094, 0.104)
+var DEEP := Color(0.05, 0.058, 0.066)
+var RAISED := Color(0.112, 0.127, 0.141)
+var EDGE := Color(1, 1, 1, 0.1)
+var LIT := Color(1, 1, 1, 0.07)
 const HIGH := 32.0
 
-var look: RefCounted
+var look: RefCounted:
+	set(now):
+		look = now
+		if look.strong:
+			PANEL = Color.BLACK
+			DEEP = Color.BLACK
+			RAISED = Color(0.06, 0.07, 0.08)
+			EDGE = Color(1, 1, 1, 0.45)
+			LIT = Color(1, 1, 1, 0.12)
 
 
 ## A flat sheet for a part of the window. `side` is where its thin line runs.

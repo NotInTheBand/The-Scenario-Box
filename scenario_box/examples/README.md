@@ -24,6 +24,23 @@ One platoon, one doctor, and a voice on the radio that says it is on your side. 
 | `their_frequency` | *Their Frequency*: three targets in any order, and home before it gets light | An own step used twice, guards who can be sent away at a risk, a commander with a post, targets that make the last mission easier | Guns, fuel, Colonel Strake |
 | `hold_your_fire` | *Hold Your Fire*: the last line | A battle put together from everything before, a question whose answer the player may already know, a charge that works once, a last attack from either side, a roll call | |
 
+What the last mission makes of it:
+
+| From before | What it changes in *Hold Your Fire* |
+| --- | --- |
+| The bridge still stands | A tank comes along with the last attack |
+| The engineers came home | Sima's squad, and a charge under the road that works once |
+| Two or three trucks came through | One or two more squads behind the line |
+| The doctor was left behind and fetched | Their line in the roll call |
+| Tarn was caught | Only one voice calls, and it is the right one |
+| Column Four was warned | It joins the last fight |
+| Captain Maren is awake | She asks the question that tells the two voices apart |
+| The truce at the school was kept | One enemy company stays where it is, and its captain ends the battle |
+| The guns are gone | No shells on the trenches |
+| The fuel burned | No carrier |
+| Strake is gone | A minute more before the last attack |
+| Who has fallen | Somebody else says their lines, and the roll call names them |
+
 Sgt. Reyk, Cpl. Lind and Cpl. Sima stay dead if they die, and somebody else says their lines. What is remembered is in `campaigns/hold_your_fire.json`. `dev/tests/campaign.gd` plays the campaign from beginning to end without battles, on three ways.
 
 ## For several players

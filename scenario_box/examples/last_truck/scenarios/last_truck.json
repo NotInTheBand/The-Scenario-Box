@@ -49,10 +49,12 @@
     "south_road": { "path": [[30, 400], [15, 220], [5, 60]] },
     "west_road": { "path": [[-20, 10], [-150, 0], [-230, 0]] },
     "crossroads": { "at": [-310, 0], "radius": 40 },
+    "near_crossroads": { "at": [-290, 0], "radius": 110 },
     "cut_off_start": { "at": [-330, 260], "radius": 30 },
     "last_road": { "path": [[-230, 0], [-310, 0], [-470, 0]] },
     "west_exit": { "at": [-470, 0], "radius": 40 }
   },
+  "lists": { "lantern": ["rifles_east", "rifles_south", "gunners", "rockets", "sappers", "medics"] },
   "groups": {
     "rifles_east": { "side": "west", "units": ["rifles"], "at": "farm_east", "people": ["reyk"], "seat": "platoon" },
     "rifles_south": { "side": "west", "units": ["rifles"], "at": "farm_south", "seat": "platoon" },
@@ -121,6 +123,7 @@
     "waiting": { "type": "switch", "start": false },
     "leaving": { "type": "switch", "start": false },
     "trucks_go": { "type": "switch", "start": false },
+    "came_along": { "type": "switch", "start": false },
     "road_open": { "type": "switch", "start": false }
   },
   "goals": {
@@ -278,6 +281,14 @@
     "last_attack": { "kind": "battle", "lines": [{ "who": "reyk", "say": "@last_attack.1", "by": "radio" }] },
     "last_attack_2": { "kind": "battle", "lines": [{ "who": "lind", "say": "@last_attack_2.1", "by": "radio" }] },
     "trucks_wait": { "kind": "battle", "lines": [{ "who": "brandt", "say": "@trucks_wait.1", "by": "radio" }] },
+    "drivers_alone": {
+      "kind": "battle",
+      "lines": [
+        { "who": "brandt", "say": "@drivers_alone.1", "by": "radio" },
+        { "who": "brandt", "say": "@drivers_alone.2", "by": "radio" }
+      ]
+    },
+    "trucks_wait_long": { "kind": "battle", "lines": [{ "who": "voss", "say": "@trucks_wait_long.1", "by": "radio" }] },
     "drivers_soon": { "kind": "battle", "lines": [{ "who": "voss", "say": "@drivers_soon.1", "by": "radio" }] },
     "lind_down": { "kind": "story", "lines": [{ "who": "reyk", "say": "@lind_down.1", "by": "radio" }] },
     "sima_down": { "kind": "story", "lines": [{ "who": "reyk", "say": "@sima_down.1", "by": "radio" }] },
@@ -462,9 +473,18 @@
         { "talk": "road_open" }
       ]
     },
+    "with_the_trucks": {
+      "when": { "all": [{ "value": "trucks_go" }, { "enters": "near_crossroads", "who": "lantern", "at_least": 4 }] },
+      "do": [{ "set": "came_along", "to": true }]
+    },
+    "drivers_give_up": {
+      "when": { "all": [{ "ran_out": "drivers_wait" }, { "not": { "value": "came_along" } }, { "not": { "value": "road_open" } }] },
+      "note": "Nobody drives through that alone. So a platoon that never leaves the farm can't win by waiting",
+      "do": [{ "fail": "clear_crossroads" }, { "hide": "drivers_wait" }, { "end": "lost", "why": "@end.drivers_alone" }]
+    },
     "drivers_risk_it": {
-      "when": { "all": [{ "ran_out": "drivers_wait" }, { "not": { "value": "road_open" } }] },
-      "note": "The trucks go even if the crossroads were never cleared, so the mission always comes to an end",
+      "when": { "all": [{ "ran_out": "drivers_wait" }, { "value": "came_along" }, { "not": { "value": "road_open" } }] },
+      "note": "Whoever at least came along gets the trucks through, also if the crossroads were never cleared",
       "do": [
         { "fail": "clear_crossroads" },
         { "hide": "drivers_wait" },
@@ -479,9 +499,15 @@
       "stays_true": "1:45",
       "do": [{ "talk": "trucks_wait" }]
     },
+    "trucks_wait_long": {
+      "when": { "all": [{ "started": "clear_crossroads" }, { "not": { "value": "road_open" } }, { "value": "drivers_wait", "at_most": 130 }] },
+      "do": [{ "talk": "trucks_wait_long" }]
+    },
     "drivers_soon": {
       "when": { "all": [{ "started": "clear_crossroads" }, { "not": { "value": "road_open" } }, { "value": "drivers_wait", "at_most": 60 }] },
-      "do": [{ "talk": "drivers_soon" }]
+      "do": [
+        { "if": { "value": "came_along" }, "then": [{ "talk": "drivers_soon" }], "else": [{ "talk": "drivers_alone" }] }
+      ]
     },
     "trucks_stand": {
       "when": { "all": [{ "value": "road_open" }, { "not": { "done": "trucks_out" } }] },

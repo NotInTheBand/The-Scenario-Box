@@ -364,9 +364,9 @@
     { "say": "@night.brief.2", "who": "dunn", "look": "north_line" },
     { "say": "@night.brief.3", "who": "bette" },
     { "say": "@night.brief.4", "who": "varga" },
-    { "draw": "circle", "at": "north_line", "text": "@night.m.north" },
-    { "draw": "circle", "at": "east_line", "text": "@night.m.east" },
-    { "draw": "circle", "at": "south_line", "text": "@night.m.south" },
+    { "draw": "circle", "at": "north_line" },
+    { "draw": "circle", "at": "east_line" },
+    { "draw": "circle", "at": "south_line" },
     { "draw": "arrow", "from": "village", "to": "out_west", "ink": "blue" }
   ],
   "talks": {
@@ -643,7 +643,12 @@
     },
     "no_salvos_left": {
       "when": { "all": [{ "value": "salvos", "at_most": 0 }, { "any": [{ "started": "buses" }, { "value": "attack", "at_least": 3 }] }] },
-      "do": [{ "hide": "salvos" }]
+      "do": [
+        { "hide": "salvos" },
+        { "event": "fire_north", "on": false },
+        { "event": "fire_east", "on": false },
+        { "event": "fire_south", "on": false }
+      ]
     },
     "smoke_on_the_road": {
       "when": { "all": [{ "called": "@night.call.smoke", "to": "sapper" }, { "value": "on_the_road" }] },

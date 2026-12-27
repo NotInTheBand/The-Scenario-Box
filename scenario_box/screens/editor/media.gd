@@ -181,7 +181,7 @@ func _rows(all: Array, used: Dictionary) -> void:
 
 ## A small face, as a talk shows it.
 func face(file: Variant) -> Control:
-	var made: Control = window.scripts["screens/portrait.gd"].new()
+	var made: Control = window.late.call("screens/portrait.gd").new()
 	made.look = look
 	made.person = {"picture": files.media_reader.picture(files.pack_reader(), file), "colour": look.OURS}
 	made.custom_minimum_size = FACE

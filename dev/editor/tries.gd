@@ -5867,7 +5867,7 @@ func _change_of_mind() -> void:
 	await t.key(KEY_Z, true)
 	ok("one step back brings all of it back", JSON.stringify(edits.scenario) == before)
 	# Every group and area once: whatever is found, what comes out has to stay whole.
-	var with_it: RefCounted = w.scripts.with_it.new()
+	var with_it: RefCounted = w.late.call("with_it").new()
 	var broken := []
 	for id in mission.ids("groups") + mission.ids("areas") + mission.ids("goals") + mission.ids("talks") + mission.ids("values"):
 		var plan: Dictionary = with_it.plan(edits.scenario, [id], edits.mentions, desk.map_data)

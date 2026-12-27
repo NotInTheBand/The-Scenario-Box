@@ -237,6 +237,23 @@ func test_the_text_for_the_page() -> void:
 	check(page.description.contains("defilade/mods/57]winter[/url]") and page.description.contains("[*]ro)ads\n"), "the mods it needs, with a page where there is one")
 	same(page.changes, "0.3\nMore trucks.\n\n0.2\nA (b)bridge(/b).", "what is new, the newest first, and nobody's own commands")
 	check(page.summary != "" and page.summary.length() <= 250, "a short description")
+	var at: int = page.description.find("Defilade Mod Management")
+	check(at > 0 and at < page.description.find("Add a scenario") and at < page.description.find("[b]camp[/b]"), "the mod manager comes first, then the game, then by hand")
+	for need in ["mods/208", "drop the .zip", "Add a scenario", "\"camp\" into Defilade's folder \"mods\""]:
+		check(packer().how_to(opened(folder), "camp").contains(need), "the text in the .zip has every way: " + need)
+
+
+func test_what_a_pack_of_several_is_about() -> void:
+	var folder := made("camp", "0.3", "Ann")
+	var one: Variant = JSON.parse_string(FileAccess.get_file_as_string(folder + "/scenarios/cold_engine.json"))
+	FileAccess.open(folder + "/scenarios/second.json", FileAccess.WRITE).store_string(JSON.stringify(one))
+	change(folder + "/pack.json", {"scenarios": ["cold_engine", "second"]})
+	change(folder + "/mod.json", {"description": "A scenario for The Scenario Box."})
+	var plain: Dictionary = packer().page(opened(folder))
+	change(folder + "/mod.json", {"description": "Two nights [at] the river."})
+	var said: Dictionary = packer().page(opened(folder))
+	same(said.summary, "Two nights (at) the river.", "what the maker said about all of it")
+	check(said.description.begins_with("[b]") and said.description.contains("\n\nTwo nights (at) the river.\n\n") and plain.summary != said.summary, "and at the top of the page")
 
 
 func test_what_the_maker_hears_before() -> void:

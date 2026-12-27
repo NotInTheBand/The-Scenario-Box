@@ -27,7 +27,7 @@ To remove it, delete the folder. The game's own files are never changed.
 Make a mission
 --------------
 In the game, choose "Scenarios", then "Build your own". A guided first mission shows the way, and F1 opens the guide.
-"Play it" tries your mission at once and brings you back to the editor. "Share it" makes one .zip for others.
+"Play it" tries your mission at once and brings you back to the editor. "Publish" makes a mod of it, one .zip for Nexus Mods or a friend.
 
 The missions that come with this download are Demo Missions. They show what can be built, and you can open a copy of
 each in the editor to see how it was made. The missions to come are yours.

@@ -172,8 +172,8 @@
     }
   },
   "values": {
-    "west_points": { "type": "number", "start": 0, "least": 0, "most": 200 },
-    "east_points": { "type": "number", "start": 0, "least": 0, "most": 200 },
+    "west_points": { "type": "number", "start": 0, "least": 0, "most": 400 },
+    "east_points": { "type": "number", "start": 0, "least": 0, "most": 400 },
     "west_line_with": { "type": "word", "start": "gun", "of": ["gun", "helpers"] },
     "west_steel": { "type": "word", "start": "tank", "of": ["tank", "carriers"] },
     "west_far": { "type": "word", "start": "snipers", "of": ["snipers", "rockets"] },
@@ -333,25 +333,25 @@
     },
     "east_none": { "kind": "battle", "heard_by": "east", "lines": [{ "who": "ringer_east", "say": "@bells.east.none", "by": "radio" }] },
     "double_soon": { "kind": "story", "heard_by": "everyone", "lines": [{ "who": "sexton", "say": "@bells.double.soon", "by": "radio" }] },
-    "west_60_said": {
+    "west_halfway_said": {
       "kind": "story",
       "heard_by": "everyone",
-      "lines": [{ "who": "sexton", "say": "@bells.west.60.said", "by": "radio" }]
+      "lines": [{ "who": "sexton", "say": "@bells.west.halfway.said", "by": "radio" }]
     },
-    "west_100_said": {
+    "west_nearly_said": {
       "kind": "story",
       "heard_by": "everyone",
-      "lines": [{ "who": "sexton", "say": "@bells.west.100.said", "by": "radio" }]
+      "lines": [{ "who": "sexton", "say": "@bells.west.nearly.said", "by": "radio" }]
     },
-    "east_60_said": {
+    "east_halfway_said": {
       "kind": "story",
       "heard_by": "everyone",
-      "lines": [{ "who": "sexton", "say": "@bells.east.60.said", "by": "radio" }]
+      "lines": [{ "who": "sexton", "say": "@bells.east.halfway.said", "by": "radio" }]
     },
-    "east_100_said": {
+    "east_nearly_said": {
       "kind": "story",
       "heard_by": "everyone",
-      "lines": [{ "who": "sexton", "say": "@bells.east.100.said", "by": "radio" }]
+      "lines": [{ "who": "sexton", "say": "@bells.east.nearly.said", "by": "radio" }]
     },
     "west_where": {
       "kind": "story",
@@ -442,8 +442,8 @@
         { "mark": "@bells.m.church", "place": "church", "ink": "black", "to": "east" },
         { "mark": "@bells.m.mill", "place": "mill", "ink": "black", "to": "east" },
         { "mark": "@bells.m.quarry", "place": "quarry", "ink": "black", "to": "east" },
-        { "show": "west_points", "text": "@bells.show.west", "of": 120, "to": "everyone" },
-        { "show": "east_points", "text": "@bells.show.east", "of": 120, "to": "everyone" },
+        { "show": "west_points", "text": "@bells.show.west", "of": 180, "to": "everyone" },
+        { "show": "east_points", "text": "@bells.show.east", "of": 180, "to": "everyone" },
         { "countdown": "time_left", "for": "14:58" },
         { "show": "time_left", "text": "@bells.show.time", "like": "time", "to": "everyone" },
         { "talk": "west_opening" },
@@ -638,9 +638,9 @@
         { "card": "@bells.last", "to": "everyone" }
       ]
     },
-    "west_60": { "when": { "value": "west_points", "at_least": 60 }, "do": [{ "talk": "west_60_said" }] },
-    "west_120": {
-      "when": { "all": [{ "value": "west_points", "at_least": 120 }, { "is": "=west_points > east_points" }] },
+    "west_halfway": { "when": { "value": "west_points", "at_least": 90 }, "do": [{ "talk": "west_halfway_said" }] },
+    "west_has_enough": {
+      "when": { "all": [{ "value": "west_points", "at_least": 180 }, { "is": "=west_points > east_points" }] },
       "do": [{ "finish": "west_points" }, { "fail": "east_points" }, { "end": "won", "side": "west", "why": "@bells.won" }]
     },
     "west_has_all": {
@@ -668,9 +668,9 @@
       "stays_true": "1:30",
       "do": [{ "finish": "west_points" }, { "fail": "east_points" }, { "end": "won", "side": "west", "why": "@bells.swept" }]
     },
-    "east_60": { "when": { "value": "east_points", "at_least": 60 }, "do": [{ "talk": "east_60_said" }] },
-    "east_120": {
-      "when": { "all": [{ "value": "east_points", "at_least": 120 }, { "is": "=east_points > west_points" }] },
+    "east_halfway": { "when": { "value": "east_points", "at_least": 90 }, "do": [{ "talk": "east_halfway_said" }] },
+    "east_has_enough": {
+      "when": { "all": [{ "value": "east_points", "at_least": 180 }, { "is": "=east_points > west_points" }] },
       "do": [{ "finish": "east_points" }, { "fail": "west_points" }, { "end": "won", "side": "east", "why": "@bells.won" }]
     },
     "east_has_all": {
@@ -714,13 +714,13 @@
         { "end": "even" }
       ]
     },
-    "west_100": {
-      "when": { "value": "west_points", "at_least": 100 },
-      "do": [{ "card": "@bells.west.100", "sub": "@bells.of", "to": "everyone" }, { "talk": "west_100_said" }]
+    "west_nearly": {
+      "when": { "value": "west_points", "at_least": 150 },
+      "do": [{ "card": "@bells.west.nearly", "sub": "@bells.of", "to": "everyone" }, { "talk": "west_nearly_said" }]
     },
-    "east_100": {
-      "when": { "value": "east_points", "at_least": 100 },
-      "do": [{ "card": "@bells.east.100", "sub": "@bells.of", "to": "everyone" }, { "talk": "east_100_said" }]
+    "east_nearly": {
+      "when": { "value": "east_points", "at_least": 150 },
+      "do": [{ "card": "@bells.east.nearly", "sub": "@bells.of", "to": "everyone" }, { "talk": "east_nearly_said" }]
     },
     "church_rings_west": {
       "when": { "all": [{ "holds": "church", "side": "west" }, { "not": { "value": "church_is", "equals": "west" } }] },

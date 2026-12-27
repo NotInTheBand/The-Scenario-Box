@@ -42,14 +42,14 @@ If the same id is in `mods` too, the one added here counts, unless the one in `m
 
 ## What a maker does
 
-**Share it** in the editor, with nothing chosen on the mission side. It asks for name, maker and version, what is new, and the number of the page on Nexus Mods once there is one. The first version is 0.1 and the next one is suggested. If something changed since the last time and the number didn't, it asks for a higher one.
+**Share it** in the editor: under the mission's name on the right, as soon as the mission can be played, or with Ctrl+K. The first time it asks for a name, a maker, and what it is about if that isn't written yet (one mission only). Version and page on Nexus Mods are folded away then, because the first file mostly goes to a friend. From the second time on they are open, and so is what is new. The first version is 0.1 and the next one is suggested. If something changed since the last time and the number didn't, it asks for a higher one.
 
 Out come two files:
 
 - `<id>-<version>.zip`: one folder with the pack, and `HOW TO INSTALL.txt`. Dry runs stay out. The `.json` files are byte for byte those of the maker, because a lobby compares them. After writing, the Box reads the file back and compares.
 - a text with one part for each field of a page on Nexus Mods, made from the scenario's own words. The maker looks it over, because nothing is uploaded by the Box.
 
-The Box opens neither the folder nor a page. It copies the path or the text.
+The window then has words for a friend, which say what they need and where to press. The Box opens neither the folder nor a page. It copies the path, those words, or the text for the page.
 
 Without the game: `box.gd -- pack <pack folder> <folder for the .zip>`.
 

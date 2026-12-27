@@ -92,6 +92,29 @@ func follow() -> void:
 	_z.text = parts.number_text(snappedf(at.y, 0.1))
 
 
+# What the land offers, as in the picker. A press leads there.
+func _good_for() -> void:
+	var all: Array = desk.what_for()
+	if all.is_empty():
+		return
+	var row := HFlowContainer.new()
+	row.add_theme_constant_override("h_separation", 6)
+	row.add_theme_constant_override("v_separation", 4)
+	_all.add_child(look.label(desk.say("pick.good_for"), 13, look.FAINT))
+	for one: Dictionary in all:
+		var key := "pick.good.%s" % one.what
+		var tip: String = desk.say(key + (".one" if one.get("count") == 1 else ".tip"), one)
+		if one.has("at"):
+			row.add_child(parts.button(desk.say(key), window.show_spot.bind(one.at, one.reach), "", tip))
+		else:
+			var plain: Label = look.label(desk.say(key), 13, look.SOFT)
+			plain.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			plain.mouse_filter = Control.MOUSE_FILTER_STOP
+			plain.tooltip_text = look.plain(tip)
+			row.add_child(plain)
+	_all.add_child(row)
+
+
 # --- Nothing chosen: the map ---------------------------------------------------------------------
 
 func _map() -> void:
@@ -101,6 +124,7 @@ func _map() -> void:
 	_all.add_child(look.paragraph(code if code != "" else desk.say("info.no_map"), 2, 17, look.INK, 600))
 	if window.view.half > 0.0:
 		_all.add_child(look.label(desk.say("info.size", {"km": "%.2f" % (window.view.half * 0.002)}), 13, look.SOFT))
+		_good_for()
 	var row: HBoxContainer = look.row(6)
 	row.add_child(parts.button(desk.say("info.other"), window.open_picker))
 	if code != "":
@@ -113,8 +137,8 @@ func _map() -> void:
 		if desk.is_drawn(which) and (desk.has_by_itself(which) or not desk.ids(which).is_empty()):
 			drawn.append(desk.say("layer." + which))
 	_all.add_child(look.gap(4))
-	_all.add_child(look.paragraph(desk.say("info.land_code") if drawn.is_empty() else desk.say("info.land_drawn", {"layers": ", ".join(drawn)}), 4, 13, look.FAINT))
-	if window.mode == "map" and code != "" and (not drawn.is_empty() or ["buildings", "changes", "props", "craters"].any(func(which: String) -> bool: return not desk.ids(which).is_empty())):
+	_all.add_child(look.paragraph(desk.say("info.land_made") if window.is_made_land() else desk.say("info.land_code") if drawn.is_empty() else desk.say("info.land_drawn", {"layers": ", ".join(drawn)}), 4, 13, look.FAINT))
+	if window.mode == "map" and code != "" and not window.is_made_land() and (not drawn.is_empty() or ["buildings", "changes", "props", "craters"].any(func(which: String) -> bool: return not desk.ids(which).is_empty())):
 		var before: Button = parts.button(desk.say("info.before"), Callable())
 		before.tooltip_text = desk.say("info.before_tip")
 		before.button_down.connect(window.show_before.bind(true))
@@ -170,6 +194,8 @@ func _one(id: String) -> void:
 		_place(id, layer, entry)
 		if desk.can_round_off(id):
 			_all.add_child(parts.button(desk.say("one.round_off"), desk.round_off.bind(id), "", desk.say("one.round_off_tip")))
+		if layer == "country.roads" and not desk.loose_ends(id).is_empty():
+			_all.add_child(parts.button(desk.say("one.join_road"), desk.join_road.bind(id), "", desk.say("one.join_road_tip")))
 		if layer == "country.towns" and not desk.has_road(id):
 			_all.add_child(look.gap(2))
 			_all.add_child(look.paragraph(desk.say("one.no_road"), 3, 13, look.FAINT))
@@ -261,7 +287,7 @@ func how_it_lies(into: Control, at: Vector2) -> void:
 
 
 func _place(id: String, layer: String, entry: Dictionary) -> void:
-	if layer == "works" and desk.map_data.about(layer, entry).get("faces", false):
+	if layer == "works" and str(entry.get("kind")) in desk.FIGHTS:
 		how_it_lies(_all, desk.map_data.middle_of(layer, entry))
 	var at: Vector2 = desk.map_data.middle_of(layer, entry)
 	var most: float = maxf(window.view.half, 100.0) * 1.5
@@ -444,7 +470,10 @@ func _ramps(id: String, text: String, about: Dictionary, ramps: Array) -> void:
 
 func _many() -> void:
 	_all.add_child(look.heading(desk.say("many.chosen")))
-	_all.add_child(look.label(desk.say("many.count", {"count": desk.chosen.size()}), 19, look.INK, 640))
+	var part: String = desk.one_part()
+	var number := part.get_slice("_", part.get_slice_count("_") - 1)
+	var whole: String = desk.mission.readable(part.trim_suffix("_" + number) if number.is_valid_int() else part)
+	_all.add_child(look.label(desk.say("many.count", {"count": desk.chosen.size()}) if part == "" or part.begins_with("group_") else whole, 19, look.INK, 640))
 	var counts := {}
 	for id in desk.chosen:
 		var layer: String = desk.layer_of(id)
@@ -454,7 +483,11 @@ func _many() -> void:
 	for key in counts:
 		words.append("%d × %s" % [counts[key], desk.kind_name(key[0], key[1])])
 	_all.add_child(look.paragraph(", ".join(words), 5, 13, look.SOFT))
+	if desk.front_of(desk.chosen.filter(func(id: String) -> bool: return desk.layer_of(id) == "works").map(desk.entry)) != Vector2.ZERO:
+		how_it_lies(_all, desk.bounds_of_chosen().get_center())
 	_all.add_child(look.gap(2))
+	if part != "":
+		_all.add_child(look.paragraph(desk.say("many.together"), 3, 13, look.FAINT))
 	var free: bool = not desk.chosen_locked()
 	if free:
 		_kinds(desk.chosen)
@@ -462,6 +495,8 @@ func _many() -> void:
 	_all.add_child(look.gap(4))
 	_buttons(free)
 	_all.add_child(parts.button(desk.say("pieces.save_these"), window.save_piece))
+	if part != "" and free:
+		_all.add_child(parts.button(desk.say("many.apart"), window.take_apart, "", desk.say("many.apart_tip")))
 
 
 func _buttons(free: bool) -> void:

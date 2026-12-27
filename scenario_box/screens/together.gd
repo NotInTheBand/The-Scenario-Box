@@ -148,10 +148,12 @@ func show_list() -> void:
 	_box("lobby", _side(middle))
 	_foot_button(foot, "page.back", func() -> void: said.emit({"m": "together_closed"}))
 	_note_in(foot)
-	var own := _foot_button(foot, "together.open", _show_pick)
-	own.disabled = blocked != ""
+	var own: HBoxContainer = look.row()
+	foot.add_child(own)
+	_box("own", own)
 	_fill_list()
-	(own if not own.disabled else again).grab_focus.call_deferred()
+	# The button may be a new one by then.
+	focus_on.call_deferred("together.open" if blocked == "" else str(again.get_meta("id", "")))
 	_search()
 
 
@@ -182,6 +184,13 @@ func _shown() -> Array:
 
 func _fill_list() -> void:
 	var rows := _shown()
+	# Without a lobby to join, opening one is what there is to do.
+	_put("own", _list.is_empty(), func(box: Control) -> void:
+		var open: Button = look.button(look.say("together.open"), _list.is_empty())
+		_name(open, "together.open")
+		open.disabled = blocked != ""
+		open.pressed.connect(_show_pick)
+		box.add_child(open))
 	_parts.count[0].text = look.say("together.searching") if _searching and not _list.is_empty() else "" if _list.is_empty() else look.say("together.shown", {"shown": rows.size(), "all": _list.size()})
 	if not rows.any(func(l): return l.lobby == _chosen):
 		_chosen = rows[0].lobby if not rows.is_empty() else 0
@@ -466,8 +475,9 @@ func _fill_room() -> void:
 	if not v.seats.is_empty():
 		counts.append(look.say("together.roles_taken", {"taken": v.seats.filter(func(s): return not s.free).size(), "all": v.seats.size()}))
 	var guests: Array = v.people.filter(func(p): return not p.state in ["host", "no_box"])
+	var late: Array = guests.filter(func(p): return not p.ready or p.state != "ready")
 	if not guests.is_empty() and not v.running:
-		counts.append(look.say("together.are_ready", {"ready": guests.filter(func(p): return p.ready and p.state == "ready").size(), "all": guests.size()}))
+		counts.append(look.say("together.all_ready") if late.is_empty() else look.say("together.waits_you") if late.any(func(p): return p.me) else look.say("together.waits_one" if late.size() == 1 else "together.waits_more", {"name": late[0].name, "count": late.size() - 1}))
 	_parts.corner[0].text = "   ·   ".join(counts)
 	_put("people", [v.people, v.seats, v.running, v.may_pick, v.role, v.eye.on.is_empty(), roles.chosen], func(box: Control) -> void: _people(box, v))
 	_put("briefing", v.get("can_brief", false), func(box: Control) -> void:
@@ -489,7 +499,7 @@ func _fill_room() -> void:
 	_eye_seen = [v.eye.on, v.eye.plays] if asks else []
 	# While the scenario itself is still to be fetched, that comes first.
 	var fetches: bool = str(v.question.get("state", "")) in ["offered", "no", "lost"]
-	_put("go", [v.role, v.ready, v.running, v.state, v.can_go_in, v.eye, v.door, fetches], func(box: Control) -> void:
+	_put("go", [v.role, v.ready, v.running, v.state, v.can_go_in, v.eye, v.door, fetches, late.is_empty()], func(box: Control) -> void:
 		if v.role == "host":
 			var other: Button = look.button(look.say("together.change"))
 			_name(other, "change")
@@ -498,7 +508,7 @@ func _fill_room() -> void:
 				_changing = true
 				_show_pick())
 			box.add_child(other)
-			var go: Button = look.button(look.say("together.start" if v.running or v.eye.missing.is_empty() else "together.eye.start_without"), true)
+			var go: Button = look.button(look.say("together.eye.start_without" if not v.running and not v.eye.missing.is_empty() else "together.start" if v.running or late.is_empty() else "together.start_anyway"), late.is_empty())
 			_name(go, "start")
 			go.disabled = v.running
 			go.pressed.connect(func() -> void:
@@ -783,7 +793,7 @@ func _question(box: Control, q: Dictionary) -> void:
 		box.add_child(look.gap(14))
 		var answers: VBoxContainer = look.column(8)
 		box.add_child(answers)
-		_answer(answers, "together.get", {"m": "get", "media": true, "to": q.print}, true)
+		_answer(answers, "together.get" if q.needs.is_empty() else "together.get_only", {"m": "get", "media": true, "to": q.print}, true)
 		if q.media > 0:
 			_answer(answers, "together.get_without", {"m": "get", "media": false, "to": q.print})
 		if q.state == "offered":

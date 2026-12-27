@@ -4,7 +4,7 @@
 
 | Pack | What it is | Worth copying for |
 | --- | --- | --- |
-| `last_truck` | *Hold Your Fire*, a campaign for one player. Seven missions of about 12 to 18 minutes, six on each way through | See below |
+| `last_truck` | *Hold Your Fire*, a campaign for one player. Seven missions of about 10 to 16 minutes, six on each way through | See below |
 | `small_battles` | *The Quiet Road*, an ambush of about 5 minutes, and the way home from it | Men who lie in wait, then change hands during the battle, sooner if the player says "Now!". A column that stops and drives on. An optional goal that costs time, pursuers from one of two sides, a charge for one of two places. On hard the extra goal is the task |
 | | *The Chapel*, a last stand of about 8 minutes | Waves from a side that changes from start to start, a minute to prepare with a question, artillery that the player calls for, help that arrives, sooner if a bell is rung. On hard a wood has to be cleared for it |
 | | *Bread Run*, a convoy of about 8 minutes | Vehicles on a route that wait and go on when the player says so, men who ride and climb out, a countdown, a question that trades half a minute for a warning, an attack from one of two sides, houses added to a map of the game. On hard the road ahead isn't free |
@@ -26,6 +26,23 @@ One platoon, one doctor, and a voice on the radio that says it is on your side. 
 | `three_minutes_late` | *Three Minutes Late*: a convoy with two roads. Only if the doctor came along | As many trucks as came home before, two ways through the same mission, a train on a clock | The trucks, Captain Maren awake or not |
 | `their_frequency` | *Their Frequency*: three targets in any order, and home before it gets light | An own step used twice, guards who can be sent away at a risk, a commander with a post, targets that make the last mission easier | Guns, fuel, Colonel Strake |
 | `hold_your_fire` | *Hold Your Fire*: the last line | A battle put together from everything before, a question whose answer the player may already know, a charge that works once, a last attack from either side, a roll call | |
+
+What the last mission makes of it:
+
+| From before | What it changes in *Hold Your Fire* |
+| --- | --- |
+| The bridge still stands | A tank comes along with the last attack |
+| The engineers came home | Sima's squad, and a charge under the road that works once |
+| Two or three trucks came through | One or two more squads behind the line |
+| The doctor was left behind and fetched | Their line in the roll call |
+| Tarn was caught | Only one voice calls, and it is the right one |
+| Column Four was warned | It joins the last fight |
+| Captain Maren is awake | She asks the question that tells the two voices apart |
+| The truce at the school was kept | One enemy company stays where it is, and its captain ends the battle |
+| The guns are gone | No shells on the trenches |
+| The fuel burned | No carrier |
+| Strake is gone | A minute more before the last attack |
+| Who has fallen | Somebody else says their lines, and the roll call names them |
 
 Sgt. Reyk, Cpl. Lind and Cpl. Sima stay dead if they die, and somebody else says their lines. What is remembered is in `campaigns/hold_your_fire.json`. `dev/tests/campaign.gd` plays the campaign from beginning to end without battles, on three ways.
 

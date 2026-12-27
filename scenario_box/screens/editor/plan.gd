@@ -71,6 +71,14 @@ func is_empty() -> bool:
 	return _shown.is_empty()
 
 
+## The ids of what is see-through now. Those that were taken away have true.
+func waiting() -> Dictionary:
+	var out := {}
+	for id in _shown:
+		out[id] = _shown[id].entry.is_empty()
+	return out
+
+
 func _drop(id: String) -> void:
 	for n in _shown.get(id, {}).get("nodes", []):
 		n.queue_free()

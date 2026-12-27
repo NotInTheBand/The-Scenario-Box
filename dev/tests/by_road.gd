@@ -27,6 +27,7 @@ func _init() -> void:
 	_roads()
 	_water()
 	_high_ground()
+	_hidden()
 	_damaged()
 	_large()
 	OS.remove_logger(catcher)
@@ -114,6 +115,20 @@ func _high_ground() -> void:
 	read({"plateaus": high})
 	var way: PackedVector2Array = ways.around(Vector2(-300, 0), Vector2.ZERO)
 	check(way.size() > 1 and Array(way).any(func(p: Vector2) -> bool: return p.x > 90.0), "the ramp is on the other side, so they go around")
+
+
+func _hidden() -> void:
+	read({})
+	# Somebody at the goal looks west. A long wood in the south hides whoever goes behind it.
+	var to := Vector2(300, 0)
+	var seen := func(p: Vector2) -> bool: return p.y > -200.0 and p.y < 100.0
+	var from := Vector2(-300, 0)
+	var way: PackedVector2Array = ways.hidden(from, to, seen)
+	check(way.size() > 1 and way[-1] == to and ways.in_sight(from, way, seen) < 260.0 and absf(ways.in_sight(from, PackedVector2Array([to]), seen) - 600.0) < 1.0, "a way round through the dead ground: %d m in sight, %s" % [ways.in_sight(from, way, seen), way])
+	check(ways.around(from, to) == PackedVector2Array([to]), "and the next way is as short as ever")
+	check(ways.hidden(from, to, func(_p: Vector2) -> bool: return true).is_empty() and ways.hidden(from, to, func(_p: Vector2) -> bool: return false).is_empty(), "none if everything is in sight, or nothing")
+	read({"rivers": {"r": {"points": [[0, -600], [0, 600]], "width": 20}}})
+	check(ways.hidden(from, to, seen).is_empty(), "nor over a river without a bridge")
 
 
 func _damaged() -> void:

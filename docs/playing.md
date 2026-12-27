@@ -60,7 +60,7 @@ Without a briefing of its own a scenario starts straight away. With others nobod
 ## 4. The end
 
 1. Won or lost above the ending's own name, its text, goals, time and losses. What the story asked and what was answered stands below the goals. The ending can be read aloud and have music, both until this screen is left.
-2. Alone: Scenarios, Play again, Main menu, and after a defeat first **From your save**, if there is one. With others there is one button for everybody, **Back to the lobby**, and guests read that the host can start the next battle from there.
+2. Alone: Scenarios, Play again, Main menu, and after a defeat first **From your save**, if there is one. After a defeat on Normal or Hard, **Try it on Easy** (or Normal) starts it anew one step easier. That level then stays chosen, as if picked on the page. With others it says who played which role, and against each other which side won. There is one button for everybody then, **Back to the lobby**, and guests read that the host can start the next battle from there.
 3. If the saved war isn't what it was before, a warning says so and offers to put the copy back.
 
 4. Below the goals stand the endings found so far, the new one first, and the best time. Endings not seen yet only show that they exist.
@@ -76,19 +76,19 @@ Still rough: who died and is in the campaign's `carry` doesn't come back in the 
 1. **Play together** on the page opens the list. Enter or a double click joins. While Steam is still being asked, the list says so, also when it already shows some.
 2. Lobbies with Gods Eye View say so, and a filter leaves them out.
 3. A lobby with a password leads to the game's own page. The window says before how to come back: Scenarios in the main menu.
-4. Whoever doesn't have the scenario is asked: get it and play, get it without voices, or not now.
-5. In the lobby everybody gets a free role by themselves and can wish for another one. **Ready** tells the host. If the host would like to use Gods Eye View, that stands above everything else, and there are two ways to be ready: with it or without it. In the battle, the key for it takes a yes back.
+4. Whoever doesn't have the scenario is asked: get it and play, get it without voices, or not now. If they need other mods for it, too, the first answer is only to get it, and the window says to turn those on and come back.
+5. In the lobby everybody gets a free role by themselves and can wish for another one. **Ready** tells the host. If the host would like to use Gods Eye View, that stands above everything else, and there are two ways to be ready: with it or without it. Whoever has a role can read the scenario's briefing from the lobby (**Briefing**, at the top). In the battle, the key for it takes a yes back.
 
 ## 6. Host
 
 1. **Open a lobby** has the scenario chosen that was chosen on the page. A scenario with only one role says so. How many can't be played is said below the list.
-2. The lobby shows roles taken, and how many are ready. The host can start at any time. If they switched on Gods Eye View, they read who hasn't agreed, and that the battle begins without it then.
+2. The lobby shows roles taken, and for whom it waits. The host can start at any time, but as long as somebody isn't ready the button says **Start without waiting** and isn't the main one. If they switched on Gods Eye View, they read who hasn't agreed, and that the battle begins without it then.
 3. The host picks the difficulty in the right column, and the others read it there. From the start of the match on it stays.
 4. **Leave** closes the lobby for all. So it asks first if somebody else is there.
 
 ## 7. Leave a battle and come back
 
-1. A guest who leaves is back in the lobby and finds **Join the battle** there, with the same role.
+1. A guest who leaves is back in the lobby and finds **Join the battle** there, with the same role. Meanwhile the others on that side read who leads those men now, and read it again when the guest is back.
 2. If the host leaves, the lobby closes for everybody, because only the host's computer has the story.
 3. A scenario that came from another player is on the page afterwards, with **Keep** and **Delete**. If it isn't kept, it goes by itself after some days.
 

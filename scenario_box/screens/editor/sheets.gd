@@ -7,7 +7,10 @@ var sheet: Control
 var _scroll: ScrollContainer
 var _all: VBoxContainer
 var _shown := ""
-var _after := []                   # the field to go on in after a new line: [talk, line]
+var _after := []                   # the field to go on in after a new line: [talk, line], and [talk, "question"] or [talk, "answer 0"]
+var _writes_in := []               # the line that had the keys last: [talk, line]
+var _now_called := {}              # talks that got their name from their first line while something still knew them by the old one
+var _kept := {}                    # talk -> [what its panel was made from, the panel]
 
 
 func say(key: String, values := {}) -> String:
@@ -69,9 +72,14 @@ func _fill_now() -> void:
 	var before := _scroll.scroll_vertical if _shown == row else 0
 	_shown = row
 	_told = _wrong_now()
-	sheet.parts.clear(_all)
 	_all.custom_minimum_size.x = clampf(size.x - 60.0, 300.0, 900.0)
 	_all.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	if row == "talks" and not sheet.mission.ids(row).is_empty():
+		_fill_talks(sheet.mission.ids(row).slice(0, 100))
+		_scroll.set_deferred("scroll_vertical", before)
+		return
+	_kept = {}
+	sheet.parts.clear(_all)
 	var some: Array = sheet.mission.ids(row)
 	if some.is_empty():
 		if row == "endings":
@@ -82,7 +90,6 @@ func _fill_now() -> void:
 		_usual_endings()
 	for id in some.slice(0, 100):
 		match row:
-			"talks": _talk(id)
 			"goals": _goal(id)
 			"posts": _simple(id, _holder_words(id), _post_words(id))
 			"endings": _simple(id, sheet.mission.read(sheet.mission.entry(id).text) if sheet.mission.entry(id).get("text") is String else "", sheet.mission.readable(sheet.mission.about(id)) + ("" if sheet.mission.name_of(id) in ["won", "lost"] else ". " + _used_words(id)))
@@ -90,6 +97,39 @@ func _fill_now() -> void:
 	if some.size() > 100:
 		_all.add_child(sheet.look.label(say("list.more", {"count": some.size() - 100}), 14, sheet.look.FAINT))
 	_scroll.set_deferred("scroll_vertical", before)
+
+
+# A mission can have dozens of talks, and each is a panel of many parts. So only those are made anew for which something changed.
+func _fill_talks(some: Array) -> void:
+	var s: Dictionary = sheet.desk.edits.scenario
+	var around := {}
+	for part in s:
+		if part != "talks":
+			around[part] = s[part]
+	var for_all := [around, sheet.mission.shared, sheet.look.px(100), sheet.window.files.media()].hash()
+	var stays := {}
+	# News can come while somebody writes. Their panel waits until the field is left, or the letters after it would be lost.
+	var field: Control = get_viewport().gui_get_focus_owner() if is_inside_tree() else null
+	var writes: bool = field != null and field.has_meta("was") and "text" in field and field.text != str(field.get_meta("was"))
+	for id in some:
+		var from := [for_all, sheet.mission.entry(id), id in sheet.desk.chosen, sheet.window.found.filter(func(f: Dictionary) -> bool: return str(f.get("id", "")) == id)].hash()
+		if _kept.has(id) and (_kept[id][0] == from and (_after.is_empty() or _after[0] != id) or writes and _kept[id][1].is_ancestor_of(field)):
+			stays[id] = _kept[id]
+		else:
+			stays[id] = [from, null]
+	for child in _all.get_children():
+		if not stays.values().any(func(one: Array) -> bool: return one[1] == child):
+			_all.remove_child(child)
+			child.queue_free()
+	for i in some.size():
+		if stays[some[i]][1] == null:
+			_talk(some[i])
+			stays[some[i]][1] = _all.get_child(-1)
+		if stays[some[i]][1].get_index() != i:
+			_all.move_child(stays[some[i]][1], i)
+	_kept = stays
+	if sheet.mission.ids("talks").size() > some.size():
+		_all.add_child(sheet.look.label(say("list.more", {"count": sheet.mission.ids("talks").size() - some.size()}), 14, sheet.look.FAINT))
 
 
 # A goal with everything that hangs on it. One that opens after another stands further in, so the way through the mission
@@ -236,7 +276,11 @@ func _panel(id: String, into: VBoxContainer = _all) -> VBoxContainer:
 
 
 func _problems(id: String, into: VBoxContainer) -> void:
-	for f in sheet.window.found.filter(func(f: Dictionary) -> bool: return str(f.get("id", "")) == id).slice(0, 3):
+	var told := {}
+	for f in sheet.window.found.filter(func(f: Dictionary) -> bool: return str(f.get("id", "")) == id):
+		if told.has(f.text) or told.size() >= 3:
+			continue
+		told[f.text] = true
 		into.add_child(sheet.look.paragraph(f.text, 3, 13, sheet.look.THEIRS if f.level == "error" else sheet.look.WARN))
 		var ways: Control = sheet.window.mend.buttons(f)
 		if ways != null:
@@ -265,6 +309,11 @@ func _talk(id: String) -> void:
 	head.add_child(name)
 	var lines: Array = e.lines if e.get("lines") is Array else []
 	if not lines.is_empty():
+		var hear: Button = sheet.parts.button(say("listen.play"), func() -> void:
+			sheet.window._let_go()
+			sheet.window.listen.play(id), "play", say("listen.tip"))
+		hear.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		head.add_child(hear)
 		head.add_child(sheet.look.label(say("talk.long", {"time": sheet.look.clock(sheet.window.leads.talk_seconds(e))}), 13, sheet.look.FAINT))
 	head.add_child(_users(id))
 	all.add_child(head)
@@ -280,7 +329,9 @@ func _talk(id: String) -> void:
 		how.custom_minimum_size.x = 104
 		row.add_child(how)
 		var raw: String = str(line.get("say", ""))
-		var text: TextEdit = sheet.parts.speech(mission.read(raw), func(now: String) -> void: mission.put_in(id, "lines.%d.say" % i, now), _next_line.bind(id, i), say("talk.says"))
+		var text: TextEdit = sheet.parts.speech(mission.read(raw), _said.bind(id, i), _next_line.bind(id, i), say("talk.says"))
+		text.gui_input.connect(_line_key.bind(text, id, i))
+		keep_no_empty(text, id, i)
 		row.add_child(text)
 		if line.has("look") or not sheet.mission.ids("areas").is_empty():
 			var looks := func(now: Variant) -> void:
@@ -302,6 +353,7 @@ func _talk(id: String) -> void:
 		if _after == [id, i]:
 			_after = []
 			text.grab_focus.call_deferred()
+			text.set_caret_column(text.text.length())
 	var add: Button = sheet.parts.button(say("talk.add_line"), func() -> void: _next_line(id, lines.size() - 1), "plus")
 	var ways: HFlowContainer = HFlowContainer.new()
 	ways.add_theme_constant_override("h_separation", 6)
@@ -337,6 +389,7 @@ func _question(id: String, ask: Dictionary, all: VBoxContainer) -> void:
 	if _after == [id, "question"]:
 		_after = []
 		question.grab_focus.call_deferred()
+	question.text_submitted.connect(func(_t: String) -> void: _go_to_answer.call_deferred(id, 0))
 	head.add_child(sheet.parts.button("", func() -> void: mission.change(id, {"then_ask": null}), "trash", say("ask.remove")))
 	all.add_child(head)
 	var under: HFlowContainer = sheet.look.flow(6)
@@ -385,9 +438,14 @@ func _answer(id: String, choices: Array, i: int, all: VBoxContainer) -> void:
 	first.get_meta("sign").colour = sheet.look.GOOD if usual else sheet.look.FAINT
 	row.add_child(first)
 	var answer: LineEdit = sheet.parts.field(mission.read(c.get("say", "")), func(now: String) -> void: mission.put_in(id, spot + ".say", now), say("ask.answer"), 200)
+	answer.text_submitted.connect(func(_t: String) -> void: _go_to_answer.call_deferred(id, i + 1))
 	if is_tight:
 		answer.custom_minimum_size.x = _all.custom_minimum_size.x - 90.0
 	row.add_child(answer)
+	if _after == [id, "answer %d" % i]:
+		_after = []
+		answer.grab_focus.call_deferred()
+		answer.select_all.call_deferred()
 	var sets: Dictionary = c.set if c.get("set") is Dictionary else {}
 	for v in sets.keys().slice(0, 4):
 		var chip := _chip("anything", null, "%s: %s" % [mission.title("values." + str(v)), sheet.tell.value_text("anything", sets[v])], func(chip: Button) -> void: _what_to_set(chip, id, spot, sets, str(v)))
@@ -419,6 +477,14 @@ func _answer(id: String, choices: Array, i: int, all: VBoxContainer) -> void:
 	gone.disabled = choices.size() <= 2
 	row.add_child(gone)
 	all.add_child(row)
+
+
+# Enter in the question goes to the first answer, and on to the next, each ready to be written over.
+func _go_to_answer(id: String, i: int) -> void:
+	var choices: Variant = sheet.mission.at_spot(sheet.mission.entry(id), "then_ask.choices")
+	if choices is Array and i < choices.size() and is_visible_in_tree():
+		_after = [id, "answer %d" % i]
+		fill()
 
 
 static func mission_with(what: Dictionary, key: String, value: Variant) -> Dictionary:
@@ -492,7 +558,83 @@ func _first_speaker(id: String) -> void:
 				_next_line(id, -1)))
 
 
+## Goes on in this line of a talk.
+func write_line(id: String, i: int) -> void:
+	_after = [id, i]
+	fill()
+
+
+## The first sentence of a line if it says enough, and otherwise its first four words.
+static func name_from(line: String) -> String:
+	var words := line.split(" ", false)
+	for i in mini(words.size(), 5):
+		if i > 0 and words[i].right(1) in [".", "!", "?", ",", ":", ";"]:
+			return " ".join(words.slice(0, i + 1))
+	return " ".join(words.slice(0, 4))
+
+
+# What a line says now. The first one names the talk, as long as it has no name of its own.
+func _said(now: String, id: String, i: int) -> void:
+	var mission: RefCounted = sheet.mission
+	var usual: String = mission.as_name(say("one.talk"), "talk")
+	var rest: String = mission.name_of(id).trim_prefix(usual)
+	var nameless: bool = mission.name_of(id).begins_with(usual) and (rest == "" or rest.begins_with("_") and rest.substr(1).is_valid_int())
+	if i > 0 or not nameless or now.strip_edges() == "" or not mission.entry(id) is Dictionary or mission.entry(id).has("name"):
+		mission.put_in(id, "lines.%d.say" % i, now)
+		return
+	mission._as_one(say("do.change"), func() -> void:
+		mission.put_in(id, "lines.0.say", now)
+		var called: String = sheet.desk.edits.rename(id, mission.free_name("talks", name_from(now)))
+		if called != "":
+			_now_called[id] = called
+			sheet.desk.choose.call_deferred([called]))
+
+
+# Alt and an arrow moves a line, and Backspace in an empty one takes it away, as in any text.
+func _line_key(event: InputEvent, text: TextEdit, id: String, i: int) -> void:
+	if not event is InputEventKey or not event.pressed:
+		return
+	var e: Variant = sheet.mission.entry(id)
+	var lines: Array = e.lines.duplicate(true) if e is Dictionary and e.get("lines") is Array else []
+	var to := i - 1 if event.keycode == KEY_UP else i + 1
+	if event.alt_pressed and event.keycode in [KEY_UP, KEY_DOWN]:
+		text.accept_event()
+		if i < lines.size() and to >= 0 and to < lines.size() and lines[i] is Dictionary:
+			if text.text != text.get_meta("was"):
+				lines[i]["say"] = text.text
+				text.set_meta("was", text.text)
+			lines.insert(to, lines.pop_at(i))
+			_after = [id, to]
+			sheet.mission.put_in(id, "lines", lines)
+	elif event.keycode == KEY_BACKSPACE and not event.echo and text.text == "" and lines.size() > 1:
+		text.accept_event()
+		text.set_meta("was", "")
+		_after = [id, maxi(i - 1, 0)]
+		sheet.mission.take_out(id, ["lines.%d" % i])
+
+
+## For the field of a line of a talk. Enter begins another line, and whoever is done just goes elsewhere. The empty one that stays
+## behind would be a mistake, so it goes.
+func keep_no_empty(text: TextEdit, id: String, i: int) -> void:
+	text.focus_entered.connect(func() -> void: _writes_in = [id, i])
+	if text.text == "" and i > 0:
+		text.focus_exited.connect(_drop_empty.bind(text, id, i))
+
+
+func _drop_empty(text: TextEdit, id: String, i: int) -> void:
+	if text.text != "" or not get_window().has_focus():
+		return
+	await get_tree().process_frame
+	await get_tree().process_frame
+	id = _now_called.get(id, id)
+	var line: Variant = sheet.mission.at_spot(sheet.mission.entry(id), "lines.%d" % i) if sheet.mission.entry(id) is Dictionary else null
+	var goes_on: bool = _writes_in == [id, i] and get_viewport().gui_get_focus_owner() is TextEdit
+	if line is Dictionary and str(line.get("say", "")) == "" and not line.has("voice") and not goes_on:
+		sheet.mission.take_out(id, ["lines.%d" % i])
+
+
 ## A new line after this one. The last two speakers take turns.
 func _next_line(id: String, i: int) -> void:
+	id = _now_called.get(id, id)
 	if sheet.window.quick.next_line(id, i):
 		_after = [id, i + 1]

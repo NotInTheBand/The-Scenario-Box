@@ -169,7 +169,8 @@ func _draw_places() -> void:
 		var place = group.get("at")
 		if str(group.get("side")) == str(content.get("side")) and not group.get("waits", false) and place is String and spots.has(place):
 			# Whoever leads them is a sign that is filled, friends are only an outline.
-			var own := str(group.get("seat", "")) == str(content.get("seat", group.get("seat", "")))
+			# What the story leads belongs to nobody.
+			var own := not group.has("owner") and str(group.get("seat", "")) == str(content.get("seat", group.get("seat", "")))
 			var key := [place, own]
 			here[key] = here.get(key, 0) + 1
 	var signs: Array = here.keys().map(func(key: Array) -> Rect2:
@@ -203,10 +204,12 @@ func _draw_places() -> void:
 # What stands at the places, as on the map in battle. A name without room stays away.
 func _names(names: Dictionary, spots: Dictionary, put: Callable, scale_by: float, taken: Array) -> void:
 	var high: int = look.px(14)
+	# The briefing's own words at a place are there already.
+	var written := _list(content.get("drawings")).filter(func(d: Variant) -> bool: return str(_table(d).get("text", "")) != "").map(func(d: Dictionary) -> Variant: return d.get("at"))
 	taken = taken.duplicate()
 	taken.append(Rect2(0, size.y - 26 - high, size.x * 0.5, 26 + high))          # what the signs mean
 	for name in names:
-		if not spots.has(name):
+		if not spots.has(name) or name in written:
 			continue
 		var text := str(names[name]).left(40)
 		var wide: float = look.font(600).get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, high).x
@@ -307,11 +310,13 @@ func _dashes(at: Vector2, wide: float, colour: Color) -> void:
 
 func _group(at: Vector2, own: bool, big := 1.0) -> void:
 	var frame := Rect2(at - Vector2(17, 11) * big, Vector2(34, 22) * big)
+	# Friends are darker and thinner, too, so that one's own men stand out among many.
+	var line: Color = look.OURS if own else look.OURS.darkened(0.42)
 	draw_rect(frame, look.OURS if own else Color(0.07, 0.1, 0.15, 0.95))
-	var inside: Color = PAPER if own else look.OURS
+	var inside: Color = PAPER if own else line
 	draw_line(frame.position, frame.end, inside, 1.4, true)
 	draw_line(Vector2(frame.end.x, frame.position.y), Vector2(frame.position.x, frame.end.y), inside, 1.4, true)
-	draw_rect(frame, look.OURS, false, 1.8)
+	draw_rect(frame, line, false, 1.8 if own else 1.4)
 
 
 ## Height lines through a made-up landscape: for each square, where each level crosses its edges.

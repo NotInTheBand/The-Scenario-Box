@@ -298,6 +298,20 @@ func _finding() -> void:
 	screens.show_page(many)
 	_check("a filter that ran out shows everything", page._filter == "all" and page._chosen >= 0 and page._chips.get_children().all(func(b: Button) -> bool: return b.get_meta("filter") != "mine"))
 	screens.close_page()
+	screens._last = []
+	var unplayed := many.slice(0, 3).map(func(e: Dictionary) -> Dictionary:
+		var out := e.duplicate()
+		out.erase("progress")
+		return out)
+	screens.show_page([unplayed[2]])
+	screens.show_page([unplayed[0], unplayed[2]])
+	await _wait(0.1)
+	_check("a better place to begin that comes later is chosen, as long as nobody has touched the page", screens._page._chosen == 0)
+	screens._page.choose(1)
+	screens.show_page([unplayed[1], unplayed[0], unplayed[2]])
+	await _wait(0.1)
+	_check("what the player chose stays", screens._page._chosen == 2)
+	screens.close_page()
 	many[1]["campaign"] = {title = "The Long Road", last = 300.0}
 	screens._last = []
 	screens.show_page(many)
@@ -589,17 +603,17 @@ func _pause(data: Dictionary) -> void:
 	await _click(button_.call("pause.again"))
 	_check("starting over asks first", said.is_empty())
 	await _shot("11k-pause-sure")
-	await _click(button_.call("pause.no"))
+	await _click(button_.call("pause.play_on"))
 	await _click(button_.call("pause.leave"))
-	await _click(button_.call("pause.yes"))
-	_check("yes leaves", said == [{m = "leave", then = "page"}])
+	await _click(button_.call("pause.leave_yes"))
+	_check("Leave leaves", said == [{m = "leave", then = "page"}])
 	screens.pause(false)
 	screens.pause(true)
 	await _wait(0.1)
 	said.clear()
 	await _click(button_.call("pause.again"))
-	await _click(button_.call("pause.yes"))
-	_check("yes starts over", said == [{m = "again"}])
+	await _click(button_.call("pause.again"))
+	_check("Start over starts over", said == [{m = "again"}])
 	screens.pause(false)
 	screens.pause(true)
 	await _wait(0.1)
@@ -642,12 +656,31 @@ func _pause(data: Dictionary) -> void:
 	said.clear()
 	await _key(KEY_ENTER)
 	_check("after a defeat the save comes first", said == [{m = "leave", then = "saved"}])
+	_play_level("normal")
+	screens.show({m = "end", result = "lost", ending = "lost", seconds = 500, saved = 272.0})
+	await _wait(0.6)
+	await _shot("11r-lost-try-easier")
+	said.clear()
+	var easier: Button = screens._ending._buttons[2]          # after the save and "Play again"
+	_check("it says on what", easier.text == screens.look.say("end.easier_easy").to_upper())
+	easier.pressed.emit()
+	_check("after a defeat it can be tried one step easier", said == [{m = "again", level = "easy"}])
+	screens.show({m = "end", result = "won", ending = "won", seconds = 500})
+	_check("not after a victory", not screens._ending.ending.has("easier"))
+	_play_level("easy")
+	screens.show({m = "end", result = "lost", ending = "lost", seconds = 500})
+	_check("nothing is easier than easy", not screens._ending.ending.has("easier"))
 	screens.show({m = "end", result = "won", ending = "won", seconds = 500, saved = 272.0})
 	_check("after a victory it isn't offered", not screens._ending.ending.has("saved"))
 	screens.show({m = "end", result = "lost", ending = "lost", seconds = 500, nobody_left = "everyone"})
 	_check("a side that was wiped out hears why it lost", screens._ending.ending.why == screens.look.say("end.nobody_left"))
 	screens.end_scenario()
 	theirs.queue_free()
+
+
+func _play_level(level: String) -> void:
+	screens._play.level = level
+	screens._play.data.levels = {easy = {}, normal = {}, hard = {}}
 
 
 # Save in the bar, and what the question before leaving says.
@@ -682,7 +715,7 @@ func _saving(button_: Callable) -> void:
 	await open_again.call()
 	await _click(button_.call("pause.leave"))
 	_check("leaving says that nothing was saved", _reads(words["pause.leave_unsaved"]))
-	await _click(button_.call("pause.no"))
+	await _click(button_.call("pause.play_on"))
 	await _click(button_.call("pause.save"))
 	_check("Save saves", said == [{m = "save"}] and _reads(words["pause.saving"]))
 	screens.show({m = "saved", good = true, clock = 520.0, text = ""})
@@ -695,7 +728,7 @@ func _saving(button_: Callable) -> void:
 	await _click(button_.call("pause.save"))
 	await _shot("11o-pause-replace")
 	_check("a save isn't replaced without a question", said.is_empty() and _reads(words["pause.save_sure"].format({time = "8:40"})))
-	await _click(button_.call("pause.yes"))
+	await _click(button_.call("pause.replace"))
 	screens.show({m = "saved", good = false, clock = 530.0, text = "Defilade couldn't save it: %s." % "the disk is full ".repeat(20)})
 	await _shot("11p-pause-not-saved")
 	_check("the reason stays inside of the window", screens._pause._bar.get_parent().get_global_rect().size.x < get_viewport().get_visible_rect().size.x)
@@ -870,11 +903,14 @@ func _end_from_above() -> void:
 func _end_with_others(data: Dictionary) -> void:
 	for host in [true, false]:
 		screens.begin_scenario({data = data, people = {}, seat = "first", alone = false, host = host})
-		screens.show({m = "end", t = 412, result = "lost", ending = "lost", why = "They hold the bridge.", seconds = 412, goals = {take = "failed"}})
+		var played := [["west", "The hammer", "Mira", false], ["west", "The line", "Oskar", true], ["east", "The long arm", "Tariq", false], ["east", "Colonel Voss, who has the hill and the road", "a name that is really very long", false]]
+		screens.show({m = "end", t = 412, result = "lost", ending = "lost", why = "They hold the bridge.", seconds = 412, goals = {take = "failed"}, results = {} if host else {west = "lost", east = "won"},
+			played = [] if host else played.map(func(p: Array) -> Dictionary: return {side = p[0], side_name = p[0].capitalize(), role = p[1], who = p[2], me = p[3]})})
 		await _wait(0.7)
 		await _shot("11f-end-host" if host else "11g-end-guest")
 		said.clear()
 		await _key(KEY_ENTER)
+		_check("who played stands there", _reads(words["end.played"]) == (not host))
 		_check("one button, back to the lobby (host: %s)" % host, screens._ending._buttons.size() == 1 and said == [{m = "leave", then = "page"}])
 		screens.end_scenario()
 

@@ -34,6 +34,7 @@ var _new := ""
 var _between := 0
 var _side := 0                           # the side of a building that is pulled: 0 west, 1 east, 2 north, 3 south
 var _was := {}                           # and how it was before
+var _was_chosen := false
 var _band_before := []
 var _space := false
 var _right_moved := false
@@ -188,6 +189,7 @@ func _press(event: InputEventMouseButton) -> void:
 	if id == "":
 		doing = "band"
 		_band_before = desk.chosen.duplicate() if event.shift_pressed or event.ctrl_pressed else []
+		_was_chosen = not desk.chosen.is_empty()
 		desk.choose(_band_before)
 		return
 	if event.shift_pressed or event.ctrl_pressed:
@@ -318,6 +320,7 @@ func _motion(event: InputEventMouseMotion, by: Vector2) -> void:
 			_grabbed = desk.now_called(_grabbed)
 			_offset = desk.hold_of(_grabbed) - _from_map
 		desk.loosen_chosen()
+		desk.hold_roads()
 	if doing == "between" and _from.distance_to(event.position) > HAND_HELD:
 		doing = "point"
 		point = _between
@@ -330,6 +333,7 @@ func _motion(event: InputEventMouseMotion, by: Vector2) -> void:
 			var step: Vector2 = target - desk.hold_of(_grabbed)
 			if step.length() > 0.04:
 				desk.edits.move(desk.movable(), step)
+				desk.roads_follow()
 		"point":
 			var line: PackedVector2Array = desk.points_of(desk.chosen[0])
 			var at := _snap(event.position, event, desk.chosen)
@@ -374,7 +378,9 @@ func _motion(event: InputEventMouseMotion, by: Vector2) -> void:
 					_free_hand = true
 		_:
 			if desk.tool.layer != "" or not placing.is_empty():
-				_snap(event.position, event)
+				var there := _snap(event.position, event)
+				if not placing.is_empty():
+					_aim_copy(there, event)
 			else:
 				snapped = {}
 
@@ -423,6 +429,10 @@ func _release(event: InputEventMouseButton) -> void:
 				var area_here: String = desk.area_at(_from_map)
 				if area_here != "":
 					desk.choose([area_here])
+				elif desk.work == "map" and not _was_chosen:
+					# While something is chosen, a click beside it only lets go. Otherwise whoever clicks a wood or a road means that,
+					# whatever layer is in hand.
+					desk.choose(desk.things_here(_from_map, NEAR / view.zoom).slice(0, 1))
 		"frame":
 			doing = ""
 			var pulled := _from.distance_to(event.position) > HAND_HELD
@@ -460,6 +470,7 @@ func _release(event: InputEventMouseButton) -> void:
 						draft.clear()
 					finish_draft()
 					return
+				draft = _whole(draft)
 				draft = _simple(draft, maxf(5.0 / view.zoom, desk.brush_value("width") * 0.03 if desk.paints() else 0.0))
 				# One long pull is a whole line. For an outline it has to come round again.
 				finish_draft()
@@ -513,14 +524,17 @@ func _right(event: InputEventMouseButton) -> void:
 
 # --- Copies --------------------------------------------------------------------------------------
 
-func hold_copy(piece: Dictionary) -> void:
+## With `by_itself` it turns to the enemy while it is carried over the map, until the maker turns it. `road` says how a road runs in
+## a piece that is made for one, in degrees.
+func hold_copy(piece: Dictionary, by_itself := false, road := -1) -> void:
 	stop()
 	desk.take_tool("", "")
-	placing = {"piece": piece, "turn": 0, "mirrored": false}
+	placing = {"piece": piece, "turn": 0, "mirrored": false, "by_itself": by_itself, "road": road}
 	_lay_out()
 
 
 func turn_copy(degrees: int) -> void:
+	placing["by_itself"] = false
 	placing.turn = posmod(placing.turn + degrees, 360)
 	_lay_out()
 
@@ -536,8 +550,25 @@ func _lay_out() -> void:
 	view.refresh_over()
 
 
+# Gives where it goes: what is made for a road lies on it once it is near, unless Alt is held.
+func _aim_copy(at: Vector2, event: InputEventWithModifiers) -> Vector2:
+	if placing.get("road", -1) >= 0 and not event.alt_pressed:
+		var road: Dictionary = desk.road_near(at)
+		if road.to == "road":
+			snapped = road
+			at = road.at
+	if not placing.get("by_itself", false):
+		return at
+	var turn: int = desk.turn_for(placing.piece, at, placing.road)
+	if turn != placing.turn:
+		placing.turn = turn
+		_lay_out()
+	return at
+
+
 func _place_copy(event: InputEventMouseButton) -> void:
 	var at := _snap(event.position, event)
+	at = _aim_copy(at, event)
 	var ids: Array = desk.place_piece(placing.piece, at, placing.turn, placing.mirrored)
 	if ids.is_empty():
 		if desk.edits.why != "":
@@ -565,6 +596,32 @@ func _straight(from: Vector2, to: Vector2) -> Vector2:
 
 
 ## Leaves out points that lie almost on the line between their neighbours.
+const FLAT := 0.07               # less than so much of the square of its length inside is a stroke, not an outline
+
+## Whoever pulls a wood or a plateau straight across the land draws no outline. They mean one that lies along there.
+func _whole(line: PackedVector2Array) -> PackedVector2Array:
+	if desk.tool_shape() != "area" or line.size() < 2:
+		return line
+	var end := line[0]
+	for p in line:
+		if p.distance_to(line[0]) > end.distance_to(line[0]):
+			end = p
+	var long := end.distance_to(line[0])
+	var inside := 0.0
+	for i in line.size():
+		inside += (line[i] - line[0]).cross(line[(i + 1) % line.size()] - line[0]) * 0.5
+	if absf(inside) > long * long * FLAT:
+		return line
+	var out := PackedVector2Array()
+	for k in OVAL:
+		var a := TAU * k / OVAL
+		var uneven := 1.0 + 0.07 * sin(a * 3.0 + 1.0) + 0.05 * cos(a * 5.0)
+		out.append(((line[0] + end) * 0.5 + (Vector2(cos(a) * 0.5, sin(a) * 0.32) * long * uneven).rotated((end - line[0]).angle())).snappedf(0.1))
+	return out
+
+const OVAL := 14
+
+
 static func _simple(line: PackedVector2Array, room: float) -> PackedVector2Array:
 	if line.size() < 3:
 		return line
@@ -695,14 +752,16 @@ func draw(on: Control) -> void:
 		_draw_next(on)
 	if not placing.is_empty() and placing.edits != null and desk.pointer_inside:
 		var at: Vector2 = snapped.get("at", view.to_map(pointer))
-		var lost := 0
+		var lost := []
 		for id in placing.edits.ids():
 			var entry: Dictionary = placing.edits.entry(id)
-			var bad: bool = desk.trouble_with(desk.layer_of(id), desk.map_data.placed(desk.layer_of(id), entry, at)) != ""
-			lost += int(bad)
-			view.draw_thing(on, desk.layer_of(id), entry, "bad" if bad else "ghost", at)
-		if lost > 0:
-			_warn(on, view.to_screen(at) + Vector2(0, 44), desk.say("hint.piece_wrong", {"count": lost, "all": placing.edits.ids().size()}))
+			var why: String = desk.trouble_with(desk.layer_of(id), desk.map_data.placed(desk.layer_of(id), entry, at))
+			if why != "":
+				lost.append("%s: %s" % [desk.mission.readable(desk.name_of(id)), desk.in_names(why)])
+			view.draw_thing(on, desk.layer_of(id), entry, "bad" if why != "" else "ghost", at)
+		_draw_front_of(on, placing.edits.ids("works").map(placing.edits.entry), _reach_of(placing.edits, at))
+		if not lost.is_empty():
+			_warn(on, view.to_screen(at) + Vector2(0, 44), lost[0] if lost.size() == 1 else desk.say("hint.piece_wrong", {"count": lost.size(), "all": placing.edits.ids().size()}))
 	if doing in ["move", "size", "turn", "point"]:
 		var wrong: Dictionary = desk.troubles_in_hand()
 		for id in wrong:
@@ -800,13 +859,34 @@ func _draw_front(on: Control, layer: String, entry: Variant) -> void:
 				middle = line[i - 1].lerp(line[i], half / long)
 				break
 			half -= long
-	var way: Vector2 = desk.map_data.direction(desk.map_data.facing_of(entry))
+	_draw_way(on, middle, desk.map_data.direction(desk.map_data.facing_of(entry)), 14.0 if line.size() > 1 else 20.0)
+
+
+# Several things at once have one arrow, at the edge of all of them.
+func _draw_front_of(on: Control, works: Array, around: Rect2) -> void:
+	var way: Vector2 = desk.front_of(works)
+	if way == Vector2.ZERO:
+		return
+	var middle := around.get_center()
+	var out := minf(around.size.x * 0.5 / maxf(absf(way.x), 0.001), around.size.y * 0.5 / maxf(absf(way.y), 0.001))
+	_draw_way(on, middle + way * out, way, 10.0)
+
+
+func _reach_of(all: RefCounted, at: Vector2) -> Rect2:
+	var out := Rect2()
+	for id in all.ids():
+		var one: Rect2 = desk.map_data.bounds_of(desk.layer_of(id), all.entry(id))
+		out = one if out.size == Vector2.ZERO else out.merge(one)
+	return Rect2(out.position + at, out.size)
+
+
+func _draw_way(on: Control, middle: Vector2, way: Vector2, gap: float) -> void:
 	var from: Vector2 = view.to_screen(middle)
 	var ahead: Vector2 = view.to_screen(middle + way * 5.0) - from
 	if ahead.length() < 0.5:
 		return
 	ahead = ahead.normalized()
-	from += ahead * (14.0 if line.size() > 1 else 20.0)
+	from += ahead * gap
 	var tip := from + ahead * 26.0
 	for stroke in [[DARK, 5.0], [symbols.CHOSEN, 2.4]]:
 		on.draw_line(from, tip, stroke[0], stroke[1], true)
@@ -851,7 +931,11 @@ func _draw_handles(on: Control) -> void:
 	if doing == "size":
 		view.write(on, pointer + Vector2(18, -18), desk.size_in_words(desk.chosen[0], _side))
 	if desk.chosen.size() > 1:
-		on.draw_rect(view.area_on_screen(desk.bounds_of_chosen()).grow(12.0), Color(symbols.CHOSEN, 0.7), false, 1.2)
+		# On whole pixels, or some of its sides would nearly vanish.
+		var frame: Rect2 = view.area_on_screen(desk.bounds_of_chosen()).grow(12.0)
+		on.draw_rect(Rect2(frame.position.round() + Vector2(0.5, 0.5), frame.size.round()), Color(symbols.CHOSEN, 0.8), false, 1.0)
+		if doing != "turn" and desk.chosen.all(func(id: String) -> bool: return desk.layer_of(id) in ["works", "buildings", "props", "craters"]):
+			_draw_front_of(on, desk.chosen.filter(func(id: String) -> bool: return desk.layer_of(id) == "works").map(desk.entry), desk.bounds_of_chosen())
 	if desk.can_turn() and doing != "move":
 		var at := _turn_handle()
 		on.draw_line(at, at + Vector2(0, 22), DARK, 1.2, true)
@@ -875,6 +959,8 @@ func _draw_draft(on: Control) -> void:
 		line.append(next)
 	if line.size() > 1:
 		if desk.tool_shape() == "area":
+			if _free_hand and not _box:
+				line = _whole(line)
 			var out: PackedVector2Array = view.on_screen(line)
 			if out.size() > 2:
 				out.append(out[0])
@@ -905,13 +991,21 @@ func _draw_draft(on: Control) -> void:
 
 # On a ground of its own, because it is read over houses and trees.
 func _warn(on: Control, at: Vector2, text: String) -> void:
+	write_on_dark(on, at, text, symbols.RED)
+
+
+## Text in the middle of a dark box, so that it can be read above anything.
+func write_on_dark(on: Control, at: Vector2, text: String, edge: Color) -> void:
 	var font: Font = look.font(560)
 	var big: int = look.px(13)
 	var wide := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, big)
+	if wide.x > view.size.x - 32.0 and text.contains(". "):          # the first sentence says what is wrong
+		text = text.get_slice(". ", 0) + "."
+		wide = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, big)
 	var box := Rect2(at - wide * 0.5, wide).grow_individual(10, 5, 10, 5)
 	box.position.x = clampf(box.position.x, 6.0, maxf(6.0, view.size.x - box.size.x - 6.0))
 	on.draw_rect(box, Color(DARK, 0.94))
-	on.draw_rect(box, symbols.RED, false, 1.5)
+	on.draw_rect(box, edge, false, 1.5)
 	on.draw_string(font, box.position + Vector2(10, 5 + font.get_ascent(big)), text, HORIZONTAL_ALIGNMENT_LEFT, -1, big, Color.WHITE)
 
 

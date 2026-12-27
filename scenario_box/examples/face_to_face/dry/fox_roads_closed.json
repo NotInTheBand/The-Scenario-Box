@@ -1,0 +1,9 @@
+{
+  "scenario": "the_fox",
+  "seed": 1,
+  "minutes": 20,
+  "note": "The riders close the roads just before the guard is there. The Colonel stands at his road and gets out once they are open again",
+  "then": [{ "at": "4:50", "call": "roads_are_closed" }, { "at": "5:10", "put": "renard", "place": "west_exit" }],
+  "answers": { "which_way": 2 },
+  "expect": { "winner": "east", "ran": ["roads_are_closed", "too_early", "he_is_out"] }
+}

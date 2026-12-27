@@ -124,6 +124,55 @@ func around(from: Vector2, to: Vector2, on_foot := true) -> PackedVector2Array:
 	return out
 
 
+const IN_SIGHT := 6.0          # a metre in sight counts as so many under cover
+const WORTH_IT := 0.6          # a way has to have less than this much of the straight one in sight
+
+## The way on foot that stays out of sight as long as it can, without `from`. `is_seen` tells of a point whether somebody who matters
+## sees it. Empty if there is no way, or none that hides much more than the straight one.
+func hidden(from: Vector2, to: Vector2, is_seen: Callable, most := 64) -> PackedVector2Array:
+	var none := PackedVector2Array()
+	var straight := around(from, to)
+	if straight.is_empty():
+		return none
+	var grid := _grid(true)
+	var a := _free_near(grid, from)
+	var b := _free_near(grid, to)
+	if a.x < 0 or b.x < 0:
+		return none
+	for x in grid.region.size.x:
+		for y in grid.region.size.y:
+			var c := Vector2i(x, y)
+			if is_seen.call(grid.get_point_position(c)):
+				grid.set_point_weight_scale(c, IN_SIGHT)
+	var path := grid.get_point_path(a, b)
+	grid.fill_weight_scale_region(grid.region, 1.0)
+	if path.size() < 2:
+		return none
+	path[0] = from
+	path[-1] = to
+	var room := CELL
+	var out := _simple(path, room)
+	while out.size() > most + 1 and room < 200.0:
+		room *= 1.5
+		out = _simple(path, room)
+	out.remove_at(0)
+	if out.size() > most or in_sight(from, out, is_seen) >= in_sight(from, straight, is_seen) * WORTH_IT:
+		return none
+	return out
+
+
+## So many metres of a way are in sight.
+func in_sight(from: Vector2, way_: PackedVector2Array, is_seen: Callable) -> float:
+	var line := way_.duplicate()
+	line.insert(0, from)
+	var out := 0.0
+	var points := _close_together(line, 4.0)
+	for i in range(1, points.size()):
+		if is_seen.call((points[i - 1] + points[i]) * 0.5):
+			out += points[i - 1].distance_to(points[i])
+	return out
+
+
 # --- Open ground ---------------------------------------------------------------------------------
 
 func _grid(on_foot: bool) -> AStarGrid2D:

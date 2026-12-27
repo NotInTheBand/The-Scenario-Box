@@ -585,7 +585,12 @@
     },
     "still_empty": {
       "when": { "all": [{ "after": "0:42" }, { "not": { "all": [{ "done": "man_north" }, { "done": "man_south" }] } }, { "not": { "after": "0:58" } }] },
-      "do": [{ "talk": "still_empty" }],
+      "do": [{ "talk": "still_empty" },
+        {
+          "if": { "not": { "done": "man_north" } },
+          "then": [{ "look": "north_trench", "text": "@sallow_bridge.look.how" }],
+          "else": [{ "look": "south_trench", "text": "@sallow_bridge.look.how" }]
+        }],
       "note": "The two hints and the reminders below are only for somebody who doesn't know what to do"
     },
     "sima_waits": { "when": { "all": [{ "started": "fetch_sima" }, { "not": { "done": "fetch_sima" } }, { "alive": "sappers" }] }, "stays_true": "1:30", "do": [{ "talk": "sima_waits" }] },

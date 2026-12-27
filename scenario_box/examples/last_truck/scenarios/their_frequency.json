@@ -513,9 +513,6 @@
       "stays_true": "0:05",
       "do": [
         { "finish": "go_home" },
-        { "fail": "guns" },
-        { "fail": "fuel" },
-        { "fail": "strake" },
         {
           "if": { "value": "targets", "equals": 1 },
           "then": [{ "end": "one_down" }],

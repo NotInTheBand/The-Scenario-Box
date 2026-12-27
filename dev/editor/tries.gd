@@ -5442,6 +5442,25 @@ func _voices() -> void:
 	w.look.larger = 1.0
 	w._fit_window()
 	media.fill()
+	# Two songs are no voices: not on the tab for music, and elsewhere if the maker says so.
+	var songs := []
+	for n in ["track one.wav", "track two.wav", "track three.wav", "track four.wav"]:
+		songs.append(pc.path_join(n))
+		FileAccess.open(songs[-1], FileAccess.WRITE).store_buffer(_spoken([1.0 + songs.size() * 0.1]))
+	media.show_tab("music")
+	await t._wait(0.1)
+	w.get_window().files_dropped.emit(PackedStringArray(songs.slice(0, 2)))
+	await t._wait(0.4)
+	ok("on the tab for music sounds just come in", w._sheet == null and w.files.media().any(func(f: Dictionary) -> bool: return f.file == "media/track_two.wav"))
+	media.show_tab("voices")
+	await t._wait(0.1)
+	mission.put_in("talks.road", "lines.0.say", "This has changed once more.")
+	w.get_window().files_dropped.emit(PackedStringArray(songs.slice(2)))
+	await t._wait(0.6)
+	ok("beside the lines it is asked", w._sheet != null)
+	await t.push(say("lines.in.no_voices"))
+	await t._wait(0.3)
+	ok("and the maker can say that these are no voices", w._sheet == null and w.files.media().any(func(f: Dictionary) -> bool: return f.file == "media/track_four.wav") and voices.all_lines()[0].voice != "media/track_three.wav")
 	# Whoever talks in noises needs no clip.
 	edits.set_part(["people", "orlov", "talking"], "noises")
 	media.fill()

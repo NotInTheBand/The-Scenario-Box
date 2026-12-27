@@ -237,6 +237,11 @@ func add_files(some: Array, done := Callable()) -> void:
 	files.look_again()
 	if not done.is_valid() and tab("voices").takes(some):
 		return
+	add_as_files(some, done)
+
+
+## The same without asking whether they are clips for lines.
+func add_as_files(some: Array, done := Callable()) -> void:
 	var there := some.filter(func(path: String) -> bool: return files.is_other_media(path))
 	if there.is_empty():
 		_add(some, false, done)

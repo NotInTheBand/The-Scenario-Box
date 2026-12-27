@@ -832,11 +832,12 @@ func others() -> Array:
 func view() -> Dictionary:
 	if role == "":
 		return {}
-	var out := {"role": role, "title": parcels.shown(lobby.mark("sbx_title"), 80), "about": "", "invited": lobby.mark("sbx_open") == "invited",
+	var out := {"role": role, "title": parcels.shown(lobby.mark("sbx_title"), 80), "about": "", "can_brief": false, "invited": lobby.mark("sbx_open") == "invited",
 		"people": [], "seats": [], "lines": [], "advice": [], "question": {}, "door": lobby.at_the_door(), "running": running, "can_go_in": can_go_in(), "state": lobby.state(),
 		"ready": _ready, "can_media": false, "can_remove": role == "host" and not running and lobby.can_remove(), "mods": _mods_view(), "print": lobby.mark("sbx_print")}
 	if _reader != null and _reader.scenarios.has(scenario):
 		out.about = _reader.words(_reader.scenarios[scenario].get("about", ""))
+		out.can_brief = _reader.scenarios[scenario].get("briefing") is Array and not _reader.scenarios[scenario].briefing.is_empty()
 	for l in lobby.lines():
 		if l is Array and l.size() == 2:
 			out.lines.append([parcels.shown(str(l[0]), 40), parcels.shown(str(l[1]), MOST_WORDS)])

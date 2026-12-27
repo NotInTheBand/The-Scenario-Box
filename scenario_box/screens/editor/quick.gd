@@ -777,6 +777,84 @@ func _long_way(id: String, at: int) -> int:
 	return ceili((long / PACE + 60.0) / 30.0) * 30
 
 
+const FLIES := ["gunship", "helicopter"]
+const CONVOY := 80.0               # metres between groups that take the same way
+
+## Whether this group has a vehicle that would keep to roads if somebody told it to. `only`: every one of these kinds and nobody else.
+func drives(id: String, only := []) -> bool:
+	var e: Variant = mission.entry(id)
+	if not e is Dictionary or not e.get("units") is Array or e.units.is_empty():
+		return false
+	var kinds: Array = e.units.map(func(unit: Variant) -> String: return mission.kind_of_unit(unit))
+	if not only.is_empty():
+		return kinds.all(func(kind: String) -> bool: return kind in only)
+	return kinds.any(func(kind: String) -> bool: return mission.is_vehicle(kind) and not kind in FLIES)
+
+
+# Where a group stands before its next order, or null.
+func _before_next(id: String) -> Variant:
+	var way := way_of(id)
+	if not way.is_empty():
+		return _end_of(way[-1])
+	var e: Dictionary = mission.entry(id)
+	return desk.map_data.point(e.at) if desk.map_data.is_point(e.get("at")) else null
+
+
+## Whether a road helps these groups on their way to a spot.
+func has_road_to(some: Array, to: Vector2) -> bool:
+	return some.all(drives) and some.all(func(id: String) -> bool:
+		var from: Variant = _before_next(id)
+		return from is Vector2 and not desk.road_way(from, to).is_empty())
+
+
+## A route along the roads from here to there, as any that a maker draws. Its name in the file, or "" if there is no way.
+func road_route(from: Vector2, to: Vector2, name: String) -> String:
+	var way: PackedVector2Array = desk.road_way(from, to)
+	if way.is_empty():
+		return ""
+	if way.size() == 1:
+		way.insert(0, from)
+	return desk.name_of(mission.add("places", {"name": name, "path": Array(way).map(func(p: Vector2) -> Array: return desk.map_data.to_data(p))}, name))
+
+
+## Sends groups to a spot along the roads, after all that they have to do already. Those that stand together share a route.
+## Why it can't be, or "".
+func drive_to(some: Array, to: Vector2) -> String:
+	var why := [why_no_order(some)]
+	if why[0] != "":
+		return why[0]
+	mission._as_one(say("do.order"), func() -> void:
+		var routes := []             # [where it begins, its name]
+		for id in some:
+			var from: Variant = _before_next(id)
+			if not from is Vector2:
+				continue
+			var with: Array = routes.filter(func(r: Array) -> bool: return r[0].distance_to(from) < CONVOY)
+			if with.is_empty():
+				with = [[from, road_route(from, to, say("order.by_road", {"who": desk.title_of(id)}).left(48))]]
+				if with[0][1] == "":
+					why[0] = desk.edits.why if desk.edits.why != "" else say("order.no_road")
+					return
+				routes.append(with[0])
+			why[0] = then_order([id], "move", {"along": with[0][1]}))
+	return why[0]
+
+
+## Changes an order to go to a place into one along the roads there. The order as it should be, or {} if no road helps.
+func along_road(id: String, order: Dictionary) -> Dictionary:
+	var to: Variant = _end_of(order)
+	var e: Variant = mission.entry(id)
+	if not to is Vector2 or not e is Dictionary or not desk.map_data.is_point(e.get("at")):
+		return {}
+	var route := road_route(desk.map_data.point(e.at), to, say("order.by_road", {"who": desk.title_of(id)}).left(48))
+	if route == "":
+		return {}
+	var made := order.duplicate(true)
+	made.erase("place")
+	made["along"] = route
+	return made
+
+
 func _points(order: Dictionary) -> PackedVector2Array:
 	for key in ["along", "place"]:
 		if order.get(key) is String:

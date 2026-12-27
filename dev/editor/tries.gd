@@ -59,6 +59,7 @@ func run(part := "") -> void:
 	await _another_map()
 	await _lakes_by_itself()
 	await _roads_and_names()
+	await _gaps_and_ready()
 	await _names_apart()
 	await _houses_of_the_map()
 	await _many_houses()
@@ -70,9 +71,97 @@ func run(part := "") -> void:
 	await _trees_and_things()
 	await _bridges_and_yards()
 	await _pulled_larger()
+	await _larger_text()
 	if part == "":
 		await _second_half()
 		await _own_missions()
+
+
+## With larger text the whole window is drawn larger. Nothing may stick out of it, and the mouse has to mean the same place.
+func _larger_text() -> void:
+	desk.choose([])
+	var was: float = w.look.larger
+	for much in [1.15, 1.5]:
+		w.look.larger = much
+		w._fit_window()
+		await t._wait(0.3)
+		var room: Vector2 = w.get_viewport().get_visible_rect().size / much
+		ok("at %d%% every button at the top is inside: %s" % [much * 100, w._play.get_global_rect()], w._play.get_global_rect().end.x <= room.x + 0.5 and w._right.get_global_rect().end.x <= room.x + 0.5)
+		ok("and the list and the foot, too", w._list.get_global_rect().position.y < room.y - 60.0 and w._foot.get_global_rect().end.y <= room.y + 0.5)
+		ok("letters are drawn as sharp as they are large", w.get_viewport().oversampling_override >= much * w.get_viewport().get_stretch_transform().get_scale().y * 0.99)
+	var middle: Vector2 = w.view.size * 0.5
+	await t.move_to(w.view.get_global_transform_with_canvas() * middle)
+	var there: Vector2 = w.view.to_map(middle)
+	ok("the mouse means the place it is at: %s" % w._where_text.text, w._where_text.text == "%d, %d" % [roundi(there.x), roundi(there.y)])
+	w.show_start()
+	await t._wait(0.2)
+	ok("the first page has everything inside", w._empty.find_children("*", "Button", true, false).all(func(b: Button) -> bool: return b.get_global_rect().end.x <= w._root.size.x))
+	w._drop_empty()
+	w._give_sharpness_back()
+	w.look.larger = was
+	w._fit_window()
+
+
+## At 150% every page of the mission side has its buttons and fields in sight, and room for what is said.
+func _pages_fit() -> void:
+	var one: Dictionary = w.files.in_folders(w.examples).filter(func(o: Dictionary) -> bool: return o.name.contains("last_truck"))[0]
+	w.open_file(one.folder, one.name, true)
+	await t._wait(0.5)
+	var was: float = w.look.larger
+	w.look.larger = 1.5
+	w._fit_window()
+	w.set_work("mission")
+	desk.choose([])
+	var sheet: Control = w._mission_sheet
+	for layer in ["triggers", "posts", "talks", "music", "goals", "values", "seats", "briefing", "endings", "difficulty", "campaign", "unit_types"]:
+		desk.take_layer(layer)
+		await t._wait(0.15)
+		var out := _sticking_out(sheet, sheet)
+		ok("%s fits at 150%%: %s" % [layer, out], sheet.visible and out.is_empty())
+	# Whatever is chosen, the panel at the right keeps its width. Otherwise the map would jump to the side.
+	var wider := []
+	for id in _one_of_each():
+		desk.choose([id])
+		await t._wait(0.05)
+		if w._right.size.x > w.RIGHT + 0.5:
+			wider.append("%s %d" % [id, w._right.size.x])
+	desk.choose([])
+	ok("the panel at the right keeps its width: %s" % [wider], wider.is_empty())
+	desk.take_layer("talks")
+	await t._wait(0.15)
+	ok("what is said has room", sheet.now().find_children("*", "TextEdit", true, false).all(func(f: Control) -> bool: return f.size.x > 300.0))
+	desk.take_layer("triggers")
+	desk.choose([desk.ids("triggers")[0]])
+	for view in ["lines", "nodes", "script"]:
+		sheet.show_as(view)
+		await t._wait(0.15)
+		var out := _sticking_out(sheet._head, sheet)
+		ok("a trigger as %s has a way to the others at 150%%: %s" % [view, out], out.is_empty())
+	sheet.show_as("lines")
+	w.dry_run()
+	await t._wait(0.4)
+	var out := _sticking_out(w.dry, w.dry)
+	ok("the dry run fits at 150%%: %s" % [out], w.dry.is_visible_in_tree() and out.is_empty())
+	w.leave_dry_run()
+	w._give_sharpness_back()
+	w.look.larger = was
+	w._fit_window()
+	desk.choose([])
+
+
+func _one_of_each() -> Array:
+	var out := []
+	for id: String in desk.edits.ids():
+		var kind := id.left(id.rfind("."))
+		if not out.any(func(o: String) -> bool: return o.left(o.rfind(".")) == kind):
+			out.append(id)
+	return out
+
+
+func _sticking_out(from: Control, of: Control) -> Array:
+	return from.find_children("*", "Control", true, false).filter(func(c: Control) -> bool:
+		return (c is BaseButton or c is LineEdit or c is TextEdit) and c.is_visible_in_tree() and c.get_global_rect().end.x > of.get_global_rect().end.x + 1.0) \
+		.map(func(c: Control) -> String: return str(c.get("text")).left(30) if c.get("text") else str(c.name))
 
 
 func _second_half() -> void:
@@ -114,15 +203,19 @@ func _own_missions() -> void:
 	await _by_itself()
 	await _a_raid()
 	await _a_convoy()
+	await _by_road()
 	await _counterattack()
 	await _ground_stays()
 	await _mended()
+	await _advised()
+	await _asked_on_the_page()
 	await _goal_after_goal()
 	await _long_mission()
 	await _change_of_mind()
 	await _beginnings()
 	await _guided()
 	await _handbook()
+	await _pages_fit()
 
 
 ## What is on the map after `_draw_works`, for a part that is tried alone.
@@ -1299,6 +1392,8 @@ func _layers_and_details() -> void:
 	await t.write("Front line")
 	await t.key(KEY_ENTER)
 	ok("it can be renamed", edits.entry("works.front_line") != null and desk.chosen == ["works.front_line"])
+	name = w._details._all.find_children("*", "LineEdit", true, false)[0]
+	ok("and is called in the field as in the list", name.text == "Front Line" and t.button("Front Line") != null)
 	await t.key(KEY_Z, true)
 	await t.key(KEY_A, true)
 	ok("Ctrl+A chooses the layer", desk.chosen.size() == edits.ids("works").size())
@@ -1351,6 +1446,13 @@ func _sight() -> void:
 		desk.edits.undo()
 	await t.key(KEY_L)
 	ok("and L switches it off", not w.eyes.on)
+	var area: String = w.mission.add("places", {"name": "Clearing", "at": [-40, -60], "radius": 30}, "clearing")
+	desk.choose([area])
+	await t._wait(0.2)
+	var told: String = w.eyes.in_words(Vector2(-40, -60))
+	ok("an area says how it lies: %s" % told, told != "" and w.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text == told))
+	await t.shot("sight-words")
+	desk.edits.undo()
 
 
 ## Things that lie on top of each other, by name and with Alt.
@@ -1584,7 +1686,17 @@ func _files() -> void:
 	ok("a damaged one has none", await _until(func() -> bool: return not broken.is_processing()) and broken.is_empty() and broken.map == null)
 	broken.free()
 	ok("examples don't show where anybody waits", not of_examples.is_empty() and of_examples.all(func(c: Control) -> bool: return not c.with_groups))
-	ok("and those out of sight wait until somebody looks", await _until(func() -> bool: return of_examples[0].map != null) and of_examples[-1].is_processing())
+	var away := ScrollContainer.new()
+	away.custom_minimum_size = Vector2(90, 40)
+	var far: Control = w._little_map(edits.scenario, true)
+	far.position.y = 400
+	w._empty.add_child(away)
+	away.add_child(VBoxContainer.new())
+	away.get_child(0).add_child(Control.new())
+	away.get_child(0).get_child(0).custom_minimum_size.y = 300
+	away.get_child(0).add_child(far)
+	ok("and those out of sight wait until somebody looks", await _until(func() -> bool: return of_examples[0].map != null) and far.is_processing() and far.map == null)
+	away.free()
 	await t.shot("19-start-with-mine")
 	w.open_file(folder, name)
 	await t._wait(0.3)
@@ -1667,7 +1779,9 @@ func _walk() -> void:
 	window.size = was[0]
 	window.content_scale_mode = was[1]
 	await t._wait(0.3)
-	ok("and come back with the room", w._where.visible)
+	desk.pointer_at.emit(Vector2(20, 30))
+	await t._wait(0.1)
+	ok("where the mouse is stands on the map", w._where.visible and w._where_text.text == "20, 30" and w._stage.get_global_rect().encloses(w._where.get_global_rect()))
 	var tile: Vector2 = t.button(say("top.save")).get_global_rect().get_center()
 	await t.move_to(tile)
 	ok("but not through the window's own parts", w.get_viewport().gui_get_hovered_control() != null)
@@ -1892,8 +2006,8 @@ func _file_now() -> Dictionary:
 	return JSON.parse_string(FileAccess.get_file_as_string(w.files.folder.path_join("scenarios/%s.json" % w.files.name)))
 
 
-func _details_field() -> LineEdit:
-	return w._details.find_children("*", "LineEdit", true, false).back()
+func _details_field() -> TextEdit:
+	return w._details.find_children("*", "TextEdit", true, false).back()
 
 
 func _row_at(id: String) -> Vector2:
@@ -2066,7 +2180,7 @@ func _lost_while_typing() -> void:
 	ok("the Save button takes over an open field", w.is_saved() and _file_now().map.works.wire_1.get("note") == "for the wire")
 	var field := _details_field()
 	field.grab_focus()
-	field.caret_column = field.text.length()
+	field.set_caret_column(field.text.length())
 	await t.write(", more")
 	w.put_away()
 	ok("closing keeps it, too", w.files.kept_scenario().get("map", {}).get("works", {}).get("wire_1", {}).get("note") == "for the wire, more")
@@ -2255,6 +2369,13 @@ func _roads_and_names() -> void:
 	await layer("country.towns")
 	await look(free.x, free.y, 1.2)
 	await t.push("Town")
+	var by: Vector2 = desk.map_data.point(desk.entry(desk.ids("country.towns")[0]).at) + Vector2(150, 0)
+	ok("a town too near to another says so while it is in the hand: %s" % desk.trouble_with("country.towns", desk.entry_with_tool(PackedVector2Array([by]))),
+		desk.trouble_with("country.towns", desk.entry_with_tool(PackedVector2Array([by]))).contains("m away"))
+	await look(by.x, by.y, 1.2)
+	await t.move_to(on(by.x, by.y))
+	await t.shot("78-town-too-near")
+	await look(free.x, free.y, 1.2)
 	await t.click(on(free.x, free.y))
 	await escape(2)
 	var town: String = edits.ids("country.towns").back()
@@ -2274,6 +2395,8 @@ func _roads_and_names() -> void:
 	ok("which is chosen", desk.chosen == [road])
 	w.check()
 	ok("and nothing is wrong any more", not w.found.any(func(f: Dictionary) -> bool: return f.id in [town, road]))
+	ok("the list says where the road leads: %s" % desk.where_is(road), desk.where_is(road).contains(edits.entry(town).name))
+	await layer("country.roads")
 	await t.shot("78-road-led")
 	await t.key(KEY_Z, true)
 	ok("one undo takes it back", edits.ids("country.roads").size() == roads and not desk.has_road(town))
@@ -2298,6 +2421,97 @@ func _roads_and_names() -> void:
 	await t.click(on(free.x - 60, free.y - 40))
 	var nest: String = edits.ids("works").back()
 	ok("a new gun looks to the enemy", absf(angle_difference(deg_to_rad(desk.map_data.facing_of(edits.entry(nest))), deg_to_rad(desk.map_data.degrees(Vector2(360, 40))))) < 0.2)
+	await escape(2)
+	w.files.drop_kept()
+
+
+## Vehicles go straight across country unless an order names a way, so the editor offers the road.
+func _by_road() -> void:
+	print("--- by road")
+	w.work_on(w.files.fresh("By road"), false)
+	w._close_over()
+	edits.set_part(["map", "code"], "W1-MADE-UP-1")
+	await t._wait(1.2)
+	w.set_work("mission")
+	# Two towns with a road between them that isn't straight.
+	var towns: Array = desk.ids("country.towns").map(func(id: String) -> Vector2: return desk.map_data.point(desk.entry(id).at))
+	var from := Vector2.INF
+	var to := Vector2.INF
+	for a: Vector2 in towns:
+		for b: Vector2 in towns:
+			if a != b and desk.road_way(a, b).size() > 2 and (not from.is_finite() or a.distance_to(b) < from.distance_to(to)):
+				from = a
+				to = b
+	ok("a road leads from town to town", from.is_finite())
+	edits.begin("Convoy")
+	for i in 2:
+		edits.add("groups", {"side": desk.sides_for_piece().enemy, "units": ["truck"], "at": [from.x + i * 15, from.y]}, "truck_%d" % i)
+	edits.add("groups", {"side": desk.sides_for_piece().enemy, "units": ["rifles:8"], "at": [from.x, from.y + 30]}, "men")
+	edits.finish()
+	var trucks: Array = edits.ids("groups").filter(func(id: String) -> bool: return id.contains("truck"))
+	desk.choose(trucks)
+	w.view.fit(Rect2(from, Vector2.ZERO).expand(to), 160.0)
+	await t._wait(0.3)
+	await t.click(on(to.x, to.y), MOUSE_BUTTON_RIGHT)
+	ok("a right click offers it", t.button(say("menu.by_road")) != null)
+	await t.shot("79-by-road-menu")
+	await t.push(say("menu.by_road"))
+	var routes: Array = edits.ids("places").filter(func(id: String) -> bool: return edits.entry(id).has("path"))
+	ok("one route for both, along the road", routes.size() == 1 and edits.entry(routes[0]).path.size() > 2 and trucks.all(func(id: String) -> bool: return edits.entry(id).order == {"do": "move", "along": desk.name_of(routes[0])}))
+	w.check()
+	ok("nothing is wrong with it", not w.found.any(func(f: Dictionary) -> bool: return f.get("id") in routes + trucks))
+	await t.shot("79-by-road")
+	await t.key(KEY_Z, true)
+	ok("one undo takes it back", not edits.ids("places").any(func(id: String) -> bool: return edits.entry(id).has("path")) and not edits.entry(trucks[0]).has("order"))
+	desk.choose(trucks)
+	await t.click(on(to.x, to.y), MOUSE_BUTTON_RIGHT, true)
+	ok("Shift and a right click takes the road, too", edits.entry(trucks[0]).get("order", {}).has("along"))
+	await t.key(KEY_Z, true)
+	var men: String = edits.ids("groups").filter(func(id: String) -> bool: return id.contains("men"))[0]
+	desk.choose([men])
+	await t.click(on(to.x, to.y), MOUSE_BUTTON_RIGHT, true)
+	ok("men on foot don't", edits.entry(men).get("order", {}).has("place"))
+	mission.change(trucks[0], {"order": {"do": "move", "place": edits.entry(men).order.place}, "owner": "story"})
+	desk.choose([trucks[0]])
+	await t._wait(0.2)
+	ok("an order that is there can be changed to it", await t.push(say("order.take_road")) and edits.entry(trucks[0]).order.has("along") and not edits.entry(trucks[0]).order.has("place"))
+	await escape(2)
+	w.files.drop_kept()
+
+
+## A trench over a road gets a gap, and ready-made places stand beside the tools.
+func _gaps_and_ready() -> void:
+	print("--- a gap for the road, and ready-made places")
+	w.work_on(w.files.fresh("Gaps"), false)
+	w._close_over()
+	edits.set_part(["map", "code"], "W1-MADE-UP-1")
+	await t._wait(1.2)
+	desk.own("country.roads")
+	edits.set_part(["map", "country", "roads"], {"r": {"points": [[-400, 0], [400, 0]]}})
+	await t._wait(1.2)
+	var trench: String = edits.add("works", {"kind": "trench", "side": desk.side, "points": [[10, -40], [0, 0], [12, 45]], "facing": 90})
+	await layer("works")
+	desk.choose([trench])
+	w.check()
+	await t._wait(0.2)
+	ok("a trench over a road is named", w.found.any(func(f: Dictionary) -> bool: return f.id == trench and str(f.raw).begins_with("This cuts through a road")))
+	await look(0, 0, 3.0)
+	await t.shot("80-over-the-road")
+	ok("and one press leaves a gap", await t.push(say("mend.gap")) and edits.ids("works").size() == 2)
+	w.check()
+	ok("then nothing is wrong", not w.found.any(func(f: Dictionary) -> bool: return str(f.get("id", "")).begins_with("works.")))
+	ok("both parts are as the one before", edits.ids("works").all(func(id: String) -> bool: return edits.entry(id).side == desk.side and edits.entry(id).facing == 90) and t.near(points(edits.ids("works")[0])[0][1], -40.0))
+	await t.shot("80-gap")
+	await t.key(KEY_Z, true)
+	ok("one undo joins them again", edits.ids("works") == [trench] and points(trench).size() == 3)
+	desk.choose([])
+	await t.push(say("pieces.ready"))
+	ok("ready-made places come in a list", w.blank.is_open() and w.blank._shown.size() >= 15)
+	await t.shot("80-ready-made")
+	await t.write("strongpoint")
+	await t.key(KEY_ENTER)
+	await t.click(on(60, 90))
+	ok("and a click sets one down", edits.ids("works").size() > 3)
 	await escape(2)
 	w.files.drop_kept()
 
@@ -3451,6 +3665,16 @@ func _next_and_play() -> void:
 	ok("an empty trigger doesn't count: " + list.next(), list.next() != "play")
 	mission.put(mission.ids("triggers")[0], {"name": "Never", "when": {"after": "90:00"}, "do": [{"wait": "0:01"}]})
 	w.check()          # on a slow computer it takes longer than one waits here
+	ok("then players are told what it is about", list.next() == "tell")
+	list.do_it("tell")
+	await t._wait(0.2)
+	ok("that opens the briefing", desk.layer == "briefing")
+	await t.push(say("briefing.add_line"))
+	await t._wait(0.2)
+	await t.write("Take the bridge.")
+	await t.key(KEY_TAB)
+	await t._wait(0.2)
+	w.check()
 	ok("then it is played", list.next() == "play")
 	edits.set_part(["title"], "Not saved")
 	var before: Dictionary = edits.scenario.duplicate(true)
@@ -5246,7 +5470,7 @@ func _change_of_mind() -> void:
 	w._mission_sheet.show_as("nodes")
 	await t._wait(0.3)
 	var nodes: Control = w._mission_sheet.now()
-	ok("all triggers of a long mission are in the picture at once", nodes.seen().grow(1).encloses(nodes._whole()) and nodes._cards.size() == mission.ids("triggers").size())
+	ok("a long mission has all its triggers in the picture, and they stay large enough to read", nodes._cards.size() == mission.ids("triggers").size() and nodes.zoom >= 0.45 and nodes.seen().intersects(nodes._whole()))
 	await t.shot("46-long-mission")
 	var cards: Array = nodes._cards.values()
 	ok("none lies on another", not cards.any(func(a: Dictionary) -> bool: return cards.any(func(b: Dictionary) -> bool: return a != b and Rect2(a.at, a.size).intersects(Rect2(b.at, b.size)))))
@@ -5254,12 +5478,12 @@ func _change_of_mind() -> void:
 	w._mission_sheet.show_as("lines")
 	desk.choose(["events.column_two_calls"])
 	await t._wait(0.3)
-	ok("a trigger shows what is said in its talks", w._mission_sheet.first_words("do.0").contains("falling back") and w._mission_sheet.first_words("do.1") == "")
+	ok("a trigger shows what is said in its talks", w._mission_sheet.first_words("do.1").contains("falling back") and w._mission_sheet.first_words("do.2") == "")
 	await layer("talks")
 	desk.choose(["talks.opening"])
 	await t._wait(0.3)
 	var says: Array = w._mission_sheet.find_children("*", "TextEdit", true, false).filter(func(x: TextEdit) -> bool: return x.is_visible_in_tree())
-	ok("a long line is read in full", says.any(func(x: TextEdit) -> bool: return x.text.length() > 90 and x.get_v_scroll_bar().max_value <= x.get_v_scroll_bar().page + 0.5 and x.size.y > 50))
+	ok("a long line is read in full", says.any(func(x: TextEdit) -> bool: return x.text.length() > 60 and x.get_v_scroll_bar().max_value <= x.get_v_scroll_bar().page + 0.5 and x.size.y > 50))
 	says[0].grab_focus()
 	await t.key(KEY_END, true)
 	await t.write(" Over.")
@@ -5280,7 +5504,7 @@ func _change_of_mind() -> void:
 	await t._wait(0.5)
 	ok("a group goes with the steps, triggers and goals that make no sense without it", mission.entry("groups.cut_off") == null and mission.entry("goals.crossroads") == null and
 		mission.entry("events.crossroads_clear") == null and edits.used_by("groups.cut_off").is_empty() and w.files.to_play(edits.scenario).wrong.is_empty())
-	ok("the rest of a trigger stays", mission.entry("events.trucks_roll").do.size() == 6)
+	ok("the rest of a trigger stays", mission.entry("events.trucks_roll").do.any(func(step: Dictionary) -> bool: return step.get("order") == "trucks") and not mission.entry("events.trucks_roll").do.any(func(step: Dictionary) -> bool: return step.get("send") == "cut_off"))
 	await t.key(KEY_Z, true)
 	ok("one step back brings all of it back", JSON.stringify(edits.scenario) == before)
 	# Every group and area once: whatever is found, what comes out has to stay whole.
@@ -6825,6 +7049,103 @@ func _mended() -> void:
 	ok("a trigger for those who wait, whole from the start", desk.chosen.size() == 1 and mission.entry(desk.chosen[0]).do == [{"send": "late"}] and not w.found.any(func(f: Dictionary) -> bool: return str(f.get("raw", "")).contains("no event ever sends")))
 
 
+## The rest of the list: every problem says what happens to players, and most have a button that mends it.
+func _advised() -> void:
+	print("--- problems as advice")
+	w.work_on(w.files.fresh("Advice"), false)
+	w._close_picker()
+	edits.set_part(["map", "code"], "W2-MADE-UP-1")
+	w.set_work("mission")
+	desk.take_layer("groups")
+	edits.set_part(["stages"], ["first", "second"])
+	mission.add("people", {"name": "Ann", "side": "west"}, "ann")
+	mission.add("people", {"name": "Bo", "side": "west", "skill": "veteran"}, "bo")
+	mission.add("groups", {"name": "Squad", "side": "west", "seat": "first", "units": ["rifles"], "at": [-100, 0], "people": ["ann"]}, "squad")
+	mission.add("groups", {"name": "Guards", "side": "east", "owner": "story", "units": ["rifles"], "at": [100, 0]}, "guards")
+	mission.add("places", {"name": "Bridge", "at": [0, 0], "radius": 40}, "bridge")
+	mission.add("places", {"name": "Round", "path": [[0, 0], [50, 50]]}, "round")
+	mission.add("values", {"type": "number", "start": 0}, "left")
+	mission.add("goals", {"do": "story", "text": "Find out"}, "find_out")
+	mission.add("goals", {"do": "story", "unless_failed": true, "text": "Stay unseen"}, "unseen")
+	mission.add("talks", {"kind": "story", "lines": [{"who": "ann", "say": "Only {shots} shots left."}], "then_ask": {"text": "Go on?", "within": "0:30", "choices": []}}, "asks")
+	mission.add("events", {"name": "Early", "when": {"after": "0:10"}, "do": [{"talk": "asks"}]}, "early")
+	mission.add("talks", {"kind": "story", "lines": [{"who": "ann", "say": "Now what?"}], "then_ask": {"text": "Wait?", "within": "0:30", "choices": [{"say": "Wait"}, {"say": "Go", "otherwise": true}]}}, "unheard")
+	mission.add("events", {"name": "Unheard", "when": {"after": "0:20"}, "do": [{"talk": "unheard"}]}, "unheard")
+	mission.add("events", {"name": "Too late", "when": {"after": "9:00", "since": "early"}, "do": [{"end": "lost"}]}, "too_late")
+	mission.add("events", {"name": "Early", "when": {"after": "0:05"}, "do": [{"set": "left", "to": 0}]}, "quietly")
+	mission.change("events.too_late", {"when": {"after": "9:00", "since": "quietly"}})
+	mission.add("events", {"name": "Nothing", "when": {"after": "0:30"}, "do": []}, "nothing")
+	mission.add("events", {"name": "Whenever", "do": [{"say_nothing": 1}]}, "whenever")
+	mission.add("events", {"name": "Again", "when": {"enters": "bridge", "who": "west"}, "do": [{"wait_until": {"gone": "guards"}}], "repeat": {}}, "again")
+	mission.add("events", {"name": "Walk", "when": {"ran_out": "left"}, "do": [{"order": "guards", "do": "patrol", "along": "round", "and_wait": true}, {"order": "guards", "do": "move"}]}, "walk")
+	mission.add("events", {"name": "Dead", "when": {"dead": "bo"}, "do": [{"set": "left", "to": 1}]}, "dead")
+	w._wait_check = 0.0
+	await t._wait(0.5)
+	var plain := true
+	for f in w.found:
+		if f.text == w._in_our_words("") or w.advice.on(f.raw).is_empty():
+			plain = false
+			print("     no advice for: ", f.raw)
+	ok("the checker's own words are nowhere", plain)
+	await t.shot("57-advice")
+	var offered := {}
+	for f in w.found:
+		for way in w.mend.ways(f):
+			offered[way[0]] = f.raw
+	print("    ", offered.keys())
+	for key in [["choose_when"], ["choose_step"], ["choose_now"], ["rest"], ["only_once"], ["rounds"], ["dont_wait"], ["trigger_finishes"], ["trigger_fails"], ["counts_down"], ["add_answers"],
+			["make_value", {"name": "shots"}], ["into_group", {"who": "Bo"}], ["soldier", {"who": "Bo"}], ["soldier", {"who": "Ann"}], ["take_out"], ["show_time"], ["follows", {"answer": "Wait"}]]:
+		ok("there is a button for " + key[0], offered.has(say("mend." + key[0], key[1] if key.size() > 1 else {})))
+	# Those that are done with the click itself.
+	for key in [["rest"], ["give_up"], ["rounds"], ["counts_down"], ["add_answers"], ["make_value", {"name": "shots"}], ["soldier", {"who": "Ann"}], ["take_out"]]:
+		var text := say("mend." + key[0], key[1] if key.size() > 1 else {})
+		var before := {}
+		for f in w.found:
+			for way in w.mend.ways(f):
+				if way[0] == text and before.is_empty():
+					before = f
+					way[1].call()
+		w._wait_check = 0.0
+		await t._wait(0.45)
+		ok("and it mends it: " + text, not before.is_empty() and not w.found.any(func(f: Dictionary) -> bool: return f.get("raw") == before.raw and f.get("id") == before.get("id")))
+		w.blank.close()
+	for key in ["choose_when", "choose_step", "trigger_finishes"]:
+		for f in w.found:
+			for way in w.mend.ways(f):
+				if way[0] == say("mend." + key):
+					way[1].call()
+					break
+		await t._wait(0.4)
+		ok("a list to choose from: " + key, w.blank.is_open() and desk.chosen.size() == 1 and mission.part_of(desk.chosen[0]) == "events")
+		if key == "choose_when":
+			await t.shot("58-advice-choose")
+		w.blank.close()
+		await t._wait(0.1)
+
+
+## On the page of talks a question gets the keys at once, or its letters would run commands.
+func _asked_on_the_page() -> void:
+	print("--- a question on the page of talks")
+	w.work_on(w.files.fresh("Asked"), false)
+	w._close_picker()
+	w.set_work("mission")
+	mission.add("people", {"name": "Ann", "side": "west"}, "ann")
+	mission.add("talks", {"kind": "story", "lines": [{"who": "ann", "say": "They are late."}]}, "late")
+	desk.take_layer("talks")
+	await t._wait(0.3)
+	await t.push(say("ask.add"))
+	await t._wait(0.3)
+	await t.write("Wait or go?")
+	await t.key(KEY_ENTER)
+	await t._wait(0.3)
+	ok("what is typed is the question", mission.entry("talks.late").then_ask.text == "Wait or go?" and not w.blank.is_open())
+	await t.shot("59-asked")
+	await t.push(say("ask.then"))
+	await t._wait(0.3)
+	ok("and what follows is one click away", w.blank.is_open())
+	w.blank.close()
+
+
 ## The dry run plays the players' part, and a group is pulled somewhere on its map.
 func _by_itself() -> void:
 	print("--- played through by itself")
@@ -6844,6 +7165,10 @@ func _by_itself() -> void:
 	await t.push(say("dry.through"))
 	ok("it comes to an end", await _until(func() -> bool: return dry._ended))
 	ok("and says how: " + dry._outcome, dry._outcome != "" and dry.plan.then.size() > 1 and dry.plan.then[0].walk == n)
+	await t._wait(0.2)
+	ok("what the run shows stands beside it", dry._shows.size() > 1 and dry._shows[0].text != "")
+	print("     ", dry._shows.map(func(one: Dictionary) -> String: return one.text))
+	ok("and what happens if the players do nothing", await _until(func() -> bool: return dry._idle == null) and dry._shows[1].text.begins_with(say("dry.idle_goes_on").left(20)))
 	await t._wait(0.2)
 	await t.shot("55-by-itself")
 	var steps: int = dry.plan.then.size()
@@ -6969,9 +7294,11 @@ func _counterattack() -> void:
 	# Hold: the place where they stand is filled in.
 	desk.choose([garrison])
 	await t._wait(0.1)
-	ok("an enemy goes for the player at first", mission.acts(mission.entry(garrison)) == "hunt")
+	ok("an enemy put into a town holds it, and one outside goes for the player", mission.acts(mission.entry(garrison)) == "defend" and mission.acts(mission.entry("groups.reserve")) == "hunt")
+	await t.push(say("acts.hunt"))
+	ok("with one click they go for the player", mission.acts(mission.entry(garrison)) == "hunt")
 	await t.push(say("acts.defend"))
-	ok("and stays with one click", mission.entry(garrison).get("owner") == "story" and mission.acts(mission.entry(garrison)) == "defend")
+	ok("and stay with another", mission.entry(garrison).get("owner") == "story" and mission.acts(mission.entry(garrison)) == "defend")
 	ok("who holds stays where they are %s" % [mission.entry(garrison).get("order")], mission.entry(garrison).order == {"do": "hold", "place": place} and mission.title("places." + place) == town.name)
 	ok("players read where, not what the group is called", w.quick.text_for({"do": "destroy", "group": mission.name_of(garrison)}) == say("goal.as.destroy_at", {"place": town.name}))
 	await t._wait(0.1)

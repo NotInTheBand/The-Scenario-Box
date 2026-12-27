@@ -55,10 +55,13 @@ func open(chosen := "") -> void:
 	all.add_child(look.gap(4))
 	all.add_child(look.heading(say("with")))
 	var rows: VBoxContainer = look.column(4)
-	all.add_child(rows)
+	var scroll: ScrollContainer = parts.scroll(rows)
+	all.add_child(scroll)
 	var group := ButtonGroup.new()
 	for one in choices():
 		rows.add_child(_row(one, group, field))
+	# All of them, as far as the window is high enough.
+	scroll.custom_minimum_size.y = minf(rows.get_combined_minimum_size().y, window._root.size.y - 300.0)
 	all.add_child(look.gap(4))
 	var take := func() -> void:
 		var title: String = look.plain(field.text, 60)

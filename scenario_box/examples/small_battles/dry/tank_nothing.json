@@ -1,0 +1,9 @@
+{
+  "scenario": "borrowed_tank",
+  "seed": 1,
+  "minutes": 20,
+  "travel": "0:50",
+  "note": "The player does nothing",
+  "then": [],
+  "expect": { "ending": "lost", "ran": ["noon"] }
+}

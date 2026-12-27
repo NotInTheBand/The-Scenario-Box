@@ -154,7 +154,7 @@
     "bank": { "type": "switch", "start": false },
     "leaving": { "type": "switch", "start": false },
     "from_south": { "type": "switch", "start": false },
-    "village_left": { "type": "number", "start": 0 },
+    "village_left": { "type": "number", "start": 195 },
     "road_left": { "type": "number", "start": 300 },
     "lind_here": { "type": "switch", "start": false }
   },
@@ -298,6 +298,18 @@
       ]
     },
     "engineers_stand": { "kind": "battle", "lines": [{ "who": "sima", "say": "@sallow_bridge.engineers_stand.1", "by": "radio" }] },
+    "sima_waits_last": { "kind": "battle", "lines": [{ "who": "voss", "say": "@sallow_bridge.sima_waits_last.1", "by": "radio" }] },
+    "engineers_stand_long": { "kind": "battle", "lines": [{ "who": "voss", "say": "@sallow_bridge.engineers_stand_long.1", "by": "radio" }] },
+    "one_more_minute": { "kind": "battle", "lines": [{ "who": "voss", "say": "@sallow_bridge.one_more_minute.1", "by": "radio" }] },
+    "no_waiting": {
+      "kind": "battle",
+      "lines": [
+        { "who": "voss", "say": "@sallow_bridge.no_waiting.1", "by": "radio" },
+        { "who": "voss", "say": "@sallow_bridge.no_waiting.2", "by": "radio" }
+      ]
+    },
+    "no_waiting_soon": { "kind": "battle", "lines": [{ "who": "voss", "say": "@sallow_bridge.no_waiting_soon.1", "by": "radio" }] },
+    "road_waits": { "kind": "battle", "lines": [{ "who": "reyk", "say": "@sallow_bridge.road_waits.1", "by": "radio" }] },
     "still_there": { "kind": "battle", "lines": [{ "who": "voss", "say": "@sallow_bridge.still_there.1", "by": "radio" }] },
     "lind_down": { "kind": "story", "lines": [{ "who": "reyk", "say": "@sallow_bridge.lind_down.1", "by": "radio" }] },
     "sima_down": { "kind": "story", "lines": [{ "who": "reyk", "say": "@sallow_bridge.sima_down.1", "by": "radio" }] },
@@ -457,8 +469,31 @@
           ] }
         ]
       },
-      "do": [{ "fail": "fetch_sima" }, { "fail": "bring_sima" }, { "talk": "lost_them" }, { "set": "bank", "to": true }],
-      "note": "Nobody went, or they never came back"
+      "do": [
+        {
+          "if": { "all": [{ "done": "fetch_sima" }, { "alive": "sappers" }] },
+          "then": [{ "talk": "no_waiting" }],
+          "else": [{ "fail": "fetch_sima" }, { "fail": "bring_sima" }, { "talk": "lost_them" }]
+        },
+        { "set": "bank", "to": true }
+      ],
+      "note": "Nobody went, or they stand about over there. In the second case they can still come back"
+    },
+    "no_waiting_soon": {
+      "when": {
+        "all": [
+          { "started": "bring_sima" },
+          { "not": { "done": "bring_sima" } },
+          { "alive": "sappers" },
+          { "not": { "value": "bank" } },
+          { "after": "6:40", "since": "they_fetch_them" }
+        ]
+      },
+      "do": [{ "talk": "no_waiting_soon" }]
+    },
+    "road_waits": {
+      "when": { "all": [{ "started": "go_home" }, { "value": "road_left", "at_most": 150 }] },
+      "do": [{ "talk": "road_waits" }]
     },
     "hold_the_bank": {
       "when": { "value": "bank" },
@@ -536,6 +571,7 @@
       "stays_true": "0:03",
       "do": [
         { "finish": "go_home" },
+        { "fail": "bring_sima" },
         {
           "if": { "value": "bridge_blown" },
           "then": [{ "end": "bridge_down" }],
@@ -553,6 +589,20 @@
       "note": "The two hints and the reminders below are only for somebody who doesn't know what to do"
     },
     "sima_waits": { "when": { "all": [{ "started": "fetch_sima" }, { "not": { "done": "fetch_sima" } }, { "alive": "sappers" }] }, "stays_true": "1:30", "do": [{ "talk": "sima_waits" }] },
+    "sima_waits_last": {
+      "when": { "all": [{ "started": "fetch_sima" }, { "not": { "done": "fetch_sima" } }, { "alive": "sappers" }] },
+      "stays_true": "4:15",
+      "do": [{ "talk": "sima_waits_last" }]
+    },
+    "engineers_stand_long": {
+      "when": { "all": [{ "started": "bring_sima" }, { "not": { "done": "bring_sima" } }, { "alive": "sappers" }] },
+      "stays_true": "3:00",
+      "do": [{ "talk": "engineers_stand_long" }]
+    },
+    "one_more_minute": {
+      "when": { "all": [{ "started": "hold_bank" }, { "value": "village_left", "at_most": 65 }, { "not": { "value": "leaving" } }] },
+      "do": [{ "talk": "one_more_minute" }]
+    },
     "sima_waits_long": { "when": { "all": [{ "started": "fetch_sima" }, { "not": { "done": "fetch_sima" } }, { "alive": "sappers" }] }, "stays_true": "3:00", "do": [{ "talk": "sima_waits_long" }] },
     "engineers_stand": { "when": { "all": [{ "started": "bring_sima" }, { "not": { "done": "bring_sima" } }, { "alive": "sappers" }] }, "stays_true": "1:30", "do": [{ "talk": "engineers_stand" }] },
     "still_there": { "when": { "all": [{ "after": "1:45", "since": "time_to_go" }, { "enters": "west_bank", "who": "lantern" }] }, "do": [{ "talk": "still_there" }] },

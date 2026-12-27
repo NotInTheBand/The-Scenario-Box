@@ -26,6 +26,7 @@ var _sets := {}             # switch or counter -> the events that change it
 var _topples := {}          # place -> the events that bring its buildings down
 var _wins := []
 var _hurts := {}            # events that lose a goal or the battle
+var _closes := {}           # events that fail a goal: no harm in the one that wins, because what was left over has to be closed there
 
 
 ## Before the run begins: questions that the plan leaves open get the first answer.
@@ -50,6 +51,9 @@ func setup(run: RefCounted) -> void:
 			side = n
 	for n in s.get("events", {}):
 		_look_through(n, s.events[n].get("do", []))
+	for n in _closes:
+		if not n in _wins:
+			_hurts[n] = true
 
 
 ## Goes along with the run: call it after each step. What has to happen goes into the run and into its plan.
@@ -102,8 +106,8 @@ func _look_through(event: String, steps: Variant) -> void:
 				_note(_sets, steps[word], event)
 		if steps.get("collapse") is String:
 			_note(_topples, steps.collapse, event)
-		if steps.get("fail") is String:
-			_hurts[event] = true
+		if steps.get("fail") is String and _run.s.get("goals", {}).get(steps.fail, {}).get("side", side) == side:   # the others' may fail
+			_closes[event] = true
 		if steps.has("end"):
 			var how: Variant = steps.end
 			var ending: Variant = _run.s.get("endings", {}).get(how)
@@ -169,8 +173,10 @@ func _for_event(n: String, deep: int) -> Dictionary:
 	var why: Dictionary = _run.engine.why_not(n)
 	if why.is_empty() or why.runs > 0 or not why.listens:
 		return {}
+	# Whoever already stands in one of the places that this trigger asks for stays there, and doesn't leave for the next one.
+	var there: Array = why.conditions.filter(func(one: Dictionary) -> bool: return one.met and one.condition.has("enters")).map(func(one: Dictionary) -> Variant: return one.condition.get("who"))
 	for one in why.conditions:
-		if not one.met and not one["not"]:
+		if not one.met and not one["not"] and not (one.condition.has("enters") and one.condition.get("who") in there):
 			var out := _make_true(one.condition, n, deep)
 			if not out.is_empty():
 				return out

@@ -155,7 +155,7 @@ func _write(said: Dictionary) -> bool:
 
 func _done(path: String, text: String) -> void:
 	var all := _sheet(_say("done"))
-	all.add_child(window.look.paragraph(path.get_file(), 2, 17, window.look.GOLD, 600))
+	all.add_child(window.look.paragraph(path.get_file(), 2, 17, window.look.INK, 600))
 	all.add_child(window.look.paragraph(_say("done_text"), 6, 15, window.look.SOFT))
 	all.add_child(window.look.gap(4))
 	var row: HBoxContainer = window.look.row(8)

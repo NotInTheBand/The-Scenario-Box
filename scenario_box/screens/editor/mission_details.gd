@@ -134,7 +134,7 @@ static func short_name(text: String) -> String:
 
 func _note(e: Dictionary) -> void:
 	_all.add_child(look.gap(2))
-	_all.add_child(parts.speech(str(e.get("note", "")), func(text: String) -> void: _change({"note": text if text != "" else null}), Callable(), say("one.note"), 200))
+	_all.add_child(parts.note(str(e.get("note", "")), func(text: String) -> void: _change({"note": text if text != "" else null}), say("one.note"), 200))
 
 
 func _pair(text: String, what: Control) -> void:
@@ -177,7 +177,7 @@ func _choose(text: String, shown: String, usual: bool, all: Array, done: Callabl
 
 
 func _yes_no(text: String, on: bool, done: Callable, yes := "yes", no := "no") -> void:
-	_tall(text, parts.choice([[false, say(no)], [true, say(yes)]], on, done, true))
+	_tall(text, parts.choice([[false, say(no)], [true, say(yes)]], on, done))
 
 
 # What the host may change from above while the mission runs.
@@ -189,7 +189,7 @@ func _gods_eye(s: Dictionary) -> void:
 	var some: bool = now is Array
 	_tall(say("mission.gods_eye"), parts.choice([["yes", say("mission.gods_eye.yes")], ["some", say("mission.gods_eye.some")], ["no", say("mission.gods_eye.no")]], "some" if some else now, func(to: String) -> void:
 		if (to == "some") != some or not some and to != now:
-			desk.edits.set_part(["gods_eye"], null if to == "yes" else to if to == "no" else parts_.keys()), true))
+			desk.edits.set_part(["gods_eye"], null if to == "yes" else to if to == "no" else parts_.keys())))
 	for one in parts_ if some else {}:
 		var check: Button = parts.check(parts_[one].menu, one in now, func(on: bool) -> void:
 			var next: Array = parts_.keys().filter(func(p): return p in now and p != one or on and p == one)
@@ -218,12 +218,12 @@ func _mission() -> void:
 		if desk.layer == "groups":
 			_lists()
 		return _keys()
-	_all.add_child(parts.field(mission.read(s.get("about", "")), func(text: String) -> void: desk.edits.set_part(["about"], text if text != "" else null), say("mission.about"), 300))
+	_all.add_child(parts.note(mission.read(s.get("about", "")), func(text: String) -> void: desk.edits.set_part(["about"], text if text != "" else null), say("mission.about"), 300))
 	var minutes: float = s.minutes if s.get("minutes") is float or s.get("minutes") is int else 20.0
 	_all.add_child(parts.pair(say("mission.minutes"), parts.number(minutes, 1, 600, 1, func(now: float) -> void: desk.edits.set_part(["minutes"], int(now)))))
 	var by_events: bool = s.get("ends_by") is String and s.ends_by == "events"
-	_tall(say("mission.ends_by"), parts.choice([[false, say("mission.by_goals")], [true, say("mission.by_events")]], by_events, func(on: bool) -> void: desk.edits.set_part(["ends_by"], "events" if on else null), true))
-	_tall(say("mission.wiped_out"), parts.choice([[false, say("mission.wiped_lost")], [true, say("mission.wiped_goes_on")]], parts.same(s.get("wiped_out"), "goes_on"), func(on: bool) -> void: desk.edits.set_part(["wiped_out"], "goes_on" if on else null), true))
+	_tall(say("mission.ends_by"), parts.choice([[false, say("mission.by_goals")], [true, say("mission.by_events")]], by_events, func(on: bool) -> void: desk.edits.set_part(["ends_by"], "events" if on else null)))
+	_tall(say("mission.wiped_out"), parts.choice([[false, say("mission.wiped_lost")], [true, say("mission.wiped_goes_on")]], parts.same(s.get("wiped_out"), "goes_on"), func(on: bool) -> void: desk.edits.set_part(["wiped_out"], "goes_on" if on else null)))
 	for n in mission.all_of("sides"):
 		var side: Variant = mission.all_of("sides")[n]
 		var led: Variant = side.get("led_by") if side is Dictionary else null
@@ -240,7 +240,7 @@ func _mission() -> void:
 		_tall(say("mission.led_by"), parts.choice([["players", say("led.player")], ["story", say("led.story")], ["ai", say("led.ai")]], led, func(now: String) -> void:
 			var told: String = mission.lead_side(str(n), now)
 			if told != "":
-				window.toast(told, 8.0), true))
+				window.toast(told, 8.0)))
 	_gods_eye(s)
 	_all.add_child(look.gap(4))
 	if desk.layer == "groups":
@@ -296,9 +296,9 @@ func _several() -> void:
 		var sides := {}
 		for id in desk.chosen:
 			sides[mission.side_of(id)] = true
-		_tall(say("one.side"), parts.choice(window.side_choices(), sides.keys()[0] if sides.size() == 1 else null, func(now: String) -> void: _to_side(desk.chosen, now), true))
+		_tall(say("one.side"), parts.choice(window.side_choices(), sides.keys()[0] if sides.size() == 1 else null, func(now: String) -> void: _to_side(desk.chosen, now)))
 		_led_together()
-		_tall(say("group.start"), parts.choice([[false, say("group.there")], [true, say("group.waits")]], _in_common(func(e: Dictionary) -> Variant: return mission._yes(e.get("waits"))), func(on: bool) -> void: _change_all(func(_e: Dictionary) -> Dictionary: return {"waits": true if on else null}), true))
+		_tall(say("group.start"), parts.choice([[false, say("group.there")], [true, say("group.waits")]], _in_common(func(e: Dictionary) -> Variant: return mission._yes(e.get("waits"))), func(on: bool) -> void: _change_all(func(_e: Dictionary) -> Dictionary: return {"waits": true if on else null})))
 		_men_together()
 		_order_together()
 		var all_groups: Array = desk.chosen.map(func(id: String) -> String: return mission.name_of(id))
@@ -321,7 +321,7 @@ func _triggers_together() -> void:
 	_all.add_child(parts.pair(say("trigger.folder"), field))
 	if not desk.chosen.all(func(id: String) -> bool: return mission.part_of(id) == "events"):
 		return
-	_tall(say("trigger.listens"), parts.choice([[false, say("trigger.from_start")], [true, say("trigger.off")]], _in_common(func(e: Dictionary) -> Variant: return mission._yes(e.get("off"))), func(on: bool) -> void: _change_all(func(_e: Dictionary) -> Dictionary: return {"off": true if on else null}), true))
+	_tall(say("trigger.listens"), parts.choice([[false, say("trigger.from_start")], [true, say("trigger.off")]], _in_common(func(e: Dictionary) -> Variant: return mission._yes(e.get("off"))), func(on: bool) -> void: _change_all(func(_e: Dictionary) -> Dictionary: return {"off": true if on else null})))
 	if not mission.stages().is_empty():
 		var now: Variant = _in_common(func(e: Dictionary) -> Variant: return str(e.get("stage", "")))
 		_tall(say("trigger.stage"), parts.chooser(([[null, say("many.differ")]] if now == null else []) + [["", say("trigger.any_stage")]] + mission.stages().map(func(n: String) -> Array: return [n, mission.readable(n)]), now, func(to: Variant) -> void:
@@ -458,6 +458,7 @@ func _group(e: Dictionary) -> void:
 		var kind := str(units[i]).get_slice(":", 0)
 		var pick: OptionButton = parts.chooser(mission.all_units().keys().map(func(k: String) -> Array: return [k, mission.unit_name(k)]), kind, func(now: String) -> void: _set_unit(i, now))
 		pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		pick.fit_to_longest_item = false          # or the panel grows, and the map jumps to the side
 		row.add_child(pick)
 		if not vehicle:
 			var men: LineEdit = parts.number(mission.men_in(units[i]), 1, 40, 1, func(now: float) -> void: _set_unit(i, "%s:%d" % [kind, int(now)]))
@@ -472,7 +473,7 @@ func _group(e: Dictionary) -> void:
 		made.add_child(row)
 	made.add_child(parts.button(say("group.add_unit"), func() -> void: _change({"units": units + [units[-1] if not units.is_empty() and mission.is_vehicle(units[-1]) else "rifles"]}), "plus"))
 	_tall(say("group.units"), made)
-	_tall(say("one.side"), parts.choice(window.side_choices(), e.get("side"), func(now: String) -> void: _to_side([_id], now), true))
+	_tall(say("one.side"), parts.choice(window.side_choices(), e.get("side"), func(now: String) -> void: _to_side([_id], now)))
 	var seats: Array = mission.all_of("seats").keys().filter(func(n: Variant) -> bool: return parts.same(mission.all_of("seats")[n].get("side") if mission.all_of("seats")[n] is Dictionary else null, e.get("side")))
 	var acts: Array = ["defend", "hunt", "wait", "orders", "frozen"]
 	if not seats.is_empty():
@@ -503,7 +504,7 @@ func _group(e: Dictionary) -> void:
 					window.quick.go_once(_id))
 			round_.tooltip_text = say("group.round_tip")
 			_all.add_child(round_)
-	_tall(say("group.start"), parts.choice([[false, say("group.there")], [true, say("group.waits")]], mission._yes(e.get("waits")), func(on: bool) -> void: _change({"waits": true if on else null}), true))
+	_tall(say("group.start"), parts.choice([[false, say("group.there")], [true, say("group.waits")]], mission._yes(e.get("waits")), func(on: bool) -> void: _change({"waits": true if on else null})))
 	if mission._yes(e.get("waits")):
 		_comes_when()
 	var people: Array = e.people if e.get("people") is Array else []
@@ -661,6 +662,16 @@ func _order_fields(order: Dictionary, done: Callable, base := "") -> void:
 				(func() -> void:
 					if is_instance_valid(chip) and chip.is_inside_tree():
 						chip.pressed.emit()).call_deferred()
+	# Vehicles go straight across country unless an order names a way.
+	var who := "groups.%s" % order.order if order.get("order") is String else _id
+	if order.get("place") is String and str(order.get("do")) in ["move", "withdraw"] and mission.part_of(who) == "groups" and window.quick.drives(who):
+		var to: PackedVector2Array = desk.points_of("places." + order.place)
+		if not to.is_empty() and desk.map_data.is_point(mission.entry(who).get("at")) and not desk.road_way(desk.map_data.point(mission.entry(who).at), to[-1]).is_empty():
+			_all.add_child(parts.button(say("order.take_road"), func() -> void:
+				mission._as_one(say("do.order"), func() -> void:
+					var made: Dictionary = window.quick.along_road(who, order)
+					if not made.is_empty():
+						done.call(made)), "", say("order.take_road_tip")))
 
 
 func _place(e: Dictionary) -> void:
@@ -678,6 +689,8 @@ func _place(e: Dictionary) -> void:
 		both.add_child(window._details._slider(r, 5, 200, 5, func(now: float) -> void: _change({"radius": now})))
 		both.add_child(parts.number(r, 1, 1000, 1, func(now: float) -> void: _change({"radius": now})))
 		_all.add_child(parts.pair(say("area.radius"), both, "m"))
+		if desk.map_data.is_point(e.get("at")):
+			window._details.how_it_lies(_all, desk.map_data.point(e.at))
 		_moves(e)
 	_note(e)
 	_happens()
@@ -822,13 +835,13 @@ func _trigger(e: Dictionary) -> void:
 		_blanks(e)
 	else:
 		var again: bool = e.get("repeat") is Dictionary
-		_tall(say("trigger.runs"), parts.choice([[false, say("trigger.once")], [true, say("trigger.again")]], again, func(on: bool) -> void: _change({"repeat": {"rest": "1:00"} if on else null}), true))
+		_tall(say("trigger.runs"), parts.choice([[false, say("trigger.once")], [true, say("trigger.again")]], again, func(on: bool) -> void: _change({"repeat": {"rest": "1:00"} if on else null})))
 		if again:
 			var repeat: Dictionary = e.repeat
 			_blank(say("trigger.rest"), "time", repeat.get("rest"), func(now: Variant) -> void: _change({"repeat": _with(repeat, "rest", now)}), false)
 			_blank(say("trigger.most"), "number", repeat.get("most"), func(now: Variant) -> void: _change({"repeat": _with(repeat, "most", now)}), true, say("trigger.no_limit"))
 		_blank(say("trigger.stays_true"), "time", e.get("stays_true"), func(now: Variant) -> void: _change({"stays_true": now}), true, say("trigger.at_once"))
-		_tall(say("trigger.listens"), parts.choice([[false, say("trigger.from_start")], [true, say("trigger.off")]], mission._yes(e.get("off")), func(on: bool) -> void: _change({"off": true if on else null}), true))
+		_tall(say("trigger.listens"), parts.choice([[false, say("trigger.from_start")], [true, say("trigger.off")]], mission._yes(e.get("off")), func(on: bool) -> void: _change({"off": true if on else null})))
 		if not mission.options("stage").is_empty():
 			_blank(say("trigger.stage"), "stage", e.get("stage"), func(now: Variant) -> void: _change({"stage": now}), true, say("trigger.any_stage"))
 	_note(e)
@@ -948,7 +961,7 @@ func _step(e: Dictionary, spot: String) -> void:
 	if part == "conditions" and not word in tell.SEVERAL:
 		_tall(say("step.asks"), parts.choice([[false, say("step.is_true")], [true, say("step.is_not")]], turned, func(on: bool) -> void:
 			var at := spot.trim_suffix(".not") if turned else spot
-			mission.put_in(_id, at, {"not": entry} if on else entry), true))
+			mission.put_in(_id, at, {"not": entry} if on else entry)))
 	if part == "steps" and word == "order":
 		var kinds: Dictionary = tell.fields("order", "steps")
 		_field("order", "group", entry.get("order"), false, func(now: Variant) -> void: _put(spot, "order", now), known)
@@ -973,7 +986,7 @@ func _step(e: Dictionary, spot: String) -> void:
 		_spoken("talks." + entry.talk)
 	if part == "steps":
 		_all.add_child(look.gap(2))
-		_all.add_child(parts.field(str(entry.get("note", "")), func(text: String) -> void: _put(spot, "note", text if text != "" else null), say("one.note"), 200))
+		_all.add_child(parts.note(str(entry.get("note", "")), func(text: String) -> void: _put(spot, "note", text if text != "" else null), say("one.note"), 200))
 	_all.add_child(look.gap(4))
 	_heading(say("step.means"))
 	_all.add_child(look.paragraph(window.means(str(known.get("says", ""))), 10, 13, look.SOFT))
@@ -1035,7 +1048,7 @@ func _spoken(talk: String) -> void:
 		row.add_child(parts.button(say("ask.add"), func() -> void:
 			_after = [talk, "question"]
 			window.quick.ask_players(talk), "plus"))
-	row.add_child(parts.button(say("talk.open"), window.choose_thing.bind(talk)))
+	row.add_child(parts.button(say("talk.open_it"), window.choose_thing.bind(talk)))
 	_all.add_child(row)
 
 const MOST_LINES := 12
@@ -1072,6 +1085,9 @@ func show_problems() -> void:
 	for f in window.found:
 		if str(f.get("id", "")) == _id and window._step_of(str(f.get("spot", ""))) == _wrong_at:
 			_wrong.add_child(look.paragraph(f.text, 5, 13, look.THEIRS if f.level == "error" else look.WARN))
+			var ways: Control = window.mend.buttons(f)
+			if ways != null:
+				_wrong.add_child(ways)
 
 var _wrong: Control
 var _wrong_at := ""
@@ -1108,7 +1124,7 @@ func _field(key: String, kind: String, value: Variant, can_go: bool, done: Calla
 func _person(e: Dictionary) -> void:
 	_heading(say("one.person"))
 	_name(e)
-	_tall(say("one.side"), parts.choice(window.side_choices(), e.get("side"), func(now: String) -> void: _change({"side": now}), true))
+	_tall(say("one.side"), parts.choice(window.side_choices(), e.get("side"), func(now: String) -> void: _change({"side": now})))
 	var with: String = mission.group_with(mission.name_of(_id))
 	var person: String = mission.name_of(_id)
 	_blank(say("person.with"), "group", mission.name_of(with) if with != "" else null, func(now: Variant) -> void: _into(person, now), true, say("group.nobody_with"))
@@ -1208,12 +1224,10 @@ func _goal(e: Dictionary) -> void:
 		for key in kinds:
 			if key != word:
 				_field(key, kinds[key], e.get(key), known.get("may", {}).has(key), func(now: Variant) -> void: _change_goal(e, {key: now}), known)
-	if word is String and word == "take" and e.get("place") is String:
-		_who_leaves("places." + e.place)
 	if word is String and word == "keep_alive" and not mission._yes(e.get("optional")):
 		_all.add_child(look.paragraph(say("goal.death_loses"), 3, 13, look.FAINT))
 	if mission.led_by_players().size() > 1:
-		_tall(say("goal.side"), parts.choice(mission.led_by_players().map(func(n: String) -> Array: return [n, mission.title("sides." + n)]), e.get("side"), func(now: String) -> void: _change({"side": now}), true))
+		_tall(say("goal.side"), parts.choice(mission.led_by_players().map(func(n: String) -> Array: return [n, mission.title("sides." + n)]), e.get("side"), func(now: String) -> void: _change({"side": now})))
 		for other in mission.led_by_players():
 			if e.get("side") is String and other != e.side and not mission.ids("goals").any(func(id: String) -> bool: return _same_goal(e, mission.entry(id), other)):
 				_all.add_child(parts.button(say("goal.for_other", {"side": mission.title("sides." + other)}), func() -> void:
@@ -1223,8 +1237,8 @@ func _goal(e: Dictionary) -> void:
 					if id != "":
 						desk.choose([id]), "plus"))
 	_blank(say("talk.heard_by"), "hearer", e.get("heard_by"), func(now: Variant) -> void: _change({"heard_by": now if not parts.same(now, "everyone") else null}), true, say("goal.whole_side"))
-	_tall(say("goal.needed"), parts.choice([[false, say("yes")], [true, say("no")]], mission._yes(e.get("optional")), func(on: bool) -> void: _change({"optional": true if on else null}), true))
-	_tall(say("goal.opens"), parts.choice([[false, say("goal.at_start" if not e.get("after") is String else "goal.at_once_after")], [true, say("goal.by_trigger")]], mission._yes(e.get("waits")), func(on: bool) -> void: _change({"waits": true if on else null}), true))
+	_tall(say("goal.needed"), parts.choice([[false, say("yes")], [true, say("no")]], mission._yes(e.get("optional")), func(on: bool) -> void: _change({"optional": true if on else null})))
+	_tall(say("goal.opens"), parts.choice([[false, say("goal.at_start" if not e.get("after") is String else "goal.at_once_after")], [true, say("goal.by_trigger")]], mission._yes(e.get("waits")), func(on: bool) -> void: _change({"waits": true if on else null})))
 	if window.missions.is_there() and mission._yes(e.get("optional")):
 		var kept: String = window.missions.kept_by(_id)
 		if kept == "":
@@ -1237,15 +1251,27 @@ func _goal(e: Dictionary) -> void:
 	_buttons()
 
 
-# Taking a place is no fight when its defenders run off at the start.
-func _who_leaves(place: String) -> void:
-	var some: Array = mission.ids("groups").filter(func(id: String) -> bool:
+## Taking a place is no fight when its defenders run off at the start: [[goal, those who leave], ...].
+func leavers() -> Array:
+	var out := []
+	for id in mission.ids("goals"):
+		var goal: Dictionary = mission.entry(id)
+		if goal.get("do") is String and goal["do"] == "take" and goal.get("place") is String:
+			var some := _who_leaves("places." + goal.place)
+			if not some.is_empty():
+				out.append([id, some])
+	return out
+
+
+func _who_leaves(place: String) -> Array:
+	return mission.ids("groups").filter(func(id: String) -> bool:
 		var at: Variant = mission.stands(id)
 		return at is Vector2 and mission.is_enemy(mission.side_of(id)) and mission.acts(mission.entry(id)) == "hunt" and not mission._yes(mission.entry(id).get("waits")) and desk.is_in_area(at, place))
-	if some.is_empty():
-		return
-	_all.add_child(look.paragraph(say("acts.leaves", {"who": ", ".join(some.slice(0, 3).map(mission.title))}), 4, 13, look.WARN))
-	_all.add_child(parts.button(say("acts.let_stay"), _act.bind(some, "defend")))
+
+
+## Those who would leave stay and defend.
+func let_stay(some: Array) -> void:
+	_act(some, "defend")
 
 
 # A text that the editor wrote follows what the goal asks for. One that the maker wrote stays.
@@ -1278,7 +1304,7 @@ func _value(e: Dictionary) -> void:
 	var type: Variant = e.get("type")
 	_tall(say("value.type"), parts.choice([["switch", say("value.switch")], ["number", say("value.number")], ["word", say("value.word")]], type, func(now: String) -> void:
 		var first := [say("value.first_word"), say("value.second_word")]
-		_change({"type": now, "start": {"switch": false, "number": 0, "word": first[0]}[now], "least": null, "most": null, "of": first if now == "word" else null}), true))
+		_change({"type": now, "start": {"switch": false, "number": 0, "word": first[0]}[now], "least": null, "most": null, "of": first if now == "word" else null})))
 	if type is String and type == "switch":
 		_yes_no(say("value.start"), mission._yes(e.get("start")), func(on: bool) -> void: _change({"start": on}), "on", "off")
 	elif type is String and type == "number":
@@ -1326,9 +1352,9 @@ func _ending(e: Dictionary) -> void:
 	_name(e, "title")
 	var usual: bool = mission.name_of(_id) in ["won", "lost"]
 	if not usual:
-		_tall(say("ending.result"), parts.choice([["won", mission.readable(say("mission.won"))], ["lost", mission.readable(say("mission.lost"))]], e.get("result"), func(now: String) -> void: _change({"result": now}), true))
+		_tall(say("ending.result"), parts.choice([["won", mission.readable(say("mission.won"))], ["lost", mission.readable(say("mission.lost"))]], e.get("result"), func(now: String) -> void: _change({"result": now})))
 		if mission.led_by_players().size() > 1:
-			_tall(say("ending.side"), parts.choice(mission.led_by_players().map(func(n: String) -> Array: return [n, mission.title("sides." + n)]), e.get("side"), func(now: String) -> void: _change({"side": now}), true))
+			_tall(say("ending.side"), parts.choice(mission.led_by_players().map(func(n: String) -> Array: return [n, mission.title("sides." + n)]), e.get("side"), func(now: String) -> void: _change({"side": now})))
 	_tall(say("ending.text"), parts.area(mission.read(e.text) if e.get("text") is String else "", func(text: String) -> void: _change({"text": text if text != "" else null}), say("ending.text_hint"), 600, 5))
 	var voice: HBoxContainer = look.row(8)
 	voice.add_child(window._mission_sheet.media.voice_button(e.get("voice"), func(now: Variant) -> void: _change({"voice": now})))
@@ -1374,7 +1400,7 @@ func _seat(e: Dictionary) -> void:
 	var side: Variant = e.get("side")
 	if side is String and not side in sides:
 		sides = [side] + sides
-	_tall(say("one.side"), parts.choice(sides.map(func(n: String) -> Array: return [n, mission.title("sides." + n)]), side, func(now: String) -> void: _change({"side": now}), true))
+	_tall(say("one.side"), parts.choice(sides.map(func(n: String) -> Array: return [n, mission.title("sides." + n)]), side, func(now: String) -> void: _change({"side": now})))
 	_all.add_child(parts.pair(say("seat.kind"), _short_field_of(e, "kind", 24, say("seat.kind_hint"))))
 	_blank(say("seat.person"), "person", e.get("person"), func(now: Variant) -> void: _change({"person": now}), true, say("seat.no_person"))
 	_face(e, say("seat.picture"))
@@ -1406,7 +1432,7 @@ func _post(e: Dictionary) -> void:
 	_heading(say("one.post"))
 	_name(e)
 	_all.add_child(look.paragraph(say("post.about"), 5, 13, look.FAINT))
-	_tall(say("one.side"), parts.choice(window.side_choices(), e.get("side"), func(now: String) -> void: _change({"side": now}), true))
+	_tall(say("one.side"), parts.choice(window.side_choices(), e.get("side"), func(now: String) -> void: _change({"side": now})))
 	var held: Array = e.held_by if e.get("held_by") is Array else []
 	var made: VBoxContainer = look.column(4)
 	for i in mini(held.size(), 20):
@@ -1439,7 +1465,7 @@ func _post(e: Dictionary) -> void:
 	_tall(say("post.held_by"), made)
 	_blank(say("post.takes"), "time", e.get("takes"), func(now: Variant) -> void: _change({"takes": now}), true, "0:20")
 	_blank(say("post.leads"), "groups", e.get("leads"), func(now: Variant) -> void: _change({"leads": now if now is Array and not now.is_empty() else null}), true, say("post.no_groups"))
-	_tall(say("post.vacant"), parts.choice([["go_on", say("post.go_on")], ["hold", say("post.hold")]], e.get("while_vacant", "go_on"), func(now: String) -> void: _change({"while_vacant": now if now != "go_on" else null}), true))
+	_tall(say("post.vacant"), parts.choice([["go_on", say("post.go_on")], ["hold", say("post.hold")]], e.get("while_vacant", "go_on"), func(now: String) -> void: _change({"while_vacant": now if now != "go_on" else null})))
 	_note_free_buttons()
 
 

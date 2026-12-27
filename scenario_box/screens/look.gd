@@ -34,6 +34,7 @@ var words := {}
 var language: RefCounted          # format/language.gd, null for English only
 ## How large the player wants text, 1 for normal. Every size goes through `px`.
 var big := 1.0
+var larger := 1.0                 # only for a twin: see `share`
 ## Nothing may move or fade by itself. `appear` and `leave` ask for it, and whoever moves something has to ask, too.
 var calm := false
 var strong := false
@@ -70,9 +71,15 @@ func twin() -> RefCounted:
 	return made
 
 
-## Before the twin's screens open: the font may have come since.
+## Before the twin's screens open: the font may have come since, and the player may have set something else. The twin's sizes
+## stay the usual ones, and whoever has it draws the whole window `larger`.
 func share(other: RefCounted) -> void:
 	other.use_font(_base)
+	other.larger = big
+	other.calm = calm
+	other.strong = strong
+	for colour in STRONG:
+		other.set(colour, get(colour))
 
 
 ## A size of text, or a height that holds text, as large as the player wants it. Titles are large already and grow less.
@@ -331,6 +338,46 @@ func mark(kind: String, colour: Color, side := 16.0) -> Control:
 	return made
 
 
+## A mission in the row of a campaign: its number on a line that goes on to the ones before and after it. `state`: "done", "next" or "".
+func stage(number: int, state: String, from_above: bool, goes_on: bool) -> Control:
+	var made := Stage.new()
+	made.look = self
+	made.number = number
+	made.state = state
+	made.from_above = from_above
+	made.goes_on = goes_on
+	made.custom_minimum_size.x = px(28)
+	made.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return made
+
+
+class Stage extends Control:
+	var look: RefCounted
+	var number := 0
+	var state := ""
+	var from_above := false
+	var goes_on := false
+
+	func _draw() -> void:
+		var c := size * 0.5
+		var r: float = size.x * 0.5 - 1.0
+		var line := Color(look.ACCENT, 0.35)
+		if from_above:
+			draw_line(Vector2(c.x, 0), Vector2(c.x, c.y - r), line, 2.0)
+		if goes_on:
+			draw_line(Vector2(c.x, c.y + r), Vector2(c.x, size.y), line, 2.0)
+		if state == "done":
+			draw_circle(c, r, Color(look.GOOD, 0.2), true, -1, true)
+			draw_polyline([c + Vector2(-0.48, 0.04) * r, c + Vector2(-0.12, 0.4) * r, c + Vector2(0.52, -0.4) * r], look.GOOD, 2.0, true)
+			return
+		if state == "next":
+			draw_circle(c, r, look.ACCENT, true, -1, true)
+		else:
+			draw_arc(c, r, 0, TAU, 32, Color(look.ACCENT, 0.5), 1.5, true)
+		var high: int = look.px(14)
+		draw_string(look.font(660), Vector2(0, c.y + high * 0.36), str(number), HORIZONTAL_ALIGNMENT_CENTER, size.x, high, look.ON_ACCENT if state == "next" else look.SOFT)
+
+
 class Mark extends Control:
 	var kind := ""
 	var colour := Color.WHITE
@@ -354,11 +401,11 @@ class Mark extends Control:
 				draw_arc(c, s * 0.5 - 1.0, 0, TAU, 28, colour, 1.6, true)
 
 
-## How long a scenario takes and for how many it is, in one line. `entry` as on the page.
-func facts(entry: Dictionary) -> String:
+## How long a scenario takes and for how many it is, in one line. `entry` as on the page. `short`: for a row of a list.
+func facts(entry: Dictionary, short := false) -> String:
 	var out := PackedStringArray()
 	if int(entry.get("minutes", 0)) > 0:
-		out.append(say("page.minutes", {count = int(entry.minutes)}))
+		out.append(say("page.minutes_short" if short else "page.minutes", {count = int(entry.minutes)}))
 	var players: Array = entry.get("players", [])
 	if players.size() > 0:
 		var most := int(players.max())
@@ -366,8 +413,38 @@ func facts(entry: Dictionary) -> String:
 			out.append(say("page.one_player"))
 		else:
 			var least := int(players.min())
-			out.append(say("page.two_players" if most - least == 1 else "page.players", {least = least, most = most}))
+			out.append(say("page.exactly" if most == least else "page.two_players" if most - least == 1 else "page.players", {least = least, most = most}))
+			if entry.has("versus") and not short:
+				out.append(say("page.versus" if entry.versus else "page.same_side"))
 	return "   ·   ".join(out)
+
+
+## The roles of a scenario: which there are, and what each leads if there is room for it. `entry` as on the page.
+func add_roles(into: VBoxContainer, entry: Dictionary, most := 6, scrolls := false) -> void:
+	var roles: Array = entry.roles
+	var sides := {}                # side -> its roles, without their side
+	for role in roles:
+		sides.get_or_add(role.side, []).append([role.name, role.leads])
+	# Where all sides have the same roles, once is enough.
+	var alike: bool = sides.size() > 1 and sides.values().all(func(s): return s == sides.values()[0])
+	if alike:
+		roles = roles.slice(0, sides.values()[0].size())
+	var box := column(0)
+	into.add_child(box)
+	box.add_child(heading(say("page.roles_each" if alike else "page.roles")))
+	box.add_child(gap(4))
+	var side := ""
+	for role in roles.slice(0, most):
+		if entry.get("versus", false) and not alike and role.side != side:
+			box.add_child(gap(4))
+			box.add_child(label(role.side, 14, ACCENT))
+		side = role.side
+		box.add_child(paragraph(role.name, 2, 15, INK))
+		if role.leads != "" and roles.size() <= (most if scrolls else 3) and big < 1.25:
+			box.add_child(paragraph(role.leads, 2, 14, FAINT))
+			box.add_child(gap(5))
+	if roles.size() > most:
+		box.add_child(label(say("page.more_problems", {count = roles.size() - most}), 14, FAINT))
 
 
 static func clock(seconds: float) -> String:

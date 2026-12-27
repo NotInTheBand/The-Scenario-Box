@@ -697,6 +697,8 @@ func _said(message: Dictionary) -> void:
 		"together_closed":
 			screens.close_together()
 			_open_page()
+		"read_briefing":
+			_read_briefing(str(message.seat))
 		"game_page":
 			# The game's own page has the password and who may stay. Our button leads back here.
 			screens.close_together()
@@ -1077,11 +1079,15 @@ func _remember(message: Dictionary) -> Dictionary:
 	_next = {} if _playing.has("others") else library.next_mission(_playing, _reader, mine[0], mine[1], message.get("remember", {}), screens._entries, message.get("people", {}))
 	if not _next.is_empty():
 		own["next"] = _next.title
-	if not _playing.has("others"):
-		own.merge(_keep_campaign(id, mine, message.get("remember", {}), message.get("people", {})))
+		for e in screens._entries:
+			if e.pack == _next.pack and e.scenario == _next.scenario:
+				own["next_is"] = e
 	var level: String = str(_playing.get("chosen", {}).get("difficulty", "")) if not _reader.levels(_reader.scenarios[_playing.scenario]).is_empty() else ""
 	if not library.remember(id, _playing.scenario, mine[0], mine[1], float(message.seconds), level, _was_helped()):
 		_note_error("Your progress couldn't be saved. Is the disk full? What was saved before is still there.")
+	# After the mission itself, so that the page takes the campaign for what was played last.
+	if not _playing.has("others"):
+		own.merge(_keep_campaign(id, mine, message.get("remember", {}), message.get("people", {})))
 	return own
 
 
@@ -1107,10 +1113,22 @@ func _begin_screens(alone := true, host := true) -> void:
 	for one in data.get("music", {}).values():
 		media.sound(_reader, one.file)          # now, while the player waits anyway
 	screens.begin_scenario({"pack": _playing.pack, "scenario": _playing.scenario, "data": data, "people": data.get("people", {}),
-		"seat": _playing.seat, "alone": alone, "host": host, "host_name": online.host_name(), "testing": _playing.has("test"), "may_save": battle.may_save if host else Callable(), "saved": _saved_now().get("time", -1.0), "words": _reader.words, "picture": _picture, "sound": func(file): return media.sound(_reader, file), "units": _unit_names(), "plan": library.plan_of(library.id_of(_playing.pack) + "/" + _playing.scenario, data, _playing.seat),
+		"seat": _playing.seat, "alone": alone, "host": host, "host_name": online.host_name(), "testing": _playing.has("test"), "may_save": battle.may_save if host else Callable(), "saved": _saved_now().get("time", -1.0), "words": _reader.words, "picture": _picture, "sound": func(file): return media.sound(_reader, file), "units": _unit_names(), "plan": library.plan_of(library.id_of(_playing.pack) + "/" + _playing.scenario, data, _playing.seat, _reader.words),
 		"where": battle.where if host else online.match_.where, "can_look": battle.field.can_look()})
 	if not alone:
 		online.show_again()
+
+
+# For somebody who waits in a lobby. `seat`: the role they are looking at.
+func _read_briefing(seat: String) -> void:
+	var reader = online.room.reader()
+	if reader == null or not reader.scenarios.has(online.room.scenario):
+		return
+	var data: Dictionary = reader.for_play(online.room.scenario)
+	if not data.get("seats", {}).has(seat):
+		seat = library.first_seat(data)
+	screens.read_briefing({"pack": reader.folder, "scenario": online.room.scenario, "data": data, "people": data.get("people", {}), "seat": seat, "words": reader.words,
+		"picture": _lobby_picture, "units": _unit_names(), "plan": library.plan_of(library.id_of(reader.folder) + "/" + online.room.scenario, data, seat, reader.words)})
 
 
 func _unit_names() -> Dictionary:

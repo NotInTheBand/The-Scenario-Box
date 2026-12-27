@@ -74,6 +74,7 @@
     "south_post": { "at": [-30, 195], "radius": 25 },
     "east_post": { "at": [120, -95], "radius": 25 },
     "round": { "path": [[-75, 60], [-90, -60], [-60, -120], [70, -120], [85, 40], [20, 95]] },
+    "round_back": { "path": [[20, 95], [85, 40], [70, -120], [-60, -120], [-90, -60], [-75, 60]] },
     "north_road": { "at": [48, -480], "radius": 30 },
     "way_out": { "path": [[0, -10], [10, -200], [40, -420], [48, -500]] },
     "gone_north": { "at": [48, -500], "radius": 40 },
@@ -113,17 +114,24 @@
     }
   },
   "values": {
+    "ford_left": { "type": "number", "start": 600 },
+    "light_left": { "type": "number", "start": 300 },
+    "road_left": { "type": "number", "start": 360 },
+    "noise": { "type": "switch", "start": false },
+    "lind_here": { "type": "switch", "start": false },
+    "sima_here": { "type": "switch", "start": false },
+    "reyk_here": { "type": "switch", "start": false },
     "alarm": { "type": "switch", "start": false },
     "down": { "type": "switch", "start": false },
     "four_gone": { "type": "switch", "start": false }
   },
   "goals": {
-    "station": { "do": "story", "text": "@radio_silence.goal.station" },
+    "station": { "do": "story", "place": "station", "text": "@radio_silence.goal.station" },
     "in_time": { "do": "story", "optional": true, "text": "@radio_silence.goal.in_time" },
     "unseen": { "do": "story", "optional": true, "text": "@radio_silence.goal.unseen" },
-    "take_tarn": { "do": "story", "waits": true, "optional": true, "text": "@radio_silence.goal.take_tarn" },
+    "take_tarn": { "do": "story", "place": "tarn_spot", "waits": true, "optional": true, "text": "@radio_silence.goal.take_tarn" },
     "keep_reyk": { "do": "keep_alive", "person": "reyk", "optional": true, "text": "@radio_silence.goal.keep_reyk" },
-    "go_home": { "do": "story", "waits": true, "text": "@radio_silence.goal.go_home" }
+    "go_home": { "do": "story", "place": "home", "waits": true, "text": "@radio_silence.goal.go_home" }
   },
   "ends_by": "events",
   "wiped_out": "goes_on",
@@ -134,9 +142,13 @@
   "briefing": [
     { "say": "@radio_silence.brief.1", "who": "voss", "look": "station" },
     { "say": "@radio_silence.brief.2", "who": "voss", "look": "south_post" },
+    { "say": "@radio_silence.brief.2b", "who": "reyk" },
     { "say": "@radio_silence.brief.3", "who": "voss" },
+    { "say": "@radio_silence.brief.easy", "who": "voss", "if": { "value": "difficulty", "equals": "easy" } },
+    { "say": "@radio_silence.brief.hard", "who": "voss", "if": { "value": "difficulty", "equals": "hard" } },
     { "say": "@radio_silence.brief.4", "who": "reyk", "if": { "value": "doctor", "equals": "left" } },
     { "say": "@radio_silence.brief.5", "who": "brandt", "if": { "value": "doctor", "equals": "with_us" } },
+    { "draw": "arrow", "from": "start", "to": "station", "ink": "blue" },
     { "draw": "circle", "at": "station", "ink": "red", "text": "@radio_silence.brief.6" }
   ],
   "talks": {
@@ -152,6 +164,38 @@
     },
     "chatter": { "kind": "chatter", "lines": [{ "who": "stranger", "say": "@radio_silence.chatter.1", "by": "radio" }] },
     "chatter_2": { "kind": "chatter", "lines": [{ "who": "stranger", "say": "@radio_silence.chatter_2.1", "by": "radio" }] },
+    "chatter_3": {
+      "kind": "chatter",
+      "lines": [
+        { "who": "stranger", "say": "@radio_silence.chatter_3.1", "by": "radio" },
+        { "who": "voss", "say": "@radio_silence.chatter_3.2", "by": "radio" }
+      ]
+    },
+    "chatter_4": { "kind": "chatter", "lines": [{ "who": "stranger", "say": "@radio_silence.chatter_4.1", "by": "radio" }] },
+    "two_minutes": { "kind": "story", "lines": [{ "who": "voss", "say": "@radio_silence.two_minutes.1", "by": "radio" }] },
+    "no_answer": { "kind": "chatter", "lines": [{ "who": "stranger", "say": "@radio_silence.no_answer.1", "by": "radio" }] },
+    "seen": { "kind": "battle", "lines": [{ "who": "lind", "say": "@radio_silence.seen.1", "by": "radio" }] },
+    "prevented": { "kind": "battle", "lines": [{ "who": "reyk", "say": "@radio_silence.prevented.1", "by": "radio" }] },
+    "noise": {
+      "kind": "battle",
+      "lines": [
+        { "who": "voss", "say": "@radio_silence.noise.1", "by": "radio" },
+        { "who": "voss", "say": "@radio_silence.noise.2", "by": "radio" }
+      ]
+    },
+    "go_on": { "kind": "battle", "lines": [{ "who": "voss", "say": "@radio_silence.go_on.1", "by": "radio" }] },
+    "quiet_now": {
+      "kind": "chatter",
+      "lines": [
+        { "who": "lind", "say": "@radio_silence.quiet_now.1", "by": "radio" },
+        { "who": "reyk", "say": "@radio_silence.quiet_now.2", "by": "radio" },
+        { "who": "lind", "say": "@radio_silence.quiet_now.3", "by": "radio" }
+      ]
+    },
+    "road_closes": { "kind": "battle", "lines": [{ "who": "voss", "say": "@radio_silence.road_closes.1", "by": "radio" }] },
+    "lind_down": { "kind": "story", "lines": [{ "who": "reyk", "say": "@radio_silence.lind_down.1", "by": "radio" }] },
+    "sima_down": { "kind": "story", "lines": [{ "who": "reyk", "say": "@radio_silence.sima_down.1", "by": "radio" }] },
+    "last_minutes": { "kind": "battle", "lines": [{ "who": "voss", "say": "@radio_silence.last_minutes.1", "by": "radio" }] },
     "still_talking": { "kind": "chatter", "lines": [{ "who": "voss", "say": "@radio_silence.still_talking.1", "by": "radio" }] },
     "alarm": { "kind": "battle", "lines": [{ "who": "lind", "say": "@radio_silence.alarm.1", "by": "radio" }] },
     "reserve": { "kind": "battle", "lines": [{ "who": "voss", "say": "@radio_silence.reserve.1", "by": "radio" }] },
@@ -192,18 +236,55 @@
     "sappers_come_along": { "when": { "value": "engineers" }, "do": [{ "send": "sappers" }] },
     "opening": {
       "when": { "after": "0:03" },
-      "do": [{ "card": "@radio_silence.title", "sub": "@radio_silence.opening.sub" }, { "talk": "opening" }]
+      "do": [
+        { "if": { "not": { "dead": "lind" } }, "then": [{ "set": "lind_here", "to": true }] },
+        { "if": { "not": { "dead": "reyk" } }, "then": [{ "set": "reyk_here", "to": true }] },
+        { "if": { "all": [{ "value": "engineers" }, { "not": { "dead": "sima" } }] }, "then": [{ "set": "sima_here", "to": true }] },
+        { "if": { "chance": 50 }, "then": [{ "order": "patrol", "do": "patrol", "along": "round_back" }] },
+        { "countdown": "ford_left", "for": "10:00" },
+        { "show": "ford_left", "text": "@radio_silence.ford_left", "like": "time" },
+        { "card": "@radio_silence.title", "sub": "@radio_silence.opening.sub" },
+        { "talk": "opening" }
+      ]
     },
     "he_talks": { "when": { "all": [{ "after": "2:00" }, { "not": { "value": "alarm" } }] }, "do": [{ "talk": "chatter" }] },
     "he_talks_again": { "when": { "all": [{ "after": "4:20" }, { "not": { "value": "alarm" } }] }, "do": [{ "talk": "chatter_2" }] },
+    "he_sends_them_home": { "when": { "all": [{ "after": "5:40" }, { "not": { "value": "alarm" } }] }, "do": [{ "talk": "chatter_3" }] },
+    "he_hears_them": { "when": { "all": [{ "after": "7:00" }, { "not": { "value": "down" } }] }, "do": [{ "talk": "chatter_4" }] },
+    "two_minutes": { "when": { "all": [{ "after": "8:00" }, { "not": { "value": "down" } }] }, "do": [{ "talk": "two_minutes" }] },
+    "no_answer": { "when": { "all": [{ "after": "12:30" }, { "not": { "value": "down" } }] }, "do": [{ "talk": "no_answer" }] },
+    "last_minutes": { "when": { "all": [{ "value": "light_left", "at_most": 140 }, { "not": { "value": "down" } }] }, "do": [{ "talk": "last_minutes" }] },
+    "go_on": {
+      "when": { "all": [{ "enters": "start", "who": "lantern", "share": "half" }, { "not": { "value": "down" } }] },
+      "stays_true": "1:45",
+      "repeat": { "most": 2, "rest": "1:30" },
+      "do": [{ "talk": "go_on" }]
+    },
+    "noise": {
+      "when": { "all": [{ "called": "@radio_silence.call.noise" }, { "after": "0:35" }, { "not": { "value": "alarm" } }, { "not": { "value": "down" } }] },
+      "do": [
+        { "set": "noise", "to": true },
+        { "talk": "noise" },
+        { "fire": "east_post", "size": "small", "for": "0:10" },
+        { "order": "patrol", "do": "search", "place": "east_post", "for": "2:00", "and_wait": true, "give_up": "4:00" },
+        { "if": { "not": { "value": "alarm" } }, "then": [{ "order": "patrol", "do": "patrol", "along": "round" }] }
+      ],
+      "note": "It clears the west side for a while. The price: the reserve comes sooner once somebody raises the alarm"
+    },
     "somebody_sees_them": {
       "when": { "all": [{ "notices": "east", "what": "west", "at_least": 2 }, { "not": { "value": "alarm" } }] },
       "repeat": { "rest": "0:05" },
       "do": [
-        { "wait": "0:06" },
+        { "talk": "seen", "meanwhile": true },
+        {
+          "if": { "value": "difficulty", "equals": "easy" },
+          "then": [{ "wait": "0:10" }],
+          "else": [{ "if": { "value": "difficulty", "equals": "hard" }, "then": [{ "wait": "0:04" }], "else": [{ "wait": "0:06" }] }]
+        },
         {
           "if": { "all": [{ "alive": "$it" }, { "men": "$it", "at_least": 1 }] },
-          "then": [{ "set": "alarm", "to": true }]
+          "then": [{ "set": "alarm", "to": true }],
+          "else": [{ "if": { "not": { "value": "alarm" } }, "then": [{ "talk": "prevented", "meanwhile": true }] }]
         }
       ],
       "note": "Whoever sees them needs a moment to call. A quick player can prevent it"
@@ -221,9 +302,11 @@
           ]
         },
         { "start": "take_tarn" },
-        { "wait": "0:50" },
+        { "if": { "not": { "value": "noise" } }, "then": [{ "wait": "0:40" }] },
+        { "wait": "0:15" },
         { "send": "reserve" },
         { "talk": "reserve" },
+        { "look": "north_road", "text": "@look.enemy" },
         { "owner": "reserve", "to": "ai", "place": "station" }
       ]
     },
@@ -280,19 +363,26 @@
         { "set": "down", "to": true },
         { "set": "alarm", "to": true },
         { "finish": "station" },
+        { "hide": "ford_left" },
+        { "hide": "light_left" },
         {
           "if": { "not": { "value": "four_gone" } },
           "then": [{ "set": "column_four", "to": true }, { "finish": "in_time" }]
         },
         { "start": "go_home" },
         { "talk": "silent" },
-        { "if": { "value": "column_four" }, "then": [{ "talk": "four_saved" }] }
+        { "if": { "value": "column_four" }, "then": [{ "talk": "four_saved" }] },
+        { "countdown": "road_left", "for": "6:00" },
+        { "show": "road_left", "text": "@radio_silence.road_left", "like": "time" },
+        { "wait": "0:25" },
+        { "if": { "all": [{ "value": "lind_here" }, { "value": "reyk_here" }, { "not": { "dead": "lind" } }, { "not": { "dead": "reyk" } }] }, "then": [{ "talk": "quiet_now" }] }
       ]
     },
     "four_at_the_ford": {
-      "when": { "all": [{ "after": "10:00" }, { "not": { "value": "down" } }] },
+      "when": { "all": [{ "ran_out": "ford_left" }, { "not": { "value": "down" } }] },
       "do": [
         { "set": "four_gone", "to": true },
+        { "hide": "ford_left" },
         { "set": "column_four", "to": false },
         { "fail": "in_time" },
         { "talk": "four_lost" }
@@ -300,13 +390,14 @@
     },
     "still_talking": {
       "when": { "all": [{ "after": "15:00" }, { "not": { "value": "down" } }] },
-      "do": [{ "talk": "still_talking" }]
+      "do": [{ "talk": "still_talking" }, { "countdown": "light_left", "for": "5:00" }, { "show": "light_left", "text": "@radio_silence.light_left", "like": "time" }]
     },
     "home": {
       "when": { "all": [{ "value": "down" }, { "enters": "home", "who": "lantern", "share": "half" }] },
       "stays_true": "0:03",
       "do": [
         { "finish": "go_home" },
+        { "fail": "take_tarn" },
         {
           "if": { "value": "voice", "equals": "taken" },
           "then": [{ "end": "got_him" }],
@@ -315,15 +406,18 @@
       ]
     },
     "morning": {
-      "when": { "all": [{ "after": "20:00" }, { "not": { "value": "down" } }] },
-      "do": [{ "end": "lost", "why": "@radio_silence.morning" }]
+      "when": { "all": [{ "ran_out": "light_left" }, { "not": { "value": "down" } }] },
+      "do": [{ "fail": "station" }, { "end": "lost", "why": "@radio_silence.morning" }]
     },
-    "cut_off": { "when": { "after": "8:00", "since": "station_falls" }, "do": [{ "end": "lost", "why": "@radio_silence.cut_off" }] },
+    "road_closes": { "when": { "all": [{ "started": "go_home" }, { "value": "road_left", "at_most": 90 }] }, "do": [{ "talk": "road_closes" }] },
+    "cut_off": { "when": { "ran_out": "road_left" }, "do": [{ "fail": "go_home" }, { "end": "lost", "why": "@radio_silence.cut_off" }] },
     "platoon_lost": {
       "when": { "gone": "lantern" },
       "stays_true": "0:05",
       "do": [{ "end": "lost", "why": "@radio_silence.platoon_lost" }]
     },
+    "lind_dies": { "when": { "all": [{ "value": "lind_here" }, { "dead": "lind" }] }, "do": [{ "talk": "lind_down" }] },
+    "sima_dies": { "when": { "all": [{ "value": "sima_here" }, { "dead": "sima" }] }, "do": [{ "talk": "sima_down" }] },
     "reyk_dies": { "when": { "failed": "keep_reyk" }, "do": [{ "talk": "reyk_down" }] }
   }
 }

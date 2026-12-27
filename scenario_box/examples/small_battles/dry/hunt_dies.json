@@ -1,0 +1,13 @@
+{
+  "scenario": "he_knows_where",
+  "seed": 5,
+  "minutes": 16,
+  "travel": "1:00",
+  "chosen": { "difficulty": "hard" },
+  "then": [
+    { "at": "2:00", "put": "squad_1", "place": "fold" },
+    { "at": "2:06", "shoot_at": "dorns" },
+    { "at": "2:15", "die": "dorn" }
+  ],
+  "expect": { "ending": "by_hand", "failed": ["alive"], "done": ["catch_dorn"] }
+}

@@ -23,7 +23,7 @@ Under each example stands what it is about. **Read the guide** opens the maker's
 
 A **half-finished mission** (`scenario_box/starters/`) can be played as soon as it has a map: choosing one puts its groups, areas and routes on fitting ground, all turned and moved together, towns to a town and convoys along a road ([`edit/fit.gd`](../scenario_box/edit/fit.gd)). One Ctrl+Z takes back the map and all of that. If a mission that already stands on a map gets another one, the editor asks whether things should find new places or stay.
 
-The **guided first mission** shows one step at a time on a card, with a golden ring around what to press: map, own soldiers, enemy, area, goal, a talk, a trigger, play it. It looks at the mission itself to see what is done, so the maker may do things in another order, undo them, or leave the guide with the X at any time.
+The **guided first mission** shows one step at a time on a card, with a white ring around what to press: map, own soldiers, enemy, area, goal, a talk, a trigger, play it. It looks at the mission itself to see what is done, so the maker may do things in another order, undo them, or leave the guide with the X at any time.
 
 **Still open:** the folder of a scenario of one's own can't be found from here.
 
@@ -53,7 +53,7 @@ The switch **Mission** (Ctrl+2) opens with **Groups**.
 3. **Areas** and **Routes** are drawn the same way. Goals and orders need them.
 4. **New person** in a group gives a soldier a name, a skill and more. Somebody who only speaks needs no group. Under **People**, **Put them on the map…** gives one of those a place with a click: alone, on their feet, and led by triggers.
 5. With a group chosen, a right click on the map, an area or a route says where it goes first. If the game's AI led it, triggers lead it from then on, because the AI would do it in its own way. Players give their groups orders of their own, so for one of theirs the same click offers the goal to bring it there, or to let it go there by itself, such as trucks that players have to guard. In a town the whole town is meant.
-6. **Shift** and a right click add the next place, as often as one likes, and the map numbers the way. In the file that is a trigger of its own, "Patrol: the way", which can be changed like any other. Shift and a right click on the first place closes the way, and they go round and round (also a check under "First order").
+6. **Shift** and a right click add the next place, as often as one likes (trucks and carriers take the road there), and the map numbers the way. In the file that is a trigger of its own, "Patrol: the way", which can be changed like any other. Shift and a right click on the first place closes the way, and they go round and round (also a check under "First order").
 
 Under **The story**, **Player roles** adds a second player and says what each one reads in the lobby, which groups they lead, and what they pick before the battle. A choice asks three short questions. A group behind an answer is only there if that answer was picked. **Posts** are commands that somebody else takes over when the holder is out.
 
@@ -65,7 +65,7 @@ Under **The story**, **Player roles** adds a second player and says what each on
 
 An **area** lies still, goes with a group or a person, or is where a group last saw an enemy. A **group** can start in the vehicle of another one: choose it, right click on the vehicle, **Start in**. What few groups need, such as who else may command it, is behind **More about it** on the right.
 
-**Unit types**, under Made by you, asks only from which unit. Then a table shows every setting beside the unit it was made from. What was changed is gold, and an arrow takes it back. The type is in every list of units from then on.
+**Unit types**, under The story, asks only from which unit. Then a table shows every setting beside the unit it was made from. What was changed is light blue, and an arrow takes it back. The type is in every list of units from then on.
 
 **Still open:** a unit type can't be kept for other missions of one's own.
 
@@ -133,11 +133,11 @@ A talk can end with a **question** to the players, with up to four answers. **Th
 
 ## 7. Check
 
-The list of problems at the lower right follows every change. A click leads to the place, or to the list where it can be mended. For the usual ones (nobody sends a group that comes later, a speaker who may be dead, a role without soldiers and so on) buttons below mend it, one step each (`mend.gd`). It uses the words of the window: the checker's "event" is a trigger here. A warning doesn't keep the mission from being played, a mistake does.
+The list of problems at the lower right follows every change. A click leads to the place, or to the list where it can be mended. For the usual ones (nobody sends a group that comes later, a speaker who may be dead, a role without soldiers and so on) buttons below mend it, one step each (`mend.gd`). It uses the words of the window and says first what happens to the players (`advice.gd`). It also notices a question whose answers change nothing, and a time after which players lose without being told. A warning doesn't keep the mission from being played, a mistake does.
 
 **Dry run** (F6) plays the triggers on the map without a battle. Nobody fights: the maker says who falls, who is noticed and what a player answers, with the buttons under the map or a click on a group. What a player could call for at that moment has a button on the right. **Try another answer** below a question that was answered, also by "Play it through", goes back to it. The groups walk where they are ordered. On the right stands what happened, and for each trigger that hasn't run, what it still waits for. A click on the line of time goes back or ahead. **Save as a test** keeps what they let happen and what came of it. A saved test runs again after every change and turns up among the problems when something comes out differently.
 
-**Play it through** plays the players' part, too: from goal to goal the straight way, past everything that lies between. Then it says whether and how the mission ends, and which triggers never ran. Its steps stand in the same plan, so any of them can be taken out, or the whole kept as a test. It brings every mission that comes with the mod to a good end by itself, except *Nine Loads*, which needs four trucks that go to and fro. A group can also be **pulled** somewhere with the mouse, and walks there.
+**Play it through** plays the players' part, too: from goal to goal the straight way, past everything that lies between. Then **What this run shows** says whether and how the mission ends, when nothing is said or shown for a long time, which goals stay open, what comes of it if the players do nothing at all, and which triggers never ran. A click on a line leads there. Its steps stand in the same plan, so any of them can be taken out, or the whole kept as a test. It brings every mission that comes with the mod to a good end by itself, except *Nine Loads*, which needs four trucks that go to and fro. A group can also be **pulled** somewhere with the mouse, and walks there.
 
 **Play from here**, beside it, begins the real battle at that moment, without the briefing. Groups stand where the dry run had them, with as many as it had left. Whoever fell is gone, counted values and goals stay, and orders under way go on. Afterwards the editor shows that moment of the dry run again. "Start again" in the battle goes back to the same moment. So the end of a long mission can be tried without playing its beginning. Tried outside the game only (December 2026).
 

@@ -1,0 +1,15 @@
+{
+  "scenario": "he_knows_where",
+  "seed": 1,
+  "minutes": 16,
+  "travel": "1:00",
+  "then": [
+    { "at": "2:00", "put": "squad_1", "place": "mill" },
+    { "at": "2:06", "shoot_at": "dorns" },
+    { "at": "2:20", "kill": "mill_guard" },
+    { "at": "2:30", "kill": "dorns", "leave": 2 },
+    { "at": "3:30", "put": "squad_1", "place": "start" },
+    { "at": "3:30", "put": "rescuers", "place": "mill" }
+  ],
+  "expect": { "ending": "lost", "ran": ["taken_back"], "failed": ["keep_him"], "done": ["catch_dorn"] }
+}

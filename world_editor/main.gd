@@ -167,10 +167,14 @@ func _said(message: Dictionary) -> void:
 	stand_in.hear(message)
 
 
+var _has_told_guess := false      # once is enough
+
+
 func _walk_told(message: Dictionary) -> void:
 	set_process(walk.is_open())
 	editor.hear(message)
-	if message.m == "walking" and not _guesses(stand_in.survey_of(editor.edits().scenario.map)).is_empty():
+	if message.m == "walking" and not _has_told_guess and not _guesses(stand_in.survey_of(editor.edits().scenario.map)).is_empty():
+		_has_told_guess = true
 		editor.hear({"m": "problem", "text": _say("walk.guessed")})
 
 

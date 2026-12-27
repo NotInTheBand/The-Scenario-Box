@@ -2,7 +2,7 @@ extends RefCounted
 ## What comes next in a new mission: a short list on the right, with a button for the next step. It is worked out from the
 ## scenario each time and never kept in it. It goes once the mission was tried, or when the maker hides it.
 
-const STEPS := ["map", "ours", "theirs", "goal", "trigger", "play"]
+const STEPS := ["map", "ours", "theirs", "goal", "trigger", "tell", "play"]
 ## Without these nothing can be played.
 const NEEDED := ["map", "ours", "theirs", "goal"]
 
@@ -64,6 +64,8 @@ func is_done(step: String) -> bool:
 		"trigger":
 			# One that nobody has filled in yet doesn't say anything.
 			return mission.all_of("events").values().any(func(e: Variant) -> bool: return e is Dictionary and e.has("when") and e.get("do") is Array and not e.do.is_empty())
+		"tell":
+			return mission.briefing().any(func(line: Variant) -> bool: return line is Dictionary and str(line.get("say", "")) != "")
 	return window.played
 
 
@@ -71,7 +73,7 @@ func is_done(step: String) -> bool:
 func next() -> String:
 	for step in STEPS:
 		if not is_done(step):
-			return "mend" if step in ["trigger", "play"] and not _wrong().is_empty() else step
+			return "mend" if step in ["trigger", "tell", "play"] and not _wrong().is_empty() else step
 	return "play"
 
 
@@ -81,7 +83,8 @@ func _wrong() -> Array:
 
 ## Whether the list says it already. A mission that has just been begun isn't wrong because it has no goal yet.
 func covers(f: Dictionary) -> bool:
-	var step: String = {"problem.no_end": "goal", "problem.no_group": "ours"}.get(window.SAID_HERE.get(f.get("raw"), ""), "")
+	var said: Array = window.advice.on(str(f.get("raw", "")))
+	var step: String = {"no_end": "goal", "no_group": "ours"}.get(said[0] if not said.is_empty() else "", "")
 	return step != "" and is_wanted() and not is_done(step)
 
 
@@ -106,8 +109,15 @@ func fill(all: VBoxContainer) -> void:
 	var now := next()
 	_shown = now
 	if not desk.chosen.is_empty():
-		all.add_child(look.label(_say("next.short", {"what": _say("next." + now)}), 13, look.ACCENT))
-		all.add_child(_button(now, false))
+		# "Play it" is at the top already.
+		if now == "play":
+			return
+		var short: Button = parts.button(_say("next.short", {"what": _say("next." + now)}), do_it.bind(now), "right", _say("next.do_" + now))
+		parts.tint(short, look.ACCENT)
+		parts.ink(short, look.ACCENT)
+		short.add_theme_font_size_override("font_size", 13)
+		short.custom_minimum_size.y = 28
+		all.add_child(short)
 	else:
 		all.add_child(look.heading(_say("next.title")))
 		for step in STEPS:
@@ -148,6 +158,9 @@ func do_it(step: String) -> void:
 		"trigger":
 			window.set_work("mission")
 			window.new_entry("triggers")
+		"tell":
+			window.set_work("mission")
+			desk.take_layer("briefing")
 		"mend":
 			window._go_to_problem(_wrong()[0])
 		"play":

@@ -93,8 +93,14 @@ func _through(home: String, reader, only: String, as_json: bool) -> int:
 		while dry.is_running():
 			dry.step()
 			by_itself.go_on(plan)
+		var review = load(home + "/story/review.gd")
+		var quiet: Array = review.silences(dry.seen, plan, dry.t)
 		var report: Dictionary = dry.finish()
 		report["plan"] = plan
+		report["silences"] = quiet
+		report["left_open"] = review.left_open(dry.s, report)
+		var idle = load(home + "/story/dry_run.gd").new()
+		report["idle"] = review.idle_result(dry.s, idle.play(load(home + "/story/engine.gd").new(), reader.for_play(n, "", idle.before(plan)), review.idle(plan), reader.words_list, reader.words), idle.seen)
 		all[n] = report
 		bad += int(report.result != "won")
 		if as_json:
@@ -108,6 +114,11 @@ func _through(home: String, reader, only: String, as_json: bool) -> int:
 				print("      goal %s: %s" % [goal, report.goals[goal]])
 		if not report.never_ran.is_empty():
 			print("      never ran: " + ", ".join(report.never_ran))
+		for q in quiet:
+			print("      nothing is said or shown from %d:%02d to %d:%02d" % [int(q.from) / 60, int(q.from) % 60, int(q.to) / 60, int(q.to) % 60])
+		if not report.left_open.is_empty():
+			print("      still open at the end: " + ", ".join(report.left_open))
+		print("      if the players do nothing: " + {"lost": "it's lost", "goes_on": "nothing ends it", "holds": "it's won, but nobody fights here: the attack has to be strong enough", "won": "it's WON. That is hardly meant"}[report.idle])
 	if as_json:
 		print(JSON.stringify(all, "  "))
 	return 1 if bad > 0 else 0

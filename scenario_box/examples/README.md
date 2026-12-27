@@ -1,6 +1,6 @@
 # Scenarios that come with the mod
 
-**None of these has been won in the game yet.** *The Quiet Road* was started there several times in December 2026. The hidden men were found and the trucks were gone at once, so it was rebuilt, and the new version hasn't been tried there. Nor has anything that was added to these battles since: the choices, calls, countdowns and second halves. Strengths and times are guesses until then. `cold_engine`, *The Quiet Road* and *Bread Run* are on maps of the game that were picked for them, and their places were set by pictures of those maps. *The Chapel* has land drawn for it, because none of those had a chapel. `last_truck` draws its own towns, roads, rivers and woods, so its places already fit the land. `side_by_side` and `face_to_face` have maps drawn for them.
+**None of these has been won in the game yet.** *The Quiet Road* was started there several times in December 2026. The hidden men were found and the trucks were gone at once, so it was rebuilt, and the new version hasn't been tried there. Nor has anything that was added to these battles since: the choices, calls, countdowns and second halves. Strengths and times are guesses until then. `cold_engine`, *The Quiet Road* and *Bread Run* are on maps of the game that were picked for them, and their places were set by pictures of those maps. *The Chapel*, *Borrowed Tank* and *He Knows Where* have land drawn for them. `last_truck` draws its own towns, roads, rivers and woods, so its places already fit the land. `side_by_side` and `face_to_face` have maps drawn for them.
 
 | Pack | What it is | Worth copying for |
 | --- | --- | --- |
@@ -8,6 +8,8 @@
 | `small_battles` | *The Quiet Road*, an ambush of about 6 minutes, and the way home from it | Men who lie in wait, then change hands during the battle, sooner if the player says "Now!". A column that stops and drives on. An optional goal that costs time |
 | | *The Chapel*, a last stand of about 8 minutes | Waves from a side that changes from start to start, a minute to prepare with a question, artillery that the player calls for, help that arrives |
 | | *Bread Run*, a convoy of about 8 minutes | Vehicles on a route that wait and go on when the player says so, men who ride and climb out, a countdown, houses added to a map of the game |
+| | *Borrowed Tank*, an attack of about 10 minutes | A tank that is lent and wanted back, a danger in one of two places, one load of shells for either, mines to drive around, land drawn for it with a ford and a ridge |
+| | *He Knows Where*, a hunt of about 10 minutes for one man | Somebody who is in one of three houses, a call that buys knowledge with time, an alarm that shortens a countdown, a prisoner who has to be kept, a car that can be stopped |
 | `cold_engine` | *Cold Engine*, a rescue of about 8 minutes. An AI assistant wrote it from the guide and nothing else, as a test of the guide | People who are handed over to the player when they are found, a choice, a pursuit that depends on it and comes from one of two sides |
 
 ## Hold Your Fire
@@ -17,12 +19,12 @@ One platoon, one doctor, and a voice on the radio that says it is on your side. 
 | Mission | What it is | Worth copying for | What it leaves behind |
 | --- | --- | --- | --- |
 | `sallow_bridge` | *The Sallow Bridge*: hold the last bridge, and blow it or fetch six engineers first | Goals that teach by doing, a count and clocks on the screen, a choice that changes the whole second half, reminders for whoever hesitates | The bridge, the engineers |
-| `last_truck` | *The Last Truck*: a farm full of wounded and three trucks | A surprise that was hinted at, a choice, someone who takes over the lines of the dead | The doctor, the trucks |
-| `radio_silence` | *Radio Silence*: sneak up to a radio station | Soldiers who notice and need a moment to call, an alarm, somebody who gets away or is taken alive | The voice, Column Four |
-| `house_call` | *House Call*: fetch the doctor. Only if they stayed at the farm | A truck that follows when the way is open, an enemy who keeps their word | A truce, Captain Maren awake or not |
-| `three_minutes_late` | *Three Minutes Late*: a convoy with two roads. Only if the doctor came along | As many trucks as came home before, two ways through the same mission | The trucks, Captain Maren awake or not |
-| `their_frequency` | *Their Frequency*: three targets in any order, and home before it gets light | An own step used twice, a commander with a post, targets that make the last mission easier | Guns, fuel, Colonel Strake |
-| `hold_your_fire` | *Hold Your Fire*: the last line | A battle put together from everything before, a question whose answer the player may already know, a roll call | |
+| `last_truck` | *The Last Truck*: a farm full of wounded and three trucks | A surprise that was hinted at, a choice with a clock, mortars to call for that two targets share, someone who takes over the lines of the dead | The doctor, the trucks |
+| `radio_silence` | *Radio Silence*: sneak up to a radio station | Soldiers who notice and need a moment to call, an alarm, a noise that draws a patrol away, somebody who gets away or is taken alive | The voice, Column Four |
+| `house_call` | *House Call*: fetch the doctor. Only if they stayed at the farm | A truck that follows when the way is open, a few calls for smoke, an enemy who keeps their word | A truce, Captain Maren awake or not |
+| `three_minutes_late` | *Three Minutes Late*: a convoy with two roads. Only if the doctor came along | As many trucks as came home before, two ways through the same mission, a train on a clock | The trucks, Captain Maren awake or not |
+| `their_frequency` | *Their Frequency*: three targets in any order, and home before it gets light | An own step used twice, guards who can be sent away at a risk, a commander with a post, targets that make the last mission easier | Guns, fuel, Colonel Strake |
+| `hold_your_fire` | *Hold Your Fire*: the last line | A battle put together from everything before, a question whose answer the player may already know, a charge that works once, a last attack from either side, a roll call | |
 
 Sgt. Reyk, Cpl. Lind and Cpl. Sima stay dead if they die, and somebody else says their lines. What is remembered is in `campaigns/hold_your_fire.json`. `dev/tests/campaign.gd` plays the campaign from beginning to end without battles, on three ways.
 
@@ -35,8 +37,8 @@ Sgt. Reyk, Cpl. Lind and Cpl. Sima stay dead if they die, and somebody else says
 | `side_by_side` | *Until Morning*, together, about 20 minutes. A village, a winter night, attacks from three sides, and one lorry that could take the villagers away | Waves that somebody can stop early, a vote that costs something, several endings |
 | | *On Three*, together, about 15 minutes. Three teams, three targets, and an alarm that starts with the first bang | Jobs that have to be done at the same moment, an optional goal |
 | | *Nine Loads*, together, about 14 minutes. Three villages, three trucks, and a bridge that won't stay | Driving back and forth, a score that decides the ending |
-| `face_to_face` | *Three Bells*, against each other, about 15 minutes. Three villages give points to whoever holds them | A score for each side, new men for everybody, a draw |
-| | *The Fox*, one against up to three, about 14 minutes. The fox picks one of three ways out, and the hunters hear rumours | Sides that know different things, hints that may be wrong |
+| `face_to_face` | *Three Bells*, against each other, about 15 minutes. Three bells give points to whoever holds their villages, and now and then one counts double. The AI leads a side without players | A score for each side on the screen, signs that change, buttons for a barrage, a draw |
+| | *The Fox*, one against up to three, about 14 minutes. The fox pays for one of three roads and has to stay alive until its guard comes on. The hunters hear rumours, and some are lies. The AI leads a side without players | Sides that know different things, false hints, calls for each role, a countdown for both |
 | | *Three Lines*, attack against defence, up to 18 minutes. The clock starts anew with each line that falls | Times counted from another trigger, a step of your own used three times |
 
 ## The files

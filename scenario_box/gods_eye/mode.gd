@@ -126,7 +126,8 @@ func engine():
 func _battle_ticked(time: float) -> void:
 	var passed := time - _ticked
 	_ticked = time
-	if _hint and time >= 3.0:
+	# At the start a player needs the goal, not this.
+	if _hint and time >= 90.0:
 		_hint = false
 		if not _open and _rights().on:
 			told.emit({"m": "hint", "key": key.call()})

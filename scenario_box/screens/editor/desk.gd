@@ -31,6 +31,7 @@ var houses: RefCounted
 var street: RefCounted           # edit/street.gd: many buildings at once
 var rolling: RefCounted          # edit/rolling.gd: hills all over the map
 var detour: RefCounted           # edit/detour.gd: roads around a lake
+var by_road: RefCounted          # edit/by_road.gd: the way along the roads for vehicles
 var good_for: RefCounted         # edit/good_for.gd: what a map is good for
 var ways: RefCounted             # edit/ways.gd: round bends, and a road to a town
 var roll_amount := "some"        # few, some or many of them
@@ -733,6 +734,34 @@ func title_of(id: String) -> String:
 
 
 
+const NEAR_TOWN := 250.0
+
+## Where a piece of land lies, for lists full of "Road 3" and "Wood 5": which towns a road joins, and near which town the rest is.
+func where_is(id: String) -> String:
+	var layer := layer_of(id)
+	if not layer.begins_with("country.") or layer in ["country.towns", "country.starts"]:
+		return ""
+	var towns := ids("country.towns")
+	if layer in ["country.roads", "country.rivers"]:
+		var passed := []
+		for p in points_of(id):
+			for town in towns:
+				if town not in passed and hold_of(town).distance_to(p) < map_data.width_of("country.towns", entry(town)) * 0.5 + 30.0:
+					passed.append(town)
+		if passed.size() > 1:
+			return say("where.joins", {"from": title_of(passed[0]), "to": title_of(passed[-1])})
+		return say("where.near", {"town": title_of(passed[0])}) if passed.size() == 1 else ""
+	var at: Vector2 = map_data.middle_of(layer, drawn(id))
+	var best := ""
+	var least := INF
+	for town in towns:
+		var far: float = hold_of(town).distance_to(at) - map_data.width_of("country.towns", entry(town)) * 0.5
+		if far < least:
+			best = town
+			least = far
+	return say("where.near", {"town": title_of(best)}) if least < NEAR_TOWN else ""
+
+
 func tool_shape() -> String:
 	match tool.layer:
 		"": return ""
@@ -883,6 +912,51 @@ func reach_over(id: String, only_ask := false) -> bool:
 	return true
 
 
+const GAP_ROOM := 1.5             # metres beside a road that stay free, too
+const LEAST_LEFT := 6.0           # a rest shorter than this isn't worth keeping
+
+## Parts a trench or a ditch where roads cross it, so that vehicles get through. False if that changes nothing or leaves nothing.
+func leave_gap(id: String, only_ask := false) -> bool:
+	var before: Variant = entry(id)
+	if not before is Dictionary or map_data.shape_of("works", before) != "line":
+		return false
+	var line := points_of(id)
+	var land: Dictionary = map_data.land(edits.scenario.map if edits.scenario.get("map") is Dictionary else {}, survey)
+	var mine: float = map_data.width_of("works", before) * 0.5
+	var roads := []              # [points, how far they reach]
+	for road in land.roads.values() + (survey.streets if survey.get("streets") is Array else []):
+		if road is Dictionary:
+			roads.append([map_data.points_of("country.roads", road), map_data.width_of("country.roads", road) * 0.5 + mine + GAP_ROOM])
+	var left := [PackedVector2Array()]
+	var cut := false
+	for i in line.size():
+		var from := line[maxi(i - 1, 0)]
+		var steps := maxi(1, ceili(from.distance_to(line[i]))) if i > 0 else 1
+		for k in range(1, steps + 1):
+			var p := from.lerp(line[i], float(k) / steps)
+			if roads.any(func(road: Array) -> bool: return map_data.distance_to_line(road[0], p) < road[1]):
+				cut = true
+				if not left[-1].is_empty():
+					left.append(PackedVector2Array())
+			elif k == steps or left[-1].is_empty():
+				left[-1].append(p)
+			elif steps > 1 and roads.any(func(road: Array) -> bool: return map_data.distance_to_line(road[0], from.lerp(line[i], float(k + 1) / steps)) < road[1]):
+				left[-1].append(p)
+	left = left.filter(func(part: PackedVector2Array) -> bool: return part.size() > 1 and map_data.length_of(part) >= LEAST_LEFT)
+	if not cut or left.is_empty():
+		return false
+	if not only_ask:
+		edits.begin(say("do.leave_gap"))
+		for i in left.size():
+			var points := Array(left[i]).map(func(p: Vector2) -> Array: return map_data.to_data(p))
+			if i == 0:
+				edits.change(id, {"points": points})
+			else:
+				edits.add("works", before.duplicate(true).merged({"points": points}, true))
+		edits.finish()
+	return true
+
+
 ## Whether the tool puts something small on a spot, of which people want many.
 func can_strew() -> bool:
 	return tool.layer == "craters" or tool.layer == "props" and map_data.shape_of("props", {"kind": tool.kind}) == "spot"
@@ -914,6 +988,10 @@ func troubles_in_hand() -> Dictionary:
 			if at.size() == 2 and at[0] in ["buildings", "works", "props", "craters"]:
 				rest.map[at[0]] = rest.map[at[0]].duplicate()
 				rest.map[at[0]].erase(at[1])
+			elif at.size() == 2 and at[0] == "country.towns" and entry(id) != null and edits.entry(id) != null:
+				rest.map["country"] = rest.map.country.duplicate()
+				rest.map.country["towns"] = rest.map.country.towns.duplicate()
+				rest.map.country.towns.erase(at[1])
 		street.check.check(rest, survey)
 		_ground_without = now
 		_ground_known = false
@@ -941,7 +1019,7 @@ const NAMED_BY_CHECK := ["buildings", "works", "props", "craters", "changes", "c
 
 ## What the check would say about this new thing, "" if nothing.
 func trouble_with(which: String, new: Dictionary) -> String:
-	if not which in ["buildings", "works", "props", "craters"]:
+	if not which in ["buildings", "works", "props", "craters", "country.towns"]:
 		return ""
 	_know_ground()
 	return street.check.trouble(which, new)
@@ -1123,6 +1201,12 @@ func time_for(metres: float, drive := false, short := false) -> String:
 		unit = "s"
 	var time: String = "%d %s" % [both[0], unit] if both[0] == both[1] else say("one.from_to", {"least": both[0], "most": "%d %s" % [both[1], unit]})
 	return time if short else say("one.by_vehicle" if drive else "one.on_foot", {"time": time})
+
+
+## The way for a vehicle along the roads, without where it begins. Empty if no road helps.
+func road_way(from: Vector2, to: Vector2) -> PackedVector2Array:
+	by_road.read(edits.scenario.map if edits.scenario.get("map") is Dictionary else {}, survey)
+	return by_road.way(from, to)
 
 
 func _lines_of(which: String, land: Dictionary, without := "") -> Array:
@@ -1312,7 +1396,22 @@ func _add_to_mission(made: Dictionary) -> String:
 		if whom != "":
 			mission.change(id, {"owner": "story", "order": hold_there(id)})
 			tell(say("acts.guards", {"who": mission.title(whom)}))
+		else:
+			_keep_place(id)
 	return id
+
+
+# Whoever is put into a village or an area is there to hold it. "Go for the enemy" would leave it empty.
+func _keep_place(id: String) -> void:
+	var at: Variant = mission.stands(id)
+	if not at is Vector2:
+		return
+	if town_at(at) == "" and not mission.ids("areas").any(func(area: String) -> bool: return is_in_area(at, area)):
+		return
+	var order := hold_there(id)
+	if order.has("place"):
+		mission.change(id, {"owner": "story", "order": order})
+		tell(say("acts.keeps", {"place": mission.title("places." + order.place)}))
 
 
 func _somebody_to_guard(id: String) -> String:
@@ -1372,7 +1471,7 @@ func add_area(made: Dictionary) -> String:
 
 const POST := 40                       # metres around a group that stays where it is on open land
 const BESIDE_THEM := 120.0             # metres from somebody who has to be freed, for those who guard them
-const NEAR_TOWN := 300.0              # metres around a town in which a place is called after it
+const CALLED_AFTER := 300.0              # metres around a town in which a place is called after it
 const WAYS := ["n", "ne", "e", "se", "s", "sw", "w", "nw"]
 
 ## What a place there is called after the nearest town: "East Weir", "North of Weir". "" far from every town with a name. Players
@@ -1386,7 +1485,7 @@ func name_near(p: Vector2) -> String:
 			continue
 		var way: Vector2 = p - map_data.point(town.at)
 		var room: float = map_data.width_of("country.towns", town) * 0.5
-		if way.length() - room < minf(near, NEAR_TOWN):
+		if way.length() - room < minf(near, CALLED_AFTER):
 			near = way.length() - room
 			var side_: String = WAYS[posmod(roundi((way.angle() + PI * 0.5) / (PI * 0.25)), 8)]
 			best = say("near.%s.%s" % ["in" if near <= 0.0 else "out", side_], {"town": mission.read(town.name)})

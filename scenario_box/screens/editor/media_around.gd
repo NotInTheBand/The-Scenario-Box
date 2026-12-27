@@ -1,4 +1,4 @@
-extends Control
+extends RefCounted
 ## The tab "Sounds around" of the sheet for sounds: what the world of the mission sounds like. Each entry is a file, or several that
 ## take turns, with where it is heard, how often, and when. The panel at the right changes one (`_sound` in `mission_details.gd`).
 ##
@@ -7,57 +7,44 @@ extends Control
 const MOST_SHOWN := 60
 const LONGEST_PAUSE := 2.0          # seconds, while a maker listens: nobody wants to wait for the next thunder
 
-var sheet: Control
+var media: Control                 # media.gd, the sheet
 var mission: RefCounted:
-	get: return sheet.mission
+	get: return media.mission
 var parts: RefCounted:
-	get: return sheet.parts
+	get: return media.parts
 var look: RefCounted:
-	get: return sheet.look
+	get: return media.look
 var window: CanvasLayer:
-	get: return sheet.window
+	get: return media.window
 var files: RefCounted:
-	get: return sheet.window.files
-var media: Control:
-	get: return sheet.media
+	get: return media.files
 
-var _scroll: ScrollContainer
-var _all: VBoxContainer
 var _player: Node                   # screens/around.gd, made when somebody first listens
 var _heard := ""                    # the sound that a maker listens to
 var _buttons := []                  # those that say "listen" or "stop"
 
 
 func say(key: String, values := {}) -> String:
-	return sheet.say(key, values)
+	return media.say(key, values)
 
 
-func _ready() -> void:
-	_all = look.column(6)
-	_scroll = parts.scroll(parts.padded(_all, 26, 20, 26, 60))
-	_scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(_scroll)
-	set_process(false)
-
-
-func fill() -> void:
-	var before := _scroll.scroll_vertical
-	parts.clear(_all)
-	_all.custom_minimum_size.x = clampf(size.x - 60.0, 300.0, 900.0)
-	_all.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+func fill(all: VBoxContainer) -> void:
 	var some := entries()
 	if some.is_empty():
-		_all.add_child(parts.nothing_yet(say("around.none_yet"), [[say("new.sounds"), ask_new]]))
+		all.add_child(parts.nothing_yet(say("around.none_yet"), [[say("new.sounds"), ask_new]]))
 		return
-	_all.add_child(look.paragraph(say("around.about"), 5, 14, look.SOFT))
-	_all.add_child(look.gap(4))
+	all.add_child(look.paragraph(say("around.about"), 5, 14, look.SOFT))
+	all.add_child(look.gap(4))
 	for id: String in some.slice(0, MOST_SHOWN):
-		_row(id)
+		_row(all, id)
 	var add: Button = parts.button(say("new.sounds"), ask_new, "plus")
 	add.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	_all.add_child(look.gap(4))
-	_all.add_child(add)
-	_scroll.set_deferred("scroll_vertical", before)
+	all.add_child(look.gap(4))
+	all.add_child(add)
+
+
+func tools() -> Array:
+	return [parts.button(say("media.add"), media.ask_for_files, "plus")]
 
 
 func entries() -> Array:
@@ -72,13 +59,13 @@ func hint() -> String:
 	return say("hint.sounds")
 
 
-func _row(id: String) -> void:
+func _row(all: VBoxContainer, id: String) -> void:
 	var e: Dictionary = mission.entry(id)
-	var row: HBoxContainer = media._panel(id in sheet.desk.chosen, _all)
+	var row: HBoxContainer = media.panel(all, id in window.desk.chosen)
 	row.get_parent().gui_input.connect(func(event: InputEvent) -> void:
 		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 			window._let_go()
-			sheet.desk.choose.call_deferred([id]))
+			window.desk.choose.call_deferred([id]))
 	row.add_child(listen_button(id, false))
 	var words: VBoxContainer = look.column(1)
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -110,7 +97,7 @@ static func as_files(all: Array) -> Dictionary:
 
 func _what(e: Dictionary) -> String:
 	var all := files_of(e)
-	return media._called(all[0] if not all.is_empty() else null) if all.size() < 2 else say("around.files", {"count": all.size()})
+	return media.called(all[0] if not all.is_empty() else null) if all.size() < 2 else say("around.files", {"count": all.size()})
 
 
 func where(e: Dictionary) -> String:
@@ -147,12 +134,12 @@ func ask_new(then := Callable()) -> void:
 			if then.is_valid():
 				then.call(id)
 			else:
-				sheet.desk.choose([id])
+				window.desk.choose([id])
 				window._details.focus_name.call_deferred())
 
 
 func ask_file(done: Callable) -> void:
-	media.choose(Rect2(window._root.size * 0.5 - Vector2(165, 200), Vector2.ZERO), "ogg", null, func(file: Variant) -> void:
+	media.choose(Rect2(window._root.size * 0.5 - Vector2(165, 200), Vector2.ZERO), "sound", null, func(file: Variant) -> void:
 		if file is String:
 			done.call(file))
 
@@ -170,28 +157,29 @@ func make(some: Array, more := {}) -> String:
 		fields["one"] = true
 	var id: String = mission.add("sounds", fields.merged(more), _stem(some[0]))
 	if id == "":
-		sheet.desk.tell(sheet.desk.edits.why)
+		window.desk.tell(window.desk.edits.why)
 	return id
 
 
 ## Files that were dropped onto this tab. With a sound chosen they go into that one.
-func came(some: Array) -> void:
-	some = some.filter(func(file: String) -> bool: return not file.get_extension() in ["png", "jpg", "jpeg"])
-	if some.is_empty():
-		return
+func came(some: Array) -> int:
+	some = some.filter(func(file: String) -> bool: return file.get_extension() in files.reader_script().SOUNDS)
+	if some.is_empty() or media.open_tab != "around" or not media.is_visible_in_tree():
+		return 0
 	var most := int(mission.words.get("limits", {}).get("files_in_sound", 12))
-	var chosen: String = sheet.desk.chosen[0] if sheet.desk.chosen.size() == 1 and mission.part_of(sheet.desk.chosen[0]) == "sounds" else ""
+	var chosen: String = window.desk.chosen[0] if window.desk.chosen.size() == 1 and mission.part_of(window.desk.chosen[0]) == "sounds" else ""
 	if chosen != "":
 		var have := files_of(mission.entry(chosen))
 		mission.change(chosen, as_files((have + some.filter(func(f: String) -> bool: return not f in have)).slice(0, most)))
-		return
+		return 0
 	var made := []
 	mission._as_one(say("do.add", {"what": say("one.sound")}), func() -> void:
 		for group: Array in together(some):
 			made.append(make(group.slice(0, most))))
 	made = made.filter(func(id: String) -> bool: return id != "")
 	if made.size() == 1:
-		sheet.desk.choose(made)
+		window.desk.choose(made)
+	return 0                         # that is for those that found a place of their own
 
 
 ## [["thunder_1.ogg", "thunder_2.ogg"], ["rain.ogg"]]
@@ -241,19 +229,19 @@ func listen(id: String) -> void:
 		if stream is AudioStream:
 			streams.append(stream)
 	if streams.is_empty():
-		sheet.desk.tell(say("media.cant_play"))
+		window.desk.tell(say("media.cant_play"))
 		return
 	window.sound.let_go()
 	if _player == null:
 		_player = window.late.call("screens/around.gd").new()
-		add_child(_player)
+		media.add_child(_player)
+		_player.all_over.connect(stop)
 	var shown: Dictionary = e.duplicate()
 	for key in ["pause", "pause_up_to"]:
 		if _player.seconds(e.get(key)) > LONGEST_PAUSE:
 			shown[key] = "0:%02d" % int(LONGEST_PAUSE)
 	_player.play({"n": 1, "seed": randi(), "sound": "it", "starts": 0.0}, shown, streams, false)
 	_heard = id
-	set_process(true)
 	_show_playing()
 
 
@@ -261,13 +249,7 @@ func stop() -> void:
 	if _player != null:
 		_player.let_go()
 	_heard = ""
-	set_process(false)
 	_show_playing()
-
-
-func _process(_passed: float) -> void:
-	if _player == null or _player.names().is_empty() or not window.visible or mission.entry(_heard) == null:
-		stop()
 
 
 func _show_playing() -> void:

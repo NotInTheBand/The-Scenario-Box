@@ -34,8 +34,8 @@ var _number: Label
 var _views := {}
 var media: Control:                # sounds and faces, also for a talk and a person
 	get: return page("music")
-var around: Control:               # what the world sounds like, a tab of the same sheet
-	get: return media.around
+var around: RefCounted:               # what the world sounds like, a tab of the same sheet
+	get: return media.tab("around")
 var _sheets: Control
 var _pages := {}                   # rows of which one entry fills the sheet: roles and unit types
 var _ready_to_fill := false
@@ -135,7 +135,7 @@ func sounds_at(place: String) -> Array:
 ## Nothing that a maker listens to goes on.
 func hush() -> void:
 	if _pages.has("music"):
-		media.around.stop()
+		around.stop()
 
 
 ## What was typed as a script a moment ago counts now.
@@ -209,7 +209,7 @@ func _fill_head() -> void:
 		for one in now().tools():
 			_head.add_child(one)
 		if not desk.layer in mission.ALONE:
-			_head.add_child(parts.button(say("new." + desk.layer), window.begin_entry.bind(desk.layer), "plus"))
+			_head.add_child(parts.button(say("new." + window.kind_of_new()), window.begin_entry.bind(window.kind_of_new()), "plus"))
 		return
 	if e == null and window.last_try.is_there():
 		_head.add_child(parts.button(say("last.open"), window.last_try.open, "", say("last.open_tip")))

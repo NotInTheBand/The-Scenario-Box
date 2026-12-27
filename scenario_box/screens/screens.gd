@@ -103,7 +103,7 @@ func setup(load_script: Callable, words: Dictionary) -> bool:
 	add_child(sound)
 	around = _scripts.around.new()
 	around.bus = sound.CHANNELS.around
-	around.before = sound.make_channels
+	around.before = sound._make_channels
 	add_child(around)
 	tips = _scripts.tips.new()
 	tips.setup(look, show_manager)
@@ -124,7 +124,7 @@ func use_settings(the_settings: RefCounted) -> void:
 
 # Also in the middle of a line: nobody is left with neither words nor voice.
 func _use_volumes() -> void:
-	sound.use({voices = settings.value("voices"), music = settings.value("music"), around = settings.value("sounds"), signals = settings.value("signals"), subtitles = settings.value("subtitles")})
+	sound.use({voices = settings.value("voices"), noises = settings.value("noises"), music = settings.value("music"), sounds = settings.value("sounds"), signals = settings.value("signals"), subtitles = settings.value("subtitles")})
 	if _talk != null and (sound.subtitles or sound.volumes.voices <= 0.0):
 		_talk.show_words()
 

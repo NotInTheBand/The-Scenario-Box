@@ -5147,10 +5147,11 @@ func _sounds_around() -> void:
 	edits.set_part(["places"], {"church": {"at": [0, 0], "radius": 20, "name": "Church"}})
 	await layer("music")
 	var media: Control = sheet.media
-	await t.push(say("around.tab"))
-	var around: Control = sheet.around
-	ok("sounds around have a tab of their own", around.visible and not media._scroll.visible)
-	ok("an empty one says what it is for", _texts(around).contains("Rain"))
+	await t.push(say("media.tab.around"))
+	var around: RefCounted = sheet.around
+	ok("sounds around have a tab of their own", media.open_tab == "around")
+	ok("the button for something new follows", w._list.find_children("*", "Button", true, false).any(func(b: Button) -> bool: return b.text == say("new.sounds")) and sheet._head.find_children("*", "Button", true, false).any(func(b: Button) -> bool: return b.text == say("new.sounds")))
+	ok("an empty one says what it is for", _texts(media).contains("Rain"))
 	if not w.files.is_mine():
 		w.save(func() -> void: pass)
 		await t._wait(0.3)
@@ -5160,7 +5161,7 @@ func _sounds_around() -> void:
 	edits.undo()
 	ok("in one step", mission.all_of("sounds").is_empty())
 	edits.redo()
-	ok("nothing plays them yet, and the tab says so", _texts(around).contains(say("music.never")))
+	ok("nothing plays them yet, and the tab says so", _texts(media).contains(say("music.never")))
 	desk.choose(["sounds.rain"])
 	await t._wait(0.1)
 	ok("the panel shows the one that is chosen", w._details.find_children("*", "Button", true, false).any(func(b: Button) -> bool: return b.text == "rain.ogg"))
@@ -5170,7 +5171,7 @@ func _sounds_around() -> void:
 	await t.push(say("around.everywhere"))
 	await _take("Church")
 	ok("it gets a place", mission.entry("sounds.rain").get("at") == "church")
-	ok("and says so", _texts(around).contains("Church"))
+	ok("and says so", _texts(media).contains("Church"))
 	await t.shot("sounds_around")
 	await t.push(say("around.listen"))
 	await t._wait(0.2)
@@ -5195,7 +5196,7 @@ func _sounds_around() -> void:
 	ok("which follows a new name", mission.entry(made).do == [{"sound": "storm"}])
 	ok("a step offers the sounds, and all of them to stop", mission.options("sound").map(func(o: Array) -> String: return o[0]) == ["storm", "rain"] and mission.options("sound_or_all")[0][0] == "all")
 	await layer("music")
-	await t.push(say("around.tab"))
+	await t.push(say("media.tab.around"))
 	await t._wait(0.5)
 	ok("the check has nothing against it", not w.found.any(func(f: Dictionary) -> bool: return str(f.get("id", "")).begins_with("sounds.")))
 	ok("every file knows what uses it", media.used_files().has("media/rain.ogg"))
@@ -5230,7 +5231,7 @@ func _sounds_and_faces() -> void:
 	await layer("music")
 	var media: Control = sheet.media
 	ok("sounds and faces have a sheet", sheet.visible and sheet.now() == media)
-	ok("every line that can be recorded has a name", media.lines().map(func(l: Dictionary) -> String: return l.called) == ["radio_check_1", "radio_check_2", "briefing_1"])
+	ok("every line that can be recorded has a name", media.tab("voices").lines().map(func(l: Dictionary) -> String: return l.called) == ["radio_check_1", "radio_check_2", "briefing_1"])
 	if not w.files.is_mine():
 		w.get_window().files_dropped.emit(PackedStringArray([pc.path_join("night watch.ogg")]))
 		await t._wait(0.1)
@@ -5284,18 +5285,21 @@ func _sounds_and_faces() -> void:
 	ok("trying the battle ends it, too", not w.sound.is_talking() and AudioServer.get_bus_index("ScenarioBoxVoices") < 0)
 	t.editor.come_back()
 	var all: Array = [["radio_check_1", "over"], ["radio_check_2", "do_you_hear"], ["radio_check_3", "good"], ["ending_won", "well_done"]].map(func(l: Array) -> Dictionary: return {"called": l[0], "words": l[1]})
-	ok("a recording finds its line after others were put in between", ["radio_check_2_good", "radio_check_2", "radio_check_1_over", "ending_won_well_done", "ending_won", "radio_check_9_what", "other_1"].map(func(file: String) -> String: return media.line_for(file, all).get("called", ""))
+	ok("a recording finds its line after others were put in between", ["radio_check_2_good", "radio_check_2", "radio_check_1_over", "ending_won_well_done", "ending_won", "radio_check_9_what", "other_1"].map(func(file: String) -> String: return media.tab("voices").line_for(file, all).get("called", ""))
 		== ["radio_check_3", "radio_check_2", "radio_check_1", "ending_won", "ending_won", "", ""])
-	media.copy_lines()
+	media.tab("voices").copy_lines()
 	var copied := DisplayServer.clipboard_get() if DisplayServer.get_name() != "headless" else ""
 	ok("the lines to record can be copied, without those that are recorded", DisplayServer.get_name() == "headless"
 		or copied.contains("radio_check_2_good.ogg\tRiker\tGood.") and copied.contains("briefing_1_listen.ogg\tRiker\tListen.") and not copied.contains("radio_check_1.ogg"))
 	desk.choose([])
 	await t._wait(0.5)
-	await t.shot("64-sounds-and-faces")
+	for which in media.TABS:
+		media.show_tab(which)
+		await t._wait(0.1)
+		await t.shot("64-sounds-and-faces-" + which)
 	var used: Dictionary = media.used_files()
 	ok("who uses a file is known", used.has("media/radio_check_1.ogg") and used.has("media/night_watch.ogg") and not used.has("media/small.png"))
-	media._ask_remove("media/small.png")
+	media.tab("files").ask_remove("media/small.png")
 	await t._wait(0.05)
 	var sure: Array = w._sheet.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.text == say("menu.remove"))
 	ok("Enter alone deletes no file for good", w._sheet.get_viewport().gui_get_focus_owner() is Button and w._sheet.get_viewport().gui_get_focus_owner().text == say("pick.cancel"))

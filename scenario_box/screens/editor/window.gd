@@ -2420,7 +2420,7 @@ func _fill_rows() -> void:
 	if wanted == "":
 		all = desk.ids(desk.layer)
 		if desk.work == "mission" and not desk.layer in mission.ON_MAP and not desk.layer in mission.ALONE:
-			var new_one: Button = parts.button(_say("new." + desk.layer), begin_entry.bind(desk.layer), "plus")
+			var new_one: Button = parts.button(_say("new." + kind_of_new()), begin_entry.bind(kind_of_new()), "plus")
 			new_one.add_theme_stylebox_override("normal", look.box(Color.TRANSPARENT, 38, 5))
 			_list.add_child(new_one)
 			if desk.layer == "triggers":
@@ -2655,6 +2655,11 @@ func choose_thing(id: String, spot := "") -> void:
 		look_at_thing(id)
 
 
+## What the button for something new makes in the open row. Two kinds share the row with the sounds.
+func kind_of_new() -> String:
+	return _mission_sheet.media.new_kind() if desk.layer == "music" else desk.layer
+
+
 ## "New goal" asks which one, because the text and what it needs follow from that. The others begin empty.
 func begin_entry(row: String) -> void:
 	if row == "goals":
@@ -2734,7 +2739,7 @@ func _begin_talk() -> void:
 
 ## Music begins with its file, and is called like it.
 func _ask_music() -> void:
-	_mission_sheet.now().choose(Rect2(_root.size * 0.5 - Vector2(165, 200), Vector2.ZERO), "ogg", null, func(file: Variant) -> void:
+	_mission_sheet.now().choose(Rect2(_root.size * 0.5 - Vector2(165, 200), Vector2.ZERO), "sound", null, func(file: Variant) -> void:
 		if not file is String:
 			return
 		var id: String = mission.add("music", {"file": file}, file.get_file().get_basename())

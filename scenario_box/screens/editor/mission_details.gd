@@ -1235,9 +1235,9 @@ func _music(e: Dictionary) -> void:
 	var sheet: Control = window._mission_sheet
 	_heading(say("one.music"))
 	_short_name()
-	var pick: Button = parts.button(sheet.media._called(e.get("file")), Callable())
+	var pick: Button = parts.button(sheet.media.called(e.get("file")), Callable())
 	pick.clip_text = true
-	pick.pressed.connect(func() -> void: sheet.media.choose(pick.get_global_rect(), "ogg", e.get("file"), func(now: Variant) -> void: _change({"file": now}), false))
+	pick.pressed.connect(func() -> void: sheet.media.choose(pick.get_global_rect(), "sound", e.get("file"), func(now: Variant) -> void: _change({"file": now}), false))
 	_pair(say("music.file"), pick)
 	var loud: Variant = e.get("loudness")
 	_all.add_child(parts.pair(say("music.loudness"), parts.number(clampf(float(loud), 1.0, 100.0) if loud is float or loud is int else 100.0, 1, 100, 1, func(now: float) -> void: _change({"loudness": int(now) if now < 100 else null})), "%"))
@@ -1263,7 +1263,7 @@ const REACH := 200.0
 ## What the world sounds like: its files, where it is heard, how often and when.
 func _sound(e: Dictionary) -> void:
 	var media: Control = window._mission_sheet.media
-	var around: Control = media.around
+	var around: RefCounted = media.tab("around")
 	_heading(say("one.sound"))
 	_short_name()
 	var id := _id
@@ -1310,18 +1310,18 @@ func _sound(e: Dictionary) -> void:
 
 
 # One row for each file: listen, take another one, sooner or later, out.
-func _sound_files(e: Dictionary, media: Control, around: Control) -> void:
+func _sound_files(e: Dictionary, media: Control, around: RefCounted) -> void:
 	var some: Array = around.files_of(e)
 	var made: VBoxContainer = look.column(4)
 	var put := func(all: Array) -> void: _change(around.as_files(all))
 	for i in some.size():
 		var row: HBoxContainer = look.row(4)
-		row.add_child(media._play_button(some[i], e.get("loudness", 100)))
-		var pick: Button = parts.button(media._called(some[i]), Callable())
+		row.add_child(media.play_button(some[i], e.get("loudness", 100)))
+		var pick: Button = parts.button(media.called(some[i]), Callable())
 		pick.clip_text = true
 		pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		pick.tooltip_text = some[i].get_file()
-		pick.pressed.connect(func() -> void: media.choose(pick.get_global_rect(), "ogg", some[i], func(now: Variant) -> void:
+		pick.pressed.connect(func() -> void: media.choose(pick.get_global_rect(), "sound", some[i], func(now: Variant) -> void:
 			if now is String:
 				var all := some.duplicate()
 				all[i] = now
@@ -1341,7 +1341,7 @@ func _sound_files(e: Dictionary, media: Control, around: Control) -> void:
 		made.add_child(row)
 	if some.size() < int(mission.words.limits.get("files_in_sound", 12)):
 		var add: Button = parts.button(say("around.add_file") if not some.is_empty() else say("around.first_file"), Callable(), "plus")
-		add.pressed.connect(func() -> void: media.choose(add.get_global_rect(), "ogg", null, func(now: Variant) -> void:
+		add.pressed.connect(func() -> void: media.choose(add.get_global_rect(), "sound", null, func(now: Variant) -> void:
 			if now is String:
 				put.call(some + [now])))
 		made.add_child(add)

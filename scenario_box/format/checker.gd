@@ -36,7 +36,7 @@ const SEND_DATA_FILES := 200
 const SEND_MEDIA_FILES := 300
 const SEND_DATA := 4 * 1024 * 1024
 const SEND_MEDIA := 32 * 1024 * 1024
-const SEND_EACH := {"json": 2 * 1024 * 1024, "ogg": 4 * 1024 * 1024, "png": 2 * 1024 * 1024}
+const SEND_EACH := {"json": 2 * 1024 * 1024, "ogg": 4 * 1024 * 1024, "mp3": 4 * 1024 * 1024, "wav": 4 * 1024 * 1024, "png": 2 * 1024 * 1024}
 const MOST_COMPARED := 200000
 const MOST_FILLED := 500000           # values looked up in texts
 const ONLY_PICKED := "The player picks the difficulty before the battle, and it can't change afterwards."
@@ -113,7 +113,7 @@ func check() -> bool:
 	r.sums = {}
 	_file = "pack.json"
 	_format(r.pack)
-	_unknown("", r.pack, ["format", "needs_box", "languages", "campaigns", "scenarios", "pieces", "people", "unit_types", "harmless_mods", "name", "sending", "pages", "changes"])
+	_unknown("", r.pack, ["format", "needs_box", "languages", "campaigns", "scenarios", "pieces", "people", "unit_types", "harmless_mods", "name", "sending", "pages", "changes", "clips"])
 	if r.pack.has("sending"):
 		_known("sending", r.pack.sending, _as_set(["yes", "no"]), "answer")
 	_sharing()
@@ -129,6 +129,8 @@ func check() -> bool:
 		_file = "mod.json"
 		_say("warning", "", "This file is missing. Without it, the folder isn't found as a mod.")
 	_file = "pack.json"
+	if r.pack.has("clips") and r.with_pieces:
+		_clips()
 	_people = _dict(r.pack, "people", "people")
 	if _people.size() > r.limit("people", 1000):
 		_say("error", "people", "There are %d people, at most %d." % [_people.size(), r.limit("people", 1000)])
@@ -207,7 +209,7 @@ func _too_much(what: String, paths: Array, most_files: int, most: int) -> void:
 
 
 func _media_in(x, named: Dictionary) -> void:
-	if not r.files.keys().any(func(path: String) -> bool: return path.get_extension() in ["ogg", "png"]):
+	if not r.files.keys().any(func(path: String) -> bool: return path.get_extension() != "json"):
 		return
 	_look_for_media(x, named)
 
@@ -219,7 +221,7 @@ func _look_for_media(x, named: Dictionary) -> void:
 	elif x is Array:
 		for v in x:
 			_look_for_media(v, named)
-	elif x is String and r.files.has(x) and x.get_extension() in ["ogg", "png"]:
+	elif x is String and r.files.has(x) and x.get_extension() != "json":
 		named[x] = true
 
 
@@ -1209,22 +1211,48 @@ func _line(at: String, line) -> void:
 func _voice(at: String, file) -> void:
 	_sound(at, file)
 	var most: int = r.limit("voice_seconds", 180)
-	if file is String and r.ogg_seconds(file) > most:
-		_say("error", at, "This recording is %d seconds long, at most %d. Cut it into several lines." % [r.ogg_seconds(file), most])
+	if file is String and r.sound_seconds(file) > most:
+		_say("error", at, "This recording is %d seconds long, at most %d. Cut it into several lines." % [r.sound_seconds(file), most])
 
 
 func _sound(at: String, file) -> void:
 	if file in r.absent:
 		return
-	if not r.has_file(file, "ogg"):
+	if not file is String or not file.get_extension() in r.SOUNDS or not r.files.has(file):
 		_say("error", at, "There is no sound file %s in this pack." % JSON.stringify(file).left(80), _near(file, r.files.keys()) if file is String else "")
-	elif r.ogg_seconds(file) <= 0.0:
-		_say("error", at, "This isn't an Ogg Vorbis sound.")
+	elif r.whole_seconds(file) <= 0.0:
+		_say("error", at, "This isn't an Ogg Vorbis sound." if file.get_extension() == "ogg" else "This isn't an .%s sound." % file.get_extension())
 	elif r.with_pieces:
 		# Reads the whole file, so only for the maker. A player hears nothing of a file that isn't fit, and the text is there.
-		var why: String = _media.why_no_sound(r.bytes(file))
+		var why: String = _media.why_no_sound(r.bytes(file), file.get_extension())
 		if why != "":
 			_say("error", at, why)
+
+
+# How a sound is trimmed and evened out. What is wrong here is left out when it plays, so these are only warnings, and only makers
+# get them.
+func _clips() -> void:
+	var all = r.pack.clips
+	if not all is Dictionary:
+		_say("warning", "clips", "This has to be a list of sounds with entries: { \"media/a.ogg\": { \"gain\": 3 } }.")
+		return
+	for file in all:
+		var at := "clips.%s" % str(file).left(80)
+		var c = all[file]
+		if not c is Dictionary:
+			_say("warning", at, "This has to be an entry with \"gain\", \"from\" and \"to\".")
+			continue
+		if not file.get_extension() in r.SOUNDS or not r.files.has(file):
+			_say("warning", at, "There is no sound file %s in this pack." % JSON.stringify(file).left(80), _near(file, r.files.keys()))
+			continue
+		for key in c:
+			if not key in ["gain", "from", "to"]:
+				_say("warning", at, "Nobody knows \"%s\" here. There are \"gain\", \"from\" and \"to\"." % str(key).left(40))
+		if c.has("gain") and (not _is_number(c.gain) or c.gain < r.LEAST_GAIN or c.gain > r.MOST_GAIN):
+			_say("warning", at + ".gain", "This is a number from %d to %d, in decibels." % [r.LEAST_GAIN, r.MOST_GAIN])
+		var kept: Dictionary = r.clip(file)
+		if c.has("from") and not kept.has("from") or c.has("to") and not kept.has("to"):
+			_say("warning", at, "\"from\" and \"to\" are seconds inside of the sound, which is %.2f long, with at least 0.1 between them. All of it plays now." % r.whole_seconds(file))
 
 
 func _music() -> void:

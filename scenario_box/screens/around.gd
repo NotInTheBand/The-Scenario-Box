@@ -5,6 +5,8 @@ extends Node
 ##
 ## Nothing in the story asks what is heard here. A sound that can't be played is left out without a word.
 
+signal all_over                      # the last one has ended by itself
+
 const MOST := 16                     # play at once. The quietest wait
 const MOST_KNOWN := 120              # that go on, also those too far away to be heard
 const STANDS_STILL := 0.3            # seconds without a step of the battle until these wait, too
@@ -49,7 +51,7 @@ func play(message: Dictionary, entry: Dictionary, streams: Array, with_battle :=
 			e.spot = spot
 			e.there = spot
 			return
-	streams = streams.filter(func(s: Variant) -> bool: return s is AudioStream and s.get_length() > 0.0)
+	streams = streams.filter(func(s: Variant) -> bool: return s is AudioStream and long(s) > 0.0)
 	if streams.is_empty() or _all.size() >= MOST_KNOWN:
 		return
 	var now := _now(with_battle)
@@ -64,7 +66,7 @@ func play(message: Dictionary, entry: Dictionary, streams: Array, with_battle :=
 		"spot": spot, "there": spot, "speed_there": 0.0, "radius": clampf(_number(message.get("radius"), 0.0), 0.0, 100000.0) if spot != null else 0.0, "reach": clampf(_number(entry.get("reach"), 200.0), 1.0, 100000.0),
 		"loud": 0.0 if fade > 0.0 and now < starts + fade else loud, "wanted": loud, "speed": loud / fade if fade > 0.0 else INF, "ends": false, "player": null}
 	e.dice.seed = int(_number(message.get("seed"), n))
-	if streams.size() == 1 and e.pause_up_to <= 0.0 and is_same(again, true):
+	if streams.size() == 1 and e.pause_up_to <= 0.0 and is_same(again, true) and long(streams[0]) >= streams[0].get_length():
 		e.stream = looped(streams[0])            # by itself, so that nobody hears where it begins anew
 		e.endless = true
 		e.until = INF
@@ -159,6 +161,8 @@ func _process(passed: float) -> void:
 		if now >= e.until and not _go_on(e, now):
 			_silence(e, TAIL)
 			_all.erase(e)
+			if _all.is_empty():
+				all_over.emit.call_deferred()
 			continue
 		if now >= e.begins:
 			e.loud = move_toward(e.loud, e.wanted, minf(e.speed * passed, 1.0)) if is_finite(e.speed) else e.wanted
@@ -184,7 +188,7 @@ func _process(passed: float) -> void:
 		if e.player == null and not (e.with_battle and _still) and not e.ends:
 			_begin(e, _now(e.with_battle))
 		if e.player != null:
-			e.player.volume_linear = maxf(e.now, 0.0001)
+			e.player.volume_linear = maxf(e.now * gain_of(e.stream), 0.0001)
 			if e.spot != null:
 				e.player.panning_strength = clampf(e.away / TO_ONE_SIDE, 0.0, 1.0)
 
@@ -205,7 +209,7 @@ func _go_on(e: Dictionary, now: float) -> bool:
 		e.last = e.order.pop_front()
 		e.stream = e.streams[e.last]
 		e.begins = e.until
-		e.until += maxf(e.stream.get_length(), SHORTEST)
+		e.until += maxf(long(e.stream), SHORTEST)
 	return true
 
 
@@ -228,10 +232,10 @@ static func _order_of(e: Dictionary) -> Array:
 
 func _begin(e: Dictionary, now: float) -> void:
 	var from: float = maxf(now - e.begins, 0.0)
-	var long: float = e.stream.get_length()
+	var length := long(e.stream)
 	if e.endless:
-		from = fmod(from, long)
-	elif from > long - 0.05:
+		from = fmod(from, length)
+	elif from > length - 0.05:
 		return
 	if before.is_valid():
 		before.call()
@@ -247,9 +251,9 @@ func _begin(e: Dictionary, now: float) -> void:
 		made.position = e.spot
 	made.stream = e.stream
 	made.bus = bus
-	made.volume_linear = maxf(e.now, 0.0001)
+	made.volume_linear = maxf(e.now * gain_of(e.stream), 0.0001)
 	add_child(made)
-	made.play(from if from > 0.15 else 0.0)      # what begins now is heard from its very start
+	made.play((from if from > 0.15 else 0.0) + e.stream.get_meta("from", 0.0))      # what begins now is heard from its very start
 	e.player = made
 
 
@@ -299,6 +303,16 @@ func _now(with_battle: bool) -> float:
 
 static func _where(message: Dictionary) -> String:
 	return str(message.place) if message.has("place") else (str(message.at) if message.has("at") else "")
+
+
+## How long it plays, without what "clips" in pack.json cut off (media.gd puts that on the sound).
+static func long(stream: AudioStream) -> float:
+	return minf(stream.get_meta("to", INF), stream.get_length()) - stream.get_meta("from", 0.0)
+
+
+## By how much "clips" in pack.json make it louder or softer, as a factor.
+static func gain_of(stream: AudioStream) -> float:
+	return db_to_linear(clampf(stream.get_meta("gain", 0.0), -24.0, 12.0))
 
 
 ## The same sound, but it begins anew by itself.

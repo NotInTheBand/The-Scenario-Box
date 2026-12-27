@@ -124,6 +124,23 @@ func test_it_plays() -> void:
 	a.free()
 
 
+func test_clips() -> void:
+	var a := new_around()
+	var one := sound(3.0)
+	one.set_meta("from", 1.0)
+	one.set_meta("to", 2.0)
+	one.set_meta("gain", -6.0)
+	a.step(1.0)
+	a.play(message(), {"repeat": true}, [one])
+	run(a, 1.0, 1.1)
+	check(absf(a._all[0].player.volume_linear - 0.501) < 0.01, "a clip is as loud as pack.json says: %s" % a._all[0].player.volume_linear)
+	check(a._all[0].player.get_playback_position() >= 1.0, "and begins where it says")
+	run(a, 1.1, 2.5)
+	check(is_equal_approx(a._all[0].begins, 2.0), "and is over there, too: %s" % a._all[0].begins)
+	a.free()
+	await process_frame
+
+
 func test_louder_and_softer() -> void:
 	var a := new_around()
 	a.step(1.0)

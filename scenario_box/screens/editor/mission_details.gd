@@ -1225,6 +1225,12 @@ func _goal(e: Dictionary) -> void:
 	_blank(say("talk.heard_by"), "hearer", e.get("heard_by"), func(now: Variant) -> void: _change({"heard_by": now if not parts.same(now, "everyone") else null}), true, say("goal.whole_side"))
 	_tall(say("goal.needed"), parts.choice([[false, say("yes")], [true, say("no")]], mission._yes(e.get("optional")), func(on: bool) -> void: _change({"optional": true if on else null}), true))
 	_tall(say("goal.opens"), parts.choice([[false, say("goal.at_start" if not e.get("after") is String else "goal.at_once_after")], [true, say("goal.by_trigger")]], mission._yes(e.get("waits")), func(on: bool) -> void: _change({"waits": true if on else null}), true))
+	if window.missions.is_there() and mission._yes(e.get("optional")):
+		var kept: String = window.missions.kept_by(_id)
+		if kept == "":
+			_all.add_child(parts.button(say("goal.remember"), window.missions.remember_goal.bind(_id), "plus", say("goal.remember_tip")))
+		else:
+			_all.add_child(look.paragraph(say("goal.is_kept", {"what": mission.title("values." + kept)}), 3, 13, look.FAINT))
 	_blank(say("goal.after"), "goal", e.get("after"), func(now: Variant) -> void: _change({"after": now}), true, say("goal.no_after"))
 	_note(e)
 	_happens()

@@ -218,7 +218,7 @@ func _panel(id: String, into: VBoxContainer = _all) -> VBoxContainer:
 	var style: StyleBoxFlat = sheet.look.box(Color(1, 1, 1, 0.035 if not on else 0.06), 14, 10)
 	style.set_corner_radius_all(5)
 	style.set_border_width_all(1)
-	style.border_color = Color(1.0, 0.5, 0.15) if on else Color(1, 1, 1, 0.1)
+	style.border_color = sheet.look.ACCENT if on else Color(1, 1, 1, 0.1)
 	box.add_theme_stylebox_override("panel", style)
 	box.gui_input.connect(func(event: InputEvent) -> void:
 		if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:

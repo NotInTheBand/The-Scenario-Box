@@ -6,6 +6,7 @@ const MOST_SHOWN := 50
 
 var media: Control                   # the sheet
 var player: Node                     # music.gd, once something was played
+var _shown_last := ""                # whose panel was there last
 var _hears := ""                     # the id of what is played
 var _bars := {}                      # id -> {"line": Label, "row": Control}: what tells how far it is
 var _spots := []                     # the same for the tracks in the panel: [{id, i, line}]
@@ -159,6 +160,10 @@ func panel(details: Object, e: Dictionary) -> void:
 	var id: String = details._id
 	var all := tracks(e)
 	_spots.clear()
+	# Whoever chooses music, from wherever, sees it in the list. After that they may look at the other tabs.
+	if id != _shown_last and media.is_visible_in_tree() and media.open_tab != "music":
+		media.show_tab.call_deferred("music")
+	_shown_last = id
 	var row: HBoxContainer = look.row(8)
 	row.add_child(play_button(id, say("queue.play") if id != _hears else say("queue.stop")))
 	if all.size() > 1 and id == _hears:
@@ -328,7 +333,7 @@ func _show_anew() -> void:
 func _tell() -> void:
 	var one: Dictionary = player.now() if player != null and _hears != "" else {}
 	for id in _bars:
-		var line: Label = _bars[id]
+		var line: Variant = _bars[id]     # gone when another tab is in front
 		if is_instance_valid(line):
 			line.visible = id == _hears and not one.is_empty()
 			if line.visible:

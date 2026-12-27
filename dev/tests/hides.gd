@@ -21,6 +21,10 @@ class Man extends Node3D:
 	var carrier = null
 	var team := 0
 	var on_gun = null
+	var halted := false
+	var moving := false
+	func halt() -> void: halted = true
+	func is_moving() -> bool: return moving
 
 
 class Trench extends Node:
@@ -107,7 +111,17 @@ func _try() -> void:
 	for m in men:
 		m.brain.to = Vector3.INF
 	f.lie_in_wait(men, true, Vector3.ZERO, 14.0)
-	_check("and nobody walks any more", men.all(func(m): return m.brain.held and not m.brain.to.is_finite()))
+	_check("and nobody goes elsewhere", men.all(func(m): return m.halted and f.flat(m.brain.to).distance_to(f.flat(m.position)) <= f.IN_IT))
+	for m in men:
+		m.brain.to = Vector3.INF
+		m.concealed = true
+	f.lie_in_wait(men, true, Vector3.ZERO, 14.0)
+	_check("whoever is hidden already isn't stirred", men.all(func(m): return m.brain.held and not m.brain.to.is_finite()))
+	for m in men:
+		m.concealed = false
+		m.moving = true
+	f.lie_in_wait(men, true, Vector3.ZERO, 14.0, true)
+	_check("and whoever is still on the way goes on", men.all(func(m): return not m.brain.to.is_finite()))
 
 	f = _begin()
 	f.fake.arena.growth.trees = [[&"pine", 4, 4, 3.0], [&"bare", -4, 4, 4.0], [&"pine", -8, 0, 0.8], [&"pine", 17, 0, 3.0]]

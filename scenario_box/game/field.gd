@@ -1023,14 +1023,19 @@ func lie_in_wait(units: Array, on: bool, at := Vector3.INF, radius := 0.0, only_
 		return false
 	var men: Array = able(units).filter(is_man) if on else there(units).filter(is_man)      # whoever is down may get up again
 	if only_seen:
-		men = men.filter(func(m): return not m.concealed)
+		# Whoever is still on the way to a hide isn't hidden yet, but needs no other one.
+		men = men.filter(func(m): return not m.concealed and not (m.has_method(&"is_moving") and m.is_moving()))
 	var spots := share_hides(on_foot(men), at, radius, only_seen) if on and at.is_finite() else {}
 	for u in men:
 		if not is_instance_valid(u.brain):
 			continue
 		if on and not is_instance_valid(u.carrier):
 			u.brain.stance = hidden
-			if spots.has(u) and flat(u.global_position).distance_to(spots[u]) > IN_IT:
+			# Told only to stay, somebody who was going elsewhere walks there first and then back, in the open (seen in the real
+			# game, December 2026: one of 28 went up and down for half a minute). So he is stopped, and sent to where he is.
+			if not u.concealed and _can(HALT_NEEDS):
+				u.halt()
+			if spots.has(u) and not (u.concealed and flat(u.global_position).distance_to(spots[u]) <= IN_IT):
 				u.brain.take_order(Vector3(spots[u].x, 0.0, spots[u].y))
 			else:
 				u.brain.hold_here()

@@ -36,7 +36,7 @@ const LISTENING := 100           # microseconds for that in one tick
 const MOST_FIRES := 100          # artillery and smoke under way at once, and explosions in one second. More would only stop the game
 const FOLLOWING := 200           # microseconds for following orders in one tick. The rest waits for the next tick
 ## What a save says about each group, see `_story`. Never who is in it: the men and vehicles come with the battle.
-const HIDING := 20.0             # seconds until somebody who lies in wait should be hidden
+const HIDING := 25.0             # seconds until somebody who lies in wait should be hidden
 const BACK := 15.0               # seconds between two looks for those who have strayed from where their group stays
 const HOME := 20.0               # so far from there everybody may be
 const HIDE_TRIES := 2            # and so often those who aren't look for another spot

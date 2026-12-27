@@ -4064,7 +4064,7 @@ func _first_steps() -> void:
 	await _share()
 
 
-## "Share it": the questions, the file, and a second version of it.
+## "Publish": the questions, the file, and a second version of it.
 func _share() -> void:
 	var id: String = w.files.folder.get_file()
 	edits.set_part(["about"], null)
@@ -4080,16 +4080,34 @@ func _share() -> void:
 	await t.key(KEY_ENTER)
 	ok("Enter goes on to what is still empty", share._fields.what.has_focus() and not DirAccess.dir_exists_absolute(share.folder()))
 	share._fields.what.text = "Hold the ford until help comes."
-	ok("a friend's file needs neither number nor page: they are folded away", not share._fields.version.is_visible_in_tree() and not share._fields.page.is_visible_in_tree())
+	ok("nobody is asked for a page before there is one", not share._fields.has("page") and share._fields.version.text == "0.1")
+	var photo := OS.get_user_data_dir().path_join("photo.jpg")
+	FileAccess.open(photo, FileAccess.WRITE).store_string("no picture")
+	ok("what isn't a picture is said to be none", not share.take_picture(photo) and share._warn.text == say("share.why.picture") and not share.has_picture())
+	Image.create(3000, 1500, false, Image.FORMAT_RGB8).save_jpg(photo)
+	ok("a picture for the page is taken over", share.take_picture(photo) and not share._warn.visible and share._picture_name.text == say("share.picture.there"))
 	share._fields.version.text = "soon"
 	await t.push(say("share.make"))
-	ok("a version is numbers", share._warn.text == say("share.why.version") and share._fields.version.is_visible_in_tree())
+	ok("a version is numbers", share._warn.text == say("share.why.version") and share._fields.version.has_focus())
 	share._fields.version.text = "0.1"
 	await t.push(say("share.make"))
 	await t._wait(0.1)
 	await t.shot("share-2")
 	var zip: String = share.folder().path_join(id + "-0.1.zip")
 	ok("the file is there, and the text for its page beside it", FileAccess.file_exists(zip) and FileAccess.get_file_as_string(zip.get_basename() + "-page.txt").contains("Hold the ford until help comes."))
+	ok("so is the picture, not larger than a page needs", Image.load_from_file(zip.get_basename() + ".png").get_size() == Vector2i(1920, 960) and not _names_in_zip(zip).any(func(n: String) -> bool: return n.ends_with(".png")))
+	ok("lists of mods say what it is about, too", JSON.parse_string(FileAccess.get_file_as_string(w.files.folder.path_join("mod.json"))).description == "Hold the ford until help comes.")
+	var was: float = w.look.larger
+	w.look.larger = 1.5
+	w._fit_window()
+	await t._wait(0.2)
+	var foot: Control = w._sheet.find_children("*", "Button", true, false).back()
+	ok("with large text all of it can be reached: %s in %s" % [foot.get_global_rect(), w._root.size], foot.text == say("close") and Rect2(Vector2.ZERO, w._root.size).encloses(foot.get_global_rect()))
+	await t.shot("share-large")
+	w.look.larger = was
+	w._fit_window()
+	await t._wait(0.1)
+	ok("the steps lead to a new page", w._sheet.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text == say("share.step.begin")))
 	ok("what it is about was written right there", edits.scenario.get("about") == "Hold the ford until help comes." and w.is_saved())
 	await t.push(say("share.copy_letter"))
 	ok("what a friend has to do can be sent along", w._toast_text.text == say("share.letter_copied"))
@@ -4108,8 +4126,12 @@ func _share() -> void:
 	ok("the old number isn't taken again", share._warn.visible and share._warn.text.contains("0.2"))
 	share._fields.version.text = "0.2"
 	share._fields.news.text = "Shorter."
+	share._fields.page.text = "321"
 	share._take()
 	pack = JSON.parse_string(FileAccess.get_file_as_string(w.files.folder.path_join("pack.json")))
+	ok("with a page the steps lead there", w._sheet.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text.contains("mods/321")) and pack.pages == {id: 321.0})
+	await t._wait(0.1)
+	await t.shot("share-4")
 	ok("what is new is in the file", FileAccess.file_exists(share.folder().path_join(id + "-0.2.zip")) and pack.changes == {"0.2": "Shorter."})
 	w._drop_sheet()
 	w.share_it()
@@ -4118,6 +4140,11 @@ func _share() -> void:
 	w._drop_sheet()
 	await t.key(KEY_S, true)
 	ok("saving still works afterwards", w.is_saved() and not w.files.is_changed_outside())
+
+
+func _names_in_zip(path: String) -> Array:
+	var zip := ZIPReader.new()
+	return Array(zip.get_files()) if zip.open(path) == OK else ["?.png"]
 
 
 ## The list of what comes next, followed from an empty mission to "Play it", and back from the battle.

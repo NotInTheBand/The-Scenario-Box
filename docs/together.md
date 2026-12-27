@@ -2,7 +2,7 @@
 
 Lobbies of our own for scenarios, apart from the game's normal ones. This page is for people who change this part. How a scenario gets to those who join is in [sending.md](sending.md).
 
-**Not for use yet. Not tried with the real Steam or in the real game (December 2026).** Don't play with a second person before it was tried. Everything below was tried with a made-up Steam and a made-up game.
+**Experimental, and in 0.1.0 as such** (the user's decision, December 27, 2026). It has never been tried with a second person. On one PC, alone in a private lobby, a lobby was opened and left in the real game (December 24). Everything else below was tried with a made-up Steam and a made-up game. The button and the window say "experimental" until matches between people have gone well. Two things have to hold even when a match breaks: nobody's saves or normal games are harmed, and the way back to the main menu works. What was seen of that is in [release.md](release.md).
 
 ## Rules
 

@@ -151,7 +151,8 @@
     "first": { "type": "word", "start": "north", "of": ["north", "south"] },
     "more_time": { "type": "switch", "start": false },
     "north_is_next": { "type": "switch", "start": false },
-    "south_is_next": { "type": "switch", "start": false }
+    "south_is_next": { "type": "switch", "start": false },
+    "loaded": { "type": "number", "start": 0, "least": 0, "most": 99 }
   },
   "places": {
     "far_bank": { "at": [-420, 0], "radius": 45 },
@@ -300,7 +301,11 @@
     "trucks_stand": { "kind": "battle", "lines": [{ "who": "tilly", "say": "@loads.x.trucks_stand", "by": "radio" }] },
     "trucks_still_stand": { "kind": "battle", "lines": [{ "who": "haddad", "say": "@loads.x.trucks_still_stand", "by": "radio" }] },
     "clock_seven": { "kind": "battle", "lines": [{ "who": "warden", "say": "@loads.x.clock_seven", "by": "radio" }] },
-    "clock_four": { "kind": "battle", "lines": [{ "who": "warden", "say": "@loads.x.clock_four", "by": "radio" }] }
+    "clock_four": { "kind": "battle", "lines": [{ "who": "warden", "say": "@loads.x.clock_four", "by": "radio" }] },
+    "full_6": { "kind": "battle", "lines": [{ "who": "tilly", "say": "@loads.x.full_6", "by": "radio" }] },
+    "full_7": { "kind": "battle", "lines": [{ "who": "tilly", "say": "@loads.x.full_7", "by": "radio" }] },
+    "full_8": { "kind": "battle", "lines": [{ "who": "tilly", "say": "@loads.x.full_8", "by": "radio" }] },
+    "full_9": { "kind": "battle", "lines": [{ "who": "tilly", "say": "@loads.x.full_9", "by": "radio" }] }
   },
   "events": {
     "opening": {
@@ -788,14 +793,18 @@
       ]
     },
     "say_full": {
-      "note": "Eight trucks fill up in a battle, so Tilly has more than one thing to say.",
+      "note": "Nine loads, and Tilly has something else to say about each.",
       "do": [
-        { "let": "roll", "to": "=math.random(1, 5)" },
-        { "if": { "is": "=roll == 1" }, "then": [{ "talk": "full_1", "meanwhile": true }] },
-        { "if": { "is": "=roll == 2" }, "then": [{ "talk": "full_2", "meanwhile": true }] },
-        { "if": { "is": "=roll == 3" }, "then": [{ "talk": "full_3", "meanwhile": true }] },
-        { "if": { "is": "=roll == 4" }, "then": [{ "talk": "full_4", "meanwhile": true }] },
-        { "if": { "is": "=roll == 5" }, "then": [{ "talk": "full_5", "meanwhile": true }] }
+        { "add": "loaded", "by": 1 },
+        { "if": { "value": "loaded", "equals": 1 }, "then": [{ "talk": "full_1", "meanwhile": true }] },
+        { "if": { "value": "loaded", "equals": 2 }, "then": [{ "talk": "full_2", "meanwhile": true }] },
+        { "if": { "value": "loaded", "equals": 3 }, "then": [{ "talk": "full_3", "meanwhile": true }] },
+        { "if": { "value": "loaded", "equals": 4 }, "then": [{ "talk": "full_4", "meanwhile": true }] },
+        { "if": { "value": "loaded", "equals": 5 }, "then": [{ "talk": "full_5", "meanwhile": true }] },
+        { "if": { "value": "loaded", "equals": 6 }, "then": [{ "talk": "full_6", "meanwhile": true }] },
+        { "if": { "value": "loaded", "equals": 7 }, "then": [{ "talk": "full_7", "meanwhile": true }] },
+        { "if": { "value": "loaded", "equals": 8 }, "then": [{ "talk": "full_8", "meanwhile": true }] },
+        { "if": { "value": "loaded", "equals": 9 }, "then": [{ "talk": "full_9", "meanwhile": true }] }
       ]
     }
   }

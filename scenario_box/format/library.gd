@@ -637,10 +637,10 @@ static func led_with(s: Dictionary, seat: String, taken := []) -> Array:
 		while one != "" and one != seat and not one in taken:
 			seen[one] = true
 			var next := str(seats[one].get("if_empty", ""))
-			if next == "":
-				for other in seats:
-					if next == "" and (other == seat or other in taken) and seats[other].get("side", "") == seats[one].get("side", ""):
-						next = other
+			if next == "" or seen.has(next):         # also two that stand in for each other: whoever has the fewest groups
+				var there := seats.keys().filter(func(other: String) -> bool: return (other == seat or other in taken) and seats[other].get("side", "") == seats[one].get("side", ""))
+				var counts := there.map(func(other: String) -> int: return s.get("groups", {}).values().filter(func(g) -> bool: return g is Dictionary and g.get("seat") == other).size())
+				next = "" if there.is_empty() else there[counts.find(counts.min())]
 			one = next if seats.has(next) and not seen.has(next) else ""
 		return one == seat and one != "")
 

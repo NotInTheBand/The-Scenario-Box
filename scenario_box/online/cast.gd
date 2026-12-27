@@ -182,6 +182,49 @@ func give(id: int, role: String) -> bool:
 	return true
 
 
+## What another round could change: "sides" if both sides have as many people, or only one has any, otherwise "roles", and "" with nobody to change with.
+func turns() -> String:
+	var there := _by_side()
+	if there[0].size() + there[1].size() < 2:
+		return ""
+	var both: bool = _seats.keys().any(func(n): return team_of(n) != team_of(_seats.keys()[0]))
+	# With all seats of the game taken nobody could be the first to go over.
+	if both and there[0].size() < MOST_ON_A_SIDE and there[1].size() < MOST_ON_A_SIDE and (there[0].size() == there[1].size() or there[0].is_empty() or there[1].is_empty()):
+		return "sides"
+	return "roles"
+
+
+## The host turns the roles for another round: everybody goes to the other side, or gets the next role that somebody has.
+## From then on everybody may pick again. What was picked inside of a role goes with the role.
+func turn() -> void:
+	var how := turns()
+	var old := roles.duplicate(true)
+	var to := {}                       # id -> role
+	var there := _by_side()
+	if how == "sides":
+		for side in 2:
+			var over: Array = there[1 - side] if not there[1 - side].is_empty() else _seats.keys().filter(func(n): return team_of(n) == 1 - side)
+			for i in there[side].size():
+				if i < over.size():
+					to[old[there[side][i]].id] = over[i]
+	elif how == "roles":
+		# Six people: each side among themselves.
+		var rings: Array = there if there[0].size() == MOST_ON_A_SIDE and there[1].size() == MOST_ON_A_SIDE else [there[0] + there[1]]
+		for ring in rings:
+			for i in ring.size():
+				to[old[ring[i]].id] = ring[(i + 1) % ring.size()]
+	if to.is_empty():
+		return
+	roles = {}
+	for id in to:
+		_put(to[id], id, old.get(to[id], {}).get("picks", {}))
+
+
+# The roles that somebody has, for each of the two sides, in the order of the scenario.
+func _by_side() -> Array:
+	return [0, 1].map(func(side): return _seats.keys().filter(func(n): return roles.has(n) and team_of(n) == side))
+
+
 ## The host picks something inside of somebody's role.
 func set_pick(id: int, choice: String, answer: String) -> void:
 	var role := role_of(id)

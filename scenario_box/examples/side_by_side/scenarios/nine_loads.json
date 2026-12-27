@@ -94,7 +94,7 @@
       "bale_4": { "kind": "bale", "at": [130, 280], "seed": 4 }
     }
   },
-  "sides": { "west": { "led_by": "players" }, "east": { "led_by": "story" } },
+  "sides": { "west": { "led_by": "players", "shares": true }, "east": { "led_by": "story" } },
   "seats": {
     "driver": {
       "side": "west",
@@ -119,6 +119,7 @@
     },
     "escort": {
       "side": "west",
+      "if_empty": "scout",
       "name": "@loads.escort",
       "kind": "@kind.character",
       "person": "haddad",
@@ -131,12 +132,16 @@
         "team": {
           "name": "@loads.team",
           "value": "team",
-          "of": { "gun": { "name": "@loads.team.gun" }, "rockets": { "name": "@loads.team.rockets" } }
+          "of": {
+            "gun": { "name": "@loads.team.gun", "about": "@loads.team.gun.about" },
+            "rockets": { "name": "@loads.team.rockets", "about": "@loads.team.rockets.about" }
+          }
         }
       }
     },
     "scout": {
       "side": "west",
+      "if_empty": "escort",
       "name": "@loads.scout",
       "kind": "@kind.character",
       "person": "fenn",
@@ -149,7 +154,10 @@
         "support": {
           "name": "@loads.support",
           "value": "support",
-          "of": { "snipers": { "name": "@loads.support.snipers" }, "mortar": { "name": "@loads.support.mortar" } }
+          "of": {
+            "snipers": { "name": "@loads.support.snipers", "about": "@loads.support.snipers.about" },
+            "mortar": { "name": "@loads.support.mortar", "about": "@loads.support.mortar.about" }
+          }
         }
       }
     }

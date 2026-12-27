@@ -168,6 +168,7 @@
     }
   },
   "values": {
+    "ford_strike": { "type": "number", "start": 1 },
     "trucks_over": { "type": "number", "start": 0 },
     "trucks_done": { "type": "number", "start": 0 },
     "column_over": { "type": "switch", "start": false },
@@ -291,6 +292,8 @@
     },
     "bank": { "kind": "story", "lines": [{ "who": "voss", "say": "@sallow_bridge.bank.1", "by": "radio" }] },
     "ford": { "kind": "battle", "lines": [{ "who": "lind", "say": "@sallow_bridge.ford.1", "by": "radio" }] },
+    "ford_strike": { "kind": "story", "lines": [{ "who": "voss", "say": "@sallow_bridge.ford_strike.1", "by": "radio" }] },
+    "strike_called": { "kind": "battle", "lines": [{ "who": "voss", "say": "@sallow_bridge.strike_called.1", "by": "radio" }] },
     "ford_south": { "kind": "battle", "lines": [{ "who": "lind", "say": "@sallow_bridge.ford_south.1", "by": "radio" }] },
     "ford_again": { "kind": "battle", "lines": [{ "who": "lind", "say": "@sallow_bridge.ford_again.1", "by": "radio" }] },
     "half_empty": { "kind": "chatter", "lines": [{ "who": "voss", "say": "@sallow_bridge.half_empty.1", "by": "radio" }] },
@@ -548,6 +551,7 @@
             { "look": "ford", "text": "@sallow_bridge.look.ford" }
           ]
         },
+        { "talk": "ford_strike" },
         { "wait": "0:20" },
         { "owner": "ford_party", "to": "ai", "place": "west_bank" },
         { "wait": "0:25" },
@@ -569,6 +573,27 @@
         { "wait": "0:20" },
         { "owner": "ford_party_2", "to": "ai", "place": "west_bank" }
       ]
+    },
+    "strike_the_ford": {
+      "when": {
+        "all": [
+          { "called": "@sallow_bridge.call.ford" },
+          { "after": "0:32", "since": "hold_the_bank" },
+          { "value": "ford_strike", "at_least": 1 },
+          { "not": { "started": "go_home" } }
+        ]
+      },
+      "do": [
+        { "set": "ford_strike", "to": 0 },
+        { "talk": "strike_called" },
+        { "wait": "0:06" },
+        {
+          "if": { "value": "from_south" },
+          "then": [{ "fire": "ford_south", "size": "medium", "for": "0:12" }],
+          "else": [{ "fire": "ford", "size": "medium", "for": "0:12" }]
+        }
+      ],
+      "note": "Only once: on the first party at once, or on the larger one that follows"
     },
     "time_to_go": {
       "when": {

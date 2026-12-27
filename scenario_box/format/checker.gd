@@ -12,7 +12,7 @@ const TOP := ["format", "version", "title", "about", "minutes", "tried_with", "n
 const PEOPLE := ["name", "side", "soldier", "class", "voice", "picture", "if_dead", "face", "skill", "temper", "protected", "leader", "sign"]
 const ON_THE_FIELD := ["skill", "temper", "protected", "leader", "sign"]      # what only a soldier can have
 const PARTS := {
-	"sides": ["led_by", "name"],
+	"sides": ["led_by", "name", "shares"],
 	"seats": ["side", "name", "if_empty", "kind", "about", "person", "picture", "troops", "wins", "strong", "weak", "choices", "join_late"],
 	"places": ["at", "radius", "path", "name", "around", "seen_by"],
 	"groups": ["side", "units", "at", "people", "seat", "owner", "order", "waits", "rides", "name", "facing", "with", "players"],
@@ -422,6 +422,10 @@ func _sides_and_seats() -> void:
 			_text("sides.%s" % n, side.name)
 		if _known("sides.%s.led_by" % n, side.get("led_by"), w.led_by, "leader") and side.led_by == "players":
 			_led.append(n)
+		if side.has("shares") and not side.shares is bool:
+			_say("error", "sides.%s.shares" % n, "`shares` has to be true or false.")
+		elif _is(side.get("shares"), true) and not _is(side.get("led_by"), "players"):
+			_say("remark", "sides.%s.shares" % n, "Nobody can share their men here, because the AI leads this side.")
 		if _part("groups").has(n) or _part("seats").has(n):
 			_say("error", "sides.%s" % n, "A side can't have the same name as a group or a seat.")
 		if n == "everyone":

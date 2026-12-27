@@ -769,7 +769,7 @@ func versus(change := {}, start := {}, watching := false) -> Play:
 
 
 func test_who_leaves_and_comes_back() -> void:
-	var seats := {"three": {"side": "east", "name": "Three", "if_empty": "two"}, "four": {"side": "east", "name": "Four", "if_empty": "leave_out"}}
+	var seats := {"three": {"side": "east", "name": "Three", "if_empty": "two", "about": ["Hold the hill.", "Once a baker."]}, "four": {"side": "east", "name": "Four", "if_empty": "leave_out"}}
 	var all := {"seats": {"one": "player", "two": "player", "three": "player", "four": "player"}}
 	var p := versus({"seats": seats}, all)
 	var turn := func(seat: String, state: String) -> Array:
@@ -782,7 +782,7 @@ func test_who_leaves_and_comes_back() -> void:
 	p.run(15)
 	same(turn.call("three", "empty"), [["east", "Three has left the battle", "Their men listen to Two now."]], "who stands in")
 	same(turn.call("three", "empty"), [], "the same news again")
-	same(turn.call("three", "player"), [["east", "Three is back in the battle", "They lead their own men again."]], "back again")
+	same(turn.call("three", "player"), [["three", "Three", "Hold the hill."], ["two", "Three is back in the battle", "They lead their own men again."], ["four", "Three is back in the battle", "They lead their own men again."]], "back again: they read who they are, the others that they're back")
 	same(turn.call("four", "empty"), [["east", "Four has left the battle", "Their men leave with them."]], "left out")
 	same(turn.call("one", "empty"), [], "nobody is left on that side to hear it")
 	same(turn.call("two", "empty"), [["east", "Two has left the battle", "The AI leads their men now."]], "the AI")
@@ -1740,6 +1740,60 @@ func test_who_may_lead() -> void:
 	# Nobody's in particular, but on a side that players lead.
 	var free := play({"groups": {"us": {"side": "west", "units": ["rifles"], "at": "farm", "owner": "player", "players": true}}}).run(1)
 	same(free.orders("owner").filter(func(m): return m.group == "us").map(func(m): return [m.who, m.get("seat", "")]), [["player", ""]], "everybody's")
+
+
+## The men of an empty role go to whoever has the least to look after.
+func test_who_takes_over_for_an_empty_seat() -> void:
+	var seats := {"one": {"side": "west", "name": "One"}, "two": {"side": "west", "name": "Two"}, "three": {"side": "west", "name": "Three"}}
+	var group := func(seat: String) -> Dictionary: return {"side": "west", "units": ["rifles"], "at": "farm", "seat": seat}
+	var change := {"seats": seats, "groups": {"a": group.call("one"), "b": group.call("one"), "us": group.call("one"), "c": group.call("two"), "more": group.call("two"), "d": group.call("three")}}
+	var who := func(here: Array, seat: String) -> String:
+		var states := {}
+		for n in seats:
+			states[n] = "player" if n in here else "empty"
+		return play(change, {"seats": states}).run(1).e._who_has(seat)
+	same([who.call(["one", "two"], "three"), who.call(["one", "three"], "two"), who.call(["two", "three"], "one"), who.call(["one"], "three")], ["two", "three", "three", "one"], "the one with fewer groups, or the only one")
+	seats.two["if_empty"] = "three"; seats.three["if_empty"] = "two"
+	same([who.call(["one"], "two"), who.call(["one", "three"], "two")], ["one", "three"], "two that stand in for each other, and neither is there")
+
+
+func test_a_number_follows_its_player() -> void:
+	var change := {"seats": {"one": {"side": "west", "name": "One"}, "two": {"side": "west", "name": "Two", "if_empty": "one"}}, "values": {"left": {"type": "number", "start": 3}},
+		"events": {"e": {"when": {"after": "0:02"}, "do": [{"show": "left", "text": "Left", "to": "two"}]}}}
+	var p := play(change, {"seats": {"one": "player", "two": "empty"}}).run(5)
+	var last := func() -> Array: return p.shown("counter").slice(-2).map(func(m): return [m.to, m.state])
+	same(last.call(), [["one", "open"]], "whoever stands in reads it")
+	p.e.hear({"m": "seat", "seat": "two", "state": "player"})
+	p.run(2)
+	same(last.call(), [["one", "gone"], ["two", "open"]], "and the player, once there")
+	check(p.e.picture().any(func(m): return m.m == "counter" and m.to == "two"), "also in the whole picture")
+
+
+func test_who_shares_their_men() -> void:
+	var group := func(seat: String) -> Dictionary: return {"side": "west", "units": ["rifles"], "at": "farm", "seat": seat}
+	var change := {"sides": {"west": {"led_by": "players", "shares": true}}, "seats": {"one": {"side": "west", "name": "One"}, "two": {"side": "west", "name": "Two"}, "three": {"side": "west", "name": "Three", "if_empty": "ai"}},
+		"groups": {"us": group.call("one"), "a": group.call("one"), "more": group.call("two"), "c": group.call("three")}}
+	var leads := func(p) -> Array: return ["us", "a", "more", "c"].map(func(n): return p.e._seat_of_group(n))
+	var p := play(change, {"seats": {"one": "player", "two": "player", "three": "player"}}).run(12)
+	p.f.men("more", 0)
+	p.run(15)
+	same(leads.call(p), ["one", "one", "two", "three"], "not at once")
+	p.run(10)
+	same(leads.call(p), ["one", "two", "two", "three"], "from whoever has the most")
+	same([p.orders("owner")[-1].group, p.orders("owner")[-1].seat], ["a", "two"], "and the game hears of it")
+	check(p.shown("card").any(func(m): return m.text == "Two has nobody left" and m.sub == "Some of One's men listen to them now." and m.to == "west"), "their side reads it: %s" % [p.shown("card")])
+	p.f.men("a", 0)
+	p.run(40)
+	same(leads.call(p), ["one", "two", "two", "three"], "everybody keeps their last group")
+	p = play(change, {"seats": {"one": "player", "two": "player", "three": "empty"}}).run(12)
+	p.f.men("more", 0)
+	p.run(25)
+	same(leads.call(p), ["one", "one", "two", "two"], "the AI's first")
+	change.sides.west.erase("shares")
+	p = play(change, {"seats": {"one": "player", "two": "player", "three": "player"}}).run(12)
+	p.f.men("more", 0)
+	p.run(40)
+	same(leads.call(p), ["one", "one", "two", "three"], "only where the maker wants it")
 
 
 func test_owner_with_a_seat() -> void:

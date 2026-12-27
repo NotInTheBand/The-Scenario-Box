@@ -723,7 +723,7 @@ A group is one or more units that you name and order together. Every group has o
 
 - In such an event, `$it` is who noticed, `$seen` the group they noticed and `$seen_at` the place, which stays where it is.
 - **They don't tell other groups.** `warn` does. Give the others an order as well: a warning only makes them look.
-- **Nobody sees across the map,** and walls, woods, smoke and the night hide people. A lookout has to be near what they watch, and at the edge of a wood, not in it: the trees are in their way, too.
+- **Nobody sees across the map,** and walls, woods and smoke hide people. The darkest is dusk (`-FD-` for `-F-` in the code). A lookout has to be near what they watch, at the edge of a wood, not in it.
 - **A place can move:** `"riker_spot": { "around": "riker", "radius": 30 }` goes where he goes. `hold` there makes a bodyguard, `attack` a hunt, and `enters` asks who is close to him. `{ "seen_by": "lookout", "radius": 40 }` is where the lookout last noticed somebody.
 - **The place around somebody who dies stays where they fell.** So an attack on `riker_spot` after his death goes to where it happened, not to where he was meant to stand.
 - **Nobody can ask who killed somebody,** or where a shot came from. The nearest is `notices` with `$seen`.
@@ -848,7 +848,7 @@ A first mission needs none of these.
 }
 ```
 
-What is in `remember` is used in the missions like something in `values`. `to` is a mission, `"retry"` or `"end"`. Say where every way leads after `won` and after `lost`. People in `carry` who die stay dead (`gone`). `"if": { "value": "well_poisoned" }` makes a briefing entry depend on it. So does `{ "value": "difficulty", "equals": "hard" }`, to say what hard means here. Dry runs take `"remember": { ... }` and `"gone": ["imre"]`.
+What is in `remember` is used in the missions like something in `values`. `to` is a mission, `"retry"` or `"end"`. Say where every way leads after `won` and after `lost`. People in `carry` who die stay dead (`gone`). `"if": { "value": "well_poisoned" }` makes a briefing entry depend on it. So does `{ "value": "difficulty", "equals": "hard" }`. Dry runs take `"remember": { ... }` and `"gone": ["imre"]`.
 
 ## Every entry a file may have
 
@@ -869,7 +869,7 @@ These hold named entries, each with:
 
 | In | An entry may have |
 | --- | --- |
-| `sides` | `led_by`, `name` |
+| `sides` | `led_by`, `name`, `shares` (`true`: who lost everybody gets a group) |
 | `seats` | `side`, `name`, `if_empty`, and what players read about the role, see [Roles](#roles) |
 | `places` | `at` and `radius`, or `path`; `name` |
 | `groups` | `side`, `units`, `at`, `people`, `seat`, `owner`, `order`, `waits`, `rides`, `name`, `with`, `players` |
@@ -899,7 +899,7 @@ You can't record anything, so only name files that the maker has. Every text has
 
 ## Roles
 
-A seat is a role that a player takes: a character, a class, a faction. Give each something only it can do. At most 3 people play on a side; other roles are left to `if_empty` (`"ai"`, `"leave_out"`, another seat).
+A seat is a player's role: a character, a class, a faction. Give each something only it can do. At most 3 people play on a side, other roles go to `if_empty` (`"ai"`, `"leave_out"`, another seat).
 
 ```json
 "seats": { "riker": { "side": "west", "name": "Cmdr. Riker", "kind": "Character", "about": ["He lost this ridge last winter."], "person": "riker",
@@ -945,7 +945,7 @@ Tell your person what you did and did not check:
 
 Longer examples are in `examples/`: *The Last Truck* (a choice, several endings) and *Small Battles*: an ambush (groups change hands), a last stand (waves), a convoy (riding), a tank attack (a danger in one of two places), a hunt for one man (taken alive, killed or gone), a defence (`pick` for attacks in another order).
 
-To begin from: seven short missions with dry runs in `starters/` (take, hold, convoy, rescue, hunt, an attack with a tank, waves without end). Your person has a guide of their own, `makers-guide.md` (F1 in the editor).
+To begin from: eight short missions with dry runs in `starters/` (take, hold, convoy, rescue, hunt, a tank, waves, two players). Your person has a guide of their own, `makers-guide.md` (F1 in the editor).
 
 ## Every word you may use
 

@@ -101,7 +101,7 @@ func left() -> int:
 
 ## What is left before it can be played, in the words of the list.
 func missing() -> Array:
-	return NEEDED.filter(func(step: String) -> bool: return not is_done(step)).map(func(step: String) -> String: return window._say("next." + step))
+	return NEEDED.filter(func(step: String) -> bool: return not is_done(step)).map(func(step: String) -> String: return called(step))
 
 
 ## The check has found something, or nothing any more: the list says so at once.
@@ -123,7 +123,8 @@ func fill(all: VBoxContainer) -> void:
 		# "Play it" is at the top already.
 		if now == "play":
 			return
-		var short: Button = parts.button(_say("next.short", {"what": _say("next." + now)}), do_it.bind(now), "right", _say("next.do_" + now))
+		var short: Button = parts.button(_say("next.short", {"what": called(now)}), do_it.bind(now), "right", _say("next.do_" + ("ours" if now == "theirs" and mission.led_by_players().size() > 1 else now)))
+		short.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS       # with longer words the panel would grow
 		parts.tint(short, look.ACCENT)
 		parts.ink(short, look.ACCENT)
 		short.add_theme_font_size_override("font_size", 13)
@@ -152,6 +153,17 @@ func fill(all: VBoxContainer) -> void:
 	all.add_child(look.gap(2))
 
 
+## The words for a step. With players on both sides nobody is the enemy.
+func called(step: String) -> String:
+	if step in ["ours", "theirs"] and mission.led_by_players().size() > 1:
+		return _say("next.for_side", {"side": mission.title("sides." + _side(step == "ours"))})
+	return _say("next.goal_each" if step == "goal" and mission.led_by_players().size() > 1 else "next." + step)
+
+
+func about(step: String) -> String:
+	return _say("next.about_" + ("ours" if step == "theirs" and mission.led_by_players().size() > 1 else step))
+
+
 func do_it(step: String) -> void:
 	match step:
 		"map":
@@ -167,7 +179,7 @@ func do_it(step: String) -> void:
 			desk.take_tool("groups", "rifles")
 			desk.choose([])
 			window.refresh_all()
-			desk.tell(_say("next.place_" + step))
+			desk.tell(_say("next.place_" + step) if mission.led_by_players().size() < 2 else _say("next.place_side", {"side": mission.title("sides." + side)}))
 		"goal":
 			window.set_work("mission")
 			# One that is there already but can't be reached comes first, or it would keep the mission from ever being won.
@@ -195,9 +207,9 @@ func _row(all: VBoxContainer, step: String, is_next: bool) -> void:
 	row.add_child(_sign("good" if done else "open", look.GOOD if done else (look.ACCENT if is_next else look.FAINT)))
 	var text: VBoxContainer = look.column(3)
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	text.add_child(look.paragraph(_say("next." + step), 2, 14, look.INK if is_next else look.SOFT, 600 if is_next else 400))
+	text.add_child(look.paragraph(called(step), 2, 14, look.INK if is_next else look.SOFT, 600 if is_next else 400))
 	if is_next:
-		text.add_child(look.paragraph(_say("next.about_" + step), 4, 13, look.FAINT))
+		text.add_child(look.paragraph(about(step), 4, 13, look.FAINT))
 	row.add_child(text)
 	all.add_child(row)
 	if is_next:

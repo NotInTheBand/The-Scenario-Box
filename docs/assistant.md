@@ -48,7 +48,7 @@ The folder is `user://scenario_box/assistant`, which on Windows is `%APPDATA%\Go
 
 | Tool | |
 | --- | --- |
-| `look` | The mission in short, and what the maker means by "here": pins, what is chosen, the last click |
+| `look` | The mission in short, and what the maker means by "here": pins, what is chosen, the last click, what the map is good for, and whether it is dusk there |
 | `read` | Entries in full, triggers also as a [script](script.md) |
 | `ground` | What lies around a spot, how far one sees from it, what stands between two spots |
 | `picture` | The plan from above |

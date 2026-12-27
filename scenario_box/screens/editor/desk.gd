@@ -171,12 +171,28 @@ func take_survey(now: Dictionary) -> void:
 	_ground_known = false
 	_planned = []
 	_planned_roads = []
-	if now.get("code") != survey.get("code"):
+	if now.get("code") != survey.get("code") and not is_other_light(now.get("code"), survey.get("code")):
 		code_land = {}
 	survey = now
 	for n in now.country if now.get("country") is Dictionary else {}:
 		if not is_drawn(LAND + n) and now.country[n] is Dictionary:
 			code_land[n] = now.country[n]
+
+
+## Is it the same map, only at another time of day?
+func is_other_light(a: Variant, b: Variant) -> bool:
+	return map_data.in_light(a, false) != "" and map_data.in_light(a, false) == map_data.in_light(b, false)
+
+
+## The map in daylight or at dusk. All of its land stays. False if its code has no light to choose.
+func set_dusk(on: bool) -> bool:
+	var code: String = map_data.in_light(edits.scenario.get("map", {}).get("code"), on)
+	if code == "":
+		return false
+	edits.begin(say("do.light"))
+	edits.set_part(["map", "code"], code)
+	edits.finish()
+	return true
 
 
 ## A thing by its id, also when it is part of the land that still comes from the code.
@@ -455,7 +471,12 @@ func _is_hit(thing: Array, p: Vector2, room: float) -> bool:
 		return map_data.distance_to_line(map_data.points_of(thing[1], thing[2]), p) <= maxf(map_data.width_of(thing[1], thing[2]) * 0.35, room)
 	if thing[1] == "country.lakes":
 		return map_data.distance_to_line(map_data.points_of(thing[1], thing[2]), p) <= map_data.width_of(thing[1], thing[2]) * 0.5
+	if thing[1] == "country.starts":
+		# All of its sign counts, as large as it is drawn. The road that begins below it is easy to reach everywhere else.
+		return p.distance_to(map_data.point(thing[2].at)) <= maxf(room, START_SIGN / zoom())
 	return map_data.is_hit(thing[1], thing[2], p, room)
+
+const START_SIGN := 15.0             # pixels
 
 
 ## Beside the map. False as long as nobody knows how large it is.
@@ -620,8 +641,10 @@ func take_layer(which: String) -> void:
 func take_tool(which: String, kind: String) -> void:
 	if tool.layer == which and tool.kind == kind:
 		return
+	# Another unit is still for the same player.
+	var for_role: bool = which == "groups" and tool.layer == "groups" and _like.has("seat")
 	tool = {"layer": which, "kind": kind}
-	_like = {}
+	_like = {"side": _like.side, "seat": _like.seat} if for_role else {}
 	if which != "":
 		if hidden.has(which):
 			show_layer(which, true)
@@ -633,6 +656,15 @@ func take_tool(which: String, kind: String) -> void:
 
 
 var _like := {}       # what the next ones take over from the thing that "Another like this" was asked for
+
+
+## A unit in the hand, and whatever is placed now is led by this player role.
+func place_for(role: String) -> void:
+	side = mission.side_of(role)
+	take_tool("", "")
+	take_tool("groups", "rifles")
+	_like = {"side": side, "seat": mission.name_of(role)}
+	tell(say("seat.place_for", {"who": mission.title(role)}))
 
 
 ## Takes the tool that makes this thing, with its size, floors, side and the like, so that a click puts down one more.
@@ -1079,6 +1111,9 @@ func to_free_spot(id: String) -> bool:
 		return false
 	if layer_of(id) in AMONG_LAND:
 		return _to_free_land(id)
+	var whole := goes_free_with(id)
+	if whole.size() > 1:
+		return _whole_to_free_spot(whole)
 	_look_without([id])
 	var step := 20.0 if layer_of(id) == "country.towns" else 3.0
 	var by := Vector2.INF
@@ -1096,6 +1131,30 @@ func to_free_spot(id: String) -> bool:
 	choose([id])
 	nudge(by)
 	return true
+
+
+## What has to go along so that this one doesn't leave the piece it belongs to. Only this one if the piece brings land with it, or
+## something of it is locked: then nobody can say where all of it fits.
+func goes_free_with(id: String) -> Array:
+	var whole: Array = edits.with_parts([id])
+	return whole if whole.all(func(one: String) -> bool: return layer_of(one) in ["buildings", "works", "props", "craters"] and not is_locked(one)) else [id]
+
+
+# In larger steps than one thing alone, because a piece is larger. What the parts say of each other stays as it was, so they don't count.
+func _whole_to_free_spot(whole: Array) -> bool:
+	_look_without(whole)
+	var from := Time.get_ticks_msec()
+	for ring in range(1, RINGS + 1):
+		var spots := 6 * ring
+		for i in spots:
+			var there := Vector2.from_angle(TAU * i / spots) * 8.0 * ring
+			if whole.all(func(one: String) -> bool: return street.check.trouble(layer_of(one), map_data.placed(layer_of(one), entry(one), there)) == ""):
+				choose(whole)
+				nudge(there)
+				return true
+			if Time.get_ticks_msec() - from > LONG_ENOUGH:
+				return false
+	return false
 
 const RINGS := 14
 const AMONG_LAND := ["country.lakes", "country.starts", "country.plateaus", "country.hills"]          # only a check of the whole map knows where these fit
@@ -1385,11 +1444,7 @@ func what_for() -> Array:
 		var as_it_is := survey.duplicate()
 		as_it_is["country"] = map_data.land(map, survey)
 		as_it_is["half"] = map_data.half_of(map, survey)
-		var bridges: Array = survey.bridges.duplicate() if survey.get("bridges") is Array else []
-		for id in ids("props"):
-			if map_data.about("props", entry(id)).get("crosses", false):
-				bridges.append({"at": map_data.to_data(map_data.middle_of("props", entry(id)))})
-		as_it_is["bridges"] = bridges
+		as_it_is["bridges"] = bridges()
 		_good = good_for.read(as_it_is)
 	return _good
 
@@ -1576,7 +1631,7 @@ func bridge_over(id: String, kind := "bridge") -> void:
 func change_houses_in(area: Rect2) -> void:
 	var some := houses_in(area, {"half": 0.5, "few": 0.2}.get(to_share, 1.0))
 	if some.is_empty():
-		tell(say("hint.no_house"))
+		tell(why_no_house())
 		return
 	edits.begin(say("do.gone_many" if to_house == "gone" else "do.ruin_many", {"count": some.size()}))
 	var struck := some.map(func(id: String) -> Rect2: return _ground_of(id))
@@ -1757,6 +1812,7 @@ func add_area(made: Dictionary) -> String:
 
 const POST := 40                       # metres around a group that stays where it is on open land
 const BESIDE_THEM := 120.0             # metres from somebody who has to be freed, for those who guard them
+const ON_BRIDGE := 50.0                  # metres around the middle of a bridge that count as being on it
 const CALLED_AFTER := 300.0              # metres around a town in which a place is called after it
 const WAYS := ["n", "ne", "e", "se", "s", "sw", "w", "nw"]
 
@@ -1773,7 +1829,7 @@ func name_near(p: Vector2) -> String:
 		var room: float = map_data.width_of("country.towns", town) * 0.5
 		if way.length() - room < minf(near, CALLED_AFTER):
 			near = way.length() - room
-			var side_: String = WAYS[posmod(roundi((way.angle() + PI * 0.5) / (PI * 0.25)), 8)]
+			var side_ := _side_of(way)
 			best = say("near.%s.%s" % ["in" if near <= 0.0 else "out", side_], {"town": mission.read(town.name)})
 	if best == "":
 		return ""
@@ -1799,8 +1855,94 @@ func towns_without_area(middle: Vector2) -> Array:
 	return out.map(func(one: Array) -> String: return one[1])
 
 
-## An area as large as this town. Gives its id, "" with `edits.why` when there is no more room.
+## Every bridge there is, of the map and of the maker: [{"at"}, ...].
+func bridges() -> Array:
+	var out: Array = survey.bridges.duplicate() if survey.get("bridges") is Array else []
+	for id in ids("props"):
+		if map_data.about("props", entry(id)).get("crosses", false):
+			out.append({"at": map_data.to_data(map_data.middle_of("props", entry(id)))})
+	return out
+
+
+## Bridges without an area yet, those next to `middle` first, each called after its town: "Weir bridge". Of two at one town each
+## says on which side of it. [["bridge.<x>,<z>", name], ...]
+func bridges_without_area(middle: Vector2) -> Array:
+	var over := []
+	for one in bridges():
+		if one is Dictionary and map_data.is_point(one.get("at")):
+			var p: Vector2 = map_data.point(one.at)
+			# Two roads side by side over the same water are one place to hold.
+			if not over.any(func(other: Vector2) -> bool: return other.distance_to(p) < ON_BRIDGE):
+				over.append(p)
+	over = over.slice(0, 40)
+	var towns := over.map(_town_of_bridge)
+	var out := []
+	var used := []
+	for i in over.size():
+		var p: Vector2 = over[i]
+		if mission.ids("areas").any(func(id: String) -> bool: return map_data.is_point(entry(id).get("at")) and map_data.point(entry(id).at).distance_to(p) < ON_BRIDGE * 0.5):
+			continue
+		var called := say("near.bridge")
+		if towns[i] != "":
+			var town: Dictionary = entry(towns[i])
+			var where: String = mission.read(town.name)
+			if towns.count(towns[i]) > 1:
+				where = say("near.in." + _side_of(p - map_data.point(town.at)), {"town": where})
+			called = say("near.bridge_of", {"town": where})
+		var first := called
+		var n := 2
+		while called in used:
+			called = "%s %d" % [first, n]
+			n += 1
+		used.append(called)
+		out.append([middle.distance_to(p), "bridge.%.1f,%.1f" % [p.x, p.y], called])
+	out.sort()
+	return out.map(func(one: Array) -> Array: return [one[1], one[2]])
+
+
+# The town that a bridge is called after, "" far from all of them.
+func _town_of_bridge(p: Vector2) -> String:
+	var best := ""
+	var near := CALLED_AFTER
+	for id in ids("country.towns"):
+		var town: Variant = entry(id)
+		if town is Dictionary and town.get("name") is String and town.name.strip_edges() != "" and map_data.is_point(town.get("at")):
+			var far: float = p.distance_to(map_data.point(town.at)) - map_data.width_of("country.towns", town) * 0.5
+			if far < near:
+				near = far
+				best = id
+	return best
+
+
+func _side_of(way: Vector2) -> String:
+	return WAYS[posmod(roundi((way.angle() + PI * 0.5) / (PI * 0.25)), 8)]
+
+
+## Places of the map that have a name and no area yet: [[id, name], ...], towns first, then bridges. `area_on_town` makes the area.
+func spots_without_area(middle: Vector2) -> Array:
+	return towns_without_area(middle).map(func(id: String) -> Array: return [id, mission.read(entry(id).name)]) + bridges_without_area(middle)
+
+
+## Whether this area lies on a bridge and holds little else.
+func is_on_bridge(area: String) -> bool:
+	var e: Variant = entry(area)
+	if not e is Dictionary or not map_data.is_point(e.get("at")) or map_data.width_of("places", e) > ON_BRIDGE * 2.5:
+		return false
+	return bridges().any(func(one: Variant) -> bool: return one is Dictionary and map_data.is_point(one.get("at")) and map_data.point(one.at).distance_to(map_data.point(e.at)) < ON_BRIDGE * 0.5)
+
+
+## Where the bridge with such an id is.
+func spot_at(id: String) -> Vector2:
+	var at := id.trim_prefix("bridge.").split_floats(",")
+	return Vector2(at[0], at[1]) if at.size() == 2 else Vector2.INF
+
+
+## An area as large as this town, or on this bridge. Gives its id, "" with `edits.why` when there is no more room.
 func area_on_town(id: String) -> String:
+	if id.begins_with("bridge."):
+		var called: String = (bridges_without_area(Vector2.ZERO).filter(func(one: Array) -> bool: return one[0] == id) + [[id, say("near.bridge")]])[0][1]
+		var at := spot_at(id)
+		return mission.add("places", {"name": called, "at": [snappedf(at.x, 0.5), snappedf(at.y, 0.5)], "radius": int(ON_BRIDGE)}, called)
 	var town: Dictionary = entry(id)
 	return add_area({"at": town.at.duplicate(), "radius": clampi(roundi(map_data.width_of("country.towns", town) * 0.5), 20, 150)})
 
@@ -2006,6 +2148,11 @@ func _with_limit(text: String, limits: Array) -> String:
 	return text
 
 
+# On a map that only Defilade can fill, the houses in the drawing of a town stand for some that nobody knows yet.
+func why_no_house() -> String:
+	return say("hint.no_house" if survey.has("houses") or ids("country.towns").is_empty() else "hint.houses_unknown")
+
+
 ## A click with the tool that ruins houses.
 func change_house_at(p: Vector2) -> void:
 	var there: String = houses.change_at(p)
@@ -2015,7 +2162,7 @@ func change_house_at(p: Vector2) -> void:
 	else:
 		var house := house_at(p)
 		if house.is_empty():
-			tell(say("hint.no_house"))
+			tell(why_no_house())
 			return
 		there = _change_house(house, {"gone": true} if to_house == "gone" else {"damage": 100})
 	if there != "":
@@ -2189,7 +2336,15 @@ func remove() -> void:
 		elif not chosen.is_empty():
 			mission.remove(chosen)
 		return
-	do(say("do.remove", {"count": chosen.size()}), func(all: Array) -> void: edits.remove(all))
+	# Without the plateau below, its upper level would hang in the air.
+	var tops := {}
+	for id in chosen:
+		for one in tops_of(id):
+			if not one in chosen and not is_locked(one):
+				tops[one] = true
+	do(say("do.remove", {"count": chosen.size() + tops.size()}), func(all: Array) -> void: edits.remove(all + tops.keys()))
+	if not tops.is_empty() and chosen.is_empty():
+		tell(say("hint.top_gone"))
 
 
 func _remove_with_houses() -> void:

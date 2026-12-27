@@ -16,10 +16,12 @@ const NUMBERS := ["countdown", "show", "hide", "ran_out", "add"]      # words th
 const CAN_BE_NEW := {"value": "values", "talk": "talks", "goal": "goals", "ending": "endings", "person": "people"}
 const MOST := 60
 const ELSE := "elsewhere"
+const FEW := 3                     # so few rows leave room for those that answer another question
 const FROM_ELSEWHERE := 6
 const CLOSEST := 8                 # shown if nothing has all of the words
 const TOWN := "an area on this town"
 const AROUND := "an area around this group"
+const OTHERWISE := "look elsewhere"
 const NEW := "make a new one"      # stands for the row that makes what was written
 
 var window: CanvasLayer
@@ -61,7 +63,8 @@ func chip(bit: Dictionary, press: Callable, big := 15) -> Button:
 
 func dress(made: Button, bit: Dictionary) -> void:
 	var empty: bool = bit.value == null and not bit.has("usual")
-	made.text = look.plain(empty_text(bit.kind, bit.field) if empty else window.tell.shown(bit).strip_edges(), 60)
+	var text: String = empty_text(bit.kind, bit.field) if empty else window.tell.shown(bit).strip_edges()
+	made.text = look.plain(text, 60) + ("…" if text.length() > 60 else "")
 	made.set_meta("spot", bit.spot)
 	var colours: Array = COLOURS[mission.colour_of(bit.kind, bit.value, window._players_side())]
 	for state in ["normal", "hover", "pressed"]:
@@ -108,6 +111,7 @@ func field_name(field: String) -> String:
 
 var _field := ""
 var _elsewhere := Callable()     # and once it was asked, its rows
+var otherwise := Callable()      # for what the list has nothing for at all, see choose_from
 var _others := []
 var typed := ""                 # what was looked for when a row was taken: "after 2 minutes" says the time as well
 var not_around := ""         # the group that gets the order: an area around itself is no aim. Counts for the next `ask` only
@@ -151,8 +155,8 @@ func ask(near: Rect2, kind: String, value: Variant, done: Callable, can_go := fa
 	_all.append_array(_those_first(mission.options(single), field) if single == "group" else mission.options(single))
 	# A town is a place for everybody but the file. Its area is made when it's needed.
 	if single == "place":
-		for id in window.desk.towns_without_area(window.view.to_map(window.view.size * 0.5)):
-			_all.append([{TOWN: id}, mission.read(window.desk.entry(id).name), say("blank.town")])
+		for spot in window.desk.spots_without_area(window.ready_made.nearest_to(window.view.to_map(window.view.size * 0.5))):
+			_all.append([{TOWN: spot[0]}, spot[1], say("blank.town" if not spot[0].begins_with("bridge.") else "blank.bridge")])
 		# "Attack the truck": wherever it is, there is an area that goes along with it.
 		for id in mission.ids("groups").slice(0, MOST):
 			if mission.name_of(id) == not_around:                # nobody walks to where they are themselves
@@ -215,11 +219,13 @@ func _those_first(some: Array, field: String) -> Array:
 
 
 ## A list of anything: `all` is [[value, text, small words, heading], ...].
-## `elsewhere` gives rows that answer another question, each with what to call as its first entry. They are shown only once nothing
-## in the list has all of the words: whoever is asked "when?" and types "surrender" means something, and hears where it belongs.
+## `otherwise`, set after opening the list, is for what the list doesn't have: it gets the text and gives [name, small words, what to do] or [].
+## `elsewhere` gives rows that answer another question, each with what to call as its first entry. They stand first once nothing
+## in the list has all of the words, and last while only a few rows do: whoever is asked "when?" and types "surrender" means something, and hears where it belongs.
 func choose_from(near: Rect2, all: Array, hint: String, done: Callable, elsewhere := Callable()) -> void:
 	close()
 	_elsewhere = elsewhere
+	otherwise = Callable()
 	_kind = "list"
 	_all = all
 	_done = done
@@ -229,7 +235,7 @@ func choose_from(near: Rect2, all: Array, hint: String, done: Callable, elsewher
 	var wide := NARROW
 	for one in all.slice(0, 200):
 		var small: String = str(one[2]).left(26) if one.size() > 2 else ""
-		wide = maxf(wide, font.get_string_size(str(one[1]).left(80) + "   " + small, HORIZONTAL_ALIGNMENT_LEFT, -1, look.px(14)).x + 60.0)
+		wide = maxf(wide, font.get_string_size(str(one[1]).left(80) + "   " + small, HORIZONTAL_ALIGNMENT_LEFT, -1, look.px(14)).x + (150.0 if _has_picture(one) else 60.0))
 	_over.get_child(0).custom_minimum_size.x = minf(wide, WIDE)
 	_fill()
 
@@ -361,12 +367,16 @@ func _fill() -> void:
 	if _writes():
 		found = _all.duplicate()
 	_shown = found.slice(0, MOST)
-	if wanted != "" and _elsewhere.is_valid() and (not fits[2] or found.is_empty()):
+	if wanted != "" and _elsewhere.is_valid() and (not fits[2] or found.size() <= FEW):
 		if _others.is_empty():
 			_others = _elsewhere.call()
 		var there := _found(wanted, _others)
-		if there[1] and (there[2] or found.is_empty() or not fits[1]):
-			_shown = there[0].slice(0, FROM_ELSEWHERE).map(func(one: Array) -> Array: return [{ELSE: one[0]}, say(one[3], {"what": one[1]}), ""]) + _shown
+		if fits[2] and not found.is_empty():
+			# What fits stays first. With so few, there is room for the other way to do it.
+			if there[1] and there[2]:
+				_shown = _shown + _from(there[0])
+		elif there[1] and (there[2] or found.is_empty() or not fits[1]):
+			_shown = _from(there[0]) + _shown
 	# What was written can become something new, also when nobody looks for the button.
 	if wanted != "" and _can_be_new(_kind) and not found.any(func(one: Array) -> bool: return str(one[1]).to_lower() == wanted):
 		var text := _find.text.strip_edges()
@@ -386,21 +396,38 @@ func _fill() -> void:
 		if heading != under and wanted == "":
 			under = heading
 			_rows.add_child(parts.padded(look.heading(heading), 8, 8, 8, 2))
+		# The headings are gone while one searches. Two rows of the same name need theirs: a tank of the East, one of the West.
+		if wanted != "" and heading != "" and str(one[2]) == "" and _shown.any(func(other: Array) -> bool: return other[1] == one[1] and other != one):
+			one = one.duplicate()
+			one[2] = heading
 		var row := _row(one, i)
 		_rows.add_child(row)
 		if i == _at:
 			chosen = row
 	if _shown.is_empty() and not _writes():
 		_rows.add_child(parts.padded(look.paragraph(say("blank.nothing" if wanted != "" or not _can_be_new(_kind) else "blank.no_talks" if _kind == "talk" else "blank.none_yet"), 3, 13, look.FAINT), 8, 6))
+		var other: Array = otherwise.call(_find.text.strip_edges()) if _kind == "list" and otherwise.is_valid() and wanted != "" else []
+		if not other.is_empty():
+			_shown = [[{OTHERWISE: other[2]}, other[0], other[1]]]
+			_rows.add_child(_row(_shown[0], 0))
 	_lay_out()
 	if chosen != null:
 		_show_row.call_deferred(chosen)
+
+
+# Rows that answer another question say which one.
+func _from(rows: Array) -> Array:
+	return rows.slice(0, FROM_ELSEWHERE).map(func(one: Array) -> Array: return [{ELSE: one[0]}, say(one[3], {"what": one[1]}), ""])
 
 
 # Without a type: the list can be closed before this runs, and then the row is gone.
 func _show_row(row: Variant) -> void:
 	if is_open() and is_instance_valid(row) and row.is_inside_tree():
 		_rows.get_parent().ensure_control_visible(row)
+
+
+static func _has_picture(one: Array) -> bool:
+	return one.size() > 4 and one[4] is Callable and one[4].is_valid()
 
 
 func _row(one: Array, i: int) -> Button:
@@ -412,19 +439,25 @@ func _row(one: Array, i: int) -> Button:
 		about = window.means(about)
 	# Beside the name only if both have room there.
 	var font: Font = _find.get_theme_font("font")
-	var wide: float = maxf(NARROW, _over.get_child(0).custom_minimum_size.x) - 60.0
+	# A row can bring a picture, as what makes one: only the rows that are shown pay for it.
+	var picture: Control = one[4].call() if _has_picture(one) else null
+	var left := 9.0 if picture == null else 18.0 + picture.custom_minimum_size.x
+	var wide: float = maxf(NARROW, _over.get_child(0).custom_minimum_size.x) - 51.0 - left
 	var both := font.get_string_size(look.plain(one[1], 80), HORIZONTAL_ALIGNMENT_LEFT, -1, look.px(14)).x + font.get_string_size(about, HORIZONTAL_ALIGNMENT_LEFT, -1, look.px(12)).x + 20.0
 	# A key such as "Ctrl+D" always stays in the same line, and a long name gives way to it.
 	var tag := about.length() <= 14
 	var long := about != "" and both > wide and not tag
 	# What is said about it may take two lines.
 	var two := long and font.get_string_size(about, HORIZONTAL_ALIGNMENT_LEFT, -1, look.px(12)).x > wide
-	made.custom_minimum_size.y = 60 if two else 44 if long else 29
+	made.custom_minimum_size.y = maxf(60 if two else 44 if long else 29, 0.0 if picture == null else picture.custom_minimum_size.y + 8.0)
 	made.add_theme_stylebox_override("normal", look.box(Color(look.ACCENT, 0.18) if i == _at else Color.TRANSPARENT, 8, 2))
 	var ticked: bool = _many != null and one[0] in _many
 	var name: Label = look.label(("✓ " if ticked else "") + look.plain(one[1], 80), 14, look.INK if one[0] != null else look.SOFT, 560)
+	if picture != null:
+		picture.position = Vector2(9, 4)
+		made.add_child(picture)
 	name.set_anchors_preset(Control.PRESET_FULL_RECT)
-	name.offset_left = 9
+	name.offset_left = left
 	name.offset_right = -9
 	name.offset_top = 3 if long else 5
 	if about != "" and tag:
@@ -434,7 +467,7 @@ func _row(one: Array, i: int) -> Button:
 	if about != "":
 		var small: Label = look.label(about, 12, look.FAINT)
 		small.set_anchors_preset(Control.PRESET_FULL_RECT)
-		small.offset_left = 9
+		small.offset_left = left
 		small.offset_right = -9
 		small.offset_top = 23 if long else 6
 		small.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -506,6 +539,10 @@ func _take() -> void:
 	if one[0] is Dictionary and one[0].has(ELSE):
 		close()
 		one[0][ELSE].call()
+		return
+	if one[0] is Dictionary and one[0].has(OTHERWISE):
+		close()
+		one[0][OTHERWISE].call()
 		return
 	if one[0] is Dictionary and one[0].has(NEW):
 		_make_new(_kind, true, one[0][NEW])

@@ -145,7 +145,7 @@ func _pair(text: String, what: Control) -> void:
 
 func _tall(text: String, what: Control) -> void:
 	var made: VBoxContainer = look.column(5)
-	made.add_child(look.label(text, 14, look.SOFT))
+	made.add_child(look.paragraph(text, 2, 14, look.SOFT))
 	made.add_child(what)
 	_all.add_child(made)
 
@@ -604,8 +604,13 @@ func _new_person() -> void:
 	var group := _id
 	var e: Dictionary = mission.entry(group)
 	var people: Array = e.people.duplicate() if e.get("people") is Array else []
+	var person := {"name": say("new.person_name"), "side": e.get("side"), "soldier": true}
+	# Beside vehicles there is no man who could be the person, so one comes along.
+	if e.get("units") is Array and not e.units.is_empty() and e.units.all(mission.is_vehicle):
+		person["class"] = "rifles"
+	desk.take_tool("", "")          # the unit that was just placed: the next click means the person
 	mission._as_one(say("do.add", {"what": say("one.person")}), func() -> void:
-		var made: String = mission.add("people", {"name": say("new.person_name"), "side": e.get("side"), "soldier": true}, say("one.person"))
+		var made: String = mission.add("people", person, say("one.person"))
 		if made == "":
 			desk.tell(desk.edits.why)
 			return
@@ -1276,7 +1281,7 @@ func _goal(e: Dictionary) -> void:
 	_blank(say("talk.heard_by"), "hearer", e.get("heard_by"), func(now: Variant) -> void: _change({"heard_by": now if not parts.same(now, "everyone") else null}), true, say("goal.whole_side"))
 	_tall(say("goal.needed"), parts.choice([["yes", say("yes")]] + ([["once", say("goal.once_open")]] if mission._yes(e.get("waits")) or mission._yes(e.get("once_open")) else []) + [["no", say("no")]],
 		"no" if mission._yes(e.get("optional")) else ("once" if mission._yes(e.get("once_open")) else "yes"), func(how: String) -> void: _change({"optional": true if how == "no" else null, "once_open": true if how == "once" else null})))
-	_tall(say("goal.opens"), parts.choice([[false, say("goal.at_start" if not e.get("after") is String else "goal.at_once_after")], [true, say("goal.by_trigger")]], mission._yes(e.get("waits")), func(on: bool) -> void: _change({"waits": true if on else null})))
+	_tall(say("goal.opens"), parts.choice([[false, say("goal.at_start" if not e.get("after") is String else "goal.at_once_after")], [true, say("goal.by_trigger")]], mission._yes(e.get("waits")), func(on: bool) -> void: _change({"waits": true} if on else {"waits": null, "once_open": null})))
 	if window.missions.is_there() and mission._yes(e.get("optional")):
 		var kept: String = window.missions.kept_by(_id)
 		if kept == "":
@@ -1433,12 +1438,12 @@ func _only_after(e: Dictionary) -> void:
 func _seat(e: Dictionary) -> void:
 	_heading(say("one.seat"))
 	_name(e)
-	# Only a side that people lead can have roles.
-	var sides: Array = mission.led_by_players()
+	var sides: Array = mission.all_of("sides").keys()
 	var side: Variant = e.get("side")
-	if side is String and not side in sides:
-		sides = [side] + sides
-	_tall(say("one.side"), parts.choice(sides.map(func(n: String) -> Array: return [n, mission.title("sides." + n)]), side, func(now: String) -> void: _change({"side": now})))
+	_tall(say("one.side"), parts.choice(sides.map(func(n: String) -> Array: return [n, mission.title("sides." + n)]), side, func(now: String) -> void:
+		var told: String = mission.role_to(_id, now)
+		if told != "":
+			window.toast(told, 8.0)))
 	_all.add_child(parts.pair(say("seat.kind"), _short_field_of(e, "kind", 24, say("seat.kind_hint"))))
 	_blank(say("seat.person"), "person", e.get("person"), func(now: Variant) -> void: _change({"person": now}), true, say("seat.no_person"))
 	_face(e, say("seat.picture"))

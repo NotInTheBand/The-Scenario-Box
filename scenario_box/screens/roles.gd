@@ -5,6 +5,7 @@ extends RefCounted
 ## go into labels.
 
 const FACE := 48.0
+const SHORT := 28                  # so many letters fit into one line beside the roles, also in large text
 const PARTS := [["troops", "ACCENT"], ["wins", "GOLD"], ["strong", "GOOD"], ["weak", "WARN"]]
 
 var look: RefCounted
@@ -171,6 +172,8 @@ func told(box: Control, v: Dictionary) -> void:
 	var text := ""
 	if v.given.size() == 2 and v.given[1] != "":
 		text = look.say("together.given", {"host": host, "role": v.given[1], "wished": v.given[0]})
+	elif v.get("moved", "") != "":
+		text = look.say("together.moved", {"host": host, "role": v.moved})
 	elif v.role == "guest" and v.by_host:
 		text = look.say("together.host_gives", {"host": host})
 	elif v.role == "guest" and not v.may_pick and not v.running:
@@ -209,6 +212,22 @@ func who_picks(box: Control, v: Dictionary) -> void:
 		made.pressed.connect(func() -> void: win.said.emit({"m": "who_picks", "by_host": by_host}))
 		box.add_child(made)
 		box.add_child(look.gap(6))
+	if not v.get("played", false):
+		turn(box, v)
+
+
+## The button that turns the roles for another round. After a match it stands on top, before that with the other choices.
+func turn(box: Control, v: Dictionary) -> void:
+	if v.get("turns", "") == "":
+		return
+	var made: Button = look.button(look.say("together.turn." + v.turns))
+	win._name(made, "turn")
+	made.pressed.connect(func() -> void: win.said.emit({"m": "cast", "do": "turn"}))
+	box.add_child(made)
+	box.add_child(look.gap(4))
+	box.add_child(look.paragraph(look.say("together.turn.%s_help" % v.turns), 2, 13, look.SOFT))
+	if v.get("played", false):
+		box.add_child(look.gap(16))
 
 
 # What can be picked inside of a role. `beside`: how many answers go into one line.
@@ -223,8 +242,9 @@ func _choices(box: Control, v: Dictionary, s: Dictionary, beside: int, give := -
 		grid.add_theme_constant_override("v_separation", 6)
 		box.add_child(grid)
 		var now: String = _mine_to_be.get(s.seat, {}).get(c.choice, s.picks.get(c.choice, "")) if s.free else s.picks.get(c.choice, "")
+		var long: bool = beside > 1 or c.of.any(func(a: Dictionary) -> bool: return a.about.length() > SHORT)
 		for a in c.of:
-			var made := _answer(a.name, a.about, a.answer == now, 1 if beside == 1 else 2)
+			var made := _answer(a.name, a.about, a.answer == now, 2 if long else 1)
 			win._name(made, "pick_%s_%s_%s" % [s.seat, c.choice, a.answer])
 			made.disabled = v.running or not s.mine and not s.free and give < 0
 			made.pressed.connect(func() -> void: _pick(s, c.choice, a.answer, give))

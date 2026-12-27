@@ -40,7 +40,7 @@ New person makes somebody who can speak. To put them on the field alone, press P
 ## Choosing a map
 <!-- here: picker -->
 
-Choose size, season and how many towns there are, then press Roll a map until you like one. Realistic autumn, in newer versions of Defilade, comes with lakes and mountains. When you change a setting, a new map comes by itself. Above the map stands what it is good for, such as holding a bridge or an ambush on a road: press it to see where. The maps you have seen stay in the row at the bottom, so you can go back to one, also when you come back to this page later. If you know the code of a map from the game, type it on the left.
+Choose size, season and how many towns there are, then press Roll a map until you like one. Realistic autumn, in newer versions of Defilade, comes with lakes and mountains. When you change a setting, a new map comes by itself. Above the map stands what it is good for, such as holding a bridge or an ambush on a road: press it to see where. The same stands beside your map later, on the right while nothing is chosen, and it changes with what you build. The maps you have seen stay in the row at the bottom, so you can go back to one, also when you come back to this page later. If you know the code of a map from the game, type it on the left.
 
 What to look for:
 

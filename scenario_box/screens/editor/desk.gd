@@ -1288,6 +1288,28 @@ func roads_over(id: String) -> Dictionary:
 	return out
 
 
+## What the map is good for as it is now, with all that the maker has drawn and built (`edit/good_for.gd`).
+func what_for() -> Array:
+	if _good_step != edits.last_step() or not is_same(_good_survey, survey):
+		_good_step = edits.last_step()
+		_good_survey = survey
+		var map: Dictionary = edits.scenario.map if edits.scenario.get("map") is Dictionary else {}
+		var as_it_is := survey.duplicate()
+		as_it_is["country"] = map_data.land(map, survey)
+		as_it_is["half"] = map_data.half_of(map, survey)
+		var bridges: Array = survey.bridges.duplicate() if survey.get("bridges") is Array else []
+		for id in ids("props"):
+			if map_data.about("props", entry(id)).get("crosses", false):
+				bridges.append({"at": map_data.to_data(map_data.middle_of("props", entry(id)))})
+		as_it_is["bridges"] = bridges
+		_good = good_for.read(as_it_is)
+	return _good
+
+var _good := []
+var _good_step := -1
+var _good_survey := {}
+
+
 ## How long a way of so many metres takes, in words: "2 to 3 min on foot".
 func time_for(metres: float, drive := false, short := false) -> String:
 	var both: Array = good_for.minutes(metres, drive)

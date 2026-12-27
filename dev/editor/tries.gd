@@ -2526,6 +2526,13 @@ func _gaps_and_ready() -> void:
 	await t.key(KEY_Z, true)
 	ok("one undo joins them again", edits.ids("works") == [trench] and points(trench).size() == 3)
 	desk.choose([])
+	await t._wait(0.3)
+	await t.shot("80-good-for")
+	var over_it: Array = desk.what_for().filter(func(one: Dictionary) -> bool: return one.has("at"))
+	print("    good for ", desk.what_for())
+	if not over_it.is_empty():
+		ok("what the map is good for stands beside it, and leads there", await t.push(say("pick.good." + over_it[0].what)) and w.view.centre.distance_to(over_it[0].at) < 5.0)
+	await look(0, 0, 3.0)
 	await t.push(say("pieces.ready"))
 	ok("ready-made places come in a list", w.blank.is_open() and w.blank._shown.size() >= 15)
 	await t.shot("80-ready-made")

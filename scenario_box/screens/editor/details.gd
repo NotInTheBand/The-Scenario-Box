@@ -86,6 +86,29 @@ func follow() -> void:
 	_z.text = parts.number_text(snappedf(at.y, 0.1))
 
 
+# What the land offers, as in the picker. A press leads there.
+func _good_for() -> void:
+	var all: Array = desk.what_for()
+	if all.is_empty():
+		return
+	var row := HFlowContainer.new()
+	row.add_theme_constant_override("h_separation", 6)
+	row.add_theme_constant_override("v_separation", 4)
+	_all.add_child(look.label(desk.say("pick.good_for"), 13, look.FAINT))
+	for one: Dictionary in all:
+		var key := "pick.good.%s" % one.what
+		var tip: String = desk.say(key + (".one" if one.get("count") == 1 else ".tip"), one)
+		if one.has("at"):
+			row.add_child(parts.button(desk.say(key), window.go_to_area.bind(Rect2(one.at, Vector2.ZERO).grow(maxf(one.reach * 1.6, 160.0))), "", tip))
+		else:
+			var plain: Label = look.label(desk.say(key), 13, look.SOFT)
+			plain.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			plain.mouse_filter = Control.MOUSE_FILTER_STOP
+			plain.tooltip_text = look.plain(tip)
+			row.add_child(plain)
+	_all.add_child(row)
+
+
 # --- Nothing chosen: the map ---------------------------------------------------------------------
 
 func _map() -> void:
@@ -95,6 +118,7 @@ func _map() -> void:
 	_all.add_child(look.paragraph(code if code != "" else desk.say("info.no_map"), 2, 17, look.INK, 600))
 	if window.view.half > 0.0:
 		_all.add_child(look.label(desk.say("info.size", {"km": "%.2f" % (window.view.half * 0.002)}), 13, look.SOFT))
+		_good_for()
 	var row: HBoxContainer = look.row(6)
 	row.add_child(parts.button(desk.say("info.other"), window.open_picker))
 	if code != "":

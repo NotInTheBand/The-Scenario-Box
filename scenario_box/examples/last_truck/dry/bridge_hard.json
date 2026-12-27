@@ -10,6 +10,7 @@
     { "at": "0:30", "put": "rifles_south", "place": "south_trench" },
     { "at": "1:30", "kill": "column_3" },
     { "at": "2:00", "kill": "scouts" },
+    { "at": "4:45", "call": "strike_the_ford" },
     { "at": "6:00", "kill": "ford_party" },
     { "at": "6:10", "kill": "ford_party_2" },
     { "at": "9:00", "put": "rifles_north", "place": "road_home" },
@@ -20,7 +21,7 @@
   "answers": { "sima": 1 },
   "expect": {
     "ending": "bridge_down",
-    "ran": ["both_manned", "third_truck"],
+    "ran": ["both_manned", "strike_the_ford", "third_truck"],
     "done": ["man_north", "man_south"]
   }
 }

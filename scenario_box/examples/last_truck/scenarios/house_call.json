@@ -9,7 +9,7 @@
   "needs": [],
   "note": "Comes after The Last Truck if the doctor was left behind. The land is drawn, so the map code only gives its season and size.",
   "map": {
-    "code": "W1-0C2T-R0H0W1-F-BH",
+    "code": "W1-0C2T-R0H0W1-FD-BH",
     "buildings": {
       "school": { "kind": "block", "at": [150, -110], "sections": 2, "facing": 180, "floors": 2, "seed": 4 },
       "coach_house": { "kind": "barn", "at": [190, -86], "size": [12, 7.5], "facing": 180 }

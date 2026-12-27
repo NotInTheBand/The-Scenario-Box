@@ -556,7 +556,7 @@ waves >= 2
 
 Noticed: at once.
 
-- **Not:** An event on a switch being off, when it is off from the start. **But:** It would run at once. Use a second switch, or join it with something that happens later.
+- **Not:** An event on a switch being off, when it is off from the start. **But:** It runs at once. Use a second switch, or join it with something later.
 
 #### `ran_out`
 
@@ -666,7 +666,7 @@ not gone("platoon")
 
 Noticed: when it does.
 
-- **Not:** An event on something that isn't so at the start, such as "no enemy in the farm". **But:** It runs at once. Join it with a goal, a switch or `after`.
+- **Not:** An event on something that isn't so at the start, such as "no enemy in the farm". **But:** The same. Join it with a goal, a switch or `after`.
 
 ## Steps
 
@@ -1457,7 +1457,7 @@ start("hold_bridge")
 
 #### `finish`
 
-The goal is done. Does nothing if it is done or has failed already.
+Players see the goal ticked off. Does nothing if it is done or has failed already.
 
 | | What goes in | Meaning |
 | --- | --- | --- |
@@ -1472,7 +1472,7 @@ finish("warn_hale")
 
 #### `fail`
 
-The goal has failed. Does nothing if it is done or has failed already.
+Players see the goal crossed out. Does nothing if it is done or has failed already.
 
 | | What goes in | Meaning |
 | --- | --- | --- |
@@ -1707,7 +1707,7 @@ In `seats` of a scenario. A seat is a role that a player takes in the lobby: a c
 | `wins` | text | When this role has won. Up to 300 letters. Only a text: what counts are the goals. |
 | `strong` | text | What the role is good at. Up to 300 letters. |
 | `weak` | text | What the player has to watch out for. Up to 300 letters. |
-| `if_empty` | `ai` or `leave_out` or `seat` | When nobody has the role: `ai` leads its groups, `leave_out` takes them out, or another role gets them. Left out: another player of the side gets them. |
+| `if_empty` | `ai` or `leave_out` or `seat` | When nobody has the role: `ai` leads its groups, `leave_out` takes them out, or another role gets them. Left out: the player on the side whose role has the fewest groups gets them. |
 | `choices` | {name: choice} | Up to 3 things the player picks inside of the role. Each has a `name`, a `value` of the type `word` that gets the answer before the battle, and `of`: the same words as in the value, each with a `name` and perhaps `about`. What the value has as `start` counts when nothing is picked. A group with `"with": {"brings": "medic"}` is only there after that answer, and events can ask for the value. |
 | `join_late` | `never` or `back` or `free` | Who may come in once the battle runs. Not built yet. |
 

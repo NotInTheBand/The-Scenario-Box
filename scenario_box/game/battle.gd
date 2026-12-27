@@ -1271,7 +1271,7 @@ func _somebody_loads() -> void:
 		_let_go_of_engine()
 		field.give_back()
 		types.forget()
-		_problem("This saved battle belongs to \"%s\", but without its story: goals and talks don't go on. %s" % [str(story.get("title", "a scenario")).left(80), why])
+		_problem("This saved battle belongs to \"%s\", but its story can't go on. %s You can fight on without goals and talks, or leave and start it anew under Scenarios." % [str(story.get("title", "a scenario")).left(80), why])
 
 
 # The battle stands on the field, just loaded, and in a pause. Everything of ours is put back as it was. Gives why it can't be, or "".

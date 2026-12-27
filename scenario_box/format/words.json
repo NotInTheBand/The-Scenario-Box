@@ -306,7 +306,7 @@
       "most": {"at_least": 1000000000, "at_most": 1000000000},
       "wakes": "At once.",
       "example": {"value": "waves", "at_least": 2},
-      "mistakes": [{"wrong": "An event on a switch being off, when it is off from the start", "right": "It would run at once. Use a second switch, or join it with something that happens later"}],
+      "mistakes": [{"wrong": "An event on a switch being off, when it is off from the start", "right": "It runs at once. Use a second switch, or join it with something later"}],
       "sentence": ["{value} is {equals}", "{value} is at least {at_least}[ and at most {at_most}]", "{value} is at most {at_most}", "{value} is on"],
       "sentence_not": ["{value} isn't {equals}", "{value} isn't between {at_least} and {at_most}", "{value} is less than {at_least}", "{value} is more than {at_most}", "{value} is off"],
       "under": "Switches",
@@ -354,7 +354,7 @@
       "fields": {"not": "One condition."},
       "wakes": "When it does.",
       "example": {"not": {"gone": "platoon"}},
-      "mistakes": [{"wrong": "An event on something that isn't so at the start, such as \"no enemy in the farm\"", "right": "It runs at once. Join it with a goal, a switch or `after`"}],
+      "mistakes": [{"wrong": "An event on something that isn't so at the start, such as \"no enemy in the farm\"", "right": "The same. Join it with a goal, a switch or `after`"}],
       "sentence": "not: {not}",
       "sentence_not": "{not}",
       "under": "Together",
@@ -772,21 +772,21 @@
     },
     "finish": {
       "takes": "goal",
-      "says": "The goal is done. Does nothing if it is done or has failed already.",
+      "says": "Players see the goal ticked off. Does nothing if it is done or has failed already.",
       "fields": {"finish": "The goal."},
       "example": {"finish": "warn_hale"},
       "sentence": "the goal {finish} is done",
       "under": "Goals",
-      "menu": "Goal is done"
+      "menu": "Mark a goal as done"
     },
     "fail": {
       "takes": "goal",
-      "says": "The goal has failed. Does nothing if it is done or has failed already.",
+      "says": "Players see the goal crossed out. Does nothing if it is done or has failed already.",
       "fields": {"fail": "The goal."},
       "example": {"fail": "warn_hale"},
       "sentence": "the goal {fail} has failed",
       "under": "Goals",
-      "menu": "Goal has failed"
+      "menu": "Let a goal fail"
     },
     "drop": {
       "takes": "goal",
@@ -828,10 +828,11 @@
         "to": "Who sees it. Left out: the players' side, and if people lead two sides, both."
       },
       "usual": {"like": "number"},
+      "shown": {"like": {"number": "numbers", "time": "minutes and seconds"}},
       "least": {"of": 1},
       "most": {"of": 1000000},
       "example": {"show": "time_left", "text": "@well.time_left", "like": "time"},
-      "sentence": "show {show} as {text}[ like a {like}][ of {of}][, for {to}]",
+      "sentence": "show {show} with the words {text}[, in {like}][, out of {of}][, for {to}]",
       "under": "On the map",
       "menu": "Show a number or countdown"
     },
@@ -1327,7 +1328,7 @@
         "wins": {"kind": "text", "says": "When this role has won. Up to 300 letters. Only a text: what counts are the goals."},
         "strong": {"kind": "text", "says": "What the role is good at. Up to 300 letters."},
         "weak": {"kind": "text", "says": "What the player has to watch out for. Up to 300 letters."},
-        "if_empty": {"kind": "ai|leave_out|seat", "says": "When nobody has the role: `ai` leads its groups, `leave_out` takes them out, or another role gets them. Left out: another player of the side gets them."},
+        "if_empty": {"kind": "ai|leave_out|seat", "says": "When nobody has the role: `ai` leads its groups, `leave_out` takes them out, or another role gets them. Left out: the player on the side whose role has the fewest groups gets them."},
         "choices": {"kind": "{name: choice}", "says": "Up to 3 things the player picks inside of the role. Each has a `name`, a `value` of the type `word` that gets the answer before the battle, and `of`: the same words as in the value, each with a `name` and perhaps `about`. What the value has as `start` counts when nothing is picked. A group with `\"with\": {\"brings\": \"medic\"}` is only there after that answer, and events can ask for the value."},
         "join_late": {"kind": "never|back|free", "says": "Who may come in once the battle runs.", "soon": true}
       },

@@ -32,6 +32,8 @@ var words_of: Callable
 ## People that the whole pack shares. They can be used here, but not changed.
 var shared := {}
 ## What the campaign remembers from one mission to the next. It can be asked and set here like the mission's own values.
+## Who died in missions before, while a dry run goes as if that had happened. They wear no star.
+var dead_before := []
 var remembered := {}
 ## Unit types that the mission or its pack has made, as the reader worked them out.
 var own_units := {}
@@ -170,6 +172,9 @@ func about(id: String) -> String:
 			return title("people." + first) if first is String else ""
 		"unit_types":
 			return unit_name(e.get("from"))
+		"goals":
+			# Only worth a word where two sides have some.
+			return title("sides." + e.side) if e.get("side") is String and led_by_players().size() > 1 else ""
 		"endings":
 			return shown("ending", e.result) if e.get("result") is String else ""
 	return ""
@@ -276,6 +281,25 @@ func lead_side(side: String, by: String) -> String:
 					change(id, {"side": null})
 			told.append(say("mission.no_players", {"side": title("sides." + side), "count": lost.size()})))
 	return " ".join(told)
+
+
+## Gives a role to another side. If nobody leads that one yet, this player does from now on. Says what else that changed.
+func role_to(id: String, side: String) -> String:
+	var e: Variant = entry(id)
+	if not e is Dictionary or same_text(e.get("side"), side):
+		return ""
+	var told := [""]
+	_as_one(say("do.change"), func() -> void:
+		# "Second player" was only a name to begin with, and says nothing about the first one over there.
+		var usual: bool = title(id) == say("new.seat_name") and first_seat(side) == ""
+		change(id, {"side": side, "name": new_seat_name(side) if usual else e.get("name")})
+		for g in ids("groups"):
+			if same_text(entry(g).get("seat"), name_of(id)):
+				var other := first_seat(side_of(g))
+				change(g, {"seat": other if other != "" else null})
+		if not side in led_by_players():
+			told[0] = lead_side(side, "players"))
+	return told[0]
 
 
 static func same_text(a: Variant, b: String) -> bool:
@@ -462,7 +486,7 @@ func drawn(id: String) -> Dictionary:
 	var at: Variant = stands(id)
 	var units: Array = e.units if e.get("units") is Array else []
 	var made := {"kind": str(units[0]).get_slice(":", 0) if not units.is_empty() else "", "side": e.get("side"), "more": maxi(units.size() - 1, 0),
-		"waits": _yes(e.get("waits")), "star": e.get("people") is Array and not e.people.is_empty(), "slot": 0, "rides": e.has("rides") and not e.has("at")}
+		"waits": _yes(e.get("waits")), "star": e.get("people") is Array and e.people.any(func(p: Variant) -> bool: return not p in dead_before), "slot": 0, "rides": e.has("rides") and not e.has("at")}
 	if map_data._is_number(e.get("facing")):
 		made["facing"] = e.facing
 	if at != null:
@@ -633,6 +657,15 @@ func add(part: String, new_entry: Dictionary, called: String) -> String:
 			edits.set_part([part], {})
 		edits.set_part([part, name], new_entry))
 	return "%s.%s" % [part, name]
+
+
+## A talk is called after its first words. What a name in the file can't hold, such as an apostrophe, stands in a name of its own.
+func add_talk(talk: Dictionary, words_of_it: String) -> String:
+	var id := add("talks", talk, words_of_it)
+	var called: String = look.plain(words_of_it.rstrip(" .,;:"), 48)
+	if id != "" and called != "" and title(id).trim_suffix(" " + name_of(id).get_slice("_", name_of(id).get_slice_count("_") - 1)) != called and title(id) != called:
+		_as_one(say("do.change"), func() -> void: put_in(id, "name", called))
+	return id
 
 
 ## Somebody whom the pack shares stands in this mission from now on, so that they can be changed.

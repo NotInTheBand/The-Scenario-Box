@@ -589,10 +589,12 @@ func _report() -> String:
 	])
 
 
-# Somebody who comes back to the game may have put a scenario into the mods folder or mended one.
+# Somebody who comes back to the game may have put a scenario into the mods folder or mended one, also the one that a lobby needs.
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_IN and is_processing() and screens.page_is_in_front() and _folders_now() != _page_is:
 		_show_page()
+	if what == NOTIFICATION_APPLICATION_FOCUS_IN and is_processing() and online != null and online.room != null and online.room.role == "guest":
+		online.room.look_anew()
 
 
 # A number that changes when a pack comes, goes or is saved anew. It goes by when files were written, so it is quick.

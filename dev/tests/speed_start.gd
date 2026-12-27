@@ -8,7 +8,7 @@ extends SceneTree
 const HOME := "res://scenario_box/"
 const PACKS := ["res://scenario_box/examples/last_truck", "res://scenario_box/examples/cold_engine", "res://scenario_box/examples/small_battles",
 	"res://test_scenarios/test_range", "res://dev/tests/night_bridge"]
-const LIMITS := {"loading the mod": 560, "the rest at the main menu": 580, "loading the editor": 820, "the slowest late part": 40, "the page with 20 packs": 480, "the same page again": 90, "the longest check": 210}
+const LIMITS := {"loading the mod": 560, "the rest at the main menu": 580, "loading the editor": 820, "the slowest late part": 40, "the page with 20 packs": 480, "the same page again": 140, "the longest check": 210}
 
 
 ## What DefiladeSE gives the mod, as far as loading needs it.

@@ -346,6 +346,7 @@ func fill_blank(chip: Control, bit: Dictionary, and_next := false) -> void:
 	var word: String = tell.word_of(holder, part)
 	var must: Array = tell.needed(word, part, holder if holder is Dictionary else {})
 	window.filling(trigger)
+	window.blank.not_around = str(holder.order) if holder is Dictionary and holder.has("order") else ""
 	window.blank.ask(near, bit.kind, bit.value, func(value: Variant) -> void:
 		if bit.kind == "order" and value is String and holder is Dictionary:
 			mission.put_in(trigger, mission.parent_of(spot), window._details.mission_details.order_for(holder, value))
@@ -488,12 +489,28 @@ func ask_word(part: String, near: Rect2, done: Callable) -> void:
 		var named: Array = window.quick.steps_by_name(id)
 		all = named.filter(func(one: Array) -> bool: return one[3] == say("then.close")) + all + named.filter(func(one: Array) -> bool: return one[3] != say("then.close"))
 	else:
-		all += window.quick.conditions_by_name()
+		var later: String = say("comes.after")
+		var likely: Array = window.quick.likely_conditions().map(func(one: Array) -> Array:
+			return [one[1], say("when.of", {"who": window.desk.title_of(one[0]), "what": one[2]}), "", say("goal.of.likely"), "", look.words.get("map.also." + str(one[1].keys()[0]), "")])
+		likely.append(["after", later.left(1).to_upper() + later.substr(1), "", say("goal.of.likely"), "", say("comes.also_time")])
+		var names := likely.map(func(one: Array) -> String: return one[1])
+		all = likely + all + window.quick.conditions_by_name().filter(func(one: Array) -> bool: return not one[1] in names)
+	# In a new trigger, what should happen can be said first. Then it asks again when.
+	var trigger := id
+	var to_do := func() -> Array:
+		return all_words("steps").map(func(one: Array) -> Array:
+			var row: Array = one.duplicate()
+			row[0] = func() -> void:
+				if mission.insert(trigger, "do", 0, [window.quick.with_time(fresh(one[0], "steps") if one[0] is String else one[0], "steps")]):
+					ask_word.call_deferred(part, near, done)
+			row[3] = "blank.then"
+			return row)
+	var is_new: bool = part == "conditions" and mission.entry(trigger) is Dictionary and mission.entry(trigger).get("do") is Array and mission.entry(trigger).do.is_empty()
 	window.blank.choose_from(near, all, say("list.find_word" if part == "steps" else "list.find_condition"), func(word: Variant) -> void:
 		if part == "conditions" and word is Dictionary:
 			window.quick.take_condition(word, done)
 		else:
-			done.call(fresh(word, part) if word is String else word.duplicate()))
+			done.call(window.quick.with_time(fresh(word, part) if word is String else word, part)), to_do if is_new else Callable())
 
 
 ## Every word of a kind as a row of that list: [the word or a whole entry, its name, what it does, heading, "", other words].
@@ -538,11 +555,27 @@ func fresh(word: String, part: String) -> Dictionary:
 		# With a single goal or post there is nothing to choose.
 		if out[key] == null and kind in ["goal", "post"]:
 			var some: Array = mission.all_of(kind + "s").keys()
-			if some.size() == 1:
+			# To open one that is there from the start does nothing, so a new one is meant.
+			if some.size() == 1 and (key != "start" or mission._yes(mission.entry("goals." + str(some[0])).get("waits"))):
 				out[key] = str(some[0])
 	if word == "countdown":
 		out["for"] = "5:00"
+	# What a step finds needs a name for the steps after it. Nobody has to think of one.
+	if part == "steps" and NAMED.has(word):
+		out["as"] = _free_name(NAMED[word])
 	return out
+
+const NAMED := {"pick": "chosen", "nearest": "helper", "pick_place": "somewhere", "each": "one"}
+
+
+func _free_name(name: String) -> String:
+	var there := JSON.stringify([mission.entry(id) if id != "" else null, mission.all_of("values").keys()])
+	var free := name
+	for i in range(2, 30):
+		if not there.contains("\"%s\"" % free):
+			break
+		free = "%s_%d" % [name, i]
+	return free
 
 
 ## Asks for a step and puts it before number `at` of a list, such as "do" or "do.1.then".
@@ -564,7 +597,7 @@ func _first_countdown(list: String, at: int) -> void:
 		var value: String = mission.name_of(mission.add("values", {"type": "number", "start": 0}, "time_left"))
 		mission.insert(id, list, at, [{"countdown": value, "for": "5:00"}, {"show": value, "text": called, "like": "time"}]))
 	_choose_step("%s.%d" % [list, at + 1])              # so that the next step comes after both
-	window.toast(window._say("then.countdown", {"what": called}))
+	window.toast(window._say("then.countdown_told", {"what": called}))
 
 
 func add_condition(near: Rect2) -> void:

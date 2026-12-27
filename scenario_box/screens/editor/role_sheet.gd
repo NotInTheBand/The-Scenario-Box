@@ -191,11 +191,12 @@ func _leads(id: String, e: Dictionary) -> void:
 	if mine.is_empty():
 		_all.add_child(look.paragraph(say("seat.leads_nobody"), 3, 13, look.WARN))
 	var others: Array = mission.ids("groups").filter(func(g: String) -> bool: return not g in mine and parts.same(mission.entry(g).get("side"), e.get("side")))
-	_all.add_child(chips(mine, func(g: String) -> void: mission.change(g, {"seat": null, "owner": "story"}), say("seat.add_group"), others, func(g: String) -> void: mission.change(g, {"seat": seat, "owner": null})))
+	_all.add_child(chips(mine, func(g: String) -> void: mission.change(g, {"seat": null, "owner": "story"}), say("seat.add_group"), others, func(g: String) -> void: mission.change(g, {"seat": seat, "owner": null}), sheet.desk.place_for.bind(id)))
 
 
-## Groups one after the other: a click on one goes there, its cross takes it out, and the last button adds one.
-func chips(some: Array, take_out: Callable, add: String, others: Array, put_in: Callable) -> Control:
+## Groups one after the other: a click on one goes there, its cross takes it out, and the last button adds one. With `new_one`
+## that can also be one that isn't there yet.
+func chips(some: Array, take_out: Callable, add: String, others: Array, put_in: Callable, new_one := Callable()) -> Control:
 	var made := HFlowContainer.new()
 	made.add_theme_constant_override("h_separation", 6)
 	made.add_theme_constant_override("v_separation", 6)
@@ -205,9 +206,19 @@ func chips(some: Array, take_out: Callable, add: String, others: Array, put_in: 
 		both.add_child(small_cross(func() -> void: take_out.call(id)))
 		made.add_child(both)
 	var more: Button = parts.button(add, Callable(), "plus")
-	more.disabled = others.is_empty()
+	more.disabled = others.is_empty() and not new_one.is_valid()
 	more.pressed.connect(func() -> void:
-		sheet.window.blank.choose_from(more.get_global_rect(), others.map(func(id: String) -> Array: return [id, mission.title(id), mission.about(id)]), say("list.search"), put_in))
+		if others.is_empty():
+			new_one.call()
+			return
+		var all: Array = others.map(func(id: String) -> Array: return [id, mission.title(id), mission.about(id)])
+		if new_one.is_valid():
+			all.append(["", say("seat.new_group"), ""])
+		sheet.window.blank.choose_from(more.get_global_rect(), all, say("list.search"), func(id: String) -> void:
+			if id == "":
+				new_one.call()
+			else:
+				put_in.call(id)))
 	made.add_child(more)
 	return made
 

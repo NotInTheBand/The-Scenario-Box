@@ -70,7 +70,7 @@ func _to_do() -> Array:
 	for name in window.ready_made.ALL:
 		add.call(say("any.ready", {"what": say("ready." + name)}), "", func() -> void:
 			_go("triggers", "mission")
-			window.ready_made.open(name), say("any.also.ready") + " " + say("ready.%s.about" % name))
+			window.ready_made.open(name), " ".join([say("any.also.ready"), say("ready.%s.about" % name), window.look.words.get("map.ready.%s.also" % name, "")]))
 	if window.same_for.can(desk.chosen):
 		add.call(say("same_for.open"), "", window.same_for.open, say("any.also.duplicate"))
 	# What the tools for houses can do has no tile of its own, only a switch above the map.
@@ -113,6 +113,10 @@ func _to_do() -> Array:
 	add.call(say("any.redo"), "Ctrl+Y", window.redo)
 	add.call(say("menu.paste"), "Ctrl+V", window.paste)
 	add.call(say("any.whole"), "", func() -> void: window.view.fit(window.view.whole(), 24.0), say("any.also.whole"))
+	var code: Variant = desk.edits.scenario.get("map", {}).get("code")
+	if desk.map_data.in_light(code, true) != "":
+		var dusk: bool = desk.map_data.is_dusk(code)
+		add.call(say("light.to_day" if dusk else "light.to_dusk"), "", window.set_dusk.bind(not dusk), say("any.also.light"))
 	add.call(say("menu.measure"), "N", window.measure, say("any.also.measure"))
 	add.call(say("foot.overview"), "", func() -> void: window.show_overview(not window._with_overview.button_pressed), say("any.also.overview"))
 	add.call(say("foot.panels"), "H", func() -> void: window.show_panels(not window._panels.button_pressed))
@@ -150,7 +154,7 @@ func _things() -> Array:
 	var out := []
 	for row in mission.PARTS:
 		for id in mission.ids(row):
-			out.append([say("any.things"), desk.title_of(id), say("layer." + row), window.choose_thing.bind(id), ""])
+			out.append([say("any.things"), desk.title_of(id), say("layer." + row), window.choose_thing.bind(id), window.words_in(desk.entry(id)).left(4000)])
 	for which in desk.ORDER:
 		for id in desk.ids(which):
 			if mission.part_of(id) == "":

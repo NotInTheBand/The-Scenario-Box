@@ -128,6 +128,10 @@ func _map() -> void:
 	if window.view.half > 0.0:
 		_all.add_child(look.label(desk.say("info.size", {"km": "%.2f" % (window.view.half * 0.002)}), 13, look.SOFT))
 		_good_for()
+	if desk.map_data.in_light(code, true) != "":
+		var light: Control = parts.choice([[false, desk.say("light.day_short")], [true, desk.say("light.dusk_short")]], desk.map_data.is_dusk(code), window.set_dusk, true)
+		light.tooltip_text = desk.say("light.tip")
+		_all.add_child(parts.pair(desk.say("light.title"), light))
 	var row: HFlowContainer = look.flow(6)          # longer words stand below one another
 	row.add_child(parts.button(desk.say("info.other" if code != "" else "pick.title"), window.open_picker))
 	if code != "":
@@ -306,7 +310,7 @@ func _place(id: String, layer: String, entry: Dictionary) -> void:
 		one.custom_minimum_size.x = 70
 		row.add_child(one)
 	_all.add_child(parts.pair(desk.say("one.place"), row, "m"))
-	if desk.map_data.shape_of(layer, entry) == "line":
+	if desk.map_data.shape_of(layer, entry) == "line" and desk.points_of(id).size() > 1:        # a round lake or hill is one point
 		var points: PackedVector2Array = desk.points_of(id)
 		_all.add_child(parts.pair(desk.say("one.length"), look.label(desk.say("one.length_is", {"long": roundi(desk.map_data.length_of(points)), "count": points.size()}), 14, look.INK)))
 		if layer == "country.roads":

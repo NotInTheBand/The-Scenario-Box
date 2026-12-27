@@ -1494,7 +1494,7 @@ func loose_ends(id: String) -> Array:
 	var land: Dictionary = map_data.land(edits.scenario.map if edits.scenario.get("map") is Dictionary else {}, survey)
 	var others: Array = _lines_of("roads", land, name_of(id))
 	var half: float = map_data.half_of(edits.scenario.map if edits.scenario.get("map") is Dictionary else {}, survey)
-	var starts := ids("country.starts").map(hold_of)
+	var starts := ids("country.starts").filter(func(one: String) -> bool: return not points_of(one).is_empty()).map(hold_of)
 	var is_loose := func(end: int) -> bool:
 		var p: Vector2 = line[end]
 		if half > 0.0 and maxf(absf(p.x), absf(p.y)) > half - 20.0 or town_at(p) != "" or ways.is_reached(p, JOINED, others):
@@ -1757,7 +1757,7 @@ func name_near(p: Vector2) -> String:
 	var near := INF
 	for id in ids("country.towns"):
 		var town: Variant = entry(id)
-		if not town is Dictionary or not town.get("name") is String or town.name.strip_edges() == "":
+		if not town is Dictionary or not town.get("name") is String or town.name.strip_edges() == "" or not map_data.is_point(town.get("at")):
 			continue
 		var way: Vector2 = p - map_data.point(town.at)
 		var room: float = map_data.width_of("country.towns", town) * 0.5
@@ -1782,7 +1782,7 @@ func towns_without_area(middle: Vector2) -> Array:
 	var out := []
 	for id in ids("country.towns"):
 		var town: Variant = entry(id)
-		if town is Dictionary and town.get("name") is String and town.name.strip_edges() != "" and not town.name in has:
+		if town is Dictionary and town.get("name") is String and town.name.strip_edges() != "" and not town.name in has and map_data.is_point(town.get("at")):
 			has.append(town.name)
 			out.append([middle.distance_to(map_data.point(town.at)), id])
 	out.sort()
@@ -1843,7 +1843,7 @@ func town_at(p: Vector2) -> String:
 	var near := INF
 	for id in ids("country.towns"):
 		var town: Variant = entry(id)
-		if not town is Dictionary or not town.get("name") is String or town.name.strip_edges() == "":
+		if not town is Dictionary or not town.get("name") is String or town.name.strip_edges() == "" or not map_data.is_point(town.get("at")):
 			continue
 		var far := p.distance_to(map_data.point(town.at))
 		if far < near and far <= map_data.width_of("country.towns", town) * 0.5:

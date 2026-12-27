@@ -6484,6 +6484,12 @@ func _names_and_words() -> void:
 
 ## Holding a bridge of the map against waves, with nobody there yet to attack it.
 func _waves_from_nothing(ready: RefCounted) -> void:
+	# Tries before this one may have left a mission without a known map.
+	var no_land: bool = not desk.survey.get("bridges") is Array
+	if no_land:
+		edits.set_part(["map"], {"code": "W2-MADE-UP-1"})
+		w._shown_code = ""
+		await t._wait(1.2)
 	var before := JSON.stringify(edits.scenario)
 	var groups: Array = mission.ids("groups")
 	var spots: Array = desk.bridges_without_area(Vector2.ZERO)
@@ -6515,6 +6521,8 @@ func _waves_from_nothing(ready: RefCounted) -> void:
 	for i in 4:
 		edits.undo()
 	ok("and all of it goes with undo", JSON.stringify(edits.scenario) == before)
+	if no_land:
+		edits.undo()
 
 
 ## The maker's own scenarios on the first page: a copy, and out of the list and back.

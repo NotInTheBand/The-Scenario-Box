@@ -6122,7 +6122,7 @@ func _quick_ways() -> void:
 	desk.choose(["groups.first_platoon"])
 	await t.key(KEY_G)
 	var may: Array = w.blank._shown.map(func(row: Array) -> Variant: return row[0].do)
-	ok("one's own men are kept alive or brought somewhere: %s" % [may], may.count("keep_alive") == 1 and may.count("reach") == mission.ids("areas").size() + desk.towns_without_area(Vector2.ZERO).size() + 1 and not "destroy" in may)
+	ok("one's own men are kept alive or brought somewhere: %s" % [may], may.count("keep_alive") == 1 and may.count("reach") == mission.ids("areas").size() + desk.spots_without_area(Vector2.ZERO).size() + 1 and not "destroy" in may)
 	await escape(2)
 	await t.key(KEY_G)
 	await t.write("lookout destroy")
@@ -6240,6 +6240,7 @@ func _ready_made() -> void:
 	var made: Array = mission.ids("triggers").filter(func(id: String) -> bool: return mission.entry(id).get("folder") == say("ready.waves"))
 	ok("three waves, each after the one before", made.size() == 3 and mission.entry(made[2]).when.any[1].since == mission.name_of(made[1]) and mission.entry(made[1]).do == [{"send": "patrol"}])
 	edits.undo()
+	await _waves_from_nothing(ready)
 	var usual := {"groups": ["patrol", "reserve"], "group": "lookout", "place": "bridge", "who": "west", "person": "hale", "text": "Here they come!", "ending": "lost", "time": "2:00", "count": 1}
 	for name in ready.ALL:
 		desk.choose([])
@@ -6265,6 +6266,36 @@ func _ready_made() -> void:
 	await t.push(say("ready.open"))
 	ok("it is there under Triggers, too", ready.is_open())
 	await escape(2)
+
+
+## Holding a bridge of the map against waves, with nobody there yet to attack it.
+func _waves_from_nothing(ready: RefCounted) -> void:
+	var before := JSON.stringify(edits.scenario)
+	var groups: Array = mission.ids("groups")
+	var spots: Array = desk.bridges_without_area(Vector2.ZERO)
+	ok("the map's bridges have names", not spots.is_empty() and spots.all(func(one: Array) -> bool: return not one[1].is_empty() and desk.spot_at(one[0]).is_finite()))
+	var area: String = desk.area_on_town(spots[0][0])
+	ok("and one becomes an area", mission.title(area) == spots[0][1] and not desk.bridges_without_area(Vector2.ZERO).any(func(one: Array) -> bool: return one[0] == spots[0][0]))
+	var goal: String = mission.add("goals", {"text": "Hold it", "do": "hold", "place": mission.name_of(area), "for": "5:00"}, "Hold it")
+	desk.choose([area])
+	ready.open("waves")
+	ready.values["groups"] = ready.NEW.duplicate()
+	ready.values["count"] = 2
+	ready.values["time"] = "4:00"
+	ready._after = ""
+	ready._tell = true
+	ready._fill()
+	ok("a goal that ends before the last wave is named", shows(say("ready.waves.too_short", {"goal": "Hold it", "time": "5:00", "last": "8:20"})))
+	ready.make()
+	await t._wait(0.1)
+	var fresh: Array = mission.ids("groups").filter(func(id: String) -> bool: return not id in groups)
+	var to: Vector2 = desk.hold_of(area)
+	ok("six new squads, all of the enemy, far from there and on the map", fresh.size() == 6 and fresh.all(func(id: String) -> bool: return mission.is_enemy(mission.side_of(id)) and mission.stands(id).distance_to(to) > 200.0 and mission.entry(id).waits))
+	ok("the goal lasts until then", mission.entry(goal)["for"] == "10:00")
+	ok("players read of each wave", mission.ids("triggers").filter(func(id: String) -> bool: return JSON.stringify(mission.entry(id)).contains(say("ready.waves.they_attack", {"place": mission.title(area)}))).size() == 3)
+	for i in 3:
+		edits.undo()
+	ok("and all of it goes with undo", JSON.stringify(edits.scenario) == before)
 
 
 ## The maker's own scenarios on the first page: a copy, and out of the list and back.

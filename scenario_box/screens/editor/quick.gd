@@ -3,6 +3,7 @@ extends RefCounted
 ## the other (Shift and a right click). All of them make plain triggers, goals and areas, which can be changed like any other.
 
 const LEFT := ["gone", "half", "alive", "men", "vehicles"]     # conditions that ask who is left of a group
+const BY_A_BRIDGE := 120.0          # metres
 const MOST := 200                  # of the same kind in one list
 const NO_ANSWER := "nothing_yet"
 const NEAR := 30                  # metres around somebody whom others come near
@@ -55,9 +56,9 @@ func when_this(near := _middle()) -> void:
 	if mission.part_of(id) in ["groups", "people"]:
 		var group: String = mission.name_of(mission.group_with(mission.name_of(id))) if mission.part_of(id) == "people" else mission.name_of(id)
 		if group != "":
-			for place in mission.ids("areas").slice(0, MOST) + desk.towns_without_area(window.view.to_map(window.view.size * 0.5)).slice(0, MOST):
-				var title: String = say("when.enters_named", {"place": desk.title_of(place)})
-				all.append([[{"enters": mission.name_of(place) if mission.part_of(place) == "places" else {"town": place}, "who": group}, title], title, "", say("then.by_name"), "", look.words.get("map.also.enters", "")])
+			for place in mission.ids("areas").slice(0, MOST).map(func(one: String) -> Array: return [one, desk.title_of(one)]) + desk.spots_without_area(window.view.to_map(window.view.size * 0.5)).slice(0, MOST):
+				var title: String = say("when.enters_named", {"place": place[1]})
+				all.append([[{"enters": mission.name_of(place[0]) if mission.part_of(place[0]) == "places" else {"town": place[0]}, "who": group}, title], title, "", say("then.by_name"), "", look.words.get("map.also.enters", "")])
 	window.blank.choose_from(near, all, say("list.search"), func(what: Array) -> void:
 		if what[0] is Dictionary and what[0].get("enters") is Dictionary:
 			var made: String = desk.area_on_town(what[0].enters.town)
@@ -500,8 +501,8 @@ func ask_goal(near := _middle(), about := "", after := "", whose := "") -> void:
 		for id in places.slice(0, MOST):
 			add.call(word, "place", id)
 		if about == "":
-			for id in desk.towns_without_area(window.view.to_map(window.view.size * 0.5)).slice(0, MOST):
-				all.append([{"do": word, "town": id}, say("goal.as." + word, {"what": mission.read(desk.entry(id).name)}), "", say("goal.of." + word)])
+			for spot in desk.spots_without_area(window.view.to_map(window.view.size * 0.5)).slice(0, MOST):
+				all.append([{"do": word, "town": spot[0]}, say("goal.as." + word, {"what": spot[1]}), "", say("goal.of." + word)])
 			all.append([{"do": word, "place": null}, say("goal.on_map.place"), "", say("goal.of." + word), "", say("goal.of." + word)])
 	for id in groups.slice(0, MOST):
 		if not mission.side_of(id) in led:
@@ -535,8 +536,8 @@ func ask_goal(near := _middle(), about := "", after := "", whose := "") -> void:
 					if window.parts.same(mission.entry(area).get("around"), mission.name_of(id)):
 						continue
 					all.append([{"do": "reach", "group": mission.name_of(id), "place": mission.name_of(area), "share": "all"}, say("goal.this.bring" if not alone else "goal.this.bring_one", {"place": mission.title(area)}), "", desk.title_of(id)])
-				for town in desk.towns_without_area(window.view.to_map(window.view.size * 0.5)).slice(0, MOST):
-					all.append([{"do": "reach", "group": mission.name_of(id), "town": town, "share": "all"}, say("goal.this.bring" if not alone else "goal.this.bring_one", {"place": mission.read(desk.entry(town).name)}), "", desk.title_of(id)])
+				for spot in desk.spots_without_area(window.view.to_map(window.view.size * 0.5)).slice(0, MOST):
+					all.append([{"do": "reach", "group": mission.name_of(id), "town": spot[0], "share": "all"}, say("goal.this.bring" if not alone else "goal.this.bring_one", {"place": spot[1]}), "", desk.title_of(id)])
 				all.append([{"do": "reach", "group": mission.name_of(id), "place": null, "share": "all"}, say("goal.this.bring_on_map" if not alone else "goal.this.bring_one_on_map"), "", desk.title_of(id)])
 		elif about != "":
 			if not led.is_empty():
@@ -610,6 +611,14 @@ func _likely_goals(after: String, led: Array) -> Array:
 			add.call({"do": "take", "place": mission.name_of(area)}, say("goal.as.take", {"what": mission.title(area)}))
 		elif town != "":
 			add.call({"do": "take", "town": town}, say("goal.as.take", {"what": mission.read(desk.entry(town).name)}))
+	# Soldiers beside a bridge are mostly there to hold it.
+	var spots: Array = desk.bridges_without_area(Vector2.ZERO)
+	for id in mission.ids("groups").slice(0, MOST):
+		var at: Variant = mission.stands(id)
+		if at is Vector2 and mission.side_of(id) in led and not mission._yes(mission.entry(id).get("waits")):
+			for spot in spots:
+				if desk.spot_at(spot[0]).distance_to(at) < BY_A_BRIDGE:
+					add.call({"do": "hold", "town": spot[0]}, say("goal.as.hold", {"what": spot[1]}))
 	var sides: Array = _sides_with_groups().filter(func(side: String) -> bool: return not side in led)
 	if enemies.size() > 1 and sides.size() == 1:
 		add.call({"do": "destroy", "group": sides[0], "text": say("goal.as.destroy_all")}, say("goal.as.destroy_all"))

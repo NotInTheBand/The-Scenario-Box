@@ -143,8 +143,8 @@ func ask(near: Rect2, kind: String, value: Variant, done: Callable, can_go := fa
 	_all.append_array(_those_first(mission.options(single), field) if single == "group" else mission.options(single))
 	# A town is a place for everybody but the file. Its area is made when it's needed.
 	if single == "place":
-		for id in window.desk.towns_without_area(window.view.to_map(window.view.size * 0.5)):
-			_all.append([{TOWN: id}, mission.read(window.desk.entry(id).name), say("blank.town")])
+		for spot in window.desk.spots_without_area(window.view.to_map(window.view.size * 0.5)):
+			_all.append([{TOWN: spot[0]}, spot[1], say("blank.town" if not spot[0].begins_with("bridge.") else "blank.bridge")])
 		# "Attack the truck": wherever it is, there is an area that goes along with it.
 		for id in mission.ids("groups").slice(0, MOST):
 			_all.append([{AROUND: id}, say("blank.wherever", {"who": mission.title(id)}), "", say("layer.groups")])

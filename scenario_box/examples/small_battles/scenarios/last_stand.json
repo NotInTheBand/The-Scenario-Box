@@ -4,6 +4,7 @@
   "title": "@stand.title",
   "about": "@stand.about",
   "minutes": 8,
+  "difficulty": { "says": { "easy": "@stand.easy", "hard": "@stand.hard" } },
   "tried_with": [],
   "needs": [],
   "note": "Shows attacks in waves from a side that changes from start to start, a minute to prepare with a question, artillery that the player calls for, and help that arrives. The land is drawn: a chapel that stands alone, with trenches to the north, east and south, and open ground around it. x grows to the east, z to the south.",
@@ -269,7 +270,11 @@
         { "who": "lenz", "say": "@stand.rung_already.2", "by": "near" }
       ]
     },
-    "wood_still": { "kind": "battle", "lines": [{ "who": "haven", "say": "@stand.wood_still.1", "by": "radio" }] }
+    "wood_still": { "kind": "battle", "lines": [{ "who": "haven", "say": "@stand.wood_still.1", "by": "radio" }] },
+    "unused": {
+      "kind": "story",
+      "lines": [{ "who": "haven", "say": "@stand.unused.1", "by": "radio" }, { "who": "okoro", "say": "@stand.unused.2", "by": "radio" }]
+    }
   },
   "events": {
     "opening": {
@@ -348,6 +353,8 @@
         { "countdown": "to_relief", "for": "2:20" },
         { "if": { "value": "difficulty", "equals": "easy" }, "then": [{ "countdown": "to_relief", "for": "1:30" }] },
         { "show": "to_relief", "text": "@stand.to_relief", "like": "time" },
+        { "event": "bell", "on": true },
+        { "event": "too_late_to_ring", "on": true },
         { "wait": "1:15" },
         { "talk": "nearly" }
       ]
@@ -421,9 +428,19 @@
         { "fire": "south_bend", "size": "medium", "for": "0:15" }
       ]
     },
-    "no_more_shells": { "when": { "value": "shells", "equals": 0 }, "stays_true": "0:20", "do": [{ "hide": "shells" }] },
+    "no_more_shells": {
+      "when": { "value": "shells", "equals": 0 },
+      "stays_true": "0:20",
+      "do": [
+        { "hide": "shells" },
+        { "event": "shells_north", "on": false },
+        { "event": "shells_east", "on": false },
+        { "event": "shells_south", "on": false }
+      ]
+    },
     "bell": {
       "note": "The relief hurries, but the enemy's mortar hears the bell, too",
+      "off": true,
       "when": { "all": [{ "called": "@stand.call.bell" }, { "value": "to_relief", "at_least": 60 }] },
       "do": [
         { "set": "rung", "to": true },
@@ -432,6 +449,12 @@
         { "wait": "0:12" },
         { "fire": "chapel", "size": "small", "for": "0:10" }
       ]
+    },
+    "too_late_to_ring": {
+      "note": "A button is only there while it is of use",
+      "when": { "value": "to_relief", "at_most": 59 },
+      "do": [{ "event": "bell", "on": false }],
+      "off": true
     },
     "relief_comes": {
       "when": {
@@ -447,6 +470,7 @@
       "do": [
         { "finish": "hold_chapel" },
         { "if": { "value": "rung" }, "then": [{ "talk": "rung_already" }], "else": [{ "talk": "ring_now" }] },
+        { "if": { "value": "shells", "equals": 2 }, "then": [{ "talk": "unused" }] },
         {
           "if": { "failed": "clear_wood" },
           "then": [{ "end": "long_way" }],

@@ -87,6 +87,16 @@ static func code_of(settings: Dictionary, towns: int, seed_: int) -> String:
 	return "%s%d-0C%dT-R0H0W1-F%s-%s" % [settings.season, int(settings.size), clampi(towns, 1, 3), "D" if int(settings.dusk) == 1 else "", tail]
 
 
+## The same land in another season or light. {} if its code isn't one of these.
+static func in_light(survey: Dictionary, season: String, dusk: bool) -> Dictionary:
+	var parts := RegEx.create_from_string("^[WAD]([1-3]-.*-F)D?(-[^-]+)\\z").search(str(survey.get("code", "")))
+	if parts == null or not season in ["W", "A", "D"]:
+		return {}
+	var out := survey.duplicate(true)
+	out["code"] = season + parts.get_string(1) + ("D" if dusk else "") + parts.get_string(2)
+	return out
+
+
 # --- Layer by layer
 
 func _starts(land: Dictionary) -> void:

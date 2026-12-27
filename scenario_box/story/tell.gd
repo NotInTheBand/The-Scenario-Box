@@ -166,6 +166,8 @@ func _told(entry: Variant, spot: String, part: String, turned: bool, deep: int) 
 		patterns = [_fitting(about(entry.do, "orders").sentence, entry)]
 	if part == "steps" and word == "set" and entry.get("to") is bool:
 		patterns = ["turn {set} {to}"]
+	if part == "steps" and word == "add" and (entry.get("by") is float or entry.get("by") is int) and entry.by < 0:
+		patterns = ["change {add} by {by}"]
 	var own_words: Variant = _own_words(entry.use) if part == "steps" and word == "use" else null
 	if own_words is String:
 		patterns = [own_words]

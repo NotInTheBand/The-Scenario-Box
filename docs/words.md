@@ -556,7 +556,7 @@ waves >= 2
 
 Noticed: at once.
 
-- **Not:** An event on a switch being off, when it is off from the start. **But:** It would run at once. Use a second switch, or join it with something that happens later.
+- **Not:** An event on a switch being off, when it is off from the start. **But:** It runs at once. Use a second switch, or join it with something later.
 
 #### `ran_out`
 
@@ -666,7 +666,7 @@ not gone("platoon")
 
 Noticed: when it does.
 
-- **Not:** An event on something that isn't so at the start, such as "no enemy in the farm". **But:** It runs at once. Join it with a goal, a switch or `after`.
+- **Not:** An event on something that isn't so at the start, such as "no enemy in the farm". **But:** The same. Join it with a goal, a switch or `after`.
 
 ## Steps
 
@@ -1457,7 +1457,7 @@ start("hold_bridge")
 
 #### `finish`
 
-The goal is done. Does nothing if it is done or has failed already.
+Players see the goal ticked off. Does nothing if it is done or has failed already.
 
 | | What goes in | Meaning |
 | --- | --- | --- |
@@ -1472,7 +1472,7 @@ finish("warn_hale")
 
 #### `fail`
 
-The goal has failed. Does nothing if it is done or has failed already.
+Players see the goal crossed out. Does nothing if it is done or has failed already.
 
 | | What goes in | Meaning |
 | --- | --- | --- |

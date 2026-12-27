@@ -1,0 +1,19 @@
+{
+  "scenario": "borrowed_tank",
+  "seed": 1,
+  "minutes": 20,
+  "travel": "0:50",
+  "chosen": { "difficulty": "hard" },
+  "then": [
+    { "at": "1:00", "put": "rifles_1", "place": "farm" },
+    { "at": "1:30", "kill": "farm_guard" },
+    { "at": "2:00", "kill": "hunters" },
+    { "at": "3:30", "kill": "ridge_men" },
+    { "at": "3:35", "put": "rifles_1", "place": "ridge" },
+    { "at": "3:35", "put": "marigold", "place": "slope" },
+    { "at": "3:31", "kill": "ridge_rockets" },
+    { "at": "6:00", "kill": "their_tank" },
+    { "at": "6:20", "kill": "their_men" }
+  ],
+  "expect": { "ending": "with_thanks" }
+}

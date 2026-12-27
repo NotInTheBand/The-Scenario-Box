@@ -17,7 +17,7 @@ Main menu, **Scenarios**, **Build your own**.
 | To make another like it, or clear up | The two small buttons beside one of "Yours" | A copy with a name of its own, written when it is saved. Or it leaves the list: its folder moves to `removed`, beside `mine`, and nothing is deleted. One press brings it back as long as the editor is open |
 | A whole campaign once more, their own or the example | "Copy all" beside its name, in either list | A copy with all missions, the ways between them, people, words, sounds and dry runs, written at once under "Yours". If one of its files can't be read, nothing is copied and they are told |
 | To go on | One of "Yours", the latest first | The editor. If there is newer work that was never saved, they are asked which one they want |
-| To learn from an example | One of "Open a copy of an example" | A copy. The example stays as it is |
+| To learn from an example | One of "Open a copy of an example" | A copy, open at its mission with the groups on the map. The example stays as it is |
 
 Under each example stands what it is about. **Read the guide** opens the maker's guide.
 
@@ -145,7 +145,7 @@ The list of problems at the lower right follows every change. A click leads to t
 
 1. **Play it** (F5) starts what is open, saved or not, after about half a minute of loading. If it can't be played yet, the editor says what is missing instead, and a button leads on: to the next step of a new mission, or to the first mistake. It works from the dry run and from the walk view, too.
 2. In the battle, a bar at the top has **Start again** and **Back to the editor**. The closing screen offers the same two. Leaving through the game's own menu leads back, too.
-3. The editor is as they left it, with the open trigger, the view and undo. It says how the battle ended and which triggers never ran. **What happened** above all triggers tells when each one ran, when goals opened and closed, and what couldn't be done, such as an order to a group that wasn't on the field. Each line leads to its trigger, and the list of triggers says it beside each one.
+3. The editor is as they left it, with the open trigger, the view and undo. **Your last try** on the right says how the battle ended, which goals were reached, and which triggers never ran, with what each one waited for. If it was won in another time than players read in the list, a button puts that right. **What happened** above all triggers tells when each one ran, when goals opened and closed, and what couldn't be done, such as an order to a group that wasn't on the field. Each line leads to its trigger, and the list of triggers says it beside each one.
 4. **Save** (Ctrl+S). If the mission can't be played yet, the message says what is missing.
 
 A try doesn't count as progress on the Scenarios page.

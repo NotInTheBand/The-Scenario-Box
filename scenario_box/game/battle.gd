@@ -48,6 +48,7 @@ const SUPPLY_WORDS := ["low_ammo", "resupply", "revive"]
 const BUILDING_WORDS := ["ruined", "collapse"]
 const MINE_WORDS := ["lay_mines"]
 const PUT_WORDS := ["put"]
+const MOST_WAITED := 40            # triggers that never ran of which the maker hears why
 const PEOPLE_WORDS := ["skill", "temper", "leader", "protected", "sign", "protect", "surrender", "kill"]
 
 var load_part: Callable          # "story/engine.gd" -> script
@@ -2436,6 +2437,11 @@ func _let_go_of_engine() -> void:
 	if _engine != null:
 		report = _engine.report()
 		report["log"] = _engine.what_happened()
+		# For the maker: what the triggers that never ran still waited for. Asked only while the battle is there to answer.
+		if _start.get("test") == true and field.is_open():
+			report["waited"] = {}
+			for n in report.never_ran.slice(0, MOST_WAITED):
+				report.waited[n] = _engine.why_not(n)
 		_engine.let_go()
 	_engine = null
 

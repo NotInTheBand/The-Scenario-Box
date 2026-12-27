@@ -209,6 +209,16 @@ func _mission() -> void:
 	title.add_theme_font_size_override("font_size", 16)
 	name_field = title
 	_all.add_child(title)
+	# Hardly anybody needs the settings before the mission has soldiers and a goal. Until then one sentence says how they are.
+	if window.first_steps.is_wanted() and not settings_open:
+		_all.add_child(look.paragraph(_settings_in_words(s), 6, 13, look.SOFT))
+		_all.add_child(parts.button(say("mission.settings"), func() -> void:
+			settings_open = true
+			window._details.fill(), "down"))
+		_all.add_child(look.gap(4))
+		if desk.layer == "groups":
+			_lists()
+		return _keys()
 	_all.add_child(parts.field(mission.read(s.get("about", "")), func(text: String) -> void: desk.edits.set_part(["about"], text if text != "" else null), say("mission.about"), 300))
 	var minutes: float = s.minutes if s.get("minutes") is float or s.get("minutes") is int else 20.0
 	_all.add_child(parts.pair(say("mission.minutes"), parts.number(minutes, 1, 600, 1, func(now: float) -> void: desk.edits.set_part(["minutes"], int(now)))))
@@ -254,6 +264,26 @@ func _mission() -> void:
 	if window.first_steps.hidden or window.played:
 		_all.add_child(parts.button(say("next.show"), window.first_steps.hide.bind(false)))
 		_all.add_child(look.gap(4))
+	_keys()
+
+
+## Whether the maker has opened the settings of a mission that is still being begun.
+var settings_open := false
+
+
+# "About 20 minutes. It ends by its goals. West: a player. East: the game's AI."
+func _settings_in_words(s: Dictionary) -> String:
+	var out := [say("mission.in_words", {"minutes": int(s.minutes) if s.get("minutes") is float or s.get("minutes") is int else 20,
+		"ends": say("mission.ends_events" if mission.same_text(s.get("ends_by"), "events") else "mission.ends_goals")})]
+	var sides: Dictionary = mission.all_of("sides")
+	for n in sides.keys().slice(0, 4):
+		var led: String = str(sides[n].get("led_by", "")) if sides[n] is Dictionary else ""
+		if led in ["players", "ai", "story"]:
+			out.append("%s: %s." % [mission.title("sides." + str(n)), say("mission.led." + led)])
+	return " ".join(out)
+
+
+func _keys() -> void:
 	_heading(say("info.keys"))
 	for i in range(1, 13):
 		window._details.key_line(say("mission.key_%d" % i))
@@ -454,7 +484,7 @@ func _group(e: Dictionary) -> void:
 		if units.size() > 1:
 			row.add_child(parts.button("", _set_unit.bind(i, ""), "cross", say("menu.remove")))
 		made.add_child(row)
-	made.add_child(parts.button(say("group.add_unit"), func() -> void: _change({"units": units + ["rifles"]}), "plus"))
+	made.add_child(parts.button(say("group.add_unit"), func() -> void: _change({"units": units + [units[-1] if not units.is_empty() and mission.is_vehicle(units[-1]) else "rifles"]}), "plus"))
 	_tall(say("group.units"), made)
 	_tall(say("one.side"), parts.choice(window.side_choices(), e.get("side"), func(now: String) -> void: _to_side([_id], now), true))
 	var seats: Array = mission.all_of("seats").keys().filter(func(n: Variant) -> bool: return parts.same(mission.all_of("seats")[n].get("side") if mission.all_of("seats")[n] is Dictionary else null, e.get("side")))

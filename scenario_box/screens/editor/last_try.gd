@@ -3,6 +3,8 @@ extends RefCounted
 ## until another mission is opened.
 
 const MOST := 300                  # lines in the list
+const SILENT := 4                  # triggers that never ran, on the right
+const GOALS := 6
 
 var window: CanvasLayer
 var look: RefCounted:
@@ -21,16 +23,31 @@ func say(key: String, with := {}) -> String:
 	return look.say("map.last." + key, with)
 
 
+var _silent := []                  # names of the triggers that never ran
+var _waited := {}                  # name of such a trigger -> what the story engine says it waited for
+var _goals := {}                   # name of a goal -> its state at the end
+var _hidden := false
+
+
 func forget() -> void:
 	_said = ""
+	_silent = []
+	_waited = {}
+	_goals = {}
+	_minutes = 0
+	_hidden = false
 	_log = []
 	_runs = {}
 
 
 ## `text` says how the battle ended.
-func take(log: Array, text: String) -> void:
+func take(log: Array, text: String, how := {}) -> void:
 	forget()
 	_said = text
+	_silent = how.get("never_ran", []).duplicate()
+	_waited = how.get("waited", {}).duplicate(true)
+	_goals = how.get("goals", {}).duplicate()
+	_minutes = ceili(how.get("seconds", 0.0) / 60.0) if how.get("won", false) else 0
 	# What went as it should says nothing here. What the engine has to say about it is a whole sentence.
 	_log = log.filter(func(one: Variant) -> bool: return one is Dictionary and not one.get("did", false) and (one.has("run") or one.step == "goal" or str(one.text).ends_with(".") or str(one.text).contains(" couldn't do this")))
 	for one in _log:
@@ -46,8 +63,16 @@ func is_there() -> bool:
 
 ## A trigger has another name now.
 func renamed(part: String, from: String, to: String) -> void:
+	if part == "goals" and _goals.has(from):
+		_goals[to] = _goals[from]
+		_goals.erase(from)
 	if part != "events":
 		return
+	if from in _silent:
+		_silent[_silent.find(from)] = to
+	if _waited.has(from):
+		_waited[to] = _waited[from]
+		_waited.erase(from)
 	if _runs.has(from):
 		_runs[to] = _runs[from]
 		_runs.erase(from)
@@ -86,6 +111,123 @@ func lines() -> Array:
 			out.append({"t": one.t, "id": "events." + event if event != "" else "", "text": "%s: %s" % [mission.title("events." + event), text] if event != "" else text, "bad": event != "" or one.step != ""})
 	return out
 
+
+## Why a trigger never ran, in sentences.
+func why(name: String) -> Array:
+	var out: Array = window.dry.why_in_words(_waited.get(name, {}), true)
+	return out if not out.is_empty() or not _waited.has(name) else [say("just_ready")]
+
+
+# --- How long it takes ---------------------------------------------------------------------------
+
+var _minutes := 0                  # what the mission took when it was won, 0 if it wasn't
+
+func _said_minutes() -> float:
+	var now: Variant = window.desk.edits.scenario.get("minutes")
+	return float(now) if now is float or now is int else 20.0
+
+
+## Whether the time that players read in the list is near enough to this one.
+func is_about_right(minutes: int) -> bool:
+	return absf(_said_minutes() - minutes) <= maxf(2.0, minutes * 0.4)
+
+
+func take_minutes(minutes: int) -> void:
+	window.desk.edits.set_part(["minutes"], minutes)
+	window.refresh_all()
+
+
+# --- On the right --------------------------------------------------------------------------------
+
+## What the last battle leaves to do, above everything else on the right. While something is chosen only what concerns that.
+func fill(all: VBoxContainer) -> void:
+	if not is_there() or _hidden or window.desk.work != "mission":
+		return
+	var chosen: Array = window.desk.chosen
+	if not chosen.is_empty():
+		var name: String = mission.name_of(chosen[0])
+		if chosen.size() > 1 or not chosen[0].begins_with("events.") or not name in _silent or not window.desk.spots.is_empty():
+			return
+		all.add_child(look.label(say("never_here"), 13, look.WARN))
+		_reasons(all, name, 4)
+		return _end(all)
+	var head: HBoxContainer = look.row(6)
+	var title: Label = look.heading(say("yours"))
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(title)
+	head.add_child(parts.button("", _hide, "cross", say("hide")))
+	all.add_child(head)
+	all.add_child(look.paragraph(_said, 5, 14, look.INK))
+	for name in _goals.keys().filter(func(n: Variant) -> bool: return mission.entry("goals." + str(n)) != null).slice(0, GOALS):
+		_goal(all, str(name))
+	# What the story couldn't do is a mistake. A trigger that never ran may be meant so.
+	var bad: Array = lines().filter(func(one: Dictionary) -> bool: return one.bad and one.id != "" and mission.entry(one.id) != null)
+	if not bad.is_empty():
+		all.add_child(look.label(say("couldnt"), 13, look.WARN))
+		for one in bad.slice(0, 2):
+			all.add_child(_link(one.text, one.id))
+	var silent: Array = _silent.filter(func(n: Variant) -> bool: return mission.entry("events." + str(n)) != null)
+	if not silent.is_empty():
+		all.add_child(look.label(say("silent"), 13, look.WARN))
+		for n in silent.slice(0, SILENT):
+			all.add_child(_link(mission.title("events." + str(n)), "events." + str(n)))
+			_reasons(all, str(n), 2)
+		if silent.size() > SILENT:
+			all.add_child(look.paragraph(say("more", {"count": silent.size() - SILENT}), 2, 13, look.FAINT))
+	elif bad.is_empty():
+		all.add_child(look.paragraph(say("all_fine"), 4, 13, look.SOFT))
+	if _minutes > 0 and not is_about_right(_minutes):
+		all.add_child(parts.button(say("minutes", {"minutes": _minutes}), take_minutes.bind(_minutes), "", say("minutes_tip", {"minutes": int(_said_minutes())})))
+	all.add_child(parts.button(say("open"), open, "", say("open_tip")))
+	_end(all)
+
+
+func _end(all: VBoxContainer) -> void:
+	all.add_child(look.gap(2))
+	all.add_child(look.rule())
+	all.add_child(look.gap(2))
+
+
+func _hide() -> void:
+	_hidden = true
+	window._details.fill.call_deferred()
+
+
+func _goal(all: VBoxContainer, name: String) -> void:
+	var state: String = str(_goals[name])
+	var row: HBoxContainer = look.row(8)
+	var sign: Control = parts.Sign.new()
+	sign.kind = {"done": "good", "failed": "cross"}.get(state, "open")
+	sign.colour = {"done": look.GOOD, "failed": look.WARN}.get(state, look.FAINT)
+	sign.custom_minimum_size = Vector2(18, 18)
+	sign.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(sign)
+	var text: String = mission.title("goals." + name)
+	if state != "done":
+		text = say("goal_was." + (state if state in ["failed", "waits", "gone"] else "open"), {"what": text})
+	row.add_child(_link(text, "goals." + name))
+	all.add_child(row)
+
+
+func _reasons(all: VBoxContainer, name: String, most: int) -> void:
+	var some := why(name)
+	for text in some.slice(0, most):
+		all.add_child(look.paragraph(text, 3, 13, look.SOFT))
+	if some.size() > most:
+		all.add_child(look.label(say("and_more_one" if some.size() - most == 1 else "and_more", {"count": some.size() - most}), 13, look.FAINT))
+
+
+func _link(text: String, id: String) -> Button:
+	var button: Button = parts.button(text, func() -> void: window.choose_thing(id))
+	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	button.clip_text = true
+	button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	button.tooltip_text = look.plain(text, 400)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return button
+
+
+# --- The whole list ------------------------------------------------------------------------------
 
 func open() -> void:
 	window._drop_sheet()

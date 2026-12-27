@@ -990,6 +990,10 @@ func _open_now(folder: String, name: String, copy: bool, kept := {}) -> bool:
 		files.make_copy(scenario)
 	work_on(scenario if kept.is_empty() else kept, not copy and kept.is_empty())
 	_is_copy = copy
+	if copy:
+		# Whoever copies a finished mission wants to see how it works, not how its trenches run.
+		set_work("mission")
+		desk.take_layer("groups")
 	if not kept.is_empty():
 		_take_scripts(files.kept_file())
 	return true
@@ -1614,6 +1618,8 @@ func _layer_row(which: String) -> Control:
 	name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	inside.add_child(name)
 	var count: int = mission.briefing().size() if which == "briefing" else missions.missions().size() if which == "campaign" else (0 if which in mission.ALONE else desk.ids(which).size())
+	if which == "people":        # those whom the pack shares stand in the list as well
+		count += mission.shared.keys().filter(func(p: Variant) -> bool: return not mission.all_of("people").has(p)).size()
 	var from_code: bool = desk.is_land(which) and not desk.is_drawn(which)
 	var after: Label = look.label("" if count == 0 else str(count), 13, look.FAINT if from_code else look.SOFT)
 	after.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -3732,7 +3738,11 @@ func _place_at(p: Vector2, some: Array) -> String:
 	var area: String = _under(p).area
 	if area != "":
 		return area
-	area = desk.name_of(mission.add("places", desk.map_data.fresh("places", "", p.round()), _say("order.point", {"who": desk.title_of(some[0])})))
+	var made: Dictionary = desk.map_data.fresh("places", "", p.round())
+	var called: String = desk.name_near(p)
+	if called != "":
+		made["name"] = called
+	area = desk.name_of(mission.add("places", made, called if called != "" else _say("order.point", {"who": desk.title_of(some[0])})))
 	if area == "":
 		toast(desk.edits.why)
 	return area
@@ -4374,14 +4384,14 @@ func _played(message: Dictionary) -> void:
 	var text := _say("play.left", {"time": look.clock(message.seconds)})
 	if message.get("ended", false):
 		text = _say("play.won" if message.won else "play.lost", {"time": look.clock(message.seconds)})
+	var outcome := text
 	var silent: Array = message.get("never_ran", []).map(func(n: Variant) -> String: return mission.title("events." + str(n)))
 	if not silent.is_empty():
 		var some: String = ", ".join(silent.slice(0, 3)) + (_say("play.more") if silent.size() > 3 else "")
 		text += " " + _say("play.never_ran_one" if silent.size() == 1 else "play.never_ran", {"count": silent.size(), "what": some})
-	last_try.take(message.get("log", []), text)
+	last_try.take(message.get("log", []), outcome, message)
+	_details.to_top()
 	refresh_all()
-	if not silent.is_empty():
-		text += " " + _say("last.where")
 	toast(text, 10.0)
 	if _walk_next:
 		_walk_next = false

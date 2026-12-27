@@ -1191,9 +1191,42 @@ func new_group(kind: String, of_side: String, at: Vector2, fields := {}) -> Stri
 func add_area(made: Dictionary) -> String:
 	var town := town_at(map_data.point(made.at))
 	if town == "" or mission.ids("areas").any(func(id: String) -> bool: return mission.title(id) == town):
-		return mission.add("places", made, say("one.area"))
+		var near := name_near(map_data.point(made.at))
+		if near == "":
+			return mission.add("places", made, say("one.area"))
+		made["name"] = near
+		return mission.add("places", made, near)
 	made["name"] = town
 	return mission.add("places", made, town)
+
+
+const NEAR_TOWN := 300.0              # metres around a town in which a place is called after it
+const WAYS := ["n", "ne", "e", "se", "s", "sw", "w", "nw"]
+
+## What a place there is called after the nearest town: "East Weir", "North of Weir". "" far from every town with a name. Players
+## read it in goals, so it has to say where.
+func name_near(p: Vector2) -> String:
+	var best := ""
+	var near := INF
+	for id in ids("country.towns"):
+		var town: Variant = entry(id)
+		if not town is Dictionary or not town.get("name") is String or town.name.strip_edges() == "":
+			continue
+		var way: Vector2 = p - map_data.point(town.at)
+		var room: float = map_data.width_of("country.towns", town) * 0.5
+		if way.length() - room < minf(near, NEAR_TOWN):
+			near = way.length() - room
+			var side_: String = WAYS[posmod(roundi((way.angle() + PI * 0.5) / (PI * 0.25)), 8)]
+			best = say("near.%s.%s" % ["in" if near <= 0.0 else "out", side_], {"town": mission.read(town.name)})
+	if best == "":
+		return ""
+	var taken: Array = mission.ids("areas").map(mission.title)
+	var called := best
+	var n := 2
+	while called in taken:
+		called = "%s %d" % [best, n]
+		n += 1
+	return called
 
 
 ## Named towns without an area of their name, those next to `middle` first.

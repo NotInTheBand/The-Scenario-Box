@@ -31,6 +31,7 @@ func setup() -> void:
 
 func begin() -> void:
 	_is_new = false
+	window._details.mission_details.settings_open = false
 
 
 func hide(on: bool) -> void:
@@ -115,6 +116,7 @@ func do_it(step: String) -> void:
 			window.set_work("mission")
 			var side := _side(step == "ours")
 			if side == "":
+				window._details.mission_details.settings_open = true
 				desk.choose([])          # then the sides and who leads them are on the right
 				return desk.tell(_say("next.no_side" if step == "theirs" else "next.nobody_leads"))
 			desk.side = side

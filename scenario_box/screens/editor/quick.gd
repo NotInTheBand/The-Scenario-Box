@@ -412,7 +412,12 @@ func ask_goal(near := _middle(), about := "", after := "") -> void:
 			# Bringing them somewhere: to every area by name, or to one that is clicked.
 			if about != "":
 				for area in mission.ids("areas").slice(0, MOST):
+					# The circle that goes along with them is where they always are.
+					if window.parts.same(mission.entry(area).get("around"), mission.name_of(id)):
+						continue
 					all.append([{"do": "reach", "group": mission.name_of(id), "place": mission.name_of(area), "share": "all"}, say("goal.this.bring", {"place": mission.title(area)}), "", desk.title_of(id)])
+				for town in desk.towns_without_area(window.view.to_map(window.view.size * 0.5)).slice(0, MOST):
+					all.append([{"do": "reach", "group": mission.name_of(id), "town": town, "share": "all"}, say("goal.this.bring", {"place": mission.read(desk.entry(town).name)}), "", desk.title_of(id)])
 				all.append([{"do": "reach", "group": mission.name_of(id), "place": null, "share": "all"}, say("goal.this.bring_on_map"), "", desk.title_of(id)])
 		elif about != "":
 			if not led.is_empty():

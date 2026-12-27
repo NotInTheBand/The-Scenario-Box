@@ -30,6 +30,8 @@ const FOR := {
 	"This is in the water": "_free_spot",
 	"This town is too close to the edge": "_free_spot",
 	" the map, which ends ": "_onto_map",
+	" m are left of this hill, because": "_free_spot",
+	"This hill lies on the plateau": "_free_spot",
 	" m of room.": "_free_spot",                                      # a lake or marsh
 	"This starting place is too close to the edge": "_onto_map",
 	"The starting place \"": "_free_spot",

@@ -2521,7 +2521,8 @@ func _roads_and_names() -> void:
 		edits.undo()
 	edits.undo()
 	var mid: Vector2 = desk.map_data.middle_of("country.towns", desk.entry(town))
-	var wrong := [["country.lakes", {"points": [[mid.x, mid.y]], "width": 60, "kind": "lake"}, " m of room."], ["country.starts", {"at": [w.view.half - 5.0, 0], "side": "west"}, "This starting place is too close to the edge"],
+	var wrong := [["country.lakes", {"points": [[mid.x, mid.y]], "width": 60, "kind": "lake"}, " m of room."],
+		["country.hills", {"points": [[mid.x, mid.y]], "width": 140, "height": 12, "kind": "hill"}, " m are left of this hill"], ["country.starts", {"at": [w.view.half - 5.0, 0], "side": "west"}, "This starting place is too close to the edge"],
 		["country.starts", {"at": [5000, 0], "side": "west"}, "It lies outside the map"], ["places", {"at": [0, -3000], "radius": 30}, "This place lies outside the map"],
 		["country.fords", {"at": [alone.x, alone.y], "width": 20}, "There is no river here"]]
 	for one in wrong:

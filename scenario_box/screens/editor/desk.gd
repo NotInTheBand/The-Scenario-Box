@@ -1098,7 +1098,7 @@ func to_free_spot(id: String) -> bool:
 	return true
 
 const RINGS := 14
-const AMONG_LAND := ["country.lakes", "country.starts", "country.plateaus"]          # only a check of the whole map knows where these fit
+const AMONG_LAND := ["country.lakes", "country.starts", "country.plateaus", "country.hills"]          # only a check of the whole map knows where these fit
 
 
 func can_go_free(id: String) -> bool:

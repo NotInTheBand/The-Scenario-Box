@@ -2014,6 +2014,7 @@ func _walk() -> void:
 	w._start_walk()
 	await t._wait(0.8)
 	ok("and from there it goes on in 3D", w.mode == "walking")
+	w._saw_whole = false          # whatever the tries before this one had left on the flat map
 	await escape(2)
 	await t._wait(0.2)
 	ok("Esc leads back to the map", w.mode == "map" and w.view.visible and w.view.centre == Vector2(50, 50))

@@ -258,6 +258,8 @@ func _place(id: String, layer: String, entry: Dictionary) -> void:
 	if desk.map_data.shape_of(layer, entry) == "line":
 		var points: PackedVector2Array = desk.points_of(id)
 		_all.add_child(parts.pair(desk.say("one.length"), look.label(desk.say("one.length_is", {"long": roundi(desk.map_data.length_of(points)), "count": points.size()}), 14, look.INK)))
+		if layer == "country.roads":
+			_all.add_child(parts.pair(desk.say("one.takes"), look.label(desk.time_for(desk.map_data.length_of(points), true), 14, look.INK)))
 
 
 # --- What can be set -----------------------------------------------------------------------------

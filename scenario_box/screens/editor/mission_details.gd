@@ -404,6 +404,9 @@ func _group(e: Dictionary) -> void:
 			men.custom_minimum_size.x = 44
 			men.tooltip_text = say("group.men")
 			row.add_child(men)
+			var word: Label = look.label(say("group.men_short"), 14, look.SOFT)
+			word.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			row.add_child(word)
 		if units.size() > 1:
 			row.add_child(parts.button("", _set_unit.bind(i, ""), "cross", say("menu.remove")))
 		made.add_child(row)
@@ -422,7 +425,8 @@ func _group(e: Dictionary) -> void:
 	var order: Variant = e.get("order")
 	var does: Variant = order.get("do") if order is Dictionary else null
 	if mission.leader(e) != "player" or order != null:
-		_blank(say("group.order"), "order", does, func(now: Variant) -> void: _change({"order": order_for(order if order is Dictionary else {}, now) if now != null else null}), true, say("group.no_order"))
+		_blank(say("group.order"), "order", does, func(now: Variant) -> void:
+			_order_to(now), true, say("group.no_order"))
 		if does is String:
 			_order_fields(order, func(now: Dictionary) -> void: _change({"order": now}))
 		if window.quick.goes_round(_id) or window.quick.can_go_round(_id):
@@ -434,6 +438,8 @@ func _group(e: Dictionary) -> void:
 			round_.tooltip_text = say("group.round_tip")
 			_all.add_child(round_)
 	_tall(say("group.start"), parts.choice([[false, say("group.there")], [true, say("group.waits")]], mission._yes(e.get("waits")), func(on: bool) -> void: _change({"waits": true if on else null}), true))
+	if mission._yes(e.get("waits")):
+		_comes_when()
 	var people: Array = e.people if e.get("people") is Array else []
 	_blank(say("group.people"), "persons", people if not people.is_empty() else null, func(now: Variant) -> void: _join(now if now is Array else []), true, say("group.nobody"))
 	_all.add_child(parts.button(say("new.people"), _new_person, "plus"))
@@ -442,6 +448,23 @@ func _group(e: Dictionary) -> void:
 	_seldom(e)
 	_happens()
 	_buttons()
+
+
+# What brings a group that comes later. Without a trigger the question for it stands right here.
+func _comes_when() -> void:
+	var by: Array = window.quick.senders_of(_id)
+	for id in by.slice(0, 3):
+		var to: Button = parts.button(tell.event(mission.entry(id)).when, window.choose_thing.bind(id), "", say("comes.open", {"trigger": mission.title(id)}))
+		to.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		to.clip_text = true
+		to.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		_tall(say("comes.when"), to)
+	if by.is_empty():
+		var group := _id
+		var ask: Button = blank.chip({"spot": "", "field": "", "kind": "when", "value": null}, func(chip: Button) -> void: window.quick.ask_when(group, chip.get_global_rect()), 14)
+		ask.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		ask.custom_minimum_size.y = 30
+		_pair(say("comes.when"), ask)
 
 
 ## What most groups never need, behind one button. It is open by itself where something of it is set, and stays as the maker left it.
@@ -520,7 +543,35 @@ func order_for(before: Dictionary, now: String) -> Dictionary:
 	return made
 
 
+# The first order of the chosen group, null for none.
+func _order_to(word: Variant) -> void:
+	var before: Variant = mission.entry(_id).get("order")
+	var next: Variant = order_for(before if before is Dictionary else {}, word) if word != null else null
+	_ask_next = _id
+	mission._as_one(say("do.order"), func() -> void: _change({"order": _where_they_stand(next)}))
+
+
+# Who is told to hold a place mostly stands in it already, so that one is filled in.
+func _where_they_stand(order: Variant) -> Variant:
+	if not order is Dictionary or str(order.get("do")) != "hold" or order.has("place"):
+		return order
+	var at: Variant = mission.stands(_id)
+	if not at is Vector2:
+		return order
+	var area: String = desk.area_at(at)
+	if area == "":
+		area = desk.area_on_town_at(at)
+	if area != "":
+		order["place"] = mission.name_of(area)
+	return order
+
+
+## The group whose order was just chosen: what the order still needs is asked for at once.
+var _ask_next := ""
+
 func _order_fields(order: Dictionary, done: Callable, base := "") -> void:
+	var asks := _ask_next == _id and _id != ""
+	_ask_next = ""
 	var about: Dictionary = mission.words.get("orders", {}).get(str(order.get("do")), {})
 	var kinds: Dictionary = tell.fields("order", "steps", order)
 	var needs: Array = about.get("needs", [])
@@ -537,6 +588,13 @@ func _order_fields(order: Dictionary, done: Callable, base := "") -> void:
 			else:
 				made[key] = now
 			done.call(made), mission.words.get("steps", {}).get("order", {}))
+		if asks and key in needs and order.get(key) == null:
+			asks = false
+			var chip: Node = _all.get_child(-1).get_child(-1)
+			if chip is Button:
+				(func() -> void:
+					if is_instance_valid(chip) and chip.is_inside_tree():
+						chip.pressed.emit()).call_deferred()
 
 
 func _place(e: Dictionary) -> void:
@@ -544,6 +602,10 @@ func _place(e: Dictionary) -> void:
 	_name(e)
 	if e.has("path"):
 		_all.add_child(parts.pair(say("one.length"), look.label(say("one.length_is", {"long": roundi(desk.map_data.length_of(desk.points_of(_id))), "count": desk.points_of(_id).size()}), 14, look.INK)))
+		var takes: VBoxContainer = look.column(2)
+		for drive in [false, true]:
+			takes.add_child(look.label(desk.time_for(desk.map_data.length_of(desk.points_of(_id)), drive), 14, look.INK))
+		_all.add_child(parts.pair(say("one.takes"), takes))
 	else:
 		var r: float = desk.map_data.width_of("places", e) * 0.5
 		var both: HBoxContainer = look.row(8)
@@ -1100,6 +1162,9 @@ func _goal(e: Dictionary) -> void:
 
 # A text that the editor wrote follows what the goal asks for. One that the maker wrote stays.
 func _change_goal(e: Dictionary, fields: Dictionary) -> void:
+	# A name that was still being written came in a moment ago, and `e` may be from before that.
+	if not desk.chosen.is_empty() and mission.entry(desk.chosen[0]) is Dictionary:
+		e = mission.entry(desk.chosen[0])
 	var known: Dictionary = mission.words.get("goals", {})
 	if e.get("do") is String and known.has(e["do"]) and e.get("text") is String and mission.read(e.text) == window.quick.text_for(e):
 		var now := e.duplicate(true)

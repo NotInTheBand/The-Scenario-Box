@@ -512,12 +512,14 @@ func ask_goal(near := _middle(), about := "", after := "", whose := "") -> void:
 				all.append([{"do": "destroy", "group": mission.name_of(id), "text": say("goal.stop", stop), "never": {"enters": way[-1].place, "who": mission.name_of(id)}}, say("goal.this.stop", stop), "", desk.title_of(id)])
 	if about == "":
 		for id in groups.filter(func(one: String) -> bool: return mission.side_of(one) in led).slice(0, MOST):
-			all.append([_bring(id), say("goal.bring_on_map", {"who": _told_apart(id)}), "", say("goal.of.bring")])
+			all.append([_bring(id), say("goal.bring_on_map", {"who": _told_apart(id)}), "", say("goal.of.bring"), "", ", ".join(_names_in(id))])
 		all.append([{"do": "destroy", "group": null}, say("goal.on_map.group"), "", say("goal.of.destroy"), "", say("goal.of.destroy")])
 	for id in groups.slice(0, MOST):
 		if mission.side_of(id) in led:
-			if about == "":
-				all.append([{"do": "keep_alive", "group": mission.name_of(id)}, say("goal.as.keep_alive", {"what": _told_apart(id)}), "", say("goal.of.keep_alive")])
+			if about == "" and _is_alone(id) and _names_in(id).size() == 1:
+				pass                    # the person is offered below, under the same name
+			elif about == "":
+				all.append([{"do": "keep_alive", "group": mission.name_of(id)}, say("goal.as.keep_alive", {"what": _told_apart(id)}), "", say("goal.of.keep_alive"), "", ", ".join(_names_in(id))])
 			else:
 				add.call("keep_alive", "group", id)
 			var lost := _lost_one(id)
@@ -672,9 +674,17 @@ func _our_own(group: String) -> String:
 	var units: Variant = mission.entry(group).get("units") if mission.entry(group) is Dictionary else null
 	if not mission.has_usual_name(group) or not units is Array or units.is_empty():
 		return mission.title(group)
+	var names := _names_in(group)
+	if names.size() == 1 and _is_alone(group):
+		return names[0]
 	if units.size() == 1 or mission.are_same(units):
 		return say("goal.own.one", mission.unit_words(units[0], units.size() > 1))
 	return say("goal.own.vehicles" if units.all(mission.is_vehicle) else "goal.own.men")
+
+
+func _names_in(group: String) -> Array:
+	var some: Variant = mission.entry(group).get("people") if mission.entry(group) is Dictionary else null
+	return some.slice(0, MOST).filter(func(n: Variant) -> bool: return n is String and mission.entry("people." + n) != null).map(func(n: String) -> String: return mission.title("people." + n)) if some is Array else []
 
 
 # "Stop the enemy truck", "Stop the enemy vehicles", for a group that the maker gave no name.

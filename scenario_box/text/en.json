@@ -551,7 +551,7 @@
   "map.problems.to_mission": "Mission: {count} left to do",
   "map.problems.steps_left": "{count} steps left",
   "map.problems.step_left": "1 step left",
-  "map.problems.steps_tip": "Before this mission can be played. What comes next says which, on the right.",
+  "map.problems.steps_tip": "Before this mission can be played. A click begins the next one.",
   "map.problems.good_so_far": "Nothing is wrong so far. What comes next says what is still missing.",
   "map.problems.one": "1 problem",
   "map.problems.many": "{count} problems",

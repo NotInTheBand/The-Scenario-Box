@@ -603,8 +603,13 @@ func _new_person() -> void:
 	var group := _id
 	var e: Dictionary = mission.entry(group)
 	var people: Array = e.people.duplicate() if e.get("people") is Array else []
+	var person := {"name": say("new.person_name"), "side": e.get("side"), "soldier": true}
+	# Beside vehicles there is no man who could be the person, so one comes along.
+	if e.get("units") is Array and not e.units.is_empty() and e.units.all(mission.is_vehicle):
+		person["class"] = "rifles"
+	desk.take_tool("", "")          # the unit that was just placed: the next click means the person
 	mission._as_one(say("do.add", {"what": say("one.person")}), func() -> void:
-		var made: String = mission.add("people", {"name": say("new.person_name"), "side": e.get("side"), "soldier": true}, say("one.person"))
+		var made: String = mission.add("people", person, say("one.person"))
 		if made == "":
 			desk.tell(desk.edits.why)
 			return

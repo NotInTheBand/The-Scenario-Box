@@ -90,7 +90,7 @@ func _wrong() -> Array:
 ## Whether the list says it already. A mission that has just been begun isn't wrong because it has no goal yet.
 func covers(f: Dictionary) -> bool:
 	var said: Array = window.advice.on(str(f.get("raw", "")))
-	var step: String = {"no_end": "goal", "no_group": "ours"}.get(said[0] if not said.is_empty() else "", "")
+	var step: String = {"no_map": "map", "no_end": "goal", "no_group": "ours"}.get(said[0] if not said.is_empty() else "", "")
 	return step != "" and is_beginning() and not is_done(step)
 
 

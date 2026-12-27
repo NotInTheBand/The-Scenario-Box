@@ -126,12 +126,14 @@ func _map() -> void:
 		_all.add_child(look.label(desk.say("info.size", {"km": "%.2f" % (window.view.half * 0.002)}), 13, look.SOFT))
 		_good_for()
 	var row: HBoxContainer = look.row(6)
-	row.add_child(parts.button(desk.say("info.other"), window.open_picker))
+	row.add_child(parts.button(desk.say("info.other" if code != "" else "pick.title"), window.open_picker))
 	if code != "":
 		row.add_child(parts.button(desk.say("info.copy_code"), func() -> void:
 			DisplayServer.clipboard_set(code)
 			desk.tell(desk.say("info.code_copied"))))
 	_all.add_child(row)
+	if code == "":
+		return
 	var drawn := []
 	for which in ["country.towns", "country.roads", "country.rivers", "country.lakes", "country.fords", "country.woods", "country.fields", "country.plateaus", "country.hills", "country.starts"]:
 		if desk.is_drawn(which) and (desk.has_by_itself(which) or not desk.ids(which).is_empty()):

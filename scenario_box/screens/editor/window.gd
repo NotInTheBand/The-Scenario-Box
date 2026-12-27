@@ -1784,6 +1784,13 @@ func _fill_top() -> void:
 		_count.tooltip_text = _say("problems.steps_tip")
 		_count.get_meta("sign").kind = "open"
 		tone = look.ACCENT
+	var no_map: bool = open and not first_steps.is_done("map")
+	if no_map and desk.work == "map":
+		_count.text = "" if _is_narrow else _say("info.no_map")
+		_count.tooltip_text = _say("problem.no_map")
+		_count.get_meta("sign").kind = "open"
+		tone = look.ACCENT
+	_show_no_map(no_map)
 	_count.get_meta("sign").colour = tone
 	parts.tint(_count, Color.TRANSPARENT if bad == 0 else tone)
 	parts.ink(_save, look.INK if open and not is_saved() else look.FAINT)
@@ -1795,7 +1802,7 @@ func _fill_top() -> void:
 	_walk.disabled = not open or mode in ["loading", "dry"]
 	_play.disabled = not open or mode == "loading"
 	# The dry run has a main button of its own, and so has the list of what comes next, as long as nothing can be played.
-	var quiet: bool = mode == "dry" or open and first_steps.is_wanted() and first_steps.left() > 0
+	var quiet: bool = mode == "dry" or open and first_steps.is_beginning() and first_steps.left() > 0
 	if quiet != _play.has_meta("quiet"):
 		parts.stand_out(_play, not quiet)
 		if quiet:
@@ -3023,13 +3030,29 @@ func _fill_problems() -> void:
 		whole += 1 if own else 0
 		_problems.add_child(_problem_row(f, brief and not own))
 	if some.is_empty():
-		_problems.add_child(parts.padded(look.paragraph(_say("problems.good" if desk.work == "map" else ("problems.good_mission" if found.is_empty() else "problems.good_so_far")), 3, 13, look.FAINT), 8, 2))
+		_problems.add_child(parts.padded(look.paragraph(_say("problem.no_map" if not first_steps.is_done("map") else "problems.good" if desk.work == "map" else ("problems.good_mission" if found.is_empty() else "problems.good_so_far")), 3, 13, look.FAINT), 8, 2))
 	var waits := _left_in_mission()
 	if desk.work == "map" and waits > 0:
 		_problems.add_child(parts.button(_say("problems.to_mission", {"count": waits}), set_work.bind("mission"), "", "Ctrl+2"))
 
 
 # What a mission still needs, seen from the side of the map: the steps of the list while there is one, or else its mistakes.
+var _no_map: Label
+
+# Empty paper where the land will be: says what is missing.
+func _show_no_map(on: bool) -> void:
+	if _no_map == null:
+		if not on:
+			return
+		_no_map = look.paragraph(_say("problem.no_map"), 4, 16, Color(0.2, 0.22, 0.25), 600)
+		_no_map.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_no_map.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_no_map.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_no_map.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 60)
+		view.add_child(_no_map)
+	_no_map.visible = on
+
+
 func _left_in_mission() -> int:
 	return maxi(first_steps.left(), 1) if _mission_errors > 0 and desk.edits != null and first_steps.is_beginning() else _mission_errors
 
@@ -4933,7 +4956,8 @@ func _say_not_yet(text: String) -> void:
 	var step: String = first_steps.next()
 	var wrong := found.filter(func(f: Dictionary) -> bool: return f.level == "error")
 	if step in first_steps.NEEDED:
-		text += "\n\n" + _say("next.short", {"what": _say("next." + step)})
+		# What stands in the way of a later step would only confuse here.
+		text = _say("problem.no_map") if step == "map" else _say("next.short", {"what": _say("next." + step)}) + "\n\n" + _say("next.about_" + step)
 		answers.push_front([_say("next.do_" + step), first_steps.do_it.bind(step)])
 	elif not wrong.is_empty():
 		# The one that the button leads to, with its name in front.

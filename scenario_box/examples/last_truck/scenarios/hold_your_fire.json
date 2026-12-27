@@ -777,6 +777,7 @@
       "stays_true": "0:05",
       "do": [
         { "countdown": "train_left", "for": "2:30" },
+        { "finish": "hold_line" },
         { "start": "to_the_farm" },
         { "talk": "fall_back" }
       ],
@@ -788,7 +789,7 @@
     },
     "too_late": {
       "when": { "all": [{ "started": "to_the_farm" }, { "not": { "done": "to_the_farm" } }, { "ran_out": "train_left" }] },
-      "do": [{ "fail": "to_the_farm" }, { "fail": "last_attack" }, { "fail": "hold_line" }, { "end": "lost", "why": "@hold_your_fire.too_late" }]
+      "do": [{ "fail": "to_the_farm" }, { "fail": "last_attack" }, { "end": "lost", "why": "@hold_your_fire.too_late" }]
     },
     "it_is_over": {
       "when": {
@@ -825,7 +826,6 @@
         { "cancel": "last_attack" },
         { "talk": "trains_gone" },
         { "finish": "last_attack" },
-        { "finish": "hold_line" },
         {
           "each": { "of": "east" },
           "as": "g",

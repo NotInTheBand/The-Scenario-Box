@@ -369,7 +369,6 @@ func show_people() -> void:
 	var s := Shapes.new()
 	s.ground = ground_at
 	var names := 0
-	var written := PackedVector2Array()
 	for thing in things.call():
 		var entry := _tidy(thing[2])
 		var line: PackedVector2Array = map_data.points_of(thing[1], entry)
@@ -390,24 +389,56 @@ func show_people() -> void:
 			s.band(ring, 0.6, 0.4, Color("e0b85a"))
 		if names < MOST_NAMES:
 			names += 1
-			# Who stands in the middle of an area has their name in the same spot. Then they go below each other.
-			var above := 0
-			for other in written:
-				above += 1 if other.distance_to(at) < 25.0 else 0
-			written.append(at)
-			_name(str(name_of.call(thing[0])), at, 5.0, above)
+			_name(str(name_of.call(thing[0])), at, 5.0, thing[1] == "groups")
 	_people.add_child(s.instance())
+	_seen_from = Transform3D()
 
 
-func _name(text: String, at: Vector2, up: float, lines_down := 0) -> void:
+## Keeps the names apart as seen from here: one that would lie on another goes below it, and one without room there stays away
+## until the camera is closer. Groups come first. To be called in every frame; it works only when the camera has moved.
+func part_names(camera: Camera3D) -> void:
+	if camera == null or not named or not is_instance_valid(_names) or camera.global_transform.is_equal_approx(_seen_from):
+		return
+	_seen_from = camera.global_transform
+	var window: Vector2 = camera.get_viewport().get_visible_rect().size
+	# How large one of the font's own pixels comes out.
+	var one := NAME_PIXEL * window.y * 0.5 / tan(deg_to_rad(camera.fov * 0.5))
+	var taken: Array[Rect2] = []
+	for first: bool in [true, false]:
+		for made: Label3D in _names.get_children():
+			if made.get_meta("first") != first:
+				continue
+			made.visible = false
+			if camera.is_position_behind(made.global_position):
+				continue
+			var at := camera.unproject_position(made.global_position)
+			if not Rect2(Vector2.ZERO, window).grow(200.0).has_point(at):
+				continue
+			var size: Vector2 = made.get_meta("size") * one
+			for down in LINES_DOWN:
+				var box := Rect2(at - size * 0.5 + Vector2(0.0, down * NAME_LINE * one), size)
+				if not taken.any(box.intersects):
+					taken.append(box)
+					made.offset.y = -NAME_LINE * down
+					made.visible = true
+					break
+
+const NAME_PIXEL := 0.0011
+const NAME_LINE := 24.0              # of the font's own pixels
+const LINES_DOWN := 4
+var _seen_from := Transform3D()
+
+
+func _name(text: String, at: Vector2, up: float, first: bool) -> void:
 	var made := Label3D.new()
 	made.text = text.left(40)
 	made.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	made.fixed_size = true
-	made.pixel_size = 0.0011
+	made.pixel_size = NAME_PIXEL
 	made.font_size = 20
 	made.outline_size = 7
-	made.offset.y = -24.0 * lines_down
+	made.set_meta("first", first)
+	made.set_meta("size", Vector2(ThemeDB.fallback_font.get_string_size(made.text, HORIZONTAL_ALIGNMENT_LEFT, -1, made.font_size).x + 6.0, NAME_LINE - 2.0))
 	made.no_depth_test = true
 	made.position = Vector3(at.x, ground_at(at) + up, at.y)
 	_names.add_child(made)

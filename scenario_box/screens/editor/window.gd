@@ -5296,8 +5296,8 @@ func _walk_there() -> void:
 		elif desk.chosen.is_empty() and view.size.y / view.zoom * 0.7 > 220.0:
 			# The flat map shows far more than fits into the picture, so the middle would often be an empty meadow.
 			for which in ["groups", "country.towns"]:
-				var spots: Array = desk.ids(which).filter(func(id: String) -> bool: return desk.map_data.is_point(_table(desk.entry(id)).get("at"))).map(
-					func(id: String) -> Vector2: return desk.map_data.point(desk.entry(id).at))
+				# A group may stand at a place instead of at a point.
+				var spots: Array = desk.ids(which).map(desk.points_of).filter(func(line: PackedVector2Array) -> bool: return not line.is_empty()).map(func(line: PackedVector2Array) -> Vector2: return line[0])
 				if not spots.is_empty():
 					spots.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.distance_squared_to(view.centre) < b.distance_squared_to(view.centre))
 					message["at"] = _pair(spots[0])

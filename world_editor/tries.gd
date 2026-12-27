@@ -202,6 +202,11 @@ func _view() -> void:
 	w._start_walk()
 	ok("the 3D view opens", await until(func() -> bool: return w.mode == "walking"))
 	var eye: Camera3D = main.walk._eye
+	var sees: Rect2 = Rect2(Vector2.ZERO, eye.get_viewport().get_visible_rect().size)
+	ok("it begins where somebody of the mission stands", w.desk.ids("groups").any(func(id: String) -> bool:
+		var there: Vector2 = w.desk.points_of(id)[0]
+		return not eye.is_position_behind(Vector3(there.x, 0, there.y)) and sees.has_point(eye.unproject_position(Vector3(there.x, 0, there.y)))))
+	_names_keep_apart(eye)
 	eye.look(Vector2(120, 0), 300, 130.0)
 	await wait(1.5)
 	await picture("6-view")
@@ -370,6 +375,23 @@ func _view() -> void:
 
 
 # Shift and the right button lead a group from place to place, and T and G open their lists, all as on the flat map.
+func _names_keep_apart(eye: Camera3D) -> void:
+	var land: RefCounted = main.land
+	var ahead: Vector3 = land.ground_on_ray(eye.global_position, -eye.global_basis.z)
+	var at := Vector2(ahead.x, ahead.z)
+	for i in 12:
+		land._name("One of twelve %d" % i, at + Vector2(i % 4, i / 4) * 3.0, 5.0, i < 3)
+	land.show_names(true)
+	land._seen_from = Transform3D()
+	land.part_names(eye)
+	var made: Array = land._names.get_children().slice(-12)
+	var shown: Array = made.filter(func(one: Label3D) -> bool: return one.visible).map(func(one: Label3D) -> float: return one.offset.y)
+	ok("names in one place go below each other, and those without room stay away: %s" % [shown], made.slice(0, 3).all(func(one: Label3D) -> bool: return one.visible) and shown.size() < 12 and shown.size() > 2)
+	for one in made:
+		one.free()
+	land._seen_from = Transform3D()
+
+
 func _way_by_hand() -> void:
 	var edits: RefCounted = main.editor.edits()
 	var steps: int = edits._done.size()

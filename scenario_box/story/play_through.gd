@@ -90,8 +90,8 @@ func next() -> Dictionary:
 		out = _towards_a_goal()
 	if out.is_empty():
 		out = _first(_wins.map(func(n: String) -> Callable: return _for_event.bind(n, 0)))
-	# While somebody walks there is something to wait for.
-	if out.is_empty() and _run.t - _still > STUCK and _run.groups.keys().any(func(n: String) -> bool: return _is_ours(n) and _run.is_walking(n)):
+	# While somebody walks there is something to wait for, and for those who hold a place while the enemy is coming.
+	if out.is_empty() and _run.t - _still > STUCK and _run.groups.keys().any(func(n: String) -> bool: return _run.is_walking(n) if _is_ours(n) else _comes_for_a_place(n)):
 		return {}
 	if out.is_empty() and _run.t - _still > STUCK:
 		out = _anything()
@@ -303,6 +303,8 @@ func _anything() -> Dictionary:
 func _bring(who: Array, place: Variant, whose: String, alone: bool, all: bool, deep := 0) -> Dictionary:
 	if not place is String or not _run.s.get("places", {}).has(place) or _run.s.places[place].has("path"):
 		return {}
+	if whose != side and _keeps.has(place):
+		return {}           # that would lose it
 	var may: Array = (who if not who.is_empty() else _run.groups.keys().filter(func(n: String) -> bool: return _run.s.groups[n].side == whose)).filter(_is_there)
 	var there: bool = may.any(func(n: String) -> bool: return _run.inside(n, place) > 0)
 	if alone and there and whose == side:
@@ -433,6 +435,10 @@ func _has_to_stay(n: String) -> bool:
 		if _run.inside(n, place) > 0 and not _run.groups.keys().any(func(g: String) -> bool: return g != n and _is_ours(g) and _is_there(g) and not _run.is_walking(g) and _run.inside(g, place) > 0):
 			return true
 	return false
+
+
+func _comes_for_a_place(n: String) -> bool:
+	return _is_there(n) and _run.is_under_way(n) and _comes_near(n, _run.ways().get(n, [])) and _run.groups.keys().any(func(g: String) -> bool: return _is_ours(g) and _is_there(g) and _has_to_stay(g))
 
 
 func _come_near(all: Array, who: Variant, place: Variant) -> Array:

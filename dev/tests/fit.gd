@@ -153,6 +153,32 @@ func test_nobody_lands_in_a_lake() -> void:
 	check(wet == 0, "nobody stands in a lake, but %d do" % wet)
 
 
+## As in the editor: put on a map, "Play it through" has to show a way to victory, with orders that take as long as their way.
+func test_played_through_on_the_map() -> void:
+	var reader = load(HOME + "format/reader.gd").new()
+	reader.words_list = reader.read_words(HOME + "format/words.json")
+	check(reader.open("res://scenario_box/starters"), "the starters can be opened")
+	for n in reader.scenarios:
+		for i in 3:
+			var survey := _survey(i)
+			var s: Dictionary = reader.for_play(n).duplicate(true)
+			var moved: Dictionary = _fit(s, survey).get("entries", {})
+			check(not moved.is_empty(), n + " is moved")
+			for id in moved:
+				s[id.get_slice(".", 0)][id.get_slice(".", 1)] = moved[id]
+			var plan := {"scenario": n, "then": [], "answers": {}, "travel": "distance"}
+			var run = load(HOME + "story/dry_run.gd").new()
+			var player = load(HOME + "story/play_through.gd").new()
+			player.answer_all(s, plan)
+			run.begin(load(HOME + "story/engine.gd").new(), s, plan, reader.words_list, reader.words)
+			player.setup(run)
+			while run.is_running():
+				run.step()
+				player.go_on(plan)
+			var report: Dictionary = run.finish()
+			check(report.result == "won", "%s on map %d: %s after %d s" % [n, i, report.result, report.seconds])
+
+
 func test_same_map_same_place_and_nothing_changed() -> void:
 	for file in starters:
 		var scenario: Dictionary = starters[file].duplicate(true)

@@ -8,10 +8,10 @@
   "then": [
     { "at": "1:00", "call": "noise" },
     { "at": "3:00", "notice": "south_guard", "what": "rifles", "how": "seen", "count": 3 },
-    { "at": "5:00", "put": "rifles", "place": "station" },
-    { "at": "5:00", "put": "scouts", "place": "station" },
-    { "at": "5:40", "kill": "station_guard" },
-    { "at": "5:50", "kill": "tarn_and_men", "leave": 1 },
+    { "at": "3:20", "put": "rifles", "place": "station" },
+    { "at": "3:20", "put": "scouts", "place": "station" },
+    { "at": "3:40", "kill": "station_guard" },
+    { "at": "3:50", "kill": "tarn_and_men", "leave": 1 },
     { "at": "8:30", "put": "scouts", "place": "home" },
     { "at": "8:30", "put": "rifles", "place": "home" },
     { "at": "8:30", "put": "gunners", "place": "home" }

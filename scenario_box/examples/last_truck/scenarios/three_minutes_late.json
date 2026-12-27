@@ -695,7 +695,14 @@
     },
     "train_gone": {
       "when": { "all": [{ "any": [{ "ran_out": "driver_looks" }, { "after": "11:00", "since": "mill_road" }] }, { "not": { "done": "reach_halt" } }] },
-      "do": [{ "fail": "reach_halt" }, { "end": "lost", "why": "@three_minutes_late.train_gone" }]
+      "do": [
+        { "fail": "reach_halt" },
+        {
+          "if": { "done": "open_orsa" },
+          "then": [{ "end": "lost", "why": "@three_minutes_late.train_gone" }],
+          "else": [{ "end": "lost", "why": "@three_minutes_late.train_gone_early" }]
+        }
+      ]
     },
     "lind_dies": { "when": { "all": [{ "value": "lind_here" }, { "dead": "lind" }] }, "do": [{ "talk": "lind_down" }] },
     "sima_dies": { "when": { "all": [{ "value": "sima_here" }, { "dead": "sima" }] }, "do": [{ "talk": "sima_down" }] },

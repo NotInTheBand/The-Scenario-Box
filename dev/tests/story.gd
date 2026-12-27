@@ -3028,6 +3028,28 @@ func test_a_repeating_event_waits_for_its_last_run() -> void:
 	check(p.ran("e") > 1, "it goes on once that is over")
 
 
+func test_the_checker_warns_of_enemies_after_the_end() -> void:
+	var o := opened(LOOKOUT)
+	var s: Dictionary = o[0].scenarios.lookout
+	var more := {"do": "hold", "place": s.places.keys()[0], "for": "1:00", "text": "Hold it"}
+	var sends := [{"send": "reserve"}]
+	for x in [[{"done": "take_riker"}, sends, {}, true, "with the last goal"], [{"all": [{"done": "take_riker"}, {"gone": "guard"}]}, sends, {}, true, "with it and more"],
+			[{"done": "take_riker"}, sends, {"h": more.merged({"after": "take_riker"})}, false, "another goal comes after it"], [{"done": "take_riker"}, sends, {"h": more}, false, "nobody knows which is last"],
+			[{"done": "take_riker"}, sends, {"h": more.merged({"after": "take_riker", "optional": true})}, true, "an extra goal doesn't hold it up"],
+			[{"done": "take_riker"}, [{"card": "x"}], {}, false, "nobody comes"], [{"notices": "guard"}, sends, {}, false, "another cause"], [{"any": [{"done": "take_riker"}, {"gone": "guard"}]}, sends, {}, false, "it may come earlier"]]:
+		s.events["late"] = {"when": x[0], "do": x[1]}
+		s.goals = {"take_riker": s.goals.take_riker}.merged(x[2])
+		o[0].found.clear()
+		o[1].check()
+		same(str(o[0].found).contains("comes too late"), x[3], x[4])
+	s["ends_by"] = "events"
+	s.events.late = {"when": {"done": "take_riker"}, "do": sends}
+	s.goals = {"take_riker": s.goals.take_riker}
+	o[0].found.clear()
+	o[1].check()
+	same(str(o[0].found).contains("comes too late"), false, "events end it")
+
+
 func test_the_checker_warns_of_a_wait_without_end() -> void:
 	var o := opened(LOOKOUT)
 	var wait := {"wait_until": {"alive": "guard"}}

@@ -134,6 +134,13 @@ func _without_a_mouse() -> void:
 	ok("and its chapters open without a mouse", w.handbook.at == 1 and chapter != 1)
 	await t.key(KEY_ESCAPE)
 	ok("Escape closes it", not w.handbook.is_open())
+	w.show_start()
+	await t._wait(0.1)
+	await t.key(KEY_ENTER)
+	await t._wait(0.1)
+	ok("on the first page Enter begins a new scenario", w._sheet != null)
+	await t.key(KEY_ESCAPE)
+	w._drop_empty()
 
 
 func _pages_fit() -> void:

@@ -1328,7 +1328,7 @@
   "map.new.trigger_name": "Neuer Auslöser",
   "map.new.person_name": "Jemand",
   "map.new.goal_name": "Neues Ziel",
-  "map.list.find_all": "Alles nach Namen oder Text finden",
+  "map.list.find_all": "Nach Namen oder Text suchen",
   "map.list.find_word": "Was soll geschehen?",
   "map.list.search": "Suchen",
   "map.list.no_folder": "Ohne Ordner",

@@ -4339,6 +4339,7 @@ func show_start() -> void:
 	var new_one: Button = look.button(_say("start.new"), true)
 	new_one.pressed.connect(make_new)
 	left.add_child(new_one)
+	by_keys.ready(new_one)
 	left.add_child(look.gap(12))
 	left.add_child(look.paragraph(_say("start.about"), 4, 14, look.SOFT))
 	left.add_child(look.gap(22))

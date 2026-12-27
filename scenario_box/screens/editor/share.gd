@@ -98,10 +98,22 @@ func _ask() -> void:
 func _field(into: Control, key: String, text: String, most: int) -> void:
 	var field: LineEdit = window.parts.field(text, Callable(), _say(key + ".empty"), most)
 	field.custom_minimum_size.x = 330
-	field.text_submitted.connect(func(_t: String) -> void: _take())
+	field.text_submitted.connect(_go_on.bind(key).unbind(1))
 	field.set_meta("id", key)
 	_fields[key] = field
 	into.add_child(window.parts.pair(_say(key), field))
+
+
+# Enter goes to the next empty field that players will miss, before it makes the file.
+func _go_on(from: String) -> void:
+	for key in ["name", "author", "what"]:
+		if from in ["name", "author"] and _fields[from].text.strip_edges() == "":
+			break                    # that one is needed, and it says so
+		if key != from and key in _fields and _fields[key].text.strip_edges() == "":
+			_fields[key].grab_focus()
+			_fields[key].edit.call_deferred()
+			return
+	_take()
 
 
 func _take() -> void:

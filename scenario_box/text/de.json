@@ -2224,7 +2224,6 @@
   "map.guided.do_goal_choose": "Klick dein Ziel an, um es zu öffnen.",
   "map.guided.trigger": "Sagen, was wann geschieht",
   "map.guided.trigger_about": "Das ist das Herz jeder Mission. Ein Auslöser sagt: Wenn das geschieht, tu jenes.",
-  "map.guided.do_trigger_choose": "Drück Esc, bis kein Werkzeug mehr in deiner Hand ist. Klick dann den gegnerischen Trupp auf der Karte an.",
   "map.guided.play": "Spielen",
   "map.guided.play_about": "Das Laden dauert etwa eine halbe Minute. Eine Leiste oben im Gefecht bringt dich hierher zurück.",
   "map.guided.do_play": "Drück oben rechts auf „Spielen“.",

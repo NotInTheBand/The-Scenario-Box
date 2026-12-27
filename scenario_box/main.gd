@@ -697,6 +697,8 @@ func _said(message: Dictionary) -> void:
 		"together_closed":
 			screens.close_together()
 			_open_page()
+		"read_briefing":
+			_read_briefing(str(message.seat))
 		"game_page":
 			# The game's own page has the password and who may stay. Our button leads back here.
 			screens.close_together()
@@ -1115,6 +1117,18 @@ func _begin_screens(alone := true, host := true) -> void:
 		"where": battle.where if host else online.match_.where, "can_look": battle.field.can_look()})
 	if not alone:
 		online.show_again()
+
+
+# For somebody who waits in a lobby. `seat`: the role they are looking at.
+func _read_briefing(seat: String) -> void:
+	var reader = online.room.reader()
+	if reader == null or not reader.scenarios.has(online.room.scenario):
+		return
+	var data: Dictionary = reader.for_play(online.room.scenario)
+	if not data.get("seats", {}).has(seat):
+		seat = library.first_seat(data)
+	screens.read_briefing({"pack": reader.folder, "scenario": online.room.scenario, "data": data, "people": data.get("people", {}), "seat": seat, "words": reader.words,
+		"picture": _lobby_picture, "units": _unit_names(), "plan": library.plan_of(library.id_of(reader.folder) + "/" + online.room.scenario, data, seat)})
 
 
 func _unit_names() -> Dictionary:

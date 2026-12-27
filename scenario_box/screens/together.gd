@@ -423,6 +423,11 @@ func _show_room() -> void:
 			said.emit({"m": "say", "text": t.strip_edges()}))
 	left.add_child(_write)
 	_box("side", _side(middle))
+	# At the top, because it's about the scenario and not about a role.
+	var brief: HBoxContainer = look.row()
+	brief.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_parts.corner[0].get_parent().add_child(brief)
+	_box("briefing", brief)
 	_leaving = false
 	_foot_button(foot, "together.leave", _leave)
 	_foot_button(foot, "together.invite", func() -> void: said.emit({"m": "invite"}))
@@ -431,6 +436,15 @@ func _show_room() -> void:
 	var right: HBoxContainer = look.row(14)
 	foot.add_child(right)
 	_box("go", right)
+
+
+## Back from something that lay over the window.
+func focus_on(id: String) -> void:
+	for b in _all.find_children("*", "Button", true, false):
+		if b.get_meta("id", "") == id:
+			b.grab_focus()
+			return
+	_focus_first()
 
 
 func _fill_room() -> void:
@@ -444,6 +458,12 @@ func _fill_room() -> void:
 		counts.append(look.say("together.are_ready", {"ready": guests.filter(func(p): return p.ready and p.state == "ready").size(), "all": guests.size()}))
 	_parts.corner[0].text = "   ·   ".join(counts)
 	_put("people", [v.people, v.seats, v.running, v.may_pick, v.role, v.eye.on.is_empty(), roles.chosen], func(box: Control) -> void: _people(box, v))
+	_put("briefing", v.get("can_brief", false), func(box: Control) -> void:
+		if v.get("can_brief", false):
+			var read: Button = look.button(look.say("together.briefing"))
+			_name(read, "briefing")
+			read.pressed.connect(func() -> void: said.emit({"m": "read_briefing", "seat": roles.shown(_view).get("seat", "")}))
+			box.add_child(read))
 	_put("lines", v.lines, func(box: Control) -> void:
 		for l in v.lines.slice(-LINES):
 			var line: Label = look.label("%s:  %s" % [l[0], l[1]], 15, look.SOFT)
@@ -703,13 +723,18 @@ func _side_of_room(box: Control, v: Dictionary) -> void:
 	_mods(box, v.mods)
 
 
+# What becomes of a role without a player stands in its row already.
+static func _is_in_row(a: Array) -> bool:
+	return a[0] in ["together.advice.empty_ai", "together.advice.empty_leave_out", "together.advice.empty_other"]
+
+
 func _advice(box: Control, v: Dictionary) -> void:
-	if v.advice.is_empty():
+	if v.advice.all(_is_in_row):
 		return
 	box.add_child(look.gap(18 if v.role != "host" else 0))
 	box.add_child(look.heading(look.say("together.advice"), look.WARN))
 	box.add_child(look.gap(4))
-	for a in v.advice.slice(0, 5):
+	for a in v.advice.filter(func(a: Array) -> bool: return not _is_in_row(a)).slice(0, 5):
 		box.add_child(look.paragraph(look.say(a[0], a[1]), 4, 14, look.INK))
 		box.add_child(look.gap(4))
 	box.add_child(look.gap(14 if v.role == "host" else 0))

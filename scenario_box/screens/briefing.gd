@@ -4,6 +4,7 @@ extends CanvasLayer
 ## `briefing`: scenario (its title), facts (one line, may be ""), plan (see plan.gd), lines: [{name, text, colour, spot, picture, soldier, by, voice}]
 ##   (`picture` a Texture2D or null, `voice` a sound or null),
 ##   goals: [{text, optional}], troops: how the groups of this player are called, one text
+## `reading`: it is only read, in a lobby. Then nothing begins from here.
 
 signal begun
 signal left
@@ -14,6 +15,7 @@ var land := Callable()          # for plan.gd
 var portrait_script: GDScript
 var sound: Node
 var briefing := {}
+var reading := false
 
 var _go: Button
 var _scroll: ScrollContainer
@@ -24,7 +26,7 @@ var _listen: Button
 
 
 func _ready() -> void:
-	layer = 48
+	layer = 52 if reading else 48           # above the lobby
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var root := Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -84,12 +86,13 @@ func _ready() -> void:
 	var back: Button = look.button(look.say("page.back"))
 	back.pressed.connect(_end.bind(left))
 	foot.add_child(back)
-	var keys: Label = look.keys(look.say("briefing.keys"))
+	var usual: String = look.say("briefing.keys_read" if reading else "briefing.keys")
+	var keys: Label = look.keys(usual)
 	foot.add_child(keys)
 	# Whoever can't see all of it should know that there is more.
 	var bar := _scroll.get_v_scroll_bar()
 	bar.changed.connect(func() -> void:
-		keys.text = look.say("briefing.keys_more" if bar.max_value > bar.page + 1.0 else "briefing.keys"))
+		keys.text = (look.say("briefing.keys_more") + "     " if bar.max_value > bar.page + 1.0 else "") + usual)
 	if lines.any(func(line: Dictionary) -> bool: return line.get("voice") != null):
 		_listen = look.button("")
 		_listen.pressed.connect(func() -> void:
@@ -99,6 +102,10 @@ func _ready() -> void:
 				_stop())
 		foot.add_child(_listen)
 		_listen_from(0)
+	if reading:
+		_go = back
+		_go.grab_focus.call_deferred()
+		return
 	_go = look.button(look.say("briefing.begin"), true)
 	_go.custom_minimum_size.x = 190
 	_go.pressed.connect(_end.bind(begun))

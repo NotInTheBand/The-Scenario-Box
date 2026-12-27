@@ -43,7 +43,7 @@ Every way through the player's half of the Box, step by step, for people who cha
 5. The line goes with the first message of the story, or once the battle has run for a second.
 6. If it doesn't start, the page comes back with this scenario chosen and the reason under "It didn't start". Play stays on.
 
-Without a briefing of its own a scenario starts straight away. With others the briefing isn't shown yet.
+Without a briefing of its own a scenario starts straight away. With others nobody waits for it before the battle: everybody who has the scenario can read it in the lobby, with **Briefing** at the top, for the role they are looking at.
 
 ## 3. In battle
 

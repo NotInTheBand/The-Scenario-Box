@@ -359,7 +359,7 @@ It can't play the mission and can't judge a fight. That stays with you.
 
 Ctrl+S saves. Your mission is then on the Scenarios page. A mission that can't be played yet can be saved, too.
 
-To share it, go to Mission with nothing chosen. At the end of the right side, press Share it, fill in your name and what is new, and press Make the file. Copy its path from there, and send that one .zip to friends or put it on Nexus Mods. Players press Add a scenario on the Scenarios page and choose it, or drop it onto the game's window. Nobody has to unpack anything. It holds only data, never a program.
+To share it, go to Mission with nothing chosen and press Share it, under the mission's name. While it can't be played yet, the button is at the end of the right side. Fill in your name and what it is about, and press Make the file. Copy its path from there, and send that one .zip to a friend, together with the words that the window has ready for them. Or put it on Nexus Mods. Players press Add a scenario on the Scenarios page and choose it, or drop it onto the game's window. Nobody has to unpack anything. It holds only data, never a program.
 
 Take a higher version each time you share it again. Then players see that yours is newer, and what has changed.
 

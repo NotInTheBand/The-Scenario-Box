@@ -3551,7 +3551,7 @@ func _first_steps() -> void:
 ## "Share it": the questions, the file, and a second version of it.
 func _share() -> void:
 	var id: String = w.files.folder.get_file()
-	edits.set_part(["about"], "Hold the ford until help comes.")
+	edits.set_part(["about"], null)
 	await t._wait(0.2)
 	await t.push(say("share.open"))
 	await t._wait(0.2)
@@ -3561,15 +3561,20 @@ func _share() -> void:
 	await t.key(KEY_ENTER)
 	ok("without a maker it isn't made", share._warn.visible and not DirAccess.dir_exists_absolute(share.folder()))
 	await t.write("Ann")
+	share._fields.what.text = "Hold the ford until help comes."
+	ok("a friend's file needs neither number nor page: they are folded away", not share._fields.version.is_visible_in_tree() and not share._fields.page.is_visible_in_tree())
 	share._fields.version.text = "soon"
 	await t.push(say("share.make"))
-	ok("a version is numbers", share._warn.text == say("share.why.version"))
+	ok("a version is numbers", share._warn.text == say("share.why.version") and share._fields.version.is_visible_in_tree())
 	share._fields.version.text = "0.1"
 	await t.push(say("share.make"))
 	await t._wait(0.1)
 	await t.shot("share-2")
 	var zip: String = share.folder().path_join(id + "-0.1.zip")
 	ok("the file is there, and the text for its page beside it", FileAccess.file_exists(zip) and FileAccess.get_file_as_string(zip.get_basename() + "-page.txt").contains("Hold the ford until help comes."))
+	ok("what it is about was written right there", edits.scenario.get("about") == "Hold the ford until help comes." and w.is_saved())
+	await t.push(say("share.copy_letter"))
+	ok("what a friend has to do can be sent along", w._toast_text.text == say("share.letter_copied"))
 	await t.push(say("share.copy_path"))
 	ok("its path is copied", w._toast_text.text == say("share.copied"))
 	var pack: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(w.files.folder.path_join("pack.json")))

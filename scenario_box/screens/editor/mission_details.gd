@@ -208,6 +208,8 @@ func _mission() -> void:
 	title.add_theme_font_size_override("font_size", 16)
 	name_field = title
 	_all.add_child(title)
+	if window.can_be_shared():
+		_all.add_child(parts.button(say("share.open"), window.share_it, "", say("share.about")))
 	# Hardly anybody needs the settings before the mission has soldiers and a goal. Until then one sentence says how they are.
 	if window.first_steps.is_beginning() and not settings_open:
 		_all.add_child(look.paragraph(_settings_in_words(s), 6, 13, look.SOFT))
@@ -254,9 +256,11 @@ func _mission() -> void:
 	var limits: Dictionary = mission.words.get("limits", {})
 	_all.add_child(look.paragraph(say("mission.counts", {"men": men, "most_men": int(limits.get("men", 600)), "groups": mission.all_of("groups").size(), "most_groups": int(limits.get("groups", 200))}), 3, 13, look.SOFT))
 	_all.add_child(look.gap(4))
-	_heading(say("share.title"))
-	_all.add_child(look.paragraph(say("share.about"), 6, 13, look.SOFT))
-	_all.add_child(parts.button(say("share.open"), window.share_it))
+	if not window.can_be_shared() or window.files.is_mine():
+		_heading(say("share.title"))
+		_all.add_child(look.paragraph(say("share.about"), 6, 13, look.SOFT))
+	if not window.can_be_shared():
+		_all.add_child(parts.button(say("share.open"), window.share_it))
 	if window.files.is_mine():
 		_all.add_child(parts.button(say("share.folder"), func() -> void: window.share.copy_path(window.files.folder)))
 	_all.add_child(look.gap(4))

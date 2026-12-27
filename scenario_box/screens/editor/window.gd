@@ -4216,6 +4216,11 @@ func _close_over() -> void:
 
 
 ## Makes the file for others, once everything is saved.
+## Whether it is far enough for others. It can be shared before that, too, but nobody is led there.
+func can_be_shared() -> bool:
+	return first_steps.left() == 0 and _errors_in(found) == 0
+
+
 func share_it() -> void:
 	share.open()
 

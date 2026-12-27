@@ -34,7 +34,8 @@
     "far_end": { "at": [-126, -487], "radius": 35 },
     "in_sight": { "at": [-32, -135], "radius": 30 },
     "west_trees": { "at": [-300, -376], "radius": 25 },
-    "way_home": { "at": [48, -402], "radius": 36 }
+    "way_home": { "at": [48, -402], "radius": 36 },
+    "by_trucks": { "around": "trucks", "radius": 20 }
   },
   "lists": {
     "us": ["ambushers", "gunners"],
@@ -45,6 +46,7 @@
     "led": { "type": "switch", "start": false, "note": "The player leads the ambush by now" },
     "in_sight": { "type": "switch", "start": false },
     "half_found": { "type": "switch", "start": false, "note": "One of the two groups was seen before the trap was sprung" },
+    "to_trucks": { "type": "number", "start": 0, "least": 0, "most": 600, "note": "Until the trucks are in sight. Without it the player looks at an empty road" },
     "to_reserve": { "type": "number", "start": 0, "least": 0, "most": 120 },
     "from_west": {
       "type": "number",
@@ -101,9 +103,10 @@
     }
   },
   "goals": {
-    "stop_trucks": { "do": "story", "text": "@ambush.goal", "place": "trap" },
-    "papers": { "do": "story", "waits": true, "optional": true, "text": "@ambush.goal.papers", "place": "trap" },
-    "need_papers": { "do": "story", "waits": true, "text": "@ambush.goal.need", "place": "trap" },
+    "lie_still": { "do": "story", "text": "@ambush.goal.wait" },
+    "stop_trucks": { "do": "story", "waits": true, "text": "@ambush.goal", "place": "trap" },
+    "papers": { "do": "story", "waits": true, "optional": true, "text": "@ambush.goal.papers", "place": "by_trucks" },
+    "need_papers": { "do": "story", "waits": true, "text": "@ambush.goal.need", "place": "by_trucks" },
     "get_away": { "do": "story", "waits": true, "text": "@ambush.goal.away", "place": "way_home" },
     "few_lost": { "do": "story", "optional": true, "unless_failed": true, "text": "@ambush.goal.few" }
   },
@@ -207,13 +210,21 @@
   },
   "events": {
     "opening": {
+      "note": "The trucks set out once the question is answered. Before, it still lay over the screen while they drove into the trap",
       "when": { "after": "0:02" },
       "do": [
         { "set": "from_west", "to": "=math.random(0, 1)" },
         { "card": "@ambush.title", "sub": "@ambush.time" },
+        { "talk": "opening" },
         { "send": "trucks" },
-        { "talk": "opening" }
+        { "countdown": "to_trucks", "for": "0:30" },
+        { "show": "to_trucks", "text": "@ambush.to_trucks", "like": "time" }
       ]
+    },
+    "trucks_are_there": {
+      "note": "Only now is there something to destroy, so only now does the goal say so",
+      "when": { "any": [{ "enters": "in_sight", "who": "trucks" }, { "enters": "trap", "who": "trucks" }, { "gone": "trucks" }, { "after": "4:00" }] },
+      "do": [{ "hide": "to_trucks" }, { "finish": "lie_still" }, { "start": "stop_trucks" }]
     },
     "charge_set": { "when": { "any": [{ "value": "charge_behind" }, { "value": "charge_carrier" }] }, "do": [{ "talk": "charge_set" }] },
     "escort_follows": {
@@ -368,6 +379,7 @@
     "ambushers_lost": {
       "when": { "all": [{ "gone": "ambushers" }, { "gone": "gunners" }] },
       "do": [
+        { "fail": "lie_still" },
         { "fail": "stop_trucks" },
         { "fail": "get_away" },
         { "fail": "need_papers" },
@@ -391,7 +403,7 @@
     },
     "papers": {
       "when": {
-        "all": [{ "any": [{ "started": "papers" }, { "started": "need_papers" }] }, { "enters": "trap", "who": "us", "at_least": 2 }]
+        "all": [{ "any": [{ "started": "papers" }, { "started": "need_papers" }] }, { "any": [{ "enters": "by_trucks", "who": "us", "at_least": 2 }, { "enters": "trap", "who": "us", "at_least": 2 }] }]
       },
       "stays_true": "0:15",
       "do": [

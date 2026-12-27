@@ -27,6 +27,7 @@ var _before = null               # mistakes that the scenario had by itself, wor
 var _brought := {}               # event -> {part: names} of what came with it and goes with it
 var _count := 0
 var _tell
+var _titling := false                   # working out what a trigger without a name is called
 var _tell_ours                          # the same with the words of quick.gd, for what the host made
 var _mentions
 var _went_off := {}              # trigger of the host -> {known, quiet}: how often it had happened when the host last heard of it
@@ -831,8 +832,11 @@ func _title(id: String) -> String:
 		for key in ["name", "text", "title"]:
 			if entry.get(key) is String and entry[key] != "":
 				return _source.words(entry[key]).left(60)
-		if part == "events":
+		# Only one trigger without a name is told in the words of another. Two that turn each other on would never end.
+		if part == "events" and not _titling:
+			_titling = true
 			var said := _event_in_words(entry, n.begins_with("eye_"))
+			_titling = false
 			return _short(said.then if said.when.ends_with(" it was added") or said.when.ends_with(" after the start") else said.when)
 	return n.replace("_", " ") if n != "" else part
 

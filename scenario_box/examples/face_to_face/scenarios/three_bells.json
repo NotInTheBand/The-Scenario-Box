@@ -187,7 +187,9 @@
     "west_led_by_ai": { "type": "switch", "start": false },
     "east_led_by_ai": { "type": "switch", "start": false },
     "double": { "type": "word", "start": "none", "of": ["none", "church", "mill", "quarry"] },
-    "next": { "type": "word", "start": "church", "of": ["church", "mill", "quarry"] }
+    "next": { "type": "word", "start": "church", "of": ["church", "mill", "quarry"] },
+    "west_shells_at": { "type": "word", "start": "none", "of": ["none", "church", "mill", "quarry"] },
+    "east_shells_at": { "type": "word", "start": "none", "of": ["none", "church", "mill", "quarry"] }
   },
   "groups": {
     "west_squad_1": { "side": "west", "units": ["rifles"], "at": "west_camp", "seat": "west_line" },
@@ -349,6 +351,38 @@
       "kind": "story",
       "heard_by": "everyone",
       "lines": [{ "who": "sexton", "say": "@bells.east.100.said", "by": "radio" }]
+    },
+    "west_where": {
+      "kind": "story",
+      "heard_by": "west",
+      "then_ask": {
+        "text": "@bells.shells.ask",
+        "within": "0:20",
+        "asked": "west_long_arm",
+        "choices": [
+          { "say": "@bells.shells.not_now", "set": { "west_shells_at": "none" }, "otherwise": true },
+          { "say": "@bells.shells.church", "set": { "west_shells_at": "church" } },
+          { "say": "@bells.shells.mill", "set": { "west_shells_at": "mill" } },
+          { "say": "@bells.shells.quarry", "set": { "west_shells_at": "quarry" } }
+        ]
+      },
+      "lines": [{ "who": "ringer_west", "say": "@bells.shells.ready", "by": "radio" }]
+    },
+    "east_where": {
+      "kind": "story",
+      "heard_by": "east",
+      "then_ask": {
+        "text": "@bells.shells.ask",
+        "within": "0:20",
+        "asked": "east_long_arm",
+        "choices": [
+          { "say": "@bells.shells.not_now", "set": { "east_shells_at": "none" }, "otherwise": true },
+          { "say": "@bells.shells.church", "set": { "east_shells_at": "church" } },
+          { "say": "@bells.shells.mill", "set": { "east_shells_at": "mill" } },
+          { "say": "@bells.shells.quarry", "set": { "east_shells_at": "quarry" } }
+        ]
+      },
+      "lines": [{ "who": "ringer_east", "say": "@bells.shells.ready", "by": "radio" }]
     }
   },
   "events": {
@@ -456,79 +490,81 @@
     "the_guns_are_ready": {
       "when": { "after": "3:00" },
       "do": [
-        { "event": "west_shells_church", "on": true },
-        { "event": "west_shells_mill", "on": true },
-        { "event": "west_shells_quarry", "on": true },
-        { "event": "east_shells_church", "on": true },
-        { "event": "east_shells_mill", "on": true },
-        { "event": "east_shells_quarry", "on": true },
+        { "event": "west_shells", "on": true },
+        { "event": "east_shells", "on": true },
         { "card": "@bells.guns", "sub": "@bells.guns.sub", "to": "everyone" }
       ]
     },
-    "west_shells_church": {
+    "west_shells": {
       "off": true,
-      "when": { "called": "@bells.shells.church", "to": "west" },
+      "note": "One button that asks where, so that the host has room for buttons of their own.",
+      "when": { "called": "@bells.shells", "to": "west_long_arm" },
+      "repeat": { "rest": "0:05" },
       "do": [
-        { "event": "west_shells_mill", "on": false },
-        { "event": "west_shells_quarry", "on": false },
-        { "card": "@bells.shells.church.soon", "sub": "@bells.shells.sub", "to": "everyone" },
-        { "wait": "0:20" },
-        { "fire": "church", "size": "medium", "for": "0:20" }
+        { "talk": "west_where" },
+        {
+          "if": { "value": "west_shells_at", "equals": "church" },
+          "then": [
+            { "event": "west_shells", "on": false },
+            { "card": "@bells.shells.church.soon", "sub": "@bells.shells.sub", "to": "everyone" },
+            { "wait": "0:20" },
+            { "fire": "church", "size": "medium", "for": "0:20" }
+          ]
+        },
+        {
+          "if": { "value": "west_shells_at", "equals": "mill" },
+          "then": [
+            { "event": "west_shells", "on": false },
+            { "card": "@bells.shells.mill.soon", "sub": "@bells.shells.sub", "to": "everyone" },
+            { "wait": "0:20" },
+            { "fire": "mill", "size": "medium", "for": "0:20" }
+          ]
+        },
+        {
+          "if": { "value": "west_shells_at", "equals": "quarry" },
+          "then": [
+            { "event": "west_shells", "on": false },
+            { "card": "@bells.shells.quarry.soon", "sub": "@bells.shells.sub", "to": "everyone" },
+            { "wait": "0:20" },
+            { "fire": "quarry", "size": "medium", "for": "0:20" }
+          ]
+        }
       ]
     },
-    "west_shells_mill": {
+    "east_shells": {
       "off": true,
-      "when": { "called": "@bells.shells.mill", "to": "west" },
+      "note": "One button that asks where, so that the host has room for buttons of their own.",
+      "when": { "called": "@bells.shells", "to": "east_long_arm" },
+      "repeat": { "rest": "0:05" },
       "do": [
-        { "event": "west_shells_church", "on": false },
-        { "event": "west_shells_quarry", "on": false },
-        { "card": "@bells.shells.mill.soon", "sub": "@bells.shells.sub", "to": "everyone" },
-        { "wait": "0:20" },
-        { "fire": "mill", "size": "medium", "for": "0:20" }
-      ]
-    },
-    "west_shells_quarry": {
-      "off": true,
-      "when": { "called": "@bells.shells.quarry", "to": "west" },
-      "do": [
-        { "event": "west_shells_church", "on": false },
-        { "event": "west_shells_mill", "on": false },
-        { "card": "@bells.shells.quarry.soon", "sub": "@bells.shells.sub", "to": "everyone" },
-        { "wait": "0:20" },
-        { "fire": "quarry", "size": "medium", "for": "0:20" }
-      ]
-    },
-    "east_shells_church": {
-      "off": true,
-      "when": { "called": "@bells.shells.church", "to": "east" },
-      "do": [
-        { "event": "east_shells_mill", "on": false },
-        { "event": "east_shells_quarry", "on": false },
-        { "card": "@bells.shells.church.soon", "sub": "@bells.shells.sub", "to": "everyone" },
-        { "wait": "0:20" },
-        { "fire": "church", "size": "medium", "for": "0:20" }
-      ]
-    },
-    "east_shells_mill": {
-      "off": true,
-      "when": { "called": "@bells.shells.mill", "to": "east" },
-      "do": [
-        { "event": "east_shells_church", "on": false },
-        { "event": "east_shells_quarry", "on": false },
-        { "card": "@bells.shells.mill.soon", "sub": "@bells.shells.sub", "to": "everyone" },
-        { "wait": "0:20" },
-        { "fire": "mill", "size": "medium", "for": "0:20" }
-      ]
-    },
-    "east_shells_quarry": {
-      "off": true,
-      "when": { "called": "@bells.shells.quarry", "to": "east" },
-      "do": [
-        { "event": "east_shells_church", "on": false },
-        { "event": "east_shells_mill", "on": false },
-        { "card": "@bells.shells.quarry.soon", "sub": "@bells.shells.sub", "to": "everyone" },
-        { "wait": "0:20" },
-        { "fire": "quarry", "size": "medium", "for": "0:20" }
+        { "talk": "east_where" },
+        {
+          "if": { "value": "east_shells_at", "equals": "church" },
+          "then": [
+            { "event": "east_shells", "on": false },
+            { "card": "@bells.shells.church.soon", "sub": "@bells.shells.sub", "to": "everyone" },
+            { "wait": "0:20" },
+            { "fire": "church", "size": "medium", "for": "0:20" }
+          ]
+        },
+        {
+          "if": { "value": "east_shells_at", "equals": "mill" },
+          "then": [
+            { "event": "east_shells", "on": false },
+            { "card": "@bells.shells.mill.soon", "sub": "@bells.shells.sub", "to": "everyone" },
+            { "wait": "0:20" },
+            { "fire": "mill", "size": "medium", "for": "0:20" }
+          ]
+        },
+        {
+          "if": { "value": "east_shells_at", "equals": "quarry" },
+          "then": [
+            { "event": "east_shells", "on": false },
+            { "card": "@bells.shells.quarry.soon", "sub": "@bells.shells.sub", "to": "everyone" },
+            { "wait": "0:20" },
+            { "fire": "quarry", "size": "medium", "for": "0:20" }
+          ]
+        }
       ]
     },
     "more_men": {
@@ -786,7 +822,7 @@
     },
     "west_without_people": {
       "note": "Whoever plays alone, or beside each other, plays against the AI. It sends somebody to each bell and later the nearest to whichever isn't theirs.",
-      "when": { "players": "west", "at_most": 0 },
+      "when": { "all": [{ "players": "west", "at_most": 0 }, { "not": { "value": "west_led_by_ai" } }] },
       "stays_true": "0:03",
       "repeat": { "rest": "0:05" },
       "do": [
@@ -893,7 +929,7 @@
     },
     "east_without_people": {
       "note": "Whoever plays alone, or beside each other, plays against the AI. It sends somebody to each bell and later the nearest to whichever isn't theirs.",
-      "when": { "players": "east", "at_most": 0 },
+      "when": { "all": [{ "players": "east", "at_most": 0 }, { "not": { "value": "east_led_by_ai" } }] },
       "stays_true": "0:03",
       "repeat": { "rest": "0:05" },
       "do": [

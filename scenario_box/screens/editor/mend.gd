@@ -22,9 +22,42 @@ const FOR := {
 	"This doesn't reach far enough over the water": "_longer",
 	"No road leads from the town": "_road_there",
 	"This cuts through a road": "_gap",
+	"The map needs a \"code\".": "_choose_map",
+	"No map has been chosen yet.": "_choose_map",
+	"doesn't look like a map code of the game": "_choose_map",
+	"This event has no condition.": "_ask_when",
+	"Nothing happens here.": "_ask_step",
+	"This has to be an entry with { }.": "_fill_blank",
+	" is missing here.": "_fill_blank",
+	"This step needs ": "_fill_blank",
+	"\" needs \"": "_fill_blank",
+	"This condition needs ": "_fill_blank",
+	"A repeating event needs \"rest\"": "_rest",
+	"a \"wait_until\" without \"give_up\"": "_give_up",
+	"never ends, so this waits for the longest time.": "_rounds",
+	"No event ever finishes or fails this goal.": "_goal_done",
+	"No event ever fails this goal, so everybody reaches it.": "_goal_fails",
+	"No way to win was found.": "_no_end",
+	"count down, so it never runs out.": "_counts_down",
+	"isn't in any group here, so this never becomes true.": "_into_group",
+	"is in no group, so nothing comes of this.": "_into_group",
+	"waits, and no event ever sends it, so nothing comes of this.": "_send_named",
+	"may be dead by then. Ask for": "_protect",
+	"isn't a soldier. Add": "_soldier",
+	"This does nothing, because only a soldier is on the field.": "_soldier_here",
+	"Only somebody with \"soldier\": true has this.": "_soldier_here",
+	"There are between 2 and": "_more_answers",
+	"Exactly one choice needs \"otherwise\"": "_usual_answer",
+	"There is no value called": "_make_value",
+	"Nothing asks what was answered here": "_follows",
+	"The players lose here because": "_show_time",
+	"No event ever goes to the stage": "_stage_out",
 }
 const LATER := "1:00"
 const SOON := "0:05"
+const REST := "0:30"
+const PATIENT := "2:00"           # as long as a "wait_until" waits at most, if nobody said
+const COUNTS := "3:00"
 
 var window: CanvasLayer
 var mission: RefCounted:
@@ -42,6 +75,30 @@ func ways(f: Dictionary) -> Array:
 		if raw.contains(part):
 			return call(FOR[part], f, raw.get_slice("\"", 1) if raw.count("\"") > 1 else "")
 	return []
+
+
+## A row of buttons for it, or null if nothing can be offered.
+func buttons(f: Dictionary) -> Control:
+	var some: Array = ways(f)
+	if some.is_empty():
+		return null
+	var look: RefCounted = window.look
+	var row := HFlowContainer.new()
+	row.add_theme_constant_override("h_separation", 6)
+	row.add_theme_constant_override("v_separation", 4)
+	for way in some:
+		var press: Button = window.parts.button(way[0], way[1])
+		press.add_theme_font_size_override("font_size", look.px(13))
+		for state in ["normal", "hover", "pressed", "focus"]:
+			var small: StyleBoxFlat = press.get_theme_stylebox(state).duplicate()
+			small.set_content_margin(SIDE_TOP, 2)
+			small.set_content_margin(SIDE_BOTTOM, 2)
+			small.set_content_margin(SIDE_LEFT, 8)
+			small.set_content_margin(SIDE_RIGHT, 8)
+			press.add_theme_stylebox_override(state, small)
+		press.custom_minimum_size.y = 0
+		row.add_child(press)
+	return row
 
 
 func _is_there(id: String) -> bool:
@@ -184,3 +241,206 @@ func _first_line(f: Dictionary, _name: String) -> Array:
 # A trigger that is whole from the start. When it runs is a guess, so it opens to be changed.
 func _trigger(named: String, values: Dictionary, after: String, step: Dictionary) -> void:
 	window.quick._new_trigger(window._say(named, values).left(48), {"after": after}, step)
+
+
+func _choose_map(_f: Dictionary, _name: String) -> Array:
+	return [[say("choose_map"), func() -> void: window.open_picker()]]
+
+
+# --- Triggers
+
+func _is_trigger(f: Dictionary) -> bool:
+	return mission.part_of(str(f.get("id", ""))) == "events" and _is_there(str(f.id))
+
+
+# Opens the trigger as sentences, because a blank can be filled there, and goes on once it's there.
+func _in_trigger(id: String, spot: String, how: Callable) -> void:
+	window.choose_thing(id, spot)
+	if window._mission_sheet.view == "script":
+		window._mission_sheet.show_as("lines")
+	how.call_deferred()
+
+
+func _ask_when(f: Dictionary, _name: String) -> Array:
+	return [[say("choose_when"), func() -> void: _in_trigger(f.id, "when", func() -> void: window._mission_sheet.begin(f.id))]] if _is_trigger(f) else []
+
+
+func _ask_step(f: Dictionary, _name: String) -> Array:
+	if not _is_trigger(f):
+		return []
+	var list := str(f.get("spot", ""))
+	var out := [[say("choose_step"), func() -> void: _in_trigger(f.id, "", func() -> void: window._mission_sheet.add_step(list, 0, window.quick._middle()))]]
+	if list == "do":
+		out.append([say("delete"), func() -> void: mission.remove([f.id])])
+	return out
+
+
+# Only where the sentence really has an empty blank at this place.
+func _fill_blank(f: Dictionary, _name: String) -> Array:
+	if not _is_trigger(f):
+		return []
+	var spot: String = window._step_of(str(f.get("spot", "")))
+	if spot == "" or window._mission_sheet == null:
+		return []
+	return [[say("choose_now"), func() -> void: _in_trigger(f.id, spot, func() -> void: window._mission_sheet.next_blank(spot))]]
+
+
+func _rest(f: Dictionary, _name: String) -> Array:
+	if not _is_trigger(f):
+		return []
+	return [[say("rest"), func() -> void: mission.put_in(f.id, "repeat.rest", REST)],
+		[say("only_once"), func() -> void: mission.change(f.id, {"repeat": null})]]
+
+
+func _give_up(f: Dictionary, _name: String) -> Array:
+	return [[say("give_up"), func() -> void:
+		var whole: Dictionary = mission.entry(f.id).duplicate(true)
+		_end_waits(whole.get("do"), 0)
+		mission.put(f.id, whole)]] if _is_trigger(f) else []
+
+
+func _end_waits(steps: Variant, deep: int) -> void:
+	for step in steps if steps is Array and deep < 12 else []:
+		if not step is Dictionary:
+			continue
+		if step.has("wait_until") and not step.has("give_up"):
+			step["give_up"] = PATIENT
+		for inner in ["then", "else", "do"]:
+			_end_waits(step.get(inner), deep + 1)
+
+
+func _rounds(f: Dictionary, _name: String) -> Array:
+	var spot := str(f.get("spot", ""))
+	var order: Variant = mission.at_spot(mission.entry(f.id), spot) if _is_trigger(f) else null
+	if not order is Dictionary or not order.has("do"):
+		return []
+	return [[say("rounds"), func() -> void: mission.put_in(f.id, spot + ".rounds", 2)],
+		[say("dont_wait"), func() -> void: mission.put_in(f.id, spot + ".and_wait", null)]]
+
+
+func _stage_out(_f: Dictionary, name: String) -> Array:
+	return [[say("take_out"), func() -> void: mission.set_stages(mission.stages().filter(func(one: Variant) -> bool: return one != name))]] if mission.uses_stage(name).is_empty() else []
+
+
+# --- Goals and values
+
+func _goal_done(f: Dictionary, _name: String) -> Array:
+	var id := str(f.get("id", ""))
+	return [[say("trigger_finishes"), func() -> void: _open_trigger("then.finish", {"goal": mission.title(id)}, {"finish": mission.name_of(id)})]] if _is_there(id) else []
+
+
+func _goal_fails(f: Dictionary, _name: String) -> Array:
+	var id := str(f.get("id", ""))
+	return [[say("trigger_fails"), func() -> void: _open_trigger("then.fail", {"goal": mission.title(id)}, {"fail": mission.name_of(id)})]] if _is_there(id) else []
+
+
+func _counts_down(_f: Dictionary, name: String) -> Array:
+	return [[say("counts_down"), func() -> void: _trigger("then.countdown", {"value": mission.title("values." + name)}, SOON, {"countdown": name, "for": COUNTS})]] if _is_there("values." + name) else []
+
+
+# A value that a text already names, as a number.
+func _make_value(_f: Dictionary, name: String) -> Array:
+	if mission.free_name("values", name) != name:
+		return []
+	return [[say("make_value", {"name": name}), func() -> void: mission.add("values", {"type": "number", "start": 0}, name)]]
+
+
+# --- Groups and people
+
+func _send_named(f: Dictionary, name: String) -> Array:
+	return _nobody_sends({"id": "groups." + name} if _is_there("groups." + name) else f, "")
+
+
+func _into_group(_f: Dictionary, name: String) -> Array:
+	var id := "people." + name
+	if not _is_there(id):
+		return []
+	var side: String = mission.side_of(id)
+	var some: Array = mission.options("group").filter(func(one: Array) -> bool: return one[0] is String and _is_there("groups." + one[0]) and (side == "" or mission.side_of("groups." + one[0]) == side))
+	if some.is_empty():
+		return []
+	return [[say("into_group", {"who": mission.title(id)}), func() -> void:
+		window.blank.choose_from(window.quick._middle(), some, window._say("list.search"), func(group: String) -> void:
+			mission._as_one(window._say("do.change_one", {"what": mission.title(id)}), func() -> void:
+				var there: Variant = mission.entry("groups." + group).get("people")
+				mission.change("groups." + group, {"people": (there if there is Array else []) + [name]})
+				mission.change(id, {"soldier": true})))]]
+
+
+func _protect(_f: Dictionary, name: String) -> Array:
+	var id := "people." + name
+	return [[say("cannot_die", {"who": mission.title(id)}), func() -> void: mission.change(id, {"protected": "full"})]] if _is_there(id) else []
+
+
+func _soldier(_f: Dictionary, name: String) -> Array:
+	return _soldier_here({"id": "people." + name}, "")
+
+
+func _soldier_here(f: Dictionary, _name: String) -> Array:
+	var id := str(f.get("id", ""))
+	return [[say("soldier", {"who": mission.title(id)}), func() -> void: mission.change(id, {"soldier": true})]] if mission.part_of(id) == "people" and _is_there(id) else []
+
+
+# --- What players are asked
+
+func _answers(f: Dictionary) -> Variant:
+	var id := str(f.get("id", ""))
+	return mission.at_spot(mission.entry(id), "then_ask.choices") if mission.part_of(id) == "talks" and _is_there(id) else null
+
+
+func _more_answers(f: Dictionary, _name: String) -> Array:
+	var now: Variant = _answers(f)
+	if not now is Array or now.size() > 1:
+		return []
+	return [[say("add_answers"), func() -> void:
+		var all: Array = now.duplicate(true)
+		while all.size() < 2:
+			all.append({"say": window._say("yes" if all.is_empty() else "no")})
+		mission.put_in(f.id, "then_ask.choices", _last_is_usual(all))]]
+
+
+func _usual_answer(f: Dictionary, _name: String) -> Array:
+	var now: Variant = _answers(f)
+	return [[say("last_answer"), func() -> void: mission.put_in(f.id, "then_ask.choices", _last_is_usual(now.duplicate(true)))]] if now is Array and now.size() > 1 and now[-1] is Dictionary else []
+
+
+static func _last_is_usual(all: Array) -> Array:
+	for one in all:
+		if one is Dictionary:
+			one.erase("otherwise")
+	all[-1]["otherwise"] = true
+	return all
+
+
+func _follows(f: Dictionary, _name: String) -> Array:
+	var now: Variant = _answers(f)
+	var out := []
+	for i in mini(now.size(), 4) if now is Array else 0:
+		var says: String = mission.read(str(now[i].get("say", ""))) if now[i] is Dictionary else ""
+		if says != "":
+			out.append([say("follows", {"answer": window.look.plain(says, 24)}), func() -> void: window.quick.when_answered(f.id, i, window.quick._middle())])
+	return out
+
+
+# A countdown beside the goals that runs out in the same moment.
+func _show_time(f: Dictionary, _name: String) -> Array:
+	if not _is_trigger(f):
+		return []
+	var when: Variant = mission.entry(f.id).get("when")
+	if not when is Dictionary or not when.get("after") is String:
+		return []
+	return [[say("show_time"), func() -> void:
+		mission._as_one(say("show_time"), func() -> void:
+			var value: String = mission.name_of(mission.add("values", {"type": "number", "start": 0}, "time_left"))
+			var begins := {"after": "0:00"}
+			if when.has("since"):
+				begins["since"] = when.since
+			mission.add("events", {"name": say("time_left"), "when": begins, "do": [{"countdown": value, "for": when.after}, {"show": value, "text": say("time_left"), "like": "time"}]}, say("time_left")))]]
+
+
+# A trigger whose When only the maker can know. It opens there.
+func _open_trigger(named: String, values: Dictionary, step: Dictionary) -> void:
+	var words: String = window._say(named, values).left(48)
+	var id: String = mission.add("events", {"name": words, "do": [step]}, words)
+	if id != "":
+		_in_trigger(id, "when", func() -> void: window._mission_sheet.begin(id))

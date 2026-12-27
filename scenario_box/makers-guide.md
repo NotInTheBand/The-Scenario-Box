@@ -331,7 +331,7 @@ Then let somebody else play it and watch without explaining anything. Nothing te
 
 Dry run, or F6, plays only the triggers, on the map and within seconds. Next thing goes on until something happens. Click a group to let it notice somebody, lose men or arrive somewhere. What a player can call for has a button on the right while it can be pressed. The right side tells what each trigger did, and what the others still wait for.
 
-Play it through does the players' part for you. It goes from goal to goal the straight way and tells whether the mission can come to a good end, and which triggers never ran. Try it after every larger change. To go another way, pull a group on the map to where the player would take it.
+Play it through does the players' part for you. It goes from goal to goal the straight way and tells whether the mission can come to a good end, and which triggers never ran. It also says when players hear and see nothing for minutes, and what happens to somebody who just stands there. Try it after every larger change. To go another way, pull a group on the map to where the player would take it.
 
 Save as a test keeps what happened. After every change the editor plays it again, and tells you when it comes out differently. Play from here begins the battle at this moment: groups stand where they are now, and whoever fell is gone. Use it to try the end of a long mission without its beginning. Nobody fights in a dry run, so it never says whether the battle can be won.
 
@@ -371,6 +371,7 @@ Everything you wrote into notes is in there, too, and others can read it.
 | A trigger runs too early | Add Stays true for. If it asks for "not", remember that this is true from the start. |
 | A group does nothing, or leaves its place | Look at who leads it, and read the sentence below that. Only groups that triggers lead do exactly what an order says. |
 | The enemy isn't there | It comes later, and no trigger sends it. |
+| An answer changes nothing | Press Then… beside it, in the talk, and choose what follows. |
 | The mission doesn't end | A goal that is needed is decided by a trigger, and no trigger does. |
 | Men arrive too late | The times beside ways and the ruler (N) are for a clear way, and under fire it takes much longer. Put them closer, or send them earlier. |
 

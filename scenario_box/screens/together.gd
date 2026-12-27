@@ -110,6 +110,10 @@ func note(text: String, calm := false) -> void:
 
 func show_list() -> void:
 	var foot := _begin("list", "together.title")
+	var untried: PanelContainer = look.told(look.WARN)
+	untried.add_child(look.paragraph(look.say("together.untried"), 5, 15, look.INK))
+	_all.add_child(untried)
+	_all.add_child(look.gap(16))
 	var tools: HBoxContainer = look.row(14)
 	_all.add_child(tools)
 	var find := _field(look.say("together.find"), 60)

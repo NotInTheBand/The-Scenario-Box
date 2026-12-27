@@ -6,7 +6,7 @@ State: December 27, 2026. **Not ready.**
 
 **What 0.1.0 is** (the user's decision, December 27): a tool with which players make missions. The missions that come with it are **Demo Missions**, there to learn from and to show what the Box can do. So how hard they are, and how well balanced, holds nothing up. What makers need does.
 
-**Proposed to the user, not answered yet:** 0.1.0 is for one player, and playing together follows after an evening with a second person has gone well. If they agree, "Play together" is left out of 0.1.0. If they don't, that evening moves up into "Has to be done".
+**Playing together is in it as experimental** (the user's decision, December 27). It has never been tried with a second person, and the button, its window, the README files and the page on Nexus Mods say so. Matches may break. What they may never do stands below, under "When a match breaks".
 
 ## Has to be done
 
@@ -39,6 +39,26 @@ State: December 27, 2026. **Not ready.**
 - [x] The player's own saves and their saved war are as before (December 24), and a normal battle afterwards is, too (December 27).
 - [ ] Both once more with the file that goes out.
 
+### When a match breaks
+
+It may break, but nobody's saves or normal games may be harmed, and the way back to the main menu always works.
+
+One PC can show these, with one person alone in a private lobby. **Opening a lobby on Steam needs the user's yes each time.**
+
+- [x] A private lobby opens and can be left again (December 24).
+- [ ] A match starts, and the pause menu leads out of it, back to the lobby and to the main menu.
+- [ ] The game is ended by force in the middle of a match. After the next start the menu is there, and a mission can be played.
+- [ ] After each of these, the player's saves and their saved war are the same, byte for byte.
+- [ ] After each of these, a battle alone runs, and the game doesn't think it is still online. On December 24 it did. That was mended, but not tried again.
+- [ ] A lobby of the game's own, private, opens and starts a match as it does without the Box.
+
+These need a second person with a PC and a Steam account of their own, so they stay untried unless there is such an evening. They don't hold 0.1.0 up, but the texts have to say that nobody has seen them:
+
+- Somebody joins, gets the scenario and plays to the end.
+- Somebody who joined leaves, or loses the connection, and goes back in.
+- The host leaves, or their game crashes, while somebody else is in the match: that person gets back to the menu.
+- The saves and the saved war of somebody who joined are as before.
+
 ### The release
 
 - [ ] The version of our mod manager that the Box and its guide speak of is out **before** the Box. 0.6.1 is out and installs makers' files. That it shows them as add-ons, and says when the Box is missing or too old, comes with the version after it.
@@ -62,7 +82,7 @@ It may go out like this if the page on Nexus Mods says that nobody has tried it 
 
 ## After 0.1.0
 
-- Playing together, if the user agrees.
+- Playing together without the word "experimental", once evenings with other people have gone well.
 - The World Editor as a program of its own.
 - More maps, languages, and kinds of steps from other mods.
 

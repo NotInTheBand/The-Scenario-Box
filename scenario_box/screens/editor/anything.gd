@@ -63,7 +63,7 @@ func _to_do() -> Array:
 	for name in window.ready_made.ALL:
 		add.call(say("any.ready", {"what": say("ready." + name)}), "", func() -> void:
 			_go("triggers", "mission")
-			window.ready_made.open(name), say("any.also.ready") + " " + say("ready.%s.about" % name))
+			window.ready_made.open(name), " ".join([say("any.also.ready"), say("ready.%s.about" % name), window.look.words.get("map.ready.%s.also" % name, "")]))
 	if window.same_for.can(desk.chosen):
 		add.call(say("same_for.open"), "", window.same_for.open, say("any.also.duplicate"))
 	# What the tools for houses can do has no tile of its own, only a switch above the map.

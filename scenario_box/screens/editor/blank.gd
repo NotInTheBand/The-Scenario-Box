@@ -13,8 +13,10 @@ const COLOURS := {
 const EMPTY := Color(0.98, 0.7, 0.38)       # what is still missing: not red, because enemies are
 const ON_MAP := ["place", "path", "group", "groups", "group_or_side", "who", "person"]
 const NUMBERS := ["countdown", "show", "hide", "ran_out", "add"]      # words that take only values which are numbers
-const CAN_BE_NEW := {"value": "values", "talk": "talks", "goal": "goals", "ending": "endings"}
+const CAN_BE_NEW := {"value": "values", "talk": "talks", "goal": "goals", "ending": "endings", "person": "people"}
 const MOST := 60
+const ELSE := "elsewhere"
+const FROM_ELSEWHERE := 6
 const CLOSEST := 8                 # shown if nothing has all of the words
 const TOWN := "an area on this town"
 const AROUND := "an area around this group"
@@ -105,12 +107,18 @@ func field_name(field: String) -> String:
 # --- The list ------------------------------------------------------------------------------------
 
 var _field := ""
+var _elsewhere := Callable()     # and once it was asked, its rows
+var _others := []
+var typed := ""                 # what was looked for when a row was taken: "after 2 minutes" says the time as well
+var not_around := ""         # the group that gets the order: an area around itself is no aim. Counts for the next `ask` only
 
 func is_open() -> bool:
 	return _over != null and is_instance_valid(_over)
 
 
 func close() -> void:
+	_elsewhere = Callable()
+	_others = []
 	if is_open():
 		_over.queue_free()
 		_give_back.call_deferred(_had_it)
@@ -147,7 +155,10 @@ func ask(near: Rect2, kind: String, value: Variant, done: Callable, can_go := fa
 			_all.append([{TOWN: id}, mission.read(window.desk.entry(id).name), say("blank.town")])
 		# "Attack the truck": wherever it is, there is an area that goes along with it.
 		for id in mission.ids("groups").slice(0, MOST):
+			if mission.name_of(id) == not_around:                # nobody walks to where they are themselves
+				continue
 			_all.append([{AROUND: id}, say("blank.wherever", {"who": mission.title(id)}), "", say("layer.groups")])
+	not_around = ""
 	if single == "value" and (field == "set" or field in NUMBERS):       # it is a word, and only the player picks it
 		_all = _all.filter(func(one: Array) -> bool: return not (one[0] is String and one[0] == "difficulty"))
 	# Counted from its own last run, a trigger would wait for itself.
@@ -161,7 +172,7 @@ func ask(near: Rect2, kind: String, value: Variant, done: Callable, can_go := fa
 	if can_go and (value != null or writes):
 		_all.append([null, say("blank.leave_out"), ""])
 	_open(near, say("blank.write_talk") if single == "talk" else say("list.search") if not writes else say("blank.write_" + ("time" if single == "time" else ("text" if single in ["text", "name"] else "number"))))
-	if CAN_BE_NEW.has(single):
+	if _can_be_new(single):
 		_foot(say("new.counter" if single == "value" and field in NUMBERS else "new." + CAN_BE_NEW[single]), func() -> void: _make_new(single))
 	if single in ON_MAP and window.mode != "loading":
 		_foot(say("blank.on_map"), func() -> void:
@@ -201,8 +212,11 @@ func _those_first(some: Array, field: String) -> Array:
 
 
 ## A list of anything: `all` is [[value, text, small words, heading], ...].
-func choose_from(near: Rect2, all: Array, hint: String, done: Callable) -> void:
+## `elsewhere` gives rows that answer another question, each with what to call as its first entry. They are shown only once nothing
+## in the list has all of the words: whoever is asked "when?" and types "surrender" means something, and hears where it belongs.
+func choose_from(near: Rect2, all: Array, hint: String, done: Callable, elsewhere := Callable()) -> void:
 	close()
+	_elsewhere = elsewhere
 	_kind = "list"
 	_all = all
 	_done = done
@@ -303,15 +317,15 @@ static func _fit(one: Array, word: Array) -> int:
 
 
 ## The entries that fit, best first, and whether they have all of the words.
-func _found(text: String) -> Array:
+func _found(text: String, among := _all) -> Array:
 	if text == "":
-		return [_all, true]
+		return [among, true]
 	var wanted := _wanted(text)
 	var only: String = str(wanted[0][0]) if wanted.size() == 1 else ""
 	var whole := []                    # [how well, place in the list]. Sorting doesn't keep the order of equals
 	var part := []
-	for i in _all.size():
-		var one: Array = _all[i]
+	for i in among.size():
+		var one: Array = among[i]
 		if one[0] == null and _kind != "list":
 			whole.append([99, i])
 			continue
@@ -326,13 +340,13 @@ func _found(text: String) -> Array:
 			whole.append([fits.reduce(func(sum: int, f: int) -> int: return sum + f, 0) + (20 if 3 in fits else 0) - int(only != "" and one.size() > 5 and str(one[5]).get_slice(" ", 0) == only), i])
 		elif none < fits.size() and fits.any(func(f: int) -> bool: return f < 3):
 			part.append([none * 10 + fits.reduce(func(sum: int, f: int) -> int: return sum + (f if f < 9 else 0), 0), i])
-	var has_all := whole.any(func(w: Array) -> bool: return w[0] < 99) or part.is_empty() or CAN_BE_NEW.has(_kind)      # a new name isn't looked for
+	var has_all := whole.any(func(w: Array) -> bool: return w[0] < 99) or part.is_empty() or _can_be_new(_kind)      # a new name isn't looked for
 	var best := whole if has_all else part
 	best.sort()
 	# In a list of things to do, an explanation that happens to have the word is no answer if something else is.
 	if _kind == "list" and has_all and best.any(func(w: Array) -> bool: return w[0] < 20):
 		best = best.filter(func(w: Array) -> bool: return w[0] < 20)
-	return [best.slice(0, MOST if has_all else CLOSEST).map(func(w: Array) -> Array: return _all[w[1]]), has_all]
+	return [best.slice(0, MOST if has_all else CLOSEST).map(func(w: Array) -> Array: return among[w[1]]), has_all]
 
 
 func _fill() -> void:
@@ -343,8 +357,14 @@ func _fill() -> void:
 	if _writes():
 		found = _all.duplicate()
 	_shown = found.slice(0, MOST)
+	if wanted != "" and _elsewhere.is_valid() and (not fits[1] or found.is_empty()):
+		if _others.is_empty():
+			_others = _elsewhere.call()
+		var there := _found(wanted, _others)
+		if there[1]:
+			_shown = there[0].slice(0, FROM_ELSEWHERE).map(func(one: Array) -> Array: return [{ELSE: one[0]}, say(one[3], {"what": one[1]}), ""]) + _shown
 	# What was written can become something new, also when nobody looks for the button.
-	if wanted != "" and CAN_BE_NEW.has(_kind) and not found.any(func(one: Array) -> bool: return str(one[1]).to_lower() == wanted):
+	if wanted != "" and _can_be_new(_kind) and not found.any(func(one: Array) -> bool: return str(one[1]).to_lower() == wanted):
 		var text := _find.text.strip_edges()
 		if _kind == "ending":
 			for how in ["won", "lost"]:
@@ -354,7 +374,7 @@ func _fill() -> void:
 	_at = clampi(_at, 0, maxi(_shown.size() - 1, 0))
 	var under := ""
 	var chosen: Control = null
-	if not fits[1] and not found.is_empty():
+	if not fits[1] and not found.is_empty() and _shown.size() == found.size():
 		_rows.add_child(parts.padded(look.paragraph(say("blank.closest"), 2, 13, look.FAINT), 8, 6))
 	for i in _shown.size():
 		var one: Array = _shown[i]
@@ -367,7 +387,7 @@ func _fill() -> void:
 		if i == _at:
 			chosen = row
 	if _shown.is_empty() and not _writes():
-		_rows.add_child(parts.padded(look.paragraph(say("blank.nothing" if wanted != "" or not CAN_BE_NEW.has(_kind) else "blank.no_talks" if _kind == "talk" else "blank.none_yet"), 3, 13, look.FAINT), 8, 6))
+		_rows.add_child(parts.padded(look.paragraph(say("blank.nothing" if wanted != "" or not _can_be_new(_kind) else "blank.no_talks" if _kind == "talk" else "blank.none_yet"), 3, 13, look.FAINT), 8, 6))
 	_lay_out()
 	if chosen != null:
 		_show_row.call_deferred(chosen)
@@ -478,6 +498,11 @@ func _take() -> void:
 		one = [value]
 	if one == null:
 		return
+	typed = _find.text if _kind == "list" else ""
+	if one[0] is Dictionary and one[0].has(ELSE):
+		close()
+		one[0][ELSE].call()
+		return
 	if one[0] is Dictionary and one[0].has(NEW):
 		_make_new(_kind, true, one[0][NEW])
 		return
@@ -510,10 +535,18 @@ func _take() -> void:
 	then.call(one[0])
 
 
+# Somebody new can only speak, from far away. They stand nowhere, so nothing else can happen to them.
+func _can_be_new(kind: String) -> bool:
+	return CAN_BE_NEW.has(kind) and (kind != "person" or _field == "speaker")
+
+
 func _make_new(kind: String, at_once := false, how := "") -> void:
 	var then := _done
 	var called := _find.text.strip_edges()
 	close()
+	if kind == "goal" and _field == "start":
+		window.quick.ask_goal_to_open.call_deferred(_near, called, then)
+		return
 	if kind == "talk" and at_once:
 		_begin_talk(called, then)
 		return
@@ -521,6 +554,7 @@ func _make_new(kind: String, at_once := false, how := "") -> void:
 		_new_talk(called, then)
 		return
 	var made: Dictionary = {"value": {"type": "number", "start": 0} if _field in NUMBERS else {"type": "switch", "start": false}, "talk": {"kind": "story", "lines": []}, "goal": {"do": "story", "text": called if called != "" else say("new.goal_name")},
+		"person": {"name": called if called != "" else say("new.person_name"), "side": mission.led_by_players()[0] if not mission.led_by_players().is_empty() else window.desk.side},
 		"ending": {"result": how if how != "" else "won", "title": called if called != "" else say("new.ending_name")}}[kind]
 	var id: String = mission.add(CAN_BE_NEW[kind], made, called if called != "" else say("one." + kind))
 	if id == "":
@@ -542,7 +576,7 @@ func _begin_talk(text: String, then: Callable) -> void:
 		var who: Variant = speaker
 		if who == null:
 			who = mission.far_away(window.desk.side)
-		out[0] = mission.add("talks", {"kind": "story", "lines": [{"who": who, "say": text}]}, window.scripts.sheets.name_from(text)))
+		out[0] = mission.add_talk({"kind": "story", "lines": [{"who": who, "say": text}]}, window.scripts.sheets.name_from(text)))
 	if out[0] == "":
 		window.toast(window.desk.edits.why)
 		return

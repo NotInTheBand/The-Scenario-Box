@@ -18,7 +18,7 @@ const PARTS := {
 	"groups": ["side", "units", "at", "people", "seat", "owner", "order", "waits", "rides", "name", "facing", "with", "players"],
 	"values": ["type", "start", "least", "most", "of"],
 	"goals": ["do", "text", "optional", "after", "waits", "heard_by", "side", "place", "group", "person", "for", "share", "count", "unless_failed"],
-	"talks": ["kind", "heard_by", "lines", "then_ask"],
+	"talks": ["kind", "heard_by", "lines", "then_ask", "name"],
 	"events": ["when", "do", "stays_true", "repeat", "stage", "off", "name", "folder"],
 	"own_steps": ["blanks", "do", "name", "folder"],
 	"endings": ["result", "title", "text", "side", "voice"],
@@ -1144,6 +1144,7 @@ func _talk(at: String, t: Dictionary) -> void:
 		_say("error", at, "A talk has at most %d lines." % r.limit("lines_in_talk", 100))
 	for i in lines.size():
 		_line("%s.lines[%d]" % [at, i], lines[i])
+	_labels(at, t)
 	if not t.has("then_ask"):
 		return
 	at += ".then_ask"
@@ -1556,7 +1557,9 @@ func _at_once(steps) -> int:
 
 ## A name for a result or a counter. "" if it can't be used.
 func _new_name(at: String, name) -> String:
-	if not r.is_name(name) or name in TAKEN:
+	if name == null:
+		_say("error", at, "The name is missing here.")
+	elif not r.is_name(name) or name in TAKEN:
 		_say("error", at, "%s can't be a name here. Names are small letters, digits and _, and begin with a letter." % JSON.stringify(name).left(60))
 	elif _blanks.has(name):
 		_say("error", at, "\"%s\" is there already. Take another name." % name)
@@ -1986,6 +1989,8 @@ func _can_end() -> void:
 		var g := _entry(_part("goals"), n)
 		if _is(g.get("waits"), true) and not _seen.has("start:" + n):
 			_say("warning", "goals.%s" % n, "This goal waits, but no event ever starts it.")
+		if _seen.has("start:" + n) and not _is(g.get("waits"), true) and not g.has("after"):
+			_say("warning", "goals.%s" % n, "An event starts this goal, but it is there from the start. Add \"waits\": true.")
 		if g.get("do") is String and g.do == "story" and not _is(g.get("unless_failed"), true) and not (_seen.has("finish:" + n) or _seen.has("fail:" + n)):
 			_say("warning", "goals.%s" % n, "No event ever finishes or fails this goal.")
 		elif _is(g.get("unless_failed"), true) and not _seen.has("fail:" + n):
@@ -2247,7 +2252,14 @@ func _is_sum(value) -> bool:
 	return value is String and value.begins_with("=")
 
 
+# What a kind of value is called where nothing stands yet. The others say so by themselves.
+const MISSING := {"number": "number", "percent": "number", "yes_no": "answer", "sum": "comparison", "anything": "value", "groups": "list of groups",
+	"places": "list of places"}
+
 func _kind(at: String, kind: String, value) -> void:
+	if value == null and MISSING.has(kind):
+		_say("error", at, "The %s is missing here." % MISSING[kind])
+		return
 	if _is_sum(value) and kind in ["time", "number", "percent", "yes_no", "anything", "sum"]:
 		var got := _sum(at, value)
 		if got == "" or kind == "anything" and got in ["number", "yes_no", "word"]:
@@ -2565,6 +2577,9 @@ func _fits(at: String, value: String, to) -> void:
 func _a_time(at: String, value) -> bool:
 	if _is_time(value):
 		return true
+	if value == null:
+		_say("error", at, "The time is missing here.")
+		return false
 	_say("error", at, "A time is written as minutes and seconds, like \"2:30\", not %s." % JSON.stringify(value).left(60))
 	return false
 

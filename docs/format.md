@@ -220,7 +220,7 @@ They can also be read and written as a script, see [script.md](script.md).
 - `{ "break": true }` leaves the nearest repetition, `{ "return": true }` the event or own step. Nothing may stand after them. `{ "aside": [ ... ] }` holds steps that never run.
 - What `as` and `let` name can be used as `$i`, `$g` or `$left` in the steps after it, **inside the same list and the lists in it**. It can't be changed. What changes, or what other events have to see, is a value.
 - An `order` with `"and_wait": true` can give a result, too: with `"as": "done"`, `$done` is true if it was carried out.
-- An entry with nothing but `note` is a comment. `note` can stand anywhere, and events and own steps may have a `name` and a `folder` for the maker's lists. None of these change what happens. `desk` holds where the maker put things in the editor's window.
+- An entry with nothing but `note` is a comment. `note` can stand anywhere, and events and own steps may have a `name` and a `folder`, talks a `name`, for the maker's lists. None of these change what happens. `desk` holds where the maker put things in the editor's window.
 
 ## Sums
 

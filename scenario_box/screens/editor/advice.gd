@@ -47,6 +47,7 @@ const SAID := [
 	["Nothing can end this scenario: it has no goal that counts, and no event that ends it.", "no_end"],
 	["Nothing can end this scenario: it ends by events, but no event has an \"end\" step.", "no_end_step"],
 	["This goal waits, but no event ever starts it.", "goal_never_opens"],
+	["An event starts this goal, but it is there from the start. Add \"waits\": true.", "goal_not_waiting"],
 	["No event ever finishes or fails this goal.", "goal_open"],
 	["No event ever fails this goal, so everybody reaches it.", "goal_never_fails"],
 	["No event leads to this ending.", "ending_never"],

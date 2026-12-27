@@ -508,7 +508,7 @@ func _choose_row(row: int) -> void:
 	_empty_detail()
 	_detail.add_child(_sheet(entries[i]))
 	# One line about it is enough at a time.
-	tips.rest(_tip, not notice.is_empty() or look.big >= 1.3 or not (entries[i].get("lacks", []) as Array).is_empty() or blocked == "" and _played_last() < 0)
+	tips.rest(_tip, not notice.is_empty() or before_all != null and before_all.visible or look.big >= 1.3 or not (entries[i].get("lacks", []) as Array).is_empty() or blocked == "" and _played_last() < 0)
 
 
 # Large text in a small window: there is only room for what the page is about.
@@ -549,7 +549,7 @@ func _sheet(entry: Dictionary) -> Control:
 		picture.content = entry.get("plan", {})
 	picture.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	# Large text needs the room more than the picture does.
-	picture.custom_minimum_size.y = 150 if look.big < 1.3 else 40
+	picture.custom_minimum_size.y = (150 if before_all == null or not before_all.visible else 90) if look.big < 1.3 else 40
 	all.add_child(picture)
 	# With big text the lines about a save need its room, or "Back" would lie outside of a small window.
 	picture.visible = not _is_small() and not (entry.get("saved") is Dictionary and look.big > 1.2)

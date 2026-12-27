@@ -225,7 +225,8 @@ func show_page(entries: Array, blocked := "") -> void:
 				settings.put("difficulty", to))
 		_page.check.connect(func(pack: String, yes: bool) -> void: said.emit({m = "check" if yes else "check_not", pack = pack}))
 		_page.play.connect(func(pack: String, scenario: String) -> void:
-			said.emit({m = "start", pack = pack, scenario = scenario}))
+			var picks: Dictionary = _page.picks_for(pack, scenario)
+			said.emit({m = "start", pack = pack, scenario = scenario} if picks.is_empty() else {m = "start", pack = pack, scenario = scenario, picks = picks}))
 		add_child(_page)
 		return
 	# Why something didn't start is still true when the list comes anew.
@@ -803,15 +804,25 @@ func _briefing_of_play(heard := true) -> Dictionary:
 	return shown
 
 
-## What this player leads at the start: the maker's own words for the role, or the units counted.
+## What this player leads at the start: the maker's own words for the role, or the units counted. The men of a role that
+## nobody plays may be theirs, too, so each role has a line.
 func _troops() -> String:
+	var seats := _table(_table(_play.data).get("seats"))
+	var led = _table(_play.get("plan")).get("leads")
+	var lines := PackedStringArray()
+	for one in led if led is Array and str(_play.get("seat", "")) in led else [str(_play.get("seat", ""))]:
+		var seat := _table(seats.get(one))
+		var line: String = _words(seat.troops) if seat.has("troops") else _units_of(one)
+		if line != "":
+			lines.append(line)
+	return "\n".join(lines)
+
+
+func _units_of(seat: String) -> String:
 	var data := _table(_play.data)
-	var seat := _table(_table(data.get("seats")).get(_play.get("seat", "")))
-	if seat.has("troops"):
-		return _words(seat.troops)
 	var count := {}
 	for group in _table(data.get("groups")).values():
-		if not group is Dictionary or str(group.get("seat", "")) != str(_play.get("seat", "")) or group.get("waits", false) or not _surely_there(group, str(data.get("level", "normal"))) or str(group.get("owner", "")) in ["ai", "story", "frozen"]:
+		if not group is Dictionary or str(group.get("seat", "")) != seat or group.get("waits", false) or not _surely_there(group, str(data.get("level", "normal"))) or str(group.get("owner", "")) in ["ai", "story", "frozen"]:
 			continue
 		for unit in group.get("units", []) if group.get("units") is Array else []:
 			var kind := str(unit).get_slice(":", 0)

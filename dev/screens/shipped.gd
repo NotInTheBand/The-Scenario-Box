@@ -40,6 +40,16 @@ func _tries() -> void:
 		if only == "" or only in _list[i].scenario:
 			screens.choose(_list[i].pack, _list[i].scenario)
 			await _picture("%s-1-page" % _list[i].scenario)
+	for e in _list:
+		if e.scenario == "nine_loads" and (only == "" or only in e.scenario):
+			screens.choose(e.pack, e.scenario)
+			await _wait(0.1)
+			for b in screens.find_children("*", "Button", true, false):
+				if b.get_meta("id", "") == "pick.fourth":
+					b.pressed.emit()
+			said.clear()
+			screens._page._play()
+			_check("who plays alone picks for the other roles, too", said == [{m = "start", pack = e.pack, scenario = e.scenario, picks = {"fourth": "carrier"}}])
 	screens.close_page()
 	for e in _list:
 		if only == "" or only in e.scenario:

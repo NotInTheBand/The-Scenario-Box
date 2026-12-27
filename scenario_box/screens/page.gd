@@ -67,6 +67,7 @@ var blocked := ""
 
 ## What just happened, at the top of the page: {"text", "button", "does"}. `button` is a key and `does` what it is for, both may be missing.
 var notice := {}
+var _picks_made := {}        # [pack, scenario] -> {value: word}
 var level := "normal"        # the difficulty picked last
 
 var _root: Control
@@ -625,6 +626,8 @@ func _sheet(entry: Dictionary) -> Control:
 
 	if not (entry.get("lacks", []) as Array).is_empty() and not _is_small() and (look.big < 1.3 or notice.is_empty() and before_all == null):
 		under.add_child(tips.line("needs"))
+	if not stopped and not entry.has("checking") and not (entry.get("picks", []) as Array).is_empty():
+		under.add_child(_picks(entry))
 	var foot: HBoxContainer = look.row(20)
 	under.add_child(foot)
 	var needs: Array = entry.get("mods", [])
@@ -663,6 +666,38 @@ func _sheet(entry: Dictionary) -> Control:
 	if _needs_others(entry) and go.get_index() > 1:
 		foot.move_child(go, 1)              # the main button stands at the right
 	return sheet
+
+
+# Whoever plays a scenario for several alone leads everybody's men, so they also pick what the others would have picked.
+func _picks(entry: Dictionary) -> Control:
+	var row := HFlowContainer.new()
+	row.add_theme_constant_override("h_separation", 8)
+	row.add_theme_constant_override("v_separation", 8)
+	row.add_child(look.label(look.say("page.picks_alone"), 14, look.SOFT))
+	for pick in entry.picks.slice(0, 6):
+		var made: Button = look.chip("")
+		var words := func() -> void:
+			var now := _picked_of(entry, pick)
+			for one in pick.of:
+				if one.word == now:
+					made.text = ("%s: %s  ›" % [pick.name, one.name] if pick.name != "" else one.name + "  ›").to_upper()
+		words.call()
+		made.set_meta("id", "pick." + str(pick.value))
+		made.pressed.connect(func() -> void:
+			var all: Array = pick.of.map(func(one: Dictionary) -> String: return one.word)
+			_picks_made.get_or_add([entry.pack, entry.scenario], {})[pick.value] = all[(all.find(_picked_of(entry, pick)) + 1) % all.size()]
+			words.call())
+		row.add_child(made)
+	return row
+
+
+func _picked_of(entry: Dictionary, pick: Dictionary) -> String:
+	return str(_picks_made.get([entry.pack, entry.scenario], {}).get(pick.value, pick.start))
+
+
+## What was picked for playing this alone: {value: word}.
+func picks_for(pack: String, scenario: String) -> Dictionary:
+	return _picks_made.get([pack, scenario], {}).duplicate()
 
 
 # How difficult it will be, beside Play. What it means stands below.

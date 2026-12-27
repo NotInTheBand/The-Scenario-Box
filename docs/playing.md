@@ -36,6 +36,7 @@ Every way through the player's half of the Box, step by step, for people who cha
 ## 2. Start
 
 1. Beside Play stand **Easy, Normal and Hard**, with one line about what that means: the maker's own words about this mission (`says` in [`difficulty`](format.md#difficulty)), or else the Box's. What was picked last holds for every scenario until it is changed, also for the next mission and in a lobby. A scenario with only one level doesn't show them. The hardest level that was won stands under the player's progress.
+   In a scenario for several, whoever plays alone leads the men of every role that would fall to them, so they pick inside of those roles, too: **Alone, you pick** above Play (`picks` in `library.gd`). The briefing names everybody they lead (`led_with`).
 2. **Play** starts what was checked. If its files have changed since, it is checked again first and then starts by itself. Mistakes in its files are listed on the page and Play is off, because trying again wouldn't help.
 3. The game loads the map with its own picture. After that a line at the top says what is still being done: building, placing troops, or waiting for the others, which takes two minutes at most.
 4. If the scenario has a briefing, it comes now: what is known, the goals, what the player leads, and a map with the places it speaks of. The battle stands still behind it. **Begin** or Enter starts it, Esc leads back to the page. "Play again" skips it, because it has just been read.

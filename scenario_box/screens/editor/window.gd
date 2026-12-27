@@ -257,6 +257,7 @@ var _toast_left := 0.0
 const TWO_LINES := 40.0            # always kept free for the hint, or the foot would grow and shrink with it
 const SAYS_LESS := 1240.0              # less than this, and the top bar says less
 var _is_narrow := false
+var _spare := []                # at the top, what leaves first when a small window also has a button of others above it
 var _layers_in: ScrollContainer
 var _was_sharp := 0.0
 var _toast_here: StyleBoxFlat
@@ -404,8 +405,11 @@ func _make_top() -> Control:
 	row.add_child(parts.upright())
 	_helper = parts.button(_say("help.button"), _open_helper, "", _say("help.tip"))
 	row.add_child(_helper)
-	row.add_child(parts.button("?", func() -> void: handbook.open(), "", _say("book.tip")))
-	row.add_child(parts.upright())
+	var book: Button = parts.button("?", func() -> void: handbook.open(), "", _say("book.tip"))
+	row.add_child(book)
+	var after: Control = parts.upright()
+	row.add_child(after)
+	_spare = [_helper, book, after]
 	_walk = parts.button(_say("top.walk"), _walk_or_back, "", _say("top.walk_tip"))
 	row.add_child(_walk)
 	_dry_button = parts.toggle(_say("top.dry"), null, "", _say("top.dry_tip"))
@@ -447,6 +451,9 @@ func _make_room() -> void:
 	if wide != _room.custom_minimum_size.x:
 		_room.custom_minimum_size.x = wide
 		_room.visible = wide > 0.0
+	# F1 and Ctrl+K still lead to what is gone then.
+	for one in _spare:
+		one.visible = not (_is_narrow and _room.visible)
 
 
 func _make_left() -> Control:
@@ -5036,8 +5043,7 @@ func _fit_foot() -> void:
 	if alone != (_hint.get_parent() != row):
 		_hint.reparent(row.get_parent() if alone else row, false)
 		_hint.get_parent().move_child(_hint, 0)
-		_hint.max_lines_visible = 1 if alone else 2
-		_hint.custom_minimum_size.y = 20.0 if alone else TWO_LINES
+		_hint.custom_minimum_size.y = 36.0 if alone else TWO_LINES
 		_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 

@@ -555,15 +555,7 @@
           "if": { "all": [{ "value": "new_way", "equals": "north" }, { "not": { "value": "way", "equals": "north" } }] },
           "then": [
             { "set": "way", "to": "north" },
-            { "countdown": "guard_in", "for": "1:30" },
-            { "show": "guard_in", "text": "@fox.show.guard", "like": "time", "to": "everyone" },
-            { "use": "fox_signs" },
-            { "set": "heard_way", "to": "none" },
-            { "set": "heard_not", "to": "none" },
-            { "use": "hunters_signs" },
-            { "look": "fox_spot", "text": "@fox.seen.paying", "to": "west" },
-            { "event": "new_guard_is_there", "on": true },
-            { "talk": "paid_again", "meanwhile": true },
+            { "use": "the_new_guard_comes" },
             { "look": "north_exit", "to": "east" },
             { "talk": "new_guard" },
             { "return": true }
@@ -573,15 +565,7 @@
           "if": { "all": [{ "value": "new_way", "equals": "west" }, { "not": { "value": "way", "equals": "west" } }] },
           "then": [
             { "set": "way", "to": "west" },
-            { "countdown": "guard_in", "for": "1:30" },
-            { "show": "guard_in", "text": "@fox.show.guard", "like": "time", "to": "everyone" },
-            { "use": "fox_signs" },
-            { "set": "heard_way", "to": "none" },
-            { "set": "heard_not", "to": "none" },
-            { "use": "hunters_signs" },
-            { "look": "fox_spot", "text": "@fox.seen.paying", "to": "west" },
-            { "event": "new_guard_is_there", "on": true },
-            { "talk": "paid_again", "meanwhile": true },
+            { "use": "the_new_guard_comes" },
             { "look": "west_exit", "to": "east" },
             { "talk": "new_guard" },
             { "return": true }
@@ -591,15 +575,7 @@
           "if": { "all": [{ "value": "new_way", "equals": "east" }, { "not": { "value": "way", "equals": "east" } }] },
           "then": [
             { "set": "way", "to": "east" },
-            { "countdown": "guard_in", "for": "1:30" },
-            { "show": "guard_in", "text": "@fox.show.guard", "like": "time", "to": "everyone" },
-            { "use": "fox_signs" },
-            { "set": "heard_way", "to": "none" },
-            { "set": "heard_not", "to": "none" },
-            { "use": "hunters_signs" },
-            { "look": "fox_spot", "text": "@fox.seen.paying", "to": "west" },
-            { "event": "new_guard_is_there", "on": true },
-            { "talk": "paid_again", "meanwhile": true },
+            { "use": "the_new_guard_comes" },
             { "look": "east_exit", "to": "east" },
             { "talk": "new_guard" },
             { "return": true }
@@ -779,36 +755,7 @@
           ]
         },
         { "owner": "renard", "to": "story" },
-        {
-          "if": { "value": "way", "equals": "north" },
-          "then": [
-            { "order": "renard", "do": "hold", "place": "north_wait", "quiet": true },
-            { "owner": "first_double", "to": "ai", "place": "west_exit" },
-            { "owner": "second_double", "to": "ai", "place": "east_exit" },
-            { "owner": "fox_guns", "to": "ai", "place": "north_wait" },
-            { "owner": "fox_carrier", "to": "ai", "place": "west_exit" }
-          ]
-        },
-        {
-          "if": { "value": "way", "equals": "west" },
-          "then": [
-            { "order": "renard", "do": "hold", "place": "west_wait", "quiet": true },
-            { "owner": "first_double", "to": "ai", "place": "north_exit" },
-            { "owner": "second_double", "to": "ai", "place": "east_exit" },
-            { "owner": "fox_guns", "to": "ai", "place": "west_wait" },
-            { "owner": "fox_carrier", "to": "ai", "place": "north_exit" }
-          ]
-        },
-        {
-          "if": { "value": "way", "equals": "east" },
-          "then": [
-            { "order": "renard", "do": "hold", "place": "east_wait", "quiet": true },
-            { "owner": "first_double", "to": "ai", "place": "north_exit" },
-            { "owner": "second_double", "to": "ai", "place": "west_exit" },
-            { "owner": "fox_guns", "to": "ai", "place": "east_wait" },
-            { "owner": "fox_carrier", "to": "ai", "place": "north_exit" }
-          ]
-        },
+        { "use": "he_hides" },
         { "wait_until": { "after": "2:40" }, "give_up": "3:00" },
         { "set": "false_report", "to": true },
         { "wait_until": { "ran_out": "guard_in" }, "give_up": "5:30" },
@@ -823,61 +770,10 @@
               "then": [
                 {
                   "if": { "chance": 50 },
-                  "then": [
-                    { "set": "way", "to": "west" },
-                    { "countdown": "guard_in", "for": "1:30" },
-                    { "show": "guard_in", "text": "@fox.show.guard", "like": "time", "to": "everyone" },
-                    { "use": "fox_signs" },
-                    { "set": "heard_way", "to": "none" },
-                    { "set": "heard_not", "to": "none" },
-                    { "use": "hunters_signs" },
-                    { "look": "fox_spot", "text": "@fox.seen.paying", "to": "west" },
-                    { "event": "new_guard_is_there", "on": true },
-                    { "talk": "paid_again", "meanwhile": true }
-                  ],
-                  "else": [
-                    { "set": "way", "to": "east" },
-                    { "countdown": "guard_in", "for": "1:30" },
-                    { "show": "guard_in", "text": "@fox.show.guard", "like": "time", "to": "everyone" },
-                    { "use": "fox_signs" },
-                    { "set": "heard_way", "to": "none" },
-                    { "set": "heard_not", "to": "none" },
-                    { "use": "hunters_signs" },
-                    { "look": "fox_spot", "text": "@fox.seen.paying", "to": "west" },
-                    { "event": "new_guard_is_there", "on": true },
-                    { "talk": "paid_again", "meanwhile": true }
-                  ]
+                  "then": [{ "set": "way", "to": "west" }, { "use": "the_new_guard_comes" }],
+                  "else": [{ "set": "way", "to": "east" }, { "use": "the_new_guard_comes" }]
                 },
-                {
-                  "if": { "value": "way", "equals": "north" },
-                  "then": [
-                    { "order": "renard", "do": "hold", "place": "north_wait", "quiet": true },
-                    { "owner": "first_double", "to": "ai", "place": "west_exit" },
-                    { "owner": "second_double", "to": "ai", "place": "east_exit" },
-                    { "owner": "fox_guns", "to": "ai", "place": "north_wait" },
-                    { "owner": "fox_carrier", "to": "ai", "place": "west_exit" }
-                  ]
-                },
-                {
-                  "if": { "value": "way", "equals": "west" },
-                  "then": [
-                    { "order": "renard", "do": "hold", "place": "west_wait", "quiet": true },
-                    { "owner": "first_double", "to": "ai", "place": "north_exit" },
-                    { "owner": "second_double", "to": "ai", "place": "east_exit" },
-                    { "owner": "fox_guns", "to": "ai", "place": "west_wait" },
-                    { "owner": "fox_carrier", "to": "ai", "place": "north_exit" }
-                  ]
-                },
-                {
-                  "if": { "value": "way", "equals": "east" },
-                  "then": [
-                    { "order": "renard", "do": "hold", "place": "east_wait", "quiet": true },
-                    { "owner": "first_double", "to": "ai", "place": "north_exit" },
-                    { "owner": "second_double", "to": "ai", "place": "west_exit" },
-                    { "owner": "fox_guns", "to": "ai", "place": "east_wait" },
-                    { "owner": "fox_carrier", "to": "ai", "place": "north_exit" }
-                  ]
-                },
+                { "use": "he_hides" },
                 { "wait_until": { "arrived": "renard" }, "give_up": "3:00" },
                 { "wait_until": { "ran_out": "guard_in" }, "give_up": "5:30" }
               ]
@@ -893,61 +789,10 @@
               "then": [
                 {
                   "if": { "chance": 50 },
-                  "then": [
-                    { "set": "way", "to": "north" },
-                    { "countdown": "guard_in", "for": "1:30" },
-                    { "show": "guard_in", "text": "@fox.show.guard", "like": "time", "to": "everyone" },
-                    { "use": "fox_signs" },
-                    { "set": "heard_way", "to": "none" },
-                    { "set": "heard_not", "to": "none" },
-                    { "use": "hunters_signs" },
-                    { "look": "fox_spot", "text": "@fox.seen.paying", "to": "west" },
-                    { "event": "new_guard_is_there", "on": true },
-                    { "talk": "paid_again", "meanwhile": true }
-                  ],
-                  "else": [
-                    { "set": "way", "to": "east" },
-                    { "countdown": "guard_in", "for": "1:30" },
-                    { "show": "guard_in", "text": "@fox.show.guard", "like": "time", "to": "everyone" },
-                    { "use": "fox_signs" },
-                    { "set": "heard_way", "to": "none" },
-                    { "set": "heard_not", "to": "none" },
-                    { "use": "hunters_signs" },
-                    { "look": "fox_spot", "text": "@fox.seen.paying", "to": "west" },
-                    { "event": "new_guard_is_there", "on": true },
-                    { "talk": "paid_again", "meanwhile": true }
-                  ]
+                  "then": [{ "set": "way", "to": "north" }, { "use": "the_new_guard_comes" }],
+                  "else": [{ "set": "way", "to": "east" }, { "use": "the_new_guard_comes" }]
                 },
-                {
-                  "if": { "value": "way", "equals": "north" },
-                  "then": [
-                    { "order": "renard", "do": "hold", "place": "north_wait", "quiet": true },
-                    { "owner": "first_double", "to": "ai", "place": "west_exit" },
-                    { "owner": "second_double", "to": "ai", "place": "east_exit" },
-                    { "owner": "fox_guns", "to": "ai", "place": "north_wait" },
-                    { "owner": "fox_carrier", "to": "ai", "place": "west_exit" }
-                  ]
-                },
-                {
-                  "if": { "value": "way", "equals": "west" },
-                  "then": [
-                    { "order": "renard", "do": "hold", "place": "west_wait", "quiet": true },
-                    { "owner": "first_double", "to": "ai", "place": "north_exit" },
-                    { "owner": "second_double", "to": "ai", "place": "east_exit" },
-                    { "owner": "fox_guns", "to": "ai", "place": "west_wait" },
-                    { "owner": "fox_carrier", "to": "ai", "place": "north_exit" }
-                  ]
-                },
-                {
-                  "if": { "value": "way", "equals": "east" },
-                  "then": [
-                    { "order": "renard", "do": "hold", "place": "east_wait", "quiet": true },
-                    { "owner": "first_double", "to": "ai", "place": "north_exit" },
-                    { "owner": "second_double", "to": "ai", "place": "west_exit" },
-                    { "owner": "fox_guns", "to": "ai", "place": "east_wait" },
-                    { "owner": "fox_carrier", "to": "ai", "place": "north_exit" }
-                  ]
-                },
+                { "use": "he_hides" },
                 { "wait_until": { "arrived": "renard" }, "give_up": "3:00" },
                 { "wait_until": { "ran_out": "guard_in" }, "give_up": "5:30" }
               ]
@@ -963,61 +808,10 @@
               "then": [
                 {
                   "if": { "chance": 50 },
-                  "then": [
-                    { "set": "way", "to": "north" },
-                    { "countdown": "guard_in", "for": "1:30" },
-                    { "show": "guard_in", "text": "@fox.show.guard", "like": "time", "to": "everyone" },
-                    { "use": "fox_signs" },
-                    { "set": "heard_way", "to": "none" },
-                    { "set": "heard_not", "to": "none" },
-                    { "use": "hunters_signs" },
-                    { "look": "fox_spot", "text": "@fox.seen.paying", "to": "west" },
-                    { "event": "new_guard_is_there", "on": true },
-                    { "talk": "paid_again", "meanwhile": true }
-                  ],
-                  "else": [
-                    { "set": "way", "to": "west" },
-                    { "countdown": "guard_in", "for": "1:30" },
-                    { "show": "guard_in", "text": "@fox.show.guard", "like": "time", "to": "everyone" },
-                    { "use": "fox_signs" },
-                    { "set": "heard_way", "to": "none" },
-                    { "set": "heard_not", "to": "none" },
-                    { "use": "hunters_signs" },
-                    { "look": "fox_spot", "text": "@fox.seen.paying", "to": "west" },
-                    { "event": "new_guard_is_there", "on": true },
-                    { "talk": "paid_again", "meanwhile": true }
-                  ]
+                  "then": [{ "set": "way", "to": "north" }, { "use": "the_new_guard_comes" }],
+                  "else": [{ "set": "way", "to": "west" }, { "use": "the_new_guard_comes" }]
                 },
-                {
-                  "if": { "value": "way", "equals": "north" },
-                  "then": [
-                    { "order": "renard", "do": "hold", "place": "north_wait", "quiet": true },
-                    { "owner": "first_double", "to": "ai", "place": "west_exit" },
-                    { "owner": "second_double", "to": "ai", "place": "east_exit" },
-                    { "owner": "fox_guns", "to": "ai", "place": "north_wait" },
-                    { "owner": "fox_carrier", "to": "ai", "place": "west_exit" }
-                  ]
-                },
-                {
-                  "if": { "value": "way", "equals": "west" },
-                  "then": [
-                    { "order": "renard", "do": "hold", "place": "west_wait", "quiet": true },
-                    { "owner": "first_double", "to": "ai", "place": "north_exit" },
-                    { "owner": "second_double", "to": "ai", "place": "east_exit" },
-                    { "owner": "fox_guns", "to": "ai", "place": "west_wait" },
-                    { "owner": "fox_carrier", "to": "ai", "place": "north_exit" }
-                  ]
-                },
-                {
-                  "if": { "value": "way", "equals": "east" },
-                  "then": [
-                    { "order": "renard", "do": "hold", "place": "east_wait", "quiet": true },
-                    { "owner": "first_double", "to": "ai", "place": "north_exit" },
-                    { "owner": "second_double", "to": "ai", "place": "west_exit" },
-                    { "owner": "fox_guns", "to": "ai", "place": "east_wait" },
-                    { "owner": "fox_carrier", "to": "ai", "place": "north_exit" }
-                  ]
-                },
+                { "use": "he_hides" },
                 { "wait_until": { "arrived": "renard" }, "give_up": "3:00" },
                 { "wait_until": { "ran_out": "guard_in" }, "give_up": "5:30" }
               ]
@@ -1220,6 +1014,55 @@
             { "if": { "is": "=rider" }, "then": [{ "owner": "$rider", "to": "ai", "place": "$spot" }] }
           ]
         }
+      ]
+    },
+    "he_hides": {
+      "note": "The Colonel lies down near his road, and his doubles show themselves at the other two.",
+      "do": [
+        {
+          "if": { "value": "way", "equals": "north" },
+          "then": [
+            { "order": "renard", "do": "hold", "place": "north_wait", "quiet": true },
+            { "owner": "first_double", "to": "ai", "place": "west_exit" },
+            { "owner": "second_double", "to": "ai", "place": "east_exit" },
+            { "owner": "fox_guns", "to": "ai", "place": "north_wait" },
+            { "owner": "fox_carrier", "to": "ai", "place": "west_exit" }
+          ]
+        },
+        {
+          "if": { "value": "way", "equals": "west" },
+          "then": [
+            { "order": "renard", "do": "hold", "place": "west_wait", "quiet": true },
+            { "owner": "first_double", "to": "ai", "place": "north_exit" },
+            { "owner": "second_double", "to": "ai", "place": "east_exit" },
+            { "owner": "fox_guns", "to": "ai", "place": "west_wait" },
+            { "owner": "fox_carrier", "to": "ai", "place": "north_exit" }
+          ]
+        },
+        {
+          "if": { "value": "way", "equals": "east" },
+          "then": [
+            { "order": "renard", "do": "hold", "place": "east_wait", "quiet": true },
+            { "owner": "first_double", "to": "ai", "place": "north_exit" },
+            { "owner": "second_double", "to": "ai", "place": "west_exit" },
+            { "owner": "fox_guns", "to": "ai", "place": "east_wait" },
+            { "owner": "fox_carrier", "to": "ai", "place": "north_exit" }
+          ]
+        }
+      ]
+    },
+    "the_new_guard_comes": {
+      "note": "He has paid at another road. Nobody knows which, only that he did.",
+      "do": [
+        { "countdown": "guard_in", "for": "1:30" },
+        { "show": "guard_in", "text": "@fox.show.guard", "like": "time", "to": "everyone" },
+        { "use": "fox_signs" },
+        { "set": "heard_way", "to": "none" },
+        { "set": "heard_not", "to": "none" },
+        { "use": "hunters_signs" },
+        { "look": "fox_spot", "text": "@fox.seen.paying", "to": "west" },
+        { "event": "new_guard_is_there", "on": true },
+        { "talk": "paid_again", "meanwhile": true }
       ]
     }
   }

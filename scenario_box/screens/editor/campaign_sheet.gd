@@ -84,6 +84,7 @@ func _fill() -> void:
 	_add_left_over()
 	_remembered()
 	_carried()
+	parts.keep_width(_all, _all.custom_minimum_size.x - 30.0)
 
 
 # --- The missions --------------------------------------------------------------------------------
@@ -99,12 +100,17 @@ func _mission(m: String, number: int) -> void:
 	_all.add_child(card)
 	var all: VBoxContainer = look.column(6)
 	card.add_child(all)
-	var head: HBoxContainer = look.row(8)
+	# With large text the name has a line of its own, and so has each way out.
+	var head: Container = look.flow(8) if _is_small() else look.row(8)
 	all.add_child(head)
 	var title: Label = look.label("%d. %s" % [number, missions.title_of(m)], 16, look.INK, 620)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	head.add_child(title)
+	if _is_small():
+		all.add_child(title)
+		all.move_child(title, 0)
+	else:
+		head.add_child(title)
 	if m == str(missions.data.get("start", "")):
 		_tag(head, say("first"), look.SOFT)
 	elif not missions.is_reached(m):
@@ -163,6 +169,10 @@ func _begins(into: Control) -> void:
 	into.add_child(flow)
 
 
+func _is_small() -> bool:
+	return _all.custom_minimum_size.x < 520.0
+
+
 func _tag(into: Control, text: String, colour: Color) -> void:
 	var made: Label = look.label(text, 13, colour, 560)
 	made.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -183,10 +193,15 @@ func _way(into: Control, m: String, i: int, way: Dictionary) -> void:
 	text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	text.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	text.tooltip_text = words
-	row.add_child(text)
+	if _is_small():
+		into.add_child(text)
+		into.move_child(text, row.get_index())
+	else:
+		row.add_child(text)
 	if asked is Dictionary and (asked.get("at_least") is int or asked.get("at_least") is float):
 		row.add_child(parts.number(asked.at_least, -9999, 9999, 1, func(to: float) -> void: missions.set_way(m, i, way.merged({"if": asked.merged({"at_least": to}, true)}, true))))
 	var to: OptionButton = parts.chooser(_targets(m), str(way.get("to", "")), func(now: String) -> void: missions.set_way(m, i, way.merged({"to": now}, true)))
+	to.fit_to_longest_item = false
 	to.custom_minimum_size.x = 250
 	row.add_child(to)
 	var usual: bool = ended in ["won", "lost"] and not asked is Dictionary
@@ -322,7 +337,7 @@ func _remembered() -> void:
 	var known: Dictionary = missions.remembered()
 	for v in known:
 		var about: Dictionary = known[v] if known[v] is Dictionary else {}
-		var row: HBoxContainer = look.row(8)
+		var row: Container = look.flow(8) if _is_small() else look.row(8)
 		var name: Label = look.label(mission.title("values." + v), 14)
 		name.custom_minimum_size.x = 220
 		name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -330,7 +345,7 @@ func _remembered() -> void:
 		name.mouse_filter = Control.MOUSE_FILTER_PASS
 		name.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		row.add_child(name)
+		(_all if _is_small() else row).add_child(name)
 		_tag(row, sheet.say("value.start"), look.FAINT)
 		match str(about.get("type", "")):
 			"switch": row.add_child(parts.choice([[true, sheet.say("on")], [false, sheet.say("off")]], about.get("start", false), func(on: bool) -> void: missions.set_value(v, about.merged({"start": on}, true)), true))
@@ -377,4 +392,4 @@ func _carried() -> void:
 		flow.add_child(parts.check(missions.name_of_person(str(p)), p in some, func(on: bool) -> void: missions.carry(str(p), on)))
 	_all.add_child(flow)
 	if not some.is_empty():
-		_all.add_child(parts.choice([["gone", say("if_gone")], ["replaced", say("if_replaced")]], missions.data.carry.get("if_dead", "gone"), missions.set_if_dead, true))
+		_all.add_child(parts.choice([["gone", say("if_gone")], ["replaced", say("if_replaced")]], missions.data.carry.get("if_dead", "gone"), missions.set_if_dead, not _is_small()))

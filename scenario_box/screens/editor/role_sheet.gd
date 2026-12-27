@@ -71,6 +71,7 @@ func fill() -> void:
 		_role(sheet.id, mission.entry(sheet.id))
 	else:
 		_list()
+	parts.keep_width(_all, _all.custom_minimum_size.x - 60.0)
 	_scroll.set_deferred("scroll_vertical", before)
 
 
@@ -277,6 +278,9 @@ func _choice(id: String, one: Dictionary, most: int) -> void:
 		var under: HBoxContainer = look.row(8)
 		var label: Label = look.label(say("seat.comes"), 13, look.FAINT)
 		label.custom_minimum_size.x = 118
+		if _all.custom_minimum_size.x < 520.0:
+			label.custom_minimum_size.x = 60
+			label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		under.add_child(label)

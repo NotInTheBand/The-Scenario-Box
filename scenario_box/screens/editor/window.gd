@@ -4690,7 +4690,9 @@ func show_start() -> void:
 	halves.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	all.add_child(halves)
 	var left: VBoxContainer = look.column(0)
-	left.custom_minimum_size.x = 340 if _is_narrow else 430
+	var own: Array = files.own()
+	# Whoever has missions of their own wants to read their names, with large text too.
+	left.custom_minimum_size.x = 340 if _is_narrow and own.is_empty() else 430
 	halves.add_child(left)
 	var new_one: Button = look.button(_say("start.new"), true)
 	new_one.pressed.connect(make_new)
@@ -4699,7 +4701,6 @@ func show_start() -> void:
 	left.add_child(look.gap(12))
 	left.add_child(look.paragraph(_say("start.about"), 4, 14, look.SOFT))
 	left.add_child(look.gap(22))
-	var own: Array = files.own()
 	var lost: Array = files.kept_new().filter(func(one: Dictionary) -> bool: return one.file != _dropping)
 	left.add_child(look.group(_say("start.mine")))
 	left.add_child(look.gap(8))
@@ -4822,7 +4823,7 @@ func _start_card(one: Dictionary, copy_: bool) -> Button:
 	text.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	text.offset_left = LITTLE.x + 20.0
 	text.offset_right = -10
-	text.add_child(look.paragraph(called, 1, 16, look.INK, 560))
+	text.add_child(look.paragraph(called, 1 if copy_ else 2, 16, look.INK, 560))
 	if copy_:
 		text.add_child(look.paragraph(one.about, 2, 13, look.FAINT))
 	else:

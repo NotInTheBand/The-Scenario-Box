@@ -150,6 +150,7 @@ func _pages_fit() -> void:
 		await t._wait(0.15)
 		var out := _sticking_out(sheet, sheet)
 		ok("%s fits at 150%%: %s" % [layer, out], sheet.visible and out.is_empty())
+		ok("and its row on the left is in sight", w._layers_in.get_global_rect().grow(1).encloses(w._layer_rows[layer].get_global_rect()))
 	# Whatever is chosen, the panel at the right keeps its width. Otherwise the map would jump to the side.
 	var wider := []
 	for id in _one_of_each():

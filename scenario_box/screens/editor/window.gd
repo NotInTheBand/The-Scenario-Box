@@ -2946,6 +2946,18 @@ func _layer_changed() -> void:
 	view.refresh()
 	if mode == "walking":
 		_show_hint()
+	_show_row()
+
+
+# The row at work can lie further down, when Ctrl+K, a problem or a sentence has led there.
+func _show_row() -> void:
+	if not is_inside_tree():
+		return
+	for i in 2:
+		await get_tree().process_frame           # until the rows have their places
+	var row: Variant = _layer_rows.get(desk.layer)
+	if row is Control and is_instance_valid(row) and row.is_visible_in_tree():
+		_layers_in.ensure_control_visible(row)
 
 
 func _tool_changed() -> void:

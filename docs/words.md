@@ -1487,7 +1487,7 @@ fail("warn_hale")
 
 #### `drop`
 
-Takes a goal away that no longer matters, such as after a choice of the players. It leaves the list without a cross and counts neither as done nor as failed. Goals that only wait for it don't count either. Does nothing if it is done or has failed already.
+Takes away a goal that no longer matters. It counts neither as done nor as failed, nor do goals that only wait for it. Does nothing if it is done or has failed already.
 
 | | What goes in | Meaning |
 | --- | --- | --- |
@@ -1944,7 +1944,7 @@ An example: `{"easy": {"ours": {"health": 150}}, "hard": {"theirs": {"accuracy":
 
 - A value of your own can't be called `difficulty`, and no step can change it.
 - `"hard": {}` changes nobody. That is right if only groups and events differ, with `"with": { "difficulty": "hard" }` and `{ "value": "difficulty", "equals": "hard" }`.
-- `says` has one sentence for each level, for the player who picks one: what is different there. It changes nothing by itself, and a level without one gets ours.
+- `says` tells the player who picks a level what is different there. It changes nothing by itself.
 
 ## Short lists
 

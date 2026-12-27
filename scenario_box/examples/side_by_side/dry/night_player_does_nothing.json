@@ -2,8 +2,8 @@
   "scenario": "until_morning",
   "seed": 1,
   "minutes": 40,
-  "travel": "1:00",
+  "travel": "1:40",
   "note": "Nobody fights in a dry run, so this only shows that the night comes to an end by itself.",
   "then": [],
-  "expect": { "ending": "everybody" }
+  "expect": { "ran": ["they_stay"] }
 }

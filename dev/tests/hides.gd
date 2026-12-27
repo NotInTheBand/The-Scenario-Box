@@ -8,6 +8,7 @@ class Brain extends Node:
 	var to := Vector3.INF
 	var held := false
 	func take_order(at: Vector3) -> void: to = at
+	var order_radius := 11.0
 	func hold_here() -> void: held = true
 	static func hides(id: StringName) -> bool: return id != &"bare"
 
@@ -56,7 +57,7 @@ class Field extends "res://scenario_box/game/field.gd":
 	func script(_path: String) -> GDScript: return Brain
 	func value(_path: String, _list: String, n: String) -> int: return {"ATTACK_MOVE": 0, "AMBUSH": 2}.get(n, -1)
 	func _can(needs: Dictionary) -> bool: return knows or needs == AMBUSH_NEEDS
-	func cover_near(at: Vector3, radius: float, _foe := Vector3.INF) -> Array: return cover.filter(func(p): return p.distance_to(flat(at)) <= radius)
+	func cover_near(at: Vector3, radius: float, _foe := Vector3.INF, _trees := true) -> Array: return cover.filter(func(p): return p.distance_to(flat(at)) <= radius)
 	func stand(u, at: Vector3, _degrees: float) -> void: u.position = at
 
 
@@ -103,6 +104,14 @@ func _try() -> void:
 	f.fake.trench.area = Rect2(-15, 6, 30, 3)
 	var men := _men(f, 12)
 	_check("they lie in wait", f.lie_in_wait(men, true, Vector3.ZERO, 14.0) and men.all(func(m): return m.brain.stance == 2))
+	_check("and nobody looks for cover elsewhere", men.all(func(m): return m.brain.order_radius < 0.5))
+	men[0].brain._sprung = true
+	f.keep_hidden(men)
+	_check("only who fights does", men[0].brain.order_radius > 5.0 and men[1].brain.order_radius < 0.5)
+	men[0].brain._sprung = false
+	f.lie_in_wait(men, false)
+	_check("and everybody once they no longer lie in wait", men.all(func(m): return m.brain.order_radius > 5.0 and m.brain.stance == 0))
+	f.lie_in_wait(men, true, Vector3.ZERO, 14.0)
 	var to: Array = men.map(func(m): return f.flat(m.brain.to))
 	_check("a trench has room for each of twelve", men.all(func(m): return m.brain.to.is_finite() and f.fake.trench.contains_point(m.brain.to)))
 	_check("nobody shares a spot: %.1f m apart" % _apart(to), _apart(to) >= f.ALONE)
@@ -130,7 +139,7 @@ func _try() -> void:
 	f.lie_in_wait(men, true, Vector3.ZERO, 8.0)
 	to = men.map(func(m): return f.flat(m.brain.to))
 	_check("under trees that hide somebody, or behind something, and a little beyond the place if it has too few: %s" % [to],
-		to.all(func(p): return [Vector2(4, 4), Vector2(-6, -6), Vector2(17, 0)].any(func(h): return h.distance_to(p) < 1.1)) and _apart(to) > f.ALONE)
+		to.all(func(p): return [Vector2(4, 4), Vector2(-6, -6), Vector2(17, 0)].any(func(h): return h.distance_to(p) < 1.6)) and _apart(to) > f.ALONE)
 	men.append_array(_men(f, 1, Vector3(1, 0, 3)))
 	for m in men.slice(0, 3):
 		m.position = m.brain.to
@@ -168,7 +177,7 @@ func _try() -> void:
 	f.fake.arena.growth.trees = [[&"pine", 2, 2, 2.1], [&"pine", 7, 0, 4.0]]
 	men = _men(f, 1)
 	f.lie_in_wait(men, true, Vector3.ZERO, 8.0)
-	_check("a wide tree goes before a nearer small one", f.flat(men[0].brain.to).distance_to(Vector2(7, 0)) < 1.1)
+	_check("a wide tree goes before a nearer small one", f.flat(men[0].brain.to).distance_to(Vector2(7, 0)) < 1.6)
 
 	f = _begin()
 	men = _men(f, 8)

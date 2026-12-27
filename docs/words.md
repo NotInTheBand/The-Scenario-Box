@@ -729,12 +729,12 @@ music("attack", 4)
 
 #### `sound`
 
-Plays an entry of `sounds`, beside whatever else is heard. The next step doesn't wait. If it is already playing without end at this place, it only changes its loudness.
+Plays an entry of `sounds`. The next step doesn't wait. If it already plays there without end, only its loudness changes.
 
 | | What goes in | Meaning |
 | --- | --- | --- |
 | `sound` | sound | The sound. |
-| `at`? | place | Where it comes from, in place of its own `at`. The same sound can play at several places. |
+| `at`? | place | In place of its own `at`. It can play at several places. |
 | `loudness`? | number (1 to 100) | In percent, in place of its own. |
 | `delay`? | time (usually `"0:00"`) | How long until it begins. |
 | `fade`? | time (usually `"0:00"`) | How long it takes to reach its loudness. |
@@ -747,12 +747,12 @@ Plays an entry of `sounds`, beside whatever else is heard. The next step doesn't
 sound("siren", "town", { delay = 3 })
 ```
 
-- **Not:** The file in `sound`. **But:** The name of an entry in `sounds`. The file stands there.
+- **Not:** The file in `sound`. **But:** The name of an entry in `sounds`.
 - **Not:** A thunderstorm made of ten steps `sound` and `wait`. **But:** One entry with `files`, `shuffle`, `repeat` and `pause`.
 
 #### `stop_sound`
 
-Ends a sound wherever it plays, or all of them. One that hasn't begun yet doesn't come any more.
+Ends a sound everywhere, or all of them.
 
 | | What goes in | Meaning |
 | --- | --- | --- |
@@ -1679,6 +1679,8 @@ What goes into a field.
 | skill | One of the skills. |
 | temper | One of the tempers. |
 | sign | One of the signs. |
+| noise | One of the noises. |
+| talking | One of the ways to talk. |
 | people | A list of short names of people: `["riker", "voss"]`. |
 
 ## Sums
@@ -1726,6 +1728,9 @@ In `people`, of the pack or of one scenario. Someone who is only heard needs not
 | `class` | text | A unit type of your own or a word from the list of units: the first man of that type. Left out: one of the men in the group's `units`. |
 | `if_dead` | person | Who says their lines when they are dead: another person or `nobody`. `protected` is the old way of writing `"protected": "full"`. |
 | `voice` | text | Not used yet. The recording of a line stands in the line itself. |
+| `talking` | talking | How their lines are heard: noises like in an old game, recordings, or neither. Left out: as `talking` of the scenario says. One line can say something else. |
+| `noise` | noise | What their noises sound like. Left out: made from their short name, so that people differ. |
+| `noise_pitch` | number (50 to 200) | How high their noises are, in percent of the usual. Left out: made from their short name. |
 | `picture` | text | Their face in talks and in the briefing, such as `"media/riker.png"`: upright, 512 pixels high is enough. Goes before `face`. |
 | `face` | number (0 to 9999) | Which drawn face they have in talks. Left out: made from their short name. Not built yet. |
 | `skill` | skill | How well they shoot, see and keep their head. Goes before the skill of their `class`. Left out: like the others of their group. |
@@ -1807,20 +1812,20 @@ In `music`. The step `music` plays an entry, or `for` lets it begin by itself. O
 
 ## Sounds
 
-In `sounds`: what the world around sounds like, such as rain, a siren or distant guns. The step `sound` plays an entry, or `for` lets it begin by itself. Many can play at once. Nobody has to hear them to understand the story.
+In `sounds`: rain, a siren, distant guns. The step `sound` plays an entry, or `for` lets it begin by itself. The story has to be clear without them.
 
 | Field | What goes in | Meaning |
 | --- | --- | --- |
 | `file` | text | The sound file, such as `"media/rain.ogg"`. |
 | `files` | [text, ...] | Instead of `file`: up to 12, played one after the other. |
 | `shuffle` | yes no, usually `false` | With `files`: in a random order, never the same twice in a row. |
-| `one` | yes no, usually `false` | With `files`: only one of them each time, picked at random, so that the same shot or bark doesn't always sound the same. |
+| `one` | yes no, usually `false` | With `files`: only one of them each time, at random, such as for shots. |
 | `repeat` | yes no, usually `false` | `true`: from the front again, until a step stops it. A number: so many times. |
 | `pause` | time | Silence before the next one. |
 | `pause_up_to` | time | The longest silence. Then each is a random time between the two. |
-| `loudness` | number (1 to 100), usually `100` | In percent. The player's own volume comes on top. |
+| `loudness` | number (1 to 100), usually `100` | In percent. |
 | `at` | place | Where it comes from. It is loudest inside of the place. Left out: heard everywhere. |
-| `reach` | number (10 to 2000), usually `200` | With a place: how many metres away from its edge one can still hear it. |
+| `reach` | number (10 to 2000), usually `200` | With a place: how many metres from its edge it is heard. |
 | `for` | ending | Begins by itself: `briefing`, `battle` (when the battle begins) or an ending. Several stand in a list. In a briefing and at the end it is heard without a place. |
 
 ```json
@@ -2017,6 +2022,8 @@ An example: `{"easy": {"ours": {"health": 150}}, "hard": {"theirs": {"accuracy":
 - **Skill:** `green`: As new men are `trained`: Knows the basics `seasoned`: Has been in several fights `veteran`: Has seen nearly everything `elite`: The highest
 - **Temper:** `steady`: Keeps calm under fire. `cautious`: Stays back and in cover. `bold`: Goes forward early. `jumpy`: Shoots early and ducks for long. `patient`: Waits for a good shot.
 - **Sign:** `own_side`: Only their own side sees it. `when_noticed`: Their own side always sees it, the enemy while they have them in sight. `always`: Everybody sees it. `never`: Nobody does.
+- **How people talk, `talking`:** `voices`: The recording of a line is played. A line without one is only text. `noises`: Each line has noises, in time with its text. Recordings aren't used. `mixed`: The recording where there is one, and noises for every other line. `text`: Nothing is heard.
+- **Noise:** `mumble`: Somebody talks in an ordinary voice, without words. `gruff`: The same, deep and rough. `squeak`: The same, small and quick. `whisper`: The same, only breath. `soft`: Round, soft tones. `blip`: Short, hard tones, as from an old console. `robot`: A machine that talks, all on one note. `teletype`: Keys that strike paper.
 - **Owner of a group:** `story`: Does what the events order, and defends itself. `ai`: The game's AI leads it. `player`: The player whose seat it has. `frozen`: Doesn't move or react.
 - **Who leads a side, `led_by`:** `players`: People, by seat. `story`: The events. `ai`: The game's AI leads every group without another owner.
 - **What a scenario `needs`:** `bases`: Bases and buying. `fog`: Fog of war.

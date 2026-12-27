@@ -702,7 +702,19 @@ func add_media(path: String, replace := false) -> String:
 	var bytes := _media_from(path)
 	if bytes.is_empty():
 		return ""
-	var usual := media_name(path)
+	return _put_media(media_name(path), bytes, replace)
+
+
+## Writes a clip into the pack that was made or cut from one of the maker's files. `called` is its name with the ending.
+func add_clip(called: String, bytes: PackedByteArray) -> String:
+	why = "write" if not is_mine() else ("media.unreadable" if bytes.is_empty() else media_reader.why_no_sound(bytes, called.get_extension()))
+	if why == "" and bytes.size() > reader_script().MOST_SOUND:
+		why = "media.too_large"
+	return _put_media(media_name(called), bytes, false) if why == "" else ""
+
+
+# A file with this name and something else in it stays, unless `replace` is set.
+func _put_media(usual: String, bytes: PackedByteArray, replace: bool) -> String:
 	var to := usual
 	var i := 2
 	while not replace and FileAccess.file_exists(folder.path_join(to)) and FileAccess.get_file_as_bytes(folder.path_join(to)) != bytes:

@@ -1207,9 +1207,10 @@ func _person(e: Dictionary) -> void:
 	var about: Variant = mission.words.get("parts", {}).get("people", {}).get("fields", {})
 	for key in about if about is Dictionary else {}:
 		var field: Dictionary = about[key]
-		if key in ["name", "side", "soldier", "class", "voice", "picture"] or field.get("soon", false):
+		if key in ["name", "side", "soldier", "class", "voice", "talking", "noise", "noise_pitch", "picture"] or field.get("soon", false):
 			continue
 		_field(key, str(field.get("kind", "text")), e.get(key), true, func(now: Variant) -> void: _change({key: now}), {"usual": {key: field.usual}} if field.has("usual") else {})
+	window._mission_sheet.talking.for_person(self, person)
 	_face(e, say("person.picture"))
 	_note(e)
 	_happens()

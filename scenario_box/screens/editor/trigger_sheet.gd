@@ -34,8 +34,14 @@ var _number: Label
 var _views := {}
 var media: Control:                # sounds and faces, also for a talk and a person
 	get: return page("music")
-var around: RefCounted:               # what the world sounds like, a tab of the same sheet
+var around: RefCounted:            # what the world sounds like, a tab of the same sheet
 	get: return media.tab("around")
+var talking: RefCounted:           # recordings or noises, for a mission, a person and a line
+	get:
+		if talking == null:
+			talking = window.late.call("talking").new()
+			talking.sheet = self
+		return talking
 var _sheets: Control
 var _pages := {}                   # rows of which one entry fills the sheet: roles and unit types
 var _ready_to_fill := false

@@ -82,7 +82,7 @@ def short_list(words):
     rest = "\n".join(words_page.rest(words))
     rest = rest[:rest.index("## Limits")]
     rest = rest.replace("\n".join(words_page.map_part(words)), "")       # they are on the page about maps
-    rest = "\n".join(l for l in rest.split("\n") if not l.startswith(("- **Protection", "- **Skill", "- **Temper", "- **Sign:")))       # they stand with the people
+    rest = "\n".join(l for l in rest.split("\n") if not l.startswith(("- **Protection", "- **Skill", "- **Temper", "- **Sign:", "- **How people talk", "- **Noise:")))       # they stand with the people
     rest = rest.replace("\n## ", "\n### ").replace("## Goals", "### Goals", 1)
     if "unit_types" in words:
         rest = re.sub(r"### Unit types\n.*?(?=\n### )", lambda m: unit_types(words), rest, flags=re.S)
@@ -114,7 +114,7 @@ def used_kinds(words):
     for part in ("conditions", "steps"):
         for w in words[part].values():
             used |= {w["takes"], *w.get("with", {}).values(), *w.get("may", {}).values()}
-    return (used | {"list"}) - {"event", "goal", "talk", "stage", "own_step", "side", "post", "order", "owner", "size", "ink", "protection", "skill", "temper", "sign", "conditions", "condition", "steps"}
+    return (used | {"list"}) - {"event", "goal", "talk", "stage", "own_step", "side", "post", "order", "owner", "size", "ink", "protection", "skill", "temper", "sign", "noise", "talking", "conditions", "condition", "steps"}
 
 
 def fields(words, part):

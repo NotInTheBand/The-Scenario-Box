@@ -156,7 +156,7 @@ def rest(words):
     out += [f"| `{n}` | {x['says']} | {code(d['usual'][n]) if n in d['usual'] else 'Nothing, ever'} |" for n, x in d["levels"].items()]
     out += ["", "An example: `" + json.dumps(d["example"]) + "`", "", *(f"- {m}" for m in d["mistakes"]), ""]
     out += ["## Short lists", ""]
-    for title, part in (("Protection of a person", "protections"), ("Skill", "skills"), ("Temper", "tempers"), ("Sign", "signs"), ("Owner of a group", "owners"), ("Who leads a side, `led_by`", "led_by"), ("What a scenario `needs`", "needs")):
+    for title, part in (("Protection of a person", "protections"), ("Skill", "skills"), ("Temper", "tempers"), ("Sign", "signs"), ("How people talk, `talking`", "talkings"), ("Noise", "noises"), ("Owner of a group", "owners"), ("Who leads a side, `led_by`", "led_by"), ("What a scenario `needs`", "needs")):
         out.append(f"- **{title}:** " + " ".join(f"`{n}`: {s}" for n, s in words[part].items()))
     out += [f"- **Sizes:** {', '.join(words['sizes'])}. **Inks:** {', '.join(words['inks'])}.", "", "## Limits", "",
             "A scenario from a stranger mustn't freeze the game, so there are upper limits.", "", "| What | At most |", "| --- | --- |"]

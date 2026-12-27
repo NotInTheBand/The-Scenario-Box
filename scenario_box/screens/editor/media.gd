@@ -259,12 +259,20 @@ func add_files(some: Array, done := Callable()) -> void:
 	if not some.is_empty():
 		_last_folder = str(some[0]).get_base_dir()
 	files.look_again()
+	if not done.is_valid() and "voices" in _who_gets() and tab("voices").takes(some):
+		return
 	var there := some.filter(func(path: String) -> bool: return files.is_other_media(path))
 	if there.is_empty():
 		_add(some, false, done)
 		return
 	window.ask_people(say("media.there"), say("media.there_text", {"names": ", ".join(there.slice(0, 5).map(func(path: String) -> String: return files.media_name(path).get_file())) + (" …" if there.size() > 5 else "")}),
 		[[say("media.replace"), _add.bind(some, true, done)], [say("media.keep_both"), _add.bind(some, false, done)], [say("pick.cancel"), Callable()]])
+
+
+# The tabs that hear of new files. What is dropped onto the open one with music or sounds is meant for that, not for a line.
+func _who_gets() -> Array:
+	var all := TABS.keys().filter(func(which: String) -> bool: return tab(which).has_method("came"))
+	return [open_tab] if is_visible_in_tree() and open_tab in ["music", "around"] and open_tab in all else all
 
 
 func _add(some: Array, replace: bool, done: Callable) -> void:
@@ -283,9 +291,8 @@ func _add(some: Array, replace: bool, done: Callable) -> void:
 		if not came.is_empty():
 			done.call(came[0])
 	else:
-		for which in TABS:
-			if tab(which).has_method("came"):
-				found += tab(which).came(came)
+		for which in _who_gets():
+			found += tab(which).came(came)
 	window._wait_check = 0.0
 	if visible:
 		fill()
@@ -297,14 +304,17 @@ func _add(some: Array, replace: bool, done: Callable) -> void:
 
 # --- Choosing one --------------------------------------------------------------------------------
 
-## The list of files of one kind, "sound" or "png". `done` gets the name in the pack, or null for none.
-func choose(near: Rect2, kind: String, now: Variant, done: Callable, can_go := true) -> void:
+## The list of files of one kind, "sound" or "png". `done` gets the name in the pack, or null for none. `others` are
+## rows that aren't files, each with what `other` gets when it is chosen.
+func choose(near: Rect2, kind: String, now: Variant, done: Callable, can_go := true, others := [], other := Callable()) -> void:
 	files.look_again()
 	var all := [["+", say("media.from_pc"), "", ""]]
 	if now is String and now != "" and kind == "sound":
 		all.append([">", say("media.play"), "", ""])
 	if now is String and can_go:
 		all.append(["-", say("media.without"), "", ""])
+	for one in others:
+		all.append(["=" + one[0], one[1], one[2], ""])
 	for f in files.media():
 		if f.sound == (kind == "sound"):
 			all.append([f.file, look.plain(f.file.get_file(), 48), look.clock(ceilf(f.seconds)) if f.sound else "", ""])
@@ -313,5 +323,7 @@ func choose(near: Rect2, kind: String, now: Variant, done: Callable, can_go := t
 			ask_for_files.call_deferred(done, kind)
 		elif one == ">":
 			play(now)
+		elif one.begins_with("="):
+			other.call(one.substr(1))
 		else:
 			done.call(null if one == "-" else one))

@@ -221,7 +221,7 @@ They can also be read and written as a script, see [script.md](script.md).
 - `{ "break": true }` leaves the nearest repetition, `{ "return": true }` the event or own step. Nothing may stand after them. `{ "aside": [ ... ] }` holds steps that never run.
 - What `as` and `let` name can be used as `$i`, `$g` or `$left` in the steps after it, **inside the same list and the lists in it**. It can't be changed. What changes, or what other events have to see, is a value.
 - An `order` with `"and_wait": true` can give a result, too: with `"as": "done"`, `$done` is true if it was carried out.
-- An entry with nothing but `note` is a comment. `note` can stand anywhere, and events and own steps may have a `name` and a `folder`, talks a `name`, for the maker's lists. None of these change what happens. `desk` holds where the maker put things in the editor's window.
+- An entry with nothing but `note` is a comment. `note` can stand anywhere, and events and own steps may have a `name` and a `folder`, talks a `name`, for the maker's lists. None of these change what happens. `desk` holds where the maker put things in the editor's window, and what each clip said when it was recorded ([voices.md](voices.md)).
 
 ## Sums
 
@@ -385,6 +385,16 @@ Everything to hear and see lies in `media/`. None of it was tried in the real ga
 ```
 
 - **Recordings:** `"voice": "media/taken_2.ogg"` in a line of a talk or of the briefing. A recording lasts at most 3 minutes. With `"by": "radio"` it sounds like a radio, so record it plainly. If somebody else says the line because its speaker is dead, only the text is there.
+- **Noises, as in an old game:** `"talking"` says how lines are heard, at the top level of the scenario, for a person, or in a line of a talk or the briefing. The line counts first, then whoever speaks, then the scenario.
+
+  | `talking` | What is heard |
+  | --- | --- |
+  | `voices` | The recording of the line. Without one it is only read. This counts when nothing is said. |
+  | `noises` | A short noise for each syllable, while the text types itself. A recording isn't played. |
+  | `mixed` | The recording where there is one, noises everywhere else |
+  | `text` | Nothing |
+
+  A person can have `"noise"` (`mumble`, `gruff`, `squeak`, `whisper`, `soft`, `blip`, `robot` or `teletype`) and `"noise_pitch"` (50 to 200, in percent). Left out, both are worked out from the person's short name, so that people differ and each always sounds the same. The Box makes the noises itself, so a pack needs no file for them. They don't change how long a line stays. If somebody else says the line because its speaker is dead, the noises are theirs.
 - **In the briefing** the recordings play one after the other. The player can stop them or begin before the end.
 - **An ending** can have a `voice`, too, which reads its `text` aloud. It stays silent when the `end` step gave another `why`.
 - **Music:** `for` lets it begin by itself, for the `briefing`, the `battle` or an ending. The step `{ "music": "attack", "fade": "0:04" }` changes it, and `{ "music": "none" }` ends it. It begins again when it is over, unless it has `once`, and gets softer while somebody speaks. What plays in the battle ends with it.

@@ -1,8 +1,8 @@
 extends CanvasLayer
 ## The briefing: what is known before the battle begins. The battlefield stands ready behind it and waits.
 ##
-## `briefing`: scenario (its title), facts (one line, may be ""), plan (see plan.gd), lines: [{name, text, colour, spot, picture, soldier, by, voice}]
-##   (`picture` a Texture2D or null, `voice` a sound or null),
+## `briefing`: scenario (its title), facts (one line, may be ""), plan (see plan.gd), lines: [{name, text, colour, spot, picture, soldier, by, voice, noises}]
+##   (`picture` a Texture2D or null, `voice` a sound or null, `noises` a Callable that gives one, or null),
 ##   goals: [{text, optional}], troops: how the groups of this player are called, one text
 ## `reading`: it is only read, in a lobby. Then nothing begins from here.
 
@@ -94,7 +94,7 @@ func _ready() -> void:
 	var bar := _scroll.get_v_scroll_bar()
 	bar.changed.connect(func() -> void:
 		keys.text = (look.say("briefing.keys_more") + "     " if bar.max_value > bar.page + 1.0 else "") + usual)
-	if lines.any(func(line: Dictionary) -> bool: return line.get("voice") != null):
+	if lines.any(_is_heard):
 		_listen = look.button("")
 		_listen.pressed.connect(func() -> void:
 			if _heard < 0:
@@ -125,10 +125,15 @@ func _listen_from(first: int) -> void:
 	var lines: Array = briefing.get("lines", [])
 	_heard = -1
 	for i in range(first, lines.size()):
-		if sound.say_line(lines[i].get("voice"), lines[i].get("by", "near"), 0.0, false):
+		var by: String = lines[i].get("by", "near")
+		if sound.say_line(lines[i].get("voice"), by, 0.0, false) or lines[i].get("noises") is Callable and sound.say_noises(lines[i].noises.call(), by, false):
 			_heard = i
 			break
 	_show_heard()
+
+
+func _is_heard(line: Dictionary) -> bool:
+	return line.get("voice") != null or line.get("noises") is Callable
 
 
 func _stop() -> void:
@@ -172,7 +177,7 @@ func _line(line: Dictionary, numbered: bool, goes_on: bool) -> Control:
 		face.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		row.add_child(face)
 	# A bar beside the line that is heard, for those who can't tell its colour. The others have the room for it.
-	if briefing.lines.any(func(l: Dictionary) -> bool: return l.get("voice") != null):
+	if briefing.lines.any(_is_heard):
 		var bar := ColorRect.new()
 		bar.color = Color(look.ACCENT, 0.0)
 		bar.custom_minimum_size.x = 3

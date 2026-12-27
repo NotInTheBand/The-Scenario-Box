@@ -15,7 +15,7 @@ const MOST_MADE := 40                # goals, people and the like that a host ma
 const STAYS := {"goal": "goal", "sign": "who", "counter": "counter", "call": "call"}
 const KINDS := {
 	"stage": {"stage": "text"}, "card": {"text": "text", "sub": "text", "seconds": "number"},
-	"line": {"talk": "text", "line": "number", "who": "text", "name": "text", "side": "text", "say": "text", "by": "text", "kind": "text", "seconds": "number", "look": "text", "voice": "text"},
+	"line": {"talk": "text", "line": "number", "who": "text", "name": "text", "side": "text", "say": "text", "by": "text", "kind": "text", "seconds": "number", "look": "text", "voice": "text", "noises": "yes"},
 	"line_end": {"talk": "text", "line": "number", "cut": "yes"},
 	"ask": {"ask": "number", "talk": "text", "text": "text", "choices": "texts", "default": "number", "until": "number", "seats": "texts"},
 	"answered": {"ask": "number", "choice": "number", "by": "text"},

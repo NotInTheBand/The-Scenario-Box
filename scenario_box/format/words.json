@@ -43,6 +43,8 @@
     "skill": "One of the skills.",
     "temper": "One of the tempers.",
     "sign": "One of the signs.",
+    "noise": "One of the noises.",
+    "talking": "One of the ways to talk.",
     "people": "A list of short names of people: `[\"riker\", \"voss\"]`."
   },
   "conditions": {
@@ -566,10 +568,10 @@
     "sound": {
       "takes": "sound",
       "may": {"at": "place", "loudness": "number", "delay": "time", "fade": "time", "to": "hearer"},
-      "says": "Plays an entry of `sounds`, beside whatever else is heard. The next step doesn't wait. If it is already playing without end at this place, it only changes its loudness.",
+      "says": "Plays an entry of `sounds`. The next step doesn't wait. If it already plays there without end, only its loudness changes.",
       "fields": {
         "sound": "The sound.",
-        "at": "Where it comes from, in place of its own `at`. The same sound can play at several places.",
+        "at": "In place of its own `at`. It can play at several places.",
         "loudness": "In percent, in place of its own.",
         "delay": "How long until it begins.",
         "fade": "How long it takes to reach its loudness.",
@@ -579,7 +581,7 @@
       "least": {"loudness": 1},
       "most": {"loudness": 100},
       "example": {"sound": "siren", "at": "town", "delay": "0:03"},
-      "mistakes": [{"wrong": "The file in `sound`", "right": "The name of an entry in `sounds`. The file stands there"}, {"wrong": "A thunderstorm made of ten steps `sound` and `wait`", "right": "One entry with `files`, `shuffle`, `repeat` and `pause`"}],
+      "mistakes": [{"wrong": "The file in `sound`", "right": "The name of an entry in `sounds`"}, {"wrong": "A thunderstorm made of ten steps `sound` and `wait`", "right": "One entry with `files`, `shuffle`, `repeat` and `pause`"}],
       "sentence": "play the sound {sound}[ at {at}][ at {loudness} % loudness][, after {delay}][, fading in over {fade}][, for {to}]",
       "under": "On the way",
       "menu": "Play a sound"
@@ -587,7 +589,7 @@
     "stop_sound": {
       "takes": "sound_or_all",
       "may": {"at": "place", "fade": "time", "to": "hearer"},
-      "says": "Ends a sound wherever it plays, or all of them. One that hasn't begun yet doesn't come any more.",
+      "says": "Ends a sound everywhere, or all of them.",
       "fields": {"stop_sound": "The sound, or `all`.", "at": "Only the one at this place.", "fade": "How long it takes to fall silent.", "to": "For whom. Left out: for everybody."},
       "usual": {"fade": "0:02"},
       "example": {"stop_sound": "siren", "fade": "0:04"},
@@ -1340,6 +1342,9 @@
           "says": "Who says their lines when they are dead: another person or `nobody`. `protected` is the old way of writing `\"protected\": \"full\"`."
         },
         "voice": {"kind": "text", "says": "Not used yet. The recording of a line stands in the line itself."},
+        "talking": {"kind": "talking", "says": "How their lines are heard: noises like in an old game, recordings, or neither. Left out: as `talking` of the scenario says. One line can say something else."},
+        "noise": {"kind": "noise", "says": "What their noises sound like. Left out: made from their short name, so that people differ."},
+        "noise_pitch": {"kind": "number", "says": "How high their noises are, in percent of the usual. Left out: made from their short name.", "least": 50, "most": 200},
         "picture": {"kind": "text", "says": "Their face in talks and in the briefing, such as `\"media/riker.png\"`: upright, 512 pixels high is enough. Goes before `face`."},
         "face": {"kind": "number", "says": "Which drawn face they have in talks. Left out: made from their short name.", "least": 0, "most": 9999, "soon": true},
         "skill": {"kind": "skill", "says": "How well they shoot, see and keep their head. Goes before the skill of their `class`. Left out: like the others of their group."},
@@ -1413,18 +1418,18 @@
       }
     },
     "sounds": {
-      "about": "In `sounds`: what the world around sounds like, such as rain, a siren or distant guns. The step `sound` plays an entry, or `for` lets it begin by itself. Many can play at once. Nobody has to hear them to understand the story.",
+      "about": "In `sounds`: rain, a siren, distant guns. The step `sound` plays an entry, or `for` lets it begin by itself. The story has to be clear without them.",
       "fields": {
         "file": {"kind": "text", "says": "The sound file, such as `\"media/rain.ogg\"`."},
         "files": {"kind": "[text, ...]", "says": "Instead of `file`: up to 12, played one after the other."},
         "shuffle": {"kind": "yes_no", "says": "With `files`: in a random order, never the same twice in a row.", "usual": false},
-        "one": {"kind": "yes_no", "says": "With `files`: only one of them each time, picked at random, so that the same shot or bark doesn't always sound the same.", "usual": false},
+        "one": {"kind": "yes_no", "says": "With `files`: only one of them each time, at random, such as for shots.", "usual": false},
         "repeat": {"kind": "yes_no", "says": "`true`: from the front again, until a step stops it. A number: so many times.", "usual": false},
         "pause": {"kind": "time", "says": "Silence before the next one."},
         "pause_up_to": {"kind": "time", "says": "The longest silence. Then each is a random time between the two."},
-        "loudness": {"kind": "number", "says": "In percent. The player's own volume comes on top.", "least": 1, "most": 100, "usual": 100},
+        "loudness": {"kind": "number", "says": "In percent.", "least": 1, "most": 100, "usual": 100},
         "at": {"kind": "place", "says": "Where it comes from. It is loudest inside of the place. Left out: heard everywhere."},
-        "reach": {"kind": "number", "says": "With a place: how many metres away from its edge one can still hear it.", "least": 10, "most": 2000, "usual": 200},
+        "reach": {"kind": "number", "says": "With a place: how many metres from its edge it is heard.", "least": 10, "most": 2000, "usual": 200},
         "for": {"kind": "ending", "says": "Begins by itself: `briefing`, `battle` (when the battle begins) or an ending. Several stand in a list. In a briefing and at the end it is heard without a place."}
       },
       "example": {
@@ -1508,6 +1513,22 @@
     "bold": "Goes forward early.",
     "jumpy": "Shoots early and ducks for long.",
     "patient": "Waits for a good shot."
+  },
+  "talkings": {
+    "voices": "The recording of a line is played. A line without one is only text.",
+    "noises": "Each line has noises, in time with its text. Recordings aren't used.",
+    "mixed": "The recording where there is one, and noises for every other line.",
+    "text": "Nothing is heard."
+  },
+  "noises": {
+    "mumble": "Somebody talks in an ordinary voice, without words.",
+    "gruff": "The same, deep and rough.",
+    "squeak": "The same, small and quick.",
+    "whisper": "The same, only breath.",
+    "soft": "Round, soft tones.",
+    "blip": "Short, hard tones, as from an old console.",
+    "robot": "A machine that talks, all on one note.",
+    "teletype": "Keys that strike paper."
   },
   "signs": {
     "own_side": "Only their own side sees it.",

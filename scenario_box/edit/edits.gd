@@ -238,6 +238,11 @@ func _rename_on_desk(id: String, to: String) -> void:
 		var spots = nodes[id]
 		_put_at(["desk", "nodes", id], null)
 		_put_at(["desk", "nodes", to], spots)
+	# And which voice a person had in a voice program.
+	var voice = _get_at(["desk", "voices", "names", id.get_slice(".", 1)]) if id.begins_with("people.") else null
+	if voice != null:
+		_put_at(["desk", "voices", "names", id.get_slice(".", 1)], null)
+		_put_at(["desk", "voices", "names", to.get_slice(".", 1)], voice)
 
 
 # --- Inside one entry. A spot is "do.1.then.0.place", with numbers for the lines of a list, from 0.

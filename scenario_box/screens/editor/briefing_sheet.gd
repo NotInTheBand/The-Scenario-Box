@@ -135,7 +135,7 @@ func _line(all: Array, i: int, e: Dictionary, number: int) -> void:
 	_keep_no_empty(text, i)
 	row.add_child(text)
 	row.add_child(place_chip(sheet, e.get("look"), say("briefing.look"), func(now: Variant) -> void: _change(i, "look", now)))
-	row.add_child(sheet.media.voice_button(e.get("voice"), func(now: Variant) -> void: _change(i, "voice", now)))
+	row.add_child(sheet.talking.line_button(e, func(fields: Dictionary) -> void: _put(i, sheet.talking.changed(e, fields))))
 	var before := _said_before(all, i)
 	var up: Button = parts.button("", func() -> void: _swap(before, i), "up", say("menu.up"))
 	up.disabled = before < 0

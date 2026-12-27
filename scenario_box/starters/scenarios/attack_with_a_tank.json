@@ -90,6 +90,7 @@
     },
     "shells": { "kind": "battle", "lines": [{ "who": "base", "say": "Shells on the way. That's all we have.", "by": "radio" }] },
     "rockets_seen": { "kind": "battle", "lines": [{ "who": "sergeant", "say": "Rockets in the wood! Get the tank back!", "by": "shout" }] },
+    "soon": { "kind": "battle", "lines": [{ "who": "sergeant", "say": "It's ours. They'll want it back, in half a minute or so.", "by": "radio" }] },
     "counter": { "kind": "battle", "lines": [{ "who": "sergeant", "say": "They want it back! From the other side!", "by": "shout" }] },
     "tank_lost": { "kind": "battle", "lines": [{ "who": "sergeant", "say": "We've lost the tank. On foot, then.", "by": "radio" }] }
   },
@@ -140,7 +141,7 @@
     "counter_attack": {
       "name": "Counter-attack",
       "when": { "done": "take_hilltop" },
-      "do": [{ "wait": "0:30" }, { "send": "their_tank" }, { "send": "reserve" }, { "talk": "counter" }]
+      "do": [{ "talk": "soon", "meanwhile": true }, { "wait": "0:30" }, { "send": "their_tank" }, { "send": "reserve" }, { "talk": "counter" }]
     },
     "time_is_up": {
       "name": "Time is up",

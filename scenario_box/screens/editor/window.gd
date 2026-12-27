@@ -3071,6 +3071,9 @@ func _go_to_problem(f: Dictionary) -> void:
 		dry_run(f.test)
 		return
 	var id := str(f.get("id", ""))
+	if id.begins_with("sides."):
+		_go_to_side(f)
+		return
 	var known: bool = id != "" and desk.entry(id) != null
 	if not known and _row_for(f) != "":
 		_let_go()
@@ -3085,6 +3088,22 @@ func _go_to_problem(f: Dictionary) -> void:
 		choose_thing(id, _step_of(str(f.get("spot", ""))))
 	elif symbols.is_point(f.get("at")):
 		show_spot(Vector2(f.at[0], f.at[1]))
+
+
+# A side stands on no list: its goals and roles do, and the rest is among the settings of the mission.
+func _go_to_side(f: Dictionary) -> void:
+	_let_go()
+	desk.take_tool("", "")
+	desk.choose([])
+	set_work("mission")
+	var raw := str(f.get("raw", ""))
+	if raw.contains("has no goal"):
+		desk.take_layer("goals")
+	elif raw.contains("has no seat"):
+		desk.take_layer("seats")
+	else:
+		_details.mission_details.settings_open = true
+		_details.fill()
 
 
 ## The step or condition that a spot lies in: "do.1.then.0" for "do.1.then.0.place".

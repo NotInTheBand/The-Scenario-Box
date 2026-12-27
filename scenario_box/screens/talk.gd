@@ -676,6 +676,12 @@ func show_counter(counter: Dictionary) -> void:
 	_show_boxes()
 
 
+## How the scores stand that have a number to reach, for the closing screen: [{text, have, need}].
+func scores() -> Array:
+	return _counters.values().filter(func(c: Dictionary) -> bool: return c.has("need") and c.get("unit") != "seconds").map(
+		func(c: Dictionary) -> Dictionary: return {counter = str(c.counter), text = str(c.get("text", "")), have = float(c.get("have", 0)), need = int(c.need)})
+
+
 ## Something to call for. `offer`: call (its name), state ("ready", "rests", "busy" or "gone"), text, perhaps until and left.
 func show_call(offer: Dictionary) -> void:
 	offer = {"state": "busy"}.merged(offer, true)          # from another computer it may come without one

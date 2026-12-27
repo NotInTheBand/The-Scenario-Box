@@ -89,6 +89,8 @@ func fill(at := "") -> void:
 		report.emit()
 		copy.text = look.say("care.copied").to_upper())
 	foot.add_child(copy)
+	foot.move_child(copy, 0)
+	foot.move_child(_close, -1)          # where the main button is on every page
 	_rows.append([_close])
 	var first := 0
 	for i in _rows.size() - 1:

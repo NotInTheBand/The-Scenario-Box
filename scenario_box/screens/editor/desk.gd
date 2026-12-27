@@ -725,7 +725,7 @@ func title_of(id: String) -> String:
 		return look.plain(words_of.call(found.name) if words_of.is_valid() else found.name, 60)
 	if houses.is_one(id):
 		return say("one.of_map", {"what": kind_name("buildings", str(found.get("kind", "house")))})
-	return look.plain(name_of(id).replace("_", " ").capitalize(), 60)
+	return mission.readable(name_of(id))
 
 
 
@@ -838,15 +838,7 @@ func entry_with_tool(line: PackedVector2Array) -> Dictionary:
 ## line only looks to one of its two sides.
 func _face_enemy(made: Dictionary, line: PackedVector2Array) -> void:
 	var from := line[0].lerp(line[-1], 0.5)
-	var there := Vector2.INF
-	for which in ["groups", "country.starts"]:
-		for id in ids(which):
-			var other: Variant = entry(id)
-			if other is Dictionary and other.get("side") is String and other.side != side and map_data.is_point(other.get("at")):
-				if map_data.point(other.at).distance_to(from) < there.distance_to(from):
-					there = map_data.point(other.at)
-		if there.is_finite():
-			break
+	var there := nearest_enemy(from)
 	if not there.is_finite() or there.distance_to(from) < 1.0:
 		return
 	var way: float = map_data.degrees(there - from)
@@ -856,6 +848,59 @@ func _face_enemy(made: Dictionary, line: PackedVector2Array) -> void:
 			made["facing"] = posmod(roundi(left) + 180, 360)
 	else:
 		made["facing"] = posmod(roundi(way / 15.0) * 15, 360)
+
+
+## Where the others are, seen from here: their nearest group, or their starting place. INF if they are nowhere yet.
+func nearest_enemy(from: Vector2) -> Vector2:
+	var there := Vector2.INF
+	for which in ["groups", "country.starts"]:
+		for id in ids(which):
+			var other: Variant = entry(id)
+			if other is Dictionary and other.get("side") is String and other.side != side and map_data.is_point(other.get("at")):
+				if map_data.point(other.at).distance_to(from) < there.distance_to(from):
+					there = map_data.point(other.at)
+		if there.is_finite():
+			break
+	return there
+
+
+## Which way trenches and guns look together, as a direction. ZERO if none does, or if they look all around.
+func front_of(all: Array) -> Vector2:
+	var sum := Vector2.ZERO
+	var count := 0
+	for e in all:
+		if e is Dictionary and str(e.get("kind")) in FIGHTS:
+			sum += map_data.direction(map_data.facing_of(e))
+			count += 1
+	return sum.normalized() if count > 0 and sum.length() > count * 0.7 else Vector2.ZERO
+
+
+const FIGHTS := ["trench", "foxhole", "gun_nest"]       # men shoot from these. The way to them may run anywhere
+
+
+## How far a piece has to be turned at this spot so that it stands right by itself: along a road it was made for (`road` is how
+## that road runs in it), and with its front to the enemy.
+func turn_for(piece: Dictionary, at: Vector2, road := -1) -> int:
+	var things := []
+	var quarters := false            # houses, cars and trucks only stand square to the map
+	for layer in ["works", "buildings", "props"]:
+		for e in piece.get(layer, {}).values() if piece.get(layer) is Dictionary else []:
+			if e is Dictionary:
+				things.append([layer, e])
+				quarters = quarters or map_data.fields_of(layer, e).get("facing", {}).get("step") == 90
+	var front := front_of(things.filter(func(t: Array) -> bool: return t[0] == "works").map(func(t: Array) -> Dictionary: return t[1]))
+	var there := nearest_enemy(at)
+	var way: float = map_data.degrees(there - at) if there.is_finite() and there.distance_to(at) > 1.0 else 0.0
+	var turned: float = way - map_data.degrees(front) if front != Vector2.ZERO and there.is_finite() else 0.0
+	if road >= 0:
+		var near: Dictionary = map_data.snap(at, edits.scenario, survey, {"to": ["road"], "room": 30.0})
+		if near.to == "road":
+			var along: float = near.facing - road
+			if front != Vector2.ZERO and absf(angle_difference(deg_to_rad(along), deg_to_rad(turned))) > PI * 0.5:
+				along += 180.0
+			turned = along
+	var step := 90 if quarters else 15
+	return posmod(roundi(turned / step) * step, 360)
 
 
 # A name that no town here has yet. The next one stays the same until it is used.

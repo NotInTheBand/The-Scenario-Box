@@ -1053,7 +1053,7 @@ func unit(on: CanvasItem, kind: String, box: Rect2, colour: Color) -> void:
 		_: on.draw_circle(c, h * 0.16, colour, true, -1, true)
 
 
-func glow(on: CanvasItem, layer: String, entry: Dictionary, put: Transform2D, colour := CHOSEN) -> void:
+func glow(on: CanvasItem, layer: String, entry: Dictionary, put: Transform2D, colour := CHOSEN, one_of_many := false) -> void:
 	var line: PackedVector2Array = put * map_data.points_of(layer, entry)
 	if layer == "groups" and not line.is_empty():
 		var box := group_box(entry, put.get_scale().x)
@@ -1075,8 +1075,8 @@ func glow(on: CanvasItem, layer: String, entry: Dictionary, put: Transform2D, co
 	var s := put.get_scale().x
 	match shape:
 		"line":
-			var wide := maxf(_number(entry.get("width"), 0.0) * s, 6.0) + 9.0
-			on.draw_polyline(line, Color(colour, 0.5), wide, true)
+			var wide := maxf(_number(entry.get("width"), 0.0) * s, 6.0) + (4.0 if one_of_many else 9.0)
+			on.draw_polyline(line, Color(colour, 0.35 if one_of_many else 0.5), wide, true)
 		"area":
 			_outline(on, line, Color(colour, 0.9), 3.0)
 		"box":
@@ -1084,7 +1084,8 @@ func glow(on: CanvasItem, layer: String, entry: Dictionary, put: Transform2D, co
 		"circle":
 			on.draw_arc(line[0], maxf(_number(entry.get("radius"), 4.0) * s, 4.0) + 3.0, 0, TAU, 48, Color(colour, 0.9), 3.0, true)
 		_:
-			on.draw_circle(line[0], 17.0, Color(colour, 0.35), true, -1, true)
+			if not one_of_many:                      # or the signs would lie under each other's
+				on.draw_circle(line[0], 17.0, Color(colour, 0.35), true, -1, true)
 			on.draw_arc(line[0], 17.0, 0, TAU, 32, Color(colour, 0.9), 1.6, true)
 
 

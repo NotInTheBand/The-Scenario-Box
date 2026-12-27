@@ -376,7 +376,9 @@ func _motion(event: InputEventMouseMotion, by: Vector2) -> void:
 					_free_hand = true
 		_:
 			if desk.tool.layer != "" or not placing.is_empty():
-				_snap(event.position, event)
+				var there := _snap(event.position, event)
+				if not placing.is_empty():
+					_aim_copy(there)
 			else:
 				snapped = {}
 
@@ -515,14 +517,17 @@ func _right(event: InputEventMouseButton) -> void:
 
 # --- Copies --------------------------------------------------------------------------------------
 
-func hold_copy(piece: Dictionary) -> void:
+## With `by_itself` it turns to the enemy while it is carried over the map, until the maker turns it. `road` says how a road runs in
+## a piece that is made for one, in degrees.
+func hold_copy(piece: Dictionary, by_itself := false, road := -1) -> void:
 	stop()
 	desk.take_tool("", "")
-	placing = {"piece": piece, "turn": 0, "mirrored": false}
+	placing = {"piece": piece, "turn": 0, "mirrored": false, "by_itself": by_itself, "road": road}
 	_lay_out()
 
 
 func turn_copy(degrees: int) -> void:
+	placing["by_itself"] = false
 	placing.turn = posmod(placing.turn + degrees, 360)
 	_lay_out()
 
@@ -538,8 +543,18 @@ func _lay_out() -> void:
 	view.refresh_over()
 
 
+func _aim_copy(at: Vector2) -> void:
+	if not placing.get("by_itself", false):
+		return
+	var turn: int = desk.turn_for(placing.piece, at, placing.road)
+	if turn != placing.turn:
+		placing.turn = turn
+		_lay_out()
+
+
 func _place_copy(event: InputEventMouseButton) -> void:
 	var at := _snap(event.position, event)
+	_aim_copy(at)
 	var ids: Array = desk.place_piece(placing.piece, at, placing.turn, placing.mirrored)
 	if ids.is_empty():
 		if desk.edits.why != "":
@@ -729,6 +744,7 @@ func draw(on: Control) -> void:
 			var bad: bool = desk.trouble_with(desk.layer_of(id), desk.map_data.placed(desk.layer_of(id), entry, at)) != ""
 			lost += int(bad)
 			view.draw_thing(on, desk.layer_of(id), entry, "bad" if bad else "ghost", at)
+		_draw_front_of(on, placing.edits.ids("works").map(placing.edits.entry), _reach_of(placing.edits, at))
 		if lost > 0:
 			_warn(on, view.to_screen(at) + Vector2(0, 44), desk.say("hint.piece_wrong", {"count": lost, "all": placing.edits.ids().size()}))
 	if doing in ["move", "size", "turn", "point"]:
@@ -828,13 +844,34 @@ func _draw_front(on: Control, layer: String, entry: Variant) -> void:
 				middle = line[i - 1].lerp(line[i], half / long)
 				break
 			half -= long
-	var way: Vector2 = desk.map_data.direction(desk.map_data.facing_of(entry))
+	_draw_way(on, middle, desk.map_data.direction(desk.map_data.facing_of(entry)), 14.0 if line.size() > 1 else 20.0)
+
+
+# Several things at once have one arrow, at the edge of all of them.
+func _draw_front_of(on: Control, works: Array, around: Rect2) -> void:
+	var way: Vector2 = desk.front_of(works)
+	if way == Vector2.ZERO:
+		return
+	var middle := around.get_center()
+	var out := minf(around.size.x * 0.5 / maxf(absf(way.x), 0.001), around.size.y * 0.5 / maxf(absf(way.y), 0.001))
+	_draw_way(on, middle + way * out, way, 10.0)
+
+
+func _reach_of(all: RefCounted, at: Vector2) -> Rect2:
+	var out := Rect2()
+	for id in all.ids():
+		var one: Rect2 = desk.map_data.bounds_of(desk.layer_of(id), all.entry(id))
+		out = one if out.size == Vector2.ZERO else out.merge(one)
+	return Rect2(out.position + at, out.size)
+
+
+func _draw_way(on: Control, middle: Vector2, way: Vector2, gap: float) -> void:
 	var from: Vector2 = view.to_screen(middle)
 	var ahead: Vector2 = view.to_screen(middle + way * 5.0) - from
 	if ahead.length() < 0.5:
 		return
 	ahead = ahead.normalized()
-	from += ahead * (14.0 if line.size() > 1 else 20.0)
+	from += ahead * gap
 	var tip := from + ahead * 26.0
 	for stroke in [[DARK, 5.0], [symbols.CHOSEN, 2.4]]:
 		on.draw_line(from, tip, stroke[0], stroke[1], true)
@@ -880,6 +917,8 @@ func _draw_handles(on: Control) -> void:
 		view.write(on, pointer + Vector2(18, -18), desk.size_in_words(desk.chosen[0], _side))
 	if desk.chosen.size() > 1:
 		on.draw_rect(view.area_on_screen(desk.bounds_of_chosen()).grow(12.0), Color(symbols.CHOSEN, 0.7), false, 1.2)
+		if doing != "turn" and desk.chosen.all(func(id: String) -> bool: return desk.layer_of(id) in ["works", "buildings", "props", "craters"]):
+			_draw_front_of(on, desk.chosen.filter(func(id: String) -> bool: return desk.layer_of(id) == "works").map(desk.entry), desk.bounds_of_chosen())
 	if desk.can_turn() and doing != "move":
 		var at := _turn_handle()
 		on.draw_line(at, at + Vector2(0, 22), DARK, 1.2, true)

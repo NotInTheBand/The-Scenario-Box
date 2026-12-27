@@ -2617,7 +2617,7 @@ func choose_piece(near: Rect2) -> void:
 		for name in PURPOSES[purpose]:
 			for one in ready:
 				if one.file.get_file().get_basename() == name:
-					all.append([one.file, "%s. %s" % [one.name, one.get("about", "")], "", _say("pieces.for." + purpose)])
+					all.append([one.file, one.name, one.get("about", ""), _say("pieces.for." + purpose)])
 	for one in ready:
 		if not all.any(func(row: Array) -> bool: return row[0] == one.file):
 			all.append([one.file, one.name, "", _say("pieces.ready")])
@@ -2630,8 +2630,11 @@ func hold_piece(file: String) -> void:
 	if not read.get("piece") is Dictionary or read.piece.is_empty():
 		toast(_say("pieces.broken", {"what": file.get_file().get_basename(), "why": ""}))
 		return
-	hand.hold_copy(read.piece)
+	hand.hold_copy(read.piece, true, ALONG.get(file.get_file().get_basename(), -1) if file.begins_with(home) else -1)
 	_show_hint()
+
+# These are made for a road, and so it runs in them, in degrees.
+const ALONG := {"roadblock": 0, "column": 90}
 
 
 func _fill_piece_rows(all: Array) -> void:
@@ -2665,9 +2668,7 @@ func _fill_piece_rows(all: Array) -> void:
 		words.add_child(name)
 		words.add_child(look.label(_say("pieces.size_one" if int(one.get("things", 0)) == 1 else "pieces.size", {"count": int(one.get("things", 0)), "wide": roundi(one.size[0]), "deep": roundi(one.size[1])}), 12, look.FAINT))
 		inside.add_child(words)
-		row.pressed.connect(func() -> void:
-			hand.hold_copy(read.piece)
-			_show_hint())
+		row.pressed.connect(hold_piece.bind(one.file))
 		_list.add_child(row)
 
 

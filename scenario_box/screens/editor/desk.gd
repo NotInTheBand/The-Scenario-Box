@@ -471,7 +471,12 @@ func _is_hit(thing: Array, p: Vector2, room: float) -> bool:
 		return map_data.distance_to_line(map_data.points_of(thing[1], thing[2]), p) <= maxf(map_data.width_of(thing[1], thing[2]) * 0.35, room)
 	if thing[1] == "country.lakes":
 		return map_data.distance_to_line(map_data.points_of(thing[1], thing[2]), p) <= map_data.width_of(thing[1], thing[2]) * 0.5
+	if thing[1] == "country.starts":
+		# All of its sign counts, as large as it is drawn. The road that begins below it is easy to reach everywhere else.
+		return p.distance_to(map_data.point(thing[2].at)) <= maxf(room, START_SIGN / zoom())
 	return map_data.is_hit(thing[1], thing[2], p, room)
+
+const START_SIGN := 15.0             # pixels
 
 
 ## Beside the map. False as long as nobody knows how large it is.
@@ -2237,7 +2242,15 @@ func remove() -> void:
 		elif not chosen.is_empty():
 			mission.remove(chosen)
 		return
-	do(say("do.remove", {"count": chosen.size()}), func(all: Array) -> void: edits.remove(all))
+	# Without the plateau below, its upper level would hang in the air.
+	var tops := {}
+	for id in chosen:
+		for one in tops_of(id):
+			if not one in chosen and not is_locked(one):
+				tops[one] = true
+	do(say("do.remove", {"count": chosen.size() + tops.size()}), func(all: Array) -> void: edits.remove(all + tops.keys()))
+	if not tops.is_empty() and chosen.is_empty():
+		tell(say("hint.top_gone"))
 
 
 func _remove_with_houses() -> void:

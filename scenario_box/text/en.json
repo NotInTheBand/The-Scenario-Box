@@ -682,6 +682,7 @@
   "map.hint.walking_mission": "Click to choose, drag to move. Ctrl+K: anything. Camera: W A S D and the right mouse button.",
   "map.hint.walking_land": "Click what you want to change, or take a tool above. Camera: W A S D and the right mouse button.",
   "map.hint.walking": "Click to choose, drag for several. Camera: W A S D and the right mouse button. Esc goes back.",
+  "map.hint.top_gone": "Its upper level went with it. Ctrl+Z brings both back.",
   "map.hint.house_gone": "The house is gone, with its yard. Click the dashed outline to put it back.",
   "map.hint.houses_gone": "{count} houses are gone, with their yards. Click a dashed outline to put one back.",
   "map.hint.no_house": "There is no building of the map here.",

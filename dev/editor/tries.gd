@@ -2675,6 +2675,16 @@ func _roads_and_names() -> void:
 		ok("that takes it out of the way, and the upper level goes along", desk.hold_of(high) != was_at and (desk.hold_of(top) - desk.hold_of(high)).distance_to(off) < 0.5 and not w.found.any(func(f: Dictionary) -> bool: return f.get("id") in [high, top, stream] and str(f.raw).contains("plateau \"" + desk.name_of(high))))
 		edits.undo()
 		ok("one undo brings both back", desk.hold_of(high) == was_at and desk.hold_of(top) - desk.hold_of(high) == off)
+	desk.choose([high])
+	desk.remove()
+	ok("deleting a plateau takes its upper level along", desk.entry(high) == null and desk.entry(top) == null)
+	edits.undo()
+	ok("and one undo brings back both", desk.entry(high) != null and desk.entry(top) != null)
+	var start: String = desk.ids("country.starts")[0]
+	var sign: Vector2 = desk.hold_of(start)
+	desk.choose([])
+	desk.take_tool("", "")
+	ok("a starting place is hit anywhere on its sign", desk.things_here(sign + Vector2(13, 0) / w.view.zoom, 9.0 / w.view.zoom).front() == start and not start in desk.things_here(sign + Vector2(19, 0) / w.view.zoom, 9.0 / w.view.zoom))
 	for i in 3:
 		edits.undo()
 	var mid: Vector2 = desk.map_data.middle_of("country.towns", desk.entry(town))

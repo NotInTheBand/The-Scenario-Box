@@ -302,7 +302,7 @@ The Box comes with some own steps, such as `take_a_look` and `counter_attack`: [
 "save_orlov":  { "do": "keep_alive", "person": "orlov", "optional": true, "text": "@bridge.orlov" }
 ```
 
-A goal opens at the start, or when the one in `after` is done, or with `"waits": true` when an event starts it. `heard_by` is a side or seat, if not the whole side of the players. `side` says whose goal it is, see [Players on both sides](#players-on-both-sides). The steps `start`, `finish` and `fail` work with every goal. A `story` goal with `"unless_failed": true` is for what players mustn't do or lose, such as "Stay unseen": an event fails it, and otherwise it is done when the battle ends.
+A goal opens at the start, or when the one in `after` is done, or with `"waits": true` when an event starts it. `heard_by` is a side or seat, if not the whole side of the players. `side` says whose goal it is, see [Players on both sides](#players-on-both-sides). The steps `start`, `finish` and `fail` work with every goal. A `story` goal with `"unless_failed": true` is for what players mustn't do or lose, such as "Stay unseen": an event fails it, and otherwise it is done when the battle ends. A `story` goal may have a `place`, which decides nothing: it puts the sign there while the goal is open.
 
 ## How it ends
 
@@ -367,7 +367,7 @@ If two sides have `"led_by": "players"`, people play against each other. Nothing
 - `kind`: `story` waits its turn and is never dropped. `battle` goes before chatter and is dropped when it is 10 seconds late. `chatter` is only said when nobody else speaks, and is dropped otherwise.
 - `by`: `radio`, `near`, `shout` or `thought`.
 - One person speaks at a time. A line stays for the length of its recording, or for text alone 1.5 seconds and 0.06 for each letter.
-- `asked` is a seat, or a side that votes. `otherwise` marks the answer that counts when nobody chooses or it's a tie without the host.
+- `asked` is a seat, or a side that votes. If nobody has this seat, whoever leads its groups is asked, as `if_empty` says. The same goes for everything else that is meant for one seat: talks, `card`, `mark`, `look`, `show` and `called`. `otherwise` marks the answer that counts when nobody chooses or it's a tie without the host.
 - A line's fixed name is its talk and number: `bridge_taken` 2.
 
 ## Sound and pictures

@@ -847,7 +847,7 @@ func test_who_sees_what_between_two_sides() -> void:
 	var steps := [{"card": "A"}, {"card": "B", "to": "west"}, {"mark": "C", "place": "hill"}, {"mark": "D", "place": "hill", "to": "two"}, {"look": "hill"}, {"look": "hill", "to": "east"}]
 	var see := func(p: Play) -> Array: return ["card", "mark", "look"].map(func(k): return p.shown(k).map(func(m): return m.to))
 	same(see.call(versus({"events": {"x": {"when": {"after": "0:02"}, "do": steps}}}).run(4)), [["everyone", "west"], ["everyone", "two"], ["everyone", "east"]], "two sides")
-	same(see.call(play({"events": {"x": {"when": {"after": "0:02"}, "do": steps}}}).run(4)), [["everyone", "west"], ["west", "two"], ["west", "east"]], "one side, as before")
+	same(see.call(play({"events": {"x": {"when": {"after": "0:02"}, "do": steps}}}, {"seats": {"one": "player", "two": "player"}}).run(4)), [["everyone", "west"], ["west", "two"], ["west", "east"]], "one side, as before")
 
 
 func test_two_sides_can_be_saved() -> void:
@@ -1601,8 +1601,10 @@ func test_choices() -> void:
 	same(p.shown("answered").size(), 0, "the other one is still thinking")
 	p.e.hear({"m": "seat", "seat": "two", "state": "empty"}); p.run(1)
 	same(p.shown("answered").map(func(m): return m.choice), [2], "and nobody waits for somebody who left")
-	p = play(ask("two")).run(5)
-	same(p.shown("answered")[0].by, "nobody", "asked of an empty seat")
+	var alone: Dictionary = ask("two")
+	alone["seats"] = {"two": {"side": "west", "name": "Two", "if_empty": "ai"}}
+	p = play(alone).run(5)
+	same(p.shown("answered")[0].by, "nobody", "asked of an empty seat for which nobody stands in")
 
 
 func test_more_time_to_read() -> void:
@@ -1651,6 +1653,38 @@ func test_empty_seats() -> void:
 	var out := play({"seats": {"two": {"side": "west", "name": "Two", "if_empty": "leave_out"}}}).run(1)
 	same(out.orders("remove").map(func(m): return m.group), ["more"], "left out")
 	same(owners.call(play({"seats": {"two": {"side": "west", "name": "Two", "if_empty": "ai"}}}).run(1), "more"), [["ai", ""]], "led by the AI")
+
+
+## What is meant for an empty seat reaches whoever leads its men.
+func test_an_empty_seat_is_spoken_for() -> void:
+	var seats := {"one": {"side": "west", "name": "One"}, "two": {"side": "west", "name": "Two"}}
+	var change := {"seats": seats, "values": {"yes": {"type": "switch", "start": false}, "n": {"type": "number", "start": 3}},
+		"talks": {"q": {"kind": "story", "heard_by": "two", "lines": [{"who": "ann", "say": "Well?"}],
+			"then_ask": {"text": "Go?", "within": "0:20", "asked": "two", "choices": [{"say": "Yes", "set": {"yes": true}}, {"say": "No", "set": {"yes": false}, "otherwise": true}]}}},
+		"events": {"e": {"when": {"after": "0:01"}, "do": [{"mark": "Here", "place": "hill", "to": "two"}, {"show": "n", "text": "Left", "to": "two"}, {"talk": "q"}]},
+			"help": {"when": {"called": "Help", "to": "two"}, "do": [{"card": "help"}]}}}
+	var p := play(change).run(9)
+	same(["line", "mark", "ask", "call", "counter"].map(func(m): return p.shown(m).map(func(x): return x.to)), [["one"], ["one"], ["one"], ["one"], ["one"]], "it reaches the one who is there")
+	same(p.shown("ask")[0].seats, ["one"], "who can answer")
+	p.e.hear({"m": "answer", "ask": p.shown("ask")[0].ask, "choice": 1, "seat": "one"})
+	p.e.hear({"m": "call", "call": "help", "seat": "one"})
+	p.run(1)
+	same([p.e._m.values.yes, p.ran("help")], [true, 1], "and the answer counts, like the call")
+	change.events.help["repeat"] = {"rest": "0:05"}
+	p = play(change).run(1)
+	p.e.hear({"m": "seat", "seat": "two", "state": "player"})
+	p.run(1)
+	same(p.shown("call").map(func(m): return [m.to, m.state]), [["one", "ready"], ["one", "gone"], ["two", "ready"]], "the button goes to the one who takes the seat")
+	seats.two["if_empty"] = "ai"
+	same(play(change).run(9).shown("ask").map(func(m): return m.seats), [[]], "nobody is asked for a seat that the AI fills")
+
+
+## New words at a place take the place of the old ones, for the same people.
+func test_new_words_at_the_same_place() -> void:
+	var p := play({"events": {"e": {"when": {"after": "0:01"}, "do": [{"mark": "Nobody's", "place": "hill"}, {"mark": "Farm", "place": "farm"},
+		{"mark": "Only One", "place": "hill", "to": "one"}, {"wait": "0:02"}, {"mark": "Ours", "place": "hill", "ink": "red"}]}}}).run(5)
+	same(p.shown("mark").map(func(m): return [m.mark, m.text]), [[1, "Nobody's"], [2, "Farm"], [3, "Only One"], [1, "Ours"]], "the same number again")
+	same(p.e.picture().filter(func(m): return m.m == "mark").map(func(m): return m.text), ["Farm", "Only One", "Ours"], "somebody who comes later sees only what is there now")
 
 
 ## Who may give orders: `players` in a group, the step `may_lead`, and a player who takes a group over.
@@ -1748,6 +1782,16 @@ func test_goals_that_only_last() -> void:
 	same([end.ending, end.goals.whole], ["lost", "failed"], "one that counts failed")
 	var p := play({"goals": {"unseen": goals.goals.unseen}, "events": {}, "ends_by": "goals"}).run(20)
 	check(not p.e.ended(), "alone it ends nothing")
+
+
+# A story goal may say where it has to be done. That gives it a sign and an aim, and decides nothing.
+func test_a_story_goal_with_a_place() -> void:
+	var goals := {"goals": {"meet": {"do": "story", "place": "hill", "text": "Meet them on the hill"}}, "ends_by": "goals"}
+	var p := play(goals.merged({"events": {"met": {"when": {"after": "0:05"}, "do": [{"finish": "meet"}]}}})).run(1)
+	same(p.e.open_aims().map(func(aim: Dictionary) -> String: return aim.get("place", "")), ["hill"], "where it is")
+	p.f.places = {"west hill": 3}
+	check(not p.run(2).e.ended(), "being there isn't enough")
+	same(p.run(5).shown("end")[0].ending, "won", "only a trigger finishes it")
 
 
 func test_a_failed_goal_loses() -> void:

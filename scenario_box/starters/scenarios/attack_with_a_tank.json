@@ -93,6 +93,9 @@
     "counter": { "kind": "battle", "lines": [{ "who": "sergeant", "say": "They want it back! From the other side!", "by": "shout" }] },
     "tank_lost": { "kind": "battle", "lines": [{ "who": "sergeant", "say": "We've lost the tank. On foot, then.", "by": "radio" }] }
   },
+  "endings": {
+    "won": { "result": "won", "title": "The hilltop is yours", "text": "Rockets, a machine gun and a counter-attack couldn't stop you." }
+  },
   "events": {
     "opening": {
       "name": "Opening",
@@ -143,7 +146,7 @@
       "name": "Time is up",
       "note": "Without this, a player who stops could sit here for ever. Change the time in \"Opening\", or delete both.",
       "when": { "all": [{ "ran_out": "time_left" }, { "not": { "done": "take_hilltop" } }] },
-      "do": [{ "end": "lost", "why": "It took too long. They have brought more men up." }]
+      "do": [{ "fail": "take_hilltop" }, { "end": "lost", "why": "It took too long. They have brought more men up." }]
     },
     "no_time_any_more": { "name": "The clock stops", "when": { "done": "take_hilltop" }, "do": [{ "hide": "time_left" }] }
   }

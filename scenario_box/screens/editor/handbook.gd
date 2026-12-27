@@ -118,10 +118,43 @@ func _found() -> void:
 		at = some[0]
 		_fill_page()
 	_fill_list()
+	_go_to_words.call_deferred(_page.get_children())
+
+
+## Opens at the first chapter with these words. False if there is none.
+func look_for(text: String) -> bool:
+	if not has(text):
+		return false
+	open()
+	_find.text = text
+	_found()
+	return true
+
+
+func has(text: String) -> bool:
+	return not _with(text.strip_edges().to_lower()).is_empty()
+
+
+# Down to where the words stand. `all`: what is on the page now.
+func _go_to_words(all: Array) -> void:
+	var wanted := _find.text.strip_edges().to_lower() if is_open() else ""
+	if wanted == "":
+		return
+	await window.get_tree().process_frame
+	for one in all:
+		if not is_open() or not is_instance_valid(one) or one.get_parent() != _page:
+			return
+		var texts: Array = [one] if one is Label else one.find_children("*", "Label", true, false)
+		if texts.any(func(l: Label) -> bool: return l.text.to_lower().contains(wanted)):
+			_scroll.scroll_vertical = int(maxf(one.position.y - 40.0, 0.0))
+			return
 
 
 func _matching() -> Array:
-	var wanted := _find.text.strip_edges().to_lower()
+	return _with(_find.text.strip_edges().to_lower())
+
+
+func _with(wanted: String) -> Array:
 	return range(chapters.size()).filter(func(i: int) -> bool:
 		return wanted == "" or chapters[i].title.to_lower().contains(wanted) or chapters[i].blocks.any(func(b: Array) -> bool: return b[1].to_lower().contains(wanted)))
 

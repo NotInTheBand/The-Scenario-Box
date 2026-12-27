@@ -51,6 +51,8 @@ func test_sentences() -> void:
 	same(when.call({"men": "patrol", "at_most": 6}), "patrol has at most 6 men")
 	same(then.call({"order": "patrol", "do": "attack", "place": "bridge"}), "order patrol to attack bridge")
 	# What an order asks for and what isn't said yet are blanks as well.
+	same(then.call({"add": "waves", "by": -1}), "change waves by -1")
+	same(then.call({"show": "waves", "text": "Left", "like": "time"}), "show waves with the words Left, in minutes and seconds")
 	var bits: Array = tell.step({"order": "patrol", "do": "attack"}, "do.0").bits.filter(func(b: Dictionary) -> bool: return b.has("spot"))
 	same(bits.map(func(b: Dictionary) -> String: return b.spot), ["do.0.order", "do.0.do", "do.0.place"])
 	check(bits[-1].value == null, "a missing place is empty")

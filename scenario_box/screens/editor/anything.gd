@@ -32,6 +32,13 @@ func open() -> void:
 		var press: Callable = _all[i]
 		_all = []
 		press.call())
+	window.blank.otherwise = func(text: String) -> Array:
+		return [say("any.in_guide", {"what": text}), "F1", window.handbook.look_for.bind(text)] if window.handbook.has(text) else []
+
+
+# What makers from other editors call a page and what is on it.
+func _other_words(row: String) -> String:
+	return str(window.look.words.get("map.any.also.page_" + row, ""))
 
 
 func _to_do() -> Array:
@@ -57,13 +64,13 @@ func _to_do() -> Array:
 			if desk.can_choose_alike():
 				add.call(say("menu.alike"), "Ctrl+Shift+A", desk.choose_alike, say("any.also.alike"))
 		add.call(say("menu.remove"), say("key.delete"), window.remove_chosen, say("any.also.remove"))
-	for row in window.GROUPS.mission[1][1] + ["endings", "unit_types"]:
+	for row in window.GROUPS.mission[1][1] + ["endings"]:
 		if row in mission.PARTS and row != "music":
-			add.call(say("new." + row), "", _new.bind(row), say("any.also.new") + " " + say("layer." + row))
+			add.call(say("new." + row), "", _new.bind(row), say("any.also.new") + " " + say("layer." + row) + " " + _other_words(row))
 	for name in window.ready_made.ALL:
 		add.call(say("any.ready", {"what": say("ready." + name)}), "", func() -> void:
 			_go("triggers", "mission")
-			window.ready_made.open(name), say("any.also.ready") + " " + say("ready.%s.about" % name))
+			window.ready_made.open(name), " ".join([say("any.also.ready"), say("ready.%s.about" % name), window.look.words.get("map.ready.%s.also" % name, "")]))
 	if window.same_for.can(desk.chosen):
 		add.call(say("same_for.open"), "", window.same_for.open, say("any.also.duplicate"))
 	# What the tools for houses can do has no tile of its own, only a switch above the map.
@@ -106,6 +113,10 @@ func _to_do() -> Array:
 	add.call(say("any.redo"), "Ctrl+Y", window.redo)
 	add.call(say("menu.paste"), "Ctrl+V", window.paste)
 	add.call(say("any.whole"), "", func() -> void: window.view.fit(window.view.whole(), 24.0), say("any.also.whole"))
+	var code: Variant = desk.edits.scenario.get("map", {}).get("code")
+	if desk.map_data.in_light(code, true) != "":
+		var dusk: bool = desk.map_data.is_dusk(code)
+		add.call(say("light.to_day" if dusk else "light.to_dusk"), "", window.set_dusk.bind(not dusk), say("any.also.light"))
 	add.call(say("menu.measure"), "N", window.measure, say("any.also.measure"))
 	add.call(say("foot.overview"), "", func() -> void: window.show_overview(not window._with_overview.button_pressed), say("any.also.overview"))
 	add.call(say("foot.panels"), "H", func() -> void: window.show_panels(not window._panels.button_pressed))
@@ -135,7 +146,7 @@ func _to_open() -> Array:
 	for work in ["mission", "map"]:
 		for group in window.GROUPS[work]:
 			for which in group[1]:
-				out.append([say("any.open"), say("layer." + which), say("top." + work), _go.bind(which, work), ""])
+				out.append([say("any.open"), say("layer." + which), say("top." + work), _go.bind(which, work), _other_words(which)])
 	return out
 
 

@@ -87,14 +87,14 @@
       "bale_4": { "kind": "bale", "at": [-370, 240], "seed": 4 }
     }
   },
-  "sides": { "east": { "led_by": "players" }, "west": { "led_by": "players" } },
+  "sides": { "east": { "led_by": "players" }, "west": { "led_by": "players", "shares": true } },
   "seats": {
     "fox": {
       "side": "east",
       "name": "@fox.fox",
       "kind": "@kind.character",
       "person": "fox",
-      "about": ["@fox.fox.about", "@fox.fox.about2"],
+      "about": ["@fox.fox.about2", "@fox.fox.about"],
       "troops": "@fox.fox.troops",
       "wins": "@fox.fox.wins",
       "strong": "@fox.fox.strong",
@@ -124,7 +124,10 @@
         "nose": {
           "name": "@fox.nose",
           "value": "nose",
-          "of": { "scouts": { "name": "@fox.nose.scouts" }, "snipers": { "name": "@fox.nose.snipers" } }
+          "of": {
+            "scouts": { "name": "@fox.nose.scouts", "about": "@fox.nose.scouts.about" },
+            "snipers": { "name": "@fox.nose.snipers", "about": "@fox.nose.snipers.about" }
+          }
         }
       }
     },
@@ -141,7 +144,10 @@
         "second": {
           "name": "@fox.second",
           "value": "second_vehicle",
-          "of": { "carrier": { "name": "@fox.second.carrier" }, "fighter": { "name": "@fox.second.fighter" } }
+          "of": {
+            "carrier": { "name": "@fox.second.carrier", "about": "@fox.second.carrier.about" },
+            "fighter": { "name": "@fox.second.fighter", "about": "@fox.second.fighter.about" }
+          }
         }
       }
     },
@@ -158,7 +164,10 @@
         "knot": {
           "name": "@fox.knot",
           "value": "knot",
-          "of": { "gun": { "name": "@fox.knot.gun" }, "squad": { "name": "@fox.knot.squad" } }
+          "of": {
+            "gun": { "name": "@fox.knot.gun", "about": "@fox.knot.gun.about" },
+            "squad": { "name": "@fox.knot.squad", "about": "@fox.knot.squad.about" }
+          }
         }
       }
     }

@@ -126,12 +126,13 @@ func _line(all: Array, i: int, e: Dictionary, number: int) -> void:
 	mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(mark)
 	var who: OptionButton = parts.chooser(mission.options("person").map(func(o: Array) -> Array: return [o[0], o[1]]), e.get("who"), func(now: String) -> void: _change(i, "who", now))
-	who.custom_minimum_size.x = 150
+	who.custom_minimum_size.x = 150 if _all.custom_minimum_size.x > 420.0 else 110
 	who.fit_to_longest_item = false        # the room belongs to what they say
 	row.add_child(who)
 	var text: TextEdit = parts.speech(mission.read(e.get("say", "")), func(now: String) -> void: _change(i, "say", now), _new_line.bind(i + 1), say("briefing.ask_%d" % (i + 1) if i < 3 else "talk.says"), 600, func() -> void:
 		if not e.has("voice"):
 			_put_at(i, null))
+	_keep_no_empty(text, i)
 	row.add_child(text)
 	row.add_child(place_chip(sheet, e.get("look"), say("briefing.look"), func(now: Variant) -> void: _change(i, "look", now)))
 	row.add_child(sheet.media.voice_button(e.get("voice"), func(now: Variant) -> void: _change(i, "voice", now)))
@@ -148,6 +149,38 @@ func _line(all: Array, i: int, e: Dictionary, number: int) -> void:
 
 static func _said_before(all: Array, i: int) -> int:
 	for k in range(i - 1, -1, -1):
+		if not is_drawing(all[k]):
+			return k
+	return -1
+
+
+# As in a talk: Enter begins another line, and whoever is done just goes elsewhere. The empty one that stays behind would be a
+# mistake, so it goes. Backspace in it does the same at once.
+func _keep_no_empty(text: TextEdit, i: int) -> void:
+	text.focus_entered.connect(func() -> void: _writes_in = i)
+	if i == 0:
+		return
+	text.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_BACKSPACE and text.text == "":
+			text.accept_event()
+			_next = _said_before(mission.briefing(), i)
+			_put_at(i, null))
+	if text.text == "":
+		text.focus_exited.connect(func() -> void:
+			if text.text != "" or not get_window().has_focus():
+				return
+			await get_tree().process_frame
+			await get_tree().process_frame
+			var all: Array = mission.briefing()
+			var goes_on: bool = _writes_in == i and get_viewport().gui_get_focus_owner() is TextEdit
+			if i < all.size() and all[i] is Dictionary and str(all[i].get("say", "")) == "" and not all[i].has("voice") and not is_drawing(all[i]) and not goes_on:
+				_put_at(i, null))
+
+var _writes_in := -1
+
+
+static func _said_after(all: Array, i: int) -> int:
+	for k in range(i + 1, all.size()):
 		if not is_drawing(all[k]):
 			return k
 	return -1
@@ -192,6 +225,10 @@ func _new_line(at: int) -> void:
 		return
 	_next = at
 	_since = Engine.get_process_frames()
+	# One empty line is enough to go on in.
+	if from == at - 1 and from >= 0 and _said_after(all, from) < 0 and str(all[from].get("say", "")) == "":
+		_next = from
+		return fill()
 	all.insert(at, {"who": who, "say": ""})
 	mission.set_briefing(all)
 

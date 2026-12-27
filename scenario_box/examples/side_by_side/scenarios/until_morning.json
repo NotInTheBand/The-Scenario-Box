@@ -116,7 +116,7 @@
       "bale_3": { "kind": "bale", "at": [260, 86], "seed": 3 }
     }
   },
-  "sides": { "west": { "led_by": "players" }, "east": { "led_by": "story" } },
+  "sides": { "west": { "led_by": "players", "shares": true }, "east": { "led_by": "story" } },
   "seats": {
     "captain": {
       "side": "west",
@@ -490,7 +490,10 @@
     "long_5": { "kind": "battle", "lines": [{ "who": "bette", "say": "@night.x.long_5", "by": "radio" }] },
     "strays": { "kind": "battle", "lines": [{ "who": "varga", "say": "@night.x.strays", "by": "radio" }] },
     "one_more_salvo": { "kind": "battle", "lines": [{ "who": "bette", "say": "@night.x.one_more_salvo", "by": "radio" }] },
-    "deserter": { "kind": "battle", "lines": [{ "who": "dunn", "say": "@night.x.deserter", "by": "radio" }] }
+    "deserter": { "kind": "battle", "lines": [{ "who": "dunn", "say": "@night.x.deserter", "by": "radio" }] },
+    "rumour_boots": { "kind": "story", "lines": [{ "who": "bette", "say": "@night.r.boots", "by": "radio" }] },
+    "rumour_engine": { "kind": "story", "lines": [{ "who": "bette", "say": "@night.r.engine", "by": "radio" }] },
+    "rumour_tubes": { "kind": "story", "lines": [{ "who": "bette", "say": "@night.r.tubes", "by": "radio" }] }
   },
   "events": {
     "opening": {
@@ -515,6 +518,7 @@
         { "wait": "0:25" },
         { "send": "east_1b" },
         { "wait_until": { "men": "wave_1", "at_most": 4 }, "give_up": "3:15" },
+        { "if": { "value": "second", "equals": "north" }, "then": [{ "talk": "rumour_boots" }], "else": [{ "talk": "rumour_engine" }] },
         { "talk": "lorry_1" },
         {
           "if": { "value": "first_lorry", "equals": "weapons" },
@@ -524,6 +528,7 @@
         { "talk": "quiet_1", "meanwhile": true },
         { "wait": "0:15" },
         { "if": { "value": "second", "equals": "north" }, "then": [{ "use": "from_the_north" }], "else": [{ "use": "from_the_south" }] },
+        { "if": { "value": "second", "equals": "north" }, "then": [{ "talk": "rumour_engine" }], "else": [{ "talk": "rumour_boots" }] },
         { "talk": "lorry_2" },
         {
           "if": { "value": "wants_medics" },
@@ -540,6 +545,7 @@
         },
         { "wait": "0:15" },
         { "if": { "value": "second", "equals": "north" }, "then": [{ "use": "from_the_south" }], "else": [{ "use": "from_the_north" }] },
+        { "talk": "rumour_tubes" },
         { "talk": "lorry_3" },
         { "if": { "value": "third_lorry", "equals": "squad" }, "then": [{ "send": "lorry_squad" }], "else": [{ "send": "lorry_tank" }] },
         { "talk": "quiet_3", "meanwhile": true },

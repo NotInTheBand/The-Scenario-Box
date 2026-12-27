@@ -74,7 +74,7 @@ func fill() -> void:
 		_all.add_child(look.paragraph(say("difficulty.against"), 4, 15, look.INK))
 	else:
 		var one_only: bool = mission.has_one_level()
-		_all.add_child(parts.choice([[false, say("difficulty.three")], [true, say("difficulty.one")]], one_only, func(on: bool) -> void: mission.set_difficulty("none" if on else null), true))
+		_all.add_child(parts.choice([[false, say("difficulty.three")], [true, say("difficulty.one")]], one_only, func(on: bool) -> void: mission.set_difficulty("none" if on else null)))
 		if not one_only:
 			for level in mission.words.get("difficulty", {}).get("usual", {}):
 				_level(level)

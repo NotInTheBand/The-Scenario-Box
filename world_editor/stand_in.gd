@@ -99,6 +99,11 @@ func _roll(message: Dictionary) -> Dictionary:
 		full[row.name] = settings.get(row.name, row.usual)
 	for name in ["towns", "rivers", "hills", "woods"]:
 		full[name] = full.get(name, 0)
+	# Another season or light over the land that is there, with all that the maker has drawn on it.
+	if message.get("like") is Dictionary:
+		var same: Dictionary = own_land.in_light(message.like, str(full.season), int(full.dusk) == 1)
+		if not same.is_empty():
+			return {"m": "rolled", "code": same.code, "survey": same}
 	var dice := seeds.randi_range(1, 60000000)
 	var made: Dictionary = own_land.empty(full, dice) if full.land == "empty" else own_land.make(full, dice)
 	return {"m": "rolled", "code": made.code, "survey": made}

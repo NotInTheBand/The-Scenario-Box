@@ -8,6 +8,7 @@ const FOR := {
 	"An event sends this group, but it is there from the start.": "_comes_later",
 	"The mission is won as soon as ": "_too_late",
 	"This goal waits, but no event ever starts it.": "_nobody_starts",
+	"An event starts this goal, but it is there from the start.": "_starts_at_once",
 	"No event starts this talk.": "_nobody_plays",
 	"No event leads to this ending.": "_take_out",
 	"Nothing ever plays this music.": "_take_out",
@@ -73,6 +74,8 @@ const FOR := {
 	"Nothing asks what was answered here": "_follows",
 	"The players lose here because": "_show_time",
 	"No event ever goes to the stage": "_stage_out",
+	"There is no seat, so nobody could play.": "_first_role",
+	"There is no ": "_choose_another",
 	THEY_LEAVE: "_let_stay",
 	DEAD_END: "_fail_without_them",
 }
@@ -98,6 +101,12 @@ func say(key: String, values := {}) -> String:
 
 ## [[words, what to do], ...] for something that the checker found. `raw` in it is what it said, before the window's own words.
 func ways(f: Dictionary) -> Array:
+	if f.has("test"):
+		var plan: Dictionary = window.tests.without_lost(f.test)
+		return [] if plan.is_empty() else [[say("out_of_test"), func() -> void:
+			window.tests.keep(f.test, plan)
+			window.tests_changed()
+			window._tests_late = true]]          # and what is left of it is played again
 	var raw := str(f.get("raw", ""))
 	for part in FOR:
 		if raw.contains(part):
@@ -161,7 +170,7 @@ func _onto_river(f: Dictionary, _name: String) -> Array:
 func _free_spot(f: Dictionary, _name: String) -> Array:
 	if not window.desk.can_go_free(str(f.get("id", ""))):
 		return []
-	return _with_it(f, "one.free_spot", func(id: String) -> void:
+	return _with_it(f, "one.free_spot" if window.desk.goes_free_with(str(f.id)).size() == 1 else "one.free_spot_all", func(id: String) -> void:
 		if not window.desk.to_free_spot(id):
 			window.desk.tell(window._say("one.no_free_spot")))
 
@@ -238,6 +247,11 @@ func _too_late(f: Dictionary, name: String) -> Array:
 func _comes_later(f: Dictionary, _name: String) -> Array:
 	var id := str(f.get("id", ""))
 	return [[say("comes_later"), func() -> void: mission.change(id, {"waits": true})]] if _is_there(id) else []
+
+
+func _starts_at_once(f: Dictionary, _name: String) -> Array:
+	var id := str(f.get("id", ""))
+	return [] if not _is_there(id) else [[say("goal_waits"), func() -> void: mission.change(id, {"waits": true})]]
 
 
 func _nobody_starts(f: Dictionary, _name: String) -> Array:
@@ -322,7 +336,7 @@ func _no_end(_f: Dictionary, _name: String) -> Array:
 
 func _goal_for_side(f: Dictionary, _name: String) -> Array:
 	var side: String = mission.name_of(str(f.get("where", "")))
-	return [[say("goal_for_side", {"side": mission.title("sides." + side)}), func() -> void: window.quick.ask_goal(window.quick._middle(), "", "", side)]] if side in mission.led_by_players() else []
+	return [[say("goal_for_side", {"side": mission.title("sides." + side)}), func() -> void: window.quick.ask_goal(window.quick._middle(), "", "", false, side)]] if side in mission.led_by_players() else []
 
 
 func _first_line(f: Dictionary, _name: String) -> Array:
@@ -436,7 +450,52 @@ func _counts_down(_f: Dictionary, name: String) -> Array:
 func _make_value(_f: Dictionary, name: String) -> Array:
 	if mission.free_name("values", name) != name:
 		return []
-	return [[say("make_value", {"name": name}), func() -> void: mission.add("values", {"type": "number", "start": 0}, name)]]
+	# Whoever turns it on, or only asks whether it is on, means a switch.
+	var all := JSON.stringify(mission.edits.scenario)
+	var is_switch: bool = all.contains('"set":"%s","to":true' % name) or all.contains('"set":"%s","to":false' % name) or all.contains('{"value":"%s"}' % name)
+	return [[say("make_switch" if is_switch else "make_value", {"name": name}), func() -> void: mission.add("values", {"type": "switch", "start": false} if is_switch else {"type": "number", "start": 0}, name)]]
+
+
+const KIND_OF := {"groups": "group", "places": "place", "goals": "goal", "talks": "talk", "people": "person", "seats": "seat", "endings": "ending"}
+
+## The id of what a problem misses, such as "groups.trucks", or "".
+func lost_by(f: Dictionary) -> String:
+	var raw := str(f.get("raw", ""))
+	if not raw.begins_with("There is no ") or not raw.contains(" called \""):
+		return ""
+	var name := raw.get_slice("\"", 1)
+	for m in mission.edits.mentions.of(mission.edits.scenario):
+		if str(m.to).get_slice(".", 1) == name and KIND_OF.has(str(m.to).get_slice(".", 0)) and not _is_there(m.to):
+			return m.to
+	return ""
+
+
+# Something was deleted, and others still name it. Another one takes its place everywhere, or they go, too.
+func _choose_another(f: Dictionary, _name: String) -> Array:
+	var lost := lost_by(f)
+	if lost == "":
+		return []
+	var part := lost.get_slice(".", 0)
+	var out := []
+	if not mission.options(KIND_OF[part]).is_empty():
+		out.append([say("another"), func() -> void:
+			window.blank.ask(window.quick._middle(), KIND_OF[part], null, func(now: Variant) -> void:
+				var count: int = mission.edits.point_to(lost, part + "." + str(now)) if now is String else 0
+				if count > 0:
+					window.toast(say("another_done", {"count": count}) if count > 1 else say("another_done_one")))])
+	var plan: Dictionary = window.late.call("with_it").new().plan(mission.edits.scenario, [lost], mission.edits.mentions, window.desk.map_data)
+	var goes := []
+	if plan.steps > 0:
+		goes.append(say("steps_one") if plan.steps == 1 else say("steps", {"count": plan.steps}))
+	if not plan.gone.is_empty():
+		goes.append(window.desk.title_of(plan.gone[0]) if plan.gone.size() == 1 else say("things", {"count": plan.gone.size()}))
+	if not goes.is_empty():
+		out.append([say("take_with", {"what": ", ".join(goes)}), window._remove_with_it.bind([], plan)])
+	return out
+
+
+func _first_role(_f: Dictionary, _name: String) -> Array:
+	return [[say("first_role"), func() -> void: window.new_entry("seats")]]
 
 
 # --- Groups and people

@@ -68,7 +68,8 @@
       "sign": "when_noticed",
       "if_dead": "nobody"
     },
-    "north_post": { "name": "@radio_silence.person.north_post", "side": "east" }
+    "north_post": { "name": "@radio_silence.person.north_post", "side": "east" },
+    "four": { "name": "@radio_silence.person.four", "side": "west" }
   },
   "unit_types": {
     "signal_guard": {
@@ -98,6 +99,7 @@
     "way_out": { "path": [[0, -10], [10, -200], [40, -420], [48, -500]] },
     "gone_north": { "at": [48, -500], "radius": 40 },
     "home": { "at": [-440, 85], "radius": 45 },
+    "west_road": { "at": [-250, 58], "radius": 35 },
     "tarn_spot": { "around": "tarn", "radius": 25 }
   },
   "lists": { "lantern": ["scouts", "rifles", "gunners", "sappers"] },
@@ -133,6 +135,7 @@
     }
   },
   "values": {
+    "they_know": { "type": "switch", "start": false },
     "ford_left": { "type": "number", "start": 600 },
     "light_left": { "type": "number", "start": 300 },
     "road_left": { "type": "number", "start": 360 },
@@ -212,6 +215,15 @@
       ]
     },
     "go_on_later": { "kind": "battle", "lines": [{ "who": "voss", "say": "@radio_silence.go_on_later.1", "by": "radio" }] },
+    "four_asks": {
+      "kind": "chatter",
+      "lines": [
+        { "who": "four", "say": "@radio_silence.four_asks.1", "by": "radio" },
+        { "who": "stranger", "say": "@radio_silence.four_asks.2", "by": "radio" }
+      ]
+    },
+    "nobody_answers": { "kind": "chatter", "lines": [{ "who": "voss", "say": "@radio_silence.nobody_answers.1", "by": "radio" }] },
+    "anybody": { "kind": "chatter", "lines": [{ "who": "stranger", "say": "@radio_silence.anybody.1", "by": "radio" }] },
     "go_on": { "kind": "battle", "lines": [{ "who": "voss", "say": "@radio_silence.go_on.1", "by": "radio" }] },
     "quiet_now": {
       "kind": "chatter",
@@ -266,6 +278,8 @@
       ]
     },
     "reserve": { "kind": "battle", "lines": [{ "who": "voss", "say": "@radio_silence.reserve.1", "by": "radio" }] },
+    "no_reply": { "kind": "story", "lines": [{ "who": "north_post", "say": "@radio_silence.no_reply.1", "by": "radio" }] },
+    "reserve_cuts": { "kind": "battle", "lines": [{ "who": "voss", "say": "@radio_silence.reserve_cuts.1", "by": "radio" }] },
     "he_runs": {
       "kind": "story",
       "lines": [
@@ -324,6 +338,18 @@
     "go_on_later": {
       "when": { "all": [{ "after": "4:55" }, { "enters": "start", "who": "lantern", "share": "half" }, { "not": { "value": "down" } }] },
       "do": [{ "talk": "go_on_later" }]
+    },
+    "four_asks": {
+      "when": { "all": [{ "after": "3:10" }, { "not": { "value": "down" } }, { "not": { "value": "four_gone" } }] },
+      "do": [{ "talk": "four_asks" }]
+    },
+    "nobody_answers": {
+      "when": { "all": [{ "after": "11:15" }, { "not": { "value": "down" } }, { "value": "four_gone" }] },
+      "do": [{ "talk": "nobody_answers" }]
+    },
+    "anybody": {
+      "when": { "all": [{ "after": "13:45" }, { "not": { "value": "down" } }] },
+      "do": [{ "talk": "anybody" }]
     },
     "go_on": {
       "when": { "all": [{ "enters": "start", "who": "lantern", "share": "half" }, { "not": { "value": "down" } }] },
@@ -392,21 +418,28 @@
                     {
                       "if": { "chance": 50 },
                       "then": [{ "talk": "reyk_answers" }, { "wait": "1:30" }],
-                      "else": [{ "talk": "not_believed" }]
+                      "else": [{ "talk": "not_believed" }, { "set": "they_know", "to": true }]
                     }
                   ]
                 }
               ],
-              "else": [{ "wait": "0:20" }]
+              "else": [{ "wait": "0:12" }, { "talk": "no_reply" }, { "wait": "0:25" }]
             }
           ],
           "else": [{ "if": { "not": { "value": "noise" } }, "then": [{ "wait": "0:40" }] }]
         },
         { "wait": "0:15" },
         { "send": "reserve" },
-        { "talk": "reserve" },
         { "look": "north_road", "text": "@look.enemy" },
-        { "owner": "reserve", "to": "ai", "place": "station" }
+        {
+          "if": { "value": "they_know" },
+          "then": [
+            { "talk": "reserve_cuts" },
+            { "order": "reserve", "do": "attack", "place": "west_road" },
+            { "owner": "reserve", "to": "ai", "place": "west_road" }
+          ],
+          "else": [{ "talk": "reserve" }, { "owner": "reserve", "to": "ai", "place": "station" }]
+        }
       ]
     },
     "he_runs": {

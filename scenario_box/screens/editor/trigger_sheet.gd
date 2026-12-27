@@ -28,6 +28,9 @@ var view := "lines"
 var id := ""                       # the open trigger, or "" for all of them
 var body: Control
 var _head: HBoxContainer
+var _name: Label
+var _name_wide := 0.0
+var _number: Label
 var _views := {}
 var media: Control:                # sounds and faces, also for a talk and a person
 	get: return page("music")
@@ -53,6 +56,7 @@ func _ready() -> void:
 	bar.custom_minimum_size.y = HEAD
 	add_child(bar)
 	_head = look.row(8)
+	resized.connect(_fit_head)
 	bar.add_child(parts.padded(_head, 14, 9, 12, 9))
 	body = Control.new()
 	body.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -99,6 +103,7 @@ func fill() -> void:
 			one.left()
 	now().visible = true
 	_fill_head()
+	_fit_head()
 	now().fill()
 
 
@@ -165,6 +170,9 @@ func _fill_head() -> void:
 	title.custom_minimum_size.x = minf(title.get_combined_minimum_size().x * 1.05 + 14, 170.0 if window._is_narrow else 400.0)
 	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_head.add_child(title)
+	_name = title
+	_name_wide = title.custom_minimum_size.x
+	_number = null
 	# The buttons of the nodes need that room, and the name stands in the panel beside them, too.
 	title.visible = not (window._is_narrow and e is Dictionary and desk.layer == "triggers" and view != "lines")
 	if e is Dictionary and window.helper_mark(id) != "":
@@ -182,6 +190,7 @@ func _fill_head() -> void:
 			_tag(say("trigger.in_stage", {"stage": mission.shown("stage", e.stage)}))
 	elif e == null and not desk.layer in mission.ALONE:
 		_tag(str(many.size()))
+		_number = _head.get_child(-1)
 	_head.add_child(_spread())
 	if desk.layer != "triggers":
 		for one in now().tools():
@@ -204,6 +213,42 @@ func _fill_head() -> void:
 		b.pressed.connect(show_as.bind(one))
 		row.add_child(b)
 	_head.add_child(row)
+
+
+# With large text in a language with longer words the buttons need the room. The list at the left names the same.
+func _fit_head() -> void:
+	if not is_instance_valid(_name) or _name_wide <= 0.0:
+		return
+	_name.custom_minimum_size.x = _name_wide
+	for one in [_name, _number]:
+		if is_instance_valid(one) and one.has_meta("no_room"):
+			one.remove_meta("no_room")
+			one.visible = true
+	var over := _head.get_combined_minimum_size().x + 26.0 - size.x
+	if over <= 0.0 or size.x < 100.0:
+		return
+	if not _name.visible:
+		_trim_first()
+		return
+	_name.custom_minimum_size.x = maxf(_name_wide - over, 60.0)
+	if over > _name_wide - 60.0:
+		for one in [_name, _number]:
+			if is_instance_valid(one):
+				one.set_meta("no_room", true)
+				one.visible = false
+	_trim_first()
+
+
+func _trim_first() -> void:
+	var over := _head.get_combined_minimum_size().x + 26.0 - size.x
+	for one in _head.get_children():
+		if over > 0.0 and one is Button and one.visible and one.text != "" and one != _name:
+			var wide: float = one.get_combined_minimum_size().x
+			one.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			one.custom_minimum_size.x = maxf(wide - over, 60.0)
+			if one.tooltip_text == "":
+				one.tooltip_text = one.text
+			return
 
 
 func _spread() -> Control:
@@ -301,6 +346,7 @@ func fill_blank(chip: Control, bit: Dictionary, and_next := false) -> void:
 	var word: String = tell.word_of(holder, part)
 	var must: Array = tell.needed(word, part, holder if holder is Dictionary else {})
 	window.filling(trigger)
+	window.blank.not_around = str(holder.order) if holder is Dictionary and holder.has("order") else ""
 	window.blank.ask(near, bit.kind, bit.value, func(value: Variant) -> void:
 		if bit.kind == "order" and value is String and holder is Dictionary:
 			mission.put_in(trigger, mission.parent_of(spot), window._details.mission_details.order_for(holder, value))
@@ -443,12 +489,28 @@ func ask_word(part: String, near: Rect2, done: Callable) -> void:
 		var named: Array = window.quick.steps_by_name(id)
 		all = named.filter(func(one: Array) -> bool: return one[3] == say("then.close")) + all + named.filter(func(one: Array) -> bool: return one[3] != say("then.close"))
 	else:
-		all += window.quick.conditions_by_name()
+		var later: String = say("comes.after")
+		var likely: Array = window.quick.likely_conditions().map(func(one: Array) -> Array:
+			return [one[1], say("when.of", {"who": window.desk.title_of(one[0]), "what": one[2]}), "", say("goal.of.likely"), "", look.words.get("map.also." + str(one[1].keys()[0]), "")])
+		likely.append(["after", later.left(1).to_upper() + later.substr(1), "", say("goal.of.likely"), "", say("comes.also_time")])
+		var names := likely.map(func(one: Array) -> String: return one[1])
+		all = likely + all + window.quick.conditions_by_name().filter(func(one: Array) -> bool: return not one[1] in names)
+	# In a new trigger, what should happen can be said first. Then it asks again when.
+	var trigger := id
+	var to_do := func() -> Array:
+		return all_words("steps").map(func(one: Array) -> Array:
+			var row: Array = one.duplicate()
+			row[0] = func() -> void:
+				if mission.insert(trigger, "do", 0, [window.quick.with_time(fresh(one[0], "steps") if one[0] is String else one[0], "steps")]):
+					ask_word.call_deferred(part, near, done)
+			row[3] = "blank.then"
+			return row)
+	var is_new: bool = part == "conditions" and mission.entry(trigger) is Dictionary and mission.entry(trigger).get("do") is Array and mission.entry(trigger).do.is_empty()
 	window.blank.choose_from(near, all, say("list.find_word" if part == "steps" else "list.find_condition"), func(word: Variant) -> void:
 		if part == "conditions" and word is Dictionary:
 			window.quick.take_condition(word, done)
 		else:
-			done.call(fresh(word, part) if word is String else word.duplicate()))
+			done.call(window.quick.with_time(fresh(word, part) if word is String else word, part)), to_do if is_new else Callable())
 
 
 ## Every word of a kind as a row of that list: [the word or a whole entry, its name, what it does, heading, "", other words].
@@ -493,11 +555,27 @@ func fresh(word: String, part: String) -> Dictionary:
 		# With a single goal or post there is nothing to choose.
 		if out[key] == null and kind in ["goal", "post"]:
 			var some: Array = mission.all_of(kind + "s").keys()
-			if some.size() == 1:
+			# To open one that is there from the start does nothing, so a new one is meant.
+			if some.size() == 1 and (key != "start" or mission._yes(mission.entry("goals." + str(some[0])).get("waits"))):
 				out[key] = str(some[0])
 	if word == "countdown":
 		out["for"] = "5:00"
+	# What a step finds needs a name for the steps after it. Nobody has to think of one.
+	if part == "steps" and NAMED.has(word):
+		out["as"] = _free_name(NAMED[word])
 	return out
+
+const NAMED := {"pick": "chosen", "nearest": "helper", "pick_place": "somewhere", "each": "one"}
+
+
+func _free_name(name: String) -> String:
+	var there := JSON.stringify([mission.entry(id) if id != "" else null, mission.all_of("values").keys()])
+	var free := name
+	for i in range(2, 30):
+		if not there.contains("\"%s\"" % free):
+			break
+		free = "%s_%d" % [name, i]
+	return free
 
 
 ## Asks for a step and puts it before number `at` of a list, such as "do" or "do.1.then".
@@ -519,7 +597,7 @@ func _first_countdown(list: String, at: int) -> void:
 		var value: String = mission.name_of(mission.add("values", {"type": "number", "start": 0}, "time_left"))
 		mission.insert(id, list, at, [{"countdown": value, "for": "5:00"}, {"show": value, "text": called, "like": "time"}]))
 	_choose_step("%s.%d" % [list, at + 1])              # so that the next step comes after both
-	window.toast(window._say("then.countdown", {"what": called}))
+	window.toast(window._say("then.countdown_told", {"what": called}))
 
 
 func add_condition(near: Rect2) -> void:

@@ -62,6 +62,29 @@ static func passed_nobody(s: Dictionary, report: Dictionary, tracks: Dictionary)
 	return out.slice(0, MOST_QUIET)
 
 
+## Why a trigger that waits for somebody in an area never ran: nobody's way led there. {who, place, far} with the metres that were missing
+## at the closest, or an empty Dictionary if it isn't that simple.
+static func missed(s: Dictionary, event: Variant, tracks: Dictionary) -> Dictionary:
+	var when: Variant = event.get("when") if event is Dictionary else null
+	if when is Dictionary and when.get("all") is Array:
+		var those: Array = when["all"].filter(func(c: Variant) -> bool: return c is Dictionary and c.has("enters"))
+		when = those[0] if those.size() == 1 else null
+	if not when is Dictionary or not when.get("enters") is String or not when.get("who") is String:
+		return {}
+	var place: Variant = s.get("places", {}).get(when.enters)
+	if not place is Dictionary or not place.get("at") is Array or place["at"].size() != 2 or not (place.get("radius") is float or place.get("radius") is int):
+		return {}
+	var mid := Vector2(place["at"][0], place["at"][1])
+	var far := INF
+	for n in tracks:
+		if not s.groups.has(n) or not (n == when.who or s.groups[n].get("side") == when.who):
+			continue
+		var way: PackedVector2Array = tracks[n]
+		for i in way.size():
+			far = minf(far, mid.distance_to(Geometry2D.get_closest_point_to_segment(mid, way[maxi(0, i - 1)], way[i])) - float(place.radius))
+	return {"who": when.who, "place": when.enters, "far": far} if far > 1.0 and far < INF else {}
+
+
 ## Goals that count and are still open although their side has won. Players read them on the closing screen and wonder.
 static func left_open(s: Dictionary, report: Dictionary) -> Array:
 	if not report.ended or report.result != "won":

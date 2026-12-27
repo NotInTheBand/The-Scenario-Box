@@ -228,14 +228,14 @@ func open() -> void:
 	_said(said)
 	all.add_child(look.gap(22))
 	_close = look.button(look.say("pause.close"), true)
-	_close.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_close.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_close.pressed.connect(close)
 	all.add_child(_close)
 	_close.grab_focus.call_deferred()
 	# What was said last is what somebody missed.
 	await get_tree().process_frame
 	await get_tree().process_frame
-	if is_instance_valid(said):
+	if is_instance_valid(said) and not told.said.is_empty():
 		said.scroll_vertical = int(said.get_v_scroll_bar().max_value)
 
 
@@ -282,11 +282,15 @@ func _said(into: ScrollContainer) -> void:
 	var list: VBoxContainer = look.column(12)
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	into.add_child(list)
-	if told.said.is_empty():
+	# The briefing first: it is where the task was explained, and nobody can go back to it.
+	var before: Array = told.get("briefing", [])
+	if before.is_empty() and told.said.is_empty():
 		list.add_child(look.label(look.say("pause.nothing_said"), 15, look.FAINT))
-	for line in told.said:
+	for line in before + told.said:
 		var row: HBoxContainer = look.row(14)
-		var when: Label = look.label(look.clock(line.time), 14, look.FAINT)
+		if line.has("time") and not before.is_empty() and is_same(line, told.said[0]):
+			list.add_child(look.rule())
+		var when: Label = look.label(look.clock(line.time) if line.has("time") else "", 14, look.FAINT)
 		when.custom_minimum_size.x = 44
 		when.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		row.add_child(when)

@@ -122,6 +122,7 @@ var hand: RefCounted
 var files: RefCounted
 var first_steps: RefCounted
 var by_keys: RefCounted            # what lies over the editor, without a mouse
+var aim: RefCounted                # and placing things on the flat map
 var quick: RefCounted
 var ready_made: RefCounted:
 	get:
@@ -322,7 +323,7 @@ var _toast_left := 0.0
 const TWO_LINES := 40.0            # always kept free for the hint, or the foot would grow and shrink with it
 const SAYS_LESS := 1240.0              # less than this, and the top bar says less
 var _is_narrow := false
-var _spare := []                # at the top, what leaves first when a small window also has a button of others above it
+var _spare := []                # at the top, what leaves first when a small window has too little room
 var _layers_in: ScrollContainer
 var _was_sharp := 0.0
 var _toast_here: StyleBoxFlat
@@ -499,6 +500,7 @@ func _make_top() -> Control:
 func _fit_top(bar: Control) -> void:
 	if not bar.is_inside_tree():
 		return
+	_fit_spare(bar)
 	var others := bar.get_combined_minimum_size().x - _title.custom_minimum_size.x
 	# With a button of others before it the name takes less, so that "Not saved yet" can still be read.
 	var most := 300.0 if not _room.visible else maxf(300.0 - _room.custom_minimum_size.x, 170.0)
@@ -507,6 +509,26 @@ func _fit_top(bar: Control) -> void:
 	var wide := clampf(floorf(_root.size.x - others), 60.0, most)
 	if wide != _title.custom_minimum_size.x:
 		_title.custom_minimum_size.x = wide
+
+
+# Large text in a language with longer words, or a button of others above the bar: then the guide and Claude leave the top first, and
+# after them undo and redo. F1, Ctrl+K, Ctrl+Z and Ctrl+Y still lead to all of it.
+func _fit_spare(bar: Control) -> void:
+	var gap: int = _title.get_parent().get_theme_constant("separation")
+	var others: float = bar.get_combined_minimum_size().x - _title.custom_minimum_size.x + 60.0
+	var wide := []
+	for some: Array in [_spare, [_undo, _redo]]:
+		wide.append(some.reduce(func(sum: float, one: Control) -> float: return sum + one.get_combined_minimum_size().x + gap, 0.0))
+		if not some[0].visible:
+			others += wide[-1]
+	# The name of the scenario is worth more than two buttons for which there are keys.
+	var stay: bool = not (_is_narrow and _room.visible) and others + 80.0 <= _root.size.x
+	for one in _spare:
+		one.visible = stay
+	if not stay:
+		others -= wide[0]
+	for one in [_undo, _redo]:
+		one.visible = others <= _root.size.x
 
 
 # DefiladeSE's button lies above everything, and the player can move it. The name begins behind it if it would cover the name.
@@ -520,9 +542,7 @@ func _make_room() -> void:
 	if wide != _room.custom_minimum_size.x:
 		_room.custom_minimum_size.x = wide
 		_room.visible = wide > 0.0
-	# F1 and Ctrl+K still lead to what is gone then.
-	for one in _spare:
-		one.visible = not (_is_narrow and _room.visible)
+	_fit_spare(_title.get_parent().get_parent().get_parent())
 
 
 func _make_left() -> Control:
@@ -789,13 +809,13 @@ func _make_middle() -> Control:
 	# Whoever wants to press something at the foot meanwhile gets it back at once.
 	_toast.mouse_entered.connect(func() -> void: _toast_left = minf(_toast_left, 0.01))
 	row.add_child(_toast)
-	_map_foot = look.row(6)
+	_map_foot = look.flow(6)
+	_map_foot.alignment = FlowContainer.ALIGNMENT_END
 	row.add_child(_map_foot)
-	row = _map_foot
 	var things: Button = _switch(_say("foot.snap"), desk.snap_things, func(on: bool) -> void: desk.snap_things = on, _say("foot.snap_tip"))
-	row.add_child(things)
+	_map_foot.add_child(things)
 	var grid: Button = _switch(_say("foot.grid"), desk.snap_grid, func(on: bool) -> void: desk.snap_grid = on, _say("foot.grid_tip"))
-	row.add_child(grid)
+	_map_foot.add_child(grid)
 	eyes = scripts.eyes.new()
 	eyes.desk = desk
 	eyes.symbols = symbols
@@ -810,27 +830,28 @@ func _make_middle() -> Control:
 		_show_hint()
 		view.refresh_light()
 		view.refresh_over(), _say("foot.sight_tip"))
-	row.add_child(_sight)
+	_map_foot.add_child(_sight)
 	_look_choice = parts.chooser(ground.LOOKS.map(func(n: String) -> Array: return [n, _say("foot.look_" + n)]), ground.now, _choose_look)
 	_look_choice.custom_minimum_size = Vector2(118, 26)
+	_look_choice.fit_to_longest_item = false
 	_look_choice.add_theme_font_size_override("font_size", 13)
 	_look_choice.tooltip_text = _say("foot.look_tip")
-	row.add_child(_look_choice)
+	_map_foot.add_child(_look_choice)
 	add_child(ground)
 	ground.choose(ground.now)
 	_beside_switch = _switch(_say("foot.beside"), false, show_beside, _say("foot.beside_tip"))
 	_beside_switch.visible = false
-	row.add_child(_beside_switch)
+	_map_foot.add_child(_beside_switch)
 	_above_switch = _switch(_say("foot.above"), false, look_flat, _say("foot.above_tip"))
 	_above_switch.visible = false
-	row.add_child(_above_switch)
+	_map_foot.add_child(_above_switch)
 	_fit = parts.button("", func() -> void: view.fit(view.whole(), 24.0), "fit", _say("foot.fit"))
-	row.add_child(_fit)
+	_map_foot.add_child(_fit)
 	_views_open = _switch(_say("foot.views"), false, func(on: bool) -> void: _views.visible = on and shows_3d(), _say("foot.views_tip"))
-	row.add_child(_views_open)
+	_map_foot.add_child(_views_open)
 	_make_views(stage)
 	_panels = _switch(_say("foot.panels"), true, show_panels, _say("foot.panels_tip"))
-	row.add_child(_panels)
+	_map_foot.add_child(_panels)
 	return _middle
 
 
@@ -945,6 +966,8 @@ func _make_right() -> Control:
 	_details.mission_details = scripts.mission_details.new()
 	_details.mission_details.window = self
 	by_keys = scripts.by_keys.new()
+	aim = scripts.aim.new()
+	aim.window = self
 	first_steps = scripts.first_steps.new()
 	first_steps.window = self
 	first_steps.setup()
@@ -1233,6 +1256,12 @@ func _follow_map() -> void:
 	var code := str(map.get("code", ""))
 	if code == _shown_code:
 		return
+	if desk.is_other_light(code, _shown_code) and not desk.survey.is_empty() and not _waiting_survey:
+		desk.survey = desk.survey.merged({"code": code}, true)           # no land has changed, so nobody has to be asked
+		view.survey = desk.survey
+		_shown_code = code
+		_details.fill()
+		return
 	_shown_code = code
 	if code == "":
 		_ask += 1            # an answer about the map from before may still come
@@ -1463,8 +1492,15 @@ func filling(trigger: String) -> void:
 func _no_longer_writing(always := false) -> bool:
 	if _writing == "" or not always and desk.layer == "triggers" and desk.chosen == [_writing]:
 		return false
+	_forget_untouched.call_deferred(_writing)
 	_writing = ""
 	return true
+
+
+# A new trigger that was left again before anything was written in it goes away. It would only be a line that says nothing.
+func _forget_untouched(trigger: String) -> void:
+	if desk.edits != null and desk.chosen != [trigger] and parts.same(mission.entry(trigger), {"name": _say("new.trigger_name"), "do": []}):
+		mission.remove([trigger])
 
 
 func _calmer(all: Array) -> Array:
@@ -2150,10 +2186,10 @@ func _fill_side() -> void:
 	if desk.layer == "country.hills" and desk.tool.layer == "":
 		_side_box.visible = true
 		parts.clear(_side_box)
-		var rolling: HBoxContainer = look.row(14)
+		var rolling := _flowing()
 		_side_box.add_child(parts.padded(rolling, 12, 6, 6))
 		_add_roll(rolling)
-		_side_box.reset_size()
+		_let_flow(rolling)
 		return
 	_side_box.visible = desk.tool.layer in ["works", "country.starts", "groups"] and _table(desk.edits.scenario.get("sides")).size() > 1
 	if not _side_box.visible:
@@ -2253,11 +2289,19 @@ func _fill_side_of_houses() -> void:
 	var row := _flowing()
 	_side_box.add_child(parts.padded(row, 12, 6, 6))
 	var add := func(choices: Array, now: Variant, done: Callable) -> void:
-		row.add_child(parts.choice(choices.map(func(c: String) -> Array: return [c, _say("many." + c)]), now, func(value: String) -> void:
+		var chosen := func(value: String) -> void:
 			done.call(value)
 			hand.stop()
 			_show_hint()
-			_fill_side.call_deferred(), true))
+			_fill_side.call_deferred()
+		var named: Array = choices.map(func(c: String) -> Array: return [c, _say("many." + c)])
+		var set_of: Control = parts.choice(named, now, chosen, true)
+		var room: float = maxf(_middle.size.x - 60.0, 200.0)
+		if set_of.get_combined_minimum_size().x > room:
+			set_of.free()
+			set_of = parts.choice(named, now, chosen)
+			set_of.custom_minimum_size.x = room
+		row.add_child(set_of)
 	if desk.tool.layer == "changes":
 		add.call(["damage", "gone"], desk.to_house, func(value: String) -> void: desk.to_house = value)
 		add.call(["all", "half", "few"], desk.to_share, func(value: String) -> void: desk.to_share = value)
@@ -2299,7 +2343,7 @@ func _flowing() -> HFlowContainer:
 	return row
 
 
-func _let_flow(row: HFlowContainer, box: Control) -> void:
+func _let_flow(row: HFlowContainer, box: Control = _side_box) -> void:
 	var wide := 0.0
 	for child in row.get_children():
 		wide += child.get_combined_minimum_size().x + 14.0
@@ -3002,16 +3046,16 @@ func choose_piece(near: Rect2) -> void:
 	var all := []
 	var own: Array = desk.pieces.list(pieces_folder).filter(func(one: Dictionary) -> bool: return not one.get("broken", false))
 	for one in own:
-		all.append([one.file, one.name, "", _say("list.pieces")])
+		all.append([one.file, one.name, "", _say("list.pieces"), _picture_in.bind(one.file)])
 	var ready := _ready_pieces().filter(func(one: Dictionary) -> bool: return not one.get("broken", false))
 	for purpose in PURPOSES:
 		for name in PURPOSES[purpose]:
 			for one in ready:
 				if one.file.get_file().get_basename() == name:
-					all.append([one.file, one.name, one.get("about", ""), _say("pieces.for." + purpose)])
+					all.append([one.file, one.name, one.get("about", ""), _say("pieces.for." + purpose), _picture_in.bind(one.file)])
 	for one in ready:
 		if not all.any(func(row: Array) -> bool: return row[0] == one.file):
-			all.append([one.file, one.name, "", _say("pieces.ready")])
+			all.append([one.file, one.name, "", _say("pieces.ready"), _picture_in.bind(one.file)])
 	blank.choose_from(near, all, _say("list.search"), hold_piece)
 
 
@@ -3021,6 +3065,7 @@ func hold_piece(file: String) -> void:
 	if not read.get("piece") is Dictionary or read.piece.is_empty():
 		toast(_say("pieces.broken", {"what": file.get_file().get_basename(), "why": ""}))
 		return
+	_toast_left = minf(_toast_left, 0.4)         # what to do with the piece stands in the same place
 	hand.hold_copy(read.piece, true, ALONG.get(file.get_file().get_basename(), -1) if file.begins_with(home) else -1)
 	_show_hint()
 
@@ -3063,6 +3108,11 @@ func _fill_piece_rows(all: Array) -> void:
 		_list.add_child(row)
 
 
+func _picture_in(file: String) -> Control:
+	var read: Dictionary = desk.pieces.read(file)
+	return _picture_of(read.piece) if read.get("piece") is Dictionary and not read.piece.is_empty() else null
+
+
 func _picture_of(piece: Dictionary) -> Control:
 	var made: Control = scripts.map_view.new()
 	made.look = look
@@ -3094,6 +3144,7 @@ func _fill_problems() -> void:
 	# While the maker works on something, the panel above needs the room. Then the others say in one line that they are there.
 	var brief: bool = not desk.chosen.is_empty() and some.size() > 1
 	_problems_for = desk.chosen.duplicate()
+	_helped = {}
 	var whole := 0
 	for f in some.slice(0, 60):
 		var own: bool = str(f.get("id", "")) in desk.chosen and whole == 0
@@ -3127,6 +3178,7 @@ func _left_in_mission() -> int:
 	return maxi(first_steps.left(), 1) if _mission_errors > 0 and desk.edits != null and first_steps.is_beginning() else _mission_errors
 
 
+var _helped := {}                # what is missing and has its buttons in the list already
 var _problems_for := []            # what was chosen when they were listed
 
 func _problem_row(f: Dictionary, brief := false) -> Control:
@@ -3166,7 +3218,11 @@ func _problem_row(f: Dictionary, brief := false) -> Control:
 		one_line.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		words.add_child(one_line)
 		row.tooltip_text = ": ".join(both)
-	var some: Control = mend.buttons(f) if not brief else null
+	# What is missing in many places is mended for all of them at once, so the first one has the buttons.
+	var lost: String = mend.lost_by(f) if not brief else ""
+	var some: Control = mend.buttons(f) if not brief and not _helped.has(lost) else null
+	if lost != "":
+		_helped[lost] = true
 	if some != null:
 		words.add_child(look.gap(2))
 		words.add_child(some)
@@ -3393,6 +3449,9 @@ func _fill_hint() -> void:
 	if not _pick.is_empty():
 		_hint.text = ""              # the bar above says it
 		return
+	if aim.hint() != "":
+		_hint.text = _say(aim.hint())
+		return
 	if hand.measuring:
 		_hint.text = _say("hint.measure")
 		return
@@ -3524,6 +3583,8 @@ func _draw_hand(on: Control, shown: Control) -> void:
 	_draw_spot(on, shown)
 	if hand.view == shown:
 		hand.draw(on)
+		if hand.view == view:
+			aim.draw(on)
 	elif beside:
 		hand.draw_beside(on, shown)
 		var p: Vector2 = hand.view.to_map(hand.pointer)
@@ -3716,6 +3777,8 @@ func _view_input(event: InputEvent) -> void:
 			return
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			link.clicked(view.to_map(event.position))
+	if event is InputEventMouse:
+		aim.leave(event.position)
 	if hand.input(event):
 		view.accept_event()
 	if beside:
@@ -3920,9 +3983,10 @@ func _key(event: InputEventKey, writing: bool) -> bool:
 		return false            # these move the camera there, or mean nothing
 	match event.keycode:
 		KEY_ENTER, KEY_KP_ENTER:
-			if hand.draft.is_empty():
-				return false
-			hand.finish_draft()
+			if not aim.enter():
+				if hand.draft.is_empty():
+					return false
+				hand.finish_draft()
 		KEY_BACKSPACE:
 			if hand.measuring:
 				if not hand.tape.is_empty():
@@ -3934,7 +3998,9 @@ func _key(event: InputEventKey, writing: bool) -> bool:
 				hand.undo_draft()
 		KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN:
 			var way: Vector2 = ARROWS[event.keycode]
-			if desk.chosen.is_empty():
+			if aim.arrow(way, event.shift_pressed):
+				pass
+			elif desk.chosen.is_empty():
 				view.pan(-way * 60.0)
 			else:
 				desk.nudge(way * (10.0 if event.shift_pressed else 1.0))
@@ -4940,7 +5006,10 @@ func open_picker() -> void:
 	_picker.view_script = scripts.map_view
 	_picker.symbols = symbols
 	_picker.seen = _maps_seen
-	_picker.has_things = desk.edits.ids().any(func(id: String) -> bool: return not id.begins_with("places"))
+	var now := str(_table(desk.edits.scenario.get("map")).get("code", ""))
+	_picker.is_own = is_same(desk.survey.get("own"), true)
+	_picker.has_things = desk.edits.ids().any(func(id: String) -> bool: return not id.begins_with("places") and not (_picker.is_own and id.begins_with("country."))) \
+		or _picker.is_own and not _maps_seen.any(func(one: Dictionary) -> bool: return one.code == now and one.survey.country == desk.edits.scenario.map.get("country"))
 	_picker.ask.connect(func(message: Dictionary) -> void: said.emit(message))
 	_picker.closed.connect(_close_picker)
 	_picker.taken.connect(_take_map)
@@ -4949,8 +5018,9 @@ func open_picker() -> void:
 		if on == null or not _picker.is_ancestor_of(on):
 			by_keys.ready(button))
 	_root.add_child(_picker)
-	var now := str(_table(desk.edits.scenario.get("map")).get("code", ""))
-	if now != "" and not desk.survey.is_empty() and _table(desk.edits.scenario.map.get("country")).is_empty():
+	if _picker.is_own and _table(desk.edits.scenario.map.get("country")).size() > 0:
+		_picker.begin_with(now, desk.survey.merged({"country": desk.edits.scenario.map.country.duplicate(true)}, true))
+	elif now != "" and not desk.survey.is_empty() and _table(desk.edits.scenario.map.get("country")).is_empty():
 		_picker.add(now, desk.survey)
 	else:
 		_picker.show_again(now)
@@ -4965,6 +5035,7 @@ func _close_picker() -> void:
 func _take_map(code: String, survey: Dictionary) -> void:
 	_close_picker()
 	var is_first: bool = begin.has_no_map(desk.edits.scenario)
+	var is_same_land: bool = is_same(survey.get("own"), true) and survey.country == desk.edits.scenario.map.get("country")
 	desk.edits.begin(_say("do.map"))
 	desk.edits.set_part(["map", "code"], code)
 	desk.edits.set_part(["map", "game"], str(survey.get("game", "")))
@@ -4986,12 +5057,21 @@ func _take_map(code: String, survey: Dictionary) -> void:
 		desk.take_layer("groups")
 		_fit_opened()
 		toast(put, 9.0)
-	elif not is_first and begin.has_things():
+	elif not is_first and not is_same_land and begin.has_things():
 		ask_people(_say("begin.move"), _say("begin.move_text"), [
 			[_say("begin.move_yes"), func() -> void:
 				toast(begin.put_on_map(survey), 9.0)
 				refresh_all()],
 			[_say("begin.move_no"), Callable()]])
+
+
+## Daylight or dusk, from the panel of the map and from Ctrl+K.
+func set_dusk(on: bool) -> void:
+	if not desk.set_dusk(on):
+		toast(_say("light.none"))
+		return
+	_changed([])
+	toast(_say("light.dusk" if on else "light.day"), 7.0)
 
 
 func ask_survey() -> void:
@@ -5424,7 +5504,13 @@ func _fit_foot() -> void:
 	# The hint gets a line of its own before it is cut to two words. That depends on the window and never on what it says, or the map
 	# would move under the hand.
 	var row: Control = _map_foot.get_parent()
-	var alone := room - _foot.get_combined_minimum_size().x < LEAST_HINT
+	var wide := 0.0
+	for one: Control in _map_foot.get_children():
+		if one.visible:
+			wide += one.get_combined_minimum_size().x + 6.0
+	# With large text in a language with longer words the switches take two rows.
+	_map_foot.custom_minimum_size.x = clampf(wide - 6.0, 0.0, maxf(room - 20.0, 100.0))
+	var alone := room - 20.0 - (wide if _map_foot.visible else 0.0) < LEAST_HINT
 	if alone != (_hint.get_parent() != row):
 		_hint.reparent(row.get_parent() if alone else row, false)
 		_hint.get_parent().move_child(_hint, 0)

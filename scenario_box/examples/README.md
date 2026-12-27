@@ -33,7 +33,7 @@ Sgt. Reyk, Cpl. Lind and Cpl. Sima stay dead if they die, and somebody else says
 | Pack | What it is | Worth copying for |
 | --- | --- | --- |
 | `side_by_side` | *Until Morning*, together, about 20 minutes. A village, a winter night, attacks from three sides, and one lorry that could take the villagers away | Waves that somebody can stop early, a vote that costs something, several endings |
-| | *On Three*, together, about 15 minutes. Three teams, three targets, and an alarm that starts with the first bang | Jobs that have to be done at the same moment, an optional goal |
+| | *On Three*, together, about 15 minutes. Three teams, three targets, and a bell that somebody rings unless he is stopped in time. The players say when it all blows up | A countdown for whoever saw them, calls, a post that is stronger in each battle, an ending for two of three |
 | | *Nine Loads*, together, about 14 minutes. Three villages, three trucks, and a bridge that won't stay | Driving back and forth, a score that decides the ending |
 | `face_to_face` | *Three Bells*, against each other, about 15 minutes. Three bells give points to whoever holds their villages, and now and then one counts double. The AI leads a side without players | A score for each side on the screen, signs that change, buttons for a barrage, a draw |
 | | *The Fox*, one against up to three, about 14 minutes. The fox pays for one of three roads and has to stay alive until its guard comes on. The hunters hear rumours, and some are lies. The AI leads a side without players | Sides that know different things, false hints, calls for each role, a countdown for both |

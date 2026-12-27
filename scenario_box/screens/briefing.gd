@@ -79,7 +79,7 @@ func _ready() -> void:
 			told.add_child(row)
 	if briefing.get("troops", "") != "":
 		_head(told, "briefing.troops")
-		told.add_child(look.paragraph(briefing.troops, 6, 16))
+		told.add_child(look.paragraph(briefing.troops, 10, 16))
 
 	all.add_child(look.gap(24))
 	var foot: HBoxContainer = look.row(24)

@@ -27,6 +27,7 @@
   "page.chapter": "{campaign}   ·   Mission {number} of {of}",
   "page.aims": "What you have to do",
   "page.roles": "Roles",
+  "page.brings": "Alone, you pick:",
   "page.roles_each": "Roles on each side",
   "page.chapter_fork": "{campaign}   ·   Mission {number} of {of}, one of two ways",
   "page.a_campaign": "Campaign: {title}",

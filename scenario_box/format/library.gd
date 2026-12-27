@@ -166,6 +166,7 @@ func _look_at(place: Dictionary) -> Dictionary:
 	var told := hash([language, _installed, _translated(place.folder)])
 	if k.told != told:
 		k.told = told
+		k.erase("says")
 		if k.is == "done" and k.job != null:
 			if k.job.good:
 				_speak(k.job.reader)
@@ -458,6 +459,25 @@ func _entry(place: Dictionary, n: String, s: Dictionary, reader, problems: Array
 			e[kind] = true
 	if not problems.is_empty() and not _is_whole(s):
 		return e
+	# The page asks for all of this again whenever it comes to the front, and it's the same until a file, the mods or the language change.
+	var known: Dictionary = _known[place.folder].get_or_add("says", {})
+	if not known.has([place.name, n]):
+		known[[place.name, n]] = _says_of(place, n, s, reader, not problems.is_empty())
+	e.merge(known[[place.name, n]], true)
+	var p: Dictionary = _progress.get(id_of(place.folder) + "/" + n, {})
+	if not p.is_empty():
+		e["progress"] = {"level": str(p.get("level", "")), "won": p.won, "times": int(p.times), "last": float(p.last) if p.get("last") is float else 0.0, "endings": _endings(s, reader, p.endings)}
+		if p.won:                       # a time in which it was lost is no best time
+			e.progress["best"] = float(p.best)
+	var saved := saved_in(id_of(place.folder), n, reader, has_mistakes)
+	if not saved.is_empty():
+		e["saved"] = saved
+	return e
+
+
+# What the page says about a scenario, whatever the player has done in it.
+func _says_of(place: Dictionary, n: String, s: Dictionary, reader, is_stopped: bool) -> Dictionary:
+	var e := {}
 	e.title = reader.words(s.get("title", n))
 	e.about = reader.words(s.get("about", ""))
 	if s.has("minutes"):
@@ -469,19 +489,25 @@ func _entry(place: Dictionary, n: String, s: Dictionary, reader, problems: Array
 	if str(s.get("gods_eye", "yes")) in ["no", "[]"]:
 		e["no_eye"] = true
 	e["plan"] = plan_of(place.name + "/" + n, s, first_seat(s), reader.words)
-	if not problems.is_empty():
+	if is_stopped:
 		e.plan.erase("map")             # nobody knows how much is in it
-	var p: Dictionary = _progress.get(id_of(place.folder) + "/" + n, {})
+	elif e.seats > 1:
+		var brings := _brings_of(s, reader)
+		if not brings.is_empty():
+			e["brings"] = brings
 	e["levels"] = reader.levels(s).keys()
 	e["levels_say"] = reader.levels_say(s)
-	if not p.is_empty():
-		e["progress"] = {"level": str(p.get("level", "")), "won": p.won, "times": int(p.times), "last": float(p.last) if p.get("last") is float else 0.0, "endings": _endings(s, reader, p.endings)}
-		if p.won:                       # a time in which it was lost is no best time
-			e.progress["best"] = float(p.best)
-	var saved := saved_in(id_of(place.folder), n, reader, has_mistakes)
-	if not saved.is_empty():
-		e["saved"] = saved
 	return e
+
+
+# What the roles that somebody leads alone can bring: [{"value", "name", "now", "of": [{"answer", "name"}]}]
+func _brings_of(s: Dictionary, reader) -> Array:
+	var out := []
+	for one in led_with(s, first_seat(s)):
+		for choice in s.seats[one].get("choices", {}).values():
+			if not out.any(func(c): return c.value == choice.value) and s.get("values", {}).get(choice.value) is Dictionary:
+				out.append({"value": choice.value, "name": reader.words(choice.get("name", "")), "now": str(s["values"][choice.value].get("start", "")), "of": choice.of.keys().map(func(a): return {"answer": a, "name": reader.words(choice.of[a].get("name", a))})})
+	return out
 
 
 # For how many it is, their roles, and what the first of them has to do.
@@ -574,7 +600,8 @@ static func first_seat(s: Dictionary) -> String:
 ## What the sketch of a scenario shows (screens/plan.gd). Only places that players may know before the battle: where they start,
 ## where their first goals are, and what the briefing speaks of. The others would give away where the enemy comes from.
 ## `words` makes a text of the file ready to show. With it the sketch has the names that stand on the map right away.
-static func plan_of(id: String, s: Dictionary, seat: String, words := Callable()) -> Dictionary:
+## `taken`: the roles that have a player. `leads` in the answer are the roles whose men this player leads.
+static func plan_of(id: String, s: Dictionary, seat: String, words := Callable(), taken := []) -> Dictionary:
 	var side := str(s.get("seats", {}).get(seat, {}).get("side", ""))
 	var goals := _goal_places(s, side)
 	var known := goals.duplicate()
@@ -599,7 +626,23 @@ static func plan_of(id: String, s: Dictionary, seat: String, words := Callable()
 	for n in s.get("places", {}):
 		if n in known:
 			places[n] = s.places[n]
-	return {"id": id, "places": places, "groups": groups, "side": side, "seat": seat, "goals": goals, "names": names, "map": s.get("map")}
+	return {"id": id, "places": places, "groups": groups, "side": side, "seat": seat, "goals": goals, "names": names, "leads": led_with(s, seat, taken), "map": s.get("map")}
+
+
+## The roles whose men a player with this role leads: their own, and those of nobody that fall to them (`_who_has` in engine.gd).
+static func led_with(s: Dictionary, seat: String, taken := []) -> Array:
+	var seats: Dictionary = s.get("seats", {})
+	return seats.keys().filter(func(one: String) -> bool:
+		var seen := {}
+		while one != "" and one != seat and not one in taken:
+			seen[one] = true
+			var next := str(seats[one].get("if_empty", ""))
+			if next == "":
+				for other in seats:
+					if next == "" and (other == seat or other in taken) and seats[other].get("side", "") == seats[one].get("side", ""):
+						next = other
+			one = next if seats.has(next) and not seen.has(next) else ""
+		return one == seat and one != "")
 
 
 const AT_ONCE := ["0:00", "0:01", "0:02", "0:03", "0:04", "0:05"]

@@ -220,6 +220,11 @@ func test_the_sketch_keeps_secrets() -> void:
 	s.erase("level")
 	s.groups["easy"] = {"side": "west", "at": "road", "with": {"difficulty": "easy"}}
 	check(not lib.plan_of("x", s, "one").groups.has("easy"), "nobody who is only there on another difficulty")
+	var three := {"seats": {"a": {"side": "west"}, "b": {"side": "west"}, "c": {"side": "west", "if_empty": "b"}, "d": {"side": "west", "if_empty": "ai"}, "e": {"side": "east"}}}
+	same(lib.led_with(three, "a"), ["a", "b", "c"], "alone they lead the men of every role on their side, but not what the AI gets")
+	same(lib.led_with(three, "b", ["a", "b"]), ["b", "c"], "with others only what falls to them")
+	same(lib.led_with(three, "a", ["a", "b"]), ["a"], "and nothing that goes to somebody else")
+	same(lib.led_with({"seats": {"a": {"side": "west", "if_empty": "b"}, "b": {"side": "west", "if_empty": "a"}, "c": {"side": "west"}}}, "c"), ["c"], "roles that stand in for each other in a ring end")
 	s.places.hill["name"] = "The hill"
 	s.places.ambush["name"] = "Ambush"
 	s.places.camp["name"] = "Camp"

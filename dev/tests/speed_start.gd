@@ -74,7 +74,8 @@ func _init() -> void:
 		for i in 20:
 			folders.append({"folder": PACKS[i % PACKS.size()], "name": "Pack %d" % i})
 		_time(took, "the page with 20 packs", func() -> void: library.entries(folders, []))
-		_time(took, "the same page again", func() -> void: library.entries(folders, []))
+		for i in 3:              # so short that one hiccup of the computer doubles it
+			_time(took, "the same page again", func() -> void: library.entries(folders, []))
 		for folder in PACKS:
 			_time(took, "check " + folder, func() -> void:
 				var reader = load(HOME + "format/reader.gd").new()

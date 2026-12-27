@@ -193,6 +193,11 @@ func _pages_fit() -> void:
 		if w._right.size.x > w.RIGHT + 0.5:
 			wider.append("%s %d" % [id, w._right.size.x])
 	desk.choose([])
+	for work in ["map", "mission"]:
+		w.set_work(work)
+		await t._wait(0.1)
+		if w._right.get_combined_minimum_size().x > w.RIGHT + 0.5:
+			wider.append("%s, nothing chosen %d" % [work, w._right.get_combined_minimum_size().x])
 	ok("the panel at the right keeps its width: %s" % [wider], wider.is_empty())
 	desk.take_layer("talks")
 	await t._wait(0.15)

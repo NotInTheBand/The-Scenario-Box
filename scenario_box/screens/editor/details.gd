@@ -2,7 +2,7 @@ extends PanelContainer
 ## The right side of the window: what the chosen things are and what can be set on them. Which fields there are
 ## comes from the word list, so a new kind needs nothing here.
 
-const MOST_WIDE := 290.0          # a button in this panel, or it would grow and the map jump to the side
+const MOST_WIDE := 286.0          # what one line may take here
 
 var look: RefCounted
 var parts: RefCounted
@@ -70,6 +70,22 @@ func _fill_now() -> void:
 		_one(desk.chosen[0])
 	else:
 		_many()
+	_keep_width(_all)
+
+
+# Words of other languages can be longer than the panel is wide, and it would push "Play it" out of a small window. So a button ends
+# in "..." then, and a line goes on below.
+func _keep_width(box: Control) -> void:
+	for one in box.get_children():
+		if one is Button and not one is OptionButton and one.text != "" and one.get_combined_minimum_size().x > MOST_WIDE:
+			one.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			one.custom_minimum_size.x = MOST_WIDE
+			if one.tooltip_text == "":
+				one.tooltip_text = one.text
+		elif one is Label and box is VBoxContainer and one.autowrap_mode == TextServer.AUTOWRAP_OFF and one.get_combined_minimum_size().x > MOST_WIDE:
+			one.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		elif one is Container:
+			_keep_width(one)
 
 
 ## Back to the top, for what is new there.
@@ -107,11 +123,7 @@ func _good_for() -> void:
 		var key := "pick.good.%s" % one.what
 		var tip: String = desk.say(key + (".one" if one.get("count") == 1 else ".tip"), one)
 		if one.has("at"):
-			var there: Button = parts.button(desk.say(key), window.show_spot.bind(one.at, one.reach), "", tip)
-			if there.get_combined_minimum_size().x > MOST_WIDE:
-				there.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-				there.custom_minimum_size.x = MOST_WIDE
-			row.add_child(there)
+			row.add_child(parts.button(desk.say(key), window.show_spot.bind(one.at, one.reach), "", tip))
 		else:
 			var plain: Label = look.label(desk.say(key), 13, look.SOFT)
 			plain.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -180,9 +192,7 @@ func _one(id: String) -> void:
 	var free: bool = not desk.is_locked(id)
 	var has_name: bool = desk.map_data.fields_of(layer, entry).has("name")
 	name_field = null
-	var kind: Label = look.heading(desk.kind_name(layer, str(entry.get("kind", ""))))
-	kind.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_all.add_child(kind)
+	_all.add_child(look.heading(desk.kind_name(layer, str(entry.get("kind", "")))))
 	if from_code and not has_name or not free or layer in ["places", "groups"]:
 		_all.add_child(look.paragraph(desk.title_of(id), 2, 19, look.INK, 640))
 	else:

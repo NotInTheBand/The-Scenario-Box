@@ -4,6 +4,7 @@
   "title": "@house_call.title",
   "about": "@house_call.about",
   "minutes": 13,
+  "difficulty": { "says": { "easy": "@house_call.level.easy", "hard": "@house_call.level.hard" } },
   "tried_with": [],
   "needs": [],
   "note": "Comes after The Last Truck if the doctor was left behind. The land is drawn, so the map code only gives its season and size.",
@@ -62,7 +63,8 @@
       "if_dead": "protected",
       "sign": "own_side"
     },
-    "hauke": { "name": "@house_call.person.hauke", "side": "east" }
+    "hauke": { "name": "@house_call.person.hauke", "side": "east" },
+    "post": { "name": "@house_call.person.post", "side": "east" }
   },
   "unit_types": { "doctor": { "from": "rifles", "name": "@house_call.unit.doctor", "men": ["medic"], "uniform": 5 } },
   "places": {
@@ -185,6 +187,25 @@
     "sima_down": { "kind": "story", "lines": [{ "who": "reyk", "say": "@house_call.sima_down.1", "by": "radio" }] },
     "getting_dark": { "kind": "battle", "lines": [{ "who": "voss", "say": "@house_call.getting_dark.1", "by": "radio" }] },
     "nearly_dark": { "kind": "battle", "lines": [{ "who": "reyk", "say": "@house_call.nearly_dark.1", "by": "radio" }] },
+    "washing": {
+      "kind": "chatter",
+      "lines": [
+        { "who": "lind", "say": "@house_call.washing.1", "by": "radio" },
+        { "who": "reyk", "say": "@house_call.washing.2", "by": "radio" }
+      ]
+    },
+    "company_waits": { "kind": "chatter", "lines": [{ "who": "hauke", "say": "@house_call.company_waits.1", "by": "radio" }] },
+    "they_see_the_truck": {
+      "kind": "chatter",
+      "lines": [
+        { "who": "post", "say": "@house_call.they_see_the_truck.1", "by": "radio" },
+        { "who": "hauke", "say": "@house_call.they_see_the_truck.2", "by": "radio" },
+        { "who": "post", "say": "@house_call.they_see_the_truck.3", "by": "radio" },
+        { "who": "hauke", "say": "@house_call.they_see_the_truck.4", "by": "radio" }
+      ]
+    },
+    "turn_round": { "kind": "chatter", "lines": [{ "who": "lind", "say": "@house_call.turn_round.1", "by": "radio" }] },
+    "bandages": { "kind": "chatter", "lines": [{ "who": "reyk", "say": "@house_call.bandages.1", "by": "radio" }] },
     "still_here": { "kind": "chatter", "lines": [{ "who": "voss", "say": "@house_call.still_here.1", "by": "radio" }] },
     "still_here_later": { "kind": "chatter", "lines": [{ "who": "voss", "say": "@house_call.still_here_later.1", "by": "radio" }] },
     "truck_stands": { "kind": "story", "lines": [{ "who": "voss", "say": "@house_call.truck_stands.1", "by": "radio" }] },
@@ -331,6 +352,26 @@
     "contact": {
       "when": { "any": [{ "notices": "east", "what": "west", "at_least": 2 }, { "shot_at": "lantern" }] },
       "do": [{ "talk": "contact" }]
+    },
+    "washing": {
+      "when": { "all": [{ "after": "2:15" }, { "not": { "value": "open_road" } }, { "not": { "done": "find_doctor" } }] },
+      "do": [{ "talk": "washing" }]
+    },
+    "company_waits": {
+      "when": { "all": [{ "after": "4:45" }, { "not": { "value": "open_road" } }, { "not": { "done": "find_doctor" } }] },
+      "do": [{ "talk": "company_waits" }]
+    },
+    "they_see_the_truck": {
+      "when": { "all": [{ "after": "7:20" }, { "not": { "value": "open_road" } }, { "not": { "done": "find_doctor" } }] },
+      "do": [{ "talk": "they_see_the_truck" }]
+    },
+    "turn_round": {
+      "when": { "all": [{ "after": "10:10" }, { "not": { "value": "open_road" } }, { "not": { "done": "find_doctor" } }] },
+      "do": [{ "talk": "turn_round" }]
+    },
+    "bandages": {
+      "when": { "all": [{ "after": "13:20" }, { "not": { "done": "find_doctor" } }] },
+      "do": [{ "talk": "bandages" }]
     },
     "still_here": {
       "when": { "all": [{ "after": "3:30" }, { "not": { "value": "open_road" } }, { "not": { "enters": "orsa", "who": "lantern" } }] },

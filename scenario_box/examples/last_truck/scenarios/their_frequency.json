@@ -4,6 +4,7 @@
   "title": "@their_frequency.title",
   "about": "@their_frequency.about",
   "minutes": 15,
+  "difficulty": { "says": { "easy": "@their_frequency.level.easy", "hard": "@their_frequency.level.hard" } },
   "tried_with": [],
   "needs": [],
   "note": "Three targets in any order; one is enough to leave. What is destroyed here is missing in the last mission. The land is drawn, so the map code only gives its season and size.",
@@ -559,6 +560,9 @@
       "stays_true": "0:05",
       "do": [
         { "finish": "go_home" },
+        { "drop": "guns" },
+        { "drop": "fuel" },
+        { "drop": "strake" },
         {
           "if": { "value": "targets", "equals": 1 },
           "then": [{ "end": "one_down" }],

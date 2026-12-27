@@ -4,6 +4,7 @@
   "title": "@last_truck.title",
   "about": "@last_truck.about",
   "minutes": 13,
+  "difficulty": { "says": { "easy": "@level.easy", "hard": "@level.hard" } },
   "tried_with": [],
   "needs": [],
   "note": "Comes after The Sallow Bridge, but can be played on its own. The land is drawn, so the map code only gives its season and size. x grows to the east and z to the south.",
@@ -470,7 +471,7 @@
       "do": [
         { "finish": "hold_farm" },
         { "hide": "aboard" },
-        { "fail": "stop_south" },
+        { "drop": "stop_south" },
         { "order": "trucks", "do": "move", "along": "west_road" },
         { "send": "cut_off" },
         { "start": "clear_crossroads" },

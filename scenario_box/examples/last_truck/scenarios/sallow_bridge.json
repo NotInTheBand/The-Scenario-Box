@@ -4,6 +4,7 @@
   "title": "@sallow_bridge.title",
   "about": "@sallow_bridge.about",
   "minutes": 10,
+  "difficulty": { "says": { "easy": "@sallow_bridge.level.easy", "hard": "@sallow_bridge.level.hard" } },
   "tried_with": [],
   "needs": [],
   "note": "The first mission of the campaign. The land is drawn, so the map code only gives its season and size.",
@@ -366,12 +367,12 @@
       ]
     },
     "north_manned": {
-      "when": { "all": [{ "enters": "north_trench", "who": "lantern", "at_least": 3 }, { "started": "man_north" }, { "not": { "failed": "man_north" } }] },
+      "when": { "all": [{ "enters": "north_trench", "who": "lantern", "at_least": 3 }, { "started": "man_north" }, { "not": { "value": "column_over" } }] },
       "stays_true": "0:01",
       "do": [{ "finish": "man_north" }]
     },
     "south_manned": {
-      "when": { "all": [{ "enters": "south_trench", "who": "lantern", "at_least": 3 }, { "started": "man_south" }, { "not": { "failed": "man_south" } }] },
+      "when": { "all": [{ "enters": "south_trench", "who": "lantern", "at_least": 3 }, { "started": "man_south" }, { "not": { "value": "column_over" } }] },
       "stays_true": "0:01",
       "do": [{ "finish": "man_south" }]
     },
@@ -415,7 +416,7 @@
     "sima_calls": {
       "when": { "all": [{ "value": "column_over" }, { "said": "maren" }] },
       "stays_true": "0:05",
-      "do": [{ "finish": "hold_bridge" }, { "fail": "man_north" }, { "fail": "man_south" }, { "hide": "trucks_over" }, { "send": "sappers" }, { "talk": "sima" }]
+      "do": [{ "finish": "hold_bridge" }, { "drop": "man_north" }, { "drop": "man_south" }, { "hide": "trucks_over" }, { "send": "sappers" }, { "talk": "sima" }]
     },
     "they_blow_it": {
       "when": { "value": "blow" },

@@ -4,6 +4,7 @@
   "title": "@radio_silence.title",
   "about": "@radio_silence.about",
   "minutes": 14,
+  "difficulty": { "says": { "easy": "@radio_silence.level.easy", "hard": "@radio_silence.level.hard" } },
   "tried_with": [],
   "needs": [],
   "note": "Shows soldiers who notice, an alarm, and somebody who can be taken alive or get away. The land is drawn, so the map code only gives its season and size.",

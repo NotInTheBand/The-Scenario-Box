@@ -4,6 +4,7 @@
   "title": "@hold_your_fire.title",
   "about": "@hold_your_fire.about",
   "minutes": 16,
+  "difficulty": { "says": { "easy": "@hold_your_fire.level.easy", "hard": "@hold_your_fire.level.hard" } },
   "tried_with": [],
   "needs": [],
   "note": "The end of the campaign. Nearly everything decided before changes it: guns, tanks, vehicles, helpers, and who is still there. The land is drawn, so the map code only gives its season and size.",
@@ -660,7 +661,7 @@
     },
     "nobody_comes": {
       "when": { "value": "nobody" },
-      "do": [{ "talk": "let_nobody" }, { "fail": "let_in" }, { "set": "decided", "to": true }]
+      "do": [{ "talk": "let_nobody" }, { "drop": "let_in" }, { "set": "decided", "to": true }]
     },
     "last_attack": {
       "when": { "value": "decided" },

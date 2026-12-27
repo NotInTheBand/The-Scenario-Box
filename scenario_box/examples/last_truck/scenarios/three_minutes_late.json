@@ -4,6 +4,7 @@
   "title": "@three_minutes_late.title",
   "about": "@three_minutes_late.about",
   "minutes": 13,
+  "difficulty": { "says": { "easy": "@three_minutes_late.level.easy", "hard": "@three_minutes_late.level.hard" } },
   "tried_with": [],
   "needs": [],
   "note": "Comes after Radio Silence if the doctor came along. Each truck is a group of its own, so that the ones lost before stay away. The land is drawn, so the map code only gives its season and size.",

@@ -83,11 +83,12 @@ func _land_is_made() -> void:
 func _draw() -> void:
 	if size.x < 8.0 or size.y < 8.0:
 		return
-	if _has_land():
+	if not _has_land():
+		draw_rect(Rect2(Vector2.ZERO, size), PAPER)
+	elif _land.knows_land():
 		_grid()
 		_draw_places()
 		return
-	draw_rect(Rect2(Vector2.ZERO, size), PAPER)
 	if _lines.is_empty():
 		_lines = _heights()
 	for level in _lines:

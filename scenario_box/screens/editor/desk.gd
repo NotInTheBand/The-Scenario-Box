@@ -1075,8 +1075,10 @@ func _look_without(some: Array) -> void:
 ## Sets something down at the nearest spot where the check has nothing against it, in circles around where it is. False if there
 ## is none near enough: then nothing changes.
 func to_free_spot(id: String) -> bool:
-	if not entry(id) is Dictionary or not layer_of(id) in ["buildings", "works", "props", "country.towns"] or is_locked(id):
+	if not entry(id) is Dictionary or not can_go_free(id) or is_locked(id):
 		return false
+	if layer_of(id) in AMONG_LAND:
+		return _to_free_land(id)
 	_look_without([id])
 	var step := 20.0 if layer_of(id) == "country.towns" else 3.0
 	var by := Vector2.INF
@@ -1096,6 +1098,80 @@ func to_free_spot(id: String) -> bool:
 	return true
 
 const RINGS := 14
+const AMONG_LAND := ["country.lakes", "country.starts", "country.plateaus", "country.hills"]          # only a check of the whole map knows where these fit
+
+
+func can_go_free(id: String) -> bool:
+	return layer_of(id) in ["buildings", "works", "props", "country.towns"] or layer_of(id) in AMONG_LAND
+
+
+# The nearest spot where the check has nothing to say that it wouldn't say without this thing. Each look goes through the whole map,
+# so after `LONG_ENOUGH` this gives up: the maker waits for it.
+func _to_free_land(id: String) -> bool:
+	var at: Array = map_data.split(id)
+	var moved: Dictionary = edits.scenario.duplicate()
+	moved["map"] = moved.map.duplicate()
+	moved.map["country"] = moved.map.country.duplicate()
+	var layer: String = at[0].substr(LAND.length())
+	moved.map.country[layer] = moved.map.country[layer].duplicate()
+	var said := func() -> Array:
+		return street.check.check(moved, survey, code_land).filter(func(f: Dictionary) -> bool: return f.level != "note").map(func(f: Dictionary) -> String: return str(f.text))
+	moved.map.country[layer].erase(at[1])
+	var before: Array = said.call()
+	_ground_known = false
+	_ground_without = []
+	var from := Time.get_ticks_msec()
+	for ring in range(1, RINGS + 1):
+		for i in 12:
+			var by := Vector2.from_angle(TAU * i / 12.0) * 25.0 * ring
+			moved.map.country[layer][at[1]] = map_data.placed(at[0], entry(id), by)
+			if said.call().all(func(text: String) -> bool: return text in before):
+				choose([id])
+				nudge(by)
+				return true
+			if Time.get_ticks_msec() - from > LONG_ENOUGH:
+				return false
+	return false
+
+const LONG_ENOUGH := 2500
+
+
+## How far something outside the map has to go to be on it. ZERO if it is there, or too long for the map.
+func way_onto_map(id: String) -> Vector2:
+	var half: float = map_data.half_of(edits.scenario.get("map", {}), survey) - ONTO_MAP
+	var points := points_of(id)
+	if half <= 0.0 or points.is_empty():
+		return Vector2.ZERO
+	var box := Rect2(points[0], Vector2.ZERO)
+	for p in points:
+		box = box.expand(p)
+	if maxf(box.size.x, box.size.y) > half * 2.0:
+		return Vector2.ZERO
+	return box.position.clamp(Vector2(-half, -half), Vector2(half, half) - box.size) - box.position
+
+const ONTO_MAP := 65.0               # metres from the edge, so that starting places are content, too
+
+
+func bring_onto_map(id: String) -> void:
+	choose([id])
+	nudge(way_onto_map(id))
+
+
+## Puts a ford onto the river that is nearest to it.
+func ford_to_river(id: String) -> bool:
+	var at: Vector2 = map_data.middle_of(layer_of(id), entry(id))
+	var best := Vector2.INF
+	for river in map_data.land(edits.scenario.get("map", {}), survey).rivers.values():
+		var line: PackedVector2Array = map_data.points_of("country.rivers", river)
+		for i in range(1, line.size()):
+			var there := Geometry2D.get_closest_point_to_segment(at, line[i - 1], line[i])
+			if at.distance_to(there) < at.distance_to(best):
+				best = there
+	if best == Vector2.INF or is_locked(id):
+		return false
+	choose([id])
+	nudge(best - at)
+	return true
 
 
 ## What all that is chosen was placed or put together as, such as "strongpoint_1". "" if there is more, or something else, too.
@@ -1418,7 +1494,7 @@ func loose_ends(id: String) -> Array:
 	var land: Dictionary = map_data.land(edits.scenario.map if edits.scenario.get("map") is Dictionary else {}, survey)
 	var others: Array = _lines_of("roads", land, name_of(id))
 	var half: float = map_data.half_of(edits.scenario.map if edits.scenario.get("map") is Dictionary else {}, survey)
-	var starts := ids("country.starts").filter(func(start: String) -> bool: return entry(start) is Dictionary).map(hold_of)
+	var starts := ids("country.starts").filter(func(one: String) -> bool: return not points_of(one).is_empty()).map(hold_of)
 	var is_loose := func(end: int) -> bool:
 		var p: Vector2 = line[end]
 		if half > 0.0 and maxf(absf(p.x), absf(p.y)) > half - 20.0 or town_at(p) != "" or ways.is_reached(p, JOINED, others):
@@ -1681,7 +1757,7 @@ func name_near(p: Vector2) -> String:
 	var near := INF
 	for id in ids("country.towns"):
 		var town: Variant = entry(id)
-		if not town is Dictionary or not town.get("name") is String or town.name.strip_edges() == "":
+		if not town is Dictionary or not town.get("name") is String or town.name.strip_edges() == "" or not map_data.is_point(town.get("at")):
 			continue
 		var way: Vector2 = p - map_data.point(town.at)
 		var room: float = map_data.width_of("country.towns", town) * 0.5
@@ -1706,7 +1782,7 @@ func towns_without_area(middle: Vector2) -> Array:
 	var out := []
 	for id in ids("country.towns"):
 		var town: Variant = entry(id)
-		if town is Dictionary and town.get("name") is String and town.name.strip_edges() != "" and not town.name in has:
+		if town is Dictionary and town.get("name") is String and town.name.strip_edges() != "" and not town.name in has and map_data.is_point(town.get("at")):
 			has.append(town.name)
 			out.append([middle.distance_to(map_data.point(town.at)), id])
 	out.sort()

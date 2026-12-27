@@ -470,6 +470,8 @@
   "map.one.join_road": "Join it to the next road",
   "map.one.join_road_tip": "An end of this road lies in open land. This leads it on to the nearest other road.",
   "map.do.to_the_edge": "Lead a river to the edge",
+  "map.one.onto_map": "Bring it onto the map",
+  "map.one.onto_river": "Move it onto the river",
   "map.one.free_spot": "Move it to free ground",
   "map.one.no_free_spot": "There is no free ground near it. Drag it somewhere else, or take away what is in its way.",
   "map.one.to_the_edge": "Lead it past the edge",

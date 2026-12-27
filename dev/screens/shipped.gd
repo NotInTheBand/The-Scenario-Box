@@ -33,6 +33,9 @@ func _tries() -> void:
 	_list = _lib.entries(ids, [])
 	var ids_again := ids.duplicate(true)
 	_check("every mission that comes with the mod can be played", not _list.is_empty() and _list.all(func(e: Dictionary) -> bool: return e.problems.is_empty()))
+	if not "--no-art" in OS.get_cmdline_user_args():
+		_check("a mission of somebody else with the same name has none", screens.look.cover("/somewhere/mods/last_truck", "last_truck") == null
+			and screens.look.cover(box.path_join("examples/last_truck"), "../people/voss") == null)
 	screens.show_page(_list)
 	await _wait(0.2)
 	var only: String = options.get("mission", "")

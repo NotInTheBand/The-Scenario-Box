@@ -15,7 +15,7 @@ from PIL import Image
 
 ART = Path(__file__).resolve().parents[2] / "scenario_box/art"
 KINDS = {                       # folder, largest size, most bytes
-    "cover": ("pages", (960, 640), 170_000),
+    "cover": ("pages", (800, 540), 180_000),      # the page shows it about 500 wide. Larger ones lose more by having fewer colours
     "face": ("people", (300, 360), 45_000),
     "piece": ("editor", (224, 224), 22_000),
 }

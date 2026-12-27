@@ -191,6 +191,7 @@
   },
   "events": {
     "opening": {
+      "folder": "Start",
       "when": { "after": "0:02" },
       "do": [
         { "set": "from_north", "to": "=math.random(0, 1)" },
@@ -202,6 +203,7 @@
       ]
     },
     "contact": {
+      "folder": "Clearing the village",
       "when": { "any": [{ "enters": "stop", "who": "trucks" }, { "enters": "stop", "who": "carrier" }, { "after": "2:30" }] },
       "do": [
         { "talk": "contact", "meanwhile": true },
@@ -216,6 +218,7 @@
       ]
     },
     "village_cleared": {
+      "folder": "Clearing the village",
       "when": {
         "all": [
           { "started": "clear_village" },
@@ -226,6 +229,7 @@
       "stays_true": "0:03"
     },
     "drive_on": {
+      "folder": "A choice",
       "when": { "value": "drive_on" },
       "do": [
         { "talk": "drive_on" },
@@ -237,6 +241,7 @@
       ]
     },
     "bread_first": {
+      "folder": "A choice",
       "note": "Half a minute and eleven loaves, for a warning in time",
       "when": { "value": "bread_first" },
       "do": [
@@ -256,6 +261,7 @@
       ]
     },
     "road_clear": {
+      "folder": "Only on hard",
       "when": {
         "all": [
           { "started": "clear_road" },
@@ -266,6 +272,7 @@
       "do": [{ "finish": "clear_road" }, { "talk": "road_clear" }, { "set": "road_open", "to": true }]
     },
     "no_patience": {
+      "folder": "If nothing happens",
       "when": {
         "all": [
           { "done": "clear_village" },
@@ -280,6 +287,7 @@
       ]
     },
     "road_open": {
+      "folder": "The road and the raiders",
       "when": { "value": "road_open" },
       "do": [
         { "event": "wait_here", "on": true },
@@ -295,6 +303,7 @@
       ]
     },
     "wait_here": {
+      "folder": "Buttons for the player",
       "note": "The trucks stop and go on whenever the player wants. Nobody waits longer than two minutes",
       "off": true,
       "when": {
@@ -310,6 +319,7 @@
       "do": [{ "set": "waiting", "to": true }, { "order": "trucks", "do": "stop" }, { "talk": "wait_here", "meanwhile": true }]
     },
     "go_on": {
+      "folder": "Buttons for the player",
       "note": "On hard it also sends them past whoever lies beside the road",
       "off": true,
       "when": {
@@ -329,36 +339,43 @@
       ]
     },
     "waited_long": {
+      "folder": "Buttons for the player",
       "when": { "value": "waiting" },
       "stays_true": "2:00",
       "repeat": { "rest": "0:05" },
       "do": [{ "set": "waiting", "to": false }, { "resume": "trucks" }, { "talk": "waited_long" }]
     },
     "without_us": {
+      "folder": "Buttons for the player",
       "when": { "all": [{ "value": "waiting" }, { "gone": "infantry" }] },
       "do": [{ "set": "waiting", "to": false }, { "resume": "trucks" }]
     },
     "knitting": {
+      "folder": "If nothing happens",
       "when": { "all": [{ "started": "clear_village" }, { "not": { "done": "clear_village" } }] },
       "stays_true": "1:25",
       "do": [{ "talk": "knitting" }]
     },
     "hungry": {
+      "folder": "If nothing happens",
       "when": { "all": [{ "started": "clear_village" }, { "not": { "done": "clear_village" } }] },
       "stays_true": "2:45",
       "do": [{ "talk": "hungry" }]
     },
     "lamps": {
+      "folder": "If nothing happens",
       "when": { "all": [{ "started": "clear_village" }, { "not": { "done": "clear_village" } }] },
       "stays_true": "4:20",
       "do": [{ "talk": "lamps" }]
     },
     "stove_out": {
+      "folder": "If nothing happens",
       "when": { "all": [{ "started": "clear_village" }, { "not": { "done": "clear_village" } }] },
       "stays_true": "5:20",
       "do": [{ "talk": "stove_out" }]
     },
     "standing": {
+      "folder": "The road and the raiders",
       "when": {
         "all": [
           { "done": "clear_village" },
@@ -373,6 +390,7 @@
       "do": [{ "talk": "standing" }]
     },
     "trucks_never_come": {
+      "folder": "If nothing happens",
       "when": {
         "all": [{ "done": "clear_village" }, { "not": { "done": "deliver" } }, { "not": { "value": "waiting" } }, { "value": "rolling" }]
       },
@@ -387,12 +405,14 @@
       ]
     },
     "infantry_lost": {
+      "folder": "Endings",
       "when": { "all": [{ "gone": "infantry" }, { "not": { "done": "clear_village" } }] },
       "stays_true": "0:05",
       "note": "Once the village is clear, the trucks may still get through by themselves",
       "do": [{ "fail": "clear_village" }, { "fail": "deliver" }, { "end": "lost", "why": "@convoy.infantry_lost" }]
     },
     "nobody_left": {
+      "folder": "Endings",
       "when": {
         "all": [
           { "gone": "infantry" },
@@ -413,10 +433,12 @@
       ]
     },
     "too_late": {
+      "folder": "Endings",
       "when": { "all": [{ "ran_out": "to_dark" }, { "not": { "done": "clear_village" } }] },
       "do": [{ "fail": "clear_village" }, { "fail": "deliver" }, { "end": "lost", "why": "@convoy.too_late" }]
     },
     "all_arrived": {
+      "folder": "Endings",
       "when": { "all": [{ "enters": "town", "who": "trucks", "share": "half" }, { "vehicles": "trucks", "at_least": 3 }] },
       "do": [
         { "finish": "deliver" },
@@ -425,14 +447,17 @@
       ]
     },
     "some_arrived": {
+      "folder": "Endings",
       "when": { "all": [{ "enters": "town", "who": "trucks", "share": "half" }, { "vehicles": "trucks", "at_most": 2 }] },
       "do": [{ "finish": "deliver" }, { "talk": "arrived" }, { "end": "two_trucks" }]
     },
     "truck_lost": {
+      "folder": "The road and the raiders",
       "when": { "any": [{ "vehicles": "trucks", "at_most": 2 }, { "gone": "trucks" }] },
       "do": [{ "fail": "lose_no_truck" }, { "if": { "alive": "trucks" }, "then": [{ "talk": "truck_lost" }] }]
     },
     "trucks_gone": {
+      "folder": "Endings",
       "when": { "gone": "trucks" },
       "do": [
         { "fail": "clear_village" },
@@ -444,14 +469,28 @@
         { "end": "lost", "why": "@convoy.lost" }
       ]
     },
-    "stove": { "when": { "after": "0:24" }, "do": [{ "if": { "not": { "started": "clear_village" } }, "then": [{ "talk": "stove" }] }] },
-    "window": { "when": { "after": "1:25" }, "do": [{ "if": { "not": { "started": "clear_village" } }, "then": [{ "talk": "window" }] }] },
-    "halfway": { "when": { "enters": "road_middle", "who": "trucks" }, "do": [{ "talk": "halfway" }] },
+    "stove": {
+      "folder": "Start",
+      "when": { "after": "0:24" },
+      "do": [{ "if": { "not": { "started": "clear_village" } }, "then": [{ "talk": "stove" }] }]
+    },
+    "window": {
+      "folder": "Start",
+      "when": { "after": "1:25" },
+      "do": [{ "if": { "not": { "started": "clear_village" } }, "then": [{ "talk": "window" }] }]
+    },
+    "halfway": {
+      "folder": "The road and the raiders",
+      "when": { "enters": "road_middle", "who": "trucks" },
+      "do": [{ "talk": "halfway" }]
+    },
     "evening": {
+      "folder": "Clearing the village",
       "when": { "all": [{ "value": "to_dark", "at_most": 120, "at_least": 1 }, { "not": { "done": "clear_village" } }] },
       "do": [{ "talk": "evening" }]
     },
     "last_light": {
+      "folder": "Clearing the village",
       "when": { "all": [{ "value": "to_dark", "at_most": 55, "at_least": 1 }, { "not": { "done": "clear_village" } }] },
       "do": [{ "talk": "last_light" }]
     }

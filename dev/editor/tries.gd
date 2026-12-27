@@ -708,6 +708,12 @@ func _trees_and_things() -> void:
 	var x := -60.0
 	for tile in ["Tree", "Bush", "Car", "Truck", "Bale of hay", "Stack of crates"]:
 		await t.push(tile)
+		if tile in ["Tree", "Car"]:
+			w.toast("something that was said before")
+			w._toast_since -= 2000
+			w._tool_changed()
+			await t._wait(0.6)
+			ok("%s: the line below the map speaks of turning only if it has a front, and nothing older covers it" % tile, w._hint.visible and w._hint.text == say("hint.spot" if tile == "Car" else "hint.spot_only"))
 		await t.click(on(x, 280))
 		x += 14.0
 	ok("each is placed with one click", edits.ids("props").size() == 6)
@@ -2585,7 +2591,14 @@ func _roads_and_names() -> void:
 	desk.choose([loose])
 	await t._wait(0.2)
 	ok("a road in open land has two: %s" % alone, desk.loose_ends(loose) == [0, -1])
-	ok("one press joins one end to the others", await t.push(say("one.join_road")) and desk.loose_ends(loose).size() == 1 and desk.points_of(loose).size() == 3)
+	ok("one press joins one end to the others", await t.push(say("one.join_road")) and desk.loose_ends(loose).size() == 1 and desk.points_of(loose).size() in [2, 3])
+	var led: PackedVector2Array = desk.points_of(loose)
+	ok("and makes no spike there: %s" % led, range(1, led.size() - 1).all(func(i: int) -> bool: return absf((led[i] - led[i - 1]).angle_to(led[i + 1] - led[i])) < deg_to_rad(111.0)))
+	edits.change(loose, {"points": [[alone.x, alone.y], [alone.x + 50, alone.y]]})
+	desk.choose([loose])
+	w.check()
+	ok("two loose ends are one line in the list", w.found.filter(func(f: Dictionary) -> bool: return f.id == loose and "leads nowhere" in f.raw).map(func(f: Dictionary) -> String: return f.text) == [say("problem.both_ends")])
+	edits.undo()
 	await t._wait(0.2)
 	ok("and the list has scrolled to it", w._list.get_children().any(func(row: Node) -> bool: return row.has_meta("id") and row.get_meta("id") == loose and row.get_global_rect().end.y < w.get_viewport().get_visible_rect().size.y))
 	await t.shot("78-joined")
@@ -2622,6 +2635,23 @@ func _roads_and_names() -> void:
 		ok("then nothing is wrong with its ends", not w.found.any(func(f: Dictionary) -> bool: return f.get("id") == stream and str(f.raw).contains("in the middle of the land")))
 		edits.undo()
 	edits.undo()
+	var ring := func(r: float) -> Array: return range(8).map(func(i: int) -> Array: return desk.map_data.to_data(alone + Vector2.from_angle(TAU * i / 8.0) * r))
+	var high: String = edits.add("country.plateaus", {"outline": ring.call(70.0), "level": 1})
+	var top: String = edits.add("country.plateaus", {"outline": ring.call(25.0), "level": 2})
+	stream = edits.add("country.rivers", {"points": [[-w.view.half - 20.0, alone.y + 40], [w.view.half + 20.0, alone.y + 40]], "width": 12})
+	w.check()
+	var cliff: Array = w.found.filter(func(f: Dictionary) -> bool: return f.get("id") == stream and str(f.raw).contains("over the edge of the plateau \"" + desk.name_of(high)))
+	ok("a river through high ground has a button", not cliff.is_empty() and w.mend.ways(cliff[0]).size() == 1)
+	if not cliff.is_empty():
+		var off: Vector2 = desk.hold_of(top) - desk.hold_of(high)
+		var was_at: Vector2 = desk.hold_of(high)
+		w.mend.ways(cliff[0])[0][1].call()
+		w.check()
+		ok("that takes it out of the way, and the upper level goes along", desk.hold_of(high) != was_at and (desk.hold_of(top) - desk.hold_of(high)).distance_to(off) < 0.5 and not w.found.any(func(f: Dictionary) -> bool: return f.get("id") in [high, top, stream] and str(f.raw).contains("plateau \"" + desk.name_of(high))))
+		edits.undo()
+		ok("one undo brings both back", desk.hold_of(high) == was_at and desk.hold_of(top) - desk.hold_of(high) == off)
+	for i in 3:
+		edits.undo()
 	var mid: Vector2 = desk.map_data.middle_of("country.towns", desk.entry(town))
 	var wrong := [["country.lakes", {"points": [[mid.x, mid.y]], "width": 60, "kind": "lake"}, " m of room."],
 		["country.hills", {"points": [[mid.x, mid.y]], "width": 140, "height": 12, "kind": "hill"}, " m are left of this hill"], ["country.starts", {"at": [w.view.half - 5.0, 0], "side": "west"}, "This starting place is too close to the edge"],
@@ -4072,7 +4102,10 @@ func _next_and_play() -> void:
 	ok("why it didn't start is said", w._sheet != null)
 	await _answer(say("close"))
 	w._start_walk()
-	await t._wait(0.6)
+	for i in 30:                  # on a busy computer the land takes longer
+		await t._wait(0.2)
+		if w.mode == "walking":
+			break
 	ok("the mission's side is there in the walk view", w.mode == "walking" and w.in_field() and w.field_view.visible)
 	await t.push(say("top.play"))
 	await t._wait(0.3)

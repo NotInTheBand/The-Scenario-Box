@@ -1106,7 +1106,7 @@ func can_go_free(id: String) -> bool:
 
 
 # The nearest spot where the check has nothing to say that it wouldn't say without this thing. Each look goes through the whole map,
-# so after `LONG_ENOUGH` this gives up: the maker waits for it.
+# so after `LONG_ENOUGH` this gives up: the maker waits for it. A plateau without a ramp has none anywhere.
 func _to_free_land(id: String) -> bool:
 	var at: Array = map_data.split(id)
 	var moved: Dictionary = edits.scenario.duplicate()
@@ -1116,16 +1116,21 @@ func _to_free_land(id: String) -> bool:
 	moved.map.country[layer] = moved.map.country[layer].duplicate()
 	var said := func() -> Array:
 		return street.check.check(moved, survey, code_land).filter(func(f: Dictionary) -> bool: return f.level != "note").map(func(f: Dictionary) -> String: return str(f.text))
-	moved.map.country[layer].erase(at[1])
+	var with_it := [id] + tops_of(id)
+	for one in with_it:
+		moved.map.country[layer].erase(name_of(one))
 	var before: Array = said.call()
 	_ground_known = false
 	_ground_without = []
 	var from := Time.get_ticks_msec()
+	# Something large has to go further, and there isn't time to look everywhere.
+	var step := clampf(map_data.bounds_of(at[0], entry(id)).size.length() * 0.2, 25.0, 60.0)
 	for ring in range(1, RINGS + 1):
 		for i in 12:
-			var by := Vector2.from_angle(TAU * i / 12.0) * 25.0 * ring
-			moved.map.country[layer][at[1]] = map_data.placed(at[0], entry(id), by)
-			if said.call().all(func(text: String) -> bool: return text in before):
+			var by := Vector2.from_angle(TAU * i / 12.0) * step * ring
+			for one in with_it:
+				moved.map.country[layer][name_of(one)] = map_data.placed(at[0], entry(one), by)
+			if said.call().all(func(text: String) -> bool: return text in before or "has no ramp" in text):
 				choose([id])
 				nudge(by)
 				return true
@@ -1516,6 +1521,11 @@ func join_road(id: String) -> void:
 	if best.is_empty():
 		tell(say("hint.no_way"))
 		return
+	# A road that would have to turn back on itself ends there from the start, instead of making a spike.
+	var last := posmod(at, line.size())
+	var before: Vector2 = line[1] if at == 0 else line[last - 1]
+	if line.size() > 1 and absf((line[last] - before).angle_to(best[1] - best[0])) > deg_to_rad(110.0):
+		line.remove_at(last)
 	for p in best.slice(1):
 		if at == 0:
 			line.insert(0, p)
@@ -2219,6 +2229,11 @@ var _roads_held := []            # [road, point, town or starting place, how far
 ## the roads still lead to it. Roads from the map's code are laid anew by the game.
 func hold_roads() -> void:
 	_roads_held = []
+	_tops_held = []
+	for id in chosen:
+		for top in tops_of(id):
+			if not top in chosen and not is_locked(top):
+				_tops_held.append([top, id, hold_of(top) - hold_of(id)])
 	if not is_drawn("country.roads"):
 		return
 	for id in chosen:
@@ -2235,9 +2250,28 @@ func hold_roads() -> void:
 					_roads_held.append([road, i, id, line[i] - middle])
 
 const HOLDS := 25.0
+var _tops_held := []             # [upper plateau, the one it lies on, how far from it]
+
+
+## The plateaus of the next levels that lie on this one. Without it they would have nothing below them, so they go where it goes.
+func tops_of(id: String) -> Array:
+	var outline := points_of(id) if layer_of(id) == "country.plateaus" else PackedVector2Array()
+	if outline.size() < 3 or not is_drawn("country.plateaus"):
+		return []
+	var level: int = _level_of(id)
+	return ids("country.plateaus").filter(func(one: String) -> bool:
+		var line := points_of(one)
+		return one != id and not line.is_empty() and _level_of(one) > level and Array(line).all(func(p: Vector2) -> bool: return Geometry2D.is_point_in_polygon(p, outline)))
+
+
+func _level_of(plateau: String) -> int:
+	var level: Variant = entry(plateau).get("level")
+	return int(level) if level is int or level is float else 1
 
 
 func roads_follow() -> void:
+	for one in _tops_held:
+		edits.move([one[0]], hold_of(one[1]) + one[2] - hold_of(one[0]))
 	var lines := {}
 	for one in _roads_held:
 		if not lines.has(one[0]):

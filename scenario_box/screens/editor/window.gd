@@ -327,6 +327,7 @@ var _was_sharp := 0.0
 var _toast_here: StyleBoxFlat
 var _toast_is_long := false       # it has the place of the switches, too, while it is there
 var _foot_has_switches := true
+var _toast_since := 0             # when it came, in milliseconds
 var _toast_of_tool := false      # it came while a tool was in the hand
 var _details: Control
 var _problems: VBoxContainer
@@ -1410,6 +1411,7 @@ func check() -> void:
 	for f in found:
 		f["raw"] = str(f.text)
 		f["text"] = desk.in_names(str(f.text))
+	_once_for_both_ends()
 	_map_errors = _errors_in(found)
 	if desk.work == "mission":
 		var more := _calmer(_mission_found())
@@ -1427,6 +1429,19 @@ func check() -> void:
 	first_steps.follow()
 	_fill_problems()
 	_fill_top()
+
+
+# The check tells of each end of a road by itself. For the maker it is one road, and one button joins both.
+func _once_for_both_ends() -> void:
+	var first := {}
+	found = found.filter(func(f: Dictionary) -> bool:
+		if not "end of this road leads nowhere" in f.raw:
+			return true
+		if first.has(f.id):
+			first[f.id].text = _say("problem.both_ends")
+			return false
+		first[f.id] = f
+		return true)
 
 
 # Whoever is writing a trigger knows that something is still open in it, and its empty blanks show it. So that isn't called wrong before
@@ -3314,8 +3329,10 @@ func _tool_changed() -> void:
 	hand.draft.clear()
 	if desk.tool.layer != "" and hand.measuring:
 		hand.stop()
-	if desk.tool.layer == "" and _toast_of_tool:
-		_toast_left = minf(_toast_left, 0.4)        # what a tool said to do is over with it
+	# What a tool said to do is over with it, and a new tool says what to do in the same place. Something said
+	# together with taking the tool stays.
+	if (_toast_of_tool if desk.tool.layer == "" else Time.get_ticks_msec() - _toast_since > 1500):
+		_toast_left = minf(_toast_left, 0.4)
 	_fill_strip()
 	_details.fill()
 	view.mouse_default_cursor_shape = Control.CURSOR_ARROW if desk.tool.layer == "" else Control.CURSOR_CROSS
@@ -3376,6 +3393,8 @@ func _fill_hint() -> void:
 		key = "hint.bridge"
 	elif desk.tool.layer != "":
 		key = {"line": "hint.line", "area": "hint.area", "circle": "hint.circle"}.get(desk.tool_shape(), "hint.spot")
+		if key == "hint.spot" and desk.tool.layer != "groups" and not desk.map_data.fields_of(desk.tool.layer, {"kind": desk.tool.kind}).has("facing"):
+			key = "hint.spot_only"     # a tree has no front
 	elif desk.chosen.size() == 1 and desk.layer_of(desk.chosen[0]) == "country.hills":
 		key = "hint.hill_chosen"
 	elif desk.chosen.size() == 1 and desk.layer_of(desk.chosen[0]) == "country.lakes":
@@ -3418,6 +3437,7 @@ func toast(text: String, seconds := 4.0) -> void:
 	_put_toast_away()
 	_toast_text.text = look.plain(text, 300)
 	_toast_left = seconds
+	_toast_since = Time.get_ticks_msec()
 	_toast_of_tool = desk.tool.layer != ""
 	_toast.modulate.a = 1.0
 	_toast.visible = true
@@ -4928,7 +4948,7 @@ func _take_map(code: String, survey: Dictionary) -> void:
 	if put != "":
 		set_work("mission")
 		desk.take_layer("groups")
-		view.fit(_everything(), 24.0)
+		_fit_opened()
 		toast(put, 9.0)
 	elif not is_first and begin.has_things():
 		ask_people(_say("begin.move"), _say("begin.move_text"), [
@@ -5423,7 +5443,10 @@ func _lay_beside(may := true) -> void:
 	_beside_on_way = 0.0
 	# What was in the middle of the map stays there, or the 3D view would have to look elsewhere.
 	var middle := [view.centre, view.gone_along]
+	var was_whole: bool = view.half > 0.0 and view.seen(4.0).encloses(view.whole())
 	_share_out()
+	if was_whole:
+		view.fit(view.whole(), 24.0)        # whoever saw all of the map still does, in half the room or in all of it again
 	view.gone_along = middle[1]
 	view.go_to(middle[0])
 

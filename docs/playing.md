@@ -88,7 +88,7 @@ Still rough: who died and is in the campaign's `carry` doesn't come back in the 
 
 ## 7. Leave a battle and come back
 
-1. A guest who leaves is back in the lobby and finds **Join the battle** there, with the same role.
+1. A guest who leaves is back in the lobby and finds **Join the battle** there, with the same role. Meanwhile the others on that side read who leads those men now, and read it again when the guest is back.
 2. If the host leaves, the lobby closes for everybody, because only the host's computer has the story.
 3. A scenario that came from another player is on the page afterwards, with **Keep** and **Delete**. If it isn't kept, it goes by itself after some days.
 

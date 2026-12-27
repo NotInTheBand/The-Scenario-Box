@@ -190,7 +190,9 @@
     "next": { "type": "word", "start": "church", "of": ["church", "mill", "quarry"] },
     "west_shells_at": { "type": "word", "start": "none", "of": ["none", "church", "mill", "quarry"] },
     "east_shells_at": { "type": "word", "start": "none", "of": ["none", "church", "mill", "quarry"] },
-    "sexton_rests": { "type": "switch", "start": false }
+    "sexton_rests": { "type": "switch", "start": false },
+    "west_squads": { "type": "number", "start": 0, "least": 0, "most": 2 },
+    "east_squads": { "type": "number", "start": 0, "least": 0, "most": 2 }
   },
   "groups": {
     "west_squad_1": { "side": "west", "units": ["rifles"], "at": "west_camp", "seat": "west_line" },
@@ -499,6 +501,16 @@
       "kind": "battle",
       "heard_by": "east",
       "lines": [{ "who": "ringer_east", "say": "@bells.x.behind_3_east", "by": "radio" }]
+    },
+    "early_west": {
+      "kind": "battle",
+      "heard_by": "west",
+      "lines": [{ "who": "ringer_west", "say": "@bells.x.early_west", "by": "radio" }]
+    },
+    "early_east": {
+      "kind": "battle",
+      "heard_by": "east",
+      "lines": [{ "who": "ringer_east", "say": "@bells.x.early_east", "by": "radio" }]
     }
   },
   "events": {
@@ -1256,6 +1268,48 @@
           "then": [{ "talk": "ahead_3_east", "meanwhile": true }],
           "else": [{ "talk": "behind_3_east", "meanwhile": true }]
         }
+      ]
+    },
+    "west_men_early": {
+      "note": "The next men now, for points. A second `send` does nothing, so nobody comes twice.",
+      "when": {
+        "all": [
+          { "called": "@bells.call.men", "to": "west_line" },
+          { "value": "west_points", "at_least": 15 },
+          { "not": { "after": "6:45" } },
+          { "value": "west_squads", "at_most": 1 }
+        ]
+      },
+      "repeat": { "rest": "0:20", "most": 2 },
+      "do": [
+        { "add": "west_points", "by": -15 },
+        {
+          "if": { "all": [{ "value": "west_squads", "equals": 0 }, { "not": { "after": "3:30" } }] },
+          "then": [{ "set": "west_squads", "to": 1 }, { "send": "west_squad_4" }],
+          "else": [{ "set": "west_squads", "to": 2 }, { "send": "west_squad_5" }]
+        },
+        { "talk": "early_west", "meanwhile": true }
+      ]
+    },
+    "east_men_early": {
+      "note": "The next men now, for points. A second `send` does nothing, so nobody comes twice.",
+      "when": {
+        "all": [
+          { "called": "@bells.call.men", "to": "east_line" },
+          { "value": "east_points", "at_least": 15 },
+          { "not": { "after": "6:45" } },
+          { "value": "east_squads", "at_most": 1 }
+        ]
+      },
+      "repeat": { "rest": "0:20", "most": 2 },
+      "do": [
+        { "add": "east_points", "by": -15 },
+        {
+          "if": { "all": [{ "value": "east_squads", "equals": 0 }, { "not": { "after": "3:30" } }] },
+          "then": [{ "set": "east_squads", "to": 1 }, { "send": "east_squad_4" }],
+          "else": [{ "set": "east_squads", "to": 2 }, { "send": "east_squad_5" }]
+        },
+        { "talk": "early_east", "meanwhile": true }
       ]
     }
   },

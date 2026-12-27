@@ -153,7 +153,9 @@
     "ears": { "type": "number", "start": 3, "least": 0, "most": 3 },
     "new_way": { "type": "word", "start": "none", "of": ["none", "north", "west", "east"] },
     "listen_at": { "type": "word", "start": "none", "of": ["none", "north", "west", "east"] },
-    "sightings": { "type": "number", "start": 0, "least": 0, "most": 99 }
+    "sightings": { "type": "number", "start": 0, "least": 0, "most": 99 },
+    "roads_closed": { "type": "switch", "start": false },
+    "closed_for": { "type": "number", "start": 60, "least": 0, "most": 60 }
   },
   "places": {
     "den": { "at": [0, 0], "radius": 30 },
@@ -347,7 +349,19 @@
     "seen_4": { "kind": "battle", "heard_by": "west", "lines": [{ "who": "huntsman", "say": "@fox.x.seen_4", "by": "radio" }] },
     "waits_north": { "kind": "battle", "heard_by": "east", "lines": [{ "who": "vixen", "say": "@fox.x.waits_north", "by": "radio" }] },
     "waits_west": { "kind": "battle", "heard_by": "east", "lines": [{ "who": "vixen", "say": "@fox.x.waits_west", "by": "radio" }] },
-    "waits_east": { "kind": "battle", "heard_by": "east", "lines": [{ "who": "vixen", "say": "@fox.x.waits_east", "by": "radio" }] }
+    "waits_east": { "kind": "battle", "heard_by": "east", "lines": [{ "who": "vixen", "say": "@fox.x.waits_east", "by": "radio" }] },
+    "closed_west": { "kind": "battle", "heard_by": "west", "lines": [{ "who": "huntsman", "say": "@fox.x.closed_west", "by": "radio" }] },
+    "closed_east": { "kind": "battle", "heard_by": "east", "lines": [{ "who": "vixen", "say": "@fox.x.closed_east", "by": "radio" }] },
+    "open_again_west": {
+      "kind": "battle",
+      "heard_by": "west",
+      "lines": [{ "who": "huntsman", "say": "@fox.x.open_again_west", "by": "radio" }]
+    },
+    "open_again_east": {
+      "kind": "battle",
+      "heard_by": "east",
+      "lines": [{ "who": "vixen", "say": "@fox.x.open_again_east", "by": "radio" }]
+    }
   },
   "events": {
     "opening": {
@@ -369,7 +383,7 @@
     "way_west": { "when": { "value": "way", "equals": "west" }, "do": [{ "use": "fox_signs" }, { "look": "west_exit", "to": "east" }] },
     "way_east": { "when": { "value": "way", "equals": "east" }, "do": [{ "use": "fox_signs" }, { "look": "east_exit", "to": "east" }] },
     "guard_is_there": {
-      "when": { "ran_out": "guard_in" },
+      "when": { "all": [{ "ran_out": "guard_in" }, { "not": { "value": "roads_closed" } }] },
       "do": [
         { "hide": "guard_in" },
         { "use": "fox_signs" },
@@ -380,7 +394,7 @@
     "too_early": {
       "when": {
         "all": [
-          { "not": { "ran_out": "guard_in" } },
+          { "any": [{ "not": { "ran_out": "guard_in" } }, { "value": "roads_closed" }] },
           {
             "any": [
               { "all": [{ "value": "way", "equals": "north" }, { "enters": "north_exit", "who": "fox" }] },
@@ -570,7 +584,7 @@
     },
     "new_guard_is_there": {
       "off": true,
-      "when": { "ran_out": "guard_in" },
+      "when": { "all": [{ "ran_out": "guard_in" }, { "not": { "value": "roads_closed" } }] },
       "do": [
         { "hide": "guard_in" },
         { "use": "fox_signs" },
@@ -668,7 +682,8 @@
               { "all": [{ "value": "way", "equals": "west" }, { "enters": "west_exit", "who": "fox" }] },
               { "all": [{ "value": "way", "equals": "east" }, { "enters": "east_exit", "who": "fox" }] }
             ]
-          }
+          },
+          { "not": { "value": "roads_closed" } }
         ]
       },
       "stays_true": "0:03",
@@ -983,6 +998,7 @@
             }
           ]
         },
+        { "wait_until": { "not": { "value": "roads_closed" } }, "give_up": "1:05" },
         { "if": { "value": "way", "equals": "north" }, "then": [{ "order": "renard", "do": "move", "place": "north_exit" }] },
         { "if": { "value": "way", "equals": "west" }, "then": [{ "order": "renard", "do": "move", "place": "west_exit" }] },
         { "if": { "value": "way", "equals": "east" }, "then": [{ "order": "renard", "do": "move", "place": "east_exit" }] }
@@ -1016,7 +1032,7 @@
       ]
     },
     "roads_need_men": {
-      "when": { "after": "5:35" },
+      "when": { "all": [{ "after": "5:35" }, { "not": { "value": "roads_closed" } }] },
       "do": [{ "talk": "open_west", "meanwhile": true }, { "talk": "open_east", "meanwhile": true }]
     },
     "a_word_at_seven": {
@@ -1051,6 +1067,22 @@
       "stays_true": "0:40",
       "repeat": { "rest": "2:30", "most": 3 },
       "do": [{ "look": "east_exit", "text": "@fox.x.waiting", "to": "east" }, { "talk": "waits_east", "meanwhile": true }]
+    },
+    "roads_are_closed": {
+      "note": "One minute in which nobody gets out, not even past a paid guard. Not in the last two minutes, or it would win by itself.",
+      "when": { "all": [{ "called": "@fox.call.close", "to": "wheels" }, { "after": "4:30" }, { "not": { "after": "12:00" } }] },
+      "do": [
+        { "set": "roads_closed", "to": true },
+        { "countdown": "closed_for", "for": "1:00" },
+        { "show": "closed_for", "text": "@fox.show.closed", "like": "time", "to": "everyone" },
+        { "talk": "closed_west", "meanwhile": true },
+        { "talk": "closed_east", "meanwhile": true },
+        { "wait_until": { "ran_out": "closed_for" }, "give_up": "1:05" },
+        { "hide": "closed_for" },
+        { "set": "roads_closed", "to": false },
+        { "talk": "open_again_west", "meanwhile": true },
+        { "talk": "open_again_east", "meanwhile": true }
+      ]
     }
   },
   "own_steps": {

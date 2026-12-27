@@ -5303,7 +5303,10 @@ func _lay_beside(may := true) -> void:
 	_beside_on_way = 0.0
 	# What was in the middle of the map stays there, or the 3D view would have to look elsewhere.
 	var middle := [view.centre, view.gone_along]
+	var was_whole: bool = view.half > 0.0 and view.seen(4.0).encloses(view.whole())
 	_share_out()
+	if was_whole:
+		view.fit(view.whole(), 24.0)        # whoever saw all of the map still does, in half the room or in all of it again
 	view.gone_along = middle[1]
 	view.go_to(middle[0])
 

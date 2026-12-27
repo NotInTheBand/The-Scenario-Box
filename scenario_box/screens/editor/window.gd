@@ -832,7 +832,7 @@ func _make_middle() -> Control:
 		view.refresh_over(), _say("foot.sight_tip"))
 	_map_foot.add_child(_sight)
 	_look_choice = parts.chooser(ground.LOOKS.map(func(n: String) -> Array: return [n, _say("foot.look_" + n)]), ground.now, _choose_look)
-	_look_choice.custom_minimum_size = Vector2(118, 26)
+	_look_choice.custom_minimum_size = Vector2(134, 26)
 	_look_choice.fit_to_longest_item = false
 	_look_choice.add_theme_font_size_override("font_size", 13)
 	_look_choice.tooltip_text = _say("foot.look_tip")
@@ -2345,10 +2345,15 @@ func _flowing() -> HFlowContainer:
 
 
 func _let_flow(row: HFlowContainer, box: Control = _side_box) -> void:
-	var wide := 0.0
-	for child in row.get_children():
-		wide += child.get_combined_minimum_size().x + 14.0
-	row.custom_minimum_size.x = minf(wide, maxf(_middle.size.x - 60.0, 200.0))
+	var room: float = maxf(_middle.size.x - 60.0, 200.0)
+	# As wide as its longest line, or it would cover land with nothing in it.
+	var longest := 0.0
+	var line := 0.0
+	for child: Control in row.get_children():
+		var wide: float = child.get_combined_minimum_size().x
+		line = wide if line == 0.0 or line + 14.0 + wide > room else line + 14.0 + wide
+		longest = maxf(longest, line)
+	row.custom_minimum_size.x = minf(ceilf(longest) + 1.0, room)
 	box.reset_size()
 
 
@@ -4760,7 +4765,9 @@ func show_start() -> void:
 	halves.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	all.add_child(halves)
 	var left: VBoxContainer = look.column(0)
-	left.custom_minimum_size.x = 340 if _is_narrow else 430
+	var own: Array = files.own()
+	# Whoever has missions of their own wants to read their names, with large text too.
+	left.custom_minimum_size.x = 340 if _is_narrow and own.is_empty() else 430
 	halves.add_child(left)
 	var new_one: Button = look.button(_say("start.new"), true)
 	new_one.pressed.connect(make_new)
@@ -4769,7 +4776,6 @@ func show_start() -> void:
 	left.add_child(look.gap(12))
 	left.add_child(look.paragraph(_say("start.about"), 6, 14, look.SOFT))
 	left.add_child(look.gap(22))
-	var own: Array = files.own()
 	var lost: Array = files.kept_new().filter(func(one: Dictionary) -> bool: return one.file != _dropping)
 	left.add_child(look.group(_say("start.mine")))
 	left.add_child(look.gap(8))
@@ -4892,7 +4898,7 @@ func _start_card(one: Dictionary, copy_: bool) -> Button:
 	text.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	text.offset_left = LITTLE.x + 20.0
 	text.offset_right = -10
-	text.add_child(look.paragraph(called, 1, 16, look.INK, 560))
+	text.add_child(look.paragraph(called, 1 if copy_ else 2, 16, look.INK, 560))
 	if copy_:
 		text.add_child(look.paragraph(one.about, 2, 13, look.FAINT))
 	else:

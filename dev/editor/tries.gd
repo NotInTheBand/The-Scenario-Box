@@ -320,6 +320,7 @@ func _own_missions() -> void:
 	await _handbook()
 	await _pages_fit()
 	await _every_thing_fits()
+	await _own_fit()
 	await _without_a_mouse()
 
 
@@ -9014,6 +9015,40 @@ func _something() -> String:
 	var press: Key = ([KEY_Z, KEY_Z, KEY_Y, KEY_C, KEY_V, KEY_D, KEY_A] if ctrl else [KEY_DELETE, KEY_R, KEY_ENTER, KEY_M, KEY_X, KEY_N, KEY_L, KEY_O, KEY_BACKSPACE, KEY_LEFT, KEY_UP, KEY_V, KEY_F]).pick_random()
 	await t.key(press, ctrl)
 	return ("Ctrl+" if ctrl else "") + OS.get_keycode_string(press)
+
+
+## At 150%, what is there only for missions of one's own: their names on the first page, the campaign, a role and a unit type.
+func _own_fit() -> void:
+	var from: Dictionary = w.files.in_folders(w.examples).filter(func(o: Dictionary) -> bool: return o.name.contains("last_truck"))[0]
+	var folder: String = w.files.copy_pack(from.folder, "Names to read")
+	var was: float = w.look.larger
+	w.look.larger = 1.5
+	w._fit_window()
+	w.show_start()
+	await t._wait(0.3)
+	var cut: Array = w._empty.find_children("*", "Label", true, false).filter(func(l: Label) -> bool:
+		return l.text.begins_with("2. ") and l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x > l.size.x + 1.0)
+	ok("names of one's own missions can be read: %s" % [cut.map(func(l: Label) -> String: return "%s in %d" % [l.text, l.size.x])], cut.is_empty())
+	w._drop_empty()
+	w.open_file(folder, from.name)
+	await t._wait(0.4)
+	w._close_picker()
+	w.set_work("mission")
+	var sheet: Control = w._mission_sheet
+	for layer in ["campaign", "seats", "unit_types"]:
+		desk.take_layer(layer)
+		if layer != "campaign":
+			if mission.ids(layer).is_empty():
+				w.begin_entry(layer)
+				await t._wait(0.3)
+				w._close_over()
+			if not mission.ids(layer).is_empty():
+				desk.choose([mission.ids(layer)[0]])
+		await t._wait(0.3)
+		var out := _sticking_out(sheet, sheet)
+		ok("%s with something in it fits at 150%%: %s" % [layer, out], out.is_empty() and sheet.visible)
+	w.look.larger = was
+	w._fit_window()
 
 
 ## One of every kind that can be on a map, with each tool: at 150% nothing widens the panel at the right or sticks out of the middle.

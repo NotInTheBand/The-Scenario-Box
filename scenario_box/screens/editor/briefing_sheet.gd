@@ -330,6 +330,14 @@ func _plan(all: Array) -> void:
 	_all.add_child(plan)
 	# Closer, there would be two houses and no road to know the place by.
 	plan.fit(area.grow(maxf(0.0, (LEAST - area.size.y) * 0.5)), 24.0)
+	# At the edge of the map it moves over, so that no empty strip stays beside the land.
+	var seen: Rect2 = plan.seen()
+	var land: Rect2 = plan.whole()
+	var to := seen.get_center()
+	for i in 2:
+		if seen.size[i] < land.size[i]:
+			to[i] = clampf(to[i], land.position[i] + seen.size[i] * 0.5, land.end[i] - seen.size[i] * 0.5)
+	plan.go_to(to)
 
 
 func _middle(place: Variant) -> Variant:

@@ -9,6 +9,13 @@ var person := {}:
 	set(value):
 		person = value
 		queue_redraw()
+## 0 to 1: how far the head is down, for somebody who talks in noises (talk.gd). A picture moves as a whole.
+var nod := 0.0:
+	set(value):
+		value = snappedf(value, 0.25)
+		if value != nod:
+			nod = value
+			queue_redraw()
 
 
 func _ready() -> void:
@@ -24,7 +31,7 @@ func _draw() -> void:
 		# Fills the frame and keeps its shape. What sticks out is cut off, more below than above.
 		var full: Vector2 = picture.get_size()
 		var part := size / maxf(size.x / full.x, size.y / full.y)
-		draw_texture_rect_region(picture, Rect2(Vector2.ZERO, size), Rect2((full - part) * Vector2(0.5, 0.2), part))
+		draw_texture_rect_region(picture, Rect2(Vector2.ZERO, size * Vector2(1.0, 1.0 + 0.03 * nod)), Rect2((full - part) * Vector2(0.5, 0.2), part))
 	else:
 		_figure(tone)
 	if person.get("radio", false):
@@ -91,7 +98,7 @@ func _figure(tone: Color) -> void:
 		for x in [-25.0, 21.0]:
 			draw_colored_polygon([Vector2(x, -29), Vector2(x + 5, -31), Vector2(x + 6, 2), Vector2(x + 1, 2)], dark)
 	# The head. One side in shadow.
-	draw_set_transform(Vector2(size.x * 0.5, size.y), 0, Vector2(u * how.wide, u))
+	draw_set_transform(Vector2(size.x * 0.5, size.y + 2.2 * nod * u), 0, Vector2(u * how.wide, u))
 	draw_colored_polygon(_curve([Vector2(-14, -68), Vector2(-13, -54), Vector2(-7, -43), Vector2(0, -40), Vector2(7, -43), Vector2(13, -54), Vector2(14, -68)]), skin)
 	draw_colored_polygon([Vector2(2, -68), Vector2(4, -56), Vector2(1, -41), Vector2(7, -43.5), Vector2(12.5, -53), Vector2(13.5, -68)], skin.darkened(0.2))
 	if how.glasses:

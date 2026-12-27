@@ -793,8 +793,13 @@ func _noises() -> void:
 	await _wait(0.1)
 	var some := words.visible_ratio
 	_check("a line has noises while its letters come", sound.is_noise() and sound._voice.playing and some > 0.1 and some < 0.5)
-	_check("music would step back for it", sound._under < 1.0)
+	_check("music would step back for it", sound._quiet > 0.0)
 	await _shot("27-line-with-noises")
+	var nods := range(20).map(func(i: int) -> float:
+		screens._talk.tick(10.5 + i * 0.05)
+		return screens._talk._line_at.face.nod)
+	_check("whoever talks nods with the words: %s" % [nods], nods.max() > 0.5 and nods.min() == 0.0)
+	screens._talk.tick(10.5)
 	await _wait(0.4)
 	_check("they wait when the battle does", sound._voice.stream_paused and words.visible_ratio == some)
 	screens.tick(11.5)
@@ -858,7 +863,7 @@ func _sounds() -> void:
 	screens.tick(1.1)
 	await _wait(0.2)
 	_check("a line with a recording is heard and read", sound.is_talking() and screens._talk._line_words.visible)
-	_check("music steps back for it", sound._under < 1.0)
+	_check("music steps back for it", sound._quiet > 0.0)
 	await _wait(0.4)
 	_check("it waits when the battle does", sound._voice.stream_paused and not sound._music.stream_paused)
 	screens.tick(1.2)

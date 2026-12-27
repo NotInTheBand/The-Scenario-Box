@@ -156,13 +156,13 @@
         { "card": "@cold.title", "sub": "@cold.time" },
         { "set": "from_village", "to": "=math.random(0, 1)" },
         { "mark": "@mark.truck", "place": "wreck", "ink": "blue" },
-        { "talk": "opening" },
-        { "countdown": "to_closed", "for": "11:30" },
+        { "countdown": "to_closed", "for": "12:00" },
         { "show": "to_closed", "text": "@cold.to_closed", "like": "time" },
         {
           "if": { "value": "difficulty", "equals": "hard" },
-          "then": [{ "countdown": "to_patrol", "for": "3:20" }, { "show": "to_patrol", "text": "@cold.to_patrol", "like": "time" }]
-        }
+          "then": [{ "countdown": "to_patrol", "for": "3:30" }, { "show": "to_patrol", "text": "@cold.to_patrol", "like": "time" }]
+        },
+        { "talk": "opening" }
       ]
     },
     "at_the_truck": { "when": { "done": "reach_truck" }, "do": [{ "talk": "found" }] },

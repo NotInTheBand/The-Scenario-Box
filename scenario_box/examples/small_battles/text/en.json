@@ -372,9 +372,8 @@
   "convoy.they_say_south.1": "They say there are riflemen in the wood in the south. They counted twenty.",
   "convoy.mark.raiders": "From here, they say",
   "convoy.road.1": "Somebody's lying beside the road ahead, with rockets. Trucks stay here until they're gone.",
-  "convoy.road.2": "We could also drive very fast. Just say it. I don't mean it.",
+  "convoy.road.2": "We could also go on, very fast. Just say it. I don't mean it.",
   "convoy.road_clear.1": "The road's free. Drivers, off you go.",
-  "convoy.call.through": "Trucks, drive through, fast",
   "convoy.through.1": "I said I didn't mean it! Heads down, all of you!",
   "convoy.no_patience.1": "There'll be no bread left to bring if we stand here. We're driving.",
   "convoy.brief.road": "Who's here?",
@@ -388,7 +387,7 @@
   "trip.road_free.1": "Road's free. Next twelve, quick, before it isn't!",
   "trip.road_anyway.1": "I can't wait any longer. Everybody lie flat, I'm driving through them!",
   "stand.second_beaten.3": "Or if we can't wait any longer. Their mortar can hear a bell, too.",
-  "stand.call.bell": "Ring the bell, so that the relief hurries",
+  "stand.call.bell": "Ring the bell for the relief",
   "stand.bell.1": "Ring it! And everybody away from the tower!",
   "stand.bell.2": "We can hear you down here, Chapel. They're driving faster.",
   "stand.ring_now.1": "Sergeant, that's our tank. Can I ring it now?",
@@ -398,5 +397,7 @@
   "tank.warm.1": "She's warmed up now. That's a hint.",
   "stand.wood_still.1": "The relief is counting its tyres, Chapel. How is that wood coming along?",
   "dorn.light.1": "There's a grey stripe over the hills already. Soon they'll see us as well as we see them.",
-  "convoy.last_light.1": "I'm turning the first truck round in a minute. I don't want to."
+  "convoy.last_light.1": "I'm turning the first truck round in a minute. I don't want to.",
+  "stand.long_way.title": "The Long Way Round",
+  "stand.long_way": "The relief came across the fields after dark, muddy to the doors. The wood was still theirs."
 }

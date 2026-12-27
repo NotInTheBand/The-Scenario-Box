@@ -174,7 +174,8 @@
   "ends_by": "events",
   "endings": {
     "all_here": { "result": "won", "title": "@stand.all_here.title", "text": "@stand.all_here" },
-    "at_a_price": { "result": "won", "title": "@stand.at_a_price.title", "text": "@stand.at_a_price" }
+    "at_a_price": { "result": "won", "title": "@stand.at_a_price.title", "text": "@stand.at_a_price" },
+    "long_way": { "result": "won", "title": "@stand.long_way.title", "text": "@stand.long_way" }
   },
   "briefing": [
     { "say": "@stand.brief.1", "who": "haven", "look": "chapel" },
@@ -351,17 +352,6 @@
         { "talk": "nearly" }
       ]
     },
-    "bell": {
-      "note": "The relief hurries, but the enemy's mortar hears the bell, too",
-      "when": { "all": [{ "called": "@stand.call.bell" }, { "value": "to_relief", "at_least": 60 }] },
-      "do": [
-        { "set": "rung", "to": true },
-        { "add": "to_relief", "by": -45 },
-        { "talk": "bell", "meanwhile": true },
-        { "wait": "0:12" },
-        { "fire": "chapel", "size": "small", "for": "0:10" }
-      ]
-    },
     "wood": {
       "note": "Only on hard: somebody has to leave the chapel and open the road",
       "when": { "all": [{ "value": "difficulty", "equals": "hard" }, { "after": "0:35", "since": "third" }, { "alive": "wood_men" }] },
@@ -432,6 +422,17 @@
       ]
     },
     "no_more_shells": { "when": { "value": "shells", "equals": 0 }, "stays_true": "0:20", "do": [{ "hide": "shells" }] },
+    "bell": {
+      "note": "The relief hurries, but the enemy's mortar hears the bell, too",
+      "when": { "all": [{ "called": "@stand.call.bell" }, { "value": "to_relief", "at_least": 60 }] },
+      "do": [
+        { "set": "rung", "to": true },
+        { "add": "to_relief", "by": -45 },
+        { "talk": "bell", "meanwhile": true },
+        { "wait": "0:12" },
+        { "fire": "chapel", "size": "small", "for": "0:10" }
+      ]
+    },
     "relief_comes": {
       "when": {
         "all": [
@@ -447,9 +448,9 @@
         { "finish": "hold_chapel" },
         { "if": { "value": "rung" }, "then": [{ "talk": "rung_already" }], "else": [{ "talk": "ring_now" }] },
         {
-          "if": { "any": [{ "failed": "keep_riflemen" }, { "failed": "clear_wood" }] },
-          "then": [{ "end": "at_a_price" }],
-          "else": [{ "end": "all_here" }]
+          "if": { "failed": "clear_wood" },
+          "then": [{ "end": "long_way" }],
+          "else": [{ "if": { "failed": "keep_riflemen" }, "then": [{ "end": "at_a_price" }], "else": [{ "end": "all_here" }] }]
         }
       ]
     },

@@ -7,7 +7,7 @@
   "chosen": { "difficulty": "hard" },
   "then": [{ "at": "2:10", "kill": "first_wave" }, { "at": "4:20", "kill": "second_wave" }, { "at": "6:00", "kill": "third_wave" }],
   "expect": {
-    "ending": "at_a_price",
+    "ending": "long_way",
     "ran": ["wood_around"],
     "failed": ["clear_wood"]
   }

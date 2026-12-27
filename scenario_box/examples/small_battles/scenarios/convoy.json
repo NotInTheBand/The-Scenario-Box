@@ -249,11 +249,6 @@
       },
       "do": [{ "finish": "clear_road" }, { "talk": "road_clear" }, { "set": "road_open", "to": true }]
     },
-    "through": {
-      "note": "The trucks can also race past them",
-      "when": { "all": [{ "called": "@convoy.call.through" }, { "started": "clear_road" }, { "not": { "value": "road_open" } }] },
-      "do": [{ "fail": "clear_road" }, { "set": "road_open", "to": true }, { "talk": "through" }]
-    },
     "no_patience": {
       "when": {
         "all": [
@@ -296,9 +291,22 @@
       "do": [{ "set": "waiting", "to": true }, { "order": "trucks", "do": "stop" }, { "talk": "wait_here", "meanwhile": true }]
     },
     "go_on": {
-      "when": { "all": [{ "called": "@convoy.call.go" }, { "value": "waiting" }, { "alive": "trucks" }] },
+      "note": "On hard it also sends them past whoever lies beside the road",
+      "when": {
+        "all": [
+          { "called": "@convoy.call.go" },
+          { "alive": "trucks" },
+          { "any": [{ "value": "waiting" }, { "all": [{ "started": "clear_road" }, { "not": { "value": "road_open" } }] }] }
+        ]
+      },
       "repeat": { "rest": "0:05" },
-      "do": [{ "set": "waiting", "to": false }, { "resume": "trucks" }, { "talk": "go_on", "meanwhile": true }]
+      "do": [
+        {
+          "if": { "all": [{ "started": "clear_road" }, { "not": { "value": "road_open" } }] },
+          "then": [{ "fail": "clear_road" }, { "set": "road_open", "to": true }, { "talk": "through" }],
+          "else": [{ "set": "waiting", "to": false }, { "resume": "trucks" }, { "talk": "go_on", "meanwhile": true }]
+        }
+      ]
     },
     "waited_long": {
       "when": { "value": "waiting" },

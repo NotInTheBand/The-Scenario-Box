@@ -792,13 +792,13 @@ func _noises() -> void:
 	screens.tick(10.5)
 	await _wait(0.1)
 	var some := words.visible_ratio
-	_check("a line has noises while its letters come", sound.is_noise() and sound._voice.playing and some > 0.1 and some < 0.5)
+	_check("a line has noises while its letters come", sound.is_noise() and sound._voice.playing and (some == 1.0 if screens.look.calm else some > 0.1 and some < 0.5))
 	_check("music would step back for it", sound._quiet > 0.0)
 	await _shot("27-line-with-noises")
 	var nods := range(20).map(func(i: int) -> float:
 		screens._talk.tick(10.5 + i * 0.05)
 		return screens._talk._line_at.face.nod)
-	_check("whoever talks nods with the words: %s" % [nods], nods.max() > 0.5 and nods.min() == 0.0)
+	_check("whoever talks nods with the words, but not without motion: %s" % [nods], nods.min() == 0.0 and (nods.max() == 0.0 if screens.look.calm else nods.max() > 0.5))
 	screens._talk.tick(10.5)
 	await _wait(0.4)
 	_check("they wait when the battle does", sound._voice.stream_paused and words.visible_ratio == some)

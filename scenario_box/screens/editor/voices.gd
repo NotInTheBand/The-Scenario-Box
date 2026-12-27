@@ -25,7 +25,7 @@ func fill(all: VBoxContainer) -> void:
 	var record: Button = parts.button(say("media.copy_lines"), copy_lines, "", say("media.copy_lines_tip"))
 	record.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	var asked: Array = lines()
-	var with_it: HBoxContainer = look.row(12)
+	var with_it: HFlowContainer = look.flow(12)
 	with_it.add_child(record)
 	if not asked.is_empty():
 		var have: int = asked.filter(func(l: Dictionary) -> bool: return l.voice is String).size()

@@ -527,6 +527,17 @@ func fingerprint(survey: Dictionary) -> String:
 	return "\n".join(lines).sha256_text().left(12)
 
 
+## The same map in daylight or at dusk: one letter of its code says so, and no land depends on it. "" if this code has no such letter,
+## or isn't one.
+static func in_light(code: Variant, dusk: bool) -> String:
+	var found := RegEx.create_from_string("^([WAD][123]-[0-9A-Z]+-[0-9A-Z]+-[FXR][WE]?)D?(C?-[0-9A-Z]{1,6})\\z").search(code) if code is String else null
+	return found.get_string(1) + ("D" if dusk else "") + found.get_string(2) if found != null else ""
+
+
+static func is_dusk(code: Variant) -> bool:
+	return code is String and in_light(code, true) == code
+
+
 static func _without(entry: Dictionary, key: String) -> Dictionary:
 	var out := entry.duplicate()
 	out.erase(key)

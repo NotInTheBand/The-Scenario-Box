@@ -480,7 +480,7 @@ func _choose_row(row: int) -> void:
 	_empty_detail()
 	_detail.add_child(_sheet(entries[i]))
 	# One line about it is enough at a time.
-	tips.rest(_tip, not notice.is_empty() or _is_small() or not (entries[i].get("lacks", []) as Array).is_empty() or blocked == "" and _played_last() < 0)
+	tips.rest(_tip, not notice.is_empty() or look.big >= 1.3 or not (entries[i].get("lacks", []) as Array).is_empty() or blocked == "" and _played_last() < 0)
 
 
 # Large text in a small window: there is only room for what the page is about.
@@ -624,7 +624,7 @@ func _sheet(entry: Dictionary) -> Control:
 		under.add_child(own)
 		_add_removing(own, entry)
 
-	if not (entry.get("lacks", []) as Array).is_empty() and not _is_small():
+	if not (entry.get("lacks", []) as Array).is_empty() and not _is_small() and (look.big < 1.3 or notice.is_empty() and before_all == null):
 		under.add_child(tips.line("needs"))
 	if not stopped and not entry.has("checking") and not _is_saved(entry) and not (entry.get("brings", []) as Array).is_empty():
 		_add_brings(under, entry)
@@ -680,6 +680,16 @@ func _levels(levels: Array, says: Variant) -> Control:
 		tell.call()
 		level_picked.emit(to))
 	chips.custom_minimum_size.x = look.px(330)
+	# Room for the longest of them, so that the buttons stay under the mouse.
+	var now := level
+	var font: Font = help.get_theme_font("font")
+	for one in levels:
+		level = one
+		tell.call()
+		var high: float = font.get_multiline_string_size(help.text, HORIZONTAL_ALIGNMENT_LEFT, look.px(330), look.px(13), help.max_lines_visible).y
+		help.custom_minimum_size.y = maxf(help.custom_minimum_size.y, high)
+	help.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	level = now
 	tell.call()
 	both.add_child(chips)
 	both.add_child(help)

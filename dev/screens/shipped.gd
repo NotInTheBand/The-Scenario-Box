@@ -15,6 +15,7 @@ const LISTENS := "extends \"%s\"\nvar heard := []\nfunc _show(m: Dictionary, ans
 
 
 func _tries() -> void:
+	screens.last_look = 0.0
 	_backdrop("page")
 	_lib = _script("format/library.gd").new()
 	_lib.load_part = _script

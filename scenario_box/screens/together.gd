@@ -544,8 +544,8 @@ func _fill_room() -> void:
 	if asks and _eye_seen != [v.eye.on, v.eye.plays]:
 		(func() -> void: _parts.side[0].get_parent().scroll_vertical = 0).call_deferred()
 	_eye_seen = [v.eye.on, v.eye.plays] if asks else []
-	# While the scenario itself is still to be fetched, that comes first.
-	var fetches: bool = str(v.question.get("state", "")) in ["offered", "no", "lost"]
+	# Without the scenario nobody can play along, so getting it comes first.
+	var fetches: bool = str(v.question.get("state", "")) in ["offered", "no", "lost", "missing", "refused", "checking"]
 	_put("go", [v.role, v.ready, v.running, v.state, v.can_go_in, v.eye, v.door, fetches, late.is_empty()], func(box: Control) -> void:
 		if v.role == "host":
 			var other: Button = look.button(look.say("together.change"))

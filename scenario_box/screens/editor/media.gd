@@ -87,7 +87,9 @@ func fill() -> void:
 	var used := used_files()
 	var all: Array = files.media()
 	_all.add_child(look.gap(12))
-	_all.add_child(look.heading(say("media.sounds")))
+	var sounds: Label = look.heading(say("media.sounds"))
+	sounds.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_all.add_child(sounds)
 	_all.add_child(look.paragraph(say("media.about_sounds"), 5, 14, look.SOFT))
 	var record: Button = parts.button(say("media.copy_lines"), copy_lines, "", say("media.copy_lines_tip"))
 	record.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN

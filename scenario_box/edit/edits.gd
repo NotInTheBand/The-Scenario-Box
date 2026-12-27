@@ -154,6 +154,16 @@ func rename(id: String, name: String) -> String:
 	return to
 
 
+## Whatever names something that isn't there any more names this one of the same kind from now on. How many entries that changed.
+func point_to(lost: String, other: String) -> int:
+	if mentions == null or _here(lost) != null or _here(other) == null:
+		return 0
+	_step("Choose another for %s" % _data.split(lost)[1])
+	var changed_ones := _rename_mentions(lost, _data.split(other)[1])
+	_step_over(changed_ones)
+	return changed_ones.size()
+
+
 # An order or a condition says only "guard". So a group, a side, a seat, a person and a list may not come to share a name.
 func _is_shared(part: String, name: String) -> bool:
 	for other in ONE_NAME if part in ONE_NAME else []:

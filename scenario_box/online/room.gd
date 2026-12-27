@@ -395,6 +395,14 @@ func _own(id := "") -> Dictionary:
 	return _print_of[id]
 
 
+## The player was outside the game, perhaps to put the missing scenario into the mods folder. So look for it once more.
+func look_anew() -> void:
+	if role == "guest" and view().question.get("state") == "missing":
+		_print_of = {}
+		_looked_for = []
+		_next = 0.0
+
+
 # Not one with mistakes in it: a stranger's lobby may not start what the Scenarios page wouldn't. The check may take many frames.
 func _find_own(folder: String) -> void:
 	scenario = ""

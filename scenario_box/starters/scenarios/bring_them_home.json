@@ -79,6 +79,9 @@
     },
     "pursuers": { "kind": "battle", "lines": [{ "who": "base", "say": "More of them are coming after you. Don't stop.", "by": "radio" }] }
   },
+  "endings": {
+    "won": { "result": "won", "title": "Home", "text": "They had stopped counting on anybody. You came all the same." }
+  },
   "events": {
     "opening": {
       "name": "Opening",
@@ -104,7 +107,7 @@
     "all_dead": {
       "name": "Nobody left to save",
       "when": { "gone": "stranded" },
-      "do": [{ "end": "lost", "why": "There is nobody left to bring home." }]
+      "do": [{ "fail": "find_them" }, { "fail": "bring_home" }, { "end": "lost", "why": "There is nobody left to bring home." }]
     },
     "squad_lost": {
       "name": "Nobody left to go there",
@@ -116,7 +119,7 @@
       "name": "Time is up",
       "note": "Without this, a player who stops could sit here for ever. Change the time in \"Opening\", or delete both.",
       "when": { "ran_out": "time_left" },
-      "do": [{ "end": "lost", "why": "The way home was shut before you got there." }]
+      "do": [{ "fail": "find_them" }, { "fail": "bring_home" }, { "end": "lost", "why": "The way home was shut before you got there." }]
     }
   }
 }

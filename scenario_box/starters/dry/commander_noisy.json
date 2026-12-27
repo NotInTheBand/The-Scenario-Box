@@ -1,0 +1,12 @@
+{
+  "scenario": "find_the_commander",
+  "seed": 1,
+  "minutes": 20,
+  "travel": "0:30",
+  "note": "His men notice the squad, and he is stopped before he is away",
+  "then": [
+    { "at": "2:00", "notice": "guards", "what": "squad", "how": "seen", "count": 3 },
+    { "at": "2:40", "die": "varga" }
+  ],
+  "expect": { "ending": "noisy", "ran": ["alarm", "varga_dead"], "never": ["escaped"] }
+}

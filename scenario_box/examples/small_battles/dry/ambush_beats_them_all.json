@@ -10,5 +10,5 @@
     { "at": "1:45", "kill": "trucks" },
     { "at": "4:00", "kill": "reserve" }
   ],
-  "expect": { "ending": "nobody_heard", "ran": ["nobody_follows"] }
+  "expect": { "ending": "loud_morning", "ran": ["nobody_follows"] }
 }

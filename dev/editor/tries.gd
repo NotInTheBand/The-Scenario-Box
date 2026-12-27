@@ -2455,6 +2455,30 @@ func _another_map() -> void:
 	edits.redo()
 	await t._wait(1.2)
 	ok("which can be done again", w.view.survey.get("code") == "W1-MADE-UP-1")
+	ok("a code without a time of day offers none", not w._details.find_children("*", "Button", true, false).any(func(b: Button) -> bool: return b.text == say("light.dusk_short")))
+	edits.set_part(["map", "code"], "W1-0C3T-R1H1W1-F-C89")
+	await t._wait(1.2)
+	desk.own("country.roads")
+	w.refresh_all()
+	await t._wait(1.5)            # the land drawn just now is asked for
+	var asked: int = w._ask
+	var land: Dictionary = desk.survey.country.duplicate(true)
+	ok("day or dusk is one press", await t.push(say("light.dusk_short")) and edits.scenario.map.code == "W1-0C3T-R1H1W1-FD-C89")
+	await t._wait(1.0)
+	ok("no land is asked for or changed", w._ask == asked and desk.survey.country == land and w.view.survey.code == edits.scenario.map.code and desk.code_land.has("roads") and not w.view.stale)
+	w.anything.open()
+	await t._wait(0.2)
+	await t.write("night")
+	await t.key(KEY_ENTER)
+	await t._wait(0.3)
+	ok("whoever looks for the night finds it, and can take it back", edits.scenario.map.code == "W1-0C3T-R1H1W1-F-C89")
+	for i in 2:
+		edits.undo()
+	ok("undo as well", edits.scenario.map.code == "W1-0C3T-R1H1W1-F-C89")
+	for i in 2:
+		edits.undo()
+	await t._wait(1.2)
+	ok("and the map from before comes back", w.view.survey.get("code") == "W1-MADE-UP-1")
 	# Another program writes a different map into the file.
 	w.save()
 	await t._wait(1.1)          # dates of files count in whole seconds
@@ -2579,7 +2603,7 @@ func _roads_and_names() -> void:
 	edits.change(loose, {"points": [[alone.x, alone.y], [alone.x + 50, alone.y]]})
 	desk.choose([loose])
 	w.check()
-	ok("two loose ends are one line in the list", w.found.filter(func(f: Dictionary) -> bool: return f.id == loose and "leads nowhere" in f.raw).map(func(f: Dictionary) -> String: return f.text) == [say("problem.both_ends")])
+	ok("two loose ends are one line in the list", w.found.filter(func(f: Dictionary) -> bool: return f.id == loose and "leads nowhere" in f.raw).map(func(f: Dictionary) -> String: return f.text) == [say("one.both_ends")])
 	edits.undo()
 	await t._wait(0.2)
 	ok("and the list has scrolled to it", w._list.get_children().any(func(row: Node) -> bool: return row.has_meta("id") and row.get_meta("id") == loose and row.get_global_rect().end.y < w.get_viewport().get_visible_rect().size.y))

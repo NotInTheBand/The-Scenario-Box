@@ -101,6 +101,10 @@ func _to_do() -> Array:
 	add.call(say("any.redo"), "Ctrl+Y", window.redo)
 	add.call(say("menu.paste"), "Ctrl+V", window.paste)
 	add.call(say("any.whole"), "", func() -> void: window.view.fit(window.view.whole(), 24.0), say("any.also.whole"))
+	var code: Variant = desk.edits.scenario.get("map", {}).get("code")
+	if desk.map_data.in_light(code, true) != "":
+		var dusk: bool = desk.map_data.is_dusk(code)
+		add.call(say("light.to_day" if dusk else "light.to_dusk"), "", window.set_dusk.bind(not dusk), say("any.also.light"))
 	add.call(say("menu.measure"), "N", window.measure, say("any.also.measure"))
 	add.call(say("foot.overview"), "", func() -> void: window.show_overview(not window._with_overview.button_pressed), say("any.also.overview"))
 	add.call(say("foot.panels"), "H", func() -> void: window.show_panels(not window._panels.button_pressed))

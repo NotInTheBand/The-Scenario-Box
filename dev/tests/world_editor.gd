@@ -112,6 +112,17 @@ func test_copies() -> void:
 	is_true(a.made_by() == {"box": "0.1.0", "game": "v1"}, "it says who made it")
 
 
+func test_other_light() -> void:
+	var a := an_atlas()
+	var code := "W2-1C2T-R0H0W0-F-Y698T"
+	is_true(a.keep({"code": code}, from_game(code)), "a map in daylight is kept")
+	var dusk: String = map_data.in_light(code, true)
+	is_true(dusk == "W2-1C2T-R0H0W0-FD-Y698T" and map_data.is_dusk(dusk) and not map_data.is_dusk(code) and map_data.in_light(dusk, false) == code, "dusk is one letter of the code")
+	is_true(map_data.in_light("W1-0C3T-R1H1W1-FC-D", true) == "W1-0C3T-R1H1W1-FDC-D" and map_data.in_light("A2-1C4T-R1L2H2W1-FE-DB9", true) == "A2-1C4T-R1L2H2W1-FED-DB9", "with other letters around it, too")
+	is_true(["", "W1-A", "A3U-I00001S-D", null, 5].all(func(x: Variant) -> bool: return map_data.in_light(x, true) == ""), "a code without a light to choose has none")
+	is_true(a.of_code(dusk).code == dusk and same(a.of_code(dusk).country, a.of_code(code).country), "the copy counts for both")
+
+
 func test_bad_codes() -> void:
 	var a := an_atlas()
 	for code in ["", "../x", "..", "a/b", "C:\\x", "\\\\server\\x", "W1 A", "w1", "about", "A".repeat(61), "W1\nA", null, 5, ["W1"]]:
@@ -187,6 +198,9 @@ func test_answers() -> void:
 	is_true(not s.survey_of({"code": made.code, "country": made.survey.country}).is_empty(), "land that is all drawn needs no copy")
 	is_true(s.survey_of({"code": "W1-A"}).is_empty() and s.survey_of({}).is_empty() and s.survey_of({"country": 5}).is_empty(), "otherwise it is unknown")
 	is_true(s._why_unknown({"code": "W2-MADE-UP-5"}) == "land.first_try" and s._why_unknown({"code": "W1-A"}) == "land.unknown", "and it says why")
+	var evening: Dictionary = s._roll({"settings": {"season": "A", "dusk": 1}, "like": made.survey})
+	is_true(evening.code == "A" + made.code.substr(1).replace("-F-", "-FD-") and evening.survey.country == made.survey.country and evening.survey.own, "another season and light, but the same land")
+	is_true(s._roll({"settings": {"season": "A"}, "like": {"own": true, "code": "nonsense"}}).survey.country != made.survey.country, "land without such a code is made anew")
 	var astray: Dictionary = made.survey.country.duplicate(true)
 	astray.roads["astray"] = {"points": [[-300, 301], [-280, 330], [-250, 335]], "width": 6}
 	var after := {"code": made.code, "country": astray}

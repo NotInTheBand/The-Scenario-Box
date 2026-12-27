@@ -42,6 +42,8 @@ New person makes somebody who can speak. To put them on the field alone, press P
 
 Choose size, season and how many towns there are, then press Roll a map until you like one. Realistic autumn, in newer versions of Defilade, comes with lakes and mountains. When you change a setting, a new map comes by itself. Above the map stands what it is good for, such as holding a bridge or an ambush on a road: press it to see where. The same stands beside your map later, on the right while nothing is chosen, and it changes with what you build. The maps you have seen stay in the row at the bottom, so you can go back to one, also when you come back to this page later. If you know the code of a map from the game, type it on the left.
 
+Day or dusk can be changed at any time, on the right while nothing is chosen, and no land moves. Dusk is as dark as it gets, and it stays like that for the whole battle: nobody can play a black night. Men see a little less far then, about a fifth, and tanks and snipers with thermal sights hardly notice it.
+
 What to look for:
 
 - **An attack** needs a village with open ground in front of it, so that the way there matters.

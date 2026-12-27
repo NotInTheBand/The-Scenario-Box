@@ -447,7 +447,7 @@ Soldiers see, hear and get shot at by themselves. `notices` asks what they know:
 
 - In such an event, `$it` is who noticed, `$seen` the group they noticed and `$seen_at` the place, which stays where it is.
 - **They don't tell other groups.** That is what `warn` is for. Give the others an order as well: a warning alone only makes them look.
-- **Nobody sees across the map,** and walls, woods, smoke and the night hide people. A lookout has to be near what they watch, and at the edge of a wood, not in it: the trees are in their way, too.
+- **Nobody sees across the map,** and walls, woods and smoke hide people. At dusk (a `D` in the code of the map, `-FD-` instead of `-F-`) men see a little less far, and it never gets darker than that, so don't write lines about a black night. A lookout has to be near what they watch, and at the edge of a wood, not in it: the trees are in their way, too.
 - **A place can move:** `"riker_spot": { "around": "riker", "radius": 30 }` goes where he goes. `hold` there makes a bodyguard, `attack` a hunt, and `enters` asks who is close to him. `{ "seen_by": "lookout", "radius": 40 }` is where the lookout last noticed somebody.
 - **The place around somebody who dies stays where they fell.** So an attack on `riker_spot` after his death goes to where it happened, not to where he was meant to stand.
 - **Nobody can ask who killed somebody,** or where a shot came from. The nearest thing is `notices` with `$seen`: whom they know of.

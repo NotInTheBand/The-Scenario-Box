@@ -1190,6 +1190,12 @@ func _follow_map() -> void:
 	var code := str(map.get("code", ""))
 	if code == _shown_code:
 		return
+	if desk.is_other_light(code, _shown_code) and not desk.survey.is_empty() and not _waiting_survey:
+		desk.survey = desk.survey.merged({"code": code}, true)           # no land has changed, so nobody has to be asked
+		view.survey = desk.survey
+		_shown_code = code
+		_details.fill()
+		return
 	_shown_code = code
 	if code == "":
 		_ask += 1            # an answer about the map from before may still come
@@ -1385,7 +1391,7 @@ func _once_for_both_ends() -> void:
 		if not "end of this road leads nowhere" in f.raw:
 			return true
 		if first.has(f.id):
-			first[f.id].text = _say("problem.both_ends")
+			first[f.id].text = _say("one.both_ends")
 			return false
 		first[f.id] = f
 		return true)
@@ -4786,13 +4792,17 @@ func open_picker() -> void:
 	_picker.view_script = scripts.map_view
 	_picker.symbols = symbols
 	_picker.seen = _maps_seen
-	_picker.has_things = desk.edits.ids().any(func(id: String) -> bool: return not id.begins_with("places"))
+	var now := str(_table(desk.edits.scenario.get("map")).get("code", ""))
+	_picker.is_own = is_same(desk.survey.get("own"), true)
+	_picker.has_things = desk.edits.ids().any(func(id: String) -> bool: return not id.begins_with("places") and not (_picker.is_own and id.begins_with("country."))) \
+		or _picker.is_own and not _maps_seen.any(func(one: Dictionary) -> bool: return one.code == now and one.survey.country == desk.edits.scenario.map.get("country"))
 	_picker.ask.connect(func(message: Dictionary) -> void: said.emit(message))
 	_picker.closed.connect(_close_picker)
 	_picker.taken.connect(_take_map)
 	_root.add_child(_picker)
-	var now := str(_table(desk.edits.scenario.get("map")).get("code", ""))
-	if now != "" and not desk.survey.is_empty() and _table(desk.edits.scenario.map.get("country")).is_empty():
+	if _picker.is_own and _table(desk.edits.scenario.map.get("country")).size() > 0:
+		_picker.begin_with(now, desk.survey.merged({"country": desk.edits.scenario.map.country.duplicate(true)}, true))
+	elif now != "" and not desk.survey.is_empty() and _table(desk.edits.scenario.map.get("country")).is_empty():
 		_picker.add(now, desk.survey)
 	else:
 		_picker.show_again(now)
@@ -4807,6 +4817,7 @@ func _close_picker() -> void:
 func _take_map(code: String, survey: Dictionary) -> void:
 	_close_picker()
 	var is_first: bool = begin.has_no_map(desk.edits.scenario)
+	var is_same_land: bool = is_same(survey.get("own"), true) and survey.country == desk.edits.scenario.map.get("country")
 	desk.edits.begin(_say("do.map"))
 	desk.edits.set_part(["map", "code"], code)
 	desk.edits.set_part(["map", "game"], str(survey.get("game", "")))
@@ -4828,12 +4839,21 @@ func _take_map(code: String, survey: Dictionary) -> void:
 		desk.take_layer("groups")
 		_fit_opened()
 		toast(put, 9.0)
-	elif not is_first and begin.has_things():
+	elif not is_first and not is_same_land and begin.has_things():
 		ask_people(_say("begin.move"), _say("begin.move_text"), [
 			[_say("begin.move_yes"), func() -> void:
 				toast(begin.put_on_map(survey), 9.0)
 				refresh_all()],
 			[_say("begin.move_no"), Callable()]])
+
+
+## Daylight or dusk, from the panel of the map and from Ctrl+K.
+func set_dusk(on: bool) -> void:
+	if not desk.set_dusk(on):
+		toast(_say("light.none"))
+		return
+	_changed([])
+	toast(_say("light.dusk" if on else "light.day"), 7.0)
 
 
 func ask_survey() -> void:

@@ -20,6 +20,7 @@ var has_things := false
 var rows := []
 var chosen := {}
 var seen := []             # [{code, survey}]
+var is_own := false        # the open mission's land was made here, so another season leaves it as it is
 var at := -1
 
 var _asked := 0
@@ -61,6 +62,9 @@ func _ready() -> void:
 	_settings = look.column(14)
 	all.add_child(parts.scroll(_settings))
 	all.add_child(look.gap(14))
+	if has_things:                      # below the settings and not among them, where it would have to be scrolled to
+		all.add_child(look.paragraph(desk.say("pick.has_things_own" if is_own else "pick.has_things"), 4, 13, look.WARN))
+		all.add_child(look.gap(10))
 	_roll = parts.button(desk.say("pick.roll"), roll)
 	_roll.custom_minimum_size.y = 40
 	_roll.alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -181,6 +185,7 @@ func _take_rows(now: Array) -> void:
 
 func _choose(value: Variant, row: String) -> void:
 	chosen[row] = value
+	_changed_rows.append(row)
 	ask.emit({"m": "settings", "settings": chosen.duplicate()})
 	# A map with it follows by itself, once the hand rests. The one before stays below.
 	_wait_roll = 0.6
@@ -190,7 +195,21 @@ func _process(delta: float) -> void:
 	if _wait_roll > 0.0 and not _waiting:
 		_wait_roll -= delta
 		if _wait_roll <= 0.0:
-			roll()
+			_roll_after_choice()
+
+var _changed_rows := []
+
+
+# Land of one's own can keep its shape in another season or light. The game makes new land from a code, so there it can't.
+func _roll_after_choice() -> void:
+	var only_light: bool = is_own_shown() and _changed_rows.all(func(row: String) -> bool: return row in LIGHT)
+	roll(seen[at].survey if only_light else {})
+
+const LIGHT := ["season", "dusk"]
+
+
+func is_own_shown() -> bool:
+	return at >= 0 and at < seen.size() and is_same(seen[at].survey.get("own"), true)
 
 
 ## The maps seen before, with this one in front if it is among them.
@@ -201,6 +220,23 @@ func show_again(code: String) -> void:
 			return
 	if not seen.is_empty():
 		show_one(seen.size() - 1)
+
+
+## The land of the open mission, with what was drawn on it since.
+func begin_with(code: String, survey: Dictionary) -> void:
+	for i in seen.size():
+		if seen[i].code == code:
+			seen[i] = {"code": code, "survey": survey}
+	add(code, survey)
+
+
+# The buttons say in which season and light the land that is shown lies.
+func _follow_light() -> void:
+	var code: String = seen[at].code
+	var now := {"season": code.left(1), "dusk": 1 if code.contains("-FD-") else 0}
+	if is_own_shown() and (chosen.get("season") != now.season or int(chosen.get("dusk", 0)) != now.dusk):
+		chosen.merge(now, true)
+		_fill_settings()
 
 
 func add(code: String, survey: Dictionary) -> void:
@@ -231,6 +267,8 @@ func show_one(i: int) -> void:
 		"houses": one.survey.get("houses", []).size(), "bridges": one.survey.get("bridges", []).size()}))
 	_facts.add_theme_color_override("font_color", look.WARN if not wrong.is_empty() else look.SOFT)
 	_use.disabled = false
+	_changed_rows = []
+	_follow_light()
 	_fill_good()
 	_fill_strip()
 
@@ -241,9 +279,9 @@ func _wait(text: String) -> void:
 	_use.disabled = true
 
 
-func roll() -> void:
+func roll(like := {}) -> void:
 	_wait_roll = -1.0
-	_send({"settings": chosen.duplicate()})
+	_send({"settings": chosen.duplicate()} if like.is_empty() else {"settings": chosen.duplicate(), "like": like})
 
 
 ## A typed code may stand for another map than people expect, so the game says which one it really gives.
@@ -279,9 +317,6 @@ func _fill_settings() -> void:
 		made.size_flags_horizontal = SIZE_FILL if choices.size() <= FEW else SIZE_SHRINK_BEGIN
 		one.add_child(made)
 		_settings.add_child(one)
-	if has_things:
-		_settings.add_child(look.gap(4))
-		_settings.add_child(look.paragraph(desk.say("pick.has_things"), 5, 13, look.WARN))
 
 
 # What this map is good for. A press shows where.

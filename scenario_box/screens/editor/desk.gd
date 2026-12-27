@@ -171,12 +171,28 @@ func take_survey(now: Dictionary) -> void:
 	_ground_known = false
 	_planned = []
 	_planned_roads = []
-	if now.get("code") != survey.get("code"):
+	if now.get("code") != survey.get("code") and not is_other_light(now.get("code"), survey.get("code")):
 		code_land = {}
 	survey = now
 	for n in now.country if now.get("country") is Dictionary else {}:
 		if not is_drawn(LAND + n) and now.country[n] is Dictionary:
 			code_land[n] = now.country[n]
+
+
+## Is it the same map, only at another time of day?
+func is_other_light(a: Variant, b: Variant) -> bool:
+	return map_data.in_light(a, false) != "" and map_data.in_light(a, false) == map_data.in_light(b, false)
+
+
+## The map in daylight or at dusk. All of its land stays. False if its code has no light to choose.
+func set_dusk(on: bool) -> bool:
+	var code: String = map_data.in_light(edits.scenario.get("map", {}).get("code"), on)
+	if code == "":
+		return false
+	edits.begin(say("do.light"))
+	edits.set_part(["map", "code"], code)
+	edits.finish()
+	return true
 
 
 ## A thing by its id, also when it is part of the land that still comes from the code.

@@ -294,6 +294,20 @@
     },
     "five_minutes": { "kind": "story", "lines": [{ "who": "voss", "say": "@their_frequency.five_minutes.1", "by": "radio" }] },
     "go_on_later": { "kind": "battle", "lines": [{ "who": "voss", "say": "@their_frequency.go_on_later.1", "by": "radio" }] },
+    "net_6": {
+      "kind": "chatter",
+      "lines": [
+        { "who": "depot", "say": "@their_frequency.net_6.1", "by": "radio" },
+        { "who": "battery", "say": "@their_frequency.net_6.2", "by": "radio" }
+      ]
+    },
+    "net_7": {
+      "kind": "chatter",
+      "lines": [
+        { "who": "battery", "say": "@their_frequency.net_7.1", "by": "radio" },
+        { "who": "aide", "say": "@their_frequency.net_7.2", "by": "radio" }
+      ]
+    },
     "go_on": { "kind": "battle", "lines": [{ "who": "voss", "say": "@their_frequency.go_on.1", "by": "radio" }] },
     "two_minutes": { "kind": "battle", "lines": [{ "who": "voss", "say": "@their_frequency.two_minutes.1", "by": "radio" }] },
     "lind_down": { "kind": "story", "lines": [{ "who": "reyk", "say": "@their_frequency.lind_down.1", "by": "radio" }] },
@@ -532,8 +546,16 @@
     },
     "five_minutes": { "when": { "value": "light_left", "at_most": 300 }, "do": [{ "talk": "five_minutes" }] },
     "go_on_later": {
-      "when": { "all": [{ "after": "6:30" }, { "enters": "start", "who": "lantern", "share": "half" }, { "value": "targets", "equals": 0 }] },
+      "when": { "all": [{ "after": "8:00" }, { "enters": "start", "who": "lantern", "share": "half" }, { "value": "targets", "equals": 0 }] },
       "do": [{ "talk": "go_on_later" }]
+    },
+    "net_6": {
+      "when": { "all": [{ "after": "12:00" }, { "not": { "value": "loud" } }, { "value": "targets", "equals": 0 }] },
+      "do": [{ "talk": "net_6" }]
+    },
+    "net_7": {
+      "when": { "all": [{ "after": "16:20" }, { "not": { "value": "loud" } }, { "value": "targets", "equals": 0 }] },
+      "do": [{ "talk": "net_7" }]
     },
     "go_on": {
       "when": { "enters": "start", "who": "lantern", "share": "half" },

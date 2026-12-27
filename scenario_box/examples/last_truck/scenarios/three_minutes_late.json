@@ -221,6 +221,16 @@
     },
     "lind_down": { "kind": "story", "lines": [{ "who": "reyk", "say": "@three_minutes_late.lind_down.1", "by": "radio" }] },
     "sima_down": { "kind": "story", "lines": [{ "who": "reyk", "say": "@three_minutes_late.sima_down.1", "by": "radio" }] },
+    "berta": {
+      "kind": "chatter",
+      "lines": [
+        { "who": "lind", "say": "@three_minutes_late.berta.1", "by": "radio" },
+        { "who": "reyk", "say": "@three_minutes_late.berta.2", "by": "radio" }
+      ]
+    },
+    "nearly": { "kind": "chatter", "lines": [{ "who": "brandt", "say": "@three_minutes_late.nearly.1", "by": "radio" }] },
+    "platform": { "kind": "chatter", "lines": [{ "who": "voss", "say": "@three_minutes_late.platform.1", "by": "radio" }] },
+    "early": { "kind": "chatter", "lines": [{ "who": "brandt", "say": "@three_minutes_late.early.1", "by": "radio" }] },
     "still_here": { "kind": "chatter", "lines": [{ "who": "voss", "say": "@three_minutes_late.still_here.1", "by": "radio" }] },
     "still_here_later": { "kind": "chatter", "lines": [{ "who": "voss", "say": "@three_minutes_late.still_here_later.1", "by": "radio" }] },
     "trucks_stand": {
@@ -346,6 +356,22 @@
       "do": [{ "talk": "contact" }]
     },
     "on_the_way": { "when": { "all": [{ "after": "0:50" }, { "not": { "shot_at": "lantern" } }, { "not": { "done": "open_orsa" } }] }, "do": [{ "talk": "on_the_way" }] },
+    "berta": {
+      "when": { "all": [{ "after": "2:10" }, { "not": { "done": "open_orsa" } }] },
+      "do": [{ "talk": "berta" }]
+    },
+    "nearly": {
+      "when": { "all": [{ "after": "8:10" }, { "not": { "done": "open_orsa" } }] },
+      "do": [{ "talk": "nearly" }]
+    },
+    "platform": {
+      "when": { "all": [{ "after": "10:40" }, { "not": { "done": "open_orsa" } }] },
+      "do": [{ "talk": "platform" }]
+    },
+    "early": {
+      "when": { "all": [{ "after": "13:20" }, { "not": { "done": "open_orsa" } }] },
+      "do": [{ "talk": "early" }]
+    },
     "still_here": {
       "when": { "all": [{ "after": "3:30" }, { "not": { "done": "open_orsa" } }, { "not": { "enters": "orsa", "who": "lantern" } }] },
       "do": [{ "talk": "still_here" }]

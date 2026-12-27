@@ -68,7 +68,8 @@
       "sign": "when_noticed",
       "if_dead": "nobody"
     },
-    "north_post": { "name": "@radio_silence.person.north_post", "side": "east" }
+    "north_post": { "name": "@radio_silence.person.north_post", "side": "east" },
+    "four": { "name": "@radio_silence.person.four", "side": "west" }
   },
   "unit_types": {
     "signal_guard": {
@@ -212,6 +213,15 @@
       ]
     },
     "go_on_later": { "kind": "battle", "lines": [{ "who": "voss", "say": "@radio_silence.go_on_later.1", "by": "radio" }] },
+    "four_asks": {
+      "kind": "chatter",
+      "lines": [
+        { "who": "four", "say": "@radio_silence.four_asks.1", "by": "radio" },
+        { "who": "stranger", "say": "@radio_silence.four_asks.2", "by": "radio" }
+      ]
+    },
+    "nobody_answers": { "kind": "chatter", "lines": [{ "who": "voss", "say": "@radio_silence.nobody_answers.1", "by": "radio" }] },
+    "anybody": { "kind": "chatter", "lines": [{ "who": "stranger", "say": "@radio_silence.anybody.1", "by": "radio" }] },
     "go_on": { "kind": "battle", "lines": [{ "who": "voss", "say": "@radio_silence.go_on.1", "by": "radio" }] },
     "quiet_now": {
       "kind": "chatter",
@@ -324,6 +334,18 @@
     "go_on_later": {
       "when": { "all": [{ "after": "4:55" }, { "enters": "start", "who": "lantern", "share": "half" }, { "not": { "value": "down" } }] },
       "do": [{ "talk": "go_on_later" }]
+    },
+    "four_asks": {
+      "when": { "all": [{ "after": "3:10" }, { "not": { "value": "down" } }, { "not": { "value": "four_gone" } }] },
+      "do": [{ "talk": "four_asks" }]
+    },
+    "nobody_answers": {
+      "when": { "all": [{ "after": "11:15" }, { "not": { "value": "down" } }, { "value": "four_gone" }] },
+      "do": [{ "talk": "nobody_answers" }]
+    },
+    "anybody": {
+      "when": { "all": [{ "after": "13:45" }, { "not": { "value": "down" } }] },
+      "do": [{ "talk": "anybody" }]
     },
     "go_on": {
       "when": { "all": [{ "enters": "start", "who": "lantern", "share": "half" }, { "not": { "value": "down" } }] },

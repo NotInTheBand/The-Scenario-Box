@@ -221,6 +221,7 @@
     "count_lost": { "kind": "battle", "lines": [{ "who": "reyk", "say": "@sallow_bridge.count.lost", "by": "radio" }] },
     "in_place": { "kind": "chatter", "lines": [{ "who": "lind", "say": "@sallow_bridge.in_place.1", "by": "radio" }] },
     "scouts": { "kind": "battle", "lines": [{ "who": "lind", "say": "@sallow_bridge.scouts.1", "by": "radio" }] },
+    "truck_stands": { "kind": "story", "lines": [{ "who": "reyk", "say": "@sallow_bridge.truck_stands.1", "by": "radio" }, { "who": "voss", "say": "@sallow_bridge.truck_stands.2", "by": "radio" }] },
     "maren": {
       "kind": "story",
       "lines": [
@@ -400,9 +401,13 @@
       "do": [{ "send": "scouts" }, { "wait": "0:15" }, { "talk": "scouts" }, { "look": "far_wood", "text": "@sallow_bridge.look.wood" }]
     },
     "maren_calls": { "when": { "after": "1:50" }, "do": [{ "talk": "maren" }] },
+    "truck_stands": {
+      "when": { "all": [{ "after": "2:50" }, { "not": { "value": "column_over" } }] },
+      "do": [{ "talk": "truck_stands" }]
+    },
     "column_is_over": {
       "when": {
-        "any": [{ "value": "trucks_done", "at_least": 3 }, { "after": "4:15" }]
+        "any": [{ "value": "trucks_done", "at_least": 3 }, { "after": "3:50" }]
       },
       "do": [{ "set": "column_over", "to": true }],
       "note": "The trucks may be shot or stuck, so the story also goes on by time"

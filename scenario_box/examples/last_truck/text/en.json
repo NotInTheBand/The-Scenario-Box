@@ -176,6 +176,8 @@
   "sallow_bridge.road_waits.1": "What are we waiting for? There's nothing here to guard but chairs.",
   "sallow_bridge.look.how": "Click a squad, then right-click here",
   "sallow_bridge.shells.1": "They're shelling an empty field. Nobody tell them.",
+  "sallow_bridge.truck_stands.1": "There's still a truck on the other side, and it isn't moving.",
+  "sallow_bridge.truck_stands.2": "Put a man next to it. He can take the wheel. I'll give it one more minute.",
   "radio_silence.title": "Radio Silence",
   "radio_silence.about": "Somebody has been speaking with your voices for nine days. Tonight you know where he sits.",
   "radio_silence.brief.1": "That Column Two was one man with a microphone. His mast is in these woods.",

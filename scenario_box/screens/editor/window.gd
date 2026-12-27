@@ -4541,6 +4541,15 @@ func _walk_there() -> void:
 		var chosen: Rect2 = desk.bounds_of_chosen() if not desk.chosen.is_empty() else Rect2()
 		if not desk.chosen.is_empty() and (view.zoom < 1.5 or view.seen().encloses(chosen)):
 			message["at"] = _pair(chosen.get_center())
+		elif desk.chosen.is_empty() and view.size.y / view.zoom * 0.7 > 220.0:
+			# The flat map shows far more than fits into the picture, so the middle would often be an empty meadow.
+			for which in ["groups", "country.towns"]:
+				var spots: Array = desk.ids(which).filter(func(id: String) -> bool: return desk.map_data.is_point(_table(desk.entry(id)).get("at"))).map(
+					func(id: String) -> Vector2: return desk.map_data.point(desk.entry(id).at))
+				if not spots.is_empty():
+					spots.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.distance_squared_to(view.centre) < b.distance_squared_to(view.centre))
+					message["at"] = _pair(spots[0])
+					break
 	said.emit(message)
 
 
@@ -4613,7 +4622,7 @@ func _place_overview() -> void:
 	_overview.map.half = view.half
 	_overview.map.work = desk.work
 	var stage: Vector2 = view.get_parent().size
-	var wide := clampf(minf(stage.y * 0.36, stage.x * 0.26), 130.0, 260.0) * (1.0 if is_in_3d() else 0.7)
+	var wide := clampf(minf(stage.y * 0.36, stage.x * 0.26), 130.0, 260.0) * (0.8 if is_in_3d() else 0.7)
 	_overview.size = Vector2(wide, wide)
 	_overview.position = Vector2(stage.x - wide - 12.0, 12.0)
 	# What a tool can be set to needs the top edge more.

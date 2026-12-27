@@ -47,6 +47,7 @@ func _init() -> void:
 	test_ambush()
 	test_missed()
 	test_led_by_the_story()
+	test_stays_where_it_counts()
 	print("%d checks, %d wrong" % [checks, wrong])
 	quit(1 if wrong > 0 else 0)
 
@@ -176,6 +177,20 @@ func test_led_by_the_story() -> void:
 	s.events = {}
 	got = play(s)
 	check(got.plan.then.any(func(x): return x.get("walk") == "trucks") and got.report.result == "won", "whom nobody sends is moved")
+
+
+func test_stays_where_it_counts() -> void:
+	var s := small()
+	s.places["home"] = {"at": s.groups[s.groups.keys().filter(func(n): return s.groups[n].side == "west")[0]].at, "radius": 50}
+	s.goals = {"clear": {"do": "destroy", "group": "guards", "text": "Beat them"}}
+	s.events = {"they_come": {"when": {"after": "0:20"}, "do": [{"order": "guards", "do": "attack", "place": "home"}]},
+		"fallen": {"when": {"holds": "home", "side": "east"}, "stays_true": "0:20", "do": [{"end": "lost"}]}}
+	var got := play(s)
+	check(got.report.result == "won" and not got.plan.then.any(func(x): return x.has("walk")), "nobody leaves a place that mustn't fall: %s" % [got.plan.then])
+	# If they never come, somebody has to go.
+	s.events.erase("they_come")
+	got = play(s)
+	check(got.report.result == "won" and got.plan.then.any(func(x): return x.has("walk")), "but not for ever: %s" % [got.plan.then])
 
 
 func check(good: bool, what: String) -> void:

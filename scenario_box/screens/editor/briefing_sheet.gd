@@ -18,6 +18,8 @@ var look: RefCounted:
 var _scroll: ScrollContainer
 var _all: VBoxContainer
 var _next := -1                    # the line to go on in after a new one
+var _begun := ""                   # the mission in which the button made the first line
+var _since := 0                    # the frame in which it came
 
 
 func say(key: String, values := {}) -> String:
@@ -29,6 +31,7 @@ func _ready() -> void:
 	_scroll = parts.scroll(parts.padded(_all, 26, 20, 26, 60))
 	_scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_scroll)
+	hidden.connect(left)               # also when the map comes back
 	resized.connect(func() -> void:
 		if visible:
 			fill.call_deferred())
@@ -40,8 +43,15 @@ func tools() -> Array:
 	return [see]
 
 
+# A first line that the button made and nobody wrote goes again, or the mission couldn't be played because of it.
 func left() -> void:
-	pass
+	var begun := _begun
+	_begun = ""
+	if begun != "":
+		(func() -> void:
+			var all: Array = mission.briefing()
+			if begun == str(sheet.desk.edits.scenario.get("id")) and all.size() == 1 and all[0] is Dictionary and all[0].get("say") is String and all[0].say == "" and not all[0].has("voice"):
+				mission.set_briefing([])).call_deferred()
 
 
 func hint() -> String:
@@ -132,8 +142,8 @@ func _line(all: Array, i: int, e: Dictionary, number: int) -> void:
 	row.add_child(up)
 	row.add_child(parts.button("", _put_at.bind(i, null), "cross", say("menu.remove")))
 	_all.add_child(parts.beside_speech(row, _all.custom_minimum_size.x, 22.0))
-	if _next == i:
-		_next = -1
+	# The sheet may be filled more than once then: a new person, and what the check found.
+	if _next == i and Engine.get_process_frames() - _since < 10:
 		text.grab_focus.call_deferred()
 
 
@@ -193,6 +203,14 @@ static func place_chip(of: Control, value: Variant, tip: String, done: Callable)
 	return made
 
 
+## Ready to write, for whoever came by the button: with nothing said yet the first line is there already.
+func begin() -> void:
+	if mission.briefing().is_empty():
+		_begun = str(sheet.desk.edits.scenario.get("id"))
+	if mission.briefing().all(is_drawing):
+		_new_line(mission.briefing().size())
+
+
 # Whoever spoke the line before goes on, because that is so most of the time.
 func _new_line(at: int) -> void:
 	var all: Array = mission.briefing()
@@ -206,6 +224,7 @@ func _new_line(at: int) -> void:
 		sheet.window.toast(say("talk.far_away_speaks"))
 		return
 	_next = at
+	_since = Engine.get_process_frames()
 	# One empty line is enough to go on in.
 	if from == at - 1 and from >= 0 and _said_after(all, from) < 0 and str(all[from].get("say", "")) == "":
 		_next = from

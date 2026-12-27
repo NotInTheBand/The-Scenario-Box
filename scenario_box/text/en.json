@@ -2400,6 +2400,7 @@
   "map.ready.waves.won": "The mission is won",
   "map.ready.waves.nothing": "Nothing",
   "map.ready.waves.new": "{count} new rifle squads",
+  "map.ready.waves.squad": "Wave {number} squad",
   "map.ready.waves.place_new": "Place new squads for me",
   "map.ready.waves.from_map": "Groups that are on the map",
   "map.ready.waves.about_new": "Three waves. The squads are placed on the enemy's side, about 400 metres from there and out of sight where the map allows it. Move them, change them or add more afterwards.",

@@ -29,6 +29,7 @@ var _orders := {}           # group, list or side -> the events that send it som
 var _pushes := false        # nothing else helps, so it moves those as well whom the story leads
 var _wins := []
 var _hurts := {}            # events that lose a goal or the battle
+var _keeps := {}              # places that lose something once the others hold them
 var _closes := {}           # events that fail a goal: no harm in the one that wins, because what was left over has to be closed there
 
 
@@ -57,6 +58,8 @@ func setup(run: RefCounted) -> void:
 	for n in _closes:
 		if not n in _wins:
 			_hurts[n] = true
+	for n in _hurts:
+		_look_for_places(s.get("events", {}).get(n, {}).get("when"))
 
 
 ## Goes along with the run: call it after each step. What has to happen goes into the run and into its plan.
@@ -135,6 +138,17 @@ func _look_through(event: String, steps: Variant, inside: Array = []) -> void:
 	elif steps is Array:
 		for one in steps:
 			_look_through(event, one, inside)
+
+
+func _look_for_places(when: Variant) -> void:
+	if when is Dictionary:
+		if when.get("holds") is String and when.get("side", side) != side:
+			_keeps[when.holds] = true
+		for key in when:
+			_look_for_places(when[key])
+	elif when is Array:
+		for one in when:
+			_look_for_places(one)
 
 
 func _note(into: Dictionary, goal: String, event: String) -> void:
@@ -355,11 +369,15 @@ func _kill(n: String, leave: int, at_once := false) -> Dictionary:
 		if away.call(ours[0]) > NEAR:
 			if _run.is_under_way(n) and _comes_near(n, _run.ways().get(n, [])) or _drives_soon(n):
 				return {}           # they come by themselves
+			var waits := false
 			for g in ours:
+				if _has_to_stay(g) and not _pushes:
+					waits = true
+					continue
 				var out := _unless_done({"walk": g, "to": n}) if not _run.is_walking(g) and _run.engine.about_group(g).get("owner") == "player" else {}
 				if not out.is_empty():
 					return out
-			if ours.any(_run.is_walking) or _run.is_under_way(n):
+			if waits or ours.any(_run.is_walking) or _run.is_under_way(n):
 				return {}
 	return _unless_done({"kill": n} if leave == 0 else {"kill": n, "leave": leave})
 
@@ -394,6 +412,14 @@ func _side_named(who: Variant) -> String:
 
 # The groups that a name stands for: a group, a list, a side or the group of a person.
 # Of a side those who can come: whoever the place goes along with is there already and doesn't count.
+# The last of ours in a place that mustn't fall waits there for the enemy. It leaves only once nothing else helps.
+func _has_to_stay(n: String) -> bool:
+	for place in _keeps:
+		if _run.inside(n, place) > 0 and not _run.groups.keys().any(func(g: String) -> bool: return g != n and _is_ours(g) and _is_there(g) and not _run.is_walking(g) and _run.inside(g, place) > 0):
+			return true
+	return false
+
+
 func _come_near(all: Array, who: Variant, place: Variant) -> Array:
 	return all.filter(func(n: String) -> bool: return not _run.s.sides.has(who) or n != _run.engine._goes_with(place)) if place is String else all
 

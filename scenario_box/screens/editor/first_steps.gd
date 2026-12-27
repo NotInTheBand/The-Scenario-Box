@@ -195,6 +195,7 @@ func do_it(step: String) -> void:
 		"tell":
 			window.set_work("mission")
 			desk.take_layer("briefing")
+			window._mission_sheet.page("briefing").begin()
 		"mend":
 			window._go_to_problem(_wrong()[0])
 		"play":

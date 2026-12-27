@@ -66,7 +66,7 @@
     "line_middle": { "at": [86, 4], "radius": 28 },
     "north_east": { "at": [250, -170], "radius": 25 }
   },
-  "lists": { "us": ["rifles_1", "rifles_2", "gunners", "helpers", "rockets"] },
+  "lists": { "us": ["rifles_1", "rifles_2", "gunners", "early_men", "helpers", "rockets"] },
   "values": {
     "people": { "type": "number", "start": 0, "least": 0, "most": 60, "note": "How many are out" },
     "trips": { "type": "number", "start": 0, "least": 0, "most": 9 },
@@ -87,6 +87,7 @@
     "rifles_1": { "side": "west", "units": ["rifles"], "at": "start", "people": ["okoro"], "seat": "leader" },
     "rifles_2": { "side": "west", "units": ["rifles"], "at": "start", "seat": "leader" },
     "gunners": { "side": "west", "units": ["mg"], "at": "start", "seat": "leader" },
+    "early_men": { "side": "west", "units": ["rifles:6"], "at": "school", "seat": "leader", "with": { "difficulty": "easy" } },
     "helpers": { "side": "west", "units": ["rifles:6"], "at": "stop", "waits": true, "seat": "leader" },
     "rockets": { "side": "west", "units": ["at"], "at": "stop", "waits": true, "seat": "leader" },
     "bus": { "side": "west", "units": ["truck"], "at": "truck_start", "owner": "story" },
@@ -159,6 +160,8 @@
     { "say": "@trip.brief.2", "who": "haven" },
     { "say": "@trip.brief.3", "who": "haven", "look": "north_edge" },
     { "say": "@trip.brief.4", "who": "driver" },
+    { "say": "@trip.brief.easy", "who": "driver", "if": { "value": "difficulty", "equals": "easy" } },
+    { "say": "@trip.brief.hard", "who": "haven", "if": { "value": "difficulty", "equals": "hard" } },
     { "draw": "circle", "at": "north_edge", "ink": "red", "text": "@trip.brief.maybe" },
     { "draw": "circle", "at": "east_road", "ink": "red", "text": "@trip.brief.maybe" },
     { "draw": "circle", "at": "south_track", "ink": "red", "text": "@trip.brief.maybe" },

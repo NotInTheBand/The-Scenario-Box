@@ -144,6 +144,8 @@
     { "say": "@dorn.brief.2", "who": "haven", "look": "kiln" },
     { "say": "@dorn.brief.3", "who": "haven", "look": "car_stop" },
     { "say": "@dorn.brief.4", "who": "okoro" },
+    { "say": "@dorn.brief.easy", "who": "haven", "if": { "value": "difficulty", "equals": "easy" } },
+    { "say": "@dorn.brief.hard", "who": "haven", "if": { "value": "difficulty", "equals": "hard" } },
     { "draw": "circle", "at": "mill", "ink": "red", "text": "@dorn.mill" },
     { "draw": "circle", "at": "kiln", "ink": "red", "text": "@dorn.kiln" },
     { "draw": "circle", "at": "fold", "ink": "red", "text": "@dorn.fold" },
@@ -240,6 +242,7 @@
       "do": [
         { "card": "@dorn.title", "sub": "@dorn.time" },
         { "countdown": "to_car", "for": "8:00" },
+        { "if": { "value": "difficulty", "equals": "easy" }, "then": [{ "countdown": "to_car", "for": "10:00" }] },
         { "show": "to_car", "text": "@dorn.to_car", "like": "time" },
         { "mark": "@dorn.mill", "place": "mill", "ink": "red" },
         { "mark": "@dorn.kiln", "place": "kiln", "ink": "red" },

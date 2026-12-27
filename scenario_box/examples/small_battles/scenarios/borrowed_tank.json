@@ -84,7 +84,7 @@
     "to_noon": { "type": "number", "start": 0, "least": 0, "most": 900 },
     "to_attack": { "type": "number", "start": 0, "least": 0, "most": 120 },
     "to_hold": { "type": "number", "start": 0, "least": 0, "most": 300 },
-    "shells": { "type": "number", "start": 1, "least": 0, "most": 1 },
+    "shells": { "type": "number", "start": 1, "least": 0, "most": 2, "note": "Two loads on easy" },
     "smokes": { "type": "number", "start": 2, "least": 0, "most": 2 },
     "tank_goes": { "type": "switch", "start": false },
     "tank_stays": { "type": "switch", "start": false }
@@ -135,9 +135,13 @@
   "briefing": [
     { "say": "@tank.brief.1", "who": "haven", "look": "ridge" },
     { "say": "@tank.brief.2", "who": "haven", "look": "farm" },
-    { "say": "@tank.brief.3", "who": "haven" },
+    { "say": "@tank.brief.3", "who": "haven", "if": { "value": "difficulty", "equals": "normal" } },
+    { "say": "@tank.brief.3", "who": "haven", "if": { "value": "difficulty", "equals": "hard" } },
+    { "say": "@tank.brief.3.easy", "who": "haven", "if": { "value": "difficulty", "equals": "easy" } },
     { "say": "@tank.brief.4", "who": "lenz", "look": "minefield" },
-    { "say": "@tank.brief.5", "who": "brann" },
+    { "say": "@tank.brief.5", "who": "brann", "if": { "value": "difficulty", "equals": "easy" } },
+    { "say": "@tank.brief.5", "who": "brann", "if": { "value": "difficulty", "equals": "normal" } },
+    { "say": "@tank.brief.5.hard", "who": "brann", "if": { "value": "difficulty", "equals": "hard" } },
     { "draw": "circle", "at": "orchard", "ink": "red", "text": "@tank.brief.maybe" },
     { "draw": "circle", "at": "barn", "ink": "red", "text": "@tank.brief.maybe" },
     { "draw": "circle", "at": "ford", "ink": "blue", "text": "@tank.brief.ford" },
@@ -217,6 +221,7 @@
     "tank_lost": { "kind": "battle", "lines": [{ "who": "okoro", "say": "@tank.tank_lost.1", "by": "radio" }] },
     "they_come": { "kind": "battle", "lines": [{ "who": "lenz", "say": "@tank.they_come.1", "by": "shout" }] },
     "their_tank_down": { "kind": "battle", "lines": [{ "who": "okoro", "say": "@tank.their_tank_down.1", "by": "shout" }] },
+    "shells_more": { "kind": "battle", "lines": [{ "who": "haven", "say": "@tank.shells_more.1", "by": "radio" }] },
     "shells": { "kind": "battle", "lines": [{ "who": "haven", "say": "@tank.shells.1", "by": "radio" }] },
     "smoke": { "kind": "battle", "lines": [{ "who": "haven", "say": "@tank.smoke.1", "by": "radio" }] },
     "ridge_slips": { "kind": "battle", "lines": [{ "who": "okoro", "say": "@tank.ridge_slips.1", "by": "shout" }] },
@@ -240,6 +245,7 @@
     "opening": {
       "when": { "after": "0:02" },
       "do": [
+        { "if": { "value": "difficulty", "equals": "easy" }, "then": [{ "set": "shells", "to": 2 }] },
         { "card": "@tank.title", "sub": "@tank.time" },
         { "countdown": "to_noon", "for": "13:00" },
         { "show": "to_noon", "text": "@tank.to_noon", "like": "time" },
@@ -277,7 +283,11 @@
       "when": { "all": [{ "called": "@tank.call.orchard" }, { "value": "shells", "at_least": 1 }, { "not": { "gone": "hunters" } }] },
       "do": [
         { "add": "shells", "by": -1 },
-        { "talk": "shells", "meanwhile": true },
+        {
+          "if": { "value": "shells", "at_least": 1 },
+          "then": [{ "talk": "shells_more", "meanwhile": true }],
+          "else": [{ "talk": "shells", "meanwhile": true }]
+        },
         { "wait": "0:08" },
         { "fire": "orchard", "size": "medium", "for": "0:15" }
       ]
@@ -286,7 +296,11 @@
       "when": { "all": [{ "called": "@tank.call.barn" }, { "value": "shells", "at_least": 1 }, { "not": { "gone": "hunters" } }] },
       "do": [
         { "add": "shells", "by": -1 },
-        { "talk": "shells", "meanwhile": true },
+        {
+          "if": { "value": "shells", "at_least": 1 },
+          "then": [{ "talk": "shells_more", "meanwhile": true }],
+          "else": [{ "talk": "shells", "meanwhile": true }]
+        },
         { "wait": "0:08" },
         { "fire": "barn", "size": "medium", "for": "0:15" }
       ]
@@ -295,7 +309,11 @@
       "when": { "all": [{ "called": "@tank.call.ridge" }, { "value": "shells", "at_least": 1 }] },
       "do": [
         { "add": "shells", "by": -1 },
-        { "talk": "shells", "meanwhile": true },
+        {
+          "if": { "value": "shells", "at_least": 1 },
+          "then": [{ "talk": "shells_more", "meanwhile": true }],
+          "else": [{ "talk": "shells", "meanwhile": true }]
+        },
         { "wait": "0:08" },
         { "fire": "ridge", "size": "medium", "for": "0:15" }
       ]

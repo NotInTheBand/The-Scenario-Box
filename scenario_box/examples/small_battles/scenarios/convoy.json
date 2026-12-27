@@ -57,7 +57,14 @@
       "owner": "story",
       "rides": "carrier"
     },
-    "village_guard": { "side": "east", "units": ["rifles:6", "mg"], "at": "village", "order": { "do": "hold", "place": "village" } },
+    "village_guard": { "side": "east", "units": ["rifles:6"], "at": "village", "order": { "do": "hold", "place": "village" } },
+    "village_gun": {
+      "side": "east",
+      "units": ["mg"],
+      "at": "village",
+      "with": { "difficulty": ["normal", "hard"] },
+      "order": { "do": "hold", "place": "village" }
+    },
     "raiders": {
       "side": "east",
       "units": ["rifles", "rifles:6"],
@@ -88,6 +95,8 @@
     { "say": "@convoy.brief.1", "who": "haven", "look": "town" },
     { "say": "@convoy.brief.2", "who": "haven", "look": "village" },
     { "say": "@convoy.brief.3", "who": "driver" },
+    { "say": "@convoy.brief.easy", "who": "okoro", "if": { "value": "difficulty", "equals": "easy" } },
+    { "say": "@convoy.brief.hard", "who": "okoro", "if": { "value": "difficulty", "equals": "hard" } },
     { "say": "@convoy.brief.4", "who": "haven" },
     { "draw": "arrow", "from": "start", "to": "village", "ink": "blue" },
     { "draw": "arrow", "from": "village", "to": "town", "ink": "blue" }

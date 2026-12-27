@@ -508,7 +508,7 @@ static func plan_of(id: String, s: Dictionary, seat: String) -> Dictionary:
 	var goals := _goal_places(s, side)
 	var known := goals.duplicate()
 	for g in s.get("groups", {}).values():
-		if str(g.get("side", "")) == side and not g.get("waits", false):
+		if str(g.get("side", "")) == side and not g.get("waits", false) and is_there(g, str(s.get("level", "normal"))):
 			known.append(g.get("at"))
 	for b in s.briefing if s.get("briefing") is Array else []:
 		if b is Dictionary:
@@ -517,7 +517,19 @@ static func plan_of(id: String, s: Dictionary, seat: String) -> Dictionary:
 	for n in s.get("places", {}):
 		if n in known:
 			places[n] = s.places[n]
-	return {"id": id, "places": places, "groups": s.get("groups", {}), "side": side, "goals": goals, "map": s.get("map")}
+	var groups := {}
+	for n in s.get("groups", {}):
+		if is_there(s.groups[n], str(s.get("level", "normal"))):
+			groups[n] = s.groups[n]
+	return {"id": id, "places": places, "groups": groups, "side": side, "goals": goals, "map": s.get("map")}
+
+
+## Whether a group is on the field at this level of difficulty. What somebody picks in a role isn't asked here.
+static func is_there(group, level: String) -> bool:
+	var asked = group.get("with") if group is Dictionary else null
+	if not asked is Dictionary or not asked.has("difficulty"):
+		return true
+	return level in asked.difficulty if asked.difficulty is Array else str(asked.difficulty) == level
 
 
 static func _goal_places(s: Dictionary, side: String) -> Array:

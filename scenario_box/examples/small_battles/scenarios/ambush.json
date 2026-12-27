@@ -105,6 +105,8 @@
     { "say": "@ambush.brief.1", "who": "okoro", "look": "crossroads" },
     { "say": "@ambush.brief.2", "who": "okoro", "look": "trap" },
     { "say": "@ambush.brief.3", "who": "okoro" },
+    { "say": "@ambush.brief.easy", "who": "okoro", "if": { "value": "difficulty", "equals": "easy" } },
+    { "say": "@ambush.brief.hard", "who": "okoro", "if": { "value": "difficulty", "equals": "hard" } },
     { "say": "@ambush.brief.4", "who": "lenz" },
     { "draw": "arrow", "from": "crossroads", "to": "trap", "ink": "red", "text": "@ambush.brief.trucks" },
     { "draw": "circle", "at": "trees_east", "ink": "blue", "text": "@ambush.brief.rifles" },
@@ -270,6 +272,7 @@
         { "start": "get_away" },
         { "start": "papers" },
         { "countdown": "to_reserve", "for": "1:20" },
+        { "if": { "value": "difficulty", "equals": "easy" }, "then": [{ "countdown": "to_reserve", "for": "2:00" }] },
         { "show": "to_reserve", "text": "@ambush.to_reserve", "like": "time" },
         { "talk": "away" }
       ]

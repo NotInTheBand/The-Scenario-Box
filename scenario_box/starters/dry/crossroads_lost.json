@@ -3,6 +3,6 @@
   "seed": 1,
   "minutes": 20,
   "travel": "0:30",
-  "then": [{ "at": "1:30", "kill": "squad" }],
+  "then": [{ "at": "1:30", "kill": "squad" }, { "at": "1:31", "kill": "gunners" }],
   "expect": { "ending": "lost" }
 }

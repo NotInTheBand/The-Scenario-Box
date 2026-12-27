@@ -45,6 +45,16 @@
       "owner": "story",
       "order": { "do": "attack", "place": "crossroads" }
     },
+    "gunners": {
+      "name": "Gunners",
+      "side": "west",
+      "units": ["mg"],
+      "at": "help_side",
+      "waits": true,
+      "seat": "first",
+      "order": { "do": "move", "place": "crossroads" },
+      "note": "Only come if the player asks for them. The trigger \"The gunners\" sends them."
+    },
     "help": {
       "name": "Help",
       "side": "west",
@@ -54,6 +64,10 @@
       "owner": "story",
       "order": { "do": "attack", "place": "crossroads" }
     }
+  },
+  "values": {
+    "wants_men": { "type": "switch", "start": false, "note": "The first answer turns this on" },
+    "wants_shells": { "type": "switch", "start": false, "note": "The second answer turns this on" }
   },
   "goals": { "hold_out": { "do": "hold", "place": "crossroads", "for": "6:00", "text": "Hold the crossroads" } },
   "briefing": [
@@ -70,9 +84,23 @@
           "say": "Nobody gets past that crossroads. Help is on its way, but it needs time.",
           "by": "radio"
         },
-        { "who": "sergeant", "say": "Then we dig in.", "by": "radio" }
-      ]
+        { "who": "sergeant", "say": "Then we dig in. What can you give us?", "by": "radio" }
+      ],
+      "then_ask": {
+        "text": "Base can give you one thing",
+        "within": "0:25",
+        "asked": "west",
+        "choices": [
+          { "say": "Gunners, right now", "set": { "wants_men": true }, "otherwise": true },
+          { "say": "Shells, when the second wave comes", "set": { "wants_shells": true } }
+        ]
+      }
     },
+    "gunners": {
+      "kind": "battle",
+      "lines": [{ "who": "base", "say": "A machine gun team is coming up the road to you.", "by": "radio" }]
+    },
+    "shells": { "kind": "battle", "lines": [{ "who": "base", "say": "Shells on the way to where they come from.", "by": "radio" }] },
     "second": { "kind": "battle", "lines": [{ "who": "sergeant", "say": "They're trying another side now!", "by": "shout" }] },
     "help_comes": {
       "kind": "story",
@@ -84,6 +112,18 @@
       "name": "Opening",
       "when": { "after": "0:03" },
       "do": [{ "talk": "opening" }, { "wait": "0:20" }, { "send": "wave_1" }]
+    },
+    "gunners": {
+      "name": "The gunners",
+      "note": "The player's first answer. Nothing happens here if they chose the second.",
+      "when": { "value": "wants_men" },
+      "do": [{ "send": "gunners" }, { "talk": "gunners" }]
+    },
+    "shells": {
+      "name": "The shells",
+      "note": "The player's second answer. It waits until the second wave is on its way.",
+      "when": { "all": [{ "value": "wants_shells" }, { "alive": "wave_2" }] },
+      "do": [{ "talk": "shells", "meanwhile": true }, { "wait": "0:06" }, { "fire": "second_side", "size": "medium", "for": "0:20" }]
     },
     "second_wave": {
       "name": "Second wave",

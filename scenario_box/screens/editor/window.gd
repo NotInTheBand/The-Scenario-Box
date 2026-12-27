@@ -1042,7 +1042,7 @@ func _changed(ids: Array) -> void:
 		if mode == "walking":
 			_again.visible = not _ground_follows and _land_drawn() != _land_shown
 			field_view.land_changed()
-			_again_text.text = _say("walk.land_nearly" if field_view.ground_shows_all() else "walk.land_later")
+			_again_text.text = _what_waits()
 	if mode == "walking":
 		field_view.refresh()
 		said.emit({"m": "show", "ids": ids})
@@ -3345,6 +3345,9 @@ func _key(event: InputEventKey, writing: bool) -> bool:
 	if event.keycode == KEY_L and not ctrl and view.visible:
 		_sight.button_pressed = not _sight.button_pressed
 		return true
+	if event.keycode == KEY_L and not ctrl and is_in_3d():
+		toast(_say("sight.flat_only"))
+		return true
 	if is_in_3d() and event.keycode in [KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN, KEY_P, KEY_PLUS, KEY_EQUAL, KEY_KP_ADD, KEY_MINUS, KEY_KP_SUBTRACT]:
 		return false            # these move the camera there, or mean nothing
 	match event.keycode:
@@ -4574,6 +4577,21 @@ func _walk_there() -> void:
 
 ## Towns, roads, rivers, woods and high ground can't change on a map that stands. So the map is left, made anew, and the maker
 ## is where they were.
+## Names what is only see-through in 3D so far, the newest first.
+func _what_waits() -> String:
+	var waits: Dictionary = field_view.land_waits()
+	if waits.is_empty():
+		return _say("walk.land_nearly" if field_view.ground_shows_all() else "walk.land_later")
+	var names := []
+	for id in waits:
+		names.append(_say("walk.taken_away", {"what": look.plain(desk.name_of(id).replace("_", " ").capitalize(), 24)}) if waits[id] else look.plain(desk.title_of(id), 24))
+	names.reverse()
+	var some := ", ".join(names.slice(0, 3))
+	if names.size() > 3:
+		some = _say("walk.and_more", {"some": some, "count": names.size() - 3})
+	return _say("walk.land_waits", {"what": some})
+
+
 func build_again() -> void:
 	if mode != "walking":
 		return

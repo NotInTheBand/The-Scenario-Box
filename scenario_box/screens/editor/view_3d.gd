@@ -150,6 +150,11 @@ func ground_shows_all() -> bool:
 	return is_instance_valid(_plan) and _plan.is_empty()
 
 
+## What the ground doesn't show yet, by id, with true for what was taken away.
+func land_waits() -> Dictionary:
+	return _plan.waiting() if is_instance_valid(_plan) else {}
+
+
 ## Where the middle of this view lies across the window: -1 at its left edge, 0 in the middle, 1 at the right.
 func middle() -> float:
 	return get_global_rect().get_center().x / get_viewport_rect().size.x * 2.0 - 1.0 if beside else 0.0

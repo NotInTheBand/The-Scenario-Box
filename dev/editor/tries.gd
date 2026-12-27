@@ -1694,6 +1694,20 @@ func _walk() -> void:
 	edits.finish()
 	await t._wait(0.1)
 	ok("what the ground doesn't show yet can be built again: %s" % edits.why, road != "" and w._again.visible)
+	var plan: Node3D = w.field_view.plan_script.new()
+	plan.map_data = desk.map_data
+	plan.ground = func(_p: Vector2) -> float: return 0.0
+	t.add_child(plan)
+	plan.built(desk.land().filter(func(one: Array) -> bool: return one[0] != road) + [["country.woods.gone", "country.woods", {"outline": [[0, 0], [40, 0], [40, 40]]}]])
+	plan.show_land(desk.land())
+	w.field_view._plan = plan
+	w._again_text.text = w._what_waits()
+	ok("and what waits is named, also what was taken away: %s" % w._again_text.text, w._again_text.text.contains(desk.title_of(road)) and w._again_text.text.contains(say("walk.taken_away", {"what": "Gone"})))
+	await t.shot("21-waits")
+	await t.key(KEY_L)
+	ok("L says where that is shown", w._toast_text.text == say("sight.flat_only"))
+	w.field_view._plan = null
+	plan.free()
 	await t._wait(1.5)
 	ok("the game isn't asked about another map while it shows one", not "survey" in t.game.heard)
 	w.build_again()

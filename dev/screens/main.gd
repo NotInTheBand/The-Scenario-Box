@@ -1335,7 +1335,9 @@ func _places(camera: Camera3D) -> void:
 	screens.show({m = "goal", goal = "live", state = "open", text = "Keep Sgt. Orlov alive"})
 	await _wait(0.8)
 	await _shot("18b-places")
-	_check("goals, words and places to look at stand on the field", _signs_seen() == ["Capt. Hale", "Column expected", "Hold the bridge", words["look.here"], "Sgt. Orlov", "They come from here"])
+	var there := ["Capt. Hale", "Column expected", "Hold the bridge", words["look.here"], "Sgt. Orlov", "They come from here"]
+	there.sort()                 # "Look here" begins with another letter in other languages
+	_check("goals, words and places to look at stand on the field", _signs_seen() == there)
 	var sign_of := func(id: Array) -> Control: return screens._signs._signs[id].sign
 	var hold: Control = sign_of.call(["goal", "hold"])
 	var foot: Vector2 = hold.position + Vector2(hold.size.x * 0.5, hold.size.y + hold.stem + hold.TIP) * hold.scale

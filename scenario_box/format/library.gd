@@ -166,6 +166,7 @@ func _look_at(place: Dictionary) -> Dictionary:
 	var told := hash([language, _installed, _translated(place.folder)])
 	if k.told != told:
 		k.told = told
+		k.erase("says")
 		if k.is == "done" and k.job != null:
 			if k.job.good:
 				_speak(k.job.reader)
@@ -458,6 +459,25 @@ func _entry(place: Dictionary, n: String, s: Dictionary, reader, problems: Array
 			e[kind] = true
 	if not problems.is_empty() and not _is_whole(s):
 		return e
+	# The page asks for all of this again whenever it comes to the front, and it's the same until a file, the mods or the language change.
+	var known: Dictionary = _known[place.folder].get_or_add("says", {})
+	if not known.has([place.name, n]):
+		known[[place.name, n]] = _says_of(place, n, s, reader, not problems.is_empty())
+	e.merge(known[[place.name, n]], true)
+	var p: Dictionary = _progress.get(id_of(place.folder) + "/" + n, {})
+	if not p.is_empty():
+		e["progress"] = {"level": str(p.get("level", "")), "won": p.won, "times": int(p.times), "last": float(p.last) if p.get("last") is float else 0.0, "endings": _endings(s, reader, p.endings)}
+		if p.won:                       # a time in which it was lost is no best time
+			e.progress["best"] = float(p.best)
+	var saved := saved_in(id_of(place.folder), n, reader, has_mistakes)
+	if not saved.is_empty():
+		e["saved"] = saved
+	return e
+
+
+# What the page says about a scenario, whatever the player has done in it.
+func _says_of(place: Dictionary, n: String, s: Dictionary, reader, is_stopped: bool) -> Dictionary:
+	var e := {}
 	e.title = reader.words(s.get("title", n))
 	e.about = reader.words(s.get("about", ""))
 	if s.has("minutes"):
@@ -469,20 +489,14 @@ func _entry(place: Dictionary, n: String, s: Dictionary, reader, problems: Array
 	if str(s.get("gods_eye", "yes")) in ["no", "[]"]:
 		e["no_eye"] = true
 	e["plan"] = plan_of(place.name + "/" + n, s, first_seat(s), reader.words)
-	if not problems.is_empty():
+	if is_stopped:
 		e.plan.erase("map")             # nobody knows how much is in it
-	elif e.seats > 1 and not _brings_of(s, reader).is_empty():
-		e["brings"] = _brings_of(s, reader)
-	var p: Dictionary = _progress.get(id_of(place.folder) + "/" + n, {})
+	elif e.seats > 1:
+		var brings := _brings_of(s, reader)
+		if not brings.is_empty():
+			e["brings"] = brings
 	e["levels"] = reader.levels(s).keys()
 	e["levels_say"] = reader.levels_say(s)
-	if not p.is_empty():
-		e["progress"] = {"level": str(p.get("level", "")), "won": p.won, "times": int(p.times), "last": float(p.last) if p.get("last") is float else 0.0, "endings": _endings(s, reader, p.endings)}
-		if p.won:                       # a time in which it was lost is no best time
-			e.progress["best"] = float(p.best)
-	var saved := saved_in(id_of(place.folder), n, reader, has_mistakes)
-	if not saved.is_empty():
-		e["saved"] = saved
 	return e
 
 

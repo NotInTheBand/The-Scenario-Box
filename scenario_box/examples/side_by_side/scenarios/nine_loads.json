@@ -622,6 +622,7 @@
     },
     "middle_is_empty": {
       "when": { "all": [{ "value": "left_middle", "at_most": 0 }, { "not": { "holds": "middle", "side": "east" } }] },
+      "stays_true": "0:06",
       "do": [{ "talk": "middle_empty" }]
     },
     "ambushes": {

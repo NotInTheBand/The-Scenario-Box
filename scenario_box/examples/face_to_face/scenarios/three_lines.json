@@ -198,7 +198,8 @@
     "offer": { "type": "word", "start": "later", "of": ["later", "now"] },
     "kit_calls": { "type": "number", "start": 0, "least": 0, "most": 9 },
     "phone_heard": { "type": "switch", "start": false },
-    "ai_tries": { "type": "word", "start": "usual", "of": ["gently", "usual", "hard"] }
+    "ai_tries": { "type": "word", "start": "usual", "of": ["gently", "usual", "hard"] },
+    "asked_at": { "type": "number", "start": 0 }
   },
   "places": {
     "line_1": { "at": [212, 0], "radius": 60 },
@@ -446,6 +447,37 @@
         ]
       },
       "lines": [{ "who": "sand", "say": "@ai.line", "by": "radio" }]
+    },
+    "extra_100_east": {
+      "kind": "battle",
+      "heard_by": "east",
+      "lines": [{ "who": "sand", "say": "@lines.x.extra_100_east", "by": "radio" }]
+    },
+    "extra_100_west": {
+      "kind": "battle",
+      "heard_by": "west",
+      "lines": [{ "who": "holt", "say": "@lines.x.extra_100_west", "by": "radio" }]
+    },
+    "extra_60_east": { "kind": "battle", "heard_by": "east", "lines": [{ "who": "sand", "say": "@lines.x.extra_60_east", "by": "radio" }] },
+    "extra_60_west": { "kind": "battle", "heard_by": "west", "lines": [{ "who": "holt", "say": "@lines.x.extra_60_west", "by": "radio" }] },
+    "extra_60_in_west": {
+      "kind": "battle",
+      "heard_by": "west",
+      "lines": [{ "who": "holt", "say": "@lines.x.extra_60_in_west", "by": "radio" }]
+    },
+    "extra_30_east": { "kind": "battle", "heard_by": "east", "lines": [{ "who": "sand", "say": "@lines.x.extra_30_east", "by": "radio" }] },
+    "extra_30_west": { "kind": "battle", "heard_by": "west", "lines": [{ "who": "holt", "say": "@lines.x.extra_30_west", "by": "radio" }] },
+    "extra_10_east": { "kind": "battle", "heard_by": "east", "lines": [{ "who": "sand", "say": "@lines.x.extra_10_east", "by": "radio" }] },
+    "extra_10_west": { "kind": "battle", "heard_by": "west", "lines": [{ "who": "holt", "say": "@lines.x.extra_10_west", "by": "radio" }] },
+    "extra_150_east": {
+      "kind": "battle",
+      "heard_by": "east",
+      "lines": [{ "who": "sand", "say": "@lines.x.extra_150_east", "by": "radio" }]
+    },
+    "extra_150_west": {
+      "kind": "battle",
+      "heard_by": "west",
+      "lines": [{ "who": "holt", "say": "@lines.x.extra_150_west", "by": "radio" }]
     }
   },
   "events": {
@@ -613,12 +645,14 @@
                 { "talk": "offer_later", "meanwhile": true }
               ]
             },
+            { "set": "asked_at", "to": 1 },
             { "show": "clock", "text": "@lines.show.clock", "like": "time", "to": "everyone" },
             { "return": true }
           ]
         },
         { "finish": "keep" },
         { "fail": "take_1" },
+        { "if": { "value": "asked_at", "equals": 1 }, "then": [{ "end": "won", "side": "west", "why": "@lines.late1.again" }] },
         { "end": "won", "side": "west", "why": "@lines.late1" }
       ],
       "repeat": { "rest": "0:03", "most": 2 }
@@ -679,15 +713,86 @@
                 { "talk": "offer_later", "meanwhile": true }
               ]
             },
+            { "set": "asked_at", "to": 2 },
             { "show": "clock", "text": "@lines.show.clock", "like": "time", "to": "everyone" },
             { "return": true }
           ]
         },
         { "finish": "keep" },
         { "fail": "take_2" },
+        { "if": { "value": "asked_at", "equals": 2 }, "then": [{ "end": "won", "side": "west", "why": "@lines.late2.again" }] },
         { "end": "won", "side": "west", "why": "@lines.late2" }
       ],
       "repeat": { "rest": "0:03", "most": 2 }
+    },
+    "extra_150": {
+      "note": "The time that the second chance bought: the loudest part of the match, not a silent one.",
+      "when": {
+        "all": [
+          { "value": "asked_at", "at_least": 1 },
+          { "is": "=asked_at == line" },
+          { "value": "clock", "at_most": 150 },
+          { "not": { "value": "line_lost" } },
+          { "value": "offer", "equals": "later" }
+        ]
+      },
+      "do": [{ "talk": "extra_150_east", "meanwhile": true }, { "talk": "extra_150_west", "meanwhile": true }]
+    },
+    "extra_100": {
+      "when": {
+        "all": [
+          { "value": "asked_at", "at_least": 1 },
+          { "is": "=asked_at == line" },
+          { "value": "clock", "at_most": 100 },
+          { "not": { "value": "line_lost" } }
+        ]
+      },
+      "do": [{ "talk": "extra_100_east", "meanwhile": true }, { "talk": "extra_100_west", "meanwhile": true }]
+    },
+    "extra_60": {
+      "when": {
+        "all": [
+          { "value": "asked_at", "at_least": 1 },
+          { "is": "=asked_at == line" },
+          { "value": "clock", "at_most": 60 },
+          { "not": { "value": "line_lost" } }
+        ]
+      },
+      "do": [
+        { "talk": "extra_60_east", "meanwhile": true },
+        {
+          "if": {
+            "any": [
+              { "all": [{ "value": "line", "equals": 1 }, { "enters": "line_1", "who": "east" }] },
+              { "all": [{ "value": "line", "equals": 2 }, { "enters": "line_2", "who": "east" }] }
+            ]
+          },
+          "then": [{ "talk": "extra_60_in_west", "meanwhile": true }],
+          "else": [{ "talk": "extra_60_west", "meanwhile": true }]
+        }
+      ]
+    },
+    "extra_30": {
+      "when": {
+        "all": [
+          { "value": "asked_at", "at_least": 1 },
+          { "is": "=asked_at == line" },
+          { "value": "clock", "at_most": 30 },
+          { "not": { "value": "line_lost" } }
+        ]
+      },
+      "do": [{ "talk": "extra_30_east", "meanwhile": true }, { "talk": "extra_30_west", "meanwhile": true }]
+    },
+    "extra_10": {
+      "when": {
+        "all": [
+          { "value": "asked_at", "at_least": 1 },
+          { "is": "=asked_at == line" },
+          { "value": "clock", "at_most": 10 },
+          { "not": { "value": "line_lost" } }
+        ]
+      },
+      "do": [{ "talk": "extra_10_east", "meanwhile": true }, { "talk": "extra_10_west", "meanwhile": true }]
     },
     "half_time_3": {
       "when": { "all": [{ "value": "clock", "at_most": 180 }, { "value": "line", "equals": 3 }] },

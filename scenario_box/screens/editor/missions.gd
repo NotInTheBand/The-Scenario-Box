@@ -430,6 +430,19 @@ func _still_there() -> Dictionary:
 	return with
 
 
+## What a dry run takes over from missions before, in words: "Bridge stands: on, Sima is dead". "" for nothing.
+func as_if(plan: Dictionary) -> String:
+	var out := []
+	var with := _table(plan.get("remember"))
+	for v in with:
+		if remembered().has(v):
+			var now: Variant = with[v]
+			out.append("%s: %s" % [mission.title("values." + str(v)), window._say("mission.on" if now else "mission.off") if now is bool else str(now)])
+	for p in plan.get("gone", []) if plan.get("gone") is Array or plan.get("gone") is Dictionary else []:
+		out.append(say("is_dead", {"who": mission.title("people." + str(p))}))
+	return ", ".join(out)
+
+
 ## Where this end of the open mission leads: {scenario, title, remember, gone}, or {} for nowhere else. `report` is the story engine's.
 func next_after(report: Dictionary) -> Dictionary:
 	if open_one() == "" or str(report.get("ending", "")) == "":
@@ -528,13 +541,21 @@ func _share(person: String) -> bool:
 	return false
 
 
+# As many whole words as fit, because a name in the file has 40 letters and is what people read, too.
+static func _short(text: String, letters: int) -> String:
+	if text.length() <= letters:
+		return text
+	var cut := text.left(letters + 1).rfind(" ")
+	return text.left(cut if cut > letters / 3 else letters).rstrip(" ,.;:")
+
+
 ## The missions after can ask whether this goal of the open one was reached: a switch that the campaign remembers, and a trigger
 ## that sets it.
 func remember_goal(id: String) -> void:
 	if kept_by(id) != "":
 		return
 	var goal: String = mission.name_of(id)
-	var text := say("goal_reached", {"goal": mission.title(id)}).left(60)
+	var text := say("goal_reached", {"goal": _short(mission.title(id), 40 - say("goal_reached", {"goal": ""}).length())})
 	var before: Array = remembered().keys()
 	add_value(text, {"type": "switch", "start": false})
 	var made: Array = remembered().keys().filter(func(v: String) -> bool: return not v in before)

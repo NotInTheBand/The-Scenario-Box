@@ -6241,6 +6241,7 @@ func _ready_made() -> void:
 	ok("three waves, each after the one before", made.size() == 3 and mission.entry(made[2]).when.any[1].since == mission.name_of(made[1]) and mission.entry(made[1]).do == [{"send": "patrol"}])
 	edits.undo()
 	await _waves_from_nothing(ready)
+	_names_and_words()
 	var usual := {"groups": ["patrol", "reserve"], "group": "lookout", "place": "bridge", "who": "west", "person": "hale", "text": "Here they come!", "ending": "lost", "time": "2:00", "count": 1}
 	for name in ready.ALL:
 		desk.choose([])
@@ -6266,6 +6267,15 @@ func _ready_made() -> void:
 	await t.push(say("ready.open"))
 	ok("it is there under Triggers, too", ready.is_open())
 	await escape(2)
+
+
+## A long goal keeps whole words in the name that the campaign remembers it by, and Ctrl+K finds what somebody says.
+func _names_and_words() -> void:
+	var short: String = w.missions._short("Stop the attack from the south road", 31)
+	ok("a long name ends with a whole word", short == "Stop the attack from the south" and w.missions._short("Take it", 31) == "Take it")
+	var talk: String = mission.ids("talks")[0]
+	var said: String = w.words_in(mission.entry(talk))
+	ok("Ctrl+K knows what is said", said.length() > 20 and w.anything._things().any(func(one: Array) -> bool: return one[4] == said.left(4000)))
 
 
 ## Holding a bridge of the map against waves, with nobody there yet to attack it.

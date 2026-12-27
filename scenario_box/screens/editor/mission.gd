@@ -32,6 +32,8 @@ var words_of: Callable
 ## People that the whole pack shares. They can be used here, but not changed.
 var shared := {}
 ## What the campaign remembers from one mission to the next. It can be asked and set here like the mission's own values.
+## Who died in missions before, while a dry run goes as if that had happened. They wear no star.
+var dead_before := []
 var remembered := {}
 ## Unit types that the mission or its pack has made, as the reader worked them out.
 var own_units := {}
@@ -484,7 +486,7 @@ func drawn(id: String) -> Dictionary:
 	var at: Variant = stands(id)
 	var units: Array = e.units if e.get("units") is Array else []
 	var made := {"kind": str(units[0]).get_slice(":", 0) if not units.is_empty() else "", "side": e.get("side"), "more": maxi(units.size() - 1, 0),
-		"waits": _yes(e.get("waits")), "star": e.get("people") is Array and not e.people.is_empty(), "slot": 0, "rides": e.has("rides") and not e.has("at")}
+		"waits": _yes(e.get("waits")), "star": e.get("people") is Array and e.people.any(func(p: Variant) -> bool: return not p in dead_before), "slot": 0, "rides": e.has("rides") and not e.has("at")}
 	if map_data._is_number(e.get("facing")):
 		made["facing"] = e.facing
 	if at != null:

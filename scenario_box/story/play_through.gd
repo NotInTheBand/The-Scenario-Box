@@ -25,6 +25,8 @@ var _leads_to := {}         # goal -> the events that finish it
 var _starts := {}           # goal -> the events that start it
 var _sets := {}             # switch or counter -> the events that change it
 var _topples := {}          # place -> the events that bring its buildings down
+var _orders := {}           # group, list or side -> the events that send it somewhere
+var _pushes := false        # nothing else helps, so it moves those as well whom the story leads
 var _wins := []
 var _hurts := {}            # events that lose a goal or the battle
 var _closes := {}           # events that fail a goal: no harm in the one that wins, because what was left over has to be closed there
@@ -87,6 +89,9 @@ func next() -> Dictionary:
 		out = _first(_wins.map(func(n: String) -> Callable: return _for_event.bind(n, 0)))
 	if out.is_empty() and _run.t - _still > STUCK:
 		out = _anything()
+		if out.is_empty() and not _pushes and not _run.groups.keys().any(func(n: String) -> bool: return _is_ours(n) and (_run.is_walking(n) or _run.is_under_way(n))):
+			_pushes = true
+			out = _towards_a_goal()
 		_still = _run.t
 	if out.is_empty():
 		return {}
@@ -111,6 +116,8 @@ func _look_through(event: String, steps: Variant, inside: Array = []) -> void:
 		for word in ["set", "add"]:
 			if steps.get(word) is String:
 				_note(_sets, steps[word], event)
+		if steps.get("order") is String:
+			_note(_orders, steps.order, event)
 		if steps.get("collapse") is String:
 			_note(_topples, steps.collapse, event)
 		if steps.get("fail") is String and _run.s.get("goals", {}).get(steps.fail, {}).get("side", side) == side:   # the others' may fail
@@ -204,7 +211,7 @@ func _for_goal(n: String, deep: int) -> Dictionary:
 			var who: Array = _under(g.get("group", "")) if g.has("group") else []
 			if g.has("person"):
 				who = [_run._group_of(g.person)]
-			return _bring(who, g.get("place", ""), side, g.do != "reach", g.has("share"))
+			return _bring(who, g.get("place", ""), side, g.do != "reach", g.has("share"), deep)
 		"destroy":
 			return _first(_under(g.get("group", "")).map(func(one: String) -> Callable: return _kill.bind(one, 0)))
 		"story":
@@ -232,9 +239,9 @@ func _for_event(n: String, deep: int) -> Dictionary:
 
 func _make_true(c: Dictionary, event: String, deep: int) -> Dictionary:
 	if c.has("enters"):
-		return _bring(_come_near(_under(c.get("who", "")), c.get("who", ""), c.enters), c.enters, _side_named(c.get("who", "")), false, c.has("share"))
+		return _bring(_come_near(_under(c.get("who", "")), c.get("who", ""), c.enters), c.enters, _side_named(c.get("who", "")), false, c.has("share"), deep)
 	if c.has("holds"):
-		return _bring([], c.holds, c.get("side", side), true, false)
+		return _bring([], c.holds, c.get("side", side), true, false, deep)
 	if c.has("called"):
 		return _unless_done({"call": event}) if _run.calls().any(func(one: Dictionary) -> bool: return one.event == event) else {}
 	if c.has("done"):
@@ -254,7 +261,7 @@ func _make_true(c: Dictionary, event: String, deep: int) -> Dictionary:
 		# By the mission's own charge if it has one, and otherwise by the guns of whoever gets there.
 		if _topples.has(c.ruined):
 			return _first(_topples[c.ruined].map(func(e: String) -> Callable: return _for_event.bind(e, deep + 1)))
-		var out := _bring([], c.ruined, side, true, false)
+		var out := _bring([], c.ruined, side, true, false, deep)
 		return out if not out.is_empty() else _unless_done({"ruin": c.ruined}) if _anybody_at(c.ruined) else {}
 	for pair in [["shot_at", "shoot_at"], ["low_ammo", "run_low"]]:
 		if c.has(pair[0]):
@@ -272,7 +279,7 @@ func _anything() -> Dictionary:
 # --- What can happen -----------------------------------------------------------------------------
 
 ## `who` are the groups that may do it, or [] for anybody of that side. `alone`: enemies there have to go first.
-func _bring(who: Array, place: Variant, whose: String, alone: bool, all: bool) -> Dictionary:
+func _bring(who: Array, place: Variant, whose: String, alone: bool, all: bool, deep := 0) -> Dictionary:
 	if not place is String or not _run.s.get("places", {}).has(place) or _run.s.places[place].has("path"):
 		return {}
 	var may: Array = (who if not who.is_empty() else _run.groups.keys().filter(func(n: String) -> bool: return _run.s.groups[n].side == whose)).filter(_is_there)
@@ -285,6 +292,14 @@ func _bring(who: Array, place: Variant, whose: String, alone: bool, all: bool) -
 					return out
 	if not all and (there or may.any(_goes_to.bind(place))):
 		return {}
+	# Whom the story leads and will send on its way later, it doesn't move itself. It helps that trigger along instead.
+	var later := {}
+	for n in may if not _pushes else []:
+		if _run.engine.about_group(n).get("owner") != "player":
+			var events := _still_to_come(n)
+			if not events.is_empty() or _run.is_under_way(n):
+				later[n] = events
+	may = may.filter(func(n: String) -> bool: return not later.has(n))
 	# Whoever a player leads goes first, and whoever stands in no other place that counts.
 	may.sort_custom(func(a: String, b: String) -> bool: return _use(a) > _use(b))
 	for n in may:
@@ -292,7 +307,22 @@ func _bring(who: Array, place: Variant, whose: String, alone: bool, all: bool) -
 			var out := _unless_done({"walk": n, "to": place})
 			if not out.is_empty():
 				return out
+	for n in later:
+		var out := _first(later[n].map(func(e: String) -> Callable: return _for_event.bind(e, deep + 1)))
+		if not out.is_empty():
+			return out
 	return {}
+
+
+# The triggers that will still send this group somewhere, without those that lose something.
+func _still_to_come(n: String) -> Array:
+	var out := []
+	for who in _orders:
+		if n in _under(who):
+			for e in _orders[who]:
+				if not _hurts.has(e) and not e in out and _run.engine.why_not(e).get("runs", 0) == 0:
+					out.append(e)
+	return out
 
 
 func _anybody_at(place: Variant) -> bool:

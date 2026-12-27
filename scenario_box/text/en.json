@@ -3334,6 +3334,7 @@
   "map.top.dry_tip": "Watch what the triggers do, without a battle (F6)",
   "map.hint.dry": "Click a group to say what happens to it, or pull it to where it goes.  Space: play or pause.  →: next thing.  Esc: back to the mission",
   "map.problems.test": "Saved test: {name}",
+  "map.dry.as_if": "From the missions before: {what}.",
   "map.dry.about": "Dry run. Nobody fights here. You say who falls, and see what the triggers do.",
   "map.dry.start": "To the start",
   "map.dry.start_tip": "Begin again. What you let happen stays planned.",

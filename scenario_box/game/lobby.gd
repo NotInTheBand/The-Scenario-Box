@@ -46,6 +46,7 @@ var _wanted := false                 # leaving was the player's wish
 var _said_open := false
 var _started := false                # the match was started here
 var _connected := false              # the match connection of this computer is one of ours, or on its way
+var _before := {}                    # what the start of a match changed in the game's session: name -> as it was
 var _joining := false
 var _look_again := 0.0
 var _checked := false
@@ -393,6 +394,8 @@ func start_match(others: int) -> String:
 	net._check_schema()
 	s.stop("")
 	_connected = true
+	for n in ["my_team", "my_force", "human_sides", "side_forces", "host_versus"]:
+		_before[n] = s.get(n).duplicate() if s.get(n) is Array else s.get(n)
 	var seat: String = _lb.seat_of(me())
 	s.my_team = _lb.side_of(seat)
 	s.my_force = _lb.force_of(seat)
@@ -406,7 +409,7 @@ func start_match(others: int) -> String:
 	why = _lb.start()
 	if why != "":
 		_started = false
-		net._lobby_host_pending = false
+		end_match()
 	return why
 
 
@@ -424,15 +427,25 @@ func match_runs() -> bool:
 ## The match is over on this computer, or didn't begin. The game keeps the connection for a next match, also after the lobby
 ## was left, and as long as it is open this computer counts as online: no battle alone could start. The next match opens a
 ## new one. A connection that isn't from a match of ours is left alone. Also needed when our lobby is gone already.
+## Also puts back what start_match changed, whether the match opened or not.
 func end_match() -> void:
 	if not _connected:
 		return
 	_connected = false
+	var before := _before
+	_before = {}
+	if not before.is_empty() and field.game() != null:
+		var match_ = field.game().net_game
+		if is_instance_valid(match_):
+			match_._lobby_host_pending = false
+			match_._lobby_seats_wanted = 0
 	var net: GDScript = field.script("core/net.gd")
 	if net == null or net.session == null or not is_instance_valid(net.session):
 		return
 	if net.is_host() or net.is_client():
 		net.session.stop("The match is over.")
+	for n in before:
+		net.session.set(n, before[n])
 
 
 ## The host, if the map couldn't be loaded or the battle is over.

@@ -132,6 +132,7 @@ Names above people work for everyone: a `sign` carries the number the game gave 
 6. A guest who leaves the battle, or loses it, is back in the lobby and can go in again with "Join the battle". They get the whole picture anew, but not what was said meanwhile. The same happens when more than 200 messages wait for one player. `story.gd` remembers what stays on whose screen, so that things which are over by then are taken away first. Until then their seat counts as empty.
 7. At the end everybody has one button, "Back to the lobby". The host can start once more from there.
 8. The connection of the match is closed on every computer as soon as its battle is over, on every way out (`end_match` in `lobby.gd`). Otherwise the player would still count as online after leaving the lobby, and no battle alone could start. The next match opens a new one. Only connections of our own matches are closed.
+9. A match leaves nothing behind for the next battle, also one that never opened: `start_match` notes the sides and seats it found, and `end_match` puts them back. Whoever tried to go in has their saved war compared afterwards, whether they got in or not (`_with_war` in `joined.gd`).
 
 While somebody is in a lobby of ours, Scenarios in the main menu leads back into it.
 

@@ -380,7 +380,7 @@ func _motion(event: InputEventMouseMotion, by: Vector2) -> void:
 			if desk.tool.layer != "" or not placing.is_empty():
 				var there := _snap(event.position, event)
 				if not placing.is_empty():
-					_aim_copy(there)
+					_aim_copy(there, event)
 			else:
 				snapped = {}
 
@@ -545,18 +545,25 @@ func _lay_out() -> void:
 	view.refresh_over()
 
 
-func _aim_copy(at: Vector2) -> void:
+# Gives where it goes: what is made for a road lies on it once it is near, unless Alt is held.
+func _aim_copy(at: Vector2, event: InputEventWithModifiers) -> Vector2:
+	if placing.get("road", -1) >= 0 and not event.alt_pressed:
+		var road: Dictionary = desk.road_near(at)
+		if road.to == "road":
+			snapped = road
+			at = road.at
 	if not placing.get("by_itself", false):
-		return
+		return at
 	var turn: int = desk.turn_for(placing.piece, at, placing.road)
 	if turn != placing.turn:
 		placing.turn = turn
 		_lay_out()
+	return at
 
 
 func _place_copy(event: InputEventMouseButton) -> void:
 	var at := _snap(event.position, event)
-	_aim_copy(at)
+	at = _aim_copy(at, event)
 	var ids: Array = desk.place_piece(placing.piece, at, placing.turn, placing.mirrored)
 	if ids.is_empty():
 		if desk.edits.why != "":
@@ -740,15 +747,16 @@ func draw(on: Control) -> void:
 		_draw_next(on)
 	if not placing.is_empty() and placing.edits != null and desk.pointer_inside:
 		var at: Vector2 = snapped.get("at", view.to_map(pointer))
-		var lost := 0
+		var lost := []
 		for id in placing.edits.ids():
 			var entry: Dictionary = placing.edits.entry(id)
-			var bad: bool = desk.trouble_with(desk.layer_of(id), desk.map_data.placed(desk.layer_of(id), entry, at)) != ""
-			lost += int(bad)
-			view.draw_thing(on, desk.layer_of(id), entry, "bad" if bad else "ghost", at)
+			var why: String = desk.trouble_with(desk.layer_of(id), desk.map_data.placed(desk.layer_of(id), entry, at))
+			if why != "":
+				lost.append("%s: %s" % [desk.mission.readable(desk.name_of(id)), desk.in_names(why)])
+			view.draw_thing(on, desk.layer_of(id), entry, "bad" if why != "" else "ghost", at)
 		_draw_front_of(on, placing.edits.ids("works").map(placing.edits.entry), _reach_of(placing.edits, at))
-		if lost > 0:
-			_warn(on, view.to_screen(at) + Vector2(0, 44), desk.say("hint.piece_wrong", {"count": lost, "all": placing.edits.ids().size()}))
+		if not lost.is_empty():
+			_warn(on, view.to_screen(at) + Vector2(0, 44), lost[0] if lost.size() == 1 else desk.say("hint.piece_wrong", {"count": lost.size(), "all": placing.edits.ids().size()}))
 	if doing in ["move", "size", "turn", "point"]:
 		var wrong: Dictionary = desk.troubles_in_hand()
 		for id in wrong:
@@ -981,6 +989,9 @@ func _warn(on: Control, at: Vector2, text: String) -> void:
 	var font: Font = look.font(560)
 	var big: int = look.px(13)
 	var wide := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, big)
+	if wide.x > view.size.x - 32.0 and text.contains(". "):          # the first sentence says what is wrong
+		text = text.get_slice(". ", 0) + "."
+		wide = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, big)
 	var box := Rect2(at - wide * 0.5, wide).grow_individual(10, 5, 10, 5)
 	box.position.x = clampf(box.position.x, 6.0, maxf(6.0, view.size.x - box.size.x - 6.0))
 	on.draw_rect(box, Color(DARK, 0.94))

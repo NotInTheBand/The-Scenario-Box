@@ -878,6 +878,10 @@ func front_of(all: Array) -> Vector2:
 const FIGHTS := ["trench", "foxhole", "gun_nest"]       # men shoot from these. The way to them may run anywhere
 
 
+func road_near(at: Vector2) -> Dictionary:
+	return map_data.snap(at, edits.scenario, survey, {"to": ["road"], "room": 30.0})
+
+
 ## How far a piece has to be turned at this spot so that it stands right by itself: along a road it was made for (`road` is how
 ## that road runs in it), and with its front to the enemy.
 func turn_for(piece: Dictionary, at: Vector2, road := -1) -> int:
@@ -893,7 +897,7 @@ func turn_for(piece: Dictionary, at: Vector2, road := -1) -> int:
 	var way: float = map_data.degrees(there - at) if there.is_finite() and there.distance_to(at) > 1.0 else 0.0
 	var turned: float = way - map_data.degrees(front) if front != Vector2.ZERO and there.is_finite() else 0.0
 	if road >= 0:
-		var near: Dictionary = map_data.snap(at, edits.scenario, survey, {"to": ["road"], "room": 30.0})
+		var near := road_near(at)
 		if near.to == "road":
 			var along: float = near.facing - road
 			if front != Vector2.ZERO and absf(angle_difference(deg_to_rad(along), deg_to_rad(turned))) > PI * 0.5:

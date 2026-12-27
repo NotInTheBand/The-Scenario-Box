@@ -2552,7 +2552,8 @@ func _gaps_and_ready() -> void:
 	await escape(2)
 	for one in [["roadblock", 90], ["column", 0]]:
 		w.hold_piece(w.home.path_join("pieces/%s.json" % one[0]))
-		await t.move_to(on(-60, 3))
+		await t.move_to(on(-60, 14))
+		ok("and on it", absf(w.hand.snapped.at.y) < 0.5)
 		ok("what is made for a road lies along it: %s %d" % [one[0], w.hand.placing.turn], w.hand.placing.turn % (360 if one[0] == "roadblock" else 180) == one[1])
 		await escape(1)
 	await escape(2)

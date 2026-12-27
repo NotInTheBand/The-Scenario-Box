@@ -375,7 +375,7 @@ func _pick(can: Array, i: int) -> void:
 		box.add_child(look.paragraph(can[i].get("about", ""), 8, 16, look.SOFT))
 		if not can[i].get("roles", []).is_empty():
 			box.add_child(look.gap(16))
-			look.add_roles(box, can[i], 8)
+			look.add_roles(box, can[i], 8, true)
 		var above: bool = with_eye and not _changing and not can[i].get("no_eye", false)
 		if can[i].get("seats", 0) == 1:
 			box.add_child(look.gap(14))

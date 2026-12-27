@@ -413,7 +413,7 @@ func facts(entry: Dictionary, short := false) -> String:
 
 
 ## The roles of a scenario: which there are, and what each leads if there is room for it. `entry` as on the page.
-func add_roles(into: VBoxContainer, entry: Dictionary, most := 6) -> void:
+func add_roles(into: VBoxContainer, entry: Dictionary, most := 6, scrolls := false) -> void:
 	var roles: Array = entry.roles
 	var sides := {}                # side -> its roles, without their side
 	for role in roles:
@@ -433,7 +433,7 @@ func add_roles(into: VBoxContainer, entry: Dictionary, most := 6) -> void:
 			box.add_child(label(role.side, 14, ACCENT))
 		side = role.side
 		box.add_child(paragraph(role.name, 2, 15, INK))
-		if role.leads != "" and roles.size() <= most and big < 1.25:
+		if role.leads != "" and roles.size() <= (most if scrolls else 3) and big < 1.25:
 			box.add_child(paragraph(role.leads, 2, 14, FAINT))
 			box.add_child(gap(5))
 	if roles.size() > most:

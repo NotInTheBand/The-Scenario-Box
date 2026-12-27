@@ -189,6 +189,10 @@ func try() -> void:
 			some.dead = dice.randf() < 0.5)
 		if got[0] == "nothing":
 			open.append([i, what])
+	var two := [Vector3(0, 0, -236), Vector3(-100, 0, -280)]
+	_check("a battle begins with the view between two groups of ours", b.middle_to_see(two).is_equal_approx(Vector3(-50, 0, -258)))
+	two = [Vector3(0, 0, 0), Vector3(20, 0, 0), Vector3(900, 0, 0)]
+	_check("or on one of them, if they are far apart", b.middle_to_see(two) == Vector3(20, 0, 0))
 	_check("60 battles by chance, and every order has an end: %s" % [open], open.is_empty())
 	_end()
 	print("All good." if _failed == 0 else "%d FAILED" % _failed)

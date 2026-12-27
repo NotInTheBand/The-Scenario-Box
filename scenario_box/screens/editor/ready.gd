@@ -224,7 +224,7 @@ func _fill() -> void:
 	var flow := HFlowContainer.new()
 	flow.add_theme_constant_override("h_separation", 5)
 	flow.add_theme_constant_override("v_separation", 8)
-	flow.custom_minimum_size.y = 120
+	flow.custom_minimum_size.y = 96
 	_sentence.add_child(flow)
 	for piece in say(which + ".says").split("{"):
 		var rest: String = piece
@@ -269,6 +269,13 @@ func _fill() -> void:
 		ends.add_child(look.label(say("waves.beaten_then"), 14, look.SOFT))
 		ends.add_child(parts.choice([[true, say("waves.won")], [false, say("waves.nothing")]], _wins, func(now: bool) -> void: _wins = now, true))
 		_sentence.add_child(ends)
+	if which in ["ambush", "alarm", "chance"] and values.get("groups") == null and not mission.ids("groups").any(func(id: String) -> bool: return mission.is_enemy(mission.side_of(id))):
+		var nobody: HBoxContainer = look.row(10)
+		nobody.add_child(look.label(say("nobody"), 14, look.WARN))
+		nobody.add_child(parts.button(look.say("map.next.do_theirs"), func() -> void:
+			window._drop_sheet()
+			window.first_steps.do_it("theirs")))
+		_sentence.add_child(nobody)
 	if which == "waves":
 		var told: HBoxContainer = look.row(8)
 		told.add_child(look.label(say("waves.tell"), 14, look.SOFT))
@@ -331,6 +338,9 @@ func make() -> void:
 		desk.choose([])
 		desk.take_layer("triggers")
 	goals = mission.ids("goals").size() - goals
+	if new:
+		window.toast(say("made_squads", {"squads": values.groups.size(), "count": made}), 6.0)
+		return
 	window.toast(say("made_goals", {"count": goals}) if made == 1 and goals > 1 else say("made_one" if made == 1 else "made", {"count": made}), 5.0)
 
 

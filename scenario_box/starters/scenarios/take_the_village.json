@@ -87,7 +87,7 @@
       "name": "Time is up",
       "note": "Without this, a player who stops could sit here for ever. Change the time in \"Opening\", or delete both.",
       "when": { "ran_out": "time_left" },
-      "do": [{ "end": "lost", "why": "The enemy brought in more men than you could count." }]
+      "do": [{ "fail": "take_village" }, { "if": { "done": "take_village" }, "then": [{ "fail": "beat_reserve" }] }, { "end": "lost", "why": "The enemy brought in more men than you could count." }]
     }
   }
 }

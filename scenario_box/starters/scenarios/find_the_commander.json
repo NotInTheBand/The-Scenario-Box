@@ -142,7 +142,7 @@
       "name": "Time is up",
       "note": "Without this, a player who stops could sit here for ever. Change the time in \"Opening\", or delete both.",
       "when": { "ran_out": "time_left" },
-      "do": [{ "end": "lost", "why": "Varga left with the evening convoy." }]
+      "do": [{ "fail": "stop_varga" }, { "end": "lost", "why": "Varga left with the evening convoy." }]
     }
   }
 }

@@ -146,7 +146,7 @@
       "name": "Time is up",
       "note": "Without this, a player who stops could sit here for ever. Change the time in \"Opening\", or delete both.",
       "when": { "all": [{ "ran_out": "time_left" }, { "not": { "done": "take_hilltop" } }] },
-      "do": [{ "end": "lost", "why": "It took too long. They have brought more men up." }]
+      "do": [{ "fail": "take_hilltop" }, { "end": "lost", "why": "It took too long. They have brought more men up." }]
     },
     "no_time_any_more": { "name": "The clock stops", "when": { "done": "take_hilltop" }, "do": [{ "hide": "time_left" }] }
   }

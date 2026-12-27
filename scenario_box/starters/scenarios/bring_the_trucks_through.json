@@ -124,7 +124,7 @@
       "name": "Time is up",
       "note": "Without this, a player who stops could sit here for ever. Change the time in \"Opening\", or delete both.",
       "when": { "ran_out": "time_left" },
-      "do": [{ "end": "lost", "why": "The trucks never came." }]
+      "do": [{ "fail": "trucks_through" }, { "end": "lost", "why": "The trucks never came." }]
     },
     "standing": {
       "name": "The trucks stand",

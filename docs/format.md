@@ -191,7 +191,7 @@ A campaign's `remember` is written the same way, and its values are used the sam
 - `replaced`: the same, but somebody without a name also comes for a person with a `class`.
 - `wounded`: they were only wounded, and are back.
 
-A line or drawing of the `briefing` can depend on what happened: `"if": { "value": "trucks_saved", "at_least": 3 }`, asked like in `next`. For "didn't happen", write `"equals": false`.
+A line or drawing of the `briefing` can depend on what happened: `"if": { "value": "trucks_saved", "at_least": 3 }`, asked like in `next`. For "didn't happen", write `"equals": false`. It can also ask for the level: `"if": { "value": "difficulty", "equals": "hard" }`.
 
 Where a mission leads is in `next`: `{ "ended": "won", "to": "second" }`. `ended` is `won`, `lost` or the name of an ending, and what is written for that very ending goes first. With `"if": { "value": "trucks_saved", "at_least": 3 }` a way holds only then, asked like the condition `value`. The first way that fits counts, so put the one without `if` last.
 

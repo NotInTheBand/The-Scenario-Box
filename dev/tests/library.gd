@@ -648,6 +648,17 @@ func test_next_mission() -> void:
 	same(lib.next_mission(here, reader, "lost", false, {}, list), {}, "nothing after a defeat")
 
 
+func test_a_briefing_says_what_hard_means() -> void:
+	var pack := copied(HOME.replace("scenario_box/", "") + "dev/tests/night_bridge", "hard")
+	var file := pack + "/scenarios/long_way.json"
+	var s = read(file)
+	s["briefing"] = [{"draw": "circle", "at": "farm"}, {"draw": "cross", "at": "farm", "if": {"value": "difficulty", "equals": "hard"}}]
+	put(file, JSON.stringify(s))
+	var reader = library().reader_for(pack)
+	var drawn := func(chosen) -> int: return reader.for_play("long_way", "", {"chosen": chosen}).briefing.size()
+	same([drawn.call({"difficulty": "hard"}), drawn.call({"difficulty": "easy"}), drawn.call({}), drawn.call({"difficulty": 3})], [2, 1, 1, 1], "only on hard")
+
+
 ## Somebody who died doesn't come along, and the briefing knows what happened before.
 func test_a_number_is_the_same_however_it_is_written() -> void:
 	var fits: Callable = load(HOME + "format/reader.gd").fits

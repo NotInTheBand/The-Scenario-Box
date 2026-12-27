@@ -34,6 +34,7 @@ const FROM := [380.0, 460.0, 300.0]         # metres from the place at which new
 const FROM_PLAYERS := 220.0        # metres at least between them and the players' soldiers
 const AFTER_LAST := 90             # seconds for the last wave to come and be beaten
 const FALLEN := "0:20"             # so long the attackers have to have the place to themselves
+const IN_PLACE := 40.0            # metres. Players this close to the middle of the place stand in it
 const APART := 90.0                # metres between two waves
 
 var window: CanvasLayer
@@ -80,6 +81,7 @@ func fit_for(id: String) -> Array:
 func open(first := "") -> void:
 	_from = desk.chosen.duplicate()
 	_on_map = not window._mission_sheet.visible
+	wrong = ""
 	_begin(first if first != "" else which)
 	_show()
 
@@ -336,6 +338,8 @@ func _fill() -> void:
 		falls.add_child(look.label(say("waves.falls"), 14, look.SOFT))
 		falls.add_child(parts.choice([[true, say("waves.lost")], [false, say("waves.nothing")]], _lost, func(now: bool) -> void: _lost = now, true))
 		_sentence.add_child(falls)
+	if wrong != "":
+		_sentence.add_child(look.paragraph(wrong, 4, 14, look.WARN))
 	var about := which + ".about"
 	if _is_new():
 		about = "waves.about_new"
@@ -357,6 +361,7 @@ func _wait_for_enter(on: Variant) -> void:
 func _ask(blank: String, near: Rect2) -> void:
 	window.blank.ask(near, ALL[which][blank][0], values[blank] if not (blank == "groups" and _is_new()) else null, func(now: Variant) -> void:
 		_by_enter = Input.is_key_pressed(KEY_ENTER) or Input.is_key_pressed(KEY_KP_ENTER)
+		wrong = ""
 		values[blank] = now if not now is Array or not now.is_empty() else null
 		# For a click on the map this window has gone. It comes back with the answer.
 		if is_open():
@@ -397,6 +402,8 @@ func make() -> void:
 		if new:
 			values["groups"] = NEW.duplicate()
 		window.toast(wrong if wrong != "" else desk.edits.why)
+		if is_open():
+			_fill()                       # the line at the bottom lies behind this window
 		return
 	window._drop_sheet()
 	if _asked != "":
@@ -546,9 +553,17 @@ func _where_they_come_from(to: Vector2, side: String, waves: int) -> Array:
 	var from := Vector2.ZERO - to
 	if not ours.is_empty():
 		from = to - ours.reduce(func(sum: Vector2, p: Vector2) -> Vector2: return sum + p, Vector2.ZERO) / ours.size()
+	# Players who stand in the place itself give no direction. Then they come from the start that is farthest from there.
+	var stands_in_it := from.length() < IN_PLACE
 	for id in desk.ids("country.starts"):
+		var way: Vector2 = desk.hold_of(id) - to
 		if desk.entry(id) is Dictionary and desk.entry(id).get("side") == side:
-			from = desk.hold_of(id) - to
+			from = way
+			break
+		if stands_in_it and way.length() > from.length():
+			from = way
+	if from.length() < 1.0:
+		from = Vector2.RIGHT
 	var spots := []
 	for far in FROM:
 		for i in 24:

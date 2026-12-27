@@ -915,7 +915,8 @@ func hides_near(at: Vector3, radius: float, but := []) -> Array:
 		for x in range(-steps, steps + 1):
 			for z in range(-steps, steps + 1):
 				var spot := middle_ + Vector2(x, z)
-				if Vector2(x, z).length() <= radius and _well_inside(trench, spot) and _has_room(taken, spot):
+				if Vector2(x, z).length() <= radius and trench.contains_point(Vector3(spot.x, 0.0, spot.y)) \
+						and _is_free_of(taken, spot) and _well_inside(trench, spot) and _has_room(taken, spot):
 					out.append(spot)
 	var growth = game().arena.growth
 	if is_instance_valid(growth):
@@ -933,19 +934,25 @@ func hides_near(at: Vector3, radius: float, but := []) -> Array:
 
 # Not at the very edge, where a man might stand above it.
 static func _well_inside(trench, spot: Vector2) -> bool:
-	return [Vector2.ZERO, Vector2(EDGE, 0), Vector2(-EDGE, 0), Vector2(0, EDGE), Vector2(0, -EDGE)].all(func(by):
+	return [Vector2(EDGE, 0), Vector2(-EDGE, 0), Vector2(0, EDGE), Vector2(0, -EDGE)].all(func(by):
 		return trench.contains_point(Vector3(spot.x + by.x, 0.0, spot.y + by.y)))
 
 
 # Notes the spot as taken if nobody is too close to it.
 static func _has_room(taken: Dictionary, spot: Vector2) -> bool:
+	if not _is_free_of(taken, spot):
+		return false
+	taken.get_or_add(Vector2i((spot / ALONE).floor()), []).append(spot)
+	return true
+
+
+static func _is_free_of(taken: Dictionary, spot: Vector2) -> bool:
 	var square := Vector2i((spot / ALONE).floor())
 	for x in range(-1, 2):
 		for y in range(-1, 2):
 			for other in taken.get(square + Vector2i(x, y), []):
 				if spot.distance_to(other) < ALONE:
 					return false
-	taken.get_or_add(square, []).append(spot)
 	return true
 
 
@@ -958,6 +965,11 @@ func share_hides(men: Array, at: Vector3, radius: float, others := false) -> Dic
 		free = hides_near(at, radius + more, men)
 		if free.size() >= men.size():
 			break
+	# More than enough to choose from: those nearest to them.
+	var about := flat(average(men)) if not men.is_empty() else flat(at)
+	if free.size() > men.size() * 3 + 10:
+		free.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.distance_squared_to(about) < b.distance_squared_to(about))
+		free.resize(men.size() * 3 + 10)
 	var pairs := []
 	for i in men.size():
 		var here := flat(men[i].global_position)

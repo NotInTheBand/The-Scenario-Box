@@ -4,6 +4,7 @@ extends RefCounted
 # What it says and hears is fixed in docs/messages.md. It expects a scenario from reader.for_play() without errors.
 # Everything it has to remember is in `_m`, as plain data, so it can be saved at any moment between two ticks.
 
+const NO_REASON := {"group_gone": "Nobody of them is left.", "stuck": "They got no further.", "no_room": "There was no room for them.", "unknown": "It wasn't possible now."}
 const LOOK := 0.25              # seconds between two looks at each condition
 const STEPS_IN_MOMENT := 500
 const LOOK_AHEAD := 12            # links in a chain of events, beyond which anything counts as possible
@@ -548,7 +549,9 @@ func _order_is_over(id: String, message: Dictionary) -> void:
 	var good: bool = message.m == "done"
 	var n: String = order.get("group", "")
 	if not good and message.get("why") != "replaced":
-		_note("", order.m, "\"%s\" couldn't do this: %s" % [n if n != "" else order.get("place", ""), message.get("text", message.get("why", "no reason given"))])
+		var why := str(message.get("why", ""))
+		var text := str(message.get("text", ""))
+		_note("", order.m, "\"%s\" couldn't do this: %s" % [n if n != "" else order.get("place", ""), text if text != "" else NO_REASON.get(why, why if why != "" else "no reason given")])
 	if order.m == "send":
 		if _m.groups[n]["is"] != "comes" or int(_m.groups[n].get("sent", int(id))) != int(id):        # removed on the way
 			return

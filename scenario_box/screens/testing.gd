@@ -3,9 +3,11 @@ extends CanvasLayer
 
 signal again
 signal back
+signal grown
 
 var look: RefCounted
 
+var _pane: PanelContainer
 var _clock: Label
 var _buttons: Array[Button] = []
 
@@ -18,6 +20,8 @@ func _ready() -> void:
 	pane.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	# Below the line that tells what is being loaded.
 	pane.offset_top = 164
+	pane.resized.connect(grown.emit)
+	_pane = pane
 	add_child(pane)
 	var row: HBoxContainer = look.row(12)
 	pane.add_child(row)
@@ -35,6 +39,11 @@ func _ready() -> void:
 			one[1].emit())
 		_buttons.append(made)
 		row.add_child(made)
+
+
+## Down to where it reaches, with a gap.
+func bottom() -> float:
+	return _pane.offset_top + _pane.size.y + 10.0 if _pane != null else 0.0
 
 
 func tick(battle_time: float) -> void:

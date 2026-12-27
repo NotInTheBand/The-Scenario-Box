@@ -6592,6 +6592,17 @@ func _waves_from_nothing(ready: RefCounted) -> void:
 	var to: Vector2 = desk.hold_of(area)
 	ok("six new squads, all of the enemy, far from there and on the map", fresh.size() == 6 and fresh.all(func(id: String) -> bool: return mission.is_enemy(mission.side_of(id)) and mission.stands(id).distance_to(to) > 200.0 and mission.entry(id).waits))
 	ok("the goal lasts until then", mission.entry(goal)["for"] == "10:00")
+	# Somebody of ours on the very middle of the place gives no direction to come from.
+	var there: String = mission.add("groups", {"side": mission.led_by_players()[0], "units": ["rifles"], "at": [to.x, to.y]}, "In the middle")
+	var others: Array = groups.filter(func(id: String) -> bool: return mission.entry(id) is Dictionary and not mission.is_enemy(mission.side_of(id)))
+	var stood := {}
+	for id in others:
+		stood[id] = mission.entry(id).get("at")
+		mission.put_in(id, "at", [to.x, to.y])
+	var from: Array = ready._where_they_come_from(to, mission.side_of(fresh[0]), 3)
+	ok("they also come when the players stand on the very middle: %s" % [from], from.size() == 3 and from.all(func(p: Vector2) -> bool: return p.distance_to(to) > 200.0))
+	for i in others.size() + 1:
+		edits.undo()
 	ok("players read of each wave", mission.ids("triggers").filter(func(id: String) -> bool: return JSON.stringify(mission.entry(id)).contains(say("ready.waves.they_attack", {"place": mission.title(area)}))).size() == 3)
 	desk.choose([area])
 	ready.open("charge")

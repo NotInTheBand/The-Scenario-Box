@@ -960,10 +960,15 @@ func _end_with_others(data: Dictionary) -> void:
 # A battle that the maker started from the editor: a bar with the way back, also at the end.
 func _tried_from_the_editor(data: Dictionary) -> void:
 	screens.begin_scenario({data = data, people = {}, seat = "first", testing = true})
+	screens.tick(1.0)
 	screens.show({m = "line", t = 60, talk = "x", line = 1, who = "voice", say = "You have ten minutes to leave our bridge.", by = "radio", seconds = 4.0})
 	screens.tick(75.0)
+	await _wait(0.1)
+	screens.show({m = "goal", t = 75, goal = "take", state = "open"})
+	screens.tick(75.1)
 	await _wait(0.4)
 	await _shot("11h-trying-it")
+	_check("a new goal isn't hidden behind the bar", is_instance_valid(screens._talk._told) and not screens._talk._told.get_global_rect().intersects(screens._testing._pane.get_global_rect()))
 	var buttons: Array = screens._testing._buttons
 	said.clear()
 	await _click(buttons[0].get_global_rect().get_center())

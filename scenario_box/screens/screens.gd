@@ -433,13 +433,12 @@ func begin_scenario(play: Dictionary) -> void:
 	_eye.room = _scripts.eye_room.new()
 	_eye.host = look.plain(play.get("host_name", ""), 40)
 	_eye.said.connect(said.emit)
-	_eye.grown.connect(func(high: float) -> void:
-		if _talk != null:
-			_talk.below = maxf(high, _taken - _talk.NOTICE_TOP))
+	_eye.grown.connect(func(_high: float) -> void: _notes_below())
 	add_child(_eye)
 	if play.get("testing", false):
 		_testing = _scripts.testing.new()
 		_testing.look = look
+		_testing.grown.connect(_notes_below)
 		_testing.again.connect(func() -> void: said.emit({m = "again"}))
 		_testing.back.connect(func() -> void: said.emit({m = "leave", then = "editor"}))
 		add_child(_testing)
@@ -1296,8 +1295,14 @@ func _remove(what: Node) -> void:
 ## Something else stands at the top of the middle, down to there (Gods Eye View). Notes begin below it.
 func top_is_taken(down_to: float) -> void:
 	_taken = down_to
+	_notes_below()
+
+
+# Notes begin below whatever stands at the top of the middle: Gods Eye View, or the bar of a try from the editor.
+func _notes_below() -> void:
 	if _talk != null:
-		_talk.below = maxf(_eye.high if _eye != null else 0.0, _taken - _talk.NOTICE_TOP)
+		var bar: float = _testing.bottom() if _testing != null else 0.0
+		_talk.below = maxf(_eye.high if _eye != null else 0.0, maxf(_taken, bar) - _talk.NOTICE_TOP)
 
 
 ## While somebody looks from above (Gods Eye View), the goals would lie over the battle.

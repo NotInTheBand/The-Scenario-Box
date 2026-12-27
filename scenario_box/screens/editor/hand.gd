@@ -466,6 +466,7 @@ func _release(event: InputEventMouseButton) -> void:
 						draft.clear()
 					finish_draft()
 					return
+				draft = _whole(draft)
 				draft = _simple(draft, maxf(5.0 / view.zoom, desk.brush_value("width") * 0.03 if desk.paints() else 0.0))
 				# One long pull is a whole line. For an outline it has to come round again.
 				finish_draft()
@@ -566,6 +567,32 @@ func _straight(from: Vector2, to: Vector2) -> Vector2:
 
 
 ## Leaves out points that lie almost on the line between their neighbours.
+const FLAT := 0.07               # less than so much of the square of its length inside is a stroke, not an outline
+
+## Whoever pulls a wood or a plateau straight across the land draws no outline. They mean one that lies along there.
+func _whole(line: PackedVector2Array) -> PackedVector2Array:
+	if desk.tool_shape() != "area" or line.size() < 2:
+		return line
+	var end := line[0]
+	for p in line:
+		if p.distance_to(line[0]) > end.distance_to(line[0]):
+			end = p
+	var long := end.distance_to(line[0])
+	var inside := 0.0
+	for i in line.size():
+		inside += (line[i] - line[0]).cross(line[(i + 1) % line.size()] - line[0]) * 0.5
+	if absf(inside) > long * long * FLAT:
+		return line
+	var out := PackedVector2Array()
+	for k in OVAL:
+		var a := TAU * k / OVAL
+		var uneven := 1.0 + 0.07 * sin(a * 3.0 + 1.0) + 0.05 * cos(a * 5.0)
+		out.append(((line[0] + end) * 0.5 + (Vector2(cos(a) * 0.5, sin(a) * 0.32) * long * uneven).rotated((end - line[0]).angle())).snappedf(0.1))
+	return out
+
+const OVAL := 14
+
+
 static func _simple(line: PackedVector2Array, room: float) -> PackedVector2Array:
 	if line.size() < 3:
 		return line
@@ -876,6 +903,8 @@ func _draw_draft(on: Control) -> void:
 		line.append(next)
 	if line.size() > 1:
 		if desk.tool_shape() == "area":
+			if _free_hand and not _box:
+				line = _whole(line)
 			var out: PackedVector2Array = view.on_screen(line)
 			if out.size() > 2:
 				out.append(out[0])

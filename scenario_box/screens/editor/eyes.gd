@@ -96,7 +96,6 @@ func _look_again() -> void:
 		sight.setup(ground)
 
 
-const SIDES := ["east", "southeast", "south", "southwest", "west", "northwest", "north", "northeast"]      # as the rays go
 const OPEN := 200.0             # so far in sight is open land to cross
 const CLOSE := 80.0             # and so near is close enough to surprise somebody
 
@@ -122,10 +121,10 @@ func in_words(p: Vector2) -> String:
 		some.sort()
 		var usual: float = some[part / 2]
 		if usual >= OPEN:
-			open.append(SIDES[k])
+			open.append(desk.SIDES[k])
 			least = minf(least, usual)
 		elif usual <= CLOSE:
-			close.append(SIDES[k])
+			close.append(desk.SIDES[k])
 			nearest = maxf(nearest, usual)
 	var out := []
 	if open.size() == 8:
@@ -143,7 +142,7 @@ func in_words(p: Vector2) -> String:
 func _said(key: String, sides: Array, with: Dictionary) -> String:
 	if sides.size() > 4:
 		key += "_but"
-		sides = SIDES.filter(func(n: String) -> bool: return n not in sides)
+		sides = desk.SIDES.filter(func(n: String) -> bool: return n not in sides)
 	return words.call("sight." + key, with.merged({"where": _named(sides)}))
 
 

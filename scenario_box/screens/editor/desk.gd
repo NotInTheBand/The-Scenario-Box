@@ -730,6 +730,7 @@ func title_of(id: String) -> String:
 
 
 const NEAR_TOWN := 250.0
+const SIDES := ["east", "southeast", "south", "southwest", "west", "northwest", "north", "northeast"]      # clockwise, as angles go
 
 ## Where a piece of land lies, for lists full of "Road 3" and "Wood 5": which towns a road joins, and near which town the rest is.
 func where_is(id: String) -> String:
@@ -754,7 +755,12 @@ func where_is(id: String) -> String:
 		if far < least:
 			best = town
 			least = far
-	return say("where.near", {"town": title_of(best)}) if least < NEAR_TOWN else ""
+	if least < NEAR_TOWN:
+		return say("where.near", {"town": title_of(best)})
+	var half: float = map_data.half_of(edits.scenario.map if edits.scenario.get("map") is Dictionary else {}, survey)
+	if at.length() < half * 0.25:
+		return say("where.middle")
+	return say("where.side", {"side": say("sight.side." + SIDES[posmod(roundi(at.angle() / TAU * 8.0), 8)])})
 
 
 func tool_shape() -> String:
@@ -1479,6 +1485,8 @@ func add_line_with_tool(line: PackedVector2Array) -> void:
 		tell(edits.why)
 		edits.cancel()
 		return
+	if tool.layer == "country.plateaus" and not made.get("ramps"):
+		edits.change(id, {"ramps": [_new_ramp(id, [], float(map_data.fields_of(tool.layer, made).get("ramps", {}).get("usual", 14.0)))]})      # or nobody gets up
 	edits.finish()
 	choose([id])
 
@@ -1924,11 +1932,17 @@ func lock_thing(id: String, on: bool) -> void:
 
 ## A new ramp goes to the middle of the longest side that has none yet.
 func add_ramp(id: String, wide: float) -> void:
-	var line := points_of(id)
 	var all: Array = entry(id).get("ramps", []).duplicate(true)
 	if all.size() >= MOST_RAMPS:
 		tell(say("hint.ramps", {"most": MOST_RAMPS}))
 		return
+	all.append(_new_ramp(id, all, wide))
+	set_fields({"ramps": all})
+
+
+# In the middle of the longest side that has none yet.
+func _new_ramp(id: String, all: Array, wide: float) -> Dictionary:
+	var line := points_of(id)
 	var best := -1.0
 	var at := Vector2.ZERO
 	for i in line.size():
@@ -1939,8 +1953,7 @@ func add_ramp(id: String, wide: float) -> void:
 		if long > best:
 			best = long
 			at = middle
-	all.append({"at": [snappedf(at.x, 0.1), snappedf(at.y, 0.1)], "width": wide})
-	set_fields({"ramps": all})
+	return {"at": [snappedf(at.x, 0.1), snappedf(at.y, 0.1)], "width": wide}
 
 
 ## On to the middle of the next side.

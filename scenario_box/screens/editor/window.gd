@@ -832,7 +832,7 @@ func _make_middle() -> Control:
 		view.refresh_over(), _say("foot.sight_tip"))
 	_map_foot.add_child(_sight)
 	_look_choice = parts.chooser(ground.LOOKS.map(func(n: String) -> Array: return [n, _say("foot.look_" + n)]), ground.now, _choose_look)
-	_look_choice.custom_minimum_size = Vector2(118, 26)
+	_look_choice.custom_minimum_size = Vector2(134, 26)
 	_look_choice.fit_to_longest_item = false
 	_look_choice.add_theme_font_size_override("font_size", 13)
 	_look_choice.tooltip_text = _say("foot.look_tip")

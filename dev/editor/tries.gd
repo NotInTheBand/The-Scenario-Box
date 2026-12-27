@@ -6722,6 +6722,7 @@ func _guided() -> void:
 	await escape(3)
 	await t.key(KEY_1, true)      # on the mission side, the guide rightly leaves out one press
 	var g: RefCounted = w.guided
+	t.game._latest = 0            # always the same first map, however many were rolled before: on some a wood or a river lies where this clicks
 	w.make_new()
 	await t._wait(0.1)
 	for b in w._sheet.find_children("*", "Button", true, false):
@@ -6745,7 +6746,8 @@ func _guided() -> void:
 	await t.click(on(80, 40))
 	await t._wait(0.1)
 	w.check()
-	ok("nothing is called a problem yet: %s" % [w._errors_in(w._mission_found())], w.found.filter(func(f: Dictionary) -> bool: return not w.first_steps.covers(f)).is_empty() and w._left_in_mission() == 1)
+	var called: Array = w.found.filter(func(f: Dictionary) -> bool: return not w.first_steps.covers(f)).map(func(f: Dictionary) -> String: return str(f.get("raw", f.text)))
+	ok("nothing is called a problem yet: %s, %d left" % [called, w._left_in_mission()], called.is_empty() and w._left_in_mission() == 1)
 	await _press_ring("layer")
 	await _press_ring("new")
 	await t.shot("84-guided-goal")

@@ -3782,7 +3782,7 @@ func _first_steps() -> void:
 	await t._wait(0.1)
 	await t.key(KEY_T)
 	await t._wait(0.2)
-	ok("T makes a trigger with nothing chosen, too", mission.ids("triggers").size() == 2 and mission.part_of(desk.chosen[0]) == "events")
+	ok("T asks what happens with nothing chosen, too", w.blank.is_open())
 	await escape(3)
 	edits.set_part(["title"], "Second name")
 	await t.key(KEY_S, true)

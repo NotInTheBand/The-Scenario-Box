@@ -119,7 +119,7 @@ func _line(all: Array, i: int, e: Dictionary, number: int) -> void:
 	who.custom_minimum_size.x = 150 if _all.custom_minimum_size.x > 420.0 else 110
 	who.fit_to_longest_item = false        # the room belongs to what they say
 	row.add_child(who)
-	var text: TextEdit = parts.speech(mission.read(e.get("say", "")), func(now: String) -> void: _change(i, "say", now), _new_line.bind(i + 1), say("talk.says"), 600, func() -> void:
+	var text: TextEdit = parts.speech(mission.read(e.get("say", "")), func(now: String) -> void: _change(i, "say", now), _new_line.bind(i + 1), say("briefing.ask_%d" % (i + 1) if i < 3 else "talk.says"), 600, func() -> void:
 		if not e.has("voice"):
 			_put_at(i, null))
 	_keep_no_empty(text, i)

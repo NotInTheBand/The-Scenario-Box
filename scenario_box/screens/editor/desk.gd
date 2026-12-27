@@ -1444,11 +1444,7 @@ func what_for() -> Array:
 		var as_it_is := survey.duplicate()
 		as_it_is["country"] = map_data.land(map, survey)
 		as_it_is["half"] = map_data.half_of(map, survey)
-		var bridges: Array = survey.bridges.duplicate() if survey.get("bridges") is Array else []
-		for id in ids("props"):
-			if map_data.about("props", entry(id)).get("crosses", false):
-				bridges.append({"at": map_data.to_data(map_data.middle_of("props", entry(id)))})
-		as_it_is["bridges"] = bridges
+		as_it_is["bridges"] = bridges()
 		_good = good_for.read(as_it_is)
 	return _good
 
@@ -1816,6 +1812,7 @@ func add_area(made: Dictionary) -> String:
 
 const POST := 40                       # metres around a group that stays where it is on open land
 const BESIDE_THEM := 120.0             # metres from somebody who has to be freed, for those who guard them
+const ON_BRIDGE := 50.0                  # metres around the middle of a bridge that count as being on it
 const CALLED_AFTER := 300.0              # metres around a town in which a place is called after it
 const WAYS := ["n", "ne", "e", "se", "s", "sw", "w", "nw"]
 
@@ -1832,7 +1829,7 @@ func name_near(p: Vector2) -> String:
 		var room: float = map_data.width_of("country.towns", town) * 0.5
 		if way.length() - room < minf(near, CALLED_AFTER):
 			near = way.length() - room
-			var side_: String = WAYS[posmod(roundi((way.angle() + PI * 0.5) / (PI * 0.25)), 8)]
+			var side_ := _side_of(way)
 			best = say("near.%s.%s" % ["in" if near <= 0.0 else "out", side_], {"town": mission.read(town.name)})
 	if best == "":
 		return ""
@@ -1858,8 +1855,94 @@ func towns_without_area(middle: Vector2) -> Array:
 	return out.map(func(one: Array) -> String: return one[1])
 
 
-## An area as large as this town. Gives its id, "" with `edits.why` when there is no more room.
+## Every bridge there is, of the map and of the maker: [{"at"}, ...].
+func bridges() -> Array:
+	var out: Array = survey.bridges.duplicate() if survey.get("bridges") is Array else []
+	for id in ids("props"):
+		if map_data.about("props", entry(id)).get("crosses", false):
+			out.append({"at": map_data.to_data(map_data.middle_of("props", entry(id)))})
+	return out
+
+
+## Bridges without an area yet, those next to `middle` first, each called after its town: "Weir bridge". Of two at one town each
+## says on which side of it. [["bridge.<x>,<z>", name], ...]
+func bridges_without_area(middle: Vector2) -> Array:
+	var over := []
+	for one in bridges():
+		if one is Dictionary and map_data.is_point(one.get("at")):
+			var p: Vector2 = map_data.point(one.at)
+			# Two roads side by side over the same water are one place to hold.
+			if not over.any(func(other: Vector2) -> bool: return other.distance_to(p) < ON_BRIDGE):
+				over.append(p)
+	over = over.slice(0, 40)
+	var towns := over.map(_town_of_bridge)
+	var out := []
+	var used := []
+	for i in over.size():
+		var p: Vector2 = over[i]
+		if mission.ids("areas").any(func(id: String) -> bool: return map_data.is_point(entry(id).get("at")) and map_data.point(entry(id).at).distance_to(p) < ON_BRIDGE * 0.5):
+			continue
+		var called := say("near.bridge")
+		if towns[i] != "":
+			var town: Dictionary = entry(towns[i])
+			var where: String = mission.read(town.name)
+			if towns.count(towns[i]) > 1:
+				where = say("near.in." + _side_of(p - map_data.point(town.at)), {"town": where})
+			called = say("near.bridge_of", {"town": where})
+		var first := called
+		var n := 2
+		while called in used:
+			called = "%s %d" % [first, n]
+			n += 1
+		used.append(called)
+		out.append([middle.distance_to(p), "bridge.%.1f,%.1f" % [p.x, p.y], called])
+	out.sort()
+	return out.map(func(one: Array) -> Array: return [one[1], one[2]])
+
+
+# The town that a bridge is called after, "" far from all of them.
+func _town_of_bridge(p: Vector2) -> String:
+	var best := ""
+	var near := CALLED_AFTER
+	for id in ids("country.towns"):
+		var town: Variant = entry(id)
+		if town is Dictionary and town.get("name") is String and town.name.strip_edges() != "" and map_data.is_point(town.get("at")):
+			var far: float = p.distance_to(map_data.point(town.at)) - map_data.width_of("country.towns", town) * 0.5
+			if far < near:
+				near = far
+				best = id
+	return best
+
+
+func _side_of(way: Vector2) -> String:
+	return WAYS[posmod(roundi((way.angle() + PI * 0.5) / (PI * 0.25)), 8)]
+
+
+## Places of the map that have a name and no area yet: [[id, name], ...], towns first, then bridges. `area_on_town` makes the area.
+func spots_without_area(middle: Vector2) -> Array:
+	return towns_without_area(middle).map(func(id: String) -> Array: return [id, mission.read(entry(id).name)]) + bridges_without_area(middle)
+
+
+## Whether this area lies on a bridge and holds little else.
+func is_on_bridge(area: String) -> bool:
+	var e: Variant = entry(area)
+	if not e is Dictionary or not map_data.is_point(e.get("at")) or map_data.width_of("places", e) > ON_BRIDGE * 2.5:
+		return false
+	return bridges().any(func(one: Variant) -> bool: return one is Dictionary and map_data.is_point(one.get("at")) and map_data.point(one.at).distance_to(map_data.point(e.at)) < ON_BRIDGE * 0.5)
+
+
+## Where the bridge with such an id is.
+func spot_at(id: String) -> Vector2:
+	var at := id.trim_prefix("bridge.").split_floats(",")
+	return Vector2(at[0], at[1]) if at.size() == 2 else Vector2.INF
+
+
+## An area as large as this town, or on this bridge. Gives its id, "" with `edits.why` when there is no more room.
 func area_on_town(id: String) -> String:
+	if id.begins_with("bridge."):
+		var called: String = (bridges_without_area(Vector2.ZERO).filter(func(one: Array) -> bool: return one[0] == id) + [[id, say("near.bridge")]])[0][1]
+		var at := spot_at(id)
+		return mission.add("places", {"name": called, "at": [snappedf(at.x, 0.5), snappedf(at.y, 0.5)], "radius": int(ON_BRIDGE)}, called)
 	var town: Dictionary = entry(id)
 	return add_area({"at": town.at.duplicate(), "radius": clampi(roundi(map_data.width_of("country.towns", town) * 0.5), 20, 150)})
 

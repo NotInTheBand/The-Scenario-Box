@@ -85,7 +85,7 @@ Still rough: who died and is in the campaign's `carry` doesn't come back in the 
 
 ## 5. Find a lobby and join
 
-1. **Play together** on the page opens the list. Enter or a double click joins. While Steam is still being asked, the list says so, also when it already shows some.
+1. **Play together** on the page, marked as experimental, opens the list. Above the list stands that nobody has tried this with a second person yet, and what to do when a match breaks. Enter or a double click joins. While Steam is still being asked, the list says so, also when it already shows some.
 2. Lobbies with Gods Eye View say so, and a filter leaves them out.
 3. A lobby with a password leads to the game's own page. The window says before how to come back: Scenarios in the main menu.
 4. Whoever doesn't have the scenario is asked: get it and play, get it without voices, or not now. If they need other mods for it, too, the first answer is only to get it, and the window says to turn those on and come back.

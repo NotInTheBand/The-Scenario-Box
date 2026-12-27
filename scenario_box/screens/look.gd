@@ -583,6 +583,23 @@ func group(text: String) -> Label:
 	return made
 
 
+## A small sign on the upper edge of a button. It takes no room and stays clear of the button's own words.
+func badge(text: String) -> PanelContainer:
+	var made := PanelContainer.new()
+	made.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	made.add_theme_stylebox_override("panel", box(WARN, 6, 1))
+	var word := label(text, 10, ON_ACCENT, 700, 1)
+	word.uppercase = true
+	word.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	made.add_child(word)
+	made.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	made.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	made.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	made.offset_top = 6
+	made.offset_bottom = 6
+	return made
+
+
 ## A small button for one of several choices. The chosen one has a tick, so nobody has to tell it by its colour.
 func chip(text: String, on := false) -> Button:
 	var made := button(("✓  " if on else "") + text)

@@ -3650,7 +3650,7 @@
   "map.talk.look": "The camera looks there while this is said",
   "map.ask.add": "Then ask the players",
   "map.ask.title": "Question",
-  "map.ask.asks": "Asks: {question} {answers}",
+  "map.ask.asks": "Asks: {question} ({answers})",
   "map.ask.hint": "What are they asked?",
   "map.ask.remove": "Take the question out",
   "map.ask.asked": "Who answers",

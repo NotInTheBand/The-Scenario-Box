@@ -3,5 +3,11 @@
   "seed": 1,
   "minutes": 25,
   "then": [],
-  "expect": { "winner": "west", "done": ["keep"], "ran": ["too_late_1", "minute_1"], "within": "9:35", "failed": ["take_1"] }
+  "expect": {
+    "winner": "west",
+    "done": ["keep"],
+    "ran": ["too_late_1", "minute_1", "extra_150", "extra_10"],
+    "within": "9:35",
+    "failed": ["take_1"]
+  }
 }

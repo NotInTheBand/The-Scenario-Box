@@ -16,6 +16,9 @@ extends SceneTree
 # Exit code: 0 all is well, 1 mistakes were found or a dry run went differently, 2 it couldn't start.
 # The game never runs this file.
 
+
+var _roads: RefCounted       # by_road.gd while a dry run asks it
+
 func _init() -> void:
 	quit(_run(OS.get_cmdline_user_args()))
 
@@ -122,6 +125,17 @@ func _through(home: String, reader, only: String, as_json: bool) -> int:
 	if as_json:
 		print(JSON.stringify(all, "  "))
 	return 1 if bad > 0 else 0
+
+
+# Around water and cliffs, as far as they are drawn in the scenario.
+func _way_on(home: String, map: Variant, words_list: Dictionary) -> Callable:
+	var data = load(home + "/format/map_data.gd").new()
+	data.setup(words_list)
+	data.fords = load(home + "/format/fords.gd")
+	_roads = load(home + "/edit/by_road.gd").new()
+	_roads.map_data = data
+	_roads.read(map if map is Dictionary else {})
+	return _roads.around
 
 
 # What is on the map of each scenario, in words, for those who can't look at it: AI assistants, for example.
@@ -306,6 +320,8 @@ func _dry(home: String, reader, only: String, as_json: bool) -> int:
 		else:
 			var dry = load(home + "/story/dry_run.gd").new()
 			var wrong: Array = dry.mistakes(plan, reader.scenarios, reader.pack.get("people", {}))
+			if wrong.is_empty() and plan.get("travel") == "distance":
+				dry.find_way = _way_on(home, reader.scenarios[plan.scenario].get("map", {}), reader.words_list)
 			report = {"wrong": wrong} if not wrong.is_empty() else dry.play(load(home + "/story/engine.gd").new(), reader.for_play(plan.scenario, "", dry.before(plan)), plan,
 				reader.words_list, reader.words)
 		bad += int(not report.wrong.is_empty())

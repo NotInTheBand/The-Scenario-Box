@@ -143,6 +143,7 @@ var links: RefCounted
 ## Reads and writes the mission script. Null if this version of the Box has none.
 var script_text: RefCounted
 var blank: RefCounted
+var listen: Node                    # plays a talk as players see it
 var sound: Node                     # plays a file that the maker wants to hear
 var scripts := {}
 ## Folders of scenarios that can be opened as a copy: the examples.
@@ -907,6 +908,8 @@ func _make_right() -> Control:
 	_problem_box.add_child(parts.padded(look.heading(_say("problems.title"), look.SOFT), 16, 12, 16, 6))
 	_problems = look.column(2)
 	_problem_scroll = parts.scroll(_problems)
+	# Its height follows the text and the text its width. A bar that comes and goes would keep both busy for ever.
+	_problem_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_RESERVE
 	_problem_box.add_child(parts.padded(_problem_scroll, 8, 0, 4, 8))
 	# Only as high as it needs to be: what is chosen above it has the rest.
 	_problems.minimum_size_changed.connect(_fit_problems)
@@ -993,6 +996,19 @@ func _everything() -> Rect2:
 		var one: Rect2 = desk.map_data.bounds_of(thing[1], thing[2])
 		out = one if out == Rect2() else out.merge(one)
 	return out.grow(40.0) if out != Rect2() else view.whole()
+
+
+# All groups and areas of the mission, but never closer than a few hundred metres.
+func _where_it_happens() -> Rect2:
+	var out := Rect2()
+	for part in ["groups", "places"]:
+		for id in desk.edits.ids(part):
+			var one: Rect2 = desk.map_data.bounds_of(part, desk.entry(id)) if desk.entry(id) is Dictionary else Rect2()
+			if one != Rect2():
+				out = one if out == Rect2() else out.merge(one)
+	if out == Rect2():
+		return view.whole()
+	return out.grow(maxf(60.0, 200.0 - minf(out.size.x, out.size.y) * 0.5)).intersection(view.whole())
 
 
 func _players_side() -> String:
@@ -1315,7 +1331,7 @@ func check() -> void:
 		f["text"] = desk.in_names(str(f.text))
 	_map_errors = _errors_in(found)
 	if desk.work == "mission":
-		var more := _mission_found()
+		var more := _calmer(_mission_found())
 		_mission_errors = _errors_in(more)
 		found.append_array(more)
 		found.append_array(tests.problems())
@@ -1328,6 +1344,42 @@ func check() -> void:
 	first_steps.follow()
 	_fill_problems()
 	_fill_top()
+
+
+# Whoever is writing a trigger knows that something is still open in it, and its empty blanks show it. So that isn't called wrong before
+# they leave it, or want to play. Afterwards one line for each step is enough.
+var _writing := ""
+var _blanks_left := 0             # how many steps of it still have empty blanks
+const STILL_OPEN := ["nothing_chosen", "needs", "needs_one", "no_condition", "no_when", "empty"]
+
+func filling(trigger: String) -> void:
+	_writing = trigger
+
+
+# True if it was given up, so that the list of problems has to be made again.
+func _no_longer_writing(always := false) -> bool:
+	if _writing == "" or not always and desk.layer == "triggers" and desk.chosen == [_writing]:
+		return false
+	_writing = ""
+	return true
+
+
+func _calmer(all: Array) -> Array:
+	var told := {}
+	_blanks_left = 0
+	return all.filter(func(f: Dictionary) -> bool:
+		var id := str(f.get("id", ""))
+		if not (id.begins_with("events.") or id.begins_with("own_steps.")):
+			return true
+		var what: Array = advice.on(str(f.get("raw", "")))
+		if what.is_empty() or not what[0] in STILL_OPEN:
+			return true
+		var step := id + " " + _step_of(str(f.get("spot", "")))
+		if told.has(step):
+			return false
+		told[step] = true
+		_blanks_left += int(id == _writing)
+		return id != _writing)
 
 
 ## What the saved dry runs came to is known.
@@ -1640,6 +1692,8 @@ func _fill_top() -> void:
 	var some: Array = found.filter(func(f: Dictionary) -> bool: return open and not first_steps.covers(f))
 	var bad: int = some.filter(func(f: Dictionary) -> bool: return f.level != "note").size()
 	var begun: int = first_steps.left() if open and desk.work == "mission" and bad == 0 and first_steps.is_beginning() else 0
+	if open and desk.work == "mission" and bad == 0:
+		begun += _blanks_left if _writing != "" else 0
 	var waits: int = _left_in_mission()
 	var mission_waits: bool = desk.work == "map" and waits > 0
 	_count.tooltip_text = _say("problems.mission", {"count": waits}) if mission_waits else ""
@@ -2403,12 +2457,14 @@ func new_entry(row: String) -> void:
 	if row == "music":
 		_ask_music()
 		return
+	if row == "talks":
+		_begin_talk()
+		return
 	var called := _say("one." + mission.ONES[mission.PARTS[row][0]])
 	var made := {}
 	match row:
 		"triggers": made = {"name": _say("new.trigger_name"), "do": []}
 		"people": made = {"name": _say("new.person_name"), "side": _players_side() if _players_side() != "" else desk.side}
-		"talks": made = {"kind": "story", "lines": []}
 		"goals":
 			made = {"do": "story", "text": _say("new.goal_name")}
 			var led: Array = mission.led_by_players()
@@ -2445,6 +2501,13 @@ func _ask_unit_type() -> void:
 		_find_own_units()
 		desk.choose([id])
 		_details.focus_name.call_deferred())
+
+
+## A talk begins with its first line, whose first words become its name.
+func _begin_talk() -> void:
+	blank._begin_talk("", func(called: String) -> void:
+		desk.choose(["talks." + called])
+		_mission_sheet.now().write_line.call_deferred("talks." + called, 0))
 
 
 ## Music begins with its file, and is called like it.
@@ -3042,6 +3105,8 @@ func _mark_chosen() -> void:
 
 
 func _chosen_changed() -> void:
+	if _no_longer_writing():
+		check.call_deferred()
 	hand.point = -1
 	_mark_chosen()
 	view.refresh()
@@ -3455,6 +3520,12 @@ func _key(event: InputEventKey, writing: bool) -> bool:
 			handbook.close()
 			return true
 		return false
+	if listen.is_on() and (event.keycode == KEY_ESCAPE or event.keycode == KEY_SPACE and not writing):
+		if event.keycode == KEY_ESCAPE:
+			listen.stop()
+		else:
+			listen.go_on()
+		return true
 	if event.keycode == KEY_F1 and _sheet == null:
 		_close_menu()
 		handbook.open()
@@ -4714,6 +4785,8 @@ func _take_survey(survey: Dictionary) -> void:
 ## Starts what is open here, saved or not. The window waits behind the battle (`step_aside` in editor.gd).
 ## Normal, or on another `level`.
 func play_it(level := "normal", from := {}) -> void:
+	if desk.edits != null and _no_longer_writing(true):
+		check()
 	if desk.edits == null or mode == "loading" or _sheet != null or _picker != null or _empty != null:
 		return
 	_dry_back = {"plan": dry.plan.duplicate(true), "test": dry.test, "time": dry.run.t, "seen": _seen_before} if mode == "dry" and not from.is_empty() else {}
@@ -4770,6 +4843,9 @@ func dry_run(test := "", back := {}) -> void:
 		said.emit({"m": "back"})
 		return
 	var seen := Rect2(view.to_map(Vector2.ZERO), Vector2.ZERO).expand(view.to_map(view.size)) if desk.edits != null else Rect2()
+	# Whoever comes from a list or a trigger didn't look at the map. Then it shows where the mission takes place.
+	if desk.edits != null and _mission_sheet.visible:
+		seen = _where_it_happens()
 	if desk.edits == null or not mode in ["map", "dry"] or _sheet != null or _picker != null or _empty != null:
 		_fill_top()
 		return

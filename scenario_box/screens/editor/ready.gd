@@ -101,6 +101,13 @@ func _begin(name: String) -> void:
 				var led: Array = mission.led_by_players()
 				usual = led[0] if not led.is_empty() else null
 		values[blank] = usual
+	# An enemy who gets there, or players who are gone, is what loses a mission.
+	if name in ["exit", "all_gone"] and not groups.is_empty():
+		var led: Array = mission.led_by_players()
+		var ours: bool = mission.side_of("groups." + groups[0]) in led
+		if name == "exit":
+			values["who"] = groups[0]
+		values["ending"] = "won" if ours == (name == "exit") else "lost"
 	_after = ""
 	if name == "waves":
 		_wins = mission.ids("goals").is_empty()

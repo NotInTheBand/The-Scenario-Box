@@ -491,6 +491,10 @@ func shown(kind: String, value: Variant) -> String:
 		"hearer":
 			return say("talk.everyone") if name == "everyone" else title(("seats." if all_of("seats").has(name) else "sides.") + name)
 		"place", "path":
+			# An area that only goes along with somebody, and has the name it was made with, is where they are.
+			var e: Variant = all_of("places").get(name)
+			if e is Dictionary and e.get("around") is String and str(e.get("name", "")).begins_with(say("when.near_area", {"who": ""}).strip_edges()):
+				return say("where_is", {"who": shown("who", e.around)})
 			return title("places." + name)
 		"unit":
 			return unit_name(value)

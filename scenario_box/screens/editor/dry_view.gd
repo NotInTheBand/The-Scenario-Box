@@ -171,7 +171,8 @@ func _make_room() -> void:
 
 ## False if the mission has a mistake, so that nothing can be played.
 func open(with := {}, called := "") -> bool:
-	plan = {"travel": "0:30", "seed": 1, "then": [], "answers": {}, "chosen": {}}.merged(with.duplicate(true) if not with.is_empty() else window.missions.for_dry_run(), true)
+	# A new one goes by the way, an older one by the time it was kept with.
+	plan = {"travel": "distance" if called == "" and not with.has("travel") else "0:30", "seed": 1, "then": [], "answers": {}, "chosen": {}}.merged(with.duplicate(true) if not with.is_empty() else window.missions.for_dry_run(), true)
 	test = called
 	_left_open = {}
 	for talk in mission.all_of("talks"):
@@ -198,7 +199,6 @@ func close() -> void:
 	_forget_review()
 	_reader = null
 	_rows = []
-	_said_hunt = false
 	_tracks = {}
 
 
@@ -255,7 +255,6 @@ func _begin(up_to: float) -> void:
 	_tracks = {}
 	_tracked = 0.0
 	_rows = []
-	_said_hunt = false
 	_read_to = 0
 	_question = {}
 	_waiting_known = -9.0
@@ -307,8 +306,12 @@ func _tell_outcome() -> void:
 	if fight != "":
 		_shows.append({"text": fight, "colour": look.SOFT})
 	var review: GDScript = window.scripts["story/review.gd"]
+	for one in review.passed_nobody(run.s, report, _tracks):
+		_shows.append({"text": _say("passed_nobody", {"who": mission.shown("who", one.group), "far": "%d m" % (roundi(one.far / 10.0) * 10)}), "colour": look.WARN, "id": "groups." + one.group})
 	for q in review.silences(run.seen, plan, run.t):
 		_shows.append({"text": _say("silence", {"from": look.clock(q.from), "to": look.clock(q.to)}), "colour": look.WARN, "at": q.from})
+	for one in review.no_way(run.seen):
+		_shows.append({"text": _line(one), "colour": look.WARN, "at": one.t})
 	for n in review.left_open(run.s, report):
 		_shows.append({"text": _say("left_open", {"goal": mission.title("goals." + n)}), "colour": look.WARN, "id": "goals." + n})
 	_idle_plan = review.idle(plan)
@@ -330,7 +333,7 @@ func _tell_outcome() -> void:
 		_outcome += " " + _say("through_never" if never.size() > 1 else "through_never_one", {"count": never.size()})
 		_shows.append({"text": _say("never_ran"), "colour": look.SOFT, "weight": 640})
 		for n in never.slice(0, MOST_WAITING):
-			_shows.append({"text": mission.title("events." + n), "colour": look.SOFT, "id": "events." + n})
+			_shows.append({"text": mission.title("events." + n), "colour": look.ACCENT, "id": "events." + n})
 
 
 # What the dry run can't know. It says at least who meets whom, counting everybody who was on the field by now.
@@ -382,6 +385,8 @@ func _fill_review() -> void:
 		words.mouse_filter = Control.MOUSE_FILTER_STOP
 		words.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		words.tooltip_text = _say("go_there" if one.has("at") else "open_it")
+		words.mouse_entered.connect(func() -> void: words.modulate = Color(1.3, 1.3, 1.3))
+		words.mouse_exited.connect(func() -> void: words.modulate = Color.WHITE)
 		if one.has("id"):
 			words.gui_input.connect(_open_on_click.bind(one.id))
 		else:
@@ -494,7 +499,6 @@ func _track(n: String) -> void:
 		_tracks[n].append(p)
 
 
-var _said_hunt := false          # that groups led by the game don't move here, which is said once
 
 
 # --- What happened, in words ---------------------------------------------------------------------
@@ -514,11 +518,13 @@ func _take(what: Dictionary) -> void:
 	var text := _line(what)
 	if text == "":
 		return
-	var sent: Variant = what.does.get("send") if what.get("does") is Dictionary else null
-	if sent is String and mission.entry("groups." + sent) is Dictionary and mission.acts(mission.entry("groups." + sent)) == "hunt" and not _said_hunt:
-		_said_hunt = true
-		text += "\n" + _say("hunts")
-	if _rows.is_empty() or what.t - _rows[-1].t > 1.0 or _rows[-1].has("end"):
+	# An answer goes below its question, not to the trigger that has begun because of it.
+	if what.has("answered"):
+		for i in range(_rows.size() - 1, maxi(-1, _rows.size() - 4), -1):
+			if _rows[i].has("asked"):
+				_rows[i].lines.append(text)
+				return
+	if _rows.is_empty() or what.t - _rows[-1].t > 1.0 or _rows[-1].has("end") or not _is_of(_rows[-1], what):
 		_rows.append({"t": what.t, "title": "", "lines": []})
 	_rows[-1].lines.append(text)
 	if what.has("ask") and what.answer != null:
@@ -527,12 +533,27 @@ func _take(what: Dictionary) -> void:
 		_rows[-1]["end"] = true
 
 
+# Whether this can come from the trigger of that row. A line of a talk that another trigger began, or a goal that players reached just
+# then, gets a row of its own. A trigger with blanks, lists or steps of one's own may do anything.
+func _is_of(row: Dictionary, what: Dictionary) -> bool:
+	var name: String = str(what.talk) if what.has("line") or what.has("ask") else (str(what.goal) if what.has("goal") else (str(what.order.group) if what.has("order") else ""))
+	if name == "" or not row.has("id"):
+		return true
+	var trigger: Variant = mission.entry(row.id)
+	if not trigger is Dictionary or not trigger.get("do") is Array:
+		return true
+	var words := JSON.stringify(trigger.do)
+	return words.contains("\"%s\"" % name) or words.contains("\"$") or not mission.all_of("own_steps").is_empty() and mission.all_of("own_steps").keys().any(func(n: Variant) -> bool: return words.contains("\"%s\"" % n)) or mission.all_of("lists").keys().any(func(n: Variant) -> bool: return words.contains("\"%s\"" % n))
+
+
 func _line(what: Dictionary) -> String:
 	if what.get("dropped") == false or _is_own_accord(what):
 		return ""
 	var tell: RefCounted = window.tell
 	if what.has("line"):
 		return "%s: “%s”" % [what.by, what.line]
+	if what.has("unsaid"):
+		return _say("unsaid", {"who": mission.read(str(what.by)), "line": mission.read(str(what.unsaid))})
 	if what.has("card"):
 		return "“%s”" % what.card
 	if what.has("ask"):
@@ -561,6 +582,10 @@ func _line(what: Dictionary) -> String:
 		return _say("protected", {"who": mission.shown("who", what.protected)})
 	if what.has("away"):
 		return _say("away", {"who": mission.shown("who", what.away)})
+	if what.has("hunts"):
+		return _say("hunts", {"who": mission.shown("who", what.hunts), "what": mission.shown("who", what.what)})
+	if what.has("no_way"):
+		return _say("no_way", {"who": mission.shown("who", what.no_way), "to": _where_to(what.get("to"))})
 	if what.has("trouble"):
 		return window.named(what.trouble)
 	if what.has("end"):
@@ -1209,11 +1234,11 @@ func _fill_foot() -> void:
 	var took := ceili(run.t / 60.0)
 	if _ended and _by_itself != null and run.engine.ended() and run.engine.report().result == "won" and not window.last_try.is_about_right(took):
 		_foot.add_child(parts.button(look.say("map.last.minutes", {"minutes": took}), window.last_try.take_minutes.bind(took), "", look.say("map.last.minutes_tip", {"minutes": int(window.last_try._said_minutes())})))
-	var travel: LineEdit = parts.field(plan.travel, _set_travel, "", 6)
-	travel.custom_minimum_size.x = 64
+	var travel: LineEdit = parts.field("" if plan.travel == "distance" else plan.travel, _set_travel, _say("by_distance"), 6)
+	travel.custom_minimum_size.x = 110
 	travel.size_flags_horizontal = Control.SIZE_SHRINK_END
 	var pair: Control = parts.pair(_say("travel"), travel)
-	pair.custom_minimum_size.x = 200
+	pair.custom_minimum_size.x = 250
 	pair.tooltip_text = _say("travel_tip")
 	_foot.add_child(pair)
 
@@ -1227,6 +1252,11 @@ func play_here() -> void:
 
 
 func _set_travel(text: String) -> void:
+	if text.strip_edges() == "":
+		plan["travel"] = "distance"
+		_begin(run.t)
+		_drawn = []
+		return
 	var time: Variant = window.blank._read("time", text)
 	if time is String and time.contains(":"):
 		plan["travel"] = "%d:%02d" % [mini(int(_seconds(time)), 3599) / 60, mini(int(_seconds(time)), 3599) % 60]

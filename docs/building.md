@@ -48,7 +48,7 @@ The switch **Mission** (Ctrl+2) opens with **Groups**.
    A click beside the map places nothing and says so. A group that ends up out there, for example after another map was chosen, is among the problems.
 2. On the right: more units, what they do (**Stay and defend**, **Go for the enemy**, **Wait for a trigger**, **Follow an order**), whether it comes later, its first order. Below that a sentence says what they will do with that: the game's AI goes for the nearest enemies, and with an order to go, attack or hold it only takes the place as its aim. If it is told to hold, the check says that they may leave again, with a button that lets triggers lead them.
    Told to **hold**, a group gets the area or town it stands in as its place. Other orders ask at once for what they need.
-   Under **Comes later** stands "Comes when": a list of goals, areas and groups, and one click makes the trigger that sends them. Once there is one, its words stand there and lead to it.
+   Under **Comes later** stands "Comes when": a list of goals, areas and groups, and one click makes the trigger that sends them. Once there is one, its words stand there and lead to it. An order in a trigger to a group that comes later and that nothing sends gets the sending in front of it.
    An enemy group is called "Enemy rifle squad" until the maker names it, and a goal to destroy it says where it stands: "Destroy the enemy at Weir".
 3. **Areas** and **Routes** are drawn the same way. Goals and orders need them.
 4. **New person** in a group gives a soldier a name, a skill and more. Somebody who only speaks needs no group. Under **People**, **Put them on the map…** gives one of those a place with a click: alone, on their feet, and led by triggers.
@@ -115,7 +115,7 @@ The other way is **Triggers**, New trigger. Each can be written as sentences, as
 
 Esc leads from an open trigger to the list of all, and from there back to the map.
 
-**Talks** are lines between people. Without anybody to speak, the talk itself offers to add somebody. **Switches and counters** let one trigger wait for another. Talks, switches and counters are renamed like everything else (F2), and what uses them follows.
+**Talks** are lines between people. "New talk" begins with its first line, which also names it, and Enter goes on. Without anybody in the mission, headquarters speaks. **Play** shows a talk as players see it, with its question, and says which triggers follow each answer. **Switches and counters** let one trigger wait for another. Talks, switches and counters are renamed like everything else (F2), and what uses them follows.
 
 A talk can end with a **question** to the players, with up to four answers. **Then…** beside an answer makes a trigger for what follows it. The word that remembers the answers comes along by itself, and the button leads to that trigger from then on. **Stages** divide a longer mission: they are on the right while no trigger is chosen, and each trigger can belong to one.
 
@@ -133,7 +133,7 @@ A talk can end with a **question** to the players, with up to four answers. **Th
 
 ## 7. Check
 
-The list of problems at the lower right follows every change. A click leads to the place, or to the list where it can be mended. For the usual ones (nobody sends a group that comes later, a speaker who may be dead, a role without soldiers and so on) buttons below mend it, one step each (`mend.gd`). It uses the words of the window and says first what happens to the players (`advice.gd`). It also notices a question whose answers change nothing, and a time after which players lose without being told. A warning doesn't keep the mission from being played, a mistake does.
+The list of problems at the lower right follows every change. A click leads to the place, or to the list where it can be mended. For the usual ones (nobody sends a group that comes later, a speaker who may be dead, a role without soldiers and so on) buttons below mend it, one step each (`mend.gd`). It uses the words of the window and says first what happens to the players (`advice.gd`). It also notices a question whose answers change nothing, and a time after which players lose without being told. While a trigger is being written, its empty blanks aren't called problems: the top of the window says how many steps are left. Afterwards each unfinished step is one line, with a button to its first empty blank. In the dry run, groups that the game's AI leads go for the nearest enemies. A warning doesn't keep the mission from being played, a mistake does.
 
 **Dry run** (F6) plays the triggers on the map without a battle. Nobody fights: the maker says who falls, who is noticed and what a player answers, with the buttons under the map or a click on a group. What a player could call for at that moment has a button on the right. **Try another answer** below a question that was answered, also by "Play it through", goes back to it. The groups walk where they are ordered. On the right stands what happened, and for each trigger that hasn't run, what it still waits for. A click on the line of time goes back or ahead. **Save as a test** keeps what they let happen and what came of it. A saved test runs again after every change and turns up among the problems when something comes out differently.
 
@@ -141,7 +141,9 @@ The list of problems at the lower right follows every change. A click leads to t
 
 **Play from here**, beside it, begins the real battle at that moment, without the briefing. Groups stand where the dry run had them, with as many as it had left. Whoever fell is gone, counted values and goals stay, and orders under way go on. Afterwards the editor shows that moment of the dry run again. "Start again" in the battle goes back to the same moment. So the end of a long mission can be tried without playing its beginning. Tried outside the game only (December 2026).
 
-**Still open:** a dry run knows no ground, no fire and no time that a way really takes. It shows whether the story holds together, not whether the fight is fair.
+**Ways:** in a new dry run an order takes as long as its way, with the speeds of the ruler, and everybody goes around water and cliffs. If nothing leads across, the group stays, its trigger hears that it gave up, and "What this run shows" says so. Older saved tests keep their fixed time.
+
+**Still open:** a dry run knows no fire, no woods and no houses, and its speeds are guessed. It shows whether the story holds together, not whether the fight is fair.
 
 ## 8. Play and save
 

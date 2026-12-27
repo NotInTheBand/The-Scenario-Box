@@ -2597,7 +2597,7 @@ func _roads_and_names() -> void:
 	edits.change(loose, {"points": [[alone.x, alone.y], [alone.x + 50, alone.y]]})
 	desk.choose([loose])
 	w.check()
-	ok("two loose ends are one line in the list", w.found.filter(func(f: Dictionary) -> bool: return f.id == loose and "leads nowhere" in f.raw).map(func(f: Dictionary) -> String: return f.text) == [say("problem.both_ends")])
+	ok("two loose ends are one line in the list", w.found.filter(func(f: Dictionary) -> bool: return f.id == loose and "leads nowhere" in f.raw).map(func(f: Dictionary) -> String: return f.text) == [say("road_both_ends")])
 	edits.undo()
 	await t._wait(0.2)
 	ok("and the list has scrolled to it", w._list.get_children().any(func(row: Node) -> bool: return row.has_meta("id") and row.get_meta("id") == loose and row.get_global_rect().end.y < w.get_viewport().get_visible_rect().size.y))

@@ -1438,7 +1438,7 @@ func _once_for_both_ends() -> void:
 		if not "end of this road leads nowhere" in f.raw:
 			return true
 		if first.has(f.id):
-			first[f.id].text = _say("problem.both_ends")
+			first[f.id].text = _say("road_both_ends")
 			return false
 		first[f.id] = f
 		return true)

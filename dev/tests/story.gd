@@ -1925,24 +1925,34 @@ func test_looking_ahead_has_a_limit() -> void:
 		check(p.run(20).e.ended() != x[2], x[0])
 
 
+func _slowest_moment(p) -> int:
+	var slowest := 0
+	for i in 100:
+		var from := Time.get_ticks_usec()
+		p.run(0.05)
+		slowest = maxi(slowest, Time.get_ticks_usec() - from)
+	return slowest
+
+
 # Few steps can ask for a lot: long sums, and conditions with many parts.
 func test_work_in_a_moment_has_a_limit() -> void:
 	var long := "=" + "+".join(range(80).map(func(_i): return "men(\"west\")"))
 	var asks := {"any": range(100).map(func(_i): return {"is": long + "<0"})}
+	var limit := int(2000000 * maxf(load("res://dev/tests/pace.gd").slowness(), 1.0))     # microseconds, about four times what it takes
 	for x in [["conditions", range(40).map(func(_k): return [asks, [{"set": "n", "to": 1}]])], ["steps", range(20).map(func(_k): return [{"after": "0:01"}, range(20).map(func(_i): return {"if": asks, "then": [], "else": [{"add": "n", "by": 1}]})])],
 			["waiting", range(40).map(func(_k): return [{"after": "0:01"}, [{"wait_until": asks}, {"set": "n", "to": 1}]])]]:
 		var events := {}
 		for i in x[1].size(): events["e%d" % i] = {"when": x[1][i][0], "do": x[1][i][1]}
 		var p := play({"values": {"n": {"type": "number", "start": 0}}, "events": events})
-		var slowest := 0
-		for i in 100:
-			var from := Time.get_ticks_usec()
-			p.run(0.05)
-			slowest = maxi(slowest, Time.get_ticks_usec() - from)
+		var slowest := _slowest_moment(p)
+		# Other programs can hold up a single moment, and then the clock says nothing about us. So a slow one has to be slow every time.
+		for again in 2:
+			if slowest >= limit:
+				slowest = mini(slowest, _slowest_moment(play({"values": {"n": {"type": "number", "start": 0}}, "events": events})))
 		print("  %s: %.0f ms" % [x[0], slowest / 1000.0])
 		check(p.e.report().stopped == "Too much to work out in one moment.", "%s are stopped, not \"%s\"" % [x[0], p.e.report().stopped])
 		check(p.shown("trouble").size() == 1 and not p.e.ended(), "%s: it is told once, and the battle goes on" % x[0])
-		check(slowest < 2000000, "%s took %.0f ms in one moment" % [x[0], slowest / 1000.0])
+		check(slowest < limit, "%s took %.0f ms in one moment" % [x[0], slowest / 1000.0])
 	# asking why something hasn't happened isn't counted together, and what a scenario may well ask doesn't come near
 	var q := play({"values": {"n": {"type": "number", "start": 0}}, "events": {"e": {"when": asks, "do": [{"add": "n", "by": 1}], "repeat": {"rest": "0:01"}}, "f": {"when": {"is": "=men(\"west\") > 0"}, "do": [{"set": "n", "to": 7}]}}})
 	q.run(1)

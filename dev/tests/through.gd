@@ -40,6 +40,7 @@ func _init() -> void:
 	if only == "":
 		test_stuck()
 		test_never_ours()
+		test_left_over()
 		test_walking()
 	print("%d checks, %d wrong" % [checks, wrong])
 	quit(1 if wrong > 0 else 0)
@@ -86,6 +87,18 @@ func test_never_ours() -> void:
 	var got := play(s)
 	check(not got.plan.then.any(func(x): return x.get("kill") in ["friend", "squad"]), "nobody of ours falls, not even to see what happens then")
 	check(got.report.never_ran == ["lost_them", "bad"], "and nothing is set off that loses a goal")
+
+
+# Whoever wins often leaves an extra goal over, which the same event closes. That is no reason not to win.
+func test_left_over() -> void:
+	var s := small()
+	s.goals = {"home": {"do": "story", "text": "Home"}, "more": {"do": "story", "optional": true, "text": "More"}}
+	s.endings = {"well": {"result": "won"}}
+	s.events = {"back": {"when": {"enters": "gate", "who": "squad"}, "do": [{"finish": "home"}, {"fail": "more"}, {"end": "well"}]},
+		"dropped": {"when": {"enters": "well", "who": "squad"}, "do": [{"fail": "more"}]}}
+	var got := play(s)
+	check(got.report.ending == "well" and got.report.goals == {"home": "done", "more": "failed"}, "an extra goal that is left over keeps nobody from winning")
+	check(got.report.never_ran == ["dropped"], "but it isn't lost for nothing")
 
 
 # They pass what lies in between, need as long as the way is, and an order of a trigger ends the walk.

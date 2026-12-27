@@ -1,0 +1,18 @@
+{
+  "scenario": "three_lines",
+  "seed": 1,
+  "minutes": 25,
+  "then": [
+    { "at": "3:00", "kill": "warden_1" },
+    { "at": "3:00", "kill": "warden_2" },
+    { "at": "3:00", "kill": "warden_engineers" },
+    { "at": "3:00", "kill": "nest_1" },
+    { "at": "3:00", "kill": "nest_2" },
+    { "at": "3:00", "kill": "nest_rockets" },
+    { "at": "3:00", "kill": "nest_mortar" },
+    { "at": "3:00", "kill": "reserve_vehicle" },
+    { "at": "3:00", "kill": "reserve_men" },
+    { "at": "3:00", "kill": "reserve_carrier" }
+  ],
+  "expect": { "winner": "east", "ran": ["defence_is_gone"], "within": "3:10" }
+}

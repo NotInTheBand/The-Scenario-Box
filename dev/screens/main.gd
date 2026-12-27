@@ -55,6 +55,9 @@ func _ready() -> void:
 	backdrop.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	back.add_child(backdrop)
 	add_child(back)
+	# Every pixel as it is. Without it a small window shows as much as one of 1600x900, only smaller.
+	if options.has("unscaled"):
+		get_window().content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
 	if options.has("size"):
 		get_window().size = Vector2i(int(options.size.get_slice("x", 0)), int(options.size.get_slice("x", 1)))
 	# A mistake in a script stops what waits for it. Then this ends the run. All of it takes about 80 seconds here, and more on
@@ -63,6 +66,12 @@ func _ready() -> void:
 		print("FAILED  the tries stopped on the way")
 		get_tree().quit(1))
 	await _wait(0.3)
+	await _tries()
+	print("All tries passed." if failed == 0 else "%d tries failed." % failed)
+	get_tree().quit(mini(failed, 1))
+
+
+func _tries() -> void:
 	await _menu_and_page()
 	await _with_land()
 	await _from_others()
@@ -73,8 +82,6 @@ func _ready() -> void:
 	if not options.has("text"):
 		await _options()
 	await _hostile()
-	print("All tries passed." if failed == 0 else "%d tries failed." % failed)
-	get_tree().quit(mini(failed, 1))
 
 
 # The land lies below the sketch, on the page and in the briefing, and gives nothing away.
@@ -350,10 +357,12 @@ func _notice() -> void:
 	screens.tell_notice(told)
 	screens.show_page(_entries())
 	await _wait(0.1)
-	_check("the page says that the game stopped", _shows(told))
+	_check("the page says in one line that the game stopped", _shows(told.left(told.find(". ") + 1)) and not _shows(told))
 	_check("the list still has the focus", screens._page._rows[screens._page._at].has_focus())
 	await _shot("5d-notice")
 	said.clear()
+	await _press("care.more")
+	_check("and the rest when asked", _shows(told))
 	await _press("care.copy")
 	_check("the report is asked for", said == [{m = "copy_report"}] and screens._page.before_all._copy.text == words["care.copied"].to_upper())
 	said.clear()
@@ -481,6 +490,9 @@ func _battle() -> void:
 	screens.tick(204.0)
 	await _wait(2.7)
 	await _shot("8-line-radio-and-choice")
+	var faces := _script("screens/portrait.gd")
+	_check("somebody looks the same as a role and in a talk", faces.looks_of("Capt. Haddad", true) == faces.looks_of("Captain Haddad: the shield", true))
+	_check("and two people don't", faces.looks_of("Sgt. Reyk", true) != faces.looks_of("Cpl. Lind", true))
 	said.clear()
 	await _click(_first_choice())
 	_check("a click on an answer sends it", said == [{m = "answer", ask = 1, choice = 1, seat = "first"}])
@@ -846,6 +858,8 @@ func _end_from_above() -> void:
 	await _wait(0.8)
 	await _shot("10b-end-from-above")
 	said.clear()
+	screens._ending._keep.grab_focus()          # with large text it lies further down
+	await _wait(0.2)
 	await _click(screens._ending._keep.get_global_rect().get_center())
 	_check("it can be kept, once", said == [{m = "keep_work"}] and screens._ending._keep.disabled)
 	screens.show({m = "kept", good = true, text = "Kept as \"The Last Truck, with changes\". It's under Scenarios, with your own."})

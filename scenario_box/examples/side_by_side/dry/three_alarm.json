@@ -4,10 +4,14 @@
   "minutes": 25,
   "travel": "4:00",
   "then": [
+    { "at": "1:00", "call": "heron_whistles" },
     { "at": "2:00", "notice": "fuel_guards", "what": "mole_team" },
     { "at": "3:00", "kill": "mast_guards" },
+    { "at": "3:00", "kill": "guests_mast" },
     { "at": "3:00", "kill": "fuel_guards" },
+    { "at": "3:00", "kill": "guests_fuel" },
     { "at": "3:00", "kill": "gun_guards" },
+    { "at": "3:00", "kill": "guests_gun" },
     { "at": "3:05", "put": "wren_team", "place": "mast" },
     { "at": "3:05", "put": "mole_team", "place": "fuel" },
     { "at": "3:05", "put": "badger_team", "place": "big_gun" },
@@ -18,5 +22,5 @@
     { "at": "6:30", "put": "badger_team", "place": "boats" },
     { "at": "6:30", "put": "badger_rockets", "place": "boats" }
   ],
-  "expect": { "ending": "won", "failed": ["quiet"], "ran": ["the_alarm"] }
+  "expect": { "ending": "won", "failed": ["quiet"], "ran": ["the_alarm", "seen_by_fuel", "heron_whistles"] }
 }

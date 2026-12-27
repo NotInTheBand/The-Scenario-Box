@@ -8,7 +8,7 @@
   "then": [
     { "at": "4:00", "kill": "first_wave" },
     { "at": "4:30", "kill": "hauke_men" },
-    { "at": "7:00", "kill": "last_wave" }
+    { "at": "8:30", "kill": "last_wave" }
   ],
   "answers": { "who_one": 1 },
   "expect": { "ending": "by_name", "ran": ["last_attack", "it_is_over"] }

@@ -1,0 +1,16 @@
+{
+  "scenario": "three_lines",
+  "seed": 1,
+  "minutes": 25,
+  "note": "They are in the line, and a squad comes back into it before the fifteen seconds are over",
+  "then": [
+    { "at": "2:00", "kill": "warden_1" },
+    { "at": "2:00", "kill": "warden_2" },
+    { "at": "2:00", "kill": "warden_medics" },
+    { "at": "2:00", "kill": "nest_1" },
+    { "at": "2:00", "kill": "nest_rockets" },
+    { "at": "2:10", "put": "storm_1", "place": "line_1" },
+    { "at": "2:20", "put": "reserve_men", "place": "line_1" }
+  ],
+  "expect": { "winner": "west", "ran": ["line_1_shakes", "too_late_1"], "never": ["line_1_falls"] }
+}

@@ -7,7 +7,7 @@ const TOWNS := {1: [1, 2, 3], 2: [2, 3, 5], 3: [3, 5, 8]}      # few, some, many
 const PER_WOOD := [90000.0, 48000.0, 30000.0]                  # square metres of map for each wood
 const MOST_HILLS := {1: 2, 2: 3, 3: 6}
 const NAMES := ["Alder Mill", "Brackwater", "Corrin", "Dunmere", "Estwick", "Fallow End", "Greywell", "Harrowby", "Ivel", "Juniper Halt", "Kestrel Cross",
-	"Lowfield", "Marrow Bridge", "Northwick", "Oakhollow", "Pinner's Gate", "Quarry Row", "Rushford", "Saltmarsh", "Thornley", "Upper Wend", "Varrow", "Westering", "Yarrow"]
+	"Lowfield", "Marrow Bridge", "Northwick", "Oakhollow", "Pinner's Gate", "Quarry Row", "Rushford", "Saltmarsh", "Thornley", "Upper Wend", "Vale End", "Westering", "Yarrow"]
 const LETTERS := "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 const TRIES := 24                   # so many times the dice are thrown for a land without a warning
 

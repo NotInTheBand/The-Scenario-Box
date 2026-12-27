@@ -4,6 +4,7 @@ extends RefCounted
 const MOST_MOD := 65536             # bytes of a mod.json
 const NOT_CHECKED := "It hasn't been checked yet, so nothing of it is used."
 const LEVELS := ["easy", "normal", "hard"]
+const MOST_ON_A_SIDE := 3              # the game has no more places
 const PROGRESS := "user://scenario_box/progress.json"
 const MOST_KEPT := 4 * 1024 * 1024      # bytes of the .json files of all packs that are kept open after their check. In memory they take many times that
 
@@ -50,11 +51,23 @@ func entries(folders: Array, installed: Array, wait := true) -> Array:
 	while wait and _is_busy() and Time.get_ticks_msec() < until:
 		if not tick():
 			OS.delay_msec(1)
+	var packs := there.map(func(place): return _pack(place, installed))
+	# Of ours, a campaign stands first, because it's the place to begin, and what needs several players last. The others stay where they are.
+	var ours := range(there.size()).filter(func(i): return there[i].get("ours", false))
+	var sorted := ours.duplicate()
+	sorted.sort_custom(func(a, b): return [_rank(packs[a]), a] < [_rank(packs[b]), b])
 	var out := []
-	for place in there:
-		out.append_array(_pack(place, installed))
+	for i in packs.size():
+		var at := ours.find(i)
+		out.append_array(packs[i] if at < 0 else packs[sorted[at]])
 	_close_some()
 	return out
+
+
+static func _rank(pack: Array) -> int:
+	if pack.any(func(e): return e.has("chapter")):
+		return 0
+	return 2 if not pack.is_empty() and pack.all(func(e): return e.get("seats", 1) > 1) else 1
 
 
 ## Goes on with the checks, one after the other and small packs first. To be called in every frame. True if one is done.
@@ -314,7 +327,8 @@ func next_mission(playing: Dictionary, reader, ending: String, won: bool, rememb
 		return {}
 	for e in list.slice(at + 1):
 		var together: bool = e.pack == playing.pack or e.get("ours", false) and list[at].get("ours", false)
-		if together and e.problems.is_empty() and not e.get("progress", {}).get("won", false):
+		# Whoever plays alone isn't led into a mission for several.
+		if together and (e.get("seats", 1) > 1) == (list[at].get("seats", 1) > 1) and e.problems.is_empty() and not e.get("progress", {}).get("won", false):
 			return {"pack": e.pack, "scenario": e.scenario, "title": e.title}
 	return {}
 
@@ -386,6 +400,10 @@ func _made_of(place: Dictionary, installed: Array, job: RefCounted) -> Array:
 		out.append(_entry(place, n, s, reader, problems, needs, not checker.stops(n).is_empty()))
 		out.back()["lacks"] = lacks
 		out.back()["page"] = page_number(reader, id_of(place.folder))
+	var chapters: Dictionary = campaign().chapters(reader)
+	for e in out:
+		if chapters.has(e.scenario):
+			e["chapter"] = chapters[e.scenario]
 	var stands: Dictionary = campaign().where(id_of(place.folder), reader)
 	for n in stands:
 		for e in out:
@@ -420,9 +438,10 @@ func _entry(place: Dictionary, n: String, s: Dictionary, reader, problems: Array
 	if s.has("tried_with"):
 		e["players"] = s.tried_with.filter(func(x): return x is float and x >= 1 and x < 100)
 	e["seats"] = s.get("seats", {}).size()
+	_tell_of_it(e, s, reader)
 	if str(s.get("gods_eye", "yes")) in ["no", "[]"]:
 		e["no_eye"] = true
-	e["plan"] = plan_of(place.name + "/" + n, s, first_seat(s))
+	e["plan"] = plan_of(place.name + "/" + n, s, first_seat(s), reader.words)
 	if not problems.is_empty():
 		e.plan.erase("map")             # nobody knows how much is in it
 	var p: Dictionary = _progress.get(id_of(place.folder) + "/" + n, {})
@@ -435,6 +454,26 @@ func _entry(place: Dictionary, n: String, s: Dictionary, reader, problems: Array
 	if not saved.is_empty():
 		e["saved"] = saved
 	return e
+
+
+# For how many it is, their roles, and what the first of them has to do.
+func _tell_of_it(e: Dictionary, s: Dictionary, reader) -> void:
+	var on := {}                   # side -> how many can play on it
+	var roles := []
+	for seat in s.get("seats", {}).values():
+		var side := str(seat.get("side", ""))
+		on[side] = mini(on.get(side, 0) + 1, MOST_ON_A_SIDE)
+		var name: String = reader.words(seat.get("name", ""))
+		if name != "" and not roles.any(func(r): return r.name == name and r.side == side.capitalize()):
+			roles.append({"name": name, "side": side.capitalize(), "leads": reader.words(seat.get("troops", ""))})
+	e["versus"] = on.size() > 1
+	if e.seats > 1:
+		e["roles"] = roles
+	if e.get("players", []).is_empty() and not on.is_empty():
+		e["players"] = [on.size(), on.values().reduce(func(a, b): return a + b)]
+	var side := str(s.get("seats", {}).get(first_seat(s), {}).get("side", ""))
+	var goals: Array = s.get("goals", {}).values().filter(func(g): return is_open_goal(g, side) and g.has("text"))
+	e["aims"] = goals.map(func(g): return {"text": reader.words(g.text), "optional": g.get("optional", false) == true})
 
 
 ## The battle of this scenario that was saved in the middle: {time, changed}, or {}. `changed`: the scenario isn't the same any more.
@@ -503,7 +542,8 @@ static func first_seat(s: Dictionary) -> String:
 
 ## What the sketch of a scenario shows (screens/plan.gd). Only places that players may know before the battle: where they start,
 ## where their first goals are, and what the briefing speaks of. The others would give away where the enemy comes from.
-static func plan_of(id: String, s: Dictionary, seat: String) -> Dictionary:
+## `words` makes a text of the file ready to show. With it the sketch has the names that stand on the map right away.
+static func plan_of(id: String, s: Dictionary, seat: String, words := Callable()) -> Dictionary:
 	var side := str(s.get("seats", {}).get(seat, {}).get("side", ""))
 	var goals := _goal_places(s, side)
 	var known := goals.duplicate()
@@ -513,6 +553,8 @@ static func plan_of(id: String, s: Dictionary, seat: String) -> Dictionary:
 	for b in s.briefing if s.get("briefing") is Array else []:
 		if b is Dictionary:
 			known.append_array(["look", "from", "to", "at"].map(func(k): return b.get(k)))
+	var names := _names_at_start(s, side, seat, words) if words.is_valid() else {}
+	known.append_array(names.keys())
 	var places := {}
 	for n in s.get("places", {}):
 		if n in known:
@@ -521,7 +563,7 @@ static func plan_of(id: String, s: Dictionary, seat: String) -> Dictionary:
 	for n in s.get("groups", {}):
 		if is_there(s.groups[n], str(s.get("level", "normal"))):
 			groups[n] = s.groups[n]
-	return {"id": id, "places": places, "groups": groups, "side": side, "goals": goals, "map": s.get("map")}
+	return {"id": id, "places": places, "groups": groups, "side": side, "seat": seat, "goals": goals, "names": names, "map": s.get("map")}
 
 
 ## Whether a group is on the field at this level of difficulty. What somebody picks in a role isn't asked here.
@@ -530,6 +572,23 @@ static func is_there(group, level: String) -> bool:
 	if not asked is Dictionary or not asked.has("difficulty"):
 		return true
 	return level in asked.difficulty if asked.difficulty is Array else str(asked.difficulty) == level
+
+
+const AT_ONCE := ["0:00", "0:01", "0:02", "0:03", "0:04", "0:05"]
+
+# What this player reads on the map in the first seconds, whatever happens: {place: text}. Later words might give something away.
+static func _names_at_start(s: Dictionary, side: String, seat: String, words: Callable) -> Dictionary:
+	var out := {}
+	for event in s.events.values() if s.get("events") is Dictionary else []:
+		if not event is Dictionary or event.has("if") or not event.get("when") is Dictionary or event.when.keys() != ["after"] or not str(event.when.after) in AT_ONCE:
+			continue
+		for step in event.do if event.get("do") is Array else []:
+			if not step is Dictionary or not step.has("mark") or not step.get("place") is String or not str(step.get("to", side)) in ["everyone", side, seat]:
+				continue
+			var text: String = words.call(step.mark)
+			if text != "" and not text.contains("{") and not text.contains("\n") and text.length() <= 40:
+				out[step.place] = text
+	return out
 
 
 static func _goal_places(s: Dictionary, side: String) -> Array:

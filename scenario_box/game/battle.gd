@@ -48,6 +48,7 @@ const SUPPLY_WORDS := ["low_ammo", "resupply", "revive"]
 const BUILDING_WORDS := ["ruined", "collapse"]
 const MINE_WORDS := ["lay_mines"]
 const PUT_WORDS := ["put"]
+const MOST_WAITED := 40            # triggers that never ran of which the maker hears why
 const PEOPLE_WORDS := ["skill", "temper", "leader", "protected", "sign", "protect", "surrender", "kill"]
 
 var load_part: Callable          # "story/engine.gd" -> script
@@ -2436,8 +2437,31 @@ func _let_go_of_engine() -> void:
 	if _engine != null:
 		report = _engine.report()
 		report["log"] = _engine.what_happened()
+		# For the maker: what the triggers that never ran still waited for. Asked only while the battle is there to answer.
+		if _start.get("test") == true and field.is_open():
+			report["waited"] = {}
+			for n in report.never_ran.slice(0, MOST_WAITED):
+				report.waited[n] = _engine.why_not(n)
+			report.merge(_who_fell(report))
 		_engine.let_go()
 	_engine = null
+
+
+# How many of the players' men are left, group by group, and who stood in the places that they had to hold and lost.
+func _who_fell(of: Dictionary) -> Dictionary:
+	var fell := {}
+	var there := {}
+	for n in _groups:
+		if _s.sides.get(_groups[n].side, {}).get("led_by") == "players":
+			var now: Dictionary = group(n)
+			if now.men_at_start > 0 or now.vehicles_at_start > 0:
+				fell[n] = [now.men, now.men_at_start]
+	for goal in of.goals:
+		var about: Dictionary = _s.goals.get(goal, {})
+		if of.goals[goal] == "failed" and about.get("do") == "hold" and there.size() < MOST_WAITED:
+			var ours: String = about.get("side", _s.sides.keys().filter(func(side: String) -> bool: return _s.sides[side].get("led_by") == "players")[0])
+			there[goal] = _groups.keys().filter(func(n: String) -> bool: return _groups[n].side != ours and int(inside(n, about.place)) > 0)
+	return {"fell": fell, "there": there}
 
 
 # Something went wrong after the map was on its way: back to the menu first, then say why.

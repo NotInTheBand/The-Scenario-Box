@@ -209,6 +209,12 @@ func test_the_sketch_keeps_secrets() -> void:
 	same("only_easy" in lib.plan_of("x", s, "one").groups, false, "a group that is only there on easy isn't in the sketch")
 	s.level = "easy"
 	same("only_easy" in lib.plan_of("x", s, "one").groups, true, "but on easy it is")
+	var says := func(t: Variant) -> String: return str(t)
+	s.places["mill"] = {"at": [9, 9]}
+	s["events"] = {"first": {"when": {"after": "0:02"}, "do": [{"mark": "The mill", "place": "mill"}, {"mark": "For them", "place": "wood", "to": "east"}, {"mark": "{left} left", "place": "road"}]},
+		"later": {"when": {"after": "4:00"}, "do": [{"mark": "Ambush", "place": "road"}]}, "perhaps": {"when": {"after": "0:02"}, "if": {"value": "x"}, "do": [{"mark": "Maybe", "place": "road"}]}}
+	same(lib.plan_of("x", s, "one", says).names, {"mill": "The mill"}, "names that stand on the map at once, and nothing that comes later or is for others")
+	check("mill" in lib.plan_of("x", s, "one", says).places, "such a place is on the sketch")
 
 
 func test_huge_packs_are_quick() -> void:

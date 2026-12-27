@@ -6,7 +6,7 @@
   "minutes": 18,
   "tried_with": [],
   "needs": ["fog"],
-  "note": "Attack against defence, up to three against three. The attackers have six minutes for each line. Both sides get men when a line falls, so that a lost line isn't a lost battle. Strengths and times are guesses until somebody has played it.",
+  "note": "Attack against defence, one to three against one to three. The attackers have six minutes for each line and keep what they don't use, up to eight. A line falls once five attackers and fewer than three defenders are in it for 15 seconds, so that one hidden man doesn't hold it. Both sides get men when a line falls, and one group more that is picked by chance. The AI leads a side without anybody. Strengths and times are guesses until somebody has played it.",
   "map": {
     "code": "D1-0C3T-R1H1W1-F-G",
     "game": "0.1.261",
@@ -38,18 +38,12 @@
           "outline": [[296.4, -186.8], [326, -200], [362, -193.4], [370, -145], [360.4, -98.8], [330, -90], [290, -112]],
           "density": 50
         },
-        "w2": {
-          "outline": [[296.4, 103.2], [326, 90], [362, 96.6], [370, 145], [360.4, 191.2], [330, 200], [290, 178]],
-          "density": 50
-        },
+        "w2": { "outline": [[296.4, 103.2], [326, 90], [362, 96.6], [370, 145], [360.4, 191.2], [330, 200], [290, 178]], "density": 50 },
         "w3": {
           "outline": [[70.4, -321.6], [118.5, -330], [177, -325.8], [190, -295], [174.4, -265.6], [125, -260], [60, -274]],
           "density": 50
         },
-        "w4": {
-          "outline": [[70.4, 278.4], [118.5, 270], [177, 274.2], [190, 305], [174.4, 334.4], [125, 340], [60, 326]],
-          "density": 50
-        },
+        "w4": { "outline": [[70.4, 278.4], [118.5, 270], [177, 274.2], [190, 305], [174.4, 334.4], [125, 340], [60, 326]], "density": 50 },
         "w5": {
           "outline": [[-214.4, -149.2], [-188.5, -160], [-157, -154.6], [-150, -115], [-158.4, -77.2], [-185, -70], [-220, -88]],
           "density": 50
@@ -174,9 +168,16 @@
     "warden_kept": { "type": "word", "start": "engineers", "of": ["engineers", "medics"] },
     "nests_heavy": { "type": "word", "start": "mortar", "of": ["mortar", "rockets"] },
     "reserve_ready": { "type": "word", "start": "carrier", "of": ["carrier", "squad"] },
-    "shells": { "type": "switch", "start": false },
-    "smoke_now": { "type": "switch", "start": false },
-    "line": { "type": "number", "start": 1, "least": 1, "most": 4 }
+    "line": { "type": "number", "start": 1, "least": 1, "most": 4 },
+    "clock": { "type": "number", "start": 360, "least": 0, "most": 480 },
+    "falls_in": { "type": "number", "start": 15, "least": 0, "most": 15 },
+    "line_lost": { "type": "switch", "start": false },
+    "shells_left": { "type": "number", "start": 0, "least": 0, "most": 1 },
+    "smoke_left": { "type": "number", "start": 0, "least": 0, "most": 1 },
+    "answer_left": { "type": "number", "start": 0, "least": 0, "most": 1 },
+    "attack_by_ai": { "type": "switch", "start": false },
+    "defence_by_ai": { "type": "switch", "start": false },
+    "tries": { "type": "number", "start": 0, "least": 0, "most": 2 }
   },
   "places": {
     "line_1": { "at": [212, 0], "radius": 60 },
@@ -247,7 +248,13 @@
     "nest_rockets_2": { "side": "west", "units": ["at"], "at": "village_square", "seat": "nests", "with": { "nests_heavy": "rockets" } },
     "reserve_vehicle": { "side": "west", "units": ["ifv"], "at": "battery_yard", "seat": "reserve" },
     "reserve_men": { "side": "west", "units": ["rifles"], "at": "village_square", "seat": "reserve" },
-    "reserve_carrier": { "side": "west", "units": ["apc"], "at": "battery_yard", "seat": "reserve", "with": { "reserve_ready": "carrier" } },
+    "reserve_carrier": {
+      "side": "west",
+      "units": ["apc"],
+      "at": "battery_yard",
+      "seat": "reserve",
+      "with": { "reserve_ready": "carrier" }
+    },
     "reserve_more": {
       "side": "west",
       "units": ["rifles:6"],
@@ -260,58 +267,32 @@
     "reserve_3": { "side": "west", "units": ["rifles:6"], "at": "defence_camp", "seat": "reserve", "waits": true },
     "warden_4": { "side": "west", "units": ["rifles"], "at": "defence_camp", "seat": "warden", "waits": true },
     "nest_4": { "side": "west", "units": ["at"], "at": "defence_camp", "seat": "nests", "waits": true },
-    "reserve_4": { "side": "west", "units": ["ifv"], "at": "defence_camp", "seat": "reserve", "waits": true }
+    "reserve_4": { "side": "west", "units": ["ifv"], "at": "defence_camp", "seat": "reserve", "waits": true },
+    "gift_east_tank": { "side": "east", "units": ["ifv"], "at": "attack_south", "seat": "steel", "waits": true },
+    "gift_east_squad": { "side": "east", "units": ["stormers"], "at": "attack_north", "seat": "storm", "waits": true },
+    "gift_east_mortar": { "side": "east", "units": ["mortar", "medic"], "at": "attack_camp", "seat": "guns", "waits": true },
+    "gift_west_vehicle": { "side": "west", "units": ["apc"], "at": "defence_camp", "seat": "reserve", "waits": true },
+    "gift_west_squad": { "side": "west", "units": ["engineers"], "at": "battery_yard", "seat": "warden", "waits": true },
+    "gift_west_mortar": { "side": "west", "units": ["mortar", "medic"], "at": "defence_camp", "seat": "nests", "waits": true }
   },
   "goals": {
-    "take_1": { "do": "story", "side": "east", "text": "@lines.g1" },
-    "take_2": { "do": "story", "side": "east", "after": "take_1", "text": "@lines.g2" },
-    "take_3": { "do": "story", "side": "east", "after": "take_2", "text": "@lines.g3" },
+    "take_1": { "do": "story", "side": "east", "text": "@lines.g1", "place": "line_1" },
+    "take_2": { "do": "story", "side": "east", "after": "take_1", "text": "@lines.g2", "place": "line_2" },
+    "take_3": { "do": "story", "side": "east", "after": "take_2", "text": "@lines.g3", "place": "line_3" },
     "keep": { "do": "story", "side": "west", "text": "@lines.g.keep" }
   },
   "ends_by": "events",
+  "briefing": [
+    { "say": "@lines.brief.1", "who": "sand", "look": "line_1" },
+    { "say": "@lines.brief.2", "who": "holt", "look": "line_3" },
+    { "say": "@lines.brief.3", "who": "sand" },
+    { "say": "@lines.brief.4", "who": "holt" },
+    { "draw": "circle", "at": "line_1", "text": "@lines.m1" },
+    { "draw": "circle", "at": "line_2", "text": "@lines.m2" },
+    { "draw": "circle", "at": "line_3", "text": "@lines.m3" },
+    { "draw": "arrow", "from": "attack_camp", "to": "line_1", "ink": "red" }
+  ],
   "talks": {
-    "guns_1": {
-      "kind": "story",
-      "heard_by": "east",
-      "then_ask": {
-        "text": "@lines.ask",
-        "within": "0:20",
-        "asked": "guns",
-        "choices": [
-          { "say": "@lines.ask.shells", "set": { "shells": true } },
-          { "say": "@lines.ask.smoke", "set": { "smoke_now": true }, "otherwise": true }
-        ]
-      },
-      "lines": [{ "who": "sand", "say": "@lines.a1", "by": "radio" }]
-    },
-    "guns_2": {
-      "kind": "story",
-      "heard_by": "east",
-      "then_ask": {
-        "text": "@lines.ask",
-        "within": "0:20",
-        "asked": "guns",
-        "choices": [
-          { "say": "@lines.ask.shells", "set": { "shells": true } },
-          { "say": "@lines.ask.smoke", "set": { "smoke_now": true }, "otherwise": true }
-        ]
-      },
-      "lines": [{ "who": "sand", "say": "@lines.a2", "by": "radio" }]
-    },
-    "guns_3": {
-      "kind": "story",
-      "heard_by": "east",
-      "then_ask": {
-        "text": "@lines.ask",
-        "within": "0:20",
-        "asked": "guns",
-        "choices": [
-          { "say": "@lines.ask.shells", "set": { "shells": true } },
-          { "say": "@lines.ask.smoke", "set": { "smoke_now": true }, "otherwise": true }
-        ]
-      },
-      "lines": [{ "who": "sand", "say": "@lines.a3", "by": "radio" }]
-    },
     "west_1": {
       "kind": "story",
       "heard_by": "west",
@@ -320,26 +301,129 @@
     "west_2": { "kind": "story", "heard_by": "west", "lines": [{ "who": "holt", "say": "@lines.d3", "by": "radio" }] },
     "west_3": { "kind": "story", "heard_by": "west", "lines": [{ "who": "holt", "say": "@lines.d4", "by": "radio" }] },
     "east_minute": { "kind": "battle", "heard_by": "east", "lines": [{ "who": "sand", "say": "@lines.min.a", "by": "shout" }] },
-    "west_minute": { "kind": "battle", "heard_by": "west", "lines": [{ "who": "holt", "say": "@lines.min.d", "by": "shout" }] }
+    "west_minute": { "kind": "battle", "heard_by": "west", "lines": [{ "who": "holt", "say": "@lines.min.d", "by": "shout" }] },
+    "held_again": { "kind": "battle", "heard_by": "west", "lines": [{ "who": "holt", "say": "@lines.t.held_again", "by": "shout" }] },
+    "thrown_out": { "kind": "battle", "heard_by": "east", "lines": [{ "who": "sand", "say": "@lines.t.thrown_out", "by": "shout" }] },
+    "half_1_east": { "kind": "battle", "heard_by": "east", "lines": [{ "who": "sand", "say": "@lines.t.half_1_east", "by": "radio" }] },
+    "half_1_west": { "kind": "battle", "heard_by": "west", "lines": [{ "who": "holt", "say": "@lines.t.half_1_west", "by": "radio" }] },
+    "half_2_east": { "kind": "battle", "heard_by": "east", "lines": [{ "who": "sand", "say": "@lines.t.half_2_east", "by": "radio" }] },
+    "half_2_west": { "kind": "battle", "heard_by": "west", "lines": [{ "who": "holt", "say": "@lines.t.half_2_west", "by": "radio" }] },
+    "half_3_east": { "kind": "battle", "heard_by": "east", "lines": [{ "who": "sand", "say": "@lines.t.half_3_east", "by": "radio" }] },
+    "half_3_west": { "kind": "battle", "heard_by": "west", "lines": [{ "who": "holt", "say": "@lines.t.half_3_west", "by": "radio" }] },
+    "shells_soon": { "kind": "battle", "heard_by": "east", "lines": [{ "who": "sand", "say": "@lines.t.shells_soon", "by": "radio" }] },
+    "smoke_soon": { "kind": "battle", "heard_by": "east", "lines": [{ "who": "sand", "say": "@lines.t.smoke_soon", "by": "radio" }] },
+    "answer_soon": { "kind": "battle", "heard_by": "west", "lines": [{ "who": "holt", "say": "@lines.t.answer_soon", "by": "radio" }] },
+    "answer_heard": { "kind": "battle", "heard_by": "east", "lines": [{ "who": "sand", "say": "@lines.t.answer_heard", "by": "radio" }] },
+    "early": { "kind": "battle", "heard_by": "west", "lines": [{ "who": "holt", "say": "@lines.t.early", "by": "radio" }] },
+    "second_try": { "kind": "battle", "heard_by": "east", "lines": [{ "who": "sand", "say": "@lines.t.second_try", "by": "radio" }] },
+    "east_1": { "kind": "story", "heard_by": "east", "lines": [{ "who": "sand", "say": "@lines.t.east_1", "by": "radio" }] },
+    "east_2": { "kind": "story", "heard_by": "east", "lines": [{ "who": "sand", "say": "@lines.t.east_2", "by": "radio" }] },
+    "east_3": { "kind": "story", "heard_by": "east", "lines": [{ "who": "sand", "say": "@lines.t.east_3", "by": "radio" }] },
+    "contact_1_west": {
+      "kind": "battle",
+      "heard_by": "west",
+      "lines": [{ "who": "holt", "say": "@lines.x.contact_1_west", "by": "radio" }]
+    },
+    "contact_1_east": {
+      "kind": "battle",
+      "heard_by": "east",
+      "lines": [{ "who": "sand", "say": "@lines.x.contact_1_east", "by": "radio" }]
+    },
+    "contact_2_west": {
+      "kind": "battle",
+      "heard_by": "west",
+      "lines": [{ "who": "holt", "say": "@lines.x.contact_2_west", "by": "radio" }]
+    },
+    "contact_2_east": {
+      "kind": "battle",
+      "heard_by": "east",
+      "lines": [{ "who": "sand", "say": "@lines.x.contact_2_east", "by": "radio" }]
+    },
+    "contact_3_west": {
+      "kind": "battle",
+      "heard_by": "west",
+      "lines": [{ "who": "holt", "say": "@lines.x.contact_3_west", "by": "radio" }]
+    },
+    "contact_3_east": {
+      "kind": "battle",
+      "heard_by": "east",
+      "lines": [{ "who": "sand", "say": "@lines.x.contact_3_east", "by": "radio" }]
+    },
+    "nobody_goes_west": {
+      "kind": "battle",
+      "heard_by": "west",
+      "lines": [{ "who": "holt", "say": "@lines.x.nobody_goes_west", "by": "radio" }]
+    },
+    "nobody_goes_east": {
+      "kind": "battle",
+      "heard_by": "east",
+      "lines": [{ "who": "sand", "say": "@lines.x.nobody_goes_east", "by": "radio" }]
+    }
   },
   "events": {
     "opening": {
       "when": { "after": "0:01" },
       "do": [
         { "card": "@lines.title", "sub": "@lines.time", "to": "everyone" },
-        { "mark": "@lines.m1", "place": "line_1", "ink": "black", "to": "everyone" },
-        { "mark": "@lines.m2", "place": "line_2", "ink": "black", "to": "everyone" },
-        { "mark": "@lines.m3", "place": "line_3", "ink": "black", "to": "everyone" },
+        { "use": "signs" },
+        { "countdown": "clock", "for": "6:00" },
+        { "show": "clock", "text": "@lines.show.clock", "like": "time", "to": "everyone" },
+        { "set": "shells_left", "to": 1 },
+        { "set": "smoke_left", "to": 1 },
+        { "set": "answer_left", "to": 1 },
         { "talk": "west_1", "meanwhile": true },
-        { "talk": "guns_1" },
-        { "use": "battery", "at": "line_1", "before": "smoke_1" }
+        { "talk": "east_1" }
       ]
     },
+    "line_1_shakes": {
+      "when": {
+        "all": [
+          { "value": "line", "equals": 1 },
+          { "not": { "value": "line_lost" } },
+          { "enters": "line_1", "who": "east", "at_least": 5 },
+          { "not": { "enters": "line_1", "who": "west", "at_least": 3 } }
+        ]
+      },
+      "stays_true": "0:02",
+      "repeat": { "rest": "0:03" },
+      "do": [{ "use": "fight_for", "at": "line_1" }]
+    },
+    "line_2_shakes": {
+      "when": {
+        "all": [
+          { "value": "line", "equals": 2 },
+          { "not": { "value": "line_lost" } },
+          { "enters": "line_2", "who": "east", "at_least": 5 },
+          { "not": { "enters": "line_2", "who": "west", "at_least": 3 } }
+        ]
+      },
+      "stays_true": "0:02",
+      "repeat": { "rest": "0:03" },
+      "do": [{ "use": "fight_for", "at": "line_2" }]
+    },
+    "line_3_shakes": {
+      "when": {
+        "all": [
+          { "value": "line", "equals": 3 },
+          { "not": { "value": "line_lost" } },
+          { "enters": "line_3", "who": "east", "at_least": 5 },
+          { "not": { "enters": "line_3", "who": "west", "at_least": 3 } }
+        ]
+      },
+      "stays_true": "0:02",
+      "repeat": { "rest": "0:03" },
+      "do": [{ "use": "fight_for", "at": "line_3" }]
+    },
     "line_1_falls": {
-      "when": { "all": [{ "holds": "line_1", "side": "east" }, { "value": "line", "equals": 1 }] },
-      "stays_true": "0:12",
+      "when": { "all": [{ "value": "line_lost" }, { "value": "line", "equals": 1 }] },
       "do": [
         { "set": "line", "to": 2 },
+        { "use": "next_line" },
+        { "use": "signs" },
+        { "pick": ["gift_east_tank", "gift_east_squad", "gift_east_mortar"], "only": "waiting", "as": "gift" },
+        { "if": { "is": "=gift" }, "then": [{ "send": "$gift" }] },
+        { "pick": ["gift_west_vehicle", "gift_west_squad", "gift_west_mortar"], "only": "waiting", "as": "gift_2" },
+        { "if": { "is": "=gift_2" }, "then": [{ "send": "$gift_2" }] },
         { "finish": "take_1" },
         { "card": "@lines.f1", "sub": "@lines.six", "to": "everyone" },
         { "send": "storm_3" },
@@ -349,15 +433,19 @@
         { "send": "nest_3" },
         { "send": "reserve_3" },
         { "talk": "west_2", "meanwhile": true },
-        { "talk": "guns_2" },
-        { "use": "battery", "at": "line_2", "before": "smoke_2" }
+        { "talk": "east_2", "meanwhile": true }
       ]
     },
     "line_2_falls": {
-      "when": { "all": [{ "holds": "line_2", "side": "east" }, { "value": "line", "equals": 2 }] },
-      "stays_true": "0:12",
+      "when": { "all": [{ "value": "line_lost" }, { "value": "line", "equals": 2 }] },
       "do": [
         { "set": "line", "to": 3 },
+        { "use": "next_line" },
+        { "use": "signs" },
+        { "pick": ["gift_east_tank", "gift_east_squad", "gift_east_mortar"], "only": "waiting", "as": "gift" },
+        { "if": { "is": "=gift" }, "then": [{ "send": "$gift" }] },
+        { "pick": ["gift_west_vehicle", "gift_west_squad", "gift_west_mortar"], "only": "waiting", "as": "gift_2" },
+        { "if": { "is": "=gift_2" }, "then": [{ "send": "$gift_2" }] },
         { "finish": "take_2" },
         { "card": "@lines.f2", "sub": "@lines.six", "to": "everyone" },
         { "send": "storm_4" },
@@ -367,50 +455,421 @@
         { "send": "nest_4" },
         { "send": "reserve_4" },
         { "talk": "west_3", "meanwhile": true },
-        { "talk": "guns_3" },
-        { "use": "battery", "at": "line_3", "before": "smoke_3" }
+        { "talk": "east_3", "meanwhile": true }
       ]
     },
     "line_3_falls": {
-      "when": { "all": [{ "holds": "line_3", "side": "east" }, { "value": "line", "equals": 3 }] },
-      "stays_true": "0:12",
-      "do": [{ "set": "line", "to": 4 }, { "finish": "take_3" }, { "end": "won", "side": "east", "why": "@lines.taken" }]
+      "when": { "all": [{ "value": "line_lost" }, { "value": "line", "equals": 3 }] },
+      "do": [
+        { "set": "line", "to": 4 },
+        { "finish": "take_3" },
+        { "fail": "keep" },
+        { "end": "won", "side": "east", "why": "@lines.taken" }
+      ]
+    },
+    "half_time_1": {
+      "when": { "all": [{ "value": "clock", "at_most": 180 }, { "value": "line", "equals": 1 }] },
+      "do": [{ "talk": "half_1_east", "meanwhile": true }, { "talk": "half_1_west", "meanwhile": true }]
     },
     "minute_1": {
-      "when": { "all": [{ "after": "5:00", "since": "opening" }, { "value": "line", "equals": 1 }] },
+      "when": { "all": [{ "value": "clock", "at_most": 60 }, { "value": "line", "equals": 1 }] },
       "do": [{ "talk": "east_minute", "meanwhile": true }, { "talk": "west_minute", "meanwhile": true }]
     },
     "too_late_1": {
-      "when": { "all": [{ "after": "6:00", "since": "opening" }, { "value": "line", "equals": 1 }] },
-      "do": [{ "finish": "keep" }, { "end": "won", "side": "west", "why": "@lines.late1" }]
+      "when": {
+        "all": [
+          { "ran_out": "clock" },
+          { "value": "line", "equals": 1 },
+          { "not": { "ran_out": "falls_in" } },
+          { "not": { "value": "line_lost" } }
+        ]
+      },
+      "stays_true": "0:01",
+      "do": [
+        {
+          "wait_until": {
+            "any": [
+              { "ran_out": "falls_in" },
+              { "enters": "line_1", "who": "west", "at_least": 3 },
+              { "not": { "enters": "line_1", "who": "east", "at_least": 5 } }
+            ]
+          },
+          "give_up": "0:18"
+        },
+        { "if": { "ran_out": "falls_in" }, "then": [{ "return": true }] },
+        { "finish": "keep" },
+        { "fail": "take_1" },
+        { "end": "won", "side": "west", "why": "@lines.late1" }
+      ]
+    },
+    "half_time_2": {
+      "when": { "all": [{ "value": "clock", "at_most": 180 }, { "value": "line", "equals": 2 }] },
+      "do": [{ "talk": "half_2_east", "meanwhile": true }, { "talk": "half_2_west", "meanwhile": true }]
     },
     "minute_2": {
-      "when": { "all": [{ "after": "5:00", "since": "line_1_falls" }, { "value": "line", "equals": 2 }] },
+      "when": { "all": [{ "value": "clock", "at_most": 60 }, { "value": "line", "equals": 2 }] },
       "do": [{ "talk": "east_minute", "meanwhile": true }, { "talk": "west_minute", "meanwhile": true }]
     },
     "too_late_2": {
-      "when": { "all": [{ "after": "6:00", "since": "line_1_falls" }, { "value": "line", "equals": 2 }] },
-      "do": [{ "finish": "keep" }, { "end": "won", "side": "west", "why": "@lines.late2" }]
+      "when": {
+        "all": [
+          { "ran_out": "clock" },
+          { "value": "line", "equals": 2 },
+          { "not": { "ran_out": "falls_in" } },
+          { "not": { "value": "line_lost" } }
+        ]
+      },
+      "stays_true": "0:01",
+      "do": [
+        {
+          "wait_until": {
+            "any": [
+              { "ran_out": "falls_in" },
+              { "enters": "line_2", "who": "west", "at_least": 3 },
+              { "not": { "enters": "line_2", "who": "east", "at_least": 5 } }
+            ]
+          },
+          "give_up": "0:18"
+        },
+        { "if": { "ran_out": "falls_in" }, "then": [{ "return": true }] },
+        { "finish": "keep" },
+        { "fail": "take_2" },
+        { "end": "won", "side": "west", "why": "@lines.late2" }
+      ]
+    },
+    "half_time_3": {
+      "when": { "all": [{ "value": "clock", "at_most": 180 }, { "value": "line", "equals": 3 }] },
+      "do": [{ "talk": "half_3_east", "meanwhile": true }, { "talk": "half_3_west", "meanwhile": true }]
     },
     "minute_3": {
-      "when": { "all": [{ "after": "5:00", "since": "line_2_falls" }, { "value": "line", "equals": 3 }] },
+      "when": { "all": [{ "value": "clock", "at_most": 60 }, { "value": "line", "equals": 3 }] },
       "do": [{ "talk": "east_minute", "meanwhile": true }, { "talk": "west_minute", "meanwhile": true }]
     },
     "too_late_3": {
-      "when": { "all": [{ "after": "6:00", "since": "line_2_falls" }, { "value": "line", "equals": 3 }] },
-      "do": [{ "finish": "keep" }, { "end": "won", "side": "west", "why": "@lines.late3" }]
+      "when": {
+        "all": [
+          { "ran_out": "clock" },
+          { "value": "line", "equals": 3 },
+          { "not": { "ran_out": "falls_in" } },
+          { "not": { "value": "line_lost" } }
+        ]
+      },
+      "stays_true": "0:01",
+      "do": [
+        {
+          "wait_until": {
+            "any": [
+              { "ran_out": "falls_in" },
+              { "enters": "line_3", "who": "west", "at_least": 3 },
+              { "not": { "enters": "line_3", "who": "east", "at_least": 5 } }
+            ]
+          },
+          "give_up": "0:18"
+        },
+        { "if": { "ran_out": "falls_in" }, "then": [{ "return": true }] },
+        { "finish": "keep" },
+        { "fail": "take_3" },
+        { "end": "won", "side": "west", "why": "@lines.late3" }
+      ]
+    },
+    "shells_are_called": {
+      "when": { "all": [{ "called": "@lines.call.shells", "to": "guns" }, { "value": "shells_left", "at_least": 1 }, { "after": "0:20" }] },
+      "repeat": { "rest": "0:10" },
+      "do": [{ "set": "shells_left", "to": 0 }, { "use": "shells_fall" }]
+    },
+    "smoke_is_called": {
+      "when": { "all": [{ "called": "@lines.call.smoke", "to": "guns" }, { "value": "smoke_left", "at_least": 1 }, { "after": "0:20" }] },
+      "repeat": { "rest": "0:10" },
+      "do": [{ "set": "smoke_left", "to": 0 }, { "use": "smoke_comes" }]
+    },
+    "the_answer_is_called": {
+      "when": {
+        "all": [{ "called": "@lines.call.answer", "to": "nests" }, { "value": "answer_left", "at_least": 1 }, { "after": "0:20" }]
+      },
+      "repeat": { "rest": "0:10" },
+      "do": [{ "set": "answer_left", "to": 0 }, { "use": "answer_falls" }]
+    },
+    "men_come_early": {
+      "note": "The men who would come once the line has fallen. A second `send` does nothing, so they come only once.",
+      "when": { "all": [{ "called": "@lines.call.early", "to": "reserve" }, { "after": "1:00" }, { "value": "line", "at_most": 2 }] },
+      "do": [
+        { "talk": "early", "meanwhile": true },
+        {
+          "if": { "value": "line", "equals": 1 },
+          "then": [{ "send": "warden_3" }, { "send": "nest_3" }, { "send": "reserve_3" }],
+          "else": [{ "send": "warden_4" }, { "send": "nest_4" }, { "send": "reserve_4" }]
+        }
+      ]
+    },
+    "defence_is_gone": {
+      "when": { "gone": "west" },
+      "stays_true": "0:05",
+      "do": [
+        { "fail": "keep" },
+        { "if": { "value": "line", "at_most": 1 }, "then": [{ "finish": "take_1" }] },
+        { "if": { "value": "line", "at_most": 2 }, "then": [{ "finish": "take_2" }] },
+        { "if": { "value": "line", "at_most": 3 }, "then": [{ "finish": "take_3" }] },
+        { "end": "won", "side": "east", "why": "@lines.nobody_west" }
+      ]
+    },
+    "second_try": {
+      "note": "An attack that breaks down gets its next men at once, but then none when the line falls.",
+      "when": { "all": [{ "men": "east", "at_most": 6 }, { "value": "tries", "at_most": 1 }] },
+      "stays_true": "0:03",
+      "repeat": { "rest": "0:20" },
+      "do": [
+        { "add": "tries", "by": 1 },
+        {
+          "if": { "value": "tries", "equals": 1 },
+          "then": [{ "send": "storm_3" }, { "send": "steel_3" }, { "send": "gun_3" }],
+          "else": [{ "send": "storm_4", "at": "attack_camp" }, { "send": "steel_4" }, { "send": "gun_4", "at": "attack_camp" }]
+        },
+        { "talk": "second_try", "meanwhile": true }
+      ]
+    },
+    "attack_is_gone": {
+      "when": { "gone": "east" },
+      "stays_true": "0:05",
+      "do": [
+        { "finish": "keep" },
+        { "if": { "value": "line", "equals": 1 }, "then": [{ "fail": "take_1" }] },
+        { "if": { "value": "line", "equals": 2 }, "then": [{ "fail": "take_2" }] },
+        { "if": { "value": "line", "equals": 3 }, "then": [{ "fail": "take_3" }] },
+        { "end": "won", "side": "west", "why": "@lines.nobody_east" }
+      ]
+    },
+    "attack_without_people": {
+      "note": "Nobody leads this side: the AI does, always for the line that counts.",
+      "when": { "players": "east", "at_most": 0 },
+      "stays_true": "0:03",
+      "repeat": { "rest": "0:05" },
+      "do": [{ "if": { "not": { "value": "attack_by_ai" } }, "then": [{ "set": "attack_by_ai", "to": true }] }]
+    },
+    "attack_goes_on": {
+      "when": { "value": "attack_by_ai" },
+      "repeat": { "rest": "0:50" },
+      "do": [
+        {
+          "each": { "of": "east" },
+          "as": "g",
+          "do": [
+            { "if": { "value": "line", "equals": 1 }, "then": [{ "owner": "$g", "to": "ai", "place": "line_1" }] },
+            { "if": { "value": "line", "equals": 2 }, "then": [{ "owner": "$g", "to": "ai", "place": "line_2" }] },
+            { "if": { "value": "line", "equals": 3 }, "then": [{ "owner": "$g", "to": "ai", "place": "line_3" }] }
+          ]
+        }
+      ]
+    },
+    "attack_is_back": {
+      "when": { "all": [{ "players": "east", "at_least": 1 }, { "value": "attack_by_ai" }] },
+      "repeat": { "rest": "0:05" },
+      "do": [{ "set": "attack_by_ai", "to": false }, { "each": { "of": "east" }, "as": "g", "do": [{ "owner": "$g", "to": "player" }] }]
+    },
+    "defence_without_people": {
+      "note": "Nobody leads this side: the AI does, always for the line that counts.",
+      "when": { "players": "west", "at_most": 0 },
+      "stays_true": "0:03",
+      "repeat": { "rest": "0:05" },
+      "do": [{ "if": { "not": { "value": "defence_by_ai" } }, "then": [{ "set": "defence_by_ai", "to": true }] }]
+    },
+    "defence_goes_on": {
+      "when": { "value": "defence_by_ai" },
+      "repeat": { "rest": "0:50" },
+      "do": [
+        {
+          "if": { "value": "line", "equals": 1 },
+          "then": [
+            { "each": { "of": "west" }, "as": "g", "do": [{ "owner": "$g", "to": "ai", "place": "line_1" }] },
+            { "owner": "nest_2", "to": "ai", "place": "line_2" },
+            { "owner": "reserve_men", "to": "ai", "place": "line_2" },
+            { "owner": "reserve_vehicle", "to": "ai", "place": "line_2" },
+            { "owner": "reserve_carrier", "to": "ai", "place": "line_2" },
+            { "owner": "reserve_more", "to": "ai", "place": "line_2" },
+            { "owner": "warden_engineers", "to": "ai", "place": "line_2" },
+            { "owner": "nest_mortar", "to": "ai", "place": "line_2" },
+            { "owner": "nest_rockets_2", "to": "ai", "place": "line_2" }
+          ]
+        },
+        {
+          "if": { "value": "line", "equals": 2 },
+          "then": [
+            { "each": { "of": "west" }, "as": "g", "do": [{ "owner": "$g", "to": "ai", "place": "line_2" }] },
+            { "owner": "nest_mortar", "to": "ai", "place": "line_3" },
+            { "owner": "nest_3", "to": "ai", "place": "line_3" }
+          ]
+        },
+        {
+          "if": { "value": "line", "equals": 3 },
+          "then": [{ "each": { "of": "west" }, "as": "g", "do": [{ "owner": "$g", "to": "ai", "place": "line_3" }] }]
+        }
+      ]
+    },
+    "defence_is_back": {
+      "when": { "all": [{ "players": "west", "at_least": 1 }, { "value": "defence_by_ai" }] },
+      "repeat": { "rest": "0:05" },
+      "do": [{ "set": "defence_by_ai", "to": false }, { "each": { "of": "west" }, "as": "g", "do": [{ "owner": "$g", "to": "player" }] }]
+    },
+    "the_ai_calls_smoke": {
+      "when": { "all": [{ "value": "attack_by_ai" }, { "value": "smoke_left", "at_least": 1 }, { "value": "clock", "at_most": 300 }] },
+      "stays_true": "0:10",
+      "repeat": { "rest": "1:00" },
+      "do": [{ "set": "smoke_left", "to": 0 }, { "use": "smoke_comes" }]
+    },
+    "the_ai_calls_shells": {
+      "when": { "all": [{ "value": "attack_by_ai" }, { "value": "shells_left", "at_least": 1 }, { "value": "clock", "at_most": 330 }] },
+      "stays_true": "0:10",
+      "repeat": { "rest": "1:00" },
+      "do": [{ "set": "shells_left", "to": 0 }, { "use": "shells_fall" }]
+    },
+    "the_ai_answers": {
+      "when": {
+        "all": [
+          { "value": "defence_by_ai" },
+          { "value": "answer_left", "at_least": 1 },
+          {
+            "any": [
+              { "enters": "smoke_1", "who": "east", "at_least": 4 },
+              { "enters": "smoke_2", "who": "east", "at_least": 4 },
+              { "enters": "smoke_3", "who": "east", "at_least": 4 }
+            ]
+          }
+        ]
+      },
+      "stays_true": "0:03",
+      "repeat": { "rest": "1:00" },
+      "do": [{ "set": "answer_left", "to": 0 }, { "use": "answer_falls" }]
+    },
+    "contact_1": {
+      "when": { "all": [{ "value": "line", "equals": 1 }, { "enters": "smoke_1", "who": "east", "at_least": 3 }] },
+      "stays_true": "0:02",
+      "do": [{ "talk": "contact_1_west", "meanwhile": true }, { "talk": "contact_1_east", "meanwhile": true }]
+    },
+    "contact_2": {
+      "when": { "all": [{ "value": "line", "equals": 2 }, { "enters": "smoke_2", "who": "east", "at_least": 3 }] },
+      "stays_true": "0:02",
+      "do": [{ "talk": "contact_2_west", "meanwhile": true }, { "talk": "contact_2_east", "meanwhile": true }]
+    },
+    "contact_3": {
+      "when": { "all": [{ "value": "line", "equals": 3 }, { "enters": "smoke_3", "who": "east", "at_least": 3 }] },
+      "stays_true": "0:02",
+      "do": [{ "talk": "contact_3_west", "meanwhile": true }, { "talk": "contact_3_east", "meanwhile": true }]
+    },
+    "nobody_goes": {
+      "when": {
+        "all": [
+          { "value": "line", "equals": 1 },
+          { "value": "clock", "at_most": 285 },
+          { "not": { "enters": "smoke_1", "who": "east", "at_least": 3 } }
+        ]
+      },
+      "do": [{ "talk": "nobody_goes_west", "meanwhile": true }, { "talk": "nobody_goes_east", "meanwhile": true }]
     }
   },
   "own_steps": {
-    "battery": {
-      "blanks": { "at": "place", "before": "place" },
+    "signs": {
       "do": [
-        { "wait": "0:10" },
         {
-          "if": { "value": "shells" },
-          "then": [{ "set": "shells", "to": false }, { "fire": "$at", "size": "medium", "for": "0:25" }],
-          "else": [{ "set": "smoke_now", "to": false }, { "smoke": "$before", "for": "0:40" }]
+          "if": { "value": "line", "equals": 1 },
+          "then": [{ "mark": "@lines.m1.now", "place": "line_1", "ink": "red", "to": "everyone" }],
+          "else": [
+            {
+              "if": { "value": "line", "at_least": 2 },
+              "then": [{ "mark": "@lines.m1.lost", "place": "line_1", "ink": "black", "to": "everyone" }],
+              "else": [{ "mark": "@lines.m1", "place": "line_1", "ink": "black", "to": "everyone" }]
+            }
+          ]
+        },
+        {
+          "if": { "value": "line", "equals": 2 },
+          "then": [{ "mark": "@lines.m2.now", "place": "line_2", "ink": "red", "to": "everyone" }],
+          "else": [
+            {
+              "if": { "value": "line", "at_least": 3 },
+              "then": [{ "mark": "@lines.m2.lost", "place": "line_2", "ink": "black", "to": "everyone" }],
+              "else": [{ "mark": "@lines.m2", "place": "line_2", "ink": "black", "to": "everyone" }]
+            }
+          ]
+        },
+        {
+          "if": { "value": "line", "equals": 3 },
+          "then": [{ "mark": "@lines.m3.now", "place": "line_3", "ink": "red", "to": "everyone" }],
+          "else": [
+            {
+              "if": { "value": "line", "at_least": 4 },
+              "then": [{ "mark": "@lines.m3.lost", "place": "line_3", "ink": "black", "to": "everyone" }],
+              "else": [{ "mark": "@lines.m3", "place": "line_3", "ink": "black", "to": "everyone" }]
+            }
+          ]
         }
+      ]
+    },
+    "fight_for": {
+      "note": "Fifteen seconds that both sides see. One man in a cellar doesn't hold a line: three do.",
+      "blanks": { "at": "place" },
+      "do": [
+        { "countdown": "falls_in", "for": "0:15" },
+        { "show": "falls_in", "text": "@lines.show.falls", "like": "time", "to": "everyone" },
+        {
+          "wait_until": {
+            "any": [
+              { "ran_out": "falls_in" },
+              { "enters": "$at", "who": "west", "at_least": 3 },
+              { "not": { "enters": "$at", "who": "east", "at_least": 5 } }
+            ]
+          },
+          "give_up": "0:20"
+        },
+        { "hide": "falls_in" },
+        {
+          "if": { "ran_out": "falls_in" },
+          "then": [{ "set": "line_lost", "to": true }],
+          "else": [
+            { "countdown": "falls_in", "on": false },
+            { "talk": "held_again", "meanwhile": true },
+            { "talk": "thrown_out", "meanwhile": true }
+          ]
+        }
+      ]
+    },
+    "next_line": {
+      "note": "More time for the attackers, new shells for both batteries, and something nobody planned for.",
+      "do": [
+        { "set": "line_lost", "to": false },
+        { "add": "clock", "by": 360 },
+        { "countdown": "clock", "on": true },
+        { "set": "shells_left", "to": 1 },
+        { "set": "smoke_left", "to": 1 },
+        { "set": "answer_left", "to": 1 },
+        { "countdown": "falls_in", "for": "0:15" },
+        { "countdown": "falls_in", "on": false }
+      ]
+    },
+    "shells_fall": {
+      "do": [
+        { "talk": "shells_soon", "meanwhile": true },
+        { "wait": "0:15" },
+        { "if": { "value": "line", "equals": 1 }, "then": [{ "fire": "line_1", "size": "medium", "for": "0:25" }] },
+        { "if": { "value": "line", "equals": 2 }, "then": [{ "fire": "line_2", "size": "medium", "for": "0:25" }] },
+        { "if": { "value": "line", "equals": 3 }, "then": [{ "fire": "line_3", "size": "medium", "for": "0:25" }] }
+      ]
+    },
+    "smoke_comes": {
+      "do": [
+        { "talk": "smoke_soon", "meanwhile": true },
+        { "wait": "0:10" },
+        { "if": { "value": "line", "equals": 1 }, "then": [{ "smoke": "smoke_1", "for": "0:45" }] },
+        { "if": { "value": "line", "equals": 2 }, "then": [{ "smoke": "smoke_2", "for": "0:45" }] },
+        { "if": { "value": "line", "equals": 3 }, "then": [{ "smoke": "smoke_3", "for": "0:45" }] }
+      ]
+    },
+    "answer_falls": {
+      "do": [
+        { "talk": "answer_soon", "meanwhile": true },
+        { "talk": "answer_heard", "meanwhile": true },
+        { "wait": "0:15" },
+        { "if": { "value": "line", "equals": 1 }, "then": [{ "fire": "smoke_1", "size": "medium", "for": "0:20" }] },
+        { "if": { "value": "line", "equals": 2 }, "then": [{ "fire": "smoke_2", "size": "medium", "for": "0:20" }] },
+        { "if": { "value": "line", "equals": 3 }, "then": [{ "fire": "smoke_3", "size": "medium", "for": "0:20" }] }
       ]
     }
   }

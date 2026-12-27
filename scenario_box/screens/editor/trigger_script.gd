@@ -82,7 +82,7 @@ func _ready() -> void:
 			_code.request_code_completion())
 	all.add_child(_code)
 	var foot: PanelContainer = sheet.parts.sheet("top")
-	_why = sheet.look.label(say("script.what"), 13, sheet.look.FAINT)
+	_why = sheet.look.paragraph(say("script.what"), 2, 13, sheet.look.FAINT)
 	foot.add_child(sheet.parts.padded(_why, 14, 7))
 	all.add_child(foot)
 
@@ -104,7 +104,7 @@ func tools() -> Array:
 	var out: Array = [sheet.parts.button(say("menu.copy"), func() -> void:
 		DisplayServer.clipboard_set(_code.text)
 		sheet.window.toast(say("help.copied")), "", say("script.copy_tip"))]
-	if sheet.id != "":
+	if sheet.id != "" and not sheet.window._is_narrow:       # the arrow at the left leads there as well
 		out.append(sheet.parts.button(say("script.whole"), func() -> void: sheet.desk.choose([])))
 	return out
 

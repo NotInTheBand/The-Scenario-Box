@@ -276,6 +276,23 @@ func ask_new() -> void:
 	all.add_child(name)
 	var land := [true]
 	all.add_child(parts.choice([[true, say("same_land")], [false, say("other_land")]], true, func(same: bool) -> void: land[0] = same, true))
+	# Whom the player leads comes along by itself. The others are ticked by whoever wants them again.
+	var known: Dictionary = missions.everybody()
+	var here: Array = known.keys().filter(func(p: Variant) -> bool: return mission.all_of("people").has(p) or mission.group_with(str(p)) != "").slice(0, 12)
+	var along: Array = here.filter(func(p: Variant) -> bool: return known[p].get("side") in mission.led_by_players())
+	var stay := [false]
+	if not here.is_empty():
+		all.add_child(look.gap(2))
+		all.add_child(look.label(say("along"), 14))
+		var flow := HFlowContainer.new()
+		flow.add_theme_constant_override("h_separation", 14)
+		for p in here:
+			flow.add_child(parts.check(missions.name_of_person(str(p)), p in along, func(on: bool) -> void:
+				along.erase(p)
+				if on:
+					along.append(p)))
+		all.add_child(flow)
+		all.add_child(parts.check(say("along_dead"), false, func(on: bool) -> void: stay[0] = on))
 	all.add_child(look.gap(4))
 	var go := func() -> void:
 		var text: String = look.plain(name.text, 60)
@@ -284,8 +301,11 @@ func ask_new() -> void:
 			return
 		window._drop_sheet()
 		window.save(func() -> void:
-			var made: String = missions.add(text, land[0])
+			var made: String = missions.add(text, land[0], along)
 			if made != "":
+				if stay[0]:
+					for p in along:
+						missions.carry(str(p), true)
 				window.open_other(made)
 				window.toast(say("made", {"what": text}), 7.0))
 	name.text_submitted.connect(func(_t: String) -> void: go.call())
@@ -309,6 +329,9 @@ func _remembered() -> void:
 		var row: HBoxContainer = look.row(8)
 		var name: Label = look.label(mission.title("values." + v), 14)
 		name.custom_minimum_size.x = 220
+		name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		name.tooltip_text = name.text
+		name.mouse_filter = Control.MOUSE_FILTER_PASS
 		name.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		row.add_child(name)
@@ -319,6 +342,9 @@ func _remembered() -> void:
 				if about.get("start", 0) is int or about.get("start", 0) is float:
 					row.add_child(parts.number(about.get("start", 0), -9999, 9999, 1, func(to: float) -> void: missions.set_value(v, about.merged({"start": to}, true))))
 			"word": row.add_child(parts.chooser((about.of if about.get("of") is Array else []).map(func(word: Variant) -> Array: return [str(word), str(word)]), about.get("start"), func(to: String) -> void: missions.set_value(v, about.merged({"start": to}, true))))
+		var use: Button = parts.button(say("use_here"), Callable(), "", say("use_here_tip"))
+		use.pressed.connect(func() -> void: sheet.window.quick.when_value(v, use.get_global_rect()))
+		row.add_child(use)
 		row.add_child(parts.button("", missions.set_value.bind(v, null), "cross", say("forget")))
 		_all.add_child(row)
 	var add: HFlowContainer = HFlowContainer.new()
@@ -327,6 +353,10 @@ func _remembered() -> void:
 	for kind in [["add_switch", {"type": "switch", "start": false}], ["add_number", {"type": "number", "start": 0}]]:
 		add.add_child(parts.button(say(kind[0]), func() -> void:
 			sheet.window.ask_for_text(say("ask_value"), "", sheet.say("ok"), func(text: String) -> void: missions.add_value(text, kind[1])), "plus"))
+	for id in mission.ids("goals").filter(func(g: String) -> bool: return mission._yes(mission.entry(g).get("optional")) and missions.kept_by(g) == "").slice(0, 6):
+		add.add_child(parts.button(say("remember_goal", {"goal": mission.title(id)}), missions.remember_goal.bind(id), "plus"))
+	for one in missions.goals_elsewhere().slice(0, 6):
+		add.add_child(parts.button(say("remember_goal", {"goal": one[2]}), missions.remember_there.bind(one[0], one[1]), "plus"))
 	for id in mission.ids("values").slice(0, 8):
 		add.add_child(parts.button(say("remember_this", {"what": mission.title(id)}), missions.remember.bind(mission.name_of(id)), "plus"))
 	_all.add_child(add)
@@ -335,7 +365,11 @@ func _remembered() -> void:
 func _carried() -> void:
 	_all.add_child(look.gap(6))
 	_all.add_child(look.heading(say("carries")))
-	var known: Dictionary = sheet.window.files.people().merged(mission.all_of("people"))
+	var known: Dictionary = missions.everybody()
+	# A voice on the radio can't fall.
+	for p in known.keys():
+		if not mission._yes(known[p].get("soldier")) and not p in missions.carried():
+			known.erase(p)
 	if known.is_empty():
 		_all.add_child(look.paragraph(say("nobody"), 4, 13, look.FAINT))
 		return
@@ -344,7 +378,7 @@ func _carried() -> void:
 	var flow := HFlowContainer.new()
 	flow.add_theme_constant_override("h_separation", 14)
 	for p in known.keys().slice(0, 40):
-		flow.add_child(parts.check(mission.title("people." + str(p)), p in some, func(on: bool) -> void: missions.carry(str(p), on)))
+		flow.add_child(parts.check(missions.name_of_person(str(p)), p in some, func(on: bool) -> void: missions.carry(str(p), on)))
 	_all.add_child(flow)
 	if not some.is_empty():
 		_all.add_child(parts.choice([["gone", say("if_gone")], ["replaced", say("if_replaced")]], missions.data.carry.get("if_dead", "gone"), missions.set_if_dead, true))

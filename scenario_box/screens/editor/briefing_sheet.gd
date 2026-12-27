@@ -97,7 +97,7 @@ static func is_drawing(one: Variant) -> bool:
 
 
 func _add(some: Array) -> void:
-	var row: HBoxContainer = look.row(6)
+	var row: HFlowContainer = look.flow(6)
 	for one in some:
 		row.add_child(parts.button(say(one[0]), one[1], "plus"))
 	_all.add_child(row)
@@ -124,8 +124,7 @@ func _line(all: Array, i: int, e: Dictionary, number: int) -> void:
 	up.disabled = before < 0
 	row.add_child(up)
 	row.add_child(parts.button("", _put_at.bind(i, null), "cross", say("menu.remove")))
-	parts.beside_speech(row)
-	_all.add_child(row)
+	_all.add_child(parts.beside_speech(row, _all.custom_minimum_size.x, 22.0))
 	if _next == i:
 		_next = -1
 		text.grab_focus.call_deferred()
@@ -219,7 +218,7 @@ func _where_they_start() -> Variant:
 
 
 func _drawing(i: int, e: Dictionary) -> void:
-	var row: HBoxContainer = look.row(6)
+	var row: HFlowContainer = look.flow(6)
 	var kind: OptionButton = parts.chooser(DRAWINGS.map(func(what: String) -> Array: return [what, say("briefing." + what)]), e.draw, func(now: String) -> void:
 		var made := e.duplicate(true)
 		made["draw"] = now

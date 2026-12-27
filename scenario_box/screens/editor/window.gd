@@ -18,9 +18,8 @@ const GROUPS := {
 	],
 	"mission": [
 		["group.upon", ["groups", "areas", "routes"]],
-		["group.story", ["triggers", "people", "posts", "talks", "music", "goals", "values", "seats"]],
+		["group.story", ["triggers", "people", "posts", "talks", "music", "goals", "values", "seats", "unit_types"]],
 		["group.around", ["briefing", "endings", "difficulty", "campaign"]],
-		["group.made", ["unit_types"]],
 	],
 }
 # What the pack's checker says, with the place for a click: "events.alarm" and "do.1.place". What it says about the map is
@@ -38,16 +37,25 @@ func _mission_found() -> Array:
 		made["raw"] = str(f.text)
 		made["text"] = _in_our_words(str(f.text), true)
 		out.append(made)
+	# What only the editor notices, because the checker doesn't know who stands where on this land.
+	for one in _details.mission_details.leavers().slice(0, 4):
+		out.append({"level": "warning", "id": one[0], "where": one[0], "spot": "", "raw": mend.THEY_LEAVE, "text": _say("acts.leaves", {"who": ", ".join(one[1].slice(0, 3).map(mission.title))})})
 	return out
 
 
 # The checker speaks to people who write the file. Here an event is called a trigger, and fields have other names.
 ## With `names`, what stands in quotes is shown as on the screen, too: "Sergeant Holt" and not "sergeant_holt".
 func _in_our_words(text: String, names := false) -> String:
-	if SAID_HERE.has(text):
-		return _say(SAID_HERE[text])
-	if text.ends_with("To stay, it needs the \"owner\" \"story\"."):
-		return _say("problem.ai_holds", {"who": _as_shown(text.get_slice("\"", 1))})
+	var better: Array = advice.on(text)
+	if not better.is_empty():
+		var values: Dictionary = better[1]
+		for key in values:
+			# Several names, as in "place" or "along".
+			var pieces: PackedStringArray = values[key].split("\"")
+			for i in range(1, pieces.size(), 2):
+				pieces[i] = _as_shown(pieces[i])
+			values[key] = "".join(pieces) if pieces.size() > 1 else _as_shown(values[key])
+		return _say("problem." + better[0], values)
 	# Every second piece stands between quotes, so it is a name.
 	var pieces: PackedStringArray = text.split("\"")
 	for i in range(0, pieces.size(), 2):
@@ -87,16 +95,6 @@ func _as_field(name: String) -> String:
 			return mission.words[one][name].menu
 	return _say("field." + name) if look.words.has("map.field." + name) else name
 
-const SAID_HERE := {
-	"This has to be an entry with { }.": "problem.empty",
-	"This event has no condition. Add \"when\".": "problem.no_when",
-	"An event sends this group, but it is there from the start. Add \"waits\": true.": "problem.not_waiting",
-	"A repeating event needs \"rest\", the time between two runs.": "problem.no_rest",
-	"No event ever finishes or fails this goal.": "problem.goal_open",
-	"This seat has no group, so its player has nobody to lead.": "problem.no_group",
-	"Nothing can end this scenario: it has no goal that counts, and no event that ends it.": "problem.no_end",
-	"Nothing can end this scenario: it ends by events, but no event has an \"end\" step.": "problem.no_end_step",
-}
 ## Where to look for something that is no single thing on the left.
 const WHERE_ELSE := {"seats": "seats", "posts": "posts", "unit_types": "unit_types", "events": "triggers", "stages": "triggers", "goals": "goals", "people": "people", "talks": "talks", "music": "music", "values": "values", "groups": "groups",
 	"briefing": "briefing", "difficulty": "difficulty", "endings": "endings", "lists": "groups"}
@@ -121,6 +119,7 @@ var same_for: RefCounted
 var last_try: RefCounted
 var leads: RefCounted
 var mend: RefCounted
+var advice: RefCounted
 var anything: RefCounted
 var place_here: RefCounted
 var missions: RefCounted
@@ -181,6 +180,8 @@ var found := []
 var _root: Control
 var _title: Button
 var _room: Control                       # before the name, see _make_room
+var _fill: Control                # in the place of that, in a narrow window
+var _save: Button
 var _saved: Label
 var _undo: Button
 var _redo: Button
@@ -200,6 +201,7 @@ var _layer_rows := {}
 var _folded_groups := {}         # headings of the rows whose rows are out of the way
 var _list: VBoxContainer
 var _list_kind := "things"
+var _pick_bar: PanelContainer      # what to click, in the place of the tools
 var _find: LineEdit
 var _middle: Control
 var _strip: HFlowContainer
@@ -218,7 +220,8 @@ const NARROW := 80.0              # a tool with its name in two lines
 # it. Choosing something can widen a panel, and that mustn't close one of the two.
 const LEAST_BESIDE := 940.0
 const STILL_BESIDE := 840.0
-const LITTLE := Vector2(92, 56)      # the small maps on the first page
+const BASICS := ["groups", "triggers", "goals", "works", "buildings", "props"]
+const LITTLE := Vector2(124, 74)      # the small maps on the first page
 ## Gives the copy of a map on this PC, or {}: `find` in format/atlas.gd. Not set where there are none.
 var find_survey := Callable()
 var _overview: Control           # overview.gd, the small map in the walk view
@@ -237,12 +240,21 @@ var _on_foot: Button                      # pressed while it stands on the groun
 var _like_game: Button                    # pressed while the 3D view looks as the game does
 var _land_note: Control
 var _hint: Label
-var _where: Label
+var _where: Control
+var _where_text: Label
 var _foot: Control              # the row below the map
 var _toast: PanelContainer
 var _stage: Control                # the middle, with the map
 var _toast_text: Label
 var _toast_left := 0.0
+const TWO_LINES := 40.0            # always kept free for the hint, or the foot would grow and shrink with it
+const SAYS_LESS := 1240.0              # less than this, and the top bar says less
+var _is_narrow := false
+var _layers_in: ScrollContainer
+var _was_sharp := 0.0
+var _toast_here: StyleBoxFlat
+var _toast_is_long := false       # it has the place of the switches, too, while it is there
+var _foot_has_switches := true
 var _toast_of_tool := false      # it came while a tool was in the hand
 var _details: Control
 var _problems: VBoxContainer
@@ -289,6 +301,15 @@ func _ready() -> void:
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_root)
+	_was_sharp = get_viewport().oversampling_override
+	get_viewport().size_changed.connect(_fit_window)
+	visibility_changed.connect(func() -> void:
+		if visible:
+			_fit_window()
+		else:
+			_give_sharpness_back())
+	tree_exiting.connect(_give_sharpness_back)
+	_fit_window()
 	var all: VBoxContainer = look.column(0)
 	all.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(all)
@@ -337,6 +358,13 @@ func _make_top() -> Control:
 	_title.custom_minimum_size.x = 300
 	_title.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	row.add_child(_title)
+	_save = parts.button(_say("top.save"), save, "", "Ctrl+S")
+	row.add_child(_save)
+	_undo = parts.button("", undo, "undo")
+	_redo = parts.button("", redo, "redo")
+	row.add_child(_undo)
+	row.add_child(_redo)
+	row.add_child(look.gap(0, 2))
 	_saved = look.label("", 13, look.FAINT)
 	_saved.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_saved.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -344,33 +372,37 @@ func _make_top() -> Control:
 	_saved.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_saved.custom_minimum_size.x = 60
 	row.add_child(_saved)
-	var switch: HBoxContainer = look.row(0)
+	_fill = look.gap(0, 0)
+	_fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(_fill)
+	# One frame around both, because one of the two always counts.
+	var both := PanelContainer.new()
+	both.add_theme_stylebox_override("panel", parts.frame(parts.DEEP, parts.EDGE, 2, 2))
+	var switch: HBoxContainer = look.row(2)
+	both.add_child(switch)
 	var pair := ButtonGroup.new()
 	for one in GROUPS:
 		var b: Button = parts.toggle(_say("top." + one), pair, "", _say("top.%s_tip" % one))
+		b.custom_minimum_size = Vector2(76, 28)
 		b.button_pressed = one == desk.work
 		b.pressed.connect(func() -> void: set_work(one))
 		switch.add_child(b)
 		_works[one] = b
-	row.add_child(switch)
-	row.add_child(look.gap(0, 8))
-	_undo = parts.button("", undo, "undo")
-	_redo = parts.button("", redo, "redo")
-	row.add_child(_undo)
-	row.add_child(_redo)
-	row.add_child(look.gap(0, 8))
+	row.add_child(both)
+	row.add_child(parts.upright())
 	_count = parts.button(" ", func() -> void:
 		_problem_box.visible = not _problem_box.visible or not _right.visible
 		show_panels(true), "good")
 	row.add_child(_count)
+	row.add_child(parts.upright())
 	_helper = parts.button(_say("help.button"), _open_helper, "", _say("help.tip"))
 	row.add_child(_helper)
 	row.add_child(parts.button("?", func() -> void: handbook.open(), "", _say("book.tip")))
-	row.add_child(parts.button(_say("top.save"), save, "", "Ctrl+S"))
+	row.add_child(parts.upright())
 	_walk = parts.button(_say("top.walk"), _walk_or_back, "", _say("top.walk_tip"))
 	row.add_child(_walk)
 	_dry_button = parts.toggle(_say("top.dry"), null, "", _say("top.dry_tip"))
-	_dry_button.add_theme_stylebox_override("normal", parts._frame(parts.LIT, parts.EDGE))
+	_dry_button.add_theme_stylebox_override("normal", parts.frame(parts.LIT, parts.EDGE))
 	_dry_button.pressed.connect(dry_run)
 	row.add_child(_dry_button)
 	_play = parts.main_button(_say("top.play"), play_it)
@@ -390,7 +422,9 @@ func _fit_top(bar: Control) -> void:
 	var others := bar.get_combined_minimum_size().x - _title.custom_minimum_size.x
 	# With a button of others before it the name takes less, so that "Not saved yet" can still be read.
 	var most := 300.0 if not _room.visible else maxf(300.0 - _room.custom_minimum_size.x, 170.0)
-	var wide := clampf(floorf(bar.get_viewport_rect().size.x - others), 60.0, most)
+	# No wider than the name, so that what belongs to the file stands right behind it.
+	most = minf(most, ceilf(_title.get_theme_font("font").get_string_size(_title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x) + 22.0)
+	var wide := clampf(floorf(_root.size.x - others), 60.0, most)
 	if wide != _title.custom_minimum_size.x:
 		_title.custom_minimum_size.x = wide
 
@@ -402,7 +436,7 @@ func _make_room() -> void:
 	var from: float = (_room if _room.visible else _title).get_global_transform_with_canvas().origin.x
 	var wide := 0.0
 	if over.has_area() and over.intersects(bar.grow(8.0)) and over.end.x > from and over.position.x < from + 300.0:
-		wide = ceilf(over.end.x - from)
+		wide = ceilf((over.end.x - from) / look.larger)
 	if wide != _room.custom_minimum_size.x:
 		_room.custom_minimum_size.x = wide
 		_room.visible = wide > 0.0
@@ -415,7 +449,10 @@ func _make_left() -> Control:
 	var all: VBoxContainer = look.column(0)
 	side.add_child(all)
 	_layers = look.column(0)
-	all.add_child(parts.padded(_layers, 8, 10, 8, 8))
+	_layers_in = parts.scroll(_layers)
+	_layers_in.size_flags_vertical = Control.SIZE_FILL
+	_layers.minimum_size_changed.connect(_fit_layers)
+	all.add_child(parts.padded(_layers_in, 8, 10, 4, 8))
 	all.add_child(look.rule())
 	var tabs: HBoxContainer = look.row(4)
 	var group := ButtonGroup.new()
@@ -446,6 +483,10 @@ func _make_middle() -> Control:
 	_strip.add_theme_constant_override("v_separation", 2)
 	_strip_box.add_child(parts.padded(_strip, 8, 6))
 	_middle.add_child(_strip_box)
+	_pick_bar = PanelContainer.new()
+	_pick_bar.add_theme_stylebox_override("panel", parts.frame(parts.PANEL.lerp(look.ACCENT, 0.2), Color(look.ACCENT, 0.7), 14, 8))
+	_pick_bar.visible = false
+	_middle.add_child(_pick_bar)
 	_middle.resized.connect(func() -> void:
 		if desk.edits != null and (_is_tight() != _tight or _tile_width() != _wide):
 			_fill_strip.call_deferred())
@@ -578,8 +619,14 @@ func _make_middle() -> Control:
 	_dry_note.position = Vector2(12, 12)
 	_dry_note.visible = false
 	_dry_note.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_dry_note.add_child(parts.padded(look.label(_say("dry.about"), 14, look.INK, 520), 14, 10))
+	var about: Label = look.paragraph(_say("dry.about"), 3, 14, look.INK, 520)
+	var natural: float = about.get_theme_font("font").get_string_size(about.text, HORIZONTAL_ALIGNMENT_LEFT, -1, about.get_theme_font_size("font_size")).x + 2.0
+	_dry_note.add_child(parts.padded(about, 14, 10))
 	stage.add_child(_dry_note)
+	stage.resized.connect(func() -> void:
+		about.custom_minimum_size.x = clampf(stage.size.x - 24.0 - 30.0, 120.0, natural)
+		_dry_note.modulate.a = 1.0 if stage.size.y > 240.0 else 0.0          # the map needs that little room itself
+		_dry_note.reset_size.call_deferred())
 
 	_mission_sheet = scripts.trigger_sheet.new()
 	_mission_sheet.window = self
@@ -592,21 +639,24 @@ func _make_middle() -> Control:
 	stage.add_child(_helper_panel.box)
 
 	_helper_bar = parts.sheet("all")
-	_helper_bar.add_theme_stylebox_override("panel", parts._frame(Color(0.12, 0.1, 0.17), Color(_marks.ON_DARK, 0.6)))
+	_helper_bar.add_theme_stylebox_override("panel", parts.frame(Color(0.12, 0.1, 0.17), Color(_marks.ON_DARK, 0.6)))
 	_helper_bar.visible = false
 	stage.add_child(_helper_bar)
 
-	_toast = parts.sheet("all")
-	_toast_text = look.paragraph("", 3, 14, look.INK, 520)
-	_toast_text.custom_minimum_size.x = 460
-	_toast.add_child(parts.padded(_toast_text, 16, 11))
-	_toast.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	_toast.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_toast.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_toast.offset_bottom = -18
-	_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_toast.visible = false
-	stage.add_child(_toast)
+	# Where the mouse is, in metres. It lies on the map, so that the line below has more room for the hint.
+	_where = PanelContainer.new()
+	_where.add_theme_stylebox_override("panel", parts.frame(Color(parts.PANEL, 0.82), parts.EDGE, 8, 2))
+	_where_text = look.label("", 12, look.SOFT, 500)
+	_where.add_child(_where_text)
+	_where.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_where.visible = false
+	stage.add_child(_where)
+	_where.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	_where.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_where.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_where.offset_right = -10
+	_where.offset_bottom = -10
+
 	_stage = stage
 
 	_cover = ColorRect.new()
@@ -633,6 +683,7 @@ func _make_middle() -> Control:
 	_middle.add_child(foot)
 	var row: HBoxContainer = look.row(6)
 	var lines: VBoxContainer = look.column(0)
+	lines.alignment = BoxContainer.ALIGNMENT_CENTER
 	foot.add_child(parts.padded(lines, 12, 3, 8))
 	lines.add_child(row)
 	_hint = look.paragraph("", 2, 13, look.SOFT)
@@ -640,13 +691,20 @@ func _make_middle() -> Control:
 	_hint.mouse_filter = Control.MOUSE_FILTER_PASS
 	# Room for two lines all the time, so that the map doesn't move under the hand when the hint gets longer.
 	foot.custom_minimum_size.y = 46
+	_hint.custom_minimum_size.y = TWO_LINES
+	_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	row.add_child(_hint)
-	_where = look.label("", 13, look.FAINT)
-	_where.custom_minimum_size.x = 110
-	_where.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_where.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(_where)
-	row.add_child(look.gap(0, 6))
+	_toast = PanelContainer.new()
+	_toast_text = look.paragraph("", 3, 14, look.INK, 520)
+	_toast.add_child(_toast_text)
+	_toast.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_toast.visible = false
+	_toast_here = parts.frame(Color(look.ACCENT, 0.16), Color.TRANSPARENT, 12, 2)
+	_toast_here.border_width_left = 3
+	_toast_here.border_color = look.ACCENT
+	# Whoever wants to press something at the foot meanwhile gets it back at once.
+	_toast.mouse_entered.connect(func() -> void: _toast_left = minf(_toast_left, 0.01))
+	row.add_child(_toast)
 	_map_foot = look.row(6)
 	row.add_child(_map_foot)
 	row = _map_foot
@@ -694,7 +752,7 @@ func _make_middle() -> Control:
 
 # In a small window the foot has no room for all of them beside the hint.
 func _make_views(stage: Control) -> void:
-	_views = parts.sheet("all")
+	_views = parts.floating()
 	_views.visible = false
 	var all: VBoxContainer = look.column(4)
 	_views.add_child(parts.padded(all, 6, 6))
@@ -815,6 +873,7 @@ func _make_right() -> Control:
 	last_try.window = self
 	leads = scripts.leads.new()
 	leads.window = self
+	advice = scripts.advice.new()
 	mend = scripts.mend.new()
 	mend.window = self
 	anything = scripts.anything.new()
@@ -886,6 +945,7 @@ func work_on(scenario: Dictionary, saved: bool) -> void:
 	desk.forget()
 	symbols.sides = _sides_in_order()
 	_pick = {}
+	_pick_bar.visible = false
 	_arrows_known = false
 	edits.changed.connect(_changed)
 	edits.changed.connect(link.tools.maker_changed)
@@ -910,6 +970,8 @@ func work_on(scenario: Dictionary, saved: bool) -> void:
 	view.chosen = {}
 	_things_dirty = false
 	refresh_all()
+	if desk.work != "map":
+		set_work("map")
 	view.fit(_everything() if view.half <= 0.0 else view.whole(), 24.0)
 	_wait_check = 0.0
 	var code := str(scenario.get("map", {}).get("code", ""))
@@ -996,6 +1058,11 @@ func _open_now(folder: String, name: String, copy: bool, kept := {}) -> bool:
 		files.make_copy(scenario)
 	work_on(scenario if kept.is_empty() else kept, not copy and kept.is_empty())
 	_is_copy = copy
+	# Who opens a mission wants to see who is in it. A map without anybody begins with the map.
+	if not mission.all_of("groups").is_empty():
+		set_work("mission")
+		if copy:
+			desk.take_layer("groups")
 	if not kept.is_empty():
 		_take_scripts(files.kept_file())
 	return true
@@ -1099,7 +1166,8 @@ func _process(seconds: float) -> void:
 	if _toast_left > 0.0:
 		_toast_left -= seconds
 		_toast.modulate.a = clampf(_toast_left * 3.0, 0.0, 1.0)
-		_toast.visible = _toast_left > 0.0
+		if _toast_left <= 0.0:
+			_put_toast_away()
 	if _helper_late and not _is_pressing():
 		_helper_late = false
 		_helper_panel.fill()
@@ -1254,6 +1322,7 @@ func check() -> void:
 	if _mission_sheet.visible:
 		_mission_sheet.show_problems()
 	_details.mission_details.show_problems()
+	first_steps.follow()
 	_fill_problems()
 	_fill_top()
 
@@ -1464,7 +1533,8 @@ func _fill_mission() -> void:
 	_mission_sheet.visible = on
 	_side_box.modulate.a = 0.0 if mode == "dry" else 1.0
 	_strip_box.visible = not mode in ["loading", "dry"] and not on and _panels.button_pressed
-	_map_foot.visible = not on and mode != "dry"
+	_foot_has_switches = not on and mode != "dry"
+	_map_foot.visible = _foot_has_switches and not _toast_is_long
 	# A list or trigger is left through the panel beside it, so there it always stays. The dry run is steered from there.
 	_left.visible = on or mode == "dry" or _panels.button_pressed
 	_right.visible = _left.visible
@@ -1477,8 +1547,24 @@ func _fill_mission() -> void:
 func pick_on_map(kind: String, text: String, done: Callable) -> void:
 	_drop_sheet()
 	_pick = {"kind": kind, "text": text, "done": done}
+	var high := _strip_box.size.y if _strip_box.visible else 60.0
 	_fill_mission()
 	_strip_box.visible = false
+	parts.clear(_pick_bar)
+	var row: HBoxContainer = look.row(14)
+	var words: VBoxContainer = look.column(1)
+	words.alignment = BoxContainer.ALIGNMENT_CENTER
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.add_child(look.paragraph(text, 2, 16, look.INK, 600))
+	if desk.work == "mission" and not desk.chosen.is_empty() and mission.entry(desk.chosen[0]) is Dictionary:
+		words.add_child(look.paragraph(_say("pick_on.for", {"what": mission.title(desk.chosen[0])}), 1, 13, look.SOFT))
+	row.add_child(words)
+	var back: Button = parts.button(_say("pick_on.back"), stop_picking, "left", "Esc")
+	back.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(back)
+	_pick_bar.add_child(row)
+	_pick_bar.custom_minimum_size.y = high          # as high as the tools were, so that the map stays where it is
+	_pick_bar.visible = true
 	view.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	_show_hint()
 
@@ -1487,6 +1573,7 @@ func stop_picking() -> bool:
 	if _pick.is_empty():
 		return false
 	_pick = {}
+	_pick_bar.visible = false
 	view.mouse_default_cursor_shape = Control.CURSOR_ARROW
 	_fill_mission()
 	_show_hint()
@@ -1536,6 +1623,7 @@ func _fill_top() -> void:
 	var open: bool = edits != null
 	_title.text = look.plain(files.words(edits.scenario.get("title", "")), 60) if open else ""
 	_title.disabled = not open
+	_fit_top.call_deferred(_title.get_parent().get_parent().get_parent())
 	_saved.text = "" if not open else _say("saved.yes" if is_saved() else ("saved.script" if _is_mission_saved() else ("saved.kept" if not _unkept else "saved.no")))
 	_undo.disabled = not open or mode == "dry" or not edits.can_undo()
 	_redo.disabled = not open or mode == "dry" or not edits.can_redo()
@@ -1543,16 +1631,32 @@ func _fill_top() -> void:
 	_redo.tooltip_text = _say("top.redo", {"what": edits.redo_text()}) if open and edits.can_redo() else ""
 	for b in [_undo, _redo]:
 		b.get_meta("sign").colour = Color(look.INK, 0.35 if b.disabled else 1.0)
-	var bad: int = found.filter(func(f: Dictionary) -> bool: return f.level != "note").size()
-	var mission_waits: bool = desk.work == "map" and _mission_errors > 0
-	_count.tooltip_text = _say("problems.mission", {"count": _mission_errors}) if mission_waits else ""
+	var some: Array = found.filter(func(f: Dictionary) -> bool: return open and not first_steps.covers(f))
+	var bad: int = some.filter(func(f: Dictionary) -> bool: return f.level != "note").size()
+	var begun: int = first_steps.left() if open and desk.work == "mission" and bad == 0 and first_steps.is_beginning() else 0
+	var waits: int = _left_in_mission()
+	var mission_waits: bool = desk.work == "map" and waits > 0
+	_count.tooltip_text = _say("problems.mission", {"count": waits}) if mission_waits else ""
 	_count.text = _say("problems.none_map" if mission_waits else "problems.none") if bad == 0 else (_say("problems.one") if bad == 1 else _say("problems.many", {"count": bad}))
+	if _is_narrow:
+		_count.tooltip_text = _count.text
+		_count.text = "" if bad == 0 else str(bad)
 	_count.get_meta("sign").kind = "good" if bad == 0 else "warn"
-	var worst: bool = found.any(func(f: Dictionary) -> bool: return f.level == "error")
-	_count.get_meta("sign").colour = look.GOOD if bad == 0 else (look.THEIRS if worst else look.WARN)
+	var worst: bool = some.any(func(f: Dictionary) -> bool: return f.level == "error")
+	var tone: Color = look.GOOD if bad == 0 else (look.THEIRS if worst else look.WARN)
+	if begun > 0:
+		_count.text = str(begun) if _is_narrow else (_say("problems.steps_left", {"count": begun}) if begun > 1 else _say("problems.step_left"))
+		_count.tooltip_text = _say("problems.steps_tip")
+		_count.get_meta("sign").kind = "open"
+		tone = look.ACCENT
+	_count.get_meta("sign").colour = tone
+	parts.tint(_count, Color.TRANSPARENT if bad == 0 else tone)
+	parts.ink(_save, look.INK if open and not is_saved() else look.FAINT)
 	for one in _works:
 		_works[one].disabled = not open or mode in ["loading", "dry"]
-	_walk.text = _say("top.back" if mode in ["walking", "loading"] else "top.walk")
+	_walk.text = _say("top.back" if mode in ["walking", "loading"] else ("top.walk_short" if _is_narrow else "top.walk"))
+	_saved.visible = not _is_narrow
+	_fill.visible = _is_narrow
 	_walk.disabled = not open or mode in ["loading", "dry"]
 	_play.disabled = not open or mode == "loading"
 	_dry_button.disabled = not open or mode == "loading"
@@ -1589,7 +1693,7 @@ func _group_heading(group: String, folded: bool) -> Control:
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	inside.add_child(title)
-	made.custom_minimum_size.y = title.get_minimum_size().y + 12.0
+	made.custom_minimum_size.y = title.get_minimum_size().y + 11.0
 	var press := func() -> void:
 		if not _folded_groups.erase(group):
 			_folded_groups[group] = true
@@ -1602,7 +1706,7 @@ func _group_heading(group: String, folded: bool) -> Control:
 func _layer_row(which: String) -> Control:
 	var row := Button.new()
 	row.focus_mode = Control.FOCUS_NONE
-	row.custom_minimum_size.y = 29
+	row.custom_minimum_size.y = 26
 	var on: bool = desk.layer == which
 	for state in ["normal", "hover", "pressed"]:
 		var box: StyleBoxFlat = look.box(Color(look.ACCENT, 0.13) if on else Color(1, 1, 1, 0.0 if state == "normal" else 0.05), 8, 2)
@@ -1616,23 +1720,41 @@ func _layer_row(which: String) -> Control:
 	inside.set_anchors_preset(Control.PRESET_FULL_RECT)
 	inside.offset_left = 10
 	row.add_child(inside)
-	var name: Label = look.label(_say("layer." + which), 14, look.FAINT if hidden else look.INK, 560 if on else 480)
+	var count: int = mission.briefing().size() if which == "briefing" else missions.missions().size() if which == "campaign" else (0 if which in mission.ALONE else desk.ids(which).size())
+	if which == "people":        # those whom the pack shares stand in the list as well
+		count += mission.shared.keys().filter(func(p: Variant) -> bool: return not mission.all_of("people").has(p)).size()
+	# What a mission can't do without and what has something in it stands out. The rest waits quietly.
+	var matters: bool = on or count > 0 or which in BASICS
+	var name: Label = look.label(_say("layer." + which), 14, look.FAINT if hidden else (look.INK if matters else look.SOFT), 560 if on else 480)
 	name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	inside.add_child(name)
-	var count: int = mission.briefing().size() if which == "briefing" else missions.missions().size() if which == "campaign" else (0 if which in mission.ALONE else desk.ids(which).size())
 	var from_code: bool = desk.is_land(which) and not desk.is_drawn(which)
 	var after: Label = look.label("" if count == 0 else str(count), 13, look.FAINT if from_code else look.SOFT)
 	after.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	inside.add_child(after)
-	inside.add_child(look.gap(0, 4))
+	after.custom_minimum_size.x = 24
+	after.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	inside.offset_right = -10
 	_layer_rows[which] = row
 	if desk.work == "mission" and not which in mission.ON_MAP:
-		inside.add_child(look.gap(0, 58))
+		inside.add_child(after)
 		return row
-	inside.add_child(_small("lock" if desk.locked.has(which) else "lock_open", desk.locked.has(which), func() -> void: desk.lock_layer(which, not desk.locked.has(which)), _say("layer.lock")))
-	inside.add_child(_small("eye_off" if hidden else "eye", hidden, func() -> void: desk.show_layer(which, hidden), _say("layer.eye")))
+	var locked: bool = desk.locked.has(which)
+	var tools := [_small("lock" if locked else "lock_open", locked, func() -> void: desk.lock_layer(which, not locked), _say("layer.lock")),
+		_small("eye_off" if hidden else "eye", hidden, func() -> void: desk.show_layer(which, hidden), _say("layer.eye"))]
+	# Two signs in every row are a lot to look at. So they come with the mouse, and stay where they say something.
+	var rests := [not on and not locked, not on and not hidden]
+	var show := func(near: bool) -> void:
+		for i in tools.size():
+			tools[i].modulate.a = 1.0 if near or not rests[i] else 0.0
+	for one: Control in [row] + tools:
+		one.mouse_entered.connect(show.bind(true))
+		one.mouse_exited.connect(show.bind(false))
+	for one: Control in tools:
+		inside.add_child(one)
+	inside.add_child(after)
+	show.call(false)
 	return row
 
 
@@ -1657,6 +1779,12 @@ func _fill_strip() -> void:
 		_strip.add_child(parts.button(_say("new.people"), new_entry.bind("people"), "plus"))
 	for kind in desk.kinds(desk.layer):
 		_strip.add_child(_tile(desk.layer, kind, desk.kind_name(desk.layer, kind)))
+	# A good place is made quickest from what is there already.
+	if desk.layer in ["works", "buildings", "props", "craters", "country.hills", "country.lakes", "country.fields"]:
+		var ready: Button = parts.button(_say("pieces.ready"), Callable(), "plus", _say("pieces.ready_tip"))
+		ready.pressed.connect(func() -> void: choose_piece(ready.get_global_rect()))
+		ready.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		_strip.add_child(ready)
 	_fill_side()
 	_fill_land_note()
 	_show_hint()
@@ -1664,19 +1792,31 @@ func _fill_strip() -> void:
 
 # Three rows of tools would take a small window's picture away, so then they come without their names.
 func _is_tight() -> bool:
-	var in_row := maxi(int((_middle.size.x - 14.0) / 99.0), 1)
-	return _middle.size.x > 0.0 and desk.kinds(desk.layer).size() + 1 > in_row * 2
+	return _middle.size.x > 0.0 and _in_rows(2) < NARROW
 
 
-# A little narrower if that saves a second row for one or two tools.
+# A little narrower if that saves another row for one or two tools.
 func _tile_width() -> float:
-	var each := floorf((_middle.size.x - 16.0) / (desk.kinds(desk.layer).size() + 1)) - 2.0
-	return each if each >= NARROW and each < WIDE else WIDE
+	for rows in [1, 2]:
+		if _in_rows(rows) >= NARROW:
+			return minf(_in_rows(rows), WIDE)
+	return WIDE
+
+
+# How wide each tool can be if they stand in this many rows.
+func _in_rows(rows: int) -> float:
+	return floorf((_middle.size.x - 16.0) / ceilf((desk.kinds(desk.layer).size() + 1) / float(rows))) - 2.0
+
+
+# Two rows, if tools that are a little narrower do for that.
+func _tight_width() -> float:
+	var in_row := ceilf((desk.kinds(desk.layer).size() + 1) / 2.0)
+	return clampf(floorf((_middle.size.x - 16.0) / in_row) - 2.0, 40.0, 50.0)
 
 
 func _tile(which: String, kind: String, text: String) -> Button:
 	var made: Button = parts.toggle("", null, "", text)
-	made.custom_minimum_size = Vector2(50, 40) if _tight else Vector2(_wide, 66)
+	made.custom_minimum_size = Vector2(_tight_width(), 40) if _tight else Vector2(_wide, 66)
 	var on: bool = desk.tool.layer == which and (which == "" or desk.tool.kind == kind)
 	made.button_pressed = on
 	made.pressed.connect(func() -> void:
@@ -1698,6 +1838,11 @@ func _tile(which: String, kind: String, text: String) -> Button:
 	else:
 		picture.draw.connect(_draw_tile.bind(picture, which, kind))
 	made.add_child(picture)
+	var press: int = desk.kinds(which).find(kind) + 1 if which != "" else 0
+	if not _tight and (which == "" or press in range(1, 10)):
+		var keyed: Label = look.label("V" if which == "" else str(press), 11, look.ACCENT if on else look.FAINT, 560)
+		keyed.position = Vector2(5, 2)
+		made.add_child(keyed)
 	if _tight:
 		return made              # its name is in the tip, and in the line below once it is taken
 	var label: Label = look.label(text, 12, look.INK if on else look.SOFT, 500)
@@ -1717,7 +1862,8 @@ func _tile(which: String, kind: String, text: String) -> Button:
 
 ## The sign of a tool is the thing itself, as it will look on the map, on a scrap of the same paper.
 func _draw_tile(on: Control, which: String, kind: String) -> void:
-	var paper := Rect2(on.size.x * 0.5 - 25, 6, 50, 26)
+	var broad := minf(on.size.x - 2.0, 50.0)
+	var paper := Rect2((on.size.x - broad) * 0.5, 6, broad, 26)
 	on.draw_rect(paper, symbols.paper())
 	var middle := paper.get_center()
 	if which == "groups":
@@ -1750,6 +1896,9 @@ func _draw_tile(on: Control, which: String, kind: String) -> void:
 			entry.erase("ramps")
 		"circle":
 			entry["radius"] = 9
+			if which == "country.towns":
+				symbols.town_plan(on, middle, 10.0 if kind == "town" else 13.0, kind, 1.0)
+				return
 		"box":
 			if which == "changes":
 				entry["was"] = {"size": [16, 14], "facing": 0}
@@ -1851,6 +2000,11 @@ func _add_roll(row: Control) -> void:
 	row.add_child(parts.choice(["few", "some", "many"].map(func(n: String) -> Array: return [n, _say("roll." + n)]), desk.roll_amount,
 		func(value: String) -> void: desk.roll_amount = value, true))
 	row.add_child(parts.button(_say("roll.go"), desk.roll_hills, "", _say("roll.tip")))
+	# The lines on Defilade's maps look like heights, and somebody will want to use them.
+	if desk.ids("country.hills").is_empty() and desk.survey.has("relief"):
+		var flat: Label = look.label(_say("hills.flat"), 13, look.INK)
+		flat.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(flat)
 
 var _brush_pulls := {}
 
@@ -2095,12 +2249,28 @@ func _thing_row(id: String, deep := 0) -> Button:
 	row.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	row.custom_minimum_size.y = 27
 	row.add_theme_font_size_override("font_size", 13)
-	row.add_theme_stylebox_override("normal", look.box(Color(1, 1, 1, 0.1) if id in desk.chosen else Color.TRANSPARENT, 8, 2))
-	row.add_theme_stylebox_override("hover", look.box(Color(1, 1, 1, 0.13 if id in desk.chosen else 0.05), 8, 2))
+	row.add_theme_stylebox_override("normal", look.box(Color(look.ACCENT, 0.16) if id in desk.chosen else Color.TRANSPARENT, 8, 2))
+	row.add_theme_stylebox_override("hover", look.box(Color(look.ACCENT, 0.22) if id in desk.chosen else Color(1, 1, 1, 0.05), 8, 2))
 	row.add_theme_stylebox_override("pressed", look.box(Color(1, 1, 1, 0.13), 8, 2))
 	row.set_meta("id", id)
 	if desk.work == "mission":
 		_dress_row(row, id, deep)
+	elif desk.where_is(id) != "":
+		row.text = ""
+		var both: HBoxContainer = look.row(8)
+		both.set_anchors_preset(Control.PRESET_FULL_RECT)
+		both.offset_left = 8
+		both.offset_right = -8
+		both.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		both.add_child(look.label(desk.title_of(id), 13, look.INK))
+		var where: Label = look.label(desk.where_is(id), 12, look.FAINT)
+		where.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		where.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		where.clip_text = true
+		where.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		both.add_child(where)
+		row.add_child(both)
+		row.tooltip_text = "%s: %s" % [desk.title_of(id), desk.where_is(id)]
 	return row
 
 
@@ -2151,6 +2321,7 @@ func _dress_row(row: Button, id: String, deep: int) -> void:
 	after.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	after.set_anchors_preset(Control.PRESET_FULL_RECT)
 	after.anchor_left = 1.0
+	after.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	after.offset_left = -8 - room
 	after.offset_right = -8
 	after.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -2274,7 +2445,7 @@ func open_entry_menu(at: Vector2) -> void:
 ## `all`: [[key of its text, what it does], ...]. `at` in the window.
 func open_list_menu(at: Vector2, list: Array) -> void:
 	_close_menu()
-	_menu = parts.sheet("all")
+	_menu = parts.floating()
 	var all: VBoxContainer = look.column(0)
 	_menu.add_child(parts.padded(all, 4, 4))
 	for one in list:
@@ -2294,6 +2465,7 @@ func open_list_menu(at: Vector2, list: Array) -> void:
 
 const MOST_ARROWS := 12
 const PROBLEMS_HIGH := 200.0
+const PROBLEMS_BRIEF := 116.0        # while something is chosen, because its panel needs the room
 const TELL := 46
 
 ## [{"group", "from", "to", "text"}]: every order in a trigger that leads somewhere. Worked out from the triggers, never kept.
@@ -2553,6 +2725,28 @@ func all_pieces() -> Array:
 	return (desk.pieces.list(pieces_folder) + _ready_pieces()).filter(func(one: Dictionary) -> bool: return not one.get("broken", false))
 
 
+# What the ready-made ones are for. One that is in no list comes last.
+const PURPOSES := {"hold": ["strongpoint", "roadblock", "walled_farm", "ridge_and_pass"], "near": ["gully", "shelled_crossroads", "orchard", "wooded_knoll", "horseshoe", "valley", "column"],
+	"look": ["depot", "hay_field", "farmland", "pond_and_marsh"]}
+
+## All pieces in one list, by what they are for. The chosen one goes into the hand.
+func choose_piece(near: Rect2) -> void:
+	var all := []
+	var own: Array = desk.pieces.list(pieces_folder).filter(func(one: Dictionary) -> bool: return not one.get("broken", false))
+	for one in own:
+		all.append([one.file, one.name, "", _say("list.pieces")])
+	var ready := _ready_pieces().filter(func(one: Dictionary) -> bool: return not one.get("broken", false))
+	for purpose in PURPOSES:
+		for name in PURPOSES[purpose]:
+			for one in ready:
+				if one.file.get_file().get_basename() == name:
+					all.append([one.file, "%s. %s" % [one.name, one.get("about", "")], "", _say("pieces.for." + purpose)])
+	for one in ready:
+		if not all.any(func(row: Array) -> bool: return row[0] == one.file):
+			all.append([one.file, one.name, "", _say("pieces.ready")])
+	blank.choose_from(near, all, _say("list.search"), hold_piece)
+
+
 ## Takes the piece in this file into the hand, so that the next click places it.
 func hold_piece(file: String) -> void:
 	var read: Dictionary = desk.pieces.read(file)
@@ -2622,23 +2816,38 @@ func _picture_of(piece: Dictionary) -> Control:
 
 
 func _fit_problems() -> void:
-	_problem_scroll.custom_minimum_size.y = minf(_problems.get_combined_minimum_size().y, PROBLEMS_HIGH)
+	_problem_scroll.custom_minimum_size.y = minf(_problems.get_combined_minimum_size().y, PROBLEMS_HIGH if _problems_for.is_empty() else PROBLEMS_BRIEF)
 
 
 func _fill_problems() -> void:
 	parts.clear(_problems)
-	for f in found.slice(0, 60):
-		_problems.add_child(_problem_row(f))
-	if desk.work == "map" and _mission_errors > 0:
-		_problems.add_child(parts.button(_say("problems.to_mission", {"count": _mission_errors}), set_work.bind("mission"), "", "Ctrl+2"))
-	if found.is_empty():
-		_problems.add_child(parts.padded(look.paragraph(_say("problems.good" if desk.work == "map" else "problems.good_mission"), 3, 13, look.FAINT), 8, 2))
+	var some: Array = found.filter(func(f: Dictionary) -> bool: return not first_steps.covers(f))
+	# While the maker works on something, the panel above needs the room. Then the others say in one line that they are there.
+	var brief: bool = not desk.chosen.is_empty() and some.size() > 1
+	_problems_for = desk.chosen.duplicate()
+	var whole := 0
+	for f in some.slice(0, 60):
+		var own: bool = str(f.get("id", "")) in desk.chosen and whole == 0
+		whole += 1 if own else 0
+		_problems.add_child(_problem_row(f, brief and not own))
+	var waits := _left_in_mission()
+	if desk.work == "map" and waits > 0:
+		_problems.add_child(parts.button(_say("problems.to_mission", {"count": waits}), set_work.bind("mission"), "", "Ctrl+2"))
+	if some.is_empty():
+		_problems.add_child(parts.padded(look.paragraph(_say("problems.good" if desk.work == "map" else ("problems.good_mission" if found.is_empty() else "problems.good_so_far")), 3, 13, look.FAINT), 8, 2))
 
 
-func _problem_row(f: Dictionary) -> Control:
+# What a mission still needs, seen from the side of the map: the steps of the list while there is one, or else its mistakes.
+func _left_in_mission() -> int:
+	return maxi(first_steps.left(), 1) if _mission_errors > 0 and desk.edits != null and first_steps.is_beginning() else _mission_errors
+
+
+var _problems_for := []            # what was chosen when they were listed
+
+func _problem_row(f: Dictionary, brief := false) -> Control:
 	var row := PanelContainer.new()
-	var usual: StyleBoxFlat = look.box(Color.TRANSPARENT, 8, 6)
-	var lit: StyleBoxFlat = look.box(Color(1, 1, 1, 0.06), 8, 6)
+	var usual: StyleBoxFlat = look.box(Color.TRANSPARENT, 8, 2 if brief else 6)
+	var lit: StyleBoxFlat = look.box(Color(1, 1, 1, 0.06), 8, 2 if brief else 6)
 	row.add_theme_stylebox_override("panel", usual)
 	var inside: HBoxContainer = look.row(10)
 	row.add_child(inside)
@@ -2657,29 +2866,23 @@ func _problem_row(f: Dictionary) -> Control:
 		words.add_child(look.label(_say("problems.test", {"name": mission.readable(f.test)}), 13, look.SOFT, 560))
 	elif id != "" and desk.entry(id) != null:
 		words.add_child(look.label(desk.title_of(id), 13, look.SOFT, 560))
+	elif id.begins_with(desk.LAND):
+		words.add_child(look.label(_say("layer." + desk.layer_of(id)), 13, look.SOFT, 560))
 	elif f.get("where", "") != "":
 		var row_there: String = _row_for(f)
-		words.add_child(look.label(_say("layer." + row_there) if row_there != "" else str(f.where), 13, look.SOFT, 560))
+		words.add_child(look.label(_say("layer." + row_there) if row_there != "" else desk.called("work." + str(f.where), str(f.where)), 13, look.SOFT, 560))
 	var text: Label = look.paragraph(f.get("text", ""), 5, 13, look.INK)
 	text.custom_minimum_size.x = 240
 	words.add_child(text)
-	var ways: Array = mend.ways(f)
-	if not ways.is_empty():
-		var some := HFlowContainer.new()
-		some.add_theme_constant_override("h_separation", 6)
-		some.add_theme_constant_override("v_separation", 4)
-		for way in ways:
-			var press: Button = parts.button(way[0], way[1])
-			press.add_theme_font_size_override("font_size", look.px(13))
-			for state in ["normal", "hover", "pressed", "focus"]:
-				var small: StyleBoxFlat = press.get_theme_stylebox(state).duplicate()
-				small.set_content_margin(SIDE_TOP, 2)
-				small.set_content_margin(SIDE_BOTTOM, 2)
-				small.set_content_margin(SIDE_LEFT, 8)
-				small.set_content_margin(SIDE_RIGHT, 8)
-				press.add_theme_stylebox_override(state, small)
-			press.custom_minimum_size.y = 0
-			some.add_child(press)
+	if brief:
+		var both := PackedStringArray(words.get_children().map(func(one: Label) -> String: return one.text))
+		parts.clear(words)
+		var one_line: Label = look.label(": ".join(both).replace("\n", " "), 13, look.SOFT)
+		one_line.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		words.add_child(one_line)
+		row.tooltip_text = ": ".join(both)
+	var some: Control = mend.buttons(f) if not brief else null
+	if some != null:
 		words.add_child(look.gap(2))
 		words.add_child(some)
 	if id != "" or f.get("at") is Array or _row_for(f) != "" or f.has("test"):
@@ -2769,13 +2972,15 @@ func _chosen_changed() -> void:
 	hand.point = -1
 	_mark_chosen()
 	view.refresh()
+	if found.size() > 1 and _problems_for != desk.chosen:
+		_fill_problems.call_deferred()          # later, because the click may have been on one of them
 	_details.fill()
 	if _mission_sheet.visible:
 		_mission_sheet.fill()
 	for row in _list.get_children():
 		if row.has_meta("id"):
 			var on: bool = row.get_meta("id") in desk.chosen
-			row.get_theme_stylebox("normal").bg_color = Color(1, 1, 1, 0.1) if on else Color.TRANSPARENT
+			row.get_theme_stylebox("normal").bg_color = Color(look.ACCENT, 0.16) if on else Color.TRANSPARENT
 	_show_hint()
 
 
@@ -2804,7 +3009,8 @@ func _tool_changed() -> void:
 
 
 func _show_where(p: Vector2) -> void:
-	_where.text = "%d, %d" % [roundi(p.x), roundi(p.y)]
+	_where_text.text = "%d, %d" % [roundi(p.x), roundi(p.y)]
+	_where.visible = not _mission_sheet.visible
 	if eyes.on:
 		if not eyes.has_eyes():
 			view.refresh_light()
@@ -2818,7 +3024,7 @@ func _show_hint() -> void:
 
 func _fill_hint() -> void:
 	if not _pick.is_empty():
-		_hint.text = _pick.text
+		_hint.text = ""              # the bar above says it
 		return
 	if hand.measuring:
 		_hint.text = _say("hint.measure")
@@ -2892,18 +3098,48 @@ func _name_on_map(id: String) -> String:
 	return ""
 
 
+## Says something in the place of the hint below the map, so that it lies on nothing. A long one has the whole foot for that while.
+## On the first page, which has no foot, it lies at the lower edge.
 func toast(text: String, seconds := 4.0) -> void:
+	_put_toast_away()
 	_toast_text.text = look.plain(text, 300)
 	_toast_left = seconds
 	_toast_of_tool = desk.tool.layer != ""
-	# The first page covers the map, and would cover what is said there, too.
-	var over: Control = _root if _empty != null else _stage
-	if _toast.get_parent() != over:
-		_toast.reparent(over, false)
-	over.move_child(_toast, -1)
 	_toast.modulate.a = 1.0
 	_toast.visible = true
-	_toast.reset_size()
+	if _empty != null:
+		_toast.reparent(_root, false)
+		_toast.add_theme_stylebox_override("panel", parts.floating().get_theme_stylebox("panel").duplicate())
+		_toast.get_theme_stylebox("panel").set_content_margin_all(14)
+		_toast_text.custom_minimum_size.x = 460
+		_toast.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+		_toast.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		_toast.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		_toast.offset_bottom = -26
+		_toast.reset_size()
+		_root.move_child(_toast, -1)
+		return
+	var place := _hint.get_parent()
+	_toast_text.custom_minimum_size.x = 0
+	_toast.add_theme_stylebox_override("panel", _toast_here)
+	if _toast.get_parent() != place:
+		_toast.reparent(place, false)
+	place.move_child(_toast, _hint.get_index() + 1)
+	_hint.visible = false
+	var wide: float = _toast_text.get_theme_font("font").get_string_size(_toast_text.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+	# Words don't fill their lines to the end, so there is some room left over.
+	_toast_is_long = wide > (_hint.size.x - 27.0) * 1.8
+	_map_foot.visible = _foot_has_switches and not _toast_is_long
+
+
+func _put_toast_away() -> void:
+	_toast_left = 0.0
+	_toast.visible = false
+	_hint.visible = true
+	if _toast_is_long:
+		_toast_is_long = false
+		_map_foot.visible = _foot_has_switches
+		_fit_foot.call_deferred()
 
 
 # Where the mouse was last on the flat map.
@@ -3596,10 +3832,12 @@ func save_piece() -> void:
 
 func _open_menu(at: Vector2, p: Vector2) -> void:
 	_close_menu()
-	_toast_left = minf(_toast_left, 0.2)      # it would lie on the menu
-	_menu = parts.sheet("all")
+	_menu = parts.floating()
 	var all: VBoxContainer = look.column(0)
 	_menu.add_child(parts.padded(all, 4, 4))
+	var line := func() -> void:
+		if all.get_child_count() > 0:
+			all.add_child(parts.padded(look.rule(), 8, 4))
 	var add := func(key: String, keys: String, press: Callable, on := true, name := "") -> void:
 		var b: Button = parts.button(name if name != "" else _say(key) if look.words.has("map." + key) else key, func() -> void:
 			_close_menu()
@@ -3637,23 +3875,25 @@ func _open_menu(at: Vector2, p: Vector2) -> void:
 			# Whoever clicks on something means that. So nothing here turns or deletes what was chosen before.
 			add.call(_say("menu.choose", {"what": desk.title_of(there)}), "", func() -> void: desk.choose([there]))
 		elif any:
-			if desk.chosen.size() == 1 and desk.row_of(desk.chosen[0]) in ["groups", "areas"]:
-				add.call("menu.like", "I", desk.more_like.bind(desk.chosen[0]))
 			if desk.chosen.size() == 1 and quick.can_be_goal(desk.chosen[0]):
 				add.call("group.goal", "G", quick.ask_goal.bind(quick._middle(), desk.chosen[0]))
 			if desk.chosen.size() == 1 and quick.can_happen(desk.chosen[0]):
 				add.call("menu.when", "T", quick.when_this)
 			elif desk.chosen.size() > 1 and desk.chosen.any(func(id: String) -> bool: return mission.part_of(id) == "groups"):
 				add.call("menu.ready", "T", ready_made.open)
+			add.call("menu.used", "", show_used.bind(desk.chosen[0]), desk.chosen.size() == 1)
+			line.call()
+			if desk.chosen.size() == 1 and desk.row_of(desk.chosen[0]) in ["groups", "areas"]:
+				add.call("menu.like", "I", desk.more_like.bind(desk.chosen[0]))
 			add.call("menu.duplicate", "Ctrl+D", duplicate_chosen)
 			add.call("menu.turn", "R", turn_by_key.bind(false), desk.can_turn())
-			add.call("menu.used", "", show_used.bind(desk.chosen[0]), desk.chosen.size() == 1)
 			add.call("menu.remove", _say("key.delete"), remove_chosen, free)
 	elif any:
 		add.call("menu.copy", "Ctrl+C", copy)
 		add.call("menu.duplicate", "Ctrl+D", duplicate_chosen)
 		if desk.chosen.size() == 1:
 			add.call("menu.like", "I", desk.more_like.bind(desk.chosen[0]))
+		line.call()
 		add.call("menu.turn", "R", turn_by_key.bind(false), desk.can_turn())
 		add.call("menu.mirror", "M", desk.mirror, free)
 		if desk.chosen.any(func(id: String) -> bool: return desk.layer_of(id) == "works"):
@@ -3662,10 +3902,12 @@ func _open_menu(at: Vector2, p: Vector2) -> void:
 			add.call("menu.group", "Ctrl+G", _group, free)
 		if desk.movable().size() > 2:
 			add.call("menu.line_up", "Ctrl+L", desk.line_up, free)
+		line.call()
 		if desk.can_choose_alike():
 			add.call("menu.alike", "Ctrl+Shift+A", desk.choose_alike)
 		add.call("menu.piece", "", save_piece)
 		add.call("menu.remove", _say("key.delete"), desk.remove, free)
+	line.call()
 	if link.on:
 		add.call("menu.pin", "P", link.pin.bind(p))
 	if desk.work == "map":
@@ -3709,15 +3951,28 @@ func _offer_orders(add: Callable, p: Vector2) -> void:
 	var some: Array = desk.chosen.duplicate()
 	# Players give their groups orders of their own. What the game's AI leads changes over to the triggers.
 	if some.any(func(id: String) -> bool: return mission.leader(mission.entry(id)) == "player"):
-		add.call("menu.no_order", "", Callable(), false)
+		if some.size() == 1:
+			add.call("menu.bring_here", "", func() -> void: _bring_here(some[0], p))
+		add.call("menu.go_alone", "", func() -> void:
+			mission._as_one(_say("do.order"), func() -> void:
+				var place := _place_at(p, some)
+				if place != "":
+					for id in some:
+						mission.change(id, {"owner": "story", "seat": null})
+					_first_order(some, "move", {"place": place})))
 		return
 	var there := _under(p)
 	# What is offered after the first order has the keys, because that is what one does again and again.
+	var goal := _goal_at(p)
+	var by_road: bool = there.route == "" and quick.has_road_to(some, goal)
+	if by_road:
+		add.call("menu.by_road" if some.all(func(id: String) -> bool: return quick.way_of(id).is_empty()) else "menu.by_road_then", _say("key.shift_right") if _is_convoy(some) else "",
+			_drive.bind(some, goal))
 	if some.all(func(id: String) -> bool: return not quick.way_of(id).is_empty()):
 		if there.route != "":
 			add.call("menu.walk_route_then", "", _then_order.bind(some, "move", p))
 		for one in [["menu.go_then", "move"], ["menu.hold_then", "hold"], ["menu.attack_then", "attack"]]:
-			add.call(one[0], _say("key.shift_right") if _next_word(some) == one[1] else "", _then_order.bind(some, one[1], p, true))
+			add.call(one[0], _say("key.shift_right") if _next_word(some) == one[1] and not (by_road and _is_convoy(some)) else "", _then_order.bind(some, one[1], p, true))
 		if some.all(quick.can_go_round):
 			add.call("menu.go_round", "", _go_round.bind(some))
 	if there.route != "":
@@ -3726,11 +3981,27 @@ func _offer_orders(add: Callable, p: Vector2) -> void:
 		if there.area == "":
 			return
 	for one in [["menu.go_first", "move"], ["menu.hold_first", "hold"], ["menu.attack_first", "attack"]]:
-		add.call(one[0], _say("key.shift_right") if one[1] == "move" and some.all(func(id: String) -> bool: return quick.way_of(id).is_empty()) else "", func() -> void:
+		add.call(one[0], _say("key.shift_right") if one[1] == "move" and not (by_road and _is_convoy(some)) and some.all(func(id: String) -> bool: return quick.way_of(id).is_empty()) else "", func() -> void:
 			mission._as_one(_say("do.order"), func() -> void:
 				var place := _place_at(p, some)
 				if place != "":
 					_first_order(some, one[1], {"place": place})))
+
+
+# The middle of the area there, or the spot itself.
+func _goal_at(p: Vector2) -> Vector2:
+	var area: String = _under(p).area
+	return desk.map_data.point(desk.entry("places." + area).at) if area != "" and desk.map_data.is_point(desk.entry("places." + area).get("at")) else p.round()
+
+
+# Trucks and carriers take the road without being told.
+func _is_convoy(some: Array) -> bool:
+	return some.all(quick.drives.bind(["truck", "apc"]))
+
+
+func _drive(some: Array, to: Vector2) -> void:
+	var why: String = quick.drive_to(some, to)
+	toast(why if why != "" else _say("hint.by_road"))
 
 
 ## The names of the route and the area under a point, or "".
@@ -3744,12 +4015,28 @@ func _under(p: Vector2) -> Dictionary:
 	return out
 
 
+# The goal to bring a player's group to this spot.
+func _bring_here(id: String, p: Vector2) -> void:
+	mission._as_one(_say("do.add", {"what": _say("one.goal")}), func() -> void:
+		var place := _place_at(p, [id])
+		if place != "":
+			quick._new_goal({"do": "reach", "group": mission.name_of(id), "place": place, "share": "all"}, true))
+
+
 # The area there, or a new one for these groups. "" when there is no room for more.
 func _place_at(p: Vector2, some: Array) -> String:
 	var area: String = _under(p).area
 	if area != "":
 		return area
-	area = desk.name_of(mission.add("places", desk.map_data.fresh("places", "", p.round()), _say("order.point", {"who": desk.title_of(some[0])})))
+	# In the middle of a town the whole town is meant.
+	area = desk.name_of(desk.middle_of_town(p))
+	if area != "":
+		return area
+	var made: Dictionary = desk.map_data.fresh("places", "", p.round())
+	var called: String = desk.name_near(p)
+	if called != "":
+		made["name"] = called
+	area = desk.name_of(mission.add("places", made, called if called != "" else _say("order.point", {"who": desk.title_of(some[0])})))
 	if area == "":
 		toast(desk.edits.why)
 	return area
@@ -3766,6 +4053,9 @@ func order_next(p: Vector2) -> void:
 	var some: Array = desk.chosen.duplicate()
 	if desk.is_outside(p):
 		toast(_say("hint.outside"))
+		return
+	if _next_word(some) == "move" and _under(p).route == "" and _is_convoy(some) and not some.any(quick.can_go_round) and quick.has_road_to(some, _goal_at(p)):
+		_drive(some, _goal_at(p))
 		return
 	_then_order(some, _next_word(some), p)
 
@@ -3809,6 +4099,33 @@ func _close_menu() -> void:
 
 
 # --- Sheets over the window ----------------------------------------------------------------------
+
+## Larger text makes everything larger, as a smaller window would. So the whole window is drawn larger, and whoever compares
+## with a place in the picture of the 3D view has to ask `get_global_transform_with_canvas`.
+func _fit_window() -> void:
+	var viewport := get_viewport()
+	scale = Vector2.ONE * look.larger
+	_root.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	_root.position = Vector2.ZERO
+	_root.size = viewport.get_visible_rect().size / look.larger
+	if look.larger > 1.0 and visible:
+		viewport.oversampling_override = viewport.get_stretch_transform().get_scale().y * look.larger        # or letters are blurred
+	_is_narrow = _root.size.x < SAYS_LESS
+	if _title != null:
+		_fill_top()
+		_fit_layers()
+
+
+func _give_sharpness_back() -> void:
+	if look.larger > 1.0:
+		get_viewport().oversampling_override = _was_sharp
+
+
+# In a low window the rows above leave room for the list below.
+func _fit_layers() -> void:
+	if _layers_in != null:
+		_layers_in.custom_minimum_size.y = minf(_layers.get_combined_minimum_size().y, maxf(_root.size.y - 52.0 - 250.0, 130.0))
+
 
 func _over() -> Control:
 	var cover := ColorRect.new()
@@ -3855,7 +4172,7 @@ func _sheet_inside(title: String, text: String) -> VBoxContainer:
 	var middle := CenterContainer.new()
 	middle.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_sheet.add_child(middle)
-	var pane: PanelContainer = parts.sheet("all")
+	var pane: PanelContainer = parts.floating()
 	middle.add_child(pane)
 	var all: VBoxContainer = look.column(12)
 	all.custom_minimum_size.x = 480
@@ -3945,45 +4262,55 @@ func show_start() -> void:
 	_close_over()
 	_empty = _over()
 	_empty.color = parts.DEEP
-	var middle := CenterContainer.new()
-	middle.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_empty.add_child(middle)
-	var all: VBoxContainer = look.column(0)
-	all.custom_minimum_size = Vector2(860, 620)
-	middle.add_child(all)
-	all.add_child(look.label(_say("start.title"), 34, look.INK, 700))
-	all.add_child(look.gap(6))
-	all.add_child(look.paragraph(_say("start.about"), 3, 16, look.SOFT))
-	all.add_child(look.gap(22))
-	var row: HBoxContainer = look.row(8)
-	all.add_child(row)
-	var new_one: Button = parts.main_button(_say("start.new"), make_new)
-	new_one.custom_minimum_size = Vector2(190, 42)
-	row.add_child(new_one)
+	# Like the Scenarios page, from which one comes.
+	var all: VBoxContainer = look.page_column()
+	_empty.add_child(all)
+	var head: HBoxContainer = look.head(_say("start.title"))
 	for one in [["start.guided", func() -> void: begin.open("guided")], ["start.book", func() -> void: handbook.open()]]:
-		var more: Button = parts.button(_say(one[0]), one[1])
-		more.custom_minimum_size.y = 42
-		row.add_child(more)
-	var out: Button = parts.button(_say("start.leave"), func() -> void:
-		if desk.edits != null and _dropping != "":
-			_drop_changes()
-			_mission_sheet.forget()
-			_mark_saved()
-		closed.emit())
-	out.custom_minimum_size.y = 42
-	var space: Control = look.gap()
-	space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(space)
-	row.add_child(out)
+		var more: Button = look.button(_say(one[0]))
+		more.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		more.pressed.connect(one[1])
+		head.add_child(more)
+	all.add_child(head)
 	all.add_child(look.gap(26))
 	var halves: HBoxContainer = look.row(40)
 	halves.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	all.add_child(halves)
-	var mine: Control = _start_list(_say("start.mine"), files.own(), false, _say("start.none"))
-	halves.add_child(mine)
+	var left: VBoxContainer = look.column(0)
+	left.custom_minimum_size.x = 340 if _is_narrow else 430
+	halves.add_child(left)
+	var new_one: Button = look.button(_say("start.new"), true)
+	new_one.pressed.connect(make_new)
+	left.add_child(new_one)
+	left.add_child(look.gap(12))
+	left.add_child(look.paragraph(_say("start.about"), 4, 14, look.SOFT))
+	left.add_child(look.gap(22))
+	var own: Array = files.own()
 	var lost: Array = files.kept_new().filter(func(one: Dictionary) -> bool: return one.file != _dropping)
+	left.add_child(look.group(_say("start.mine")))
+	left.add_child(look.gap(8))
 	if not lost.is_empty():
-		_fill_lost(mine, lost)
+		_fill_lost(left, lost)
+	var rows: VBoxContainer = look.column(4)
+	left.add_child(parts.scroll(rows))
+	for one in own.slice(0, 100):
+		if one.campaign != "" and (rows.get_child_count() == 0 or rows.get_meta("folder", "") != one.folder):
+			rows.add_child(_campaign_head(one))
+		rows.set_meta("folder", one.folder)
+		var line: HBoxContainer = look.row(4)
+		line.add_child(_start_card(one, false))
+		line.add_child(parts.button("", _copy_own.bind(one), "copy", _say("start.copy")))
+		line.add_child(parts.button("", _ask_remove_own.bind(one), "trash", _say("start.remove_this")))
+		for i in [1, 2]:
+			line.get_child(i).size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		rows.add_child(line)
+	if own.is_empty():
+		# Whoever has nothing yet sees at once with what it can begin.
+		if lost.is_empty():
+			rows.add_child(look.paragraph(_say("start.none"), 3, 14, look.FAINT))
+			rows.add_child(look.gap(6))
+		for one in begin.choices():
+			rows.add_child(_start_row(one[1], one[2], begin.open.bind(one[0])))
 	if not _removed.is_empty():
 		var back: Button = parts.button(_say("start.back", {"what": look.plain(_removed.title, 40)}), func() -> void:
 			if not files.take_back(_removed.from, _removed.to):
@@ -3993,8 +4320,101 @@ func show_start() -> void:
 			_removed = {}
 			show_start(), "undo")
 		back.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		mine.add_child(back)
-	halves.add_child(_start_list(_say("start.examples"), files.by_campaign(files.in_folders(examples)), true, ""))
+		left.add_child(look.gap(6))
+		left.add_child(back)
+	var right: VBoxContainer = look.column(0)
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	halves.add_child(right)
+	right.add_child(look.group(_say("start.examples")))
+	right.add_child(look.gap(8))
+	var some: VBoxContainer = look.column(8)
+	right.add_child(parts.scroll(some))
+	var grid: GridContainer = null
+	var folder := ""
+	for one in files.by_campaign(files.in_folders(examples)).slice(0, 100):
+		if one.campaign != "" and one.folder != folder:
+			some.add_child(_campaign_head(one))
+			grid = null
+		elif folder != "" and one.campaign == "":
+			some.add_child(parts.padded(look.label(_say("start.single"), 13, look.SOFT, 560), 0, 10, 0, 2))
+			grid = null
+		folder = one.folder if one.campaign != "" else ""
+		if grid == null:
+			grid = GridContainer.new()
+			grid.columns = 1 if _is_narrow else 2
+			grid.add_theme_constant_override("h_separation", 8)
+			grid.add_theme_constant_override("v_separation", 8)
+			some.add_child(grid)
+		grid.add_child(_start_card(one, true))
+	if grid != null and grid.columns == 2 and grid.get_child_count() == 1:
+		var beside := Control.new()             # so that a card alone is as wide as those above it
+		beside.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		beside.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		grid.add_child(beside)
+	all.add_child(look.gap(20))
+	var foot: HBoxContainer = look.row(18)
+	all.add_child(foot)
+	var out: Button = look.button(_say("start.leave"))
+	out.pressed.connect(func() -> void:
+		if desk.edits != null and _dropping != "":
+			_drop_changes()
+			_mission_sheet.forget()
+			_mark_saved()
+		closed.emit())
+	foot.add_child(out)
+	foot.add_child(look.keys(_say("start.keys")))
+
+
+# The name of a campaign above its missions, with a button that copies all of them.
+func _campaign_head(one: Dictionary) -> Control:
+	var head: HBoxContainer = look.row(8)
+	var called: Label = look.label(_say("start.campaign", {"what": look.plain(one.campaign, 60)}), 13, look.SOFT, 560)
+	called.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	called.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	called.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	head.add_child(called)
+	head.add_child(parts.button(_say("start.copy_campaign"), _copy_campaign.bind(one), "copy", _say("start.copy_campaign_tip")))
+	return head
+
+
+# A row with a name and a line about it.
+func _start_row(title: String, about: String, press: Callable) -> Button:
+	var made: Button = look.list_row(54)
+	made.focus_mode = Control.FOCUS_NONE
+	made.pressed.connect(press)
+	var text: VBoxContainer = look.column(1)
+	text.alignment = BoxContainer.ALIGNMENT_CENTER
+	text.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	text.offset_left = 14
+	text.offset_right = -10
+	text.add_child(look.paragraph(title, 1, 15, look.INK, 560))
+	text.add_child(look.paragraph(about, 1, 13, look.FAINT))
+	made.add_child(text)
+	made.tooltip_text = about
+	return made
+
+
+# A scenario on the first page: its map, its name, and what it is about or when it was saved.
+func _start_card(one: Dictionary, copy_: bool) -> Button:
+	var made: Button = look.list_row(LITTLE.y + 12.0)
+	made.focus_mode = Control.FOCUS_NONE
+	made.set_meta("scenario", one.name)
+	var called: String = ("%d. %s" % [one.step + 1, one.title]) if one.campaign != "" else one.title
+	made.tooltip_text = called
+	made.pressed.connect(func() -> void: open_file(one.folder, one.name, copy_))
+	made.add_child(_little_map(one.scenario, not copy_))
+	var text: VBoxContainer = look.column(3)
+	text.alignment = BoxContainer.ALIGNMENT_CENTER
+	text.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	text.offset_left = LITTLE.x + 20.0
+	text.offset_right = -10
+	text.add_child(look.paragraph(called, 1, 16, look.INK, 560))
+	if copy_:
+		text.add_child(look.paragraph(one.about, 2, 13, look.FAINT))
+	else:
+		text.add_child(look.paragraph(Time.get_datetime_string_from_unix_time(one.date + Time.get_time_zone_from_system().bias * 60, true).left(16), 1, 12, look.FAINT))
+	made.add_child(text)
+	return made
 
 
 # A second one to try something on, with its own name. Nothing is written before it is saved.
@@ -4073,62 +4493,7 @@ func _fill_lost(into: Control, lost: Array) -> void:
 		b.add_theme_font_size_override("font_size", 15)
 		rows.add_child(b)
 	into.add_child(rows)
-	into.move_child(rows, 2)
 	into.add_child(look.gap(10))
-	into.move_child(into.get_child(-1), 3)
-
-
-func _start_list(title: String, all: Array, copy_: bool, none: String) -> Control:
-	var made: VBoxContainer = look.column(0)
-	made.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	made.size_flags_stretch_ratio = 1.0
-	made.add_child(look.heading(title, look.ACCENT.lerp(look.FAINT, 0.35)))
-	made.add_child(look.gap(8))
-	var rows: VBoxContainer = look.column(2)
-	made.add_child(parts.scroll(rows))
-	var folder := ""
-	for one in all.slice(0, 100):
-		if one.campaign != "" and one.folder != folder:
-			var head: HBoxContainer = look.row(4)
-			var called: Label = look.label(_say("start.campaign", {"what": look.plain(one.campaign, 60)}), 13, look.SOFT, 560)
-			called.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			called.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-			head.add_child(called)
-			head.add_child(parts.button(_say("start.copy_campaign"), _copy_campaign.bind(one), "copy", _say("start.copy_campaign_tip")))
-			rows.add_child(parts.padded(head, 13, 8, 0, 2))
-		folder = one.folder if one.campaign != "" else ""
-		var b: Button = parts.button(("%d. %s" % [one.step + 1, one.title]) if one.campaign != "" else one.title, func() -> void: open_file(one.folder, one.name, copy_))
-		b.custom_minimum_size.y = LITTLE.y + 8.0
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.clip_text = true
-		b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		b.add_theme_font_size_override("font_size", 15)
-		b.add_child(_little_map(one.scenario, not copy_))
-		for state in ["normal", "hover", "pressed"]:
-			b.get_theme_stylebox(state).content_margin_left = LITTLE.x + 18.0
-		if not copy_:
-			var date: Label = look.label(Time.get_datetime_string_from_unix_time(one.date + Time.get_time_zone_from_system().bias * 60, true).left(16), 12, look.FAINT)
-			date.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-			date.grow_vertical = Control.GROW_DIRECTION_BEGIN
-			date.offset_left = LITTLE.x + 18.0
-			date.offset_bottom = -9
-			b.add_child(date)
-			for state in ["normal", "hover", "pressed"]:
-				b.get_theme_stylebox(state).content_margin_bottom = 24
-		if copy_:
-			rows.add_child(b)
-		else:
-			var line: HBoxContainer = look.row(4)
-			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			line.add_child(b)
-			line.add_child(parts.button("", _copy_own.bind(one), "copy", _say("start.copy")))
-			line.add_child(parts.button("", _ask_remove_own.bind(one), "trash", _say("start.remove_this")))
-			rows.add_child(line)
-		if copy_ and one.about != "":
-			rows.add_child(parts.padded(look.paragraph(one.about, 2, 13, look.FAINT), 13, 0, 8, 8))
-	if all.is_empty() and none != "":
-		rows.add_child(look.paragraph(none, 4, 14, look.FAINT))
-	return made
 
 
 func _little_map(of: Dictionary, with_groups: bool) -> Control:
@@ -4141,7 +4506,8 @@ func _little_map(of: Dictionary, with_groups: bool) -> Control:
 	made.scenario = of if files.wrong_shape(of) == "" else {}          # nothing that would stop the window
 	made.find = find_survey
 	made.with_groups = with_groups
-	made.position = Vector2(4.0, 4.0)
+	made.says_unknown = true
+	made.position = Vector2(6.0, 6.0)
 	made.size = LITTLE
 	return made
 
@@ -4394,14 +4760,14 @@ func _played(message: Dictionary) -> void:
 	var text := _say("play.left", {"time": look.clock(message.seconds)})
 	if message.get("ended", false):
 		text = _say("play.won" if message.won else "play.lost", {"time": look.clock(message.seconds)})
+	var outcome := text
 	var silent: Array = message.get("never_ran", []).map(func(n: Variant) -> String: return mission.title("events." + str(n)))
 	if not silent.is_empty():
 		var some: String = ", ".join(silent.slice(0, 3)) + (_say("play.more") if silent.size() > 3 else "")
 		text += " " + _say("play.never_ran_one" if silent.size() == 1 else "play.never_ran", {"count": silent.size(), "what": some})
-	last_try.take(message.get("log", []), text)
+	last_try.take(message.get("log", []), outcome, message)
+	_details.to_top()
 	refresh_all()
-	if not silent.is_empty():
-		text += " " + _say("last.where")
 	toast(text, 10.0)
 	if _walk_next:
 		_walk_next = false
@@ -4488,6 +4854,15 @@ func _walk_there() -> void:
 		var chosen: Rect2 = desk.bounds_of_chosen() if not desk.chosen.is_empty() else Rect2()
 		if not desk.chosen.is_empty() and (view.zoom < 1.5 or view.seen().encloses(chosen)):
 			message["at"] = _pair(chosen.get_center())
+		elif desk.chosen.is_empty() and view.size.y / view.zoom * 0.7 > 220.0:
+			# The flat map shows far more than fits into the picture, so the middle would often be an empty meadow.
+			for which in ["groups", "country.towns"]:
+				var spots: Array = desk.ids(which).filter(func(id: String) -> bool: return desk.map_data.is_point(_table(desk.entry(id)).get("at"))).map(
+					func(id: String) -> Vector2: return desk.map_data.point(desk.entry(id).at))
+				if not spots.is_empty():
+					spots.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.distance_squared_to(view.centre) < b.distance_squared_to(view.centre))
+					message["at"] = _pair(spots[0])
+					break
 	said.emit(message)
 
 
@@ -4560,7 +4935,7 @@ func _place_overview() -> void:
 	_overview.map.half = view.half
 	_overview.map.work = desk.work
 	var stage: Vector2 = view.get_parent().size
-	var wide := clampf(minf(stage.y * 0.36, stage.x * 0.26), 130.0, 260.0) * (1.0 if is_in_3d() else 0.7)
+	var wide := clampf(minf(stage.y * 0.36, stage.x * 0.26), 130.0, 260.0) * (0.8 if is_in_3d() else 0.7)
 	_overview.size = Vector2(wide, wide)
 	_overview.position = Vector2(stage.x - wide - 12.0, 12.0)
 	# What a tool can be set to needs the top edge more.
@@ -4584,27 +4959,21 @@ func show_overview(on: bool) -> void:
 
 # In a small window, or with longer words, what is needed least makes room. Otherwise the row would push "Play it" out of the window.
 func _fit_foot() -> void:
-	if not is_inside_tree() or _foot == null:
+	if not is_inside_tree() or _foot == null or _toast_is_long:
 		return
-	var room: float = _foot.get_viewport_rect().size.x
+	var room: float = _root.size.x
 	for side in [_left, _right]:
 		if side != null and side.visible:
 			room -= side.get_combined_minimum_size().x
-	var wanted := {_where: true}
-	for one: Control in wanted:
-		one.visible = wanted[one]
-	for one: Control in wanted:
-		if _foot.get_combined_minimum_size().x > room:
-			one.visible = false
 	# The hint gets a line of its own before it is cut to two words. That depends on the window and never on what it says, or the map
 	# would move under the hand.
-	var row: Control = _where.get_parent()
+	var row: Control = _map_foot.get_parent()
 	var alone := room - _foot.get_combined_minimum_size().x < LEAST_HINT
 	if alone != (_hint.get_parent() != row):
 		_hint.reparent(row.get_parent() if alone else row, false)
 		_hint.get_parent().move_child(_hint, 0)
 		_hint.max_lines_visible = 1 if alone else 2
-		_hint.custom_minimum_size.y = 20.0 if alone else 0.0
+		_hint.custom_minimum_size.y = 20.0 if alone else TWO_LINES
 		_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 
@@ -4703,7 +5072,7 @@ func _work_in(which: Control) -> void:
 
 # Something is pulled in the 3D view. Without this the map would take the mouse away as soon as it comes over there.
 func _keep_pull(event: InputEventMouseButton) -> void:
-	var rests: bool = event.pressed and field_view.get_global_rect().has_point(event.position)
+	var rests: bool = event.pressed and (field_view.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, field_view.size)).has_point(event.position)
 	if rests or hand.doing == "" or not event.pressed and event.button_mask == 0:
 		for one: Control in [view, _border]:
 			one.mouse_filter = Control.MOUSE_FILTER_IGNORE if rests else Control.MOUSE_FILTER_STOP
@@ -4731,8 +5100,10 @@ func _keep_together(seconds: float) -> void:
 		view.refresh_over()
 	if hand.doing != "":
 		return
-	var moved: bool = not _beside_map.is_empty() and _beside_map != [view.centre, view.zoom]
-	_beside_map = [view.centre, view.zoom]
+	# A panel or a second line at the foot shifts the middle, too. That is nobody who looks elsewhere.
+	var stands := [(view.centre - view.gone_along).snappedf(0.01), view.zoom]
+	var moved: bool = not _beside_map.is_empty() and _beside_map != stands
+	_beside_map = stands
 	var at := Vector2(eye.at[0], eye.at[1]).clamp(view.whole().position, view.whole().end)
 	if view.seen(-24.0).has_point(at):
 		return
@@ -4741,7 +5112,7 @@ func _keep_together(seconds: float) -> void:
 			_send_camera(view.centre, true)
 	elif turned and _beside_on_way <= 0.0:
 		view.go_to(at)
-		_beside_map = [view.centre, view.zoom]
+		_beside_map = [(view.centre - view.gone_along).snappedf(0.01), view.zoom]
 
 
 ## Between the 3D view and the flat map over the same battlefield. Place, size, what is chosen and the tool in hand stay.

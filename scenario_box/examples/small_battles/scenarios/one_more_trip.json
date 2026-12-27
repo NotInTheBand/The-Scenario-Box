@@ -460,6 +460,10 @@
         { "hide": "to_leave" },
         { "talk": "truck_lost", "meanwhile": true },
         {
+          "if": { "all": [{ "started": "open_road" }, { "not": { "done": "open_road" } }, { "not": { "failed": "open_road" } }] },
+          "then": [{ "fail": "open_road" }]
+        },
+        {
           "if": { "value": "people", "at_least": 12 },
           "then": [{ "finish": "bring_out" }, { "start": "get_away" }],
           "else": [{ "fail": "bring_out" }, { "wait": "0:05" }, { "end": "lost", "why": "@trip.lost_truck" }]
@@ -471,6 +475,10 @@
       "do": [
         { "set": "over", "to": true },
         { "finish": "get_away" },
+        {
+          "if": { "all": [{ "started": "open_road" }, { "not": { "done": "open_road" } }, { "not": { "failed": "open_road" } }] },
+          "then": [{ "fail": "open_road" }]
+        },
         {
           "if": { "value": "people", "at_least": 60 },
           "then": [{ "end": "all_sixty" }],
@@ -485,6 +493,10 @@
       "do": [
         { "fail": "get_away" },
         { "set": "over", "to": true },
+        {
+          "if": { "all": [{ "started": "open_road" }, { "not": { "done": "open_road" } }, { "not": { "failed": "open_road" } }] },
+          "then": [{ "fail": "open_road" }]
+        },
         {
           "if": { "value": "people", "at_least": 60 },
           "then": [{ "end": "all_sixty" }],
@@ -505,13 +517,30 @@
     "school_lost": {
       "when": { "all": [{ "holds": "school", "side": "east" }, { "not": { "value": "leaving_now" } }] },
       "stays_true": "0:25",
-      "do": [{ "set": "over", "to": true }, { "fail": "bring_out" }, { "end": "lost", "why": "@trip.lost_school" }]
+      "do": [
+        { "set": "over", "to": true },
+        { "fail": "bring_out" },
+        {
+          "if": { "all": [{ "started": "open_road" }, { "not": { "done": "open_road" } }, { "not": { "failed": "open_road" } }] },
+          "then": [{ "fail": "open_road" }]
+        },
+        { "end": "lost", "why": "@trip.lost_school" }
+      ]
     },
     "many_lost": { "when": { "is": "=men_lost(\"us\") > 8" }, "do": [{ "fail": "few_lost" }, { "talk": "losses" }] },
     "men_lost": {
       "when": { "all": [{ "gone": "us" }, { "not": { "value": "over" } }] },
       "stays_true": "0:03",
-      "do": [{ "set": "over", "to": true }, { "fail": "bring_out" }, { "fail": "get_away" }, { "end": "lost", "why": "@trip.lost_men" }]
+      "do": [
+        { "set": "over", "to": true },
+        { "fail": "bring_out" },
+        { "fail": "get_away" },
+        {
+          "if": { "all": [{ "started": "open_road" }, { "not": { "done": "open_road" } }, { "not": { "failed": "open_road" } }] },
+          "then": [{ "fail": "open_road" }]
+        },
+        { "end": "lost", "why": "@trip.lost_men" }
+      ]
     }
   }
 }

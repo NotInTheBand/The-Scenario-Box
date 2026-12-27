@@ -352,7 +352,14 @@
         "all": [{ "done": "clear_village" }, { "not": { "done": "deliver" } }, { "not": { "value": "waiting" } }, { "value": "rolling" }]
       },
       "stays_true": "6:00",
-      "do": [{ "fail": "deliver" }, { "end": "lost", "why": "@convoy.trucks_stood" }]
+      "do": [
+        { "fail": "deliver" },
+        {
+          "if": { "all": [{ "started": "clear_road" }, { "not": { "done": "clear_road" } }, { "not": { "failed": "clear_road" } }] },
+          "then": [{ "fail": "clear_road" }]
+        },
+        { "end": "lost", "why": "@convoy.trucks_stood" }
+      ]
     },
     "infantry_lost": {
       "when": { "all": [{ "gone": "infantry" }, { "not": { "done": "clear_village" } }] },
@@ -371,7 +378,14 @@
         ]
       },
       "stays_true": "2:30",
-      "do": [{ "fail": "deliver" }, { "end": "lost", "why": "@convoy.trucks_stood" }]
+      "do": [
+        { "fail": "deliver" },
+        {
+          "if": { "all": [{ "started": "clear_road" }, { "not": { "done": "clear_road" } }, { "not": { "failed": "clear_road" } }] },
+          "then": [{ "fail": "clear_road" }]
+        },
+        { "end": "lost", "why": "@convoy.trucks_stood" }
+      ]
     },
     "too_late": {
       "when": { "all": [{ "ran_out": "to_dark" }, { "not": { "done": "clear_village" } }] },
@@ -395,7 +409,15 @@
     },
     "trucks_gone": {
       "when": { "gone": "trucks" },
-      "do": [{ "fail": "clear_village" }, { "fail": "deliver" }, { "end": "lost", "why": "@convoy.lost" }]
+      "do": [
+        { "fail": "clear_village" },
+        { "fail": "deliver" },
+        {
+          "if": { "all": [{ "started": "clear_road" }, { "not": { "done": "clear_road" } }, { "not": { "failed": "clear_road" } }] },
+          "then": [{ "fail": "clear_road" }]
+        },
+        { "end": "lost", "why": "@convoy.lost" }
+      ]
     },
     "stove": { "when": { "after": "0:24" }, "do": [{ "if": { "not": { "started": "clear_village" } }, "then": [{ "talk": "stove" }] }] },
     "window": { "when": { "after": "1:25" }, "do": [{ "if": { "not": { "started": "clear_village" } }, "then": [{ "talk": "window" }] }] },

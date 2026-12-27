@@ -460,7 +460,10 @@
       "stays_true": "0:30",
       "do": [
         { "fail": "hold_chapel" },
-        { "if": { "started": "clear_wood" }, "then": [{ "fail": "clear_wood" }] },
+        {
+          "if": { "all": [{ "started": "clear_wood" }, { "not": { "done": "clear_wood" } }, { "not": { "failed": "clear_wood" } }] },
+          "then": [{ "fail": "clear_wood" }]
+        },
         { "end": "lost", "why": "@stand.lost_chapel" }
       ]
     },
@@ -468,7 +471,10 @@
       "when": { "all": [{ "gone": "riflemen" }, { "gone": "gunners" }, { "not": { "done": "hold_chapel" } }] },
       "do": [
         { "fail": "hold_chapel" },
-        { "if": { "started": "clear_wood" }, "then": [{ "fail": "clear_wood" }] },
+        {
+          "if": { "all": [{ "started": "clear_wood" }, { "not": { "done": "clear_wood" } }, { "not": { "failed": "clear_wood" } }] },
+          "then": [{ "fail": "clear_wood" }]
+        },
         { "end": "lost", "why": "@stand.lost_men" }
       ]
     }

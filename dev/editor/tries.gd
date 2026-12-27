@@ -7238,6 +7238,7 @@ func _by_itself() -> void:
 	ok("and says how: " + dry._outcome, dry._outcome != "" and dry.plan.then.size() > 1 and dry.plan.then[0].walk == n)
 	await t._wait(0.2)
 	ok("what the run shows stands beside it", dry._shows.size() > 1 and dry._shows[0].text != "")
+	ok("with who meets whom, because nobody fights here", dry._shows.any(func(one: Dictionary) -> bool: return one.text.begins_with(say("dry.fight").left(24)) and not one.text.contains("{")))
 	print("     ", dry._shows.map(func(one: Dictionary) -> String: return one.text))
 	ok("and what happens if the players do nothing", await _until(func() -> bool: return dry._idle == null) and dry._shows[1].text.begins_with(say("dry.idle_goes_on").left(20)))
 	await t._wait(0.2)

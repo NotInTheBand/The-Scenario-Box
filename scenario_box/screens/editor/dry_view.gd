@@ -303,6 +303,9 @@ func _tell_outcome() -> void:
 		var open: Array = report.goals.keys().filter(func(n: String) -> bool: return report.goals[n] == "open")
 		_outcome = _say("through_stuck", {"goals": ", ".join(open.slice(0, 3).map(func(n: String) -> String: return mission.title("goals." + n)))}) if not open.is_empty() else _say("through_no_end")
 	_shows = [{"text": _outcome, "colour": look.GOOD if report.result == "won" else look.WARN, "weight": 640}]
+	var fight := _fight()
+	if fight != "":
+		_shows.append({"text": fight, "colour": look.SOFT})
 	var review: GDScript = window.scripts["story/review.gd"]
 	for q in review.silences(run.seen, plan, run.t):
 		_shows.append({"text": _say("silence", {"from": look.clock(q.from), "to": look.clock(q.to)}), "colour": look.WARN, "at": q.from})
@@ -328,6 +331,26 @@ func _tell_outcome() -> void:
 		_shows.append({"text": _say("never_ran"), "colour": look.SOFT, "weight": 640})
 		for n in never.slice(0, MOST_WAITING):
 			_shows.append({"text": mission.title("events." + n), "colour": look.SOFT, "id": "events." + n})
+
+
+# What the dry run can't know. It says at least who meets whom, counting everybody who was on the field by now.
+func _fight() -> String:
+	var led: Array = mission.led_by_players()
+	var has := {true: [0, 0], false: [0, 0]}                 # ours or not: [men, vehicles]
+	for n in run.s.get("groups", {}):
+		if run.engine.about_group(n).get("is", "") in ["here", "comes", "removed"]:
+			var group: Dictionary = run.s.groups[n]
+			for unit in group.get("units", []):
+				has[group.side in led][int(mission.is_vehicle(unit))] += 1 if mission.is_vehicle(unit) else mission.men_in(unit)
+	return _say("fight", {"ours": _force(has[true]), "theirs": _force(has[false])}) if led.size() == 1 and has[true] != [0, 0] and has[false] != [0, 0] else ""
+
+
+func _force(has: Array) -> String:
+	var out := []
+	for i in 2:
+		if has[i] > 0:
+			out.append(_say(["men", "vehicles"][i] if has[i] > 1 else ["man", "vehicle"][i], {"count": has[i]}))
+	return out[0] if out.size() == 1 else _say("and", {"a": out[0], "b": out[1]})
 
 
 # The run in which the players do nothing goes on beside everything else, and its answer comes in when it's there.

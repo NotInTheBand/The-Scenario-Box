@@ -28,10 +28,12 @@ func open() -> void:
 		# [heading, name, small words, press, other words for it]
 		rows.append([_all.size(), one[1], one[2], one[0], null, one[4]])
 		_all.append(one[3])
-	window.blank.choose_from(Rect2(Vector2(window._root.size.x * 0.5 - 165.0, 60.0), Vector2.ZERO), rows, say("any.find"), func(i: Variant) -> void:
+	var near := Rect2(Vector2(window._root.size.x * 0.5 - 165.0, 60.0), Vector2.ZERO)
+	# Whoever types what should happen in the mission ("explosion") is asked when, and gets the trigger.
+	window.blank.choose_from(near, rows, say("any.find"), func(i: Variant) -> void:
 		var press: Callable = _all[i]
 		_all = []
-		press.call())
+		press.call(), window.quick._elsewhere.bind(near, "") if desk.work == "mission" else Callable())
 
 
 func _to_do() -> Array:

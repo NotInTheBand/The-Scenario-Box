@@ -76,7 +76,7 @@ func when_this(near := _middle(), step := {}) -> void:
 ## The same with nothing chosen, for somebody who doesn't know yet what a mission could need: what fits this one stands first,
 ## then the ready-made ones, and at the end every condition there is.
 func ask_what_happens(near := _middle(), step := {}) -> void:
-	var all := [[["opening"], say("when.opening"), "", say("goal.of.likely"), "", say("ready.opening")]]
+	var all := [[["opening"], say("when.opening"), "", say("goal.of.likely"), "", say("ready.opening") + " " + say("ready.opening.also")]]
 	for one in likely_conditions():
 		all.append([[one[0], one[1], one[2]], say("when.of", {"who": desk.title_of(one[0]), "what": one[2]}), "", say("goal.of.likely"), "", look.words.get("map.also." + str(one[1].keys()[0]), "")])
 	var later := say("comes.after")
@@ -590,12 +590,12 @@ func when_done(id: String, near := _middle()) -> void:
 
 
 ## A new goal for the step that opens one: it waits for that. Whoever answers something else never gets one that comes after an answer,
-## so it can't be needed to win.
+## so it is needed to win only once it is open.
 func ask_goal_to_open(near: Rect2, text: String, then: Callable) -> void:
 	var trigger: String = desk.chosen[0] if desk.chosen.size() == 1 else ""
 	_opened = {"waits": true}
 	if _comes_after_answer(trigger):
-		_opened["optional"] = true
+		_opened["once_open"] = true
 	if text != "":
 		_opened["text"] = text
 	_then_opens = then
@@ -672,6 +672,10 @@ func _all_goals(about := "", after := "", for_step := false, whose := "") -> Arr
 		if mission.side_of(id) in led:
 			if about == "":
 				all.append([{"do": "keep_alive", "group": mission.name_of(id)}, say("goal.as.keep_alive", {"what": _told_apart(id)}), "", say("goal.of.keep_alive")])
+				var fallen := _lost_one(id)
+				if not fallen.is_empty():
+					var none: String = say("goal.nobody_falls", {"who": desk.title_of(id)})
+					all.append([_as_long_as(fallen, none), none, "", say("goal.of.keep_alive")])
 			else:
 				add.call("keep_alive", "group", id)
 			var lost := _lost_one(id)
@@ -704,13 +708,32 @@ func _all_goals(about := "", after := "", for_step := false, whose := "") -> Arr
 	if about == "":
 		all.append([{"do": "survive", "for": SURVIVE}, say("goal.survive"), "", say("goal.of.else"), "", say("also.survive")])
 		all.append([{"ready": "charge"}, say("goal.charge"), "", say("goal.of.destroy")])
+		all.append([{"ready": "rescue"}, say("ready.rescue"), "", say("goal.of.else")])
 		for side in _sides_with_groups():
 			if not side in led and not led.is_empty():
 				all.append([_as_long_as({"notices": side, "what": led[0]}, say("goal.unseen")), say("goal.unseen") if mission.all_of("sides").size() < 3 else say("goal.unseen_by", {"who": mission.title("sides." + side)}), "", say("goal.of.else")])
 		all.append([{"do": "story"}, say("goal.story_decides"), "", say("goal.of.else")])
 	# What went to the top isn't said again further down.
 	all = all.slice(0, likely.size()) + all.slice(likely.size()).filter(func(one: Array) -> bool: return not one[0] in likely and not (for_step and one[0].has("ready")))
+	# What else people call it: "capture", "escort", "stealth".
+	for one in all:
+		one.append_array(["", "", "", ""].slice(one.size() - 2))
+		one[5] = str(one[5]) + " " + _other_words(one[0])
 	return all
+
+
+func _other_words(goal: Dictionary) -> String:
+	if goal.has("ready"):
+		return look.words.get("map.ready.%s.also" % goal.ready, "")
+	var kind := str(goal.get("do", ""))
+	var never: Dictionary = goal.get("never", {})
+	if kind == "reach" and goal.has("group"):
+		kind = "bring"
+	elif kind == "story" and never.has("notices"):
+		kind = "unseen"
+	elif kind == "story" and not never.is_empty():
+		kind = "nobody_falls"
+	return look.words.get("map.also.goal." + kind, "")
 
 
 func _take_goal(made: Dictionary, stay: bool, after := "", for_step := false, whose := "") -> void:
@@ -854,14 +877,16 @@ func _the_enemy(group: String) -> String:
 	return say("goal.as.destroy_unit", mission.unit_words(units[0])) if units is Array and not units.is_empty() else say("goal.as.destroy_all")
 
 
-# Whether something happens once this group is lost: a trigger, or a goal to keep it alive.
+# Whether something happens once this group is lost: a trigger, or a goal to keep it alive, or somebody in it.
 func _is_minded(group: String) -> bool:
+	var inside: Variant = mission.entry("groups." + group).get("people") if mission.entry("groups." + group) is Dictionary else null
+	var people: Array = inside if inside is Array else []
 	return mission.ids("goals").any(func(id: String) -> bool:
 		var e: Variant = mission.entry(id)
-		return e is Dictionary and window.parts.same(e.get("do"), "keep_alive") and window.parts.same(e.get("group"), group) and not mission._yes(e.get("optional"))) \
+		return e is Dictionary and window.parts.same(e.get("do"), "keep_alive") and (window.parts.same(e.get("group"), group) or e.get("person") in people) and not mission._yes(e.get("optional"))) \
 		or mission.ids("triggers").any(func(id: String) -> bool:
 			var e: Variant = mission.entry(id)
-			return e is Dictionary and e.get("do") is Array and not e.do.is_empty() and _asks_who_is_left(e.get("when"), group))
+			return e is Dictionary and e.get("do") is Array and not e.do.is_empty() and (_asks_who_is_left(e.get("when"), group) or e.get("when") is Dictionary and e.when.get("dead") in people))
 
 
 func _asks_who_is_left(when: Variant, group: String) -> bool:
@@ -944,7 +969,7 @@ func _new_goal(made: Dictionary, stay: bool, then := Callable()) -> void:
 		window.toast(desk.edits.why)
 	elif then.is_valid():
 		then.call(mission.name_of(id))
-		window.toast(say("goal.made_optional" if made.get("optional", false) else "goal.made", {"goal": made.text}), 6.0)
+		window.toast(say("goal.made_once_open" if made.get("once_open", false) else "goal.made", {"goal": made.text}), 6.0)
 	elif stay:
 		window.toast(say("goal.made", {"goal": made.text}))
 	else:

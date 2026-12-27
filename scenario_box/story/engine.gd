@@ -2924,8 +2924,19 @@ func _verdict() -> void:
 		_m.verdict = verdict
 		_note("", "", "The goals say: %s. What this set off is finished first." % _told_result(verdict.result, verdict.side))
 		return
+	# A goal that counts once it is open was opened by what this set off, such as an answer: the mission goes on.
+	if _m.verdict.result == "won" and _goals_say(_m.verdict.side) == "" and not (_against() and _goals_say(_other(_m.verdict.side)) == "lost") \
+		and _m.goals.keys().any(func(n): return _m.goals[n].state == "open" and s.goals[n].get("once_open") == true and _side_of_goal(n) == _m.verdict.side):
+		_m.verdict = null
+		_note("", "", "A goal that counts was opened, so the mission goes on.")
+		return
 	var since: float = _m.t - _m.verdict.at
 	var busy: bool = _m.runs.any(func(r): return r.began >= _m.verdict.at) or _m.speaking != null or _m.ask != null or not _m.queue.is_empty()
+	# What an answer or the end of a talk sets off begins a moment later.
+	if busy:
+		_m.verdict["busy_at"] = _m.t
+	elif _m.t - _m.verdict.get("busy_at", -1.0) < 0.499:
+		busy = true
 	if (since >= 0.999 and not busy) or since >= LAST_WORDS - 0.001:
 		_end(_m.verdict.result, _m.verdict.result, "", _m.verdict.get("side", ""))
 
@@ -2943,7 +2954,8 @@ func _is_goal_out(n: String) -> bool:
 
 ## What the goals of one side say about it: "won", "lost" or "" as long as nothing is decided.
 func _goals_say(side: String) -> String:
-	var counted: Array = _m.goals.keys().filter(func(n): return not _is_goal_out(n) and s.goals[n].get("optional", false) != true and _side_of_goal(n) == side)
+	var counted: Array = _m.goals.keys().filter(func(n): return not _is_goal_out(n) and s.goals[n].get("optional", false) != true and _side_of_goal(n) == side \
+		and not (_m.goals[n].state == "waits" and s.goals[n].get("once_open") == true))
 	if counted.any(func(n): return _m.goals[n].state == "failed"):
 		return "lost"
 	var guards: Array = counted.filter(func(n): return _lasts(n) and _m.goals[n].state == "open")

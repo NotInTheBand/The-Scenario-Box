@@ -82,6 +82,7 @@ const SAID := [
 	["Above a soldier the game shows only letters, digits, spaces, dots, hyphens and apostrophes. \"%s\" appears without the rest.", "odd_letters"],
 	["This text has %d letters, at most %d.", "long_text"],
 	# Names that were chosen, or weren't
+	["The blank \"%s\" isn't filled in.", "empty"],
 	["The %s is missing here.", "nothing_chosen"],
 	["There is no %s called \"%s\".*", "gone"],
 	["This has to be the name of %s %s, not %s.*", "wrong_kind"],

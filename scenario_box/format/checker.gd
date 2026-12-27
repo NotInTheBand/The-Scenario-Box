@@ -17,7 +17,7 @@ const PARTS := {
 	"places": ["at", "radius", "path", "name", "around", "seen_by"],
 	"groups": ["side", "units", "at", "people", "seat", "owner", "order", "waits", "rides", "name", "facing", "with", "players"],
 	"values": ["type", "start", "least", "most", "of"],
-	"goals": ["do", "text", "optional", "after", "waits", "heard_by", "side", "place", "group", "person", "for", "share", "count", "unless_failed"],
+	"goals": ["do", "text", "optional", "after", "waits", "once_open", "heard_by", "side", "place", "group", "person", "for", "share", "count", "unless_failed"],
 	"talks": ["kind", "heard_by", "lines", "then_ask", "name"],
 	"events": ["when", "do", "stays_true", "repeat", "stage", "off", "name", "folder"],
 	"own_steps": ["blanks", "do", "name", "folder"],
@@ -869,10 +869,14 @@ func _goals() -> void:
 			_yes_no(at + ".optional", g.optional)
 		if g.has("waits"):
 			_yes_no(at + ".waits", g.waits)
+		if g.has("once_open"):
+			_yes_no(at + ".once_open", g.once_open)
+			if _is(g.once_open, true) and (_is(g.get("optional"), true) or not _is(g.get("waits"), true) and not g.has("after")):
+				_say("remark", at + ".once_open", "This changes nothing: `once_open` is for a goal that counts and that a step opens (`\"waits\": true`).")
 		if g.has("after"):
 			_known(at + ".after", g.after, goals, "goal")
 		if _known(at + ".do", g.get("do"), w.goals, "kind of goal"):
-			_fields(at, g, w.goals[g.do], ["do", "text", "optional", "after", "waits", "heard_by", "side"], "goal")
+			_fields(at, g, w.goals[g.do], ["do", "text", "optional", "after", "waits", "once_open", "heard_by", "side"], "goal")
 		if g.has("side"):
 			_for_players(at + ".side", g.side)
 		elif _against():
@@ -944,7 +948,7 @@ func _groups() -> void:
 		var before := men
 		for u in units:
 			men += _unit(at + ".units", u)
-		if g.get("people") is Array and g.people.size() - own > men - before and not _has_vehicle(g):
+		if g.get("people") is Array and not (units.is_empty() and own == 0) and g.people.size() - own > men - before and not _has_vehicle(g):
 			_say("warning", at + ".people", "There are more people (%d) than men in this group (%d)." % [g.people.size() - own, men - before])
 		men += own
 		if g.has("with"):
@@ -1970,7 +1974,7 @@ func _can_end() -> void:
 	var ends := _seen.keys().filter(func(k): return k.begins_with("end:")).map(func(k): return k.trim_prefix("end:"))
 	var by_goals: bool = _s.get("ends_by", "goals") is String and _s.get("ends_by", "goals") == "goals"
 	# What only has to last until the end brings none.
-	var counts := goals.any(func(g): return not _is(g.get("optional"), true) and not _is(g.get("unless_failed"), true))
+	var counts := goals.any(func(g): return not _is(g.get("optional"), true) and not _is(g.get("once_open"), true) and not _is(g.get("unless_failed"), true))
 	if ends.is_empty() and not (by_goals and counts):
 		_say("error", "goals", "Nothing can end this scenario: %s" % ("it has no goal that counts, and no event that ends it." if by_goals else "it ends by events, but no event has an \"end\" step."))
 	var won: bool = by_goals and counts
@@ -2068,7 +2072,7 @@ func _hidden_deadlines() -> void:
 # maker of "take the village, then they want it back" wonders where they are.
 func _too_late() -> void:
 	var goals := _part("goals")
-	var needed := goals.keys().filter(func(n): return not _is(_entry(goals, n).get("optional"), true) and not _is(_entry(goals, n).get("unless_failed"), true))
+	var needed := goals.keys().filter(func(n): return not ["optional", "once_open", "unless_failed"].any(func(f): return _is(_entry(goals, n).get(f), true)))
 	var firsts := {}                 # goals that another one waits for, so they are never the last
 	for n in needed:
 		if _entry(goals, n).get("after") is String:
@@ -2081,6 +2085,9 @@ func _too_late() -> void:
 		var when = e.get("when")
 		var all: Array = when.all if when is Dictionary and when.get("all") is Array else [when]
 		if not all.slice(0, 20).any(func(c): return c is Dictionary and _is(c.get("done"), last[0])) or not e.get("do") is Array:
+			continue
+		# Unless it opens one that counts from then on.
+		if e["do"].slice(0, 100).any(func(step): return step is Dictionary and step.get("start") is String and _is(_entry(goals, step.start).get("once_open"), true)):
 			continue
 		for i in mini(e["do"].size(), 100):
 			var step = e["do"][i]

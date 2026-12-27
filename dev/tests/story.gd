@@ -1804,6 +1804,29 @@ func test_goals() -> void:
 	same(p.screens.size(), before, "silent after the end")
 
 
+## "Hold the mill, or go home?" Nobody knows before whether the second goal will be there. So it doesn't hold up the victory
+## while it waits, and the mission goes on once an answer has opened it.
+func test_a_goal_that_counts_once_it_is_open() -> void:
+	for answer in [1, 2]:
+		var p := play({"ends_by": "goals", "goals": {
+			"take": {"do": "take", "place": "hill", "text": "Take"}, "hold": {"do": "hold", "place": "hill", "for": "0:20", "waits": true, "once_open": true, "text": "Hold"}},
+			"values": {"stay": {"type": "switch", "start": false}},
+			"talks": {"t": {"lines": [line("ann", 2.0)], "then_ask": {"text": "Stay?", "within": "0:30", "choices": [{"say": "Yes", "set": {"stay": true}}, {"say": "No", "otherwise": true}]}}},
+			"events": {"ask": {"when": {"done": "take"}, "do": [{"talk": "t"}]}, "yes": {"when": {"value": "stay"}, "do": [{"start": "hold"}, {"send": "late"}]}},
+			"groups": {"late": {"side": "east", "units": ["rifles"], "at": [90, 0], "waits": true}}})
+		p.f.places = {"west hill": 5, "east hill": 0}
+		p.run(6)
+		check(not p.e.ended() and p.e._m.ask != null, "the question comes first")
+		p.e.hear({"m": "answer", "ask": p.shown("ask")[-1].ask, "choice": answer, "seat": "one"})
+		p.run(4)
+		if answer == 2:
+			same([p.e.ended(), p.e.report().ending], [true, "won"], "without it the mission is won")
+			continue
+		check(not p.e.ended() and p.e.report().goals.hold == "open" and p.ran("yes") == 1, "with it the mission goes on")
+		p.run(20)
+		check(p.e.ended() and p.e.report().ending == "won", "until that one is reached, too")
+
+
 func test_goals_that_only_last() -> void:
 	var goals := {"goals": {"unseen": {"do": "story", "unless_failed": true, "optional": true, "text": "Stay unseen"}, "whole": {"do": "story", "unless_failed": true, "text": "Lose no truck"},
 		"away": {"do": "story", "text": "Get away"}}, "ends_by": "goals"}

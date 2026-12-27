@@ -6,13 +6,14 @@ extends Node
 
 signal line_over                     # a recording has reached its end by itself
 
-const CHANNELS := {"voices": "ScenarioBoxVoices", "radio": "ScenarioBoxRadio", "music": "ScenarioBoxMusic", "signals": "ScenarioBoxSignals"}
-const UNDER_VOICES := 0.4            # how loud music stays while somebody speaks
+const CHANNELS := {"voices": "ScenarioBoxVoices", "radio": "ScenarioBoxRadio", "noises": "ScenarioBoxNoises", "music": "ScenarioBoxMusic", "around": "ScenarioBoxAround", "signals": "ScenarioBoxSignals"}
+const SETS := {"music": "music", "voices": "voices", "noises": "noises", "around": "sounds", "signals": "signals"}     # channel -> the player's setting for it
+const UNDER_VOICES := {"music": 0.4, "around": 0.7}     # how loud these stay while somebody speaks
 const STANDS_STILL := 0.3            # seconds without a step of the battle until a recording waits, too
 const SILENT := 0.0001
 
-## From the player's settings. `voices`, `music` and `signals` from 0 to 100. Without `subtitles` a line's text goes while its recording plays.
-var volumes := {"voices": 100.0, "music": 70.0, "signals": 25.0}
+## From the player's settings. One number from 0 to 100 for each name in SETS. Without `subtitles` a line's text goes while its recording plays.
+var volumes := {"voices": 100.0, "noises": 60.0, "music": 70.0, "sounds": 80.0, "signals": 25.0}
 var subtitles := true
 
 var _voice: AudioStreamPlayer
@@ -22,7 +23,7 @@ var _battle_time := -1.0
 var _held := false
 var _music: AudioStreamPlayer        # the one that plays or comes
 var _file := ""
-var _under := 1.0
+var _quiet := 0.0                    # 0 to 1: how far the others have gone down for somebody who speaks
 var _chime: AudioStreamPlayer
 var _chimed := -10.0                 # when, in seconds of the computer's clock
 
@@ -98,10 +99,7 @@ func play_music(stream: AudioStream, file := "", loudness := 100.0, once := fals
 	if stream == null:
 		return
 	_make_channels()
-	var own: AudioStreamOggVorbis = stream.duplicate() if stream is AudioStreamOggVorbis else null
-	if own != null:
-		own.loop = not once
-	_music = _player(own if own != null else stream, CHANNELS.music)
+	_music = _player(looped(stream, not once), CHANNELS.music)
 	var mine := _music
 	_music.finished.connect(func() -> void:
 		if _music == mine:
@@ -111,6 +109,18 @@ func play_music(stream: AudioStream, file := "", loudness := 100.0, once := fals
 	_music.volume_linear = SILENT
 	_music.play()
 	_fade(_music, clampf(loudness, 1.0, 100.0) / 100.0, fade, false)
+
+
+## A copy of a sound that begins again when it is over, or doesn't.
+static func looped(stream: AudioStream, on: bool) -> AudioStream:
+	var own: AudioStream = stream.duplicate()
+	if own is AudioStreamWAV:
+		own.loop_mode = AudioStreamWAV.LOOP_FORWARD if on else AudioStreamWAV.LOOP_DISABLED
+		own.loop_begin = 0
+		own.loop_end = int(own.get_length() * own.mix_rate)
+	elif own is AudioStreamOggVorbis or own is AudioStreamMP3:
+		own.loop = on
+	return own
 
 
 ## The file of the music that plays now, "" for none.
@@ -157,7 +167,7 @@ func signal_with(stream: AudioStream, urgent := false) -> void:
 # --- Both --------------------------------------------------------------------------------------------
 
 func _process(seconds: float) -> void:
-	if _voice == null and _music == null and _under == 1.0:
+	if _voice == null and _music == null and _quiet == 0.0:
 		return
 	_since_step += seconds
 	if _voice != null:
@@ -165,9 +175,9 @@ func _process(seconds: float) -> void:
 		if still != _held:
 			_held = still
 			_voice.stream_paused = still
-	var wanted := UNDER_VOICES if _voice != null and not _held else 1.0
-	if _under != wanted:
-		_under = move_toward(_under, wanted, seconds * 2.0)
+	var wanted := 1.0 if _voice != null and not _held else 0.0
+	if _quiet != wanted:
+		_quiet = move_toward(_quiet, wanted, seconds * 3.3)
 		_set_volumes()
 
 
@@ -179,7 +189,7 @@ func let_go() -> void:
 	_music = null
 	_chime = null
 	_file = ""
-	_under = 1.0
+	_quiet = 0.0
 	for name_ in CHANNELS.values():
 		var i := AudioServer.get_bus_index(name_)
 		if i > 0:
@@ -204,7 +214,7 @@ func _remove(what: Node) -> void:
 func _make_channels() -> void:
 	if CHANNELS.values().all(func(name_: String) -> bool: return AudioServer.get_bus_index(name_) > 0):
 		return
-	for what in ["voices", "music", "signals", "radio"]:
+	for what in ["voices", "noises", "music", "around", "signals", "radio"]:
 		if AudioServer.get_bus_index(CHANNELS[what]) > 0:
 			continue
 		var i := AudioServer.bus_count
@@ -221,9 +231,9 @@ func _make_channels() -> void:
 
 
 func _set_volumes() -> void:
-	for what in volumes:
+	for what in SETS:
 		var i := AudioServer.get_bus_index(CHANNELS[what])
 		if i > 0:
-			var now: float = volumes[what] / 100.0 * (_under if what == "music" else 1.0)
+			var now: float = volumes[SETS[what]] / 100.0 * lerpf(1.0, UNDER_VOICES.get(what, 1.0), _quiet)
 			AudioServer.set_bus_mute(i, now <= 0.0)
 			AudioServer.set_bus_volume_linear(i, maxf(now, SILENT))

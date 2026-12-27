@@ -11,6 +11,7 @@ const MOST_KEPT := 8 * 1024 * 1024
 const SHARED := ["people", "unit_types"]      # what all scenarios of a pack have in common
 const MOST_FACE := 32 * 1024 * 1024     # bytes of a picture that comes in. It is made smaller before it is written
 const MOST_COPIED := 128 * 1024 * 1024  # sounds and pictures that go along into a copy
+const MEDIA := ["ogg", "mp3", "wav", "png"]     # as in reader.gd
 const MOST_RAMPS := 12             # on one plateau, as map_check.gd has it
 
 var load_part: Callable          # "format/reader.gd" -> script
@@ -207,7 +208,7 @@ func copy_pack(of: String, title: String) -> String:
 	for part in ["scenarios", "campaigns", "pieces"]:
 		if from.pack.get(part, []) is Array and from.pack.get(part, []).size() != from.get(part).size():
 			return ""
-	var media: Array = from.files.keys().filter(func(path: String) -> bool: return path.get_extension() in ["ogg", "png"])
+	var media: Array = from.files.keys().filter(func(path: String) -> bool: return path.get_extension() in MEDIA)
 	if media.reduce(func(sum: int, path: String) -> int: return sum + from.files[path], 0) > MOST_COPIED:
 		why = "start.copy_too_large"
 		return ""
@@ -496,7 +497,7 @@ func _copy_media(scenario: Dictionary, people_: Variant, to: String) -> bool:
 
 
 static func _named_in(value: Variant, into: Dictionary, deep: int) -> void:
-	if value is String and value.get_extension() in ["ogg", "png"]:
+	if value is String and value.get_extension() in MEDIA:
 		into[value] = true
 	elif deep < 12 and (value is Dictionary or value is Array):
 		for one in value.values() if value is Dictionary else value:
@@ -529,7 +530,7 @@ func _write(to: String, path: String, data: Dictionary) -> bool:
 
 
 func _write_bytes(to: String, path: String, bytes: PackedByteArray) -> bool:
-	if not _is_inside(to, path) or not path.get_extension() in ["ogg", "png"]:
+	if not _is_inside(to, path) or not path.get_extension() in MEDIA:
 		return false
 	var full := to.path_join(path)
 	DirAccess.make_dir_recursive_absolute(full.get_base_dir())
@@ -632,26 +633,26 @@ func look_again() -> void:
 		_reader = from
 
 
-## Every sound and picture of the pack: [{file, kind, bytes, seconds, size}], by name.
+## Every sound and picture of the pack: [{file, kind, sound, bytes, seconds, size}], by name.
 func media() -> Array:
 	var out := []
 	if _reader == null:
 		return out
-	var all: Array = _reader.files.keys().filter(func(path: String) -> bool: return path.get_extension() in ["ogg", "png"])
+	var all: Array = _reader.files.keys().filter(func(path: String) -> bool: return path.get_extension() in MEDIA)
 	all.sort()
 	for path in all:
 		var kind: String = path.get_extension()
-		out.append({"file": path, "kind": kind, "bytes": FileAccess.get_size(_reader.folder.path_join(path)),
-			"seconds": _reader.ogg_seconds(path) if kind == "ogg" else 0.0, "size": _reader.png_size(path) if kind == "png" else Vector2i.ZERO})
+		out.append({"file": path, "kind": kind, "sound": _reader.is_sound(path), "bytes": FileAccess.get_size(_reader.folder.path_join(path)),
+			"seconds": _reader.sound_seconds(path), "size": _reader.png_size(path) if kind == "png" else Vector2i.ZERO})
 	return out
 
 
 ## Why a sound of the pack can't be played, in words, or "".
 func why_not_media(path: String) -> String:
-	if path.get_extension() != "ogg":
+	if not reader_script().is_sound(path):
 		return ""
 	if not _not_media.has(path):
-		_not_media[path] = media_reader.why_no_sound(_reader.bytes(path))
+		_not_media[path] = media_reader.why_no_sound(_reader.bytes(path), path.get_extension())
 	return _not_media[path]
 
 var _not_media := {}
@@ -680,7 +681,8 @@ static func media_name(path: String) -> String:
 	plain = plain.trim_prefix("_").trim_suffix("_")
 	if plain == "" or plain in ["con", "prn", "aux", "nul"] or plain.length() == 4 and plain.left(3) in ["com", "lpt"]:
 		plain = ("file_" + plain).trim_suffix("_")
-	return "media/%s.%s" % [plain, "ogg" if path.get_extension().to_lower() == "ogg" else "png"]
+	var kind := path.get_extension().to_lower()
+	return "media/%s.%s" % [plain, kind if kind in MEDIA else "png"]
 
 
 ## Is there a file with this name and something else in it?
@@ -718,17 +720,18 @@ func _media_from(path: String) -> PackedByteArray:
 	var nothing := PackedByteArray()
 	var kind := path.get_extension().to_lower()
 	var size := FileAccess.get_size(path) if FileAccess.file_exists(path) else 0
-	if not kind in ["ogg", "png", "jpg", "jpeg"]:
-		why = "media.only_ogg"
+	var is_sound: bool = kind in reader_script().SOUNDS
+	if not kind in MEDIA + ["jpg", "jpeg"]:
+		why = "media.other_kind"
 	elif size <= 0:
 		why = "media.unreadable"
-	elif kind == "ogg" and size > reader_script().MOST_OGG or size > MOST_FACE:
+	elif is_sound and size > reader_script().MOST_SOUND or size > MOST_FACE:
 		why = "media.too_large"
 	if why != "":
 		return nothing
 	var bytes := FileAccess.get_file_as_bytes(path)
-	if kind == "ogg":
-		why = media_reader.why_no_sound(bytes)
+	if is_sound:
+		why = media_reader.why_no_sound(bytes, kind)
 		return bytes if why == "" else nothing
 	var image: Image = media_reader.image_from(bytes)
 	if image == null:
@@ -742,7 +745,7 @@ func reader_script() -> GDScript:
 
 
 func remove_media(path: String) -> bool:
-	if not is_mine() or not _is_inside(folder, path) or not path.get_extension() in ["ogg", "png"]:
+	if not is_mine() or not _is_inside(folder, path) or not path.get_extension() in MEDIA:
 		return false
 	var good := DirAccess.remove_absolute(folder.path_join(path)) == OK
 	look_again()

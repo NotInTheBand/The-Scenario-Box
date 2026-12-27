@@ -1,15 +1,17 @@
 extends RefCounted
-# Reads a scenario pack from its folder. A pack comes from a stranger: only .json, .ogg and .png count, nothing goes
+# Reads a scenario pack from its folder. A pack comes from a stranger: only .json, sounds and .png count, nothing goes
 # through the engine's own loading, and no path may leave the folder.
 
-const DATA := ["json", "ogg", "png"]
+const SOUNDS := ["ogg", "mp3", "wav"]     # what can be heard. Whoever has to know asks here
+const MEDIA := ["ogg", "mp3", "wav", "png"]
+const DATA := ["json", "ogg", "mp3", "wav", "png"]
 const PLAIN := ["txt", "md"]        # may lie in the folder, are never read
 const LEFTOVERS := [".ds_store", "thumbs.db", "desktop.ini"]     # Windows and Mac put these there by themselves. Never read
 const MOST_FILES := 2000
 const MOST_DEEP := 6
 const MOST_NESTED := 40     # lists and entries inside of each other in a file
 const MOST_FOUND := 500
-const MOST_OGG := 20 * 1024 * 1024
+const MOST_SOUND := 20 * 1024 * 1024
 const MOST_PNG := 8 * 1024 * 1024
 const MOST_PIXELS := 2048
 
@@ -161,6 +163,19 @@ func names_in(data: Dictionary, key: String, file: String, otherwise: Array) -> 
 	return good
 
 
+static func is_sound(path) -> bool:
+	return path is String and path.get_extension() in SOUNDS
+
+
+static func is_media(path) -> bool:
+	return path is String and path.get_extension() in MEDIA
+
+
+## Whether a scenario may name this sound. Looks only at the list, as `has_file` does.
+func has_sound(path) -> bool:
+	return is_sound(path) and files.has(path)
+
+
 ## Whether a scenario may name this file. Looks only at the text and the list made in open(), never at the disk.
 func has_file(path, ending: String) -> bool:
 	return path is String and path.get_extension() == ending and files.has(path)
@@ -170,12 +185,15 @@ func bytes(path: String) -> PackedByteArray:
 	return FileAccess.get_file_as_bytes(folder.path_join(path)) if files.has(path) else PackedByteArray()
 
 
-## Seconds of an .ogg sound, read from its own headers. 0 if it can't be told. Many lines may name one file, so it is looked at once.
-func ogg_seconds(path: String) -> float:
-	if not has_file(path, "ogg"):
+## Seconds of a sound, read from its own headers. 0 if it can't be told. Many lines may name one file, so it is looked at once.
+func sound_seconds(path) -> float:
+	if not has_sound(path):
 		return 0.0
 	if not _seconds.has(path):
-		_seconds[path] = _length_of(FileAccess.open(folder.path_join(path), FileAccess.READ))
+		var f := FileAccess.open(folder.path_join(path), FileAccess.READ)
+		match path.get_extension():
+			"ogg": _seconds[path] = _length_of(f)
+			_: _seconds[path] = 0.0
 	return _seconds[path]
 
 
@@ -346,7 +364,7 @@ func difficulty_value() -> Dictionary:
 
 ## How long a line stays: its voice, or the longest of its texts, so that nobody's language is cut short.
 func line_seconds(line: Dictionary) -> float:
-	var voice := ogg_seconds(line["voice"]) if line.has("voice") else 0.0
+	var voice := sound_seconds(line["voice"]) if line.has("voice") else 0.0
 	if voice > 0.0:
 		return voice + 0.3
 	var say_ = line.get("say", "")
@@ -470,13 +488,13 @@ func _list(inside: String, deep: int) -> void:
 		elif kind in PLAIN or n == "LICENSE" or n.to_lower() in LEFTOVERS or n.begins_with("._"):
 			continue
 		elif not kind in DATA:
-			say("error", path, "", "A scenario pack holds only data: .json, .ogg and .png. This kind of file isn't allowed.")
+			say("error", path, "", "A scenario pack holds only data: .json, .ogg, .mp3, .wav and .png. This kind of file isn't allowed.")
 		elif _path.search(path) == null:
 			say("error", path, "", "File names here may only have letters, digits, _, - and spaces, and the ending in small letters.")
 		else:
 			var f := FileAccess.open(here + "/" + n, FileAccess.READ)
 			var size := f.get_length() if f != null else 0
-			var most: int = {"json": limit("file_kb", 2048) * 1024, "ogg": MOST_OGG, "png": MOST_PNG}[kind]
+			var most: int = {"json": limit("file_kb", 2048) * 1024, "png": MOST_PNG}.get(kind, MOST_SOUND)
 			if size > most:
 				say("error", path, "", "This file is too large: %d KB, at most %d." % [size / 1024, most / 1024])
 			else:

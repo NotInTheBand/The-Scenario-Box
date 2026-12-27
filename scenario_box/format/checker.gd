@@ -35,7 +35,7 @@ const SEND_DATA_FILES := 200
 const SEND_MEDIA_FILES := 300
 const SEND_DATA := 4 * 1024 * 1024
 const SEND_MEDIA := 32 * 1024 * 1024
-const SEND_EACH := {"json": 2 * 1024 * 1024, "ogg": 4 * 1024 * 1024, "png": 2 * 1024 * 1024}
+const SEND_EACH := {"json": 2 * 1024 * 1024, "ogg": 4 * 1024 * 1024, "mp3": 4 * 1024 * 1024, "wav": 4 * 1024 * 1024, "png": 2 * 1024 * 1024}
 const MOST_COMPARED := 200000
 const MOST_FILLED := 500000           # values looked up in texts
 const ONLY_PICKED := "The player picks the difficulty before the battle, and it can't change afterwards."
@@ -206,7 +206,7 @@ func _too_much(what: String, paths: Array, most_files: int, most: int) -> void:
 
 
 func _media_in(x, named: Dictionary) -> void:
-	if not r.files.keys().any(func(path: String) -> bool: return path.get_extension() in ["ogg", "png"]):
+	if not r.files.keys().any(func(path: String) -> bool: return r.is_media(path)):
 		return
 	_look_for_media(x, named)
 
@@ -218,7 +218,7 @@ func _look_for_media(x, named: Dictionary) -> void:
 	elif x is Array:
 		for v in x:
 			_look_for_media(v, named)
-	elif x is String and r.files.has(x) and x.get_extension() in ["ogg", "png"]:
+	elif x is String and r.files.has(x) and r.is_media(x):
 		named[x] = true
 
 
@@ -1207,20 +1207,20 @@ func _line(at: String, line) -> void:
 func _voice(at: String, file) -> void:
 	_sound(at, file)
 	var most: int = r.limit("voice_seconds", 180)
-	if file is String and r.ogg_seconds(file) > most:
-		_say("error", at, "This recording is %d seconds long, at most %d. Cut it into several lines." % [r.ogg_seconds(file), most])
+	if file is String and r.sound_seconds(file) > most:
+		_say("error", at, "This recording is %d seconds long, at most %d. Cut it into several lines." % [r.sound_seconds(file), most])
 
 
 func _sound(at: String, file) -> void:
 	if file in r.absent:
 		return
-	if not r.has_file(file, "ogg"):
+	if not r.has_sound(file):
 		_say("error", at, "There is no sound file %s in this pack." % JSON.stringify(file).left(80), _near(file, r.files.keys()) if file is String else "")
-	elif r.ogg_seconds(file) <= 0.0:
-		_say("error", at, "This isn't an Ogg Vorbis sound.")
+	elif r.sound_seconds(file) <= 0.0:
+		_say("error", at, "This isn't a sound that can be played. It needs to be .ogg (Ogg Vorbis), .mp3 or .wav.")
 	elif r.with_pieces:
 		# Reads the whole file, so only for the maker. A player hears nothing of a file that isn't fit, and the text is there.
-		var why: String = _media.why_no_sound(r.bytes(file))
+		var why: String = _media.why_no_sound(r.bytes(file), file.get_extension())
 		if why != "":
 			_say("error", at, why)
 

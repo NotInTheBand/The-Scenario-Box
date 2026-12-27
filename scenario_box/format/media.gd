@@ -32,7 +32,7 @@ func forget() -> void:
 
 ## A sound of the open pack, or null if there is none or it isn't fit to be played. `reader` is a reader.gd with the pack open.
 func sound(reader: RefCounted, file: Variant) -> AudioStream:
-	if reader == null or not reader.has_file(file, "ogg"):
+	if reader == null or not reader.has_sound(file):
 		return null
 	var key := [reader.folder, file]
 	if not _sounds.has(key):

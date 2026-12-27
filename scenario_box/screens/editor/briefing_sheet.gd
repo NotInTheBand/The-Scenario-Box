@@ -35,7 +35,9 @@ func _ready() -> void:
 
 
 func tools() -> Array:
-	return []
+	var see: Button = parts.button(say("briefing.see"), Callable(), "eye", say("briefing.see_tip"))
+	see.pressed.connect(func() -> void: sheet.window.seen_by_players.open(see.get_global_rect()))
+	return [see]
 
 
 func left() -> void:
@@ -117,7 +119,9 @@ func _line(all: Array, i: int, e: Dictionary, number: int) -> void:
 	who.custom_minimum_size.x = 150 if _all.custom_minimum_size.x > 420.0 else 110
 	who.fit_to_longest_item = false        # the room belongs to what they say
 	row.add_child(who)
-	var text: TextEdit = parts.speech(mission.read(e.get("say", "")), func(now: String) -> void: _change(i, "say", now), _new_line.bind(i + 1), say("talk.says"), 600)
+	var text: TextEdit = parts.speech(mission.read(e.get("say", "")), func(now: String) -> void: _change(i, "say", now), _new_line.bind(i + 1), say("talk.says"), 600, func() -> void:
+		if not e.has("voice"):
+			_put_at(i, null))
 	_keep_no_empty(text, i)
 	row.add_child(text)
 	row.add_child(place_chip(sheet, e.get("look"), say("briefing.look"), func(now: Variant) -> void: _change(i, "look", now)))

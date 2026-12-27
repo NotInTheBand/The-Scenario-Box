@@ -4,7 +4,7 @@ The Scenario Box calls parts of Defilade that weren't made for mods. An update c
 
 ## What players see
 
-- The mod looks up every name it needs, the first time the Scenarios page opens. A part that lacks something is off, and the page says which, in words: "own unit types", "playing together". Scenarios that don't need it can still be played, and one that does says why it doesn't start.
+- The mod looks up every name it needs, the first time the Scenarios page opens. A part that lacks something is off, and the page says which, in words: "own unit types", "playing together". Scenarios that don't need it can still be played, and one that does says why it doesn't start. Two things are only left out, with a word at the start of the battle: mines that are laid during it, and what easy and hard change.
 - If battles can't be started at all, the page says that and nothing starts. Building and checking in the editor still work.
 - The released game leaves out a call that no longer fits, without a word. So the mod also works out a **mark**: a few letters that change when a function we use takes something else than before. If a mark isn't in `TRIED` in `care/health.gd`, the page says that Defilade has changed and most things should work. It never keeps anybody from playing.
 - If loading makes no step for five minutes, it is given up, with a way back to the menu.

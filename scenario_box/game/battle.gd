@@ -64,6 +64,7 @@ var hand                         # hand_of_host.gd: sets a group down somewhere 
 var noticing                      # watch.gd: who noticed whom
 var people                       # people.gd: those with a name
 var _level := {}                 # what the difficulty changes: {"ours": {field: percent}, "theirs": {...}}
+var _mines_lost := false         # it lays mines, but this version of the game doesn't allow it. The rest is played
 var _level_lost := false         # it should, but this version of the game doesn't allow it
 var speak: Callable              # lets a reader speak the player's language
 var reins                        # reins.gd: whether a player gave an order, and who may
@@ -342,7 +343,7 @@ func _check(from_menu := true) -> bool:
 			return false
 	for part in [[noticing, WATCH_WORDS, "notices what soldiers see"], [people, PEOPLE_WORDS, "has people with a name and a skill of their own"],
 			[supplies, SUPPLY_WORDS, "asks about ammunition or helps up the wounded"], [buildings, BUILDING_WORDS, "brings buildings down or asks about them"],
-			[mines, MINE_WORDS, "lays mines during the battle"], [hand, PUT_WORDS, "sets groups down somewhere else"]]:
+			[hand, PUT_WORDS, "sets groups down somewhere else"]]:
 		lost = part[0].missing()
 		part[0].works = lost.is_empty()
 		if not lost.is_empty():
@@ -351,6 +352,11 @@ func _check(from_menu := true) -> bool:
 			if ["people", "places", "groups", "events", "own_steps"].any(func(x): return _has_word(_s.get(x, {}), part[1])):
 				_problem("This scenario %s, and this version of Defilade has changed, so The Scenario Box can't do that. An update of the mod is needed." % part[2])
 				return false
+	lost = mines.missing()
+	mines.works = lost.is_empty()
+	_mines_lost = not mines.works and _has_word([_s.get("events", {}), _s.get("own_steps", {})], MINE_WORDS)
+	if not mines.works:
+		log_line.emit("Missing in this version of the game: " + ", ".join(lost))
 	lost = reins.missing()
 	reins.works = lost.is_empty()
 	if not lost.is_empty():
@@ -613,6 +619,8 @@ func _begin() -> void:
 	is_ = Is.RUNNING
 	if _level_lost:
 		told.emit({"m": "card", "text": "This battle is as on Normal", "sub": "Defilade has changed, and the Box can't make men stronger or weaker in it yet.", "seconds": 8.0})
+	if _mines_lost:
+		told.emit({"m": "card", "text": "No mines in this battle", "sub": "Defilade has changed, and the Box can't lay mines in it yet. Everything else goes on.", "seconds": 8.0})
 
 
 # --- Groups ------------------------------------------------------------------------------------
@@ -1719,7 +1727,7 @@ func _carry_out(message: Dictionary) -> void:
 			var wanted := int(message.get("count", 1))
 			var laid: int = mines.lay(spot[0], spot[1], int(_teams.get(message.get("side"), 0)), wanted) if mines.works else 0
 			if laid == 0:
-				return _failed(id, "no_room", "There is no room for mines at \"%s\"." % message.get("place", "that point"))
+				return _failed(id, "no_room", "This version of Defilade has changed, so no mines were laid." if not mines.works else "There is no room for mines at \"%s\"." % message.get("place", "that point"))
 			if laid < wanted:
 				log_line.emit("Only %d of %d mines found room at \"%s\"." % [laid, wanted, message.get("place", "that point")])
 			_done(id)

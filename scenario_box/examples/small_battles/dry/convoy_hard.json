@@ -3,12 +3,12 @@
   "seed": 1,
   "minutes": 16,
   "travel": "0:40",
-  "note": "On hard there is a second machine gun in the village",
+  "note": "On hard somebody lies beside the road behind the village",
   "chosen": { "difficulty": "hard" },
-  "then": [
-    { "at": "2:00", "kill": "village_guard" },
-    { "at": "2:30", "kill": "second_gun" },
-    { "at": "3:30", "kill": "raiders" }
-  ],
-  "expect": { "ending": "every_loaf" }
+  "then": [{ "at": "2:00", "kill": "village_guard" }, { "at": "3:30", "kill": "roadside" }, { "at": "4:30", "kill": "raiders" }],
+  "expect": {
+    "ending": "every_loaf",
+    "ran": ["drive_on", "road_clear"],
+    "done": ["clear_road"]
+  }
 }

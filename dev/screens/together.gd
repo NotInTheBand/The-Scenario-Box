@@ -114,11 +114,11 @@ func _list() -> void:
 	_press_on("together.kind.")
 	await _wait(0.1)
 	var order := _all("Button").map(func(b): return b.get_meta("id", "")).filter(func(n): return n.begins_with("row"))
-	_check("most players first, and what can't be joined last: %s" % [order], order == ["row3", "row1", "row2", "row4"])
+	_check("those that wait first, most players before others, and what can't be joined last: %s" % [order], order == ["row1", "row2", "row3", "row4"])
 	_press_on("together.sort.")
 	await _wait(0.1)
 	order = _all("Button").map(func(b): return b.get_meta("id", "")).filter(func(n): return n.begins_with("row"))
-	_check("A to Z: %s" % [order], order == ["row3", "row2", "row1", "row4"])
+	_check("A to Z: %s" % [order], order == ["row2", "row1", "row3", "row4"])
 	find.grab_focus()
 	said.clear()
 	await _key(KEY_ESCAPE)
@@ -145,11 +145,12 @@ func _pick() -> void:
 	_press_on("together.open")
 	await _wait(0.2)
 	_check("only what can be played, and that there is more", _button("row1") != null and _button("row2") == null and _shows(words["together.cant_one"]))
+	_check("one for several is chosen, although the last one played was for one", not _shows(words["together.one_role"]) and _shows(words["together.for_several"]) and screens._together._picked == 0)
+	await _shot("4-pick")
+	await _key(KEY_DOWN)
 	_check("a scenario for one says so", _shows(words["together.one_role"]))
 	await _shot("4a-pick-for-one")
-	await _key(KEY_DOWN)
-	_check("and one for several doesn't", not _shows(words["together.one_role"]))
-	await _shot("4-pick")
+	await _key(KEY_UP)
 	# More packs are checked while this is open.
 	var more := _entries()
 	more.insert(0, {"pack": "c", "scenario": "", "title": "Thirty Years", "about": "", "group": "Thirty Years", "problems": ["not yet"], "checking": "now"})
@@ -160,7 +161,7 @@ func _pick() -> void:
 	more[0] = {"pack": "c", "scenario": "one", "title": "The First Winter", "about": "", "group": "Thirty Years", "seats": 2, "problems": []}
 	screens.renew_together(more.duplicate())
 	await _wait(0.1)
-	_check("then it is there, and what was picked stays picked", _button("row2") != null and not _shows(words["together.still_one"]) and _shows("The First Winter") and screens._together._picked == 2)
+	_check("then it is there, and what was picked stays picked", _button("row2") != null and not _shows(words["together.still_one"]) and _shows("The First Winter") and screens._together._picked == 1)
 	said.clear()
 	_press_on("together.open_now")
 	_check("opening, with what was chosen", said == [{"m": "open", "pack": "b", "scenario": "truck", "kind": "everyone", "eye": false}])
@@ -396,9 +397,11 @@ func _eye() -> void:
 	await _wait(0.1)
 	_button("together.eye.open_with").button_pressed = true
 	await _shot("21-eye-open")
+	_press_on("row1")
+	await _wait(0.1)
 	_check("one role is enough then", _shows(words["together.one_role_above"]) and not _shows(words["together.one_role"]))
 	screens._together.entries[1]["no_eye"] = true
-	_press_on("row1")
+	_press_on("row0")
 	await _wait(0.1)
 	_check("a scenario whose maker doesn't want it says so here", _shows(words["together.eye.not_with_this"]))
 	_press_on("row0")
@@ -712,7 +715,7 @@ func _view(role: String) -> Dictionary:
 		return p
 	return {"role": role, "title": "The last truck", "about": "One truck is still out there, and it carries what everybody waits for. Bring it home before dawn.", "invited": false,
 		"people": [person.call(0, "Mira", "host", "escort"), person.call(1, "Oskar", "getting" if role == "host" else "ready", "truck", {"share": 0.42}), person.call(2, "Tariq", "ready", "hunters", {"ready": true}), person.call(3, "Ines", "no_box", "")],
-		"seats": _roles(role), "levels": ["easy", "normal", "hard"], "level": "hard", "eye": {"on": [], "may": ["units", "control", "triggers", "effects", "messages"] if role == "host" else [], "mine": "", "in_match": "", "holds": false, "missing": [], "plays": {"how": "against", "side": "west", "side_name": "West"}}, "by_host": false, "may_pick": true, "given": [], "print": "0123456789abcdef",
+		"seats": _roles(role), "levels": ["easy", "normal", "hard"], "level": "hard", "levels_say": {"hard": "Twelve seconds to stop whoever has seen you, and more men sleep in the barracks by the road"}, "eye": {"on": [], "may": ["units", "control", "triggers", "effects", "messages"] if role == "host" else [], "mine": "", "in_match": "", "holds": false, "missing": [], "plays": {"how": "against", "side": "west", "side_name": "West"}}, "by_host": false, "may_pick": true, "given": [], "print": "0123456789abcdef",
 		"lines": [["Mira", "This is a Scenario Box game. You need the free mod The Scenario Box to play it."], ["Tariq", "hi"], ["Ines", "one moment, I'm getting it"]],
 		"advice": [["together.advice.waiting_one", {"count": 1}], ["together.advice.no_box", {"names": "Ines"}], ["together.advice.empty_ai", {"roles": "Tank platoon"}], ["together.advice.empty_leave_out", {"roles": "Hill clans"}]] if role == "host" else [], "question": {}, "door": false, "running": false, "can_go_in": false, "state": "open",
 		"ready": false, "can_media": false, "can_remove": role == "host", "mods": {"done": true, "shared": false, "wants": ["Oskar"], "differs": ["Oskar"], "with": []}}

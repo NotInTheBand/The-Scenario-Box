@@ -21,6 +21,10 @@
       "shed": { "kind": "barn", "at": [-30, 22], "size": [11, 7], "facing": 0 }
     },
     "country": {
+      "fields": {
+        "grass": { "kind": "green", "outline": [[-112, -232], [38, -238], [52, -100], [-96, -94]] },
+        "stubble": { "kind": "stubble", "outline": [[112, -66], [318, -74], [322, 104], [118, 96]] }
+      },
       "towns": { "hamlet": { "kind": "town", "at": [-310, -270], "radius": 50, "name": "Upper Karrow", "seed": 9 } },
       "roads": {
         "west_road": { "points": [[-620, 14], [-400, 20], [-310, 14], [-150, 6], [0, 2]] },
@@ -29,12 +33,69 @@
       },
       "rivers": {},
       "woods": {
-        "north_wood": { "outline": [[-130, -390], [50, -395], [60, -275], [-120, -265]], "density": 70 },
-        "east_wood": { "outline": [[345, -70], [440, -80], [450, 120], [350, 110]], "density": 70 },
-        "south_west_wood": { "outline": [[-250, 150], [-130, 140], [-120, 260], [-240, 270]], "density": 65 }
+        "north_wood": {
+          "outline": [
+            [-111, -378],
+            [-82, -387],
+            [-40, -397],
+            [3, -391],
+            [29, -379],
+            [55, -356],
+            [54, -316],
+            [40, -287],
+            [15, -273],
+            [-30, -265],
+            [-77, -264],
+            [-109, -273],
+            [-126, -306],
+            [-125, -348]
+          ],
+          "density": 70
+        },
+        "east_wood": {
+          "outline": [
+            [358, -47],
+            [392, -79],
+            [429, -55],
+            [446, -34],
+            [442, 20],
+            [445, 68],
+            [440, 102],
+            [400, 115],
+            [358, 94],
+            [346, 68],
+            [345, 20],
+            [342, -29]
+          ],
+          "density": 70
+        },
+        "south_west_wood": {
+          "outline": [
+            [-240, 158],
+            [-208, 151],
+            [-169, 140],
+            [-141, 153],
+            [-123, 179],
+            [-127, 219],
+            [-128, 253],
+            [-161, 262],
+            [-201, 272],
+            [-228, 255],
+            [-239, 228],
+            [-243, 191]
+          ],
+          "density": 65
+        }
       },
       "plateaus": {},
       "starts": { "west_start": { "at": [-430, 19], "side": "west" }, "east_start": { "at": [124, 440], "side": "east" } }
+    },
+    "props": {
+      "wall_north": { "kind": "stone_wall", "points": [[-22, -37], [24, -37]], "tall": 1.1 },
+      "wall_east": { "kind": "stone_wall", "points": [[31, -32], [33, -6]], "tall": 1.1 },
+      "wall_south": { "kind": "stone_wall", "points": [[-22, 34], [-8, 36]], "tall": 1.1 },
+      "tree_1": { "kind": "tree", "at": [24, -26], "tall": 10, "seed": 4 },
+      "tree_2": { "kind": "tree", "at": [-20, -24], "tall": 8, "seed": 7 }
     }
   },
   "sides": {
@@ -60,7 +121,8 @@
     "shells": { "type": "number", "start": 2, "least": 0, "most": 2 },
     "mines_south": { "type": "switch", "start": false },
     "mines_north": { "type": "switch", "start": false },
-    "mines_east": { "type": "switch", "start": false }
+    "mines_east": { "type": "switch", "start": false },
+    "rung": { "type": "switch", "start": false, "note": "The bell" }
   },
   "groups": {
     "riflemen": { "side": "west", "units": ["rifles", "rifles"], "at": "chapel", "people": ["okoro"], "seat": "leader" },
@@ -95,23 +157,25 @@
       "owner": "ai",
       "order": { "do": "attack", "place": "chapel" }
     },
-    "flank": {
+    "wood_men": {
       "side": "east",
-      "units": ["rifles:6"],
+      "units": ["rifles:5", "at"],
       "at": "west_wood",
-      "waits": true,
       "with": { "difficulty": "hard" },
-      "order": { "do": "attack", "place": "chapel" }
+      "order": { "do": "hold", "place": "west_wood", "quiet": true },
+      "note": "They wait for the relief, not for the chapel"
     }
   },
   "goals": {
     "hold_chapel": { "do": "story", "text": "@stand.goal", "place": "chapel" },
-    "keep_riflemen": { "do": "story", "optional": true, "unless_failed": true, "text": "@stand.goal.squad" }
+    "keep_riflemen": { "do": "story", "optional": true, "unless_failed": true, "text": "@stand.goal.squad" },
+    "clear_wood": { "do": "story", "waits": true, "text": "@stand.goal.wood", "place": "west_wood" }
   },
   "ends_by": "events",
   "endings": {
     "all_here": { "result": "won", "title": "@stand.all_here.title", "text": "@stand.all_here" },
-    "at_a_price": { "result": "won", "title": "@stand.at_a_price.title", "text": "@stand.at_a_price" }
+    "at_a_price": { "result": "won", "title": "@stand.at_a_price.title", "text": "@stand.at_a_price" },
+    "long_way": { "result": "won", "title": "@stand.long_way.title", "text": "@stand.long_way" }
   },
   "briefing": [
     { "say": "@stand.brief.1", "who": "haven", "look": "chapel" },
@@ -122,7 +186,8 @@
     { "draw": "circle", "at": "east_field", "ink": "red", "text": "@stand.brief.men" },
     { "draw": "circle", "at": "north_wood", "ink": "red", "text": "@stand.brief.men" },
     { "draw": "arrow", "from": "south_track", "to": "chapel", "ink": "red", "text": "@stand.brief.armour" },
-    { "draw": "arrow", "from": "west_road", "to": "chapel", "ink": "blue", "text": "@stand.brief.relief" }
+    { "draw": "arrow", "from": "west_road", "to": "chapel", "ink": "blue", "text": "@stand.brief.relief" },
+    { "draw": "circle", "at": "west_wood", "ink": "red", "text": "@stand.brief.wood", "if": { "value": "difficulty", "equals": "hard" } }
   ],
   "talks": {
     "opening": {
@@ -160,7 +225,8 @@
       "kind": "chatter",
       "lines": [
         { "who": "lenz", "say": "@stand.second_beaten.1", "by": "near" },
-        { "who": "okoro", "say": "@stand.second_beaten.2", "by": "near" }
+        { "who": "okoro", "say": "@stand.second_beaten.2", "by": "near" },
+        { "who": "okoro", "say": "@stand.second_beaten.3", "by": "near" }
       ]
     },
     "third": {
@@ -171,7 +237,6 @@
       "kind": "chatter",
       "lines": [{ "who": "lenz", "say": "@stand.nearly.1", "by": "near" }, { "who": "okoro", "say": "@stand.nearly.2", "by": "near" }]
     },
-    "flank": { "kind": "battle", "lines": [{ "who": "lenz", "say": "@stand.flank.1", "by": "shout" }] },
     "shells_on_the_way": { "kind": "battle", "lines": [{ "who": "haven", "say": "@stand.shells.1", "by": "radio" }] },
     "shells_gone": { "kind": "battle", "lines": [{ "who": "haven", "say": "@stand.shells.2", "by": "radio" }] },
     "relief": {
@@ -181,7 +246,30 @@
         { "who": "okoro", "say": "@stand.relief.2", "by": "radio" },
         { "who": "haven", "say": "@stand.relief.3", "by": "radio" }
       ]
-    }
+    },
+    "wood": {
+      "kind": "battle",
+      "lines": [{ "who": "haven", "say": "@stand.wood.1", "by": "radio" }, { "who": "okoro", "say": "@stand.wood.2", "by": "radio" }]
+    },
+    "wood_waits": { "kind": "battle", "lines": [{ "who": "haven", "say": "@stand.wood_waits.1", "by": "radio" }] },
+    "wood_clear": { "kind": "battle", "lines": [{ "who": "lenz", "say": "@stand.wood_clear.1", "by": "near" }] },
+    "wood_around": { "kind": "battle", "lines": [{ "who": "haven", "say": "@stand.wood_around.1", "by": "radio" }] },
+    "bell": {
+      "kind": "battle",
+      "lines": [{ "who": "okoro", "say": "@stand.bell.1", "by": "near" }, { "who": "haven", "say": "@stand.bell.2", "by": "radio" }]
+    },
+    "ring_now": {
+      "kind": "story",
+      "lines": [{ "who": "lenz", "say": "@stand.ring_now.1", "by": "near" }, { "who": "okoro", "say": "@stand.ring_now.2", "by": "near" }]
+    },
+    "rung_already": {
+      "kind": "story",
+      "lines": [
+        { "who": "haven", "say": "@stand.rung_already.1", "by": "radio" },
+        { "who": "lenz", "say": "@stand.rung_already.2", "by": "near" }
+      ]
+    },
+    "wood_still": { "kind": "battle", "lines": [{ "who": "haven", "say": "@stand.wood_still.1", "by": "radio" }] }
   },
   "events": {
     "opening": {
@@ -264,12 +352,32 @@
         { "talk": "nearly" }
       ]
     },
-    "flank": {
-      "note": "Only on hard",
-      "when": { "after": "0:50", "since": "third" },
+    "wood": {
+      "note": "Only on hard: somebody has to leave the chapel and open the road",
+      "when": { "all": [{ "value": "difficulty", "equals": "hard" }, { "after": "0:35", "since": "third" }, { "alive": "wood_men" }] },
       "do": [
-        { "if": { "value": "difficulty", "equals": "hard" }, "then": [{ "send": "flank" }, { "look": "west_wood" }, { "talk": "flank" }] }
+        { "start": "clear_wood" },
+        { "look": "west_wood" },
+        { "mark": "@stand.mark.wood", "place": "west_wood", "ink": "red" },
+        { "talk": "wood" }
       ]
+    },
+    "wood_clear": {
+      "when": { "all": [{ "value": "difficulty", "equals": "hard" }, { "gone": "wood_men" }] },
+      "do": [{ "if": { "started": "clear_wood" }, "then": [{ "finish": "clear_wood" }] }, { "talk": "wood_clear" }]
+    },
+    "wood_waits": {
+      "when": { "all": [{ "value": "difficulty", "equals": "hard" }, { "ran_out": "to_relief" }, { "alive": "wood_men" }] },
+      "do": [{ "hide": "to_relief" }, { "talk": "wood_waits" }]
+    },
+    "wood_still": {
+      "when": { "all": [{ "value": "difficulty", "equals": "hard" }, { "after": "1:00", "since": "wood_waits" }, { "alive": "wood_men" }] },
+      "do": [{ "talk": "wood_still" }]
+    },
+    "wood_around": {
+      "note": "The relief finds another way in the end, but it costs time",
+      "when": { "all": [{ "value": "difficulty", "equals": "hard" }, { "after": "2:00", "since": "wood_waits" }, { "alive": "wood_men" }] },
+      "do": [{ "fail": "clear_wood" }, { "talk": "wood_around" }]
     },
     "shells_north": {
       "when": { "all": [{ "called": "@stand.call.north" }, { "value": "shells", "at_least": 1 }] },
@@ -314,27 +422,61 @@
       ]
     },
     "no_more_shells": { "when": { "value": "shells", "equals": 0 }, "stays_true": "0:20", "do": [{ "hide": "shells" }] },
+    "bell": {
+      "note": "The relief hurries, but the enemy's mortar hears the bell, too",
+      "when": { "all": [{ "called": "@stand.call.bell" }, { "value": "to_relief", "at_least": 60 }] },
+      "do": [
+        { "set": "rung", "to": true },
+        { "add": "to_relief", "by": -45 },
+        { "talk": "bell", "meanwhile": true },
+        { "wait": "0:12" },
+        { "fire": "chapel", "size": "small", "for": "0:10" }
+      ]
+    },
     "relief_comes": {
-      "when": { "ran_out": "to_relief" },
+      "when": {
+        "all": [
+          { "ran_out": "to_relief" },
+          { "any": [{ "not": { "value": "difficulty", "equals": "hard" } }, { "gone": "wood_men" }, { "failed": "clear_wood" }] }
+        ]
+      },
       "do": [{ "hide": "to_relief" }, { "send": "relief" }, { "look": "west_road" }, { "talk": "relief" }]
     },
     "relieved": {
       "when": { "any": [{ "enters": "chapel", "who": "relief" }, { "after": "2:30", "since": "relief_comes" }] },
       "do": [
         { "finish": "hold_chapel" },
-        { "wait": "0:03" },
-        { "if": { "failed": "keep_riflemen" }, "then": [{ "end": "at_a_price" }], "else": [{ "end": "all_here" }] }
+        { "if": { "value": "rung" }, "then": [{ "talk": "rung_already" }], "else": [{ "talk": "ring_now" }] },
+        {
+          "if": { "failed": "clear_wood" },
+          "then": [{ "end": "long_way" }],
+          "else": [{ "if": { "failed": "keep_riflemen" }, "then": [{ "end": "at_a_price" }], "else": [{ "end": "all_here" }] }]
+        }
       ]
     },
     "half_the_riflemen": { "when": { "half": "riflemen" }, "do": [{ "fail": "keep_riflemen" }] },
     "chapel_lost": {
       "when": { "all": [{ "holds": "chapel", "side": "east" }, { "not": { "done": "hold_chapel" } }] },
       "stays_true": "0:30",
-      "do": [{ "fail": "hold_chapel" }, { "end": "lost", "why": "@stand.lost_chapel" }]
+      "do": [
+        { "fail": "hold_chapel" },
+        {
+          "if": { "all": [{ "started": "clear_wood" }, { "not": { "done": "clear_wood" } }, { "not": { "failed": "clear_wood" } }] },
+          "then": [{ "fail": "clear_wood" }]
+        },
+        { "end": "lost", "why": "@stand.lost_chapel" }
+      ]
     },
     "men_lost": {
       "when": { "all": [{ "gone": "riflemen" }, { "gone": "gunners" }, { "not": { "done": "hold_chapel" } }] },
-      "do": [{ "fail": "hold_chapel" }, { "end": "lost", "why": "@stand.lost_men" }]
+      "do": [
+        { "fail": "hold_chapel" },
+        {
+          "if": { "all": [{ "started": "clear_wood" }, { "not": { "done": "clear_wood" } }, { "not": { "failed": "clear_wood" } }] },
+          "then": [{ "fail": "clear_wood" }]
+        },
+        { "end": "lost", "why": "@stand.lost_men" }
+      ]
     }
   }
 }

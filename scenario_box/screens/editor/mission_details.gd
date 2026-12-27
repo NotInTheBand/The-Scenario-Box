@@ -151,11 +151,11 @@ func _tall(text: String, what: Control) -> void:
 
 
 ## A blank on the right: it opens the same list as in a sentence.
-func _blank(text: String, kind: String, value: Variant, done: Callable, can_go := true, usual := "", more := []) -> Button:
-	var bit := {"spot": "", "field": "", "kind": kind, "value": value}
+func _blank(text: String, kind: String, value: Variant, done: Callable, can_go := true, usual := "", more := [], field := "") -> Button:
+	var bit := {"spot": "", "field": field, "kind": kind, "value": value}
 	if usual != "":
 		bit["usual"] = usual
-	var made: Button = blank.chip(bit, func(chip: Button) -> void: blank.ask(chip.get_global_rect(), kind, value, done, can_go, more), 14)
+	var made: Button = blank.chip(bit, func(chip: Button) -> void: blank.ask(chip.get_global_rect(), kind, value, done, can_go, more, field), 14)
 	made.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	made.clip_text = true
 	made.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -282,7 +282,9 @@ func _settings_in_words(s: Dictionary) -> String:
 	for n in sides.keys().slice(0, 4):
 		var led: String = str(sides[n].get("led_by", "")) if sides[n] is Dictionary else ""
 		if led in ["players", "ai", "story"]:
-			out.append("%s: %s." % [mission.title("sides." + str(n)), say("mission.led." + led)])
+			var roles: int = mission.ids("seats").filter(func(id: String) -> bool: return mission.side_of(id) == str(n)).size()
+			var who: String = say("mission.led.several", {"count": mini(roles, 3)}) if led == "players" and roles > 1 else say("mission.led." + led)
+			out.append("%s: %s." % [mission.title("sides." + str(n)), who])
 	return " ".join(out)
 
 
@@ -1131,14 +1133,16 @@ func _field(key: String, kind: String, value: Variant, can_go: bool, done: Calla
 	var text: String = blank.field_name(key)
 	var usual: Variant = known.get("usual", {}).get(key) if known.get("usual") is Dictionary else null
 	if kind == "yes_no" and not value is String:
-		_yes_no(text, mission._yes(value), func(on: bool) -> void: done.call(true if on else (null if can_go else false)), "on" if key == "on" else "yes", "off" if key == "on" else "no")
+		var by_itself: bool = usual is bool and usual                  # what it is when nothing is said
+		var may_be_left: bool = can_go and not key in known.get("one_of", [])
+		_yes_no(text, mission._yes(value) if value != null else by_itself, func(on: bool) -> void: done.call(null if on == by_itself and may_be_left else on), "on" if key == "on" else "yes", "off" if key == "on" else "no")
 		return
 	if kind.contains("|") and kind.split("|").size() <= 3:
 		var says: Variant = known.get("shown", {}).get(key) if known.get("shown") is Dictionary else null
 		var choices := Array(kind.split("|")).map(func(one: String) -> Array: return [one, mission.shown("", one) if not says is Dictionary or str(says.get(one, "")) == "" else str(says[one]).strip_edges()])
 		_tall(text, parts.choice(choices, value if value != null else usual, func(now: String) -> void: done.call(null if can_go and parts.same(now, usual) else now)))
 		return
-	_blank(text, kind, value, done, can_go, "" if not can_go else (tell.value_text(kind, usual) if usual != null else say("blank.left_out")), window.blanks_for(kind, key, known))
+	_blank(text, kind, value, done, can_go, "" if not can_go else (tell.value_text(kind, usual) if usual != null else say("blank.left_out")), window.blanks_for(kind, key, known), key)
 
 
 # --- People, goals, values, talks ----------------------------------------------------------------

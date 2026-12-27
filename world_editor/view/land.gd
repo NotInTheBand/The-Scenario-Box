@@ -369,6 +369,7 @@ func show_people() -> void:
 	var s := Shapes.new()
 	s.ground = ground_at
 	var names := 0
+	var written := PackedVector2Array()
 	for thing in things.call():
 		var entry := _tidy(thing[2])
 		var line: PackedVector2Array = map_data.points_of(thing[1], entry)
@@ -389,11 +390,16 @@ func show_people() -> void:
 			s.band(ring, 0.6, 0.4, Color("e0b85a"))
 		if names < MOST_NAMES:
 			names += 1
-			_name(str(name_of.call(thing[0])), at, 5.0 if thing[1] == "groups" else 2.5)
+			# Who stands in the middle of an area has their name in the same spot. Then they go below each other.
+			var above := 0
+			for other in written:
+				above += 1 if other.distance_to(at) < 25.0 else 0
+			written.append(at)
+			_name(str(name_of.call(thing[0])), at, 5.0, above)
 	_people.add_child(s.instance())
 
 
-func _name(text: String, at: Vector2, up: float) -> void:
+func _name(text: String, at: Vector2, up: float, lines_down := 0) -> void:
 	var made := Label3D.new()
 	made.text = text.left(40)
 	made.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -401,6 +407,7 @@ func _name(text: String, at: Vector2, up: float) -> void:
 	made.pixel_size = 0.0011
 	made.font_size = 20
 	made.outline_size = 7
+	made.offset.y = -24.0 * lines_down
 	made.no_depth_test = true
 	made.position = Vector3(at.x, ground_at(at) + up, at.y)
 	_names.add_child(made)

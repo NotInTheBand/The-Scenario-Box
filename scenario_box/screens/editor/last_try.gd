@@ -29,6 +29,7 @@ var _goals := {}                   # name of a goal -> its state at the end
 var _because := {}                 # name of a goal that failed, or "" for the whole battle -> [why, what a click leads to]
 var _fell := {}                    # name of a group of the players -> [men left, men at the start]
 var _lost := false
+var _won := false
 var _hidden := false
 
 
@@ -40,6 +41,7 @@ func forget() -> void:
 	_because = {}
 	_fell = {}
 	_lost = false
+	_won = false
 	_minutes = 0
 	_hidden = false
 	_log = []
@@ -56,6 +58,7 @@ func take(log: Array, text: String, how := {}) -> void:
 	_minutes = ceili(how.get("seconds", 0.0) / 60.0) if how.get("won", false) else 0
 	_fell = how.get("fell", {}).duplicate(true)
 	_lost = how.get("ended", false) and not how.get("won", false)
+	_won = how.get("ended", false) and how.get("won", false)
 	_find_reasons(log, how.get("there", {}))
 	# What went as it should says nothing here. What the engine has to say about it is a whole sentence.
 	_log = log.filter(func(one: Variant) -> bool: return one is Dictionary and not one.get("did", false) and (one.has("run") or one.step == "goal" or str(one.text).ends_with(".") or str(one.text).contains(" couldn't do this")))
@@ -152,7 +155,30 @@ func of(id: String) -> String:
 
 
 func never_ran(id: String) -> bool:
-	return is_there() and mission.part_of(id) == "events" and not _runs.has(mission.name_of(id))
+	return is_there() and mission.part_of(id) == "events" and not _runs.has(mission.name_of(id)) and not _is_for_defeat(mission.name_of(id))
+
+
+## Whoever lost or left hasn't seen the rest, so there it is nothing to worry about that something didn't run.
+func was_won() -> bool:
+	return _won
+
+
+## Those that never ran and may be meant to run, by name.
+func silent() -> Array:
+	return _silent.filter(func(n: Variant) -> bool: return mission.entry("events." + str(n)) != null and not _is_for_defeat(str(n)))
+
+
+# After a victory nobody misses a trigger that only says how it is lost.
+func _is_for_defeat(name: String) -> bool:
+	var e: Variant = mission.entry("events." + name)
+	if not _won or not e is Dictionary or not e.get("do") is Array or e.do.is_empty():
+		return false
+	var fails := func(step: Variant) -> bool: return step is Dictionary and (step.has("fail") or mission.same_text(step.get("end"), "lost") or step.get("end") is String and mission.same_text(_table(mission.entry("endings." + step.end)).get("result"), "lost"))
+	return e.do.any(fails) and e.do.all(func(step: Variant) -> bool: return fails.call(step) or step is Dictionary and (step.has("talk") or step.has("say") or step.has("wait")))
+
+
+static func _table(value: Variant) -> Dictionary:
+	return value if value is Dictionary else {}
 
 
 ## From the first to the last: {"t", "id", "text", "bad"}. `id` leads to something of the mission, or is "".
@@ -230,18 +256,18 @@ func fill(all: VBoxContainer) -> void:
 		all.add_child(look.label(say("couldnt"), 13, look.WARN))
 		for one in bad.slice(0, 2):
 			all.add_child(_link(one.text, one.id))
-	var silent: Array = _silent.filter(func(n: Variant) -> bool: return mission.entry("events." + str(n)) != null)
-	if not silent.is_empty():
-		# In a lost battle most of them belong to what would have come later. Why each one waited is said once it is chosen.
-		all.add_child(look.label(say("silent" if not _lost else "silent_lost"), 13, look.WARN if not _lost else look.FAINT))
-		for n in silent.slice(0, SILENT):
+	var never: Array = silent()
+	if not never.is_empty():
+		# In a battle that was lost or left most of them belong to what would have come later. Why each one waited is said once it is chosen.
+		all.add_child(look.label(say("silent" if _won else "silent_lost" if _lost else "silent_left"), 13, look.WARN if _won else look.FAINT))
+		for n in never.slice(0, SILENT):
 			all.add_child(_link(mission.title("events." + str(n)), "events." + str(n)))
 			if not _lost:
 				_reasons(all, str(n), 2)
-		if silent.size() > SILENT:
-			all.add_child(look.paragraph(say("more", {"count": silent.size() - SILENT}), 2, 13, look.FAINT))
+		if never.size() > SILENT:
+			all.add_child(look.paragraph(say("more", {"count": never.size() - SILENT}), 2, 13, look.FAINT))
 	elif bad.is_empty():
-		all.add_child(look.paragraph(say("all_fine"), 4, 13, look.SOFT))
+		all.add_child(look.paragraph(say("all_fine" if _silent.is_empty() else "all_fine_won"), 5, 13, look.SOFT))
 	if _minutes > 0 and not is_about_right(_minutes):
 		all.add_child(parts.button(say("minutes", {"minutes": _minutes}), take_minutes.bind(_minutes), "", say("minutes_tip", {"minutes": int(_said_minutes())})))
 	all.add_child(parts.button(say("open"), open, "", say("open_tip")))

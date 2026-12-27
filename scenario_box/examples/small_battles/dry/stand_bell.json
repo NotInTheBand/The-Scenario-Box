@@ -1,0 +1,17 @@
+{
+  "scenario": "last_stand",
+  "seed": 1,
+  "minutes": 16,
+  "travel": "0:40",
+  "note": "The bell makes the relief hurry",
+  "then": [
+    { "at": "2:10", "kill": "first_wave" },
+    { "at": "4:20", "kill": "second_wave" },
+    { "at": "5:20", "call": "bell" },
+    { "at": "6:30", "kill": "third_wave" }
+  ],
+  "expect": {
+    "ending": "all_here",
+    "ran": ["bell"]
+  }
+}

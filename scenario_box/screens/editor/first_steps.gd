@@ -99,6 +99,11 @@ func left() -> int:
 	return NEEDED.filter(func(step: String) -> bool: return not is_done(step)).size()
 
 
+## What is left before it can be played, in the words of the list.
+func missing() -> Array:
+	return NEEDED.filter(func(step: String) -> bool: return not is_done(step)).map(func(step: String) -> String: return window._say("next." + step))
+
+
 ## The check has found something, or nothing any more: the list says so at once.
 func follow() -> void:
 	if _shown != "" and is_wanted() and next() != _shown:

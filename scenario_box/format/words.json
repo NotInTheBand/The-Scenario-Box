@@ -788,6 +788,15 @@
       "under": "Goals",
       "menu": "Goal has failed"
     },
+    "drop": {
+      "takes": "goal",
+      "says": "Takes away a goal that no longer matters. It counts neither as done nor as failed, nor do goals that only wait for it. Does nothing if it is done or has failed already.",
+      "fields": {"drop": "The goal."},
+      "example": {"drop": "warn_hale"},
+      "sentence": "take the goal {drop} away",
+      "under": "Goals",
+      "menu": "Take a goal away"
+    },
     "countdown": {
       "takes": "value",
       "may": {"for": "time", "on": "yes_no"},
@@ -1585,6 +1594,7 @@
     "choices_in_role": 3,
     "answers_in_choice": 6,
     "text_letters": 600,
+    "level_letters": 90,
     "name_letters": 48,
     "groups": 200,
     "units_in_group": 40,
@@ -1664,10 +1674,11 @@
       "easy": { "ours": { "health": 130, "nerve": 130 }, "theirs": { "accuracy": 75, "reaction": 75 } },
       "hard": { "theirs": { "accuracy": 130, "reaction": 130, "nerve": 120 } }
     },
-    "example": { "easy": { "ours": { "health": 150 } }, "hard": { "theirs": { "accuracy": 140, "health": 120 } } },
+    "example": { "easy": { "ours": { "health": 150 } }, "hard": { "theirs": { "accuracy": 140, "health": 120 } }, "says": { "hard": "Their guns are better, and a second truck comes" } },
     "mistakes": [
       "A value of your own can't be called `difficulty`, and no step can change it.",
-      "`\"hard\": {}` changes nobody. That is right if only groups and events differ, with `\"with\": { \"difficulty\": \"hard\" }` and `{ \"value\": \"difficulty\", \"equals\": \"hard\" }`."
+      "`\"hard\": {}` changes nobody. That is right if only groups and events differ, with `\"with\": { \"difficulty\": \"hard\" }` and `{ \"value\": \"difficulty\", \"equals\": \"hard\" }`.",
+      "`says` tells the player who picks a level what is different there. It changes nothing by itself."
     ]
   },
   "unit_types": {

@@ -10,5 +10,10 @@
     { "at": "3:40", "kill": "raiders" },
     { "at": "3:50", "call": "go_on" }
   ],
-  "expect": { "ending": "every_loaf", "ran": ["wait_here", "go_on"], "never": ["waited_long", "truck_lost", "standing"] }
+  "expect": {
+    "ending": "every_loaf",
+    "ran": ["wait_here", "go_on"],
+    "never": ["waited_long", "truck_lost", "standing"]
+  },
+  "answers": { "clear": 2 }
 }

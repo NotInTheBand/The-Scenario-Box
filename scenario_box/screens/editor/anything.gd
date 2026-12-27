@@ -100,9 +100,14 @@ func _to_do() -> Array:
 				window._look_choice.select(i)
 				window._choose_look(to), say("any.also.look"))
 	add.call(say("top.play"), "F5", window.play_it, say("any.also.play"))
+	var roles: Array = window.mission.ids("seats")
+	if roles.size() > 1:
+		for id in roles.slice(0, 12):
+			add.call(say("any.play_as", {"who": window.mission.title(id)}), "", window.play_it.bind("normal", {}, window.mission.name_of(id)), say("any.also.play"))
 	add.call(say("top.dry"), "F6", window.dry_run, say("any.also.dry"))
 	add.call(say("top.walk") if window.mode == "map" else say("top.back"), "", window._walk_or_back, "3d")
 	add.call(say("top.save"), "Ctrl+S", window.save)
+	add.call(say("briefing.see"), "", func() -> void: window.seen_by_players.open(Rect2(window._root.size * 0.5, Vector2.ZERO)), say("layer.briefing"))
 	add.call(say("share.open"), "", window.share_it, say("any.also.share"))
 	add.call(say("any.undo"), "Ctrl+Z", window.undo)
 	add.call(say("any.redo"), "Ctrl+Y", window.redo)

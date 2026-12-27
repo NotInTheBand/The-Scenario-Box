@@ -62,6 +62,8 @@ func _ready() -> void:
 	want.add_theme_color_override("font_color", look.SOFT)
 	want.toggled.connect(tips.want)
 	foot.add_child(want)
+	for i in foot.get_child_count():      # the main button at the far right, as on every page
+		foot.move_child(foot.get_child(i), 0)
 	(_copy if _copy != null else _close).grab_focus.call_deferred()
 
 

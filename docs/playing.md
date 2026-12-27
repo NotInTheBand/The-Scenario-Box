@@ -35,7 +35,7 @@ Every way through the player's half of the Box, step by step, for people who cha
 
 ## 2. Start
 
-1. Beside Play stand **Easy, Normal and Hard**, with one line about what that means. What was picked last holds for every scenario until it is changed, also for the next mission and in a lobby. A scenario with only one level doesn't show them. The hardest level that was won stands under the player's progress.
+1. Beside Play stand **Easy, Normal and Hard**, with one line about what that means: the maker's own words about this mission (`says` in [`difficulty`](format.md#difficulty)), or else the Box's. What was picked last holds for every scenario until it is changed, also for the next mission and in a lobby. A scenario with only one level doesn't show them. The hardest level that was won stands under the player's progress.
 2. **Play** starts what was checked. If its files have changed since, it is checked again first and then starts by itself. Mistakes in its files are listed on the page and Play is off, because trying again wouldn't help.
 3. The game loads the map with its own picture. After that a line at the top says what is still being done: building, placing troops, or waiting for the others, which takes two minutes at most.
 4. If the scenario has a briefing, it comes now: what is known, the goals, what the player leads, and a map with the places it speaks of. The battle stands still behind it. **Begin** or Enter starts it, Esc leads back to the page. "Play again" skips it, because it has just been read.
@@ -60,11 +60,11 @@ Without a briefing of its own a scenario starts straight away. With others nobod
 ## 4. The end
 
 1. Won or lost above the ending's own name, its text, goals, time and losses. What the story asked and what was answered stands below the goals. The ending can be read aloud and have music, both until this screen is left.
-2. Alone: Scenarios, Play again, Main menu, and after a defeat first **From your save**, if there is one. After a defeat on Normal or Hard, **Try it on Easy** (or Normal) starts it anew one step easier. That level then stays chosen, as if picked on the page. With others it says who played which role, and against each other which side won. There is one button for everybody then, **Back to the lobby**, and guests read that the host can start the next battle from there.
+2. The main button stands at the right, where Play and Begin are, too. Alone: Scenarios, Play again, Main menu, and after a defeat first **From your save**, if there is one. After a defeat on Normal or Hard, **Try it on Easy** (or Normal) starts it anew one step easier. That level then stays chosen, as if picked on the page. With others it says who played which role, and against each other which side won. There is one button for everybody then, **Back to the lobby**, and guests read that the host can start the next battle from there.
 3. If the saved war isn't what it was before, a warning says so and offers to put the copy back.
 
-4. Below the goals stand the endings found so far, the new one first, and the best time. Endings not seen yet only show that they exist.
-5. **Next mission** (or **Play it next** outside of a campaign) leads on. Above it stands what that mission is about, and whether the answers led there. In a campaign it goes where the maker says for this ending, also after a defeat, and takes along what the campaign remembers. Otherwise it is the next scenario of the same mod that isn't won, after a victory. Ours count as one mod.
+4. Beside the goals stand the time, the scores as they stood in the end ("West · You 180 of 180") and the losses. Below them the endings found so far, the new one first, and the best time. Endings not seen yet only show that they exist.
+5. **Next mission** (or **Play it next** outside of a campaign) leads on. Above it stands what that mission is about, and whether the answers led there. In a campaign it goes where the maker says for this ending, also after a defeat, and takes along what the campaign remembers. Otherwise it is the next scenario of the same mod that isn't won, after a victory. Ours count as one mod. After the last mission of a campaign the screen says that it is over, how many of its endings were found and which missions were never seen, and then leads to something else.
 
 6. If the host changed the battle in Gods Eye View, the closing screen lists what they did, for everybody. The host can keep it there as a scenario of their own, with **Keep as a scenario**.
 7. How far a campaign has come and what it remembers is kept (`format/campaign.gd`). The page puts the mission where it goes on at the top, under "Your campaign", and Play goes on with what happened so far. Playing an older mission again changes nothing. Only **Next mission** after an older mission takes the campaign back there, and the closing screen says so before.
@@ -81,10 +81,11 @@ Still rough: who died and is in the campaign's `carry` doesn't come back in the 
 
 ## 6. Host
 
-1. **Open a lobby** has the scenario chosen that was chosen on the page. A scenario with only one role says so. How many can't be played is said below the list.
-2. The lobby shows roles taken, and for whom it waits. The host can start at any time, but as long as somebody isn't ready the button says **Start without waiting** and isn't the main one. If they switched on Gods Eye View, they read who hasn't agreed, and that the battle begins without it then.
-3. The host picks the difficulty in the right column, and the others read it there. From the start of the match on it stays.
-4. **Leave** closes the lobby for all. So it asks first if somebody else is there.
+1. The list shows first the lobbies that wait and have room, then matches that already run, then full ones. Without a lobby, three steps say how it works, and up to three scenarios made for several lead straight to opening one.
+2. **Open a lobby** lists what was made for several first, and has the scenario chosen that was chosen on the page, if it was made for several. A scenario with only one role says so. How many can't be played is said below the list.
+3. The lobby shows roles taken, and for whom it waits. The host can start at any time, but as long as somebody isn't ready the button says **Start without waiting** and isn't the main one. If they switched on Gods Eye View, they read who hasn't agreed, and that the battle begins without it then.
+4. The host picks the difficulty in the right column, and the others read it there. From the start of the match on it stays.
+5. **Leave** closes the lobby for all. So it asks first if somebody else is there.
 
 ## 7. Leave a battle and come back
 

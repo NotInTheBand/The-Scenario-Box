@@ -6,7 +6,7 @@
   "minutes": 5,
   "tried_with": [],
   "needs": [],
-  "note": "Shows how a group changes hands: the ambushers lie in wait (`quiet`) until the trap closes or somebody finds them, or the player calls \"Now!\", then the player leads them. They aren't `frozen`, because frozen men are seen and shot like anybody else. The road runs from south to north through a village, and the ambushers lie among the trees on both sides of it, well behind the last houses. The trucks stop for two minutes at a hole in the road, or they would be gone before the player has given an order. The carrier only leaves once they are in the village, so it comes into the fight from behind, sooner or later from start to start. x grows to the east, z to the south.",
+  "note": "Shows how a group changes hands: the ambushers lie in wait (`quiet`) until the trap closes or somebody finds them, or the player calls \"Now!\", then the player leads them. They aren't `frozen`, because frozen men are seen and shot like anybody else. The road runs from south to north through a village, and the ambushers lie among the trees on both sides of it, well behind the last houses. The trucks stop for two minutes at a hole in the road, or they would be gone before the player has given an order. The carrier only leaves once they are in the village, so it comes into the fight from behind, sooner or later from start to start. x grows to the east, z to the south. On hard the papers aren't a wish but the task.",
   "map": {
     "code": "W2-1C2T-R0H0W0-F-Y698T",
     "game": "0.1.261",
@@ -23,6 +23,7 @@
   "places": {
     "trap": { "at": [-68, -272], "radius": 15 },
     "crater": { "at": [-84, -335], "radius": 5 },
+    "road_bend": { "at": [-30, -125], "radius": 14 },
     "trees_east": { "at": [-2, -238], "radius": 16 },
     "trees_west": { "at": [-100, -276], "radius": 14 },
     "column_start": { "at": [44, 151], "radius": 30 },
@@ -43,8 +44,16 @@
     "led": { "type": "switch", "start": false, "note": "The player leads the ambush by now" },
     "in_sight": { "type": "switch", "start": false },
     "to_reserve": { "type": "number", "start": 0, "least": 0, "most": 120 },
-    "from_west": { "type": "number", "start": 0, "least": 0, "most": 1, "note": "1: those who come after them come along the trees in the west, 0: up the road" },
-    "have_papers": { "type": "switch", "start": false }
+    "from_west": {
+      "type": "number",
+      "start": 0,
+      "least": 0,
+      "most": 1,
+      "note": "1: those who come after them come along the trees in the west, 0: up the road"
+    },
+    "have_papers": { "type": "switch", "start": false },
+    "charge_behind": { "type": "switch", "start": false },
+    "charge_carrier": { "type": "switch", "start": false }
   },
   "groups": {
     "ambushers": {
@@ -92,6 +101,7 @@
   "goals": {
     "stop_trucks": { "do": "story", "text": "@ambush.goal", "place": "trap" },
     "papers": { "do": "story", "waits": true, "optional": true, "text": "@ambush.goal.papers", "place": "trap" },
+    "need_papers": { "do": "story", "waits": true, "text": "@ambush.goal.need", "place": "trap" },
     "get_away": { "do": "story", "waits": true, "text": "@ambush.goal.away", "place": "way_home" },
     "few_lost": { "do": "story", "optional": true, "unless_failed": true, "text": "@ambush.goal.few" }
   },
@@ -118,8 +128,18 @@
       "lines": [
         { "who": "okoro", "say": "@ambush.opening.1", "by": "near" },
         { "who": "lenz", "say": "@ambush.opening.2", "by": "near" },
-        { "who": "okoro", "say": "@ambush.opening.3", "by": "near" }
-      ]
+        { "who": "okoro", "say": "@ambush.opening.3", "by": "near" },
+        { "who": "lenz", "say": "@ambush.opening.4", "by": "near" }
+      ],
+      "then_ask": {
+        "text": "@ambush.charge.ask",
+        "within": "0:20",
+        "asked": "west",
+        "choices": [
+          { "say": "@ambush.charge.behind", "set": { "charge_behind": true }, "otherwise": true },
+          { "say": "@ambush.charge.carrier", "set": { "charge_carrier": true } }
+        ]
+      }
     },
     "sprung": {
       "kind": "battle",
@@ -148,7 +168,11 @@
     "from_west": { "kind": "battle", "lines": [{ "who": "lenz", "say": "@ambush.from_west.1", "by": "near" }] },
     "from_village": { "kind": "battle", "lines": [{ "who": "lenz", "say": "@ambush.from_village.1", "by": "near" }] },
     "reserve": { "kind": "battle", "lines": [{ "who": "okoro", "say": "@ambush.reserve.1", "by": "shout" }] },
-    "papers": { "kind": "story", "lines": [{ "who": "lenz", "say": "@ambush.papers.1", "by": "near" }] }
+    "papers": { "kind": "story", "lines": [{ "who": "lenz", "say": "@ambush.papers.1", "by": "near" }] },
+    "charge_set": { "kind": "battle", "lines": [{ "who": "lenz", "say": "@ambush.charge_set.1", "by": "near" }] },
+    "shut_in": { "kind": "battle", "lines": [{ "who": "lenz", "say": "@ambush.shut_in.1", "by": "shout" }] },
+    "carrier_hit": { "kind": "battle", "lines": [{ "who": "okoro", "say": "@ambush.carrier_hit.1", "by": "shout" }] },
+    "without_it": { "kind": "battle", "lines": [{ "who": "okoro", "say": "@ambush.without_it.1", "by": "near" }] }
   },
   "own_steps": {
     "home": {
@@ -174,6 +198,7 @@
         { "talk": "opening" }
       ]
     },
+    "charge_set": { "when": { "any": [{ "value": "charge_behind" }, { "value": "charge_carrier" }] }, "do": [{ "talk": "charge_set" }] },
     "escort_follows": {
       "when": { "any": [{ "enters": "crossroads", "who": "trucks" }, { "after": "1:30" }] },
       "do": [
@@ -221,7 +246,23 @@
         { "order": "trucks", "do": "stop" },
         { "talk": "sprung", "meanwhile": true },
         { "wait": "2:00" },
+        { "if": { "value": "charge_behind" }, "then": [{ "wait": "1:00" }] },
         { "if": { "alive": "trucks" }, "then": [{ "resume": "trucks" }, { "talk": "around_it" }] }
+      ]
+    },
+    "shut_in": {
+      "note": "The second charge behind the last truck: it takes them longer to find a way around",
+      "when": { "all": [{ "value": "charge_behind" }, { "after": "0:05", "since": "spring_the_trap" }] },
+      "do": [{ "explode": "near_the_trees", "size": "medium" }, { "talk": "shut_in" }]
+    },
+    "carrier_hit": {
+      "note": "Or on the road for the carrier: its men have to walk from there",
+      "when": { "all": [{ "value": "charge_carrier" }, { "enters": "road_bend", "who": "escort" }] },
+      "do": [
+        { "explode": "road_bend", "size": "large" },
+        { "talk": "carrier_hit", "meanwhile": true },
+        { "order": "escort", "do": "stop" },
+        { "order": "escort_men", "do": "unload" }
       ]
     },
     "escort_arrives": {
@@ -249,7 +290,7 @@
           { "alive": "trucks" },
           {
             "any": [
-              { "all": [{ "after": "4:00", "since": "spring_the_trap" }, { "gone": "escort" }, { "gone": "escort_men" }] },
+              { "all": [{ "after": "4:45", "since": "spring_the_trap" }, { "gone": "escort" }, { "gone": "escort_men" }] },
               { "all": [{ "after": "6:00", "since": "hand_over" }, { "gone": "escort" }, { "gone": "escort_men" }] },
               { "after": "8:00", "since": "hand_over" }
             ]
@@ -261,7 +302,13 @@
     },
     "ambushers_lost": {
       "when": { "all": [{ "gone": "ambushers" }, { "gone": "gunners" }] },
-      "do": [{ "fail": "stop_trucks" }, { "fail": "get_away" }, { "fail": "papers" }, { "end": "lost", "why": "@ambush.lost_men" }]
+      "do": [
+        { "fail": "stop_trucks" },
+        { "fail": "get_away" },
+        { "fail": "need_papers" },
+        { "fail": "papers" },
+        { "end": "lost", "why": "@ambush.lost_men" }
+      ]
     },
     "many_lost": { "when": { "is": "=men_lost(\"west\") > 8" }, "do": [{ "fail": "few_lost" }, { "talk": "losses" }] },
     "away": {
@@ -270,7 +317,7 @@
       "do": [
         { "wait": "0:03" },
         { "start": "get_away" },
-        { "start": "papers" },
+        { "if": { "value": "difficulty", "equals": "hard" }, "then": [{ "start": "need_papers" }], "else": [{ "start": "papers" }] },
         { "countdown": "to_reserve", "for": "1:20" },
         { "if": { "value": "difficulty", "equals": "easy" }, "then": [{ "countdown": "to_reserve", "for": "2:00" }] },
         { "show": "to_reserve", "text": "@ambush.to_reserve", "like": "time" },
@@ -278,9 +325,15 @@
       ]
     },
     "papers": {
-      "when": { "all": [{ "started": "papers" }, { "enters": "trap", "who": "us", "at_least": 2 }] },
+      "when": {
+        "all": [{ "any": [{ "started": "papers" }, { "started": "need_papers" }] }, { "enters": "trap", "who": "us", "at_least": 2 }]
+      },
       "stays_true": "0:15",
-      "do": [{ "set": "have_papers", "to": true }, { "finish": "papers" }, { "talk": "papers" }]
+      "do": [
+        { "set": "have_papers", "to": true },
+        { "if": { "value": "difficulty", "equals": "hard" }, "then": [{ "finish": "need_papers" }], "else": [{ "finish": "papers" }] },
+        { "talk": "papers" }
+      ]
     },
     "they_gather": {
       "note": "Says beforehand from where they will come",
@@ -302,13 +355,39 @@
       ]
     },
     "got_away": {
-      "when": { "all": [{ "started": "get_away" }, { "enters": "way_home", "who": "us", "share": "half" }] },
+      "when": {
+        "all": [
+          { "started": "get_away" },
+          { "enters": "way_home", "who": "us", "share": "half" },
+          { "any": [{ "not": { "value": "difficulty", "equals": "hard" } }, { "value": "have_papers" }] }
+        ]
+      },
       "stays_true": "0:05",
       "do": [{ "use": "home" }]
     },
+    "without_it": {
+      "note": "Only on hard",
+      "when": {
+        "all": [
+          { "value": "difficulty", "equals": "hard" },
+          { "started": "get_away" },
+          { "enters": "way_home", "who": "us", "share": "half" },
+          { "not": { "value": "have_papers" } }
+        ]
+      },
+      "do": [{ "talk": "without_it" }]
+    },
     "nobody_follows": {
       "note": "Whoever beats them all has nobody left to run from",
-      "when": { "all": [{ "gone": "reserve" }, { "gone": "escort" }, { "gone": "escort_men" }, { "done": "stop_trucks" }] },
+      "when": {
+        "all": [
+          { "gone": "reserve" },
+          { "gone": "escort" },
+          { "gone": "escort_men" },
+          { "done": "stop_trucks" },
+          { "any": [{ "not": { "value": "difficulty", "equals": "hard" } }, { "value": "have_papers" }] }
+        ]
+      },
       "stays_true": "0:20",
       "do": [{ "use": "home" }]
     },
@@ -322,7 +401,13 @@
     },
     "stayed_too_long": {
       "when": { "after": "5:20", "since": "away" },
-      "do": [{ "fail": "get_away" }, { "fail": "papers" }, { "end": "loud_morning" }]
+      "do": [
+        {
+          "if": { "all": [{ "value": "difficulty", "equals": "hard" }, { "not": { "value": "have_papers" } }] },
+          "then": [{ "fail": "need_papers" }, { "fail": "get_away" }, { "end": "lost", "why": "@ambush.lost_papers" }],
+          "else": [{ "fail": "get_away" }, { "fail": "papers" }, { "end": "loud_morning" }]
+        }
+      ]
     }
   }
 }

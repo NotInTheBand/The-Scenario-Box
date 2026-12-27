@@ -739,14 +739,14 @@ const NEAR_TOWN := 250.0
 ## Where a piece of land lies, for lists full of "Road 3" and "Wood 5": which towns a road joins, and near which town the rest is.
 func where_is(id: String) -> String:
 	var layer := layer_of(id)
-	if not layer.begins_with("country.") or layer in ["country.towns", "country.starts"]:
+	if not entry(id) is Dictionary or not layer.begins_with("country.") or layer in ["country.towns", "country.starts"]:
 		return ""
 	var towns := ids("country.towns")
 	if layer in ["country.roads", "country.rivers"]:
 		var passed := []
 		for p in points_of(id):
 			for town in towns:
-				if town not in passed and hold_of(town).distance_to(p) < map_data.width_of("country.towns", entry(town)) * 0.5 + 30.0:
+				if town not in passed and entry(town) is Dictionary and hold_of(town).distance_to(p) < map_data.width_of("country.towns", entry(town)) * 0.5 + 30.0:
 					passed.append(town)
 		if passed.size() > 1:
 			return say("where.joins", {"from": title_of(passed[0]), "to": title_of(passed[-1])})
@@ -755,6 +755,8 @@ func where_is(id: String) -> String:
 	var best := ""
 	var least := INF
 	for town in towns:
+		if not entry(town) is Dictionary:
+			continue
 		var far: float = hold_of(town).distance_to(at) - map_data.width_of("country.towns", entry(town)) * 0.5
 		if far < least:
 			best = town

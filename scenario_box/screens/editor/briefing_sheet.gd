@@ -218,7 +218,7 @@ func _where_they_start() -> Variant:
 
 
 func _drawing(i: int, e: Dictionary) -> void:
-	var row: HBoxContainer = look.row(6)
+	var row: HFlowContainer = look.flow(6)
 	var kind: OptionButton = parts.chooser(DRAWINGS.map(func(what: String) -> Array: return [what, say("briefing." + what)]), e.draw, func(now: String) -> void:
 		var made := e.duplicate(true)
 		made["draw"] = now

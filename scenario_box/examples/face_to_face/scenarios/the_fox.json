@@ -151,7 +151,9 @@
     "hunters_led_by_ai": { "type": "switch", "start": false },
     "fox_led_by_ai": { "type": "switch", "start": false },
     "ears": { "type": "number", "start": 3, "least": 0, "most": 3 },
-    "new_way": { "type": "word", "start": "none", "of": ["none", "north", "west", "east"] }
+    "new_way": { "type": "word", "start": "none", "of": ["none", "north", "west", "east"] },
+    "listen_at": { "type": "word", "start": "none", "of": ["none", "north", "west", "east"] },
+    "sightings": { "type": "number", "start": 0, "least": 0, "most": 99 }
   },
   "places": {
     "den": { "at": [0, 0], "radius": 30 },
@@ -285,7 +287,64 @@
       "lines": [{ "who": "vixen", "say": "@fox.t.which_now", "by": "near" }]
     },
     "paid_again": { "kind": "battle", "heard_by": "west", "lines": [{ "who": "huntsman", "say": "@fox.t.paid_again", "by": "radio" }] },
-    "new_guard": { "kind": "battle", "heard_by": "east", "lines": [{ "who": "vixen", "say": "@fox.t.new_guard", "by": "radio" }] }
+    "new_guard": { "kind": "battle", "heard_by": "east", "lines": [{ "who": "vixen", "say": "@fox.t.new_guard", "by": "radio" }] },
+    "listen_where": {
+      "kind": "story",
+      "heard_by": "west",
+      "then_ask": {
+        "text": "@fox.ask.listen",
+        "within": "0:15",
+        "asked": "net",
+        "choices": [
+          { "say": "@fox.not_now", "set": { "listen_at": "none" }, "otherwise": true },
+          { "say": "@fox.way.north", "set": { "listen_at": "north" } },
+          { "say": "@fox.way.west", "set": { "listen_at": "west" } },
+          { "say": "@fox.way.east", "set": { "listen_at": "east" } }
+        ]
+      },
+      "lines": [{ "who": "huntsman", "say": "@fox.t.listen_where", "by": "radio" }]
+    },
+    "trick_doubles_west": {
+      "kind": "battle",
+      "heard_by": "west",
+      "lines": [{ "who": "huntsman", "say": "@fox.x.trick_doubles_west", "by": "radio" }]
+    },
+    "trick_doubles_east": {
+      "kind": "battle",
+      "heard_by": "east",
+      "lines": [{ "who": "vixen", "say": "@fox.x.trick_doubles_east", "by": "radio" }]
+    },
+    "trick_guns_west": {
+      "kind": "battle",
+      "heard_by": "west",
+      "lines": [{ "who": "huntsman", "say": "@fox.x.trick_guns_west", "by": "radio" }]
+    },
+    "trick_guns_east": {
+      "kind": "battle",
+      "heard_by": "east",
+      "lines": [{ "who": "vixen", "say": "@fox.x.trick_guns_east", "by": "radio" }]
+    },
+    "trick_wheels_west": {
+      "kind": "battle",
+      "heard_by": "west",
+      "lines": [{ "who": "huntsman", "say": "@fox.x.trick_wheels_west", "by": "radio" }]
+    },
+    "trick_wheels_east": {
+      "kind": "battle",
+      "heard_by": "east",
+      "lines": [{ "who": "vixen", "say": "@fox.x.trick_wheels_east", "by": "radio" }]
+    },
+    "open_west": { "kind": "battle", "heard_by": "west", "lines": [{ "who": "huntsman", "say": "@fox.x.open_west", "by": "radio" }] },
+    "open_east": { "kind": "battle", "heard_by": "east", "lines": [{ "who": "vixen", "say": "@fox.x.open_east", "by": "radio" }] },
+    "seven_west": { "kind": "battle", "heard_by": "west", "lines": [{ "who": "huntsman", "say": "@fox.x.seven_west", "by": "radio" }] },
+    "seven_east": { "kind": "battle", "heard_by": "east", "lines": [{ "who": "vixen", "say": "@fox.x.seven_east", "by": "radio" }] },
+    "ten_west": { "kind": "battle", "heard_by": "west", "lines": [{ "who": "huntsman", "say": "@fox.x.ten_west", "by": "radio" }] },
+    "ten_east": { "kind": "battle", "heard_by": "east", "lines": [{ "who": "vixen", "say": "@fox.x.ten_east", "by": "radio" }] },
+    "eleven_west": { "kind": "battle", "heard_by": "west", "lines": [{ "who": "huntsman", "say": "@fox.x.eleven_west", "by": "radio" }] },
+    "eleven_east": { "kind": "battle", "heard_by": "east", "lines": [{ "who": "vixen", "say": "@fox.x.eleven_east", "by": "radio" }] },
+    "seen_2": { "kind": "battle", "heard_by": "west", "lines": [{ "who": "huntsman", "say": "@fox.x.seen_2", "by": "radio" }] },
+    "seen_3": { "kind": "battle", "heard_by": "west", "lines": [{ "who": "huntsman", "say": "@fox.x.seen_3", "by": "radio" }] },
+    "seen_4": { "kind": "battle", "heard_by": "west", "lines": [{ "who": "huntsman", "say": "@fox.x.seen_4", "by": "radio" }] }
   },
   "events": {
     "opening": {
@@ -348,7 +407,12 @@
       "when": { "all": [{ "after": "1:30" }, { "not": { "dead": "fox" } }] },
       "repeat": { "rest": "1:30" },
       "do": [
-        { "talk": "seen", "meanwhile": true },
+        { "add": "sightings", "by": 1 },
+        { "let": "how", "to": "=sightings % 4" },
+        { "if": { "is": "=how == 1" }, "then": [{ "talk": "seen", "meanwhile": true }] },
+        { "if": { "is": "=how == 2" }, "then": [{ "talk": "seen_2", "meanwhile": true }] },
+        { "if": { "is": "=how == 3" }, "then": [{ "talk": "seen_3", "meanwhile": true }] },
+        { "if": { "is": "=how == 0" }, "then": [{ "talk": "seen_4", "meanwhile": true }] },
         {
           "if": { "value": "false_report" },
           "then": [
@@ -386,45 +450,49 @@
         { "use": "seen_at", "spot": "fox_spot" }
       ]
     },
-    "listens_north": {
-      "when": { "all": [{ "called": "@fox.call.listen.north", "to": "net" }, { "after": "1:00" }, { "value": "ears", "at_least": 1 }] },
-      "repeat": { "rest": "1:00" },
+    "woods_listen": {
+      "when": { "all": [{ "called": "@fox.call.listen", "to": "net" }, { "after": "1:00" }, { "value": "ears", "at_least": 1 }] },
+      "repeat": { "rest": "0:20" },
       "do": [
-        { "add": "ears", "by": -1 },
-        { "talk": "listening_north", "meanwhile": true },
-        { "wait": "0:10" },
+        { "talk": "listen_where" },
         {
-          "if": { "enters": "north_near", "who": "fox" },
-          "then": [{ "talk": "coughing", "meanwhile": true }, { "look": "north_exit", "text": "@fox.heard", "to": "west" }],
-          "else": [{ "talk": "nothing_there", "meanwhile": true }]
-        }
-      ]
-    },
-    "listens_west": {
-      "when": { "all": [{ "called": "@fox.call.listen.west", "to": "net" }, { "after": "1:00" }, { "value": "ears", "at_least": 1 }] },
-      "repeat": { "rest": "1:00" },
-      "do": [
-        { "add": "ears", "by": -1 },
-        { "talk": "listening_west", "meanwhile": true },
-        { "wait": "0:10" },
+          "if": { "value": "listen_at", "equals": "north" },
+          "then": [
+            { "add": "ears", "by": -1 },
+            { "talk": "listening_north", "meanwhile": true },
+            { "wait": "0:10" },
+            {
+              "if": { "enters": "north_near", "who": "fox" },
+              "then": [{ "talk": "coughing", "meanwhile": true }, { "look": "north_exit", "text": "@fox.heard", "to": "west" }],
+              "else": [{ "talk": "nothing_there", "meanwhile": true }]
+            }
+          ]
+        },
         {
-          "if": { "enters": "west_near", "who": "fox" },
-          "then": [{ "talk": "coughing", "meanwhile": true }, { "look": "west_exit", "text": "@fox.heard", "to": "west" }],
-          "else": [{ "talk": "nothing_there", "meanwhile": true }]
-        }
-      ]
-    },
-    "listens_east": {
-      "when": { "all": [{ "called": "@fox.call.listen.east", "to": "net" }, { "after": "1:00" }, { "value": "ears", "at_least": 1 }] },
-      "repeat": { "rest": "1:00" },
-      "do": [
-        { "add": "ears", "by": -1 },
-        { "talk": "listening_east", "meanwhile": true },
-        { "wait": "0:10" },
+          "if": { "value": "listen_at", "equals": "west" },
+          "then": [
+            { "add": "ears", "by": -1 },
+            { "talk": "listening_west", "meanwhile": true },
+            { "wait": "0:10" },
+            {
+              "if": { "enters": "west_near", "who": "fox" },
+              "then": [{ "talk": "coughing", "meanwhile": true }, { "look": "west_exit", "text": "@fox.heard", "to": "west" }],
+              "else": [{ "talk": "nothing_there", "meanwhile": true }]
+            }
+          ]
+        },
         {
-          "if": { "enters": "east_near", "who": "fox" },
-          "then": [{ "talk": "coughing", "meanwhile": true }, { "look": "east_exit", "text": "@fox.heard", "to": "west" }],
-          "else": [{ "talk": "nothing_there", "meanwhile": true }]
+          "if": { "value": "listen_at", "equals": "east" },
+          "then": [
+            { "add": "ears", "by": -1 },
+            { "talk": "listening_east", "meanwhile": true },
+            { "wait": "0:10" },
+            {
+              "if": { "enters": "east_near", "who": "fox" },
+              "then": [{ "talk": "coughing", "meanwhile": true }, { "look": "east_exit", "text": "@fox.heard", "to": "west" }],
+              "else": [{ "talk": "nothing_there", "meanwhile": true }]
+            }
+          ]
         }
       ]
     },
@@ -925,6 +993,40 @@
         { "set": "fox_led_by_ai", "to": false },
         { "each": { "of": "east" }, "as": "g", "do": [{ "owner": "$g", "to": "player" }] }
       ]
+    },
+    "what_he_brought": {
+      "note": "The hunters hear which trick the fox has chosen.",
+      "when": { "after": "2:12" },
+      "do": [
+        {
+          "if": { "value": "trick", "equals": "doubles" },
+          "then": [{ "talk": "trick_doubles_west", "meanwhile": true }, { "talk": "trick_doubles_east", "meanwhile": true }]
+        },
+        {
+          "if": { "value": "trick", "equals": "guns" },
+          "then": [{ "talk": "trick_guns_west", "meanwhile": true }, { "talk": "trick_guns_east", "meanwhile": true }]
+        },
+        {
+          "if": { "value": "trick", "equals": "wheels" },
+          "then": [{ "talk": "trick_wheels_west", "meanwhile": true }, { "talk": "trick_wheels_east", "meanwhile": true }]
+        }
+      ]
+    },
+    "roads_need_men": {
+      "when": { "after": "5:35" },
+      "do": [{ "talk": "open_west", "meanwhile": true }, { "talk": "open_east", "meanwhile": true }]
+    },
+    "a_word_at_seven": {
+      "when": { "after": "6:50" },
+      "do": [{ "talk": "seven_west", "meanwhile": true }, { "talk": "seven_east", "meanwhile": true }]
+    },
+    "a_word_at_ten": {
+      "when": { "after": "9:50" },
+      "do": [{ "talk": "ten_west", "meanwhile": true }, { "talk": "ten_east", "meanwhile": true }]
+    },
+    "a_word_at_eleven": {
+      "when": { "after": "11:20" },
+      "do": [{ "talk": "eleven_west", "meanwhile": true }, { "talk": "eleven_east", "meanwhile": true }]
     }
   },
   "own_steps": {

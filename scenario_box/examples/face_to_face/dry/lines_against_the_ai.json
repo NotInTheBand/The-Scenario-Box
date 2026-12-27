@@ -1,0 +1,9 @@
+{
+  "scenario": "three_lines",
+  "seed": 1,
+  "minutes": 25,
+  "seats": { "storm": "player" },
+  "note": "One person attacks, the AI defends",
+  "then": [],
+  "expect": { "winner": "west", "ran": ["defence_without_people", "defence_goes_on"], "never": ["attack_without_people"] }
+}

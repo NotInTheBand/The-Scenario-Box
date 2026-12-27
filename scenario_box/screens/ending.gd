@@ -23,6 +23,8 @@ signal keep
 var look: RefCounted
 var saved_war_script: GDScript
 var tips: RefCounted
+## So long the battlefield stays in view with only the headline over it. Whoever was still giving an order then can't press a button by mistake.
+var last_look := 1.8
 var ending := {}
 ## About the saved war, or null.
 var note: Control
@@ -199,12 +201,39 @@ func _ready() -> void:
 		words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		foot.add_child(words)
 		foot.move_child(words, 0)
-	_buttons[0].grab_focus.call_deferred()
-	look.appear(root, 0.5)
+	if ending.get("testing", false) or last_look <= 0.0:          # makers see it many times
+		_buttons[0].grab_focus.call_deferred()
+		look.appear(root, 0.5)
+	else:
+		_look_once_more(root, dim, middle, tone)
 	# How high texts are is known only once they were laid out, and an answer about the saved war can be longer.
 	for part in [sheet, inside]:
 		part.minimum_size_changed.connect(func() -> void: _fit.call_deferred(sheet, scroll, inside))
 	_fit.call_deferred(sheet, scroll, inside)
+
+
+# The headline alone first, and the rest once the player has seen how it ended. The window lies there already, so that its size is known.
+func _look_once_more(root: Control, dim: Control, middle: Control, tone: Color) -> void:
+	dim.modulate.a = 0.35
+	middle.modulate.a = 0.0
+	var first := CenterContainer.new()
+	first.set_anchors_preset(Control.PRESET_FULL_RECT)
+	first.mouse_filter = Control.MOUSE_FILTER_STOP          # nothing below it can be pressed yet
+	root.add_child(first)
+	var title: Label = look.paragraph(ending.get("title", ""), 2, 60, tone, 740)
+	title.custom_minimum_size.x = 1100
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_color_override("font_outline_color", look.GLASS)
+	title.add_theme_constant_override("outline_size", 14)
+	first.add_child(title)
+	look.appear(first, 0.35)
+	await get_tree().create_timer(last_look, true, false, true).timeout
+	if not is_inside_tree():
+		return
+	first.queue_free()
+	dim.modulate.a = 1.0
+	look.appear(middle, 0.35)
+	_buttons[0].grab_focus()
 
 
 # The list in the middle takes what the rest leaves, and scrolls if that is too little.

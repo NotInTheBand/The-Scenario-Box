@@ -61,6 +61,8 @@ Without a briefing of its own a scenario starts straight away. With others nobod
 
 ## 4. The end
 
+For the first two seconds only the ending's name stands over the battlefield, and nothing can be pressed, so that a click meant for the battle never chooses something (`last_look` in `ending.gd`; not in a try from the editor). Then:
+
 1. Won or lost above the ending's own name, its text, goals, time and losses. What the story asked and what was answered stands below the goals. The ending can be read aloud and have music, both until this screen is left.
 2. The main button stands at the right, where Play and Begin are, too. Alone: Scenarios, Play again, Main menu, and after a defeat first **From your save**, if there is one. After a defeat on Normal or Hard, **Try it on Easy** (or Normal) starts it anew one step easier. That level then stays chosen, as if picked on the page. With others it says who played which role, and against each other which side won. There is one button for everybody then, **Back to the lobby**, and guests read that the host can start the next battle from there.
 3. If the saved war isn't what it was before, a warning says so and offers to put the copy back.

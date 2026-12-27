@@ -29,6 +29,7 @@ const LOOK_KEY := KEY_F5
 const LOOK_FOR := 20.0         # seconds of battle that a place to look at stays
 const MOST_LOOKS := 3
 
+var last_look := 1.8          # how long the closing screen shows only its headline, in seconds
 var look: RefCounted
 ## Plays recordings and music. `sound.use(...)` takes the player's settings.
 var sound: Node
@@ -1061,6 +1062,7 @@ func _end(message: Dictionary) -> void:
 	_ending.saved_war_script = _scripts.saved_war
 	_ending.tips = tips
 	_ending.ending = shown
+	_ending.last_look = last_look
 	_ending.chosen.connect(func(what: String) -> void:
 		if what == "lobby":
 			what = "page"             # with others, main.gd opens the lobby in its place

@@ -538,7 +538,12 @@ func _battle() -> void:
 		record = {best = 1102.0, before = 1265.0, new_best = true, endings = [{title = "The bridge is lost", seen = true, new = false}, {title = "Won at a price", seen = true, new = true}, {title = "?", seen = false, new = false}, {title = "?", seen = false, new = false}]},
 		goals = {take = "done", hold = "done", orlov = "failed"}, losses = {west = {men = 11, vehicles = 1}, east = {men = 34, vehicles = 2}},
 	})
-	await _wait(0.8)
+	await _wait(0.6)
+	_check("first only the headline over the battlefield, and nothing to press by mistake", get_viewport().gui_get_focus_owner() == null and _reads(words["end.numbers"]) and screens._ending.get_child(0).get_children()[1].modulate.a == 0.0)
+	await _shot("10-end-headline")
+	await _wait(1.8)
+	_check("then the buttons, and the main one has the keys", get_viewport().gui_get_focus_owner() == screens._ending._buttons[0])
+	screens.last_look = 0.0
 	await _shot("10-end-won")
 	said.clear()
 	await _key(KEY_ENTER)

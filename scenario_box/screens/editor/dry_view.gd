@@ -42,6 +42,7 @@ var _outcome := ""
 var _shows := []               # what the run shows about the mission: {text, colour, weight, id, at}
 var _idle: RefCounted           # a second run in which the players do nothing
 var _idle_plan := {}
+var _warns := false            # whether the outcome says something that has to be mended
 var _late := false           # the mission has changed since
 var _tracks := {}
 var _tracked := 0.0
@@ -103,7 +104,10 @@ func setup() -> void:
 	_play = parts.button(_say("play"), func() -> void: play(not playing), "", _say("play_tip"))
 	_play.custom_minimum_size.x = 72
 	_next = parts.button(_say("next"), next, "", _say("next_tip"))
-	for b in [_start, _play, _next, parts.button(_say("through"), play_through, "", _say("through_tip"))]:
+	# The one that shows the most with one press stands out.
+	var through: Button = parts.main_button(_say("through"), play_through)
+	through.tooltip_text = _say("through_tip")
+	for b in [through, _start, _play, _next]:
 		row.add_child(b)
 	_speed = parts.choice(SPEEDS.map(func(n: int) -> Array: return [n, "%d×" % n]), speed, func(n: int) -> void: speed = n, true)
 	row.add_child(_speed)
@@ -301,6 +305,15 @@ func _tell_outcome() -> void:
 	# Long enough to see whether anything comes of it, and no longer.
 	_idle_plan["minutes"] = minf(float(_idle_plan.get("minutes", INF)), ceilf(run.t / 60.0) * 2.0 + 5.0)
 	_idle = window.tests.begin_run(_reader, _idle_plan)
+	# Whoever comes once everything is settled is never fought.
+	_warns = false
+	if report.ended and report.result == "won" and report.decided >= 0.0:
+		for one in run.seen:
+			if one.has("runs") and one.t >= report.decided - 0.5 and window.quick.brings_enemies("events." + str(one.runs)):
+				_outcome = _say("through_too_late", {"trigger": mission.title("events." + str(one.runs))})
+				_warns = true
+				_shows.insert(1, {"text": _outcome, "colour": look.WARN, "id": "events." + str(one.runs)})
+				return
 	# Those that lose something are left alone on purpose.
 	var never: Array = report.never_ran.filter(func(n: String) -> bool: return _by_itself == null or not _by_itself.loses(n))
 	if not never.is_empty():
@@ -1135,10 +1148,10 @@ func _fill_foot() -> void:
 		text = _say("test_open", {"name": mission.readable(test)})
 	elif _ended and _outcome != "":
 		text = _outcome
-		colour = look.GOOD if run.engine.ended() and run.engine.report().result == "won" else look.WARN
+		colour = look.GOOD if run.engine.ended() and run.engine.report().result == "won" and not _warns else look.WARN
 	elif _ended:
 		text = _say("over") if run.engine.ended() else _say("time_up")
-	_note = look.label(text, 13, colour)
+	_note = look.paragraph(text, 2, 13, colour)
 	_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_note.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_note.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS

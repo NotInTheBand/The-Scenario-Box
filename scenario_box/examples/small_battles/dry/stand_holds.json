@@ -1,16 +1,14 @@
 {
   "scenario": "last_stand",
   "seed": 1,
-  "minutes": 15,
+  "minutes": 16,
   "travel": "0:40",
+  "answers": { "opening": 2 },
   "then": [
-    { "at": "1:30", "kill": "first_wave" },
-    { "at": "4:30", "kill": "second_wave" },
+    { "at": "2:10", "kill": "first_wave" },
+    { "at": "4:20", "kill": "second_wave" },
+    { "at": "6:30", "call": "shells_south" },
     { "at": "7:00", "kill": "third_wave" }
   ],
-  "expect": {
-    "ending": "won",
-    "ran": ["third", "riflemen_kept"],
-    "never": ["half_the_riflemen", "chapel_lost"]
-  }
+  "expect": { "ending": "all_here", "ran": ["mines_north", "first_beaten", "second_beaten", "shells_south"], "done": ["hold_chapel", "keep_riflemen"], "never": ["mines_south", "half_the_riflemen", "chapel_lost", "no_more_shells"] }
 }

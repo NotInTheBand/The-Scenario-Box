@@ -40,7 +40,7 @@ New person makes somebody who can speak. To put them on the field alone, press P
 ## Choosing a map
 <!-- here: picker -->
 
-Choose size, season and how many towns there are, then press Roll a map until you like one. Realistic autumn, in newer versions of Defilade, comes with lakes and mountains. The maps you have seen stay in the row at the bottom, so you can go back to one. If you know the code of a map from the game, type it on the left.
+Choose size, season and how many towns there are, then press Roll a map until you like one. Realistic autumn, in newer versions of Defilade, comes with lakes and mountains. When you change a setting, a new map comes by itself. Above the map stands what it is good for, such as holding a bridge or an ambush on a road: press it to see where. The maps you have seen stay in the row at the bottom, so you can go back to one, also when you come back to this page later. If you know the code of a map from the game, type it on the left.
 
 What to look for:
 
@@ -127,7 +127,7 @@ For guards who walk round and round, hold Shift and click their first place once
 
 ### Coming later
 
-Set At the start to Comes later, and the group isn't there until a trigger sends it. Place it at least 250 metres away and out of sight, or the player sees men appear from nowhere.
+Set At the start to Comes later, and the group isn't there until a trigger sends it. Comes when, right below, asks what brings them, such as "Take Weir: is done", and makes that trigger. Place it at least 250 metres away and out of sight, or the player sees men appear from nowhere.
 
 ### Riding, and one name for several groups
 
@@ -164,6 +164,7 @@ The quick way: choose an area, a group or a person on the map and press G. New g
 - One or two goals at a time are enough. Open the next one when the first is done: choose the first one and press G, or The next goal.
 - The page of goals shows the way through the mission. Under each goal stand the triggers that have to do with it, and When it is reached adds one.
 - Destroy is hard to finish when one last man hides. A trigger on "has lost half" often makes a better end.
+- If enemies come once a goal is reached, there has to be another goal after it. With the last one the mission is won, before anybody arrives.
 - Not needed to win makes a bonus. It is for players who want more, so don't tell them how.
 
 ## Triggers
@@ -370,7 +371,7 @@ Everything you wrote into notes is in there, too, and others can read it.
 | The enemy isn't there | It comes later, and no trigger sends it. |
 | An answer changes nothing | Press Then… beside it, in the talk, and choose what follows. |
 | The mission doesn't end | A goal that is needed is decided by a trigger, and no trigger does. |
-| Men arrive too late | A minute for 150 metres is a guess, and under fire it takes much longer. Put them closer, or send them earlier. |
+| Men arrive too late | The times beside ways and the ruler (N) are for a clear way, and under fire it takes much longer. Put them closer, or send them earlier. |
 
 ## What to try next
 <!-- here: next -->

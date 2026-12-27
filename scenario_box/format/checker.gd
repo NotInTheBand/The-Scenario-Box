@@ -1958,6 +1958,8 @@ func _can_end() -> void:
 			_say("warning", "goals.%s" % n, "No event ever finishes or fails this goal.")
 		elif _is(g.get("unless_failed"), true) and not _seen.has("fail:" + n):
 			_say("warning", "goals.%s" % n, "No event ever fails this goal, so everybody reaches it.")
+	if by_goals and counts and not _against():
+		_too_late()
 	for n in _part("events"):
 		if _is(_entry(_part("events"), n).get("off"), true) and not _seen.has("turned_on:" + n):
 			_say("warning", "events.%s" % n, "This event starts turned off, and nothing turns it on.")
@@ -2011,7 +2013,8 @@ func _was_told(when: Dictionary, after: String) -> bool:
 
 ## Whoever loses because time is up has to have known. A countdown says it, and so does somebody who speaks of it.
 func _hidden_deadlines() -> void:
-	if _seen.keys().any(func(k): return k.begins_with("countdown:")):
+	# Between two sides, one wins by the clock or nobody does, and that is another matter.
+	if _against() or _seen.keys().any(func(k): return k.begins_with("countdown:")):
 		return
 	for n in _part("events"):
 		var e := _entry(_part("events"), n)
@@ -2021,6 +2024,31 @@ func _hidden_deadlines() -> void:
 		for step in e["do"]:
 			if step is Dictionary and (step.has("fail") or step.get("end") is String and (step.end == "lost" or _is(_entry(_part("endings"), step.end).get("result"), "lost"))):
 				_say("warning", "events.%s.when" % n, "The players lose here because %s are over, and no \"countdown\" shows it." % after)
+				break
+
+
+# With the last goal that counts the mission is won at once. Enemies who are sent by that very goal come for nothing, and the
+# maker of "take the village, then they want it back" wonders where they are.
+func _too_late() -> void:
+	var goals := _part("goals")
+	var needed := goals.keys().filter(func(n): return not _is(_entry(goals, n).get("optional"), true) and not _is(_entry(goals, n).get("unless_failed"), true))
+	var firsts := {}                 # goals that another one waits for, so they are never the last
+	for n in needed:
+		if _entry(goals, n).get("after") is String:
+			firsts[_entry(goals, n).after] = true
+	var last := needed.filter(func(n): return not firsts.has(n))
+	if last.size() != 1:             # nobody can tell which of several comes last
+		return
+	for n in _part("events"):
+		var e := _entry(_part("events"), n)
+		var when = e.get("when")
+		var all: Array = when.all if when is Dictionary and when.get("all") is Array else [when]
+		if not all.slice(0, 20).any(func(c): return c is Dictionary and _is(c.get("done"), last[0])) or not e.get("do") is Array:
+			continue
+		for i in mini(e["do"].size(), 100):
+			var step = e["do"][i]
+			if step is Dictionary and step.get("send") is String and _part("groups").has(step.send) and not _side_of(step.send) in _led:
+				_say("warning", "events.%s.do.%d" % [n, i], "The mission is won as soon as \"%s\" is reached, so \"%s\" comes too late." % [last[0], step.send])
 				break
 
 

@@ -6,7 +6,10 @@
   "minutes": 8,
   "note": "Shows vehicles that follow a route, stop when somebody shoots, and drive on.",
   "map": { "code": "NOT-CHOSEN-YET" },
-  "sides": { "west": { "led_by": "players" }, "east": { "led_by": "ai" } },
+  "sides": {
+    "west": { "led_by": "players" },
+    "east": { "led_by": "ai" }
+  },
   "seats": { "first": { "name": "Commander", "side": "west" } },
   "people": {
     "sergeant": { "name": "Sgt. Hale", "side": "west", "soldier": true, "if_dead": "driver" },
@@ -38,6 +41,7 @@
       "order": { "do": "hold", "place": "hideout" }
     }
   },
+  "values": { "time_left": { "type": "number", "start": 0, "least": 0, "most": 1800 } },
   "goals": {
     "trucks_through": {
       "do": "reach",
@@ -57,23 +61,35 @@
       ]
     },
     "ambush": { "kind": "battle", "lines": [{ "who": "driver", "say": "They're shooting at us! We stop here!", "by": "radio" }] },
-    "go_on": { "kind": "battle", "lines": [{ "who": "sergeant", "say": "It's clear. Drive!", "by": "radio" }] }
+    "go_on": { "kind": "battle", "lines": [{ "who": "sergeant", "say": "It's clear. Drive!", "by": "radio" }] },
+    "standing": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "sergeant",
+          "say": "Why are they standing? If a driver is down, get next to the truck and take the wheel!",
+          "by": "radio"
+        }
+      ]
+    }
   },
   "events": {
     "opening": {
       "name": "Opening",
       "when": { "after": "0:03" },
-      "do": [{ "talk": "opening" }, { "wait": "0:40" }, { "order": "trucks", "do": "move", "along": "road" }]
+      "do": [
+        { "countdown": "time_left", "for": "15:00" },
+        { "show": "time_left", "text": "Time left", "like": "time" },
+        { "talk": "opening" },
+        { "wait": "0:40" },
+        { "order": "trucks", "do": "move", "along": "road" }
+      ]
     },
     "ambush": {
       "name": "The ambush",
       "note": "Whoever comes close first sets it off: the trucks or the squad.",
       "when": { "enters": "ambush", "who": "west" },
-      "do": [
-        { "order": "raiders", "do": "attack", "place": "ambush" },
-        { "order": "trucks", "do": "stop" },
-        { "talk": "ambush" }
-      ]
+      "do": [{ "order": "raiders", "do": "attack", "place": "ambush" }, { "order": "trucks", "do": "stop" }, { "talk": "ambush" }]
     },
     "go_on": {
       "name": "The road is clear",
@@ -95,6 +111,19 @@
       "name": "No truck is left",
       "when": { "gone": "trucks" },
       "do": [{ "fail": "trucks_through" }, { "end": "lost", "why": "No truck got through." }]
+    },
+    "time_is_up": {
+      "name": "Time is up",
+      "note": "Without this, a player who stops could sit here for ever. Change the time in \"Opening\", or delete both.",
+      "when": { "ran_out": "time_left" },
+      "do": [{ "end": "lost", "why": "The trucks never came." }]
+    },
+    "standing": {
+      "name": "The trucks stand",
+      "note": "A truck stops when its driver is shot, until somebody else takes the wheel.",
+      "when": { "all": [{ "after": "0:05", "since": "go_on" }, { "alive": "trucks" }, { "not": { "done": "trucks_through" } }] },
+      "stays_true": "1:45",
+      "do": [{ "talk": "standing" }]
     }
   }
 }

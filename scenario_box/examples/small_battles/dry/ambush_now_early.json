@@ -1,0 +1,13 @@
+{
+  "scenario": "ambush",
+  "seed": 1,
+  "minutes": 15,
+  "travel": "1:20",
+  "note": "The player says \"Now!\" before the trucks reach the charge, and pays for it",
+  "then": [
+    { "at": "0:45", "call": "now" },
+    { "at": "2:00", "kill": "ambushers", "leave": 6 },
+    { "at": "2:30", "kill": "trucks" }
+  ],
+  "expect": { "ending": "loud_morning", "ran": ["in_sight", "now", "spring_the_trap", "many_lost"], "failed": ["few_lost"] }
+}

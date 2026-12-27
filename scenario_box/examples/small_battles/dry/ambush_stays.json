@@ -1,0 +1,13 @@
+{
+  "scenario": "ambush",
+  "seed": 1,
+  "minutes": 16,
+  "travel": "1:20",
+  "note": "They stay and fight until it is too late to leave quietly",
+  "then": [
+    { "at": "1:40", "kill": "escort" },
+    { "at": "1:42", "kill": "escort_men" },
+    { "at": "1:45", "kill": "trucks" }
+  ],
+  "expect": { "ending": "loud_morning", "ran": ["stayed_too_long"], "failed": ["get_away"] }
+}

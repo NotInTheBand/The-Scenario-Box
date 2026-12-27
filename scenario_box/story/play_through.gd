@@ -90,6 +90,9 @@ func next() -> Dictionary:
 		out = _towards_a_goal()
 	if out.is_empty():
 		out = _first(_wins.map(func(n: String) -> Callable: return _for_event.bind(n, 0)))
+	# While somebody walks there is something to wait for.
+	if out.is_empty() and _run.t - _still > STUCK and _run.groups.keys().any(func(n: String) -> bool: return _is_ours(n) and _run.is_walking(n)):
+		return {}
 	if out.is_empty() and _run.t - _still > STUCK:
 		out = _anything()
 		if out.is_empty() and not _pushes and not _run.groups.keys().any(func(n: String) -> bool: return _is_ours(n) and (_run.is_walking(n) or _run.is_under_way(n))):
@@ -269,7 +272,10 @@ func _make_true(c: Dictionary, event: String, deep: int) -> Dictionary:
 	for pair in [["dead", "die"], ["wounded", "wound"], ["captured", "capture"]]:
 		if c.has(pair[0]) and c[pair[0]] is String:
 			var group: String = _run._group_of(c[pair[0]]) if not _run.s.groups.has(c[pair[0]]) else c[pair[0]]
-			return _unless_done({pair[1]: c[pair[0]]}) if _is_there(group) and not _is_ours(group) else {}
+			if not _is_there(group) or _is_ours(group):
+				return {}
+			var way: Variant = _get_there(group)
+			return way if way is Dictionary else _unless_done({pair[1]: c[pair[0]]})
 	if c.has("notices"):
 		return _first(_under(c.notices).filter(_is_there).map(func(who: String) -> Callable: return _notice.bind(who, c.get("what", c.get("who", "")))))
 	if c.has("ruined"):
@@ -359,7 +365,15 @@ func _kill(n: String, leave: int, at_once := false) -> Dictionary:
 	for g in _run.s.get("goals", {}).values():
 		if g.get("do") == "keep_alive" and (g.get("group") == n or g.get("person") in _run.s.groups[n].get("people", [])) and g.get("side", side) == side:
 			return {}
-	# Somebody of ours has to get there first.
+	var way: Variant = _get_there(n, at_once)
+	if way is Dictionary:
+		return way
+	# Nobody is left of it after that. So if it is there once more, it was sent anew.
+	return {"kill": n} if leave == 0 else _unless_done({"kill": n, "leave": leave})
+
+
+# Somebody of ours has to get there first: the way, {} while it has to wait, or null once somebody is near.
+func _get_there(n: String, at_once := false) -> Variant:
 	var ours: Array = _run.groups.keys().filter(func(g: String) -> bool: return _is_ours(g) and _is_there(g))
 	if ours.any(_goes_to.bind(n)) and not at_once:
 		return {}
@@ -380,8 +394,7 @@ func _kill(n: String, leave: int, at_once := false) -> Dictionary:
 					return out
 			if waits or ours.any(_run.is_walking) or _run.is_under_way(n):
 				return {}
-	# Nobody is left of it after that. So if it is there once more, it was sent anew.
-	return {"kill": n} if leave == 0 else _unless_done({"kill": n, "leave": leave})
+	return null
 
 
 func _notice(who: String, what: Variant) -> Dictionary:

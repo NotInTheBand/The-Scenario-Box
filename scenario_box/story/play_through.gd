@@ -239,7 +239,8 @@ func _for_event(n: String, deep: int) -> Dictionary:
 	if deep > DEEP or _hurts.has(n):
 		return {}
 	var why: Dictionary = _run.engine.why_not(n)
-	if why.is_empty() or why.runs > 0 or not why.listens:
+	# One that repeats may have to run again, such as "a wave is beaten" until five are.
+	if why.is_empty() or why.runs > 0 and not _run.s.events[n].has("repeat") or not why.listens:
 		return {}
 	# Whoever already stands in one of the places that this trigger asks for stays there, and doesn't leave for the next one.
 	var there: Array = why.conditions.filter(func(one: Dictionary) -> bool: return one.met and one.condition.has("enters")).map(func(one: Dictionary) -> Variant: return one.condition.get("who"))
@@ -379,7 +380,8 @@ func _kill(n: String, leave: int, at_once := false) -> Dictionary:
 					return out
 			if waits or ours.any(_run.is_walking) or _run.is_under_way(n):
 				return {}
-	return _unless_done({"kill": n} if leave == 0 else {"kill": n, "leave": leave})
+	# Nobody is left of it after that. So if it is there once more, it was sent anew.
+	return {"kill": n} if leave == 0 else _unless_done({"kill": n, "leave": leave})
 
 
 func _notice(who: String, what: Variant) -> Dictionary:

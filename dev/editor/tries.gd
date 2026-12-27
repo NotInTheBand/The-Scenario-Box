@@ -117,6 +117,15 @@ func _pages_fit() -> void:
 		await t._wait(0.15)
 		var out := _sticking_out(sheet, sheet)
 		ok("%s fits at 150%%: %s" % [layer, out], sheet.visible and out.is_empty())
+	# Whatever is chosen, the panel at the right keeps its width. Otherwise the map would jump to the side.
+	var wider := []
+	for id in _one_of_each():
+		desk.choose([id])
+		await t._wait(0.05)
+		if w._right.size.x > w.RIGHT + 0.5:
+			wider.append("%s %d" % [id, w._right.size.x])
+	desk.choose([])
+	ok("the panel at the right keeps its width: %s" % [wider], wider.is_empty())
 	desk.take_layer("talks")
 	await t._wait(0.15)
 	ok("what is said has room", sheet.now().find_children("*", "TextEdit", true, false).all(func(f: Control) -> bool: return f.size.x > 300.0))
@@ -137,6 +146,15 @@ func _pages_fit() -> void:
 	w.look.larger = was
 	w._fit_window()
 	desk.choose([])
+
+
+func _one_of_each() -> Array:
+	var out := []
+	for id: String in desk.edits.ids():
+		var kind := id.left(id.rfind("."))
+		if not out.any(func(o: String) -> bool: return o.left(o.rfind(".")) == kind):
+			out.append(id)
+	return out
 
 
 func _sticking_out(from: Control, of: Control) -> Array:

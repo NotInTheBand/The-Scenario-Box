@@ -446,10 +446,10 @@ func _battle() -> void:
 		words = func(text: String) -> String: return text,
 	})
 	for part in ["players", "works", "placing", "host"]:
-		screens.show({m = "loading", part = part, share = 0.5})
+		screens.show({m = "loading", part = part, share = 0.5, title = "The Crossing", pack = "crossing", scenario = "crossing"})
 		_check("a word while waiting: " + part, _waits() == words["wait." + part])
-		if part == "players":
-			await _shot("5d-waiting")
+		if part in ["players", "works"]:
+			await _shot("5d-waiting" if part == "players" else "5d-curtain")
 	screens.show({m = "loading", part = "map", share = 0.1})
 	_check("the game has a picture of its own while a map loads", _waits() == "")
 	screens.show({m = "loading", part = "host"})
@@ -956,6 +956,8 @@ func _tried_from_the_editor(data: Dictionary) -> void:
 
 
 func _waits() -> String:
+	if screens._curtain != null:
+		return screens._curtain.get_meta("words").text
 	return screens._wait.find_children("*", "Label", true, false)[0].text if screens._wait != null else ""
 
 

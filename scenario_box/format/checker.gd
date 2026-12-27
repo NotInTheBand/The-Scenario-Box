@@ -206,12 +206,18 @@ func _too_much(what: String, paths: Array, most_files: int, most: int) -> void:
 
 
 func _media_in(x, named: Dictionary) -> void:
+	if not r.files.keys().any(func(path: String) -> bool: return path.get_extension() in ["ogg", "png"]):
+		return
+	_look_for_media(x, named)
+
+
+func _look_for_media(x, named: Dictionary) -> void:
 	if x is Dictionary:
 		for v in x.values():
-			_media_in(v, named)
+			_look_for_media(v, named)
 	elif x is Array:
 		for v in x:
-			_media_in(v, named)
+			_look_for_media(v, named)
 	elif x is String and r.files.has(x) and x.get_extension() in ["ogg", "png"]:
 		named[x] = true
 

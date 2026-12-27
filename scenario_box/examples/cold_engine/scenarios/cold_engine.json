@@ -1,25 +1,48 @@
 {
   "format": 1,
   "version": "1.0",
-  "note": "The way out runs west along one road, over a crossing about halfway to the truck. The patrol comes from a second road in the north-west, behind hedges.",
+  "note": "The way out runs west along one road, over a crossing about halfway to the truck. A wood south of the crossing hides whoever comes that way. The patrol comes from the north-west, behind hedges, or down the road from the village: it differs from start to start.",
   "title": "@cold.title",
   "about": "@cold.about",
   "minutes": 8,
-  "map": { "code": "A3-0C5T-R1H1W2-F-KWLT1", "game": "0.1.261" },
-  "sides": { "west": { "led_by": "players" }, "east": { "led_by": "story" } },
+  "map": {
+    "code": "A3-0C5T-R1H1W2-F-KWLT1",
+    "game": "0.1.261",
+    "works": {
+      "post_pit_1": { "kind": "foxhole", "side": "east", "at": [752, -14], "facing": 90 },
+      "post_pit_2": { "kind": "foxhole", "side": "east", "at": [754, 14], "facing": 90 }
+    },
+    "buildings": {
+      "home_house": { "kind": "farm", "at": [1000, -26], "size": [11, 10], "facing": 180, "seed": 4, "yard": "farmyard" },
+      "home_barn": { "kind": "barn", "at": [972, -28], "size": [12, 7.5], "facing": 180, "seed": 9 }
+    },
+    "props": {
+      "post_crates": { "kind": "crates", "at": [742, 10], "seed": 3 },
+      "home_crates_1": { "kind": "crates", "at": [985, -14], "seed": 5 },
+      "home_crates_2": { "kind": "crates", "at": [988, -16], "seed": 6 }
+    }
+  },
+  "sides": {
+    "west": { "led_by": "players" },
+    "east": { "led_by": "story" }
+  },
   "seats": { "leader": { "side": "west", "name": "@seat.leader" } },
   "ends_by": "events",
   "places": {
     "home": { "at": [1005, 2], "radius": 50 },
     "crossing": { "at": [733, -2], "radius": 45 },
     "wreck": { "at": [413, -5], "radius": 40 },
-    "north_road": { "at": [100, -269], "radius": 30 }
+    "north_road": { "at": [100, -269], "radius": 30 },
+    "village_road": { "at": [140, -3], "radius": 25 },
+    "crossing_wood": { "at": [755, 95], "radius": 35 }
   },
   "values": {
     "load": { "type": "switch", "start": false },
     "leave": { "type": "switch", "start": false },
     "cargo": { "type": "switch", "start": false },
-    "home": { "type": "switch", "start": false }
+    "home": { "type": "switch", "start": false },
+    "from_village": { "type": "number", "start": 0, "least": 0, "most": 1, "note": "1: the patrol comes down the road from the village" },
+    "to_closed": { "type": "number", "start": 0, "least": 0, "most": 720 }
   },
   "groups": {
     "carrier": { "side": "west", "units": ["apc"], "at": "home", "seat": "leader" },
@@ -41,12 +64,20 @@
       "at": "north_road",
       "waits": true,
       "order": { "do": "attack", "place": "wreck" }
+    },
+    "post_gun": {
+      "side": "east",
+      "units": ["mg"],
+      "at": "crossing",
+      "with": { "difficulty": "hard" },
+      "order": { "do": "hold", "place": "crossing" }
     }
   },
   "goals": {
     "reach_truck": { "do": "reach", "place": "wreck", "group": "squad", "text": "@goal.reach" },
-    "bring_home": { "do": "story", "after": "reach_truck", "text": "@goal.home" },
-    "save_crates": { "do": "story", "waits": true, "optional": true, "text": "@goal.crates" }
+    "bring_home": { "do": "story", "after": "reach_truck", "text": "@goal.home", "place": "home" },
+    "save_crates": { "do": "story", "waits": true, "optional": true, "text": "@goal.crates" },
+    "everybody": { "do": "story", "optional": true, "unless_failed": true, "text": "@goal.both" }
   },
   "talks": {
     "opening": {
@@ -60,10 +91,7 @@
     },
     "found": {
       "kind": "story",
-      "lines": [
-        { "who": "tomas", "say": "@found.1", "by": "near" },
-        { "who": "ilva", "say": "@found.2", "by": "near" }
-      ],
+      "lines": [{ "who": "tomas", "say": "@found.1", "by": "near" }, { "who": "ilva", "say": "@found.2", "by": "near" }],
       "then_ask": {
         "text": "@choice.ask",
         "within": "0:30",
@@ -80,7 +108,14 @@
     "loaded": { "kind": "story", "lines": [{ "who": "ilva", "say": "@loaded.1", "by": "shout" }] },
     "leaving": { "kind": "story", "lines": [{ "who": "ilva", "say": "@leaving.1", "by": "near" }] },
     "carrier_lost": { "kind": "battle", "lines": [{ "who": "base", "say": "@carrier.1", "by": "radio" }] },
-    "hurry": { "kind": "battle", "lines": [{ "who": "base", "say": "@hurry.1", "by": "radio" }] }
+    "hurry": { "kind": "battle", "lines": [{ "who": "base", "say": "@hurry.1", "by": "radio" }] },
+    "patrol_village": { "kind": "battle", "lines": [{ "who": "tomas", "say": "@patrol.2", "by": "shout" }] },
+    "mourned": { "kind": "battle", "lines": [{ "who": "ilva", "say": "@mourned.1", "by": "near" }] },
+    "waiting": { "kind": "chatter", "lines": [{ "who": "tomas", "say": "@waiting.1", "by": "radio" }] },
+    "halfway": {
+      "kind": "chatter",
+      "lines": [{ "who": "tomas", "say": "@halfway.1", "by": "near" }, { "who": "ilva", "say": "@halfway.2", "by": "near" }]
+    }
   },
   "endings": {
     "full_load": { "result": "won", "title": "@end.full.title", "text": "@end.full" },
@@ -89,8 +124,10 @@
   },
   "briefing": [
     { "say": "@brief.1", "who": "base", "look": "wreck" },
+    { "say": "@brief.4", "who": "base" },
     { "say": "@brief.2", "who": "base", "look": "crossing" },
-    { "say": "@brief.3", "who": "base" },
+    { "say": "@brief.5", "who": "roan", "look": "crossing_wood" },
+    { "say": "@brief.3", "who": "base", "look": "home" },
     { "draw": "arrow", "from": "home", "to": "crossing", "ink": "blue" },
     { "draw": "arrow", "from": "crossing", "to": "wreck", "ink": "blue" },
     { "draw": "cross", "at": "crossing", "ink": "red" }
@@ -100,18 +137,24 @@
       "when": { "after": "0:03" },
       "do": [
         { "card": "@cold.title", "sub": "@cold.time" },
+        { "set": "from_village", "to": "=math.random(0, 1)" },
         { "mark": "@mark.truck", "place": "wreck", "ink": "blue" },
-        { "talk": "opening" }
+        { "talk": "opening" },
+        { "countdown": "to_closed", "for": "11:30" },
+        { "show": "to_closed", "text": "@cold.to_closed", "like": "time" }
       ]
     },
-    "at_the_truck": {
-      "when": { "done": "reach_truck" },
-      "do": [{ "talk": "found" }]
-    },
+    "at_the_truck": { "when": { "done": "reach_truck" }, "do": [{ "talk": "found" }] },
     "patrol_comes": {
       "note": "Also comes by itself when the player takes too long.",
       "when": { "any": [{ "value": "load" }, { "value": "leave" }, { "after": "6:00" }] },
-      "do": [{ "send": "patrol" }, { "look": "north_road" }, { "talk": "patrol_seen" }]
+      "do": [
+        {
+          "if": { "value": "from_village", "equals": 1 },
+          "then": [{ "send": "patrol", "at": "village_road" }, { "look": "village_road" }, { "talk": "patrol_village" }],
+          "else": [{ "send": "patrol" }, { "look": "north_road" }, { "talk": "patrol_seen" }]
+        }
+      ]
     },
     "loading": {
       "when": { "value": "load" },
@@ -120,16 +163,10 @@
         { "talk": "loading" },
         { "wait": "1:00" },
         { "owner": "stranded", "to": "player" },
-        {
-          "if": { "vehicles": "carrier", "at_least": 1 },
-          "then": [{ "set": "cargo", "to": true }, { "talk": "loaded" }]
-        }
+        { "if": { "vehicles": "carrier", "at_least": 1 }, "then": [{ "set": "cargo", "to": true }, { "talk": "loaded" }] }
       ]
     },
-    "leaving": {
-      "when": { "value": "leave" },
-      "do": [{ "owner": "stranded", "to": "player" }, { "talk": "leaving" }]
-    },
+    "leaving": { "when": { "value": "leave" }, "do": [{ "owner": "stranded", "to": "player" }, { "talk": "leaving" }] },
     "cut_off": {
       "note": "Who leaves at once gets the patrol across the road home instead of at the truck.",
       "when": { "all": [{ "value": "leave" }, { "alive": "patrol" }] },
@@ -149,37 +186,54 @@
       "do": [{ "set": "cargo", "to": false }, { "talk": "carrier_lost" }]
     },
     "hurry": {
-      "when": { "all": [{ "after": "9:30" }, { "not": { "value": "home" } }] },
+      "when": { "all": [{ "value": "to_closed", "at_most": 120, "at_least": 1 }, { "not": { "value": "home" } }] },
       "do": [{ "talk": "hurry" }]
     },
     "back_home": {
       "when": { "enters": "home", "who": "stranded", "share": "all" },
-      "do": [{ "finish": "bring_home" }, { "set": "home", "to": true }]
+      "do": [{ "finish": "bring_home" }, { "set": "home", "to": true }, { "hide": "to_closed" }]
     },
     "end_full": {
       "when": { "all": [{ "value": "home" }, { "value": "cargo" }, { "not": { "dead": "ilva" } }, { "not": { "dead": "tomas" } }] },
       "do": [{ "finish": "save_crates" }, { "end": "full_load" }]
     },
     "end_empty": {
-      "when": { "all": [{ "value": "home" }, { "not": { "value": "cargo" } }, { "not": { "dead": "ilva" } }, { "not": { "dead": "tomas" } }] },
-      "do": [{ "end": "empty_hands" }]
+      "when": {
+        "all": [{ "value": "home" }, { "not": { "value": "cargo" } }, { "not": { "dead": "ilva" } }, { "not": { "dead": "tomas" } }]
+      },
+      "do": [{ "fail": "save_crates" }, { "end": "empty_hands" }]
     },
     "end_one": {
       "when": { "all": [{ "value": "home" }, { "any": [{ "dead": "ilva" }, { "dead": "tomas" }] }] },
-      "do": [{ "end": "one_seat" }]
+      "do": [
+        { "if": { "value": "cargo" }, "then": [{ "finish": "save_crates" }], "else": [{ "fail": "save_crates" }] },
+        { "end": "one_seat" }
+      ]
     },
     "squad_gone": {
       "note": "The mission would end by itself too, but without saying why.",
       "when": { "all": [{ "gone": "squad" }, { "not": { "done": "reach_truck" } }] },
-      "do": [{ "end": "lost", "why": "@end.squad" }]
+      "do": [{ "fail": "reach_truck" }, { "end": "lost", "why": "@end.squad" }]
     },
     "both_dead": {
       "when": { "all": [{ "gone": "stranded" }, { "not": { "value": "home" } }] },
-      "do": [{ "fail": "bring_home" }, { "end": "lost", "why": "@end.dead" }]
+      "do": [{ "fail": "reach_truck" }, { "fail": "bring_home" }, { "end": "lost", "why": "@end.dead" }]
     },
     "too_late": {
-      "when": { "all": [{ "after": "12:00" }, { "not": { "value": "home" } }] },
-      "do": [{ "end": "lost", "why": "@end.late" }]
+      "when": { "all": [{ "ran_out": "to_closed" }, { "not": { "value": "home" } }] },
+      "do": [{ "fail": "reach_truck" }, { "fail": "bring_home" }, { "end": "lost", "why": "@end.late" }]
+    },
+    "one_dead": {
+      "when": { "any": [{ "dead": "ilva" }, { "dead": "tomas" }] },
+      "do": [{ "fail": "everybody" }, { "if": { "alive": "stranded" }, "then": [{ "talk": "mourned" }] }]
+    },
+    "waiting": {
+      "when": { "all": [{ "after": "1:20" }, { "not": { "done": "reach_truck" } }, { "alive": "stranded" }] },
+      "do": [{ "talk": "waiting" }]
+    },
+    "halfway": {
+      "when": { "all": [{ "done": "reach_truck" }, { "enters": "crossing", "who": "stranded" }] },
+      "do": [{ "talk": "halfway" }]
     }
   }
 }

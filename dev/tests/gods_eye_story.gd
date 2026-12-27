@@ -427,6 +427,11 @@ func test_told_the_way_it_was_made() -> void:
 	check(o[0].events()[n].then.begins_with("order") and not o[0].events()[n].then.contains("hand"), o[0].events()[n].then)
 
 
+func test_a_switch_named_like_its_trigger() -> void:
+	var o := begun(ProjectSettings.globalize_path("res://scenario_box/examples/small_battles"), "last_stand")
+	check(o[0].events().mines_north.when.contains("mines north"), str(o[0].events().mines_north))
+
+
 func test_people_of_the_pack() -> void:
 	var o := begun()
 	check(o[0].people().orlov.here and not o[0].people().hale.here, str(o[0].people()))

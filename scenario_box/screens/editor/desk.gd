@@ -1369,15 +1369,21 @@ func add_with_tool(at: Vector2) -> String:
 	return edits.add(tool.layer, made)
 
 
-# A group is called after its unit, with a number from the second one on.
+## The name of the area or town that a point lies in, "" for open land.
+func place_at(p: Vector2) -> String:
+	var area := area_at(p)
+	return mission.title(area) if area != "" else town_at(p)
+
+
+# A group is called after its unit, with a number from the second one on. One that players have to fight says so, because the
+# first squad of the enemy would be "Rifle squad 2" otherwise.
 func _add_to_mission(made: Dictionary) -> String:
 	if tool.layer == "areas":
 		return add_area(made)
 	if tool.layer == "routes":
 		return mission.add("places", made, say("one.route"))
-	var called: String = mission.unit_name(tool.kind)
-	var after: String = mission.free_name("groups", called).trim_prefix(called.to_lower().replace(" ", "_").replace("-", "_"))
-	made["name"] = called + after.replace("_", " ")
+	var called: String = mission.enemy_name(tool.kind) if mission.is_enemy(str(made.get("side", ""))) else mission.unit_name(tool.kind)
+	made["name"] = called + mission.free_name("groups", called).trim_prefix(mission.as_name(called, "group")).replace("_", " ")
 	return mission.add("groups", made, called)
 
 
@@ -1407,6 +1413,18 @@ func towns_without_area(middle: Vector2) -> Array:
 func area_on_town(id: String) -> String:
 	var town: Dictionary = entry(id)
 	return add_area({"at": town.at.duplicate(), "radius": clampi(roundi(map_data.width_of("country.towns", town) * 0.5), 20, 150)})
+
+
+## An area for the town around a point, the one that is there or a new one. "" outside of towns.
+func area_on_town_at(p: Vector2) -> String:
+	for id in ids("country.towns"):
+		var town: Variant = entry(id)
+		if town is Dictionary and town.get("name") is String and town_at(p) == town.name and town.name != "":
+			for area in mission.ids("areas"):
+				if mission.title(area) == town.name:
+					return area
+			return area_on_town(id)
+	return ""
 
 
 ## The building at `p`, one of the maker's own or of the map, or {}.

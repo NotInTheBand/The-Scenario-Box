@@ -1,0 +1,14 @@
+{
+  "scenario": "convoy",
+  "seed": 1,
+  "minutes": 16,
+  "travel": "0:40",
+  "note": "On hard there is a second machine gun in the village",
+  "chosen": { "difficulty": "hard" },
+  "then": [
+    { "at": "2:00", "kill": "village_guard" },
+    { "at": "2:30", "kill": "second_gun" },
+    { "at": "3:30", "kill": "raiders" }
+  ],
+  "expect": { "ending": "every_loaf" }
+}

@@ -114,6 +114,7 @@ func _own_missions() -> void:
 	await _a_raid()
 	await _a_convoy()
 	await _by_road()
+	await _counterattack()
 	await _ground_stays()
 	await _mended()
 	await _goal_after_goal()
@@ -3658,7 +3659,7 @@ func _never_stuck() -> void:
 	ok("then it can be played", asked.size() == 1 and w._sheet == null)
 
 	# The enemy it was about is gone.
-	desk.choose(["groups.rifle_squad_2"])
+	desk.choose(["groups.enemy_rifle_squad"])
 	await t.key(KEY_DELETE)
 	await t._wait(0.1)
 	await _press_in_sheet(say("used.remove_only"))
@@ -6668,7 +6669,7 @@ func _mended() -> void:
 			await t._wait(0.45)
 			ok("in one step", w.found.any(func(f: Dictionary) -> bool: return f.get("raw", "") == raw))
 	var again: Array = w.found.filter(func(f: Dictionary) -> bool: return str(f.get("raw", "")).contains("waits, but no event ever sends"))
-	w.mend.ways(again[0])[1][1].call()
+	w.mend.ways(again[0])[2][1].call()
 	w._wait_check = 0.0
 	await t._wait(0.45)
 	ok("a trigger for those who wait, whole from the start", desk.chosen.size() == 1 and mission.entry(desk.chosen[0]).do == [{"send": "late"}] and not w.found.any(func(f: Dictionary) -> bool: return str(f.get("raw", "")).contains("no event ever sends")))
@@ -6790,6 +6791,103 @@ func _a_raid() -> void:
 
 
 ## A convoy: a way on the map, the goal to stop it in time, and the first drawing of the briefing where they meet.
+## Take a town, then the enemy wants it back: what a maker builds first, and what used to be won before anybody came.
+func _counterattack() -> void:
+	print("--- a counterattack")
+	var fresh: Dictionary = w.files.fresh("Weir")
+	fresh["map"] = {"code": "W2-MADE-UP-1", "country": {"towns": {"weir": {"at": [0, 0], "kind": "town", "radius": 60, "name": "Weir"}}}}
+	w.work_on(fresh, false)
+	w._close_picker()
+	w.set_work("mission")
+	await t._wait(0.4)
+	var town: Dictionary = desk.entry("country.towns.weir")
+	var place := "weir"
+	await look(town.at[0], town.at[1], 0.6)
+	desk.side = "west"
+	desk.take_tool("groups", "rifles")
+	await t.click(on(town.at[0] - 400, town.at[1] + 200))
+	desk.side = "east"
+	desk.take_tool("groups", "rifles")
+	await t.click(on(town.at[0], town.at[1]))
+	var garrison: String = desk.chosen[0]
+	ok("the enemy's first squad says whose it is: " + desk.title_of(garrison), desk.title_of(garrison) == "Enemy rifle squad" and garrison == "groups.enemy_rifle_squad")
+	await t.click(on(town.at[0] + 250, town.at[1]))
+	ok("and the second has a number", desk.title_of(desk.chosen[0]) == "Enemy rifle squad 2")
+	mission.call_it(desk.chosen[0], "Reserve")
+	ok("a name of one's own renames it in the file, too", mission.entry("groups.reserve") is Dictionary)
+	await t.key(KEY_ESCAPE)
+	# Hold: the place where they stand is filled in.
+	desk.choose([garrison])
+	await t._wait(0.1)
+	mission.change(garrison, {"owner": "story"})
+	w._details.mission_details._order_to("hold")
+	ok("who holds stays where they are %s" % [mission.entry(garrison).get("order")], mission.entry(garrison).order == {"do": "hold", "place": place} and mission.title("places." + place) == town.name)
+	ok("players read where, not what the group is called", w.quick.text_for({"do": "destroy", "group": mission.name_of(garrison)}) == say("goal.as.destroy_at", {"place": town.name}))
+	await t._wait(0.1)
+	w._details.mission_details._order_to("attack")
+	await t._wait(0.2)
+	mission.change(garrison, {"order": null})
+	w._details.mission_details._order_to("move")
+	await t._wait(0.2)
+	ok("what an order needs is asked for at once", w.blank.is_open())
+	w.blank.close()
+	mission.change(garrison, {"order": null})
+	# The goal, and those who come once it is reached.
+	mission.add("goals", {"do": "take", "place": place, "text": "Take Weir"}, "take weir")
+	desk.choose(["groups.reserve"])
+	mission.change("groups.reserve", {"waits": true})
+	await t._wait(0.2)
+	await t.push(w.blank.empty_text("when"))
+	ok("when they come is asked right there", w.blank.is_open())
+	await t.write("take weir done")
+	await t.shot("64-comes-when")
+	await t.key(KEY_ENTER)
+	await t._wait(0.2)
+	var by: Array = w.quick.senders_of("groups.reserve")
+	ok("one trigger sends them, and the map stays", by.size() == 1 and mission.entry(by[0]).when == {"done": "take_weir"} and mission.entry(by[0]).do == [{"send": "reserve"}] and desk.chosen == ["groups.reserve"])
+	w._wait_check = 0.0
+	await t._wait(0.5)
+	var late: Array = w.found.filter(func(f: Dictionary) -> bool: return str(f.get("raw", "")).contains("comes too late"))
+	ok("it is said that they come too late: %s" % [late.map(func(f: Dictionary) -> String: return f.text)], late.size() == 1)
+	await t.shot("65-too-late")
+	# With two goals open at once nobody knows which is last. Then the dry run says it.
+	mission.add("goals", {"do": "destroy", "group": mission.name_of(garrison), "text": "Destroy them"}, "destroy")
+	w.dry_run()
+	await t._wait(0.3)
+	await t.push(say("dry.through"))
+	await _until(func() -> bool: return w.dry._ended)
+	await t._wait(0.2)
+	ok("the dry run says it, too: " + w.dry._outcome, w.dry._warns)
+	await t.shot("66-too-late-in-the-dry-run")
+	w.leave_dry_run()
+	mission.remove(["goals.destroy"])
+	var ways: Array = w.mend.ways(late[0])
+	ok("ways out: %s" % [ways.map(func(way: Array) -> String: return way[0])], ways.size() == 3)
+	ways[0][1].call()
+	w._wait_check = 0.0
+	await t._wait(0.5)
+	ok("the first makes the goal that comes after it %s" % [w.found.map(func(f: Dictionary) -> String: return f.text)], mission.ids("goals").size() == 2 and mission.entry(mission.ids("goals")[1]).after == "take_weir" and not w.found.any(func(f: Dictionary) -> bool: return str(f.get("raw", "")).contains("too late")))
+	w.dry_run()
+	await t._wait(0.3)
+	await t.push(say("dry.through"))
+	await _until(func() -> bool: return w.dry._ended)
+	ok("and now they are fought: " + w.dry._outcome, not w.dry._warns and w.dry._outcome != "")
+	w.leave_dry_run()
+	# A choice made while a name is still being written: both count, and the panel shows what belongs to the choice.
+	mission.add("goals", {"do": "destroy", "text": "New goal"}, "new")
+	desk.choose(["goals.new"])
+	await t._wait(0.3)
+	var fields: Array = w._details.find_children("*", "LineEdit", true, false).filter(func(one: LineEdit) -> bool: return one.text == "New goal")
+	fields[0].grab_focus()
+	fields[0].text = "Take it back"
+	var picks: Array = w._details.find_children("*", "OptionButton", true, false)
+	var kinds: Array = mission.words.goals.keys()
+	picks[0].item_selected.emit(kinds.find("take"))
+	await t._wait(0.3)
+	var shown: Array = w._details.find_children("*", "OptionButton", true, false)
+	ok("a kind chosen while the name is written: %s" % [mission.entry("goals.new")], mission.entry("goals.new").do == "take" and mission.entry("goals.new").text == "Take it back" and not is_instance_valid(picks[0]) and shown[0].selected == kinds.find("take"))
+
+
 func _a_convoy() -> void:
 	print("--- a convoy")
 	w.work_on(w.files.fresh("Convoy"), false)

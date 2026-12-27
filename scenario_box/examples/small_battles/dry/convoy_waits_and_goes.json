@@ -1,0 +1,14 @@
+{
+  "scenario": "convoy",
+  "seed": 1,
+  "minutes": 16,
+  "travel": "0:40",
+  "note": "The trucks wait for the fight in the south, then go on when they are told to",
+  "then": [
+    { "at": "2:00", "kill": "village_guard" },
+    { "at": "2:20", "call": "wait_here" },
+    { "at": "3:40", "kill": "raiders" },
+    { "at": "3:50", "call": "go_on" }
+  ],
+  "expect": { "ending": "every_loaf", "ran": ["wait_here", "go_on"], "never": ["waited_long", "truck_lost", "standing"] }
+}

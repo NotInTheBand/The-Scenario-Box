@@ -47,6 +47,9 @@ The switch **Mission** (Ctrl+2) opens with **Groups**.
 1. Choose the side, choose a unit above the map, click. The player leads what is placed for their side, and the game's AI leads the other side.
    A click beside the map places nothing and says so. A group that ends up out there, for example after another map was chosen, is among the problems.
 2. On the right: more units, who leads it, whether it comes later, its first order. Below "Who leads it" a sentence says what they will do with that: the game's AI goes for the nearest enemies, and with an order to go, attack or hold it only takes the place as its aim. If it is told to hold, the check says that they may leave again, with a button that lets triggers lead them.
+   Told to **hold**, a group gets the area or town it stands in as its place. Other orders ask at once for what they need.
+   Under **Comes later** stands "Comes when": a list of goals, areas and groups, and one click makes the trigger that sends them. Once there is one, its words stand there and lead to it.
+   An enemy group is called "Enemy rifle squad" until the maker names it, and a goal to destroy it says where it stands: "Destroy the enemy at Weir".
 3. **Areas** and **Routes** are drawn the same way. Goals and orders need them.
 4. **New person** in a group gives a soldier a name, a skill and more. Somebody who only speaks needs no group. Under **People**, **Put them on the map…** gives one of those a place with a click: alone, on their feet, and led by triggers.
 5. With a group chosen, a right click on the map, an area or a route says where it goes first. If the game's AI led it, triggers lead it from then on, because the AI would do it in its own way.
@@ -71,7 +74,8 @@ An **area** lies still, goes with a group or a person, or is where a group last 
 1. On the map: choose an area, a group or a person and press **G**. The goal has everything it needs, also a text, and the map stays. A group of the players can be kept alive, or has to be brought to an area.
 2. Or **Goals**, New goal: a list of everything that could be a goal here, such as "Take Mill" or "Destroy Lookout". A few letters are enough to find it.
 3. **One after the other:** G on a goal, or "The next goal", makes one that opens once it is reached. The page of goals shows them further in, each with its triggers, and "When it is reached" adds one. Arrows change the order.
-4. Without a goal that has to be reached, or a trigger that ends the mission, it can't be played. The list of problems says so from the start.
+4. **Won too early:** enemies who are sent when the last goal is reached come for nothing, because the mission is won at that moment. A warning says so, with buttons for a goal that comes after it: hold the place, destroy those who come, or another one. With several goals open at once only the dry run can tell: "Play it through" says it then.
+5. Without a goal that has to be reached, or a trigger that ends the mission, it can't be played. The list of problems says so from the start.
 
 ## 5. What happens
 

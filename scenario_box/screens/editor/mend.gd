@@ -75,6 +75,7 @@ const FOR := {
 	"The players lose here because": "_show_time",
 	"No event ever goes to the stage": "_stage_out",
 	"There is no seat, so nobody could play.": "_first_role",
+	"A group has between 1 and": "_alone_there",
 	"There is no ": "_choose_another",
 	THEY_LEAVE: "_let_stay",
 	DEAD_END: "_fail_without_them",
@@ -597,3 +598,15 @@ func _open_trigger(named: String, values: Dictionary, step: Dictionary) -> void:
 	var id: String = mission.add("events", {"name": words, "do": [step]}, words)
 	if id != "":
 		_in_trigger(id, "when", func() -> void: window._mission_sheet.begin(id))
+
+
+# A group with nobody but people with names: as many men as there are of them, as when one is placed on the map.
+func _alone_there(f: Dictionary, _name: String) -> Array:
+	var who: Variant = mission.entry(str(f.get("id", ""))).get("people") if _is_there(str(f.get("id", ""))) else null
+	if not who is Array or who.is_empty() or not who.all(func(p: Variant) -> bool: return p is String and _is_there("people." + p)):
+		return []
+	return [[say("alone") if who.size() == 1 else say("alone_many"), func() -> void:
+		mission._as_one(say("alone"), func() -> void:
+			for p in who:
+				mission.change("people." + p, {"soldier": true})
+			mission.change(str(f.id), {"units": ["rifles:%d" % who.size()]}))]]

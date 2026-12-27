@@ -6473,6 +6473,20 @@ func _ready_made() -> void:
 		edits.undo()
 	mission.add("groups", {"side": "east", "units": ["rifles"], "at": [30, 30], "name": "Raiders", "waits": true}, "raiders")
 	desk.choose([])
+	# Ctrl+K knows what should happen, too, and asks when.
+	w.anything.open()
+	w.blank._find.text = "explosion"
+	w.blank._fill()
+	ok("what should happen is found with Ctrl+K", not w.blank._shown.is_empty() and str(w.blank._shown[0][1]).contains("Explosion"))
+	w.blank.close()
+	# Goals are found by what people call them.
+	w.quick.ask_goal()
+	for wish in {"capture the bridge": "take", "defend": "hold", "eliminate all enemies": "destroy", "escape": "reach", "don't get seen": "story", "rescue the hostage": null}:
+		w.blank._find.text = wish
+		w.blank._fill()
+		var first: Dictionary = w.blank._shown[0][0] if not w.blank._shown.is_empty() else {}
+		ok("a goal called \"%s\"" % wish, first.get("do") == {"capture the bridge": "take", "defend": "hold", "eliminate all enemies": "destroy", "escape": "reach", "don't get seen": "story"}.get(wish) and not first.is_empty())
+	w.blank.close()
 	w.quick.ask_what_happens()
 	await t._wait(0.1)
 	await t.write("until helicopter")
@@ -8200,6 +8214,19 @@ func _gone_mended() -> void:
 	await t.shot("54-gone")
 	ok("or what names it goes, too", not about.call("“guards”").is_empty() and press.call(about.call("“guards”")[0], "Take out"))
 	await t._wait(0.5)
+	mission.add("people", {"name": "The pilot", "side": "west"}, "pilot")
+	mission.add("groups", {"name": "Pilot", "side": "west", "units": [], "at": [0, 60], "people": ["pilot"], "owner": "story"}, "pilot_group")
+	w._wait_check = 0.0
+	await t._wait(0.5)
+	var empty: Array = w.found.filter(func(f: Dictionary) -> bool: return f.get("id", "") == "groups.pilot_group")
+	ok("somebody alone in a group is one man, with one click", empty.any(func(f: Dictionary) -> bool: return press.call(f, say("mend.alone"))) and mission.entry("groups.pilot_group").units == ["rifles:1"] and mission.entry("people.pilot").soldier)
+	mission.add("groups", {"name": "Search", "side": "west", "units": ["rifles"], "at": [0, 0], "seat": "first"}, "search")
+	mission.add("places", {"name": "Home", "at": [-100, 0], "radius": 30}, "home")
+	mission.add("goals", {"do": "reach", "group": "pilot_group", "place": "home", "text": "Home"}, "home_goal")
+	ok("a goal for somebody who can be lost says so", w.quick.dead_ends() == ["goals.home_goal"])
+	mission.add("goals", {"do": "keep_alive", "person": "pilot", "text": "Alive"}, "alive")
+	ok("but not if their death loses the mission already", w.quick.dead_ends().is_empty())
+	mission.remove(["goals.home_goal", "goals.alive", "groups.search", "groups.pilot_group", "people.pilot"])
 	ok("and nothing names it any more", about.call("“guards”").is_empty())
 	mission.add("values", {"type": "switch", "start": false}, "lamp")
 	mission.add("events", {"name": "Fall back", "when": {"gone": "raiders"}, "do": [{"end": "won"}]}, "fall_back")
@@ -8348,7 +8375,7 @@ func _opened_by_answer() -> void:
 	await t.key(KEY_ENTER)
 	await t._wait(0.5)
 	var made: Array = edits.scenario.goals.values().filter(func(g: Dictionary) -> bool: return g.text == "Look after the child")
-	ok("the goal waits, isn't needed, and is what players have to do: %s" % [made], made.size() == 1 and made[0].get("waits") == true and made[0].get("optional") == true and made[0].do == "reach")
+	ok("the goal waits, counts only once it is open, and is what players have to do: %s" % [made], made.size() == 1 and made[0].get("waits") == true and made[0].get("once_open") == true and made[0].do == "reach")
 	ok("the step opens it", edits.scenario.events.values().any(func(e: Dictionary) -> bool: return e.do.any(func(step: Dictionary) -> bool: return step.has("start") and edits.scenario.goals.get(step.start) == made[0])))
 	await t.shot("59-goal-by-answer")
 	mission.change("goals." + str(edits.scenario.goals.keys()[-1]), {"waits": null})

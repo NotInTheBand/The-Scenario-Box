@@ -195,6 +195,8 @@ func _goal_words(id: String) -> String:
 		out.append(sheet.mission.title("sides." + e.side))
 	if sheet.mission._yes(e.get("optional")):
 		out.append(say("goal.optional"))
+	elif sheet.mission._yes(e.get("once_open")):
+		out.append(say("goal.needed_once_open"))
 	if sheet.mission._yes(e.get("waits")):
 		out.append(say("goal.by_trigger"))
 	return " · ".join(out)

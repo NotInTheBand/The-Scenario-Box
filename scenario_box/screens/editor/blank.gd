@@ -186,7 +186,7 @@ func ask(near: Rect2, kind: String, value: Variant, done: Callable, can_go := fa
 					several.append(name)
 				then.call(name if several == null else several)))
 	# Who is sent or ordered often isn't there yet.
-	if single == "group" and field in ["send", "order"] and window.mode != "loading":
+	if single == "group" and field in ["send", "order"] + HELPERS and window.mode != "loading":
 		_foot(say("blank.new_group"), func() -> void:
 			var then := _done
 			var at := _near
@@ -206,11 +206,14 @@ func ask(near: Rect2, kind: String, value: Variant, done: Callable, can_go := fa
 
 
 # Whom a trigger can order or send comes first. A group that a player leads doesn't listen to triggers.
+const HELPERS := ["first", "second"]          # blanks of the ready-made counter-attack
+const ORDERED := ["order"] + HELPERS
+
 func _those_first(some: Array, field: String) -> Array:
 	var fits := func(one: Array) -> bool:
 		var e: Variant = mission.entry("groups." + str(one[0]))
-		return not e is Dictionary or (mission.leader(e) != "player" if field == "order" else mission._yes(e.get("waits")) if field == "send" else true)
-	return some.filter(fits) + some.filter(func(one: Array) -> bool: return not fits.call(one)).map(func(one: Array) -> Array: return [one[0], one[1], say("blank.led_by_player") if field == "order" else say("blank.is_there")])
+		return not e is Dictionary or (mission.leader(e) != "player" if field in ORDERED else mission._yes(e.get("waits")) if field == "send" else true)
+	return some.filter(fits) + some.filter(func(one: Array) -> bool: return not fits.call(one)).map(func(one: Array) -> Array: return [one[0], one[1], say("blank.led_by_player") if field in ORDERED else say("blank.is_there")])
 
 
 ## A list of anything: `all` is [[value, text, small words, heading], ...].
@@ -323,7 +326,7 @@ static func _fit(one: Array, word: Array) -> int:
 ## The entries that fit, best first, and whether they have all of the words.
 func _found(text: String, among := _all) -> Array:
 	if text == "":
-		return [among, true]
+		return [among, true, true]
 	var wanted := _wanted(text)
 	var only: String = str(wanted[0][0]) if wanted.size() == 1 else ""
 	var whole := []                    # [how well, place in the list]. Sorting doesn't keep the order of equals
@@ -350,7 +353,8 @@ func _found(text: String, among := _all) -> Array:
 	# In a list of things to do, an explanation that happens to have the word is no answer if something else is.
 	if _kind == "list" and has_all and best.any(func(w: Array) -> bool: return w[0] < 20):
 		best = best.filter(func(w: Array) -> bool: return w[0] < 20)
-	return [best.slice(0, MOST if has_all else CLOSEST).map(func(w: Array) -> Array: return among[w[1]]), has_all]
+	var by_name: bool = has_all and best.any(func(w: Array) -> bool: return w[0] < 20)
+	return [best.slice(0, MOST if has_all else CLOSEST).map(func(w: Array) -> Array: return among[w[1]]), has_all, by_name]
 
 
 func _fill() -> void:
@@ -361,11 +365,11 @@ func _fill() -> void:
 	if _writes():
 		found = _all.duplicate()
 	_shown = found.slice(0, MOST)
-	if wanted != "" and _elsewhere.is_valid() and (not fits[1] or found.is_empty()):
+	if wanted != "" and _elsewhere.is_valid() and (not fits[2] or found.is_empty()):
 		if _others.is_empty():
 			_others = _elsewhere.call()
 		var there := _found(wanted, _others)
-		if there[1]:
+		if there[1] and (there[2] or found.is_empty() or not fits[1]):
 			_shown = there[0].slice(0, FROM_ELSEWHERE).map(func(one: Array) -> Array: return [{ELSE: one[0]}, say(one[3], {"what": one[1]}), ""]) + _shown
 	# What was written can become something new, also when nobody looks for the button.
 	if wanted != "" and _can_be_new(_kind) and not found.any(func(one: Array) -> bool: return str(one[1]).to_lower() == wanted):

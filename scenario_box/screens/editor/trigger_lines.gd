@@ -78,7 +78,7 @@ func fill() -> void:
 	_all.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	if sheet.id == "":
 		if _every == null:
-			_every = sheet.window.scripts.trigger_all.new()
+			_every = sheet.window.late.call("trigger_all").new()
 			_every.lines = self
 		_every.fill(_all)
 	else:
@@ -401,4 +401,4 @@ func _fill_map() -> void:
 	note.position = Vector2(0, MAP.y + 6)
 	_map.add_child(note)
 	add_child(_map)
-	plan.fit(area.grow(maxf(0.0, 60.0 - area.size.length() * 0.3)), 24.0)
+	plan.fit(area.grow(maxf(0.0, (400.0 - maxf(area.size.x, area.size.y)) * 0.5)), 24.0)      # closer, there would be no road to know the place by

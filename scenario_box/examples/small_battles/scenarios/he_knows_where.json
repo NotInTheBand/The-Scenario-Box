@@ -33,11 +33,60 @@
         "fold_lane": { "points": [[12, 200], [70, 150], [130, 90], [180, 6]] }
       },
       "woods": {
-        "north_wood": { "outline": [[-190, -250], [-80, -260], [-75, -130], [-180, -120]], "density": 70 },
-        "middle_wood": { "outline": [[-110, 34], [-40, 40], [-35, 110], [-105, 120]], "density": 60 },
-        "south_wood": { "outline": [[-210, 170], [-70, 185], [-80, 290], [-200, 300]], "density": 70 },
-        "east_wood": { "outline": [[215, -190], [310, -200], [320, -80], [225, -70]], "density": 65 },
-        "east_copse": { "outline": [[210, 90], [300, 95], [300, 190], [220, 180]], "density": 60 }
+        "north_wood": {
+          "outline": [
+            [-182, -242],
+            [-135, -251],
+            [-86, -251],
+            [-76, -218],
+            [-72, -172],
+            [-82, -137],
+            [-128, -127],
+            [-168, -138],
+            [-183, -164],
+            [-187, -207]
+          ],
+          "density": 70
+        },
+        "middle_wood": {
+          "outline": [[-101, 44], [-75, 36], [-44, 44], [-34, 75], [-40, 105], [-70, 117], [-100, 113], [-108, 77]],
+          "density": 60
+        },
+        "south_wood": {
+          "outline": [
+            [-194, 185],
+            [-162, 178],
+            [-115, 176],
+            [-84, 195],
+            [-69, 238],
+            [-89, 282],
+            [-121, 290],
+            [-160, 298],
+            [-192, 292],
+            [-205, 257],
+            [-211, 212]
+          ],
+          "density": 70
+        },
+        "east_wood": {
+          "outline": [
+            [222, -182],
+            [262, -198],
+            [304, -190],
+            [309, -158],
+            [314, -121],
+            [313, -87],
+            [273, -73],
+            [230, -78],
+            [219, -108],
+            [216, -151]
+          ],
+          "density": 65
+        },
+        "east_copse": {
+          "outline": [[221, 102], [255, 87], [290, 105], [301, 143], [290, 178], [260, 185], [226, 174], [215, 135]],
+          "density": 60
+        }
       },
       "hills": { "rise": { "kind": "hill", "points": [[-130, -70], [-60, -60]], "width": 90, "height": 6, "top": 15 } },
       "rivers": {},
@@ -149,7 +198,15 @@
     { "draw": "circle", "at": "mill", "ink": "red", "text": "@dorn.mill" },
     { "draw": "circle", "at": "kiln", "ink": "red", "text": "@dorn.kiln" },
     { "draw": "circle", "at": "fold", "ink": "red", "text": "@dorn.fold" },
-    { "draw": "cross", "at": "car_stop", "ink": "red", "text": "@dorn.brief.car" }
+    { "draw": "cross", "at": "car_stop", "ink": "red", "text": "@dorn.brief.car" },
+    {
+      "draw": "arrow",
+      "from": "kiln",
+      "to": "car_stop",
+      "ink": "red",
+      "text": "@dorn.brief.runs",
+      "if": { "value": "difficulty", "equals": "hard" }
+    }
   ],
   "talks": {
     "opening": {
@@ -216,7 +273,9 @@
     "dead": {
       "kind": "story",
       "lines": [{ "who": "okoro", "say": "@dorn.dead.1", "by": "radio" }, { "who": "haven", "say": "@dorn.dead.2", "by": "radio" }]
-    }
+    },
+    "runs": { "kind": "battle", "lines": [{ "who": "okoro", "say": "@dorn.runs.1", "by": "shout" }] },
+    "light": { "kind": "chatter", "lines": [{ "who": "okoro", "say": "@dorn.light.1", "by": "near" }] }
   },
   "events": {
     "hide_him": {
@@ -325,7 +384,7 @@
     },
     "nudge": {
       "when": {
-        "all": [{ "after": "1:50" }, { "not": { "value": "found" } }, { "not": { "value": "alarm" } }, { "not": { "value": "caught" } }]
+        "all": [{ "after": "1:35" }, { "not": { "value": "found" } }, { "not": { "value": "alarm" } }, { "not": { "value": "caught" } }]
       },
       "do": [{ "talk": "nudge" }]
     },
@@ -334,6 +393,18 @@
         "all": [{ "after": "3:05" }, { "not": { "value": "found" } }, { "not": { "value": "alarm" } }, { "not": { "value": "caught" } }]
       },
       "do": [{ "talk": "dog" }]
+    },
+    "light": {
+      "when": {
+        "all": [
+          { "after": "5:10" },
+          { "value": "to_car", "at_least": 126 },
+          { "not": { "value": "found" } },
+          { "not": { "value": "alarm" } },
+          { "not": { "value": "caught" } }
+        ]
+      },
+      "do": [{ "talk": "light" }]
     },
     "birds": {
       "when": {
@@ -362,8 +433,21 @@
       },
       "do": [
         { "set": "alarm", "to": true },
-        { "if": { "not": { "value": "leaving" } }, "then": [{ "talk": "alarm", "meanwhile": true }] },
-        { "if": { "value": "to_car", "at_least": 121 }, "then": [{ "countdown": "to_car", "for": "2:00" }] },
+        {
+          "if": { "not": { "value": "leaving" } },
+          "then": [
+            {
+              "if": { "value": "difficulty", "equals": "hard" },
+              "then": [{ "talk": "runs", "meanwhile": true }],
+              "else": [{ "talk": "alarm", "meanwhile": true }]
+            }
+          ]
+        },
+        {
+          "if": { "value": "difficulty", "equals": "hard" },
+          "then": [{ "if": { "value": "to_car", "at_least": 26 }, "then": [{ "countdown": "to_car", "for": "0:25" }] }],
+          "else": [{ "if": { "value": "to_car", "at_least": 121 }, "then": [{ "countdown": "to_car", "for": "2:00" }] }]
+        },
         { "wait": "0:40" },
         {
           "if": { "not": { "value": "caught" } },

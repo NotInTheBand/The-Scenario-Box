@@ -6,6 +6,7 @@ extends CanvasLayer
 ##   record: {best, before, new_best, endings: [{title, seen, new}]} or missing (`record` in library.gd),
 ##   decided: [{asked, name, text}], the questions of the story and what was answered, or missing,
 ##   played: [{side, side_name, role, who, me}], who had which role, and results: {side: "won" or "lost"} if they were against each other, or missing,
+##   scores ([{counter, text, have, need}], the counters as they stood) or missing, over ({campaign, found, all, unseen}, `campaign_over` in library.gd) or missing,
 ##   next (title of the next mission) or missing, next_is ({about, facts, chapter} as on the page, each may be missing), anew (title of the mission where the campaign stands, if "next" takes it back to here) or missing, warning (about the saved war) or missing, may (false: the host decides),
 ##   above (what the host did in Gods Eye View, as lines) or missing, keep (true: it can be kept as a scenario),
 ##   saved (battle time of a save one can go on from) or missing,
@@ -28,6 +29,8 @@ var note: Control
 
 var _buttons: Array[Button] = []
 var _keep: Button
+var _scores := {}             # counter -> the label with how it stands
+var _numbers: VBoxContainer
 var _next: PanelContainer      # what comes next
 var _keep_says: Label
 
@@ -82,6 +85,7 @@ func _ready() -> void:
 	var inside: VBoxContainer = look.column()
 	inside.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(inside)
+	_add_over(inside, ending.get("over", {}))
 	var halves: HBoxContainer = look.row(56)
 	inside.add_child(halves)
 	var goals: VBoxContainer = look.column(12)
@@ -107,9 +111,13 @@ func _ready() -> void:
 
 	var numbers: VBoxContainer = look.column(12)
 	numbers.custom_minimum_size.x = 330
+	_numbers = numbers
 	halves.add_child(numbers)
 	numbers.add_child(look.heading(look.say("end.numbers")))
 	_number(numbers, look.say("end.time"), look.clock(float(ending.get("seconds", 0))))
+	for score in ending.get("scores", []):
+		_scores[score.counter] = _number(numbers, score.text, "")
+		self.score(score)
 	var losses: Dictionary = ending.get("losses", {})
 	for side in ["ours", "theirs"]:
 		if losses.has(side):
@@ -144,6 +152,8 @@ func _ready() -> void:
 		all.add_child(look.paragraph(look.say("end.anew", {title = ending.anew}), 2, 14, look.SOFT))
 		all.add_child(look.gap(12))
 	var foot: Container = look.flow(12) if ending.has("easier") else look.row(12)          # large and long words may need two rows for so many
+	# The main button stands at the right, where Play and Begin are, too. The first in the list is the main one.
+	foot.alignment = BoxContainer.ALIGNMENT_END if foot is BoxContainer else FlowContainer.ALIGNMENT_END
 	all.add_child(foot)
 	if not ending.get("may", true):
 		foot.add_theme_constant_override("separation", 20)
@@ -177,10 +187,12 @@ func _ready() -> void:
 			chosen.emit(choices[i]))
 		_buttons.append(made)
 		foot.add_child(made)
+		foot.move_child(made, 0)
 	if not ending.get("may", true):
 		var words: Label = look.label(look.say("end.host_decides"), 15, look.SOFT)
 		words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		foot.add_child(words)
+		foot.move_child(words, 0)
 	_buttons[0].grab_focus.call_deferred()
 	look.appear(root, 0.5)
 	# How high texts are is known only once they were laid out, and an answer about the saved war can be longer.
@@ -206,6 +218,24 @@ func _fit(sheet: Control, scroll: Control, inside: Control) -> void:
 	var high := clampf(inside.get_combined_minimum_size().y, 80.0, maxf(room, 80.0))
 	if not is_equal_approx(high, scroll.custom_minimum_size.y):
 		scroll.custom_minimum_size.y = high
+
+
+# The last mission of a campaign: that it is over, and what is left to find in it.
+func _add_over(into: VBoxContainer, over: Dictionary) -> void:
+	if over.is_empty():
+		return
+	into.add_child(look.heading(look.say("end.over"), look.GOLD))
+	into.add_child(look.gap(8))
+	into.add_child(look.paragraph(over.campaign, 1, 24, look.INK, 640))
+	var left := []
+	if int(over.all) > 1:
+		left.append(look.say("end.over_found", {found = over.found, all = over.all}))
+	if not over.unseen.is_empty():
+		left.append(look.say("end.over_unseen", {title = over.unseen[0]}) if over.unseen.size() == 1 else look.say("end.over_unseen_many", {count = over.unseen.size()}))
+	if not left.is_empty():
+		into.add_child(look.gap(4))
+		into.add_child(look.paragraph(" ".join(left), 3, 15, look.SOFT))
+	into.add_child(look.gap(26))
 
 
 # Who had which role. Against each other, side by side, with who won.
@@ -302,6 +332,7 @@ func _add_record(into: VBoxContainer, record: Dictionary) -> void:
 			left.add_child(look.label(look.say("page.more_problems", {count = endings.size() - 6}), 14, look.FAINT))
 	var right: VBoxContainer = look.column(8)
 	right.custom_minimum_size.x = 330
+	_numbers.resized.connect(func() -> void: right.custom_minimum_size.x = _numbers.size.x)      # one column with those above
 	halves.add_child(right)
 	if record.has("best"):
 		right.add_child(look.heading(look.say("end.best")))
@@ -375,10 +406,18 @@ func answer(good: bool, what: String) -> void:
 		_buttons[0].grab_focus()
 
 
-func _number(into: VBoxContainer, name: String, value: String) -> void:
+## A score that changed in the very moment of the end.
+func score(one: Dictionary) -> void:
+	if _scores.has(str(one.get("counter", ""))):
+		_scores[str(one.counter)].text = look.say("goals.count", {have = int(one.get("have", 0)), need = int(one.need)})
+
+
+func _number(into: VBoxContainer, name: String, value: String) -> Label:
 	var row: HBoxContainer = look.row(12)
 	var left: Label = look.label(name, 16, look.SOFT)
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(left)
-	row.add_child(look.label(value, 18, look.INK, 620))
+	var right: Label = look.label(value, 18, look.INK, 620)
+	row.add_child(right)
 	into.add_child(row)
+	return right

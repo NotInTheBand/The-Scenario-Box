@@ -1485,6 +1485,21 @@ The goal has failed. Does nothing if it is done or has failed already.
 fail("warn_hale")
 ```
 
+#### `drop`
+
+Takes away a goal that no longer matters. It counts neither as done nor as failed, nor do goals that only wait for it. Does nothing if it is done or has failed already.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `drop` | goal | The goal. |
+
+```json
+{"drop": "warn_hale"}
+```
+```lua
+drop("warn_hale")
+```
+
 ### Switches
 
 #### `countdown`
@@ -1929,7 +1944,7 @@ An example: `{"easy": {"ours": {"health": 150}}, "hard": {"theirs": {"accuracy":
 
 - A value of your own can't be called `difficulty`, and no step can change it.
 - `"hard": {}` changes nobody. That is right if only groups and events differ, with `"with": { "difficulty": "hard" }` and `{ "value": "difficulty", "equals": "hard" }`.
-- `says` has one sentence for each level, for the player who picks one: what is different there. It changes nothing by itself, and a level without one gets ours.
+- `says` tells the player who picks a level what is different there. It changes nothing by itself.
 
 ## Short lists
 

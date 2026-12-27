@@ -48,7 +48,10 @@ func _ask() -> void:
 		version = versions.next(before)
 
 	var all := _sheet(_say("title"))
-	if about.stops > 0:
+	var missing: Array = window.first_steps.missing() if about.all == 1 else []
+	if about.stops > 0 and not missing.is_empty():
+		all.add_child(window.look.paragraph(_say("stops_new", {"what": ", ".join(missing)}), 5, 15, window.look.WARN))
+	elif about.stops > 0:
 		all.add_child(window.look.paragraph(_say("stops_one" if about.all == 1 else "stops", {"count": about.stops, "all": about.all}), 4, 15, window.look.WARN))
 	_fields = {}
 	_field(all, "name", card.name, 60)

@@ -220,6 +220,10 @@ func test_the_sketch_keeps_secrets() -> void:
 	s.erase("level")
 	s.groups["easy"] = {"side": "west", "at": "road", "with": {"difficulty": "easy"}}
 	check(not lib.plan_of("x", s, "one").groups.has("easy"), "nobody who is only there on another difficulty")
+	s.places.hill["name"] = "The hill"
+	s.places.ambush["name"] = "Ambush"
+	s.places.camp["name"] = "Camp"
+	same(lib.plan_of("x", s, "one", says).names, {"wood": "The wood", "mill": "The mill", "hill": "The hill"}, "a goal's place has the name from its maker, and only those of which players hear")
 
 
 # Whoever plays alone reads whether somebody leads the other side.
@@ -650,6 +654,12 @@ func test_next_mission() -> void:
 	same([to.scenario, to.campaign, to.mission, to.remember], ["long_way", "night_bridge", "long_way", {"bridge_blown": true, "trucks_saved": 3.0}], "after the first mission of a campaign")
 	same(lib.next_mission(here, reader, "lost", false, {}, []), {}, "after a defeat that has to be tried again")
 	same(lib.next_mission(to, reader, "won", true, {}, []), {}, "after the last mission")
+	same(lib.campaign_over(here, reader, "won", true, {}), {}, "it goes on")
+	var over: Dictionary = lib.campaign_over(to, reader, "won", true, {})
+	same([over.campaign != "", over.unseen.size()], [true, 1], "the campaign is over, and what is left to find")
+	var beside := {"pack": pack, "problems": [], "chapter": {"campaign": over.campaign}}
+	var after := [beside.merged({"scenario": "long_way", "title": "x"}), beside.merged({"scenario": "bridge", "title": "y"}), {"pack": pack, "scenario": "other", "title": "z", "problems": []}]
+	same(lib.next_mission(to, reader, "won", true, {}, after).get("scenario"), "other", "then something that isn't in this campaign")
 	# Ways with a condition, and one for an ending of its own.
 	reader.campaigns.night_bridge.missions.bridge.next = [{"ended": "won", "if": {"value": "trucks_saved", "at_least": 3.0}, "to": "long_way"}, {"ended": "won", "to": "end"},
 		{"ended": "price", "if": {"value": "bridge_blown"}, "to": "long_way"}, {"ended": "lost", "to": "retry"}]

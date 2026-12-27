@@ -16,6 +16,7 @@ var portrait_script: GDScript
 var sound: Node
 var briefing := {}
 var reading := false
+var keys_say := "briefing.keys_read"    # what stands beside "Back" while it is only read
 
 var _go: Button
 var _scroll: ScrollContainer
@@ -86,7 +87,7 @@ func _ready() -> void:
 	var back: Button = look.button(look.say("page.back"))
 	back.pressed.connect(_end.bind(left))
 	foot.add_child(back)
-	var usual: String = look.say("briefing.keys_read" if reading else "briefing.keys")
+	var usual: String = look.say(keys_say if reading else "briefing.keys")
 	var keys: Label = look.keys(usual)
 	foot.add_child(keys)
 	# Whoever can't see all of it should know that there is more.

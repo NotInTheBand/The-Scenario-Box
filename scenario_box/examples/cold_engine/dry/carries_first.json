@@ -1,0 +1,24 @@
+{
+  "scenario": "cold_engine",
+  "seed": 1,
+  "minutes": 16,
+  "travel": "1:00",
+  "note": "Ilva carries half of the crates before anybody is there",
+  "answers": { "found": 1 },
+  "then": [
+    { "at": "1:00", "call": "carry" },
+    { "at": "1:20", "call": "smoke" },
+    { "at": "1:30", "kill": "post" },
+    { "at": "2:30", "put": "carrier", "place": "wreck" },
+    { "at": "2:30", "put": "squad", "place": "wreck" },
+    { "at": "5:00", "kill": "patrol" },
+    { "at": "4:00", "put": "carrier", "place": "home" },
+    { "at": "4:00", "put": "squad", "place": "home" },
+    { "at": "4:00", "put": "stranded", "place": "home" }
+  ],
+  "expect": {
+    "ending": "full_load",
+    "ran": ["carry", "smoke"],
+    "never": ["shells"]
+  }
+}

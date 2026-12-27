@@ -194,9 +194,9 @@ func _menu_and_page() -> void:
 	_check("a scenario that turns up takes its place", screens._page._chosen >= 0 and not screens._page._nothing.visible and screens._page._rows[screens._page._at].has_focus())
 	screens.show_page([], "Defilade has changed.")
 	_check("why nothing can start is said on an empty page, too", _shows("Defilade has changed."))
-	screens.show_page(_entries(), "Defilade has changed, and The Scenario Box needs an update before it can start battles again.")
+	screens.show_page(_entries(), "Defilade has changed, and The Scenario Box needs an update before it can start battles again. Look for a newer version where you got this one.")
 	await _shot("5e-page-blocked")
-	_check("and above the list, with Play off", _shows("Defilade has changed, and The Scenario Box needs an update before it can start battles again.") and _button("page.play").disabled)
+	_check("and above the list, with Play off", _shows("Defilade has changed, and The Scenario Box needs an update before it can start battles again. Look for a newer version where you got this one.") and _button("page.play").disabled)
 	screens.show_page(_entries())
 	_check("once it can, that is gone", not screens._page._blocked.visible and not _button("page.play").disabled)
 	screens.close_page()
@@ -446,10 +446,10 @@ func _battle() -> void:
 		words = func(text: String) -> String: return text,
 	})
 	for part in ["players", "works", "placing", "host"]:
-		screens.show({m = "loading", part = part, share = 0.5})
+		screens.show({m = "loading", part = part, share = 0.5, title = "The Crossing", pack = "crossing", scenario = "crossing"})
 		_check("a word while waiting: " + part, _waits() == words["wait." + part])
-		if part == "players":
-			await _shot("5d-waiting")
+		if part in ["players", "works"]:
+			await _shot("5d-waiting" if part == "players" else "5d-curtain")
 	screens.show({m = "loading", part = "map", share = 0.1})
 	_check("the game has a picture of its own while a map loads", _waits() == "")
 	screens.show({m = "loading", part = "host"})
@@ -956,6 +956,8 @@ func _tried_from_the_editor(data: Dictionary) -> void:
 
 
 func _waits() -> String:
+	if screens._curtain != null:
+		return screens._curtain.get_meta("words").text
 	return screens._wait.find_children("*", "Label", true, false)[0].text if screens._wait != null else ""
 
 

@@ -50,7 +50,7 @@ const ENTRIES := {"groups": "units", "places": "", "goals": "triggers", "talks":
 ## The right that a step needs, by its word. Every other step needs "triggers".
 const STEPS := {
 	"explode": "effects", "fire": "effects", "smoke": "effects", "collapse": "effects", "lay_mines": "effects",
-	"card": "messages", "mark": "messages", "look": "messages", "talk": "messages", "start": "messages", "finish": "messages", "fail": "messages",
+	"card": "messages", "mark": "messages", "look": "messages", "talk": "messages", "start": "messages", "finish": "messages", "fail": "messages", "drop": "messages",
 	"order": "control", "owner": "control", "may_lead": "control", "resume": "control", "warn": "control", "use": "control",
 	"send": "units", "put": "units", "remove": "units", "kill": "units", "surrender": "units", "protect": "units",
 }

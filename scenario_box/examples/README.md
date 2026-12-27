@@ -5,13 +5,13 @@
 | Pack | What it is | Worth copying for |
 | --- | --- | --- |
 | `last_truck` | *Hold Your Fire*, a campaign for one player. Seven missions of about 10 to 16 minutes, six on each way through | See below |
-| `small_battles` | *The Quiet Road*, an ambush of about 5 minutes, and the way home from it | Men who lie in wait, then change hands during the battle, sooner if the player says "Now!". A column that stops and drives on. An optional goal that costs time, pursuers from one of two sides |
-| | *The Chapel*, a last stand of about 8 minutes | Waves from a side that changes from start to start, a minute to prepare with a question, artillery that the player calls for, help that arrives |
-| | *Bread Run*, a convoy of about 8 minutes | Vehicles on a route that wait and go on when the player says so, men who ride and climb out, a countdown, an attack from one of two sides, houses added to a map of the game |
-| | *Borrowed Tank*, an attack of about 10 minutes | A tank that is lent and wanted back, a danger in one of two places, one load of shells for either, mines to drive around, land drawn for it with a ford and a ridge |
-| | *He Knows Where*, a hunt of about 10 minutes for one man | Somebody who is in one of three houses, a call that buys knowledge with time, an alarm that shortens a countdown, a prisoner who has to be kept, a car that can be stopped |
-| | *One More Trip*, a defence of about 11 minutes, or less if the player says that it's enough | A truck that goes back and forth, five attacks in an order that changes, help that is ordered one thing at a time, a question how long to stay, an ending that names a number |
-| `cold_engine` | *Cold Engine*, a rescue of about 8 minutes. An AI assistant wrote it from the guide and nothing else, as a test of the guide | People who are handed over to the player when they are found, a choice, a pursuit that depends on it and comes from one of two sides |
+| `small_battles` | *The Quiet Road*, an ambush of about 5 minutes, and the way home from it | Men who lie in wait, then change hands during the battle, sooner if the player says "Now!". A column that stops and drives on. An optional goal that costs time, pursuers from one of two sides, a charge for one of two places. On hard the extra goal is the task |
+| | *The Chapel*, a last stand of about 8 minutes | Waves from a side that changes from start to start, a minute to prepare with a question, artillery that the player calls for, help that arrives, sooner if a bell is rung. On hard a wood has to be cleared for it |
+| | *Bread Run*, a convoy of about 8 minutes | Vehicles on a route that wait and go on when the player says so, men who ride and climb out, a countdown, a question that trades half a minute for a warning, an attack from one of two sides, houses added to a map of the game. On hard the road ahead isn't free |
+| | *Borrowed Tank*, an attack of about 10 minutes | A tank that is lent and wanted back, a danger in one of two places, one load of shells for either, mines to drive around, land drawn for it with a ford and a ridge. On hard the battle is lost with the tank |
+| | *He Knows Where*, a hunt of about 10 minutes for one man | Somebody who is in one of three houses, a call that buys knowledge with time, an alarm that shortens a countdown, a prisoner who has to be kept, a car that can be stopped. On hard he runs at the first shot |
+| | *One More Trip*, a defence of about 11 minutes, or less if the player says that it's enough | A truck that goes back and forth, five attacks in an order that changes, help that is ordered one thing at a time, a question how long to stay, an ending that names a number. On hard the truck's own road has to be opened again |
+| `cold_engine` | *Cold Engine*, a rescue of about 8 minutes. An AI assistant wrote it from the guide and nothing else, as a test of the guide | People who are handed over to the player when they are found, a choice, a pursuit that depends on it and comes from one of two sides, calls that spare time or cost it. On hard it is a race against the patrol |
 
 ## Hold Your Fire
 
@@ -21,7 +21,7 @@ One platoon, one doctor, and a voice on the radio that says it is on your side. 
 | --- | --- | --- | --- |
 | `sallow_bridge` | *The Sallow Bridge*: hold the last bridge, and blow it or fetch six engineers first | Goals that teach by doing, a count and clocks on the screen, a choice that changes the whole second half, reminders for whoever hesitates | The bridge, the engineers |
 | `last_truck` | *The Last Truck*: a farm full of wounded and three trucks | A surprise that was hinted at, a choice with a clock, mortars to call for that two targets share, someone who takes over the lines of the dead | The doctor, the trucks |
-| `radio_silence` | *Radio Silence*: sneak up to a radio station | Soldiers who notice and need a moment to call, an alarm, a noise that draws a patrol away, somebody who gets away or is taken alive | The voice, Column Four |
+| `radio_silence` | *Radio Silence*: sneak up to a radio station | Soldiers who notice and need a moment to call, an alarm, a noise that draws a patrol away, somebody who gets away or is taken alive, an answer that may not be believed | The voice, Column Four |
 | `house_call` | *House Call*: fetch the doctor. Only if they stayed at the farm | A truck that follows when the way is open, a few calls for smoke, an enemy who keeps their word | A truce, Captain Maren awake or not |
 | `three_minutes_late` | *Three Minutes Late*: a convoy with two roads. Only if the doctor came along | As many trucks as came home before, two ways through the same mission, a train on a clock | The trucks, Captain Maren awake or not |
 | `their_frequency` | *Their Frequency*: three targets in any order, and home before it gets light | An own step used twice, guards who can be sent away at a risk, a commander with a post, targets that make the last mission easier | Guns, fuel, Colonel Strake |

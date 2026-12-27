@@ -589,7 +589,7 @@ event("fresh_men", {
 
 ## Goals and endings
 
-A goal is what the player sees in the list. It opens at the start, after another goal (`"after": "take_well"`), or, with `"waits": true`, when an event starts it. `"optional": true` makes it a bonus. A `story` goal is decided only by your steps `finish` and `fail`. Give it a `place` if it has to be done somewhere: the player then sees its sign there. With `"unless_failed": true` it is done at the end by itself if no `fail` came: "Stay unseen", "Lose no truck". Those two work on every goal, but `start` it first, or the player is told about a goal they never saw.
+A goal is what the player sees in the list. It opens at the start, after another goal (`"after": "take_well"`), or, with `"waits": true`, when an event starts it. `"optional": true` makes it a bonus. A `story` goal is decided only by your steps `finish` and `fail`. Give it a `place` if it has to be done somewhere: the player then sees its sign there. With `"unless_failed": true` it is done at the end by itself if no `fail` came: "Stay unseen", "Lose no truck". Those two work on every goal, but `start` it first, or the player is told about a goal they never saw. When a choice makes a goal pointless, `drop` it, so that it doesn't end with a red cross.
 
 **`reach` without a `group` counts anyone on the players' side**, also people who are already there. In a rescue, name the group that has to come.
 
@@ -925,7 +925,7 @@ A choice needs a value with the same words: `"brings": { "type": "word", "start"
 - **Quiet between fights.** A minute or two to move men and hear people talk.
 - **Lines of one or two short sentences.** Nobody reads a paragraph under fire. Aim for under 120 letters. Say things once.
 - **People want something.** A doctor who wants three minutes is better than one who gives you facts. Give each a way of speaking.
-- **Hard is more than stronger men.** Every mission has easy, normal and hard by itself. Better still, let a group come only with `"with": { "difficulty": "hard" }`, and tell the player so with `"difficulty": { "says": { "hard": "A second truck comes" } }`. No goal may need it.
+- **Hard is more than stronger men.** Every mission has easy, normal and hard by itself. Better still, let a group come only with `"with": { "difficulty": "hard" }`, and tell the player: `"difficulty": { "says": { "hard": "A second truck" } }`. No goal may need it.
 - **Losing makes sense.** Say why in one sentence, without scolding.
 - **Danger is announced.** A new attack comes with a line that says from where.
 - **Don't use real wars, units, people or places** unless your person asks for it, and don't copy missions from other games.
@@ -1028,6 +1028,7 @@ For `do`. `"meanwhile": true` lets the next step begin without waiting for this 
 - **`start`** (goal) Opens a goal that waits. Does nothing if it is open already. `start("hold_bridge")`
 - **`finish`** (goal) The goal is done. Does nothing if it is done or has failed already. `finish("warn_hale")`
 - **`fail`** (goal) The goal has failed. Does nothing if it is done or has failed already. `fail("warn_hale")`
+- **`drop`** (goal) Takes away a goal that no longer matters. It counts neither as done nor as failed, nor do goals that only wait for it. Does nothing if it is done or has failed already. `drop("warn_hale")`
 - **`countdown`** (value, `for`? (time), `on`? (yes no)) A number counts down by one each second until it is 0. The steps after it go on at once. `ran_out` says when it is over, and `show` puts it on the screen. `countdown("time_left", 300)`
 - **`show`** (value, `text` (text), `like`? (number or time), `of`? (number: 1 to 1000000), `to`? (hearer)) Shows a number beside the goals until `hide`, and keeps it up to date. `show("time_left", "@well.time_left", "time")`
 - **`hide`** (value) Takes a number off the screen that `show` put there. It goes on counting. `hide("time_left")`
@@ -1217,7 +1218,7 @@ An example: `{"easy": {"ours": {"health": 150}}, "hard": {"theirs": {"accuracy":
 
 - A value of your own can't be called `difficulty`, and no step can change it.
 - `"hard": {}` changes nobody. That is right if only groups and events differ, with `"with": { "difficulty": "hard" }` and `{ "value": "difficulty", "equals": "hard" }`.
-- `says` has one sentence for each level, for the player who picks one: what is different there. It changes nothing by itself, and a level without one gets ours.
+- `says` tells the player who picks a level what is different there. It changes nothing by itself.
 
 ### Short lists
 

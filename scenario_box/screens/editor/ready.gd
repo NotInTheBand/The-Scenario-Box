@@ -75,6 +75,8 @@ func _begin(name: String) -> void:
 	# Whoever attacks isn't led by players. So their groups don't fill that blank, only "help" is for them, too.
 	if not name in ["help", "all_gone", "rescue", "charge"] and groups.any(func(n: String) -> bool: return mission.leader(mission.entry("groups." + n)) == "player"):
 		groups = groups if ALL[name].has("group") else []
+	elif groups.is_empty() and name in ["waves", "ambush", "alarm", "help", "chance"]:
+		groups = _idle()
 	var areas: Array = _from.filter(func(id: String) -> bool: return mission.row_of(id) == "areas").map(mission.name_of)
 	var people: Array = _from.filter(func(id: String) -> bool: return mission.part_of(id) == "people").map(mission.name_of)
 	for n in groups if people.is_empty() else []:
@@ -112,6 +114,14 @@ func _begin(name: String) -> void:
 	if name == "waves":
 		_wins = mission.ids("goals").is_empty()
 		_go_on_after(_last_wave())
+
+
+# The groups that come later and that nobody sends yet: whoever asks for a wave or an ambush means them.
+func _idle() -> Array:
+	var triggers := JSON.stringify([mission.all_of("events"), mission.all_of("own_steps")])
+	return mission.ids("groups").filter(func(id: String) -> bool:
+		var e: Variant = mission.entry(id)
+		return e is Dictionary and mission._yes(e.get("waits")) and mission.leader(e) != "player" and not triggers.contains("\"send\":\"%s\"" % mission.name_of(id))).map(mission.name_of).slice(0, 12)
 
 
 # New waves come after this one, against the same place.
@@ -198,6 +208,7 @@ func _show() -> void:
 # The sentence with its blanks, and below it what comes of it.
 func _fill() -> void:
 	parts.clear(_sentence)
+	var next: Button = null
 	var flow := HFlowContainer.new()
 	flow.add_theme_constant_override("h_separation", 5)
 	flow.add_theme_constant_override("v_separation", 8)
@@ -216,6 +227,8 @@ func _fill() -> void:
 			var chip: Button = window.blank.chip(bit, func(at: Button) -> void: _ask(blank, at.get_global_rect()), 16)
 			if bit.has("shown"):
 				chip.tooltip_text = look.plain(window.tell.value_text(bit.kind, bit.value), 600)
+			if next == null and bit.value == null:
+				next = chip
 			# A full stop or a comma stays with its blank.
 			var close: HBoxContainer = look.row(1)
 			close.add_child(chip)
@@ -240,6 +253,13 @@ func _fill() -> void:
 		_sentence.add_child(ends)
 	_sentence.add_child(look.paragraph(say(which + ".about"), 6, 13, look.SOFT))
 	_go.disabled = values.values().has(null)
+	_wait_for_enter.call_deferred(next if next != null else _go)
+
+
+# Enter goes on: to the first empty blank, and with none left it makes the trigger.
+func _wait_for_enter(on: Variant) -> void:
+	if is_instance_valid(on) and on.is_inside_tree() and is_open() and not window.blank.is_open():
+		window.by_keys.ready(on)
 
 
 func _ask(blank: String, near: Rect2) -> void:

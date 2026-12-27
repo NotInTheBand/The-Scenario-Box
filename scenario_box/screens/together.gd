@@ -171,13 +171,14 @@ func _shown() -> Array:
 		return Array(words).all(func(w): return w in text) \
 			and (not _only.room or (l.state == "open" and l.people < l.seats)) and (not _only.no_password or not l.locked) and (not _only.have or l.have) and (not _only.no_eye or not l.get("eye", false)) \
 			and (_side_kind == 0 or l.versus == (KINDS[_side_kind] == "versus")))
-	# Those that can't be joined come last, whatever the order. Equal ones stay in Steam's order.
+	# First those that wait and have room, then what already runs, then full ones, and last what can't be joined. Equal ones stay in Steam's order.
 	var place := {}
 	for i in out.size():
 		place[out[i].lobby] = i
 	var worth := func(l) -> Array:
 		var by = [-l.people, l.title.to_lower(), l.minutes if l.minutes > 0 else 1000][_sort]
-		return [int(not l.same_game or not l.box or l.removed), by, place[l.lobby]]
+		var full: bool = l.people >= l.seats and l.seats > 0
+		return [3 if not l.same_game or not l.box or l.removed else 2 if full else 1 if l.state != "open" else 0, by, place[l.lobby]]
 	out.sort_custom(func(a, b): return worth.call(a) < worth.call(b))
 	return out
 
@@ -245,7 +246,18 @@ func _lobby(box: Control, l: Dictionary) -> void:
 	if l.is_empty():
 		box.add_child(look.heading(look.say("together.how"), look.ACCENT))
 		box.add_child(look.gap(6))
-		box.add_child(look.paragraph(look.say("together.what"), 8, 16, look.SOFT))
+		for i in 3:
+			var step: HBoxContainer = look.row(12)
+			var number: Label = look.label(str(i + 1), 16, look.ACCENT, 640)
+			number.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+			step.add_child(number)
+			var words: Label = look.paragraph(look.say("together.how_%d" % (i + 1)), 5, 16, look.INK)
+			words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			step.add_child(words)
+			box.add_child(step)
+			box.add_child(look.gap(8))
+		box.add_child(look.paragraph(look.say("together.what"), 8, 14, look.FAINT))
+		_suggest(box)
 		return
 	box.add_child(look.paragraph(l.title, 2, 28, look.INK, 660))
 	box.add_child(look.label(look.say("together.by", {"host": l.host}), 15, look.ACCENT, 520))
@@ -289,6 +301,25 @@ func _lobby(box: Control, l: Dictionary) -> void:
 	box.add_child(go)
 
 
+# What was made for several, for whoever would rather begin than search. One press leads to its page with "Open the lobby".
+func _suggest(box: Control) -> void:
+	var good := _can_be_opened().filter(_for_several).slice(0, 3)
+	if good.is_empty() or blocked != "":
+		return
+	box.add_child(look.gap(18))
+	box.add_child(look.heading(look.say("together.for_several"), look.ACCENT))
+	box.add_child(look.gap(6))
+	for e in good:
+		var made := _row(e.title, look.facts(e, true), look.FAINT)
+		_name(made, "suggest." + e.scenario)
+		made.pressed.connect(func() -> void:
+			wanted = [e.pack, e.scenario]
+			_picked = -1
+			_show_pick())
+		box.add_child(made)
+		box.add_child(look.gap(4))
+
+
 func _join() -> void:
 	if _chosen != 0 and not _opening:
 		_opening = true
@@ -299,6 +330,10 @@ func _join() -> void:
 # --- What to play ----------------------------------------------------------------------------------------
 
 func _show_pick() -> void:
+	# The mission for one that was played last isn't what a lobby is opened for.
+	var several := _can_be_opened().filter(_for_several)
+	if not _changing and not several.is_empty() and not several.any(func(e): return [e.pack, e.scenario] == wanted):
+		wanted = [several[0].pack, several[0].scenario]
 	var foot := _begin("pick", "together.pick")
 	var middle := _middle()
 	_box("rows", _scroll(middle))
@@ -330,7 +365,13 @@ func renew(list: Array) -> void:
 
 
 func _can_be_opened() -> Array:
-	return entries.filter(func(e): return (e.get("problems", []) as Array).is_empty())
+	var can := entries.filter(func(e): return (e.get("problems", []) as Array).is_empty())
+	# What was made for several comes first. Whoever opens a lobby isn't looking for a mission for one.
+	return can.filter(_for_several) + can.filter(func(e): return not _for_several(e))
+
+
+func _for_several(entry: Dictionary) -> bool:
+	return int(entry.get("seats", 1)) > 1
 
 
 func _fill_pick() -> void:
@@ -343,7 +384,13 @@ func _fill_pick() -> void:
 	_put("rows", can.size(), func(box: Control) -> void:
 		if can.is_empty():
 			box.add_child(look.empty(look.say("together.nothing_to_play"), look.say("together.nothing_to_play_help")))
+		var several := can.filter(_for_several).size()
 		for i in can.size():
+			if several > 0 and several < can.size() and i in [0, several]:
+				if i > 0:
+					box.add_child(look.gap(10))
+				box.add_child(look.heading(look.say("together.for_several" if i == 0 else "together.for_one"), look.FAINT))
+				box.add_child(look.gap(4))
 			var made := _row(can[i].title, look.facts(can[i]) if not can[i].get("players", []).is_empty() else can[i].get("group", ""), look.FAINT)
 			_name(made, "row%d" % i)
 			made.focus_entered.connect(func() -> void: _pick(can, i))
@@ -362,7 +409,7 @@ func _fill_pick() -> void:
 			box.add_child(look.paragraph(look.say("together.cant_one" if others == 1 else "together.cant", {"count": others}), 2, 14, look.FAINT)))
 	_pick(can, picked)           # a list that came anew may have given the focus to another row meanwhile
 	if _picked >= 0:
-		_parts.rows[0].get_child(_picked).grab_focus.call_deferred()
+		_parts.rows[0].get_children().filter(func(b): return b is Button)[_picked].grab_focus.call_deferred()
 
 
 func _pick(can: Array, i: int) -> void:

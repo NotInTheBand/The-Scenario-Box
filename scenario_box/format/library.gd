@@ -312,11 +312,15 @@ func record(id: String, scenario: String, reader, ending: String, won: bool, sec
 func next_mission(playing: Dictionary, reader, ending: String, won: bool, remember: Dictionary, list: Array, people := {}) -> Dictionary:
 	var step: Dictionary = campaign().leads(playing, reader, ending, won, remember, people)
 	if not step.is_empty():
-		if step.to in ["end", "retry"]:
+		if step.to == "retry":
 			return {}
-		var scenario: String = campaign().scenario_of(reader, step.campaign, step.to)
-		var out := {"pack": playing.pack, "scenario": scenario, "title": _title(reader, scenario), "campaign": step.campaign, "mission": step.to, "remember": remember.duplicate(true)}
-		return out.merged({"gone": step.gone}) if step.has("gone") else out
+		if step.to != "end":
+			var scenario: String = campaign().scenario_of(reader, step.campaign, step.to)
+			var out := {"pack": playing.pack, "scenario": scenario, "title": _title(reader, scenario), "campaign": step.campaign, "mission": step.to, "remember": remember.duplicate(true)}
+			return out.merged({"gone": step.gone}) if step.has("gone") else out
+		# Behind the end of a campaign comes something else, not a mission of the way that wasn't taken.
+		list = list.filter(func(e: Dictionary) -> bool:
+			return e.pack == playing.pack and e.scenario == playing.scenario or e.pack != playing.pack or e.get("chapter", {}).get("campaign", "") != reader.words(reader.campaigns[step.campaign].get("title", step.campaign)))
 	if not won:
 		return {}
 	var at := -1
@@ -331,6 +335,29 @@ func next_mission(playing: Dictionary, reader, ending: String, won: bool, rememb
 		if together and (e.get("seats", 1) > 1) == (list[at].get("seats", 1) > 1) and e.problems.is_empty() and not e.get("progress", {}).get("won", false):
 			return {"pack": e.pack, "scenario": e.scenario, "title": e.title}
 	return {}
+
+
+## What the closing screen says when a campaign has come to its end: {campaign (its title), found, all (endings of all its missions),
+## unseen: [titles of missions never played]}. Empty if it goes on. Ask it before `remember`, like `record`.
+func campaign_over(playing: Dictionary, reader, ending: String, won: bool, remember: Dictionary, people := {}) -> Dictionary:
+	var step: Dictionary = campaign().leads(playing, reader, ending, won, remember, people)
+	if step.get("to", "") != "end":
+		return {}
+	_read_progress()
+	var out := {"campaign": reader.words(reader.campaigns[step.campaign].get("title", step.campaign)), "found": 0, "all": 0, "unseen": []}
+	var counted := []
+	for m in reader.campaigns[step.campaign].missions:
+		var scenario: String = campaign().scenario_of(reader, step.campaign, m)
+		if scenario == "" or scenario in counted:
+			continue
+		counted.append(scenario)
+		var seen: Array = _progress.get(id_of(playing.pack) + "/" + scenario, {}).get("endings", []) + ([ending] if scenario == playing.scenario else [])
+		if seen.is_empty():
+			out.unseen.append(_title(reader, scenario))
+		var endings := _endings(reader.scenarios[scenario], reader, seen)
+		out.all += endings.size()
+		out.found += endings.filter(func(e: Dictionary) -> bool: return e.seen).size()
+	return out
 
 
 func _title(reader, scenario: String) -> String:
@@ -563,6 +590,11 @@ static func plan_of(id: String, s: Dictionary, seat: String, words := Callable()
 			known.append_array(["look", "from", "to", "at"].map(func(k): return b.get(k)))
 	var names := _names_at_start(s, side, seat, words) if words.is_valid() else {}
 	known.append_array(names.keys())
+	# Where a goal is and what a line speaks of has the name that its maker gave it.
+	for n in goals + (s.briefing.map(func(b: Variant) -> Variant: return b.get("look") if b is Dictionary else null) if s.get("briefing") is Array else []) if words.is_valid() else []:
+		var place: Variant = s.get("places", {}).get(n) if n is String and not names.has(n) else null
+		if place is Dictionary and place.get("name") is String:
+			_name_place(names, n, words.call(place.name))
 	var places := {}
 	for n in s.get("places", {}):
 		if n in known:

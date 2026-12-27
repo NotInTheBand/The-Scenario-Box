@@ -5166,7 +5166,7 @@ func _quick_ways() -> void:
 	desk.choose(["groups.first_platoon"])
 	await t.key(KEY_G)
 	var may: Array = w.blank._shown.map(func(row: Array) -> Variant: return row[0].do)
-	ok("one's own men are kept alive or brought somewhere: %s" % [may], may.count("keep_alive") == 1 and may.count("reach") == mission.ids("areas").size() + 1 and not "destroy" in may)
+	ok("one's own men are kept alive or brought somewhere: %s" % [may], may.count("keep_alive") == 1 and may.count("reach") == mission.ids("areas").size() + desk.towns_without_area(Vector2.ZERO).size() + 1 and not "destroy" in may)
 	await escape(2)
 	await t.key(KEY_G)
 	await t.write("lookout destroy")

@@ -136,6 +136,9 @@
     { "draw": "arrow", "from": "orsa", "to": "school", "ink": "blue" }
   ],
   "talks": {
+    "nudge_1": { "kind": "story", "lines": [{ "who": "reyk", "say": "@house_call.nudge_1.1", "by": "radio" }] },
+    "nudge_2": { "kind": "story", "lines": [{ "who": "voss", "say": "@house_call.nudge_2.1", "by": "radio" }] },
+    "nudge_3": { "kind": "chatter", "lines": [{ "who": "hauke", "say": "@house_call.nudge_3.1", "by": "radio" }] },
     "opening": {
       "kind": "story",
       "lines": [
@@ -281,7 +284,7 @@
           { "not": { "value": "open_road" } }
         ]
       },
-      "repeat": { "most": 3, "rest": "0:30" },
+      "repeat": { "rest": "0:30" },
       "do": [{ "use": "smoke_comes", "at": "orsa_west" }]
     },
     "smoke_school": {
@@ -294,7 +297,7 @@
           { "not": { "value": "aboard" } }
         ]
       },
-      "repeat": { "most": 3, "rest": "0:30" },
+      "repeat": { "rest": "0:30" },
       "do": [{ "use": "smoke_comes", "at": "school_yard" }]
     },
     "contact": {
@@ -436,10 +439,22 @@
       ]
     },
     "truck_lost": { "when": { "gone": "ambulance" }, "do": [{ "end": "lost", "why": "@house_call.truck_lost" }] },
+    "nudge_1": {
+      "when": { "all": [{ "after": "6:00" }, { "not": { "done": "find_doctor" } }] },
+      "do": [{ "talk": "nudge_1" }]
+    },
+    "nudge_2": {
+      "when": { "all": [{ "after": "8:40" }, { "not": { "done": "find_doctor" } }] },
+      "do": [{ "talk": "nudge_2" }]
+    },
+    "nudge_3": {
+      "when": { "all": [{ "after": "11:40" }, { "not": { "done": "find_doctor" } }] },
+      "do": [{ "talk": "nudge_3" }]
+    },
     "platoon_lost": {
       "when": { "all": [{ "gone": "lantern" }, { "not": { "value": "rolling" } }] },
       "stays_true": "0:05",
-      "do": [{ "end": "lost", "why": "@house_call.platoon_lost" }]
+      "do": [{ "fail": "keep_reyk" }, { "end": "lost", "why": "@house_call.platoon_lost" }]
     },
     "school_lost": {
       "when": {

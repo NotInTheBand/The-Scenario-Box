@@ -506,7 +506,7 @@
           { "not": { "value": "held_out" } }
         ]
       },
-      "repeat": { "most": 4, "rest": "0:30" },
+      "repeat": { "rest": "0:30" },
       "do": [{ "use": "mortars_fire", "at": "north_field" }]
     },
     "mortars_south": {
@@ -519,7 +519,7 @@
           { "not": { "value": "held_out" } }
         ]
       },
-      "repeat": { "most": 4, "rest": "0:30" },
+      "repeat": { "rest": "0:30" },
       "do": [{ "use": "mortars_fire", "at": "south_field" }]
     },
     "guns_fire": {
@@ -735,8 +735,8 @@
         ]
       },
       "do": [
-        { "fail": "guns_south" },
-        { "fail": "squad_north" },
+        { "if": { "started": "guns_south" }, "then": [{ "fail": "guns_south" }] },
+        { "if": { "started": "squad_north" }, "then": [{ "fail": "squad_north" }] },
         { "send": "through" },
         { "if": { "value": "to_south" }, "then": [{ "order": "through", "do": "attack", "place": "line_south" }] },
         { "talk": "hole" },
@@ -867,7 +867,7 @@
         ]
       },
       "stays_true": "0:05",
-      "do": [{ "end": "lost", "why": "@hold_your_fire.platoon_lost" }]
+      "do": [{ "fail": "keep_reyk" }, { "end": "lost", "why": "@hold_your_fire.platoon_lost" }]
     },
     "lind_dies": {
       "when": { "all": [{ "value": "lind_here" }, { "dead": "lind" }, { "not": { "value": "held_out" } }] },

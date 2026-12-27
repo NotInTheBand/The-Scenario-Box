@@ -154,6 +154,9 @@
     { "draw": "arrow", "from": "column", "to": "orsa", "ink": "blue" }
   ],
   "talks": {
+    "nudge_1": { "kind": "story", "lines": [{ "who": "brandt", "say": "@three_minutes_late.nudge_1.1", "by": "radio" }] },
+    "nudge_2": { "kind": "story", "lines": [{ "who": "reyk", "say": "@three_minutes_late.nudge_2.1", "by": "radio" }] },
+    "nudge_3": { "kind": "story", "lines": [{ "who": "voss", "say": "@three_minutes_late.nudge_3.1", "by": "radio" }] },
     "opening": {
       "kind": "story",
       "lines": [
@@ -346,7 +349,7 @@
           { "not": { "value": "mortars_busy" } }
         ]
       },
-      "repeat": { "most": 3, "rest": "0:30" },
+      "repeat": { "rest": "0:30" },
       "do": [{ "use": "mortars_fire", "at": "roadblock" }]
     },
     "mortars_mill": {
@@ -359,7 +362,7 @@
           { "not": { "value": "mortars_busy" } }
         ]
       },
-      "repeat": { "most": 3, "rest": "0:30" },
+      "repeat": { "rest": "0:30" },
       "do": [{ "use": "mortars_fire", "at": "mill" }]
     },
     "five_minutes": {
@@ -519,8 +522,8 @@
       "do": [
         { "set": "last_leg", "to": true },
         { "hide": "drivers_wait" },
-        { "fail": "open_block" },
-        { "fail": "hold_mill" },
+        { "if": { "started": "open_block" }, "then": [{ "fail": "open_block" }] },
+        { "if": { "started": "hold_mill" }, "then": [{ "fail": "hold_mill" }] },
         { "talk": "no_more_waiting", "meanwhile": true },
         {
           "if": { "value": "long_way" },
@@ -581,10 +584,22 @@
       },
       "do": [{ "end": "lost", "why": "@three_minutes_late.trucks_lost" }]
     },
+    "nudge_1": {
+      "when": { "all": [{ "after": "5:15" }, { "not": { "done": "open_orsa" } }] },
+      "do": [{ "talk": "nudge_1" }]
+    },
+    "nudge_2": {
+      "when": { "all": [{ "after": "9:20" }, { "not": { "done": "open_orsa" } }] },
+      "do": [{ "talk": "nudge_2" }]
+    },
+    "nudge_3": {
+      "when": { "all": [{ "value": "train_left", "at_most": 150 }, { "not": { "done": "open_orsa" } }] },
+      "do": [{ "talk": "nudge_3" }]
+    },
     "platoon_lost": {
       "when": { "all": [{ "gone": "lantern" }, { "not": { "value": "block_open" } }, { "not": { "value": "mill_reached" } }] },
       "stays_true": "0:05",
-      "do": [{ "end": "lost", "why": "@three_minutes_late.platoon_lost" }]
+      "do": [{ "fail": "keep_reyk" }, { "end": "lost", "why": "@three_minutes_late.platoon_lost" }]
     },
     "train_gone": {
       "when": { "all": [{ "any": [{ "ran_out": "driver_looks" }, { "after": "11:00", "since": "mill_road" }] }, { "not": { "done": "reach_halt" } }] },

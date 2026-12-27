@@ -342,7 +342,7 @@
           { "not": { "value": "road_open" } }
         ]
       },
-      "repeat": { "most": 3, "rest": "0:30" },
+      "repeat": { "rest": "0:30" },
       "do": [{ "use": "mortars_fire", "at": "east_field" }],
       "note": "Two targets share the few strikes, so whoever spends them early has none for the last attack"
     },
@@ -356,7 +356,7 @@
           { "not": { "value": "south_shut" } }
         ]
       },
-      "repeat": { "most": 3, "rest": "0:30" },
+      "repeat": { "rest": "0:30" },
       "do": [{ "use": "mortars_fire", "at": "south_field" }]
     },
     "column_two_calls": {
@@ -582,7 +582,7 @@
         ]
       },
       "stays_true": "0:05",
-      "do": [{ "end": "lost", "why": "@end.platoon_lost" }]
+      "do": [{ "fail": "keep_reyk" }, { "end": "lost", "why": "@end.platoon_lost" }]
     },
     "lind_dies": { "when": { "all": [{ "value": "lind_here" }, { "dead": "lind" }] }, "do": [{ "talk": "lind_down" }] },
     "sima_dies": { "when": { "all": [{ "value": "sima_here" }, { "dead": "sima" }] }, "do": [{ "talk": "sima_down" }] },

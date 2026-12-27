@@ -134,6 +134,7 @@
     }
   },
   "values": {
+    "rope_used": { "type": "switch", "start": false },
     "light_left": { "type": "number", "start": 1200 },
     "home_left": { "type": "number", "start": 480 },
     "fuse": { "type": "number", "start": 30 },
@@ -175,6 +176,18 @@
     { "draw": "circle", "at": "command", "ink": "red", "text": "@their_frequency.brief.7" }
   ],
   "talks": {
+    "net_4": {
+      "kind": "chatter",
+      "lines": [
+        { "who": "battery", "say": "@their_frequency.net_4.1", "by": "radio" },
+        { "who": "depot", "say": "@their_frequency.net_4.2", "by": "radio" }
+      ]
+    },
+    "net_5": { "kind": "chatter", "lines": [{ "who": "patrol", "say": "@their_frequency.net_5.1", "by": "radio" }] },
+    "nudge_1": { "kind": "story", "lines": [{ "who": "reyk", "say": "@their_frequency.nudge_1.1", "by": "radio" }] },
+    "nudge_2": { "kind": "story", "lines": [{ "who": "voss", "say": "@their_frequency.nudge_2.1", "by": "radio" }] },
+    "nudge_3": { "kind": "story", "lines": [{ "who": "voss", "say": "@their_frequency.nudge_3.1", "by": "radio" }] },
+    "by_hand_again": { "kind": "battle", "lines": [{ "who": "lind", "say": "@their_frequency.by_hand_again.1", "by": "radio" }] },
     "opening": {
       "kind": "story",
       "lines": [
@@ -297,7 +310,11 @@
         {
           "if": { "alive": "sappers" },
           "then": [{ "talk": "sima_ready", "meanwhile": true }, { "countdown": "fuse", "for": "0:22" }],
-          "else": [{ "talk": "by_hand", "meanwhile": true }, { "countdown": "fuse", "for": "0:32" }]
+          "else": [{
+            "if": { "value": "rope_used" },
+            "then": [{ "talk": "by_hand_again", "meanwhile": true }],
+            "else": [{ "talk": "by_hand", "meanwhile": true }, { "set": "rope_used", "to": true }]
+          }, { "countdown": "fuse", "for": "0:32" }]
         },
         { "show": "fuse", "text": "@their_frequency.fuse", "like": "time" },
         { "wait_until": { "ran_out": "fuse" } },
@@ -324,7 +341,6 @@
         { "if": { "chance": 50 }, "then": [{ "order": "gun_guard", "do": "patrol", "along": "round_guns_back" }] },
         { "countdown": "light_left", "for": "20:00" },
         { "show": "light_left", "text": "@their_frequency.light_left", "like": "time" },
-        { "show": "targets", "text": "@their_frequency.targets", "of": 3 },
         { "talk": "opening" },
         { "if": { "value": "voice", "equals": "taken" }, "then": [{ "wait": "0:20" }, { "talk": "tarn" }] }
       ]
@@ -521,10 +537,30 @@
       "when": { "ran_out": "home_left" },
       "do": [{ "fail": "go_home" }, { "end": "lost", "why": "@their_frequency.caught_by_daylight" }]
     },
+    "net_4": {
+      "when": { "all": [{ "after": "5:20" }, { "not": { "value": "loud" } }] },
+      "do": [{ "talk": "net_4" }]
+    },
+    "net_5": {
+      "when": { "all": [{ "after": "7:10" }, { "not": { "value": "loud" } }] },
+      "do": [{ "talk": "net_5" }]
+    },
+    "nudge_1": {
+      "when": { "all": [{ "after": "11:00" }, { "value": "targets", "equals": 0 }] },
+      "do": [{ "talk": "nudge_1" }]
+    },
+    "nudge_2": {
+      "when": { "all": [{ "value": "light_left", "at_most": 420 }, { "value": "targets", "equals": 0 }] },
+      "do": [{ "talk": "nudge_2" }]
+    },
+    "nudge_3": {
+      "when": { "all": [{ "value": "light_left", "at_most": 150 }, { "value": "targets", "equals": 0 }] },
+      "do": [{ "talk": "nudge_3" }]
+    },
     "platoon_lost": {
       "when": { "gone": "lantern" },
       "stays_true": "0:05",
-      "do": [{ "end": "lost", "why": "@their_frequency.platoon_lost" }]
+      "do": [{ "fail": "keep_reyk" }, { "end": "lost", "why": "@their_frequency.platoon_lost" }]
     },
     "lind_dies": { "when": { "all": [{ "value": "lind_here" }, { "dead": "lind" }] }, "do": [{ "talk": "lind_down" }] },
     "sima_dies": { "when": { "all": [{ "value": "sima_here" }, { "dead": "sima" }] }, "do": [{ "talk": "sima_down" }] },

@@ -149,7 +149,7 @@
     { "say": "@radio_silence.brief.4", "who": "reyk", "if": { "value": "doctor", "equals": "left" } },
     { "say": "@radio_silence.brief.5", "who": "brandt", "if": { "value": "doctor", "equals": "with_us" } },
     { "draw": "arrow", "from": "start", "to": "station", "ink": "blue" },
-    { "draw": "circle", "at": "station", "ink": "red", "text": "@radio_silence.brief.6" }
+    { "draw": "circle", "at": "station", "ink": "red" }
   ],
   "talks": {
     "opening": {
@@ -176,11 +176,17 @@
     "no_answer": { "kind": "chatter", "lines": [{ "who": "stranger", "say": "@radio_silence.no_answer.1", "by": "radio" }] },
     "seen": { "kind": "battle", "lines": [{ "who": "lind", "say": "@radio_silence.seen.1", "by": "radio" }] },
     "prevented": { "kind": "battle", "lines": [{ "who": "reyk", "say": "@radio_silence.prevented.1", "by": "radio" }] },
+    "noise_offer": {
+      "kind": "battle",
+      "lines": [
+        { "who": "voss", "say": "@radio_silence.noise_offer.1", "by": "radio" },
+        { "who": "voss", "say": "@radio_silence.noise_offer.2", "by": "radio" }
+      ]
+    },
     "noise": {
       "kind": "battle",
       "lines": [
-        { "who": "voss", "say": "@radio_silence.noise.1", "by": "radio" },
-        { "who": "voss", "say": "@radio_silence.noise.2", "by": "radio" }
+        { "who": "voss", "say": "@radio_silence.noise.1", "by": "radio" }
       ]
     },
     "go_on": { "kind": "battle", "lines": [{ "who": "voss", "say": "@radio_silence.go_on.1", "by": "radio" }] },
@@ -259,6 +265,10 @@
       "stays_true": "1:45",
       "repeat": { "most": 2, "rest": "1:30" },
       "do": [{ "talk": "go_on" }]
+    },
+    "noise_offer": {
+      "when": { "all": [{ "after": "0:40" }, { "not": { "value": "noise" } }, { "not": { "value": "alarm" } }, { "not": { "value": "down" } }] },
+      "do": [{ "talk": "noise_offer" }]
     },
     "noise": {
       "when": { "all": [{ "called": "@radio_silence.call.noise" }, { "after": "0:35" }, { "not": { "value": "alarm" } }, { "not": { "value": "down" } }] },
@@ -397,7 +407,7 @@
       "stays_true": "0:03",
       "do": [
         { "finish": "go_home" },
-        { "fail": "take_tarn" },
+        { "if": { "started": "take_tarn" }, "then": [{ "fail": "take_tarn" }] },
         {
           "if": { "value": "voice", "equals": "taken" },
           "then": [{ "end": "got_him" }],
@@ -414,7 +424,7 @@
     "platoon_lost": {
       "when": { "gone": "lantern" },
       "stays_true": "0:05",
-      "do": [{ "end": "lost", "why": "@radio_silence.platoon_lost" }]
+      "do": [{ "fail": "keep_reyk" }, { "end": "lost", "why": "@radio_silence.platoon_lost" }]
     },
     "lind_dies": { "when": { "all": [{ "value": "lind_here" }, { "dead": "lind" }] }, "do": [{ "talk": "lind_down" }] },
     "sima_dies": { "when": { "all": [{ "value": "sima_here" }, { "dead": "sima" }] }, "do": [{ "talk": "sima_down" }] },

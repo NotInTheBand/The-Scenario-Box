@@ -452,7 +452,7 @@
     "sappers_lost": {
       "when": { "all": [{ "started": "fetch_sima" }, { "gone": "sappers" }, { "not": { "done": "bring_sima" } }, { "not": { "value": "engineers" } }] },
       "stays_true": "0:03",
-      "do": [{ "fail": "fetch_sima" }, { "fail": "bring_sima" }, { "talk": "lost_them" }, { "set": "bank", "to": true }]
+      "do": [{ "fail": "fetch_sima" }, { "if": { "started": "bring_sima" }, "then": [{ "fail": "bring_sima" }] }, { "talk": "lost_them" }, { "set": "bank", "to": true }]
     },
     "sappers_fall_later": {
       "when": { "all": [{ "value": "engineers" }, { "gone": "sappers" }] },
@@ -473,7 +473,7 @@
         {
           "if": { "all": [{ "done": "fetch_sima" }, { "alive": "sappers" }] },
           "then": [{ "talk": "no_waiting" }],
-          "else": [{ "fail": "fetch_sima" }, { "fail": "bring_sima" }, { "talk": "lost_them" }]
+          "else": [{ "fail": "fetch_sima" }, { "if": { "started": "bring_sima" }, "then": [{ "fail": "bring_sima" }] }, { "talk": "lost_them" }]
         },
         { "set": "bank", "to": true }
       ],
@@ -571,7 +571,7 @@
       "stays_true": "0:03",
       "do": [
         { "finish": "go_home" },
-        { "fail": "bring_sima" },
+        { "if": { "started": "bring_sima" }, "then": [{ "fail": "bring_sima" }] },
         {
           "if": { "value": "bridge_blown" },
           "then": [{ "end": "bridge_down" }],
@@ -622,7 +622,7 @@
     "platoon_lost": {
       "when": { "gone": "lantern" },
       "stays_true": "0:05",
-      "do": [{ "end": "lost", "why": "@sallow_bridge.platoon_lost" }]
+      "do": [{ "fail": "keep_reyk" }, { "end": "lost", "why": "@sallow_bridge.platoon_lost" }]
     },
     "lind_dies": { "when": { "all": [{ "value": "lind_here" }, { "dead": "lind" }] }, "do": [{ "talk": "lind_down" }] },
     "sima_dies": {

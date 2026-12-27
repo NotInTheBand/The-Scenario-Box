@@ -269,7 +269,11 @@
         { "who": "lenz", "say": "@stand.rung_already.2", "by": "near" }
       ]
     },
-    "wood_still": { "kind": "battle", "lines": [{ "who": "haven", "say": "@stand.wood_still.1", "by": "radio" }] }
+    "wood_still": { "kind": "battle", "lines": [{ "who": "haven", "say": "@stand.wood_still.1", "by": "radio" }] },
+    "unused": {
+      "kind": "story",
+      "lines": [{ "who": "haven", "say": "@stand.unused.1", "by": "radio" }, { "who": "okoro", "say": "@stand.unused.2", "by": "radio" }]
+    }
   },
   "events": {
     "opening": {
@@ -465,6 +469,7 @@
       "do": [
         { "finish": "hold_chapel" },
         { "if": { "value": "rung" }, "then": [{ "talk": "rung_already" }], "else": [{ "talk": "ring_now" }] },
+        { "if": { "value": "shells", "equals": 2 }, "then": [{ "talk": "unused" }] },
         {
           "if": { "failed": "clear_wood" },
           "then": [{ "end": "long_way" }],

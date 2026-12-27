@@ -7,7 +7,7 @@ extends Node
 
 signal said(message: Dictionary)
 
-const FILES := ["look", "plan", "portrait", "page", "briefing", "pause", "talk", "ending", "saved_war", "sheet", "signs", "together", "roles", "eye_room", "eye_sign", "tips", "manager", "testing", "add", "options", "sound", "notice", "chime"]
+const FILES := ["look", "plan", "portrait", "page", "briefing", "pause", "talk", "ending", "saved_war", "sheet", "signs", "together", "roles", "eye_room", "eye_sign", "tips", "manager", "testing", "add", "options", "sound", "music", "music_queue", "notice", "chime"]
 const AT_ONCE := ["look", "sound", "tips"]        # the rest is loaded when it is first shown, or by main.gd while the main menu stands there
 
 
@@ -35,6 +35,8 @@ var last_look := 1.8          # how long the closing screen shows only its headl
 var look: RefCounted
 ## Plays recordings and music. `sound.use(...)` takes the player's settings.
 var sound: Node
+## Says which track comes when (music.gd). There while something is played.
+var music: Node
 ## The lines about our mod manager, and the sheet behind them.
 var tips: RefCounted
 ## Gives an empty little_map.gd for the land below a sketch, see plan.gd. Not set without the editor's files.
@@ -405,6 +407,11 @@ func begin_scenario(play: Dictionary) -> void:
 	end_scenario()
 	_play = play
 	_now = 0.0
+	music = _scripts.music.new()
+	music.queue = _scripts.music_queue.new()
+	music.sound = sound
+	add_child(music)
+	music.begin(_table(play.get("data")).get("music"), _sound)
 	_talk = _scripts.talk.new()
 	_talk.look = look
 	_talk.portrait_script = _scripts.portrait
@@ -466,6 +473,8 @@ func end_scenario() -> void:
 	_goes_on = false
 	_asked = {}
 	_play = {}
+	_remove(music)
+	music = null
 	sound.let_go()
 
 
@@ -647,8 +656,9 @@ func show(message: Dictionary) -> bool:
 			# When the battle runs faster than usual, the line's time is up before the recording is. Then it may finish.
 			if message.get("cut") == true:
 				sound.stop_line()
-		"music":
-			_play_music(str(message.get("music", "")), float(message.get("fade", 2.0)))
+		"music", "next_track", "music_loudness":
+			if music != null:
+				music.hear(message)
 		"ask":
 			_asked = message
 			_ask(message)
@@ -723,11 +733,13 @@ func _show_briefing() -> void:
 		_remove(_briefing)
 		_briefing = null
 		sound.stop_line()
-		_play_music("", 2.5)
+		# What goes on in the battle isn't torn off to begin anew.
+		if _music_for(["battle"]) == "" or _music_for(["battle"]) != _music_for(["briefing"]):
+			music.play("", 2.5)
 		said.emit({m = "begin"}))
 	_briefing.left.connect(func() -> void: said.emit({m = "leave", then = "page"}))
 	add_child(_briefing)
-	_play_music(_music_for(["briefing"]), 1.0)
+	music.play(_music_for(["briefing"]), 1.0)
 
 
 ## The briefing for somebody in a lobby, over it. `play` as for `begin_scenario`, with the seat that is looked at.
@@ -1050,7 +1062,7 @@ func _end(message: Dictionary) -> void:
 	# The recording belongs to the ending's own text. An event may have given another reason.
 	if declared.has("voice") and shown.why == _words(declared.get("text", "")):
 		sound.say_line(_sound(declared.voice), "near", 0.0, false)
-	_play_music(_music_for([name, "won" if won else "lost"]), 1.5)
+	music.play(_music_for([name, "won" if won else "lost"]), 1.5)
 	if message.get("above") is Array:
 		shown.above = message.above
 		shown.keep = message.get("keep", false) == true
@@ -1263,13 +1275,6 @@ func _line_was_heard() -> void:
 		_talk.show_words()
 	if _briefing != null:
 		_briefing.go_on()
-
-
-## `name` from the scenario's part "music", "" for silence.
-func _play_music(name: String, fade: float) -> void:
-	var one := _table(_table(_table(_play.get("data")).get("music")).get(name))
-	var loudness: Variant = one.get("loudness", 100)
-	sound.play_music(_sound(one.get("file")), str(one.get("file", "")), float(loudness) if loudness is float or loudness is int else 100.0, one.get("once") == true, clampf(fade, 0.0, 60.0))
 
 
 ## The first music that a scenario has for one of these moments, "" for none.

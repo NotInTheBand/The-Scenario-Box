@@ -1,0 +1,142 @@
+extends Node
+## Leads the music of a scenario: hears what the story asks for, lets the queue say which track comes when (music_queue.gd),
+## and has sound.gd play it. Works by the sound's own clock, so music goes on in a pause.
+
+const FADE := 2.0
+const LONGEST_FADE := 60.0
+
+var queue: RefCounted
+var sound: Node
+var stream_of := Callable()          # (file) -> AudioStream or null
+
+var _past := []                      # what was asked before this player came, oldest first
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+
+
+## `music`: the scenario's part. Nothing plays yet.
+func begin(music: Variant, the_streams: Callable) -> void:
+	_past.clear()
+	queue = queue.get_script().new()
+	queue.all = music if music is Dictionary else {}
+	stream_of = the_streams
+	queue.length = func(file: String) -> float:
+		var stream := _stream(file)
+		return stream.get_length() if stream != null else 0.0
+
+
+## What belongs to no message: the briefing and the closing screen. "" for silence.
+func play(music: String, fade := FADE) -> void:
+	_past.clear()
+	sound.music_level(1.0, fade)
+	_ask({"m": "music", "music": music, "fade": fade, "seed": randi() % 1000000})
+
+
+## `music`, `next_track` or `music_loudness`, see docs/messages.md. With `gone` it was asked that many seconds ago: then all
+## of those are gone through without a sound first, and what would play now begins where it would be.
+func hear(message: Dictionary) -> void:
+	if message.has("gone"):
+		_past.append(message)
+		return
+	_catch_up()
+	_ask(message)
+
+
+func let_go() -> void:
+	_past.clear()
+	queue.play("")
+
+
+## What plays, for whoever wants to show it: {} or {name, file, at, long, ...}.
+func now() -> Dictionary:
+	return queue.now
+
+
+func _process(seconds: float) -> void:
+	_catch_up()
+	if queue.now.is_empty():
+		return
+	var changed := false
+	if queue.is_silent():
+		changed = queue.pass_by(seconds)
+	else:
+		var at: float = sound.music_at()
+		queue.now.at = at if at >= 0.0 else queue.now.long
+		changed = queue.pass_by(0.0)
+	if changed:
+		_bring()
+
+
+func _ask(message: Dictionary) -> void:
+	var fade := clampf(_number(message.get("fade"), FADE), 0.0, LONGEST_FADE)
+	var before: Dictionary = queue.now
+	if _do(message, queue, fade) and not _goes_on(before):
+		_bring()
+	sound.music_turns(queue.turns_round())      # something may wait for its end now
+
+
+func _do(message: Dictionary, on: RefCounted, fade: float) -> bool:
+	match message.get("m"):
+		"music":
+			return on.play(str(message.get("music", "")), int(_number(message.get("seed"), 0.0)), fade, message.get("after") == true, message.get("back") == true)
+		"next_track":
+			return on.next(fade)
+		"music_loudness":
+			sound.music_level(_number(message.get("loudness"), 100.0) / 100.0, fade)
+	return false
+
+
+# Two entries may name the same file. Then it isn't torn off to begin anew.
+func _goes_on(before: Dictionary) -> bool:
+	var after: Dictionary = queue.now
+	if before.is_empty() or after.is_empty() or before.name == after.name or after.at > 0.0 or before.file != after.file or sound.music_now() != after.file:
+		return false
+	after.at = maxf(sound.music_at(), 0.0)
+	sound.music_loudness(after.loudness, queue.fade)
+	return true
+
+
+func _bring() -> void:
+	var one: Dictionary = queue.now
+	if queue.is_silent():
+		sound.play_music(null, "", 100.0, false, queue.fade)
+	else:
+		sound.play_music(_stream(one.file), one.file, one.loudness, queue.turns_round(), queue.fade, one.at)
+
+
+func _catch_up() -> void:
+	if _past.is_empty():
+		return
+	var made: RefCounted = queue.get_script().new()
+	made.all = queue.all
+	made.length = queue.length
+	var ago := -1.0
+	var fade := FADE
+	for message: Dictionary in _past:
+		var gone := clampf(_number(message.gone, 0.0), 0.0, 360000.0)
+		if ago > gone:
+			made.pass_by(ago - gone)
+		ago = gone
+		fade = clampf(_number(message.get("fade"), FADE), 0.0, LONGEST_FADE)
+		_do(message, made, fade)
+	made.pass_by(maxf(ago, 0.0))
+	_past.clear()
+	var before: Dictionary = queue.now
+	queue = made
+	# The whole picture can come to somebody who has heard it all along.
+	if not made.is_silent() and not before.is_empty() and before.name == made.now.name and before.file == made.now.file and sound.music_now() == before.file:
+		made.now.at = maxf(sound.music_at(), 0.0)
+		sound.music_turns(made.turns_round())
+		return
+	made.fade = fade
+	_bring()
+
+
+func _stream(file: Variant) -> AudioStream:
+	return stream_of.call(file) as AudioStream if file is String and file != "" and stream_of.is_valid() else null
+
+
+static func _number(value: Variant, usual: float) -> float:
+	return float(value) if (value is float or value is int) and is_finite(value) else usual

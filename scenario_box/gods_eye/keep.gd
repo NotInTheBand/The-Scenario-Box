@@ -273,7 +273,7 @@ static func _mute(x) -> bool:
 static func _silence(x) -> void:
 	if x is Array:
 		for i in range(x.size() - 1, -1, -1):
-			if x[i] is Dictionary and x[i].has("music"):
+			if x[i] is Dictionary and ["music", "next_track", "music_loudness"].any(func(word: String) -> bool: return x[i].has(word)):
 				x.remove_at(i)
 	if x is Array or x is Dictionary:
 		for one in x if x is Array else x.values():

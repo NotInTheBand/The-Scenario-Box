@@ -23,6 +23,9 @@ var _held := false
 var _music: AudioStreamPlayer        # the one that plays or comes
 var _file := ""
 var _under := 1.0
+var _level := 1.0                    # what the story has made of the music's loudness
+var _level_to := 1.0
+var _level_speed := 0.0              # in a second
 var _chime: AudioStreamPlayer
 var _chimed := -10.0                 # when, in seconds of the computer's clock
 
@@ -87,21 +90,19 @@ func _line_is_over() -> void:
 
 # --- Music -------------------------------------------------------------------------------------------
 
-## In place of what plays now, or silence with null. The same `file` again just goes on. `loudness` from 1 to 100.
-func play_music(stream: AudioStream, file := "", loudness := 100.0, once := false, fade := 2.0) -> void:
-	if stream != null and _music != null and file == _file:
-		return
-	_file = file if stream != null else ""
+## In place of what plays now, or silence with null. `loudness` from 1 to 100. `turns`: round and round, without a gap.
+## `fade`: how long the change takes. `from`: seconds into it. Which file comes when is worked out in music.gd.
+func play_music(stream: AudioStream, file := "", loudness := 100.0, turns := false, fade := 2.0, from := 0.0) -> void:
 	if _music != null:
 		_fade(_music, SILENT, fade, true)
 		_music = null
+	_file = ""
 	if stream == null:
 		return
+	_file = file
 	_make_channels()
-	var own: AudioStreamOggVorbis = stream.duplicate() if stream is AudioStreamOggVorbis else null
-	if own != null:
-		own.loop = not once
-	_music = _player(own if own != null else stream, CHANNELS.music)
+	_music = _player(stream.duplicate(), CHANNELS.music)       # its own, so that nobody else's begins to turn
+	music_turns(turns)
 	var mine := _music
 	_music.finished.connect(func() -> void:
 		if _music == mine:
@@ -109,8 +110,41 @@ func play_music(stream: AudioStream, file := "", loudness := 100.0, once := fals
 			_file = ""
 		_remove(mine))
 	_music.volume_linear = SILENT
-	_music.play()
+	_music.play(from)
 	_fade(_music, clampf(loudness, 1.0, 100.0) / 100.0, fade, false)
+
+
+## Whether what plays begins again by itself. Also while it plays.
+func music_turns(yes: bool) -> void:
+	if _music == null:
+		return
+	var stream := _music.stream
+	if stream is AudioStreamWAV:
+		stream.loop_begin = 0
+		stream.loop_end = int(stream.get_length() * stream.mix_rate)
+		stream.loop_mode = AudioStreamWAV.LOOP_FORWARD if yes else AudioStreamWAV.LOOP_DISABLED
+	elif "loop" in stream:
+		stream.loop = yes
+
+
+## Seconds into the track, or -1 when it is over.
+func music_at() -> float:
+	return _music.get_playback_position() if _music != null else -1.0
+
+
+## How loud one track is, while it plays.
+func music_loudness(loudness: float, fade: float) -> void:
+	if _music != null:
+		_fade(_music, clampf(loudness, 1.0, 100.0) / 100.0, fade, false)
+
+
+## How loud all of the scenario's music is for now, from 0 to 1. The player's own volume comes on top.
+func music_level(level: float, fade := 0.0) -> void:
+	_level_to = clampf(level, 0.0, 1.0)
+	_level_speed = absf(_level_to - _level) / fade if fade > 0.0 else 0.0
+	if _level_speed == 0.0:
+		_level = _level_to
+		_set_volumes()
 
 
 ## The file of the music that plays now, "" for none.
@@ -157,6 +191,9 @@ func signal_with(stream: AudioStream, urgent := false) -> void:
 # --- Both --------------------------------------------------------------------------------------------
 
 func _process(seconds: float) -> void:
+	if _level != _level_to:
+		_level = move_toward(_level, _level_to, seconds * _level_speed)
+		_set_volumes()
 	if _voice == null and _music == null and _under == 1.0:
 		return
 	_since_step += seconds
@@ -180,6 +217,8 @@ func let_go() -> void:
 	_chime = null
 	_file = ""
 	_under = 1.0
+	_level = 1.0
+	_level_to = 1.0
 	for name_ in CHANNELS.values():
 		var i := AudioServer.get_bus_index(name_)
 		if i > 0:
@@ -224,6 +263,6 @@ func _set_volumes() -> void:
 	for what in volumes:
 		var i := AudioServer.get_bus_index(CHANNELS[what])
 		if i > 0:
-			var now: float = volumes[what] / 100.0 * (_under if what == "music" else 1.0)
+			var now: float = volumes[what] / 100.0 * (_under * _level if what == "music" else 1.0)
 			AudioServer.set_bus_mute(i, now <= 0.0)
 			AudioServer.set_bus_volume_linear(i, maxf(now, SILENT))

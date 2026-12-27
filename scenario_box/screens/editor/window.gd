@@ -1062,9 +1062,19 @@ func _open_now(folder: String, name: String, copy: bool, kept := {}) -> bool:
 	# Who opens a mission wants to see who is in it. A map without anybody begins with the map.
 	if not mission.all_of("groups").is_empty():
 		set_work("mission")
+	_fit_opened()
 	if not kept.is_empty():
 		_take_scripts(files.kept_file())
 	return true
+
+
+# The tools above the map can take one more row than before. So all of it is shown once they have their place.
+func _fit_opened() -> void:
+	var was := _ground()
+	for i in 2:
+		await get_tree().process_frame
+	if mode == "map" and not is_in_3d() and not _is_pressing() and view.half > 0.0 and _ground().is_equal_approx(was):
+		view.fit(view.whole(), 24.0)
 
 
 # What the maker had begun to write as a script, and their dry runs, from a safety copy.
@@ -1167,6 +1177,9 @@ func _process(seconds: float) -> void:
 		_toast.modulate.a = clampf(_toast_left * 3.0, 0.0, 1.0)
 		if _toast_left <= 0.0:
 			_put_toast_away()
+		elif not _toast_is_long and _toast.get_parent() == _hint.get_parent() and _toast_text.get_line_count() > 2:
+			_toast_is_long = true           # it wraps worse than thought, or the window has become smaller
+			_map_foot.visible = false
 	if _helper_late and not _is_pressing():
 		_helper_late = false
 		_helper_panel.fill()
@@ -1720,6 +1733,8 @@ func _layer_row(which: String) -> Control:
 	inside.offset_left = 10
 	row.add_child(inside)
 	var count: int = mission.briefing().size() if which == "briefing" else missions.missions().size() if which == "campaign" else (0 if which in mission.ALONE else desk.ids(which).size())
+	if which == "people":
+		count += _others_known().size()
 	# What a mission can't do without and what has something in it stands out. The rest waits quietly.
 	var matters: bool = on or count > 0 or which in BASICS
 	var name: Label = look.label(_say("layer." + which), 14, look.FAINT if hidden else (look.INK if matters else look.SOFT), 560 if on else 480)
@@ -2145,11 +2160,14 @@ func _fill_list() -> void:
 		_list.add_child(parts.padded(look.label(_say("list.more", {"count": all.size() - MOST_ROWS}), 13, look.FAINT), 8, 6))
 
 
+# Those whom the pack brings along and this mission hasn't changed.
+func _others_known() -> Array:
+	return mission.shared.keys().filter(func(p: Variant) -> bool: return not mission.all_of("people").has(p))
+
+
 ## People whom all missions of the campaign know. A click brings one in here to be changed, and that then counts everywhere.
 func _fill_shared() -> void:
-	for p in mission.shared:
-		if mission.all_of("people").has(p):
-			continue
+	for p in _others_known():
 		var row: Button = parts.button(mission.title("people." + str(p)), func() -> void:
 			if mission.own_person(str(p)):
 				desk.choose(["people." + str(p)]), "", _say("campaign.person_tip") if missions.is_there() else "")
@@ -2774,10 +2792,10 @@ func _fill_problems() -> void:
 		var own: bool = str(f.get("id", "")) in desk.chosen and whole == 0
 		whole += 1 if own else 0
 		_problems.add_child(_problem_row(f, brief and not own))
-	if desk.work == "map" and _mission_errors > 0:
-		_problems.add_child(parts.button(_say("problems.to_mission", {"count": _mission_errors}), set_work.bind("mission"), "", "Ctrl+2"))
 	if found.is_empty():
 		_problems.add_child(parts.padded(look.paragraph(_say("problems.good" if desk.work == "map" else "problems.good_mission"), 3, 13, look.FAINT), 8, 2))
+	if desk.work == "map" and _mission_errors > 0:
+		_problems.add_child(parts.button(_say("problems.to_mission", {"count": _mission_errors}), set_work.bind("mission"), "", "Ctrl+2"))
 
 
 var _problems_for := []            # what was chosen when they were listed

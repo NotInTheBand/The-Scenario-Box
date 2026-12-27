@@ -139,6 +139,9 @@ func _pages_fit() -> void:
 	var one: Dictionary = w.files.in_folders(w.examples).filter(func(o: Dictionary) -> bool: return o.name.contains("last_truck"))[0]
 	w.open_file(one.folder, one.name, true)
 	await t._wait(0.5)
+	var shown: Rect2 = w.view.whole()
+	ok("all of the map is in sight when a mission is opened", desk.layer == "groups" and Rect2(Vector2.ZERO, w.view.size).encloses(Rect2(w.view.to_screen(shown.position), w.view.to_screen(shown.end) - w.view.to_screen(shown.position))))
+	ok("the people whom the pack brings along are counted", mission.ids("people").size() < w.mission.shared.size() and w._layer_rows.people.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text == str(mission.ids("people").size() + w._others_known().size())))
 	var was: float = w.look.larger
 	w.look.larger = 1.5
 	w._fit_window()
@@ -150,7 +153,11 @@ func _pages_fit() -> void:
 		await t._wait(0.15)
 		var out := _sticking_out(sheet, sheet)
 		ok("%s fits at 150%%: %s" % [layer, out], sheet.visible and out.is_empty())
-		ok("and its row on the left is in sight", w._layers_in.get_global_rect().grow(1).encloses(w._layer_rows[layer].get_global_rect()))
+		var row_is_there := func() -> bool: return w._layers_in.get_global_rect().grow(1).encloses(w._layer_rows[layer].get_global_rect())
+		for i in 20:
+			if not row_is_there.call():
+				await t._wait(0.05)
+		ok("the row of %s on the left is in sight" % layer, row_is_there.call())
 	# Whatever is chosen, the panel at the right keeps its width. Otherwise the map would jump to the side.
 	var wider := []
 	for id in _one_of_each():

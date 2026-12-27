@@ -330,6 +330,7 @@
     "half_a_minute": { "kind": "battle", "lines": [{ "who": "warden", "say": "@loads.t.half_a_minute", "by": "shout" }] },
     "no_trucks": { "kind": "story", "lines": [{ "who": "tilly", "say": "@loads.t.no_trucks", "by": "radio" }] },
     "trucks_stand": { "kind": "battle", "lines": [{ "who": "tilly", "say": "@loads.x.trucks_stand", "by": "radio" }] },
+    "nobody_drives": { "kind": "battle", "lines": [{ "who": "haddad", "say": "@loads.t.nobody_drives", "by": "radio" }] },
     "trucks_still_stand": { "kind": "battle", "lines": [{ "who": "haddad", "say": "@loads.x.trucks_still_stand", "by": "radio" }] },
     "clock_seven": { "kind": "battle", "lines": [{ "who": "warden", "say": "@loads.x.clock_seven", "by": "radio" }] },
     "clock_four": { "kind": "battle", "lines": [{ "who": "warden", "say": "@loads.x.clock_four", "by": "radio" }] },
@@ -828,6 +829,19 @@
     "trucks_still_stand": {
       "when": { "all": [{ "after": "2:25" }, { "value": "saved", "at_most": 0 }, { "value": "aboard", "at_most": 0 }] },
       "do": [{ "if": { "not": { "after": "3:15" } }, "then": [{ "talk": "trucks_still_stand", "meanwhile": true }] }]
+    },
+    "nobody_drives": {
+      "when": {
+        "all": [
+          { "after": "3:15" },
+          { "value": "aboard", "at_most": 0 },
+          { "is": "=left_north + left_south + left_middle >= 1" },
+          { "not": { "value": "over" } }
+        ]
+      },
+      "stays_true": "1:10",
+      "repeat": { "rest": "1:00", "most": 3 },
+      "do": [{ "talk": "nobody_drives", "meanwhile": true }]
     },
     "clock_seven": {
       "when": { "all": [{ "after": "1:30" }, { "value": "bridge_in", "at_most": 420 }, { "not": { "value": "over" } }] },

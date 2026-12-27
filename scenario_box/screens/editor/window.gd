@@ -5028,11 +5028,12 @@ func _played(message: Dictionary) -> void:
 	if message.get("ended", false):
 		text = _say("play.won" if message.won else "play.lost", {"time": look.clock(message.seconds)})
 	var outcome := text
-	var silent: Array = message.get("never_ran", []).map(func(n: Variant) -> String: return mission.title("events." + str(n)))
-	if not silent.is_empty():
+	last_try.take(message.get("log", []), outcome, message)
+	# Whoever lost or left hasn't seen the rest, so what didn't run is no news then. The right side has it.
+	var silent: Array = last_try.silent().map(func(n: Variant) -> String: return mission.title("events." + str(n)))
+	if not silent.is_empty() and message.get("won", false):
 		var some: String = ", ".join(silent.slice(0, 3)) + (_say("play.more") if silent.size() > 3 else "")
 		text += " " + _say("play.never_ran_one" if silent.size() == 1 else "play.never_ran", {"count": silent.size(), "what": some})
-	last_try.take(message.get("log", []), outcome, message)
 	_details.to_top()
 	refresh_all()
 	toast(text, 10.0)

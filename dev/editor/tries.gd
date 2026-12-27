@@ -7254,7 +7254,7 @@ func _long_mission() -> void:
 	await t._wait(0.3)
 	await t.shot("48-last-try")
 	var on_right: Array = w._details.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)
-	ok("on the right stands what never ran, and why: %s" % [w.last_try.why("much_later")], w.last_try.why("much_later").size() == 1 and say("last.silent") in on_right and on_right.any(func(l: String) -> bool: return l.contains("9:00") and l.contains("0:12") or l == w.last_try.why(report.never_ran[0])[0]))
+	ok("on the right stands what never ran, and why: %s" % [w.last_try.why("much_later")], w.last_try.why("much_later").size() == 1 and say("last.silent_left") in on_right and on_right.any(func(l: String) -> bool: return l.contains("9:00") and l.contains("0:12") or l == w.last_try.why(report.never_ran[0])[0]))
 	await _why_it_was_lost(log, report)
 	desk.choose(["events.much_later"])
 	await t._wait(0.2)
@@ -7323,6 +7323,15 @@ func _trucks_home() -> void:
 	ok("whoever comes near them is attacked there: %s" % [land], trap.when.who == "west" and JSON.stringify(land.at) in ["[140,40]", "[140.0,40.0]"] and trap["do"][0].place == trap.when.enters and mission.entry("groups.foe").order.quiet)
 	w.check()
 	ok("without a problem", w._errors_in(w._mission_found()) == 0)
+	var never: Array = mission.ids("triggers").map(mission.name_of)
+	var fails: String = never[0]
+	w.hear({"m": "played", "text": "", "ended": true, "won": true, "seconds": 200.0, "never_ran": never})
+	await t._wait(0.2)
+	ok("after a victory nobody hears that nothing failed", not fails in w.last_try.silent() and w.last_try.silent().size() == 1 and not w._toast_text.text.contains(mission.title("events." + fails)))
+	w.hear({"m": "played", "text": "", "ended": true, "won": false, "seconds": 200.0, "never_ran": never})
+	await t._wait(0.2)
+	ok("and a defeat says only that", w._toast_text.text == say("play.lost", {"time": "3:20"}))
+	w.last_try.forget()
 	for folder in t.editor.examples:
 		for one in w.files.in_folders([folder]):
 			w.open_file(folder, one.name, true)

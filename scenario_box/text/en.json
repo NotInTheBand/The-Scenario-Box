@@ -3524,6 +3524,8 @@
   "map.last.couldnt": "The story couldn't do this",
   "map.last.all_fine": "Every trigger ran. If it felt right, share it below. How hard it is can be changed under Difficulty.",
   "map.last.just_ready": "Everything was so at the very end, but the battle was over.",
+  "map.last.silent_left": "Hadn't run yet when you left",
+  "map.last.all_fine_won": "Everything ran that belongs to a victory. If it felt right, share it below. How hard it is can be changed under Difficulty.",
   "map.last.silent_lost": "Not reached before it was lost",
   "map.last.because.trigger": "At {at}, by the trigger {what}.",
   "map.last.because.trigger_ends": "The trigger {what} ended it.",

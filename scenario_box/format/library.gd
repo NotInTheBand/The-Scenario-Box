@@ -471,8 +471,10 @@ func _entry(place: Dictionary, n: String, s: Dictionary, reader, problems: Array
 	e["plan"] = plan_of(place.name + "/" + n, s, first_seat(s), reader.words)
 	if not problems.is_empty():
 		e.plan.erase("map")             # nobody knows how much is in it
-	elif e.seats > 1 and not _brings_of(s, reader).is_empty():
-		e["brings"] = _brings_of(s, reader)
+	elif e.seats > 1:
+		var brings := _brings_of(s, reader)
+		if not brings.is_empty():
+			e["brings"] = brings
 	var p: Dictionary = _progress.get(id_of(place.folder) + "/" + n, {})
 	e["levels"] = reader.levels(s).keys()
 	e["levels_say"] = reader.levels_say(s)

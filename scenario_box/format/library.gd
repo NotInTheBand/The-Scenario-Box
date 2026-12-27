@@ -503,7 +503,7 @@ func _tell_of_it(e: Dictionary, s: Dictionary, reader) -> void:
 		e["ai_leads"] = true
 		e.players = [1] + e.players
 	var picks := []
-	if e.seats > 1:
+	if e.seats > 1 and e.problems.is_empty():          # one with mistakes may lack anything
 		for one in led_with(s, first_seat(s)):
 			for choice in s.seats[one].get("choices", {}).values():
 				picks.append({"value": choice.value, "name": reader.words(choice.get("name", "")), "start": s.values[choice.value].start,

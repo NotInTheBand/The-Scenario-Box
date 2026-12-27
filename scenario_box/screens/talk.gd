@@ -7,6 +7,7 @@ extends CanvasLayer
 signal answered(ask: int, choice: int)
 signal called(what: String)      # the name of a call
 signal skipped(talk: String, line: int)
+signal news(kind: String)        # "new", "done" or "failed" for a goal that is told at the top, "ask" for a question that waits
 
 ## Free space below, for what the game itself shows there.
 const LIFT := 138.0
@@ -60,6 +61,7 @@ var _goals := {}
 var _goal_rows := {}
 var _changed := {}            # name of a goal -> when its state changed. Missing if that was before we looked
 var _began := -1.0            # battle time of the first `tick`. Later than a few seconds, and a saved battle goes on
+var read_before := []         # the goals that stood in the briefing
 var _settles := INF           # when the list has to be made anew, because something isn't fresh any more
 var _news := []               # what is to be told at the top about goals: [kind, text, goal, state]
 var _told: PanelContainer
@@ -366,6 +368,8 @@ func show_ask(ask: Dictionary) -> void:
 	_bottom.add_child(_ask)
 	_bottom.move_child(_ask, 0)
 	_appear(_ask)
+	if ask.get("may", true):
+		news.emit("ask")
 	tick(now)
 
 
@@ -575,6 +579,9 @@ func show_goal(goal: Dictionary) -> void:
 	_goals[goal.goal] = goal
 	# What a saved battle, or one that somebody joins late, brings along at once is no news.
 	var known := _began > 3.0 and now - _began < 1.5
+	# Nor is what the player has just read in the briefing.
+	if before == null and goal.state == "open" and now < 4.0 and str(goal.text) in read_before:
+		known = true
 	if (before == null or before.state != goal.state) and not known:
 		_changed[goal.goal] = now
 		if goal.state in ["open", "done", "failed"] and str(goal.text) != "":
@@ -626,6 +633,7 @@ func _tell_news() -> void:
 		all.add_child(look.paragraph(_news.pop_front()[1], 3, 17, look.INK, 560))
 		count += 1
 	_root.add_child(_told)
+	news.emit("new" if kind == "extra" else kind)
 	_told_until = now + (NEWS_FOR + 1.5 * (count - 1)) * look.pace
 	_appear(_told)
 

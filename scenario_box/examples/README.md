@@ -24,7 +24,7 @@ One platoon, one doctor, and a voice on the radio that says it is on your side. 
 | `radio_silence` | *Radio Silence*: sneak up to a radio station | Soldiers who notice and need a moment to call, an alarm, a noise that draws a patrol away, somebody who gets away or is taken alive, an answer that may not be believed | The voice, Column Four |
 | `house_call` | *House Call*: fetch the doctor. Only if they stayed at the farm | A truck that follows when the way is open, a few calls for smoke, an enemy who keeps their word | A truce, Captain Maren awake or not |
 | `three_minutes_late` | *Three Minutes Late*: a convoy with two roads. Only if the doctor came along | As many trucks as came home before, two ways through the same mission, a train on a clock | The trucks, Captain Maren awake or not |
-| `their_frequency` | *Their Frequency*: three targets in any order, and home before it gets light | An own step used twice, guards who can be sent away at a risk, a commander with a post, targets that make the last mission easier | Guns, fuel, Colonel Strake |
+| `their_frequency` | *Their Frequency*: three targets in any order, and home before full daylight | An own step used twice, guards who can be sent away at a risk, a last target that changes once the other two are gone, a commander with a post, targets that make the last mission easier | Guns, fuel, Colonel Strake |
 | `hold_your_fire` | *Hold Your Fire*: the last line | A battle put together from everything before, a question whose answer the player may already know, a charge that works once, a last attack from either side, a roll call | |
 
 What the last mission makes of it:

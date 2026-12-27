@@ -3465,7 +3465,7 @@ func _never_stuck() -> void:
 	ok("then it can be played", asked.size() == 1 and w._sheet == null)
 
 	# The enemy it was about is gone.
-	desk.choose(["groups.rifle_squad_2"])
+	desk.choose(["groups.enemy_rifle_squad"])
 	await t.key(KEY_DELETE)
 	await t._wait(0.1)
 	await _press_in_sheet(say("used.remove_only"))

@@ -2182,6 +2182,8 @@
   "map.media.replace": "Replace",
   "map.media.keep_both": "Keep both",
   "map.media.not_added": "Not added: {count}",
+  "map.media.too_many": "{count} files are too many at once. Add at most {most}.",
+  "map.media.other_mission": "Another mission was opened meanwhile. Add them once more.",
   "map.media.came": "Added: {count}",
   "map.media.came_found": "Added: {count}. {found} of them found their lines.",
   "map.media.tab.voices": "Lines",

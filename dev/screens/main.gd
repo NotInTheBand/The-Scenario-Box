@@ -816,8 +816,11 @@ func _noises() -> void:
 	screens.settings.put("noises", 0)
 	screens.show(line)
 	_check("whoever turned them off reads in peace", not sound.is_talking() and screens._talk._line_words.visible)
+	screens.show({m = "line_end", talk = "a", line = 1})
 	screens.settings.put("noises", 60)
+	_check("in the options one hears how loud they are", sound.is_noise())
 	screens.end_scenario()
+	_check("and nothing of that stays", not sound.is_talking())
 
 
 ## Recordings, music and faces, with the files of The Test Range.

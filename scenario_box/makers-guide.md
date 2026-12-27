@@ -265,7 +265,7 @@ People can also talk in short noises while their text types itself. You need no 
 - Mixed: noises for every line that has no recording yet. That is also a good way to try a mission before you record it.
 - Only text: nothing is heard.
 
-Each person sounds different by themselves. In a person's panel you can choose another noise and how high it is, and listen to it. A person can also talk in another way than the mission, such as a robot among people with real voices. The loudspeaker beside a line does the same for one line.
+Each person gets noises of their own by themselves. The panel of a person says if somebody else sounds almost the same. There you can choose another noise and how high it is, and listen to it. A person can also talk in another way than the mission, such as a robot among people with real voices. The loudspeaker beside a line does the same for one line.
 
 ## Switches and counters
 <!-- here: values -->

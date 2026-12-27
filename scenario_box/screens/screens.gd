@@ -112,8 +112,11 @@ func use_settings(the_settings: RefCounted) -> void:
 	settings.changed.connect(func(key: String) -> void:
 		look.follow(settings)
 		_use_volumes()
+		# So that one hears how loud it is. A line that waits in a pause isn't lost for that.
 		if key == "signals":
-			_sound_for("new", true))              # so that one hears how loud it is
+			_sound_for("new", true)
+		elif key == "noises" and not sound.is_talking():
+			sound.say_noises(_noise_maker().line(look.say("options.noises.sample"), {"kind": "mumble", "pitch": 100}, INF), "near", false))
 	_use_volumes()
 
 

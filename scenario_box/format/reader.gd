@@ -337,6 +337,11 @@ func line_seconds(line: Dictionary) -> float:
 		var t = table.get(key_of(say_))
 		if t is String:
 			letters = maxi(letters, t.length())
+	return seconds_for(letters)
+
+
+## How long so many letters stay.
+static func seconds_for(letters: int) -> float:
 	return snappedf(1.5 + 0.06 * letters, 0.01)
 
 

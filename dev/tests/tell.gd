@@ -89,6 +89,10 @@ func test_links() -> void:
 	var said := found.map(func(l: Dictionary) -> String: return "%s %s %s" % [l.from, l.to, l.why])
 	said.sort()
 	same(said, ["a b value", "a c ran", "b c event"])
+	# A question in a talk leads to whoever asks about its answer.
+	found = links.links({"talks": {"plea": {"lines": [], "then_ask": {"choices": [{"say": "Yes", "set": {"mercy": true}}, {"say": "No"}]}}},
+		"events": {"a": {"do": [{"talk": "plea"}]}, "b": {"when": {"value": "mercy"}, "do": []}}})
+	same(found.map(func(l: Dictionary) -> String: return "%s %s %s %s" % [l.from, l.to, l.why, l.name]), ["a b answer mercy"])
 
 
 # Own steps that use the next one several times add up to millions of steps.

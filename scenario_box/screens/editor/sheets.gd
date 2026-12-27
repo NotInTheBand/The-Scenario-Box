@@ -83,7 +83,7 @@ func _fill_now() -> void:
 			"goals": _goal(id)
 			"posts": _simple(id, _holder_words(id), _post_words(id))
 			"endings": _simple(id, sheet.mission.read(sheet.mission.entry(id).text) if sheet.mission.entry(id).get("text") is String else "", sheet.mission.readable(sheet.mission.about(id)) + ("" if sheet.mission.name_of(id) in ["won", "lost"] else ". " + _used_words(id)))
-			"values": _simple(id, _value_words(id), _used_words(id))
+			"values": _simple(id, _value_words(id), _turned_and_asked(id))
 	if some.size() > 100:
 		_all.add_child(sheet.look.label(say("list.more", {"count": some.size() - 100}), 14, sheet.look.FAINT))
 	_scroll.set_deferred("scroll_vertical", before)
@@ -143,13 +143,15 @@ func _goal_words(id: String) -> String:
 	var out := []
 	if e.get("after") is String:
 		out.append(say("goal.after_what", {"what": sheet.mission.shown("goal", e.after)}))
+	if str(e.get("do")) == "story" and e.get("place") is String:
+		out.append(sheet.mission.shown("place", e.place))
 	if e.get("side") is String:
 		out.append(sheet.mission.title("sides." + e.side))
 	if sheet.mission._yes(e.get("optional")):
 		out.append(say("goal.optional"))
 	if sheet.mission._yes(e.get("waits")):
 		out.append(say("goal.by_trigger"))
-	return ", ".join(out)
+	return " · ".join(out)
 
 
 func _holder_words(id: String) -> String:
@@ -174,10 +176,40 @@ func _value_words(id: String) -> String:
 
 
 func _used_words(id: String) -> String:
+	return _by("value.used", sheet.mission.used_by(id)) if not sheet.mission.used_by(id).is_empty() else say("value.unused")
+
+
+func _by(key: String, uses: Array) -> String:
 	var users := {}
-	for one in sheet.mission.used_by(id):
+	for one in uses:
 		users[sheet.mission.title(one.id)] = true
-	return say("value.used", {"by": ", ".join(users.keys().slice(0, 4)) + (" …" if users.size() > 4 else "")}) if not users.is_empty() else say("value.unused")
+	return say(key, {"by": ", ".join(users.keys().slice(0, 4)) + (" …" if users.size() > 4 else "")})
+
+
+# For a switch it matters who turns it and who waits for it: one that has only the first or only the second does nothing.
+func _turned_and_asked(id: String) -> String:
+	var turned := []
+	var asked := []
+	for one in sheet.mission.used_by(id):
+		var spot := str(one.spot).split(".")
+		(turned if spot[-1] in ["set", "add", "countdown"] or one.get("key") == true and "set" in spot else asked).append(one)
+	var out := []
+	if not turned.is_empty():
+		out.append(_by("value.turned", turned))
+	if not asked.is_empty():
+		out.append(_by("value.asked", asked))
+	return " · ".join(out) if not out.is_empty() else say("value.unused")
+
+
+# Who uses it, as a way to the first of them.
+func _users(id: String) -> Control:
+	var first: Array = sheet.mission.used_by(id)
+	if first.is_empty():
+		return sheet.look.label(_used_words(id), 13, sheet.look.FAINT)
+	var made: Button = sheet.parts.button(_used_words(id), func() -> void: sheet.window.choose_thing(first[0].id, sheet.window._step_of(str(first[0].spot))), "right", say("leads.open"))
+	made.add_theme_font_size_override("font_size", sheet.look.px(13))
+	made.add_theme_stylebox_override("normal", sheet.look.box(Color.TRANSPARENT, 28, 3))
+	return made
 
 
 func _panel(id: String, into: VBoxContainer = _all) -> VBoxContainer:
@@ -225,9 +257,11 @@ func _talk(id: String) -> void:
 	var head: HBoxContainer = sheet.look.row(8)
 	var name: Label = sheet.look.paragraph(mission.title(id), 1, 16, sheet.look.INK, 600)
 	head.add_child(name)
-	head.add_child(sheet.look.label(_used_words(id), 13, sheet.look.FAINT))
-	all.add_child(head)
 	var lines: Array = e.lines if e.get("lines") is Array else []
+	if not lines.is_empty():
+		head.add_child(sheet.look.label(say("talk.long", {"time": sheet.look.clock(sheet.window.leads.talk_seconds(e))}), 13, sheet.look.FAINT))
+	head.add_child(_users(id))
+	all.add_child(head)
 	var people: Array = mission.options("person").map(func(o: Array) -> Array: return [o[0], o[1]])
 	for i in mini(lines.size(), 60):
 		var line: Dictionary = lines[i] if lines[i] is Dictionary else {}

@@ -119,6 +119,7 @@ var quick: RefCounted
 var ready_made: RefCounted
 var same_for: RefCounted
 var last_try: RefCounted
+var leads: RefCounted
 var mend: RefCounted
 var anything: RefCounted
 var place_here: RefCounted
@@ -809,6 +810,8 @@ func _make_right() -> Control:
 	same_for.window = self
 	last_try = scripts.last_try.new()
 	last_try.window = self
+	leads = scripts.leads.new()
+	leads.window = self
 	mend = scripts.mend.new()
 	mend.window = self
 	anything = scripts.anything.new()

@@ -279,13 +279,25 @@ func value_text(kind: String, value: Variant) -> String:
 
 ## A whole event in two lines: {"when", "then"}.
 func event(entry: Dictionary) -> Dictionary:
-	var out := {"when": plain(condition(entry.get("when"), "when")), "then": ""}
+	var bits := event_bits(entry)
+	return {"when": plain({"bits": bits.when}), "then": plain({"bits": bits.then})}
+
+
+## The same as bits, so that names can look different from the words around them.
+func event_bits(entry: Dictionary) -> Dictionary:
+	var when: Array = condition(entry.get("when"), "when").bits.duplicate()
 	if entry.get("stays_true") != null:
-		out.when += ", for " + value_text("time", entry.stays_true)
+		when.append_array([{"text": ", for "}, {"spot": "stays_true", "field": "stays_true", "kind": "time", "value": entry.stays_true}])
 	var said := []
 	_say_steps(entry.get("do"), said, 0)
-	out.then = ", ".join(said.slice(0, 8)) + (" …" if said.size() > 8 else "")
-	return out
+	var then := []
+	for i in mini(said.size(), 8):
+		if i > 0:
+			then.append({"text": ", "})
+		then.append_array(said[i])
+	if said.size() > 8:
+		then.append({"text": " …"})
+	return {"when": when, "then": then}
 
 
 func _say_steps(list: Variant, said: Array, deep: int) -> void:
@@ -295,7 +307,7 @@ func _say_steps(list: Variant, said: Array, deep: int) -> void:
 		var word := word_of(one, "steps")
 		if word == "aside" or one is Dictionary and one.keys() == ["note"]:
 			continue
-		said.append(plain(step(one, "do")))
+		said.append(step(one, "do").bits)
 		for key in inside(one):
 			_say_steps(one.get(key), said, deep + 1)
 

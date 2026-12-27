@@ -104,6 +104,7 @@ func _own_missions() -> void:
 	await _right_there()
 	await _newcomer()
 	await _answers()
+	await _what_leads_here()
 	await _against_each_other()
 	await _wave_after_wave()
 	await _campaign()
@@ -4735,6 +4736,36 @@ func _right_there() -> void:
 
 
 ## A question, what follows from each answer, and an ending of its own, without leaving the triggers.
+# Which triggers belong together, and how late each step comes.
+func _what_leads_here() -> void:
+	print("--- what leads to a trigger, and when its steps come")
+	await escape(3)
+	w._close_picker()
+	w.work_on({"format": 1, "title": "Leads", "sides": {"west": {"led_by": "players"}, "east": {"led_by": "ai"}}, "seats": {"first": {"side": "west", "name": "First"}},
+		"map": edits.scenario.map.duplicate(true), "people": {"holt": {"name": "Holt", "side": "west"}},
+		"groups": {"squad": {"units": ["rifles"], "side": "west", "seat": "first", "at": [-100, 0], "name": "Squad"}},
+		"values": {"mercy": {"type": "switch", "start": false, "name": "Mercy"}},
+		"talks": {"plea": {"kind": "story", "lines": [{"who": "holt", "say": "They want to go. What shall we do with them?"}],
+			"then_ask": {"asked": "first", "text": "Do you let them go?", "choices": [{"say": "Yes", "set": {"mercy": true}}, {"say": "No"}]}}},
+		"events": {"ask": {"name": "They ask", "when": {"after": "0:05"}, "do": [{"talk": "plea"}, {"wait": "0:30"}, {"say": "holt", "text": "Well?"}]},
+			"go": {"name": "They go", "when": {"value": "mercy"}, "do": []}}}, false)
+	await t._wait(0.4)
+	w._close_over()
+	w.set_work("mission")
+	await t._wait(0.2)
+	var words := func(all: Array) -> Array: return all.map(func(one: Dictionary) -> String: return one.id)
+	ok("a question leads to whoever waits for its answer", words.call(w.leads.around("events.ask").after) == ["events.go"] and words.call(w.leads.around("events.go").before) == ["events.ask"])
+	ok("nobody knows how long an answer takes, so no step after a question has a time", w.leads.times(mission.entry("events.ask").do) == [0.0, -1.0, -1.0])
+	var long: float = w.leads.talk_seconds({"lines": [{"who": "holt", "say": "Listen."}]})
+	ok("otherwise a talk and waiting count", w.leads.times([{"talk": "plain"}, {"wait": "0:30"}, {"set": "mercy", "to": true}]).slice(1) == [-1.0, -1.0] and long > 1.0 and w.leads.times([{"wait": "0:30"}, {"set": "mercy", "to": true}]) == [0.0, 30.0])
+	desk.choose(["events.go"])
+	await t._wait(0.2)
+	await t.push("They ask")
+	await t._wait(0.2)
+	ok("and a click on it in the panel goes there", desk.chosen == ["events.ask"])
+	await t.shot("41-leads")
+
+
 func _answers() -> void:
 	print("--- a talk, a question and two answers beside the trigger")
 	await escape(3)
@@ -5019,6 +5050,7 @@ func _change_of_mind() -> void:
 	await t._wait(0.3)
 	var nodes: Control = w._mission_sheet.now()
 	ok("all triggers of a long mission are in the picture at once", nodes.seen().grow(1).encloses(nodes._whole()) and nodes._cards.size() == mission.ids("triggers").size())
+	await t.shot("46-long-mission")
 	var cards: Array = nodes._cards.values()
 	ok("none lies on another", not cards.any(func(a: Dictionary) -> bool: return cards.any(func(b: Dictionary) -> bool: return a != b and Rect2(a.at, a.size).intersects(Rect2(b.at, b.size)))))
 	ok("most lines lead to the right: circles can't", nodes._wires.filter(func(x: Dictionary) -> bool: return nodes._cards[x.from].at.x >= nodes._cards[x.to].at.x).size() * 4 < nodes._wires.size())

@@ -123,13 +123,15 @@ func _condition(c: Variant, spot: String, deep: int, before: String, turned := f
 
 
 func _steps(list: Variant, spot: String, deep: int) -> void:
+	# From when on it is worth saying how long after the beginning a step comes.
+	var times: Array = sheet.window.leads.times(list) if deep == 0 else []
 	for i in list.size() if list is Array else 0:
 		if _rows.size() > 400:
 			_all.add_child(sheet.look.label(say("list.more", {"count": list.size() - i}), 14, sheet.look.FAINT))
 			return
 		var here := "%s.%d" % [spot, i]
 		var step: Variant = list[i]
-		_line(here, sheet.tell.step(step, here).bits, deep, str(i + 1) if deep == 0 else "", true, {"list": spot, "at": i})
+		_line(here, sheet.tell.step(step, here).bits, deep, str(i + 1) if deep == 0 else "", true, {"list": spot, "at": i, "time": times[i] if i < times.size() else 0.0})
 		var inside: Array = sheet.tell.inside(step)
 		for key in inside:
 			if key == "else":
@@ -169,6 +171,15 @@ func _line(spot: String, bits: Array, deep: int, before: String, can_choose: boo
 		number.position = Vector2(6, LINE_ROOM + 5)
 		row.add_child(number)
 	var wide := room() - at - 8
+	if more.get("time", 0.0) > 0.0:
+		var late: Label = sheet.look.label("+" + sheet.look.clock(more.time), 13, sheet.look.FAINT)
+		late.tooltip_text = say("lines.late", {"time": sheet.look.clock(more.time)})
+		late.mouse_filter = Control.MOUSE_FILTER_PASS
+		late.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		late.size = Vector2(sheet.look.px(52), 20)
+		late.position = Vector2(room() - late.size.x - 8, LINE_ROOM + 5)
+		row.add_child(late)
+		wide -= late.size.x + 8
 	var words: Control = sheet.flow(bits, wide)
 	words.position = Vector2(at, LINE_ROOM)
 	row.add_child(words)

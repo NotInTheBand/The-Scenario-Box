@@ -154,7 +154,7 @@ A goal is what the player sees as their task. When all goals that are needed are
 | Destroy | A group has to be gone. |
 | Survive | Stay alive for some time. |
 | Keep alive | A person or a group must not die. |
-| Decided by the story | Only a trigger finishes it or lets it fail. |
+| Decided by the story | Only a trigger finishes it or lets it fail. Give it an area if there is one, so that its sign stands there. |
 
 The quick way: choose an area, a group or a person on the map and press G. New goal shows all that could be one, so write a few letters of what you want.
 

@@ -1750,6 +1750,16 @@ func test_goals_that_only_last() -> void:
 	check(not p.e.ended(), "alone it ends nothing")
 
 
+# A story goal may say where it has to be done. That gives it a sign and an aim, and decides nothing.
+func test_a_story_goal_with_a_place() -> void:
+	var goals := {"goals": {"meet": {"do": "story", "place": "hill", "text": "Meet them on the hill"}}, "ends_by": "goals"}
+	var p := play(goals.merged({"events": {"met": {"when": {"after": "0:05"}, "do": [{"finish": "meet"}]}}})).run(1)
+	same(p.e.open_aims().map(func(aim: Dictionary) -> String: return aim.get("place", "")), ["hill"], "where it is")
+	p.f.places = {"west hill": 3}
+	check(not p.run(2).e.ended(), "being there isn't enough")
+	same(p.run(5).shown("end")[0].ending, "won", "only a trigger finishes it")
+
+
 func test_a_failed_goal_loses() -> void:
 	var goals := {"goals": {"ben": {"do": "keep_alive", "person": "ben", "text": "Ben"}, "hold": {"do": "hold", "place": "hill", "for": "5:00", "text": "Hold"}}, "ends_by": "goals"}
 	var p := play(goals).run(2)

@@ -150,6 +150,9 @@ func _played(data: Dictionary, reader) -> RefCounted:
 
 
 func _picture(name: String) -> void:
+	await _wait(0.1)
+	while screens._talk != null and screens._talk._keeping:          # the goals are still finding a size that fits
+		await _wait(0.1)
 	await _shot(name)
 	for l: Label in screens.find_children("*", "Label", true, false):
 		if not l.is_visible_in_tree() or l.text == "" or _cut.has(l.text):

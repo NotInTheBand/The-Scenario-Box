@@ -251,7 +251,8 @@ func _add_record(into: VBoxContainer, record: Dictionary) -> void:
 		var found := endings.filter(func(e: Dictionary) -> bool: return e.seen)
 		left.add_child(look.heading(look.say("end.endings", {found = found.size(), all = endings.size()})))
 		var grid := GridContainer.new()
-		grid.columns = 2
+		grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.columns = 2 if look.big < 1.3 else 1
 		grid.add_theme_constant_override("h_separation", 24)
 		grid.add_theme_constant_override("v_separation", 6)
 		left.add_child(grid)
@@ -319,9 +320,9 @@ func kept(good: bool, text: String) -> void:
 func _ending_line(e: Dictionary) -> HBoxContainer:
 	var line: HBoxContainer = look.row(10)
 	line.custom_minimum_size.x = 236
+	line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	line.add_child(look.mark("done" if e.seen else "open", look.GOOD if e.seen else look.FAINT, 18))
-	var name: Label = look.label(e.title if e.seen else look.say("page.unseen"), 15, look.INK if e.seen else look.FAINT)
-	name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	var name: Label = look.paragraph(e.title if e.seen else look.say("page.unseen"), 2, 15, look.INK if e.seen else look.FAINT)
 	name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	line.add_child(name)
 	if e.new:

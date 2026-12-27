@@ -151,29 +151,37 @@ func _add_goals_box() -> void:
 	_goals_box.minimum_size_changed.connect(_keep_in, CONNECT_DEFERRED)
 
 
-# Many goals and calls in large letters may be higher than the window. Then what was just done is only counted, after
-# that the letters get smaller and calls lower, and at last each goal gets one line. The pause has them in full.
+# Many goals and calls in large letters may be higher than the window. Then, one after the other: what was just done is
+# only counted; letters get smaller, calls lower, and extra goals share one heading; calls that can't be used now go;
+# letters get smaller still; and at last each goal gets one line. The pause has all goals in full.
 func _keep_in() -> void:
 	if _keeping:
 		return
 	_keeping = true
-	while is_inside_tree() and is_instance_valid(_goals_box) and _tight < 3 and _goals_box.visible:
+	while is_inside_tree() and is_instance_valid(_goals_box) and _tight < 5 and _goals_box.visible:
 		if _goals_box.get_combined_minimum_size().y <= get_viewport().get_visible_rect().size.y - GOALS_TOP - 10.0:
 			break
 		_tight += 1
 		for name in _call_buttons:
 			_fit_call(_call_buttons[name])
+			_say_state(name)
 		_show_goals()
 		await get_tree().process_frame
 		await get_tree().process_frame
 	_keeping = false
+	if is_instance_valid(_goals_box):
+		_goals_box.reset_size()
 
 
 func _fit_call(button: Button) -> void:
 	var text: Label = button.get_child(0).get_child(0)
-	text.add_theme_font_size_override("font_size", mini(look.px(14), 19) if _tight > 1 else look.px(16))
+	text.add_theme_font_size_override("font_size", _small() if _tight > 1 else look.px(16))
 	button.set_meta("around", 8.0 if _tight > 1 else 20.0)
 	text.resized.emit()
+
+
+func _small() -> int:
+	return mini(look.px(14), 19 if _tight < 4 else 17)
 
 
 # Something has gone, so there may be room for all in full again.
@@ -183,6 +191,7 @@ func _loosen() -> void:
 	_tight = 0
 	for name in _call_buttons:
 		_fit_call(_call_buttons[name])
+		_say_state(name)
 	_show_goals()
 	_keep_in.call_deferred()
 
@@ -676,7 +685,7 @@ func show_call(offer: Dictionary) -> void:
 	else:
 		_calls[name] = offer
 		if not _call_buttons.has(name):
-			var made := _choice("", false, 2)
+			var made := _choice("", false, 3)
 			for state in ["hover", "pressed"]:
 				made.get_theme_stylebox(state).border_color = look.ACCENT
 			var status: Label = look.label("", 13, look.FAINT)
@@ -709,6 +718,7 @@ func _say_state(name: String) -> void:
 	var status: Label = button.get_child(0).get_child(1)
 	if status.text != words:
 		status.text = words
+	button.visible = _tight < 3 or offer.state != "busy"
 	button.disabled = offer.state != "ready" or _pressed_at.has(name)
 	# Darker, but it can still be read: how long it takes matters most while it can't be pressed.
 	button.get_child(0).get_child(0).add_theme_color_override("font_color", look.FAINT if button.disabled else look.INK)
@@ -723,7 +733,7 @@ func _show_boxes() -> void:
 	_counters_list.visible = not _counters.is_empty()
 	_goals_title.visible = not _goals.is_empty()
 	_goals_list.visible = not _goals.is_empty()
-	_calls_box.visible = not _calls.is_empty()
+	_calls_box.visible = _call_buttons.values().any(func(b: Button) -> bool: return b.visible)
 	_rules[0].visible = _counters_list.visible and _goals_list.visible
 	_rules[1].visible = _calls_box.visible and (_counters_list.visible or _goals_list.visible)
 	_goals_box.visible = not covered and not (_goals.is_empty() and _counters.is_empty() and _calls.is_empty())
@@ -742,6 +752,10 @@ func _show_goals() -> void:
 	var fresh := func(name: String) -> bool: return now - _changed.get(name, -INF) < FRESH_FOR
 	var open_ones := names.filter(func(name: String) -> bool: return _goals[name].state == "open")
 	var just := names.filter(func(name: String) -> bool: return _goals[name].state != "open" and fresh.call(name) and _tight == 0)
+	var apart: bool = _tight > 1 and open_ones.any(func(name: String) -> bool: return _goals[name].get("optional", false))
+	if apart:
+		open_ones = open_ones.filter(func(name: String) -> bool: return not _goals[name].get("optional", false)) + open_ones.filter(func(name: String) -> bool: return _goals[name].get("optional", false))
+	_goals_list.add_theme_constant_override("separation", 10 if _tight < 3 else 5)
 	_settles = INF
 	for name in names:
 		if fresh.call(name):
@@ -750,6 +764,9 @@ func _show_goals() -> void:
 		var goal: Dictionary = _goals[name]
 		var tones := {done = look.GOOD, failed = look.THEIRS}
 		var open: bool = goal.state == "open"
+		if apart and goal.get("optional", false):
+			_goals_list.add_child(look.heading(look.say("goals.extra")))
+			apart = false
 		var row: HBoxContainer = look.row(10)
 		_goal_rows[name] = row
 		var mark: Control = look.mark(goal.state, tones.get(goal.state, look.GOLD), 18)
@@ -757,14 +774,14 @@ func _show_goals() -> void:
 		var both: VBoxContainer = look.column(1)
 		both.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(both)
-		var text: Label = look.paragraph(goal.text, 3 if _tight < 3 else 1, 15, look.INK if open else look.FAINT, 520)
+		var text: Label = look.paragraph(goal.text, 3 if _tight < 5 else 1, 15, look.INK if open else look.FAINT, 520)
 		if _tight > 1:
-			text.add_theme_font_size_override("font_size", mini(look.px(14), 19))
+			text.add_theme_font_size_override("font_size", _small())
 		both.add_child(text)
 		var under: HBoxContainer = look.row(8)
-		if open and fresh.call(name) and _changed[name] > 3.0:
+		if open and fresh.call(name) and _changed[name] > 3.0 and _tight < 4:
 			under.add_child(look.label(look.say("goals.fresh"), 13, look.GOLD, 620))
-		if goal.get("optional", false):
+		if goal.get("optional", false) and _tight < 2:
 			under.add_child(look.label(look.say("goals.extra"), 13, look.FAINT))
 		if under.get_child_count() > 0:
 			both.add_child(under)

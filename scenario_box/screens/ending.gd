@@ -4,13 +4,15 @@ extends CanvasLayer
 ## `ending`: result ("won" or "lost"), title, why, scenario (its title), seconds,
 ##   goals: [{text, state, optional}], losses: {ours: {men, vehicles}, theirs: {...}} or missing,
 ##   record: {best, before, new_best, endings: [{title, seen, new}]} or missing (`record` in library.gd),
-##   next (title of the next mission) or missing, anew (title of the mission where the campaign stands, if "next" takes it back to here) or missing, warning (about the saved war) or missing, may (false: the host decides),
+##   decided: [{asked, name, text}], the questions of the story and what was answered, or missing,
+##   next (title of the next mission) or missing, next_is ({about, facts, chapter} as on the page, each may be missing), anew (title of the mission where the campaign stands, if "next" takes it back to here) or missing, warning (about the saved war) or missing, may (false: the host decides),
 ##   above (what the host did in Gods Eye View, as lines) or missing, keep (true: it can be kept as a scenario),
 ##   saved (battle time of a save one can go on from) or missing,
 ##   together (true: played with others, so all ways lead back to the lobby), testing (true: it was started from the editor),
 ##   helped (true: the host changed the battle in Gods Eye View)
 
 const MOST_ABOVE := 8
+const MOST_DECIDED := 3
 
 signal chosen(what: String)
 signal keep
@@ -24,6 +26,7 @@ var note: Control
 
 var _buttons: Array[Button] = []
 var _keep: Button
+var _next: PanelContainer      # what comes next
 var _keep_says: Label
 
 
@@ -46,9 +49,17 @@ func _ready() -> void:
 	middle.add_child(sheet)
 	var all: VBoxContainer = look.column()
 	sheet.add_child(all)
-	var top: Label = look.heading(ending.get("scenario", ""), look.SOFT)
-	top.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	var top: HBoxContainer = look.row(14)
 	all.add_child(top)
+	# An ending can be called anything, so whether it is a victory stands beside it.
+	var result: String = look.say("end.won" if won else "end.lost")
+	if str(ending.get("title", "")) != result and ending.get("title", "") != look.say("end.nobody"):
+		top.add_child(look.heading(result, tone))
+		top.add_child(look.heading("·", look.FAINT))
+	var name_of: Label = look.heading(ending.get("scenario", ""), look.SOFT)
+	name_of.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	name_of.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(name_of)
 	all.add_child(look.gap(6))
 	var title: Label = look.paragraph(ending.get("title", ""), 2, 52, tone, 740)
 	all.add_child(title)
@@ -104,6 +115,7 @@ func _ready() -> void:
 		if losses.has(side) and int(losses[side].get("vehicles", 0)) > 0:
 			_number(numbers, look.say("end.vehicles_" + side), str(int(losses[side].vehicles)))
 
+	_add_decided(inside, ending.get("decided", []))
 	_add_record(inside, ending.get("record", {}))
 	_add_above(inside, ending.get("above", []))
 
@@ -117,7 +129,13 @@ func _ready() -> void:
 		all.add_child(look.gap(12))
 		all.add_child(tips.line("war"))
 
-	all.add_child(look.gap(36))
+	if ending.has("next") and not ending.get("together", false) and not ending.get("testing", false):
+		all.add_child(look.gap(28))
+		# Large text needs the room for what lies between.
+		_add_next(all, ending.next, ending.get("next_is", {}), 2 if look.big < 1.3 else 1)
+		all.add_child(look.gap(20))
+	else:
+		all.add_child(look.gap(36))
 	if ending.has("anew"):
 		all.add_child(look.paragraph(look.say("end.anew", {title = ending.anew}), 2, 14, look.SOFT))
 		all.add_child(look.gap(12))
@@ -140,8 +158,8 @@ func _ready() -> void:
 	for i in choices.size():
 		var words: String = look.say("end." + choices[i])
 		if choices[i] == "next":
-			var name := str(ending.next)
-			words = look.say("end.next", {title = name if name.length() <= 26 else name.left(25) + "…"})
+			# Its name stands right above.
+			words = look.say("end.go_on" if ending.get("next_is", {}).has("chapter") else "end.next_short")
 		elif choices[i] == "saved":
 			words = look.say("end.saved", {time = look.clock(ending.saved)})
 		var made: Button = look.button(words, i == 0)
@@ -169,9 +187,53 @@ func _fit(sheet: Control, scroll: Control, inside: Control) -> void:
 		return
 	var rest := sheet.get_combined_minimum_size().y - scroll.custom_minimum_size.y
 	var room := get_viewport().get_visible_rect().size.y - 40.0 - rest
+	# With a warning and much else there may be no room for the next mission. Then its button has the name.
+	if room < 80.0 and _next != null and _next.visible:
+		_next.hide()
+		var name := str(ending.next)
+		_buttons[1 if ending.has("saved") else 0].text = look.say("end.next", {title = name if name.length() <= 26 else name.left(25) + "…"}).to_upper()
+		sheet.reset_size()
+		_fit.call_deferred(sheet, scroll, inside)
+		return
 	var high := clampf(inside.get_combined_minimum_size().y, 80.0, maxf(room, 80.0))
 	if not is_equal_approx(high, scroll.custom_minimum_size.y):
 		scroll.custom_minimum_size.y = high
+
+
+# What the players answered when the story asked them.
+func _add_decided(into: VBoxContainer, decided: Array) -> void:
+	if decided.is_empty():
+		return
+	into.add_child(look.gap(26))
+	into.add_child(look.heading(look.say("end.decided")))
+	for one in decided:
+		into.add_child(look.gap(8))
+		into.add_child(look.paragraph(one.asked, 2, 14, look.FAINT))
+		into.add_child(look.paragraph(look.say("end.answer", {who = one.name, text = one.text}), 2, 16, look.INK))
+
+
+# What the next mission is about, so that one wants to go on.
+func _add_next(into: VBoxContainer, title: String, what: Dictionary, lines: int) -> void:
+	var sheet: PanelContainer = look.told()
+	into.add_child(sheet)
+	_next = sheet
+	var all: VBoxContainer = look.column(3)
+	sheet.add_child(all)
+	var chapter: Dictionary = what.get("chapter", {})
+	all.add_child(look.heading(look.say("end.next_mission", chapter) if not chapter.is_empty() else look.say("end.next_other"), look.ACCENT))
+	var head: HBoxContainer = look.row(14)
+	all.add_child(head)
+	var name: Label = look.label(title, 20, look.INK, 640)
+	name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(name)
+	var facts: Label = look.label(look.facts(what, true), 13, look.SOFT)
+	facts.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	head.add_child(facts)
+	if chapter.get("fork", false):
+		all.add_child(look.paragraph(look.say("end.next_fork"), 1, 14, look.ACCENT))
+	if str(what.get("about", "")) != "" and lines > 1:
+		all.add_child(look.paragraph(what.about, lines, 15, look.SOFT))
 
 
 # Which endings were found, and the best time.

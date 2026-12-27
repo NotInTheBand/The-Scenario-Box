@@ -297,6 +297,23 @@ func _roles_of_mine() -> void:
 	_check("taken, with what was picked", said == [{"m": "sit", "seat": "scouts", "picks": {"load": "he"}}])
 	await _key(KEY_ESCAPE)
 	_check("Escape leads back to the lobby", _button("ready") != null)
+	_check("no briefing is offered where there is none", _button("briefing") == null)
+	v = v.duplicate(true)
+	v.can_brief = true
+	screens.tell_together({"m": "room", "view": v})
+	await _shot("8c-with-briefing")
+	said.clear()
+	_press_on("briefing")
+	_check("the briefing is asked for, with the role that is looked at", said.size() == 1 and said[0].m == "read_briefing" and said[0].seat != "")
+	screens.read_briefing({"data": {"title": "The last truck", "minutes": 15, "seats": {"scouts": {"side": "west", "troops": "3 tanks"}}, "goals": {"home": {"text": "Bring the truck home"}},
+		"briefing": [{"say": "One truck is still out there. Bring it home before dawn.", "who": "hale"}]}, "people": {"hale": {"name": "Capt. Hale", "side": "west"}}, "seat": "scouts", "plan": {}, "units": {}})
+	await _shot("8c-briefing")
+	_check("it lies over the lobby and begins nothing", screens._reading != null and not screens._together.visible and not _all("Button").any(func(b): return b.is_visible_in_tree() and b.text == screens.look.say("briefing.begin").to_upper()))
+	screens.tell_together({"m": "room", "view": v})
+	said.clear()
+	await _key(KEY_ESCAPE)
+	await _wait(0.1)
+	_check("Escape leads back to the lobby from there, too", screens._reading == null and screens._together.visible and said.is_empty() and _button("briefing").has_focus())
 	v = v.duplicate(true)
 	v.may_pick = false
 	v.given = ["The Quiet Ones", "Tank platoon"]
@@ -661,7 +678,8 @@ func _hostile() -> void:
 
 func _entries() -> Array:
 	return [{"pack": "a", "scenario": "bridge", "title": "Night Bridge", "about": "Take the bridge before the column gets there.", "group": "Night Bridge", "minutes": 12, "players": [1, 2], "seats": 1, "problems": []},
-		{"pack": "b", "scenario": "truck", "title": "The last truck", "about": "One truck is still out there, and it carries what everybody waits for. Bring it home before dawn.", "group": "Examples", "minutes": 15, "players": [2, 3], "seats": 4, "problems": []},
+		{"pack": "b", "scenario": "truck", "title": "The last truck", "about": "One truck is still out there, and it carries what everybody waits for. Bring it home before dawn.", "group": "Examples", "minutes": 15, "players": [2, 3], "versus": true, "seats": 4, "problems": [],
+			"roles": [{"name": "Commander Riker", "side": "West", "leads": "Riker himself, two rifle squads, and what he brings"}, {"name": "The Quiet Ones", "side": "West", "leads": "1 sniper team, 2 scout teams"}, {"name": "Colonel Voss", "side": "East", "leads": ""}]},
 		{"pack": "b", "scenario": "x", "title": "Broken", "about": "", "group": "Examples", "problems": ["no"]}]
 
 

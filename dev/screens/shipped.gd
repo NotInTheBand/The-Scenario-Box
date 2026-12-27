@@ -1,0 +1,164 @@
+extends "res://main.gd"
+## Shows the missions that come with the mod on our screens, one after the other, and names every text that doesn't fit.
+## Each is played through by `story/play_through.gd`, and its messages go to the screens. See README.md.
+
+const UNITS := "format/words.json"
+const PLACES := ["cold_engine", "face_to_face", "last_truck", "side_by_side", "small_battles"]
+
+var _lib: RefCounted
+var _list := []
+var _cut := {}                    # texts that were already named
+
+
+# A dry run that also keeps what it would show, with the time.
+const LISTENS := "extends \"%s\"\nvar heard := []\nfunc _show(m: Dictionary, answers: Dictionary, look_up: Callable) -> void:\n\theard.append([t, m.duplicate(true)])\n\tsuper(m, answers, look_up)\n"
+
+
+func _tries() -> void:
+	_backdrop("page")
+	_lib = _script("format/library.gd").new()
+	_lib.load_part = _script
+	_lib.words_list = _script("format/reader.gd").read_words(box.path_join(UNITS))
+	_lib.progress_file = "user://shipped/progress.json"
+	_lib.campaign_file = "user://shipped/campaigns.json"
+	for file in [_lib.progress_file, _lib.campaign_file]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(file))
+	_lib.patience = 60000
+	var ids := PLACES.map(func(n: String) -> Dictionary:
+		return {folder = box.path_join("examples").path_join(n), name = str(_script("format/library.gd").mod_in(box.path_join("examples").path_join(n)).get("name", n)), ours = true})
+	if options.has("packs"):
+		for folder: String in options.packs.split(","):
+			ids.append({folder = folder, name = folder.get_file()})
+	_list = _lib.entries(ids, [])
+	var ids_again := ids.duplicate(true)
+	_check("every mission that comes with the mod can be played", not _list.is_empty() and _list.all(func(e: Dictionary) -> bool: return e.problems.is_empty()))
+	screens.show_page(_list)
+	await _wait(0.2)
+	var only: String = options.get("mission", "")
+	for i in _list.size():
+		if only == "" or only in _list[i].scenario:
+			screens.choose(_list[i].pack, _list[i].scenario)
+			await _picture("%s-1-page" % _list[i].scenario)
+	screens.close_page()
+	for e in _list:
+		if only == "" or only in e.scenario:
+			await _mission(e)
+	# The page once more, with what was won and where the campaign stands.
+	_backdrop("page")
+	_list = _lib.entries(ids_again, [])
+	screens.show_page(_list)
+	await _picture("z-page-later")
+
+
+func _mission(e: Dictionary) -> void:
+	_backdrop("battle")
+	var reader = _lib.reader_for(e.pack)
+	var data: Dictionary = reader.for_play(e.scenario)
+	var seat: String = _script("format/library.gd").first_seat(data)
+	var units := {}
+	for n in _lib.words_list.units:
+		units[n] = _lib.words_list.units[n].get("says", n)
+	var run := _played(data, reader)
+	var alone: bool = e.get("seats", 1) < 2
+	screens.begin_scenario({pack = e.pack, scenario = e.scenario, data = data, people = data.get("people", {}), seat = seat, alone = alone, host = true,
+		words = reader.words, units = units, plan = _lib.plan_of(e.scenario, data, seat, reader.words)})
+	if data.has("briefing") and alone:
+		screens.show({m = "ready"})
+		await _picture("%s-2-briefing" % e.scenario)
+		screens._briefing.begun.emit()
+	# The moments with the longest line, the longest question and the most at the side, and the end.
+	var most := {}
+	var goals := {}
+	for x in run.heard:
+		var m: Dictionary = x[1]
+		if not _is_for(m, data, seat):
+			continue
+		if m.m in ["goal", "counter", "call"]:
+			var id: String = m.m + str(m.get(m.m))
+			if m.get("state") in ["gone", "hidden"]:
+				goals.erase(id)
+			else:
+				goals[id] = true
+		for one in [["line", str(m.get("say", "")), 3], ["ask", "".join(m.get("choices", [])), 4], ["card", str(m.get("text", "")) + str(m.get("sub", "")), 5]]:
+			var size: int = reader.words(one[1]).length() if m.m == one[0] else -1
+			if size > most.get(one[0], [-1])[0]:
+				most[one[0]] = [size, x[0], one[2]]
+		if goals.size() > most.get("side", [-1])[0]:
+			most["side"] = [goals.size(), x[0], 6]
+	var from := 0
+	var stops := most.keys()
+	stops.sort_custom(func(a: String, b: String) -> bool: return most[a][1] < most[b][1])
+	for name: String in stops:
+		var until: float = most[name][1]
+		while from < run.heard.size() and run.heard[from][0] <= until:
+			_hear(run.heard[from], data, seat)
+			from += 1
+		if name != "card":
+			screens._talk.end_card()           # our clock jumps, so the title would still stand there
+			screens.tick(until)
+		await _picture("%s-%d-%s" % [e.scenario, most[name][2], name])
+	while from < run.heard.size():
+		_hear(run.heard[from], data, seat)
+		from += 1
+	if screens._ending != null:
+		await _picture("%s-7-end" % e.scenario)
+	else:
+		_check("%s comes to an end" % e.scenario, e.scenario == "nine_loads")
+	screens.end_scenario()
+
+
+func _hear(x: Array, data: Dictionary, seat: String) -> void:
+	screens.tick(x[0])
+	if _is_for(x[1], data, seat):
+		var m: Dictionary = x[1]
+		if m.m == "end":
+			m = m.merged({losses = {data.seats[seat].side: {men = 14, vehicles = 1}, "others": {men = 37, vehicles = 2}}})
+			m["record"] = _lib.record(screens._play.pack, screens._play.scenario, _lib.reader_for(screens._play.pack), m.ending, m.result == "won", m.seconds)
+			var play: Dictionary = {pack = screens._play.pack, scenario = screens._play.scenario}
+			var reader = _lib.reader_for(play.pack)
+			var next: Dictionary = _lib.next_mission(play, reader, m.ending, m.result == "won", m.get("remember", {}), _list, m.get("people", {}))
+			if not next.is_empty():
+				m["next"] = next.title
+				m["next_is"] = _list.filter(func(e: Dictionary) -> bool: return e.pack == next.pack and e.scenario == next.scenario)[0]
+			_lib.remember(_lib.id_of(play.pack), play.scenario, m.ending, m.result == "won", m.seconds)
+			var step: Dictionary = _lib.campaign().leads(play, reader, m.ending, m.result == "won", m.get("remember", {}), m.get("people", {}))
+			if not step.is_empty():
+				_lib.campaign().ended(_lib.id_of(play.pack), reader, step, m.get("remember", {}))
+		screens.show(m)
+
+
+static func _is_for(m: Dictionary, data: Dictionary, seat: String) -> bool:
+	return m.get("to", "everyone") in ["", "everyone", seat, data.seats[seat].side]
+
+
+func _played(data: Dictionary, reader) -> RefCounted:
+	var listens := GDScript.new()
+	listens.source_code = LISTENS % box.path_join("story/dry_run.gd")
+	_check("the dry run can be listened to", listens.reload() == OK)
+	var plan := {scenario = data.get("id", "x"), then = [], answers = {}}
+	var player = _script("story/play_through.gd")
+	player.answer_all(data, plan)
+	var dry: RefCounted = listens.new()
+	dry.begin(_script("story/engine.gd").new(), data, plan, _lib.words_list, reader.words)
+	player = player.new()
+	player.setup(dry)
+	while dry.is_running():
+		dry.step()
+		player.go_on(plan)
+	dry.finish()
+	return dry
+
+
+func _picture(name: String) -> void:
+	await _shot(name)
+	for l: Label in screens.find_children("*", "Label", true, false):
+		if not l.is_visible_in_tree() or l.text == "" or _cut.has(l.text):
+			continue
+		var cut := l.max_lines_visible > 0 and l.get_line_count() > l.max_lines_visible
+		# In a row of a list, longer words may end in dots. What wraps has to fit in every language.
+		if not cut and not options.has("long") and not options.has("text") and l.autowrap_mode == TextServer.AUTOWRAP_OFF and l.text_overrun_behavior != TextServer.OVERRUN_NO_TRIMMING:
+			var shown: String = l.text.to_upper() if l.uppercase else l.text
+			cut = l.get_theme_font("font").get_string_size(shown, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x > l.size.x + 1.0
+		if cut:
+			_cut[l.text] = true
+			_check("%s: all of it can be read: %s" % [name, l.text], false)

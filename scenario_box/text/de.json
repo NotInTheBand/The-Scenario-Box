@@ -2511,7 +2511,6 @@
   "map.briefing.drawn": "Was auf der Karte gezeichnet ist",
   "map.briefing.add_line": "Zeile hinzufügen",
   "map.briefing.look": "Die Zeile bekommt eine Zahl, die auch an diesem Ort auf der Karte steht",
-  "map.briefing.no_look": "kein Ort",
   "map.briefing.add_arrow": "Pfeil",
   "map.briefing.add_circle": "Kreis",
   "map.briefing.add_cross": "Kreuz",

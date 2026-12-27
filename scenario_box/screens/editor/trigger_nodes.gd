@@ -15,6 +15,7 @@ const ELSE := Color(0.95, 0.66, 0.36)
 const LINE := Color(0.78, 0.81, 0.84)
 const MOST_CARDS := 300
 const LEAST_ZOOM := 0.15
+const FAR := 0.6                    # below this a card in the overview shows only its name, large enough to read
 const MOST_ZOOM := 1.6
 
 var sheet: Control
@@ -391,6 +392,7 @@ func _link_text(l: Dictionary) -> String:
 	match l.why:
 		"ran": return say("nodes.ran")
 		"event": return say("nodes.on")
+		"answer": return sheet.mission.shown("value", l.name)
 		"value", "goal", "talk", "stage", "group": return sheet.mission.shown(l.why, l.name)
 	return str(l.name)
 
@@ -430,10 +432,30 @@ func _overview_card(id: String) -> Control:
 		why.size = Vector2(CARD.x - 22, 16)
 		why.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		card.add_child(why)
+	for one in card.get_children():
+		one.set_meta("near", true)
+	var large: Label = sheet.look.paragraph(sheet.mission.title(id), 3, 14, sheet.look.INK, 620)
+	large.position = Vector2(11, 6)
+	large.size = CARD - Vector2(20, 12)
+	large.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	large.name = "Large"
+	card.add_child(large)
+	_from_afar(card)
 	card.draw.connect(_draw_card.bind(card, "" if not own else "if", id, bad[0].level if not bad.is_empty() else "", {}))
 	card.mouse_filter = Control.MOUSE_FILTER_STOP
 	card.gui_input.connect(_on_card.bind(id, card))
 	return card
+
+
+# From far away the sentences are too small to read. Then the name fills the card.
+func _from_afar(card: Control) -> void:
+	var far: bool = zoom < FAR
+	for one in card.get_children():
+		one.visible = far != one.has_meta("near")
+	if far:
+		var large: Label = card.get_node("Large")
+		large.add_theme_font_size_override("font_size", mini(roundi(sheet.look.px(12) / zoom), 40))
+		large.size = CARD - Vector2(20, 12)
 
 
 # --- The camera ----------------------------------------------------------------------------------
@@ -446,7 +468,7 @@ func show_all() -> void:
 	var area := _whole()
 	if not area.has_area():
 		return
-	zoom = clampf(minf((size.x - 48) / area.size.x, (size.y - 48) / area.size.y), 0.45 if sheet.id == "" else 0.62, 1.0)
+	zoom = clampf(minf((size.x - 48) / area.size.x, (size.y - 48) / area.size.y), 0.3 if sheet.id == "" else 0.62, 1.0)
 	pan = Vector2(24, 24) - area.position * zoom
 	# Something small stands in the middle of the height, as long as it fits.
 	pan.y += clampf((size.y - 48 - area.size.y * zoom) * 0.3, 0.0, 120.0)
@@ -485,6 +507,8 @@ func _moved() -> void:
 			elif not wanted and one.card != null:
 				one.card.queue_free()
 				one.card = null
+			elif wanted:
+				_from_afar(one.card)
 	else:
 		for one in _cards.values():
 			if one.has("inner"):

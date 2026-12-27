@@ -412,6 +412,34 @@ func facts(entry: Dictionary, short := false) -> String:
 	return "   ·   ".join(out)
 
 
+## The roles of a scenario: which there are, and what each leads if there is room for it. `entry` as on the page.
+func add_roles(into: VBoxContainer, entry: Dictionary, most := 6) -> void:
+	var roles: Array = entry.roles
+	var sides := {}                # side -> its roles, without their side
+	for role in roles:
+		sides.get_or_add(role.side, []).append([role.name, role.leads])
+	# Where all sides have the same roles, once is enough.
+	var alike: bool = sides.size() > 1 and sides.values().all(func(s): return s == sides.values()[0])
+	if alike:
+		roles = roles.slice(0, sides.values()[0].size())
+	var box := column(0)
+	into.add_child(box)
+	box.add_child(heading(say("page.roles_each" if alike else "page.roles")))
+	box.add_child(gap(4))
+	var side := ""
+	for role in roles.slice(0, most):
+		if entry.get("versus", false) and not alike and role.side != side:
+			box.add_child(gap(4))
+			box.add_child(label(role.side, 14, ACCENT))
+		side = role.side
+		box.add_child(paragraph(role.name, 2, 15, INK))
+		if role.leads != "" and roles.size() <= most and big < 1.25:
+			box.add_child(paragraph(role.leads, 2, 14, FAINT))
+			box.add_child(gap(5))
+	if roles.size() > most:
+		box.add_child(label(say("page.more_problems", {count = roles.size() - most}), 14, FAINT))
+
+
 static func clock(seconds: float) -> String:
 	var whole := maxi(ceili(seconds), 0)
 	if whole >= 3600:

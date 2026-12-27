@@ -464,8 +464,8 @@ func _tell_of_it(e: Dictionary, s: Dictionary, reader) -> void:
 		var side := str(seat.get("side", ""))
 		on[side] = mini(on.get(side, 0) + 1, MOST_ON_A_SIDE)
 		var name: String = reader.words(seat.get("name", ""))
-		if name != "" and not name in roles:
-			roles.append(name)
+		if name != "" and not roles.any(func(r): return r.name == name and r.side == side.capitalize()):
+			roles.append({"name": name, "side": side.capitalize(), "leads": reader.words(seat.get("troops", ""))})
 	e["versus"] = on.size() > 1
 	if e.seats > 1:
 		e["roles"] = roles

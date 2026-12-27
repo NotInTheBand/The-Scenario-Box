@@ -203,7 +203,14 @@ func _fill_list() -> void:
 				facts.insert(2, look.say("page.minutes", {"count": l.minutes}))
 			if l.get("eye", false):
 				facts.append(look.say("together.eye.title"))
-			var made := _row(l.title, "   ·   ".join(facts), look.WARN if not l.same_game else look.FAINT, "locked" if l.locked else "")
+			var made := _row(l.title, "   ·   ".join(facts), look.FAINT, "locked" if l.locked else "")
+			if not l.same_game or not l.box:
+				var why: Label = look.label(look.say("together.other_short"), 14, look.WARN)
+				why.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
+				why.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+				why.grow_vertical = Control.GROW_DIRECTION_BOTH
+				why.offset_right = -18
+				made.add_child(why)
 			_name(made, "row%d" % l.lobby)
 			look.choose_row(made, l.lobby == _chosen)
 			made.focus_entered.connect(func() -> void: _choose(l.lobby))
@@ -290,10 +297,12 @@ func _show_pick() -> void:
 	_foot_button(foot, "page.back", _unpick)
 	_note_in(foot)
 	if not _changing:
-		foot.add_child(_switch("together.only_invited", _kind == "invited", func(on: bool) -> void: _kind = "invited" if on else "everyone"))
+		foot.add_child(_switch("together.only_invited", _kind == "invited", func(on: bool) -> void: _kind = "invited" if on else "everyone", true))
 		foot.add_child(_switch("together.eye.open_with", with_eye, func(on: bool) -> void:
 			with_eye = on
-			_pick(_can_be_opened(), _picked)))
+			_pick(_can_be_opened(), _picked), true))
+		for one in foot.get_children().slice(-2):
+			one.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_foot_button(foot, "together.take" if _changing else "together.open_now", _open, true)
 	_fill_pick()
 
@@ -326,7 +335,7 @@ func _fill_pick() -> void:
 		if can.is_empty():
 			box.add_child(look.empty(look.say("together.nothing_to_play"), look.say("together.nothing_to_play_help")))
 		for i in can.size():
-			var made := _row(can[i].title, can[i].get("group", ""), look.FAINT)
+			var made := _row(can[i].title, look.facts(can[i]) if not can[i].get("players", []).is_empty() else can[i].get("group", ""), look.FAINT)
 			_name(made, "row%d" % i)
 			made.focus_entered.connect(func() -> void: _pick(can, i))
 			made.pressed.connect(func() -> void: _pick(can, i))
@@ -361,9 +370,12 @@ func _pick(can: Array, i: int) -> void:
 		box.add_child(look.gap(6))
 		var facts: String = look.facts(can[i])
 		if facts != "":
-			box.add_child(look.label(facts, 14, look.ACCENT, 520))
+			box.add_child(look.paragraph(facts, 2, 14, look.ACCENT, 520))
 			box.add_child(look.gap(6))
 		box.add_child(look.paragraph(can[i].get("about", ""), 8, 16, look.SOFT))
+		if not can[i].get("roles", []).is_empty():
+			box.add_child(look.gap(16))
+			look.add_roles(box, can[i], 8)
 		var above: bool = with_eye and not _changing and not can[i].get("no_eye", false)
 		if can[i].get("seats", 0) == 1:
 			box.add_child(look.gap(14))
@@ -475,7 +487,9 @@ func _fill_room() -> void:
 	if asks and _eye_seen != [v.eye.on, v.eye.plays]:
 		(func() -> void: _parts.side[0].get_parent().scroll_vertical = 0).call_deferred()
 	_eye_seen = [v.eye.on, v.eye.plays] if asks else []
-	_put("go", [v.role, v.ready, v.running, v.state, v.can_go_in, v.eye, v.door], func(box: Control) -> void:
+	# While the scenario itself is still to be fetched, that comes first.
+	var fetches: bool = str(v.question.get("state", "")) in ["offered", "no", "lost"]
+	_put("go", [v.role, v.ready, v.running, v.state, v.can_go_in, v.eye, v.door, fetches], func(box: Control) -> void:
 		if v.role == "host":
 			var other: Button = look.button(look.say("together.change"))
 			_name(other, "change")
@@ -509,7 +523,7 @@ func _fill_room() -> void:
 				without.disabled = v.door
 				without.pressed.connect(func() -> void: said.emit(eye.to({"m": "ready_mark", "on": true, "eye": false}, v.eye)))
 				box.add_child(without)
-			var ready_: Button = look.button(look.say("together.not_ready" if v.ready else "together.ready" if v.eye.on.is_empty() else "together.eye.ready_with"), not v.ready)
+			var ready_: Button = look.button(look.say("together.not_ready" if v.ready else "together.ready" if v.eye.on.is_empty() else "together.eye.ready_with"), not v.ready and not fetches)
 			_name(ready_, "ready")
 			ready_.disabled = v.door and not v.eye.on.is_empty()
 			ready_.pressed.connect(func() -> void: said.emit(eye.to({"m": "ready_mark", "on": not v.ready, "eye": not v.eye.on.is_empty()}, v.eye)))

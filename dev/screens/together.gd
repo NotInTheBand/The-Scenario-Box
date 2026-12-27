@@ -678,7 +678,8 @@ func _hostile() -> void:
 
 func _entries() -> Array:
 	return [{"pack": "a", "scenario": "bridge", "title": "Night Bridge", "about": "Take the bridge before the column gets there.", "group": "Night Bridge", "minutes": 12, "players": [1, 2], "seats": 1, "problems": []},
-		{"pack": "b", "scenario": "truck", "title": "The last truck", "about": "One truck is still out there, and it carries what everybody waits for. Bring it home before dawn.", "group": "Examples", "minutes": 15, "players": [2, 3], "seats": 4, "problems": []},
+		{"pack": "b", "scenario": "truck", "title": "The last truck", "about": "One truck is still out there, and it carries what everybody waits for. Bring it home before dawn.", "group": "Examples", "minutes": 15, "players": [2, 3], "versus": true, "seats": 4, "problems": [],
+			"roles": [{"name": "Commander Riker", "side": "West", "leads": "Riker himself, two rifle squads, and what he brings"}, {"name": "The Quiet Ones", "side": "West", "leads": "1 sniper team, 2 scout teams"}, {"name": "Colonel Voss", "side": "East", "leads": ""}]},
 		{"pack": "b", "scenario": "x", "title": "Broken", "about": "", "group": "Examples", "problems": ["no"]}]
 
 

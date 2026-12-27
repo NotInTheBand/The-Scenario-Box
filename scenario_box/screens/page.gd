@@ -569,7 +569,7 @@ func _sheet(entry: Dictionary) -> Control:
 			side.add_child(look.paragraph(look.say("page.goes_on", {title = entry.campaign.title}), 3, 15, look.INK))
 			side.add_child(look.gap(6))
 		if _progress(entry).is_empty() and not entry.get("roles", []).is_empty():
-			_add_roles(side, entry.roles)
+			look.add_roles(side, entry)
 		elif _progress(entry).is_empty() and not entry.has("campaign") and not entry.get("aims", []).is_empty():
 			_add_aims(side, entry.aims)
 		else:
@@ -685,14 +685,6 @@ func _add_aims(into: VBoxContainer, aims: Array) -> void:
 		into.add_child(line)
 	if aims.size() > 3:
 		into.add_child(look.label(look.say("page.more_problems", {count = aims.size() - 3}), 14, look.FAINT))
-
-
-func _add_roles(into: VBoxContainer, roles: Array) -> void:
-	into.add_child(look.heading(look.say("page.roles")))
-	for role in roles.slice(0, 6):
-		into.add_child(look.paragraph(role, 2, 15, look.INK))
-	if roles.size() > 6:
-		into.add_child(look.label(look.say("page.more_problems", {count = roles.size() - 6}), 14, look.FAINT))
 
 
 func _add_progress(into: VBoxContainer, progress: Dictionary) -> void:

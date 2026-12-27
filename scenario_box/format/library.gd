@@ -48,7 +48,7 @@ func entries(folders: Array, installed: Array, wait := true) -> Array:
 	for place in there:
 		_look_at(place)
 	var until := Time.get_ticks_msec() + patience
-	while wait and _is_busy() and Time.get_ticks_msec() < until:
+	while wait and is_busy() and Time.get_ticks_msec() < until:
 		if not tick():
 			OS.delay_msec(1)
 	var packs := there.map(func(place): return _pack(place, installed))
@@ -138,7 +138,8 @@ func rest(all := false) -> void:
 			k.is = "waits"
 
 
-func _is_busy() -> bool:
+## Whether a check is going on or waits for its turn.
+func is_busy() -> bool:
 	return _known.values().any(func(k): return k.is == "now" or k.is == "waits")
 
 

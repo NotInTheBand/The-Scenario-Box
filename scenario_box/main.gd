@@ -40,6 +40,8 @@ var _reader: RefCounted
 var _to_start := {}        # the start that waits until its pack is checked
 var _to_choose := []       # pack and scenario that the manager asked for, until they are in the list
 var _unknown := {}
+var _news := false          # a pack is checked, and the page or window doesn't show it yet
+var _next_fill := 0         # when it may, in milliseconds
 var _looked := {}          # what the shelf found in the files that were chosen last
 var _looking := false      # it isn't done with them yet
 var _next_wish := 0.0
@@ -499,8 +501,11 @@ func _go_on_checking() -> void:
 		_to_start = {}
 	if not page and not screens.together_is_open():
 		library.rest(not online.is_playing())        # a match may be waiting for its pack
-	if not library.tick():
+	_news = library.tick() or _news
+	if not _news or Time.get_ticks_msec() < _next_fill and not _is_awaited():
 		return
+	_news = false
+	var from := Time.get_ticks_msec()
 	if page:
 		_fill_page()
 		_choose_wanted()
@@ -508,6 +513,15 @@ func _go_on_checking() -> void:
 			_start(_to_start)
 	elif screens.together_is_open():
 		screens.renew_together(library.entries(_folders() + _received(), _running().keys(), false))
+	# With many packs one is done in every other picture, and showing them all takes longer than a picture. So most pictures stay free for it.
+	var now := Time.get_ticks_msec()
+	_next_fill = now + mini((now - from) * 8, 1000) if library.is_busy() else 0
+
+
+# Whether the player waits for just the pack that is ready now, or for the last one.
+func _is_awaited() -> bool:
+	return not library.is_busy() or not _to_start.is_empty() and library.checked(_place_of(_to_start.pack)) != null \
+		or not _to_choose.is_empty() and library.checked(_place_of(_to_choose[0])) != null
 
 
 # Without a scenario it is the first one of the pack, which has no name before the check is done.

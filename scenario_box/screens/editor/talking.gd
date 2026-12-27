@@ -179,7 +179,7 @@ func _choose_for(near: Rect2, line: Dictionary, done: Callable) -> void:
 			rows.append([way, say("talking.this_" + way), ""])
 	if has_noises(line):
 		rows.push_front([">", say("talking.hear"), ""])
-	sheet.media.choose(near, "ogg", line.get("voice"), func(file: Variant) -> void:
+	sheet.media.choose(near, "sound", line.get("voice"), func(file: Variant) -> void:
 		var fields := {"voice": file}
 		# Whoever picks a recording wants to hear it, whatever the mission or the person says.
 		if file is String:

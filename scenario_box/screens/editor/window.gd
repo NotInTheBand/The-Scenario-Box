@@ -508,7 +508,8 @@ func _fit_spare(bar: Control) -> void:
 		wide.append(some.reduce(func(sum: float, one: Control) -> float: return sum + one.get_combined_minimum_size().x + gap, 0.0))
 		if not some[0].visible:
 			others += wide[-1]
-	var stay: bool = not (_is_narrow and _room.visible) and others <= _root.size.x
+	# The name of the scenario is worth more than two buttons for which there are keys.
+	var stay: bool = not (_is_narrow and _room.visible) and others + 80.0 <= _root.size.x
 	for one in _spare:
 		one.visible = stay
 	if not stay:

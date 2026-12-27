@@ -9,6 +9,7 @@ const BUDGET := 12           # thousandths of a second in a picture
 const HIGH := 236.0
 const TIME := 92.0
 const LOWER := 10.0          # so much less is the line of time where there is little room
+const MAP_LEAST := 210.0
 const SPEEDS := [1, 4, 16]
 const REACTS := 1.5          # seconds until a trigger has surely heard of something
 const TRACK_EVERY := 0.5     # seconds between two points of the way that is drawn
@@ -93,7 +94,10 @@ func setup() -> void:
 	back.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(back)
 	var all: VBoxContainer = look.column(4)
-	back.add_child(parts.padded(all, 14, 10, 14, 8))
+	all.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var inside: Control = parts.scroll(parts.padded(all, 14, 10, 14, 8))
+	inside.get_child(0).size_flags_vertical = Control.SIZE_EXPAND_FILL
+	back.add_child(inside)
 	# In a narrow window each of the rows goes on in a next line.
 	var row: HFlowContainer = look.flow(8)
 	all.add_child(row)
@@ -163,6 +167,8 @@ func _make_room() -> void:
 	var high := HIGH - (LOWER if window._is_narrow else 0.0)
 	for row in _button_rows:
 		high += 40.0 * maxi(row.get_line_count() - 1, 0)
+	# The map above keeps enough room to see who is where. With large text the last rows are further down.
+	high = minf(high, maxf(window._root.size.y - 100.0 - MAP_LEAST, 180.0))
 	if custom_minimum_size.y != high:
 		custom_minimum_size.y = high
 

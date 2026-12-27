@@ -309,9 +309,11 @@ func _talk(id: String) -> void:
 	var mission: RefCounted = sheet.mission
 	var e: Dictionary = mission.entry(id)
 	var all := _panel(id)
+	# With large text the name has a line of its own.
+	var small: bool = _all.custom_minimum_size.x < 480.0
 	var head: HBoxContainer = sheet.look.row(8)
 	var name: Label = sheet.look.paragraph(mission.title(id), 1, 16, sheet.look.INK, 600)
-	head.add_child(name)
+	(all if small else head).add_child(name)
 	var lines: Array = e.lines if e.get("lines") is Array else []
 	if not lines.is_empty():
 		var hear: Button = sheet.parts.button(say("listen.play"), func() -> void:

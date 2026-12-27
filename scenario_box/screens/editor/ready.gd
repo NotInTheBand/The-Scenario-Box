@@ -285,7 +285,12 @@ func _fill() -> void:
 		if not short.is_empty():
 			_sentence.add_child(look.paragraph(say("waves.too_short", {"goal": mission.title("goals." + short[0]), "time": str(mission.entry("goals." + short[0])["for"]), "last": look.clock(_last_comes())}), 4, 14, look.WARN))
 			_sentence.add_child(parts.choice([[true, say("waves.longer", {"time": look.clock(_until_the_last())})], [false, say("waves.leave_time")]], _longer, func(now: bool) -> void: _longer = now, true))
-	_sentence.add_child(look.paragraph(say(which + ".about" if not _is_new() else "waves.about_new"), 6, 13, look.SOFT))
+	var about := which + ".about"
+	if _is_new():
+		about = "waves.about_new"
+	elif which == "charge" and values.place is String and desk.is_on_bridge("places." + values.place):
+		about = "charge.about_bridge"
+	_sentence.add_child(look.paragraph(say(about), 6, 13, look.SOFT))
 	_go.disabled = values.values().has(null)
 	_wait_for_enter.call_deferred(next if next != null else _go)
 
@@ -581,7 +586,9 @@ func _make_rescue() -> void:
 func _make_charge() -> void:
 	var what := {"what": mission.title("places." + values.place)}
 	var side: String = values.who if values.who in desk.symbols.sides else mission.side_of("groups." + str(values.who))
-	var falls: bool = desk.has_building("places." + values.place)
+	# The houses at its ends aren't what the charge is for.
+	var bridge: bool = desk.is_on_bridge("places." + values.place)
+	var falls: bool = not bridge and desk.has_building("places." + values.place)
 	var goal := {"do": "story", "text": say("charge.goal", what)}
 	if mission.led_by_players().size() > 1:
 		goal["side"] = side
@@ -591,7 +598,7 @@ func _make_charge() -> void:
 		return
 	_trigger(goal.text, {"all": [{"enters": values.place, "who": values.who}, {"called": say("charge.call", what)}]}, [
 		{"countdown": left, "for": values.time}, {"show": left, "text": say("charge.left"), "like": "time"}, {"wait_until": {"ran_out": left}},
-		{"hide": left}, {"explode": values.place, "size": "large"}, {"collapse": values.place} if falls else {"finish": made}])
+		{"hide": left}] + ([{"explode": values.place, "size": "large"}, {"wait": "0:01"}] if bridge else []) + [{"explode": values.place, "size": "large"}, {"collapse": values.place} if falls else {"finish": made}])
 	if falls:
 		_trigger(say("charge.down", what), {"ruined": values.place}, [{"finish": made}])
 

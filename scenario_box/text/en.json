@@ -2395,6 +2395,7 @@
   "map.ready.rescue.nobody": "No player leads a group yet that could free them.",
   "map.ready.charge": "Blow something up",
   "map.ready.charge.says": "While {who} is at {place}, a button lets them set a charge. It goes up after {time}.",
+  "map.ready.charge.about_bridge": "The time counts down on the screen, so that everybody can get away. The goal is reached once the charge has gone up. Whether the bridge is gone then is up to the game, so try it with Play it.",
   "map.ready.charge.about": "The time counts down on the screen, so that everybody can get away. The goal is reached once the buildings there are down, also if a tank does it. Where none stand, once the charge has gone up.",
   "map.ready.charge.goal": "Blow up {what}",
   "map.ready.charge.call": "Set the charge: {what}",

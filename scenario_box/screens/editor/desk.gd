@@ -1875,6 +1875,14 @@ func spots_without_area(middle: Vector2) -> Array:
 	return towns_without_area(middle).map(func(id: String) -> Array: return [id, mission.read(entry(id).name)]) + bridges_without_area(middle)
 
 
+## Whether this area lies on a bridge and holds little else.
+func is_on_bridge(area: String) -> bool:
+	var e: Variant = entry(area)
+	if not e is Dictionary or not map_data.is_point(e.get("at")) or map_data.width_of("places", e) > ON_BRIDGE * 2.5:
+		return false
+	return bridges().any(func(one: Variant) -> bool: return one is Dictionary and map_data.is_point(one.get("at")) and map_data.point(one.at).distance_to(map_data.point(e.at)) < ON_BRIDGE * 0.5)
+
+
 ## Where the bridge with such an id is.
 func spot_at(id: String) -> Vector2:
 	var at := id.trim_prefix("bridge.").split_floats(",")

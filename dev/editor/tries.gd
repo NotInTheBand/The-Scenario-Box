@@ -6293,7 +6293,12 @@ func _waves_from_nothing(ready: RefCounted) -> void:
 	ok("six new squads, all of the enemy, far from there and on the map", fresh.size() == 6 and fresh.all(func(id: String) -> bool: return mission.is_enemy(mission.side_of(id)) and mission.stands(id).distance_to(to) > 200.0 and mission.entry(id).waits))
 	ok("the goal lasts until then", mission.entry(goal)["for"] == "10:00")
 	ok("players read of each wave", mission.ids("triggers").filter(func(id: String) -> bool: return JSON.stringify(mission.entry(id)).contains(say("ready.waves.they_attack", {"place": mission.title(area)}))).size() == 3)
-	for i in 3:
+	desk.choose([area])
+	ready.open("charge")
+	ok("a charge on a bridge promises nothing about it", ready.values.place == mission.name_of(area) and shows(say("ready.charge.about_bridge")))
+	ready.make()
+	ok("and its goal is reached once it has gone up", mission.ids("triggers").any(func(id: String) -> bool: return JSON.stringify(mission.entry(id)["do"]).contains("\"finish\"")) and not mission.ids("triggers").any(func(id: String) -> bool: return JSON.stringify(mission.entry(id)).contains("\"ruined\":\"%s\"" % mission.name_of(area))))
+	for i in 4:
 		edits.undo()
 	ok("and all of it goes with undo", JSON.stringify(edits.scenario) == before)
 

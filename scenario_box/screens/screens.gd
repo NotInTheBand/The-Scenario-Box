@@ -212,6 +212,8 @@ func show_page(entries: Array, blocked := "") -> void:
 		_page.closed.connect(func() -> void: said.emit({m = "page_closed"}))
 		_page.together.connect(func() -> void: said.emit({m = "together"}))
 		_page.build.connect(func() -> void: said.emit({m = "build"}))
+		_page.edit.connect(func(pack: String, scenario: String, copy: bool) -> void:
+			said.emit({m = "edit", pack = pack, scenario = scenario, copy = copy}))
 		_page.keep.connect(func(pack: String, yes: bool) -> void: said.emit({m = "keep", pack = pack, on = yes}))
 		_page.add.connect(func() -> void: said.emit({m = "add_ask"}))
 		_page.remove.connect(func(pack: String) -> void: said.emit({m = "remove_pack", pack = pack}))

@@ -203,9 +203,34 @@ func _menu_and_page() -> void:
 	await _finding()
 	await _checking()
 	await _saved_on_the_page()
+	await _into_the_editor()
 	await _manager()
 	await _notice()
 	tester_menu.queue_free()
+
+
+# Demos say what they are, once, and lead into the editor. So does what the player built.
+func _into_the_editor() -> void:
+	var list := _entries()
+	for i in list.size():
+		list[i].erase("chapter")
+		list[i]["ours" if i > 0 else "mine"] = true
+	screens.show_page(list)
+	await _wait(0.1)
+	var heads: Array = screens._page._list.get_children().filter(func(c: Node) -> bool: return c is Label and c.text == words["page.demos"])
+	_check("the demos have one heading, below what is the player's own", heads.size() == 1 and heads[0].get_index() > screens._page._rows[0].get_index())
+	screens._page.choose(1)
+	await _wait(0.1)
+	said.clear()
+	await _press("page.demo_open")
+	_check("a demo is opened as a copy", said == [{m = "edit", pack = list[1].pack, scenario = list[1].scenario, copy = true}])
+	screens._page.choose(0)
+	await _shot("5e-page-own")
+	said.clear()
+	await _press("page.own_open")
+	_check("one's own is opened as it is", said == [{m = "edit", pack = list[0].pack, scenario = list[0].scenario, copy = false}])
+	screens.close_page()
+	screens._last = []
 
 
 # A battle that was saved in the middle.

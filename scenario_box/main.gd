@@ -705,6 +705,9 @@ func _said(message: Dictionary) -> void:
 			_forget(message)
 		"build":
 			_open_editor()
+		"edit":
+			_open_editor()
+			editor.open_file(message.pack, message.scenario, message.copy)
 		"together":
 			screens.close_page()
 			_open_together()

@@ -39,6 +39,8 @@ signal go_on(pack: String, scenario: String)
 signal forget(pack: String, scenario: String)
 ## The player wants to make a scenario of their own.
 signal build
+# This one in the editor: one of ours as a copy, one of the player's own as it is.
+signal edit(pack: String, scenario: String, copy: bool)
 ## Lobbies of our own, with others.
 signal together
 ## Only for what came from another player.
@@ -240,6 +242,7 @@ func fill() -> void:
 		_add_row(last)
 		_list.add_child(look.gap(20))
 	var group = null
+	var in_demos := false
 	var found := range(entries.size()).filter(func(i: int) -> bool: return _fits(entries[i], _filter) and _is_found(entries[i]))
 	if not _words().is_empty():
 		found = found.filter(func(i: int) -> bool: return _is_named(entries[i])) + found.filter(func(i: int) -> bool: return not _is_named(entries[i]))
@@ -249,6 +252,9 @@ func fill() -> void:
 			if group != null:
 				_list.add_child(look.gap(20))
 			group = entry.get("group", "")
+			if entry.get("ours", false) and not in_demos:
+				in_demos = true
+				_add_demo_head()
 			_list.add_child(look.group(_name_of_group(i)))
 			_list.add_child(look.gap(6))
 		_add_row(i)
@@ -272,6 +278,14 @@ func fill() -> void:
 		_choose_row(maxi(0, _shown.rfind(clampi(before, 0, entries.size() - 1))))
 	else:
 		_choose_row(maxi(0, unfinished))
+
+
+# Ours are there to learn from. The heading says so once, above all of them.
+func _add_demo_head() -> void:
+	_list.add_child(look.paragraph(look.say("page.demos"), 2, 19, look.INK, 600))
+	_list.add_child(look.gap(4))
+	_list.add_child(look.paragraph(look.say("page.demos_about"), 5, 14, look.SOFT))
+	_list.add_child(look.gap(14))
 
 
 # A campaign says that it is one, and how far the player has come.
@@ -634,6 +648,11 @@ func _sheet(entry: Dictionary) -> Control:
 		under.add_child(own)
 		_add_removing(own, entry)
 
+	if not entry.has("checking") and (entry.get("ours", false) or entry.get("mine", false)):
+		var to_editor: HBoxContainer = look.row(12)
+		under.add_child(to_editor)
+		_add_editing(to_editor, entry)
+
 	if not (entry.get("lacks", []) as Array).is_empty() and not _is_small() and (look.big < 1.3 or notice.is_empty() and before_all == null):
 		under.add_child(tips.line("needs"))
 	if not stopped and not entry.has("checking") and not _is_saved(entry) and not (entry.get("brings", []) as Array).is_empty():
@@ -746,6 +765,17 @@ func _add_progress(into: VBoxContainer, progress: Dictionary) -> void:
 			name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			line.add_child(name)
 			into.add_child(line)
+
+
+# The way into the editor, for whoever wants to see how it is made or go on with their own.
+func _add_editing(into: HBoxContainer, entry: Dictionary) -> void:
+	var copy: bool = not entry.get("mine", false)
+	# What a demo is there to show stands beside the button that opens it. Which words these are goes by the name of its file.
+	var shows: String = "page.demo." + str(entry.scenario)
+	var words: String = look.say("page.own_help") if not copy else look.say("page.demo_shows", {what = look.say(shows)}) if look.words.has(shows) else ""
+	_fill_received(into, words, "", Callable(),
+		"page.demo_open" if copy else "page.own_open", func() -> void: edit.emit(entry.pack, entry.scenario, copy))
+	(into.get_child(0) as Label).max_lines_visible = 3
 
 
 func _add_saved(into: HBoxContainer, entry: Dictionary) -> void:

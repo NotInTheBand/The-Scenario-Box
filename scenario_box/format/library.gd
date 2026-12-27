@@ -52,14 +52,14 @@ func entries(folders: Array, installed: Array, wait := true) -> Array:
 		if not tick():
 			OS.delay_msec(1)
 	var packs := there.map(func(place): return _pack(place, installed))
-	# Of ours, a campaign stands first, because it's the place to begin, and what needs several players last. The others stay where they are.
+	# What the player made or added comes first, in the order in which it's there, and our demos last. Of those a campaign stands first,
+	# because it's the place to begin, and what needs several players last.
 	var ours := range(there.size()).filter(func(i): return there[i].get("ours", false))
 	var sorted := ours.duplicate()
 	sorted.sort_custom(func(a, b): return [_rank(packs[a]), a] < [_rank(packs[b]), b])
 	var out := []
-	for i in packs.size():
-		var at := ours.find(i)
-		out.append_array(packs[i] if at < 0 else packs[sorted[at]])
+	for i in range(packs.size()).filter(func(n): return not n in ours) + sorted:
+		out.append_array(packs[i])
 	_close_some()
 	return out
 

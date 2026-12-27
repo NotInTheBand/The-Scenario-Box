@@ -197,7 +197,8 @@
     "kit_found": { "type": "switch", "start": false },
     "offer": { "type": "word", "start": "later", "of": ["later", "now"] },
     "kit_calls": { "type": "number", "start": 0, "least": 0, "most": 9 },
-    "phone_heard": { "type": "switch", "start": false }
+    "phone_heard": { "type": "switch", "start": false },
+    "ai_tries": { "type": "word", "start": "usual", "of": ["gently", "usual", "hard"] }
   },
   "places": {
     "line_1": { "at": [212, 0], "radius": 60 },
@@ -415,7 +416,37 @@
     "phone_hint": { "kind": "battle", "lines": [{ "who": "sand", "say": "@lines.x.phone_hint", "by": "radio" }], "heard_by": "east" },
     "kit_last": { "kind": "battle", "lines": [{ "who": "kit", "say": "@lines.x.kit_last", "by": "radio" }], "heard_by": "west" },
     "kit_got": { "kind": "battle", "lines": [{ "who": "sand", "say": "@lines.x.kit_got", "by": "radio" }], "heard_by": "east" },
-    "kit_holt": { "kind": "battle", "lines": [{ "who": "holt", "say": "@lines.x.kit_holt", "by": "radio" }], "heard_by": "west" }
+    "kit_holt": { "kind": "battle", "lines": [{ "who": "holt", "say": "@lines.x.kit_holt", "by": "radio" }], "heard_by": "west" },
+    "how_hard_west": {
+      "kind": "story",
+      "heard_by": "west",
+      "then_ask": {
+        "text": "@ai.ask",
+        "within": "0:25",
+        "asked": "west",
+        "choices": [
+          { "say": "@ai.gently", "set": { "ai_tries": "gently" } },
+          { "say": "@ai.usual", "set": { "ai_tries": "usual" }, "otherwise": true },
+          { "say": "@ai.hard", "set": { "ai_tries": "hard" } }
+        ]
+      },
+      "lines": [{ "who": "holt", "say": "@ai.line", "by": "radio" }]
+    },
+    "how_hard_east": {
+      "kind": "story",
+      "heard_by": "east",
+      "then_ask": {
+        "text": "@ai.ask",
+        "within": "0:25",
+        "asked": "east",
+        "choices": [
+          { "say": "@ai.gently", "set": { "ai_tries": "gently" } },
+          { "say": "@ai.usual", "set": { "ai_tries": "usual" }, "otherwise": true },
+          { "say": "@ai.hard", "set": { "ai_tries": "hard" } }
+        ]
+      },
+      "lines": [{ "who": "sand", "say": "@ai.line", "by": "radio" }]
+    }
   },
   "events": {
     "opening": {
@@ -737,7 +768,13 @@
     },
     "second_try": {
       "note": "An attack that breaks down gets its next men at once, but then none when the line falls.",
-      "when": { "all": [{ "men": "east", "at_most": 6 }, { "value": "tries", "at_most": 1 }] },
+      "when": {
+        "all": [
+          { "men": "east", "at_most": 6 },
+          { "value": "tries", "at_most": 1 },
+          { "not": { "all": [{ "value": "ai_tries", "equals": "gently" }, { "value": "attack_by_ai" }] } }
+        ]
+      },
       "stays_true": "0:03",
       "repeat": { "rest": "0:20" },
       "do": [
@@ -759,6 +796,28 @@
         { "if": { "value": "line", "equals": 2 }, "then": [{ "fail": "take_2" }] },
         { "if": { "value": "line", "equals": 3 }, "then": [{ "fail": "take_3" }] },
         { "end": "won", "side": "west", "why": "@lines.nobody_east" }
+      ]
+    },
+    "how_hard": {
+      "note": "Somebody plays against the AI and says how hard it should try. Only at the beginning: whoever is left alone later isn't asked.",
+      "when": { "all": [{ "after": "0:14" }, { "any": [{ "players": "west", "at_most": 0 }, { "players": "east", "at_most": 0 }] }] },
+      "stays_true": "0:03",
+      "do": [
+        { "if": { "after": "1:20" }, "then": [{ "return": true }] },
+        {
+          "if": { "players": "west", "at_least": 1 },
+          "then": [
+            { "talk": "how_hard_west" },
+            { "if": { "value": "ai_tries", "equals": "hard" }, "then": [{ "send": "gift_east_squad" }] }
+          ]
+        },
+        {
+          "if": { "players": "east", "at_least": 1 },
+          "then": [
+            { "talk": "how_hard_east" },
+            { "if": { "value": "ai_tries", "equals": "hard" }, "then": [{ "send": "gift_west_squad" }] }
+          ]
+        }
       ]
     },
     "attack_without_people": {
@@ -839,7 +898,14 @@
       "do": [{ "set": "smoke_left", "to": 0 }, { "use": "smoke_comes" }]
     },
     "the_ai_calls_shells": {
-      "when": { "all": [{ "value": "attack_by_ai" }, { "value": "shells_left", "at_least": 1 }, { "value": "clock", "at_most": 330 }] },
+      "when": {
+        "all": [
+          { "value": "attack_by_ai" },
+          { "value": "shells_left", "at_least": 1 },
+          { "value": "clock", "at_most": 330 },
+          { "not": { "value": "ai_tries", "equals": "gently" } }
+        ]
+      },
       "stays_true": "0:10",
       "repeat": { "rest": "1:00" },
       "do": [{ "set": "shells_left", "to": 0 }, { "use": "shells_fall" }]
@@ -855,7 +921,8 @@
               { "enters": "smoke_2", "who": "east", "at_least": 4 },
               { "enters": "smoke_3", "who": "east", "at_least": 4 }
             ]
-          }
+          },
+          { "not": { "value": "ai_tries", "equals": "gently" } }
         ]
       },
       "stays_true": "0:03",

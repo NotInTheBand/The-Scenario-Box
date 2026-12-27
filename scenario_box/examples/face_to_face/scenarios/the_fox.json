@@ -182,7 +182,8 @@
     "sightings": { "type": "number", "start": 0, "least": 0, "most": 99 },
     "roads_closed": { "type": "switch", "start": false },
     "closed_for": { "type": "number", "start": 60, "least": 0, "most": 60 },
-    "has_closed": { "type": "switch", "start": false }
+    "has_closed": { "type": "switch", "start": false },
+    "ai_tries": { "type": "word", "start": "usual", "of": ["gently", "usual", "hard"] }
   },
   "places": {
     "den": { "at": [0, 0], "radius": 30 },
@@ -388,6 +389,36 @@
       "kind": "battle",
       "heard_by": "east",
       "lines": [{ "who": "vixen", "say": "@fox.x.open_again_east", "by": "radio" }]
+    },
+    "how_hard_west": {
+      "kind": "story",
+      "heard_by": "west",
+      "then_ask": {
+        "text": "@ai.ask",
+        "within": "0:25",
+        "asked": "west",
+        "choices": [
+          { "say": "@ai.gently", "set": { "ai_tries": "gently" } },
+          { "say": "@ai.usual", "set": { "ai_tries": "usual" }, "otherwise": true },
+          { "say": "@ai.hard", "set": { "ai_tries": "hard" } }
+        ]
+      },
+      "lines": [{ "who": "huntsman", "say": "@ai.line", "by": "radio" }]
+    },
+    "how_hard_east": {
+      "kind": "story",
+      "heard_by": "east",
+      "then_ask": {
+        "text": "@ai.ask",
+        "within": "0:25",
+        "asked": "east",
+        "choices": [
+          { "say": "@ai.gently", "set": { "ai_tries": "gently" } },
+          { "say": "@ai.usual", "set": { "ai_tries": "usual" }, "otherwise": true },
+          { "say": "@ai.hard", "set": { "ai_tries": "hard" } }
+        ]
+      },
+      "lines": [{ "who": "vixen", "say": "@ai.line", "by": "radio" }]
     }
   },
   "events": {
@@ -596,8 +627,10 @@
       ]
     },
     "first_hint": {
+      "note": "No guard talks if the AI leads the fox and tries as hard as it can.",
       "when": { "after": "4:00" },
       "do": [
+        { "if": { "all": [{ "value": "ai_tries", "equals": "hard" }, { "value": "fox_led_by_ai" }] }, "then": [{ "return": true }] },
         {
           "if": { "value": "way", "equals": "north" },
           "then": [
@@ -634,6 +667,7 @@
     "second_hint": {
       "when": { "after": "8:00" },
       "do": [
+        { "if": { "all": [{ "value": "ai_tries", "equals": "hard" }, { "value": "fox_led_by_ai" }] }, "then": [{ "return": true }] },
         {
           "if": { "value": "way", "equals": "north" },
           "then": [
@@ -726,6 +760,56 @@
       "when": { "ran_out": "closes_in" },
       "do": [{ "finish": "catch_him" }, { "fail": "get_out" }, { "end": "won", "side": "west", "why": "@fox.late" }]
     },
+    "how_hard": {
+      "note": "Somebody plays against the AI and says how hard it should try. Only at the beginning: whoever is left alone later isn't asked.",
+      "when": { "all": [{ "after": "0:40" }, { "any": [{ "players": "west", "at_most": 0 }, { "players": "east", "at_most": 0 }] }] },
+      "stays_true": "0:03",
+      "do": [
+        { "if": { "after": "1:20" }, "then": [{ "return": true }] },
+        { "if": { "players": "west", "at_least": 1 }, "then": [{ "talk": "how_hard_west" }] },
+        {
+          "if": { "players": "east", "at_least": 1 },
+          "then": [
+            { "talk": "how_hard_east" },
+            {
+              "if": { "value": "ai_tries", "equals": "gently" },
+              "then": [{ "set": "has_closed", "to": true }, { "owner": "hound_men", "to": "ai", "place": "den_south" }]
+            },
+            {
+              "if": { "value": "ai_tries", "equals": "hard" },
+              "then": [
+                {
+                  "if": { "chance": 60 },
+                  "then": [
+                    {
+                      "if": { "value": "way", "equals": "north" },
+                      "then": [
+                        { "owner": "net_squad", "to": "ai", "place": "north_exit" },
+                        { "owner": "net_gun", "to": "ai", "place": "north_exit" }
+                      ]
+                    },
+                    {
+                      "if": { "value": "way", "equals": "west" },
+                      "then": [
+                        { "owner": "net_squad", "to": "ai", "place": "west_exit" },
+                        { "owner": "net_gun", "to": "ai", "place": "west_exit" }
+                      ]
+                    },
+                    {
+                      "if": { "value": "way", "equals": "east" },
+                      "then": [
+                        { "owner": "net_squad", "to": "ai", "place": "east_exit" },
+                        { "owner": "net_gun", "to": "ai", "place": "east_exit" }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
     "hunters_without_people": {
       "note": "Nobody hunts: the AI does. It watches the farms, lies on all three roads, on one of them with more men, and may close them once.",
       "when": { "players": "west", "at_most": 0 },
@@ -805,7 +889,13 @@
         { "wait": "0:05", "up_to": "0:50" },
         { "let": "was", "to": "=way" },
         {
-          "if": { "all": [{ "is": "=was == \"north\"" }, { "enters": "north_near", "who": "west", "at_least": 3 }] },
+          "if": {
+            "all": [
+              { "is": "=was == \"north\"" },
+              { "enters": "north_near", "who": "west", "at_least": 3 },
+              { "not": { "value": "ai_tries", "equals": "gently" } }
+            ]
+          },
           "then": [
             { "wait": "0:40" },
             {
@@ -824,7 +914,13 @@
           ]
         },
         {
-          "if": { "all": [{ "is": "=was == \"west\"" }, { "enters": "west_near", "who": "west", "at_least": 3 }] },
+          "if": {
+            "all": [
+              { "is": "=was == \"west\"" },
+              { "enters": "west_near", "who": "west", "at_least": 3 },
+              { "not": { "value": "ai_tries", "equals": "gently" } }
+            ]
+          },
           "then": [
             { "wait": "0:40" },
             {
@@ -843,7 +939,13 @@
           ]
         },
         {
-          "if": { "all": [{ "is": "=was == \"east\"" }, { "enters": "east_near", "who": "west", "at_least": 3 }] },
+          "if": {
+            "all": [
+              { "is": "=was == \"east\"" },
+              { "enters": "east_near", "who": "west", "at_least": 3 },
+              { "not": { "value": "ai_tries", "equals": "gently" } }
+            ]
+          },
           "then": [
             { "wait": "0:40" },
             {

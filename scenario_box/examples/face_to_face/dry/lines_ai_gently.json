@@ -1,0 +1,10 @@
+{
+  "scenario": "three_lines",
+  "seed": 1,
+  "minutes": 25,
+  "seats": { "reserve": "player" },
+  "note": "One person defends, the AI attacks gently: no shells",
+  "then": [],
+  "expect": { "ran": ["how_hard", "the_ai_calls_smoke"], "never": ["the_ai_calls_shells"] },
+  "answers": { "how_hard_west": 1 }
+}

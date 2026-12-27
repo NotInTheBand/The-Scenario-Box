@@ -222,7 +222,8 @@
     "east_shells_at": { "type": "word", "start": "none", "of": ["none", "church", "mill", "quarry"] },
     "sexton_rests": { "type": "switch", "start": false },
     "west_squads": { "type": "number", "start": 0, "least": 0, "most": 2 },
-    "east_squads": { "type": "number", "start": 0, "least": 0, "most": 2 }
+    "east_squads": { "type": "number", "start": 0, "least": 0, "most": 2 },
+    "ai_tries": { "type": "word", "start": "usual", "of": ["gently", "usual", "hard"] }
   },
   "groups": {
     "west_squad_1": { "side": "west", "units": ["rifles"], "at": "west_camp", "seat": "west_line" },
@@ -548,6 +549,36 @@
       "kind": "battle",
       "lines": [{ "who": "sexton", "say": "@bells.x.still_hangs", "by": "radio" }],
       "heard_by": "everyone"
+    },
+    "how_hard_west": {
+      "kind": "story",
+      "heard_by": "west",
+      "then_ask": {
+        "text": "@ai.ask",
+        "within": "0:25",
+        "asked": "west",
+        "choices": [
+          { "say": "@ai.gently", "set": { "ai_tries": "gently" } },
+          { "say": "@ai.usual", "set": { "ai_tries": "usual" }, "otherwise": true },
+          { "say": "@ai.hard", "set": { "ai_tries": "hard" } }
+        ]
+      },
+      "lines": [{ "who": "ringer_west", "say": "@ai.line", "by": "radio" }]
+    },
+    "how_hard_east": {
+      "kind": "story",
+      "heard_by": "east",
+      "then_ask": {
+        "text": "@ai.ask",
+        "within": "0:25",
+        "asked": "east",
+        "choices": [
+          { "say": "@ai.gently", "set": { "ai_tries": "gently" } },
+          { "say": "@ai.usual", "set": { "ai_tries": "usual" }, "otherwise": true },
+          { "say": "@ai.hard", "set": { "ai_tries": "hard" } }
+        ]
+      },
+      "lines": [{ "who": "ringer_east", "say": "@ai.line", "by": "radio" }]
     }
   },
   "events": {
@@ -756,14 +787,17 @@
       ]
     },
     "last_men": {
+      "note": "An AI that takes it gently does without them.",
       "when": { "after": "7:00" },
       "do": [
-        { "send": "west_squad_5" },
-        { "send": "west_vehicle_3" },
-        { "send": "west_team_3" },
-        { "send": "east_squad_5" },
-        { "send": "east_vehicle_3" },
-        { "send": "east_team_3" },
+        {
+          "if": { "not": { "all": [{ "value": "ai_tries", "equals": "gently" }, { "value": "west_led_by_ai" }] } },
+          "then": [{ "send": "west_squad_5" }, { "send": "west_vehicle_3" }, { "send": "west_team_3" }]
+        },
+        {
+          "if": { "not": { "all": [{ "value": "ai_tries", "equals": "gently" }, { "value": "east_led_by_ai" }] } },
+          "then": [{ "send": "east_squad_5" }, { "send": "east_vehicle_3" }, { "send": "east_team_3" }]
+        },
         { "card": "@bells.last", "to": "everyone" }
       ]
     },
@@ -1017,6 +1051,36 @@
         { "set": "quarry_is", "to": "silent" },
         { "mark": "@bells.m.quarry.silent", "place": "quarry", "ink": "black", "to": "west" },
         { "mark": "@bells.m.quarry.silent", "place": "quarry", "ink": "black", "to": "east" }
+      ]
+    },
+    "how_hard": {
+      "note": "Somebody plays against the AI and says how hard it should try. Only at the beginning: whoever is left alone later isn't asked.",
+      "when": { "all": [{ "after": "0:12" }, { "any": [{ "players": "west", "at_most": 0 }, { "players": "east", "at_most": 0 }] }] },
+      "stays_true": "0:03",
+      "do": [
+        { "if": { "after": "1:20" }, "then": [{ "return": true }] },
+        {
+          "if": { "players": "west", "at_least": 1 },
+          "then": [
+            { "talk": "how_hard_west" },
+            { "if": { "value": "ai_tries", "equals": "gently" }, "then": [{ "event": "east_calls_shells", "on": false }] },
+            {
+              "if": { "value": "ai_tries", "equals": "hard" },
+              "then": [{ "send": "east_squad_4" }, { "send": "east_vehicle_2" }, { "send": "east_team_2" }]
+            }
+          ]
+        },
+        {
+          "if": { "players": "east", "at_least": 1 },
+          "then": [
+            { "talk": "how_hard_east" },
+            { "if": { "value": "ai_tries", "equals": "gently" }, "then": [{ "event": "west_calls_shells", "on": false }] },
+            {
+              "if": { "value": "ai_tries", "equals": "hard" },
+              "then": [{ "send": "west_squad_4" }, { "send": "west_vehicle_2" }, { "send": "west_team_2" }]
+            }
+          ]
+        }
       ]
     },
     "west_without_people": {

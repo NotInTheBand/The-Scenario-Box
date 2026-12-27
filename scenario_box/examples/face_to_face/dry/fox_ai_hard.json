@@ -1,0 +1,10 @@
+{
+  "scenario": "the_fox",
+  "seed": 1,
+  "minutes": 20,
+  "note": "One person is the fox, and the AI hunts as hard as it can",
+  "seats": { "fox": "player" },
+  "then": [{ "at": "9:00", "put": "renard", "place": "north_exit" }],
+  "expect": { "winner": "east", "ran": ["how_hard"], "never": ["renard_goes_alone"] },
+  "answers": { "how_hard_east": 3 }
+}

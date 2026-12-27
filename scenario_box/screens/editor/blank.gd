@@ -10,7 +10,7 @@ const COLOURS := {
 	"place": [Color(0.3, 0.26, 0.15), Color(0.84, 0.72, 0.44, 0.6), Color(0.96, 0.88, 0.66)],
 	"": [Color(1, 1, 1, 0.09), Color(1, 1, 1, 0.24), Color(0.94, 0.95, 0.96)],
 }
-const EMPTY := Color(0.95, 0.5, 0.44)
+const EMPTY := Color(0.98, 0.7, 0.38)       # what is still missing: not red, because enemies are
 const ON_MAP := ["place", "path", "group", "groups", "group_or_side", "who", "person"]
 const NUMBERS := ["countdown", "show", "hide", "ran_out", "add"]      # words that take only values which are numbers
 const CAN_BE_NEW := {"value": "values", "talk": "talks", "goal": "goals", "ending": "endings"}
@@ -63,14 +63,28 @@ func dress(made: Button, bit: Dictionary) -> void:
 	for state in ["normal", "hover", "pressed"]:
 		var box: StyleBoxFlat = look.box(colours[0] if not empty else Color(EMPTY, 0.08), 9, 3)
 		box.set_corner_radius_all(4)
-		box.set_border_width_all(1)
-		box.border_color = colours[1] if not empty else EMPTY
+		box.set_border_width_all(1 if not empty else 0)
+		box.border_color = colours[1]
 		if state != "normal":
 			box.border_color = box.border_color.lightened(0.35)
 			box.bg_color = box.bg_color.lightened(0.08)
 		made.add_theme_stylebox_override(state, box)
 	for state in ["font_color", "font_hover_color", "font_pressed_color"]:
 		made.add_theme_color_override(state, colours[2] if not empty else EMPTY)
+	made.set_meta("empty", empty)
+	if not made.has_meta("dashes"):
+		made.set_meta("dashes", true)
+		made.draw.connect(func() -> void:
+			if made.get_meta("empty"):
+				_dashes(made))
+	made.queue_redraw()
+
+
+# A hole in the sentence looks like one: a dashed frame with nothing in it. So nobody takes it for one of the enemy's.
+func _dashes(on: Control) -> void:
+	var far := on.size - Vector2.ONE
+	for side in [[Vector2(1, 1), Vector2(far.x, 1)], [Vector2(far.x, 1), far], [far, Vector2(1, far.y)], [Vector2(1, far.y), Vector2(1, 1)]]:
+		on.draw_dashed_line(side[0], side[1], EMPTY, 1.5, 4.0)
 
 
 func empty_text(kind: String, field := "") -> String:

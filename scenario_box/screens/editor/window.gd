@@ -200,6 +200,7 @@ var _layer_rows := {}
 var _folded_groups := {}         # headings of the rows whose rows are out of the way
 var _list: VBoxContainer
 var _list_kind := "things"
+var _pick_bar: PanelContainer      # what to click, in the place of the tools
 var _find: LineEdit
 var _middle: Control
 var _strip: HFlowContainer
@@ -480,6 +481,10 @@ func _make_middle() -> Control:
 	_strip.add_theme_constant_override("v_separation", 2)
 	_strip_box.add_child(parts.padded(_strip, 8, 6))
 	_middle.add_child(_strip_box)
+	_pick_bar = PanelContainer.new()
+	_pick_bar.add_theme_stylebox_override("panel", parts.frame(parts.PANEL.lerp(look.ACCENT, 0.2), Color(look.ACCENT, 0.7), 14, 8))
+	_pick_bar.visible = false
+	_middle.add_child(_pick_bar)
 	_middle.resized.connect(func() -> void:
 		if desk.edits != null and (_is_tight() != _tight or _tile_width() != _wide):
 			_fill_strip.call_deferred())
@@ -926,6 +931,7 @@ func work_on(scenario: Dictionary, saved: bool) -> void:
 	desk.forget()
 	symbols.sides = _sides_in_order()
 	_pick = {}
+	_pick_bar.visible = false
 	_arrows_known = false
 	edits.changed.connect(_changed)
 	edits.changed.connect(link.tools.maker_changed)
@@ -1516,8 +1522,24 @@ func _fill_mission() -> void:
 func pick_on_map(kind: String, text: String, done: Callable) -> void:
 	_drop_sheet()
 	_pick = {"kind": kind, "text": text, "done": done}
+	var high := _strip_box.size.y if _strip_box.visible else 60.0
 	_fill_mission()
 	_strip_box.visible = false
+	parts.clear(_pick_bar)
+	var row: HBoxContainer = look.row(14)
+	var words: VBoxContainer = look.column(1)
+	words.alignment = BoxContainer.ALIGNMENT_CENTER
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.add_child(look.paragraph(text, 2, 16, look.INK, 600))
+	if desk.work == "mission" and not desk.chosen.is_empty() and mission.entry(desk.chosen[0]) is Dictionary:
+		words.add_child(look.paragraph(_say("pick_on.for", {"what": mission.title(desk.chosen[0])}), 1, 13, look.SOFT))
+	row.add_child(words)
+	var back: Button = parts.button(_say("pick_on.back"), stop_picking, "left", "Esc")
+	back.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(back)
+	_pick_bar.add_child(row)
+	_pick_bar.custom_minimum_size.y = high          # as high as the tools were, so that the map stays where it is
+	_pick_bar.visible = true
 	view.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	_show_hint()
 
@@ -1526,6 +1548,7 @@ func stop_picking() -> bool:
 	if _pick.is_empty():
 		return false
 	_pick = {}
+	_pick_bar.visible = false
 	view.mouse_default_cursor_shape = Control.CURSOR_ARROW
 	_fill_mission()
 	_show_hint()
@@ -2905,7 +2928,7 @@ func _show_hint() -> void:
 
 func _fill_hint() -> void:
 	if not _pick.is_empty():
-		_hint.text = _pick.text
+		_hint.text = ""              # the bar above says it
 		return
 	if hand.measuring:
 		_hint.text = _say("hint.measure")

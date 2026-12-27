@@ -221,6 +221,8 @@ func _mission() -> void:
 			_lists()
 		return _keys()
 	_all.add_child(parts.note(mission.read(s.get("about", "")), func(text: String) -> void: desk.edits.set_part(["about"], text if text != "" else null), say("mission.about"), 300))
+	if window.has_light():
+		_all.add_child(window.light_row())
 	var minutes: float = s.minutes if s.get("minutes") is float or s.get("minutes") is int else 20.0
 	_all.add_child(parts.pair(say("mission.minutes"), parts.number(minutes, 1, 600, 1, func(now: float) -> void: desk.edits.set_part(["minutes"], int(now)))))
 	var by_events: bool = s.get("ends_by") is String and s.ends_by == "events"
@@ -314,6 +316,8 @@ func _several() -> void:
 		_all.add_child(parts.button(say("lists.make"), func() -> void: _new_list(all_groups), "plus", say("lists.about")))
 	if desk.chosen.all(func(id: String) -> bool: return mission.row_of(id) == "triggers"):
 		_triggers_together()
+	if desk.chosen.all(func(id: String) -> bool: return mission.part_of(id) == "goals"):
+		_goals_together()
 	_all.add_child(look.gap(4))
 	if desk.chosen.all(func(id: String) -> bool: return mission.part_of(id) != "seats"):
 		_all.add_child(parts.button(say("menu.duplicate"), window.duplicate_chosen))
@@ -336,6 +340,12 @@ func _triggers_together() -> void:
 				_change_all(func(_e: Dictionary) -> Dictionary: return {"stage": to if to != "" else null})))
 	if window.same_for.can(desk.chosen):
 		_all.add_child(parts.button(say("same_for.open"), window.same_for.open, "plus", say("same_for.tip")))
+
+
+# Three goals that come together, such as those of a rescue, are often one bonus.
+func _goals_together() -> void:
+	_tall(say("goal.needed"), parts.choice([[true, say("yes")], [false, say("no")]], _in_common(func(e: Dictionary) -> Variant: return not mission._yes(e.get("optional"))), func(on: bool) -> void:
+		_change_all(func(_e: Dictionary) -> Dictionary: return {"optional": null} if on else {"optional": true, "once_open": null})))
 
 
 # What all chosen groups have alike, or null if they differ. `what` gives it for one of them.

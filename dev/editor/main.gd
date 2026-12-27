@@ -26,6 +26,9 @@ func _ready() -> void:
 		options[part.get_slice("=", 0).trim_prefix("--")] = part.get_slice("=", 1)
 	box = ProjectSettings.globalize_path("res://").path_join(BOX).simplify_path()
 	at = OS.get_cache_dir().path_join("scenario-box-editor-tries-%d" % OS.get_process_id())
+	# With --play only: the tries empty their folder at the end.
+	if options.has("play") and options.get("files", "") != "":
+		at = options.files
 	var words = JSON.parse_string(FileAccess.get_file_as_string(box.path_join("text/en.json")))
 	var list = JSON.parse_string(FileAccess.get_file_as_string(box.path_join("format/words.json")))
 	list["box_version"] = "0.1.0"

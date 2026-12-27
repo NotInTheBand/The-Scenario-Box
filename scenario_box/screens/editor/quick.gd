@@ -118,7 +118,7 @@ func _elsewhere(near: Rect2, id: String) -> Array:
 		out.append(row)
 	for one in _all_goals(id if id != "" and mission.part_of(id) in ["groups", "people", "places"] else ""):
 		var row: Array = one.duplicate()
-		row[0] = _take_goal.bind(one[0].duplicate(), id != "")
+		row[0] = _take_goal.bind(one[0].duplicate(), id)
 		row[3] = "blank.as_goal"
 		out.append(row)
 	return out
@@ -630,7 +630,7 @@ func ask_goal(near := _middle(), about := "", after := "", for_step := false, wh
 			return
 	var all := _all_goals(about, after, for_step, whose)
 	if not all.is_empty():
-		window.blank.choose_from(near, all, say("goal.search"), _take_goal.bind(about != "", after, for_step, whose))
+		window.blank.choose_from(near, all, say("goal.search"), _take_goal.bind(about, after, for_step, whose))
 
 
 ## Those that `ask_goal` offers. With players on both sides somebody has to say first `whose` it is, so without that there are none.
@@ -658,6 +658,8 @@ func _all_goals(about := "", after := "", for_step := false, whose := "") -> Arr
 			for spot in desk.spots_without_area(window.view.to_map(window.view.size * 0.5)).slice(0, MOST):
 				all.append([{"do": word, "town": spot[0]}, say("goal.as." + word, {"what": spot[1]}), "", say("goal.of." + word)])
 			all.append([{"do": word, "place": null}, say("goal.on_map.place"), "", say("goal.of." + word), "", say("goal.of." + word)])
+			if word == "reach":
+				all.append([{"do": "reach", "place": null, "share": "all"}, say("goal.everybody_on_map"), "", say("goal.of.bring")])
 	for id in groups.slice(0, MOST):
 		if not mission.side_of(id) in led:
 			add.call("destroy", "group", id)
@@ -730,7 +732,7 @@ func _other_words(goal: Dictionary) -> String:
 		return look.words.get("map.ready.%s.also" % goal.ready, "")
 	var kind := str(goal.get("do", ""))
 	var never: Dictionary = goal.get("never", {})
-	if kind == "reach" and goal.has("group"):
+	if kind == "reach" and (goal.has("group") or goal.has("share")):
 		kind = "bring"
 	elif kind == "story" and never.has("notices"):
 		kind = "unseen"
@@ -739,9 +741,12 @@ func _other_words(goal: Dictionary) -> String:
 	return look.words.get("map.also.goal." + kind, "")
 
 
-func _take_goal(made: Dictionary, stay: bool, after := "", for_step := false, whose := "") -> void:
+func _take_goal(made: Dictionary, about: String, after := "", for_step := false, whose := "") -> void:
 	made = made.duplicate()
 	if made.has("ready"):
+		# What was asked about fills the blank, also when it was only pointed at.
+		if about != "":
+			desk.choose([about])
 		window.ready_made.open(made.ready)
 		return
 	if after != "":
@@ -752,7 +757,7 @@ func _take_goal(made: Dictionary, stay: bool, after := "", for_step := false, wh
 		made.merge(_opened, true)
 	var open: Array = made.keys().filter(func(k: String) -> bool: return made[k] == null)
 	if open.is_empty():
-		_new_goal(made, stay, _then_opens if for_step else Callable())
+		_new_goal(made, about != "", _then_opens if for_step else Callable())
 		return
 	var kind: String = open[0]
 	window.pick_on_map(kind, say("pick_on." + kind), func(name: String) -> void:
@@ -840,6 +845,8 @@ func text_for(goal: Dictionary) -> String:
 		return say("new.goal_name")
 	if goal.do == "reach" and goal.get("group") is String and goal.get("place") is String:
 		return say("goal.as.bring", {"who": _our_own("groups." + goal.group), "what": mission.title("places." + goal.place)})
+	if goal.do == "reach" and mission.same_text(goal.get("share"), "all") and goal.get("place") is String:
+		return say("goal.as.everybody", {"what": mission.title("places." + goal.place)})
 	if goal.do == "keep_alive" and goal.get("group") is String:
 		return say("goal.as.keep_alive", {"what": _our_own(about)})
 	if goal.do == "destroy" and about != "" and mission.has_usual_name(about):

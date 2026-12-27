@@ -42,7 +42,7 @@ New person makes somebody who can speak. To put them on the field alone, press P
 
 Choose size, season and how many towns there are, then press Roll a map until you like one. Realistic autumn, in newer versions of Defilade, comes with lakes and mountains. When you change a setting, a new map comes by itself. Above the map stands what it is good for, such as holding a bridge or an ambush on a road: press it to see where. The same stands beside your map later, on the right while nothing is chosen, and it changes with what you build. The maps you have seen stay in the row at the bottom, so you can go back to one, also when you come back to this page later. If you know the code of a map from the game, type it on the left.
 
-Day or dusk can be changed at any time, on the right while nothing is chosen, and no land moves. Dusk is as dark as it gets, and it stays like that for the whole battle: nobody can play a black night. Men see a little less far then, about a fifth, and tanks and snipers with thermal sights hardly notice it.
+Day or dusk can be changed at any time, on the right while nothing is chosen, under Map and under Mission, and no land moves. Dusk is as dark as it gets, and it stays like that for the whole battle: nobody can play a black night. Men see a little less far then, about a fifth, and tanks and snipers with thermal sights hardly notice it.
 
 What to look for:
 
@@ -165,7 +165,7 @@ A goal is what the player sees as their task. When all goals that are needed are
 
 | Take | Get into an area and have it to yourself. |
 | Hold | Keep an area for some time. |
-| Reach | Somebody has to get there. For a rescue or a convoy, say who. |
+| Reach | Somebody has to get there. For a rescue or a convoy, say who. For a way out, take Get everybody to a place: then all whom the players lead have to be there. |
 | Destroy | A group has to be gone. |
 | Survive | Stay alive for some time. |
 | Keep alive | A person or a group must not die. |
@@ -179,7 +179,7 @@ The quick way: choose an area, a group or a person on the map and press G. New g
 - Whoever has to be brought somewhere can be lost on the way. New goal puts a trigger beside such a goal that lets it fail then, and you can change what happens there.
 - If enemies come once a goal is reached, there has to be another goal after it. With the last one the mission is won, before anybody arrives.
 - If a choice of the players makes a goal pointless, take it away with the step Take a goal away. It leaves the list without a red cross and doesn't count.
-- Not needed to win makes a bonus. It is for players who want more, so don't tell them how.
+- Not needed to win makes a bonus. It is for players who want more, so don't tell them how. Several goals that belong together, such as those of a rescue, become one bonus at once: choose them with Ctrl and answer Needed to win with No.
 
 ## Triggers
 <!-- here: triggers -->
@@ -194,7 +194,7 @@ The quick way: choose a group, a person or an area on the map, press T, choose w
 
 To free one prisoner, click the map with the right mouse button and choose the soldiers of the player's side, then One person with a name. Press G and take the first line: Players have to free them and bring them to safety. Say where that is, and the goals and the trigger are made. Then put enemies beside them. Whoever is that near stays and guards them.
 
-A right click on a building offers a goal with it and what happens there. The small area for it comes by itself.
+A right click on a building offers a goal with it and what happens there. The small area for it comes by itself. Give it a name of your own, such as The radio house: the goal, the triggers and the button that the editor made follow it, and what you have worded yourself stays.
 
 For a raid, click an area, press G and choose that players have to blow it up. A button lets them set the charge, and it counts down while they run. If a building stands there, it comes down, and the goal also counts when a tank shoots it down. Without the button, choose that they have to destroy the buildings there. G on an enemy group makes an extra goal of staying unseen, and G on a group of the players one of losing nobody. Both count as done at the end if nothing went wrong.
 
@@ -411,13 +411,16 @@ You have a mission. These make it a better one, the easiest first:
 4. **Somebody with a name.** A commander on the other side is worth more than twenty men.
 5. **A choice.** A talk can end with a question, and Then… beside each answer says what follows.
 
-The half-finished missions show the first four. Begin one and look at its triggers:
+The half-finished missions show the first four, and more. Begin one and look at its triggers:
 
 | Take the village | A counter-attack after the first goal |
 | Hold the crossroads | Waves, and an end by time |
 | Bring the trucks through | Vehicles on a route that stop and go on |
 | Bring them home | Men who join the player |
 | Find the commander | A named man, guards who notice, a switch |
+| Attack with a tank | A clock, shells, and a counter-attack |
+| As long as you can | Waves without an end, and a count of them |
+| A town for two | Two players against each other |
 
 Each scenario on the first page has a small map of where it happens. On your own, dots show the groups. A map of the game appears there once you have looked at it on this PC.
 

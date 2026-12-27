@@ -729,12 +729,67 @@ func call_it(id: String, text: String) -> String:
 		follows = false
 	var out := [id]
 	_as_one(say("do.change"), func() -> void:
+		var before := title(id)
 		change(id, {"name": text})
+		_told_anew(before, title(id))
 		if follows and as_name(text, "") != as_name(name_of(id), ""):
 			var now: String = edits.rename(id, free_name(part, text))
 			if now != "":
 				out[0] = now)
 	return out[0]
+
+
+# What the editor wrote by itself and what names this: "Blow up {what}", and the button for it.
+const WROTE := ["goal.as.take", "goal.as.hold", "goal.as.reach", "goal.as.destroy", "goal.as.keep_alive", "goal.as.bring", "goal.as.everybody", "goal.as.ruin", "goal.nobody_falls",
+	"goal.unseen_by", "goal.stop", "ready.rescue.free", "ready.rescue.near", "ready.charge.goal", "ready.charge.call", "ready.charge.down", "ready.shells.call", "ready.smoke.call",
+	"ready.hides", "ready.alarm.name", "ready.help.name", "ready.waves.has_fallen"]
+
+
+# Those sentences follow a new name, and a button of the players with them. Whatever the maker has worded stays as it is.
+func _told_anew(before: String, now: String) -> void:
+	if before == now or before == "":
+		return
+	for id in ids("goals"):
+		var text: Variant = entry(id).get("text")
+		if text is String and _is_own_sentence(text, before):
+			change(id, {"text": text.replace(before, now)})
+	for id in ids("triggers") + ids("areas"):
+		var e: Dictionary = entry(id)
+		var fields := {}
+		if e.get("name") is String and _is_own_sentence(e.name, before):
+			fields["name"] = e.name.replace(before, now).left(48)
+		var when: Variant = _call_anew(e.get("when"), before, now)
+		if e.has("when") and when != e.when:
+			fields["when"] = when
+		if not fields.is_empty():
+			change(id, fields)
+
+
+func _is_own_sentence(text: String, about: String) -> bool:
+	if not text.contains(about):
+		return false
+	for outer in ["goal.failed", "goal.reached"]:
+		var around: PackedStringArray = say(outer).split("{goal}")
+		if around.size() == 2 and text.begins_with(around[0]) and text.ends_with(around[1]) and text.length() > around[0].length() + around[1].length():
+			return _is_own_sentence(text.substr(around[0].length(), text.length() - around[0].length() - around[1].length()), about)
+	for key in WROTE:
+		var said := say(key)
+		for blank in ["{what}", "{who}", "{place}"]:
+			if said.contains(blank) and text.match(said.replace(blank, about).replace("{what}", "*").replace("{who}", "*").replace("{place}", "*")):
+				return true
+	return false
+
+
+func _call_anew(when: Variant, before: String, now: String) -> Variant:
+	if when is Array:
+		return when.map(func(one: Variant) -> Variant: return _call_anew(one, before, now))
+	if not when is Dictionary:
+		return when
+	var out := {}
+	for key in when:
+		var fits: bool = key == "called" and when[key] is String and _is_own_sentence(when[key], before)
+		out[key] = when[key].replace(before, now) if fits else _call_anew(when[key], before, now)
+	return out
 
 
 func free_name(part: String, called: String) -> String:

@@ -8712,6 +8712,45 @@ func _a_raid() -> void:
 	ok("T asks for it, too", w.blank._shown.any(func(one: Array) -> bool: return one[1] == say("when.ruined")))
 	await t.key(KEY_ESCAPE)
 
+	# The sign of the goal stands at the building, and all of it is called anew with the area.
+	var blown: String = mission.ids("goals")[-1]
+	ok("the goal has its place", mission.entry(blown).get("place") == "depot")
+	desk.choose([blown])
+	mission.change(blown, {"optional": true})
+	mission.change(mission.ids("goals")[0], {"text": "My Depot, my words"})
+	mission.call_it("places.depot", "Radio house")
+	ok("what the editor wrote follows a new name: " + mission.title(blown), mission.title(blown) == say("ready.charge.goal", {"what": "Radio house"}))
+	var press: Array = mission.all_of("events").values().filter(func(e: Dictionary) -> bool: return e.when is Dictionary and e.when.has("all"))
+	ok("so do its triggers and the button of the players", press.size() == 1 and press[0].when.all[1].called == say("ready.charge.call", {"what": "Radio house"}) and press[0].name == mission.title(blown) and mission.all_of("events").values().any(func(e: Dictionary) -> bool: return e.name == say("ready.charge.down", {"what": "Radio house"})))
+	ok("the maker's own words stay", mission.title(mission.ids("goals")[0]) == "My Depot, my words")
+
+	# A house in the middle of a chosen area is still a house, and everything knows which one was meant.
+	mission.add("places", {"name": "The whole town", "at": [60, -40], "radius": 150}, "town")
+	mission.remove(["places.radio_house"] if mission.entry("places.radio_house") is Dictionary else ["places.depot"])
+	desk.choose(["places.town"])
+	w._open_menu(w.view.to_screen(Vector2(60, -40)), Vector2(60, -40))
+	await t._wait(0.1)
+	await t.push(say("here.goal_building", {"what": desk.kind_name("buildings", "house")}))
+	await t._wait(0.1)
+	await t.write("blow")
+	await t.key(KEY_ENTER)
+	await t._wait(0.2)
+	ok("the house is filled in, not the town", w.ready_made.is_open() and w.ready_made.values.place != "town" and desk.is_just_a_building("places." + str(w.ready_made.values.place)))
+	await t.key(KEY_ESCAPE)
+
+	# Everybody has to get out, found by the words that makers use for it.
+	for words in ["get everybody", "everyone out", "reach", "retreat", "back home"]:
+		w.quick.ask_goal()
+		await t._wait(0.1)
+		await t.write(words)
+		await t._wait(0.1)
+		ok("found with \"%s\"" % words, w.blank._shown.any(func(one: Array) -> bool: return one[1] == say("goal.everybody_on_map")))
+		await t.key(KEY_ESCAPE)
+	desk.choose(mission.ids("goals"))
+	await t._wait(0.2)
+	ok("asked once for all of them", await t.push(say("no")))
+	ok("several goals become a bonus at once", mission.all_of("goals").values().all(func(g: Dictionary) -> bool: return g.get("optional") == true))
+
 
 ## A convoy: a way on the map, the goal to stop it in time, and the first drawing of the briefing where they meet.
 ## Take a town, then the enemy wants it back: what a maker builds first, and what used to be won before anybody came.

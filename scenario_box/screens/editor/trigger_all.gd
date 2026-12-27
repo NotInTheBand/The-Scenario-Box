@@ -139,7 +139,7 @@ func _row(id: String) -> Control:
 		words.add_child(top)
 	if window.helper_mark(id) != "":
 		words.add_child(look.label(window.helper_mark(id), 13, window._marks.ON_DARK, 560))
-	words.add_child(look.paragraph(_sentence(id), 2, 14, look.SOFT))
+	words.add_child(window.leads.told(id, 14, 4))
 	for f in window.found.filter(func(f: Dictionary) -> bool: return str(f.get("id", "")) == id).slice(0, 1):
 		words.add_child(look.paragraph(f.text, 1, 13, look.THEIRS if f.level == "error" else look.WARN))
 	row.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND

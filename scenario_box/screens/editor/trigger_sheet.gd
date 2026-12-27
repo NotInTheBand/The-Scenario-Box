@@ -7,7 +7,8 @@ const BACK := Color(0.055, 0.066, 0.075)
 const VIEWS := ["lines", "nodes", "script"]
 const HEAD := 52.0
 ## The headings of the list of words, in the order in which most missions need them.
-const UNDER := ["Groups", "People", "People speak", "Places", "On the map", "Goals", "Players", "Talks", "Switches", "Time", "Together", "On the way"]
+const ORDERS := "Orders"
+const UNDER := ["Groups", ORDERS, "People", "People speak", "Places", "On the map", "Goals", "Players", "Talks", "Switches", "Time", "Together", "On the way"]
 
 var window: CanvasLayer
 var look: RefCounted:
@@ -324,6 +325,20 @@ func chips() -> Array:
 
 
 ## Opens the first blank inside this step that is still empty.
+## A new trigger asks when it runs and then what it does, one list after the other. Esc ends that.
+func begin(trigger: String) -> void:
+	_begun = trigger
+	_ask_when.call_deferred()
+
+var _begun := ""
+
+func _ask_when() -> void:
+	for i in 3:
+		await get_tree().process_frame
+	if is_inside_tree() and visible and id == _begun and view != "script" and not window.blank.is_open():
+		add_condition(now().rect_of("when"))
+
+
 func next_blank(spot: String) -> void:
 	_open_empty.call_deferred(spot)
 
@@ -337,6 +352,10 @@ func _open_empty(spot: String) -> void:
 		# Once it is said when, what then happens is next, if that is still open.
 		if spot.begins_with("when") and empty_bits(spot).is_empty() and mission.at_spot(mission.entry(id), "do.0") is Dictionary:
 			spot = "do.0"
+		if _begun == id and spot.begins_with("when") and empty_bits(spot).is_empty():
+			_begun = ""
+			add_after("")
+			return
 		for bit in empty_bits(spot):
 			var chip: Variant = _find_chip(now(), bit.spot)
 			if chip != null:
@@ -379,7 +398,10 @@ func ask_word(part: String, near: Rect2, done: Callable) -> void:
 	else:
 		all += window.quick.conditions_by_name()
 	window.blank.choose_from(near, all, say("list.find_word" if part == "steps" else "list.find_condition"), func(word: Variant) -> void:
-		done.call(fresh(word, part) if word is String else word.duplicate()))
+		if part == "conditions" and word is Dictionary:
+			window.quick.take_condition(word, done)
+		else:
+			done.call(fresh(word, part) if word is String else word.duplicate()))
 
 
 ## Every word of a kind as a row of that list: [the word or a whole entry, its name, what it does, heading, "", other words].
@@ -393,12 +415,17 @@ func all_words(part: String) -> Array:
 			under.append(one.under)
 		all.append([one.word, one.text, one.about.get_slice(". ", 0), one.under, "", look.words.get("map.also." + one.word, "")])
 	if part == "steps":
+		# Whoever wants men to attack looks for "attack", not for "give an order".
+		for n in mission.words.get("orders", {}):
+			var order: Dictionary = mission.words.orders[n]
+			if not order.get("soon", false):
+				all.append([window._details.mission_details.order_for({"order": null}, n), say("steps.order", {"what": look.say("eye.order." + n)}), str(order.get("says", "")).get_slice(". ", 0), ORDERS, "", look.words.get("map.also.order." + n, "")])
 		for n in mission.all_of("own_steps"):
 			if "own_steps." + str(n) != id:
 				all.append([{"use": str(n)}, mission.title("own_steps." + str(n)), "", say("under.own")])
 		var ready: Dictionary = mission.words.get("ready", {})
 		for n in ready.get("own_steps", {}) if not ready.get("soon", false) else {}:
-			all.append([{"use": str(n)}, str(ready.own_steps[n].get("menu", n)), str(ready.own_steps[n].get("says", "")).get_slice(". ", 0), say("under.ready")])
+			all.append([{"use": str(n)}, str(ready.own_steps[n].get("menu", n)), str(ready.own_steps[n].get("says", "")).get_slice(". ", 0), say("under.ready"), "", look.words.get("map.also." + str(n), "")])
 		under += [say("under.own"), say("under.ready")]
 	# Only the headings are put in order. Below them it stays as in the word list, where the usual ones come first.
 	var sorted := []
@@ -416,6 +443,11 @@ func fresh(word: String, part: String) -> Dictionary:
 		out[key] = {"steps": [], "conditions": [], "yes_no": true}.get(kind)
 		if out[key] == null and kind == "number":
 			out[key] = clampi(2, int(about.get("least", {}).get(key, 0)), int(about.get("most", {}).get(key, 100))) if about.get("least", {}) is Dictionary else 2
+		# With a single goal or post there is nothing to choose.
+		if out[key] == null and kind in ["goal", "post"]:
+			var some: Array = mission.all_of(kind + "s").keys()
+			if some.size() == 1:
+				out[key] = str(some[0])
 	return out
 
 

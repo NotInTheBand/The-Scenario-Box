@@ -174,6 +174,8 @@ A trigger says: when this happens, do that.
 
 > When the guards have lost half, send the reserve, and let the sergeant speak.
 
+New trigger asks at once when it runs, and then what it does. Type what you would say, such as "enemy near the bridge" or "spawn enemies": small words and endings don't matter, and if nothing fits all of them, the closest is shown. Until you name it, the trigger is called after what it waits for.
+
 The quick way: choose a group, a person or an area on the map, press T, choose what happens to it, then what follows. The trigger opens, and what is still missing has a dashed line around it. Click it and choose from the list.
 
 To free one prisoner, click the map with the right mouse button and choose the soldiers of the player's side, then One person with a name. Press T on them and choose Free somebody. The goals come with it.
@@ -192,6 +194,7 @@ You can look at a trigger as sentences, as nodes or as script. All three show th
 
 - A trigger runs once, at the moment when its condition becomes true. On the right you can let it run again.
 - Its steps run one after the other. A talk and a wait hold up the next step.
+- On the right, What leads here names the triggers that this one waits for, and What it leads to those that wait for it. A click goes there. At the end of each step stands how long after the beginning it comes, such as +0:32.
 - Several triggers can run at the same time. They don't know of each other.
 - Stays true for is the cure for things that flicker. "The player holds the bridge" is true as soon as one man runs across it. Ask for 15 seconds.
 - A trigger can bring buildings down, and ask whether they are down: "destroy the depot" is a small area around the depot and "Buildings are down". One shell often leaves a house standing, so give the player explosives, tanks or artillery for it.

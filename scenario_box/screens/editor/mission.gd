@@ -90,6 +90,10 @@ func ids(row: String) -> Array:
 ## What people read: its own name, or the one in the file, made readable.
 func title(id: String) -> String:
 	var e: Variant = entry(id)
+	if part_of(id) == "events" and e is Dictionary and str(e.get("name")) == say("new.trigger_name") and not _naming:
+		var said := _by_itself(e)
+		if said != "":
+			return said
 	if e == null:
 		e = shared.get(name_of(id)) if part_of(id) == "people" else all_of(id.get_slice(".", 0)).get(name_of(id))
 	if e == null and part_of(id) == "values":
@@ -102,6 +106,19 @@ func title(id: String) -> String:
 		if asked != "":
 			return say("ask.answer_to", {"question": look.plain(read(asked), 44)})
 	return readable(name_of(id))
+
+
+# A trigger that nobody has given a name yet is called after when it runs. It may wait for another one like that, and that one for
+# it, so names within are the plain ones.
+var _naming := false
+
+func _by_itself(e: Dictionary) -> String:
+	_naming = true
+	var said: String = tell.plain(tell.condition(e.get("when"), "when"))
+	_naming = false
+	if said.contains("…") or said.strip_edges() == "":
+		return ""
+	return look.plain(said.left(1).to_upper() + said.substr(1), 48)
 
 
 # The question whose answers this word remembers, or "".
@@ -322,7 +339,8 @@ func men_in(unit: Variant) -> int:
 
 
 func unit_name(unit: Variant) -> String:
-	return str(_unit(unit).get("says", readable(str(unit).get_slice(":", 0))))
+	var says: String = str(_unit(unit).get("says", ""))
+	return look.plain(read(says), 60) if says != "" else readable(str(unit).get_slice(":", 0))
 
 
 # --- On the map ----------------------------------------------------------------------------------

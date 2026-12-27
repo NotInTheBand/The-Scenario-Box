@@ -316,6 +316,34 @@ func note(text: String, done: Callable, hint := "", most := 200) -> TextEdit:
 	return speech(text, done, Callable(), hint, most)
 
 
+## A sentence of `tell.gd` in several lines, in which the names stand out from the words around them. It takes the text as it is:
+## nothing in it is ever read as a command for the label.
+func sentence(bits: Array, size: int, words: Color, names: Color, shown: Callable, most := 240) -> RichTextLabel:
+	var made := RichTextLabel.new()
+	made.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	made.bbcode_enabled = false
+	made.fit_content = true
+	made.scroll_active = false
+	made.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	made.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	made.add_theme_font_override("normal_font", look.font(450))
+	made.add_theme_font_size_override("normal_font_size", look.px(size))
+	var left := most
+	for bit in bits:
+		var is_name: bool = not bit.has("text")
+		var text: String = look.plain(shown.call(bit) if is_name else bit.text, 200)
+		# `plain` takes the spaces off both ends.
+		if not is_name:
+			text = (" " if bit.text.begins_with(" ") and not text.begins_with(" ") else "") + text + (" " if bit.text.ends_with(" ") and text != "" and not text.ends_with(" ") else "")
+		made.push_color(names if is_name else words)
+		made.add_text(text if text.length() <= left else text.left(left) + "…")
+		made.pop()
+		left -= text.length()
+		if left <= 0:
+			break
+	return made
+
+
 ## A row with such words in it: everything else stays at the top beside them.
 ## Where a list is only `wide`, what is said goes below the rest. Gives back what belongs into the list.
 func beside_speech(row: Control, wide := 900.0, inset := 0.0) -> Control:

@@ -193,6 +193,8 @@ func _own_missions() -> void:
 	await _right_there()
 	await _newcomer()
 	await _answers()
+	await _what_leads_here()
+	await _by_typing()
 	await _against_each_other()
 	await _wave_after_wave()
 	await _campaign()
@@ -4924,6 +4926,80 @@ func _right_there() -> void:
 
 
 ## A question, what follows from each answer, and an ending of its own, without leaving the triggers.
+func _written_labels(in_what: Control) -> Array:
+	return in_what.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)
+
+
+# From "New trigger" to a trigger that runs, only by typing what one would say.
+func _by_typing() -> void:
+	print("--- a trigger from nothing, only by typing")
+	await escape(3)
+	w._close_picker()
+	w.work_on({"format": 1, "title": "Typing", "sides": {"west": {"led_by": "players"}, "east": {"led_by": "ai"}}, "seats": {"first": {"side": "west", "name": "First"}},
+		"map": edits.scenario.map.duplicate(true),
+		"groups": {"truck": {"units": ["truck"], "side": "west", "seat": "first", "at": [-100, 0], "name": "Truck"},
+			"ambush": {"units": ["rifles"], "side": "east", "owner": "story", "at": [100, 0], "name": "Ambush"}}}, false)
+	await t._wait(0.4)
+	w._close_over()
+	w.set_work("mission")
+	await t._wait(0.2)
+	w.new_entry("triggers")
+	await t._wait(0.3)
+	var id: String = desk.chosen[0]
+	ok("a new trigger asks at once when it runs", w.blank.is_open() and mission.title(id) == say("new.trigger_name"))
+	await t.write("enemy near ambush")
+	await t.key(KEY_ENTER)
+	await t._wait(0.4)
+	ok("somebody comes near is there, too, with the area it needs", mission.entry(id).get("when", {}).get("who") == "west" and mission.entry("places.%s" % mission.entry(id).get("when", {}).get("enters")).get("around") == "ambush")
+	ok("it is called after what it waits for", mission.title(id) == "West is in " + say("when.near_area", {"who": "Ambush"}))
+	ok("and asks what it does next", w.blank.is_open())
+	await t.write("attack")
+	await t.key(KEY_ENTER)
+	await t._wait(0.3)
+	await t.write("ambush")
+	await t.key(KEY_ENTER)
+	await t._wait(0.3)
+	await t.write("truck")
+	await t.key(KEY_ENTER)
+	await t._wait(0.3)
+	var step: Dictionary = mission.entry(id).do[0] if not mission.entry(id).do.is_empty() else {}
+	ok("a group can be what is attacked, wherever it goes: %s" % [step], step.get("order") == "ambush" and step.get("do") == "attack" and mission.entry("places.%s" % step.get("place")).get("around") == "truck")
+	await t.shot("41-typed")
+	var before: int = mission.ids("areas").size()
+	await t.key(KEY_Z, true)
+	ok("one step back takes the area away with it", mission.ids("areas").size() == before - 1)
+
+
+# Which triggers belong together, and how late each step comes.
+func _what_leads_here() -> void:
+	print("--- what leads to a trigger, and when its steps come")
+	await escape(3)
+	w._close_picker()
+	w.work_on({"format": 1, "title": "Leads", "sides": {"west": {"led_by": "players"}, "east": {"led_by": "ai"}}, "seats": {"first": {"side": "west", "name": "First"}},
+		"map": edits.scenario.map.duplicate(true), "people": {"holt": {"name": "Holt", "side": "west"}},
+		"groups": {"squad": {"units": ["rifles"], "side": "west", "seat": "first", "at": [-100, 0], "name": "Squad"}},
+		"values": {"mercy": {"type": "switch", "start": false, "name": "Mercy"}},
+		"talks": {"plea": {"kind": "story", "lines": [{"who": "holt", "say": "They want to go. What shall we do with them?"}],
+			"then_ask": {"asked": "first", "text": "Do you let them go?", "choices": [{"say": "Yes", "set": {"mercy": true}}, {"say": "No"}]}}},
+		"events": {"ask": {"name": "They ask", "when": {"after": "0:05"}, "do": [{"talk": "plea"}, {"wait": "0:30"}, {"say": "holt", "text": "Well?"}]},
+			"go": {"name": "They go", "when": {"value": "mercy"}, "do": []}}}, false)
+	await t._wait(0.4)
+	w._close_over()
+	w.set_work("mission")
+	await t._wait(0.2)
+	var words := func(all: Array) -> Array: return all.map(func(one: Dictionary) -> String: return one.id)
+	ok("a question leads to whoever waits for its answer", words.call(w.leads.around("events.ask").after) == ["events.go"] and words.call(w.leads.around("events.go").before) == ["events.ask"])
+	ok("nobody knows how long an answer takes, so no step after a question has a time", w.leads.times(mission.entry("events.ask").do) == [0.0, -1.0, -1.0])
+	var long: float = w.leads.talk_seconds({"lines": [{"who": "holt", "say": "Listen."}]})
+	ok("otherwise a talk and waiting count", w.leads.times([{"talk": "plain"}, {"wait": "0:30"}, {"set": "mercy", "to": true}]).slice(1) == [-1.0, -1.0] and long > 1.0 and w.leads.times([{"wait": "0:30"}, {"set": "mercy", "to": true}]) == [0.0, 30.0])
+	desk.choose(["events.go"])
+	await t._wait(0.2)
+	await t.push("They ask")
+	await t._wait(0.2)
+	ok("and a click on it in the panel goes there", desk.chosen == ["events.ask"])
+	await t.shot("41-leads")
+
+
 func _answers() -> void:
 	print("--- a talk, a question and two answers beside the trigger")
 	await escape(3)
@@ -5208,6 +5284,7 @@ func _change_of_mind() -> void:
 	await t._wait(0.3)
 	var nodes: Control = w._mission_sheet.now()
 	ok("all triggers of a long mission are in the picture at once", nodes.seen().grow(1).encloses(nodes._whole()) and nodes._cards.size() == mission.ids("triggers").size())
+	await t.shot("46-long-mission")
 	var cards: Array = nodes._cards.values()
 	ok("none lies on another", not cards.any(func(a: Dictionary) -> bool: return cards.any(func(b: Dictionary) -> bool: return a != b and Rect2(a.at, a.size).intersects(Rect2(b.at, b.size)))))
 	ok("most lines lead to the right: circles can't", nodes._wires.filter(func(x: Dictionary) -> bool: return nodes._cards[x.from].at.x >= nodes._cards[x.to].at.x).size() * 4 < nodes._wires.size())
@@ -5344,10 +5421,13 @@ func _quick_ways() -> void:
 	var words := []
 	w._mission_sheet.ask_word("steps", Rect2(), func(e: Dictionary) -> void: words.append(e))
 	await t.write("order group")
-	ok("the long list knows the words of the short one", w.blank._shown[0][0] == "order")
+	ok("the long list knows the words of the short one", w.blank._shown[0][0] is Dictionary and w.blank._shown[0][0].has("order") and w.blank._shown.any(func(one: Array) -> bool: return one[0] is String and one[0] == "order"))
 	w.blank._find.clear()
 	await t.write("spawn")
-	ok("and those of other editors", w.blank._shown[0][0] == "send")
+	ok("and those of other editors", w.blank._shown[0][0] is String and w.blank._shown[0][0] == "send")
+	w.blank._find.clear()
+	await t.write("when all the enemies are destroyed by magic")
+	ok("what has only some of the words is there as the closest", not w.blank._shown.is_empty() and w.blank._shown.size() <= w.blank.CLOSEST and _written_labels(w.blank._rows).has(say("blank.closest")))
 	await escape(2)
 	desk.choose([])
 	w.found = []
@@ -6441,7 +6521,7 @@ func _long_mission() -> void:
 	await t._wait(0.3)
 	var loads := "events.truck_2_loads"
 	var to: Rect2 = row.call(trucks[1])
-	await t.drag([row.call(loads).get_center(), Vector2(to.get_center().x, to.position.y + 2)])
+	await t.drag([row.call(loads).position + Vector2(60, 12), Vector2(to.get_center().x, to.position.y + 2)])
 	await t._wait(0.3)
 	ok("a drag moves a trigger between two others, into their folder", mission.folder(loads) == "Trucks" and mission.ids("triggers").filter(func(id: String) -> bool: return mission.folder(id) == "Trucks") == [trucks[0], loads, trucks[1], trucks[2]])
 	desk.edits.undo()
@@ -6609,7 +6689,7 @@ func _goal_after_goal() -> void:
 	ok("somebody far away says it, because nobody is there yet", mission.ids("people").size() == 1 and mission.all_of("talks").values()[0].lines[0].who == mission.name_of(mission.ids("people")[0]))
 	w.choose_thing("goals.take")
 	await t._wait(0.2)
-	ok("the page of goals tells it", w._mission_sheet._sheets.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text.contains("Now hold it")))
+	ok("the page of goals tells it", w._mission_sheet._sheets.find_children("*", "RichTextLabel", true, false).any(func(l: RichTextLabel) -> bool: return l.get_parsed_text().contains("Now hold it")))
 	await t.shot("53-goal-after-goal")
 	mission.change("goals.take", {"after": mission.name_of(hold)})
 	await t._wait(0.2)

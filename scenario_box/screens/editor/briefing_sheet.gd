@@ -139,10 +139,14 @@ static func _said_before(all: Array, i: int) -> int:
 
 ## A place that may stay empty, small enough for the end of a line.
 static func place_chip(of: Control, value: Variant, tip: String, done: Callable) -> Button:
-	var made: Button = of.window.blank.chip({"spot": "", "field": "look", "kind": "place", "value": value, "usual": of.say("briefing.no_look")}, func(chip: Button) -> void:
-		of.window.blank.ask(chip.get_global_rect(), "place", value, done, true), 13)
+	# Most lines point nowhere, so that takes no more room than a sign to press.
 	if value == null:
-		made.add_theme_color_override("font_color", of.look.FAINT)
+		var none: Button = of.parts.button("", Callable(), "eye", tip)
+		none.pressed.connect(func() -> void: of.window.blank.ask(none.get_global_rect(), "place", null, done))
+		none.modulate.a = 0.55
+		return none
+	var made: Button = of.window.blank.chip({"spot": "", "field": "look", "kind": "place", "value": value}, func(chip: Button) -> void:
+		of.window.blank.ask(chip.get_global_rect(), "place", value, done, true), 13)
 	made.tooltip_text = tip
 	made.clip_text = true
 	made.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS

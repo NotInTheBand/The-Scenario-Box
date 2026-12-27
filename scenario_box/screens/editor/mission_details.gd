@@ -688,7 +688,7 @@ func trigger_row(id: String, spot: String) -> Control:
 	var words: VBoxContainer = look.column(0)
 	row.add_child(words)
 	words.add_child(look.paragraph(mission.title(id), 1, 14, look.INK, 560))
-	words.add_child(look.paragraph(say("group.when_then", tell.event(mission.entry(id))), 3, 13, look.SOFT))
+	words.add_child(window.leads.told(id, 13))
 	row.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	row.mouse_entered.connect(func() -> void: row.add_theme_stylebox_override("panel", lit))
 	row.mouse_exited.connect(func() -> void: row.add_theme_stylebox_override("panel", usual))
@@ -767,6 +767,7 @@ func _trigger(e: Dictionary) -> void:
 		if not mission.options("stage").is_empty():
 			_blank(say("trigger.stage"), "stage", e.get("stage"), func(now: Variant) -> void: _change({"stage": now}), true, say("trigger.any_stage"))
 	_note(e)
+	window.leads.fill(_id, _all)
 	_all.add_child(look.gap(4))
 	_buttons()
 
@@ -936,6 +937,8 @@ func _spoken(talk: String) -> void:
 	var lines: Array = e.lines if e.get("lines") is Array else []
 	var people: Array = mission.options("person").map(func(o: Array) -> Array: return [o[0], o[1]])
 	_all.add_child(look.gap(2))
+	if not lines.is_empty():
+		_all.add_child(look.label(say("talk.long", {"time": look.clock(window.leads.talk_seconds(e))}), 13, look.FAINT))
 	for i in mini(lines.size(), MOST_LINES):
 		var line: Dictionary = lines[i] if lines[i] is Dictionary else {}
 		var spot := "lines.%d" % i

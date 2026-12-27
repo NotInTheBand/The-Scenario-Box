@@ -97,7 +97,9 @@ The quick way: choose a group, a person or an area on the map, or a goal, a talk
 
 **When somebody comes near** a group or a person, for example to free prisoners: T, then "West comes near" or "a certain group comes near". The editor makes the area that goes along with them. For somebody of the player's own side it says "others of West come near", because they themselves don't count in an area that goes along with them. How near is a number beside the condition, 30 m to begin with, and a dashed ring on the map shows it. Beside the usual steps the list then has "give Prisoners to the players".
 
-**Many triggers:** without one open, all of them stand there as sentences. Words above them leave only those that fit. Ctrl and Shift choose several, and the panel then sets their folder, stage and whether they listen, for all at once. A drag puts them in order or into another folder. **The same for others** writes the chosen triggers once more with another group, person or area in them: what truck 1 does, trucks 2 to 4 do as well, each with its own “Truck 1 full”.
+**What belongs together:** an open trigger names on the right what leads to it and what it leads to, also through a question in a talk. Each step says how long after the beginning it comes, as far as that can be known: talks and waiting count, orders and answers don't. A talk says how long it takes and which trigger plays it, and a switch who sets it and who asks about it.
+
+**Many triggers:** without one open, all of them stand there as "When" and "Then". As nodes they show only their names while the view is far away. Words above them leave only those that fit. Ctrl and Shift choose several, and the panel then sets their folder, stage and whether they listen, for all at once. A drag puts them in order or into another folder. **The same for others** writes the chosen triggers once more with another group, person or area in them: what truck 1 does, trucks 2 to 4 do as well, each with its own “Truck 1 full”.
 
 **A rescue:** a right click on the map, "Soldiers of West here…" and in that list "One person with a name", puts one man there who is somebody. T on him offers "Free somebody": he stands still and nothing hurts him until the players are with him, then he is theirs to bring to a place. Goals come with it.
 
@@ -109,7 +111,7 @@ The quick way: choose a group, a person or an area on the map, or a goal, a talk
 
 **Ready-made** writes what many missions need from one sentence with blanks: waves of attackers, an ambush, an alarm, help that arrives, one of several groups by chance, a clock, somebody to free, something to blow up, a way out, an end when they are gone, and opening words. It is under Triggers, and T opens it with several groups chosen, which are filled in already. What comes out are plain triggers in a folder of their own, to read and to change.
 
-The other way is **Triggers**, New trigger. Each can be written as sentences, as nodes or as script, and all three show the same trigger. The lists find words in any order, and the words that other editors use: "spawn" finds "Send a group in".
+The other way is **Triggers**, New trigger. Each can be written as sentences, as nodes or as script, and all three show the same trigger. A new one asks at once when it runs and then what it does, and is called after what it waits for until somebody names it. The lists find what people would say, in any order: small words and endings don't count, the words of other editors do ("spawn" finds "Send a group in"), and if nothing has all of the words, the closest is shown. Where a place is asked for, "Wherever Truck is" makes an area that goes along with that group.
 
 Esc leads from an open trigger to the list of all, and from there back to the map.
 

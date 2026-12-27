@@ -17,7 +17,8 @@ class Catcher extends Logger:
 		errors.append("%s:%d %s %s" % [file, line, code, rationale])
 
 
-func _init() -> void:
+func _initialize() -> void:
+	await process_frame      # so that players of sounds have a tree to be in
 	OS.add_logger(catcher)
 	quit(2)
 	media = load(HOME + "format/media.gd")
@@ -29,6 +30,7 @@ func _init() -> void:
 	_loudness()
 	_taken_in()
 	_evened()
+	_clips_of_a_pack()
 	OS.remove_logger(catcher)
 	# The engine itself complains about some of the damaged ones, which is fine. Our own scripts mustn't.
 	_at_random()
@@ -302,3 +304,48 @@ func _taken_at_random() -> void:
 				check(false, "damage %d made something that can't be played" % i)
 	OS.remove_logger(catcher)
 	check(through > 100, "of 600 damaged files %d get through, in %d ms, the longest in %d" % [through, Time.get_ticks_msec() - before, longest])
+
+
+## A pack with sounds of all kinds and what pack.json says about them.
+func _clips_of_a_pack() -> void:
+	var to := OS.get_temp_dir().path_join("box_sounds_%d" % OS.get_process_id())
+	DirAccess.make_dir_recursive_absolute(to + "/media")
+	DirAccess.make_dir_recursive_absolute(to + "/scenarios")
+	var put := func(path: String, b: PackedByteArray) -> void: FileAccess.open(to + "/" + path, FileAccess.WRITE).store_buffer(b)
+	put.call("media/a.wav", media.wav_file(tone(44100, 2.0), 44100, 1))
+	put.call("media/b.mp3", many(100))
+	put.call("media/c.ogg", FileAccess.get_file_as_bytes("res://dev/tests/sounds/low.ogg") if FileAccess.file_exists("res://dev/tests/sounds/low.ogg") else PackedByteArray())
+	put.call("media/d.wav", media.wav_file(tone(44100, 1.0), 44100, 1))
+	put.call("media/e.wav", "no sound".to_ascii_buffer())
+	put.call("pack.json", JSON.stringify({"format": 1, "scenarios": [], "clips": {"media/a.wav": {"gain": -3.5, "from": 0.5, "to": 1.75},
+		"media/b.mp3": {"gain": 90, "from": 0.5}, "media/d.wav": {"from": 0.95}, "media/gone.wav": {"gain": 1}, "media/e.wav": 7}}).to_utf8_buffer())
+	var reader = load(HOME + "format/reader.gd").new()
+	reader.words_list = JSON.parse_string(FileAccess.get_file_as_string(HOME + "format/words.json"))
+	reader.with_pieces = true
+	reader.open(to)
+	check(reader.whole_seconds("media/a.wav") == 2.0 and is_equal_approx(reader.sound_seconds("media/a.wav"), 1.25), "a trimmed .wav counts without what was cut off")
+	check(absf(reader.whole_seconds("media/b.mp3") - 100 * 1152 / 44100.0) < 0.001, "an .mp3 has its length: %f" % reader.whole_seconds("media/b.mp3"))
+	check(reader.clip("media/b.mp3") == {"gain": 12.0, "from": 0.5}, "no louder than 12 dB: %s" % reader.clip("media/b.mp3"))
+	check(reader.clip("media/d.wav") == {} and reader.sound_seconds("media/d.wav") == 1.0, "one that would leave nothing is let be")
+	check(reader.clip("media/gone.wav") == {} and reader.clip("media/e.wav") == {} and reader.whole_seconds("media/e.wav") == 0.0, "nothing for one that isn't there, or isn't a sound")
+	var of_pack = media.new()
+	var made: AudioStream = of_pack.sound(reader, "media/a.wav")
+	check(made != null and made.get_meta("gain") == -3.5 and made.get_meta("from") == 0.5 and made.get_meta("to") == 1.75, "the sound knows it")
+	check(of_pack.sound(reader, "media/e.wav") == null and of_pack.sound(reader, "pack.json") == null and of_pack.sound(reader, 7) == null and of_pack.sound(reader, "media/gone.wav") == null, "and nothing else is one")
+	var player: Node = load(HOME + "screens/sound.gd").new()
+	root.add_child(player)
+	check(player.say_line(made, "near", 0.0, false) and absf(player._voice.volume_db + 3.5) < 0.01 and player._voice_end == 1.75, "it plays softer, and only so far")
+	check(not player.say_line(made, "near", 1.3, false), "whoever comes in after its end hears nothing")
+	var round_: AudioStream = player.looped(made)
+	check(round_.loop_mode == AudioStreamWAV.LOOP_FORWARD and round_.loop_end == 88200 and made.loop_mode == AudioStreamWAV.LOOP_DISABLED, "music from a .wav begins again, a copy of it")
+	check(player.looped(of_pack.sound(reader, "media/b.mp3")).loop, "and from an .mp3")
+	player.play_music(made, "a", 50.0, false, 0.0)
+	check(absf(player._music.volume_linear - 0.5 * db_to_linear(-3.5)) < 0.001, "music gets both, its loudness and what evens it out")
+	player.let_go()
+	var checker = load(HOME + "format/checker.gd").new()
+	checker.setup(reader, func(path: String): return load(HOME + path))
+	checker.check()
+	var said: Array = reader.found.filter(func(f): return str(f.get("where", f.get("at", ""))).begins_with("clips"))
+	check(said.size() == 4 and said.all(func(f): return f.level == "warning"), "and the check says what is wrong, as warnings: %s" % [said.map(func(f): return f.text)])
+	for f in ["media/a.wav", "media/b.mp3", "media/c.ogg", "media/d.wav", "media/e.wav", "pack.json", "media", "scenarios", ""]:
+		DirAccess.remove_absolute(to.path_join(f) if f != "" else to)

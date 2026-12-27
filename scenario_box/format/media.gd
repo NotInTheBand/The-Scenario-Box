@@ -32,12 +32,18 @@ func forget() -> void:
 
 ## A sound of the open pack, or null if there is none or it isn't fit to be played. `reader` is a reader.gd with the pack open.
 func sound(reader: RefCounted, file: Variant) -> AudioStream:
-	if reader == null or not reader.has_file(file, "ogg"):
+	if reader == null or not file is String or not file.get_extension() in reader.SOUNDS or not reader.files.has(file):
 		return null
 	var key := [reader.folder, file]
 	if not _sounds.has(key):
 		var bytes: PackedByteArray = reader.bytes(file)
 		var made := sound_from(bytes)
+		if made != null:
+			# sound.gd reads these.
+			var clip: Dictionary = reader.clip(file)
+			for part in ["gain", "from", "to"]:
+				if clip.has(part):
+					made.set_meta(part, clip[part])
 		var all := bytes.size()
 		for other in _sounds.keys():
 			all += _sounds[other].bytes

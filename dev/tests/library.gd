@@ -963,7 +963,7 @@ func test_length_of_sounds() -> void:
 		f.store_buffer(ogg(48000, 48000 * 3, size))
 		f.close()
 		reader.files["%d.ogg" % size] = size
-		check(absf(reader.ogg_seconds("%d.ogg" % size) - (3.0 if size >= 58 else 0.0)) < 0.01, "%d bytes between: %f s" % [size, reader.ogg_seconds("%d.ogg" % size)])
+		check(absf(reader.sound_seconds("%d.ogg" % size) - (3.0 if size >= 58 else 0.0)) < 0.01, "%d bytes between: %f s" % [size, reader.sound_seconds("%d.ogg" % size)])
 
 
 ## The first page of a sound, `size` bytes of sound and its last page, which says how long it is. Below 58 bytes: only that many.

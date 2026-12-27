@@ -642,7 +642,7 @@ func media() -> Array:
 	for path in all:
 		var kind: String = path.get_extension()
 		out.append({"file": path, "kind": kind, "bytes": FileAccess.get_size(_reader.folder.path_join(path)),
-			"seconds": _reader.ogg_seconds(path) if kind == "ogg" else 0.0, "size": _reader.png_size(path) if kind == "png" else Vector2i.ZERO})
+			"seconds": _reader.sound_seconds(path) if kind in _reader.SOUNDS else 0.0, "size": _reader.png_size(path) if kind == "png" else Vector2i.ZERO})
 	return out
 
 

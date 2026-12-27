@@ -71,7 +71,7 @@
       "bale_3": { "kind": "bale", "at": [-48, -172], "seed": 3 }
     }
   },
-  "sides": { "west": { "led_by": "players" }, "east": { "led_by": "story" } },
+  "sides": { "west": { "led_by": "players", "shares": true }, "east": { "led_by": "story" } },
   "seats": {
     "wren": {
       "side": "west",

@@ -13,7 +13,25 @@
       "school": { "kind": "block", "at": [150, -110], "sections": 2, "facing": 180, "floors": 2, "seed": 4 },
       "coach_house": { "kind": "barn", "at": [190, -86], "size": [12, 7.5], "facing": 180 }
     },
+    "props": {
+      "school_wall": { "kind": "stone_wall", "points": [[122, -140], [186, -140]], "tall": 1.1 },
+      "school_wall_2": { "kind": "stone_wall", "points": [[212, -120], [212, -66]], "tall": 1.1 },
+      "school_hedge": { "kind": "hedge", "points": [[176, -34], [208, -38]] },
+      "tree_1": { "kind": "tree", "at": [108, -106], "tall": 8, "seed": 1 },
+      "tree_2": { "kind": "tree", "at": [202, -112], "tall": 8, "seed": 2 },
+      "tree_3": { "kind": "tree", "at": [204, -62], "tall": 8, "seed": 3 },
+      "car": { "kind": "car", "at": [196, -56], "facing": 90, "seed": 2 },
+      "road_tree_1": { "kind": "tree", "at": [-200, -10], "tall": 8, "seed": 20 },
+      "road_tree_2": { "kind": "tree", "at": [-236, 22], "tall": 11, "seed": 21 },
+      "road_tree_3": { "kind": "tree", "at": [-272, -6], "tall": 9, "seed": 22 },
+      "road_tree_4": { "kind": "tree", "at": [-344, 24], "tall": 12, "seed": 23 }
+    },
     "country": {
+      "fields": {
+        "north_field": { "kind": "green", "outline": [[-260, -100], [-110, -105], [-104, -26], [-254, -14]] },
+        "south_field": { "kind": "stubble", "outline": [[-230, 42], [-100, 32], [-95, 150], [-234, 160]] },
+        "east_field": { "kind": "stubble", "outline": [[222, 22], [360, 18], [366, 130], [226, 136]] }
+      },
       "towns": { "orsa": { "kind": "town", "at": [0, 0], "radius": 64, "name": "Orsa", "seed": 21 } },
       "roads": {
         "main_road": { "points": [[-620, 0], [-300, 10], [0, 0], [300, 0], [620, -10]] },
@@ -22,10 +40,10 @@
       },
       "rivers": {},
       "woods": {
-        "west_wood": { "outline": [[-410, 96], [-258, 90], [-250, 200], [-398, 210]], "density": 70 },
-        "north_wood": { "outline": [[-255, -319], [-93, -325], [-85, -205], [-243, -195]], "density": 70 },
-        "east_wood": { "outline": [[335, -259], [497, -265], [505, -125], [347, -115]], "density": 70 },
-        "south_wood": { "outline": [[75, 201], [257, 195], [265, 315], [87, 325]], "density": 70 }
+        "west_wood": { "outline": [[-398, 104], [-361, 91], [-308, 89], [-270, 100], [-256, 145], [-269, 188], [-300, 203], [-350, 209], [-384, 198], [-400, 171], [-410, 133]], "density": 70 },
+        "north_wood": { "outline": [[-242, -310], [-217, -324], [-174, -317], [-136, -319], [-111, -310], [-89, -285], [-87, -245], [-99, -215], [-124, -202], [-164, -203], [-206, -193], [-228, -208], [-248, -236], [-257, -279]], "density": 70 },
+        "east_wood": { "outline": [[357, -242], [375, -262], [416, -267], [456, -262], [487, -255], [504, -220], [502, -172], [485, -141], [467, -120], [426, -114], [385, -113], [358, -126], [338, -161], [346, -209]], "density": 70 },
+        "south_wood": { "outline": [[87, 208], [119, 197], [166, 202], [209, 201], [241, 207], [264, 234], [255, 274], [252, 308], [223, 321], [176, 318], [131, 324], [102, 313], [87, 283], [82, 243]], "density": 70 }
       },
       "plateaus": {},
       "starts": { "west_start": { "at": [-430, 10], "side": "west" }, "east_start": { "at": [480, 0], "side": "east" } }
@@ -230,6 +248,14 @@
         { "who": "reyk", "say": "@house_call.no_ambush.2", "by": "radio" }
       ]
     },
+    "left_behind": {
+      "kind": "story",
+      "lines": [
+        { "who": "hauke", "say": "@house_call.left_behind.1", "by": "radio" },
+        { "who": "hauke", "say": "@house_call.left_behind.2", "by": "radio" },
+        { "who": "brandt", "say": "@house_call.left_behind.3", "by": "near" }
+      ]
+    },
     "reyk_down": { "kind": "story", "lines": [{ "who": "lind", "say": "@house_call.reyk_down.1", "by": "radio" }] }
   },
   "own_steps": {
@@ -407,7 +433,8 @@
             ]
           },
           "then": [{ "wait": "0:20" }, { "talk": "no_ambush" }]
-        }
+        },
+        { "if": { "not": { "value": "truce" } }, "then": [{ "wait": "0:15" }, { "talk": "left_behind" }] }
       ],
       "note": "The truck never leaves without the doctor. If it doesn't get to her, \"truck_never_comes\" ends the mission"
     },

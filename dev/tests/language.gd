@@ -115,7 +115,7 @@ func test_damaged_translations() -> void:
 ## The sentences that other parts write in English have to stand in en.json letter by letter, or they stay English.
 func test_sentences_are_still_the_same() -> void:
 	var code := ""
-	for path in ["main.gd", "format/library.gd"]:
+	for path in ["main.gd", "format/library.gd", "story/engine.gd"]:
 		code += FileAccess.get_file_as_string(HOME + path)
 	for folder in ["game", "online"]:
 		for f in DirAccess.get_files_at(HOME + folder):

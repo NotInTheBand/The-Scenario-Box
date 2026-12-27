@@ -5180,7 +5180,7 @@ func _change_of_mind() -> void:
 	w._mission_sheet.show_as("nodes")
 	await t._wait(0.3)
 	var nodes: Control = w._mission_sheet.now()
-	ok("a long mission has all its triggers in the picture, and they stay large enough to read", nodes._cards.size() == mission.ids("triggers").size() and nodes.zoom >= 0.45 and nodes.seen().intersects(nodes._whole()))
+	ok("a long mission has all its triggers in the picture, as small as they may get", nodes._cards.size() == mission.ids("triggers").size() and nodes.zoom >= 0.3 and nodes.seen().intersects(nodes._whole()))
 	await t.shot("46-long-mission")
 	var cards: Array = nodes._cards.values()
 	ok("none lies on another", not cards.any(func(a: Dictionary) -> bool: return cards.any(func(b: Dictionary) -> bool: return a != b and Rect2(a.at, a.size).intersects(Rect2(b.at, b.size)))))

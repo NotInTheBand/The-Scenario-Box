@@ -2,6 +2,8 @@ extends Node
 ## Leads the music of a scenario: hears what the story asks for, lets the queue say which track comes when (music_queue.gd),
 ## and has sound.gd play it. Works by the sound's own clock, so music goes on in a pause.
 
+signal moved                         # in every frame in which something plays, and once when it is over
+
 const FADE := 2.0
 const LONGEST_FADE := 60.0
 
@@ -9,6 +11,7 @@ var queue: RefCounted
 var sound: Node
 var stream_of := Callable()          # (file) -> AudioStream or null
 
+var _let_gone := 0                   # the sound's own count
 var _past := []                      # what was asked before this player came, oldest first
 
 
@@ -49,6 +52,14 @@ func let_go() -> void:
 	queue.play("")
 
 
+## Another loudness for what plays, while the maker tries it.
+func loudness_now(loudness: Variant) -> void:
+	if not queue.now.is_empty():
+		queue.now.loudness = clampf(_number(loudness, 100.0), 1.0, 100.0)
+		if absf(sound.music_loudness_now() - queue.now.loudness) > 0.5:
+			sound.music_loudness(queue.now.loudness, 0.1)
+
+
 ## What plays, for whoever wants to show it: {} or {name, file, at, long, ...}.
 func now() -> Dictionary:
 	return queue.now
@@ -57,6 +68,10 @@ func now() -> Dictionary:
 func _process(seconds: float) -> void:
 	_catch_up()
 	if queue.now.is_empty():
+		return
+	if sound.let_gone != _let_gone and not queue.is_silent():
+		queue.play("")                       # somebody stopped all of it
+		moved.emit()
 		return
 	var changed := false
 	if queue.is_silent():
@@ -67,6 +82,7 @@ func _process(seconds: float) -> void:
 		changed = queue.pass_by(0.0)
 	if changed:
 		_bring()
+	moved.emit()
 
 
 func _ask(message: Dictionary) -> void:
@@ -99,6 +115,7 @@ func _goes_on(before: Dictionary) -> bool:
 
 
 func _bring() -> void:
+	_let_gone = sound.let_gone
 	var one: Dictionary = queue.now
 	if queue.is_silent():
 		sound.play_music(null, "", 100.0, false, queue.fade)

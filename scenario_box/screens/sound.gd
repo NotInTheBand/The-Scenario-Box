@@ -23,6 +23,7 @@ var _held := false
 var _music: AudioStreamPlayer        # the one that plays or comes
 var _file := ""
 var _under := 1.0
+var let_gone := 0                    # how often everything was stopped, so that music.gd doesn't take it for the end of a track
 var _level := 1.0                    # what the story has made of the music's loudness
 var _level_to := 1.0
 var _level_speed := 0.0              # in a second
@@ -138,6 +139,10 @@ func music_loudness(loudness: float, fade: float) -> void:
 		_fade(_music, clampf(loudness, 1.0, 100.0) / 100.0, fade, false)
 
 
+func music_loudness_now() -> float:
+	return _music.volume_linear * 100.0 if _music != null else 0.0
+
+
 ## How loud all of the scenario's music is for now, from 0 to 1. The player's own volume comes on top.
 func music_level(level: float, fade := 0.0) -> void:
 	_level_to = clampf(level, 0.0, 1.0)
@@ -210,6 +215,7 @@ func _process(seconds: float) -> void:
 
 ## Stops everything and gives the game its list of channels back as it was. Waits for no later frame.
 func let_go() -> void:
+	let_gone += 1
 	for child in get_children():
 		_remove(child)
 	_voice = null

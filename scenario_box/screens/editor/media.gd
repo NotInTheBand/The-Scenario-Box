@@ -30,7 +30,13 @@ func say(key: String, values := {}) -> String:
 	return sheet.say(key, values)
 
 
+func is_sound(file: String) -> bool:
+	return file.get_extension() == "ogg"
+
+
 func _ready() -> void:
+	music = window.late.call("screens/editor/media_music.gd").new()
+	music.media = self
 	_all = look.column(6)
 	_scroll = parts.scroll(parts.padded(_all, 26, 20, 26, 60))
 	_scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -53,7 +59,7 @@ func tools() -> Array:
 
 
 func left() -> void:
-	pass
+	music.stop()
 
 
 func hint() -> String:
@@ -79,11 +85,7 @@ func fill() -> void:
 	_all.custom_minimum_size.x = clampf(size.x - 60.0, 300.0, 900.0)
 	_all.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_all.add_child(look.heading(say("layer.music_only")))
-	var music: Array = mission.ids("music")
-	if music.is_empty():
-		_all.add_child(look.paragraph(say("music.none_yet"), 4, 15, look.SOFT))
-	for id in music.slice(0, 50):
-		_music(id)
+	music.fill(_all)
 	var used := used_files()
 	var all: Array = files.media()
 	_all.add_child(look.gap(12))
@@ -100,7 +102,7 @@ func fill() -> void:
 		var have: int = asked.filter(func(l: Dictionary) -> bool: return l.voice is String).size()
 		with_it.add_child(look.label(say("media.recorded", {"have": have, "count": asked.size()}), 14, look.GOOD if have == asked.size() else look.SOFT))
 	_all.add_child(with_it)
-	_rows(all.filter(func(f: Dictionary) -> bool: return f.kind == "ogg"), used)
+	_rows(all.filter(func(f: Dictionary) -> bool: return f.kind in ["ogg", "sound"]), used)
 	_all.add_child(look.gap(12))
 	_all.add_child(look.heading(say("media.faces")))
 	_all.add_child(look.paragraph(say("media.about_faces"), 5, 14, look.SOFT))
@@ -119,24 +121,6 @@ func _panel(on: bool) -> HBoxContainer:
 	var row: HBoxContainer = look.row(10)
 	box.add_child(row)
 	return row
-
-
-func _music(id: String) -> void:
-	var e: Dictionary = mission.entry(id)
-	var row := _panel(id in sheet.desk.chosen)
-	row.get_parent().gui_input.connect(func(event: InputEvent) -> void:
-		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-			window._let_go()
-			sheet.desk.choose.call_deferred([id]))
-	row.add_child(_play_button(e.get("file"), e.get("loudness", 100)))
-	var words: VBoxContainer = look.column(1)
-	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(words)
-	words.add_child(look.paragraph(mission.title(id), 1, 16, look.INK, 600))
-	words.add_child(look.paragraph("%s · %s" % [_called(e.get("file")), _when(id, e)], 2, 13, look.SOFT))
-	for f in window.found.filter(func(f: Dictionary) -> bool: return str(f.get("id", "")) == id).slice(0, 3):
-		words.add_child(look.paragraph(f.text, 2, 13, look.THEIRS if f.level == "error" else look.WARN))
 
 
 func _when(id: String, e: Dictionary) -> String:
@@ -164,7 +148,7 @@ func _rows(all: Array, used: Dictionary) -> void:
 		_all.add_child(look.paragraph(say("media.none"), 2, 14, look.FAINT))
 	for f in all.slice(0, 200):
 		var row := _panel(false)
-		if f.kind == "ogg":
+		if f.kind in ["ogg", "sound"]:
 			row.add_child(_play_button(f.file))
 		else:
 			row.add_child(face(f.file))
@@ -173,7 +157,7 @@ func _rows(all: Array, used: Dictionary) -> void:
 		words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(words)
 		words.add_child(look.paragraph(f.file.get_file(), 1, 15, look.INK, 560))
-		var about: String = look.clock(ceilf(f.seconds)) if f.kind == "ogg" else "%d × %d" % [f.size.x, f.size.y]
+		var about: String = look.clock(ceilf(f.seconds)) if f.kind in ["ogg", "sound"] else "%d × %d" % [f.size.x, f.size.y]
 		var by: Array = used.get(f.file, [])
 		words.add_child(look.paragraph(about + " · " + (say("value.used", {"by": ", ".join(by.slice(0, 4)) + (" …" if by.size() > 4 else "")}) if not by.is_empty() else say("value.unused")), 2, 13, look.SOFT if not by.is_empty() else look.FAINT))
 		var why: String = files.why_not_media(f.file)
@@ -206,6 +190,7 @@ func _play_button(file: Variant, loudness: Variant = 100) -> Button:
 ## Plays a file of the pack, or stops it when it is playing.
 func play(file: Variant, loudness: Variant = 100) -> void:
 	var sound: Node = window.sound
+	music.stop()
 	if sound.is_talking() and _playing == file:
 		sound.let_go()
 		return
@@ -215,6 +200,7 @@ func play(file: Variant, loudness: Variant = 100) -> void:
 		sheet.desk.tell(say("media.cant_play"))
 
 var _playing := ""
+var music: RefCounted                # the pieces of music with their tracks (media_music.gd)
 
 
 # --- Who uses which ------------------------------------------------------------------------------
@@ -335,7 +321,7 @@ func ask_for_files(done := Callable(), only := "") -> void:
 		_asked.access = FileDialog.ACCESS_FILESYSTEM
 		_asked.file_mode = FileDialog.FILE_MODE_OPEN_FILES if not done.is_valid() else FileDialog.FILE_MODE_OPEN_FILE
 		_asked.title = say("media.add")
-		var kinds: Array = {"ogg": ["ogg"], "png": ["png", "jpg", "jpeg"]}.get(only, KINDS)
+		var kinds: Array = {"ogg": ["ogg"], "sound": ["ogg"], "png": ["png", "jpg", "jpeg"]}.get(only, KINDS)
 		_asked.filters = [", ".join(kinds.map(func(k: String) -> String: return "*." + k))]
 		_asked.current_dir = _last_folder if _last_folder != "" else OS.get_system_dir(OS.SYSTEM_DIR_DOCUMENTS)
 		_asked.files_selected.connect(func(some: PackedStringArray) -> void: add_files(some, done))
@@ -440,13 +426,13 @@ func _ask_remove(file: String) -> void:
 func choose(near: Rect2, kind: String, now: Variant, done: Callable, can_go := true) -> void:
 	files.look_again()
 	var all := [["+", say("media.from_pc"), "", ""]]
-	if now is String and now != "" and kind == "ogg":
+	if now is String and now != "" and kind in ["ogg", "sound"]:
 		all.append([">", say("media.play"), "", ""])
 	if now is String and can_go:
 		all.append(["-", say("media.without"), "", ""])
 	for f in files.media():
-		if f.kind == kind:
-			all.append([f.file, look.plain(f.file.get_file(), 48), look.clock(ceilf(f.seconds)) if kind == "ogg" else "", ""])
+		if f.kind == kind or kind == "sound" and is_sound(f.file):
+			all.append([f.file, look.plain(f.file.get_file(), 48), look.clock(ceilf(f.seconds)) if kind in ["ogg", "sound"] else "", ""])
 	window.blank.choose_from(near, all, say("list.search"), func(one: String) -> void:
 		if one == "+":
 			ask_for_files.call_deferred(done, kind)

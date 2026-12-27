@@ -273,6 +273,7 @@ func _second_half() -> void:
 	await _roles()
 	await _unit_types()
 	await _sounds_and_faces()
+	await _music_queue()
 	await _posts_and_orders()
 	await _quick_ways()
 	await _ready_made()
@@ -5135,6 +5136,80 @@ func _roles() -> void:
 	ok("the group says what it waits for", t.button("Mortar") != null)
 
 
+## Music of several tracks: put together, heard as in the battle, and left without a trace.
+func _music_queue() -> void:
+	await _in_the_mission()
+	var from: String = t.box.path_join("../test_scenarios/test_range/media").simplify_path()
+	var pc: String = t.at.path_join("tunes")
+	DirAccess.make_dir_recursive_absolute(pc)
+	for n in ["drums", "brass", "low strings", "alarm"]:
+		DirAccess.copy_absolute(from.path_join("calm.ogg" if n != "alarm" else "tense.ogg"), pc.path_join(n + ".ogg"))
+	if not w.files.is_mine():
+		w.files.save(edits.scenario)
+	await layer("music")
+	await _show_tab("music")
+	var media: Control = sheet.media
+	var music: RefCounted = media.music
+	desk.choose([])
+	w.get_window().files_dropped.emit(PackedStringArray(["drums", "brass", "low strings"].map(func(n: String) -> String: return pc.path_join(n + ".ogg"))))
+	await t._wait(0.3)
+	var id: String = desk.chosen[0] if not desk.chosen.is_empty() else ""
+	ok("three files dropped onto the music make one queue", mission.entry(id) == {"files": ["media/drums.ogg", "media/brass.ogg", "media/low_strings.ogg"]} and id == "music.drums")
+	w.get_window().files_dropped.emit(PackedStringArray([pc.path_join("alarm.ogg")]))
+	await t._wait(0.3)
+	ok("one more goes to the chosen one", music.tracks(mission.entry(id)).size() == 4 and mission.ids("music").size() == 1)
+	edits.undo()
+	ok("which can be undone", music.tracks(mission.entry(id)).size() == 3)
+	await t._wait(0.2)
+	await t.push(say("yes"))
+	ok("mixed by a click", mission.entry(id).get("shuffle") == true)
+	await t.push(say("queue.over"))
+	ok("one goes over into the next", mission.entry(id).get("fade") == "0:03" and not mission.entry(id).has("pause"))
+	await t.push(say("queue.silence"))
+	ok("or there is silence between", mission.entry(id).get("pause") == "0:10" and not mission.entry(id).has("fade"))
+	await t._wait(0.5)
+	await t.shot("69-music-queue")
+	mission.change(id, {"shuffle": null, "pause": null})
+	music.move_track(id, 2, 0)
+	ok("a track goes to another place", music.tracks(mission.entry(id)) == ["media/low_strings.ogg", "media/drums.ogg", "media/brass.ogg"])
+	music.move_track(id, 0, -1)
+	music.move_track(id, 7, 0)
+	music.drop_track(id, 9)
+	ok("but never out of the list", music.tracks(mission.entry(id)).size() == 3)
+	await t._wait(0.2)
+	await t.push(say("queue.play"))
+	await t._wait(0.3)
+	ok("it can be heard", music.hears() == id and w.sound.music_now() == "media/low_strings.ogg")
+	await t.shot("69-music-queue-heard")
+	await t.push(say("queue.next"))
+	ok("and the next track", w.sound.music_now() == "media/drums.ogg")
+	mission.change(id, {"loudness": 40})
+	await t._wait(0.5)
+	ok("a new loudness is heard at once", absf(w.sound.music_loudness_now() - 40.0) < 1.0)
+	media.play("media/brass.ogg")
+	ok("another file ends it", music.hears() == "" and w.sound.is_talking() and w.sound.music_now() == "")
+	music.play(id)
+	await layer("talks")
+	ok("leaving the sheet, too", music.hears() == "" and w.sound.music_now() == "" and AudioServer.get_bus_index("ScenarioBoxMusic") < 0)
+	await layer("music")
+	await _show_tab("music")
+	desk.choose([id])
+	await t._wait(0.1)
+	music.drop_track(id, 0)
+	music.drop_track(id, 0)
+	ok("one track alone is an ordinary piece again", mission.entry(id) == {"file": "media/brass.ogg", "loudness": 40})
+	music.drop_track(id, 0)
+	ok("and the last one stays", mission.entry(id).get("file") == "media/brass.ogg")
+	edits.set_part(["music"], {"strange": {"files": [7, {}, "media/drums.ogg"], "fade": [], "pause": "x", "loudness": "loud", "for": 3}, "none_at_all": {"files": 5}, "empty": {}})
+	for one in ["music.strange", "music.none_at_all", "music.empty"]:
+		desk.choose([one])
+		await t._wait(0.1)
+		music.play(one)
+		await t._wait(0.05)
+	music.stop()
+	ok("damaged ones are shown, too", sheet.visible)
+
+
 ## Files from the maker's PC, by their names to their lines, and music with everything that can be set.
 func _sounds_and_faces() -> void:
 	await _in_the_mission()
@@ -9133,3 +9208,10 @@ func _every_thing_fits() -> void:
 	ok("the tools of every page are inside of the window: %s" % [out], out.is_empty())
 	w.look.larger = was
 	w._fit_window()
+
+
+# The sheet "Sounds and faces" has tabs.
+func _show_tab(which: String) -> void:
+	if sheet.media.has_method("show_tab"):
+		sheet.media.show_tab(which)
+	await t._wait(0.1)

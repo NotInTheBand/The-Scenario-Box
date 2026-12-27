@@ -53,6 +53,7 @@ It ends with "All tries passed." or names what failed, and the exit code says th
   - `parts_of_a_trigger` (conditions, wires and blanks)
   - `side_by_side` (the maker and an assistant at the same trigger)
   - `sounds_and_faces` (files from the maker's PC, recordings that find their lines, and music)
+  - `music_queue` (music of several tracks, put together and heard)
   - `roles`
   - `unit_types`
   - `posts_and_orders` (orders with the right mouse button)

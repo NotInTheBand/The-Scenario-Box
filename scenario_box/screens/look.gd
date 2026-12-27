@@ -144,7 +144,7 @@ func cover(pack: Variant, scenario: Variant) -> Texture2D:
 
 ## A drawn picture that stands on the lower edge of its place, as large as fits in.
 func stand(texture: Texture2D, size := Vector2.ZERO) -> Control:
-	var made := Stand.new()
+	var made := OurStand.new()
 	made.texture = texture
 	made.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	made.custom_minimum_size = size
@@ -152,7 +152,7 @@ func stand(texture: Texture2D, size := Vector2.ZERO) -> Control:
 	return made
 
 
-class Stand extends Control:
+class OurStand extends Control:
 	var texture: Texture2D
 
 	func _ready() -> void:

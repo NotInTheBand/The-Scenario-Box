@@ -17,7 +17,7 @@ The planned layout, from the bottom up:
 | `online/` | Playing together: what happens in our own lobbies, the story for everyone, comparing mods. Not tried in the game, and not for use yet | `send/` |
 | `manager/` | The line to our mod manager, which may be there or not. See [`docs/manager.md`](../docs/manager.md) | Nothing else |
 | `care/` | Notes what is going on, notices a crash or an update of the game that broke something, and makes the report that players copy ([`docs/after-an-update.md`](../docs/after-an-update.md)) | The lists in `game/` |
-| `examples/` | Scenarios that come with the mod | |
+| `examples/` | The Demo Missions: made to learn from and to show what a scenario can do | |
 | `starters/` | Half-finished missions that a maker can begin from in the editor | |
 | `makers-guide.md` | How to build a mission in the editor, for people. The editor shows it at F1 | |
 | `assistant-guide.md` | How to write a scenario, for AI assistants and people. What can be drawn on its map is in `assistant-guide-maps.md` | |

@@ -3,6 +3,6 @@
   "name": "Hold Your Fire",
   "version": "0.1.0",
   "author": "The Scenario Box",
-  "description": "A campaign for one player, for The Scenario Box: seven missions, six on each way through.",
+  "description": "A demo campaign for one player, for The Scenario Box: seven missions, six on each way through.",
   "depends": ["scenario_box"]
 }

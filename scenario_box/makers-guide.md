@@ -13,6 +13,8 @@ Scenarios in the main menu, then Build your own, then New scenario. There are th
 - **A half-finished mission.** People, goals and a surprise are there already. Choose a map, and everything finds its place on it. Then press Play it, and change what you like.
 - **An empty mission.** A list on the right says what comes next.
 
+If you'd rather see a finished one first, play a Demo Mission on the Scenarios page, then press Open a copy in the editor beside it.
+
 If you don't know which one to take, do the first one once and use half-finished missions from then on. Changing something that works is quicker than starting from nothing, also for people who have built many.
 
 Ctrl+K opens one list with everything: tools, new things, pages and whatever is in your scenario. Type a few letters of what you want and press Enter. If you type what should happen in the mission, such as "explosion", it asks when. The first page, questions and this guide work without a mouse, too: Tab and the arrows lead on, Enter presses, Esc goes back. So does the flat map: take a tool with 1 to 9 or from Ctrl+K, move the cross with the arrows (Shift goes further), and Enter puts the thing down. A line gets a point with each Enter, and twice in one place ends it.
@@ -425,4 +427,4 @@ Beside each of your own scenarios are two small buttons. One makes a copy, to tr
 
 Above the missions of a campaign stands Copy all. It copies the whole campaign, with every mission, the ways between them, the people, the sounds and the dry runs. The copy lies under Yours at once, with a name of its own, and what you change there leaves the first one as it was. The button beside a single mission copies only that one, and it belongs to no campaign then.
 
-The examples on the first page of the editor are finished missions. Open a copy, press Mission, and take it apart.
+The Demo Missions are there to learn from. On the Scenarios page, choose one and press Open a copy in the editor. They also stand on the editor's first page. Your copy opens at its mission: click a group or a trigger to see how it's done, change something, and press Play it. The demo itself stays as it is. For a first look take The Quiet Road, which is the smallest.

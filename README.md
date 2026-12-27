@@ -2,7 +2,7 @@
 
 A planned mod for [Defilade](https://store.steampowered.com/app/5246700/) for building and playing your own scenarios and campaigns. It is an unofficial community project.
 
-**Status: just starting. There is nothing to download or install yet.** The first goal is one finished mission of about 15 minutes. The editor comes after that. Nothing here has been tried in the game, so everything below is a goal, not a promise. Parts may change or turn out not to be possible.
+**Status: being tested. There is nothing to download or install yet.** In December 2026 missions have started, run and ended in the real game on one PC, and the editor has opened there. Much of the rest was only tried outside the game, and playing together has never been tried with a second person. So what stands below is a goal, not a promise. Parts may change or turn out not to be possible.
 
 ## The idea
 
@@ -10,7 +10,7 @@ Defilade gives you battles. The Scenario Box should let you tell a story with th
 
 ### For players
 
-- A **Scenarios** button in the main menu, with scenarios and campaigns to choose from.
+- A **Scenarios** button in the main menu, with scenarios and campaigns to choose from. They are meant to come from players: what comes with the mod are **Demo Missions**, made to learn from and to show what is possible.
 - Missions with goals, briefings, people who talk to each other, text on the screen and surprises.
 - Campaigns that remember what you did in earlier missions.
 - Add a scenario by dropping its .zip onto the game's window. Update it, go back to the version before, or remove it on the same page. Built, but tried outside the game only.
@@ -62,7 +62,7 @@ godot --headless --no-header --path . --script scenario_box/box.gd -- dry dev/te
 
 "0 errors" means that the files fit together. It doesn't mean that a scenario is fun, can be won, or works in the game.
 
-The first missions written in it are in [`scenario_box/examples/`](scenario_box/examples/README.md). They can't be played yet. Six of them are for several players, with roles to pick: three together, three against each other. How building in the editor works is in the [maker's guide](scenario_box/makers-guide.md). For AI assistants there is a [guide](scenario_box/assistant-guide.md) to writing a scenario.
+The Demo Missions are in [`scenario_box/examples/`](scenario_box/examples/README.md). In the game, each has a button that opens a copy in the editor, to take apart and change. Six of them are for several players, with roles to pick: three together, three against each other. How building in the editor works is in the [maker's guide](scenario_box/makers-guide.md). For AI assistants there is a [guide](scenario_box/assistant-guide.md) to writing a scenario.
 
 ## Ideas and questions
 

@@ -1,0 +1,8 @@
+{
+  "scenario": "on_three",
+  "seed": 1,
+  "minutes": 25,
+  "note": "The officer is stopped, and the barracks stays locked for a while after the bell",
+  "then": [{ "at": "4:30", "kill": "officer" }, { "at": "5:00", "notice": "west_patrol", "what": "wren_team" }],
+  "expect": { "ran": ["the_officer", "officer_is_out", "the_alarm"] }
+}

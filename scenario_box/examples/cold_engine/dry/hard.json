@@ -1,0 +1,22 @@
+{
+  "scenario": "cold_engine",
+  "seed": 1,
+  "minutes": 16,
+  "travel": "1:00",
+  "note": "On hard the patrol is on its way from the start",
+  "chosen": { "difficulty": "hard" },
+  "answers": { "found": 1 },
+  "then": [
+    { "at": "1:30", "kill": "post" },
+    { "at": "2:30", "put": "carrier", "place": "wreck" },
+    { "at": "2:30", "put": "squad", "place": "wreck" },
+    { "at": "5:00", "kill": "patrol" },
+    { "at": "6:00", "put": "carrier", "place": "home" },
+    { "at": "6:00", "put": "squad", "place": "home" },
+    { "at": "6:00", "put": "stranded", "place": "home" }
+  ],
+  "expect": {
+    "ending": "full_load",
+    "ran": ["patrol_comes"]
+  }
+}

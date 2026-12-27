@@ -90,13 +90,18 @@ func _wrong() -> Array:
 ## Whether the list says it already. A mission that has just been begun isn't wrong because it has no goal yet.
 func covers(f: Dictionary) -> bool:
 	var said: Array = window.advice.on(str(f.get("raw", "")))
-	var step: String = {"no_end": "goal", "no_group": "ours"}.get(said[0] if not said.is_empty() else "", "")
+	var step: String = {"no_map": "map", "no_end": "goal", "no_group": "ours"}.get(said[0] if not said.is_empty() else "", "")
 	return step != "" and is_beginning() and not is_done(step)
 
 
 ## How many steps are missing before it can be played.
 func left() -> int:
 	return NEEDED.filter(func(step: String) -> bool: return not is_done(step)).size()
+
+
+## What is left before it can be played, in the words of the list.
+func missing() -> Array:
+	return NEEDED.filter(func(step: String) -> bool: return not is_done(step)).map(func(step: String) -> String: return window._say("next." + step))
 
 
 ## The check has found something, or nothing any more: the list says so at once.

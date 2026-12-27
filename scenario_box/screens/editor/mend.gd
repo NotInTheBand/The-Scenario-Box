@@ -58,6 +58,7 @@ const FOR := {
 	"No event ever finishes or fails this goal.": "_goal_done",
 	"No event ever fails this goal, so everybody reaches it.": "_goal_fails",
 	"No way to win was found.": "_no_end",
+	"This side has no goal that counts": "_goal_for_side",
 	"count down, so it never runs out.": "_counts_down",
 	"isn't in any group here, so this never becomes true.": "_into_group",
 	"is in no group, so nothing comes of this.": "_into_group",
@@ -78,6 +79,7 @@ const FOR := {
 ## What the editor finds by itself (`_mission_found` in `window.gd`): nobody is left at a goal.
 const THEY_LEAVE := "The defenders of this place go for the enemy."
 const DEAD_END := "Nothing happens when the group of this goal is lost."
+const NO_WORDS := "Text is missing here."          # the checker's own words
 const LATER := "1:00"
 const SOON := "0:05"
 const RAMP := 14.0
@@ -316,6 +318,11 @@ func _unknown_field(f: Dictionary, name: String) -> Array:
 
 func _no_end(_f: Dictionary, _name: String) -> Array:
 	return [[say("add_goal"), func() -> void: window.quick.ask_goal()]]
+
+
+func _goal_for_side(f: Dictionary, _name: String) -> Array:
+	var side: String = mission.name_of(str(f.get("where", "")))
+	return [[say("goal_for_side", {"side": mission.title("sides." + side)}), func() -> void: window.quick.ask_goal(window.quick._middle(), "", "", side)]] if side in mission.led_by_players() else []
 
 
 func _first_line(f: Dictionary, _name: String) -> Array:

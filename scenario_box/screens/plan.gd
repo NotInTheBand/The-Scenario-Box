@@ -22,6 +22,7 @@ void fragment() {
 }"
 const WATER := Color(0.13, 0.27, 0.4)
 const MOST_SIGNS := 3                        # for the groups at one place. More are counted
+const CLOSE := 46.0                         # pixels: closer groups share a row of signs, or they would hide what is there
 const CLOSEST := 1.4                       # pixels for a metre of land. Closer, there would be nothing but grass
 
 var look: RefCounted
@@ -129,8 +130,16 @@ func _draw_places() -> void:
 		for p in line if line.size() else [spots[name].at]:
 			var around := Rect2(p, Vector2.ZERO).grow(spots[name].wide)
 			bounds = around if bounds == Rect2() else bounds.merge(around)
-	_unknown.visible = spots.is_empty() and not _has_land()
-	if spots.is_empty():
+	# Somebody who builds a scenario puts groups down anywhere, not only at places.
+	var standing := {}
+	for name in groups:
+		var at: Variant = _table(groups[name]).get("at")
+		if standing.size() < 60 and _is_ours(_table(groups[name])) and _is_point(at):
+			standing[name] = Vector2(at[0], at[1])
+			var around := Rect2(standing[name], Vector2.ZERO).grow(20.0)
+			bounds = around if bounds == Rect2() else bounds.merge(around)
+	_unknown.visible = spots.is_empty() and standing.is_empty() and not _has_land()
+	if spots.is_empty() and standing.is_empty():
 		if _has_land():
 			_land.show_at(Vector2.ZERO, minf(size.x, size.y) / _land.wide())
 		return
@@ -164,28 +173,33 @@ func _draw_places() -> void:
 		var tone: Color = look.GOLD if name in goals else look.SOFT
 		draw_circle(at, wide, Color(tone, 0.1), true, -1, true)
 		_dashes(at, wide, Color(tone, 0.85 if name in goals else 0.4))
-	var here := {}
+	var here := []                   # {at, own, count}: who starts side by side is one row of signs
 	for name in groups if size.y > 110.0 else {}:          # in a flat picture they would cover everything
 		var group := _table(groups[name])
 		var place = group.get("at")
-		if str(group.get("side")) == str(content.get("side")) and not group.get("waits", false) and place is String and spots.has(place):
+		if _is_ours(group) and (standing.has(name) or place is String and spots.has(place)):
 			# Whoever leads them is a sign that is filled, friends are only an outline.
 			# What the story leads belongs to nobody.
 			var own := not group.has("owner") and str(group.get("seat", "")) == str(content.get("seat", group.get("seat", "")))
-			var key := [place, own]
-			here[key] = here.get(key, 0) + 1
-	var signs: Array = here.keys().map(func(key: Array) -> Rect2:
-		var wide: float = 42.0 * here[key] if here[key] <= MOST_SIGNS else 74.0
-		return Rect2(put.call(spots[key[0]].at) - Vector2(wide, 28) * 0.5, Vector2(wide, 28)))
+			var at: Vector2 = put.call(standing[name] if standing.has(name) else spots[place].at)
+			var near := here.filter(func(h: Dictionary) -> bool: return h.own == own and h.at.distance_to(at) < CLOSE)
+			if near.is_empty():
+				here.append({at = at, own = own, count = 1})
+			else:
+				near[0].at += (at - near[0].at) / (near[0].count + 1.0)
+				near[0].count += 1
+	var signs: Array = here.map(func(h: Dictionary) -> Rect2:
+		var wide: float = 42.0 * h.count if h.count <= MOST_SIGNS else 74.0
+		return Rect2(h.at - Vector2(wide, 28) * 0.5, Vector2(wide, 28)))
 	var numbers := _list(content.get("spots")).filter(func(name: Variant) -> bool: return spots.has(name))
 	for name in numbers:
 		signs.append(Rect2(put.call(spots[name].at) - Vector2(13, clampf(spots[name].wide * scale_by, 14.0, 400.0) + 29.0), Vector2(26, 26)))
 	signs = _apart(signs)
 	for n in here.size():
-		var count: int = here[here.keys()[n]]
+		var count: int = here[n].count
 		var left: Vector2 = signs[n].position + Vector2(21, 14)
 		for i in count if count <= MOST_SIGNS else 1:
-			_group(left + Vector2(i * 42.0, 0), here.keys()[n][1])
+			_group(left + Vector2(i * 42.0, 0), here[n].own)
 		if count > MOST_SIGNS:
 			draw_string_outline(look.font(700), left + Vector2(22, 6), "×%d" % count, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 8, PAPER)
 			draw_string(look.font(700), left + Vector2(22, 6), "×%d" % count, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, look.OURS)
@@ -198,8 +212,13 @@ func _draw_places() -> void:
 		draw_string(look.font(700), at + Vector2(-12, 5), str(i + 1), HORIZONTAL_ALIGNMENT_CENTER, 24, 14, look.GOLD)
 	_names(names, spots, put, scale_by, signs)
 	if not here.is_empty():
-		_legend(here.keys().any(func(key: Array) -> bool: return key[1]), here.keys().any(func(key: Array) -> bool: return not key[1]),
+		_legend(here.any(func(h: Dictionary) -> bool: return h.own), here.any(func(h: Dictionary) -> bool: return not h.own),
 			spots.keys().any(func(name: Variant) -> bool: return name in goals and spots[name].wide > 0.0))
+
+
+# Whoever is there from the start on the player's side.
+func _is_ours(group: Dictionary) -> bool:
+	return str(group.get("side")) == str(content.get("side")) and not group.get("waits", false)
 
 
 # What stands at the places, as on the map in battle. A name without room stays away.

@@ -152,6 +152,15 @@ func _menu_and_page() -> void:
 	_button("level.easy").grab_focus()
 	await _key(KEY_ENTER)
 	_check("and the keys make it easy", screens.settings.value("difficulty") == "easy" and _shows(words["level.easy_help"]) and screens.page_is_open())
+	screens.choose("crossing", "crossing")
+	await _wait(0.1)
+	_check("a level without a sentence of its own has ours", _shows(words["level.easy_help"]))
+	await _press("level.hard")
+	_check("and one with a sentence says what is different there", _shows(screens._page.entries[0].levels_say.hard) and not _shows(words["level.hard_help"]))
+	await _shot("4d-page-level")
+	await _press("level.easy")
+	screens.choose("box_examples", "stand")
+	await _wait(0.1)
 	said.clear()
 	await _press("page.play")
 	_check("trying again", said == [{m = "start", pack = "box_examples", scenario = "stand"}] and not screens._entries[2].has("stopped"))
@@ -185,9 +194,9 @@ func _menu_and_page() -> void:
 	_check("a scenario that turns up takes its place", screens._page._chosen >= 0 and not screens._page._nothing.visible and screens._page._rows[screens._page._at].has_focus())
 	screens.show_page([], "Defilade has changed.")
 	_check("why nothing can start is said on an empty page, too", _shows("Defilade has changed."))
-	screens.show_page(_entries(), "Defilade has changed, and The Scenario Box needs an update before it can start battles again.")
+	screens.show_page(_entries(), "Defilade has changed, and The Scenario Box needs an update before it can start battles again. Look for a newer version where you got this one.")
 	await _shot("5e-page-blocked")
-	_check("and above the list, with Play off", _shows("Defilade has changed, and The Scenario Box needs an update before it can start battles again.") and _button("page.play").disabled)
+	_check("and above the list, with Play off", _shows("Defilade has changed, and The Scenario Box needs an update before it can start battles again. Look for a newer version where you got this one.") and _button("page.play").disabled)
 	screens.show_page(_entries())
 	_check("once it can, that is gone", not screens._page._blocked.visible and not _button("page.play").disabled)
 	screens.close_page()
@@ -437,10 +446,10 @@ func _battle() -> void:
 		words = func(text: String) -> String: return text,
 	})
 	for part in ["players", "works", "placing", "host"]:
-		screens.show({m = "loading", part = part, share = 0.5})
+		screens.show({m = "loading", part = part, share = 0.5, title = "The Crossing", pack = "crossing", scenario = "crossing"})
 		_check("a word while waiting: " + part, _waits() == words["wait." + part])
-		if part == "players":
-			await _shot("5d-waiting")
+		if part in ["players", "works"]:
+			await _shot("5d-waiting" if part == "players" else "5d-curtain")
 	screens.show({m = "loading", part = "map", share = 0.1})
 	_check("the game has a picture of its own while a map loads", _waits() == "")
 	screens.show({m = "loading", part = "host"})
@@ -947,6 +956,8 @@ func _tried_from_the_editor(data: Dictionary) -> void:
 
 
 func _waits() -> String:
+	if screens._curtain != null:
+		return screens._curtain.get_meta("words").text
 	return screens._wait.find_children("*", "Label", true, false)[0].text if screens._wait != null else ""
 
 
@@ -1392,7 +1403,7 @@ func _hostile() -> void:
 func _entries() -> Array:
 	var bridge := {road = {path = [[-420, 190], [-250, 150], [-120, 40], [40, -20], [210, -40], [430, -170]]}, bridge = {at = [40, -20], radius = 45}, ridge = {at = [250, -210], radius = 70}, farm = {at = [-260, 110], radius = 38}}
 	return [
-		{pack = "crossing", scenario = "crossing", group = "The Scenario Box", title = "The Crossing", levels = ["easy", "normal", "hard"], minutes = 15, players = [1, 2],
+		{pack = "crossing", scenario = "crossing", group = "The Scenario Box", title = "The Crossing", levels = ["easy", "normal", "hard"], levels_say = {hard = "A second bridge is down, and all the trucks have to go round by the old mill behind Harlan"}, minutes = 15, players = [1, 2],
 			about = "One platoon, one bridge, one night. A convoy with wounded men has to be across before it gets light, and the other side knows it too.",
 			plan = {id = "crossing", side = "west", places = bridge, goals = ["bridge"], groups = {a = {side = "west", at = "farm"}, b = {side = "west", at = "farm"}, c = {side = "west", at = "farm"}, d = {side = "east", at = "bridge"}}}},
 		{pack = "box_examples", scenario = "ambush", group = "Examples", title = "Ambush", levels = ["easy", "normal", "hard"], minutes = 5, players = [1], about = "Let the first truck pass. Then don't let anything else through.",

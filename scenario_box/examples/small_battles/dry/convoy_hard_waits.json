@@ -1,0 +1,13 @@
+{
+  "scenario": "convoy",
+  "seed": 1,
+  "minutes": 20,
+  "travel": "0:40",
+  "note": "Nobody clears the road, and nobody calls the trucks",
+  "chosen": { "difficulty": "hard" },
+  "then": [{ "at": "2:00", "kill": "village_guard" }, { "at": "9:00", "kill": "raiders" }],
+  "expect": {
+    "ending": "every_loaf",
+    "ran": ["no_patience"]
+  }
+}

@@ -33,7 +33,15 @@ func _ready() -> void:
 
 
 func tools() -> Array:
-	return []
+	# With only one, "Play it" at the top does the same.
+	if sheet.id == "" or mission.ids("seats").size() < 2:
+		return []
+	return [parts.button(say("seat.play"), play_as.bind(sheet.id), "play", say("seat.play_tip"))]
+
+
+## A battle in this role. The others count as not taken, so what their "If nobody takes it" says happens, too.
+func play_as(id: String) -> void:
+	sheet.window.play_it("normal", {}, mission.name_of(id))
 
 
 func left() -> void:
@@ -70,10 +78,12 @@ func show_problems() -> void:
 	if not is_instance_valid(_wrong):
 		return
 	parts.clear(_wrong)
-	for f in sheet.window.found.filter(func(f: Dictionary) -> bool: return str(f.get("id", "")) == sheet.id).slice(0, 6):
+	# That it leads nobody stands beside its groups already.
+	for f in sheet.window.found.filter(func(f: Dictionary) -> bool: return str(f.get("id", "")) == sheet.id and f.get("raw") != LEADS_NOBODY).slice(0, 6):
 		_wrong.add_child(look.paragraph(f.text, 3, 13, look.THEIRS if f.level == "error" else look.WARN))
 
 var _wrong: VBoxContainer
+const LEADS_NOBODY := "This seat has no group, so its player has nobody to lead."          # the checker's own words
 
 
 # --- All of them ---------------------------------------------------------------------------------
@@ -137,6 +147,9 @@ func _role(id: String, e: Dictionary) -> void:
 	_wrong = look.column(3)
 	_all.add_child(_wrong)
 	show_problems()
+	# First what a role can't do without. The texts may wait.
+	_leads(id, e)
+	_all.add_child(look.gap(8))
 	_all.add_child(look.heading(say("seat.reads")))
 	_all.add_child(look.paragraph(say("seat.reads_about"), 3, 13, look.FAINT))
 	var limits: Dictionary = mission.words.get("limits", {})
@@ -156,8 +169,6 @@ func _role(id: String, e: Dictionary) -> void:
 		_text(key, mission.read(e[key]) if e.get(key) is String else "", int(limits.get("role_letters", 300)), 2, func(text: String) -> void:
 			mission.change(id, {key: text.replace("\n", " ") if text != "" else null}), two)
 	_all.add_child(two)
-	_all.add_child(look.gap(8))
-	_leads(id, e)
 	_all.add_child(look.gap(8))
 	_choices(id)
 

@@ -5,6 +5,8 @@ extends Control
 signal ask(message: Dictionary)
 signal taken(code: String, survey: Dictionary)
 signal closed
+## A map is there, and this button takes it.
+signal ready_to_take(button: Button)
 
 const FEW := 7               # choices that stand side by side
 const MOST_SEEN := 24
@@ -269,6 +271,7 @@ func show_one(i: int) -> void:
 	_use.disabled = false
 	_changed_rows = []
 	_follow_light()
+	ready_to_take.emit(_use)
 	_fill_good()
 	_fill_strip()
 

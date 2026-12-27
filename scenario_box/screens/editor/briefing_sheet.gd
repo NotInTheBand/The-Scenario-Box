@@ -5,6 +5,7 @@ extends Control
 const DRAWINGS := ["arrow", "circle", "cross"]
 const INKS := {"blue": Color("2f5da8"), "red": Color("b03a2e"), "black": Color("2a2622")}
 const MAP_HIGH := 240.0
+const LEAST := 350.0                       # metres from top to bottom, about as much as players see at least
 
 var sheet: Control
 var mission: RefCounted:
@@ -34,7 +35,9 @@ func _ready() -> void:
 
 
 func tools() -> Array:
-	return []
+	var see: Button = parts.button(say("briefing.see"), Callable(), "eye", say("briefing.see_tip"))
+	see.pressed.connect(func() -> void: sheet.window.seen_by_players.open(see.get_global_rect()))
+	return [see]
 
 
 func left() -> void:
@@ -116,7 +119,9 @@ func _line(all: Array, i: int, e: Dictionary, number: int) -> void:
 	who.custom_minimum_size.x = 150
 	who.fit_to_longest_item = false        # the room belongs to what they say
 	row.add_child(who)
-	var text: TextEdit = parts.speech(mission.read(e.get("say", "")), func(now: String) -> void: _change(i, "say", now), _new_line.bind(i + 1), say("talk.says"), 600)
+	var text: TextEdit = parts.speech(mission.read(e.get("say", "")), func(now: String) -> void: _change(i, "say", now), _new_line.bind(i + 1), say("talk.says"), 600, func() -> void:
+		if not e.has("voice"):
+			_put_at(i, null))
 	row.add_child(text)
 	row.add_child(place_chip(sheet, e.get("look"), say("briefing.look"), func(now: Variant) -> void: _change(i, "look", now)))
 	row.add_child(sheet.media.voice_button(e.get("voice"), func(now: Variant) -> void: _change(i, "voice", now)))
@@ -267,7 +272,8 @@ func _plan(all: Array) -> void:
 	plan.size = Vector2(_all.custom_minimum_size.x, MAP_HIGH)
 	plan.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_all.add_child(plan)
-	plan.fit(area, 24.0)
+	# Closer, there would be two houses and no road to know the place by.
+	plan.fit(area.grow(maxf(0.0, (LEAST - area.size.y) * 0.5)), 24.0)
 
 
 func _middle(place: Variant) -> Variant:

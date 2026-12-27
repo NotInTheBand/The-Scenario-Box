@@ -281,7 +281,7 @@ func to_start() -> void:
 ## everything else. What the maker let happen before stays.
 func play_through() -> void:
 	play(false)
-	var script: GDScript = window.scripts["story/play_through.gd"]
+	var script: GDScript = window.late.call("story/play_through.gd")
 	script.answer_all({"talks": mission.all_of("talks")}, plan)
 	_left_open = {}
 	_begin(0.0)
@@ -305,7 +305,7 @@ func _tell_outcome() -> void:
 	var fight := _fight()
 	if fight != "":
 		_shows.append({"text": fight, "colour": look.SOFT})
-	var review: GDScript = window.scripts["story/review.gd"]
+	var review: GDScript = window.late.call("story/review.gd")
 	for one in review.passed_nobody(run.s, report, _tracks):
 		_shows.append({"text": _say("passed_nobody", {"who": mission.shown("who", one.group), "far": "%d m" % (roundi(one.far / 10.0) * 10)}), "colour": look.WARN, "id": "groups." + one.group})
 	for q in review.silences(run.seen, plan, run.t):
@@ -362,7 +362,7 @@ func _go_on_idle(until: int) -> void:
 		if Time.get_ticks_msec() >= until:
 			return
 		_idle.step()
-	var result: String = window.scripts["story/review.gd"].idle_result(_idle.s, _idle.engine.report(), _idle.seen)
+	var result: String = window.late.call("story/review.gd").idle_result(_idle.s, _idle.engine.report(), _idle.seen)
 	_shows.insert(1, {"text": _say("idle_" + result, {"time": look.clock(_idle.t)}), "colour": look.WARN if result == "won" else look.SOFT})
 	_idle.finish()
 	_idle = null

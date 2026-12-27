@@ -13,8 +13,15 @@ var parts: RefCounted:
 var desk: RefCounted:
 	get: return window.desk
 ## edit/fit.gd
-var fit: RefCounted
-
+var fit: RefCounted:
+	get:
+		if fit == null:
+			fit = window.late.call("edit/fit.gd").new()
+			fit.map_data = desk.map_data
+			fit.lands = _lands
+		return fit
+var _lands := []
+var _home := ""
 var _chosen := ""
 var _suggested := ""            # the name that we put there. What the maker typed is never replaced.
 
@@ -27,11 +34,8 @@ func say(key: String, values := {}) -> String:
 func setup(home: String) -> void:
 	var file := home.path_join(LANDS)
 	var lands: Variant = JSON.parse_string(FileAccess.get_file_as_string(file)) if FileAccess.file_exists(file) else null
-	fit.map_data = desk.map_data
-	fit.lands = lands.get("lands", []) if lands is Dictionary else []
+	_lands = lands.get("lands", []) if lands is Dictionary else []
 	_home = home
-
-var _home := ""
 
 
 ## What can be begun with: [[name, title, about], ...]. "" is the empty mission, "guided" the one with a guide.

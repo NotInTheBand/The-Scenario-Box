@@ -1,0 +1,13 @@
+{
+  "scenario": "cold_engine",
+  "seed": 1,
+  "minutes": 16,
+  "travel": "1:00",
+  "note": "The patrol was there first",
+  "chosen": { "difficulty": "hard" },
+  "then": [{ "at": "1:30", "kill": "post" }, { "at": "4:10", "kill": "stranded" }],
+  "expect": {
+    "ending": "lost",
+    "ran": ["patrol_close"]
+  }
+}

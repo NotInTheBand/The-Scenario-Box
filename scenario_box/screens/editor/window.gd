@@ -52,11 +52,17 @@ func _in_our_words(text: String, names := false) -> String:
 	if not better.is_empty():
 		var values: Dictionary = better[1]
 		for key in values:
+			# Here "a" is a plain word such as "talk", also where a blank has the same name.
+			if key == "a" and better[0] in ["gone", "nothing_chosen"]:
+				continue
 			# Several names, as in "place" or "along".
 			var pieces: PackedStringArray = values[key].split("\"")
 			for i in range(1, pieces.size(), 2):
 				pieces[i] = _as_shown(pieces[i])
 			values[key] = "".join(pieces) if pieces.size() > 1 else _as_shown(values[key])
+		# What is gone has no name any more, only the one in the file.
+		if better[0] == "gone":
+			values.b = str(values.b).replace("_", " ")
 		return _say("problem." + better[0], values)
 	# Every second piece stands between quotes, so it is a name.
 	var pieces: PackedStringArray = text.split("\"")
@@ -115,6 +121,7 @@ var desk: RefCounted
 var hand: RefCounted
 var files: RefCounted
 var first_steps: RefCounted
+var by_keys: RefCounted            # what lies over the editor, without a mouse
 var quick: RefCounted
 var ready_made: RefCounted
 var same_for: RefCounted
@@ -864,6 +871,7 @@ func _make_right() -> Control:
 	_details.window = self
 	_details.mission_details = scripts.mission_details.new()
 	_details.mission_details.window = self
+	by_keys = scripts.by_keys.new()
 	first_steps = scripts.first_steps.new()
 	first_steps.window = self
 	first_steps.setup()
@@ -1029,6 +1037,8 @@ func _sides_in_order() -> Array:
 
 
 func open_file(folder: String, name: String, copy := false) -> void:
+	if desk.edits != null and _unkept and is_saved():
+		keep()           # everything was taken back since the last safety copy, which would be offered as newer work later
 	if not copy:
 		var file: String = files.kept_file(folder, name)
 		if file == _dropping:
@@ -1058,7 +1068,7 @@ func open_other(scenario: String, then := Callable()) -> void:
 		go.call()
 		return
 	ask_people(_say("campaign.save_first", {"what": files.words(desk.edits.scenario.get("title", ""))}), _say("campaign.save_first_text"), [
-		[_say("campaign.save_and_open"), save.bind(go)], [_say("close"), Callable()]])
+		[_say("campaign.save_and_open"), save.bind(go)], [_say("pick.cancel"), Callable()]])
 
 
 ## Calls this as soon as the land of the open scenario is there.
@@ -1082,9 +1092,19 @@ func _open_now(folder: String, name: String, copy: bool, kept := {}) -> bool:
 		set_work("mission")
 		if copy:
 			desk.take_layer("groups")
+	_fit_opened()
 	if not kept.is_empty():
 		_take_scripts(files.kept_file())
 	return true
+
+
+# The tools above the map can take one more row than before. So all of it is shown once they have their place.
+func _fit_opened() -> void:
+	var was := _ground()
+	for i in 2:
+		await get_tree().process_frame
+	if mode == "map" and not is_in_3d() and not _is_pressing() and view.half > 0.0 and _ground().is_equal_approx(was):
+		view.fit(view.whole(), 24.0)
 
 
 # What the maker had begun to write as a script, and their dry runs, from a safety copy.
@@ -1187,6 +1207,9 @@ func _process(seconds: float) -> void:
 		_toast.modulate.a = clampf(_toast_left * 3.0, 0.0, 1.0)
 		if _toast_left <= 0.0:
 			_put_toast_away()
+		elif not _toast_is_long and _toast.get_parent() == _hint.get_parent() and _toast_text.get_line_count() > 2:
+			_toast_is_long = true           # it wraps worse than thought, or the window has become smaller
+			_map_foot.visible = false
 	if _helper_late and not _is_pressing():
 		_helper_late = false
 		_helper_panel.fill()
@@ -1433,7 +1456,7 @@ func save(then := Callable()) -> void:
 		ask_people(_say("outside.title"), _say("outside.text_save"), [
 			[_say("outside.take"), _read_outside.bind(true)],
 			[_say("outside.over"), _save_now.bind(then)],
-			[_say("close"), Callable()]])
+			[_say("pick.cancel"), Callable()]])
 		return
 	_save_now(then)
 
@@ -1595,6 +1618,7 @@ func _fill_mission() -> void:
 	_right.visible = _left.visible
 	_find.placeholder_text = _say("list.find" if desk.work == "map" else "list.find_all")
 	if on:
+		_where.visible = false           # it tells where the pointer is on the map
 		_mission_sheet.fill()
 
 
@@ -1719,6 +1743,12 @@ func _fill_top() -> void:
 	_fill.visible = _is_narrow
 	_walk.disabled = not open or mode in ["loading", "dry"]
 	_play.disabled = not open or mode == "loading"
+	if (mode == "dry") != _play.has_meta("quiet"):          # the dry run has a main button of its own
+		parts.stand_out(_play, mode != "dry")
+		if mode == "dry":
+			_play.set_meta("quiet", true)
+		else:
+			_play.remove_meta("quiet")
 	_dry_button.disabled = not open or mode == "loading"
 	_dry_button.set_pressed_no_signal(mode == "dry")
 
@@ -1782,7 +1812,7 @@ func _layer_row(which: String) -> Control:
 	row.add_child(inside)
 	var count: int = mission.briefing().size() if which == "briefing" else missions.missions().size() if which == "campaign" else (0 if which in mission.ALONE else desk.ids(which).size())
 	if which == "people":        # those whom the pack shares stand in the list as well
-		count += mission.shared.keys().filter(func(p: Variant) -> bool: return not mission.all_of("people").has(p)).size()
+		count += _others_known().size()
 	# What a mission can't do without and what has something in it stands out. The rest waits quietly.
 	var matters: bool = on or count > 0 or which in BASICS
 	var name: Label = look.label(_say("layer." + which), 14, look.FAINT if hidden else (look.INK if matters else look.SOFT), 560 if on else 480)
@@ -1912,7 +1942,12 @@ func _tile(which: String, kind: String, text: String) -> Button:
 		made.add_child(keyed)
 	if _tight:
 		return made              # its name is in the tip, and in the line below once it is taken
-	var label: Label = look.label(text, 12, look.INK if on else look.SOFT, 500)
+	# In some languages one word is wider than the tile. Smaller letters are easier to read than half a word.
+	var size := 12
+	for word in text.split(" "):
+		while size > 9 and look.font(500).get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > made.custom_minimum_size.x - 2.0:
+			size -= 1
+	var label: Label = look.label(text, size, look.INK if on else look.SOFT, 500)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -2253,11 +2288,14 @@ func _fill_rows() -> void:
 		_list.add_child(parts.padded(look.label(_say("list.more", {"count": all.size() - MOST_ROWS}), 13, look.FAINT), 8, 6))
 
 
+# Those whom the pack brings along and this mission hasn't changed.
+func _others_known() -> Array:
+	return mission.shared.keys().filter(func(p: Variant) -> bool: return not mission.all_of("people").has(p))
+
+
 ## People whom all missions of the campaign know. A click brings one in here to be changed, and that then counts everywhere.
 func _fill_shared() -> void:
-	for p in mission.shared:
-		if mission.all_of("people").has(p):
-			continue
+	for p in _others_known():
 		var row: Button = parts.button(mission.title("people." + str(p)), func() -> void:
 			if mission.own_person(str(p)):
 				desk.choose(["people." + str(p)]), "", _say("campaign.person_tip") if missions.is_there() else "")
@@ -2783,7 +2821,7 @@ func remove_chosen() -> void:
 		if not users.is_empty():
 			var text := _say("used.remove_text", {"by": _some_names(users.keys())})
 			var plan: Dictionary = scripts.with_it.new().plan(desk.edits.scenario, gone, desk.edits.mentions, desk.map_data)
-			var answers := [[_say("used.remove_only"), desk.remove], [_say("close"), Callable()]]
+			var answers := [[_say("used.remove_only"), desk.remove], [_say("pick.cancel"), Callable()]]
 			if plan.steps > 0 or not plan.gone.is_empty():
 				var goes := []
 				if plan.steps > 0:
@@ -2931,11 +2969,11 @@ func _fill_problems() -> void:
 		var own: bool = str(f.get("id", "")) in desk.chosen and whole == 0
 		whole += 1 if own else 0
 		_problems.add_child(_problem_row(f, brief and not own))
+	if some.is_empty():
+		_problems.add_child(parts.padded(look.paragraph(_say("problems.good" if desk.work == "map" else ("problems.good_mission" if found.is_empty() else "problems.good_so_far")), 3, 13, look.FAINT), 8, 2))
 	var waits := _left_in_mission()
 	if desk.work == "map" and waits > 0:
 		_problems.add_child(parts.button(_say("problems.to_mission", {"count": waits}), set_work.bind("mission"), "", "Ctrl+2"))
-	if some.is_empty():
-		_problems.add_child(parts.padded(look.paragraph(_say("problems.good" if desk.work == "map" else ("problems.good_mission" if found.is_empty() else "problems.good_so_far")), 3, 13, look.FAINT), 8, 2))
 
 
 # What a mission still needs, seen from the side of the map: the steps of the list while there is one, or else its mistakes.
@@ -3119,6 +3157,7 @@ func _chosen_changed() -> void:
 		if row.has_meta("id"):
 			var on: bool = row.get_meta("id") in desk.chosen
 			row.get_theme_stylebox("normal").bg_color = Color(look.ACCENT, 0.16) if on else Color.TRANSPARENT
+			row.get_theme_stylebox("hover").bg_color = Color(look.ACCENT, 0.22) if on else Color(1, 1, 1, 0.05)
 	_show_hint()
 
 
@@ -3132,6 +3171,18 @@ func _layer_changed() -> void:
 	view.refresh()
 	if mode == "walking":
 		_show_hint()
+	_show_row()
+
+
+# The row at work can lie further down, when Ctrl+K, a problem or a sentence has led there.
+func _show_row() -> void:
+	if not is_inside_tree():
+		return
+	for i in 2:
+		await get_tree().process_frame           # until the rows have their places
+	var row: Variant = _layer_rows.get(desk.layer)
+	if row is Control and is_instance_valid(row) and row.is_visible_in_tree():
+		_layers_in.ensure_control_visible(row)
 
 
 func _tool_changed() -> void:
@@ -3519,7 +3570,7 @@ func _key(event: InputEventKey, writing: bool) -> bool:
 		if event.keycode in [KEY_ESCAPE, KEY_F1]:
 			handbook.close()
 			return true
-		return false
+		return by_keys.key(handbook.over(), event)
 	if listen.is_on() and (event.keycode == KEY_ESCAPE or event.keycode == KEY_SPACE and not writing):
 		if event.keycode == KEY_ESCAPE:
 			listen.stop()
@@ -3537,7 +3588,7 @@ func _key(event: InputEventKey, writing: bool) -> bool:
 		if event.keycode == KEY_ESCAPE:
 			_escape_over()
 			return true
-		return false
+		return by_keys.key(_sheet if _sheet != null else _picker if _picker != null else _empty, event)
 	if desk.edits == null:
 		return false
 	if blank.is_open():
@@ -3589,6 +3640,9 @@ func _key(event: InputEventKey, writing: bool) -> bool:
 		return true
 	if event.keycode == KEY_T and not ctrl and desk.work == "mission" and desk.chosen.size() > 1 and desk.chosen.any(func(id: String) -> bool: return mission.part_of(id) == "groups"):
 		ready_made.open()
+		return true
+	if event.keycode == KEY_T and not ctrl and desk.work == "mission" and desk.chosen.is_empty():
+		new_entry("triggers")
 		return true
 	if event.keycode == KEY_G and not ctrl and desk.work == "mission" and (desk.chosen.is_empty() or desk.chosen.size() == 1 and quick.can_be_goal(desk.chosen[0])):
 		quick.ask_goal(quick._middle(), "" if desk.chosen.is_empty() else desk.chosen[0])
@@ -4312,11 +4366,14 @@ func _over() -> Control:
 
 
 ## A question with at most three answers. `answers`: [[text, what to do], ...], the usual one first.
-func ask_people(title: String, text: String, answers: Array) -> void:
+## `for_good`: nothing brings back what it takes away. Then no answer stands out, and Enter takes the last one, which does nothing.
+func ask_people(title: String, text: String, answers: Array, for_good := false) -> void:
 	_drop_sheet()
 	_sheet = _over()
 	var all := _sheet_inside(title, text)
-	all.add_child(_answers(answers))
+	var row := _answers(answers, for_good)
+	all.add_child(row)
+	by_keys.ready(row.get_child(0 if for_good else -1))
 
 
 func ask_for_text(title: String, usual: String, go: String, done: Callable) -> void:
@@ -4337,7 +4394,7 @@ func ask_for_text(title: String, usual: String, go: String, done: Callable) -> v
 	field.text_submitted.connect(func(_t: String) -> void: take.call())
 	var row: HBoxContainer = look.row(8)
 	row.alignment = BoxContainer.ALIGNMENT_END
-	row.add_child(parts.button(_say("close"), _drop_sheet))
+	row.add_child(parts.button(_say("pick.cancel"), _drop_sheet))
 	row.add_child(parts.main_button(go, take))
 	all.add_child(row)
 	field.grab_focus()
@@ -4360,7 +4417,7 @@ func _sheet_inside(title: String, text: String) -> VBoxContainer:
 	return all
 
 
-func _answers(answers: Array) -> Control:
+func _answers(answers: Array, for_good := false) -> Control:
 	var row: HBoxContainer = look.row(8)
 	row.alignment = BoxContainer.ALIGNMENT_END
 	for i in range(answers.size() - 1, -1, -1):
@@ -4368,7 +4425,7 @@ func _answers(answers: Array) -> Control:
 			_drop_sheet()
 			if answers[i][1].is_valid():
 				answers[i][1].call()
-		row.add_child(parts.main_button(answers[i][0], press) if i == 0 else parts.button(answers[i][0], press))
+		row.add_child(parts.main_button(answers[i][0], press) if i == 0 and not for_good else parts.button(answers[i][0], press))
 	return row
 
 
@@ -4580,8 +4637,8 @@ func _start_card(one: Dictionary, copy_: bool) -> Button:
 	var made: Button = look.list_row(LITTLE.y + 12.0)
 	made.focus_mode = Control.FOCUS_NONE
 	made.set_meta("scenario", one.name)
-	var called: String = ("%d. %s" % [one.step + 1, one.title]) if one.campaign != "" else one.title
-	made.tooltip_text = called
+	var called: String = ("%d. %s" % [one.number, one.title]) if one.campaign != "" else one.title
+	made.tooltip_text = called + ("\n" + look.say("state.fork") if one.fork else "")
 	made.pressed.connect(func() -> void: open_file(one.folder, one.name, copy_))
 	made.add_child(_little_map(one.scenario, not copy_))
 	var text: VBoxContainer = look.column(3)
@@ -4624,7 +4681,7 @@ func _ask_remove_own(one: Dictionary) -> void:
 		return
 	var with: Array = files.own().filter(func(other: Dictionary) -> bool: return other.folder == one.folder)
 	ask_people(_say("start.remove_ask", {"what": one.title}) if with.size() == 1 else _say("start.remove_ask_all", {"what": ", ".join(with.map(func(o: Dictionary) -> String: return o.title))}), _say("start.remove_text"),
-		[[_say("start.remove"), _remove_own.bind(one)], [_say("close"), Callable()]])
+		[[_say("start.remove"), _remove_own.bind(one)], [_say("pick.cancel"), Callable()]])
 
 
 func _remove_own(one: Dictionary) -> void:
@@ -4824,6 +4881,11 @@ func _say_not_yet(text: String) -> void:
 		text += "\n\n" + _say("next.short", {"what": _say("next." + step)})
 		answers.push_front([_say("next.do_" + step), first_steps.do_it.bind(step)])
 	elif not wrong.is_empty():
+		# The one that the button leads to, with its name in front.
+		var id := str(wrong[0].get("id", ""))
+		text = str(wrong[0].text)
+		if id != "" and desk.entry(id) != null and not text.contains(desk.title_of(id)):
+			text = "%s: %s" % [desk.title_of(id), text]
 		answers.push_front([_say("play.show_me"), _go_to_problem.bind(wrong[0])])
 	ask_people(_say("play.not_yet"), text, answers)
 
@@ -4865,6 +4927,7 @@ func dry_run(test := "", back := {}) -> void:
 		_say_not_yet(wrong[0].text if not wrong.is_empty() else "")
 		return
 	desk.choose([])
+	_put_toast_away()           # what was said about the map or a sheet is over with it
 	_problems_were = _problem_box.visible
 	_problem_box.visible = false
 	_details.visible = false

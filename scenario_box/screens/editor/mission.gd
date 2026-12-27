@@ -161,7 +161,8 @@ func about(id: String) -> String:
 		"values":
 			if e.get("start") is bool:
 				return say("mission.on" if e.start else "mission.off")
-			return look.plain(readable(str(e.get("start", ""))), 20)
+			# Numbers come out of a file as 180.0.
+			return String.num(e.start, 3).trim_suffix(".0") if e.get("start") is float else look.plain(readable(str(e.get("start", ""))), 20)
 		"seats":
 			return look.plain(read(e.kind), 24) if e.get("kind") is String else ""
 		"posts":

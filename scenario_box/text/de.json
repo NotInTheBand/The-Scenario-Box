@@ -752,8 +752,6 @@
   "map.next.do_goal": "Ziel hinzufügen",
   "map.next.trigger": "Sagen, was geschieht",
   "map.next.play": "Spielen",
-  "map.next.about_play": "Das Laden dauert etwa eine halbe Minute. Danach kommst du hierher zurück.",
-  "map.next.do_play": "Spielen",
   "map.next.no_side": "Dafür braucht diese Mission zwei Seiten.",
   "map.next.nobody_leads": "Noch führt kein Spieler eine Seite. Wähle rechts, unter Diese Mission, bei einer davon einen Spieler aus.",
   "map.next.fill_goal": "Diesem Ziel fehlt noch etwas. Trag es rechts ein.",

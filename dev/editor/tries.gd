@@ -103,10 +103,52 @@ func _larger_text() -> void:
 
 
 ## At 150% every page of the mission side has its buttons and fields in sight, and room for what is said.
+func _without_a_mouse() -> void:
+	await escape(3)
+	var got := []
+	var ask := func() -> void:
+		w.ask_people("Which one?", "", [["One", got.append.bind(1)], ["Two", got.append.bind(2)], ["Three", got.append.bind(3)]])
+	ask.call()
+	await t._wait(0.1)
+	await t.key(KEY_ENTER)
+	ok("Enter takes the usual answer", got == [1] and w._sheet == null)
+	ask.call()
+	await t._wait(0.1)
+	await t.key(KEY_TAB, false, true)
+	var on: Control = w.get_viewport().gui_get_focus_owner()
+	ok("Tab stays inside the question", on is Button and on.text == "Two" and w._sheet.is_ancestor_of(on))
+	await t.key(KEY_LEFT)
+	await t.key(KEY_ENTER)
+	ok("the arrows go to the answer beside it", got == [1, 3] and w._sheet == null)
+	ok("a button that was left takes no focus any more", w.get_viewport().gui_get_focus_owner() == null)
+	w.handbook.open("groups")
+	await t._wait(0.2)
+	await t.key(KEY_PAGEDOWN)
+	ok("Page down reads on in the guide", w.handbook._scroll.scroll_vertical > 0)
+	var chapter: int = w.handbook.at
+	await t.key(KEY_TAB)
+	await t.key(KEY_TAB)
+	await t.key(KEY_DOWN)
+	await t.key(KEY_ENTER)
+	await t._wait(0.1)
+	ok("and its chapters open without a mouse", w.handbook.at == 1 and chapter != 1)
+	await t.key(KEY_ESCAPE)
+	ok("Escape closes it", not w.handbook.is_open())
+
+
 func _pages_fit() -> void:
+	var all: Array = w.files.by_campaign(w.files.in_folders(w.examples)).filter(func(o: Dictionary) -> bool: return o.name in ["house_call", "three_minutes_late", "hold_your_fire"])
+	ok("missions that stand in for one another share a number: %s" % [all.map(func(o: Dictionary) -> String: return "%d %s" % [o.number, o.name])],
+		all.map(func(o: Dictionary) -> int: return o.number) == [4, 4, 6] and all[0].fork and not all[2].fork)
 	var one: Dictionary = w.files.in_folders(w.examples).filter(func(o: Dictionary) -> bool: return o.name.contains("last_truck"))[0]
 	w.open_file(one.folder, one.name, true)
 	await t._wait(0.5)
+	var shown: Rect2 = w.view.whole()
+	ok("all of the map is in sight when a mission is opened", desk.layer == "groups" and Rect2(Vector2.ZERO, w.view.size).encloses(Rect2(w.view.to_screen(shown.position), w.view.to_screen(shown.end) - w.view.to_screen(shown.position))))
+	ok("the people whom the pack brings along are counted", mission.ids("people").size() < w.mission.shared.size() and w._layer_rows.people.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text == str(mission.ids("people").size() + w._others_known().size())))
+	ok("numbers are whole on the left: %s" % mission.about("values.drivers_wait"), desk.ids("values").all(func(id: String) -> bool: return not mission.about(id).ends_with(".0")))
+	var gone: String = w._in_our_words("There is no talk called \"nobody_there\". Did you mean \"x\"?")
+	ok("what is gone is said in plain words: %s" % gone, gone.contains("talk “nobody there”"))
 	var was: float = w.look.larger
 	w.look.larger = 1.5
 	w._fit_window()
@@ -118,6 +160,11 @@ func _pages_fit() -> void:
 		await t._wait(0.15)
 		var out := _sticking_out(sheet, sheet)
 		ok("%s fits at 150%%: %s" % [layer, out], sheet.visible and out.is_empty())
+		var row_is_there := func() -> bool: return w._layers_in.get_global_rect().grow(1).encloses(w._layer_rows[layer].get_global_rect())
+		for i in 20:
+			if not row_is_there.call():
+				await t._wait(0.05)
+		ok("the row of %s on the left is in sight" % layer, row_is_there.call())
 	# Whatever is chosen, the panel at the right keeps its width. Otherwise the map would jump to the side.
 	var wider := []
 	for id in _one_of_each():
@@ -147,6 +194,18 @@ func _pages_fit() -> void:
 	w.look.larger = was
 	w._fit_window()
 	desk.choose([])
+	desk.take_layer("talks")
+	await t._wait(0.2)
+	var before: Array = desk.ids("talks").filter(func(id: String) -> bool: return edits.entry(id).has("then_ask"))
+	await t.push(say("ask.add"))
+	await t._wait(0.2)
+	await t.write("Go on?")
+	await t.key(KEY_TAB)
+	var new: Array = desk.ids("talks").filter(func(id: String) -> bool: return edits.entry(id).has("then_ask") and not id in before)
+	ok("a question can be typed as soon as it was added: %s" % [new], new.size() == 1 and edits.entry(new[0]).then_ask.text == "Go on?")
+	edits.undo()
+	edits.undo()
+	desk.take_layer("groups")
 
 
 func _one_of_each() -> Array:
@@ -219,6 +278,7 @@ func _own_missions() -> void:
 	await _guided()
 	await _handbook()
 	await _pages_fit()
+	await _without_a_mouse()
 
 
 ## What is on the map after `_draw_works`, for a part that is tried alone.
@@ -3699,6 +3759,17 @@ func _first_steps() -> void:
 	await t.key(KEY_ENTER)
 	await t._wait(0.1)
 	ok("a talk can be renamed, and its trigger follows", mission.ids("talks") == ["talks.hold_on"] and mission.entry(trigger).do[0].talk == "hold_on" and desk.chosen == ["talks.hold_on"])
+	await layer("triggers")
+	w.choose_thing(trigger)
+	await t._wait(0.2)
+	var chosen_row: Array = w._list.get_children().filter(func(r: Node) -> bool: return r.has_meta("id") and r.get_meta("id") == trigger)
+	ok("a clicked row looks chosen while the pointer is still on it", chosen_row.size() == 1 and chosen_row[0].get_theme_stylebox("hover").bg_color.is_equal_approx(Color(w.look.ACCENT, 0.22)))
+	desk.choose([])
+	await t._wait(0.1)
+	await t.key(KEY_T)
+	await t._wait(0.2)
+	ok("T makes a trigger with nothing chosen, too", mission.ids("triggers").size() == 2 and mission.part_of(desk.chosen[0]) == "events")
+	await escape(3)
 	edits.set_part(["title"], "Second name")
 	await t.key(KEY_S, true)
 	await t._wait(0.1)
@@ -4808,6 +4879,7 @@ func _sounds_and_faces() -> void:
 	media._ask_remove("media/small.png")
 	await t._wait(0.05)
 	var sure: Array = w._sheet.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.text == say("menu.remove"))
+	ok("Enter alone deletes no file for good", w._sheet.get_viewport().gui_get_focus_owner() is Button and w._sheet.get_viewport().gui_get_focus_owner().text == say("pick.cancel"))
 	await t.click(sure[0].get_global_rect().get_center())
 	ok("one that nobody uses can go", not FileAccess.file_exists(folder.path_join("media/small.png")) and w.files.media().size() == 4)
 	ok("nothing outside of the pack can", not w.files.remove_media("../../x.png") and not w.files._write_bytes(folder, "../x.png", PackedByteArray([1])) and not w.files._write_bytes(folder, "media/x.gd", PackedByteArray([1])))
@@ -5656,6 +5728,7 @@ func _campaign() -> void:
 	await t._wait(0.3)
 	ok("and the second can ask for it: %s" % [edits.scenario.events], edits.scenario.events.values().any(func(e: Dictionary) -> bool: return w.parts.same(e.when, {"value": kept[0], "equals": false})))
 	await escape(3)
+	w.keep()           # as after a while at work
 	while not w.is_saved() and edits.can_undo():
 		edits.undo()
 	missions.set_value(kept[0], null)

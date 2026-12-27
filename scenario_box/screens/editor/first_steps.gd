@@ -126,10 +126,21 @@ func fill(all: VBoxContainer) -> void:
 		all.add_child(short)
 	else:
 		all.add_child(look.heading(_say("next.title")))
-		for step in STEPS:
-			if step == "play" and now == "mend":
-				_row(all, now, true)
-			_row(all, step, step == now)
+		if now == "play":
+			# All is done, and the button for it is at the top. So one line instead of five ticks and the same button again.
+			var row: HBoxContainer = look.row(10)
+			row.add_child(_sign("good", look.GOOD))
+			var text: VBoxContainer = look.column(3)
+			text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			text.add_child(look.paragraph(_say("next.ready"), 2, 14, look.INK, 600))
+			text.add_child(look.paragraph(_say("next.about_ready"), 4, 13, look.FAINT))
+			row.add_child(text)
+			all.add_child(row)
+		else:
+			for step in STEPS:
+				if step == "play" and now == "mend":
+					_row(all, now, true)
+				_row(all, step, step == now)
 		all.add_child(parts.button(_say("next.hide"), hide.bind(true)))
 	all.add_child(look.gap(2))
 	all.add_child(look.rule())
@@ -176,12 +187,7 @@ func do_it(step: String) -> void:
 func _row(all: VBoxContainer, step: String, is_next: bool) -> void:
 	var done := is_done(step)
 	var row: HBoxContainer = look.row(10)
-	var sign: Control = parts.Sign.new()
-	sign.kind = "good" if done else "open"
-	sign.colour = look.GOOD if done else (look.ACCENT if is_next else look.FAINT)
-	sign.custom_minimum_size = Vector2(18, 18)
-	sign.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	row.add_child(sign)
+	row.add_child(_sign("good" if done else "open", look.GOOD if done else (look.ACCENT if is_next else look.FAINT)))
 	var text: VBoxContainer = look.column(3)
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	text.add_child(look.paragraph(_say("next." + step), 2, 14, look.INK if is_next else look.SOFT, 600 if is_next else 400))
@@ -191,6 +197,15 @@ func _row(all: VBoxContainer, step: String, is_next: bool) -> void:
 	all.add_child(row)
 	if is_next:
 		all.add_child(_button(step, true))
+
+
+func _sign(kind: String, colour: Color) -> Control:
+	var sign: Control = parts.Sign.new()
+	sign.kind = kind
+	sign.colour = colour
+	sign.custom_minimum_size = Vector2(18, 18)
+	sign.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	return sign
 
 
 func _button(step: String, gold: bool) -> Button:

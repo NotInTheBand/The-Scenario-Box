@@ -16,6 +16,7 @@ const NUMBERS := ["countdown", "show", "hide", "ran_out", "add"]      # words th
 const CAN_BE_NEW := {"value": "values", "talk": "talks", "goal": "goals", "ending": "endings", "person": "people"}
 const MOST := 60
 const ELSE := "elsewhere"
+const FEW := 3                     # so few rows leave room for those that answer another question
 const FROM_ELSEWHERE := 6
 const CLOSEST := 8                 # shown if nothing has all of the words
 const TOWN := "an area on this town"
@@ -62,7 +63,8 @@ func chip(bit: Dictionary, press: Callable, big := 15) -> Button:
 
 func dress(made: Button, bit: Dictionary) -> void:
 	var empty: bool = bit.value == null and not bit.has("usual")
-	made.text = look.plain(empty_text(bit.kind, bit.field) if empty else window.tell.shown(bit).strip_edges(), 60)
+	var text: String = empty_text(bit.kind, bit.field) if empty else window.tell.shown(bit).strip_edges()
+	made.text = look.plain(text, 60) + ("…" if text.length() > 60 else "")
 	made.set_meta("spot", bit.spot)
 	var colours: Array = COLOURS[mission.colour_of(bit.kind, bit.value, window._players_side())]
 	for state in ["normal", "hover", "pressed"]:
@@ -186,7 +188,7 @@ func ask(near: Rect2, kind: String, value: Variant, done: Callable, can_go := fa
 					several.append(name)
 				then.call(name if several == null else several)))
 	# Who is sent or ordered often isn't there yet.
-	if single == "group" and field in ["send", "order"] and window.mode != "loading":
+	if single == "group" and field in ["send", "order"] + HELPERS and window.mode != "loading":
 		_foot(say("blank.new_group"), func() -> void:
 			var then := _done
 			var at := _near
@@ -206,17 +208,20 @@ func ask(near: Rect2, kind: String, value: Variant, done: Callable, can_go := fa
 
 
 # Whom a trigger can order or send comes first. A group that a player leads doesn't listen to triggers.
+const HELPERS := ["first", "second"]          # blanks of the ready-made counter-attack
+const ORDERED := ["order"] + HELPERS
+
 func _those_first(some: Array, field: String) -> Array:
 	var fits := func(one: Array) -> bool:
 		var e: Variant = mission.entry("groups." + str(one[0]))
-		return not e is Dictionary or (mission.leader(e) != "player" if field == "order" else mission._yes(e.get("waits")) if field == "send" else true)
-	return some.filter(fits) + some.filter(func(one: Array) -> bool: return not fits.call(one)).map(func(one: Array) -> Array: return [one[0], one[1], say("blank.led_by_player") if field == "order" else say("blank.is_there")])
+		return not e is Dictionary or (mission.leader(e) != "player" if field in ORDERED else mission._yes(e.get("waits")) if field == "send" else true)
+	return some.filter(fits) + some.filter(func(one: Array) -> bool: return not fits.call(one)).map(func(one: Array) -> Array: return [one[0], one[1], say("blank.led_by_player") if field in ORDERED else say("blank.is_there")])
 
 
 ## A list of anything: `all` is [[value, text, small words, heading], ...].
 ## `otherwise`, set after opening the list, is for what the list doesn't have: it gets the text and gives [name, small words, what to do] or [].
-## `elsewhere` gives rows that answer another question, each with what to call as its first entry. They are shown only once nothing
-## in the list has all of the words: whoever is asked "when?" and types "surrender" means something, and hears where it belongs.
+## `elsewhere` gives rows that answer another question, each with what to call as its first entry. They stand first once nothing
+## in the list has all of the words, and last while only a few rows do: whoever is asked "when?" and types "surrender" means something, and hears where it belongs.
 func choose_from(near: Rect2, all: Array, hint: String, done: Callable, elsewhere := Callable()) -> void:
 	close()
 	_elsewhere = elsewhere
@@ -323,7 +328,7 @@ static func _fit(one: Array, word: Array) -> int:
 ## The entries that fit, best first, and whether they have all of the words.
 func _found(text: String, among := _all) -> Array:
 	if text == "":
-		return [among, true]
+		return [among, true, true]
 	var wanted := _wanted(text)
 	var only: String = str(wanted[0][0]) if wanted.size() == 1 else ""
 	var whole := []                    # [how well, place in the list]. Sorting doesn't keep the order of equals
@@ -350,7 +355,8 @@ func _found(text: String, among := _all) -> Array:
 	# In a list of things to do, an explanation that happens to have the word is no answer if something else is.
 	if _kind == "list" and has_all and best.any(func(w: Array) -> bool: return w[0] < 20):
 		best = best.filter(func(w: Array) -> bool: return w[0] < 20)
-	return [best.slice(0, MOST if has_all else CLOSEST).map(func(w: Array) -> Array: return among[w[1]]), has_all]
+	var by_name: bool = has_all and best.any(func(w: Array) -> bool: return w[0] < 20)
+	return [best.slice(0, MOST if has_all else CLOSEST).map(func(w: Array) -> Array: return among[w[1]]), has_all, by_name]
 
 
 func _fill() -> void:
@@ -361,12 +367,16 @@ func _fill() -> void:
 	if _writes():
 		found = _all.duplicate()
 	_shown = found.slice(0, MOST)
-	if wanted != "" and _elsewhere.is_valid() and (not fits[1] or found.is_empty()):
+	if wanted != "" and _elsewhere.is_valid() and (not fits[2] or found.size() <= FEW):
 		if _others.is_empty():
 			_others = _elsewhere.call()
 		var there := _found(wanted, _others)
-		if there[1]:
-			_shown = there[0].slice(0, FROM_ELSEWHERE).map(func(one: Array) -> Array: return [{ELSE: one[0]}, say(one[3], {"what": one[1]}), ""]) + _shown
+		if fits[2] and not found.is_empty():
+			# What fits stays first. With so few, there is room for the other way to do it.
+			if there[1] and there[2]:
+				_shown = _shown + _from(there[0])
+		elif there[1] and (there[2] or found.is_empty() or not fits[1]):
+			_shown = _from(there[0]) + _shown
 	# What was written can become something new, also when nobody looks for the button.
 	if wanted != "" and _can_be_new(_kind) and not found.any(func(one: Array) -> bool: return str(one[1]).to_lower() == wanted):
 		var text := _find.text.strip_edges()
@@ -386,6 +396,10 @@ func _fill() -> void:
 		if heading != under and wanted == "":
 			under = heading
 			_rows.add_child(parts.padded(look.heading(heading), 8, 8, 8, 2))
+		# The headings are gone while one searches. Two rows of the same name need theirs: a tank of the East, one of the West.
+		if wanted != "" and heading != "" and str(one[2]) == "" and _shown.any(func(other: Array) -> bool: return other[1] == one[1] and other != one):
+			one = one.duplicate()
+			one[2] = heading
 		var row := _row(one, i)
 		_rows.add_child(row)
 		if i == _at:
@@ -399,6 +413,11 @@ func _fill() -> void:
 	_lay_out()
 	if chosen != null:
 		_show_row.call_deferred(chosen)
+
+
+# Rows that answer another question say which one.
+func _from(rows: Array) -> Array:
+	return rows.slice(0, FROM_ELSEWHERE).map(func(one: Array) -> Array: return [{ELSE: one[0]}, say(one[3], {"what": one[1]}), ""])
 
 
 # Without a type: the list can be closed before this runs, and then the row is gone.

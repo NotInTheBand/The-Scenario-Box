@@ -463,6 +463,7 @@
     "shells_north": { "kind": "battle", "lines": [{ "who": "bette", "say": "@night.t.shells_north", "by": "radio" }] },
     "shells_east": { "kind": "battle", "lines": [{ "who": "bette", "say": "@night.t.shells_east", "by": "radio" }] },
     "shells_south": { "kind": "battle", "lines": [{ "who": "bette", "say": "@night.t.shells_south", "by": "radio" }] },
+    "still_4": { "kind": "battle", "lines": [{ "who": "bette", "say": "@night.t.still_4", "by": "radio" }] },
     "smoke_west": { "kind": "battle", "lines": [{ "who": "dunn", "say": "@night.t.smoke_west", "by": "radio" }] },
     "wave_1_thin": { "kind": "battle", "lines": [{ "who": "varga", "say": "@night.t.wave_1_thin", "by": "radio" }] },
     "wave_2_thin": { "kind": "battle", "lines": [{ "who": "dunn", "say": "@night.t.wave_2_thin", "by": "radio" }] },
@@ -558,7 +559,8 @@
         { "send": "north_4" },
         { "send": "east_4" },
         { "send": "extra_4" },
-        { "wait_until": { "men": "wave_4", "at_most": 5 }, "give_up": "3:15" },
+        { "wait_until": { "men": "wave_4", "at_most": 5 }, "give_up": "1:05" },
+        { "if": { "men": "wave_4", "at_least": 6 }, "then": [{ "talk": "still_4", "meanwhile": true }, { "wait_until": { "men": "wave_4", "at_most": 5 }, "give_up": "2:10" }] },
         { "talk": "buses" }
       ]
     },
@@ -797,7 +799,7 @@
     },
     "long_4": {
       "when": { "all": [{ "value": "attack", "equals": 4 }, { "men": "wave_4", "at_least": 6 }] },
-      "stays_true": "0:55",
+      "stays_true": "0:35",
       "do": [{ "talk": "long_4", "meanwhile": true }]
     },
     "long_5": {

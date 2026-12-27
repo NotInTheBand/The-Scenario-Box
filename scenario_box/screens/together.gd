@@ -145,7 +145,7 @@ func show_list() -> void:
 	_all.add_child(look.gap(16))
 	var middle := _middle()
 	_box("rows", _scroll(middle))
-	_box("lobby", _side(middle))
+	_box("lobby", _side(middle, "join"))
 	_foot_button(foot, "page.back", func() -> void: said.emit({"m": "together_closed"}))
 	_note_in(foot)
 	var own: HBoxContainer = look.row()
@@ -221,6 +221,7 @@ func _fill_list() -> void:
 				why.grow_vertical = Control.GROW_DIRECTION_BOTH
 				why.offset_right = -18
 				made.add_child(why)
+				made.get_child(0).offset_right = -why.get_minimum_size().x - 32
 			_name(made, "row%d" % l.lobby)
 			look.choose_row(made, l.lobby == _chosen)
 			made.focus_entered.connect(func() -> void: _choose(l.lobby))
@@ -234,6 +235,14 @@ func _fill_list() -> void:
 		if l.lobby == _chosen:
 			now = l
 	_put("lobby", now, func(box: Control) -> void: _lobby(box, now))
+	_put("join", now.is_empty(), func(box: Control) -> void:
+		if now.is_empty():
+			return
+		box.add_child(look.gap(4))
+		var go: Button = look.button(look.say("together.join"), true)
+		_name(go, "join")
+		go.pressed.connect(_join)
+		box.add_child(go))
 
 
 func _choose(lobby: int) -> void:
@@ -294,11 +303,6 @@ func _lobby(box: Control, l: Dictionary) -> void:
 	if not needs.is_empty():
 		box.add_child(look.gap(6))
 		box.add_child(look.paragraph(look.say("together.needs", {"mods": ", ".join(needs.map(func(n): return n.id))}), 4, 14, look.SOFT))
-	box.add_child(look.gap(16))
-	var go: Button = look.button(look.say("together.join"), true)
-	_name(go, "join")
-	go.pressed.connect(_join)
-	box.add_child(go)
 
 
 # What was made for several, for whoever would rather begin than search. One press leads to its page with "Open the lobby".
@@ -490,7 +494,7 @@ func _show_room() -> void:
 		if t.strip_edges() != "":
 			said.emit({"m": "say", "text": t.strip_edges()}))
 	left.add_child(_write)
-	_box("side", _side(middle))
+	_box("side", _side(middle, "answers"))
 	# At the top, because it's about the scenario and not about a role.
 	var brief: HBoxContainer = look.row()
 	brief.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -539,6 +543,8 @@ func _fill_room() -> void:
 			line.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 			box.add_child(line))
 	_put("side", [v.about, v.question, v.advice, v.mods, v.door, v.can_media, v.role, v.seats, v.given, v.by_host, v.may_pick, v.running, v.levels, v.level, v.eye, v.ready, roles.state()], func(box: Control) -> void: _side_of_room(box, v))
+	var asked: Dictionary = {} if v.door else v.question
+	_put("answers", asked, func(box: Control) -> void: _answers(box, asked))
 	# A new question may not hide above what was being read: whoever agrees has to have seen it.
 	var asks: bool = v.role == "guest" and not v.eye.on.is_empty() and (v.eye.mine == "" or v.eye.holds)
 	if asks and _eye_seen != [v.eye.on, v.eye.plays]:
@@ -625,6 +631,7 @@ func _leave() -> void:
 
 func _say_leave(sure: bool) -> void:
 	_leaving = sure
+	_note.self_modulate.a = 0.0 if sure else 1.0      # it still keeps the others at the right
 	for b in _all.find_children("*", "Button", true, false):
 		if b.get_meta("id", "") == "together.leave":
 			b.text = look.say("together.leave_sure" if sure else "together.leave").to_upper()
@@ -838,20 +845,20 @@ func _question(box: Control, q: Dictionary) -> void:
 	if not q.needs.is_empty():
 		box.add_child(look.gap(10))
 		box.add_child(tips.line("question", true))
-	if q.state in ["offered", "no", "lost"]:
-		box.add_child(look.gap(14))
-		var answers: VBoxContainer = look.column(8)
-		box.add_child(answers)
-		_answer(answers, "together.get" if q.needs.is_empty() else "together.get_only", {"m": "get", "media": true, "to": q.print}, true)
+
+
+# They stay in view however long the question above is.
+func _answers(box: Control, q: Dictionary) -> void:
+	if q.get("state", "") in ["offered", "no", "lost"]:
+		box.add_child(look.gap(4))
+		_answer(box, "together.get" if q.needs.is_empty() else "together.get_only", {"m": "get", "media": true, "to": q.print}, true)
 		if q.media > 0:
-			_answer(answers, "together.get_without", {"m": "get", "media": false, "to": q.print})
+			_answer(box, "together.get_without", {"m": "get", "media": false, "to": q.print})
 		if q.state == "offered":
-			_answer(answers, "together.get_not", {"m": "get_not"})
-	elif q.state == "checking":
-		box.add_child(look.gap(14))
-		var stop: VBoxContainer = look.column(8)
-		box.add_child(stop)
-		_answer(stop, "together.get_not", {"m": "get_not"})
+			_answer(box, "together.get_not", {"m": "get_not"})
+	elif q.get("state", "") == "checking":
+		box.add_child(look.gap(4))
+		_answer(box, "together.get_not", {"m": "get_not"})
 
 
 func _mods(box: Control, m: Dictionary) -> void:
@@ -931,11 +938,20 @@ func _scroll(into: Control) -> VBoxContainer:
 	return made
 
 
-func _side(into: Control) -> VBoxContainer:
+# `below`: what stays in view under it while the rest scrolls, for its buttons.
+func _side(into: Control, below := "") -> VBoxContainer:
 	var pane: PanelContainer = look.pane(26)
 	pane.custom_minimum_size.x = SIDE_WIDE
 	into.add_child(pane)
-	return _scroll(pane)
+	if below == "":
+		return _scroll(pane)
+	var both: VBoxContainer = look.column(0)
+	pane.add_child(both)
+	var made := _scroll(both)
+	var foot: VBoxContainer = look.column(8)
+	both.add_child(foot)
+	_box(below, foot)
+	return made
 
 
 func _box(name_: String, box: Control) -> void:

@@ -832,7 +832,7 @@ func _make_middle() -> Control:
 		view.refresh_over(), _say("foot.sight_tip"))
 	_map_foot.add_child(_sight)
 	_look_choice = parts.chooser(ground.LOOKS.map(func(n: String) -> Array: return [n, _say("foot.look_" + n)]), ground.now, _choose_look)
-	_look_choice.custom_minimum_size = Vector2(118, 26)
+	_look_choice.custom_minimum_size = Vector2(134, 26)
 	_look_choice.fit_to_longest_item = false
 	_look_choice.add_theme_font_size_override("font_size", 13)
 	_look_choice.tooltip_text = _say("foot.look_tip")
@@ -1214,7 +1214,7 @@ func _changed(ids: Array) -> void:
 	_tests_late = true
 	dry.changed()
 	for id in ids:
-		if str(id).begins_with("country") or str(id) == "map" or str(id).begins_with("map.country"):
+		if first_steps.is_done("map") and (str(id).begins_with("country") or str(id) == "map" or str(id).begins_with("map.country")):
 			_wait_survey = SURVEY_AFTER
 			view.stale = mode != "walking"         # the ground that stands there is still the one before
 		if str(id).begins_with("sides"):
@@ -1267,6 +1267,7 @@ func _follow_map() -> void:
 		_ask += 1            # an answer about the map from before may still come
 		_wait_survey = -1.0
 		_late_survey = {}
+		view.stale = false
 		return
 	_wait_survey = SURVEY_AFTER
 	view.stale = true
@@ -2344,10 +2345,15 @@ func _flowing() -> HFlowContainer:
 
 
 func _let_flow(row: HFlowContainer, box: Control = _side_box) -> void:
-	var wide := 0.0
-	for child in row.get_children():
-		wide += child.get_combined_minimum_size().x + 14.0
-	row.custom_minimum_size.x = minf(wide, maxf(_middle.size.x - 60.0, 200.0))
+	var room: float = maxf(_middle.size.x - 60.0, 200.0)
+	# As wide as its longest line, or it would cover land with nothing in it.
+	var longest := 0.0
+	var line := 0.0
+	for child: Control in row.get_children():
+		var wide: float = child.get_combined_minimum_size().x
+		line = wide if line == 0.0 or line + 14.0 + wide > room else line + 14.0 + wide
+		longest = maxf(longest, line)
+	row.custom_minimum_size.x = minf(ceilf(longest) + 1.0, room)
 	box.reset_size()
 
 
@@ -4759,16 +4765,17 @@ func show_start() -> void:
 	halves.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	all.add_child(halves)
 	var left: VBoxContainer = look.column(0)
-	left.custom_minimum_size.x = 340 if _is_narrow else 430
+	var own: Array = files.own()
+	# Whoever has missions of their own wants to read their names, with large text too.
+	left.custom_minimum_size.x = 340 if _is_narrow and own.is_empty() else 430
 	halves.add_child(left)
 	var new_one: Button = look.button(_say("start.new"), true)
 	new_one.pressed.connect(make_new)
 	left.add_child(new_one)
 	by_keys.ready(new_one)
 	left.add_child(look.gap(12))
-	left.add_child(look.paragraph(_say("start.about"), 4, 14, look.SOFT))
+	left.add_child(look.paragraph(_say("start.about"), 6, 14, look.SOFT))
 	left.add_child(look.gap(22))
-	var own: Array = files.own()
 	var lost: Array = files.kept_new().filter(func(one: Dictionary) -> bool: return one.file != _dropping)
 	left.add_child(look.group(_say("start.mine")))
 	left.add_child(look.gap(8))
@@ -4891,7 +4898,7 @@ func _start_card(one: Dictionary, copy_: bool) -> Button:
 	text.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	text.offset_left = LITTLE.x + 20.0
 	text.offset_right = -10
-	text.add_child(look.paragraph(called, 1, 16, look.INK, 560))
+	text.add_child(look.paragraph(called, 1 if copy_ else 2, 16, look.INK, 560))
 	if copy_:
 		text.add_child(look.paragraph(one.about, 2, 13, look.FAINT))
 	else:
@@ -5310,6 +5317,7 @@ var _play_next_as := ""          # and the role
 ## The battle began there, so it leads back there, with this said once more.
 var _walk_next := false
 var _told_after := ""
+var _saw_whole := false          # whoever saw the whole map before the walk view sees it afterwards, too
 var _looked := {}                # what the walk view showed when it was left
 
 ## Was it tried since it was opened?
@@ -5330,6 +5338,9 @@ func _walk_or_back() -> void:
 	_put_down()
 	if mode == "walking":
 		said.emit({"m": "back"})
+		return
+	if not first_steps.is_done("map"):
+		open_picker()             # nothing to look at yet
 		return
 	check()
 	# A trigger that isn't finished keeps nothing from being built.
@@ -5365,6 +5376,7 @@ var _look_first := -1.0
 
 func _walk_there() -> void:
 	_look_first = -1.0
+	_saw_whole = view.half > 0.0 and view.seen(4.0).encloses(view.whole())
 	# The picture that the maker left here, as long as they didn't go elsewhere on the flat map.
 	var message := {"m": "walk", "scenario": desk.edits.scenario, "at": _pair(view.centre), "facing": 0, "survey": desk.survey}
 	if _looked.has("centre") and _looked.centre.distance_to(view.centre - view.gone_along) < 0.1:
@@ -5378,8 +5390,8 @@ func _walk_there() -> void:
 		elif desk.chosen.is_empty() and view.size.y / view.zoom * 0.7 > 220.0:
 			# The flat map shows far more than fits into the picture, so the middle would often be an empty meadow.
 			for which in ["groups", "country.towns"]:
-				var spots: Array = desk.ids(which).filter(func(id: String) -> bool: return desk.map_data.is_point(_table(desk.entry(id)).get("at"))).map(
-					func(id: String) -> Vector2: return desk.map_data.point(desk.entry(id).at))
+				# A group may stand at a place instead of at a point.
+				var spots: Array = desk.ids(which).map(desk.points_of).filter(func(line: PackedVector2Array) -> bool: return not line.is_empty()).map(func(line: PackedVector2Array) -> Vector2: return line[0])
 				if not spots.is_empty():
 					spots.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.distance_squared_to(view.centre) < b.distance_squared_to(view.centre))
 					message["at"] = _pair(spots[0])
@@ -5789,7 +5801,10 @@ func hear(message: Dictionary) -> void:
 			_set_mode("map")
 			view.stale = _wait_survey >= 0.0
 			if not was_flat and symbols.is_point(message.get("at")):
-				view.go_to(Vector2(message.at[0], message.at[1]))
+				if _saw_whole:
+					view.fit(view.whole(), 24.0)
+				else:
+					view.go_to(Vector2(message.at[0], message.at[1]))
 				_looked = {"centre": view.centre - view.gone_along, "picture": {"at": message.at, "facing": message.get("facing", 0)}}
 				for n in ["away", "tilt"]:
 					if message.has(n):

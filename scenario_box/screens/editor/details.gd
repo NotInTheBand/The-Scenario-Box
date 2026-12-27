@@ -70,22 +70,7 @@ func _fill_now() -> void:
 		_one(desk.chosen[0])
 	else:
 		_many()
-	_keep_width(_all)
-
-
-# Words of other languages can be longer than the panel is wide, and it would push "Play it" out of a small window. So a button ends
-# in "..." then, and a line goes on below.
-func _keep_width(box: Control) -> void:
-	for one in box.get_children():
-		if one is Button and not one is OptionButton and one.text != "" and one.get_combined_minimum_size().x > MOST_WIDE:
-			one.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-			one.custom_minimum_size.x = MOST_WIDE
-			if one.tooltip_text == "":
-				one.tooltip_text = one.text
-		elif one is Label and box is VBoxContainer and one.autowrap_mode == TextServer.AUTOWRAP_OFF and one.get_combined_minimum_size().x > MOST_WIDE:
-			one.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		elif one is Container:
-			_keep_width(one)
+	parts.keep_width(_all, MOST_WIDE)
 
 
 ## Back to the top, for what is new there.
@@ -172,7 +157,7 @@ func _map() -> void:
 	_all.add_child(look.rule())
 	_all.add_child(look.gap(2))
 	_all.add_child(look.heading(desk.say("info.keys")))
-	for i in range(1, 15):
+	for i in range(1, 16):
 		key_line(desk.say("info.key_%d" % i))
 
 

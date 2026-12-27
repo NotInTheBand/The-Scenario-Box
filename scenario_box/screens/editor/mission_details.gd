@@ -1279,8 +1279,9 @@ func _goal(e: Dictionary) -> void:
 					if id != "":
 						desk.choose([id]), "plus"))
 	_blank(say("talk.heard_by"), "hearer", e.get("heard_by"), func(now: Variant) -> void: _change({"heard_by": now if not parts.same(now, "everyone") else null}), true, say("goal.whole_side"))
-	_tall(say("goal.needed"), parts.choice([[false, say("yes")], [true, say("no")]], mission._yes(e.get("optional")), func(on: bool) -> void: _change({"optional": true if on else null})))
-	_tall(say("goal.opens"), parts.choice([[false, say("goal.at_start" if not e.get("after") is String else "goal.at_once_after")], [true, say("goal.by_trigger")]], mission._yes(e.get("waits")), func(on: bool) -> void: _change({"waits": true if on else null})))
+	_tall(say("goal.needed"), parts.choice([["yes", say("yes")]] + ([["once", say("goal.once_open")]] if mission._yes(e.get("waits")) or mission._yes(e.get("once_open")) else []) + [["no", say("no")]],
+		"no" if mission._yes(e.get("optional")) else ("once" if mission._yes(e.get("once_open")) else "yes"), func(how: String) -> void: _change({"optional": true if how == "no" else null, "once_open": true if how == "once" else null})))
+	_tall(say("goal.opens"), parts.choice([[false, say("goal.at_start" if not e.get("after") is String else "goal.at_once_after")], [true, say("goal.by_trigger")]], mission._yes(e.get("waits")), func(on: bool) -> void: _change({"waits": true} if on else {"waits": null, "once_open": null})))
 	if window.missions.is_there() and mission._yes(e.get("optional")):
 		var kept: String = window.missions.kept_by(_id)
 		if kept == "":

@@ -627,11 +627,14 @@ func _find_room(one: Array) -> void:
 	var order := range(one[3].size())
 	if _spots.has(one[1]) and _spots[one[1]] < order.size():
 		order.push_front(_spots[one[1]])
-	for i in order:
-		var box := Rect2(_middle_at(one, i, room) - room * 0.5, room)
-		if _is_free(box):
-			_put_words(one, box, i)
-			return
+	# Rather on another side of its thing than cut off by the edge of the window.
+	var window := Rect2(Vector2.ZERO, size)
+	for whole_: bool in [true, false]:
+		for i in order:
+			var box := Rect2(_middle_at(one, i, room) - room * 0.5, room)
+			if (window.encloses(box) or not whole_) and _is_free(box):
+				_put_words(one, box, i)
+				return
 	# The one thing somebody chose always says what it is.
 	if one[0] == 0 and chosen.size() == 1:
 		_put_words(one, Rect2(_middle_at(one, 0, room) - room * 0.5, room), 0)
@@ -726,6 +729,9 @@ func _name(thing: Array, to: Transform2D) -> Array:
 		spots = [at + Vector2(0, -by), at + Vector2(0, by), at + Vector2(0, -by - 16.0), at + Vector2(0, by + 16.0)]
 	if chosen.has(id):
 		first = 0
+	# On the ground itself pale words can't be told from grass and earth.
+	if on_ground:
+		strength = maxf(strength, 0.85)
 	return [first, id, text, spots, 15 if town else 13, Color(symbols.INK, strength), 620 if town else 560 if thing[1] == "groups" else 520]
 
 

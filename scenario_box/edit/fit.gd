@@ -45,6 +45,7 @@ func fit(scenario: Dictionary, survey: Dictionary) -> Dictionary:
 	if _half <= 0.0 or all.is_empty() or survey.is_empty():
 		return {}
 	_read(_table(scenario.get("map")), survey)
+	_find_sides(scenario, survey)
 	var land := _land_for(scenario)
 	var middle := _middle(scenario, land)
 	var spots := _spots(all, land)
@@ -98,6 +99,38 @@ func _middle(scenario: Dictionary, land: Dictionary) -> Vector2:
 	for thing in all:
 		sum += map_data.middle_of(thing[1], thing[2])
 	return sum / all.size()
+
+
+# Which way one side stands from the other, in the mission and by the starting places of the map. ZERO if nobody can tell.
+func _find_sides(scenario: Dictionary, survey: Dictionary) -> void:
+	_own_way = Vector2.ZERO
+	_base_way = Vector2.ZERO
+	var bases := {}
+	var starts := _table(_table(map_data.land(_table(scenario.get("map")), survey)).get("starts"))
+	for n in starts:
+		var start := _table(starts[n])
+		if start.get("side") is String and map_data.is_point(start.get("at")):
+			bases[start.side] = map_data.point(start.at)
+	var men := {}                 # side -> [sum of the points, how many]
+	var groups: Dictionary = map_data.layer_in(scenario, "groups")
+	var places := _table(scenario.get("places"))
+	for n in groups:
+		var group := _table(groups[n])
+		var at: Variant = group.get("at")
+		if at is String:
+			at = _table(places.get(at)).get("at")
+		if group.get("side") is String and bases.has(group.side) and map_data.is_point(at):
+			var sum: Array = men.get(group.side, [Vector2.ZERO, 0])
+			men[group.side] = [sum[0] + map_data.point(at), sum[1] + 1]
+	if men.size() == 2:
+		var both := men.keys()
+		both.sort()
+		_own_way = (men[both[0]][0] / men[both[0]][1] - men[both[1]][0] / men[both[1]][1]).normalized()
+		_base_way = (bases[both[0]] - bases[both[1]]).normalized()
+
+const WRONG_WAY := 100.0           # as bad as a spot 200 m from the town it wants
+var _own_way := Vector2.ZERO
+var _base_way := Vector2.ZERO
 
 
 # [[point, what it wants]], for the first rough look. Of a path its ends and its middle count.
@@ -273,6 +306,9 @@ static func _moved(p: Vector2, middle: Vector2, anchor: Vector2, turned: float, 
 # Less is better. Stops as soon as it is worse than `limit`.
 func _cost(spots: Array, middle: Vector2, anchor: Vector2, turned: float, mirrored: bool, limit: float) -> float:
 	var out := 0.0
+	# Whoever begins in the west should have the west behind them.
+	if _own_way != Vector2.ZERO and _base_way != Vector2.ZERO:
+		out += WRONG_WAY * (1.0 - (Vector2(-_own_way.x, _own_way.y) if mirrored else _own_way).rotated(turned).dot(_base_way)) * 0.5
 	for spot in spots:
 		var p := _moved(spot[0], middle, anchor, turned, mirrored)
 		var over := maxf(absf(p.x), absf(p.y)) - (_half - EDGE)

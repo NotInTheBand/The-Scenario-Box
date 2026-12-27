@@ -281,8 +281,16 @@
         { "who": "reyk", "say": "@their_frequency.who_is_this.2", "by": "radio" }
       ]
     },
+    "chaos_alone": {
+      "kind": "story",
+      "lines": [
+        { "who": "patrol", "say": "@their_frequency.chaos_alone.1", "by": "radio" },
+        { "who": "patrol", "say": "@their_frequency.chaos_alone.2", "by": "radio" }
+      ]
+    },
+    "halfway_alone": { "kind": "chatter", "lines": [{ "who": "lind", "say": "@their_frequency.halfway_alone.1", "by": "radio" }] },
     "chaos_1": {
-      "kind": "chatter",
+      "kind": "story",
       "lines": [
         { "who": "aide", "say": "@their_frequency.chaos_1.1", "by": "radio" },
         { "who": "patrol", "say": "@their_frequency.chaos_1.2", "by": "radio" }
@@ -577,7 +585,7 @@
         { "wait": "0:12" },
         { "talk": "enough" },
         { "wait": "0:50" },
-        { "talk": "chaos_1" },
+        { "if": { "dead": "aide" }, "then": [{ "talk": "chaos_alone" }], "else": [{ "talk": "chaos_1" }] },
         { "wait": "1:05" },
         { "talk": "chaos_2" }
       ]
@@ -646,7 +654,7 @@
     "halfway": {
       "when": { "all": [{ "value": "targets", "at_least": 1 }, { "enters": "halfway", "who": "lantern", "at_least": 3 }] },
       "stays_true": "0:10",
-      "do": [{ "talk": "halfway" }]
+      "do": [{ "if": { "dead": "reyk" }, "then": [{ "talk": "halfway_alone" }], "else": [{ "talk": "halfway" }] }]
     },
     "five_minutes": { "when": { "value": "light_left", "at_most": 300 }, "do": [{ "talk": "five_minutes" }] },
     "go_on_later": {
@@ -696,7 +704,7 @@
             {
               "if": { "value": "targets", "equals": 2 },
               "then": [{ "end": "two_down" }],
-              "else": [{ "end": "all_down" }]
+              "else": [{ "if": { "dead": "reyk" }, "then": [{ "end": "all_down", "why": "@their_frequency.end.all_down_without_reyk" }], "else": [{ "end": "all_down" }] }]
             }
           ]
         }

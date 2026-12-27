@@ -40,6 +40,13 @@ func _tries() -> void:
 		if only == "" or only in _list[i].scenario:
 			screens.choose(_list[i].pack, _list[i].scenario)
 			await _picture("%s-1-page" % _list[i].scenario)
+	await _take_along(_list.filter(func(e: Dictionary) -> bool: return e.scenario == "until_morning"))
+	# A word that is in the name of one mission and in what is told about others: Enter has to play the one with the name.
+	for x in [["nine", "nine_loads"], ["until", "until_morning"]]:
+		screens._page._search.text = x[0]
+		screens._page._search.text_changed.emit(x[0])
+		_check("searching for \"%s\"" % x[0], screens._page.entries[screens._page._chosen].scenario == x[1] and screens._page._at == 0)
+	screens._page._search.clear()
 	screens.close_page()
 	for e in _list:
 		if only == "" or only in e.scenario:
@@ -49,6 +56,22 @@ func _tries() -> void:
 	_list = _lib.entries(ids_again, [])
 	screens.show_page(_list)
 	await _picture("z-page-later")
+
+
+# Alone, the page asks what the roles take along.
+func _take_along(some: Array) -> void:
+	for e: Dictionary in some:
+		screens.choose(e.pack, e.scenario)
+		await _wait(0.1)
+		var said := []
+		var listen := func(m: Dictionary) -> void: said.append(m)
+		screens.said.connect(listen)
+		for b in screens._page.find_children("*", "Button", true, false).filter(func(x: Button) -> bool: return x.get_meta("id", "") == "brings_tool"):
+			b.pressed.emit()
+			_check("the next answer stands there", "AN ANTI-TANK TEAM" in b.text)
+		screens._page._play()
+		screens.said.disconnect(listen)
+		_check("and goes into the battle", said.size() == 1 and said[0].get("picks") == {"tool": "rockets"})
 
 
 func _mission(e: Dictionary) -> void:

@@ -106,6 +106,27 @@ func test_everything_lands_on_the_map() -> void:
 	check(missed <= 1, "hardly a spot without good ground, but there are %d" % missed)
 
 
+## The maker's West begins in the west if the map's West does, as long as the ground allows it.
+func test_sides_begin_on_their_own_side() -> void:
+	var right := 0
+	var all := 0
+	for i in MAPS:
+		var survey := _survey(i)
+		for file in starters:
+			var moved: Dictionary = starters[file].duplicate(true)
+			var result: Dictionary = _fit(moved, survey).get("entries", {})
+			for id in result:
+				moved[id.get_slice(".", 0)][id.get_slice(".", 1)] = result[id]
+			var fit = load(HOME + "edit/fit.gd").new()
+			fit.map_data = data
+			fit._find_sides(moved, survey)
+			if fit._own_way != Vector2.ZERO and fit._base_way != Vector2.ZERO:
+				all += 1
+				right += 1 if fit._own_way.dot(fit._base_way) > 0.0 else 0
+	print("  %d of %d missions face the right way" % [right, all])
+	check(all > 40 and right >= all * 0.8, "%d of %d missions face the right way" % [right, all])
+
+
 func test_nobody_lands_in_a_lake() -> void:
 	var wet := 0
 	for i in MAPS:

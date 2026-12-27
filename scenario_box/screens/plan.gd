@@ -179,8 +179,10 @@ func _draw_places() -> void:
 		var place = group.get("at")
 		if _is_ours(group) and (standing.has(name) or place is String and spots.has(place)):
 			# Whoever leads them is a sign that is filled, friends are only an outline.
-			# What the story leads belongs to nobody.
-			var own := not group.has("owner") and str(group.get("seat", "")) == str(content.get("seat", group.get("seat", "")))
+			# What the story leads belongs to nobody, apart from the men of a role, who are handed over later.
+			var of := str(group.get("seat", ""))
+			var mine: Array = _list(content.get("leads")) if content.has("leads") else [content.get("seat", of)]
+			var own: bool = of in mine and str(group.get("owner", "")) != "ai" if of != "" else not group.has("owner") and (str(content.get("seat", "")) == "" or group.get("players") == true)
 			var at: Vector2 = put.call(standing[name] if standing.has(name) else spots[place].at)
 			var near := here.filter(func(h: Dictionary) -> bool: return h.own == own and h.at.distance_to(at) < CLOSE)
 			if near.is_empty():

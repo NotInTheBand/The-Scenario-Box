@@ -10,6 +10,9 @@ const ALL := {
 	"alarm": {"group": ["group", null], "groups": ["groups", null], "place": ["place", null]},
 	"help": {"group": ["group", null], "groups": ["groups", null]},
 	"chance": {"groups": ["groups", null], "place": ["place", null], "time": ["time", "5:00"]},
+	"call_in": {"groups": ["groups", null], "text": ["text", null]},
+	"shells": {"place": ["place", null], "count": ["number", 3], "time": ["time", "1:00"]},
+	"smoke": {"place": ["place", null], "count": ["number", 3], "time": ["time", "1:00"]},
 	"clock": {"what": ["text", null], "time": ["time", "10:00"], "ending": ["ending", "lost"]},
 	"rescue": {"who": ["who", "player"], "person": ["person", null], "place": ["place", null]},
 	"charge": {"who": ["who", "player"], "place": ["place", null], "time": ["time", "0:20"]},
@@ -86,9 +89,9 @@ func _begin(name: String) -> void:
 	values = {}
 	var groups: Array = _from.filter(func(id: String) -> bool: return mission.part_of(id) == "groups").map(mission.name_of)
 	# Whoever attacks isn't led by players. So their groups don't fill that blank, only "help" is for them, too.
-	if not name in ["help", "all_gone", "rescue", "charge"] and groups.any(func(n: String) -> bool: return mission.leader(mission.entry("groups." + n)) == "player"):
+	if not name in ["help", "call_in", "all_gone", "rescue", "charge"] and groups.any(func(n: String) -> bool: return mission.leader(mission.entry("groups." + n)) == "player"):
 		groups = groups if ALL[name].has("group") else []
-	elif groups.is_empty() and name in ["waves", "ambush", "alarm", "help", "chance"]:
+	elif groups.is_empty() and name in ["waves", "ambush", "alarm", "help", "call_in", "chance"]:
 		groups = _idle()
 	var areas: Array = _from.filter(func(id: String) -> bool: return mission.row_of(id) == "areas").map(mission.name_of)
 	var people: Array = _from.filter(func(id: String) -> bool: return mission.part_of(id) == "people").map(mission.name_of)
@@ -226,7 +229,10 @@ func _show() -> void:
 	all.add_child(both)
 	var names: VBoxContainer = look.column(2)
 	names.custom_minimum_size.x = 270
-	both.add_child(names)
+	# On a small screen there isn't room for all of them.
+	var shown: ScrollContainer = look.scroll()
+	shown.add_child(names)
+	both.add_child(shown)
 	var group := ButtonGroup.new()
 	for name in ALL:
 		var one: Button = parts.toggle(say(name), group)
@@ -237,6 +243,9 @@ func _show() -> void:
 			_begin(name)
 			_fill())
 		names.add_child(one)
+		if name == which:
+			shown.ensure_control_visible.call_deferred(one)
+	shown.custom_minimum_size = Vector2(282, minf(names.get_combined_minimum_size().y, window._root.size.y - 170.0))
 	var right: VBoxContainer = look.column(10)
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	both.add_child(right)
@@ -340,11 +349,14 @@ func _fill() -> void:
 # Enter goes on: to the first empty blank, and with none left it makes the trigger.
 func _wait_for_enter(on: Variant) -> void:
 	if is_instance_valid(on) and on.is_inside_tree() and is_open() and not window.blank.is_open():
-		window.by_keys.ready(on)
+		# Whoever goes on with Enter sees which blank is next, as with Tab.
+		window.by_keys.ready(on, _by_enter)
+	_by_enter = false
 
 
 func _ask(blank: String, near: Rect2) -> void:
 	window.blank.ask(near, ALL[which][blank][0], values[blank] if not (blank == "groups" and _is_new()) else null, func(now: Variant) -> void:
+		_by_enter = Input.is_key_pressed(KEY_ENTER) or Input.is_key_pressed(KEY_KP_ENTER)
 		values[blank] = now if not now is Array or not now.is_empty() else null
 		# For a click on the map this window has gone. It comes back with the answer.
 		if is_open():
@@ -618,6 +630,29 @@ func _make_help() -> void:
 	_trigger(say("help.name", {"who": _title(values.group)}), {"half": values.group}, values.groups.map(func(n: String) -> Dictionary: return {"send": n}))
 
 
+# What players call for stands on a button. They press it when they need it.
+func _make_call_in() -> void:
+	for n in values.groups:
+		mission.change("groups." + n, {"waits": true})
+	_trigger(values.text, {"called": values.text}, values.groups.map(func(n: String) -> Dictionary: return {"send": n}))
+
+
+func _make_shells() -> void:
+	_on_call({"fire": values.place})
+
+
+func _make_smoke() -> void:
+	_on_call({"smoke": values.place, "for": "0:40"})
+
+
+func _on_call(step: Dictionary) -> void:
+	var text: String = say(which + ".call", {"what": mission.title("places." + values.place)})
+	var id := _trigger(text, {"called": text}, [step])
+	var most := maxi(int(values.count), 1)
+	if id != "" and most > 1:
+		mission.change("events." + id, {"repeat": {"rest": values.time, "most": most}})
+
+
 func _make_chance() -> void:
 	_wait_to_attack(values.groups)
 	_trigger(say("chance"), {"after": values.time}, [{"pick": values.groups.duplicate(), "only": "waiting", "as": "chosen"}, {"send": "$chosen"}])
@@ -708,6 +743,7 @@ func _make_question() -> void:
 	mission.put_in(_asked, "then_ask.choices.1.say", values.second)
 	_trigger(mission.title(_asked), {"after": values.time}, [{"talk": mission.name_of(_asked)}])
 
+var _by_enter := false              # the last blank was filled with the keyboard
 var _asked := ""                   # the talk with the question that was just made
 
 

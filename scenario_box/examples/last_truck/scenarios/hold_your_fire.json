@@ -248,7 +248,7 @@
     },
     "charge": { "kind": "battle", "lines": [{ "who": "sima", "say": "@hold_your_fire.charge.1", "by": "radio" }] },
     "quiet_guns": { "kind": "story", "lines": [{ "who": "lind", "say": "@hold_your_fire.quiet_guns.1", "by": "radio" }] },
-    "mortars": { "kind": "battle", "lines": [{ "who": "voss", "say": "@mortars.1", "by": "radio" }] },
+    "mortars": { "kind": "battle", "lines": [{ "who": "voss", "say": "@hold_your_fire.mortars.1", "by": "radio" }] },
     "mortars_last": { "kind": "battle", "lines": [{ "who": "voss", "say": "@mortars_last.1", "by": "radio" }] },
     "far_wood": { "kind": "battle", "lines": [{ "who": "reyk", "say": "@hold_your_fire.far_wood.1", "by": "radio" }] },
     "mortars_wait": { "kind": "battle", "lines": [{ "who": "voss", "say": "@hold_your_fire.mortars_wait.1", "by": "radio" }] },

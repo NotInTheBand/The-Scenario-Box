@@ -192,6 +192,7 @@ func _process(seconds: float) -> void:
 	if not walk.is_open():
 		return set_process(false)
 	land.show_names(editor.window.desk.work == "map" and not editor.window.flat)
+	land.part_names(get_viewport().get_camera_3d())
 	_rest -= seconds
 	if _rest > 0.0:
 		return

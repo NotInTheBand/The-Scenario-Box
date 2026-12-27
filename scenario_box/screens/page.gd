@@ -28,7 +28,7 @@ extends CanvasLayer
 ##   added              {before}: the player added it here, so it can be removed here. `before`: the version it replaced, or ""
 ##   received           {keep, days}: it came from another player and goes away in so many days, unless it is kept. Missing for all others
 
-signal play(pack: String, scenario: String)
+signal play(pack: String, scenario: String)     # with what `picks` says
 ## "easy", "normal" or "hard"
 signal level_picked(to: String)
 signal closed
@@ -88,6 +88,7 @@ var _shown: Array[int] = []  # for each row, which of `entries` it is. The one p
 var _chosen := -1           # which of `entries`
 var _at := -1               # which row
 var _touched := false       # whether the player has done anything here yet
+var _brings := {}           # [pack, scenario] -> {value: answer}, what is taken along alone
 var _chosen_name := []      # pack and scenario, because `entries` may be new
 
 
@@ -135,7 +136,11 @@ func _ready() -> void:
 	var left: VBoxContainer = look.column(10)
 	_middle.add_child(left)
 	_search = look.field("", 60)
-	_search.text_changed.connect(func(_text: String) -> void: fill())
+	_search.text_changed.connect(func(_text: String) -> void:
+		fill()
+		# Enter plays what is chosen, so it has to be the one whose name was typed.
+		if not _rows.is_empty() and not _words().is_empty() and _is_named(entries[_shown[0]]) and not _is_named(entries[_chosen]):
+			_choose_row(0))
 	left.add_child(_search)
 	_chips = look.flow()
 	left.add_child(_chips)
@@ -235,9 +240,10 @@ func fill() -> void:
 		_add_row(last)
 		_list.add_child(look.gap(20))
 	var group = null
-	for i in entries.size():
-		if not _fits(entries[i], _filter) or not _is_found(entries[i]):
-			continue
+	var found := range(entries.size()).filter(func(i: int) -> bool: return _fits(entries[i], _filter) and _is_found(entries[i]))
+	if not _words().is_empty():
+		found = found.filter(func(i: int) -> bool: return _is_named(entries[i])) + found.filter(func(i: int) -> bool: return not _is_named(entries[i]))
+	for i: int in found:
 		var entry: Dictionary = entries[i]
 		if entry.get("group", "") != group:
 			if group != null:
@@ -314,6 +320,11 @@ static func _fits(entry: Dictionary, filter: String) -> bool:
 
 func _words() -> PackedStringArray:
 	return _search.text.to_lower().split(" ", false)
+
+
+# Whether the words are in the name itself. Those come first.
+func _is_named(entry: Dictionary) -> bool:
+	return Array(_words()).all(func(word: String) -> bool: return word in str(entry.title).to_lower())
 
 
 # Every word has to be in there somewhere, in any order.
@@ -625,6 +636,8 @@ func _sheet(entry: Dictionary) -> Control:
 
 	if not (entry.get("lacks", []) as Array).is_empty() and not _is_small() and (look.big < 1.3 or notice.is_empty() and before_all == null):
 		under.add_child(tips.line("needs"))
+	if not stopped and not entry.has("checking") and not _is_saved(entry) and not (entry.get("brings", []) as Array).is_empty():
+		_add_brings(under, entry)
 	var foot: HBoxContainer = look.row(20)
 	under.add_child(foot)
 	var needs: Array = entry.get("mods", [])
@@ -846,6 +859,36 @@ func _no_scenarios() -> Control:
 # Whether it takes somebody on the other side.
 static func _needs_others(entry: Dictionary) -> bool:
 	return entry.get("versus", false) == true and int(entry.get("seats", 1)) > 1
+
+
+# Alone, somebody plays all roles of a side, so they pick for all of them. Each button goes on to the next answer.
+func _add_brings(into: Control, entry: Dictionary) -> void:
+	var flow := HFlowContainer.new()
+	flow.add_theme_constant_override("h_separation", 8)
+	flow.add_theme_constant_override("v_separation", 8)
+	into.add_child(flow)
+	var label: Label = look.label(look.say("page.brings"), 14, look.SOFT)
+	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	flow.add_child(label)
+	for c in entry.brings:
+		var at := func() -> int:
+			var now: String = picks(entry.pack, entry.scenario).get(c.value, c.now)
+			return maxi(0, c.of.find_custom(func(a: Dictionary) -> bool: return a.answer == now))
+		var words := func() -> String:
+			var answer: String = c.of[at.call()].name
+			return (answer if c.name == "" else "%s: %s" % [c.name, answer]).to_upper() + "  ›"
+		var made: Button = look.chip(words.call())
+		made.set_meta("id", "brings_" + c.value)
+		made.pressed.connect(func() -> void:
+			var next: Dictionary = c.of[(at.call() + 1) % c.of.size()]
+			_brings.get_or_add([entry.pack, entry.scenario], {})[c.value] = next.answer
+			made.text = words.call())
+		flow.add_child(made)
+
+
+## What was picked for a battle alone: value -> answer.
+func picks(pack: String, scenario: String) -> Dictionary:
+	return _brings.get([pack, scenario], {})
 
 
 # On with the saved battle if there is one, unless it is to be from the start. Enter and a double click do what the main button does.

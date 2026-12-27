@@ -496,6 +496,21 @@ func check(text: String, on: bool, done: Callable) -> Button:
 	return made
 
 
+## Words of other languages can be longer than a panel is wide, and it would push "Play it" out of a small window. So a button ends in
+## "..." then, and a line goes on below.
+func keep_width(box: Control, most: float) -> void:
+	for one in box.get_children():
+		if one is Button and not one is OptionButton and one.text != "" and one.get_combined_minimum_size().x > most:
+			one.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			one.custom_minimum_size.x = most
+			if one.tooltip_text == "":
+				one.tooltip_text = one.text
+		elif one is Label and box is VBoxContainer and one.autowrap_mode == TextServer.AUTOWRAP_OFF and one.text_overrun_behavior == TextServer.OVERRUN_NO_TRIMMING and one.get_combined_minimum_size().x > most:
+			one.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		elif one is Container:
+			keep_width(one, most)
+
+
 func scroll(inside: Control) -> ScrollContainer:
 	var made := ScrollContainer.new()
 	made.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED

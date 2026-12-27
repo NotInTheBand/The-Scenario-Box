@@ -489,6 +489,19 @@ func is_outside(p: Vector2) -> bool:
 	return half > 0.0 and maxf(absf(p.x), absf(p.y)) >= half
 
 
+## The nearest spot at which a line of this layer may have a point. Roads, rivers, woods and fields may go on past the edge.
+func kept_in(p: Vector2, layer: String) -> Vector2:
+	var map: Variant = edits.scenario.get("map")
+	var half: float = map_data.half_of(map, survey if survey.get("code") == map.get("code") else {}) if map is Dictionary else 0.0
+	if half <= 0.0:
+		return p
+	if layer in ["country.roads", "country.rivers", "country.woods", "country.fields"]:
+		half += 390.0
+	elif layer in ["works", "buildings"]:
+		half -= 7.0
+	return p.clampf(-half, half)
+
+
 func house_at(p: Vector2) -> Dictionary:
 	var found: String = houses.at(p)
 	if found == "":

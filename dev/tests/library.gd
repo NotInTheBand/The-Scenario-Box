@@ -220,6 +220,26 @@ func test_the_sketch_keeps_secrets() -> void:
 	s.erase("level")
 	s.groups["easy"] = {"side": "west", "at": "road", "with": {"difficulty": "easy"}}
 	check(not lib.plan_of("x", s, "one").groups.has("easy"), "nobody who is only there on another difficulty")
+	var three := {"seats": {"a": {"side": "west"}, "b": {"side": "west"}, "c": {"side": "west", "if_empty": "b"}, "d": {"side": "west", "if_empty": "ai"}, "e": {"side": "east"}}}
+	same(lib.led_with(three, "a"), ["a", "b", "c"], "alone they lead the men of every role on their side, but not what the AI gets")
+	same(lib.led_with(three, "b", ["a", "b"]), ["b", "c"], "with others only what falls to them")
+	same(lib.led_with(three, "a", ["a", "b"]), ["a"], "and nothing that goes to somebody else")
+	same(lib.led_with({"seats": {"a": {"side": "west", "if_empty": "b"}, "b": {"side": "west", "if_empty": "a"}, "c": {"side": "west"}}}, "c"), ["a", "b", "c"], "roles that stand in for each other fall to whoever is there")
+	# The page and the story engine have to agree about it, for every number of players.
+	for pack in ["side_by_side", "face_to_face"]:
+		var folder: String = "res://scenario_box/examples/%s/scenarios" % pack
+		for file in DirAccess.get_files_at(folder):
+			var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join(file)))
+			var engine = load("res://scenario_box/story/engine.gd").new()
+			engine.s = data
+			var names: Array = data.seats.keys()
+			for count in range(1, names.size() + 1):
+				var there := names.slice(0, count)
+				engine._m = {"seats": {}}
+				for one in names:
+					engine._m.seats[one] = "player" if one in there else "empty"
+				for one in there:
+					same(lib.led_with(data, one, there), names.filter(func(x: String) -> bool: return engine._who_has(x) == one), "%s: whom %s leads with %d there, as in the story" % [file, one, count])
 	s.places.hill["name"] = "The hill"
 	s.places.ambush["name"] = "Ambush"
 	s.places.camp["name"] = "Camp"

@@ -257,7 +257,7 @@ func _side(ours: bool) -> String:
 
 func _counts(id: String) -> bool:
 	var goal: Variant = mission.entry(id)
-	return goal is Dictionary and not mission._yes(goal.get("optional"))
+	return goal is Dictionary and not mission._yes(goal.get("optional")) and not mission._yes(goal.get("once_open"))
 
 
 ## Is everything filled in that this goal needs, and does it still exist? One that triggers decide needs a trigger that does.

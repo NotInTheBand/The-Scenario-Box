@@ -476,7 +476,7 @@
       "do": [
         {
           "if": { "value": "difficulty", "equals": "hard" },
-          "then": [{ "fail": "tank_must" }, { "end": "lost", "why": "@tank.lost_tank" }],
+          "then": [{ "fail": "tank_must" }, { "fail": "take_farm" }, { "fail": "take_ridge" }, { "fail": "hold_ridge" }, { "end": "lost", "why": "@tank.lost_tank" }],
           "else": [{ "fail": "tank_back" }, { "talk": "tank_lost" }]
         }
       ]

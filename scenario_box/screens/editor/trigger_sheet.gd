@@ -167,7 +167,7 @@ func _fill_head() -> void:
 	if e is Dictionary:
 		_head.add_child(parts.button("", func() -> void: desk.choose([]), "left", say(desk.layer + ".back")))
 	var title: Label = look.label(mission.title(id) if e is Dictionary else say("head." + desk.layer), 17, look.INK, 640)
-	title.custom_minimum_size.x = minf(title.get_combined_minimum_size().x * 1.05 + 14, 170.0 if window._is_narrow else 400.0)
+	title.custom_minimum_size.x = minf(title.get_combined_minimum_size().x * 1.05 + 14, 400.0)          # `_fit_head` takes what the buttons need
 	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_head.add_child(title)
 	_name = title

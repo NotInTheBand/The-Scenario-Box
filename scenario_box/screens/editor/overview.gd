@@ -92,7 +92,9 @@ static func mark(on: CanvasItem, to: Transform2D, there: Dictionary, colour: Col
 	var from: Vector2 = to * Vector2(there.from[0], there.from[1])
 	var side := from.direction_to(at).orthogonal() * maxf(from.distance_to(at) * NARROW, 5.0)
 	if from.distance_to(at) > 1.0:          # from straight above there is nothing to fill
-		on.draw_colored_polygon(PackedVector2Array([from, at + side, at - side]), Color(colour, strong))
+		# It fades away, or close by it would look like water that ends in a straight line.
+		var far := Color(colour, strong * 0.1)
+		on.draw_polygon(PackedVector2Array([from, at + side, at - side]), PackedColorArray([Color(colour, strong), far, far]))
 	on.draw_polyline(PackedVector2Array([at + side, from, at - side]), ink, 1.5, true)
 	on.draw_circle(from, 4.0, ink, true, -1.0, true)
 	on.draw_circle(from, 2.5, colour, true, -1.0, true)

@@ -291,6 +291,7 @@
     },
     "north_soon": { "kind": "battle", "lines": [{ "who": "fenn", "say": "@loads.n1", "by": "radio" }] },
     "south_soon": { "kind": "battle", "lines": [{ "who": "fenn", "say": "@loads.s1", "by": "radio" }] },
+    "middle_soon_empty": { "kind": "battle", "lines": [{ "who": "haddad", "say": "@loads.t.middle_soon_empty", "by": "radio" }] },
     "middle_soon": { "kind": "battle", "lines": [{ "who": "haddad", "say": "@loads.mi1", "by": "shout" }] },
     "north_lost": { "kind": "battle", "lines": [{ "who": "haddad", "say": "@loads.nl", "by": "radio" }] },
     "south_lost": { "kind": "battle", "lines": [{ "who": "haddad", "say": "@loads.sl", "by": "radio" }] },
@@ -329,6 +330,7 @@
     "half_a_minute": { "kind": "battle", "lines": [{ "who": "warden", "say": "@loads.t.half_a_minute", "by": "shout" }] },
     "no_trucks": { "kind": "story", "lines": [{ "who": "tilly", "say": "@loads.t.no_trucks", "by": "radio" }] },
     "trucks_stand": { "kind": "battle", "lines": [{ "who": "tilly", "say": "@loads.x.trucks_stand", "by": "radio" }] },
+    "nobody_drives": { "kind": "battle", "lines": [{ "who": "haddad", "say": "@loads.t.nobody_drives", "by": "radio" }] },
     "trucks_still_stand": { "kind": "battle", "lines": [{ "who": "haddad", "say": "@loads.x.trucks_still_stand", "by": "radio" }] },
     "clock_seven": { "kind": "battle", "lines": [{ "who": "warden", "say": "@loads.x.clock_seven", "by": "radio" }] },
     "clock_four": { "kind": "battle", "lines": [{ "who": "warden", "say": "@loads.x.clock_four", "by": "radio" }] },
@@ -634,7 +636,13 @@
       "do": [{ "talk": "middle_empty" }]
     },
     "ambushes": {
-      "when": { "after": "4:30" },
+      "note": "By the clock, or sooner for quick drivers: the roads need their escort.",
+      "when": {
+        "any": [
+          { "after": "4:30" },
+          { "all": [{ "after": "2:15" }, { "value": "loaded", "at_least": 4 }, { "not": { "value": "difficulty", "equals": "easy" } }] }
+        ]
+      },
       "do": [{ "send": "north_ambush" }, { "talk": "blocks", "meanwhile": true }, { "wait": "1:30" }, { "send": "south_ambush" }]
     },
     "north_falls": {
@@ -682,7 +690,13 @@
       ]
     },
     "second_attack": {
-      "when": { "after": "3:15" },
+      "note": "By the clock, or once three loads are on their way.",
+      "when": {
+        "any": [
+          { "after": "3:15" },
+          { "all": [{ "after": "1:45" }, { "value": "loaded", "at_least": 3 }, { "not": { "value": "difficulty", "equals": "easy" } }] }
+        ]
+      },
       "do": [{ "set": "north_is_next", "to": true }, { "set": "south_is_next", "to": true }]
     },
     "north_begins": {
@@ -704,10 +718,16 @@
       ]
     },
     "middle_begins": {
-      "when": { "after": "5:45" },
+      "note": "By the clock, or sooner for quick drivers, so that Midford is fought for before it is empty.",
+      "when": {
+        "any": [
+          { "after": "5:45" },
+          { "all": [{ "after": "2:45" }, { "value": "loaded", "at_least": 5 }, { "not": { "value": "difficulty", "equals": "easy" } }] }
+        ]
+      },
       "do": [
         { "mark": "@loads.m.from", "place": "from_east", "ink": "red" },
-        { "talk": "middle_soon", "meanwhile": true },
+        { "if": { "value": "left_middle", "at_least": 1 }, "then": [{ "talk": "middle_soon", "meanwhile": true }], "else": [{ "talk": "middle_soon_empty", "meanwhile": true }] },
         { "wait": "0:30" },
         { "send": "middle_attack" },
         { "wait": "0:30" },
@@ -715,7 +735,13 @@
       ]
     },
     "they_go_for_the_bridge": {
-      "when": { "after": "8:00" },
+      "note": "By the clock, or once seven loads are on their way.",
+      "when": {
+        "any": [
+          { "after": "8:00" },
+          { "all": [{ "after": "4:15" }, { "value": "loaded", "at_least": 7 }, { "not": { "value": "difficulty", "equals": "easy" } }] }
+        ]
+      },
       "do": [{ "talk": "rush_soon", "meanwhile": true }, { "wait": "0:30" }, { "send": "rush" }]
     },
     "more_time_is_asked": {
@@ -803,6 +829,19 @@
     "trucks_still_stand": {
       "when": { "all": [{ "after": "2:25" }, { "value": "saved", "at_most": 0 }, { "value": "aboard", "at_most": 0 }] },
       "do": [{ "if": { "not": { "after": "3:15" } }, "then": [{ "talk": "trucks_still_stand", "meanwhile": true }] }]
+    },
+    "nobody_drives": {
+      "when": {
+        "all": [
+          { "after": "3:15" },
+          { "value": "aboard", "at_most": 0 },
+          { "is": "=left_north + left_south + left_middle >= 1" },
+          { "not": { "value": "over" } }
+        ]
+      },
+      "stays_true": "1:10",
+      "repeat": { "rest": "1:00", "most": 3 },
+      "do": [{ "talk": "nobody_drives", "meanwhile": true }]
     },
     "clock_seven": {
       "when": { "all": [{ "after": "1:30" }, { "value": "bridge_in", "at_most": 420 }, { "not": { "value": "over" } }] },

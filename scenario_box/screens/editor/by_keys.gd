@@ -43,8 +43,8 @@ func key(over: Control, event: InputEventKey) -> bool:
 
 
 ## Gives this one the focus without showing it, so that Enter presses it.
-func ready(button: Control) -> void:
-	_take(button, true)
+func ready(button: Control, seen := false) -> void:
+	_take(button, not seen)
 
 
 ## Everything in there that can be pressed or filled in, in the order in which it stands.

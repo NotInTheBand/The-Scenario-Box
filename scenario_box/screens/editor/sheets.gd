@@ -74,7 +74,10 @@ func _fill_now() -> void:
 	_all.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	var some: Array = sheet.mission.ids(row)
 	if some.is_empty():
-		_all.add_child(sheet.look.paragraph(say(row + ".none"), 5, 16, sheet.look.SOFT))
+		if row == "endings":
+			_all.add_child(sheet.look.paragraph(say(row + ".none"), 5, 16, sheet.look.SOFT))
+		else:
+			_all.add_child(sheet.parts.nothing_yet(say(row + ".none"), [[say("new." + row), sheet.window.begin_entry.bind(row)]]))
 	if row == "endings":
 		_usual_endings()
 	for id in some.slice(0, 100):

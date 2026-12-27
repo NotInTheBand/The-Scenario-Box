@@ -36,9 +36,7 @@ func fill(into: VBoxContainer) -> void:
 	_from = ""
 	_drop = {}
 	if mission.ids("triggers").is_empty():
-		into.add_child(look.paragraph(say("triggers.none"), 4, 16, look.SOFT))
-		into.add_child(look.gap(6))
-		into.add_child(lines._add_button("new.triggers", func(_b: Button) -> void: window.new_entry("triggers")))
+		into.add_child(parts.nothing_yet(say("triggers.none"), [[say("new.triggers"), window.new_entry.bind("triggers")], [say("ready.open"), window.ready_made.open]]))
 		return
 	if mission.ids("triggers").size() >= SEARCH_FROM:
 		var find: LineEdit = parts.field(_wanted, Callable(), say("triggers.find"), 60)

@@ -55,6 +55,7 @@ var _map := {}
 var _half := 0.0
 var _land := {}
 var _survey := {}
+var _by_code := {}          # layer -> name -> entry: the land as the map's code made it, as far as the editor knows it
 var _plots := []                 # the ground of each house in the survey, worked out once
 var _root := "map."         # what goes before an id to say where it is
 var _good := {}             # layer -> name -> entry: what has a usable shape
@@ -66,7 +67,9 @@ func setup(map_data) -> void:
 
 
 ## What is wrong, worst first: [{"level", "text", "where", and perhaps "id", "at", "near"}].
-func check(scenario: Dictionary, survey := {}) -> Array:
+## `by_code`: the land before the maker changed any, because `survey` shows it as it is now.
+func check(scenario: Dictionary, survey := {}, by_code := {}) -> Array:
+	_by_code = by_code
 	_found = []
 	_wrong = 0
 	_root = "map."
@@ -1346,8 +1349,10 @@ func _road_net() -> void:
 		return                  # some of it comes from the code, and nobody knows how it looks
 	var net := _net(roads, towns, starts, _roads)
 	var before := {"dead": [], "cut": []}
-	if _survey.has("country") and not (net.dead.is_empty() and net.cut.is_empty()):
-		var old: Dictionary = _d.land({}, _survey)
+	# A survey of a map with drawn roads has those, too. So what the code alone made counts, where the editor still knows it.
+	var is_own := is_same(_survey.get("own"), true) and not _by_code.has("roads")
+	if _survey.has("country") and not is_own and not (net.dead.is_empty() and net.cut.is_empty()):
+		var old: Dictionary = _d.land({}, {"country": _survey.country.merged(_by_code, true)} if _survey.country is Dictionary else _survey)
 		var ground := Ground.new()
 		for n in old.roads:
 			ground.add_line(_d.points_of("country.roads", old.roads[n]), _d.width_of("country.roads", old.roads[n]), n)

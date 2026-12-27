@@ -436,6 +436,20 @@ func scroll(inside: Control) -> ScrollContainer:
 	return made
 
 
+## A list with nothing in it: what it is for, and the way to begin. `ways`: [[text, what to do], ...], the usual one first.
+func nothing_yet(text: String, ways: Array) -> Control:
+	var made := PanelContainer.new()
+	made.add_theme_stylebox_override("panel", frame(Color(1, 1, 1, 0.025), EDGE, 24, 20))
+	var all: VBoxContainer = look.column(16)
+	made.add_child(all)
+	all.add_child(look.paragraph(text, 5, 16, look.INK))
+	var row: HBoxContainer = look.row(8)
+	all.add_child(row)
+	for way in ways:
+		row.add_child(main_button(way[0], way[1]) if way == ways[0] else button(way[0], way[1]))
+	return made
+
+
 ## Name on the left, something to fill in on the right.
 func pair(name: String, what: Control, unit := "") -> HBoxContainer:
 	var made: HBoxContainer = look.row(8)

@@ -581,7 +581,6 @@
   "map.before.none": "Auf diesem PC gibt es keine Kopie der Karte ohne deine Änderungen. Sie entsteht, wenn die Karte geöffnet wird, bevor etwas darauf gezeichnet ist.",
   "map.one.from_code": "Das kommt aus dem Kartencode. Mit deiner ersten Änderung wird die ganze Ebene deine.",
   "map.one.locked": "Gesperrt, damit es nicht aus Versehen bewegt wird.",
-  "map.one.name_tip": "Der Name. In der Datei steht er in Kleinbuchstaben, mit _ statt Leerzeichen",
   "map.one.kind": "Art",
   "map.one.place": "Ort",
   "map.one.length": "Länge",

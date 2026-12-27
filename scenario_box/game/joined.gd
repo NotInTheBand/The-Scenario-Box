@@ -118,7 +118,7 @@ func _process(seconds: float) -> void:
 			_give_back()
 			if not field.menu_is_up():
 				field.leave()
-			told.emit({"m": "problem", "text": "The match of the host couldn't be joined. You can try it again."})
+			told.emit(_with_war({"m": "problem", "text": "The match of the host couldn't be joined. You can try it again."}))
 	elif is_ == Is.IN and field.menu_is_up():
 		_over()
 
@@ -141,11 +141,15 @@ func _build() -> void:
 
 func _over() -> void:
 	_give_back()
-	var message := {"m": "left", "then": "together"}
+	told.emit(_with_war({"m": "left", "then": "together"}))
+
+
+# On every way out, also when nobody got in: has the player's saved war stayed as it was?
+func _with_war(message: Dictionary) -> Dictionary:
 	if war.can_put_back():
 		message["warning"] = "Your saved war isn't what it was before this scenario. A copy is in %s." % ProjectSettings.globalize_path(war.copies)
 		log_line.emit(message.warning)
-	told.emit(message)
+	return message
 
 
 func _give_back() -> void:

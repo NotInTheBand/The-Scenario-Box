@@ -1314,6 +1314,8 @@ func _joined(message: Dictionary) -> void:
 			_playing = {}
 			_open_together()
 			screens.tell_together({"m": "note", "text": message.text})
+			if message.has("warning"):
+				screens.show({"m": "left", "warning": message.warning})
 
 
 # What a player does during a battle together. True if that settles it.

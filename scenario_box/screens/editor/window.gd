@@ -37,6 +37,9 @@ func _mission_found() -> Array:
 		made["raw"] = str(f.text)
 		made["text"] = _in_our_words(str(f.text), true)
 		out.append(made)
+	# What only the editor notices, because the checker doesn't know who stands where on this land.
+	for one in _details.mission_details.leavers().slice(0, 4):
+		out.append({"level": "warning", "id": one[0], "where": one[0], "spot": "", "raw": mend.THEY_LEAVE, "text": _say("acts.leaves", {"who": ", ".join(one[1].slice(0, 3).map(mission.title))})})
 	return out
 
 
@@ -1630,7 +1633,7 @@ func _fill_top() -> void:
 		b.get_meta("sign").colour = Color(look.INK, 0.35 if b.disabled else 1.0)
 	var some: Array = found.filter(func(f: Dictionary) -> bool: return open and not first_steps.covers(f))
 	var bad: int = some.filter(func(f: Dictionary) -> bool: return f.level != "note").size()
-	var begun: int = first_steps.left() if open and desk.work == "mission" and bad == 0 and first_steps.is_wanted() else 0
+	var begun: int = first_steps.left() if open and desk.work == "mission" and bad == 0 and first_steps.is_beginning() else 0
 	var waits: int = _left_in_mission()
 	var mission_waits: bool = desk.work == "map" and waits > 0
 	_count.tooltip_text = _say("problems.mission", {"count": waits}) if mission_waits else ""
@@ -2836,7 +2839,7 @@ func _fill_problems() -> void:
 
 # What a mission still needs, seen from the side of the map: the steps of the list while there is one, or else its mistakes.
 func _left_in_mission() -> int:
-	return maxi(first_steps.left(), 1) if _mission_errors > 0 and desk.edits != null and first_steps.is_wanted() else _mission_errors
+	return maxi(first_steps.left(), 1) if _mission_errors > 0 and desk.edits != null and first_steps.is_beginning() else _mission_errors
 
 
 var _problems_for := []            # what was chosen when they were listed

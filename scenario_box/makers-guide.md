@@ -296,10 +296,10 @@ Players pick the difficulty before the battle. Normal is what you built. What ea
 ## Several missions in a row
 <!-- here: campaign -->
 
-A campaign begins with the mission that is open. Add the next mission makes a second one, on the same map or on another, for the same players. Under Campaign you see all of them, and Open takes you from one to the other.
+A campaign begins with the mission that is open. Add the next mission makes a second one, on the same map or on another, for the same players. Tick who is in it again: on the same map they come with their group. Under Campaign you see all of them, and Open takes you from one to the other.
 
 - Each ending leads somewhere: to another mission, to the same one again, or to the end. Another way makes it depend on an ending of your own or on what is remembered.
-- What is remembered goes from mission to mission. One mission sets "Bridge stands" with a trigger, and a later one asks it, like any switch of its own.
+- What is remembered goes from mission to mission. One mission sets "Bridge stands" with a trigger, and a later one asks it, like any switch of its own. A goal that isn't needed to win is quicker: press Whether it was reached, open the later mission, and choose with What it changes here what happens then, such as more soldiers.
 - Who stays dead has the people whose death counts. Whoever is ticked there and falls isn't in the missions after it.
 
 To try it, play the first mission with Play it or in the dry run. When it ends, you can go on with the next one, which knows what happened before. To try a later mission alone, open it and choose under Try it as if what is remembered and who is dead.

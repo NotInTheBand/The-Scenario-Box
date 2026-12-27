@@ -746,7 +746,7 @@ func where_is(id: String) -> String:
 		var passed := []
 		for p in points_of(id):
 			for town in towns:
-				if town not in passed and hold_of(town).distance_to(p) < map_data.width_of("country.towns", entry(town)) * 0.5 + 30.0:
+				if town not in passed and entry(town) is Dictionary and hold_of(town).distance_to(p) < map_data.width_of("country.towns", entry(town)) * 0.5 + 30.0:
 					passed.append(town)
 		if passed.size() > 1:
 			return say("where.joins", {"from": title_of(passed[0]), "to": title_of(passed[-1])})
@@ -755,6 +755,8 @@ func where_is(id: String) -> String:
 	var best := ""
 	var least := INF
 	for town in towns:
+		if not entry(town) is Dictionary:
+			continue
 		var far: float = hold_of(town).distance_to(at) - map_data.width_of("country.towns", entry(town)) * 0.5
 		if far < least:
 			best = town
@@ -1396,7 +1398,22 @@ func _add_to_mission(made: Dictionary) -> String:
 		if whom != "":
 			mission.change(id, {"owner": "story", "order": hold_there(id)})
 			tell(say("acts.guards", {"who": mission.title(whom)}))
+		else:
+			_keep_place(id)
 	return id
+
+
+# Whoever is put into a village or an area is there to hold it. "Go for the enemy" would leave it empty.
+func _keep_place(id: String) -> void:
+	var at: Variant = mission.stands(id)
+	if not at is Vector2:
+		return
+	if town_at(at) == "" and not mission.ids("areas").any(func(area: String) -> bool: return is_in_area(at, area)):
+		return
+	var order := hold_there(id)
+	if order.has("place"):
+		mission.change(id, {"owner": "story", "order": order})
+		tell(say("acts.keeps", {"place": mission.title("places." + order.place)}))
 
 
 func _somebody_to_guard(id: String) -> String:

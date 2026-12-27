@@ -2,7 +2,7 @@ extends RefCounted
 ## What comes next in a new mission: a short list on the right, with a button for the next step. It is worked out from the
 ## scenario each time and never kept in it. It goes once the mission was tried, or when the maker hides it.
 
-const STEPS := ["map", "ours", "theirs", "goal", "trigger", "play"]
+const STEPS := ["map", "ours", "theirs", "goal", "trigger", "tell", "play"]
 ## Without these nothing can be played.
 const NEEDED := ["map", "ours", "theirs", "goal"]
 
@@ -49,6 +49,11 @@ func is_wanted() -> bool:
 	return _is_new
 
 
+## Whether the mission is still being begun, with this list or with the guide: what is missing is a step then and no mistake.
+func is_beginning() -> bool:
+	return window.guided.on or is_wanted()
+
+
 func is_done(step: String) -> bool:
 	match step:
 		"map":
@@ -64,6 +69,8 @@ func is_done(step: String) -> bool:
 		"trigger":
 			# One that nobody has filled in yet doesn't say anything.
 			return mission.all_of("events").values().any(func(e: Variant) -> bool: return e is Dictionary and e.has("when") and e.get("do") is Array and not e.do.is_empty())
+		"tell":
+			return mission.briefing().any(func(line: Variant) -> bool: return line is Dictionary and str(line.get("say", "")) != "")
 	return window.played
 
 
@@ -71,7 +78,7 @@ func is_done(step: String) -> bool:
 func next() -> String:
 	for step in STEPS:
 		if not is_done(step):
-			return "mend" if step in ["trigger", "play"] and not _wrong().is_empty() else step
+			return "mend" if step in ["trigger", "tell", "play"] and not _wrong().is_empty() else step
 	return "play"
 
 
@@ -83,7 +90,7 @@ func _wrong() -> Array:
 func covers(f: Dictionary) -> bool:
 	var said: Array = window.advice.on(str(f.get("raw", "")))
 	var step: String = {"no_end": "goal", "no_group": "ours"}.get(said[0] if not said.is_empty() else "", "")
-	return step != "" and is_wanted() and not is_done(step)
+	return step != "" and is_beginning() and not is_done(step)
 
 
 ## How many steps are missing before it can be played.
@@ -156,6 +163,9 @@ func do_it(step: String) -> void:
 		"trigger":
 			window.set_work("mission")
 			window.new_entry("triggers")
+		"tell":
+			window.set_work("mission")
+			desk.take_layer("briefing")
 		"mend":
 			window._go_to_problem(_wrong()[0])
 		"play":

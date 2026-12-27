@@ -52,7 +52,10 @@ const FOR := {
 	"Nothing asks what was answered here": "_follows",
 	"The players lose here because": "_show_time",
 	"No event ever goes to the stage": "_stage_out",
+	THEY_LEAVE: "_let_stay",
 }
+## What the editor finds by itself (`_mission_found` in `window.gd`): nobody is left at a goal.
+const THEY_LEAVE := "The defenders of this place go for the enemy."
 const LATER := "1:00"
 const SOON := "0:05"
 const REST := "0:30"
@@ -120,6 +123,13 @@ func _road_there(_f: Dictionary, name: String) -> Array:
 	if not window.desk.entry(id) is Dictionary or window.desk.has_road(id):
 		return []
 	return [[window._say("one.lead_road"), func() -> void: window.desk.lead_road_to(id)]]
+
+
+func _let_stay(f: Dictionary, _name: String) -> Array:
+	for one in window._details.mission_details.leavers():
+		if one[0] == f.get("id"):
+			return [[window._say("acts.let_stay"), window._details.mission_details.let_stay.bind(one[1])]]
+	return []
 
 
 func _nobody_sends(f: Dictionary, _name: String) -> Array:

@@ -209,7 +209,7 @@ func _mission() -> void:
 	name_field = title
 	_all.add_child(title)
 	# Hardly anybody needs the settings before the mission has soldiers and a goal. Until then one sentence says how they are.
-	if window.first_steps.is_wanted() and not settings_open:
+	if window.first_steps.is_beginning() and not settings_open:
 		_all.add_child(look.paragraph(_settings_in_words(s), 6, 13, look.SOFT))
 		_all.add_child(parts.button(say("mission.settings"), func() -> void:
 			settings_open = true
@@ -1224,8 +1224,6 @@ func _goal(e: Dictionary) -> void:
 		for key in kinds:
 			if key != word:
 				_field(key, kinds[key], e.get(key), known.get("may", {}).has(key), func(now: Variant) -> void: _change_goal(e, {key: now}), known)
-	if word is String and word == "take" and e.get("place") is String:
-		_who_leaves("places." + e.place)
 	if word is String and word == "keep_alive" and not mission._yes(e.get("optional")):
 		_all.add_child(look.paragraph(say("goal.death_loses"), 3, 13, look.FAINT))
 	if mission.led_by_players().size() > 1:
@@ -1241,21 +1239,39 @@ func _goal(e: Dictionary) -> void:
 	_blank(say("talk.heard_by"), "hearer", e.get("heard_by"), func(now: Variant) -> void: _change({"heard_by": now if not parts.same(now, "everyone") else null}), true, say("goal.whole_side"))
 	_tall(say("goal.needed"), parts.choice([[false, say("yes")], [true, say("no")]], mission._yes(e.get("optional")), func(on: bool) -> void: _change({"optional": true if on else null})))
 	_tall(say("goal.opens"), parts.choice([[false, say("goal.at_start" if not e.get("after") is String else "goal.at_once_after")], [true, say("goal.by_trigger")]], mission._yes(e.get("waits")), func(on: bool) -> void: _change({"waits": true if on else null})))
+	if window.missions.is_there() and mission._yes(e.get("optional")):
+		var kept: String = window.missions.kept_by(_id)
+		if kept == "":
+			_all.add_child(parts.button(say("goal.remember"), window.missions.remember_goal.bind(_id), "plus", say("goal.remember_tip")))
+		else:
+			_all.add_child(look.paragraph(say("goal.is_kept", {"what": mission.title("values." + kept)}), 3, 13, look.FAINT))
 	_blank(say("goal.after"), "goal", e.get("after"), func(now: Variant) -> void: _change({"after": now}), true, say("goal.no_after"))
 	_note(e)
 	_happens()
 	_buttons()
 
 
-# Taking a place is no fight when its defenders run off at the start.
-func _who_leaves(place: String) -> void:
-	var some: Array = mission.ids("groups").filter(func(id: String) -> bool:
+## Taking a place is no fight when its defenders run off at the start: [[goal, those who leave], ...].
+func leavers() -> Array:
+	var out := []
+	for id in mission.ids("goals"):
+		var goal: Dictionary = mission.entry(id)
+		if goal.get("do") is String and goal["do"] == "take" and goal.get("place") is String:
+			var some := _who_leaves("places." + goal.place)
+			if not some.is_empty():
+				out.append([id, some])
+	return out
+
+
+func _who_leaves(place: String) -> Array:
+	return mission.ids("groups").filter(func(id: String) -> bool:
 		var at: Variant = mission.stands(id)
 		return at is Vector2 and mission.is_enemy(mission.side_of(id)) and mission.acts(mission.entry(id)) == "hunt" and not mission._yes(mission.entry(id).get("waits")) and desk.is_in_area(at, place))
-	if some.is_empty():
-		return
-	_all.add_child(look.paragraph(say("acts.leaves", {"who": ", ".join(some.slice(0, 3).map(mission.title))}), 4, 13, look.WARN))
-	_all.add_child(parts.button(say("acts.let_stay"), _act.bind(some, "defend")))
+
+
+## Those who would leave stay and defend.
+func let_stay(some: Array) -> void:
+	_act(some, "defend")
 
 
 # A text that the editor wrote follows what the goal asks for. One that the maker wrote stays.

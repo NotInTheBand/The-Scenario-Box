@@ -57,6 +57,16 @@ func when_this(near := _middle()) -> void:
 		_then_what.call_deferred(near, id, what[0], what[1], _around.bind(id, what[0]) if what[0].has("near") else Callable()))
 
 
+## What becomes of something that the campaign remembers, in the mission that is open.
+func when_value(value: String, near: Rect2) -> void:
+	var id := "values." + value
+	var all := _what_happens(id)
+	if str(mission.value_of(value).get("type")) == "switch":
+		all.append([{"value": value, "equals": false}, say("when.value_off")])
+	window.blank.choose_from(near, all.map(func(one: Array) -> Array: return [one, one[1], "", mission.title(id)]), say("list.search"), func(what: Array) -> void:
+		_then_what.call_deferred(near, id, what[0], what[1]))
+
+
 # Somebody comes near a group or person: that needs an area that goes along with them, and one is enough for all triggers.
 func _around(id: String, condition: Dictionary) -> Dictionary:
 	var area := area_around(id)
@@ -104,7 +114,7 @@ func _what_happens(id: String) -> Array:
 		"events":
 			all.append([{"after": "0:30", "since": name}, say("when.has_run")])
 		"values":
-			if str(mission.entry(id).get("type")) == "number":
+			if str(mission.value_of(name).get("type")) == "number":
 				all.append([{"value": name, "at_least": null}, say("when.number")])
 				all.append([{"ran_out": name}, say("when.ran_out")])
 			else:

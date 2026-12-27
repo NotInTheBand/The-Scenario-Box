@@ -198,6 +198,7 @@ func close() -> void:
 	_forget_review()
 	_reader = null
 	_rows = []
+	_said_hunt = false
 	_tracks = {}
 
 
@@ -254,6 +255,7 @@ func _begin(up_to: float) -> void:
 	_tracks = {}
 	_tracked = 0.0
 	_rows = []
+	_said_hunt = false
 	_read_to = 0
 	_question = {}
 	_waiting_known = -9.0
@@ -469,6 +471,9 @@ func _track(n: String) -> void:
 		_tracks[n].append(p)
 
 
+var _said_hunt := false          # that groups led by the game don't move here, which is said once
+
+
 # --- What happened, in words ---------------------------------------------------------------------
 
 func _take(what: Dictionary) -> void:
@@ -486,6 +491,10 @@ func _take(what: Dictionary) -> void:
 	var text := _line(what)
 	if text == "":
 		return
+	var sent: Variant = what.does.get("send") if what.get("does") is Dictionary else null
+	if sent is String and mission.entry("groups." + sent) is Dictionary and mission.acts(mission.entry("groups." + sent)) == "hunt" and not _said_hunt:
+		_said_hunt = true
+		text += "\n" + _say("hunts")
 	if _rows.is_empty() or what.t - _rows[-1].t > 1.0 or _rows[-1].has("end"):
 		_rows.append({"t": what.t, "title": "", "lines": []})
 	_rows[-1].lines.append(text)
@@ -930,7 +939,9 @@ func _draw_time() -> void:
 func _write_time(font: Font, at: Vector2, text: String, colour: Color) -> float:
 	var wide := minf(font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x, 190.0)
 	at.x = clampf(at.x - 5.0, 4.0, _time.size.x - wide - 4.0)
-	_time.draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, 190.0, 13, colour)
+	while text.length() > 1 and font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x > 190.0:
+		text = text.trim_suffix("…").left(-1).strip_edges() + "…"
+	_time.draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, colour)
 	return at.x + wide + 14.0
 
 

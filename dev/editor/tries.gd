@@ -4042,8 +4042,8 @@ func _next_and_play() -> void:
 	await _take("any other")
 	await t._wait(0.1)
 	await escape(2)
-	ok("an empty trigger doesn't count: " + list.next(), list.next() != "play")
-	mission.put(mission.ids("triggers")[0], {"name": "Never", "when": {"after": "90:00"}, "do": [{"wait": "0:01"}]})
+	ok("an empty trigger doesn't stay, and doesn't count: " + list.next(), mission.ids("triggers").is_empty() and list.next() != "play")
+	mission.add("events", {"name": "Never", "when": {"after": "90:00"}, "do": [{"wait": "0:01"}]}, "never")
 	w.check()          # on a slow computer it takes longer than one waits here
 	ok("then players are told what it is about", list.next() == "tell")
 	list.do_it("tell")

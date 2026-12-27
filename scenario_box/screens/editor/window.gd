@@ -2064,7 +2064,9 @@ func _tight_width() -> float:
 
 func _tile(which: String, kind: String, text: String) -> Button:
 	var made: Button = parts.toggle("", null, "", text)
-	made.custom_minimum_size = Vector2(_tight_width(), 40) if _tight else Vector2(_wide, 66)
+	# With a drawn picture in it a tool is a little higher, or nobody could make out what the picture shows.
+	var more := MODEL_MORE if not _tight and _has_models(which if which != "" else desk.layer) else 0.0
+	made.custom_minimum_size = Vector2(_tight_width(), 40) if _tight else Vector2(_wide, 66 + more)
 	var on: bool = desk.tool.layer == which and (which == "" or desk.tool.kind == kind)
 	made.button_pressed = on
 	made.pressed.connect(func() -> void:
@@ -2075,7 +2077,7 @@ func _tile(which: String, kind: String, text: String) -> Button:
 	var picture := Control.new()
 	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	picture.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	picture.offset_bottom = 34
+	picture.offset_bottom = 34 + more
 	if which == "":
 		var sign = parts.Sign.new()
 		sign.kind = "select"
@@ -2083,7 +2085,9 @@ func _tile(which: String, kind: String, text: String) -> Button:
 		sign.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		sign.set_anchors_preset(Control.PRESET_FULL_RECT)
 		picture.add_child(sign)
-	elif _tight or not _show_model(picture, which, kind):
+	elif more > 0.0:
+		_show_model(picture, which, kind)
+	else:
 		picture.draw.connect(_draw_tile.bind(picture, which, kind))
 	made.add_child(picture)
 	var press: int = desk.kinds(which).find(kind) + 1 if which != "" else 0
@@ -2105,7 +2109,7 @@ func _tile(which: String, kind: String, text: String) -> Button:
 	label.max_lines_visible = 2
 	label.add_theme_constant_override("line_spacing", -3)
 	label.set_anchors_preset(Control.PRESET_FULL_RECT)
-	label.offset_top = 33
+	label.offset_top = 33 + more
 	label.offset_left = 1
 	label.offset_right = -1
 	label.offset_bottom = -2
@@ -2114,28 +2118,40 @@ func _tile(which: String, kind: String, text: String) -> Button:
 
 
 const MODELS := {"groups": "editor/unit_", "works": "editor/work_", "buildings": "editor/building_", "props": "editor/thing_"}
+const SIGN_ONLY := {"groups": ["at", "mortar"]}      # there is no picture of these. They show their sign as large as the pictures beside them
+const MODEL_MORE := 18.0
 
-## The drawn picture of a tool, with its sign on the map in the corner, because that is what one finds again there. False if the
-## player doesn't want pictures, or if one is missing in this row: half a row of pictures looks like a mistake.
-func _show_model(on: Control, which: String, kind: String) -> bool:
-	if not MODELS.has(which) or desk.kinds(which).any(func(one: String) -> bool: return look.picture(MODELS[which] + one) == null):
-		return false
-	var box: Control = look.picture_box(MODELS[which] + kind, Vector2.ZERO)
-	if box == null:
-		return false
+## Does every tool of this row have a drawn picture, or is known to do without? Half a row of pictures looks like a mistake.
+func _has_models(which: String) -> bool:
+	return MODELS.has(which) and desk.kinds(which).all(func(kind: String) -> bool:
+		return _base_kind(which, kind) in SIGN_ONLY.get(which, []) or look.picture(MODELS[which] + _base_kind(which, kind)) != null)
+
+
+## A unit type of the maker's own looks like the one it was made from.
+func _base_kind(which: String, kind: String) -> String:
+	return mission.kind_of_unit(kind) if which == "groups" else kind
+
+
+## The drawn picture of a tool, with its sign on the map in the corner, because that is what one finds again there.
+func _show_model(on: Control, which: String, kind: String) -> void:
+	var base := _base_kind(which, kind)
+	if base in SIGN_ONLY.get(which, []):
+		on.draw.connect(func() -> void:
+			on.draw_set_transform(Vector2(on.size.x * 0.5 + 4.0, 29.0), 0.0, Vector2(1.12, 1.12))
+			_draw_sign(on, which, kind, Vector2.ZERO)
+			on.draw_set_transform(Vector2.ZERO))
+		return
+	var box: Control = look.picture_box(MODELS[which] + base, Vector2.ZERO)
 	box.set_anchors_preset(Control.PRESET_FULL_RECT)
-	box.offset_left = 26
-	box.offset_top = 1
-	box.offset_right = -6
-	box.offset_bottom = 2
+	box.offset_left = 22
+	box.offset_top = 3
+	box.offset_right = -4
+	box.offset_bottom = 1
 	on.add_child(box)
 	on.draw.connect(func() -> void:
-		var paper := Rect2(6, 15, 26, 18)
-		on.draw_rect(paper, symbols.paper())
-		on.draw_set_transform(paper.get_center(), 0.0, Vector2(0.62, 0.62))
+		on.draw_set_transform(Vector2(17.0, 40.0), 0.0, Vector2(0.62, 0.62))
 		_draw_sign(on, which, kind, Vector2.ZERO)
 		on.draw_set_transform(Vector2.ZERO))
-	return true
 
 
 ## The sign of a tool is the thing itself, as it will look on the map, on a scrap of the same paper.

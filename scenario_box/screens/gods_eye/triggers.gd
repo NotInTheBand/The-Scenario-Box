@@ -653,6 +653,8 @@ func _fill_options(to: VBoxContainer) -> void:
 		return
 	elif kind == "music":
 		of = [["none", look.say("eye.trigger.silence")]] + _of_the_scenario("music").keys().map(func(n: String) -> Array: return [n, n.replace("_", " ")])
+	elif kind in ["sound", "sound_or_all"]:
+		of = ([["all", look.say("eye.trigger.all_sounds")]] if kind == "sound_or_all" else []) + _of_the_scenario("sounds").keys().map(func(n: String) -> Array: return [n, n.replace("_", " ")])
 	elif NAMED.has(kind) and story != null:
 		var all := _of_the_scenario(NAMED[kind])
 		# Only numbers can be shown and added to.
@@ -666,10 +668,12 @@ func _fill_options(to: VBoxContainer) -> void:
 	to.add_child(_choices(of.slice(0, MOST), now, _fill_blank))
 
 
-# Music, and numbers that are counted, have to be in the scenario.
+# Music, sounds, and numbers that are counted, have to be in the scenario.
 func _has_what_it_needs(word: String) -> bool:
 	if word == "music":
 		return not _of_the_scenario("music").is_empty()
+	if word in ["sound", "stop_sound"]:
+		return not _of_the_scenario("sounds").is_empty()
 	return not word in NUMBERS_ONLY or _of_the_scenario("values").values().any(func(v) -> bool: return v is Dictionary and v.get("type") == "number")
 
 

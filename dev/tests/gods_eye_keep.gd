@@ -295,13 +295,15 @@ func test_without_recordings_and_music() -> void:
 	raw["endings"] = raw.get("endings", {}).merged({"quiet": {"result": "won", "text": "Quiet.", "voice": "media/quiet.ogg"}})
 	raw.events.opening["do"].append({"if": {"after": "0:01"}, "then": [{"music": "night"}, {"card": "On"}]})
 	raw.events.opening["do"].append({"music": "none"})
+	raw["sounds"] = {"rain": {"file": "media/rain.ogg", "for": "battle", "repeat": true}}
+	raw.events.opening["do"].append({"if": {"after": "0:01"}, "then": [{"sound": "rain"}, {"stop_sound": "all"}, {"card": "Off"}]})
 	live = reader.for_play("bridge")
 	for how in ["start", "now"]:
 		_host(5.0, {"a": "say"}, "Told", [], null)
 		var made := _write(how, _state())
-		check("voices, music and pictures" in made.left, "%s: named: %s" % [how, made.left])
+		check("voices, music, sounds and pictures" in made.left, "%s: named: %s" % [how, made.left])
 		var s := _read(made)
-		check(not JSON.stringify(s).contains("media/") and not s.has("music") and not JSON.stringify(s).contains("\"music\""), how + ": nothing names a file any more")
+		check(not JSON.stringify(s).contains("media/") and not s.has("music") and not s.has("sounds") and not JSON.stringify(s).contains("\"sound\"") and not JSON.stringify(s).contains("stop_sound") and not JSON.stringify(s).contains("\"music\""), how + ": nothing names a file any more")
 		if how == "start":
 			check(JSON.stringify(s.events.opening).contains("\"card\":\"On\""), "only the music is gone")
 

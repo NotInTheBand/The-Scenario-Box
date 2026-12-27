@@ -5199,6 +5199,18 @@ func _sounds_around() -> void:
 	await t._wait(0.5)
 	ok("the check has nothing against it", not w.found.any(func(f: Dictionary) -> bool: return str(f.get("id", "")).begins_with("sounds.")))
 	ok("every file knows what uses it", media.used_files().has("media/rain.ogg"))
+	await layer("areas")
+	w.place_here.put_sound(Vector2(60, 40))
+	await t._wait(0.1)
+	await _take("rain.ogg")
+	ok("a sound from a spot on the map brings its area, and the map stays", desk.chosen == ["places.rain"] and desk.layer == "areas" and mission.entry("places.rain").at == [60, 40])
+	ok("it is heard there from the start", mission.entry("sounds.rain_2") == {"file": "media/rain.ogg", "at": "rain", "repeat": true, "for": "battle"})
+	ok("the area names it", w._details.find_children("*", "Button", true, false).any(func(b: Button) -> bool: return b.text == mission.title("sounds.rain_2")))
+	w.view.fit(Rect2(-260, -260, 600, 600))
+	await t._wait(0.2)
+	await t.shot("sounds_around_map")
+	edits.undo()
+	ok("one step takes both back", mission.entry("places.rain") == null and mission.entry("sounds.rain_2") == null)
 
 
 func _sounds_and_faces() -> void:

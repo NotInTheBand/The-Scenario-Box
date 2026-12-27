@@ -127,6 +127,11 @@ func hint() -> String:
 	return now().hint()
 
 
+## The sounds that come from this place, whether they begin by themselves or a trigger plays them there.
+func sounds_at(place: String) -> Array:
+	return mission.used_by("places." + place).filter(func(one: Dictionary) -> bool: return mission.part_of(one.id) == "sounds").map(func(one: Dictionary) -> String: return one.id)
+
+
 ## Nothing that a maker listens to goes on.
 func hush() -> void:
 	if _pages.has("music"):

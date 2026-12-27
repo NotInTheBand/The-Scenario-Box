@@ -2778,8 +2778,8 @@ func _names_of(parts: Array) -> Dictionary:
 					all["difficulty"] = r.difficulty_value()
 				"briefing or battle", "won or lost":
 					all.merge(_as_set(part.split(" or ")))
-				"none":
-					all["none"] = true
+				"none", "all":
+					all[part] = true
 				"stages":
 					all.merge(_as_set(_s.stages.slice(0, r.limit("stages", 100)) if _s.get("stages") is Array else []))
 				_:

@@ -1406,6 +1406,11 @@ func _play_sound(step: Dictionary) -> void:
 		_m.sounds.remove_at(maxi(ends, 0))
 
 
+## The messages of the sounds that aren't over, for the game layer.
+func sounds_that_go_on() -> Array:
+	return _m.sounds.filter(func(x): return not _is_long_over(x))
+
+
 func _step_stop_sound(_run, step) -> void:
 	var message := {"m": "sound_end", "sound": "" if step.stop_sound == "all" else step.stop_sound, "to": _ears(step.get("to", "everyone")), "fade": _time(step.get("fade", "0:02"))}
 	if step.has("at") and not _show_place(message, step.at):

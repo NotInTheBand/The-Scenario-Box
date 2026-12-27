@@ -26,6 +26,7 @@ const KINDS := {
 	"look": {"place": "text", "at": "point", "radius": "number", "text": "text", "spot": "spot"},
 	"music": {"music": "text", "fade": "number"},
 	"sound": {"sound": "text", "n": "number", "seed": "number", "starts": "number", "loudness": "number", "fade": "number", "place": "text", "at": "point", "radius": "number", "spot": "spot"},
+	"sound_moves": {"n": "number", "spot": "spot"},
 	"sound_end": {"sound": "text", "n": "number", "fade": "number", "place": "text", "at": "point"},
 	"sign": {"who": "text", "name": "text", "side": "text", "on": "yes", "soldier": "number"},
 	"end": {"result": "text", "results": "names", "ending": "text", "title": "text", "why": "text", "seconds": "number", "goals": "names", "people": "names", "losses": "losses", "above": "texts", "helped": "yes", "nobody_left": "text"},

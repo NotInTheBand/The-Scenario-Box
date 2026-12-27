@@ -157,6 +157,7 @@ Deaths aren't reported one by one. The engine sees them in `facts`.
 | `counter` | `counter` (the name of a value), `state`: `"open"` or `"gone"`; `text`, `have`, `need`, `unit` as with goals | A number or countdown on the screen appeared, changed or is gone. It comes once a second at most for a countdown |
 | `music` | `music` (a name from the part `music`, or `""` for silence), `fade` in seconds | Plays in place of what played before |
 | `sound` | `sound` (a name from the part `sounds`), `n` (its number in this battle), `starts` (battle time), `seed`, `loudness`, `fade` in seconds, and with a place `place` or `at`, `radius` and `spot` | Plays beside everything else. Which file comes when is worked out on each screen from `seed` and `starts`. The same `n` again changes loudness and place of the one that is playing. With a place but no `spot` it is nowhere, and nothing is heard |
+| `sound_moves` | `n`, `spot` | Once a second for a sound whose place goes along with somebody |
 | `sound_end` | `sound` (`""` for all), `fade`, perhaps `n`, `place` or `at` | Ends those that all of it fits |
 | `mark` | `mark` (a number), `text`, `place` (or a point: `at` with `radius`), `ink` | Words that stay on the map. The same number again brings new words in place of the old ones |
 | `look` | `place` (or a point: `at` with `radius`), `text` | A marker for 20 seconds, and F5 to look there. The camera stays with the player |

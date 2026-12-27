@@ -107,6 +107,7 @@ var _told := {}                  # group -> {at, was}: when it was last looked a
 var _heard_last := -1              # the group that was looked at last
 var _seats := []                 # who came or went before the engine was there
 var _clock := 0.0
+var _sounds_moved := 0.0        # when it was last told where moving sounds are
 var _look := 0.0
 var _begun := false
 var _paused := false
@@ -1454,7 +1455,19 @@ func _process(seconds: float) -> void:
 		_engine.tick(minf(passed, MOST_STEP))
 		passed -= MOST_STEP
 		_hand_on()
+	if _clock >= _sounds_moved + 1.0 or _clock < _sounds_moved:
+		_sounds_moved = _clock
+		_move_sounds()
 	ticked.emit(now)
+
+
+# A sound at a place that goes along with somebody comes from where they are now.
+func _move_sounds() -> void:
+	for one in _engine.sounds_that_go_on():
+		if one.get("place") is String and _moves(one.place):
+			var spot: Variant = _with_spot(one).get("spot")
+			if spot != null:
+				told.emit({"m": "sound_moves", "to": one.to, "n": one.n, "spot": spot})
 
 
 # What the engine said since the last time, to the game and to the screens.
@@ -1487,6 +1500,8 @@ func _with_spot(message: Dictionary) -> Dictionary:
 		return message
 	var out := message.duplicate()
 	out["spot"] = [aim[0].x, field.height_at(aim[0]), aim[0].z]
+	if message.m == "sound":
+		out["radius"] = aim[1]                # inside of its place it is heard in full
 	return out
 
 

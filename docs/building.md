@@ -125,6 +125,8 @@ A talk can end with a **question** to the players, with up to four answers. **Th
 
 **Sounds and faces** has the music, the recordings and the pictures of a mission. Files come in with **Add files**, or by dropping `.ogg`, `.png` and `.jpg` files onto the window. The mission is saved first, because the files go into its folder. A recording finds its line by its name: `bridge_taken_2.ogg` is the second line of the talk "Bridge taken". **Copy the lines to record** puts every line that has no recording yet into the clipboard, with the name its file should get, for whoever speaks them. That name has the line's first words in it, so the recording still finds its line after others were put in between. The loudspeaker beside a line in **Talks** and in the **Briefing**, or in the panel of an ending, chooses a recording by hand, and a person or a role gets a face in its panel. Music starts at a moment of the mission or from a trigger. A file that something uses can't be deleted, and a copy of a mission takes its files along.
 
+The tab **Sounds around** has what the world sounds like: rain, a siren in a town, guns far away. Each entry has one file or several that take turns, and says when it plays, how often, with how much silence between, and where. Files that are numbered (`thunder_1.ogg`, `thunder_2.ogg`) become one sound when they are dropped there. **Play it when something happens** makes the trigger. On the map, a right click has **A sound from here…**, which makes the area along with it, and a dashed ring shows how far it is heard. **Listen** plays it as it sounds from close by, with long silences cut to 2 seconds.
+
 **Still open:** other kinds of sound files have to be turned into `.ogg` elsewhere, for example with Audacity.
 
 ## 6. With Claude

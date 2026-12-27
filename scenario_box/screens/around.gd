@@ -13,6 +13,8 @@ const TAIL := 0.25                   # seconds in which one goes that the next o
 const SHORTEST := 0.1                # seconds from one file to the next, however short it is
 const STEPS := 5000                  # files that may be gone through in a frame, for whoever comes hours later
 const HIGH_UP := 0.4                 # how much of the camera's height counts as distance
+const EVERY := 1.0                   # seconds of battle until it is told anew where a moving one is
+const TOO_FAR := 150.0               # metres in that time: it was set down somewhere else and doesn't glide there
 const TO_ONE_SIDE := 60.0            # metres from its edge at which a place is heard fully from one side
 
 var bus := "Master"
@@ -37,14 +39,15 @@ func play(message: Dictionary, entry: Dictionary, streams: Array, with_battle :=
 	var fade := clampf(_number(message.get("fade"), 0.0), 0.0, 600.0)
 	var spot: Variant = null
 	if message.has("place") or message.has("at"):
-		if not message.get("spot") is Array or message.spot.size() != 3 or not message.spot.all(func(x: Variant) -> bool: return (x is float or x is int) and is_finite(x)):
+		spot = _spot(message.get("spot"))
+		if spot == null:
 			return                       # it moves, and is nowhere now
-		spot = Vector3(message.spot[0], message.spot[1], message.spot[2])
 	for e in _all:
 		if n > 0 and e.n == n and e.with_battle == with_battle and not e.ends:
 			e.wanted = loud
 			e.speed = absf(loud - e.loud) / fade if fade > 0.0 else INF
 			e.spot = spot
+			e.there = spot
 			return
 	streams = streams.filter(func(s: Variant) -> bool: return s is AudioStream and s.get_length() > 0.0)
 	if streams.is_empty() or _all.size() >= MOST_KNOWN:
@@ -58,7 +61,7 @@ func play(message: Dictionary, entry: Dictionary, streams: Array, with_battle :=
 		"n": n, "name": str(message.get("sound", "")), "where": _where(message), "with_battle": with_battle, "streams": streams, "one": one, "shuffle": is_same(entry.get("shuffle"), true),
 		"rounds": (1 << 40) if is_same(again, true) else int(clampf(_number(again, 1.0), 1.0, 1000.0)), "pause": pause, "pause_up_to": maxf(seconds(entry.get("pause_up_to")), pause),
 		"dice": RandomNumberGenerator.new(), "order": [], "last": -1, "stream": null, "begins": starts, "until": starts, "endless": false,
-		"spot": spot, "radius": clampf(_number(message.get("radius"), 0.0), 0.0, 100000.0) if spot != null else 0.0, "reach": clampf(_number(entry.get("reach"), 200.0), 1.0, 100000.0),
+		"spot": spot, "there": spot, "speed_there": 0.0, "radius": clampf(_number(message.get("radius"), 0.0), 0.0, 100000.0) if spot != null else 0.0, "reach": clampf(_number(entry.get("reach"), 200.0), 1.0, 100000.0),
 		"loud": 0.0 if fade > 0.0 and now < starts + fade else loud, "wanted": loud, "speed": loud / fade if fade > 0.0 else INF, "ends": false, "player": null}
 	e.dice.seed = int(_number(message.get("seed"), n))
 	if streams.size() == 1 and e.pause_up_to <= 0.0 and is_same(again, true):
@@ -66,6 +69,15 @@ func play(message: Dictionary, entry: Dictionary, streams: Array, with_battle :=
 		e.endless = true
 		e.until = INF
 	_all.append(e)
+
+
+## One goes along with somebody, who is there now. It glides, so that nobody hears it jump.
+func move(message: Dictionary) -> void:
+	var spot: Variant = _spot(message.get("spot"))
+	for e in _all:
+		if e.with_battle and e.n == int(_number(message.get("n"), 0)) and e.spot != null and spot != null:
+			e.speed_there = e.spot.distance_to(spot) / EVERY if e.spot.distance_to(spot) < TOO_FAR else INF
+			e.there = spot
 
 
 ## Ends those with this name, "" for all of them. `where`: only at this place.
@@ -154,6 +166,10 @@ func _process(passed: float) -> void:
 			_silence(e)
 			_all.erase(e)
 			continue
+		if e.spot != null and e.spot != e.there:
+			e.spot = e.spot.move_toward(e.there, e.speed_there * passed) if is_finite(e.speed_there) else e.there
+			if e.player != null:
+				e.player.position = e.spot
 		e["now"] = e.loud * nearness(e, ear) if e.stream != null and now >= e.begins else 0.0
 		if e.now > TOO_QUIET:
 			wanted.append(e)
@@ -300,6 +316,12 @@ static func looped(stream: AudioStream) -> AudioStream:
 ## "1:30" as 90. Anything else is 0, because the file may come from a stranger.
 static func seconds(time: Variant) -> float:
 	return clampf(float(time.get_slice(":", 0).to_int() * 60 + time.get_slice(":", 1).to_int()), 0.0, 60000.0) if time is String and time.contains(":") else 0.0
+
+
+static func _spot(value: Variant) -> Variant:
+	if value is Array and value.size() == 3 and value.all(func(x: Variant) -> bool: return (x is float or x is int) and is_finite(x)):
+		return Vector3(value[0], value[1], value[2])
+	return null
 
 
 static func _number(value: Variant, otherwise: float) -> float:

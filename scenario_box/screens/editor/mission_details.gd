@@ -714,9 +714,26 @@ func _place(e: Dictionary) -> void:
 		if desk.map_data.is_point(e.get("at")):
 			window._details.how_it_lies(_all, desk.map_data.point(e.at))
 		_moves(e)
+		_heard_here()
 	_note(e)
 	_happens()
 	_buttons()
+
+
+## The sounds that come from this area.
+func _heard_here() -> void:
+	var made: VBoxContainer = look.column(4)
+	var sheet: Control = window._mission_sheet
+	for id: String in sheet.sounds_at(mission.name_of(_id)).slice(0, HAPPENS):
+		var row: HBoxContainer = look.row(4)
+		row.add_child(sheet.around.listen_button(id, false))
+		var open: Button = parts.button(mission.title(id), window.choose_thing.bind(id))
+		open.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		open.clip_text = true
+		row.add_child(open)
+		made.add_child(row)
+	made.add_child(parts.button(say("around.here"), window.place_here.put_sound.bind(Vector2.ZERO, _id), "sound", say("around.here_tip")))
+	_tall(say("around.tab"), made)
 
 
 ## An area lies still, goes with somebody, or is where a group last saw an enemy.
@@ -1009,6 +1026,14 @@ func _step(e: Dictionary, spot: String) -> void:
 		_how_near(entry.enters, entry.get("who"))
 	if part == "steps" and word == "talk" and entry.get("talk") is String and mission.entry("talks." + entry.talk) is Dictionary:
 		_spoken("talks." + entry.talk)
+	if part == "steps" and word == "sound" and entry.get("sound") is String and mission.entry("sounds." + entry.sound) != null:
+		var of: HBoxContainer = look.row(4)
+		of.add_child(window._mission_sheet.around.listen_button("sounds." + entry.sound, false))
+		var open: Button = parts.button(say("around.open", {"what": mission.title("sounds." + entry.sound)}), window.choose_thing.bind("sounds." + entry.sound))
+		open.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		open.clip_text = true
+		of.add_child(open)
+		_all.add_child(of)
 	# An ending of one's own says the same wherever it is used. Its words can be written where it is chosen.
 	if part == "steps" and word == "end" and entry.get("end") is String and mission.entry("endings." + entry.end) is Dictionary:
 		var ending: String = "endings." + entry.end
@@ -1244,6 +1269,19 @@ func _sound(e: Dictionary) -> void:
 	var id := _id
 	_all.add_child(around.listen_button(id, true))
 	_sound_files(e, media, around)
+	var when: VBoxContainer = look.column(2)
+	var now: Array = media.moments_of(e)
+	for moment in ["briefing", "battle"] + mission.options("ending").slice(0, 12).map(func(o: Array) -> String: return o[0]):
+		when.add_child(parts.check(media.moment_name(moment), moment in now, func(on: bool) -> void:
+			var all: Array = now.duplicate()
+			all.erase(moment)
+			if on:
+				all.append(moment)
+			_change({"for": null if all.is_empty() else (all[0] if all.size() == 1 else all)})))
+	_tall(say("music.begins"), when)
+	var by: Button = parts.button(say("around.by_trigger"), Callable(), "plus", say("around.by_trigger_tip"))
+	by.pressed.connect(func() -> void: around.play_when(id, by.get_global_rect()))
+	_all.add_child(by)
 	_all.add_child(look.gap(2))
 	var again: Variant = e.get("repeat")
 	var often: String = "some" if (again is float or again is int) and again > 1 else ("always" if mission._yes(again) else "once")
@@ -1266,19 +1304,6 @@ func _sound(e: Dictionary) -> void:
 		_all.add_child(parts.pair(say("around.reach"), parts.number(_number_or(e.get("reach"), REACH), reach.least, reach.most, 1, func(now: float) -> void: _change({"reach": int(now) if now != REACH else null})), "m"))
 		_all.add_child(look.paragraph(say("around.about_reach"), 4, 13, look.FAINT))
 	_all.add_child(parts.pair(say("music.loudness"), parts.number(_number_or(e.get("loudness"), 100.0), 1, 100, 1, func(now: float) -> void: _change({"loudness": int(now) if now < 100 else null})), "%"))
-	var when: VBoxContainer = look.column(2)
-	var now: Array = media.moments_of(e)
-	for moment in ["briefing", "battle"] + mission.options("ending").slice(0, 12).map(func(o: Array) -> String: return o[0]):
-		when.add_child(parts.check(media.moment_name(moment), moment in now, func(on: bool) -> void:
-			var all: Array = now.duplicate()
-			all.erase(moment)
-			if on:
-				all.append(moment)
-			_change({"for": null if all.is_empty() else (all[0] if all.size() == 1 else all)})))
-	_tall(say("music.begins"), when)
-	var by: Button = parts.button(say("around.by_trigger"), Callable(), "plus", say("around.by_trigger_tip"))
-	by.pressed.connect(func() -> void: around.play_when(id, by.get_global_rect()))
-	_all.add_child(by)
 	_note(e)
 	_happens()
 	_buttons()

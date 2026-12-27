@@ -187,6 +187,34 @@ func test_a_place() -> void:
 	a.free()
 
 
+func test_it_goes_along() -> void:
+	var camera := Camera3D.new()
+	root.add_child(camera)
+	camera.current = true
+	var a := new_around()
+	a.step(1.0)
+	a.play(message({"place": "truck", "spot": [0.0, 0.0, 0.0], "radius": 5.0}), {"repeat": true, "reach": 100.0}, [sound(1.0)])
+	run(a, 1.0, 1.2)
+	a.move({"m": "sound_moves", "n": 1, "spot": [20.0, 0.0, 0.0]})
+	run(a, 1.2, 1.7)
+	var x: float = a._all[0].player.position.x
+	check(x > 5.0 and x < 15.0, "half a second later it is about half way: %s" % x)
+	run(a, 1.7, 2.4)
+	check(is_equal_approx(a._all[0].player.position.x, 20.0), "and then there")
+	a.move({"n": 1, "spot": [2000.0, 0.0, 0.0]})
+	run(a, 2.4, 2.5)
+	check(a._all[0].spot.x == 2000.0, "whoever is set down far away doesn't glide there")
+	a.move({"n": 1, "spot": [20.0, 0.0, 0.0]})
+	run(a, 2.5, 2.6)
+	check(a.heard() == ["storm"], "it is heard again when it comes back")
+	for bad in [{}, {"n": 1}, {"n": 1, "spot": "x"}, {"n": 1, "spot": [1, NAN, 2]}, {"n": 9, "spot": [1, 2, 3]}, {"n": [], "spot": [1, 2, 3]}]:
+		a.move(bad)
+	check(a._all[0].there.x == 20.0, "and nonsense moves nothing")
+	a.free()
+	camera.free()
+	await process_frame
+
+
 func test_not_too_many() -> void:
 	var a := new_around()
 	a.step(1.0)

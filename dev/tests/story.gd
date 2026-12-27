@@ -634,6 +634,7 @@ func _with_sounds(s: Dictionary) -> Dictionary:
 	s["sounds"] = {"rain": {"file": "media/calm.ogg", "repeat": true, "for": ["briefing", "battle"], "loudness": 40}, "siren": {"file": "media/low.ogg", "at": "west_end", "reach": 300, "repeat": 3},
 		"storm": {"files": ["media/low.ogg", "media/high.ogg"], "shuffle": true, "repeat": true, "pause": "0:05", "pause_up_to": "0:20", "for": "battle"}}
 	s.events["listen"]["do"].push_front({"sound": "siren", "delay": "0:02", "fade": "0:01", "to": "west"})
+	s.events["listen"]["do"].push_front({"stop_sound": "all"})
 	return s
 
 

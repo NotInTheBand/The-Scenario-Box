@@ -140,16 +140,25 @@ static func _plays(step: Variant) -> bool:
 # --- New ones ------------------------------------------------------------------------------------
 
 ## A sound begins with its file and is called like it. `then` gets its id.
-func ask_new(then := Callable(), more := {}) -> void:
+func ask_new(then := Callable()) -> void:
+	ask_file(func(file: String) -> void:
+		var id := make([file])
+		if id != "":
+			if then.is_valid():
+				then.call(id)
+			else:
+				sheet.desk.choose([id])
+				window._details.focus_name.call_deferred())
+
+
+func ask_file(done: Callable) -> void:
 	media.choose(Rect2(window._root.size * 0.5 - Vector2(165, 200), Vector2.ZERO), "ogg", null, func(file: Variant) -> void:
 		if file is String:
-			var id := make([file], more)
-			if id != "":
-				if then.is_valid():
-					then.call(id)
-				else:
-					sheet.desk.choose([id])
-					window._details.focus_name.call_deferred())
+			done.call(file))
+
+
+func named(file: String) -> String:
+	return _stem(file)
 
 
 func make(some: Array, more := {}) -> String:

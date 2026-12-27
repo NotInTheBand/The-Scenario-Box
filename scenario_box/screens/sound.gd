@@ -222,8 +222,10 @@ func let_go() -> void:
 static func looped(stream: AudioStream) -> AudioStream:
 	var own := stream.duplicate()
 	if own is AudioStreamWAV:
-		var wide: int = 2 if own.format == AudioStreamWAV.FORMAT_16_BITS else 1
-		own.loop_end = own.data.size() / (wide * (2 if own.stereo else 1))
+		if own.format == AudioStreamWAV.FORMAT_QOA:
+			own.loop_end = own.data[4] << 24 | own.data[5] << 16 | own.data[6] << 8 | own.data[7]
+		else:
+			own.loop_end = own.data.size() / (2 if own.format == AudioStreamWAV.FORMAT_16_BITS else 1) / (2 if own.stereo else 1)
 		own.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	elif own is AudioStreamOggVorbis or own is AudioStreamMP3:
 		own.loop = true

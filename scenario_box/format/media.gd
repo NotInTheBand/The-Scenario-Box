@@ -72,6 +72,12 @@ static func sound_from(bytes: PackedByteArray) -> AudioStream:
 		"ogg": made = AudioStreamOggVorbis.load_from_buffer(x.data)
 		"mp3": made = AudioStreamMP3.load_from_buffer(x.data)
 		"wav": made = _wav_from(x)
+		"qoa":
+			made = AudioStreamWAV.new()
+			made.format = AudioStreamWAV.FORMAT_QOA
+			made.mix_rate = x.rate
+			made.stereo = x.channels == 2
+			made.data = x.data
 	return made if made != null and is_finite(made.get_length()) and made.get_length() > 0.0 and made.instantiate_playback() != null else null
 
 
@@ -141,11 +147,12 @@ static func look_through(b: PackedByteArray) -> Dictionary:
 				out.seconds = _ogg_seconds(b, out.rate)
 		"mp3": _look_through_mp3(b, out)
 		"wav": _look_through_wav(b, out)
+		"qoa": _look_through_qoa(b, out)
 		_: out.why = _what_else(b)
 	return out
 
 
-## "ogg", "mp3", "wav", or "" for anything else.
+## "ogg", "mp3", "wav", "qoa", or "" for anything else.
 static func kind_of(b: PackedByteArray) -> String:
 	if b.size() < 12:
 		return ""
@@ -154,6 +161,8 @@ static func kind_of(b: PackedByteArray) -> String:
 		return "ogg"
 	if head == "RIFF" and b.slice(8, 12).get_string_from_ascii() == "WAVE":
 		return "wav"
+	if head == "qoaf":
+		return "qoa"
 	if head.begins_with("ID3") or b[0] == 0xff and b[1] & 0xe6 == 0xe2:
 		return "mp3"
 	return ""
@@ -373,6 +382,39 @@ static func wav_file(samples: PackedByteArray, rate: int, channels: int, bits :=
 	if samples.size() & 1:
 		out.append(0)
 	return out
+
+
+# --- Is this an ordinary .qoa? ---------------------------------------------------------------------
+
+# "Quite OK Audio" (qoaformat.org): a fifth of a .wav, and the engine plays it by itself. The editor makes these. It is a row of
+# frames with 5120 samples each, and all sizes follow from the number of samples, so whatever doesn't fit is refused.
+static func _look_through_qoa(b: PackedByteArray, out: Dictionary) -> void:
+	const DAMAGED := "This .qoa is damaged. Add the recording it was made from once more."
+	out.why = DAMAGED
+	if b.size() < 48:
+		return
+	var left := b[4] << 24 | b[5] << 16 | b[6] << 8 | b[7]
+	var head := b.decode_u32(8)
+	out.channels = b[8]
+	out.rate = b[9] << 16 | b[10] << 8 | b[11]
+	if out.channels < 1 or out.channels > 2 or out.rate < 8000 or out.rate > 96000 or left < out.rate / 100:
+		return
+	out.seconds = float(left) / out.rate
+	var at := 8
+	while left > 0:
+		var here := mini(left, 5120)
+		var size: int = 8 + out.channels * (16 + (here + 19) / 20 * 8)
+		if at + size > b.size() or b.decode_u32(at) != head or b[at + 4] << 8 | b[at + 5] != here or b[at + 6] << 8 | b[at + 7] != size:
+			return
+		at += size
+		left -= here
+	out.data = b.slice(0, at)
+	out.why = ""
+
+
+## A plain .wav with 16 bits as a .qoa.
+static func qoa_from(wav: PackedByteArray) -> PackedByteArray:
+	return AudioStreamWAV.load_from_buffer(wav, {"compress/mode": 2}).data
 
 
 static func _wav_from(x: Dictionary) -> AudioStreamWAV:

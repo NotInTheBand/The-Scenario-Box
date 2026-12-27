@@ -1,7 +1,7 @@
 extends RefCounted
 ## Turns a sound from the maker's PC into one that may lie in a pack: .ogg and .mp3 stay as they are, without titles and pictures
 ## in an .mp3. Every .wav becomes a plain one with 16 bits. AIFF, FLAC, AAC (.m4a) and .wav of other kinds become a .wav, too,
-## because the game can't play them. Knows neither window nor game, and trusts nothing in the file: it can come from the internet.
+## because the game can't play them. In the end `from_file` packs every .wav as a .qoa, which has a fifth of its size. Knows neither window nor game, and trusts nothing in the file: it can come from the internet.
 
 const MOST_RATE := 48000
 const MOST_FLAC := 10400000         # samples of all channels together: more doesn't fit into a pack as a .wav. Unpacking them takes seconds
@@ -9,7 +9,7 @@ const TOO_LONG := "This sound is too long to be turned into a .wav here. Save it
 const DAMAGED := "This sound file is damaged. Save it once more."
 const PACKED := "This .wav is packed in a way that the game can't play. Save it as plain PCM with 16 bits."
 
-const SOUNDS := ["ogg", "mp3", "wav", "flac", "aif", "aiff", "aifc", "m4a", "aac", "mp4"]      # endings that are worth a look
+const SOUNDS := ["ogg", "mp3", "wav", "flac", "aif", "aiff", "aifc", "m4a", "aac", "mp4", "qoa"]      # endings that are worth a look
 const PICTURES := ["png", "jpg", "jpeg"]
 const MOST_BYTES := 128 * 1024 * 1024     # of a file on the PC. What comes out of it has limits of its own
 const MOST_PICTURE := 32 * 1024 * 1024
@@ -49,9 +49,12 @@ func from_file(path: String) -> Dictionary:
 			out.data = media.smaller(image).save_png_to_buffer()
 		return out
 	var x := take(b)
+	if x.why == "" and x.kind == "wav":
+		x.kind = "qoa"
+		x.data = media.qoa_from(x.data)
 	out.why = x.why
 	if x.why == "" and x.data.size() > most_sound:
-		out.why = "media.too_large" if x.kind != "wav" else "media.too_large_wav"
+		out.why = "media.too_large" if x.kind != "qoa" else "media.too_large_wav"
 	if out.why != "":
 		return out
 	out.kind = x.kind

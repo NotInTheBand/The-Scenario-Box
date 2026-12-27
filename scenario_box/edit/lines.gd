@@ -11,7 +11,7 @@ const LETTERS_A_SECOND := 15.0      # how fast people and programs speak, on ave
 const BEFORE_A_WORD := 0.25         # what even the shortest line takes on top
 const SKIP_LINE := 0.9              # what it costs to leave a line without a clip, beside being this wrong about a length
 const SKIP_CLIP := 0.7
-const MOST_PAIRS := 400
+const MOST_PAIRS := 500
 
 ## How a text has to look for a voice program. `between` stands between two lines, so that the pause there is longer than any other.
 ## The newest models read directions in brackets, the older ones only a break, and too many breaks in one text upset them.

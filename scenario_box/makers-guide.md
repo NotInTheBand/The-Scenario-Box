@@ -9,7 +9,7 @@ The Scenario Box isn't released yet, and only a little of it has been tried in t
 
 Scenarios in the main menu, then Build your own, then New scenario. There are three good ways to begin:
 
-- **Your first mission, step by step.** A card tells you what to do next, and a gold frame shows where. You do every step yourself. At the end you have a small mission of your own that can be played.
+- **Your first mission, step by step.** A card tells you what to do next, and a white frame shows where. You do every step yourself. At the end you have a small mission of your own that can be played.
 - **A half-finished mission.** People, goals and a surprise are there already. Choose a map, and everything finds its place on it. Then press Play it, and change what you like.
 - **An empty mission.** A list on the right says what comes next.
 
@@ -176,7 +176,7 @@ A trigger says: when this happens, do that.
 
 New trigger asks at once when it runs, and then what it does. Type what you would say, such as "enemy near the bridge" or "spawn enemies": small words and endings don't matter, and if nothing fits all of them, the closest is shown. Until you name it, the trigger is called after what it waits for.
 
-The quick way: choose a group, a person or an area on the map, press T, choose what happens to it, then what follows. The trigger opens, and what is still missing is red. Click it and choose from the list.
+The quick way: choose a group, a person or an area on the map, press T, choose what happens to it, then what follows. The trigger opens, and what is still missing has a dashed line around it. Click it and choose from the list.
 
 To free one prisoner, click the map with the right mouse button and choose the soldiers of the player's side, then One person with a name. Press T on them and choose Free somebody. The goals come with it.
 

@@ -70,9 +70,97 @@ func run(part := "") -> void:
 	await _trees_and_things()
 	await _bridges_and_yards()
 	await _pulled_larger()
+	await _larger_text()
 	if part == "":
 		await _second_half()
 		await _own_missions()
+
+
+## With larger text the whole window is drawn larger. Nothing may stick out of it, and the mouse has to mean the same place.
+func _larger_text() -> void:
+	desk.choose([])
+	var was: float = w.look.larger
+	for much in [1.15, 1.5]:
+		w.look.larger = much
+		w._fit_window()
+		await t._wait(0.3)
+		var room: Vector2 = w.get_viewport().get_visible_rect().size / much
+		ok("at %d%% every button at the top is inside: %s" % [much * 100, w._play.get_global_rect()], w._play.get_global_rect().end.x <= room.x + 0.5 and w._right.get_global_rect().end.x <= room.x + 0.5)
+		ok("and the list and the foot, too", w._list.get_global_rect().position.y < room.y - 60.0 and w._foot.get_global_rect().end.y <= room.y + 0.5)
+		ok("letters are drawn as sharp as they are large", w.get_viewport().oversampling_override >= much * w.get_viewport().get_stretch_transform().get_scale().y * 0.99)
+	var middle: Vector2 = w.view.size * 0.5
+	await t.move_to(w.view.get_global_transform_with_canvas() * middle)
+	var there: Vector2 = w.view.to_map(middle)
+	ok("the mouse means the place it is at: %s" % w._where_text.text, w._where_text.text == "%d, %d" % [roundi(there.x), roundi(there.y)])
+	w.show_start()
+	await t._wait(0.2)
+	ok("the first page has everything inside", w._empty.find_children("*", "Button", true, false).all(func(b: Button) -> bool: return b.get_global_rect().end.x <= w._root.size.x))
+	w._drop_empty()
+	w._give_sharpness_back()
+	w.look.larger = was
+	w._fit_window()
+
+
+## At 150% every page of the mission side has its buttons and fields in sight, and room for what is said.
+func _pages_fit() -> void:
+	var one: Dictionary = w.files.in_folders(w.examples).filter(func(o: Dictionary) -> bool: return o.name.contains("last_truck"))[0]
+	w.open_file(one.folder, one.name, true)
+	await t._wait(0.5)
+	var was: float = w.look.larger
+	w.look.larger = 1.5
+	w._fit_window()
+	w.set_work("mission")
+	desk.choose([])
+	var sheet: Control = w._mission_sheet
+	for layer in ["triggers", "posts", "talks", "music", "goals", "values", "seats", "briefing", "endings", "difficulty", "campaign", "unit_types"]:
+		desk.take_layer(layer)
+		await t._wait(0.15)
+		var out := _sticking_out(sheet, sheet)
+		ok("%s fits at 150%%: %s" % [layer, out], sheet.visible and out.is_empty())
+	# Whatever is chosen, the panel at the right keeps its width. Otherwise the map would jump to the side.
+	var wider := []
+	for id in _one_of_each():
+		desk.choose([id])
+		await t._wait(0.05)
+		if w._right.size.x > w.RIGHT + 0.5:
+			wider.append("%s %d" % [id, w._right.size.x])
+	desk.choose([])
+	ok("the panel at the right keeps its width: %s" % [wider], wider.is_empty())
+	desk.take_layer("talks")
+	await t._wait(0.15)
+	ok("what is said has room", sheet.now().find_children("*", "TextEdit", true, false).all(func(f: Control) -> bool: return f.size.x > 300.0))
+	desk.take_layer("triggers")
+	desk.choose([desk.ids("triggers")[0]])
+	for view in ["lines", "nodes", "script"]:
+		sheet.show_as(view)
+		await t._wait(0.15)
+		var out := _sticking_out(sheet._head, sheet)
+		ok("a trigger as %s has a way to the others at 150%%: %s" % [view, out], out.is_empty())
+	sheet.show_as("lines")
+	w.dry_run()
+	await t._wait(0.4)
+	var out := _sticking_out(w.dry, w.dry)
+	ok("the dry run fits at 150%%: %s" % [out], w.dry.is_visible_in_tree() and out.is_empty())
+	w.leave_dry_run()
+	w._give_sharpness_back()
+	w.look.larger = was
+	w._fit_window()
+	desk.choose([])
+
+
+func _one_of_each() -> Array:
+	var out := []
+	for id: String in desk.edits.ids():
+		var kind := id.left(id.rfind("."))
+		if not out.any(func(o: String) -> bool: return o.left(o.rfind(".")) == kind):
+			out.append(id)
+	return out
+
+
+func _sticking_out(from: Control, of: Control) -> Array:
+	return from.find_children("*", "Control", true, false).filter(func(c: Control) -> bool:
+		return (c is BaseButton or c is LineEdit or c is TextEdit) and c.is_visible_in_tree() and c.get_global_rect().end.x > of.get_global_rect().end.x + 1.0) \
+		.map(func(c: Control) -> String: return str(c.get("text")).left(30) if c.get("text") else str(c.name))
 
 
 func _second_half() -> void:
@@ -123,6 +211,7 @@ func _own_missions() -> void:
 	await _beginnings()
 	await _guided()
 	await _handbook()
+	await _pages_fit()
 
 
 ## What is on the map after `_draw_works`, for a part that is tried alone.
@@ -1299,6 +1388,8 @@ func _layers_and_details() -> void:
 	await t.write("Front line")
 	await t.key(KEY_ENTER)
 	ok("it can be renamed", edits.entry("works.front_line") != null and desk.chosen == ["works.front_line"])
+	name = w._details._all.find_children("*", "LineEdit", true, false)[0]
+	ok("and is called in the field as in the list", name.text == "Front Line" and t.button("Front Line") != null)
 	await t.key(KEY_Z, true)
 	await t.key(KEY_A, true)
 	ok("Ctrl+A chooses the layer", desk.chosen.size() == edits.ids("works").size())
@@ -1584,7 +1675,17 @@ func _files() -> void:
 	ok("a damaged one has none", await _until(func() -> bool: return not broken.is_processing()) and broken.is_empty() and broken.map == null)
 	broken.free()
 	ok("examples don't show where anybody waits", not of_examples.is_empty() and of_examples.all(func(c: Control) -> bool: return not c.with_groups))
-	ok("and those out of sight wait until somebody looks", await _until(func() -> bool: return of_examples[0].map != null) and of_examples[-1].is_processing())
+	var away := ScrollContainer.new()
+	away.custom_minimum_size = Vector2(90, 40)
+	var far: Control = w._little_map(edits.scenario, true)
+	far.position.y = 400
+	w._empty.add_child(away)
+	away.add_child(VBoxContainer.new())
+	away.get_child(0).add_child(Control.new())
+	away.get_child(0).get_child(0).custom_minimum_size.y = 300
+	away.get_child(0).add_child(far)
+	ok("and those out of sight wait until somebody looks", await _until(func() -> bool: return of_examples[0].map != null) and far.is_processing() and far.map == null)
+	away.free()
 	await t.shot("19-start-with-mine")
 	w.open_file(folder, name)
 	await t._wait(0.3)
@@ -1667,7 +1768,9 @@ func _walk() -> void:
 	window.size = was[0]
 	window.content_scale_mode = was[1]
 	await t._wait(0.3)
-	ok("and come back with the room", w._where.visible)
+	desk.pointer_at.emit(Vector2(20, 30))
+	await t._wait(0.1)
+	ok("where the mouse is stands on the map", w._where.visible and w._where_text.text == "20, 30" and w._stage.get_global_rect().encloses(w._where.get_global_rect()))
 	var tile: Vector2 = t.button(say("top.save")).get_global_rect().get_center()
 	await t.move_to(tile)
 	ok("but not through the window's own parts", w.get_viewport().gui_get_hovered_control() != null)
@@ -1892,8 +1995,8 @@ func _file_now() -> Dictionary:
 	return JSON.parse_string(FileAccess.get_file_as_string(w.files.folder.path_join("scenarios/%s.json" % w.files.name)))
 
 
-func _details_field() -> LineEdit:
-	return w._details.find_children("*", "LineEdit", true, false).back()
+func _details_field() -> TextEdit:
+	return w._details.find_children("*", "TextEdit", true, false).back()
 
 
 func _row_at(id: String) -> Vector2:
@@ -2064,7 +2167,7 @@ func _lost_while_typing() -> void:
 	ok("the Save button takes over an open field", w.is_saved() and _file_now().map.works.wire_1.get("note") == "for the wire")
 	var field := _details_field()
 	field.grab_focus()
-	field.caret_column = field.text.length()
+	field.set_caret_column(field.text.length())
 	await t.write(", more")
 	w.put_away()
 	ok("closing keeps it, too", w.files.kept_scenario().get("map", {}).get("works", {}).get("wire_1", {}).get("note") == "for the wire, more")

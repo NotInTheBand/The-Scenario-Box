@@ -231,7 +231,7 @@ func _fill(step: String, part: String) -> void:
 	var all: VBoxContainer = look.column(7)
 	_box.add_child(parts.padded(all, 18, 14, 14, 14))
 	var head: HBoxContainer = look.row(8)
-	var count: Label = look.heading(say("count", {"at": STEPS.find(step) + 1, "of": STEPS.size()}) if step != "end" else say("title"), look.GOLD)
+	var count: Label = look.heading(say("count", {"at": STEPS.find(step) + 1, "of": STEPS.size()}) if step != "end" else say("title"), look.ACCENT)
 	count.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	count.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	head.add_child(count)
@@ -271,4 +271,4 @@ class Ring extends Control:
 			return
 		var box: Rect2 = get_global_transform().affine_inverse() * what.get_global_rect()
 		var breath := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.004)
-		draw_rect(box.grow(3.0 + 2.0 * breath), Color(guide.look.GOLD, 0.55 + 0.45 * breath), false, 2.0)
+		draw_rect(box.grow(3.0 + 2.0 * breath), Color(guide.look.INK, 0.55 + 0.45 * breath), false, 2.0)

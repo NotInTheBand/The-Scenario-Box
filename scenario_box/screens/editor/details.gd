@@ -39,7 +39,7 @@ var _filled_as := ""
 # Whether something is written in a field here that hasn't been taken over yet.
 func _is_written_in() -> bool:
 	var field: Control = _all.get_viewport().gui_get_focus_owner() if _all.is_inside_tree() else null
-	if not field is LineEdit or not _all.is_ancestor_of(field) or not field.has_meta("was") or field.text == str(field.get_meta("was")):
+	if not (field is LineEdit or field is TextEdit) or not _all.is_ancestor_of(field) or not field.has_meta("was") or field.text == str(field.get_meta("was")):
 		return false
 	if not field.focus_exited.is_connected(_written):
 		field.focus_exited.connect(_written, CONNECT_ONE_SHOT)
@@ -182,7 +182,7 @@ func _one(id: String) -> void:
 	if not from_code:
 		_all.add_child(look.gap(4))
 		if free:
-			var note: LineEdit = parts.field(str(entry.get("note", "")), func(text: String) -> void: desk.set_fields({"note": text if text != "" else null}), desk.say("one.note"), 200)
+			var note: TextEdit = parts.note(str(entry.get("note", "")), func(text: String) -> void: desk.set_fields({"note": text if text != "" else null}), desk.say("one.note"), 200)
 			_all.add_child(note)
 		var lock: Button = parts.check(desk.say("one.lock"), is_same(entry.get("locked"), true), func(on: bool) -> void: desk.lock_thing(id, on))
 		_all.add_child(lock)

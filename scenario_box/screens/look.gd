@@ -34,6 +34,7 @@ var words := {}
 var language: RefCounted          # format/language.gd, null for English only
 ## How large the player wants text, 1 for normal. Every size goes through `px`.
 var big := 1.0
+var larger := 1.0                 # only for a twin: see `share`
 ## Nothing may move or fade by itself. `appear` and `leave` ask for it, and whoever moves something has to ask, too.
 var calm := false
 var strong := false
@@ -70,9 +71,15 @@ func twin() -> RefCounted:
 	return made
 
 
-## Before the twin's screens open: the font may have come since.
+## Before the twin's screens open: the font may have come since, and the player may have set something else. The twin's sizes
+## stay the usual ones, and whoever has it draws the whole window `larger`.
 func share(other: RefCounted) -> void:
 	other.use_font(_base)
+	other.larger = big
+	other.calm = calm
+	other.strong = strong
+	for colour in STRONG:
+		other.set(colour, get(colour))
 
 
 ## A size of text, or a height that holds text, as large as the player wants it. Titles are large already and grow less.

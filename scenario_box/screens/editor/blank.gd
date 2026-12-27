@@ -10,7 +10,7 @@ const COLOURS := {
 	"place": [Color(0.3, 0.26, 0.15), Color(0.84, 0.72, 0.44, 0.6), Color(0.96, 0.88, 0.66)],
 	"": [Color(1, 1, 1, 0.09), Color(1, 1, 1, 0.24), Color(0.94, 0.95, 0.96)],
 }
-const EMPTY := Color(0.95, 0.5, 0.44)
+const EMPTY := Color(0.98, 0.7, 0.38)       # what is still missing: not red, because enemies are
 const ON_MAP := ["place", "path", "group", "groups", "group_or_side", "who", "person"]
 const NUMBERS := ["countdown", "show", "hide", "ran_out", "add"]      # words that take only values which are numbers
 const CAN_BE_NEW := {"value": "values", "talk": "talks", "goal": "goals", "ending": "endings"}
@@ -65,14 +65,28 @@ func dress(made: Button, bit: Dictionary) -> void:
 	for state in ["normal", "hover", "pressed"]:
 		var box: StyleBoxFlat = look.box(colours[0] if not empty else Color(EMPTY, 0.08), 9, 3)
 		box.set_corner_radius_all(4)
-		box.set_border_width_all(1)
-		box.border_color = colours[1] if not empty else EMPTY
+		box.set_border_width_all(1 if not empty else 0)
+		box.border_color = colours[1]
 		if state != "normal":
 			box.border_color = box.border_color.lightened(0.35)
 			box.bg_color = box.bg_color.lightened(0.08)
 		made.add_theme_stylebox_override(state, box)
 	for state in ["font_color", "font_hover_color", "font_pressed_color"]:
 		made.add_theme_color_override(state, colours[2] if not empty else EMPTY)
+	made.set_meta("empty", empty)
+	if not made.has_meta("dashes"):
+		made.set_meta("dashes", true)
+		made.draw.connect(func() -> void:
+			if made.get_meta("empty"):
+				_dashes(made))
+	made.queue_redraw()
+
+
+# A hole in the sentence looks like one: a dashed frame with nothing in it. So nobody takes it for one of the enemy's.
+func _dashes(on: Control) -> void:
+	var far := on.size - Vector2.ONE
+	for side in [[Vector2(1, 1), Vector2(far.x, 1)], [Vector2(far.x, 1), far], [far, Vector2(1, far.y)], [Vector2(1, far.y), Vector2(1, 1)]]:
+		on.draw_dashed_line(side[0], side[1], EMPTY, 1.5, 4.0)
 
 
 func empty_text(kind: String, field := "") -> String:
@@ -185,7 +199,7 @@ func _open(near: Rect2, hint: String) -> void:
 		if event is InputEventMouseButton and event.pressed:
 			close())
 	window._root.add_child(_over)
-	var pane: PanelContainer = parts.sheet("all")
+	var pane: PanelContainer = parts.floating()
 	pane.custom_minimum_size.x = NARROW
 	_over.add_child(pane)
 	var all: VBoxContainer = look.column(6)
@@ -347,17 +361,21 @@ func _row(one: Array, i: int) -> Button:
 	var font: Font = _find.get_theme_font("font")
 	var wide: float = maxf(NARROW, _over.get_child(0).custom_minimum_size.x) - 60.0
 	var both := font.get_string_size(look.plain(one[1], 80), HORIZONTAL_ALIGNMENT_LEFT, -1, look.px(14)).x + font.get_string_size(about, HORIZONTAL_ALIGNMENT_LEFT, -1, look.px(12)).x + 20.0
-	var long := about != "" and both > wide
+	# A key such as "Ctrl+D" always stays in the same line, and a long name gives way to it.
+	var tag := about.length() <= 14
+	var long := about != "" and both > wide and not tag
 	# What is said about it may take two lines.
 	var two := long and font.get_string_size(about, HORIZONTAL_ALIGNMENT_LEFT, -1, look.px(12)).x > wide
 	made.custom_minimum_size.y = 60 if two else 44 if long else 29
-	made.add_theme_stylebox_override("normal", look.box(Color(1, 1, 1, 0.09) if i == _at else Color.TRANSPARENT, 8, 2))
+	made.add_theme_stylebox_override("normal", look.box(Color(look.ACCENT, 0.18) if i == _at else Color.TRANSPARENT, 8, 2))
 	var ticked: bool = _many != null and one[0] in _many
 	var name: Label = look.label(("✓ " if ticked else "") + look.plain(one[1], 80), 14, look.INK if one[0] != null else look.SOFT, 560)
 	name.set_anchors_preset(Control.PRESET_FULL_RECT)
 	name.offset_left = 9
 	name.offset_right = -9
 	name.offset_top = 3 if long else 5
+	if about != "" and tag:
+		name.offset_right -= font.get_string_size(about, HORIZONTAL_ALIGNMENT_LEFT, -1, look.px(12)).x + 12.0
 	name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	made.add_child(name)
 	if about != "":

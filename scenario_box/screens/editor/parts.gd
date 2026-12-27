@@ -2,13 +2,23 @@ extends RefCounted
 ## The small things the editor's window is made of: buttons, fields, rows and signs.
 ## Colours and type come from `look.gd`. Every text goes through `look.plain`, as on the other screens.
 
-const PANEL := Color(0.082, 0.094, 0.104)
-const DEEP := Color(0.05, 0.058, 0.066)
-const EDGE := Color(1, 1, 1, 0.1)
-const LIT := Color(1, 1, 1, 0.07)
+var PANEL := Color(0.082, 0.094, 0.104)
+var DEEP := Color(0.05, 0.058, 0.066)
+var RAISED := Color(0.112, 0.127, 0.141)
+var EDGE := Color(1, 1, 1, 0.1)
+var LIT := Color(1, 1, 1, 0.07)
+const SPEECH_BELOW := 640.0       # a list narrower than this has what is said below who says it
 const HIGH := 32.0
 
-var look: RefCounted
+var look: RefCounted:
+	set(now):
+		look = now
+		if look.strong:
+			PANEL = Color.BLACK
+			DEEP = Color.BLACK
+			RAISED = Color(0.06, 0.07, 0.08)
+			EDGE = Color(1, 1, 1, 0.45)
+			LIT = Color(1, 1, 1, 0.12)
 
 
 ## A flat sheet for a part of the window. `side` is where its thin line runs.
@@ -23,6 +33,20 @@ func sheet(side := "", padding := 0.0) -> PanelContainer:
 		"top": box.border_width_top = 1
 		"bottom": box.border_width_bottom = 1
 		"all": box.set_border_width_all(1)
+	made.add_theme_stylebox_override("panel", box)
+	return made
+
+
+## A sheet that lies over others for a while: a menu, a question, something that is said. A shadow lifts it off the map.
+func floating() -> PanelContainer:
+	var made := PanelContainer.new()
+	var box: StyleBoxFlat = look.box(RAISED, 0, 0)
+	box.set_corner_radius_all(4)
+	box.set_border_width_all(1)
+	box.border_color = Color(1, 1, 1, 0.2)
+	box.shadow_color = Color(0, 0, 0, 0.45)
+	box.shadow_size = 14
+	box.shadow_offset = Vector2(0, 4)
 	made.add_theme_stylebox_override("panel", box)
 	return made
 
@@ -55,9 +79,9 @@ func main_button(text: String, press: Callable) -> Button:
 	var dark: Color = look.ON_ACCENT
 	for state in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
 		made.add_theme_color_override(state, dark)
-	made.add_theme_stylebox_override("normal", _frame(look.ACCENT, look.ACCENT))
-	made.add_theme_stylebox_override("hover", _frame(look.ACCENT.lightened(0.2), look.ACCENT))
-	made.add_theme_stylebox_override("pressed", _frame(look.ACCENT.darkened(0.1), look.ACCENT))
+	made.add_theme_stylebox_override("normal", frame(look.ACCENT, look.ACCENT))
+	made.add_theme_stylebox_override("hover", frame(look.ACCENT.lightened(0.2), look.ACCENT))
+	made.add_theme_stylebox_override("pressed", frame(look.ACCENT.darkened(0.1), look.ACCENT))
 	made.add_theme_font_override("font", look.font(640))
 	return made
 
@@ -67,9 +91,9 @@ func toggle(text: String, group: ButtonGroup, sign := "", tip := "") -> Button:
 	var made := button(text, Callable(), sign, tip)
 	made.toggle_mode = true
 	made.button_group = group
-	made.add_theme_stylebox_override("normal", _frame(Color.TRANSPARENT, Color.TRANSPARENT))
-	made.add_theme_stylebox_override("pressed", _frame(Color(look.ACCENT, 0.16), Color(look.ACCENT, 0.75)))
-	made.add_theme_stylebox_override("hover_pressed", _frame(Color(look.ACCENT, 0.22), look.ACCENT))
+	made.add_theme_stylebox_override("normal", frame(Color.TRANSPARENT, Color.TRANSPARENT))
+	made.add_theme_stylebox_override("pressed", frame(Color(look.ACCENT, 0.16), Color(look.ACCENT, 0.75)))
+	made.add_theme_stylebox_override("hover_pressed", frame(Color(look.ACCENT, 0.22), look.ACCENT))
 	return made
 
 
@@ -84,17 +108,48 @@ func _dress(made: Button, text: String, tip: String) -> void:
 	for state in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
 		made.add_theme_color_override(state, look.INK)
 	made.add_theme_color_override("font_disabled_color", Color(look.FAINT, 0.6))
-	made.add_theme_stylebox_override("normal", _frame(LIT, EDGE))
-	made.add_theme_stylebox_override("hover", _frame(Color(1, 1, 1, 0.13), Color(1, 1, 1, 0.2)))
-	made.add_theme_stylebox_override("pressed", _frame(Color(1, 1, 1, 0.18), Color(1, 1, 1, 0.2)))
-	made.add_theme_stylebox_override("disabled", _frame(Color(1, 1, 1, 0.02), Color(1, 1, 1, 0.05)))
-	made.add_theme_stylebox_override("focus", _frame(Color.TRANSPARENT, look.ACCENT))
+	made.add_theme_stylebox_override("normal", frame(LIT, EDGE))
+	made.add_theme_stylebox_override("hover", frame(Color(1, 1, 1, 0.13), Color(1, 1, 1, 0.2)))
+	made.add_theme_stylebox_override("pressed", frame(Color(1, 1, 1, 0.18), Color(1, 1, 1, 0.2)))
+	made.add_theme_stylebox_override("disabled", frame(Color(1, 1, 1, 0.02), Color(1, 1, 1, 0.05)))
+	made.add_theme_stylebox_override("focus", frame(Color.TRANSPARENT, look.ACCENT))
 
 
-func _frame(fill: Color, edge: Color) -> StyleBoxFlat:
-	var made: StyleBoxFlat = look.box(fill, 12, 5)
+func frame(fill: Color, edge: Color, left := 12.0, top := 5.0) -> StyleBoxFlat:
+	var made: StyleBoxFlat = look.box(fill, left, top)
 	made.set_border_width_all(1)
 	made.border_color = edge
+	return made
+
+
+## Another colour for the words of a button.
+func ink(made: Button, colour: Color) -> void:
+	for state in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
+		made.add_theme_color_override(state, colour)
+
+
+## A button that has something to report takes on the colour of it. Without a colour it is an everyday one again.
+func tint(made: Button, tone: Color) -> void:
+	var left: float = made.get_theme_stylebox("normal").content_margin_left
+	var plain := tone.a == 0.0
+	for one in [["normal", LIT if plain else Color(tone, 0.13), EDGE if plain else Color(tone, 0.5)], ["hover", Color(1, 1, 1, 0.13) if plain else Color(tone, 0.24), Color(1, 1, 1, 0.2) if plain else tone]]:
+		var box := frame(one[1], one[2])
+		box.content_margin_left = left
+		made.add_theme_stylebox_override(one[0], box)
+
+
+## A thin line between groups of buttons that stand in one row.
+func upright(high := 20.0) -> Control:
+	var made := MarginContainer.new()
+	made.add_theme_constant_override("margin_left", 4)
+	made.add_theme_constant_override("margin_right", 4)
+	made.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var line := ColorRect.new()
+	line.color = Color(1, 1, 1, 0.14)
+	line.custom_minimum_size = Vector2(1, high)
+	line.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	made.add_child(line)
 	return made
 
 
@@ -252,9 +307,13 @@ func speech(text: String, done: Callable, next: Callable, hint := "", most := 40
 			made.accept_event()
 			made.release_focus()
 			if not event.echo and next.is_valid():
-				next.call()
-)
+				next.call())
 	return made
+
+
+## A note or a description: one line to begin with, and as many as it needs, so that all of it can be read. Enter is done with it.
+func note(text: String, done: Callable, hint := "", most := 200) -> TextEdit:
+	return speech(text, done, Callable(), hint, most)
 
 
 ## A sentence of `tell.gd` in several lines, in which the names stand out from the words around them. It takes the text as it is:
@@ -286,10 +345,26 @@ func sentence(bits: Array, size: int, words: Color, names: Color, shown: Callabl
 
 
 ## A row with such words in it: everything else stays at the top beside them.
-func beside_speech(row: Control) -> void:
+## Where a list is only `wide`, what is said goes below the rest. Gives back what belongs into the list.
+func beside_speech(row: Control, wide := 900.0, inset := 0.0) -> Control:
+	var said: Control = null
 	for one in row.get_children():
-		if not one is TextEdit:
+		if one is TextEdit:
+			said = one
+		else:
 			one.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	if said == null or wide >= SPEECH_BELOW:
+		return row
+	var room := Control.new()
+	room.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	room.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(room)
+	row.move_child(room, said.get_index())
+	row.remove_child(said)
+	var both: VBoxContainer = look.column(4)
+	both.add_child(row)
+	both.add_child(padded(said, inset, 0, 0, 6))
+	return both
 
 
 ## A number to fill in. What isn't a number, or is outside, goes back to what was there.
@@ -338,7 +413,7 @@ func choice(choices: Array, chosen: Variant, done: Callable, one_line := false) 
 	var group := ButtonGroup.new()
 	for one in choices:
 		var b := toggle(one[1], group)
-		b.add_theme_stylebox_override("normal", _frame(DEEP, EDGE))
+		b.add_theme_stylebox_override("normal", frame(DEEP, EDGE))
 		b.button_pressed = same(one[0], chosen)
 		b.pressed.connect(func() -> void:
 			_leave_field(b)
@@ -392,7 +467,7 @@ func check(text: String, on: bool, done: Callable) -> Button:
 	made.toggle_mode = true
 	made.button_pressed = on
 	for state in ["normal", "hover", "pressed"]:
-		var flat: StyleBoxFlat = _frame(LIT if state == "hover" else Color.TRANSPARENT, Color.TRANSPARENT)
+		var flat: StyleBoxFlat = frame(LIT if state == "hover" else Color.TRANSPARENT, Color.TRANSPARENT)
 		flat.content_margin_left = 38
 		made.add_theme_stylebox_override(state, flat)
 	made.toggled.connect(func(now: bool) -> void:
@@ -409,6 +484,27 @@ func scroll(inside: Control) -> ScrollContainer:
 	made.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	inside.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	made.add_child(inside)
+	# The same thin bar as on all our pages, with room between it and the text.
+	var bar := made.get_v_scroll_bar()
+	for one in [["scroll", Color(1, 1, 1, 0.03)], ["scroll_focus", Color(1, 1, 1, 0.03)], ["grabber", Color(1, 1, 1, 0.2)], ["grabber_highlight", Color(1, 1, 1, 0.38)], ["grabber_pressed", look.ACCENT]]:
+		var box: StyleBoxFlat = look.box(one[1], 5, 0)
+		box.border_width_left = 4
+		box.border_color = Color.TRANSPARENT
+		bar.add_theme_stylebox_override(one[0], box)
+	return made
+
+
+## A list with nothing in it: what it is for, and the way to begin. `ways`: [[text, what to do], ...], the usual one first.
+func nothing_yet(text: String, ways: Array) -> Control:
+	var made := PanelContainer.new()
+	made.add_theme_stylebox_override("panel", frame(Color(1, 1, 1, 0.025), EDGE, 24, 20))
+	var all: VBoxContainer = look.column(16)
+	made.add_child(all)
+	all.add_child(look.paragraph(text, 5, 16, look.INK))
+	var row: HBoxContainer = look.row(8)
+	all.add_child(row)
+	for way in ways:
+		row.add_child(main_button(way[0], way[1]) if way == ways[0] else button(way[0], way[1]))
 	return made
 
 

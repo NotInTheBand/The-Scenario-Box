@@ -41,6 +41,8 @@ var _next_from := -1         # until something is seen that comes after this one
 var _ended := false
 var _by_itself: RefCounted     # while it plays the players' part, too
 var _outcome := ""
+var _won_after := {}           # side -> when it has won, played through
+var _before_through := {}      # the plan as the maker had it, for the turn of the other side
 var _shows := []               # what the run shows about the mission: {text, colour, weight, id, at}
 var _idle: RefCounted           # a second run in which the players do nothing
 var _idle_plan := {}
@@ -278,14 +280,20 @@ func to_start() -> void:
 
 
 ## Plays the players' part as well, from goal to goal until the mission is over. What it does goes into the plan like
-## everything else. What the maker let happen before stays.
-func play_through() -> void:
+## everything else. What the maker let happen before stays. If players lead both sides, it plays for `whose`, or else the first.
+func play_through(whose := "") -> void:
 	play(false)
+	if whose == "":
+		_before_through = plan.duplicate(true)
+		_won_after = {}
+	elif not _before_through.is_empty():
+		plan = _before_through.duplicate(true)      # without what the other side did
 	var script: GDScript = window.late.call("story/play_through.gd")
 	script.answer_all({"talks": mission.all_of("talks")}, plan)
 	_left_open = {}
 	_begin(0.0)
 	_by_itself = script.new()
+	_by_itself.side = whose
 	_by_itself.setup(run)
 	_goal = INF
 	_fill()
@@ -294,14 +302,27 @@ func play_through() -> void:
 # What came of it, in a sentence at the bottom and point by point on the right.
 func _tell_outcome() -> void:
 	var report: Dictionary = run.engine.report()
-	if report.ended and report.result == "won":
+	var led: Array = mission.led_by_players()
+	var whose: String = _by_itself.side if _by_itself != null and led.size() > 1 else ""
+	var won: bool = report.result == "won" if whose == "" else report.winner == whose
+	if report.ended and whose != "":
+		_outcome = _say("through_won_side" if won else "through_lost_side" if report.winner != "" else "through_nobody_side", {"time": look.clock(run.t), "side": mission.title("sides." + whose), "winner": mission.title("sides." + str(report.winner))})
+	elif report.ended and report.result == "won":
 		_outcome = _say("through_won" if report.ending == "won" else "through_won_as", {"time": look.clock(run.t), "how": mission.shown("ending", report.ending)})
 	elif report.ended:
 		_outcome = _say("through_lost", {"time": look.clock(run.t), "how": mission.shown("ending", report.ending)})
 	else:
-		var open: Array = report.goals.keys().filter(func(n: String) -> bool: return report.goals[n] == "open")
+		var open: Array = report.goals.keys().filter(func(n: String) -> bool: return report.goals[n] == "open" and (whose == "" or window.parts.same(mission.entry("goals." + n).get("side", whose), whose)))
 		_outcome = _say("through_stuck", {"goals": ", ".join(open.slice(0, 3).map(func(n: String) -> String: return mission.title("goals." + n)))}) if not open.is_empty() else _say("through_no_end")
-	_shows = [{"text": _outcome, "colour": look.GOOD if report.result == "won" else look.WARN, "weight": 640}]
+	_shows = [{"text": _outcome, "colour": look.GOOD if won else look.WARN, "weight": 640}]
+	if whose != "" and won:
+		_won_after[whose] = run.t
+	# How far the two are apart says at once whether the mission is fair.
+	if whose != "" and _won_after.size() > 1:
+		_shows.append({"text": _say("through_both", {"a": mission.title("sides." + led[0]), "a_time": look.clock(_won_after[led[0]]), "b": mission.title("sides." + led[1]), "b_time": look.clock(_won_after[led[1]])}), "colour": look.INK})
+	for other in led:
+		if whose != "" and other != whose and not _won_after.has(other):
+			_shows.append({"text": _say("through_for", {"side": mission.title("sides." + other)}), "colour": look.ACCENT, "press": play_through.bind(other)})
 	var fight := _fight()
 	if fight != "":
 		_shows.append({"text": fight, "colour": look.SOFT})
@@ -380,14 +401,18 @@ func _fill_review() -> void:
 	for one in _shows:
 		var words := _words(one.text, one.colour, one.get("weight", 500))
 		_still.add_child(words)
-		if not one.has("id") and not one.has("at"):
+		if not one.has("id") and not one.has("at") and not one.has("press"):
 			continue
 		words.mouse_filter = Control.MOUSE_FILTER_STOP
 		words.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		words.tooltip_text = _say("go_there" if one.has("at") else "open_it")
+		words.tooltip_text = _say("through_for_tip" if one.has("press") else "go_there" if one.has("at") else "open_it")
 		words.mouse_entered.connect(func() -> void: words.modulate = Color(1.3, 1.3, 1.3))
 		words.mouse_exited.connect(func() -> void: words.modulate = Color.WHITE)
-		if one.has("id"):
+		if one.has("press"):
+			words.gui_input.connect(func(event: InputEvent) -> void:
+				if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+					one.press.call_deferred())
+		elif one.has("id"):
 			words.gui_input.connect(_open_on_click.bind(one.id))
 		else:
 			words.gui_input.connect(func(event: InputEvent) -> void:
@@ -563,7 +588,8 @@ func _line(what: Dictionary) -> String:
 		return _say("answered", {"what": _choices[what.answered - 1] if what.answered <= _choices.size() else str(what.answered)})
 	if what.has("goal"):
 		var key := "goal_" + str(what.state)
-		return _say(key, {"goal": mission.title("goals." + what.goal)}) if look.words.has("map.dry." + key) else ""
+		var for_side: String = mission.about("goals." + what.goal)
+		return _say(key, {"goal": mission.title("goals." + what.goal) + (" (%s)" % for_side if for_side != "" else "")}) if look.words.has("map.dry." + key) else ""
 	if what.has("order"):
 		var step := {"order": what.order.group, "do": what.order["do"]}
 		for key in ["place", "along", "vehicle"]:

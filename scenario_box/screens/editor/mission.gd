@@ -170,6 +170,9 @@ func about(id: String) -> String:
 			return title("people." + first) if first is String else ""
 		"unit_types":
 			return unit_name(e.get("from"))
+		"goals":
+			# Only worth a word where two sides have some.
+			return title("sides." + e.side) if e.get("side") is String and led_by_players().size() > 1 else ""
 		"endings":
 			return shown("ending", e.result) if e.get("result") is String else ""
 	return ""
@@ -276,6 +279,25 @@ func lead_side(side: String, by: String) -> String:
 					change(id, {"side": null})
 			told.append(say("mission.no_players", {"side": title("sides." + side), "count": lost.size()})))
 	return " ".join(told)
+
+
+## Gives a role to another side. If nobody leads that one yet, this player does from now on. Says what else that changed.
+func role_to(id: String, side: String) -> String:
+	var e: Variant = entry(id)
+	if not e is Dictionary or same_text(e.get("side"), side):
+		return ""
+	var told := [""]
+	_as_one(say("do.change"), func() -> void:
+		# "Second player" was only a name to begin with, and says nothing about the first one over there.
+		var usual: bool = title(id) == say("new.seat_name") and first_seat(side) == ""
+		change(id, {"side": side, "name": new_seat_name(side) if usual else e.get("name")})
+		for g in ids("groups"):
+			if same_text(entry(g).get("seat"), name_of(id)):
+				var other := first_seat(side_of(g))
+				change(g, {"seat": other if other != "" else null})
+		if not side in led_by_players():
+			told[0] = lead_side(side, "players"))
+	return told[0]
 
 
 static func same_text(a: Variant, b: String) -> bool:

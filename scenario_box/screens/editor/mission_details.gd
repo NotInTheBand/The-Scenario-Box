@@ -1425,12 +1425,12 @@ func _only_after(e: Dictionary) -> void:
 func _seat(e: Dictionary) -> void:
 	_heading(say("one.seat"))
 	_name(e)
-	# Only a side that people lead can have roles.
-	var sides: Array = mission.led_by_players()
+	var sides: Array = mission.all_of("sides").keys()
 	var side: Variant = e.get("side")
-	if side is String and not side in sides:
-		sides = [side] + sides
-	_tall(say("one.side"), parts.choice(sides.map(func(n: String) -> Array: return [n, mission.title("sides." + n)]), side, func(now: String) -> void: _change({"side": now})))
+	_tall(say("one.side"), parts.choice(sides.map(func(n: String) -> Array: return [n, mission.title("sides." + n)]), side, func(now: String) -> void:
+		var told: String = mission.role_to(_id, now)
+		if told != "":
+			window.toast(told, 8.0)))
 	_all.add_child(parts.pair(say("seat.kind"), _short_field_of(e, "kind", 24, say("seat.kind_hint"))))
 	_blank(say("seat.person"), "person", e.get("person"), func(now: Variant) -> void: _change({"person": now}), true, say("seat.no_person"))
 	_face(e, say("seat.picture"))

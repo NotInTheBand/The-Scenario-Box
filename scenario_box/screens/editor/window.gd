@@ -4990,7 +4990,7 @@ func _say_not_yet(text: String) -> void:
 	var step: String = first_steps.next()
 	var wrong := found.filter(func(f: Dictionary) -> bool: return f.level == "error")
 	if step in first_steps.NEEDED:
-		text += "\n\n" + _say("next.short", {"what": _say("next." + step)})
+		text += "\n\n" + _say("next.short", {"what": first_steps.called(step)})
 		answers.push_front([_say("next.do_" + step), first_steps.do_it.bind(step)])
 	elif not wrong.is_empty():
 		# The one that the button leads to, with its name in front.

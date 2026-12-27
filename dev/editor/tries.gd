@@ -5705,6 +5705,16 @@ func _against_each_other() -> void:
 	w.set_work("mission")
 	await t._wait(0.3)
 	var before := JSON.stringify(edits.scenario)
+	await layer("seats")
+	w.new_entry("seats")
+	await t._wait(0.3)
+	await t.push("East")
+	await t._wait(0.3)
+	ok("a new role can go to the other side, which a player leads then: %s" % mission.title(desk.chosen[0]), mission.led_by_players() == ["west", "east"] and mission.first_seat("east") == mission.name_of(desk.chosen[0]) and mission.entry("groups.guards").seat == mission.first_seat("east") and mission.title(desk.chosen[0]) == say("new.seat_of_side", {"side": "East"}))
+	ok("then nobody is called the enemy: " + w.first_steps.called("theirs"), w.first_steps.called("theirs") == say("next.for_side", {"side": "East"}))
+	w.undo()
+	w.undo()
+	ok("in two steps back", JSON.stringify(edits.scenario) == before)
 	w.toast(mission.lead_side("east", "players"))
 	await t._wait(0.3)
 	var seat: String = mission.first_seat("east")
@@ -5739,6 +5749,24 @@ func _against_each_other() -> void:
 	await t._wait(0.2)
 	ok("the same goal for the other side is one click", mission.ids("goals").size() == 2 and mission.entry(desk.chosen[0]).side == "east" and mission.entry(desk.chosen[0]).place == "town" and t.button(say("goal.for_other", {"side": "West"})) == null)
 	await t.shot("42-against")
+	mission.change("goals.town", {"do": "destroy", "group": "guards", "place": null, "for": null, "text": "Destroy them"})
+	await t.key(KEY_F6)
+	await t._wait(0.2)
+	for whose in ["West", "East"]:
+		if whose == "West":
+			w.dry.play_through()
+		else:
+			w.dry._shows.filter(func(one: Dictionary) -> bool: return one.has("press"))[0].press.call()
+		for i in 200:
+			await t._wait(0.05)
+			if w.dry._outcome != "":
+				break
+		ok("the dry run can be won by %s: %s" % [whose, w.dry._outcome], w.dry._outcome.begins_with(whose + " can win"))
+	ok("both are compared at the end", w.dry._shows.any(func(one: Dictionary) -> bool: return one.text.contains("West can win in ") and one.text.contains("East in ")) and not w.dry._shows.any(func(one: Dictionary) -> bool: return one.has("press")))
+	await t.shot("42-through-both")
+	await t.key(KEY_F6)
+	await t._wait(0.2)
+	edits.undo()
 	mission.lead_side("east", "ai")
 	ok("back to the AI, nothing of the player stays", JSON.stringify(edits.scenario) == before or mission.ids("goals").size() == 1 and mission.first_seat("east") == "" and not mission.entry("groups.guards").has("seat") and not mission.entry("goals.town").has("side"))
 	ok("and it can be played", w.files.to_play(edits.scenario).wrong.is_empty())

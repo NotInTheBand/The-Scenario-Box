@@ -247,7 +247,7 @@ func lead_side(side: String, by: String) -> String:
 		if side in now and not side in was:
 			var seat := first_seat(side)
 			if seat == "":
-				seat = name_of(add("seats", {"name": say("new.seat_name"), "side": side}, title("sides." + side)))
+				seat = name_of(add("seats", {"name": new_seat_name(side), "side": side}, title("sides." + side)))
 			if seat == "":
 				return
 			# Those that triggers order stay with the triggers.
@@ -256,7 +256,8 @@ func lead_side(side: String, by: String) -> String:
 				return side_of(id) == side and not e.has("owner") and not e.has("seat") and not e.has("order") and not used_by(id).any(func(one: Dictionary) -> bool: return part_of(one.id) in ["events", "own_steps"]))
 			for id in free:
 				change(id, {"seat": seat})
-			told.append(say("mission.now_players", {"side": title("sides." + side), "role": title("seats." + seat), "count": free.size()}))
+			var left: int = ids("groups").filter(func(id: String) -> bool: return side_of(id) == side).size() - free.size()
+			told.append(say("mission.now_players" if not free.is_empty() else ("mission.now_players_none" if left == 0 else "mission.now_players_busy"), {"side": title("sides." + side), "role": title("seats." + seat), "count": free.size()}))
 			if was.size() == 1:
 				var some: Array = ids("goals").filter(func(id: String) -> bool: return not entry(id).has("side"))
 				for id in some:
@@ -279,6 +280,19 @@ func lead_side(side: String, by: String) -> String:
 
 static func same_text(a: Variant, b: String) -> bool:
 	return a is String and a == b
+
+
+## What a new role is called until the maker names it: never like another one.
+func new_seat_name(side: String) -> String:
+	var there: Array = ids("seats").map(title)
+	var count: int = there.size() + 1
+	var name: String = say("new.seat_name")
+	if first_seat(side) == "" and count > 1:
+		name = say("new.seat_of_side", {"side": title("sides." + side)})
+	while name in there or name == say("new.seat_name") and count != 2:
+		name = say("new.seat_number", {"count": count})
+		count += 1
+	return name
 
 
 ## The first player who can lead groups of this side, or "" if none can.

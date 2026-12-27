@@ -2536,7 +2536,8 @@ func new_entry(row: String) -> void:
 		"values": made = {"type": "switch", "start": false}
 		"seats":
 			var sides: Array = mission.led_by_players()
-			made = {"name": _say("new.seat_name"), "side": desk.side if desk.side in sides or sides.is_empty() else sides[0]}
+			made = {"side": desk.side if desk.side in sides or sides.is_empty() else sides[0]}
+			made["name"] = mission.new_seat_name(made.side)
 			called = made.name
 		"endings":
 			made = {"result": "won", "title": _say("new.ending_name")}

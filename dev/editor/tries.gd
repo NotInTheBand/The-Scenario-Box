@@ -5644,6 +5644,7 @@ func _against_each_other() -> void:
 	await t._wait(0.3)
 	var seat: String = mission.first_seat("east")
 	ok("a player for the other side gets a role, and the groups that nobody else leads", seat != "" and mission.entry("groups.guards").seat == seat and not mission.entry("groups.frozen").has("seat") and not mission.entry("groups.sent").has("seat"))
+	ok("no two roles share a name: %s" % mission.title("seats." + seat), mission.title("seats." + seat) == say("new.seat_of_side", {"side": "East"}) and mission.new_seat_name("west") == say("new.seat_number", {"count": 3}))
 	ok("the goal stays with whom it was for", mission.entry("goals.town").side == "west")
 	ok("and it can be played at once", w.files.to_play(edits.scenario).wrong.is_empty())
 	desk.choose(["goals.town"])

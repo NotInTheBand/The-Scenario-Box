@@ -507,6 +507,48 @@ func test_mistakes_about_music() -> void:
 	check(not o[1].check(), "far too much music")
 
 
+func test_noises_instead_of_voices() -> void:
+	var said := []
+	for how in [null, "voices", "noises", "mixed", "text"]:
+		for by in ["ann", "ben"]:
+			var one := line(by)
+			one.merge({"voice": "media/a.ogg"})
+			if how != null: one["talking"] = how
+			var p := play({"talks": {"t": {"lines": [one]}}, "events": {"a": {"when": {"after": "0:01"}, "do": [{"talk": "t"}]}}})
+			p.f.people["ben"] = "dead"
+			var message: Dictionary = p.run(4).shown("line")[0]
+			said.append([message.has("voice"), message.get("noises") == true])
+	same(said, [[true, false], [false, false], [true, false], [false, false], [false, true], [false, true], [true, true], [false, true], [false, false], [false, false]],
+		"recording and noises, for each way to talk, with the speaker and with a stand-in")
+	# The line counts first, then whoever speaks, then the scenario.
+	var o := opened(RANGE)
+	var s: Dictionary = o[0].scenarios.sound_check
+	var talk: String = s.talks.keys().filter(func(t): return s.talks[t].lines.any(func(l): return l.has("voice")))[0]
+	var at: int = range(s.talks[talk].lines.size()).filter(func(i): return s.talks[talk].lines[i].has("voice"))[0]
+	var it: Dictionary = s.talks[talk].lines[at]
+	var long: float = o[0].for_play("sound_check").talks[talk].lines[at].seconds
+	same(o[0].for_play("sound_check").talks[talk].lines[at].talking, "voices", "as before when nobody says anything")
+	s["talking"] = "noises"
+	same(o[0].for_play("sound_check").talks[talk].lines[at].talking, "noises", "the scenario")
+	same(o[0].for_play("sound_check").talks[talk].lines[at].seconds, o[0].line_seconds({"say": it.say}), "the length of a recording that isn't played doesn't count")
+	s.people[it.who]["talking"] = "text"
+	same(o[0].for_play("sound_check").talks[talk].lines[at].talking, "text", "whoever speaks")
+	it["talking"] = "mixed"
+	same(o[0].for_play("sound_check").talks[talk].lines[at].talking, "mixed", "the line")
+	same(o[0].for_play("sound_check").talks[talk].lines[at].seconds, long, "and its recording counts again")
+	s.people[it.who].merge({"noise": "gruff", "noise_pitch": 80})
+	o[0].found.clear()
+	o[1].check()
+	same(o[1].errors(), 0, "nothing wrong with that")
+	for x in [["noise", "grufff"], ["noise", 3], ["noise_pitch", 10], ["noise_pitch", "high"], ["talking", "voice"], ["talking", []]]:
+		var was = s.people[it.who][x[0]]
+		s.people[it.who][x[0]] = x[1]
+		o[0].found.clear()
+		o[1].check()
+		check(o[1].errors() > 0, "%s is a mistake" % [x])
+		s.people[it.who][x[0]] = was
+
+
 func test_damaged_music_breaks_nothing() -> void:
 	damaged(RANGE, "sound_check", "sound_check", 1000)
 

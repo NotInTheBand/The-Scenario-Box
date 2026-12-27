@@ -621,6 +621,9 @@ People are in `pack.json`. Set `"soldier": true` for someone who is on the field
 "riker": { "name": "Cdr. Riker", "side": "east", "soldier": true, "skill": "veteran", "temper": "steady", "leader": true, "protected": "no", "sign": "when_noticed", "if_dead": "voss" }
 ```
 
+- `talking`: How their lines are heard: noises like in an old game, recordings, or neither. Left out: as `talking` of the scenario says. One line can say something else. `voices`: The recording of a line is played. A line without one is only text. `noises`: Each line has noises, in time with its text. Recordings aren't used. `mixed`: The recording where there is one, and noises for every other line. `text`: Nothing is heard.
+- `noise`: What their noises sound like. Left out: made from their short name, so that people differ. `mumble`: Somebody talks in an ordinary voice, without words. `gruff`: The same, deep and rough. `squeak`: The same, small and quick. `whisper`: The same, only breath. `soft`: Round, soft tones. `blip`: Short, hard tones, as from an old console. `robot`: A machine that talks, all on one note. `teletype`: Keys that strike paper.
+- `noise_pitch`: How high their noises are, in percent of the usual. Left out: made from their short name.
 - `skill`: How well they shoot, see and keep their head. Goes before the skill of their `class`. Left out: like the others of their group. `green`: As new men are `trained`: Knows the basics `seasoned`: Has been in several fights `veteran`: Has seen nearly everything `elite`: The highest
 - `temper`: What they are like in a fight. Left out: by chance. `steady`: Keeps calm under fire. `cautious`: Stays back and in cover. `bold`: Goes forward early. `jumpy`: Shoots early and ducks for long. `patient`: Waits for a good shot.
 - `protected`: Whether they can be killed. `no`: Like any other soldier. `wounded_only`: Can be badly wounded, but doesn't die of it. An explosion right beside them can still kill them. `full`: Nothing hurts them.
@@ -881,7 +884,7 @@ These hold named entries, each with:
 | `endings` | `result`, `title`, `text`, `side`, `voice` (a recording of the text) |
 | `music` | `file`, `loudness`, `once`, `for`, see [Sound and faces](#sound-and-faces) |
 | `own_steps` | `blanks`, `do` |
-| `people` | `name`, `side`, `soldier`, `class`, `if_dead`, `voice`, `picture`. Also in `pack.json`, for all missions |
+| `people` | `name`, `side`, `soldier`, `class`, `if_dead`, `voice`, `picture`, `talking`, `noise`, `noise_pitch`. Also in `pack.json`, for all missions |
 | `people`, more | `face`, `skill`, `temper`, `protected`, `leader`, `sign`, see [People and talks](#people-and-talks) |
 | `unit_types` | `from`, `name`, `about`, and what differs, see [Unit types](#unit-types). Also in `pack.json`, for all missions |
 | `posts` | `side`, `held_by`, `takes`, `leads`, `while_vacant` |
@@ -894,6 +897,7 @@ These hold named entries, each with:
 You can't record anything, so only name files that the maker has. Every text has to work without sound.
 
 - **Recordings:** `"voice": "media/riders_1.ogg"` in a line of a talk or the briefing, or in an ending with `text`. One file for each line, up to 3 minutes. The line stays as long as the recording lasts, and `radio` makes it sound like a radio.
+- **Noises instead of voices, as in an old game:** `"talking": "noises"` at the top level, for a person or in a line. It needs no file. `mixed` plays recordings where there are some. A person can choose `"noise": "gruff"` and `"noise_pitch": 80`, or gets their own by themselves.
 - **Faces:** `"picture": "media/riker.png"` for a person.
 - **Music:** `"music": { "attack": { "file": "media/attack.ogg" }, "night": { "file": "media/night.ogg", "for": ["briefing", "battle"], "loudness": 60 } }`, and the step `{ "music": "attack" }`.
 
@@ -1211,6 +1215,8 @@ An example: `{"easy": {"ours": {"health": 150}}, "hard": {"theirs": {"accuracy":
 
 ### Short lists
 
+- **How people talk, `talking`:** `voices`: The recording of a line is played. A line without one is only text. `noises`: Each line has noises, in time with its text. Recordings aren't used. `mixed`: The recording where there is one, and noises for every other line. `text`: Nothing is heard.
+- **Noise:** `mumble`: Somebody talks in an ordinary voice, without words. `gruff`: The same, deep and rough. `squeak`: The same, small and quick. `whisper`: The same, only breath. `soft`: Round, soft tones. `blip`: Short, hard tones, as from an old console. `robot`: A machine that talks, all on one note. `teletype`: Keys that strike paper.
 - **Owner of a group:** `story`: Does what the events order, and defends itself. `ai`: The game's AI leads it. `player`: The player whose seat it has. `frozen`: Doesn't move or react.
 - **Who leads a side, `led_by`:** `players`: People, by seat. `story`: The events. `ai`: The game's AI leads every group without another owner.
 - **What a scenario `needs`:** `bases`: Bases and buying. `fog`: Fog of war.

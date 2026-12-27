@@ -805,7 +805,7 @@ func _briefing_of_play(heard := true) -> Dictionary:
 			shown.lines.append({name = _words(person.get("name", entry.get("who", ""))), text = _words(entry.say), colour = _colour(person.get("side", "")), spot = spot,
 				picture = _picture(person.get("picture")), soldier = person.get("soldier", false) == true, by = str(entry.get("by", "near")), voice = _sound(entry.get("voice")) if heard and entry.get("talking", "voices") in ["voices", "mixed"] else null})
 			if heard and entry.get("talking") in ["noises", "mixed"]:
-				shown.lines[-1].noises = _noise_of.bind(entry.get("who", ""), person, shown.lines[-1].text, INF, shown.lines[-1].by)
+				shown.lines[-1].noises = _noises_later(_noise_maker(), _noises.voice_of(person, str(entry.get("who", ""))), shown.lines[-1].text, shown.lines[-1].by)
 	for goal in _table(data.get("goals")).values():
 		# The others come up during the battle, and some are a surprise.
 		if goal is Dictionary and not goal.get("waits", false) and not goal.has("after") and str(goal.get("side", _side())) == _side():
@@ -1259,7 +1259,7 @@ func _say_line(message: Dictionary, line: Dictionary) -> bool:
 	if stream == null:
 		sound.stop_line()
 		if message.get("noises") == true and sound.volumes.noises > 0.0:
-			sound.say_noises(_noise_of(message.get("who", ""), _person(message), line.text, line.seconds, line.by), line.by)
+			sound.say_noises(_noise_maker().line(line.text, _noises.voice_of(_person(message), str(message.get("who", ""))), line.seconds, line.by), line.by)
 		return false
 	var gone := stream.get_length() - float(message.get("seconds", 0.0))
 	return sound.say_line(stream, str(message.get("by", "near")), gone if gone > 0.5 else 0.0)
@@ -1272,10 +1272,15 @@ func _times(message: Dictionary, line: Dictionary) -> PackedFloat32Array:
 	return _scripts.noises.times(line.text, line.seconds)
 
 
-func _noise_of(who: Variant, person: Dictionary, text: String, seconds: float, by: String) -> AudioStream:
+func _noise_maker() -> RefCounted:
 	if _noises == null:
 		_noises = _scripts.noises.new()
-	return _noises.line(text, _noises.voice_of(person, str(who)), seconds, by)
+	return _noises
+
+
+# For a line that is perhaps never read aloud. Static, because in the editor the briefing outlives these screens.
+static func _noises_later(maker: RefCounted, voice: Dictionary, text: String, by: String) -> Callable:
+	return func() -> AudioStream: return maker.line(text, voice, INF, by)
 
 
 # The noises of everybody who will talk that way, before the first of them does. `_process` makes them.
@@ -1286,9 +1291,7 @@ func _prepare_noises() -> void:
 		lines.append_array(talk.lines if _table(talk).get("lines") is Array else [])
 	for line in lines:
 		if _table(line).get("talking") in ["noises", "mixed"] and line.get("who") is String:
-			if _noises == null:
-				_noises = _scripts.noises.new()
-			_noises.prepare(_noises.voice_of(_table(_table(_play.get("people")).get(line.who)), line.who), str(line.get("by", "radio")))
+			_noise_maker().prepare(_noises.voice_of(_table(_table(_play.get("people")).get(line.who)), line.who), str(line.get("by", "radio")))
 
 
 func _process(_seconds: float) -> void:

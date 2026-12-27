@@ -256,6 +256,17 @@ Everything works without a recording, because every line can be read. Add voices
 - Music plays from a moment you choose, or a trigger starts it.
 - Use only what you made yourself or are allowed to share.
 
+### Noises, like in an old game
+
+People can also talk in short noises while their text types itself. You need no files for that. Choose it at the top of Talks, for the whole mission:
+
+- Recordings: each line plays its recording, and one without is only read.
+- Noises: everybody makes noises.
+- Recordings and noises: noises for every line that has no recording yet. That is also a good way to try a mission before you record it.
+- Only text: nothing is heard.
+
+Each person sounds different by themselves. In a person's panel you can choose another noise and how high it is, and listen to it. A person can also talk in another way than the mission, such as a robot among people with real voices. The loudspeaker beside a line does the same for one line.
+
 ## Switches and counters
 <!-- here: values -->
 

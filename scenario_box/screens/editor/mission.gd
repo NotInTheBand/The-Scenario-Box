@@ -543,6 +543,8 @@ func shown(kind: String, value: Variant) -> String:
 			return say("music.silence") if name == "none" else title("music." + name)
 		"ending":
 			return {"won": say("mission.won"), "lost": say("mission.lost")}.get(name, title("endings." + name))
+		"noise", "talking":
+			return say(("talking.noise_" if kind == "noise" else "talking.") + name)
 	var key := "word." + name
 	var text := say(key) if name.is_valid_identifier() and name.length() < 30 else ""
 	return look.plain(name.replace("_", " "), 60) if text == "" or text.ends_with(key) else text

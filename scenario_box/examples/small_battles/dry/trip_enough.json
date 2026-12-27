@@ -1,0 +1,28 @@
+{
+  "scenario": "one_more_trip",
+  "seed": 1,
+  "minutes": 16,
+  "travel": "0:41",
+  "answers": { "ask_3": 2 },
+  "then": [
+    { "at": "1:40", "kill": "runners" },
+    { "at": "1:40", "kill": "lorry" },
+    { "at": "1:40", "kill": "carrier" },
+    { "at": "1:40", "kill": "creepers" },
+    { "at": "1:40", "kill": "storm" },
+    { "at": "3:40", "kill": "runners" },
+    { "at": "3:40", "kill": "lorry" },
+    { "at": "3:40", "kill": "carrier" },
+    { "at": "3:40", "kill": "creepers" },
+    { "at": "3:40", "kill": "storm" },
+    { "at": "5:40", "kill": "runners" },
+    { "at": "5:40", "kill": "lorry" },
+    { "at": "5:40", "kill": "carrier" },
+    { "at": "5:40", "kill": "creepers" },
+    { "at": "5:40", "kill": "storm" },
+    { "at": "7:00", "put": "rifles_1", "place": "west_end" },
+    { "at": "7:00", "put": "rifles_2", "place": "west_end" },
+    { "at": "7:00", "put": "gunners", "place": "west_end" }
+  ],
+  "expect": { "ending": "most", "ran": ["leave_early"], "never": ["all_out"], "done": ["bring_out", "get_away"] }
+}

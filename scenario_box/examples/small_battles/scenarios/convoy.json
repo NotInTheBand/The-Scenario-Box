@@ -25,7 +25,7 @@
     "west": { "led_by": "players" },
     "east": { "led_by": "story" }
   },
-  "seats": { "leader": { "side": "west", "name": "@seat.leader" } },
+  "seats": { "leader": { "side": "west", "name": "@seat.leader", "troops": "@convoy.troops" } },
   "places": {
     "start": { "at": [-281, -18], "radius": 30 },
     "behind_start": { "at": [-307, -17], "radius": 20 },
@@ -99,6 +99,7 @@
       ]
     },
     "contact": { "kind": "battle", "lines": [{ "who": "okoro", "say": "@convoy.contact.1", "by": "radio" }] },
+    "knitting": { "kind": "chatter", "lines": [{ "who": "driver", "say": "@convoy.knitting.1", "by": "radio" }] },
     "hungry": { "kind": "chatter", "lines": [{ "who": "driver", "say": "@convoy.hungry.1", "by": "radio" }] },
     "standing": { "kind": "battle", "lines": [{ "who": "okoro", "say": "@convoy.standing.1", "by": "radio" }] },
     "clear": {
@@ -193,9 +194,14 @@
       "when": { "all": [{ "value": "waiting" }, { "gone": "infantry" }] },
       "do": [{ "set": "waiting", "to": false }, { "resume": "trucks" }]
     },
+    "knitting": {
+      "when": { "all": [{ "started": "clear_village" }, { "not": { "done": "clear_village" } }] },
+      "stays_true": "1:25",
+      "do": [{ "talk": "knitting" }]
+    },
     "hungry": {
       "when": { "all": [{ "started": "clear_village" }, { "not": { "done": "clear_village" } }] },
-      "stays_true": "3:30",
+      "stays_true": "2:45",
       "do": [{ "talk": "hungry" }]
     },
     "standing": {

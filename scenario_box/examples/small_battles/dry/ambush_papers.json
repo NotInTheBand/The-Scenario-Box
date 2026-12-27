@@ -9,8 +9,8 @@
     { "at": "1:42", "kill": "escort_men" },
     { "at": "1:45", "kill": "trucks" },
     { "at": "1:55", "put": "ambushers", "place": "trap" },
-    { "at": "3:00", "put": "ambushers", "place": "way_home" },
-    { "at": "3:00", "put": "gunners", "place": "way_home" }
+    { "at": "3:40", "put": "ambushers", "place": "way_home" },
+    { "at": "3:40", "put": "gunners", "place": "way_home" }
   ],
   "expect": { "ending": "with_papers", "ran": ["papers", "reserve"], "done": ["papers", "get_away"] }
 }

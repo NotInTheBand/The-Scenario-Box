@@ -173,6 +173,14 @@
       "kind": "battle",
       "lines": [{ "who": "lenz", "say": "@dorn.seen.1", "by": "shout" }, { "who": "okoro", "say": "@dorn.seen.2", "by": "shout" }]
     },
+    "dog": {
+      "kind": "chatter",
+      "lines": [{ "who": "lenz", "say": "@dorn.dog.1", "by": "near" }, { "who": "okoro", "say": "@dorn.dog.2", "by": "near" }]
+    },
+    "birds": {
+      "kind": "chatter",
+      "lines": [{ "who": "lenz", "say": "@dorn.birds.1", "by": "near" }, { "who": "okoro", "say": "@dorn.birds.2", "by": "near" }]
+    },
     "nudge": { "kind": "chatter", "lines": [{ "who": "okoro", "say": "@dorn.nudge.1", "by": "near" }] },
     "lights": { "kind": "battle", "lines": [{ "who": "lenz", "say": "@dorn.lights.1", "by": "radio" }] },
     "leaving": { "kind": "battle", "lines": [{ "who": "haven", "say": "@dorn.leaving.1", "by": "radio" }] },
@@ -317,6 +325,23 @@
         "all": [{ "after": "1:50" }, { "not": { "value": "found" } }, { "not": { "value": "alarm" } }, { "not": { "value": "caught" } }]
       },
       "do": [{ "talk": "nudge" }]
+    },
+    "dog": {
+      "when": {
+        "all": [{ "after": "3:05" }, { "not": { "value": "found" } }, { "not": { "value": "alarm" } }, { "not": { "value": "caught" } }]
+      },
+      "do": [{ "talk": "dog" }]
+    },
+    "birds": {
+      "when": {
+        "all": [
+          { "value": "to_car", "at_most": 125, "at_least": 40 },
+          { "after": "5:00" },
+          { "not": { "value": "found" } },
+          { "not": { "value": "caught" } }
+        ]
+      },
+      "do": [{ "talk": "birds" }]
     },
     "seen": {
       "when": { "all": [{ "alive": "dorns" }, { "notices": "west", "what": "dorn", "how": "seen" }] },

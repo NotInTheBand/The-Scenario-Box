@@ -111,6 +111,12 @@
     "hurry": { "kind": "battle", "lines": [{ "who": "base", "say": "@hurry.1", "by": "radio" }] },
     "patrol_village": { "kind": "battle", "lines": [{ "who": "tomas", "say": "@patrol.2", "by": "shout" }] },
     "mourned": { "kind": "battle", "lines": [{ "who": "ilva", "say": "@mourned.1", "by": "near" }] },
+    "cards": {
+      "kind": "chatter",
+      "lines": [{ "who": "ilva", "say": "@cards.1", "by": "radio" }, { "who": "tomas", "say": "@cards.2", "by": "radio" }]
+    },
+    "still_home": { "kind": "chatter", "lines": [{ "who": "base", "say": "@still_home.1", "by": "radio" }] },
+    "walking": { "kind": "chatter", "lines": [{ "who": "ilva", "say": "@walking.1", "by": "radio" }] },
     "waiting": { "kind": "chatter", "lines": [{ "who": "tomas", "say": "@waiting.1", "by": "radio" }] },
     "halfway": {
       "kind": "chatter",
@@ -226,6 +232,19 @@
     "one_dead": {
       "when": { "any": [{ "dead": "ilva" }, { "dead": "tomas" }] },
       "do": [{ "fail": "everybody" }, { "if": { "alive": "stranded" }, "then": [{ "talk": "mourned" }] }]
+    },
+    "cards": {
+      "when": { "all": [{ "after": "2:35" }, { "not": { "done": "reach_truck" } }, { "alive": "stranded" }] },
+      "do": [{ "talk": "cards" }]
+    },
+    "still_home": {
+      "note": "For whoever hasn't left yet, or got stuck",
+      "when": { "all": [{ "after": "4:10" }, { "not": { "done": "reach_truck" } }, { "alive": "stranded" }] },
+      "do": [{ "talk": "still_home" }]
+    },
+    "walking": {
+      "when": { "all": [{ "after": "5:40" }, { "not": { "done": "reach_truck" } }, { "alive": "stranded" }] },
+      "do": [{ "talk": "walking" }]
     },
     "waiting": {
       "when": { "all": [{ "after": "1:20" }, { "not": { "done": "reach_truck" } }, { "alive": "stranded" }] },

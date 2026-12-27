@@ -1456,7 +1456,7 @@ func add_area(made: Dictionary) -> String:
 
 const POST := 40                       # metres around a group that stays where it is on open land
 const BESIDE_THEM := 120.0             # metres from somebody who has to be freed, for those who guard them
-const NEAR_TOWN := 300.0              # metres around a town in which a place is called after it
+const CALLED_AFTER := 300.0              # metres around a town in which a place is called after it
 const WAYS := ["n", "ne", "e", "se", "s", "sw", "w", "nw"]
 
 ## What a place there is called after the nearest town: "East Weir", "North of Weir". "" far from every town with a name. Players
@@ -1470,7 +1470,7 @@ func name_near(p: Vector2) -> String:
 			continue
 		var way: Vector2 = p - map_data.point(town.at)
 		var room: float = map_data.width_of("country.towns", town) * 0.5
-		if way.length() - room < minf(near, NEAR_TOWN):
+		if way.length() - room < minf(near, CALLED_AFTER):
 			near = way.length() - room
 			var side_: String = WAYS[posmod(roundi((way.angle() + PI * 0.5) / (PI * 0.25)), 8)]
 			best = say("near.%s.%s" % ["in" if near <= 0.0 else "out", side_], {"town": mission.read(town.name)})

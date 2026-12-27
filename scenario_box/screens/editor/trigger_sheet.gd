@@ -222,6 +222,9 @@ func flow(bits: Array, width: float, big := 15, ink := Color.TRANSPARENT) -> Con
 			var rest: PackedStringArray = look.plain(bit.text, 400).split(" ", false)
 			while not rest.is_empty():
 				var text := ""
+				# Not even the first word fits behind what is there: then all of it begins the next line.
+				if at.x > 0 and at.x + font.get_string_size(rest[0], HORIZONTAL_ALIGNMENT_LEFT, -1, big).x > width:
+					at = Vector2(0, at.y + high + 4)
 				while not rest.is_empty():
 					var more := (text + " " if text != "" else "") + rest[0]
 					if text != "" and at.x + font.get_string_size(more, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x > width:
@@ -241,11 +244,15 @@ func flow(bits: Array, width: float, big := 15, ink := Color.TRANSPARENT) -> Con
 					at = Vector2(0, at.y + high + 4)
 		else:
 			var chip: Button = window.blank.chip(bit, func(c: Button) -> void: fill_blank(c, bit), big)
-			var wide: float = maxf(chip.get_theme_font("font").get_string_size(chip.text, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x + 20, chip.get_combined_minimum_size().x)
+			var wide: float = chip.get_theme_font("font").get_string_size(chip.text, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x + 20
 			if wide > width:
+				# Before anybody asks for its least size, or it keeps the one for all of its text.
 				chip.clip_text = true
 				chip.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+				chip.tooltip_text = chip.text
 				wide = width
+			else:
+				wide = minf(maxf(wide, chip.get_combined_minimum_size().x), width)
 			if at.x > 0 and at.x + wide > width:
 				at = Vector2(0, at.y + high + 4)
 			chip.position = at

@@ -1757,14 +1757,20 @@ func _fill_strip() -> void:
 
 # Three rows of tools would take a small window's picture away, so then they come without their names.
 func _is_tight() -> bool:
-	var in_row := maxi(int((_middle.size.x - 14.0) / 99.0), 1)
-	return _middle.size.x > 0.0 and desk.kinds(desk.layer).size() + 1 > in_row * 2
+	return _middle.size.x > 0.0 and _in_rows(2) < NARROW
 
 
-# A little narrower if that saves a second row for one or two tools.
+# A little narrower if that saves another row for one or two tools.
 func _tile_width() -> float:
-	var each := floorf((_middle.size.x - 16.0) / (desk.kinds(desk.layer).size() + 1)) - 2.0
-	return each if each >= NARROW and each < WIDE else WIDE
+	for rows in [1, 2]:
+		if _in_rows(rows) >= NARROW:
+			return minf(_in_rows(rows), WIDE)
+	return WIDE
+
+
+# How wide each tool can be if they stand in this many rows.
+func _in_rows(rows: int) -> float:
+	return floorf((_middle.size.x - 16.0) / ceilf((desk.kinds(desk.layer).size() + 1) / float(rows))) - 2.0
 
 
 # Two rows, if tools that are a little narrower do for that.

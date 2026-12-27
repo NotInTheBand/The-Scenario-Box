@@ -32,7 +32,7 @@ func _ready() -> void:
 	if options.has("soon"):
 		_take_off_soon(list)
 	look = _part("screens/look.gd").new()
-	look.words = words
+	look.words = _longer(words) if options.has("long") else words
 	if options.has("language"):
 		var language: RefCounted = _part("format/language.gd").new()
 		language.own = at.path_join("no_translations")
@@ -281,3 +281,19 @@ func _check(what: String, good: bool) -> bool:
 	if not good:
 		failed += 1
 	return good
+
+
+## Words 40% longer than the English ones, as other languages have them.
+func _longer(all: Dictionary) -> Dictionary:
+	var out := {}
+	for key: String in all:
+		var text: String = all[key]
+		var more := ""
+		while more.length() < text.length() * 0.4:
+			more += "ßäöéü "[more.length() % 6]
+		# What other parts say is found again by its English words, so those stay.
+		if key.begins_with("why.") or key.begins_with("unit."):
+			out[key] = text
+			continue
+		out[key] = text + " " + more.strip_edges() if text.length() > 1 else text
+	return out

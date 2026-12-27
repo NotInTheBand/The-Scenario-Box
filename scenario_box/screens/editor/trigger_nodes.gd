@@ -7,6 +7,7 @@ extends Control
 const WIDE := 226.0
 const GAP := Vector2(46, 30)
 const HEAD := 29.0
+const IN_ROW := 3                   # steps in one row, beside "When"
 const CARD := Vector2(262, 128)     # in the overview all are the same size, so that only those in view have to be made
 const FRAME := 38.0
 const COLOURS := {"when": Color(0.17, 0.25, 0.36), "if": Color(0.29, 0.24, 0.15), "": Color(0.155, 0.17, 0.185)}
@@ -176,6 +177,9 @@ func _steps(list: Variant, spot: String, from: Vector2, down: bool, before: Stri
 		else:
 			at.x += WIDE + GAP.x
 		lowest = maxf(lowest, bottom)
+		# Like words on a page: at the end of a row it goes on in the next one. So a long trigger can be read without moving it.
+		if not down and at.x > from.x + (IN_ROW - 0.5) * (WIDE + GAP.x):
+			at = Vector2(from.x, lowest + GAP.y * 1.5)
 	if first_wire and spot == "do":
 		_cards["end"] = {"at": at, "size": Vector2(WIDE, 40), "card": null, "list": "do", "count": list.size() if list is Array else 0}
 		var add: Button = sheet.parts.button(say("lines.add_step"), Callable(), "plus")
@@ -551,7 +555,10 @@ func _draw_lines() -> void:
 		var colour: Color = wire.colour
 		if near != "" and near != wire.from and near != wire.to:
 			colour.a = 0.3
-		_curve(_lines, a, b, wire.down, colour)
+		if sheet.id != "" and not wire.down and b.x < a.x and b.y > a.y + HEAD:
+			_to_next_row(_lines, a, b, _cards[wire.to].at.y - GAP.y * 0.75, colour)
+		else:
+			_curve(_lines, a, b, wire.down, colour)
 		# The same words once for all lines out of one trigger, and never over a card.
 		var words := [wire.from, wire.text]
 		if sheet.id == "" and wire.text != "" and zoom > 0.4 and not words in said:
@@ -567,6 +574,24 @@ func _draw_lines() -> void:
 			var middle := a.lerp(b, 0.5) - Vector2(wide * 0.5, 0)
 			_lines.draw_rect(Rect2(middle - Vector2(3, 20), Vector2(wide + 6, 18)), Color(0.05, 0.058, 0.066, 0.92))
 			_lines.draw_string(font, middle - Vector2(0, 7), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, sheet.look.SOFT)
+
+
+# Back to the left between two rows, never over a card.
+func _to_next_row(on: Control, a: Vector2, b: Vector2, between: float, colour: Color) -> void:
+	var out := 18.0
+	var corners := [a, Vector2(a.x + out, a.y), Vector2(a.x + out, between), Vector2(b.x - out, between), Vector2(b.x - out, b.y), b]
+	var points := PackedVector2Array([a])
+	for i in range(1, corners.size() - 1):
+		var here: Vector2 = corners[i]
+		var from: Vector2 = here.move_toward(corners[i - 1], 9.0)
+		var to: Vector2 = here.move_toward(corners[i + 1], 9.0)
+		for k in 6:
+			points.append(from.bezier_interpolate(here, here, to, k / 5.0))
+	points.append(b)
+	on.draw_polyline(points, colour, 2.0, true)
+	on.draw_circle(a, 4.5, sheet.BACK)
+	on.draw_arc(a, 4.5, 0, TAU, 16, colour, 1.6, true)
+	on.draw_circle(b, 4.5, colour)
 
 
 func _curve(on: Control, a: Vector2, b: Vector2, down: bool, colour: Color) -> void:

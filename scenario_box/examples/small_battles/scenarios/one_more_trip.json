@@ -215,6 +215,7 @@
     "truck_lost": { "kind": "battle", "lines": [{ "who": "okoro", "say": "@trip.truck_lost.1", "by": "shout" }] },
     "losses": { "kind": "battle", "lines": [{ "who": "okoro", "say": "@trip.losses.1", "by": "radio" }] },
     "still_here": { "kind": "battle", "lines": [{ "who": "lenz", "say": "@trip.still_here.1", "by": "shout" }] },
+    "still_here_2": { "kind": "battle", "lines": [{ "who": "driver", "say": "@trip.still_here_2.1", "by": "radio" }] },
     "go": { "kind": "story", "lines": [{ "who": "okoro", "say": "@trip.go.1", "by": "shout" }] },
     "all_out": {
       "kind": "story",
@@ -409,13 +410,17 @@
       "do": [
         { "fail": "get_away" },
         { "set": "over", "to": true },
-        { "finish": "get_away" },
         {
           "if": { "value": "people", "at_least": 60 },
           "then": [{ "end": "all_sixty" }],
           "else": [{ "if": { "value": "people", "at_least": 36 }, "then": [{ "end": "most" }], "else": [{ "end": "some" }] }]
         }
       ]
+    },
+    "still_here_2": {
+      "when": { "all": [{ "value": "leaving_now" }, { "started": "get_away" }] },
+      "stays_true": "2:35",
+      "do": [{ "talk": "still_here_2" }]
     },
     "still_here": {
       "when": { "all": [{ "value": "leaving_now" }, { "started": "get_away" }] },

@@ -65,6 +65,7 @@ func _list(all: VBoxContainer, of: String) -> void:
 	var head: HBoxContainer = look.row(6)
 	var title: Label = look.heading(say("title"))
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	head.add_child(title)
 	head.add_child(parts.button("", hide, "cross", say("hide_tip")))
 	all.add_child(head)
@@ -86,7 +87,9 @@ func _one(all: VBoxContainer, rows: Array, at: int) -> void:
 	var looks := rows.filter(func(one: Dictionary) -> bool: return not one.try).size()
 	all.add_child(look.label(say("place_try") if row.try else say("place", {"at": at + 1, "all": looks}), 13, look.ACCENT))
 	all.add_child(look.paragraph(row.words, 8, 14, look.INK))
-	var ways: HBoxContainer = look.row(6)
+	var ways := HFlowContainer.new()
+	ways.add_theme_constant_override("h_separation", 6)
+	ways.add_theme_constant_override("v_separation", 6)
 	ways.add_child(parts.button(say("back"), func() -> void: window.desk.choose([])))
 	if at + 1 < rows.size():
 		ways.add_child(parts.button(say("next"), func() -> void: window.choose_thing(rows[at + 1].id), "right"))

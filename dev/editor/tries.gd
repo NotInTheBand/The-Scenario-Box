@@ -9189,7 +9189,7 @@ func _lessons() -> void:
 				break
 			there.pressed.emit()
 			await t._wait(0.05)
-			ok(n + ": then it is chosen, with what to notice", w.desk.chosen == [rows[i].id] and _reads(rows[i].words))
+			ok(n + ": then it is chosen, with what to notice", w.desk.chosen == [rows[i].id] and _reads(rows[i].words) and w._right.get_combined_minimum_size().x <= w.RIGHT + 0.5)
 		await t.shot("lesson-%s-last" % n)
 		_beside(say("lesson.back")).pressed.emit()
 		await t._wait(0.05)

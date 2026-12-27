@@ -12,6 +12,7 @@ signal reins_changed                       # who may lead what isn't what it was
 
 enum Is { IDLE, LOADING, READY, RUNNING, OVER, LEAVING }
 
+const MUSIC := ["music", "next_track", "music_loudness"]      # messages for music.gd
 const LOOK := 0.5                # seconds of battle between two looks at the orders under way
 const STANDS := 3.0              # seconds without coming nearer after which somebody has arrived at a point
 const NEAR := 30.0               # radius of a place that names none, and how near counts at the points of a path
@@ -103,6 +104,7 @@ var _shells := []                # {id, until}
 var _booms := [0.0, 0]           # explosions: since when they are counted, and how many
 var _people := {}                # person -> man
 var _were := {}                  # group or person -> [where they were, when that was, whether anybody could still fight]
+var _music_since := {}           # battle time -> the computer's clock, in ms, when music was asked for then
 var _around := []                # groups and people whom a place goes along with
 var _told := {}                  # group -> {at, was}: when it was last looked at for orders of a player, and what there was
 var _heard_last := -1              # the group that was looked at last
@@ -558,6 +560,7 @@ func _forget_all() -> void:
 	_people = {}
 	_were = {}
 	_around = []
+	_music_since = {}
 	_loaded = false
 	_given = {}
 	brought = {}
@@ -609,7 +612,7 @@ func time() -> float:
 func picture() -> Array:
 	if _engine == null:
 		return []
-	var all: Array = _engine.picture().map(_with_spot)
+	var all: Array = _engine.picture().map(_with_spot).map(_by_the_clock)
 	var fell: Dictionary = land.fallen()
 	if not fell.is_empty():
 		all.append({"m": "ruins", "fell": JSON.stringify(fell)})     # for land.gd on the other computers, not for a screen
@@ -1501,7 +1504,18 @@ func _pass_on(message: Dictionary) -> void:
 	if message.get("m") == "end" and war.can_put_back():
 		message = message.duplicate()
 		message["warning"] = "Your saved war isn't what it was before this scenario. You can have the copy back."
+	if message.get("m") in MUSIC and not message.has("gone"):
+		_music_since[message.t] = Time.get_ticks_msec()
+		if _music_since.size() > 100:
+			_music_since.erase(_music_since.keys()[0])
 	told.emit(_with_spot(message))
+
+
+# Music goes on while the battle stands still or runs faster. So whoever comes later hears of the real seconds since then.
+func _by_the_clock(message: Dictionary) -> Dictionary:
+	if message.get("m") in MUSIC and _music_since.has(message.get("t")):
+		message["gone"] = (Time.get_ticks_msec() - _music_since[message.t]) / 1000.0
+	return message
 
 
 # The screens show goals, words on the map and places to look at where they are. The others in a match don't know the

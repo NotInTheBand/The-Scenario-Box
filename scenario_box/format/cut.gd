@@ -51,18 +51,25 @@ static func _limit(loud: PackedFloat32Array) -> float:
 ## The best way to cut this into as many pieces as there are texts, in order: [[from, to]] in seconds, one for each. [] if there
 ## aren't enough pauses. `should` is how long each line should take.
 static func pieces(loud: PackedFloat32Array, should: Array) -> Array:
+	return best(loud.size() * STEP, pauses(loud), should).pieces
+
+
+## The same for a recording of this length whose pauses are known, with how badly it fits: {"pieces", "off"}. `off` is for each line, on
+## average, so that it can be compared between texts of any length. INF if there is no way at all.
+static func best(length: float, pauses_: Array, should: Array) -> Dictionary:
+	var none := {"pieces": [], "off": INF}
 	var count := should.size()
-	if count < 1 or count > MOST_LINES or loud.is_empty():
-		return []
-	var gaps := pauses(loud)
+	if count < 1 or count > MOST_LINES or length <= 0.0:
+		return none
+	var gaps := pauses_.duplicate()
 	var begins := 0.0
-	var ends := loud.size() * STEP
+	var ends := length
 	if not gaps.is_empty() and gaps[0][0] == 0.0:
 		begins = gaps.pop_front()[1]
 	if not gaps.is_empty() and gaps[-1][1] >= ends - STEP * 0.5:
 		ends = gaps.pop_back()[0]
 	if ends <= begins or gaps.size() < count - 1:
-		return []
+		return none
 	# Of far too many pauses only the longer ones count.
 	if gaps.size() > MOST_PAUSES:
 		var by_length := gaps.duplicate()
@@ -123,18 +130,18 @@ static func pieces(loud: PackedFloat32Array, should: Array) -> Array:
 					next[b] = c
 					came[b] = a
 		if steps > PATIENCE:
-			return []
+			return none
 		cost = next
 		back.append(came)
 	if cost[last] == INF:
-		return []
+		return none
 	var out := []
 	var b := last
 	for n in range(count - 1, -1, -1):
 		var a := back[n][b]
 		out.push_front([snappedf(from[a], STEP), snappedf(to[b], STEP)])
 		b = a
-	return out
+	return {"pieces": out, "off": cost[last] / count}
 
 
 ## The same pieces with a little of the silence around them, never into a neighbour.

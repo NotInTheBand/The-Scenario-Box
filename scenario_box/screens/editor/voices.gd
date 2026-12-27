@@ -33,6 +33,7 @@ var _rows := AT_ONCE
 var _out := false                   # the box for voice programs is open
 var _kind := "tags"
 var copied_for := ""                # whose text went out last
+var texts := []                     # what went out since the editor was opened: [{"who", "lines": [names]}]
 var _copied := {}                   # which parts of the text were copied: [who, kind, number] -> true
 
 
@@ -199,22 +200,23 @@ func _program(all: VBoxContainer, some: Array, speakers: Dictionary) -> void:
 	if mine.is_empty():
 		box.add_child(look.paragraph(say("all_there"), 2, 14, look.GOOD))
 		return
-	var texts: Array = _lines.for_program(mine, _kind)
+	var out: Array = _lines.for_program(mine, _kind)
 	var seconds := 0.0
 	var letters := 0
 	for l in mine:
 		seconds += _lines.seconds_for(l.text)
-	for t in texts:
+	for t in out:
 		letters += t.text.length()
 	box.add_child(look.paragraph(say("how_much", {"count": mine.size(), "letters": letters, "time": look.clock(ceilf(seconds))}), 2, 14, look.INK))
 	var row: HFlowContainer = look.flow(6)
-	for i in mini(texts.size(), 24):
-		var key := [_who, _kind, i, texts[i].text.hash()]
-		var made: Button = parts.main_button(say("copy") if texts.size() == 1 else say("copy_part", {"part": i + 1, "all": texts.size()}), func() -> void:
-			DisplayServer.clipboard_set(texts[i].text)
+	for i in mini(out.size(), 24):
+		var key := [_who, _kind, i, out[i].text.hash()]
+		var made: Button = parts.main_button(say("copy") if out.size() == 1 else say("copy_part", {"part": i + 1, "all": out.size()}), func() -> void:
+			DisplayServer.clipboard_set(out[i].text)
 			_copied[key] = true
 			copied_for = _who
-			sheet.desk.tell(say("copied", {"count": texts[i].lines.size()}))
+			texts = texts.slice(-50) + [{"who": _who, "lines": out[i].lines.map(func(l: Dictionary) -> String: return l.called)}]
+			sheet.desk.tell(say("copied", {"count": out[i].lines.size()}))
 			media.fill())
 		if _copied.has(key):
 			parts.stand_out(made, false)

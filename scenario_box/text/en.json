@@ -2227,6 +2227,8 @@
   "map.lines.in.voice_is": "{voice} speaks for",
   "map.lines.in.with_done": "Also lines that have a clip",
   "map.lines.in.together": "Long recordings with many lines",
+  "map.lines.in.one_text": "It holds one of several texts, so only its {count} lines are here.",
+  "map.lines.in.all_theirs": "It holds all of them",
   "map.lines.in.no_lines": "No line of theirs is waiting for a clip.",
   "map.lines.in.no_pauses": "There are fewer pauses in it than lines. Choose whose lines they are, or mark the lines that aren't in the recording.",
   "map.lines.in.unused": "Without a line",

@@ -69,6 +69,7 @@ func open(paths: Array) -> void:
 	clips = window.late.call("edit/which_clip.gd").new()
 	clips.setup(voices._lines, window.late.call("format/cut.gd"), voices.all_lines(), voices.noted().said, voices.names_known())
 	clips.asked_for = voices.copied_for
+	clips.texts = voices.texts
 	clips.take(got)
 	_show()
 
@@ -135,20 +136,20 @@ func _fill() -> void:
 		name.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		one.add_child(name)
 		var pick: OptionButton = parts.chooser(who, clips.by_voice[voice], func(now: String) -> void:
-			clips.by_voice[voice] = now
-			clips.left_out = {}
-			_anew())
+			clips.choose(voice, now)
+			_from_the_top())
 		pick.custom_minimum_size.x = 170
 		one.add_child(pick)
 		asks.add_child(one)
 	if clips.lines.any(func(l: Dictionary) -> bool: return l.state == "there"):
 		asks.add_child(parts.check(say("with_done"), clips.with_done, func(on: bool) -> void:
 			clips.with_done = on
-			_anew()))
+			clips.take_all()
+			_from_the_top()))
 	if clips.together or clips.clips.all(func(c: Dictionary) -> bool: return clips.cut.can_cut("x." + c.kind)):
 		asks.add_child(parts.check(say("together"), clips.together, func(on: bool) -> void:
-			clips.together = on
-			_anew()))
+			clips.set_together(on)
+			_from_the_top()))
 	_head.add_child(asks)
 	var speed: float = clips.speed()
 	for i in clips.rows.size():
@@ -157,6 +158,14 @@ func _fill() -> void:
 		_rows.add_child(look.paragraph(say("no_lines"), 3, 15, look.WARN))
 	elif clips.together and clips.rows.all(func(r: Dictionary) -> bool: return r.clip < 0):
 		_head.add_child(look.paragraph(say("no_pauses"), 4, 14, look.WARN))
+	if clips.together and not clips.only.is_empty():
+		var note: HFlowContainer = look.flow(10)
+		var told_: Label = look.paragraph(say("one_text", {"count": clips.rows.size()}), 2, 14, look.SOFT, 300)
+		note.add_child(told_)
+		note.add_child(parts.button(say("all_theirs"), func() -> void:
+			clips.take_all()
+			_from_the_top()))
+		_head.add_child(note)
 	var free: Array = clips.unused()
 	if not free.is_empty() and not clips.together:
 		_rows.add_child(look.gap(4))
@@ -180,8 +189,7 @@ func _fill() -> void:
 	_scroll.set_deferred("scroll_vertical", before)
 
 
-func _anew() -> void:
-	clips.settle()
+func _from_the_top() -> void:
 	_scroll.scroll_vertical = 0
 	_fill()
 

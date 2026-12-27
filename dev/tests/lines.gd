@@ -220,6 +220,56 @@ func test_clips_of_two_voices_at_once() -> void:
 	same(c.rows.slice(0, 8).map(func(r: Dictionary) -> int: return r.clip), was.slice(0, 8), "and back again")
 
 
+func test_which_text_a_recording_holds() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var words := "the men wait behind barn until night comes over river and nobody sees them go home with six trucks full of bread".split(" ")
+	var line := func() -> String: return " ".join(range(rng.randi_range(1, 16)).map(func(_i: int) -> String: return words[rng.randi() % words.size()])) + "."
+	var talks := {}
+	for k in 50:
+		talks["talk_%d" % k] = {"lines": range(8).map(func(i: int) -> Dictionary: return {"who": ["hale", "orlov", "hale", "vega", "hale", "orlov", "hale", "hale"][i], "say": line.call()})}
+	var some: Array = made().lines({"talks": talks})
+	var right := {"told": 0, "not told": 0}
+	var longest := 0
+	for turn in 16:
+		var who: String = ["hale", "orlov", "vega", "hale"][turn % 4]
+		var out: Array = lines_gd.for_program(_of(some, who), "tags" if turn % 3 else "breaks")
+		var part: Dictionary = out[rng.randi() % out.size()]
+		var names: Array = part.lines.map(func(l: Dictionary) -> String: return l.called)
+		var sound := _spoken(part.lines.map(func(l: Dictionary) -> String: return l.text), rng, 1.0, rng.randf_range(12.0, 18.0))
+		for told in right:
+			var c := _clips({}, some)
+			if told == "told":
+				c.texts = out.map(func(t: Dictionary) -> Dictionary: return {"who": who, "lines": t.lines.map(func(l: Dictionary) -> String: return l.called)})
+			var from := Time.get_ticks_msec()
+			c.take([_clip("a.mp3", sound.loud.size() / 100.0).merged({"loud": sound.loud}, true)])
+			longest = maxi(longest, Time.get_ticks_msec() - from)
+			if c.rows.map(func(r: Dictionary) -> String: return r.line.called) == names and c.rows.all(func(r: Dictionary) -> bool: return r.clip == 0):
+				right[told] += 1
+			if told == "told" and out.size() > 1:
+				c.choose("", "vega" if who != "vega" else "hale")
+				c.choose("", who)
+				same(c.rows.map(func(r: Dictionary) -> String: return r.line.called), names, "found again after somebody else was tried")
+				c.take_all()
+				same(c.rows.size(), _of(some, who).size(), "or all of theirs, if the maker says so")
+	print("        of 16 texts from 400 lines found: %s, the longest in %d ms" % [right, longest])
+	check(right.told == 16, "one of the texts that went out")
+	check(right["not told"] >= 14, "or one that the editor no longer remembers")
+
+
+func test_two_lines_in_one_file() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4
+	var some := _mission()
+	var sound := _spoken([TEXTS[1], TEXTS[3]], rng)
+	var c := _clips({}, some)
+	c.texts = [{"who": "orlov", "lines": ["road_2", "road_4"]}]
+	c.asked_for = "orlov"
+	c.take([_clip("a.mp3", sound.loud.size() / 100.0).merged({"loud": sound.loud}, true)])
+	check(c.together, "two short lines are still two")
+	same(c.rows.filter(func(r: Dictionary) -> bool: return r.clip == 0).map(func(r: Dictionary) -> String: return r.line.called), ["road_2", "road_4"], "and both have their part")
+
+
 func test_lines_that_fit_are_left_alone() -> void:
 	var some := _mission()
 	for i in 4:

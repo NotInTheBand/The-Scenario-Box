@@ -25,13 +25,13 @@ The same list as a command: `box.gd -- lines <pack folder> [scenario] [--json]`.
 | One file much longer than any line | Cut at its pauses |
 | One file with a name of its own | An ordinary sound, for music or for later |
 
-Order and length together say more than one of them. A line without a clip and a clip without a line both cost something, and the cheapest way through all of them wins (`pair` in `edit/lines.gd`, `pieces` in `format/cut.gd`). The speed of the voice is worked out from the clips at hand. In made-up recordings with one line missing, 416 of 420 clips found their line. What doesn't fit well gets a yellow edge and a word that says why.
+Order and length together say more than one of them. A line without a clip and a clip without a line both cost something, and the cheapest way through all of them wins (`pair` in `edit/lines.gd`, `pieces` in `format/cut.gd`). The speed of the voice is worked out from the clips at hand. In made-up recordings with one line missing, 416 of 420 clips found their line. A person with many lines gets several texts, each up to 60 lines, and a recording usually holds one of them. So `_which_text` in `edit/which_clip.gd` tries each text that went out, or could have gone out, and takes the one whose lines fit the pauses best. The maker can say that it holds all lines. What doesn't fit well gets a yellow edge and a word that says why.
 
 ## Cutting
 
 `format/cut.gd` takes whole frames of an .mp3 and whole samples of a .wav, so nothing is encoded anew and nothing gets worse. An .ogg can't be cut this way and stays whole. A pause is what is much quieter than the rest for a while, compared with this recording's own noise. Each piece keeps a little air at both ends.
 
-With a computer voice (12 lines, three voices, .wav and .mp3), all 84 pieces were the right ones and began and ended within 0.02 seconds. With made-up loudness, every line was found while the pauses between lines were 0.9 seconds or longer. At 0.45 seconds it was 472 of 480. That is why the text asks for long pauses.
+With a computer voice (365 lines of our own missions in 23 recordings, five voices at different speeds, pauses of 0.7 to 1.8 seconds, half of them .mp3), every piece was the right one and began and ended within 0.06 seconds. The same with breaths and pauses of up to 0.75 seconds inside of lines, and at least 0.9 between them: 355 of 355. Real voices weren't tried. With made-up loudness, every line was found while the pauses between lines were 0.9 seconds or longer. At 0.45 seconds it was 472 of 480. That is why the text asks for long pauses.
 
 A recording may last 10 minutes and have 100 MB. It never lies in the pack, only its pieces do.
 

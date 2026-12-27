@@ -498,6 +498,7 @@
   },
   "events": {
     "opening": {
+      "folder": "Start",
       "when": { "after": "0:02" },
       "do": [
         { "card": "@night.title", "sub": "@night.time" },
@@ -511,6 +512,7 @@
       ]
     },
     "night": {
+      "folder": "The five attacks",
       "when": { "after": "0:22" },
       "do": [
         { "talk": "warn_east", "meanwhile": true },
@@ -565,6 +567,7 @@
       ]
     },
     "they_leave_now": {
+      "folder": "Now or at dawn",
       "when": { "value": "leave_now" },
       "do": [
         { "talk": "go_now" },
@@ -588,6 +591,7 @@
       ]
     },
     "they_stay": {
+      "folder": "The five attacks",
       "when": { "value": "stay" },
       "do": [
         { "wait": "0:10" },
@@ -621,26 +625,47 @@
       ]
     },
     "bus_1_is_out": {
+      "folder": "The buses",
       "when": { "enters": "out_west", "who": "bus_1" },
       "do": [{ "add": "buses_out", "by": 1 }, { "remove": "bus_1" }, { "talk": "out_1", "meanwhile": true }]
     },
-    "bus_1_is_lost": { "when": { "gone": "bus_1" }, "do": [{ "add": "buses_lost", "by": 1 }, { "talk": "bus_lost", "meanwhile": true }] },
+    "bus_1_is_lost": {
+      "folder": "The buses",
+      "when": { "gone": "bus_1" },
+      "do": [{ "add": "buses_lost", "by": 1 }, { "talk": "bus_lost", "meanwhile": true }]
+    },
     "bus_2_is_out": {
+      "folder": "The buses",
       "when": { "enters": "out_west", "who": "bus_2" },
       "do": [{ "add": "buses_out", "by": 1 }, { "remove": "bus_2" }, { "talk": "out_2", "meanwhile": true }]
     },
-    "bus_2_is_lost": { "when": { "gone": "bus_2" }, "do": [{ "add": "buses_lost", "by": 1 }, { "talk": "bus_lost", "meanwhile": true }] },
+    "bus_2_is_lost": {
+      "folder": "The buses",
+      "when": { "gone": "bus_2" },
+      "do": [{ "add": "buses_lost", "by": 1 }, { "talk": "bus_lost", "meanwhile": true }]
+    },
     "bus_3_is_out": {
+      "folder": "The buses",
       "when": { "enters": "out_west", "who": "bus_3" },
       "do": [{ "add": "buses_out", "by": 1 }, { "remove": "bus_3" }, { "talk": "out_3", "meanwhile": true }]
     },
-    "bus_3_is_lost": { "when": { "gone": "bus_3" }, "do": [{ "add": "buses_lost", "by": 1 }, { "talk": "bus_lost", "meanwhile": true }] },
+    "bus_3_is_lost": {
+      "folder": "The buses",
+      "when": { "gone": "bus_3" },
+      "do": [{ "add": "buses_lost", "by": 1 }, { "talk": "bus_lost", "meanwhile": true }]
+    },
     "bus_4_is_out": {
+      "folder": "The buses",
       "when": { "enters": "out_west", "who": "bus_4" },
       "do": [{ "add": "buses_out", "by": 1 }, { "remove": "bus_4" }, { "talk": "out_4", "meanwhile": true }]
     },
-    "bus_4_is_lost": { "when": { "gone": "bus_4" }, "do": [{ "add": "buses_lost", "by": 1 }, { "talk": "bus_lost", "meanwhile": true }] },
+    "bus_4_is_lost": {
+      "folder": "The buses",
+      "when": { "gone": "bus_4" },
+      "do": [{ "add": "buses_lost", "by": 1 }, { "talk": "bus_lost", "meanwhile": true }]
+    },
     "fire_north": {
+      "folder": "Buttons for the players",
       "off": true,
       "when": { "all": [{ "called": "@night.call.north" }, { "value": "salvos", "at_least": 1 }] },
       "repeat": { "rest": "0:40" },
@@ -655,6 +680,7 @@
       ]
     },
     "fire_east": {
+      "folder": "Buttons for the players",
       "off": true,
       "when": { "all": [{ "called": "@night.call.east" }, { "value": "salvos", "at_least": 1 }] },
       "repeat": { "rest": "0:40" },
@@ -669,6 +695,7 @@
       ]
     },
     "fire_south": {
+      "folder": "Buttons for the players",
       "off": true,
       "when": { "all": [{ "called": "@night.call.south" }, { "value": "salvos", "at_least": 1 }] },
       "repeat": { "rest": "0:40" },
@@ -683,6 +710,7 @@
       ]
     },
     "no_salvos_left": {
+      "folder": "Buttons for the players",
       "when": { "all": [{ "value": "salvos_shown" }, { "value": "salvos", "at_most": 0 }] },
       "repeat": { "rest": "0:02" },
       "do": [
@@ -695,53 +723,63 @@
       "stays_true": "0:02"
     },
     "smoke_on_the_road": {
+      "folder": "Buttons for the players",
       "when": { "all": [{ "called": "@night.call.smoke", "to": "sapper" }, { "value": "on_the_road" }] },
       "do": [{ "talk": "smoke_west", "meanwhile": true }, { "wait": "0:06" }, { "smoke": "west_bend", "for": "1:00" }]
     },
     "wave_1_is_thin": {
+      "folder": "How a fight is going",
       "when": { "all": [{ "men": "wave_1", "at_most": 6 }, { "men": "wave_1", "at_least": 4 }] },
       "stays_true": "0:03",
       "do": [{ "talk": "wave_1_thin", "meanwhile": true }]
     },
     "wave_2_is_thin": {
+      "folder": "How a fight is going",
       "when": { "all": [{ "men": "wave_2", "at_most": 9 }, { "men": "wave_2", "at_least": 4 }] },
       "stays_true": "0:03",
       "do": [{ "talk": "wave_2_thin", "meanwhile": true }]
     },
     "wave_3_is_thin": {
+      "folder": "How a fight is going",
       "when": { "all": [{ "men": "wave_3", "at_most": 9 }, { "men": "wave_3", "at_least": 4 }] },
       "stays_true": "0:03",
       "do": [{ "talk": "wave_3_thin", "meanwhile": true }]
     },
     "wave_4_is_thin": {
+      "folder": "How a fight is going",
       "when": { "all": [{ "men": "wave_4", "at_most": 11 }, { "men": "wave_4", "at_least": 4 }] },
       "stays_true": "0:03",
       "do": [{ "talk": "wave_4_thin", "meanwhile": true }]
     },
     "wave_5_is_thin": {
+      "folder": "How a fight is going",
       "when": { "all": [{ "men": "wave_5", "at_most": 16 }, { "men": "wave_5", "at_least": 4 }] },
       "stays_true": "0:03",
       "do": [{ "talk": "wave_5_thin", "meanwhile": true }]
     },
     "north_trench_falls": {
+      "folder": "How a fight is going",
       "when": { "holds": "north_line", "side": "east" },
       "stays_true": "0:06",
       "repeat": { "rest": "2:00", "most": 3 },
       "do": [{ "talk": "north_falls", "meanwhile": true }, { "look": "north_line", "text": "@night.m.trench" }]
     },
     "east_trench_falls": {
+      "folder": "How a fight is going",
       "when": { "holds": "east_line", "side": "east" },
       "stays_true": "0:06",
       "repeat": { "rest": "2:00", "most": 3 },
       "do": [{ "talk": "east_falls", "meanwhile": true }, { "look": "east_line", "text": "@night.m.trench" }]
     },
     "south_trench_falls": {
+      "folder": "How a fight is going",
       "when": { "holds": "south_line", "side": "east" },
       "stays_true": "0:06",
       "repeat": { "rest": "2:00", "most": 3 },
       "do": [{ "talk": "south_falls", "meanwhile": true }, { "look": "south_line", "text": "@night.m.trench" }]
     },
     "east_field": {
+      "folder": "How a fight is going",
       "when": { "enters": "east_field", "who": "east", "at_least": 3 },
       "stays_true": "0:02",
       "repeat": { "rest": "2:30", "most": 3 },
@@ -754,6 +792,7 @@
       ]
     },
     "north_field": {
+      "folder": "How a fight is going",
       "when": { "enters": "north_field", "who": "east", "at_least": 3 },
       "stays_true": "0:02",
       "repeat": { "rest": "2:30", "most": 3 },
@@ -766,6 +805,7 @@
       ]
     },
     "south_field": {
+      "folder": "How a fight is going",
       "when": { "enters": "south_field", "who": "east", "at_least": 3 },
       "stays_true": "0:02",
       "repeat": { "rest": "2:30", "most": 3 },
@@ -778,31 +818,37 @@
       ]
     },
     "they_are_in_the_village": {
+      "folder": "How a fight is going",
       "when": { "all": [{ "enters": "village", "who": "east", "at_least": 3 }, { "not": { "done": "hold_village" } }] },
       "stays_true": "0:03",
       "repeat": { "rest": "2:30", "most": 3 },
       "do": [{ "talk": "in_village", "meanwhile": true }]
     },
     "one_of_them_dies": {
+      "folder": "Losses and defeat",
       "when": { "any": [{ "dead": "varga" }, { "dead": "dunn" }, { "dead": "oso" }] },
       "do": [{ "fail": "all_three" }]
     },
     "village_lost": {
+      "folder": "Losses and defeat",
       "when": { "all": [{ "holds": "village", "side": "east" }, { "not": { "done": "hold_village" } }] },
       "stays_true": "0:30",
       "do": [{ "fail": "hold_village" }, { "fail": "all_three" }, { "end": "lost", "why": "@night.lost" }]
     },
     "nobody_left": {
+      "folder": "Losses and defeat",
       "when": { "all": [{ "gone": "west" }, { "not": { "done": "hold_village" } }] },
       "stays_true": "0:03",
       "do": [{ "fail": "hold_village" }, { "fail": "all_three" }, { "end": "lost", "why": "@night.lost" }]
     },
     "long_4": {
+      "folder": "How a fight is going",
       "when": { "all": [{ "value": "attack", "equals": 4 }, { "men": "wave_4", "at_least": 6 }] },
       "stays_true": "0:35",
       "do": [{ "talk": "long_4", "meanwhile": true }]
     },
     "long_5": {
+      "folder": "How a fight is going",
       "when": { "all": [{ "value": "attack", "equals": 5 }, { "men": "wave_5", "at_least": 6 }] },
       "stays_true": "0:55",
       "do": [{ "talk": "long_5", "meanwhile": true }]
@@ -810,6 +856,7 @@
   },
   "own_steps": {
     "the_three": {
+      "folder": "Own steps",
       "blanks": {},
       "do": [
         {
@@ -819,6 +866,7 @@
       ]
     },
     "warn": {
+      "folder": "Own steps",
       "note": "Half a minute of warning, with a sign where they come from.",
       "blanks": { "from": "place" },
       "do": [
@@ -832,6 +880,7 @@
       ]
     },
     "from_the_north": {
+      "folder": "Own steps",
       "do": [
         { "talk": "warn_north", "meanwhile": true },
         { "use": "warn", "from": "from_north" },
@@ -842,6 +891,7 @@
       ]
     },
     "from_the_south": {
+      "folder": "Own steps",
       "do": [
         { "talk": "warn_south", "meanwhile": true },
         { "use": "warn", "from": "from_south" },
@@ -853,11 +903,13 @@
       ]
     },
     "drive_out": {
+      "folder": "Own steps",
       "note": "One bus after the other, so that they don't stand in each other's way.",
       "blanks": { "bus": "group" },
       "do": [{ "send": "$bus" }, { "order": "$bus", "do": "move", "along": "west_way" }, { "wait": "0:06" }]
     },
     "say_goodbye": {
+      "folder": "Own steps",
       "do": [
         { "finish": "hold_village" },
         { "start": "buses" },
@@ -868,6 +920,7 @@
       ]
     },
     "a_small_thing": {
+      "folder": "Own steps",
       "note": "Something else happens in this quiet minute each night.",
       "do": [
         { "let": "roll", "to": "=math.random(1, 3)" },

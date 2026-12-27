@@ -311,6 +311,7 @@
   },
   "events": {
     "opening": {
+      "folder": "Start",
       "when": { "after": "0:02" },
       "do": [
         { "card": "@three.title", "sub": "@three.time" },
@@ -332,10 +333,12 @@
       ]
     },
     "patrols_marked": {
+      "folder": "Start",
       "when": { "after": "0:30" },
       "do": [{ "look": "west_spot", "text": "@three.m.patrol" }, { "look": "east_spot", "text": "@three.m.patrol" }]
     },
     "seen_by_mast": {
+      "folder": "Somebody sees them",
       "note": "Once somebody has seen them, there is time to stop him: 20 seconds, 30 on easy and 12 on hard.",
       "when": {
         "all": [
@@ -379,6 +382,7 @@
       ]
     },
     "seen_by_fuel": {
+      "folder": "Somebody sees them",
       "note": "Once somebody has seen them, there is time to stop him: 20 seconds, 30 on easy and 12 on hard.",
       "when": {
         "all": [
@@ -422,6 +426,7 @@
       ]
     },
     "seen_by_gun": {
+      "folder": "Somebody sees them",
       "note": "Once somebody has seen them, there is time to stop him: 20 seconds, 30 on easy and 12 on hard.",
       "when": {
         "all": [
@@ -465,6 +470,7 @@
       ]
     },
     "seen_by_west": {
+      "folder": "Somebody sees them",
       "note": "Once somebody has seen them, there is time to stop him: 20 seconds, 30 on easy and 12 on hard.",
       "when": {
         "all": [
@@ -508,6 +514,7 @@
       ]
     },
     "seen_by_east": {
+      "folder": "Somebody sees them",
       "note": "Once somebody has seen them, there is time to stop him: 20 seconds, 30 on easy and 12 on hard.",
       "when": {
         "all": [
@@ -551,6 +558,7 @@
       ]
     },
     "mast_by_mole": {
+      "folder": "The three charges",
       "when": {
         "all": [
           { "enters": "mast", "who": "mole_team", "at_least": 1 },
@@ -574,6 +582,7 @@
       ]
     },
     "mast_by_others": {
+      "folder": "The three charges",
       "when": {
         "all": [
           { "enters": "mast", "who": "west", "at_least": 2 },
@@ -597,6 +606,7 @@
       ]
     },
     "mast_shot_up": {
+      "folder": "The three charges",
       "when": { "all": [{ "gone": "radio_truck" }, { "not": { "value": "mast_set" } }] },
       "do": [
         { "set": "alarm", "to": true },
@@ -613,6 +623,7 @@
       ]
     },
     "mast_not_yet": {
+      "folder": "The three charges",
       "when": {
         "all": [
           { "enters": "mast", "who": "west", "at_least": 2 },
@@ -625,6 +636,7 @@
       "do": [{ "talk": "clear_first", "meanwhile": true }]
     },
     "fuel_by_mole": {
+      "folder": "The three charges",
       "when": {
         "all": [
           { "enters": "fuel", "who": "mole_team", "at_least": 1 },
@@ -648,6 +660,7 @@
       ]
     },
     "fuel_by_others": {
+      "folder": "The three charges",
       "when": {
         "all": [
           { "enters": "fuel", "who": "west", "at_least": 2 },
@@ -671,6 +684,7 @@
       ]
     },
     "fuel_shot_up": {
+      "folder": "The three charges",
       "when": { "all": [{ "gone": "fuel_trucks" }, { "not": { "value": "fuel_set" } }] },
       "do": [
         { "set": "alarm", "to": true },
@@ -687,6 +701,7 @@
       ]
     },
     "fuel_not_yet": {
+      "folder": "The three charges",
       "when": {
         "all": [
           { "enters": "fuel", "who": "west", "at_least": 2 },
@@ -699,6 +714,7 @@
       "do": [{ "talk": "clear_first", "meanwhile": true }]
     },
     "gun_by_mole": {
+      "folder": "The three charges",
       "when": {
         "all": [
           { "enters": "big_gun", "who": "mole_team", "at_least": 1 },
@@ -722,6 +738,7 @@
       ]
     },
     "gun_by_others": {
+      "folder": "The three charges",
       "when": {
         "all": [
           { "enters": "big_gun", "who": "west", "at_least": 2 },
@@ -745,6 +762,7 @@
       ]
     },
     "gun_shot_up": {
+      "folder": "The three charges",
       "when": { "all": [{ "gone": "gun_carrier" }, { "not": { "value": "gun_set" } }] },
       "do": [
         { "set": "alarm", "to": true },
@@ -761,6 +779,7 @@
       ]
     },
     "gun_not_yet": {
+      "folder": "The three charges",
       "when": {
         "all": [
           { "enters": "big_gun", "who": "west", "at_least": 2 },
@@ -773,6 +792,7 @@
       "do": [{ "talk": "clear_first", "meanwhile": true }]
     },
     "the_alarm": {
+      "folder": "Somebody sees them",
       "when": { "value": "alarm" },
       "do": [
         {
@@ -811,11 +831,13 @@
       ]
     },
     "a_charge_is_found": {
+      "folder": "The three charges",
       "when": { "all": [{ "value": "charges", "at_least": 1 }, { "not": { "value": "blown" } }] },
       "stays_true": "4:00",
       "do": [{ "talk": "found_it" }, { "wait": "0:10" }, { "set": "alarm", "to": true }]
     },
     "heron_whistles": {
+      "folder": "Whistle and smoke",
       "when": {
         "all": [{ "called": "@three.call.whistle" }, { "after": "0:40" }, { "not": { "value": "alarm" } }, { "not": { "value": "blown" } }]
       },
@@ -838,6 +860,7 @@
       ]
     },
     "ready_to_count": {
+      "folder": "On three",
       "when": { "value": "charges", "at_least": 3 },
       "do": [
         { "event": "count_with_two", "on": false },
@@ -846,10 +869,12 @@
       ]
     },
     "count_to_three": {
+      "folder": "On three",
       "when": { "all": [{ "called": "@three.call.three" }, { "value": "charges", "at_least": 3 }, { "not": { "value": "called_it" } }] },
       "do": [{ "set": "called_it", "to": true }]
     },
     "count_with_two": {
+      "folder": "On three",
       "off": true,
       "when": {
         "all": [
@@ -862,12 +887,14 @@
       "do": [{ "set": "called_it", "to": true }]
     },
     "somebody_counts": {
+      "folder": "On three",
       "note": "If nobody calls, Mole counts after a while.",
       "when": { "value": "charges", "at_least": 3 },
       "stays_true": "1:15",
       "do": [{ "set": "called_it", "to": true }]
     },
     "on_three": {
+      "folder": "On three",
       "when": { "value": "called_it" },
       "do": [
         { "talk": "on_three" },
@@ -897,11 +924,13 @@
       ]
     },
     "heron_smokes": {
+      "folder": "Whistle and smoke",
       "off": true,
       "when": { "all": [{ "called": "@three.call.smoke" }, { "value": "blown" }, { "started": "home" }] },
       "do": [{ "talk": "smoke", "meanwhile": true }, { "wait": "0:08" }, { "smoke": "bank", "for": "0:50" }]
     },
     "chat_1": {
+      "folder": "What is said meanwhile",
       "when": {
         "all": [
           { "after": "2:45" },
@@ -913,6 +942,7 @@
       "do": [{ "talk": "chat_1" }]
     },
     "chat_2": {
+      "folder": "What is said meanwhile",
       "when": {
         "all": [
           { "after": "5:15" },
@@ -924,6 +954,7 @@
       "do": [{ "talk": "chat_2" }]
     },
     "sun_is_coming": {
+      "folder": "What is said meanwhile",
       "when": {
         "all": [
           { "after": "8:00" },
@@ -935,6 +966,7 @@
       "do": [{ "talk": "sun_is_coming" }]
     },
     "chat_3": {
+      "folder": "What is said meanwhile",
       "when": {
         "all": [
           { "after": "10:30" },
@@ -946,10 +978,12 @@
       "do": [{ "talk": "chat_3" }]
     },
     "chat_4": {
+      "folder": "What is said meanwhile",
       "when": { "all": [{ "after": "13:00" }, { "not": { "value": "blown" } }, { "value": "charges", "at_most": 2 }] },
       "do": [{ "talk": "chat_4" }]
     },
     "all_back": {
+      "folder": "Endings",
       "when": {
         "all": [
           { "value": "blown" },
@@ -964,6 +998,7 @@
       "do": [{ "use": "row" }]
     },
     "boats_wait": {
+      "folder": "Endings",
       "when": { "after": "4:30", "since": "on_three" },
       "do": [
         { "talk": "last_minute" },
@@ -976,6 +1011,7 @@
       ]
     },
     "sunrise": {
+      "folder": "Endings",
       "when": { "all": [{ "ran_out": "sunrise_in" }, { "value": "charges", "at_most": 2 }, { "not": { "value": "called_it" } }] },
       "do": [
         {
@@ -986,6 +1022,7 @@
       ]
     },
     "nobody_left": {
+      "folder": "Endings",
       "when": { "gone": "west" },
       "do": [
         {
@@ -1002,22 +1039,30 @@
       ]
     },
     "two_will_do": {
+      "folder": "On three",
       "when": { "all": [{ "value": "alarm" }, { "value": "charges", "equals": 2 }, { "not": { "value": "called_it" } }] },
       "stays_true": "0:20",
       "do": [{ "event": "count_with_two", "on": true }, { "talk": "two_will_do" }]
     },
     "at_least_two": {
+      "folder": "On three",
       "when": { "all": [{ "value": "alarm" }, { "value": "charges", "at_most": 1 }, { "not": { "value": "called_it" } }] },
       "stays_true": "1:00",
       "repeat": { "rest": "1:30", "most": 2 },
       "do": [{ "talk": "at_least_two" }]
     },
     "heron_counts_heads": {
+      "folder": "Back to the boats",
       "when": { "all": [{ "after": "2:00", "since": "on_three" }, { "value": "boats_leave_in", "at_most": 165 }] },
       "do": [{ "talk": "short", "meanwhile": true }]
     },
-    "on_the_way": { "when": { "after": "1:20", "since": "on_three" }, "do": [{ "talk": "on_the_way" }] },
+    "on_the_way": {
+      "folder": "Back to the boats",
+      "when": { "after": "1:20", "since": "on_three" },
+      "do": [{ "talk": "on_the_way" }]
+    },
     "chat_5": {
+      "folder": "What is said meanwhile",
       "when": {
         "all": [
           { "after": "1:35" },
@@ -1029,6 +1074,7 @@
       "do": [{ "talk": "chat_5", "meanwhile": true }]
     },
     "chat_6": {
+      "folder": "What is said meanwhile",
       "when": {
         "all": [
           { "after": "4:00" },
@@ -1041,6 +1087,7 @@
       "do": [{ "talk": "chat_6", "meanwhile": true }]
     },
     "chat_7": {
+      "folder": "What is said meanwhile",
       "when": {
         "all": [
           { "after": "6:40" },
@@ -1052,6 +1099,7 @@
       "do": [{ "talk": "chat_7", "meanwhile": true }]
     },
     "chat_8": {
+      "folder": "What is said meanwhile",
       "when": {
         "all": [
           { "after": "9:15" },
@@ -1063,6 +1111,7 @@
       "do": [{ "talk": "chat_8", "meanwhile": true }]
     },
     "chat_9": {
+      "folder": "What is said meanwhile",
       "when": {
         "all": [
           { "after": "11:45" },
@@ -1074,6 +1123,7 @@
       "do": [{ "talk": "chat_9", "meanwhile": true }]
     },
     "they_search": {
+      "folder": "Somebody sees them",
       "note": "After the bell, while nothing goes off, somebody says something now and then.",
       "when": { "all": [{ "value": "alarm" }, { "value": "charges", "at_most": 1 }, { "not": { "value": "called_it" } }] },
       "stays_true": "1:45",
@@ -1087,6 +1137,7 @@
       ]
     },
     "the_officer": {
+      "folder": "The officer with the key",
       "note": "Some nights an officer can't sleep and walks round with a torch. Whoever stops him has the key to the barracks.",
       "when": { "all": [{ "after": "3:30" }, { "not": { "value": "alarm" } }, { "not": { "value": "blown" } }] },
       "do": [
@@ -1102,6 +1153,7 @@
       ]
     },
     "seen_by_officer": {
+      "folder": "The officer with the key",
       "note": "Once somebody has seen them, there is time to stop him: 20 seconds, 30 on easy and 12 on hard.",
       "when": {
         "all": [
@@ -1145,12 +1197,14 @@
       ]
     },
     "officer_is_out": {
+      "folder": "The officer with the key",
       "when": { "all": [{ "gone": "officer" }, { "not": { "value": "alarm" } }] },
       "do": [{ "set": "has_key", "to": true }, { "talk": "has_key", "meanwhile": true }]
     }
   },
   "own_steps": {
     "row": {
+      "folder": "Own steps",
       "blanks": {},
       "do": [
         { "finish": "home" },
@@ -1171,6 +1225,7 @@
       ]
     },
     "lose": {
+      "folder": "Own steps",
       "blanks": { "why": "text" },
       "do": [
         { "fail": "mast_goal" },

@@ -1,11 +1,11 @@
 extends RefCounted
-## The part "Voices" of the sheet for sounds: every line that somebody can record, who says it, and whether its clip is there and still
+## The tab "Lines" of the sheet "Sounds and faces": every line that somebody can record, who says it, and whether its clip is there and still
 ## fits. From here the lines go out, to a voice program such as ElevenLabs or to somebody with a microphone, and what comes back
 ## finds its line. The Box itself connects to nobody: the maker copies a text, and drops the files here. docs/voices.md has the whole way.
 
-const MOST_ROWS := 300
+const AT_ONCE := 60                 # rows, because a long campaign mission has hundreds and each click draws them anew
 
-var media: Control                  # media.gd, whose sheet this is part of
+var media: Control                  # media.gd, whose tab this is
 var sheet: Control:
 	get: return media.sheet
 var mission: RefCounted:
@@ -18,22 +18,22 @@ var window: CanvasLayer:
 	get: return media.sheet.window
 var files: RefCounted:
 	get: return media.sheet.window.files
-var clips_in: RefCounted            # clips_in.gd
+var clips_in: RefCounted:           # clips_in.gd
+	get:
+		if clips_in == null:
+			clips_in = window.late.call("clips_in").new()
+			clips_in.voices = self
+		return clips_in
 
-var _lines: GDScript
+var _lines: GDScript:
+	get: return window.late.call("edit/lines.gd")
 var _shows := "all"                 # all, missing, changed
 var _who := ""                      # only this person, "" for everybody
+var _rows := AT_ONCE
 var _out := false                   # the box for voice programs is open
 var _kind := "tags"
 var copied_for := ""                # whose text went out last
 var _copied := {}                   # which parts of the text were copied: [who, kind, number] -> true
-
-
-func setup(media_: Control) -> void:
-	media = media_
-	_lines = window.late.call("edit/lines.gd")
-	clips_in = window.late.call("clips_in").new()
-	clips_in.voices = self
 
 
 func say(key: String, values := {}) -> String:
@@ -104,12 +104,16 @@ func fill(all: VBoxContainer) -> void:
 			chips.add_child(_chip("%s  %d" % [who_says({"who": who}), speakers[who]], _who == who, func() -> void: _who = "" if _who == who else who))
 	all.add_child(chips)
 	var shown := some.filter(func(l: Dictionary) -> bool: return (_shows == "all" or l.state == _shows) and (_who == "" or l.who is String and l.who == _who))
-	for l in shown.slice(0, MOST_ROWS):
+	for l in shown.slice(0, _rows):
 		_line(all, l, said)
 	if shown.is_empty():
 		all.add_child(look.paragraph(say("none_here"), 2, 14, look.FAINT))
-	if shown.size() > MOST_ROWS:
-		all.add_child(look.label(media.say("list.more", {"count": shown.size() - MOST_ROWS}), 14, look.FAINT))
+	if shown.size() > _rows:
+		var more: Button = parts.button(say("more", {"count": mini(shown.size() - _rows, AT_ONCE)}), func() -> void:
+			_rows += AT_ONCE
+			media.fill())
+		more.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		all.add_child(more)
 
 
 func _speakers(some: Array) -> Dictionary:
@@ -125,13 +129,14 @@ func _chip(text: String, on: bool, press: Callable) -> Button:
 	made.focus_mode = Control.FOCUS_NONE
 	made.pressed.connect(func() -> void:
 		press.call()
+		_rows = AT_ONCE
 		media.fill())
 	return made
 
 
 func _line(all: VBoxContainer, l: Dictionary, said: Dictionary) -> void:
-	var row: HBoxContainer = media._panel(false)
-	var play: Button = media._play_button(l.voice)
+	var row: HBoxContainer = media.panel(all, false)
+	var play: Button = media.play_button(l.voice)
 	play.disabled = l.state == "missing"
 	play.modulate.a = 0.3 if play.disabled else 1.0
 	row.add_child(play)
@@ -255,7 +260,7 @@ func came(some: Array) -> int:
 	var open_ := all_lines().filter(func(l: Dictionary) -> bool: return _lines.state(l, said) != "there")
 	var to := []
 	for file: String in some:
-		var l: Dictionary = _lines.line_for(file.trim_prefix("media/").get_basename(), open_) if not file.ends_with(".png") else {}
+		var l: Dictionary = _lines.line_for(file.trim_prefix("media/").get_basename(), open_) if files.reader_script().is_sound(file) else {}
 		if not l.is_empty():
 			open_.erase(l)
 			to.append([l, file])

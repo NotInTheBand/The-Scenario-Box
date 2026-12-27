@@ -5154,7 +5154,7 @@ func _sounds_and_faces() -> void:
 	await layer("music")
 	var media: Control = sheet.media
 	ok("sounds and faces have a sheet", sheet.visible and sheet.now() == media)
-	ok("every line that can be recorded has a name", media.voices.all_lines().map(func(l: Dictionary) -> String: return l.called) == ["radio_check_1", "radio_check_2", "briefing_1"])
+	ok("every line that can be recorded has a name", media.tab("voices").all_lines().map(func(l: Dictionary) -> String: return l.called) == ["radio_check_1", "radio_check_2", "briefing_1"])
 	if not w.files.is_mine():
 		w.get_window().files_dropped.emit(PackedStringArray([pc.path_join("night watch.ogg")]))
 		await t._wait(0.1)
@@ -5207,16 +5207,19 @@ func _sounds_and_faces() -> void:
 	t.editor.step_aside()
 	ok("trying the battle ends it, too", not w.sound.is_talking() and AudioServer.get_bus_index("ScenarioBoxVoices") < 0)
 	t.editor.come_back()
-	media.voices.copy_table()
+	media.tab("voices").copy_table()
 	var copied := DisplayServer.clipboard_get() if DisplayServer.get_name() != "headless" else ""
 	ok("the lines to record can be copied, without those that are recorded", DisplayServer.get_name() == "headless"
 		or copied.contains("radio_check_2_good\tRiker\t") and copied.contains("briefing_1_listen\tRiker\t\tListen.") and not copied.contains("radio_check_1"))
 	desk.choose([])
 	await t._wait(0.5)
-	await t.shot("64-sounds-and-faces")
+	for which in media.TABS:
+		media.show_tab(which)
+		await t._wait(0.1)
+		await t.shot("64-sounds-and-faces-" + which)
 	var used: Dictionary = media.used_files()
 	ok("who uses a file is known", used.has("media/radio_check_1.ogg") and used.has("media/night_watch.ogg") and not used.has("media/small.png"))
-	media._ask_remove("media/small.png")
+	media.tab("files").ask_remove("media/small.png")
 	await t._wait(0.05)
 	var sure: Array = w._sheet.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.text == say("menu.remove"))
 	ok("Enter alone deletes no file for good", w._sheet.get_viewport().gui_get_focus_owner() is Button and w._sheet.get_viewport().gui_get_focus_owner().text == say("pick.cancel"))
@@ -5271,7 +5274,7 @@ func _voices() -> void:
 	edits.set_part(["briefing"], [])
 	await layer("music")
 	var media: Control = sheet.media
-	var voices: RefCounted = media.voices
+	var voices: RefCounted = media.tab("voices")
 	if not w.files.is_mine():
 		await t.key(KEY_S, true)
 		await t._wait(0.3)

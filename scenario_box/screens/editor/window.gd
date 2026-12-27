@@ -2730,7 +2730,7 @@ func _begin_talk() -> void:
 
 ## Music begins with its file, and is called like it.
 func _ask_music() -> void:
-	_mission_sheet.now().choose(Rect2(_root.size * 0.5 - Vector2(165, 200), Vector2.ZERO), "ogg", null, func(file: Variant) -> void:
+	_mission_sheet.now().choose(Rect2(_root.size * 0.5 - Vector2(165, 200), Vector2.ZERO), "sound", null, func(file: Variant) -> void:
 		if not file is String:
 			return
 		var id: String = mission.add("music", {"file": file}, file.get_file().get_basename())

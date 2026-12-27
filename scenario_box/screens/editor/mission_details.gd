@@ -1209,9 +1209,9 @@ func _music(e: Dictionary) -> void:
 	var sheet: Control = window._mission_sheet
 	_heading(say("one.music"))
 	_short_name()
-	var pick: Button = parts.button(sheet.media._called(e.get("file")), Callable())
+	var pick: Button = parts.button(sheet.media.called(e.get("file")), Callable())
 	pick.clip_text = true
-	pick.pressed.connect(func() -> void: sheet.media.choose(pick.get_global_rect(), "ogg", e.get("file"), func(now: Variant) -> void: _change({"file": now}), false))
+	pick.pressed.connect(func() -> void: sheet.media.choose(pick.get_global_rect(), "sound", e.get("file"), func(now: Variant) -> void: _change({"file": now}), false))
 	_pair(say("music.file"), pick)
 	var loud: Variant = e.get("loudness")
 	_all.add_child(parts.pair(say("music.loudness"), parts.number(clampf(float(loud), 1.0, 100.0) if loud is float or loud is int else 100.0, 1, 100, 1, func(now: float) -> void: _change({"loudness": int(now) if now < 100 else null})), "%"))

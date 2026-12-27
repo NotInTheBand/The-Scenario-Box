@@ -5,13 +5,13 @@ extends RefCounted
 ## Every read goes through the pack reader, which trusts nothing, also in our own folder: a pack there may
 ## have come from somebody else.
 
-const MEDIA := ["ogg", "mp3", "wav", "png"]     # what may lie in media/
 const MINE := "user://scenario_box/mine"
 const KEPT := "user://scenario_box/autosave"
 const MOST_KEPT := 8 * 1024 * 1024
 const SHARED := ["people", "unit_types"]      # what all scenarios of a pack have in common
 const MOST_FACE := 32 * 1024 * 1024     # bytes of a picture that comes in. It is made smaller before it is written
 const MOST_COPIED := 128 * 1024 * 1024  # sounds and pictures that go along into a copy
+const MEDIA := ["ogg", "mp3", "wav", "png"]     # as in reader.gd
 const MOST_RAMPS := 12             # on one plateau, as map_check.gd has it
 
 var load_part: Callable          # "format/reader.gd" -> script
@@ -633,7 +633,7 @@ func look_again() -> void:
 		_reader = from
 
 
-## Every sound and picture of the pack: [{file, kind, bytes, seconds, size}], by name.
+## Every sound and picture of the pack: [{file, kind, sound, bytes, seconds, size}], by name.
 func media() -> Array:
 	var out := []
 	if _reader == null:
@@ -642,14 +642,14 @@ func media() -> Array:
 	all.sort()
 	for path in all:
 		var kind: String = path.get_extension()
-		out.append({"file": path, "kind": kind, "bytes": FileAccess.get_size(_reader.folder.path_join(path)),
-			"seconds": _reader.sound_seconds(path) if kind in _reader.SOUNDS else 0.0, "size": _reader.png_size(path) if kind == "png" else Vector2i.ZERO})
+		out.append({"file": path, "kind": kind, "sound": _reader.is_sound(path), "bytes": FileAccess.get_size(_reader.folder.path_join(path)),
+			"seconds": _reader.sound_seconds(path), "size": _reader.png_size(path) if kind == "png" else Vector2i.ZERO})
 	return out
 
 
 ## Why a sound of the pack can't be played, in words, or "".
 func why_not_media(path: String) -> String:
-	if path.get_extension() == "png":
+	if not reader_script().is_sound(path):
 		return ""
 	if not _not_media.has(path):
 		_not_media[path] = media_reader.why_no_sound(_reader.bytes(path), path.get_extension())
@@ -659,7 +659,7 @@ var _not_media := {}
 
 
 func most_to_send(kind: String) -> int:
-	return load_part.call("send/parcel.gd").MOST_OF.get(kind, 0)
+	return load_part.call("send/parcel.gd").MOST_OF[kind]
 
 
 ## The rest of the open pack, without the open scenario itself.
@@ -682,7 +682,7 @@ static func media_name(path: String) -> String:
 	if plain == "" or plain in ["con", "prn", "aux", "nul"] or plain.length() == 4 and plain.left(3) in ["com", "lpt"]:
 		plain = ("file_" + plain).trim_suffix("_")
 	var kind := path.get_extension().to_lower()
-	return "media/%s.%s" % [plain, kind if kind in ["ogg", "mp3", "wav"] else "png"]
+	return "media/%s.%s" % [plain, kind if kind in MEDIA else "png"]
 
 
 ## Is there a file with this name and something else in it?
@@ -708,7 +708,7 @@ func add_media(path: String, replace := false) -> String:
 ## Writes a clip into the pack that was made or cut from one of the maker's files. `called` is its name with the ending.
 func add_clip(called: String, bytes: PackedByteArray) -> String:
 	why = "write" if not is_mine() else ("media.unreadable" if bytes.is_empty() else media_reader.why_no_sound(bytes, called.get_extension()))
-	if why == "" and bytes.size() > reader_script().MOST_OGG:
+	if why == "" and bytes.size() > reader_script().MOST_SOUND:
 		why = "media.too_large"
 	return _put_media(media_name(called), bytes, false) if why == "" else ""
 
@@ -732,19 +732,19 @@ func _media_from(path: String) -> PackedByteArray:
 	var nothing := PackedByteArray()
 	var kind := path.get_extension().to_lower()
 	var size := FileAccess.get_size(path) if FileAccess.file_exists(path) else 0
-	if not kind in ["ogg", "mp3", "wav", "png", "jpg", "jpeg"]:
-		why = "media.only_ogg"
+	var is_sound: bool = kind in reader_script().SOUNDS
+	if not kind in MEDIA + ["jpg", "jpeg"]:
+		why = "media.other_kind"
 	elif size <= 0:
 		why = "media.unreadable"
-	elif size > (reader_script().MOST_OGG if kind in reader_script().SOUNDS else MOST_FACE):
+	elif is_sound and size > reader_script().MOST_SOUND or size > MOST_FACE:
 		why = "media.too_large"
 	if why != "":
 		return nothing
 	var bytes := FileAccess.get_file_as_bytes(path)
-	if kind in reader_script().SOUNDS:
-		var x: Dictionary = media_reader.look_through(bytes)
-		why = x.why
-		return x.data if why == "" else nothing
+	if is_sound:
+		why = media_reader.why_no_sound(bytes, kind)
+		return bytes if why == "" else nothing
 	var image: Image = media_reader.image_from(bytes)
 	if image == null:
 		why = "media.no_picture"

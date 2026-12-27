@@ -1,7 +1,8 @@
 extends SceneTree
-# Tests of what format/media.gd does with .mp3 and .wav files. Ogg Vorbis is in story.gd. Needs only Godot:
+# Tests of what format/media.gd does with .mp3 and .wav files (Ogg Vorbis is in story.gd), of edit/take_in.gd, which turns other
+# kinds into a .wav, and of edit/clips.gd, which evens recordings out. Needs only Godot:
 #   godot --headless --no-header --path . --script dev/tests/sounds.gd
-# Any script error counts as a failure. low.mp3 in the folder beside this is low.ogg of the Test Range, saved by ffmpeg.
+# Any script error counts as a failure. The sounds in the folder beside this are low.ogg of the Test Range, saved by ffmpeg.
 
 const HOME := "res://scenario_box/"
 
@@ -26,9 +27,12 @@ func _init() -> void:
 	_strange_wav()
 	_others()
 	_loudness()
+	_taken_in()
+	_evened()
 	OS.remove_logger(catcher)
 	# The engine itself complains about some of the damaged ones, which is fine. Our own scripts mustn't.
 	_at_random()
+	_taken_at_random()
 	for text in catcher.errors.slice(0, 5):
 		check(false, "script error: " + text)
 	print("%d failed" % bad)
@@ -197,3 +201,104 @@ func _at_random() -> void:
 				wrong += 1
 	check(through > 300 and through < 1200, "of 1,200 damaged files some get through, some don't: %d" % through)
 	check(wrong < 12, "their length is known beforehand: %d are off" % wrong)
+
+
+func take(b: PackedByteArray) -> Dictionary:
+	var made = load(HOME + "edit/take_in.gd").new()
+	made.media = media
+	return made.take(b)
+
+
+## An AIFF around these samples, which have their high byte first.
+func aiff(samples: PackedByteArray, bits := 16) -> PackedByteArray:
+	var frames := samples.size() * 8 / bits
+	return "FORM".to_ascii_buffer() + PackedByteArray([0, 0, 0, 0]) + "AIFFCOMM".to_ascii_buffer() + PackedByteArray([0, 0, 0, 18, 0, 1, frames >> 24 & 255, frames >> 16 & 255, frames >> 8 & 255, frames & 255, 0, bits, 0x40, 0x0e, 0xac, 0x44, 0, 0, 0, 0, 0, 0]) \
+		+ "SSND".to_ascii_buffer() + PackedByteArray([0, 0, samples.size() + 8 >> 8, samples.size() + 8 & 255, 0, 0, 0, 0, 0, 0, 0, 0]) + samples
+
+
+func _taken_in() -> void:
+	var plain: PackedByteArray = media.wav_file(tone(44100, 0.3), 44100, 1)
+	check(take(plain).data == plain and take(plain).from == "", "a plain .wav is taken as it is")
+	var twice := PackedByteArray()
+	for i in range(0, 200, 2): twice.append_array(tone(44100, 0.3).slice(i, i + 2) + tone(44100, 0.3).slice(i, i + 2))
+	check(take(media.wav_file(twice + twice + twice + twice + twice, 44100, 2)).data.slice(44, 244) == tone(44100, 0.3).slice(0, 200), "the same on both ears becomes one channel")
+	var both := tone(44100, 0.3, true)
+	check(media.look_through(take(media.wav_file(both, 44100, 2)).data).channels == 2, "two different ones stay two")
+	var x: Dictionary = media.look_through(take(media.wav_file(tone(96000, 0.3), 96000, 1)).data)
+	check(x.rate == 48000 and absf(x.seconds - 0.3) < 0.001, "more samples than anybody hears become 48,000")
+	var wide := PackedByteArray(); wide.resize(4410); wide.fill(192)
+	x = media.look_through(take(media.wav_file(wide, 44100, 1, 8)).data)
+	check(x.bits == 16 and x.samples.decode_s16(100) == 16384, "8 bits become 16")
+	var turned := tone(44100, 0.3)
+	turned.bswap16()
+	x = take(aiff(turned))
+	check(x.why == "" and x.from == "AIFF" and x.data == plain, "AIFF becomes the same .wav: %s" % x.why)
+	x = take(FileAccess.get_file_as_bytes("res://dev/tests/sounds/low.flac"))
+	var all: Dictionary = media.look_through(x.data)
+	check(x.why == "" and x.from == "FLAC" and x.kind == "wav" and absf(all.seconds - 0.5) < 0.001, "FLAC becomes a .wav: %s" % x.why)
+	# FLAC brings a sum over all its samples along, so the outcome can be compared with what went in.
+	var flac := FileAccess.get_file_as_bytes("res://dev/tests/sounds/low.flac")
+	var h := HashingContext.new()
+	h.start(HashingContext.HASH_MD5)
+	h.update(all.samples)
+	check(h.finish() == flac.slice(26, 42), "with exactly its samples")
+	var long := flac.duplicate()
+	long[22] = 255
+	check(take(long).why.contains("too long"), "one that says it is endless is refused at once")
+	var law := PackedByteArray(); law.resize(4410); law.fill(0xd5)
+	for form in [6, 7]:
+		x = media.look_through(take(media.wav_file(law, 44100, 1, 8)).data)
+		var b: PackedByteArray = media.wav_file(law, 44100, 1, 8)
+		b.encode_u16(20, form)
+		x = take(b)
+		check(x.why == "" and media.look_through(x.data).samples.decode_s16(0) == {6: 8, 7: 716}[form], "a telephone's .wav, %d" % form)
+	var mp3 := FileAccess.get_file_as_bytes("res://dev/tests/sounds/low.mp3")
+	check(take(mp3).kind == "mp3" and take(mp3).data == media.look_through(mp3).data, "an .mp3 stays one")
+	check(take("Hello, this is a text.".to_ascii_buffer()).why != "" and take(PackedByteArray()).why != "", "anything else is refused")
+
+
+func _evened() -> void:
+	var clips = load(HOME + "edit/clips.gd")
+	var levels := PackedFloat32Array()
+	for x in [[100, -75.0], [3, -20.0], [40, -75.0], [150, -30.0], [30, -72.0], [50, -28.0], [100, -76.0]]:
+		for i in x[0]: levels.append(x[1])
+	levels[20] = -10.0
+	var part: Vector2 = clips.speech(levels, 4.73)
+	check(absf(part.x - 0.94) < 0.011 and absf(part.y - 3.91) < 0.011, "silence in front and behind goes, a click and a pause don't count: %s" % part)
+	var out: Dictionary = clips.evened(levels, -10.0, 4.73)
+	check(absf(clips.average(levels) + 27.5) < 0.6 and out.gain == 7.5, "a soft voice gets louder: %s" % out)
+	check(clips.gain_for(levels, -4.0) == 3.0, "but never so much that it breaks up")
+	for x in [[], range(300).map(func(_i): return -80.0), range(300).map(func(_i): return -20.0)]:
+		check(clips.evened(PackedFloat32Array(x), -18.0, x.size() / 100.0) == {}, "nothing to do for %d of the same" % x.size())
+	var noisy := levels.duplicate()
+	for i in noisy.size(): noisy[i] = maxf(noisy[i], -50.0)
+	check(clips.speech(noisy, 4.73).distance_to(part) < 0.02, "a room with a hum is told from a voice")
+
+
+## The same for the kinds that we unpack ourselves.
+func _taken_at_random() -> void:
+	OS.add_logger(catcher)
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 28
+	var turned := tone(44100, 0.05)
+	turned.bswap16()
+	var ima: PackedByteArray = media.wav_file(tone(44100, 0.05), 44100, 1)
+	ima.encode_u16(20, 17)
+	ima.encode_u16(32, 256)
+	var good := [FileAccess.get_file_as_bytes("res://dev/tests/sounds/low.flac"), aiff(turned), ima]
+	var through := 0
+	var before := Time.get_ticks_msec()
+	var longest := 0
+	for i in 600:
+		var b: PackedByteArray = good[i % 3].duplicate()
+		for k in dice.randi_range(1, 8):
+			b[dice.randi() % (b.size() if i % 2 else 100)] = dice.randi() % 256
+		var now := Time.get_ticks_msec()
+		var x := take(b)
+		longest = maxi(longest, Time.get_ticks_msec() - now)
+		if x.why == "":
+			through += 1
+			if media.look_through(x.data).why != "":
+				check(false, "damage %d made something that can't be played" % i)
+	OS.remove_logger(catcher)
+	check(through > 100, "of 600 damaged files %d get through, in %d ms, the longest in %d" % [through, Time.get_ticks_msec() - before, longest])

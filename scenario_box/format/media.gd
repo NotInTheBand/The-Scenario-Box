@@ -378,7 +378,8 @@ static func _wav_from(x: Dictionary) -> AudioStreamWAV:
 
 ## Loudness in dB (0 is the most there can be, -80 silence) for each `step` of a sound from `sound_from`, for finding pauses
 ## and evening things out. At most the first ten minutes. It takes about a tenth of a second for each minute of sound.
-static func loudness_over_time(stream: AudioStream, step := 0.01) -> PackedFloat32Array:
+## `about` gets "peak", about how loud the loudest moment is, in dB.
+static func loudness_over_time(stream: AudioStream, step := 0.01, about := {}) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
 	var player := stream.instantiate_playback() if stream != null else null
 	if player == null:
@@ -390,6 +391,7 @@ static func loudness_over_time(stream: AudioStream, step := 0.01) -> PackedFloat
 	faster = step * a_second / each
 	player.start(0.0)
 	var steps := ceili(minf(stream.get_length(), 600.0) / step - 0.001)
+	var most := Vector2.ZERO
 	while out.size() < steps:
 		var some := mini(100, steps - out.size())
 		var all := player.mix_audio(faster, each * some)
@@ -399,8 +401,10 @@ static func loudness_over_time(stream: AudioStream, step := 0.01) -> PackedFloat
 			var sum := 0.0
 			for x in all.slice(i * each, (i + 1) * each):
 				sum += x.length_squared()
+				most = most.max(x.abs())
 			out.append(maxf(-80.0, 10.0 * log(sum / each * 0.5 + 1e-9) / log(10.0)))
 	player.stop()
+	about["peak"] = maxf(-80.0, 20.0 * log(maxf(most.x, most.y) + 1e-9) / log(10.0))
 	return out
 
 

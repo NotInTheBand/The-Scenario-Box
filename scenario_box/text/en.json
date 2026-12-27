@@ -2182,7 +2182,7 @@
   "map.lines.still_fits_tip": "The clip stays, and this line no longer counts as changed.",
   "map.lines.do_fits": "Clip still fits",
   "map.lines.do_voice": "Note a voice",
-  "map.lines.program": "For ElevenLabs or another voice program",
+  "map.lines.program": "For ElevenLabs and others",
   "map.lines.program_tip": "Copy the texts, have them spoken there, and bring the clips back.",
   "map.lines.table": "Copy as a table",
   "map.lines.table_tip": "For people who record themselves: each line with who says it and the name its file needs. Paste it into a table.",

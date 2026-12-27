@@ -1,0 +1,56 @@
+# Voices: from the lines of a mission to clips and back
+
+How a maker gets the lines spoken, by a voice program such as ElevenLabs or by people with a microphone, and how the clips find their lines. For people who change these parts. What makers read is "Sounds and faces" in [makers-guide.md](../scenario_box/makers-guide.md), and the fields are in [format.md](format.md#sound-and-pictures).
+
+**Tried outside the game only (December 2026), with made-up sounds and a computer voice. Nobody has listened to the result yet, and no clip from ElevenLabs was at hand: how its files are called was read on its pages and in names that people posted.**
+
+## What a maker does
+
+1. **Sounds and faces** lists every line: talks, briefing, endings. Each says who speaks it and whether its clip is there, missing, or no longer says what the line says.
+2. **For ElevenLabs and others**: choose one person, then **Copy the text**. All their lines without a fitting clip go into the clipboard as one text, with a long pause between two lines. A long text comes in parts.
+3. In the program, on the maker's own account: paste, choose the voice, make it, download one file.
+4. Drop the file onto the editor. It is cut at the pauses, and a page shows each line with its part. The maker listens, moves a cut to the pause beside it if needed, and presses the button. Only then something is written, and one undo takes all of it back.
+
+Single clips work the same way, many at once. For people who record themselves, **Copy as a table** has each line with who says it and the name its file needs.
+
+The same list as a command: `box.gd -- lines <pack folder> [scenario] [--json]`.
+
+## How a clip finds its line
+
+| What is known | What happens |
+| --- | --- |
+| The file is called like the line (`road_2_two_trucks_and_a.mp3`) | It goes there at once. The words count before the number, so other lines may come in between meanwhile |
+| One of ElevenLabs' names, with the hour and the voice | Put in the order of the hours, by how long each line takes to say. The voice is noted with the person, so next time it is clear whose clips they are |
+| Many files with names that say nothing | The same, by name, with 2 before 10 |
+| One file much longer than any line | Cut at its pauses |
+| One file with a name of its own | An ordinary sound, for music or for later |
+
+Order and length together say more than one of them. A line without a clip and a clip without a line both cost something, and the cheapest way through all of them wins (`pair` in `edit/lines.gd`, `pieces` in `format/cut.gd`). The speed of the voice is worked out from the clips at hand. In made-up recordings with one line missing, 416 of 420 clips found their line. What doesn't fit well gets a yellow edge and a word that says why.
+
+## Cutting
+
+`format/cut.gd` takes whole frames of an .mp3 and whole samples of a .wav, so nothing is encoded anew and nothing gets worse. An .ogg can't be cut this way and stays whole. A pause is what is much quieter than the rest for a while, compared with this recording's own noise. Each piece keeps a little air at both ends.
+
+With a computer voice (12 lines, three voices, .wav and .mp3), all 84 pieces were the right ones and began and ended within 0.02 seconds. With made-up loudness, every line was found while the pauses between lines were 0.9 seconds or longer. At 0.45 seconds it was 472 of 480. That is why the text asks for long pauses.
+
+A recording may last 10 minutes and have 100 MB. It never lies in the pack, only its pieces do.
+
+## What is remembered
+
+In the scenario, under `desk`, which no battle reads:
+
+```json
+"desk": { "voices": { "said": { "media/road_1_the_road_is_watched.mp3": "The road is watched." }, "names": { "hale": "George" } } }
+```
+
+`said` is what the line said when it got its clip. If the line changes, the page says so, unless only signs or large letters changed. **It still fits** takes over the new text. A clip that came in before December 2026 has no entry, and counts as fitting.
+
+## Nothing goes out by itself
+
+The Box connects to nobody here: the clipboard goes out and files come in, both by the maker's hand. It asks for no key and knows no account. Keep it so, unless the user decides otherwise.
+
+What ElevenLabs understands is in `FOR` in `edit/lines.gd`. In December 2026 Eleven v3 and v4 read directions in brackets, such as `[long pause]`, and older models `<break time="2.0s" />`. On the website one text could have 5,000 letters with most models. The free plan had no commercial licence and wanted "elevenlabs.io" in the title of what is published. These things change, so look again before changing what the page says.
+
+## After a change
+
+`dev/tests/lines.gd` for matching and cutting, and the part `voices` of `dev/editor` for the way through the window.

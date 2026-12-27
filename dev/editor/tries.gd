@@ -5333,6 +5333,36 @@ func _voices() -> void:
 	await t._wait(0.2)
 	ok("and each line has its part", voices.all_lines().all(func(l: Dictionary) -> bool: return l.voice is String) and absf(w.files.media().filter(func(f: Dictionary) -> bool: return f.file.contains("road_4"))[0].seconds - long[3]) < 0.4)
 	ok("the checker finds nothing wrong with it", not w.files.check_all(edits.scenario).found.any(func(f: Dictionary) -> bool: return f.level == "error" and (f.text.contains("file") or str(f.get("at", "")).contains("desk"))))
+	# In large letters, without a mouse, and with one file that is none.
+	for l in ["talks.road"]:
+		for i in 6:
+			mission.put_in(l, "lines.%d.say" % i, "Now they say something else, and it is the line number %d." % i)
+	FileAccess.open(pc.path_join("broken.mp3"), FileAccess.WRITE).store_string("This was never a sound.")
+	w.look.larger = 1.5
+	w._fit_window()
+	media.fill()
+	w.get_window().files_dropped.emit(PackedStringArray(paths + [pc.path_join("broken.mp3")]))
+	await t._wait(0.8)
+	await t.shot("69-large-letters")
+	ok("a file that is no sound is named", w._sheet != null and _texts(w._sheet).contains("broken.mp3"))
+	var room: Rect2 = Rect2(Vector2.ZERO, w._root.size)
+	ok("in large letters everything is inside", w._sheet.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.is_visible_in_tree() and not voices.clips_in._rows.is_ancestor_of(b)).all(func(b: Button) -> bool: return room.encloses(b.get_global_rect())))
+	var go := false
+	for i in 60:
+		await t.key(KEY_TAB)
+		var at: Control = w.get_viewport().gui_get_focus_owner()
+		if at is Button and at.text == say("lines.in.take", {"count": voices.clips_in._good_rows().size()}):
+			go = true
+			break
+	ok("the button is reached without a mouse", go)
+	var said_before: Dictionary = voices.noted().said
+	await t.key(KEY_ENTER)
+	await t._wait(0.3)
+	ok("and pressed", w._sheet == null and voices.noted().said != said_before)
+	w._give_sharpness_back()
+	w.look.larger = 1.0
+	w._fit_window()
+	media.fill()
 	# Somebody else's sound isn't taken for a voice.
 	voices._out = false
 	FileAccess.open(pc.path_join("evening.wav"), FileAccess.WRITE).store_buffer(_spoken([2.0]))

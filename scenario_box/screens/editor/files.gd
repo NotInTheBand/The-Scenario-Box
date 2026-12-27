@@ -659,7 +659,7 @@ var _not_media := {}
 
 
 func most_to_send(kind: String) -> int:
-	return load_part.call("send/parcel.gd").MOST_OF[kind]
+	return load_part.call("send/parcel.gd").MOST_OF.get(kind, 0)
 
 
 ## The rest of the open pack, without the open scenario itself.

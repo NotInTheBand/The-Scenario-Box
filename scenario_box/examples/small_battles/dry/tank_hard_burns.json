@@ -1,0 +1,13 @@
+{
+  "scenario": "borrowed_tank",
+  "seed": 1,
+  "minutes": 20,
+  "travel": "0:50",
+  "note": "On hard the tank may not burn",
+  "chosen": { "difficulty": "hard" },
+  "then": [{ "at": "2:00", "kill": "marigold" }],
+  "expect": {
+    "ending": "lost",
+    "failed": ["tank_must"]
+  }
+}

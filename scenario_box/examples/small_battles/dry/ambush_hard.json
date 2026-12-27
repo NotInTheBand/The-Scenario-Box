@@ -3,7 +3,7 @@
   "seed": 1,
   "minutes": 16,
   "travel": "1:20",
-  "note": "On hard there are men on foot behind the trucks",
+  "note": "On hard nobody goes home without the papers",
   "chosen": { "difficulty": "hard" },
   "then": [
     { "at": "1:40", "kill": "escort" },
@@ -11,7 +11,12 @@
     { "at": "1:45", "kill": "trucks" },
     { "at": "1:50", "kill": "walkers" },
     { "at": "2:20", "put": "ambushers", "place": "way_home" },
-    { "at": "2:20", "put": "gunners", "place": "way_home" }
+    { "at": "2:20", "put": "gunners", "place": "way_home" },
+    { "at": "2:50", "put": "ambushers", "place": "trap" },
+    { "at": "3:15", "put": "ambushers", "place": "way_home" }
   ],
-  "expect": { "ending": "nobody_heard" }
+  "expect": {
+    "ending": "with_papers",
+    "ran": ["without_it"]
+  }
 }

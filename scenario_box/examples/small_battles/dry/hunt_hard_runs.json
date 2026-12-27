@@ -1,0 +1,13 @@
+{
+  "scenario": "he_knows_where",
+  "seed": 1,
+  "minutes": 16,
+  "travel": "1:00",
+  "note": "On hard he runs at the first shot, and nobody is in his way",
+  "chosen": { "difficulty": "hard" },
+  "then": [{ "at": "2:00", "shoot_at": "dorns" }],
+  "expect": {
+    "ending": "lost",
+    "ran": ["leaving"]
+  }
+}

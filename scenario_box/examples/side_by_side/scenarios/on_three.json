@@ -210,10 +210,10 @@
     { "say": "@three.brief.2", "who": "wren", "look": "mast" },
     { "say": "@three.brief.3", "who": "mole", "look": "fuel" },
     { "say": "@three.brief.4", "who": "heron", "look": "boats" },
-    { "draw": "circle", "at": "mast", "text": "@three.m.mast" },
-    { "draw": "circle", "at": "fuel", "text": "@three.m.fuel" },
-    { "draw": "circle", "at": "big_gun", "text": "@three.m.gun" },
-    { "draw": "circle", "at": "boats", "text": "@three.m.boats" }
+    { "draw": "circle", "at": "mast" },
+    { "draw": "circle", "at": "fuel" },
+    { "draw": "circle", "at": "big_gun" },
+    { "draw": "circle", "at": "boats" }
   ],
   "talks": {
     "opening": {
@@ -801,6 +801,7 @@
     "ready_to_count": {
       "when": { "value": "charges", "at_least": 3 },
       "do": [
+        { "event": "count_with_two", "on": false },
         { "wait_until": { "all": [{ "said": "mast_charge" }, { "said": "fuel_charge" }, { "said": "gun_charge" }] }, "give_up": "0:20" },
         { "talk": "all_set" }
       ]
@@ -810,6 +811,7 @@
       "do": [{ "set": "called_it", "to": true }]
     },
     "count_with_two": {
+      "off": true,
       "when": {
         "all": [
           { "called": "@three.call.two" },
@@ -832,6 +834,10 @@
         { "talk": "on_three" },
         { "if": { "not": { "value": "alarm" } }, "then": [{ "finish": "quiet" }] },
         { "set": "blown", "to": true },
+        { "event": "heron_whistles", "on": false },
+        { "event": "count_to_three", "on": false },
+        { "event": "count_with_two", "on": false },
+        { "event": "heron_smokes", "on": true },
         { "if": { "value": "mast_set" }, "then": [{ "explode": "mast", "size": "large" }], "else": [{ "fail": "mast_goal" }] },
         { "if": { "value": "fuel_set" }, "then": [{ "explode": "fuel", "size": "large" }], "else": [{ "fail": "fuel_goal" }] },
         { "if": { "value": "gun_set" }, "then": [{ "explode": "big_gun", "size": "large" }], "else": [{ "fail": "gun_goal" }] },
@@ -852,6 +858,7 @@
       ]
     },
     "heron_smokes": {
+      "off": true,
       "when": { "all": [{ "called": "@three.call.smoke" }, { "value": "blown" }, { "started": "home" }] },
       "do": [{ "talk": "smoke", "meanwhile": true }, { "wait": "0:08" }, { "smoke": "bank", "for": "0:50" }]
     },
@@ -958,7 +965,7 @@
     "two_will_do": {
       "when": { "all": [{ "value": "alarm" }, { "value": "charges", "equals": 2 }, { "not": { "value": "called_it" } }] },
       "stays_true": "0:20",
-      "do": [{ "talk": "two_will_do" }]
+      "do": [{ "event": "count_with_two", "on": true }, { "talk": "two_will_do" }]
     },
     "at_least_two": {
       "when": { "all": [{ "value": "alarm" }, { "value": "charges", "at_most": 1 }, { "not": { "value": "called_it" } }] },

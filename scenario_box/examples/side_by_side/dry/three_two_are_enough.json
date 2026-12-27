@@ -12,7 +12,7 @@
     { "at": "3:00", "kill": "guests_fuel" },
     { "at": "3:10", "put": "mole_team", "place": "fuel" },
     { "at": "3:30", "notice": "gun_guards", "what": "badger_team" },
-    { "at": "4:10", "call": "count_with_two" },
+    { "at": "4:20", "call": "count_with_two" },
     { "at": "6:00", "put": "wren_team", "place": "boats" },
     { "at": "6:00", "put": "wren_snipers", "place": "boats" },
     { "at": "6:00", "put": "mole_team", "place": "boats" },

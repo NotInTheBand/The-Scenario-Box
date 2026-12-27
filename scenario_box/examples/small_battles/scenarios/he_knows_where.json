@@ -336,6 +336,11 @@
         }
       ]
     },
+    "no_more_listening": {
+      "note": "A button is only there while it is of use",
+      "when": { "any": [{ "value": "to_car", "at_most": 149, "at_least": 1 }, { "value": "found" }, { "value": "alarm" }] },
+      "do": [{ "event": "listen", "on": false }]
+    },
     "empty_mill": {
       "when": {
         "all": [

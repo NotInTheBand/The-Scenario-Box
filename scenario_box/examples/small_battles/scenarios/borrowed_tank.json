@@ -328,7 +328,11 @@
     },
     "hunters_down": {
       "when": { "gone": "hunters" },
-      "do": [{ "if": { "vehicles": "marigold", "at_least": 1 }, "then": [{ "talk": "hunters_down" }] }]
+      "do": [
+        { "event": "shells_orchard", "on": false },
+        { "event": "shells_barn", "on": false },
+        { "if": { "vehicles": "marigold", "at_least": 1 }, "then": [{ "talk": "hunters_down" }] }
+      ]
     },
     "shells_orchard": {
       "when": { "all": [{ "called": "@tank.call.orchard" }, { "value": "shells", "at_least": 1 }, { "not": { "gone": "hunters" } }] },
@@ -368,6 +372,11 @@
         { "wait": "0:08" },
         { "fire": "ridge", "size": "medium", "for": "0:15" }
       ]
+    },
+    "no_more_shells": {
+      "note": "A button is only there while it is of use",
+      "when": { "all": [{ "after": "0:10" }, { "value": "shells", "at_most": 0 }] },
+      "do": [{ "event": "shells_orchard", "on": false }, { "event": "shells_barn", "on": false }, { "event": "shells_ridge", "on": false }]
     },
     "smoke_slope": {
       "when": { "all": [{ "called": "@tank.call.smoke" }, { "value": "smokes", "at_least": 1 }] },

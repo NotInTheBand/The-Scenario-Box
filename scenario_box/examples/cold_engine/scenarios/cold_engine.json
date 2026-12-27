@@ -162,10 +162,11 @@
           "if": { "value": "difficulty", "equals": "hard" },
           "then": [{ "countdown": "to_patrol", "for": "3:30" }, { "show": "to_patrol", "text": "@cold.to_patrol", "like": "time" }]
         },
-        { "talk": "opening" }
+        { "talk": "opening" },
+        { "event": "carry", "on": true }
       ]
     },
-    "at_the_truck": { "when": { "done": "reach_truck" }, "do": [{ "talk": "found" }] },
+    "at_the_truck": { "when": { "done": "reach_truck" }, "do": [{ "event": "carry", "on": false }, { "talk": "found" }] },
     "patrol_comes": {
       "note": "Also comes by itself when the player takes too long.",
       "when": {
@@ -187,7 +188,8 @@
     },
     "carry": {
       "note": "Half of the loading beforehand, but somebody hears it",
-      "when": { "all": [{ "called": "@call.carry" }, { "after": "0:30" }, { "alive": "stranded" }, { "not": { "done": "reach_truck" } }] },
+      "off": true,
+      "when": { "all": [{ "called": "@call.carry" }, { "alive": "stranded" }, { "not": { "done": "reach_truck" } }] },
       "do": [{ "set": "carrying", "to": true }, { "talk": "carry" }]
     },
     "shells": {
@@ -202,6 +204,11 @@
     "smoke": {
       "when": { "all": [{ "called": "@call.smoke" }, { "value": "shells", "at_least": 1 }, { "not": { "value": "home" } }] },
       "do": [{ "set": "shells", "to": 0 }, { "talk": "smoke", "meanwhile": true }, { "wait": "0:06" }, { "smoke": "wreck", "for": "1:10" }]
+    },
+    "no_more_shells": {
+      "note": "A button is only there while it is of use",
+      "when": { "all": [{ "after": "0:10" }, { "value": "shells", "at_most": 0 }] },
+      "do": [{ "event": "shells", "on": false }, { "event": "smoke", "on": false }]
     },
     "patrol_close": {
       "note": "Only on hard",

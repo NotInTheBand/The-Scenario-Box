@@ -432,6 +432,11 @@
       },
       "do": [{ "set": "ordered", "to": 3 }, { "talk": "order_mines", "meanwhile": true }]
     },
+    "no_more_orders": {
+      "note": "A button is only there while it is of use",
+      "when": { "any": [{ "value": "leaving_now" }, { "value": "people", "at_least": 48 }] },
+      "do": [{ "event": "order_men", "on": false }, { "event": "order_rockets", "on": false }, { "event": "order_mines", "on": false }]
+    },
     "leave_early": {
       "when": { "all": [{ "value": "go_now" }, { "not": { "value": "leaving_now" } }] },
       "do": [

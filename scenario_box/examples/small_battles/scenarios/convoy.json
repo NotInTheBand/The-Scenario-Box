@@ -216,7 +216,7 @@
         { "talk": "drive_on" },
         {
           "if": { "all": [{ "value": "difficulty", "equals": "hard" }, { "alive": "roadside" }] },
-          "then": [{ "start": "clear_road" }, { "look": "road_middle" }, { "talk": "road" }],
+          "then": [{ "start": "clear_road" }, { "look": "road_middle" }, { "talk": "road" }, { "event": "go_on", "on": true }],
           "else": [{ "set": "road_open", "to": true }]
         }
       ]
@@ -235,7 +235,7 @@
         { "wait": "0:15" },
         {
           "if": { "all": [{ "value": "difficulty", "equals": "hard" }, { "alive": "roadside" }] },
-          "then": [{ "start": "clear_road" }, { "look": "road_middle" }, { "talk": "road" }],
+          "then": [{ "start": "clear_road" }, { "look": "road_middle" }, { "talk": "road" }, { "event": "go_on", "on": true }],
           "else": [{ "set": "road_open", "to": true }]
         }
       ]
@@ -267,6 +267,8 @@
     "road_open": {
       "when": { "value": "road_open" },
       "do": [
+        { "event": "wait_here", "on": true },
+        { "event": "go_on", "on": true },
         { "order": "trucks", "do": "move", "along": "road_to_town" },
         { "set": "rolling", "to": true },
         { "wait": "0:01", "up_to": "0:30" },
@@ -279,6 +281,7 @@
     },
     "wait_here": {
       "note": "The trucks stop and go on whenever the player wants. Nobody waits longer than two minutes",
+      "off": true,
       "when": {
         "all": [
           { "called": "@convoy.call.wait" },
@@ -293,6 +296,7 @@
     },
     "go_on": {
       "note": "On hard it also sends them past whoever lies beside the road",
+      "off": true,
       "when": {
         "all": [
           { "called": "@convoy.call.go" },

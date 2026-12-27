@@ -12,7 +12,7 @@ const STANDS_STILL := 0.3            # seconds without a step of the battle unti
 const SILENT := 0.0001
 
 ## From the player's settings. `voices`, `music` and `signals` from 0 to 100. Without `subtitles` a line's text goes while its recording plays.
-var volumes := {"voices": 100.0, "music": 70.0, "signals": 50.0}
+var volumes := {"voices": 100.0, "music": 70.0, "signals": 25.0}
 var subtitles := true
 
 var _voice: AudioStreamPlayer

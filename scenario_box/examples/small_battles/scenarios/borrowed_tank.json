@@ -266,7 +266,8 @@
       "kind": "story",
       "lines": [{ "who": "okoro", "say": "@tank.over.1", "by": "radio" }, { "who": "haven", "say": "@tank.over.2", "by": "radio" }]
     },
-    "warm": { "kind": "chatter", "lines": [{ "who": "brann", "say": "@tank.warm.1", "by": "radio" }] }
+    "warm": { "kind": "chatter", "lines": [{ "who": "brann", "say": "@tank.warm.1", "by": "radio" }] },
+    "lunch": { "kind": "chatter", "lines": [{ "who": "haven", "say": "@tank.lunch.1", "by": "radio" }] }
   },
   "events": {
     "rockets_hide": {
@@ -418,6 +419,10 @@
     "digging": {
       "when": { "all": [{ "after": "7:50" }, { "not": { "done": "take_ridge" } }, { "vehicles": "marigold", "at_least": 1 }] },
       "do": [{ "talk": "digging" }]
+    },
+    "lunch": {
+      "when": { "all": [{ "after": "9:00" }, { "value": "to_noon", "at_least": 185 }, { "not": { "done": "take_ridge" } }] },
+      "do": [{ "talk": "lunch" }]
     },
     "hurry": {
       "when": { "all": [{ "value": "to_noon", "at_most": 180, "at_least": 1 }, { "not": { "done": "take_ridge" } }] },

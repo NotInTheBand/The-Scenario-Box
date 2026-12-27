@@ -171,7 +171,8 @@
     "road_clear": { "kind": "battle", "lines": [{ "who": "okoro", "say": "@convoy.road_clear.1", "by": "radio" }] },
     "through": { "kind": "battle", "lines": [{ "who": "driver", "say": "@convoy.through.1", "by": "radio" }] },
     "no_patience": { "kind": "battle", "lines": [{ "who": "driver", "say": "@convoy.no_patience.1", "by": "radio" }] },
-    "last_light": { "kind": "battle", "lines": [{ "who": "driver", "say": "@convoy.last_light.1", "by": "radio" }] }
+    "last_light": { "kind": "battle", "lines": [{ "who": "driver", "say": "@convoy.last_light.1", "by": "radio" }] },
+    "stove_out": { "kind": "chatter", "lines": [{ "who": "okoro", "say": "@convoy.stove_out.1", "by": "radio" }] }
   },
   "events": {
     "opening": {
@@ -332,6 +333,11 @@
       "when": { "all": [{ "started": "clear_village" }, { "not": { "done": "clear_village" } }] },
       "stays_true": "4:20",
       "do": [{ "talk": "lamps" }]
+    },
+    "stove_out": {
+      "when": { "all": [{ "started": "clear_village" }, { "not": { "done": "clear_village" } }] },
+      "stays_true": "5:20",
+      "do": [{ "talk": "stove_out" }]
     },
     "standing": {
       "when": {

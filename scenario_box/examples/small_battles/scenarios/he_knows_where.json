@@ -384,7 +384,7 @@
     },
     "nudge": {
       "when": {
-        "all": [{ "after": "1:50" }, { "not": { "value": "found" } }, { "not": { "value": "alarm" } }, { "not": { "value": "caught" } }]
+        "all": [{ "after": "1:35" }, { "not": { "value": "found" } }, { "not": { "value": "alarm" } }, { "not": { "value": "caught" } }]
       },
       "do": [{ "talk": "nudge" }]
     },

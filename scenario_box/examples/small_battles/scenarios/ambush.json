@@ -255,10 +255,16 @@
       "when": { "all": [{ "shot_at": "ambushers" }, { "not": { "value": "led" } }] },
       "do": [
         { "owner": "ambushers", "to": "player" },
-        { "if": { "not": { "value": "half_found" } }, "then": [{ "talk": "half_found", "meanwhile": true }] },
-        { "set": "half_found", "to": true },
-        { "set": "in_sight", "to": true },
-        { "event": "now", "on": true }
+        {
+          "if": { "not": { "value": "half_found" } },
+          "then": [
+            { "set": "half_found", "to": true },
+            { "set": "in_sight", "to": true },
+            { "event": "now", "on": true },
+            { "wait": "0:02" },
+            { "if": { "not": { "value": "led" } }, "then": [{ "talk": "half_found", "meanwhile": true }] }
+          ]
+        }
       ]
     },
     "gunners_found": {
@@ -266,10 +272,16 @@
       "when": { "all": [{ "shot_at": "gunners" }, { "not": { "value": "led" } }] },
       "do": [
         { "owner": "gunners", "to": "player" },
-        { "if": { "not": { "value": "half_found" } }, "then": [{ "talk": "half_found", "meanwhile": true }] },
-        { "set": "half_found", "to": true },
-        { "set": "in_sight", "to": true },
-        { "event": "now", "on": true }
+        {
+          "if": { "not": { "value": "half_found" } },
+          "then": [
+            { "set": "half_found", "to": true },
+            { "set": "in_sight", "to": true },
+            { "event": "now", "on": true },
+            { "wait": "0:02" },
+            { "if": { "not": { "value": "led" } }, "then": [{ "talk": "half_found", "meanwhile": true }] }
+          ]
+        }
       ]
     },
     "hand_over": {

@@ -157,6 +157,13 @@ func _try() -> void:
 	f.keep_hidden(men)
 	f.keep_hidden(men)
 	_check("nor is anybody pulled back who was put elsewhere", men[0].position == Vector3(9, 0, 9))
+	men = _men(f, 2)
+	men[0].moving = true
+	men[1].moving = true
+	for i in 5:
+		f.keep_hidden(men)
+		men[1].position.x += 1.0
+	_check("whoever walks and gets nowhere is stopped, the others aren't", men[0].halted and not men[1].halted)
 	f = _begin()
 	f.fake.arena.growth.trees = [[&"pine", 2, 2, 2.1], [&"pine", 7, 0, 4.0]]
 	men = _men(f, 1)

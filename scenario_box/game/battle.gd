@@ -38,6 +38,7 @@ const FOLLOWING := 200           # microseconds for following orders in one tick
 ## What a save says about each group, see `_story`. Never who is in it: the men and vehicles come with the battle.
 const HIDING := 25.0             # seconds until somebody who lies in wait should be hidden
 const BACK := 15.0               # seconds between two looks for those who have strayed from where their group stays
+const COMING := 100.0            # and so long the last of those who pull back may take after the others are there
 const HOME := 20.0               # so far from there everybody may be
 const HIDE_TRIES := 2            # and so often those who aren't look for another spot
 const OF_GROUP := ["men_at_start", "vehicles_at_start", "owner", "seat", "players", "aim", "seated", "sent", "lent", "quiet"]
@@ -2034,6 +2035,7 @@ func _drop_order(n: String, why: String) -> void:
 	if _gunners.erase(n):
 		field.leave_guns(_units(n))
 	_rise(n)
+	field.stop_falling_back(_units(n))
 	if _orders.has(n):
 		var o: Dictionary = _orders[n]
 		_orders.erase(n)
@@ -2201,6 +2203,8 @@ func _press(n: String, o: Dictionary, at: Vector3, reach: float) -> void:
 	var owner_: String = _groups[n].owner
 	if owner_ == "ai":
 		return
+	if o["do"] == "withdraw" and owner_ != "player":
+		field.fall_back(_groups[n].men, at, _clock, noticing.is_shot_at(n))
 	var again: bool = _clock - o.pressed >= PRESS
 	if again:
 		o.pressed = _clock
@@ -2303,7 +2307,7 @@ func _stay(n: String, o: Dictionary) -> void:
 	var back: bool = o["do"] == "withdraw"
 	field.stay(_units(n), back)
 	if not o.quiet:
-		_groups[n]["home"] = {"at": o.way[-1], "radius": maxf(o.radius, HOME), "next": _clock + BACK, "back": back, "coming": back}
+		_groups[n]["home"] = {"at": o.way[-1], "radius": maxf(o.radius, HOME), "next": _clock + BACK, "back": back, "coming": back, "until": _clock + COMING}
 	if o["do"] == "hold" and not o.quiet:
 		_gunners[n] = {"at": o.way[-1], "radius": o.radius, "next": _clock}
 	if o.quiet:
@@ -2346,7 +2350,7 @@ func _call_back() -> void:
 		if h.is_empty() or _groups[n].owner != "story":
 			continue
 		if h.get("coming", false):
-			if field.fall_back_still(_units(n)):
+			if _clock < h.until and field.fall_back(_units(n), h.at, _clock, noticing.is_shot_at(n)):
 				continue
 			h.coming = false
 			h.next = _clock + BACK

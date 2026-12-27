@@ -25,12 +25,16 @@ class Field:
 	func walk_on(_units, _how, _at) -> void: pass
 	func drive_on(_units, _at, _reach) -> void: pass
 	func stop_pushing(_units) -> void: pass
+	func stop_falling_back(_units) -> void: pass
+	func fall_back(_units, _at, _now, _shot_at := false) -> bool: return false
+	func fall_back_still(_units) -> bool: return false
 	func stay(_units, _but_back := false) -> void: pass
 	func leave_guns(_units) -> void: pass
 	func is_artillery(_x) -> bool: return true
 
 
 class Noticing:
+	func is_shot_at(_n) -> bool: return false
 	var battle
 	func near(n: String, at: Vector3, radius: float) -> int:
 		return battle._units(n).filter(func(u): return not u.dead and Vector2(u.position.x, u.position.z).distance_to(Vector2(at.x, at.z)) <= radius).size()

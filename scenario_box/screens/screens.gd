@@ -27,6 +27,8 @@ class Parts:
 ## Shows a place that the story points to. The game uses F3, F4, F8 and F11, and F6 belongs to talk.gd.
 const LOOK_KEY := KEY_F5
 const LOOK_FOR := 20.0         # seconds of battle that a place to look at stays
+const SHOWS_FIELD := ["ready", "continued", "problem", "left", "end"]      # what takes the curtain away
+const COMES_IN := 0.3          # seconds until the briefing covers everything
 const MOST_LOOKS := 3
 
 var last_look := 1.8          # how long the closing screen shows only its headline, in seconds
@@ -589,18 +591,20 @@ func show(message: Dictionary) -> bool:
 				message[key] = look.again(message[key])
 	if kind == "loading":
 		var part := str(message.get("part", ""))
-		var covers: bool = part in ["works", "placing"] or part == "checking" and (_page != null or _together != null)
-		_waiting("wait." + part if not covers and look.words.has("wait." + part) else "")
+		var covers: bool = part in ["works", "placing"] or part == "map" and message.get("hides") == true or part == "checking" and (_page != null or _together != null)
+		_waiting("wait." + part if not covers and part != "map" and look.words.has("wait." + part) else "")
 		_draw_curtain(message if covers else {})
 		return true
 	if not kind in ["paused", "war_back"]:
 		_waiting("")
-		_draw_curtain({})
+		# While troops are placed, signs and marks are told already. The battlefield is shown only after the last of it.
+		if kind in SHOWS_FIELD:
+			_lift_curtain(kind == "ready" and _briefs())
 	if kind == "problem":
 		return _problem(message)
 	if kind == "ready":
 		# With others nobody is kept waiting: there the lobby says what each role is about.
-		if _play.get("alone", true) and not _skip_briefing and _table(_play.get("data")).get("briefing") is Array and not _play.data.briefing.is_empty():
+		if _briefs():
 			_show_briefing()
 		else:
 			said.emit({m = "begin"})
@@ -1190,6 +1194,20 @@ func _draw_curtain(message: Dictionary) -> void:
 	_curtain.get_meta("words").text = look.say("wait." + str(message.part))
 	_curtain.get_meta("bar").set_meta("share", clampf(float(message.get("share", 0.0)), 0.04, 1.0))
 	_curtain.get_meta("bar").queue_redraw()
+
+
+func _briefs() -> bool:
+	return _play.get("alone", true) and not _skip_briefing and _table(_play.get("data")).get("briefing") is Array and not _play.data.briefing.is_empty()
+
+
+# `later`: once the briefing below it has come in, so that nothing is seen in between.
+func _lift_curtain(later: bool) -> void:
+	if _curtain == null or not later or look.calm:
+		return _draw_curtain({})
+	var it := _curtain
+	await get_tree().create_timer(COMES_IN).timeout
+	if _curtain == it:
+		_draw_curtain({})
 
 
 ## Whoever starts battles has given up without a word, or never began. So nothing waits behind a curtain for ever.

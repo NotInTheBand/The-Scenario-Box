@@ -90,6 +90,15 @@ const COVER_NEEDS := {"core/game.gd": ["cover"], "ai/cover_system.gd": ["near"],
 const BEHIND := 0.5              # how much a place has to be turned towards somebody to give cover from them, 0 to 1
 ## For lying in wait. Without them whoever should hold their fire holds the place like anybody else.
 const AMBUSH_NEEDS := {"ai/soldier_brain.gd": ["stance", "hold_here", "_sprung"], "units/soldier.gd": ["concealed"]}
+## For finding everybody who lies in wait a place where nobody sees them. Without them each stays where he stands.
+const HIDE_NEEDS := {"core/game.gd": ["trench", "arena"], "world/arena.gd": ["growth"], "world/terrain_props.gd": ["trees_near"], "world/trench.gd": ["contains_point"],
+	"ai/soldier_brain.gd": ["take_order", "hides"]}
+const ALONE := 1.8               # metres between two who hide
+const AT_TRUNK := 1.0            # and from a tree
+const EDGE := 0.6                # from the side of a trench
+const CROWN := 2.0               # a smaller tree hides nobody
+const LOOK_AROUND := [6.0, 18.0] # so far beyond the place somebody may go for a hide. Farther only if there are too few
+const IN_IT := 0.7               # whoever is this close to a hide stays where he is
 const LOOK_NEEDS := {"core/game.gd": ["look_at_ground"]}
 ## For an attack from far away. Without them the men only walk there, and stop where they meet somebody.
 const ATTACK_NEEDS := {"ai/field_order.gd": ["give_attack", "let_squad_go"], "ai/squad.gd": ["field_order", "team"]}
@@ -837,6 +846,21 @@ func stay(units: Array) -> void:
 			u.stop()
 
 
+## Whoever of these men is farther than `radius` from a place comes back to where the others are. Gunners stay at their guns.
+func call_back(men: Array, at: Vector3, radius: float) -> void:
+	if not _can(PUSH_NEEDS):
+		return
+	var here: Array = on_foot(men).filter(func(m): return is_instance_valid(m.brain) and m.get("on_gun") == null)
+	var near: Array = here.filter(func(m): return flat(m.global_position).distance_to(flat(at)) <= radius)
+	# If most stand elsewhere, that is where they are to be: the way to the place itself may be shut.
+	if near.size() * 2 <= here.size():
+		return
+	for i in here.size():
+		if not here[i] in near:
+			var beside := Vector2.from_angle(i * 2.4) * minf(BESIDE, radius * 0.5)
+			here[i].brain.take_order(Vector3(at.x + beside.x, 0.0, at.z + beside.y))
+
+
 ## Sends somebody of these men to every gun of theirs around this place that nobody has.
 func man_guns(men: Array, at: Vector3, radius: float) -> void:
 	if not _can(GUN_NEEDS):
@@ -874,19 +898,118 @@ func leave_guns(men: Array) -> void:
 			gun.stand_down()
 
 
+## Where nobody sees a man who keeps still, around a place: in a trench, under a tree that has leaves or needles, or behind something. As [Vector2],
+## with room between them and none where somebody else stands.
+func hides_near(at: Vector3, radius: float, but := []) -> Array:
+	var out := []
+	if not _can(HIDE_NEEDS) or game().arena == null:
+		return out
+	var taken := {}               # square of ALONE -> [Vector2]
+	for u in on_foot(Array(game().soldiers)):
+		if not u in but:
+			_has_room(taken, flat(u.global_position))
+	var middle_ := flat(at)
+	var trench = game().trench
+	if is_instance_valid(trench):
+		var steps := int(radius)
+		for x in range(-steps, steps + 1):
+			for z in range(-steps, steps + 1):
+				var spot := middle_ + Vector2(x, z)
+				if Vector2(x, z).length() <= radius and _well_inside(trench, spot) and _has_room(taken, spot):
+					out.append(spot)
+	var growth = game().arena.growth
+	if is_instance_valid(growth):
+		for tree in growth.trees_near(Vector3(at.x, 0.0, at.z), radius):
+			if tree.crown >= CROWN and script("ai/soldier_brain.gd").hides(tree.id):
+				var trunk := flat(tree.p)
+				var spot := trunk + (middle_ - trunk).normalized() * AT_TRUNK
+				if _has_room(taken, spot):
+					out.append(spot)
+	for spot in cover_near(at, radius):
+		if _has_room(taken, spot):
+			out.append(spot)
+	return out
+
+
+# Not at the very edge, where a man might stand above it.
+static func _well_inside(trench, spot: Vector2) -> bool:
+	return [Vector2.ZERO, Vector2(EDGE, 0), Vector2(-EDGE, 0), Vector2(0, EDGE), Vector2(0, -EDGE)].all(func(by):
+		return trench.contains_point(Vector3(spot.x + by.x, 0.0, spot.y + by.y)))
+
+
+# Notes the spot as taken if nobody is too close to it.
+static func _has_room(taken: Dictionary, spot: Vector2) -> bool:
+	var square := Vector2i((spot / ALONE).floor())
+	for x in range(-1, 2):
+		for y in range(-1, 2):
+			for other in taken.get(square + Vector2i(x, y), []):
+				if spot.distance_to(other) < ALONE:
+					return false
+	taken.get_or_add(square, []).append(spot)
+	return true
+
+
+## A hide for each of these men around a place, the nearest first: man -> Vector2. Whoever isn't in it found none.
+## `others`: where somebody stands now is no hide, because he is seen there.
+func share_hides(men: Array, at: Vector3, radius: float, others := false) -> Dictionary:
+	var out := {}
+	var free := []
+	for more in LOOK_AROUND:
+		free = hides_near(at, radius + more, men)
+		if free.size() >= men.size():
+			break
+	var pairs := []
+	for i in men.size():
+		var here := flat(men[i].global_position)
+		for k in free.size():
+			if others and here.distance_to(free[k]) < IN_IT:
+				continue
+			pairs.append([here.distance_squared_to(free[k]), i, k])
+	pairs.sort()
+	var given := {}
+	for p in pairs:
+		if not out.has(men[p[1]]) and not given.has(p[2]):
+			out[men[p[1]]] = free[p[2]]
+			given[p[2]] = true
+			if out.size() == men.size():
+				break
+	return out
+
+
+## Sets men who have just been placed down where they can hide, so that nobody has to walk there under the eyes of the enemy.
+func put_in_hides(units: Array, at: Vector3, radius: float) -> void:
+	var spots := share_hides(on_foot(units), at, radius)
+	for m in spots:
+		stand(m, Vector3(spots[m].x, 0.0, spots[m].y), -rad_to_deg(m.global_rotation.y))
+
+
+## How many of these men lie in wait, and how many of those nobody sees: [all, hidden].
+func hidden(units: Array) -> Array:
+	var men := on_foot(units)
+	return [men.size(), men.filter(func(m): return m.concealed).size()] if _can(AMBUSH_NEEDS) else [0, 0]
+
+
 ## Men who stand where they hold: they keep still and don't fire until an enemy is close or shoots at them. Then all of a squad
 ## do. The game's own soldiers can do this, if somebody tells them. False if this version of the game can't.
-func lie_in_wait(units: Array, on: bool) -> bool:
+## With a place, each of them first goes to a hide of his own around it. `only_seen`: only those who aren't hidden yet.
+func lie_in_wait(units: Array, on: bool, at := Vector3.INF, radius := 0.0, only_seen := false) -> bool:
 	var hidden := value("ai/soldier_brain.gd", "Stance", "AMBUSH")
 	var usual := value("ai/soldier_brain.gd", "Stance", "ATTACK_MOVE")
 	if not _can(AMBUSH_NEEDS) or hidden < 0 or usual < 0:
 		return false
-	for u in able(units).filter(is_man) if on else there(units).filter(is_man):      # whoever is down may get up again
+	var men: Array = able(units).filter(is_man) if on else there(units).filter(is_man)      # whoever is down may get up again
+	if only_seen:
+		men = men.filter(func(m): return not m.concealed)
+	var spots := share_hides(on_foot(men), at, radius, only_seen) if on and at.is_finite() else {}
+	for u in men:
 		if not is_instance_valid(u.brain):
 			continue
 		if on and not is_instance_valid(u.carrier):
 			u.brain.stance = hidden
-			u.brain.hold_here()
+			if spots.has(u) and flat(u.global_position).distance_to(spots[u]) > IN_IT:
+				u.brain.take_order(Vector3(spots[u].x, 0.0, spots[u].y))
+			else:
+				u.brain.hold_here()
 		elif not on and u.brain.stance == hidden:
 			u.brain.stance = usual
 			u.brain._sprung = false

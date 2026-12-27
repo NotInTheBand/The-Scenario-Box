@@ -17,7 +17,7 @@ const END := 1000001
 
 var map_data: RefCounted
 
-var _net: Net
+var _net: OurNet
 var _near := {}                 # cell -> numbers of the points in it
 var _roads := []
 var _spans := []                # the maker's bridges and causeways
@@ -31,7 +31,7 @@ var _walk: AStarGrid2D
 
 
 ## The roads as a net. Off the road costs more.
-class Net extends AStar2D:
+class OurNet extends AStar2D:
 	func _compute_cost(a: int, b: int) -> float:
 		return get_point_position(a).distance_to(get_point_position(b)) * (GROUND if a >= START or b >= START else 1.0)
 
@@ -277,7 +277,7 @@ static func _free_near(grid: AStarGrid2D, p: Vector2) -> Vector2i:
 func _make_net() -> void:
 	if _net != null:
 		return
-	_net = Net.new()
+	_net = OurNet.new()
 	_near = {}
 	for line in _spans + _roads:
 		_add(line)

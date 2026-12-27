@@ -20,6 +20,20 @@
       "town_6": { "kind": "house", "at": [556, 16], "size": [12, 9], "facing": 0, "seed": 11, "yard": "garden" },
       "town_7": { "kind": "house", "at": [582, -31], "size": [12, 9], "facing": 180, "seed": 14, "yard": "hedged" },
       "town_8": { "kind": "barn", "at": [586, 16], "size": [12, 7.5], "facing": 0, "seed": 2 }
+    },
+    "props": {
+      "roadside_tree_1": { "kind": "tree", "at": [262, -13], "tall": 8, "seed": 2 },
+      "roadside_tree_2": { "kind": "tree", "at": [268, -17], "tall": 9, "seed": 3 },
+      "roadside_tree_3": { "kind": "tree", "at": [274, -12], "tall": 10, "seed": 4 },
+      "roadside_tree_4": { "kind": "tree", "at": [281, -16], "tall": 11, "seed": 5 },
+      "roadside_tree_5": { "kind": "tree", "at": [288, -12], "tall": 8, "seed": 6 },
+      "roadside_tree_6": { "kind": "tree", "at": [295, -17], "tall": 9, "seed": 7 },
+      "roadside_tree_7": { "kind": "tree", "at": [264, 12], "tall": 10, "seed": 8 },
+      "roadside_tree_8": { "kind": "tree", "at": [270, 16], "tall": 11, "seed": 9 },
+      "roadside_tree_9": { "kind": "tree", "at": [277, 11], "tall": 8, "seed": 10 },
+      "roadside_tree_10": { "kind": "tree", "at": [284, 16], "tall": 9, "seed": 11 },
+      "roadside_tree_11": { "kind": "tree", "at": [291, 12], "tall": 10, "seed": 12 },
+      "roadside_tree_12": { "kind": "tree", "at": [298, 15], "tall": 11, "seed": 13 }
     }
   },
   "sides": {

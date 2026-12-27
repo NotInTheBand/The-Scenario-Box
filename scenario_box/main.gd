@@ -1069,6 +1069,7 @@ func _told(message: Dictionary) -> void:
 			own = {"pack": _playing.get("pack", ""), "scenario": _playing.get("scenario", ""), "title": _title_now()}
 			# The checks are behind us: now the page can go.
 			if message.part == "map":
+				own["hides"] = true              # beneath the game's own picture, so that nothing shows in between when that goes
 				screens.close_page()
 				screens.close_together()
 				if _playing.has("test"):

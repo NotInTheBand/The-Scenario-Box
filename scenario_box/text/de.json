@@ -167,6 +167,7 @@
   "pause.nobody": "Niemand hat geantwortet",
   "wait.players": "Wartet, bis die anderen die Karte geladen haben. Das dauert höchstens zwei Minuten.",
   "wait.works": "Das Schlachtfeld wird vorbereitet ...",
+  "wait.map": "Die Karte wird geladen ...",
   "wait.placing": "Die Truppen werden aufgestellt ...",
   "wait.host": "Der Host bereitet das Gefecht vor ...",
   "end.won": "Gewonnen",

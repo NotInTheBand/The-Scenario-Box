@@ -117,7 +117,7 @@ Choose the side, choose a unit above the map, click. In a small window the units
 | Go for the enemy | The game's AI leads them. Without an order it goes for the nearest enemies. With one to go, attack or hold it makes for that place in its own way, and may leave it again. Good for attacks and for enemies who should be clever, not for guards who have to stay. |
 | Wait for a trigger | They stay where they are and defend themselves, until a trigger gives them an order. |
 | Follow an order | They do exactly what you order, and defend themselves. Good for guards, convoys and scenes. |
-| Frozen | They stand still, notice nothing and don't defend themselves, until a trigger hands them to somebody. The enemy sees and shoots them all the same, so for an ambush take Stay and defend, and let them lie in wait. |
+| Frozen | They stand still, notice nothing and don't defend themselves, until a trigger hands them to somebody. The enemy sees and shoots them all the same, so for an ambush take Stay and defend, and let them lie in wait. Each man then finds a hide of his own, so pick a place with trees, walls or a trench. A bare winter tree hides nobody. |
 
 ### How many
 

@@ -36,6 +36,10 @@ const LISTENING := 100           # microseconds for that in one tick
 const MOST_FIRES := 100          # artillery and smoke under way at once, and explosions in one second. More would only stop the game
 const FOLLOWING := 200           # microseconds for following orders in one tick. The rest waits for the next tick
 ## What a save says about each group, see `_story`. Never who is in it: the men and vehicles come with the battle.
+const HIDING := 20.0             # seconds until somebody who lies in wait should be hidden
+const BACK := 15.0               # seconds between two looks for those who have strayed from where their group stays
+const HOME := 20.0               # so far from there everybody may be
+const HIDE_TRIES := 2            # and so often those who aren't look for another spot
 const OF_GROUP := ["men_at_start", "vehicles_at_start", "owner", "seat", "players", "aim", "seated", "sent", "lent", "quiet"]
 const NOTE_AFTER := 0.3          # real seconds after the last change from above in a pause
 ## What an order under way always has, see `_order`.
@@ -628,7 +632,7 @@ func _begin() -> void:
 # Whose it was stays known, for a group that comes once more, and so does what a step said about players. The engine keeps both, too.
 func _new_group(n: String) -> Dictionary:
 	return {"side": _s.groups[n].side, "team": _teams[_s.groups[n].side], "men": [], "vehicles": [], "men_at_start": 0, "vehicles_at_start": 0,
-		"owner": "", "seat": seat_of(n), "players": _groups[n].players if _groups.has(n) else _s.groups[n].get("players"), "lent": false, "general": null, "aim": Vector3.INF, "seated": false, "sent": false, "quiet": false}
+		"owner": "", "seat": seat_of(n), "players": _groups[n].players if _groups.has(n) else _s.groups[n].get("players"), "lent": false, "general": null, "aim": Vector3.INF, "seated": false, "sent": false, "quiet": false, "hiding": {}, "home": {}}
 
 
 # Groups others ride in come first.
@@ -698,6 +702,8 @@ func _place(n: String, there := Vector3.INF, vehicle := "") -> bool:
 		u.set_meta(&"scenario_group", n)
 	if _s.groups[n].has("facing"):
 		field.turn(_units(n), float(_s.groups[n].facing))
+	if not rides:
+		_hide_from_the_start(n, at)
 	var free: Array = g.men.filter(func(m): return not with_class.any(func(p): return _people.get(p) == m))
 	for person in _s.groups[n].get("people", []):
 		if person in with_class:
@@ -716,6 +722,16 @@ func _place(n: String, there := Vector3.INF, vehicle := "") -> bool:
 	if rides:
 		field.board(g.men, _groups[vehicle].vehicles, true)
 	return _units(n).size() >= wanted
+
+
+# Whoever comes to lie in wait where they are placed is hidden at once.
+func _hide_from_the_start(n: String, at: Vector3) -> void:
+	var order = _s.groups[n].get("order")
+	if not order is Dictionary or order.get("do") != "hold" or order.get("quiet") != true or not _groups[n].owner in ["", "story"]:
+		return
+	var aim := _aim(order)
+	if not aim.is_empty() and field.flat(aim[0]).distance_to(field.flat(at)) <= aim[1]:
+		field.put_in_hides(_units(n), aim[0], aim[1])
 
 
 # One squad. `own` are people who are men of their own, as [name, type]. They come first, so that they are easy to tell.
@@ -1965,7 +1981,14 @@ func _order(n: String, message: Dictionary) -> void:
 	_orders[n] = o
 	o["exact"] = what == "move" and message.get("at") is Array
 	o.out_first = what != "unload" and not field.aboard(_groups[n].men, _wanted(o)).is_empty()
+	# Whoever is to lie in wait where they are already doesn't walk to its middle first.
+	if o.quiet and what == "hold" and not o.out_first and o.way.size() == 1 and _groups[n].owner == "story" and _most_are_there(on, o.way[0], o.radius):
+		return _arrive(n, o)
 	_give(n, o)
+
+
+func _most_are_there(on: Array, at: Vector3, reach: float) -> bool:
+	return on.filter(func(u): return field.flat(u.global_position).distance_to(field.flat(at)) <= reach).size() * 2 > on.size()
 
 
 # The vehicles they are to sit in.
@@ -2026,6 +2049,8 @@ func _follow_orders(passed: float) -> void:
 		_hand_over_late()
 		_let_them_finish()
 		_man_guns()
+		_tend_hidden()
+		_call_back()
 		if _adopted:
 			for n in _groups:
 				field.keep_from_general(_units(n), _groups[n].owner != "ai")
@@ -2106,8 +2131,7 @@ func _follow(n: String, o: Dictionary) -> void:
 	var at: Vector3 = o.way[o.leg]
 	var reach: float = o.radius if last else NEAR
 	_press(n, o, at, reach)
-	var there := on.filter(func(u): return field.flat(u.global_position).distance_to(field.flat(at)) <= reach).size()
-	if there * 2 > on.size():
+	if _most_are_there(on, at, reach):
 		var foes: int = _enemies_in(n, at, reach) if last and o["do"] == "attack" else 0
 		if o["do"] == "patrol":
 			_turn(n, o)
@@ -2264,8 +2288,10 @@ func _finish(n: String, o: Dictionary) -> void:
 
 # Nobody holds their fire any more.
 func _rise(n: String) -> void:
+	_groups[n]["home"] = {}
 	if _groups[n].quiet:
 		_groups[n].quiet = false
+		_groups[n].hiding = {}
 		field.lie_in_wait(_units(n), false)
 
 
@@ -2273,12 +2299,45 @@ func _stay(n: String, o: Dictionary) -> void:
 	if _groups[n].owner != "story":
 		return
 	field.stay(_units(n))
+	if not o.quiet:
+		_groups[n]["home"] = {"at": o.way[-1], "radius": maxf(o.radius, HOME), "next": _clock + BACK}
 	if o["do"] == "hold" and not o.quiet:
 		_gunners[n] = {"at": o.way[-1], "radius": o.radius, "next": _clock}
 	if o.quiet:
-		_groups[n].quiet = field.lie_in_wait(_units(n), true)
+		_groups[n].quiet = field.lie_in_wait(_units(n), true, o.way[-1], o.radius)
+		_groups[n].hiding = {"at": o.way[-1], "radius": o.radius, "next": _clock + HIDING, "tries": HIDE_TRIES}
 		if not _groups[n].quiet:
 			log_line.emit("This version of the game can't let \"%s\" hold their fire. They hold the place all the same." % n)
+
+
+# Some may have found no hide, or left it for a spot that isn't one. While nobody is near they look for another, and the
+# maker reads in the notes how many everybody can see in the end.
+func _tend_hidden() -> void:
+	for n in _groups:
+		var h: Dictionary = _groups[n].hiding
+		if h.is_empty() or _clock < h.next:
+			continue
+		var count: Array = field.hidden(_units(n)) if _groups[n].quiet and _groups[n].owner == "story" else [0, 0]
+		if count[0] > count[1] and h.tries > 0 and not field.has_sprung(_units(n)) and not _enemy_near(n):
+			h.tries -= 1
+			h.next = _clock + HIDING
+			field.lie_in_wait(_units(n), true, h.at, h.radius, true)
+			continue
+		_groups[n].hiding = {}
+		if count[0] > 0:
+			log_line.emit("\"%s\" lies in wait: %d of %d are hidden." % [n, count[1], count[0]])
+
+
+# After their order some go from cover to cover and never settle (seen in the real game, December 2026: up to 46 m away).
+# While no enemy is near, whoever has strayed too far is called back and stays around there.
+func _call_back() -> void:
+	for n in _groups:
+		var h: Dictionary = _groups[n].home
+		if h.is_empty() or _clock < h.next:
+			continue
+		h.next = _clock + BACK
+		if _groups[n].owner == "story" and not _enemy_near(n):
+			field.call_back(_groups[n].men, h.at, h.radius)
 
 
 # Whoever holds a place mans the guns that stand there, also after a gunner has fallen. In a battle that was loaded, those

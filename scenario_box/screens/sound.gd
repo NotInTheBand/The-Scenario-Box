@@ -17,6 +17,7 @@ var volumes := {"voices": 100.0, "noises": 60.0, "music": 70.0, "sounds": 80.0, 
 var subtitles := true
 
 var _voice: AudioStreamPlayer
+var _voice_end := INF                # in seconds of the recording
 var _with_battle := false            # whether the recording waits when the battle does
 var _since_step := 0.0
 var _battle_time := -1.0
@@ -53,7 +54,12 @@ func use(values: Dictionary) -> void:
 ## False if there is nothing to hear.
 func say_line(stream: AudioStream, by := "near", from := 0.0, with_battle := true) -> bool:
 	stop_line()
-	if stream == null or from >= stream.get_length() - 0.05:
+	if stream == null:
+		return false
+	# What "clips" in pack.json cut off (media.gd puts it on the sound) isn't heard and doesn't count.
+	from = maxf(from, 0.0) + stream.get_meta("from", 0.0)
+	_voice_end = minf(stream.get_meta("to", INF), stream.get_length())
+	if from >= _voice_end - 0.05:
 		return false
 	_make_channels()
 	_voice = _player(stream, CHANNELS.radio if by == "radio" else CHANNELS.voices)
@@ -61,7 +67,7 @@ func say_line(stream: AudioStream, by := "near", from := 0.0, with_battle := tru
 	_since_step = 0.0
 	_held = false
 	_voice.finished.connect(_line_is_over)
-	_voice.play(maxf(from, 0.0))
+	_voice.play(from)
 	return true
 
 
@@ -99,7 +105,7 @@ func play_music(stream: AudioStream, file := "", loudness := 100.0, once := fals
 	if stream == null:
 		return
 	_make_channels()
-	_music = _player(looped(stream, not once), CHANNELS.music)
+	_music = _player(looped(stream) if not once else stream, CHANNELS.music)
 	var mine := _music
 	_music.finished.connect(func() -> void:
 		if _music == mine:
@@ -108,19 +114,7 @@ func play_music(stream: AudioStream, file := "", loudness := 100.0, once := fals
 		_remove(mine))
 	_music.volume_linear = SILENT
 	_music.play()
-	_fade(_music, clampf(loudness, 1.0, 100.0) / 100.0, fade, false)
-
-
-## A copy of a sound that begins again when it is over, or doesn't.
-static func looped(stream: AudioStream, on: bool) -> AudioStream:
-	var own: AudioStream = stream.duplicate()
-	if own is AudioStreamWAV:
-		own.loop_mode = AudioStreamWAV.LOOP_FORWARD if on else AudioStreamWAV.LOOP_DISABLED
-		own.loop_begin = 0
-		own.loop_end = int(own.get_length() * own.mix_rate)
-	elif own is AudioStreamOggVorbis or own is AudioStreamMP3:
-		own.loop = on
-	return own
+	_fade(_music, clampf(loudness, 1.0, 100.0) / 100.0 * gain_of(stream), fade, false)
 
 
 ## The file of the music that plays now, "" for none.
@@ -175,6 +169,8 @@ func _process(seconds: float) -> void:
 		if still != _held:
 			_held = still
 			_voice.stream_paused = still
+		if not still and _voice_end < _voice.stream.get_length() and _voice.get_playback_position() >= _voice_end:
+			_line_is_over()
 	var wanted := 1.0 if _voice != null and not _held else 0.0
 	if _quiet != wanted:
 		_quiet = move_toward(_quiet, wanted, seconds * 3.3)
@@ -196,9 +192,27 @@ func let_go() -> void:
 			AudioServer.remove_bus(i)
 
 
+## A copy of this sound that begins again by itself.
+static func looped(stream: AudioStream) -> AudioStream:
+	var own := stream.duplicate()
+	if own is AudioStreamWAV:
+		var wide: int = 2 if own.format == AudioStreamWAV.FORMAT_16_BITS else 1
+		own.loop_end = own.data.size() / (wide * (2 if own.stereo else 1))
+		own.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	elif own is AudioStreamOggVorbis or own is AudioStreamMP3:
+		own.loop = true
+	return own
+
+
+## By how much "clips" in pack.json make this sound louder or softer, as a factor.
+static func gain_of(stream: AudioStream) -> float:
+	return db_to_linear(clampf(stream.get_meta("gain", 0.0), -24.0, 12.0))
+
+
 func _player(stream: AudioStream, channel: String) -> AudioStreamPlayer:
 	var made := AudioStreamPlayer.new()
 	made.stream = stream
+	made.volume_linear = gain_of(stream)
 	made.bus = channel
 	add_child(made)
 	return made

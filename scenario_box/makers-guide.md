@@ -188,7 +188,7 @@ A trigger says: when this happens, do that.
 
 > When the guards have lost half, send the reserve, and let the sergeant speak.
 
-New trigger asks at once when it runs, and then what it does. Type what you would say, such as "enemy near the bridge" or "spawn enemies": small words and endings don't matter, and if nothing fits all of them, the closest is shown. Until you name it, the trigger is called after what it waits for.
+New trigger asks at once when it runs, and then what it does. Type what you would say, such as "enemy near the bridge" or "spawn enemies": small words and endings don't matter, and if nothing fits all of them, the closest is shown. If you type what should happen instead, such as "surrender", choose it, and it asks when. Until you name it, the trigger is called after what it waits for.
 
 The quick way: choose a group, a person or an area on the map, press T, choose what happens to it, then what follows. The trigger opens, and what is still missing has a dashed line around it. Click it and choose from the list.
 
@@ -200,9 +200,9 @@ For a raid, click an area, press G and choose that players have to blow it up. A
 
 To free a whole group, place them for the player's side and choose Wait for a trigger. Then press T on them, choose a certain group comes near, and give them to the players. G on them makes the goal to bring them home. They themselves don't count as somebody who comes near.
 
-With nothing chosen, T asks what happens in this mission. What fits it stands first: somebody speaks at the beginning, or when the enemy is noticed or has lost half. Choose one, then what to do.
+With nothing chosen, T asks what happens in this mission. What fits it stands first: somebody speaks at the beginning, or when the enemy is noticed or has lost half. Choose one, then what to do. New trigger begins with the same list.
 
-Many missions need the same things: waves, an ambush, a clock, help that comes. Ready-made has them as one sentence each. Choose the groups on the map, press T, fill in what is missing, and Make it. Without a choice it takes the groups that come later and that no trigger sends yet. The triggers it writes are like your own, so open them to see how it is done. Waves can grow later: place another group, choose Waves again, and it comes after the last one.
+Many missions need the same things: waves, an ambush, a clock, help that comes. Ready-made has them as one sentence each. Choose the groups on the map, press T, fill in what is missing, and Make it. Without a choice it takes the groups that come later and that no trigger sends yet. For an ambush they are there from the start, hidden. If players have no goal yet, one that ends with a victory gives them one. The triggers it writes are like your own, so open them to see how it is done. Waves can grow later: place another group, choose Waves again, and it comes after the last one.
 
 You can look at a trigger as sentences, as nodes or as script. All three show the same trigger. Begin with sentences.
 
@@ -298,7 +298,7 @@ The map shows the start of the player, the goals and the places that you name he
 ## How it ends
 <!-- here: endings -->
 
-Every mission can be won or lost, and there are words for both. Write your own, and say what became of the people in the story. New ending makes another one, which a trigger can choose: "Won, but the bridge is gone".
+Every mission can be won or lost, and there are words for both. Write your own, and say what became of the people in the story. New ending makes another one, which a trigger can choose: "Won, but the bridge is gone". What players read then can be written right beside the step that ends the battle.
 
 With nothing chosen, the right side says whether the goals or a trigger end the mission, and what happens when the player has nobody left.
 
@@ -353,7 +353,7 @@ Then let somebody else play it and watch without explaining anything. Nothing te
 
 Dry run, or F6, plays only the triggers, on the map and within seconds. An order takes as long as its way, and everybody goes around water and cliffs. If no road, bridge or ford leads across, the group stays where it is and the dry run tells you. Groups that the game's AI leads go for the nearest enemies. From a list or a trigger it opens where the mission takes place, and F shows the whole map. Next thing goes on until something happens. Click a group to let it notice somebody, lose men or arrive somewhere. What a player can call for has a button on the right while it can be pressed. The right side tells what each trigger did, and what the others still wait for.
 
-Play it through does the players' part for you. It goes from goal to goal the straight way and tells whether the mission can come to a good end, and which triggers never ran. How the fight goes it can't know, so it only counts who meets whom. It also says when players hear and see nothing for minutes, and what happens to somebody who just stands there. Try it after every larger change. To go another way, pull a group on the map to where the player would take it.
+Play it through does the players' part for you. It goes from goal to goal the straight way and tells whether the mission can come to a good end, and which triggers never ran. If one waited in an area, it says how far everybody passed from it. How the fight goes it can't know, so it only counts who meets whom. It also says when players hear and see nothing for minutes, and what happens to somebody who just stands there. Try it after every larger change. To go another way, pull a group on the map to where the player would take it.
 
 Save as a test keeps what happened. After every change the editor plays it again, and tells you when it comes out differently. Play from here begins the battle at this moment: groups stand where they are now, and whoever fell is gone. Use it to try the end of a long mission without its beginning. Nobody fights in a dry run, so it never says whether the battle can be won.
 
@@ -389,6 +389,7 @@ Everything you wrote into notes is in there, too, and others can read it.
 <!-- here: problems -->
 
 | It can't be played yet | Press Play it: a button leads to what is missing. Or click the counter at the top. Each line leads to the place, and buttons under it mend what is often forgotten. |
+| Something "isn't there any more" | You deleted what others still name. "Choose another…" puts another one in its place everywhere at once, and "Take out" removes what makes no sense without it. |
 | A trigger never runs | Is its area large enough? Is the group on the field at all? Is it off at first, or does it ask for somebody who is dead by then? |
 | A trigger runs too early | Add Stays true for. If it asks for "not", remember that this is true from the start. |
 | A group does nothing, or leaves its place | Look at what they do, and read the sentence below that. With "Go for the enemy" they decide for themselves. All others do exactly what an order says. |

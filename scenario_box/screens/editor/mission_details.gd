@@ -1001,13 +1001,18 @@ func _step(e: Dictionary, spot: String) -> void:
 		var kinds: Dictionary = tell.fields(word, part, entry)
 		var needed: Array = tell.needed(word, part, entry)
 		for key in kinds:
-			if kinds[key] in ["steps", "condition", "conditions"]:
+			if kinds[key] in ["steps", "condition", "conditions"] or not entry.has(key) and word == "end" and _is_idle(key, entry):
 				continue
 			_field(key, kinds[key], entry.get(key), not key in needed, func(now: Variant) -> void: _put(spot, key, now), known)
 	if word == "enters" and entry.get("enters") is String:
 		_how_near(entry.enters, entry.get("who"))
 	if part == "steps" and word == "talk" and entry.get("talk") is String and mission.entry("talks." + entry.talk) is Dictionary:
 		_spoken("talks." + entry.talk)
+	# An ending of one's own says the same wherever it is used. Its words can be written where it is chosen.
+	if part == "steps" and word == "end" and entry.get("end") is String and mission.entry("endings." + entry.end) is Dictionary:
+		var ending: String = "endings." + entry.end
+		var said: Variant = mission.entry(ending).get("text")
+		_tall(say("ending.text"), parts.area(mission.read(said) if said is String else "", func(text: String) -> void: mission.change(ending, {"text": text if text != "" else null}), say("ending.text_hint"), 600))
 	if part == "steps":
 		_all.add_child(look.gap(2))
 		_all.add_child(parts.note(str(entry.get("note", "")), func(text: String) -> void: _put(spot, "note", text if text != "" else null), say("one.note"), 200))
@@ -1018,6 +1023,11 @@ func _step(e: Dictionary, spot: String) -> void:
 	_all.add_child(_wrong)
 	_wrong_at = spot
 	show_problems()
+
+
+# Only a battle with players on both sides asks who has won, and an ending of one's own has its words already.
+func _is_idle(key: String, step: Dictionary) -> bool:
+	return key == "side" and mission.led_by_players().size() < 2 or key == "why" and step.get("end") is String and mission.all_of("endings").has(step.end) and not step.end in ["won", "lost"]
 
 
 # An area that goes along with somebody isn't on the map to be pulled, so how far it reaches stands beside the condition.
@@ -1037,14 +1047,15 @@ func _how_near(area: String, who: Variant) -> void:
 func _spoken(talk: String) -> void:
 	var e: Dictionary = mission.entry(talk)
 	var lines: Array = e.lines if e.get("lines") is Array else []
-	var people: Array = mission.options("person").map(func(o: Array) -> Array: return [o[0], o[1]])
+	var people: Array = window.quick.speakers()
 	_all.add_child(look.gap(2))
 	if not lines.is_empty():
 		_all.add_child(look.label(say("talk.long", {"time": look.clock(window.leads.talk_seconds(e))}), 13, look.FAINT))
 	for i in mini(lines.size(), MOST_LINES):
 		var line: Dictionary = lines[i] if lines[i] is Dictionary else {}
 		var spot := "lines.%d" % i
-		var who: OptionButton = parts.chooser(people, line.get("who"), func(now: String) -> void: mission.put_in(talk, spot + ".who", now))
+		var who: OptionButton = parts.chooser(people, line.get("who"), window.quick.set_speaker.bind(talk, spot))
+		window.quick.keep_speaker(who)
 		who.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_all.add_child(who)
 		var text: TextEdit = parts.speech(mission.read(str(line.get("say", ""))), func(now: String) -> void: mission.put_in(talk, spot + ".say", now), _one_more_line.bind(talk, i), say("talk.says"))

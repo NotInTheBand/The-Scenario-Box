@@ -14,6 +14,7 @@ const REACTS := 1.5          # seconds until a trigger has surely heard of somet
 const TRACK_EVERY := 0.5     # seconds between two points of the way that is drawn
 const MOST_ROWS := 120
 const MOST_WAITING := 8
+const FAR_ENOUGH := 60.0          # metres from where a silence began, so that an area there isn't entered at once
 
 var window: CanvasLayer
 var look: RefCounted:
@@ -49,6 +50,7 @@ var _idle_plan := {}
 var _warns := false            # whether the outcome says something that has to be mended
 var _late := false           # the mission has changed since
 var _tracks := {}
+var _times := {}                 # when each group was at the points of its track
 var _tracked := 0.0
 var _rows := []              # {t, title, id, you, lines}
 var _read_to := 0
@@ -202,6 +204,7 @@ func close() -> void:
 	_reader = null
 	_rows = []
 	_tracks = {}
+	_times = {}
 
 
 func _take_mission() -> bool:
@@ -255,6 +258,7 @@ func _begin(up_to: float) -> void:
 	_next_from = -1
 	_owed = 0.0
 	_tracks = {}
+	_times = {}
 	_tracked = 0.0
 	_rows = []
 	_read_to = 0
@@ -329,8 +333,10 @@ func _tell_outcome() -> void:
 	var review: GDScript = window.late.call("story/review.gd")
 	for one in review.passed_nobody(run.s, report, _tracks):
 		_shows.append({"text": _say("passed_nobody", {"who": mission.shown("who", one.group), "far": "%d m" % (roundi(one.far / 10.0) * 10)}), "colour": look.WARN, "id": "groups." + one.group})
+	var more := false
 	for q in review.silences(run.seen, plan, run.t):
-		_shows.append({"text": _say("silence", {"from": look.clock(q.from), "to": look.clock(q.to)}), "colour": look.WARN, "at": q.from})
+		_shows.append({"text": _say("silence_more" if more else "silence", {"from": look.clock(q.from), "to": look.clock(q.to)}), "colour": look.WARN, "at": q.from, "button": _say("speak"), "does": _break_silence.bind(q.from, q.to)})
+		more = true
 	for one in review.no_way(run.seen):
 		_shows.append({"text": _line(one), "colour": look.WARN, "at": one.t})
 	for n in review.left_open(run.s, report):
@@ -355,6 +361,10 @@ func _tell_outcome() -> void:
 		_shows.append({"text": _say("never_ran"), "colour": look.SOFT, "weight": 640})
 		for n in never.slice(0, MOST_WAITING):
 			_shows.append({"text": mission.title("events." + n), "colour": look.ACCENT, "id": "events." + n})
+			var missed: Dictionary = review.missed(run.s, run.s.events.get(n), _tracks)
+			if not missed.is_empty():
+				_shows.append({"text": _say("missed", {"who": mission.shown("who", missed.who), "place": mission.title("places." + missed.place), "far": "%d m" % maxi(5, roundi(missed.far / 5.0) * 5)}),
+					"colour": look.WARN, "id": "places." + missed.place})
 
 
 # What the dry run can't know. It says at least who meets whom, counting everybody who was on the field by now.
@@ -401,6 +411,10 @@ func _fill_review() -> void:
 	for one in _shows:
 		var words := _words(one.text, one.colour, one.get("weight", 500))
 		_still.add_child(words)
+		if one.has("does"):
+			var row: HBoxContainer = look.row(0)
+			row.add_child(parts.button(one.button, one.does))
+			_still.add_child(row)
 		if not one.has("id") and not one.has("at") and not one.has("press"):
 			continue
 		words.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -520,8 +534,33 @@ func _track(n: String) -> void:
 	var p := Vector2(run.groups[n].at[0], run.groups[n].at[1])
 	if not _tracks.has(n):
 		_tracks[n] = PackedVector2Array([p])
+		_times[n] = PackedFloat32Array([run.t])
 	elif _tracks[n][-1].distance_to(p) > 2.0 and _tracks[n].size() < 2000:
 		_tracks[n].append(p)
+		_times[n].append(run.t)
+
+
+# Where a group that players lead was on its way at that time: [its name, the point], or [] if nobody was far from where they
+# stood when the silence began.
+func _on_the_way(from: float, at: float) -> Array:
+	var led: Array = mission.led_by_players()
+	for n in _times:
+		if not run.s.groups.has(n) or not run.s.groups[n].side in led:
+			continue
+		var last: int = _times[n].bsearch(at) - 1
+		var first: int = maxi(0, _times[n].bsearch(from) - 1)
+		if last >= 0 and last + 1 < _tracks[n].size() and _tracks[n][last].distance_to(_tracks[n][first]) > FAR_ENOUGH:
+			return [n, _tracks[n][last]]
+	return []
+
+
+# In the middle of a long silence somebody speaks: where the players come past then, or after that time.
+func _break_silence(from: float, to: float) -> void:
+	var at := (from + to) * 0.5
+	var where := _on_the_way(from, at)
+	window.ask_for_text(_say("speak_there" if not where.is_empty() else "speak_then", {"who": mission.shown("who", where[0]) if not where.is_empty() else "", "at": look.clock(at)}), "", look.say("map.ok"), func(text: String) -> void:
+		window.leave_dry_run()
+		window.quick.speak(text, where, at))
 
 
 

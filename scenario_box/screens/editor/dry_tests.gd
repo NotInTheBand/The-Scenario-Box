@@ -124,7 +124,42 @@ func _way_on(map: Dictionary) -> Callable:
 
 ## The first thing that came out differently. What a trigger still waits for is told in words by the dry run itself.
 func in_words(wrong: Array) -> String:
+	var lost := _lost_in(str(wrong[0]))
+	if lost != null:
+		return window.look.say("map.dry.test_lost", {"kind": window.advice.KINDS.get(lost.get_string(1), lost.get_string(1)), "name": window.mission.readable(lost.get_string(2))})
 	return window.named(str(wrong[0]).get_slice(" Missing: ", 0))
+
+
+# What a test names and the mission doesn't have any more.
+func _lost_in(sentence: String) -> RegExMatch:
+	return RegEx.create_from_string("^(?:then\\[\\d+\\]|expect|gone): [Tt]here is no (.+?) called \"(.*?)\"").search(sentence)
+
+
+## The plan of a test without what isn't in the mission any more. Empty if nothing of that kind is wrong with it.
+func without_lost(called: String) -> Dictionary:
+	var plan: Dictionary = plans.get(called, {}).duplicate(true)
+	var places := []
+	var names := []
+	for sentence in results.get(called, []):
+		var lost := _lost_in(str(sentence))
+		if lost == null:
+			continue
+		if sentence.begins_with("then["):
+			places.append(int(sentence.get_slice("[", 1)))
+		else:
+			names.append([sentence.get_slice(":", 0), lost.get_string(2)])
+	if places.is_empty() and names.is_empty():
+		return {}
+	if plan.get("then") is Array:
+		plan.then = range(plan.then.size()).filter(func(i: int) -> bool: return not i in places).map(func(i: int): return plan.then[i])
+	for one in names:
+		if one[0] == "gone":
+			plan.gone.erase(one[1])
+			continue
+		for key in ["ran", "never", "done", "failed"]:
+			if plan.expect.get(key) is Array:
+				plan.expect[key].erase(one[1])
+	return plan
 
 
 ## For the list of problems.

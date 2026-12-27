@@ -657,6 +657,15 @@ func add(part: String, new_entry: Dictionary, called: String) -> String:
 	return "%s.%s" % [part, name]
 
 
+## A talk is called after its first words. What a name in the file can't hold, such as an apostrophe, stands in a name of its own.
+func add_talk(talk: Dictionary, words_of_it: String) -> String:
+	var id := add("talks", talk, words_of_it)
+	var called: String = look.plain(words_of_it.rstrip(" .,;:"), 48)
+	if id != "" and called != "" and title(id).trim_suffix(" " + name_of(id).get_slice("_", name_of(id).get_slice_count("_") - 1)) != called and title(id) != called:
+		_as_one(say("do.change"), func() -> void: put_in(id, "name", called))
+	return id
+
+
 ## Somebody whom the pack shares stands in this mission from now on, so that they can be changed.
 func own_person(name: String) -> bool:
 	if not shared.get(name) is Dictionary or all_of("people").has(name):

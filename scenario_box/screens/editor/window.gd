@@ -1470,8 +1470,15 @@ func filling(trigger: String) -> void:
 func _no_longer_writing(always := false) -> bool:
 	if _writing == "" or not always and desk.layer == "triggers" and desk.chosen == [_writing]:
 		return false
+	_forget_untouched.call_deferred(_writing)
 	_writing = ""
 	return true
+
+
+# A new trigger that was left again before anything was written in it goes away. It would only be a line that says nothing.
+func _forget_untouched(trigger: String) -> void:
+	if desk.edits != null and desk.chosen != [trigger] and parts.same(mission.entry(trigger), {"name": _say("new.trigger_name"), "do": []}):
+		mission.remove([trigger])
 
 
 func _calmer(all: Array) -> Array:
@@ -3088,6 +3095,7 @@ func _fill_problems() -> void:
 	# While the maker works on something, the panel above needs the room. Then the others say in one line that they are there.
 	var brief: bool = not desk.chosen.is_empty() and some.size() > 1
 	_problems_for = desk.chosen.duplicate()
+	_helped = {}
 	var whole := 0
 	for f in some.slice(0, 60):
 		var own: bool = str(f.get("id", "")) in desk.chosen and whole == 0
@@ -3121,6 +3129,7 @@ func _left_in_mission() -> int:
 	return maxi(first_steps.left(), 1) if _mission_errors > 0 and desk.edits != null and first_steps.is_beginning() else _mission_errors
 
 
+var _helped := {}                # what is missing and has its buttons in the list already
 var _problems_for := []            # what was chosen when they were listed
 
 func _problem_row(f: Dictionary, brief := false) -> Control:
@@ -3160,7 +3169,11 @@ func _problem_row(f: Dictionary, brief := false) -> Control:
 		one_line.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		words.add_child(one_line)
 		row.tooltip_text = ": ".join(both)
-	var some: Control = mend.buttons(f) if not brief else null
+	# What is missing in many places is mended for all of them at once, so the first one has the buttons.
+	var lost: String = mend.lost_by(f) if not brief else ""
+	var some: Control = mend.buttons(f) if not brief and not _helped.has(lost) else null
+	if lost != "":
+		_helped[lost] = true
 	if some != null:
 		words.add_child(look.gap(2))
 		words.add_child(some)

@@ -10,17 +10,20 @@ const ALL := {
 	"alarm": {"group": ["group", null], "groups": ["groups", null], "place": ["place", null]},
 	"help": {"group": ["group", null], "groups": ["groups", null]},
 	"chance": {"groups": ["groups", null], "place": ["place", null], "time": ["time", "5:00"]},
-	"clock": {"time": ["time", "10:00"], "ending": ["ending", "lost"]},
+	"clock": {"what": ["text", null], "time": ["time", "10:00"], "ending": ["ending", "lost"]},
 	"rescue": {"who": ["who", "player"], "person": ["person", null], "place": ["place", null]},
 	"charge": {"who": ["who", "player"], "place": ["place", null], "time": ["time", "0:20"]},
 	"exit": {"who": ["who", "player"], "place": ["place", null], "ending": ["ending", "won"]},
 	"all_gone": {"groups": ["groups", null], "ending": ["ending", "won"]},
 	"opening": {"time": ["time", "0:03"], "person": ["person", null], "text": ["text", null]},
+	"question": {"time": ["time", "1:00"], "person": ["person", null], "text": ["text", null], "question": ["text", null], "first": ["text", null], "second": ["text", null]},
 }
 const REACH := 12                  # metres in which somebody is found
 const HIDE := 20                   # metres around a group that lies in wait
 const TRAP := 100                  # metres around those who lie in wait: whoever gets there is attacked
 const THEIR_OWN := ""              # the place of an ambush that is made around those who lie in wait
+const SPEAK := ["opening", "question"]
+const FAR := "far away"          # nobody is in the mission yet, so somebody new speaks from there
 const BEGIN := "0:20"
 
 var window: CanvasLayer
@@ -89,8 +92,12 @@ func _begin(name: String) -> void:
 		areas = [THEIR_OWN]
 	elif areas.is_empty() and mission.ids("areas").size() == 1:
 		areas = [mission.name_of(mission.ids("areas")[0])]
+	elif areas.is_empty() and name in ["waves", "alarm", "chance"]:
+		areas = _where_players_are()
 	if people.is_empty() and mission.ids("people").size() == 1:
 		people = [mission.name_of(mission.ids("people")[0])]
+	if name in SPEAK and mission.ids("people").is_empty():
+		people = [FAR]
 	for blank in ALL[which]:
 		var kind: String = ALL[which][blank][0]
 		var usual: Variant = ALL[which][blank][1]
@@ -103,6 +110,8 @@ func _begin(name: String) -> void:
 				var led: Array = mission.led_by_players()
 				usual = led[0] if not led.is_empty() else null
 		values[blank] = usual
+	if name == "clock":
+		values["what"] = say("clock.left")
 	# An enemy who gets there, or players who are gone, is what loses a mission.
 	if name in ["exit", "all_gone"] and not groups.is_empty():
 		var led: Array = mission.led_by_players()
@@ -116,12 +125,35 @@ func _begin(name: String) -> void:
 		_go_on_after(_last_wave())
 
 
+# The area that enemies attack is mostly the one that players have to hold, or where they stand.
+func _where_players_are() -> Array:
+	for id in mission.ids("goals"):
+		if mission.entry(id).get("do") in ["hold", "take"] and mission.entry(id).get("place") is String and mission.entry("places." + mission.entry(id).place) != null:
+			return [mission.entry(id).place]
+	for id in mission.ids("groups"):
+		var at: Variant = mission.stands(id) if mission.leader(mission.entry(id)) == "player" else null
+		for area in mission.ids("areas") if at is Vector2 else []:
+			var middle: Variant = mission.stands(area)
+			if middle is Vector2 and at.distance_to(middle) <= float(mission.entry(area).get("radius", 0)):
+				return [mission.name_of(area)]
+	return []
+
+
 # The groups that come later and that nobody sends yet: whoever asks for a wave or an ambush means them.
 func _idle() -> Array:
-	var triggers := JSON.stringify([mission.all_of("events"), mission.all_of("own_steps")])
 	return mission.ids("groups").filter(func(id: String) -> bool:
 		var e: Variant = mission.entry(id)
-		return e is Dictionary and mission._yes(e.get("waits")) and mission.leader(e) != "player" and not triggers.contains("\"send\":\"%s\"" % mission.name_of(id))).map(mission.name_of).slice(0, 12)
+		return e is Dictionary and mission._yes(e.get("waits")) and mission.leader(e) != "player" and not _is_sent(mission.name_of(id))).map(mission.name_of).slice(0, 12)
+
+
+func _is_sent(n: String) -> bool:
+	return JSON.stringify([mission.all_of("events"), mission.all_of("own_steps")]).contains("\"send\":\"%s\"" % n)
+
+
+# Whoever lies in wait or stands there to be freed has to be there. One that comes later and that nobody sends would never be seen.
+func _is_there(n: String) -> void:
+	if not _is_sent(n):
+		mission.change("groups." + n, {"waits": null})
 
 
 # New waves come after this one, against the same place.
@@ -224,6 +256,8 @@ func _fill() -> void:
 				bit["shown"] = say("many", {"count": bit.value.size()})
 			elif bit.kind == "place" and window.parts.same(bit.value, THEIR_OWN):
 				bit["shown"] = say("ambush.around")
+			elif bit.kind == "person" and window.parts.same(bit.value, FAR):
+				bit["shown"] = look.say("map.talk.far_away")
 			var chip: Button = window.blank.chip(bit, func(at: Button) -> void: _ask(blank, at.get_global_rect()), 16)
 			if bit.has("shown"):
 				chip.tooltip_text = look.plain(window.tell.value_text(bit.kind, bit.value), 600)
@@ -269,7 +303,7 @@ func _ask(blank: String, near: Rect2) -> void:
 		if is_open():
 			_fill()
 		else:
-			_show())
+			_show(), false, [], "speaker" if which in SPEAK and blank == "person" else "")
 
 
 ## Writes it all as one step for undo.
@@ -279,18 +313,29 @@ func make() -> void:
 	var before: int = mission.ids("triggers").size()
 	var goals: int = mission.ids("goals").size()
 	wrong = ""
+	_asked = ""
 	mission._as_one(say(which), func() -> void:
 		for n in values.get("groups", []):
 			if mission.entry("groups." + str(n)) == null:
 				wrong = look.say("map.blank.nothing")
 				return
-		call("_make_" + which))
+		var there: Array = mission.ids("triggers")
+		call("_make_" + which)
+		# One trigger alone needs no folder that is called like it. Later waves look for theirs.
+		var fresh: Array = mission.ids("triggers").filter(func(id: String) -> bool: return not id in there)
+		if fresh.size() == 1 and which != "waves":
+			mission.change(fresh[0], {"folder": null}))
 	var made: int = mission.ids("triggers").size() - before
 	# What was filled in stays while something is in the way.
 	if wrong != "" or made <= 0:
 		window.toast(wrong if wrong != "" else desk.edits.why)
 		return
 	window._drop_sheet()
+	if _asked != "":
+		# What comes of each answer is said right there.
+		desk.choose([_asked])
+		window.toast(say("question.made"), 8.0)
+		return
 	if not _on_map:
 		desk.choose([])
 		desk.take_layer("triggers")
@@ -303,6 +348,16 @@ func make() -> void:
 func _trigger(name: String, when: Dictionary, steps: Array) -> String:
 	var id: String = mission.add("events", {"name": name.left(48), "folder": say(which), "when": when, "do": steps}, name)
 	return mission.name_of(id) if id != "" else ""
+
+
+# The steps that end the mission. Players have to know what they win by: without any goal so far they get this one.
+func _ending(how: Variant, goal: String) -> Array:
+	var steps := [{"end": how}]
+	if how is String and how == "won" and mission.ids("goals").is_empty() and mission.led_by_players().size() == 1:
+		var made: String = mission.add("goals", {"do": "story", "text": goal.left(120)}, goal.left(48))
+		if made != "":
+			steps.push_front({"finish": mission.name_of(made)})
+	return steps
 
 
 func _title(group: String) -> String:
@@ -322,7 +377,7 @@ func _make_waves() -> void:
 	if end != "":
 		mission.change("events." + end, {"when": {"all": _parts(mission.entry("events." + end).when) + gone}})
 	elif _wins:
-		_trigger(say("waves.beaten"), gone[0] if gone.size() == 1 else {"all": gone}, [{"end": "won"}])
+		_trigger(say("waves.beaten"), gone[0] if gone.size() == 1 else {"all": gone}, _ending("won", look.say("map.goal.as.defend", {"what": mission.title("places." + values.place)})))
 
 
 func _make_each_wave() -> void:
@@ -365,6 +420,7 @@ func _make_ambush() -> void:
 			if hide != "":
 				fields["order"] = {"do": "hold", "place": mission.name_of(hide), "quiet": true}
 		mission.change("groups." + n, fields)
+		_is_there(n)
 	_trigger(say("ambush"), {"enters": place, "who": values.who}, values.groups.map(func(n: String) -> Dictionary: return {"order": n, "do": "attack", "place": place}))
 
 
@@ -385,15 +441,15 @@ func _make_chance() -> void:
 
 
 func _make_clock() -> void:
-	var left: String = mission.name_of(mission.add("values", {"type": "number", "start": 0}, say("clock.left")))
+	var left: String = mission.name_of(mission.add("values", {"type": "number", "start": 0}, values.what))
 	if left == "":
 		return
-	_trigger(say("clock.begins"), {"after": "0:01"}, [{"countdown": left, "for": values.time}, {"show": left, "text": say("clock.left"), "like": "time"}])
-	_trigger(say("clock.ends"), {"ran_out": left}, [{"end": values.ending}])
+	_trigger(say("clock.begins"), {"after": "0:01"}, [{"countdown": left, "for": values.time}, {"show": left, "text": values.what, "like": "time"}])
+	_trigger(say("clock.ends"), {"ran_out": left}, _ending(values.ending, look.say("map.goal.as.hold_out")))
 
 
 func _make_exit() -> void:
-	_trigger(say("exit"), {"enters": values.place, "who": values.who}, [{"end": values.ending}])
+	_trigger(say("exit"), {"enters": values.place, "who": values.who}, _ending(values.ending, look.say("map.goal.as.reach", {"what": mission.title("places." + values.place)})))
 
 
 # Whoever is rescued stands still and can't be hurt until somebody comes. Then a player leads them.
@@ -418,6 +474,7 @@ func _make_rescue() -> void:
 	var near: String = mission.name_of(mission.add("places", {"name": say("rescue.near", {"who": who}), "around": values.person, "radius": REACH}, say("rescue.near", {"who": who})))
 	mission.change("people." + values.person, {"soldier": true, "side": side, "protected": "full"})
 	mission.change("groups." + group, {"side": side, "owner": "frozen", "seat": null, "order": null})
+	_is_there(group)
 	var free: String = mission.name_of(mission.add("goals", {"do": "story", "side": side, "text": say("rescue.free", {"who": who})}, "free " + who))
 	var bring: String = mission.name_of(mission.add("goals", {"do": "reach", "side": side, "group": group, "place": values.place, "share": "all", "waits": true, "text": look.say("map.goal.as.bring", {"who": who, "what": mission.title("places." + values.place)})}, "bring " + who))
 	mission.add("goals", {"do": "keep_alive", "side": side, "person": values.person, "text": look.say("map.goal.as.keep_alive", {"what": who})}, who + " lives")
@@ -448,10 +505,29 @@ func _make_charge() -> void:
 
 func _make_all_gone() -> void:
 	var gone: Array = values.groups.map(func(n: String) -> Dictionary: return {"gone": n})
-	_trigger(say("all_gone"), gone[0] if gone.size() == 1 else {"all": gone}, [{"end": values.ending}])
+	_trigger(say("all_gone"), gone[0] if gone.size() == 1 else {"all": gone}, _ending(values.ending, look.say("map.goal.as.destroy", {"what": ", ".join(values.groups.map(_title))})))
+
+
+func _speaker() -> Variant:
+	return mission.far_away(desk.side) if values.person == FAR else values.person
+
+
+func _make_question() -> void:
+	var name: String = window.scripts.sheets.name_from(values.question)
+	_asked = mission.add_talk({"kind": "story", "lines": [{"who": _speaker(), "say": values.text}]}, name)
+	if _asked == "":
+		return
+	window.quick.ask_players(_asked)
+	mission.put_in(_asked, "then_ask.text", values.question)
+	mission.put_in(_asked, "then_ask.choices.0.say", values.first)
+	mission.put_in(_asked, "then_ask.choices.1.say", values.second)
+	_trigger(mission.title(_asked), {"after": values.time}, [{"talk": mission.name_of(_asked)}])
+
+var _asked := ""                   # the talk with the question that was just made
 
 
 func _make_opening() -> void:
-	var talk: String = mission.name_of(mission.add("talks", {"kind": "story", "lines": [{"who": values.person, "say": values.text}]}, say("opening")))
+	var who: Variant = _speaker()
+	var talk: String = mission.name_of(mission.add("talks", {"kind": "story", "lines": [{"who": who, "say": values.text}]}, say("opening")))
 	if talk != "":
 		_trigger(say("opening"), {"after": values.time}, [{"talk": talk}])

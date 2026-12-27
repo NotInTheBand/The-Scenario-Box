@@ -1,0 +1,28 @@
+{
+  "scenario": "nine_loads",
+  "seed": 1,
+  "minutes": 20,
+  "travel": "6:00",
+  "note": "The same on Easy: the enemy keeps to the clock",
+  "chosen": { "difficulty": "easy" },
+  "then": [
+    { "at": "0:20", "put": "truck_1", "place": "north" },
+    { "at": "0:20", "put": "truck_2", "place": "north" },
+    { "at": "0:20", "put": "truck_3", "place": "north" },
+    { "at": "0:40", "put": "truck_1", "place": "far_bank" },
+    { "at": "0:40", "put": "truck_2", "place": "far_bank" },
+    { "at": "0:40", "put": "truck_3", "place": "far_bank" },
+    { "at": "1:00", "put": "truck_1", "place": "middle" },
+    { "at": "1:00", "put": "truck_2", "place": "middle" },
+    { "at": "1:00", "put": "truck_3", "place": "middle" },
+    { "at": "1:20", "put": "truck_1", "place": "far_bank" },
+    { "at": "1:20", "put": "truck_2", "place": "far_bank" },
+    { "at": "1:20", "put": "truck_3", "place": "far_bank" },
+    { "at": "4:00", "kill": "truck_1" },
+    { "at": "4:00", "kill": "truck_2" },
+    { "at": "4:00", "kill": "truck_3" },
+    { "at": "4:00", "kill": "truck_4" },
+    { "at": "4:00", "kill": "carrier" }
+  ],
+  "expect": { "ending": "won", "ran": ["second_attack"], "never": ["ambushes", "middle_begins"] }
+}

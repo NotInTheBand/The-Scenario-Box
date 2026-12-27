@@ -147,6 +147,8 @@ An area is a circle with a name. Goals, orders and triggers use areas to say whe
 
 A route is a line of clicks. Vehicles go straight across country unless their order names a way. Choose a truck and click with the right mouse button where it should go: "Drive here by road" draws a route along the roads, over bridges and fords. For trucks and carriers, Shift and a right click does that by itself. If an order leads to a place already, press "Take the road there" below it. Vehicles drive from point to point and cut corners, so give a route along a road a point in every bend.
 
+For men on foot there is "Go here under cover" in the same menu. It draws a route behind woods, houses and hills, so that whoever stands there sees them as late as possible, and says for how many metres they are in sight. An enemy who comes that way surprises the player more than one who walks over the field. If nothing hides them, it says so: a wood or a wall in between changes that.
+
 An area can also go along with a group instead of staying where it is. Then "somebody comes near the convoy" works wherever the convoy is.
 
 ## Goals

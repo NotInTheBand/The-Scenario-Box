@@ -679,7 +679,10 @@ func has_road_to(some: Array, to: Vector2) -> bool:
 
 ## A route along the roads from here to there, as any that a maker draws. Its name in the file, or "" if there is no way.
 func road_route(from: Vector2, to: Vector2, name: String) -> String:
-	var way: PackedVector2Array = desk.road_way(from, to)
+	return _route(from, desk.road_way(from, to), name)
+
+
+func _route(from: Vector2, way: PackedVector2Array, name: String) -> String:
 	if way.is_empty():
 		return ""
 	if way.size() == 1:
@@ -687,9 +690,13 @@ func road_route(from: Vector2, to: Vector2, name: String) -> String:
 	return desk.name_of(mission.add("places", {"name": name, "path": Array(way).map(func(p: Vector2) -> Array: return desk.map_data.to_data(p))}, name))
 
 
-## Sends groups to a spot along the roads, after all that they have to do already. Those that stand together share a route.
-## Why it can't be, or "".
+## Sends groups to a spot along the roads, after all that they have to do already. Why it can't be, or "".
 func drive_to(some: Array, to: Vector2) -> String:
+	return _send(some, "order.by_road", "order.no_road", func(from: Vector2) -> PackedVector2Array: return desk.road_way(from, to))
+
+
+# Those that stand together share a route.
+func _send(some: Array, name: String, none: String, way: Callable) -> String:
 	var why := [why_no_order(some)]
 	if why[0] != "":
 		return why[0]
@@ -701,13 +708,38 @@ func drive_to(some: Array, to: Vector2) -> String:
 				continue
 			var with: Array = routes.filter(func(r: Array) -> bool: return r[0].distance_to(from) < CONVOY)
 			if with.is_empty():
-				with = [[from, road_route(from, to, say("order.by_road", {"who": desk.title_of(id)}).left(48))]]
+				with = [[from, _route(from, way.call(from), say(name, {"who": desk.title_of(id)}).left(48))]]
 				if with[0][1] == "":
-					why[0] = desk.edits.why if desk.edits.why != "" else say("order.no_road")
+					why[0] = desk.edits.why if desk.edits.why != "" else say(none)
 					return
 				routes.append(with[0])
 			why[0] = then_order([id], "move", {"along": with[0][1]}))
 	return why[0]
+
+
+const NEAR_GOAL := 150.0
+const LOOKOUTS := 6
+
+## Sends men on foot to a spot so that those who are there see them as late as they can: whoever stands at the spot, and the nearest
+## enemy groups around it. [why it can't be or "", metres in sight, metres in sight on the straight way].
+func sneak_to(some: Array, to: Vector2) -> Array:
+	var from: Variant = _before_next(some[0])
+	if not from is Vector2:
+		return [say("order.no_cover"), 0.0, 0.0]
+	var mine := str(mission.entry(some[0]).get("side", ""))
+	var eyes := [to]
+	for id in mission.ids("groups"):
+		var e: Dictionary = mission.entry(id)
+		if str(e.get("side", "")) != mine and desk.map_data.is_point(e.get("at")) and desk.map_data.point(e.at).distance_to(to) < NEAR_GOAL and eyes.size() <= LOOKOUTS:
+			eyes.append(desk.map_data.point(e.at))
+	var seen: Callable = window.eyes.seen_from(eyes)
+	desk.read_ways()
+	var ways: RefCounted = desk.by_road
+	var way: PackedVector2Array = ways.hidden(from, to, seen)
+	if way.is_empty():
+		return [say("order.no_cover"), 0.0, 0.0]
+	var numbers := [ways.in_sight(from, way, seen), ways.in_sight(from, ways.around(from, to), seen)]
+	return [_send(some, "order.under_cover", "order.no_cover", func(at: Vector2) -> PackedVector2Array: return way if at == from else ways.hidden(at, to, seen))] + numbers
 
 
 ## Changes an order to go to a place into one along the roads there. The order as it should be, or {} if no road helps.

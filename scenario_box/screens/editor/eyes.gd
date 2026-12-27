@@ -147,6 +147,31 @@ func _said(key: String, sides: Array, with: Dictionary) -> String:
 	return words.call("sight." + key, with.merged({"where": _named(sides)}))
 
 
+## Tells of a point whether somebody at one of these places sees it.
+func seen_from(places: Array) -> Callable:
+	if desk.survey.is_empty():
+		return func(_p: Vector2) -> bool: return false
+	_look_again()
+	var all := []
+	for at in places:
+		var far: PackedFloat32Array = sight.far(at, REACH)
+		all.append([at, far, sight.gaps(at, far)])
+	return func(p: Vector2) -> bool:
+		for one in all:
+			var d: float = p.distance_to(one[0])
+			var ray := posmod(roundi((p - one[0]).angle() / TAU * one[1].size()), one[1].size())
+			if d < one[1][ray] and not _in_gap(one[2][ray] if ray < one[2].size() else PackedFloat32Array(), d):
+				return true
+		return false
+
+
+static func _in_gap(some: PackedFloat32Array, d: float) -> bool:
+	for i in range(0, some.size() - 1, 2):
+		if d >= some[i] and d <= some[i + 1]:
+			return true
+	return false
+
+
 func _named(sides: Array) -> String:
 	var all: Array = sides.map(func(n: String) -> String: return words.call("sight.side." + n))
 	return all[0] if all.size() == 1 else words.call("sight.and", {"some": ", ".join(all.slice(0, -1)), "last": all[-1]})

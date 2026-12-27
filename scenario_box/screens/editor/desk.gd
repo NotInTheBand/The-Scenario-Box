@@ -1200,8 +1200,12 @@ func time_for(metres: float, drive := false, short := false) -> String:
 
 ## The way for a vehicle along the roads, without where it begins. Empty if no road helps.
 func road_way(from: Vector2, to: Vector2) -> PackedVector2Array:
-	by_road.read(edits.scenario.map if edits.scenario.get("map") is Dictionary else {}, survey)
+	read_ways()
 	return by_road.way(from, to)
+
+
+func read_ways() -> void:
+	by_road.read(edits.scenario.map if edits.scenario.get("map") is Dictionary else {}, survey)
 
 
 func _lines_of(which: String, land: Dictionary, without := "") -> Array:

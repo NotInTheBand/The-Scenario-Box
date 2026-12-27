@@ -2394,6 +2394,33 @@ func _by_road() -> void:
 	desk.choose([trucks[0]])
 	await t._wait(0.2)
 	ok("an order that is there can be changed to it", await t.push(say("order.take_road")) and edits.entry(trucks[0]).order.has("along") and not edits.entry(trucks[0]).order.has("place"))
+	mission.change(men, {"order": null})
+	# A spot behind a wood, seen from far away.
+	var best := []
+	for id in desk.ids("country.woods"):
+		var middle: Vector2 = desk.map_data.middle_of("country.woods", desk.entry(id))
+		for k in 16:
+			var goal: Vector2 = middle + Vector2.from_angle(TAU * k / 16) * 90.0
+			var stand: Vector2 = goal + Vector2.from_angle(TAU * k / 16 + 2.2) * 330.0
+			if best.is_empty() and not desk.is_outside(goal) and not desk.is_outside(stand) and w._under(goal).area == "":
+				desk.read_ways()
+				if desk.by_road.hidden(stand, goal, w.eyes.seen_from([goal])).size() > 1:
+					best = [stand, goal]
+	ok("somewhere a wood hides who goes round: %s" % [best], not best.is_empty())
+	if not best.is_empty():
+		mission.change(men, {"at": desk.map_data.to_data(best[0])})
+		desk.choose([men])
+		w.view.fit(Rect2(best[0], Vector2.ZERO).expand(best[1]), 200.0)
+		await t._wait(0.3)
+		await t.click(on(best[1].x, best[1].y), MOUSE_BUTTON_RIGHT)
+		await t.shot("81-cover-menu")
+		ok("men are offered a way under cover", await t.push(say("menu.under_cover")))
+		ok("and get a route", edits.entry(men).get("order", {}).has("along"))
+		await t.shot("81-under-cover")
+		await t.key(KEY_L)
+		await t._wait(0.3)
+		await t.key(KEY_L)
+		await t.key(KEY_Z, true)
 	await escape(2)
 	w.files.drop_kept()
 

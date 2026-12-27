@@ -3781,6 +3781,8 @@ func _offer_orders(add: Callable, p: Vector2) -> void:
 	if by_road:
 		add.call("menu.by_road" if some.all(func(id: String) -> bool: return quick.way_of(id).is_empty()) else "menu.by_road_then", _say("key.shift_right") if _is_convoy(some) else "",
 			_drive.bind(some, goal))
+	elif there.route == "" and not desk.survey.is_empty() and not some.any(quick.drives):
+		add.call("menu.under_cover" if some.all(func(id: String) -> bool: return quick.way_of(id).is_empty()) else "menu.under_cover_then", "", _sneak.bind(some, goal))
 	if some.all(func(id: String) -> bool: return not quick.way_of(id).is_empty()):
 		if there.route != "":
 			add.call("menu.walk_route_then", "", _then_order.bind(some, "move", p))
@@ -3815,6 +3817,11 @@ func _is_convoy(some: Array) -> bool:
 func _drive(some: Array, to: Vector2) -> void:
 	var why: String = quick.drive_to(some, to)
 	toast(why if why != "" else _say("hint.by_road"))
+
+
+func _sneak(some: Array, to: Vector2) -> void:
+	var got: Array = quick.sneak_to(some, to)
+	toast(got[0] if got[0] != "" else _say("hint.under_cover", {"seen": roundi(got[1] / 10.0) * 10, "straight": roundi(got[2] / 10.0) * 10}), 8.0)
 
 
 ## The names of the route and the area under a point, or "".

@@ -135,6 +135,7 @@ var guided: RefCounted
 ## The maker's guide (F1).
 var handbook: RefCounted
 var share: RefCounted           # share.gd, which makes the file for others
+var seen_by_players: RefCounted      # the briefing as players see it
 var checker: RefCounted
 ## What is in the mission, and how it is told.
 var mission: RefCounted
@@ -3379,7 +3380,7 @@ func _input(event: InputEvent) -> void:
 		_keep_pull(event)
 	if event is InputEventKey:
 		_last_key = 0.0
-	if not visible or not event is InputEventKey:
+	if not visible or not event is InputEventKey or seen_by_players.is_open():
 		return
 	if event.keycode == KEY_SPACE and hand != null:
 		hand.hold_space(event.pressed)

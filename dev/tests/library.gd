@@ -211,6 +211,10 @@ func test_the_sketch_keeps_secrets() -> void:
 		"later": {"when": {"after": "4:00"}, "do": [{"mark": "Ambush", "place": "road"}]}, "perhaps": {"when": {"after": "0:02"}, "if": {"value": "x"}, "do": [{"mark": "Maybe", "place": "road"}]}}
 	same(lib.plan_of("x", s, "one", says).names, {"mill": "The mill"}, "names that stand on the map at once, and nothing that comes later or is for others")
 	check("mill" in lib.plan_of("x", s, "one", says).places, "such a place is on the sketch")
+	s.places.hill["name"] = "The hill"
+	s.places.ambush["name"] = "Ambush"
+	s.places.camp["name"] = "Camp"
+	same(lib.plan_of("x", s, "one", says).names, {"mill": "The mill", "hill": "The hill"}, "a goal's place has the name from its maker, and only those of which players hear")
 
 
 func test_huge_packs_are_quick() -> void:

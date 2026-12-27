@@ -34,7 +34,9 @@ func _ready() -> void:
 
 
 func tools() -> Array:
-	return []
+	var see: Button = parts.button(say("briefing.see"), Callable(), "eye", say("briefing.see_tip"))
+	see.pressed.connect(func() -> void: sheet.window.seen_by_players.open(see.get_global_rect()))
+	return [see]
 
 
 func left() -> void:

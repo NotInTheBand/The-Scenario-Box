@@ -96,6 +96,7 @@ func _to_do() -> Array:
 	add.call(say("top.dry"), "F6", window.dry_run, say("any.also.dry"))
 	add.call(say("top.walk") if window.mode == "map" else say("top.back"), "", window._walk_or_back, "3d")
 	add.call(say("top.save"), "Ctrl+S", window.save)
+	add.call(say("briefing.see"), "", func() -> void: window.seen_by_players.open(Rect2(window._root.size * 0.5, Vector2.ZERO)), say("layer.briefing"))
 	add.call(say("share.open"), "", window.share_it, say("any.also.share"))
 	add.call(say("any.undo"), "Ctrl+Z", window.undo)
 	add.call(say("any.redo"), "Ctrl+Y", window.redo)

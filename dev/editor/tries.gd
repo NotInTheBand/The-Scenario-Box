@@ -3944,6 +3944,8 @@ func _next_and_play() -> void:
 	list.do_it("tell")
 	await t._wait(0.2)
 	ok("that opens the briefing", desk.layer == "briefing")
+	await t.push(say("briefing.see"))
+	ok("without a line there is nothing to see, as in the game", not w.seen_by_players.is_open())
 	await t.push(say("briefing.add_line"))
 	await t._wait(0.2)
 	w.check()

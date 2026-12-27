@@ -15,6 +15,8 @@ func is_open() -> bool:
 ## `near` is where a list of roles comes up if there are several, because each role may lead other troops.
 func open(near: Rect2) -> void:
 	window.finish_writing()
+	if window.mission.briefing().is_empty():
+		return window.toast(window._say("briefing.none"))
 	var seats: Array = window.mission.ids("seats")
 	if seats.size() < 2:
 		return show_to(seats[0].get_slice(".", 1) if not seats.is_empty() else "")

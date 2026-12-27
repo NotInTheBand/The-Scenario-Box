@@ -221,6 +221,7 @@
       "lines": [{ "who": "okoro", "say": "@tank.fences.1", "by": "near" }, { "who": "brann", "say": "@tank.fences.2", "by": "radio" }]
     },
     "last_minute": { "kind": "battle", "lines": [{ "who": "brann", "say": "@tank.last_minute.1", "by": "radio" }] },
+    "farm_alone": { "kind": "story", "lines": [{ "who": "okoro", "say": "@tank.farm_taken.1", "by": "radio" }] },
     "digging": {
       "kind": "chatter",
       "lines": [{ "who": "okoro", "say": "@tank.digging.1", "by": "near" }, { "who": "brann", "say": "@tank.digging.2", "by": "radio" }]
@@ -391,7 +392,12 @@
     },
     "farm_taken": {
       "when": { "done": "take_farm" },
-      "do": [{ "if": { "not": { "done": "take_ridge" } }, "then": [{ "talk": "farm_taken" }] }]
+      "do": [
+        {
+          "if": { "not": { "done": "take_ridge" } },
+          "then": [{ "if": { "vehicles": "marigold", "at_least": 1 }, "then": [{ "talk": "farm_taken" }], "else": [{ "talk": "farm_alone" }] }]
+        }
+      ]
     },
     "idle": {
       "when": {
@@ -455,7 +461,7 @@
     },
     "goes": {
       "note": "The tank drives home around the mines, on the side without the rocket team, and leaves its rockets behind",
-      "when": { "value": "tank_goes" },
+      "when": { "all": [{ "value": "tank_goes" }, { "vehicles": "marigold", "at_least": 1 }] },
       "do": [
         { "owner": "marigold", "to": "story" },
         {

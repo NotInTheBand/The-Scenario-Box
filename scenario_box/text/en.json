@@ -407,6 +407,8 @@
   "map.foot.grid_tip": "New points go to whole 5 metres. Hold Alt to turn this around.",
   "map.foot.sight": "Sight",
   "map.foot.sight_tip": "What lies open to whoever is chosen, or to the spot under the mouse (L).",
+  "map.where.joins": "{from} to {to}",
+  "map.where.near": "near {town}",
   "map.sight.open": "Open to the {where}: attackers from there are seen from {far} m away.",
   "map.sight.close": "From the {where} attackers get as near as {near} m unseen.",
   "map.sight.open_but": "Open on all sides but the {where}: attackers are seen from {far} m away.",

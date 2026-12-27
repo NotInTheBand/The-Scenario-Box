@@ -2285,6 +2285,8 @@ func _roads_and_names() -> void:
 	ok("which is chosen", desk.chosen == [road])
 	w.check()
 	ok("and nothing is wrong any more", not w.found.any(func(f: Dictionary) -> bool: return f.id in [town, road]))
+	ok("the list says where the road leads: %s" % desk.where_is(road), desk.where_is(road).contains(edits.entry(town).name))
+	await layer("country.roads")
 	await t.shot("78-road-led")
 	await t.key(KEY_Z, true)
 	ok("one undo takes it back", edits.ids("country.roads").size() == roads and not desk.has_road(town))

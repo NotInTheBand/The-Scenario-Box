@@ -1753,6 +1753,9 @@ func _draw_tile(on: Control, which: String, kind: String) -> void:
 			entry.erase("ramps")
 		"circle":
 			entry["radius"] = 9
+			if which == "country.towns":
+				symbols.town_plan(on, middle, 10.0 if kind == "town" else 13.0, kind, 1.0)
+				return
 		"box":
 			if which == "changes":
 				entry["was"] = {"size": [16, 14], "facing": 0}
@@ -2109,6 +2112,22 @@ func _thing_row(id: String, deep := 0) -> Button:
 	row.set_meta("id", id)
 	if desk.work == "mission":
 		_dress_row(row, id, deep)
+	elif desk.where_is(id) != "":
+		row.text = ""
+		var both: HBoxContainer = look.row(8)
+		both.set_anchors_preset(Control.PRESET_FULL_RECT)
+		both.offset_left = 8
+		both.offset_right = -8
+		both.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		both.add_child(look.label(desk.title_of(id), 13, look.INK))
+		var where: Label = look.label(desk.where_is(id), 12, look.FAINT)
+		where.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		where.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		where.clip_text = true
+		where.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		both.add_child(where)
+		row.add_child(both)
+		row.tooltip_text = "%s: %s" % [desk.title_of(id), desk.where_is(id)]
 	return row
 
 

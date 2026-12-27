@@ -26,7 +26,7 @@ var _sets := {}             # switch or counter -> the events that change it
 var _topples := {}          # place -> the events that bring its buildings down
 var _wins := []
 var _hurts := {}            # events that lose a goal or the battle
-var _closes := {}           # events that fail an extra goal: no harm in the one that wins, because what was left over has to be closed there
+var _closes := {}           # events that fail a goal: no harm in the one that wins, because what was left over has to be closed there
 
 
 ## Before the run begins: questions that the plan leaves open get the first answer.
@@ -107,11 +107,7 @@ func _look_through(event: String, steps: Variant) -> void:
 		if steps.get("collapse") is String:
 			_note(_topples, steps.collapse, event)
 		if steps.get("fail") is String:
-			var goal: Variant = _run.s.get("goals", {}).get(steps.fail)
-			if goal is Dictionary and goal.get("optional") == true:
-				_closes[event] = true
-			else:
-				_hurts[event] = true
+			_closes[event] = true
 		if steps.has("end"):
 			var how: Variant = steps.end
 			var ending: Variant = _run.s.get("endings", {}).get(how)

@@ -650,12 +650,23 @@ func _who_has(seat: String) -> String:
 		var next: String = s.seats[seat].get("if_empty", "")
 		if next == "leave_out":
 			return next
-		if next == "":
-			for other in _m.seats:
-				if next == "" and _m.seats[other] == "player" and s.seats[other].side == s.seats[seat].side:
-					next = other
+		if next == "" or seen.has(next):       # two that stand in for each other, and somebody else plays
+			next = _with_fewest_groups(s.seats[seat].side)
 		seat = "" if next == "" or next == "ai" or seen.has(next) else next
 	return seat
+
+
+# The player on this side who has the least to look after already, by the groups of their own role. "" without a player.
+func _with_fewest_groups(side: String) -> String:
+	var out := ""
+	var fewest := INF
+	for seat in _m.seats:
+		if _m.seats[seat] == "player" and s.seats[seat].side == side:
+			var count: int = s.groups.values().filter(func(g): return g.get("seat") == seat).size()
+			if count < fewest:
+				fewest = count
+				out = seat
+	return out
 
 
 # Somebody left in the middle, or came back: the others on that side hear who leads those men now.

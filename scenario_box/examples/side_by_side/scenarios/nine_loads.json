@@ -119,6 +119,7 @@
     },
     "escort": {
       "side": "west",
+      "if_empty": "scout",
       "name": "@loads.escort",
       "kind": "@kind.character",
       "person": "haddad",
@@ -140,6 +141,7 @@
     },
     "scout": {
       "side": "west",
+      "if_empty": "escort",
       "name": "@loads.scout",
       "kind": "@kind.character",
       "person": "fenn",

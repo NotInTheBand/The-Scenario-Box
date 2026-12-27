@@ -1647,6 +1647,12 @@ func _fill_top() -> void:
 	_fill.visible = _is_narrow
 	_walk.disabled = not open or mode in ["loading", "dry"]
 	_play.disabled = not open or mode == "loading"
+	if (mode == "dry") != _play.has_meta("quiet"):          # the dry run has a main button of its own
+		parts.stand_out(_play, mode != "dry")
+		if mode == "dry":
+			_play.set_meta("quiet", true)
+		else:
+			_play.remove_meta("quiet")
 	_dry_button.disabled = not open or mode == "loading"
 	_dry_button.set_pressed_no_signal(mode == "dry")
 

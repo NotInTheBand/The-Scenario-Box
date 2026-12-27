@@ -76,6 +76,15 @@ func button(text: String, press: Callable, sign := "", tip := "") -> Button:
 
 func main_button(text: String, press: Callable) -> Button:
 	var made := button(text, press)
+	stand_out(made)
+	return made
+
+
+## The one button that is meant to be pressed next. With `on` false it is like any other again.
+func stand_out(made: Button, on := true) -> void:
+	if not on:
+		_dress(made, made.text, made.tooltip_text)
+		return
 	var dark: Color = look.ON_ACCENT
 	for state in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
 		made.add_theme_color_override(state, dark)
@@ -83,7 +92,6 @@ func main_button(text: String, press: Callable) -> Button:
 	made.add_theme_stylebox_override("hover", frame(look.ACCENT.lightened(0.2), look.ACCENT))
 	made.add_theme_stylebox_override("pressed", frame(look.ACCENT.darkened(0.1), look.ACCENT))
 	made.add_theme_font_override("font", look.font(640))
-	return made
 
 
 ## A button that stays down. Buttons of one `group` take turns.

@@ -223,6 +223,8 @@ func flow(bits: Array, width: float, big := 15, ink := Color.TRANSPARENT) -> Con
 	for bit in bits:
 		if bit.has("text"):
 			var rest: PackedStringArray = look.plain(bit.text, 400).split(" ", false)
+			if at.x > 0 and not rest.is_empty() and rest[0].left(1) in [",", ".", ":", ";"]:
+				at.x -= space * 0.75          # a comma belongs to the word before it
 			while not rest.is_empty():
 				var text := ""
 				# Not even the first word fits behind what is there: then all of it begins the next line.

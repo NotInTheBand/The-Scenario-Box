@@ -1804,6 +1804,30 @@ func test_goals_that_only_last() -> void:
 	check(not p.e.ended(), "alone it ends nothing")
 
 
+# A choice can make a goal pointless. Then it goes without a cross, and nothing waits for it.
+func test_a_goal_taken_away() -> void:
+	var goals := {"goals": {"who": {"do": "story", "text": "Find out who it is"}, "then": {"do": "story", "after": "who", "text": "Tell Hale"}, "home": {"do": "story", "text": "Get home"}}, "ends_by": "goals"}
+	var drop := {"when": {"after": "0:02"}, "do": [{"drop": "who"}]}
+	var home := {"when": {"after": "0:05"}, "do": [{"finish": "home"}]}
+	var asked := {"done": {"when": {"done": "who"}, "do": [{"card": "done"}]}, "failed": {"when": {"failed": "who"}, "do": [{"card": "failed"}]}}
+	var p := play(goals.merged({"events": {"drop": drop, "home": home}.merged(asked)})).run(3)
+	same(p.shown("goal").filter(func(m: Dictionary) -> bool: return m.goal == "who").map(func(m: Dictionary) -> String: return m.state), ["open", "gone"], "it leaves the list")
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(p.e.save()))
+	check(not p.e.ended(), "home is still to do")
+	var end: Dictionary = p.run(5).shown("end")[0]
+	same([end.ending, end.goals], ["won", {"home": "done"}], "nothing waits for it, or for what comes after it")
+	same(p.shown("card").size(), 0, "it is neither done nor failed")
+	var again := play(goals.merged({"events": {"drop": drop, "home": home}.merged(asked)}))
+	again.e.load_state(saved)
+	same([again.run(6).e.ended(), again.shown("end")[0].goals], [true, {"home": "done"}], "a saved battle still knows")
+	p = play(goals.merged({"events": {"drop": drop, "home": home, "open": {"when": {"after": "0:03"}, "do": [{"start": "then"}]}}})).run(9)
+	check(not p.e.ended(), "what a step opens counts")
+	p = play(goals.merged({"events": {"home": home, "done": {"when": {"after": "0:01"}, "do": [{"finish": "who"}]}, "drop": drop}})).run(3)
+	same(p.shown("goal").filter(func(m: Dictionary) -> bool: return m.goal == "who").back().state, "done", "what is done stays done")
+	p = play(goals.merged({"events": {"drop": {"when": {"after": "0:02"}, "do": [{"drop": "then"}]}, "seen": {"when": {"started": "then"}, "do": [{"card": "x"}]}}})).run(4)
+	same([p.shown("card").size(), p.shown("goal").filter(func(m: Dictionary) -> bool: return m.goal == "then").size()], [0, 0], "nobody hears of one that never opened")
+
+
 # A story goal may say where it has to be done. That gives it a sign and an aim, and decides nothing.
 func test_a_story_goal_with_a_place() -> void:
 	var goals := {"goals": {"meet": {"do": "story", "place": "hill", "text": "Meet them on the hill"}}, "ends_by": "goals"}
@@ -2427,7 +2451,7 @@ func random_event(dice: RandomNumberGenerator) -> Dictionary:
 		e.do.append(pick.call([{"card": "x"}, {"set": "alarm", "to": dice.randi() % 2 == 0}, {"add": "r", "by": 1}, {"add": "n", "by": dice.randi() % 5 - 2}, {"event": "e%d" % (dice.randi() % 14), "on": dice.randi() % 3 > 0},
 			{"stage": pick.call(["first", "second"])}, {"collapse": pick.call(["hill", "farm"])}, {"put": pick.call(["us", "them", "late"]), "at": "farm"}, {"lay_mines": "farm", "side": "east"}, {"resume": "us"}, {"wait": "0:%02d" % (dice.randi() % 4)}, {"order": pick.call(["us", "them", "late"]), "do": "hold", "place": "hill"}, {"send": "late"}, {"send": pick.call(["late", "them", "more"]), "anew": true, "at": "farm"}, {"cancel": "e%d" % (dice.randi() % 14)},
 			{"if": {"value": "n", "at_most": 9}, "then": [{"pick": ["us", "them", "late", "more"], "only": pick.call(["there", "waiting", "away"]), "as": "g"}, {"pick_place": ["hill", "farm"], "as": "p"}, pick.call([{"order": "$g", "do": "move", "place": "$p"}, {"send": "$g", "at": "$p", "anew": true}]), {"wait_until": {"any": [{"gone": "$g"}, {"is": "=men_lost(g) > 4"}]}, "give_up": "0:06"}, {"add": "r", "by": 1}]},
-			{"start": pick.call(["g1", "g3"])}, {"finish": "g3"}, {"talk": pick.call(["t1", "t2"])}, {"wait_until": random_condition(dice), "give_up": "0:05"}, {"use": "own", "who": pick.call(["us", "them"])},
+			{"start": pick.call(["g1", "g3"])}, {"finish": "g3"}, {"drop": pick.call(["g1", "g3"])}, {"talk": pick.call(["t1", "t2"])}, {"wait_until": random_condition(dice), "give_up": "0:05"}, {"use": "own", "who": pick.call(["us", "them"])},
 			{"countdown": pick.call(["left", "n"]), "for": "0:%02d" % (dice.randi() % 6)}, {"countdown": "left", "on": dice.randi() % 2 == 0}, pick.call([{"show": "left", "text": "{n} {alarm}", "like": "time"}, {"show": "n", "text": "{left:time}", "of": 6}]), {"hide": pick.call(["left", "n"])},
 			{"if": random_condition(dice), "then": [{"add": "n", "by": 1}], "else": [{"card": "y"}]}, {"warn": ["them", "us"], "about": "late"}, {"resume": pick.call(["us", "them"])}, {"owner": pick.call(["them", "late"]), "to": pick.call(["ai", "ai", "story"])}, {"aside": [{"nearest": ["us", "them", "more"], "to": "hill", "calm": true, "at_least": 3, "as": "g"}, {"order": "$g", "do": "patrol", "along": "way"}]},
 			{"order": "us", "do": "search", "place": "$seen_at", "for": "0:05", "and_wait": true}, {"remove": "more"} if dice.randi() % 5 == 0 else {"card": "z"}, {"music": pick.call(["none", "tune"]), "to": pick.call(["west", "one", "everyone"])}]))

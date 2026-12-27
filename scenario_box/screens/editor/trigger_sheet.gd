@@ -451,7 +451,7 @@ func all_words(part: String) -> Array:
 			continue
 		if not one.under in under:
 			under.append(one.under)
-		all.append([one.word, one.text, one.about.get_slice(". ", 0), one.under, "", look.words.get("map.also." + one.word, "")])
+		all.append([one.word, one.text, window.means(str(tell.about(one.word, part).get("says", ""))).get_slice(". ", 0), one.under, "", look.words.get("map.also." + one.word, "")])
 	if part == "steps":
 		# Whoever wants men to attack looks for "attack", not for "give an order".
 		for n in mission.words.get("orders", {}):
@@ -486,6 +486,8 @@ func fresh(word: String, part: String) -> Dictionary:
 			var some: Array = mission.all_of(kind + "s").keys()
 			if some.size() == 1:
 				out[key] = str(some[0])
+	if word == "countdown":
+		out["for"] = "5:00"
 	return out
 
 
@@ -494,9 +496,21 @@ func add_step(list: String, at: int, near: Rect2) -> void:
 	var trigger := id
 	ask_word("steps", near, func(entry: Dictionary) -> void:
 		window.filling(trigger)
-		if mission.insert(trigger, list, at, [entry]):
+		if entry.has("countdown") and entry.countdown == null and not mission.ids("values").any(func(v: String) -> bool: return str(mission.entry(v).get("type")) == "number"):
+			_first_countdown(list, at)
+		elif mission.insert(trigger, list, at, [entry]):
 			_choose_step("%s.%d" % [list, at])
 			next_blank("%s.%d" % [list, at]))
+
+
+# Whoever wants a countdown wants players to see it. So the first one gets its number, and a place on the screen.
+func _first_countdown(list: String, at: int) -> void:
+	var called: String = window._say("mend.time_left")
+	mission._as_one(window._say("do.change"), func() -> void:
+		var value: String = mission.name_of(mission.add("values", {"type": "number", "start": 0}, "time_left"))
+		mission.insert(id, list, at, [{"countdown": value, "for": "5:00"}, {"show": value, "text": called, "like": "time"}]))
+	_choose_step("%s.%d" % [list, at + 1])              # so that the next step comes after both
+	window.toast(window._say("then.countdown", {"what": called}))
 
 
 func add_condition(near: Rect2) -> void:

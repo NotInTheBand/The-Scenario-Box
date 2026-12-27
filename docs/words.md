@@ -1485,6 +1485,21 @@ The goal has failed. Does nothing if it is done or has failed already.
 fail("warn_hale")
 ```
 
+#### `drop`
+
+Takes a goal away that no longer matters, such as after a choice of the players. It leaves the list without a cross and counts neither as done nor as failed. Goals that only wait for it don't count either. Does nothing if it is done or has failed already.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `drop` | goal | The goal. |
+
+```json
+{"drop": "warn_hale"}
+```
+```lua
+drop("warn_hale")
+```
+
 ### Switches
 
 #### `countdown`

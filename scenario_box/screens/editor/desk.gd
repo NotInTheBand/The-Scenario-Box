@@ -636,8 +636,10 @@ func take_layer(which: String) -> void:
 func take_tool(which: String, kind: String) -> void:
 	if tool.layer == which and tool.kind == kind:
 		return
+	# Another unit is still for the same player.
+	var for_role: bool = which == "groups" and tool.layer == "groups" and _like.has("seat")
 	tool = {"layer": which, "kind": kind}
-	_like = {}
+	_like = {"side": _like.side, "seat": _like.seat} if for_role else {}
 	if which != "":
 		if hidden.has(which):
 			show_layer(which, true)
@@ -649,6 +651,15 @@ func take_tool(which: String, kind: String) -> void:
 
 
 var _like := {}       # what the next ones take over from the thing that "Another like this" was asked for
+
+
+## A unit in the hand, and whatever is placed now is led by this player role.
+func place_for(role: String) -> void:
+	side = mission.side_of(role)
+	take_tool("", "")
+	take_tool("groups", "rifles")
+	_like = {"side": side, "seat": mission.name_of(role)}
+	tell(say("seat.place_for", {"who": mission.title(role)}))
 
 
 ## Takes the tool that makes this thing, with its size, floors, side and the like, so that a click puts down one more.

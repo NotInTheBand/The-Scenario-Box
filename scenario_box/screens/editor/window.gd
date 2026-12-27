@@ -464,6 +464,9 @@ func _make_top() -> Control:
 	row.add_child(both)
 	row.add_child(parts.upright())
 	_count = parts.button(" ", func() -> void:
+		if _count_leads_to != "":
+			_go_to_step(_count_leads_to)
+			return
 		_problem_box.visible = not _problem_box.visible or not _right.visible
 		show_panels(true), "good")
 	row.add_child(_count)
@@ -1824,7 +1827,9 @@ func _fill_top() -> void:
 	_count.get_meta("sign").kind = "good" if bad == 0 else "warn"
 	var worst: bool = some.any(func(f: Dictionary) -> bool: return f.level == "error")
 	var tone: Color = look.GOOD if bad == 0 else (look.THEIRS if worst else look.WARN)
+	_count_leads_to = ""
 	if begun > 0:
+		_count_leads_to = first_steps.next() if first_steps.left() > 0 else _writing
 		_count.text = str(begun) if _is_narrow else (_say("problems.steps_left", {"count": begun}) if begun > 1 else _say("problems.step_left"))
 		_count.tooltip_text = _say("problems.steps_tip")
 		_count.get_meta("sign").kind = "open"
@@ -3352,6 +3357,17 @@ func _show_where(p: Vector2) -> void:
 		if not eyes.has_eyes():
 			view.refresh_light()
 		view.refresh_over()
+
+
+## "1 step left" was pressed: the first one that is missing begins, or the trigger opens that still has empty blanks.
+func _go_to_step(which: String) -> void:
+	if desk.entry(which) != null:
+		choose_thing(which)
+		return
+	_let_go()
+	first_steps.do_it(which)
+
+var _count_leads_to := ""        # a step of the list of what comes next, or a trigger, "" while the button shows the problems
 
 
 func _show_hint() -> void:
@@ -5047,7 +5063,7 @@ func _say_not_yet(text: String) -> void:
 	var wrong := found.filter(func(f: Dictionary) -> bool: return f.level == "error")
 	if step in first_steps.NEEDED:
 		# What stands in the way of a later step would only confuse here.
-		text = _say("problem.no_map") if step == "map" else _say("next.short", {"what": _say("next." + step)}) + "\n\n" + _say("next.about_" + step)
+		text = _say("problem.no_map") if step == "map" else _say("next.short", {"what": first_steps.called(step)}) + "\n\n" + first_steps.about(step)
 		answers.push_front([_say("next.do_" + step), first_steps.do_it.bind(step)])
 	elif not wrong.is_empty():
 		# The one that the button leads to, with its name in front.

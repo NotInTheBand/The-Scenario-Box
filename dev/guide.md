@@ -688,7 +688,7 @@ Tell your person what you did and did not check:
 
 Longer examples are in `examples/`: *The Last Truck* (a choice, several endings) and *Small Battles*: an ambush (groups change hands), a last stand (waves), a convoy (riding), an attack with a tank (a danger in one of two places), a hunt for one man (taken alive, killed or gone), a defence that asks how long to stay (`pick` for attacks in another order each time).
 
-To begin from: seven short missions with dry runs in `starters/` (take, hold, convoy, rescue, hunt, an attack with a tank, waves without end). Your person has a guide of their own, `makers-guide.md` (F1 in the editor).
+To begin from: eight short missions with dry runs in `starters/` (take, hold, convoy, rescue, hunt, a tank, waves, two players). Your person has a guide of their own, `makers-guide.md` (F1 in the editor).
 
 ## Every word you may use
 

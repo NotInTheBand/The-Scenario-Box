@@ -6,7 +6,7 @@
   "minutes": 15,
   "tried_with": [],
   "needs": ["fog"],
-  "note": "Even sides, up to three against three. Roads and woods are the same for both sides, turned by half a circle. Only the houses may stand differently. New men come after 3:30 and 7:00. A role without a player goes to another player of the same side.",
+  "note": "Even sides, one to three people on each. Roads and woods are the same for both, turned by half a circle. Only the houses may stand differently. New men come after 3:30 and 7:00. A role without a player goes to another player of the same side, and the AI leads a side without anybody. The bell that counts double is another one in each battle.",
   "map": {
     "code": "W1-0C3T-R1H1W1-F-C89",
     "game": "0.1.261",
@@ -179,7 +179,15 @@
     "west_far": { "type": "word", "start": "snipers", "of": ["snipers", "rockets"] },
     "east_line_with": { "type": "word", "start": "gun", "of": ["gun", "helpers"] },
     "east_steel": { "type": "word", "start": "tank", "of": ["tank", "carriers"] },
-    "east_far": { "type": "word", "start": "snipers", "of": ["snipers", "rockets"] }
+    "east_far": { "type": "word", "start": "snipers", "of": ["snipers", "rockets"] },
+    "time_left": { "type": "number", "start": 900, "least": 0, "most": 900 },
+    "church_is": { "type": "word", "start": "silent", "of": ["silent", "west", "east"] },
+    "mill_is": { "type": "word", "start": "silent", "of": ["silent", "west", "east"] },
+    "quarry_is": { "type": "word", "start": "silent", "of": ["silent", "west", "east"] },
+    "west_led_by_ai": { "type": "switch", "start": false },
+    "east_led_by_ai": { "type": "switch", "start": false },
+    "double": { "type": "word", "start": "none", "of": ["none", "church", "mill", "quarry"] },
+    "next": { "type": "word", "start": "church", "of": ["church", "mill", "quarry"] }
   },
   "groups": {
     "west_squad_1": { "side": "west", "units": ["rifles"], "at": "west_camp", "seat": "west_line" },
@@ -273,6 +281,15 @@
     "east_points": { "do": "story", "side": "east", "text": "@bells.goal" }
   },
   "ends_by": "events",
+  "briefing": [
+    { "say": "@bells.brief.1", "who": "sexton", "look": "church" },
+    { "say": "@bells.brief.2", "who": "sexton" },
+    { "say": "@bells.brief.3", "who": "sexton", "look": "mill" },
+    { "say": "@bells.brief.4", "who": "sexton", "look": "quarry" },
+    { "draw": "circle", "at": "church" },
+    { "draw": "circle", "at": "mill" },
+    { "draw": "circle", "at": "quarry" }
+  ],
   "talks": {
     "west_opening": {
       "kind": "story",
@@ -287,12 +304,12 @@
       "heard_by": "west",
       "lines": [{ "who": "ringer_west", "say": "@bells.west.more", "by": "radio" }]
     },
-    "west_all_three": { "kind": "battle", "heard_by": "west", "lines": [{ "who": "ringer_west", "say": "@bells.west.all", "by": "radio" }] },
-    "west_none": {
+    "west_all_three": {
       "kind": "battle",
       "heard_by": "west",
-      "lines": [{ "who": "ringer_west", "say": "@bells.west.none", "by": "radio" }]
+      "lines": [{ "who": "ringer_west", "say": "@bells.west.all", "by": "radio" }]
     },
+    "west_none": { "kind": "battle", "heard_by": "west", "lines": [{ "who": "ringer_west", "say": "@bells.west.none", "by": "radio" }] },
     "east_opening": {
       "kind": "story",
       "heard_by": "east",
@@ -306,21 +323,29 @@
       "heard_by": "east",
       "lines": [{ "who": "ringer_east", "say": "@bells.east.more", "by": "radio" }]
     },
-    "east_all_three": { "kind": "battle", "heard_by": "east", "lines": [{ "who": "ringer_east", "say": "@bells.east.all", "by": "radio" }] },
-    "east_none": {
+    "east_all_three": {
       "kind": "battle",
       "heard_by": "east",
-      "lines": [{ "who": "ringer_east", "say": "@bells.east.none", "by": "radio" }]
-    }
+      "lines": [{ "who": "ringer_east", "say": "@bells.east.all", "by": "radio" }]
+    },
+    "east_none": { "kind": "battle", "heard_by": "east", "lines": [{ "who": "ringer_east", "say": "@bells.east.none", "by": "radio" }] },
+    "double_soon": { "kind": "story", "heard_by": "everyone", "lines": [{ "who": "sexton", "say": "@bells.double.soon", "by": "radio" }] }
   },
   "events": {
     "opening": {
       "when": { "after": "0:02" },
       "do": [
         { "card": "@bells.title", "sub": "@bells.time", "to": "everyone" },
-        { "mark": "@bells.m.church", "place": "church", "ink": "black", "to": "everyone" },
-        { "mark": "@bells.m.mill", "place": "mill", "ink": "black", "to": "everyone" },
-        { "mark": "@bells.m.quarry", "place": "quarry", "ink": "black", "to": "everyone" },
+        { "mark": "@bells.m.church", "place": "church", "ink": "black", "to": "west" },
+        { "mark": "@bells.m.mill", "place": "mill", "ink": "black", "to": "west" },
+        { "mark": "@bells.m.quarry", "place": "quarry", "ink": "black", "to": "west" },
+        { "mark": "@bells.m.church", "place": "church", "ink": "black", "to": "east" },
+        { "mark": "@bells.m.mill", "place": "mill", "ink": "black", "to": "east" },
+        { "mark": "@bells.m.quarry", "place": "quarry", "ink": "black", "to": "east" },
+        { "show": "west_points", "text": "@bells.show.west", "of": 120, "to": "everyone" },
+        { "show": "east_points", "text": "@bells.show.east", "of": 120, "to": "everyone" },
+        { "countdown": "time_left", "for": "14:58" },
+        { "show": "time_left", "text": "@bells.show.time", "like": "time", "to": "everyone" },
         { "talk": "west_opening" },
         { "talk": "east_opening" }
       ]
@@ -329,12 +354,161 @@
       "when": { "after": "1:00" },
       "repeat": { "rest": "0:05" },
       "do": [
-        { "if": { "holds": "church", "side": "west" }, "then": [{ "add": "west_points", "by": 1 }] },
-        { "if": { "holds": "church", "side": "east" }, "then": [{ "add": "east_points", "by": 1 }] },
-        { "if": { "holds": "mill", "side": "west" }, "then": [{ "add": "west_points", "by": 1 }] },
-        { "if": { "holds": "mill", "side": "east" }, "then": [{ "add": "east_points", "by": 1 }] },
-        { "if": { "holds": "quarry", "side": "west" }, "then": [{ "add": "west_points", "by": 1 }] },
-        { "if": { "holds": "quarry", "side": "east" }, "then": [{ "add": "east_points", "by": 1 }] }
+        {
+          "if": { "holds": "church", "side": "west" },
+          "then": [
+            { "add": "west_points", "by": 1 },
+            { "if": { "value": "double", "equals": "church" }, "then": [{ "add": "west_points", "by": 1 }] }
+          ]
+        },
+        {
+          "if": { "holds": "church", "side": "east" },
+          "then": [
+            { "add": "east_points", "by": 1 },
+            { "if": { "value": "double", "equals": "church" }, "then": [{ "add": "east_points", "by": 1 }] }
+          ]
+        },
+        {
+          "if": { "holds": "mill", "side": "west" },
+          "then": [
+            { "add": "west_points", "by": 1 },
+            { "if": { "value": "double", "equals": "mill" }, "then": [{ "add": "west_points", "by": 1 }] }
+          ]
+        },
+        {
+          "if": { "holds": "mill", "side": "east" },
+          "then": [
+            { "add": "east_points", "by": 1 },
+            { "if": { "value": "double", "equals": "mill" }, "then": [{ "add": "east_points", "by": 1 }] }
+          ]
+        },
+        {
+          "if": { "holds": "quarry", "side": "west" },
+          "then": [
+            { "add": "west_points", "by": 1 },
+            { "if": { "value": "double", "equals": "quarry" }, "then": [{ "add": "west_points", "by": 1 }] }
+          ]
+        },
+        {
+          "if": { "holds": "quarry", "side": "east" },
+          "then": [
+            { "add": "east_points", "by": 1 },
+            { "if": { "value": "double", "equals": "quarry" }, "then": [{ "add": "east_points", "by": 1 }] }
+          ]
+        }
+      ]
+    },
+    "a_bell_counts_double": {
+      "when": { "after": "4:30" },
+      "repeat": { "rest": "4:30", "most": 2 },
+      "do": [
+        { "let": "roll", "to": "=math.random(1, 2)" },
+        {
+          "if": { "value": "next", "equals": "church" },
+          "then": [
+            { "if": { "is": "=roll == 1" }, "then": [{ "set": "next", "to": "mill" }], "else": [{ "set": "next", "to": "quarry" }] }
+          ],
+          "else": [
+            {
+              "if": { "is": "=roll == 1" },
+              "then": [{ "set": "next", "to": "church" }],
+              "else": [
+                {
+                  "if": { "value": "next", "equals": "mill" },
+                  "then": [{ "set": "next", "to": "quarry" }],
+                  "else": [{ "set": "next", "to": "mill" }]
+                }
+              ]
+            }
+          ]
+        },
+        { "talk": "double_soon", "meanwhile": true },
+        { "wait": "0:30" },
+        { "if": { "value": "next", "equals": "church" }, "then": [{ "set": "double", "to": "church" }] },
+        { "if": { "value": "next", "equals": "mill" }, "then": [{ "set": "double", "to": "mill" }] },
+        { "if": { "value": "next", "equals": "quarry" }, "then": [{ "set": "double", "to": "quarry" }] },
+        { "card": "@bells.double", "sub": "@bells.double.sub", "to": "everyone" },
+        { "wait": "2:30" },
+        { "set": "double", "to": "none" },
+        { "card": "@bells.single", "to": "everyone" }
+      ]
+    },
+    "the_guns_are_ready": {
+      "when": { "after": "3:00" },
+      "do": [
+        { "event": "west_shells_church", "on": true },
+        { "event": "west_shells_mill", "on": true },
+        { "event": "west_shells_quarry", "on": true },
+        { "event": "east_shells_church", "on": true },
+        { "event": "east_shells_mill", "on": true },
+        { "event": "east_shells_quarry", "on": true },
+        { "card": "@bells.guns", "sub": "@bells.guns.sub", "to": "everyone" }
+      ]
+    },
+    "west_shells_church": {
+      "off": true,
+      "when": { "called": "@bells.shells.church", "to": "west" },
+      "do": [
+        { "event": "west_shells_mill", "on": false },
+        { "event": "west_shells_quarry", "on": false },
+        { "card": "@bells.shells.church.soon", "sub": "@bells.shells.sub", "to": "everyone" },
+        { "wait": "0:20" },
+        { "fire": "church", "size": "medium", "for": "0:20" }
+      ]
+    },
+    "west_shells_mill": {
+      "off": true,
+      "when": { "called": "@bells.shells.mill", "to": "west" },
+      "do": [
+        { "event": "west_shells_church", "on": false },
+        { "event": "west_shells_quarry", "on": false },
+        { "card": "@bells.shells.mill.soon", "sub": "@bells.shells.sub", "to": "everyone" },
+        { "wait": "0:20" },
+        { "fire": "mill", "size": "medium", "for": "0:20" }
+      ]
+    },
+    "west_shells_quarry": {
+      "off": true,
+      "when": { "called": "@bells.shells.quarry", "to": "west" },
+      "do": [
+        { "event": "west_shells_church", "on": false },
+        { "event": "west_shells_mill", "on": false },
+        { "card": "@bells.shells.quarry.soon", "sub": "@bells.shells.sub", "to": "everyone" },
+        { "wait": "0:20" },
+        { "fire": "quarry", "size": "medium", "for": "0:20" }
+      ]
+    },
+    "east_shells_church": {
+      "off": true,
+      "when": { "called": "@bells.shells.church", "to": "east" },
+      "do": [
+        { "event": "east_shells_mill", "on": false },
+        { "event": "east_shells_quarry", "on": false },
+        { "card": "@bells.shells.church.soon", "sub": "@bells.shells.sub", "to": "everyone" },
+        { "wait": "0:20" },
+        { "fire": "church", "size": "medium", "for": "0:20" }
+      ]
+    },
+    "east_shells_mill": {
+      "off": true,
+      "when": { "called": "@bells.shells.mill", "to": "east" },
+      "do": [
+        { "event": "east_shells_church", "on": false },
+        { "event": "east_shells_quarry", "on": false },
+        { "card": "@bells.shells.mill.soon", "sub": "@bells.shells.sub", "to": "everyone" },
+        { "wait": "0:20" },
+        { "fire": "mill", "size": "medium", "for": "0:20" }
+      ]
+    },
+    "east_shells_quarry": {
+      "off": true,
+      "when": { "called": "@bells.shells.quarry", "to": "east" },
+      "do": [
+        { "event": "east_shells_church", "on": false },
+        { "event": "east_shells_mill", "on": false },
+        { "card": "@bells.shells.quarry.soon", "sub": "@bells.shells.sub", "to": "everyone" },
+        { "wait": "0:20" },
+        { "fire": "quarry", "size": "medium", "for": "0:20" }
       ]
     },
     "more_men": {
@@ -362,21 +536,13 @@
         { "card": "@bells.last", "to": "everyone" }
       ]
     },
-    "west_30": {
-      "when": { "value": "west_points", "at_least": 30 },
-      "do": [{ "card": "@bells.west.30", "sub": "@bells.of", "to": "everyone" }]
-    },
     "west_60": {
       "when": { "value": "west_points", "at_least": 60 },
       "do": [{ "card": "@bells.west.60", "sub": "@bells.of", "to": "everyone" }]
     },
-    "west_90": {
-      "when": { "value": "west_points", "at_least": 90 },
-      "do": [{ "card": "@bells.west.90", "sub": "@bells.of", "to": "everyone" }]
-    },
     "west_120": {
       "when": { "all": [{ "value": "west_points", "at_least": 120 }, { "is": "=west_points > east_points" }] },
-      "do": [{ "finish": "west_points" }, { "end": "won", "side": "west", "why": "@bells.won" }]
+      "do": [{ "finish": "west_points" }, { "fail": "east_points" }, { "end": "won", "side": "west", "why": "@bells.won" }]
     },
     "west_has_all": {
       "when": {
@@ -401,23 +567,15 @@
         ]
       },
       "stays_true": "1:30",
-      "do": [{ "finish": "west_points" }, { "end": "won", "side": "west", "why": "@bells.swept" }]
-    },
-    "east_30": {
-      "when": { "value": "east_points", "at_least": 30 },
-      "do": [{ "card": "@bells.east.30", "sub": "@bells.of", "to": "everyone" }]
+      "do": [{ "finish": "west_points" }, { "fail": "east_points" }, { "end": "won", "side": "west", "why": "@bells.swept" }]
     },
     "east_60": {
       "when": { "value": "east_points", "at_least": 60 },
       "do": [{ "card": "@bells.east.60", "sub": "@bells.of", "to": "everyone" }]
     },
-    "east_90": {
-      "when": { "value": "east_points", "at_least": 90 },
-      "do": [{ "card": "@bells.east.90", "sub": "@bells.of", "to": "everyone" }]
-    },
     "east_120": {
       "when": { "all": [{ "value": "east_points", "at_least": 120 }, { "is": "=east_points > west_points" }] },
-      "do": [{ "finish": "east_points" }, { "end": "won", "side": "east", "why": "@bells.won" }]
+      "do": [{ "finish": "east_points" }, { "fail": "west_points" }, { "end": "won", "side": "east", "why": "@bells.won" }]
     },
     "east_has_all": {
       "when": {
@@ -442,20 +600,419 @@
         ]
       },
       "stays_true": "1:30",
-      "do": [{ "finish": "east_points" }, { "end": "won", "side": "east", "why": "@bells.swept" }]
+      "do": [{ "finish": "east_points" }, { "fail": "west_points" }, { "end": "won", "side": "east", "why": "@bells.swept" }]
     },
     "time_is_up": {
       "when": { "after": "15:00" },
       "do": [
         {
           "if": { "is": "=west_points > east_points" },
-          "then": [{ "finish": "west_points" }, { "end": "won", "side": "west", "why": "@bells.time_up" }]
+          "then": [{ "finish": "west_points" }, { "fail": "east_points" }, { "end": "won", "side": "west", "why": "@bells.time_up" }]
         },
         {
           "if": { "is": "=east_points > west_points" },
-          "then": [{ "finish": "east_points" }, { "end": "won", "side": "east", "why": "@bells.time_up" }]
+          "then": [{ "finish": "east_points" }, { "fail": "west_points" }, { "end": "won", "side": "east", "why": "@bells.time_up" }]
         },
+        { "fail": "west_points" },
+        { "fail": "east_points" },
         { "end": "even" }
+      ]
+    },
+    "west_100": {
+      "when": { "value": "west_points", "at_least": 100 },
+      "do": [{ "card": "@bells.west.100", "sub": "@bells.of", "to": "everyone" }]
+    },
+    "east_100": {
+      "when": { "value": "east_points", "at_least": 100 },
+      "do": [{ "card": "@bells.east.100", "sub": "@bells.of", "to": "everyone" }]
+    },
+    "church_rings_west": {
+      "when": { "all": [{ "holds": "church", "side": "west" }, { "not": { "value": "church_is", "equals": "west" } }] },
+      "stays_true": "0:03",
+      "repeat": { "rest": "0:03" },
+      "do": [
+        { "set": "church_is", "to": "west" },
+        {
+          "use": "ring",
+          "at": "church",
+          "for_side": "west",
+          "other_side": "east",
+          "ours": "@bells.m.church.ours",
+          "theirs": "@bells.m.church.theirs"
+        }
+      ]
+    },
+    "church_rings_east": {
+      "when": { "all": [{ "holds": "church", "side": "east" }, { "not": { "value": "church_is", "equals": "east" } }] },
+      "stays_true": "0:03",
+      "repeat": { "rest": "0:03" },
+      "do": [
+        { "set": "church_is", "to": "east" },
+        {
+          "use": "ring",
+          "at": "church",
+          "for_side": "east",
+          "other_side": "west",
+          "ours": "@bells.m.church.ours",
+          "theirs": "@bells.m.church.theirs"
+        }
+      ]
+    },
+    "church_is_silent": {
+      "when": {
+        "all": [
+          { "not": { "holds": "church", "side": "west" } },
+          { "not": { "holds": "church", "side": "east" } },
+          { "not": { "value": "church_is", "equals": "silent" } }
+        ]
+      },
+      "stays_true": "0:05",
+      "repeat": { "rest": "0:03" },
+      "do": [
+        { "set": "church_is", "to": "silent" },
+        { "mark": "@bells.m.church.silent", "place": "church", "ink": "black", "to": "west" },
+        { "mark": "@bells.m.church.silent", "place": "church", "ink": "black", "to": "east" }
+      ]
+    },
+    "mill_rings_west": {
+      "when": { "all": [{ "holds": "mill", "side": "west" }, { "not": { "value": "mill_is", "equals": "west" } }] },
+      "stays_true": "0:03",
+      "repeat": { "rest": "0:03" },
+      "do": [
+        { "set": "mill_is", "to": "west" },
+        {
+          "use": "ring",
+          "at": "mill",
+          "for_side": "west",
+          "other_side": "east",
+          "ours": "@bells.m.mill.ours",
+          "theirs": "@bells.m.mill.theirs"
+        }
+      ]
+    },
+    "mill_rings_east": {
+      "when": { "all": [{ "holds": "mill", "side": "east" }, { "not": { "value": "mill_is", "equals": "east" } }] },
+      "stays_true": "0:03",
+      "repeat": { "rest": "0:03" },
+      "do": [
+        { "set": "mill_is", "to": "east" },
+        {
+          "use": "ring",
+          "at": "mill",
+          "for_side": "east",
+          "other_side": "west",
+          "ours": "@bells.m.mill.ours",
+          "theirs": "@bells.m.mill.theirs"
+        }
+      ]
+    },
+    "mill_is_silent": {
+      "when": {
+        "all": [
+          { "not": { "holds": "mill", "side": "west" } },
+          { "not": { "holds": "mill", "side": "east" } },
+          { "not": { "value": "mill_is", "equals": "silent" } }
+        ]
+      },
+      "stays_true": "0:05",
+      "repeat": { "rest": "0:03" },
+      "do": [
+        { "set": "mill_is", "to": "silent" },
+        { "mark": "@bells.m.mill.silent", "place": "mill", "ink": "black", "to": "west" },
+        { "mark": "@bells.m.mill.silent", "place": "mill", "ink": "black", "to": "east" }
+      ]
+    },
+    "quarry_rings_west": {
+      "when": { "all": [{ "holds": "quarry", "side": "west" }, { "not": { "value": "quarry_is", "equals": "west" } }] },
+      "stays_true": "0:03",
+      "repeat": { "rest": "0:03" },
+      "do": [
+        { "set": "quarry_is", "to": "west" },
+        {
+          "use": "ring",
+          "at": "quarry",
+          "for_side": "west",
+          "other_side": "east",
+          "ours": "@bells.m.quarry.ours",
+          "theirs": "@bells.m.quarry.theirs"
+        }
+      ]
+    },
+    "quarry_rings_east": {
+      "when": { "all": [{ "holds": "quarry", "side": "east" }, { "not": { "value": "quarry_is", "equals": "east" } }] },
+      "stays_true": "0:03",
+      "repeat": { "rest": "0:03" },
+      "do": [
+        { "set": "quarry_is", "to": "east" },
+        {
+          "use": "ring",
+          "at": "quarry",
+          "for_side": "east",
+          "other_side": "west",
+          "ours": "@bells.m.quarry.ours",
+          "theirs": "@bells.m.quarry.theirs"
+        }
+      ]
+    },
+    "quarry_is_silent": {
+      "when": {
+        "all": [
+          { "not": { "holds": "quarry", "side": "west" } },
+          { "not": { "holds": "quarry", "side": "east" } },
+          { "not": { "value": "quarry_is", "equals": "silent" } }
+        ]
+      },
+      "stays_true": "0:05",
+      "repeat": { "rest": "0:03" },
+      "do": [
+        { "set": "quarry_is", "to": "silent" },
+        { "mark": "@bells.m.quarry.silent", "place": "quarry", "ink": "black", "to": "west" },
+        { "mark": "@bells.m.quarry.silent", "place": "quarry", "ink": "black", "to": "east" }
+      ]
+    },
+    "west_without_people": {
+      "note": "Whoever plays alone, or beside each other, plays against the AI. It sends somebody to each bell and later the nearest to whichever isn't theirs.",
+      "when": { "players": "west", "at_most": 0 },
+      "stays_true": "0:03",
+      "repeat": { "rest": "0:05" },
+      "do": [
+        { "set": "west_led_by_ai", "to": true },
+        { "owner": "west_squad_1", "to": "ai", "place": "church" },
+        { "owner": "west_gun", "to": "ai", "place": "church" },
+        { "owner": "west_vehicle", "to": "ai", "place": "church" },
+        { "owner": "west_riders", "to": "ai", "place": "church" },
+        { "owner": "west_squad_2", "to": "ai", "place": "mill" },
+        { "owner": "west_tank", "to": "ai", "place": "mill" },
+        { "owner": "west_carriers", "to": "ai", "place": "mill" },
+        { "owner": "west_squad_3", "to": "ai", "place": "quarry" },
+        { "owner": "west_scouts", "to": "ai", "place": "quarry" },
+        { "owner": "west_snipers", "to": "ai", "place": "quarry" },
+        { "owner": "west_rockets", "to": "ai", "place": "quarry" },
+        { "event": "west_calls_shells", "on": true }
+      ]
+    },
+    "west_goes_on_without": {
+      "when": { "all": [{ "after": "2:30" }, { "value": "west_led_by_ai" }] },
+      "repeat": { "rest": "0:45" },
+      "do": [
+        {
+          "if": { "not": { "holds": "church", "side": "west" } },
+          "then": [
+            {
+              "nearest": [
+                "west_squad_1",
+                "west_squad_2",
+                "west_squad_3",
+                "west_vehicle",
+                "west_riders",
+                "west_tank",
+                "west_carriers",
+                "west_squad_4",
+                "west_squad_5",
+                "west_vehicle_2",
+                "west_vehicle_3"
+              ],
+              "to": "church",
+              "at_least": 3,
+              "calm": true,
+              "as": "helper"
+            },
+            { "if": { "is": "=helper" }, "then": [{ "owner": "$helper", "to": "ai", "place": "church" }] }
+          ]
+        },
+        {
+          "if": { "not": { "holds": "mill", "side": "west" } },
+          "then": [
+            {
+              "nearest": [
+                "west_squad_1",
+                "west_squad_2",
+                "west_squad_3",
+                "west_vehicle",
+                "west_riders",
+                "west_tank",
+                "west_carriers",
+                "west_squad_4",
+                "west_squad_5",
+                "west_vehicle_2",
+                "west_vehicle_3"
+              ],
+              "to": "mill",
+              "at_least": 3,
+              "calm": true,
+              "as": "helper"
+            },
+            { "if": { "is": "=helper" }, "then": [{ "owner": "$helper", "to": "ai", "place": "mill" }] }
+          ]
+        },
+        {
+          "if": { "not": { "holds": "quarry", "side": "west" } },
+          "then": [
+            {
+              "nearest": [
+                "west_squad_1",
+                "west_squad_2",
+                "west_squad_3",
+                "west_vehicle",
+                "west_riders",
+                "west_tank",
+                "west_carriers",
+                "west_squad_4",
+                "west_squad_5",
+                "west_vehicle_2",
+                "west_vehicle_3"
+              ],
+              "to": "quarry",
+              "at_least": 3,
+              "calm": true,
+              "as": "helper"
+            },
+            { "if": { "is": "=helper" }, "then": [{ "owner": "$helper", "to": "ai", "place": "quarry" }] }
+          ]
+        }
+      ]
+    },
+    "west_is_back": {
+      "when": { "all": [{ "players": "west", "at_least": 1 }, { "value": "west_led_by_ai" }] },
+      "repeat": { "rest": "0:05" },
+      "do": [{ "set": "west_led_by_ai", "to": false }, { "each": { "of": "west" }, "as": "g", "do": [{ "owner": "$g", "to": "player" }] }]
+    },
+    "east_without_people": {
+      "note": "Whoever plays alone, or beside each other, plays against the AI. It sends somebody to each bell and later the nearest to whichever isn't theirs.",
+      "when": { "players": "east", "at_most": 0 },
+      "stays_true": "0:03",
+      "repeat": { "rest": "0:05" },
+      "do": [
+        { "set": "east_led_by_ai", "to": true },
+        { "owner": "east_squad_1", "to": "ai", "place": "church" },
+        { "owner": "east_gun", "to": "ai", "place": "church" },
+        { "owner": "east_vehicle", "to": "ai", "place": "church" },
+        { "owner": "east_riders", "to": "ai", "place": "church" },
+        { "owner": "east_squad_3", "to": "ai", "place": "mill" },
+        { "owner": "east_scouts", "to": "ai", "place": "mill" },
+        { "owner": "east_snipers", "to": "ai", "place": "mill" },
+        { "owner": "east_rockets", "to": "ai", "place": "mill" },
+        { "owner": "east_squad_2", "to": "ai", "place": "quarry" },
+        { "owner": "east_tank", "to": "ai", "place": "quarry" },
+        { "owner": "east_carriers", "to": "ai", "place": "quarry" },
+        { "event": "east_calls_shells", "on": true }
+      ]
+    },
+    "east_goes_on_without": {
+      "when": { "all": [{ "after": "2:30" }, { "value": "east_led_by_ai" }] },
+      "repeat": { "rest": "0:45" },
+      "do": [
+        {
+          "if": { "not": { "holds": "church", "side": "east" } },
+          "then": [
+            {
+              "nearest": [
+                "east_squad_1",
+                "east_squad_2",
+                "east_squad_3",
+                "east_vehicle",
+                "east_riders",
+                "east_tank",
+                "east_carriers",
+                "east_squad_4",
+                "east_squad_5",
+                "east_vehicle_2",
+                "east_vehicle_3"
+              ],
+              "to": "church",
+              "at_least": 3,
+              "calm": true,
+              "as": "helper"
+            },
+            { "if": { "is": "=helper" }, "then": [{ "owner": "$helper", "to": "ai", "place": "church" }] }
+          ]
+        },
+        {
+          "if": { "not": { "holds": "mill", "side": "east" } },
+          "then": [
+            {
+              "nearest": [
+                "east_squad_1",
+                "east_squad_2",
+                "east_squad_3",
+                "east_vehicle",
+                "east_riders",
+                "east_tank",
+                "east_carriers",
+                "east_squad_4",
+                "east_squad_5",
+                "east_vehicle_2",
+                "east_vehicle_3"
+              ],
+              "to": "mill",
+              "at_least": 3,
+              "calm": true,
+              "as": "helper"
+            },
+            { "if": { "is": "=helper" }, "then": [{ "owner": "$helper", "to": "ai", "place": "mill" }] }
+          ]
+        },
+        {
+          "if": { "not": { "holds": "quarry", "side": "east" } },
+          "then": [
+            {
+              "nearest": [
+                "east_squad_1",
+                "east_squad_2",
+                "east_squad_3",
+                "east_vehicle",
+                "east_riders",
+                "east_tank",
+                "east_carriers",
+                "east_squad_4",
+                "east_squad_5",
+                "east_vehicle_2",
+                "east_vehicle_3"
+              ],
+              "to": "quarry",
+              "at_least": 3,
+              "calm": true,
+              "as": "helper"
+            },
+            { "if": { "is": "=helper" }, "then": [{ "owner": "$helper", "to": "ai", "place": "quarry" }] }
+          ]
+        }
+      ]
+    },
+    "east_is_back": {
+      "when": { "all": [{ "players": "east", "at_least": 1 }, { "value": "east_led_by_ai" }] },
+      "repeat": { "rest": "0:05" },
+      "do": [{ "set": "east_led_by_ai", "to": false }, { "each": { "of": "east" }, "as": "g", "do": [{ "owner": "$g", "to": "player" }] }]
+    },
+    "west_calls_shells": {
+      "off": true,
+      "note": "The AI has its barrage, too, and uses it on the church once the others are in it.",
+      "when": { "all": [{ "after": "5:00" }, { "holds": "church", "side": "east" }, { "value": "west_led_by_ai" }] },
+      "stays_true": "0:40",
+      "do": [
+        { "card": "@bells.shells.church.soon", "sub": "@bells.shells.sub", "to": "everyone" },
+        { "wait": "0:20" },
+        { "fire": "church", "size": "medium", "for": "0:20" }
+      ]
+    },
+    "east_calls_shells": {
+      "off": true,
+      "note": "The AI has its barrage, too, and uses it on the church once the others are in it.",
+      "when": { "all": [{ "after": "5:00" }, { "holds": "church", "side": "west" }, { "value": "east_led_by_ai" }] },
+      "stays_true": "0:40",
+      "do": [
+        { "card": "@bells.shells.church.soon", "sub": "@bells.shells.sub", "to": "everyone" },
+        { "wait": "0:20" },
+        { "fire": "church", "size": "medium", "for": "0:20" }
+      ]
+    }
+  },
+  "own_steps": {
+    "ring": {
+      "blanks": { "at": "place", "for_side": "side", "other_side": "side", "ours": "text", "theirs": "text" },
+      "do": [
+        { "mark": "$ours", "place": "$at", "to": "$for_side" },
+        { "mark": "$theirs", "place": "$at", "ink": "red", "to": "$other_side" }
       ]
     }
   },

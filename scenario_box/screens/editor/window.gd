@@ -226,6 +226,7 @@ const BASICS := ["groups", "triggers", "goals", "works", "buildings", "props"]
 const LITTLE := Vector2(124, 74)      # the small maps on the first page
 ## Gives the copy of a map on this PC, or {}: `find` in format/atlas.gd. Not set where there are none.
 var find_survey := Callable()
+var makes_land := false           # see editor.gd
 var _overview: Control           # overview.gd, the small map in the walk view
 var _overview_wish = null         # true or false once the maker has said so. Before, it is there where there is room
 var _with_overview: Button               # pressed while that is wanted
@@ -1114,7 +1115,7 @@ func _changed(ids: Array) -> void:
 		if mode == "walking":
 			_again.visible = not _ground_follows and _land_drawn() != _land_shown
 			field_view.land_changed()
-			_again_text.text = _say("walk.land_nearly" if field_view.ground_shows_all() else "walk.land_later")
+			_again_text.text = _what_waits()
 	if mode == "walking":
 		field_view.refresh()
 		said.emit({"m": "show", "ids": ids})
@@ -1719,7 +1720,7 @@ func _layer_row(which: String) -> Control:
 			box.border_width_left = 2
 			box.border_color = look.ACCENT
 		row.add_theme_stylebox_override(state, box)
-	row.pressed.connect(desk.take_layer.bind(which))
+	row.pressed.connect(_press_layer.bind(which))
 	var hidden: bool = desk.hidden.has(which)
 	var inside: HBoxContainer = look.row(2)
 	inside.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -1761,6 +1762,13 @@ func _layer_row(which: String) -> Control:
 	inside.add_child(after)
 	show.call(false)
 	return row
+
+
+# Whoever opens a row of the land that has nothing yet wants the first one, so its tool is in the hand at once.
+func _press_layer(which: String) -> void:
+	desk.take_layer(which)
+	if desk.is_land(which) and which != "country.starts" and desk.ids(which).is_empty() and not desk.locked.has(which) and not desk.hidden.has(which) and desk.tool.layer == "" and hand.placing.is_empty():
+		desk.take_tool(which, desk.kinds(which)[0])
 
 
 func _small(sign: String, strong: bool, press: Callable, tip: String) -> Button:
@@ -2108,7 +2116,7 @@ func side_choices() -> Array:
 ## Says where a layer of the land comes from, because that decides what a change does.
 func _fill_land_note() -> void:
 	var which: String = desk.layer
-	_land_note.visible = desk.has_by_itself(which) and not _side_box.visible
+	_land_note.visible = desk.has_by_itself(which) and not _side_box.visible and not is_made_land()
 	if not _land_note.visible:
 		return
 	parts.clear(_land_note)
@@ -2127,6 +2135,30 @@ func _fill_land_note() -> void:
 
 
 func _fill_list() -> void:
+	_fill_rows()
+	_bring_row.call_deferred()
+
+
+# What was chosen on the map comes into sight in the list, once. After that the maker scrolls as they like.
+func _bring_row() -> void:
+	var now: String = desk.chosen[-1] if not desk.chosen.is_empty() else ""
+	if now == _row_brought or not is_inside_tree():
+		return
+	_row_brought = now
+	await get_tree().process_frame
+	for row in _list.get_children():
+		if row.has_meta("id") and row.get_meta("id") == now and not row.is_queued_for_deletion():
+			var over: Node = _list.get_parent()
+			while over != null and not over is ScrollContainer:
+				over = over.get_parent()
+			if over != null:
+				over.ensure_control_visible(row)
+			return
+
+var _row_brought := ""
+
+
+func _fill_rows() -> void:
 	parts.clear(_list)
 	_tabs.visible = desk.work == "map"
 	_find.get_parent().visible = _list_kind == "things"
@@ -2745,7 +2777,7 @@ func choose_piece(near: Rect2) -> void:
 		for name in PURPOSES[purpose]:
 			for one in ready:
 				if one.file.get_file().get_basename() == name:
-					all.append([one.file, "%s. %s" % [one.name, one.get("about", "")], "", _say("pieces.for." + purpose)])
+					all.append([one.file, one.name, one.get("about", ""), _say("pieces.for." + purpose)])
 	for one in ready:
 		if not all.any(func(row: Array) -> bool: return row[0] == one.file):
 			all.append([one.file, one.name, "", _say("pieces.ready")])
@@ -2758,8 +2790,11 @@ func hold_piece(file: String) -> void:
 	if not read.get("piece") is Dictionary or read.piece.is_empty():
 		toast(_say("pieces.broken", {"what": file.get_file().get_basename(), "why": ""}))
 		return
-	hand.hold_copy(read.piece)
+	hand.hold_copy(read.piece, true, ALONG.get(file.get_file().get_basename(), -1) if file.begins_with(home) else -1)
 	_show_hint()
+
+# These are made for a road, and so it runs in them, in degrees.
+const ALONG := {"roadblock": 0, "column": 90}
 
 
 func _fill_piece_rows(all: Array) -> void:
@@ -2793,9 +2828,7 @@ func _fill_piece_rows(all: Array) -> void:
 		words.add_child(name)
 		words.add_child(look.label(_say("pieces.size_one" if int(one.get("things", 0)) == 1 else "pieces.size", {"count": int(one.get("things", 0)), "wide": roundi(one.size[0]), "deep": roundi(one.size[1])}), 12, look.FAINT))
 		inside.add_child(words)
-		row.pressed.connect(func() -> void:
-			hand.hold_copy(read.piece)
-			_show_hint())
+		row.pressed.connect(hold_piece.bind(one.file))
 		_list.add_child(row)
 
 
@@ -2924,7 +2957,7 @@ func _go_to_problem(f: Dictionary) -> void:
 		desk.take_tool("", "")
 		choose_thing(id, _step_of(str(f.get("spot", ""))))
 	elif symbols.is_point(f.get("at")):
-		go_to(Vector2(f.at[0], f.at[1]))
+		show_spot(Vector2(f.at[0], f.at[1]))
 
 
 ## The step or condition that a spot lies in: "do.1.then.0" for "do.1.then.0.place".
@@ -2950,6 +2983,41 @@ func look_at_thing(id: String) -> void:
 		if (area.size * view.zoom).x > view.size.x or (area.size * view.zoom).y > view.size.y:
 			view.fit(area)
 		view.go_to(area.get_center())
+
+
+## Goes there and puts a ring around it for a moment, for places that can't be chosen.
+func show_spot(p: Vector2, reach := 0.0) -> void:
+	if reach > 0.0:
+		go_to_area(Rect2(p, Vector2.ZERO).grow(maxf(reach * 1.6, 160.0)))
+	else:
+		go_to(p)
+	_spot = {"at": p, "reach": maxf(reach, 12.0)}
+	var now := _spot
+	_refresh_spot()
+	_root.get_tree().create_timer(SPOT_SECONDS).timeout.connect(func() -> void:
+		if is_same(_spot, now):
+			_spot = {}
+			_refresh_spot())
+
+const SPOT_SECONDS := 3.0
+var _spot := {}
+
+
+func _refresh_spot() -> void:
+	view.refresh_over()
+	if hand.view != view:
+		hand.view.refresh_over()
+
+
+# The ring lies on the ground, so in 3D it is an ellipse.
+func _draw_spot(on: Control, there: Control) -> void:
+	if _spot.is_empty():
+		return
+	var ring := PackedVector2Array()
+	for i in 65:
+		ring.append(there.to_screen(_spot.at + Vector2.from_angle(TAU * i / 64.0) * _spot.reach))
+	on.draw_polyline(ring, Color(symbols.PAPER, 0.9), 6.0, true)
+	on.draw_polyline(ring, look.ACCENT, 3.0, true)
 
 
 func go_to(p: Vector2) -> void:
@@ -3156,6 +3224,7 @@ func _pointer() -> Variant:
 
 # What is in the hand shows in both views, and a ring in the other one says where the mouse is.
 func _draw_hand(on: Control, shown: Control) -> void:
+	_draw_spot(on, shown)
 	if hand.view == shown:
 		hand.draw(on)
 	elif beside:
@@ -3187,7 +3256,7 @@ func _draw_over(on: Control) -> void:
 	on.draw_polyline(PackedVector2Array([from + Vector2(0, -6), from, from + Vector2(wide, 0), from + Vector2(wide, -6)]), symbols.INK, 1.6, true)
 	view.write(on, from + Vector2(wide * 0.5, -9), "%d m" % roundi(step), 12)
 	if view.stale and not view.on_ground:
-		view.write(on, Vector2(on.size.x * 0.5, 24), _say("land.working"), 14)
+		hand.write_on_dark(on, Vector2(on.size.x * 0.5, on.size.y - 40), _say("land.working"), look.SOFT)
 
 
 # --- An assistant works on it, too ---------------------------------------------------------------
@@ -3538,6 +3607,9 @@ func _key(event: InputEventKey, writing: bool) -> bool:
 	if event.keycode == KEY_L and not ctrl and view.visible:
 		_sight.button_pressed = not _sight.button_pressed
 		return true
+	if event.keycode == KEY_L and not ctrl and is_in_3d():
+		toast(_say("sight.flat_only"))
+		return true
 	if is_in_3d() and event.keycode in [KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN, KEY_P, KEY_PLUS, KEY_EQUAL, KEY_KP_ADD, KEY_MINUS, KEY_KP_SUBTRACT]:
 		return false            # these move the camera there, or mean nothing
 	match event.keycode:
@@ -3605,15 +3677,26 @@ func _key(event: InputEventKey, writing: bool) -> bool:
 
 ## The land as the map's code makes it, without anything that the maker drew or took away, while O or its button is held down.
 ## It comes from the copy of the map on this PC.
+## The map as it is without the maker's changes, by its code alone.
+func _map_before() -> Dictionary:
+	var of: Dictionary = _table(desk.edits.scenario.get("map")).duplicate()
+	for drawn in ["country", "buildings", "works", "changes", "props", "craters"]:
+		of.erase(drawn)
+	return of
+
+
+## Whether all of this land was made for the scenario, so that the game has none of its own under this code.
+func is_made_land() -> bool:
+	return makes_land and desk.is_all_drawn() and (not find_survey.is_valid() or find_survey.call(_map_before()).is_empty())
+
+
 func show_before(on: bool) -> void:
 	if _before != null:
 		_before.queue_free()
 		_before = null
 	if not on or not find_survey.is_valid() or not view.visible:
 		return
-	var of: Dictionary = _table(desk.edits.scenario.get("map")).duplicate()
-	for drawn in ["country", "buildings", "works", "changes", "props", "craters"]:
-		of.erase(drawn)
+	var of := _map_before()
 	if find_survey.call(of).is_empty():
 		toast(_say("before.none"))
 		return
@@ -3819,6 +3902,13 @@ func _group() -> void:
 	toast(_say("group.done"), 3.0)
 
 
+func take_apart() -> void:
+	desk.do(_say("do.apart"), func(all: Array) -> void:
+		for id in all:
+			desk.edits.change(id, {"part_of": null}))
+	toast(_say("many.apart_done"), 3.0)
+
+
 func save_piece() -> void:
 	var piece: Dictionary = desk.copy()
 	if piece.is_empty():
@@ -3933,7 +4023,7 @@ func _open_menu(at: Vector2, p: Vector2) -> void:
 		var over: Label = look.heading(_say("menu.here"))
 		all.add_child(parts.padded(over, 12, 8, 2))
 		for id in here.slice(0, MOST_HERE):
-			add.call("", _say("key.alt_click") if id == here[0] else "", desk.choose.bind([id]), true, desk.title_of(id))
+			add.call("", _say("key.alt_click") if id == here[0] else "", desk.choose.bind([id]), true, desk.title_of(id) + ("" if desk.where_is(id) == "" else ", " + desk.where_is(id)))
 	hand.view.add_child(_menu)
 	_menu.reset_size()
 	_menu.position = at.min(hand.view.size - _menu.size - Vector2(8, 8)).max(Vector2.ZERO)
@@ -3973,6 +4063,8 @@ func _offer_orders(add: Callable, p: Vector2) -> void:
 	if by_road:
 		add.call("menu.by_road" if some.all(func(id: String) -> bool: return quick.way_of(id).is_empty()) else "menu.by_road_then", _say("key.shift_right") if _is_convoy(some) else "",
 			_drive.bind(some, goal))
+	elif there.route == "" and not desk.survey.is_empty() and not some.any(quick.drives):
+		add.call("menu.under_cover" if some.all(func(id: String) -> bool: return quick.way_of(id).is_empty()) else "menu.under_cover_then", "", _sneak.bind(some, goal))
 	if some.all(func(id: String) -> bool: return not quick.way_of(id).is_empty()):
 		if there.route != "":
 			add.call("menu.walk_route_then", "", _then_order.bind(some, "move", p))
@@ -4007,6 +4099,11 @@ func _is_convoy(some: Array) -> bool:
 func _drive(some: Array, to: Vector2) -> void:
 	var why: String = quick.drive_to(some, to)
 	toast(why if why != "" else _say("hint.by_road"))
+
+
+func _sneak(some: Array, to: Vector2) -> void:
+	var got: Array = quick.sneak_to(some, to)
+	toast(got[0] if got[0] != "" else _say("hint.under_cover", {"seen": roundi(got[1] / 10.0) * 10, "straight": roundi(got[2] / 10.0) * 10}), 8.0)
 
 
 ## The names of the route and the area under a point, or "".
@@ -4878,6 +4975,21 @@ func _walk_there() -> void:
 
 ## Towns, roads, rivers, woods and high ground can't change on a map that stands. So the map is left, made anew, and the maker
 ## is where they were.
+## Names what is only see-through in 3D so far, the newest first.
+func _what_waits() -> String:
+	var waits: Dictionary = field_view.land_waits()
+	if waits.is_empty():
+		return _say("walk.land_nearly" if field_view.ground_shows_all() else "walk.land_later")
+	var names := []
+	for id in waits:
+		names.append(_say("walk.taken_away", {"what": look.plain(desk.name_of(id).replace("_", " ").capitalize(), 24)}) if waits[id] else look.plain(desk.title_of(id), 24))
+	names.reverse()
+	var some := ", ".join(names.slice(0, 3))
+	if names.size() > 3:
+		some = _say("walk.and_more", {"some": some, "count": names.size() - 3})
+	return _say("walk.land_waits", {"what": some})
+
+
 func build_again() -> void:
 	if mode != "walking":
 		return

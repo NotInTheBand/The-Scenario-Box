@@ -24,6 +24,8 @@ var folders := {}
 var map_look := "game"            # how the land looks at first, see land_look.gd
 var wants_beside := false         # the flat map and the 3D view side by side, where there is room
 ## Finds and reads pictures of battlefields: photos.gd. Without it there is only what is drawn.
+## True in the World Editor: a map that has no copy on this PC was made there, so there is no other land to go back to.
+var makes_land := false
 var photos: RefCounted
 
 var _load: Callable
@@ -151,6 +153,7 @@ func open() -> void:
 		window.ground.find = photos.find
 		window.ground.read = photos.read
 		window.find_survey = photos.atlas.find
+		window.makes_land = makes_land
 	window.wants_beside = wants_beside
 	window.parts = parts
 	window.symbols = symbols

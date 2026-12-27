@@ -33,7 +33,14 @@ func read(survey: Dictionary) -> Array:
 			woods.append([outline, frame])
 	var out := []
 	var bridges := _spots(survey.get("bridges"))
-	if bridges.size() in range(1, FEW_BRIDGES + 1):
+	# Where there are fords, too, a bridge isn't the only way over.
+	var fords := _spots(land.fords.values() if land.get("fords") is Dictionary else [])
+	if not fords.is_empty():
+		var over := bridges + fords
+		if over.size() <= FEW_BRIDGES:
+			over.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.length_squared() < b.length_squared())
+			out.append({"what": "crossing", "count": over.size(), "at": over[0], "reach": 60.0})
+	elif bridges.size() in range(1, FEW_BRIDGES + 1):
 		bridges.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.length_squared() < b.length_squared())
 		out.append({"what": "bridge", "count": bridges.size(), "at": bridges[0], "reach": 60.0})
 	var beside := _road_along(_lines(land, "roads"), woods)

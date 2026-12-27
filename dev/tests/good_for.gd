@@ -53,6 +53,8 @@ func survey(country: Dictionary, more := {}) -> Dictionary:
 
 
 func _each() -> void:
+	var over: Array = good.read(survey({"woods": {"a": {"outline": square(0, 0, 160)}}, "fords": {"f": {"at": [50, 0]}}}, {"bridges": [{"at": [200, 0]}]}))
+	check(over.size() == 1 and over[0].what == "crossing" and over[0].count == 2 and over[0].at == Vector2(50, 0), "with a ford the bridge isn't the only way over")
 	check(kinds(survey({"towns": {}})) == ["open"], "a map with nothing on it is open")
 	check(kinds(survey({"woods": {"a": {"outline": square(0, 0, 250)}}})) == ["wooded"], "a quarter of wood is a wooded map")
 	check(kinds(survey({"woods": {"a": {"outline": square(0, 0, 160)}}})) == [], "a tenth is neither")

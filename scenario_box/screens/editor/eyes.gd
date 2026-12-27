@@ -96,7 +96,6 @@ func _look_again() -> void:
 		sight.setup(ground)
 
 
-const SIDES := ["east", "southeast", "south", "southwest", "west", "northwest", "north", "northeast"]      # as the rays go
 const OPEN := 200.0             # so far in sight is open land to cross
 const CLOSE := 80.0             # and so near is close enough to surprise somebody
 
@@ -122,10 +121,10 @@ func in_words(p: Vector2) -> String:
 		some.sort()
 		var usual: float = some[part / 2]
 		if usual >= OPEN:
-			open.append(SIDES[k])
+			open.append(desk.SIDES[k])
 			least = minf(least, usual)
 		elif usual <= CLOSE:
-			close.append(SIDES[k])
+			close.append(desk.SIDES[k])
 			nearest = maxf(nearest, usual)
 	var out := []
 	if open.size() == 8:
@@ -143,8 +142,33 @@ func in_words(p: Vector2) -> String:
 func _said(key: String, sides: Array, with: Dictionary) -> String:
 	if sides.size() > 4:
 		key += "_but"
-		sides = SIDES.filter(func(n: String) -> bool: return n not in sides)
+		sides = desk.SIDES.filter(func(n: String) -> bool: return n not in sides)
 	return words.call("sight." + key, with.merged({"where": _named(sides)}))
+
+
+## Tells of a point whether somebody at one of these places sees it.
+func seen_from(places: Array) -> Callable:
+	if desk.survey.is_empty():
+		return func(_p: Vector2) -> bool: return false
+	_look_again()
+	var all := []
+	for at in places:
+		var far: PackedFloat32Array = sight.far(at, REACH)
+		all.append([at, far, sight.gaps(at, far)])
+	return func(p: Vector2) -> bool:
+		for one in all:
+			var d: float = p.distance_to(one[0])
+			var ray := posmod(roundi((p - one[0]).angle() / TAU * one[1].size()), one[1].size())
+			if d < one[1][ray] and not _in_gap(one[2][ray] if ray < one[2].size() else PackedFloat32Array(), d):
+				return true
+		return false
+
+
+static func _in_gap(some: PackedFloat32Array, d: float) -> bool:
+	for i in range(0, some.size() - 1, 2):
+		if d >= some[i] and d <= some[i + 1]:
+			return true
+	return false
 
 
 func _named(sides: Array) -> String:

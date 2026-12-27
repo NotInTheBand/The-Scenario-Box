@@ -95,7 +95,7 @@ func _list() -> void:
 	_all.add_child(look.gap(4))
 	for id in mission.ids("unit_types"):
 		var e: Dictionary = mission.entry(id)
-		var all: VBoxContainer = sheet._pages.seats.card(sheet, _all, id)
+		var all: VBoxContainer = sheet.page("seats").card(sheet, _all, id)
 		all.add_child(look.paragraph(mission.title(id), 1, 16, look.INK, 600))
 		all.add_child(look.paragraph(say("unit.made_from", {"unit": mission.unit_name(e.get("from"))}), 1, 13, look.FAINT))
 		var what := changed(e).slice(0, 12).map(func(f: String) -> String: return "%s %s" % [_fields()[f].get("menu", f), _text(f, e[f])])

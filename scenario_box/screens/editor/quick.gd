@@ -283,6 +283,10 @@ func conditions_by_name() -> Array:
 			for one in _what_happens(id):
 				var entry: Dictionary = one[0] if not one[0].has("near") else one[0].merged({"of": id})
 				out.append([entry, say("when.of", {"who": desk.title_of(id), "what": one[1]}), "", say("then.by_name"), "", look.words.get("map.also." + ("enters" if one[0].has("near") else str(one[0].keys()[0])), "")])
+	# "Our squad reaches Mill", for as many as a list can hold.
+	for id in mission.ids("groups").slice(0, 24):
+		for place in mission.ids("areas").slice(0, 12):
+			out.append([{"enters": mission.name_of(place), "who": mission.name_of(id)}, say("when.of", {"who": desk.title_of(id), "what": say("when.enters_named", {"place": desk.title_of(place)})}), "", say("then.by_name"), "", look.words.get("map.also.enters", "")])
 	return out
 
 
@@ -376,6 +380,7 @@ func _new_trigger(named: String, condition: Dictionary, step: Dictionary, before
 	var made := _make_trigger(named, condition, step, before)
 	if made == "":
 		return
+	window.filling(made)
 	desk.choose([made])
 	if window._mission_sheet.view == "script":
 		window._mission_sheet.show_as("lines")

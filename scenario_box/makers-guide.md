@@ -77,7 +77,7 @@ The upper rows on the left are things you put on the land: trenches, wire, mines
 - A plateau is something else: high ground with cliffs, which is climbed only by its ramps. A new one has a ramp in its longest side.
 - **Ready-made** beside the tools lists places by what they are for: a strongpoint or a roadblock to hold, a gully or an orchard to get close, a farm yard to look lived in. Choose one and click where it goes. What has a front turns to the enemy while you carry it, and the arrow shows where it looks. A roadblock and a shot-up column lie along the road. R turns them as you like.
 - A trench over a road stops vehicles. "Leave a gap for the road", under the problem at the lower right, parts it there.
-- Many other problems have such a button, too: "Move it to free ground" for a house that stands on a road or in another one, "Lead it past the edge" for a river that begins in the open, "Add a ramp" for a plateau nobody gets up. Undo takes each back.
+- Many other problems have such a button, too: "Move it to free ground" for a house that stands on a road or in another one and for a lake in a town, "Bring it onto the map" for whatever lies outside, "Move it onto the river" for a ford, "Lead it past the edge" for a river that begins in the open, "Add a ramp" for a plateau nobody gets up. Undo takes each back.
 - R turns what is chosen, M mirrors it, X makes it face the other way.
 - **I** takes up another one like what is under the mouse, or like what is chosen: the same kind, size and side. Click where it goes. A right click has "Another like this", too.
 - The arrow keys move what is chosen by one metre, with Shift by ten. In 3D, hold Ctrl as well, because the arrows alone move the camera there.
@@ -176,6 +176,7 @@ The quick way: choose an area, a group or a person on the map and press G. New g
 - Destroy is hard to finish when one last man hides. A trigger on "has lost half" often makes a better end.
 - Whoever has to be brought somewhere can be lost on the way. New goal puts a trigger beside such a goal that lets it fail then, and you can change what happens there.
 - If enemies come once a goal is reached, there has to be another goal after it. With the last one the mission is won, before anybody arrives.
+- If a choice of the players makes a goal pointless, take it away with the step Take a goal away. It leaves the list without a red cross and doesn't count.
 - Not needed to win makes a bonus. It is for players who want more, so don't tell them how.
 
 ## Triggers
@@ -199,7 +200,7 @@ To free a whole group, place them for the player's side and choose Wait for a tr
 
 With nothing chosen, T asks what happens in this mission. What fits it stands first: somebody speaks at the beginning, or when the enemy is noticed or has lost half. Choose one, then what to do.
 
-Many missions need the same things: waves, an ambush, a clock, help that comes. Ready-made has them as one sentence each. Choose the groups on the map, press T, fill in what is missing, and Make it. The triggers it writes are like your own, so open them to see how it is done. Waves can grow later: place another group, choose Waves again, and it comes after the last one.
+Many missions need the same things: waves, an ambush, a clock, help that comes. Ready-made has them as one sentence each. Choose the groups on the map, press T, fill in what is missing, and Make it. Without a choice it takes the groups that come later and that no trigger sends yet. The triggers it writes are like your own, so open them to see how it is done. Waves can grow later: place another group, choose Waves again, and it comes after the last one.
 
 You can look at a trigger as sentences, as nodes or as script. All three show the same trigger. Begin with sentences.
 
@@ -245,7 +246,7 @@ The row Talks has all of them on one page. New talk begins with its first line, 
 Everything works without a recording, because every line can be read. Add voices last, when the lines no longer change.
 
 - Add files takes .ogg sounds and .png or .jpg pictures. You can also drop them onto the window.
-- Copy the lines to record gives a list with every line and the name its file should get. A file with that name finds its line by itself.
+- Copy the lines to record gives a list with every line and the name its file should get. Drop the files onto the window, and each finds its line by itself, also if you put other lines in between meanwhile. If you change the first words of a line, choose its recording by hand.
 - The loudspeaker beside a line chooses a recording by hand.
 - A person or a role gets a face in its panel on the right. Whoever has none is drawn: the figure comes from their name, so it is the same in talks, briefings and the lobby. "Capt." or "Sgt." in front of a name changes what they wear.
 - Music plays from a moment you choose, or a trigger starts it.
@@ -281,11 +282,13 @@ Use one when the enemy should lose their head for a moment after the player has 
 
 The briefing is what players read before the battle. Their goals and what they lead are added by themselves, so write what those don't say: why they are here, and what to watch out for.
 
-- Three or four lines are enough. Enter adds the next one.
+- Three or four lines are enough. Enter adds the next one, and Enter in an empty line ends it.
 - A line can speak of a place. It gets a number, and the same number stands on the map.
 - Draw an arrow, a circle or a cross on that map, with a word beside it if you like.
 
-The map shows the start of the player, the goals and the places that you name here. So don't name the place of an ambush.
+The map shows the start of the player, the goals and the places that you name here. So don't name the place of an ambush. A goal's place stands there with the name you gave it.
+
+"See it as players do", at the top, shows all of it on the whole screen, as it comes before the battle.
 
 ## How it ends
 <!-- here: endings -->
@@ -300,6 +303,7 @@ With nothing chosen, the right side says whether the goals or a trigger end the 
 Players pick the difficulty before the battle. Normal is what you built. What easy and hard change is set already, and nobody has tried those numbers in the game yet.
 
 - My own lets you change the numbers. 100 percent changes nothing.
+- Below each level you can write one sentence that the player reads before choosing, such as "A second truck comes". Leave it empty and the player reads ours.
 - Only normal takes the choice away.
 - A group can be there on some levels only. That is on the right when you choose it, and it is often better than higher numbers.
 - Play it: Hard starts the mission on that level.

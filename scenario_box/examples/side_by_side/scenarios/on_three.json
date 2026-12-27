@@ -5,6 +5,7 @@
   "about": "@three.about",
   "minutes": 14,
   "tried_with": [],
+  "difficulty": { "says": { "easy": "@three.level.easy", "hard": "@three.level.hard" } },
   "needs": [],
   "note": "A raid for three small teams. Whoever sees them needs 20 seconds to raise the alarm (30 on easy, 12 on hard), so a post that falls quickly stays quiet. One post has three guests, another one in each battle. Every team can set every charge, Mole only does it faster. The players say when to blow them up, and after an alarm two are enough. Strengths and times are guesses until somebody has played it.",
   "map": {
@@ -154,7 +155,9 @@
     "bell_east": { "type": "number", "start": 0, "least": 0, "most": 30 },
     "extra": { "type": "word", "start": "none", "of": ["none", "mast", "fuel", "gun"] },
     "whistled": { "type": "switch", "start": false },
-    "searched": { "type": "number", "start": 0, "least": 0, "most": 9 }
+    "searched": { "type": "number", "start": 0, "least": 0, "most": 9 },
+    "bell_officer": { "type": "number", "start": 0, "least": 0, "most": 30 },
+    "has_key": { "type": "switch", "start": false }
   },
   "places": {
     "boats": { "at": [-150, 350], "radius": 45 },
@@ -173,7 +176,9 @@
     "west_spot": { "around": "west_patrol", "radius": 20 },
     "east_spot": { "around": "east_patrol", "radius": 20 },
     "river_bank": { "at": [90, 300], "radius": 30 },
-    "bank": { "at": [-130, 265], "radius": 25 }
+    "bank": { "at": [-130, 265], "radius": 25 },
+    "officer_way": { "path": [[10, -430], [22, -250], [0, -70], [-60, 10], [-150, -85], [-150, -255], [22, -250]] },
+    "officer_spot": { "around": "officer", "radius": 20 }
   },
   "groups": {
     "wren_team": { "side": "west", "units": ["pathfinders"], "at": "landing", "seat": "wren", "people": ["wren"] },
@@ -205,7 +210,14 @@
     "guests_mast": { "side": "east", "units": ["rifles:3"], "at": "mast", "waits": true, "order": { "do": "hold", "place": "mast" } },
     "guests_fuel": { "side": "east", "units": ["rifles:3"], "at": "fuel", "waits": true, "order": { "do": "hold", "place": "fuel" } },
     "guests_gun": { "side": "east", "units": ["rifles:3"], "at": "big_gun", "waits": true, "order": { "do": "hold", "place": "big_gun" } },
-    "reserve_more": { "side": "east", "units": ["rifles:6"], "at": "barracks", "waits": true, "with": { "difficulty": "hard" } }
+    "reserve_more": { "side": "east", "units": ["rifles:6"], "at": "barracks", "waits": true, "with": { "difficulty": "hard" } },
+    "officer": {
+      "side": "east",
+      "units": ["rifles:2"],
+      "at": "barracks",
+      "waits": true,
+      "order": { "do": "patrol", "along": "officer_way" }
+    }
   },
   "lists": {
     "team_wren": ["wren_team", "wren_snipers", "wren_scouts"],
@@ -288,7 +300,11 @@
     "search_1": { "kind": "battle", "lines": [{ "who": "wren", "say": "@three.x.search_1", "by": "radio" }] },
     "search_2": { "kind": "battle", "lines": [{ "who": "badger", "say": "@three.x.search_2", "by": "radio" }] },
     "search_3": { "kind": "battle", "lines": [{ "who": "mole", "say": "@three.x.search_3", "by": "radio" }] },
-    "search_4": { "kind": "battle", "lines": [{ "who": "heron", "say": "@three.x.search_4", "by": "radio" }] }
+    "search_4": { "kind": "battle", "lines": [{ "who": "heron", "say": "@three.x.search_4", "by": "radio" }] },
+    "officer": { "kind": "battle", "lines": [{ "who": "heron", "say": "@three.x.officer", "by": "radio" }] },
+    "seen_officer": { "kind": "battle", "lines": [{ "who": "wren", "say": "@three.x.seen_officer", "by": "radio" }] },
+    "has_key": { "kind": "battle", "lines": [{ "who": "badger", "say": "@three.x.has_key", "by": "radio" }] },
+    "locked_in": { "kind": "battle", "lines": [{ "who": "heron", "say": "@three.x.locked_in", "by": "radio" }] }
   },
   "events": {
     "opening": {
@@ -763,6 +779,7 @@
         { "if": { "not": { "value": "blown" } }, "then": [{ "talk": "bell_help", "meanwhile": true }] },
         { "mark": "@three.m.barracks", "place": "barracks", "ink": "red" },
         { "wait": "0:30" },
+        { "if": { "value": "has_key" }, "then": [{ "talk": "locked_in", "meanwhile": true }, { "wait": "0:45" }] },
         { "send": "reserve" },
         { "send": "reserve_more", "at": "barracks" },
         { "send": "reserve_vehicle" },
@@ -1061,6 +1078,68 @@
         { "if": { "value": "searched", "equals": 3 }, "then": [{ "talk": "search_3", "meanwhile": true }] },
         { "if": { "value": "searched", "equals": 4 }, "then": [{ "talk": "search_4", "meanwhile": true }] }
       ]
+    },
+    "the_officer": {
+      "note": "Some nights an officer can't sleep and walks round with a torch. Whoever stops him has the key to the barracks.",
+      "when": { "all": [{ "after": "3:30" }, { "not": { "value": "alarm" } }, { "not": { "value": "blown" } }] },
+      "do": [
+        {
+          "if": { "chance": 60 },
+          "then": [
+            { "send": "officer" },
+            { "talk": "officer", "meanwhile": true },
+            { "wait": "0:20" },
+            { "look": "officer_spot", "text": "@three.m.officer" }
+          ]
+        }
+      ]
+    },
+    "seen_by_officer": {
+      "note": "Once somebody has seen them, there is time to stop him: 20 seconds, 30 on easy and 12 on hard.",
+      "when": {
+        "all": [
+          { "notices": "officer", "what": "west", "how": "seen" },
+          { "men": "officer", "at_least": 1 },
+          { "not": { "value": "alarm" } },
+          { "not": { "value": "blown" } }
+        ]
+      },
+      "repeat": { "rest": "0:05" },
+      "do": [
+        {
+          "if": { "value": "difficulty", "equals": "easy" },
+          "then": [{ "countdown": "bell_officer", "for": "0:30" }],
+          "else": [
+            {
+              "if": { "value": "difficulty", "equals": "hard" },
+              "then": [{ "countdown": "bell_officer", "for": "0:12" }],
+              "else": [{ "countdown": "bell_officer", "for": "0:20" }]
+            }
+          ]
+        },
+        { "show": "bell_officer", "text": "@three.show.bell.officer", "like": "time" },
+        { "look": "officer_spot", "text": "@three.stop_him" },
+        { "talk": "seen_officer", "meanwhile": true },
+        {
+          "wait_until": { "any": [{ "ran_out": "bell_officer" }, { "not": { "men": "officer", "at_least": 1 } }, { "value": "alarm" }] },
+          "give_up": "0:35"
+        },
+        { "hide": "bell_officer" },
+        {
+          "if": { "not": { "value": "alarm" } },
+          "then": [
+            {
+              "if": { "men": "officer", "at_least": 1 },
+              "then": [{ "set": "alarm", "to": true }],
+              "else": [{ "talk": "stopped", "meanwhile": true }]
+            }
+          ]
+        }
+      ]
+    },
+    "officer_is_out": {
+      "when": { "all": [{ "gone": "officer" }, { "not": { "value": "alarm" } }] },
+      "do": [{ "set": "has_key", "to": true }, { "talk": "has_key", "meanwhile": true }]
     }
   },
   "own_steps": {

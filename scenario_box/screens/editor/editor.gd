@@ -5,11 +5,15 @@ extends Node
 signal said(message: Dictionary)
 signal closed
 
-const FILES := ["parts", "symbols", "map_view", "hills", "view_3d", "plan", "land_look", "overview", "little_map", "hand", "eyes", "desk", "map_houses", "files", "details", "picker", "window",
-	"mission", "mission_details", "blank", "trigger_sheet", "trigger_lines", "trigger_nodes", "trigger_script", "sheets", "role_sheet", "briefing_sheet", "difficulty_sheet", "unit_sheet", "media", "first_steps", "begin", "guided", "handbook", "dry_view", "dry_tests", "share",
-	"quick", "ready", "carry", "anything", "with_it", "place_here", "missions", "campaign_sheet", "same_for", "trigger_all", "last_try", "mend", "advice", "leads", "listen", "by_keys"]
-const OTHERS := ["format/map_data.gd", "edit/edits.gd", "edit/mentions.gd", "format/map_check.gd", "format/pieces.gd", "format/writer.gd", "format/reader.gd", "format/checker.gd", "story/dry_run.gd", "story/play_through.gd", "story/review.gd",
-	"story/engine.gd", "edit/ground.gd", "edit/sight.gd", "edit/fit.gd", "edit/street.gd", "edit/rolling.gd", "edit/detour.gd", "edit/ways.gd", "edit/good_for.gd", "edit/by_road.gd", "assistant/link.gd", "assistant/tools.gd", "assistant/marks.gd", "assistant/panel.gd", "story/tell.gd", "story/links.gd", "screens/sound.gd", "screens/talk.gd", "screens/portrait.gd", "format/media.gd"]
+const FILES := ["parts", "symbols", "map_view", "hills", "view_3d", "plan", "land_look", "overview", "little_map", "hand", "eyes", "desk", "map_houses", "files", "details", "window",
+	"mission", "mission_details", "blank", "trigger_sheet", "sheets", "first_steps", "begin", "guided", "dry_view", "dry_tests",
+	"quick", "missions", "advice", "leads", "listen", "by_keys"]
+const OTHERS := ["format/map_data.gd", "edit/edits.gd", "edit/mentions.gd", "format/map_check.gd", "format/pieces.gd", "format/writer.gd", "format/reader.gd", "format/checker.gd",
+	"story/engine.gd", "edit/ground.gd", "edit/sight.gd", "edit/street.gd", "edit/rolling.gd", "edit/detour.gd", "edit/ways.gd", "edit/good_for.gd", "edit/by_road.gd", "assistant/link.gd", "assistant/marks.gd", "assistant/panel.gd", "story/tell.gd", "story/links.gd", "screens/sound.gd", "screens/talk.gd", "format/media.gd"]
+## What nobody needs in the first moment. It is loaded once the window is there, one file in a picture, or at once by whoever asks
+## `window.late` for it first. So whatever is in here may not be used while the window is being built, or opening takes longer.
+const LATE := ["trigger_lines", "trigger_nodes", "trigger_script", "role_sheet", "briefing_sheet", "difficulty_sheet", "unit_sheet", "media", "campaign_sheet", "handbook", "share", "seen_by_players", "ready", "carry", "anything", "with_it", "place_here", "same_for", "trigger_all", "last_try", "mend", "picker",
+	"story/dry_run.gd", "story/play_through.gd", "story/review.gd", "edit/fit.gd", "assistant/tools.gd", "screens/portrait.gd", "format/script.gd"]
 
 var look: RefCounted
 var window: CanvasLayer
@@ -32,7 +36,6 @@ var _load: Callable
 var _scripts := {}
 var _words_list := {}
 var _map_data: RefCounted
-var _script: Variant
 var _is_loaded := false
 
 
@@ -60,10 +63,15 @@ func load_all() -> bool:
 		_scripts[file] = _load.call("screens/editor/%s.gd" % file)
 	for path in OTHERS:
 		_scripts[path] = _load.call(path)
-	# Without it, triggers can still be made as sentences and as nodes.
-	_script = _load.call("format/script.gd")
 	_is_loaded = _scripts.values().all(func(s: Variant) -> bool: return s is GDScript)
 	return _is_loaded
+
+
+## A part from `LATE`. Null if its file is missing or broken.
+func _late(file: String) -> GDScript:
+	if not _scripts.get(file) is GDScript:
+		_scripts[file] = _load.call(file if file.contains("/") else "screens/editor/%s.gd" % file)
+	return _scripts[file]
 
 
 func is_open() -> bool:
@@ -163,13 +171,9 @@ func open() -> void:
 	window.mission = mission
 	window.tell = tell
 	window.links = links
-	window.share = _scripts.share.new()
-	window.share.window = window
-	window.share.load_part = _load
-	window.share.box_version = str(_words_list.get("box_version", ""))
-	if _script is GDScript:
-		window.script_text = _script.new()
-		window.script_text.setup(_words_list)
+	window.late = _late
+	window.wanted_late = LATE.filter(func(file: String) -> bool: return not _scripts.has(file))
+	window.load_part = _load
 	window.blank = _scripts.blank.new()
 	window.blank.window = window
 	window.scripts = _scripts

@@ -91,7 +91,13 @@ func fill() -> void:
 	_all.add_child(look.paragraph(say("media.about_sounds"), 5, 14, look.SOFT))
 	var record: Button = parts.button(say("media.copy_lines"), copy_lines, "", say("media.copy_lines_tip"))
 	record.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	_all.add_child(record)
+	var asked: Array = lines()
+	var with_it: HBoxContainer = look.row(12)
+	with_it.add_child(record)
+	if not asked.is_empty():
+		var have: int = asked.filter(func(l: Dictionary) -> bool: return l.voice is String).size()
+		with_it.add_child(look.label(say("media.recorded", {"have": have, "count": asked.size()}), 14, look.GOOD if have == asked.size() else look.SOFT))
+	_all.add_child(with_it)
 	_rows(all.filter(func(f: Dictionary) -> bool: return f.kind == "ogg"), used)
 	_all.add_child(look.gap(12))
 	_all.add_child(look.heading(say("media.faces")))
@@ -181,7 +187,7 @@ func _rows(all: Array, used: Dictionary) -> void:
 
 ## A small face, as a talk shows it.
 func face(file: Variant) -> Control:
-	var made: Control = window.scripts["screens/portrait.gd"].new()
+	var made: Control = window.late.call("screens/portrait.gd").new()
 	made.look = look
 	made.person = {"picture": files.media_reader.picture(files.pack_reader(), file), "colour": look.OURS}
 	made.custom_minimum_size = FACE
@@ -235,8 +241,8 @@ static func _files_in(value: Variant, by: String, into: Dictionary, deep: int) -
 			_files_in(one, by, into, deep + 1)
 
 
-## Everything that somebody can record: [{called, who, by, text, voice, part, at}]. `called` is the name that a file needs
-## to find its line: bridge_taken_2, briefing_1, ending_won.
+## Everything that somebody can record: [{called, words, who, by, text, voice, part, at}]. `called` is the name that a file needs
+## to find its line: bridge_taken_2, briefing_1, ending_won. `words` are its first ones, for `_file_of`.
 func lines() -> Array:
 	var out := []
 	for n in mission.all_of("talks"):
@@ -257,7 +263,38 @@ func lines() -> Array:
 
 func _line_into(out: Array, line: Variant, called: String, key_: String, part: Array, at: int) -> void:
 	if line is Dictionary and line.get(key_) is String and line[key_] != "" and out.size() < 2000:
-		out.append({"called": called, "who": line.get("who"), "by": line.get("by"), "text": mission.read(line[key_]), "voice": line.get("voice"), "part": part, "at": at})
+		out.append({"called": called, "words": _first_words(mission.read(line[key_]), 47 - called.length()), "who": line.get("who"), "by": line.get("by"), "text": mission.read(line[key_]), "voice": line.get("voice"), "part": part, "at": at})
+
+
+# "The road is watched." as "the_road_is_watched", for the name of a file.
+func _first_words(text: String, room: int) -> String:
+	var out := ""
+	for word: String in files.media_name(text.left(60).replace("'", "").replace("’", "").replace(".", " ") + ".ogg").trim_prefix("media/").get_basename().split("_", false).slice(0, 4):
+		if out.length() + word.length() + 1 > mini(room, 26):
+			break
+		out += ("_" if out != "" else "") + word
+	return out if out != "file" else ""
+
+
+## The name for a recording of this line, with its first words, so that it still finds the line after others were put in between.
+func _file_of(l: Dictionary) -> String:
+	return l.called + ("_" + l.words if l.words != "" else "")
+
+
+## Which of these lines a recording with this name belongs to: the words count first, then the number alone. {} for none.
+static func line_for(file: String, all: Array) -> Dictionary:
+	for l in all:
+		if l.words != "" and file == l.called + "_" + l.words:
+			return l
+	for l in all:
+		var talk: String = l.called.left(l.called.rfind("_") + 1)
+		var rest := file.trim_prefix(talk)
+		if l.words != "" and talk != "" and rest != file and rest.get_slice("_", 0).is_valid_int() and rest.get_slice("_", 0) + "_" + l.words == rest:
+			return l
+	for l in all:
+		if file == l.called:
+			return l
+	return {}
 
 
 ## The loudspeaker beside something that can be read aloud. `done` gets the file, or null for none.
@@ -280,7 +317,7 @@ func copy_lines() -> void:
 	var text := [say("media.lines_head")]
 	for l in all:
 		var who: String = mission.shown("person", l.who) if l.who is String else ""
-		text.append("%s.ogg\t%s\t%s" % [l.called, who + (" (%s)" % say("talk." + l.by) if l.by is String and l.by in ["radio", "shout", "thought"] else ""), look.plain(l.text, 600)])
+		text.append("%s.ogg\t%s\t%s" % [_file_of(l), who + (" (%s)" % say("talk." + l.by) if l.by is String and l.by in ["radio", "shout", "thought"] else ""), look.plain(l.text, 600)])
 	DisplayServer.clipboard_set("\n".join(text))
 	sheet.desk.tell(say("media.lines_copied", {"count": all.size()}))
 
@@ -362,12 +399,18 @@ func _add(some: Array, replace: bool, done: Callable) -> void:
 
 # Only to lines without a recording: what the maker has chosen themselves stays.
 func _give_to_lines(came: Array) -> int:
-	var to := lines().filter(func(l: Dictionary) -> bool: return not l.voice is String and ("media/%s.ogg" % l.called) in came)
+	var open := lines().filter(func(l: Dictionary) -> bool: return not l.voice is String)
+	var to := []
+	for file: String in came:
+		var l := line_for(file.trim_prefix("media/").trim_suffix(".ogg"), open) if file.ends_with(".ogg") else {}
+		if not l.is_empty():
+			open.erase(l)
+			to.append(l.merged({"file": file}))
 	if to.is_empty():
 		return 0
 	mission._as_one(say("do.voices", {"count": to.size()}), func() -> void:
 		for l in to:
-			var file := "media/%s.ogg" % l.called
+			var file: String = l.file
 			var whole: Variant = sheet.desk.edits.scenario
 			for key_ in l.part:
 				whole = whole[key_]

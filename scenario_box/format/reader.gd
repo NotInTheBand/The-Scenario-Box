@@ -7,6 +7,7 @@ const PLAIN := ["txt", "md"]        # may lie in the folder, are never read
 const LEFTOVERS := [".ds_store", "thumbs.db", "desktop.ini"]     # Windows and Mac put these there by themselves. Never read
 const MOST_FILES := 2000
 const MOST_DEEP := 6
+const MOST_NESTED := 40     # lists and entries inside of each other in a file
 const MOST_FOUND := 500
 const MOST_OGG := 20 * 1024 * 1024
 const MOST_PNG := 8 * 1024 * 1024
@@ -38,6 +39,7 @@ var _taken := 0                     # bytes of all .json files read
 var _seconds := {}                  # sound -> its length
 var _name := RegEx.create_from_string("^[a-z][a-z0-9_]*\\z")
 var _path := RegEx.create_from_string("^[A-Za-z0-9_][A-Za-z0-9_ \\-]*(/[A-Za-z0-9_][A-Za-z0-9_ \\-]*)*\\.[a-z0-9]+\\z")
+var _string := RegEx.create_from_string("\"[^\\\\\"]*+(?:\\\\.[^\\\\\"]*+)*+\"")
 var _token := RegEx.create_from_string("\"[^\\\\\"]*+(?:\\\\.[^\\\\\"]*+)*+\"|[{}\\[\\],:]")
 
 
@@ -326,6 +328,17 @@ func levels(s: Dictionary) -> Dictionary:
 	return out
 
 
+## What the maker says about the levels, in the player's language: level -> sentence. A level without one isn't there.
+func levels_say(s: Dictionary) -> Dictionary:
+	var own = s.difficulty.get("says") if s.get("difficulty") is Dictionary else null
+	var out := {}
+	for level in levels(s) if own is Dictionary else {}:
+		var text := words(own.get(level)).strip_edges()
+		if text != "":
+			out[level] = text.left(limit("level_letters", 90))
+	return out
+
+
 ## What every scenario has among its values without saying so.
 func difficulty_value() -> Dictionary:
 	return {"type": "word", "of": words_list.get("difficulty", {}).get("levels", {}).keys(), "start": "normal"}
@@ -501,12 +514,27 @@ func parse(path: String, text: String):
 	if json.parse(text) != OK:
 		say("error", path, "line %d" % (json.get_error_line() + 1), "This isn't valid JSON: %s" % json.get_error_message())
 		return null
-	if not _nesting_is_fine(path, text):         # only now: in a text without an end, looking for one from every quote would take hours
+	# Looking at every sign of a big file takes longer than all the rest, so only if something doesn't add up.
+	if _entries_in(json.data, 1) != _string.sub(text, "", true).count(":") and not _nesting_is_fine(path, text):         # only now: in a text without an end, looking for one from every quote would take hours
 		return null
 	if not json.data is Dictionary:
 		say("error", path, "", "The file has to begin with { and hold named entries.")
 		return null
 	return json.data
+
+
+# How many named entries there are, or -1 if it is nested deeper than `_nesting_is_fine` allows.
+static func _entries_in(x, deep: int) -> int:
+	if deep > MOST_NESTED:
+		return -1
+	var sum: int = x.size() if x is Dictionary else 0
+	for v in x.values() if x is Dictionary else x if x is Array else []:
+		if v is Dictionary or v is Array:
+			var more := _entries_in(v, deep + 1)
+			if more < 0:
+				return -1
+			sum += more
+	return sum
 
 
 # The JSON reader keeps the last of two entries with one name and says nothing, so an event could vanish.
@@ -537,7 +565,7 @@ func _nesting_is_fine(path: String, text: String) -> bool:
 						if twice == 20:
 							return true
 					open.back()[before] = true
-		if open.size() > 40:
+		if open.size() > MOST_NESTED:
 			say("error", path, "", "This is nested too deeply.")
 			return false
 		before = t

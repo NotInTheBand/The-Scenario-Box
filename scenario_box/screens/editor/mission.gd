@@ -1268,6 +1268,24 @@ func set_level(name: String, changes: Variant) -> void:
 	set_difficulty(all if not all.is_empty() else null)
 
 
+## What the player reads about a level before choosing it. As it stands in the scenario, or "".
+func level_says(name: String) -> String:
+	var all: Variant = edits.scenario.difficulty.get("says") if edits.scenario.get("difficulty") is Dictionary else null
+	return all[name] if all is Dictionary and all.get(name) is String else ""
+
+
+func set_level_says(name: String, text: String) -> void:
+	var all: Dictionary = edits.scenario.difficulty.duplicate(true) if edits.scenario.get("difficulty") is Dictionary else {}
+	if not all.get("says") is Dictionary:
+		all["says"] = {}
+	all.says[name] = text.strip_edges()
+	if all.says[name] == "":
+		all.says.erase(name)
+	if all.says.is_empty():
+		all.erase("says")
+	set_difficulty(all if not all.is_empty() else null)
+
+
 ## `whose` is "ours" or "theirs". 100 percent changes nothing, so it isn't kept.
 func set_in_level(name: String, whose: String, field: String, percent: int) -> void:
 	var all := level(name)

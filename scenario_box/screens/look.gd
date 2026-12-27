@@ -686,6 +686,12 @@ class BoxSign extends Control:
 		_side([front, right, Vector2(95, 63), Vector2(61, 78)], tone.lightened(0.12))
 
 
+## What a level means: in the words of the scenario's maker, or else in ours.
+func level_help(level: String, says: Variant) -> String:
+	var own: Variant = says.get(level) if says is Dictionary else null
+	return plain(own, 90) if own is String and own != "" else say("level.%s_help" % level)
+
+
 ## Easy, normal and hard side by side. Picking one marks it at once and calls `picked` with its name.
 func levels(all: Array, now: String, picked: Callable) -> HFlowContainer:
 	var made := flow()

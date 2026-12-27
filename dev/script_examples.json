@@ -43,6 +43,7 @@
   "card": "card(\"@bridge.title\", \"@bridge.time\")",
   "collapse": "collapse(\"depot\")",
   "countdown": "countdown(\"time_left\", 300)",
+  "drop": "drop(\"warn_hale\")",
   "each": "for _, g in ipairs({ \"guards\", \"reserve\" }) do\n  order(g, \"withdraw\", \"forest_road\")\nend",
   "end": "end_battle(\"won_at_a_price\", \"@end.price\")",
   "event": "switch_event(\"pressure\", false)",

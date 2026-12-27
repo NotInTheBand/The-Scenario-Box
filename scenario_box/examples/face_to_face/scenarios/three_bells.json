@@ -1047,75 +1047,21 @@
         {
           "if": { "not": { "holds": "church", "side": "west" } },
           "then": [
-            {
-              "nearest": [
-                "west_squad_1",
-                "west_squad_2",
-                "west_squad_3",
-                "west_vehicle",
-                "west_riders",
-                "west_tank",
-                "west_carriers",
-                "west_squad_4",
-                "west_squad_5",
-                "west_vehicle_2",
-                "west_vehicle_3"
-              ],
-              "to": "church",
-              "at_least": 3,
-              "calm": true,
-              "as": "helper"
-            },
+            { "nearest": "west_fighters", "to": "church", "at_least": 3, "calm": true, "as": "helper" },
             { "if": { "is": "=helper" }, "then": [{ "owner": "$helper", "to": "ai", "place": "church" }] }
           ]
         },
         {
           "if": { "not": { "holds": "mill", "side": "west" } },
           "then": [
-            {
-              "nearest": [
-                "west_squad_1",
-                "west_squad_2",
-                "west_squad_3",
-                "west_vehicle",
-                "west_riders",
-                "west_tank",
-                "west_carriers",
-                "west_squad_4",
-                "west_squad_5",
-                "west_vehicle_2",
-                "west_vehicle_3"
-              ],
-              "to": "mill",
-              "at_least": 3,
-              "calm": true,
-              "as": "helper"
-            },
+            { "nearest": "west_fighters", "to": "mill", "at_least": 3, "calm": true, "as": "helper" },
             { "if": { "is": "=helper" }, "then": [{ "owner": "$helper", "to": "ai", "place": "mill" }] }
           ]
         },
         {
           "if": { "not": { "holds": "quarry", "side": "west" } },
           "then": [
-            {
-              "nearest": [
-                "west_squad_1",
-                "west_squad_2",
-                "west_squad_3",
-                "west_vehicle",
-                "west_riders",
-                "west_tank",
-                "west_carriers",
-                "west_squad_4",
-                "west_squad_5",
-                "west_vehicle_2",
-                "west_vehicle_3"
-              ],
-              "to": "quarry",
-              "at_least": 3,
-              "calm": true,
-              "as": "helper"
-            },
+            { "nearest": "west_fighters", "to": "quarry", "at_least": 3, "calm": true, "as": "helper" },
             { "if": { "is": "=helper" }, "then": [{ "owner": "$helper", "to": "ai", "place": "quarry" }] }
           ]
         }
@@ -1154,75 +1100,21 @@
         {
           "if": { "not": { "holds": "church", "side": "east" } },
           "then": [
-            {
-              "nearest": [
-                "east_squad_1",
-                "east_squad_2",
-                "east_squad_3",
-                "east_vehicle",
-                "east_riders",
-                "east_tank",
-                "east_carriers",
-                "east_squad_4",
-                "east_squad_5",
-                "east_vehicle_2",
-                "east_vehicle_3"
-              ],
-              "to": "church",
-              "at_least": 3,
-              "calm": true,
-              "as": "helper"
-            },
+            { "nearest": "east_fighters", "to": "church", "at_least": 3, "calm": true, "as": "helper" },
             { "if": { "is": "=helper" }, "then": [{ "owner": "$helper", "to": "ai", "place": "church" }] }
           ]
         },
         {
           "if": { "not": { "holds": "mill", "side": "east" } },
           "then": [
-            {
-              "nearest": [
-                "east_squad_1",
-                "east_squad_2",
-                "east_squad_3",
-                "east_vehicle",
-                "east_riders",
-                "east_tank",
-                "east_carriers",
-                "east_squad_4",
-                "east_squad_5",
-                "east_vehicle_2",
-                "east_vehicle_3"
-              ],
-              "to": "mill",
-              "at_least": 3,
-              "calm": true,
-              "as": "helper"
-            },
+            { "nearest": "east_fighters", "to": "mill", "at_least": 3, "calm": true, "as": "helper" },
             { "if": { "is": "=helper" }, "then": [{ "owner": "$helper", "to": "ai", "place": "mill" }] }
           ]
         },
         {
           "if": { "not": { "holds": "quarry", "side": "east" } },
           "then": [
-            {
-              "nearest": [
-                "east_squad_1",
-                "east_squad_2",
-                "east_squad_3",
-                "east_vehicle",
-                "east_riders",
-                "east_tank",
-                "east_carriers",
-                "east_squad_4",
-                "east_squad_5",
-                "east_vehicle_2",
-                "east_vehicle_3"
-              ],
-              "to": "quarry",
-              "at_least": 3,
-              "calm": true,
-              "as": "helper"
-            },
+            { "nearest": "east_fighters", "to": "quarry", "at_least": 3, "calm": true, "as": "helper" },
             { "if": { "is": "=helper" }, "then": [{ "owner": "$helper", "to": "ai", "place": "quarry" }] }
           ]
         }
@@ -1379,5 +1271,33 @@
       ]
     }
   },
-  "endings": { "even": { "result": "lost", "title": "@bells.even.title", "text": "@bells.even" } }
+  "endings": { "even": { "result": "lost", "title": "@bells.even.title", "text": "@bells.even" } },
+  "lists": {
+    "west_fighters": [
+      "west_squad_1",
+      "west_squad_2",
+      "west_squad_3",
+      "west_vehicle",
+      "west_riders",
+      "west_tank",
+      "west_carriers",
+      "west_squad_4",
+      "west_squad_5",
+      "west_vehicle_2",
+      "west_vehicle_3"
+    ],
+    "east_fighters": [
+      "east_squad_1",
+      "east_squad_2",
+      "east_squad_3",
+      "east_vehicle",
+      "east_riders",
+      "east_tank",
+      "east_carriers",
+      "east_squad_4",
+      "east_squad_5",
+      "east_vehicle_2",
+      "east_vehicle_3"
+    ]
+  }
 }

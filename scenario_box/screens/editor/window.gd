@@ -37,16 +37,25 @@ func _mission_found() -> Array:
 		made["raw"] = str(f.text)
 		made["text"] = _in_our_words(str(f.text), true)
 		out.append(made)
+	# What only the editor notices, because the checker doesn't know who stands where on this land.
+	for one in _details.mission_details.leavers().slice(0, 4):
+		out.append({"level": "warning", "id": one[0], "where": one[0], "spot": "", "raw": mend.THEY_LEAVE, "text": _say("acts.leaves", {"who": ", ".join(one[1].slice(0, 3).map(mission.title))})})
 	return out
 
 
 # The checker speaks to people who write the file. Here an event is called a trigger, and fields have other names.
 ## With `names`, what stands in quotes is shown as on the screen, too: "Sergeant Holt" and not "sergeant_holt".
 func _in_our_words(text: String, names := false) -> String:
-	if SAID_HERE.has(text):
-		return _say(SAID_HERE[text])
-	if text.ends_with("To stay, it needs the \"owner\" \"story\"."):
-		return _say("problem.ai_holds", {"who": _as_shown(text.get_slice("\"", 1))})
+	var better: Array = advice.on(text)
+	if not better.is_empty():
+		var values: Dictionary = better[1]
+		for key in values:
+			# Several names, as in "place" or "along".
+			var pieces: PackedStringArray = values[key].split("\"")
+			for i in range(1, pieces.size(), 2):
+				pieces[i] = _as_shown(pieces[i])
+			values[key] = "".join(pieces) if pieces.size() > 1 else _as_shown(values[key])
+		return _say("problem." + better[0], values)
 	# Every second piece stands between quotes, so it is a name.
 	var pieces: PackedStringArray = text.split("\"")
 	for i in range(0, pieces.size(), 2):
@@ -86,16 +95,6 @@ func _as_field(name: String) -> String:
 			return mission.words[one][name].menu
 	return _say("field." + name) if look.words.has("map.field." + name) else name
 
-const SAID_HERE := {
-	"This has to be an entry with { }.": "problem.empty",
-	"This event has no condition. Add \"when\".": "problem.no_when",
-	"An event sends this group, but it is there from the start. Add \"waits\": true.": "problem.not_waiting",
-	"A repeating event needs \"rest\", the time between two runs.": "problem.no_rest",
-	"No event ever finishes or fails this goal.": "problem.goal_open",
-	"This seat has no group, so its player has nobody to lead.": "problem.no_group",
-	"Nothing can end this scenario: it has no goal that counts, and no event that ends it.": "problem.no_end",
-	"Nothing can end this scenario: it ends by events, but no event has an \"end\" step.": "problem.no_end_step",
-}
 ## Where to look for something that is no single thing on the left.
 const WHERE_ELSE := {"seats": "seats", "posts": "posts", "unit_types": "unit_types", "events": "triggers", "stages": "triggers", "goals": "goals", "people": "people", "talks": "talks", "music": "music", "values": "values", "groups": "groups",
 	"briefing": "briefing", "difficulty": "difficulty", "endings": "endings", "lists": "groups"}
@@ -121,6 +120,7 @@ var same_for: RefCounted
 var last_try: RefCounted
 var leads: RefCounted
 var mend: RefCounted
+var advice: RefCounted
 var anything: RefCounted
 var place_here: RefCounted
 var missions: RefCounted
@@ -875,6 +875,7 @@ func _make_right() -> Control:
 	last_try.window = self
 	leads = scripts.leads.new()
 	leads.window = self
+	advice = scripts.advice.new()
 	mend = scripts.mend.new()
 	mend.window = self
 	anything = scripts.anything.new()
@@ -1062,6 +1063,8 @@ func _open_now(folder: String, name: String, copy: bool, kept := {}) -> bool:
 	# Who opens a mission wants to see who is in it. A map without anybody begins with the map.
 	if not mission.all_of("groups").is_empty():
 		set_work("mission")
+		if copy:
+			desk.take_layer("groups")
 	_fit_opened()
 	if not kept.is_empty():
 		_take_scripts(files.kept_file())
@@ -1334,6 +1337,7 @@ func check() -> void:
 	if _mission_sheet.visible:
 		_mission_sheet.show_problems()
 	_details.mission_details.show_problems()
+	first_steps.follow()
 	_fill_problems()
 	_fill_top()
 
@@ -1643,16 +1647,24 @@ func _fill_top() -> void:
 	_redo.tooltip_text = _say("top.redo", {"what": edits.redo_text()}) if open and edits.can_redo() else ""
 	for b in [_undo, _redo]:
 		b.get_meta("sign").colour = Color(look.INK, 0.35 if b.disabled else 1.0)
-	var bad: int = found.filter(func(f: Dictionary) -> bool: return f.level != "note").size()
-	var mission_waits: bool = desk.work == "map" and _mission_errors > 0
-	_count.tooltip_text = _say("problems.mission", {"count": _mission_errors}) if mission_waits else ""
+	var some: Array = found.filter(func(f: Dictionary) -> bool: return open and not first_steps.covers(f))
+	var bad: int = some.filter(func(f: Dictionary) -> bool: return f.level != "note").size()
+	var begun: int = first_steps.left() if open and desk.work == "mission" and bad == 0 and first_steps.is_beginning() else 0
+	var waits: int = _left_in_mission()
+	var mission_waits: bool = desk.work == "map" and waits > 0
+	_count.tooltip_text = _say("problems.mission", {"count": waits}) if mission_waits else ""
 	_count.text = _say("problems.none_map" if mission_waits else "problems.none") if bad == 0 else (_say("problems.one") if bad == 1 else _say("problems.many", {"count": bad}))
 	if _is_narrow:
 		_count.tooltip_text = _count.text
 		_count.text = "" if bad == 0 else str(bad)
 	_count.get_meta("sign").kind = "good" if bad == 0 else "warn"
-	var worst: bool = found.any(func(f: Dictionary) -> bool: return f.level == "error")
+	var worst: bool = some.any(func(f: Dictionary) -> bool: return f.level == "error")
 	var tone: Color = look.GOOD if bad == 0 else (look.THEIRS if worst else look.WARN)
+	if begun > 0:
+		_count.text = str(begun) if _is_narrow else (_say("problems.steps_left", {"count": begun}) if begun > 1 else _say("problems.step_left"))
+		_count.tooltip_text = _say("problems.steps_tip")
+		_count.get_meta("sign").kind = "open"
+		tone = look.ACCENT
 	_count.get_meta("sign").colour = tone
 	parts.tint(_count, Color.TRANSPARENT if bad == 0 else tone)
 	parts.ink(_save, look.INK if open and not is_saved() else look.FAINT)
@@ -1731,7 +1743,7 @@ func _layer_row(which: String) -> Control:
 	inside.offset_left = 10
 	row.add_child(inside)
 	var count: int = mission.briefing().size() if which == "briefing" else missions.missions().size() if which == "campaign" else (0 if which in mission.ALONE else desk.ids(which).size())
-	if which == "people":
+	if which == "people":        # those whom the pack shares stand in the list as well
 		count += _others_known().size()
 	# What a mission can't do without and what has something in it stands out. The rest waits quietly.
 	var matters: bool = on or count > 0 or which in BASICS
@@ -1789,6 +1801,12 @@ func _fill_strip() -> void:
 		_strip.add_child(parts.button(_say("new.people"), new_entry.bind("people"), "plus"))
 	for kind in desk.kinds(desk.layer):
 		_strip.add_child(_tile(desk.layer, kind, desk.kind_name(desk.layer, kind)))
+	# A good place is made quickest from what is there already.
+	if desk.layer in ["works", "buildings", "props", "craters", "country.hills", "country.lakes", "country.fields"]:
+		var ready: Button = parts.button(_say("pieces.ready"), Callable(), "plus", _say("pieces.ready_tip"))
+		ready.pressed.connect(func() -> void: choose_piece(ready.get_global_rect()))
+		ready.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		_strip.add_child(ready)
 	_fill_side()
 	_fill_land_note()
 	_show_hint()
@@ -1905,6 +1923,9 @@ func _draw_tile(on: Control, which: String, kind: String) -> void:
 			entry.erase("ramps")
 		"circle":
 			entry["radius"] = 9
+			if which == "country.towns":
+				symbols.town_plan(on, middle, 10.0 if kind == "town" else 13.0, kind, 1.0)
+				return
 		"box":
 			if which == "changes":
 				entry["was"] = {"size": [16, 14], "facing": 0}
@@ -2006,6 +2027,11 @@ func _add_roll(row: Control) -> void:
 	row.add_child(parts.choice(["few", "some", "many"].map(func(n: String) -> Array: return [n, _say("roll." + n)]), desk.roll_amount,
 		func(value: String) -> void: desk.roll_amount = value, true))
 	row.add_child(parts.button(_say("roll.go"), desk.roll_hills, "", _say("roll.tip")))
+	# The lines on Defilade's maps look like heights, and somebody will want to use them.
+	if desk.ids("country.hills").is_empty() and desk.survey.has("relief"):
+		var flat: Label = look.label(_say("hills.flat"), 13, look.INK)
+		flat.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(flat)
 
 var _brush_pulls := {}
 
@@ -2259,6 +2285,22 @@ func _thing_row(id: String, deep := 0) -> Button:
 	row.set_meta("id", id)
 	if desk.work == "mission":
 		_dress_row(row, id, deep)
+	elif desk.where_is(id) != "":
+		row.text = ""
+		var both: HBoxContainer = look.row(8)
+		both.set_anchors_preset(Control.PRESET_FULL_RECT)
+		both.offset_left = 8
+		both.offset_right = -8
+		both.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		both.add_child(look.label(desk.title_of(id), 13, look.INK))
+		var where: Label = look.label(desk.where_is(id), 12, look.FAINT)
+		where.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		where.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		where.clip_text = true
+		where.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		both.add_child(where)
+		row.add_child(both)
+		row.tooltip_text = "%s: %s" % [desk.title_of(id), desk.where_is(id)]
 	return row
 
 
@@ -2713,6 +2755,28 @@ func all_pieces() -> Array:
 	return (desk.pieces.list(pieces_folder) + _ready_pieces()).filter(func(one: Dictionary) -> bool: return not one.get("broken", false))
 
 
+# What the ready-made ones are for. One that is in no list comes last.
+const PURPOSES := {"hold": ["strongpoint", "roadblock", "walled_farm", "ridge_and_pass"], "near": ["gully", "shelled_crossroads", "orchard", "wooded_knoll", "horseshoe", "valley", "column"],
+	"look": ["depot", "hay_field", "farmland", "pond_and_marsh"]}
+
+## All pieces in one list, by what they are for. The chosen one goes into the hand.
+func choose_piece(near: Rect2) -> void:
+	var all := []
+	var own: Array = desk.pieces.list(pieces_folder).filter(func(one: Dictionary) -> bool: return not one.get("broken", false))
+	for one in own:
+		all.append([one.file, one.name, "", _say("list.pieces")])
+	var ready := _ready_pieces().filter(func(one: Dictionary) -> bool: return not one.get("broken", false))
+	for purpose in PURPOSES:
+		for name in PURPOSES[purpose]:
+			for one in ready:
+				if one.file.get_file().get_basename() == name:
+					all.append([one.file, "%s. %s" % [one.name, one.get("about", "")], "", _say("pieces.for." + purpose)])
+	for one in ready:
+		if not all.any(func(row: Array) -> bool: return row[0] == one.file):
+			all.append([one.file, one.name, "", _say("pieces.ready")])
+	blank.choose_from(near, all, _say("list.search"), hold_piece)
+
+
 ## Takes the piece in this file into the hand, so that the next click places it.
 func hold_piece(file: String) -> void:
 	var read: Dictionary = desk.pieces.read(file)
@@ -2787,18 +2851,25 @@ func _fit_problems() -> void:
 
 func _fill_problems() -> void:
 	parts.clear(_problems)
+	var some: Array = found.filter(func(f: Dictionary) -> bool: return not first_steps.covers(f))
 	# While the maker works on something, the panel above needs the room. Then the others say in one line that they are there.
-	var brief: bool = not desk.chosen.is_empty() and found.size() > 1
+	var brief: bool = not desk.chosen.is_empty() and some.size() > 1
 	_problems_for = desk.chosen.duplicate()
 	var whole := 0
-	for f in found.slice(0, 60):
+	for f in some.slice(0, 60):
 		var own: bool = str(f.get("id", "")) in desk.chosen and whole == 0
 		whole += 1 if own else 0
 		_problems.add_child(_problem_row(f, brief and not own))
-	if found.is_empty():
-		_problems.add_child(parts.padded(look.paragraph(_say("problems.good" if desk.work == "map" else "problems.good_mission"), 3, 13, look.FAINT), 8, 2))
-	if desk.work == "map" and _mission_errors > 0:
-		_problems.add_child(parts.button(_say("problems.to_mission", {"count": _mission_errors}), set_work.bind("mission"), "", "Ctrl+2"))
+	if some.is_empty():
+		_problems.add_child(parts.padded(look.paragraph(_say("problems.good" if desk.work == "map" else ("problems.good_mission" if found.is_empty() else "problems.good_so_far")), 3, 13, look.FAINT), 8, 2))
+	var waits := _left_in_mission()
+	if desk.work == "map" and waits > 0:
+		_problems.add_child(parts.button(_say("problems.to_mission", {"count": waits}), set_work.bind("mission"), "", "Ctrl+2"))
+
+
+# What a mission still needs, seen from the side of the map: the steps of the list while there is one, or else its mistakes.
+func _left_in_mission() -> int:
+	return maxi(first_steps.left(), 1) if _mission_errors > 0 and desk.edits != null and first_steps.is_beginning() else _mission_errors
 
 
 var _problems_for := []            # what was chosen when they were listed
@@ -2825,9 +2896,11 @@ func _problem_row(f: Dictionary, brief := false) -> Control:
 		words.add_child(look.label(_say("problems.test", {"name": mission.readable(f.test)}), 13, look.SOFT, 560))
 	elif id != "" and desk.entry(id) != null:
 		words.add_child(look.label(desk.title_of(id), 13, look.SOFT, 560))
+	elif id.begins_with(desk.LAND):
+		words.add_child(look.label(_say("layer." + desk.layer_of(id)), 13, look.SOFT, 560))
 	elif f.get("where", "") != "":
 		var row_there: String = _row_for(f)
-		words.add_child(look.label(_say("layer." + row_there) if row_there != "" else str(f.where), 13, look.SOFT, 560))
+		words.add_child(look.label(_say("layer." + row_there) if row_there != "" else desk.called("work." + str(f.where), str(f.where)), 13, look.SOFT, 560))
 	var text: Label = look.paragraph(f.get("text", ""), 5, 13, look.INK)
 	text.custom_minimum_size.x = 240
 	words.add_child(text)
@@ -2838,23 +2911,8 @@ func _problem_row(f: Dictionary, brief := false) -> Control:
 		one_line.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		words.add_child(one_line)
 		row.tooltip_text = ": ".join(both)
-	var ways: Array = mend.ways(f) if not brief else []
-	if not ways.is_empty():
-		var some := HFlowContainer.new()
-		some.add_theme_constant_override("h_separation", 6)
-		some.add_theme_constant_override("v_separation", 4)
-		for way in ways:
-			var press: Button = parts.button(way[0], way[1])
-			press.add_theme_font_size_override("font_size", look.px(13))
-			for state in ["normal", "hover", "pressed", "focus"]:
-				var small: StyleBoxFlat = press.get_theme_stylebox(state).duplicate()
-				small.set_content_margin(SIDE_TOP, 2)
-				small.set_content_margin(SIDE_BOTTOM, 2)
-				small.set_content_margin(SIDE_LEFT, 8)
-				small.set_content_margin(SIDE_RIGHT, 8)
-				press.add_theme_stylebox_override(state, small)
-			press.custom_minimum_size.y = 0
-			some.add_child(press)
+	var some: Control = mend.buttons(f) if not brief else null
+	if some != null:
 		words.add_child(look.gap(2))
 		words.add_child(some)
 	if id != "" or f.get("at") is Array or _row_for(f) != "" or f.has("test"):
@@ -3939,15 +3997,28 @@ func _offer_orders(add: Callable, p: Vector2) -> void:
 	var some: Array = desk.chosen.duplicate()
 	# Players give their groups orders of their own. What the game's AI leads changes over to the triggers.
 	if some.any(func(id: String) -> bool: return mission.leader(mission.entry(id)) == "player"):
-		add.call("menu.no_order", "", Callable(), false)
+		if some.size() == 1:
+			add.call("menu.bring_here", "", func() -> void: _bring_here(some[0], p))
+		add.call("menu.go_alone", "", func() -> void:
+			mission._as_one(_say("do.order"), func() -> void:
+				var place := _place_at(p, some)
+				if place != "":
+					for id in some:
+						mission.change(id, {"owner": "story", "seat": null})
+					_first_order(some, "move", {"place": place})))
 		return
 	var there := _under(p)
 	# What is offered after the first order has the keys, because that is what one does again and again.
+	var goal := _goal_at(p)
+	var by_road: bool = there.route == "" and quick.has_road_to(some, goal)
+	if by_road:
+		add.call("menu.by_road" if some.all(func(id: String) -> bool: return quick.way_of(id).is_empty()) else "menu.by_road_then", _say("key.shift_right") if _is_convoy(some) else "",
+			_drive.bind(some, goal))
 	if some.all(func(id: String) -> bool: return not quick.way_of(id).is_empty()):
 		if there.route != "":
 			add.call("menu.walk_route_then", "", _then_order.bind(some, "move", p))
 		for one in [["menu.go_then", "move"], ["menu.hold_then", "hold"], ["menu.attack_then", "attack"]]:
-			add.call(one[0], _say("key.shift_right") if _next_word(some) == one[1] else "", _then_order.bind(some, one[1], p, true))
+			add.call(one[0], _say("key.shift_right") if _next_word(some) == one[1] and not (by_road and _is_convoy(some)) else "", _then_order.bind(some, one[1], p, true))
 		if some.all(quick.can_go_round):
 			add.call("menu.go_round", "", _go_round.bind(some))
 	if there.route != "":
@@ -3956,11 +4027,27 @@ func _offer_orders(add: Callable, p: Vector2) -> void:
 		if there.area == "":
 			return
 	for one in [["menu.go_first", "move"], ["menu.hold_first", "hold"], ["menu.attack_first", "attack"]]:
-		add.call(one[0], _say("key.shift_right") if one[1] == "move" and some.all(func(id: String) -> bool: return quick.way_of(id).is_empty()) else "", func() -> void:
+		add.call(one[0], _say("key.shift_right") if one[1] == "move" and not (by_road and _is_convoy(some)) and some.all(func(id: String) -> bool: return quick.way_of(id).is_empty()) else "", func() -> void:
 			mission._as_one(_say("do.order"), func() -> void:
 				var place := _place_at(p, some)
 				if place != "":
 					_first_order(some, one[1], {"place": place})))
+
+
+# The middle of the area there, or the spot itself.
+func _goal_at(p: Vector2) -> Vector2:
+	var area: String = _under(p).area
+	return desk.map_data.point(desk.entry("places." + area).at) if area != "" and desk.map_data.is_point(desk.entry("places." + area).get("at")) else p.round()
+
+
+# Trucks and carriers take the road without being told.
+func _is_convoy(some: Array) -> bool:
+	return some.all(quick.drives.bind(["truck", "apc"]))
+
+
+func _drive(some: Array, to: Vector2) -> void:
+	var why: String = quick.drive_to(some, to)
+	toast(why if why != "" else _say("hint.by_road"))
 
 
 ## The names of the route and the area under a point, or "".
@@ -3974,12 +4061,28 @@ func _under(p: Vector2) -> Dictionary:
 	return out
 
 
+# The goal to bring a player's group to this spot.
+func _bring_here(id: String, p: Vector2) -> void:
+	mission._as_one(_say("do.add", {"what": _say("one.goal")}), func() -> void:
+		var place := _place_at(p, [id])
+		if place != "":
+			quick._new_goal({"do": "reach", "group": mission.name_of(id), "place": place, "share": "all"}, true))
+
+
 # The area there, or a new one for these groups. "" when there is no room for more.
 func _place_at(p: Vector2, some: Array) -> String:
 	var area: String = _under(p).area
 	if area != "":
 		return area
-	area = desk.name_of(mission.add("places", desk.map_data.fresh("places", "", p.round()), _say("order.point", {"who": desk.title_of(some[0])})))
+	# In the middle of a town the whole town is meant.
+	area = desk.name_of(desk.middle_of_town(p))
+	if area != "":
+		return area
+	var made: Dictionary = desk.map_data.fresh("places", "", p.round())
+	var called: String = desk.name_near(p)
+	if called != "":
+		made["name"] = called
+	area = desk.name_of(mission.add("places", made, called if called != "" else _say("order.point", {"who": desk.title_of(some[0])})))
 	if area == "":
 		toast(desk.edits.why)
 	return area
@@ -3996,6 +4099,9 @@ func order_next(p: Vector2) -> void:
 	var some: Array = desk.chosen.duplicate()
 	if desk.is_outside(p):
 		toast(_say("hint.outside"))
+		return
+	if _next_word(some) == "move" and _under(p).route == "" and _is_convoy(some) and not some.any(quick.can_go_round) and quick.has_road_to(some, _goal_at(p)):
+		_drive(some, _goal_at(p))
 		return
 	_then_order(some, _next_word(some), p)
 
@@ -4708,14 +4814,14 @@ func _played(message: Dictionary) -> void:
 	var text := _say("play.left", {"time": look.clock(message.seconds)})
 	if message.get("ended", false):
 		text = _say("play.won" if message.won else "play.lost", {"time": look.clock(message.seconds)})
+	var outcome := text
 	var silent: Array = message.get("never_ran", []).map(func(n: Variant) -> String: return mission.title("events." + str(n)))
 	if not silent.is_empty():
 		var some: String = ", ".join(silent.slice(0, 3)) + (_say("play.more") if silent.size() > 3 else "")
 		text += " " + _say("play.never_ran_one" if silent.size() == 1 else "play.never_ran", {"count": silent.size(), "what": some})
-	last_try.take(message.get("log", []), text)
+	last_try.take(message.get("log", []), outcome, message)
+	_details.to_top()
 	refresh_all()
-	if not silent.is_empty():
-		text += " " + _say("last.where")
 	toast(text, 10.0)
 	if _walk_next:
 		_walk_next = false
@@ -4802,6 +4908,15 @@ func _walk_there() -> void:
 		var chosen: Rect2 = desk.bounds_of_chosen() if not desk.chosen.is_empty() else Rect2()
 		if not desk.chosen.is_empty() and (view.zoom < 1.5 or view.seen().encloses(chosen)):
 			message["at"] = _pair(chosen.get_center())
+		elif desk.chosen.is_empty() and view.size.y / view.zoom * 0.7 > 220.0:
+			# The flat map shows far more than fits into the picture, so the middle would often be an empty meadow.
+			for which in ["groups", "country.towns"]:
+				var spots: Array = desk.ids(which).filter(func(id: String) -> bool: return desk.map_data.is_point(_table(desk.entry(id)).get("at"))).map(
+					func(id: String) -> Vector2: return desk.map_data.point(desk.entry(id).at))
+				if not spots.is_empty():
+					spots.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.distance_squared_to(view.centre) < b.distance_squared_to(view.centre))
+					message["at"] = _pair(spots[0])
+					break
 	said.emit(message)
 
 
@@ -4874,7 +4989,7 @@ func _place_overview() -> void:
 	_overview.map.half = view.half
 	_overview.map.work = desk.work
 	var stage: Vector2 = view.get_parent().size
-	var wide := clampf(minf(stage.y * 0.36, stage.x * 0.26), 130.0, 260.0) * (1.0 if is_in_3d() else 0.7)
+	var wide := clampf(minf(stage.y * 0.36, stage.x * 0.26), 130.0, 260.0) * (0.8 if is_in_3d() else 0.7)
 	_overview.size = Vector2(wide, wide)
 	_overview.position = Vector2(stage.x - wide - 12.0, 12.0)
 	# What a tool can be set to needs the top edge more.

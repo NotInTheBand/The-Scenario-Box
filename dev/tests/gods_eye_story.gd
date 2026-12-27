@@ -794,3 +794,17 @@ func test_ready_made_ones_everywhere() -> void:
 						o[1].run(0.5)
 						if o[1].of("end").is_empty():
 							check(act(o, did.undo[0]).ok, "%s/%s, %s for %s: taken back" % [pack.get_file(), file, id, g])
+
+
+## Two triggers without names that turn each other on are told in finite words, and quickly also when there are many.
+func test_triggers_that_name_each_other() -> void:
+	var o := begun()
+	var all := ["round_a", "round_b", "round_c", "round_d", "round_e", "round_f", "round_g", "round_h", "round_i"]
+	o[0]._raw.events = {}
+	for id in all:
+		o[0]._raw.events[id] = {"when": {"after": "9:00"}, "do": all.map(func(other): return {"event": other, "on": true})}
+	var start := Time.get_ticks_msec()
+	var title: String = o[0]._title("events.round_a")
+	check(title.contains("9:00") and title.length() < 70, title)
+	check(Time.get_ticks_msec() - start < 1000, "it took %d ms" % (Time.get_ticks_msec() - start))
+	check(o[0]._tell.event(o[0]._raw.events.round_a).then.length() < 2000, "and the whole trigger")

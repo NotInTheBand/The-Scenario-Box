@@ -1,0 +1,19 @@
+{
+  "scenario": "three_bells",
+  "seed": 1,
+  "minutes": 20,
+  "note": "West has a bell the whole time, but East gets two of them later and overtakes",
+  "then": [
+    { "at": "0:30", "put": "west_squad_1", "place": "church" },
+    { "at": "4:00", "put": "east_squad_1", "place": "mill" },
+    { "at": "4:00", "put": "east_squad_2", "place": "quarry" }
+  ],
+  "expect": {
+    "ending": "won",
+    "winner": "east",
+    "done": ["east_points"],
+    "failed": ["west_points"],
+    "ran": ["a_bell_counts_double"],
+    "never": ["time_is_up"]
+  }
+}

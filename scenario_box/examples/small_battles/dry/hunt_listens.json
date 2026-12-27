@@ -1,0 +1,14 @@
+{
+  "scenario": "he_knows_where",
+  "seed": 2,
+  "minutes": 16,
+  "travel": "1:00",
+  "then": [
+    { "at": "0:30", "call": "listen" },
+    { "at": "2:00", "put": "squad_1", "place": "kiln" },
+    { "at": "2:06", "shoot_at": "dorns" },
+    { "at": "2:20", "kill": "kiln_guard" },
+    { "at": "2:30", "kill": "dorns", "leave": 2 }
+  ],
+  "expect": { "ending": "every_mine", "ran": ["listen"] }
+}

@@ -4,6 +4,7 @@ extends CanvasLayer
 ## `briefing`: scenario (its title), facts (one line, may be ""), plan (see plan.gd), lines: [{name, text, colour, spot, picture, soldier, by, voice}]
 ##   (`picture` a Texture2D or null, `voice` a sound or null),
 ##   goals: [{text, optional}], troops: how the groups of this player are called, one text
+## `reading`: it is only read, in a lobby. Then nothing begins from here.
 
 signal begun
 signal left
@@ -14,6 +15,7 @@ var land := Callable()          # for plan.gd
 var portrait_script: GDScript
 var sound: Node
 var briefing := {}
+var reading := false
 
 var _go: Button
 var _scroll: ScrollContainer
@@ -24,7 +26,7 @@ var _listen: Button
 
 
 func _ready() -> void:
-	layer = 48
+	layer = 52 if reading else 48           # above the lobby
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var root := Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -84,7 +86,13 @@ func _ready() -> void:
 	var back: Button = look.button(look.say("page.back"))
 	back.pressed.connect(_end.bind(left))
 	foot.add_child(back)
-	foot.add_child(look.keys(look.say("briefing.keys")))
+	var usual: String = look.say("briefing.keys_read" if reading else "briefing.keys")
+	var keys: Label = look.keys(usual)
+	foot.add_child(keys)
+	# Whoever can't see all of it should know that there is more.
+	var bar := _scroll.get_v_scroll_bar()
+	bar.changed.connect(func() -> void:
+		keys.text = (look.say("briefing.keys_more") + "     " if bar.max_value > bar.page + 1.0 else "") + usual)
 	if lines.any(func(line: Dictionary) -> bool: return line.get("voice") != null):
 		_listen = look.button("")
 		_listen.pressed.connect(func() -> void:
@@ -94,6 +102,10 @@ func _ready() -> void:
 				_stop())
 		foot.add_child(_listen)
 		_listen_from(0)
+	if reading:
+		_go = back
+		_go.grab_focus.call_deferred()
+		return
 	_go = look.button(look.say("briefing.begin"), true)
 	_go.custom_minimum_size.x = 190
 	_go.pressed.connect(_end.bind(begun))
@@ -149,12 +161,12 @@ func _line(line: Dictionary, numbered: bool, goes_on: bool) -> Control:
 		row.add_child(number)
 	var both: VBoxContainer = look.column(1)
 	both.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	# A face only where the maker gave one: drawn figures would only take room away from the text here.
-	if briefing.lines.any(func(l: Dictionary) -> bool: return l.get("picture") != null):
+	# Drawn figures only where there is room for them. A face that the maker gave is always there.
+	if briefing.lines.any(func(l: Dictionary) -> bool: return l.get("picture") != null) or briefing.lines.size() <= 7 and look.big < 1.25 and briefing.lines.any(func(l: Dictionary) -> bool: return l.name != ""):
 		var face: Control = portrait_script.new() if not goes_on else Control.new()
 		if not goes_on:
 			face.look = look
-			face.person = {picture = line.get("picture"), colour = line.colour, soldier = line.get("soldier", false), radio = line.get("by") == "radio"}
+			face.person = {picture = line.get("picture"), colour = line.colour, soldier = line.get("soldier", false), radio = line.get("by") == "radio", called = line.name}
 		face.custom_minimum_size = Vector2(look.px(52), look.px(62) if not goes_on else 0)
 		face.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		row.add_child(face)

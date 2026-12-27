@@ -1,0 +1,16 @@
+{
+  "scenario": "he_knows_where",
+  "seed": 1,
+  "minutes": 16,
+  "travel": "1:00",
+  "note": "The kiln first. Then he is on his way to the car",
+  "then": [
+    { "at": "2:00", "put": "squad_1", "place": "kiln" },
+    { "at": "2:05", "shoot_at": "kiln_guard" },
+    { "at": "2:20", "kill": "kiln_guard" },
+    { "at": "4:10", "put": "squad_1", "place": "mill_way" },
+    { "at": "4:12", "kill": "dorns", "leave": 2 },
+    { "at": "4:12", "put": "squad_1", "place": "by_dorn" }
+  ],
+  "expect": { "ending": "every_mine", "ran": ["empty_kiln", "alarm", "leaving"], "never": ["at_the_car"] }
+}

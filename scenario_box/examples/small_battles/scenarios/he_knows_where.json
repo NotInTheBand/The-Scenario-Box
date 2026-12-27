@@ -1,0 +1,589 @@
+{
+  "format": 1,
+  "version": "0.1",
+  "title": "@dorn.title",
+  "about": "@dorn.about",
+  "minutes": 10,
+  "tried_with": [],
+  "needs": [],
+  "note": "Shows a hunt: one man in one of three houses, a call that buys knowledge with time, guards who raise the alarm, a car that fetches him, and a prisoner. The land is drawn. x grows to the east, z to the south.",
+  "map": {
+    "code": "A1-0C2T-R0H0W1-FD-BU",
+    "buildings": {
+      "mill_house": { "kind": "farm", "at": [2, -196], "size": [11, 9], "facing": 180, "seed": 3 },
+      "mill_barn": { "kind": "barn", "at": [-22, -210], "size": [12, 7.5], "facing": 90, "seed": 9 },
+      "kiln_house": { "kind": "farm", "at": [44, -16], "size": [12, 10], "facing": 180, "seed": 14 },
+      "kiln_barn": { "kind": "barn", "at": [70, -20], "size": [12.5, 8], "facing": 180, "seed": 2 },
+      "kiln_shed": { "kind": "barn", "at": [62, 34], "size": [11, 7], "facing": 0, "seed": 8 },
+      "fold_house": { "kind": "farm", "at": [4, 214], "size": [10, 9], "facing": 0, "seed": 6 },
+      "fold_barn": { "kind": "barn", "at": [34, 204], "size": [13, 8], "facing": 90, "seed": 11 }
+    },
+    "props": {
+      "bale_1": { "kind": "bale", "at": [82, 14], "seed": 1 },
+      "bale_2": { "kind": "bale", "at": [86, 20], "seed": 2 },
+      "bale_3": { "kind": "bale", "at": [-30, -184], "seed": 3 },
+      "stop_wall": { "kind": "stone_wall", "points": [[262, -14], [264, -2]], "tall": 1.1 },
+      "stop_wall_2": { "kind": "stone_wall", "points": [[262, 24], [260, 40]], "tall": 1.1 }
+    },
+    "country": {
+      "towns": { "lowmill": { "kind": "town", "at": [-440, 64], "radius": 50, "name": "Lowmill", "seed": 21 } },
+      "roads": {
+        "main_road": { "points": [[-640, 20], [-330, 8], [-120, 14], [40, 8], [180, 6], [280, 10], [640, 30]] },
+        "mill_lane": { "points": [[20, -180], [70, -140], [130, -90], [180, 6]] },
+        "fold_lane": { "points": [[12, 200], [70, 150], [130, 90], [180, 6]] }
+      },
+      "woods": {
+        "north_wood": { "outline": [[-190, -250], [-80, -260], [-75, -130], [-180, -120]], "density": 70 },
+        "middle_wood": { "outline": [[-110, 34], [-40, 40], [-35, 110], [-105, 120]], "density": 60 },
+        "south_wood": { "outline": [[-210, 170], [-70, 185], [-80, 290], [-200, 300]], "density": 70 },
+        "east_wood": { "outline": [[215, -190], [310, -200], [320, -80], [225, -70]], "density": 65 },
+        "east_copse": { "outline": [[210, 90], [300, 95], [300, 190], [220, 180]], "density": 60 }
+      },
+      "hills": { "rise": { "kind": "hill", "points": [[-130, -70], [-60, -60]], "width": 90, "height": 6, "top": 15 } },
+      "rivers": {},
+      "plateaus": {},
+      "starts": { "west_start": { "at": [-360, 8], "side": "west" }, "east_start": { "at": [480, 20], "side": "east" } }
+    }
+  },
+  "sides": {
+    "west": { "led_by": "players" },
+    "east": { "led_by": "story" }
+  },
+  "seats": { "leader": { "side": "west", "name": "@seat.leader" } },
+  "people": {
+    "dorn": {
+      "name": "Lt. Dorn",
+      "side": "east",
+      "soldier": true,
+      "skill": "veteran",
+      "leader": true,
+      "protected": "wounded_only",
+      "sign": "when_noticed",
+      "if_dead": "nobody"
+    }
+  },
+  "places": {
+    "start": { "at": [-300, 10], "radius": 30 },
+    "mill": { "at": [0, -176], "radius": 32 },
+    "kiln": { "at": [52, 6], "radius": 34 },
+    "fold": { "at": [14, 190], "radius": 32 },
+    "car_stop": { "at": [278, 10], "radius": 36 },
+    "east_road": { "at": [540, 24], "radius": 30 },
+    "behind_stop": { "at": [395, 16], "radius": 20 },
+    "way_out": { "at": [480, 20], "radius": 45 },
+    "by_dorn": { "around": "dorn", "radius": 25 },
+    "mill_way": { "path": [[20, -180], [70, -140], [130, -90], [180, 6], [278, 10]] },
+    "kiln_way": { "path": [[60, 8], [180, 6], [278, 10]] },
+    "fold_way": { "path": [[22, 190], [70, 150], [130, 90], [180, 6], [278, 10]] }
+  },
+  "values": {
+    "where": { "type": "number", "start": 0, "least": 0, "most": 2, "note": "Where he is: 0 the mill, 1 the kiln, 2 the sheepfold" },
+    "not_there": { "type": "number", "start": 0, "least": 0, "most": 2, "note": "The house that listening rules out" },
+    "to_car": { "type": "number", "start": 0, "least": 0, "most": 600 },
+    "alarm": { "type": "switch", "start": false },
+    "found": { "type": "switch", "start": false },
+    "leaving": { "type": "switch", "start": false },
+    "caught": { "type": "switch", "start": false },
+    "to_truck": { "type": "number", "start": 0, "least": 0, "most": 200 },
+    "over": { "type": "switch", "start": false }
+  },
+  "groups": {
+    "squad_1": { "side": "west", "units": ["rifles"], "at": "start", "people": ["okoro"], "seat": "leader" },
+    "squad_2": { "side": "west", "units": ["rifles"], "at": "start", "seat": "leader" },
+    "snipers": { "side": "west", "units": ["snipers"], "at": "start", "seat": "leader" },
+    "mill_guard": { "side": "east", "units": ["rifles:4"], "at": "mill", "order": { "do": "hold", "place": "mill" } },
+    "kiln_guard": { "side": "east", "units": ["rifles:4"], "at": "kiln", "order": { "do": "hold", "place": "kiln" } },
+    "fold_guard": { "side": "east", "units": ["rifles:4"], "at": "fold", "order": { "do": "hold", "place": "fold" } },
+    "stop_guard": { "side": "east", "units": ["rifles:4"], "at": "car_stop", "order": { "do": "hold", "place": "car_stop" } },
+    "stop_gun": {
+      "side": "east",
+      "units": ["mg"],
+      "at": "car_stop",
+      "with": { "difficulty": "hard" },
+      "order": { "do": "hold", "place": "car_stop" }
+    },
+    "dorns": {
+      "side": "east",
+      "units": ["rifles:4"],
+      "at": "kiln",
+      "people": ["dorn"],
+      "waits": true,
+      "note": "Dorn and his guards. The first event picks their house"
+    },
+    "rescuers": {
+      "side": "east",
+      "units": ["rifles:6"],
+      "at": "behind_stop",
+      "waits": true,
+      "order": { "do": "attack", "place": "by_dorn" }
+    },
+    "our_truck": {
+      "side": "west",
+      "units": ["truck"],
+      "at": "start",
+      "waits": true,
+      "owner": "story",
+      "order": { "do": "move", "place": "by_dorn" }
+    },
+    "car": { "side": "east", "units": ["truck"], "at": "east_road", "waits": true, "order": { "do": "move", "place": "car_stop" } }
+  },
+  "goals": {
+    "catch_dorn": { "do": "story", "text": "@dorn.goal" },
+    "keep_him": { "do": "story", "waits": true, "text": "@dorn.goal.keep" },
+    "alive": { "do": "story", "optional": true, "unless_failed": true, "text": "@dorn.goal.alive" },
+    "few_lost": { "do": "story", "optional": true, "unless_failed": true, "text": "@dorn.goal.few" }
+  },
+  "ends_by": "events",
+  "wiped_out": "goes_on",
+  "endings": {
+    "every_mine": { "result": "won", "title": "@dorn.every_mine.title", "text": "@dorn.every_mine" },
+    "by_hand": { "result": "won", "title": "@dorn.by_hand.title", "text": "@dorn.by_hand" }
+  },
+  "briefing": [
+    { "say": "@dorn.brief.1", "who": "haven" },
+    { "say": "@dorn.brief.2", "who": "haven", "look": "kiln" },
+    { "say": "@dorn.brief.3", "who": "haven", "look": "car_stop" },
+    { "say": "@dorn.brief.4", "who": "okoro" },
+    { "draw": "circle", "at": "mill", "ink": "red", "text": "@dorn.mill" },
+    { "draw": "circle", "at": "kiln", "ink": "red", "text": "@dorn.kiln" },
+    { "draw": "circle", "at": "fold", "ink": "red", "text": "@dorn.fold" },
+    { "draw": "cross", "at": "car_stop", "ink": "red", "text": "@dorn.brief.car" }
+  ],
+  "talks": {
+    "opening": {
+      "kind": "story",
+      "lines": [
+        { "who": "okoro", "say": "@dorn.opening.1", "by": "radio" },
+        { "who": "lenz", "say": "@dorn.opening.2", "by": "near" },
+        { "who": "okoro", "say": "@dorn.opening.3", "by": "near" }
+      ]
+    },
+    "listen": { "kind": "story", "lines": [{ "who": "haven", "say": "@dorn.listen.1", "by": "radio" }] },
+    "not_mill": { "kind": "battle", "lines": [{ "who": "haven", "say": "@dorn.not_mill.1", "by": "radio" }] },
+    "not_kiln": { "kind": "battle", "lines": [{ "who": "haven", "say": "@dorn.not_kiln.1", "by": "radio" }] },
+    "not_fold": { "kind": "battle", "lines": [{ "who": "haven", "say": "@dorn.not_fold.1", "by": "radio" }] },
+    "empty_mill": { "kind": "battle", "lines": [{ "who": "lenz", "say": "@dorn.empty_mill.1", "by": "radio" }] },
+    "empty_kiln": { "kind": "battle", "lines": [{ "who": "lenz", "say": "@dorn.empty_kiln.1", "by": "radio" }] },
+    "empty_fold": { "kind": "battle", "lines": [{ "who": "lenz", "say": "@dorn.empty_fold.1", "by": "radio" }] },
+    "wood_mill": { "kind": "chatter", "lines": [{ "who": "lenz", "say": "@dorn.wood_mill.1", "by": "near" }] },
+    "wood_kiln": { "kind": "chatter", "lines": [{ "who": "lenz", "say": "@dorn.wood_kiln.1", "by": "near" }] },
+    "wood_fold": { "kind": "chatter", "lines": [{ "who": "lenz", "say": "@dorn.wood_fold.1", "by": "near" }] },
+    "alarm": { "kind": "battle", "lines": [{ "who": "okoro", "say": "@dorn.alarm.1", "by": "shout" }] },
+    "seen": {
+      "kind": "battle",
+      "lines": [{ "who": "lenz", "say": "@dorn.seen.1", "by": "shout" }, { "who": "okoro", "say": "@dorn.seen.2", "by": "shout" }]
+    },
+    "nudge": { "kind": "chatter", "lines": [{ "who": "okoro", "say": "@dorn.nudge.1", "by": "near" }] },
+    "lights": { "kind": "battle", "lines": [{ "who": "lenz", "say": "@dorn.lights.1", "by": "radio" }] },
+    "leaving": { "kind": "battle", "lines": [{ "who": "haven", "say": "@dorn.leaving.1", "by": "radio" }] },
+    "car_down": { "kind": "battle", "lines": [{ "who": "lenz", "say": "@dorn.car_down.1", "by": "shout" }] },
+    "on_foot": { "kind": "battle", "lines": [{ "who": "okoro", "say": "@dorn.on_foot.1", "by": "shout" }] },
+    "losses": { "kind": "battle", "lines": [{ "who": "okoro", "say": "@dorn.losses.1", "by": "radio" }] },
+    "caught": {
+      "kind": "story",
+      "lines": [
+        { "who": "okoro", "say": "@dorn.caught.1", "by": "near" },
+        { "who": "dorn", "say": "@dorn.caught.2", "by": "near" },
+        { "who": "okoro", "say": "@dorn.caught.3", "by": "near" }
+      ]
+    },
+    "hurt": {
+      "kind": "story",
+      "lines": [{ "who": "lenz", "say": "@dorn.hurt.1", "by": "near" }, { "who": "okoro", "say": "@dorn.hurt.2", "by": "near" }]
+    },
+    "they_want_him": {
+      "kind": "battle",
+      "lines": [{ "who": "lenz", "say": "@dorn.want.1", "by": "shout" }, { "who": "dorn", "say": "@dorn.want.2", "by": "near" }]
+    },
+    "truck_comes": { "kind": "chatter", "lines": [{ "who": "driver", "say": "@dorn.truck_comes.1", "by": "radio" }] },
+    "truck_here": {
+      "kind": "story",
+      "lines": [
+        { "who": "driver", "say": "@dorn.truck_here.1", "by": "near" },
+        { "who": "dorn", "say": "@dorn.truck_here.2", "by": "near" }
+      ]
+    },
+    "dead": {
+      "kind": "story",
+      "lines": [{ "who": "okoro", "say": "@dorn.dead.1", "by": "radio" }, { "who": "haven", "say": "@dorn.dead.2", "by": "radio" }]
+    }
+  },
+  "events": {
+    "hide_him": {
+      "when": { "after": "0:01" },
+      "do": [
+        { "set": "where", "to": "=math.random(0, 2)" },
+        { "set": "not_there", "to": "=(where + math.random(1, 2)) % 3" },
+        {
+          "if": { "value": "where", "equals": 0 },
+          "then": [{ "send": "dorns", "at": "mill" }, { "order": "dorns", "do": "hold", "place": "mill" }],
+          "else": [
+            {
+              "if": { "value": "where", "equals": 1 },
+              "then": [{ "send": "dorns", "at": "kiln" }, { "order": "dorns", "do": "hold", "place": "kiln" }],
+              "else": [{ "send": "dorns", "at": "fold" }, { "order": "dorns", "do": "hold", "place": "fold" }]
+            }
+          ]
+        }
+      ]
+    },
+    "opening": {
+      "when": { "after": "0:02" },
+      "do": [
+        { "card": "@dorn.title", "sub": "@dorn.time" },
+        { "countdown": "to_car", "for": "8:00" },
+        { "show": "to_car", "text": "@dorn.to_car", "like": "time" },
+        { "mark": "@dorn.mill", "place": "mill", "ink": "red" },
+        { "mark": "@dorn.kiln", "place": "kiln", "ink": "red" },
+        { "mark": "@dorn.fold", "place": "fold", "ink": "red" },
+        { "talk": "opening" }
+      ]
+    },
+    "listen": {
+      "note": "Knowledge for time: the longer they talk on the radio, the sooner the car comes",
+      "when": {
+        "all": [
+          { "called": "@dorn.call.listen" },
+          { "value": "to_car", "at_least": 150 },
+          { "not": { "value": "found" } },
+          { "not": { "value": "alarm" } }
+        ]
+      },
+      "do": [
+        { "add": "to_car", "by": -120 },
+        { "talk": "listen" },
+        { "wait": "0:06" },
+        {
+          "if": { "value": "not_there", "equals": 0 },
+          "then": [{ "mark": "@dorn.mark.not", "place": "mill", "ink": "blue" }, { "talk": "not_mill" }],
+          "else": [
+            {
+              "if": { "value": "not_there", "equals": 1 },
+              "then": [{ "mark": "@dorn.mark.not", "place": "kiln", "ink": "blue" }, { "talk": "not_kiln" }],
+              "else": [{ "mark": "@dorn.mark.not", "place": "fold", "ink": "blue" }, { "talk": "not_fold" }]
+            }
+          ]
+        }
+      ]
+    },
+    "empty_mill": {
+      "when": {
+        "all": [
+          { "gone": "mill_guard" },
+          { "enters": "mill", "who": "west" },
+          { "not": { "value": "where", "equals": 0 } },
+          { "not": { "value": "found" } }
+        ]
+      },
+      "do": [{ "mark": "@dorn.mark.not", "place": "mill", "ink": "blue" }, { "talk": "empty_mill" }]
+    },
+    "empty_kiln": {
+      "when": {
+        "all": [
+          { "gone": "kiln_guard" },
+          { "enters": "kiln", "who": "west" },
+          { "not": { "value": "where", "equals": 1 } },
+          { "not": { "value": "found" } }
+        ]
+      },
+      "do": [{ "mark": "@dorn.mark.not", "place": "kiln", "ink": "blue" }, { "talk": "empty_kiln" }]
+    },
+    "empty_fold": {
+      "when": {
+        "all": [
+          { "gone": "fold_guard" },
+          { "enters": "fold", "who": "west" },
+          { "not": { "value": "where", "equals": 2 } },
+          { "not": { "value": "found" } }
+        ]
+      },
+      "do": [{ "mark": "@dorn.mark.not", "place": "fold", "ink": "blue" }, { "talk": "empty_fold" }]
+    },
+    "wood": {
+      "note": "Whoever only watches learns it, too, but late",
+      "when": {
+        "all": [{ "after": "4:15" }, { "not": { "value": "found" } }, { "not": { "value": "leaving" } }, { "not": { "value": "caught" } }]
+      },
+      "do": [
+        {
+          "if": { "value": "where", "equals": 0 },
+          "then": [{ "talk": "wood_mill" }],
+          "else": [{ "if": { "value": "where", "equals": 1 }, "then": [{ "talk": "wood_kiln" }], "else": [{ "talk": "wood_fold" }] }]
+        }
+      ]
+    },
+    "nudge": {
+      "when": {
+        "all": [{ "after": "1:50" }, { "not": { "value": "found" } }, { "not": { "value": "alarm" } }, { "not": { "value": "caught" } }]
+      },
+      "do": [{ "talk": "nudge" }]
+    },
+    "seen": {
+      "when": { "all": [{ "alive": "dorns" }, { "notices": "west", "what": "dorn", "how": "seen" }] },
+      "do": [{ "set": "found", "to": true }, { "talk": "seen" }]
+    },
+    "alarm": {
+      "when": {
+        "any": [
+          { "shot_at": "mill_guard" },
+          { "shot_at": "kiln_guard" },
+          { "shot_at": "fold_guard" },
+          { "shot_at": "stop_guard" },
+          { "shot_at": "dorns" }
+        ]
+      },
+      "do": [
+        { "set": "alarm", "to": true },
+        { "if": { "not": { "value": "leaving" } }, "then": [{ "talk": "alarm", "meanwhile": true }] },
+        { "if": { "value": "to_car", "at_least": 121 }, "then": [{ "countdown": "to_car", "for": "2:00" }] },
+        { "wait": "0:40" },
+        {
+          "if": { "not": { "value": "caught" } },
+          "then": [
+            {
+              "if": { "value": "where", "equals": 0 },
+              "then": [
+                { "order": "kiln_guard", "do": "move", "along": "kiln_way" },
+                { "order": "fold_guard", "do": "move", "along": "fold_way" }
+              ],
+              "else": [
+                {
+                  "if": { "value": "where", "equals": 1 },
+                  "then": [
+                    { "order": "mill_guard", "do": "move", "along": "mill_way" },
+                    { "order": "fold_guard", "do": "move", "along": "fold_way" }
+                  ],
+                  "else": [
+                    { "order": "mill_guard", "do": "move", "along": "mill_way" },
+                    { "order": "kiln_guard", "do": "move", "along": "kiln_way" }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "car_near": {
+      "when": { "value": "to_car", "at_most": 35, "at_least": 1 },
+      "do": [{ "send": "car" }, { "look": "east_road" }, { "talk": "lights" }]
+    },
+    "leaving": {
+      "when": { "ran_out": "to_car" },
+      "do": [
+        { "hide": "to_car" },
+        { "set": "leaving", "to": true },
+        {
+          "if": { "not": { "value": "caught" } },
+          "then": [
+            {
+              "if": { "value": "where", "equals": 0 },
+              "then": [{ "order": "dorns", "do": "move", "along": "mill_way" }],
+              "else": [
+                {
+                  "if": { "value": "where", "equals": 1 },
+                  "then": [{ "order": "dorns", "do": "move", "along": "kiln_way" }],
+                  "else": [{ "order": "dorns", "do": "move", "along": "fold_way" }]
+                }
+              ]
+            },
+            { "mark": "@dorn.brief.car", "place": "car_stop", "ink": "red" },
+            { "talk": "leaving" }
+          ]
+        }
+      ]
+    },
+    "at_the_car": {
+      "when": { "all": [{ "value": "leaving" }, { "enters": "car_stop", "who": "dorn" }, { "not": { "value": "caught" } }] },
+      "do": [
+        {
+          "if": { "enters": "car_stop", "who": "car" },
+          "then": [
+            { "remove": "dorns" },
+            { "order": "car", "do": "withdraw", "place": "way_out" },
+            { "wait": "0:05" },
+            { "fail": "catch_dorn" },
+            { "fail": "alive" },
+            { "end": "lost", "why": "@dorn.lost_car" }
+          ],
+          "else": [{ "order": "dorns", "do": "move", "place": "way_out" }, { "talk": "on_foot" }]
+        }
+      ]
+    },
+    "walked_away": {
+      "when": { "all": [{ "enters": "way_out", "who": "dorn" }, { "not": { "value": "caught" } }] },
+      "do": [{ "fail": "catch_dorn" }, { "fail": "alive" }, { "end": "lost", "why": "@dorn.lost_foot" }]
+    },
+    "out_of_sight": {
+      "note": "However he went, nobody has caught him",
+      "when": { "value": "leaving" },
+      "stays_true": "5:00",
+      "do": [
+        {
+          "if": { "not": { "value": "caught" } },
+          "then": [{ "fail": "catch_dorn" }, { "fail": "alive" }, { "end": "lost", "why": "@dorn.lost_foot" }]
+        }
+      ]
+    },
+    "car_down": { "when": { "gone": "car" }, "do": [{ "if": { "not": { "value": "caught" } }, "then": [{ "talk": "car_down" }] }] },
+    "gives_up": {
+      "when": {
+        "all": [
+          { "half": "dorns" },
+          { "not": { "dead": "dorn" } },
+          { "not": { "wounded": "dorn" } },
+          { "enters": "by_dorn", "who": "west", "at_least": 2 },
+          { "not": { "value": "caught" } }
+        ]
+      },
+      "stays_true": "0:02",
+      "do": [
+        { "set": "caught", "to": true },
+        { "order": "dorns", "do": "stop" },
+        { "surrender": "dorn" },
+        { "countdown": "to_car", "on": false },
+        { "hide": "to_car" },
+        { "finish": "catch_dorn" },
+        { "start": "keep_him" },
+        { "countdown": "to_truck", "for": "2:30" },
+        { "show": "to_truck", "text": "@dorn.to_truck", "like": "time" },
+        { "talk": "caught" },
+        { "send": "rescuers" },
+        {
+          "if": { "value": "where", "equals": 0 },
+          "then": [
+            { "order": "kiln_guard", "do": "attack", "place": "by_dorn" },
+            { "order": "fold_guard", "do": "attack", "place": "by_dorn" }
+          ],
+          "else": [
+            {
+              "if": { "value": "where", "equals": 1 },
+              "then": [
+                { "order": "mill_guard", "do": "attack", "place": "by_dorn" },
+                { "order": "fold_guard", "do": "attack", "place": "by_dorn" }
+              ],
+              "else": [
+                { "order": "mill_guard", "do": "attack", "place": "by_dorn" },
+                { "order": "kiln_guard", "do": "attack", "place": "by_dorn" }
+              ]
+            }
+          ]
+        },
+        { "order": "stop_guard", "do": "attack", "place": "by_dorn" }
+      ]
+    },
+    "gives_up_hurt": {
+      "when": {
+        "all": [
+          { "wounded": "dorn" },
+          { "half": "dorns" },
+          { "enters": "by_dorn", "who": "west", "at_least": 2 },
+          { "not": { "value": "caught" } }
+        ]
+      },
+      "stays_true": "0:03",
+      "do": [
+        { "set": "caught", "to": true },
+        { "revive": "dorn" },
+        { "order": "dorns", "do": "stop" },
+        { "surrender": "dorn" },
+        { "countdown": "to_car", "on": false },
+        { "hide": "to_car" },
+        { "finish": "catch_dorn" },
+        { "start": "keep_him" },
+        { "countdown": "to_truck", "for": "2:30" },
+        { "show": "to_truck", "text": "@dorn.to_truck", "like": "time" },
+        { "talk": "hurt" },
+        { "send": "rescuers" },
+        {
+          "if": { "value": "where", "equals": 0 },
+          "then": [
+            { "order": "kiln_guard", "do": "attack", "place": "by_dorn" },
+            { "order": "fold_guard", "do": "attack", "place": "by_dorn" }
+          ],
+          "else": [
+            {
+              "if": { "value": "where", "equals": 1 },
+              "then": [
+                { "order": "mill_guard", "do": "attack", "place": "by_dorn" },
+                { "order": "fold_guard", "do": "attack", "place": "by_dorn" }
+              ],
+              "else": [
+                { "order": "mill_guard", "do": "attack", "place": "by_dorn" },
+                { "order": "kiln_guard", "do": "attack", "place": "by_dorn" }
+              ]
+            }
+          ]
+        },
+        { "order": "stop_guard", "do": "attack", "place": "by_dorn" }
+      ]
+    },
+    "they_want_him": {
+      "when": { "all": [{ "value": "caught" }, { "value": "to_truck", "at_most": 110, "at_least": 1 }] },
+      "do": [{ "talk": "they_want_him" }]
+    },
+    "truck_comes": {
+      "when": { "all": [{ "value": "caught" }, { "value": "to_truck", "at_most": 55, "at_least": 1 }] },
+      "do": [{ "send": "our_truck" }, { "talk": "truck_comes" }]
+    },
+    "taken_back": {
+      "when": {
+        "all": [
+          { "value": "caught" },
+          { "not": { "value": "over" } },
+          { "not": { "enters": "by_dorn", "who": "west" } },
+          { "enters": "by_dorn", "who": "east" }
+        ]
+      },
+      "stays_true": "0:08",
+      "do": [{ "set": "over", "to": true }, { "fail": "keep_him" }, { "fail": "alive" }, { "end": "lost", "why": "@dorn.lost_back" }]
+    },
+    "truck_here": {
+      "when": { "all": [{ "ran_out": "to_truck" }, { "enters": "by_dorn", "who": "west" }, { "not": { "dead": "dorn" } }] },
+      "do": [
+        { "set": "over", "to": true },
+        { "hide": "to_truck" },
+        { "finish": "keep_him" },
+        { "talk": "truck_here" },
+        { "end": "every_mine" }
+      ]
+    },
+    "nobody_with_him": {
+      "note": "The truck came, but nobody was with him",
+      "when": { "all": [{ "ran_out": "to_truck" }, { "not": { "value": "over" } }] },
+      "stays_true": "1:00",
+      "do": [{ "set": "over", "to": true }, { "fail": "keep_him" }, { "fail": "alive" }, { "end": "lost", "why": "@dorn.lost_back" }]
+    },
+    "dead": {
+      "when": { "all": [{ "dead": "dorn" }, { "not": { "value": "over" } }] },
+      "do": [
+        { "set": "over", "to": true },
+        { "countdown": "to_car", "on": false },
+        { "hide": "to_car" },
+        { "hide": "to_truck" },
+        { "fail": "alive" },
+        { "finish": "catch_dorn" },
+        { "if": { "started": "keep_him" }, "then": [{ "fail": "keep_him" }] },
+        { "talk": "dead" },
+        { "end": "by_hand" }
+      ]
+    },
+    "hard_to_catch": {
+      "note": "On hard a stray bullet can kill him",
+      "when": { "value": "difficulty", "equals": "hard" },
+      "do": [{ "protect": "dorn", "how": "no" }]
+    },
+    "many_lost": { "when": { "is": "=men_lost(\"west\") > 5" }, "do": [{ "fail": "few_lost" }, { "talk": "losses" }] },
+    "men_lost": {
+      "when": { "all": [{ "gone": "west" }, { "not": { "value": "over" } }] },
+      "stays_true": "0:03",
+      "do": [
+        { "set": "over", "to": true },
+        { "fail": "catch_dorn" },
+        { "fail": "keep_him" },
+        { "fail": "alive" },
+        { "end": "lost", "why": "@dorn.lost_men" }
+      ]
+    }
+  }
+}

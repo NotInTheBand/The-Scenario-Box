@@ -58,6 +58,7 @@ func _fill_now() -> void:
 		return
 	if window.fill_helper_side(_all):
 		return
+	window.last_try.fill(_all)
 	window.first_steps.fill(_all)
 	if desk.work == "mission":
 		mission_details.fill(_all)
@@ -67,6 +68,11 @@ func _fill_now() -> void:
 		_one(desk.chosen[0])
 	else:
 		_many()
+
+
+## Back to the top, for what is new there.
+func to_top() -> void:
+	(get_child(0) as ScrollContainer).scroll_vertical = 0
 
 
 ## Puts the cursor into the name of what is chosen.
@@ -177,6 +183,8 @@ func _one(id: String) -> void:
 		if desk.map_data.about(layer, entry).get("crosses", false) and desk.reach_over(id, true):
 			_all.add_child(look.gap(2))
 			_all.add_child(parts.button(desk.say("one.reach_over"), desk.reach_over.bind(id), "", desk.say("one.reach_over_tip")))
+	elif desk.map_data.is_point(entry.get("at")):
+		how_it_lies(_all, desk.map_data.point(entry.at))
 	_all.add_child(look.gap(4))
 	_buttons(free)
 	if not from_code:
@@ -242,7 +250,19 @@ func _rename(id: String, text: String) -> void:
 		desk.choose([now])
 
 
+## Who can come near unseen, and from where not. L shows the same on the map.
+func how_it_lies(into: Control, at: Vector2) -> void:
+	var text: String = window.eyes.in_words(at) if window.eyes != null else ""
+	if text != "":
+		var said: Label = look.paragraph(text, 5, 13, look.SOFT)
+		said.mouse_filter = Control.MOUSE_FILTER_STOP
+		said.tooltip_text = desk.say("sight.words_tip")
+		into.add_child(said)
+
+
 func _place(id: String, layer: String, entry: Dictionary) -> void:
+	if layer == "works" and desk.map_data.about(layer, entry).get("faces", false):
+		how_it_lies(_all, desk.map_data.middle_of(layer, entry))
 	var at: Vector2 = desk.map_data.middle_of(layer, entry)
 	var most: float = maxf(window.view.half, 100.0) * 1.5
 	var row: HBoxContainer = look.row(6)

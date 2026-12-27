@@ -65,6 +65,9 @@
       "if_dead": "nobody"
     },
     "hauke": { "name": "@their_frequency.person.hauke", "side": "east" },
+    "battery": { "name": "@their_frequency.person.battery", "side": "east" },
+    "patrol": { "name": "@their_frequency.person.patrol", "side": "east" },
+    "depot": { "name": "@their_frequency.person.depot", "side": "east" },
     "tarn": { "name": "@their_frequency.person.tarn", "side": "east" }
   },
   "unit_types": {
@@ -85,6 +88,9 @@
     "command": { "at": [130, -28], "radius": 35 },
     "gun_mark": { "at": [238, -280], "radius": 60 },
     "round_guns": { "path": [[170, -160], [200, -230], [290, -240], [300, -320], [200, -340]] },
+    "round_guns_back": { "path": [[200, -340], [300, -320], [290, -240], [200, -230], [170, -160]] },
+    "halfway": { "at": [-160, 45], "radius": 120 },
+    "sent_away": { "at": [440, -60], "radius": 40 },
     "main_road": { "at": [620, -4], "radius": 30 },
     "crossing": { "at": [60, 10], "radius": 30 },
     "fuel_yard": { "at": [306, 224], "radius": 18 },
@@ -99,6 +105,7 @@
     "gunners": { "side": "west", "units": ["mg"], "at": "start", "people": ["lind"], "seat": "platoon" },
     "rockets": { "side": "west", "units": ["at"], "at": "start", "seat": "platoon" },
     "sappers": { "side": "west", "units": ["engineers:6"], "at": "start", "people": ["sima"], "seat": "platoon", "waits": true },
+    "medics": { "side": "west", "units": ["medic"], "at": "start", "seat": "platoon", "with": { "difficulty": "easy" } },
     "gun_crews": { "side": "east", "units": ["mortar", "mortar"], "at": "guns", "order": { "do": "hold", "place": "guns" } },
     "gun_guard": { "side": "east", "units": ["rifles:6"], "at": "round_guns", "order": { "do": "patrol", "along": "round_guns" } },
     "fuel_guard": { "side": "east", "units": ["rifles", "mg"], "at": "fuel", "order": { "do": "hold", "place": "fuel" } },
@@ -127,16 +134,25 @@
     }
   },
   "values": {
+    "light_left": { "type": "number", "start": 1200 },
+    "home_left": { "type": "number", "start": 480 },
+    "fuse": { "type": "number", "start": 30 },
+    "voices": { "type": "number", "start": 1 },
+    "risk": { "type": "number", "start": 35 },
+    "guard_sent": { "type": "switch", "start": false },
+    "fuel_sent": { "type": "switch", "start": false },
+    "lind_here": { "type": "switch", "start": false },
+    "sima_here": { "type": "switch", "start": false },
     "targets": { "type": "number", "start": 0 },
     "loud": { "type": "switch", "start": false },
     "too_light": { "type": "switch", "start": false }
   },
   "goals": {
     "one_target": { "do": "story", "text": "@their_frequency.goal.one_target" },
-    "guns": { "do": "story", "optional": true, "text": "@their_frequency.goal.guns" },
-    "fuel": { "do": "story", "optional": true, "text": "@their_frequency.goal.fuel" },
-    "strake": { "do": "story", "optional": true, "text": "@their_frequency.goal.strake" },
-    "go_home": { "do": "story", "waits": true, "text": "@their_frequency.goal.go_home" },
+    "guns": { "do": "story", "place": "guns", "optional": true, "text": "@their_frequency.goal.guns" },
+    "fuel": { "do": "story", "place": "fuel", "optional": true, "text": "@their_frequency.goal.fuel" },
+    "strake": { "do": "story", "place": "command", "optional": true, "text": "@their_frequency.goal.strake" },
+    "go_home": { "do": "story", "place": "home", "waits": true, "text": "@their_frequency.goal.go_home" },
     "keep_reyk": { "do": "keep_alive", "person": "reyk", "optional": true, "text": "@their_frequency.goal.keep_reyk" }
   },
   "ends_by": "events",
@@ -151,6 +167,9 @@
     { "say": "@their_frequency.brief.2", "who": "voss", "look": "guns" },
     { "say": "@their_frequency.brief.3", "who": "voss", "look": "fuel" },
     { "say": "@their_frequency.brief.4", "who": "voss", "if": { "value": "voice", "equals": "taken" } },
+    { "say": "@their_frequency.brief.4b", "who": "voss", "if": { "value": "voice", "equals": "free" } },
+    { "say": "@their_frequency.brief.easy", "who": "voss", "if": { "value": "difficulty", "equals": "easy" } },
+    { "say": "@their_frequency.brief.hard", "who": "voss", "if": { "value": "difficulty", "equals": "hard" } },
     { "draw": "circle", "at": "guns", "ink": "red", "text": "@their_frequency.brief.5" },
     { "draw": "circle", "at": "fuel", "ink": "red", "text": "@their_frequency.brief.6" },
     { "draw": "circle", "at": "command", "ink": "red", "text": "@their_frequency.brief.7" }
@@ -177,6 +196,68 @@
         { "who": "hauke", "say": "@their_frequency.hauke.1", "by": "radio" },
         { "who": "reyk", "say": "@their_frequency.hauke.2", "by": "radio" },
         { "who": "hauke", "say": "@their_frequency.hauke.3", "by": "radio" }
+      ]
+    },
+    "net_1": {
+      "kind": "chatter",
+      "lines": [
+        { "who": "aide", "say": "@their_frequency.net_1.1", "by": "radio" },
+        { "who": "battery", "say": "@their_frequency.net_1.2", "by": "radio" }
+      ]
+    },
+    "net_2": {
+      "kind": "chatter",
+      "lines": [
+        { "who": "aide", "say": "@their_frequency.net_2.1", "by": "radio" },
+        { "who": "depot", "say": "@their_frequency.net_2.2", "by": "radio" },
+        { "who": "lind", "say": "@their_frequency.net_2.3", "by": "radio" }
+      ]
+    },
+    "net_3": {
+      "kind": "chatter",
+      "lines": [
+        { "who": "battery", "say": "@their_frequency.net_3.1", "by": "radio" },
+        { "who": "aide", "say": "@their_frequency.net_3.2", "by": "radio" }
+      ]
+    },
+    "voice_guns": { "kind": "battle", "lines": [{ "who": "reyk", "say": "@their_frequency.voice_guns.1", "by": "radio" }] },
+    "voice_fuel": { "kind": "battle", "lines": [{ "who": "reyk", "say": "@their_frequency.voice_fuel.1", "by": "radio" }] },
+    "tarn_guns": { "kind": "battle", "lines": [{ "who": "tarn", "say": "@their_frequency.voice_guns.1", "by": "radio" }] },
+    "tarn_fuel": { "kind": "battle", "lines": [{ "who": "tarn", "say": "@their_frequency.voice_fuel.1", "by": "radio" }] },
+    "guns_go": { "kind": "battle", "lines": [{ "who": "battery", "say": "@their_frequency.guns_go.1", "by": "radio" }] },
+    "fuel_go": { "kind": "battle", "lines": [{ "who": "depot", "say": "@their_frequency.fuel_go.1", "by": "radio" }] },
+    "who_is_this": {
+      "kind": "story",
+      "lines": [
+        { "who": "aide", "say": "@their_frequency.who_is_this.1", "by": "radio" },
+        { "who": "reyk", "say": "@their_frequency.who_is_this.2", "by": "radio" }
+      ]
+    },
+    "chaos_1": {
+      "kind": "chatter",
+      "lines": [
+        { "who": "aide", "say": "@their_frequency.chaos_1.1", "by": "radio" },
+        { "who": "patrol", "say": "@their_frequency.chaos_1.2", "by": "radio" }
+      ]
+    },
+    "chaos_2": {
+      "kind": "chatter",
+      "lines": [
+        { "who": "patrol", "say": "@their_frequency.chaos_2.1", "by": "radio" },
+        { "who": "reyk", "say": "@their_frequency.chaos_2.2", "by": "radio" }
+      ]
+    },
+    "five_minutes": { "kind": "story", "lines": [{ "who": "voss", "say": "@their_frequency.five_minutes.1", "by": "radio" }] },
+    "go_on": { "kind": "battle", "lines": [{ "who": "voss", "say": "@their_frequency.go_on.1", "by": "radio" }] },
+    "two_minutes": { "kind": "battle", "lines": [{ "who": "voss", "say": "@their_frequency.two_minutes.1", "by": "radio" }] },
+    "lind_down": { "kind": "story", "lines": [{ "who": "reyk", "say": "@their_frequency.lind_down.1", "by": "radio" }] },
+    "sima_down": { "kind": "story", "lines": [{ "who": "reyk", "say": "@their_frequency.sima_down.1", "by": "radio" }] },
+    "all_three": { "kind": "story", "lines": [{ "who": "voss", "say": "@their_frequency.all_three.1", "by": "radio" }] },
+    "halfway": {
+      "kind": "chatter",
+      "lines": [
+        { "who": "lind", "say": "@their_frequency.halfway.1", "by": "radio" },
+        { "who": "reyk", "say": "@their_frequency.halfway.2", "by": "radio" }
       ]
     },
     "pick_one": { "kind": "chatter", "lines": [{ "who": "voss", "say": "@their_frequency.pick_one.1", "by": "radio" }] },
@@ -215,9 +296,12 @@
       "do": [
         {
           "if": { "alive": "sappers" },
-          "then": [{ "talk": "sima_ready", "meanwhile": true }, { "wait": "0:22" }],
-          "else": [{ "talk": "by_hand", "meanwhile": true }, { "wait": "0:32" }]
+          "then": [{ "talk": "sima_ready", "meanwhile": true }, { "countdown": "fuse", "for": "0:22" }],
+          "else": [{ "talk": "by_hand", "meanwhile": true }, { "countdown": "fuse", "for": "0:32" }]
         },
+        { "show": "fuse", "text": "@their_frequency.fuse", "like": "time" },
+        { "wait_until": { "ran_out": "fuse" } },
+        { "hide": "fuse" },
         { "explode": "$at", "size": "large" },
         { "wait": "0:01" },
         { "explode": "$at", "size": "medium" },
@@ -232,8 +316,62 @@
       "when": { "after": "0:03" },
       "do": [
         { "card": "@their_frequency.title", "sub": "@their_frequency.opening.sub" },
+        { "if": { "not": { "dead": "lind" } }, "then": [{ "set": "lind_here", "to": true }] },
+        { "if": { "all": [{ "value": "engineers" }, { "not": { "dead": "sima" } }] }, "then": [{ "set": "sima_here", "to": true }] },
+        { "if": { "value": "difficulty", "equals": "easy" }, "then": [{ "set": "risk", "to": 0 }] },
+        { "if": { "value": "difficulty", "equals": "hard" }, "then": [{ "set": "risk", "to": 60 }] },
+        { "if": { "value": "voice", "equals": "taken" }, "then": [{ "set": "voices", "to": 2 }, { "set": "risk", "to": 0 }] },
+        { "if": { "chance": 50 }, "then": [{ "order": "gun_guard", "do": "patrol", "along": "round_guns_back" }] },
+        { "countdown": "light_left", "for": "20:00" },
+        { "show": "light_left", "text": "@their_frequency.light_left", "like": "time" },
+        { "show": "targets", "text": "@their_frequency.targets", "of": 3 },
         { "talk": "opening" },
         { "if": { "value": "voice", "equals": "taken" }, "then": [{ "wait": "0:20" }, { "talk": "tarn" }] }
+      ]
+    },
+    "net_1": { "when": { "all": [{ "after": "0:50" }, { "not": { "value": "loud" } }] }, "do": [{ "talk": "net_1" }] },
+    "net_2": { "when": { "all": [{ "after": "2:20" }, { "not": { "value": "loud" } }] }, "do": [{ "talk": "net_2" }] },
+    "net_3": { "when": { "all": [{ "after": "3:40" }, { "not": { "value": "loud" } }] }, "do": [{ "talk": "net_3" }] },
+    "voice_guns": {
+      "when": {
+        "all": [
+          { "called": "@their_frequency.call.guns" },
+          { "after": "0:25" },
+          { "value": "voices", "at_least": 1 },
+          { "not": { "value": "loud" } },
+          { "alive": "gun_guard" }
+        ]
+      },
+      "do": [
+        { "add": "voices", "by": -1 },
+        { "if": { "value": "voice", "equals": "taken" }, "then": [{ "talk": "tarn_guns" }], "else": [{ "talk": "voice_guns" }] },
+        {
+          "if": { "chance": "=risk" },
+          "then": [{ "talk": "who_is_this" }, { "set": "loud", "to": true }],
+          "else": [{ "talk": "guns_go" }, { "set": "guard_sent", "to": true }, { "order": "gun_guard", "do": "move", "place": "sent_away" }]
+        }
+      ],
+      "note": "Their own question: who is this, and what is your name?"
+    },
+    "voice_fuel": {
+      "when": {
+        "all": [
+          { "called": "@their_frequency.call.fuel" },
+          { "after": "0:25" },
+          { "value": "voices", "at_least": 1 },
+          { "not": { "value": "loud" } },
+          { "not": { "value": "truce" } },
+          { "alive": "fuel_guard" }
+        ]
+      },
+      "do": [
+        { "add": "voices", "by": -1 },
+        { "if": { "value": "voice", "equals": "taken" }, "then": [{ "talk": "tarn_fuel" }], "else": [{ "talk": "voice_fuel" }] },
+        {
+          "if": { "chance": "=risk" },
+          "then": [{ "talk": "who_is_this" }, { "set": "loud", "to": true }],
+          "else": [{ "talk": "fuel_go" }, { "set": "fuel_sent", "to": true }, { "order": "fuel_guard", "do": "move", "place": "veld" }]
+        }
       ]
     },
     "hauke_looks_away": {
@@ -308,23 +446,59 @@
         { "if": { "value": "fuel_burned" }, "then": [{ "wait": "1:00" }] },
         { "send": "reserve" },
         { "talk": "reserve" },
+        { "look": "main_road", "text": "@look.enemy" },
         { "owner": "reserve", "to": "ai", "place": "crossing" }
       ]
     },
     "one_is_enough": {
       "when": { "value": "targets", "at_least": 1 },
-      "do": [{ "finish": "one_target" }, { "start": "go_home" }, { "wait": "0:12" }, { "talk": "enough" }]
+      "do": [
+        { "finish": "one_target" },
+        { "start": "go_home" },
+        { "wait": "0:12" },
+        { "talk": "enough" },
+        { "wait": "0:50" },
+        { "talk": "chaos_1" },
+        { "wait": "1:05" },
+        { "talk": "chaos_2" }
+      ]
+    },
+    "all_three": { "when": { "value": "targets", "at_least": 3 }, "do": [{ "wait": "0:20" }, { "talk": "all_three" }] },
+    "halfway": {
+      "when": { "all": [{ "value": "targets", "at_least": 1 }, { "enters": "halfway", "who": "lantern", "at_least": 3 }] },
+      "stays_true": "0:10",
+      "do": [{ "talk": "halfway" }]
+    },
+    "five_minutes": { "when": { "value": "light_left", "at_most": 300 }, "do": [{ "talk": "five_minutes" }] },
+    "go_on": {
+      "when": { "enters": "start", "who": "lantern", "share": "half" },
+      "stays_true": "2:00",
+      "repeat": { "most": 3, "rest": "2:30" },
+      "do": [{ "if": { "value": "targets", "equals": 0 }, "then": [{ "talk": "go_on" }] }]
     },
     "pick_one": {
       "when": { "all": [{ "after": "9:00" }, { "value": "targets", "equals": 0 }] },
       "do": [{ "talk": "pick_one" }]
     },
-    "light": { "when": { "after": "20:00" }, "do": [{ "set": "too_light", "to": true }, { "talk": "light" }] },
+    "light": {
+      "when": { "ran_out": "light_left" },
+      "do": [
+        { "set": "too_light", "to": true },
+        { "hide": "light_left" },
+        { "talk": "light" },
+        { "countdown": "home_left", "for": "8:00" },
+        { "show": "home_left", "text": "@their_frequency.home_left", "like": "time" }
+      ]
+    },
+    "two_minutes": { "when": { "value": "home_left", "at_most": 120 }, "do": [{ "talk": "two_minutes" }] },
     "home": {
       "when": { "all": [{ "value": "targets", "at_least": 1 }, { "enters": "home", "who": "lantern", "share": "half" }] },
       "stays_true": "0:05",
       "do": [
         { "finish": "go_home" },
+        { "fail": "guns" },
+        { "fail": "fuel" },
+        { "fail": "strake" },
         {
           "if": { "value": "targets", "equals": 1 },
           "then": [{ "end": "one_down" }],
@@ -344,14 +518,16 @@
       "do": [{ "end": "lost", "why": "@their_frequency.nothing_done" }]
     },
     "caught_by_daylight": {
-      "when": { "after": "8:00", "since": "light" },
-      "do": [{ "end": "lost", "why": "@their_frequency.caught_by_daylight" }]
+      "when": { "ran_out": "home_left" },
+      "do": [{ "fail": "go_home" }, { "end": "lost", "why": "@their_frequency.caught_by_daylight" }]
     },
     "platoon_lost": {
       "when": { "gone": "lantern" },
       "stays_true": "0:05",
       "do": [{ "end": "lost", "why": "@their_frequency.platoon_lost" }]
     },
+    "lind_dies": { "when": { "all": [{ "value": "lind_here" }, { "dead": "lind" }] }, "do": [{ "talk": "lind_down" }] },
+    "sima_dies": { "when": { "all": [{ "value": "sima_here" }, { "dead": "sima" }] }, "do": [{ "talk": "sima_down" }] },
     "reyk_dies": { "when": { "failed": "keep_reyk" }, "do": [{ "talk": "reyk_down" }] }
   }
 }

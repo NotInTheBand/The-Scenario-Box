@@ -2659,6 +2659,18 @@ func test_the_nearest_group() -> void:
 	same(p.run(5).shown("card").size(), 1, "nobody is left to choose")
 
 
+func test_a_picked_group_is_sent() -> void:
+	for plan in [["waiting", 0], ["there", 1]]:
+		var to := copied("picked")
+		var file := to + "/scenarios/bridge.json"
+		var s: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(file))
+		s.groups["spare"] = {"side": "east", "units": ["rifles"], "at": s.places.keys()[0], "waits": true}
+		s.events["gift"] = {"when": {"after": "0:01"}, "do": [{"pick": ["spare"], "only": plan[0], "as": "g"}, {"if": {"is": "=g"}, "then": [{"send": "$g"}]}]}
+		put(file, JSON.stringify(s))
+		var c = opened(to)[1]
+		same(c.found.filter(func(f): return f.text.contains("no event ever sends it")).size(), plan[1], "picked from those %s: %s" % [plan[0], c.as_text()])
+
+
 func command(more := {}) -> Play:
 	var p := play({"posts": {"p": {"side": "east", "held_by": ["ben", "cat"], "takes": "0:10", "leads": ["them", "us"], "while_vacant": "hold"}}, "events": {
 		"ai": {"when": {"after": "0:01"}, "do": [{"owner": "them", "to": "ai", "place": "farm"}]},
@@ -3107,6 +3119,35 @@ func test_the_checker_warns_of_a_wait_without_end() -> void:
 		o[0].found.clear()
 		o[1].check()
 		same(str(o[0].found).contains("only when its steps are through"), x[2], "a warning for %s, %s" % [str(x[0]), str(x[1])])
+
+
+func test_the_checker_warns_of_answers_nobody_hears() -> void:
+	var o := opened(LOOKOUT)
+	var s: Dictionary = o[0].scenarios.lookout
+	s.values["said_yes"] = {"type": "switch", "start": false}
+	s.talks["asks"] = {"kind": "story", "lines": [], "then_ask": {"text": "Go?", "within": "0:20", "choices": [{"say": "Yes", "set": {"said_yes": true}}, {"say": "No", "otherwise": true}]}}
+	for x in [[[{"talk": "asks"}], true], [[{"talk": "asks"}, {"if": {"value": "said_yes"}, "then": [{"wait": "0:01"}]}], false], [[{"talk": "asks"}, {"if": {"is": "=not said_yes"}, "then": [{"wait": "0:01"}]}], false],
+			[[{"talk": "asks"}, {"set": "said_yes", "to": false}], true]]:
+		s.events["asks"] = {"when": {"after": "0:05"}, "do": x[0]}
+		o[0].found.clear()
+		o[1].check()
+		same(str(o[0].found).contains("Nothing asks what was answered"), x[1], "answers in %s" % [x[0]])
+
+
+func test_the_checker_warns_of_a_hidden_deadline() -> void:
+	var o := opened(LOOKOUT)
+	var s: Dictionary = o[0].scenarios.lookout
+	s.values["left"] = {"type": "number", "start": 0}
+	var late := {"when": {"after": "6:00"}, "do": [{"end": "lost"}]}
+	for x in [[{"late": late}, true], [{"late": {"when": {"after": "0:30"}, "do": [{"end": "lost"}]}}, false], [{"late": {"when": {"after": "6:00"}, "do": [{"end": "won"}]}}, false],
+			[{"late": late, "clock": {"when": {"after": "0:00"}, "do": [{"countdown": "left", "for": "6:00"}, {"show": "left", "text": "Left", "like": "time"}]}}, false],
+			[{"late": late, "warns": {"when": {"after": "4:00"}, "do": [{"card": "Hurry."}]}}, false], [{"late": late, "warns": {"when": {"after": "0:10"}, "do": [{"card": "Hurry."}]}}, true]]:
+		for n in ["late", "clock", "warns"]:
+			s.events.erase(n)
+		s.events.merge(x[0].duplicate(true))
+		o[0].found.clear()
+		o[1].check()
+		same(str(o[0].found).contains("The players lose here because"), x[1], "a deadline in %s" % [x[0]])
 
 
 func test_the_checker_reads_the_names_of_towns() -> void:

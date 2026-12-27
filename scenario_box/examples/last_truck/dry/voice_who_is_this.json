@@ -1,0 +1,20 @@
+{
+  "scenario": "their_frequency",
+  "note": "Without Tarn on hard: they ask for a name",
+  "seed": 1,
+  "chosen": { "difficulty": "hard" },
+  "minutes": 30,
+  "travel": "0:40",
+  "then": [
+    { "at": "1:00", "call": "voice_guns" },
+    { "at": "4:00", "put": "rifles_1", "place": "guns" },
+    { "at": "4:10", "kill": "gun_crews" },
+    { "at": "8:00", "put": "rifles_1", "place": "halfway" },
+    { "at": "9:00", "put": "scouts", "place": "home" },
+    { "at": "9:00", "put": "rifles_1", "place": "home" },
+    { "at": "9:00", "put": "rifles_2", "place": "home" },
+    { "at": "9:00", "put": "gunners", "place": "home" },
+    { "at": "9:00", "put": "rockets", "place": "home" }
+  ],
+  "expect": { "ending": "one_down", "ran": ["voice_guns", "halfway"] }
+}

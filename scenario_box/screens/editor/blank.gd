@@ -160,6 +160,13 @@ func ask(near: Rect2, kind: String, value: Variant, done: Callable, can_go := fa
 				if several != null:
 					several.append(name)
 				then.call(name if several == null else several)))
+	# Who is sent or ordered often isn't there yet.
+	if single == "group" and field in ["send", "order"] and window.mode != "loading":
+		_foot(say("blank.new_group"), func() -> void:
+			var then := _done
+			var at := _near
+			close()
+			window.quick.new_group(at, field == "send", then))
 	if _many != null:
 		_foot(say("ok"), func() -> void:
 			var got: Array = _many

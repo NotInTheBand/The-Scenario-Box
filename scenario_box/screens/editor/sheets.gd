@@ -237,7 +237,10 @@ func _panel(id: String, into: VBoxContainer = _all) -> VBoxContainer:
 
 func _problems(id: String, into: VBoxContainer) -> void:
 	for f in sheet.window.found.filter(func(f: Dictionary) -> bool: return str(f.get("id", "")) == id).slice(0, 3):
-		into.add_child(sheet.look.paragraph(f.text, 2, 13, sheet.look.THEIRS if f.level == "error" else sheet.look.WARN))
+		into.add_child(sheet.look.paragraph(f.text, 3, 13, sheet.look.THEIRS if f.level == "error" else sheet.look.WARN))
+		var ways: Control = sheet.window.mend.buttons(f)
+		if ways != null:
+			into.add_child(ways)
 
 
 func _simple(id: String, text: String, small: String, into: VBoxContainer = _all) -> VBoxContainer:
@@ -314,8 +317,9 @@ func _talk(id: String) -> void:
 		_question(id, e.then_ask if e.then_ask is Dictionary else {}, all)
 	else:
 		var asks: Button = sheet.parts.button(say("ask.add"), func() -> void:
-			_after = [id, "ask"]
+			_after = [id, "question"]
 			sheet.window.quick.ask_players(id), "plus")
+		asks.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		ways.add_child(asks)
 	_problems(id, all)
 
@@ -328,11 +332,11 @@ func _question(id: String, ask: Dictionary, all: VBoxContainer) -> void:
 	all.add_child(sheet.look.gap(2))
 	var head: HBoxContainer = sheet.look.row(6)
 	head.add_child(_word(say("ask.title")))
-	var asked: LineEdit = sheet.parts.field(mission.read(ask.get("text", "")), func(now: String) -> void: mission.put_in(id, "then_ask.text", now), say("ask.hint"), 300)
-	head.add_child(asked)
-	if _after == [id, "ask"]:          # it was just added: what is typed next is the question
+	var question: LineEdit = sheet.parts.field(mission.read(ask.get("text", "")), func(now: String) -> void: mission.put_in(id, "then_ask.text", now), say("ask.hint"), 300)
+	head.add_child(question)
+	if _after == [id, "question"]:
 		_after = []
-		asked.grab_focus.call_deferred()
+		question.grab_focus.call_deferred()
 	head.add_child(sheet.parts.button("", func() -> void: mission.change(id, {"then_ask": null}), "trash", say("ask.remove")))
 	all.add_child(head)
 	var under: HFlowContainer = sheet.look.flow(6)
@@ -388,17 +392,16 @@ func _answer(id: String, choices: Array, i: int, all: VBoxContainer) -> void:
 	for v in sets.keys().slice(0, 4):
 		var chip := _chip("anything", null, "%s: %s" % [mission.title("values." + str(v)), sheet.tell.value_text("anything", sets[v])], func(chip: Button) -> void: _what_to_set(chip, id, spot, sets, str(v)))
 		row.add_child(chip)
-	var remember: Button = sheet.parts.button("" if not sets.is_empty() else say("ask.remember"), Callable(), "plus", say("ask.remember_tip"))
+	var remember: Button = sheet.parts.button("" if not sets.is_empty() else say("ask.remember"), Callable(), "plus" if not sets.is_empty() else "", say("ask.remember_tip"))
 	remember.pressed.connect(func() -> void: sheet.window.blank.ask(remember.get_global_rect(), "value", null, func(v: Variant) -> void:
 		if v is String:
 			mission.put_in(id, spot + ".set", mission_with(sets, v, _first_of(v)))))
-	row.add_child(remember)
 	# What follows is written in triggers. Here is the way to them, and to a first one.
 	var after: Array = sheet.window.quick.after_answer(id, i)
 	var then: Button = sheet.parts.button(say("ask.then") if after.is_empty() else "→ " + mission.title(after[0]) + ("" if after.size() == 1 else " +%d" % (after.size() - 1)), Callable(), "plus" if after.is_empty() else "", say("ask.then_tip"))
 	then.clip_text = not after.is_empty()
-	then.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	if not after.is_empty():
+		then.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		then.custom_minimum_size.x = sheet.look.px(150)
 	then.pressed.connect(func() -> void:
 		sheet.window._let_go()
@@ -407,6 +410,11 @@ func _answer(id: String, choices: Array, i: int, all: VBoxContainer) -> void:
 		else:
 			sheet.window.choose_thing(after[0]))
 	row.add_child(then)
+	# What most makers want stands first. This one is for those who count answers together.
+	if sets.is_empty():
+		remember.add_theme_color_override("font_color", sheet.look.SOFT)
+		remember.add_theme_stylebox_override("normal", sheet.look.box(Color.TRANSPARENT, 8, 6))
+	row.add_child(remember)
 	var gone: Button = sheet.parts.button("", func() -> void: mission.take_out(id, [spot]), "cross", say("menu.remove"))
 	gone.disabled = choices.size() <= 2
 	row.add_child(gone)

@@ -779,6 +779,8 @@ func test_many_things_at_once() -> void:
 	var stands: Array = scenario().map.buildings.values()
 	check(stands.all(func(e): return checker.trouble("buildings", e).contains("This building stands in")) and checker.trouble("props", {"kind": "tree", "at": stands[0].at, "tall": 6, "seed": 1}) == "This stands in a building, so it is left out.", "a new thing in a house of the maker's is named beforehand")
 	check(checker.trouble("craters", {"at": stands[0].at, "radius": 3}) != "" and checker.trouble("craters", {"at": [0, 5000], "radius": 3}) == "" and checker._found == told, "and nothing of that stays in what was found")
+	var village: Dictionary = {"at": [0, 5000], "size": "town"}
+	check(checker.trouble("country.towns", village).contains("edge of the map"), "a new town outside of the map is named beforehand: %s" % checker.trouble("country.towns", village))
 	var holes: Array = street.strewn(Rect2(-100, 240, 200, 130), {"layer": "craters", "kind": "", "seed": 7})
 	var shelled := scenario()
 	for i in holes.size():

@@ -1,0 +1,21 @@
+{
+  "scenario": "three_minutes_late",
+  "note": "The quarry road, but after ten past two: the driver looks at his watch for three minutes",
+  "seed": 3,
+  "minutes": 30,
+  "travel": "0:40",
+  "then": [
+    { "at": "10:30", "kill": "village_guard", "leave": 3 },
+    { "at": "12:00", "put": "rifles_1", "place": "fork" },
+    { "at": "13:30", "call": "mortars_block" },
+    { "at": "15:10", "put": "rifles_1", "place": "roadblock" },
+    { "at": "15:20", "kill": "block" }
+  ],
+  "answers": { "fork": 1 },
+  "expect": {
+    "ending": "late",
+    "remember": { "trucks": 3, "maren_awake": true },
+    "ran": ["whistle", "five_minutes", "still_here_later", "mortars_block"],
+    "done": ["every_truck", "reach_halt"]
+  }
+}

@@ -6,7 +6,7 @@
   "minutes": 11,
   "tried_with": [],
   "needs": [],
-  "note": "Shows a defence that asks how long to stay: a truck that goes back and forth, five attacks in an order that changes, help that has to be ordered one thing at a time, and an ending that knows how many came out. The land is drawn. x grows to the east, z to the south.",
+  "note": "Shows a defence that asks how long to stay: a truck that goes back and forth, five attacks in an order that changes, help that has to be ordered one thing at a time, and an ending that knows how many came out. The land is drawn. x grows to the east, z to the south. On hard somebody has to open the truck's own road again.",
   "map": {
     "code": "A1-0C2T-R0H0W1-F-CA",
     "works": {
@@ -35,9 +35,46 @@
         "south_track": { "points": [[100, 5], [110, 90], [90, 190], [110, 640]] }
       },
       "woods": {
-        "north_wood": { "outline": [[-60, -330], [110, -340], [120, -215], [-50, -205]], "density": 70 },
-        "south_wood": { "outline": [[160, 170], [290, 160], [300, 280], [170, 290]], "density": 65 },
-        "west_wood": { "outline": [[-190, 60], [-110, 55], [-100, 150], [-190, 160]], "density": 60 }
+        "north_wood": {
+          "outline": [
+            [-41, -318],
+            [-21, -337],
+            [25, -331],
+            [68, -338],
+            [92, -324],
+            [113, -298],
+            [117, -257],
+            [105, -225],
+            [81, -208],
+            [35, -204],
+            [-7, -208],
+            [-34, -219],
+            [-52, -247],
+            [-57, -288]
+          ],
+          "density": 70
+        },
+        "south_wood": {
+          "outline": [
+            [169, 177],
+            [205, 171],
+            [248, 158],
+            [280, 171],
+            [297, 198],
+            [299, 241],
+            [287, 269],
+            [255, 281],
+            [213, 289],
+            [180, 279],
+            [169, 249],
+            [168, 211]
+          ],
+          "density": 65
+        },
+        "west_wood": {
+          "outline": [[-183, 67], [-150, 60], [-118, 66], [-101, 102], [-111, 140], [-145, 151], [-184, 153], [-187, 110]],
+          "density": 60
+        }
       },
       "fields": { "stubble": { "kind": "stubble", "outline": [[140, -120], [280, -125], [280, -30], [140, -25]] } },
       "hills": {},
@@ -64,7 +101,9 @@
     "south_track": { "at": [104, 290], "radius": 25 },
     "south_wood": { "at": [210, 200], "radius": 25 },
     "line_middle": { "at": [86, 4], "radius": 28 },
-    "north_east": { "at": [250, -170], "radius": 25 }
+    "north_east": { "at": [250, -170], "radius": 25 },
+    "west_road": { "at": [-165, 6], "radius": 30 },
+    "west_wood": { "at": [-150, 110], "radius": 25 }
   },
   "lists": { "us": ["rifles_1", "rifles_2", "gunners", "early_men", "helpers", "rockets"] },
   "values": {
@@ -81,7 +120,8 @@
     "bus_is": { "type": "number", "start": 0, "least": 0, "most": 2, "note": "0: loading, 1: on its way out, 2: on its way back" },
     "go_now": { "type": "switch", "start": false },
     "leaving_now": { "type": "switch", "start": false },
-    "over": { "type": "switch", "start": false }
+    "over": { "type": "switch", "start": false },
+    "road_shut": { "type": "switch", "start": false }
   },
   "groups": {
     "rifles_1": { "side": "west", "units": ["rifles"], "at": "start", "people": ["okoro"], "seat": "leader" },
@@ -126,25 +166,18 @@
       "waits": true,
       "order": { "do": "attack", "place": "school" }
     },
-    "more_1": {
+    "road_men": {
       "side": "east",
-      "units": ["rifles:5"],
-      "at": "north_east",
+      "units": ["rifles:6"],
+      "at": "west_wood",
       "waits": true,
       "with": { "difficulty": "hard" },
-      "order": { "do": "attack", "place": "school" }
-    },
-    "more_2": {
-      "side": "east",
-      "units": ["rifles:5"],
-      "at": "north_east",
-      "waits": true,
-      "with": { "difficulty": "hard" },
-      "order": { "do": "attack", "place": "school" }
+      "order": { "do": "hold", "place": "west_road" }
     }
   },
   "goals": {
     "bring_out": { "do": "story", "place": "school", "text": "@trip.goal" },
+    "open_road": { "do": "story", "waits": true, "optional": true, "place": "west_road", "text": "@trip.goal.road" },
     "get_away": { "do": "story", "waits": true, "place": "west_end", "text": "@trip.goal.away" },
     "few_lost": { "do": "story", "optional": true, "unless_failed": true, "text": "@trip.goal.few" }
   },
@@ -161,7 +194,7 @@
     { "say": "@trip.brief.3", "who": "haven", "look": "north_edge" },
     { "say": "@trip.brief.4", "who": "driver" },
     { "say": "@trip.brief.easy", "who": "driver", "if": { "value": "difficulty", "equals": "easy" } },
-    { "say": "@trip.brief.hard", "who": "haven", "if": { "value": "difficulty", "equals": "hard" } },
+    { "say": "@trip.brief.hard", "who": "driver", "if": { "value": "difficulty", "equals": "hard" } },
     { "draw": "circle", "at": "north_edge", "ink": "red", "text": "@trip.brief.maybe" },
     { "draw": "circle", "at": "east_road", "ink": "red", "text": "@trip.brief.maybe" },
     { "draw": "circle", "at": "south_track", "ink": "red", "text": "@trip.brief.maybe" },
@@ -223,7 +256,10 @@
     "all_out": {
       "kind": "story",
       "lines": [{ "who": "driver", "say": "@trip.all_out.1", "by": "radio" }, { "who": "okoro", "say": "@trip.all_out.2", "by": "shout" }]
-    }
+    },
+    "road_shut": { "kind": "battle", "lines": [{ "who": "driver", "say": "@trip.road_shut.1", "by": "near" }] },
+    "road_free": { "kind": "battle", "lines": [{ "who": "driver", "say": "@trip.road_free.1", "by": "near" }] },
+    "road_anyway": { "kind": "battle", "lines": [{ "who": "driver", "say": "@trip.road_anyway.1", "by": "near" }] }
   },
   "events": {
     "opening": {
@@ -255,12 +291,7 @@
         { "wait": "0:12" },
         {
           "if": { "not": { "value": "leaving_now" } },
-          "then": [
-            { "pick": ["runners", "lorry", "carrier", "creepers", "storm"], "only": "waiting", "as": "next" },
-            { "send": "$next" },
-            { "if": { "value": "trips", "equals": 2 }, "then": [{ "send": "more_1" }] },
-            { "if": { "value": "trips", "equals": 4 }, "then": [{ "send": "more_2" }] }
-          ]
+          "then": [{ "pick": ["runners", "lorry", "carrier", "creepers", "storm"], "only": "waiting", "as": "next" }, { "send": "$next" }]
         }
       ]
     },
@@ -297,10 +328,51 @@
           ]
         },
         { "set": "ordered", "to": 0 },
-        { "countdown": "to_leave", "for": "0:35" },
-        { "show": "to_leave", "text": "@trip.to_leave", "like": "time" },
+        {
+          "if": { "all": [{ "value": "difficulty", "equals": "hard" }, { "value": "trips", "equals": 2 }] },
+          "then": [
+            { "send": "road_men" },
+            { "set": "road_shut", "to": true },
+            { "start": "open_road" },
+            { "look": "west_wood" },
+            { "talk": "road_shut" }
+          ],
+          "else": [{ "countdown": "to_leave", "for": "0:35" }, { "show": "to_leave", "text": "@trip.to_leave", "like": "time" }]
+        },
         { "if": { "value": "trips", "equals": 3 }, "then": [{ "talk": "ask_3" }] },
         { "if": { "value": "trips", "equals": 4 }, "then": [{ "talk": "ask_4" }] }
+      ]
+    },
+    "road_free": {
+      "when": { "all": [{ "value": "road_shut" }, { "gone": "road_men" }] },
+      "do": [
+        { "set": "road_shut", "to": false },
+        { "finish": "open_road" },
+        {
+          "if": { "not": { "value": "leaving_now" } },
+          "then": [
+            { "countdown": "to_leave", "for": "0:20" },
+            { "show": "to_leave", "text": "@trip.to_leave", "like": "time" },
+            { "talk": "road_free" }
+          ]
+        }
+      ]
+    },
+    "road_anyway": {
+      "note": "He doesn't wait for ever",
+      "when": { "value": "road_shut" },
+      "stays_true": "3:00",
+      "do": [
+        { "set": "road_shut", "to": false },
+        { "fail": "open_road" },
+        {
+          "if": { "not": { "value": "leaving_now" } },
+          "then": [
+            { "countdown": "to_leave", "for": "0:10" },
+            { "show": "to_leave", "text": "@trip.to_leave", "like": "time" },
+            { "talk": "road_anyway" }
+          ]
+        }
       ]
     },
     "runners": {

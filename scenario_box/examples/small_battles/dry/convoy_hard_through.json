@@ -1,0 +1,18 @@
+{
+  "scenario": "convoy",
+  "seed": 1,
+  "minutes": 16,
+  "travel": "0:40",
+  "note": "The trucks race past them",
+  "chosen": { "difficulty": "hard" },
+  "then": [
+    { "at": "2:00", "kill": "village_guard" },
+    { "at": "3:30", "call": "through" },
+    { "at": "4:30", "kill": "raiders" }
+  ],
+  "expect": {
+    "ending": "every_loaf",
+    "ran": ["through"],
+    "failed": ["clear_road"]
+  }
+}

@@ -1,10 +1,9 @@
 {
   "cold.title": "Cold Engine",
-  "cold.about": "A supply truck has died on the wrong side of the line, with two of ours in it. Drive in, get them, drive out.",
+  "cold.about": "Drive behind the line, fetch two people from a dead truck, and get out again before the road is shut.",
   "cold.time": "05:40, fog in the ditches",
   "brief.1": "Our supply truck has died here. Ilva and Tomas are still in it.",
   "brief.2": "A small post holds the crossing. Take it first, or you won't get back.",
-  "brief.2.hard": "A post with a machine gun holds the crossing. Take it first, or you won't get back.",
   "brief.3": "Bring both of them home. The truck stays where it is.",
   "brief.3.easy": "Take the machine gun team along. Bring both of them home, and leave the truck.",
   "seat.leader": "Squad leader",
@@ -49,5 +48,18 @@
   "cards.1": "We have a deck of cards with four queens missing. Tomas says that's normal.",
   "cards.2": "It is normal. I took them out.",
   "halfway.1": "There's the crossing. I never thought I'd be happy to see it.",
-  "halfway.2": "Be happy on the other side of it."
+  "halfway.2": "Be happy on the other side of it.",
+  "brief.4.hard": "A patrol is on its way to them. You have three minutes to be there before it is.",
+  "cold.to_patrol": "The patrol is there in",
+  "call.carry": "Ilva, start carrying the crates",
+  "call.shells": "Mortar: shells on the crossing",
+  "call.smoke": "Mortar: smoke around the truck",
+  "carry.1": "I'm carrying. It isn't quiet, though. They're glass, mostly.",
+  "carry.2": "Then somebody will come and look. Hurry up, Roan.",
+  "smoke.1": "Smoke on the way to the truck. That was all the mortar had.",
+  "shells.1": "Shells on the way to the crossing. That was all the mortar had.",
+  "loading_half.1": "Half of it is on the road already. Twenty seconds, no more!",
+  "patrol_close.1": "They're here. We're under the truck. Please be quick.",
+  "stays.1": "I don't want to complain. But the last time I sat this long behind this truck, it died.",
+  "stays.2": "Roan, the ward keeps asking me when you're here. So I keep asking you."
 }

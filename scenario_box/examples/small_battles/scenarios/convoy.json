@@ -6,7 +6,7 @@
   "minutes": 8,
   "tried_with": [],
   "needs": [],
-  "note": "Shows men who ride and climb out, vehicles on a route, trucks that stop and go on when the player says so, an attack from one of two sides, and two ways to win. The road runs from west to east through a village, and the raiders come from the wood in the south or the trees in the north. x grows to the east, z to the south.",
+  "note": "Shows men who ride and climb out, vehicles on a route, trucks that stop and go on when the player says so, an attack from one of two sides, and two ways to win. The road runs from west to east through a village, and the raiders come from the wood in the south or the trees in the north. x grows to the east, z to the south. On hard the road behind the village isn't free: the trucks wait until somebody has cleared it, or the player sends them through.",
   "map": {
     "code": "A3-0C5T-R1H1W2-F-KWLT1",
     "game": "0.1.261",
@@ -42,8 +42,17 @@
   "values": {
     "waiting": { "type": "switch", "start": false, "note": "The player told the trucks to wait" },
     "rolling": { "type": "switch", "start": false, "note": "The trucks are on their way to the town" },
-    "from_north": { "type": "number", "start": 0, "least": 0, "most": 1, "note": "1: the raiders come from the north, 0: from the wood in the south" },
-    "to_dark": { "type": "number", "start": 0, "least": 0, "most": 600 }
+    "from_north": {
+      "type": "number",
+      "start": 0,
+      "least": 0,
+      "most": 1,
+      "note": "1: the raiders come from the north, 0: from the wood in the south"
+    },
+    "to_dark": { "type": "number", "start": 0, "least": 0, "most": 600 },
+    "road_open": { "type": "switch", "start": false, "note": "The trucks may leave the village" },
+    "bread_first": { "type": "switch", "start": false },
+    "drive_on": { "type": "switch", "start": false }
   },
   "groups": {
     "trucks": { "side": "west", "units": ["truck", "truck", "truck"], "at": "start", "owner": "story" },
@@ -72,16 +81,18 @@
       "waits": true,
       "order": { "do": "attack", "place": "road_middle" }
     },
-    "second_gun": {
+    "roadside": {
       "side": "east",
-      "units": ["mg"],
-      "at": "village",
+      "units": ["rifles:5", "at"],
+      "at": "road_middle",
       "with": { "difficulty": "hard" },
-      "order": { "do": "hold", "place": "village" }
+      "order": { "do": "hold", "place": "road_middle", "quiet": true },
+      "note": "They lie beside the road behind the village"
     }
   },
   "goals": {
     "clear_village": { "do": "story", "waits": true, "text": "@convoy.goal.village", "place": "village" },
+    "clear_road": { "do": "story", "waits": true, "optional": true, "text": "@convoy.goal.road", "place": "road_middle" },
     "deliver": { "do": "reach", "group": "trucks", "place": "town", "share": "half", "text": "@convoy.goal.deliver" },
     "lose_no_truck": { "do": "story", "optional": true, "unless_failed": true, "text": "@convoy.goal.all" }
   },
@@ -89,7 +100,8 @@
   "wiped_out": "goes_on",
   "endings": {
     "every_loaf": { "result": "won", "title": "@convoy.every_loaf.title", "text": "@convoy.every_loaf" },
-    "two_trucks": { "result": "won", "title": "@convoy.two_trucks.title", "text": "@convoy.two_trucks" }
+    "two_trucks": { "result": "won", "title": "@convoy.two_trucks.title", "text": "@convoy.two_trucks" },
+    "eleven_less": { "result": "won", "title": "@convoy.eleven_less.title", "text": "@convoy.eleven_less" }
   },
   "briefing": [
     { "say": "@convoy.brief.1", "who": "haven", "look": "town" },
@@ -99,7 +111,14 @@
     { "say": "@convoy.brief.hard", "who": "okoro", "if": { "value": "difficulty", "equals": "hard" } },
     { "say": "@convoy.brief.4", "who": "haven" },
     { "draw": "arrow", "from": "start", "to": "village", "ink": "blue" },
-    { "draw": "arrow", "from": "village", "to": "town", "ink": "blue" }
+    { "draw": "arrow", "from": "village", "to": "town", "ink": "blue" },
+    {
+      "draw": "circle",
+      "at": "road_middle",
+      "ink": "red",
+      "text": "@convoy.brief.road",
+      "if": { "value": "difficulty", "equals": "hard" }
+    }
   ],
   "talks": {
     "opening": {
@@ -116,7 +135,16 @@
     "standing": { "kind": "battle", "lines": [{ "who": "okoro", "say": "@convoy.standing.1", "by": "radio" }] },
     "clear": {
       "kind": "story",
-      "lines": [{ "who": "okoro", "say": "@convoy.clear.1", "by": "radio" }, { "who": "driver", "say": "@convoy.clear.2", "by": "radio" }]
+      "lines": [{ "who": "okoro", "say": "@convoy.clear.1", "by": "radio" }, { "who": "okoro", "say": "@convoy.cellar.1", "by": "radio" }],
+      "then_ask": {
+        "text": "@convoy.cellar.ask",
+        "within": "0:20",
+        "asked": "west",
+        "choices": [
+          { "say": "@convoy.cellar.yes", "set": { "bread_first": true } },
+          { "say": "@convoy.cellar.no", "set": { "drive_on": true }, "otherwise": true }
+        ]
+      }
     },
     "second": { "kind": "battle", "lines": [{ "who": "okoro", "say": "@convoy.second.1", "by": "radio" }] },
     "second_north": { "kind": "battle", "lines": [{ "who": "okoro", "say": "@convoy.second_north.1", "by": "radio" }] },
@@ -131,7 +159,19 @@
     "stove": {
       "kind": "chatter",
       "lines": [{ "who": "okoro", "say": "@convoy.stove.1", "by": "radio" }, { "who": "driver", "say": "@convoy.stove.2", "by": "radio" }]
-    }
+    },
+    "drive_on": { "kind": "story", "lines": [{ "who": "driver", "say": "@convoy.drive_on.1", "by": "radio" }] },
+    "bread_first": { "kind": "story", "lines": [{ "who": "driver", "say": "@convoy.bread_first.1", "by": "radio" }] },
+    "they_say_north": { "kind": "story", "lines": [{ "who": "okoro", "say": "@convoy.they_say_north.1", "by": "radio" }] },
+    "they_say_south": { "kind": "story", "lines": [{ "who": "okoro", "say": "@convoy.they_say_south.1", "by": "radio" }] },
+    "road": {
+      "kind": "battle",
+      "lines": [{ "who": "okoro", "say": "@convoy.road.1", "by": "radio" }, { "who": "driver", "say": "@convoy.road.2", "by": "radio" }]
+    },
+    "road_clear": { "kind": "battle", "lines": [{ "who": "okoro", "say": "@convoy.road_clear.1", "by": "radio" }] },
+    "through": { "kind": "battle", "lines": [{ "who": "driver", "say": "@convoy.through.1", "by": "radio" }] },
+    "no_patience": { "kind": "battle", "lines": [{ "who": "driver", "say": "@convoy.no_patience.1", "by": "radio" }] },
+    "last_light": { "kind": "battle", "lines": [{ "who": "driver", "say": "@convoy.last_light.1", "by": "radio" }] }
   },
   "events": {
     "opening": {
@@ -166,10 +206,71 @@
           { "any": [{ "men": "east", "at_most": 4 }, { "holds": "village", "side": "west" }, { "gone": "village_guard" }] }
         ]
       },
+      "do": [{ "finish": "clear_village" }, { "hide": "to_dark" }, { "talk": "clear" }],
+      "stays_true": "0:03"
+    },
+    "drive_on": {
+      "when": { "value": "drive_on" },
       "do": [
-        { "finish": "clear_village" },
-        { "hide": "to_dark" },
-        { "talk": "clear" },
+        { "talk": "drive_on" },
+        {
+          "if": { "all": [{ "value": "difficulty", "equals": "hard" }, { "alive": "roadside" }] },
+          "then": [{ "start": "clear_road" }, { "look": "road_middle" }, { "talk": "road" }],
+          "else": [{ "set": "road_open", "to": true }]
+        }
+      ]
+    },
+    "bread_first": {
+      "note": "Half a minute and eleven loaves, for a warning in time",
+      "when": { "value": "bread_first" },
+      "do": [
+        { "talk": "bread_first" },
+        { "wait": "0:20" },
+        {
+          "if": { "value": "from_north", "equals": 1 },
+          "then": [{ "mark": "@convoy.mark.raiders", "place": "north_trees", "ink": "red" }, { "talk": "they_say_north" }],
+          "else": [{ "mark": "@convoy.mark.raiders", "place": "south_wood", "ink": "red" }, { "talk": "they_say_south" }]
+        },
+        { "wait": "0:15" },
+        {
+          "if": { "all": [{ "value": "difficulty", "equals": "hard" }, { "alive": "roadside" }] },
+          "then": [{ "start": "clear_road" }, { "look": "road_middle" }, { "talk": "road" }],
+          "else": [{ "set": "road_open", "to": true }]
+        }
+      ]
+    },
+    "road_clear": {
+      "when": {
+        "all": [
+          { "started": "clear_road" },
+          { "not": { "value": "road_open" } },
+          { "any": [{ "gone": "roadside" }, { "holds": "road_middle", "side": "west" }] }
+        ]
+      },
+      "do": [{ "finish": "clear_road" }, { "talk": "road_clear" }, { "set": "road_open", "to": true }]
+    },
+    "through": {
+      "note": "The trucks can also race past them",
+      "when": { "all": [{ "called": "@convoy.call.through" }, { "started": "clear_road" }, { "not": { "value": "road_open" } }] },
+      "do": [{ "fail": "clear_road" }, { "set": "road_open", "to": true }, { "talk": "through" }]
+    },
+    "no_patience": {
+      "when": {
+        "all": [
+          { "done": "clear_village" },
+          { "not": { "value": "road_open" } },
+          { "any": [{ "after": "5:00", "since": "village_cleared" }, { "gone": "infantry" }] }
+        ]
+      },
+      "do": [
+        { "if": { "started": "clear_road" }, "then": [{ "fail": "clear_road" }] },
+        { "set": "road_open", "to": true },
+        { "talk": "no_patience" }
+      ]
+    },
+    "road_open": {
+      "when": { "value": "road_open" },
+      "do": [
         { "order": "trucks", "do": "move", "along": "road_to_town" },
         { "set": "rolling", "to": true },
         { "wait": "0:01", "up_to": "0:30" },
@@ -178,8 +279,7 @@
           "then": [{ "send": "raiders", "at": "north_trees" }, { "look": "north_trees" }, { "talk": "second_north" }],
           "else": [{ "send": "raiders" }, { "look": "south_wood" }, { "talk": "second" }]
         }
-      ],
-      "stays_true": "0:03"
+      ]
     },
     "wait_here": {
       "note": "The trucks stop and go on whenever the player wants. Nobody waits longer than two minutes",
@@ -227,14 +327,22 @@
     },
     "standing": {
       "when": {
-        "all": [{ "done": "clear_village" }, { "not": { "done": "deliver" } }, { "alive": "infantry" }, { "not": { "value": "waiting" } }]
+        "all": [
+          { "done": "clear_village" },
+          { "not": { "done": "deliver" } },
+          { "alive": "infantry" },
+          { "not": { "value": "waiting" } },
+          { "value": "rolling" }
+        ]
       },
       "stays_true": "2:15",
       "note": "A truck stops when its driver is shot, until somebody else takes the wheel",
       "do": [{ "talk": "standing" }]
     },
     "trucks_never_come": {
-      "when": { "all": [{ "done": "clear_village" }, { "not": { "done": "deliver" } }, { "not": { "value": "waiting" } }] },
+      "when": {
+        "all": [{ "done": "clear_village" }, { "not": { "done": "deliver" } }, { "not": { "value": "waiting" } }, { "value": "rolling" }]
+      },
       "stays_true": "6:00",
       "do": [{ "fail": "deliver" }, { "end": "lost", "why": "@convoy.trucks_stood" }]
     },
@@ -246,7 +354,13 @@
     },
     "nobody_left": {
       "when": {
-        "all": [{ "gone": "infantry" }, { "done": "clear_village" }, { "not": { "done": "deliver" } }, { "not": { "value": "waiting" } }]
+        "all": [
+          { "gone": "infantry" },
+          { "done": "clear_village" },
+          { "not": { "done": "deliver" } },
+          { "not": { "value": "waiting" } },
+          { "value": "rolling" }
+        ]
       },
       "stays_true": "2:30",
       "do": [{ "fail": "deliver" }, { "end": "lost", "why": "@convoy.trucks_stood" }]
@@ -257,7 +371,11 @@
     },
     "all_arrived": {
       "when": { "all": [{ "enters": "town", "who": "trucks", "share": "half" }, { "vehicles": "trucks", "at_least": 3 }] },
-      "do": [{ "finish": "deliver" }, { "talk": "arrived" }, { "end": "every_loaf" }]
+      "do": [
+        { "finish": "deliver" },
+        { "talk": "arrived" },
+        { "if": { "value": "bread_first" }, "then": [{ "end": "eleven_less" }], "else": [{ "end": "every_loaf" }] }
+      ]
     },
     "some_arrived": {
       "when": { "all": [{ "enters": "town", "who": "trucks", "share": "half" }, { "vehicles": "trucks", "at_most": 2 }] },
@@ -277,6 +395,10 @@
     "evening": {
       "when": { "all": [{ "value": "to_dark", "at_most": 120, "at_least": 1 }, { "not": { "done": "clear_village" } }] },
       "do": [{ "talk": "evening" }]
+    },
+    "last_light": {
+      "when": { "all": [{ "value": "to_dark", "at_most": 55, "at_least": 1 }, { "not": { "done": "clear_village" } }] },
+      "do": [{ "talk": "last_light" }]
     }
   }
 }

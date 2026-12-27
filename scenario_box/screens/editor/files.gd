@@ -9,7 +9,7 @@ const MINE := "user://scenario_box/mine"
 const KEPT := "user://scenario_box/autosave"
 const MOST_KEPT := 8 * 1024 * 1024
 const SHARED := ["people", "unit_types"]      # what all scenarios of a pack have in common
-const MEDIA := ["ogg", "mp3", "wav", "png"]
+const MEDIA := ["ogg", "mp3", "wav", "png"]     # as in reader.gd
 const MOST_COPIED := 128 * 1024 * 1024  # sounds and pictures that go along into a copy
 const MOST_RAMPS := 12             # on one plateau, as map_check.gd has it
 
@@ -641,7 +641,7 @@ func look_again() -> void:
 		_reader = from
 
 
-## Every sound and picture of the pack: [{file, kind, bytes, seconds, size}], by name.
+## Every sound and picture of the pack: [{file, kind, sound, bytes, seconds, size}], by name.
 func media() -> Array:
 	var out := []
 	if _reader == null:
@@ -650,14 +650,14 @@ func media() -> Array:
 	all.sort_custom(func(a: String, b: String) -> bool: return a.naturalnocasecmp_to(b) < 0)
 	for path in all:
 		var kind: String = path.get_extension()
-		out.append({"file": path, "kind": kind, "bytes": FileAccess.get_size(_reader.folder.path_join(path)),
-			"seconds": _reader.sound_seconds(path) if kind in _reader.SOUNDS else 0.0, "size": _reader.png_size(path) if kind == "png" else Vector2i.ZERO})
+		out.append({"file": path, "kind": kind, "sound": _reader.is_sound(path), "bytes": FileAccess.get_size(_reader.folder.path_join(path)),
+			"seconds": _reader.sound_seconds(path), "size": _reader.png_size(path) if kind == "png" else Vector2i.ZERO})
 	return out
 
 
 ## Why a sound of the pack can't be played, in words, or "". Looking takes a while, so it is done again only for a file that changed.
 func why_not_media(path: String) -> String:
-	if not path.get_extension() in _reader.SOUNDS:
+	if not _reader.is_sound(path):
 		return ""
 	var file: String = _reader.folder.path_join(path)
 	var now := "%s %d %d" % [file, FileAccess.get_size(file), FileAccess.get_modified_time(file)]
@@ -669,8 +669,7 @@ var _not_media := {}
 
 
 func most_to_send(kind: String) -> int:
-	var most: Dictionary = load_part.call("send/parcel.gd").MOST_OF
-	return most.get(kind, most.ogg)
+	return load_part.call("send/parcel.gd").MOST_OF[kind]
 
 
 ## The rest of the open pack, without the open scenario itself.
@@ -699,11 +698,14 @@ static func media_name(path: String, kind := "") -> String:
 
 
 ## What `from_file` in edit/take_in.gd needs.
-func taker() -> RefCounted:
+func taker(with_m4a := false) -> RefCounted:
 	var made: RefCounted = load_part.call("edit/take_in.gd").new()
 	made.media = load_part.call("format/media.gd")
 	made.clips = load_part.call("edit/clips.gd")
-	made.most_sound = reader_script().MOST_OGG
+	made.most_sound = reader_script().MOST_SOUND
+	if with_m4a:
+		made.m4a = load_part.call("edit/m4a.gd")
+		made.m4a_tables = load_part.call("edit/m4a_tables.gd")
 	return made
 
 

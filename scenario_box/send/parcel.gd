@@ -8,7 +8,8 @@ const MOST_DATA_FILES := 200
 const MOST_MEDIA_FILES := 300
 const MOST_DATA := 4 * 1024 * 1024          # all .json together
 const MOST_MEDIA := 32 * 1024 * 1024        # all voices and pictures together
-const MOST_OF := {"json": 2 * 1024 * 1024, "ogg": 4 * 1024 * 1024, "png": 2 * 1024 * 1024}
+const MEDIA := ["ogg", "mp3", "wav", "png"]     # as in reader.gd
+const MOST_OF := {"json": 2 * 1024 * 1024, "ogg": 4 * 1024 * 1024, "mp3": 4 * 1024 * 1024, "wav": 4 * 1024 * 1024, "png": 2 * 1024 * 1024}
 const MOST_LETTERS := 100                   # of a path
 const UNSEEN := [0xad, 0x61c, 0x115f, 0x1160, 0x17b4, 0x17b5, 0x180e, 0x2800, 0x3164, 0xffa0]     # letters that look like nothing
 const TAKEN := ["con", "prn", "aux", "nul", "com0", "com1", "com2", "com3", "com4", "com5", "com6", "com7", "com8", "com9",
@@ -55,7 +56,7 @@ static func why_not_send(reader, p: Dictionary) -> String:
 	_media_in(reader.scenarios.get(p.scenario, {}), named, "")
 	_media_in(reader.pack.get("people", {}), named, "")
 	for path in named:
-		if reader.files.has(path) and path.get_extension() in ["ogg", "png"] and not path.begins_with("media/"):
+		if reader.files.has(path) and path.get_extension() in MEDIA and not path.begins_with("media/"):
 			return "%s isn't in the folder \"media\"" % path
 	return why_not(p)
 
@@ -120,7 +121,7 @@ static func why_not(p) -> String:
 static func may_be_called(path: String) -> bool:
 	if path.length() > MOST_LETTERS:
 		return false
-	if not (_is_data(path) or path.begins_with("media/") and path.count("/") <= 3 and path.get_extension() in ["ogg", "png"]):
+	if not (_is_data(path) or path.begins_with("media/") and path.count("/") <= 3 and path.get_extension() in MEDIA):
 		return false
 	var parts: PackedStringArray = path.get_basename().split("/")
 	for part in parts:

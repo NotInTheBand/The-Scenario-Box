@@ -1,6 +1,7 @@
 extends RefCounted
-## The tables for unpacking AAC sound, for m4a.gd: numbers of the standard ISO/IEC 13818-7, copied from FFmpeg's aactab.c (LGPL 2.1 or
-## later). Loaded only when a maker adds such a file.
+## The tables for unpacking AAC sound, for m4a.gd: numbers of the standard ISO/IEC 13818-7, copied from FFmpeg's aactab.c,
+## Copyright (c) 2005-2006 Oded Shimon, 2006-2007 Maxim Gavrilov, under the GNU Lesser General Public License, version 2.1 or later,
+## whose section 3 allows using them here under the GPL. Changed: written as GDScript, in an order that m4a.gd can use. Loaded only when a maker adds such a file.
 
 ## Which row of the tables belongs to a rate.
 const RATES := [96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350]

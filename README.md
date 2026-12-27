@@ -73,3 +73,5 @@ Open an [issue](https://github.com/NotInTheBand/The-Scenario-Box/issues). What s
 Copyright (C) 2026 NotInTheBand. This mod is free software under the [GNU General Public License, version 3](LICENSE), like our [mod manager](https://github.com/NotInTheBand/Defilade-Mod-Manager). You can use, change and share it, as long as versions you share stay under the same licence and come with their source. It comes without any warranty.
 
 The licence is for what is in this repository. A scenario you write yourself is yours.
+
+The tables for unpacking `.m4a` recordings (`scenario_box/edit/m4a_tables.gd`) come from [FFmpeg](https://ffmpeg.org), Copyright (c) 2005-2006 Oded Shimon and 2006-2007 Maxim Gavrilov, LGPL 2.1 or later.

@@ -48,3 +48,5 @@ Tell us at https://github.com/NotInTheBand/The-Scenario-Box/issues
 Licence
 -------
 GNU General Public License 3.0, see LICENSE. No warranty. Scenarios you write are yours.
+The tables for unpacking .m4a recordings come from FFmpeg (https://ffmpeg.org), Copyright (c) 2005-2006 Oded Shimon and
+2006-2007 Maxim Gavrilov, LGPL 2.1 or later.

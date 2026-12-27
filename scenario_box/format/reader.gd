@@ -2,7 +2,8 @@ extends RefCounted
 # Reads a scenario pack from its folder. A pack comes from a stranger: only the kinds in DATA count, nothing goes
 # through the engine's own loading, and no path may leave the folder.
 
-const SOUNDS := ["ogg", "mp3", "wav"]
+const SOUNDS := ["ogg", "mp3", "wav"]     # what can be heard. Whoever has to know asks here
+const MEDIA := ["ogg", "mp3", "wav", "png"]
 const DATA := ["json", "ogg", "mp3", "wav", "png"]
 const PLAIN := ["txt", "md"]        # may lie in the folder, are never read
 const LEFTOVERS := [".ds_store", "thumbs.db", "desktop.ini"]     # Windows and Mac put these there by themselves. Never read
@@ -10,7 +11,7 @@ const MOST_FILES := 2000
 const MOST_DEEP := 6
 const MOST_NESTED := 40     # lists and entries inside of each other in a file
 const MOST_FOUND := 500
-const MOST_OGG := 20 * 1024 * 1024
+const MOST_SOUND := 20 * 1024 * 1024
 const LEAST_GAIN := -24.0           # dB, in "clips"
 const MOST_GAIN := 12.0
 const MOST_PNG := 8 * 1024 * 1024
@@ -166,6 +167,19 @@ func names_in(data: Dictionary, key: String, file: String, otherwise: Array) -> 
 	return good
 
 
+static func is_sound(path) -> bool:
+	return path is String and path.get_extension() in SOUNDS
+
+
+static func is_media(path) -> bool:
+	return path is String and path.get_extension() in MEDIA
+
+
+## Whether a scenario may name this sound. Looks only at the list, as `has_file` does.
+func has_sound(path) -> bool:
+	return is_sound(path) and files.has(path)
+
+
 ## Whether a scenario may name this file. Looks only at the text and the list made in open(), never at the disk.
 func has_file(path, ending: String) -> bool:
 	return path is String and path.get_extension() == ending and files.has(path)
@@ -176,7 +190,9 @@ func bytes(path: String) -> PackedByteArray:
 
 
 ## How long a sound of the pack is heard, in seconds: without the silence that its entry in "clips" cuts off. 0 if it can't be told.
-func sound_seconds(path: String) -> float:
+func sound_seconds(path) -> float:
+	if not has_sound(path):
+		return 0.0
 	var all := whole_seconds(path)
 	var c := clip(path)
 	return maxf(0.0, minf(all, c.get("to", all)) - c.get("from", 0.0))
@@ -573,7 +589,7 @@ func _list(inside: String, deep: int) -> void:
 		else:
 			var f := FileAccess.open(here + "/" + n, FileAccess.READ)
 			var size := f.get_length() if f != null else 0
-			var most: int = {"json": limit("file_kb", 2048) * 1024, "png": MOST_PNG}.get(kind, MOST_OGG)
+			var most: int = {"json": limit("file_kb", 2048) * 1024, "png": MOST_PNG}.get(kind, MOST_SOUND)
 			if size > most:
 				say("error", path, "", "This file is too large: %d KB, at most %d." % [size / 1024, most / 1024])
 			else:

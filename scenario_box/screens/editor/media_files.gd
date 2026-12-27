@@ -1,6 +1,6 @@
-extends VBoxContainer
-## The files of the pack: every sound and picture with who uses it. A click on a sound opens it, with a picture of how loud it is:
-## there its silence is cut off and it gets louder or softer.
+extends RefCounted
+## The tab "Files" of the sheet "Sounds and faces": every sound and picture with who uses it. A sound can be opened, with
+## a picture of how loud it is: there its silence is cut off and it gets louder or softer.
 ##
 ## The file itself never changes. What is set here stands under "clips" in pack.json, at once and not as a part of undo, because
 ## all missions of a pack share its files. "As recorded" takes it back.
@@ -10,9 +10,10 @@ const TOGETHER := 32 * 1024 * 1024      # what can be sent to joining players, a
 
 var media: Control                      # media.gd, the sheet around this
 var opened := ""                        # the sound that is open
+var all_in: VBoxContainer                # what the tab is made in
+var wave: OurWave                        # of the sound that is open
 
 var _levels := {}                       # file and date -> {"levels", "peak", "seconds"}
-var _wave: OurWave
 
 var look: RefCounted:
 	get: return media.look
@@ -26,73 +27,60 @@ func say(key: String, values := {}) -> String:
 	return media.say(key, values)
 
 
-func fill() -> void:
-	parts.clear(self)
-	_wave = null
-	add_theme_constant_override("separation", 6)
+func fill(into: VBoxContainer) -> void:
+	all_in = into
 	var used: Dictionary = media.used_files()
 	var all: Array = files.media()
-	var sounds := all.filter(func(f: Dictionary) -> bool: return f.kind != "png")
+	var sounds := all.filter(func(f: Dictionary) -> bool: return f.sound)
 	var title: Label = look.heading(say("media.sounds"))
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	add_child(title)
-	add_child(look.paragraph(say("clip.about"), 5, 14, look.SOFT))
+	all_in.add_child(title)
+	all_in.add_child(look.paragraph(say("clip.about"), 5, 14, look.SOFT))
 	if not sounds.is_empty() and files.is_mine():
-		var some := voices(used).filter(func(file: String) -> bool: return files.clip(file).is_empty())
+		var some := voices().filter(func(file: String) -> bool: return files.clip(file).is_empty())
 		if not some.is_empty():
 			var even: Button = parts.button(say("clip.even_all", {"count": some.size()}), even_out.bind(some), "", say("clip.even_tip"))
 			even.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-			add_child(even)
+			all_in.add_child(even)
 	var bytes: int = all.reduce(func(sum: int, f: Dictionary) -> int: return sum + f.bytes, 0)
 	if bytes > TOGETHER * 0.75:
-		add_child(look.paragraph(say("clip.together", {"mb": "%.1f" % (bytes / 1048576.0), "most": TOGETHER / 1048576}), 4, 14, look.WARN if bytes > TOGETHER else look.SOFT))
+		all_in.add_child(look.paragraph(say("clip.together", {"mb": "%.1f" % (bytes / 1048576.0), "most": TOGETHER / 1048576}), 4, 14, look.WARN if bytes > TOGETHER else look.SOFT))
 	_rows(sounds, used)
-	add_child(look.gap(12))
-	add_child(look.heading(say("media.faces")))
-	add_child(look.paragraph(say("media.about_faces"), 5, 14, look.SOFT))
-	_rows(all.filter(func(f: Dictionary) -> bool: return f.kind == "png"), used)
-
-
-## Files came in, or were put on their lines.
-func came(_files: Array) -> void:
-	if is_visible_in_tree():
-		fill()
+	all_in.add_child(look.gap(12))
+	all_in.add_child(look.heading(say("media.faces")))
+	all_in.add_child(look.paragraph(say("media.about_faces"), 5, 14, look.SOFT))
+	_rows(all.filter(func(f: Dictionary) -> bool: return not f.sound), used)
 
 
 ## The files that somebody speaks in, in the open mission.
-func voices(_used := {}) -> Array:
+func voices() -> Array:
 	var out := {}
-	for l in media.lines():
-		if l.voice is String and l.voice.get_extension() != "png":
+	for l in media.tab("voices").lines():
+		if files.reader_script().is_sound(l.voice):
 			out[l.voice] = true
 	return out.keys().filter(func(file: String) -> bool: return files.why_not_media(file) == "" and FileAccess.file_exists(files.folder.path_join(file)))
 
 
 func _rows(all: Array, used: Dictionary) -> void:
 	if all.is_empty():
-		add_child(look.paragraph(say("media.none"), 2, 14, look.FAINT))
+		all_in.add_child(look.paragraph(say("media.none"), 2, 14, look.FAINT))
 	for f in all.slice(0, MOST_SHOWN):
 		_row(f, used.get(f.file, []))
 	if all.size() > MOST_SHOWN:
-		add_child(look.label(say("list.more", {"count": all.size() - MOST_SHOWN}), 14, look.FAINT))
+		all_in.add_child(look.label(say("list.more", {"count": all.size() - MOST_SHOWN}), 14, look.FAINT))
 
 
 func _row(f: Dictionary, by: Array) -> void:
-	var is_sound: bool = f.kind != "png"
+	var is_sound: bool = f.sound
 	var why: String = files.why_not_media(f.file)
 	var is_open: bool = is_sound and f.file == opened and why == ""
-	var box := PanelContainer.new()
-	var style: StyleBoxFlat = look.box(Color(1, 1, 1, 0.06 if is_open else 0.035), 12, 7)
-	style.set_corner_radius_all(5)
-	style.set_border_width_all(1)
-	style.border_color = look.ACCENT if is_open else Color(1, 1, 1, 0.1)
-	box.add_theme_stylebox_override("panel", style)
-	add_child(box)
+	var row: HBoxContainer = media.panel(all_in, is_open)
 	var inside: VBoxContainer = look.column(8)
+	var box: Control = row.get_parent()
+	box.remove_child(row)
 	box.add_child(inside)
-	var row: HBoxContainer = look.row(10)
 	inside.add_child(row)
-	row.add_child(media._play_button(f.file) if is_sound else media.face(f.file))
+	row.add_child(media.play_button(f.file) if is_sound else media.face(f.file))
 	var words: VBoxContainer = look.column(1)
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -114,7 +102,7 @@ func _row(f: Dictionary, by: Array) -> void:
 		open.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(open)
 	if by.is_empty() and files.is_mine():
-		var remove: Button = parts.button("", media._ask_remove.bind(f.file), "trash", say("menu.remove"))
+		var remove: Button = parts.button("", ask_remove.bind(f.file), "trash", say("menu.remove"))
 		remove.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(remove)
 	if is_open:
@@ -134,7 +122,7 @@ func _changed_words(clip: Dictionary) -> String:
 func _open(file: String) -> void:
 	window_quiet()
 	opened = file
-	fill()
+	media.fill()
 
 
 func window_quiet() -> void:
@@ -149,37 +137,38 @@ func _inside(into: VBoxContainer, f: Dictionary) -> void:
 	var about := levels_of(file)
 	var clip: Dictionary = files.clip(file)
 	var mine: bool = files.is_mine()
-	_wave = OurWave.new()
-	_wave.look = look
-	_wave.levels = about.levels
-	_wave.seconds = about.seconds
-	_wave.from = clip.get("from", 0.0)
-	_wave.to = clip.get("to", about.seconds)
-	_wave.gain = clip.get("gain", 0.0)
-	_wave.can_change = mine
-	_wave.custom_minimum_size = Vector2(200, 84)
-	_wave.tooltip_text = say("clip.wave_tip")
-	_wave.trimmed.connect(func(from: float, to: float) -> void: _trim(file, from, to))
-	_wave.pressed_at.connect(func(at: float) -> void: media.play_from(file, at - files.clip(file).get("from", 0.0)))
-	into.add_child(_wave)
+	wave = OurWave.new()
+	wave.look = look
+	wave.levels = about.levels
+	wave.seconds = about.seconds
+	wave.from = clip.get("from", 0.0)
+	wave.to = clip.get("to", about.seconds)
+	wave.gain = clip.get("gain", 0.0)
+	wave.can_change = mine
+	wave.plays_at = _plays_at
+	wave.custom_minimum_size = Vector2(200, 84)
+	wave.tooltip_text = say("clip.wave_tip")
+	wave.trimmed.connect(func(from: float, to: float) -> void: _trim(file, from, to))
+	wave.pressed_at.connect(func(at: float) -> void: media.play_from(file, at - files.clip(file).get("from", 0.0)))
+	into.add_child(wave)
 	if not mine:
 		into.add_child(look.paragraph(say("clip.not_mine"), 3, 13, look.SOFT))
 		return
 	var row: HFlowContainer = look.flow(10)
 	into.add_child(row)
 	var least := 0.1
-	row.add_child(_pair(say("clip.from"), parts.number(_wave.from, 0.0, maxf(0.0, _wave.to - least), 0.01, func(now: float) -> void: _trim(file, now, _to_of(file))), "s"))
-	row.add_child(_pair(say("clip.to"), parts.number(_wave.to, _wave.from + least, about.seconds, 0.01, func(now: float) -> void: _trim(file, files.clip(file).get("from", 0.0), now)), "s"))
+	row.add_child(_pair(say("clip.from"), parts.number(wave.from, 0.0, maxf(0.0, wave.to - least), 0.01, func(now: float) -> void: _trim(file, now, _to_of(file))), "s"))
+	row.add_child(_pair(say("clip.to"), parts.number(wave.to, wave.from + least, about.seconds, 0.01, func(now: float) -> void: _trim(file, files.clip(file).get("from", 0.0), now)), "s"))
 	var gain: HBoxContainer = look.row(8)
 	gain.add_child(look.label(say("clip.gain"), 14, look.SOFT))
-	var pull: HSlider = media.window._details._slider(_wave.gain, -24.0, 12.0, 0.5, func(now: float) -> void: _put(file, {"gain": now if absf(now) >= 0.25 else null}))
+	var pull: HSlider = media.window._details._slider(wave.gain, -24.0, 12.0, 0.5, func(now: float) -> void: _put(file, {"gain": now if absf(now) >= 0.25 else null}))
 	pull.custom_minimum_size.x = 150
-	var wave := _wave
+	var shown := wave
 	pull.value_changed.connect(func(now: float) -> void:
-		wave.gain = now
-		wave.queue_redraw())
+		shown.gain = now
+		shown.queue_redraw())
 	gain.add_child(pull)
-	gain.add_child(parts.number(_wave.gain, -24.0, 12.0, 0.5, func(now: float) -> void: _put(file, {"gain": now if absf(now) >= 0.25 else null})))
+	gain.add_child(parts.number(wave.gain, -24.0, 12.0, 0.5, func(now: float) -> void: _put(file, {"gain": now if absf(now) >= 0.25 else null})))
 	gain.add_child(look.label("dB", 13, look.FAINT))
 	row.add_child(gain)
 	var ways: HFlowContainer = look.flow(8)
@@ -214,7 +203,7 @@ func _put(file: String, changes: Dictionary) -> void:
 		media.sheet.desk.tell(say("saved.failed"))
 	media.window._wait_check = 0.0
 	# A field or slider of this very row may still be at work.
-	fill.call_deferred()
+	media.fill.call_deferred()
 
 
 ## Loudness over time: {"levels", "peak", "seconds"}. Worked out once for each file.
@@ -251,18 +240,23 @@ func even_out(some: Array) -> void:
 			files.set_clips(changes)
 		media.window._wait_check = 0.0
 		media.sheet.desk.tell(say("clip.evened", {"count": changes.size()}) if not changes.is_empty() else say("clip.even_already"))
-		if is_visible_in_tree():
-			fill())
+		if media.is_visible_in_tree():
+			media.fill())
 
 
-func _process(_seconds: float) -> void:
-	if _wave == null or not is_visible_in_tree():
-		return
+func ask_remove(file: String) -> void:
+	media.window.ask_people(say("media.remove", {"what": file.get_file()}), say("media.remove_text"), [[say("menu.remove"), func() -> void:
+		media.window.sound.let_go()
+		if files.remove_media(file):
+			media.fill()
+		else:
+			media.window.desk.tell(say("saved.failed"))], [say("pick.cancel"), Callable()]], true)
+
+
+# Where in the open sound it plays now, in seconds, or -1.
+func _plays_at() -> float:
 	var sound: Node = media.window.sound
-	var now: float = sound.voice_at() if sound.is_talking() and media.playing() == opened else -1.0
-	if now != _wave.now:
-		_wave.now = now
-		_wave.queue_redraw()
+	return sound.voice_at() if sound.is_talking() and media.playing() == opened else -1.0
 
 
 ## How loud a sound is from its beginning to its end. What is cut off is dim, and the two lines can be pulled.
@@ -281,7 +275,14 @@ class OurWave extends Control:
 	var gain := 0.0
 	var now := -1.0
 	var can_change := true
+	var plays_at: Callable
 	var _pulls := ""
+
+	func _process(_seconds: float) -> void:
+		var at: float = plays_at.call()
+		if at != now:
+			now = at
+			queue_redraw()
 
 	func _x(at: float) -> float:
 		return at / maxf(seconds, 0.001) * size.x

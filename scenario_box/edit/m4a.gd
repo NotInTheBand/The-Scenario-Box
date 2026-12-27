@@ -26,6 +26,7 @@ static var _lock := Mutex.new()
 static var _ready_made := {}              # tables that all files share
 
 var tables: GDScript                      # edit/m4a_tables.gd
+var stopped := Callable()                 # whether nobody waits for it any more
 
 # The piece that is being read.
 var _w := PackedInt32Array()              # its bits, 32 in each
@@ -59,6 +60,8 @@ func unpack(b: PackedByteArray) -> Dictionary:
 	for c in _channels:
 		out.append(PackedFloat32Array())
 	for i in from.at.size():
+		if stopped.is_valid() and stopped.call():
+			return {"why": DAMAGED}
 		var made := _piece(b.slice(from.at[i], from.at[i] + from.sizes[i]))
 		if made.is_empty():
 			return {"why": DAMAGED if _wrong == "" else _wrong}
@@ -626,7 +629,6 @@ func _numbers(p: OurPart, is_short: bool) -> bool:
 							out[at + n] = values[x + n] * loud
 						continue
 					# The signs of all that aren't 0 stand behind the word, and very large numbers behind those.
-					var signs := PackedFloat32Array()
 					for n in each:
 						var v := values[x + n]
 						if v != 0.0:

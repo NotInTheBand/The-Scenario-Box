@@ -5162,7 +5162,7 @@ func _own_recordings() -> void:
 	var put := func(called: String, b: PackedByteArray) -> String:
 		FileAccess.open(pc.path_join(called), FileAccess.WRITE).store_buffer(b)
 		return pc.path_join(called)
-	edits.set_part(["talks"], {"gate": {"kind": "story", "lines": [{"say": "Open the gate."}, {"say": "Wait."}, {"say": "Now."}]}})
+	edits.set_part(["talks"], {"gate": {"kind": "story", "lines": [{"say": "Open the gate."}, {"say": "Wait."}, {"say": "Now."}, {"say": "Go."}]}})
 	await layer("music")
 	var media: Control = sheet.media
 	if not w.files.is_mine():
@@ -5171,25 +5171,27 @@ func _own_recordings() -> void:
 	var before: int = w.files.media().size()
 	var tests: String = t.box.path_join("../dev/tests/sounds").simplify_path()
 	var some := [put.call("gate_1.wav", _spoken(maker, 0.05, 0.8, 1.2)), put.call("gate_2.mp3", FileAccess.get_file_as_bytes(tests.path_join("low.mp3"))),
-		put.call("gate_3.flac", FileAccess.get_file_as_bytes(tests.path_join("low.flac"))), put.call("wind.wav", _spoken(maker, 0.05, 0.5, 0.5))]
+		put.call("gate_3.flac", FileAccess.get_file_as_bytes(tests.path_join("low.flac"))),
+		put.call("gate_4.m4a", FileAccess.get_file_as_bytes(tests.path_join("two.m4a"))), put.call("wind.wav", _spoken(maker, 0.05, 0.5, 0.5))]
 	media.add_files(some)
 	ok("the window goes on while files are looked through", media.is_working())
 	await _files_are_in()
-	ok("a .wav, an .mp3 and a .flac find their lines", mission.entry("talks.gate").lines.map(func(l: Dictionary) -> Variant: return l.get("voice")) == ["media/gate_1.wav", "media/gate_2.mp3", "media/gate_3.wav"])
+	ok("a .wav, an .mp3, a .flac and what a phone recorded find their lines", mission.entry("talks.gate").lines.map(func(l: Dictionary) -> Variant: return l.get("voice")) == ["media/gate_1.wav", "media/gate_2.mp3", "media/gate_3.wav", "media/gate_4.wav"])
 	var clip: Dictionary = w.files.clip("media/gate_1.wav")
 	ok("a soft voice with silence around it is evened out by itself", clip.get("gain", 0.0) > 3.0 and absf(clip.get("from", 0.0) - 0.74) < 0.05 and absf(clip.get("to", 9.0) - 1.98) < 0.05)
-	ok("what nobody says stays as it was", w.files.clip("media/wind.wav") == {} and w.files.media().size() == before + 4)
+	ok("what nobody says stays as it was", w.files.clip("media/wind.wav") == {} and w.files.media().size() == before + 5)
 	ok("a line lasts as long as what is heard of it", absf(w.files.pack_reader().sound_seconds("media/gate_1.wav") - 1.24) < 0.1)
-	var tab: Control = media.files_tab()
+	var tab: RefCounted = media.tab("files")
+	media.show_tab("files")
 	tab._open("media/gate_1.wav")
 	await t._wait(0.2)
-	await _show(tab._wave)
+	await _show(tab.wave)
 	await t.shot("64b-one-recording")
-	var at := func(seconds: float) -> Vector2: return tab._wave.get_global_rect().position + Vector2(tab._wave._x(seconds), 30)
-	await t.drag([at.call(tab._wave.from), at.call(1.0), at.call(1.2)])
+	var at := func(seconds: float) -> Vector2: return tab.wave.get_global_rect().position + Vector2(tab.wave._x(seconds), 30)
+	await t.drag([at.call(tab.wave.from), at.call(1.0), at.call(1.2)])
 	await t._wait(0.1)
 	ok("pulling the line cuts more off", absf(w.files.clip("media/gate_1.wav").get("from", 0.0) - 1.2) < 0.03 and w.files.clip("media/gate_1.wav").gain == clip.gain)
-	await _show(tab._wave)
+	await _show(tab.wave)
 	await t.click(at.call(1.5))
 	ok("a click plays from there", w.sound.is_talking() and absf(w.sound.voice_at() - 1.5) < 0.2)
 	await t.push(say("clip.as_recorded"))
@@ -5203,7 +5205,10 @@ func _own_recordings() -> void:
 	media.add_files([pc.path_join("gate_1.wav")])
 	await _files_are_in()
 	await t.push(say("media.replace"))
-	ok("a new recording under the old name has nothing of the old one", w.files.clip("media/gate_1.wav") == {})
+	var newer: Dictionary = w.files.clip("media/gate_1.wav")
+	ok("a new recording under the old name is evened out anew, with nothing of the old one", not newer.has("from") and newer.get("gain", 12.0) < 12.0)
+	w.files.set_clips({"media/gate_1.wav": null})
+	media.fill()
 	await t._wait(0.1)
 	await t.push(say("clip.even_all", {"count": tab.voices().filter(func(f: String) -> bool: return w.files.clip(f).is_empty()).size()}))
 	await _files_are_in()
@@ -5219,7 +5224,7 @@ func _own_recordings() -> void:
 		await t.get_tree().process_frame
 		longest = maxi(longest, Time.get_ticks_msec() - last)
 		last = Time.get_ticks_msec()
-	ok("forty files come in at once", w.files.media().size() == before + 44)
+	ok("forty files come in at once", w.files.media().size() == before + 45)
 	print("        the longest picture meanwhile took %d ms" % longest)
 	await t.shot("64c-many-recordings")
 	for file in w.files.media().filter(func(f: Dictionary) -> bool: return f.file.contains("crowd")):
@@ -5250,7 +5255,7 @@ func _sounds_and_faces() -> void:
 	await layer("music")
 	var media: Control = sheet.media
 	ok("sounds and faces have a sheet", sheet.visible and sheet.now() == media)
-	ok("every line that can be recorded has a name", media.lines().map(func(l: Dictionary) -> String: return l.called) == ["radio_check_1", "radio_check_2", "briefing_1"])
+	ok("every line that can be recorded has a name", media.tab("voices").lines().map(func(l: Dictionary) -> String: return l.called) == ["radio_check_1", "radio_check_2", "briefing_1"])
 	if not w.files.is_mine():
 		w.get_window().files_dropped.emit(PackedStringArray([pc.path_join("night watch.ogg")]))
 		await t._wait(0.1)
@@ -5304,18 +5309,21 @@ func _sounds_and_faces() -> void:
 	ok("trying the battle ends it, too", not w.sound.is_talking() and AudioServer.get_bus_index("ScenarioBoxVoices") < 0)
 	t.editor.come_back()
 	var all: Array = [["radio_check_1", "over"], ["radio_check_2", "do_you_hear"], ["radio_check_3", "good"], ["ending_won", "well_done"]].map(func(l: Array) -> Dictionary: return {"called": l[0], "words": l[1]})
-	ok("a recording finds its line after others were put in between", ["radio_check_2_good", "radio_check_2", "radio_check_1_over", "ending_won_well_done", "ending_won", "radio_check_9_what", "other_1"].map(func(file: String) -> String: return media.line_for(file, all).get("called", ""))
+	ok("a recording finds its line after others were put in between", ["radio_check_2_good", "radio_check_2", "radio_check_1_over", "ending_won_well_done", "ending_won", "radio_check_9_what", "other_1"].map(func(file: String) -> String: return media.tab("voices").line_for(file, all).get("called", ""))
 		== ["radio_check_3", "radio_check_2", "radio_check_1", "ending_won", "ending_won", "", ""])
-	media.copy_lines()
+	media.tab("voices").copy_lines()
 	var copied := DisplayServer.clipboard_get() if DisplayServer.get_name() != "headless" else ""
 	ok("the lines to record can be copied, without those that are recorded", DisplayServer.get_name() == "headless"
 		or copied.contains("radio_check_2_good.ogg\tRiker\tGood.") and copied.contains("briefing_1_listen.ogg\tRiker\tListen.") and not copied.contains("radio_check_1.ogg"))
 	desk.choose([])
 	await t._wait(0.5)
-	await t.shot("64-sounds-and-faces")
+	for which in media.TABS:
+		media.show_tab(which)
+		await t._wait(0.1)
+		await t.shot("64-sounds-and-faces-" + which)
 	var used: Dictionary = media.used_files()
 	ok("who uses a file is known", used.has("media/radio_check_1.ogg") and used.has("media/night_watch.ogg") and not used.has("media/small.png"))
-	media._ask_remove("media/small.png")
+	media.tab("files").ask_remove("media/small.png")
 	await t._wait(0.05)
 	var sure: Array = w._sheet.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.text == say("menu.remove"))
 	ok("Enter alone deletes no file for good", w._sheet.get_viewport().gui_get_focus_owner() is Button and w._sheet.get_viewport().gui_get_focus_owner().text == say("pick.cancel"))

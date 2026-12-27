@@ -6,13 +6,14 @@ extends Node
 
 signal line_over                     # a recording has reached its end by itself
 
-const CHANNELS := {"voices": "ScenarioBoxVoices", "radio": "ScenarioBoxRadio", "music": "ScenarioBoxMusic", "signals": "ScenarioBoxSignals"}
-const UNDER_VOICES := 0.4            # how loud music stays while somebody speaks
+const CHANNELS := {"voices": "ScenarioBoxVoices", "radio": "ScenarioBoxRadio", "noises": "ScenarioBoxNoises", "music": "ScenarioBoxMusic", "around": "ScenarioBoxAround", "signals": "ScenarioBoxSignals"}
+const SETS := {"music": "music", "voices": "voices", "noises": "noises", "around": "sounds", "signals": "signals"}     # channel -> the player's setting for it
+const UNDER_VOICES := {"music": 0.4, "around": 0.7}     # how loud these stay while somebody speaks
 const STANDS_STILL := 0.3            # seconds without a step of the battle until a recording waits, too
 const SILENT := 0.0001
 
-## From the player's settings. `voices`, `music` and `signals` from 0 to 100. Without `subtitles` a line's text goes while its recording plays.
-var volumes := {"voices": 100.0, "music": 70.0, "signals": 25.0}
+## From the player's settings. One number from 0 to 100 for each name in SETS. Without `subtitles` a line's text goes while its recording plays.
+var volumes := {"voices": 100.0, "noises": 60.0, "music": 70.0, "sounds": 80.0, "signals": 25.0}
 var subtitles := true
 
 var _voice: AudioStreamPlayer
@@ -23,7 +24,7 @@ var _battle_time := -1.0
 var _held := false
 var _music: AudioStreamPlayer        # the one that plays or comes
 var _file := ""
-var _under := 1.0
+var _quiet := 0.0                    # 0 to 1: how far the others have gone down for somebody who speaks
 var _chime: AudioStreamPlayer
 var _chimed := -10.0                 # when, in seconds of the computer's clock
 
@@ -165,7 +166,7 @@ func signal_with(stream: AudioStream, urgent := false) -> void:
 # --- Both --------------------------------------------------------------------------------------------
 
 func _process(seconds: float) -> void:
-	if _voice == null and _music == null and _under == 1.0:
+	if _voice == null and _music == null and _quiet == 0.0:
 		return
 	_since_step += seconds
 	if _voice != null:
@@ -175,9 +176,9 @@ func _process(seconds: float) -> void:
 			_voice.stream_paused = still
 		if not still and _voice_end < _voice.stream.get_length() and _voice.get_playback_position() >= _voice_end:
 			_line_is_over()
-	var wanted := UNDER_VOICES if _voice != null and not _held else 1.0
-	if _under != wanted:
-		_under = move_toward(_under, wanted, seconds * 2.0)
+	var wanted := 1.0 if _voice != null and not _held else 0.0
+	if _quiet != wanted:
+		_quiet = move_toward(_quiet, wanted, seconds * 3.3)
 		_set_volumes()
 
 
@@ -189,7 +190,7 @@ func let_go() -> void:
 	_music = null
 	_chime = null
 	_file = ""
-	_under = 1.0
+	_quiet = 0.0
 	for name_ in CHANNELS.values():
 		var i := AudioServer.get_bus_index(name_)
 		if i > 0:
@@ -232,7 +233,7 @@ func _remove(what: Node) -> void:
 func _make_channels() -> void:
 	if CHANNELS.values().all(func(name_: String) -> bool: return AudioServer.get_bus_index(name_) > 0):
 		return
-	for what in ["voices", "music", "signals", "radio"]:
+	for what in ["voices", "noises", "music", "around", "signals", "radio"]:
 		if AudioServer.get_bus_index(CHANNELS[what]) > 0:
 			continue
 		var i := AudioServer.bus_count
@@ -249,9 +250,9 @@ func _make_channels() -> void:
 
 
 func _set_volumes() -> void:
-	for what in volumes:
+	for what in SETS:
 		var i := AudioServer.get_bus_index(CHANNELS[what])
 		if i > 0:
-			var now: float = volumes[what] / 100.0 * (_under if what == "music" else 1.0)
+			var now: float = volumes[SETS[what]] / 100.0 * lerpf(1.0, UNDER_VOICES.get(what, 1.0), _quiet)
 			AudioServer.set_bus_mute(i, now <= 0.0)
 			AudioServer.set_bus_volume_linear(i, maxf(now, SILENT))

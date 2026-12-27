@@ -5571,11 +5571,11 @@ func _newcomer() -> void:
 	ok("with the other answer", w.dry.plan.answers == {mission.name_of(talk): 2})
 	w.leave_dry_run()
 
-	# Won in the second of the answer: what it was to bring never begins, and the run says so.
+	# Won seconds after the answer: what it was to bring a little later never begins, and the run says so.
 	mission.add("values", {"type": "switch", "start": false}, "hold it")
 	mission.change(talk, {"then_ask": {"text": "Cross?", "within": "0:25", "choices": [{"say": "Yes", "set": {"hold_it": true}, "otherwise": true}, {"say": "No"}]}})
 	mission.change(met, {"do": [{"finish": "take"}, {"talk": mission.name_of(talk)}]})
-	mission.add("events", {"name": "Counterattack", "when": {"value": "hold_it"}, "do": [{"card": "Here they come"}]}, "counterattack")
+	mission.add("events", {"name": "Counterattack", "when": {"value": "hold_it"}, "stays_true": "0:05", "do": [{"card": "Here they come"}]}, "counterattack")
 	await t._wait(0.6)
 	w.dry_run()
 	await t._wait(0.3)
@@ -6480,6 +6480,17 @@ func _ready_made() -> void:
 	w.blank._find.text = "explosion"
 	w.blank._fill()
 	ok("what should happen is found with Ctrl+K", not w.blank._shown.is_empty() and str(w.blank._shown[0][1]).contains("Explosion"))
+	w.blank._find.text = "stealth"
+	w.blank._fill()
+	ok("and with few answers a goal of that kind stands below them", w.blank._shown.size() > 1 and w.blank._shown[0][0] is int and w.blank._shown.back()[0] is Dictionary)
+	w.blank.close()
+	# While one searches, the headings are gone. The side then stands beside units of the same name.
+	w.quick.new_group(w.quick._middle(), false, func(_id: String) -> void: pass)
+	await t._wait(0.1)
+	w.blank._find.text = mission.unit_name("rifles").to_lower()
+	w.blank._fill()
+	var sides: Array = w.blank._rows.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)
+	ok("a unit that both sides have says whose it is", mission.title("sides.east") in sides and mission.title("sides.west") in sides)
 	w.blank.close()
 	# Goals are found by what people call them.
 	w.quick.ask_goal()

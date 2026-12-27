@@ -349,11 +349,14 @@ func _fill() -> void:
 # Enter goes on: to the first empty blank, and with none left it makes the trigger.
 func _wait_for_enter(on: Variant) -> void:
 	if is_instance_valid(on) and on.is_inside_tree() and is_open() and not window.blank.is_open():
-		window.by_keys.ready(on)
+		# Whoever goes on with Enter sees which blank is next, as with Tab.
+		window.by_keys.ready(on, _by_enter)
+	_by_enter = false
 
 
 func _ask(blank: String, near: Rect2) -> void:
 	window.blank.ask(near, ALL[which][blank][0], values[blank] if not (blank == "groups" and _is_new()) else null, func(now: Variant) -> void:
+		_by_enter = Input.is_key_pressed(KEY_ENTER) or Input.is_key_pressed(KEY_KP_ENTER)
 		values[blank] = now if not now is Array or not now.is_empty() else null
 		# For a click on the map this window has gone. It comes back with the answer.
 		if is_open():
@@ -740,6 +743,7 @@ func _make_question() -> void:
 	mission.put_in(_asked, "then_ask.choices.1.say", values.second)
 	_trigger(mission.title(_asked), {"after": values.time}, [{"talk": mission.name_of(_asked)}])
 
+var _by_enter := false              # the last blank was filled with the keyboard
 var _asked := ""                   # the talk with the question that was just made
 
 

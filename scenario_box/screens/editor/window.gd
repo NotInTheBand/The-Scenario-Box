@@ -50,11 +50,17 @@ func _in_our_words(text: String, names := false) -> String:
 	if not better.is_empty():
 		var values: Dictionary = better[1]
 		for key in values:
+			# Here "a" is a plain word such as "talk", also where a blank has the same name.
+			if key == "a" and better[0] in ["gone", "nothing_chosen"]:
+				continue
 			# Several names, as in "place" or "along".
 			var pieces: PackedStringArray = values[key].split("\"")
 			for i in range(1, pieces.size(), 2):
 				pieces[i] = _as_shown(pieces[i])
 			values[key] = "".join(pieces) if pieces.size() > 1 else _as_shown(values[key])
+		# What is gone has no name any more, only the one in the file.
+		if better[0] == "gone":
+			values.b = str(values.b).replace("_", " ")
 		return _say("problem." + better[0], values)
 	# Every second piece stands between quotes, so it is a name.
 	var pieces: PackedStringArray = text.split("\"")

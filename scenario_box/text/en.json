@@ -591,7 +591,7 @@
   "map.problem.needs_one": "One thing isn't chosen here yet: {b}. Click on the empty blank.",
   "map.problem.answers_unheard": "Whatever players answer here, nothing comes of it. Let something follow from at least one answer.",
   "map.problem.hidden_deadline": "Players lose here after {a}, and nothing tells them that time is running out. Show them the time, or let somebody warn them.",
-  "map.problem.gone": "The {a} {b} isn't there any more. Choose another.",
+  "map.problem.gone": "The {a} “{b}” isn't there any more. Choose another.",
   "map.hint.select": "Click to choose, drag for several. Right mouse button or Space to move the map, wheel to zoom.",
   "map.hint.chosen": "Drag to move. R turns, M mirrors, Del deletes. Right click for more.",
   "map.hint.bend": "Drag a square to bend it, a small circle for a new point. Del deletes the chosen point.",

@@ -146,6 +146,9 @@ func _pages_fit() -> void:
 	var shown: Rect2 = w.view.whole()
 	ok("all of the map is in sight when a mission is opened", desk.layer == "groups" and Rect2(Vector2.ZERO, w.view.size).encloses(Rect2(w.view.to_screen(shown.position), w.view.to_screen(shown.end) - w.view.to_screen(shown.position))))
 	ok("the people whom the pack brings along are counted", mission.ids("people").size() < w.mission.shared.size() and w._layer_rows.people.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text == str(mission.ids("people").size() + w._others_known().size())))
+	ok("numbers are whole on the left: %s" % mission.about("values.drivers_wait"), desk.ids("values").all(func(id: String) -> bool: return not mission.about(id).ends_with(".0")))
+	var gone: String = w._in_our_words("There is no talk called \"nobody_there\". Did you mean \"x\"?")
+	ok("what is gone is said in plain words: %s" % gone, gone.contains("talk “nobody there”"))
 	var was: float = w.look.larger
 	w.look.larger = 1.5
 	w._fit_window()

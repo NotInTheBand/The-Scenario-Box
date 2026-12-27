@@ -5532,8 +5532,18 @@ func _voices() -> void:
 	await t.push(say("lines.still_fits"))
 	ok("or the maker says that it still fits", voices._lines.state(voices.all_lines()[0], voices.noted().said) == "there")
 	# One long recording with all that is missing.
-	var one: String = pc.path_join("orlov all.wav")
-	FileAccess.open(one, FileAccess.WRITE).store_buffer(_spoken([long[1], long[3], long[5]]))
+	# As an .aiff, which stands for all kinds that are unpacked first.
+	var one: String = pc.path_join("orlov all.aiff")
+	var plain: PackedByteArray = _spoken([long[1], long[3], long[5]]).slice(44)
+	plain.bswap16()
+	var numbers := PackedByteArray()
+	numbers.resize(4)
+	numbers.encode_u32(0, plain.size() / 2)
+	numbers.reverse()
+	var head := "FORM0000AIFFCOMM".to_ascii_buffer() + PackedByteArray([0, 0, 0, 18, 0, 1]) + numbers + PackedByteArray([0, 16, 0x40, 0x0d, 0xac, 0x44, 0, 0, 0, 0, 0, 0]) + "SSND".to_ascii_buffer()
+	numbers.encode_u32(0, plain.size() + 8)
+	numbers.reverse()
+	FileAccess.open(one, FileAccess.WRITE).store_buffer(head + numbers + PackedByteArray([0, 0, 0, 0, 0, 0, 0, 0]) + plain)
 	voices._out = true
 	w.get_window().files_dropped.emit(PackedStringArray([one]))
 	await t._wait(0.6)

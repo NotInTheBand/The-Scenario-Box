@@ -31,7 +31,7 @@ func say(key: String, values := {}) -> String:
 ## True if this window looks after them.
 func takes(paths: Array) -> bool:
 	var all: Array = voices.all_lines()
-	var sounds := paths.filter(func(p: Variant) -> bool: return str(p).get_extension().to_lower() in ["mp3", "wav", "ogg"])
+	var sounds := paths.filter(func(p: Variant) -> bool: return str(p).get_extension().to_lower() in window.late.call("edit/take_in.gd").SOUNDS)
 	if sounds.is_empty() or sounds.size() < paths.size() or all.is_empty():
 		return false
 	# A name of ours says where it belongs.
@@ -53,8 +53,15 @@ func open(paths: Array) -> void:
 	var media: GDScript = voices.window.scripts["format/media.gd"]
 	var got := []
 	_wrong = []
+	var kinds: GDScript = window.late.call("edit/take_in.gd")
+	var taker: RefCounted = voices.files.taker(paths.any(func(path: String) -> bool: return kinds.needs_m4a(path)))
 	for path: String in paths.slice(0, MOST_FILES):
-		var made := _read(path, media)
+		# Beside the window: what a phone recorded can take seconds.
+		var made := {}
+		var job := WorkerThreadPool.add_task(func() -> void: made.merge(_read(path, media, taker)))
+		while not WorkerThreadPool.is_task_completed(job):
+			await window.get_tree().process_frame
+		WorkerThreadPool.wait_for_task_completion(job)
 		if made.get("why", "") != "":
 			_wrong.append("%s: %s" % [look.plain(path.get_file(), 60), made.why])
 		else:
@@ -74,13 +81,14 @@ func open(paths: Array) -> void:
 	_show()
 
 
-func _read(path: String, media: GDScript) -> Dictionary:
+func _read(path: String, media: GDScript, taker: RefCounted) -> Dictionary:
 	var size := FileAccess.get_size(path) if FileAccess.file_exists(path) else 0
 	if size <= 0:
 		return {"why": voices.media.say("media.unreadable")}
 	if size > MOST_BYTES:
 		return {"why": voices.media.say("media.too_large")}
-	var x: Dictionary = media.look_through(FileAccess.get_file_as_bytes(path))
+	# .m4a, .flac and the like are a .wav from here on, so they can be cut like one.
+	var x: Dictionary = taker.take(FileAccess.get_file_as_bytes(path))
 	if x.why != "":
 		return {"why": x.why}
 	var stream: AudioStream = media.sound_from(x.data)

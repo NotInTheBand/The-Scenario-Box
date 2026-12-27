@@ -93,6 +93,14 @@ func tick() -> bool:
 	return news
 
 
+## Checks these packs before anybody asks for the list, unless `rest` is said. `tick` goes on with it.
+func prepare(folders: Array) -> void:
+	_rests = false
+	for place in folders:
+		if FileAccess.file_exists(place.folder.path_join("pack.json")):
+			_look_at(place)
+
+
 ## The finished check of a pack (check_job.gd), if its files are still the same, or null. `place` as in `entries`.
 func checked(place: Dictionary) -> RefCounted:
 	if not _known.has(place.folder):

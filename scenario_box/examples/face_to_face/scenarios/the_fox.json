@@ -690,11 +690,32 @@
         ]
       },
       "stays_true": "0:03",
-      "do": [{ "finish": "get_out" }, { "fail": "catch_him" }, { "end": "won", "side": "east", "why": "@fox.out" }]
+      "do": [
+        { "finish": "get_out" },
+        { "fail": "catch_him" },
+        { "if": { "value": "closes_in", "at_most": 60 }, "then": [{ "end": "won", "side": "east", "why": "@fox.out.late" }] },
+        { "if": { "value": "way", "equals": "north" }, "then": [{ "end": "won", "side": "east", "why": "@fox.out.north" }] },
+        { "if": { "value": "way", "equals": "west" }, "then": [{ "end": "won", "side": "east", "why": "@fox.out.west" }] },
+        { "end": "won", "side": "east", "why": "@fox.out.east" }
+      ]
     },
     "he_is_dead": {
       "when": { "any": [{ "dead": "fox" }, { "captured": "fox" }] },
-      "do": [{ "finish": "catch_him" }, { "fail": "get_out" }, { "end": "won", "side": "west", "why": "@fox.caught" }]
+      "do": [
+        { "finish": "catch_him" },
+        { "fail": "get_out" },
+        {
+          "if": {
+            "any": [
+              { "all": [{ "value": "way", "equals": "north" }, { "enters": "north_near", "who": "west" }] },
+              { "all": [{ "value": "way", "equals": "west" }, { "enters": "west_near", "who": "west" }] },
+              { "all": [{ "value": "way", "equals": "east" }, { "enters": "east_near", "who": "west" }] }
+            ]
+          },
+          "then": [{ "end": "won", "side": "west", "why": "@fox.caught.road" }]
+        },
+        { "end": "won", "side": "west", "why": "@fox.caught" }
+      ]
     },
     "he_is_down": {
       "when": { "wounded": "fox" },
@@ -937,6 +958,11 @@
         { "if": { "chance": 50 }, "then": [{ "wait": "0:30", "up_to": "2:30" }] },
         { "if": { "not": { "value": "has_closed" } }, "then": [{ "set": "has_closed", "to": true }, { "use": "close_the_roads" }] }
       ]
+    },
+    "hunters_are_gone": {
+      "when": { "gone": "west" },
+      "stays_true": "0:05",
+      "do": [{ "finish": "get_out" }, { "fail": "catch_him" }, { "end": "won", "side": "east", "why": "@fox.nobody" }]
     }
   },
   "own_steps": {

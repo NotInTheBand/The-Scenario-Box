@@ -775,6 +775,10 @@
         { "wait": "0:03" },
         { "if": { "value": "saved", "at_least": 9 }, "then": [{ "start": "nine" }, { "finish": "nine" }, { "end": "all_nine" }] },
         {
+          "if": { "value": "saved", "at_least": 8 },
+          "then": [{ "start": "nine" }, { "fail": "nine" }, { "end": "won", "why": "@loads.won.eight" }]
+        },
+        {
           "if": { "value": "saved", "at_least": 5 },
           "then": [{ "start": "nine" }, { "fail": "nine" }, { "end": "won", "why": "@loads.won" }]
         },

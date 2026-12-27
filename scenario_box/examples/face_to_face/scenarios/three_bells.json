@@ -770,7 +770,7 @@
     "west_halfway": { "when": { "value": "west_points", "at_least": 90 }, "do": [{ "talk": "west_halfway_said" }] },
     "west_has_enough": {
       "when": { "all": [{ "value": "west_points", "at_least": 180 }, { "is": "=west_points > east_points" }] },
-      "do": [{ "finish": "west_points" }, { "fail": "east_points" }, { "end": "won", "side": "west", "why": "@bells.won" }]
+      "do": [{ "finish": "west_points" }, { "fail": "east_points" }, { "use": "the_last_ring", "winner": "west" }]
     },
     "west_has_all": {
       "when": {
@@ -800,7 +800,7 @@
     "east_halfway": { "when": { "value": "east_points", "at_least": 90 }, "do": [{ "talk": "east_halfway_said" }] },
     "east_has_enough": {
       "when": { "all": [{ "value": "east_points", "at_least": 180 }, { "is": "=east_points > west_points" }] },
-      "do": [{ "finish": "east_points" }, { "fail": "west_points" }, { "end": "won", "side": "east", "why": "@bells.won" }]
+      "do": [{ "finish": "east_points" }, { "fail": "west_points" }, { "use": "the_last_ring", "winner": "east" }]
     },
     "east_has_all": {
       "when": {
@@ -832,11 +832,11 @@
       "do": [
         {
           "if": { "is": "=west_points > east_points" },
-          "then": [{ "finish": "west_points" }, { "fail": "east_points" }, { "end": "won", "side": "west", "why": "@bells.time_up" }]
+          "then": [{ "finish": "west_points" }, { "fail": "east_points" }, { "use": "the_last_ring", "winner": "west" }]
         },
         {
           "if": { "is": "=east_points > west_points" },
-          "then": [{ "finish": "east_points" }, { "fail": "west_points" }, { "end": "won", "side": "east", "why": "@bells.time_up" }]
+          "then": [{ "finish": "east_points" }, { "fail": "west_points" }, { "use": "the_last_ring", "winner": "east" }]
         },
         { "fail": "west_points" },
         { "fail": "east_points" },
@@ -1260,6 +1260,16 @@
         },
         { "talk": "early_east", "meanwhile": true }
       ]
+    },
+    "west_is_gone": {
+      "when": { "gone": "west" },
+      "stays_true": "0:05",
+      "do": [{ "finish": "east_points" }, { "fail": "west_points" }, { "end": "won", "side": "east", "why": "@bells.nobody" }]
+    },
+    "east_is_gone": {
+      "when": { "gone": "east" },
+      "stays_true": "0:05",
+      "do": [{ "finish": "west_points" }, { "fail": "east_points" }, { "end": "won", "side": "west", "why": "@bells.nobody" }]
     }
   },
   "own_steps": {
@@ -1268,6 +1278,21 @@
       "do": [
         { "mark": "$ours", "place": "$at", "to": "$for_side" },
         { "mark": "$theirs", "place": "$at", "ink": "red", "to": "$other_side" }
+      ]
+    },
+    "the_last_ring": {
+      "note": "The closing screen says how close it was.",
+      "blanks": { "winner": "side" },
+      "do": [
+        {
+          "if": { "all": [{ "is": "=west_points - east_points <= 20" }, { "is": "=east_points - west_points <= 20" }] },
+          "then": [{ "end": "won", "side": "$winner", "why": "@bells.close" }]
+        },
+        {
+          "if": { "any": [{ "is": "=west_points - east_points >= 90" }, { "is": "=east_points - west_points >= 90" }] },
+          "then": [{ "end": "won", "side": "$winner", "why": "@bells.clear" }]
+        },
+        { "end": "won", "side": "$winner", "why": "@bells.won" }
       ]
     }
   },

@@ -301,7 +301,7 @@ func _place(id: String, layer: String, entry: Dictionary) -> void:
 		one.custom_minimum_size.x = 70
 		row.add_child(one)
 	_all.add_child(parts.pair(desk.say("one.place"), row, "m"))
-	if desk.map_data.shape_of(layer, entry) == "line":
+	if desk.map_data.shape_of(layer, entry) == "line" and desk.points_of(id).size() > 1:        # a round lake or hill is one point
 		var points: PackedVector2Array = desk.points_of(id)
 		_all.add_child(parts.pair(desk.say("one.length"), look.label(desk.say("one.length_is", {"long": roundi(desk.map_data.length_of(points)), "count": points.size()}), 14, look.INK)))
 		if layer == "country.roads":

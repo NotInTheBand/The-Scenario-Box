@@ -1576,7 +1576,7 @@ func bridge_over(id: String, kind := "bridge") -> void:
 func change_houses_in(area: Rect2) -> void:
 	var some := houses_in(area, {"half": 0.5, "few": 0.2}.get(to_share, 1.0))
 	if some.is_empty():
-		tell(say("hint.no_house"))
+		tell(why_no_house())
 		return
 	edits.begin(say("do.gone_many" if to_house == "gone" else "do.ruin_many", {"count": some.size()}))
 	var struck := some.map(func(id: String) -> Rect2: return _ground_of(id))
@@ -2006,6 +2006,11 @@ func _with_limit(text: String, limits: Array) -> String:
 	return text
 
 
+# On a map that only Defilade can fill, the houses in the drawing of a town stand for some that nobody knows yet.
+func why_no_house() -> String:
+	return say("hint.no_house" if survey.has("houses") or ids("country.towns").is_empty() else "hint.houses_unknown")
+
+
 ## A click with the tool that ruins houses.
 func change_house_at(p: Vector2) -> void:
 	var there: String = houses.change_at(p)
@@ -2015,7 +2020,7 @@ func change_house_at(p: Vector2) -> void:
 	else:
 		var house := house_at(p)
 		if house.is_empty():
-			tell(say("hint.no_house"))
+			tell(why_no_house())
 			return
 		there = _change_house(house, {"gone": true} if to_house == "gone" else {"damage": 100})
 	if there != "":

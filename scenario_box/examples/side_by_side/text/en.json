@@ -349,5 +349,7 @@
   "three.x.chat_8": "The charges keep dry until morning. I don't.",
   "three.x.chat_9": "If we wait any longer, they'll bring us breakfast.",
   "loads.x.trucks_stand": "The trucks are still standing here! Send one to every village, and wait beside them.",
-  "loads.x.trucks_still_stand": "They wait at the well with their suitcases. Somebody has to drive there!"
+  "loads.x.trucks_still_stand": "They wait at the well with their suitcases. Somebody has to drive there!",
+  "loads.x.clock_seven": "Seven minutes on the clock. Loads over the river: {saved}. I've counted twice.",
+  "loads.x.clock_four": "Four and a half minutes. Over the river: {saved}. On the road: {aboard}. Keep going!"
 }

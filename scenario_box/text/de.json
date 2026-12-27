@@ -80,6 +80,8 @@
   "care.copy.about": "Text für eine Fehlermeldung: Versionen, Mods und was The Scenario Box getan hat. Nichts wird gesendet. Du entscheidest, wo du ihn einfügst.",
   "care.copied": "Kopiert",
   "care.hide": "Ausblenden",
+  "care.two_newer": "Eine alte Kopie von The Scenario Box ist im Weg, deshalb läuft Version {old} und nicht die neuere {new}. Beende Defilade, lösche den Ordner {here} und starte es wieder. Was du gebaut hast und wie weit du bist, bleibt. Die neuere liegt in {there}.",
+  "care.two": "The Scenario Box ist zweimal da, und Version {old} läuft. Die andere, Version {new}, wird nicht benutzt: {there}. Beende Defilade und lösche diesen Ordner.",
   "care.stopped": "Beim letzten Mal ist das Spiel abgebrochen, während das hier lief: {what}. Das kann viele Ursachen haben. Wenn es wieder passiert, hilft uns ein Bericht bei der Suche.",
   "care.gone": "Defilade hat sich geändert. Bis es ein Update für The Scenario Box gibt, ist das hier aus: {parts}. Szenarien, die es nicht brauchen, sind weiterhin spielbar.",
   "care.new": "Defilade hat sich geändert, seit The Scenario Box zuletzt damit ausprobiert wurde. Das meiste sollte gehen. Wenn etwas nicht geht, hilft ein Bericht.",

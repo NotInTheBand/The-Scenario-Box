@@ -24,10 +24,13 @@ Every way through the player's half of the Box, step by step, for people who cha
    - Whoever plays such a scenario alone has all roles of a side. What those can bring stands above the main button, and a press on an answer goes on to the next.
    - With several roles, **With others** leads to the lobbies.
    - Arrows choose, Enter or a double click plays, Esc leads back.
-   - What was played last stands at the top as well, also if it was left before its end. If it isn't won yet, the page opens there.
+   - What was played last stands at the top as well, also if it was left before its end. If it isn't won yet, the page opens there. Whoever comes back from the end of a campaign's mission finds the next one chosen (`come_back_to` in `screens.gd`).
+   - How many missions of a campaign are won counts the steps of the way: where it forks, one of the two is enough.
    - The search looks for every word in name, description and mod. Ctrl+F leads there, Enter or Down to the list, Esc clears it.
    - With large text, Page Up and Page Down move what is said about a scenario, if it needs more room than there is.
    - Nothing found, or no scenario at all: the open box says so, with a button that leads on.
+   - If another copy of the Box in another version lies in a mods folder, a line above the list says which one runs, which doesn't, and what to delete (`_other_copy` in `main.gd`). DefiladeSE takes the first it finds, so an update beside the old folder would never run.
+   - If files of the Box are missing, there is no button and no page. A line at the bottom of the main menu says so and how to mend it (`_say_broken` in `main.gd`).
    - If the Box can't start battles after an update of the game, a line above the list says so, and Play is off everywhere.
    - The filters are All, New, For several and Mine. One that would show nothing isn't offered.
 3. Under a name in the list stands how long it takes and for how many it is, and once there is more to say, its state: finished in, or why it can't be played ("Can't be played yet", "Needs another mod", "Didn't start").
@@ -51,8 +54,9 @@ Without a briefing of its own a scenario starts straight away. With others nobod
 
 ## 3. In battle
 
-1. Title, then goals at the right, talks at the bottom, notices at the top, names above people. A new goal, and one that is done or failed, is also told at the top for a few seconds, after the title. Goals that somebody alone has just read in the briefing are not told once more. In the list the open ones come first, a new one says so, and what was done a while ago is only counted. An open goal with a place has a sign there, and so have words that the maker wrote on the map.
+1. Title, then goals at the right, talks at the bottom, notices at the top, names above people. A new goal, and one that is done or failed, is also told at the top for a few seconds, after the title. Goals that somebody alone has just read in the briefing are not told once more. In the list the open ones come first, those that win before the extras, a new one says so, and what was done a while ago is only counted. An open goal with a place has a sign there, and so have words that the maker wrote on the map.
 2. When the story points to a place, a blue sign stands there for 20 seconds. If the place isn't in the window, the sign waits at its edge with an arrow. **F5** turns the view there, and pressed again to the place before.
+   What the player can call for (F6) stands below the goals from the moment it could be used for the first time. Before that, "Not now" would only puzzle them.
 3. A choice shows its answers, how long there is, and what counts if nobody answers.
 4. While the game's own pause menu is open, a bar lies above it with the scenario's name and the time. **Goals and talks** shows all goals and everything that was said, with answers, below the words of the briefing. **Start over** and **Back to Scenarios** ask once more, then do it. Starting over is quick, but craters stay, and so does what was destroyed. The bar says so and offers a fresh map beside it, which is loaded anew. In a try from the editor the last one leads back there.
 5. Alone, the bar also has **Save**. Each scenario has one save, so it asks before it replaces one. Whoever leaves without having saved in this pause is asked whether they want that. A battle that was saved on the game's own page brings its story back, too, when it is loaded there.
@@ -71,7 +75,7 @@ For the first two seconds only the ending's name stands over the battlefield, an
 2. The main button stands at the right, where Play and Begin are, too. Alone: Scenarios, Play again, Main menu, and after a defeat first **From your save**, if there is one. After a defeat on Normal or Hard, **Try it on Easy** (or Normal) starts it anew one step easier. That level then stays chosen, as if picked on the page. With others it says who played which role, and against each other which side won. There is one button for everybody then, **Back to the lobby**, and guests read that the host can start the next battle from there.
 3. If the saved war isn't what it was before, a warning says so and offers to put the copy back.
 
-4. Beside the goals stand the time, the scores as they stood in the end ("West · You 180 of 180") and the losses. Below them the endings found so far, the new one first, and the best time. How many are left to find stands above them. After a defeat a line above the buttons says what is different on the easier level.
+4. Beside the goals stand the time, the scores as they stood in the end ("West · You 180 of 180") and the losses. Below them the endings found so far, the new one first, and the best time. Before any was found, nothing of that is shown. How many are left to find stands above them. After a defeat a line above the buttons says what is different on the easier level.
 5. **Next mission** (or **Play it next** outside of a campaign) leads on. Above it stands what that mission is about, and whether the answers led there. In a campaign it goes where the maker says for this ending, also after a defeat, and takes along what the campaign remembers. Otherwise it is the next scenario of the same mod that isn't won, after a victory. Ours count as one mod. After the last mission of a campaign the screen says that it is over, how many of its endings were found and which missions were never seen, and then leads to something else.
 
 6. If the host changed the battle in Gods Eye View, the closing screen lists what they did, for everybody. The host can keep it there as a scenario of their own, with **Keep as a scenario**.

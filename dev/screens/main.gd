@@ -360,6 +360,12 @@ func _finding() -> void:
 	await _wait(0.1)
 	_check("if the last one is won, the first unfinished one is chosen", screens._page._chosen == 0)
 	screens.close_page()
+	screens.come_back_to(many[1].pack, many[1].scenario)
+	screens.show_page(many)
+	await _wait(0.1)
+	_check("after a mission of a campaign the next one is chosen", screens._page._chosen == 1)
+	screens.close_page()
+	screens._last = []
 
 
 # Packs that aren't checked yet, and a list that comes anew when one of them is.
@@ -408,6 +414,9 @@ func _notice() -> void:
 	_check("the page says in one line that the game stopped", _shows(told.left(told.find(". ") + 1)) and not _shows(told))
 	_check("the list still has the focus", screens._page._rows[screens._page._at].has_focus())
 	await _shot("5d-notice")
+	screens.choose(screens._entries[0].pack, screens._entries[0].scenario)
+	await _wait(0.1)
+	_check("with a line above the list, everything still fits into the window", screens._page._keys.get_global_rect().end.y <= get_viewport().get_visible_rect().size.y)
 	said.clear()
 	await _press("care.more")
 	_check("and the rest when asked", _shows(told))
@@ -514,7 +523,11 @@ func _battle() -> void:
 	screens.show({m = "call", call = "trucks", state = "busy", text = "The trucks"})
 	screens.show({m = "call", call = "half", text = "Only half a message"})
 	screens.tick(screens._talk.now + 0.1)
-	_check("a call without a state is shown and can't be pressed", screens._talk._call_buttons.half.disabled)
+	_check("a call without a state can't be pressed", screens._talk._call_buttons.half.disabled)
+	_check("what could never be called for yet isn't listed", not screens._talk._call_buttons.trucks.visible and screens._talk._call_buttons.guns.visible)
+	screens.show({m = "call", call = "trucks", state = "ready", text = "The trucks"})
+	screens.show({m = "call", call = "trucks", state = "busy", text = "The trucks"})
+	_check("from then on it stays, also when it's busy", screens._talk._call_buttons.trucks.visible)
 	screens.show({m = "call", call = "half", state = "gone"})
 	screens._talk.restyle()
 	said.clear()
@@ -536,6 +549,7 @@ func _battle() -> void:
 	_check("also after the player changed how text looks", screens._talk._counters_list.get_child_count() == 2)
 	screens.show({m = "goal", t = 200, goal = "take", state = "done"})
 	screens.show({m = "goal", t = 200, goal = "hold", state = "open", have = 24, need = 300, unit = "seconds"})
+	_check("a goal that wins stands above an extra one that was there first", screens._talk._goal_rows.keys().slice(0, 2) == ["hold", "orlov"])
 	screens.tick(200.0)
 	screens.show({m = "line", t = 200, talk = "taken", line = 2, who = "hale", say = "Good. Watch the ridge, they will want it back. I can send you the mortars or the trucks. Not both.", by = "radio", seconds = 7.0})
 	screens.show({m = "ask", t = 200, ask = 1, talk = "taken", text = "What do you ask Hale for?", choices = ["The mortars. We hold the bridge.", "The trucks. We get the wounded out."], until = 230.0, default = 2, seats = ["first"]})

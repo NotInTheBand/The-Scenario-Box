@@ -329,6 +329,11 @@ func choose(pack: String, scenario: String) -> bool:
 	return false
 
 
+## Which scenario is chosen when the page opens the next time.
+func come_back_to(pack: String, scenario: String) -> void:
+	_last = [pack, scenario]
+
+
 ## The same scenarios in another language, for when the page is built the next time.
 func take_entries(entries: Array) -> void:
 	_entries = entries

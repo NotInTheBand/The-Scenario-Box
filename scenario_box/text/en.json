@@ -147,6 +147,8 @@
   "care.more": "See more",
   "care.copied": "Copied",
   "care.hide": "Hide",
+  "care.two_newer": "An old copy of The Scenario Box is in the way, so version {old} runs and not the newer {new}. Close Defilade, delete the folder {here}, and start it again. What you built and how far you are stays. The newer one is in {there}.",
+  "care.two": "There are two copies of The Scenario Box, and version {old} runs. The other one, version {new}, isn't used: {there}. Close Defilade and delete that folder.",
   "care.stopped": "Last time, the game stopped without closing during: {what}. That can have many causes. If it happens again, a report helps us find it.",
   "care.gone": "Defilade has changed, and some things are off until The Scenario Box gets an update. Off: {parts}. Scenarios that don't need them can still be played.",
   "care.new": "Defilade has changed since The Scenario Box was last tried with it. Most things should work. If something doesn't, a report helps.",

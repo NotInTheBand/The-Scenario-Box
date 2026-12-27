@@ -9,7 +9,56 @@ const TOO_LONG := "This sound is too long to be turned into a .wav here. Save it
 const DAMAGED := "This sound file is damaged. Save it once more."
 const PACKED := "This .wav is packed in a way that the game can't play. Save it as plain PCM with 16 bits."
 
+const SOUNDS := ["ogg", "mp3", "wav", "flac", "aif", "aiff", "aifc"]      # endings that are worth a look
+const PICTURES := ["png", "jpg", "jpeg"]
+const MOST_BYTES := 128 * 1024 * 1024     # of a file on the PC. What comes out of it has limits of its own
+const MOST_PICTURE := 32 * 1024 * 1024
+const MOST_SPOKEN := 180.0          # seconds. What is longer isn't somebody who speaks, so nobody evens it out
+
 var media: GDScript                 # format/media.gd
+var clips: GDScript                 # edit/clips.gd, for `from_file`
+var most_sound := 20 * 1024 * 1024  # bytes of a sound in a pack
+
+
+## A file from the maker's PC as it may lie in the pack: {"path", "why", "kind", "data", "evened"}. `why` is a sentence, or a key that
+## begins with "media.". `evened` is the entry for "clips" that would fit it if somebody speaks there. Touches nothing else, so
+## several of these can run beside the window at once.
+func from_file(path: String) -> Dictionary:
+	var out := {"path": path, "why": "", "kind": "", "data": PackedByteArray(), "evened": {}}
+	var ending := path.get_extension().to_lower()
+	var is_picture := ending in PICTURES
+	var size := FileAccess.get_size(path) if FileAccess.file_exists(path) else 0
+	if not is_picture and not ending in SOUNDS:
+		out.why = "media.only_ogg"
+	elif size <= 0:
+		out.why = "media.unreadable"
+	elif size > (MOST_PICTURE if is_picture else MOST_BYTES):
+		out.why = "media.too_large"
+	if out.why != "":
+		return out
+	var b := FileAccess.get_file_as_bytes(path)
+	if is_picture:
+		var image: Image = media.image_from(b)
+		if image == null:
+			out.why = "media.no_picture"
+		else:
+			out.kind = "png"
+			out.data = media.smaller(image).save_png_to_buffer()
+		return out
+	var x := take(b)
+	out.why = x.why
+	if x.why == "" and x.data.size() > most_sound:
+		out.why = "media.too_large" if x.kind != "wav" else "media.too_large_wav"
+	if out.why != "":
+		return out
+	out.kind = x.kind
+	out.data = x.data
+	var stream: AudioStream = media.sound_from(x.data)
+	if stream != null and stream.get_length() <= MOST_SPOKEN:
+		var about := {}
+		var levels: PackedFloat32Array = media.loudness_over_time(stream, clips.STEP, about)
+		out.evened = clips.evened(levels, about.get("peak", 0.0), stream.get_length())
+	return out
 
 
 ## {"why", "kind", "data", "from"}. `from` is what it was before, "" if it only was looked through.
@@ -19,7 +68,7 @@ func take(b: PackedByteArray) -> Dictionary:
 	var from := ""
 	if head == "fLaC":
 		from = "FLAC"
-		other = Flac.new().unpack(b)
+		other = OurFlac.new().unpack(b)
 	elif head == "FORM" and b.size() > 12 and b.slice(8, 11).get_string_from_ascii() == "AIF":
 		from = "AIFF"
 		other = _aiff(b)
@@ -234,7 +283,7 @@ static func _big(b: PackedByteArray, at: int) -> int:
 
 ## Unpacks FLAC, as its description (RFC 9639) lays it out. Slow, compared with what a program does, but it asks for no more
 ## memory than there are samples, and every loop ends with the file or with a block.
-class Flac:
+class OurFlac:
 	var b: PackedByteArray
 	var at := 0                     # the next bit
 	var end := 0

@@ -273,6 +273,7 @@ func _second_half() -> void:
 	await _roles()
 	await _unit_types()
 	await _sounds_and_faces()
+	await _own_recordings()
 	await _posts_and_orders()
 	await _quick_ways()
 	await _ready_made()
@@ -5136,6 +5137,102 @@ func _roles() -> void:
 
 
 ## Files from the maker's PC, by their names to their lines, and music with everything that can be set.
+## Files are looked through beside the window.
+func _files_are_in() -> void:
+	while sheet.media.is_working():
+		await t.get_tree().process_frame
+	await t._wait(0.05)
+
+
+# Somebody who speaks for a second, with silence around it, as .wav.
+func _spoken(media: GDScript, loud: float, before: float, after: float) -> PackedByteArray:
+	var b := PackedByteArray()
+	b.resize(int((before + 1.0 + after) * 22050) * 2)
+	for i in 22050:
+		b.encode_s16((int(before * 22050) + i) * 2, int(sin(i * 0.06) * (0.6 + 0.4 * sin(i * 0.002)) * loud * 32767.0))
+	return media.wav_file(b, 22050, 1)
+
+
+## Recordings of the maker's own: .wav, .mp3 and .flac, trimmed and evened out.
+func _own_recordings() -> void:
+	await _in_the_mission()
+	var maker: GDScript = w.late.call("format/media.gd")
+	var pc: String = t.at.path_join("own")
+	DirAccess.make_dir_recursive_absolute(pc)
+	var put := func(called: String, b: PackedByteArray) -> String:
+		FileAccess.open(pc.path_join(called), FileAccess.WRITE).store_buffer(b)
+		return pc.path_join(called)
+	edits.set_part(["talks"], {"gate": {"kind": "story", "lines": [{"say": "Open the gate."}, {"say": "Wait."}, {"say": "Now."}]}})
+	await layer("music")
+	var media: Control = sheet.media
+	if not w.files.is_mine():
+		w.save()
+		await t._wait(0.3)
+	var before: int = w.files.media().size()
+	var tests: String = t.box.path_join("../dev/tests/sounds").simplify_path()
+	var some := [put.call("gate_1.wav", _spoken(maker, 0.05, 0.8, 1.2)), put.call("gate_2.mp3", FileAccess.get_file_as_bytes(tests.path_join("low.mp3"))),
+		put.call("gate_3.flac", FileAccess.get_file_as_bytes(tests.path_join("low.flac"))), put.call("wind.wav", _spoken(maker, 0.05, 0.5, 0.5))]
+	media.add_files(some)
+	ok("the window goes on while files are looked through", media.is_working())
+	await _files_are_in()
+	ok("a .wav, an .mp3 and a .flac find their lines", mission.entry("talks.gate").lines.map(func(l: Dictionary) -> Variant: return l.get("voice")) == ["media/gate_1.wav", "media/gate_2.mp3", "media/gate_3.wav"])
+	var clip: Dictionary = w.files.clip("media/gate_1.wav")
+	ok("a soft voice with silence around it is evened out by itself", clip.get("gain", 0.0) > 3.0 and absf(clip.get("from", 0.0) - 0.74) < 0.05 and absf(clip.get("to", 9.0) - 1.98) < 0.05)
+	ok("what nobody says stays as it was", w.files.clip("media/wind.wav") == {} and w.files.media().size() == before + 4)
+	ok("a line lasts as long as what is heard of it", absf(w.files.pack_reader().sound_seconds("media/gate_1.wav") - 1.24) < 0.1)
+	var tab: Control = media.files_tab()
+	tab._open("media/gate_1.wav")
+	await t._wait(0.2)
+	await _show(tab._wave)
+	await t.shot("64b-one-recording")
+	var at := func(seconds: float) -> Vector2: return tab._wave.get_global_rect().position + Vector2(tab._wave._x(seconds), 30)
+	await t.drag([at.call(tab._wave.from), at.call(1.0), at.call(1.2)])
+	await t._wait(0.1)
+	ok("pulling the line cuts more off", absf(w.files.clip("media/gate_1.wav").get("from", 0.0) - 1.2) < 0.03 and w.files.clip("media/gate_1.wav").gain == clip.gain)
+	await _show(tab._wave)
+	await t.click(at.call(1.5))
+	ok("a click plays from there", w.sound.is_talking() and absf(w.sound.voice_at() - 1.5) < 0.2)
+	await t.push(say("clip.as_recorded"))
+	ok("as recorded takes all of it back, and stops what plays", w.files.clip("media/gate_1.wav") == {} and not w.sound.is_talking())
+	ok("and nothing of it is left in pack.json", not FileAccess.get_file_as_string(w.files.folder.path_join("pack.json")).contains("gate_1"))
+	await t.push(say("clip.even"))
+	ok("even out does it again", w.files.clip("media/gate_1.wav") == clip)
+	tab._put("media/gate_1.wav", {"gain": 40.0, "from": 7.0})
+	ok("what makes no sense is left out", w.files.clip("media/gate_1.wav").get("gain") == 12.0 and not w.files.clip("media/gate_1.wav").has("from"))
+	put.call("gate_1.wav", _spoken(maker, 0.12, 0.0, 0.0))
+	media.add_files([pc.path_join("gate_1.wav")])
+	await _files_are_in()
+	await t.push(say("media.replace"))
+	ok("a new recording under the old name has nothing of the old one", w.files.clip("media/gate_1.wav") == {})
+	await t._wait(0.1)
+	await t.push(say("clip.even_all", {"count": tab.voices().filter(func(f: String) -> bool: return w.files.clip(f).is_empty()).size()}))
+	await _files_are_in()
+	ok("all voices are evened out at once", w.files.clip("media/gate_1.wav").has("gain"))
+	var copy: String = w.files.copy_pack(w.files.folder, "Copied")
+	ok("a copy of the pack has it, too", copy != "" and FileAccess.get_file_as_string(copy.path_join("pack.json")).contains("gate_1.wav"))
+	# Forty at once, a second each.
+	var many := range(40).map(func(i: int) -> String: return put.call("crowd %d.wav" % i, _spoken(maker, 0.01 * i + 0.02, 0.3, 0.3)))
+	media.add_files(many)
+	var longest := 0
+	var last := Time.get_ticks_msec()
+	while media.is_working():
+		await t.get_tree().process_frame
+		longest = maxi(longest, Time.get_ticks_msec() - last)
+		last = Time.get_ticks_msec()
+	ok("forty files come in at once", w.files.media().size() == before + 44)
+	print("        the longest picture meanwhile took %d ms" % longest)
+	await t.shot("64c-many-recordings")
+	for file in w.files.media().filter(func(f: Dictionary) -> bool: return f.file.contains("crowd")):
+		w.files.remove_media(file.file)
+	media.fill()
+
+
+# Rolls until this can be seen.
+func _show(what: Control) -> void:
+	sheet.media._scroll.ensure_control_visible(what)
+	await t._wait(0.05)
+
+
 func _sounds_and_faces() -> void:
 	await _in_the_mission()
 	var from: String = t.box.path_join("../test_scenarios/test_range/media").simplify_path()
@@ -5174,16 +5271,16 @@ func _sounds_and_faces() -> void:
 	ok("a large photo is made smaller", w.files.media().any(func(f: Dictionary) -> bool: return f.file == "media/riker.png" and f.size.y == 512))
 	DirAccess.copy_absolute(from.path_join("low.ogg"), pc.path_join("night watch.ogg"))
 	media.add_files([pc.path_join("night watch.ogg")])
-	await t._wait(0.1)
+	await _files_are_in()
 	ok("another file with the same name is asked about", w._sheet != null)
 	await t.push(say("media.keep_both"))
 	ok("both are kept", w.files.media().any(func(f: Dictionary) -> bool: return f.file == "media/night_watch_2.ogg"))
 	media.add_files([pc.path_join("night watch.ogg")])
-	await t._wait(0.1)
+	await _files_are_in()
 	await t.push(say("media.replace"))
 	ok("or the old one goes", FileAccess.get_file_as_bytes(folder.path_join("media/night_watch.ogg")) == FileAccess.get_file_as_bytes(from.path_join("low.ogg")))
 	media.add_files([pc.path_join("night watch.ogg")])
-	await t._wait(0.1)
+	await _files_are_in()
 	ok("the same file once more changes nothing", w._sheet == null and w.files.media().size() == 5)
 	await t.push(say("new.music"))
 	await _take("night_watch.ogg")
@@ -5240,6 +5337,7 @@ func _sounds_and_faces() -> void:
 	DirAccess.copy_absolute(from.path_join("high.ogg"), pc.path_join("briefing_1.ogg"))
 	DirAccess.copy_absolute(from.path_join("high.ogg"), pc.path_join("ending_won.ogg"))
 	media.add_files([pc.path_join("briefing_1.ogg"), pc.path_join("ending_won.ogg")])
+	await _files_are_in()
 	ok("recordings find the briefing and the ending, too", edits.scenario.briefing[0].get("voice") == "media/briefing_1.ogg" and mission.entry("endings.won").get("voice") == "media/ending_won.ogg")
 	await layer("briefing")
 	await t._wait(0.1)

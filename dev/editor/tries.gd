@@ -4050,7 +4050,9 @@ func _next_and_play() -> void:
 	ok("then players are told what it is about", list.next() == "tell")
 	list.do_it("tell")
 	await t._wait(0.2)
-	ok("that opens the briefing", desk.layer == "briefing")
+	ok("that opens the briefing, ready to write", desk.layer == "briefing" and mission.briefing().size() == 1)
+	w.undo()
+	await t._wait(0.2)
 	await t.push(say("briefing.see"))
 	ok("without a line there is nothing to see, as in the game", not w.seen_by_players.is_open())
 	await t.push(say("briefing.add_line"))
@@ -5881,6 +5883,15 @@ func _wave_after_wave() -> void:
 	await t.push(say("ready.go"))
 	await t._wait(0.2)
 	ok("with no goal yet, beating them wins and gives players one, and losing the place loses", w.files.to_play(edits.scenario).wrong.is_empty() and mission.ids("triggers").size() == 4 and mission.ids("goals").size() == 1 and JSON.stringify(edits.scenario.events).contains("{\"holds\":\"%s\",\"side\":\"east\"}" % area))
+	w.dry_run()
+	await t._wait(0.3)
+	w.dry.play_through()
+	for i in 200:
+		await t._wait(0.05)
+		if w.dry._outcome != "":
+			break
+	ok("played by itself nobody leaves the place, and it is won: %s" % w.dry._outcome, w.dry.run.engine.ended() and w.dry.run.engine.report().result == "won")
+	w.leave_dry_run()
 	desk.choose(["groups.three"])
 	ready.open("waves")
 	await t._wait(0.1)
@@ -6298,6 +6309,9 @@ func _names_and_words() -> void:
 func _waves_from_nothing(ready: RefCounted) -> void:
 	var before := JSON.stringify(edits.scenario)
 	var groups: Array = mission.ids("groups")
+	var land: Dictionary = desk.survey
+	if desk.bridges().is_empty():           # after some other tries nobody has said what the map looks like
+		desk.survey = land.merged({"bridges": [{"at": [150, -40]}]}, true)
 	var spots: Array = desk.bridges_without_area(Vector2.ZERO)
 	ok("the map's bridges have names", not spots.is_empty() and spots.all(func(one: Array) -> bool: return not one[1].is_empty() and desk.spot_at(one[0]).is_finite()))
 	var area: String = desk.area_on_town(spots[0][0])
@@ -6327,6 +6341,7 @@ func _waves_from_nothing(ready: RefCounted) -> void:
 	for i in 4:
 		edits.undo()
 	ok("and all of it goes with undo", JSON.stringify(edits.scenario) == before)
+	desk.survey = land
 
 
 ## The maker's own scenarios on the first page: a copy, and out of the list and back.
@@ -7349,7 +7364,12 @@ func _guided() -> void:
 	await t.shot("87-guided-end")
 	await t.push(say("next.do_tell"))
 	await t._wait(0.1)
-	ok("a button leads to the briefing", desk.layer == "briefing")
+	ok("a button leads to the briefing, with the first line ready to write", desk.layer == "briefing" and mission.briefing().size() == 1 and w.get_viewport().gui_get_focus_owner() is TextEdit)
+	desk.take_layer("groups")
+	await t._wait(0.2)
+	ok("left empty it goes again, so the mission can be played", mission.briefing().is_empty())
+	desk.take_layer("briefing")
+	await t._wait(0.1)
 	edits.set_part(["briefing"], [{"who": "$command", "say": "Take the village."}])
 	await t._wait(0.2)
 	ok("once it is written, that is gone", g._shown == ["end", ""])

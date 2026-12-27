@@ -445,11 +445,14 @@ func _new_squads(place: String, waves: int, at_once: int) -> Array:
 		return made
 	var side := _attackers()
 	var to: Vector2 = desk.hold_of(place)
-	for at in _where_they_come_from(to, side, waves):
+	var first: int = _waves().size() + 1 if _after != "" else 1
+	var spots := _where_they_come_from(to, side, waves)
+	for n in spots.size():
+		var at: Vector2 = spots[n]
 		var beside: Vector2 = to.direction_to(at).orthogonal() * 30.0
 		for i in at_once:
 			var p: Vector2 = at + beside * ((i + 1) / 2) * (1 if i % 2 else -1)
-			var called: String = mission.enemy_name("rifles") if mission.is_enemy(side) else mission.unit_name("rifles")
+			var called: String = say("waves.squad", {"number": n + first})
 			var id: String = mission.add("groups", {"side": side, "units": ["rifles"], "at": [roundi(p.x), roundi(p.y)],
 				"name": called + mission.free_name("groups", called).trim_prefix(mission.as_name(called, "group")).replace("_", " ")}, called)
 			if id == "":

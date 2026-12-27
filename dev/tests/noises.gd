@@ -46,6 +46,7 @@ func check(good: bool, what: String) -> void:
 
 
 func _hear(folder: String) -> void:
+	DirAccess.make_dir_recursive_absolute(folder)
 	for kind in noises.KINDS:
 		noises.line(SAYS, {"kind": kind, "pitch": 100}, INF).save_to_wav(folder.path_join(kind + ".wav"))
 	quit(0)

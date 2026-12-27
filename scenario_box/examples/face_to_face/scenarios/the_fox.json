@@ -181,7 +181,8 @@
     "listen_at": { "type": "word", "start": "none", "of": ["none", "north", "west", "east"] },
     "sightings": { "type": "number", "start": 0, "least": 0, "most": 99 },
     "roads_closed": { "type": "switch", "start": false },
-    "closed_for": { "type": "number", "start": 60, "least": 0, "most": 60 }
+    "closed_for": { "type": "number", "start": 60, "least": 0, "most": 60 },
+    "has_closed": { "type": "switch", "start": false }
   },
   "places": {
     "den": { "at": [0, 0], "radius": 30 },
@@ -705,7 +706,7 @@
       "do": [{ "finish": "catch_him" }, { "fail": "get_out" }, { "end": "won", "side": "west", "why": "@fox.late" }]
     },
     "hunters_without_people": {
-      "note": "Nobody hunts: the AI does. It watches the farms and the roads, and goes where somebody was seen.",
+      "note": "Nobody hunts: the AI does. It watches the farms, lies on all three roads, on one of them with more men, and may close them once.",
       "when": { "players": "west", "at_most": 0 },
       "stays_true": "0:03",
       "repeat": { "rest": "0:05" },
@@ -719,15 +720,36 @@
         { "owner": "rider_1", "to": "ai", "place": "den_north" },
         { "owner": "rider_2", "to": "ai", "place": "den_north" },
         { "owner": "rider_fighter", "to": "ai", "place": "den_north" },
-        { "owner": "rider_men", "to": "ai", "place": "east_exit" },
-        { "owner": "hound_men", "to": "ai", "place": "west_exit" },
-        { "owner": "net_squad", "to": "ai", "place": "den_south" },
         { "owner": "net_engineers", "to": "ai", "place": "south_farm" },
-        { "owner": "net_gun", "to": "ai", "place": "den_south" },
         { "owner": "net_more", "to": "ai", "place": "den_south" },
-        { "pick_place": ["north_exit", "west_exit", "east_exit"], "as": "guess" },
-        { "owner": "net_squad", "to": "ai", "place": "$guess" },
-        { "owner": "net_gun", "to": "ai", "place": "$guess" }
+        { "let": "guess", "to": "=math.random(1, 3)" },
+        {
+          "if": { "is": "=guess == 1" },
+          "then": [
+            { "owner": "net_squad", "to": "ai", "place": "north_exit" },
+            { "owner": "net_gun", "to": "ai", "place": "north_exit" },
+            { "owner": "hound_men", "to": "ai", "place": "west_exit" },
+            { "owner": "rider_men", "to": "ai", "place": "east_exit" }
+          ]
+        },
+        {
+          "if": { "is": "=guess == 2" },
+          "then": [
+            { "owner": "net_squad", "to": "ai", "place": "west_exit" },
+            { "owner": "net_gun", "to": "ai", "place": "west_exit" },
+            { "owner": "hound_men", "to": "ai", "place": "east_exit" },
+            { "owner": "rider_men", "to": "ai", "place": "north_exit" }
+          ]
+        },
+        {
+          "if": { "is": "=guess == 3" },
+          "then": [
+            { "owner": "net_squad", "to": "ai", "place": "east_exit" },
+            { "owner": "net_gun", "to": "ai", "place": "east_exit" },
+            { "owner": "hound_men", "to": "ai", "place": "north_exit" },
+            { "owner": "rider_men", "to": "ai", "place": "west_exit" }
+          ]
+        }
       ]
     },
     "hunters_are_back": {
@@ -890,18 +912,30 @@
     },
     "roads_are_closed": {
       "note": "One minute in which nobody gets out, not even past a paid guard. Not in the last two minutes, or it would win by itself.",
-      "when": { "all": [{ "called": "@fox.call.close", "to": "wheels" }, { "after": "4:30" }, { "not": { "after": "12:00" } }] },
+      "when": {
+        "all": [
+          { "called": "@fox.call.close", "to": "wheels" },
+          { "after": "4:30" },
+          { "not": { "after": "12:00" } },
+          { "not": { "value": "has_closed" } }
+        ]
+      },
+      "do": [{ "set": "has_closed", "to": true }, { "use": "close_the_roads" }]
+    },
+    "the_ai_closes_roads": {
+      "note": "The AI has the same minute as the riders, and uses it when the guard comes or a little later.",
+      "when": {
+        "all": [
+          { "value": "hunters_led_by_ai" },
+          { "after": "4:40" },
+          { "not": { "after": "12:00" } },
+          { "not": { "value": "has_closed" } }
+        ]
+      },
+      "stays_true": "0:05",
       "do": [
-        { "set": "roads_closed", "to": true },
-        { "countdown": "closed_for", "for": "1:00" },
-        { "show": "closed_for", "text": "@fox.show.closed", "like": "time", "to": "everyone" },
-        { "talk": "closed_west", "meanwhile": true },
-        { "talk": "closed_east", "meanwhile": true },
-        { "wait_until": { "ran_out": "closed_for" }, "give_up": "1:05" },
-        { "hide": "closed_for" },
-        { "set": "roads_closed", "to": false },
-        { "talk": "open_again_west", "meanwhile": true },
-        { "talk": "open_again_east", "meanwhile": true }
+        { "if": { "chance": 50 }, "then": [{ "wait": "0:30", "up_to": "2:30" }] },
+        { "if": { "not": { "value": "has_closed" } }, "then": [{ "set": "has_closed", "to": true }, { "use": "close_the_roads" }] }
       ]
     }
   },
@@ -1063,6 +1097,21 @@
         { "look": "fox_spot", "text": "@fox.seen.paying", "to": "west" },
         { "event": "new_guard_is_there", "on": true },
         { "talk": "paid_again", "meanwhile": true }
+      ]
+    },
+    "close_the_roads": {
+      "note": "One minute in which nobody gets out, not even past a paid guard.",
+      "do": [
+        { "set": "roads_closed", "to": true },
+        { "countdown": "closed_for", "for": "1:00" },
+        { "show": "closed_for", "text": "@fox.show.closed", "like": "time", "to": "everyone" },
+        { "talk": "closed_west", "meanwhile": true },
+        { "talk": "closed_east", "meanwhile": true },
+        { "wait_until": { "ran_out": "closed_for" }, "give_up": "1:05" },
+        { "hide": "closed_for" },
+        { "set": "roads_closed", "to": false },
+        { "talk": "open_again_west", "meanwhile": true },
+        { "talk": "open_again_east", "meanwhile": true }
       ]
     }
   }

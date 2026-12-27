@@ -36,6 +36,8 @@ const FOR := {
 	"This starting place is too close to the edge": "_onto_map",
 	"The starting place \"": "_free_spot",
 	"The town \"": "_free_spot",
+	"over the edge of the plateau \"": "_cliff_away",
+	"is too close to the plateau \"": "_cliff_away",
 	"There is no river here, so there won't be a ford.": "_onto_river",
 	"One end of this road leads nowhere.": "_join",
 	"This plateau has no ramp": "_ramp",
@@ -56,6 +58,7 @@ const FOR := {
 	"No event ever finishes or fails this goal.": "_goal_done",
 	"No event ever fails this goal, so everybody reaches it.": "_goal_fails",
 	"No way to win was found.": "_no_end",
+	"This side has no goal that counts": "_goal_for_side",
 	"count down, so it never runs out.": "_counts_down",
 	"isn't in any group here, so this never becomes true.": "_into_group",
 	"is in no group, so nothing comes of this.": "_into_group",
@@ -161,6 +164,18 @@ func _free_spot(f: Dictionary, _name: String) -> Array:
 	return _with_it(f, "one.free_spot", func(id: String) -> void:
 		if not window.desk.to_free_spot(id):
 			window.desk.tell(window._say("one.no_free_spot")))
+
+
+# A road or river stays as it was drawn. The high ground goes out of its way.
+func _cliff_away(f: Dictionary, name: String) -> Array:
+	if not f.id.get_slice(".", 1) in ["roads", "rivers"]:
+		return _free_spot(f, name)
+	var plateau := "country.plateaus." + str(f.raw).get_slice("the plateau \"", 1).get_slice("\"", 0)
+	if not window.desk.entry(plateau) is Dictionary or window.desk.is_locked(plateau):
+		return []
+	return [[window._say("one.cliff_away"), func() -> void:
+		if not window.desk.own("country.plateaus") or not window.desk.to_free_spot(plateau):
+			window.desk.tell(window._say("one.no_free_spot"))]]
 
 
 func _join(f: Dictionary, _name: String) -> Array:
@@ -303,6 +318,11 @@ func _unknown_field(f: Dictionary, name: String) -> Array:
 
 func _no_end(_f: Dictionary, _name: String) -> Array:
 	return [[say("add_goal"), func() -> void: window.quick.ask_goal()]]
+
+
+func _goal_for_side(f: Dictionary, _name: String) -> Array:
+	var side: String = mission.name_of(str(f.get("where", "")))
+	return [[say("goal_for_side", {"side": mission.title("sides." + side)}), func() -> void: window.quick.ask_goal(window.quick._middle(), "", "", side)]] if side in mission.led_by_players() else []
 
 
 func _first_line(f: Dictionary, _name: String) -> Array:

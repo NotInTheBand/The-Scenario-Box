@@ -44,10 +44,46 @@
       "fords": { "ford": { "at": [-72, -180], "width": 28 } },
       "hills": { "ridge": { "kind": "hill", "points": [[262, -150], [275, 50]], "width": 130, "height": 9, "top": 25 } },
       "woods": {
-        "orchard": { "outline": [[62, 112], [142, 98], [152, 170], [70, 180]], "density": 45 },
-        "ford_wood": { "outline": [[-205, -270], [-110, -275], [-115, -165], [-200, -160]], "density": 70 },
-        "east_wood": { "outline": [[340, -300], [470, -310], [480, -190], [350, -180]], "density": 70 },
-        "south_wood": { "outline": [[-260, 220], [-120, 215], [-115, 320], [-250, 330]], "density": 65 }
+        "orchard": {
+          "outline": [[70, 117], [102, 106], [138, 103], [147, 134], [142, 163], [111, 177], [76, 174], [61, 147]],
+          "density": 45
+        },
+        "ford_wood": {
+          "outline": [[-197, -261], [-158, -269], [-118, -265], [-114, -220], [-123, -175], [-158, -161], [-194, -168], [-199, -215]],
+          "density": 70
+        },
+        "east_wood": {
+          "outline": [
+            [349, -293],
+            [383, -304],
+            [426, -306],
+            [458, -297],
+            [469, -268],
+            [481, -229],
+            [465, -202],
+            [438, -184],
+            [393, -182],
+            [357, -188],
+            [349, -221],
+            [348, -259]
+          ],
+          "density": 70
+        },
+        "south_wood": {
+          "outline": [
+            [-245, 230],
+            [-215, 215],
+            [-165, 212],
+            [-133, 226],
+            [-115, 267],
+            [-131, 309],
+            [-161, 321],
+            [-207, 332],
+            [-234, 315],
+            [-258, 275]
+          ],
+          "density": 65
+        }
       },
       "fields": {
         "stubble": { "kind": "stubble", "outline": [[80, -80], [205, -85], [205, -15], [90, 10]] },
@@ -124,7 +160,8 @@
     "take_farm": { "do": "take", "place": "farm", "text": "@tank.goal.farm" },
     "take_ridge": { "do": "take", "place": "ridge", "text": "@tank.goal.ridge" },
     "hold_ridge": { "do": "story", "waits": true, "place": "ridge", "text": "@tank.goal.hold" },
-    "tank_back": { "do": "story", "optional": true, "unless_failed": true, "text": "@tank.goal.tank" }
+    "tank_back": { "do": "story", "waits": true, "optional": true, "unless_failed": true, "text": "@tank.goal.tank" },
+    "tank_must": { "do": "story", "waits": true, "text": "@tank.goal.tank", "unless_failed": true }
   },
   "ends_by": "events",
   "wiped_out": "goes_on",
@@ -228,7 +265,9 @@
     "over": {
       "kind": "story",
       "lines": [{ "who": "okoro", "say": "@tank.over.1", "by": "radio" }, { "who": "haven", "say": "@tank.over.2", "by": "radio" }]
-    }
+    },
+    "warm": { "kind": "chatter", "lines": [{ "who": "brann", "say": "@tank.warm.1", "by": "radio" }] },
+    "lunch": { "kind": "chatter", "lines": [{ "who": "haven", "say": "@tank.lunch.1", "by": "radio" }] }
   },
   "events": {
     "rockets_hide": {
@@ -245,6 +284,7 @@
     "opening": {
       "when": { "after": "0:02" },
       "do": [
+        { "if": { "value": "difficulty", "equals": "hard" }, "then": [{ "start": "tank_must" }], "else": [{ "start": "tank_back" }] },
         { "if": { "value": "difficulty", "equals": "easy" }, "then": [{ "set": "shells", "to": 2 }] },
         { "card": "@tank.title", "sub": "@tank.time" },
         { "countdown": "to_noon", "for": "13:00" },
@@ -252,6 +292,17 @@
         { "mark": "@tank.mark.mines", "place": "minefield", "ink": "red" },
         { "talk": "opening" }
       ]
+    },
+    "warm": {
+      "when": {
+        "all": [
+          { "after": "1:10" },
+          { "not": { "done": "take_farm" } },
+          { "not": { "shot_at": "farm_guard" } },
+          { "vehicles": "marigold", "at_least": 1 }
+        ]
+      },
+      "do": [{ "talk": "warm" }]
     },
     "rockets_seen": {
       "note": "Somebody saw them, or was their target",
@@ -369,6 +420,10 @@
       "when": { "all": [{ "after": "7:50" }, { "not": { "done": "take_ridge" } }, { "vehicles": "marigold", "at_least": 1 }] },
       "do": [{ "talk": "digging" }]
     },
+    "lunch": {
+      "when": { "all": [{ "after": "9:00" }, { "value": "to_noon", "at_least": 185 }, { "not": { "done": "take_ridge" } }] },
+      "do": [{ "talk": "lunch" }]
+    },
     "hurry": {
       "when": { "all": [{ "value": "to_noon", "at_most": 180, "at_least": 1 }, { "not": { "done": "take_ridge" } }] },
       "do": [{ "talk": "hurry" }]
@@ -406,7 +461,16 @@
       "when": { "all": [{ "value": "tank_goes" }, { "enters": "home", "who": "marigold" }] },
       "do": [{ "talk": "tank_home" }, { "remove": "marigold" }]
     },
-    "tank_lost": { "when": { "vehicles": "marigold", "at_most": 0 }, "do": [{ "fail": "tank_back" }, { "talk": "tank_lost" }] },
+    "tank_lost": {
+      "when": { "vehicles": "marigold", "at_most": 0 },
+      "do": [
+        {
+          "if": { "value": "difficulty", "equals": "hard" },
+          "then": [{ "fail": "tank_must" }, { "end": "lost", "why": "@tank.lost_tank" }],
+          "else": [{ "fail": "tank_back" }, { "talk": "tank_lost" }]
+        }
+      ]
+    },
     "they_come": {
       "when": { "ran_out": "to_attack" },
       "do": [
@@ -435,6 +499,7 @@
       "stays_true": "0:03",
       "do": [
         { "finish": "hold_ridge" },
+        { "if": { "value": "difficulty", "equals": "hard" }, "then": [{ "finish": "tank_must" }] },
         { "hide": "to_hold" },
         { "talk": "over" },
         { "if": { "failed": "tank_back" }, "then": [{ "end": "about_that_tank" }], "else": [{ "end": "with_thanks" }] }

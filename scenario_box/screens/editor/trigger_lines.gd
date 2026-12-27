@@ -401,4 +401,4 @@ func _fill_map() -> void:
 	note.position = Vector2(0, MAP.y + 6)
 	_map.add_child(note)
 	add_child(_map)
-	plan.fit(area.grow(maxf(0.0, 60.0 - area.size.length() * 0.3)), 24.0)
+	plan.fit(area.grow(maxf(0.0, (400.0 - maxf(area.size.x, area.size.y)) * 0.5)), 24.0)      # closer, there would be no road to know the place by

@@ -74,10 +74,10 @@ The upper rows on the left are things you put on the land: trenches, wire, mines
 - Lakes and marshes are drawn with a brush: one click makes a round one, a pull a long one, and Shift and the wheel make it wider. Nobody crosses a lake. Men wade through a marsh, and vehicles stay out, so it shields a side against tanks. Roads run into them until you say otherwise: choose the lake and press "Lead the roads around it" on the right, or "Lead the roads over it on bridges".
 - Hills are drawn with a brush. One click makes a round hill, a pull makes a ridge, and Hollow takes away from hills, for a valley or a pass. Shift and the wheel make the brush wider, Ctrl and the wheel make it higher. On a hill you have chosen, pull the arrow in the middle for its height and those at the sides for its width. Men and vehicles can go up anywhere, and nobody sees through a hill. Beside houses, water, bridges and trenches the ground stays flat by itself. A road leads over a hill, and cuts into it where it is steep. **Roll hills** above the map lays hills all over it at once, few or many, wherever houses and water leave room. Press it again until you like them. What you changed yourself stays.
 - A wood: pull straight across the land and it lies there, or draw its edge with the button held. A plateau is made the same way.
-- A plateau is something else: high ground with cliffs, which is climbed only by its ramps. A new one has a ramp in its longest side.
+- A plateau is something else: high ground with cliffs, which is climbed only by its ramps. A new one has a ramp in its longest side. An upper level goes along when you move the one below it.
 - **Ready-made** beside the tools lists places by what they are for: a strongpoint or a roadblock to hold, a gully or an orchard to get close, a farm yard to look lived in. Choose one and click where it goes. What has a front turns to the enemy while you carry it, and the arrow shows where it looks. A roadblock and a shot-up column lie along the road. R turns them as you like.
 - A trench over a road stops vehicles. "Leave a gap for the road", under the problem at the lower right, parts it there.
-- Many other problems have such a button, too: "Move it to free ground" for a house that stands on a road or in another one and for a lake in a town, "Bring it onto the map" for whatever lies outside, "Move it onto the river" for a ford, "Lead it past the edge" for a river that begins in the open, "Add a ramp" for a plateau nobody gets up. Undo takes each back.
+- Many other problems have such a button, too: "Move it to free ground" for a house that stands on a road or in another one and for a lake in a town, "Bring it onto the map" for whatever lies outside, "Move the high ground away" where a road or river runs into a cliff, "Move it onto the river" for a ford, "Lead it past the edge" for a river that begins in the open, "Add a ramp" for a plateau nobody gets up. Undo takes each back.
 - R turns what is chosen, M mirrors it, X makes it face the other way.
 - **I** takes up another one like what is under the mouse, or like what is chosen: the same kind, size and side. Click where it goes. A right click has "Another like this", too.
 - The arrow keys move what is chosen by one metre, with Shift by ten. In 3D, hold Ctrl as well, because the arrows alone move the camera there.
@@ -267,6 +267,9 @@ If you have only one trigger that asks, you don't need a switch. Put the steps i
 A role is a place for one player: who they are, which groups they lead, and what they pick before the battle. A mission for one player needs none. Several roles make a mission for several people, and at most 3 people can play on a side.
 
 - Everybody can read the texts of all roles in the lobby, so don't put a secret there.
+- First give each role a group. Choose it under **Groups that this role leads**.
+- **Play as this role** starts the battle with you in it, so you can try each side of a mission for several people by yourself.
+- For players against each other, open the settings of the mission and let a player lead the other side, too. It gets a role by itself. Then each side needs a goal, and a new goal asks whose it is.
 - Say what happens if nobody takes a role. Another player can lead its groups, the game's AI can, or they aren't there.
 - A choice asks what the player brings along. Under each answer you add the groups that are only there if it was picked.
 

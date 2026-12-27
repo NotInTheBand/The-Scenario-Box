@@ -552,8 +552,10 @@ func _side_by_side(edits: RefCounted, eye: Camera3D) -> void:
 	await until(func() -> bool: return w.mode == "map")
 	await wait(0.3)
 	ok("the flat map alone has the whole width again", map.visible and not field.visible and map.size.x == map.get_parent().size.x and w.hand.view == map)
+	map.fit(map.whole(), 24.0)
 	await key(KEY_U)
 	ok("from there U leads to both", await until(func() -> bool: return w.beside) and map.visible and field.visible)
+	ok("who saw all of the map still does, in half the room", map.seen(4.0).encloses(map.whole()))
 	eye = main.walk._eye
 	await wait(0.5)
 	group = w.desk.map_data.point(edits.entry("groups.patrol").at)

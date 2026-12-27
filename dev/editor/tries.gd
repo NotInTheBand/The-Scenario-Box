@@ -143,8 +143,21 @@ func _without_a_mouse() -> void:
 	await t.key(KEY_ENTER)
 	await t._wait(0.1)
 	ok("on the first page Enter begins a new scenario", w._sheet != null)
+	await t.key(KEY_ENTER)
+	await t._wait(0.5)
+	ok("and leads on to the map", w._picker != null)
 	await t.key(KEY_ESCAPE)
-	w._drop_empty()
+	await t._wait(0.3)
+	ok("without a map nothing calls it fine", w._no_map.visible and not w._count.text.contains(say("problems.none_map")) and w._play.has_meta("quiet"))
+	await t.push(say("next.do_map"))
+	await t._wait(0.5)
+	await t.key(KEY_ENTER)
+	await t._wait(0.4)
+	ok("which it takes", w._picker == null and not w._no_map.visible and str(edits.scenario.get("map", {}).get("code", "")) != "")
+	ok("Play it stands back while the list has a step to press", w._play.has_meta("quiet"))
+	w._find.grab_focus()
+	await t.click(w._layer_rows.values()[1].get_global_rect().get_center())
+	ok("after a click on the left no key is written into the search", desk.layer == w._layer_rows.keys()[1] and w.get_viewport().gui_get_focus_owner() == null)
 
 
 func _pages_fit() -> void:
@@ -695,6 +708,12 @@ func _trees_and_things() -> void:
 	var x := -60.0
 	for tile in ["Tree", "Bush", "Car", "Truck", "Bale of hay", "Stack of crates"]:
 		await t.push(tile)
+		if tile in ["Tree", "Car"]:
+			w.toast("something that was said before")
+			w._toast_since -= 2000
+			w._tool_changed()
+			await t._wait(0.6)
+			ok("%s: the line below the map speaks of turning only if it has a front, and nothing older covers it" % tile, w._hint.visible and w._hint.text == say("hint.spot" if tile == "Car" else "hint.spot_only"))
 		await t.click(on(x, 280))
 		x += 14.0
 	ok("each is placed with one click", edits.ids("props").size() == 6)
@@ -1762,6 +1781,11 @@ func _problems() -> void:
 	await t._wait(0.1)
 	ok("a click on one leads there", desk.chosen == [first.id])
 	var house := "buildings.farm"
+	# The check goes on beside the window, so a busy computer needs longer.
+	for i in 60:
+		if w.found.any(func(f: Dictionary) -> bool: return str(f.get("id", "")).begins_with("buildings.")):
+			break
+		await t._wait(0.05)
 	var in_a_house: Array = w.found.filter(func(f: Dictionary) -> bool: return str(f.get("id", "")).begins_with("buildings."))
 	ok("a house in a house has a way out: %s" % [in_a_house], not in_a_house.is_empty() and not w.mend.ways(in_a_house[0]).is_empty())
 	if not in_a_house.is_empty():
@@ -2567,7 +2591,14 @@ func _roads_and_names() -> void:
 	desk.choose([loose])
 	await t._wait(0.2)
 	ok("a road in open land has two: %s" % alone, desk.loose_ends(loose) == [0, -1])
-	ok("one press joins one end to the others", await t.push(say("one.join_road")) and desk.loose_ends(loose).size() == 1 and desk.points_of(loose).size() == 3)
+	ok("one press joins one end to the others", await t.push(say("one.join_road")) and desk.loose_ends(loose).size() == 1 and desk.points_of(loose).size() in [2, 3])
+	var led: PackedVector2Array = desk.points_of(loose)
+	ok("and makes no spike there: %s" % led, range(1, led.size() - 1).all(func(i: int) -> bool: return absf((led[i] - led[i - 1]).angle_to(led[i + 1] - led[i])) < deg_to_rad(111.0)))
+	edits.change(loose, {"points": [[alone.x, alone.y], [alone.x + 50, alone.y]]})
+	desk.choose([loose])
+	w.check()
+	ok("two loose ends are one line in the list", w.found.filter(func(f: Dictionary) -> bool: return f.id == loose and "leads nowhere" in f.raw).map(func(f: Dictionary) -> String: return f.text) == [say("road_both_ends")])
+	edits.undo()
 	await t._wait(0.2)
 	ok("and the list has scrolled to it", w._list.get_children().any(func(row: Node) -> bool: return row.has_meta("id") and row.get_meta("id") == loose and row.get_global_rect().end.y < w.get_viewport().get_visible_rect().size.y))
 	await t.shot("78-joined")
@@ -2604,6 +2635,23 @@ func _roads_and_names() -> void:
 		ok("then nothing is wrong with its ends", not w.found.any(func(f: Dictionary) -> bool: return f.get("id") == stream and str(f.raw).contains("in the middle of the land")))
 		edits.undo()
 	edits.undo()
+	var ring := func(r: float) -> Array: return range(8).map(func(i: int) -> Array: return desk.map_data.to_data(alone + Vector2.from_angle(TAU * i / 8.0) * r))
+	var high: String = edits.add("country.plateaus", {"outline": ring.call(70.0), "level": 1})
+	var top: String = edits.add("country.plateaus", {"outline": ring.call(25.0), "level": 2})
+	stream = edits.add("country.rivers", {"points": [[-w.view.half - 20.0, alone.y + 40], [w.view.half + 20.0, alone.y + 40]], "width": 12})
+	w.check()
+	var cliff: Array = w.found.filter(func(f: Dictionary) -> bool: return f.get("id") == stream and str(f.raw).contains("over the edge of the plateau \"" + desk.name_of(high)))
+	ok("a river through high ground has a button", not cliff.is_empty() and w.mend.ways(cliff[0]).size() == 1)
+	if not cliff.is_empty():
+		var off: Vector2 = desk.hold_of(top) - desk.hold_of(high)
+		var was_at: Vector2 = desk.hold_of(high)
+		w.mend.ways(cliff[0])[0][1].call()
+		w.check()
+		ok("that takes it out of the way, and the upper level goes along", desk.hold_of(high) != was_at and (desk.hold_of(top) - desk.hold_of(high)).distance_to(off) < 0.5 and not w.found.any(func(f: Dictionary) -> bool: return f.get("id") in [high, top, stream] and str(f.raw).contains("plateau \"" + desk.name_of(high))))
+		edits.undo()
+		ok("one undo brings both back", desk.hold_of(high) == was_at and desk.hold_of(top) - desk.hold_of(high) == off)
+	for i in 3:
+		edits.undo()
 	var mid: Vector2 = desk.map_data.middle_of("country.towns", desk.entry(town))
 	var wrong := [["country.lakes", {"points": [[mid.x, mid.y]], "width": 60, "kind": "lake"}, " m of room."],
 		["country.hills", {"points": [[mid.x, mid.y]], "width": 140, "height": 12, "kind": "hill"}, " m are left of this hill"], ["country.starts", {"at": [w.view.half - 5.0, 0], "side": "west"}, "This starting place is too close to the edge"],
@@ -4054,7 +4102,10 @@ func _next_and_play() -> void:
 	ok("why it didn't start is said", w._sheet != null)
 	await _answer(say("close"))
 	w._start_walk()
-	await t._wait(0.6)
+	for i in 30:                  # on a busy computer the land takes longer
+		await t._wait(0.2)
+		if w.mode == "walking":
+			break
 	ok("the mission's side is there in the walk view", w.mode == "walking" and w.in_field() and w.field_view.visible)
 	await t.push(say("top.play"))
 	await t._wait(0.3)
@@ -4837,6 +4888,17 @@ func _roles() -> void:
 	await t.push(say("seat.add_group"))
 	await _take("First platoon")
 	ok("a group is given to the role", mission.entry("groups.first_platoon").seat == mission.name_of(id))
+	var asked := []
+	var hear := func(m: Dictionary) -> void: asked.append(m)
+	w.said.connect(hear)
+	await t.push(say("seat.play"))
+	w.said.disconnect(hear)
+	var plays: Array = asked.filter(func(m: Dictionary) -> bool: return m.m == "play")
+	ok("it can be played in that role %s" % [asked.map(func(m: Dictionary) -> String: return m.m)], plays.size() == 1 and plays[0].get("seat") == mission.name_of(id))
+	ok("the words about the mission count both", w._details.mission_details._settings_in_words(edits.scenario).contains(say("mission.led.several", {"count": 2})))
+	await layer("seats")
+	desk.choose([id])
+	await t._wait(0.1)
 	# The check comes while the button is held down.
 	mission.change(id, {"if_empty": "ai"})
 	var press: Vector2 = t.button(say("seat.add_choice")).get_global_rect().get_center()
@@ -5688,8 +5750,30 @@ func _against_each_other() -> void:
 	await t._wait(0.3)
 	var seat: String = mission.first_seat("east")
 	ok("a player for the other side gets a role, and the groups that nobody else leads", seat != "" and mission.entry("groups.guards").seat == seat and not mission.entry("groups.frozen").has("seat") and not mission.entry("groups.sent").has("seat"))
+	ok("no two roles share a name: %s" % mission.title("seats." + seat), mission.title("seats." + seat) == say("new.seat_of_side", {"side": "East"}) and mission.new_seat_name("west") == say("new.seat_number", {"count": 3}))
 	ok("the goal stays with whom it was for", mission.entry("goals.town").side == "west")
 	ok("and it can be played at once", w.files.to_play(edits.scenario).wrong.is_empty())
+	w.check()
+	var alone: Array = w.found.filter(func(f: Dictionary) -> bool: return f.get("id", "") == "sides.east")
+	ok("a side without a goal is named", alone.size() == 1)
+	desk.take_layer("triggers")
+	w._go_to_problem(alone[0])
+	ok("and a click leads to the goals", desk.work == "mission" and desk.layer == "goals" and desk.chosen.is_empty())
+	w.mend.ways(alone[0])[0][1].call()
+	await t._wait(0.1)
+	var offered: Array = w.blank._shown.map(func(one: Array) -> Variant: return one[0])
+	ok("its goals are against the others: %s" % [offered.slice(0, 3)], offered.any(func(one: Variant) -> bool: return one is Dictionary and one.get("do") == "destroy" and one.get("group") == "squad") and not offered.any(func(one: Variant) -> bool: return one is Dictionary and one.get("do") == "destroy" and one.get("group") == "guards"))
+	await escape()
+	w.quick.ask_goal()
+	await t._wait(0.1)
+	await t.write("East")
+	await t.key(KEY_ENTER)
+	await t._wait(0.2)
+	await t.write("Destroy")
+	await t.key(KEY_ENTER)
+	await t._wait(0.2)
+	ok("a new goal asks whose it is first: %s" % [mission.ids("goals")], mission.ids("goals").size() == 2 and mission.entry(mission.ids("goals")[1]).get("side") == "east")
+	w.undo()
 	desk.choose(["goals.town"])
 	await t._wait(0.2)
 	await t.push(say("goal.for_other", {"side": "East"}))
@@ -6093,8 +6177,9 @@ func _ready_made() -> void:
 	ok("its blanks open over it", w.blank.is_open())
 	await t.key(KEY_ESCAPE)
 	ok("Esc closes only the list", not w.blank.is_open() and ready.is_open())
-	await t.push(say("blank.place"))
+	await t.key(KEY_ENTER)
 	await t._wait(0.05)
+	ok("Enter opens the first empty blank", w.blank.is_open())
 	await t.push(say("blank.on_map"))
 	await t._wait(0.1)
 	ok("for a click on the map it goes away", w._sheet == null)
@@ -7079,7 +7164,6 @@ func _second_map() -> bool:
 func _guided() -> void:
 	await escape(3)
 	await t.key(KEY_1, true)      # on the mission side, the guide rightly leaves out one press
-	desk._last_row.clear()        # and in a row chosen earlier it rightly asks for one more
 	var g: RefCounted = w.guided
 	t.game._latest = 0            # always the same first map, however many were rolled before: on some a wood or a river lies where this clicks
 	w.make_new()

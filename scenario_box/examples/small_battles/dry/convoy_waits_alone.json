@@ -4,10 +4,10 @@
   "minutes": 16,
   "travel": "0:40",
   "note": "The infantry falls while the trucks are waiting",
-  "then": [
-    { "at": "2:00", "kill": "village_guard" },
-    { "at": "2:20", "call": "wait_here" },
-    { "at": "2:40", "kill": "infantry" }
-  ],
-  "expect": { "ending": "every_loaf", "ran": ["without_us"] }
+  "then": [{ "at": "2:00", "kill": "village_guard" }, { "at": "2:20", "call": "wait_here" }, { "at": "2:40", "kill": "infantry" }],
+  "expect": {
+    "ending": "every_loaf",
+    "ran": ["without_us"]
+  },
+  "answers": { "clear": 2 }
 }

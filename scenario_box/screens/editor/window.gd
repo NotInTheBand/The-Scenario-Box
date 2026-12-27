@@ -327,6 +327,7 @@ var _was_sharp := 0.0
 var _toast_here: StyleBoxFlat
 var _toast_is_long := false       # it has the place of the switches, too, while it is there
 var _foot_has_switches := true
+var _toast_since := 0             # when it came, in milliseconds
 var _toast_of_tool := false      # it came while a tool was in the hand
 var _details: Control
 var _problems: VBoxContainer
@@ -1410,6 +1411,7 @@ func check() -> void:
 	for f in found:
 		f["raw"] = str(f.text)
 		f["text"] = desk.in_names(str(f.text))
+	_once_for_both_ends()
 	_map_errors = _errors_in(found)
 	if desk.work == "mission":
 		var more := _calmer(_mission_found())
@@ -1427,6 +1429,19 @@ func check() -> void:
 	first_steps.follow()
 	_fill_problems()
 	_fill_top()
+
+
+# The check tells of each end of a road by itself. For the maker it is one road, and one button joins both.
+func _once_for_both_ends() -> void:
+	var first := {}
+	found = found.filter(func(f: Dictionary) -> bool:
+		if not "end of this road leads nowhere" in f.raw:
+			return true
+		if first.has(f.id):
+			first[f.id].text = _say("road_both_ends")
+			return false
+		first[f.id] = f
+		return true)
 
 
 # Whoever is writing a trigger knows that something is still open in it, and its empty blanks show it. So that isn't called wrong before
@@ -1808,6 +1823,13 @@ func _fill_top() -> void:
 		_count.tooltip_text = _say("problems.steps_tip")
 		_count.get_meta("sign").kind = "open"
 		tone = look.ACCENT
+	var no_map: bool = open and not first_steps.is_done("map")
+	if no_map and desk.work == "map":
+		_count.text = "" if _is_narrow else _say("info.no_map")
+		_count.tooltip_text = _say("problem.no_map")
+		_count.get_meta("sign").kind = "open"
+		tone = look.ACCENT
+	_show_no_map(no_map)
 	_count.get_meta("sign").colour = tone
 	parts.tint(_count, Color.TRANSPARENT if bad == 0 else tone)
 	parts.ink(_save, look.INK if open and not is_saved() else look.FAINT)
@@ -1818,9 +1840,11 @@ func _fill_top() -> void:
 	_fill.visible = _is_narrow
 	_walk.disabled = not open or mode in ["loading", "dry"]
 	_play.disabled = not open or mode == "loading"
-	if (mode == "dry") != _play.has_meta("quiet"):          # the dry run has a main button of its own
-		parts.stand_out(_play, mode != "dry")
-		if mode == "dry":
+	# The dry run has a main button of its own, and so has the list of what comes next, as long as nothing can be played.
+	var quiet: bool = mode == "dry" or open and first_steps.is_beginning() and first_steps.left() > 0
+	if quiet != _play.has_meta("quiet"):
+		parts.stand_out(_play, not quiet)
+		if quiet:
 			_play.set_meta("quiet", true)
 		else:
 			_play.remove_meta("quiet")
@@ -1908,14 +1932,16 @@ func _layer_row(which: String) -> Control:
 	var locked: bool = desk.locked.has(which)
 	var tools := [_small("lock" if locked else "lock_open", locked, func() -> void: desk.lock_layer(which, not locked), _say("layer.lock")),
 		_small("eye_off" if hidden else "eye", hidden, func() -> void: desk.show_layer(which, hidden), _say("layer.eye"))]
-	# Two signs in every row are a lot to look at. So they come with the mouse, and stay where they say something.
+	# Two signs in every row are a lot to look at. So they come with the mouse, and stay where they say something. Until then
+	# a long name has their room.
 	var rests := [not on and not locked, not on and not hidden]
 	var show := func(near: bool) -> void:
 		for i in tools.size():
-			tools[i].modulate.a = 1.0 if near or not rests[i] else 0.0
+			tools[i].visible = near or not rests[i]
 	for one: Control in [row] + tools:
 		one.mouse_entered.connect(show.bind(true))
-		one.mouse_exited.connect(show.bind(false))
+		# From the row onto one of its signs isn't out of it.
+		one.mouse_exited.connect(func() -> void: show.call(row.get_global_rect().has_point(row.get_global_mouse_position())))
 	for one: Control in tools:
 		inside.add_child(one)
 	inside.add_child(after)
@@ -1925,6 +1951,7 @@ func _layer_row(which: String) -> Control:
 
 # Whoever opens a row of the land that has nothing yet wants the first one, so its tool is in the hand at once.
 func _press_layer(which: String) -> void:
+	_let_go()                # or the next key would still be written into the search
 	desk.take_layer(which)
 	if desk.is_land(which) and which != "country.starts" and desk.ids(which).is_empty() and not desk.locked.has(which) and not desk.hidden.has(which) and desk.tool.layer == "" and hand.placing.is_empty():
 		desk.take_tool(which, desk.kinds(which)[0])
@@ -2586,7 +2613,8 @@ func new_entry(row: String) -> void:
 		"values": made = {"type": "switch", "start": false}
 		"seats":
 			var sides: Array = mission.led_by_players()
-			made = {"name": _say("new.seat_name"), "side": desk.side if desk.side in sides or sides.is_empty() else sides[0]}
+			made = {"side": desk.side if desk.side in sides or sides.is_empty() else sides[0]}
+			made["name"] = mission.new_seat_name(made.side)
 			called = made.name
 		"endings":
 			made = {"result": "won", "title": _say("new.ending_name")}
@@ -3047,13 +3075,29 @@ func _fill_problems() -> void:
 		whole += 1 if own else 0
 		_problems.add_child(_problem_row(f, brief and not own))
 	if some.is_empty():
-		_problems.add_child(parts.padded(look.paragraph(_say("problems.good" if desk.work == "map" else ("problems.good_mission" if found.is_empty() else "problems.good_so_far")), 3, 13, look.FAINT), 8, 2))
+		_problems.add_child(parts.padded(look.paragraph(_say("problem.no_map" if not first_steps.is_done("map") else "problems.good" if desk.work == "map" else ("problems.good_mission" if found.is_empty() else "problems.good_so_far")), 3, 13, look.FAINT), 8, 2))
 	var waits := _left_in_mission()
 	if desk.work == "map" and waits > 0:
 		_problems.add_child(parts.button(_say("problems.to_mission", {"count": waits}), set_work.bind("mission"), "", "Ctrl+2"))
 
 
 # What a mission still needs, seen from the side of the map: the steps of the list while there is one, or else its mistakes.
+var _no_map: Label
+
+# Empty paper where the land will be: says what is missing.
+func _show_no_map(on: bool) -> void:
+	if _no_map == null:
+		if not on:
+			return
+		_no_map = look.paragraph(_say("problem.no_map"), 4, 16, Color(0.2, 0.22, 0.25), 600)
+		_no_map.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_no_map.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_no_map.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_no_map.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 60)
+		view.add_child(_no_map)
+	_no_map.visible = on
+
+
 func _left_in_mission() -> int:
 	return maxi(first_steps.left(), 1) if _mission_errors > 0 and desk.edits != null and first_steps.is_beginning() else _mission_errors
 
@@ -3122,6 +3166,9 @@ func _go_to_problem(f: Dictionary) -> void:
 		dry_run(f.test)
 		return
 	var id := str(f.get("id", ""))
+	if id.begins_with("sides."):
+		_go_to_side(f)
+		return
 	var known: bool = id != "" and desk.entry(id) != null
 	if not known and _row_for(f) != "":
 		_let_go()
@@ -3136,6 +3183,22 @@ func _go_to_problem(f: Dictionary) -> void:
 		choose_thing(id, _step_of(str(f.get("spot", ""))))
 	elif symbols.is_point(f.get("at")):
 		show_spot(Vector2(f.at[0], f.at[1]))
+
+
+# A side stands on no list: its goals and roles do, and the rest is among the settings of the mission.
+func _go_to_side(f: Dictionary) -> void:
+	_let_go()
+	desk.take_tool("", "")
+	desk.choose([])
+	set_work("mission")
+	var raw := str(f.get("raw", ""))
+	if raw.contains("has no goal"):
+		desk.take_layer("goals")
+	elif raw.contains("has no seat"):
+		desk.take_layer("seats")
+	else:
+		_details.mission_details.settings_open = true
+		_details.fill()
 
 
 ## The step or condition that a spot lies in: "do.1.then.0" for "do.1.then.0.place".
@@ -3266,8 +3329,10 @@ func _tool_changed() -> void:
 	hand.draft.clear()
 	if desk.tool.layer != "" and hand.measuring:
 		hand.stop()
-	if desk.tool.layer == "" and _toast_of_tool:
-		_toast_left = minf(_toast_left, 0.4)        # what a tool said to do is over with it
+	# What a tool said to do is over with it, and a new tool says what to do in the same place. Something said
+	# together with taking the tool stays.
+	if (_toast_of_tool if desk.tool.layer == "" else Time.get_ticks_msec() - _toast_since > 1500):
+		_toast_left = minf(_toast_left, 0.4)
 	_fill_strip()
 	_details.fill()
 	view.mouse_default_cursor_shape = Control.CURSOR_ARROW if desk.tool.layer == "" else Control.CURSOR_CROSS
@@ -3328,6 +3393,8 @@ func _fill_hint() -> void:
 		key = "hint.bridge"
 	elif desk.tool.layer != "":
 		key = {"line": "hint.line", "area": "hint.area", "circle": "hint.circle"}.get(desk.tool_shape(), "hint.spot")
+		if key == "hint.spot" and desk.tool.layer != "groups" and not desk.map_data.fields_of(desk.tool.layer, {"kind": desk.tool.kind}).has("facing"):
+			key = "hint.spot_only"     # a tree has no front
 	elif desk.chosen.size() == 1 and desk.layer_of(desk.chosen[0]) == "country.hills":
 		key = "hint.hill_chosen"
 	elif desk.chosen.size() == 1 and desk.layer_of(desk.chosen[0]) == "country.lakes":
@@ -3370,6 +3437,7 @@ func toast(text: String, seconds := 4.0) -> void:
 	_put_toast_away()
 	_toast_text.text = look.plain(text, 300)
 	_toast_left = seconds
+	_toast_since = Time.get_ticks_msec()
 	_toast_of_tool = desk.tool.layer != ""
 	_toast.modulate.a = 1.0
 	_toast.visible = true
@@ -4840,6 +4908,10 @@ func open_picker() -> void:
 	_picker.ask.connect(func(message: Dictionary) -> void: said.emit(message))
 	_picker.closed.connect(_close_picker)
 	_picker.taken.connect(_take_map)
+	_picker.ready_to_take.connect(func(button: Button) -> void:
+		var on: Control = get_viewport().gui_get_focus_owner()
+		if on == null or not _picker.is_ancestor_of(on):
+			by_keys.ready(button))
 	_root.add_child(_picker)
 	var now := str(_table(desk.edits.scenario.get("map")).get("code", ""))
 	if now != "" and not desk.survey.is_empty() and _table(desk.edits.scenario.map.get("country")).is_empty():
@@ -4876,7 +4948,7 @@ func _take_map(code: String, survey: Dictionary) -> void:
 	if put != "":
 		set_work("mission")
 		desk.take_layer("groups")
-		view.fit(_everything(), 24.0)
+		_fit_opened()
 		toast(put, 9.0)
 	elif not is_first and begin.has_things():
 		ask_people(_say("begin.move"), _say("begin.move_text"), [
@@ -4915,8 +4987,8 @@ func _take_survey(survey: Dictionary) -> void:
 # --- To a battle and back ------------------------------------------------------------------------
 
 ## Starts what is open here, saved or not. The window waits behind the battle (`step_aside` in editor.gd).
-## Normal, or on another `level`.
-func play_it(level := "normal", from := {}) -> void:
+## Normal, or on another `level`. In the first role, or in the one called `seat`.
+func play_it(level := "normal", from := {}, seat := "") -> void:
 	if desk.edits != null and _no_longer_writing(true):
 		check()
 	if desk.edits == null or mode == "loading" or _sheet != null or _picker != null or _empty != null:
@@ -4941,9 +5013,10 @@ func play_it(level := "normal", from := {}) -> void:
 	if mode == "walking":
 		# The game can't begin a battle on the map it shows. So it's left first, and "left" comes back here.
 		_play_next = level
+		_play_next_as = seat
 		said.emit({"m": "back"})
 		return
-	said.emit({"m": "play", "reader": made.reader, "scenario": files.check_name(), "difficulty": level, "before": missions.for_battle()}.merged(from))
+	said.emit({"m": "play", "reader": made.reader, "scenario": files.check_name(), "difficulty": level, "before": missions.for_battle()}.merged({} if seat == "" else {"seat": seat}).merged(from))
 
 
 ## What is missing, and a button that leads on: to the next step of a new mission, or to the first mistake.
@@ -4953,7 +5026,8 @@ func _say_not_yet(text: String) -> void:
 	var step: String = first_steps.next()
 	var wrong := found.filter(func(f: Dictionary) -> bool: return f.level == "error")
 	if step in first_steps.NEEDED:
-		text += "\n\n" + _say("next.short", {"what": _say("next." + step)})
+		# What stands in the way of a later step would only confuse here.
+		text = _say("problem.no_map") if step == "map" else _say("next.short", {"what": _say("next." + step)}) + "\n\n" + _say("next.about_" + step)
 		answers.push_front([_say("next.do_" + step), first_steps.do_it.bind(step)])
 	elif not wrong.is_empty():
 		# The one that the button leads to, with its name in front.
@@ -5110,6 +5184,7 @@ func _played(message: Dictionary) -> void:
 ## A battle that began at a moment of the dry run leads back to that moment, with the same plan.
 var _dry_back := {}
 var _play_next := ""             # the level, while the map is left for a battle
+var _play_next_as := ""          # and the role
 
 ## The battle began there, so it leads back there, with this said once more.
 var _walk_next := false
@@ -5368,7 +5443,10 @@ func _lay_beside(may := true) -> void:
 	_beside_on_way = 0.0
 	# What was in the middle of the map stays there, or the 3D view would have to look elsewhere.
 	var middle := [view.centre, view.gone_along]
+	var was_whole: bool = view.half > 0.0 and view.seen(4.0).encloses(view.whole())
 	_share_out()
+	if was_whole:
+		view.fit(view.whole(), 24.0)        # whoever saw all of the map still does, in half the room or in all of it again
 	view.gone_along = middle[1]
 	view.go_to(middle[0])
 
@@ -5601,7 +5679,7 @@ func hear(message: Dictionary) -> void:
 				ask_people(_say("walk.warning"), str(message.warning), [[_say("close"), Callable()]])
 			elif play_now != "":
 				_walk_next = true
-				play_it(play_now)
+				play_it(play_now, {}, _play_next_as)
 				_walk_next = _walk_next and _sheet == null
 			elif again:
 				_start_walk.call_deferred()

@@ -15,6 +15,7 @@
     { "at": "3:40", "kill": "carrier" },
     { "at": "3:40", "kill": "creepers" },
     { "at": "3:40", "kill": "storm" },
+    { "at": "5:10", "kill": "road_men" },
     { "at": "5:40", "kill": "runners" },
     { "at": "5:40", "kill": "lorry" },
     { "at": "5:40", "kill": "carrier" },
@@ -30,11 +31,13 @@
     { "at": "9:45", "kill": "carrier" },
     { "at": "9:45", "kill": "creepers" },
     { "at": "9:45", "kill": "storm" },
-    { "at": "9:46", "kill": "more_1" },
-    { "at": "9:47", "kill": "more_2" },
     { "at": "10:10", "put": "rifles_1", "place": "west_end" },
     { "at": "10:10", "put": "rifles_2", "place": "west_end" },
     { "at": "10:10", "put": "gunners", "place": "west_end" }
   ],
-  "expect": { "ending": "all_sixty" }
+  "expect": {
+    "ending": "all_sixty",
+    "ran": ["road_free"]
+  },
+  "note": "On hard the truck's own road has to be opened again"
 }

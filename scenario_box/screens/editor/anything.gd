@@ -93,6 +93,10 @@ func _to_do() -> Array:
 				window._look_choice.select(i)
 				window._choose_look(to), say("any.also.look"))
 	add.call(say("top.play"), "F5", window.play_it, say("any.also.play"))
+	var roles: Array = window.mission.ids("seats")
+	if roles.size() > 1:
+		for id in roles.slice(0, 12):
+			add.call(say("any.play_as", {"who": window.mission.title(id)}), "", window.play_it.bind("normal", {}, window.mission.name_of(id)), say("any.also.play"))
 	add.call(say("top.dry"), "F6", window.dry_run, say("any.also.dry"))
 	add.call(say("top.walk") if window.mode == "map" else say("top.back"), "", window._walk_or_back, "3d")
 	add.call(say("top.save"), "Ctrl+S", window.save)

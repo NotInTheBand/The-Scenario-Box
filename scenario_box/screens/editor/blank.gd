@@ -113,8 +113,20 @@ func is_open() -> bool:
 func close() -> void:
 	if is_open():
 		_over.queue_free()
+		_give_back.call_deferred(_had_it)
 	_over = null
 	_many = null
+
+
+var _had_it: Variant               # who had the keys before the list opened
+
+# Over a sheet, Enter goes on where it was before the list opened.
+func _give_back(to: Variant) -> void:
+	if window._sheet == null or is_open() or not is_instance_valid(to) or not to.is_visible_in_tree():
+		return
+	var now: Control = window.get_viewport().gui_get_focus_owner()
+	if now == null or now == _find:
+		window.by_keys.ready(to)
 
 
 ## Opens under `near`. `done` gets the new value, or null for "leave it out", which is only offered with `can_go`.
@@ -206,6 +218,7 @@ func choose_from(near: Rect2, all: Array, hint: String, done: Callable) -> void:
 
 
 func _open(near: Rect2, hint: String) -> void:
+	_had_it = window.get_viewport().gui_get_focus_owner()
 	window._let_go()
 	_over = Control.new()
 	_over.set_anchors_preset(Control.PRESET_FULL_RECT)

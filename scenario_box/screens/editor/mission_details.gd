@@ -282,13 +282,16 @@ func _settings_in_words(s: Dictionary) -> String:
 	for n in sides.keys().slice(0, 4):
 		var led: String = str(sides[n].get("led_by", "")) if sides[n] is Dictionary else ""
 		if led in ["players", "ai", "story"]:
-			out.append("%s: %s." % [mission.title("sides." + str(n)), say("mission.led." + led)])
+			var roles: int = mission.ids("seats").filter(func(id: String) -> bool: return mission.side_of(id) == str(n)).size()
+			var who: String = say("mission.led.several", {"count": mini(roles, 3)}) if led == "players" and roles > 1 else say("mission.led." + led)
+			out.append("%s: %s." % [mission.title("sides." + str(n)), who])
 	return " ".join(out)
 
 
 func _keys() -> void:
 	_heading(say("info.keys"))
-	for i in range(1, 13):
+	# Beside a list, those for the map would do nothing.
+	for i in range(1, 13) if not window._mission_sheet.visible else [1, 2, 4, 5, 6, 8]:
 		window._details.key_line(say("mission.key_%d" % i))
 
 

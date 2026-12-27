@@ -48,6 +48,7 @@ func ask() -> void:
 		_all.add_child(look.paragraph(look.say("add.waiting_one" if waiting.size() == 1 else "add.waiting", {count = waiting.size(), file = str(waiting[0]).get_file()}), 3, 16, look.INK))
 	_all.add_child(look.gap(8))
 	var foot: HBoxContainer = look.row(14)
+	foot.alignment = BoxContainer.ALIGNMENT_END
 	_all.add_child(foot)
 	if not waiting.is_empty():
 		_main = _button(foot, "add.take_waiting", func() -> void: look_at.emit(waiting), true)
@@ -64,6 +65,7 @@ func wait() -> void:
 	_all.add_child(look.paragraph(look.say("add.looking_help"), 4, 16, look.SOFT))
 	_all.add_child(look.gap(8))
 	var foot: HBoxContainer = look.row(14)
+	foot.alignment = BoxContainer.ALIGNMENT_END
 	_all.add_child(foot)
 	_main = _button(foot, "add.stop", func() -> void: closed.emit())
 	_main.grab_focus.call_deferred()
@@ -98,6 +100,7 @@ func tell(found: Dictionary) -> void:
 		list.add_child(look.label(look.say("add.more_wrong", {count = found.wrong.size() - 4}), 15, look.FAINT))
 	_all.add_child(look.gap(8))
 	var foot: HBoxContainer = look.row(14)
+	foot.alignment = BoxContainer.ALIGNMENT_END
 	_all.add_child(foot)
 	_answers(foot, packs)
 	fit.call()
@@ -188,11 +191,13 @@ func _begin(title: String, values := {}) -> void:
 	_all.add_child(look.label(look.say(title, values), 28, look.INK, 700))
 
 
+# The main one is made first and stands at the far right, as on every page of ours.
 func _button(into: Control, key: String, does: Callable, main := false, values := {}) -> Button:
 	var made: Button = look.button(look.say(key, values), main)
 	made.set_meta("id", key)
 	made.pressed.connect(does)
 	into.add_child(made)
+	into.move_child(made, 0)
 	return made
 
 

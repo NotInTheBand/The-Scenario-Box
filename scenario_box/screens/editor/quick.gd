@@ -50,7 +50,20 @@ func when_this(near := _middle()) -> void:
 	if mission.part_of(id) == "groups" or mission.row_of(id) == "areas":
 		for name in window.ready_made.fit_for(id):
 			all.append([[name], say("ready." + name), "", say("ready.head")])
+	# Places by name, too: "reaches Altmark". A town gets its area when it's taken.
+	if mission.part_of(id) in ["groups", "people"]:
+		var group: String = mission.name_of(mission.group_with(mission.name_of(id))) if mission.part_of(id) == "people" else mission.name_of(id)
+		if group != "":
+			for place in mission.ids("areas").slice(0, MOST) + desk.towns_without_area(window.view.to_map(window.view.size * 0.5)).slice(0, MOST):
+				var title: String = say("when.enters_named", {"place": desk.title_of(place)})
+				all.append([[{"enters": mission.name_of(place) if mission.part_of(place) == "places" else {"town": place}, "who": group}, title], title, "", say("then.by_name"), "", look.words.get("map.also.enters", "")])
 	window.blank.choose_from(near, all, say("list.search"), func(what: Array) -> void:
+		if what[0] is Dictionary and what[0].get("enters") is Dictionary:
+			var made: String = desk.area_on_town(what[0].enters.town)
+			if made == "":
+				window.toast(desk.edits.why)
+				return
+			what = [{"enters": mission.name_of(made), "who": what[0].who}, what[1]]
 		if what.size() == 1:
 			window.ready_made.open.call_deferred(what[0])
 			return
@@ -172,6 +185,8 @@ func _then_what(near: Rect2, id: String, condition: Dictionary, words: String, b
 		if goal != id and str(mission.entry(goal).get("do", "")) == "story":
 			all.append([{"finish": mission.name_of(goal)}, say("then.finish", {"goal": mission.title(goal)}), "", head])
 	all.append([{"set": null, "to": true}, say("then.set"), "", head])
+	for how in ["won", "lost"]:
+		all.append([{"end": how}, say("then." + how), "", head])
 	all.append([{"end": null}, say("then.end"), "", head])
 	for one in all.filter(func(o: Array) -> bool: return o.size() == 4):
 		var word: String = one[0] if one[0] is String else one[0].keys()[0]
@@ -211,7 +226,8 @@ func steps_by_name(trigger: String) -> Array:
 		var waits: bool = mission._yes(e.get("waits"))
 		var head := say("then.close") if about.contains('"%s"' % name) else say("then.by_name")
 		var who := {"who": mission.title(id)}
-		if waits:
+		# Whom it sends already isn't sent twice.
+		if waits and not _sends(mission.entry(trigger).get("do") if mission.entry(trigger) is Dictionary else null, name, 0):
 			out.append([{"send": name}, say("then.send", who), "", head, "", look.words.get("map.also.send", "")])
 		if mission.leader(e) != "player":
 			out.append([{"order": name, "do": null}, say("then.order_one", who), "", head, "", look.words.get("map.also.order", "")])
@@ -893,5 +909,8 @@ func next_line(talk: String, i: int) -> bool:
 		who = lines[0].get("who")
 	elif not others.is_empty():
 		who = others[0][0]
+	# One empty line is enough to go on in.
+	if i >= 0 and i == lines.size() - 1 and lines[i] is Dictionary and str(lines[i].get("say", "")) == "":
+		return false
 	mission.insert(talk, "lines", i + 1, [{"who": who, "say": ""}])
 	return true

@@ -970,6 +970,9 @@ func _step(e: Dictionary, spot: String) -> void:
 		var led_now: Variant = mission.entry("groups." + entry.order) if entry.get("order") is String else null
 		if led_now is Dictionary and entry.get("do") is String and mission.leader(led_now) != "story":
 			_all.add_child(look.paragraph(mission.does_what(led_now, entry), 5, 13, look.FAINT))
+			if mission.leader(led_now) == "ai":
+				var whom: String = "groups." + entry.order
+				_all.add_child(parts.button(window._say("mend.triggers_lead", {"who": mission.title(whom)}), func() -> void: mission.change(whom, {"owner": "story"})))
 		for key in ["and_wait", "give_up"]:
 			if key == "and_wait" or mission._yes(entry.get("and_wait")):
 				_field(key, kinds[key], entry.get(key), true, func(now: Variant) -> void: _put(spot, key, now), known)
@@ -1024,6 +1027,7 @@ func _spoken(talk: String) -> void:
 		who.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_all.add_child(who)
 		var text: TextEdit = parts.speech(mission.read(str(line.get("say", ""))), func(now: String) -> void: mission.put_in(talk, spot + ".say", now), _one_more_line.bind(talk, i), say("talk.says"))
+		window._mission_sheet._sheets.keep_no_empty(text, talk, i)
 		_all.add_child(text)
 		if _after == [talk, i]:
 			_after = []
@@ -1048,6 +1052,10 @@ func _spoken(talk: String) -> void:
 		row.add_child(parts.button(say("ask.add"), func() -> void:
 			_after = [talk, "question"]
 			window.quick.ask_players(talk), "plus"))
+	if not lines.is_empty():
+		row.add_child(parts.button(say("listen.play"), func() -> void:
+			window._let_go()
+			window.listen.play(talk), "play", say("listen.tip")))
 	row.add_child(parts.button(say("talk.open_it"), window.choose_thing.bind(talk)))
 	_all.add_child(row)
 

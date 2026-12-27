@@ -36,11 +36,14 @@ func _init() -> void:
 			# The plan alone gives the same once more, because the editor plays it anew for every way back.
 			var again := play(whole, got.plan, reader.words, false)
 			check(again.report.seconds == got.report.seconds and again.report.events == got.report.events, n + ": the plan alone comes to the same")
+	if only == "" or only == "hunt":
+		test_hunt()
 	if only == "":
 		test_stuck()
 		test_never_ours()
 		test_left_over()
 		test_walking()
+	test_ambush()
 	print("%d checks, %d wrong" % [checks, wrong])
 	quit(1 if wrong > 0 else 0)
 
@@ -112,6 +115,36 @@ func test_walking() -> void:
 	for to in [[1], ["a", 2], "nowhere", 5, null, [1e9, 0], [NAN, 0]]:
 		check(not mistakes.call({"scenario": "x", "then": [{"at": "0:10", "walk": "squad", "to": to}]}, {"x": s}).is_empty(), "\"to\" can't be %s" % [to])
 	check(mistakes.call({"scenario": "x", "then": [{"at": "0:10", "walk": "squad", "to": [5, 6.5]}, {"at": "0:12", "walk": "squad", "to": "guards"}]}, {"x": s}).is_empty(), "a point and a group are ways to say where")
+
+
+# Enemies who drive past ours on their way, and must not get through.
+func test_ambush() -> void:
+	var s := small()
+	s.places["far"] = {"at": [900, 40], "radius": 30}
+	s.groups = {"squad": {"side": "west", "seat": "first", "units": ["rifles"], "at": [0, 0]}, "trucks": {"side": "east", "units": ["truck", "truck"], "at": [-600, 40]}}
+	s.goals = {"stop": {"do": "destroy", "group": "trucks", "text": "Stop them"}}
+	s.events = {"drive": {"when": {"after": "0:10"}, "do": [{"order": "trucks", "do": "hold", "place": "far"}]}, "through": {"when": {"enters": "far", "who": "trucks"}, "do": [{"fail": "stop"}]}}
+	var got := play(s, {"travel": "3:00"})
+	check(got.report.result == "won" and got.report.events.through == 0, "trucks that drive past an ambush don't get by (%s)" % [got.plan.then])
+	check(not got.plan.then.any(func(x): return x.has("walk")), "and nobody runs after them")
+
+
+# Whom the game's AI leads goes for the players, also in a dry run, as far as a fight would begin.
+func test_hunt() -> void:
+	var s := small()
+	s.groups = {"squad": {"side": "west", "seat": "first", "units": ["rifles"], "at": [0, 0]}, "counter": {"side": "east", "units": ["rifles"], "at": [500, 0], "waits": true},
+		"wait": {"side": "east", "owner": "story", "units": ["rifles"], "at": [0, 700]}}
+	s.goals = {"stay": {"do": "story", "text": "Stay"}}
+	s.events = {"come": {"when": {"after": "0:10"}, "do": [{"send": "counter"}]}}
+	for travel in ["distance", "0:30"]:
+		var run: RefCounted = load(HOME + "story/dry_run.gd").new()
+		run.begin(load(HOME + "story/engine.gd").new(), s, {"travel": travel, "then": [], "answers": {}, "until": "6:00"}, words, func(text): return text)
+		while run.is_running():
+			run.step()
+		var far: float = absf(run.groups.counter.at[0])
+		check(far > 50 and far < 70 if travel == "distance" else far == 500.0, "a counterattack comes near, if orders go by distance (%s: %s)" % [travel, far])
+		check(run.groups.wait.at == [0, 700], "whom triggers lead waits")
+		check(run.seen.filter(func(x): return x.has("hunts")).size() == int(travel == "distance"), "and it is told once")
 
 
 func check(good: bool, what: String) -> void:

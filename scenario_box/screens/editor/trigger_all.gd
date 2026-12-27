@@ -81,7 +81,7 @@ func _fill_rows() -> void:
 
 
 func _sentence(id: String) -> String:
-	var told: Dictionary = sheet.tell.event(mission.entry(id))
+	var told: Dictionary = sheet.in_short(id)
 	return say("group.when_then", told) if mission.part_of(id) == "events" else str(told.then)
 
 

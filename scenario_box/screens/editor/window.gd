@@ -966,6 +966,8 @@ func work_on(scenario: Dictionary, saved: bool) -> void:
 	view.chosen = {}
 	_things_dirty = false
 	refresh_all()
+	if desk.work != "map":
+		set_work("map")
 	view.fit(_everything() if view.half <= 0.0 else view.whole(), 24.0)
 	_wait_check = 0.0
 	var code := str(scenario.get("map", {}).get("code", ""))
@@ -1052,8 +1054,9 @@ func _open_now(folder: String, name: String, copy: bool, kept := {}) -> bool:
 		files.make_copy(scenario)
 	work_on(scenario if kept.is_empty() else kept, not copy and kept.is_empty())
 	_is_copy = copy
-	# Who opens a mission wants to see who is in it. Only a map without anybody begins with the map.
-	set_work("mission" if not mission.all_of("groups").is_empty() else "map")
+	# Who opens a mission wants to see who is in it. A map without anybody begins with the map.
+	if not mission.all_of("groups").is_empty():
+		set_work("mission")
 	if not kept.is_empty():
 		_take_scripts(files.kept_file())
 	return true

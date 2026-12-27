@@ -163,7 +163,7 @@ func _line(spot: String, bits: Array, deep: int, before: String, can_choose: boo
 			turn.get_theme_stylebox(state).content_margin_left = 6
 			turn.get_theme_stylebox(state).content_margin_right = 6
 		row.add_child(turn)
-		at += 28
+		at = maxf(at + 28, turn.position.x + turn.get_combined_minimum_size().x + 6)          # the word is longer in some languages
 	elif before != "":
 		var number: Label = sheet.look.label(before, 13, sheet.look.FAINT)
 		number.position = Vector2(6, LINE_ROOM + 5)

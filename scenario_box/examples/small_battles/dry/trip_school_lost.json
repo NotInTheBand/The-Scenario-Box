@@ -1,0 +1,13 @@
+{
+  "scenario": "one_more_trip",
+  "seed": 1,
+  "minutes": 16,
+  "travel": "0:41",
+  "then": [
+    { "at": "1:30", "put": "rifles_1", "place": "west_end" },
+    { "at": "1:30", "put": "rifles_2", "place": "west_end" },
+    { "at": "1:30", "put": "gunners", "place": "west_end" },
+    { "at": "1:40", "put": "bus", "place": "west_end" }
+  ],
+  "expect": { "ending": "lost", "ran": ["school_lost"], "failed": ["bring_out"] }
+}

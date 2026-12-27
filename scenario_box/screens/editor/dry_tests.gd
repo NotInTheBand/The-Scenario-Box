@@ -20,6 +20,8 @@ var _waiting := []
 var _reader: RefCounted
 var _run: RefCounted
 var _now := ""
+var _roads: RefCounted       # by_road.gd, with the land of `_land`
+var _land := 0
 var _untold := false         # were some played since `go_on` last said that all are done?
 
 
@@ -98,10 +100,26 @@ func mistakes(plan: Dictionary, reader: RefCounted) -> Array:
 ## `plan` has gone through `mistakes`. However long it says, it ends after MOST_MINUTES.
 func begin_run(reader: RefCounted, plan: Dictionary) -> RefCounted:
 	var run = window.scripts["story/dry_run.gd"].new()
-	var usual: Variant = reader.scenarios[files.check_name()].get("minutes", 30)
+	var played: Dictionary = reader.scenarios[files.check_name()]
+	# Older ones were kept with everybody walking straight ahead, and come out as they were.
+	if plan.get("travel") == "distance":
+		run.find_way = _way_on(played.map if played.get("map") is Dictionary else {})
+	var usual: Variant = played.get("minutes", 30)
 	plan = plan.merged({"minutes": minf(MOST_MINUTES, float(plan.get("minutes", usual * 2)))}, true)
 	run.begin(window.scripts["story/engine.gd"].new(), reader.for_play(files.check_name(), "", run.before(plan)), plan, files.words_list, reader.words)
 	return run
+
+
+# Reading the land takes a moment, and a run begins with every click.
+func _way_on(map: Dictionary) -> Callable:
+	var survey: Dictionary = window.desk.survey
+	var land := [map, survey].hash()
+	if _roads == null or _land != land:
+		_land = land
+		_roads = window.scripts["edit/by_road.gd"].new()
+		_roads.map_data = window.desk.map_data
+		_roads.read(map, survey)
+	return _roads.around
 
 
 ## The first thing that came out differently. What a trigger still waits for is told in words by the dry run itself.

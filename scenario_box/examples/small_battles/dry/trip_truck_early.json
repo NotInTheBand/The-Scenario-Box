@@ -1,0 +1,8 @@
+{
+  "scenario": "one_more_trip",
+  "seed": 1,
+  "minutes": 16,
+  "travel": "0:41",
+  "then": [{ "at": "1:10", "kill": "bus" }],
+  "expect": { "ending": "lost", "ran": ["truck_lost"], "failed": ["bring_out"] }
+}

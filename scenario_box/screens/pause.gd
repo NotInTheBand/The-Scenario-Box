@@ -61,13 +61,13 @@ func _fill_bar() -> void:
 	_button("pause.told", open)
 	if told.get("may_save", false):
 		if told.get("saved", -1.0) >= 0.0 and not _just_saved:
-			_button("pause.save", _ask.bind(look.say("pause.save_sure", {time = look.clock(told.saved)}), _save))
+			_button("pause.save", _ask.bind("pause.replace", look.say("pause.save_sure", {time = look.clock(told.saved)}), _save))
 		else:
 			_button("pause.save", _save)
 	_button("page.options", func() -> void: options.emit())
 	if told.alone:
-		_button("pause.again", _ask.bind(look.say("pause.again_sure"), again.emit) if told.get("new_map", false) else _ask.bind(look.say("pause.again_ground"), again.emit, "pause.again_fresh", fresh.emit))
-		_button("testing.back" if told.get("testing", false) else "pause.leave", _ask.bind(look.say(_leave_question()), leave.emit))
+		_button("pause.again", _ask.bind("pause.again", look.say("pause.again_sure"), again.emit) if told.get("new_map", false) else _ask.bind("pause.again", look.say("pause.again_ground"), again.emit, "pause.again_fresh", fresh.emit))
+		_button("testing.back" if told.get("testing", false) else "pause.leave", _ask.bind("pause.leave_yes", look.say(_leave_question()), leave.emit))
 	_fit(name, true)
 
 
@@ -125,17 +125,17 @@ func _say(text: String, colour: Color) -> void:
 	_bar.add_child(words)
 
 
-# "No" lies where the last button was, so a double click does no harm.
-func _ask(question: String, does: Callable, other := "", does_other := Callable()) -> void:
+# "Keep playing" lies where the last button was, so a double click does no harm.
+func _ask(yes: String, question: String, does: Callable, other := "", does_other := Callable()) -> void:
 	_say(question, look.WARN)
-	_button("pause.yes", func() -> void:
+	_button(yes, func() -> void:
 		_empty(_bar)
 		does.call())
 	if other != "":
 		_button(other, func() -> void:
 			_empty(_bar)
 			does_other.call())
-	_button("pause.no", _fill_bar)
+	_button("pause.replace_not" if yes == "pause.replace" else "pause.play_on", _fill_bar)
 	_fit(_bar.get_child(1))
 
 

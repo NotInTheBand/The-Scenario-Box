@@ -1,0 +1,17 @@
+{
+  "scenario": "three_lines",
+  "seed": 1,
+  "minutes": 25,
+  "note": "Time runs out at the first line, the attackers take all fresh men at once, and later they find the man with the telephone",
+  "then": [
+    { "at": "7:00", "kill": "warden_1" },
+    { "at": "7:00", "kill": "warden_2" },
+    { "at": "7:00", "kill": "warden_medics" },
+    { "at": "7:00", "kill": "nest_1" },
+    { "at": "7:00", "kill": "nest_rockets" },
+    { "at": "7:10", "put": "storm_1", "place": "line_1" },
+    { "at": "9:30", "put": "storm_2", "place": "telephone" }
+  ],
+  "answers": { "offer": 2 },
+  "expect": { "winner": "west", "done": ["take_1"], "failed": ["take_2"], "ran": ["too_late_1", "kit_is_found"] }
+}

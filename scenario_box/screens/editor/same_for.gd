@@ -251,7 +251,7 @@ func _fill() -> void:
 
 func _fill_foot() -> void:
 	parts.clear(_foot)
-	_foot.add_child(parts.button(look.say("map.close"), window._drop_sheet))
+	_foot.add_child(parts.button(look.say("map.pick.cancel"), window._drop_sheet))
 	var count := chosen.size() * others.size()
 	var go: Button = parts.main_button(look.say("map.ready.go") if count == 0 else say("go_one" if count == 1 else "go", {"count": count}), make)
 	go.disabled = count == 0

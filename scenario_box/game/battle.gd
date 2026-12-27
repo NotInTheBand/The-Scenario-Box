@@ -203,6 +203,9 @@ func hear(message: Dictionary) -> void:
 				get_tree().paused = message.get("on", true) == true
 		"again":
 			if is_ in [Is.READY, Is.RUNNING, Is.OVER]:
+				if message.has("level"):
+					_start["chosen"] = _picked().merged({"difficulty": message.level}, true)
+					_take_level()
 				_again(message.get("fresh", false) == true)
 		"leave":
 			if is_ in [Is.READY, Is.RUNNING, Is.OVER]:
@@ -361,13 +364,7 @@ func _check(from_menu := true) -> bool:
 			log_line.emit("Missing in this version of the game: " + ", ".join(lost))
 			_problem("This scenario has unit types of its own, and this version of Defilade has changed, so The Scenario Box can't make them. An update of the mod is needed.")
 			return false
-	_level = _s.levels.get(load_part.call("story/engine.gd").chosen_in(_s, _picked()).get("difficulty"), {})
-	_level_lost = false
-	if not _level.is_empty() and not types.missing().is_empty():
-		# The battle can still be played, only as easy or hard as usual.
-		log_line.emit("Missing in this version of the game, so the difficulty doesn't change anybody: " + ", ".join(types.missing()))
-		_level = {}
-		_level_lost = true
+	_take_level()
 	if "bases" in _s.get("needs", []):
 		_problem("This scenario needs bases and buying, and The Scenario Box can't do that yet.")
 		return false
@@ -409,6 +406,17 @@ func _faction(team: int) -> int:
 		if side in ["west", "east"]:
 			return 1 - ["west", "east"].find(side)
 	return team
+
+
+# What the picked difficulty changes. Asked anew when the player tries it again on an easier one.
+func _take_level() -> void:
+	_level = _s.levels.get(load_part.call("story/engine.gd").chosen_in(_s, _picked()).get("difficulty"), {})
+	_level_lost = false
+	if not _level.is_empty() and not types.missing().is_empty():
+		# The battle can still be played, only as easy or hard as usual.
+		log_line.emit("Missing in this version of the game, so the difficulty doesn't change anybody: " + ", ".join(types.missing()))
+		_level = {}
+		_level_lost = true
 
 
 # From empty ground to "ready".

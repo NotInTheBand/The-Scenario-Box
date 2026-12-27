@@ -5,9 +5,11 @@ extends CanvasLayer
 ##   goals: [{text, state, optional}], losses: {ours: {men, vehicles}, theirs: {...}} or missing,
 ##   record: {best, before, new_best, endings: [{title, seen, new}]} or missing (`record` in library.gd),
 ##   decided: [{asked, name, text}], the questions of the story and what was answered, or missing,
+##   played: [{side, side_name, role, who, me}], who had which role, and results: {side: "won" or "lost"} if they were against each other, or missing,
 ##   next (title of the next mission) or missing, next_is ({about, facts, chapter} as on the page, each may be missing), anew (title of the mission where the campaign stands, if "next" takes it back to here) or missing, warning (about the saved war) or missing, may (false: the host decides),
 ##   above (what the host did in Gods Eye View, as lines) or missing, keep (true: it can be kept as a scenario),
 ##   saved (battle time of a save one can go on from) or missing,
+##   easier ("easy" or "normal", to try the lost mission again on) or missing,
 ##   together (true: played with others, so all ways lead back to the lobby), testing (true: it was started from the editor),
 ##   helped (true: the host changed the battle in Gods Eye View)
 
@@ -85,8 +87,9 @@ func _ready() -> void:
 	var goals: VBoxContainer = look.column(12)
 	goals.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	halves.add_child(goals)
-	goals.add_child(look.heading(look.say("goals.title")))
 	var shown: Array = ending.get("goals", [])
+	if not shown.is_empty():
+		goals.add_child(look.heading(look.say("goals.title")))
 	for goal in shown.slice(0, 7):
 		var row: HBoxContainer = look.row(12)
 		var tones := {done = look.GOOD, failed = look.THEIRS}
@@ -115,6 +118,7 @@ func _ready() -> void:
 		if losses.has(side) and int(losses[side].get("vehicles", 0)) > 0:
 			_number(numbers, look.say("end.vehicles_" + side), str(int(losses[side].vehicles)))
 
+	_add_played(inside, ending.get("played", []))
 	_add_decided(inside, ending.get("decided", []))
 	_add_record(inside, ending.get("record", {}))
 	_add_above(inside, ending.get("above", []))
@@ -139,7 +143,7 @@ func _ready() -> void:
 	if ending.has("anew"):
 		all.add_child(look.paragraph(look.say("end.anew", {title = ending.anew}), 2, 14, look.SOFT))
 		all.add_child(look.gap(12))
-	var foot: HBoxContainer = look.row(12)
+	var foot: Container = look.flow(12) if ending.has("easier") else look.row(12)          # large and long words may need two rows for so many
 	all.add_child(foot)
 	if not ending.get("may", true):
 		foot.add_theme_constant_override("separation", 20)
@@ -149,6 +153,8 @@ func _ready() -> void:
 		choices.push_front("next")
 	elif won:
 		choices = ["page", "again", "menu"]
+	if ending.has("easier"):
+		choices.insert(choices.find("again") + 1, "easier")
 	if ending.has("saved"):
 		choices.push_front("saved")
 	if ending.get("together", false):
@@ -162,6 +168,8 @@ func _ready() -> void:
 			words = look.say("end.go_on" if ending.get("next_is", {}).has("chapter") else "end.next_short")
 		elif choices[i] == "saved":
 			words = look.say("end.saved", {time = look.clock(ending.saved)})
+		elif choices[i] == "easier":
+			words = look.say("end.easier_" + ending.easier)
 		var made: Button = look.button(words, i == 0)
 		made.pressed.connect(func() -> void:
 			for b in _buttons:
@@ -198,6 +206,34 @@ func _fit(sheet: Control, scroll: Control, inside: Control) -> void:
 	var high := clampf(inside.get_combined_minimum_size().y, 80.0, maxf(room, 80.0))
 	if not is_equal_approx(high, scroll.custom_minimum_size.y):
 		scroll.custom_minimum_size.y = high
+
+
+# Who had which role. Against each other, side by side, with who won.
+func _add_played(into: VBoxContainer, played: Array) -> void:
+	if played.size() < 2:
+		return
+	into.add_child(look.gap(26))
+	into.add_child(look.heading(look.say("end.played")))
+	into.add_child(look.gap(10))
+	var results: Dictionary = ending.get("results", {})
+	var columns: HBoxContainer = look.row(40)
+	into.add_child(columns)
+	var sides := {}
+	for one in played:
+		if not sides.has(one.side):
+			sides[one.side] = look.column(5)
+			sides[one.side].size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			columns.add_child(sides[one.side])
+			if results.size() > 1:
+				var won: bool = results.get(one.side) == "won"
+				sides[one.side].add_child(look.paragraph(one.side_name + "   ·   " + look.say("end.won" if won else "end.lost"), 1, 15, look.GOLD if won else look.SOFT, 640))
+		var row: HBoxContainer = look.row(12)
+		sides[one.side].add_child(row)
+		var who: Label = look.paragraph(look.say("end.you") if one.me else one.who, 1, 15, look.INK, 640 if one.me else 500)
+		who.size_flags_stretch_ratio = 0.7
+		for words in [who, look.paragraph(one.role, 2, 15, look.SOFT)]:
+			words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			row.add_child(words)
 
 
 # What the players answered when the story asked them.

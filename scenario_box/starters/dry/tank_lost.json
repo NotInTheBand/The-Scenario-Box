@@ -1,0 +1,14 @@
+{
+  "scenario": "attack_with_a_tank",
+  "seed": 1,
+  "minutes": 20,
+  "travel": "0:40",
+  "then": [
+    { "at": "0:40", "notice": "squad", "what": "rockets", "how": "seen" },
+    { "at": "0:45", "kill": "tank" },
+    { "at": "2:00", "kill": "defenders" },
+    { "at": "2:01", "put": "squad", "place": "hilltop" },
+    { "at": "4:00", "kill": "reserve" }
+  ],
+  "expect": { "ending": "won", "ran": ["rockets_seen", "tank_lost"], "failed": ["keep_tank"] }
+}

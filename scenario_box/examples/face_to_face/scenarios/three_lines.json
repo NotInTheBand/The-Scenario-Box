@@ -53,7 +53,21 @@
           "density": 50
         }
       },
-      "starts": { "west_start": { "at": [-450, 60], "side": "west" }, "east_start": { "at": [470, 30], "side": "east" } }
+      "starts": { "west_start": { "at": [-450, 60], "side": "west" }, "east_start": { "at": [470, 30], "side": "east" } },
+      "hills": {
+        "dune_1": { "kind": "hill", "points": [[375, 60], [380, 95]], "width": 80, "height": 5, "top": 20 },
+        "dune_2": { "kind": "hill", "points": [[375, -55], [380, -90]], "width": 80, "height": 5, "top": 20 },
+        "dune_3": { "kind": "hill", "points": [[-112, -45], [-118, -85]], "width": 80, "height": 4, "top": 20 },
+        "dune_4": { "kind": "hill", "points": [[-112, 80], [-118, 110]], "width": 80, "height": 4, "top": 20 }
+      },
+      "fields": {}
+    },
+    "props": {
+      "wall_1": { "kind": "stone_wall", "points": [[78, -30], [80, -58]], "tall": 1.1 },
+      "wall_2": { "kind": "stone_wall", "points": [[78, 34], [80, 60]], "tall": 1.1 },
+      "wreck": { "kind": "truck", "at": [118, 22], "facing": 90, "burnt": true, "seed": 2 },
+      "crates_1": { "kind": "crates", "at": [-250, 60], "seed": 1 },
+      "crates_2": { "kind": "crates", "at": [-246, 56], "seed": 2 }
     }
   },
   "sides": { "east": { "led_by": "players" }, "west": { "led_by": "players" } },

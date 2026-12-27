@@ -7,6 +7,20 @@
   "tried_with": [],
   "needs": [],
   "note": "The end of the campaign. Nearly everything decided before changes it: guns, tanks, vehicles, helpers, and who is still there. The land is drawn, so the map code only gives its season and size.",
+  "own_steps": {
+    "mortars_fire": {
+      "blanks": { "at": "place" },
+      "do": [
+        { "set": "mortars_busy", "to": true },
+        { "add": "shells", "by": -1 },
+        { "if": { "value": "shells", "at_least": 1 }, "then": [{ "talk": "mortars" }], "else": [{ "talk": "mortars_last" }] },
+        { "wait": "0:08" },
+        { "fire": "$at", "size": "medium", "for": "0:15" },
+        { "wait": "0:30" },
+        { "set": "mortars_busy", "to": false }
+      ]
+    }
+  },
   "map": {
     "code": "W1-0C2T-R0H0W1-F-BK",
     "works": {
@@ -62,10 +76,13 @@
     "north_back": { "path": [[30, -200], [108, -450]] },
     "east_way": { "path": [[490, 2], [300, 4], [130, 2], [40, 0]] },
     "gap": { "at": [130, 2], "radius": 40 },
+    "north_field": { "at": [175, -60], "radius": 32 },
+    "south_field": { "at": [175, 62], "radius": 32 },
+    "charge_place": { "at": [195, 3], "radius": 8 },
     "west_end": { "at": [-330, 0], "radius": 35 },
     "west_way": { "path": [[-330, 0], [-210, 0], [-20, 0]] }
   },
-  "lists": { "lantern": ["rifles_1", "rifles_2", "gunners", "rockets", "reserve_1", "reserve_2", "sappers"] },
+  "lists": { "lantern": ["rifles_1", "rifles_2", "gunners", "rockets", "reserve_1", "reserve_2", "sappers", "medics"] },
   "groups": {
     "rifles_1": { "side": "west", "units": ["rifles"], "at": "line_north", "people": ["reyk"], "seat": "platoon" },
     "rifles_2": { "side": "west", "units": ["rifles"], "at": "line_south", "seat": "platoon" },
@@ -74,6 +91,7 @@
     "reserve_1": { "side": "west", "units": ["rifles:6"], "at": "behind", "seat": "platoon", "waits": true },
     "reserve_2": { "side": "west", "units": ["rifles:6", "medic"], "at": "behind", "seat": "platoon", "waits": true },
     "sappers": { "side": "west", "units": ["engineers:6"], "at": "behind", "people": ["sima"], "seat": "platoon", "waits": true },
+    "medics": { "side": "west", "units": ["medic"], "at": "post", "seat": "platoon", "with": { "difficulty": "easy" } },
     "column_two": {
       "side": "west",
       "units": ["rifles", "rifles:5"],
@@ -122,6 +140,14 @@
       "waits": true,
       "order": { "do": "attack", "place": "line" }
     },
+    "last_wave_2": {
+      "side": "east",
+      "units": ["rifles", "mg"],
+      "at": "east_road",
+      "waits": true,
+      "with": { "difficulty": "hard" },
+      "order": { "do": "attack", "place": "line" }
+    },
     "last_car": { "side": "east", "units": ["ifv"], "at": "east_road", "waits": true, "order": { "do": "attack", "place": "line" } },
     "last_tank": { "side": "east", "units": ["tank"], "at": "east_road", "waits": true, "order": { "do": "attack", "place": "line" } }
   },
@@ -132,10 +158,19 @@
     "decided": { "type": "switch", "start": false },
     "last_begun": { "type": "switch", "start": false },
     "over": { "type": "switch", "start": false },
-    "held_out": { "type": "switch", "start": false }
+    "held_out": { "type": "switch", "start": false },
+    "shells": { "type": "number", "start": 3 },
+    "mortars_busy": { "type": "switch", "start": false },
+    "first_come": { "type": "switch", "start": false },
+    "south_first": { "type": "switch", "start": false },
+    "to_south": { "type": "switch", "start": false },
+    "come_again": { "type": "number", "start": 75 },
+    "train_left": { "type": "number", "start": 420 },
+    "lind_here": { "type": "switch", "start": false },
+    "sima_here": { "type": "switch", "start": false }
   },
   "goals": {
-    "hold_line": { "do": "story", "text": "@hold_your_fire.goal.hold_line" },
+    "hold_line": { "do": "story", "place": "line", "text": "@hold_your_fire.goal.hold_line" },
     "let_in": { "do": "story", "waits": true, "optional": true, "text": "@hold_your_fire.goal.let_in" },
     "last_attack": { "do": "story", "waits": true, "text": "@hold_your_fire.goal.last_attack" },
     "keep_reyk": { "do": "keep_alive", "person": "reyk", "optional": true, "text": "@hold_your_fire.goal.keep_reyk" }
@@ -152,11 +187,11 @@
     { "say": "@hold_your_fire.brief.2", "who": "voss", "look": "east_road" },
     { "say": "@hold_your_fire.brief.3", "who": "voss", "if": { "value": "guns_silent" } },
     { "say": "@hold_your_fire.brief.4", "who": "voss", "if": { "value": "guns_silent", "equals": false } },
-    { "say": "@hold_your_fire.brief.5", "who": "voss", "if": { "value": "bridge_blown", "equals": false } },
-    { "say": "@hold_your_fire.brief.6", "who": "voss", "if": { "value": "column_four" } },
     { "say": "@hold_your_fire.brief.7", "who": "brandt", "if": { "value": "maren_awake" } },
     { "say": "@hold_your_fire.brief.8", "who": "brandt", "if": { "value": "maren_awake", "equals": false } },
-    { "draw": "arrow", "from": "east_road", "to": "line", "ink": "red" }
+    { "say": "@hold_your_fire.brief.easy", "who": "voss", "if": { "value": "difficulty", "equals": "easy" } },
+    { "say": "@hold_your_fire.brief.hard", "who": "voss", "if": { "value": "difficulty", "equals": "hard" } },
+    { "draw": "arrow", "from": "east_road", "to": "line", "ink": "red", "text": "@look.enemy" }
   ],
   "talks": {
     "opening": {
@@ -167,10 +202,52 @@
         { "who": "voss", "say": "@hold_your_fire.opening.3", "by": "radio" }
       ]
     },
+    "places": {
+      "kind": "story",
+      "lines": [
+        { "who": "voss", "say": "@hold_your_fire.places.1", "by": "radio" },
+        { "who": "voss", "say": "@hold_your_fire.places.2", "by": "radio" }
+      ]
+    },
+    "four_asks": { "kind": "story", "lines": [{ "who": "voss", "say": "@hold_your_fire.four_asks.1", "by": "radio" }] },
+    "sima_charge": {
+      "kind": "story",
+      "lines": [
+        { "who": "sima", "say": "@hold_your_fire.sima_charge.1", "by": "radio" },
+        { "who": "sima", "say": "@hold_your_fire.sima_charge.2", "by": "radio" }
+      ]
+    },
+    "charge": { "kind": "battle", "lines": [{ "who": "sima", "say": "@hold_your_fire.charge.1", "by": "radio" }] },
+    "quiet_guns": { "kind": "story", "lines": [{ "who": "lind", "say": "@hold_your_fire.quiet_guns.1", "by": "radio" }] },
+    "mortars": { "kind": "battle", "lines": [{ "who": "voss", "say": "@mortars.1", "by": "radio" }] },
+    "mortars_last": { "kind": "battle", "lines": [{ "who": "voss", "say": "@mortars_last.1", "by": "radio" }] },
+    "far_wood": { "kind": "battle", "lines": [{ "who": "reyk", "say": "@hold_your_fire.far_wood.1", "by": "radio" }] },
+    "mortars_wait": { "kind": "battle", "lines": [{ "who": "voss", "say": "@hold_your_fire.mortars_wait.1", "by": "radio" }] },
+    "still_there": { "kind": "battle", "lines": [{ "who": "lind", "say": "@hold_your_fire.still_there.1", "by": "radio" }] },
+    "ammo": { "kind": "story", "lines": [{ "who": "voss", "say": "@hold_your_fire.ammo.1", "by": "radio" }] },
+    "heavy": { "kind": "story", "lines": [{ "who": "voss", "say": "@hold_your_fire.heavy.1", "by": "radio" }] },
+    "okell_way": { "kind": "story", "lines": [{ "who": "okell", "say": "@hold_your_fire.okell_way.1", "by": "radio" }] },
+    "no_wounded": { "kind": "story", "lines": [{ "who": "lind", "say": "@hold_your_fire.no_wounded.1", "by": "radio" }] },
+    "next_north": { "kind": "story", "lines": [{ "who": "lind", "say": "@hold_your_fire.next_north.1", "by": "radio" }] },
+    "next_south": { "kind": "story", "lines": [{ "who": "lind", "say": "@hold_your_fire.next_south.1", "by": "radio" }] },
+    "trains": { "kind": "story", "lines": [{ "who": "voss", "say": "@hold_your_fire.trains.1", "by": "radio" }] },
+    "trains_half": { "kind": "battle", "lines": [{ "who": "voss", "say": "@hold_your_fire.trains_half.1", "by": "radio" }] },
+    "trains_soon": { "kind": "battle", "lines": [{ "who": "voss", "say": "@hold_your_fire.trains_soon.1", "by": "radio" }] },
+    "trains_gone": { "kind": "story", "lines": [{ "who": "voss", "say": "@hold_your_fire.trains_gone.1", "by": "radio" }] },
+    "lind_down": { "kind": "story", "lines": [{ "who": "reyk", "say": "@hold_your_fire.lind_down.1", "by": "radio" }] },
+    "sima_down": { "kind": "story", "lines": [{ "who": "reyk", "say": "@hold_your_fire.sima_down.1", "by": "radio" }] },
+    "last_seen": { "kind": "battle", "lines": [{ "who": "reyk", "say": "@hold_your_fire.last_seen.1", "by": "radio" }] },
+    "voss_hears": { "kind": "battle", "lines": [{ "who": "voss", "say": "@hold_your_fire.voss_hears.1", "by": "radio" }] },
     "reserves": { "kind": "chatter", "lines": [{ "who": "voss", "say": "@hold_your_fire.reserves.1", "by": "radio" }] },
     "first": { "kind": "battle", "lines": [{ "who": "lind", "say": "@hold_your_fire.first.1", "by": "radio" }] },
     "both": { "kind": "battle", "lines": [{ "who": "lind", "say": "@hold_your_fire.both.1", "by": "radio" }] },
-    "hauke_stays": { "kind": "story", "lines": [{ "who": "hauke", "say": "@hold_your_fire.hauke_stays.1", "by": "radio" }] },
+    "hauke_stays": {
+      "kind": "story",
+      "lines": [
+        { "who": "hauke", "say": "@hold_your_fire.hauke_stays.1", "by": "radio" },
+        { "who": "hauke", "say": "@hold_your_fire.hauke_stays.2", "by": "radio" }
+      ]
+    },
     "guns": { "kind": "battle", "lines": [{ "who": "voss", "say": "@hold_your_fire.guns.1", "by": "radio" }] },
     "pause": {
       "kind": "story",
@@ -179,7 +256,13 @@
         { "who": "voss", "say": "@hold_your_fire.pause.2", "by": "radio" }
       ]
     },
-    "okell": { "kind": "story", "lines": [{ "who": "okell", "say": "@hold_your_fire.okell.1", "by": "radio" }] },
+    "okell": {
+      "kind": "story",
+      "lines": [
+        { "who": "okell", "say": "@hold_your_fire.okell.1", "by": "radio" },
+        { "who": "okell", "say": "@hold_your_fire.okell.2", "by": "radio" }
+      ]
+    },
     "false_maren": { "kind": "story", "lines": [{ "who": "stranger", "say": "@hold_your_fire.false_maren.1", "by": "radio" }] },
     "maren_knows": {
       "kind": "story",
@@ -205,7 +288,10 @@
     },
     "who_both": {
       "kind": "story",
-      "lines": [{ "who": "voss", "say": "@hold_your_fire.who_both.1", "by": "radio" }],
+      "lines": [
+        { "who": "voss", "say": "@hold_your_fire.who_both.1", "by": "radio" },
+        { "who": "voss", "say": "@hold_your_fire.who_both.2", "by": "radio" }
+      ],
       "then_ask": {
         "text": "@hold_your_fire.who_both.ask",
         "within": "0:40",
@@ -219,7 +305,10 @@
     },
     "who_one": {
       "kind": "story",
-      "lines": [{ "who": "voss", "say": "@hold_your_fire.who_one.1", "by": "radio" }],
+      "lines": [
+        { "who": "voss", "say": "@hold_your_fire.who_one.1", "by": "radio" },
+        { "who": "voss", "say": "@hold_your_fire.who_one.2", "by": "radio" }
+      ],
       "then_ask": {
         "text": "@hold_your_fire.who_one.ask",
         "within": "0:40",
@@ -276,6 +365,7 @@
       "kind": "story",
       "lines": [
         { "who": "enemy", "say": "@hold_your_fire.over.1", "by": "radio" },
+        { "who": "enemy", "say": "@hold_your_fire.over.0", "by": "radio" },
         { "who": "voss", "say": "@hold_your_fire.over.2", "by": "radio" },
         { "who": "reyk", "say": "@hold_your_fire.over.3", "by": "radio" }
       ]
@@ -315,10 +405,63 @@
     "opening": {
       "when": { "after": "0:03" },
       "do": [
+        { "if": { "not": { "dead": "lind" } }, "then": [{ "set": "lind_here", "to": true }] },
+        { "if": { "all": [{ "value": "engineers" }, { "not": { "dead": "sima" } }] }, "then": [{ "set": "sima_here", "to": true }] },
+        { "if": { "value": "difficulty", "equals": "easy" }, "then": [{ "set": "shells", "to": 4 }] },
+        { "if": { "value": "difficulty", "equals": "hard" }, "then": [{ "set": "shells", "to": 2 }] },
+        { "if": { "chance": 50 }, "then": [{ "set": "south_first", "to": true }] },
+        { "if": { "chance": 50 }, "then": [{ "set": "to_south", "to": true }] },
         { "card": "@hold_your_fire.title", "sub": "@hold_your_fire.opening.sub" },
         { "talk": "opening" },
-        { "if": { "value": "trucks", "at_least": 2 }, "then": [{ "talk": "reserves" }] }
+        { "if": { "value": "trucks", "at_least": 2 }, "then": [{ "talk": "reserves" }] },
+        { "wait": "0:05" },
+        { "talk": "places" },
+        { "if": { "value": "sima_here" }, "then": [{ "talk": "sima_charge" }, { "mark": "@hold_your_fire.mark.charge", "place": "charge_place" }] },
+        { "if": { "value": "guns_silent" }, "then": [{ "wait": "0:15" }, { "talk": "quiet_guns" }] }
       ]
+    },
+    "charge": {
+      "when": {
+        "all": [
+          { "called": "@hold_your_fire.call.charge" },
+          { "after": "0:15", "since": "opening" },
+          { "value": "sima_here" },
+          { "not": { "dead": "sima" } },
+          { "not": { "value": "held_out" } }
+        ]
+      },
+      "do": [
+        { "talk": "charge", "meanwhile": true },
+        { "wait": "0:04" },
+        { "explode": "charge_place", "size": "large" }
+      ],
+      "note": "What bringing the engineers home at Sallow is worth here"
+    },
+    "mortars_north": {
+      "when": {
+        "all": [
+          { "called": "@hold_your_fire.call.north" },
+          { "value": "first_come" },
+          { "value": "shells", "at_least": 1 },
+          { "not": { "value": "mortars_busy" } },
+          { "not": { "value": "held_out" } }
+        ]
+      },
+      "repeat": { "most": 4, "rest": "0:30" },
+      "do": [{ "use": "mortars_fire", "at": "north_field" }]
+    },
+    "mortars_south": {
+      "when": {
+        "all": [
+          { "called": "@hold_your_fire.call.south" },
+          { "value": "first_come" },
+          { "value": "shells", "at_least": 1 },
+          { "not": { "value": "mortars_busy" } },
+          { "not": { "value": "held_out" } }
+        ]
+      },
+      "repeat": { "most": 4, "rest": "0:30" },
+      "do": [{ "use": "mortars_fire", "at": "south_field" }]
     },
     "guns_fire": {
       "when": { "all": [{ "after": "1:00" }, { "not": { "value": "guns_silent" } }] },
@@ -337,15 +480,38 @@
     "first_wave": {
       "when": { "after": "1:40" },
       "do": [
-        { "send": "first_wave" },
         {
           "if": { "value": "truce" },
-          "then": [{ "talk": "hauke_stays" }, { "talk": "first" }],
-          "else": [{ "send": "hauke_men" }, { "talk": "both" }]
+          "then": [
+            { "send": "first_wave" },
+            { "look": "east_north", "text": "@look.enemy" },
+            { "talk": "hauke_stays" },
+            { "talk": "first" }
+          ],
+          "else": [
+            {
+              "if": { "value": "south_first" },
+              "then": [{ "send": "hauke_men" }, { "look": "east_south", "text": "@look.enemy" }],
+              "else": [{ "send": "first_wave" }, { "look": "east_north", "text": "@look.enemy" }]
+            },
+            { "talk": "both" },
+            { "wait": "0:25" },
+            { "if": { "value": "south_first" }, "then": [{ "send": "first_wave" }], "else": [{ "send": "hauke_men" }] }
+          ]
         },
-        { "wait": "1:30" },
+        { "set": "first_come", "to": true },
+        { "wait": "0:40" },
+        { "talk": "far_wood" },
+        { "wait": "0:35" },
+        { "if": { "value": "shells", "at_least": 2 }, "then": [{ "talk": "mortars_wait" }] },
         { "owner": "first_wave", "to": "ai", "place": "line_north" },
         { "if": { "not": { "value": "truce" } }, "then": [{ "owner": "hauke_men", "to": "ai", "place": "line_south" }] }
+      ]
+    },
+    "still_there": {
+      "when": { "after": "4:10", "since": "first_wave" },
+      "do": [
+        { "if": { "all": [{ "alive": "first_wave" }, { "not": { "started": "let_in" } }] }, "then": [{ "talk": "still_there" }] }
       ]
     },
     "somebody_calls": {
@@ -357,6 +523,8 @@
       },
       "do": [
         { "talk": "pause" },
+        { "each": { "list": "lantern" }, "as": "g", "do": [{ "resupply": "$g" }] },
+        { "talk": "ammo" },
         { "start": "let_in" },
         { "talk": "okell" },
         { "if": { "value": "voice", "equals": "free" }, "then": [{ "talk": "false_maren" }] },
@@ -384,10 +552,12 @@
         { "send": "column_two" },
         { "talk": "let_north" },
         { "finish": "let_in" },
-        { "wait_until": { "arrived": "column_two" }, "give_up": "2:30" },
+        { "set": "decided", "to": true },
+        { "wait": "0:50" },
+        { "if": { "alive": "column_two" }, "then": [{ "talk": "okell_way" }] },
+        { "wait_until": { "arrived": "column_two" }, "give_up": "2:00" },
         { "owner": "column_two", "to": "player" },
-        { "talk": "okell_in" },
-        { "set": "decided", "to": true }
+        { "if": { "not": { "dead": "okell" } }, "then": [{ "talk": "okell_in" }] }
       ]
     },
     "the_wrong_ones_come": {
@@ -396,16 +566,19 @@
         { "send": "false_friends" },
         { "send": "false_car" },
         { "talk": "let_east" },
+        { "look": "gap", "text": "@hold_your_fire.look.gap" },
+        { "wait_until": { "shot_at": "false_friends" }, "give_up": "0:50" },
+        { "if": { "not": { "shot_at": "false_friends" } }, "then": [{ "talk": "no_wounded" }] },
         {
           "wait_until": { "any": [{ "enters": "gap", "who": "false_friends" }, { "shot_at": "false_friends" }] },
-          "give_up": "2:30"
+          "give_up": "1:45"
         },
         { "owner": "false_friends", "to": "ai", "place": "line" },
         { "owner": "false_car", "to": "ai", "place": "line" },
         { "talk": "betrayed" },
         { "fail": "let_in" },
         { "talk": "okell_goes" },
-        { "wait": "1:00" },
+        { "wait": "0:45" },
         { "set": "decided", "to": true }
       ]
     },
@@ -417,24 +590,58 @@
       "when": { "value": "decided" },
       "do": [
         { "start": "last_attack" },
-        { "wait": "0:20" },
-        { "if": { "value": "strake_dead" }, "then": [{ "talk": "slow" }, { "wait": "1:00" }] },
-        { "talk": "last" },
+        { "if": { "value": "strake_dead" }, "then": [{ "set": "come_again", "to": 135 }] },
+        { "countdown": "come_again", "on": true },
+        { "show": "come_again", "text": "@hold_your_fire.come_again", "like": "time" },
+        { "talk": "trains" },
+        { "if": { "value": "strake_dead" }, "then": [{ "talk": "slow" }] },
+        { "if": { "value": "column_four" }, "then": [{ "talk": "four_asks" }] },
+        { "if": { "not": { "value": "bridge_blown" } }, "then": [{ "talk": "heavy" }] },
+        { "wait_until": { "value": "come_again", "at_most": 30 } },
+        {
+          "if": { "value": "to_south" },
+          "then": [{ "look": "east_south", "text": "@look.enemy" }, { "talk": "next_south" }],
+          "else": [{ "look": "east_north", "text": "@look.enemy" }, { "talk": "next_north" }]
+        },
+        { "wait_until": { "ran_out": "come_again" } },
+        { "hide": "come_again" },
         { "set": "last_begun", "to": true },
+        { "countdown": "train_left", "for": "7:00" },
+        { "show": "train_left", "text": "@hold_your_fire.train_left", "like": "time" },
+        { "talk": "last" },
         { "send": "last_wave" },
+        { "if": { "value": "to_south" }, "then": [{ "order": "last_wave", "do": "attack", "place": "line_south" }] },
+        { "if": { "value": "difficulty", "equals": "hard" }, "then": [{ "send": "last_wave_2" }] },
         { "if": { "not": { "value": "fuel_burned" } }, "then": [{ "send": "last_car" }] },
         {
           "if": { "not": { "value": "bridge_blown" } },
-          "then": [{ "wait": "0:30" }, { "send": "last_tank" }, { "talk": "tank" }]
+          "then": [{ "wait": "0:30" }, { "send": "last_tank" }, { "look": "east_road", "text": "@look.enemy" }, { "talk": "tank" }]
         },
         { "wait": "1:20" },
         { "owner": "last_wave", "to": "ai", "place": "line" },
+        { "if": { "value": "difficulty", "equals": "hard" }, "then": [{ "owner": "last_wave_2", "to": "ai", "place": "line" }] },
         { "owner": "last_car", "to": "ai", "place": "line" },
         { "owner": "last_tank", "to": "ai", "place": "line" }
       ]
     },
+    "last_seen": {
+      "when": { "all": [{ "value": "last_begun" }, { "value": "train_left", "at_most": 370 }, { "not": { "value": "held_out" } }] },
+      "do": [{ "talk": "last_seen" }]
+    },
+    "voss_hears": {
+      "when": { "all": [{ "value": "last_begun" }, { "value": "train_left", "at_most": 305 }, { "not": { "value": "held_out" } }] },
+      "do": [{ "talk": "voss_hears" }]
+    },
+    "trains_half": {
+      "when": { "all": [{ "value": "last_begun" }, { "value": "train_left", "at_most": 240 }, { "not": { "value": "held_out" } }] },
+      "do": [{ "talk": "trains_half" }]
+    },
+    "trains_soon": {
+      "when": { "all": [{ "value": "last_begun" }, { "value": "train_left", "at_most": 90 }, { "not": { "value": "held_out" } }] },
+      "do": [{ "talk": "trains_soon" }]
+    },
     "column_four_comes": {
-      "when": { "all": [{ "value": "column_four" }, { "after": "1:00", "since": "last_attack" }] },
+      "when": { "all": [{ "value": "column_four" }, { "value": "last_begun" }, { "after": "2:15", "since": "last_attack" }] },
       "do": [
         { "send": "column_four" },
         { "talk": "four" },
@@ -449,7 +656,7 @@
           {
             "any": [
               { "all": [{ "after": "2:00", "since": "last_attack" }, { "half": "last_wave" }] },
-              { "after": "7:00", "since": "last_attack" }
+              { "ran_out": "train_left" }
             ]
           }
         ]
@@ -458,6 +665,9 @@
       "do": [
         { "set": "held_out", "to": true },
         { "cancel": "last_attack" },
+        { "countdown": "train_left", "on": false },
+        { "hide": "train_left" },
+        { "if": { "ran_out": "train_left" }, "then": [{ "talk": "trains_gone" }] },
         { "finish": "last_attack" },
         { "finish": "hold_line" },
         {
@@ -517,6 +727,14 @@
       },
       "stays_true": "0:05",
       "do": [{ "end": "lost", "why": "@hold_your_fire.platoon_lost" }]
+    },
+    "lind_dies": {
+      "when": { "all": [{ "value": "lind_here" }, { "dead": "lind" }, { "not": { "value": "held_out" } }] },
+      "do": [{ "talk": "lind_down" }]
+    },
+    "sima_dies": {
+      "when": { "all": [{ "value": "sima_here" }, { "dead": "sima" }, { "not": { "value": "held_out" } }] },
+      "do": [{ "talk": "sima_down" }]
     },
     "reyk_dies": { "when": { "failed": "keep_reyk" }, "do": [{ "talk": "reyk_down" }] }
   }

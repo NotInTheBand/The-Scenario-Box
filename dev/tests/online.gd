@@ -317,6 +317,57 @@ func test_picking_a_role() -> void:
 	is_true(h.room.seat_of(HOST) == "voss", "the roles stay for another round")
 
 
+func test_another_round_the_other_way_round() -> void:
+	var seats := {"voss": {"side": "east", "name": "Colonel Voss"}}
+	var all_ := ridge(["Oskar"], seats)
+	var h: Computer = all_[0]; var g: Computer = all_[1]
+	is_true(h.room.view().turns == "sides" and g.room.view().turns == "", "one against one, and only the host turns them")
+	g.room.cast_do({"do": "turn"}); pass_time(1.0)
+	is_true(h.room.seat_of(HOST) == "commander", "a guest can't")
+	h.room.cast_do({"do": "turn"}); pass_time(2.0)
+	is_true(h.room.seat_of(HOST) == "voss" and g.room.seat_of(2) == "commander" and meeting.members[HOST].seat.begins_with("e") and meeting.members[2].seat.begins_with("w"), "both have gone over, also in the game: %s" % [meeting.members])
+	is_true(g.room.view().moved == "Commander Riker" and h.room.view().moved == "", "whoever was moved is told")
+	pass_time(3.0)
+	is_true(h.room.seat_of(HOST) == "voss" and h.room.cast.may_pick(2, HOST), "it stays so, and everybody may still pick")
+	h.room.cast_do({"do": "turn"}); pass_time(2.0)
+	is_true(h.room.seat_of(HOST) == "commander" and h.room.seat_of(2) == "voss", "and back again")
+	is_true(g.room.view().moved == "Colonel Voss" and not h.room.view().played, "told again")
+	g.room.sit("scouts"); pass_time(2.0)
+	is_true(g.room.seat_of(2) == "scouts" and g.room.view().moved == "", "a role of one's own choice is no news")
+	g.room.sit("voss"); pass_time(2.0)
+	h.room.start(); h.room.cast_do({"do": "turn"})
+	is_true(h.room.seat_of(HOST) == "commander" and h.room.view().turns == "", "not during a match")
+	h.room.match_over(); g.room.match_over(); pass_time(2.0)
+	is_true(h.room.view().played and h.room.view().turns == "sides", "and offered again after it")
+	# The rules by themselves: a side of one against three, all six, and all on one side.
+	var cast = part("online/cast.gd").new()
+	var full := {}
+	for n in ["a1", "a2", "a3", "b1", "b2", "b3"]:
+		full[n] = {"side": n[0], "name": n}
+	var put := func(who: Dictionary) -> void:
+		cast.begin({"seats": full}, {"a": 0, "b": 1}, "x")
+		for n in who:
+			cast._put(n, who[n], {})
+	var now := func() -> Dictionary:
+		var out := {}
+		for n in full:
+			if cast.roles.has(n):
+				out[n] = cast.roles[n].id
+		return out
+	put.call({"a1": 1, "b1": 2, "b2": 3, "b3": 4})
+	var been := {}
+	for i in 4:
+		been[now.call().a1] = true
+		cast.turn()
+	is_true(been.size() == 4 and now.call() == {"a1": 1, "b1": 2, "b2": 3, "b3": 4}, "one against three: everybody is the one once")
+	put.call({"a1": 1, "a2": 2, "a3": 3, "b1": 4, "b2": 5, "b3": 6}); cast.turn()
+	is_true(now.call() == {"a1": 3, "a2": 1, "a3": 2, "b1": 6, "b2": 4, "b3": 5}, "six stay on their side: %s" % [now.call()])
+	put.call({"a1": 1, "a3": 2}); cast.turn()
+	is_true(now.call() == {"b1": 1, "b2": 2}, "two against the AI go over together: %s" % [now.call()])
+	put.call({"a1": 1}); cast.turn()
+	is_true(cast.turns() == "" and now.call() == {"a1": 1}, "nobody to change with")
+
+
 func test_how_difficult() -> void:
 	var all_ := ridge(["Oskar"])
 	var h: Computer = all_[0]; var g: Computer = all_[1]

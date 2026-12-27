@@ -768,6 +768,8 @@ func _side_of_room(box: Control, v: Dictionary) -> void:
 		_question(box, v.question)
 	else:
 		roles.told(box, v)
+		if v.role == "host" and v.get("played", false):
+			roles.turn(box, v)
 		if v.role == "host":
 			_advice(box, v)
 		var s: Dictionary = roles.shown(v)

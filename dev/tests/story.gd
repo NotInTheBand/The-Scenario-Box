@@ -1742,6 +1742,21 @@ func test_who_may_lead() -> void:
 	same(free.orders("owner").filter(func(m): return m.group == "us").map(func(m): return [m.who, m.get("seat", "")]), [["player", ""]], "everybody's")
 
 
+## The men of an empty role go to whoever has the least to look after.
+func test_who_takes_over_for_an_empty_seat() -> void:
+	var seats := {"one": {"side": "west", "name": "One"}, "two": {"side": "west", "name": "Two"}, "three": {"side": "west", "name": "Three"}}
+	var group := func(seat: String) -> Dictionary: return {"side": "west", "units": ["rifles"], "at": "farm", "seat": seat}
+	var change := {"seats": seats, "groups": {"a": group.call("one"), "b": group.call("one"), "us": group.call("one"), "c": group.call("two"), "more": group.call("two"), "d": group.call("three")}}
+	var who := func(here: Array, seat: String) -> String:
+		var states := {}
+		for n in seats:
+			states[n] = "player" if n in here else "empty"
+		return play(change, {"seats": states}).run(1).e._who_has(seat)
+	same([who.call(["one", "two"], "three"), who.call(["one", "three"], "two"), who.call(["two", "three"], "one"), who.call(["one"], "three")], ["two", "three", "three", "one"], "the one with fewer groups, or the only one")
+	seats.two["if_empty"] = "three"; seats.three["if_empty"] = "two"
+	same([who.call(["one"], "two"), who.call(["one", "three"], "two")], ["one", "three"], "two that stand in for each other, and neither is there")
+
+
 func test_owner_with_a_seat() -> void:
 	var change := {"seats": {"one": {"side": "west", "name": "One"}, "two": {"side": "west", "name": "Two", "if_empty": "one"}},
 		"groups": {"us": {"side": "west", "units": ["rifles"], "at": "farm", "seat": "one"}, "more": {"side": "west", "units": ["mg"], "at": "farm", "owner": "story"}},

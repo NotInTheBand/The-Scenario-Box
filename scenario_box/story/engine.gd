@@ -21,6 +21,7 @@ const INNER := ["if", "repeat", "each", "while", "let", "return", "break", "asid
 const WATCHES := 2000           # questions to the game layer, beyond which blanks aren't followed any more
 const FOLLOWS := 50000         # how much work it may be to follow blanks, because they can multiply without end
 const LOG := 4000               # entries kept
+const COMING := 10.0            # seconds in which everybody comes into the battle, and nobody is told about it
 const LATE := 10.0              # a battle line is dropped when it is this late
 const LONG_WAIT := 60.0
 const LAST_WORDS := 60.0        # the longest wait for steps and talks before the goals end the battle
@@ -464,7 +465,10 @@ func _take(message: Dictionary) -> void:
 			_order_is_over(str(int(message.get("id", 0))), message)
 		"seat":
 			if _m.seats.has(message.get("seat")) and message.get("state") in ["player", "empty"]:
+				var before: String = _m.seats[message.seat]
 				_m.seats[message.seat] = message.state
+				if before != message.state:
+					_tell_of_seat(message.seat)
 				_wake("seats")
 				_note("", "", "The seat \"%s\" is now %s." % [message.seat, "taken" if message.state == "player" else "empty"])
 				for g in _m.groups:
@@ -649,6 +653,25 @@ func _who_has(seat: String) -> String:
 					next = other
 		seat = "" if next == "" or next == "ai" or seen.has(next) else next
 	return seat
+
+
+# Somebody left in the middle, or came back: the others on that side hear who leads those men now.
+func _tell_of_seat(seat: String) -> void:
+	var side: String = s.seats[seat].side
+	if _m.end != null or _m.t < COMING or _playing(side) == 0:
+		return                             # at the start everybody comes in one after the other
+	var who: String = s.seats[seat].get("name", seat)
+	var message := {"m": "card", "text": "%s has left the battle" % who, "sub": "The AI leads their men now.", "seconds": 6.0 * _pace(), "to": side}
+	if _m.seats[seat] == "player":
+		message.text = "%s is back in the battle" % who
+		message.sub = "They lead their own men again."
+	else:
+		var next := _who_has(seat)
+		if next == "leave_out":
+			message.sub = "Their men leave with them."
+		elif s.seats.has(next):
+			message.sub = "Their men listen to %s now." % s.seats[next].get("name", next)
+	_show(message)
 
 
 # Whom something for this seat, side or everyone reaches. Whoever leads the men of an empty seat also hears and

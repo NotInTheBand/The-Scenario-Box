@@ -2598,7 +2598,8 @@ func new_entry(row: String) -> void:
 		"values": made = {"type": "switch", "start": false}
 		"seats":
 			var sides: Array = mission.led_by_players()
-			made = {"name": _say("new.seat_name"), "side": desk.side if desk.side in sides or sides.is_empty() else sides[0]}
+			made = {"side": desk.side if desk.side in sides or sides.is_empty() else sides[0]}
+			made["name"] = mission.new_seat_name(made.side)
 			called = made.name
 		"endings":
 			made = {"result": "won", "title": _say("new.ending_name")}
@@ -3150,6 +3151,9 @@ func _go_to_problem(f: Dictionary) -> void:
 		dry_run(f.test)
 		return
 	var id := str(f.get("id", ""))
+	if id.begins_with("sides."):
+		_go_to_side(f)
+		return
 	var known: bool = id != "" and desk.entry(id) != null
 	if not known and _row_for(f) != "":
 		_let_go()
@@ -3164,6 +3168,22 @@ func _go_to_problem(f: Dictionary) -> void:
 		choose_thing(id, _step_of(str(f.get("spot", ""))))
 	elif symbols.is_point(f.get("at")):
 		show_spot(Vector2(f.at[0], f.at[1]))
+
+
+# A side stands on no list: its goals and roles do, and the rest is among the settings of the mission.
+func _go_to_side(f: Dictionary) -> void:
+	_let_go()
+	desk.take_tool("", "")
+	desk.choose([])
+	set_work("mission")
+	var raw := str(f.get("raw", ""))
+	if raw.contains("has no goal"):
+		desk.take_layer("goals")
+	elif raw.contains("has no seat"):
+		desk.take_layer("seats")
+	else:
+		_details.mission_details.settings_open = true
+		_details.fill()
 
 
 ## The step or condition that a spot lies in: "do.1.then.0" for "do.1.then.0.place".
@@ -4947,8 +4967,8 @@ func _take_survey(survey: Dictionary) -> void:
 # --- To a battle and back ------------------------------------------------------------------------
 
 ## Starts what is open here, saved or not. The window waits behind the battle (`step_aside` in editor.gd).
-## Normal, or on another `level`.
-func play_it(level := "normal", from := {}) -> void:
+## Normal, or on another `level`. In the first role, or in the one called `seat`.
+func play_it(level := "normal", from := {}, seat := "") -> void:
 	if desk.edits != null and _no_longer_writing(true):
 		check()
 	if desk.edits == null or mode == "loading" or _sheet != null or _picker != null or _empty != null:
@@ -4973,9 +4993,10 @@ func play_it(level := "normal", from := {}) -> void:
 	if mode == "walking":
 		# The game can't begin a battle on the map it shows. So it's left first, and "left" comes back here.
 		_play_next = level
+		_play_next_as = seat
 		said.emit({"m": "back"})
 		return
-	said.emit({"m": "play", "reader": made.reader, "scenario": files.check_name(), "difficulty": level, "before": missions.for_battle()}.merged(from))
+	said.emit({"m": "play", "reader": made.reader, "scenario": files.check_name(), "difficulty": level, "before": missions.for_battle()}.merged({} if seat == "" else {"seat": seat}).merged(from))
 
 
 ## What is missing, and a button that leads on: to the next step of a new mission, or to the first mistake.
@@ -5143,6 +5164,7 @@ func _played(message: Dictionary) -> void:
 ## A battle that began at a moment of the dry run leads back to that moment, with the same plan.
 var _dry_back := {}
 var _play_next := ""             # the level, while the map is left for a battle
+var _play_next_as := ""          # and the role
 
 ## The battle began there, so it leads back there, with this said once more.
 var _walk_next := false
@@ -5634,7 +5656,7 @@ func hear(message: Dictionary) -> void:
 				ask_people(_say("walk.warning"), str(message.warning), [[_say("close"), Callable()]])
 			elif play_now != "":
 				_walk_next = true
-				play_it(play_now)
+				play_it(play_now, {}, _play_next_as)
 				_walk_next = _walk_next and _sheet == null
 			elif again:
 				_start_walk.call_deferred()

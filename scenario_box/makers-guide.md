@@ -267,6 +267,9 @@ If you have only one trigger that asks, you don't need a switch. Put the steps i
 A role is a place for one player: who they are, which groups they lead, and what they pick before the battle. A mission for one player needs none. Several roles make a mission for several people, and at most 3 people can play on a side.
 
 - Everybody can read the texts of all roles in the lobby, so don't put a secret there.
+- First give each role a group. Choose it under **Groups that this role leads**.
+- **Play as this role** starts the battle with you in it, so you can try each side of a mission for several people by yourself.
+- For players against each other, open the settings of the mission and let a player lead the other side, too. It gets a role by itself. Then each side needs a goal, and a new goal asks whose it is.
 - Say what happens if nobody takes a role. Another player can lead its groups, the game's AI can, or they aren't there.
 - A choice asks what the player brings along. Under each answer you add the groups that are only there if it was picked.
 

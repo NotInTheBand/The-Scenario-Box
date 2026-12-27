@@ -282,7 +282,9 @@ func _settings_in_words(s: Dictionary) -> String:
 	for n in sides.keys().slice(0, 4):
 		var led: String = str(sides[n].get("led_by", "")) if sides[n] is Dictionary else ""
 		if led in ["players", "ai", "story"]:
-			out.append("%s: %s." % [mission.title("sides." + str(n)), say("mission.led." + led)])
+			var roles: int = mission.ids("seats").filter(func(id: String) -> bool: return mission.side_of(id) == str(n)).size()
+			var who: String = say("mission.led.several", {"count": mini(roles, 3)}) if led == "players" and roles > 1 else say("mission.led." + led)
+			out.append("%s: %s." % [mission.title("sides." + str(n)), who])
 	return " ".join(out)
 
 

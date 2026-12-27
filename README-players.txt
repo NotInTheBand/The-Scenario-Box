@@ -16,7 +16,14 @@ Install
 1. Install Defilade Script Extender (DefiladeSE): https://www.nexusmods.com/defilade/mods/3
 2. Copy the folder "scenario_box" from this download into the "mods" folder beside Defilade.exe.
    Inside of it has to be mod.json, not another folder called scenario_box.
+   To find that folder: in Steam, right-click Defilade, then Manage, then Browse local files.
 3. Start the game. The main menu has a new button, "Scenarios".
+
+With our mod manager, Defilade Mod Management, add this .zip there instead of step 2 and turn it on: new mods start
+turned off.
+
+No "Scenarios" button in the main menu? Then DefiladeSE isn't installed, the folder "scenario_box" isn't directly in
+"mods", or the mod is turned off.
 
 To update, delete the old "scenario_box" folder first, then copy the new one.
 Your own scenarios and your progress are kept elsewhere and stay.

@@ -2259,6 +2259,13 @@ func _roads_and_names() -> void:
 	await layer("country.towns")
 	await look(free.x, free.y, 1.2)
 	await t.push("Town")
+	var by: Vector2 = desk.map_data.point(desk.entry(desk.ids("country.towns")[0]).at) + Vector2(150, 0)
+	ok("a town too near to another says so while it is in the hand: %s" % desk.trouble_with("country.towns", desk.entry_with_tool(PackedVector2Array([by]))),
+		desk.trouble_with("country.towns", desk.entry_with_tool(PackedVector2Array([by]))).contains("m away"))
+	await look(by.x, by.y, 1.2)
+	await t.move_to(on(by.x, by.y))
+	await t.shot("78-town-too-near")
+	await look(free.x, free.y, 1.2)
 	await t.click(on(free.x, free.y))
 	await escape(2)
 	var town: String = edits.ids("country.towns").back()

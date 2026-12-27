@@ -955,6 +955,10 @@ func troubles_in_hand() -> Dictionary:
 			if at.size() == 2 and at[0] in ["buildings", "works", "props", "craters"]:
 				rest.map[at[0]] = rest.map[at[0]].duplicate()
 				rest.map[at[0]].erase(at[1])
+			elif at.size() == 2 and at[0] == "country.towns" and entry(id) != null and edits.entry(id) != null:
+				rest.map["country"] = rest.map.country.duplicate()
+				rest.map.country["towns"] = rest.map.country.towns.duplicate()
+				rest.map.country.towns.erase(at[1])
 		street.check.check(rest, survey)
 		_ground_without = now
 		_ground_known = false
@@ -982,7 +986,7 @@ const NAMED_BY_CHECK := ["buildings", "works", "props", "craters", "changes", "c
 
 ## What the check would say about this new thing, "" if nothing.
 func trouble_with(which: String, new: Dictionary) -> String:
-	if not which in ["buildings", "works", "props", "craters"]:
+	if not which in ["buildings", "works", "props", "craters", "country.towns"]:
 		return ""
 	_know_ground()
 	return street.check.trouble(which, new)

@@ -331,6 +331,46 @@ func mark(kind: String, colour: Color, side := 16.0) -> Control:
 	return made
 
 
+## A mission in the row of a campaign: its number on a line that goes on to the ones before and after it. `state`: "done", "next" or "".
+func stage(number: int, state: String, from_above: bool, goes_on: bool) -> Control:
+	var made := Stage.new()
+	made.look = self
+	made.number = number
+	made.state = state
+	made.from_above = from_above
+	made.goes_on = goes_on
+	made.custom_minimum_size.x = px(28)
+	made.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return made
+
+
+class Stage extends Control:
+	var look: RefCounted
+	var number := 0
+	var state := ""
+	var from_above := false
+	var goes_on := false
+
+	func _draw() -> void:
+		var c := size * 0.5
+		var r: float = size.x * 0.5 - 1.0
+		var line := Color(look.ACCENT, 0.35)
+		if from_above:
+			draw_line(Vector2(c.x, 0), Vector2(c.x, c.y - r), line, 2.0)
+		if goes_on:
+			draw_line(Vector2(c.x, c.y + r), Vector2(c.x, size.y), line, 2.0)
+		if state == "done":
+			draw_circle(c, r, Color(look.GOOD, 0.2), true, -1, true)
+			draw_polyline([c + Vector2(-0.48, 0.04) * r, c + Vector2(-0.12, 0.4) * r, c + Vector2(0.52, -0.4) * r], look.GOOD, 2.0, true)
+			return
+		if state == "next":
+			draw_circle(c, r, look.ACCENT, true, -1, true)
+		else:
+			draw_arc(c, r, 0, TAU, 32, Color(look.ACCENT, 0.5), 1.5, true)
+		var high: int = look.px(14)
+		draw_string(look.font(660), Vector2(0, c.y + high * 0.36), str(number), HORIZONTAL_ALIGNMENT_CENTER, size.x, high, look.ON_ACCENT if state == "next" else look.SOFT)
+
+
 class Mark extends Control:
 	var kind := ""
 	var colour := Color.WHITE

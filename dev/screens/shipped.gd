@@ -21,6 +21,8 @@ func _tries() -> void:
 	_lib.words_list = _script("format/reader.gd").read_words(box.path_join(UNITS))
 	_lib.progress_file = "user://shipped/progress.json"
 	_lib.campaign_file = "user://shipped/campaigns.json"
+	for file in [_lib.progress_file, _lib.campaign_file]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(file))
 	_lib.patience = 60000
 	var ids := PLACES.map(func(n: String) -> Dictionary:
 		return {folder = box.path_join("examples").path_join(n), name = str(_script("format/library.gd").mod_in(box.path_join("examples").path_join(n)).get("name", n)), ours = true})
@@ -28,6 +30,7 @@ func _tries() -> void:
 		for folder: String in options.packs.split(","):
 			ids.append({folder = folder, name = folder.get_file()})
 	_list = _lib.entries(ids, [])
+	var ids_again := ids.duplicate(true)
 	_check("every mission that comes with the mod can be played", not _list.is_empty() and _list.all(func(e: Dictionary) -> bool: return e.problems.is_empty()))
 	screens.show_page(_list)
 	await _wait(0.2)
@@ -40,6 +43,11 @@ func _tries() -> void:
 	for e in _list:
 		if only == "" or only in e.scenario:
 			await _mission(e)
+	# The page once more, with what was won and where the campaign stands.
+	_backdrop("page")
+	_list = _lib.entries(ids_again, [])
+	screens.show_page(_list)
+	await _picture("z-page-later")
 
 
 func _mission(e: Dictionary) -> void:
@@ -85,6 +93,9 @@ func _mission(e: Dictionary) -> void:
 		while from < run.heard.size() and run.heard[from][0] <= until:
 			_hear(run.heard[from], data, seat)
 			from += 1
+		if name != "card":
+			screens._talk.end_card()           # our clock jumps, so the title would still stand there
+			screens.tick(until)
 		await _picture("%s-%d-%s" % [e.scenario, most[name][2], name])
 	while from < run.heard.size():
 		_hear(run.heard[from], data, seat)
@@ -103,6 +114,15 @@ func _hear(x: Array, data: Dictionary, seat: String) -> void:
 		if m.m == "end":
 			m = m.merged({losses = {data.seats[seat].side: {men = 14, vehicles = 1}, "others": {men = 37, vehicles = 2}}})
 			m["record"] = _lib.record(screens._play.pack, screens._play.scenario, _lib.reader_for(screens._play.pack), m.ending, m.result == "won", m.seconds)
+			var play: Dictionary = {pack = screens._play.pack, scenario = screens._play.scenario}
+			var reader = _lib.reader_for(play.pack)
+			var next: Dictionary = _lib.next_mission(play, reader, m.ending, m.result == "won", m.get("remember", {}), _list, m.get("people", {}))
+			if not next.is_empty():
+				m["next"] = next.title
+			_lib.remember(_lib.id_of(play.pack), play.scenario, m.ending, m.result == "won", m.seconds)
+			var step: Dictionary = _lib.campaign().leads(play, reader, m.ending, m.result == "won", m.get("remember", {}), m.get("people", {}))
+			if not step.is_empty():
+				_lib.campaign().ended(_lib.id_of(play.pack), reader, step, m.get("remember", {}))
 		screens.show(m)
 
 

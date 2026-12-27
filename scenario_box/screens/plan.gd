@@ -154,7 +154,8 @@ func _draw_places() -> void:
 			draw_polyline(line, Color(0.78, 0.84, 0.9, 0.5), 1.5, true)
 	var goals := _list(content.get("goals"))
 	for name in spots:
-		if spots[name].wide <= 0.0:
+		# Where somebody only starts, their sign is enough.
+		if spots[name].wide <= 0.0 or not (name in goals or name in content.get("spots", [])):
 			continue
 		var at: Vector2 = put.call(spots[name].at)
 		var wide := maxf(spots[name].wide * scale_by, 14.0)
@@ -192,6 +193,31 @@ func _draw_places() -> void:
 		draw_circle(at, 12.0, Color(PAPER, 0.95), true, -1, true)
 		draw_arc(at, 12.0, 0, TAU, 28, look.GOLD, 1.6, true)
 		draw_string(look.font(700), at + Vector2(-12, 5), str(i + 1), HORIZONTAL_ALIGNMENT_CENTER, 24, 14, look.GOLD)
+
+
+	if not here.is_empty():
+		_legend(here.keys().any(func(key: Array) -> bool: return key[1]), here.keys().any(func(key: Array) -> bool: return not key[1]),
+			spots.keys().any(func(name: Variant) -> bool: return name in goals and spots[name].wide > 0.0))
+
+
+# What the signs mean, at the bottom.
+func _legend(own: bool, friends: bool, goal: bool) -> void:
+	var high: int = look.px(13)
+	var at := Vector2(16, size.y - 14 - high * 0.4)
+	for part in [["own", own], ["friends", friends], ["goal", goal]]:
+		if not part[1]:
+			continue
+		var text: String = look.say("plan." + part[0])
+		var wide: float = look.font(560).get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, high).x
+		if at.x + 34 + wide > size.x - 12:
+			return
+		if part[0] == "goal":
+			_dashes(at + Vector2(12, 0), 8.0, look.GOLD)
+		else:
+			_group(at + Vector2(12, 0), part[0] == "own", 0.7)
+		draw_string_outline(look.font(560), at + Vector2(32, high * 0.36), text, HORIZONTAL_ALIGNMENT_LEFT, -1, high, 6, PAPER)
+		draw_string(look.font(560), at + Vector2(32, high * 0.36), text, HORIZONTAL_ALIGNMENT_LEFT, -1, high, look.SOFT)
+		at.x += wide + 60
 
 
 func _drawing(what: Dictionary, spots: Dictionary, put: Callable, scale_by: float) -> void:
@@ -257,8 +283,8 @@ func _dashes(at: Vector2, wide: float, colour: Color) -> void:
 		draw_arc(at, wide, from, from + TAU / count * 0.55, 5, colour, 1.6, true)
 
 
-func _group(at: Vector2, own: bool) -> void:
-	var frame := Rect2(at - Vector2(17, 11), Vector2(34, 22))
+func _group(at: Vector2, own: bool, big := 1.0) -> void:
+	var frame := Rect2(at - Vector2(17, 11) * big, Vector2(34, 22) * big)
 	draw_rect(frame, look.OURS if own else Color(0.07, 0.1, 0.15, 0.95))
 	var inside: Color = PAPER if own else look.OURS
 	draw_line(frame.position, frame.end, inside, 1.4, true)

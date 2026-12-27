@@ -40,8 +40,8 @@ static func scenario_of(reader, campaign: String, mission: String) -> String:
 	return scenario if reader.scenarios.has(scenario) else ""
 
 
-## Which mission of a campaign each scenario is: {scenario: {"campaign" (its title), "number", "of"}}. `number` counts the missions on
-## the shortest way there, so two that stand in for one another have the same.
+## Which mission of a campaign each scenario is: {scenario: {"campaign" (its title), "number", "of", "fork"}}. `number` counts
+## the missions on the shortest way there, so two that stand in for one another have the same, and `fork` is true for them.
 static func chapters(reader) -> Dictionary:
 	var out := {}
 	for n in reader.campaigns:
@@ -66,8 +66,9 @@ static func chapters(reader) -> Dictionary:
 					if way is Dictionary:
 						next.append(str(way.get("to", "")))
 			number += 1 if any else 0
+		var numbers := mine.values()
 		for scenario in mine:
-			out[scenario] = {"campaign": reader.words(reader.campaigns[n].get("title", n)), "number": mine[scenario], "of": number}
+			out[scenario] = {"campaign": reader.words(reader.campaigns[n].get("title", n)), "number": mine[scenario], "of": number, "fork": numbers.count(mine[scenario]) > 1}
 	return out
 
 

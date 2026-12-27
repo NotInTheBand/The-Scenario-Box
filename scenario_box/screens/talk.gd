@@ -13,6 +13,9 @@ const LIFT := 138.0
 const WIDE := 640.0
 const NOTICE_TOP := 108.0
 const GOALS_WIDE := 300.0
+const NEWS_FOR := 5.0                  # how long a new goal, or one that is done, stands at the top
+const FRESH_FOR := 12.0                # how long it is marked in the list. After that, what is done is only counted
+const SOON := 30.0                     # a countdown that has less left than this
 const GOALS_TOP := 292.0
 ## Answers a question or skips a line without the mouse. The game uses F3, F4, F8 and F11, and the player may use any other for the battle.
 const KEY := KEY_F6
@@ -54,6 +57,12 @@ var _pressed_at := {}         # name -> when it was pressed, until the engine ha
 var _counter_rows := {}
 var _goals := {}
 var _goal_rows := {}
+var _changed := {}            # name of a goal -> when its state changed. Missing if that was before we looked
+var _began := -1.0            # battle time of the first `tick`. Later than a few seconds, and a saved battle goes on
+var _settles := INF           # when the list has to be made anew, because something isn't fresh any more
+var _news := []               # what is to be told at the top about goals: [kind, text, goal, state]
+var _told: PanelContainer
+var _told_until := 0.0
 var _making_room := false
 
 
@@ -159,6 +168,11 @@ func clear() -> void:
 	_drop(_notice)
 	_notice = null
 	_goals.clear()
+	_changed.clear()
+	_began = -1.0
+	_news.clear()
+	_drop(_told)
+	_told = null
 	_show_goals()
 	for name in _counters.keys():
 		show_counter({counter = name, state = "gone"})
@@ -168,6 +182,10 @@ func clear() -> void:
 
 func tick(battle_time: float) -> void:
 	now = battle_time
+	_began = now if _began < 0.0 or now < _began else _began
+	if now >= _settles:
+		_show_goals()
+	_tell_news()
 	if _line != null and _line_at.seconds > 0.0:
 		var gone := clampf((now - _line_at.from) / _line_at.seconds, 0.0, 1.0)
 		_line.left = 1.0 - gone
@@ -454,6 +472,9 @@ func end_card() -> void:
 ## A short message at the top, for notes and for trouble.
 func show_notice(text: String, colour: Color, seconds := 8.0) -> void:
 	_drop(_notice)
+	# Both have the same place. What was told about a goal can also be seen in the list.
+	_drop(_told)
+	_told = null
 	_notice = look.pane(14, colour)
 	_notice.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_notice.set_anchors_preset(Control.PRESET_CENTER_TOP)
@@ -478,16 +499,65 @@ func _put_notice() -> void:
 func show_goal(goal: Dictionary) -> void:
 	if goal.state == "gone":                   # the host took it back
 		_goals.erase(goal.goal)
+		_changed.erase(goal.goal)
 		_show_goals()
 		return
 	var before = _goals.get(goal.goal)
 	_goals[goal.goal] = goal
+	# What a saved battle, or one that somebody joins late, brings along at once is no news.
+	var known := _began > 3.0 and now - _began < 1.5
+	if (before == null or before.state != goal.state) and not known:
+		_changed[goal.goal] = now
+		if goal.state in ["open", "done", "failed"] and str(goal.text) != "":
+			_news.append([("extra" if goal.get("optional", false) else "new") if goal.state == "open" else goal.state, str(goal.text), goal.goal, goal.state])
 	_show_goals()
 	if not look.calm and (before == null or before.state != goal.state):
-		# A short glow, so a change is noticed.
-		var row: Control = _goal_rows[goal.goal]
+		# A short glow, so a change is noticed. One that was done long ago has no row.
+		var row: Control = _goal_rows.get(goal.goal)
+		if row == null:
+			return
 		row.modulate = Color(1.7, 1.6, 1.3)
 		row.create_tween().tween_property(row, "modulate", Color.WHITE, 2.5)
+
+
+# At the top, where nobody misses it: a new goal, or one that is done or failed. It waits for the title and for notices.
+func _tell_news() -> void:
+	if is_instance_valid(_told) and now >= _told_until:
+		_told.visibility_changed.connect(_told.queue_free)
+		look.leave(_told, 0.0)
+		_told = null
+	# Meanwhile it may be true no longer.
+	_news = _news.filter(func(one: Array) -> bool: return _goals.has(one[2]) and _goals[one[2]].state == one[3])
+	if _news.is_empty() or covered or [_told, _card, _notice].any(func(one) -> bool: return is_instance_valid(one) and one.visible):
+		return
+	var kind: String = _news[0][0]
+	var tone: Color = {"done": look.GOOD, "failed": look.THEIRS}.get(kind, look.GOLD)
+	_told = look.pane(14, tone)
+	_told.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_told.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_told.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_told.offset_top = NOTICE_TOP + below
+	_told.custom_minimum_size.x = 420 * (1.0 + (look.big - 1.0) * 0.6)
+	var all: VBoxContainer = look.column(6)
+	_told.add_child(all)
+	all.add_child(look.heading(look.say("goals.told_" + kind), tone))
+	var count := 0
+	while count < 3 and not _news.is_empty() and _news[0][0] == kind:
+		all.add_child(look.paragraph(_news.pop_front()[1], 3, 17, look.INK, 560))
+		count += 1
+	_root.add_child(_told)
+	_told_until = now + (NEWS_FOR + 1.5 * (count - 1)) * look.pace
+	_appear(_told)
+
+
+# A thin line that says how much of it is done.
+func _bar(on: Control, share: float, at_bottom := 0.0) -> void:
+	on.draw_rect(Rect2(0, on.size.y + at_bottom, on.size.x, 3), Color(1, 1, 1, 0.12))
+	on.draw_rect(Rect2(0, on.size.y + at_bottom, on.size.x * clampf(share, 0.0, 1.0), 3), look.GOLD)
+
+
+static func _share(of: Dictionary) -> float:
+	return float(of.get("have", 0)) / maxf(float(of.get("need", 1)), 0.001)
 
 
 ## A number or countdown above the goals. `counter`: counter (its name), state, text, have, perhaps need, unit.
@@ -506,13 +576,23 @@ func show_counter(counter: Dictionary) -> void:
 			text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			made.add_child(text)
 			made.add_child(look.label("", 20, look.GOLD, 680))
+			made.draw.connect(func() -> void:
+				if _counters.has(name) and _counters[name].has("need"):
+					_bar(made, _share(_counters[name]), 1.0))
 			_counter_rows[name] = made
 			_counters_list.add_child(made)
+			# The time stands first, then the numbers as they came.
+			if counter.get("unit") == "seconds":
+				_counters_list.move_child(made, _counters.values().filter(func(c: Dictionary) -> bool: return c.get("unit") == "seconds").size() - 1)
 		var row: Control = _counter_rows[name]
 		var have := float(counter.get("have", 0))
 		var number: String = look.clock(maxf(have, 0.0)) if counter.get("unit") == "seconds" else str(int(have)) if have == floorf(have) else "%.1f" % have
 		row.get_child(0).text = str(counter.get("text", ""))
 		row.get_child(1).text = look.say("goals.count", {have = number, need = int(counter.need)}) if counter.has("need") else number
+		row.queue_redraw()
+		if counter.get("unit") == "seconds" and have > 0.0 and have <= SOON and not look.calm:
+			row.get_child(1).modulate = Color(1.6, 1.6, 1.6)
+			row.create_tween().tween_property(row.get_child(1), "modulate", Color.WHITE, 0.7)
 	_show_boxes()
 
 
@@ -591,7 +671,15 @@ func _show_goals() -> void:
 	_goal_rows.clear()
 	var names := _goals.keys()
 	names.sort_custom(func(a: String, b: String) -> bool: return _goals[a].get("order", 0) < _goals[b].get("order", 0))
+	# What is open comes first, then what has just been done. The rest is only counted: the pause has all of it.
+	var fresh := func(name: String) -> bool: return now - _changed.get(name, -INF) < FRESH_FOR
+	var open_ones := names.filter(func(name: String) -> bool: return _goals[name].state == "open")
+	var just := names.filter(func(name: String) -> bool: return _goals[name].state != "open" and fresh.call(name))
+	_settles = INF
 	for name in names:
+		if fresh.call(name):
+			_settles = minf(_settles, _changed[name] + FRESH_FOR)
+	for name in open_ones + just:
 		var goal: Dictionary = _goals[name]
 		var tones := {done = look.GOOD, failed = look.THEIRS}
 		var open: bool = goal.state == "open"
@@ -603,13 +691,30 @@ func _show_goals() -> void:
 		both.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(both)
 		both.add_child(look.paragraph(goal.text, 3, 15, look.INK if open else look.FAINT, 520))
+		var under: HBoxContainer = look.row(8)
+		if open and fresh.call(name) and _changed[name] > 3.0:
+			under.add_child(look.label(look.say("goals.fresh"), 13, look.GOLD, 620))
 		if goal.get("optional", false):
-			both.add_child(look.label(look.say("goals.extra"), 13, look.FAINT))
+			under.add_child(look.label(look.say("goals.extra"), 13, look.FAINT))
+		if under.get_child_count() > 0:
+			both.add_child(under)
+		else:
+			under.free()
 		if open and goal.has("need"):
+			var line: Control = look.gap(8)
+			line.draw.connect(func() -> void: _bar(line, _share(goal), -4.0))
+			both.add_child(line)
 			var left := maxf(float(goal.need) - float(goal.get("have", 0)), 0.0)
 			var words: String = look.clock(left) if goal.get("unit") == "seconds" else look.say("goals.count", {have = int(goal.get("have", 0)), need = int(goal.need)})
 			row.add_child(look.label(words, 15, look.GOLD, 600))
 		_goals_list.add_child(row)
+	for state in ["done", "failed"]:
+		var count := names.filter(func(name: String) -> bool: return _goals[name].state == state and not fresh.call(name)).size()
+		if count > 0:
+			var row: HBoxContainer = look.row(10)
+			row.add_child(look.mark(state, look.GOOD if state == "done" else look.THEIRS, 18))
+			row.add_child(look.label(look.say("goals.count_" + state, {count = count}), 14, look.FAINT))
+			_goals_list.add_child(row)
 
 
 func _appear(what: Control) -> void:

@@ -1077,11 +1077,12 @@ func _remember(message: Dictionary) -> Dictionary:
 	_next = {} if _playing.has("others") else library.next_mission(_playing, _reader, mine[0], mine[1], message.get("remember", {}), screens._entries, message.get("people", {}))
 	if not _next.is_empty():
 		own["next"] = _next.title
-	if not _playing.has("others"):
-		own.merge(_keep_campaign(id, mine, message.get("remember", {}), message.get("people", {})))
 	var level: String = str(_playing.get("chosen", {}).get("difficulty", "")) if not _reader.levels(_reader.scenarios[_playing.scenario]).is_empty() else ""
 	if not library.remember(id, _playing.scenario, mine[0], mine[1], float(message.seconds), level, _was_helped()):
 		_note_error("Your progress couldn't be saved. Is the disk full? What was saved before is still there.")
+	# After the mission itself, so that the page takes the campaign for what was played last.
+	if not _playing.has("others"):
+		own.merge(_keep_campaign(id, mine, message.get("remember", {}), message.get("people", {})))
 	return own
 
 

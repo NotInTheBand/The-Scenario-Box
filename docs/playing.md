@@ -17,7 +17,7 @@ Every way through the player's half of the Box, step by step, for people who cha
 ## 1. Choose
 
 1. The main menu has the button **Scenarios**. If it can't be placed after an update of the game, F7 opens the page.
-2. The page shows the list on the left and the chosen scenario on the right: map, length, players, what it's about, own progress, needed mods. Whoever hasn't played it yet reads the first goals in the place of their progress, or the roles if there are several.
+2. The page shows the list on the left and the chosen scenario on the right: map, length, players, what it's about, own progress, needed mods. Whoever hasn't played it yet reads the first goals in the place of their progress, or the roles if there are several. A campaign is a line of numbered missions: what is won has a tick, and the next one is filled. Where people play against each other, "With others" is the main button.
    - Of the scenarios that come with the mod, the campaign stands first, and those for several players last. A mission of a campaign has its number. As long as nothing was played, the first one says that it's a good place to begin, and is chosen.
    - With several roles, **With others** leads to the lobbies.
    - Arrows choose, Enter or a double click plays, Esc leads back.
@@ -47,7 +47,7 @@ Without a briefing of its own a scenario starts straight away. With others the b
 
 ## 3. In battle
 
-1. Title, then goals at the right, talks at the bottom, notices at the top, names above people. An open goal with a place has a sign there, and so have words that the maker wrote on the map.
+1. Title, then goals at the right, talks at the bottom, notices at the top, names above people. A new goal, and one that is done or failed, is also told at the top for a few seconds, after the title. In the list the open ones come first, a new one says so, and what was done a while ago is only counted. An open goal with a place has a sign there, and so have words that the maker wrote on the map.
 2. When the story points to a place, a blue sign stands there for 20 seconds. If the place isn't in the window, the sign waits at its edge with an arrow. **F5** turns the view there, and pressed again to the place before.
 3. A choice shows its answers, how long there is, and what counts if nobody answers.
 4. While the game's own pause menu is open, a bar lies above it with the scenario's name and the time. **Goals and talks** shows all goals and everything that was said, with answers. **Start over** and **Back to Scenarios** ask once more, then do it. Starting over is quick, but craters stay, and so does what was destroyed. The bar says so and offers a fresh map beside it, which is loaded anew. In a try from the editor the last one leads back there.
@@ -69,7 +69,7 @@ Without a briefing of its own a scenario starts straight away. With others the b
 6. If the host changed the battle in Gods Eye View, the closing screen lists what they did, for everybody. The host can keep it there as a scenario of their own, with **Keep as a scenario**.
 7. How far a campaign has come and what it remembers is kept (`format/campaign.gd`). The page puts the mission where it goes on at the top, under "Your campaign", and Play goes on with what happened so far. Playing an older mission again changes nothing. Only **Next** after an older mission takes the campaign back there, and the closing screen says so before.
 
-Still rough: the Scenarios page has no place for a campaign as a whole. Who died and is in the campaign's `carry` doesn't come back in the next mission, but nothing on the page says so.
+Still rough: who died and is in the campaign's `carry` doesn't come back in the next mission, but nothing on the page says so.
 
 ## 5. Find a lobby and join
 

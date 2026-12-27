@@ -64,6 +64,9 @@ You don't have to change the map at all. Most good missions use it as it is.
 The upper rows on the left are things you put on the land: trenches, wire, mines, buildings, trees and things, and craters. The lower rows are the land itself: towns, roads, rivers, lakes, fords, woods, fields, plateaus and hills. Your first change to a row of the land makes that whole row yours, and it no longer comes from the map's code. A button above the map gives it back.
 
 - Lines such as trenches are clicked point by point. Right click ends them.
+- A road: click where it goes, corner by corner. "Round the bends" on the right makes the corners soft afterwards.
+- A new town has a name, which you can change on the right. If no road leads there, "Lead a road here" draws one to the nearest road.
+- A new trench or gun faces the nearest enemy group, or their starting place. The arrow on it shows which way that is.
 - A ford is a shallow place in a river. Click on the water, and men and vehicles can go through there without a bridge.
 - Fields: pull from corner to corner, or click around the edge. Choose what grows there. The rows follow the longest side. Every field takes the trees and bushes off its ground, also across a wood.
 - A river can get wider or narrower on its way: choose it and set its width at its end. The arrows on it show which end that is.

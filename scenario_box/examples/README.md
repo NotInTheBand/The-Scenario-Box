@@ -16,7 +16,7 @@ One platoon, one doctor, and a voice on the radio that says it is on your side. 
 
 | Mission | What it is | Worth copying for | What it leaves behind |
 | --- | --- | --- | --- |
-| `sallow_bridge` | *The Sallow Bridge*: hold the last bridge, and blow it or fetch six engineers first | A choice that changes the whole second half, a side goal that can fail without ending the mission | The bridge, the engineers |
+| `sallow_bridge` | *The Sallow Bridge*: hold the last bridge, and blow it or fetch six engineers first | Goals that teach by doing, a count and clocks on the screen, a choice that changes the whole second half, reminders for whoever hesitates | The bridge, the engineers |
 | `last_truck` | *The Last Truck*: a farm full of wounded and three trucks | A surprise that was hinted at, a choice, someone who takes over the lines of the dead | The doctor, the trucks |
 | `radio_silence` | *Radio Silence*: sneak up to a radio station | Soldiers who notice and need a moment to call, an alarm, somebody who gets away or is taken alive | The voice, Column Four |
 | `house_call` | *House Call*: fetch the doctor. Only if they stayed at the farm | A truck that follows when the way is open, an enemy who keeps their word | A truce, Captain Maren awake or not |

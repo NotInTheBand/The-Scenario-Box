@@ -71,7 +71,7 @@ func _fill_now() -> void:
 
 ## Puts the cursor into the name of what is chosen.
 func focus_name() -> void:
-	var field: LineEdit = mission_details.name_field if desk.work == "mission" else null
+	var field: LineEdit = mission_details.name_field if desk.work == "mission" else name_field
 	if field != null and is_instance_valid(field) and field.is_inside_tree():
 		field.grab_focus()
 		field.select_all()
@@ -140,15 +140,13 @@ func _one(id: String) -> void:
 	var entry: Dictionary = desk.entry(id)
 	var from_code: bool = desk.edits.entry(id) == null
 	var free: bool = not desk.is_locked(id)
+	var has_name: bool = desk.map_data.fields_of(layer, entry).has("name")
+	name_field = null
 	_all.add_child(look.heading(desk.kind_name(layer, str(entry.get("kind", "")))))
-	if from_code or not free or layer in ["places", "groups"]:
+	if from_code and not has_name or not free or layer in ["places", "groups"]:
 		_all.add_child(look.paragraph(desk.title_of(id), 2, 19, look.INK, 640))
 	else:
-		var name: LineEdit = parts.field(desk.name_of(id), func(text: String) -> void: _rename(id, text), "", 48)
-		name.add_theme_font_override("font", look.font(600))
-		name.add_theme_font_size_override("font_size", 16)
-		name.tooltip_text = desk.say("one.name_tip")
-		_all.add_child(name)
+		_name(id, has_name, entry)
 	if from_code:
 		_all.add_child(look.paragraph(desk.say(("one.map_yard" if entry.get("yard") == true else "one.map_house") if desk.houses.is_one(id) else "one.from_code"), 5, 13, look.FAINT))
 	if layer == "country.roads" and _meets_town(entry):
@@ -164,6 +162,12 @@ func _one(id: String) -> void:
 		_all.add_child(look.gap(2))
 		_fields([id])
 		_place(id, layer, entry)
+		if desk.can_round_off(id):
+			_all.add_child(parts.button(desk.say("one.round_off"), desk.round_off.bind(id), "", desk.say("one.round_off_tip")))
+		if layer == "country.towns" and not desk.has_road(id):
+			_all.add_child(look.gap(2))
+			_all.add_child(look.paragraph(desk.say("one.no_road"), 3, 13, look.FAINT))
+			_all.add_child(parts.button(desk.say("one.lead_road"), desk.lead_road_to.bind(id), "", desk.say("one.lead_road_tip")))
 		if layer == "country.lakes" and not desk.roads_around(id).is_empty():
 			_all.add_child(look.gap(2))
 			_all.add_child(parts.button(desk.say("one.lead_around"), desk.lead_around.bind(id), "", desk.say("one.lead_around_tip")))
@@ -207,8 +211,30 @@ func _kinds(ids: Array) -> void:
 	_all.add_child(parts.pair(desk.say("one.kind"), pick))
 
 
+## What people call it. A town has a name of its own that everybody reads. For all others it is the one in the file, written as people
+## write it.
+func _name(id: String, has_name: bool, entry: Dictionary) -> void:
+	var title: String = desk.title_of(id)
+	if has_name:
+		var own: Variant = entry.get("name")
+		var now: String = title if own is String and own != "" else ""
+		name_field = parts.field(now, func(text: String) -> void:
+			if text.strip_edges() != now:
+				desk.set_fields({"name": text.strip_edges() if text.strip_edges() != "" else null}), desk.say("one.nameless"), 60)
+	else:
+		name_field = parts.field(title, func(text: String) -> void:
+			if text.strip_edges() not in ["", title]:
+				_rename(id, text), "", 48)
+	name_field.add_theme_font_override("font", look.font(600))
+	name_field.add_theme_font_size_override("font_size", 16)
+	name_field.tooltip_text = desk.say("one.short_name", {"name": desk.name_of(id)})
+	_all.add_child(name_field)
+
+var name_field: LineEdit
+
+
 func _rename(id: String, text: String) -> void:
-	var now: String = desk.edits.rename(id, text.strip_edges().to_lower().replace(" ", "_"))
+	var now: String = desk.edits.rename(id, mission_details.short_name(text))
 	if now == "":
 		desk.tell(desk.edits.why)
 		fill()
@@ -250,7 +276,7 @@ func _fields(ids: Array) -> void:
 	var gone: bool = ids.any(func(id: String) -> bool: return desk.layer_of(id) == "changes" and is_same(desk.entry(id).get("gone"), true))
 	for f in all:
 		# A house that is gone has no damage, and one that stands keeps its yard anyway.
-		if f == "gone" or gone and f == "damage" or not gone and f == "keep_yard":
+		if f == "gone" or f == "name" and ids.size() == 1 or gone and f == "damage" or not gone and f == "keep_yard":
 			continue
 		_field(f, all[f], ids)
 

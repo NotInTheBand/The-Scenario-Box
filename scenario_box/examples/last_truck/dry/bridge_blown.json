@@ -6,10 +6,10 @@
   "then": [
     { "at": "2:00", "kill": "scouts" },
     { "at": "8:00", "kill": "ford_party" },
-    { "at": "12:00", "put": "rifles_north", "place": "road_home" },
-    { "at": "12:00", "put": "rifles_south", "place": "road_home" },
-    { "at": "12:00", "put": "gunners", "place": "road_home" },
-    { "at": "12:00", "put": "rockets", "place": "road_home" }
+    { "at": "10:30", "put": "rifles_north", "place": "road_home" },
+    { "at": "10:30", "put": "rifles_south", "place": "road_home" },
+    { "at": "10:30", "put": "gunners", "place": "road_home" },
+    { "at": "10:30", "put": "rockets", "place": "road_home" }
   ],
   "answers": { "sima": 1 },
   "expect": {

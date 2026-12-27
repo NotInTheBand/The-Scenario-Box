@@ -63,6 +63,9 @@
       "lines": [{ "who": "sergeant", "say": "More of them, behind the village! Get into the houses!", "by": "shout" }]
     }
   },
+  "endings": {
+    "won": { "result": "won", "title": "The village is yours", "text": "You took it, and they couldn't take it back." }
+  },
   "events": {
     "opening": {
       "name": "Opening",

@@ -93,6 +93,9 @@
     "counter": { "kind": "battle", "lines": [{ "who": "sergeant", "say": "They want it back! From the other side!", "by": "shout" }] },
     "tank_lost": { "kind": "battle", "lines": [{ "who": "sergeant", "say": "We've lost the tank. On foot, then.", "by": "radio" }] }
   },
+  "endings": {
+    "won": { "result": "won", "title": "The hilltop is yours", "text": "Rockets, a machine gun and a counter-attack couldn't stop you." }
+  },
   "events": {
     "opening": {
       "name": "Opening",

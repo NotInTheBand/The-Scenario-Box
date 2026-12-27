@@ -79,6 +79,9 @@
     },
     "pursuers": { "kind": "battle", "lines": [{ "who": "base", "say": "More of them are coming after you. Don't stop.", "by": "radio" }] }
   },
+  "endings": {
+    "won": { "result": "won", "title": "Home", "text": "They had stopped counting on anybody. You came all the same." }
+  },
   "events": {
     "opening": {
       "name": "Opening",

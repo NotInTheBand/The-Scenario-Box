@@ -78,6 +78,9 @@
       ]
     }
   },
+  "endings": {
+    "won": { "result": "won", "title": "Through", "text": "What was on the trucks got to where it's needed." }
+  },
   "events": {
     "opening": {
       "name": "Opening",

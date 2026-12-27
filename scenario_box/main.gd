@@ -7,6 +7,7 @@ const STUCK := 300.0       # seconds without a step while a battle loads, until 
 # What nobody needs before the main menu stands there. First what the Scenarios page asks for.
 const LATER := ["format/reader.gd", "format/checker.gd", "format/map_check.gd", "format/script.gd", "format/check_job.gd", "format/relief.gd", "format/fords.gd", "format/pieces.gd", "story/engine.gd",
 	"share/versions.gd", "share/unzip.gd", "share/packer.gd"]
+const IDLE_FOR := 1.0       # seconds without mouse or keys on the page, until the editor's parts are loaded ahead
 const KEY := KEY_F7        # opens the page when the button can't be put into the menu
 
 var api
@@ -49,6 +50,8 @@ var _next_look := 0.0
 var _no_step := 0.0        # seconds since the loading battle said something
 var _hidden_notice := ""
 var _page_is := 0          # what the folders held when the page was filled
+var _idle_for := 0.0       # seconds
+var _mouse_was := Vector2.ZERO
 var _later := []          # parts still to load, see LATER
 var _pill: Variant = null  # DefiladeSE's button
 var _time_for_pill := 0
@@ -265,6 +268,17 @@ func _load_later() -> void:
 		_note_error("A part of The Scenario Box is broken (%s). Install it again." % path)
 
 
+# Most who open the editor have looked at the page before. So its parts are loaded while they read and don't move anything, one in a frame.
+func _load_editor_ahead(seconds: float) -> void:
+	var mouse := get_viewport().get_mouse_position()
+	if not screens.page_is_in_front() or Input.is_anything_pressed() or mouse != _mouse_was or library.is_busy():
+		_idle_for = 0.0
+	_mouse_was = mouse
+	_idle_for += seconds
+	if _idle_for > IDLE_FOR:
+		editor.load_next()
+
+
 func _part(path: String) -> GDScript:
 	if not _parts.has(path):
 		_parts[path] = api.load_script(path) if FileAccess.file_exists(api.mod_dir.path_join(path)) else null
@@ -283,6 +297,7 @@ func _process(seconds: float) -> void:
 	_go_on_checking()
 	_go_on_looking()
 	_load_later()
+	_load_editor_ahead(seconds)
 	_next_look -= seconds
 	if _next_look <= 0.0:
 		_next_look = 0.5

@@ -256,6 +256,8 @@ func button(text: String, main := false) -> Button:
 	for b in [plain_box, lit, off]:
 		b.set_border_width_all(1)
 		b.border_color = LINE if strong else Color(1, 1, 1, 0.14)
+	if strong:                       # what can't be pressed has no frame, or it looks like the others
+		off.border_color = Color.TRANSPARENT
 	made.add_theme_stylebox_override("normal", plain_box)
 	made.add_theme_stylebox_override("hover", lit)
 	made.add_theme_stylebox_override("pressed", lit)

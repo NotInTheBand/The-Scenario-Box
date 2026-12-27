@@ -42,6 +42,7 @@ var _person := -1                    # and whose it is
 var _opening := false
 var _leaving := false               # the host's second press on Leave is awaited
 var _note: Label
+var _above: Label          # the same words over the buttons, where there is no room between them
 var _calm := false                   # what it says is no trouble
 var _write: LineEdit
 var _eye_seen := []                 # what the question about Gods Eye View was about
@@ -104,6 +105,7 @@ func note(text: String, calm := false) -> void:
 	if _note != null:
 		_note.text = look.plain(text)
 		_note.add_theme_color_override("font_color", look.SOFT if calm else look.WARN)
+		_fit_note()
 
 
 # --- The list -------------------------------------------------------------------------------------------
@@ -631,7 +633,7 @@ func _leave() -> void:
 
 func _say_leave(sure: bool) -> void:
 	_leaving = sure
-	_note.self_modulate.a = 0.0 if sure else 1.0      # it still keeps the others at the right
+	_fit_note()
 	for b in _all.find_children("*", "Button", true, false):
 		if b.get_meta("id", "") == "together.leave":
 			b.text = look.say("together.leave_sure" if sure else "together.leave").to_upper()
@@ -1055,6 +1057,23 @@ func _note_in(foot: Control) -> void:
 	_note.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	foot.add_child(_note)
+	_above = look.paragraph("", 3, 14, look.WARN)
+	_above.hide()
+	_all.add_child(_above)
+	_all.move_child(foot, -1)
+	_note.resized.connect(_fit_note)
+
+
+# What went wrong has to be readable, also in a small window with large text.
+func _fit_note() -> void:
+	if _above == null or not is_instance_valid(_above):
+		return
+	var wide: float = _note.get_theme_font("font").get_string_size(_note.text, HORIZONTAL_ALIGNMENT_LEFT, -1, _note.get_theme_font_size("font_size")).x
+	var fits := wide <= maxf(_note.size.x, 1.0) * 1.7           # two lines, which never fill up
+	_above.visible = not fits and not _leaving
+	_above.text = _note.text
+	_above.add_theme_color_override("font_color", _note.get_theme_color("font_color"))
+	_note.self_modulate.a = 1.0 if fits and not _leaving else 0.0      # it still keeps the others at the right
 
 
 func _answer(box: Control, key: String, message: Dictionary, main := false) -> void:

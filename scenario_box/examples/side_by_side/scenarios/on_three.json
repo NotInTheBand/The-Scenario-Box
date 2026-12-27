@@ -88,7 +88,7 @@
           "name": "@three.second",
           "value": "wren_second",
           "of": {
-            "snipers": { "name": "@three.second.snipers" },
+            "snipers": { "name": "@three.second.snipers", "about": "@three.second.snipers.about" },
             "scouts": { "name": "@three.second.scouts", "about": "@three.second.scouts.about" }
           }
         }
@@ -108,7 +108,10 @@
         "guards": {
           "name": "@three.guards",
           "value": "mole_guards",
-          "of": { "gun": { "name": "@three.guards.gun" }, "raiders": { "name": "@three.guards.raiders" } }
+          "of": {
+            "gun": { "name": "@three.guards.gun", "about": "@three.guards.gun.about" },
+            "raiders": { "name": "@three.guards.raiders", "about": "@three.guards.raiders.about" }
+          }
         }
       }
     },
@@ -128,7 +131,7 @@
           "value": "badger_heavy",
           "of": {
             "rockets": { "name": "@three.heavy.rockets", "about": "@three.heavy.rockets.about" },
-            "gun": { "name": "@three.heavy.gun" }
+            "gun": { "name": "@three.heavy.gun", "about": "@three.heavy.gun.about" }
           }
         }
       }

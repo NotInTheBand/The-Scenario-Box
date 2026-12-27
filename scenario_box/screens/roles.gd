@@ -5,6 +5,7 @@ extends RefCounted
 ## go into labels.
 
 const FACE := 48.0
+const SHORT := 28                  # so many letters fit into one line beside the roles, also in large text
 const PARTS := [["troops", "ACCENT"], ["wins", "GOLD"], ["strong", "GOOD"], ["weak", "WARN"]]
 
 var look: RefCounted
@@ -223,8 +224,9 @@ func _choices(box: Control, v: Dictionary, s: Dictionary, beside: int, give := -
 		grid.add_theme_constant_override("v_separation", 6)
 		box.add_child(grid)
 		var now: String = _mine_to_be.get(s.seat, {}).get(c.choice, s.picks.get(c.choice, "")) if s.free else s.picks.get(c.choice, "")
+		var long: bool = beside > 1 or c.of.any(func(a: Dictionary) -> bool: return a.about.length() > SHORT)
 		for a in c.of:
-			var made := _answer(a.name, a.about, a.answer == now, 1 if beside == 1 else 2)
+			var made := _answer(a.name, a.about, a.answer == now, 2 if long else 1)
 			win._name(made, "pick_%s_%s_%s" % [s.seat, c.choice, a.answer])
 			made.disabled = v.running or not s.mine and not s.free and give < 0
 			made.pressed.connect(func() -> void: _pick(s, c.choice, a.answer, give))

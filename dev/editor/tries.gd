@@ -1404,7 +1404,7 @@ func _layers_and_details() -> void:
 	await t.key(KEY_ENTER)
 	ok("it can be renamed", edits.entry("works.front_line") != null and desk.chosen == ["works.front_line"])
 	name = w._details._all.find_children("*", "LineEdit", true, false)[0]
-	ok("and is called in the field as in the list", name.text == "Front Line" and t.button("Front Line") != null)
+	ok("and is called in the field as in the list", name.text == "Front line" and t.button("Front line") != null)
 	await t.key(KEY_Z, true)
 	await t.key(KEY_A, true)
 	ok("Ctrl+A chooses the layer", desk.chosen.size() == edits.ids("works").size())

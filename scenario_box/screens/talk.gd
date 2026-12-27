@@ -264,7 +264,7 @@ func show_line(line: Dictionary) -> void:
 	sheet.add_child(across)
 	var face: Control = portrait_script.new()
 	face.look = look
-	face.person = {picture = line.get("picture"), colour = colour, soldier = line.get("soldier", false), radio = by == "radio"}
+	face.person = {picture = line.get("picture"), colour = colour, soldier = line.get("soldier", false), radio = by == "radio", called = str(line.get("name", ""))}
 	var silent: bool = line.get("silent", false)
 	face.custom_minimum_size = Vector2(56, 66) if silent else Vector2(88, 104)
 	across.add_child(face)

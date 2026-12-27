@@ -232,7 +232,7 @@ Everything works without a recording, because every line can be read. Add voices
 - Add files takes .ogg sounds and .png or .jpg pictures. You can also drop them onto the window.
 - Copy the lines to record gives a list with every line and the name its file should get. A file with that name finds its line by itself.
 - The loudspeaker beside a line chooses a recording by hand.
-- A person or a role gets a face in its panel on the right.
+- A person or a role gets a face in its panel on the right. Whoever has none is drawn: the figure comes from their name, so it is the same in talks, briefings and the lobby. "Capt." or "Sgt." in front of a name changes what they wear.
 - Music plays from a moment you choose, or a trigger starts it.
 - Use only what you made yourself or are allowed to share.
 

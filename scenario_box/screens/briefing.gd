@@ -161,12 +161,12 @@ func _line(line: Dictionary, numbered: bool, goes_on: bool) -> Control:
 		row.add_child(number)
 	var both: VBoxContainer = look.column(1)
 	both.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	# A face only where the maker gave one: drawn figures would only take room away from the text here.
-	if briefing.lines.any(func(l: Dictionary) -> bool: return l.get("picture") != null):
+	# Drawn figures only where there is room for them. A face that the maker gave is always there.
+	if briefing.lines.any(func(l: Dictionary) -> bool: return l.get("picture") != null) or briefing.lines.size() <= 7 and look.big < 1.25 and briefing.lines.any(func(l: Dictionary) -> bool: return l.name != ""):
 		var face: Control = portrait_script.new() if not goes_on else Control.new()
 		if not goes_on:
 			face.look = look
-			face.person = {picture = line.get("picture"), colour = line.colour, soldier = line.get("soldier", false), radio = line.get("by") == "radio"}
+			face.person = {picture = line.get("picture"), colour = line.colour, soldier = line.get("soldier", false), radio = line.get("by") == "radio", called = line.name}
 		face.custom_minimum_size = Vector2(look.px(52), look.px(62) if not goes_on else 0)
 		face.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		row.add_child(face)

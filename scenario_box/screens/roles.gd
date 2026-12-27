@@ -380,7 +380,7 @@ func face(s: Dictionary, v: Dictionary, side: float) -> Control:
 	if seen != null or s.face:
 		made = portrait_script.new()
 		made.look = look
-		made.person = {"picture": seen, "colour": tone}
+		made.person = {"picture": seen, "colour": tone, "called": s.name}
 	else:
 		made = Sign.new()
 		made.unit = s.unit

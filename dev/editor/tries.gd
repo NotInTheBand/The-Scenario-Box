@@ -3447,7 +3447,7 @@ func _next_and_play() -> void:
 	await escape(2)
 	ok("an empty trigger doesn't count: " + list.next(), list.next() != "play")
 	mission.put(mission.ids("triggers")[0], {"name": "Never", "when": {"after": "90:00"}, "do": [{"wait": "0:01"}]})
-	await t._wait(0.3)
+	w.check()          # on a slow computer it takes longer than one waits here
 	ok("then it is played", list.next() == "play")
 	edits.set_part(["title"], "Not saved")
 	var before: Dictionary = edits.scenario.duplicate(true)

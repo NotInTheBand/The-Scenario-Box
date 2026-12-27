@@ -3005,6 +3005,7 @@ func hold_piece(file: String) -> void:
 	if not read.get("piece") is Dictionary or read.piece.is_empty():
 		toast(_say("pieces.broken", {"what": file.get_file().get_basename(), "why": ""}))
 		return
+	_toast_left = minf(_toast_left, 0.4)         # what to do with the piece stands in the same place
 	hand.hold_copy(read.piece, true, ALONG.get(file.get_file().get_basename(), -1) if file.begins_with(home) else -1)
 	_show_hint()
 

@@ -446,7 +446,7 @@ func inside(frame: Rect2) -> Array:
 
 ## One thing as it would lie there. `look_` as in symbols.draw, and "bad" if it doesn't fit there, "over" under the pointer.
 func draw_thing(on: CanvasItem, layer: String, entry: Dictionary, look_ := "", by := Vector2.ZERO) -> void:
-	var alpha := 0.6 if look_ == "ghost" else 0.25 if look_ == "hint" else 0.8 if look_ == "over" else 1.0
+	var alpha := 0.9 if look_ == "ghost" else 0.25 if look_ == "hint" else 0.8 if look_ == "over" else 1.0
 	var points: PackedVector2Array = map_data.points_of(layer, entry)
 	if points.is_empty():
 		return
@@ -728,7 +728,8 @@ func _line(on: CanvasItem, points: PackedVector2Array, colour: Color, head: bool
 
 func _stroke(on: CanvasItem, line: PackedVector2Array, colour: Color) -> void:
 	if line.size() > 1:
-		on.draw_polyline(line, Color(symbols.INK, colour.a * 0.5), 4.0, true)
+		# The dark edge is what shows on snow.
+		on.draw_polyline(line, Color(symbols.INK, colour.a * 0.75), 4.5, true)
 		on.draw_polyline(line, colour, 2.0, true)
 
 
@@ -873,5 +874,8 @@ func _facing(on: CanvasItem, p: Vector2, facing: float, colour: Color, long := 1
 	var way: Vector2 = map_data.direction(facing)
 	var to := to_screen(p + way * long)
 	if from.distance_to(to) > 4.0:
+		var way_there := (to - from).normalized()
+		on.draw_line(from, to, Color(symbols.INK, colour.a * 0.75), 5.0, true)
+		symbols.head(on, to + way_there * 2.0, way_there, Color(symbols.INK, colour.a * 0.75), 13.0)
 		on.draw_line(from, to, colour, 2.5, true)
-		symbols.head(on, to, (to - from).normalized(), colour, 9.0)
+		symbols.head(on, to, way_there, colour, 9.0)

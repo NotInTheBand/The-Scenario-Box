@@ -216,6 +216,9 @@ func _press(event: InputEventMouseButton) -> void:
 func _press_with_tool(event: InputEventMouseButton) -> void:
 	var at := _snap(event.position, event)
 	var layer: String = desk.tool.layer
+	if desk.is_land(layer) and desk.map_data.half_of(desk.edits.scenario.get("map", {}), desk.survey) <= 0.0:
+		desk.tell(desk.say("problem.no_map"))           # the map would lie across it once it is chosen
+		return
 	if desk.tool_shape() in ["line", "area"]:
 		at = desk.kept_in(at, layer)
 	match desk.tool_shape():

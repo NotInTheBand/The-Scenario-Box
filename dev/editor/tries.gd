@@ -4298,6 +4298,22 @@ func _never_stuck() -> void:
 	await t.push(say("pick.use"))
 	await t._wait(0.4)
 
+	# Back to before the map: nothing stands still for ever, and what needs a map leads to the list of maps.
+	w.undo()
+	await t._wait(0.3)
+	ok("without its map nothing is worked out any more", not list.is_done("map") and not w.view.stale and w._no_map.visible)
+	await layer("country.rivers")
+	await t.push("River")
+	await t.drag([on(-100, 0), on(0, 20), on(100, 0)])
+	ok("no land is drawn before there is a map", edits.ids("country.rivers").is_empty() and w._toast_text.text == say("problem.no_map"))
+	await escape(2)
+	await t.push(say("top.walk"))
+	ok("and looking in 3D asks for a map first", w._picker != null and w.mode == "map")
+	w._close_picker()
+	w.redo()
+	await _until(func() -> bool: return not w.view.stale, 5.0)
+	ok("the map comes back with redo: %s" % [[list.is_done("map"), w.view.half, w.view.stale]], list.is_done("map") and w.view.half > 0.0 and not w.view.stale)
+
 	# Beside the map.
 	await t.push(say("next.do_ours"))
 	w.view.zoom = 0.4

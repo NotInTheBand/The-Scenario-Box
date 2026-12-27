@@ -1189,7 +1189,7 @@ func _changed(ids: Array) -> void:
 	_tests_late = true
 	dry.changed()
 	for id in ids:
-		if str(id).begins_with("country") or str(id) == "map" or str(id).begins_with("map.country"):
+		if first_steps.is_done("map") and (str(id).begins_with("country") or str(id) == "map" or str(id).begins_with("map.country")):
 			_wait_survey = SURVEY_AFTER
 			view.stale = mode != "walking"         # the ground that stands there is still the one before
 		if str(id).begins_with("sides"):
@@ -1242,6 +1242,7 @@ func _follow_map() -> void:
 		_ask += 1            # an answer about the map from before may still come
 		_wait_survey = -1.0
 		_late_survey = {}
+		view.stale = false
 		return
 	_wait_survey = SURVEY_AFTER
 	view.stale = true
@@ -5249,6 +5250,9 @@ func _walk_or_back() -> void:
 	_put_down()
 	if mode == "walking":
 		said.emit({"m": "back"})
+		return
+	if not first_steps.is_done("map"):
+		open_picker()             # nothing to look at yet
 		return
 	check()
 	# A trigger that isn't finished keeps nothing from being built.

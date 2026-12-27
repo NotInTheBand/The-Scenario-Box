@@ -203,7 +203,7 @@
   "three.t.chat_3": "It's getting grey behind the barracks. Whatever you do, do it soon.",
   "three.t.chat_4": "One more minute, and they can count us from up there.",
   "three.t.guests_mast": "Bad luck: three more of them went to the radio truck. Send the most people there.",
-  "three.t.guests_fuel": "Bad luck: three more of them went to the fuel trucks to get warm. Take the most people there.",
+  "three.t.guests_fuel": "Bad luck: three more went to the fuel trucks to get warm. Take the most people there.",
   "three.t.guests_gun": "Bad luck: three more of them went up to the gun carrier. Take the most people there.",
   "three.t.seen_mast": "One at the radio truck has seen us! He's running for the bell. Stop him!",
   "three.t.seen_fuel": "The fuel guards have seen us! One of them runs for the bell. Stop them!",
@@ -316,7 +316,7 @@
   "night.t.north_seen_again": "North road again. I count until I run out of fingers.",
   "night.t.south_seen": "They've passed the south wood. One minute, not more.",
   "night.t.south_seen_again": "South again. They've brought friends.",
-  "night.t.in_village": "They're between the houses! If they get it to themselves for half a minute, I pull the plug!",
+  "night.t.in_village": "They're between the houses! If they keep the village for half a minute, it's gone!",
   "night.t.warn_east": "First ones are coming, over the east field. They're not even hurrying.",
   "night.t.warn_north": "North! They're coming down the road, and through the woods beside it!",
   "night.t.warn_south": "Engines in the south. That isn't the lorry.",
@@ -351,5 +351,9 @@
   "loads.x.trucks_stand": "The trucks are still standing here! Send one to every village, and wait beside them.",
   "loads.x.trucks_still_stand": "They wait at the well with their suitcases. Somebody has to drive there!",
   "loads.x.clock_seven": "Seven minutes on the clock. Loads over the river: {saved}. I've counted twice.",
-  "loads.x.clock_four": "Four and a half minutes. Over the river: {saved}. On the road: {aboard}. Keep going!"
+  "loads.x.clock_four": "Four and a half minutes. Over the river: {saved}. On the road: {aboard}. Keep going!",
+  "three.x.search_1": "They're searching the houses. Good. We're not in the houses.",
+  "three.x.search_2": "They've lost us. Go for the next one before they find us again!",
+  "three.x.search_3": "Get me to the next one. I only need a few quiet seconds.",
+  "three.x.search_4": "They're still looking for you, and the sun is on their side. Hurry up!"
 }

@@ -429,6 +429,76 @@
       "kind": "battle",
       "heard_by": "everyone",
       "lines": [{ "who": "sexton", "say": "@bells.x.two_minutes", "by": "radio" }]
+    },
+    "guns_soon_west": {
+      "kind": "battle",
+      "heard_by": "west",
+      "lines": [{ "who": "ringer_west", "say": "@bells.x.guns_soon_west", "by": "radio" }]
+    },
+    "guns_soon_east": {
+      "kind": "battle",
+      "heard_by": "east",
+      "lines": [{ "who": "ringer_east", "say": "@bells.x.guns_soon_east", "by": "radio" }]
+    },
+    "ahead_1_west": {
+      "kind": "battle",
+      "heard_by": "west",
+      "lines": [{ "who": "ringer_west", "say": "@bells.x.ahead_1_west", "by": "radio" }]
+    },
+    "behind_1_west": {
+      "kind": "battle",
+      "heard_by": "west",
+      "lines": [{ "who": "ringer_west", "say": "@bells.x.behind_1_west", "by": "radio" }]
+    },
+    "ahead_1_east": {
+      "kind": "battle",
+      "heard_by": "east",
+      "lines": [{ "who": "ringer_east", "say": "@bells.x.ahead_1_east", "by": "radio" }]
+    },
+    "behind_1_east": {
+      "kind": "battle",
+      "heard_by": "east",
+      "lines": [{ "who": "ringer_east", "say": "@bells.x.behind_1_east", "by": "radio" }]
+    },
+    "ahead_2_west": {
+      "kind": "battle",
+      "heard_by": "west",
+      "lines": [{ "who": "ringer_west", "say": "@bells.x.ahead_2_west", "by": "radio" }]
+    },
+    "behind_2_west": {
+      "kind": "battle",
+      "heard_by": "west",
+      "lines": [{ "who": "ringer_west", "say": "@bells.x.behind_2_west", "by": "radio" }]
+    },
+    "ahead_2_east": {
+      "kind": "battle",
+      "heard_by": "east",
+      "lines": [{ "who": "ringer_east", "say": "@bells.x.ahead_2_east", "by": "radio" }]
+    },
+    "behind_2_east": {
+      "kind": "battle",
+      "heard_by": "east",
+      "lines": [{ "who": "ringer_east", "say": "@bells.x.behind_2_east", "by": "radio" }]
+    },
+    "ahead_3_west": {
+      "kind": "battle",
+      "heard_by": "west",
+      "lines": [{ "who": "ringer_west", "say": "@bells.x.ahead_3_west", "by": "radio" }]
+    },
+    "behind_3_west": {
+      "kind": "battle",
+      "heard_by": "west",
+      "lines": [{ "who": "ringer_west", "say": "@bells.x.behind_3_west", "by": "radio" }]
+    },
+    "ahead_3_east": {
+      "kind": "battle",
+      "heard_by": "east",
+      "lines": [{ "who": "ringer_east", "say": "@bells.x.ahead_3_east", "by": "radio" }]
+    },
+    "behind_3_east": {
+      "kind": "battle",
+      "heard_by": "east",
+      "lines": [{ "who": "ringer_east", "say": "@bells.x.behind_3_east", "by": "radio" }]
     }
   },
   "events": {
@@ -1135,7 +1205,59 @@
     },
     "bells_count_now": { "when": { "after": "1:00" }, "do": [{ "talk": "bells_count", "meanwhile": true }] },
     "ten_minutes_gone": { "when": { "after": "10:00" }, "do": [{ "talk": "ten_minutes", "meanwhile": true }] },
-    "two_minutes_left": { "when": { "after": "13:00" }, "do": [{ "talk": "two_minutes", "meanwhile": true }] }
+    "two_minutes_left": { "when": { "after": "13:00" }, "do": [{ "talk": "two_minutes", "meanwhile": true }] },
+    "guns_wake_up": {
+      "when": { "after": "2:25" },
+      "do": [{ "talk": "guns_soon_west", "meanwhile": true }, { "talk": "guns_soon_east", "meanwhile": true }]
+    },
+    "how_it_stands_1": {
+      "when": { "after": "6:10" },
+      "do": [
+        { "if": { "is": "=west_points == east_points" }, "then": [{ "return": true }] },
+        {
+          "if": { "is": "=west_points >= east_points" },
+          "then": [{ "talk": "ahead_1_west", "meanwhile": true }],
+          "else": [{ "talk": "behind_1_west", "meanwhile": true }]
+        },
+        {
+          "if": { "is": "=east_points >= west_points" },
+          "then": [{ "talk": "ahead_1_east", "meanwhile": true }],
+          "else": [{ "talk": "behind_1_east", "meanwhile": true }]
+        }
+      ]
+    },
+    "how_it_stands_2": {
+      "when": { "after": "8:40" },
+      "do": [
+        { "if": { "is": "=west_points == east_points" }, "then": [{ "return": true }] },
+        {
+          "if": { "is": "=west_points >= east_points" },
+          "then": [{ "talk": "ahead_2_west", "meanwhile": true }],
+          "else": [{ "talk": "behind_2_west", "meanwhile": true }]
+        },
+        {
+          "if": { "is": "=east_points >= west_points" },
+          "then": [{ "talk": "ahead_2_east", "meanwhile": true }],
+          "else": [{ "talk": "behind_2_east", "meanwhile": true }]
+        }
+      ]
+    },
+    "how_it_stands_3": {
+      "when": { "after": "11:40" },
+      "do": [
+        { "if": { "is": "=west_points == east_points" }, "then": [{ "return": true }] },
+        {
+          "if": { "is": "=west_points >= east_points" },
+          "then": [{ "talk": "ahead_3_west", "meanwhile": true }],
+          "else": [{ "talk": "behind_3_west", "meanwhile": true }]
+        },
+        {
+          "if": { "is": "=east_points >= west_points" },
+          "then": [{ "talk": "ahead_3_east", "meanwhile": true }],
+          "else": [{ "talk": "behind_3_east", "meanwhile": true }]
+        }
+      ]
+    }
   },
   "own_steps": {
     "ring": {

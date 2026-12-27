@@ -139,7 +139,8 @@
     "bell_west": { "type": "number", "start": 0, "least": 0, "most": 30 },
     "bell_east": { "type": "number", "start": 0, "least": 0, "most": 30 },
     "extra": { "type": "word", "start": "none", "of": ["none", "mast", "fuel", "gun"] },
-    "whistled": { "type": "switch", "start": false }
+    "whistled": { "type": "switch", "start": false },
+    "searched": { "type": "number", "start": 0, "least": 0, "most": 9 }
   },
   "places": {
     "boats": { "at": [-150, 350], "radius": 45 },
@@ -269,7 +270,11 @@
     "chat_6": { "kind": "chatter", "lines": [{ "who": "heron", "say": "@three.x.chat_6", "by": "radio" }] },
     "chat_7": { "kind": "chatter", "lines": [{ "who": "badger", "say": "@three.x.chat_7", "by": "radio" }] },
     "chat_8": { "kind": "chatter", "lines": [{ "who": "mole", "say": "@three.x.chat_8", "by": "radio" }] },
-    "chat_9": { "kind": "chatter", "lines": [{ "who": "badger", "say": "@three.x.chat_9", "by": "radio" }] }
+    "chat_9": { "kind": "chatter", "lines": [{ "who": "badger", "say": "@three.x.chat_9", "by": "radio" }] },
+    "search_1": { "kind": "battle", "lines": [{ "who": "wren", "say": "@three.x.search_1", "by": "radio" }] },
+    "search_2": { "kind": "battle", "lines": [{ "who": "badger", "say": "@three.x.search_2", "by": "radio" }] },
+    "search_3": { "kind": "battle", "lines": [{ "who": "mole", "say": "@three.x.search_3", "by": "radio" }] },
+    "search_4": { "kind": "battle", "lines": [{ "who": "heron", "say": "@three.x.search_4", "by": "radio" }] }
   },
   "events": {
     "opening": {
@@ -1029,6 +1034,19 @@
         ]
       },
       "do": [{ "talk": "chat_9", "meanwhile": true }]
+    },
+    "they_search": {
+      "note": "After the bell, while nothing goes off, somebody says something now and then.",
+      "when": { "all": [{ "value": "alarm" }, { "value": "charges", "at_most": 1 }, { "not": { "value": "called_it" } }] },
+      "stays_true": "1:45",
+      "repeat": { "rest": "0:05", "most": 4 },
+      "do": [
+        { "add": "searched", "by": 1 },
+        { "if": { "value": "searched", "equals": 1 }, "then": [{ "talk": "search_1", "meanwhile": true }] },
+        { "if": { "value": "searched", "equals": 2 }, "then": [{ "talk": "search_2", "meanwhile": true }] },
+        { "if": { "value": "searched", "equals": 3 }, "then": [{ "talk": "search_3", "meanwhile": true }] },
+        { "if": { "value": "searched", "equals": 4 }, "then": [{ "talk": "search_4", "meanwhile": true }] }
+      ]
     }
   },
   "own_steps": {

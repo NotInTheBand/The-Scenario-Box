@@ -342,7 +342,6 @@
     "on_the_way": { "when": { "all": [{ "after": "0:50" }, { "not": { "shot_at": "lantern" } }, { "not": { "done": "open_orsa" } }] }, "do": [{ "talk": "on_the_way" }] },
     "still_here": {
       "when": { "all": [{ "after": "3:30" }, { "not": { "done": "open_orsa" } }, { "not": { "enters": "orsa", "who": "lantern" } }] },
-      "repeat": { "most": 2, "rest": "2:00" },
       "do": [{ "talk": "still_here" }]
     },
     "still_here_later": {

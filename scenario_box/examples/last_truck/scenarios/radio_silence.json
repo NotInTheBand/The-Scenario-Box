@@ -207,6 +207,7 @@
         { "who": "voss", "say": "@radio_silence.noise.1", "by": "radio" }
       ]
     },
+    "go_on_later": { "kind": "battle", "lines": [{ "who": "voss", "say": "@radio_silence.go_on_later.1", "by": "radio" }] },
     "go_on": { "kind": "battle", "lines": [{ "who": "voss", "say": "@radio_silence.go_on.1", "by": "radio" }] },
     "quiet_now": {
       "kind": "chatter",
@@ -278,10 +279,13 @@
     "two_minutes": { "when": { "all": [{ "after": "8:00" }, { "not": { "value": "down" } }] }, "do": [{ "talk": "two_minutes" }] },
     "no_answer": { "when": { "all": [{ "after": "12:30" }, { "not": { "value": "down" } }] }, "do": [{ "talk": "no_answer" }] },
     "last_minutes": { "when": { "all": [{ "value": "light_left", "at_most": 140 }, { "not": { "value": "down" } }] }, "do": [{ "talk": "last_minutes" }] },
+    "go_on_later": {
+      "when": { "all": [{ "after": "4:55" }, { "enters": "start", "who": "lantern", "share": "half" }, { "not": { "value": "down" } }] },
+      "do": [{ "talk": "go_on_later" }]
+    },
     "go_on": {
       "when": { "all": [{ "enters": "start", "who": "lantern", "share": "half" }, { "not": { "value": "down" } }] },
       "stays_true": "1:45",
-      "repeat": { "most": 2, "rest": "1:30" },
       "do": [{ "talk": "go_on" }]
     },
     "noise_offer": {

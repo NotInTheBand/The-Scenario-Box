@@ -283,6 +283,7 @@
       ]
     },
     "five_minutes": { "kind": "story", "lines": [{ "who": "voss", "say": "@their_frequency.five_minutes.1", "by": "radio" }] },
+    "go_on_later": { "kind": "battle", "lines": [{ "who": "voss", "say": "@their_frequency.go_on_later.1", "by": "radio" }] },
     "go_on": { "kind": "battle", "lines": [{ "who": "voss", "say": "@their_frequency.go_on.1", "by": "radio" }] },
     "two_minutes": { "kind": "battle", "lines": [{ "who": "voss", "say": "@their_frequency.two_minutes.1", "by": "radio" }] },
     "lind_down": { "kind": "story", "lines": [{ "who": "reyk", "say": "@their_frequency.lind_down.1", "by": "radio" }] },
@@ -508,10 +509,13 @@
       "do": [{ "talk": "halfway" }]
     },
     "five_minutes": { "when": { "value": "light_left", "at_most": 300 }, "do": [{ "talk": "five_minutes" }] },
+    "go_on_later": {
+      "when": { "all": [{ "after": "6:30" }, { "enters": "start", "who": "lantern", "share": "half" }, { "value": "targets", "equals": 0 }] },
+      "do": [{ "talk": "go_on_later" }]
+    },
     "go_on": {
       "when": { "enters": "start", "who": "lantern", "share": "half" },
       "stays_true": "2:00",
-      "repeat": { "most": 3, "rest": "2:30" },
       "do": [{ "if": { "value": "targets", "equals": 0 }, "then": [{ "talk": "go_on" }] }]
     },
     "pick_one": {

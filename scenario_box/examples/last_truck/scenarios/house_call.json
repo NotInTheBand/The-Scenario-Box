@@ -334,7 +334,6 @@
     },
     "still_here": {
       "when": { "all": [{ "after": "3:30" }, { "not": { "value": "open_road" } }, { "not": { "enters": "orsa", "who": "lantern" } }] },
-      "repeat": { "most": 3, "rest": "3:00" },
       "do": [{ "talk": "still_here" }]
     },
     "still_here_later": {

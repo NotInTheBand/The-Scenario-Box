@@ -200,6 +200,7 @@
   "loads.k3": "Three loads are safe",
   "loads.k5": "Five. That's half of the valley",
   "loads.k7": "Seven loads. Two to go",
+  "loads.won.eight": "Eight of nine loads. The ninth stood on the far bank with a suitcase, and waved, and walked home.",
   "loads.won": "The bridge fell with {saved} of nine loads on the right side of it. Some were still counting.",
   "loads.lost": "The bridge fell with {saved} of nine loads over it. The warden had waited longer than he was allowed to.",
   "loads.end.nine.title": "All Nine",

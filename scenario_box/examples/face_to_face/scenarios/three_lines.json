@@ -521,6 +521,8 @@
         { "set": "line", "to": 4 },
         { "finish": "take_3" },
         { "fail": "keep" },
+        { "if": { "value": "clock", "at_most": 30 }, "then": [{ "end": "won", "side": "east", "why": "@lines.taken.late" }] },
+        { "if": { "value": "asked_more" }, "then": [{ "end": "won", "side": "east", "why": "@lines.taken.asked" }] },
         { "end": "won", "side": "east", "why": "@lines.taken" }
       ]
     },

@@ -68,7 +68,7 @@ func _what_steps_do(list: Variant, scenario: Dictionary, into: Dictionary, blank
 		if value is String:
 			match word:
 				"set", "add", "countdown": into["value:" + value] = true
-				"start", "finish", "fail": into["goal:" + value] = true
+				"start", "finish", "fail", "drop": into["goal:" + value] = true
 				"talk":
 					into["talk:" + value] = true
 					_what_answers_set(_part(scenario, "talks").get(value), into)

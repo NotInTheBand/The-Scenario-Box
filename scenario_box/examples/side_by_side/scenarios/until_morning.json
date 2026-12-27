@@ -5,6 +5,7 @@
   "about": "@night.about",
   "minutes": 20,
   "tried_with": [],
+  "difficulty": { "says": { "easy": "@night.level.easy", "hard": "@night.level.hard" } },
   "needs": [],
   "note": "Five attacks with a vote after each of the first four. Which side comes second is thrown by dice. In the end the buses drive out by the road that nobody had to watch so far. All troops of all three roles are there with one player, too, so it needs no other strength for fewer players. On easy the captain has eight volunteers more, on hard the fourth attack and the road are worse. Strengths and times are guesses until somebody has played it.",
   "map": {
@@ -199,7 +200,8 @@
     "on_the_road": { "type": "switch", "start": false },
     "east_seen": { "type": "switch", "start": false },
     "north_seen": { "type": "switch", "start": false },
-    "south_seen": { "type": "switch", "start": false }
+    "south_seen": { "type": "switch", "start": false },
+    "salvos_shown": { "type": "switch", "start": false }
   },
   "places": {
     "village": { "at": [0, 0], "radius": 60 },
@@ -359,7 +361,8 @@
       "waits": true,
       "order": { "do": "attack", "place": "village" },
       "with": { "difficulty": "hard" }
-    }
+    },
+    "strays": { "side": "west", "units": ["rifles:4"], "at": "from_west_wood", "seat": "captain", "waits": true }
   },
   "lists": {
     "wave_1": ["east_1", "east_1b"],
@@ -484,7 +487,10 @@
     "battery_ready": { "kind": "battle", "lines": [{ "who": "bette", "say": "@night.t.battery_ready", "by": "radio" }] },
     "road_seen": { "kind": "battle", "lines": [{ "who": "oso", "say": "@night.t.road_seen", "by": "radio" }] },
     "long_4": { "kind": "battle", "lines": [{ "who": "bette", "say": "@night.x.long_4", "by": "radio" }] },
-    "long_5": { "kind": "battle", "lines": [{ "who": "bette", "say": "@night.x.long_5", "by": "radio" }] }
+    "long_5": { "kind": "battle", "lines": [{ "who": "bette", "say": "@night.x.long_5", "by": "radio" }] },
+    "strays": { "kind": "battle", "lines": [{ "who": "varga", "say": "@night.x.strays", "by": "radio" }] },
+    "one_more_salvo": { "kind": "battle", "lines": [{ "who": "bette", "say": "@night.x.one_more_salvo", "by": "radio" }] },
+    "deserter": { "kind": "battle", "lines": [{ "who": "dunn", "say": "@night.x.deserter", "by": "radio" }] }
   },
   "events": {
     "opening": {
@@ -525,6 +531,10 @@
           "else": [
             { "set": "salvos", "to": 2 },
             { "show": "salvos", "text": "@night.show.salvos", "of": 2 },
+            { "event": "fire_north", "on": true },
+            { "event": "fire_east", "on": true },
+            { "event": "fire_south", "on": true },
+            { "set": "salvos_shown", "to": true },
             { "talk": "battery_ready", "meanwhile": true }
           ]
         },
@@ -533,6 +543,8 @@
         { "talk": "lorry_3" },
         { "if": { "value": "third_lorry", "equals": "squad" }, "then": [{ "send": "lorry_squad" }], "else": [{ "send": "lorry_tank" }] },
         { "talk": "quiet_3", "meanwhile": true },
+        { "wait": "0:06" },
+        { "use": "a_small_thing" },
         { "wait": "0:20" },
         { "talk": "wave_4", "meanwhile": true },
         { "mark": "@night.m.come", "place": "from_north_east", "ink": "red" },
@@ -621,6 +633,7 @@
     },
     "bus_4_is_lost": { "when": { "gone": "bus_4" }, "do": [{ "add": "buses_lost", "by": 1 }, { "talk": "bus_lost", "meanwhile": true }] },
     "fire_north": {
+      "off": true,
       "when": { "all": [{ "called": "@night.call.north" }, { "value": "salvos", "at_least": 1 }] },
       "repeat": { "rest": "0:40" },
       "do": [
@@ -634,6 +647,7 @@
       ]
     },
     "fire_east": {
+      "off": true,
       "when": { "all": [{ "called": "@night.call.east" }, { "value": "salvos", "at_least": 1 }] },
       "repeat": { "rest": "0:40" },
       "do": [
@@ -647,6 +661,7 @@
       ]
     },
     "fire_south": {
+      "off": true,
       "when": { "all": [{ "called": "@night.call.south" }, { "value": "salvos", "at_least": 1 }] },
       "repeat": { "rest": "0:40" },
       "do": [
@@ -660,13 +675,16 @@
       ]
     },
     "no_salvos_left": {
-      "when": { "all": [{ "value": "salvos", "at_most": 0 }, { "any": [{ "started": "buses" }, { "value": "attack", "at_least": 3 }] }] },
+      "when": { "all": [{ "value": "salvos_shown" }, { "value": "salvos", "at_most": 0 }] },
+      "repeat": { "rest": "0:02" },
       "do": [
         { "hide": "salvos" },
+        { "set": "salvos_shown", "to": false },
         { "event": "fire_north", "on": false },
         { "event": "fire_east", "on": false },
         { "event": "fire_south", "on": false }
-      ]
+      ],
+      "stays_true": "0:02"
     },
     "smoke_on_the_road": {
       "when": { "all": [{ "called": "@night.call.smoke", "to": "sapper" }, { "value": "on_the_road" }] },
@@ -839,6 +857,26 @@
         { "show": "buses_out", "text": "@night.show.buses" },
         { "mark": "@night.m.out", "place": "out_west" },
         { "look": "west_bend" }
+      ]
+    },
+    "a_small_thing": {
+      "note": "Something else happens in this quiet minute each night.",
+      "do": [
+        { "let": "roll", "to": "=math.random(1, 3)" },
+        { "if": { "is": "=roll == 1" }, "then": [{ "send": "strays" }, { "talk": "strays", "meanwhile": true }] },
+        {
+          "if": { "is": "=roll == 2" },
+          "then": [
+            { "add": "salvos", "by": 1 },
+            { "show": "salvos", "text": "@night.show.salvos" },
+            { "event": "fire_north", "on": true },
+            { "event": "fire_east", "on": true },
+            { "event": "fire_south", "on": true },
+            { "set": "salvos_shown", "to": true },
+            { "talk": "one_more_salvo", "meanwhile": true }
+          ]
+        },
+        { "if": { "is": "=roll == 3" }, "then": [{ "talk": "deserter", "meanwhile": true }, { "wait": "0:25" }] }
       ]
     }
   },

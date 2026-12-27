@@ -8,6 +8,21 @@ extends Node
 signal said(message: Dictionary)
 
 const FILES := ["look", "plan", "portrait", "page", "briefing", "pause", "talk", "ending", "saved_war", "sheet", "signs", "together", "roles", "eye_room", "eye_sign", "tips", "manager", "testing", "add", "options", "sound", "notice"]
+const AT_ONCE := ["look", "sound", "tips"]        # the rest is loaded when it is first shown, or by main.gd while the main menu stands there
+
+
+## The scripts of the single screens by name, `_scripts.page`, each loaded when somebody first asks for it.
+class Parts:
+	var load_script: Callable
+	var _made := {}
+
+	func _get(file: StringName) -> Variant:
+		if not FILES.has(String(file)):
+			return null
+		if not _made.has(file):
+			_made[file] = load_script.call(file + ".gd")
+		return _made[file]
+
 
 ## Shows a place that the story points to. The game uses F3, F4, F8 and F11, and F6 belongs to talk.gd.
 const LOOK_KEY := KEY_F5
@@ -27,7 +42,7 @@ var settings: RefCounted
 var manager_version := ""
 var manager_page := ""
 
-var _scripts := {}
+var _scripts: Parts
 var _page: CanvasLayer
 var _talk: CanvasLayer
 var _taken := 0.0                    # down to where the top of the middle is taken
@@ -56,6 +71,7 @@ var _options: CanvasLayer
 var _notice := ""             # what stands above the list on the page, "" for nothing
 var _wait: CanvasLayer        # one line while a battle is being made ready
 var _wait_from := -1.0
+var _curtain: CanvasLayer     # from Play to the briefing, wherever the game has no picture of its own
 var _entries := []
 ## Pack and scenario that were chosen on the page last. It is there again when the page comes back, and in "Open a lobby".
 var _last := []
@@ -69,11 +85,11 @@ var _play := {}
 
 ## `load_script` gets a file name such as "page.gd" and returns the script. `words` holds our own texts.
 func setup(load_script: Callable, words: Dictionary) -> bool:
-	for file in FILES:
-		var script = load_script.call(file + ".gd")
-		if not script is GDScript:
+	_scripts = Parts.new()
+	_scripts.load_script = load_script
+	for file in AT_ONCE:
+		if not _scripts.get(file) is GDScript:
 			return false
-		_scripts[file] = script
 	look = _scripts.look.new()
 	look.words = words
 	sound = _scripts.sound.new()
@@ -414,6 +430,7 @@ func begin_scenario(play: Dictionary) -> void:
 ## Takes away everything that belongs to a battle.
 func end_scenario() -> void:
 	_waiting("")
+	_draw_curtain({})
 	_remove(_talk)
 	_talk = null
 	_remove(_signs)
@@ -453,7 +470,7 @@ func tick(battle_time: float) -> void:
 
 ## Whether the game's own pause menu is open. `main.gd` says it in every frame.
 func pause(open: bool) -> void:
-	var wanted := open and _talk != null and _ending == null and _briefing == null and _wait == null
+	var wanted := open and _talk != null and _ending == null and _briefing == null and _wait == null and _curtain == null
 	if (_pause != null) == wanted:
 		return
 	# The game's menu is gone, so nothing that belongs to it stays.
@@ -555,10 +572,13 @@ func show(message: Dictionary) -> bool:
 				message[key] = look.again(message[key])
 	if kind == "loading":
 		var part := str(message.get("part", ""))
-		_waiting("wait." + part if look.words.has("wait." + part) else "")
+		var covers: bool = part in ["works", "placing"] or part == "checking" and (_page != null or _together != null)
+		_waiting("wait." + part if not covers and look.words.has("wait." + part) else "")
+		_draw_curtain(message if covers else {})
 		return true
 	if not kind in ["paused", "war_back"]:
 		_waiting("")
+		_draw_curtain({})
 	if kind == "problem":
 		return _problem(message)
 	if kind == "ready":
@@ -975,6 +995,8 @@ func _end(message: Dictionary) -> void:
 	if str(message.get("next", "")) != "":
 		shown.next = str(message.next)
 		shown.next_is = _table(message.get("next_is"))
+	if message.get("over") is Dictionary:
+		shown.over = message.over
 	shown.decided = _said_so_far.filter(func(x: Dictionary) -> bool: return x.get("asked") is String).slice(-_scripts.ending.MOST_DECIDED)
 	if str(message.get("anew", "")) != "":
 		shown.anew = str(message.anew)
@@ -1081,6 +1103,52 @@ func _waiting(key: String) -> void:
 	pane.add_child(look.paragraph(look.say(key), 3, 15, look.INK, 500))
 	_wait.add_child(pane)
 	add_child(_wait)
+
+
+# While a battle is made ready: what comes, and how far it is. So nobody looks at half a battlefield, or at the page between two missions.
+func _draw_curtain(message: Dictionary) -> void:
+	if message.is_empty():
+		_remove(_curtain)
+		_curtain = null
+		return
+	if _curtain == null:
+		var entry := {}
+		for e in _entries:
+			if e.pack == message.get("pack") and e.scenario == message.get("scenario"):
+				entry = e
+		_curtain = CanvasLayer.new()
+		_curtain.layer = 51          # as the page, and above it, because it comes later
+		_curtain.process_mode = Node.PROCESS_MODE_ALWAYS
+		_curtain.add_child(look.shade(1.0))
+		var middle := CenterContainer.new()
+		middle.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_curtain.add_child(middle)
+		var all: VBoxContainer = look.column(10)
+		all.custom_minimum_size.x = 620
+		middle.add_child(all)
+		if entry.has("chapter"):
+			all.add_child(look.heading(look.say("page.chapter", entry.chapter), look.ACCENT))
+		all.add_child(look.paragraph(message.get("title", ""), 2, 44, look.INK, 700))
+		all.add_child(look.gap(6))
+		var bar: Control = look.gap(3)
+		bar.draw.connect(func() -> void:
+			bar.draw_rect(Rect2(Vector2.ZERO, bar.size), look.LINE)
+			bar.draw_rect(Rect2(0, 0, bar.size.x * bar.get_meta("share", 0.0), bar.size.y), look.ACCENT))
+		all.add_child(bar)
+		_curtain.set_meta("bar", bar)
+		var words: Label = look.paragraph("", 2, 16, look.SOFT)
+		all.add_child(words)
+		_curtain.set_meta("words", words)
+		add_child(_curtain)
+	_curtain.get_meta("words").text = look.say("wait." + str(message.part))
+	_curtain.get_meta("bar").set_meta("share", clampf(float(message.get("share", 0.0)), 0.04, 1.0))
+	_curtain.get_meta("bar").queue_redraw()
+
+
+## Whoever starts battles has given up without a word, or never began. So nothing waits behind a curtain for ever.
+func nothing_loads() -> void:
+	if _curtain != null:
+		_draw_curtain({})
 
 
 func _side() -> String:

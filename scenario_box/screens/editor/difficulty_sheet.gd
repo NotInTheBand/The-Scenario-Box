@@ -93,6 +93,9 @@ func _level(level: String) -> void:
 	head.add_child(parts.choice([[false, say("difficulty.usual")], [true, say("difficulty.own")]], own, func(on: bool) -> void: mission.set_level(level, now if on else null), true))
 	head.add_child(parts.button(say("difficulty.play", {"level": mission.level_name(level)}), func() -> void: sheet.window.play_it(level)))
 	_all.add_child(head)
+	var says: LineEdit = parts.field(sheet.window.files.words(mission.level_says(level)), func(to: String) -> void: mission.set_level_says(level, to), say("difficulty.says"), 90)
+	says.name = "%s_says" % level
+	_all.add_child(says)
 	var fields: Dictionary = mission.words.get("unit_types", {}).get("fields", {})
 	if not own:
 		_all.add_child(look.paragraph(_in_words(now, fields), 4, 14, look.SOFT))

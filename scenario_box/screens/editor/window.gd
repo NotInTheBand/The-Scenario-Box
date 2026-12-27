@@ -123,16 +123,48 @@ var files: RefCounted
 var first_steps: RefCounted
 var by_keys: RefCounted            # what lies over the editor, without a mouse
 var quick: RefCounted
-var ready_made: RefCounted
-var same_for: RefCounted
-var last_try: RefCounted
+var ready_made: RefCounted:
+	get:
+		if ready_made == null:
+			ready_made = _put_in("ready")
+		return ready_made
+var same_for: RefCounted:
+	get:
+		if same_for == null:
+			same_for = _put_in("same_for")
+		return same_for
+var last_try: RefCounted:
+	get:
+		if last_try == null:
+			last_try = _put_in("last_try")
+		return last_try
 var leads: RefCounted
-var mend: RefCounted
+var mend: RefCounted:
+	get:
+		if mend == null:
+			mend = _put_in("mend")
+		return mend
 var advice: RefCounted
-var anything: RefCounted
-var place_here: RefCounted
+var anything: RefCounted:
+	get:
+		if anything == null:
+			anything = _put_in("anything")
+			anything.desk = desk
+			anything.mission = mission
+		return anything
+var place_here: RefCounted:
+	get:
+		if place_here == null:
+			place_here = _put_in("place_here")
+			place_here.desk = desk
+			place_here.mission = mission
+		return place_here
 var missions: RefCounted
-var carry: RefCounted
+var carry: RefCounted:
+	get:
+		if carry == null:
+			carry = _put_in("carry")
+		return carry
 var dry: Control                    # the dry run
 var tests: RefCounted
 ## "New scenario", and putting a mission on its map.
@@ -140,20 +172,47 @@ var begin: RefCounted
 ## The first mission, step by step.
 var guided: RefCounted
 ## The maker's guide (F1).
-var handbook: RefCounted
-var share: RefCounted           # share.gd, which makes the file for others
-var seen_by_players: RefCounted      # the briefing as players see it
+var handbook: RefCounted:
+	get:
+		if handbook == null:
+			handbook = _put_in("handbook")
+			handbook.setup(home)
+		return handbook
+## Makes the file for others.
+var share: RefCounted:
+	get:
+		if share == null:
+			share = _put_in("share")
+			share.load_part = load_part
+			share.box_version = str(files.words_list.get("box_version", ""))
+		return share
+## The briefing as players see it.
+var seen_by_players: RefCounted:
+	get:
+		if seen_by_players == null:
+			seen_by_players = _put_in("seen_by_players")
+			seen_by_players.load_part = load_part
+		return seen_by_players
 var checker: RefCounted
 ## What is in the mission, and how it is told.
 var mission: RefCounted
 var tell: RefCounted
 var links: RefCounted
-## Reads and writes the mission script. Null if this version of the Box has none.
-var script_text: RefCounted
+## Reads and writes the mission script.
+var script_text: RefCounted:
+	get:
+		if script_text == null:
+			script_text = late.call("format/script.gd").new()
+			script_text.setup(files.words_list)
+		return script_text
 var blank: RefCounted
 var listen: Node                    # plays a talk as players see it
 var sound: Node                     # plays a file that the maker wants to hear
 var scripts := {}
+## Gives a script that isn't loaded with the others, see LATE in editor.gd. The variables above that have a `get` ask for theirs.
+var late: Callable
+var wanted_late := []               # those that nobody has asked for yet
+var load_part: Callable
 ## Folders of scenarios that can be opened as a copy: the examples.
 var examples := []
 ## The folder of the mod.
@@ -885,38 +944,16 @@ func _make_right() -> Control:
 	first_steps.setup()
 	quick = scripts.quick.new()
 	quick.window = self
-	ready_made = scripts.ready.new()
-	ready_made.window = self
-	same_for = scripts.same_for.new()
-	same_for.window = self
-	last_try = scripts.last_try.new()
-	last_try.window = self
 	leads = scripts.leads.new()
 	leads.window = self
 	advice = scripts.advice.new()
-	mend = scripts.mend.new()
-	mend.window = self
-	anything = scripts.anything.new()
-	anything.window = self
-	anything.desk = desk
-	anything.mission = mission
 	missions = scripts.missions.new()
 	missions.window = self
-	place_here = scripts.place_here.new()
-	place_here.window = self
-	place_here.desk = desk
-	place_here.mission = mission
-	carry = scripts.carry.new()
-	carry.window = self
 	begin = scripts.begin.new()
 	begin.window = self
-	begin.fit = scripts["edit/fit.gd"].new()
 	begin.setup(home)
 	guided = scripts.guided.new()
 	guided.window = self
-	handbook = scripts.handbook.new()
-	handbook.window = self
-	handbook.setup(home)
 	_details.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	all.add_child(_details)
 	_problem_box = look.column(0)
@@ -1206,10 +1243,23 @@ func _follow_map() -> void:
 
 var _tests_late := false
 
+func _put_in(file: String) -> RefCounted:
+	var made: RefCounted = late.call(file).new()
+	made.window = self
+	return made
+
+
+# One in a picture, so that nobody notices and nobody waits when they open what needs it.
+func _load_late() -> void:
+	if not wanted_late.is_empty() and late.call(wanted_late.pop_front()) == null:
+		toast(look.say("editor.broken"), 20.0)
+
+
 func _process(seconds: float) -> void:
 	_untouched += seconds
 	_last_key += seconds
 	guided.refresh()
+	_load_late()
 	if _toast_left > 0.0:
 		_toast_left -= seconds
 		_toast.modulate.a = clampf(_toast_left * 3.0, 0.0, 1.0)
@@ -1383,7 +1433,7 @@ func check() -> void:
 # they leave it, or want to play. Afterwards one line for each step is enough.
 var _writing := ""
 var _blanks_left := 0             # how many steps of it still have empty blanks
-const STILL_OPEN := ["nothing_chosen", "needs", "needs_one", "no_condition", "no_when", "empty"]
+const STILL_OPEN := ["nothing_chosen", "needs", "needs_one", "no_condition", "no_when", "no_step", "no_text", "empty"]
 
 func filling(trigger: String) -> void:
 	_writing = trigger
@@ -2119,7 +2169,7 @@ func _fill_brush() -> void:
 		_brush_pulls[f] = pull
 	if desk.tool.layer == "country.hills" and desk.tool.kind == "hill":
 		_add_roll(row)
-	_let_flow(row)
+	_let_flow(row, _side_box)
 
 
 # Hills all over the map at once. Also there before a tool is taken.
@@ -2204,7 +2254,7 @@ func _fill_side_of_houses() -> void:
 			var road: Button = parts.check(_say("many.road"), desk.many.road, func(on: bool) -> void: desk.many.road = on)
 			road.tooltip_text = _say("many.road_tip")
 			row.add_child(road)
-	_let_flow(row)
+	_let_flow(row, _side_box)
 
 
 # A row that goes on below where the window is narrow or the words are long.
@@ -2215,12 +2265,12 @@ func _flowing() -> HFlowContainer:
 	return row
 
 
-func _let_flow(row: HFlowContainer) -> void:
+func _let_flow(row: HFlowContainer, box: Control) -> void:
 	var wide := 0.0
 	for child in row.get_children():
 		wide += child.get_combined_minimum_size().x + 14.0
 	row.custom_minimum_size.x = minf(wide, maxf(_middle.size.x - 60.0, 200.0))
-	_side_box.reset_size()
+	box.reset_size()
 
 
 func side_choices() -> Array:
@@ -2234,7 +2284,7 @@ func _fill_land_note() -> void:
 	if not _land_note.visible:
 		return
 	parts.clear(_land_note)
-	var row: HBoxContainer = look.row(12)
+	var row := _flowing()
 	_land_note.add_child(parts.padded(row, 12, 6, 6))
 	var text: Label = look.label(_say("land.drawn" if desk.is_drawn(which) else "land.code"), 13, look.SOFT)
 	text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -2245,7 +2295,7 @@ func _fill_land_note() -> void:
 		row.add_child(parts.button(_say("land.all"), desk.own_all, "", _say("land.all_tip")))
 	elif not desk.is_drawn(which):
 		text.custom_minimum_size.y = 32
-	_land_note.reset_size()
+	_let_flow(row, _land_note)
 
 
 func _fill_list() -> void:
@@ -2547,6 +2597,8 @@ func new_entry(row: String) -> void:
 	if id == "":
 		toast(desk.edits.why)
 		return
+	if row == "triggers":
+		filling(id)
 	desk.choose([id])
 	if row == "triggers":
 		_mission_sheet.begin(id)
@@ -2846,7 +2898,7 @@ func remove_chosen() -> void:
 					users[one.id] = true
 		if not users.is_empty():
 			var text := _say("used.remove_text", {"by": _some_names(users.keys())})
-			var plan: Dictionary = scripts.with_it.new().plan(desk.edits.scenario, gone, desk.edits.mentions, desk.map_data)
+			var plan: Dictionary = late.call("with_it").new().plan(desk.edits.scenario, gone, desk.edits.mentions, desk.map_data)
 			var answers := [[_say("used.remove_only"), desk.remove], [_say("pick.cancel"), Callable()]]
 			if plan.steps > 0 or not plan.gone.is_empty():
 				var goes := []
@@ -4797,7 +4849,7 @@ func _little_map(of: Dictionary, with_groups: bool) -> Control:
 
 func open_picker() -> void:
 	_close_picker()
-	_picker = scripts.picker.new()
+	_picker = late.call("picker").new()
 	_picker.look = look
 	_picker.parts = parts
 	_picker.desk = desk

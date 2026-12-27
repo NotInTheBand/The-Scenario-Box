@@ -75,6 +75,8 @@ func _begin(name: String) -> void:
 	# Whoever attacks isn't led by players. So their groups don't fill that blank, only "help" is for them, too.
 	if not name in ["help", "all_gone", "rescue", "charge"] and groups.any(func(n: String) -> bool: return mission.leader(mission.entry("groups." + n)) == "player"):
 		groups = groups if ALL[name].has("group") else []
+	elif groups.is_empty() and name in ["waves", "ambush", "alarm", "help", "chance"]:
+		groups = _idle()
 	var areas: Array = _from.filter(func(id: String) -> bool: return mission.row_of(id) == "areas").map(mission.name_of)
 	var people: Array = _from.filter(func(id: String) -> bool: return mission.part_of(id) == "people").map(mission.name_of)
 	for n in groups if people.is_empty() else []:
@@ -112,6 +114,14 @@ func _begin(name: String) -> void:
 	if name == "waves":
 		_wins = mission.ids("goals").is_empty()
 		_go_on_after(_last_wave())
+
+
+# The groups that come later and that nobody sends yet: whoever asks for a wave or an ambush means them.
+func _idle() -> Array:
+	var triggers := JSON.stringify([mission.all_of("events"), mission.all_of("own_steps")])
+	return mission.ids("groups").filter(func(id: String) -> bool:
+		var e: Variant = mission.entry(id)
+		return e is Dictionary and mission._yes(e.get("waits")) and mission.leader(e) != "player" and not triggers.contains("\"send\":\"%s\"" % mission.name_of(id))).map(mission.name_of).slice(0, 12)
 
 
 # New waves come after this one, against the same place.

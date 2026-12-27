@@ -122,6 +122,9 @@ func _hear(x: Array, data: Dictionary, seat: String) -> void:
 			if not next.is_empty():
 				m["next"] = next.title
 				m["next_is"] = _list.filter(func(e: Dictionary) -> bool: return e.pack == next.pack and e.scenario == next.scenario)[0]
+			var over: Dictionary = _lib.campaign_over(play, reader, m.ending, m.result == "won", m.get("remember", {}), m.get("people", {}))
+			if not over.is_empty():
+				m["over"] = over
 			_lib.remember(_lib.id_of(play.pack), play.scenario, m.ending, m.result == "won", m.seconds)
 			var step: Dictionary = _lib.campaign().leads(play, reader, m.ending, m.result == "won", m.get("remember", {}), m.get("people", {}))
 			if not step.is_empty():

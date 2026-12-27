@@ -4,6 +4,9 @@ extends Node
 
 const MINE := "user://scenario_box/mine"      # what the player builds
 const STUCK := 300.0       # seconds without a step while a battle loads, until we give up
+# What nobody needs before the main menu stands there. First what the Scenarios page asks for.
+const LATER := ["format/reader.gd", "format/checker.gd", "format/map_check.gd", "format/script.gd", "format/check_job.gd", "format/relief.gd", "format/fords.gd", "format/pieces.gd", "story/engine.gd",
+	"share/versions.gd", "share/unzip.gd", "share/packer.gd"]
 const KEY := KEY_F7        # opens the page when the button can't be put into the menu
 
 var api
@@ -44,6 +47,7 @@ var _next_look := 0.0
 var _no_step := 0.0        # seconds since the loading battle said something
 var _hidden_notice := ""
 var _page_is := 0          # what the folders held when the page was filled
+var _later := []          # parts still to load, see LATER
 var _pill: Variant = null  # DefiladeSE's button
 var _time_for_pill := 0
 var _was_online := false   # a lobby was already there when our page or the editor opened
@@ -144,11 +148,14 @@ func _mod_unload() -> void:
 func _load_parts() -> bool:
 	words_list = api.load_json("format/words.json", {})
 	var words = api.load_json("text/en.json", {})
-	for path in ["screens/screens.gd", "game/battle.gd", "game/walk.gd", "game/main_menu.gd", "format/library.gd", "format/saves.gd", "format/reader.gd", "format/checker.gd", "format/check_job.gd", "format/script.gd",
-			"format/map_data.gd", "format/map_check.gd", "format/relief.gd", "format/fords.gd", "format/pieces.gd", "story/engine.gd", "screens/editor/editor.gd", "send/parcel.gd", "send/store.gd", "online/online.gd", "manager/link.gd", "settings.gd", "format/writer.gd", "format/atlas.gd", "format/photos.gd", "format/media.gd", "format/language.gd",
-			"share/shelf.gd", "share/versions.gd", "share/unzip.gd", "share/packer.gd", "care/diary.gd", "care/health.gd"]:
+	for path in ["screens/screens.gd", "game/battle.gd", "game/walk.gd", "game/main_menu.gd", "format/library.gd", "format/saves.gd", "format/map_data.gd",
+			"screens/editor/editor.gd", "send/parcel.gd", "send/store.gd", "online/online.gd", "manager/link.gd", "settings.gd", "format/writer.gd", "format/atlas.gd", "format/photos.gd",
+			"format/media.gd", "format/language.gd", "share/shelf.gd", "care/diary.gd", "care/health.gd"]:
 		if _part(path) == null:
 			return false
+	_later = LATER + _part("screens/screens.gd").FILES.map(func(file: String) -> String: return "screens/%s.gd" % file)
+	if not _later.all(func(path: String) -> bool: return FileAccess.file_exists(api.mod_dir.path_join(path))):
+		return false
 	screens = _part("screens/screens.gd").new()
 	screens.land = _land_below
 	battle = _part("game/battle.gd").new()
@@ -245,6 +252,17 @@ func _pace() -> float:
 	return settings.value("reading") / 100.0
 
 
+# Nobody should wait for these before the main menu, so they come afterwards, one in a frame. Whoever needs one sooner gets it at once.
+func _load_later() -> void:
+	if _later.is_empty() or battle.is_ != battle.Is.IDLE or api.is_in_match():
+		return
+	var path: String = _later.pop_front()
+	if _part(path) == null:
+		_later = []
+		menu.let_go()              # a button that leads nowhere helps nobody
+		_note_error("A part of The Scenario Box is broken (%s). Install it again." % path)
+
+
 func _part(path: String) -> GDScript:
 	if not _parts.has(path):
 		_parts[path] = api.load_script(path) if FileAccess.file_exists(api.mod_dir.path_join(path)) else null
@@ -262,10 +280,13 @@ func _process(seconds: float) -> void:
 	screens.pause(battle.field.pause_menu_is_open())
 	_go_on_checking()
 	_go_on_looking()
+	_load_later()
 	_next_look -= seconds
 	if _next_look <= 0.0:
 		_next_look = 0.5
 		diary.doing(_going_on())
+	if battle.is_ == battle.Is.IDLE:
+		screens.nothing_loads()
 	_no_step = _no_step + minf(seconds, 1.0) if battle.is_ == battle.Is.LOADING else 0.0
 	if _no_step > STUCK:
 		_no_step = 0.0
@@ -528,11 +549,16 @@ func _notice(battles_work: bool) -> String:
 	return "" if text == _hidden_notice else text
 
 
+# How the scenario that is being played or started is called.
+func _title_now() -> String:
+	if _reader == null or not _reader.scenarios.has(_playing.get("scenario", "")):
+		return ""
+	return _reader.words(_reader.scenarios[_playing.scenario].get("title", _playing.scenario)).left(80)
+
+
 # What a report says was going on when the game stopped. "" while nothing of ours is.
 func _going_on() -> String:
-	var title := ""
-	if _reader != null and _reader.scenarios.has(_playing.get("scenario", "")):
-		title = "\"%s\"" % _reader.words(_reader.scenarios[_playing.scenario].get("title", _playing.scenario)).left(80)
+	var title := "\"%s\"" % _title_now() if _title_now() != "" else ""
 	if battle.is_ != battle.Is.IDLE:
 		return "%s, %s%s" % [title, {battle.Is.LOADING: "loading", battle.Is.READY: "before its start", battle.Is.LEAVING: "leaving"}.get(battle.is_, "the battle"),
 			", with other players" if _playing.has("others") else ", from the editor" if _playing.has("test") else ""]
@@ -1038,6 +1064,7 @@ func _told(message: Dictionary) -> void:
 	var own := {}
 	match message.m:
 		"loading":
+			own = {"pack": _playing.get("pack", ""), "scenario": _playing.get("scenario", ""), "title": _title_now()}
 			# The checks are behind us: now the page can go.
 			if message.part == "map":
 				screens.close_page()
@@ -1090,6 +1117,10 @@ func _remember(message: Dictionary) -> Dictionary:
 		for e in screens._entries:
 			if e.pack == _next.pack and e.scenario == _next.scenario:
 				own["next_is"] = e
+	if not _playing.has("others"):
+		var over: Dictionary = library.campaign_over(_playing, _reader, mine[0], mine[1], message.get("remember", {}), message.get("people", {}))
+		if not over.is_empty():
+			own["over"] = over
 	var level: String = str(_playing.get("chosen", {}).get("difficulty", "")) if not _reader.levels(_reader.scenarios[_playing.scenario]).is_empty() else ""
 	if not library.remember(id, _playing.scenario, mine[0], mine[1], float(message.seconds), level, _was_helped()):
 		_note_error("Your progress couldn't be saved. Is the disk full? What was saved before is still there.")

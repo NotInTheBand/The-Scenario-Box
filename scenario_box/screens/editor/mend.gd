@@ -29,6 +29,14 @@ const FOR := {
 	"This goes through a building": "_free_spot",
 	"This is in the water": "_free_spot",
 	"This town is too close to the edge": "_free_spot",
+	" the map, which ends ": "_onto_map",
+	" m are left of this hill, because": "_free_spot",
+	"This hill lies on the plateau": "_free_spot",
+	" m of room.": "_free_spot",                                      # a lake or marsh
+	"This starting place is too close to the edge": "_onto_map",
+	"The starting place \"": "_free_spot",
+	"The town \"": "_free_spot",
+	"There is no river here, so there won't be a ford.": "_onto_river",
 	"One end of this road leads nowhere.": "_join",
 	"This plateau has no ramp": "_ramp",
 	"in the middle of the land. Let it": "_to_the_edge",
@@ -140,7 +148,17 @@ func _road_there(_f: Dictionary, name: String) -> Array:
 	return [[window._say("one.lead_road"), func() -> void: window.desk.lead_road_to(id)]]
 
 
+func _onto_map(f: Dictionary, _name: String) -> Array:
+	return _with_it(f, "one.onto_map", window.desk.bring_onto_map) if window.desk.way_onto_map(str(f.get("id", ""))) != Vector2.ZERO else []
+
+
+func _onto_river(f: Dictionary, _name: String) -> Array:
+	return _with_it(f, "one.onto_river", window.desk.ford_to_river) if not window.desk.map_data.land(window.desk.edits.scenario.get("map", {}), window.desk.survey).rivers.is_empty() else []
+
+
 func _free_spot(f: Dictionary, _name: String) -> Array:
+	if not window.desk.can_go_free(str(f.get("id", ""))):
+		return []
 	return _with_it(f, "one.free_spot", func(id: String) -> void:
 		if not window.desk.to_free_spot(id):
 			window.desk.tell(window._say("one.no_free_spot")))

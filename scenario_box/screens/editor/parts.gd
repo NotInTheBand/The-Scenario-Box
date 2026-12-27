@@ -299,15 +299,18 @@ func area(text: String, done: Callable, hint := "", most := 300, lines := 3) -> 
 
 ## What somebody says: as many lines high as the words need, so that they can be read while they are written. Enter is done
 ## with it and calls `next`.
-func speech(text: String, done: Callable, next: Callable, hint := "", most := 400) -> TextEdit:
+## `none` is called at Enter in a line without a word: whoever has said it all gets no further line, and the empty one goes.
+func speech(text: String, done: Callable, next: Callable, hint := "", most := 400, none := Callable()) -> TextEdit:
 	var made := area(text.replace("\n", " "), func(now: String) -> void: done.call(now.replace("\n", " ")), hint, most, 1)
 	made.custom_minimum_size.y = HIGH
 	made.gui_input.connect(func(event: InputEvent) -> void:
 		if event is InputEventKey and event.pressed and event.keycode in [KEY_ENTER, KEY_KP_ENTER]:
 			made.accept_event()
 			made.release_focus()
-			if not event.echo and next.is_valid():
-				next.call())
+			var after := none if made.text.strip_edges() == "" else next
+			if not event.echo and after.is_valid():
+				after.call())
+	made.set_meta("speech", true)
 	return made
 
 

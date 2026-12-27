@@ -1034,7 +1034,7 @@ func _spoken(talk: String) -> void:
 		var who: OptionButton = parts.chooser(people, line.get("who"), func(now: String) -> void: mission.put_in(talk, spot + ".who", now))
 		who.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_all.add_child(who)
-		var text: TextEdit = parts.speech(mission.read(str(line.get("say", ""))), func(now: String) -> void: mission.put_in(talk, spot + ".say", now), _one_more_line.bind(talk, i), say("talk.says"))
+		var text: TextEdit = parts.speech(mission.read(str(line.get("say", ""))), func(now: String) -> void: mission.put_in(talk, spot + ".say", now), _one_more_line.bind(talk, i), say("talk.says"), 400, window.quick.no_line.bind(talk, i))
 		_all.add_child(text)
 		if _after == [talk, i]:
 			_after = []

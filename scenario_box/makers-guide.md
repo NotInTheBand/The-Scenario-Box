@@ -273,7 +273,7 @@ Use one when the enemy should lose their head for a moment after the player has 
 
 The briefing is what players read before the battle. Their goals and what they lead are added by themselves, so write what those don't say: why they are here, and what to watch out for.
 
-- Three or four lines are enough. Enter adds the next one.
+- Three or four lines are enough. Enter adds the next one, and Enter in an empty line ends it.
 - A line can speak of a place. It gets a number, and the same number stands on the map.
 - Draw an arrow, a circle or a cross on that map, with a word beside it if you like.
 

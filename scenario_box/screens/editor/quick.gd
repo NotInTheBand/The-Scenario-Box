@@ -1001,3 +1001,11 @@ func next_line(talk: String, i: int) -> bool:
 		who = others[0][0]
 	mission.insert(talk, "lines", i + 1, [{"who": who, "say": ""}])
 	return true
+
+
+## Line `i` stayed empty and Enter was pressed, so it goes. The only line of a talk stays, and so does one with a recording.
+func no_line(talk: String, i: int) -> void:
+	var e: Variant = mission.entry(talk)
+	var lines: Array = e.lines if e != null and e.get("lines") is Array else []
+	if lines.size() > 1 and i < lines.size() and lines[i] is Dictionary and str(lines[i].get("say", "")) == "" and not lines[i].has("voice"):
+		mission.take_out(talk, ["lines.%d" % i])

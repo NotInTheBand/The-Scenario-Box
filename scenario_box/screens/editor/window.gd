@@ -1315,6 +1315,8 @@ func check() -> void:
 	_map_errors = _errors_in(found)
 	if desk.work == "mission":
 		var more := _mission_found()
+		if _is_beginning_to_write():
+			more = more.filter(func(f: Dictionary) -> bool: return f.raw != mend.NO_WORDS)
 		_mission_errors = _errors_in(more)
 		found.append_array(more)
 		found.append_array(tests.problems())
@@ -1327,6 +1329,21 @@ func check() -> void:
 	first_steps.follow()
 	_fill_problems()
 	_fill_top()
+
+
+## The pointer stands in a line that has no words yet. That's no mistake while they are about to be written, so nobody is told
+## off for it, and it is looked at again once the field is left.
+func _is_beginning_to_write() -> bool:
+	var field: Control = get_viewport().gui_get_focus_owner()
+	if not field is TextEdit or not field.has_meta("speech") or field.text != "":
+		return false
+	if not field.focus_exited.is_connected(_check_soon):
+		field.focus_exited.connect(_check_soon, CONNECT_ONE_SHOT)
+	return true
+
+
+func _check_soon() -> void:
+	_wait_check = 0.1
 
 
 ## What the saved dry runs came to is known.

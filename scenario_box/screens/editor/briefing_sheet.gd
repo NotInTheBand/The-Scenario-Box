@@ -115,7 +115,9 @@ func _line(all: Array, i: int, e: Dictionary, number: int) -> void:
 	who.custom_minimum_size.x = 150
 	who.fit_to_longest_item = false        # the room belongs to what they say
 	row.add_child(who)
-	var text: TextEdit = parts.speech(mission.read(e.get("say", "")), func(now: String) -> void: _change(i, "say", now), _new_line.bind(i + 1), say("talk.says"), 600)
+	var text: TextEdit = parts.speech(mission.read(e.get("say", "")), func(now: String) -> void: _change(i, "say", now), _new_line.bind(i + 1), say("talk.says"), 600, func() -> void:
+		if not e.has("voice"):
+			_put_at(i, null))
 	row.add_child(text)
 	row.add_child(place_chip(sheet, e.get("look"), say("briefing.look"), func(now: Variant) -> void: _change(i, "look", now)))
 	row.add_child(sheet.media.voice_button(e.get("voice"), func(now: Variant) -> void: _change(i, "voice", now)))

@@ -3559,7 +3559,7 @@
   "map.new.endings": "New ending",
   "map.new.ending_name": "Won at a price",
   "map.one.ending": "Ending",
-  "map.hint.briefing": "Read before the battle. Enter adds a line.",
+  "map.hint.briefing": "Read before the battle. Enter adds a line, and in an empty one it ends the writing.",
   "map.hint.endings": "What players read when the battle is over.",
   "map.briefing.about": "Players read this before the battle begins. The goals they know from the start and what they lead are added by themselves. The map there shows only their own start, those goals and the places named here, so it gives nothing else away.",
   "map.briefing.said": "What is said",

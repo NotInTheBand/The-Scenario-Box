@@ -280,7 +280,7 @@ func _talk(id: String) -> void:
 		how.custom_minimum_size.x = 104
 		row.add_child(how)
 		var raw: String = str(line.get("say", ""))
-		var text: TextEdit = sheet.parts.speech(mission.read(raw), func(now: String) -> void: mission.put_in(id, "lines.%d.say" % i, now), _next_line.bind(id, i), say("talk.says"))
+		var text: TextEdit = sheet.parts.speech(mission.read(raw), func(now: String) -> void: mission.put_in(id, "lines.%d.say" % i, now), _next_line.bind(id, i), say("talk.says"), 400, sheet.window.quick.no_line.bind(id, i))
 		row.add_child(text)
 		if line.has("look") or not sheet.mission.ids("areas").is_empty():
 			var looks := func(now: Variant) -> void:

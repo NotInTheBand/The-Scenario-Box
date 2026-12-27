@@ -2494,7 +2494,6 @@
   "map.new.endings": "Neues Ende",
   "map.new.ending_name": "Teuer erkauft",
   "map.one.ending": "Ende",
-  "map.hint.briefing": "Wird vor dem Gefecht gelesen. Enter fügt eine Zeile hinzu.",
   "map.hint.endings": "Was Spieler lesen, wenn das Gefecht vorbei ist.",
   "map.briefing.about": "Das lesen Spieler, bevor das Gefecht beginnt. Die Ziele, die sie von Anfang an kennen, und was sie führen, kommen von selbst dazu. Die Karte dort zeigt nur ihren eigenen Startplatz, diese Ziele und die hier genannten Orte, verrät also sonst nichts.",
   "map.briefing.said": "Was gesagt wird",

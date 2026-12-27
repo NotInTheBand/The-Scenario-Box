@@ -253,8 +253,18 @@ Everything works without a recording, because every line can be read. Add voices
 - Copy the lines to record gives a list with every line and the name its file should get. Drop the files onto the window, and each finds its line by itself, also if you put other lines in between meanwhile. If you change the first words of a line, choose its recording by hand.
 - The loudspeaker beside a line chooses a recording by hand.
 - A person or a role gets a face in its panel on the right. Whoever has none is drawn: the figure comes from their name, so it is the same in talks, briefings and the lobby. "Capt." or "Sgt." in front of a name changes what they wear.
-- Music plays from a moment you choose, or a trigger starts it.
 - Use only what you made yourself or are allowed to share.
+
+### Music
+
+A piece of music plays from a moment you choose, such as the start of the battle, or a trigger starts it with "Play music". One piece plays at a time, and it gets softer while somebody speaks.
+
+- Add a track to a piece, and it becomes a queue: its tracks play one after the other, in your order or in another one each time. They can follow at once, blend into each other, or leave a pause. Quiet stretches do a mission good, so a pause of a minute or two is worth a try.
+- Listen plays the whole queue as the battle does. Next track saves you the wait until the end of a track.
+- "Play music" in a trigger changes the piece at once. With "after" it waits until the track that plays now is over, which sounds less abrupt. Several of these line up.
+- With "back" a short piece plays once, and then the one before goes on where it was. That is for a fanfare, or an alarm.
+- "Loudness of the music" makes everything softer for a while, for example before an ambush.
+- All players hear the same, also in another order each time. Whoever joins late or loads a save comes in at about the same place.
 
 ## Switches and counters
 <!-- here: values -->

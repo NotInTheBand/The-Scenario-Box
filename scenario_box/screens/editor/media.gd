@@ -34,6 +34,12 @@ func is_sound(file: String) -> bool:
 	return file.get_extension() == "ogg"
 
 
+var tab := ""
+func show_tab(which: String) -> void:
+	tab = which
+	fill()
+
+
 func _ready() -> void:
 	music = window.late.call("screens/editor/media_music.gd").new()
 	music.media = self
@@ -376,6 +382,8 @@ func _add(some: Array, replace: bool, done: Callable) -> void:
 			done.call(came[0])
 	else:
 		found = _give_to_lines(came)
+		if tab == "music":
+			music.came(came)
 	window._wait_check = 0.0
 	if visible:
 		fill()

@@ -57,7 +57,7 @@ Without a briefing of its own a scenario starts straight away. With others nobod
 6. After **Continue** the battle stands still under the pause menu, with goals and talks as they were, at the difficulty it was begun with. **Start over** begins the whole mission anew, always on a fresh map. The save stays until it is replaced or deleted, also after a victory.
 7. With others the bar has only **Goals and talks**, because one player alone can't start over or end the battle for everyone. A player who joined later reads there what was said since.
 8. The game's own menu still leads to the main menu.
-9. A line with a recording is heard, and its text can be read as well. The recording waits when the battle stands still. Music gets softer while somebody speaks. Without the file, for a player who took the scenario without its voices, the text is there as always. Voices, music and subtitles have a row each in the options.
+9. A line with a recording is heard, and its text can be read as well. The recording waits when the battle stands still. Music gets softer while somebody speaks. If it has several tracks, all players hear the same ones, and whoever joins late or loads a save comes in at about the same place. Without the file, for a player who took the scenario without its voices, the text is there as always. Voices, music and subtitles have a row each in the options.
 
    A short soft tone goes with what is told about a goal at the top, upwards for good news and downwards for a goal that failed, and with a question that waits for this player. The tones are worked out in `chime.gd`, so they are nobody's recording. They have a channel and a row in the options of their own, too. Nobody has heard them in a real battle yet (December 2026).
 

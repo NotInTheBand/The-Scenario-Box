@@ -151,7 +151,7 @@ func panel(details: Object, e: Dictionary) -> void:
 	_spots.clear()
 	var row: HBoxContainer = look.row(8)
 	row.add_child(play_button(id, say("queue.play") if id != _hears else say("queue.stop")))
-	if all.size() > 1:
+	if all.size() > 1 and id == _hears:
 		row.add_child(parts.button(say("queue.next"), next, "next"))
 	details._all.add_child(row)
 	details._all.add_child(look.paragraph(say("queue.order") if all.size() > 1 else say("music.file"), 2, 14, look.SOFT))
@@ -191,8 +191,9 @@ func _track(details: Object, id: String, all: Array, i: int) -> void:
 	var look: RefCounted = details.look
 	var parts: RefCounted = details.parts
 	var row: HBoxContainer = look.row(2)
-	row.add_child(media._play_button(all[i], media.mission.entry(id).get("loudness", 100)))
-	var name_: Button = parts.button(("%d  " % (i + 1) if all.size() > 1 else "") + media._called(all[i]), Callable(), "", str(all[i]).get_file())
+	var hear: Button = media._play_button(all[i], media.mission.entry(id).get("loudness", 100))
+	row.add_child(hear)
+	var name_: Button = parts.button(("%d  " % (i + 1) if all.size() > 1 else "") + media._called(all[i]).get_basename(), Callable(), "", str(all[i]).get_file())
 	name_.clip_text = true
 	name_.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	name_.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -214,6 +215,10 @@ func _track(details: Object, id: String, all: Array, i: int) -> void:
 			made.disabled = i + way[1] < 0 or i + way[1] >= all.size()
 			row.add_child(made)
 		row.add_child(parts.button("", drop_track.bind(id, i), "cross", say("queue.drop")))
+	# Five buttons and a name stand in one line of the narrow panel.
+	for one in row.get_children():
+		if one is Button and one != name_:
+			one.custom_minimum_size.x = 28
 	details._all.add_child(row)
 
 

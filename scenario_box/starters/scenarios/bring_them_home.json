@@ -6,7 +6,10 @@
   "minutes": 8,
   "note": "Shows how men join the player during a battle.",
   "map": { "code": "NOT-CHOSEN-YET" },
-  "sides": { "west": { "led_by": "players" }, "east": { "led_by": "ai" } },
+  "sides": {
+    "west": { "led_by": "players" },
+    "east": { "led_by": "ai" }
+  },
   "seats": { "first": { "name": "Commander", "side": "west" } },
   "people": {
     "sergeant": { "name": "Sgt. Hale", "side": "west", "soldier": true, "if_dead": "base" },
@@ -20,14 +23,7 @@
     "pursuers_side": { "name": "Pursuers", "at": [300, -300], "radius": 30 }
   },
   "groups": {
-    "squad": {
-      "name": "Your squad",
-      "side": "west",
-      "units": ["rifles", "mg"],
-      "at": "home",
-      "people": ["sergeant"],
-      "seat": "first"
-    },
+    "squad": { "name": "Your squad", "side": "west", "units": ["rifles", "mg"], "at": "home", "people": ["sergeant"], "seat": "first" },
     "stranded": {
       "name": "Stranded men",
       "side": "west",
@@ -57,6 +53,7 @@
       "order": { "do": "attack", "place": "hideout" }
     }
   },
+  "values": { "time_left": { "type": "number", "start": 0, "least": 0, "most": 1800 } },
   "goals": {
     "find_them": { "do": "reach", "group": "squad", "place": "hideout", "text": "Reach the stranded men" },
     "bring_home": { "do": "reach", "group": "stranded", "place": "home", "share": "half", "waits": true, "text": "Bring them home" }
@@ -76,13 +73,18 @@
         { "who": "sergeant", "say": "Thank us at home. Move!", "by": "near" }
       ]
     },
-    "pursuers": {
-      "kind": "battle",
-      "lines": [{ "who": "base", "say": "More of them are coming after you. Don't stop.", "by": "radio" }]
-    }
+    "pursuers": { "kind": "battle", "lines": [{ "who": "base", "say": "More of them are coming after you. Don't stop.", "by": "radio" }] }
   },
   "events": {
-    "opening": { "name": "Opening", "when": { "after": "0:03" }, "do": [{ "talk": "opening" }] },
+    "opening": {
+      "name": "Opening",
+      "when": { "after": "0:03" },
+      "do": [
+        { "countdown": "time_left", "for": "14:00" },
+        { "show": "time_left", "text": "Time left", "like": "time" },
+        { "talk": "opening" }
+      ]
+    },
     "found": {
       "name": "Found",
       "note": "From here on the player leads them, too.",
@@ -99,6 +101,12 @@
       "name": "Nobody left to save",
       "when": { "gone": "stranded" },
       "do": [{ "end": "lost", "why": "There is nobody left to bring home." }]
+    },
+    "time_is_up": {
+      "name": "Time is up",
+      "note": "Without this, a player who stops could sit here for ever. Change the time in \"Opening\", or delete both.",
+      "when": { "ran_out": "time_left" },
+      "do": [{ "end": "lost", "why": "The way home was shut before you got there." }]
     }
   }
 }

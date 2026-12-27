@@ -1,0 +1,9 @@
+{
+  "scenario": "bring_the_trucks_through",
+  "seed": 1,
+  "minutes": 20,
+  "travel": "0:30",
+  "note": "The player does nothing, and it still ends",
+  "then": [],
+  "expect": { "ending": "lost", "ran": ["time_is_up"] }
+}

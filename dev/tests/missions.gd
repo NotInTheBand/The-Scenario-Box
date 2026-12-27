@@ -28,6 +28,14 @@ const CASES := {
 		"pack": "cold_engine", "dry": "carrier_lost_before_loading",
 		"said": ["(carrier_lost)"], "unsaid": ["(loaded)"],
 	},
+	"nobody talks of the evening once the village is clear": {
+		"pack": "small_battles", "dry": "convoy_trucks_stand",
+		"said": ["(clear)"], "unsaid": ["(evening)"],
+	},
+	"nobody says that they were found when the player said when": {
+		"pack": "small_battles", "dry": "ambush_now_early",
+		"said": ["(now)", "(sprung)"], "unsaid": ["(found)"],
+	},
 }
 
 class Catcher extends Logger:

@@ -35,7 +35,7 @@
   "bells.m.church": "Church bell",
   "bells.m.mill": "Mill bell",
   "bells.m.quarry": "Quarry bell",
-  "bells.goal": "Be the first with 120 points",
+  "bells.goal": "Hold two of the three bells",
   "bells.west.o1": "They have three bells and so do we. It's the same three.",
   "bells.west.o2": "Two are enough to win. Three are enough to win quickly.",
   "bells.west.more": "Fresh men at the camp. They've had breakfast.",
@@ -49,10 +49,8 @@
   "bells.time": "Bells count from 1:00 on",
   "bells.last": "The last new men are here",
   "bells.of": "120 win",
-  "bells.west.60": "West is halfway there",
   "bells.won": "That was the hundred and twentieth time. The bells of Trinity fell silent, and most people were grateful.",
   "bells.swept": "For a minute and a half, all three bells rang for the same side.",
-  "bells.east.60": "East is halfway there",
   "bells.time_up": "Time was up, and one side had heard its bells more often.",
   "bells.even.title": "Out of Tune",
   "bells.even": "Nobody won. Both sides had rung exactly as often, which nobody believed until it was counted twice.",
@@ -241,5 +239,9 @@
   "bells.shells.church.soon": "Shells on the church in 20 seconds",
   "bells.shells.mill.soon": "Shells on the mill in 20 seconds",
   "bells.shells.quarry.soon": "Shells on the quarry in 20 seconds",
-  "bells.shells.sub": "Everybody out of there"
+  "bells.shells.sub": "Everybody out of there",
+  "bells.west.60.said": "West has sixty! Halfway. The ropes are getting warm.",
+  "bells.west.100.said": "West has a hundred! Twenty more and I can go to bed.",
+  "bells.east.60.said": "East has sixty! Halfway. I'll need a second bell-ringer.",
+  "bells.east.100.said": "East has a hundred! Twenty more, and it's quiet again."
 }

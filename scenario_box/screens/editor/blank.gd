@@ -212,7 +212,7 @@ func choose_from(near: Rect2, all: Array, hint: String, done: Callable) -> void:
 	var wide := NARROW
 	for one in all.slice(0, 200):
 		var small: String = str(one[2]).left(26) if one.size() > 2 else ""
-		wide = maxf(wide, font.get_string_size(str(one[1]).left(80) + "   " + small, HORIZONTAL_ALIGNMENT_LEFT, -1, look.px(14)).x + 60.0)
+		wide = maxf(wide, font.get_string_size(str(one[1]).left(80) + "   " + small, HORIZONTAL_ALIGNMENT_LEFT, -1, look.px(14)).x + (150.0 if _has_picture(one) else 60.0))
 	_over.get_child(0).custom_minimum_size.x = minf(wide, WIDE)
 	_fill()
 
@@ -379,6 +379,10 @@ func _show_row(row: Variant) -> void:
 		_rows.get_parent().ensure_control_visible(row)
 
 
+static func _has_picture(one: Array) -> bool:
+	return one.size() > 4 and one[4] is Callable and one[4].is_valid()
+
+
 func _row(one: Array, i: int) -> Button:
 	var made: Button = parts.button("", func() -> void:
 		_at = i
@@ -388,19 +392,25 @@ func _row(one: Array, i: int) -> Button:
 		about = window.means(about)
 	# Beside the name only if both have room there.
 	var font: Font = _find.get_theme_font("font")
-	var wide: float = maxf(NARROW, _over.get_child(0).custom_minimum_size.x) - 60.0
+	# A row can bring a picture, as what makes one: only the rows that are shown pay for it.
+	var picture: Control = one[4].call() if _has_picture(one) else null
+	var left := 9.0 if picture == null else 18.0 + picture.custom_minimum_size.x
+	var wide: float = maxf(NARROW, _over.get_child(0).custom_minimum_size.x) - 51.0 - left
 	var both := font.get_string_size(look.plain(one[1], 80), HORIZONTAL_ALIGNMENT_LEFT, -1, look.px(14)).x + font.get_string_size(about, HORIZONTAL_ALIGNMENT_LEFT, -1, look.px(12)).x + 20.0
 	# A key such as "Ctrl+D" always stays in the same line, and a long name gives way to it.
 	var tag := about.length() <= 14
 	var long := about != "" and both > wide and not tag
 	# What is said about it may take two lines.
 	var two := long and font.get_string_size(about, HORIZONTAL_ALIGNMENT_LEFT, -1, look.px(12)).x > wide
-	made.custom_minimum_size.y = 60 if two else 44 if long else 29
+	made.custom_minimum_size.y = maxf(60 if two else 44 if long else 29, 0.0 if picture == null else picture.custom_minimum_size.y + 8.0)
 	made.add_theme_stylebox_override("normal", look.box(Color(look.ACCENT, 0.18) if i == _at else Color.TRANSPARENT, 8, 2))
 	var ticked: bool = _many != null and one[0] in _many
 	var name: Label = look.label(("✓ " if ticked else "") + look.plain(one[1], 80), 14, look.INK if one[0] != null else look.SOFT, 560)
+	if picture != null:
+		picture.position = Vector2(9, 4)
+		made.add_child(picture)
 	name.set_anchors_preset(Control.PRESET_FULL_RECT)
-	name.offset_left = 9
+	name.offset_left = left
 	name.offset_right = -9
 	name.offset_top = 3 if long else 5
 	if about != "" and tag:
@@ -410,7 +420,7 @@ func _row(one: Array, i: int) -> Button:
 	if about != "":
 		var small: Label = look.label(about, 12, look.FAINT)
 		small.set_anchors_preset(Control.PRESET_FULL_RECT)
-		small.offset_left = 9
+		small.offset_left = left
 		small.offset_right = -9
 		small.offset_top = 23 if long else 6
 		small.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS

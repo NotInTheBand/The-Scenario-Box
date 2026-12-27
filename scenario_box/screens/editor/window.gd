@@ -122,6 +122,7 @@ var hand: RefCounted
 var files: RefCounted
 var first_steps: RefCounted
 var by_keys: RefCounted            # what lies over the editor, without a mouse
+var aim: RefCounted                # and placing things on the flat map
 var quick: RefCounted
 var ready_made: RefCounted:
 	get:
@@ -943,6 +944,8 @@ func _make_right() -> Control:
 	_details.mission_details = scripts.mission_details.new()
 	_details.mission_details.window = self
 	by_keys = scripts.by_keys.new()
+	aim = scripts.aim.new()
+	aim.window = self
 	first_steps = scripts.first_steps.new()
 	first_steps.window = self
 	first_steps.setup()
@@ -2988,16 +2991,16 @@ func choose_piece(near: Rect2) -> void:
 	var all := []
 	var own: Array = desk.pieces.list(pieces_folder).filter(func(one: Dictionary) -> bool: return not one.get("broken", false))
 	for one in own:
-		all.append([one.file, one.name, "", _say("list.pieces")])
+		all.append([one.file, one.name, "", _say("list.pieces"), _picture_in.bind(one.file)])
 	var ready := _ready_pieces().filter(func(one: Dictionary) -> bool: return not one.get("broken", false))
 	for purpose in PURPOSES:
 		for name in PURPOSES[purpose]:
 			for one in ready:
 				if one.file.get_file().get_basename() == name:
-					all.append([one.file, one.name, one.get("about", ""), _say("pieces.for." + purpose)])
+					all.append([one.file, one.name, one.get("about", ""), _say("pieces.for." + purpose), _picture_in.bind(one.file)])
 	for one in ready:
 		if not all.any(func(row: Array) -> bool: return row[0] == one.file):
-			all.append([one.file, one.name, "", _say("pieces.ready")])
+			all.append([one.file, one.name, "", _say("pieces.ready"), _picture_in.bind(one.file)])
 	blank.choose_from(near, all, _say("list.search"), hold_piece)
 
 
@@ -3047,6 +3050,11 @@ func _fill_piece_rows(all: Array) -> void:
 		inside.add_child(words)
 		row.pressed.connect(hold_piece.bind(one.file))
 		_list.add_child(row)
+
+
+func _picture_in(file: String) -> Control:
+	var read: Dictionary = desk.pieces.read(file)
+	return _picture_of(read.piece) if read.get("piece") is Dictionary and not read.piece.is_empty() else null
 
 
 func _picture_of(piece: Dictionary) -> Control:
@@ -3379,6 +3387,9 @@ func _fill_hint() -> void:
 	if not _pick.is_empty():
 		_hint.text = ""              # the bar above says it
 		return
+	if aim.hint() != "":
+		_hint.text = _say(aim.hint())
+		return
 	if hand.measuring:
 		_hint.text = _say("hint.measure")
 		return
@@ -3510,6 +3521,8 @@ func _draw_hand(on: Control, shown: Control) -> void:
 	_draw_spot(on, shown)
 	if hand.view == shown:
 		hand.draw(on)
+		if hand.view == view:
+			aim.draw(on)
 	elif beside:
 		hand.draw_beside(on, shown)
 		var p: Vector2 = hand.view.to_map(hand.pointer)
@@ -3702,6 +3715,8 @@ func _view_input(event: InputEvent) -> void:
 			return
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			link.clicked(view.to_map(event.position))
+	if event is InputEventMouse:
+		aim.leave(event.position)
 	if hand.input(event):
 		view.accept_event()
 	if beside:
@@ -3906,9 +3921,10 @@ func _key(event: InputEventKey, writing: bool) -> bool:
 		return false            # these move the camera there, or mean nothing
 	match event.keycode:
 		KEY_ENTER, KEY_KP_ENTER:
-			if hand.draft.is_empty():
-				return false
-			hand.finish_draft()
+			if not aim.enter():
+				if hand.draft.is_empty():
+					return false
+				hand.finish_draft()
 		KEY_BACKSPACE:
 			if hand.measuring:
 				if not hand.tape.is_empty():
@@ -3920,7 +3936,9 @@ func _key(event: InputEventKey, writing: bool) -> bool:
 				hand.undo_draft()
 		KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN:
 			var way: Vector2 = ARROWS[event.keycode]
-			if desk.chosen.is_empty():
+			if aim.arrow(way, event.shift_pressed):
+				pass
+			elif desk.chosen.is_empty():
 				view.pan(-way * 60.0)
 			else:
 				desk.nudge(way * (10.0 if event.shift_pressed else 1.0))

@@ -1,0 +1,14 @@
+{
+  "scenario": "ambush",
+  "seed": 1,
+  "minutes": 16,
+  "travel": "1:20",
+  "note": "Nobody runs, and nobody has to",
+  "then": [
+    { "at": "1:40", "kill": "escort" },
+    { "at": "1:42", "kill": "escort_men" },
+    { "at": "1:45", "kill": "trucks" },
+    { "at": "4:00", "kill": "reserve" }
+  ],
+  "expect": { "ending": "nobody_heard", "ran": ["nobody_follows"] }
+}

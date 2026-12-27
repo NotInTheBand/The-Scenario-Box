@@ -387,9 +387,19 @@ func choice(choices: Array, chosen: Variant, done: Callable, one_line := false) 
 		var b := toggle(one[1], group)
 		b.add_theme_stylebox_override("normal", frame(DEEP, EDGE))
 		b.button_pressed = same(one[0], chosen)
-		b.pressed.connect(func() -> void: done.call(one[0]))
+		b.pressed.connect(func() -> void:
+			_leave_field(b)
+			done.call(one[0]))
 		made.add_child(b)
 	return made
+
+
+## What is being written counts before something is chosen elsewhere. Nothing here takes the keys from a field, and as long as it
+## has them, the panel isn't made anew: it went on showing what belonged to the old choice.
+func _leave_field(near: Control) -> void:
+	var writing: Control = near.get_viewport().gui_get_focus_owner() if near.is_inside_tree() else null
+	if writing is LineEdit or writing is TextEdit:
+		writing.release_focus()
 
 
 ## For more choices than have room side by side.
@@ -418,7 +428,9 @@ func chooser(choices: Array, chosen: Variant, done: Callable) -> OptionButton:
 		pick.add_item(one[1])
 		if same(one[0], chosen):
 			pick.select(pick.item_count - 1)
-	pick.item_selected.connect(func(i: int) -> void: done.call(choices[i][0]))
+	pick.item_selected.connect(func(i: int) -> void:
+		_leave_field(pick)
+		done.call(choices[i][0]))
 	return pick
 
 
@@ -432,6 +444,7 @@ func check(text: String, on: bool, done: Callable) -> Button:
 		made.add_theme_stylebox_override(state, flat)
 	made.toggled.connect(func(now: bool) -> void:
 		made.get_meta("sign").kind = "box_on" if now else "box"
+		_leave_field(made)
 		done.call(now))
 	return made
 

@@ -19,7 +19,7 @@ Main menu, **Scenarios**, **Build your own**.
 | To go on | One of "Yours", the latest first, or "Open in the editor" beside it on the Scenarios page | The editor. If there is newer work that was never saved, they are asked which one they want |
 | To learn from a Demo Mission | On the Scenarios page "Open a copy in the editor" beside it, or in the editor one of "Open a copy of a Demo Mission" | A copy, open at its mission with the groups on the map. While nothing is chosen, "What this demo shows" on the right has three or four things to look at and one or two to change first. A press chooses one, with a sentence about what to notice above its settings, and "Next" leads on. The cross takes the hints away for good, undo brings them back. The triggers lie in named folders. The demo stays as it is |
 
-Under each demo stands what it is about. **Read the guide** opens the maker's guide.
+Under each demo stands what it is there to show. **Read the guide** opens the maker's guide.
 
 A **half-finished mission** (`scenario_box/starters/`) can be played as soon as it has a map: choosing one puts its groups, areas and routes on fitting ground, all turned and moved together, towns to a town and convoys along a road ([`edit/fit.gd`](../scenario_box/edit/fit.gd)). One Ctrl+Z takes back the map and all of that. If a mission that already stands on a map gets another one, the editor asks whether things should find new places or stay.
 

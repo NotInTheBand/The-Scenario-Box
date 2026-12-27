@@ -6,7 +6,22 @@
   "then": [
     { "at": "4:00", "kill": "first_wave" },
     { "at": "4:30", "kill": "hauke_men" },
-    { "at": "14:00", "kill": "last_wave" }
+    { "at": "14:00", "kill": "last_wave" },
+    { "at": "14:22", "put": "rifles_1", "place": "farm" },
+    { "at": "14:22", "put": "rifles_2", "place": "farm" },
+    { "at": "14:22", "put": "gunners", "place": "farm" },
+    { "at": "14:22", "put": "rockets", "place": "farm" },
+    { "at": "14:22", "put": "reserve_1", "place": "farm" },
+    { "at": "14:22", "put": "reserve_2", "place": "farm" },
+    { "at": "14:22", "put": "sappers", "place": "farm" }
   ],
-  "expect": { "ending": "too_quiet", "ran": ["nobody_comes"], "failed": ["let_in"] }
+  "expect": {
+    "ending": "too_quiet",
+    "ran": [
+      "nobody_comes"
+    ],
+    "failed": [
+      "let_in"
+    ]
+  }
 }

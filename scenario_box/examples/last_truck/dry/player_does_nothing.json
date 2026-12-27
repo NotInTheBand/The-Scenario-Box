@@ -5,8 +5,17 @@
   "travel": "0:40",
   "then": [],
   "expect": {
-    "ending": "without_them",
-    "ran": ["south_road_takes_long", "drivers_risk_it"],
-    "never": ["crossroads_clear"]
+    "ending": "lost",
+    "ran": [
+      "south_road_takes_long",
+      "drivers_give_up"
+    ],
+    "never": [
+      "crossroads_clear",
+      "drivers_risk_it"
+    ],
+    "failed": [
+      "clear_crossroads"
+    ]
   }
 }

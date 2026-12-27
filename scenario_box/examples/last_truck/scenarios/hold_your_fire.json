@@ -63,6 +63,7 @@
   },
   "places": {
     "post": { "at": [-50, 0], "radius": 45 },
+    "farm": { "at": [-78, 0], "radius": 32 },
     "line_north": { "at": [60, -50], "radius": 30 },
     "line_south": { "at": [60, 52], "radius": 30 },
     "line": { "at": [66, 0], "radius": 80 },
@@ -148,6 +149,13 @@
       "with": { "difficulty": "hard" },
       "order": { "do": "attack", "place": "line" }
     },
+    "through": {
+      "side": "east",
+      "units": ["rifles:7"],
+      "at": "east_road",
+      "waits": true,
+      "order": { "do": "attack", "place": "line_north" }
+    },
     "last_car": { "side": "east", "units": ["ifv"], "at": "east_road", "waits": true, "order": { "do": "attack", "place": "line" } },
     "last_tank": { "side": "east", "units": ["tank"], "at": "east_road", "waits": true, "order": { "do": "attack", "place": "line" } }
   },
@@ -173,6 +181,9 @@
     "hold_line": { "do": "story", "place": "line", "text": "@hold_your_fire.goal.hold_line" },
     "let_in": { "do": "story", "waits": true, "optional": true, "text": "@hold_your_fire.goal.let_in" },
     "last_attack": { "do": "story", "waits": true, "text": "@hold_your_fire.goal.last_attack" },
+    "guns_south": { "do": "story", "place": "line_south", "waits": true, "optional": true, "text": "@hold_your_fire.goal.guns_south" },
+    "squad_north": { "do": "story", "place": "line_north", "waits": true, "optional": true, "text": "@hold_your_fire.goal.squad_north" },
+    "to_the_farm": { "do": "story", "place": "farm", "waits": true, "text": "@hold_your_fire.goal.to_the_farm" },
     "keep_reyk": { "do": "keep_alive", "person": "reyk", "optional": true, "text": "@hold_your_fire.goal.keep_reyk" }
   },
   "ends_by": "events",
@@ -228,8 +239,20 @@
     "heavy": { "kind": "story", "lines": [{ "who": "voss", "say": "@hold_your_fire.heavy.1", "by": "radio" }] },
     "okell_way": { "kind": "story", "lines": [{ "who": "okell", "say": "@hold_your_fire.okell_way.1", "by": "radio" }] },
     "no_wounded": { "kind": "story", "lines": [{ "who": "lind", "say": "@hold_your_fire.no_wounded.1", "by": "radio" }] },
-    "next_north": { "kind": "story", "lines": [{ "who": "lind", "say": "@hold_your_fire.next_north.1", "by": "radio" }] },
-    "next_south": { "kind": "story", "lines": [{ "who": "lind", "say": "@hold_your_fire.next_south.1", "by": "radio" }] },
+    "next_north": {
+      "kind": "story",
+      "lines": [
+        { "who": "lind", "say": "@hold_your_fire.next_north.1", "by": "radio" },
+        { "who": "reyk", "say": "@hold_your_fire.next_north.2", "by": "radio" }
+      ]
+    },
+    "next_south": {
+      "kind": "story",
+      "lines": [
+        { "who": "lind", "say": "@hold_your_fire.next_south.1", "by": "radio" },
+        { "who": "reyk", "say": "@hold_your_fire.next_south.2", "by": "radio" }
+      ]
+    },
     "trains": { "kind": "story", "lines": [{ "who": "voss", "say": "@hold_your_fire.trains.1", "by": "radio" }] },
     "trains_half": { "kind": "battle", "lines": [{ "who": "voss", "say": "@hold_your_fire.trains_half.1", "by": "radio" }] },
     "trains_soon": { "kind": "battle", "lines": [{ "who": "voss", "say": "@hold_your_fire.trains_soon.1", "by": "radio" }] },
@@ -238,6 +261,42 @@
     "sima_down": { "kind": "story", "lines": [{ "who": "reyk", "say": "@hold_your_fire.sima_down.1", "by": "radio" }] },
     "last_seen": { "kind": "battle", "lines": [{ "who": "reyk", "say": "@hold_your_fire.last_seen.1", "by": "radio" }] },
     "voss_hears": { "kind": "battle", "lines": [{ "who": "voss", "say": "@hold_your_fire.voss_hears.1", "by": "radio" }] },
+    "moved": { "kind": "battle", "lines": [{ "who": "lind", "say": "@hold_your_fire.moved.1", "by": "radio" }] },
+    "hole": {
+      "kind": "battle",
+      "lines": [
+        { "who": "lind", "say": "@hold_your_fire.hole.1", "by": "radio" },
+        { "who": "lind", "say": "@hold_your_fire.hole.2", "by": "radio" }
+      ]
+    },
+    "fall_back": {
+      "kind": "story",
+      "lines": [
+        { "who": "voss", "say": "@hold_your_fire.fall_back.1", "by": "radio" },
+        { "who": "voss", "say": "@hold_your_fire.fall_back.2", "by": "radio" },
+        { "who": "voss", "say": "@hold_your_fire.fall_back.3", "by": "radio" }
+      ]
+    },
+    "holding_my_fire": {
+      "kind": "story",
+      "lines": [
+        { "who": "voss", "say": "@hold_your_fire.holding_my_fire.1", "by": "radio" },
+        { "who": "voss", "say": "@hold_your_fire.holding_my_fire.2", "by": "radio" }
+      ]
+    },
+    "we_are_out": {
+      "kind": "story",
+      "lines": [
+        { "who": "reyk", "say": "@hold_your_fire.we_are_out.1", "by": "radio" },
+        { "who": "voss", "say": "@hold_your_fire.we_are_out.2", "by": "radio" }
+      ]
+    },
+    "no_reserves": { "kind": "chatter", "lines": [{ "who": "voss", "say": "@hold_your_fire.no_reserves.1", "by": "radio" }] },
+    "no_engines": { "kind": "battle", "lines": [{ "who": "reyk", "say": "@hold_your_fire.no_engines.1", "by": "radio" }] },
+    "roll_four": { "kind": "story", "lines": [{ "who": "voss", "say": "@hold_your_fire.roll_four.1", "by": "radio" }] },
+    "roll_no_four": { "kind": "story", "lines": [{ "who": "voss", "say": "@hold_your_fire.roll_no_four.1", "by": "radio" }] },
+    "roll_brandt_back": { "kind": "story", "lines": [{ "who": "brandt", "say": "@hold_your_fire.roll_brandt_back.1", "by": "radio" }] },
+    "roll_tarn": { "kind": "story", "lines": [{ "who": "voss", "say": "@hold_your_fire.roll_tarn.1", "by": "radio" }] },
     "reserves": { "kind": "chatter", "lines": [{ "who": "voss", "say": "@hold_your_fire.reserves.1", "by": "radio" }] },
     "first": { "kind": "battle", "lines": [{ "who": "lind", "say": "@hold_your_fire.first.1", "by": "radio" }] },
     "both": { "kind": "battle", "lines": [{ "who": "lind", "say": "@hold_your_fire.both.1", "by": "radio" }] },
@@ -413,7 +472,7 @@
         { "if": { "chance": 50 }, "then": [{ "set": "to_south", "to": true }] },
         { "card": "@hold_your_fire.title", "sub": "@hold_your_fire.opening.sub" },
         { "talk": "opening" },
-        { "if": { "value": "trucks", "at_least": 2 }, "then": [{ "talk": "reserves" }] },
+        { "if": { "value": "trucks", "at_least": 2 }, "then": [{ "talk": "reserves" }], "else": [{ "talk": "no_reserves" }] },
         { "wait": "0:05" },
         { "talk": "places" },
         { "if": { "value": "sima_here" }, "then": [{ "talk": "sima_charge" }, { "mark": "@hold_your_fire.mark.charge", "place": "charge_place" }] },
@@ -447,7 +506,7 @@
           { "not": { "value": "held_out" } }
         ]
       },
-      "repeat": { "most": 4, "rest": "0:30" },
+      "repeat": { "rest": "0:30" },
       "do": [{ "use": "mortars_fire", "at": "north_field" }]
     },
     "mortars_south": {
@@ -460,7 +519,7 @@
           { "not": { "value": "held_out" } }
         ]
       },
-      "repeat": { "most": 4, "rest": "0:30" },
+      "repeat": { "rest": "0:30" },
       "do": [{ "use": "mortars_fire", "at": "south_field" }]
     },
     "guns_fire": {
@@ -594,15 +653,22 @@
         { "countdown": "come_again", "on": true },
         { "show": "come_again", "text": "@hold_your_fire.come_again", "like": "time" },
         { "talk": "trains" },
+        {
+          "if": { "value": "to_south" },
+          "then": [
+            { "look": "east_south", "text": "@look.enemy" },
+            { "talk": "next_south" },
+            { "if": { "alive": "gunners" }, "then": [{ "start": "guns_south" }] }
+          ],
+          "else": [
+            { "look": "east_north", "text": "@look.enemy" },
+            { "talk": "next_north" },
+            { "if": { "alive": "rifles_2" }, "then": [{ "start": "squad_north" }] }
+          ]
+        },
         { "if": { "value": "strake_dead" }, "then": [{ "talk": "slow" }] },
         { "if": { "value": "column_four" }, "then": [{ "talk": "four_asks" }] },
         { "if": { "not": { "value": "bridge_blown" } }, "then": [{ "talk": "heavy" }] },
-        { "wait_until": { "value": "come_again", "at_most": 30 } },
-        {
-          "if": { "value": "to_south" },
-          "then": [{ "look": "east_south", "text": "@look.enemy" }, { "talk": "next_south" }],
-          "else": [{ "look": "east_north", "text": "@look.enemy" }, { "talk": "next_north" }]
-        },
         { "wait_until": { "ran_out": "come_again" } },
         { "hide": "come_again" },
         { "set": "last_begun", "to": true },
@@ -612,7 +678,7 @@
         { "send": "last_wave" },
         { "if": { "value": "to_south" }, "then": [{ "order": "last_wave", "do": "attack", "place": "line_south" }] },
         { "if": { "value": "difficulty", "equals": "hard" }, "then": [{ "send": "last_wave_2" }] },
-        { "if": { "not": { "value": "fuel_burned" } }, "then": [{ "send": "last_car" }] },
+        { "if": { "value": "fuel_burned" }, "then": [{ "talk": "no_engines" }], "else": [{ "send": "last_car" }] },
         {
           "if": { "not": { "value": "bridge_blown" } },
           "then": [{ "wait": "0:30" }, { "send": "last_tank" }, { "look": "east_road", "text": "@look.enemy" }, { "talk": "tank" }]
@@ -649,25 +715,98 @@
         { "owner": "column_four", "to": "player" }
       ]
     },
-    "it_is_over": {
+    "guns_in_south": {
+      "when": { "all": [{ "started": "guns_south" }, { "not": { "failed": "guns_south" } }, { "enters": "line_south", "who": "gunners" }] },
+      "do": [{ "finish": "guns_south" }, { "talk": "moved" }]
+    },
+    "squad_in_north": {
+      "when": { "all": [{ "started": "squad_north" }, { "not": { "failed": "squad_north" } }, { "enters": "line_north", "who": "rifles_2" }] },
+      "do": [{ "finish": "squad_north" }, { "talk": "moved" }]
+    },
+    "nobody_moved": {
+      "when": {
+        "all": [
+          { "value": "last_begun" },
+          { "value": "train_left", "at_most": 360 },
+          { "any": [
+            { "all": [{ "started": "guns_south" }, { "not": { "done": "guns_south" } }] },
+            { "all": [{ "started": "squad_north" }, { "not": { "done": "squad_north" } }] }
+          ] }
+        ]
+      },
+      "do": [
+        { "if": { "started": "guns_south" }, "then": [{ "fail": "guns_south" }] },
+        { "if": { "started": "squad_north" }, "then": [{ "fail": "squad_north" }] },
+        { "send": "through" },
+        { "if": { "value": "to_south" }, "then": [{ "order": "through", "do": "attack", "place": "line_south" }] },
+        { "talk": "hole" },
+        { "wait": "1:20" },
+        { "owner": "through", "to": "ai", "place": "post" }
+      ],
+      "note": "The end of the trench that was left as it was"
+    },
+    "fall_back": {
       "when": {
         "all": [
           { "value": "last_begun" },
           {
             "any": [
-              { "all": [{ "after": "2:00", "since": "last_attack" }, { "half": "last_wave" }] },
-              { "ran_out": "train_left" }
+              { "all": [{ "after": "3:00", "since": "last_attack" }, { "half": "last_wave" }] },
+              { "value": "train_left", "at_most": 150 }
             ]
           }
         ]
       },
       "stays_true": "0:05",
       "do": [
-        { "set": "held_out", "to": true },
-        { "cancel": "last_attack" },
+        { "countdown": "train_left", "for": "2:30" },
+        { "start": "to_the_farm" },
+        { "talk": "fall_back" }
+      ],
+      "note": "The last thing that nobody else can do for the player. Whoever only watches loses here"
+    },
+    "holding_my_fire": {
+      "when": { "all": [{ "started": "to_the_farm" }, { "not": { "done": "to_the_farm" } }, { "value": "train_left", "at_most": 40 }] },
+      "do": [{ "talk": "holding_my_fire" }]
+    },
+    "too_late": {
+      "when": { "all": [{ "started": "to_the_farm" }, { "not": { "done": "to_the_farm" } }, { "ran_out": "train_left" }] },
+      "do": [{ "fail": "to_the_farm" }, { "fail": "last_attack" }, { "fail": "hold_line" }, { "end": "lost", "why": "@hold_your_fire.too_late" }]
+    },
+    "it_is_over": {
+      "when": {
+        "all": [
+          { "started": "to_the_farm" },
+          { "after": "0:12", "since": "fall_back" },
+          { "not": { "failed": "to_the_farm" } },
+          {
+            "any": [
+              { "enters": "farm", "who": "lantern", "share": "half" },
+              {
+                "all": [
+                  { "gone": "lantern" },
+                  { "any": [{ "enters": "farm", "who": "column_two" }, { "enters": "farm", "who": "column_four" }] }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "stays_true": "0:03",
+      "do": [
+        { "finish": "to_the_farm" },
         { "countdown": "train_left", "on": false },
         { "hide": "train_left" },
-        { "if": { "ran_out": "train_left" }, "then": [{ "talk": "trains_gone" }] },
+        { "talk": "we_are_out", "meanwhile": true },
+        { "wait": "0:25" },
+        { "fire": "line_north", "size": "medium", "for": "0:15" },
+        { "fire": "line_south", "size": "medium", "for": "0:15" },
+        { "wait": "0:05" },
+        { "fire": "gap", "size": "medium", "for": "0:15" },
+        { "wait": "0:14" },
+        { "set": "held_out", "to": true },
+        { "cancel": "last_attack" },
+        { "talk": "trains_gone" },
         { "finish": "last_attack" },
         { "finish": "hold_line" },
         {
@@ -690,7 +829,9 @@
             }
           ]
         },
-        { "talk": "roll_brandt" },
+        { "if": { "value": "column_four" }, "then": [{ "talk": "roll_four" }], "else": [{ "talk": "roll_no_four" }] },
+        { "if": { "value": "doctor", "equals": "rescued" }, "then": [{ "talk": "roll_brandt_back" }], "else": [{ "talk": "roll_brandt" }] },
+        { "if": { "value": "voice", "equals": "taken" }, "then": [{ "talk": "roll_tarn" }] },
         { "if": { "value": "maren_awake" }, "then": [{ "talk": "roll_maren" }] },
         {
           "if": { "value": "north" },
@@ -726,7 +867,7 @@
         ]
       },
       "stays_true": "0:05",
-      "do": [{ "end": "lost", "why": "@hold_your_fire.platoon_lost" }]
+      "do": [{ "fail": "keep_reyk" }, { "end": "lost", "why": "@hold_your_fire.platoon_lost" }]
     },
     "lind_dies": {
       "when": { "all": [{ "value": "lind_here" }, { "dead": "lind" }, { "not": { "value": "held_out" } }] },

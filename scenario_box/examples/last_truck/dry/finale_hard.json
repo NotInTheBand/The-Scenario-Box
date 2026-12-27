@@ -11,34 +11,20 @@
     "engineers": true
   },
   "then": [
-    {
-      "at": "2:40",
-      "call": "mortars_north"
-    },
-    {
-      "at": "3:40",
-      "call": "mortars_south"
-    },
-    {
-      "at": "4:00",
-      "kill": "first_wave"
-    },
-    {
-      "at": "4:30",
-      "kill": "hauke_men"
-    },
-    {
-      "at": "5:00",
-      "die": "lind"
-    },
-    {
-      "at": "5:20",
-      "die": "sima"
-    },
-    {
-      "at": "12:00",
-      "kill": "last_wave"
-    }
+    { "at": "2:40", "call": "mortars_north" },
+    { "at": "3:40", "call": "mortars_south" },
+    { "at": "4:00", "kill": "first_wave" },
+    { "at": "4:30", "kill": "hauke_men" },
+    { "at": "5:00", "die": "lind" },
+    { "at": "5:20", "die": "sima" },
+    { "at": "12:00", "kill": "last_wave" },
+    { "at": "12:22", "put": "rifles_1", "place": "farm" },
+    { "at": "12:22", "put": "rifles_2", "place": "farm" },
+    { "at": "12:22", "put": "gunners", "place": "farm" },
+    { "at": "12:22", "put": "rockets", "place": "farm" },
+    { "at": "12:22", "put": "reserve_1", "place": "farm" },
+    { "at": "12:22", "put": "reserve_2", "place": "farm" },
+    { "at": "12:22", "put": "sappers", "place": "farm" }
   ],
   "answers": {
     "who_both": 3

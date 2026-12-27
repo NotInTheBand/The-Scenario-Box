@@ -6,8 +6,22 @@
   "then": [
     { "at": "4:00", "kill": "first_wave" },
     { "at": "4:30", "kill": "hauke_men" },
-    { "at": "14:00", "kill": "last_wave" }
+    { "at": "14:00", "kill": "last_wave" },
+    { "at": "12:30", "put": "rifles_1", "place": "farm" },
+    { "at": "12:30", "put": "rifles_2", "place": "farm" },
+    { "at": "12:30", "put": "gunners", "place": "farm" },
+    { "at": "12:30", "put": "rockets", "place": "farm" },
+    { "at": "12:30", "put": "reserve_1", "place": "farm" },
+    { "at": "12:30", "put": "reserve_2", "place": "farm" },
+    { "at": "12:30", "put": "sappers", "place": "farm" }
   ],
-  "answers": { "who_both": 1 },
-  "expect": { "ending": "by_name", "ran": ["okell_comes"] }
+  "answers": {
+    "who_both": 1
+  },
+  "expect": {
+    "ending": "by_name",
+    "ran": [
+      "okell_comes"
+    ]
+  }
 }

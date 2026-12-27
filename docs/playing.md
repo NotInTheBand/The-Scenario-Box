@@ -83,9 +83,9 @@ Still rough: who died and is in the campaign's `carry` doesn't come back in the 
 
 1. The list shows first the lobbies that wait and have room, then matches that already run, then full ones. Without a lobby, three steps say how it works, and up to three scenarios made for several lead straight to opening one.
 2. **Open a lobby** lists what was made for several first, and has the scenario chosen that was chosen on the page, if it was made for several. A scenario with only one role says so. How many can't be played is said below the list.
-2. The lobby shows roles taken, and for whom it waits. The host can start at any time, but as long as somebody isn't ready the button says **Start without waiting** and isn't the main one. If they switched on Gods Eye View, they read who hasn't agreed, and that the battle begins without it then.
-3. The host picks the difficulty in the right column, and the others read it there. From the start of the match on it stays.
-4. **Leave** closes the lobby for all. So it asks first if somebody else is there.
+3. The lobby shows roles taken, and for whom it waits. The host can start at any time, but as long as somebody isn't ready the button says **Start without waiting** and isn't the main one. If they switched on Gods Eye View, they read who hasn't agreed, and that the battle begins without it then.
+4. The host picks the difficulty in the right column, and the others read it there. From the start of the match on it stays.
+5. **Leave** closes the lobby for all. So it asks first if somebody else is there.
 
 ## 7. Leave a battle and come back
 

@@ -1,0 +1,17 @@
+{
+  "scenario": "last_truck",
+  "note": "Both mortar strikes are used, on the south road and on the last attack",
+  "seed": 2,
+  "minutes": 20,
+  "travel": "0:40",
+  "then": [
+    { "at": "2:40", "kill": "scouts" },
+    { "at": "5:20", "call": "mortars_south" },
+    { "at": "5:30", "kill": "east_wave" },
+    { "at": "6:00", "kill": "false_column" },
+    { "at": "8:00", "call": "mortars_east" },
+    { "at": "11:30", "kill": "cut_off" }
+  ],
+  "answers": { "choice": 1 },
+  "expect": { "ending": "everyone", "ran": ["mortars_south", "mortars_east", "last_attack"], "never": ["south_road_takes_long"] }
+}

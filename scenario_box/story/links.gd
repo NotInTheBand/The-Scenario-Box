@@ -16,7 +16,8 @@ func setup(the_words: Dictionary, the_tell: RefCounted) -> void:
 	tell = the_tell
 
 
-## Which event leads to which: [{"from", "to", "why", "name"}]. `why` is "value", "event", "stage", "goal", "talk", "group" or "ran".
+## Which event leads to which: [{"from", "to", "why", "name"}]. `why` is "value", "event", "stage", "goal", "talk", "group" or "ran", "answer" (a
+## question in a talk) or "warned".
 func links(scenario: Dictionary) -> Array:
 	_looked = 0
 	var gives := {}         # "value:alarm" -> [events]
@@ -68,7 +69,9 @@ func _what_steps_do(list: Variant, scenario: Dictionary, into: Dictionary, blank
 			match word:
 				"set", "add", "countdown": into["value:" + value] = true
 				"start", "finish", "fail": into["goal:" + value] = true
-				"talk": into["talk:" + value] = true
+				"talk":
+					into["talk:" + value] = true
+					_what_answers_set(_part(scenario, "talks").get(value), into)
 				"stage": into["stage:" + value] = true
 				"order", "send": into["group:" + value] = true
 				"event":
@@ -88,6 +91,16 @@ func _what_steps_do(list: Variant, scenario: Dictionary, into: Dictionary, blank
 			_what_steps_do(step.get(key), scenario, into, blanks, deep + 1)
 
 
+# A talk that ends with a question sets what its answers say.
+static func _what_answers_set(talk: Variant, into: Dictionary) -> void:
+	var ask: Variant = talk.get("then_ask") if talk is Dictionary else null
+	var choices: Variant = ask.get("choices") if ask is Dictionary else null
+	for one in choices.slice(0, 20) if choices is Array else []:
+		if one is Dictionary and one.get("set") is Dictionary:
+			for v in one.set.keys().slice(0, 20):
+				into["answer:" + str(v)] = true
+
+
 func _what_is_asked(c: Variant, into: Dictionary, deep: int) -> void:
 	if not c is Dictionary or deep > 12:
 		return
@@ -100,7 +113,9 @@ func _what_is_asked(c: Variant, into: Dictionary, deep: int) -> void:
 			_what_is_asked(value, into, deep + 1)
 		elif value is String:
 			match key:
-				"value", "ran_out": into["value:" + value] = true
+				"value", "ran_out":
+					into["value:" + value] = true
+					into["answer:" + value] = true
 				"started", "done", "failed": into["goal:" + value] = true
 				"said": into["talk:" + value] = true
 				"arrived", "gave_up": into["group:" + value] = true

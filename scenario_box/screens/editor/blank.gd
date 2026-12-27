@@ -15,7 +15,9 @@ const ON_MAP := ["place", "path", "group", "groups", "group_or_side", "who", "pe
 const NUMBERS := ["countdown", "show", "hide", "ran_out", "add"]      # words that take only values which are numbers
 const CAN_BE_NEW := {"value": "values", "talk": "talks", "goal": "goals", "ending": "endings"}
 const MOST := 60
+const CLOSEST := 8                 # shown if nothing has all of the words
 const TOWN := "an area on this town"
+const AROUND := "an area around this group"
 const NEW := "make a new one"      # stands for the row that makes what was written
 
 var window: CanvasLayer
@@ -117,6 +119,9 @@ func ask(near: Rect2, kind: String, value: Variant, done: Callable, can_go := fa
 	if single == "place":
 		for id in window.desk.towns_without_area(window.view.to_map(window.view.size * 0.5)):
 			_all.append([{TOWN: id}, mission.read(window.desk.entry(id).name), say("blank.town")])
+		# "Attack the truck": wherever it is, there is an area that goes along with it.
+		for id in mission.ids("groups").slice(0, MOST):
+			_all.append([{AROUND: id}, say("blank.wherever", {"who": mission.title(id)}), "", say("layer.groups")])
 	if single == "value" and (field == "set" or field in NUMBERS):       # it is a word, and only the player picks it
 		_all = _all.filter(func(one: Array) -> bool: return not (one[0] is String and one[0] == "difficulty"))
 	# Counted from its own last run, a trigger would wait for itself.
@@ -227,27 +232,78 @@ func _foot(text: String, press: Callable) -> void:
 	_find.get_parent().get_node("Foot").add_child(parts.button(text, press))
 
 
-# Every word has to turn up somewhere, in any order: "order group" finds "Give an order" by what stands below it. `one[5]`
-# has other words for the same thing.
-func _fits(one: Array, wanted: String) -> bool:
-	if wanted == "":
-		return true
-	var all := (" ".join([str(one[1]), str(one[2]) if one.size() > 2 else "", str(one[5]) if one.size() > 5 else ""])).to_lower()
-	return all.contains(wanted) or Array(wanted.split(" ", false)).all(func(word: String) -> bool: return all.contains(word))
+# --- What fits ---------------------------------------------------------------------------------
+#
+# People type what they would say: "when the tank is destroyed", "spawn enemies". So small words don't count, the end of a
+# word doesn't either, and if nothing has all of the words, what has most of them is shown.
+
+## The words to look for, each as it was typed and without its end.
+func _wanted(text: String) -> Array:
+	var small := say("list.small_words").split(" ", false)
+	var all: Array = Array(text.to_lower().replace(",", " ").replace("?", " ").replace("…", " ").split(" ", false)).slice(0, 12)
+	var out: Array = all.filter(func(w: String) -> bool: return not w in small and not (w[0].is_valid_int() and not w.contains("%")))
+	return (out if not out.is_empty() else all).map(func(w: String) -> Array: return [w, _stem(w)])
+
+
+static func _stem(word: String) -> String:
+	for end in ["ing", "ed", "es", "s", "e"]:
+		if word.ends_with(end) and word.length() - end.length() >= 3:
+			var out := word.left(-end.length())
+			return out.left(-1) if out.length() > 3 and out[-1] == out[-2] else out
+	return word
+
+
+## How well one word fits an entry: 0 begins a word of its name, 1 is in its name, 2 is another word for it, 3 is only in what
+## is said about it, 9 not at all. `one[5]` has the other words for the same thing.
+static func _fit(one: Array, word: Array) -> int:
+	var name := " " + str(one[1]).to_lower()
+	var also := " " + str(one[5]).to_lower() if one.size() > 5 else ""
+	if name.contains(" " + word[0]) or name.contains(" " + word[1]):
+		return 0
+	if name.contains(word[0]):
+		return 1
+	if also.contains(" " + word[0]) or also.contains(" " + word[1]):
+		return 2
+	return 3 if (str(one[2]) + also).to_lower().contains(word[0]) else 9
+
+
+## The entries that fit, best first, and whether they have all of the words.
+func _found(text: String) -> Array:
+	if text == "":
+		return [_all, true]
+	var wanted := _wanted(text)
+	var whole := []                    # [how well, place in the list]. Sorting doesn't keep the order of equals
+	var part := []
+	for i in _all.size():
+		var one: Array = _all[i]
+		if one[0] == null and _kind != "list":
+			whole.append([99, i])
+			continue
+		var name := str(one[1]).to_lower()
+		if name == text or name.begins_with(text):
+			whole.append([-2 if name == text else -1, i])
+			continue
+		var fits := wanted.map(func(w: Array) -> int: return _fit(one, w))
+		var none: int = fits.count(9)
+		if none == 0:
+			# What only turns up in an explanation comes last.
+			whole.append([fits.reduce(func(sum: int, f: int) -> int: return sum + f, 0) + (20 if 3 in fits else 0), i])
+		elif none < fits.size() and fits.any(func(f: int) -> bool: return f < 3):
+			part.append([none * 10 + fits.reduce(func(sum: int, f: int) -> int: return sum + (f if f < 9 else 0), 0), i])
+	var has_all := whole.any(func(w: Array) -> bool: return w[0] < 99) or part.is_empty() or CAN_BE_NEW.has(_kind)      # a new name isn't looked for
+	var best := whole if has_all else part
+	best.sort()
+	# In a list of things to do, an explanation that happens to have the word is no answer if something else is.
+	if _kind == "list" and has_all and best.any(func(w: Array) -> bool: return w[0] < 20):
+		best = best.filter(func(w: Array) -> bool: return w[0] < 20)
+	return [best.slice(0, MOST if has_all else CLOSEST).map(func(w: Array) -> Array: return _all[w[1]]), has_all]
 
 
 func _fill() -> void:
 	parts.clear(_rows)
 	var wanted := _find.text.strip_edges().to_lower()
-	var found := _all.filter(func(one: Array) -> bool: return one[0] == null and _kind != "list" or _fits(one, wanted))
-	# What begins with the words comes before what only holds them somewhere.
-	if wanted != "":
-		# Sorting doesn't keep the order of equals, so it goes by the place in the list as well.
-		var worth := []
-		for i in found.size():
-			worth.append([_worth(found[i], wanted), i])
-		worth.sort()
-		found = worth.map(func(w: Array) -> Array: return found[w[1]])
+	var fits := _found(wanted)
+	var found: Array = fits[0]
 	if _writes():
 		found = _all.duplicate()
 	_shown = found.slice(0, MOST)
@@ -262,6 +318,8 @@ func _fill() -> void:
 	_at = clampi(_at, 0, maxi(_shown.size() - 1, 0))
 	var under := ""
 	var chosen: Control = null
+	if not fits[1] and not found.is_empty():
+		_rows.add_child(parts.padded(look.paragraph(say("blank.closest"), 2, 13, look.FAINT), 8, 6))
 	for i in _shown.size():
 		var one: Array = _shown[i]
 		var heading: String = str(one[3]) if one.size() > 3 else ""
@@ -273,24 +331,14 @@ func _fill() -> void:
 		if i == _at:
 			chosen = row
 	if _shown.is_empty() and not _writes():
-		_rows.add_child(parts.padded(look.paragraph(say("blank.nothing"), 3, 13, look.FAINT), 8, 6))
+		_rows.add_child(parts.padded(look.paragraph(say("blank.nothing" if wanted != "" or not CAN_BE_NEW.has(_kind) else "blank.no_talks" if _kind == "talk" else "blank.none_yet"), 3, 13, look.FAINT), 8, 6))
 	_lay_out()
 	if chosen != null:
 		_show_row.call_deferred(chosen)
 
 
-static func _worth(one: Array, wanted: String) -> int:
-	var text := str(one[1]).to_lower()
-	# Several words: those that begin a word of the name count most, then other words for the same thing, then what is said about it.
-	if wanted.contains(" ") and one[0] != null and not text.contains(wanted):
-		var worth := 2
-		for word in wanted.split(" ", false):
-			worth += 0 if (" " + text).contains(" " + word) else (1 if one.size() > 5 and (" " + str(one[5]).to_lower()).contains(" " + word) else 2)
-		return mini(worth, 8)
-	return 9 if one[0] == null else (-1 if text == wanted else 0 if text.begins_with(wanted) else (1 if text.contains(wanted) else (2 if one.size() > 5 and (" " + str(one[5]).to_lower()).contains(" " + wanted) else 3)))
-
-
-func _show_row(row: Control) -> void:
+# Without a type: the list can be closed before this runs, and then the row is gone.
+func _show_row(row: Variant) -> void:
 	if is_open() and is_instance_valid(row) and row.is_inside_tree():
 		_rows.get_parent().ensure_control_visible(row)
 
@@ -392,6 +440,14 @@ func _take() -> void:
 		return
 	if one[0] is Dictionary and one[0].has(NEW):
 		_make_new(_kind, true, one[0][NEW])
+		return
+	if one[0] is Dictionary and one[0].has(AROUND):
+		var several: Variant = _many
+		close()
+		mission._as_one(say("do.add", {"what": say("one.area")}), func() -> void:
+			var area: String = window.quick.area_around(one[0][AROUND])
+			if area != "":
+				then.call(area if several == null else several + [area]))
 		return
 	if one[0] is Dictionary and one[0].has(TOWN):
 		var made: String = window.desk.area_on_town(one[0][TOWN])

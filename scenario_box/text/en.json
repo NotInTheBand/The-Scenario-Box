@@ -642,6 +642,7 @@
   "map.info.copy_code": "Copy code",
   "map.info.code_copied": "The map's code is on the clipboard.",
   "map.info.land_code": "Towns, roads, rivers, woods and plateaus come from the map's code.",
+  "map.info.land_made": "This land was made for your scenario. Click a wood, a road or a town to change it.",
   "map.info.land_drawn": "Drawn by you: {layers}. The rest comes from the map's code.",
   "map.info.keys": "Keys",
   "map.info.key_1": "1 to 9|Tools of this layer",

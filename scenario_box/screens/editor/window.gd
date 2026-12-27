@@ -220,6 +220,7 @@ const STILL_BESIDE := 840.0
 const LITTLE := Vector2(92, 56)      # the small maps on the first page
 ## Gives the copy of a map on this PC, or {}: `find` in format/atlas.gd. Not set where there are none.
 var find_survey := Callable()
+var makes_land := false           # see editor.gd
 var _overview: Control           # overview.gd, the small map in the walk view
 var _overview_wish = null         # true or false once the maker has said so. Before, it is there where there is room
 var _with_overview: Button               # pressed while that is wanted
@@ -1960,7 +1961,7 @@ func side_choices() -> Array:
 ## Says where a layer of the land comes from, because that decides what a change does.
 func _fill_land_note() -> void:
 	var which: String = desk.layer
-	_land_note.visible = desk.has_by_itself(which) and not _side_box.visible
+	_land_note.visible = desk.has_by_itself(which) and not _side_box.visible and not is_made_land()
 	if not _land_note.visible:
 		return
 	parts.clear(_land_note)
@@ -3415,15 +3416,26 @@ func _key(event: InputEventKey, writing: bool) -> bool:
 
 ## The land as the map's code makes it, without anything that the maker drew or took away, while O or its button is held down.
 ## It comes from the copy of the map on this PC.
+## The map as it is without the maker's changes, by its code alone.
+func _map_before() -> Dictionary:
+	var of: Dictionary = _table(desk.edits.scenario.get("map")).duplicate()
+	for drawn in ["country", "buildings", "works", "changes", "props", "craters"]:
+		of.erase(drawn)
+	return of
+
+
+## Whether all of this land was made for the scenario, so that the game has none of its own under this code.
+func is_made_land() -> bool:
+	return makes_land and desk.is_all_drawn() and (not find_survey.is_valid() or find_survey.call(_map_before()).is_empty())
+
+
 func show_before(on: bool) -> void:
 	if _before != null:
 		_before.queue_free()
 		_before = null
 	if not on or not find_survey.is_valid() or not view.visible:
 		return
-	var of: Dictionary = _table(desk.edits.scenario.get("map")).duplicate()
-	for drawn in ["country", "buildings", "works", "changes", "props", "craters"]:
-		of.erase(drawn)
+	var of := _map_before()
 	if find_survey.call(of).is_empty():
 		toast(_say("before.none"))
 		return
@@ -3737,7 +3749,7 @@ func _open_menu(at: Vector2, p: Vector2) -> void:
 		var over: Label = look.heading(_say("menu.here"))
 		all.add_child(parts.padded(over, 12, 8, 2))
 		for id in here.slice(0, MOST_HERE):
-			add.call("", _say("key.alt_click") if id == here[0] else "", desk.choose.bind([id]), true, desk.title_of(id))
+			add.call("", _say("key.alt_click") if id == here[0] else "", desk.choose.bind([id]), true, desk.title_of(id) + ("" if desk.where_is(id) == "" else ", " + desk.where_is(id)))
 	hand.view.add_child(_menu)
 	_menu.reset_size()
 	_menu.position = at.min(hand.view.size - _menu.size - Vector2(8, 8)).max(Vector2.ZERO)

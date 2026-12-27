@@ -78,6 +78,7 @@ The upper rows on the left are things you put on the land: trenches, wire, mines
 - R turns what is chosen, M mirrors it, X makes it face the other way.
 - **I** takes up another one like what is under the mouse, or like what is chosen: the same kind, size and side. Click where it goes. A right click has "Another like this", too.
 - The arrow keys move what is chosen by one metre, with Shift by ten. In 3D, hold Ctrl as well, because the arrows alone move the camera there.
+- A click on a wood, a road or a river chooses it, whatever row is in hand. While something is chosen, a click beside it only lets go of that, and the next one chooses.
 - Things often lie on top of each other. A right click names everything at that spot under "Also here", and Alt + click goes on to the next one below.
 - Close up, a small map of everything comes into the corner. Click or pull on it to go somewhere else.
 - Hold O to see the land as it was before your changes.

@@ -34,6 +34,7 @@ var _new := ""
 var _between := 0
 var _side := 0                           # the side of a building that is pulled: 0 west, 1 east, 2 north, 3 south
 var _was := {}                           # and how it was before
+var _was_chosen := false
 var _band_before := []
 var _space := false
 var _right_moved := false
@@ -188,6 +189,7 @@ func _press(event: InputEventMouseButton) -> void:
 	if id == "":
 		doing = "band"
 		_band_before = desk.chosen.duplicate() if event.shift_pressed or event.ctrl_pressed else []
+		_was_chosen = not desk.chosen.is_empty()
 		desk.choose(_band_before)
 		return
 	if event.shift_pressed or event.ctrl_pressed:
@@ -423,6 +425,10 @@ func _release(event: InputEventMouseButton) -> void:
 				var area_here: String = desk.area_at(_from_map)
 				if area_here != "":
 					desk.choose([area_here])
+				elif desk.work == "map" and not _was_chosen:
+					# While something is chosen, a click beside it only lets go. Otherwise whoever clicks a wood or a road means that,
+					# whatever layer is in hand.
+					desk.choose(desk.things_here(_from_map, NEAR / view.zoom).slice(0, 1))
 		"frame":
 			doing = ""
 			var pulled := _from.distance_to(event.position) > HAND_HELD

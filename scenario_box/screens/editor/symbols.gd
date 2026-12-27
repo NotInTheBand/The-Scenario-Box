@@ -121,7 +121,7 @@ func _town(on: CanvasItem, entry: Dictionary, at: Vector2, s: float, alpha: floa
 	if game_look:
 		on.draw_circle(at, r, Color(GROUND[season].lightened(0.4), 0.8 * alpha), true, -1, true)
 		_dashed_circle(on, at, r, Color(STREET, alpha))
-		if r > 24.0:
+		if r > 12.0:
 			town_plan(on, at, r * 0.8, str(entry.get("kind", "town")), 0.45 * alpha)
 		return
 	on.draw_circle(at, r, Color(TOWN, 0.75 * alpha), true, -1, true)

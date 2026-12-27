@@ -19,7 +19,7 @@ func take(b: PackedByteArray) -> Dictionary:
 	var from := ""
 	if head == "fLaC":
 		from = "FLAC"
-		other = Flac.new().unpack(b)
+		other = OurFlac.new().unpack(b)
 	elif head == "FORM" and b.size() > 12 and b.slice(8, 11).get_string_from_ascii() == "AIF":
 		from = "AIFF"
 		other = _aiff(b)
@@ -234,7 +234,7 @@ static func _big(b: PackedByteArray, at: int) -> int:
 
 ## Unpacks FLAC, as its description (RFC 9639) lays it out. Slow, compared with what a program does, but it asks for no more
 ## memory than there are samples, and every loop ends with the file or with a block.
-class Flac:
+class OurFlac:
 	var b: PackedByteArray
 	var at := 0                     # the next bit
 	var end := 0

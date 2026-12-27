@@ -35,6 +35,8 @@ var last_look := 1.8          # how long the closing screen shows only its headl
 var look: RefCounted
 ## Plays recordings and music. `sound.use(...)` takes the player's settings.
 var sound: Node
+## The folder with our own pictures. Set it before `setup`.
+var art_home := ""
 ## The lines about our mod manager, and the sheet behind them.
 var tips: RefCounted
 ## Gives an empty little_map.gd for the land below a sketch, see plan.gd. Not set without the editor's files.
@@ -96,6 +98,7 @@ func setup(load_script: Callable, words: Dictionary) -> bool:
 			return false
 	look = _scripts.look.new()
 	look.words = words
+	look.art_home = art_home
 	sound = _scripts.sound.new()
 	sound.line_over.connect(_line_was_heard)
 	add_child(sound)

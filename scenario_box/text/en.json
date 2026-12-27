@@ -160,6 +160,8 @@
   "options.contrast.about": "Brighter text on black, with clear edges.",
   "options.calm": "Less motion",
   "options.calm.about": "Nothing fades in or out, and lines are there at once.",
+  "options.pictures": "Drawn pictures",
+  "options.pictures.about": "Covers, faces and small pictures. Off shows plain signs instead.",
   "options.reading": "Time to read",
   "options.reading.about": "How long lines and questions stay. When you host a lobby, it counts for everybody in it.",
   "options.reading.100": "Normal",

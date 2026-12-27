@@ -115,6 +115,8 @@
   "options.contrast.about": "Hellerer Text auf Schwarz, mit klaren Kanten.",
   "options.calm": "Weniger Bewegung",
   "options.calm.about": "Nichts wird ein- oder ausgeblendet, und Texte sind sofort da.",
+  "options.pictures": "Gezeichnete Bilder",
+  "options.pictures.about": "Titelbilder, Gesichter und kleine Bilder. Ohne sie stehen dort einfache Zeichen.",
   "options.reading": "Lesezeit",
   "options.reading.about": "Wie lange Texte und Fragen stehen bleiben. Wenn du eine Lobby eröffnest, gilt es für alle darin.",
   "options.reading.100": "Normal",

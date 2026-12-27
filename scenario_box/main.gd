@@ -193,6 +193,7 @@ func _load_parts() -> bool:
 	library.translations = language
 	battle.speak = library._speak
 	_speak()
+	screens.art_home = api.mod_dir.path_join("art")
 	return words_list.size() > 1 and screens.setup(func(file): return _part("screens/" + file), language.words) \
 		and battle.setup(_part, words_list, api.get_game, api.get_tree()) \
 		and walk.setup(_part, battle.field, battle.land.map_data, battle.teams_of, battle.maps) \

@@ -40,6 +40,10 @@ var calm := false
 var strong := false
 ## How much longer the player wants to have for reading, 1 for normal.
 var pace := 1.0
+## Where our drawn pictures lie (the mod's folder `art`), "" for none. Everything looks right without them, too.
+var art_home := ""
+## Does the player want them? With false every screen looks as it did before there were any.
+var art := true
 var _usual := {}
 var _base: Font
 var _fonts := {}
@@ -59,6 +63,7 @@ func follow(settings: RefCounted) -> void:
 	calm = settings.value("calm")
 	pace = settings.value("reading") / 100.0
 	strong = settings.value("contrast")
+	art = settings.value("pictures")
 	for colour in STRONG:
 		set(colour, STRONG[colour] if strong else _usual[colour])
 
@@ -68,6 +73,8 @@ func twin() -> RefCounted:
 	var made = get_script().new()
 	made.words = words
 	made.language = language
+	made.art_home = art_home
+	made.art = art
 	return made
 
 
@@ -78,8 +85,53 @@ func share(other: RefCounted) -> void:
 	other.larger = big
 	other.calm = calm
 	other.strong = strong
+	other.art = art
 	for colour in STRONG:
 		other.set(colour, get(colour))
+
+
+const MOST_ART := 12 * 1024 * 1024         # pixels of our pictures that stay in memory
+static var _art := {}                      # path -> Texture2D, or null. The longest unused stands first
+
+
+## One of our own pictures, such as "pages/box" for art/pages/box.png, or null. Null always means: draw it the way it was
+## before, so whoever asks keeps that way. Never for a picture out of a scenario, which goes through format/media.gd.
+func picture(called: String) -> Texture2D:
+	if not art or art_home == "":
+		return null
+	var path := art_home.path_join(called + ".png")
+	var made: Texture2D = _art.get(path)
+	if not _art.has(path):
+		var image := Image.new()
+		if FileAccess.file_exists(path) and image.load_png_from_buffer(FileAccess.get_file_as_bytes(path)) == OK:
+			image.generate_mipmaps()           # most are shown much smaller than they are
+			made = ImageTexture.create_from_image(image)
+	_art.erase(path)
+	_art[path] = made
+	var pixels := 0
+	for other in _art.values():
+		pixels += other.get_width() * other.get_height() if other != null else 0
+	for other in _art.keys():
+		if pixels <= MOST_ART or other == path:
+			break
+		pixels -= _art[other].get_width() * _art[other].get_height() if _art[other] != null else 0
+		_art.erase(other)
+	return made
+
+
+## The same, ready to be put on a screen, whole and as large as fits into `size`. Null if there is none.
+func picture_box(called: String, size: Vector2) -> TextureRect:
+	var texture := picture(called)
+	if texture == null:
+		return null
+	var made := TextureRect.new()
+	made.texture = texture
+	made.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	made.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	made.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	made.custom_minimum_size = size
+	made.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return made
 
 
 ## A size of text, or a height that holds text, as large as the player wants it. Titles are large already and grow less.

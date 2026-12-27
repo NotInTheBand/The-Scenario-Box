@@ -12,6 +12,7 @@ const KNOWN := {
 	"text_size": {"first": 100, "of": [100, 115, 130, 150]},          # percent
 	"contrast": {"first": false},
 	"calm": {"first": false},                                         # nothing fades, glides or types itself
+	"pictures": {"first": true},                                      # our drawn pictures. false brings back how everything looked before them
 	"language": {"first": "auto", "code": true},                      # "auto" is the game's, or the name of a file in text/
 	"reading": {"first": 100, "of": [100, 150, 200, 300]},            # percent of the time for lines and questions
 	"difficulty": {"first": "normal", "of": ["easy", "normal", "hard"]},      # picked last, beside Play

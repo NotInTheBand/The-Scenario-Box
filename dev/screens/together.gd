@@ -25,6 +25,8 @@ func _ready() -> void:
 	if "--long" in OS.get_cmdline_user_args():
 		words = load("res://main.gd")._longer(words)
 	screens = _script("screens/screens.gd").new()
+	if not "--no-art" in OS.get_cmdline_user_args():
+		screens.art_home = ProjectSettings.globalize_path("res://").path_join("../../scenario_box/art").simplify_path()
 	_check("all scripts load", screens.setup(func(file: String) -> GDScript: return _script("screens/" + file), words))
 	screens.said.connect(func(m: Dictionary) -> void: said.append(m))
 	var settings: RefCounted = _script("settings.gd").new()

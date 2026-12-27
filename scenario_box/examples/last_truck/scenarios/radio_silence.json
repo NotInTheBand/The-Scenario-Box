@@ -66,7 +66,8 @@
       "protected": "full",
       "sign": "when_noticed",
       "if_dead": "nobody"
-    }
+    },
+    "north_post": { "name": "@radio_silence.person.north_post", "side": "east" }
   },
   "unit_types": {
     "signal_guard": {
@@ -140,7 +141,9 @@
     "reyk_here": { "type": "switch", "start": false },
     "alarm": { "type": "switch", "start": false },
     "down": { "type": "switch", "start": false },
-    "four_gone": { "type": "switch", "start": false }
+    "four_gone": { "type": "switch", "start": false },
+    "answered": { "type": "switch", "start": false },
+    "said_nothing": { "type": "switch", "start": false }
   },
   "goals": {
     "station": { "do": "story", "place": "station", "text": "@radio_silence.goal.station" },
@@ -223,6 +226,44 @@
     "last_minutes": { "kind": "battle", "lines": [{ "who": "voss", "say": "@radio_silence.last_minutes.1", "by": "radio" }] },
     "still_talking": { "kind": "chatter", "lines": [{ "who": "voss", "say": "@radio_silence.still_talking.1", "by": "radio" }] },
     "alarm": { "kind": "battle", "lines": [{ "who": "lind", "say": "@radio_silence.alarm.1", "by": "radio" }] },
+    "they_ask": {
+      "kind": "story",
+      "lines": [
+        { "who": "north_post", "say": "@radio_silence.they_ask.1", "by": "radio" },
+        { "who": "voss", "say": "@radio_silence.they_ask.2", "by": "radio" }
+      ],
+      "then_ask": {
+        "text": "@radio_silence.they_ask.ask",
+        "within": "0:20",
+        "asked": "west",
+        "choices": [
+          { "say": "@radio_silence.they_ask.answer_1", "set": { "answered": true } },
+          { "say": "@radio_silence.they_ask.answer_2", "set": { "said_nothing": true }, "otherwise": true }
+        ]
+      }
+    },
+    "tarn_answers": {
+      "kind": "story",
+      "lines": [
+        { "who": "tarn", "say": "@radio_silence.tarn_answers.1", "by": "near" },
+        { "who": "tarn", "say": "@radio_silence.tarn_answers.2", "by": "radio" },
+        { "who": "north_post", "say": "@radio_silence.tarn_answers.3", "by": "radio" }
+      ]
+    },
+    "reyk_answers": {
+      "kind": "story",
+      "lines": [
+        { "who": "reyk", "say": "@radio_silence.reyk_answers.1", "by": "radio" },
+        { "who": "north_post", "say": "@radio_silence.reyk_answers.2", "by": "radio" }
+      ]
+    },
+    "not_believed": {
+      "kind": "story",
+      "lines": [
+        { "who": "reyk", "say": "@radio_silence.reyk_answers.1", "by": "radio" },
+        { "who": "north_post", "say": "@radio_silence.not_believed.1", "by": "radio" }
+      ]
+    },
     "reserve": { "kind": "battle", "lines": [{ "who": "voss", "say": "@radio_silence.reserve.1", "by": "radio" }] },
     "he_runs": {
       "kind": "story",
@@ -334,7 +375,32 @@
           ]
         },
         { "start": "take_tarn" },
-        { "if": { "not": { "value": "noise" } }, "then": [{ "wait": "0:40" }] },
+        {
+          "if": { "all": [{ "value": "down" }, { "not": { "value": "noise" } }] },
+          "then": [
+            { "wait": "0:20" },
+            { "talk": "they_ask" },
+            { "wait_until": { "any": [{ "value": "answered" }, { "value": "said_nothing" }] } },
+            {
+              "if": { "value": "answered" },
+              "then": [
+                {
+                  "if": { "value": "voice", "equals": "taken" },
+                  "then": [{ "talk": "tarn_answers" }, { "wait": "1:30" }],
+                  "else": [
+                    {
+                      "if": { "chance": 50 },
+                      "then": [{ "talk": "reyk_answers" }, { "wait": "1:30" }],
+                      "else": [{ "talk": "not_believed" }]
+                    }
+                  ]
+                }
+              ],
+              "else": [{ "wait": "0:20" }]
+            }
+          ],
+          "else": [{ "if": { "not": { "value": "noise" } }, "then": [{ "wait": "0:40" }] }]
+        },
         { "wait": "0:15" },
         { "send": "reserve" },
         { "talk": "reserve" },
@@ -406,7 +472,7 @@
         { "if": { "value": "column_four" }, "then": [{ "talk": "four_saved" }] },
         { "countdown": "road_left", "for": "6:00" },
         { "show": "road_left", "text": "@radio_silence.road_left", "like": "time" },
-        { "wait": "0:25" },
+        { "wait": "0:55" },
         { "if": { "all": [{ "value": "lind_here" }, { "value": "reyk_here" }, { "not": { "dead": "lind" } }, { "not": { "dead": "reyk" } }] }, "then": [{ "talk": "quiet_now" }] }
       ]
     },

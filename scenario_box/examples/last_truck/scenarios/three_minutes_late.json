@@ -263,6 +263,11 @@
       ]
     },
     "quarry_men": { "kind": "battle", "lines": [{ "who": "lind", "say": "@three_minutes_late.quarry_men.1", "by": "radio" }] },
+    "stalling_1": { "kind": "chatter", "lines": [{ "who": "voss", "say": "@three_minutes_late.stalling_1.1", "by": "radio" }] },
+    "asleep": { "kind": "chatter", "lines": [{ "who": "brandt", "say": "@three_minutes_late.asleep.1", "by": "radio" }] },
+    "stalling_2": { "kind": "chatter", "lines": [{ "who": "voss", "say": "@three_minutes_late.stalling_2.1", "by": "radio" }] },
+    "ten_past_two": { "kind": "story", "lines": [{ "who": "voss", "say": "@three_minutes_late.ten_past_two.1", "by": "radio" }] },
+    "stalling_3": { "kind": "chatter", "lines": [{ "who": "voss", "say": "@three_minutes_late.stalling_3.1", "by": "radio" }] },
     "mill_men": { "kind": "battle", "lines": [{ "who": "lind", "say": "@three_minutes_late.mill_men.1", "by": "radio" }] },
     "pursuit": { "kind": "story", "lines": [{ "who": "voss", "say": "@three_minutes_late.pursuit.1", "by": "radio" }] },
     "sima_wall": { "kind": "story", "lines": [{ "who": "sima", "say": "@three_minutes_late.sima_wall.1", "by": "radio" }] },
@@ -509,6 +514,27 @@
       "stays_true": "0:10",
       "do": [{ "each": { "list": "trucks" }, "as": "g", "do": [{ "order": "$g", "do": "move", "along": "mill_way_2" }, { "wait": "0:04" }] }],
       "note": "They drive much faster than men walk, so they wait halfway for somebody to go first"
+    },
+    "stalling_1": {
+      "when": { "all": [{ "after": "1:20", "since": "mill_road" }, { "not": { "value": "last_leg" } }] },
+      "do": [{ "talk": "stalling_1" }]
+    },
+    "asleep": {
+      "when": { "all": [{ "after": "2:05", "since": "mill_road" }, { "not": { "value": "last_leg" } }] },
+      "do": [{ "talk": "asleep" }]
+    },
+    "stalling_2": {
+      "when": { "all": [{ "after": "3:20", "since": "mill_road" }, { "not": { "value": "last_leg" } }] },
+      "do": [{ "talk": "stalling_2" }]
+    },
+    "ten_past_two": {
+      "when": { "all": [{ "value": "mill_reached" }, { "not": { "done": "reach_halt" } }] },
+      "do": [
+        { "wait": "0:03" },
+        { "talk": "ten_past_two" },
+        { "wait": "0:25" },
+        { "if": { "not": { "done": "reach_halt" } }, "then": [{ "talk": "stalling_3" }] }
+      ]
     },
     "past_the_mill": {
       "when": {

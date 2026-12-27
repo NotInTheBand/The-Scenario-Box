@@ -480,6 +480,7 @@
   "map.one.onto_river": "Move it onto the river",
   "map.one.cliff_away": "Move the high ground away",
   "map.one.free_spot": "Move it to free ground",
+  "map.one.free_spot_all": "Move the whole piece to free ground",
   "map.one.no_free_spot": "There is no free ground near it. Drag it somewhere else, or take away what is in its way.",
   "map.one.to_the_edge": "Lead it past the edge",
   "map.do.join_road": "Join a road to the next one",

@@ -2983,16 +2983,16 @@ func choose_piece(near: Rect2) -> void:
 	var all := []
 	var own: Array = desk.pieces.list(pieces_folder).filter(func(one: Dictionary) -> bool: return not one.get("broken", false))
 	for one in own:
-		all.append([one.file, one.name, "", _say("list.pieces")])
+		all.append([one.file, one.name, "", _say("list.pieces"), _picture_in.bind(one.file)])
 	var ready := _ready_pieces().filter(func(one: Dictionary) -> bool: return not one.get("broken", false))
 	for purpose in PURPOSES:
 		for name in PURPOSES[purpose]:
 			for one in ready:
 				if one.file.get_file().get_basename() == name:
-					all.append([one.file, one.name, one.get("about", ""), _say("pieces.for." + purpose)])
+					all.append([one.file, one.name, one.get("about", ""), _say("pieces.for." + purpose), _picture_in.bind(one.file)])
 	for one in ready:
 		if not all.any(func(row: Array) -> bool: return row[0] == one.file):
-			all.append([one.file, one.name, "", _say("pieces.ready")])
+			all.append([one.file, one.name, "", _say("pieces.ready"), _picture_in.bind(one.file)])
 	blank.choose_from(near, all, _say("list.search"), hold_piece)
 
 
@@ -3042,6 +3042,11 @@ func _fill_piece_rows(all: Array) -> void:
 		inside.add_child(words)
 		row.pressed.connect(hold_piece.bind(one.file))
 		_list.add_child(row)
+
+
+func _picture_in(file: String) -> Control:
+	var read: Dictionary = desk.pieces.read(file)
+	return _picture_of(read.piece) if read.get("piece") is Dictionary and not read.piece.is_empty() else null
 
 
 func _picture_of(piece: Dictionary) -> Control:

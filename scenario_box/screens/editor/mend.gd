@@ -161,7 +161,7 @@ func _onto_river(f: Dictionary, _name: String) -> Array:
 func _free_spot(f: Dictionary, _name: String) -> Array:
 	if not window.desk.can_go_free(str(f.get("id", ""))):
 		return []
-	return _with_it(f, "one.free_spot", func(id: String) -> void:
+	return _with_it(f, "one.free_spot" if window.desk.goes_free_with(str(f.id)).size() == 1 else "one.free_spot_all", func(id: String) -> void:
 		if not window.desk.to_free_spot(id):
 			window.desk.tell(window._say("one.no_free_spot")))
 

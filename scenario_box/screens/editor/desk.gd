@@ -1095,6 +1095,9 @@ func to_free_spot(id: String) -> bool:
 		return false
 	if layer_of(id) in AMONG_LAND:
 		return _to_free_land(id)
+	var whole := goes_free_with(id)
+	if whole.size() > 1:
+		return _whole_to_free_spot(whole)
 	_look_without([id])
 	var step := 20.0 if layer_of(id) == "country.towns" else 3.0
 	var by := Vector2.INF
@@ -1112,6 +1115,30 @@ func to_free_spot(id: String) -> bool:
 	choose([id])
 	nudge(by)
 	return true
+
+
+## What has to go along so that this one doesn't leave the piece it belongs to. Only this one if the piece brings land with it, or
+## something of it is locked: then nobody can say where all of it fits.
+func goes_free_with(id: String) -> Array:
+	var whole: Array = edits.with_parts([id])
+	return whole if whole.all(func(one: String) -> bool: return layer_of(one) in ["buildings", "works", "props", "craters"] and not is_locked(one)) else [id]
+
+
+# In larger steps than one thing alone, because a piece is larger. What the parts say of each other stays as it was, so they don't count.
+func _whole_to_free_spot(whole: Array) -> bool:
+	_look_without(whole)
+	var from := Time.get_ticks_msec()
+	for ring in range(1, RINGS + 1):
+		var spots := 6 * ring
+		for i in spots:
+			var there := Vector2.from_angle(TAU * i / spots) * 8.0 * ring
+			if whole.all(func(one: String) -> bool: return street.check.trouble(layer_of(one), map_data.placed(layer_of(one), entry(one), there)) == ""):
+				choose(whole)
+				nudge(there)
+				return true
+			if Time.get_ticks_msec() - from > LONG_ENOUGH:
+				return false
+	return false
 
 const RINGS := 14
 const AMONG_LAND := ["country.lakes", "country.starts", "country.plateaus", "country.hills"]          # only a check of the whole map knows where these fit

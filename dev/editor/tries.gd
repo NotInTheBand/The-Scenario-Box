@@ -2841,6 +2841,7 @@ func _gaps_and_ready() -> void:
 	await look(0, 0, 3.0)
 	await t.push(say("pieces.ready"))
 	ok("ready-made places come in a list", w.blank.is_open() and w.blank._shown.size() >= 15)
+	ok("each with a picture of what it is", w.blank._rows.find_children("*", "Button", false, false).all(func(row: Node) -> bool: return row.get_children().any(func(one: Node) -> bool: return one.get("things") is Callable)))
 	await t.shot("80-ready-made")
 	await t.write("strongpoint")
 	await t.key(KEY_ENTER)
@@ -2867,6 +2868,22 @@ func _gaps_and_ready() -> void:
 	edits.undo()
 	desk.choose(all_of_it)
 	ok("its parts are called like the tools", "Communication trench" in edits.ids("works").map(desk.title_of))
+	var wire: String = all_of_it.filter(func(id: String) -> bool: return edits.entry(id).kind == "wire")[0]
+	var under: Vector2 = desk.map_data.middle_of("works", edits.entry(wire))
+	edits.add("buildings", {"kind": "house", "at": [roundi(under.x), roundi(under.y)], "size": [10, 10], "facing": 0}, "in_the_way")
+	var apart: Vector2 = desk.map_data.middle_of("works", edits.entry(all_of_it[0])) - under
+	w.check()
+	var hit: Array = w.found.filter(func(f: Dictionary) -> bool: return str(f.get("id", "")) in all_of_it and f.level != "note" and not w.mend.ways(f).is_empty())
+	ok("a house on its wire is a problem", not hit.is_empty())
+	if not hit.is_empty():
+		var way: Array = w.mend.ways(hit[0])[0]
+		ok("whose button says that all of it moves", way[0] == say("one.free_spot_all"))
+		way[1].call()
+		w.check()
+		ok("and all of it does", (desk.map_data.middle_of("works", edits.entry(all_of_it[0])) - desk.map_data.middle_of("works", edits.entry(wire))).distance_to(apart) < 1.0 and desk.map_data.middle_of("works", edits.entry(wire)).distance_to(under) > 5.0)
+		ok("so nothing is wrong with it any more", not w.found.any(func(f: Dictionary) -> bool: return str(f.get("id", "")) in all_of_it and f.level != "note"))
+		edits.undo()
+	edits.undo()
 	await escape(2)
 	for one in [["roadblock", 90], ["column", 0]]:
 		w.hold_piece(w.home.path_join("pieces/%s.json" % one[0]))

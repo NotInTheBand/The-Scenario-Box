@@ -1321,6 +1321,8 @@ func check() -> void:
 	_details.mission_details.show_problems()
 	_fill_problems()
 	_fill_top()
+	if first_steps.is_behind():
+		_details.fill()
 
 
 ## What the saved dry runs came to is known.
@@ -2927,6 +2929,7 @@ func _chosen_changed() -> void:
 		if row.has_meta("id"):
 			var on: bool = row.get_meta("id") in desk.chosen
 			row.get_theme_stylebox("normal").bg_color = Color(look.ACCENT, 0.16) if on else Color.TRANSPARENT
+			row.get_theme_stylebox("hover").bg_color = Color(look.ACCENT, 0.22) if on else Color(1, 1, 1, 0.05)
 	_show_hint()
 
 
@@ -3387,6 +3390,9 @@ func _key(event: InputEventKey, writing: bool) -> bool:
 		return true
 	if event.keycode == KEY_T and not ctrl and desk.work == "mission" and desk.chosen.size() > 1 and desk.chosen.any(func(id: String) -> bool: return mission.part_of(id) == "groups"):
 		ready_made.open()
+		return true
+	if event.keycode == KEY_T and not ctrl and desk.work == "mission" and desk.chosen.is_empty():
+		new_entry("triggers")
 		return true
 	if event.keycode == KEY_G and not ctrl and desk.work == "mission" and (desk.chosen.is_empty() or desk.chosen.size() == 1 and quick.can_be_goal(desk.chosen[0])):
 		quick.ask_goal(quick._middle(), "" if desk.chosen.is_empty() else desk.chosen[0])

@@ -225,8 +225,8 @@ func show_page(entries: Array, blocked := "") -> void:
 				settings.put("difficulty", to))
 		_page.check.connect(func(pack: String, yes: bool) -> void: said.emit({m = "check" if yes else "check_not", pack = pack}))
 		_page.play.connect(func(pack: String, scenario: String) -> void:
-			var picks: Dictionary = _page.picks_for(pack, scenario)
-			said.emit({m = "start", pack = pack, scenario = scenario} if picks.is_empty() else {m = "start", pack = pack, scenario = scenario, picks = picks}))
+			var picks: Dictionary = _page.picks(pack, scenario)
+			said.emit({m = "start", pack = pack, scenario = scenario}.merged({} if picks.is_empty() else {picks = picks})))
 		add_child(_page)
 		return
 	# Why something didn't start is still true when the list comes anew.

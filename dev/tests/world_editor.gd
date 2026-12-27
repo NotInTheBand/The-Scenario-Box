@@ -201,8 +201,9 @@ func test_answers() -> void:
 	var evening: Dictionary = s._roll({"settings": {"season": "A", "dusk": 1}, "like": made.survey})
 	is_true(evening.code == "A" + made.code.substr(1).replace("-F-", "-FD-") and evening.survey.country == made.survey.country and evening.survey.own, "another season and light, but the same land")
 	is_true(s._roll({"settings": {"season": "A"}, "like": {"own": true, "code": "nonsense"}}).survey.country != made.survey.country, "land without such a code is made anew")
-	made = s._roll({"settings": {"land": "empty", "size": 3}})            # on other land one of its roads can happen to lie there
+	made = s._roll({"settings": {"land": "empty", "size": 3}})
 	var astray: Dictionary = made.survey.country.duplicate(true)
+	astray.roads.clear()                 # even empty land has one road by chance, which can happen to lie there
 	astray.roads["astray"] = {"points": [[-300, 301], [-280, 330], [-250, 335]], "width": 6}
 	var after := {"code": made.code, "country": astray}
 	is_true(checker.check({"map": after, "sides": {"west": {}, "east": {}}}, s.survey_of(after)).any(func(f: Dictionary) -> bool: return "leads nowhere" in f.text and "astray" in str(f)), "a drawn road that leads nowhere is still told once its land is known")

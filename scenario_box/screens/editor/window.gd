@@ -1012,6 +1012,8 @@ func _sides_in_order() -> Array:
 
 
 func open_file(folder: String, name: String, copy := false) -> void:
+	if desk.edits != null and _unkept and is_saved():
+		keep()           # everything was taken back since the last safety copy, which would be offered as newer work later
 	if not copy:
 		var file: String = files.kept_file(folder, name)
 		if file == _dropping:
@@ -4447,8 +4449,8 @@ func _start_card(one: Dictionary, copy_: bool) -> Button:
 	var made: Button = look.list_row(LITTLE.y + 12.0)
 	made.focus_mode = Control.FOCUS_NONE
 	made.set_meta("scenario", one.name)
-	var called: String = ("%d. %s" % [one.step + 1, one.title]) if one.campaign != "" else one.title
-	made.tooltip_text = called
+	var called: String = ("%d. %s" % [one.number, one.title]) if one.campaign != "" else one.title
+	made.tooltip_text = called + ("\n" + look.say("state.fork") if one.fork else "")
 	made.pressed.connect(func() -> void: open_file(one.folder, one.name, copy_))
 	made.add_child(_little_map(one.scenario, not copy_))
 	var text: VBoxContainer = look.column(3)

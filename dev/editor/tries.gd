@@ -137,6 +137,9 @@ func _without_a_mouse() -> void:
 
 
 func _pages_fit() -> void:
+	var all: Array = w.files.by_campaign(w.files.in_folders(w.examples)).filter(func(o: Dictionary) -> bool: return o.name in ["house_call", "three_minutes_late", "hold_your_fire"])
+	ok("missions that stand in for one another share a number: %s" % [all.map(func(o: Dictionary) -> String: return "%d %s" % [o.number, o.name])],
+		all.map(func(o: Dictionary) -> int: return o.number) == [4, 4, 6] and all[0].fork and not all[2].fork)
 	var one: Dictionary = w.files.in_folders(w.examples).filter(func(o: Dictionary) -> bool: return o.name.contains("last_truck"))[0]
 	w.open_file(one.folder, one.name, true)
 	await t._wait(0.5)
@@ -5450,6 +5453,7 @@ func _campaign() -> void:
 	await t._wait(0.3)
 	ok("and the second can ask for it: %s" % [edits.scenario.events], edits.scenario.events.values().any(func(e: Dictionary) -> bool: return w.parts.same(e.when, {"value": kept[0], "equals": false})))
 	await escape(3)
+	w.keep()           # as after a while at work
 	while not w.is_saved() and edits.can_undo():
 		edits.undo()
 	missions.set_value(kept[0], null)

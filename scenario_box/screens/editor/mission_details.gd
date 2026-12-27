@@ -208,6 +208,8 @@ func _mission() -> void:
 	title.add_theme_font_size_override("font_size", 16)
 	name_field = title
 	_all.add_child(title)
+	if window.can_be_shared():
+		_all.add_child(parts.button(say("share.open"), window.share_it, "", say("share.about")))
 	# Hardly anybody needs the settings before the mission has soldiers and a goal. Until then one sentence says how they are.
 	if window.first_steps.is_beginning() and not settings_open:
 		_all.add_child(look.paragraph(_settings_in_words(s), 6, 13, look.SOFT))
@@ -254,9 +256,11 @@ func _mission() -> void:
 	var limits: Dictionary = mission.words.get("limits", {})
 	_all.add_child(look.paragraph(say("mission.counts", {"men": men, "most_men": int(limits.get("men", 600)), "groups": mission.all_of("groups").size(), "most_groups": int(limits.get("groups", 200))}), 3, 13, look.SOFT))
 	_all.add_child(look.gap(4))
-	_heading(say("share.title"))
-	_all.add_child(look.paragraph(say("share.about"), 6, 13, look.SOFT))
-	_all.add_child(parts.button(say("share.open"), window.share_it))
+	if not window.can_be_shared() or window.files.is_mine():
+		_heading(say("share.title"))
+		_all.add_child(look.paragraph(say("share.about"), 6, 13, look.SOFT))
+	if not window.can_be_shared():
+		_all.add_child(parts.button(say("share.open"), window.share_it))
 	if window.files.is_mine():
 		_all.add_child(parts.button(say("share.folder"), func() -> void: window.share.copy_path(window.files.folder)))
 	_all.add_child(look.gap(4))
@@ -471,7 +475,7 @@ func _group(e: Dictionary) -> void:
 		if units.size() > 1:
 			row.add_child(parts.button("", _set_unit.bind(i, ""), "cross", say("menu.remove")))
 		made.add_child(row)
-	made.add_child(parts.button(say("group.add_unit"), func() -> void: _change({"units": units + [units[-1] if not units.is_empty() and mission.is_vehicle(units[-1]) else "rifles"]}), "plus"))
+	made.add_child(parts.button(say("group.add_unit"), func() -> void: _new_units(units + [units[-1] if not units.is_empty() and mission.is_vehicle(units[-1]) else "rifles"]), "plus"))
 	_tall(say("group.units"), made)
 	_tall(say("one.side"), parts.choice(window.side_choices(), e.get("side"), func(now: String) -> void: _to_side([_id], now)))
 	var seats: Array = mission.all_of("seats").keys().filter(func(n: Variant) -> bool: return parts.same(mission.all_of("seats")[n].get("side") if mission.all_of("seats")[n] is Dictionary else null, e.get("side")))
@@ -565,7 +569,14 @@ func _set_unit(i: int, now: String) -> void:
 		units.remove_at(i)
 	else:
 		units[i] = now
-	_change({"units": units})
+	_new_units(units)
+
+
+func _new_units(units: Array) -> void:
+	if desk.chosen_locked():
+		desk.tell(say("hint.locked"))
+	else:
+		mission.set_units(_id, units)
 
 
 # Whoever joins this group leaves the one before, and is a soldier from now on.

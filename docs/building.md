@@ -23,7 +23,7 @@ Under each example stands what it is about. **Read the guide** opens the maker's
 
 A **half-finished mission** (`scenario_box/starters/`) can be played as soon as it has a map: choosing one puts its groups, areas and routes on fitting ground, all turned and moved together, towns to a town and convoys along a road ([`edit/fit.gd`](../scenario_box/edit/fit.gd)). One Ctrl+Z takes back the map and all of that. If a mission that already stands on a map gets another one, the editor asks whether things should find new places or stay.
 
-The **guided first mission** shows one step at a time on a card, with a white ring around what to press: map, own soldiers, enemy, goal, a trigger that lets somebody speak, play it. It goes the short ways: the enemy is put into a village and holds it, the goal is the first line of the list, and what is said is written straight into the trigger. What is still missing counts as steps there, too, and not as problems. It looks at the mission itself to see what is done, so the maker may do things in another order, undo them, or leave the guide with the X at any time.
+The **guided first mission** shows one step at a time on a card, with a white ring around what to press: map, own soldiers, enemy, goal, a trigger that lets somebody speak, play it. It goes the short ways: the enemy is put into a village and holds it, the goal is the first line of the list, and what is said is written straight into the trigger. What is still missing counts as steps there, too, and not as problems. After playing it leads to the briefing, which a mission can do without but its players can't. It looks at the mission itself to see what is done, so the maker may do things in another order, undo them, or leave the guide with the X at any time.
 
 **Still open:** the folder of a scenario of one's own can't be found from here.
 
@@ -156,7 +156,7 @@ A try doesn't count as progress on the Scenarios page.
 
 ## 9. Share
 
-With nothing chosen on the mission side, **Share it** asks for name, maker, version and what is new, and makes one .zip with a text for Nexus Mods beside it. Players add that .zip in the game ([sharing.md](sharing.md)). In a lobby nobody has to do that, because the host sends the scenario ([sending.md](sending.md)). The mod's name follows the title, unless the maker wrote another one.
+With nothing chosen on the mission side, **Share it** stands under the mission's name once it can be played. It asks for name and maker, for what it is about if that is missing, and from the second time on for the version and what is new. It makes one .zip with a text for Nexus Mods beside it, and has words ready for a friend who gets the file. Players add that .zip in the game ([sharing.md](sharing.md)). In a lobby nobody has to do that, because the host sends the scenario ([sending.md](sending.md)). The mod's name follows the title, unless the maker wrote another one.
 
 The Box opens nothing itself, because mod checks rightly ask about calls that can start programs. So paths are copied, to paste into the file manager.
 

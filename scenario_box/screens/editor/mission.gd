@@ -338,13 +338,58 @@ func is_enemy(side: String) -> bool:
 	return led.size() == 1 and side != "" and side != led[0]
 
 
-func enemy_name(unit: Variant) -> String:
-	return say("new.enemy", unit_words(unit))
+func enemy_name(unit: Variant, many := false) -> String:
+	return say("new.enemy", unit_words(unit, many))
+
+
+## "Trucks", for several of the same. A unit type of one's own has only one name.
+func many_name(unit: Variant) -> String:
+	var key := "map.many." + str(unit).get_slice(":", 0)
+	return look.say(key) if look.words.has(key) else unit_name(unit)
+
+
+## Other units for a group. While it is still called what the editor called it, the name goes along: "Truck" becomes "Trucks".
+func set_units(id: String, units: Array) -> bool:
+	var fields := {"units": units}
+	fields.merge(_name_with(id, units, str(entry(id).get("side", ""))))
+	return change(id, fields)
+
+
+# {"name": …} if a group with the editor's own name is called something else with these units on this side, or else {}.
+func _name_with(id: String, units: Array, side: String) -> Dictionary:
+	if units.is_empty() or not has_usual_name(id):
+		return {}
+	var kind := str(units[0]).get_slice(":", 0)
+	var many := are_same(units)
+	var called := enemy_name(kind, many) if is_enemy(side) else (many_name(kind) if many else unit_name(kind))
+	if _is_numbered(title(id), called):
+		return {}
+	var taken := ids("groups").filter(func(other: String) -> bool: return other != id).map(title)
+	var name := called
+	var number := 2
+	while name in taken:
+		name = "%s %d" % [called, number]
+		number += 1
+	return {"name": name}
+
+
+# "Truck" or "Truck 2" for "Truck".
+static func _is_numbered(name: String, usual: String) -> bool:
+	var rest := name.trim_prefix(usual)
+	return name.begins_with(usual) and (rest == "" or rest.begins_with(" ") and rest.substr(1).is_valid_int())
 
 
 ## For texts: a unit's name as it is, and as it stands within a sentence.
-func unit_words(unit: Variant) -> Dictionary:
-	var name := unit_name(unit)
+func unit_words(unit: Variant, many := false) -> Dictionary:
+	return _within(many_name(unit) if many else unit_name(unit))
+
+
+## Several of one kind, such as three trucks.
+func are_same(units: Array) -> bool:
+	return units.size() > 1 and units.all(func(u: Variant) -> bool: return str(u).get_slice(":", 0) == str(units[0]).get_slice(":", 0))
+
+
+static func _within(name: String) -> Dictionary:
 	return {"unit": name, "small": name.left(1).to_lower() + name.substr(1)}
 
 
@@ -356,9 +401,7 @@ func has_usual_name(id: String) -> bool:
 	var units: Array = e.units if e.get("units") is Array else []
 	var name := title(id)
 	return units.slice(0, 1).any(func(unit: Variant) -> bool:
-		return [unit_name(unit), enemy_name(unit)].any(func(usual: String) -> bool:
-			var rest := name.trim_prefix(usual)
-			return name.begins_with(usual) and (rest == "" or rest.begins_with(" ") and rest.substr(1).is_valid_int())))
+		return [unit_name(unit), enemy_name(unit), many_name(unit), enemy_name(unit, true)].any(func(usual: String) -> bool: return _is_numbered(name, usual)))
 
 
 func men_in(unit: Variant) -> int:
@@ -681,6 +724,8 @@ func to_side(some: Array, side: String) -> void:
 				fields.merge({"owner": null, "seat": seat if seat != "" else null})
 			elif e.has("seat"):
 				fields["seat"] = null
+			if id.begins_with("groups.") and e.get("units") is Array:
+				fields.merge(_name_with(id, e.units, side))
 			change(id, fields))
 
 

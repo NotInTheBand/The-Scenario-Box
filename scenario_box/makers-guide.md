@@ -168,6 +168,7 @@ The quick way: choose an area, a group or a person on the map and press G. New g
 - One or two goals at a time are enough. Open the next one when the first is done: choose the first one and press G, or The next goal.
 - The page of goals shows the way through the mission. Under each goal stand the triggers that have to do with it, and When it is reached adds one.
 - Destroy is hard to finish when one last man hides. A trigger on "has lost half" often makes a better end.
+- Whoever has to be brought somewhere can be lost on the way. New goal puts a trigger beside such a goal that lets it fail then, and you can change what happens there.
 - If enemies come once a goal is reached, there has to be another goal after it. With the last one the mission is won, before anybody arrives.
 - Not needed to win makes a bonus. It is for players who want more, so don't tell them how.
 
@@ -359,7 +360,7 @@ It can't play the mission and can't judge a fight. That stays with you.
 
 Ctrl+S saves. Your mission is then on the Scenarios page. A mission that can't be played yet can be saved, too.
 
-To share it, go to Mission with nothing chosen. At the end of the right side, press Share it, fill in your name and what is new, and press Make the file. Copy its path from there, and send that one .zip to friends or put it on Nexus Mods. Players press Add a scenario on the Scenarios page and choose it, or drop it onto the game's window. Nobody has to unpack anything. It holds only data, never a program.
+To share it, go to Mission with nothing chosen and press Share it, under the mission's name. While it can't be played yet, the button is at the end of the right side. Fill in your name and what it is about, and press Make the file. Copy its path from there, and send that one .zip to a friend, together with the words that the window has ready for them. Or put it on Nexus Mods. Players press Add a scenario on the Scenarios page and choose it, or drop it onto the game's window. Nobody has to unpack anything. It holds only data, never a program.
 
 Take a higher version each time you share it again. Then players see that yours is newer, and what has changed.
 

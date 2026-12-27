@@ -2,6 +2,7 @@ extends RefCounted
 ## Quick ways from what is chosen on the map to what should happen with it: a trigger (T), a goal (G), and orders one after
 ## the other (Shift and a right click). All of them make plain triggers, goals and areas, which can be changed like any other.
 
+const LEFT := ["gone", "half", "alive", "men", "vehicles"]     # conditions that ask who is left of a group
 const MOST := 200                  # of the same kind in one list
 const NO_ANSWER := "nothing_yet"
 const NEAR := 30                  # metres around somebody whom others come near
@@ -440,10 +441,15 @@ func ask_goal(near := _middle(), about := "", after := "") -> void:
 				var stop := {"who": _their_own(id), "place": mission.title("places." + way[-1].place)}
 				all.append([{"do": "destroy", "group": mission.name_of(id), "text": say("goal.stop", stop), "never": {"enters": way[-1].place, "who": mission.name_of(id)}}, say("goal.this.stop", stop), "", desk.title_of(id)])
 	if about == "":
+		for id in groups.filter(func(one: String) -> bool: return mission.side_of(one) in led).slice(0, MOST):
+			all.append([_bring(id), say("goal.bring_on_map", {"who": _told_apart(id)}), "", say("goal.of.bring")])
 		all.append([{"do": "destroy", "group": null}, say("goal.on_map.group"), "", say("goal.of.destroy"), "", say("goal.of.destroy")])
 	for id in groups.slice(0, MOST):
 		if mission.side_of(id) in led:
-			add.call("keep_alive", "group", id)
+			if about == "":
+				all.append([{"do": "keep_alive", "group": mission.name_of(id)}, say("goal.as.keep_alive", {"what": _told_apart(id)}), "", say("goal.of.keep_alive")])
+			else:
+				add.call("keep_alive", "group", id)
 			var lost := _lost_one(id)
 			if about != "" and not lost.is_empty():
 				all.append([_as_long_as(lost, say("goal.nobody_falls", {"who": desk.title_of(id)})), say("goal.this.nobody_falls"), "", desk.title_of(id)])
@@ -511,6 +517,12 @@ func _likely_goals(after: String) -> Array:
 	if before is Dictionary and before.get("do") in ["take", "reach"] and before.get("place") is String:
 		add.call({"do": "hold", "place": before.place}, say("goal.as.hold", {"what": mission.title("places." + before.place)}))
 	var led: Array = mission.led_by_players()
+	# Whoever puts trucks there mostly wants them to arrive.
+	for id in mission.ids("groups"):
+		var units: Variant = mission.entry(id).get("units")
+		if mission.side_of(id) in led and units is Array and not units.is_empty() and units.all(func(u: Variant) -> bool: return mission.kind_of_unit(u) == "truck") \
+			and not mission.all_of("goals").values().any(func(g: Variant) -> bool: return g is Dictionary and window.parts.same(g.get("group"), mission.name_of(id))):
+			add.call(_bring(id), say("goal.bring_on_map", {"who": _told_apart(id)}))
 	var enemies: Array = mission.ids("groups").filter(func(id: String) -> bool: return not mission.side_of(id) in led).slice(0, MOST)
 	var has: Array = mission.all_of("goals").values()
 	for id in enemies:
@@ -573,13 +585,24 @@ func text_for(goal: Dictionary) -> String:
 	return say("goal.as." + goal.do, {"what": desk.title_of(about) if about != "" else "…"})
 
 
+func _bring(group: String) -> Dictionary:
+	return {"do": "reach", "group": mission.name_of(group), "place": null, "share": "all"}
+
+
+# "the trucks" in a list of goals, or "Trucks 2" where that could be several.
+func _told_apart(group: String) -> String:
+	var said := _our_own(group)
+	var led: Array = mission.led_by_players()
+	return said if mission.ids("groups").filter(func(id: String) -> bool: return mission.side_of(id) in led and _our_own(id) == said).size() == 1 else desk.title_of(group)
+
+
 # "Bring the truck to Weir", not "Bring Truck 2 to Weir". A name that the maker gave stays.
 func _our_own(group: String) -> String:
 	var units: Variant = mission.entry(group).get("units") if mission.entry(group) is Dictionary else null
 	if not mission.has_usual_name(group) or not units is Array or units.is_empty():
 		return mission.title(group)
-	if units.size() == 1:
-		return say("goal.own.one", mission.unit_words(units[0]))
+	if units.size() == 1 or mission.are_same(units):
+		return say("goal.own.one", mission.unit_words(units[0], units.size() > 1))
 	return say("goal.own.vehicles" if units.all(mission.is_vehicle) else "goal.own.men")
 
 
@@ -588,8 +611,8 @@ func _their_own(group: String) -> String:
 	var units: Variant = mission.entry(group).get("units") if mission.entry(group) is Dictionary else null
 	if not mission.has_usual_name(group) or not units is Array or units.is_empty():
 		return mission.title(group)
-	if units.size() == 1:
-		return say("goal.their.one", mission.unit_words(units[0]))
+	if units.size() == 1 or mission.are_same(units):
+		return say("goal.their.one", mission.unit_words(units[0], units.size() > 1))
 	return say("goal.their.vehicles" if units.all(mission.is_vehicle) else "goal.their.men")
 
 
@@ -601,6 +624,47 @@ func _the_enemy(group: String) -> String:
 		return say("goal.as.destroy_at", {"place": place})
 	var units: Variant = mission.entry(group).get("units")
 	return say("goal.as.destroy_unit", mission.unit_words(units[0])) if units is Array and not units.is_empty() else say("goal.as.destroy_all")
+
+
+# Whether something happens once this group is lost: a trigger, or a goal to keep it alive.
+func _is_minded(group: String) -> bool:
+	return mission.ids("goals").any(func(id: String) -> bool:
+		var e: Variant = mission.entry(id)
+		return e is Dictionary and window.parts.same(e.get("do"), "keep_alive") and window.parts.same(e.get("group"), group) and not mission._yes(e.get("optional"))) \
+		or mission.ids("triggers").any(func(id: String) -> bool:
+			var e: Variant = mission.entry(id)
+			return e is Dictionary and e.get("do") is Array and not e.do.is_empty() and _asks_who_is_left(e.get("when"), group))
+
+
+func _asks_who_is_left(when: Variant, group: String) -> bool:
+	if when is Array:
+		return when.any(_asks_who_is_left.bind(group))
+	if not when is Dictionary:
+		return false
+	for key in when:
+		if key in LEFT and (window.parts.same(when[key], group) or when[key] is String and mission.all_of("lists").get(when[key]) is Array and group in mission.all_of("lists")[when[key]]):
+			return true
+		if (when[key] is Array or when[key] is Dictionary) and _asks_who_is_left(when[key], group):
+			return true
+	return false
+
+
+## Goals that nobody can reach any more once a group is lost, while the mission would go on for ever.
+func dead_ends() -> Array:
+	var led: Array = mission.led_by_players()
+	var fighting: Array = mission.ids("groups").filter(func(id: String) -> bool: return mission.side_of(id) in led)
+	return mission.ids("goals").filter(func(id: String) -> bool:
+		var e: Variant = mission.entry(id)
+		if not e is Dictionary or not window.parts.same(e.get("do"), "reach") or mission._yes(e.get("optional")) or not e.get("group") is String or not "groups." + e.group in fighting:
+			return false
+		# With nobody else left on the side it is lost by itself. And somebody can also fail the goal in another way.
+		return fighting.size() > 1 and not _is_minded(e.group))
+
+
+## Then the goal has failed, and with it the mission.
+func fail_without_them(goal: String) -> void:
+	var e: Dictionary = mission.entry(goal)
+	mission.add("events", {"name": say("goal.failed", {"goal": mission.title(goal)}).left(48), "when": {"gone": e.group}, "do": [{"fail": mission.name_of(goal)}]}, "failed " + mission.name_of(goal))
 
 
 # From the map one stays on the map, because the next thing to do is usually there, too.
@@ -620,6 +684,9 @@ func _new_goal(made: Dictionary, stay: bool) -> void:
 		made["for"] = HOLD
 	var never: Dictionary = made.get("never", {})
 	made.erase("never")
+	# Whoever has to arrive can be lost on the way. Without this the mission would go on for ever then.
+	if never.is_empty() and made.do == "reach" and made.get("group") is String and not _is_minded(made.group):
+		never = {"gone": made.group}
 	var once: Dictionary = made.get("once", {})
 	made.erase("once")
 	if not made.has("text"):
@@ -630,7 +697,7 @@ func _new_goal(made: Dictionary, stay: bool) -> void:
 		if never.has("what"):
 			side = never.what
 		elif not never.is_empty():
-			side = mission.side_of("groups.%s" % never.get("men", never.get("vehicles")))
+			side = mission.side_of("groups.%s" % never.get("men", never.get("vehicles", never.get("gone"))))
 		made["side"] = side if side in led else led[0]
 	var out := [""]              # a function inside gets only copies of the plain variables outside
 	mission._as_one(say("do.add", {"what": say("one.goal")}), func() -> void:

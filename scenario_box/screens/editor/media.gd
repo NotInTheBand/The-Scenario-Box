@@ -20,6 +20,18 @@ var window: CanvasLayer:
 var files: RefCounted:
 	get: return sheet.window.files
 
+const TABS := ["all", "around"]
+
+var tab := "all"
+var around: Control:                # the tab for what the world sounds like
+	get:
+		if around == null:
+			around = window.late.call("media_around").new()
+			around.sheet = sheet
+			around.visible = false
+			around.set_anchors_preset(Control.PRESET_FULL_RECT)
+			add_child(around)
+		return around
 var _scroll: ScrollContainer
 var _all: VBoxContainer
 var _shown := false
@@ -49,15 +61,29 @@ func _notification(what: int) -> void:
 
 
 func tools() -> Array:
-	return [parts.button(say("media.add"), ask_for_files, "plus")]
+	var out := []
+	var group := ButtonGroup.new()
+	for one in TABS:
+		var b: Button = parts.toggle(say("around.tab") if one == "around" else say("around.tab_all"), group)
+		b.button_pressed = one == tab
+		b.pressed.connect(show_tab.bind(one))
+		out.append(b)
+	return out + [parts.button(say("media.add"), ask_for_files, "plus")]
+
+
+func show_tab(which: String) -> void:
+	tab = which
+	sheet.desk.choose([])
+	sheet.fill()
+	window._show_hint()
 
 
 func left() -> void:
-	pass
+	around.stop()
 
 
 func hint() -> String:
-	return say("hint.music")
+	return around.hint() if tab == "around" else say("hint.music")
 
 
 func key(_event: InputEventKey) -> bool:
@@ -73,13 +99,20 @@ func rect_of(_s: String) -> Rect2:
 
 
 func fill() -> void:
+	if sheet.desk.chosen.size() == 1 and mission.part_of(sheet.desk.chosen[0]) in ["music", "sounds"]:
+		tab = "around" if mission.part_of(sheet.desk.chosen[0]) == "sounds" else "all"
+	around.visible = tab == "around"
+	_scroll.visible = tab != "around"
+	if tab == "around":
+		around.fill()
+		return
 	var before := _scroll.scroll_vertical if _shown else 0
 	_shown = true
 	parts.clear(_all)
 	_all.custom_minimum_size.x = clampf(size.x - 60.0, 300.0, 900.0)
 	_all.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_all.add_child(look.heading(say("layer.music_only")))
-	var music: Array = mission.ids("music")
+	var music: Array = mission.ids("music").filter(func(id: String) -> bool: return mission.part_of(id) == "music")
 	if music.is_empty():
 		_all.add_child(look.paragraph(say("music.none_yet"), 4, 15, look.SOFT))
 	for id in music.slice(0, 50):
@@ -108,14 +141,14 @@ func fill() -> void:
 	_scroll.set_deferred("scroll_vertical", before)
 
 
-func _panel(on: bool) -> HBoxContainer:
+func _panel(on: bool, into: Container = _all) -> HBoxContainer:
 	var box := PanelContainer.new()
 	var style: StyleBoxFlat = look.box(Color(1, 1, 1, 0.06 if on else 0.035), 12, 7)
 	style.set_corner_radius_all(5)
 	style.set_border_width_all(1)
 	style.border_color = look.ACCENT if on else Color(1, 1, 1, 0.1)
 	box.add_theme_stylebox_override("panel", style)
-	_all.add_child(box)
+	into.add_child(box)
 	var row: HBoxContainer = look.row(10)
 	box.add_child(row)
 	return row
@@ -223,7 +256,7 @@ var _playing := ""
 func used_files() -> Dictionary:
 	var out := {}
 	var s: Dictionary = sheet.desk.edits.scenario
-	for part in ["people", "seats", "talks", "music", "endings"]:
+	for part in ["people", "seats", "talks", "music", "sounds", "endings"]:
 		for n in mission.all_of(part):
 			_files_in(mission.all_of(part)[n], mission.title("%s.%s" % [part, n]), out, 0)
 	_files_in(s.get("briefing"), say("music.at_briefing"), out, 0)
@@ -388,6 +421,8 @@ func _add(some: Array, replace: bool, done: Callable) -> void:
 	if done.is_valid():
 		if not came.is_empty():
 			done.call(came[0])
+	elif tab == "around" and visible:
+		around.came(came)
 	else:
 		found = _give_to_lines(came)
 	window._wait_check = 0.0

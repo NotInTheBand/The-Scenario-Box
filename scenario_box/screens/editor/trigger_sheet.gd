@@ -34,6 +34,8 @@ var _number: Label
 var _views := {}
 var media: Control:                # sounds and faces, also for a talk and a person
 	get: return page("music")
+var around: Control:               # what the world sounds like, a tab of the same sheet
+	get: return media.around
 var _sheets: Control
 var _pages := {}                   # rows of which one entry fills the sheet: roles and unit types
 var _ready_to_fill := false
@@ -123,6 +125,12 @@ func show_as(which: String) -> void:
 
 func hint() -> String:
 	return now().hint()
+
+
+## Nothing that a maker listens to goes on.
+func hush() -> void:
+	if _pages.has("music"):
+		media.around.stop()
 
 
 ## What was typed as a script a moment ago counts now.

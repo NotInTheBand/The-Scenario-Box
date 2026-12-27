@@ -621,6 +621,8 @@ class Sign extends Control:
 				draw_arc(Vector2(9.4, 9), 6.2, -0.9, 0.9, 12, colour, 1.4, true)
 			"play":
 				draw_colored_polygon(PackedVector2Array([Vector2(5, 3), Vector2(15, 9), Vector2(5, 15)]), colour)
+			"stop":
+				draw_rect(Rect2(4.5, 4.5, 9, 9), colour)
 			"plus":
 				_line([[9, 3], [9, 15]]); _line([[3, 9], [15, 9]])
 			"minus":

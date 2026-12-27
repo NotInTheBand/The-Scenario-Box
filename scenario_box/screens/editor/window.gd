@@ -104,7 +104,7 @@ func _as_field(name: String) -> String:
 	return _say("field." + name) if look.words.has("map.field." + name) else name
 
 ## Where to look for something that is no single thing on the left.
-const WHERE_ELSE := {"seats": "seats", "posts": "posts", "unit_types": "unit_types", "events": "triggers", "stages": "triggers", "goals": "goals", "people": "people", "talks": "talks", "music": "music", "values": "values", "groups": "groups",
+const WHERE_ELSE := {"seats": "seats", "posts": "posts", "unit_types": "unit_types", "events": "triggers", "stages": "triggers", "goals": "goals", "people": "people", "talks": "talks", "music": "music", "sounds": "music", "values": "values", "groups": "groups",
 	"briefing": "briefing", "difficulty": "difficulty", "endings": "endings", "lists": "groups"}
 
 const LEVELS := ["error", "warning", "note"]
@@ -2671,6 +2671,10 @@ func new_entry(row: String) -> void:
 		return
 	if row == "music":
 		_ask_music()
+		return
+	if row == "sounds":
+		desk.take_layer("music")
+		_mission_sheet.around.ask_new()
 		return
 	if row == "talks":
 		_begin_talk()

@@ -827,7 +827,7 @@ func _sounds() -> void:
 	var channels := AudioServer.bus_count
 	var play := {
 		data = {title = "Can you hear me?", seats = {first = {side = "west"}}, music = {
-				calm = {"file": "media/calm.ogg", "for": "briefing", "loudness": 50}, tense = {file = "media/tense.ogg"}, last = {"file": "media/calm.ogg", "for": ["won"], "once": true}},
+				calm = {"file": "media/calm.ogg", "for": "briefing", "loudness": 50}, tense = {files = ["media/tense.ogg", "media/calm.ogg"]}, last = {"file": "media/calm.ogg", "for": ["won"], "once": true}},
 			briefing = [{say = "This is the only crossing for twenty kilometres.", who = "hale", voice = "media/low.ogg"}, {say = "And the farm?", who = "orlov", by = "radio", voice = "media/high.ogg"}, {say = "Leave it alone.", who = "hale"}],
 			endings = {won = {result = "won", text = "The convoy is across.", voice = "media/low.ogg"}}},
 		seat = "first", alone = true, plan = {}, units = {},
@@ -874,6 +874,11 @@ func _sounds() -> void:
 	screens.show(line.merged({voice = "media/gone.ogg"}, true))
 	_check("without its file a line is only read", not sound.is_talking() and screens._talk._line_words.visible)
 	screens.show({m = "line_end", talk = "a", line = 1, cut = true})
+	screens.show({m = "next_track", fade = 0.0})
+	_check("a track can be skipped", sound.music_now() == "media/calm.ogg")
+	screens.show({m = "music", music = "last", fade = 0.0, back = true})
+	screens.show({m = "music_loudness", loudness = 50.0, fade = 0.0})
+	_check("something short goes in between, and all of it is softer", screens.music.now().name == "last" and sound._level == 0.5)
 	screens.settings.put("subtitles", false)
 	screens.settings.put("voices", 75)
 	screens.show(line)

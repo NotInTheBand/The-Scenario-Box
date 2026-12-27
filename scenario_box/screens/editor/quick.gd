@@ -273,6 +273,7 @@ func _things_to_do(id: String) -> Array:
 		all.append([{"order": who, "do": null}, say("then.order_one", {"who": mission.title(group)}), "", say("then.orders"), "", look.words.get("map.also.order", "")])
 	for group in mission.ids("groups").filter(func(g: String) -> bool: return g != id and mission.leader(mission.entry(g)) != "player").slice(0, MOST):
 		all.append([{"remove": mission.name_of(group)}, say("then.remove", {"who": mission.title(group)}), "", say("then.orders"), "", look.words.get("map.also.remove", "")])
+	all.append_array(_music(say("then.by_name")))
 	# Below the usual ones everything else, so that the search finds it, too.
 	var here := ["order", "talk", "set", "end"]
 	for one in window._mission_sheet.all_words("steps"):
@@ -301,7 +302,13 @@ func steps_by_name(trigger: String) -> Array:
 		if mission.leader(e) != "player":
 			out.append([{"order": name, "do": null}, say("then.order_one", who), "", head, "", look.words.get("map.also.order", "")])
 			out.append([{"remove": name}, say("then.remove", who), "", head, "", look.words.get("map.also.remove", "")])
-	return out
+	return out + _music(say("then.by_name"))
+
+
+# Each piece of music by its name.
+func _music(head: String) -> Array:
+	return mission.ids("music").slice(0, MOST).map(func(id: String) -> Array:
+		return [{"music": mission.name_of(id)}, say("then.music", {"what": mission.title(id)}), "", head, "", look.words.get("map.also.music", "")])
 
 
 ## What a trigger of this mission would most likely wait for: [[whom or what it is about, the condition, its words], ...]

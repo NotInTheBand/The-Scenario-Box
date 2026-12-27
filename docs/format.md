@@ -379,7 +379,8 @@ Everything to hear and see lies in `media/`. None of it was tried in the real ga
 "music": {
   "night":  { "file": "media/night.ogg", "for": ["briefing", "battle"], "loudness": 60 },
   "attack": { "file": "media/attack.ogg" },
-  "home":   { "file": "media/home.ogg", "for": "won", "once": true }
+  "home":   { "file": "media/home.ogg", "for": "won", "once": true },
+  "march":  { "files": ["media/a.ogg", "media/b.ogg", "media/c.ogg"], "shuffle": true, "pause": "1:00" }
 }
 ```
 
@@ -397,6 +398,9 @@ Everything to hear and see lies in `media/`. None of it was tried in the real ga
 - **In the briefing** the recordings play one after the other. The player can stop them or begin before the end.
 - **An ending** can have a `voice`, too, which reads its `text` aloud. It stays silent when the `end` step gave another `why`.
 - **Music:** `for` lets it begin by itself, for the `briefing`, the `battle` or an ending. The step `{ "music": "attack", "fade": "0:04" }` changes it, and `{ "music": "none" }` ends it. It begins again when it is over, unless it has `once`, and gets softer while somebody speaks. What plays in the battle ends with it.
+- **A queue:** `files` in place of `file`, 1 to 20 of them, which play one after the other and then from the start again. `shuffle` gives them another order each round, never the same track twice running, and the same for all players. Between two tracks there is nothing, a `fade` in which one goes over into the next (at most 20 seconds), or a `pause` (at most 10 minutes). A file that is missing on somebody's computer is left out there. `once` ends it after the last track.
+- **Changing it from a trigger:** the step `music` changes at once. With `"after": true` it waits for the end of the track that plays, not of the whole queue, and several of them line up. With `"back": true` it plays once, and then what was there before goes on where it was. `{ "next_track": true }` goes on to the next one. `{ "music_loudness": 40 }` makes all music softer until another such step.
+- **Joining late and loading:** whoever comes later is at about the same place of the same track. Music goes on in a pause of the battle, so it can be off by as long as the pauses were.
 - **Faces:** `"picture": "media/orlov.png"` for a person or a [role](#roles). The frame is a little higher than wide, and what sticks out is cut off. 512 pixels are enough: larger ones are made smaller, and more than 2048 isn't allowed.
 - **The text always counts.** Players may turn voices off, wait for the files, or not hear well. So never let somebody say something that isn't in the text.
 - **Louder, softer, shorter:** `clips` in `pack.json` says how a sound is played, without changing the file:

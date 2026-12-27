@@ -253,7 +253,6 @@ Everything works without a recording, because every line can be read. Add voices
 - The list at the top has every line, and says which have no clip yet and which were changed after they were recorded.
 - The loudspeaker beside a line chooses a recording by hand.
 - A person or a role gets a face in its panel on the right. Whoever has none is drawn: the figure comes from their name, so it is the same in talks, briefings and the lobby. "Capt." or "Sgt." in front of a name changes what they wear.
-- Music plays from a moment you choose, or a trigger starts it.
 - Use only what you made yourself or are allowed to share.
 
 ### Voices from ElevenLabs or another program
@@ -293,6 +292,17 @@ A phone is good enough. Speak close to it, in a room with curtains or clothes, a
 - Edit beside a sound shows it from beginning to end. Pull the two lines to where it should begin and end, click to listen from there, and make it louder or softer with the slider. As recorded takes all of it back.
 - Record somebody on the radio plainly. The game makes it sound like a radio.
 - .mp3 and .ogg are about ten times smaller than .wav. That counts for friends who get the mission from you in the lobby: one sound can have 4 MB, all together 32 MB.
+
+### Music
+
+A piece of music plays from a moment you choose, such as the start of the battle, or a trigger starts it with "Play music". "Let a trigger play it" makes that trigger for you: you only choose what has to happen. One piece plays at a time, and it gets softer while somebody speaks.
+
+- Add a track to a piece, and it becomes a queue: its tracks play one after the other, in your order or in another one each time. They can follow at once, blend into each other, or leave a pause. Quiet stretches do a mission good, so a pause of a minute or two is worth a try.
+- Listen plays the whole queue as the battle does. Next track saves you the wait until the end of a track.
+- "Play music" in a trigger changes the piece at once. With "after" it waits until the track that plays now is over, which sounds less abrupt. Several of these line up.
+- With "back" a short piece plays once, and then the one before goes on where it was. That is for a fanfare, or an alarm.
+- "Loudness of the music" makes everything softer for a while, for example before an ambush.
+- All players hear the same, also in another order each time. Whoever joins late or loads a save comes in at about the same place.
 
 ## Switches and counters
 <!-- here: values -->

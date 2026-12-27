@@ -9,7 +9,7 @@ const MOST_TEXT := 1024 * 1024
 const MOST := 400
 const DEEP := 40
 const MEDIA := ["ogg", "mp3", "wav", "png"]     # as in reader.gd
-const FILES := ["voice", "picture", "face", "file"]      # these lie in the folder of the other mission
+const FILES := ["voice", "picture", "face", "file", "files"]      # these lie in the folder of the other mission
 
 var window: CanvasLayer
 var desk: RefCounted:
@@ -59,12 +59,16 @@ func _plain(value: Variant, deep: int) -> Variant:
 	if value is Dictionary:
 		var out := {}
 		for key in value:
-			if not (key in FILES and value[key] is String and value[key].get_extension() in MEDIA):
+			if not (key in FILES and (value[key] is Array and value[key].any(_is_file) or _is_file(value[key]))):
 				out[key] = _plain(value[key], deep + 1)
 		return out
 	if value is Array:
 		return value.map(func(one: Variant) -> Variant: return _plain(one, deep + 1))
 	return mission.words_of.call(value) if value is String and value.begins_with("@") else value
+
+
+static func _is_file(value: Variant) -> bool:
+	return value is String and value.get_extension() in MEDIA
 
 
 # --- Pasting -------------------------------------------------------------------------------------

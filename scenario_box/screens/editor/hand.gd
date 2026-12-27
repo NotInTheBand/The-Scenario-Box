@@ -986,6 +986,11 @@ func _draw_draft(on: Control) -> void:
 
 # On a ground of its own, because it is read over houses and trees.
 func _warn(on: Control, at: Vector2, text: String) -> void:
+	write_on_dark(on, at, text, symbols.RED)
+
+
+## Text in the middle of a dark box, so that it can be read above anything.
+func write_on_dark(on: Control, at: Vector2, text: String, edge: Color) -> void:
 	var font: Font = look.font(560)
 	var big: int = look.px(13)
 	var wide := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, big)
@@ -995,7 +1000,7 @@ func _warn(on: Control, at: Vector2, text: String) -> void:
 	var box := Rect2(at - wide * 0.5, wide).grow_individual(10, 5, 10, 5)
 	box.position.x = clampf(box.position.x, 6.0, maxf(6.0, view.size.x - box.size.x - 6.0))
 	on.draw_rect(box, Color(DARK, 0.94))
-	on.draw_rect(box, symbols.RED, false, 1.5)
+	on.draw_rect(box, edge, false, 1.5)
 	on.draw_string(font, box.position + Vector2(10, 5 + font.get_ascent(big)), text, HORIZONTAL_ALIGNMENT_LEFT, -1, big, Color.WHITE)
 
 

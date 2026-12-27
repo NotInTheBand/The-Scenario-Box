@@ -2797,7 +2797,7 @@ func _go_to_problem(f: Dictionary) -> void:
 		desk.take_tool("", "")
 		choose_thing(id, _step_of(str(f.get("spot", ""))))
 	elif symbols.is_point(f.get("at")):
-		go_to(Vector2(f.at[0], f.at[1]))
+		show_spot(Vector2(f.at[0], f.at[1]))
 
 
 ## The step or condition that a spot lies in: "do.1.then.0" for "do.1.then.0.place".
@@ -2823,6 +2823,41 @@ func look_at_thing(id: String) -> void:
 		if (area.size * view.zoom).x > view.size.x or (area.size * view.zoom).y > view.size.y:
 			view.fit(area)
 		view.go_to(area.get_center())
+
+
+## Goes there and puts a ring around it for a moment, for places that can't be chosen.
+func show_spot(p: Vector2, reach := 0.0) -> void:
+	if reach > 0.0:
+		go_to_area(Rect2(p, Vector2.ZERO).grow(maxf(reach * 1.6, 160.0)))
+	else:
+		go_to(p)
+	_spot = {"at": p, "reach": maxf(reach, 12.0)}
+	var now := _spot
+	_refresh_spot()
+	_root.get_tree().create_timer(SPOT_SECONDS).timeout.connect(func() -> void:
+		if is_same(_spot, now):
+			_spot = {}
+			_refresh_spot())
+
+const SPOT_SECONDS := 3.0
+var _spot := {}
+
+
+func _refresh_spot() -> void:
+	view.refresh_over()
+	if hand.view != view:
+		hand.view.refresh_over()
+
+
+# The ring lies on the ground, so in 3D it is an ellipse.
+func _draw_spot(on: Control, there: Control) -> void:
+	if _spot.is_empty():
+		return
+	var ring := PackedVector2Array()
+	for i in 65:
+		ring.append(there.to_screen(_spot.at + Vector2.from_angle(TAU * i / 64.0) * _spot.reach))
+	on.draw_polyline(ring, Color(symbols.PAPER, 0.9), 6.0, true)
+	on.draw_polyline(ring, look.ACCENT, 3.0, true)
 
 
 func go_to(p: Vector2) -> void:
@@ -2996,6 +3031,7 @@ func _pointer() -> Variant:
 
 # What is in the hand shows in both views, and a ring in the other one says where the mouse is.
 func _draw_hand(on: Control, shown: Control) -> void:
+	_draw_spot(on, shown)
 	if hand.view == shown:
 		hand.draw(on)
 	elif beside:
@@ -3027,7 +3063,7 @@ func _draw_over(on: Control) -> void:
 	on.draw_polyline(PackedVector2Array([from + Vector2(0, -6), from, from + Vector2(wide, 0), from + Vector2(wide, -6)]), symbols.INK, 1.6, true)
 	view.write(on, from + Vector2(wide * 0.5, -9), "%d m" % roundi(step), 12)
 	if view.stale and not view.on_ground:
-		view.write(on, Vector2(on.size.x * 0.5, 24), _say("land.working"), 14)
+		hand.write_on_dark(on, Vector2(on.size.x * 0.5, on.size.y - 40), _say("land.working"), look.SOFT)
 
 
 # --- An assistant works on it, too ---------------------------------------------------------------

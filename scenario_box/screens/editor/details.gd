@@ -99,7 +99,7 @@ func _good_for() -> void:
 		var key := "pick.good.%s" % one.what
 		var tip: String = desk.say(key + (".one" if one.get("count") == 1 else ".tip"), one)
 		if one.has("at"):
-			row.add_child(parts.button(desk.say(key), window.go_to_area.bind(Rect2(one.at, Vector2.ZERO).grow(maxf(one.reach * 1.6, 160.0))), "", tip))
+			row.add_child(parts.button(desk.say(key), window.show_spot.bind(one.at, one.reach), "", tip))
 		else:
 			var plain: Label = look.label(desk.say(key), 13, look.SOFT)
 			plain.size_flags_vertical = Control.SIZE_SHRINK_CENTER

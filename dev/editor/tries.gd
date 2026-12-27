@@ -2531,7 +2531,8 @@ func _gaps_and_ready() -> void:
 	var over_it: Array = desk.what_for().filter(func(one: Dictionary) -> bool: return one.has("at"))
 	print("    good for ", desk.what_for())
 	if not over_it.is_empty():
-		ok("what the map is good for stands beside it, and leads there", await t.push(say("pick.good." + over_it[0].what)) and w.view.centre.distance_to(over_it[0].at) < 5.0)
+		ok("what the map is good for stands beside it, and leads there", await t.push(say("pick.good." + over_it[0].what)) and w.view.centre.distance_to(over_it[0].at) < 5.0 and not w._spot.is_empty())
+		await t.shot("80-good-there")
 	await look(0, 0, 3.0)
 	await t.push(say("pieces.ready"))
 	ok("ready-made places come in a list", w.blank.is_open() and w.blank._shown.size() >= 15)

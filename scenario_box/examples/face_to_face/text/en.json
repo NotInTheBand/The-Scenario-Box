@@ -174,7 +174,7 @@
   "lines.heavy.mortar": "A mortar",
   "lines.heavy.rockets": "A second anti-tank team",
   "lines.reserve": "Defence: the reserve",
-  "lines.reserve.about": "You come when a line shakes: three men in it, and their fifteen seconds begin anew. You can also call the next men early, but then nobody comes later.",
+  "lines.reserve.about": "You come when a line shakes: three men in it, and their fifteen seconds begin anew. You can call the next men early, but the attackers get ninety seconds for it.",
   "lines.reserve.troops": "A fighting vehicle, a squad, later more",
   "lines.reserve.strong": "Taking a trench back in the last second",
   "lines.reserve.weak": "Being used too early",
@@ -293,7 +293,7 @@
   "lines.t.smoke_soon": "Smoke in front of their line in ten seconds. Then you have three quarters of a minute.",
   "lines.t.answer_soon": "Our guns fire just in front of the line, in fifteen seconds. Heads down.",
   "lines.t.answer_heard": "Their guns are about to fire at the open ground. Be through it, or stay behind it!",
-  "lines.t.early": "You get them now. Then nobody comes when this line falls. Your choice, I only sign it.",
+  "lines.t.early": "You get them now. It gives them ninety seconds more, and nobody comes later.",
   "lines.t.second_try": "That went badly. You get the next men now, and nobody when the line falls. Do it better.",
   "lines.nobody_west": "Nobody was left to hold anything. Major Holt gave up his tent, but not the coffee.",
   "lines.nobody_east": "The attack ended where it had begun, only with fewer people.",
@@ -314,7 +314,7 @@
   "lines.call.early": "Bring the next men now",
   "lines.brief.1": "Three lines between here and the sea. My side takes them, one after the other.",
   "lines.brief.2": "My side doesn't let them. We only have to keep one until their time is up.",
-  "lines.brief.3": "Six minutes for each line. Whatever we don't use, we keep for the next one.",
+  "lines.brief.3": "Six minutes for each line. What's left over we keep, up to eight in all.",
   "lines.brief.4": "When a line falls, both sides get fresh men. So nobody has to die for the first.",
   "bells.shells": "Our barrage, once",
   "bells.shells.ask": "Where do the shells go?",
@@ -361,5 +361,6 @@
   "fox.x.waiting": "Hunters wait here",
   "fox.x.waits_north": "They're lying at the north road, Colonel. Half a dozen boots at least.",
   "fox.x.waits_west": "The farmer in the south-west has guests. With rifles. They aren't leaving.",
-  "fox.x.waits_east": "Somebody waits at the south-east road, Colonel. They think they're bushes."
+  "fox.x.waits_east": "Somebody waits at the south-east road, Colonel. They think they're bushes.",
+  "lines.x.early_heard": "They've emptied their camp for this line! Headquarters gives us ninety seconds more."
 }

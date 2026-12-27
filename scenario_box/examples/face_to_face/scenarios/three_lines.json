@@ -358,7 +358,8 @@
       "kind": "battle",
       "heard_by": "east",
       "lines": [{ "who": "sand", "say": "@lines.x.nobody_goes_east", "by": "radio" }]
-    }
+    },
+    "early_heard": { "kind": "battle", "heard_by": "east", "lines": [{ "who": "sand", "say": "@lines.x.early_heard", "by": "radio" }] }
   },
   "events": {
     "opening": {
@@ -590,10 +591,12 @@
       "do": [{ "set": "answer_left", "to": 0 }, { "use": "answer_falls" }]
     },
     "men_come_early": {
-      "note": "The men who would come once the line has fallen. A second `send` does nothing, so they come only once.",
+      "note": "The men who would come once the line has fallen. The attackers get more time for it, or calling at once would always be right. A second `send` does nothing.",
       "when": { "all": [{ "called": "@lines.call.early", "to": "reserve" }, { "after": "1:00" }, { "value": "line", "at_most": 2 }] },
       "do": [
         { "talk": "early", "meanwhile": true },
+        { "add": "clock", "by": 90 },
+        { "talk": "early_heard", "meanwhile": true },
         {
           "if": { "value": "line", "equals": 1 },
           "then": [{ "send": "warden_3" }, { "send": "nest_3" }, { "send": "reserve_3" }],

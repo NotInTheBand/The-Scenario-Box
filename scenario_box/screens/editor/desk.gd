@@ -1982,6 +1982,40 @@ func mirror() -> void:
 
 
 # As `do`, for what takes things elsewhere.
+var _roads_held := []            # [road, point, town or starting place, how far from its middle]
+
+## Before a town or a starting place moves: which points of the maker's roads lie in it. `roads_follow` puts them there again, so that
+## the roads still lead to it. Roads from the map's code are laid anew by the game.
+func hold_roads() -> void:
+	_roads_held = []
+	if not is_drawn("country.roads"):
+		return
+	for id in chosen:
+		if not layer_of(id) in ["country.towns", "country.starts"]:
+			continue
+		var middle := hold_of(id)
+		var reach := maxf(HOLDS, float(entry(id).get("radius", 0.0)) if entry(id).get("radius") is float or entry(id).get("radius") is int else 0.0)
+		for road in ids("country.roads"):
+			if road in chosen or is_locked(road):
+				continue
+			var line := points_of(road)
+			for i in line.size():
+				if line[i].distance_to(middle) <= reach:
+					_roads_held.append([road, i, id, line[i] - middle])
+
+const HOLDS := 25.0
+
+
+func roads_follow() -> void:
+	var lines := {}
+	for one in _roads_held:
+		if not lines.has(one[0]):
+			lines[one[0]] = points_of(one[0])
+		lines[one[0]][one[1]] = hold_of(one[2]) + one[3]
+	for road in lines:
+		edits.change(road, {"points": Array(lines[road]).map(func(p: Vector2) -> Array: return map_data.to_data(p))})
+
+
 func _do_moving(text: String, how: Callable) -> void:
 	if chosen.is_empty():
 		return
@@ -2028,7 +2062,9 @@ static func _furthest(at: Dictionary, from: Vector2) -> String:
 func nudge(by: Vector2) -> void:
 	_do_moving(say("do.move", {"count": movable().size()}), func(all: Array) -> void:
 		loosen_chosen()
-		edits.move(all, by))
+		hold_roads()
+		edits.move(all, by)
+		roads_follow())
 
 
 ## The enemy is on the other side: turns what a line or spot looks at by half a circle.

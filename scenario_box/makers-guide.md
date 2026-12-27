@@ -65,7 +65,7 @@ The upper rows on the left are things you put on the land: trenches, wire, mines
 
 - Lines such as trenches are clicked point by point. Right click ends them.
 - A road: click where it goes, corner by corner. "Round the bends" on the right makes the corners soft afterwards.
-- A new town has a name, which you can change on the right. If no road leads there, "Lead a road here" draws one to the nearest road.
+- A new town has a name, which you can change on the right. If no road leads there, "Lead a road here" draws one to the nearest road. Your roads follow a town or a starting place that you move.
 - A road that ends in the open has "Join it to the next road" on the right. Each press leads one end on to the road that is nearest.
 - A new trench or gun faces the nearest enemy group, or their starting place. The arrow on it shows which way that is.
 - A ford is a shallow place in a river. Click on the water, and men and vehicles can go through there without a bridge.

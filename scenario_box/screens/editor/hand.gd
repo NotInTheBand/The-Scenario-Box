@@ -320,6 +320,7 @@ func _motion(event: InputEventMouseMotion, by: Vector2) -> void:
 			_grabbed = desk.now_called(_grabbed)
 			_offset = desk.hold_of(_grabbed) - _from_map
 		desk.loosen_chosen()
+		desk.hold_roads()
 	if doing == "between" and _from.distance_to(event.position) > HAND_HELD:
 		doing = "point"
 		point = _between
@@ -332,6 +333,7 @@ func _motion(event: InputEventMouseMotion, by: Vector2) -> void:
 			var step: Vector2 = target - desk.hold_of(_grabbed)
 			if step.length() > 0.04:
 				desk.edits.move(desk.movable(), step)
+				desk.roads_follow()
 		"point":
 			var line: PackedVector2Array = desk.points_of(desk.chosen[0])
 			var at := _snap(event.position, event, desk.chosen)

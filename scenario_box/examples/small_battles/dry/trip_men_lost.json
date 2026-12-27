@@ -1,0 +1,12 @@
+{
+  "scenario": "one_more_trip",
+  "seed": 1,
+  "minutes": 16,
+  "travel": "0:41",
+  "then": [
+    { "at": "2:30", "kill": "rifles_1" },
+    { "at": "2:31", "kill": "rifles_2" },
+    { "at": "2:32", "kill": "gunners" }
+  ],
+  "expect": { "ending": "lost", "ran": ["men_lost", "many_lost"] }
+}

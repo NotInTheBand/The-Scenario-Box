@@ -84,6 +84,17 @@ func is_in_sight() -> bool:
 	return true
 
 
+# In the order of their colours: the players' side first.
+static func _sides(all: Dictionary) -> Array:
+	var out := all.keys()
+	for n in out:
+		if all[n] is Dictionary and str(all[n].get("led_by", "")) == "players":
+			out.erase(n)
+			out.push_front(n)
+			break
+	return out
+
+
 ## Is there anything to show?
 func is_empty() -> bool:
 	return _things.is_empty()
@@ -121,6 +132,8 @@ func _make() -> void:
 	map.symbols = symbols.get_script().new()
 	for known in ["map_data", "sides", "game_look", "own_house"]:
 		map.symbols.set(known, symbols.get(known))
+	if scenario.get("sides") is Dictionary:
+		map.symbols.sides = _sides(scenario.sides)        # not those of the open one, which may be called otherwise
 	map.symbols.waters = map_data.waters(of, survey)
 	map.map_data = map_data
 	map.plain = true

@@ -3,18 +3,44 @@
   "seed": 1,
   "minutes": 30,
   "travel": "0:40",
-  "remember": { "bridge_blown": false, "trucks": 1, "maren_awake": false },
-  "gone": ["reyk", "lind", "sima"],
+  "remember": {
+    "bridge_blown": false,
+    "trucks": 1,
+    "maren_awake": false
+  },
+  "gone": [
+    "reyk",
+    "lind",
+    "sima"
+  ],
   "then": [
     { "at": "4:00", "kill": "first_wave" },
     { "at": "4:30", "kill": "hauke_men" },
-    { "at": "14:00", "kill": "last_wave" }
+    { "at": "14:00", "kill": "last_wave" },
+    { "at": "14:22", "put": "rifles_1", "place": "farm" },
+    { "at": "14:22", "put": "rifles_2", "place": "farm" },
+    { "at": "14:22", "put": "gunners", "place": "farm" },
+    { "at": "14:22", "put": "rockets", "place": "farm" },
+    { "at": "14:22", "put": "reserve_1", "place": "farm" },
+    { "at": "14:22", "put": "reserve_2", "place": "farm" },
+    { "at": "14:22", "put": "sappers", "place": "farm" }
   ],
-  "answers": { "who_both": 2 },
+  "answers": {
+    "who_both": 2
+  },
   "expect": {
     "ending": "wrong_voice",
-    "ran": ["guns_fire", "the_wrong_ones_come"],
-    "never": ["column_four_comes", "okell_comes", "reyk_dies"],
-    "failed": ["let_in"]
+    "ran": [
+      "guns_fire",
+      "the_wrong_ones_come"
+    ],
+    "never": [
+      "column_four_comes",
+      "okell_comes",
+      "reyk_dies"
+    ],
+    "failed": [
+      "let_in"
+    ]
   }
 }

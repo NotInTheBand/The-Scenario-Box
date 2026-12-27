@@ -86,10 +86,12 @@ var _rows: Array[Button] = []
 var _shown: Array[int] = []  # for each row, which of `entries` it is. The one played last has two rows
 var _chosen := -1           # which of `entries`
 var _at := -1               # which row
+var _touched := false       # whether the player has done anything here yet
 var _chosen_name := []      # pack and scenario, because `entries` may be new
 
 
 func _ready() -> void:
+	_touched = not _chosen_name.is_empty()
 	layer = 51
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_root = Control.new()
@@ -199,6 +201,10 @@ func show_notice(what: Dictionary) -> void:
 ## Shows `entries` anew and keeps the chosen one. If it is gone, its neighbour, and at first the one played last if it
 ## isn't finished, or else the first that isn't.
 func fill() -> void:
+	# While packs are still being checked, the best place to begin may come last. What the page chose by itself may change.
+	if not _touched and _chosen >= 0:
+		_chosen = -1
+		_chosen_name = []
 	var before := _chosen
 	var row_before := _at
 	var name_before := _chosen_name
@@ -448,6 +454,7 @@ func _focus(row: Variant) -> void:
 func choose(i: int) -> void:
 	if i == _chosen or i < 0 or i >= entries.size():
 		return
+	_touched = true
 	if not i in _shown:
 		_show_all()
 	_choose_row(_shown.find(i))
@@ -480,6 +487,9 @@ func _is_small() -> bool:
 
 
 func _keep_in_sight() -> void:
+	if _at == 0:                   # with its heading
+		(_list.get_parent() as ScrollContainer).scroll_vertical = 0
+		return
 	if _at >= 0 and _at < _rows.size() and is_instance_valid(_rows[_at]) and _rows[_at].is_inside_tree():
 		(_list.get_parent() as ScrollContainer).ensure_control_visible(_rows[_at])
 
@@ -622,14 +632,16 @@ func _sheet(entry: Dictionary) -> Control:
 		# It is good to know about a stranger's, and nobody asks it about ours.
 		# It may have been refused because it does hold code, so nothing good is said about it.
 		words = ""
+	if not (entry.get("lacks", []) as Array).is_empty():
+		words = look.say("page.lacks_next")
 	if words == "" and _needs_others(entry) and problems.is_empty():
-		words = look.say("page.alone_help")
-	var about_mods: Label = look.paragraph(words, 3, 14, look.FAINT)
+		words = look.say("page.alone_ai" if entry.has("ai_leads") else "page.alone_help")
+	var about_mods: Label = look.paragraph(words, 3, 14, look.FAINT if (entry.get("lacks", []) as Array).is_empty() else look.INK)
 	about_mods.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	foot.add_child(about_mods)
 	var won: bool = _progress(entry).get("won", false)
 	var checks: bool = entry.has("checking")
-	var go: Button = look.button(look.say(("page.check" if entry.checking == "stopped" else "page.check_not") if checks else "page.from_start" if _is_saved(entry) else "page.alone" if _needs_others(entry) else "page.again" if won else "page.play"), entry.checking == "stopped" if checks else not _is_saved(entry) and not _needs_others(entry))
+	var go: Button = look.button(look.say(("page.check" if entry.checking == "stopped" else "page.check_not") if checks else "page.from_start" if _is_saved(entry) else ("page.alone_play" if entry.has("ai_leads") else "page.alone") if _needs_others(entry) else "page.go_on" if entry.has("campaign") and won else "page.again" if won else "page.play"), entry.checking == "stopped" if checks else not _is_saved(entry) and not _needs_others(entry))
 	go.custom_minimum_size.x = 170
 	go.disabled = not checks and stopped
 	go.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -845,6 +857,8 @@ func close() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if visible and event.is_pressed() and not event.is_echo():
+		_touched = true
 	# A sheet that lies over the page has the keys.
 	if not visible or not event is InputEventKey or not event.pressed or ["_manager", "_add", "_options"].any(func(sheet): return get_parent().get(sheet) != null):
 		return

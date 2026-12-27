@@ -17,6 +17,11 @@
     {
       "middle": "camp",
       "places": { "start": "open", "camp": "cover", "way_out": "road", "reserve_side": "open", "round": "open" }
-    }
+    },
+    {
+      "middle": "hilltop",
+      "places": { "start": "open", "hilltop": "open", "rocket_wood": "cover", "far_side": "open" }
+    },
+    { "middle": "camp", "places": { "camp": "cover", "side_a": "open", "side_b": "open", "side_c": "open" } }
   ]
 }

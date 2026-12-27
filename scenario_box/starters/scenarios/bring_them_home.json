@@ -58,6 +58,10 @@
     "find_them": { "do": "reach", "group": "squad", "place": "hideout", "text": "Reach the stranded men" },
     "bring_home": { "do": "reach", "group": "stranded", "place": "home", "share": "half", "waits": true, "text": "Bring them home" }
   },
+  "briefing": [
+    { "say": "Four of ours are cut off in that wood. Bring them home.", "who": "base", "look": "hideout" },
+    { "draw": "arrow", "from": "home", "to": "hideout", "ink": "blue" }
+  ],
   "talks": {
     "opening": {
       "kind": "story",
@@ -101,6 +105,12 @@
       "name": "Nobody left to save",
       "when": { "gone": "stranded" },
       "do": [{ "end": "lost", "why": "There is nobody left to bring home." }]
+    },
+    "squad_lost": {
+      "name": "Nobody left to go there",
+      "note": "This counts only until they are found.",
+      "when": { "gone": "squad" },
+      "do": [{ "fail": "find_them" }]
     },
     "time_is_up": {
       "name": "Time is up",

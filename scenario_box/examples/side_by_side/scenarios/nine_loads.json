@@ -70,7 +70,27 @@
           "density": 60
         }
       },
-      "starts": { "west_start": { "at": [-420, 0], "side": "west" }, "east_start": { "at": [470, 30], "side": "east" } }
+      "starts": { "west_start": { "at": [-420, 0], "side": "west" }, "east_start": { "at": [470, 30], "side": "east" } },
+      "hills": {
+        "north_rise": { "kind": "hill", "points": [[330, -105], [345, -75]], "width": 80, "height": 5, "top": 20 },
+        "south_rise": { "kind": "hill", "points": [[330, 105], [345, 75]], "width": 80, "height": 5, "top": 20 }
+      },
+      "fields": {
+        "north_stubble": { "kind": "stubble", "outline": [[92, -305], [172, -308], [165, -250], [95, -252]] },
+        "south_stubble": { "kind": "stubble", "outline": [[92, 305], [172, 308], [165, 250], [95, 252]] },
+        "mid_green": { "kind": "green", "outline": [[-75, -125], [28, -128], [26, -74], [-62, -74]] },
+        "mid_stubble": { "kind": "stubble", "outline": [[-75, 125], [28, 128], [26, 74], [-62, 74]] }
+      }
+    },
+    "props": {
+      "north_hedge": { "kind": "hedge", "points": [[90, -246], [165, -243]], "seed": 3 },
+      "south_hedge": { "kind": "hedge", "points": [[90, 246], [165, 243]], "seed": 3 },
+      "mid_hedge": { "kind": "hedge", "points": [[-78, -132], [24, -135]], "seed": 3 },
+      "mid_hedge_2": { "kind": "hedge", "points": [[-78, 132], [24, 135]], "seed": 3 },
+      "bale_1": { "kind": "bale", "at": [130, -280], "seed": 1 },
+      "bale_2": { "kind": "bale", "at": [140, -272], "seed": 2 },
+      "bale_3": { "kind": "bale", "at": [-20, 100], "seed": 3 },
+      "bale_4": { "kind": "bale", "at": [130, 280], "seed": 4 }
     }
   },
   "sides": { "west": { "led_by": "players" }, "east": { "led_by": "story" } },
@@ -151,7 +171,8 @@
     "first": { "type": "word", "start": "north", "of": ["north", "south"] },
     "more_time": { "type": "switch", "start": false },
     "north_is_next": { "type": "switch", "start": false },
-    "south_is_next": { "type": "switch", "start": false }
+    "south_is_next": { "type": "switch", "start": false },
+    "loaded": { "type": "number", "start": 0, "least": 0, "most": 99 }
   },
   "places": {
     "far_bank": { "at": [-420, 0], "radius": 45 },
@@ -298,7 +319,13 @@
     "half_a_minute": { "kind": "battle", "lines": [{ "who": "warden", "say": "@loads.t.half_a_minute", "by": "shout" }] },
     "no_trucks": { "kind": "story", "lines": [{ "who": "tilly", "say": "@loads.t.no_trucks", "by": "radio" }] },
     "trucks_stand": { "kind": "battle", "lines": [{ "who": "tilly", "say": "@loads.x.trucks_stand", "by": "radio" }] },
-    "trucks_still_stand": { "kind": "battle", "lines": [{ "who": "haddad", "say": "@loads.x.trucks_still_stand", "by": "radio" }] }
+    "trucks_still_stand": { "kind": "battle", "lines": [{ "who": "haddad", "say": "@loads.x.trucks_still_stand", "by": "radio" }] },
+    "clock_seven": { "kind": "battle", "lines": [{ "who": "warden", "say": "@loads.x.clock_seven", "by": "radio" }] },
+    "clock_four": { "kind": "battle", "lines": [{ "who": "warden", "say": "@loads.x.clock_four", "by": "radio" }] },
+    "full_6": { "kind": "battle", "lines": [{ "who": "tilly", "say": "@loads.x.full_6", "by": "radio" }] },
+    "full_7": { "kind": "battle", "lines": [{ "who": "tilly", "say": "@loads.x.full_7", "by": "radio" }] },
+    "full_8": { "kind": "battle", "lines": [{ "who": "tilly", "say": "@loads.x.full_8", "by": "radio" }] },
+    "full_9": { "kind": "battle", "lines": [{ "who": "tilly", "say": "@loads.x.full_9", "by": "radio" }] }
   },
   "events": {
     "opening": {
@@ -748,6 +775,19 @@
     "trucks_still_stand": {
       "when": { "all": [{ "after": "2:25" }, { "value": "saved", "at_most": 0 }, { "value": "aboard", "at_most": 0 }] },
       "do": [{ "if": { "not": { "after": "3:15" } }, "then": [{ "talk": "trucks_still_stand", "meanwhile": true }] }]
+    },
+    "clock_seven": {
+      "when": { "all": [{ "after": "1:30" }, { "value": "bridge_in", "at_most": 420 }, { "not": { "value": "over" } }] },
+      "do": [{ "talk": "clock_seven", "meanwhile": true }]
+    },
+    "clock_four": {
+      "when": { "all": [{ "after": "1:30" }, { "value": "bridge_in", "at_most": 270 }, { "not": { "value": "over" } }] },
+      "do": [{ "talk": "clock_four", "meanwhile": true }]
+    },
+    "they_are_quicker": {
+      "note": "Hard: the second village has a minute less.",
+      "when": { "all": [{ "after": "2:15" }, { "value": "difficulty", "equals": "hard" }] },
+      "do": [{ "set": "north_is_next", "to": true }, { "set": "south_is_next", "to": true }]
     }
   },
   "endings": { "all_nine": { "result": "won", "title": "@loads.end.nine.title", "text": "@loads.end.nine" } },
@@ -773,14 +813,18 @@
       ]
     },
     "say_full": {
-      "note": "Eight trucks fill up in a battle, so Tilly has more than one thing to say.",
+      "note": "Nine loads, and Tilly has something else to say about each.",
       "do": [
-        { "let": "roll", "to": "=math.random(1, 5)" },
-        { "if": { "is": "=roll == 1" }, "then": [{ "talk": "full_1", "meanwhile": true }] },
-        { "if": { "is": "=roll == 2" }, "then": [{ "talk": "full_2", "meanwhile": true }] },
-        { "if": { "is": "=roll == 3" }, "then": [{ "talk": "full_3", "meanwhile": true }] },
-        { "if": { "is": "=roll == 4" }, "then": [{ "talk": "full_4", "meanwhile": true }] },
-        { "if": { "is": "=roll == 5" }, "then": [{ "talk": "full_5", "meanwhile": true }] }
+        { "add": "loaded", "by": 1 },
+        { "if": { "value": "loaded", "equals": 1 }, "then": [{ "talk": "full_1", "meanwhile": true }] },
+        { "if": { "value": "loaded", "equals": 2 }, "then": [{ "talk": "full_2", "meanwhile": true }] },
+        { "if": { "value": "loaded", "equals": 3 }, "then": [{ "talk": "full_3", "meanwhile": true }] },
+        { "if": { "value": "loaded", "equals": 4 }, "then": [{ "talk": "full_4", "meanwhile": true }] },
+        { "if": { "value": "loaded", "equals": 5 }, "then": [{ "talk": "full_5", "meanwhile": true }] },
+        { "if": { "value": "loaded", "equals": 6 }, "then": [{ "talk": "full_6", "meanwhile": true }] },
+        { "if": { "value": "loaded", "equals": 7 }, "then": [{ "talk": "full_7", "meanwhile": true }] },
+        { "if": { "value": "loaded", "equals": 8 }, "then": [{ "talk": "full_8", "meanwhile": true }] },
+        { "if": { "value": "loaded", "equals": 9 }, "then": [{ "talk": "full_9", "meanwhile": true }] }
       ]
     }
   }

@@ -76,6 +76,15 @@ func button(text: String, press: Callable, sign := "", tip := "") -> Button:
 
 func main_button(text: String, press: Callable) -> Button:
 	var made := button(text, press)
+	stand_out(made)
+	return made
+
+
+## The one button that is meant to be pressed next. With `on` false it is like any other again.
+func stand_out(made: Button, on := true) -> void:
+	if not on:
+		_dress(made, made.text, made.tooltip_text)
+		return
 	var dark: Color = look.ON_ACCENT
 	for state in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
 		made.add_theme_color_override(state, dark)
@@ -83,6 +92,13 @@ func main_button(text: String, press: Callable) -> Button:
 	made.add_theme_stylebox_override("hover", frame(look.ACCENT.lightened(0.2), look.ACCENT))
 	made.add_theme_stylebox_override("pressed", frame(look.ACCENT.darkened(0.1), look.ACCENT))
 	made.add_theme_font_override("font", look.font(640))
+	made.add_theme_stylebox_override("focus", _ring(look.INK))
+
+
+# Around the button that the keys are on. It is drawn on top, so it's only a frame.
+func _ring(colour: Color) -> StyleBoxFlat:
+	var made := frame(Color.TRANSPARENT, colour)
+	made.set_border_width_all(2)
 	return made
 
 
@@ -112,7 +128,7 @@ func _dress(made: Button, text: String, tip: String) -> void:
 	made.add_theme_stylebox_override("hover", frame(Color(1, 1, 1, 0.13), Color(1, 1, 1, 0.2)))
 	made.add_theme_stylebox_override("pressed", frame(Color(1, 1, 1, 0.18), Color(1, 1, 1, 0.2)))
 	made.add_theme_stylebox_override("disabled", frame(Color(1, 1, 1, 0.02), Color(1, 1, 1, 0.05)))
-	made.add_theme_stylebox_override("focus", frame(Color.TRANSPARENT, look.ACCENT))
+	made.add_theme_stylebox_override("focus", _ring(look.ACCENT))
 
 
 func frame(fill: Color, edge: Color, left := 12.0, top := 5.0) -> StyleBoxFlat:

@@ -768,6 +768,26 @@ func versus(change := {}, start := {}, watching := false) -> Play:
 	return play(s, {"seats": {"one": "player", "two": "player"}}.merged(start, true), watching)
 
 
+func test_who_leaves_and_comes_back() -> void:
+	var seats := {"three": {"side": "east", "name": "Three", "if_empty": "two"}, "four": {"side": "east", "name": "Four", "if_empty": "leave_out"}}
+	var all := {"seats": {"one": "player", "two": "player", "three": "player", "four": "player"}}
+	var p := versus({"seats": seats}, all)
+	var turn := func(seat: String, state: String) -> Array:
+		var before: int = p.shown("card").size()
+		p.e.hear({"m": "seat", "seat": seat, "state": state})
+		p.run(1)
+		return p.shown("card").slice(before).map(func(m): return [m.to, m.text, m.sub])
+	same(turn.call("three", "empty"), [], "at the start people come and go without a word")
+	turn.call("three", "player")
+	p.run(15)
+	same(turn.call("three", "empty"), [["east", "Three has left the battle", "Their men listen to Two now."]], "who stands in")
+	same(turn.call("three", "empty"), [], "the same news again")
+	same(turn.call("three", "player"), [["east", "Three is back in the battle", "They lead their own men again."]], "back again")
+	same(turn.call("four", "empty"), [["east", "Four has left the battle", "Their men leave with them."]], "left out")
+	same(turn.call("one", "empty"), [], "nobody is left on that side to hear it")
+	same(turn.call("two", "empty"), [["east", "Two has left the battle", "The AI leads their men now."]], "the AI")
+
+
 func result(p: Play) -> Array:
 	var end: Array = p.shown("end")
 	return [end[0].ending, end[0].results.get("west"), end[0].results.get("east"), p.e.report().winner] if end.size() == 1 else [end.size()]
@@ -2172,6 +2192,17 @@ func test_a_whole_side() -> void:
 	p.f.tell()
 	p.run(3)
 	same([p.e.report().goals.all, p.e.report().goals.both, p.e.report().result], ["done", "done", "won"], "nobody is left or can come")
+
+
+func test_whoever_is_picked_gets_sent() -> void:
+	for only in ["waiting", "there"]:
+		var folder := copied("picked")
+		var path := folder + "/scenarios/bridge.json"
+		var s: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+		s.groups["late"] = {"side": s.groups.values()[0].side, "units": ["rifles"], "at": s.groups.values()[0].at, "waits": true}
+		s.events["late"] = {"when": {"after": "0:01"}, "do": [{"pick": ["late"], "only": only, "as": "next"}, {"send": "$next"}]}
+		put(path, JSON.stringify(s))
+		same(opened(folder)[1].found.any(func(one): return str(one).contains("no event ever sends")), only == "there", "picked among those who are %s" % only)
 
 
 func test_picking_by_chance() -> void:

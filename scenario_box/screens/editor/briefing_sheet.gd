@@ -74,6 +74,7 @@ func fill() -> void:
 	show_problems()
 	var all: Array = mission.briefing()
 	_plan(all)
+	_all.add_child(look.gap(6))
 	_all.add_child(look.heading(say("briefing.said")))
 	var number := 0
 	for i in mini(all.size(), 60):

@@ -53,7 +53,21 @@
           "density": 70
         }
       },
-      "starts": { "west_start": { "at": [-150, 300], "side": "west" }, "east_start": { "at": [20, -440], "side": "east" } }
+      "starts": { "west_start": { "at": [-150, 300], "side": "west" }, "east_start": { "at": [20, -440], "side": "east" } },
+      "hills": {},
+      "fields": {
+        "east_green": { "kind": "green", "outline": [[75, 4], [170, -14], [180, 55], [88, 68]] },
+        "north_stubble": { "kind": "stubble", "outline": [[-130, -232], [-14, -215], [-12, -150], [-110, -140]] }
+      }
+    },
+    "props": {
+      "west_hedge": { "kind": "hedge", "points": [[-205, 195], [-216, 125]], "seed": 3 },
+      "east_hedge": { "kind": "hedge", "points": [[130, 190], [182, 120]], "seed": 3 },
+      "north_hedge": { "kind": "hedge", "points": [[-106, -134], [-20, -142]], "seed": 3 },
+      "field_wall": { "kind": "stone_wall", "points": [[192, 58], [196, 84]], "tall": 1.1 },
+      "bale_1": { "kind": "bale", "at": [-70, -190], "seed": 1 },
+      "bale_2": { "kind": "bale", "at": [-60, -182], "seed": 2 },
+      "bale_3": { "kind": "bale", "at": [-48, -172], "seed": 3 }
     }
   },
   "sides": { "west": { "led_by": "players" }, "east": { "led_by": "story" } },
@@ -139,7 +153,8 @@
     "bell_west": { "type": "number", "start": 0, "least": 0, "most": 30 },
     "bell_east": { "type": "number", "start": 0, "least": 0, "most": 30 },
     "extra": { "type": "word", "start": "none", "of": ["none", "mast", "fuel", "gun"] },
-    "whistled": { "type": "switch", "start": false }
+    "whistled": { "type": "switch", "start": false },
+    "searched": { "type": "number", "start": 0, "least": 0, "most": 9 }
   },
   "places": {
     "boats": { "at": [-150, 350], "radius": 45 },
@@ -210,10 +225,10 @@
     { "say": "@three.brief.2", "who": "wren", "look": "mast" },
     { "say": "@three.brief.3", "who": "mole", "look": "fuel" },
     { "say": "@three.brief.4", "who": "heron", "look": "boats" },
-    { "draw": "circle", "at": "mast", "text": "@three.m.mast" },
-    { "draw": "circle", "at": "fuel", "text": "@three.m.fuel" },
-    { "draw": "circle", "at": "big_gun", "text": "@three.m.gun" },
-    { "draw": "circle", "at": "boats", "text": "@three.m.boats" }
+    { "draw": "circle", "at": "mast" },
+    { "draw": "circle", "at": "fuel" },
+    { "draw": "circle", "at": "big_gun" },
+    { "draw": "circle", "at": "boats" }
   ],
   "talks": {
     "opening": {
@@ -269,7 +284,11 @@
     "chat_6": { "kind": "chatter", "lines": [{ "who": "heron", "say": "@three.x.chat_6", "by": "radio" }] },
     "chat_7": { "kind": "chatter", "lines": [{ "who": "badger", "say": "@three.x.chat_7", "by": "radio" }] },
     "chat_8": { "kind": "chatter", "lines": [{ "who": "mole", "say": "@three.x.chat_8", "by": "radio" }] },
-    "chat_9": { "kind": "chatter", "lines": [{ "who": "badger", "say": "@three.x.chat_9", "by": "radio" }] }
+    "chat_9": { "kind": "chatter", "lines": [{ "who": "badger", "say": "@three.x.chat_9", "by": "radio" }] },
+    "search_1": { "kind": "battle", "lines": [{ "who": "wren", "say": "@three.x.search_1", "by": "radio" }] },
+    "search_2": { "kind": "battle", "lines": [{ "who": "badger", "say": "@three.x.search_2", "by": "radio" }] },
+    "search_3": { "kind": "battle", "lines": [{ "who": "mole", "say": "@three.x.search_3", "by": "radio" }] },
+    "search_4": { "kind": "battle", "lines": [{ "who": "heron", "say": "@three.x.search_4", "by": "radio" }] }
   },
   "events": {
     "opening": {
@@ -801,6 +820,7 @@
     "ready_to_count": {
       "when": { "value": "charges", "at_least": 3 },
       "do": [
+        { "event": "count_with_two", "on": false },
         { "wait_until": { "all": [{ "said": "mast_charge" }, { "said": "fuel_charge" }, { "said": "gun_charge" }] }, "give_up": "0:20" },
         { "talk": "all_set" }
       ]
@@ -810,6 +830,7 @@
       "do": [{ "set": "called_it", "to": true }]
     },
     "count_with_two": {
+      "off": true,
       "when": {
         "all": [
           { "called": "@three.call.two" },
@@ -832,6 +853,10 @@
         { "talk": "on_three" },
         { "if": { "not": { "value": "alarm" } }, "then": [{ "finish": "quiet" }] },
         { "set": "blown", "to": true },
+        { "event": "heron_whistles", "on": false },
+        { "event": "count_to_three", "on": false },
+        { "event": "count_with_two", "on": false },
+        { "event": "heron_smokes", "on": true },
         { "if": { "value": "mast_set" }, "then": [{ "explode": "mast", "size": "large" }], "else": [{ "fail": "mast_goal" }] },
         { "if": { "value": "fuel_set" }, "then": [{ "explode": "fuel", "size": "large" }], "else": [{ "fail": "fuel_goal" }] },
         { "if": { "value": "gun_set" }, "then": [{ "explode": "big_gun", "size": "large" }], "else": [{ "fail": "gun_goal" }] },
@@ -852,6 +877,7 @@
       ]
     },
     "heron_smokes": {
+      "off": true,
       "when": { "all": [{ "called": "@three.call.smoke" }, { "value": "blown" }, { "started": "home" }] },
       "do": [{ "talk": "smoke", "meanwhile": true }, { "wait": "0:08" }, { "smoke": "bank", "for": "0:50" }]
     },
@@ -958,7 +984,7 @@
     "two_will_do": {
       "when": { "all": [{ "value": "alarm" }, { "value": "charges", "equals": 2 }, { "not": { "value": "called_it" } }] },
       "stays_true": "0:20",
-      "do": [{ "talk": "two_will_do" }]
+      "do": [{ "event": "count_with_two", "on": true }, { "talk": "two_will_do" }]
     },
     "at_least_two": {
       "when": { "all": [{ "value": "alarm" }, { "value": "charges", "at_most": 1 }, { "not": { "value": "called_it" } }] },
@@ -1022,6 +1048,19 @@
         ]
       },
       "do": [{ "talk": "chat_9", "meanwhile": true }]
+    },
+    "they_search": {
+      "note": "After the bell, while nothing goes off, somebody says something now and then.",
+      "when": { "all": [{ "value": "alarm" }, { "value": "charges", "at_most": 1 }, { "not": { "value": "called_it" } }] },
+      "stays_true": "1:45",
+      "repeat": { "rest": "0:05", "most": 4 },
+      "do": [
+        { "add": "searched", "by": 1 },
+        { "if": { "value": "searched", "equals": 1 }, "then": [{ "talk": "search_1", "meanwhile": true }] },
+        { "if": { "value": "searched", "equals": 2 }, "then": [{ "talk": "search_2", "meanwhile": true }] },
+        { "if": { "value": "searched", "equals": 3 }, "then": [{ "talk": "search_3", "meanwhile": true }] },
+        { "if": { "value": "searched", "equals": 4 }, "then": [{ "talk": "search_4", "meanwhile": true }] }
+      ]
     }
   },
   "own_steps": {

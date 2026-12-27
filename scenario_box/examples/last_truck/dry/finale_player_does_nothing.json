@@ -4,5 +4,19 @@
   "minutes": 30,
   "travel": "0:40",
   "then": [],
-  "expect": { "ending": "too_quiet", "ran": ["it_is_over"] }
+  "expect": {
+    "ending": "lost",
+    "ran": [
+      "nobody_comes",
+      "nobody_moved",
+      "too_late"
+    ],
+    "failed": [
+      "to_the_farm"
+    ],
+    "never": [
+      "it_is_over"
+    ]
+  },
+  "note": "Whoever only watches gets as far as the last two minutes"
 }

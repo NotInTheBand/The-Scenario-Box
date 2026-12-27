@@ -60,7 +60,7 @@ static func by_campaign(out: Array) -> Array:
 			together.append(one)
 		elif not one in together:
 			var with: Array = out.filter(func(other: Dictionary) -> bool: return other.folder == one.folder and other.campaign != "")
-			with.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.step < b.step)
+			with.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return [a.number, a.step] < [b.number, b.step])
 			together.append_array(with)
 	return together
 
@@ -96,8 +96,11 @@ func in_folders(folders: Array) -> Array:
 		if from == null:
 			continue
 		var order := _in_campaign(from)
+		# The same numbers as on the Scenarios page, where missions that stand in for one another share one.
+		var chapters: Dictionary = load_part.call("format/campaign.gd").chapters(from) if order.name != "" and from.campaigns.values().all(func(c: Variant) -> bool: return c is Dictionary) else {}
 		for n in from.scenarios:
-			out.append({"folder": one, "name": n, "campaign": order.title if n in order.all else "", "step": order.all.find(n), "title": from.words(from.scenarios[n].get("title", n)),
+			out.append({"folder": one, "name": n, "campaign": order.title if n in order.all else "", "step": order.all.find(n), "number": chapters.get(n, {}).get("number", order.all.find(n) + 1),
+				"fork": chapters.get(n, {}).get("fork", false), "title": from.words(from.scenarios[n].get("title", n)),
 				"about": from.words(from.scenarios[n].get("about", "")), "date": FileAccess.get_modified_time(_file(one, n)),
 				"scenario": from.scenarios[n]})
 	return out

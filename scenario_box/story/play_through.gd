@@ -10,6 +10,7 @@ const PAUSE := 8.0          # seconds of battle time between two things, so that
 const STUCK := 60.0         # after so long without anything new it helps triggers along that lead to no goal, too
 const TRIES := 3            # so often the same thing, at most
 const DEEP := 4
+const SOON := 60.0          # seconds that it waits for enemies who are about to set out
 const NEAR := 80.0          # metres from which it can come to a fight
 
 var side := ""
@@ -75,9 +76,13 @@ func next() -> Dictionary:
 	if _run.seen.size() != _seen:
 		_seen = _run.seen.size()
 		_still = _run.t
-	if _run.t < _next or _run.engine.ended():
+	if _run.engine.ended():
 		return {}
-	var out := _towards_a_goal()
+	var out := _in_reach()
+	if out.is_empty() and _run.t < _next:
+		return {}
+	if out.is_empty():
+		out = _towards_a_goal()
 	if out.is_empty():
 		out = _first(_wins.map(func(n: String) -> Callable: return _for_event.bind(n, 0)))
 	if out.is_empty() and _run.t - _still > STUCK:
@@ -150,6 +155,46 @@ func _towards_a_goal() -> Dictionary:
 		if not out.is_empty():
 			return out
 	return {}
+
+
+# Whoever has to be destroyed and comes past ours, as in an ambush, doesn't get by.
+func _in_reach() -> Dictionary:
+	var goals: Dictionary = _run.s.get("goals", {})
+	for g in goals:
+		if goals[g].get("do") != "destroy" or goals[g].get("side", side) != side:
+			continue
+		for n in _under(goals[g].get("group", "")):
+			if _is_there(n) and _run.is_under_way(n) and _comes_near(n, [_run.where(n)]) and _run.engine.report().goals.get(g) == "open":
+				var out := _kill(n, 0, true)
+				if not out.is_empty():
+					return out
+	return {}
+
+
+# Whether a trigger that only waits for its time is about to send this group somewhere.
+func _drives_soon(n: String) -> bool:
+	for e in _run.s.get("events", {}):
+		var event: Dictionary = _run.s.events[e]
+		if event.get("when") is Dictionary and event.when.get("after") is String and not event.when.has("since") and _run._seconds(event.when.after) > _run.t - 2.0 \
+				and _run._seconds(event.when.after) < _run.t + SOON and event.get("do", []).any(func(x: Variant) -> bool: return x is Dictionary and x.get("order") is String and n in _under(x.order)):
+			return true
+	return false
+
+
+# Whether this way leads anywhere near one of ours.
+func _comes_near(n: String, way: Array) -> bool:
+	for g in _run.groups:
+		if g == n or not _is_ours(g) or not _is_there(g):
+			continue
+		var p := Vector2(_run._where(g)[0], _run._where(g)[1])
+		for i in way.size():
+			if not way[i] is Array:
+				continue
+			var a := Vector2(way[i][0], way[i][1])
+			var b := Vector2(way[i - 1][0], way[i - 1][1]) if i > 0 else a
+			if p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, b)) <= NEAR:
+				return true
+	return false
 
 
 func _for_goal(n: String, deep: int) -> Dictionary:
@@ -263,7 +308,7 @@ func _use(n: String) -> int:
 
 
 # Never one of ours, and nobody who has to live.
-func _kill(n: String, leave: int) -> Dictionary:
+func _kill(n: String, leave: int, at_once := false) -> Dictionary:
 	if not _is_there(n) or _is_ours(n) or _run.group(n).men <= leave and _run.group(n).vehicles == 0:
 		return {}
 	for g in _run.s.get("goals", {}).values():
@@ -271,18 +316,20 @@ func _kill(n: String, leave: int) -> Dictionary:
 			return {}
 	# Somebody of ours has to get there first.
 	var ours: Array = _run.groups.keys().filter(func(g: String) -> bool: return _is_ours(g) and _is_there(g))
-	if ours.any(_goes_to.bind(n)):
+	if ours.any(_goes_to.bind(n)) and not at_once:
 		return {}
 	var at: Variant = _run.where(n)
 	if at is Array and at[0] < 1e5 and not ours.is_empty():
 		var away := func(g: String) -> float: return _run._apart(_run._where(g), at)
 		ours.sort_custom(func(a: String, b: String) -> bool: return away.call(a) < away.call(b))
 		if away.call(ours[0]) > NEAR:
+			if _run.is_under_way(n) and _comes_near(n, _run.ways().get(n, [])) or _drives_soon(n):
+				return {}           # they come by themselves
 			for g in ours:
 				var out := _unless_done({"walk": g, "to": n}) if not _run.is_walking(g) and _run.engine.about_group(g).get("owner") == "player" else {}
 				if not out.is_empty():
 					return out
-			if ours.any(_run.is_walking):
+			if ours.any(_run.is_walking) or _run.is_under_way(n):
 				return {}
 	return _unless_done({"kill": n} if leave == 0 else {"kill": n, "leave": leave})
 

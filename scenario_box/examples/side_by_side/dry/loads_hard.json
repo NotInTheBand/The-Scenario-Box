@@ -1,0 +1,9 @@
+{
+  "scenario": "nine_loads",
+  "seed": 1,
+  "minutes": 20,
+  "note": "Hard: the second village is attacked a minute sooner, and the bridge goes up sooner",
+  "chosen": { "difficulty": "hard" },
+  "then": [],
+  "expect": { "ending": "lost", "ran": ["they_are_quicker", "clock_seven", "clock_four"], "within": "9:45" }
+}

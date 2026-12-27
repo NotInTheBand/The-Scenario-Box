@@ -311,7 +311,7 @@ func ask_new() -> void:
 	name.text_submitted.connect(func(_t: String) -> void: go.call())
 	var row: HBoxContainer = look.row(8)
 	row.alignment = BoxContainer.ALIGNMENT_END
-	row.add_child(parts.button(sheet.say("close"), window._drop_sheet))
+	row.add_child(parts.button(sheet.say("pick.cancel"), window._drop_sheet))
 	row.add_child(parts.main_button(say("make"), go))
 	all.add_child(row)
 	name.grab_focus()

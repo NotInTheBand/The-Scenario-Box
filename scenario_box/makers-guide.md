@@ -15,7 +15,7 @@ Scenarios in the main menu, then Build your own, then New scenario. There are th
 
 If you don't know which one to take, do the first one once and use half-finished missions from then on. Changing something that works is quicker than starting from nothing, also for people who have built many.
 
-Ctrl+K opens one list with everything: tools, new things, pages and whatever is in your scenario. Type a few letters of what you want and press Enter.
+Ctrl+K opens one list with everything: tools, new things, pages and whatever is in your scenario. Type a few letters of what you want and press Enter. The first page, questions and this guide work without a mouse, too: Tab and the arrows lead on, Enter presses, Esc goes back.
 
 You can't break anything. Ctrl+Z takes back every change and shows you where it was, and work that you haven't saved is kept as a copy.
 
@@ -135,7 +135,7 @@ For guards who walk round and round, hold Shift and click their first place once
 
 ### Coming later
 
-Set At the start to Comes later, and the group isn't there until a trigger sends it. Comes when, right below, asks what brings them, such as "Take Weir: is done", and makes that trigger. Place it at least 250 metres away and out of sight, or the player sees men appear from nowhere.
+Set At the start to Comes later, and the group isn't there until a trigger sends it. Comes when, right below, asks what brings them, such as "Take Weir: is done", and makes that trigger. Give such a group an order in a trigger, and if nothing sends it yet, a step in front of the order does. Place it at least 250 metres away and out of sight, or the player sees men appear from nowhere.
 
 ### Riding, and one name for several groups
 
@@ -174,6 +174,7 @@ The quick way: choose an area, a group or a person on the map and press G. New g
 - One or two goals at a time are enough. Open the next one when the first is done: choose the first one and press G, or The next goal.
 - The page of goals shows the way through the mission. Under each goal stand the triggers that have to do with it, and When it is reached adds one.
 - Destroy is hard to finish when one last man hides. A trigger on "has lost half" often makes a better end.
+- Whoever has to be brought somewhere can be lost on the way. New goal puts a trigger beside such a goal that lets it fail then, and you can change what happens there.
 - If enemies come once a goal is reached, there has to be another goal after it. With the last one the mission is won, before anybody arrives.
 - Not needed to win makes a bonus. It is for players who want more, so don't tell them how.
 
@@ -195,6 +196,8 @@ A right click on a building offers a goal with it and what happens there. The sm
 For a raid, click an area, press G and choose that players have to blow it up. A button lets them set the charge, and it counts down while they run. If a building stands there, it comes down, and the goal also counts when a tank shoots it down. Without the button, choose that they have to destroy the buildings there. G on an enemy group makes an extra goal of staying unseen, and G on a group of the players one of losing nobody. Both count as done at the end if nothing went wrong.
 
 To free a whole group, place them for the player's side and choose Wait for a trigger. Then press T on them, choose a certain group comes near, and give them to the players. G on them makes the goal to bring them home. They themselves don't count as somebody who comes near.
+
+With nothing chosen, T asks what happens in this mission. What fits it stands first: somebody speaks at the beginning, or when the enemy is noticed or has lost half. Choose one, then what to do.
 
 Many missions need the same things: waves, an ambush, a clock, help that comes. Ready-made has them as one sentence each. Choose the groups on the map, press T, fill in what is missing, and Make it. The triggers it writes are like your own, so open them to see how it is done. Waves can grow later: place another group, choose Waves again, and it comes after the last one.
 
@@ -227,6 +230,8 @@ When there are many, choose several with Ctrl or Shift and give them one folder.
 <!-- here: talks -->
 
 A talk is a few lines between people. By itself it does nothing. A trigger starts it with the step "somebody speaks". Type what is said right there and press Enter, and the talk is made. Its other lines, a question and the answers can be written on the right while that step is chosen.
+
+The row Talks has all of them on one page. New talk begins with its first line, and Enter begins the next. Alt+↑ or ↓ moves a line, and Backspace removes an empty one. Play shows a talk the way players see it, with its recordings and its question.
 
 - Two lines are better than five. People are fighting while they read.
 - Say what the player can't see: "More of them behind the village!"
@@ -337,9 +342,9 @@ Then let somebody else play it and watch without explaining anything. Nothing te
 
 ### Without the battle
 
-Dry run, or F6, plays only the triggers, on the map and within seconds. Next thing goes on until something happens. Click a group to let it notice somebody, lose men or arrive somewhere. What a player can call for has a button on the right while it can be pressed. The right side tells what each trigger did, and what the others still wait for.
+Dry run, or F6, plays only the triggers, on the map and within seconds. An order takes as long as its way, and everybody goes around water and cliffs. If no road, bridge or ford leads across, the group stays where it is and the dry run tells you. Groups that the game's AI leads go for the nearest enemies. From a list or a trigger it opens where the mission takes place, and F shows the whole map. Next thing goes on until something happens. Click a group to let it notice somebody, lose men or arrive somewhere. What a player can call for has a button on the right while it can be pressed. The right side tells what each trigger did, and what the others still wait for.
 
-Play it through does the players' part for you. It goes from goal to goal the straight way and tells whether the mission can come to a good end, and which triggers never ran. It also says when players hear and see nothing for minutes, and what happens to somebody who just stands there. Try it after every larger change. To go another way, pull a group on the map to where the player would take it.
+Play it through does the players' part for you. It goes from goal to goal the straight way and tells whether the mission can come to a good end, and which triggers never ran. How the fight goes it can't know, so it only counts who meets whom. It also says when players hear and see nothing for minutes, and what happens to somebody who just stands there. Try it after every larger change. To go another way, pull a group on the map to where the player would take it.
 
 Save as a test keeps what happened. After every change the editor plays it again, and tells you when it comes out differently. Play from here begins the battle at this moment: groups stand where they are now, and whoever fell is gone. Use it to try the end of a long mission without its beginning. Nobody fights in a dry run, so it never says whether the battle can be won.
 
@@ -365,7 +370,7 @@ It can't play the mission and can't judge a fight. That stays with you.
 
 Ctrl+S saves. Your mission is then on the Scenarios page. A mission that can't be played yet can be saved, too.
 
-To share it, go to Mission with nothing chosen. At the end of the right side, press Share it, fill in your name and what is new, and press Make the file. Copy its path from there, and send that one .zip to friends or put it on Nexus Mods. Players press Add a scenario on the Scenarios page and choose it, or drop it onto the game's window. Nobody has to unpack anything. It holds only data, never a program.
+To share it, go to Mission with nothing chosen and press Share it, under the mission's name. While it can't be played yet, the button is at the end of the right side. Fill in your name and what it is about, and press Make the file. Copy its path from there, and send that one .zip to a friend, together with the words that the window has ready for them. Or put it on Nexus Mods. Players press Add a scenario on the Scenarios page and choose it, or drop it onto the game's window. Nobody has to unpack anything. It holds only data, never a program.
 
 Take a higher version each time you share it again. Then players see that yours is newer, and what has changed.
 

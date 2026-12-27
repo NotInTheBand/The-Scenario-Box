@@ -205,12 +205,31 @@ func test_the_sketch_keeps_secrets() -> void:
 	s["briefing"] = [{"say": "x", "look": "wood"}, {"draw": "arrow", "from": "camp", "to": "road"}, 5, {"look": [1]}]
 	same(lib.plan_of("x", s, "one").places.keys(), ["camp", "hill", "wood", "road"], "and what the briefing speaks of")
 	same(lib.plan_of("x", {}, "").places, {}, "a scenario without anything")
+	s.groups["only_easy"] = {"side": "west", "units": ["mg"], "at": "camp", "with": {"difficulty": ["easy"]}}
+	same("only_easy" in lib.plan_of("x", s, "one").groups, false, "a group that is only there on easy isn't in the sketch")
+	s.level = "easy"
+	same("only_easy" in lib.plan_of("x", s, "one").groups, true, "but on easy it is")
 	var says := func(t: Variant) -> String: return str(t)
 	s.places["mill"] = {"at": [9, 9]}
 	s["events"] = {"first": {"when": {"after": "0:02"}, "do": [{"mark": "The mill", "place": "mill"}, {"mark": "For them", "place": "wood", "to": "east"}, {"mark": "{left} left", "place": "road"}]},
 		"later": {"when": {"after": "4:00"}, "do": [{"mark": "Ambush", "place": "road"}]}, "perhaps": {"when": {"after": "0:02"}, "if": {"value": "x"}, "do": [{"mark": "Maybe", "place": "road"}]}}
 	same(lib.plan_of("x", s, "one", says).names, {"mill": "The mill"}, "names that stand on the map at once, and nothing that comes later or is for others")
 	check("mill" in lib.plan_of("x", s, "one", says).places, "such a place is on the sketch")
+	s.briefing.append_array([{"draw": "circle", "at": "wood", "text": "The wood"}, {"draw": "circle", "at": "mill", "text": "Old name"}, {"draw": "circle", "at": "road", "text": "Theirs", "to": "east"}])
+	same(lib.plan_of("x", s, "one", says).names, {"wood": "The wood", "mill": "The mill"}, "and what the briefing writes there")
+	s.erase("level")
+	s.groups["easy"] = {"side": "west", "at": "road", "with": {"difficulty": "easy"}}
+	check(not lib.plan_of("x", s, "one").groups.has("easy"), "nobody who is only there on another difficulty")
+
+
+# Whoever plays alone reads whether somebody leads the other side.
+func test_who_leads_the_others() -> void:
+	var lib := library()
+	var event := {"when": {"players": "east", "at_most": 0.0}, "do": []}
+	check(lib._ai_leads({"events": {"a": event}}, ["east"]), "an event waits for a side without players")
+	check(lib._ai_leads({"events": {"a": {"when": {"all": [event.when, {"after": "0:30"}]}}}}, ["east"]), "also together with something else")
+	check(not lib._ai_leads({"events": {"a": event}}, ["east", "west"]), "not if only one side is thought of")
+	check(not lib._ai_leads({"events": 5}, ["east"]) and not lib._ai_leads({"events": {"a": {"when": {"all": [3], "players": 4}}}}, ["east"]), "a damaged scenario")
 
 
 func test_huge_packs_are_quick() -> void:

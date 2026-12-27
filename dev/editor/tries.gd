@@ -3001,6 +3001,11 @@ func _names_apart() -> void:
 	ok("every group has its name", ids.all(func(id: String) -> bool: return id in told.call()))
 	ok("and none lies on another", apart.call())
 	await t.shot("78-names-apart")
+	edits.add("groups", {"side": "west", "units": ["rifles:8"], "name": "Close to the edge", "at": desk.map_data.to_data(w.view.to_map(Vector2(w.view.size.x - 24.0, w.view.size.y * 0.8)))})
+	await t._wait(0.3)
+	var there: Array = w.view._written.filter(func(x: Array) -> bool: return x[2] == edits.ids("groups")[-1])
+	ok("a name isn't cut off by the edge of the window", there.size() == 1 and there[0][1].end.x <= w.view.size.x)
+	edits.undo()
 	edits.begin("More")
 	for i in 60:
 		ids.append(edits.add("groups", {"side": "east", "units": ["rifles:8"], "name": "Another name %d" % i, "at": [i % 10 * 12 - 50, i / 10 * 12 - 30]}))

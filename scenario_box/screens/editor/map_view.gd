@@ -627,11 +627,14 @@ func _find_room(one: Array) -> void:
 	var order := range(one[3].size())
 	if _spots.has(one[1]) and _spots[one[1]] < order.size():
 		order.push_front(_spots[one[1]])
-	for i in order:
-		var box := Rect2(_middle_at(one, i, room) - room * 0.5, room)
-		if _is_free(box):
-			_put_words(one, box, i)
-			return
+	# Rather on another side of its thing than cut off by the edge of the window.
+	var window := Rect2(Vector2.ZERO, size)
+	for whole_: bool in [true, false]:
+		for i in order:
+			var box := Rect2(_middle_at(one, i, room) - room * 0.5, room)
+			if (window.encloses(box) or not whole_) and _is_free(box):
+				_put_words(one, box, i)
+				return
 	# The one thing somebody chose always says what it is.
 	if one[0] == 0 and chosen.size() == 1:
 		_put_words(one, Rect2(_middle_at(one, 0, room) - room * 0.5, room), 0)

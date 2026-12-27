@@ -260,11 +260,11 @@ func for_play(scenario: String, campaign := "", before := {}) -> Dictionary:
 		s["briefing"] = s.briefing.filter(func(b): return not b.has("if") or fits(b["if"], known))
 	for t in s.get("talks", {}).values():
 		for line in t.get("lines", []):
-			line["talking"] = talking_of(line, people.get(line.get("who")), s)
+			line["heard"] = talking_of(line, people.get(line.get("who")), s)
 			line["seconds"] = line_seconds(line)
 	for line in s.get("briefing", []):
 		if line.has("say"):
-			line["talking"] = talking_of(line, people.get(line.get("who")), s)
+			line["heard"] = talking_of(line, people.get(line.get("who")), s)
 	var units := units_for(s["unit_types"])
 	for g in s.get("groups", {}).values():
 		g["counted_in"] = "vehicles" if _only_vehicles(g, units) and own_men(g, people).is_empty() else "men"
@@ -357,14 +357,14 @@ static func talking_of(line: Variant, person: Variant = null, scenario: Variant 
 	return "voices"
 
 
-## Whether a recording of this line would be played. In a line of `for_play` its own word is enough.
+## Whether a recording of this line would be played. A line of `for_play` has what counts for it in `heard`.
 static func wants_recording(line: Variant, person: Variant = null, scenario: Variant = null) -> bool:
 	return talking_of(line, person, scenario) in ["voices", "mixed"]
 
 
 ## How long a line stays: its voice, or the longest of its texts, so that nobody's language is cut short.
 func line_seconds(line: Dictionary) -> float:
-	var voice := ogg_seconds(line["voice"]) if line.has("voice") and wants_recording(line) else 0.0
+	var voice := ogg_seconds(line["voice"]) if line.has("voice") and line.get("heard", "voices") in ["voices", "mixed"] else 0.0
 	if voice > 0.0:
 		return voice + 0.3
 	var say_ = line.get("say", "")

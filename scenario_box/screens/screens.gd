@@ -803,9 +803,9 @@ func _briefing_of_play(heard := true) -> Dictionary:
 					plan.spots.append(entry.look)
 				spot = plan.spots.find(entry.look) + 1
 			shown.lines.append({name = _words(person.get("name", entry.get("who", ""))), text = _words(entry.say), colour = _colour(person.get("side", "")), spot = spot,
-				picture = _picture(person.get("picture")), soldier = person.get("soldier", false) == true, by = str(entry.get("by", "near")), voice = _sound(entry.get("voice")) if heard and entry.get("talking", "voices") in ["voices", "mixed"] else null})
-			if heard and entry.get("talking") in ["noises", "mixed"]:
-				shown.lines[-1].noises = _noises_later(_noise_maker(), _noises.voice_of(person, str(entry.get("who", ""))), shown.lines[-1].text, shown.lines[-1].by)
+				picture = _picture(person.get("picture")), soldier = person.get("soldier", false) == true, by = str(entry.get("by", "near")), voice = _sound(entry.get("voice")) if heard and entry.get("heard", "voices") in ["voices", "mixed"] else null})
+			if heard and entry.get("heard") in ["noises", "mixed"]:
+				shown.lines[-1].noises = _noises_later(_noise_maker(), _noise_maker().voice_of(person, str(entry.get("who", ""))), shown.lines[-1].text, shown.lines[-1].by)
 	for goal in _table(data.get("goals")).values():
 		# The others come up during the battle, and some are a surprise.
 		if goal is Dictionary and not goal.get("waits", false) and not goal.has("after") and str(goal.get("side", _side())) == _side():
@@ -1259,7 +1259,7 @@ func _say_line(message: Dictionary, line: Dictionary) -> bool:
 	if stream == null:
 		sound.stop_line()
 		if message.get("noises") == true and sound.volumes.noises > 0.0:
-			sound.say_noises(_noise_maker().line(line.text, _noises.voice_of(_person(message), str(message.get("who", ""))), line.seconds, line.by), line.by)
+			sound.say_noises(_noise_maker().line(line.text, _noise_maker().voice_of(_person(message), str(message.get("who", ""))), line.seconds, line.by), line.by)
 		return false
 	var gone := stream.get_length() - float(message.get("seconds", 0.0))
 	return sound.say_line(stream, str(message.get("by", "near")), gone if gone > 0.5 else 0.0)
@@ -1290,8 +1290,8 @@ func _prepare_noises() -> void:
 	for talk in _table(data.get("talks")).values():
 		lines.append_array(talk.lines if _table(talk).get("lines") is Array else [])
 	for line in lines:
-		if _table(line).get("talking") in ["noises", "mixed"] and line.get("who") is String:
-			_noise_maker().prepare(_noises.voice_of(_table(_table(_play.get("people")).get(line.who)), line.who), str(line.get("by", "radio")))
+		if _table(line).get("heard") in ["noises", "mixed"] and line.get("who") is String:
+			_noise_maker().prepare(_noise_maker().voice_of(_table(_table(_play.get("people")).get(line.who)), line.who), str(line.get("by", "radio")))
 
 
 func _process(_seconds: float) -> void:

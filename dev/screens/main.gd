@@ -771,8 +771,8 @@ func _noises() -> void:
 	var sound: Node = screens.sound
 	var says := "Two on the bridge, one asleep by the truck. Do we go in?"
 	screens.begin_scenario({
-		data = {title = "Beep", seats = {first = {side = "west"}}, briefing = [{say = "This is the only crossing.", who = "hale", talking = "noises"}, {say = "And the farm?", who = "orlov", by = "radio", talking = "mixed"}, {say = "Leave it alone.", who = "hale", talking = "text"}],
-			talks = {a = {lines = [{who = "orlov", say = says, talking = "noises"}]}}},
+		data = {title = "Beep", seats = {first = {side = "west"}}, briefing = [{say = "This is the only crossing.", who = "hale", heard = "noises"}, {say = "And the farm?", who = "orlov", by = "radio", heard = "mixed"}, {say = "Leave it alone.", who = "hale", heard = "text"}],
+			talks = {a = {lines = [{who = "orlov", say = says, heard = "noises"}]}}},
 		seat = "first", alone = true, plan = {}, units = {}, people = {hale = {name = "Capt. Hale", side = "west", noise = "gruff"}, orlov = {name = "Sgt. Orlov", side = "west", soldier = true, noise = "blip", noise_pitch = 120}},
 		words = func(text: String) -> String: return text, sound = func(_file: Variant) -> AudioStream: return null, picture = func(_file: Variant) -> Texture2D: return null})
 	screens.show({m = "loading", part = "placing"})

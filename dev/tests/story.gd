@@ -513,7 +513,7 @@ func test_noises_instead_of_voices() -> void:
 		for by in ["ann", "ben"]:
 			var one := line(by)
 			one.merge({"voice": "media/a.ogg"})
-			if how != null: one["talking"] = how
+			if how != null: one["heard"] = how
 			var p := play({"talks": {"t": {"lines": [one]}}, "events": {"a": {"when": {"after": "0:01"}, "do": [{"talk": "t"}]}}})
 			p.f.people["ben"] = "dead"
 			var message: Dictionary = p.run(4).shown("line")[0]
@@ -527,14 +527,14 @@ func test_noises_instead_of_voices() -> void:
 	var at: int = range(s.talks[talk].lines.size()).filter(func(i): return s.talks[talk].lines[i].has("voice"))[0]
 	var it: Dictionary = s.talks[talk].lines[at]
 	var long: float = o[0].for_play("sound_check").talks[talk].lines[at].seconds
-	same(o[0].for_play("sound_check").talks[talk].lines[at].talking, "voices", "as before when nobody says anything")
+	same(o[0].for_play("sound_check").talks[talk].lines[at].heard, "voices", "as before when nobody says anything")
 	s["talking"] = "noises"
-	same(o[0].for_play("sound_check").talks[talk].lines[at].talking, "noises", "the scenario")
+	same(o[0].for_play("sound_check").talks[talk].lines[at].heard, "noises", "the scenario")
 	same(o[0].for_play("sound_check").talks[talk].lines[at].seconds, o[0].line_seconds({"say": it.say}), "the length of a recording that isn't played doesn't count")
 	s.people[it.who]["talking"] = "text"
-	same(o[0].for_play("sound_check").talks[talk].lines[at].talking, "text", "whoever speaks")
+	same(o[0].for_play("sound_check").talks[talk].lines[at].heard, "text", "whoever speaks")
 	it["talking"] = "mixed"
-	same(o[0].for_play("sound_check").talks[talk].lines[at].talking, "mixed", "the line")
+	same(o[0].for_play("sound_check").talks[talk].lines[at].heard, "mixed", "the line")
 	same(o[0].for_play("sound_check").talks[talk].lines[at].seconds, long, "and its recording counts again")
 	s.people[it.who].merge({"noise": "gruff", "noise_pitch": 80})
 	o[0].found.clear()

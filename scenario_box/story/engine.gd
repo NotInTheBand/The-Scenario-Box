@@ -3548,7 +3548,7 @@ func _next_line(now: Dictionary) -> bool:
 			if line.has(key):
 				message[key] = line[key]
 		# What the screens play in place of a recording, or if they have none.
-		var how: String = line.get("talking", "voices")
+		var how: String = line.get("heard", "voices")
 		if how in ["noises", "mixed"]:
 			message["noises"] = true
 		if who != line.who or how in ["noises", "text"]:

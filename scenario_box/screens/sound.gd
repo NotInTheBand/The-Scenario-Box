@@ -99,6 +99,11 @@ func is_talking() -> bool:
 	return _voice != null
 
 
+## Where in the recording the one who speaks is, in seconds of the file.
+func voice_at() -> float:
+	return _voice.get_playback_position() if _voice != null else -1.0
+
+
 ## What the battle's clock says now. Recordings of a battle play only as long as it goes on.
 func step(battle_time: float) -> void:
 	if battle_time != _battle_time:

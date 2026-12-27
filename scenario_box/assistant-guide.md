@@ -194,12 +194,12 @@ the_well/
   scenarios/<name>.json  one mission each
   campaigns/<name>.json  only for a campaign
   text/<language>.json   every word a player reads
-  media/                 voices (.ogg) and pictures (.png), if there are any
+  media/                 sounds (.ogg, .mp3, .wav) and pictures (.png), if there are any
   dry/<name>.json        dry runs, only for you
 ```
 
 - The folder's name and `id` in `mod.json` are the same.
-- Only `.json`, `.ogg` and `.png`. A `.txt` or `.md` may lie in the folder and is never read. A pack with any other kind of file isn't played.
+- Only `.json`, `.ogg`, `.mp3`, `.wav` and `.png`. A `.txt` or `.md` may lie in the folder and is never read. A pack with any other kind of file isn't played.
 - **Names** are small letters, digits and `_`, and begin with a letter. A group, a list, a side, a seat and a person can't share one: the commander is `riker`, his men are `riker_guards`.
 - **Texts** are written `"@well.title"` and looked up in `text/en.json`. Put every word there, so that the mission can be translated: `translate <pack folder> <language>` (like `check`) makes `text/<language>.json` with empty texts to fill in, and `languages` in `pack.json` then names both, yours first.
 - **Times** are minutes and seconds in quotes: `"2:30"`, `"0:05"`. Never a bare number.
@@ -898,6 +898,7 @@ You can't record anything, so only name files that the maker has. Every text has
 
 - **Recordings:** `"voice": "media/riders_1.ogg"` in a line of a talk or the briefing, or in an ending with `text`. One file for each line, up to 3 minutes. The line stays as long as the recording lasts, and `radio` makes it sound like a radio.
 - **Noises instead of voices, as in an old game:** `"talking": "noises"` at the top level, for a person or in a line. It needs no file. `mixed` plays recordings where there are some. A person can choose `"noise": "gruff"` and `"noise_pitch": 80`, or gets their own by themselves.
+- **Louder or shorter:** `"clips": { "media/riders_1.ogg": { "gain": 3, "from": 0.4, "to": 5.2 } }` in `pack.json` (decibels, seconds). The editor sets this for recordings by itself.
 - **Faces:** `"picture": "media/riker.png"` for a person.
 - **Music:** `"music": { "attack": { "file": "media/attack.ogg" }, "night": { "file": "media/night.ogg", "for": ["briefing", "battle"], "loudness": 60 } }`, and the step `{ "music": "attack" }`.
 

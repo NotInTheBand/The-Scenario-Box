@@ -249,7 +249,7 @@ The row Talks has all of them on one page. New talk begins with its first line, 
 
 Everything works without a recording, because every line can be read. Add voices last, when the lines no longer change.
 
-- Add files takes .mp3, .wav and .ogg sounds and .png or .jpg pictures. You can also drop them onto the window.
+- Add files takes sounds (.ogg, .mp3, .wav, .m4a, .flac, .aiff) and pictures (.png, .jpg). You can also drop them onto the window, many at once.
 - The list at the top has every line, and says which have no clip yet and which were changed after they were recorded.
 - The loudspeaker beside a line chooses a recording by hand.
 - A person or a role gets a face in its panel on the right. Whoever has none is drawn: the figure comes from their name, so it is the same in talks, briefings and the lobby. "Capt." or "Sgt." in front of a name changes what they wear.
@@ -283,6 +283,15 @@ People can also talk in short noises while their text types itself. You need no 
 - Only text: nothing is heard.
 
 Each person sounds different by themselves. In a person's panel you can choose another noise and how high it is, and listen to it. A person can also talk in another way than the mission, such as a robot among people with real voices. The loudspeaker beside a line does the same for one line.
+
+### Recordings of your own
+
+A phone is good enough. Speak close to it, in a room with curtains or clothes, and save each line as a file of its own. What phones and the Windows recorder save (.m4a) goes in as it is.
+
+- A recording that finds its line loses the silence in front and behind, and becomes about as loud as the others. The file itself never changes.
+- Edit beside a sound shows it from beginning to end. Pull the two lines to where it should begin and end, click to listen from there, and make it louder or softer with the slider. As recorded takes all of it back.
+- Record somebody on the radio plainly. The game makes it sound like a radio.
+- .mp3 and .ogg are about ten times smaller than .wav. That counts for friends who get the mission from you in the lobby: one sound can have 4 MB, all together 32 MB.
 
 ## Switches and counters
 <!-- here: values -->

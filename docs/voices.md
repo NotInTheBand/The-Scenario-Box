@@ -29,7 +29,7 @@ Order and length together say more than one of them. A line without a clip and a
 
 ## Cutting
 
-`format/cut.gd` takes whole frames of an .mp3 and whole samples of a .wav, so nothing is encoded anew and nothing gets worse. An .ogg can't be cut this way and stays whole. A pause is what is much quieter than the rest for a while, compared with this recording's own noise. Each piece keeps a little air at both ends.
+`format/cut.gd` takes whole frames of an .mp3 and whole samples of a .wav, so nothing is encoded anew and nothing gets worse. An .ogg can't be cut this way and stays whole, and the page says so. What comes as .m4a or .flac is a .wav by then (`edit/take_in.gd`). A pause is what is much quieter than the rest for a while, compared with this recording's own noise. Each piece keeps a little air at both ends. Once the clips are on their lines, `even_out` in `media_files.gd` makes them about as loud as each other.
 
 With a computer voice (365 lines of our own missions in 23 recordings, five voices at different speeds, pauses of 0.7 to 1.8 seconds, half of them .mp3), every piece was the right one and began and ended within 0.06 seconds. The same with breaths and pauses of up to 0.75 seconds inside of lines, and at least 0.9 between them: 355 of 355. Real voices weren't tried. With made-up loudness, every line was found while the pauses between lines were 0.9 seconds or longer. At 0.45 seconds it was 472 of 480. That is why the text asks for long pauses.
 

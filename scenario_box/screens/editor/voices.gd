@@ -43,7 +43,7 @@ func say(key: String, values := {}) -> String:
 
 # --- The lines -----------------------------------------------------------------------------------
 
-func all_lines() -> Array:
+func lines() -> Array:
 	var reads: RefCounted = _lines.new()
 	reads.setup(mission.read, files.media_name, sheet.talking.of_line)
 	return reads.lines(sheet.desk.edits.scenario)
@@ -73,7 +73,7 @@ func who_says(l: Dictionary) -> String:
 func fill(all: VBoxContainer) -> void:
 	all.add_child(sheet.talking.row())
 	var said: Dictionary = noted().said
-	var some := all_lines()
+	var some := lines()
 	if some.is_empty():
 		all.add_child(parts.nothing_yet(say("none"), [[media.say("new.talks"), window.begin_entry.bind("talks")]]))
 		return
@@ -238,7 +238,7 @@ func _for_program(some: Array) -> Array:
 ## For whoever records it: one row for each line that is still without a clip, or for all if none is.
 func copy_table() -> void:
 	var said: Dictionary = noted().said
-	var some := all_lines().filter(func(l: Dictionary) -> bool: return _who == "" or l.who is String and l.who == _who)
+	var some := lines().filter(func(l: Dictionary) -> bool: return _who == "" or l.who is String and l.who == _who)
 	var missing := some.filter(func(l: Dictionary) -> bool: return _lines.waits(_lines.state(l, said)))
 	if not missing.is_empty():
 		some = missing
@@ -261,7 +261,7 @@ func takes(paths: Array) -> bool:
 ## Files that came into the pack under names that belong to lines. Gives how many found one that waited.
 func came(some: Array) -> int:
 	var said: Dictionary = noted().said
-	var open_ := all_lines().filter(func(l: Dictionary) -> bool: return _lines.waits(_lines.state(l, said)))
+	var open_ := lines().filter(func(l: Dictionary) -> bool: return _lines.waits(_lines.state(l, said)))
 	var to := []
 	for file: String in some:
 		var l: Dictionary = _lines.line_for(file.trim_prefix("media/").get_basename(), open_) if files.reader_script().is_sound(file) else {}
@@ -311,7 +311,7 @@ func note_voice(who: String, voice: String) -> void:
 func _note(all: Dictionary) -> void:
 	var edits: RefCounted = sheet.desk.edits
 	var used := {}
-	for l in all_lines():
+	for l in lines():
 		if l.voice is String:
 			used[l.voice] = true
 	for file in all.said.keys():

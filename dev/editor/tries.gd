@@ -134,6 +134,13 @@ func _without_a_mouse() -> void:
 	ok("and its chapters open without a mouse", w.handbook.at == 1 and chapter != 1)
 	await t.key(KEY_ESCAPE)
 	ok("Escape closes it", not w.handbook.is_open())
+	w.show_start()
+	await t._wait(0.1)
+	await t.key(KEY_ENTER)
+	await t._wait(0.1)
+	ok("on the first page Enter begins a new scenario", w._sheet != null)
+	await t.key(KEY_ESCAPE)
+	w._drop_empty()
 
 
 func _pages_fit() -> void:
@@ -190,6 +197,13 @@ func _pages_fit() -> void:
 	var out := _sticking_out(w.dry, w.dry)
 	ok("the dry run fits at 150%%: %s" % [out], w.dry.is_visible_in_tree() and out.is_empty())
 	w.leave_dry_run()
+	w.in_the_way = func() -> Rect2: return Rect2(260, 12, 114, 24)
+	await t._wait(0.3)
+	ok("with a button above the top there is still room for the name and Play it at 150%%: %d, %s" % [w._title.size.x, _sticking_out(w._root, w._root)], w._title.size.x >= 90.0 and w._play.get_global_rect().end.x <= w._root.get_global_rect().end.x)
+	await t.shot("77-button-above-large")
+	w.in_the_way = Callable()
+	await t._wait(0.2)
+	ok("and Claude's button comes back without it", w._helper.visible)
 	w._give_sharpness_back()
 	w.look.larger = was
 	w._fit_window()
@@ -1728,7 +1742,7 @@ func _problems() -> void:
 	ok("a click on one leads there", desk.chosen == [first.id])
 	var house := "buildings.farm"
 	var in_a_house: Array = w.found.filter(func(f: Dictionary) -> bool: return str(f.get("id", "")).begins_with("buildings."))
-	ok("a house in a house has a way out", not in_a_house.is_empty() and not w.mend.ways(in_a_house[0]).is_empty())
+	ok("a house in a house has a way out: %s" % [in_a_house], not in_a_house.is_empty() and not w.mend.ways(in_a_house[0]).is_empty())
 	if not in_a_house.is_empty():
 		house = in_a_house[0].id
 		var began := Time.get_ticks_msec()
@@ -6967,7 +6981,7 @@ func _beginnings() -> void:
 		ok("%s: its places have moved" % one[1], desk.work == "mission" and JSON.stringify(edits.scenario.places) != JSON.stringify(JSON.parse_string(before).places))
 		ok("%s: it can be played at once" % one[1], w.files.to_play(edits.scenario).wrong.is_empty())
 		await t._wait(0.6)
-		ok("%s: nothing to complain about" % one[1], w.found.filter(func(f: Dictionary) -> bool: return f.level != "note").is_empty())
+		ok("%s: nothing to complain about: %s" % [one[1], w.found.filter(func(f: Dictionary) -> bool: return f.level != "note")], w.found.filter(func(f: Dictionary) -> bool: return f.level != "note").is_empty())
 		await t.shot("81-" + one[0])
 		await t.key(KEY_Z, true)
 		ok("%s: one step takes the map back with all of it" % one[1], JSON.stringify(edits.scenario) == before)
@@ -7005,6 +7019,8 @@ func _guided() -> void:
 	await t._wait(0.3)
 	ok("then it stands on the right", g._box.get_parent() != null and g._box.is_visible_in_tree() and not w.first_steps.is_wanted())
 	await _press_ring("mission")
+	if g._shown[1] == "layer":    # another row was open there before
+		await _press_ring("layer")
 	await t.shot("83-guided-tool")
 	await _press_ring("tool")
 	await look(0, 0, 1.6)
@@ -8094,7 +8110,7 @@ func _trucks_to_a_town() -> void:
 	await t.write(say("goal.this.bring", {"place": town.name}))
 	await t.key(KEY_ENTER)
 	await t._wait(0.2)
-	ok("and the goal says what players bring where", mission.title(mission.ids("goals")[-1]) == say("goal.as.bring", {"who": say("goal.own.vehicles"), "what": town.name}))
+	ok("and the goal says what players bring where: %s" % mission.title(mission.ids("goals")[-1]), mission.title(mission.ids("goals")[-1]) == say("goal.as.bring", {"who": say("goal.own.one", mission.unit_words("truck", true)), "what": town.name}))
 
 
 ## Choosing a group while areas are in hand brings more tools above the map. The ground stays under the mouse meanwhile.

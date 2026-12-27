@@ -96,7 +96,23 @@
           "density": 60
         }
       },
-      "starts": { "west_start": { "at": [-430, 2], "side": "west" }, "east_start": { "at": [450, 20], "side": "east" } }
+      "starts": { "west_start": { "at": [-430, 2], "side": "west" }, "east_start": { "at": [450, 20], "side": "east" } },
+      "hills": { "rise": { "kind": "hill", "points": [[250, -230], [290, -190]], "width": 90, "height": 6, "top": 20 } },
+      "fields": {
+        "north_stubble": { "kind": "stubble", "outline": [[-70, -320], [8, -322], [8, -225], [-65, -230]] },
+        "south_green": { "kind": "green", "outline": [[6, 215], [70, 220], [65, 305], [4, 300]] },
+        "east_stubble": { "kind": "stubble", "outline": [[210, 52], [310, 60], [308, 112], [215, 105]] },
+        "west_green": { "kind": "green", "outline": [[-300, 40], [-212, 42], [-215, 110], [-290, 105]] }
+      }
+    },
+    "props": {
+      "north_hedge": { "kind": "hedge", "points": [[-76, -228], [-78, -318]], "seed": 3 },
+      "south_hedge": { "kind": "hedge", "points": [[78, 222], [74, 302]], "seed": 3 },
+      "east_hedge": { "kind": "hedge", "points": [[206, -20], [290, -12]], "seed": 3 },
+      "west_hedge": { "kind": "hedge", "points": [[-208, 44], [-210, 108]], "seed": 3 },
+      "bale_1": { "kind": "bale", "at": [-30, -280], "seed": 1 },
+      "bale_2": { "kind": "bale", "at": [-22, -270], "seed": 2 },
+      "bale_3": { "kind": "bale", "at": [260, 86], "seed": 3 }
     }
   },
   "sides": { "west": { "led_by": "players" }, "east": { "led_by": "story" } },
@@ -466,7 +482,9 @@
     "quiet_1": { "kind": "chatter", "lines": [{ "who": "oso", "say": "@night.t.quiet_1", "by": "radio" }] },
     "quiet_3": { "kind": "chatter", "lines": [{ "who": "varga", "say": "@night.t.quiet_3", "by": "radio" }] },
     "battery_ready": { "kind": "battle", "lines": [{ "who": "bette", "say": "@night.t.battery_ready", "by": "radio" }] },
-    "road_seen": { "kind": "battle", "lines": [{ "who": "oso", "say": "@night.t.road_seen", "by": "radio" }] }
+    "road_seen": { "kind": "battle", "lines": [{ "who": "oso", "say": "@night.t.road_seen", "by": "radio" }] },
+    "long_4": { "kind": "battle", "lines": [{ "who": "bette", "say": "@night.x.long_4", "by": "radio" }] },
+    "long_5": { "kind": "battle", "lines": [{ "who": "bette", "say": "@night.x.long_5", "by": "radio" }] }
   },
   "events": {
     "opening": {
@@ -752,6 +770,16 @@
       "when": { "all": [{ "gone": "west" }, { "not": { "done": "hold_village" } }] },
       "stays_true": "0:03",
       "do": [{ "fail": "hold_village" }, { "fail": "all_three" }, { "end": "lost", "why": "@night.lost" }]
+    },
+    "long_4": {
+      "when": { "all": [{ "value": "attack", "equals": 4 }, { "men": "wave_4", "at_least": 6 }] },
+      "stays_true": "0:55",
+      "do": [{ "talk": "long_4", "meanwhile": true }]
+    },
+    "long_5": {
+      "when": { "all": [{ "value": "attack", "equals": 5 }, { "men": "wave_5", "at_least": 6 }] },
+      "stays_true": "0:55",
+      "do": [{ "talk": "long_5", "meanwhile": true }]
     }
   },
   "own_steps": {

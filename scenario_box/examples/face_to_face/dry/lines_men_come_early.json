@@ -4,5 +4,5 @@
   "minutes": 20,
   "note": "The defence calls its next men at once, and the attackers get ninety seconds for it",
   "then": [{ "at": "2:00", "call": "men_come_early" }],
-  "expect": { "winner": "west", "ran": ["men_come_early", "too_late_1"], "within": "7:35" }
+  "expect": { "winner": "west", "ran": ["men_come_early", "too_late_1"], "within": "11:05" }
 }

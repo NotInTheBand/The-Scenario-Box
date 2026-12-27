@@ -13,6 +13,7 @@ const FEW_BRIDGES := 3
 const HOUSES := 20              # a town with so many is one to fight in from house to house
 
 const WALKS := [2.7, 1.7]       # metres a second: a squad that hurries, and men who walk
+const DRIVES := [6.4, 4.9]     # trucks and tanks across country
 
 var map_data: RefCounted
 
@@ -52,9 +53,13 @@ func read(survey: Dictionary) -> Array:
 	return out
 
 
-## Whole minutes for so many metres on foot, [in a hurry, walking].
-static func minutes(metres: float) -> Array:
-	return WALKS.map(func(speed: float) -> int: return maxi(1, roundi(metres / speed / 60.0)))
+## How long so many metres take, [at best, at worst], in whole minutes, or in seconds if it is only a moment. Without fights on the way.
+static func minutes(metres: float, drive := false) -> Array:
+	return (DRIVES if drive else WALKS).map(func(speed: float) -> int: return maxi(1, roundi(metres / speed / 60.0)))
+
+
+static func seconds(metres: float, drive := false) -> Array:
+	return (DRIVES if drive else WALKS).map(func(speed: float) -> int: return maxi(5, roundi(metres / speed / 5.0) * 5))
 
 
 func _lines(land: Dictionary, layer: String) -> Array:

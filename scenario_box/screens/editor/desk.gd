@@ -1109,6 +1109,17 @@ func roads_over(id: String) -> Dictionary:
 	return out
 
 
+## How long a way of so many metres takes, in words: "2 to 3 min on foot".
+func time_for(metres: float, drive := false, short := false) -> String:
+	var both: Array = good_for.minutes(metres, drive)
+	var unit := "min"
+	if good_for.seconds(metres, drive)[1] < 100:
+		both = good_for.seconds(metres, drive)
+		unit = "s"
+	var time: String = "%d %s" % [both[0], unit] if both[0] == both[1] else say("one.from_to", {"least": both[0], "most": "%d %s" % [both[1], unit]})
+	return time if short else say("one.by_vehicle" if drive else "one.on_foot", {"time": time})
+
+
 func _lines_of(which: String, land: Dictionary, without := "") -> Array:
 	var out := []
 	for n in land[which] if land.get(which) is Dictionary else {}:

@@ -1400,6 +1400,7 @@ func _measuring() -> void:
 	await t.push(say("menu.measure"))
 	ok("it can begin at a spot", w.hand.tape.size() == 1 and w.hand.tape[0].distance_to(Vector2(0, 80)) < 2.0)
 	await t.key(KEY_ESCAPE)
+	ok("times are in words", desk.time_for(60.0) == "20 to 35 s on foot" and desk.time_for(500.0) == "3 to 5 min on foot" and desk.time_for(600.0, true) == "2 min in a vehicle")
 	ok("Esc ends it, too, and nothing was changed", not w.hand.measuring and JSON.stringify(desk.edits.scenario) == before)
 
 

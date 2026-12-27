@@ -2401,7 +2401,13 @@ func _draw_arrows(on: Control, plan: Control = null, shown: Control = plan) -> v
 		var spot := Vector2i(line[0].lerp(line[1], 0.5) / 24.0)
 		if (strong or few.size() <= 6) and shown.zoom > 0.4 and not told.has(spot):
 			told[spot] = true
-			shown.say_along(on, line, a.text, colour.darkened(0.25) if strong else Color(colour.darkened(0.3), 0.8), strong)
+			var text: String = a.text
+			# How far and how long, where there is room for it.
+			if strong and line[0].distance_to(line[1]) > look.px(190):
+				var long: float = desk.map_data.length_of(PackedVector2Array([a.from]) + a.to)
+				var units: Variant = _table(desk.entry(a.group)).get("units")
+				text = "%s, %d m, %s" % [text, roundi(long), desk.time_for(long, units is Array and not units.is_empty() and units.all(mission.is_vehicle), true)]
+			shown.say_along(on, line, text, colour.darkened(0.25) if strong else Color(colour.darkened(0.3), 0.8), strong)
 
 
 # An area that goes along with somebody isn't on the map by itself. How far it reaches is shown around them while it, the

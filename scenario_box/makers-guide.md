@@ -366,7 +366,7 @@ Everything you wrote into notes is in there, too, and others can read it.
 | A group does nothing, or leaves its place | Look at who leads it, and read the sentence below that. Only groups that triggers lead do exactly what an order says. |
 | The enemy isn't there | It comes later, and no trigger sends it. |
 | The mission doesn't end | A goal that is needed is decided by a trigger, and no trigger does. |
-| Men arrive too late | A minute for 150 metres is a guess, and under fire it takes much longer. Put them closer, or send them earlier. |
+| Men arrive too late | The times beside ways and the ruler (N) are for a clear way, and under fire it takes much longer. Put them closer, or send them earlier. |
 
 ## What to try next
 <!-- here: next -->

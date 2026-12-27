@@ -206,6 +206,29 @@ func conditions_by_name() -> Array:
 	return out
 
 
+# --- A group for a trigger -----------------------------------------------------------------------
+
+## A group that a trigger needs and that isn't there yet: which unit, then a click on the map. `then` gets its name.
+func new_group(near: Rect2, comes_later: bool, then: Callable) -> void:
+	var led: Array = mission.led_by_players()
+	var sides: Array = mission.all_of("sides").keys().filter(func(n: Variant) -> bool: return not n in led) + led
+	var all := []
+	for side in sides:
+		for kind in mission.all_units():
+			all.append([[side, kind], mission.unit_name(kind), "", mission.title("sides." + str(side))])
+	window.blank.choose_from.call_deferred(near, all, say("list.search"), func(what: Array) -> void:
+		window.pick_on_map("spot", say("new.group_later" if comes_later else "new.group_click"), func(p: Vector2) -> void:
+			var fields := {"waits": true} if comes_later else {}
+			# Who is ordered by triggers does it to the letter only while triggers lead them.
+			if not comes_later and not what[0] in led:
+				fields["owner"] = "story"
+			var id: String = desk.new_group(what[1], what[0], p, fields)
+			if id == "":
+				window.toast(desk.edits.why)
+			else:
+				then.call(mission.name_of(id))))
+
+
 # --- When somebody comes -------------------------------------------------------------------------
 
 ## The triggers that send this group in.
@@ -355,7 +378,8 @@ func when_done(id: String, near := _middle()) -> void:
 ## Every goal that can be made at once: with everything it needs, and a text. With `about` only those for this one thing. With
 ## `after` it opens once that goal is reached.
 func ask_goal(near := _middle(), about := "", after := "") -> void:
-	var all := []
+	var all := _likely_goals(after) if about == "" else []
+	var likely: Array = all.map(func(one: Array) -> Dictionary: return one[0])
 	var led: Array = mission.led_by_players()
 	var add := func(word: String, field: String, id: String) -> void:
 		var what: String = desk.title_of(id)
@@ -369,7 +393,7 @@ func ask_goal(near := _middle(), about := "", after := "") -> void:
 		if about == "":
 			for id in desk.towns_without_area(window.view.to_map(window.view.size * 0.5)).slice(0, MOST):
 				all.append([{"do": word, "town": id}, say("goal.as." + word, {"what": mission.read(desk.entry(id).name)}), "", say("goal.of." + word)])
-			all.append([{"do": word, "place": null}, say("goal.on_map.place"), "", say("goal.of." + word)])
+			all.append([{"do": word, "place": null}, say("goal.on_map.place"), "", say("goal.of." + word), "", say("goal.of." + word)])
 	for id in groups.slice(0, MOST):
 		if not mission.side_of(id) in led:
 			add.call("destroy", "group", id)
@@ -378,7 +402,7 @@ func ask_goal(near := _middle(), about := "", after := "") -> void:
 				var stop := {"who": desk.title_of(id), "place": mission.title("places." + way[-1].place)}
 				all.append([{"do": "destroy", "group": mission.name_of(id), "text": say("goal.stop", stop), "never": {"enters": way[-1].place, "who": mission.name_of(id)}}, say("goal.this.stop", stop), "", desk.title_of(id)])
 	if about == "":
-		all.append([{"do": "destroy", "group": null}, say("goal.on_map.group"), "", say("goal.of.destroy")])
+		all.append([{"do": "destroy", "group": null}, say("goal.on_map.group"), "", say("goal.of.destroy"), "", say("goal.of.destroy")])
 	for id in groups.slice(0, MOST):
 		if mission.side_of(id) in led:
 			add.call("keep_alive", "group", id)
@@ -408,6 +432,8 @@ func ask_goal(near := _middle(), about := "", after := "") -> void:
 			if not side in led and not led.is_empty():
 				all.append([_as_long_as({"notices": side, "what": led[0]}, say("goal.unseen")), say("goal.unseen") if mission.all_of("sides").size() < 3 else say("goal.unseen_by", {"who": mission.title("sides." + side)}), "", say("goal.of.else")])
 		all.append([{"do": "story"}, say("goal.story_decides"), "", say("goal.of.else")])
+	# What went to the top isn't said again further down.
+	all = all.slice(0, likely.size()) + all.slice(likely.size()).filter(func(one: Array) -> bool: return not one[0] in likely)
 	if all.is_empty():
 		return
 	window.blank.choose_from(near, all, say("goal.search"), func(made: Dictionary) -> void:
@@ -425,6 +451,42 @@ func ask_goal(near := _middle(), about := "", after := "") -> void:
 		window.pick_on_map(kind, say("pick_on." + kind), func(name: String) -> void:
 			made[kind] = name
 			_new_goal(made, false)))
+
+
+# What fits the mission as it is, for the top of the list: holding what was just taken, the places where enemies stand, and the
+# enemies themselves.
+func _likely_goals(after: String) -> Array:
+	var out := []
+	var head := say("goal.of.likely")
+	var add := func(goal: Dictionary, what: String) -> void:
+		if out.size() < 6 and not out.any(func(one: Array) -> bool: return one[1] == what):
+			out.append([goal, what, "", head, "", say("goal.of." + goal.do)])
+	var before: Variant = mission.entry("goals." + after) if after != "" else null
+	if before is Dictionary and before.get("do") in ["take", "reach"] and before.get("place") is String:
+		add.call({"do": "hold", "place": before.place}, say("goal.as.hold", {"what": mission.title("places." + before.place)}))
+	var led: Array = mission.led_by_players()
+	var enemies: Array = mission.ids("groups").filter(func(id: String) -> bool: return not mission.side_of(id) in led).slice(0, MOST)
+	var has: Array = mission.all_of("goals").values()
+	for id in enemies:
+		var at: Variant = mission.stands(id)
+		var area: String = desk.area_at(at) if at is Vector2 and not mission._yes(mission.entry(id).get("waits")) else ""
+		var town := ""
+		if area == "" and at is Vector2 and not mission._yes(mission.entry(id).get("waits")):
+			for one in desk.towns_without_area(at).slice(0, 1):
+				if mission.read(desk.entry(one).name) == desk.town_at(at):
+					town = one
+		if area != "" and not has.any(func(g: Variant) -> bool: return g is Dictionary and g.get("do") == "take" and window.parts.same(g.get("place"), mission.name_of(area))):
+			add.call({"do": "take", "place": mission.name_of(area)}, say("goal.as.take", {"what": mission.title(area)}))
+		elif town != "":
+			add.call({"do": "take", "town": town}, say("goal.as.take", {"what": mission.read(desk.entry(town).name)}))
+	var sides: Array = _sides_with_groups().filter(func(side: String) -> bool: return not side in led)
+	if enemies.size() > 1 and sides.size() == 1:
+		add.call({"do": "destroy", "group": sides[0], "text": say("goal.as.destroy_all")}, say("goal.as.destroy_all"))
+	for id in enemies:
+		var goal := {"do": "destroy", "group": mission.name_of(id)}
+		if not has.any(func(g: Variant) -> bool: return g is Dictionary and g.get("do") == "destroy" and window.parts.same(g.get("group"), goal.group)):
+			add.call(goal, text_for(goal))
+	return out
 
 
 # A goal beside the others that is done at the end, unless this has happened.

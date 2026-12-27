@@ -1245,6 +1245,7 @@ func check() -> void:
 	if _mission_sheet.visible:
 		_mission_sheet.show_problems()
 	_details.mission_details.show_problems()
+	first_steps.follow()
 	_fill_problems()
 	_fill_top()
 

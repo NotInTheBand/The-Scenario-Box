@@ -99,12 +99,14 @@ Use trenches and ruins to tell people something. A line of trenches says where t
 ## Placing groups
 <!-- here: groups -->
 
-Choose the side, choose a unit above the map, click. In a small window the units there are only signs; hold the mouse over one to read its name. Where many groups stand close together, some of their names stay away until you choose one or come closer. What you place for your side is led by the player, the other side by the game's AI. On the right you can add units, give the group a name, and say who leads it:
+Choose the side, choose a unit above the map, click. In a small window the units there are only signs; hold the mouse over one to read its name. Where many groups stand close together, some of their names stay away until you choose one or come closer. What you place for your side is led by the player, the other side by the game's AI. On the right you can add units, give the group a name, and say what they do:
 
-| A player | Whoever plays gives the orders. |
-| The game's AI | Without an order it goes for the nearest enemies. With one to go, attack or hold it makes for that place in its own way, and may leave it again. Good for attacks and for enemies who should be clever, not for guards who have to stay. |
-| Triggers | They do exactly what you order, and defend themselves. Good for guards, convoys and scenes. With the order to hold a place, they also man the machine guns you built there for their side. |
-| Nobody, frozen | They stand still, notice nothing and don't defend themselves, until a trigger hands them to somebody. The enemy sees and shoots them all the same, so for an ambush take Triggers and an order to hold a place, lying in wait. |
+| A player leads them | Whoever plays gives the orders. |
+| Stay and defend | They hold the area or town they stand in, and nothing lures them away. On open land they get an area of their own, which you can make larger. They also man the machine guns you built there for their side. |
+| Go for the enemy | The game's AI leads them. Without an order it goes for the nearest enemies. With one to go, attack or hold it makes for that place in its own way, and may leave it again. Good for attacks and for enemies who should be clever, not for guards who have to stay. |
+| Wait for a trigger | They stay where they are and defend themselves, until a trigger gives them an order. |
+| Follow an order | They do exactly what you order, and defend themselves. Good for guards, convoys and scenes. |
+| Frozen | They stand still, notice nothing and don't defend themselves, until a trigger hands them to somebody. The enemy sees and shoots them all the same, so for an ambush take Stay and defend, and let them lie in wait. |
 
 ### How many
 
@@ -179,7 +181,7 @@ A right click on a building offers a goal with it and what happens there. The sm
 
 For a raid, click an area, press G and choose that players have to blow it up. A button lets them set the charge, and it counts down while they run. If a building stands there, it comes down, and the goal also counts when a tank shoots it down. Without the button, choose that they have to destroy the buildings there. G on an enemy group makes an extra goal of staying unseen, and G on a group of the players one of losing nobody. Both count as done at the end if nothing went wrong.
 
-To free a whole group, place them for the player's side and let Triggers lead them. Then press T on them, choose a certain group comes near, and give them to the players. G on them makes the goal to bring them home. They themselves don't count as somebody who comes near.
+To free a whole group, place them for the player's side and choose Wait for a trigger. Then press T on them, choose a certain group comes near, and give them to the players. G on them makes the goal to bring them home. They themselves don't count as somebody who comes near.
 
 Many missions need the same things: waves, an ambush, a clock, help that comes. Ready-made has them as one sentence each. Choose the groups on the map, press T, fill in what is missing, and Make it. The triggers it writes are like your own, so open them to see how it is done. Waves can grow later: place another group, choose Waves again, and it comes after the last one.
 
@@ -361,7 +363,7 @@ Everything you wrote into notes is in there, too, and others can read it.
 | It can't be played yet | Press Play it: a button leads to what is missing. Or click the counter at the top. Each line leads to the place, and buttons under it mend what is often forgotten. |
 | A trigger never runs | Is its area large enough? Is the group on the field at all? Is it off at first, or does it ask for somebody who is dead by then? |
 | A trigger runs too early | Add Stays true for. If it asks for "not", remember that this is true from the start. |
-| A group does nothing, or leaves its place | Look at who leads it, and read the sentence below that. Only groups that triggers lead do exactly what an order says. |
+| A group does nothing, or leaves its place | Look at what they do, and read the sentence below that. With "Go for the enemy" they decide for themselves. All others do exactly what an order says. |
 | The enemy isn't there | It comes later, and no trigger sends it. |
 | The mission doesn't end | A goal that is needed is decided by a trigger, and no trigger does. |
 | Men arrive too late | A minute for 150 metres is a guess, and under fire it takes much longer. Put them closer, or send them earlier. |

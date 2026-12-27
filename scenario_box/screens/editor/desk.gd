@@ -1172,6 +1172,21 @@ func _add_to_mission(made: Dictionary) -> String:
 	return mission.add("groups", made, called)
 
 
+## A group of this unit at `at`, whatever tool and side are in hand. Gives its id, "" with `edits.why` when there is no more room.
+func new_group(kind: String, of_side: String, at: Vector2, fields := {}) -> String:
+	var before := [tool, side, _like]
+	tool = {"layer": "groups", "kind": kind}
+	side = of_side
+	_like = {}
+	var made: Dictionary = entry_with_tool(PackedVector2Array([at]))
+	made.merge(fields, true)
+	var id: String = _add_to_mission(made)
+	tool = before[0]
+	side = before[1]
+	_like = before[2]
+	return id
+
+
 ## An area on a town has the town's name, unless another place has it already.
 func add_area(made: Dictionary) -> String:
 	var town := town_at(map_data.point(made.at))

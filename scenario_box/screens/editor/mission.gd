@@ -133,7 +133,7 @@ func about(id: String) -> String:
 		"groups":
 			if _yes(e.get("waits")):
 				return say("mission.waits")
-			return title("seats." + e.seat) if e.get("seat") is String else say("led." + leader(e))
+			return title("seats." + e.seat) if e.get("seat") is String else say("acts." + acts(e))
 		"events":
 			return say("mission.off") if _yes(e.get("off")) else ""
 		"own_steps":
@@ -184,6 +184,17 @@ func leader(e: Dictionary) -> String:
 		return "player"
 	var side: Variant = all_of("sides").get(e.get("side"))
 	return "ai" if side is Dictionary and side.get("led_by") is String and side.led_by == "ai" else "story"
+
+
+## The same in the words of the panel: what they do from the start.
+func acts(e: Dictionary) -> String:
+	var led := leader(e)
+	if led != "story":
+		return "hunt" if led == "ai" else led
+	var order: Variant = e.get("order")
+	if not order is Dictionary or not order.get("do") is String:
+		return "wait"
+	return "defend" if order.do == "hold" else "orders"
 
 
 ## What a group does in the battle with who leads it and its order, in a sentence. An order can also come from a step.

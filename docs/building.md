@@ -46,7 +46,7 @@ The switch **Mission** (Ctrl+2) opens with **Groups**.
 
 1. Choose the side, choose a unit above the map, click. The player leads what is placed for their side, and the game's AI leads the other side.
    A click beside the map places nothing and says so. A group that ends up out there, for example after another map was chosen, is among the problems.
-2. On the right: more units, who leads it, whether it comes later, its first order. Below "Who leads it" a sentence says what they will do with that: the game's AI goes for the nearest enemies, and with an order to go, attack or hold it only takes the place as its aim. If it is told to hold, the check says that they may leave again, with a button that lets triggers lead them.
+2. On the right: more units, what they do (**Stay and defend**, **Go for the enemy**, **Wait for a trigger**, **Follow an order**), whether it comes later, its first order. Below that a sentence says what they will do with that: the game's AI goes for the nearest enemies, and with an order to go, attack or hold it only takes the place as its aim. If it is told to hold, the check says that they may leave again, with a button that lets triggers lead them.
    Told to **hold**, a group gets the area or town it stands in as its place. Other orders ask at once for what they need.
    Under **Comes later** stands "Comes when": a list of goals, areas and groups, and one click makes the trigger that sends them. Once there is one, its words stand there and lead to it.
    An enemy group is called "Enemy rifle squad" until the maker names it, and a goal to destroy it says where it stands: "Destroy the enemy at Weir".

@@ -60,29 +60,46 @@ func is_done(step: String) -> bool:
 		"goal":
 			return mission.ids("goals").any(func(id: String) -> bool: return _counts(id) and can_be_reached(id)) or _uses(mission.all_of("events"), "end")
 		"trigger":
-			return not mission.all_of("events").is_empty()
+			# One that nobody has filled in yet doesn't say anything.
+			return mission.all_of("events").values().any(func(e: Variant) -> bool: return e is Dictionary and e.has("when") and e.get("do") is Array and not e.do.is_empty())
 	return window.played
 
 
-## The first step that isn't done.
+## The first step that isn't done. Before the last one comes whatever still keeps the mission from being played.
 func next() -> String:
 	for step in STEPS:
 		if not is_done(step):
-			return step
+			return "mend" if step in ["trigger", "play"] and not _wrong().is_empty() else step
 	return "play"
+
+
+func _wrong() -> Array:
+	return window.found.filter(func(f: Dictionary) -> bool: return f.level == "error")
+
+
+## The check has found something, or nothing any more: the list says so at once.
+func follow() -> void:
+	if _shown != "" and is_wanted() and next() != _shown:
+		window._details.fill.call_deferred()
+
+var _shown := ""        # the step that the list has open
 
 
 ## The whole list, or one line while something is chosen.
 func fill(all: VBoxContainer) -> void:
+	_shown = ""
 	if not is_wanted():
 		return
 	var now := next()
+	_shown = now
 	if not desk.chosen.is_empty():
 		all.add_child(look.label(_say("next.short", {"what": _say("next." + now)}), 13, look.ACCENT))
 		all.add_child(_button(now, false))
 	else:
 		all.add_child(look.heading(_say("next.title")))
 		for step in STEPS:
+			if step == "play" and now == "mend":
+				_row(all, now, true)
 			_row(all, step, step == now)
 		all.add_child(parts.button(_say("next.hide"), hide.bind(true)))
 	all.add_child(look.gap(2))
@@ -110,23 +127,15 @@ func do_it(step: String) -> void:
 			# One that is there already but can't be reached comes first, or it would keep the mission from ever being won.
 			var open: Array = mission.ids("goals").filter(func(id: String) -> bool: return _counts(id) and not can_be_reached(id))
 			if open.is_empty():
-				window.new_entry("goals")
+				window.quick.ask_goal()
 			else:
 				window.choose_thing(open[0])
-			var made: Variant = mission.entry(desk.chosen[0]) if desk.chosen.size() == 1 else null
-			# A goal that can be reached at once. What it is can be changed right there. What the maker chose themselves stays, and
-			# they fill in what it still needs.
-			if made is Dictionary and made.get("do", "story") in ["story", "destroy"] and not _enemies().is_empty():
-				var enemy: String = _enemies()[0]
-				var fields := {"do": "destroy", "group": mission.name_of(enemy)}
-				if str(made.get("text", "")) in ["", _say("new.goal_name"), window.quick.text_for(made)]:
-					fields["text"] = window.quick.text_for(fields)
-				mission.change(desk.chosen[0], fields)
-			elif not open.is_empty():
 				desk.tell(_say("next.fill_goal"))
 		"trigger":
 			window.set_work("mission")
 			window.new_entry("triggers")
+		"mend":
+			window._go_to_problem(_wrong()[0])
 		"play":
 			window.play_it()
 
@@ -152,7 +161,8 @@ func _row(all: VBoxContainer, step: String, is_next: bool) -> void:
 
 
 func _button(step: String, gold: bool) -> Button:
-	var text := _say("next.do_" + step)
+	var begun: bool = step == "goal" and mission.ids("goals").any(_counts)
+	var text := _say("next.do_" + step if not begun else "next.mend_goal")
 	return parts.main_button(text, do_it.bind(step)) if gold else parts.button(text, do_it.bind(step))
 
 

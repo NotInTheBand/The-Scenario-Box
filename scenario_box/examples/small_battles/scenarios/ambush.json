@@ -31,6 +31,7 @@
     "road": { "path": [[44, 150], [20, 58], [15, -40], [6, -60], [-16, -95], [-28, -119], [-80, -319], [-102, -401], [-125, -483]] },
     "far_end": { "at": [-126, -487], "radius": 35 },
     "in_sight": { "at": [-32, -135], "radius": 30 },
+    "west_trees": { "at": [-300, -376], "radius": 25 },
     "way_home": { "at": [48, -402], "radius": 36 }
   },
   "lists": {
@@ -42,6 +43,7 @@
     "led": { "type": "switch", "start": false, "note": "The player leads the ambush by now" },
     "in_sight": { "type": "switch", "start": false },
     "to_reserve": { "type": "number", "start": 0, "least": 0, "most": 120 },
+    "from_west": { "type": "number", "start": 0, "least": 0, "most": 1, "note": "1: those who come after them come along the trees in the west, 0: up the road" },
     "have_papers": { "type": "switch", "start": false }
   },
   "groups": {
@@ -139,6 +141,10 @@
       "kind": "story",
       "lines": [{ "who": "okoro", "say": "@ambush.away.1", "by": "near" }, { "who": "lenz", "say": "@ambush.away.2", "by": "near" }]
     },
+    "still_here": { "kind": "battle", "lines": [{ "who": "lenz", "say": "@ambush.still_here.1", "by": "near" }] },
+    "last_call": { "kind": "battle", "lines": [{ "who": "okoro", "say": "@ambush.last_call.1", "by": "shout" }] },
+    "from_west": { "kind": "battle", "lines": [{ "who": "lenz", "say": "@ambush.from_west.1", "by": "near" }] },
+    "from_village": { "kind": "battle", "lines": [{ "who": "lenz", "say": "@ambush.from_village.1", "by": "near" }] },
     "reserve": { "kind": "battle", "lines": [{ "who": "okoro", "say": "@ambush.reserve.1", "by": "shout" }] },
     "papers": { "kind": "story", "lines": [{ "who": "lenz", "say": "@ambush.papers.1", "by": "near" }] }
   },
@@ -159,7 +165,12 @@
   "events": {
     "opening": {
       "when": { "after": "0:02" },
-      "do": [{ "card": "@ambush.title", "sub": "@ambush.time" }, { "send": "trucks" }, { "talk": "opening" }]
+      "do": [
+        { "set": "from_west", "to": "=math.random(0, 1)" },
+        { "card": "@ambush.title", "sub": "@ambush.time" },
+        { "send": "trucks" },
+        { "talk": "opening" }
+      ]
     },
     "escort_follows": {
       "when": { "any": [{ "enters": "crossroads", "who": "trucks" }, { "after": "1:30" }] },
@@ -268,12 +279,20 @@
       "stays_true": "0:15",
       "do": [{ "set": "have_papers", "to": true }, { "finish": "papers" }, { "talk": "papers" }]
     },
+    "they_gather": {
+      "note": "Says beforehand from where they will come",
+      "when": { "value": "to_reserve", "at_most": 45, "at_least": 1 },
+      "do": [{ "if": { "value": "from_west", "equals": 1 }, "then": [{ "talk": "from_west" }], "else": [{ "talk": "from_village" }] }]
+    },
     "reserve": {
       "when": { "ran_out": "to_reserve" },
       "do": [
         { "hide": "to_reserve" },
-        { "send": "reserve" },
-        { "look": "crossroads" },
+        {
+          "if": { "value": "from_west", "equals": 1 },
+          "then": [{ "send": "reserve", "at": "west_trees" }, { "look": "west_trees" }],
+          "else": [{ "send": "reserve" }, { "look": "crossroads" }]
+        },
         { "talk": "reserve" },
         { "wait_until": { "enters": "near_the_trees", "who": "reserve" }, "give_up": "2:30" },
         { "owner": "reserve", "to": "ai", "place": "trees_east" }
@@ -290,8 +309,16 @@
       "stays_true": "0:20",
       "do": [{ "use": "home" }]
     },
+    "still_here": {
+      "when": { "all": [{ "after": "2:45", "since": "away" }, { "started": "get_away" }, { "not": { "done": "get_away" } }] },
+      "do": [{ "talk": "still_here" }]
+    },
+    "last_call": {
+      "when": { "all": [{ "after": "4:05", "since": "away" }, { "started": "get_away" }, { "not": { "done": "get_away" } }] },
+      "do": [{ "talk": "last_call" }]
+    },
     "stayed_too_long": {
-      "when": { "after": "6:00", "since": "away" },
+      "when": { "after": "5:20", "since": "away" },
       "do": [{ "fail": "get_away" }, { "fail": "papers" }, { "end": "loud_morning" }]
     }
   }

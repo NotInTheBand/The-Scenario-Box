@@ -47,7 +47,7 @@ func open(where := "") -> void:
 	var middle := CenterContainer.new()
 	middle.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_over.add_child(middle)
-	var pane: PanelContainer = parts.sheet("all")
+	var pane: PanelContainer = parts.floating()
 	pane.custom_minimum_size = WIDE.min(window._root.size - Vector2(40, 40))
 	middle.add_child(pane)
 	var halves: HBoxContainer = look.row(0)

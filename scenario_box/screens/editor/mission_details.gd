@@ -134,7 +134,7 @@ static func short_name(text: String) -> String:
 
 func _note(e: Dictionary) -> void:
 	_all.add_child(look.gap(2))
-	_all.add_child(parts.field(str(e.get("note", "")), func(text: String) -> void: _change({"note": text if text != "" else null}), say("one.note"), 200))
+	_all.add_child(parts.note(str(e.get("note", "")), func(text: String) -> void: _change({"note": text if text != "" else null}), say("one.note"), 200))
 
 
 func _pair(text: String, what: Control) -> void:
@@ -208,7 +208,7 @@ func _mission() -> void:
 	title.add_theme_font_size_override("font_size", 16)
 	name_field = title
 	_all.add_child(title)
-	_all.add_child(parts.field(mission.read(s.get("about", "")), func(text: String) -> void: desk.edits.set_part(["about"], text if text != "" else null), say("mission.about"), 300))
+	_all.add_child(parts.note(mission.read(s.get("about", "")), func(text: String) -> void: desk.edits.set_part(["about"], text if text != "" else null), say("mission.about"), 300))
 	var minutes: float = s.minutes if s.get("minutes") is float or s.get("minutes") is int else 20.0
 	_all.add_child(parts.pair(say("mission.minutes"), parts.number(minutes, 1, 600, 1, func(now: float) -> void: desk.edits.set_part(["minutes"], int(now)))))
 	var by_events: bool = s.get("ends_by") is String and s.ends_by == "events"
@@ -844,7 +844,7 @@ func _step(e: Dictionary, spot: String) -> void:
 		_spoken("talks." + entry.talk)
 	if part == "steps":
 		_all.add_child(look.gap(2))
-		_all.add_child(parts.field(str(entry.get("note", "")), func(text: String) -> void: _put(spot, "note", text if text != "" else null), say("one.note"), 200))
+		_all.add_child(parts.note(str(entry.get("note", "")), func(text: String) -> void: _put(spot, "note", text if text != "" else null), say("one.note"), 200))
 	_all.add_child(look.gap(4))
 	_heading(say("step.means"))
 	_all.add_child(look.paragraph(window.means(str(known.get("says", ""))), 10, 13, look.SOFT))

@@ -257,4 +257,4 @@ func fill_button(button: Button) -> void:
 	button.text = _say(key, {"who": window.helper_name, "count": count})
 	var stands_out := key.begins_with("button_works") or key.begins_with("button_made")
 	button.add_theme_color_override("font_color", violet if stands_out else look.INK)
-	button.add_theme_stylebox_override("normal", parts._frame(Color(violet, 0.14), Color(violet, 0.7)) if stands_out else parts._frame(parts.LIT, parts.EDGE))
+	button.add_theme_stylebox_override("normal", parts.frame(Color(violet, 0.14), Color(violet, 0.7)) if stands_out else parts.frame(parts.LIT, parts.EDGE))

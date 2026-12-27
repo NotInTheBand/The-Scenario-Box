@@ -1275,6 +1275,8 @@ func _layers_and_details() -> void:
 	await t.write("Front line")
 	await t.key(KEY_ENTER)
 	ok("it can be renamed", edits.entry("works.front_line") != null and desk.chosen == ["works.front_line"])
+	name = w._details._all.find_children("*", "LineEdit", true, false)[0]
+	ok("and is called in the field as in the list", name.text == "Front Line" and t.button("Front Line") != null)
 	await t.key(KEY_Z, true)
 	await t.key(KEY_A, true)
 	ok("Ctrl+A chooses the layer", desk.chosen.size() == edits.ids("works").size())
@@ -1559,7 +1561,17 @@ func _files() -> void:
 	ok("a damaged one has none", await _until(func() -> bool: return not broken.is_processing()) and broken.is_empty() and broken.map == null)
 	broken.free()
 	ok("examples don't show where anybody waits", not of_examples.is_empty() and of_examples.all(func(c: Control) -> bool: return not c.with_groups))
-	ok("and those out of sight wait until somebody looks", await _until(func() -> bool: return of_examples[0].map != null) and of_examples[-1].is_processing())
+	var away := ScrollContainer.new()
+	away.custom_minimum_size = Vector2(90, 40)
+	var far: Control = w._little_map(edits.scenario, true)
+	far.position.y = 400
+	w._empty.add_child(away)
+	away.add_child(VBoxContainer.new())
+	away.get_child(0).add_child(Control.new())
+	away.get_child(0).get_child(0).custom_minimum_size.y = 300
+	away.get_child(0).add_child(far)
+	ok("and those out of sight wait until somebody looks", await _until(func() -> bool: return of_examples[0].map != null) and far.is_processing() and far.map == null)
+	away.free()
 	await t.shot("19-start-with-mine")
 	w.open_file(folder, name)
 	await t._wait(0.3)
@@ -1642,7 +1654,9 @@ func _walk() -> void:
 	window.size = was[0]
 	window.content_scale_mode = was[1]
 	await t._wait(0.3)
-	ok("and come back with the room", w._where.visible)
+	desk.pointer_at.emit(Vector2(20, 30))
+	await t._wait(0.1)
+	ok("where the mouse is stands on the map", w._where.visible and w._where_text.text == "20, 30" and w._stage.get_global_rect().encloses(w._where.get_global_rect()))
 	var tile: Vector2 = t.button(say("top.save")).get_global_rect().get_center()
 	await t.move_to(tile)
 	ok("but not through the window's own parts", w.get_viewport().gui_get_hovered_control() != null)
@@ -1867,8 +1881,8 @@ func _file_now() -> Dictionary:
 	return JSON.parse_string(FileAccess.get_file_as_string(w.files.folder.path_join("scenarios/%s.json" % w.files.name)))
 
 
-func _details_field() -> LineEdit:
-	return w._details.find_children("*", "LineEdit", true, false).back()
+func _details_field() -> TextEdit:
+	return w._details.find_children("*", "TextEdit", true, false).back()
 
 
 func _row_at(id: String) -> Vector2:
@@ -2039,7 +2053,7 @@ func _lost_while_typing() -> void:
 	ok("the Save button takes over an open field", w.is_saved() and _file_now().map.works.wire_1.get("note") == "for the wire")
 	var field := _details_field()
 	field.grab_focus()
-	field.caret_column = field.text.length()
+	field.set_caret_column(field.text.length())
 	await t.write(", more")
 	w.put_away()
 	ok("closing keeps it, too", w.files.kept_scenario().get("map", {}).get("works", {}).get("wire_1", {}).get("note") == "for the wire, more")

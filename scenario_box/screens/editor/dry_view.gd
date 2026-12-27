@@ -829,7 +829,7 @@ func _draw_time() -> void:
 			_time.draw_circle(Vector2(_x_of(row.t), y), 5.0, look.ACCENT, true, -1, true)
 			if _x_of(row.t) > below:
 				below = _write_time(font, Vector2(_x_of(row.t), 64), row.title, look.INK)
-	_time.draw_line(Vector2(now, 4), Vector2(now, 72), look.WARN, 2.0)
+	_time.draw_line(Vector2(now, 4), Vector2(now, 72), look.ACCENT, 2.0)
 
 
 # Gives where the next one may begin.
@@ -890,10 +890,10 @@ func _to_last() -> void:
 
 func _row(row: Dictionary, is_last: bool) -> Control:
 	var box := PanelContainer.new()
-	var usual: StyleBoxFlat = look.box(Color(look.WARN, 0.08) if is_last else Color.TRANSPARENT, 8, 6)
+	var usual: StyleBoxFlat = look.box(Color(look.ACCENT, 0.1) if is_last else Color.TRANSPARENT, 8, 6)
 	if is_last:
 		usual.set_border_width_all(1)
-		usual.border_color = Color(look.WARN, 0.7)
+		usual.border_color = Color(look.ACCENT, 0.7)
 	box.add_theme_stylebox_override("panel", usual)
 	var inside: HBoxContainer = look.row(8)
 	box.add_child(inside)
@@ -940,7 +940,7 @@ func _fill_question() -> void:
 		return
 	var box: VBoxContainer = look.column(6)
 	_ask_box.add_child(parts.padded(box, 16, 14, 16, 4))
-	box.add_child(look.heading(_say("question"), look.WARN))
+	box.add_child(look.heading(_say("question"), look.ACCENT))
 	box.add_child(_words(_question.ask, look.INK, 620))
 	for i in _question.choices.size():
 		var b: Button = parts.button(look.plain(_question.choices[i], 60), answer.bind(i + 1))

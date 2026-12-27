@@ -198,7 +198,7 @@ func write(text: String) -> void:
 ## The button with these words, or with this tip.
 func button(text: String) -> Button:
 	for node in editor.window.find_children("*", "Button", true, false):
-		if node.is_visible_in_tree() and (node.text == text or node.tooltip_text == text):
+		if node.is_visible_in_tree() and (node.text.nocasecmp_to(text) == 0 or node.tooltip_text == text):
 			return node
 	return null
 

@@ -78,8 +78,15 @@ func fill(all: VBoxContainer) -> void:
 		return
 	var now := next()
 	if not desk.chosen.is_empty():
-		all.add_child(look.label(_say("next.short", {"what": _say("next." + now)}), 13, look.ACCENT))
-		all.add_child(_button(now, false))
+		# "Play it" is at the top already.
+		if now == "play":
+			return
+		var short: Button = parts.button(_say("next.short", {"what": _say("next." + now)}), do_it.bind(now), "right", _say("next.do_" + now))
+		parts.tint(short, look.ACCENT)
+		parts.ink(short, look.ACCENT)
+		short.add_theme_font_size_override("font_size", 13)
+		short.custom_minimum_size.y = 28
+		all.add_child(short)
 	else:
 		all.add_child(look.heading(_say("next.title")))
 		for step in STEPS:

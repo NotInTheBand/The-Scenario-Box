@@ -216,10 +216,10 @@ func _line(spot: String, bits: Array, deep: int, before: String, can_choose: boo
 
 
 func _frame() -> StyleBoxFlat:
-	var made: StyleBoxFlat = sheet.look.box(Color(0.9, 0.45, 0.1, 0.1), 0, 0)
+	var made: StyleBoxFlat = sheet.look.box(Color(sheet.look.ACCENT, 0.13), 0, 0)
 	made.set_corner_radius_all(4)
 	made.set_border_width_all(1)
-	made.border_color = Color(1.0, 0.5, 0.15)
+	made.border_color = Color(sheet.look.ACCENT, 0.75)
 	return made
 
 

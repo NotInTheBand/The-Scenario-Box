@@ -249,7 +249,7 @@ func _draw_card(card: Control, kind: String, spot: String, worst: String, one: D
 	var box: StyleBoxFlat = sheet.look.box(Color(0.098, 0.112, 0.124), 0, 0)
 	box.set_corner_radius_all(5)
 	box.set_border_width_all(2 if on or worst == "error" else 1)
-	box.border_color = Color(1.0, 0.5, 0.15) if on else (sheet.look.THEIRS if worst == "error" else (sheet.look.WARN if worst != "" else Color(1, 1, 1, 0.22)))
+	box.border_color = sheet.look.ACCENT if on else (sheet.look.THEIRS if worst == "error" else (sheet.look.WARN if worst != "" else Color(1, 1, 1, 0.22)))
 	card.draw_style_box(box, Rect2(Vector2.ZERO, card.size))
 	var top: StyleBoxFlat = sheet.look.box(COLOURS[kind], 0, 0)
 	top.corner_radius_top_left = 4
@@ -603,7 +603,7 @@ func _draw_over() -> void:
 		if spot == "end":
 			continue
 		var lit: bool = spot in sheet.desk.spots or spot in sheet.desk.chosen and sheet.id == ""
-		_over.draw_rect(Rect2(from + _cards[spot].at * s, (_cards[spot].size * s).max(Vector2(2, 2))), Color(1.0, 0.5, 0.15) if lit else Color(1, 1, 1, 0.32))
+		_over.draw_rect(Rect2(from + _cards[spot].at * s, (_cards[spot].size * s).max(Vector2(2, 2))), sheet.look.ACCENT if lit else Color(1, 1, 1, 0.32))
 	var here := seen()
 	_over.draw_rect(Rect2(from + here.position * s, here.size * s).intersection(room), sheet.look.ACCENT, false, 1.0)
 

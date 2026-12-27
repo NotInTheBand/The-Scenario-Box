@@ -39,7 +39,7 @@ var _filled_as := ""
 # Whether something is written in a field here that hasn't been taken over yet.
 func _is_written_in() -> bool:
 	var field: Control = _all.get_viewport().gui_get_focus_owner() if _all.is_inside_tree() else null
-	if not field is LineEdit or not _all.is_ancestor_of(field) or not field.has_meta("was") or field.text == str(field.get_meta("was")):
+	if not (field is LineEdit or field is TextEdit) or not _all.is_ancestor_of(field) or not field.has_meta("was") or field.text == str(field.get_meta("was")):
 		return false
 	if not field.focus_exited.is_connected(_written):
 		field.focus_exited.connect(_written, CONNECT_ONE_SHOT)
@@ -144,7 +144,7 @@ func _one(id: String) -> void:
 	if from_code or not free or layer in ["places", "groups"]:
 		_all.add_child(look.paragraph(desk.title_of(id), 2, 19, look.INK, 640))
 	else:
-		var name: LineEdit = parts.field(desk.name_of(id), func(text: String) -> void: _rename(id, text), "", 48)
+		var name: LineEdit = parts.field(desk.name_of(id) if entry.has("name") else desk.title_of(id), func(text: String) -> void: _rename(id, text), "", 48)
 		name.add_theme_font_override("font", look.font(600))
 		name.add_theme_font_size_override("font_size", 16)
 		name.tooltip_text = desk.say("one.name_tip")
@@ -178,7 +178,7 @@ func _one(id: String) -> void:
 	if not from_code:
 		_all.add_child(look.gap(4))
 		if free:
-			var note: LineEdit = parts.field(str(entry.get("note", "")), func(text: String) -> void: desk.set_fields({"note": text if text != "" else null}), desk.say("one.note"), 200)
+			var note: TextEdit = parts.note(str(entry.get("note", "")), func(text: String) -> void: desk.set_fields({"note": text if text != "" else null}), desk.say("one.note"), 200)
 			_all.add_child(note)
 		var lock: Button = parts.check(desk.say("one.lock"), is_same(entry.get("locked"), true), func(on: bool) -> void: desk.lock_thing(id, on))
 		_all.add_child(lock)
@@ -208,7 +208,12 @@ func _kinds(ids: Array) -> void:
 
 
 func _rename(id: String, text: String) -> void:
-	var now: String = desk.edits.rename(id, text.strip_edges().to_lower().replace(" ", "_"))
+	# It is shown as words and stands in the file in small letters.
+	var name: String = mission_details.short_name(text)
+	if name == desk.name_of(id):
+		fill()
+		return
+	var now: String = desk.edits.rename(id, name)
 	if now == "":
 		desk.tell(desk.edits.why)
 		fill()

@@ -1681,6 +1681,13 @@ func _files() -> void:
 	var little: Control = all[0]
 	ok("with a small map of it", await _until(func() -> bool: return little.map != null) and little.map.size == little.size and little._groups().size() == edits.scenario.get("groups", {}).size())
 	var of_examples := all.slice(1)
+	var few: Array = w.symbols.sides
+	w.symbols.sides = []             # as when the editor has just been opened
+	var red: Control = w._little_map({"map": edits.scenario.map, "sides": {"red": {"led_by": "ai"}, "blue": {"led_by": "players"}}}, true)
+	w._empty.add_child(red)
+	ok("a small map has the colours of its own sides", await _until(func() -> bool: return red.map != null) and red.map.symbols.sides == ["blue", "red"])
+	red.free()
+	w.symbols.sides = few
 	var broken: Control = w._little_map({"map": {"code": 5, "country": {"roads": {"a": 7, "b": {"points": "x"}}}, "works": {"c": {"at": [NAN, 1]}}}, "groups": {"d": 3, "e": {"at": "nowhere"}}, "places": [], "sides": 4}, true)
 	w._empty.add_child(broken)
 	ok("a damaged one has none", await _until(func() -> bool: return not broken.is_processing()) and broken.is_empty() and broken.map == null)

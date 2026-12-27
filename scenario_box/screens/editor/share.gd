@@ -53,7 +53,7 @@ func _ask() -> void:
 	_fields = {}
 	_field(all, "name", card.name, 60)
 	_field(all, "author", card.author if card.author != "" else str(_kept("maker.json").get("name", "")), 60)
-	# Players see it before they add it. Of several missions each has its own, which is written there.
+	# Players read it on the Scenarios page. Of several missions each has its own, which is written there.
 	var asks_about: bool = "about" in about.hints and about.all == 1
 	if asks_about:
 		_field(all, "what", "", ABOUT)

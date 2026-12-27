@@ -3444,6 +3444,9 @@ func _key(event: InputEventKey, writing: bool) -> bool:
 	if event.keycode == KEY_T and not ctrl and desk.work == "mission" and desk.chosen.size() == 1 and quick.can_happen(desk.chosen[0]):
 		quick.when_this()
 		return true
+	if event.keycode == KEY_T and not ctrl and desk.work == "mission" and desk.chosen.is_empty():
+		quick.ask_what_happens()
+		return true
 	if event.keycode == KEY_T and not ctrl and desk.work == "mission" and desk.chosen.size() > 1 and desk.chosen.any(func(id: String) -> bool: return mission.part_of(id) == "groups"):
 		ready_made.open()
 		return true

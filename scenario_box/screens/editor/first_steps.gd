@@ -163,7 +163,7 @@ func do_it(step: String) -> void:
 				desk.tell(_say("next.fill_goal"))
 		"trigger":
 			window.set_work("mission")
-			window.new_entry("triggers")
+			window.quick.ask_what_happens()
 		"tell":
 			window.set_work("mission")
 			desk.take_layer("briefing")

@@ -58,6 +58,45 @@ func when_this(near := _middle()) -> void:
 		_then_what.call_deferred(near, id, what[0], what[1], _around.bind(id, what[0]) if what[0].has("near") else Callable()))
 
 
+## The same with nothing chosen, for somebody who doesn't know yet what a mission could need: what fits this one stands first,
+## then the ready-made ones, and at the end every condition there is.
+func ask_what_happens(near := _middle()) -> void:
+	var all := []
+	var led: Array = mission.led_by_players()
+	var add := func(id: String, when: Dictionary, words: String) -> void:
+		all.append([[id, when, words], say("when.of", {"who": desk.title_of(id), "what": words}), "", say("goal.of.likely"), "", look.words.get("map.also." + str(when.keys()[0]), "")])
+	all.append([["opening"], say("when.opening"), "", say("goal.of.likely"), "", say("ready.opening")])
+	for id in mission.ids("groups").filter(func(one: String) -> bool: return not mission.side_of(one) in led and not mission._yes(mission.entry(one).get("waits"))).slice(0, 2):
+		if not led.is_empty():
+			add.call(id, {"notices": led[0], "what": mission.name_of(id)}, say("when.seen"))
+		if not _is_alone(id):
+			add.call(id, {"half": mission.name_of(id)}, say("when.half"))
+	# With the last goal the mission is over, so nothing could follow it.
+	for id in mission.ids("goals").slice(0, -1).slice(0, 2):
+		add.call(id, {"done": mission.name_of(id)}, say("when.done"))
+	for id in mission.ids("groups").filter(func(one: String) -> bool: return mission.side_of(one) in led and mission.entry(one).get("units") is Array and mission.entry(one).units.any(mission.is_vehicle)).slice(0, 1):
+		add.call(id, {"shot_at": mission.name_of(id)}, say("when.shot_at"))
+	var later := say("comes.after")
+	all.append([["", {"after": null}, later], later.left(1).to_upper() + later.substr(1), "", say("goal.of.likely"), "", say("comes.also_time")])
+	for name in window.ready_made.ALL:
+		if name != "opening":
+			all.append([[name], say("ready." + name), "", say("ready.head"), "", look.words.get("map.ready.%s.also" % name, "")])
+	for one in conditions_by_name():
+		var when: Dictionary = one[0].duplicate()
+		var id: String = str(when.get("of", ""))
+		when.erase("of")
+		if not all.any(func(o: Array) -> bool: return o[1] == one[1]):
+			all.append([[id, when, one[1]], one[1], "", one[3], "", one[5]])
+	all.append([[], say("when.any_other"), "", say("goal.of.else")])
+	window.blank.choose_from(near, all, say("when.search"), func(what: Array) -> void:
+		if what.is_empty():
+			window.new_entry.call_deferred("triggers")
+		elif what.size() == 1:
+			window.ready_made.open.call_deferred(what[0])
+		else:
+			_then_what.call_deferred(near, what[0], what[1], what[2], _around.bind(what[0], what[1]) if what[1].has("near") else Callable()))
+
+
 ## What becomes of something that the campaign remembers, in the mission that is open.
 func when_value(value: String, near: Rect2) -> void:
 	var id := "values." + value
@@ -193,7 +232,7 @@ func _then_what(near: Rect2, id: String, condition: Dictionary, words: String, b
 	for one in window._mission_sheet.all_words("steps"):
 		if not one[0] in here:
 			all.append([one[0] if one[0] is Dictionary else window._mission_sheet.fresh(one[0], "steps"), one[1], one[2], one[3]] + one.slice(4))
-	var named := words if condition.is_empty() else say("then.name" if mission.part_of(id) in ["groups", "people"] and not condition.has("near") else "then.name_at", {"who": desk.title_of(id), "what": words}).left(48)
+	var named := words if condition.is_empty() or id == "" else say("then.name" if mission.part_of(id) in ["groups", "people"] and not condition.has("near") else "then.name_at", {"who": desk.title_of(id), "what": words}).left(48)
 	window.blank.choose_from(near, all, say("list.search"), func(step: Variant) -> void:
 		_new_trigger(named, condition, {"order": null, "do": null} if step is String else step.duplicate(true), before))
 

@@ -36,6 +36,7 @@
   "sides": { "west": { "led_by": "players" }, "east": { "led_by": "story" } },
   "seats": { "platoon": { "side": "west", "name": "@seat.platoon" } },
   "places": {
+    "empty_field": { "at": [290, 95], "radius": 15 },
     "bridge": { "at": [160, 0], "radius": 25 },
     "west_bank": { "at": [105, 0], "radius": 60 },
     "behind_north": { "at": [68, -46], "radius": 18 },
@@ -189,7 +190,7 @@
       "lines": [
         { "who": "reyk", "say": "@sallow_bridge.opening.1", "by": "radio" },
         { "who": "voss", "say": "@sallow_bridge.opening.2", "by": "radio" },
-        { "who": "voss", "say": "@sallow_bridge.opening.2b", "by": "radio" },
+        { "who": "lind", "say": "@sallow_bridge.shells.1", "by": "radio" },
         { "who": "reyk", "say": "@sallow_bridge.opening.3", "by": "radio" },
         { "who": "voss", "say": "@sallow_bridge.opening.4", "by": "radio" }
       ]
@@ -623,6 +624,11 @@
       "when": { "all": [{ "holds": "village", "side": "east" }, { "not": { "value": "leaving" } }] },
       "stays_true": "0:30",
       "do": [{ "fail": "hold_bank" }, { "end": "lost", "why": "@sallow_bridge.bank_lost" }]
+    },
+    "first_shells": {
+      "when": { "after": "0:06" },
+      "note": "Nobody is there. It shows and tells within seconds that the front is close",
+      "do": [{ "fire": "empty_field", "size": "small", "for": "0:12" }]
     },
     "platoon_lost": {
       "when": { "gone": "lantern" },

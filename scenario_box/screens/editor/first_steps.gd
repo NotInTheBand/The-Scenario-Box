@@ -78,6 +78,17 @@ func _wrong() -> Array:
 	return window.found.filter(func(f: Dictionary) -> bool: return f.level == "error")
 
 
+## Whether the list says it already. A mission that has just been begun isn't wrong because it has no goal yet.
+func covers(f: Dictionary) -> bool:
+	var step: String = {"problem.no_end": "goal", "problem.no_group": "ours"}.get(window.SAID_HERE.get(f.get("raw"), ""), "")
+	return step != "" and is_wanted() and not is_done(step)
+
+
+## How many steps are missing before it can be played.
+func left() -> int:
+	return NEEDED.filter(func(step: String) -> bool: return not is_done(step)).size()
+
+
 ## The check has found something, or nothing any more: the list says so at once.
 func follow() -> void:
 	if _shown != "" and is_wanted() and next() != _shown:

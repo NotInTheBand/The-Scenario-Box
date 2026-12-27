@@ -207,7 +207,15 @@ func does_what(e: Dictionary, order: Variant = null) -> String:
 		return say("does.%s_free" % led)
 	if led == "ai":
 		return say("does.ai_aim" if what in AIMS else "does.ai_no_more")
-	return say("does.story")
+	return say("does.defend" if what == "hold" else "does.story")
+
+
+## Whether this is somebody of the players' side whom no player leads and who has nowhere to go: they may be meant to be freed.
+func waits_for_help(id: String) -> bool:
+	var group: String = id if part_of(id) == "groups" else (group_with(name_of(id)) if part_of(id) == "people" else "")
+	var e: Variant = entry(group) if group != "" else null
+	return e is Dictionary and side_of(group) in led_by_players() and acts(e) in ["wait", "frozen"] and not _yes(e.get("waits")) \
+		and e.get("people") is Array and not e.people.is_empty()
 
 
 ## Who leads a side, with all that has to follow: a role for players and the groups they get, and whose the goals are. Says in

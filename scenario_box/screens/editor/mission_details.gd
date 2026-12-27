@@ -4,7 +4,6 @@ extends RefCounted
 
 const ROOM := 172.0
 const HAPPENS := 8
-const POST := 40                    # metres around a group that stays where it is on open land
 
 var window: CanvasLayer
 var look: RefCounted:
@@ -375,7 +374,7 @@ func _act(groups: Array, now: String) -> void:
 				"player":
 					mission.change(id, {"owner": null, "seat": mission.first_seat(mission.side_of(id))})
 				"defend":
-					mission.change(id, {"owner": "story", "seat": null, "order": _hold_there(id)})
+					mission.change(id, {"owner": "story", "seat": null, "order": desk.hold_there(id)})
 				"orders":
 					mission.change(id, {"owner": "story", "seat": null, "order": null if word == "hold" else order})
 				"wait", "frozen":
@@ -390,19 +389,6 @@ func _act(groups: Array, now: String) -> void:
 		window._details.fill()
 
 var _ask_order := false
-
-
-# Holding the place where they stand. On open land it gets an area of its own.
-func _hold_there(id: String) -> Dictionary:
-	var at: Variant = mission.stands(id)
-	var area: String = ""
-	if at is Vector2:
-		area = desk.area_at(at)
-		if area == "":
-			area = desk.area_on_town_at(at)
-		if area == "":
-			area = mission.add("places", {"name": say("acts.post", {"who": mission.title(id)}), "at": [roundi(at.x), roundi(at.y)], "radius": POST}, say("acts.post", {"who": mission.title(id)}))
-	return {"do": "hold", "place": mission.name_of(area)} if area != "" else {"do": "hold"}
 
 
 # Only for groups of one squad each, because of several nobody can tell which is meant.
@@ -1219,6 +1205,8 @@ func _goal(e: Dictionary) -> void:
 		for key in kinds:
 			if key != word:
 				_field(key, kinds[key], e.get(key), known.get("may", {}).has(key), func(now: Variant) -> void: _change_goal(e, {key: now}), known)
+	if word is String and word == "take" and e.get("place") is String:
+		_who_leaves("places." + e.place)
 	if word is String and word == "keep_alive" and not mission._yes(e.get("optional")):
 		_all.add_child(look.paragraph(say("goal.death_loses"), 3, 13, look.FAINT))
 	if mission.led_by_players().size() > 1:
@@ -1238,6 +1226,17 @@ func _goal(e: Dictionary) -> void:
 	_note(e)
 	_happens()
 	_buttons()
+
+
+# Taking a place is no fight when its defenders run off at the start.
+func _who_leaves(place: String) -> void:
+	var some: Array = mission.ids("groups").filter(func(id: String) -> bool:
+		var at: Variant = mission.stands(id)
+		return at is Vector2 and mission.is_enemy(mission.side_of(id)) and mission.acts(mission.entry(id)) == "hunt" and not mission._yes(mission.entry(id).get("waits")) and desk.is_in_area(at, place))
+	if some.is_empty():
+		return
+	_all.add_child(look.paragraph(say("acts.leaves", {"who": ", ".join(some.slice(0, 3).map(mission.title))}), 4, 13, look.WARN))
+	_all.add_child(parts.button(say("acts.let_stay"), _act.bind(some, "defend")))
 
 
 # A text that the editor wrote follows what the goal asks for. One that the maker wrote stays.

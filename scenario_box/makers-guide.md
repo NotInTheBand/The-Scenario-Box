@@ -178,7 +178,7 @@ A trigger says: when this happens, do that.
 
 The quick way: choose a group, a person or an area on the map, press T, choose what happens to it, then what follows. The trigger opens, and what is still missing is red. Click it and choose from the list.
 
-To free one prisoner, click the map with the right mouse button and choose the soldiers of the player's side, then One person with a name. Press T on them and choose Free somebody. The goals come with it.
+To free one prisoner, click the map with the right mouse button and choose the soldiers of the player's side, then One person with a name. Press G and take the first line: Players have to free them and bring them to safety. Say where that is, and the goals and the trigger are made. Then put enemies beside them. Whoever is that near stays and guards them.
 
 A right click on a building offers a goal with it and what happens there. The small area for it comes by itself.
 

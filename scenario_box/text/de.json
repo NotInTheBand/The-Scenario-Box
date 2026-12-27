@@ -429,7 +429,6 @@
   "map.problem.not_waiting": "Ein Auslöser schickt diese Gruppe, aber sie ist von Anfang an da. Stell sie auf „Kommt später“.",
   "map.problem.no_rest": "Er läuft mehrmals, also braucht er eine Pause zwischen zwei Durchläufen.",
   "map.problem.goal_open": "Noch schließt nichts dieses Ziel ab. Wähle rechts, was zu tun ist, oder lass einen Auslöser es abschließen.",
-  "map.problem.no_group": "Dieser Spieler führt niemanden. Stell eine Gruppe für ihn auf, oder wähle eine und stell bei „Wer sie führt“ einen Spieler ein.",
   "map.problem.no_end": "Die Mission kann noch nicht enden. Füge ein Ziel hinzu, das erreicht werden muss, oder einen Auslöser, der sie beendet.",
   "map.problem.no_end_step": "Die Mission endet durch einen Auslöser, aber noch beendet sie keiner. Füge den Schritt hinzu, mit dem sie gewonnen oder verloren wird.",
   "map.hint.select": "Klick zum Auswählen, zieh für mehrere. Rechte Maustaste oder Leertaste bewegt die Karte, das Mausrad zoomt.",

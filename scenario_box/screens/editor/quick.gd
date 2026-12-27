@@ -42,6 +42,8 @@ func when_this(near := _middle()) -> void:
 	var id: String = desk.chosen[0]
 	var all := []
 	var head := say("when.title" if mission.part_of(id) != "places" else "when.title_at", {"who": desk.title_of(id)})
+	if mission.waits_for_help(id):
+		all.append([["rescue"], say("goal.this.rescue"), "", desk.title_of(id), "", say("ready.rescue.also")])
 	for one in _what_happens(id):
 		all.append([one, one[1], "", head, "", look.words.get("map.also." + str(one[0].keys()[0]), "")])
 	# Whole patterns, too, for makers who look for "waves" or "ambush" here.
@@ -66,6 +68,12 @@ func _around(id: String, condition: Dictionary) -> Dictionary:
 	if area == "":
 		area = mission.name_of(mission.add("places", {"name": say("when.near_area", {"who": desk.title_of(id)}), "around": who, "radius": NEAR}, say("when.near_area", {"who": desk.title_of(id)})))
 	return {"enters": area, "who": condition.near} if area != "" else {}
+
+
+# How many they are, for words that make no sense about a single one.
+func _is_alone(group: String) -> bool:
+	var e: Variant = mission.entry(group)
+	return e is Dictionary and e.get("units") is Array and e.units.size() <= 1 and (e.units.is_empty() or mission.is_vehicle(e.units[0]) or mission.men_in(e.units[0]) <= 1)
 
 
 # [[condition, its words], ...]
@@ -100,7 +108,7 @@ func _what_happens(id: String) -> Array:
 			var group: String = mission.name_of(mission.group_with(name)) if person else name
 			for one in [["dead", {"dead": name}, true], ["wounded", {"wounded": name}, true], ["notices", {"notices": name}, null], ["enters", {"enters": null, "who": group}, null],
 					["half", {"half": name}, false], ["gone", {"gone": name}, false], ["arrived", {"arrived": name}, false], ["shot_at", {"shot_at": name}, null], ["low_ammo", {"low_ammo": name}, false]]:
-				if (one[2] == null or one[2] == person) and not (one[0] == "enters" and group == ""):
+				if (one[2] == null or one[2] == person) and not (one[0] == "enters" and group == "") and not (one[0] == "half" and _is_alone(id)):
 					all.append([one[1], say("when." + one[0])])
 			if group != "":
 				for side in _sides_with_groups():
@@ -381,12 +389,15 @@ func ask_goal(near := _middle(), about := "", after := "") -> void:
 	var all := _likely_goals(after) if about == "" else []
 	var likely: Array = all.map(func(one: Array) -> Dictionary: return one[0])
 	var led: Array = mission.led_by_players()
+	var alone: bool = about != "" and mission.part_of(about) == "groups" and _is_alone(about)
 	var add := func(word: String, field: String, id: String) -> void:
 		var what: String = desk.title_of(id)
 		all.append([{"do": word, field: mission.name_of(id)}, say("goal.as." + word, {"what": what}) if about == "" else say("goal.this." + word), "", say("goal.of." + word) if about == "" else what])
 	var places: Array = mission.ids("areas") if about == "" else ([about] if mission.row_of(about) == "areas" else [])
 	var groups: Array = mission.ids("groups") if about == "" else ([about] if mission.part_of(about) == "groups" else [])
 	var people: Array = mission.ids("people") if about == "" else ([about] if mission.part_of(about) == "people" else [])
+	if about != "" and mission.waits_for_help(about):
+		all.append([{"ready": "rescue"}, say("goal.this.rescue"), "", desk.title_of(about), "", say("ready.rescue.also")])
 	for word in ["take", "hold", "reach"]:
 		for id in places.slice(0, MOST):
 			add.call(word, "place", id)
@@ -418,10 +429,10 @@ func ask_goal(near := _middle(), about := "", after := "") -> void:
 					# The circle that goes along with them is where they always are.
 					if window.parts.same(mission.entry(area).get("around"), mission.name_of(id)):
 						continue
-					all.append([{"do": "reach", "group": mission.name_of(id), "place": mission.name_of(area), "share": "all"}, say("goal.this.bring", {"place": mission.title(area)}), "", desk.title_of(id)])
+					all.append([{"do": "reach", "group": mission.name_of(id), "place": mission.name_of(area), "share": "all"}, say("goal.this.bring" if not alone else "goal.this.bring_one", {"place": mission.title(area)}), "", desk.title_of(id)])
 				for town in desk.towns_without_area(window.view.to_map(window.view.size * 0.5)).slice(0, MOST):
-					all.append([{"do": "reach", "group": mission.name_of(id), "town": town, "share": "all"}, say("goal.this.bring", {"place": mission.read(desk.entry(town).name)}), "", desk.title_of(id)])
-				all.append([{"do": "reach", "group": mission.name_of(id), "place": null, "share": "all"}, say("goal.this.bring_on_map"), "", desk.title_of(id)])
+					all.append([{"do": "reach", "group": mission.name_of(id), "town": town, "share": "all"}, say("goal.this.bring" if not alone else "goal.this.bring_one", {"place": mission.read(desk.entry(town).name)}), "", desk.title_of(id)])
+				all.append([{"do": "reach", "group": mission.name_of(id), "place": null, "share": "all"}, say("goal.this.bring_on_map" if not alone else "goal.this.bring_one_on_map"), "", desk.title_of(id)])
 		elif about != "":
 			if not led.is_empty():
 				all.append([_as_long_as({"notices": mission.name_of(id), "what": led[0]}, say("goal.unseen_by", {"who": desk.title_of(id)})), say("goal.this.unseen"), "", desk.title_of(id)])

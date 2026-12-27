@@ -38,7 +38,7 @@ In a new mission without the guide on, a list on the right says **what comes nex
 3. If they like: trenches, buildings, trees, walls, wrecks and craters, ready-made pieces such as a roadblock or a walled farm, whole streets or villages of houses with their roads, moving or taking away the houses the map has, bridges and causeways, yards around houses, or towns, roads, rivers, lakes, marshes, fords, woods, fields, high ground, hills and starting places of their own. The first change to a layer of the land makes that layer theirs.
 4. **Look in 3D** builds the map in the game in about half a minute. Everything can be built there as well: works, groups, areas, routes, triggers and the land. A house or a trench goes along while it is pulled. Hills rise, and roads, woods and fields change on the ground, while they are drawn. Other drawn land is see-through at first, and "Build it again" shows the new ground from the same spot. Esc leads back. **Tab** ("From above") shows the same battlefield as a map from straight above, with the whole flat map's hand on it, and Tab again leads back into 3D. On a wide screen **U** ("Side by side") shows flat map and 3D next to each other: work in either, and both show it at once.
 
-Nobody has to change the map. While the mission can't be played yet, the counter at the top says "Map is fine" instead of "No problems", and the list of problems has a button to the mission.
+Nobody has to change the map. While the mission can't be played yet, the counter at the top says "Map is fine" instead of "No problems", and the list of problems has a button to the mission, which says how many steps are missing. On the mission side the counter shows the same steps for as long as "What comes next" is there. They are no problems yet.
 
 ## 3. Who is there
 
@@ -75,7 +75,7 @@ An **area** lies still, goes with a group or a person, or is where a group last 
 2. Or **Goals**, New goal: a list of everything that could be a goal here, such as "Take Mill" or "Destroy Lookout". A few letters are enough to find it.
 3. **One after the other:** G on a goal, or "The next goal", makes one that opens once it is reached. The page of goals shows them further in, each with its triggers, and "When it is reached" adds one. Arrows change the order.
 4. **Won too early:** enemies who are sent when the last goal is reached come for nothing, because the mission is won at that moment. A warning says so, with buttons for a goal that comes after it: hold the place, destroy those who come, or another one. With several goals open at once only the dry run can tell: "Play it through" says it then.
-5. Without a goal that has to be reached, or a trigger that ends the mission, it can't be played. The list of problems says so from the start.
+5. Without a goal that has to be reached, or a trigger that ends the mission, it can't be played. "What comes next" says so from the start, and the list of problems once that is hidden. The panel of a goal to take a place warns when its defenders would run off, and lets them stay with one click.
 
 ## 5. What happens
 
@@ -83,7 +83,7 @@ The quick way: choose a group, a person or an area on the map, or a goal, a talk
 
 **Changing a finished mission:** deleting something that triggers name offers to take out the steps, goals and triggers that make no sense without it, too, in one step back. **Nodes** without a trigger open shows how all of them lead to each other, from left to right. A trigger shows below each talk what is said in it.
 
-**A right click on empty ground** places things right there, also while an area, a person or anything else but a group is chosen: soldiers of either side from a list, an area, or a goal with its area. An area on a town has the town's name. On the side Map the same click offers everything that can be built; what takes several clicks begins there.
+**A right click on empty ground** places things right there, also while an area, a person or anything else but a group is chosen: soldiers of either side from a list, an area, or a goal with its area. An area on a town has the town's name. On the side Map the same click offers everything that can be built; what takes several clicks begins there. It offers soldiers, too, and goes over to the side Mission for them.
 
 **Talks and answers beside the trigger:** in a list of talks, goals, switches or endings, whatever is typed and isn't there yet can be made with Enter. For a talk it is what is said, by somebody the trigger is about. With the step chosen, its lines, a question and the answers are written on the right, and **Then…** beside an answer begins the trigger for it. **Add a step** offers first what has to do with this trigger's groups.
 
@@ -99,7 +99,7 @@ The quick way: choose a group, a person or an area on the map, or a goal, a talk
 
 **Many triggers:** without one open, all of them stand there as sentences. Words above them leave only those that fit. Ctrl and Shift choose several, and the panel then sets their folder, stage and whether they listen, for all at once. A drag puts them in order or into another folder. **The same for others** writes the chosen triggers once more with another group, person or area in them: what truck 1 does, trucks 2 to 4 do as well, each with its own “Truck 1 full”.
 
-**A rescue:** a right click on the map, "Soldiers of West here…" and in that list "One person with a name", puts one man there who is somebody. T on him offers "Free somebody": he stands still and nothing hurts him until the players are with him, then he is theirs to bring to a place. Goals come with it.
+**A rescue:** a right click on the map, "Soldiers of West here…" and in that list "One person with a name", puts one man there who is somebody. G or T on him offers first to free him: he stands still and nothing hurts him until the players are with him, then he is theirs to bring to a place. Goals come with it. The players' soldiers can be placed before or after that. An enemy placed beside him stays and guards him.
 
 **A building:** a right click on one, on the mission side, offers a goal with it and what happens there, also while a group of the players is still chosen from placing it. Both make a small area just around it, or take the one that is there. **Pieces** are in Ctrl+K and in "Build something here", too.
 

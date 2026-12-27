@@ -1545,13 +1545,21 @@ func _fill_top() -> void:
 	_redo.tooltip_text = _say("top.redo", {"what": edits.redo_text()}) if open and edits.can_redo() else ""
 	for b in [_undo, _redo]:
 		b.get_meta("sign").colour = Color(look.INK, 0.35 if b.disabled else 1.0)
-	var bad: int = found.filter(func(f: Dictionary) -> bool: return f.level != "note").size()
-	var mission_waits: bool = desk.work == "map" and _mission_errors > 0
-	_count.tooltip_text = _say("problems.mission", {"count": _mission_errors}) if mission_waits else ""
+	var some: Array = found.filter(func(f: Dictionary) -> bool: return open and not first_steps.covers(f))
+	var bad: int = some.filter(func(f: Dictionary) -> bool: return f.level != "note").size()
+	var begun: int = first_steps.left() if open and desk.work == "mission" and bad == 0 and first_steps.is_wanted() else 0
+	var waits: int = _left_in_mission()
+	var mission_waits: bool = desk.work == "map" and waits > 0
+	_count.tooltip_text = _say("problems.mission", {"count": waits}) if mission_waits else ""
 	_count.text = _say("problems.none_map" if mission_waits else "problems.none") if bad == 0 else (_say("problems.one") if bad == 1 else _say("problems.many", {"count": bad}))
 	_count.get_meta("sign").kind = "good" if bad == 0 else "warn"
-	var worst: bool = found.any(func(f: Dictionary) -> bool: return f.level == "error")
+	var worst: bool = some.any(func(f: Dictionary) -> bool: return f.level == "error")
 	_count.get_meta("sign").colour = look.GOOD if bad == 0 else (look.THEIRS if worst else look.WARN)
+	if begun > 0:
+		_count.text = _say("problems.steps_left", {"count": begun}) if begun > 1 else _say("problems.step_left")
+		_count.tooltip_text = _say("problems.steps_tip")
+		_count.get_meta("sign").kind = "open"
+		_count.get_meta("sign").colour = look.ACCENT
 	for one in _works:
 		_works[one].disabled = not open or mode in ["loading", "dry"]
 	_walk.text = _say("top.back" if mode in ["walking", "loading"] else "top.walk")
@@ -2628,12 +2636,19 @@ func _fit_problems() -> void:
 
 func _fill_problems() -> void:
 	parts.clear(_problems)
-	for f in found.slice(0, 60):
+	var some: Array = found.filter(func(f: Dictionary) -> bool: return not first_steps.covers(f))
+	for f in some.slice(0, 60):
 		_problems.add_child(_problem_row(f))
-	if desk.work == "map" and _mission_errors > 0:
-		_problems.add_child(parts.button(_say("problems.to_mission", {"count": _mission_errors}), set_work.bind("mission"), "", "Ctrl+2"))
-	if found.is_empty():
-		_problems.add_child(parts.padded(look.paragraph(_say("problems.good" if desk.work == "map" else "problems.good_mission"), 3, 13, look.FAINT), 8, 2))
+	var waits := _left_in_mission()
+	if desk.work == "map" and waits > 0:
+		_problems.add_child(parts.button(_say("problems.to_mission", {"count": waits}), set_work.bind("mission"), "", "Ctrl+2"))
+	if some.is_empty():
+		_problems.add_child(parts.padded(look.paragraph(_say("problems.good" if desk.work == "map" else ("problems.good_mission" if found.is_empty() else "problems.good_so_far")), 3, 13, look.FAINT), 8, 2))
+
+
+# What a mission still needs, seen from the side of the map: the steps of the list while there is one, or else its mistakes.
+func _left_in_mission() -> int:
+	return maxi(first_steps.left(), 1) if _mission_errors > 0 and desk.edits != null and first_steps.is_wanted() else _mission_errors
 
 
 func _problem_row(f: Dictionary) -> Control:

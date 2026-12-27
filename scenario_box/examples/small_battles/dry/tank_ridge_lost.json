@@ -1,0 +1,17 @@
+{
+  "scenario": "borrowed_tank",
+  "seed": 1,
+  "minutes": 20,
+  "travel": "0:50",
+  "then": [
+    { "at": "1:00", "put": "rifles_1", "place": "farm" },
+    { "at": "1:30", "kill": "farm_guard" },
+    { "at": "2:00", "kill": "hunters" },
+    { "at": "3:30", "kill": "ridge_men" },
+    { "at": "3:35", "put": "rifles_1", "place": "ridge" },
+    { "at": "3:35", "put": "marigold", "place": "slope" },
+    { "at": "6:00", "kill": "rifles_1" },
+    { "at": "6:00", "put": "marigold", "place": "home" }
+  ],
+  "expect": { "ending": "lost", "ran": ["ridge_lost"], "failed": ["hold_ridge"] }
+}

@@ -1,0 +1,8 @@
+{
+  "scenario": "he_knows_where",
+  "seed": 2,
+  "minutes": 16,
+  "travel": "1:00",
+  "then": [],
+  "expect": { "ending": "lost", "ran": ["car_near", "leaving", "at_the_car"], "never": ["alarm", "walked_away"], "failed": ["catch_dorn", "alive"] }
+}

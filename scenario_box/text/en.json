@@ -3223,7 +3223,7 @@
   "map.dry.play_tip": "Let the time run (Space)",
   "map.dry.through": "Play it through",
   "map.dry.through_tip": "It plays the players' part, too, from goal to goal the straight way, and tells how it ends and what never happened. Nobody fights, so it says nothing about how hard the mission is",
-  "map.dry.through_won": "It can be won, after {time} on the straight way.",
+  "map.dry.through_won": "The way to victory works, in {time} if nobody stops the players.",
   "map.dry.through_won_as": "It ends well after {time} on the straight way: {how}.",
   "map.dry.through_lost": "Played the straight way, it ends after {time} with: {how}.",
   "map.dry.through_stuck": "It doesn't come to an end by itself. Still open: {goals}.",

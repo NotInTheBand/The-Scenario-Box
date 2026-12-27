@@ -215,6 +215,7 @@ What to know before changing them:
 - `anything.gd` is the list at Ctrl+K. Rows, tools and things are in it by themselves; a new button of the window needs its line in `_to_do`.
 - `carry.gd` is the clipboard of the mission side. Its text can come from a stranger, so `read` lets through only what it knows, and `put` renames with `edits.rename` in a small mission of its own.
 - Other words for a condition or a step, which makers know from other editors, stand in `en.json` under `map.also.<word>`.
+- `advice.gd` says the checker's findings to makers: what happens to the players, then what to do. The checker's own sentences are for people who write the file. After changing one there run `dev/tests/advice.gd`, and give a new one its line and its words (`map.problem.*`).
 - `mend.gd` offers what mends a problem with one click. It knows a problem by a part of the checker's sentence (`raw`), so after changing such a sentence run `mended` in `dev/editor`.
 - `last_try.gd` tells what ran in the last battle from the editor, from the story engine's notes. In `_note` a whole sentence with a full stop is something that didn't go as the maker wanted; `did` marks the step itself, which isn't shown.
 - `trigger_all.gd` shows all triggers while none is open. `same_for.gd` writes triggers once more for other groups, people or areas: a small mission of its own does the renaming, so every new way to name something follows by itself (`mentions.gd`). `_long_mission` in `dev/editor` has it write again what the makers of an example wrote by hand.

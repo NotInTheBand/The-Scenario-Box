@@ -944,6 +944,9 @@ func show_problems() -> void:
 	for f in window.found:
 		if str(f.get("id", "")) == _id and window._step_of(str(f.get("spot", ""))) == _wrong_at:
 			_wrong.add_child(look.paragraph(f.text, 5, 13, look.THEIRS if f.level == "error" else look.WARN))
+			var ways: Control = window.mend.buttons(f)
+			if ways != null:
+				_wrong.add_child(ways)
 
 var _wrong: Control
 var _wrong_at := ""

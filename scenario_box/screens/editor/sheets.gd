@@ -234,7 +234,10 @@ func _panel(id: String, into: VBoxContainer = _all) -> VBoxContainer:
 
 func _problems(id: String, into: VBoxContainer) -> void:
 	for f in sheet.window.found.filter(func(f: Dictionary) -> bool: return str(f.get("id", "")) == id).slice(0, 3):
-		into.add_child(sheet.look.paragraph(f.text, 2, 13, sheet.look.THEIRS if f.level == "error" else sheet.look.WARN))
+		into.add_child(sheet.look.paragraph(f.text, 3, 13, sheet.look.THEIRS if f.level == "error" else sheet.look.WARN))
+		var ways: Control = sheet.window.mend.buttons(f)
+		if ways != null:
+			into.add_child(ways)
 
 
 func _simple(id: String, text: String, small: String, into: VBoxContainer = _all) -> VBoxContainer:

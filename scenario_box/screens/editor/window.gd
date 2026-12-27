@@ -44,10 +44,16 @@ func _mission_found() -> Array:
 # The checker speaks to people who write the file. Here an event is called a trigger, and fields have other names.
 ## With `names`, what stands in quotes is shown as on the screen, too: "Sergeant Holt" and not "sergeant_holt".
 func _in_our_words(text: String, names := false) -> String:
-	if SAID_HERE.has(text):
-		return _say(SAID_HERE[text])
-	if text.ends_with("To stay, it needs the \"owner\" \"story\"."):
-		return _say("problem.ai_holds", {"who": _as_shown(text.get_slice("\"", 1))})
+	var better: Array = advice.on(text)
+	if not better.is_empty():
+		var values: Dictionary = better[1]
+		for key in values:
+			# Several names, as in "place" or "along".
+			var pieces: PackedStringArray = values[key].split("\"")
+			for i in range(1, pieces.size(), 2):
+				pieces[i] = _as_shown(pieces[i])
+			values[key] = "".join(pieces) if pieces.size() > 1 else _as_shown(values[key])
+		return _say("problem." + better[0], values)
 	# Every second piece stands between quotes, so it is a name.
 	var pieces: PackedStringArray = text.split("\"")
 	for i in range(0, pieces.size(), 2):
@@ -87,16 +93,6 @@ func _as_field(name: String) -> String:
 			return mission.words[one][name].menu
 	return _say("field." + name) if look.words.has("map.field." + name) else name
 
-const SAID_HERE := {
-	"This has to be an entry with { }.": "problem.empty",
-	"This event has no condition. Add \"when\".": "problem.no_when",
-	"An event sends this group, but it is there from the start. Add \"waits\": true.": "problem.not_waiting",
-	"A repeating event needs \"rest\", the time between two runs.": "problem.no_rest",
-	"No event ever finishes or fails this goal.": "problem.goal_open",
-	"This seat has no group, so its player has nobody to lead.": "problem.no_group",
-	"Nothing can end this scenario: it has no goal that counts, and no event that ends it.": "problem.no_end",
-	"Nothing can end this scenario: it ends by events, but no event has an \"end\" step.": "problem.no_end_step",
-}
 ## Where to look for something that is no single thing on the left.
 const WHERE_ELSE := {"seats": "seats", "posts": "posts", "unit_types": "unit_types", "events": "triggers", "stages": "triggers", "goals": "goals", "people": "people", "talks": "talks", "music": "music", "values": "values", "groups": "groups",
 	"briefing": "briefing", "difficulty": "difficulty", "endings": "endings", "lists": "groups"}
@@ -121,6 +117,7 @@ var same_for: RefCounted
 var last_try: RefCounted
 var leads: RefCounted
 var mend: RefCounted
+var advice: RefCounted
 var anything: RefCounted
 var place_here: RefCounted
 var missions: RefCounted
@@ -814,6 +811,7 @@ func _make_right() -> Control:
 	last_try.window = self
 	leads = scripts.leads.new()
 	leads.window = self
+	advice = scripts.advice.new()
 	mend = scripts.mend.new()
 	mend.window = self
 	anything = scripts.anything.new()
@@ -2656,23 +2654,8 @@ func _problem_row(f: Dictionary) -> Control:
 	var text: Label = look.paragraph(f.get("text", ""), 5, 13, look.INK)
 	text.custom_minimum_size.x = 240
 	words.add_child(text)
-	var ways: Array = mend.ways(f)
-	if not ways.is_empty():
-		var some := HFlowContainer.new()
-		some.add_theme_constant_override("h_separation", 6)
-		some.add_theme_constant_override("v_separation", 4)
-		for way in ways:
-			var press: Button = parts.button(way[0], way[1])
-			press.add_theme_font_size_override("font_size", look.px(13))
-			for state in ["normal", "hover", "pressed", "focus"]:
-				var small: StyleBoxFlat = press.get_theme_stylebox(state).duplicate()
-				small.set_content_margin(SIDE_TOP, 2)
-				small.set_content_margin(SIDE_BOTTOM, 2)
-				small.set_content_margin(SIDE_LEFT, 8)
-				small.set_content_margin(SIDE_RIGHT, 8)
-				press.add_theme_stylebox_override(state, small)
-			press.custom_minimum_size.y = 0
-			some.add_child(press)
+	var some: Control = mend.buttons(f)
+	if some != null:
 		words.add_child(look.gap(2))
 		words.add_child(some)
 	if id != "" or f.get("at") is Array or _row_for(f) != "" or f.has("test"):

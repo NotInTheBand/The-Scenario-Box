@@ -1953,7 +1953,7 @@ func _can_end() -> void:
 		var g := _entry(_part("goals"), n)
 		if _is(g.get("waits"), true) and not _seen.has("start:" + n):
 			_say("warning", "goals.%s" % n, "This goal waits, but no event ever starts it.")
-		if g.get("do") is String and g.do == "story" and not (_seen.has("finish:" + n) or _seen.has("fail:" + n)):
+		if g.get("do") is String and g.do == "story" and not _is(g.get("unless_failed"), true) and not (_seen.has("finish:" + n) or _seen.has("fail:" + n)):
 			_say("warning", "goals.%s" % n, "No event ever finishes or fails this goal.")
 		elif _is(g.get("unless_failed"), true) and not _seen.has("fail:" + n):
 			_say("warning", "goals.%s" % n, "No event ever fails this goal, so everybody reaches it.")

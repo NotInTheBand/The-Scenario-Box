@@ -116,6 +116,7 @@ func _own_missions() -> void:
 	await _a_convoy()
 	await _ground_stays()
 	await _mended()
+	await _advised()
 	await _goal_after_goal()
 	await _long_mission()
 	await _change_of_mind()
@@ -6622,6 +6623,75 @@ func _mended() -> void:
 	w._wait_check = 0.0
 	await t._wait(0.45)
 	ok("a trigger for those who wait, whole from the start", desk.chosen.size() == 1 and mission.entry(desk.chosen[0]).do == [{"send": "late"}] and not w.found.any(func(f: Dictionary) -> bool: return str(f.get("raw", "")).contains("no event ever sends")))
+
+
+## The rest of the list: every problem says what happens to players, and most have a button that mends it.
+func _advised() -> void:
+	print("--- problems as advice")
+	w.work_on(w.files.fresh("Advice"), false)
+	w._close_picker()
+	edits.set_part(["map", "code"], "W2-MADE-UP-1")
+	w.set_work("mission")
+	desk.take_layer("groups")
+	edits.set_part(["stages"], ["first", "second"])
+	mission.add("people", {"name": "Ann", "side": "west"}, "ann")
+	mission.add("people", {"name": "Bo", "side": "west", "skill": "veteran"}, "bo")
+	mission.add("groups", {"name": "Squad", "side": "west", "seat": "first", "units": ["rifles"], "at": [-100, 0], "people": ["ann"]}, "squad")
+	mission.add("groups", {"name": "Guards", "side": "east", "owner": "story", "units": ["rifles"], "at": [100, 0]}, "guards")
+	mission.add("places", {"name": "Bridge", "at": [0, 0], "radius": 40}, "bridge")
+	mission.add("places", {"name": "Round", "path": [[0, 0], [50, 50]]}, "round")
+	mission.add("values", {"type": "number", "start": 0}, "left")
+	mission.add("goals", {"do": "story", "text": "Find out"}, "find_out")
+	mission.add("goals", {"do": "story", "unless_failed": true, "text": "Stay unseen"}, "unseen")
+	mission.add("talks", {"kind": "story", "lines": [{"who": "ann", "say": "Only {shots} shots left."}], "then_ask": {"text": "Go on?", "within": "0:30", "choices": []}}, "asks")
+	mission.add("events", {"name": "Early", "when": {"after": "0:10"}, "do": [{"talk": "asks"}]}, "early")
+	mission.add("events", {"name": "Nothing", "when": {"after": "0:30"}, "do": []}, "nothing")
+	mission.add("events", {"name": "Whenever", "do": [{"say_nothing": 1}]}, "whenever")
+	mission.add("events", {"name": "Again", "when": {"enters": "bridge", "who": "west"}, "do": [{"wait_until": {"gone": "guards"}}], "repeat": {}}, "again")
+	mission.add("events", {"name": "Walk", "when": {"ran_out": "left"}, "do": [{"order": "guards", "do": "patrol", "along": "round", "and_wait": true}, {"order": "guards", "do": "move"}]}, "walk")
+	mission.add("events", {"name": "Dead", "when": {"dead": "bo"}, "do": [{"set": "left", "to": 1}]}, "dead")
+	w._wait_check = 0.0
+	await t._wait(0.5)
+	var plain := true
+	for f in w.found:
+		if f.text == w._in_our_words("") or w.advice.on(f.raw).is_empty():
+			plain = false
+			print("     no advice for: ", f.raw)
+	ok("the checker's own words are nowhere", plain)
+	await t.shot("57-advice")
+	var offered := {}
+	for f in w.found:
+		for way in w.mend.ways(f):
+			offered[way[0]] = f.raw
+	print("    ", offered.keys())
+	for key in [["choose_when"], ["choose_step"], ["choose_now"], ["rest"], ["only_once"], ["rounds"], ["dont_wait"], ["trigger_finishes"], ["trigger_fails"], ["counts_down"], ["add_answers"],
+			["make_value", {"name": "shots"}], ["into_group", {"who": "Bo"}], ["soldier", {"who": "Bo"}], ["soldier", {"who": "Ann"}], ["take_out"]]:
+		ok("there is a button for " + key[0], offered.has(say("mend." + key[0], key[1] if key.size() > 1 else {})))
+	# Those that are done with the click itself.
+	for key in [["rest"], ["give_up"], ["rounds"], ["counts_down"], ["add_answers"], ["make_value", {"name": "shots"}], ["soldier", {"who": "Ann"}], ["take_out"]]:
+		var text := say("mend." + key[0], key[1] if key.size() > 1 else {})
+		var before := {}
+		for f in w.found:
+			for way in w.mend.ways(f):
+				if way[0] == text and before.is_empty():
+					before = f
+					way[1].call()
+		w._wait_check = 0.0
+		await t._wait(0.45)
+		ok("and it mends it: " + text, not before.is_empty() and not w.found.any(func(f: Dictionary) -> bool: return f.get("raw") == before.raw and f.get("id") == before.get("id")))
+		w.blank.close()
+	for key in ["choose_when", "choose_step", "trigger_finishes"]:
+		for f in w.found:
+			for way in w.mend.ways(f):
+				if way[0] == say("mend." + key):
+					way[1].call()
+					break
+		await t._wait(0.4)
+		ok("a list to choose from: " + key, w.blank.is_open() and desk.chosen.size() == 1 and mission.part_of(desk.chosen[0]) == "events")
+		if key == "choose_when":
+			await t.shot("58-advice-choose")
+		w.blank.close()
+		await t._wait(0.1)
 
 
 ## The dry run plays the players' part, and a group is pulled somewhere on its map.

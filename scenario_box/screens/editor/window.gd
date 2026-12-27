@@ -122,6 +122,7 @@ var hand: RefCounted
 var files: RefCounted
 var first_steps: RefCounted
 var by_keys: RefCounted            # what lies over the editor, without a mouse
+var aim: RefCounted                # and placing things on the flat map
 var quick: RefCounted
 var ready_made: RefCounted:
 	get:
@@ -940,6 +941,8 @@ func _make_right() -> Control:
 	_details.mission_details = scripts.mission_details.new()
 	_details.mission_details.window = self
 	by_keys = scripts.by_keys.new()
+	aim = scripts.aim.new()
+	aim.window = self
 	first_steps = scripts.first_steps.new()
 	first_steps.window = self
 	first_steps.setup()
@@ -3368,6 +3371,9 @@ func _fill_hint() -> void:
 	if not _pick.is_empty():
 		_hint.text = ""              # the bar above says it
 		return
+	if aim.hint() != "":
+		_hint.text = _say(aim.hint())
+		return
 	if hand.measuring:
 		_hint.text = _say("hint.measure")
 		return
@@ -3499,6 +3505,8 @@ func _draw_hand(on: Control, shown: Control) -> void:
 	_draw_spot(on, shown)
 	if hand.view == shown:
 		hand.draw(on)
+		if hand.view == view:
+			aim.draw(on)
 	elif beside:
 		hand.draw_beside(on, shown)
 		var p: Vector2 = hand.view.to_map(hand.pointer)
@@ -3691,6 +3699,8 @@ func _view_input(event: InputEvent) -> void:
 			return
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			link.clicked(view.to_map(event.position))
+	if event is InputEventMouse:
+		aim.leave(event.position)
 	if hand.input(event):
 		view.accept_event()
 	if beside:
@@ -3895,9 +3905,10 @@ func _key(event: InputEventKey, writing: bool) -> bool:
 		return false            # these move the camera there, or mean nothing
 	match event.keycode:
 		KEY_ENTER, KEY_KP_ENTER:
-			if hand.draft.is_empty():
-				return false
-			hand.finish_draft()
+			if not aim.enter():
+				if hand.draft.is_empty():
+					return false
+				hand.finish_draft()
 		KEY_BACKSPACE:
 			if hand.measuring:
 				if not hand.tape.is_empty():
@@ -3909,7 +3920,9 @@ func _key(event: InputEventKey, writing: bool) -> bool:
 				hand.undo_draft()
 		KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN:
 			var way: Vector2 = ARROWS[event.keycode]
-			if desk.chosen.is_empty():
+			if aim.arrow(way, event.shift_pressed):
+				pass
+			elif desk.chosen.is_empty():
 				view.pan(-way * 60.0)
 			else:
 				desk.nudge(way * (10.0 if event.shift_pressed else 1.0))

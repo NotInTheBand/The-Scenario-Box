@@ -605,6 +605,11 @@ func show(message: Dictionary) -> bool:
 		return true
 	if _talk == null:
 		return kind == "paused"
+	# The last news of the battle come behind its end. They may not build the panel up again beside the closing screen.
+	if _ending != null and kind in ["counter", "goal", "call"]:
+		if kind == "counter" and message.has("need"):
+			_ending.score(_counted(message))
+		return true
 	match kind:
 		"card":
 			var card := _words(message.get("text", ""), message.get("with"))
@@ -642,9 +647,7 @@ func show(message: Dictionary) -> bool:
 			offered.text = _words(message.get("text", ""), message.get("with"))
 			_talk.show_call(offered)
 		"counter":
-			var one := message.duplicate()
-			one.text = _words(message.get("text", ""), message.get("with"))
-			_talk.show_counter(one)
+			_talk.show_counter(_counted(message))
 		"sign":
 			_sign(message)
 		"mark":
@@ -937,6 +940,16 @@ func _goal(message: Dictionary) -> Dictionary:
 	return out
 
 
+# A counter in the player's words.
+func _counted(message: Dictionary) -> Dictionary:
+	var one := message.duplicate()
+	one.text = _words(message.get("text", ""), message.get("with"))
+	# A score with nothing but the name of this player's own side: which of the two is mine?
+	if message.has("need") and _side() != "" and one.text.to_lower() == _side().replace("_", " "):
+		one.text = "%s  ·  %s" % [one.text, look.say("end.you")]
+	return one
+
+
 ## [ending, whether it is won], for the player at this computer. Where people lead two sides, "won" for one is "lost" for the other.
 func how_it_ended(message: Dictionary) -> Array:
 	var name := str(message.get("ending", ""))
@@ -995,6 +1008,8 @@ func _end(message: Dictionary) -> void:
 	if str(message.get("next", "")) != "":
 		shown.next = str(message.next)
 		shown.next_is = _table(message.get("next_is"))
+	if _talk != null:
+		shown.scores = _talk.scores().slice(0, 4)
 	if message.get("over") is Dictionary:
 		shown.over = message.over
 	shown.decided = _said_so_far.filter(func(x: Dictionary) -> bool: return x.get("asked") is String).slice(-_scripts.ending.MOST_DECIDED)

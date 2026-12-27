@@ -1,0 +1,10 @@
+{
+  "scenario": "three_bells",
+  "seed": 1,
+  "minutes": 20,
+  "seats": { "west_line": "player" },
+  "note": "One person against an AI that takes it gently: no barrage from it",
+  "then": [{ "at": "1:30", "put": "west_squad_1", "place": "church" }, { "at": "3:20", "call": "west_shells" }],
+  "answers": { "west_where": 3, "how_hard_west": 1 },
+  "expect": { "winner": "west", "ran": ["how_hard", "east_without_people"], "never": ["east_calls_shells"] }
+}

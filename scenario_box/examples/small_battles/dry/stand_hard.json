@@ -3,14 +3,18 @@
   "seed": 1,
   "minutes": 16,
   "travel": "0:40",
-  "note": "On hard, some of the third attack comes around the back",
+  "note": "On hard somebody has to clear the wood for the relief",
   "chosen": { "difficulty": "hard" },
   "answers": { "opening": 3 },
   "then": [
     { "at": "2:10", "kill": "first_wave" },
     { "at": "4:20", "kill": "second_wave" },
-    { "at": "6:50", "kill": "flank" },
-    { "at": "7:00", "kill": "third_wave" }
+    { "at": "6:00", "kill": "third_wave" },
+    { "at": "8:30", "kill": "wood_men" }
   ],
-  "expect": { "ending": "all_here", "ran": ["mines_east", "flank"] }
+  "expect": {
+    "ending": "all_here",
+    "ran": ["mines_east", "wood_waits", "wood_clear"],
+    "done": ["clear_wood"]
+  }
 }

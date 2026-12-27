@@ -91,6 +91,9 @@ var _wrong: VBoxContainer
 
 
 func _list() -> void:
+	if mission.ids("unit_types").is_empty():
+		_all.add_child(parts.nothing_yet(say("unit_types.about"), [[say("new.unit_types"), sheet.window.begin_entry.bind("unit_types")]]))
+		return
 	_all.add_child(look.paragraph(say("unit_types.about"), 6, 14, look.SOFT))
 	_all.add_child(look.gap(4))
 	for id in mission.ids("unit_types"):

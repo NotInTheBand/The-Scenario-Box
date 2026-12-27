@@ -39,7 +39,7 @@ func show_to(seat: String) -> void:
 		units[kind] = window.mission.unit_name(kind)
 	var screens: Node = parts["screens/screens.gd"].new()
 	screens._scripts = parts["screens/screens.gd"].Parts.new()
-	screens._scripts.load_script = func(file: String) -> Variant: return load_part.call("screens/%s" % file)
+	screens._scripts.load_script = func(file: String) -> Variant: return load_part.call("screens/" + file)
 	# The editor draws its whole window larger. Players get larger letters instead, so this one does, too.
 	screens.look = window.look.twin()
 	window.look.share(screens.look)

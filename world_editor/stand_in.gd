@@ -123,8 +123,10 @@ func _all_drawn(map: Dictionary, country: Dictionary) -> Dictionary:
 	var half: float = map_data.half_of(map)
 	if half <= 0.0 or not LAYERS.all(func(n: String) -> bool: return "country." + n in map_data.ONLY_DRAWN or country.get(n) is Dictionary):
 		return {}
-	return _sound({"code": str(map.get("code", "")), "game": str(map.get("game", "")), "half": half, "country": country.duplicate(true), "streets": [],
+	var out := _sound({"code": str(map.get("code", "")), "game": str(map.get("game", "")), "half": half, "country": country.duplicate(true), "streets": [],
 		"bridges": own_land.bridges(country), "problems": []})
+	# All of it is the maker's. Without this the check takes a road that leads nowhere for the map's own, and keeps quiet about it.
+	return out.merged({"own": true}) if not out.is_empty() else out
 
 
 # The scenario may be damaged or half done, and the 3D view believes everything in a survey. The check names what is left out here.

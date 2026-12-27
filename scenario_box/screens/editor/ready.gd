@@ -208,6 +208,7 @@ func _show() -> void:
 # The sentence with its blanks, and below it what comes of it.
 func _fill() -> void:
 	parts.clear(_sentence)
+	var next: Button = null
 	var flow := HFlowContainer.new()
 	flow.add_theme_constant_override("h_separation", 5)
 	flow.add_theme_constant_override("v_separation", 8)
@@ -226,6 +227,8 @@ func _fill() -> void:
 			var chip: Button = window.blank.chip(bit, func(at: Button) -> void: _ask(blank, at.get_global_rect()), 16)
 			if bit.has("shown"):
 				chip.tooltip_text = look.plain(window.tell.value_text(bit.kind, bit.value), 600)
+			if next == null and bit.value == null:
+				next = chip
 			# A full stop or a comma stays with its blank.
 			var close: HBoxContainer = look.row(1)
 			close.add_child(chip)
@@ -250,6 +253,13 @@ func _fill() -> void:
 		_sentence.add_child(ends)
 	_sentence.add_child(look.paragraph(say(which + ".about"), 6, 13, look.SOFT))
 	_go.disabled = values.values().has(null)
+	_wait_for_enter.call_deferred(next if next != null else _go)
+
+
+# Enter goes on: to the first empty blank, and with none left it makes the trigger.
+func _wait_for_enter(on: Variant) -> void:
+	if is_instance_valid(on) and on.is_inside_tree() and is_open() and not window.blank.is_open():
+		window.by_keys.ready(on)
 
 
 func _ask(blank: String, near: Rect2) -> void:

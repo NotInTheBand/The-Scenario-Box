@@ -4,6 +4,7 @@
   "title": "@last_truck.title",
   "about": "@last_truck.about",
   "minutes": 13,
+  "difficulty": { "says": { "easy": "@level.easy", "hard": "@level.hard" } },
   "tried_with": [],
   "needs": [],
   "note": "Comes after The Sallow Bridge, but can be played on its own. The land is drawn, so the map code only gives its season and size. x grows to the east and z to the south.",
@@ -15,7 +16,28 @@
       "big_barn": { "kind": "barn", "at": [-26, -20], "size": [12, 7.5], "facing": 180 },
       "small_barn": { "kind": "barn", "at": [26, 14], "size": [11, 7], "facing": 270 }
     },
+    "props": {
+      "east_wall": { "kind": "stone_wall", "points": [[74, -36], [77, -12]], "tall": 1.1 },
+      "east_wall_2": { "kind": "stone_wall", "points": [[77, 12], [74, 36]], "tall": 1.1 },
+      "north_wall": { "kind": "stone_wall", "points": [[-46, -46], [12, -48]], "tall": 1.1 },
+      "tree_1": { "kind": "tree", "at": [46, -46], "tall": 8, "seed": 1 },
+      "tree_2": { "kind": "tree", "at": [-54, -32], "tall": 8, "seed": 2 },
+      "tree_3": { "kind": "tree", "at": [50, 42], "tall": 8, "seed": 3 },
+      "tree_4": { "kind": "tree", "at": [-52, 36], "tall": 8, "seed": 4 },
+      "bale_1": { "kind": "bale", "at": [-42, -4], "seed": 1 },
+      "bale_2": { "kind": "bale", "at": [-46, 27], "seed": 2 },
+      "bale_3": { "kind": "bale", "at": [-43, 29], "seed": 3 },
+      "road_tree_1": { "kind": "tree", "at": [-100, -15], "tall": 8, "seed": 20 },
+      "road_tree_2": { "kind": "tree", "at": [-134, 14], "tall": 11, "seed": 21 },
+      "road_tree_3": { "kind": "tree", "at": [-196, 16], "tall": 9, "seed": 22 },
+      "road_tree_4": { "kind": "tree", "at": [-236, 14], "tall": 12, "seed": 23 }
+    },
     "country": {
+      "fields": {
+        "east_field": { "kind": "stubble", "outline": [[92, -112], [240, -116], [246, 40], [96, 44]] },
+        "west_field": { "kind": "green", "outline": [[-150, 18], [-62, 22], [-60, 80], [-146, 82]] },
+        "crossroads_field": { "kind": "green", "outline": [[-288, -130], [-160, -124], [-166, -20], [-290, -18]] }
+      },
       "towns": { "hamlet": { "kind": "town", "at": [-310, -270], "radius": 50, "name": "Lower Sallow", "seed": 6 } },
       "roads": {
         "main_road": { "points": [[-620, 0], [-310, 0], [-150, 0], [-20, 2], [5, 60], [15, 220], [30, 400], [34, 620]] },
@@ -24,11 +46,11 @@
       },
       "rivers": {},
       "woods": {
-        "north_east_wood": { "outline": [[300, -300], [420, -310], [430, -200], [310, -190]], "density": 70 },
-        "south_east_wood": { "outline": [[110, 210], [250, 200], [260, 310], [120, 320]], "density": 70 },
-        "south_west_wood": { "outline": [[-190, 90], [-80, 96], [-84, 200], [-180, 210]], "density": 70 },
-        "north_wood": { "outline": [[-140, -240], [20, -250], [30, -150], [-130, -140]], "density": 70 },
-        "west_wood": { "outline": [[-500, 110], [-390, 120], [-400, 220], [-490, 230]], "density": 60 }
+        "north_east_wood": { "outline": [[311, -291], [338, -307], [379, -302], [413, -303], [420, -255], [416, -211], [389, -199], [349, -188], [321, -202], [303, -245]], "density": 70 },
+        "south_east_wood": { "outline": [[122, 218], [154, 203], [203, 204], [236, 213], [251, 255], [247, 301], [211, 309], [168, 313], [129, 312], [120, 265]], "density": 70 },
+        "south_west_wood": { "outline": [[-176, 105], [-135, 94], [-87, 103], [-85, 148], [-95, 188], [-132, 204], [-169, 195], [-188, 172], [-186, 130]], "density": 70 },
+        "north_wood": { "outline": [[-124, -231], [-98, -240], [-60, -242], [-21, -246], [4, -238], [31, -200], [18, -156], [-9, -146], [-50, -149], [-91, -141], [-115, -151], [-130, -190]], "density": 70 },
+        "west_wood": { "outline": [[-490, 121], [-445, 114], [-397, 126], [-392, 170], [-410, 209], [-445, 223], [-480, 217], [-498, 192], [-502, 148]], "density": 60 }
       },
       "plateaus": {},
       "starts": { "west_start": { "at": [-420, 0], "side": "west" }, "east_start": { "at": [32, 480], "side": "east" } }
@@ -449,7 +471,7 @@
       "do": [
         { "finish": "hold_farm" },
         { "hide": "aboard" },
-        { "fail": "stop_south" },
+        { "drop": "stop_south" },
         { "order": "trucks", "do": "move", "along": "west_road" },
         { "send": "cut_off" },
         { "start": "clear_crossroads" },

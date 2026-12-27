@@ -1,0 +1,13 @@
+{
+  "scenario": "convoy",
+  "seed": 1,
+  "minutes": 16,
+  "travel": "0:40",
+  "note": "Eleven people in a cellar get their bread first",
+  "answers": { "clear": 1 },
+  "then": [{ "at": "2:00", "kill": "village_guard" }, { "at": "4:30", "kill": "raiders" }],
+  "expect": {
+    "ending": "eleven_less",
+    "ran": ["bread_first"]
+  }
+}

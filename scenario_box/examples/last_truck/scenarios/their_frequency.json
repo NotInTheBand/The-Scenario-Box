@@ -4,6 +4,7 @@
   "title": "@their_frequency.title",
   "about": "@their_frequency.about",
   "minutes": 15,
+  "difficulty": { "says": { "easy": "@their_frequency.level.easy", "hard": "@their_frequency.level.hard" } },
   "tried_with": [],
   "needs": [],
   "note": "Three targets in any order; one is enough to leave. What is destroyed here is missing in the last mission. The land is drawn, so the map code only gives its season and size.",
@@ -20,7 +21,28 @@
       "fuel_barn": { "kind": "barn", "at": [318, 240], "size": [12, 7.5], "facing": 0 },
       "fuel_shed": { "kind": "barn", "at": [272, 192], "size": [12, 7.5], "facing": 90 }
     },
+    "props": {
+      "farm_wall": { "kind": "stone_wall", "points": [[152, -54], [156, -20]], "tall": 1.1 },
+      "fuel_fence": { "kind": "fence", "points": [[286, 252], [330, 258]] },
+      "crates_1": { "kind": "crates", "at": [284, 208], "seed": 1 },
+      "crates_2": { "kind": "crates", "at": [330, 222], "seed": 2 },
+      "crates_3": { "kind": "crates", "at": [333, 225], "seed": 3 },
+      "bale_1": { "kind": "bale", "at": [113, -14], "seed": 1 },
+      "bale_2": { "kind": "bale", "at": [116, -18], "seed": 2 },
+      "tree_1": { "kind": "tree", "at": [144, -58], "tall": 8, "seed": 1 },
+      "tree_2": { "kind": "tree", "at": [108, -46], "tall": 8, "seed": 2 },
+      "tree_3": { "kind": "tree", "at": [160, -60], "tall": 8, "seed": 3 },
+      "road_tree_1": { "kind": "tree", "at": [-240, 20], "tall": 8, "seed": 20 },
+      "road_tree_2": { "kind": "tree", "at": [-206, 48], "tall": 11, "seed": 21 },
+      "road_tree_3": { "kind": "tree", "at": [-130, 8], "tall": 9, "seed": 22 },
+      "road_tree_4": { "kind": "tree", "at": [-20, 36], "tall": 12, "seed": 23 }
+    },
     "country": {
+      "fields": {
+        "start_field": { "kind": "green", "outline": [[-290, -92], [-160, -96], [-158, 8], [-284, 20]] },
+        "middle_field": { "kind": "stubble", "outline": [[-118, 62], [40, 42], [46, 190], [-88, 200]] },
+        "fuel_field": { "kind": "stubble", "outline": [[252, 32], [330, 28], [300, 112], [244, 110]] }
+      },
       "towns": { "veld": { "kind": "town", "at": [-60, 340], "radius": 50, "name": "Veld", "seed": 17 } },
       "roads": {
         "west_road": { "points": [[-800, 90], [-500, 70], [-200, 30], [60, 10], [130, 14], [420, 0], [800, -10]] },
@@ -30,13 +52,13 @@
       },
       "rivers": {},
       "woods": {
-        "gun_wood": { "outline": [[45, -364], [187, -370], [195, -240], [57, -230]], "density": 75 },
-        "mid_wood": { "outline": [[-145, -199], [17, -205], [25, -65], [-133, -55]], "density": 75 },
-        "south_wood": { "outline": [[65, 81], [227, 75], [235, 195], [77, 205]], "density": 75 },
-        "fuel_wood": { "outline": [[335, 241], [497, 235], [505, 355], [347, 365]], "density": 75 },
-        "home_wood": { "outline": [[-525, -114], [-343, -120], [-335, -10], [-513, 0]], "density": 75 },
-        "north_wood": { "outline": [[-290, -464], [-78, -470], [-70, -340], [-278, -330]], "density": 70 },
-        "east_wood": { "outline": [[430, -269], [602, -275], [610, -115], [442, -105]], "density": 70 }
+        "gun_wood": { "outline": [[60, -352], [91, -369], [139, -364], [178, -361], [189, -327], [191, -284], [182, -251], [149, -237], [102, -228], [70, -244], [57, -276], [45, -320]], "density": 75 },
+        "mid_wood": { "outline": [[-126, -184], [-102, -197], [-64, -200], [-22, -207], [7, -195], [21, -159], [23, -112], [13, -74], [-17, -67], [-54, -64], [-95, -55], [-122, -67], [-141, -102], [-137, -150]], "density": 75 },
+        "south_wood": { "outline": [[81, 92], [105, 79], [146, 79], [185, 80], [208, 91], [234, 114], [231, 155], [215, 182], [196, 199], [156, 195], [118, 200], [90, 194], [76, 163], [68, 122]], "density": 75 },
+        "fuel_wood": { "outline": [[346, 248], [377, 242], [416, 235], [458, 233], [479, 250], [504, 274], [500, 315], [486, 342], [467, 360], [426, 364], [388, 359], [356, 357], [342, 324], [336, 282]], "density": 75 },
+        "home_wood": { "outline": [[-513, -108], [-480, -116], [-435, -123], [-387, -121], [-359, -109], [-335, -65], [-353, -20], [-380, -8], [-424, -6], [-468, -3], [-496, -13], [-514, -39], [-523, -76]], "density": 75 },
+        "north_wood": { "outline": [[-266, -451], [-246, -464], [-205, -465], [-163, -465], [-117, -473], [-103, -453], [-71, -428], [-74, -383], [-84, -348], [-112, -338], [-153, -336], [-194, -339], [-236, -333], [-254, -348], [-282, -375], [-292, -420]], "density": 70 },
+        "east_wood": { "outline": [[444, -257], [474, -268], [516, -270], [559, -273], [581, -254], [605, -236], [603, -195], [608, -155], [594, -129], [570, -109], [526, -114], [487, -114], [454, -118], [440, -147], [430, -187], [435, -227]], "density": 70 }
       },
       "plateaus": {},
       "starts": { "west_start": { "at": [-520, 72], "side": "west" }, "east_start": { "at": [600, -4], "side": "east" } }
@@ -204,6 +226,15 @@
         { "who": "voss", "say": "@their_frequency.tarn.2", "by": "radio" }
       ]
     },
+    "hauke_asks": {
+      "kind": "story",
+      "lines": [
+        { "who": "hauke", "say": "@their_frequency.hauke_asks.1", "by": "radio" },
+        { "who": "depot", "say": "@their_frequency.hauke_asks.2", "by": "radio" },
+        { "who": "hauke", "say": "@their_frequency.hauke_asks.3", "by": "radio" },
+        { "who": "lind", "say": "@their_frequency.hauke_asks.4", "by": "near" }
+      ]
+    },
     "hauke": {
       "kind": "story",
       "lines": [
@@ -262,6 +293,7 @@
       ]
     },
     "five_minutes": { "kind": "story", "lines": [{ "who": "voss", "say": "@their_frequency.five_minutes.1", "by": "radio" }] },
+    "go_on_later": { "kind": "battle", "lines": [{ "who": "voss", "say": "@their_frequency.go_on_later.1", "by": "radio" }] },
     "go_on": { "kind": "battle", "lines": [{ "who": "voss", "say": "@their_frequency.go_on.1", "by": "radio" }] },
     "two_minutes": { "kind": "battle", "lines": [{ "who": "voss", "say": "@their_frequency.two_minutes.1", "by": "radio" }] },
     "lind_down": { "kind": "story", "lines": [{ "who": "reyk", "say": "@their_frequency.lind_down.1", "by": "radio" }] },
@@ -347,7 +379,19 @@
       ]
     },
     "net_1": { "when": { "all": [{ "after": "0:50" }, { "not": { "value": "loud" } }] }, "do": [{ "talk": "net_1" }] },
-    "net_2": { "when": { "all": [{ "after": "2:20" }, { "not": { "value": "loud" } }] }, "do": [{ "talk": "net_2" }] },
+    "hauke_asks": {
+      "when": {
+        "all": [
+          { "after": "1:30" },
+          { "not": { "value": "loud" } },
+          { "value": "doctor", "equals": "rescued" },
+          { "not": { "value": "truce" } }
+        ]
+      },
+      "do": [{ "talk": "hauke_asks" }],
+      "note": "Whoever took the doctor away at once hears what became of the boy on her table"
+    },
+    "net_2": { "when": { "all": [{ "after": "1:55" }, { "not": { "value": "loud" } }] }, "do": [{ "talk": "net_2" }] },
     "net_3": { "when": { "all": [{ "after": "3:40" }, { "not": { "value": "loud" } }] }, "do": [{ "talk": "net_3" }] },
     "voice_guns": {
       "when": {
@@ -487,10 +531,13 @@
       "do": [{ "talk": "halfway" }]
     },
     "five_minutes": { "when": { "value": "light_left", "at_most": 300 }, "do": [{ "talk": "five_minutes" }] },
+    "go_on_later": {
+      "when": { "all": [{ "after": "6:30" }, { "enters": "start", "who": "lantern", "share": "half" }, { "value": "targets", "equals": 0 }] },
+      "do": [{ "talk": "go_on_later" }]
+    },
     "go_on": {
       "when": { "enters": "start", "who": "lantern", "share": "half" },
       "stays_true": "2:00",
-      "repeat": { "most": 3, "rest": "2:30" },
       "do": [{ "if": { "value": "targets", "equals": 0 }, "then": [{ "talk": "go_on" }] }]
     },
     "pick_one": {
@@ -513,6 +560,9 @@
       "stays_true": "0:05",
       "do": [
         { "finish": "go_home" },
+        { "drop": "guns" },
+        { "drop": "fuel" },
+        { "drop": "strake" },
         {
           "if": { "value": "targets", "equals": 1 },
           "then": [{ "end": "one_down" }],

@@ -1,0 +1,14 @@
+{
+  "scenario": "last_stand",
+  "seed": 1,
+  "minutes": 18,
+  "travel": "0:40",
+  "note": "Nobody clears the wood: the relief comes late",
+  "chosen": { "difficulty": "hard" },
+  "then": [{ "at": "2:10", "kill": "first_wave" }, { "at": "4:20", "kill": "second_wave" }, { "at": "6:00", "kill": "third_wave" }],
+  "expect": {
+    "ending": "long_way",
+    "ran": ["wood_around"],
+    "failed": ["clear_wood"]
+  }
+}

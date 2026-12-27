@@ -488,7 +488,7 @@ func _fill_page(wait := false) -> void:
 	if not screens.page_is_open():
 		screens.tell_notice(_notice(gone.is_empty()))
 	screens.show_page(library.entries(_folders() + _received(), _running().keys(), wait),
-		"" if gone.is_empty() else "Defilade has changed, and The Scenario Box needs an update before it can start battles again.")
+		"" if gone.is_empty() else "Defilade has changed, and The Scenario Box needs an update before it can start battles again. Look for a newer version where you got this one.")
 
 
 # Packs are checked beside the game (format/check_job.gd), and the page or window hears of each that is done.
@@ -1259,7 +1259,7 @@ func _open_together() -> void:
 	var gone: Array = battle.field.missing()
 	var mods := _running()
 	online.know_mods(mods.keys().map(func(id): return {"id": id, "name": mods[id].manifest.get("name", id), "version": mods[id].manifest.get("version", ""), "folder": mods[id].dir}))
-	var why: String = online.look() if gone.is_empty() else "Defilade has changed, and The Scenario Box needs an update before it can start battles again."
+	var why: String = online.look() if gone.is_empty() else "Defilade has changed, and The Scenario Box needs an update before it can start battles again. Look for a newer version where you got this one."
 	screens.eye_key = _eye_key()
 	screens.show_together(library.entries(_folders() + _received(), mods.keys()), why, _lobby_picture)
 	online.show_again()

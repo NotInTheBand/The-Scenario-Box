@@ -90,7 +90,7 @@ func _wrong() -> Array:
 ## Whether the list says it already. A mission that has just been begun isn't wrong because it has no goal yet.
 func covers(f: Dictionary) -> bool:
 	var said: Array = window.advice.on(str(f.get("raw", "")))
-	var step: String = {"no_end": "goal", "no_group": "ours"}.get(said[0] if not said.is_empty() else "", "")
+	var step: String = {"no_map": "map", "no_end": "goal", "no_group": "ours"}.get(said[0] if not said.is_empty() else "", "")
 	return step != "" and is_beginning() and not is_done(step)
 
 
@@ -159,6 +159,10 @@ func called(step: String) -> String:
 	return _say("next.goal_each" if step == "goal" and mission.led_by_players().size() > 1 else "next." + step)
 
 
+func about(step: String) -> String:
+	return _say("next.about_" + ("ours" if step == "theirs" and mission.led_by_players().size() > 1 else step))
+
+
 func do_it(step: String) -> void:
 	match step:
 		"map":
@@ -204,7 +208,7 @@ func _row(all: VBoxContainer, step: String, is_next: bool) -> void:
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	text.add_child(look.paragraph(called(step), 2, 14, look.INK if is_next else look.SOFT, 600 if is_next else 400))
 	if is_next:
-		text.add_child(look.paragraph(_say("next.about_" + ("ours" if step == "theirs" and mission.led_by_players().size() > 1 else step)), 4, 13, look.FAINT))
+		text.add_child(look.paragraph(about(step), 4, 13, look.FAINT))
 	row.add_child(text)
 	all.add_child(row)
 	if is_next:

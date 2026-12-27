@@ -1,6 +1,6 @@
 {
   "scenario": "nine_loads",
-  "seed": 1,
+  "seed": 2,
   "minutes": 20,
   "travel": "1:00",
   "then": [],

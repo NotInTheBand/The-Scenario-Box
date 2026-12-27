@@ -1,0 +1,29 @@
+{
+  "scenario": "on_three",
+  "seed": 1,
+  "minutes": 25,
+  "travel": "8:00",
+  "note": "The bell has rung, and they blow up the two they have",
+  "then": [
+    { "at": "2:00", "kill": "mast_guards" },
+    { "at": "2:00", "kill": "guests_mast" },
+    { "at": "2:10", "put": "mole_team", "place": "mast" },
+    { "at": "3:00", "kill": "fuel_guards" },
+    { "at": "3:00", "kill": "guests_fuel" },
+    { "at": "3:10", "put": "mole_team", "place": "fuel" },
+    { "at": "3:30", "notice": "gun_guards", "what": "badger_team" },
+    { "at": "4:10", "call": "count_with_two" },
+    { "at": "6:00", "put": "wren_team", "place": "boats" },
+    { "at": "6:00", "put": "wren_snipers", "place": "boats" },
+    { "at": "6:00", "put": "mole_team", "place": "boats" },
+    { "at": "6:00", "put": "mole_raiders", "place": "boats" },
+    { "at": "6:00", "put": "badger_team", "place": "boats" },
+    { "at": "6:00", "put": "badger_rockets", "place": "boats" }
+  ],
+  "expect": {
+    "ending": "two_of_three",
+    "failed": ["quiet", "gun_goal"],
+    "done": ["home", "mast_goal"],
+    "ran": ["the_alarm", "count_with_two"]
+  }
+}

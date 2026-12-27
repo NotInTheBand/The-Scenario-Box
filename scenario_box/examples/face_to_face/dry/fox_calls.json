@@ -4,15 +4,15 @@
   "minutes": 20,
   "note": "Everybody uses what they can call for",
   "then": [
-    { "at": "1:10", "call": "listens_west" },
+    { "at": "1:10", "call": "woods_listen" },
     { "at": "1:20", "call": "fox_lies" },
     { "at": "2:30", "call": "farmers_are_asked" },
     { "at": "8:30", "call": "pays_again" },
     { "at": "9:00", "put": "renard", "place": "east_exit" }
   ],
-  "answers": { "which_way": 1, "which_now": 4 },
+  "answers": { "which_way": 1, "which_now": 4, "listen_where": 3 },
   "expect": {
     "winner": "east",
-    "ran": ["listens_west", "fox_lies", "farmers_are_asked", "pays_again", "too_early", "new_guard_is_there", "he_is_out"]
+    "ran": ["woods_listen", "fox_lies", "farmers_are_asked", "pays_again", "too_early", "new_guard_is_there", "he_is_out"]
   }
 }

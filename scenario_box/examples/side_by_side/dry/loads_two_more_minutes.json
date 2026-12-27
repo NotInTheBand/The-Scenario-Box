@@ -1,0 +1,19 @@
+{
+  "scenario": "nine_loads",
+  "seed": 1,
+  "minutes": 20,
+  "travel": "8:00",
+  "note": "Everybody calls for what they can, and the warden waits",
+  "answers": { "two_more": 2 },
+  "then": [
+    { "at": "1:10", "call": "smoke_north" },
+    { "at": "1:20", "call": "smoke_south" },
+    { "at": "2:10", "call": "guns_on_the_road" },
+    { "at": "6:10", "call": "more_time_is_asked" }
+  ],
+  "expect": {
+    "ending": "lost",
+    "ran": ["they_go_for_the_bridge", "half_a_minute", "time_is_up", "guns_on_the_road"],
+    "failed": ["five", "nine"]
+  }
+}

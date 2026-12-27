@@ -1028,7 +1028,7 @@ func _found() -> Array:
 		for f in found:
 			known[f.text] = true
 		# With the land of the map, more can be said.
-		for f in window.checker.check(edits.scenario, desk.survey):
+		for f in window.checker.check(edits.scenario, desk.survey, desk.code_land):
 			if not known.has(f.text):
 				found.append(f)
 		var order := {"error": 0, "warning": 1, "note": 2}

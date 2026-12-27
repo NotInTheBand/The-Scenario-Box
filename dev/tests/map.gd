@@ -923,6 +923,11 @@ func test_mistakes_in_the_land() -> void:
 	check(about_roads.call().is_empty(), "nothing about roads that the map had: %s" % [about_roads.call()])
 	taken.map.country.roads["mine"] = {"points": [[100, 420], [160, 430]]}
 	check(about_roads.call().size() == 2, "only about both ends of the maker's: %s" % [about_roads.call()])
+	# Once the game has looked at the map with that road, it is in the survey as well. It is still the maker's.
+	var by_code: Dictionary = loose.country.duplicate(true)
+	loose.country.roads["mine"] = taken.map.country.roads.mine
+	check(checker.check(taken, loose, by_code).filter(func(f): return f.text.contains("leads nowhere")).size() == 2, "also when the survey knows the road")
+	loose.country.roads.erase("mine")
 	taken.map.country.roads.clear()
 	check(about_roads.call().size() > 0, "and about places that the maker cut off")
 	fine(with.call(func(c): c.towns.mill.at = [300, 100]), {}, "a road beside a town")

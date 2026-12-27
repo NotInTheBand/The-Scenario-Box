@@ -193,7 +193,7 @@ func _heights(land: Dictionary, count: int) -> void:
 			continue
 		_hills.append([p, r])
 		var line := _blob(p, r * 0.82, r, 12)
-		var name := "hill_%d" % _hills.size()
+		var name := "plateau_%d" % _hills.size()
 		# One way up from the nearest road and one from the other side.
 		var way := (_nearest(p, _roads) - p).angle()
 		land.plateaus[name] = {"outline": Array(line).map(_out), "level": 1, "ramps": [way, way + PI].map(func(a: float) -> Dictionary: return {"at": _out(_on_edge(line, p, a)), "width": 14})}

@@ -127,7 +127,7 @@ For guards who walk round and round, hold Shift and click their first place once
 
 ### Coming later
 
-Set At the start to Comes later, and the group isn't there until a trigger sends it. Place it at least 250 metres away and out of sight, or the player sees men appear from nowhere.
+Set At the start to Comes later, and the group isn't there until a trigger sends it. Comes when, right below, asks what brings them, such as "Take Weir: is done", and makes that trigger. Place it at least 250 metres away and out of sight, or the player sees men appear from nowhere.
 
 ### Riding, and one name for several groups
 
@@ -164,6 +164,7 @@ The quick way: choose an area, a group or a person on the map and press G. New g
 - One or two goals at a time are enough. Open the next one when the first is done: choose the first one and press G, or The next goal.
 - The page of goals shows the way through the mission. Under each goal stand the triggers that have to do with it, and When it is reached adds one.
 - Destroy is hard to finish when one last man hides. A trigger on "has lost half" often makes a better end.
+- If enemies come once a goal is reached, there has to be another goal after it. With the last one the mission is won, before anybody arrives.
 - Not needed to win makes a bonus. It is for players who want more, so don't tell them how.
 
 ## Triggers

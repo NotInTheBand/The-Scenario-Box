@@ -742,7 +742,6 @@
   "map.next.goal": "Dem Spieler ein Ziel geben",
   "map.next.about_goal": "Zuerst heißt es, den Gegner auszuschalten. Du kannst daraus auch machen, einen Ort einzunehmen oder zu halten.",
   "map.next.do_goal": "Ziel hinzufügen",
-  "map.next.goal_name": "Ausschalten: {who}",
   "map.next.trigger": "Sagen, was geschieht",
   "map.next.about_trigger": "Wähle eine Gruppe und drück T: wenn sie gesehen wird, wenn die Hälfte weg ist. Du kannst es auch erst spielen.",
   "map.next.do_trigger": "Neuer Auslöser",

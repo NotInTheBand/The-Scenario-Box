@@ -6,6 +6,7 @@ extends RefCounted
 const FOR := {
 	"This group waits, but no event ever sends it.": "_nobody_sends",
 	"An event sends this group, but it is there from the start.": "_comes_later",
+	"The mission is won as soon as ": "_too_late",
 	"This goal waits, but no event ever starts it.": "_nobody_starts",
 	"No event starts this talk.": "_nobody_plays",
 	"No event leads to this ending.": "_take_out",
@@ -62,8 +63,24 @@ func _nobody_sends(f: Dictionary, _name: String) -> Array:
 	var id := str(f.get("id", ""))
 	if not _is_there(id):
 		return []
-	return [[say("there_at_once"), func() -> void: mission.change(id, {"waits": null})],
+	return [[say("ask_when"), func() -> void: window.quick.ask_when(id)], [say("there_at_once"), func() -> void: mission.change(id, {"waits": null})],
 		[say("trigger_sends"), func() -> void: _trigger("then.send", {"who": mission.title(id)}, LATER, {"send": mission.name_of(id)})]]
+
+
+# A goal after the last one, so that the mission goes on: against those who come, or any other.
+func _too_late(f: Dictionary, name: String) -> Array:
+	var goal := "goals." + name
+	var who := str(f.get("raw", "")).get_slice("\"", 3)
+	if not _is_there(goal) or not _is_there("groups." + who):
+		return []
+	var beat := {"do": "destroy", "group": who, "after": name}
+	var out := [[window.quick.text_for(beat), func() -> void: window.quick._new_goal(beat.duplicate(), true)]]
+	var place: Variant = mission.entry(goal).get("place")
+	if place is String and _is_there("places." + place) and str(mission.entry(goal).get("do")) != "hold":
+		var hold := {"do": "hold", "place": place, "after": name}
+		out.push_front([window.quick.text_for(hold), func() -> void: window.quick._new_goal(hold.duplicate(), true)])
+	out.append([say("next_goal"), func() -> void: window.quick.ask_goal_after(goal)])
+	return out
 
 
 func _comes_later(f: Dictionary, _name: String) -> Array:

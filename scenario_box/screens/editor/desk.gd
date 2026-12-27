@@ -725,7 +725,12 @@ func title_of(id: String) -> String:
 		return look.plain(words_of.call(found.name) if words_of.is_valid() else found.name, 60)
 	if houses.is_one(id):
 		return say("one.of_map", {"what": kind_name("buildings", str(found.get("kind", "house")))})
-	return mission.readable(name_of(id))
+	# "comm_trench_2" got its name by itself, so it is called like its tool.
+	var name := name_of(id)
+	var kind := str(found.get("kind", "")) if found is Dictionary else ""
+	if kind != "" and map_data.kinds(layer_of(id)).has(kind) and name.trim_prefix(kind).trim_prefix("_").is_valid_int() and name.begins_with(kind + "_"):
+		return "%s %s" % [kind_name(layer_of(id), kind), name.trim_prefix(kind + "_")]
+	return mission.readable(name)
 
 
 

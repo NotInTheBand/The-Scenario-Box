@@ -257,7 +257,7 @@ func how_it_lies(into: Control, at: Vector2) -> void:
 
 
 func _place(id: String, layer: String, entry: Dictionary) -> void:
-	if layer == "works" and desk.map_data.about(layer, entry).get("faces", false):
+	if layer == "works" and str(entry.get("kind")) in desk.FIGHTS:
 		how_it_lies(_all, desk.map_data.middle_of(layer, entry))
 	var at: Vector2 = desk.map_data.middle_of(layer, entry)
 	var most: float = maxf(window.view.half, 100.0) * 1.5

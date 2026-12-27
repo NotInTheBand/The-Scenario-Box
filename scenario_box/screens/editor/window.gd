@@ -4689,7 +4689,7 @@ func show_start() -> void:
 	left.add_child(new_one)
 	by_keys.ready(new_one)
 	left.add_child(look.gap(12))
-	left.add_child(look.paragraph(_say("start.about"), 4, 14, look.SOFT))
+	left.add_child(look.paragraph(_say("start.about"), 6, 14, look.SOFT))
 	left.add_child(look.gap(22))
 	var own: Array = files.own()
 	var lost: Array = files.kept_new().filter(func(one: Dictionary) -> bool: return one.file != _dropping)

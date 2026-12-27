@@ -557,6 +557,8 @@ func _make_middle() -> Control:
 	_side_box = parts.sheet("all")
 	_side_box.position = Vector2(12, 12)
 	stage.add_child(_side_box)
+	for change in [_side_box.resized, _side_box.visibility_changed]:
+		change.connect(func() -> void: _place_overview.call_deferred())
 	_land_note = parts.sheet("all")
 	_land_note.position = Vector2(12, 12)
 	stage.add_child(_land_note)
@@ -1233,10 +1235,13 @@ var _map_errors := 0             # those of `found` that are about the map itsel
 
 
 func check() -> void:
-	found = checker.check(desk.edits.scenario, desk.survey)
+	found = checker.check(desk.edits.scenario, desk.survey, desk.code_land)
 	for id in _built:
 		if _built[id].state == "refused" and desk.entry(id) != null:
 			found.push_front({"level": "error", "id": id, "text": str(_built[id].get("why", ""))})
+	for f in found:
+		f["raw"] = str(f.text)
+		f["text"] = desk.in_names(str(f.text))
 	_map_errors = _errors_in(found)
 	if desk.work == "mission":
 		var more := _mission_found()
@@ -2652,7 +2657,7 @@ func _problem_row(f: Dictionary) -> Control:
 	var text: Label = look.paragraph(f.get("text", ""), 5, 13, look.INK)
 	text.custom_minimum_size.x = 240
 	words.add_child(text)
-	var ways: Array = mend.ways(f) if desk.work == "mission" else []
+	var ways: Array = mend.ways(f)
 	if not ways.is_empty():
 		var some := HFlowContainer.new()
 		some.add_theme_constant_override("h_separation", 6)
@@ -4475,8 +4480,9 @@ func _walk_there() -> void:
 	else:
 		# About as much as the flat map shows, and what is chosen in the middle.
 		message["away"] = roundi(clampf(view.size.y / view.zoom * 0.7, 45.0, 220.0))
-		if not desk.chosen.is_empty() and view.zoom < 1.5:
-			message["at"] = _pair(desk.bounds_of_chosen().get_center())
+		var chosen: Rect2 = desk.bounds_of_chosen() if not desk.chosen.is_empty() else Rect2()
+		if not desk.chosen.is_empty() and (view.zoom < 1.5 or view.seen().encloses(chosen)):
+			message["at"] = _pair(chosen.get_center())
 	said.emit(message)
 
 
@@ -4552,6 +4558,10 @@ func _place_overview() -> void:
 	var wide := clampf(minf(stage.y * 0.36, stage.x * 0.26), 130.0, 260.0) * (1.0 if is_in_3d() else 0.7)
 	_overview.size = Vector2(wide, wide)
 	_overview.position = Vector2(stage.x - wide - 12.0, 12.0)
+	# What a tool can be set to needs the top edge more.
+	for over: Control in [_side_box, _land_note]:
+		if over != null and over.visible and over.get_rect().end.x > _overview.position.x - 8.0:
+			_overview.position.y = over.get_rect().end.y + 8.0
 	_with_overview.visible = not beside              # the map beside it is one
 	_overview.visible = _with_overview.button_pressed and desk.edits != null and not beside and (is_in_3d() or _is_close())
 	_overview.refresh()

@@ -1243,13 +1243,13 @@ func _briefing() -> void:
 			_say("error", at, "An entry of the briefing has \"say\" or \"draw\".")
 
 
-## An entry of the briefing that depends on one value, usually on what the campaign remembers.
+## An entry of the briefing that depends on one value, usually on what the campaign remembers or on the difficulty.
 func _briefing_if(at: String, asked) -> void:
 	if not asked is Dictionary:
 		_say("error", at, "This is a question about one value, like { \"value\": \"bridge_blown\" }.")
 		return
 	_unknown(at, asked, ["value", "equals", "at_least", "at_most"])
-	_known(at + ".value", asked.get("value"), _names_of(["values", "remember"]), "value")
+	_known(at + ".value", asked.get("value"), _all_values(), "value")
 	for k in ["at_least", "at_most"]:
 		if asked.has(k) and not _is_number(asked[k]):
 			_say("error", "%s.%s" % [at, k], "\"%s\" is a number." % k)

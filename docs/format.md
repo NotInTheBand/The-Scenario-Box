@@ -191,7 +191,7 @@ A campaign's `remember` is written the same way, and its values are used the sam
 - `replaced`: the same, but somebody without a name also comes for a person with a `class`.
 - `wounded`: they were only wounded, and are back.
 
-A line or drawing of the `briefing` can depend on what happened: `"if": { "value": "trucks_saved", "at_least": 3 }`, asked like in `next`. For "didn't happen", write `"equals": false`.
+A line or drawing of the `briefing` can depend on what happened: `"if": { "value": "trucks_saved", "at_least": 3 }`, asked like in `next`. For "didn't happen", write `"equals": false`. It can also ask for the level: `"if": { "value": "difficulty", "equals": "hard" }`.
 
 Where a mission leads is in `next`: `{ "ended": "won", "to": "second" }`. `ended` is `won`, `lost` or the name of an ending, and what is written for that very ending goes first. With `"if": { "value": "trucks_saved", "at_least": 3 }` a way holds only then, asked like the condition `value`. The first way that fits counts, so put the one without `if` last.
 
@@ -367,7 +367,7 @@ If two sides have `"led_by": "players"`, people play against each other. Nothing
 - `kind`: `story` waits its turn and is never dropped. `battle` goes before chatter and is dropped when it is 10 seconds late. `chatter` is only said when nobody else speaks, and is dropped otherwise.
 - `by`: `radio`, `near`, `shout` or `thought`.
 - One person speaks at a time. A line stays for the length of its recording, or for text alone 1.5 seconds and 0.06 for each letter.
-- `asked` is a seat, or a side that votes. `otherwise` marks the answer that counts when nobody chooses or it's a tie without the host.
+- `asked` is a seat, or a side that votes. If nobody has this seat, whoever leads its groups is asked, as `if_empty` says. The same goes for everything else that is meant for one seat: talks, `card`, `mark`, `look`, `show` and `called`. `otherwise` marks the answer that counts when nobody chooses or it's a tie without the host.
 - A line's fixed name is its talk and number: `bridge_taken` 2.
 
 ## Sound and pictures

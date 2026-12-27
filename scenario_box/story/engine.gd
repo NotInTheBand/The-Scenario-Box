@@ -621,23 +621,11 @@ func _own(n: String, who: String, place = "", seat := "", lend := false) -> void
 
 # To the player of its seat, or whoever stands in for an empty one.
 func _give_to_player(n: String) -> void:
-	var seat := _seat_of_group(n)
-	var seen := {}
-	while seat != "" and _m.seats.get(seat) != "player":
-		seen[seat] = true
-		var next: String = s.seats[seat].get("if_empty", "")
-		if next == "leave_out":
-			_note("", "", "Nobody has the seat \"%s\", so \"%s\" is left out." % [seat, n])
-			_remove(n)
-			return
-		if next == "":
-			for other in _m.seats:
-				if next == "" and _m.seats[other] == "player" and s.seats[other].side == s.groups[n].side:
-					next = other
-		if next == "" or next == "ai" or seen.has(next):
-			seat = ""
-		else:
-			seat = next
+	var seat := _who_has(_seat_of_group(n))
+	if seat == "leave_out" and not s.seats.has(seat):
+		_note("", "", "Nobody has the seat \"%s\", so \"%s\" is left out." % [_seat_of_group(n), n])
+		_remove(n)
+		return
 	if seat == "" and _seat_of_group(n) == "" and _players_may(n):
 		_own(n, "player")                  # nobody's in particular, so everybody's on this side
 	elif seat == "":
@@ -645,6 +633,31 @@ func _give_to_player(n: String) -> void:
 		_m.groups[n].owner = "player"      # goes back to the player when someone takes the seat
 	else:
 		_own(n, "player", "", seat)
+
+
+# Who plays for this seat: itself, or whoever stands in for an empty one. "" for nobody, "leave_out" if it says so.
+func _who_has(seat: String) -> String:
+	var seen := {}
+	while seat != "" and _m.seats.get(seat) != "player":
+		seen[seat] = true
+		var next: String = s.seats[seat].get("if_empty", "")
+		if next == "leave_out":
+			return next
+		if next == "":
+			for other in _m.seats:
+				if next == "" and _m.seats[other] == "player" and s.seats[other].side == s.seats[seat].side:
+					next = other
+		seat = "" if next == "" or next == "ai" or seen.has(next) else next
+	return seat
+
+
+# Whom something for this seat, side or everyone reaches. Whoever leads the men of an empty seat also hears and
+# decides what is meant for it.
+func _ears(to: String) -> String:
+	if not _part("seats").has(to):
+		return to
+	var seat := _who_has(to)
+	return seat if _m.seats.has(seat) else to
 
 
 # Whose a group is: what a step said last, or else the scenario.
@@ -1225,7 +1238,7 @@ func _step_card(_run, step) -> void:
 	if step.has("sub"):
 		message["sub"] = step.sub
 	if step.has("to"):
-		message["to"] = step.to
+		message["to"] = _ears(step.to)
 	_show(message)
 
 
@@ -1249,9 +1262,14 @@ static func music_for(scenario: Dictionary, n: String, moment: String) -> bool:
 
 func _step_mark(_run, step) -> void:
 	_m.number += 1
-	var message := {"m": "mark", "mark": _m.number, "text": step.mark, "ink": step.get("ink", "blue"), "to": step.get("to", _everybody())}
+	var message := {"m": "mark", "mark": _m.number, "text": step.mark, "ink": step.get("ink", "blue"), "to": _ears(step.get("to", _everybody()))}
 	if not _show_place(message, step.place):
 		return
+	for old in _m.marks:                 # new words at the same place take the place of the old ones
+		if old.to == message.to and old.get("place") == message.get("place") and str(old.get("at")) == str(message.get("at")):
+			message.mark = old.mark
+			_m.marks.erase(old)
+			break
 	_show(message)
 	_m.marks.append(message)
 	if _m.marks.size() > 100:
@@ -1259,7 +1277,7 @@ func _step_mark(_run, step) -> void:
 
 
 func _step_look(_run, step) -> void:
-	var message := {"m": "look", "to": step.get("to", _everybody())}
+	var message := {"m": "look", "to": _ears(step.get("to", _everybody()))}
 	if not _show_place(message, step.look):
 		return
 	if step.has("text"):
@@ -1497,7 +1515,7 @@ func _step_countdown(_run, step) -> void:
 
 
 func _step_show(_run, step) -> void:
-	_m.counters[step.show] = {"text": step.text, "to": step.get("to", _everybody()), "unit": "seconds" if step.get("like") == "time" else "count", "of": step.get("of"), "told": null}
+	_m.counters[step.show] = {"text": step.text, "to": _ears(step.get("to", _everybody())), "unit": "seconds" if step.get("like") == "time" else "count", "of": step.get("of"), "told": null}
 
 
 func _step_hide(_run, step) -> void:
@@ -2618,7 +2636,11 @@ func _offer_calls() -> void:
 			if _m.calls.has(n):
 				_show({"m": "call", "to": _m.calls[n].to, "call": n, "state": "gone"})
 				_m.calls.erase(n)
-		elif not _m.calls.has(n) or JSON.stringify(_whole(now)) != JSON.stringify(_whole(_m.calls[n])):
+			continue
+		if _m.calls.has(n) and _m.calls[n].to != now.to:      # somebody else has the button from now on
+			_show({"m": "call", "to": _m.calls[n].to, "call": n, "state": "gone"})
+			_m.calls.erase(n)
+		if not _m.calls.has(n) or JSON.stringify(_whole(now)) != JSON.stringify(_whole(_m.calls[n])):
 			_m.calls[n] = now.duplicate(true)
 			_show(now)
 
@@ -2629,7 +2651,7 @@ func _offer(n: String) -> Dictionary:
 	if not state.on or _m.stopped != "" or state.runs >= about.most or s.events[n].get("stage", _m.stage) != _m.stage:
 		return {}
 	var c: Dictionary = _calls[n]
-	var out := {"m": "call", "to": c.get("to", _everybody()), "call": n, "text": c.called, "state": "ready"}
+	var out := {"m": "call", "to": _ears(c.get("to", _everybody())), "call": n, "text": c.called, "state": "ready"}
 	if s.events[n].get("repeat") != null and s.events[n].repeat.has("most"):
 		out["left"] = about.most - int(state.runs)
 	if state.runs > 0 and _m.t - state.last < about.rest - 0.001:
@@ -3365,7 +3387,7 @@ func _next_line(now: Dictionary) -> bool:
 			continue
 		var seconds: float = line.get("seconds", 3.0) * _pace()
 		now.until = _m.t + seconds
-		var message := {"m": "line", "to": s.talks[now.talk].get("heard_by", "everyone"), "talk": now.talk, "line": now.line, "who": who if not _is_live("people", who) else s.people[who].name,
+		var message := {"m": "line", "to": _ears(s.talks[now.talk].get("heard_by", "everyone")), "talk": now.talk, "line": now.line, "who": who if not _is_live("people", who) else s.people[who].name,
 			"say": line.say, "by": line.get("by", "radio"), "kind": now.kind, "seconds": seconds}
 		for key in ["look", "voice"]:
 			if line.has(key):
@@ -3405,7 +3427,7 @@ func _speaker(who: String) -> String:
 
 func _ask(now: Dictionary) -> void:
 	var a: Dictionary = s.talks[now.talk].then_ask
-	var asked: String = a.get("asked", _everybody())
+	var asked := _ears(a.get("asked", _everybody()))
 	var seats: Array = _m.seats.keys().filter(func(n): return _m.seats[n] == "player" and (asked in [n, s.seats[n].side, "everyone"]))
 	_m.number += 1
 	var otherwise := 1

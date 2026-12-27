@@ -20,6 +20,7 @@ const FOR := {
 	"Nothing can end this scenario: it has no goal": "_no_end",
 	"Nobody says anything here.": "_first_line",
 	"This doesn't reach far enough over the water": "_longer",
+	"No road leads from the town": "_road_there",
 }
 const LATER := "1:00"
 const SOON := "0:05"
@@ -49,6 +50,13 @@ func _is_there(id: String) -> bool:
 func _longer(f: Dictionary, _name: String) -> Array:
 	var id := str(f.get("id", ""))
 	return [[window._say("one.reach_over"), func() -> void: window.desk.reach_over(id)]] if window.desk.entry(id) is Dictionary and window.desk.reach_over(id, true) else []
+
+
+func _road_there(f: Dictionary, _name: String) -> Array:
+	var id := str(f.get("id", ""))
+	if not window.desk.entry(id) is Dictionary or window.desk.has_road(id):
+		return []
+	return [[window._say("one.lead_road"), func() -> void: window.desk.lead_road_to(id)]]
 
 
 func _nobody_sends(f: Dictionary, _name: String) -> Array:

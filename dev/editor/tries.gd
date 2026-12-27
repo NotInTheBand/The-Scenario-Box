@@ -134,6 +134,13 @@ func _without_a_mouse() -> void:
 	ok("and its chapters open without a mouse", w.handbook.at == 1 and chapter != 1)
 	await t.key(KEY_ESCAPE)
 	ok("Escape closes it", not w.handbook.is_open())
+	w.show_start()
+	await t._wait(0.1)
+	await t.key(KEY_ENTER)
+	await t._wait(0.1)
+	ok("on the first page Enter begins a new scenario", w._sheet != null)
+	await t.key(KEY_ESCAPE)
+	w._drop_empty()
 
 
 func _pages_fit() -> void:
@@ -190,6 +197,13 @@ func _pages_fit() -> void:
 	var out := _sticking_out(w.dry, w.dry)
 	ok("the dry run fits at 150%%: %s" % [out], w.dry.is_visible_in_tree() and out.is_empty())
 	w.leave_dry_run()
+	w.in_the_way = func() -> Rect2: return Rect2(260, 12, 114, 24)
+	await t._wait(0.3)
+	ok("with a button above the top there is still room for the name and Play it at 150%%: %d, %s" % [w._title.size.x, _sticking_out(w._root, w._root)], w._title.size.x >= 90.0 and w._play.get_global_rect().end.x <= w._root.get_global_rect().end.x)
+	await t.shot("77-button-above-large")
+	w.in_the_way = Callable()
+	await t._wait(0.2)
+	ok("and Claude's button comes back without it", w._helper.visible)
 	w._give_sharpness_back()
 	w.look.larger = was
 	w._fit_window()

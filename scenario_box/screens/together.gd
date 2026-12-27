@@ -631,7 +631,7 @@ func _leave() -> void:
 
 func _say_leave(sure: bool) -> void:
 	_leaving = sure
-	_note.visible = not sure
+	_note.self_modulate.a = 0.0 if sure else 1.0      # it still keeps the others at the right
 	for b in _all.find_children("*", "Button", true, false):
 		if b.get_meta("id", "") == "together.leave":
 			b.text = look.say("together.leave_sure" if sure else "together.leave").to_upper()

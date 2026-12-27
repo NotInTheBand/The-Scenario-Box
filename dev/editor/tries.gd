@@ -6902,9 +6902,10 @@ func _a_convoy() -> void:
 
 ## Trucks that go by themselves and have to arrive: put down, sent, and asked for, with the tool still in the hand.
 func _trucks_to_a_town() -> void:
-	w.work_on(w.files.fresh("Trucks"), false)
+	var fresh: Dictionary = w.files.fresh("Trucks")
+	fresh["map"] = {"code": "W2-MADE-UP-1", "country": {"towns": {"weir": {"at": [60, 0], "kind": "town", "radius": 60, "name": "Weir"}}}}
+	w.work_on(fresh, false)
 	w._close_picker()
-	edits.set_part(["map", "code"], "W2-MADE-UP-1")
 	w.set_work("mission")
 	await look(0, 0, 1.0)
 	await t._wait(0.3)

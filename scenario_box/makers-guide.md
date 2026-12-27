@@ -289,6 +289,7 @@ With nothing chosen, the right side says whether the goals or a trigger end the 
 Players pick the difficulty before the battle. Normal is what you built. What easy and hard change is set already, and nobody has tried those numbers in the game yet.
 
 - My own lets you change the numbers. 100 percent changes nothing.
+- Below each level you can write one sentence that the player reads before choosing, such as "A second truck comes". Leave it empty and the player reads ours.
 - Only normal takes the choice away.
 - A group can be there on some levels only. That is on the right when you choose it, and it is often better than higher numbers.
 - Play it: Hard starts the mission on that level.

@@ -853,6 +853,7 @@ func view() -> Dictionary:
 	out.by_host = cast.by_host
 	out.eye = _eye_view()
 	out.levels = _levels()
+	out.levels_say = _reader.levels_say(_reader.scenarios[scenario]) if not out.levels.is_empty() else {}
 	var now: String = level if role == "host" else lobby.mark("sbx_level")
 	out.level = now if now in out.levels else "normal"
 	out.may_pick = not running and cast.may_pick(lobby.me(), lobby.host())

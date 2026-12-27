@@ -5,6 +5,7 @@
   "about": "@loads.about",
   "minutes": 12,
   "tried_with": [],
+  "difficulty": { "says": { "easy": "@loads.level.easy", "hard": "@loads.level.hard" } },
   "needs": [],
   "note": "An evacuation. Each truck takes one load by standing in a village for 10 seconds, and drops it by standing on the far bank for 5. Villages fall one after the other, and which of the two outer ones comes first is thrown by dice. The bridge goes up after 11 minutes (13 on easy, 9 and a half on hard), or two later at a price. Nobody has measured how fast trucks drive here, so the times are guesses.",
   "map": {

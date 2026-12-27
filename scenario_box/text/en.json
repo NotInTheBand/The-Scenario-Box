@@ -3516,6 +3516,7 @@
   "map.difficulty.three": "Easy, normal and hard",
   "map.difficulty.one": "Only normal",
   "map.difficulty.usual": "The usual",
+  "map.difficulty.says": "What the player reads about it, such as: Twice as many come over the bridge",
   "map.difficulty.own": "My own",
   "map.difficulty.ours": "The player's side",
   "map.difficulty.theirs": "The other side",

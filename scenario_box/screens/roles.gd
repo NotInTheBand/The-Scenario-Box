@@ -196,7 +196,7 @@ func level(box: Control, v: Dictionary) -> void:
 	else:
 		box.add_child(look.label(look.say("level." + v.level), 17, look.INK))
 	box.add_child(look.gap(4))
-	box.add_child(look.paragraph(look.say("level.%s_help" % v.level), 3, 14, look.SOFT))
+	box.add_child(look.paragraph(look.level_help(v.level, v.get("levels_say")), 3, 14, look.SOFT))
 
 
 func who_picks(box: Control, v: Dictionary) -> void:

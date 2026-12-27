@@ -5,6 +5,7 @@
   "about": "@night.about",
   "minutes": 20,
   "tried_with": [],
+  "difficulty": { "says": { "easy": "@night.level.easy", "hard": "@night.level.hard" } },
   "needs": [],
   "note": "Five attacks with a vote after each of the first four. Which side comes second is thrown by dice. In the end the buses drive out by the road that nobody had to watch so far. All troops of all three roles are there with one player, too, so it needs no other strength for fewer players. On easy the captain has eight volunteers more, on hard the fourth attack and the road are worse. Strengths and times are guesses until somebody has played it.",
   "map": {

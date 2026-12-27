@@ -325,6 +325,17 @@ func levels(s: Dictionary) -> Dictionary:
 	return out
 
 
+## What the maker says about the levels, in the player's language: level -> sentence. A level without one isn't there.
+func levels_say(s: Dictionary) -> Dictionary:
+	var own = s.difficulty.get("says") if s.get("difficulty") is Dictionary else null
+	var out := {}
+	for level in levels(s) if own is Dictionary else {}:
+		var text := words(own.get(level)).strip_edges()
+		if text != "":
+			out[level] = text.left(limit("level_letters", 90))
+	return out
+
+
 ## What every scenario has among its values without saying so.
 func difficulty_value() -> Dictionary:
 	return {"type": "word", "of": words_list.get("difficulty", {}).get("levels", {}).keys(), "start": "normal"}

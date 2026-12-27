@@ -8,6 +8,7 @@ extends CanvasLayer
 ##   picture            Texture2D, or missing: then a sketch is drawn from `plan` (see plan.gd)
 ##   mods               names of other mods it needs
 ##   levels             ["easy", "normal", "hard"], or empty if there is only one
+##   levels_say         level -> what the maker says about it, may be missing
 ##   problems           why it can't be played; empty when it can
 ##   checking           its pack isn't checked yet: "now", "waits" or "stopped" by the player. Missing once it is. Goes with `problems`
 ##   lacks              names of those of `mods` that aren't there or are off, may be missing
@@ -639,7 +640,7 @@ func _sheet(entry: Dictionary) -> Control:
 		else:
 			_play(true, true))
 	if not go.disabled and not (entry.get("levels", []) as Array).is_empty():
-		foot.add_child(_levels(entry.levels))
+		foot.add_child(_levels(entry.levels, entry.get("levels_say")))
 	if int(entry.get("seats", 1)) > 1 and not checks and problems.is_empty() and blocked == "":
 		# The lobby page keeps this one chosen. Where people play against each other it is the way to play.
 		var with: Button = look.button(look.say("page.with_others"), _needs_others(entry))
@@ -653,12 +654,12 @@ func _sheet(entry: Dictionary) -> Control:
 
 
 # How difficult it will be, beside Play. What it means stands below.
-func _levels(levels: Array) -> Control:
+func _levels(levels: Array, says: Variant) -> Control:
 	var both: VBoxContainer = look.column(6)
 	both.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var help: Label = look.paragraph("", 2, 13, look.FAINT)
+	var help: Label = look.paragraph("", 3, 13, look.FAINT)
 	var tell := func() -> void:
-		help.text = look.say("level.%s_help" % level)
+		help.text = look.level_help(level, says)
 	var chips: HFlowContainer = look.levels(levels, level, func(to: String) -> void:
 		level = to
 		tell.call()

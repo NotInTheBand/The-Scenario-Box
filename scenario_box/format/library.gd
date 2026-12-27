@@ -446,6 +446,7 @@ func _entry(place: Dictionary, n: String, s: Dictionary, reader, problems: Array
 		e.plan.erase("map")             # nobody knows how much is in it
 	var p: Dictionary = _progress.get(id_of(place.folder) + "/" + n, {})
 	e["levels"] = reader.levels(s).keys()
+	e["levels_say"] = reader.levels_say(s)
 	if not p.is_empty():
 		e["progress"] = {"level": str(p.get("level", "")), "won": p.won, "times": int(p.times), "last": float(p.last) if p.get("last") is float else 0.0, "endings": _endings(s, reader, p.endings)}
 		if p.won:                       # a time in which it was lost is no best time

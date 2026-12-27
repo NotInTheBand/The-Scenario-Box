@@ -5,6 +5,7 @@
   "about": "@three.about",
   "minutes": 14,
   "tried_with": [],
+  "difficulty": { "says": { "easy": "@three.level.easy", "hard": "@three.level.hard" } },
   "needs": [],
   "note": "A raid for three small teams. Whoever sees them needs 20 seconds to raise the alarm (30 on easy, 12 on hard), so a post that falls quickly stays quiet. One post has three guests, another one in each battle. Every team can set every charge, Mole only does it faster. The players say when to blow them up, and after an alarm two are enough. Strengths and times are guesses until somebody has played it.",
   "map": {

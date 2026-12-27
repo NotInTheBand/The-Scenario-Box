@@ -323,6 +323,10 @@ func test_how_difficult() -> void:
 	is_true(h.room.view().levels == ["easy", "normal", "hard"] and g.room.view().level == "normal", "normal at first: %s" % [g.room.view().level])
 	h.room.set_level("hard"); g.room.set_level("easy"); h.room.set_level("brutal"); pass_time(1.0)
 	is_true(h.room.view().level == "hard" and g.room.view().level == "hard", "only the host picks it")
+	is_true(g.room.view().levels_say == {}, "without a sentence the screens say what they always do")
+	for c in [h, g]:
+		c.room._reader.scenarios[c.room.scenario]["difficulty"] = {"says": {"hard": "Six more come"}}
+	is_true(g.room.view().levels_say == {"hard": "Six more come"}, "what is different on a level is said to everybody: %s" % [g.room.view().levels_say])
 	meeting.data["sbx_level"] = "x".repeat(5000); pass_time(1.0)
 	is_true(g.room.view().level == "normal", "nothing odd is shown")
 	is_true(h.room.start() == "" and h.said.back().chosen.difficulty == "hard", "into the battle with it: %s" % h.said.back())

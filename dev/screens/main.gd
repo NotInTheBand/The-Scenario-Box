@@ -78,6 +78,7 @@ func _tries() -> void:
 	await _adding()
 	await _battle()
 	await _sounds()
+	await _noises()
 	await _signs()
 	if not options.has("text"):
 		await _options()
@@ -765,6 +766,55 @@ func _saving(button_: Callable) -> void:
 	screens._play.erase("may_save")
 
 
+## Talking without words, as in an old game.
+func _noises() -> void:
+	var sound: Node = screens.sound
+	var says := "Two on the bridge, one asleep by the truck. Do we go in?"
+	screens.begin_scenario({
+		data = {title = "Beep", seats = {first = {side = "west"}}, briefing = [{say = "This is the only crossing.", who = "hale", heard = "noises"}, {say = "And the farm?", who = "orlov", by = "radio", heard = "mixed"}, {say = "Leave it alone.", who = "hale", heard = "text"}],
+			talks = {a = {lines = [{who = "orlov", say = says, heard = "noises"}]}}},
+		seat = "first", alone = true, plan = {}, units = {}, people = {hale = {name = "Capt. Hale", side = "west", noise = "gruff"}, orlov = {name = "Sgt. Orlov", side = "west", soldier = true, noise = "blip", noise_pitch = 120}},
+		words = func(text: String) -> String: return text, sound = func(_file: Variant) -> AudioStream: return null, picture = func(_file: Variant) -> Texture2D: return null})
+	screens.show({m = "loading", part = "placing"})
+	screens.show({m = "ready"})
+	await _wait(0.1)
+	_check("the briefing talks in noises", sound.is_noise() and sound._voice.bus == "ScenarioBoxNoises" and screens._briefing._heard == 0)
+	sound.line_over.emit()
+	_check("each line with its own", screens._briefing._heard == 1 and sound.is_noise())
+	sound.stop_line()
+	sound.line_over.emit()
+	_check("and stops before a line that is only text", screens._briefing._heard == -1 and not sound.is_talking())
+	await _key(KEY_ENTER)
+	screens.tick(10.0)
+	var line := {m = "line", t = 10, talk = "a", line = 1, who = "orlov", say = says, by = "near", seconds = 5.0, noises = true}
+	screens.show(line)
+	var words: Label = screens._talk._line_words
+	screens.tick(10.5)
+	await _wait(0.1)
+	var some := words.visible_ratio
+	_check("a line has noises while its letters come", sound.is_noise() and sound._voice.playing and some > 0.1 and some < 0.5)
+	_check("music would step back for it", sound._under < 1.0)
+	await _shot("27-line-with-noises")
+	await _wait(0.4)
+	_check("they wait when the battle does", sound._voice.stream_paused and words.visible_ratio == some)
+	screens.tick(11.5)
+	await _wait(0.1)
+	_check("and go on where the text is", not sound._voice.stream_paused and absf(sound._voice.get_playback_position() - 1.55) < 0.3)
+	screens.settings.put("subtitles", false)
+	screens.show(line)
+	_check("the words of such a line always stay", words != screens._talk._line_words and screens._talk._line_words.visible)
+	screens.settings.put("subtitles", true)
+	screens.tick(16.4)
+	_check("at its end all of it stands there", screens._talk._line_words.visible_ratio >= 1.0)
+	screens.show({m = "line_end", talk = "a", line = 1})
+	_check("without the text there are no noises", not sound.is_talking())
+	screens.settings.put("noises", 0)
+	screens.show(line)
+	_check("whoever turned them off reads in peace", not sound.is_talking() and screens._talk._line_words.visible)
+	screens.settings.put("noises", 60)
+	screens.end_scenario()
+
+
 ## Recordings, music and faces, with the files of The Test Range.
 func _sounds() -> void:
 	var media := _script("format/media.gd")
@@ -786,7 +836,7 @@ func _sounds() -> void:
 	screens.show({m = "loading", part = "placing"})
 	screens.show({m = "ready"})
 	await _wait(0.1)
-	_check("the briefing is read aloud, with its music", sound.is_talking() and sound.music_now() == "media/calm.ogg" and AudioServer.bus_count == channels + 4)
+	_check("the briefing is read aloud, with its music", sound.is_talking() and sound.music_now() == "media/calm.ogg" and AudioServer.bus_count == channels + sound.CHANNELS.size())
 	_check("the first line is the one being read", screens._briefing._heard == 0)
 	await _shot("25-briefing-aloud")
 	sound.line_over.emit()

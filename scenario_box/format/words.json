@@ -41,6 +41,8 @@
     "skill": "One of the skills.",
     "temper": "One of the tempers.",
     "sign": "One of the signs.",
+    "noise": "One of the noises.",
+    "talking": "One of the ways to talk.",
     "people": "A list of short names of people: `[\"riker\", \"voss\"]`."
   },
   "conditions": {
@@ -1306,6 +1308,9 @@
           "says": "Who says their lines when they are dead: another person or `nobody`. `protected` is the old way of writing `\"protected\": \"full\"`."
         },
         "voice": {"kind": "text", "says": "Not used yet. The recording of a line stands in the line itself."},
+        "talking": {"kind": "talking", "says": "How their lines are heard: noises like in an old game, recordings, or neither. Left out: as `talking` of the scenario says. One line can say something else."},
+        "noise": {"kind": "noise", "says": "What their noises sound like. Left out: made from their short name, so that people differ."},
+        "noise_pitch": {"kind": "number", "says": "How high their noises are, in percent of the usual. Left out: made from their short name.", "least": 50, "most": 200},
         "picture": {"kind": "text", "says": "Their face in talks and in the briefing, such as `\"media/riker.png\"`: upright, 512 pixels high is enough. Goes before `face`."},
         "face": {"kind": "number", "says": "Which drawn face they have in talks. Left out: made from their short name.", "least": 0, "most": 9999, "soon": true},
         "skill": {"kind": "skill", "says": "How well they shoot, see and keep their head. Goes before the skill of their `class`. Left out: like the others of their group."},
@@ -1453,6 +1458,22 @@
     "bold": "Goes forward early.",
     "jumpy": "Shoots early and ducks for long.",
     "patient": "Waits for a good shot."
+  },
+  "talkings": {
+    "voices": "The recording of a line is played. A line without one is only text.",
+    "noises": "Each line has noises, in time with its text. Recordings aren't used.",
+    "mixed": "The recording where there is one, and noises for every other line.",
+    "text": "Nothing is heard."
+  },
+  "noises": {
+    "mumble": "Somebody talks in an ordinary voice, without words.",
+    "gruff": "The same, deep and rough.",
+    "squeak": "The same, small and quick.",
+    "whisper": "The same, only breath.",
+    "soft": "Round, soft tones.",
+    "blip": "Short, hard tones, as from an old console.",
+    "robot": "A machine that talks, all on one note.",
+    "teletype": "Keys that strike paper."
   },
   "signs": {
     "own_side": "Only their own side sees it.",

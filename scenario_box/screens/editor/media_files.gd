@@ -55,7 +55,7 @@ func fill(into: VBoxContainer) -> void:
 ## The files that somebody speaks in, in the open mission.
 func voices() -> Array:
 	var out := {}
-	for l in media.tab("voices").lines():
+	for l in media.tab("voices").all_lines():
 		if files.reader_script().is_sound(l.voice):
 			out[l.voice] = true
 	return out.keys().filter(func(file: String) -> bool: return files.why_not_media(file) == "" and FileAccess.file_exists(files.folder.path_join(file)))
@@ -227,7 +227,7 @@ func _evened_of(file: String) -> Dictionary:
 
 
 ## Cuts the silence off these recordings and makes them about as loud as each other. Only those that nobody has set by hand.
-func even_out(some: Array) -> void:
+func even_out(some: Array, quiet := false) -> void:
 	var paths := some.filter(func(file: String) -> bool: return files.clip(file).is_empty() and files.why_not_media(file) == "").map(func(file: String) -> String: return files.folder.path_join(file))
 	if paths.is_empty() or not files.is_mine():
 		return
@@ -239,7 +239,8 @@ func even_out(some: Array) -> void:
 		if not changes.is_empty():
 			files.set_clips(changes)
 		media.window._wait_check = 0.0
-		media.sheet.desk.tell(say("clip.evened", {"count": changes.size()}) if not changes.is_empty() else say("clip.even_already"))
+		if not quiet:
+			media.sheet.desk.tell(say("clip.evened", {"count": changes.size()}) if not changes.is_empty() else say("clip.even_already"))
 		if media.is_visible_in_tree():
 			media.fill())
 

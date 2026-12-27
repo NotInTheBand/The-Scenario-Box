@@ -16,7 +16,7 @@ const ROWS := [
 	{"key": "reading", "of": [100, 150, 200, 300]},
 	{"key": "subtitles", "of": [true, false]},
 	{"key": "voices", "of": [0, 25, 50, 75, 100]},
-	{"key": "noises", "of": [0, 30, 60, 100]},
+	{"key": "noises", "of": [0, 20, 40, 60, 80, 100]},
 	{"key": "music", "of": [0, 25, 50, 70, 100]},
 	{"key": "sounds", "of": [0, 25, 50, 80, 100]},
 	{"key": "signals", "of": [0, 25, 50, 75, 100]},

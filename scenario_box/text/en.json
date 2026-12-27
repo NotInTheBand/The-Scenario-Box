@@ -3351,7 +3351,7 @@
   "map.dry.ends_for": "The mission ends: {how}, for {side}",
   "map.dry.you_kill": "Nobody is left of {who}",
   "map.dry.you_leave": "{who} has {count} left",
-  "map.dry.you_walk": "{who} goes to {to}",
+  "map.dry.you_walk": "{who} to {to}",
   "map.dry.you_put": "{who} is at {place}",
   "map.dry.you_die": "{who} dies",
   "map.dry.you_wound": "{who} is badly wounded",

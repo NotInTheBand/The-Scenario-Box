@@ -822,7 +822,10 @@ func _goal_sign(message: Dictionary) -> void:
 		_signs.take(id)
 
 
-# Words that stay on the map. They are also said once, because the place may be anywhere.
+const NAMES_FIRST := 6.0       # until then words on the map are the names of places, and nothing new
+
+# Words that stay on the map. They are also said once, because the place may be anywhere. Not at the beginning: there the
+# title and the first goal need the room, and the sketch before the battle had these names already.
 func _mark(message: Dictionary) -> void:
 	var words := _words(message.get("text", ""), message.get("with"))
 	var ink: Color = {"red": look.THEIRS, "black": look.INK}.get(message.get("ink"), look.OURS)
@@ -833,6 +836,8 @@ func _mark(message: Dictionary) -> void:
 		if _signs.says(id) == words:
 			return
 		_signs.put(id, words, ink, at)
+		if message.has("t") and float(message.t) < NAMES_FIRST:
+			return
 	_talk.show_notice(words, ink)
 
 
@@ -931,6 +936,10 @@ func _end(message: Dictionary) -> void:
 		together = not _play.get("alone", true), testing = _play.get("testing", false),
 		helped = message.get("helped") == true,
 	}
+	var results := _table(message.get("results")) if against else {}
+	if message.get("played") is Array:
+		shown.played = message.played
+		shown.results = results
 	var losses := _table(message.get("losses"))
 	var side := _side()
 	if shown.why == "" and message.get("nobody_left", "") != "":
@@ -962,6 +971,11 @@ func _end(message: Dictionary) -> void:
 		shown.keep = message.get("keep", false) == true
 	if message.has("saved") and not won:
 		shown.saved = float(message.saved)
+	# "easy" comes before "normal", and that before "hard".
+	var levels: Array = _table(_table(_play.get("data")).get("levels")).keys()
+	var lower: int = levels.find(_play.get("level", "")) - 1
+	if not won and _play.get("alone", true) and lower >= 0 and levels[lower] in ["easy", "normal"]:
+		shown.easier = levels[lower]
 	_talk.clear()
 	_remove(_signs)
 	_signs = null
@@ -978,7 +992,7 @@ func _end(message: Dictionary) -> void:
 		if what == "lobby":
 			what = "page"             # with others, main.gd opens the lobby in its place
 		var goes: bool = what in ["page", "menu", "next", "editor", "saved"]
-		said.emit({m = "leave", then = what} if goes else {m = what}))
+		said.emit({m = "leave", then = what} if goes else {m = "again", level = str(_ending.ending.easier)} if what == "easier" else {m = what}))
 	_ending.keep.connect(func() -> void: said.emit({m = "keep_work"}))
 	add_child(_ending)
 

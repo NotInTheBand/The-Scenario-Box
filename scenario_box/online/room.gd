@@ -570,8 +570,12 @@ func sit(seat: String, picks := {}) -> void:
 	_next = 0.0
 
 
-## The host's word on somebody's role: "give" with `seat`, "pick" with `choice` and `answer`, "keep" with `on`.
+## The host's word on somebody's role: "give" with `seat`, "pick" with `choice` and `answer`, "keep" with `on`, or "turn" for all.
 func cast_do(d: Dictionary) -> String:
+	if d.get("do") == "turn" and role == "host" and not running:
+		cast.turn()
+		_next = 0.0
+		return ""
 	var id = _numbers.find_key(d.get("number", -1))
 	if role != "host" or running or id == null or not _people.has(id) or id != lobby.me() and not may_talk(id):
 		return ""
@@ -858,6 +862,7 @@ func view() -> Dictionary:
 	out.level = now if now in out.levels else "normal"
 	out.may_pick = not running and cast.may_pick(lobby.me(), lobby.host())
 	out.given = _given.map(_role_name)
+	out.turns = cast.turns() if role == "host" and not running else ""
 	if role == "guest":
 		out.question = _question()
 		out.can_media = taker.state == "ready" and taker.media_missing and taker.share() >= 1.0

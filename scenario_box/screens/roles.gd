@@ -210,6 +210,13 @@ func who_picks(box: Control, v: Dictionary) -> void:
 		made.pressed.connect(func() -> void: win.said.emit({"m": "who_picks", "by_host": by_host}))
 		box.add_child(made)
 		box.add_child(look.gap(6))
+	if v.get("turns", "") != "":           # for another round
+		var turn: Button = look.button(look.say("together.turn." + v.turns))
+		win._name(turn, "turn")
+		turn.pressed.connect(func() -> void: win.said.emit({"m": "cast", "do": "turn"}))
+		box.add_child(turn)
+		box.add_child(look.gap(4))
+		box.add_child(look.paragraph(look.say("together.turn.%s_help" % v.turns), 2, 13, look.SOFT))
 
 
 # What can be picked inside of a role. `beside`: how many answers go into one line.

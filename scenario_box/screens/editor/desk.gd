@@ -1516,6 +1516,11 @@ func join_road(id: String) -> void:
 	if best.is_empty():
 		tell(say("hint.no_way"))
 		return
+	# A road that would have to turn back on itself ends there from the start, instead of making a spike.
+	var last := posmod(at, line.size())
+	var before: Vector2 = line[1] if at == 0 else line[last - 1]
+	if line.size() > 1 and absf((line[last] - before).angle_to(best[1] - best[0])) > deg_to_rad(110.0):
+		line.remove_at(last)
 	for p in best.slice(1):
 		if at == 0:
 			line.insert(0, p)

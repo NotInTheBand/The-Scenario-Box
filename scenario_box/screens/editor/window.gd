@@ -1360,6 +1360,7 @@ func check() -> void:
 	for f in found:
 		f["raw"] = str(f.text)
 		f["text"] = desk.in_names(str(f.text))
+	_once_for_both_ends()
 	_map_errors = _errors_in(found)
 	if desk.work == "mission":
 		var more := _calmer(_mission_found())
@@ -1375,6 +1376,19 @@ func check() -> void:
 	first_steps.follow()
 	_fill_problems()
 	_fill_top()
+
+
+# The check tells of each end of a road by itself. For the maker it is one road, and one button joins both.
+func _once_for_both_ends() -> void:
+	var first := {}
+	found = found.filter(func(f: Dictionary) -> bool:
+		if not "end of this road leads nowhere" in f.raw:
+			return true
+		if first.has(f.id):
+			first[f.id].text = _say("problem.both_ends")
+			return false
+		first[f.id] = f
+		return true)
 
 
 # Whoever is writing a trigger knows that something is still open in it, and its empty blanks show it. So that isn't called wrong before

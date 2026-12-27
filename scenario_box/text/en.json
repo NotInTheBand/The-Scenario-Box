@@ -552,6 +552,7 @@
   "map.problems.title": "Problems",
   "map.problems.good": "Nothing is wrong with this map.",
   "map.problems.good_mission": "Nothing is wrong with this mission.",
+  "map.problem.both_ends": "Neither end of this road leads anywhere.",
   "map.problem.ai_holds": "The game's AI leads {a}, so they go there in their own way and may leave again. To make them stay, let triggers lead them.",
   "map.problem.empty": "Something is missing here. Click on the empty blank and choose.",
   "map.problem.no_map": "There is no battlefield yet. Choose a map first: everything else stands on it.",

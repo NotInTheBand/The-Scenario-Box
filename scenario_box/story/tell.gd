@@ -10,7 +10,9 @@ extends RefCounted
 ## none of its fields is there. Of a list of patterns, the first whose fields are all there is taken.
 
 const DEEP := 12
+const MOST_LINES := 40
 const SEVERAL := ["all", "any"]
+const ONE := {" men": " man", " vehicles": " vehicle", " players": " player", " times": " time"}      # after a 1
 
 var words := {}
 ## Called with a kind and a value, gives what people read: "lookout" becomes "Lookout".
@@ -19,6 +21,7 @@ var names: Callable
 var own_steps := {}
 
 var _cut := {}              # pattern -> its pieces
+var _word := RegEx.create_from_string("[A-Za-z_][A-Za-z_0-9]*")
 
 
 func setup(the_words: Dictionary) -> void:
@@ -154,11 +157,15 @@ func _told(entry: Variant, spot: String, part: String, turned: bool, deep: int) 
 	if word in SEVERAL:
 		return {"word": word, "known": true, "bits": [{"spot": spot + "." + word + ".0", "field": "", "kind": "condition", "value": null}]}
 	var known := about(word, part)
+	if part == "steps" and word == "order":
+		entry = _with_where(entry)
 	var patterns := [_fitting(known.get("sentence", _without_pattern(word, part)), entry)]
 	if turned:
 		patterns = [_fitting(known.sentence_not, entry)] if known.has("sentence_not") else ["it isn't true that ", patterns[0]]
 	if part == "steps" and word == "order" and entry.get("do") is String and about(entry.do, "orders").has("sentence"):
 		patterns = [_fitting(about(entry.do, "orders").sentence, entry)]
+	if part == "steps" and word == "set" and entry.get("to") is bool:
+		patterns = ["turn {set} {to}"]
 	var own_words: Variant = _own_words(entry.use) if part == "steps" and word == "use" else null
 	if own_words is String:
 		patterns = [own_words]
@@ -175,6 +182,14 @@ func _told(entry: Variant, spot: String, part: String, turned: bool, deep: int) 
 			if key != "use":
 				bits.append_array([{"text": ", %s " % key.replace("_", " ")}, _blank(key, entry, spot, kinds, known)])
 	return {"word": word, "known": true, "bits": _joined(bits)}
+
+
+# An order to go needs a place or a way. If it has neither, the place is what is still to be said.
+func _with_where(entry: Dictionary) -> Dictionary:
+	var needs: Variant = about(entry.do, "orders").get("needs") if entry.get("do") is String else null
+	if not needs is Array or needs.is_empty() or needs.any(func(key: Variant) -> bool: return entry.has(key)):
+		return entry
+	return entry.merged({"place" if "place" in needs else str(needs[0]): null})
 
 
 # What the group shall do is a blank as well: "order Patrol to [attack] Bridge".
@@ -231,6 +246,11 @@ static func _joined(bits: Array) -> Array:
 			continue
 		if not out.is_empty() and out.back().has("text"):
 			out.back().text += text
+		elif not out.is_empty() and (out.back().get("value") is int or out.back().get("value") is float) and out.back().value == 1:
+			for several in ONE:
+				if text == several or text.begins_with(several + " ") or text.begins_with(several + ","):
+					text = ONE[several] + text.substr(several.length())
+			out.append({"text": text})
 		else:
 			out.append({"text": text})
 	return out
@@ -271,21 +291,106 @@ func value_text(kind: String, value: Variant) -> String:
 	if value is String and value.begins_with("$"):
 		return {"$it": "whoever set it off", "$seen": "who was noticed", "$seen_at": "where they were noticed"}.get(value, value.substr(1).replace("_", " "))
 	if value is String and value.begins_with("="):
-		return value.substr(1).strip_edges()
+		return _sum_text(value.substr(1).strip_edges().left(300))
 	if value is float and value == floorf(value) and absf(value) < 1e9:
 		value = int(value)
 	return str(names.call(kind, value)) if names.is_valid() else str(value)
 
 
+# A sum with the names that people gave: "=left_north + aboard == 0" becomes "Left north + Aboard = 0".
+func _sum_text(sum: String) -> String:
+	for pair in [["==", "="], ["!=", "≠"], [">=", "≥"], ["<=", "≤"], ["*", "×"]]:
+		sum = sum.replace(pair[0], pair[1])
+	if not names.is_valid():
+		return sum
+	var out := ""
+	var at := 0
+	for found in _word.search_all(sum):
+		var name := found.get_string()
+		out += sum.substr(at, found.get_start() - at)
+		at = found.get_end()
+		var is_function := sum.substr(at).strip_edges(true, false).begins_with("(")
+		var is_text: bool = out.ends_with("\"")
+		out += name if is_function or name in ["and", "or", "not", "true", "false"] else str(names.call("group_or_side" if is_text else "value", name))
+	return out + sum.substr(at)
+
+
 ## A whole event in two lines: {"when", "then"}.
 func event(entry: Dictionary) -> Dictionary:
-	var out := {"when": plain(condition(entry.get("when"), "when")), "then": ""}
+	var bits := event_bits(entry)
+	return {"when": plain({"bits": bits.when}), "then": plain({"bits": bits.then})}
+
+
+## The same as bits, so that names can look different from the words around them.
+func event_bits(entry: Dictionary) -> Dictionary:
+	var when: Array = condition(entry.get("when"), "when").bits.duplicate()
 	if entry.get("stays_true") != null:
-		out.when += ", for " + value_text("time", entry.stays_true)
+		when.append_array([{"text": ", and stays so for "}, {"spot": "stays_true", "field": "stays_true", "kind": "time", "value": entry.stays_true}])
 	var said := []
 	_say_steps(entry.get("do"), said, 0)
-	out.then = ", ".join(said.slice(0, 8)) + (" …" if said.size() > 8 else "")
-	return out
+	var then := []
+	for i in mini(said.size(), 8):
+		if i > 0:
+			then.append({"text": ", "})
+		then.append_array(said[i])
+	if said.size() > 8:
+		then.append({"text": " …"})
+	return {"when": when, "then": then}
+
+
+## An event as short lines, for people who read many of them: {"when", "then"}, each [{"join", "deep", "bits"}]. `join` is "", "and",
+## "or" or "either". Conditions inside of others and the steps of an "if" stand further in.
+func event_lines(entry: Dictionary) -> Dictionary:
+	var when := []
+	_condition_lines(entry.get("when"), "when", when, "", 0, false)
+	if entry.get("stays_true") != null and not when.is_empty():
+		when.append({"join": "and", "deep": 0, "bits": [{"text": "stays so for "}, {"spot": "stays_true", "field": "stays_true", "kind": "time", "value": entry.stays_true}]})
+	var then := []
+	_step_lines(entry.get("do"), then, 0)
+	return {"when": when, "then": then}
+
+
+func _condition_lines(entry: Variant, spot: String, into: Array, join: String, deep: int, turned: bool) -> void:
+	for both in SEVERAL:
+		if entry is Dictionary and entry.get(both) is Array and entry[both].size() > 1 and deep < 1 and not turned:
+			var inner := deep + (1 if not into.is_empty() or join != "" else 0)
+			for i in entry[both].size():
+				if into.size() > MOST_LINES:
+					return
+				var word: String = join if i == 0 and inner == deep else ("and" if both == "all" else "or") if i > 0 else "either" if both == "any" else ""
+				# The first of a group inside carries both words: "and either".
+				if i == 0 and inner > deep:
+					word = (join + " " + word).strip_edges()
+				_condition_lines(entry[both][i], "%s.%s.%d" % [spot, both, i], into, word, inner, false)
+			return
+	into.append({"join": join, "deep": deep, "bits": condition(entry, spot, turned).bits})
+
+
+# Steps without anything inside follow each other in one line. What has steps inside begins a line of its own.
+func _step_lines(list: Variant, into: Array, deep: int) -> void:
+	var run := []
+	for one in list if list is Array and deep < DEEP else []:
+		if into.size() > MOST_LINES:
+			break
+		var word := word_of(one, "steps")
+		if word == "aside" or one is Dictionary and one.keys() == ["note"]:
+			continue
+		var bits: Array = step(one, "do").bits
+		var within := inside(one)
+		if within.is_empty():
+			run += bits if run.is_empty() else [{"text": ", "}] + bits
+			continue
+		if not run.is_empty():
+			into.append({"join": "", "deep": deep, "bits": _joined(run)})
+			run = []
+		into.append({"join": "", "deep": deep, "bits": _joined(bits + [{"text": ":"}])})
+		for key in within:
+			if one.get(key) is Array and not one[key].is_empty():
+				if key == "else":
+					into.append({"join": "", "deep": deep, "bits": [{"text": "otherwise:"}]})
+				_step_lines(one[key], into, deep + 1)
+	if not run.is_empty():
+		into.append({"join": "", "deep": deep, "bits": _joined(run)})
 
 
 func _say_steps(list: Variant, said: Array, deep: int) -> void:
@@ -295,7 +400,7 @@ func _say_steps(list: Variant, said: Array, deep: int) -> void:
 		var word := word_of(one, "steps")
 		if word == "aside" or one is Dictionary and one.keys() == ["note"]:
 			continue
-		said.append(plain(step(one, "do")))
+		said.append(step(one, "do").bits)
 		for key in inside(one):
 			_say_steps(one.get(key), said, deep + 1)
 

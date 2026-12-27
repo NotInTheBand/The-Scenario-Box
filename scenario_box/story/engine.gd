@@ -3255,6 +3255,9 @@ func _end(ending: String, result: String, why: String, side := "", nobody_left :
 	for n in _m.goals:
 		if not _m.goals[n].state in ["waits", "gone"]:
 			goals[n] = _m.goals[n].state
+			# Nobody reaches it any more, so "open" would be an odd thing to read on the closing screen.
+			if goals[n] == "open" and results.get(s.goals[n].get("side", _players)) == "lost":
+				goals[n] = "failed"
 	# Between two sides, "won" is "lost" for the other. So each screen looks up the text of its own ending.
 	var shared: bool = not _against() or not ending in ["won", "lost"]
 	if why == "" and shared:

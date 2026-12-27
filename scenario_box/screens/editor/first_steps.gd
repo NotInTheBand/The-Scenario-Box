@@ -119,6 +119,7 @@ func fill(all: VBoxContainer) -> void:
 		if now == "play":
 			return
 		var short: Button = parts.button(_say("next.short", {"what": _say("next." + now)}), do_it.bind(now), "right", _say("next.do_" + now))
+		short.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS       # with longer words the panel would grow
 		parts.tint(short, look.ACCENT)
 		parts.ink(short, look.ACCENT)
 		short.add_theme_font_size_override("font_size", 13)

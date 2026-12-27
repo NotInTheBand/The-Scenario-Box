@@ -306,6 +306,7 @@ func _own_missions() -> void:
 	await _guided()
 	await _handbook()
 	await _pages_fit()
+	await _every_thing_fits()
 	await _without_a_mouse()
 
 
@@ -8222,3 +8223,58 @@ func _something() -> String:
 	var press: Key = ([KEY_Z, KEY_Z, KEY_Y, KEY_C, KEY_V, KEY_D, KEY_A] if ctrl else [KEY_DELETE, KEY_R, KEY_ENTER, KEY_M, KEY_X, KEY_N, KEY_L, KEY_O, KEY_BACKSPACE, KEY_LEFT, KEY_UP, KEY_V, KEY_F]).pick_random()
 	await t.key(press, ctrl)
 	return ("Ctrl+" if ctrl else "") + OS.get_keycode_string(press)
+
+
+## One of every kind that can be on a map, with each tool: at 150% nothing widens the panel at the right or sticks out of the middle.
+func _every_thing_fits() -> void:
+	var list: Dictionary = desk.map_data.w.layers
+	var map := {"code": "W2-X", "country": {}}
+	var spots := 0
+	for layer: String in list:
+		var all := {}
+		for kind: String in desk.map_data.kinds(layer) if not desk.map_data.kinds(layer).is_empty() else [""]:
+			var at := [spots % 24 * 40.0 - 480.0, spots / 24 * 40.0 - 300.0]
+			spots += 1
+			var made := {} if kind == "" else {"kind": kind}
+			# Whichever of these the layer uses for its place.
+			made.merge({"at": at, "points": [at, [at[0] + 25.0, at[1]]], "outline": [at, [at[0] + 25.0, at[1]], [at[0] + 25.0, at[1] + 25.0]]})
+			all["%s_%d" % [kind if kind != "" else "one", spots]] = made
+		if layer.begins_with("country."):
+			map.country[layer.trim_prefix("country.")] = all
+		else:
+			map[layer] = all
+	w.work_on(w.files.fresh("Every kind").merged({"map": map}, true), false)
+	w._close_over()
+	var was: float = w.look.larger
+	w.look.larger = 1.5
+	w._fit_window()
+	w.set_work("map")
+	await t._wait(0.3)
+	var wider := []
+	var seen := 0
+	for thing in desk.things().duplicate():
+		desk.choose([thing[0]])
+		await t.get_tree().process_frame
+		seen += 1
+		if w._right.get_combined_minimum_size().x > w.RIGHT + 0.5:
+			wider.append("%s %d" % [thing[0], w._right.get_combined_minimum_size().x])
+	ok("%d kinds of things keep the panel at the right as it is: %s" % [seen, wider], seen > 40 and wider.is_empty())
+	desk.choose([])
+	var out := []
+	for work in ["map", "mission"]:
+		w.set_work(work)
+		for layer: String in w._layer_rows:
+			desk.take_layer(layer)
+			await t.get_tree().process_frame
+			await t.get_tree().process_frame
+			out.append_array(_sticking_out(w._middle, w._middle).map(func(s: String) -> String: return "%s: %s" % [layer, s]))
+			for kind: String in desk.map_data.kinds(layer) if list.has(layer) else []:
+				desk.take_tool(layer, kind)
+				await t.get_tree().process_frame
+				out.append_array(_sticking_out(w._side_box, w._middle).map(func(s: String) -> String: return "%s %s: %s" % [layer, kind, s]))
+			desk.take_tool("", "")
+			if w._play.get_global_rect().end.x > w._root.get_global_rect().end.x + 0.5:
+				out.append("%s pushes Play it out" % layer)
+	ok("the tools of every page are inside of the window: %s" % [out], out.is_empty())
+	w.look.larger = was
+	w._fit_window()

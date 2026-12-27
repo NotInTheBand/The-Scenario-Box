@@ -2123,10 +2123,10 @@ func _fill_side() -> void:
 	if desk.layer == "country.hills" and desk.tool.layer == "":
 		_side_box.visible = true
 		parts.clear(_side_box)
-		var rolling: HBoxContainer = look.row(14)
+		var rolling := _flowing()
 		_side_box.add_child(parts.padded(rolling, 12, 6, 6))
 		_add_roll(rolling)
-		_side_box.reset_size()
+		_let_flow(rolling)
 		return
 	_side_box.visible = desk.tool.layer in ["works", "country.starts", "groups"] and _table(desk.edits.scenario.get("sides")).size() > 1
 	if not _side_box.visible:
@@ -2226,11 +2226,19 @@ func _fill_side_of_houses() -> void:
 	var row := _flowing()
 	_side_box.add_child(parts.padded(row, 12, 6, 6))
 	var add := func(choices: Array, now: Variant, done: Callable) -> void:
-		row.add_child(parts.choice(choices.map(func(c: String) -> Array: return [c, _say("many." + c)]), now, func(value: String) -> void:
+		var chosen := func(value: String) -> void:
 			done.call(value)
 			hand.stop()
 			_show_hint()
-			_fill_side.call_deferred(), true))
+			_fill_side.call_deferred()
+		var named: Array = choices.map(func(c: String) -> Array: return [c, _say("many." + c)])
+		var set_of: Control = parts.choice(named, now, chosen, true)
+		var room: float = maxf(_middle.size.x - 60.0, 200.0)
+		if set_of.get_combined_minimum_size().x > room:
+			set_of.free()
+			set_of = parts.choice(named, now, chosen)
+			set_of.custom_minimum_size.x = room
+		row.add_child(set_of)
 	if desk.tool.layer == "changes":
 		add.call(["damage", "gone"], desk.to_house, func(value: String) -> void: desk.to_house = value)
 		add.call(["all", "half", "few"], desk.to_share, func(value: String) -> void: desk.to_share = value)
@@ -2272,12 +2280,12 @@ func _flowing() -> HFlowContainer:
 	return row
 
 
-func _let_flow(row: HFlowContainer) -> void:
+func _let_flow(row: HFlowContainer, box: Control = _side_box) -> void:
 	var wide := 0.0
 	for child in row.get_children():
 		wide += child.get_combined_minimum_size().x + 14.0
 	row.custom_minimum_size.x = minf(wide, maxf(_middle.size.x - 60.0, 200.0))
-	_side_box.reset_size()
+	box.reset_size()
 
 
 func side_choices() -> Array:
@@ -2291,7 +2299,7 @@ func _fill_land_note() -> void:
 	if not _land_note.visible:
 		return
 	parts.clear(_land_note)
-	var row: HBoxContainer = look.row(12)
+	var row := _flowing()
 	_land_note.add_child(parts.padded(row, 12, 6, 6))
 	var text: Label = look.label(_say("land.drawn" if desk.is_drawn(which) else "land.code"), 13, look.SOFT)
 	text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -2302,7 +2310,7 @@ func _fill_land_note() -> void:
 		row.add_child(parts.button(_say("land.all"), desk.own_all, "", _say("land.all_tip")))
 	elif not desk.is_drawn(which):
 		text.custom_minimum_size.y = 32
-	_land_note.reset_size()
+	_let_flow(row, _land_note)
 
 
 func _fill_list() -> void:

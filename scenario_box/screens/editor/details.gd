@@ -180,7 +180,9 @@ func _one(id: String) -> void:
 	var free: bool = not desk.is_locked(id)
 	var has_name: bool = desk.map_data.fields_of(layer, entry).has("name")
 	name_field = null
-	_all.add_child(look.heading(desk.kind_name(layer, str(entry.get("kind", "")))))
+	var kind: Label = look.heading(desk.kind_name(layer, str(entry.get("kind", ""))))
+	kind.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_all.add_child(kind)
 	if from_code and not has_name or not free or layer in ["places", "groups"]:
 		_all.add_child(look.paragraph(desk.title_of(id), 2, 19, look.INK, 640))
 	else:

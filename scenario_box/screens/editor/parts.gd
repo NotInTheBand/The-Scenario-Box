@@ -99,7 +99,6 @@ func stand_out(made: Button, on := true) -> void:
 func _ring(colour: Color) -> StyleBoxFlat:
 	var made := frame(Color.TRANSPARENT, colour)
 	made.set_border_width_all(2)
-	made.set_expand_margin_all(2)
 	return made
 
 

@@ -6332,7 +6332,7 @@ func _long_mission() -> void:
 	await t._wait(0.3)
 	var loads := "events.truck_2_loads"
 	var to: Rect2 = row.call(trucks[1])
-	await t.drag([row.call(loads).get_center(), Vector2(to.get_center().x, to.position.y + 2)])
+	await t.drag([row.call(loads).position + Vector2(60, 12), Vector2(to.get_center().x, to.position.y + 2)])
 	await t._wait(0.3)
 	ok("a drag moves a trigger between two others, into their folder", mission.folder(loads) == "Trucks" and mission.ids("triggers").filter(func(id: String) -> bool: return mission.folder(id) == "Trucks") == [trucks[0], loads, trucks[1], trucks[2]])
 	desk.edits.undo()

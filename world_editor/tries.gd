@@ -153,7 +153,7 @@ func _first_time() -> void:
 	var under: Rect2 = sheet.chip_rect("when")
 	ok("under the blank and not over it", w.blank._over.get_child(0).get_global_rect().position.y >= under.end.y)
 	var names: Array = w.blank._all.map(func(one: Array) -> String: return one[1])
-	ok("with the usual ones first", names.find("Is gone") < names.find("Notices an enemy"))
+	ok("with the usual ones first", "A group is gone" in names and names.find("A group is gone") < names.find("A group notices an enemy"))
 	w.blank.close()
 	w._helper.pressed.emit()
 	ok("the sheet about Claude opens", w._helper_panel.box.visible)

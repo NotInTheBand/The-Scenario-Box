@@ -927,6 +927,10 @@ const ROLE_MISTAKES := [
 	["difficulty", {"normal": {"ours": {"health": 120}}}, "nothing can be changed here"],
 	["difficulty", {"easy": 5}, "{ }"],
 	["difficulty", {"easy": {"our": {}}}, "ours"],
+	["difficulty", {"says": "hard"}, "{ }"],
+	["difficulty", {"says": {"hardest": "Good luck"}}, "hardest"],
+	["difficulty", {"says": {"hard": 3}}, "Text is missing"],
+	["difficulty", {"says": {"hard": "More come. More come. More come. More come. More come. More come. More come. More come. More come."}}, "at most 90"],
 	["difficulty", {"easy": {"ours": [1]}}, "{ }"],
 	["difficulty", {"easy": {"ours": {"helth": 120}}}, "health"],
 	["difficulty", {"easy": {"ours": {"skill": "elite"}}}, "A level can only change"],
@@ -1021,6 +1025,16 @@ func test_difficulty() -> void:
 	same(o[0].found.filter(func(f): return f.level == "error").map(func(f): return f.text), [], "a mission that asks for it has no mistake")
 	s = o[0].for_play("ridge")
 	same(s.levels, {"easy": usual.easy, "normal": {}, "hard": {"theirs": {"health": 120}}}, "what the scenario says goes first, for each level")
+	s = o[0].scenarios.ridge
+	same(o[0].levels_say(s), {}, "nobody says anything about the levels")
+	s.difficulty["says"] = {"easy": "@ridge.goal", "hard": "  Six more come  ", "normal": ""}
+	_changed(o[0], "minutes", 5)
+	same(o[0].found.filter(func(f): return f.level == "error" and f.where != "difficulty.says.normal").map(func(f): return f.text), [], "a level may have a sentence")
+	same(o[0].levels_say(s), {"easy": o[0].words("@ridge.goal"), "hard": "Six more come"}, "which is found, in the player's language")
+	for damaged in [{"says": 3}, {"says": {"hard": [1]}}, "none", 7]:
+		same(o[0].levels_say(s.merged({"difficulty": damaged}, true)), {}, "a damaged one says nothing: %s" % [damaged])
+	o[0].scenarios.ridge.difficulty.erase("says")
+	s = o[0].for_play("ridge")
 	for x in [["easy", "easy", 0], ["hard", "hard", 1], ["none", "normal", 0], [7, "normal", 0], [null, "normal", 0]]:
 		var e = load(HOME + "story/engine.gd").new()
 		e.setup(s, Facts.new(), {"seats": {"commander": "player"}, "chosen": {} if x[0] == null else {"difficulty": x[0]}})

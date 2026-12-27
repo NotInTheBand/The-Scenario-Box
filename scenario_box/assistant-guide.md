@@ -925,7 +925,7 @@ A choice needs a value with the same words: `"brings": { "type": "word", "start"
 - **Quiet between fights.** A minute or two to move men and hear people talk.
 - **Lines of one or two short sentences.** Nobody reads a paragraph under fire. Aim for under 120 letters. Say things once.
 - **People want something.** A doctor who wants three minutes is better than one who gives you facts. Give each a way of speaking.
-- **Hard is more than stronger men.** Every mission has easy, normal and hard by itself. Better still, let a group come only with `"with": { "difficulty": "hard" }`. No goal may need it.
+- **Hard is more than stronger men.** Every mission has easy, normal and hard by itself. Better still, let a group come only with `"with": { "difficulty": "hard" }`, and tell the player so with `"difficulty": { "says": { "hard": "A second truck comes" } }`. No goal may need it.
 - **Losing makes sense.** Say why in one sentence, without scolding.
 - **Danger is announced.** A new attack comes with a line that says from where.
 - **Don't use real wars, units, people or places** unless your person asks for it, and don't copy missions from other games.
@@ -1214,10 +1214,11 @@ The player picks one of three levels before the battle, in a lobby the host. Eve
 | `normal` | The battle as its maker built it | Nothing, ever |
 | `hard` | The enemy shoots better, reacts faster and holds out longer | `{"theirs": {"accuracy": 130, "reaction": 130, "nerve": 120}}` |
 
-An example: `{"easy": {"ours": {"health": 150}}, "hard": {"theirs": {"accuracy": 140, "health": 120}}}`
+An example: `{"easy": {"ours": {"health": 150}}, "hard": {"theirs": {"accuracy": 140, "health": 120}}, "says": {"hard": "Their guns are better, and a second truck comes"}}`
 
 - A value of your own can't be called `difficulty`, and no step can change it.
 - `"hard": {}` changes nobody. That is right if only groups and events differ, with `"with": { "difficulty": "hard" }` and `{ "value": "difficulty", "equals": "hard" }`.
+- `says` has one sentence for each level, for the player who picks one: what is different there. It changes nothing by itself, and a level without one gets ours.
 
 ### Short lists
 
@@ -1228,7 +1229,7 @@ An example: `{"easy": {"ours": {"health": 150}}, "hard": {"theirs": {"accuracy":
 
 ### Limits
 
-At most: file kb 2048, missions 200, seats 12, seats on side 6, kind letters 24, role letters 300, paragraphs 6, choices in role 3, answers in choice 6, text letters 600, name letters 48, groups 200, units in group 40, men 600, places 300, path points 100, events 1000, stages 100, blanks 200, steps in list 200, talks 500, music 20, voice seconds 180, lines in talk 100, choices 4, calls 6, own step depth 8, condition depth 12, values 300, goals 60, steps in moment 500, events in moment 256, waiting 256, step depth 8, times 100, while rounds 1000, groups in list 40, lists 60, sum letters 1000, people on field 40, posts 20, people in post 6, unit types 60, men in type 12.
+At most: file kb 2048, missions 200, seats 12, seats on side 6, kind letters 24, role letters 300, paragraphs 6, choices in role 3, answers in choice 6, text letters 600, level letters 90, name letters 48, groups 200, units in group 40, men 600, places 300, path points 100, events 1000, stages 100, blanks 200, steps in list 200, talks 500, music 20, voice seconds 180, lines in talk 100, choices 4, calls 6, own step depth 8, condition depth 12, values 300, goals 60, steps in moment 500, events in moment 256, waiting 256, step depth 8, times 100, while rounds 1000, groups in list 40, lists 60, sum letters 1000, people on field 40, posts 20, people in post 6, unit types 60, men in type 12.
 
 ### Often written wrongly
 

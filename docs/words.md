@@ -1940,10 +1940,11 @@ The player picks one of three levels before the battle, in a lobby the host. Eve
 | `normal` | The battle as its maker built it | Nothing, ever |
 | `hard` | The enemy shoots better, reacts faster and holds out longer | `{"theirs": {"accuracy": 130, "reaction": 130, "nerve": 120}}` |
 
-An example: `{"easy": {"ours": {"health": 150}}, "hard": {"theirs": {"accuracy": 140, "health": 120}}}`
+An example: `{"easy": {"ours": {"health": 150}}, "hard": {"theirs": {"accuracy": 140, "health": 120}}, "says": {"hard": "Their guns are better, and a second truck comes"}}`
 
 - A value of your own can't be called `difficulty`, and no step can change it.
 - `"hard": {}` changes nobody. That is right if only groups and events differ, with `"with": { "difficulty": "hard" }` and `{ "value": "difficulty", "equals": "hard" }`.
+- `says` has one sentence for each level, for the player who picks one: what is different there. It changes nothing by itself, and a level without one gets ours.
 
 ## Short lists
 
@@ -1976,6 +1977,7 @@ A scenario from a stranger mustn't freeze the game, so there are upper limits.
 | choices in role | 3 |
 | answers in choice | 6 |
 | text letters | 600 |
+| level letters | 90 |
 | name letters | 48 |
 | groups | 200 |
 | units in group | 40 |

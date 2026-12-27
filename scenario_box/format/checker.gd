@@ -478,6 +478,9 @@ func _difficulty() -> void:
 		_say("warning", "difficulty", "People lead both sides, so there is only one level and this does nothing.")
 	for level in _s.difficulty:
 		var at := "difficulty.%s" % str(level).left(60)
+		if _is(level, "says"):
+			_levels_say()
+			continue
 		if _is(level, "normal"):
 			_say("error", at, "Normal is the battle as you made it, so nothing can be changed here.")
 			continue
@@ -494,6 +497,19 @@ func _difficulty() -> void:
 					_say("error", spot, "A level can only change \"%s\"." % "\", \"".join(may), _near(str(f), may))
 				else:
 					_type_field(spot, fields[f], f, {"vehicle": false})
+
+
+## One sentence for each level, for the player who picks one.
+func _levels_say() -> void:
+	var says := _dict(_s.difficulty, "says", "difficulty.says")
+	for level in says:
+		var at := "difficulty.says.%s" % str(level).left(60)
+		if not _known("difficulty", level, w.difficulty.levels, "level"):
+			continue
+		_text(at, says[level])
+		var letters: int = r.words(says[level]).length()
+		if letters > r.limit("level_letters", 90):
+			_say("error", at, "This sentence has %d letters, at most %d. It stands below the buttons for the level." % [letters, r.limit("level_letters", 90)])
 
 
 ## Whether people lead two sides, and so play against each other.

@@ -21,6 +21,7 @@ const FOR := {
 	"Nobody says anything here.": "_first_line",
 	"This doesn't reach far enough over the water": "_longer",
 	"No road leads from the town": "_road_there",
+	"This cuts through a road": "_gap",
 }
 const LATER := "1:00"
 const SOON := "0:05"
@@ -52,8 +53,13 @@ func _longer(f: Dictionary, _name: String) -> Array:
 	return [[window._say("one.reach_over"), func() -> void: window.desk.reach_over(id)]] if window.desk.entry(id) is Dictionary and window.desk.reach_over(id, true) else []
 
 
-func _road_there(f: Dictionary, _name: String) -> Array:
+func _gap(f: Dictionary, _name: String) -> Array:
 	var id := str(f.get("id", ""))
+	return [[say("gap"), func() -> void: window.desk.leave_gap(id)]] if window.desk.leave_gap(id, true) else []
+
+
+func _road_there(_f: Dictionary, name: String) -> Array:
+	var id := "country.towns." + name
 	if not window.desk.entry(id) is Dictionary or window.desk.has_road(id):
 		return []
 	return [[window._say("one.lead_road"), func() -> void: window.desk.lead_road_to(id)]]

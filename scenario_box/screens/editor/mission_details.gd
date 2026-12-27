@@ -596,6 +596,16 @@ func _order_fields(order: Dictionary, done: Callable, base := "") -> void:
 				(func() -> void:
 					if is_instance_valid(chip) and chip.is_inside_tree():
 						chip.pressed.emit()).call_deferred()
+	# Vehicles go straight across country unless an order names a way.
+	var who := "groups.%s" % order.order if order.get("order") is String else _id
+	if order.get("place") is String and str(order.get("do")) in ["move", "withdraw"] and mission.part_of(who) == "groups" and window.quick.drives(who):
+		var to: PackedVector2Array = desk.points_of("places." + order.place)
+		if not to.is_empty() and desk.map_data.is_point(mission.entry(who).get("at")) and not desk.road_way(desk.map_data.point(mission.entry(who).at), to[-1]).is_empty():
+			_all.add_child(parts.button(say("order.take_road"), func() -> void:
+				mission._as_one(say("do.order"), func() -> void:
+					var made: Dictionary = window.quick.along_road(who, order)
+					if not made.is_empty():
+						done.call(made)), "", say("order.take_road_tip")))
 
 
 func _place(e: Dictionary) -> void:
@@ -613,6 +623,8 @@ func _place(e: Dictionary) -> void:
 		both.add_child(window._details._slider(r, 5, 200, 5, func(now: float) -> void: _change({"radius": now})))
 		both.add_child(parts.number(r, 1, 1000, 1, func(now: float) -> void: _change({"radius": now})))
 		_all.add_child(parts.pair(say("area.radius"), both, "m"))
+		if desk.map_data.is_point(e.get("at")):
+			window._details.how_it_lies(_all, desk.map_data.point(e.at))
 		_moves(e)
 	_note(e)
 	_happens()

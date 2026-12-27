@@ -153,20 +153,24 @@ func _fill_head() -> void:
 	if e is Dictionary:
 		_head.add_child(parts.button("", func() -> void: desk.choose([]), "left", say(desk.layer + ".back")))
 	var title: Label = look.label(mission.title(id) if e is Dictionary else say("head." + desk.layer), 17, look.INK, 640)
-	title.custom_minimum_size.x = minf(title.get_combined_minimum_size().x * 1.05 + 14, 400.0)
+	title.custom_minimum_size.x = minf(title.get_combined_minimum_size().x * 1.05 + 14, 170.0 if window._is_narrow else 400.0)
 	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_head.add_child(title)
+	# The buttons of the nodes need that room, and the name stands in the panel beside them, too.
+	title.visible = not (window._is_narrow and e is Dictionary and desk.layer == "triggers" and view != "lines")
 	if e is Dictionary and window.helper_mark(id) != "":
 		var made: Label = look.label("%s: %s" % [window.helper_name, window.helper_mark(id)], 13, window._marks.ON_DARK, 560)
 		made.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		_head.add_child(made)
 	if e is Dictionary and mission.part_of(id) == "events":
 		var repeat: Variant = e.get("repeat")
-		var again: String = say("trigger.once")
+		# The usual ones stand in the panel beside it and aren't worth a word here.
 		if repeat is Dictionary:
-			again = say("trigger.up_to", {"count": repeat.most}) if repeat.has("most") else say("trigger.again")
-		_tag(again)
-		_tag(say("trigger.off") if mission._yes(e.get("off")) else (say("trigger.in_stage", {"stage": mission.shown("stage", e.stage)}) if e.get("stage") is String else say("trigger.from_start")))
+			_tag(say("trigger.up_to", {"count": repeat.most}) if repeat.has("most") else say("trigger.again"))
+		if mission._yes(e.get("off")):
+			_tag(say("trigger.off"))
+		elif e.get("stage") is String:
+			_tag(say("trigger.in_stage", {"stage": mission.shown("stage", e.stage)}))
 	elif e == null and not desk.layer in mission.ALONE:
 		_tag(str(many.size()))
 	_head.add_child(_spread())
@@ -178,7 +182,7 @@ func _fill_head() -> void:
 		return
 	if e == null and window.last_try.is_there():
 		_head.add_child(parts.button(say("last.open"), window.last_try.open, "", say("last.open_tip")))
-	if e == null:
+	if e == null and not window._is_narrow:           # both stand above the list on the left, too
 		_head.add_child(parts.button(say("new.triggers"), window.new_entry.bind("triggers"), "plus"))
 		_head.add_child(parts.button(say("ready.open"), window.ready_made.open, "plus", say("ready.open_tip")))
 	for one in now().tools():
@@ -221,6 +225,9 @@ func flow(bits: Array, width: float, big := 15, ink := Color.TRANSPARENT) -> Con
 			var rest: PackedStringArray = look.plain(bit.text, 400).split(" ", false)
 			while not rest.is_empty():
 				var text := ""
+				# Not even the first word fits behind what is there: then all of it begins the next line.
+				if at.x > 0 and at.x + font.get_string_size(rest[0], HORIZONTAL_ALIGNMENT_LEFT, -1, big).x > width:
+					at = Vector2(0, at.y + high + 4)
 				while not rest.is_empty():
 					var more := (text + " " if text != "" else "") + rest[0]
 					if text != "" and at.x + font.get_string_size(more, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x > width:
@@ -240,11 +247,15 @@ func flow(bits: Array, width: float, big := 15, ink := Color.TRANSPARENT) -> Con
 					at = Vector2(0, at.y + high + 4)
 		else:
 			var chip: Button = window.blank.chip(bit, func(c: Button) -> void: fill_blank(c, bit), big)
-			var wide: float = maxf(chip.get_theme_font("font").get_string_size(chip.text, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x + 20, chip.get_combined_minimum_size().x)
+			var wide: float = chip.get_theme_font("font").get_string_size(chip.text, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x + 20
 			if wide > width:
+				# Before anybody asks for its least size, or it keeps the one for all of its text.
 				chip.clip_text = true
 				chip.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+				chip.tooltip_text = chip.text
 				wide = width
+			else:
+				wide = minf(maxf(wide, chip.get_combined_minimum_size().x), width)
 			if at.x > 0 and at.x + wide > width:
 				at = Vector2(0, at.y + high + 4)
 			chip.position = at

@@ -95,8 +95,10 @@ func next() -> Dictionary:
 
 # --- What leads where ----------------------------------------------------------------------------
 
-func _look_through(event: String, steps: Variant) -> void:
+func _look_through(event: String, steps: Variant, inside: Array = []) -> void:
 	if steps is Dictionary:
+		if steps.get("use") is String and not steps.use in inside:   # a step of the maker's own
+			_look_through(event, _run.s.get("own_steps", {}).get(steps.use, {}).get("do", []), inside + [steps.use])
 		if steps.get("finish") is String:
 			_note(_leads_to, steps.finish, event)
 		if steps.get("start") is String:
@@ -106,7 +108,7 @@ func _look_through(event: String, steps: Variant) -> void:
 				_note(_sets, steps[word], event)
 		if steps.get("collapse") is String:
 			_note(_topples, steps.collapse, event)
-		if steps.get("fail") is String:
+		if steps.get("fail") is String and _run.s.get("goals", {}).get(steps.fail, {}).get("side", side) == side:   # the others' may fail
 			_closes[event] = true
 		if steps.has("end"):
 			var how: Variant = steps.end
@@ -117,10 +119,10 @@ func _look_through(event: String, steps: Variant) -> void:
 			elif not good:
 				_hurts[event] = true
 		for key in steps:
-			_look_through(event, steps[key])
+			_look_through(event, steps[key], inside)
 	elif steps is Array:
 		for one in steps:
-			_look_through(event, one)
+			_look_through(event, one, inside)
 
 
 func _note(into: Dictionary, goal: String, event: String) -> void:
@@ -173,8 +175,10 @@ func _for_event(n: String, deep: int) -> Dictionary:
 	var why: Dictionary = _run.engine.why_not(n)
 	if why.is_empty() or why.runs > 0 or not why.listens:
 		return {}
+	# Whoever already stands in one of the places that this trigger asks for stays there, and doesn't leave for the next one.
+	var there: Array = why.conditions.filter(func(one: Dictionary) -> bool: return one.met and one.condition.has("enters")).map(func(one: Dictionary) -> Variant: return one.condition.get("who"))
 	for one in why.conditions:
-		if not one.met and not one["not"]:
+		if not one.met and not one["not"] and not (one.condition.has("enters") and one.condition.get("who") in there):
 			var out := _make_true(one.condition, n, deep)
 			if not out.is_empty():
 				return out

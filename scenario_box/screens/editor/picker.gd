@@ -95,6 +95,9 @@ func _ready() -> void:
 	_view.names_of = func(id: String) -> String: return _name_of(id)
 	_view.gui_input.connect(_view_input)
 	stage.add_child(_view)
+	_view.resized.connect(func() -> void:          # the window finds its layout only after the first map is shown
+		if at >= 0 and at < seen.size():
+			_look_at_shown())
 	_ring = Control.new()
 	_ring.set_anchors_preset(PRESET_FULL_RECT)
 	_ring.mouse_filter = MOUSE_FILTER_IGNORE
@@ -308,13 +311,14 @@ func _fill_good() -> void:
 
 
 func _show_around(one: Dictionary) -> void:
-	if _around == one:
-		_around = {}
-		_view.fit(_view.whole(), 24.0)
-	else:
-		_around = one
-		_view.fit(Rect2(one.at, Vector2.ZERO).grow(maxf(one.reach * 2.0, 220.0)), 24.0)
+	_around = {} if _around == one else one
+	_look_at_shown()
 	_ring.queue_redraw()
+
+
+# All of the map, or the place that a button above it is about.
+func _look_at_shown() -> void:
+	_view.fit(_view.whole() if _around.is_empty() else Rect2(_around.at, Vector2.ZERO).grow(maxf(_around.reach * 2.0, 220.0)), 24.0)
 
 
 func _draw_ring() -> void:

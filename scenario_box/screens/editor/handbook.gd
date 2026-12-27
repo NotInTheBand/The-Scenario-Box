@@ -47,7 +47,7 @@ func open(where := "") -> void:
 	var middle := CenterContainer.new()
 	middle.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_over.add_child(middle)
-	var pane: PanelContainer = parts.sheet("all")
+	var pane: PanelContainer = parts.floating()
 	pane.custom_minimum_size = WIDE.min(window._root.size - Vector2(40, 40))
 	middle.add_child(pane)
 	var halves: HBoxContainer = look.row(0)
@@ -152,9 +152,18 @@ func _fill_page() -> void:
 				pair.add_child(name)
 				pair.add_child(_text(block[1].get_slice("|", 1), 14, look.SOFT))
 				_page.add_child(pair)
+			"\"":
+				# What a maker writes or thinks: set off by a line at its side.
+				var said := PanelContainer.new()
+				var box: StyleBoxFlat = look.box(Color(look.ACCENT, 0.07), 14, 8)
+				box.border_width_left = 2
+				box.border_color = look.ACCENT
+				said.add_theme_stylebox_override("panel", box)
+				said.add_child(_text(block[1], 15, look.INK, 500))
+				_page.add_child(said)
 			_:
 				var line: HBoxContainer = look.row(8)
-				var sign: Label = look.label(block[0], 15, look.GOLD, 600)
+				var sign: Label = look.label(block[0], 15, look.ACCENT, 600)
 				sign.custom_minimum_size.x = 20
 				sign.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 				line.add_child(sign)

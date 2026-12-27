@@ -5,6 +5,7 @@
   "campaigns": [],
   "scenarios": ["three_bells", "the_fox", "three_lines"],
   "people": {
+    "sexton": { "name": "Old Marten, the sexton" },
     "ringer_west": { "name": "Corporal Ames", "side": "west" },
     "ringer_east": { "name": "Corporal Rusk", "side": "east" },
     "fox": {

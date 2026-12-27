@@ -6,7 +6,7 @@
   "minutes": 14,
   "tried_with": [],
   "needs": [],
-  "note": "A raid for three small teams. Whoever sees them needs 12 seconds to raise the alarm, so a post that falls quickly stays quiet. Every team can set every charge, Mole only does it faster. Strengths and times are guesses until somebody has played it.",
+  "note": "A raid for three small teams. Whoever sees them needs 20 seconds to raise the alarm (30 on easy, 12 on hard), so a post that falls quickly stays quiet. One post has three guests, another one in each battle. Every team can set every charge, Mole only does it faster. The players say when to blow them up, and after an alarm two are enough. Strengths and times are guesses until somebody has played it.",
   "map": {
     "code": "A1-0C3T-R1H1W1-FD-F",
     "game": "0.1.261",
@@ -43,10 +43,7 @@
           "outline": [[-182, 55.6], [-145, 40], [-100, 47.8], [-90, 105], [-102, 159.6], [-140, 170], [-190, 144]],
           "density": 60
         },
-        "gun_wood": {
-          "outline": [[219.6, -45.6], [264, -60], [318, -52.8], [330, 0], [315.6, 50.4], [270, 60], [210, 36]],
-          "density": 70
-        },
+        "gun_wood": { "outline": [[219.6, -45.6], [264, -60], [318, -52.8], [330, 0], [315.6, 50.4], [270, 60], [210, 36]], "density": 70 },
         "east_wood": {
           "outline": [[192, 166.8], [247.5, 150], [315, 158.4], [330, 220], [312, 278.8], [255, 290], [180, 262]],
           "density": 60
@@ -132,7 +129,17 @@
     "heard_too_soon": { "type": "switch", "start": false },
     "mast_set": { "type": "switch", "start": false },
     "fuel_set": { "type": "switch", "start": false },
-    "gun_set": { "type": "switch", "start": false }
+    "gun_set": { "type": "switch", "start": false },
+    "sunrise_in": { "type": "number", "start": 840, "least": 0, "most": 840 },
+    "boats_leave_in": { "type": "number", "start": 330, "least": 0, "most": 330 },
+    "called_it": { "type": "switch", "start": false },
+    "bell_mast": { "type": "number", "start": 0, "least": 0, "most": 30 },
+    "bell_fuel": { "type": "number", "start": 0, "least": 0, "most": 30 },
+    "bell_gun": { "type": "number", "start": 0, "least": 0, "most": 30 },
+    "bell_west": { "type": "number", "start": 0, "least": 0, "most": 30 },
+    "bell_east": { "type": "number", "start": 0, "least": 0, "most": 30 },
+    "extra": { "type": "word", "start": "none", "of": ["none", "mast", "fuel", "gun"] },
+    "whistled": { "type": "switch", "start": false }
   },
   "places": {
     "boats": { "at": [-150, 350], "radius": 45 },
@@ -144,7 +151,14 @@
     "north_east": { "at": [350, -420], "radius": 40 },
     "west_beat": { "path": [[-250, -60], [-150, -30], [-110, -90], [-230, -140]] },
     "east_beat": { "path": [[110, 10], [180, -40], [230, -110], [140, -100]] },
-    "river_road": { "path": [[80, 120], [100, 250], [20, 310], [-90, 320]] }
+    "river_road": { "path": [[80, 120], [100, 250], [20, 310], [-90, 320]] },
+    "mast_spot": { "around": "mast_guards", "radius": 20 },
+    "fuel_spot": { "around": "fuel_guards", "radius": 20 },
+    "gun_spot": { "around": "gun_guards", "radius": 20 },
+    "west_spot": { "around": "west_patrol", "radius": 20 },
+    "east_spot": { "around": "east_patrol", "radius": 20 },
+    "river_bank": { "at": [90, 300], "radius": 30 },
+    "bank": { "at": [-130, 265], "radius": 25 }
   },
   "groups": {
     "wren_team": { "side": "west", "units": ["pathfinders"], "at": "landing", "seat": "wren", "people": ["wren"] },
@@ -172,7 +186,11 @@
       "at": "north_east",
       "waits": true,
       "order": { "do": "attack", "place": "boats" }
-    }
+    },
+    "guests_mast": { "side": "east", "units": ["rifles:3"], "at": "mast", "waits": true, "order": { "do": "hold", "place": "mast" } },
+    "guests_fuel": { "side": "east", "units": ["rifles:3"], "at": "fuel", "waits": true, "order": { "do": "hold", "place": "fuel" } },
+    "guests_gun": { "side": "east", "units": ["rifles:3"], "at": "big_gun", "waits": true, "order": { "do": "hold", "place": "big_gun" } },
+    "reserve_more": { "side": "east", "units": ["rifles:6"], "at": "barracks", "waits": true, "with": { "difficulty": "hard" } }
   },
   "lists": {
     "team_wren": ["wren_team", "wren_snipers", "wren_scouts"],
@@ -180,13 +198,23 @@
     "team_badger": ["badger_team", "badger_rockets", "badger_gun"]
   },
   "goals": {
-    "mast_goal": { "do": "story", "text": "@three.g.mast" },
-    "fuel_goal": { "do": "story", "text": "@three.g.fuel" },
-    "gun_goal": { "do": "story", "text": "@three.g.gun" },
+    "mast_goal": { "do": "story", "text": "@three.g.mast", "place": "mast" },
+    "fuel_goal": { "do": "story", "text": "@three.g.fuel", "place": "fuel" },
+    "gun_goal": { "do": "story", "text": "@three.g.gun", "place": "big_gun" },
     "home": { "do": "story", "waits": true, "text": "@three.g.home" },
     "quiet": { "do": "story", "optional": true, "text": "@three.g.quiet" }
   },
   "ends_by": "events",
+  "briefing": [
+    { "say": "@three.brief.1", "who": "heron" },
+    { "say": "@three.brief.2", "who": "wren", "look": "mast" },
+    { "say": "@three.brief.3", "who": "mole", "look": "fuel" },
+    { "say": "@three.brief.4", "who": "heron", "look": "boats" },
+    { "draw": "circle", "at": "mast", "text": "@three.m.mast" },
+    { "draw": "circle", "at": "fuel", "text": "@three.m.fuel" },
+    { "draw": "circle", "at": "big_gun", "text": "@three.m.gun" },
+    { "draw": "circle", "at": "boats", "text": "@three.m.boats" }
+  ],
   "talks": {
     "opening": {
       "kind": "story",
@@ -213,7 +241,35 @@
     },
     "go_home": { "kind": "story", "lines": [{ "who": "heron", "say": "@three.h1", "by": "radio" }] },
     "last_minute": { "kind": "battle", "lines": [{ "who": "heron", "say": "@three.h2", "by": "radio" }] },
-    "away": { "kind": "story", "lines": [{ "who": "heron", "say": "@three.h3", "by": "radio" }] }
+    "away": { "kind": "story", "lines": [{ "who": "heron", "say": "@three.h3", "by": "radio" }] },
+    "chat_1": { "kind": "chatter", "lines": [{ "who": "wren", "say": "@three.t.chat_1", "by": "radio" }] },
+    "chat_2": { "kind": "chatter", "lines": [{ "who": "wren", "say": "@three.t.chat_2", "by": "radio" }] },
+    "chat_3": { "kind": "chatter", "lines": [{ "who": "heron", "say": "@three.t.chat_3", "by": "radio" }] },
+    "chat_4": { "kind": "chatter", "lines": [{ "who": "heron", "say": "@three.t.chat_4", "by": "radio" }] },
+    "guests_mast": { "kind": "story", "lines": [{ "who": "wren", "say": "@three.t.guests_mast", "by": "near" }] },
+    "guests_fuel": { "kind": "story", "lines": [{ "who": "wren", "say": "@three.t.guests_fuel", "by": "near" }] },
+    "guests_gun": { "kind": "story", "lines": [{ "who": "wren", "say": "@three.t.guests_gun", "by": "near" }] },
+    "seen_mast": { "kind": "battle", "lines": [{ "who": "wren", "say": "@three.t.seen_mast", "by": "shout" }] },
+    "seen_fuel": { "kind": "battle", "lines": [{ "who": "wren", "say": "@three.t.seen_fuel", "by": "shout" }] },
+    "seen_gun": { "kind": "battle", "lines": [{ "who": "wren", "say": "@three.t.seen_gun", "by": "shout" }] },
+    "seen_west": { "kind": "battle", "lines": [{ "who": "wren", "say": "@three.t.seen_west", "by": "shout" }] },
+    "seen_east": { "kind": "battle", "lines": [{ "who": "wren", "say": "@three.t.seen_east", "by": "shout" }] },
+    "stopped": { "kind": "battle", "lines": [{ "who": "wren", "say": "@three.t.stopped", "by": "radio" }] },
+    "clear_first": { "kind": "battle", "lines": [{ "who": "mole", "say": "@three.t.clear_first", "by": "radio" }] },
+    "bell_help": { "kind": "battle", "lines": [{ "who": "heron", "say": "@three.t.bell_help", "by": "radio" }] },
+    "whistle": { "kind": "story", "lines": [{ "who": "heron", "say": "@three.t.whistle", "by": "radio" }] },
+    "whistle_over": { "kind": "story", "lines": [{ "who": "heron", "say": "@three.t.whistle_over", "by": "radio" }] },
+    "all_set": { "kind": "story", "lines": [{ "who": "mole", "say": "@three.t.all_set", "by": "radio" }] },
+    "they_come": { "kind": "battle", "lines": [{ "who": "wren", "say": "@three.t.they_come", "by": "radio" }] },
+    "smoke": { "kind": "story", "lines": [{ "who": "heron", "say": "@three.t.smoke", "by": "radio" }] },
+    "two_will_do": { "kind": "story", "lines": [{ "who": "heron", "say": "@three.t.two_will_do", "by": "radio" }] },
+    "at_least_two": { "kind": "battle", "lines": [{ "who": "heron", "say": "@three.t.at_least_two", "by": "radio" }] },
+    "on_the_way": { "kind": "battle", "lines": [{ "who": "heron", "say": "@three.t.on_the_way", "by": "radio" }] },
+    "chat_5": { "kind": "chatter", "lines": [{ "who": "mole", "say": "@three.x.chat_5", "by": "radio" }] },
+    "chat_6": { "kind": "chatter", "lines": [{ "who": "heron", "say": "@three.x.chat_6", "by": "radio" }] },
+    "chat_7": { "kind": "chatter", "lines": [{ "who": "badger", "say": "@three.x.chat_7", "by": "radio" }] },
+    "chat_8": { "kind": "chatter", "lines": [{ "who": "mole", "say": "@three.x.chat_8", "by": "radio" }] },
+    "chat_9": { "kind": "chatter", "lines": [{ "who": "badger", "say": "@three.x.chat_9", "by": "radio" }] }
   },
   "events": {
     "opening": {
@@ -224,19 +280,244 @@
         { "mark": "@three.m.fuel", "place": "fuel", "ink": "red" },
         { "mark": "@three.m.gun", "place": "big_gun", "ink": "red" },
         { "mark": "@three.m.boats", "place": "boats" },
-        { "talk": "opening" }
+        { "countdown": "sunrise_in", "for": "13:58" },
+        { "show": "sunrise_in", "text": "@three.show.sun", "like": "time" },
+        { "show": "charges", "text": "@three.show.charges", "of": 3 },
+        { "let": "roll", "to": "=math.random(1, 3)" },
+        { "if": { "is": "=roll == 1" }, "then": [{ "set": "extra", "to": "mast" }] },
+        { "if": { "is": "=roll == 2" }, "then": [{ "set": "extra", "to": "fuel" }] },
+        { "if": { "is": "=roll == 3" }, "then": [{ "set": "extra", "to": "gun" }] },
+        { "talk": "opening" },
+        { "if": { "value": "extra", "equals": "mast" }, "then": [{ "send": "guests_mast" }, { "talk": "guests_mast" }] },
+        { "if": { "value": "extra", "equals": "fuel" }, "then": [{ "send": "guests_fuel" }, { "talk": "guests_fuel" }] },
+        { "if": { "value": "extra", "equals": "gun" }, "then": [{ "send": "guests_gun" }, { "talk": "guests_gun" }] }
       ]
     },
-    "somebody_sees_them": {
-      "when": { "all": [{ "notices": "east", "what": "west", "how": "seen" }, { "not": { "value": "alarm" } }] },
+    "patrols_marked": {
+      "when": { "after": "0:30" },
+      "do": [{ "look": "west_spot", "text": "@three.m.patrol" }, { "look": "east_spot", "text": "@three.m.patrol" }]
+    },
+    "seen_by_mast": {
+      "note": "Once somebody has seen them, there is time to stop him: 20 seconds, 30 on easy and 12 on hard.",
+      "when": {
+        "all": [
+          { "notices": "mast_guards", "what": "west", "how": "seen" },
+          { "men": "mast_guards", "at_least": 2 },
+          { "not": { "value": "alarm" } },
+          { "not": { "value": "blown" } }
+        ]
+      },
       "repeat": { "rest": "0:05" },
-      "do": [{ "wait": "0:12" }, { "if": { "alive": "$it" }, "then": [{ "set": "alarm", "to": true }] }]
+      "do": [
+        {
+          "if": { "value": "difficulty", "equals": "easy" },
+          "then": [{ "countdown": "bell_mast", "for": "0:30" }],
+          "else": [
+            {
+              "if": { "value": "difficulty", "equals": "hard" },
+              "then": [{ "countdown": "bell_mast", "for": "0:12" }],
+              "else": [{ "countdown": "bell_mast", "for": "0:20" }]
+            }
+          ]
+        },
+        { "show": "bell_mast", "text": "@three.show.bell.mast", "like": "time" },
+        { "look": "mast_spot", "text": "@three.stop_him" },
+        { "talk": "seen_mast", "meanwhile": true },
+        {
+          "wait_until": { "any": [{ "ran_out": "bell_mast" }, { "not": { "men": "mast_guards", "at_least": 2 } }, { "value": "alarm" }] },
+          "give_up": "0:35"
+        },
+        { "hide": "bell_mast" },
+        {
+          "if": { "not": { "value": "alarm" } },
+          "then": [
+            {
+              "if": { "men": "mast_guards", "at_least": 2 },
+              "then": [{ "set": "alarm", "to": true }],
+              "else": [{ "talk": "stopped", "meanwhile": true }]
+            }
+          ]
+        }
+      ]
+    },
+    "seen_by_fuel": {
+      "note": "Once somebody has seen them, there is time to stop him: 20 seconds, 30 on easy and 12 on hard.",
+      "when": {
+        "all": [
+          { "notices": "fuel_guards", "what": "west", "how": "seen" },
+          { "men": "fuel_guards", "at_least": 2 },
+          { "not": { "value": "alarm" } },
+          { "not": { "value": "blown" } }
+        ]
+      },
+      "repeat": { "rest": "0:05" },
+      "do": [
+        {
+          "if": { "value": "difficulty", "equals": "easy" },
+          "then": [{ "countdown": "bell_fuel", "for": "0:30" }],
+          "else": [
+            {
+              "if": { "value": "difficulty", "equals": "hard" },
+              "then": [{ "countdown": "bell_fuel", "for": "0:12" }],
+              "else": [{ "countdown": "bell_fuel", "for": "0:20" }]
+            }
+          ]
+        },
+        { "show": "bell_fuel", "text": "@three.show.bell.fuel", "like": "time" },
+        { "look": "fuel_spot", "text": "@three.stop_him" },
+        { "talk": "seen_fuel", "meanwhile": true },
+        {
+          "wait_until": { "any": [{ "ran_out": "bell_fuel" }, { "not": { "men": "fuel_guards", "at_least": 2 } }, { "value": "alarm" }] },
+          "give_up": "0:35"
+        },
+        { "hide": "bell_fuel" },
+        {
+          "if": { "not": { "value": "alarm" } },
+          "then": [
+            {
+              "if": { "men": "fuel_guards", "at_least": 2 },
+              "then": [{ "set": "alarm", "to": true }],
+              "else": [{ "talk": "stopped", "meanwhile": true }]
+            }
+          ]
+        }
+      ]
+    },
+    "seen_by_gun": {
+      "note": "Once somebody has seen them, there is time to stop him: 20 seconds, 30 on easy and 12 on hard.",
+      "when": {
+        "all": [
+          { "notices": "gun_guards", "what": "west", "how": "seen" },
+          { "men": "gun_guards", "at_least": 2 },
+          { "not": { "value": "alarm" } },
+          { "not": { "value": "blown" } }
+        ]
+      },
+      "repeat": { "rest": "0:05" },
+      "do": [
+        {
+          "if": { "value": "difficulty", "equals": "easy" },
+          "then": [{ "countdown": "bell_gun", "for": "0:30" }],
+          "else": [
+            {
+              "if": { "value": "difficulty", "equals": "hard" },
+              "then": [{ "countdown": "bell_gun", "for": "0:12" }],
+              "else": [{ "countdown": "bell_gun", "for": "0:20" }]
+            }
+          ]
+        },
+        { "show": "bell_gun", "text": "@three.show.bell.gun", "like": "time" },
+        { "look": "gun_spot", "text": "@three.stop_him" },
+        { "talk": "seen_gun", "meanwhile": true },
+        {
+          "wait_until": { "any": [{ "ran_out": "bell_gun" }, { "not": { "men": "gun_guards", "at_least": 2 } }, { "value": "alarm" }] },
+          "give_up": "0:35"
+        },
+        { "hide": "bell_gun" },
+        {
+          "if": { "not": { "value": "alarm" } },
+          "then": [
+            {
+              "if": { "men": "gun_guards", "at_least": 2 },
+              "then": [{ "set": "alarm", "to": true }],
+              "else": [{ "talk": "stopped", "meanwhile": true }]
+            }
+          ]
+        }
+      ]
+    },
+    "seen_by_west": {
+      "note": "Once somebody has seen them, there is time to stop him: 20 seconds, 30 on easy and 12 on hard.",
+      "when": {
+        "all": [
+          { "notices": "west_patrol", "what": "west", "how": "seen" },
+          { "men": "west_patrol", "at_least": 2 },
+          { "not": { "value": "alarm" } },
+          { "not": { "value": "blown" } }
+        ]
+      },
+      "repeat": { "rest": "0:05" },
+      "do": [
+        {
+          "if": { "value": "difficulty", "equals": "easy" },
+          "then": [{ "countdown": "bell_west", "for": "0:30" }],
+          "else": [
+            {
+              "if": { "value": "difficulty", "equals": "hard" },
+              "then": [{ "countdown": "bell_west", "for": "0:12" }],
+              "else": [{ "countdown": "bell_west", "for": "0:20" }]
+            }
+          ]
+        },
+        { "show": "bell_west", "text": "@three.show.bell.west", "like": "time" },
+        { "look": "west_spot", "text": "@three.stop_him" },
+        { "talk": "seen_west", "meanwhile": true },
+        {
+          "wait_until": { "any": [{ "ran_out": "bell_west" }, { "not": { "men": "west_patrol", "at_least": 2 } }, { "value": "alarm" }] },
+          "give_up": "0:35"
+        },
+        { "hide": "bell_west" },
+        {
+          "if": { "not": { "value": "alarm" } },
+          "then": [
+            {
+              "if": { "men": "west_patrol", "at_least": 2 },
+              "then": [{ "set": "alarm", "to": true }],
+              "else": [{ "talk": "stopped", "meanwhile": true }]
+            }
+          ]
+        }
+      ]
+    },
+    "seen_by_east": {
+      "note": "Once somebody has seen them, there is time to stop him: 20 seconds, 30 on easy and 12 on hard.",
+      "when": {
+        "all": [
+          { "notices": "east_patrol", "what": "west", "how": "seen" },
+          { "men": "east_patrol", "at_least": 2 },
+          { "not": { "value": "alarm" } },
+          { "not": { "value": "blown" } }
+        ]
+      },
+      "repeat": { "rest": "0:05" },
+      "do": [
+        {
+          "if": { "value": "difficulty", "equals": "easy" },
+          "then": [{ "countdown": "bell_east", "for": "0:30" }],
+          "else": [
+            {
+              "if": { "value": "difficulty", "equals": "hard" },
+              "then": [{ "countdown": "bell_east", "for": "0:12" }],
+              "else": [{ "countdown": "bell_east", "for": "0:20" }]
+            }
+          ]
+        },
+        { "show": "bell_east", "text": "@three.show.bell.east", "like": "time" },
+        { "look": "east_spot", "text": "@three.stop_him" },
+        { "talk": "seen_east", "meanwhile": true },
+        {
+          "wait_until": { "any": [{ "ran_out": "bell_east" }, { "not": { "men": "east_patrol", "at_least": 2 } }, { "value": "alarm" }] },
+          "give_up": "0:35"
+        },
+        { "hide": "bell_east" },
+        {
+          "if": { "not": { "value": "alarm" } },
+          "then": [
+            {
+              "if": { "men": "east_patrol", "at_least": 2 },
+              "then": [{ "set": "alarm", "to": true }],
+              "else": [{ "talk": "stopped", "meanwhile": true }]
+            }
+          ]
+        }
+      ]
     },
     "mast_by_mole": {
       "when": {
         "all": [
           { "enters": "mast", "who": "mole_team", "at_least": 1 },
-          { "men": "mast_guards", "at_most": 1 },
+          { "not": { "men": "mast_guards", "at_least": 2 } },
+          { "not": { "men": "guests_mast", "at_least": 2 } },
           { "not": { "value": "mast_set" } }
         ]
       },
@@ -246,6 +527,7 @@
           "if": { "not": { "value": "mast_set" } },
           "then": [
             { "set": "mast_set", "to": true },
+            { "mark": "@three.m.mast.set", "place": "mast", "ink": "blue" },
             { "add": "charges", "by": 1 },
             { "finish": "mast_goal" },
             { "talk": "mast_charge" }
@@ -257,7 +539,8 @@
       "when": {
         "all": [
           { "enters": "mast", "who": "west", "at_least": 2 },
-          { "men": "mast_guards", "at_most": 1 },
+          { "not": { "men": "mast_guards", "at_least": 2 } },
+          { "not": { "men": "guests_mast", "at_least": 2 } },
           { "not": { "value": "mast_set" } }
         ]
       },
@@ -267,6 +550,7 @@
           "if": { "not": { "value": "mast_set" } },
           "then": [
             { "set": "mast_set", "to": true },
+            { "mark": "@three.m.mast.set", "place": "mast", "ink": "blue" },
             { "add": "charges", "by": 1 },
             { "finish": "mast_goal" },
             { "talk": "mast_charge" }
@@ -282,6 +566,7 @@
           "if": { "not": { "value": "mast_set" } },
           "then": [
             { "set": "mast_set", "to": true },
+            { "mark": "@three.m.mast.set", "place": "mast", "ink": "blue" },
             { "add": "charges", "by": 1 },
             { "finish": "mast_goal" },
             { "talk": "mast_charge" }
@@ -289,11 +574,24 @@
         }
       ]
     },
+    "mast_not_yet": {
+      "when": {
+        "all": [
+          { "enters": "mast", "who": "west", "at_least": 2 },
+          { "any": [{ "men": "mast_guards", "at_least": 2 }, { "men": "guests_mast", "at_least": 2 }] },
+          { "not": { "value": "mast_set" } }
+        ]
+      },
+      "stays_true": "0:12",
+      "repeat": { "rest": "1:00", "most": 2 },
+      "do": [{ "talk": "clear_first", "meanwhile": true }]
+    },
     "fuel_by_mole": {
       "when": {
         "all": [
           { "enters": "fuel", "who": "mole_team", "at_least": 1 },
-          { "men": "fuel_guards", "at_most": 1 },
+          { "not": { "men": "fuel_guards", "at_least": 2 } },
+          { "not": { "men": "guests_fuel", "at_least": 2 } },
           { "not": { "value": "fuel_set" } }
         ]
       },
@@ -303,6 +601,7 @@
           "if": { "not": { "value": "fuel_set" } },
           "then": [
             { "set": "fuel_set", "to": true },
+            { "mark": "@three.m.fuel.set", "place": "fuel", "ink": "blue" },
             { "add": "charges", "by": 1 },
             { "finish": "fuel_goal" },
             { "talk": "fuel_charge" }
@@ -314,7 +613,8 @@
       "when": {
         "all": [
           { "enters": "fuel", "who": "west", "at_least": 2 },
-          { "men": "fuel_guards", "at_most": 1 },
+          { "not": { "men": "fuel_guards", "at_least": 2 } },
+          { "not": { "men": "guests_fuel", "at_least": 2 } },
           { "not": { "value": "fuel_set" } }
         ]
       },
@@ -324,6 +624,7 @@
           "if": { "not": { "value": "fuel_set" } },
           "then": [
             { "set": "fuel_set", "to": true },
+            { "mark": "@three.m.fuel.set", "place": "fuel", "ink": "blue" },
             { "add": "charges", "by": 1 },
             { "finish": "fuel_goal" },
             { "talk": "fuel_charge" }
@@ -339,6 +640,7 @@
           "if": { "not": { "value": "fuel_set" } },
           "then": [
             { "set": "fuel_set", "to": true },
+            { "mark": "@three.m.fuel.set", "place": "fuel", "ink": "blue" },
             { "add": "charges", "by": 1 },
             { "finish": "fuel_goal" },
             { "talk": "fuel_charge" }
@@ -346,11 +648,24 @@
         }
       ]
     },
+    "fuel_not_yet": {
+      "when": {
+        "all": [
+          { "enters": "fuel", "who": "west", "at_least": 2 },
+          { "any": [{ "men": "fuel_guards", "at_least": 2 }, { "men": "guests_fuel", "at_least": 2 }] },
+          { "not": { "value": "fuel_set" } }
+        ]
+      },
+      "stays_true": "0:12",
+      "repeat": { "rest": "1:00", "most": 2 },
+      "do": [{ "talk": "clear_first", "meanwhile": true }]
+    },
     "gun_by_mole": {
       "when": {
         "all": [
           { "enters": "big_gun", "who": "mole_team", "at_least": 1 },
-          { "men": "gun_guards", "at_most": 1 },
+          { "not": { "men": "gun_guards", "at_least": 2 } },
+          { "not": { "men": "guests_gun", "at_least": 2 } },
           { "not": { "value": "gun_set" } }
         ]
       },
@@ -360,6 +675,7 @@
           "if": { "not": { "value": "gun_set" } },
           "then": [
             { "set": "gun_set", "to": true },
+            { "mark": "@three.m.gun.set", "place": "big_gun", "ink": "blue" },
             { "add": "charges", "by": 1 },
             { "finish": "gun_goal" },
             { "talk": "gun_charge" }
@@ -371,7 +687,8 @@
       "when": {
         "all": [
           { "enters": "big_gun", "who": "west", "at_least": 2 },
-          { "men": "gun_guards", "at_most": 1 },
+          { "not": { "men": "gun_guards", "at_least": 2 } },
+          { "not": { "men": "guests_gun", "at_least": 2 } },
           { "not": { "value": "gun_set" } }
         ]
       },
@@ -381,6 +698,7 @@
           "if": { "not": { "value": "gun_set" } },
           "then": [
             { "set": "gun_set", "to": true },
+            { "mark": "@three.m.gun.set", "place": "big_gun", "ink": "blue" },
             { "add": "charges", "by": 1 },
             { "finish": "gun_goal" },
             { "talk": "gun_charge" }
@@ -396,12 +714,25 @@
           "if": { "not": { "value": "gun_set" } },
           "then": [
             { "set": "gun_set", "to": true },
+            { "mark": "@three.m.gun.set", "place": "big_gun", "ink": "blue" },
             { "add": "charges", "by": 1 },
             { "finish": "gun_goal" },
             { "talk": "gun_charge" }
           ]
         }
       ]
+    },
+    "gun_not_yet": {
+      "when": {
+        "all": [
+          { "enters": "big_gun", "who": "west", "at_least": 2 },
+          { "any": [{ "men": "gun_guards", "at_least": 2 }, { "men": "guests_gun", "at_least": 2 }] },
+          { "not": { "value": "gun_set" } }
+        ]
+      },
+      "stays_true": "0:12",
+      "repeat": { "rest": "1:00", "most": 2 },
+      "do": [{ "talk": "clear_first", "meanwhile": true }]
     },
     "the_alarm": {
       "when": { "value": "alarm" },
@@ -410,8 +741,11 @@
           "if": { "not": { "value": "blown" } },
           "then": [{ "fail": "quiet" }, { "set": "heard_too_soon", "to": true }, { "talk": "bell", "meanwhile": true }]
         },
+        { "if": { "not": { "value": "blown" } }, "then": [{ "talk": "bell_help", "meanwhile": true }] },
+        { "mark": "@three.m.barracks", "place": "barracks", "ink": "red" },
         { "wait": "0:30" },
         { "send": "reserve" },
+        { "send": "reserve_more", "at": "barracks" },
         { "send": "reserve_vehicle" },
         {
           "if": { "value": "blown" },
@@ -433,7 +767,8 @@
               ]
             }
           ]
-        }
+        },
+        { "if": { "alive": "reserve_more" }, "then": [{ "order": "reserve_more", "do": "attack", "place": "fuel" }] }
       ]
     },
     "a_charge_is_found": {
@@ -441,31 +776,132 @@
       "stays_true": "4:00",
       "do": [{ "talk": "found_it" }, { "wait": "0:10" }, { "set": "alarm", "to": true }]
     },
-    "on_three": {
+    "heron_whistles": {
+      "when": {
+        "all": [{ "called": "@three.call.whistle" }, { "after": "0:40" }, { "not": { "value": "alarm" } }, { "not": { "value": "blown" } }]
+      },
+      "do": [
+        { "set": "whistled", "to": true },
+        { "talk": "whistle", "meanwhile": true },
+        { "order": "west_patrol", "do": "search", "place": "landing", "for": "0:30" },
+        { "order": "east_patrol", "do": "search", "place": "river_bank", "for": "0:30" },
+        { "look": "west_spot", "text": "@three.m.patrol" },
+        { "look": "east_spot", "text": "@three.m.patrol" },
+        { "wait": "2:15" },
+        {
+          "if": { "not": { "value": "alarm" } },
+          "then": [
+            { "if": { "alive": "west_patrol" }, "then": [{ "order": "west_patrol", "do": "patrol", "along": "west_beat" }] },
+            { "if": { "alive": "east_patrol" }, "then": [{ "order": "east_patrol", "do": "patrol", "along": "east_beat" }] },
+            { "talk": "whistle_over", "meanwhile": true }
+          ]
+        }
+      ]
+    },
+    "ready_to_count": {
       "when": { "value": "charges", "at_least": 3 },
       "do": [
-        {
-          "wait_until": { "all": [{ "said": "mast_charge" }, { "said": "fuel_charge" }, { "said": "gun_charge" }] },
-          "give_up": "0:20"
-        },
+        { "wait_until": { "all": [{ "said": "mast_charge" }, { "said": "fuel_charge" }, { "said": "gun_charge" }] }, "give_up": "0:20" },
+        { "talk": "all_set" }
+      ]
+    },
+    "count_to_three": {
+      "when": { "all": [{ "called": "@three.call.three" }, { "value": "charges", "at_least": 3 }, { "not": { "value": "called_it" } }] },
+      "do": [{ "set": "called_it", "to": true }]
+    },
+    "count_with_two": {
+      "when": {
+        "all": [
+          { "called": "@three.call.two" },
+          { "value": "charges", "equals": 2 },
+          { "value": "alarm" },
+          { "not": { "value": "called_it" } }
+        ]
+      },
+      "do": [{ "set": "called_it", "to": true }]
+    },
+    "somebody_counts": {
+      "note": "If nobody calls, Mole counts after a while.",
+      "when": { "value": "charges", "at_least": 3 },
+      "stays_true": "1:15",
+      "do": [{ "set": "called_it", "to": true }]
+    },
+    "on_three": {
+      "when": { "value": "called_it" },
+      "do": [
         { "talk": "on_three" },
         { "if": { "not": { "value": "alarm" } }, "then": [{ "finish": "quiet" }] },
         { "set": "blown", "to": true },
-        { "explode": "mast", "size": "large" },
-        { "explode": "fuel", "size": "large" },
-        { "explode": "big_gun", "size": "large" },
+        { "if": { "value": "mast_set" }, "then": [{ "explode": "mast", "size": "large" }], "else": [{ "fail": "mast_goal" }] },
+        { "if": { "value": "fuel_set" }, "then": [{ "explode": "fuel", "size": "large" }], "else": [{ "fail": "fuel_goal" }] },
+        { "if": { "value": "gun_set" }, "then": [{ "explode": "big_gun", "size": "large" }], "else": [{ "fail": "gun_goal" }] },
         { "wait": "0:03" },
         { "set": "alarm", "to": true },
         { "start": "home" },
+        { "hide": "sunrise_in" },
+        { "hide": "charges" },
+        { "countdown": "boats_leave_in", "for": "5:30" },
+        { "show": "boats_leave_in", "text": "@three.show.boats", "like": "time" },
         { "look": "boats" },
         { "talk": "go_home" },
+        { "mark": "@three.m.pursuit", "place": "north_east", "ink": "red" },
         { "send": "pursuit" },
-        { "if": { "alive": "reserve" }, "then": [{ "order": "reserve", "do": "attack", "place": "boats" }] }
+        { "if": { "alive": "reserve" }, "then": [{ "order": "reserve", "do": "attack", "place": "boats" }] },
+        { "wait": "0:20" },
+        { "talk": "they_come" }
       ]
     },
+    "heron_smokes": {
+      "when": { "all": [{ "called": "@three.call.smoke" }, { "value": "blown" }, { "started": "home" }] },
+      "do": [{ "talk": "smoke", "meanwhile": true }, { "wait": "0:08" }, { "smoke": "bank", "for": "0:50" }]
+    },
+    "chat_1": {
+      "when": {
+        "all": [
+          { "after": "2:45" },
+          { "not": { "value": "blown" } },
+          { "not": { "value": "alarm" } },
+          { "value": "charges", "at_most": 2 }
+        ]
+      },
+      "do": [{ "talk": "chat_1" }]
+    },
+    "chat_2": {
+      "when": {
+        "all": [
+          { "after": "5:15" },
+          { "not": { "value": "blown" } },
+          { "not": { "value": "alarm" } },
+          { "value": "charges", "at_most": 2 }
+        ]
+      },
+      "do": [{ "talk": "chat_2" }]
+    },
     "sun_is_coming": {
-      "when": { "all": [{ "after": "8:00" }, { "value": "charges", "at_most": 0 }] },
+      "when": {
+        "all": [
+          { "after": "8:00" },
+          { "not": { "value": "blown" } },
+          { "not": { "value": "alarm" } },
+          { "value": "charges", "at_most": 0 }
+        ]
+      },
       "do": [{ "talk": "sun_is_coming" }]
+    },
+    "chat_3": {
+      "when": {
+        "all": [
+          { "after": "10:30" },
+          { "not": { "value": "blown" } },
+          { "not": { "value": "alarm" } },
+          { "value": "charges", "at_most": 2 }
+        ]
+      },
+      "do": [{ "talk": "chat_3" }]
+    },
+    "chat_4": {
+      "when": { "all": [{ "after": "13:00" }, { "not": { "value": "blown" } }, { "value": "charges", "at_most": 2 }] },
+      "do": [{ "talk": "chat_4" }]
     },
     "all_back": {
       "when": {
@@ -489,13 +925,103 @@
         {
           "if": { "enters": "boats", "who": "west", "at_least": 1 },
           "then": [{ "use": "row" }],
-          "else": [{ "fail": "home" }, { "end": "lost", "why": "@three.lost.boats" }]
+          "else": [{ "use": "lose", "why": "@three.lost.boats" }]
         }
       ]
     },
     "sunrise": {
-      "when": { "all": [{ "after": "17:00" }, { "value": "charges", "at_most": 2 }] },
-      "do": [{ "end": "lost", "why": "@three.lost.sun" }]
+      "when": { "all": [{ "ran_out": "sunrise_in" }, { "value": "charges", "at_most": 2 }, { "not": { "value": "called_it" } }] },
+      "do": [
+        {
+          "if": { "value": "charges", "at_least": 2 },
+          "then": [{ "set": "called_it", "to": true }],
+          "else": [{ "use": "lose", "why": "@three.lost.sun" }]
+        }
+      ]
+    },
+    "nobody_left": {
+      "when": { "gone": "west" },
+      "do": [
+        {
+          "if": { "value": "blown" },
+          "then": [{ "use": "lose", "why": "@three.lost.nobody_home" }],
+          "else": [
+            {
+              "if": { "value": "alarm" },
+              "then": [{ "use": "lose", "why": "@three.lost.bell" }],
+              "else": [{ "use": "lose", "why": "@three.lost.quietly" }]
+            }
+          ]
+        }
+      ]
+    },
+    "two_will_do": {
+      "when": { "all": [{ "value": "alarm" }, { "value": "charges", "equals": 2 }, { "not": { "value": "called_it" } }] },
+      "stays_true": "0:20",
+      "do": [{ "talk": "two_will_do" }]
+    },
+    "at_least_two": {
+      "when": { "all": [{ "value": "alarm" }, { "value": "charges", "at_most": 1 }, { "not": { "value": "called_it" } }] },
+      "stays_true": "1:00",
+      "repeat": { "rest": "1:30", "most": 2 },
+      "do": [{ "talk": "at_least_two" }]
+    },
+    "on_the_way": { "when": { "after": "1:20", "since": "on_three" }, "do": [{ "talk": "on_the_way" }] },
+    "chat_5": {
+      "when": {
+        "all": [
+          { "after": "1:35" },
+          { "not": { "value": "blown" } },
+          { "not": { "value": "alarm" } },
+          { "value": "charges", "at_most": 2 }
+        ]
+      },
+      "do": [{ "talk": "chat_5", "meanwhile": true }]
+    },
+    "chat_6": {
+      "when": {
+        "all": [
+          { "after": "4:00" },
+          { "not": { "value": "blown" } },
+          { "not": { "value": "alarm" } },
+          { "value": "charges", "at_most": 2 },
+          { "not": { "value": "whistled" } }
+        ]
+      },
+      "do": [{ "talk": "chat_6", "meanwhile": true }]
+    },
+    "chat_7": {
+      "when": {
+        "all": [
+          { "after": "6:40" },
+          { "not": { "value": "blown" } },
+          { "not": { "value": "alarm" } },
+          { "value": "charges", "at_most": 2 }
+        ]
+      },
+      "do": [{ "talk": "chat_7", "meanwhile": true }]
+    },
+    "chat_8": {
+      "when": {
+        "all": [
+          { "after": "9:15" },
+          { "not": { "value": "blown" } },
+          { "not": { "value": "alarm" } },
+          { "value": "charges", "at_most": 2 }
+        ]
+      },
+      "do": [{ "talk": "chat_8", "meanwhile": true }]
+    },
+    "chat_9": {
+      "when": {
+        "all": [
+          { "after": "11:45" },
+          { "not": { "value": "blown" } },
+          { "not": { "value": "alarm" } },
+          { "value": "charges", "at_most": 2 }
+        ]
+      },
+      "do": [{ "talk": "chat_9", "meanwhile": true }]
     }
   },
   "own_steps": {
@@ -504,6 +1030,7 @@
       "do": [
         { "finish": "home" },
         { "talk": "away" },
+        { "if": { "value": "charges", "at_most": 2 }, "then": [{ "end": "two_of_three" }] },
         {
           "if": {
             "all": [
@@ -517,7 +1044,21 @@
         },
         { "end": "won", "why": "@three.won" }
       ]
+    },
+    "lose": {
+      "blanks": { "why": "text" },
+      "do": [
+        { "fail": "mast_goal" },
+        { "fail": "fuel_goal" },
+        { "fail": "gun_goal" },
+        { "fail": "home" },
+        { "fail": "quiet" },
+        { "end": "lost", "why": "$why" }
+      ]
     }
   },
-  "endings": { "like_ghosts": { "result": "won", "title": "@three.end.ghosts.title", "text": "@three.end.ghosts" } }
+  "endings": {
+    "like_ghosts": { "result": "won", "title": "@three.end.ghosts.title", "text": "@three.end.ghosts" },
+    "two_of_three": { "result": "won", "title": "@three.end.two.title", "text": "@three.end.two" }
+  }
 }

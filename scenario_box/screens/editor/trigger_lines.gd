@@ -165,7 +165,7 @@ func _line(spot: String, bits: Array, deep: int, before: String, can_choose: boo
 			turn.get_theme_stylebox(state).content_margin_left = 6
 			turn.get_theme_stylebox(state).content_margin_right = 6
 		row.add_child(turn)
-		at += 28
+		at = maxf(at + 28, turn.position.x + turn.get_combined_minimum_size().x + 6)          # the word is longer in some languages
 	elif before != "":
 		var number: Label = sheet.look.label(before, 13, sheet.look.FAINT)
 		number.position = Vector2(6, LINE_ROOM + 5)
@@ -227,10 +227,10 @@ func _line(spot: String, bits: Array, deep: int, before: String, can_choose: boo
 
 
 func _frame() -> StyleBoxFlat:
-	var made: StyleBoxFlat = sheet.look.box(Color(0.9, 0.45, 0.1, 0.1), 0, 0)
+	var made: StyleBoxFlat = sheet.look.box(Color(sheet.look.ACCENT, 0.13), 0, 0)
 	made.set_corner_radius_all(4)
 	made.set_border_width_all(1)
-	made.border_color = Color(1.0, 0.5, 0.15)
+	made.border_color = Color(sheet.look.ACCENT, 0.75)
 	return made
 
 

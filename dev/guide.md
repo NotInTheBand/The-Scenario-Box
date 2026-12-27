@@ -686,7 +686,7 @@ Tell your person what you did and did not check:
 - What to look at in the game: where groups stand, whether every goal can be reached, how strong each attack is, and whether lines can be read while fighting.
 - `tried_with` stays empty until people have played it, then lists with how many.
 
-Longer examples are in `examples/`: *The Last Truck* (a choice, several endings) and *Small Battles*: an ambush (groups change hands), a last stand (waves), a convoy (riding).
+Longer examples are in `examples/`: *The Last Truck* (a choice, several endings) and *Small Battles*: an ambush (groups change hands), a last stand (waves), a convoy (riding), an attack with a tank (a danger in one of two places), a hunt for one man (taken alive, killed or gone).
 
 To begin from: five short missions with dry runs in `starters/` (take, hold, convoy, rescue, hunt). Your person has a guide of their own, `makers-guide.md` (F1 in the editor).
 

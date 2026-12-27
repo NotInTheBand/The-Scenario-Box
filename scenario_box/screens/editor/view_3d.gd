@@ -152,7 +152,7 @@ func ground_shows_all() -> bool:
 
 ## Where the middle of this view lies across the window: -1 at its left edge, 0 in the middle, 1 at the right.
 func middle() -> float:
-	return get_global_rect().get_center().x / get_viewport_rect().size.x * 2.0 - 1.0 if beside else 0.0
+	return (get_global_transform_with_canvas() * (size * 0.5)).x / get_viewport_rect().size.x * 2.0 - 1.0 if beside else 0.0
 
 
 ## Where the camera is and what it looks at, for the small map.
@@ -201,7 +201,7 @@ var _seen_from := Transform3D()
 func to_map(at: Vector2) -> Vector2:
 	if camera == null:
 		return _last
-	var on := get_global_transform() * at
+	var on := get_global_transform_with_canvas() * at
 	var hit := _on_held(camera.project_ray_origin(on), camera.ray(on))
 	if hit != Vector3.INF:
 		_last = Vector2(hit.x, hit.z)
@@ -224,7 +224,7 @@ func grab(id: String, at: Vector2) -> void:
 	_held = INF
 	if camera == null:
 		return
-	var on := get_global_transform() * at
+	var on := get_global_transform_with_canvas() * at
 	var from := camera.project_ray_origin(on)
 	var way: Vector3 = camera.ray(on)
 	var hit: Vector3 = _land.ground_on_ray(from, way)
@@ -262,7 +262,7 @@ func _at_screen(at: Vector3) -> Vector2:
 	var deep := (at - camera.global_position).dot(-camera.global_basis.z)
 	if deep < 0.5:
 		at += -camera.global_basis.z * (0.5 - deep)
-	return get_global_transform().affine_inverse() * camera.unproject_position(at)
+	return get_global_transform_with_canvas().affine_inverse() * camera.unproject_position(at)
 
 
 func on_screen(line: PackedVector2Array) -> PackedVector2Array:
@@ -300,7 +300,7 @@ func way_of(arrow: Vector2) -> Vector2:
 
 
 func pan(by: Vector2) -> void:
-	var at := get_global_transform() * (size * 0.5)
+	var at := get_global_transform_with_canvas() * (size * 0.5)
 	_pull.call(at, at + by)
 
 
@@ -331,7 +331,7 @@ func sign_at(at: Vector2) -> String:
 	for id in _signs:
 		if _signs[id].grow(2.0).has_point(at):
 			return id
-	var on := get_global_transform() * at
+	var on := get_global_transform_with_canvas() * at
 	var from := camera.project_ray_origin(on)
 	var way: Vector3 = camera.ray(on)
 	var found := ""
@@ -349,7 +349,7 @@ func sign_at(at: Vector2) -> String:
 func house_at(at: Vector2) -> Dictionary:
 	if camera == null or not houses.is_valid():
 		return {}
-	var on := get_global_transform() * at
+	var on := get_global_transform_with_canvas() * at
 	var from := camera.project_ray_origin(on)
 	var way: Vector3 = camera.ray(on)
 	var found := {}
@@ -705,7 +705,7 @@ func _line(on: CanvasItem, points: PackedVector2Array, colour: Color, head: bool
 	var out := PackedVector2Array()
 	var eye := camera.global_position
 	var ahead := -camera.global_basis.z
-	var from_window := get_global_transform().affine_inverse()
+	var from_window := get_global_transform_with_canvas().affine_inverse()
 	for i in points.size() - 1:
 		var steps := clampi(ceili(points[i].distance_to(points[i + 1]) / step), 1, 60)
 		for k in steps + (1 if i == points.size() - 2 else 0):

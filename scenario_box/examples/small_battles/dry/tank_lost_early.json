@@ -1,0 +1,20 @@
+{
+  "scenario": "borrowed_tank",
+  "seed": 1,
+  "minutes": 20,
+  "travel": "0:50",
+  "note": "The rocket team gets it, and the rest is done on foot",
+  "then": [
+    { "at": "0:50", "notice": "hunters", "what": "marigold", "how": "seen" },
+    { "at": "0:55", "kill": "marigold" },
+    { "at": "1:20", "call": "shells_barn" },
+    { "at": "1:30", "kill": "farm_guard" },
+    { "at": "1:35", "put": "rifles_1", "place": "farm" },
+    { "at": "3:20", "call": "smoke_slope" },
+    { "at": "3:30", "kill": "ridge_men" },
+    { "at": "3:35", "put": "rifles_1", "place": "ridge" },
+    { "at": "6:00", "kill": "their_tank" },
+    { "at": "6:20", "kill": "their_men" }
+  ],
+  "expect": { "ending": "about_that_tank", "ran": ["rockets_seen", "shells_barn", "smoke_slope"], "never": ["stays", "goes"] }
+}

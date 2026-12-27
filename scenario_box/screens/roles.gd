@@ -67,7 +67,8 @@ func row(v: Dictionary, s: Dictionary, who: Dictionary) -> Control:
 		win._fill_room())
 	var line := _inside(made)
 	line.add_child(face(s, v, FACE))
-	line.add_child(_two(s.name, 18, look.INK, s.kind, look.FAINT, 300))
+	# What one leads tells more than what kind of role it is.
+	line.add_child(_two(s.name, 18, look.INK, s.troops if s.troops != "" else s.kind, look.FAINT, 300))
 	if s.free:
 		line.add_child(_two(look.say("together.free"), 17, look.FAINT, look.say("together.empty." + s.empty), look.FAINT))
 		if can_have(v, s):
@@ -135,12 +136,14 @@ func brief(box: Control, v: Dictionary, s: Dictionary) -> void:
 	box.add_child(head)
 	if not s.about.is_empty():
 		box.add_child(look.gap(12))
-		box.add_child(look.paragraph(s.about[0], 4, 15, look.SOFT))
-	if s.troops != "":
-		box.add_child(look.gap(12))
-		box.add_child(look.heading(look.say("together.role.troops"), look.FAINT))
-		box.add_child(look.gap(3))
-		box.add_child(look.paragraph(s.troops, 3, 15, look.INK))
+		box.add_child(look.paragraph(s.about[0], 3, 15, look.SOFT))
+	# What it is about at a glance: with whom, to what end, and what to do and to avoid.
+	for p in PARTS:
+		if s[p[0]] != "":
+			box.add_child(look.gap(9))
+			box.add_child(look.heading(look.say("together.role." + p[0]), look.get(p[1])))
+			box.add_child(look.gap(1))
+			box.add_child(look.paragraph(s[p[0]], 2, 15, look.INK))
 	_choices(box, v, s, 1)
 	box.add_child(look.gap(14))
 	var read: Button = look.button(look.say("together.read_role"))
@@ -377,7 +380,7 @@ func face(s: Dictionary, v: Dictionary, side: float) -> Control:
 	if seen != null or s.face:
 		made = portrait_script.new()
 		made.look = look
-		made.person = {"picture": seen, "colour": tone}
+		made.person = {"picture": seen, "colour": tone, "called": s.name}
 	else:
 		made = Sign.new()
 		made.unit = s.unit

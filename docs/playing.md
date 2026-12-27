@@ -17,14 +17,17 @@ Every way through the player's half of the Box, step by step, for people who cha
 ## 1. Choose
 
 1. The main menu has the button **Scenarios**. If it can't be placed after an update of the game, F7 opens the page.
-2. The page shows the list on the left and the chosen scenario on the right: map, length, players, what it's about, own progress, needed mods. Arrows choose, Enter or a double click plays, Esc leads back.
+2. The page shows the list on the left and the chosen scenario on the right: map, length, players, what it's about, own progress, needed mods. Whoever hasn't played it yet reads the first goals in the place of their progress, or the roles if there are several. A campaign is a line of numbered missions: what is won has a tick, and the next one is filled. Where people play against each other, "With others" is the main button. With large text in a small window the sketch gives way to the words, and so do the tips. Tips come only once something was played.
+   - Of the scenarios that come with the mod, the campaign stands first, and those for several players last. A mission of a campaign has its number. As long as nothing was played, the first one says that it's a good place to begin, and is chosen.
+   - With several roles, **With others** leads to the lobbies.
+   - Arrows choose, Enter or a double click plays, Esc leads back.
    - What was played last stands at the top as well, also if it was left before its end. If it isn't won yet, the page opens there.
    - The search looks for every word in name, description and mod. Ctrl+F leads there, Enter or Down to the list, Esc clears it.
    - With large text, Page Up and Page Down move what is said about a scenario, if it needs more room than there is.
    - Nothing found, or no scenario at all: the open box says so, with a button that leads on.
    - If the Box can't start battles after an update of the game, a line above the list says so, and Play is off everywhere.
    - The filters are All, New, For several and Mine. One that would show nothing isn't offered.
-3. Under a name in the list stands its state: not played, finished in, or why it can't be played ("Can't be played yet", "Needs another mod", "Didn't start").
+3. Under a name in the list stands how long it takes and for how many it is, and once there is more to say, its state: finished in, or why it can't be played ("Can't be played yet", "Needs another mod", "Didn't start").
 4. Every pack is checked before anything of it is shown or played. That happens beside the game, small packs first, and usually it is over before the page opens. A big one stands in the list with the name of its mod and "Being checked", the others can be played meanwhile, and its scenarios take its place when it is done. **Stop checking** leaves it out until the player presses **Check it** or its files change. Whoever leaves the page stops the check, and it begins anew next time.
 5. **Add a scenario** takes a downloaded .zip as it is, also dropped onto the window, and updates, removes and puts back ([sharing.md](sharing.md)). Whoever copies one into `mods` by hand while the game runs only has to come back to the game's window: the page looks again by itself.
 6. If a battle was saved in the middle, its place in the list says so. **Continue from 4:32** is then the main button, also for Enter, with **From the start** beside it. The save can be deleted there. If the scenario was changed since, the page says that the save doesn't fit any more, and Play begins anew.
@@ -40,11 +43,11 @@ Every way through the player's half of the Box, step by step, for people who cha
 5. The line goes with the first message of the story, or once the battle has run for a second.
 6. If it doesn't start, the page comes back with this scenario chosen and the reason under "It didn't start". Play stays on.
 
-Without a briefing of its own a scenario starts straight away. With others the briefing isn't shown yet.
+Without a briefing of its own a scenario starts straight away. With others nobody waits for it before the battle: everybody who has the scenario can read it in the lobby, with **Briefing** at the top, for the role they are looking at.
 
 ## 3. In battle
 
-1. Title, then goals at the right, talks at the bottom, notices at the top, names above people. An open goal with a place has a sign there, and so have words that the maker wrote on the map.
+1. Title, then goals at the right, talks at the bottom, notices at the top, names above people. A new goal, and one that is done or failed, is also told at the top for a few seconds, after the title. In the list the open ones come first, a new one says so, and what was done a while ago is only counted. An open goal with a place has a sign there, and so have words that the maker wrote on the map.
 2. When the story points to a place, a blue sign stands there for 20 seconds. If the place isn't in the window, the sign waits at its edge with an arrow. **F5** turns the view there, and pressed again to the place before.
 3. A choice shows its answers, how long there is, and what counts if nobody answers.
 4. While the game's own pause menu is open, a bar lies above it with the scenario's name and the time. **Goals and talks** shows all goals and everything that was said, with answers. **Start over** and **Back to Scenarios** ask once more, then do it. Starting over is quick, but craters stay, and so does what was destroyed. The bar says so and offers a fresh map beside it, which is loaded anew. In a try from the editor the last one leads back there.
@@ -56,17 +59,17 @@ Without a briefing of its own a scenario starts straight away. With others the b
 
 ## 4. The end
 
-1. Won or lost, the text of the ending, goals, time and losses. The ending can be read aloud and have music, both until this screen is left.
+1. Won or lost above the ending's own name, its text, goals, time and losses. What the story asked and what was answered stands below the goals. The ending can be read aloud and have music, both until this screen is left.
 2. Alone: Scenarios, Play again, Main menu, and after a defeat first **From your save**, if there is one. With others there is one button for everybody, **Back to the lobby**, and guests read that the host can start the next battle from there.
 3. If the saved war isn't what it was before, a warning says so and offers to put the copy back.
 
 4. Below the goals stand the endings found so far, the new one first, and the best time. Endings not seen yet only show that they exist.
-5. **Next** leads on. In a campaign it goes where the maker says for this ending, also after a defeat, and takes along what the campaign remembers. Otherwise it is the next scenario of the same mod that isn't won, after a victory. Ours count as one mod.
+5. **Next mission** (or **Play it next** outside of a campaign) leads on. Above it stands what that mission is about, and whether the answers led there. In a campaign it goes where the maker says for this ending, also after a defeat, and takes along what the campaign remembers. Otherwise it is the next scenario of the same mod that isn't won, after a victory. Ours count as one mod.
 
 6. If the host changed the battle in Gods Eye View, the closing screen lists what they did, for everybody. The host can keep it there as a scenario of their own, with **Keep as a scenario**.
-7. How far a campaign has come and what it remembers is kept (`format/campaign.gd`). The page puts the mission where it goes on at the top, under "Your campaign", and Play goes on with what happened so far. Playing an older mission again changes nothing. Only **Next** after an older mission takes the campaign back there, and the closing screen says so before.
+7. How far a campaign has come and what it remembers is kept (`format/campaign.gd`). The page puts the mission where it goes on at the top, under "Your campaign", and Play goes on with what happened so far. Playing an older mission again changes nothing. Only **Next mission** after an older mission takes the campaign back there, and the closing screen says so before.
 
-Still rough: the Scenarios page has no place for a campaign as a whole. Who died and is in the campaign's `carry` doesn't come back in the next mission, but nothing on the page says so.
+Still rough: who died and is in the campaign's `carry` doesn't come back in the next mission, but nothing on the page says so.
 
 ## 5. Find a lobby and join
 

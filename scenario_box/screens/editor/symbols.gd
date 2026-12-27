@@ -121,10 +121,36 @@ func _town(on: CanvasItem, entry: Dictionary, at: Vector2, s: float, alpha: floa
 	if game_look:
 		on.draw_circle(at, r, Color(GROUND[season].lightened(0.4), 0.8 * alpha), true, -1, true)
 		_dashed_circle(on, at, r, Color(STREET, alpha))
+		if r > 24.0:
+			town_plan(on, at, r * 0.8, str(entry.get("kind", "town")), 0.45 * alpha)
 		return
 	on.draw_circle(at, r, Color(TOWN, 0.75 * alpha), true, -1, true)
 	if str(entry.get("kind")) == "industry":
 		on.draw_arc(at, r - 2.0, 0, TAU, 64, Color(HOUSE, 0.5 * alpha), 4.0, true)
+
+
+## How such a town looks in general: a few houses along a street, blocks between streets, or large halls. Which houses it really gets,
+## only the game knows.
+func town_plan(on: CanvasItem, at: Vector2, r: float, kind: String, alpha: float) -> void:
+	var rows: int = 2 if kind == "industry" else 4
+	var step := r * 2.0 / rows
+	var street := Color(STREET, alpha)
+	var wide := maxf(r * 0.09, 1.0)
+	for i in range(1, rows):
+		if kind == "town" and i != 2:
+			continue
+		var by := -r + step * i
+		on.draw_line(at + Vector2(by, -r), at + Vector2(by, r), street, wide)
+		on.draw_line(at + Vector2(-r, by), at + Vector2(r, by), street, wide)
+	for x in rows:
+		for z in rows:
+			if kind == "town" and x in [0, 3] and z in [0, 3]:
+				continue
+			var middle := at + Vector2(-r + step * (x + 0.5), -r + step * (z + 0.5))
+			var size := Vector2(step, step) * (0.62 if kind != "town" else 0.5)
+			if kind == "industry":
+				size = Vector2(step * 0.72, step * 0.4)
+			on.draw_rect(Rect2(middle - size * 0.5, size), Color(ROOF if game_look else HOUSE, alpha))
 
 
 func town_edge(on: CanvasItem, at: Vector2, r: float, colour: Color) -> void:
@@ -523,7 +549,7 @@ func relief(on: CanvasItem, survey_: Dictionary, put: Transform2D, seen: Rect2) 
 	var view := Rect2(seen.position / half, seen.size / half)
 	for line in one.lines:
 		if view.intersects(line[1]):
-			on.draw_polyline(to * line[0], Color(RAISED[season].darkened(0.12), 0.55), wide, true)
+			on.draw_polyline(to * line[0], Color(RAISED[season].darkened(0.12), 0.3), wide, true)
 
 
 func _relief_in(survey_: Dictionary) -> Dictionary:

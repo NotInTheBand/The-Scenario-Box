@@ -206,7 +206,7 @@ From the game layer to the map window:
 | `rolled` | `ask`, `code`, `survey` | `code` is the one to keep. A survey with `"own": true` is land that no game made: all of its `country` goes into the scenario as drawn land ([`world-editor.md`](world-editor.md)) |
 | `loading` | `part`, `share` | As for a battle |
 | `problem` | `ask`, `text` | It didn't work, in words for the player |
-| `played` | `text`, or `ended`, `won`, `seconds`, `never_ran`, `ending`, `remember`, `people`, `log` | Back from `play`. `log` is the story engine's `what_happened`, `ending`, `remember` and `people` lead a campaign on. With a `text`, it says why the battle didn't start or stopped |
+| `played` | `text`, or `ended`, `won`, `seconds`, `never_ran`, `waited`, `goals`, `ending`, `remember`, `people`, `log` | Back from `play`. `waited` has the story engine's `why_not` for triggers that never ran, `goals` the state of each goal at the end, `log` is its `what_happened`, `ending`, `remember` and `people` lead a campaign on. With a `text`, it says why the battle didn't start or stopped |
 
 What the walk view and the map window say to each other is on a page of its own, [walk-view.md](walk-view.md).
 

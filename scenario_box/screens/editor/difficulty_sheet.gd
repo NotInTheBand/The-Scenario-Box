@@ -86,9 +86,9 @@ func _level(level: String) -> void:
 	var own: bool = mission.has_own_level(level)
 	var now: Dictionary = mission.level(level)
 	_all.add_child(look.gap(6))
-	var head: HBoxContainer = look.row(12)
+	var head: HFlowContainer = look.flow(12)
 	var title: Label = look.label(mission.level_name(level), 17, look.INK, 620)
-	title.custom_minimum_size.x = WHAT
+	title.custom_minimum_size.x = WHAT if _all.custom_minimum_size.x > 480.0 else 90.0
 	head.add_child(title)
 	head.add_child(parts.choice([[false, say("difficulty.usual")], [true, say("difficulty.own")]], own, func(on: bool) -> void: mission.set_level(level, now if on else null), true))
 	head.add_child(parts.button(say("difficulty.play", {"level": mission.level_name(level)}), func() -> void: sheet.window.play_it(level)))
@@ -144,7 +144,7 @@ func _in_words(changes: Dictionary, fields: Dictionary) -> String:
 		for f in changes[whose] if changes.get(whose) is Dictionary else {}:
 			var percent: Variant = changes[whose][f]
 			if percent is int or percent is float:
-				some.append("%s %s %%" % [fields.get(f, {}).get("menu", f), parts.number_text(percent)])
+				some.append("%s %s\u00a0%%" % [fields.get(f, {}).get("menu", f), parts.number_text(percent)])
 		if not some.is_empty():
 			out.append("%s: %s." % [say("difficulty." + whose), ", ".join(some)])
 	return " ".join(out) if not out.is_empty() else say("difficulty.nothing")

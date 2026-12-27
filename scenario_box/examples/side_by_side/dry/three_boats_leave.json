@@ -5,8 +5,11 @@
   "travel": "8:00",
   "then": [
     { "at": "3:00", "kill": "mast_guards" },
+    { "at": "3:00", "kill": "guests_mast" },
     { "at": "3:00", "kill": "fuel_guards" },
+    { "at": "3:00", "kill": "guests_fuel" },
     { "at": "3:00", "kill": "gun_guards" },
+    { "at": "3:00", "kill": "guests_gun" },
     { "at": "3:05", "put": "wren_team", "place": "mast" },
     { "at": "3:05", "put": "mole_team", "place": "fuel" },
     { "at": "3:05", "put": "badger_team", "place": "big_gun" },

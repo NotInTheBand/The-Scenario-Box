@@ -105,7 +105,7 @@ func _panel(on: bool) -> HBoxContainer:
 	var style: StyleBoxFlat = look.box(Color(1, 1, 1, 0.06 if on else 0.035), 12, 7)
 	style.set_corner_radius_all(5)
 	style.set_border_width_all(1)
-	style.border_color = Color(1.0, 0.5, 0.15) if on else Color(1, 1, 1, 0.1)
+	style.border_color = look.ACCENT if on else Color(1, 1, 1, 0.1)
 	box.add_theme_stylebox_override("panel", style)
 	_all.add_child(box)
 	var row: HBoxContainer = look.row(10)

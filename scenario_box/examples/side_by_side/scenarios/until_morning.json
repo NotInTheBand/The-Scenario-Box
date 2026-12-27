@@ -530,6 +530,9 @@
           "else": [
             { "set": "salvos", "to": 2 },
             { "show": "salvos", "text": "@night.show.salvos", "of": 2 },
+            { "event": "fire_north", "on": true },
+            { "event": "fire_east", "on": true },
+            { "event": "fire_south", "on": true },
             { "set": "salvos_shown", "to": true },
             { "talk": "battery_ready", "meanwhile": true }
           ]
@@ -629,6 +632,7 @@
     },
     "bus_4_is_lost": { "when": { "gone": "bus_4" }, "do": [{ "add": "buses_lost", "by": 1 }, { "talk": "bus_lost", "meanwhile": true }] },
     "fire_north": {
+      "off": true,
       "when": { "all": [{ "called": "@night.call.north" }, { "value": "salvos", "at_least": 1 }] },
       "repeat": { "rest": "0:40" },
       "do": [
@@ -642,6 +646,7 @@
       ]
     },
     "fire_east": {
+      "off": true,
       "when": { "all": [{ "called": "@night.call.east" }, { "value": "salvos", "at_least": 1 }] },
       "repeat": { "rest": "0:40" },
       "do": [
@@ -655,6 +660,7 @@
       ]
     },
     "fire_south": {
+      "off": true,
       "when": { "all": [{ "called": "@night.call.south" }, { "value": "salvos", "at_least": 1 }] },
       "repeat": { "rest": "0:40" },
       "do": [
@@ -668,15 +674,16 @@
       ]
     },
     "no_salvos_left": {
-      "when": {
-        "all": [
-          { "value": "salvos_shown" },
-          { "value": "salvos", "at_most": 0 },
-          { "any": [{ "started": "buses" }, { "value": "attack", "at_least": 3 }] }
-        ]
-      },
+      "when": { "all": [{ "value": "salvos_shown" }, { "value": "salvos", "at_most": 0 }] },
       "repeat": { "rest": "0:02" },
-      "do": [{ "hide": "salvos" }, { "set": "salvos_shown", "to": false }]
+      "do": [
+        { "hide": "salvos" },
+        { "set": "salvos_shown", "to": false },
+        { "event": "fire_north", "on": false },
+        { "event": "fire_east", "on": false },
+        { "event": "fire_south", "on": false }
+      ],
+      "stays_true": "0:02"
     },
     "smoke_on_the_road": {
       "when": { "all": [{ "called": "@night.call.smoke", "to": "sapper" }, { "value": "on_the_road" }] },
@@ -861,6 +868,9 @@
           "then": [
             { "add": "salvos", "by": 1 },
             { "show": "salvos", "text": "@night.show.salvos" },
+            { "event": "fire_north", "on": true },
+            { "event": "fire_east", "on": true },
+            { "event": "fire_south", "on": true },
             { "set": "salvos_shown", "to": true },
             { "talk": "one_more_salvo", "meanwhile": true }
           ]

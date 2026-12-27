@@ -1893,14 +1893,16 @@ func _layer_row(which: String) -> Control:
 	var locked: bool = desk.locked.has(which)
 	var tools := [_small("lock" if locked else "lock_open", locked, func() -> void: desk.lock_layer(which, not locked), _say("layer.lock")),
 		_small("eye_off" if hidden else "eye", hidden, func() -> void: desk.show_layer(which, hidden), _say("layer.eye"))]
-	# Two signs in every row are a lot to look at. So they come with the mouse, and stay where they say something.
+	# Two signs in every row are a lot to look at. So they come with the mouse, and stay where they say something. Until then
+	# a long name has their room.
 	var rests := [not on and not locked, not on and not hidden]
 	var show := func(near: bool) -> void:
 		for i in tools.size():
-			tools[i].modulate.a = 1.0 if near or not rests[i] else 0.0
+			tools[i].visible = near or not rests[i]
 	for one: Control in [row] + tools:
 		one.mouse_entered.connect(show.bind(true))
-		one.mouse_exited.connect(show.bind(false))
+		# From the row onto one of its signs isn't out of it.
+		one.mouse_exited.connect(func() -> void: show.call(row.get_global_rect().has_point(row.get_global_mouse_position())))
 	for one: Control in tools:
 		inside.add_child(one)
 	inside.add_child(after)
@@ -1910,6 +1912,7 @@ func _layer_row(which: String) -> Control:
 
 # Whoever opens a row of the land that has nothing yet wants the first one, so its tool is in the hand at once.
 func _press_layer(which: String) -> void:
+	_let_go()                # or the next key would still be written into the search
 	desk.take_layer(which)
 	if desk.is_land(which) and which != "country.starts" and desk.ids(which).is_empty() and not desk.locked.has(which) and not desk.hidden.has(which) and desk.tool.layer == "" and hand.placing.is_empty():
 		desk.take_tool(which, desk.kinds(which)[0])

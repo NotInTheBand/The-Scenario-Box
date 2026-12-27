@@ -5,6 +5,7 @@ extends Control
 const DRAWINGS := ["arrow", "circle", "cross"]
 const INKS := {"blue": Color("2f5da8"), "red": Color("b03a2e"), "black": Color("2a2622")}
 const MAP_HIGH := 240.0
+const LEAST := 350.0                       # metres from top to bottom, about as much as players see at least
 
 var sheet: Control
 var mission: RefCounted:
@@ -267,7 +268,8 @@ func _plan(all: Array) -> void:
 	plan.size = Vector2(_all.custom_minimum_size.x, MAP_HIGH)
 	plan.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_all.add_child(plan)
-	plan.fit(area, 24.0)
+	# Closer, there would be two houses and no road to know the place by.
+	plan.fit(area.grow(maxf(0.0, (LEAST - area.size.y) * 0.5)), 24.0)
 
 
 func _middle(place: Variant) -> Variant:

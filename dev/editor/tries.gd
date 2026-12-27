@@ -151,6 +151,9 @@ func _without_a_mouse() -> void:
 	await t._wait(0.4)
 	ok("which it takes", w._picker == null and not w._no_map.visible and str(edits.scenario.get("map", {}).get("code", "")) != "")
 	ok("Play it stands back while the list has a step to press", w._play.has_meta("quiet"))
+	w._find.grab_focus()
+	await t.click(w._layer_rows.values()[1].get_global_rect().get_center())
+	ok("after a click on the left no key is written into the search", desk.layer == w._layer_rows.keys()[1] and w.get_viewport().gui_get_focus_owner() == null)
 
 
 func _pages_fit() -> void:

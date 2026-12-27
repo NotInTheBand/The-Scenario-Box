@@ -18,6 +18,11 @@ func say(key: String, values := {}) -> String:
 func offer(add: Callable, near: Rect2, p: Vector2) -> void:
 	if desk.work != "mission":
 		add.call(say("here.build"), "", _list.bind(near, _all_for_map(), p))
+		# Soldiers belong to the other side of the editor. Who looks for them here is taken there.
+		for side in desk.symbols.sides:
+			add.call(say("here.units", {"side": _side(side)}), "", func() -> void:
+				window.set_work("mission")
+				_list(near, _all_of_side(side), p))
 		return
 	for one in _last:
 		if _still_there(one):

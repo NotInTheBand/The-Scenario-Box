@@ -954,7 +954,7 @@ Tell your person what you did and did not check:
 - What to look at in the game: where groups stand, whether every goal can be reached, how strong each attack is, and whether lines can be read while fighting.
 - `tried_with` stays empty until people have played it, then lists with how many.
 
-Longer examples are in `examples/`: *The Last Truck* (a choice, several endings) and *Small Battles*: an ambush (groups change hands), a last stand (waves), a convoy (riding).
+Longer examples are in `examples/`: *The Last Truck* (a choice, several endings) and *Small Battles*: an ambush (groups change hands), a last stand (waves), a convoy (riding), an attack with a tank (a danger in one of two places), a hunt for one man (taken alive, killed or gone).
 
 To begin from: five short missions with dry runs in `starters/` (take, hold, convoy, rescue, hunt). Your person has a guide of their own, `makers-guide.md` (F1 in the editor).
 
@@ -1127,7 +1127,7 @@ The `do` of an order.
 | --- | --- | --- |
 | `move` | Go to the place, or along a path to its end. Once there, they stay. | `place` or `along` |
 | `attack` | Take the place. Done when they are there and no enemy is. | `place` |
-| `hold` | Go to the place, stay there and fight from it. They man a `gun_nest` of their side in it. | `place` |
+| `hold` | Go to the place, stay there and fight from it. They also man the machine guns that their side has there. | `place` |
 | `withdraw` | Get back to the place and avoid fighting. | `place` or `along` |
 | `ride` | Climb aboard. `vehicle` is a group with room for them. Then order that group to move. | `vehicle` |
 | `unload` | Climb out where they are. |  |

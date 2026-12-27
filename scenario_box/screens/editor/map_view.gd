@@ -299,7 +299,9 @@ func _draw_fans_anew() -> void:
 		_yellow.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		add_child(_yellow)
 		_fans = Control.new()
-		_fans.draw.connect(func() -> void: draw_fans.call(_fans))
+		_fans.draw.connect(func() -> void:
+			if draw_fans.is_valid():          # sight may be off again when the window changes its size
+				draw_fans.call(_fans))
 		_yellow.add_child(_fans)
 	_yellow.size = Vector2i(size.max(Vector2(2, 2)))
 	_yellow.render_target_update_mode = SubViewport.UPDATE_ONCE

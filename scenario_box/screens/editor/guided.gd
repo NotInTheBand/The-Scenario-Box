@@ -3,7 +3,7 @@ extends RefCounted
 ## in the real window, with their own mission. What is done is worked out from the scenario each time, so somebody who
 ## goes back, undoes a step or does two at once is never stuck, and nothing about it is saved in the scenario.
 
-const STEPS := ["map", "ours", "theirs", "area", "goal", "talk", "trigger", "play"]
+const STEPS := ["map", "ours", "theirs", "goal", "trigger", "play"]
 const WIDE := 330.0
 
 var window: CanvasLayer
@@ -106,12 +106,8 @@ func is_done(step: String) -> bool:
 	match step:
 		"map", "ours", "theirs":
 			return window.first_steps.is_done(step)
-		"area":
-			return not mission.ids("areas").is_empty()
 		"goal":
 			return not _finished_goals().is_empty()
-		"talk":
-			return not _spoken().is_empty() and _empty_line() == ""
 		"trigger":
 			return not _speaking().is_empty()
 	return window.played
@@ -123,21 +119,6 @@ func _finished_goals() -> Array:
 		var e: Dictionary = mission.entry(id)
 		var about: Dictionary = mission.words.goals.get(str(e.get("do", "")), {})
 		return str(e.get("do", "story")) != "story" and about.get("with", {}).keys().all(func(f: String) -> bool: return e.get(f) != null))
-
-
-func _spoken() -> Array:
-	return mission.ids("talks").filter(func(id: String) -> bool:
-		var lines: Variant = mission.entry(id).get("lines")
-		return lines is Array and lines.any(func(l: Variant) -> bool: return l is Dictionary and str(l.get("say", "")) != "" and l.get("who") != null))
-
-
-# Enter begins the next line, and an empty one that was left there keeps the mission from being played.
-func _empty_line() -> String:
-	for id in mission.ids("talks"):
-		var lines: Variant = mission.entry(id).get("lines")
-		if lines is Array and lines.any(func(l: Variant) -> bool: return l is Dictionary and str(l.get("say", "")) == ""):
-			return id
-	return ""
 
 
 # Triggers that wait for something and then let somebody speak.
@@ -165,19 +146,12 @@ func _part(step: String) -> String:
 			if desk.tool.layer != "groups":
 				return "tool"
 			return "side" if desk.side != window.first_steps._side(step == "ours") else "click"
-		"area":
+		"goal":
 			if desk.work != "mission":
 				return "mission"
-			return "layer" if desk.layer != "areas" else ("tool" if desk.tool.layer != "areas" else "click")
-		"goal", "talk":
-			var row := step + "s"
-			if desk.work != "mission":
-				return "mission"
-			if desk.layer != row:
+			if desk.layer != "goals":
 				return "layer"
-			if step == "talk" and not _spoken().is_empty():
-				return "empty"
-			return "new" if mission.ids(row).is_empty() else ("choose" if desk.chosen.is_empty() and step == "goal" else "fill")
+			return "new" if mission.ids("goals").is_empty() else ("choose" if desk.chosen.is_empty() else "fill")
 		"trigger":
 			if desk.work != "mission":
 				return "mission"
@@ -196,11 +170,10 @@ func target(step: String, part: String) -> Control:
 	match part:
 		"use": return window._picker._use
 		"mission": return window._works.mission
-		"layer": return window._layer_rows.get({"ours": "groups", "theirs": "groups", "area": "areas", "goal": "goals", "talk": "talks", "trigger": "groups"}[step])
-		"tool": return _button(window._strip, "" if step == "area" else mission.unit_name("rifles"))
+		"layer": return window._layer_rows.get({"ours": "groups", "theirs": "groups", "goal": "goals", "trigger": "groups"}[step])
+		"tool": return _button(window._strip, mission.unit_name("rifles"))
 		"side": return _button(window._side_box, _side_title(window.first_steps._side(step == "ours")))
-		"empty": return _button(window._mission_sheet._sheets, look.say("map.menu.remove"), true)
-		"new": return _button(window._list, look.say("map.new." + step + "s"))
+		"new": return _button(window._list, look.say("map.new.goals"))
 	return window._play if step == "play" else null
 
 
@@ -211,17 +184,14 @@ func _side_title(side: String) -> String:
 	return side
 
 
-# The button with this text or tip. Without one: the last in there, which is the first tool of a row that has only one.
-func _button(inside: Node, text: String, last := false) -> Button:
+# The button with this text or tip.
+func _button(inside: Node, text: String) -> Button:
 	if not is_instance_valid(inside):
 		return null
-	var all := inside.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return not b.is_queued_for_deletion())
-	if last:
-		all.reverse()
-	for b in all:
-		if text != "" and (b.text == text or b.tooltip_text == text):
+	for b in inside.find_children("*", "Button", true, false):
+		if not b.is_queued_for_deletion() and (b.text == text or b.tooltip_text == text):
 			return b
-	return all[-1] if text == "" and not all.is_empty() else null
+	return null
 
 
 # --- The card ------------------------------------------------------------------------------------
@@ -231,7 +201,7 @@ func _fill(step: String, part: String) -> void:
 	var all: VBoxContainer = look.column(7)
 	_box.add_child(parts.padded(all, 18, 14, 14, 14))
 	var head: HBoxContainer = look.row(8)
-	var count: Label = look.heading(say("count", {"at": STEPS.find(step) + 1, "of": STEPS.size()}) if step != "end" else say("title"), look.GOLD)
+	var count: Label = look.heading(say("count", {"at": STEPS.find(step) + 1, "of": STEPS.size()}) if step != "end" else say("title"), look.ACCENT)
 	count.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	count.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	head.add_child(count)
@@ -254,7 +224,7 @@ func _fill(step: String, part: String) -> void:
 
 
 func _name_of_row(step: String) -> String:
-	return look.say("map.layer." + {"ours": "groups", "theirs": "groups", "area": "areas", "goal": "goals", "talk": "talks", "trigger": "groups"}.get(step, "groups"))
+	return look.say("map.layer." + {"ours": "groups", "theirs": "groups", "goal": "goals", "trigger": "groups"}.get(step, "groups"))
 
 
 func _ask_stop() -> void:
@@ -271,4 +241,4 @@ class Ring extends Control:
 			return
 		var box: Rect2 = get_global_transform().affine_inverse() * what.get_global_rect()
 		var breath := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.004)
-		draw_rect(box.grow(3.0 + 2.0 * breath), Color(guide.look.GOLD, 0.55 + 0.45 * breath), false, 2.0)
+		draw_rect(box.grow(3.0 + 2.0 * breath), Color(guide.look.INK, 0.55 + 0.45 * breath), false, 2.0)

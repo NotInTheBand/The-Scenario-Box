@@ -1,0 +1,13 @@
+{
+  "scenario": "borrowed_tank",
+  "seed": 1,
+  "minutes": 20,
+  "travel": "0:50",
+  "then": [
+    { "at": "2:00", "kill": "rifles_1" },
+    { "at": "2:00", "kill": "rifles_2" },
+    { "at": "2:10", "kill": "gunners" },
+    { "at": "2:20", "kill": "rockets" }
+  ],
+  "expect": { "ending": "lost", "ran": ["men_lost"] }
+}

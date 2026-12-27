@@ -7,13 +7,27 @@ extends Control
 
 const PAPER := Color(0.07, 0.1, 0.135)
 const STEP := 16.0
-const DIM := Color(0.4, 0.46, 0.54)         # the land, so that the sketch stands out on it
+# The land in the colours of the sketch, whatever ground it is: what is as bright as the ground becomes paper, all else a light line or
+# surface on it. Water stays blue.
+const AS_SKETCH := "shader_type canvas_item;
+uniform vec3 paper;
+uniform vec3 ground;
+uniform vec3 ink;
+uniform vec3 water;
+void fragment() {
+	const vec3 WEIGHT = vec3(0.3, 0.59, 0.11);
+	float other = abs(dot(ground, WEIGHT) - dot(COLOR.rgb, WEIGHT));
+	float blue = smoothstep(0.06, 0.16, (COLOR.b - COLOR.r) - (ground.b - ground.r));
+	COLOR.rgb = mix(mix(paper, ink, clamp(other * 0.75, 0.0, 0.55)), water, blue);
+}"
+const WATER := Color(0.13, 0.27, 0.4)
+const MOST_SIGNS := 3                        # for the groups at one place. More are counted
 const CLOSEST := 1.4                       # pixels for a metre of land. Closer, there would be nothing but grass
 
 var look: RefCounted
 ## Gives a little_map.gd, ready but for `scenario`, or null. Not set where there is none.
 var land := Callable()
-## `id` (text), `places` and `groups` as in a scenario file, `side` (the player's), `goals` (names of places), `map` as in the file.
+## `id` (text), `places` and `groups` as in a scenario file, `side` and `seat` (the player's), `goals` (names of places), `names` (what stands at a place, ready to show), `map` as in the file.
 ## From a briefing: `drawings` as in the file, with `text` ready to show, and `spots` (names of places that get a number, in order).
 var content := {}:
 	set(value):
@@ -42,14 +56,28 @@ func _ready() -> void:
 	if _land != null:
 		_land.scenario = {"map": content.map}
 		_land.with_works = false
+		_land.made.connect(_land_is_made)
 		_land.show_behind_parent = true
-		_land.modulate = DIM
 		_land.set_anchors_preset(Control.PRESET_FULL_RECT)
-		_land.made.connect(queue_redraw)
 		add_child(_land)
 	resized.connect(func() -> void:
 		_lines.clear()
 		queue_redraw())
+
+
+func _land_is_made() -> void:
+	if _has_land():
+		var shader := Shader.new()
+		shader.code = AS_SKETCH
+		var drawn := ShaderMaterial.new()
+		drawn.shader = shader
+		var tones := {"paper": PAPER, "ground": _land.map.symbols.paper(), "ink": Color(0.6, 0.77, 0.95), "water": WATER}
+		for tone in tones:
+			drawn.set_shader_parameter(tone, Vector3(tones[tone].r, tones[tone].g, tones[tone].b))
+		_land.map.material = drawn
+		for part in _land.map.find_children("*", "CanvasItem", true, false):
+			part.use_parent_material = true
+	queue_redraw()
 
 
 func _draw() -> void:
@@ -105,7 +133,7 @@ func _draw_places() -> void:
 		if _has_land():
 			_land.show_at(Vector2.ZERO, minf(size.x, size.y) / _land.wide())
 		return
-	var room := size - Vector2(150, 110)
+	var room := (size - Vector2(150, 110)).max(size * 0.4)
 	var scale_by := minf(room.x / maxf(bounds.size.x, 60.0), room.y / maxf(bounds.size.y, 60.0))
 	if _has_land():
 		scale_by = minf(scale_by, CLOSEST)
@@ -125,8 +153,10 @@ func _draw_places() -> void:
 			draw_polyline(line, Color(0.78, 0.84, 0.9, 0.2), 9.0, true)
 			draw_polyline(line, Color(0.78, 0.84, 0.9, 0.5), 1.5, true)
 	var goals := _list(content.get("goals"))
+	var names := _table(content.get("names"))
 	for name in spots:
-		if spots[name].wide <= 0.0:
+		# Where somebody only starts, their sign is enough.
+		if spots[name].wide <= 0.0 or not (name in goals or name in content.get("spots", []) or names.has(name)):
 			continue
 		var at: Vector2 = put.call(spots[name].at)
 		var wide := maxf(spots[name].wide * scale_by, 14.0)
@@ -134,27 +164,82 @@ func _draw_places() -> void:
 		draw_circle(at, wide, Color(tone, 0.1), true, -1, true)
 		_dashes(at, wide, Color(tone, 0.85 if name in goals else 0.4))
 	var here := {}
-	for name in groups:
+	for name in groups if size.y > 110.0 else {}:          # in a flat picture they would cover everything
 		var group := _table(groups[name])
 		var place = group.get("at")
 		if str(group.get("side")) == str(content.get("side")) and not group.get("waits", false) and place is String and spots.has(place):
-			here[place] = here.get(place, 0) + 1
-	for place in here:
-		# Several groups at one place stand in rows of three.
-		var count := mini(here[place], 9)
-		for i in count:
-			var in_row := mini(count - i / 3 * 3, 3)
-			_group(put.call(spots[place].at) + Vector2((i % 3 - (in_row - 1) * 0.5) * 42.0, i / 3 * 30))
+			# Whoever leads them is a sign that is filled, friends are only an outline.
+			var own := str(group.get("seat", "")) == str(content.get("seat", group.get("seat", "")))
+			var key := [place, own]
+			here[key] = here.get(key, 0) + 1
+	var signs: Array = here.keys().map(func(key: Array) -> Rect2:
+		var wide: float = 42.0 * here[key] if here[key] <= MOST_SIGNS else 74.0
+		return Rect2(put.call(spots[key[0]].at) - Vector2(wide, 28) * 0.5, Vector2(wide, 28)))
+	var numbers := _list(content.get("spots")).filter(func(name: Variant) -> bool: return spots.has(name))
+	for name in numbers:
+		signs.append(Rect2(put.call(spots[name].at) - Vector2(13, clampf(spots[name].wide * scale_by, 14.0, 400.0) + 29.0), Vector2(26, 26)))
+	signs = _apart(signs)
+	for n in here.size():
+		var count: int = here[here.keys()[n]]
+		var left: Vector2 = signs[n].position + Vector2(21, 14)
+		for i in count if count <= MOST_SIGNS else 1:
+			_group(left + Vector2(i * 42.0, 0), here.keys()[n][1])
+		if count > MOST_SIGNS:
+			draw_string_outline(look.font(700), left + Vector2(22, 6), "×%d" % count, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 8, PAPER)
+			draw_string(look.font(700), left + Vector2(22, 6), "×%d" % count, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, look.OURS)
 	for raw in _list(content.get("drawings")):
 		_drawing(_table(raw), spots, put, scale_by)
-	var numbers := _list(content.get("spots"))
 	for i in numbers.size():
-		if spots.has(numbers[i]):
-			var up := clampf(spots[numbers[i]].wide * scale_by, 14.0, 400.0) + 16.0
-			var at: Vector2 = put.call(spots[numbers[i]].at) - Vector2(0, up)
-			draw_circle(at, 12.0, Color(PAPER, 0.95), true, -1, true)
-			draw_arc(at, 12.0, 0, TAU, 28, look.GOLD, 1.6, true)
-			draw_string(look.font(700), at + Vector2(-12, 5), str(i + 1), HORIZONTAL_ALIGNMENT_CENTER, 24, 14, look.GOLD)
+		var at: Vector2 = signs[here.size() + i].get_center()
+		draw_circle(at, 12.0, Color(PAPER, 0.95), true, -1, true)
+		draw_arc(at, 12.0, 0, TAU, 28, look.GOLD, 1.6, true)
+		draw_string(look.font(700), at + Vector2(-12, 5), str(i + 1), HORIZONTAL_ALIGNMENT_CENTER, 24, 14, look.GOLD)
+	_names(names, spots, put, scale_by, signs)
+	if not here.is_empty():
+		_legend(here.keys().any(func(key: Array) -> bool: return key[1]), here.keys().any(func(key: Array) -> bool: return not key[1]),
+			spots.keys().any(func(name: Variant) -> bool: return name in goals and spots[name].wide > 0.0))
+
+
+# What stands at the places, as on the map in battle. A name without room stays away.
+func _names(names: Dictionary, spots: Dictionary, put: Callable, scale_by: float, taken: Array) -> void:
+	var high: int = look.px(14)
+	taken = taken.duplicate()
+	taken.append(Rect2(0, size.y - 26 - high, size.x * 0.5, 26 + high))          # what the signs mean
+	for name in names:
+		if not spots.has(name):
+			continue
+		var text := str(names[name]).left(40)
+		var wide: float = look.font(600).get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, high).x
+		var at: Vector2 = put.call(spots[name].at)
+		var away := maxf(spots[name].wide * scale_by, 14.0)
+		for middle in [at + Vector2(0, away + high), at - Vector2(0, away + high * 0.8), at + Vector2(away + 10 + wide * 0.5, 0), at - Vector2(away + 10 + wide * 0.5, 0)]:
+			var box := Rect2(middle - Vector2(wide * 0.5 + 4, high * 0.7), Vector2(wide + 8, high * 1.4))
+			if Rect2(Vector2.ZERO, size).encloses(box) and not taken.any(func(r: Rect2) -> bool: return r.intersects(box)):
+				taken.append(box)
+				var from := Vector2(box.position.x + 4, middle.y + high * 0.36)
+				draw_string_outline(look.font(600), from, text, HORIZONTAL_ALIGNMENT_LEFT, -1, high, 8, PAPER)
+				draw_string(look.font(600), from, text, HORIZONTAL_ALIGNMENT_LEFT, -1, high, look.INK)
+				break
+
+
+# What the signs mean, at the bottom.
+func _legend(own: bool, friends: bool, goal: bool) -> void:
+	var high: int = look.px(13)
+	var at := Vector2(16, size.y - 14 - high * 0.4)
+	for part in [["own", own], ["friends", friends], ["goal", goal]]:
+		if not part[1]:
+			continue
+		var text: String = look.say("plan." + part[0])
+		var wide: float = look.font(560).get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, high).x
+		if at.x + 34 + wide > size.x - 12:
+			return
+		if part[0] == "goal":
+			_dashes(at + Vector2(12, 0), 8.0, look.GOLD)
+		else:
+			_group(at + Vector2(12, 0), part[0] == "own", 0.7)
+		draw_string_outline(look.font(560), at + Vector2(32, high * 0.36), text, HORIZONTAL_ALIGNMENT_LEFT, -1, high, 6, PAPER)
+		draw_string(look.font(560), at + Vector2(32, high * 0.36), text, HORIZONTAL_ALIGNMENT_LEFT, -1, high, look.SOFT)
+		at.x += wide + 60
 
 
 func _drawing(what: Dictionary, spots: Dictionary, put: Callable, scale_by: float) -> void:
@@ -193,6 +278,26 @@ func _drawing(what: Dictionary, spots: Dictionary, put: Callable, scale_by: floa
 		draw_string(look.font(600), from, str(what.text).left(60), HORIZONTAL_ALIGNMENT_CENTER, 300, 15, tone)
 
 
+# Signs of places that lie close together, moved until none covers another.
+static func _apart(signs: Array) -> Array:
+	for turn in 12:
+		var moved := false
+		for i in signs.size():
+			for j in i:
+				var both: Rect2 = signs[i].grow(3.0).intersection(signs[j].grow(3.0))
+				if both.size.x <= 0.0 or both.size.y <= 0.0:
+					continue
+				moved = true
+				# The shorter way, half of it for each. Exactly on one another, one goes up and one down.
+				var way: Vector2 = signs[i].get_center() - signs[j].get_center()
+				var step := Vector2(both.size.x * (1.0 if way.x > 0.0 else -1.0), 0) if both.size.x < both.size.y else Vector2(0, both.size.y * (1.0 if way.y >= 0.0 else -1.0))
+				signs[i].position += step * 0.5
+				signs[j].position -= step * 0.5
+		if not moved:
+			break
+	return signs
+
+
 func _dashes(at: Vector2, wide: float, colour: Color) -> void:
 	var count := clampi(int(wide * 0.45), 10, 60)
 	for i in count:
@@ -200,11 +305,12 @@ func _dashes(at: Vector2, wide: float, colour: Color) -> void:
 		draw_arc(at, wide, from, from + TAU / count * 0.55, 5, colour, 1.6, true)
 
 
-func _group(at: Vector2) -> void:
-	var frame := Rect2(at - Vector2(17, 11), Vector2(34, 22))
-	draw_rect(frame, Color(0.07, 0.1, 0.15, 0.95))
-	draw_line(frame.position, frame.end, look.OURS, 1.4, true)
-	draw_line(Vector2(frame.end.x, frame.position.y), Vector2(frame.position.x, frame.end.y), look.OURS, 1.4, true)
+func _group(at: Vector2, own: bool, big := 1.0) -> void:
+	var frame := Rect2(at - Vector2(17, 11) * big, Vector2(34, 22) * big)
+	draw_rect(frame, look.OURS if own else Color(0.07, 0.1, 0.15, 0.95))
+	var inside: Color = PAPER if own else look.OURS
+	draw_line(frame.position, frame.end, inside, 1.4, true)
+	draw_line(Vector2(frame.end.x, frame.position.y), Vector2(frame.position.x, frame.end.y), inside, 1.4, true)
 	draw_rect(frame, look.OURS, false, 1.8)
 
 

@@ -1,0 +1,9 @@
+{
+  "scenario": "three_lines",
+  "seed": 1,
+  "minutes": 25,
+  "seats": { "reserve": "player" },
+  "note": "One person defends, the AI attacks",
+  "then": [],
+  "expect": { "ran": ["attack_without_people", "the_ai_calls_smoke", "the_ai_calls_shells"], "never": ["defence_without_people"] }
+}

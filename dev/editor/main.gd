@@ -32,7 +32,7 @@ func _ready() -> void:
 	if options.has("soon"):
 		_take_off_soon(list)
 	look = _part("screens/look.gd").new()
-	look.words = words
+	look.words = _longer(words) if options.has("long") else words
 	if options.has("language"):
 		var language: RefCounted = _part("format/language.gd").new()
 		language.own = at.path_join("no_translations")
@@ -40,6 +40,10 @@ func _ready() -> void:
 		language.use(options.language)
 		look.words = language.words
 		look.language = language
+	look.larger = float(options.get("text", "100")) / 100.0
+	look.strong = options.has("contrast")
+	for colour in look.STRONG if look.strong else {}:
+		look.set(colour, look.STRONG[colour])
 	game = preload("res://made_up_game.gd").new()
 	add_child(game)
 	editor = _part("screens/editor/editor.gd").new()
@@ -198,7 +202,7 @@ func write(text: String) -> void:
 ## The button with these words, or with this tip.
 func button(text: String) -> Button:
 	for node in editor.window.find_children("*", "Button", true, false):
-		if node.is_visible_in_tree() and (node.text == text or node.tooltip_text == text):
+		if node.is_visible_in_tree() and (node.text.nocasecmp_to(text) == 0 or node.tooltip_text == text):
 			return node
 	return null
 
@@ -277,3 +281,19 @@ func _check(what: String, good: bool) -> bool:
 	if not good:
 		failed += 1
 	return good
+
+
+## Words 40% longer than the English ones, as other languages have them.
+func _longer(all: Dictionary) -> Dictionary:
+	var out := {}
+	for key: String in all:
+		var text: String = all[key]
+		var more := ""
+		while more.length() < text.length() * 0.4:
+			more += "ßäöéü "[more.length() % 6]
+		# What other parts say is found again by its English words, so those stay.
+		if key.begins_with("why.") or key.begins_with("unit."):
+			out[key] = text
+			continue
+		out[key] = text + " " + more.strip_edges() if text.length() > 1 else text
+	return out

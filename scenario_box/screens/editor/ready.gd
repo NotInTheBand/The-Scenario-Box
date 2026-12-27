@@ -240,6 +240,7 @@ func make() -> void:
 	if values.values().has(null):
 		return
 	var before: int = mission.ids("triggers").size()
+	var goals: int = mission.ids("goals").size()
 	wrong = ""
 	mission._as_one(say(which), func() -> void:
 		for n in values.get("groups", []):
@@ -247,15 +248,17 @@ func make() -> void:
 				wrong = look.say("map.blank.nothing")
 				return
 		call("_make_" + which))
-	window._drop_sheet()
 	var made: int = mission.ids("triggers").size() - before
+	# What was filled in stays while something is in the way.
 	if wrong != "" or made <= 0:
 		window.toast(wrong if wrong != "" else desk.edits.why)
 		return
+	window._drop_sheet()
 	if not _on_map:
 		desk.choose([])
 		desk.take_layer("triggers")
-	window.toast(say("made_one" if made == 1 else "made", {"count": made}), 5.0)
+	goals = mission.ids("goals").size() - goals
+	window.toast(say("made_goals", {"count": goals}) if made == 1 and goals > 1 else say("made_one" if made == 1 else "made", {"count": made}), 5.0)
 
 
 # --- What each one becomes -----------------------------------------------------------------------
@@ -350,13 +353,19 @@ func _make_rescue() -> void:
 		wrong = say("rescue.no_group", {"who": mission.title("people." + values.person)})
 		return
 	var side: String = values.who if values.who in desk.symbols.sides else mission.side_of("groups." + str(values.who))
-	# Not "somebody of the side", because whoever waits there is one of them.
-	var some: Array = mission.ids("groups").map(mission.name_of).filter(func(n: String) -> bool: return n != group and mission.side_of("groups." + n) == side and mission.leader(mission.entry("groups." + n)) == "player") if side == values.who else [values.who]
-	if some.is_empty():
-		wrong = say("rescue.nobody")
-		return
+	var some: Array = [values.who]
+	if side == values.who:
+		# "Somebody of the side" counts players' groups that are placed later, too, and not whoever waits there. But where others of
+		# the side wait beside them, those would free them at once. Then the players' groups are named one by one.
+		var others: Array = mission.ids("groups").map(mission.name_of).filter(func(n: String) -> bool: return n != group and mission.side_of("groups." + n) == side)
+		var ours: Array = others.filter(func(n: String) -> bool: return mission.leader(mission.entry("groups." + n)) == "player")
+		if ours.size() < others.size():
+			some = ours
+		if some.is_empty():
+			wrong = say("rescue.nobody")
+			return
 	var who: String = mission.title("people." + values.person)
-	var near: String = mission.name_of(mission.add("places", {"around": values.person, "radius": REACH}, say("rescue.near", {"who": who})))
+	var near: String = mission.name_of(mission.add("places", {"name": say("rescue.near", {"who": who}), "around": values.person, "radius": REACH}, say("rescue.near", {"who": who})))
 	mission.change("people." + values.person, {"soldier": true, "side": side, "protected": "full"})
 	mission.change("groups." + group, {"side": side, "owner": "frozen", "seat": null, "order": null})
 	var free: String = mission.name_of(mission.add("goals", {"do": "story", "side": side, "text": say("rescue.free", {"who": who})}, "free " + who))

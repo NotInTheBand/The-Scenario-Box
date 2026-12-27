@@ -1,0 +1,55 @@
+{
+  "scenario": "hold_your_fire",
+  "seed": 3,
+  "minutes": 30,
+  "travel": "0:40",
+  "note": "Everything there is to call for, and the last train leaves before they give up",
+  "remember": {
+    "engineers": true,
+    "bridge_blown": false
+  },
+  "then": [
+    {
+      "at": "3:00",
+      "call": "mortars_north"
+    },
+    {
+      "at": "4:00",
+      "kill": "first_wave"
+    },
+    {
+      "at": "4:30",
+      "kill": "hauke_men"
+    },
+    {
+      "at": "8:00",
+      "call": "mortars_south"
+    },
+    {
+      "at": "9:30",
+      "call": "mortars_north"
+    },
+    {
+      "at": "10:00",
+      "call": "charge"
+    }
+  ],
+  "answers": {
+    "who_both": 1
+  },
+  "expect": {
+    "ending": "by_name",
+    "ran": [
+      "charge",
+      "mortars_north",
+      "mortars_south",
+      "trains_half",
+      "trains_soon"
+    ],
+    "done": [
+      "last_attack",
+      "hold_line",
+      "let_in"
+    ]
+  }
+}

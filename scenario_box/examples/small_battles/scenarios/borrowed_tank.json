@@ -1,0 +1,413 @@
+{
+  "format": 1,
+  "version": "0.1",
+  "title": "@tank.title",
+  "about": "@tank.about",
+  "minutes": 10,
+  "tried_with": [],
+  "needs": [],
+  "note": "Shows an attack with armour: a danger that is in one of two places, one load of shells for either, a way around mines, and a question whether the tank stays. The land is drawn: a stream with a bridge and a ford, a farm behind it, and a low ridge with stone walls. x grows to the east, z to the south.",
+  "map": {
+    "code": "A1-0C2T-R0H0W1-F-BT",
+    "works": { "road_mines": { "kind": "mines", "side": "east", "points": [[140, -45], [158, 58]], "rows": 2, "facing": 270 } },
+    "buildings": {
+      "farmhouse": { "kind": "farm", "at": [6, 28], "size": [11, 10], "facing": 180, "seed": 7, "yard": "walled" },
+      "farm_barn": { "kind": "barn", "at": [34, 20], "size": [12, 7.5], "facing": 180, "seed": 4 },
+      "farm_shed": { "kind": "barn", "at": [20, 76], "size": [11, 7], "facing": 0, "seed": 12 },
+      "lone_barn": { "kind": "barn", "at": [78, -118], "size": [12, 7.5], "facing": 270, "seed": 5 }
+    },
+    "props": {
+      "wall_1": { "kind": "stone_wall", "points": [[232, -98], [235, -62]], "tall": 1.1 },
+      "wall_2": { "kind": "stone_wall", "points": [[240, -4], [245, 30]], "tall": 1.1 },
+      "wall_3": { "kind": "stone_wall", "points": [[256, -76], [262, -50]], "tall": 1.1 },
+      "ridge_tree_1": { "kind": "tree", "at": [270, -92], "tall": 9, "seed": 2 },
+      "ridge_tree_2": { "kind": "tree", "at": [281, 14], "tall": 11, "seed": 6 },
+      "bale_1": { "kind": "bale", "at": [52, 62], "seed": 1 },
+      "bale_2": { "kind": "bale", "at": [61, 70], "seed": 2 },
+      "bale_3": { "kind": "bale", "at": [70, 60], "seed": 3 },
+      "barn_bale_1": { "kind": "bale", "at": [66, -104], "seed": 4 },
+      "barn_bale_2": { "kind": "bale", "at": [64, -126], "seed": 5 },
+      "wreck": { "kind": "truck", "at": [166, 28], "facing": 90, "burnt": true, "seed": 3 }
+    },
+    "country": {
+      "towns": { "lowmill": { "kind": "town", "at": [-430, -120], "radius": 50, "name": "Lowmill", "seed": 21 } },
+      "roads": {
+        "main_road": { "points": [[-640, 150], [-330, 140], [-150, 95], [-46, 62], [60, 48], [170, 10], [300, -40], [640, -90]] },
+        "lowmill_road": { "points": [[-430, -120], [-330, 140]] }
+      },
+      "rivers": {
+        "stream": {
+          "points": [[-130, -640], [-95, -320], [-72, -180], [-50, -40], [-44, 62], [-50, 200], [-20, 400], [0, 640]],
+          "width": 14
+        }
+      },
+      "fords": { "ford": { "at": [-72, -180], "width": 28 } },
+      "hills": { "ridge": { "kind": "hill", "points": [[262, -150], [275, 50]], "width": 130, "height": 9, "top": 25 } },
+      "woods": {
+        "orchard": { "outline": [[62, 112], [142, 98], [152, 170], [70, 180]], "density": 45 },
+        "ford_wood": { "outline": [[-205, -270], [-110, -275], [-115, -165], [-200, -160]], "density": 70 },
+        "east_wood": { "outline": [[340, -300], [470, -310], [480, -190], [350, -180]], "density": 70 },
+        "south_wood": { "outline": [[-260, 220], [-120, 215], [-115, 320], [-250, 330]], "density": 65 }
+      },
+      "fields": {
+        "stubble": { "kind": "stubble", "outline": [[80, -80], [205, -85], [205, -15], [90, 10]] },
+        "green": { "kind": "green", "outline": [[-260, -90], [-90, -95], [-85, 30], [-240, 45]] }
+      },
+      "plateaus": {},
+      "starts": { "west_start": { "at": [-330, 140], "side": "west" }, "east_start": { "at": [470, -65], "side": "east" } }
+    }
+  },
+  "sides": {
+    "west": { "led_by": "players" },
+    "east": { "led_by": "story" }
+  },
+  "seats": { "leader": { "side": "west", "name": "@seat.leader" } },
+  "people": { "brann": { "name": "Sgt. Brann", "side": "west" } },
+  "places": {
+    "start": { "at": [-235, 118], "radius": 30 },
+    "tank_start": { "at": [-262, 126], "radius": 15 },
+    "farm": { "at": [18, 42], "radius": 40 },
+    "orchard": { "at": [106, 136], "radius": 22 },
+    "barn": { "at": [72, -114], "radius": 20 },
+    "ford": { "at": [-72, -180], "radius": 20 },
+    "ridge": { "at": [262, -38], "radius": 48 },
+    "slope": { "at": [196, -40], "radius": 25 },
+    "minefield": { "at": [149, 6], "radius": 25 },
+    "east_road": { "at": [500, -70], "radius": 30 },
+    "north_way": { "path": [[215, -85], [130, -95], [30, -40], [-15, 56], [-46, 62], [-150, 95], [-330, 140]] },
+    "south_way": { "path": [[222, 55], [176, 88], [100, 76], [60, 48], [-15, 56], [-46, 62], [-150, 95], [-330, 140]] },
+    "home": { "at": [-300, 135], "radius": 45 }
+  },
+  "lists": { "us": ["rifles_1", "rifles_2", "gunners", "rockets"] },
+  "values": {
+    "in_barn": { "type": "number", "start": 0, "least": 0, "most": 1, "note": "1: the rocket team is in the lone barn, 0: in the orchard" },
+    "to_noon": { "type": "number", "start": 0, "least": 0, "most": 900 },
+    "to_attack": { "type": "number", "start": 0, "least": 0, "most": 120 },
+    "to_hold": { "type": "number", "start": 0, "least": 0, "most": 300 },
+    "shells": { "type": "number", "start": 1, "least": 0, "most": 1 },
+    "smokes": { "type": "number", "start": 2, "least": 0, "most": 2 },
+    "tank_goes": { "type": "switch", "start": false },
+    "tank_stays": { "type": "switch", "start": false }
+  },
+  "groups": {
+    "marigold": { "side": "west", "units": ["tank"], "at": "tank_start", "seat": "leader" },
+    "rifles_1": { "side": "west", "units": ["rifles"], "at": "start", "people": ["okoro"], "seat": "leader" },
+    "rifles_2": { "side": "west", "units": ["rifles"], "at": "start", "seat": "leader" },
+    "gunners": { "side": "west", "units": ["mg"], "at": "start", "seat": "leader" },
+    "rockets": { "side": "west", "units": ["at"], "at": "start", "seat": "leader" },
+    "farm_guard": { "side": "east", "units": ["rifles:6", "mg"], "at": "farm", "order": { "do": "hold", "place": "farm" } },
+    "hunters": {
+      "side": "east",
+      "units": ["at"],
+      "at": "orchard",
+      "waits": true,
+      "note": "The rocket team. Sent to the orchard or the barn at the start"
+    },
+    "ridge_men": { "side": "east", "units": ["rifles", "mg"], "at": "ridge", "order": { "do": "hold", "place": "ridge" } },
+    "ridge_rockets": {
+      "side": "east",
+      "units": ["at"],
+      "at": "ridge",
+      "with": { "difficulty": "hard" },
+      "order": { "do": "hold", "place": "ridge" }
+    },
+    "their_tank": { "side": "east", "units": ["tank"], "at": "east_road", "waits": true, "order": { "do": "attack", "place": "ridge" } },
+    "their_men": {
+      "side": "east",
+      "units": ["rifles", "rifles:6"],
+      "at": "east_road",
+      "waits": true,
+      "order": { "do": "attack", "place": "ridge" }
+    }
+  },
+  "goals": {
+    "take_farm": { "do": "take", "place": "farm", "text": "@tank.goal.farm" },
+    "take_ridge": { "do": "take", "place": "ridge", "text": "@tank.goal.ridge" },
+    "hold_ridge": { "do": "story", "waits": true, "place": "ridge", "text": "@tank.goal.hold" },
+    "tank_back": { "do": "story", "optional": true, "unless_failed": true, "text": "@tank.goal.tank" }
+  },
+  "ends_by": "events",
+  "wiped_out": "goes_on",
+  "endings": {
+    "with_thanks": { "result": "won", "title": "@tank.with_thanks.title", "text": "@tank.with_thanks" },
+    "about_that_tank": { "result": "won", "title": "@tank.about_that_tank.title", "text": "@tank.about_that_tank" }
+  },
+  "briefing": [
+    { "say": "@tank.brief.1", "who": "haven", "look": "ridge" },
+    { "say": "@tank.brief.2", "who": "haven", "look": "farm" },
+    { "say": "@tank.brief.3", "who": "haven" },
+    { "say": "@tank.brief.4", "who": "lenz", "look": "minefield" },
+    { "say": "@tank.brief.5", "who": "brann" },
+    { "draw": "circle", "at": "orchard", "ink": "red", "text": "@tank.brief.maybe" },
+    { "draw": "circle", "at": "barn", "ink": "red", "text": "@tank.brief.maybe" },
+    { "draw": "circle", "at": "ford", "ink": "blue", "text": "@tank.brief.ford" },
+    { "draw": "arrow", "from": "start", "to": "farm", "ink": "blue" },
+    { "draw": "arrow", "from": "farm", "to": "ridge", "ink": "blue" }
+  ],
+  "talks": {
+    "opening": {
+      "kind": "story",
+      "lines": [
+        { "who": "brann", "say": "@tank.opening.1", "by": "radio" },
+        { "who": "okoro", "say": "@tank.opening.2", "by": "radio" },
+        { "who": "brann", "say": "@tank.opening.3", "by": "radio" }
+      ]
+    },
+    "rockets_barn": {
+      "kind": "battle",
+      "lines": [{ "who": "lenz", "say": "@tank.rockets.1", "by": "shout" }, { "who": "lenz", "say": "@tank.rockets.barn", "by": "shout" }]
+    },
+    "rockets_orchard": {
+      "kind": "battle",
+      "lines": [
+        { "who": "lenz", "say": "@tank.rockets.1", "by": "shout" },
+        { "who": "lenz", "say": "@tank.rockets.orchard", "by": "shout" }
+      ]
+    },
+    "hunters_down": { "kind": "battle", "lines": [{ "who": "brann", "say": "@tank.hunters_down.1", "by": "radio" }] },
+    "farm_taken": {
+      "kind": "story",
+      "lines": [
+        { "who": "okoro", "say": "@tank.farm_taken.1", "by": "radio" },
+        { "who": "brann", "say": "@tank.farm_taken.2", "by": "radio" }
+      ]
+    },
+    "idle": { "kind": "chatter", "lines": [{ "who": "brann", "say": "@tank.idle.1", "by": "radio" }] },
+    "still": { "kind": "chatter", "lines": [{ "who": "haven", "say": "@tank.still.1", "by": "radio" }] },
+    "hurry": { "kind": "battle", "lines": [{ "who": "haven", "say": "@tank.hurry.1", "by": "radio" }] },
+    "ridge_taken": {
+      "kind": "story",
+      "lines": [
+        { "who": "okoro", "say": "@tank.ridge_taken.1", "by": "radio" },
+        { "who": "haven", "say": "@tank.ridge_taken.2", "by": "radio" },
+        { "who": "brann", "say": "@tank.ridge_taken.3", "by": "radio" }
+      ],
+      "then_ask": {
+        "text": "@tank.ask",
+        "within": "0:25",
+        "asked": "west",
+        "choices": [
+          { "say": "@tank.ask.stay", "set": { "tank_stays": true }, "otherwise": true },
+          { "say": "@tank.ask.go", "set": { "tank_goes": true } }
+        ]
+      }
+    },
+    "ridge_alone": {
+      "kind": "story",
+      "lines": [
+        { "who": "okoro", "say": "@tank.ridge_taken.1", "by": "radio" },
+        { "who": "haven", "say": "@tank.ridge_taken.2", "by": "radio" }
+      ]
+    },
+    "stays": { "kind": "battle", "lines": [{ "who": "brann", "say": "@tank.stays.1", "by": "radio" }] },
+    "goes": {
+      "kind": "battle",
+      "lines": [{ "who": "brann", "say": "@tank.goes.1", "by": "radio" }, { "who": "okoro", "say": "@tank.goes.2", "by": "radio" }]
+    },
+    "tank_home": { "kind": "chatter", "lines": [{ "who": "brann", "say": "@tank.tank_home.1", "by": "radio" }] },
+    "tank_lost": { "kind": "battle", "lines": [{ "who": "okoro", "say": "@tank.tank_lost.1", "by": "radio" }] },
+    "they_come": { "kind": "battle", "lines": [{ "who": "lenz", "say": "@tank.they_come.1", "by": "shout" }] },
+    "their_tank_down": { "kind": "battle", "lines": [{ "who": "okoro", "say": "@tank.their_tank_down.1", "by": "shout" }] },
+    "shells": { "kind": "battle", "lines": [{ "who": "haven", "say": "@tank.shells.1", "by": "radio" }] },
+    "smoke": { "kind": "battle", "lines": [{ "who": "haven", "say": "@tank.smoke.1", "by": "radio" }] },
+    "ridge_slips": { "kind": "battle", "lines": [{ "who": "okoro", "say": "@tank.ridge_slips.1", "by": "shout" }] },
+    "over": {
+      "kind": "story",
+      "lines": [{ "who": "okoro", "say": "@tank.over.1", "by": "radio" }, { "who": "haven", "say": "@tank.over.2", "by": "radio" }]
+    }
+  },
+  "events": {
+    "rockets_hide": {
+      "when": { "after": "0:01" },
+      "do": [
+        { "set": "in_barn", "to": "=math.random(0, 1)" },
+        {
+          "if": { "value": "in_barn", "equals": 1 },
+          "then": [{ "send": "hunters", "at": "barn" }, { "order": "hunters", "do": "hold", "place": "barn", "quiet": true }],
+          "else": [{ "send": "hunters" }, { "order": "hunters", "do": "hold", "place": "orchard", "quiet": true }]
+        }
+      ]
+    },
+    "opening": {
+      "when": { "after": "0:02" },
+      "do": [
+        { "card": "@tank.title", "sub": "@tank.time" },
+        { "countdown": "to_noon", "for": "13:00" },
+        { "show": "to_noon", "text": "@tank.to_noon", "like": "time" },
+        { "mark": "@tank.mark.mines", "place": "minefield", "ink": "red" },
+        { "talk": "opening" }
+      ]
+    },
+    "rockets_seen": {
+      "note": "Somebody saw them, or was their target",
+      "when": {
+        "all": [
+          { "alive": "hunters" },
+          {
+            "any": [
+              { "notices": "west", "what": "hunters", "how": "seen" },
+              { "notices": "hunters", "what": "west", "how": "seen" },
+              { "shot_at": "hunters" }
+            ]
+          }
+        ]
+      },
+      "do": [
+        {
+          "if": { "value": "in_barn", "equals": 1 },
+          "then": [{ "look": "barn" }, { "talk": "rockets_barn" }],
+          "else": [{ "look": "orchard" }, { "talk": "rockets_orchard" }]
+        }
+      ]
+    },
+    "hunters_down": {
+      "when": { "gone": "hunters" },
+      "do": [{ "if": { "vehicles": "marigold", "at_least": 1 }, "then": [{ "talk": "hunters_down" }] }]
+    },
+    "shells_orchard": {
+      "when": { "all": [{ "called": "@tank.call.orchard" }, { "value": "shells", "at_least": 1 }, { "not": { "gone": "hunters" } }] },
+      "do": [
+        { "add": "shells", "by": -1 },
+        { "talk": "shells", "meanwhile": true },
+        { "wait": "0:08" },
+        { "fire": "orchard", "size": "medium", "for": "0:15" }
+      ]
+    },
+    "shells_barn": {
+      "when": { "all": [{ "called": "@tank.call.barn" }, { "value": "shells", "at_least": 1 }, { "not": { "gone": "hunters" } }] },
+      "do": [
+        { "add": "shells", "by": -1 },
+        { "talk": "shells", "meanwhile": true },
+        { "wait": "0:08" },
+        { "fire": "barn", "size": "medium", "for": "0:15" }
+      ]
+    },
+    "shells_ridge": {
+      "when": { "all": [{ "called": "@tank.call.ridge" }, { "value": "shells", "at_least": 1 }] },
+      "do": [
+        { "add": "shells", "by": -1 },
+        { "talk": "shells", "meanwhile": true },
+        { "wait": "0:08" },
+        { "fire": "ridge", "size": "medium", "for": "0:15" }
+      ]
+    },
+    "smoke_slope": {
+      "when": { "all": [{ "called": "@tank.call.smoke" }, { "value": "smokes", "at_least": 1 }] },
+      "repeat": { "rest": "0:20", "most": 2 },
+      "do": [
+        { "add": "smokes", "by": -1 },
+        { "talk": "smoke", "meanwhile": true },
+        { "wait": "0:06" },
+        { "smoke": "slope", "for": "0:50" }
+      ]
+    },
+    "farm_taken": {
+      "when": { "done": "take_farm" },
+      "do": [{ "if": { "not": { "done": "take_ridge" } }, "then": [{ "talk": "farm_taken" }] }]
+    },
+    "idle": {
+      "when": {
+        "all": [
+          { "after": "2:20" },
+          { "not": { "done": "take_farm" } },
+          { "not": { "done": "take_ridge" } },
+          { "vehicles": "marigold", "at_least": 1 }
+        ]
+      },
+      "do": [{ "talk": "idle" }]
+    },
+    "still": { "when": { "all": [{ "after": "6:00" }, { "not": { "done": "take_ridge" } }] }, "do": [{ "talk": "still" }] },
+    "hurry": {
+      "when": { "all": [{ "value": "to_noon", "at_most": 180, "at_least": 1 }, { "not": { "done": "take_ridge" } }] },
+      "do": [{ "talk": "hurry" }]
+    },
+    "ridge_taken": {
+      "when": { "done": "take_ridge" },
+      "do": [
+        { "hide": "to_noon" },
+        { "finish": "take_farm" },
+        { "start": "hold_ridge" },
+        { "countdown": "to_attack", "for": "1:10" },
+        { "show": "to_attack", "text": "@tank.to_attack", "like": "time" },
+        { "if": { "vehicles": "marigold", "at_least": 1 }, "then": [{ "talk": "ridge_taken" }], "else": [{ "talk": "ridge_alone" }] }
+      ]
+    },
+    "stays": {
+      "when": { "value": "tank_stays" },
+      "do": [{ "if": { "vehicles": "marigold", "at_least": 1 }, "then": [{ "talk": "stays" }] }]
+    },
+    "goes": {
+      "note": "The tank drives home around the mines, on the side without the rocket team, and leaves its rockets behind",
+      "when": { "value": "tank_goes" },
+      "do": [
+        { "owner": "marigold", "to": "story" },
+        {
+          "if": { "all": [{ "alive": "hunters" }, { "value": "in_barn", "equals": 1 }] },
+          "then": [{ "order": "marigold", "do": "withdraw", "along": "south_way" }],
+          "else": [{ "order": "marigold", "do": "withdraw", "along": "north_way" }]
+        },
+        { "resupply": "rockets" },
+        { "talk": "goes" }
+      ]
+    },
+    "tank_home": {
+      "when": { "all": [{ "value": "tank_goes" }, { "enters": "home", "who": "marigold" }] },
+      "do": [{ "talk": "tank_home" }, { "remove": "marigold" }]
+    },
+    "tank_lost": { "when": { "vehicles": "marigold", "at_most": 0 }, "do": [{ "fail": "tank_back" }, { "talk": "tank_lost" }] },
+    "they_come": {
+      "when": { "ran_out": "to_attack" },
+      "do": [
+        { "hide": "to_attack" },
+        { "send": "their_men" },
+        { "send": "their_tank" },
+        { "look": "east_road" },
+        { "talk": "they_come", "meanwhile": true },
+        { "countdown": "to_hold", "for": "4:00" },
+        { "show": "to_hold", "text": "@tank.to_hold", "like": "time" }
+      ]
+    },
+    "their_tank_down": { "when": { "gone": "their_tank" }, "do": [{ "talk": "their_tank_down" }] },
+    "held": {
+      "when": {
+        "all": [
+          { "done": "take_ridge" },
+          {
+            "any": [
+              { "all": [{ "gone": "their_tank" }, { "half": "their_men" }] },
+              { "all": [{ "ran_out": "to_hold" }, { "not": { "holds": "ridge", "side": "east" } }] }
+            ]
+          }
+        ]
+      },
+      "stays_true": "0:03",
+      "do": [
+        { "finish": "hold_ridge" },
+        { "hide": "to_hold" },
+        { "talk": "over" },
+        { "if": { "failed": "tank_back" }, "then": [{ "end": "about_that_tank" }], "else": [{ "end": "with_thanks" }] }
+      ]
+    },
+    "ridge_lost": {
+      "when": { "all": [{ "holds": "ridge", "side": "east" }, { "started": "hold_ridge" }, { "not": { "done": "hold_ridge" } }] },
+      "stays_true": "1:40",
+      "do": [{ "fail": "hold_ridge" }, { "end": "lost", "why": "@tank.lost_ridge" }]
+    },
+    "ridge_slips": {
+      "note": "A warning first, because the ridge can still be taken back",
+      "when": { "all": [{ "holds": "ridge", "side": "east" }, { "started": "hold_ridge" }, { "not": { "done": "hold_ridge" } }] },
+      "stays_true": "0:04",
+      "repeat": { "rest": "0:40" },
+      "do": [{ "talk": "ridge_slips" }]
+    },
+    "noon": {
+      "when": { "all": [{ "ran_out": "to_noon" }, { "not": { "done": "take_ridge" } }] },
+      "do": [{ "fail": "take_farm" }, { "fail": "take_ridge" }, { "end": "lost", "why": "@tank.lost_noon" }]
+    },
+    "men_lost": {
+      "when": { "all": [{ "gone": "us" }, { "not": { "done": "hold_ridge" } }] },
+      "stays_true": "0:03",
+      "do": [{ "fail": "take_farm" }, { "fail": "take_ridge" }, { "fail": "hold_ridge" }, { "end": "lost", "why": "@tank.lost_men" }]
+    }
+  }
+}

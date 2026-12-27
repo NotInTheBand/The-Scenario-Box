@@ -1,0 +1,9 @@
+{
+  "scenario": "the_fox",
+  "seed": 1,
+  "minutes": 20,
+  "note": "One person hunts and does nothing, the AI leads the fox",
+  "seats": { "hounds": "player" },
+  "then": [],
+  "expect": { "winner": "east", "ran": ["renard_goes_alone"], "never": ["hunters_without_people"] }
+}

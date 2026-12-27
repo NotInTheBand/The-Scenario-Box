@@ -4,20 +4,23 @@
   "minutes": 25,
   "travel": "8:00",
   "chosen": { "wren_second": "scouts", "mole_guards": "gun", "badger_heavy": "gun" },
-  "note": "The third charge is set seconds before the sun is up, and the countdown is still being said",
+  "note": "The third charge is set seconds before the sun is up, and nobody has called yet",
   "then": [
     { "at": "2:00", "kill": "mast_guards" },
+    { "at": "2:00", "kill": "guests_mast" },
     { "at": "2:10", "put": "mole_team", "place": "mast" },
     { "at": "5:00", "kill": "fuel_guards" },
+    { "at": "5:00", "kill": "guests_fuel" },
     { "at": "5:10", "put": "mole_team", "place": "fuel" },
-    { "at": "16:40", "kill": "gun_guards" },
-    { "at": "16:52", "put": "mole_team", "place": "big_gun" },
-    { "at": "17:40", "put": "wren_team", "place": "boats" },
-    { "at": "17:40", "put": "wren_snipers", "place": "boats" },
-    { "at": "17:40", "put": "mole_team", "place": "boats" },
-    { "at": "17:40", "put": "mole_raiders", "place": "boats" },
-    { "at": "17:40", "put": "badger_team", "place": "boats" },
-    { "at": "17:40", "put": "badger_rockets", "place": "boats" }
+    { "at": "13:40", "kill": "gun_guards" },
+    { "at": "13:40", "kill": "guests_gun" },
+    { "at": "13:52", "put": "mole_team", "place": "big_gun" },
+    { "at": "15:50", "put": "wren_team", "place": "boats" },
+    { "at": "15:50", "put": "wren_snipers", "place": "boats" },
+    { "at": "15:50", "put": "mole_team", "place": "boats" },
+    { "at": "15:50", "put": "mole_raiders", "place": "boats" },
+    { "at": "15:50", "put": "badger_team", "place": "boats" },
+    { "at": "15:50", "put": "badger_rockets", "place": "boats" }
   ],
-  "expect": { "ending": "won", "ran": ["on_three"], "never": ["sunrise"] }
+  "expect": { "ending": "won", "ran": ["on_three", "somebody_counts"], "never": ["sunrise"] }
 }

@@ -229,10 +229,14 @@ static func _usual_ways(to: String) -> Array:
 
 
 ## A new mission after the open one, or after the last one if that isn't part of it. It has the same sides, players and unit types,
-## and the land if it is wanted. Gives the name of its scenario, or "" with a message.
-func add(title: String, same_map: bool) -> String:
+## and the land if it is wanted. `along` are the people who are in it again. On the same land their groups come, too, and stand where
+## they did. Gives the name of its scenario, or "" with a message.
+func add(title: String, same_map: bool, along := []) -> String:
 	if not begin():
 		return ""
+	for person in along:
+		if not _share(person):
+			return ""
 	var from: Dictionary = window.desk.edits.scenario
 	var made := {"format": 1, "version": "0.1", "title": title, "map": _table(from.get("map")).duplicate(true) if same_map else {"code": ""}}
 	for part in ["sides", "seats", "unit_types"]:
@@ -240,11 +244,30 @@ func add(title: String, same_map: bool) -> String:
 			made[part] = from[part].duplicate(true)
 	for part in ["places", "groups", "goals", "events"]:
 		made[part] = {}
+	if same_map:
+		made.groups = _groups_with(along)
 	var n: String = files.add_scenario(title, made)
 	if n == "":
 		window.toast(window.look.say("map.saved.failed"))
 		return ""
 	return n if put_in(n) else ""
+
+
+# The groups of the open mission that these people are in, as they stood there at the start.
+func _groups_with(along: Array) -> Dictionary:
+	var out := {}
+	for id in mission.ids("groups"):
+		var e: Dictionary = mission.entry(id)
+		var some: Array = (e.people if e.get("people") is Array else []).filter(func(p: Variant) -> bool: return p in along)
+		var at: Variant = mission.stands(id)
+		if some.is_empty() or not at is Vector2:
+			continue
+		var kept := {}
+		for field in ["name", "side", "seat", "units", "facing"]:
+			if e.has(field):
+				kept[field] = e[field].duplicate(true) if e[field] is Array else e[field]
+		out[mission.name_of(id)] = kept.merged({"at": [roundi(at.x), roundi(at.y)], "people": some})
+	return out
 
 
 ## This scenario of the pack becomes the mission after the open one. Where that led goes on from the new one.
@@ -476,13 +499,89 @@ static func _free(wanted: String, taken: Callable) -> String:
 	return out
 
 
+## Everybody with a name in any mission of the campaign: {name in the files: what is known about them}. The open mission goes first.
+func everybody() -> Dictionary:
+	var out: Dictionary = mission.all_of("people").merged(files.people())
+	for m in in_order():
+		out.merge(_table(_scenario(m).get("people")))
+	for person in out.keys():
+		if not out[person] is Dictionary:
+			out.erase(person)
+	return out
+
+
+## What people read for somebody who may be in another mission only.
+func name_of_person(person: String) -> String:
+	var called_: Variant = everybody().get(person, {}).get("name")
+	return window.look.plain(files.words(called_), 60) if called_ is String and called_ != "" else mission.title("people." + person)
+
+
+# From now on every mission knows this person. False, with a message, if the disk says no.
+func _share(person: String) -> bool:
+	if files.people().has(person):
+		return true
+	var about: Variant = everybody().get(person)
+	if about is Dictionary and files.share_person(person, about):
+		mission.shared = files.people()
+		return true
+	window.toast(window.look.say("map.saved.failed"))
+	return false
+
+
+## The missions after can ask whether this goal of the open one was reached: a switch that the campaign remembers, and a trigger
+## that sets it.
+func remember_goal(id: String) -> void:
+	if kept_by(id) != "":
+		return
+	var goal: String = mission.name_of(id)
+	var text := say("goal_reached", {"goal": mission.title(id)}).left(60)
+	var before: Array = remembered().keys()
+	add_value(text, {"type": "switch", "start": false})
+	var made: Array = remembered().keys().filter(func(v: String) -> bool: return not v in before)
+	if made.is_empty():
+		return
+	mission.add("events", {"name": text, "when": {"done": goal}, "do": [{"set": made[0], "to": true}]}, text)
+	window.toast(say("goal_kept", {"what": mission.title("values." + made[0])}), 7.0)
+
+
+## Optional goals of the other missions before anybody remembers them: [[scenario, goal, its words], ...].
+func goals_elsewhere() -> Array:
+	var out := []
+	for m in in_order():
+		var from := _scenario(m)
+		if m == open_one():
+			continue
+		var goals := _table(from.get("goals"))
+		var events: Array = _table(from.get("events")).values()
+		for g in goals:
+			if goals[g] is Dictionary and mission._yes(goals[g].get("optional")) and not events.any(func(e: Variant) -> bool: return e is Dictionary and e.get("when") is Dictionary and parts.same(e.when, {"done": g})):
+				out.append([scenario_of(m), str(g), window.look.plain(files.words(goals[g].get("text", g)), 60)])
+	return out
+
+
+## The same for a goal of another mission: that one is opened, gets its trigger and is saved, and then the maker is back here.
+func remember_there(scenario: String, goal: String) -> void:
+	var back: String = files.name
+	window.open_other(scenario, func() -> void:
+		remember_goal("goals." + goal)
+		window.save(window.open_other.bind(back, func() -> void: window.desk.take_layer("campaign"))))
+
+
+## What the campaign remembers this goal by, or "".
+func kept_by(id: String) -> String:
+	for event in mission.ids("triggers"):
+		var e: Dictionary = mission.entry(event)
+		if e.get("when") is Dictionary and parts.same(e.when, {"done": mission.name_of(id)}) and e.get("do") is Array:
+			for step in e.do:
+				if step is Dictionary and step.get("set") is String and remembered().has(step.set):
+					return step.set
+	return ""
+
+
 ## Whoever is in this list and dies doesn't come back in the missions after. For that the whole pack has to know them.
 func carry(person: String, on: bool) -> void:
-	if on and not files.people().has(person):
-		var about: Variant = mission.entry("people." + person)
-		if not about is Dictionary or not files.share_person(person, about):
-			window.toast(window.look.say("map.saved.failed"))
-			return
+	if on and not _share(person):
+		return
 	change(func(now: Dictionary) -> void:
 		var some := carried().filter(func(p: String) -> bool: return p != person)
 		if on:

@@ -1,19 +1,24 @@
 {
   "scenario": "until_morning",
-  "seed": 1,
+  "seed": 2,
   "minutes": 30,
-  "travel": "6:00",
+  "travel": "1:40",
   "then": [
     { "at": "2:00", "kill": "east_1" },
     { "at": "2:05", "kill": "east_1b" },
-    { "at": "4:30", "kill": "north_2" },
-    { "at": "4:35", "kill": "north_2b" },
-    { "at": "7:30", "kill": "south_3" },
-    { "at": "7:35", "kill": "south_3b" },
-    { "at": "7:40", "kill": "east_3" },
-    { "at": "10:30", "kill": "north_4" },
-    { "at": "10:35", "kill": "east_4" }
+    { "at": "5:00", "kill": "north_2" },
+    { "at": "5:05", "kill": "north_2b" },
+    { "at": "8:20", "kill": "south_3" },
+    { "at": "8:25", "kill": "south_3b" },
+    { "at": "8:30", "kill": "east_3" },
+    { "at": "11:30", "kill": "north_4" },
+    { "at": "11:35", "kill": "east_4" },
+    { "at": "7:40", "call": "fire_south" },
+    { "at": "13:40", "call": "fire_east" },
+    { "at": "15:00", "kill": "last_east" },
+    { "at": "15:00", "kill": "last_north" },
+    { "at": "15:00", "kill": "last_south" }
   ],
-  "answers": { "lorry_2": 2, "buses": 2 },
-  "expect": { "ending": "everybody", "ran": ["the_battery"] }
+  "answers": { "lorry_1": 1, "lorry_2": 2, "lorry_3": 1, "buses": 2 },
+  "expect": { "ending": "everybody", "ran": ["fire_south", "fire_east", "no_salvos_left"] }
 }

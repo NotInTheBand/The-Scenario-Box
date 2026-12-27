@@ -726,6 +726,9 @@ func _name(thing: Array, to: Transform2D) -> Array:
 		spots = [at + Vector2(0, -by), at + Vector2(0, by), at + Vector2(0, -by - 16.0), at + Vector2(0, by + 16.0)]
 	if chosen.has(id):
 		first = 0
+	# On the ground itself pale words can't be told from grass and earth.
+	if on_ground:
+		strength = maxf(strength, 0.85)
 	return [first, id, text, spots, 15 if town else 13, Color(symbols.INK, strength), 620 if town else 560 if thing[1] == "groups" else 520]
 
 

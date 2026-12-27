@@ -2537,7 +2537,7 @@
   "map.ending.about": "Ein Auslöser führt hierher, mit dem Schritt, der die Mission beendet.",
   "map.talk.look": "Die Kamera schaut dorthin, während das gesagt wird",
   "map.ask.add": "Dann die Spieler fragen",
-  "map.ask.asks": "Fragt: {question} {answers}",
+  "map.ask.asks": "Fragt: {question} ({answers})",
   "map.where_is": "die Umgebung von {who}",
   "map.ask.title": "Frage",
   "map.ask.hint": "Was werden sie gefragt?",

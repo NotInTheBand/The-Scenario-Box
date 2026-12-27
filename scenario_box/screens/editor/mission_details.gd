@@ -288,7 +288,8 @@ func _settings_in_words(s: Dictionary) -> String:
 
 func _keys() -> void:
 	_heading(say("info.keys"))
-	for i in range(1, 13):
+	# Beside a list, those for the map would do nothing.
+	for i in range(1, 13) if not window._mission_sheet.visible else [1, 2, 4, 5, 6, 8]:
 		window._details.key_line(say("mission.key_%d" % i))
 
 

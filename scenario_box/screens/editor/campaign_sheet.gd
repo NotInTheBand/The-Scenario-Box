@@ -69,11 +69,7 @@ func _fill() -> void:
 	_all.custom_minimum_size.x = clampf(size.x - 60.0, 300.0, 900.0)
 	_all.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	if not missions.is_there():
-		_all.add_child(look.paragraph(say("about"), 8, 15, look.SOFT))
-		_all.add_child(look.gap(6))
-		var first: Button = parts.main_button(say("begin"), ask_new)
-		first.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-		_all.add_child(first)
+		_all.add_child(parts.nothing_yet(say("about"), [[say("begin"), ask_new]]))
 		_add_left_over()
 		return
 	_all.add_child(parts.field(sheet.window.files.words(missions.data.get("title", "")), missions.set_title, say("title")))

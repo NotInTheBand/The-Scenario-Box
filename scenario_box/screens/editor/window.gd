@@ -3673,6 +3673,13 @@ func _group() -> void:
 	toast(_say("group.done"), 3.0)
 
 
+func take_apart() -> void:
+	desk.do(_say("do.apart"), func(all: Array) -> void:
+		for id in all:
+			desk.edits.change(id, {"part_of": null}))
+	toast(_say("many.apart_done"), 3.0)
+
+
 func save_piece() -> void:
 	var piece: Dictionary = desk.copy()
 	if piece.is_empty():

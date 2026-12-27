@@ -2548,6 +2548,11 @@ func _gaps_and_ready() -> void:
 	await t.click(on(64, 85))
 	ok("its guns look there, too", edits.ids("works").filter(func(id: String) -> bool: return edits.entry(id).kind == "gun_nest").all(func(id: String) -> bool: return edits.entry(id).facing == 90) and desk.front_of(edits.ids("works").map(edits.entry)).is_equal_approx(Vector2.RIGHT))
 	await t.shot("80-front-placed")
+	ok("together they are the strongpoint", w._root.find_children("*", "Label", true, false).any(func(one: Label) -> bool: return one.text == "Strongpoint"))
+	var all_of_it: Array = desk.chosen.duplicate()
+	ok("and can be taken apart", await t.push(say("many.apart")) and desk.edits.with_parts([all_of_it[0]]).size() == 1)
+	edits.undo()
+	desk.choose(all_of_it)
 	ok("its parts are called like the tools", "Communication trench" in edits.ids("works").map(desk.title_of))
 	await escape(2)
 	for one in [["roadblock", 90], ["column", 0]]:

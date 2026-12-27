@@ -1091,6 +1091,14 @@ func to_free_spot(id: String) -> bool:
 const RINGS := 14
 
 
+## What all that is chosen was placed or put together as, such as "strongpoint_1". "" if there is more, or something else, too.
+func one_part() -> String:
+	var parts := {}
+	for id in chosen:
+		parts[str(entry(id).get("part_of", ""))] = true
+	return parts.keys()[0] if parts.size() == 1 and chosen.size() > 1 else ""
+
+
 ## What the check says names things as the file does: "house_1". Here they are called as in the list, and in the maker's language.
 func in_names(text: String) -> String:
 	var pieces: PackedStringArray = text.split("\"")

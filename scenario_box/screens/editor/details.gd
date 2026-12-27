@@ -440,7 +440,10 @@ func _ramps(id: String, text: String, about: Dictionary, ramps: Array) -> void:
 
 func _many() -> void:
 	_all.add_child(look.heading(desk.say("many.chosen")))
-	_all.add_child(look.label(desk.say("many.count", {"count": desk.chosen.size()}), 19, look.INK, 640))
+	var part: String = desk.one_part()
+	var number := part.get_slice("_", part.get_slice_count("_") - 1)
+	var whole: String = desk.mission.readable(part.trim_suffix("_" + number) if number.is_valid_int() else part)
+	_all.add_child(look.label(desk.say("many.count", {"count": desk.chosen.size()}) if part == "" or part.begins_with("group_") else whole, 19, look.INK, 640))
 	var counts := {}
 	for id in desk.chosen:
 		var layer: String = desk.layer_of(id)
@@ -450,7 +453,11 @@ func _many() -> void:
 	for key in counts:
 		words.append("%d × %s" % [counts[key], desk.kind_name(key[0], key[1])])
 	_all.add_child(look.paragraph(", ".join(words), 5, 13, look.SOFT))
+	if desk.front_of(desk.chosen.filter(func(id: String) -> bool: return desk.layer_of(id) == "works").map(desk.entry)) != Vector2.ZERO:
+		how_it_lies(_all, desk.bounds_of_chosen().get_center())
 	_all.add_child(look.gap(2))
+	if part != "":
+		_all.add_child(look.paragraph(desk.say("many.together"), 3, 13, look.FAINT))
 	var free: bool = not desk.chosen_locked()
 	if free:
 		_kinds(desk.chosen)
@@ -458,6 +465,8 @@ func _many() -> void:
 	_all.add_child(look.gap(4))
 	_buttons(free)
 	_all.add_child(parts.button(desk.say("pieces.save_these"), window.save_piece))
+	if part != "" and free:
+		_all.add_child(parts.button(desk.say("many.apart"), window.take_apart, "", desk.say("many.apart_tip")))
 
 
 func _buttons(free: bool) -> void:

@@ -146,6 +146,18 @@ func _pages_fit() -> void:
 	w.look.larger = was
 	w._fit_window()
 	desk.choose([])
+	desk.take_layer("talks")
+	await t._wait(0.2)
+	var before: Array = desk.ids("talks").filter(func(id: String) -> bool: return edits.entry(id).has("then_ask"))
+	await t.push(say("ask.add"))
+	await t._wait(0.2)
+	await t.write("Go on?")
+	await t.key(KEY_TAB)
+	var new: Array = desk.ids("talks").filter(func(id: String) -> bool: return edits.entry(id).has("then_ask") and not id in before)
+	ok("a question can be typed as soon as it was added: %s" % [new], new.size() == 1 and edits.entry(new[0]).then_ask.text == "Go on?")
+	edits.undo()
+	edits.undo()
+	desk.take_layer("groups")
 
 
 func _one_of_each() -> Array:

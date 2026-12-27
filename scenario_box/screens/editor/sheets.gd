@@ -7,7 +7,7 @@ var sheet: Control
 var _scroll: ScrollContainer
 var _all: VBoxContainer
 var _shown := ""
-var _after := []                   # the field to go on in after a new line: [talk, line]
+var _after := []                   # the field to go on in after a new line: [talk, line], or [talk, "ask"] for a new question
 
 
 func say(key: String, values := {}) -> String:
@@ -313,7 +313,9 @@ func _talk(id: String) -> void:
 	if e.has("then_ask"):
 		_question(id, e.then_ask if e.then_ask is Dictionary else {}, all)
 	else:
-		var asks: Button = sheet.parts.button(say("ask.add"), sheet.window.quick.ask_players.bind(id), "plus")
+		var asks: Button = sheet.parts.button(say("ask.add"), func() -> void:
+			_after = [id, "ask"]
+			sheet.window.quick.ask_players(id), "plus")
 		ways.add_child(asks)
 	_problems(id, all)
 
@@ -326,7 +328,11 @@ func _question(id: String, ask: Dictionary, all: VBoxContainer) -> void:
 	all.add_child(sheet.look.gap(2))
 	var head: HBoxContainer = sheet.look.row(6)
 	head.add_child(_word(say("ask.title")))
-	head.add_child(sheet.parts.field(mission.read(ask.get("text", "")), func(now: String) -> void: mission.put_in(id, "then_ask.text", now), say("ask.hint"), 300))
+	var asked: LineEdit = sheet.parts.field(mission.read(ask.get("text", "")), func(now: String) -> void: mission.put_in(id, "then_ask.text", now), say("ask.hint"), 300)
+	head.add_child(asked)
+	if _after == [id, "ask"]:          # it was just added: what is typed next is the question
+		_after = []
+		asked.grab_focus.call_deferred()
 	head.add_child(sheet.parts.button("", func() -> void: mission.change(id, {"then_ask": null}), "trash", say("ask.remove")))
 	all.add_child(head)
 	var under: HFlowContainer = sheet.look.flow(6)

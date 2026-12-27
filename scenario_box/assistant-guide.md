@@ -852,7 +852,7 @@ Use it with `{ "use": "fall_back", "who": "riders", "to": "ridge" }`.
 }
 ```
 
-What is in `remember` is used in the missions like something in `values`. `to` is a mission, `"retry"` or `"end"`. Say where every way leads after `won` and after `lost`. People in `carry` who die stay dead (`gone`). `"if": { "value": "well_poisoned" }` makes a briefing entry depend on it. Dry runs take `"remember": { ... }` and `"gone": ["imre"]`.
+What is in `remember` is used in the missions like something in `values`. `to` is a mission, `"retry"` or `"end"`. Say where every way leads after `won` and after `lost`. People in `carry` who die stay dead (`gone`). `"if": { "value": "well_poisoned" }` makes a briefing entry depend on it. So does `{ "value": "difficulty", "equals": "hard" }`, to say what hard means here. Dry runs take `"remember": { ... }` and `"gone": ["imre"]`.
 
 ## Every entry a file may have
 

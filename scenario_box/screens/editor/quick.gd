@@ -61,6 +61,7 @@ func when_this(near := _middle(), step := {}) -> void:
 				all.append([[{"enters": mission.name_of(place[0]) if mission.part_of(place[0]) == "places" else {"town": place[0]}, "who": group}, title], title, "", say("then.by_name"), "", look.words.get("map.also.enters", "")])
 	if not step.is_empty():
 		all = all.filter(func(one: Array) -> bool: return one[0].size() > 1)
+	all = window.parts.with_signs(all, "conditions", mission.tell, func(one: Array) -> Variant: return one[0][0])
 	window.blank.choose_from(near, all, say("list.search") if step.is_empty() else say("when.for_step"), func(what: Array) -> void:
 		if what[0] is Dictionary and what[0].get("enters") is Dictionary:
 			var made: String = desk.area_on_town(what[0].enters.town)
@@ -94,6 +95,7 @@ func ask_what_happens(near := _middle(), step := {}) -> void:
 	all.append([[], say("when.any_other"), "", say("goal.of.else")])
 	if not step.is_empty():
 		all = all.filter(func(one: Array) -> bool: return one[0].size() > 1)
+	all = window.parts.with_signs(all, "conditions", mission.tell, func(one: Array) -> Variant: return one[0][1] if one[0].size() > 1 else null)
 	window.blank.choose_from(near, all, say("when.search") if step.is_empty() else say("when.for_step"), func(what: Array) -> void:
 		if what.is_empty():
 			window.new_entry.call_deferred("triggers")
@@ -230,7 +232,7 @@ func _then_what(near: Rect2, id: String, condition: Dictionary, words: String, b
 	if not step.is_empty():
 		_new_trigger(named, condition, step, before)
 		return
-	window.blank.choose_from(near, _things_to_do(id), say("list.search"), func(what: Variant) -> void:
+	window.blank.choose_from(near, window.parts.with_signs(_things_to_do(id), "steps", mission.tell), say("list.search"), func(what: Variant) -> void:
 		_new_trigger(named, condition, {"order": null, "do": null} if what is String else with_time(what, "steps"), before))
 
 

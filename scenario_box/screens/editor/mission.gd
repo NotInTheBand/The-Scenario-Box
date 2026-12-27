@@ -487,6 +487,7 @@ func drawn(id: String) -> Dictionary:
 	var units: Array = e.units if e.get("units") is Array else []
 	var made := {"kind": str(units[0]).get_slice(":", 0) if not units.is_empty() else "", "side": e.get("side"), "more": maxi(units.size() - 1, 0),
 		"waits": _yes(e.get("waits")), "star": e.get("people") is Array and e.people.any(func(p: Variant) -> bool: return not p in dead_before), "slot": 0, "rides": e.has("rides") and not e.has("at")}
+	made["base"] = str(kind_of_unit(made.kind))       # a type of the maker's own gets the sign of the unit it was made from
 	if map_data._is_number(e.get("facing")):
 		made["facing"] = e.facing
 	if at != null:

@@ -498,7 +498,7 @@ func ask_word(part: String, near: Rect2, done: Callable) -> void:
 	# In a new trigger, what should happen can be said first. Then it asks again when.
 	var trigger := id
 	var to_do := func() -> Array:
-		return all_words("steps").map(func(one: Array) -> Array:
+		return parts.with_signs(all_words("steps"), "steps", tell).map(func(one: Array) -> Array:
 			var row: Array = one.duplicate()
 			row[0] = func() -> void:
 				if mission.insert(trigger, "do", 0, [window.quick.with_time(fresh(one[0], "steps") if one[0] is String else one[0], "steps")]):
@@ -506,6 +506,7 @@ func ask_word(part: String, near: Rect2, done: Callable) -> void:
 			row[3] = "blank.then"
 			return row)
 	var is_new: bool = part == "conditions" and mission.entry(trigger) is Dictionary and mission.entry(trigger).get("do") is Array and mission.entry(trigger).do.is_empty()
+	all = parts.with_signs(all, part, tell)
 	window.blank.choose_from(near, all, say("list.find_word" if part == "steps" else "list.find_condition"), func(word: Variant) -> void:
 		if part == "conditions" and word is Dictionary:
 			window.quick.take_condition(word, done)

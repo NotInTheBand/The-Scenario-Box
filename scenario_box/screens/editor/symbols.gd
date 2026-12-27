@@ -33,6 +33,7 @@ const BAND := 0.09                     # from one height line to the next
 const YARD := 7.0                      # metres of open ground around a plot
 
 var map_data: RefCounted
+var look: RefCounted            # the look of the screens, or null. It says whether the player wants our newer pictures
 var sides := []
 var waters := []                # the rivers, as map_data.waters gives them, for the fords
 ## Is the land drawn as on Defilade's own maps? If not, as a drawing on paper.
@@ -954,20 +955,29 @@ func group(on: CanvasItem, entry: Dictionary, at: Vector2, zoom: float, alpha :=
 	var box := group_box(entry, zoom)
 	box.position += at
 	var c := box.get_center()
+	var clear := is_clear()
+	if clear:
+		# A bright edge all around, or the box would drown on a road, in a wood or beside another one.
+		on.draw_rect(box.grow(2.6), Color(1, 1, 1, 0.8 * alpha))
 	if map_data._is_number(entry.get("facing")):
 		var way: Vector2 = map_data.direction(entry.facing)
 		var edge := c + way * (box.size.length() * 0.5 + 1.0)
+		if clear:
+			on.draw_line(edge, edge + way * 7.0, Color(1, 1, 1, 0.8 * alpha), 5.0, true)
+			head(on, edge + way * 14.0, way, Color(1, 1, 1, 0.8 * alpha), 12.0)
 		on.draw_line(edge, edge + way * 7.0, colour, 2.0, true)
 		head(on, edge + way * 11.0, way, colour, 7.0)
-	on.draw_rect(box, Color(PAPER.lightened(0.35), alpha))
-	unit(on, str(entry.get("kind", "")), box, colour)
+	on.draw_rect(box, Color(PAPER.lightened(0.35) if not clear else Color.WHITE.lerp(colour, 0.12), alpha))
+	unit(on, str(entry.get("base" if clear and entry.has("base") else "kind", "")), box, colour)
 	if entry.get("waits", false):
 		var around := PackedVector2Array([box.position, Vector2(box.end.x, box.position.y), box.end, Vector2(box.position.x, box.end.y), box.position])
 		_dashes(on, around, colour, 2.2, 5.0, 3.5)
 	else:
 		on.draw_rect(box, colour, false, 2.2)
 	if int(entry.get("more", 0)) > 0:
-		on.draw_string(ThemeDB.fallback_font, Vector2(box.end.x + 3, box.end.y - 1), "+%d" % int(entry.more), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, colour)
+		if clear:
+			on.draw_string_outline(ThemeDB.fallback_font, Vector2(box.end.x + 4, box.end.y - 1), "+%d" % int(entry.more), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, 4, Color(1, 1, 1, 0.8 * alpha))
+		on.draw_string(ThemeDB.fallback_font, Vector2(box.end.x + (4 if clear else 3), box.end.y - 1), "+%d" % int(entry.more), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, colour)
 	if entry.get("star", false):
 		var star := Vector2(box.end.x, box.position.y)
 		on.draw_circle(star, 8.0, colour, true, -1, true)
@@ -991,6 +1001,9 @@ func head(on: CanvasItem, tip: Vector2, way: Vector2, colour: Color, long := 12.
 
 ## The sign of a unit inside its box. Drawn, so that no picture file is needed. A unit without a sign gets a dot.
 func unit(on: CanvasItem, kind: String, box: Rect2, colour: Color) -> void:
+	if is_clear():
+		_clear_unit(on, kind, box, colour)
+		return
 	var a := box.position
 	var b := box.end
 	var c := box.get_center()
@@ -1051,6 +1064,90 @@ func unit(on: CanvasItem, kind: String, box: Rect2, colour: Color) -> void:
 					on.draw_colored_polygon(blade.slice(0, 3), colour)
 				on.draw_polyline(blade, colour, wide, true)
 		_: on.draw_circle(c, h * 0.16, colour, true, -1, true)
+
+
+## Are units drawn the newer way, which is easier to tell apart when small? The same switch as for all our pictures.
+func is_clear() -> bool:
+	return look != null and look.art and look.art_home != ""
+
+
+# The same signs, for the size at which they are really seen: 22 by 16 pixels on a far map. So lines grow with the box, whatever
+# drives has its hull filled thinly, and each has one feature that is still there when the rest melts together.
+func _clear_unit(on: CanvasItem, kind: String, box: Rect2, colour: Color) -> void:
+	var c := box.get_center()
+	var h := box.size.y
+	var wide := clampf(h * 0.085, 1.5, 2.6)
+	var tint := Color(colour, 0.32 * colour.a)
+	var line := func(points: Array) -> void:
+		var out := PackedVector2Array()
+		for p in points:
+			out.append(c + Vector2(p[0], p[1]) * h)
+		on.draw_polyline(out, colour, wide, true)
+	var solid := func(points: Array) -> void:
+		var out := PackedVector2Array()
+		for p in points:
+			out.append(c + Vector2(p[0], p[1]) * h)
+		on.draw_colored_polygon(out, colour)
+	var half := box.size.x * 0.5 / h
+	var cross := func() -> void:
+		line.call([[-half, -0.5], [half, 0.5]])
+		line.call([[-half, 0.5], [half, -0.5]])
+	var hull := func(filled: Color) -> void:
+		var points := PackedVector2Array()
+		for i in 32:
+			points.append(c + Vector2(cos(TAU * i / 32.0) * h * 0.52, sin(TAU * i / 32.0) * h * 0.3))
+		on.draw_colored_polygon(points, filled)
+		points.append(points[0])
+		on.draw_polyline(points, colour, wide, true)
+	match kind:
+		"rifles": cross.call()
+		"recon": line.call([[-half, 0.5], [half, -0.5]])
+		"at": line.call([[-half, 0.5], [0, -0.46], [half, 0.5]])
+		"mg":
+			line.call([[0, 0.3], [0, -0.1]])
+			solid.call([[0, -0.4], [0.2, -0.06], [-0.2, -0.06]])
+			line.call([[-0.24, 0.3], [0.24, 0.3]])
+		"mortar":
+			on.draw_circle(c + Vector2(0, h * 0.2), h * 0.17, colour, true, -1, true)
+			line.call([[0, 0.1], [0, -0.32]])
+			line.call([[-0.19, -0.14], [0, -0.35], [0.19, -0.14]])
+		"engineers":
+			line.call([[-0.44, 0.24], [-0.44, -0.2], [0.44, -0.2], [0.44, 0.24]])
+			line.call([[0, -0.2], [0, 0.24]])
+		"medic":
+			line.call([[0, -0.5], [0, 0.5]])
+			line.call([[-half, 0], [half, 0]])
+		"snipers":
+			on.draw_arc(c, h * 0.24, 0, TAU, 24, colour, wide, true)
+			on.draw_circle(c, h * 0.07, colour, true, -1, true)
+			for way in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+				on.draw_line(c + way * h * 0.24, c + way * h * 0.4, colour, wide, true)
+		"truck":
+			solid.call([[-0.5, -0.28], [0.12, -0.28], [0.12, 0.14], [-0.5, 0.14]])
+			line.call([[0.12, 0.1], [0.12, -0.12], [0.34, -0.12], [0.48, 0.02], [0.48, 0.1], [0.12, 0.1]])
+			for x in [-0.28, 0.28]:
+				on.draw_circle(c + Vector2(h * x, h * 0.22), h * 0.12, colour, true, -1, true)
+		"tank": hull.call(tint)
+		"apc":
+			hull.call(tint)
+			cross.call()
+		"ifv":
+			hull.call(tint)
+			cross.call()
+			on.draw_rect(Rect2(box.position, Vector2(h * 0.2, h)), colour)
+		"artillery":
+			hull.call(Color(colour, 0.0))
+			on.draw_circle(c, h * 0.17, colour, true, -1, true)
+		"air_defence":
+			on.draw_arc(c + Vector2(0, h * 0.5), h * 0.62, PI * 1.12, PI * 1.88, 24, colour, wide, true)
+			line.call([[0, 0.32], [0, 0.0]])
+			solid.call([[0, -0.38], [0.15, 0.02], [-0.15, 0.02]])
+		"gunship", "helicopter":
+			for way in [-1.0, 1.0]:
+				if kind == "gunship":
+					solid.call([[0, 0], [way * 0.5, -0.25], [way * 0.5, 0.25]])
+				line.call([[0, 0], [way * 0.5, -0.25], [way * 0.5, 0.25], [0, 0]])
+		_: on.draw_circle(c, h * 0.18, colour, true, -1, true)
 
 
 func glow(on: CanvasItem, layer: String, entry: Dictionary, put: Transform2D, colour := CHOSEN, one_of_many := false) -> void:

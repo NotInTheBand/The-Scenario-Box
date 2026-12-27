@@ -9,6 +9,7 @@ var EDGE := Color(1, 1, 1, 0.1)
 var LIT := Color(1, 1, 1, 0.07)
 const SPEECH_BELOW := 640.0       # a list narrower than this has what is said below who says it
 const HIGH := 32.0
+var icons: RefCounted              # icons.gd
 
 var look: RefCounted:
 	set(now):
@@ -167,6 +168,38 @@ func upright(high := 20.0) -> Control:
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	made.add_child(line)
 	return made
+
+
+## A sign on its own, for a row or a line. Null where the player wants the plain look, and everybody does without it then.
+func sign_of(kind: String, colour: Color, size := 18.0) -> Control:
+	if icons == null or not icons.on() or not icons.has(kind):
+		return null
+	var made := Sign.new()
+	made.kind = kind
+	made.colour = colour
+	made.custom_minimum_size = Vector2(size, size)
+	made.size = made.custom_minimum_size
+	made.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return made
+
+
+## Rows for a list of conditions or steps, each with the sign of its word in front. `find` gets a row and gives its entry or word.
+func with_signs(rows: Array, part: String, tell: RefCounted, find := Callable()) -> Array:
+	if icons == null or not icons.on():
+		return rows
+	return rows.map(func(one: Array) -> Array:
+		if one.size() > 4 and one[4] is Callable:
+			return one
+		var what: Variant = find.call(one) if find.is_valid() else one[0]
+		var word: String = tell.word_of(what, part) if what is Dictionary else str(what) if what is String else ""
+		if word == "":
+			return one
+		var row: Array = one.duplicate()
+		while row.size() < 5:
+			row.append("")
+		var kind: String = icons.for_word(part, word, str(tell.about(word, part).get("under", "")))
+		row[4] = sign_of.bind(kind, look.SOFT)
+		return row)
 
 
 func _add_sign(made: Button, kind: String, beside_text: bool) -> void:
@@ -567,6 +600,7 @@ func clear(what: Node) -> void:
 
 ## Drawn signs, so that no picture file and no special letter is needed. 18 by 18.
 class Sign extends Control:
+	static var icons: RefCounted       # icons.gd, while the editor is open
 	var kind := "":
 		set(value):
 			kind = value
@@ -583,6 +617,10 @@ class Sign extends Control:
 		draw_polyline(out, colour, wide, true)
 
 	func _draw() -> void:
+		if icons != null and icons.on() and icons.has(kind):
+			var wide := minf(size.x, size.y)
+			icons.draw(self, kind, (size - Vector2(wide, wide)) * 0.5, wide, colour)
+			return
 		draw_set_transform((size - Vector2(18, 18)) * 0.5)
 		match kind:
 			"select":

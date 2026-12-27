@@ -22,6 +22,7 @@ func setup(kit_: RefCounted, load_part: Callable) -> void:
 	map_data.fords = load_part.call("format/fords.gd")
 	symbols = load_part.call("screens/editor/symbols.gd").new()
 	symbols.map_data = map_data
+	symbols.look = kit.look
 	view = load_part.call("screens/editor/map_view.gd").new()
 	view.look = kit.look
 	view.symbols = symbols

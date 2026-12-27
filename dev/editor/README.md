@@ -48,6 +48,7 @@ It ends with "All tries passed." or names what failed, and the exit code says th
   - `handbook` (the guide and its chapter for each row)
   - `next_and_play` (the list of what comes next, "Play it" and the way back)
   - `never_stuck` (what goes wrong for somebody who builds for the first time: a click beside the map, playing too early, a goal that can't be reached)
+  - `signs` (every row, condition and step has a sign, and the old look without pictures; with `--shots` one picture of each row)
   - `views` (one trigger as sentences, nodes and script)
   - `writing_a_script` (text that isn't finished, or was changed elsewhere meanwhile)
   - `parts_of_a_trigger` (conditions, wires and blanks)

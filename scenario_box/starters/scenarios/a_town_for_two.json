@@ -1,0 +1,86 @@
+{
+  "format": 1,
+  "version": "0.1",
+  "title": "A town for two",
+  "about": "Two players against each other, with one town between them.",
+  "minutes": 15,
+  "note": "For two people. Alone you play one side, and the game's AI leads the other. In a role, \"Play as this role\" lets you try either.",
+  "map": { "code": "NOT-CHOSEN-YET" },
+  "sides": {
+    "west": { "led_by": "players" },
+    "east": { "led_by": "players" }
+  },
+  "seats": {
+    "first": {
+      "name": "Commander of West",
+      "side": "west",
+      "about": "Comes from the west. Wins by holding the town for four minutes.",
+      "if_empty": "ai"
+    },
+    "second": {
+      "name": "Commander of East",
+      "side": "east",
+      "about": "Comes from the east. Wins by holding the town for four minutes.",
+      "if_empty": "ai"
+    }
+  },
+  "people": { "observer": { "name": "Observer" } },
+  "places": {
+    "town": { "name": "Town", "at": [0, 0], "radius": 60 },
+    "west_start": { "name": "Start of West", "at": [-320, 0], "radius": 40 },
+    "east_start": { "name": "Start of East", "at": [320, 0], "radius": 40 }
+  },
+  "groups": {
+    "west_squad": { "name": "Squad of West", "side": "west", "units": ["rifles", "mg"], "at": "west_start", "seat": "first" },
+    "east_squad": { "name": "Squad of East", "side": "east", "units": ["rifles", "mg"], "at": "east_start", "seat": "second" },
+    "west_help": {
+      "name": "Help for West",
+      "side": "west",
+      "units": ["rifles"],
+      "at": "west_start",
+      "seat": "first",
+      "waits": true,
+      "note": "Not there at the start. The trigger \"Help for both\" sends them."
+    },
+    "east_help": { "name": "Help for East", "side": "east", "units": ["rifles"], "at": "east_start", "seat": "second", "waits": true }
+  },
+  "values": { "time_left": { "type": "number", "start": 0, "least": 0, "most": 1800 } },
+  "goals": {
+    "west_holds": { "side": "west", "do": "hold", "place": "town", "for": "4:00", "text": "Hold the town for four minutes" },
+    "east_holds": { "side": "east", "do": "hold", "place": "town", "for": "4:00", "text": "Hold the town for four minutes" }
+  },
+  "briefing": [
+    { "who": "observer", "say": "There is one town, and you both want it. Hold it for four minutes, all in all, with none of theirs in it.", "look": "town" },
+    { "who": "observer", "say": "Once you had it, don't lose it: if they alone are in there for half a minute, they win." },
+    { "who": "observer", "say": "After five minutes each of you gets one more squad." }
+  ],
+  "talks": {
+    "one_more": {
+      "kind": "battle",
+      "heard_by": "everyone",
+      "lines": [{ "who": "observer", "say": "Five minutes. Each of you has one more squad now.", "by": "radio" }]
+    }
+  },
+  "events": {
+    "opening": {
+      "name": "The clock starts",
+      "when": { "after": "0:03" },
+      "do": [
+        { "countdown": "time_left", "for": "25:00" },
+        { "show": "time_left", "text": "Time left", "like": "time" }
+      ]
+    },
+    "help": {
+      "name": "Help for both",
+      "note": "The same for both sides at the same moment. Change who comes, or when.",
+      "when": { "after": "5:00" },
+      "do": [{ "send": "west_help" }, { "send": "east_help" }, { "talk": "one_more" }]
+    },
+    "time_is_up": {
+      "name": "Time is up",
+      "note": "Without this, two players who only watch each other could sit here for ever. Then nobody wins.",
+      "when": { "ran_out": "time_left" },
+      "do": [{ "end": "lost", "why": "Nobody held the town for long enough." }]
+    }
+  }
+}

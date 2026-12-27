@@ -1,0 +1,9 @@
+{
+  "scenario": "a_town_for_two",
+  "seed": 1,
+  "minutes": 30,
+  "travel": "0:30",
+  "seats": { "first": "player", "second": "player" },
+  "then": [{ "at": "2:00", "put": "east_squad", "place": "town" }],
+  "expect": { "winner": "east", "ending": "won", "ran": ["opening", "help"] }
+}

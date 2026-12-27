@@ -3,7 +3,7 @@
   "version": "0.1",
   "title": "@sallow_bridge.title",
   "about": "@sallow_bridge.about",
-  "minutes": 12,
+  "minutes": 10,
   "tried_with": [],
   "needs": [],
   "note": "The first mission of the campaign. The land is drawn, so the map code only gives its season and size.",
@@ -38,29 +38,57 @@
   "places": {
     "bridge": { "at": [160, 0], "radius": 25 },
     "west_bank": { "at": [105, 0], "radius": 60 },
-    "behind_north": { "at": [95, -50], "radius": 20 },
-    "behind_south": { "at": [95, 50], "radius": 20 },
+    "behind_north": { "at": [68, -46], "radius": 18 },
+    "behind_south": { "at": [68, 48], "radius": 18 },
+    "north_trench": { "at": [114, -50], "radius": 22 },
+    "south_trench": { "at": [114, 54], "radius": 22 },
     "village": { "at": [0, 0], "radius": 50 },
     "far_farm": { "at": [330, -20], "radius": 40 },
-    "column_start": { "at": [330, 4], "radius": 20 },
-    "column_way": { "path": [[330, 4], [160, 0], [0, 0], [-300, 0], [-430, 0]] },
-    "road_home": { "at": [-430, 0], "radius": 40 },
+    "column_near": { "at": [300, 3], "radius": 15 },
+    "column_start": { "at": [530, 7], "radius": 15 },
+    "column_near_way": { "path": [[300, 3], [160, 0], [0, 0], [-300, 0], [-430, 0]] },
+    "column_way": { "path": [[530, 7], [330, 2], [160, 0], [0, 0], [-300, 0], [-430, 0]] },
+    "road_home": { "at": [-300, 0], "radius": 40 },
     "far_road": { "at": [490, 10], "radius": 30 },
     "far_wood": { "at": [440, -120], "radius": 30 },
     "ford": { "at": [10, -440], "radius": 35 },
+    "ford_south": { "at": [10, 440], "radius": 35 },
     "far_south": { "at": [440, 130], "radius": 30 }
   },
-  "lists": { "lantern": ["rifles_north", "rifles_south", "gunners", "rockets"] },
+  "lists": { "lantern": ["rifles_north", "rifles_south", "gunners", "rockets", "medics"] },
   "groups": {
     "rifles_north": { "side": "west", "units": ["rifles"], "at": "behind_north", "people": ["reyk"], "seat": "platoon" },
     "rifles_south": { "side": "west", "units": ["rifles"], "at": "behind_south", "seat": "platoon" },
     "gunners": { "side": "west", "units": ["mg"], "at": "west_bank", "people": ["lind"], "seat": "platoon" },
     "rockets": { "side": "west", "units": ["at"], "at": "village", "seat": "platoon" },
-    "column_one": {
+    "medics": {
       "side": "west",
-      "units": ["truck", "truck", "truck"],
+      "units": ["medic"],
+      "at": "village",
+      "seat": "platoon",
+      "with": { "difficulty": "easy" }
+    },
+    "column_1": {
+      "side": "west",
+      "units": ["truck"],
+      "at": "column_near",
+      "owner": "story",
+      "order": { "do": "move", "along": "column_near_way" }
+    },
+    "column_2": {
+      "side": "west",
+      "units": ["truck"],
       "at": "column_start",
       "owner": "story",
+      "waits": true,
+      "order": { "do": "move", "along": "column_way" }
+    },
+    "column_3": {
+      "side": "west",
+      "units": ["truck"],
+      "at": "column_start",
+      "owner": "story",
+      "waits": true,
       "order": { "do": "move", "along": "column_way" }
     },
     "sappers": {
@@ -70,6 +98,7 @@
       "people": ["sima"],
       "seat": "platoon",
       "owner": "story",
+      "waits": true,
       "order": { "do": "hold", "place": "far_farm" }
     },
     "scouts": {
@@ -99,22 +128,45 @@
       "at": "ford",
       "waits": true,
       "order": { "do": "attack", "place": "west_bank" }
+    },
+    "ford_party_2": {
+      "side": "east",
+      "units": ["rifles:7"],
+      "at": "ford",
+      "waits": true,
+      "order": { "do": "attack", "place": "west_bank" }
+    },
+    "ford_party_3": {
+      "side": "east",
+      "units": ["mg", "rifles:6"],
+      "at": "ford",
+      "waits": true,
+      "with": { "difficulty": "hard" },
+      "order": { "do": "attack", "place": "west_bank" }
     }
   },
   "values": {
+    "trucks_over": { "type": "number", "start": 0 },
+    "trucks_done": { "type": "number", "start": 0 },
     "column_over": { "type": "switch", "start": false },
     "blow": { "type": "switch", "start": false },
     "fetch": { "type": "switch", "start": false },
     "bank": { "type": "switch", "start": false },
-    "leaving": { "type": "switch", "start": false }
+    "leaving": { "type": "switch", "start": false },
+    "from_south": { "type": "switch", "start": false },
+    "village_left": { "type": "number", "start": 195 },
+    "road_left": { "type": "number", "start": 300 },
+    "lind_here": { "type": "switch", "start": false }
   },
   "goals": {
-    "hold_bridge": { "do": "story", "text": "@sallow_bridge.goal.hold_bridge" },
+    "hold_bridge": { "do": "story", "place": "bridge", "text": "@sallow_bridge.goal.hold_bridge" },
+    "man_north": { "do": "story", "place": "north_trench", "optional": true, "text": "@sallow_bridge.goal.man_north" },
+    "man_south": { "do": "story", "place": "south_trench", "optional": true, "text": "@sallow_bridge.goal.man_south" },
     "keep_reyk": { "do": "keep_alive", "person": "reyk", "optional": true, "text": "@sallow_bridge.goal.keep_reyk" },
-    "fetch_sima": { "do": "story", "waits": true, "text": "@sallow_bridge.goal.fetch_sima" },
-    "bring_sima": { "do": "story", "waits": true, "text": "@sallow_bridge.goal.bring_sima" },
-    "hold_bank": { "do": "story", "waits": true, "text": "@sallow_bridge.goal.hold_bank" },
-    "go_home": { "do": "story", "waits": true, "text": "@sallow_bridge.goal.go_home" }
+    "fetch_sima": { "do": "story", "place": "far_farm", "waits": true, "text": "@sallow_bridge.goal.fetch_sima" },
+    "bring_sima": { "do": "story", "place": "west_bank", "waits": true, "text": "@sallow_bridge.goal.bring_sima" },
+    "hold_bank": { "do": "story", "place": "west_bank", "waits": true, "text": "@sallow_bridge.goal.hold_bank" },
+    "go_home": { "do": "story", "place": "road_home", "waits": true, "text": "@sallow_bridge.goal.go_home" }
   },
   "ends_by": "events",
   "wiped_out": "goes_on",
@@ -127,7 +179,9 @@
     { "say": "@sallow_bridge.brief.1", "who": "voss", "look": "bridge" },
     { "say": "@sallow_bridge.brief.2", "who": "voss" },
     { "say": "@sallow_bridge.brief.3", "who": "reyk", "look": "west_bank" },
-    { "draw": "arrow", "from": "far_farm", "to": "bridge", "ink": "blue", "text": "@sallow_bridge.brief.4" }
+    { "say": "@sallow_bridge.brief.easy", "who": "voss", "if": { "value": "difficulty", "equals": "easy" } },
+    { "say": "@sallow_bridge.brief.hard", "who": "voss", "if": { "value": "difficulty", "equals": "hard" } },
+    { "draw": "arrow", "from": "column_start", "to": "bridge", "ink": "blue", "text": "@sallow_bridge.brief.4" }
   ],
   "talks": {
     "opening": {
@@ -135,15 +189,22 @@
       "lines": [
         { "who": "reyk", "say": "@sallow_bridge.opening.1", "by": "radio" },
         { "who": "voss", "say": "@sallow_bridge.opening.2", "by": "radio" },
+        { "who": "voss", "say": "@sallow_bridge.opening.2b", "by": "radio" },
         { "who": "reyk", "say": "@sallow_bridge.opening.3", "by": "radio" },
         { "who": "voss", "say": "@sallow_bridge.opening.4", "by": "radio" }
       ]
     },
+    "count_1": { "kind": "chatter", "lines": [{ "who": "reyk", "say": "@sallow_bridge.count.1", "by": "radio" }] },
+    "count_2": { "kind": "chatter", "lines": [{ "who": "reyk", "say": "@sallow_bridge.count.2", "by": "radio" }] },
+    "count_3": { "kind": "story", "lines": [{ "who": "reyk", "say": "@sallow_bridge.count.3", "by": "radio" }] },
+    "count_lost": { "kind": "battle", "lines": [{ "who": "reyk", "say": "@sallow_bridge.count.lost", "by": "radio" }] },
+    "in_place": { "kind": "chatter", "lines": [{ "who": "lind", "say": "@sallow_bridge.in_place.1", "by": "radio" }] },
     "scouts": { "kind": "battle", "lines": [{ "who": "lind", "say": "@sallow_bridge.scouts.1", "by": "radio" }] },
     "maren": {
       "kind": "story",
       "lines": [
         { "who": "maren", "say": "@sallow_bridge.maren.1", "by": "radio" },
+        { "who": "maren", "say": "@sallow_bridge.maren.1b", "by": "radio" },
         { "who": "voss", "say": "@sallow_bridge.maren.2", "by": "radio" },
         { "who": "reyk", "say": "@sallow_bridge.maren.3", "by": "radio" }
       ]
@@ -152,6 +213,7 @@
       "kind": "story",
       "lines": [
         { "who": "sima", "say": "@sallow_bridge.sima.1", "by": "radio" },
+        { "who": "sima", "say": "@sallow_bridge.sima.1b", "by": "radio" },
         { "who": "voss", "say": "@sallow_bridge.sima.2", "by": "radio" },
         { "who": "lind", "say": "@sallow_bridge.sima.3", "by": "radio" }
       ],
@@ -180,6 +242,8 @@
         { "who": "reyk", "say": "@sallow_bridge.fetch.2", "by": "radio" }
       ]
     },
+    "company": { "kind": "battle", "lines": [{ "who": "lind", "say": "@sallow_bridge.company.1", "by": "radio" }] },
+    "carrier": { "kind": "battle", "lines": [{ "who": "reyk", "say": "@sallow_bridge.carrier.1", "by": "radio" }] },
     "met": {
       "kind": "story",
       "lines": [
@@ -204,25 +268,120 @@
     },
     "bank": { "kind": "story", "lines": [{ "who": "voss", "say": "@sallow_bridge.bank.1", "by": "radio" }] },
     "ford": { "kind": "battle", "lines": [{ "who": "lind", "say": "@sallow_bridge.ford.1", "by": "radio" }] },
+    "ford_south": { "kind": "battle", "lines": [{ "who": "lind", "say": "@sallow_bridge.ford_south.1", "by": "radio" }] },
+    "ford_again": { "kind": "battle", "lines": [{ "who": "lind", "say": "@sallow_bridge.ford_again.1", "by": "radio" }] },
+    "half_empty": { "kind": "chatter", "lines": [{ "who": "voss", "say": "@sallow_bridge.half_empty.1", "by": "radio" }] },
     "leave": {
       "kind": "story",
       "lines": [
         { "who": "voss", "say": "@sallow_bridge.leave.1", "by": "radio" },
+        { "who": "voss", "say": "@sallow_bridge.leave.1b", "by": "radio" },
         { "who": "reyk", "say": "@sallow_bridge.leave.2", "by": "radio" }
       ]
     },
+    "on_the_road": {
+      "kind": "chatter",
+      "lines": [
+        { "who": "lind", "say": "@sallow_bridge.on_the_road.1", "by": "radio" },
+        { "who": "reyk", "say": "@sallow_bridge.on_the_road.2", "by": "radio" }
+      ]
+    },
+    "behind_us": { "kind": "battle", "lines": [{ "who": "reyk", "say": "@sallow_bridge.behind_us.1", "by": "radio" }] },
+    "road_closes": { "kind": "battle", "lines": [{ "who": "voss", "say": "@sallow_bridge.road_closes.1", "by": "radio" }] },
+    "still_empty": { "kind": "battle", "lines": [{ "who": "reyk", "say": "@sallow_bridge.still_empty.1", "by": "radio" }] },
+    "sima_waits": { "kind": "battle", "lines": [{ "who": "sima", "say": "@sallow_bridge.sima_waits.1", "by": "radio" }] },
+    "sima_waits_long": {
+      "kind": "battle",
+      "lines": [
+        { "who": "sima", "say": "@sallow_bridge.sima_waits_long.1", "by": "radio" },
+        { "who": "voss", "say": "@sallow_bridge.sima_waits_long.2", "by": "radio" }
+      ]
+    },
+    "engineers_stand": { "kind": "battle", "lines": [{ "who": "sima", "say": "@sallow_bridge.engineers_stand.1", "by": "radio" }] },
+    "sima_waits_last": { "kind": "battle", "lines": [{ "who": "voss", "say": "@sallow_bridge.sima_waits_last.1", "by": "radio" }] },
+    "engineers_stand_long": { "kind": "battle", "lines": [{ "who": "voss", "say": "@sallow_bridge.engineers_stand_long.1", "by": "radio" }] },
+    "one_more_minute": { "kind": "battle", "lines": [{ "who": "voss", "say": "@sallow_bridge.one_more_minute.1", "by": "radio" }] },
+    "no_waiting": {
+      "kind": "battle",
+      "lines": [
+        { "who": "voss", "say": "@sallow_bridge.no_waiting.1", "by": "radio" },
+        { "who": "voss", "say": "@sallow_bridge.no_waiting.2", "by": "radio" }
+      ]
+    },
+    "no_waiting_soon": { "kind": "battle", "lines": [{ "who": "voss", "say": "@sallow_bridge.no_waiting_soon.1", "by": "radio" }] },
+    "road_waits": { "kind": "battle", "lines": [{ "who": "reyk", "say": "@sallow_bridge.road_waits.1", "by": "radio" }] },
+    "still_there": { "kind": "battle", "lines": [{ "who": "voss", "say": "@sallow_bridge.still_there.1", "by": "radio" }] },
+    "lind_down": { "kind": "story", "lines": [{ "who": "reyk", "say": "@sallow_bridge.lind_down.1", "by": "radio" }] },
+    "sima_down": { "kind": "story", "lines": [{ "who": "reyk", "say": "@sallow_bridge.sima_down.1", "by": "radio" }] },
     "reyk_down": { "kind": "story", "lines": [{ "who": "lind", "say": "@sallow_bridge.reyk_down.1", "by": "radio" }] }
+  },
+  "own_steps": {
+    "truck_is_through": {
+      "blanks": { "truck": "group" },
+      "do": [
+        { "add": "trucks_done", "by": 1 },
+        {
+          "if": { "alive": "$truck" },
+          "then": [
+            { "add": "trucks_over", "by": 1 },
+            { "if": { "value": "trucks_over", "equals": 1 }, "then": [{ "talk": "count_1", "meanwhile": true }] },
+            { "if": { "value": "trucks_over", "equals": 2 }, "then": [{ "talk": "count_2", "meanwhile": true }] },
+            { "if": { "value": "trucks_over", "equals": 3 }, "then": [{ "talk": "count_3", "meanwhile": true }] }
+          ],
+          "else": [{ "talk": "count_lost", "meanwhile": true }]
+        }
+      ]
+    }
   },
   "events": {
     "opening": {
       "when": { "after": "0:03" },
-      "do": [{ "card": "@sallow_bridge.title", "sub": "@sallow_bridge.opening.sub" }, { "talk": "opening" }]
+      "do": [
+        { "if": { "not": { "dead": "lind" } }, "then": [{ "set": "lind_here", "to": true }] },
+        { "card": "@sallow_bridge.title", "sub": "@sallow_bridge.opening.sub" },
+        { "show": "trucks_over", "text": "@sallow_bridge.count", "of": 3 },
+        { "talk": "opening" }
+      ]
     },
-    "scouts_come": { "when": { "after": "1:00" }, "do": [{ "send": "scouts" }, { "wait": "0:15" }, { "talk": "scouts" }] },
+    "north_manned": {
+      "when": { "all": [{ "enters": "north_trench", "who": "lantern", "at_least": 3 }, { "started": "man_north" }, { "not": { "failed": "man_north" } }] },
+      "stays_true": "0:01",
+      "do": [{ "finish": "man_north" }]
+    },
+    "south_manned": {
+      "when": { "all": [{ "enters": "south_trench", "who": "lantern", "at_least": 3 }, { "started": "man_south" }, { "not": { "failed": "man_south" } }] },
+      "stays_true": "0:01",
+      "do": [{ "finish": "man_south" }]
+    },
+    "both_manned": {
+      "when": { "all": [{ "done": "man_north" }, { "done": "man_south" }] },
+      "do": [{ "talk": "in_place" }]
+    },
+    "trucks_come": {
+      "when": { "after": "0:25" },
+      "do": [{ "send": "column_2" }, { "wait": "0:55" }, { "send": "column_3" }],
+      "note": "One after the other, so that there is something to count, and to wait for"
+    },
+    "first_truck": {
+      "when": { "any": [{ "enters": "village", "who": "column_1" }, { "gone": "column_1" }] },
+      "do": [{ "use": "truck_is_through", "truck": "column_1" }]
+    },
+    "second_truck": {
+      "when": { "any": [{ "enters": "village", "who": "column_2" }, { "gone": "column_2" }] },
+      "do": [{ "use": "truck_is_through", "truck": "column_2" }]
+    },
+    "third_truck": {
+      "when": { "any": [{ "enters": "village", "who": "column_3" }, { "gone": "column_3" }] },
+      "do": [{ "use": "truck_is_through", "truck": "column_3" }]
+    },
+    "scouts_come": {
+      "when": { "after": "1:00" },
+      "do": [{ "send": "scouts" }, { "wait": "0:15" }, { "talk": "scouts" }, { "look": "far_wood", "text": "@sallow_bridge.look.wood" }]
+    },
     "maren_calls": { "when": { "after": "1:50" }, "do": [{ "talk": "maren" }] },
     "column_is_over": {
       "when": {
-        "any": [{ "enters": "village", "who": "column_one", "share": "half" }, { "gone": "column_one" }, { "after": "3:30" }]
+        "any": [{ "value": "trucks_done", "at_least": 3 }, { "after": "4:15" }]
       },
       "do": [{ "set": "column_over", "to": true }],
       "note": "The trucks may be shot or stuck, so the story also goes on by time"
@@ -230,13 +389,14 @@
     "sima_calls": {
       "when": { "all": [{ "value": "column_over" }, { "said": "maren" }] },
       "stays_true": "0:05",
-      "do": [{ "finish": "hold_bridge" }, { "send": "first_company" }, { "talk": "sima" }]
+      "do": [{ "finish": "hold_bridge" }, { "fail": "man_north" }, { "fail": "man_south" }, { "hide": "trucks_over" }, { "send": "sappers" }, { "talk": "sima" }]
     },
     "they_blow_it": {
       "when": { "value": "blow" },
       "do": [
         { "set": "bridge_blown", "to": true },
         { "set": "engineers", "to": false },
+        { "send": "first_company" },
         { "talk": "get_off", "meanwhile": true },
         { "wait": "0:12" },
         { "explode": "bridge", "size": "large" },
@@ -254,8 +414,13 @@
         { "set": "bridge_blown", "to": false },
         { "talk": "fetch" },
         { "start": "fetch_sima" },
-        { "wait": "0:40" },
-        { "send": "carrier" }
+        { "wait": "0:15" },
+        { "send": "first_company" },
+        { "talk": "company" },
+        { "look": "far_road", "text": "@sallow_bridge.look.road" },
+        { "wait": "0:45" },
+        { "send": "carrier" },
+        { "talk": "carrier" }
       ]
     },
     "they_meet": {
@@ -295,10 +460,40 @@
       "note": "They came back over the bridge and fell on the bank, so no later mission may have them"
     },
     "nobody_comes": {
-      "when": { "all": [{ "started": "fetch_sima" }, { "not": { "value": "bank" } }] },
-      "stays_true": "7:00",
-      "do": [{ "fail": "fetch_sima" }, { "fail": "bring_sima" }, { "talk": "lost_them" }, { "set": "bank", "to": true }],
-      "note": "Nobody went, or they never came back"
+      "when": {
+        "all": [
+          { "not": { "value": "bank" } },
+          { "any": [
+            { "all": [{ "started": "fetch_sima" }, { "not": { "done": "fetch_sima" } }, { "after": "5:00", "since": "they_fetch_them" }] },
+            { "after": "8:00", "since": "they_fetch_them" }
+          ] }
+        ]
+      },
+      "do": [
+        {
+          "if": { "all": [{ "done": "fetch_sima" }, { "alive": "sappers" }] },
+          "then": [{ "talk": "no_waiting" }],
+          "else": [{ "fail": "fetch_sima" }, { "fail": "bring_sima" }, { "talk": "lost_them" }]
+        },
+        { "set": "bank", "to": true }
+      ],
+      "note": "Nobody went, or they stand about over there. In the second case they can still come back"
+    },
+    "no_waiting_soon": {
+      "when": {
+        "all": [
+          { "started": "bring_sima" },
+          { "not": { "done": "bring_sima" } },
+          { "alive": "sappers" },
+          { "not": { "value": "bank" } },
+          { "after": "6:40", "since": "they_fetch_them" }
+        ]
+      },
+      "do": [{ "talk": "no_waiting_soon" }]
+    },
+    "road_waits": {
+      "when": { "all": [{ "started": "go_home" }, { "value": "road_left", "at_most": 150 }] },
+      "do": [{ "talk": "road_waits" }]
     },
     "hold_the_bank": {
       "when": { "value": "bank" },
@@ -307,28 +502,76 @@
         { "owner": "first_company", "to": "ai", "place": "west_bank" },
         { "owner": "carrier", "to": "ai", "place": "west_bank" },
         { "if": { "value": "bridge_blown" }, "then": [{ "talk": "bank" }] },
+        { "countdown": "village_left", "for": "3:15" },
+        { "show": "village_left", "text": "@sallow_bridge.village_left", "like": "time" },
+        { "if": { "chance": 50 }, "then": [{ "set": "from_south", "to": true }] },
         { "wait": "0:20" },
-        { "send": "ford_party" },
-        { "wait": "0:10" },
-        { "talk": "ford" },
+        {
+          "if": { "value": "from_south" },
+          "then": [
+            { "send": "ford_party", "at": "ford_south" },
+            { "wait": "0:10" },
+            { "talk": "ford_south" },
+            { "look": "ford_south", "text": "@sallow_bridge.look.ford" }
+          ],
+          "else": [
+            { "send": "ford_party" },
+            { "wait": "0:10" },
+            { "talk": "ford" },
+            { "look": "ford", "text": "@sallow_bridge.look.ford" }
+          ]
+        },
         { "wait": "0:20" },
-        { "owner": "ford_party", "to": "ai", "place": "west_bank" }
+        { "owner": "ford_party", "to": "ai", "place": "west_bank" },
+        { "wait": "0:25" },
+        { "talk": "half_empty" },
+        {
+          "if": { "value": "from_south" },
+          "then": [{ "send": "ford_party_2", "at": "ford_south" }],
+          "else": [{ "send": "ford_party_2" }]
+        },
+        { "talk": "ford_again" },
+        {
+          "if": { "all": [{ "value": "difficulty", "equals": "hard" }, { "value": "from_south" }] },
+          "then": [{ "send": "ford_party_3", "at": "ford_south" }]
+        },
+        {
+          "if": { "all": [{ "value": "difficulty", "equals": "hard" }, { "not": { "value": "from_south" } }] },
+          "then": [{ "send": "ford_party_3" }]
+        },
+        { "wait": "0:20" },
+        { "owner": "ford_party_2", "to": "ai", "place": "west_bank" }
       ]
     },
     "time_to_go": {
       "when": {
         "any": [
-          { "all": [{ "after": "0:45", "since": "hold_the_bank" }, { "half": "ford_party" }] },
-          { "after": "3:30", "since": "hold_the_bank" }
+          { "all": [{ "half": "ford_party" }, { "half": "ford_party_2" }] },
+          { "ran_out": "village_left" }
         ]
       },
-      "do": [{ "finish": "hold_bank" }, { "set": "leaving", "to": true }, { "start": "go_home" }, { "talk": "leave" }]
+      "do": [
+        { "finish": "hold_bank" },
+        { "hide": "village_left" },
+        { "set": "leaving", "to": true },
+        { "start": "go_home" },
+        { "talk": "leave" },
+        { "countdown": "road_left", "for": "5:00" },
+        { "show": "road_left", "text": "@sallow_bridge.road_left", "like": "time" },
+        {
+          "each": { "of": "east" },
+          "as": "g",
+          "do": [{ "owner": "$g", "to": "ai", "place": "village" }]
+        }
+      ],
+      "note": "Whoever is still there comes after them, as far as the village"
     },
     "home": {
       "when": { "all": [{ "value": "leaving" }, { "enters": "road_home", "who": "lantern", "share": "half" }] },
       "stays_true": "0:03",
       "do": [
         { "finish": "go_home" },
+        { "fail": "bring_sima" },
         {
           "if": { "value": "bridge_blown" },
           "then": [{ "end": "bridge_down" }],
@@ -340,16 +583,51 @@
         }
       ]
     },
-    "too_late": { "when": { "after": "6:00", "since": "time_to_go" }, "do": [{ "end": "lost", "why": "@sallow_bridge.too_late" }] },
+    "still_empty": {
+      "when": { "all": [{ "after": "0:42" }, { "not": { "all": [{ "done": "man_north" }, { "done": "man_south" }] } }, { "not": { "after": "0:58" } }] },
+      "do": [{ "talk": "still_empty" }],
+      "note": "The two hints and the reminders below are only for somebody who doesn't know what to do"
+    },
+    "sima_waits": { "when": { "all": [{ "started": "fetch_sima" }, { "not": { "done": "fetch_sima" } }, { "alive": "sappers" }] }, "stays_true": "1:30", "do": [{ "talk": "sima_waits" }] },
+    "sima_waits_last": {
+      "when": { "all": [{ "started": "fetch_sima" }, { "not": { "done": "fetch_sima" } }, { "alive": "sappers" }] },
+      "stays_true": "4:15",
+      "do": [{ "talk": "sima_waits_last" }]
+    },
+    "engineers_stand_long": {
+      "when": { "all": [{ "started": "bring_sima" }, { "not": { "done": "bring_sima" } }, { "alive": "sappers" }] },
+      "stays_true": "3:00",
+      "do": [{ "talk": "engineers_stand_long" }]
+    },
+    "one_more_minute": {
+      "when": { "all": [{ "started": "hold_bank" }, { "value": "village_left", "at_most": 65 }, { "not": { "value": "leaving" } }] },
+      "do": [{ "talk": "one_more_minute" }]
+    },
+    "sima_waits_long": { "when": { "all": [{ "started": "fetch_sima" }, { "not": { "done": "fetch_sima" } }, { "alive": "sappers" }] }, "stays_true": "3:00", "do": [{ "talk": "sima_waits_long" }] },
+    "engineers_stand": { "when": { "all": [{ "started": "bring_sima" }, { "not": { "done": "bring_sima" } }, { "alive": "sappers" }] }, "stays_true": "1:30", "do": [{ "talk": "engineers_stand" }] },
+    "still_there": { "when": { "all": [{ "after": "1:45", "since": "time_to_go" }, { "enters": "west_bank", "who": "lantern" }] }, "do": [{ "talk": "still_there" }] },
+    "on_the_road": { "when": { "after": "0:45", "since": "time_to_go" }, "do": [{ "talk": "on_the_road" }] },
+    "in_the_village": {
+      "when": { "all": [{ "value": "leaving" }, { "enters": "village", "who": "east" }] },
+      "stays_true": "0:02",
+      "do": [{ "talk": "behind_us" }]
+    },
+    "road_closes": { "when": { "all": [{ "started": "go_home" }, { "value": "road_left", "at_most": 90 }] }, "do": [{ "talk": "road_closes" }] },
+    "too_late": { "when": { "ran_out": "road_left" }, "do": [{ "fail": "go_home" }, { "end": "lost", "why": "@sallow_bridge.too_late" }] },
     "bank_lost": {
       "when": { "all": [{ "holds": "village", "side": "east" }, { "not": { "value": "leaving" } }] },
       "stays_true": "0:30",
-      "do": [{ "end": "lost", "why": "@sallow_bridge.bank_lost" }]
+      "do": [{ "fail": "hold_bank" }, { "end": "lost", "why": "@sallow_bridge.bank_lost" }]
     },
     "platoon_lost": {
       "when": { "gone": "lantern" },
       "stays_true": "0:05",
       "do": [{ "end": "lost", "why": "@sallow_bridge.platoon_lost" }]
+    },
+    "lind_dies": { "when": { "all": [{ "value": "lind_here" }, { "dead": "lind" }] }, "do": [{ "talk": "lind_down" }] },
+    "sima_dies": {
+      "when": { "all": [{ "started": "bring_sima" }, { "dead": "sima" }, { "alive": "sappers" }] },
+      "do": [{ "talk": "sima_down" }]
     },
     "reyk_dies": { "when": { "failed": "keep_reyk" }, "do": [{ "talk": "reyk_down" }] }
   }

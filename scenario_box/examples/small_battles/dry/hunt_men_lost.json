@@ -1,0 +1,12 @@
+{
+  "scenario": "he_knows_where",
+  "seed": 2,
+  "minutes": 16,
+  "travel": "1:00",
+  "then": [
+    { "at": "2:00", "kill": "squad_1" },
+    { "at": "2:01", "kill": "squad_2" },
+    { "at": "2:02", "kill": "snipers" }
+  ],
+  "expect": { "ending": "lost", "ran": ["men_lost", "many_lost"] }
+}

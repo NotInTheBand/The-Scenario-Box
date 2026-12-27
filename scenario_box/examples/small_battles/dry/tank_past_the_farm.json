@@ -1,0 +1,14 @@
+{
+  "scenario": "borrowed_tank",
+  "seed": 1,
+  "minutes": 20,
+  "travel": "0:50",
+  "note": "Straight to the ridge over the ford, the farm is left alone",
+  "then": [
+    { "at": "3:30", "kill": "ridge_men" },
+    { "at": "3:35", "put": "rifles_1", "place": "ridge" },
+    { "at": "6:00", "kill": "their_tank" },
+    { "at": "6:20", "kill": "their_men" }
+  ],
+  "expect": { "ending": "with_thanks", "done": ["take_farm"], "never": ["noon"] }
+}

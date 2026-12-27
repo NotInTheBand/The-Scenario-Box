@@ -870,6 +870,9 @@ func _called(kind: String, value) -> String:
 		return _point_in_words(value)
 	if kind == "units":
 		return _units_of({"units": [value]})
+	# A switch or number may have the name of a trigger that asks for it. Looked up below, the two would go round in circles.
+	if kind in ["value", "anything"]:
+		return str(value).replace("_", " ")
 	if value is String:
 		if value.begins_with("near:"):       # NEAR in quick.gd
 			return "the position of %s" % _called("group", value.trim_prefix("near:"))

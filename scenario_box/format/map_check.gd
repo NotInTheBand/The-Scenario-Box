@@ -55,6 +55,7 @@ var _map := {}
 var _half := 0.0
 var _land := {}
 var _survey := {}
+var _by_code := {}          # layer -> name -> entry: the land as the map's code made it, as far as the editor knows it
 var _plots := []                 # the ground of each house in the survey, worked out once
 var _root := "map."         # what goes before an id to say where it is
 var _good := {}             # layer -> name -> entry: what has a usable shape
@@ -66,7 +67,9 @@ func setup(map_data) -> void:
 
 
 ## What is wrong, worst first: [{"level", "text", "where", and perhaps "id", "at", "near"}].
-func check(scenario: Dictionary, survey := {}) -> Array:
+## `by_code`: the land before the maker changed any, because `survey` shows it as it is now.
+func check(scenario: Dictionary, survey := {}, by_code := {}) -> Array:
+	_by_code = by_code
 	_found = []
 	_wrong = 0
 	_root = "map."
@@ -204,6 +207,8 @@ func trouble(layer: String, e: Dictionary) -> String:
 			_prop("props.", e)
 		"craters":
 			_crater("", e)
+		"country.towns":
+			_new_town(e)
 	var said := _found.filter(func(f: Dictionary) -> bool: return f.level != "note")
 	_found = before[0]
 	_wrong = before[1]
@@ -1046,11 +1051,7 @@ func _towns() -> void:
 			_about_land("error", [id], "Only one town can be within 40 m of the middle of the map.")
 		for k in range(i + 1, names.size()):
 			var b: Dictionary = towns[names[k]]
-			var one: Dictionary = _d.about("country.towns", a)
-			var two: Dictionary = _d.about("country.towns", b)
-			var apart := maxf(one.get("apart", 300.0), two.get("apart", 300.0))
-			if one.has("apart_large") and two.has("apart_large"):
-				apart = maxf(one.apart_large, two.apart_large)
+			var apart := _towns_apart(a, b)
 			var far: float = at.distance_to(_d.middle_of("country.towns", b))
 			if far < apart:
 				_about_land("warning", [id], "\"%s\" and \"%s\" are %d m apart. They need at least %d." % [names[i], names[k], far, apart])
@@ -1064,6 +1065,37 @@ func _towns() -> void:
 				_about_land("warning", [id, "country.plateaus." + str(n)], "The town \"%s\" and the plateau \"%s\" are in the same place. Towns lie on low ground." % [names[i], n], [at.x, at.y])
 			elif far < radius * 1.3 + TOWN_TO_WATER:
 				_about_land("warning", [id, "country.plateaus." + str(n)], "The town \"%s\" is too close to the plateau \"%s\"." % [names[i], n], [at.x, at.y])
+
+
+func _towns_apart(a: Dictionary, b: Dictionary) -> float:
+	var one: Dictionary = _d.about("country.towns", a)
+	var two: Dictionary = _d.about("country.towns", b)
+	if one.has("apart_large") and two.has("apart_large"):
+		return maxf(one.apart_large, two.apart_large)
+	return maxf(one.get("apart", 300.0), two.get("apart", 300.0))
+
+
+## The same rules for a town that is still in the maker's hand.
+func _new_town(e: Dictionary) -> void:
+	if not _d.is_point(e.get("at")):
+		return
+	var at: Vector2 = _d.middle_of("country.towns", e)
+	var radius: float = _d.width_of("country.towns", e) * 0.5
+	if _half > 0.0 and maxf(absf(at.x), absf(at.y)) + radius + TOWN_TO_EDGE > _half:
+		_say("warning", "", "This town is too close to the edge of the map. Its middle has to be %d m away from it." % (radius + TOWN_TO_EDGE))
+	var towns := _all_of("towns")
+	for n in towns:
+		var far: float = at.distance_to(_d.middle_of("country.towns", towns[n]))
+		if far < _towns_apart(e, towns[n]):
+			_say("warning", "", "\"%s\" is %d m away. A town needs at least %d m to the next one." % [n, far, _towns_apart(e, towns[n])])
+	for s in _water.at(Rect2(at, Vector2.ZERO).grow(radius + TOWN_TO_WATER)):
+		if Geometry2D.get_closest_point_to_segment(at, s[0], s[1]).distance_to(at) < s[2] + radius + TOWN_TO_WATER:
+			_say("warning", "", "This town is too close to the river.")
+			break
+	var plateaus := _all_of("plateaus")
+	for n in plateaus:
+		if _d.distance_to("country.plateaus", plateaus[n], at) < radius * 1.3 + TOWN_TO_WATER:
+			_say("warning", "", "This town is too close to the plateau \"%s\". Towns lie on low ground." % n)
 
 
 func _rivers() -> void:
@@ -1346,8 +1378,10 @@ func _road_net() -> void:
 		return                  # some of it comes from the code, and nobody knows how it looks
 	var net := _net(roads, towns, starts, _roads)
 	var before := {"dead": [], "cut": []}
-	if _survey.has("country") and not (net.dead.is_empty() and net.cut.is_empty()):
-		var old: Dictionary = _d.land({}, _survey)
+	# A survey of a map with drawn roads has those, too. So what the code alone made counts, where the editor still knows it.
+	var is_own := is_same(_survey.get("own"), true) and not _by_code.has("roads")
+	if _survey.has("country") and not is_own and not (net.dead.is_empty() and net.cut.is_empty()):
+		var old: Dictionary = _d.land({}, {"country": _survey.country.merged(_by_code, true)} if _survey.country is Dictionary else _survey)
 		var ground := Ground.new()
 		for n in old.roads:
 			ground.add_line(_d.points_of("country.roads", old.roads[n]), _d.width_of("country.roads", old.roads[n]), n)

@@ -1,0 +1,9 @@
+{
+  "scenario": "he_knows_where",
+  "seed": 5,
+  "minutes": 16,
+  "travel": "1:00",
+  "note": "The car is shot, so he walks, and nobody goes after him",
+  "then": [{ "at": "7:50", "kill": "car" }],
+  "expect": { "ending": "lost", "ran": ["wood", "car_down", "at_the_car", "walked_away"] }
+}

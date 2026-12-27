@@ -226,6 +226,7 @@ An event waits until its condition **becomes** true. Then it runs its steps in o
 - **There is no "if" in a list of steps.** Where the story splits, write one event for each way.
 <!-- /without -->
 - **`send` waits** until the group is on the field and has its first order. So an order right after `send` replaces that first order. Sending a group twice does nothing, unless you add `"anew": true` and nobody of it is left. Neither does an order for a group that isn't on the field.
+- **The last goal ends the mission.** Enemies sent by `{ "done": "…" }` of the last goal that counts come too late. Give the mission another goal with `"after"`, such as holding the place they want back.
 - **`put` sets a group down somewhere at once,** where the player isn't looking: behind a `card`, or far away. It forgets its order, and `resume` gives it back. A group that isn't on the field yet needs `send` with `at`.
 - **`lay_mines` lays them at once, and nobody walks there.** For men who lay them: an `order` to `move` with `and_wait`, a `wait`, then `lay_mines`.
 - **An event can repeat:** `"repeat": { "most": 3, "rest": "1:30" }` beside `when`. `rest` is needed, `most` isn't. It runs again when the rest is over **and its last steps are through,** so give every `wait_until` in it a `give_up`.
@@ -578,7 +579,7 @@ Use it with `{ "use": "fall_back", "who": "riders", "to": "ridge" }`.
 }
 ```
 
-What is in `remember` is used in the missions like something in `values`. `to` is a mission, `"retry"` or `"end"`. Say where every way leads after `won` and after `lost`. People in `carry` who die stay dead (`gone`). `"if": { "value": "well_poisoned" }` makes a briefing entry depend on it. Dry runs take `"remember": { ... }` and `"gone": ["imre"]`.
+What is in `remember` is used in the missions like something in `values`. `to` is a mission, `"retry"` or `"end"`. Say where every way leads after `won` and after `lost`. People in `carry` who die stay dead (`gone`). `"if": { "value": "well_poisoned" }` makes a briefing entry depend on it. So does `{ "value": "difficulty", "equals": "hard" }`, to say what hard means here. Dry runs take `"remember": { ... }` and `"gone": ["imre"]`.
 
 ## Every entry a file may have
 
@@ -685,7 +686,7 @@ Tell your person what you did and did not check:
 - What to look at in the game: where groups stand, whether every goal can be reached, how strong each attack is, and whether lines can be read while fighting.
 - `tried_with` stays empty until people have played it, then lists with how many.
 
-Longer examples are in `examples/`: *The Last Truck* (a choice, several endings) and *Small Battles*: an ambush (groups change hands), a last stand (waves), a convoy (riding).
+Longer examples are in `examples/`: *The Last Truck* (a choice, several endings) and *Small Battles*: an ambush (groups change hands), a last stand (waves), a convoy (riding), an attack with a tank (a danger in one of two places), a hunt for one man (taken alive, killed or gone).
 
 To begin from: five short missions with dry runs in `starters/` (take, hold, convoy, rescue, hunt). Your person has a guide of their own, `makers-guide.md` (F1 in the editor).
 

@@ -9,7 +9,7 @@ The Scenario Box isn't released yet, and only a little of it has been tried in t
 
 Scenarios in the main menu, then Build your own, then New scenario. There are three good ways to begin:
 
-- **Your first mission, step by step.** A card tells you what to do next, and a gold frame shows where. You do every step yourself. At the end you have a small mission of your own that can be played.
+- **Your first mission, step by step.** A card tells you what to do next, and a white frame shows where. You do every step yourself. At the end you have a small mission of your own that can be played.
 - **A half-finished mission.** People, goals and a surprise are there already. Choose a map, and everything finds its place on it. Then press Play it, and change what you like.
 - **An empty mission.** A list on the right says what comes next.
 
@@ -40,7 +40,7 @@ New person makes somebody who can speak. To put them on the field alone, press P
 ## Choosing a map
 <!-- here: picker -->
 
-Choose size, season and how many towns there are, then press Roll a map until you like one. Realistic autumn, in newer versions of Defilade, comes with lakes and mountains. The maps you have seen stay in the row at the bottom, so you can go back to one. If you know the code of a map from the game, type it on the left.
+Choose size, season and how many towns there are, then press Roll a map until you like one. Realistic autumn, in newer versions of Defilade, comes with lakes and mountains. When you change a setting, a new map comes by itself. Above the map stands what it is good for, such as holding a bridge or an ambush on a road: press it to see where. The maps you have seen stay in the row at the bottom, so you can go back to one, also when you come back to this page later. If you know the code of a map from the game, type it on the left.
 
 What to look for:
 
@@ -54,7 +54,7 @@ If the mission has its groups already, they are put where they fit once you choo
 
 The map looks as Defilade's own maps do: thin grey lines are its height lines, hatched grey is a plateau, triangles are starting places. Those height lines are only shading, soldiers there stand on flat ground. Hills that you draw yourself are real, and have lines and shade of their own. Below the map you can choose another look: a plain drawing, or the real battlefield from above. The first time, that one takes half a minute to open. A picture of it stays on your PC, so later it is there at once.
 
-**Sight** below the map, or L, shows in yellow what lies open to the group, trench or gun that is chosen. With nothing chosen it looks from the spot under the mouse. At the top left of the map you can also let a whole side look: what stays plain then is a way to come close to them unseen. Point anywhere to read how far it is and what is in the way. Use it to find a spot that sees the road, or a wood where an ambush stays hidden. It goes by the map: houses, woods and high ground. Men in a battle notice less than that, because of smoke, distance and where they look.
+**Sight** below the map, or L, shows in yellow what lies open to the group, trench or gun that is chosen. With nothing chosen it looks from the spot under the mouse. In words, the same stands beside an area, a trench or a gun once it is chosen: from which sides attackers have to cross open land, and from which they come close unseen. An attack is worth playing if there is at least one of each. At the top left of the map you can also let a whole side look: what stays plain then is a way to come close to them unseen. Point anywhere to read how far it is and what is in the way. Use it to find a spot that sees the road, or a wood where an ambush stays hidden. It goes by the map: houses, woods and high ground. Men in a battle notice less than that, because of smoke, distance and where they look.
 
 ## Changing the map
 <!-- here: works, buildings, changes, props, craters, country.towns, country.roads, country.rivers, country.lakes, country.fords, country.woods, country.fields, country.plateaus, country.hills, country.starts, walk -->
@@ -64,12 +64,17 @@ You don't have to change the map at all. Most good missions use it as it is.
 The upper rows on the left are things you put on the land: trenches, wire, mines, buildings, trees and things, and craters. The lower rows are the land itself: towns, roads, rivers, lakes, fords, woods, fields, plateaus and hills. Your first change to a row of the land makes that whole row yours, and it no longer comes from the map's code. A button above the map gives it back.
 
 - Lines such as trenches are clicked point by point. Right click ends them.
+- A road: click where it goes, corner by corner. "Round the bends" on the right makes the corners soft afterwards.
+- A new town has a name, which you can change on the right. If no road leads there, "Lead a road here" draws one to the nearest road.
+- A new trench or gun faces the nearest enemy group, or their starting place. The arrow on it shows which way that is.
 - A ford is a shallow place in a river. Click on the water, and men and vehicles can go through there without a bridge.
 - Fields: pull from corner to corner, or click around the edge. Choose what grows there. The rows follow the longest side. Every field takes the trees and bushes off its ground, also across a wood.
 - A river can get wider or narrower on its way: choose it and set its width at its end. The arrows on it show which end that is.
 - Lakes and marshes are drawn with a brush: one click makes a round one, a pull a long one, and Shift and the wheel make it wider. Nobody crosses a lake. Men wade through a marsh, and vehicles stay out, so it shields a side against tanks. Roads run into them until you say otherwise: choose the lake and press "Lead the roads around it" on the right, or "Lead the roads over it on bridges".
 - Hills are drawn with a brush. One click makes a round hill, a pull makes a ridge, and Hollow takes away from hills, for a valley or a pass. Shift and the wheel make the brush wider, Ctrl and the wheel make it higher. On a hill you have chosen, pull the arrow in the middle for its height and those at the sides for its width. Men and vehicles can go up anywhere, and nobody sees through a hill. Beside houses, water, bridges and trenches the ground stays flat by itself. A road leads over a hill, and cuts into it where it is steep. **Roll hills** above the map lays hills all over it at once, few or many, wherever houses and water leave room. Press it again until you like them. What you changed yourself stays.
 - A plateau is something else: high ground with cliffs, which is climbed only by its ramps.
+- **Ready-made** beside the tools lists places by what they are for: a strongpoint or a roadblock to hold, a gully or an orchard to get close, a farm yard to look lived in. Choose one and click where it goes.
+- A trench over a road stops vehicles. "Leave a gap for the road", under the problem at the lower right, parts it there.
 - R turns what is chosen, M mirrors it, X makes it face the other way.
 - **I** takes up another one like what is under the mouse, or like what is chosen: the same kind, size and side. Click where it goes. A right click has "Another like this", too.
 - The arrow keys move what is chosen by one metre, with Shift by ten. In 3D, hold Ctrl as well, because the arrows alone move the camera there.
@@ -99,12 +104,14 @@ Use trenches and ruins to tell people something. A line of trenches says where t
 ## Placing groups
 <!-- here: groups -->
 
-Choose the side, choose a unit above the map, click. In a small window the units there are only signs; hold the mouse over one to read its name. Where many groups stand close together, some of their names stay away until you choose one or come closer. What you place for your side is led by the player, the other side by the game's AI. On the right you can add units, give the group a name, and say who leads it:
+Choose the side, choose a unit above the map, click. In a small window the units there are only signs; hold the mouse over one to read its name. Where many groups stand close together, some of their names stay away until you choose one or come closer. What you place for your side is led by the player, the other side by the game's AI. On the right you can add units, give the group a name, and say what they do:
 
-| A player | Whoever plays gives the orders. |
-| The game's AI | Without an order it goes for the nearest enemies. With one to go, attack or hold it makes for that place in its own way, and may leave it again. Good for attacks and for enemies who should be clever, not for guards who have to stay. |
-| Triggers | They do exactly what you order, and defend themselves. Good for guards, convoys and scenes. With the order to hold a place, they also man the machine guns you built there for their side. |
-| Nobody, frozen | They stand still, notice nothing and don't defend themselves, until a trigger hands them to somebody. The enemy sees and shoots them all the same, so for an ambush take Triggers and an order to hold a place, lying in wait. |
+| A player leads them | Whoever plays gives the orders. |
+| Stay and defend | They hold the area or town they stand in, and nothing lures them away. On open land they get an area of their own, which you can make larger. They also man the machine guns you built there for their side. |
+| Go for the enemy | The game's AI leads them. Without an order it goes for the nearest enemies. With one to go, attack or hold it makes for that place in its own way, and may leave it again. Good for attacks and for enemies who should be clever, not for guards who have to stay. |
+| Wait for a trigger | They stay where they are and defend themselves, until a trigger gives them an order. |
+| Follow an order | They do exactly what you order, and defend themselves. Good for guards, convoys and scenes. |
+| Frozen | They stand still, notice nothing and don't defend themselves, until a trigger hands them to somebody. The enemy sees and shoots them all the same, so for an ambush take Stay and defend, and let them lie in wait. |
 
 ### How many
 
@@ -116,7 +123,7 @@ Ctrl+C and Ctrl+V put a second one of what is chosen where the mouse is, on the 
 
 With nothing chosen, a click with the right mouse button on empty ground asks what should stand there: soldiers of a side, an area, or a goal with its area. An area on a town is called after it.
 
-Choose groups that triggers or the AI lead, and click with the right mouse button: on an area, on a route or on empty ground. They go there when the mission begins. What the AI led follows your triggers from then on.
+Choose groups that triggers or the AI lead, and click with the right mouse button: on an area, on a route or on empty ground. They go there when the mission begins. What the AI led follows your triggers from then on. For a group that a player leads, the same click offers a goal, to bring them there, or lets them go there by themselves, such as trucks that players have to guard.
 
 Hold Shift with the right mouse button to add the next place, and the next. The map numbers them. A trigger named after the group keeps the way, so open that one to change an order or put a talk in between.
 
@@ -124,7 +131,7 @@ For guards who walk round and round, hold Shift and click their first place once
 
 ### Coming later
 
-Set At the start to Comes later, and the group isn't there until a trigger sends it. Place it at least 250 metres away and out of sight, or the player sees men appear from nowhere.
+Set At the start to Comes later, and the group isn't there until a trigger sends it. Comes when, right below, asks what brings them, such as "Take Weir: is done", and makes that trigger. Place it at least 250 metres away and out of sight, or the player sees men appear from nowhere.
 
 ### Riding, and one name for several groups
 
@@ -139,7 +146,7 @@ An area is a circle with a name. Goals, orders and triggers use areas to say whe
 - **Below 15 metres** men may never quite stand inside, and your trigger never runs.
 - Give areas names that you would say aloud: "Mill", "Behind the mill". You choose them from lists later, and "Area 7" tells you nothing.
 
-A route is a line of clicks. Vehicles drive from point to point and cut corners, so give a route along a road a point in every bend.
+A route is a line of clicks. Vehicles go straight across country unless their order names a way. Choose a truck and click with the right mouse button where it should go: "Drive here by road" draws a route along the roads, over bridges and fords. For trucks and carriers, Shift and a right click does that by itself. If an order leads to a place already, press "Take the road there" below it. Vehicles drive from point to point and cut corners, so give a route along a road a point in every bend.
 
 An area can also go along with a group instead of staying where it is. Then "somebody comes near the convoy" works wherever the convoy is.
 
@@ -161,6 +168,7 @@ The quick way: choose an area, a group or a person on the map and press G. New g
 - One or two goals at a time are enough. Open the next one when the first is done: choose the first one and press G, or The next goal.
 - The page of goals shows the way through the mission. Under each goal stand the triggers that have to do with it, and When it is reached adds one.
 - Destroy is hard to finish when one last man hides. A trigger on "has lost half" often makes a better end.
+- If enemies come once a goal is reached, there has to be another goal after it. With the last one the mission is won, before anybody arrives.
 - Not needed to win makes a bonus. It is for players who want more, so don't tell them how.
 
 ## Triggers
@@ -170,15 +178,17 @@ A trigger says: when this happens, do that.
 
 > When the guards have lost half, send the reserve, and let the sergeant speak.
 
-The quick way: choose a group, a person or an area on the map, press T, choose what happens to it, then what follows. The trigger opens, and what is still missing is red. Click it and choose from the list.
+New trigger asks at once when it runs, and then what it does. Type what you would say, such as "enemy near the bridge" or "spawn enemies": small words and endings don't matter, and if nothing fits all of them, the closest is shown. Until you name it, the trigger is called after what it waits for.
 
-To free one prisoner, click the map with the right mouse button and choose the soldiers of the player's side, then One person with a name. Press T on them and choose Free somebody. The goals come with it.
+The quick way: choose a group, a person or an area on the map, press T, choose what happens to it, then what follows. The trigger opens, and what is still missing has a dashed line around it. Click it and choose from the list.
+
+To free one prisoner, click the map with the right mouse button and choose the soldiers of the player's side, then One person with a name. Press G and take the first line: Players have to free them and bring them to safety. Say where that is, and the goals and the trigger are made. Then put enemies beside them. Whoever is that near stays and guards them.
 
 A right click on a building offers a goal with it and what happens there. The small area for it comes by itself.
 
 For a raid, click an area, press G and choose that players have to blow it up. A button lets them set the charge, and it counts down while they run. If a building stands there, it comes down, and the goal also counts when a tank shoots it down. Without the button, choose that they have to destroy the buildings there. G on an enemy group makes an extra goal of staying unseen, and G on a group of the players one of losing nobody. Both count as done at the end if nothing went wrong.
 
-To free a whole group, place them for the player's side and let Triggers lead them. Then press T on them, choose a certain group comes near, and give them to the players. G on them makes the goal to bring them home. They themselves don't count as somebody who comes near.
+To free a whole group, place them for the player's side and choose Wait for a trigger. Then press T on them, choose a certain group comes near, and give them to the players. G on them makes the goal to bring them home. They themselves don't count as somebody who comes near.
 
 Many missions need the same things: waves, an ambush, a clock, help that comes. Ready-made has them as one sentence each. Choose the groups on the map, press T, fill in what is missing, and Make it. The triggers it writes are like your own, so open them to see how it is done. Waves can grow later: place another group, choose Waves again, and it comes after the last one.
 
@@ -188,6 +198,7 @@ You can look at a trigger as sentences, as nodes or as script. All three show th
 
 - A trigger runs once, at the moment when its condition becomes true. On the right you can let it run again.
 - Its steps run one after the other. A talk and a wait hold up the next step.
+- On the right, What leads here names the triggers that this one waits for, and What it leads to those that wait for it. A click goes there. At the end of each step stands how long after the beginning it comes, such as +0:32.
 - Several triggers can run at the same time. They don't know of each other.
 - Stays true for is the cure for things that flicker. "The player holds the bridge" is true as soon as one man runs across it. Ask for 15 seconds.
 - A trigger can bring buildings down, and ask whether they are down: "destroy the depot" is a small area around the depot and "Buildings are down". One shell often leaves a house standing, so give the player explosives, tanks or artillery for it.
@@ -225,7 +236,7 @@ Everything works without a recording, because every line can be read. Add voices
 - Add files takes .ogg sounds and .png or .jpg pictures. You can also drop them onto the window.
 - Copy the lines to record gives a list with every line and the name its file should get. A file with that name finds its line by itself.
 - The loudspeaker beside a line chooses a recording by hand.
-- A person or a role gets a face in its panel on the right.
+- A person or a role gets a face in its panel on the right. Whoever has none is drawn: the figure comes from their name, so it is the same in talks, briefings and the lobby. "Capt." or "Sgt." in front of a name changes what they wear.
 - Music plays from a moment you choose, or a trigger starts it.
 - Use only what you made yourself or are allowed to share.
 
@@ -285,10 +296,10 @@ Players pick the difficulty before the battle. Normal is what you built. What ea
 ## Several missions in a row
 <!-- here: campaign -->
 
-A campaign begins with the mission that is open. Add the next mission makes a second one, on the same map or on another, for the same players. Under Campaign you see all of them, and Open takes you from one to the other.
+A campaign begins with the mission that is open. Add the next mission makes a second one, on the same map or on another, for the same players. Tick who is in it again: on the same map they come with their group. Under Campaign you see all of them, and Open takes you from one to the other.
 
 - Each ending leads somewhere: to another mission, to the same one again, or to the end. Another way makes it depend on an ending of your own or on what is remembered.
-- What is remembered goes from mission to mission. One mission sets "Bridge stands" with a trigger, and a later one asks it, like any switch of its own.
+- What is remembered goes from mission to mission. One mission sets "Bridge stands" with a trigger, and a later one asks it, like any switch of its own. A goal that isn't needed to win is quicker: press Whether it was reached, open the later mission, and choose with What it changes here what happens then, such as more soldiers.
 - Who stays dead has the people whose death counts. Whoever is ticked there and falls isn't in the missions after it.
 
 To try it, play the first mission with Play it or in the dry run. When it ends, you can go on with the next one, which knows what happened before. To try a later mission alone, open it and choose under Try it as if what is remembered and who is dead.
@@ -307,7 +318,7 @@ Change little. Men who take twice as much feel wrong to a player who knows the g
 ## Playing it
 <!-- here: play -->
 
-Play it, or F5, starts what is open, saved or not. The bar at the top of the battle leads back to the editor, where everything is as you left it. Then you read which triggers never ran. Often that is where the mistake is. What happened, above the triggers, shows when the others ran and what they couldn't do.
+Play it, or F5, starts what is open, saved or not. The bar at the top of the battle leads back to the editor, where everything is as you left it. On the right stands Your last try: how it ended, which goals were reached, and which triggers never ran, each with what it waited for. A click opens one. Often that is where the mistake is. What happened, below it and above the triggers, shows when the others ran and what they couldn't do.
 
 Play it like somebody who doesn't know it:
 
@@ -322,7 +333,7 @@ Then let somebody else play it and watch without explaining anything. Nothing te
 
 Dry run, or F6, plays only the triggers, on the map and within seconds. Next thing goes on until something happens. Click a group to let it notice somebody, lose men or arrive somewhere. What a player can call for has a button on the right while it can be pressed. The right side tells what each trigger did, and what the others still wait for.
 
-Play it through does the players' part for you. It goes from goal to goal the straight way and tells whether the mission can come to a good end, and which triggers never ran. Try it after every larger change. To go another way, pull a group on the map to where the player would take it.
+Play it through does the players' part for you. It goes from goal to goal the straight way and tells whether the mission can come to a good end, and which triggers never ran. It also says when players hear and see nothing for minutes, and what happens to somebody who just stands there. Try it after every larger change. To go another way, pull a group on the map to where the player would take it.
 
 Save as a test keeps what happened. After every change the editor plays it again, and tells you when it comes out differently. Play from here begins the battle at this moment: groups stand where they are now, and whoever fell is gone. Use it to try the end of a long mission without its beginning. Nobody fights in a dry run, so it never says whether the battle can be won.
 
@@ -360,10 +371,11 @@ Everything you wrote into notes is in there, too, and others can read it.
 | It can't be played yet | Press Play it: a button leads to what is missing. Or click the counter at the top. Each line leads to the place, and buttons under it mend what is often forgotten. |
 | A trigger never runs | Is its area large enough? Is the group on the field at all? Is it off at first, or does it ask for somebody who is dead by then? |
 | A trigger runs too early | Add Stays true for. If it asks for "not", remember that this is true from the start. |
-| A group does nothing, or leaves its place | Look at who leads it, and read the sentence below that. Only groups that triggers lead do exactly what an order says. |
+| A group does nothing, or leaves its place | Look at what they do, and read the sentence below that. With "Go for the enemy" they decide for themselves. All others do exactly what an order says. |
 | The enemy isn't there | It comes later, and no trigger sends it. |
+| An answer changes nothing | Press Then… beside it, in the talk, and choose what follows. |
 | The mission doesn't end | A goal that is needed is decided by a trigger, and no trigger does. |
-| Men arrive too late | A minute for 150 metres is a guess, and under fire it takes much longer. Put them closer, or send them earlier. |
+| Men arrive too late | The times beside ways and the ruler (N) are for a clear way, and under fire it takes much longer. Put them closer, or send them earlier. |
 
 ## What to try next
 <!-- here: next -->

@@ -36,9 +36,7 @@ func fill(into: VBoxContainer) -> void:
 	_from = ""
 	_drop = {}
 	if mission.ids("triggers").is_empty():
-		into.add_child(look.paragraph(say("triggers.none"), 4, 16, look.SOFT))
-		into.add_child(look.gap(6))
-		into.add_child(lines._add_button("new.triggers", func(_b: Button) -> void: window.new_entry("triggers")))
+		into.add_child(parts.nothing_yet(say("triggers.none"), [[say("new.triggers"), window.new_entry.bind("triggers")], [say("ready.open"), window.ready_made.open]]))
 		return
 	if mission.ids("triggers").size() >= SEARCH_FROM:
 		var find: LineEdit = parts.field(_wanted, Callable(), say("triggers.find"), 60)
@@ -141,7 +139,7 @@ func _row(id: String) -> Control:
 		words.add_child(top)
 	if window.helper_mark(id) != "":
 		words.add_child(look.label(window.helper_mark(id), 13, window._marks.ON_DARK, 560))
-	words.add_child(look.paragraph(_sentence(id), 2, 14, look.SOFT))
+	words.add_child(window.leads.told(id, 14, 4))
 	for f in window.found.filter(func(f: Dictionary) -> bool: return str(f.get("id", "")) == id).slice(0, 1):
 		words.add_child(look.paragraph(f.text, 1, 13, look.THEIRS if f.level == "error" else look.WARN))
 	row.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND

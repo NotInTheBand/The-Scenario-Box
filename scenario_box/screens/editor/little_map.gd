@@ -23,6 +23,8 @@ var find := Callable()
 var with_groups := false
 ## The trenches and guns that the maker put there, and where the sides start. Players mustn't see that before the battle.
 var with_works := true
+## In a list a map that this PC never saw gets a sign. Below a sketch it would be in the way.
+var says_unknown := false
 ## Whoever says beforehand what it shows: the middle, and pixels for each metre. Otherwise it is where something happens.
 var at = null
 var zoom := 0.0
@@ -38,6 +40,20 @@ func _ready() -> void:
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.35))
+	if not says_unknown or is_processing() or map != null:
+		return
+	# Nobody on this PC has seen that map yet: a folded sheet instead of a black hole.
+	var fold := minf(size.x, size.y) * 0.17
+	var mid := size / 2.0
+	var top := PackedVector2Array()
+	var foot := PackedVector2Array()
+	for i in 4:
+		var down := fold * (0.25 if i % 2 == 1 else -0.25)
+		top.append(mid + Vector2((i - 1.5) * fold, down - fold))
+		foot.append(mid + Vector2((i - 1.5) * fold, down + fold))
+		draw_line(top[i], foot[i], look.FAINT, 1.2, true)
+	draw_polyline(top, look.FAINT, 1.2, true)
+	draw_polyline(foot, look.FAINT, 1.2, true)
 
 
 func _process(_seconds: float) -> void:
@@ -46,6 +62,7 @@ func _process(_seconds: float) -> void:
 	_busy_in = Engine.get_process_frames()
 	if map == null:
 		_make()
+		queue_redraw()
 		made.emit()
 	elif map.hills != null:
 		map.hills.tick()             # they are worked out beside the window

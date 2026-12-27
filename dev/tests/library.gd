@@ -205,6 +205,12 @@ func test_the_sketch_keeps_secrets() -> void:
 	s["briefing"] = [{"say": "x", "look": "wood"}, {"draw": "arrow", "from": "camp", "to": "road"}, 5, {"look": [1]}]
 	same(lib.plan_of("x", s, "one").places.keys(), ["camp", "hill", "wood", "road"], "and what the briefing speaks of")
 	same(lib.plan_of("x", {}, "").places, {}, "a scenario without anything")
+	var says := func(t: Variant) -> String: return str(t)
+	s.places["mill"] = {"at": [9, 9]}
+	s["events"] = {"first": {"when": {"after": "0:02"}, "do": [{"mark": "The mill", "place": "mill"}, {"mark": "For them", "place": "wood", "to": "east"}, {"mark": "{left} left", "place": "road"}]},
+		"later": {"when": {"after": "4:00"}, "do": [{"mark": "Ambush", "place": "road"}]}, "perhaps": {"when": {"after": "0:02"}, "if": {"value": "x"}, "do": [{"mark": "Maybe", "place": "road"}]}}
+	same(lib.plan_of("x", s, "one", says).names, {"mill": "The mill"}, "names that stand on the map at once, and nothing that comes later or is for others")
+	check("mill" in lib.plan_of("x", s, "one", says).places, "such a place is on the sketch")
 
 
 func test_huge_packs_are_quick() -> void:
@@ -646,6 +652,17 @@ func test_next_mission() -> void:
 	list[1].erase("ours")
 	same(lib.next_mission(here, reader, "won", true, {}, list).scenario, "last", "the next of the same mod")
 	same(lib.next_mission(here, reader, "lost", false, {}, list), {}, "nothing after a defeat")
+
+
+func test_a_briefing_says_what_hard_means() -> void:
+	var pack := copied(HOME.replace("scenario_box/", "") + "dev/tests/night_bridge", "hard")
+	var file := pack + "/scenarios/long_way.json"
+	var s = read(file)
+	s["briefing"] = [{"draw": "circle", "at": "farm"}, {"draw": "cross", "at": "farm", "if": {"value": "difficulty", "equals": "hard"}}]
+	put(file, JSON.stringify(s))
+	var reader = library().reader_for(pack)
+	var drawn := func(chosen) -> int: return reader.for_play("long_way", "", {"chosen": chosen}).briefing.size()
+	same([drawn.call({"difficulty": "hard"}), drawn.call({"difficulty": "easy"}), drawn.call({}), drawn.call({"difficulty": 3})], [2, 1, 1, 1], "only on hard")
 
 
 ## Somebody who died doesn't come along, and the briefing knows what happened before.

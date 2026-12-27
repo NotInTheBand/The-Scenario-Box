@@ -32,6 +32,9 @@ const COUNTS := ["men", "vehicles", "men_at_start", "vehicles_at_start", "men_lo
 const TOLD := ["text", "sub", "say", "title", "why"]         # texts for players in messages to the screens
 const POINT := 30.0             # radius of a point that is no place, in metres
 
+## Goals for as long as it takes: whoever wins before the time is up has reached them.
+const LASTING := ["hold", "survive", "keep_alive"]
+
 var s := {}                     # the scenario
 var facts                       # answers group(), inside(), side_inside(), person()
 var test := false
@@ -3278,6 +3281,12 @@ func _end(ending: String, result: String, why: String, side := "", nobody_left :
 	for n in _m.goals:
 		if not _m.goals[n].state in ["waits", "gone"]:
 			goals[n] = _m.goals[n].state
+			# Nobody goes on with it, so "open" would be an odd thing to read on the closing screen.
+			var how_it_ended = results.get(s.goals[n].get("side", _players))
+			if goals[n] == "open" and how_it_ended == "lost":
+				goals[n] = "failed"
+			elif goals[n] == "open" and how_it_ended == "won" and s.goals[n].get("do") in LASTING:
+				goals[n] = "done"
 	# Between two sides, "won" is "lost" for the other. So each screen looks up the text of its own ending.
 	var shared: bool = not _against() or not ending in ["won", "lost"]
 	if why == "" and shared:
@@ -3533,6 +3542,7 @@ func report() -> Dictionary:
 		"goals": _m.goals.keys().reduce(func(all, n): all[n] = _m.goals[n].state; return all, {}),
 		"events": events, "never_ran": events.keys().filter(func(n): return events[n] == 0),
 		"expected": _m.expects.map(func(x): return {"event": x.event, "what": x.what, "at": snappedf(x.at, 0.1), "result": x.result}),
+		"decided": _m.verdict.at if _m.verdict != null else -1.0,       # when the goals had settled it, and only what they set off was still to come
 		"stopped": _m.stopped, "values": _m["values"].duplicate(), "remember": _m.remember.duplicate(), "people": _m.end.people.duplicate() if _m.end != null else {},
 	}
 

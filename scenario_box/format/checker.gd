@@ -3,6 +3,7 @@ extends RefCounted
 # No error means: the story engine can run it. It doesn't mean that the scenario is fun or can be won.
 # Nothing here trusts the shape of the data, because the file may come from a stranger.
 
+const DEADLINE := 60          # seconds: whoever loses sooner than that sees it coming
 const TIME := "^\\d{1,3}:[0-5]\\d\\z"
 const COMMENT := "note"
 const PLACEHOLDER_MAPS := ["", "NOT-CHOSEN-YET"]
@@ -1243,13 +1244,13 @@ func _briefing() -> void:
 			_say("error", at, "An entry of the briefing has \"say\" or \"draw\".")
 
 
-## An entry of the briefing that depends on one value, usually on what the campaign remembers.
+## An entry of the briefing that depends on one value, usually on what the campaign remembers or on the difficulty.
 func _briefing_if(at: String, asked) -> void:
 	if not asked is Dictionary:
 		_say("error", at, "This is a question about one value, like { \"value\": \"bridge_blown\" }.")
 		return
 	_unknown(at, asked, ["value", "equals", "at_least", "at_most"])
-	_known(at + ".value", asked.get("value"), _names_of(["values", "remember"]), "value")
+	_known(at + ".value", asked.get("value"), _all_values(), "value")
 	for k in ["at_least", "at_most"]:
 		if asked.has(k) and not _is_number(asked[k]):
 			_say("error", "%s.%s" % [at, k], "\"%s\" is a number." % k)
@@ -1958,10 +1959,12 @@ func _can_end() -> void:
 		var g := _entry(_part("goals"), n)
 		if _is(g.get("waits"), true) and not _seen.has("start:" + n):
 			_say("warning", "goals.%s" % n, "This goal waits, but no event ever starts it.")
-		if g.get("do") is String and g.do == "story" and not (_seen.has("finish:" + n) or _seen.has("fail:" + n)):
+		if g.get("do") is String and g.do == "story" and not _is(g.get("unless_failed"), true) and not (_seen.has("finish:" + n) or _seen.has("fail:" + n)):
 			_say("warning", "goals.%s" % n, "No event ever finishes or fails this goal.")
 		elif _is(g.get("unless_failed"), true) and not _seen.has("fail:" + n):
 			_say("warning", "goals.%s" % n, "No event ever fails this goal, so everybody reaches it.")
+	if by_goals and counts and not _against():
+		_too_late()
 	for n in _part("events"):
 		if _is(_entry(_part("events"), n).get("off"), true) and not _seen.has("turned_on:" + n):
 			_say("warning", "events.%s" % n, "This event starts turned off, and nothing turns it on.")
@@ -1971,6 +1974,87 @@ func _can_end() -> void:
 	for n in _part("talks"):
 		if not _seen.has("talk:" + n):
 			_say("note", "talks.%s" % n, "No event starts this talk.")
+		elif _entry(_part("talks"), n).has("then_ask"):
+			_answers_count(n)
+	_hidden_deadlines()
+
+
+## A question is a promise: whatever players answer, something has to come of it.
+func _answers_count(n: String) -> void:
+	var ask = _part("talks")[n].then_ask
+	if not ask is Dictionary or not ask.get("choices") is Array or ask.choices.size() < 2:
+		return
+	for c in ask.choices.slice(0, r.limit("choices", 4)):
+		for v in c["set"] if c is Dictionary and c.get("set") is Dictionary else {}:
+			if _remember.has(v) or _is_read(v):
+				return
+	_say("warning", "talks.%s.then_ask" % n, "Nothing asks what was answered here, so it makes no difference.")
+
+
+## Whether anything looks at this value: a condition, a sum, a text, or a group that comes only with it.
+func _is_read(v: String) -> bool:
+	if not _joined.has("readers"):
+		_joined["readers"] = JSON.stringify([_part("events"), _part("own_steps"), _part("goals"), _part("posts"), _part("groups"), _part("talks"), _part("endings"), _part("music"), _s.get("briefing")])
+	var all: String = _joined.readers
+	if all.contains("\"value\":\"%s\"" % v) or all.contains("{%s}" % v) or all.contains("\"show\":\"%s\"" % v) or all.contains("\"%s\":" % v) and _part("groups").values().any(func(g): return g is Dictionary and g.get("with") is Dictionary and g["with"].has(v)):
+		return true
+	# A sum names it as a word.
+	return RegEx.create_from_string("\"=[^\"]*\\b%s\\b" % v).search(all) != null
+
+
+# Somebody speaks when the time begins, or in its second half.
+func _was_told(when: Dictionary, after: String) -> bool:
+	var speaks := func(e: Dictionary) -> bool: return e.get("do") is Array and e["do"].any(func(x): return x is Dictionary and (x.has("talk") or x.has("card")))
+	if when.has("since"):
+		return speaks.call(_entry(_part("events"), when.since))
+	return _part("events").values().any(func(e):
+		if not e is Dictionary or not speaks.call(e):
+			return false
+		for one in [e.get("when")] + (e.when["all"] if e.get("when") is Dictionary and e.when.get("all") is Array else []):
+			if one is Dictionary and one.get("after") is String and _is_time(one.after) and _seconds(one.after) * 2 >= _seconds(after) and _seconds(one.after) < _seconds(after):
+				return true
+		return false)
+
+
+## Whoever loses because time is up has to have known. A countdown says it, and so does somebody who speaks of it.
+func _hidden_deadlines() -> void:
+	# Between two sides, one wins by the clock or nobody does, and that is another matter.
+	if _against() or _seen.keys().any(func(k): return k.begins_with("countdown:")):
+		return
+	for n in _part("events"):
+		var e := _entry(_part("events"), n)
+		var after = e.when.get("after") if e.get("when") is Dictionary else null
+		if not after is String or not _is_time(after) or _seconds(after) < DEADLINE or not e.get("do") is Array or _was_told(e.when, after):
+			continue
+		for step in e["do"]:
+			if step is Dictionary and (step.has("fail") or step.get("end") is String and (step.end == "lost" or _is(_entry(_part("endings"), step.end).get("result"), "lost"))):
+				_say("warning", "events.%s.when" % n, "The players lose here because %s are over, and no \"countdown\" shows it." % after)
+				break
+
+
+# With the last goal that counts the mission is won at once. Enemies who are sent by that very goal come for nothing, and the
+# maker of "take the village, then they want it back" wonders where they are.
+func _too_late() -> void:
+	var goals := _part("goals")
+	var needed := goals.keys().filter(func(n): return not _is(_entry(goals, n).get("optional"), true) and not _is(_entry(goals, n).get("unless_failed"), true))
+	var firsts := {}                 # goals that another one waits for, so they are never the last
+	for n in needed:
+		if _entry(goals, n).get("after") is String:
+			firsts[_entry(goals, n).after] = true
+	var last := needed.filter(func(n): return not firsts.has(n))
+	if last.size() != 1:             # nobody can tell which of several comes last
+		return
+	for n in _part("events"):
+		var e := _entry(_part("events"), n)
+		var when = e.get("when")
+		var all: Array = when.all if when is Dictionary and when.get("all") is Array else [when]
+		if not all.slice(0, 20).any(func(c): return c is Dictionary and _is(c.get("done"), last[0])) or not e.get("do") is Array:
+			continue
+		for i in mini(e["do"].size(), 100):
+			var step = e["do"][i]
+			if step is Dictionary and step.get("send") is String and _part("groups").has(step.send) and not _side_of(step.send) in _led:
+				_say("warning", "events.%s.do.%d" % [n, i], "The mission is won as soon as \"%s\" is reached, so \"%s\" comes too late." % [last[0], step.send])
+				break
 
 
 # --- Kinds of entries

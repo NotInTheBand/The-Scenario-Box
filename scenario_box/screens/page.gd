@@ -16,6 +16,11 @@ extends CanvasLayer
 ##   saved              {time, changed}: a battle saved in the middle, at `time`. `changed`: the scenario is another one since. May be missing
 ##   campaign           {title, last}: a campaign goes on with this one, since `last`. May be missing
 ##   seats              how many people it has places for
+##   ours               it comes with the Box, may be missing
+##   versus             whether they play against each other, may be missing
+##   roles              names of the roles, if there are several. May be missing
+##   aims               the goals that are known before the battle: [{text, optional}], may be missing
+##   chapter            {campaign (title), number, of}: which mission of a campaign it is. May be missing
 ##   mine               the player made it, may be missing
 ##   version, by        which version it is, and who made it. May be missing or ""
 ##   page               the number of its page on Nexus Mods, 0 or missing if nobody knows
@@ -231,7 +236,7 @@ func fill() -> void:
 			if group != null:
 				_list.add_child(look.gap(20))
 			group = entry.get("group", "")
-			_list.add_child(look.group(group))
+			_list.add_child(look.group(_name_of_group(i)))
 			_list.add_child(look.gap(6))
 		_add_row(i)
 	if _rows.is_empty():
@@ -254,6 +259,16 @@ func fill() -> void:
 		_choose_row(maxi(0, _shown.rfind(clampi(before, 0, entries.size() - 1))))
 	else:
 		_choose_row(maxi(0, unfinished))
+
+
+# A campaign says that it is one, and how far the player has come.
+func _name_of_group(first: int) -> String:
+	var entry: Dictionary = entries[first]
+	if not entry.has("chapter"):
+		return entry.get("group", "")
+	var missions := entries.filter(func(e: Dictionary) -> bool: return _same_campaign(e, entry))
+	var won := missions.filter(func(e: Dictionary) -> bool: return _progress(e).get("won", false)).size()
+	return look.say("page.of_campaign" if won > 0 else "page.a_campaign", {title = entry.chapter.campaign, count = missions.size(), won = won})
 
 
 func _add_row(i: int) -> void:
@@ -344,8 +359,14 @@ func _row(entry: Dictionary, i: int, row: int) -> Button:
 	inside.offset_right = -14
 	made.add_child(inside)
 	var bad := not (entry.get("problems", []) as Array).is_empty() and not entry.has("checking")
+	if entry.has("chapter"):
+		var next: bool = entry.has("campaign") or _is_the_beginning(entry)
+		# The line to the missions before and after it, where they stand beside it in the list.
+		var beside := _filter == "all" and _words().is_empty() and not (row == 0 and _is_twice(i))
+		inside.add_child(look.stage(int(entry.chapter.number), "next" if next else "done" if _progress(entry).get("won", false) else "",
+			beside and i > 0 and _same_campaign(entry, entries[i - 1]), beside and i + 1 < entries.size() and _same_campaign(entry, entries[i + 1])))
 	inside.add_child(look.two_lines(entry.title, _state(entry), look.WARN if bad or entry.has("stopped") else look.FAINT))
-	if not bad and _progress(entry).get("won", false):
+	if not bad and _progress(entry).get("won", false) and not entry.has("chapter"):
 		var tick: Control = look.mark("done", look.GOOD, 20)
 		tick.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		inside.add_child(tick)
@@ -355,6 +376,15 @@ func _row(entry: Dictionary, i: int, row: int) -> Button:
 		if _was_double(i):
 			_play())
 	return made
+
+
+# Whether this row is the one at the top, for the scenario that was played last.
+func _is_twice(i: int) -> bool:
+	return entries.size() > 1 and _played_last() == i
+
+
+static func _same_campaign(one: Dictionary, other: Dictionary) -> bool:
+	return one.has("chapter") and other.has("chapter") and one.pack == other.pack and one.chapter.campaign == other.chapter.campaign
 
 
 var _last_click := [-1, 0]
@@ -380,7 +410,22 @@ func _state(entry: Dictionary) -> String:
 	var progress := _progress(entry)
 	if progress.get("won", false):
 		return look.say("state.won", {time = look.clock(progress.best)}) if progress.has("best") else look.say("state.won_only")
-	return look.say("state.new") if progress.is_empty() else look.say("state.tried")
+	if not progress.is_empty():
+		return look.say("state.tried")
+	if _is_the_beginning(entry):
+		return look.say("state.begin")
+	if entry.has("chapter") and entry.chapter.get("fork", false):
+		return look.say("state.fork")
+	var facts: String = look.facts(entry, true)
+	return facts if facts != "" else look.say("state.new")
+
+
+# The first mission of the first campaign, as long as nothing was played.
+func _is_the_beginning(entry: Dictionary) -> bool:
+	if not entry.has("chapter") or entry.chapter.number != 1 or entries.any(func(e: Dictionary) -> bool: return not _progress(e).is_empty()):
+		return false
+	var first: Dictionary = entries.filter(func(e: Dictionary) -> bool: return e.has("chapter") and e.chapter.number == 1)[0]
+	return first.pack == entry.pack and first.scenario == entry.scenario
 
 
 # Whether there is a saved battle that can go on.
@@ -426,7 +471,12 @@ func _choose_row(row: int) -> void:
 	_empty_detail()
 	_detail.add_child(_sheet(entries[i]))
 	# One line about it is enough at a time.
-	tips.rest(_tip, not notice.is_empty() or not (entries[i].get("lacks", []) as Array).is_empty())
+	tips.rest(_tip, not notice.is_empty() or _is_small() or not (entries[i].get("lacks", []) as Array).is_empty() or blocked == "" and _played_last() < 0)
+
+
+# Large text in a small window: there is only room for what the page is about.
+func _is_small() -> bool:
+	return look.big >= 1.3 and get_viewport().get_visible_rect().size.y < 900.0
 
 
 func _keep_in_sight() -> void:
@@ -462,7 +512,7 @@ func _sheet(entry: Dictionary) -> Control:
 	picture.custom_minimum_size.y = 150 if look.big < 1.3 else 40
 	all.add_child(picture)
 	# With big text the lines about a save need its room, or "Back" would lie outside of a small window.
-	picture.visible = not (entry.get("saved") is Dictionary and look.big > 1.2)
+	picture.visible = not _is_small() and not (entry.get("saved") is Dictionary and look.big > 1.2)
 
 	var frame := MarginContainer.new()
 	for side in ["left", "right"]:
@@ -492,6 +542,8 @@ func _sheet(entry: Dictionary) -> Control:
 	var story: VBoxContainer = look.column(8)
 	story.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	halves.add_child(story)
+	if entry.has("chapter"):
+		story.add_child(look.paragraph(look.say("page.chapter_fork" if entry.chapter.get("fork", false) else "page.chapter", entry.chapter), 2, 13, look.FAINT, 560))
 	story.add_child(look.paragraph(entry.title, 2, 30, look.INK, 660))
 	story.add_child(look.paragraph(look.facts(entry), 2, 14, look.ACCENT, 520))
 	if entry.get("version", "") != "" or entry.get("by", "") != "":
@@ -516,7 +568,12 @@ func _sheet(entry: Dictionary) -> Control:
 			side.add_child(look.heading(look.say("page.campaign"), look.ACCENT))
 			side.add_child(look.paragraph(look.say("page.goes_on", {title = entry.campaign.title}), 3, 15, look.INK))
 			side.add_child(look.gap(6))
-		_add_progress(side, _progress(entry))
+		if _progress(entry).is_empty() and not entry.get("roles", []).is_empty():
+			look.add_roles(side, entry)
+		elif _progress(entry).is_empty() and not entry.has("campaign") and not entry.get("aims", []).is_empty():
+			_add_aims(side, entry.aims)
+		else:
+			_add_progress(side, _progress(entry))
 	else:
 		side.custom_minimum_size.x = 380
 		side.add_child(look.heading(look.say("page.problems"), look.WARN))
@@ -555,21 +612,24 @@ func _sheet(entry: Dictionary) -> Control:
 		under.add_child(own)
 		_add_removing(own, entry)
 
-	if not (entry.get("lacks", []) as Array).is_empty():
+	if not (entry.get("lacks", []) as Array).is_empty() and not _is_small():
 		under.add_child(tips.line("needs"))
 	var foot: HBoxContainer = look.row(20)
 	under.add_child(foot)
 	var needs: Array = entry.get("mods", [])
 	var words: String = look.say("page.data_only") if needs.is_empty() else look.say("page.needs_mods", {mods = ", ".join(needs)})
-	if needs.is_empty() and not problems.is_empty():
+	if needs.is_empty() and (entry.get("ours", false) or not problems.is_empty()):
+		# It is good to know about a stranger's, and nobody asks it about ours.
 		# It may have been refused because it does hold code, so nothing good is said about it.
 		words = ""
-	var about_mods: Label = look.paragraph(words, 2, 14, look.FAINT)
+	if words == "" and _needs_others(entry) and problems.is_empty():
+		words = look.say("page.alone_help")
+	var about_mods: Label = look.paragraph(words, 3, 14, look.FAINT)
 	about_mods.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	foot.add_child(about_mods)
 	var won: bool = _progress(entry).get("won", false)
 	var checks: bool = entry.has("checking")
-	var go: Button = look.button(look.say(("page.check" if entry.checking == "stopped" else "page.check_not") if checks else "page.from_start" if _is_saved(entry) else "page.again" if won else "page.play"), entry.checking == "stopped" if checks else not _is_saved(entry))
+	var go: Button = look.button(look.say(("page.check" if entry.checking == "stopped" else "page.check_not") if checks else "page.from_start" if _is_saved(entry) else "page.alone" if _needs_others(entry) else "page.again" if won else "page.play"), entry.checking == "stopped" if checks else not _is_saved(entry) and not _needs_others(entry))
 	go.custom_minimum_size.x = 170
 	go.disabled = not checks and stopped
 	go.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -577,10 +637,18 @@ func _sheet(entry: Dictionary) -> Control:
 		if checks:
 			check.emit(entry.pack, entry.checking == "stopped")
 		else:
-			_play(true))
+			_play(true, true))
 	if not go.disabled and not (entry.get("levels", []) as Array).is_empty():
 		foot.add_child(_levels(entry.levels))
+	if int(entry.get("seats", 1)) > 1 and not checks and problems.is_empty() and blocked == "":
+		# The lobby page keeps this one chosen. Where people play against each other it is the way to play.
+		var with: Button = look.button(look.say("page.with_others"), _needs_others(entry))
+		with.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		with.pressed.connect(func() -> void: together.emit())
+		foot.add_child(with)
 	foot.add_child(go)
+	if _needs_others(entry) and go.get_index() > 1:
+		foot.move_child(go, 1)              # the main button stands at the right
 	return sheet
 
 
@@ -600,6 +668,23 @@ func _levels(levels: Array) -> Control:
 	both.add_child(chips)
 	both.add_child(help)
 	return both
+
+
+# Whoever hasn't played it yet reads here what it will be about.
+func _add_aims(into: VBoxContainer, aims: Array) -> void:
+	into.add_child(look.heading(look.say("page.aims")))
+	for aim in aims.slice(0, 3):
+		var line: HBoxContainer = look.row(10)
+		line.add_child(look.mark("open", look.GOLD, 18))
+		var both: VBoxContainer = look.column()
+		both.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		both.add_child(look.paragraph(aim.text, 3, 15, look.INK))
+		if aim.optional:
+			both.add_child(look.label(look.say("goals.extra"), 13, look.FAINT))
+		line.add_child(both)
+		into.add_child(line)
+	if aims.size() > 3:
+		into.add_child(look.label(look.say("page.more_problems", {count = aims.size() - 3}), 14, look.FAINT))
 
 
 func _add_progress(into: VBoxContainer, progress: Dictionary) -> void:
@@ -735,8 +820,13 @@ func _no_scenarios() -> Control:
 	return scroll
 
 
-# On with the saved battle if there is one, unless it is to be from the start.
-func _play(from_start := false) -> void:
+# Whether it takes somebody on the other side.
+static func _needs_others(entry: Dictionary) -> bool:
+	return entry.get("versus", false) == true and int(entry.get("seats", 1)) > 1
+
+
+# On with the saved battle if there is one, unless it is to be from the start. Enter and a double click do what the main button does.
+func _play(from_start := false, alone := false) -> void:
 	if _chosen < 0:
 		return
 	var entry: Dictionary = entries[_chosen]
@@ -744,6 +834,8 @@ func _play(from_start := false) -> void:
 		entry.erase("stopped")
 		if _is_saved(entry) and not from_start:
 			go_on.emit(entry.pack, entry.scenario)
+		elif _needs_others(entry) and not alone:
+			together.emit()
 		else:
 			play.emit(entry.pack, entry.scenario)
 

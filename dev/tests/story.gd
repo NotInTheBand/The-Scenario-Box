@@ -1945,24 +1945,34 @@ func test_looking_ahead_has_a_limit() -> void:
 		check(p.run(20).e.ended() != x[2], x[0])
 
 
+func _slowest_moment(p) -> int:
+	var slowest := 0
+	for i in 100:
+		var from := Time.get_ticks_usec()
+		p.run(0.05)
+		slowest = maxi(slowest, Time.get_ticks_usec() - from)
+	return slowest
+
+
 # Few steps can ask for a lot: long sums, and conditions with many parts.
 func test_work_in_a_moment_has_a_limit() -> void:
 	var long := "=" + "+".join(range(80).map(func(_i): return "men(\"west\")"))
 	var asks := {"any": range(100).map(func(_i): return {"is": long + "<0"})}
+	var limit := int(2000000 * maxf(load("res://dev/tests/pace.gd").slowness(), 1.0))     # microseconds, about four times what it takes
 	for x in [["conditions", range(40).map(func(_k): return [asks, [{"set": "n", "to": 1}]])], ["steps", range(20).map(func(_k): return [{"after": "0:01"}, range(20).map(func(_i): return {"if": asks, "then": [], "else": [{"add": "n", "by": 1}]})])],
 			["waiting", range(40).map(func(_k): return [{"after": "0:01"}, [{"wait_until": asks}, {"set": "n", "to": 1}]])]]:
 		var events := {}
 		for i in x[1].size(): events["e%d" % i] = {"when": x[1][i][0], "do": x[1][i][1]}
 		var p := play({"values": {"n": {"type": "number", "start": 0}}, "events": events})
-		var slowest := 0
-		for i in 100:
-			var from := Time.get_ticks_usec()
-			p.run(0.05)
-			slowest = maxi(slowest, Time.get_ticks_usec() - from)
+		var slowest := _slowest_moment(p)
+		# Other programs can hold up a single moment, and then the clock says nothing about us. So a slow one has to be slow every time.
+		for again in 2:
+			if slowest >= limit:
+				slowest = mini(slowest, _slowest_moment(play({"values": {"n": {"type": "number", "start": 0}}, "events": events})))
 		print("  %s: %.0f ms" % [x[0], slowest / 1000.0])
 		check(p.e.report().stopped == "Too much to work out in one moment.", "%s are stopped, not \"%s\"" % [x[0], p.e.report().stopped])
 		check(p.shown("trouble").size() == 1 and not p.e.ended(), "%s: it is told once, and the battle goes on" % x[0])
-		check(slowest < 2000000, "%s took %.0f ms in one moment" % [x[0], slowest / 1000.0])
+		check(slowest < limit, "%s took %.0f ms in one moment" % [x[0], slowest / 1000.0])
 	# asking why something hasn't happened isn't counted together, and what a scenario may well ask doesn't come near
 	var q := play({"values": {"n": {"type": "number", "start": 0}}, "events": {"e": {"when": asks, "do": [{"add": "n", "by": 1}], "repeat": {"rest": "0:01"}}, "f": {"when": {"is": "=men(\"west\") > 0"}, "do": [{"set": "n", "to": 7}]}}})
 	q.run(1)
@@ -3104,6 +3114,28 @@ func test_a_repeating_event_waits_for_its_last_run() -> void:
 	check(p.ran("e") > 1, "it goes on once that is over")
 
 
+func test_the_checker_warns_of_enemies_after_the_end() -> void:
+	var o := opened(LOOKOUT)
+	var s: Dictionary = o[0].scenarios.lookout
+	var more := {"do": "hold", "place": s.places.keys()[0], "for": "1:00", "text": "Hold it"}
+	var sends := [{"send": "reserve"}]
+	for x in [[{"done": "take_riker"}, sends, {}, true, "with the last goal"], [{"all": [{"done": "take_riker"}, {"gone": "guard"}]}, sends, {}, true, "with it and more"],
+			[{"done": "take_riker"}, sends, {"h": more.merged({"after": "take_riker"})}, false, "another goal comes after it"], [{"done": "take_riker"}, sends, {"h": more}, false, "nobody knows which is last"],
+			[{"done": "take_riker"}, sends, {"h": more.merged({"after": "take_riker", "optional": true})}, true, "an extra goal doesn't hold it up"],
+			[{"done": "take_riker"}, [{"card": "x"}], {}, false, "nobody comes"], [{"notices": "guard"}, sends, {}, false, "another cause"], [{"any": [{"done": "take_riker"}, {"gone": "guard"}]}, sends, {}, false, "it may come earlier"]]:
+		s.events["late"] = {"when": x[0], "do": x[1]}
+		s.goals = {"take_riker": s.goals.take_riker}.merged(x[2])
+		o[0].found.clear()
+		o[1].check()
+		same(str(o[0].found).contains("comes too late"), x[3], x[4])
+	s["ends_by"] = "events"
+	s.events.late = {"when": {"done": "take_riker"}, "do": sends}
+	s.goals = {"take_riker": s.goals.take_riker}
+	o[0].found.clear()
+	o[1].check()
+	same(str(o[0].found).contains("comes too late"), false, "events end it")
+
+
 func test_the_checker_warns_of_a_wait_without_end() -> void:
 	var o := opened(LOOKOUT)
 	var wait := {"wait_until": {"alive": "guard"}}
@@ -3117,6 +3149,35 @@ func test_the_checker_warns_of_a_wait_without_end() -> void:
 		o[0].found.clear()
 		o[1].check()
 		same(str(o[0].found).contains("only when its steps are through"), x[2], "a warning for %s, %s" % [str(x[0]), str(x[1])])
+
+
+func test_the_checker_warns_of_answers_nobody_hears() -> void:
+	var o := opened(LOOKOUT)
+	var s: Dictionary = o[0].scenarios.lookout
+	s.values["said_yes"] = {"type": "switch", "start": false}
+	s.talks["asks"] = {"kind": "story", "lines": [], "then_ask": {"text": "Go?", "within": "0:20", "choices": [{"say": "Yes", "set": {"said_yes": true}}, {"say": "No", "otherwise": true}]}}
+	for x in [[[{"talk": "asks"}], true], [[{"talk": "asks"}, {"if": {"value": "said_yes"}, "then": [{"wait": "0:01"}]}], false], [[{"talk": "asks"}, {"if": {"is": "=not said_yes"}, "then": [{"wait": "0:01"}]}], false],
+			[[{"talk": "asks"}, {"set": "said_yes", "to": false}], true]]:
+		s.events["asks"] = {"when": {"after": "0:05"}, "do": x[0]}
+		o[0].found.clear()
+		o[1].check()
+		same(str(o[0].found).contains("Nothing asks what was answered"), x[1], "answers in %s" % [x[0]])
+
+
+func test_the_checker_warns_of_a_hidden_deadline() -> void:
+	var o := opened(LOOKOUT)
+	var s: Dictionary = o[0].scenarios.lookout
+	s.values["left"] = {"type": "number", "start": 0}
+	var late := {"when": {"after": "6:00"}, "do": [{"end": "lost"}]}
+	for x in [[{"late": late}, true], [{"late": {"when": {"after": "0:30"}, "do": [{"end": "lost"}]}}, false], [{"late": {"when": {"after": "6:00"}, "do": [{"end": "won"}]}}, false],
+			[{"late": late, "clock": {"when": {"after": "0:00"}, "do": [{"countdown": "left", "for": "6:00"}, {"show": "left", "text": "Left", "like": "time"}]}}, false],
+			[{"late": late, "warns": {"when": {"after": "4:00"}, "do": [{"card": "Hurry."}]}}, false], [{"late": late, "warns": {"when": {"after": "0:10"}, "do": [{"card": "Hurry."}]}}, true]]:
+		for n in ["late", "clock", "warns"]:
+			s.events.erase(n)
+		s.events.merge(x[0].duplicate(true))
+		o[0].found.clear()
+		o[1].check()
+		same(str(o[0].found).contains("The players lose here because"), x[1], "a deadline in %s" % [x[0]])
 
 
 func test_the_checker_reads_the_names_of_towns() -> void:

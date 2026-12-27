@@ -779,6 +779,8 @@ func test_many_things_at_once() -> void:
 	var stands: Array = scenario().map.buildings.values()
 	check(stands.all(func(e): return checker.trouble("buildings", e).contains("This building stands in")) and checker.trouble("props", {"kind": "tree", "at": stands[0].at, "tall": 6, "seed": 1}) == "This stands in a building, so it is left out.", "a new thing in a house of the maker's is named beforehand")
 	check(checker.trouble("craters", {"at": stands[0].at, "radius": 3}) != "" and checker.trouble("craters", {"at": [0, 5000], "radius": 3}) == "" and checker._found == told, "and nothing of that stays in what was found")
+	var village: Dictionary = {"at": [0, 5000], "size": "town"}
+	check(checker.trouble("country.towns", village).contains("edge of the map"), "a new town outside of the map is named beforehand: %s" % checker.trouble("country.towns", village))
 	var holes: Array = street.strewn(Rect2(-100, 240, 200, 130), {"layer": "craters", "kind": "", "seed": 7})
 	var shelled := scenario()
 	for i in holes.size():
@@ -923,6 +925,11 @@ func test_mistakes_in_the_land() -> void:
 	check(about_roads.call().is_empty(), "nothing about roads that the map had: %s" % [about_roads.call()])
 	taken.map.country.roads["mine"] = {"points": [[100, 420], [160, 430]]}
 	check(about_roads.call().size() == 2, "only about both ends of the maker's: %s" % [about_roads.call()])
+	# Once the game has looked at the map with that road, it is in the survey as well. It is still the maker's.
+	var by_code: Dictionary = loose.country.duplicate(true)
+	loose.country.roads["mine"] = taken.map.country.roads.mine
+	check(checker.check(taken, loose, by_code).filter(func(f): return f.text.contains("leads nowhere")).size() == 2, "also when the survey knows the road")
+	loose.country.roads.erase("mine")
 	taken.map.country.roads.clear()
 	check(about_roads.call().size() > 0, "and about places that the maker cut off")
 	fine(with.call(func(c): c.towns.mill.at = [300, 100]), {}, "a road beside a town")

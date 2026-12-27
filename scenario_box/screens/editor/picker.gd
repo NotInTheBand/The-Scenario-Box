@@ -7,7 +7,7 @@ signal taken(code: String, survey: Dictionary)
 signal closed
 
 const FEW := 7               # choices that stand side by side
-const MOST_SEEN := 12
+const MOST_SEEN := 24
 
 var look: RefCounted
 var parts: RefCounted
@@ -33,6 +33,10 @@ var _facts: Label
 var _use: Button
 var _roll: Button
 var _cover: Control
+var _good: HFlowContainer
+var _ring: Control
+var _around := {}          # what the ring lies around: {"at", "reach"}
+var _wait_roll := -1.0     # seconds until a changed setting is tried
 
 
 func _ready() -> void:
@@ -74,6 +78,11 @@ func _ready() -> void:
 	var right: VBoxContainer = look.column(0)
 	right.size_flags_horizontal = SIZE_EXPAND_FILL
 	halves.add_child(right)
+	_good = HFlowContainer.new()
+	_good.add_theme_constant_override("h_separation", 6)
+	_good.add_theme_constant_override("v_separation", 6)
+	_good.custom_minimum_size.y = look.px(32)
+	right.add_child(parts.padded(_good, 18, 10))
 	var stage := Control.new()
 	stage.size_flags_vertical = SIZE_EXPAND_FILL
 	right.add_child(stage)
@@ -86,6 +95,16 @@ func _ready() -> void:
 	_view.names_of = func(id: String) -> String: return _name_of(id)
 	_view.gui_input.connect(_view_input)
 	stage.add_child(_view)
+	_view.resized.connect(func() -> void:          # the window finds its layout only after the first map is shown
+		if at >= 0 and at < seen.size():
+			_look_at_shown())
+	_ring = Control.new()
+	_ring.set_anchors_preset(PRESET_FULL_RECT)
+	_ring.mouse_filter = MOUSE_FILTER_IGNORE
+	_ring.clip_contents = true
+	_ring.draw.connect(_draw_ring)
+	stage.add_child(_ring)
+	_view.camera_moved.connect(_ring.queue_redraw)
 	_cover = ColorRect.new()
 	_cover.color = Color(parts.DEEP, 0.72)
 	_cover.set_anchors_preset(PRESET_FULL_RECT)
@@ -109,6 +128,7 @@ func _ready() -> void:
 	strip_box.size_flags_horizontal = SIZE_EXPAND_FILL
 	strip_box.custom_minimum_size.y = 88
 	strip_box.add_child(_strip)
+	strip_box.follow_focus = false
 	under.add_child(strip_box)
 	var last: VBoxContainer = look.column(8)
 	last.custom_minimum_size.x = 330
@@ -162,6 +182,25 @@ func _take_rows(now: Array) -> void:
 func _choose(value: Variant, row: String) -> void:
 	chosen[row] = value
 	ask.emit({"m": "settings", "settings": chosen.duplicate()})
+	# A map with it follows by itself, once the hand rests. The one before stays below.
+	_wait_roll = 0.6
+
+
+func _process(delta: float) -> void:
+	if _wait_roll > 0.0 and not _waiting:
+		_wait_roll -= delta
+		if _wait_roll <= 0.0:
+			roll()
+
+
+## The maps seen before, with this one in front if it is among them.
+func show_again(code: String) -> void:
+	for i in seen.size():
+		if seen[i].code == code:
+			show_one(i)
+			return
+	if not seen.is_empty():
+		show_one(seen.size() - 1)
 
 
 func add(code: String, survey: Dictionary) -> void:
@@ -186,11 +225,13 @@ func show_one(i: int) -> void:
 	_view.fit(_view.whole(), 24.0)
 	var wrong: Array = one.survey.get("problems", []).map(func(p: Variant) -> String: return str(p.get("text", "")) if p is Dictionary else str(p))
 	var land: Dictionary = one.survey.get("country", {})
-	_facts.text = look.plain(" ".join(wrong) if not wrong.is_empty() else desk.say("pick.facts", {
+	var on_foot: Array = desk.good_for.minutes(_view.half * 2.0)
+	_facts.text = look.plain(" ".join(wrong) if not wrong.is_empty() else desk.say("pick.facts", {"least": on_foot[0], "most": on_foot[1],
 		"km": "%.1f" % (_view.half * 2.0 / 1000.0), "towns": land.get("towns", {}).size(),
 		"houses": one.survey.get("houses", []).size(), "bridges": one.survey.get("bridges", []).size()}))
 	_facts.add_theme_color_override("font_color", look.WARN if not wrong.is_empty() else look.SOFT)
 	_use.disabled = false
+	_fill_good()
 	_fill_strip()
 
 
@@ -201,6 +242,7 @@ func _wait(text: String) -> void:
 
 
 func roll() -> void:
+	_wait_roll = -1.0
 	_send({"settings": chosen.duplicate()})
 
 
@@ -242,6 +284,48 @@ func _fill_settings() -> void:
 		_settings.add_child(look.paragraph(desk.say("pick.has_things"), 5, 13, look.WARN))
 
 
+# What this map is good for. A press shows where.
+func _fill_good() -> void:
+	parts.clear(_good)
+	_around = {}
+	_ring.queue_redraw()
+	if not seen[at].has("good"):
+		seen[at]["good"] = desk.good_for.read(seen[at].survey)
+	var all: Array = seen[at].good
+	if all.is_empty():
+		return
+	var word: Label = look.label(desk.say("pick.good_for"), 13, look.FAINT)
+	word.size_flags_vertical = SIZE_SHRINK_CENTER
+	_good.add_child(word)
+	for one: Dictionary in all:
+		var key := "pick.good.%s" % one.what
+		var tip: String = desk.say(key + (".one" if one.get("count") == 1 else ".tip"), one)
+		if one.has("at"):
+			_good.add_child(parts.button(desk.say(key), _show_around.bind(one), "", tip))
+		else:
+			var plain: Label = look.label(desk.say(key), 13, look.INK)
+			plain.size_flags_vertical = SIZE_SHRINK_CENTER
+			plain.mouse_filter = MOUSE_FILTER_STOP
+			plain.tooltip_text = look.plain(tip)
+			_good.add_child(plain)
+
+
+func _show_around(one: Dictionary) -> void:
+	_around = {} if _around == one else one
+	_look_at_shown()
+	_ring.queue_redraw()
+
+
+# All of the map, or the place that a button above it is about.
+func _look_at_shown() -> void:
+	_view.fit(_view.whole() if _around.is_empty() else Rect2(_around.at, Vector2.ZERO).grow(maxf(_around.reach * 2.0, 220.0)), 24.0)
+
+
+func _draw_ring() -> void:
+	if not _around.is_empty():
+		_ring.draw_arc(_view.to_screen(_around.at), _around.reach * _view.zoom, 0.0, TAU, 72, look.ACCENT, 3.0, true)
+
+
 func _fill_strip() -> void:
 	parts.clear(_strip)
 	for i in seen.size():
@@ -271,6 +355,14 @@ func _fill_strip() -> void:
 		small.add_child(ring)
 		small.pressed.connect(show_one.bind(i))
 		_strip.add_child(small)
+		if i == at:
+			_into_view.call_deferred(small)
+
+
+func _into_view(small: Control) -> void:
+	await get_tree().process_frame
+	if is_instance_valid(small) and small.is_inside_tree():
+		(_strip.get_parent() as ScrollContainer).ensure_control_visible(small)
 
 
 func _land_of_shown() -> Array:

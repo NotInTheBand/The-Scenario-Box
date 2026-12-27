@@ -41,6 +41,7 @@ var _now := 0.0
 var _ending: CanvasLayer
 var _testing: CanvasLayer      # only for a battle started from the editor
 var _briefing: CanvasLayer
+var _reading: CanvasLayer      # the same, read in a lobby
 var _pause: CanvasLayer
 ## What was said and answered in this battle, for the pause: [{time, name, text, colour}].
 var _said_so_far := []
@@ -338,6 +339,8 @@ func show_together(entries: Array, blocked := "", picture := Callable()) -> void
 
 func close_together() -> void:
 	close_manager()
+	_remove(_reading)
+	_reading = null
 	_remove(_together)
 	_together = null
 
@@ -525,7 +528,10 @@ func _note_answer(message: Dictionary) -> void:
 	var by := str(message.get("by", ""))
 	var seat := _table(_table(_table(_play.get("data")).get("seats")).get(by))
 	var who: String = look.say("pause.you") if by == str(_play.get("seat", "")) else look.say("pause.vote") if by == "vote" else look.say("pause.nobody") if seat.is_empty() else _words(seat.get("name", by))
+	var before := _said_so_far.size()
 	_note_said(message, who, _words(choices[choice - 1]), look.ACCENT)
+	if _said_so_far.size() > before or before == 300:
+		_said_so_far[-1]["asked"] = _words(_asked.get("text", ""))
 
 
 ## The player is choosing an answer with the keys.
@@ -668,6 +674,57 @@ func eye_asked(why: String) -> void:
 
 
 func _show_briefing() -> void:
+	_remove(_briefing)
+	_briefing = _new_briefing(_briefing_of_play())
+	_briefing.begun.connect(func() -> void:
+		_remove(_briefing)
+		_briefing = null
+		sound.stop_line()
+		_play_music("", 2.5)
+		said.emit({m = "begin"}))
+	_briefing.left.connect(func() -> void: said.emit({m = "leave", then = "page"}))
+	add_child(_briefing)
+	_play_music(_music_for(["briefing"]), 1.0)
+
+
+## The briefing for somebody in a lobby, over it. `play` as for `begin_scenario`, with the seat that is looked at.
+func read_briefing(play: Dictionary) -> void:
+	if _together == null or _talk != null:
+		return
+	_end_reading()
+	_play = play
+	var shown := _briefing_of_play()
+	_play = {}
+	for line in shown.lines:
+		line.voice = null            # the lobby talks meanwhile
+	_reading = _new_briefing(shown)
+	_reading.reading = true
+	_reading.left.connect(_end_reading)
+	_together.hide()                 # so that no key and no Tab leads into it
+	add_child(_reading)
+
+
+func _end_reading() -> void:
+	if _reading != null:
+		_remove(_reading)
+		_reading = null
+		if _together != null:
+			_together.show()
+			_together.focus_on("briefing")
+
+
+func _new_briefing(shown: Dictionary) -> CanvasLayer:
+	var made: CanvasLayer = _scripts.briefing.new()
+	made.look = look
+	made.plan_script = _scripts.plan
+	made.land = land
+	made.portrait_script = _scripts.portrait
+	made.sound = sound
+	made.briefing = shown
+	return made
+
+
+func _briefing_of_play() -> Dictionary:
 	var data := _table(_play.data)
 	var plan: Dictionary = _table(_play.get("plan")).duplicate()
 	var shown := {scenario = _words(data.get("title", "")), lines = [], goals = [], troops = _troops(), facts = "", plan = plan}
@@ -675,7 +732,7 @@ func _show_briefing() -> void:
 		shown.facts = look.say("page.minutes", {count = int(data.minutes)})
 	plan.drawings = []
 	plan.spots = []
-	for raw in (data.briefing as Array).slice(0, 40):
+	for raw in (data.get("briefing", []) as Array).slice(0, 40):
 		var entry := _table(raw)
 		if entry.has("draw"):
 			var drawing := entry.duplicate()
@@ -694,23 +751,7 @@ func _show_briefing() -> void:
 		# The others come up during the battle, and some are a surprise.
 		if goal is Dictionary and not goal.get("waits", false) and not goal.has("after") and str(goal.get("side", _side())) == _side():
 			shown.goals.append({text = _words(goal.get("text", "")), optional = goal.get("optional") == true})
-	_remove(_briefing)
-	_briefing = _scripts.briefing.new()
-	_briefing.look = look
-	_briefing.plan_script = _scripts.plan
-	_briefing.land = land
-	_briefing.portrait_script = _scripts.portrait
-	_briefing.sound = sound
-	_briefing.briefing = shown
-	_briefing.begun.connect(func() -> void:
-		_remove(_briefing)
-		_briefing = null
-		sound.stop_line()
-		_play_music("", 2.5)
-		said.emit({m = "begin"}))
-	_briefing.left.connect(func() -> void: said.emit({m = "leave", then = "page"}))
-	add_child(_briefing)
-	_play_music(_music_for(["briefing"]), 1.0)
+	return shown
 
 
 ## What this player leads at the start: the maker's own words for the role, or the units counted.
@@ -907,6 +948,8 @@ func _end(message: Dictionary) -> void:
 		shown.record = message.record
 	if str(message.get("next", "")) != "":
 		shown.next = str(message.next)
+		shown.next_is = _table(message.get("next_is"))
+	shown.decided = _said_so_far.filter(func(x: Dictionary) -> bool: return x.get("asked") is String).slice(-_scripts.ending.MOST_DECIDED)
 	if str(message.get("anew", "")) != "":
 		shown.anew = str(message.anew)
 	sound.stop_line()

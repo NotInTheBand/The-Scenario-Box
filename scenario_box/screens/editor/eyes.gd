@@ -75,13 +75,7 @@ static func _along(line: PackedVector2Array) -> Array:
 func draw_fans(sheet: Control, view: Control, pointer: Variant) -> void:
 	if not on or desk.edits == null:
 		return
-	if _stale or not is_same(_land_of[0], desk.edits) or not is_same(_land_of[1], desk.survey):
-		_stale = false
-		_land_of = [desk.edits, desk.survey]
-		_far = {}
-		_gaps = {}
-		ground.setup(desk.map_data, desk.edits.scenario, desk.survey)
-		sight.setup(ground)
+	_look_again()
 	var known := {}
 	var gaps := {}
 	for p in from_where(pointer):
@@ -90,6 +84,72 @@ func draw_fans(sheet: Control, view: Control, pointer: Variant) -> void:
 		_draw_fan(sheet, view, p, known[p], gaps[p])
 	_far = known
 	_gaps = gaps
+
+
+func _look_again() -> void:
+	if _stale or not is_same(_land_of[0], desk.edits) or not is_same(_land_of[1], desk.survey):
+		_stale = false
+		_land_of = [desk.edits, desk.survey]
+		_far = {}
+		_gaps = {}
+		ground.setup(desk.map_data, desk.edits.scenario, desk.survey)
+		sight.setup(ground)
+
+
+const SIDES := ["east", "southeast", "south", "southwest", "west", "northwest", "north", "northeast"]      # as the rays go
+const OPEN := 200.0             # so far in sight is open land to cross
+const CLOSE := 80.0             # and so near is close enough to surprise somebody
+
+## How a place lies, for whoever wants to fight over it: where attackers have to cross open land, and where they come close unseen.
+func in_words(p: Vector2) -> String:
+	if desk.edits == null or desk.survey.is_empty():
+		return ""
+	_look_again()
+	var far: PackedFloat32Array = sight.far(p, REACH)
+	var gaps: Array = sight.gaps(p, far)
+	for i in mini(gaps.size(), far.size()):
+		if not gaps[i].is_empty():
+			far[i] = minf(far[i], gaps[i][0])          # land behind a hill is a way to come near, too
+	var open := []
+	var close := []
+	var least := REACH
+	var nearest := 0.0
+	var part := far.size() / 8
+	for k in 8:
+		var some := []
+		for i in part:
+			some.append(far[posmod(k * part - part / 2 + i, far.size())])
+		some.sort()
+		var usual: float = some[part / 2]
+		if usual >= OPEN:
+			open.append(SIDES[k])
+			least = minf(least, usual)
+		elif usual <= CLOSE:
+			close.append(SIDES[k])
+			nearest = maxf(nearest, usual)
+	var out := []
+	if open.size() == 8:
+		return words.call("sight.all_open", {"far": floori(least / 50.0) * 50})
+	if close.size() == 8:
+		return words.call("sight.all_close", {"near": ceili(nearest / 10.0) * 10})
+	if not open.is_empty():
+		out.append(_said("open", open, {"far": floori(least / 50.0) * 50}))
+	if not close.is_empty():
+		out.append(_said("close", close, {"near": ceili(nearest / 10.0) * 10}))
+	return " ".join(out) if not out.is_empty() else words.call("sight.between")
+
+
+## Many sides are told by the few that are missing.
+func _said(key: String, sides: Array, with: Dictionary) -> String:
+	if sides.size() > 4:
+		key += "_but"
+		sides = SIDES.filter(func(n: String) -> bool: return n not in sides)
+	return words.call("sight." + key, with.merged({"where": _named(sides)}))
+
+
+func _named(sides: Array) -> String:
+	var all: Array = sides.map(func(n: String) -> String: return words.call("sight.side." + n))
+	return all[0] if all.size() == 1 else words.call("sight.and", {"some": ", ".join(all.slice(0, -1)), "last": all[-1]})
 
 
 ## Circles that say how far it is, around a single one who looks.

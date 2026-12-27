@@ -7,7 +7,7 @@ const TOWNS := {1: [1, 2, 3], 2: [2, 3, 5], 3: [3, 5, 8]}      # few, some, many
 const PER_WOOD := [90000.0, 48000.0, 30000.0]                  # square metres of map for each wood
 const MOST_HILLS := {1: 2, 2: 3, 3: 6}
 const NAMES := ["Alder Mill", "Brackwater", "Corrin", "Dunmere", "Estwick", "Fallow End", "Greywell", "Harrowby", "Ivel", "Juniper Halt", "Kestrel Cross",
-	"Lowfield", "Marrow Bridge", "Northwick", "Oakhollow", "Pinner's Gate", "Quarry Row", "Rushford", "Saltmarsh", "Thornley", "Upper Wend", "Varrow", "Westering", "Yarrow"]
+	"Lowfield", "Marrow Bridge", "Northwick", "Oakhollow", "Pinner's Gate", "Quarry Row", "Rushford", "Saltmarsh", "Thornley", "Upper Wend", "Vale End", "Westering", "Yarrow"]
 const LETTERS := "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 const TRIES := 24                   # so many times the dice are thrown for a land without a warning
 
@@ -193,7 +193,7 @@ func _heights(land: Dictionary, count: int) -> void:
 			continue
 		_hills.append([p, r])
 		var line := _blob(p, r * 0.82, r, 12)
-		var name := "hill_%d" % _hills.size()
+		var name := "plateau_%d" % _hills.size()
 		# One way up from the nearest road and one from the other side.
 		var way := (_nearest(p, _roads) - p).angle()
 		land.plateaus[name] = {"outline": Array(line).map(_out), "level": 1, "ramps": [way, way + PI].map(func(a: float) -> Dictionary: return {"at": _out(_on_edge(line, p, a)), "width": 14})}

@@ -1,0 +1,26 @@
+{
+  "scenario": "sallow_bridge",
+  "note": "On hard, with both trenches manned in time",
+  "seed": 2,
+  "chosen": { "difficulty": "hard" },
+  "minutes": 20,
+  "travel": "0:40",
+  "then": [
+    { "at": "0:20", "put": "rifles_north", "place": "north_trench" },
+    { "at": "0:30", "put": "rifles_south", "place": "south_trench" },
+    { "at": "1:30", "kill": "column_3" },
+    { "at": "2:00", "kill": "scouts" },
+    { "at": "6:00", "kill": "ford_party" },
+    { "at": "6:10", "kill": "ford_party_2" },
+    { "at": "9:00", "put": "rifles_north", "place": "road_home" },
+    { "at": "9:00", "put": "rifles_south", "place": "road_home" },
+    { "at": "9:00", "put": "gunners", "place": "road_home" },
+    { "at": "9:00", "put": "rockets", "place": "road_home" }
+  ],
+  "answers": { "sima": 1 },
+  "expect": {
+    "ending": "bridge_down",
+    "ran": ["both_manned", "third_truck"],
+    "done": ["man_north", "man_south"]
+  }
+}

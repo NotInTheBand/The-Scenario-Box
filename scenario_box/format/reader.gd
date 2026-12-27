@@ -223,7 +223,8 @@ func ready_steps(s: Dictionary) -> Dictionary:
 
 ## A scenario as the story engine takes it: with its people, remembered values and the length of every line.
 ## Only for a scenario in which the checker found no errors. `before` is what a campaign brings along from the missions
-## before: "remember" with its values, and "gone" with the people who died, each with "gone" or "replaced".
+## before: "remember" with its values, and "gone" with the people who died, each with "gone" or "replaced". It can also have
+## "chosen" with the difficulty, for the briefing.
 func for_play(scenario: String, campaign := "", before := {}) -> Dictionary:
 	if not scenarios.has(scenario):
 		return {}
@@ -250,6 +251,9 @@ func for_play(scenario: String, campaign := "", before := {}) -> Dictionary:
 			for v in values:
 				known[v] = values[v].get("start")
 		known.merge(before.get("remember", {}), true)
+		var level = before.get("chosen", {}).get("difficulty")
+		if level is String and s["levels"].has(level):
+			known["difficulty"] = level
 		s["briefing"] = s.briefing.filter(func(b): return not b.has("if") or fits(b["if"], known))
 	for t in s.get("talks", {}).values():
 		for line in t.get("lines", []):
@@ -337,6 +341,11 @@ func line_seconds(line: Dictionary) -> float:
 		var t = table.get(key_of(say_))
 		if t is String:
 			letters = maxi(letters, t.length())
+	return seconds_for(letters)
+
+
+## How long so many letters stay.
+static func seconds_for(letters: int) -> float:
 	return snappedf(1.5 + 0.06 * letters, 0.01)
 
 

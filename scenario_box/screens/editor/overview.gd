@@ -74,14 +74,14 @@ func _draw_camera(on: Control) -> void:
 		var part: Rect2 = map.area_on_screen(_there.seen).intersection(Rect2(Vector2.ZERO, on.size)).grow(-1.0)
 		on.draw_rect(part, Color(look.ACCENT, 0.16))
 		on.draw_rect(part, symbols.INK, false, 1.5)
-		var cross := _cross()
-		cross.position -= map.position
-		on.draw_rect(cross, look.GLASS)
-		cross = cross.grow(-5.0)
-		on.draw_line(cross.position, cross.end, look.INK, 1.5, true)
-		on.draw_line(Vector2(cross.end.x, cross.position.y), Vector2(cross.position.x, cross.end.y), look.INK, 1.5, true)
-		return
-	mark(on, map.put(), _there, look.ACCENT, symbols.INK)
+	else:
+		mark(on, map.put(), _there, look.ACCENT, symbols.INK)
+	var cross := _cross()
+	cross.position -= map.position
+	on.draw_rect(cross, look.GLASS)
+	cross = cross.grow(-5.0)
+	on.draw_line(cross.position, cross.end, look.INK, 1.5, true)
+	on.draw_line(Vector2(cross.end.x, cross.position.y), Vector2(cross.position.x, cross.end.y), look.INK, 1.5, true)
 
 
 ## Where the 3D camera is and what it looks at, on any map. `there` as `where` gives it.
@@ -98,14 +98,14 @@ static func mark(on: CanvasItem, to: Transform2D, there: Dictionary, colour: Col
 	on.draw_circle(from, 2.5, colour, true, -1.0, true)
 
 
-# In 3D a switch below the picture hides it. The flat map's row has no room for one.
+# In 3D a switch below the picture hides it, too.
 func _cross() -> Rect2:
 	return Rect2(size.x - EDGE - CROSS, EDGE, CROSS, CROSS)
 
 
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-		if event.pressed and _there.has("seen") and _cross().has_point(event.position):
+		if event.pressed and _cross().has_point(event.position):
 			accept_event()
 			closed.emit()
 			return

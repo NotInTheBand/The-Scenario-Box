@@ -6,7 +6,10 @@
   "minutes": 8,
   "note": "The simplest way to begin: one place, one goal, and one surprise after it.",
   "map": { "code": "NOT-CHOSEN-YET" },
-  "sides": { "west": { "led_by": "players" }, "east": { "led_by": "ai" } },
+  "sides": {
+    "west": { "led_by": "players" },
+    "east": { "led_by": "ai" }
+  },
   "seats": { "first": { "name": "Commander", "side": "west" } },
   "people": {
     "sergeant": { "name": "Sgt. Hale", "side": "west", "soldier": true, "if_dead": "base" },
@@ -18,14 +21,7 @@
     "behind": { "name": "Behind the village", "at": [290, 60], "radius": 30 }
   },
   "groups": {
-    "squad": {
-      "name": "Your squad",
-      "side": "west",
-      "units": ["rifles", "mg"],
-      "at": "start",
-      "people": ["sergeant"],
-      "seat": "first"
-    },
+    "squad": { "name": "Your squad", "side": "west", "units": ["rifles", "mg"], "at": "start", "people": ["sergeant"], "seat": "first" },
     "defenders": {
       "name": "Defenders",
       "side": "east",
@@ -45,6 +41,7 @@
       "note": "Not there at the start. The trigger \"They want it back\" sends them."
     }
   },
+  "values": { "time_left": { "type": "number", "start": 0, "least": 0, "most": 1800 } },
   "goals": {
     "take_village": { "do": "take", "place": "village", "text": "Take the village" },
     "beat_reserve": { "do": "destroy", "group": "reserve", "waits": true, "text": "Beat back the counter-attack" }
@@ -67,13 +64,23 @@
       "name": "Opening",
       "note": "Runs by itself, three seconds after the start.",
       "when": { "after": "0:03" },
-      "do": [{ "talk": "opening" }]
+      "do": [
+        { "countdown": "time_left", "for": "12:00" },
+        { "show": "time_left", "text": "Time left", "like": "time" },
+        { "talk": "opening" }
+      ]
     },
     "counter_attack": {
       "name": "They want it back",
       "note": "The surprise. Change how long the player gets to breathe, or who comes.",
       "when": { "done": "take_village" },
       "do": [{ "start": "beat_reserve" }, { "wait": "0:20" }, { "send": "reserve" }, { "talk": "they_come" }]
+    },
+    "time_is_up": {
+      "name": "Time is up",
+      "note": "Without this, a player who stops could sit here for ever. Change the time in \"Opening\", or delete both.",
+      "when": { "ran_out": "time_left" },
+      "do": [{ "end": "lost", "why": "The enemy brought in more men than you could count." }]
     }
   }
 }

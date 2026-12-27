@@ -1,0 +1,13 @@
+{
+  "scenario": "convoy",
+  "seed": 1,
+  "minutes": 16,
+  "travel": "0:40",
+  "note": "Nobody says go on: after two minutes they drive by themselves",
+  "then": [
+    { "at": "2:00", "kill": "village_guard" },
+    { "at": "2:20", "call": "wait_here" },
+    { "at": "3:40", "kill": "raiders" }
+  ],
+  "expect": { "ending": "every_loaf", "ran": ["waited_long"], "never": ["go_on", "trucks_never_come"] }
+}

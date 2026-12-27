@@ -8,7 +8,7 @@ extends SceneTree
 const HOME := "res://scenario_box/"
 const PACKS := ["res://scenario_box/examples/last_truck", "res://scenario_box/examples/cold_engine", "res://scenario_box/examples/small_battles",
 	"res://test_scenarios/test_range", "res://dev/tests/night_bridge"]
-const LIMITS := {"loading the mod": 950, "loading the editor": 820, "the page with 20 packs": 950, "the same page again": 930, "the longest check": 270}
+const LIMITS := {"loading the mod": 950, "loading the editor": 820, "the slowest late part": 40, "the page with 20 packs": 950, "the same page again": 930, "the longest check": 270}
 
 
 ## What DefiladeSE gives the mod, as far as loading needs it.
@@ -48,6 +48,15 @@ func _init() -> void:
 			print("FAIL   the parts of the editor don't load")
 			quit(1)
 			return
+		# What the editor loads in the pictures after that. None may hold up a picture for long, and none is loaded at once.
+		for file in box.editor.LATE:
+			if box.editor._scripts.has(file):
+				print("FAIL   %s is among those that load at once" % file)
+				bad += 1
+			_time(took, "a late part of the editor: " + file, func() -> void: loaded[0] = box.editor._late(file) != null)
+			if not loaded[0]:
+				print("FAIL   %s doesn't load" % file)
+				bad += 1
 		for part in [box.screens, box.battle, box.walk, box.menu, box.editor, box.online, box]:
 			part.free()
 		var library = load(HOME + "format/library.gd").new()
@@ -67,6 +76,7 @@ func _init() -> void:
 				var checker = load(HOME + "format/checker.gd").new()
 				checker.setup(reader, func(path): return load(HOME + path))
 				checker.check())
+	took["the slowest late part"] = _slowest_late(took)
 	took["the longest check"] = PACKS.map(func(f): return took["check " + f]).max()
 	for what in LIMITS:
 		var limit: float = LIMITS[what] * maxf(slowness, 0.5)
@@ -74,6 +84,10 @@ func _init() -> void:
 		print("%s  %s: %.0f ms (limit %.0f)" % ["ok   " if good else "FAIL ", what, took[what], limit])
 		bad += int(not good)
 	quit(1 if bad else 0)
+
+
+func _slowest_late(took: Dictionary) -> float:
+	return took.keys().filter(func(what: String) -> bool: return what.begins_with("a late part")).map(func(what: String) -> float: return took[what]).max()
 
 
 func _time(took: Dictionary, what: String, does: Callable) -> void:

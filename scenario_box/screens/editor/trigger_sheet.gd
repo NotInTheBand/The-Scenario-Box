@@ -5,6 +5,8 @@ extends Control
 
 const BACK := Color(0.055, 0.066, 0.075)
 const VIEWS := ["lines", "nodes", "script"]
+## Rows of the list with a page of their own, and its file.
+const PAGES := {"seats": "role_sheet", "unit_types": "unit_sheet", "briefing": "briefing_sheet", "difficulty": "difficulty_sheet", "campaign": "campaign_sheet", "music": "media"}
 const HEAD := 52.0
 ## The headings of the list of words, in the order in which most missions need them.
 const ORDERS := "Orders"
@@ -28,7 +30,7 @@ var body: Control
 var _head: HBoxContainer
 var _views := {}
 var media: Control:                # sounds and faces, also for a talk and a person
-	get: return _pages.music
+	get: return page("music")
 var _sheets: Control
 var _pages := {}                   # rows of which one entry fills the sheet: roles and unit types
 var _ready_to_fill := false
@@ -58,13 +60,7 @@ func _ready() -> void:
 	body.clip_contents = true
 	body.mouse_filter = Control.MOUSE_FILTER_PASS
 	add_child(body)
-	for one in VIEWS:
-		if one == "script" and window.script_text == null:
-			continue
-		_views[one] = _put_view(window.scripts["trigger_" + one].new())
 	_sheets = _put_view(window.scripts.sheets.new())
-	_pages = {"seats": _put_view(window.scripts.role_sheet.new()), "unit_types": _put_view(window.scripts.unit_sheet.new()),
-		"briefing": _put_view(window.scripts.briefing_sheet.new()), "difficulty": _put_view(window.scripts.difficulty_sheet.new()), "campaign": _put_view(window.scripts.campaign_sheet.new()), "music": _put_view(window.scripts.media.new())}
 	_ready_to_fill = true
 
 
@@ -77,7 +73,20 @@ func _put_view(made: Control) -> Control:
 
 
 func now() -> Control:
-	return _views[view] if desk.layer == "triggers" else _pages.get(desk.layer, _sheets)
+	return _view(view) if desk.layer == "triggers" else page(desk.layer) if PAGES.has(desk.layer) else _sheets
+
+
+# Each is made when somebody first looks at it.
+func _view(which: String) -> Control:
+	if not _views.has(which):
+		_views[which] = _put_view(window.late.call("trigger_" + which).new())
+	return _views[which]
+
+
+func page(which: String) -> Control:
+	if not _pages.has(which):
+		_pages[which] = _put_view(window.late.call(PAGES[which]).new())
+	return _pages[which]
 
 
 func fill() -> void:
@@ -99,7 +108,7 @@ func show_problems() -> void:
 
 
 func show_as(which: String) -> void:
-	if desk.layer != "triggers" or not _views.has(which):
+	if desk.layer != "triggers" or not which in VIEWS:
 		return
 	window._let_go()
 	view = which
@@ -128,7 +137,7 @@ func renamed(part: String, from: String, to: String) -> void:
 
 
 func take_unfinished(all: Dictionary) -> Array:
-	return _views.script.take_unfinished(all) if _views.has("script") else []
+	return _view("script").take_unfinished(all) if not all.is_empty() else []
 
 
 ## Another mission is open now.
@@ -189,7 +198,7 @@ func _fill_head() -> void:
 		_head.add_child(one)
 	var pair := ButtonGroup.new()
 	var row: HBoxContainer = look.row(0)
-	for one in _views:
+	for one in VIEWS:
 		var b: Button = parts.toggle(say("view." + one), pair, "", "Ctrl+Shift+%d" % (VIEWS.find(one) + 1))
 		b.button_pressed = one == view
 		b.pressed.connect(show_as.bind(one))
@@ -643,14 +652,12 @@ func set_aside(spot: String) -> void:
 
 ## Steps as text for the clipboard: the script, so that they can also be pasted there and be read by a person.
 func as_text(steps: Array) -> String:
-	if window.script_text == null:
-		return JSON.stringify(steps, "  ")
 	return window.script_now().write({"own_steps": {"copied": {"blanks": {}, "do": steps}}})
 
 
 func paste(text: String) -> void:
 	var steps := []
-	if window.script_text != null and text.length() < 100000:
+	if text.length() < 100000:
 		var got: Dictionary = window.script_now().read(text)
 		if got.found.is_empty():
 			for one in got.own_steps.values() + got.events.values():

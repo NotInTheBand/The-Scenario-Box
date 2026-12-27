@@ -78,7 +78,7 @@ func fill() -> void:
 	_all.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	if sheet.id == "":
 		if _every == null:
-			_every = sheet.window.scripts.trigger_all.new()
+			_every = sheet.window.late.call("trigger_all").new()
 			_every.lines = self
 		_every.fill(_all)
 	else:

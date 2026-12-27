@@ -26,6 +26,7 @@ var note: Control
 
 var _buttons: Array[Button] = []
 var _keep: Button
+var _next: PanelContainer      # what comes next
 var _keep_says: Label
 
 
@@ -186,6 +187,14 @@ func _fit(sheet: Control, scroll: Control, inside: Control) -> void:
 		return
 	var rest := sheet.get_combined_minimum_size().y - scroll.custom_minimum_size.y
 	var room := get_viewport().get_visible_rect().size.y - 40.0 - rest
+	# With a warning and much else there may be no room for the next mission. Then its button has the name.
+	if room < 80.0 and _next != null and _next.visible:
+		_next.hide()
+		var name := str(ending.next)
+		_buttons[1 if ending.has("saved") else 0].text = look.say("end.next", {title = name if name.length() <= 26 else name.left(25) + "…"}).to_upper()
+		sheet.reset_size()
+		_fit.call_deferred(sheet, scroll, inside)
+		return
 	var high := clampf(inside.get_combined_minimum_size().y, 80.0, maxf(room, 80.0))
 	if not is_equal_approx(high, scroll.custom_minimum_size.y):
 		scroll.custom_minimum_size.y = high
@@ -207,6 +216,7 @@ func _add_decided(into: VBoxContainer, decided: Array) -> void:
 func _add_next(into: VBoxContainer, title: String, what: Dictionary, lines: int) -> void:
 	var sheet: PanelContainer = look.told()
 	into.add_child(sheet)
+	_next = sheet
 	var all: VBoxContainer = look.column(3)
 	sheet.add_child(all)
 	var chapter: Dictionary = what.get("chapter", {})

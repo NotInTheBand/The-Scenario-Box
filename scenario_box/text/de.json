@@ -182,6 +182,7 @@
   "end.men_theirs": "Verluste des Gegners",
   "end.vehicles_ours": "Eigene Fahrzeuge verloren",
   "end.vehicles_theirs": "Fahrzeuge des Gegners zerstört",
+  "end.next": "Weiter: {title}",
   "end.endings": "Enden  ·  {found} von {all} gefunden",
   "end.anew": "Deine Kampagne steht bei „{title}“. „Weiter“ setzt sie hierher zurück, und was sie sich gemerkt hat, wird ersetzt.",
   "end.new": "neu",

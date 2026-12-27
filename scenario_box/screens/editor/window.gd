@@ -2000,7 +2000,7 @@ func _fill_brush() -> void:
 		_brush_pulls[f] = pull
 	if desk.tool.layer == "country.hills" and desk.tool.kind == "hill":
 		_add_roll(row)
-	_let_flow(row)
+	_let_flow(row, _side_box)
 
 
 # Hills all over the map at once. Also there before a tool is taken.
@@ -2085,7 +2085,7 @@ func _fill_side_of_houses() -> void:
 			var road: Button = parts.check(_say("many.road"), desk.many.road, func(on: bool) -> void: desk.many.road = on)
 			road.tooltip_text = _say("many.road_tip")
 			row.add_child(road)
-	_let_flow(row)
+	_let_flow(row, _side_box)
 
 
 # A row that goes on below where the window is narrow or the words are long.
@@ -2096,12 +2096,12 @@ func _flowing() -> HFlowContainer:
 	return row
 
 
-func _let_flow(row: HFlowContainer) -> void:
+func _let_flow(row: HFlowContainer, box: Control) -> void:
 	var wide := 0.0
 	for child in row.get_children():
 		wide += child.get_combined_minimum_size().x + 14.0
 	row.custom_minimum_size.x = minf(wide, maxf(_middle.size.x - 60.0, 200.0))
-	_side_box.reset_size()
+	box.reset_size()
 
 
 func side_choices() -> Array:
@@ -2115,7 +2115,7 @@ func _fill_land_note() -> void:
 	if not _land_note.visible:
 		return
 	parts.clear(_land_note)
-	var row: HBoxContainer = look.row(12)
+	var row := _flowing()
 	_land_note.add_child(parts.padded(row, 12, 6, 6))
 	var text: Label = look.label(_say("land.drawn" if desk.is_drawn(which) else "land.code"), 13, look.SOFT)
 	text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -2126,7 +2126,7 @@ func _fill_land_note() -> void:
 		row.add_child(parts.button(_say("land.all"), desk.own_all, "", _say("land.all_tip")))
 	elif not desk.is_drawn(which):
 		text.custom_minimum_size.y = 32
-	_land_note.reset_size()
+	_let_flow(row, _land_note)
 
 
 func _fill_list() -> void:

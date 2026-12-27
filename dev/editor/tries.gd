@@ -93,6 +93,10 @@ func _larger_text() -> void:
 	await t.move_to(w.view.get_global_transform_with_canvas() * middle)
 	var there: Vector2 = w.view.to_map(middle)
 	ok("the mouse means the place it is at: %s" % w._where_text.text, w._where_text.text == "%d, %d" % [roundi(there.x), roundi(there.y)])
+	desk.take_layer("country.woods")
+	await t._wait(0.2)
+	ok("where the land comes from is said within the map", w._land_note.visible and w._middle.get_global_rect().encloses(w._land_note.get_global_rect()))
+	await t.shot("81-land-note")
 	w.show_start()
 	await t._wait(0.2)
 	ok("the first page has everything inside", w._empty.find_children("*", "Button", true, false).all(func(b: Button) -> bool: return b.get_global_rect().end.x <= w._root.size.x))
@@ -1250,6 +1254,23 @@ func _fords() -> void:
 	little.find = func(_of: Dictionary) -> Dictionary: return w.view.survey
 	w.view.add_child(little)
 	ok("a small map knows its own rivers, so the ford is drawn there, too", await _until(func() -> bool: return little.map != null and not little.map.symbols.ford_of(edits.entry(ford)).is_empty()))
+	little.free()
+	# Below a briefing the ground goes on past the edge of the map, and what leaves the map goes on with it.
+	little = w._little_map(edits.scenario, false)
+	little.position = Vector2(400, 300)
+	little.size = Vector2(300, 200)
+	little.with_works = false
+	little.find = func(_of: Dictionary) -> Dictionary: return w.view.survey
+	w.view.add_child(little)
+	await _until(func() -> bool: return little.map != null)
+	var half: float = w.view.half
+	var ends := []
+	for thing in little._things.filter(func(one: Array) -> bool: return one[1] in ["country.roads", "country.rivers"]):
+		var drawn: PackedVector2Array = desk.map_data.points_of(thing[1], thing[2])
+		ends.append_array([drawn[0], drawn[-1]])
+	var far := func(p: Vector2) -> float: return maxf(absf(p.x), absf(p.y))
+	ok("below a sketch no road or river stops at the edge of the map", ends.any(func(p: Vector2) -> bool: return far.call(p) > half * 2.0) and not ends.any(func(p: Vector2) -> bool: return absf(far.call(p) - half) < 20.0))
+	ok("and the mission itself keeps its own", w.view.survey.country.rivers.values().all(func(r: Dictionary) -> bool: return desk.map_data.points_of("country.rivers", r).size() < 1 or far.call(desk.map_data.points_of("country.rivers", r)[-1]) < half * 1.5))
 	little.free()
 	await escape(2)
 	desk.choose([ford])

@@ -254,6 +254,7 @@
   "end.before": "Before: {time}",
   "end.again": "Play again",
   "end.easier_easy": "Try it on Easy",
+  "end.easier_says": "{level}: {what}",
   "end.easier_normal": "Try it on Normal",
   "end.saved": "From your save, {time}",
   "end.lobby": "Back to the lobby",

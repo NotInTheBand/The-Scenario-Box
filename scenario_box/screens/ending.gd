@@ -10,7 +10,7 @@ extends CanvasLayer
 ##   next (title of the next mission) or missing, next_is ({about, facts, chapter} as on the page, each may be missing), anew (title of the mission where the campaign stands, if "next" takes it back to here) or missing, warning (about the saved war) or missing, may (false: the host decides),
 ##   above (what the host did in Gods Eye View, as lines) or missing, keep (true: it can be kept as a scenario),
 ##   saved (battle time of a save one can go on from) or missing,
-##   easier ("easy" or "normal", to try the lost mission again on) or missing,
+##   easier ("easy" or "normal", to try the lost mission again on) or missing, easier_says (what is different there),
 ##   together (true: played with others, so all ways lead back to the lobby), testing (true: it was started from the editor),
 ##   helped (true: the host changed the battle in Gods Eye View)
 
@@ -150,6 +150,12 @@ func _ready() -> void:
 		all.add_child(look.gap(36))
 	if ending.has("anew"):
 		all.add_child(look.paragraph(look.say("end.anew", {title = ending.anew}), 2, 14, look.SOFT))
+		all.add_child(look.gap(12))
+	if ending.has("easier") and str(ending.get("easier_says", "")) != "":
+		# The briefing isn't read again, so this is the only place where the player hears of it.
+		var easier: Label = look.paragraph(look.say("end.easier_says", {level = look.say("level." + ending.easier), what = ending.easier_says}), 2, 15, look.SOFT)
+		easier.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		all.add_child(easier)
 		all.add_child(look.gap(12))
 	var foot: Container = look.flow(12) if ending.has("easier") else look.row(12)          # large and long words may need two rows for so many
 	# The main button stands at the right, where Play and Begin are, too. The first in the list is the main one.
@@ -322,14 +328,13 @@ func _add_record(into: VBoxContainer, record: Dictionary) -> void:
 		grid.add_theme_constant_override("h_separation", 24)
 		grid.add_theme_constant_override("v_separation", 6)
 		left.add_child(grid)
-		# Those that were found first, the new one before all others.
+		# Only those that were found, the new one before all others. How many are left stands above.
 		var fresh := found.filter(func(e: Dictionary) -> bool: return e.new)
 		var known := found.filter(func(e: Dictionary) -> bool: return not e.new)
-		var unseen := endings.filter(func(e: Dictionary) -> bool: return not e.seen)
-		for e in (fresh + known + unseen).slice(0, 6):
+		for e in (fresh + known).slice(0, 6):
 			grid.add_child(_ending_line(e))
-		if endings.size() > 6:
-			left.add_child(look.label(look.say("page.more_problems", {count = endings.size() - 6}), 14, look.FAINT))
+		if found.size() > 6:
+			left.add_child(look.label(look.say("page.more_problems", {count = found.size() - 6}), 14, look.FAINT))
 	var right: VBoxContainer = look.column(8)
 	right.custom_minimum_size.x = 330
 	_numbers.resized.connect(func() -> void: right.custom_minimum_size.x = _numbers.size.x)      # one column with those above
@@ -388,8 +393,8 @@ func _ending_line(e: Dictionary) -> HBoxContainer:
 	var line: HBoxContainer = look.row(10)
 	line.custom_minimum_size.x = 236
 	line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	line.add_child(look.mark("done" if e.seen else "open", look.GOOD if e.seen else look.FAINT, 18))
-	var name: Label = look.paragraph(e.title if e.seen else look.say("page.unseen"), 2, 15, look.INK if e.seen else look.FAINT)
+	line.add_child(look.mark("done", look.GOOD, 18))
+	var name: Label = look.paragraph(e.title, 2, 15, look.INK)
 	name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	line.add_child(name)
 	if e.new:

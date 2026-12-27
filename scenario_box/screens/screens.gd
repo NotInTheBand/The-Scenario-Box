@@ -394,6 +394,8 @@ func begin_scenario(play: Dictionary) -> void:
 	_talk.look = look
 	_talk.portrait_script = _scripts.portrait
 	_talk.at_left = play.get("builds", false)
+	if play.get("alone", true) and _table(play.get("data")).get("briefing") is Array:
+		_talk.read_before = _briefing_of_play(false).goals.map(func(goal: Dictionary) -> String: return goal.text)
 	_talk.answered.connect(func(ask: int, choice: int) -> void:
 		said.emit({m = "answer", ask = ask, choice = choice, seat = _play.get("seat", "")}))
 	_talk.called.connect(func(what: String) -> void: said.emit({m = "call", call = what, seat = _play.get("seat", "")}))
@@ -1032,6 +1034,9 @@ func _end(message: Dictionary) -> void:
 	var lower: int = levels.find(_play.get("level", "")) - 1
 	if not won and _play.get("alone", true) and lower >= 0 and levels[lower] in ["easy", "normal"]:
 		shown.easier = levels[lower]
+		shown.easier_says = _words(_table(_table(_table(_play.data).get("difficulty")).get("says")).get(levels[lower], ""))
+		if shown.easier_says == "":
+			shown.easier_says = look.say("level.%s_help" % levels[lower])
 	_talk.clear()
 	_remove(_signs)
 	_signs = null

@@ -60,6 +60,7 @@ var _goals := {}
 var _goal_rows := {}
 var _changed := {}            # name of a goal -> when its state changed. Missing if that was before we looked
 var _began := -1.0            # battle time of the first `tick`. Later than a few seconds, and a saved battle goes on
+var read_before := []         # the goals that stood in the briefing
 var _settles := INF           # when the list has to be made anew, because something isn't fresh any more
 var _news := []               # what is to be told at the top about goals: [kind, text, goal, state]
 var _told: PanelContainer
@@ -575,6 +576,9 @@ func show_goal(goal: Dictionary) -> void:
 	_goals[goal.goal] = goal
 	# What a saved battle, or one that somebody joins late, brings along at once is no news.
 	var known := _began > 3.0 and now - _began < 1.5
+	# Nor is what the player has just read in the briefing.
+	if before == null and goal.state == "open" and now < 4.0 and str(goal.text) in read_before:
+		known = true
 	if (before == null or before.state != goal.state) and not known:
 		_changed[goal.goal] = now
 		if goal.state in ["open", "done", "failed"] and str(goal.text) != "":

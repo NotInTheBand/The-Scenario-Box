@@ -677,6 +677,16 @@ func _levels(levels: Array, says: Variant) -> Control:
 		tell.call()
 		level_picked.emit(to))
 	chips.custom_minimum_size.x = look.px(330)
+	# Room for the longest of them, so that the buttons stay under the mouse.
+	var now := level
+	var font: Font = help.get_theme_font("font")
+	for one in levels:
+		level = one
+		tell.call()
+		var high: float = font.get_multiline_string_size(help.text, HORIZONTAL_ALIGNMENT_LEFT, look.px(330), look.px(13), help.max_lines_visible).y
+		help.custom_minimum_size.y = maxf(help.custom_minimum_size.y, high)
+	help.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	level = now
 	tell.call()
 	both.add_child(chips)
 	both.add_child(help)

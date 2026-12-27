@@ -1538,6 +1538,7 @@ func _fill_mission() -> void:
 	_right.visible = _left.visible
 	_find.placeholder_text = _say("list.find" if desk.work == "map" else "list.find_all")
 	if on:
+		_where.visible = false           # it tells where the pointer is on the map
 		_mission_sheet.fill()
 
 
@@ -4588,6 +4589,7 @@ func dry_run(test := "", back := {}) -> void:
 		_say_not_yet(wrong[0].text if not wrong.is_empty() else "")
 		return
 	desk.choose([])
+	_put_toast_away()           # what was said about the map or a sheet is over with it
 	_problems_were = _problem_box.visible
 	_problem_box.visible = false
 	_details.visible = false

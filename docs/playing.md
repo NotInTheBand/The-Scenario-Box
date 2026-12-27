@@ -47,23 +47,27 @@ Without a briefing of its own a scenario starts straight away. With others nobod
 
 ## 3. In battle
 
-1. Title, then goals at the right, talks at the bottom, notices at the top, names above people. A new goal, and one that is done or failed, is also told at the top for a few seconds, after the title. In the list the open ones come first, a new one says so, and what was done a while ago is only counted. An open goal with a place has a sign there, and so have words that the maker wrote on the map.
+1. Title, then goals at the right, talks at the bottom, notices at the top, names above people. A new goal, and one that is done or failed, is also told at the top for a few seconds, after the title. Goals that somebody alone has just read in the briefing are not told once more. In the list the open ones come first, a new one says so, and what was done a while ago is only counted. An open goal with a place has a sign there, and so have words that the maker wrote on the map.
 2. When the story points to a place, a blue sign stands there for 20 seconds. If the place isn't in the window, the sign waits at its edge with an arrow. **F5** turns the view there, and pressed again to the place before.
 3. A choice shows its answers, how long there is, and what counts if nobody answers.
-4. While the game's own pause menu is open, a bar lies above it with the scenario's name and the time. **Goals and talks** shows all goals and everything that was said, with answers. **Start over** and **Back to Scenarios** ask once more, then do it. Starting over is quick, but craters stay, and so does what was destroyed. The bar says so and offers a fresh map beside it, which is loaded anew. In a try from the editor the last one leads back there.
+4. While the game's own pause menu is open, a bar lies above it with the scenario's name and the time. **Goals and talks** shows all goals and everything that was said, with answers, below the words of the briefing. **Start over** and **Back to Scenarios** ask once more, then do it. Starting over is quick, but craters stay, and so does what was destroyed. The bar says so and offers a fresh map beside it, which is loaded anew. In a try from the editor the last one leads back there.
 5. Alone, the bar also has **Save**. Each scenario has one save, so it asks before it replaces one. Whoever leaves without having saved in this pause is asked whether they want that. A battle that was saved on the game's own page brings its story back, too, when it is loaded there.
 6. After **Continue** the battle stands still under the pause menu, with goals and talks as they were, at the difficulty it was begun with. **Start over** begins the whole mission anew, always on a fresh map. The save stays until it is replaced or deleted, also after a victory.
 7. With others the bar has only **Goals and talks**, because one player alone can't start over or end the battle for everyone. A player who joined later reads there what was said since.
 8. The game's own menu still leads to the main menu.
 9. A line with a recording is heard, and its text can be read as well. The recording waits when the battle stands still. Music gets softer while somebody speaks. Without the file, for a player who took the scenario without its voices, the text is there as always. Voices, music and subtitles have a row each in the options.
 
+   A short soft tone goes with what is told about a goal at the top, upwards for good news and downwards for a goal that failed, and with a question that waits for this player. The tones are worked out in `chime.gd`, so they are nobody's recording. They have a channel and a row in the options of their own, too. Nobody has heard them in a real battle yet (December 2026).
+
 ## 4. The end
+
+For the first two seconds only the ending's name stands over the battlefield, and nothing can be pressed, so that a click meant for the battle never chooses something (`last_look` in `ending.gd`; not in a try from the editor). Then:
 
 1. Won or lost above the ending's own name, its text, goals, time and losses. What the story asked and what was answered stands below the goals. The ending can be read aloud and have music, both until this screen is left.
 2. The main button stands at the right, where Play and Begin are, too. Alone: Scenarios, Play again, Main menu, and after a defeat first **From your save**, if there is one. After a defeat on Normal or Hard, **Try it on Easy** (or Normal) starts it anew one step easier. That level then stays chosen, as if picked on the page. With others it says who played which role, and against each other which side won. There is one button for everybody then, **Back to the lobby**, and guests read that the host can start the next battle from there.
 3. If the saved war isn't what it was before, a warning says so and offers to put the copy back.
 
-4. Beside the goals stand the time, the scores as they stood in the end ("West · You 180 of 180") and the losses. Below them the endings found so far, the new one first, and the best time. Endings not seen yet only show that they exist.
+4. Beside the goals stand the time, the scores as they stood in the end ("West · You 180 of 180") and the losses. Below them the endings found so far, the new one first, and the best time. How many are left to find stands above them. After a defeat a line above the buttons says what is different on the easier level.
 5. **Next mission** (or **Play it next** outside of a campaign) leads on. Above it stands what that mission is about, and whether the answers led there. In a campaign it goes where the maker says for this ending, also after a defeat, and takes along what the campaign remembers. Otherwise it is the next scenario of the same mod that isn't won, after a victory. Ours count as one mod. After the last mission of a campaign the screen says that it is over, how many of its endings were found and which missions were never seen, and then leads to something else.
 
 6. If the host changed the battle in Gods Eye View, the closing screen lists what they did, for everybody. The host can keep it there as a scenario of their own, with **Keep as a scenario**.

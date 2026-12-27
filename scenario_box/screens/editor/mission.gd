@@ -150,7 +150,7 @@ func about(id: String) -> String:
 		"groups":
 			if _yes(e.get("waits")):
 				return say("mission.waits")
-			return title("seats." + e.seat) if e.get("seat") is String else say("led." + leader(e))
+			return title("seats." + e.seat) if e.get("seat") is String else say("acts." + acts(e))
 		"events":
 			return say("mission.off") if _yes(e.get("off")) else ""
 		"own_steps":
@@ -203,6 +203,17 @@ func leader(e: Dictionary) -> String:
 	return "ai" if side is Dictionary and side.get("led_by") is String and side.led_by == "ai" else "story"
 
 
+## The same in the words of the panel: what they do from the start.
+func acts(e: Dictionary) -> String:
+	var led := leader(e)
+	if led != "story":
+		return "hunt" if led == "ai" else led
+	var order: Variant = e.get("order")
+	if not order is Dictionary or not order.get("do") is String:
+		return "wait"
+	return "defend" if order.do == "hold" else "orders"
+
+
 ## What a group does in the battle with who leads it and its order, in a sentence. An order can also come from a step.
 func does_what(e: Dictionary, order: Variant = null) -> String:
 	var led := leader(e)
@@ -213,7 +224,15 @@ func does_what(e: Dictionary, order: Variant = null) -> String:
 		return say("does.%s_free" % led)
 	if led == "ai":
 		return say("does.ai_aim" if what in AIMS else "does.ai_no_more")
-	return say("does.story")
+	return say("does.defend" if what == "hold" else "does.story")
+
+
+## Whether this is somebody of the players' side whom no player leads and who has nowhere to go: they may be meant to be freed.
+func waits_for_help(id: String) -> bool:
+	var group: String = id if part_of(id) == "groups" else (group_with(name_of(id)) if part_of(id) == "people" else "")
+	var e: Variant = entry(group) if group != "" else null
+	return e is Dictionary and side_of(group) in led_by_players() and acts(e) in ["wait", "frozen"] and not _yes(e.get("waits")) \
+		and e.get("people") is Array and not e.people.is_empty()
 
 
 ## Who leads a side, with all that has to follow: a role for players and the groups they get, and whose the goals are. Says in

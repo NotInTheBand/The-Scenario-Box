@@ -58,6 +58,7 @@ func _fill_now() -> void:
 		return
 	if window.fill_helper_side(_all):
 		return
+	window.last_try.fill(_all)
 	window.first_steps.fill(_all)
 	if desk.work == "mission":
 		mission_details.fill(_all)
@@ -67,6 +68,11 @@ func _fill_now() -> void:
 		_one(desk.chosen[0])
 	else:
 		_many()
+
+
+## Back to the top, for what is new there.
+func to_top() -> void:
+	(get_child(0) as ScrollContainer).scroll_vertical = 0
 
 
 ## Puts the cursor into the name of what is chosen.

@@ -1058,6 +1058,8 @@ func _open_now(folder: String, name: String, copy: bool, kept := {}) -> bool:
 	# Who opens a mission wants to see who is in it. A map without anybody begins with the map.
 	if not mission.all_of("groups").is_empty():
 		set_work("mission")
+		if copy:
+			desk.take_layer("groups")
 	if not kept.is_empty():
 		_take_scripts(files.kept_file())
 	return true
@@ -1317,6 +1319,7 @@ func check() -> void:
 	if _mission_sheet.visible:
 		_mission_sheet.show_problems()
 	_details.mission_details.show_problems()
+	first_steps.follow()
 	_fill_problems()
 	_fill_top()
 
@@ -1625,16 +1628,24 @@ func _fill_top() -> void:
 	_redo.tooltip_text = _say("top.redo", {"what": edits.redo_text()}) if open and edits.can_redo() else ""
 	for b in [_undo, _redo]:
 		b.get_meta("sign").colour = Color(look.INK, 0.35 if b.disabled else 1.0)
-	var bad: int = found.filter(func(f: Dictionary) -> bool: return f.level != "note").size()
-	var mission_waits: bool = desk.work == "map" and _mission_errors > 0
-	_count.tooltip_text = _say("problems.mission", {"count": _mission_errors}) if mission_waits else ""
+	var some: Array = found.filter(func(f: Dictionary) -> bool: return open and not first_steps.covers(f))
+	var bad: int = some.filter(func(f: Dictionary) -> bool: return f.level != "note").size()
+	var begun: int = first_steps.left() if open and desk.work == "mission" and bad == 0 and first_steps.is_wanted() else 0
+	var waits: int = _left_in_mission()
+	var mission_waits: bool = desk.work == "map" and waits > 0
+	_count.tooltip_text = _say("problems.mission", {"count": waits}) if mission_waits else ""
 	_count.text = _say("problems.none_map" if mission_waits else "problems.none") if bad == 0 else (_say("problems.one") if bad == 1 else _say("problems.many", {"count": bad}))
 	if _is_narrow:
 		_count.tooltip_text = _count.text
 		_count.text = "" if bad == 0 else str(bad)
 	_count.get_meta("sign").kind = "good" if bad == 0 else "warn"
-	var worst: bool = found.any(func(f: Dictionary) -> bool: return f.level == "error")
+	var worst: bool = some.any(func(f: Dictionary) -> bool: return f.level == "error")
 	var tone: Color = look.GOOD if bad == 0 else (look.THEIRS if worst else look.WARN)
+	if begun > 0:
+		_count.text = str(begun) if _is_narrow else (_say("problems.steps_left", {"count": begun}) if begun > 1 else _say("problems.step_left"))
+		_count.tooltip_text = _say("problems.steps_tip")
+		_count.get_meta("sign").kind = "open"
+		tone = look.ACCENT
 	_count.get_meta("sign").colour = tone
 	parts.tint(_count, Color.TRANSPARENT if bad == 0 else tone)
 	parts.ink(_save, look.INK if open and not is_saved() else look.FAINT)
@@ -1707,6 +1718,8 @@ func _layer_row(which: String) -> Control:
 	inside.offset_left = 10
 	row.add_child(inside)
 	var count: int = mission.briefing().size() if which == "briefing" else missions.missions().size() if which == "campaign" else (0 if which in mission.ALONE else desk.ids(which).size())
+	if which == "people":        # those whom the pack shares stand in the list as well
+		count += mission.shared.keys().filter(func(p: Variant) -> bool: return not mission.all_of("people").has(p)).size()
 	# What a mission can't do without and what has something in it stands out. The rest waits quietly.
 	var matters: bool = on or count > 0 or which in BASICS
 	var name: Label = look.label(_say("layer." + which), 14, look.FAINT if hidden else (look.INK if matters else look.SOFT), 560 if on else 480)
@@ -2805,18 +2818,25 @@ func _fit_problems() -> void:
 
 func _fill_problems() -> void:
 	parts.clear(_problems)
+	var some: Array = found.filter(func(f: Dictionary) -> bool: return not first_steps.covers(f))
 	# While the maker works on something, the panel above needs the room. Then the others say in one line that they are there.
-	var brief: bool = not desk.chosen.is_empty() and found.size() > 1
+	var brief: bool = not desk.chosen.is_empty() and some.size() > 1
 	_problems_for = desk.chosen.duplicate()
 	var whole := 0
-	for f in found.slice(0, 60):
+	for f in some.slice(0, 60):
 		var own: bool = str(f.get("id", "")) in desk.chosen and whole == 0
 		whole += 1 if own else 0
 		_problems.add_child(_problem_row(f, brief and not own))
-	if desk.work == "map" and _mission_errors > 0:
-		_problems.add_child(parts.button(_say("problems.to_mission", {"count": _mission_errors}), set_work.bind("mission"), "", "Ctrl+2"))
-	if found.is_empty():
-		_problems.add_child(parts.padded(look.paragraph(_say("problems.good" if desk.work == "map" else "problems.good_mission"), 3, 13, look.FAINT), 8, 2))
+	var waits := _left_in_mission()
+	if desk.work == "map" and waits > 0:
+		_problems.add_child(parts.button(_say("problems.to_mission", {"count": waits}), set_work.bind("mission"), "", "Ctrl+2"))
+	if some.is_empty():
+		_problems.add_child(parts.padded(look.paragraph(_say("problems.good" if desk.work == "map" else ("problems.good_mission" if found.is_empty() else "problems.good_so_far")), 3, 13, look.FAINT), 8, 2))
+
+
+# What a mission still needs, seen from the side of the map: the steps of the list while there is one, or else its mistakes.
+func _left_in_mission() -> int:
+	return maxi(first_steps.left(), 1) if _mission_errors > 0 and desk.edits != null and first_steps.is_wanted() else _mission_errors
 
 
 var _problems_for := []            # what was chosen when they were listed
@@ -3928,7 +3948,15 @@ func _offer_orders(add: Callable, p: Vector2) -> void:
 	var some: Array = desk.chosen.duplicate()
 	# Players give their groups orders of their own. What the game's AI leads changes over to the triggers.
 	if some.any(func(id: String) -> bool: return mission.leader(mission.entry(id)) == "player"):
-		add.call("menu.no_order", "", Callable(), false)
+		if some.size() == 1:
+			add.call("menu.bring_here", "", func() -> void: _bring_here(some[0], p))
+		add.call("menu.go_alone", "", func() -> void:
+			mission._as_one(_say("do.order"), func() -> void:
+				var place := _place_at(p, some)
+				if place != "":
+					for id in some:
+						mission.change(id, {"owner": "story", "seat": null})
+					_first_order(some, "move", {"place": place})))
 		return
 	var there := _under(p)
 	# What is offered after the first order has the keys, because that is what one does again and again.
@@ -3984,12 +4012,28 @@ func _under(p: Vector2) -> Dictionary:
 	return out
 
 
+# The goal to bring a player's group to this spot.
+func _bring_here(id: String, p: Vector2) -> void:
+	mission._as_one(_say("do.add", {"what": _say("one.goal")}), func() -> void:
+		var place := _place_at(p, [id])
+		if place != "":
+			quick._new_goal({"do": "reach", "group": mission.name_of(id), "place": place, "share": "all"}, true))
+
+
 # The area there, or a new one for these groups. "" when there is no room for more.
 func _place_at(p: Vector2, some: Array) -> String:
 	var area: String = _under(p).area
 	if area != "":
 		return area
-	area = desk.name_of(mission.add("places", desk.map_data.fresh("places", "", p.round()), _say("order.point", {"who": desk.title_of(some[0])})))
+	# In the middle of a town the whole town is meant.
+	area = desk.name_of(desk.middle_of_town(p))
+	if area != "":
+		return area
+	var made: Dictionary = desk.map_data.fresh("places", "", p.round())
+	var called: String = desk.name_near(p)
+	if called != "":
+		made["name"] = called
+	area = desk.name_of(mission.add("places", made, called if called != "" else _say("order.point", {"who": desk.title_of(some[0])})))
 	if area == "":
 		toast(desk.edits.why)
 	return area
@@ -4713,14 +4757,14 @@ func _played(message: Dictionary) -> void:
 	var text := _say("play.left", {"time": look.clock(message.seconds)})
 	if message.get("ended", false):
 		text = _say("play.won" if message.won else "play.lost", {"time": look.clock(message.seconds)})
+	var outcome := text
 	var silent: Array = message.get("never_ran", []).map(func(n: Variant) -> String: return mission.title("events." + str(n)))
 	if not silent.is_empty():
 		var some: String = ", ".join(silent.slice(0, 3)) + (_say("play.more") if silent.size() > 3 else "")
 		text += " " + _say("play.never_ran_one" if silent.size() == 1 else "play.never_ran", {"count": silent.size(), "what": some})
-	last_try.take(message.get("log", []), text)
+	last_try.take(message.get("log", []), outcome, message)
+	_details.to_top()
 	refresh_all()
-	if not silent.is_empty():
-		text += " " + _say("last.where")
 	toast(text, 10.0)
 	if _walk_next:
 		_walk_next = false

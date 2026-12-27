@@ -1098,19 +1098,27 @@ func _fill_waiting() -> void:
 
 ## What keeps a trigger from running, in words.
 func missing(n: String) -> Array:
-	var w: Dictionary = run.engine.why_not(n)
+	return why_in_words(run.engine.why_not(n))
+
+
+## What the story engine says about a trigger that hasn't run, in the maker's words. `is_over` after a battle: then it says what it
+## waited for, and only numbers that the maker wrote are compared.
+func why_in_words(w: Dictionary, is_over := false) -> Array:
 	if w.is_empty():
 		return []
 	if w.why != "":
 		return [window.named(w.why)]
 	var out := []
 	for c in w.conditions:
-		if not c.met and out.size() < 4:
-			var told_: Dictionary = window.tell.condition(c.condition, "", c["not"])
-			var text := _as_sentence(window.tell.plain(told_))
-			if c.has("have") and not c.have is Dictionary and not c.have is Array and not c.have is bool:
-				text += ". " + _say("now", {"have": look.clock(c.have) if c.condition.has("after") else mission.shown("", str(int(c.have)) if c.have is float and c.have == floorf(c.have) else c.have)})
-			out.append(text)
+		if c.met or out.size() >= (4 if not is_over else 12):
+			continue
+		var text := _as_sentence(window.tell.plain(window.tell.condition(c.condition, "", c["not"])))
+		if is_over:
+			text = look.say("map.last.waited", {"what": text.left(1).to_lower() + text.substr(1) if c.condition.has("after") else text})
+		var counts: bool = not is_over or ["after", "at_least", "at_most", "half"].any(func(key: String) -> bool: return c.condition.has(key))
+		if counts and c.has("have") and not c.have is Dictionary and not c.have is Array and not c.have is bool:
+			text += ". " + _say("was" if is_over else "now", {"have": look.clock(c.have) if c.condition.has("after") else mission.shown("", str(int(c.have)) if c.have is float and c.have == floorf(c.have) else c.have)})
+		out.append(text)
 	if out.is_empty() and w.has("held_needs"):
 		out.append(_say("held", {"now": look.clock(w.held), "needs": look.clock(w.held_needs)}))
 	return out
@@ -1163,6 +1171,10 @@ func _fill_foot() -> void:
 	_note.custom_minimum_size.x = 160
 	_note.tooltip_text = look.plain(text, 400)
 	_foot.add_child(_note)
+	# Everybody forgets the minutes that players read in the list, and here somebody has just counted them.
+	var took := ceili(run.t / 60.0)
+	if _ended and _by_itself != null and run.engine.ended() and run.engine.report().result == "won" and not window.last_try.is_about_right(took):
+		_foot.add_child(parts.button(look.say("map.last.minutes", {"minutes": took}), window.last_try.take_minutes.bind(took), "", look.say("map.last.minutes_tip", {"minutes": int(window.last_try._said_minutes())})))
 	var travel: LineEdit = parts.field(plan.travel, _set_travel, "", 6)
 	travel.custom_minimum_size.x = 64
 	travel.size_flags_horizontal = Control.SIZE_SHRINK_END

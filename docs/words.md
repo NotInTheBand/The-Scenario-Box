@@ -1795,7 +1795,7 @@ The `do` of an order.
 | `move` | Go to the place, or along a path to its end. Once there, they stay. | `place` or `along` |
 | `attack` | Take the place. Done when they are there and no enemy is. | `place` |
 | `hold` | Go to the place, stay there and fight from it. They also man the machine guns that their side has there. | `place` |
-| `withdraw` | Get back to the place and avoid fighting. | `place` or `along` |
+| `withdraw` | Get back to the place and avoid fighting. In a fight they lay smoke, then some fire while the others run. | `place` or `along` |
 | `ride` | Climb aboard. `vehicle` is a group with room for them. Then order that group to move. | `vehicle` |
 | `unload` | Climb out where they are. |  |
 | `search` | Go there carefully and look around for a while. Done when the time is over, or as soon as they see an enemy. | `place` |

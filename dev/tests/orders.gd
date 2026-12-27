@@ -25,7 +25,7 @@ class Field:
 	func walk_on(_units, _how, _at) -> void: pass
 	func drive_on(_units, _at, _reach) -> void: pass
 	func stop_pushing(_units) -> void: pass
-	func stay(_units) -> void: pass
+	func stay(_units, _but_back := false) -> void: pass
 	func leave_guns(_units) -> void: pass
 	func is_artillery(_x) -> bool: return true
 

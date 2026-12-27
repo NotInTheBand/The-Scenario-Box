@@ -44,6 +44,7 @@
   "values": {
     "led": { "type": "switch", "start": false, "note": "The player leads the ambush by now" },
     "in_sight": { "type": "switch", "start": false },
+    "half_found": { "type": "switch", "start": false, "note": "One of the two groups was seen before the trap was sprung" },
     "to_reserve": { "type": "number", "start": 0, "least": 0, "most": 120 },
     "from_west": {
       "type": "number",
@@ -147,6 +148,7 @@
       "lines": [{ "who": "okoro", "say": "@ambush.sprung.1", "by": "shout" }, { "who": "lenz", "say": "@ambush.sprung.2", "by": "shout" }]
     },
     "found": { "kind": "battle", "lines": [{ "who": "okoro", "say": "@ambush.found.1", "by": "shout" }] },
+    "half_found": { "kind": "battle", "lines": [{ "who": "okoro", "say": "@ambush.half_found.1", "by": "shout" }] },
     "carrier": { "kind": "battle", "lines": [{ "who": "lenz", "say": "@ambush.carrier.1", "by": "shout" }] },
     "around_it": { "kind": "battle", "lines": [{ "who": "lenz", "say": "@ambush.around_it.1", "by": "shout" }] },
     "escort_down": { "kind": "battle", "lines": [{ "who": "okoro", "say": "@ambush.escort_down.1", "by": "shout" }] },
@@ -227,7 +229,7 @@
       "when": { "enters": "in_sight", "who": "trucks" },
       "do": [
         {
-          "if": { "not": { "value": "led" } },
+          "if": { "all": [{ "not": { "value": "led" } }, { "not": { "value": "half_found" } }] },
           "then": [
             { "event": "now", "on": true },
             { "set": "in_sight", "to": true },
@@ -248,8 +250,37 @@
         { "talk": "now", "meanwhile": true }
       ]
     },
+    "ambushers_found": {
+      "note": "Only those who were found get up. The others stay hidden, until the player calls or the trucks are in the trap",
+      "when": { "all": [{ "shot_at": "ambushers" }, { "not": { "value": "led" } }] },
+      "do": [
+        { "owner": "ambushers", "to": "player" },
+        { "if": { "not": { "value": "half_found" } }, "then": [{ "talk": "half_found", "meanwhile": true }] },
+        { "set": "half_found", "to": true },
+        { "set": "in_sight", "to": true },
+        { "event": "now", "on": true }
+      ]
+    },
+    "gunners_found": {
+      "note": "Only those who were found get up. The others stay hidden, until the player calls or the trucks are in the trap",
+      "when": { "all": [{ "shot_at": "gunners" }, { "not": { "value": "led" } }] },
+      "do": [
+        { "owner": "gunners", "to": "player" },
+        { "if": { "not": { "value": "half_found" } }, "then": [{ "talk": "half_found", "meanwhile": true }] },
+        { "set": "half_found", "to": true },
+        { "set": "in_sight", "to": true },
+        { "event": "now", "on": true }
+      ]
+    },
     "hand_over": {
-      "when": { "any": [{ "enters": "trap", "who": "trucks" }, { "shot_at": "ambushers" }, { "shot_at": "gunners" }, { "after": "4:00" }] },
+      "when": {
+        "any": [
+          { "enters": "trap", "who": "trucks" },
+          { "after": "0:45", "since": "ambushers_found" },
+          { "after": "0:45", "since": "gunners_found" },
+          { "after": "4:00" }
+        ]
+      },
       "do": [
         { "event": "now", "on": false },
         { "owner": "ambushers", "to": "player" },

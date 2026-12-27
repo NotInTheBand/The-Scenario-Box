@@ -2298,9 +2298,10 @@ func _rise(n: String) -> void:
 func _stay(n: String, o: Dictionary) -> void:
 	if _groups[n].owner != "story":
 		return
-	field.stay(_units(n))
+	var back: bool = o["do"] == "withdraw"
+	field.stay(_units(n), back)
 	if not o.quiet:
-		_groups[n]["home"] = {"at": o.way[-1], "radius": maxf(o.radius, HOME), "next": _clock + BACK}
+		_groups[n]["home"] = {"at": o.way[-1], "radius": maxf(o.radius, HOME), "next": _clock + BACK, "back": back, "coming": back}
 	if o["do"] == "hold" and not o.quiet:
 		_gunners[n] = {"at": o.way[-1], "radius": o.radius, "next": _clock}
 	if o.quiet:
@@ -2330,14 +2331,26 @@ func _tend_hidden() -> void:
 
 # After their order some go from cover to cover and never settle (seen in the real game, December 2026: up to 46 m away).
 # While no enemy is near, whoever has strayed too far is called back and stays around there.
+# Whoever was told to pull back out of a fight mustn't stay behind in it. So they are called with enemies near, too, but only
+# from farther away, because around their new place they may look for cover.
 func _call_back() -> void:
 	for n in _groups:
 		var h: Dictionary = _groups[n].home
-		if h.is_empty() or _clock < h.next:
+		if h.is_empty() or _groups[n].owner != "story":
+			continue
+		if h.get("coming", false):
+			if field.fall_back_still(_units(n)):
+				continue
+			h.coming = false
+			h.next = _clock + BACK
+			field.stay(_units(n))
+		if _clock < h.next:
 			continue
 		h.next = _clock + BACK
-		if _groups[n].owner == "story" and not _enemy_near(n):
+		if not _enemy_near(n):
 			field.call_back(_groups[n].men, h.at, h.radius)
+		elif h.get("back", false):
+			field.call_back(_groups[n].men, h.at, h.radius * 2.0, true)
 
 
 # Whoever holds a place mans the guns that stand there, also after a gunner has fallen. In a battle that was loaded, those

@@ -3,10 +3,10 @@
   "seed": 1,
   "minutes": 20,
   "travel": "1:30",
-  "note": "Somebody is shot at before the trucks are there. The trucks still stop at the hole in the road",
+  "note": "The rocket teams are shot at before the trucks are there. The others stay down, and the trucks still stop at the hole in the road",
   "then": [
     { "at": "0:50", "shoot_at": "gunners" },
     { "at": "1:50", "kill": "trucks" }
   ],
-  "expect": { "ending": "loud_morning", "ran": ["hand_over", "spring_the_trap"], "never": ["trucks_away"] }
+  "expect": { "ending": "loud_morning", "ran": ["gunners_found", "hand_over", "spring_the_trap"], "never": ["trucks_away"] }
 }

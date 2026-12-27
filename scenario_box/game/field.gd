@@ -108,7 +108,11 @@ const HALT_NEEDS := {"units/soldier.gd": ["halt", "stop_aiming"]}
 const GUN_NEEDS := {"core/game.gd": ["nests"], "units/mg_nest.gd": ["manned", "order_to_man", "stand_down", "gunner", "walker", "team"], "units/soldier.gd": ["on_gun"]}
 ## For sending each man by himself when an attack has come to a halt. Without it the squad is only told once more.
 const PUSH_NEEDS := {"ai/soldier_brain.gd": ["take_order", "clear_order"]}
+## For pulling out of a fight. Without it they are only told where to go, and whoever is under fire stays there.
+const BACK_NEEDS := {"ai/tactical_retreat.gd": ["can", "stop", "retreating", "in_contact"], "ai/squad.gd": ["retreat"]}
+const BACK_THERE := 25.0         # metres from the place where nobody has to fight their way back any more
 const PUSHED := &"scenario_pushed"     # on a squad whose men have an order each: where to
+const OWN_PLACE := 11.0          # metres around it in which each of them may look for cover
 const BESIDE := 4.0              # metres between their places
 const SENT_TO := &"scenario_attack"    # on an order to attack that is ours: where to
 
@@ -833,8 +837,11 @@ func only_select(may: Callable) -> bool:
 
 # --- Orders ------------------------------------------------------------------------------------
 
-func stay(units: Array) -> void:
+## With `but_back` those who are still fighting their way back go on.
+func stay(units: Array, but_back := false) -> void:
 	for sq in squads_of(able(units)):
+		if but_back and _is_falling_back(sq):
+			continue
 		_let_go_of(sq)
 		var on_foot: Array = sq.alive().filter(func(b): return not is_instance_valid(b.body.carrier)).map(func(b): return b.body)
 		script("modes/sandbox_goals.gd").hold_squad(sq)
@@ -847,7 +854,8 @@ func stay(units: Array) -> void:
 
 
 ## Whoever of these men is farther than `radius` from a place comes back to where the others are. Gunners stay at their guns.
-func call_back(men: Array, at: Vector3, radius: float) -> void:
+## `through`: they don't stop for a fight on the way.
+func call_back(men: Array, at: Vector3, radius: float, through := false) -> void:
 	if not _can(PUSH_NEEDS):
 		return
 	var here: Array = on_foot(men).filter(func(m): return is_instance_valid(m.brain) and m.get("on_gun") == null)
@@ -858,7 +866,11 @@ func call_back(men: Array, at: Vector3, radius: float) -> void:
 	for i in here.size():
 		if not here[i] in near:
 			var beside := Vector2.from_angle(i * 2.4) * minf(BESIDE, radius * 0.5)
-			here[i].brain.take_order(Vector3(at.x + beside.x, 0.0, at.z + beside.y))
+			var to := Vector3(at.x + beside.x, 0.0, at.z + beside.y)
+			if through:
+				here[i].brain.take_order(to, null, OWN_PLACE, true)
+			else:
+				here[i].brain.take_order(to)
 
 
 ## Sends somebody of these men to every gun of theirs around this place that nobody has.
@@ -1046,6 +1058,8 @@ func go(units: Array, how: String, at: Vector3) -> void:
 # Whoever storms from far away stops halfway, so they advance until they are close. An order to walk isn't enough for that:
 # with it they stop at the first enemy they meet and shoot it out there. The game's own order to attack goes on.
 func _send_squad(sq, how: String, at: Vector3) -> void:
+	if how == "WITHDRAW" and _fall_back(sq, at):
+		return
 	_let_go_of(sq)
 	_forget_own_orders(sq)
 	if how == "MOVE" or how == "ASSAULT" and not _close(sq, at):
@@ -1064,6 +1078,40 @@ func _send_squad(sq, how: String, at: Vector3) -> void:
 	sq.sent_alone.clear()
 
 
+# Whoever is told to pull back in the middle of a fight stays in it (seen in the real game, December 2026: a squad was lost to
+# the last man where it stood). So they do it as Defilade's own soldiers can: smoke first, then some fire while the others
+# run. True if they are at it, or have just begun. False if there is no fight, or this version of the game can't.
+func _fall_back(sq, at: Vector3) -> bool:
+	if not _can(BACK_NEEDS):
+		return false
+	var way := script("ai/tactical_retreat.gd")
+	if way.retreating(sq):
+		if flat(sq.retreat.dest).distance_to(flat(at)) < 1.0:
+			return true
+		way.stop(sq)
+	if flat(sq.centre()).distance_to(flat(at)) <= BACK_THERE or not way.can(sq) or not way.in_contact(sq):
+		return false
+	var kind = way.get_script_constant_map().get("Op")
+	var op = kind.new() if kind is GDScript else null
+	if op == null or not op.has_method("begin") or not op.has_method("step") or not "T" in op or not "dest" in op:
+		return false
+	_let_go_of(sq)
+	_forget_own_orders(sq)
+	op.T = way
+	sq.retreat = op
+	op.begin(game(), sq, {"at": at})
+	return way.retreating(sq)
+
+
+func _is_falling_back(sq) -> bool:
+	return _can(BACK_NEEDS) and script("ai/tactical_retreat.gd").retreating(sq)
+
+
+## Whether some of these men are still fighting their way back.
+func fall_back_still(units: Array) -> bool:
+	return squads_of(able(units)).any(_is_falling_back)
+
+
 # Whoever has an order of his own, from us or from a gun he stood at, wouldn't go with the others.
 func _forget_own_orders(sq) -> void:
 	sq.remove_meta(PUSHED)
@@ -1080,7 +1128,7 @@ func _push(sq, at: Vector3) -> void:
 	var across := there.orthogonal().normalized() * BESIDE
 	for i in men.size():
 		var to := across * (i - (men.size() - 1) / 2.0)
-		men[i].take_order(at + Vector3(to.x, 0.0, to.y), null, 11, true)
+		men[i].take_order(at + Vector3(to.x, 0.0, to.y), null, OWN_PLACE, true)
 	sq.set_meta(PUSHED, at)
 
 
@@ -1146,6 +1194,8 @@ func press(units: Array, at: Vector3, again: bool, led: bool, halted := false, a
 func walk_on(units: Array, how: String, at: Vector3) -> void:
 	var going := [value("ai/squad.gd", "Cmd", "MOVE"), value("ai/squad.gd", "Cmd", "WITHDRAW")]
 	for sq in squads_of(able(units)):
+		if how == "WITHDRAW" and _fall_back(sq, at):
+			continue
 		if not sq.cmd in going:
 			_send_squad(sq, how, at)
 
@@ -1158,6 +1208,8 @@ func drive_on(units: Array, at: Vector3, radius: float) -> void:
 
 
 func _let_go_of(sq) -> void:
+	if _is_falling_back(sq):
+		script("ai/tactical_retreat.gd").stop(sq)
 	if is_instance_valid(sq.get("field_order")):
 		sq.field_order.let_squad_go()
 
@@ -1249,6 +1301,8 @@ func leave_ai(general, units: Array) -> void:
 ## `now` puts them inside at once.
 func board(men: Array, vehicles: Array, now := false) -> int:
 	var n := 0
+	for sq in squads_of(able(men)).filter(_is_falling_back):
+		_let_go_of(sq)
 	for m in able(men).filter(is_man):
 		if is_instance_valid(m.carrier):
 			n += int(m.carrier in vehicles)

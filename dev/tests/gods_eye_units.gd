@@ -36,7 +36,7 @@ class Field:
 		for u in units:
 			sum += u.position
 		return sum / maxf(1.0, units.size())
-	func stay(_units: Array) -> void: pass
+	func stay(_units: Array, _but_back := false) -> void: pass
 
 class Hand extends RefCounted:
 	static var moved := []

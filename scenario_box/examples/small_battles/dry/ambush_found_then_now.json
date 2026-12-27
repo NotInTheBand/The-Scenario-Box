@@ -1,0 +1,13 @@
+{
+  "scenario": "ambush",
+  "seed": 1,
+  "minutes": 15,
+  "travel": "1:50",
+  "note": "One half is found early, and the player calls the other one before the trucks reach the hole",
+  "then": [
+    { "at": "0:33", "shoot_at": "ambushers" },
+    { "at": "0:40", "call": "now" },
+    { "at": "2:30", "kill": "trucks" }
+  ],
+  "expect": { "ending": "loud_morning", "ran": ["ambushers_found", "now", "spring_the_trap"], "never": ["gunners_found"] }
+}

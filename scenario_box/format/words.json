@@ -1166,7 +1166,7 @@
     },
     "withdraw": {
       "needs": ["place", "along"],
-      "says": "Get back to the place and avoid fighting.",
+      "says": "Get back to the place and avoid fighting. In a fight they lay smoke, then some fire while the others run.",
       "sentence": "order {order} to fall back[ to {place}][ along {along}]",
       "menu": "Fall back"
     },

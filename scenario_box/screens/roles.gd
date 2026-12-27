@@ -172,6 +172,8 @@ func told(box: Control, v: Dictionary) -> void:
 	var text := ""
 	if v.given.size() == 2 and v.given[1] != "":
 		text = look.say("together.given", {"host": host, "role": v.given[1], "wished": v.given[0]})
+	elif v.get("moved", "") != "":
+		text = look.say("together.moved", {"host": host, "role": v.moved})
 	elif v.role == "guest" and v.by_host:
 		text = look.say("together.host_gives", {"host": host})
 	elif v.role == "guest" and not v.may_pick and not v.running:
@@ -210,13 +212,22 @@ func who_picks(box: Control, v: Dictionary) -> void:
 		made.pressed.connect(func() -> void: win.said.emit({"m": "who_picks", "by_host": by_host}))
 		box.add_child(made)
 		box.add_child(look.gap(6))
-	if v.get("turns", "") != "":           # for another round
-		var turn: Button = look.button(look.say("together.turn." + v.turns))
-		win._name(turn, "turn")
-		turn.pressed.connect(func() -> void: win.said.emit({"m": "cast", "do": "turn"}))
-		box.add_child(turn)
-		box.add_child(look.gap(4))
-		box.add_child(look.paragraph(look.say("together.turn.%s_help" % v.turns), 2, 13, look.SOFT))
+	if not v.get("played", false):
+		turn(box, v)
+
+
+## The button that turns the roles for another round. After a match it stands on top, before that with the other choices.
+func turn(box: Control, v: Dictionary) -> void:
+	if v.get("turns", "") == "":
+		return
+	var made: Button = look.button(look.say("together.turn." + v.turns))
+	win._name(made, "turn")
+	made.pressed.connect(func() -> void: win.said.emit({"m": "cast", "do": "turn"}))
+	box.add_child(made)
+	box.add_child(look.gap(4))
+	box.add_child(look.paragraph(look.say("together.turn.%s_help" % v.turns), 2, 13, look.SOFT))
+	if v.get("played", false):
+		box.add_child(look.gap(16))
 
 
 # What can be picked inside of a role. `beside`: how many answers go into one line.

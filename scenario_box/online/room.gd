@@ -61,6 +61,9 @@ var _since := {}                      # Steam number -> _age when they came into
 var _eye_first := false               # the lobby was opened with Gods Eye View
 var _asked := ""                      # what the lobby asked about Gods Eye View at the last look
 var _given := []                      # [role I wished for, role the host gave me], until I pick again
+var _chose := false                 # I picked a role and don't have it yet
+var _moved := ""                    # the role that the host moved me to, until I pick again or the match begins
+var _played := false                # a match of this lobby is over
 var _was := []                       # my role at the last look, and whether the host gave it
 var _looks := false                   # one of my own packs is being checked
 var _looked_for := []                 # what my own packs were searched for last, and the one that was found
@@ -189,6 +192,9 @@ func _forget() -> void:
 	_my_wish = ""
 	_given = []
 	_was = []
+	_chose = false
+	_moved = ""
+	_played = false
 	cast.begin({}, {}, "")
 	cast.by_host = false
 	eye.begin([], "")
@@ -478,6 +484,9 @@ func _look_at_roles() -> void:
 		_cast_is = is_
 		_given = []
 		_was = []
+		_chose = false
+		_moved = ""
+		_played = false
 		var s: Dictionary = _reader.scenarios[scenario] if not is_.is_empty() else {}
 		cast.begin(s, sides_of.call(s.get("sides", {})), is_[2] if not is_.is_empty() else "")
 		_roles = _in_words(s)
@@ -503,6 +512,9 @@ func _look_at_roles() -> void:
 		_given = [wished, mine]
 	elif not kept:
 		_given = []
+	if not _was.is_empty() and mine != _was[0]:
+		_moved = mine if _was[0] != "" and not (_chose and wished == mine) else ""
+		_chose = _chose and wished != mine
 	_was = [mine, kept]
 
 
@@ -566,6 +578,8 @@ func sit(seat: String, picks := {}) -> void:
 		return
 	_my_wish = cast.wish(seat, picks)
 	_given = []
+	_chose = cast.role_of(lobby.me()) != seat
+	_moved = ""
 	lobby.set_my_mark("sbx_wish", _my_wish)
 	_next = 0.0
 
@@ -799,6 +813,8 @@ func match_over() -> void:
 		return
 	if running:
 		_rest = REST
+		_played = true
+		_moved = ""
 	notes.end()
 	running = false
 	_match_open = false
@@ -862,6 +878,8 @@ func view() -> Dictionary:
 	out.level = now if now in out.levels else "normal"
 	out.may_pick = not running and cast.may_pick(lobby.me(), lobby.host())
 	out.given = _given.map(_role_name)
+	out.moved = _role_name(_moved) if _moved != "" and not running else ""
+	out.played = _played
 	out.turns = cast.turns() if role == "host" and not running else ""
 	if role == "guest":
 		out.question = _question()

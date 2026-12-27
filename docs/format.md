@@ -302,7 +302,7 @@ The Box comes with some own steps, such as `take_a_look` and `counter_attack`: [
 "save_orlov":  { "do": "keep_alive", "person": "orlov", "optional": true, "text": "@bridge.orlov" }
 ```
 
-A goal opens at the start, or when the one in `after` is done, or with `"waits": true` when an event starts it. `heard_by` is a side or seat, if not the whole side of the players. `side` says whose goal it is, see [Players on both sides](#players-on-both-sides). The steps `start`, `finish` and `fail` work with every goal. A `story` goal with `"unless_failed": true` is for what players mustn't do or lose, such as "Stay unseen": an event fails it, and otherwise it is done when the battle ends.
+A goal opens at the start, or when the one in `after` is done, or with `"waits": true` when an event starts it. `heard_by` is a side or seat, if not the whole side of the players. `side` says whose goal it is, see [Players on both sides](#players-on-both-sides). The steps `start`, `finish` and `fail` work with every goal. A `story` goal with `"unless_failed": true` is for what players mustn't do or lose, such as "Stay unseen": an event fails it, and otherwise it is done when the battle ends. A `story` goal may have a `place`, which decides nothing: it puts the sign there while the goal is open.
 
 ## How it ends
 

@@ -1242,11 +1242,11 @@
       "menu": "Keep alive"
     },
     "story": {
-      "may": {"unless_failed": "yes_no"},
+      "may": {"place": "place", "unless_failed": "yes_no"},
       "says": "Only `finish` and `fail` decide.",
-      "fields": {"unless_failed": "`true`: it counts as done when the battle ends, unless `fail` has come first. For what players mustn't do or lose: stay unseen, lose no truck."},
+      "fields": {"place": "Where it has to be done. It decides nothing: the goal has a sign there while it is open, and stands on the map of the briefing. One that goes along with somebody stays where they were when the goal began.", "unless_failed": "`true`: it counts as done when the battle ends, unless `fail` has come first. For what players mustn't do or lose: stay unseen, lose no truck."},
       "usual": {"unless_failed": false},
-      "sentence": "decided by the story[, {unless_failed}]",
+      "sentence": "decided by the story[ at {place}][, {unless_failed}]",
       "shown": {"unless_failed": {"true": "done at the end unless it has failed", "false": "open until then"}},
       "menu": "Decided by the story"
     }

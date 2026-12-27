@@ -269,6 +269,7 @@
       ]
     },
     "go_home": { "kind": "story", "lines": [{ "who": "heron", "say": "@three.h1", "by": "radio" }] },
+    "short": { "kind": "battle", "lines": [{ "who": "heron", "say": "@three.t.short", "by": "radio" }] },
     "last_minute": { "kind": "battle", "lines": [{ "who": "heron", "say": "@three.h2", "by": "radio" }] },
     "away": { "kind": "story", "lines": [{ "who": "heron", "say": "@three.h3", "by": "radio" }] },
     "chat_1": { "kind": "chatter", "lines": [{ "who": "wren", "say": "@three.t.chat_1", "by": "radio" }] },
@@ -1010,6 +1011,10 @@
       "stays_true": "1:00",
       "repeat": { "rest": "1:30", "most": 2 },
       "do": [{ "talk": "at_least_two" }]
+    },
+    "heron_counts_heads": {
+      "when": { "all": [{ "after": "2:00", "since": "on_three" }, { "value": "boats_leave_in", "at_most": 165 }] },
+      "do": [{ "talk": "short", "meanwhile": true }]
     },
     "on_the_way": { "when": { "after": "1:20", "since": "on_three" }, "do": [{ "talk": "on_the_way" }] },
     "chat_5": {

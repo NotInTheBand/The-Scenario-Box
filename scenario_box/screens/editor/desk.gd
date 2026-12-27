@@ -739,7 +739,7 @@ const NEAR_TOWN := 250.0
 ## Where a piece of land lies, for lists full of "Road 3" and "Wood 5": which towns a road joins, and near which town the rest is.
 func where_is(id: String) -> String:
 	var layer := layer_of(id)
-	if not layer.begins_with("country.") or layer in ["country.towns", "country.starts"]:
+	if not entry(id) is Dictionary or not layer.begins_with("country.") or layer in ["country.towns", "country.starts"]:
 		return ""
 	var towns := ids("country.towns")
 	if layer in ["country.roads", "country.rivers"]:

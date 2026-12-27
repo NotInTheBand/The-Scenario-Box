@@ -479,7 +479,7 @@ func _choose_row(row: int) -> void:
 	_empty_detail()
 	_detail.add_child(_sheet(entries[i]))
 	# One line about it is enough at a time.
-	tips.rest(_tip, not notice.is_empty() or _is_small() or not (entries[i].get("lacks", []) as Array).is_empty() or blocked == "" and _played_last() < 0)
+	tips.rest(_tip, not notice.is_empty() or look.big >= 1.3 or not (entries[i].get("lacks", []) as Array).is_empty() or blocked == "" and _played_last() < 0)
 
 
 # Large text in a small window: there is only room for what the page is about.
@@ -623,7 +623,7 @@ func _sheet(entry: Dictionary) -> Control:
 		under.add_child(own)
 		_add_removing(own, entry)
 
-	if not (entry.get("lacks", []) as Array).is_empty() and not _is_small():
+	if not (entry.get("lacks", []) as Array).is_empty() and not _is_small() and (look.big < 1.3 or notice.is_empty() and before_all == null):
 		under.add_child(tips.line("needs"))
 	var foot: HBoxContainer = look.row(20)
 	under.add_child(foot)

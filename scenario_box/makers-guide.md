@@ -249,11 +249,39 @@ The row Talks has all of them on one page. New talk begins with its first line, 
 
 Everything works without a recording, because every line can be read. Add voices last, when the lines no longer change.
 
-- Add files takes .ogg sounds and .png or .jpg pictures. You can also drop them onto the window.
-- Copy the lines to record gives a list with every line and the name its file should get. Drop the files onto the window, and each finds its line by itself, also if you put other lines in between meanwhile. If you change the first words of a line, choose its recording by hand.
+- Add files takes .mp3, .wav and .ogg sounds and .png or .jpg pictures. You can also drop them onto the window.
+- The list at the top has every line, and says which have no clip yet and which were changed after they were recorded.
 - The loudspeaker beside a line chooses a recording by hand.
 - A person or a role gets a face in its panel on the right. Whoever has none is drawn: the figure comes from their name, so it is the same in talks, briefings and the lobby. "Capt." or "Sgt." in front of a name changes what they wear.
 - Use only what you made yourself or are allowed to share.
+
+### Voices from ElevenLabs or another program
+
+You use your own account there. The game connects to nobody: you copy a text, and bring back a file.
+
+- Press For ElevenLabs and others, and choose whose lines you want. One voice speaks one text.
+- Copy the text, paste it into Text to Speech there, choose a voice and make it in one go. The text asks for a long pause between two lines. Leave those in.
+- Download it as .mp3 or .wav and drop the file onto the editor. It is cut at the pauses, and you see each line with its part. Listen to those with a yellow edge first.
+- If a part has words too many or too few, move its beginning or its end to the next pause. If a line wasn't spoken at all, press its cross.
+- Nothing changes until you press the button at the bottom, and Ctrl+Z takes it back.
+- Many single clips work, too. Drop all of them at once: they go to the lines in the order in which they were made.
+- For one new line later, copy again. Only what is missing or changed goes out.
+- Look up what your plan allows before you share the mission. In December 2026 the free plan was only for things that earn nothing, and wanted "elevenlabs.io" in the title.
+
+### Voices from people
+
+Copy as a table gives each line with who says it and the name its file should get. A file with that name finds its line by itself, also if you put other lines in between meanwhile.
+
+### Noises, like in an old game
+
+People can also talk in short noises while their text types itself. You need no files for that. Choose it at the top of Talks, for the whole mission:
+
+- Recordings: each line plays its recording, and one without is only read.
+- Noises: everybody makes noises.
+- Recordings and noises: noises for every line that has no recording yet. That is also a good way to try a mission before you record it.
+- Only text: nothing is heard.
+
+Each person sounds different by themselves. In a person's panel you can choose another noise and how high it is, and listen to it. A person can also talk in another way than the mission, such as a robot among people with real voices. The loudspeaker beside a line does the same for one line.
 
 ### Music
 

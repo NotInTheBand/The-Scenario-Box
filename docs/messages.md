@@ -148,7 +148,7 @@ Deaths aren't reported one by one. The engine sees them in `facts`.
 | --- | --- | --- |
 | `stage` | `stage` | A new stage began |
 | `card` | `text`, `sub`, `seconds` | Title across the screen |
-| `line` | `talk`, `line` (from 1), `who`, `say`, `by`, `kind`, `seconds`, `look`, `voice` | Someone speaks. `who` is the person who really speaks, also when they stand in for someone dead. `seconds` is for the text; the engine doesn't know how long a voice is, see below |
+| `line` | `talk`, `line` (from 1), `who`, `say`, `by`, `kind`, `seconds`, `look`, `voice`, `noises` | Someone speaks. `who` is the person who really speaks, also when they stand in for someone dead. `seconds` is for the text; the engine doesn't know how long a voice is, see below |
 | `line_end` | `talk`, `line`, `cut` | Take it away. `cut` is true if it was broken off |
 | `ask` | `ask` (a number), `talk`, `text`, `choices` (texts, in order), `default` (the choice that counts when nobody answers, from 1), `until` (battle time), `seats` (who may answer) | A choice is open |
 | `answered` | `ask`, `choice` (from 1), `by`: a seat, `"vote"` or `"nobody"` | It is closed |
@@ -165,6 +165,7 @@ Deaths aren't reported one by one. The engine sees them in `facts`.
 
 - **Values in texts:** `{waves}` and `{time_left:time}` in a text stand for values, which only the engine knows. So every message whose texts have some brings them in `with`: `{"waves": 3, "time_left": 90}`. The screens fill them in after looking the text up. `:time` writes seconds as minutes and seconds. `end` has all those of goals and endings in it.
 - **How it ended for each side:** `results` has every side that people lead: `{"west": "won", "east": "lost"}`. With one such side it says the same as `result`. With two, look only at `results`: both can be `"lost"`, then nobody has won. The endings `won` and `lost` then come without title and text, because each screen looks up those of its own side.
+- **Noises:** `"noises": true` in a `line` means that it is said in noises unless its `voice` is there and can be played. `voice` stays away when the scenario wants noises or only text. Only this mark is sent: each screen works the noises out by itself from who speaks and from the text it shows, so they fit every language. The player's own setting decides whether they are heard. They last as long as the text and change no time.
 - **Voices:** the reader finds out how long a voice file is and puts it into the scenario it hands to the engine, so `seconds` is right on the host for everyone. Each screen looks for the file itself: whoever doesn't have it reads the text. Who comes in the middle of a line has fewer `seconds` left and hears the rest. A recording waits while the clock of the battle stands still.
 - **Music for the briefing and the endings** isn't a message: the screens find it in the scenario (`for`). For the battle the engine sends it.
 - **Which track it is** only the screens know, because only they know how long a file is (`music_queue.gd`). So the engine's whole picture has all that was asked for since the last music that began at once, in its order, each with `gone`: how many seconds ago. A screen goes through it without a sound and begins where it would be now.

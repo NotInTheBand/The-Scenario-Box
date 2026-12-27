@@ -225,6 +225,7 @@ An event waits until its condition **becomes** true. Then it runs its steps in o
 - **`lay_mines` lays them at once, and nobody walks there.** For men who lay them: an `order` to `move` with `and_wait`, a `wait`, then `lay_mines`.
 - **An event can repeat:** `"repeat": { "most": 3, "rest": "1:30" }` beside `when`. `rest` is needed, `most` isn't. It runs again when the rest is over **and its last steps are through,** so give every `wait_until` in it a `give_up`.
 - **When two events become true in the same moment,** either may run first, up to a quarter of a second before the other. Give the later one a `stays_true`.
+- **Somebody who comes later is looked for from the start.** Say that they come and when, with a line or a `countdown` on the screen, and let their goal wait (`"waits": true`) until they are in sight.
 - **Several events may run at the same time.** They don't know of each other. To make one wait for another, use `{ "after": "0:30", "since": "surprise" }`, a goal, or a switch in `values`.
 - **Nothing is true of a group that hasn't been sent yet:** not `gone`, not `half`.
 - **`half`, and `men` with `at_most`, are true when nobody is left, too.** For a radio call to those who are left, ask for both: `{ "all": [{ "men": "squad", "at_most": 8 }, { "alive": "squad" }] }`. For a part of its size, whatever that is, see `men_at_start` under [Sums](#sums).
@@ -621,6 +622,9 @@ People are in `pack.json`. Set `"soldier": true` for someone who is on the field
 "riker": { "name": "Cdr. Riker", "side": "east", "soldier": true, "skill": "veteran", "temper": "steady", "leader": true, "protected": "no", "sign": "when_noticed", "if_dead": "voss" }
 ```
 
+- `talking`: How their lines are heard: noises like in an old game, recordings, or neither. Left out: as `talking` of the scenario says. One line can say something else. `voices`: The recording of a line is played. A line without one is only text. `noises`: Each line has noises, in time with its text. Recordings aren't used. `mixed`: The recording where there is one, and noises for every other line. `text`: Nothing is heard.
+- `noise`: What their noises sound like. Left out: made from their short name, so that people differ. `mumble`: Somebody talks in an ordinary voice, without words. `gruff`: The same, deep and rough. `squeak`: The same, small and quick. `whisper`: The same, only breath. `soft`: Round, soft tones. `blip`: Short, hard tones, as from an old console. `robot`: A machine that talks, all on one note. `teletype`: Keys that strike paper.
+- `noise_pitch`: How high their noises are, in percent of the usual. Left out: made from their short name.
 - `skill`: How well they shoot, see and keep their head. Goes before the skill of their `class`. Left out: like the others of their group. `green`: As new men are `trained`: Knows the basics `seasoned`: Has been in several fights `veteran`: Has seen nearly everything `elite`: The highest
 - `temper`: What they are like in a fight. Left out: by chance. `steady`: Keeps calm under fire. `cautious`: Stays back and in cover. `bold`: Goes forward early. `jumpy`: Shoots early and ducks for long. `patient`: Waits for a good shot.
 - `protected`: Whether they can be killed. `no`: Like any other soldier. `wounded_only`: Can be badly wounded, but doesn't die of it. An explosion right beside them can still kill them. `full`: Nothing hurts them.
@@ -881,7 +885,7 @@ These hold named entries, each with:
 | `endings` | `result`, `title`, `text`, `side`, `voice` (a recording of the text) |
 | `music` | `file` or `files`, `shuffle`, `fade`, `pause`, `loudness`, `once`, `for`, see [Sound and faces](#sound-and-faces) |
 | `own_steps` | `blanks`, `do` |
-| `people` | `name`, `side`, `soldier`, `class`, `if_dead`, `voice`, `picture`. Also in `pack.json`, for all missions |
+| `people` | `name`, `side`, `soldier`, `class`, `if_dead`, `voice`, `picture`, `talking`, `noise`, `noise_pitch`. Also in `pack.json`, for all missions |
 | `people`, more | `face`, `skill`, `temper`, `protected`, `leader`, `sign`, see [People and talks](#people-and-talks) |
 | `unit_types` | `from`, `name`, `about`, and what differs, see [Unit types](#unit-types). Also in `pack.json`, for all missions |
 | `posts` | `side`, `held_by`, `takes`, `leads`, `while_vacant` |
@@ -894,6 +898,7 @@ These hold named entries, each with:
 You can't record anything, so only name files that the maker has. Every text has to work without sound.
 
 - **Recordings:** `"voice": "media/riders_1.ogg"` in a line of a talk or the briefing, or in an ending with `text`. One file for each line, up to 3 minutes. The line stays as long as the recording lasts, and `radio` makes it sound like a radio.
+- **Noises instead of voices, as in an old game:** `"talking": "noises"` at the top level, for a person or in a line. It needs no file. `mixed` plays recordings where there are some. A person can choose `"noise": "gruff"` and `"noise_pitch": 80`, or gets their own by themselves.
 - **Faces:** `"picture": "media/riker.png"` for a person.
 - **Music:** `"music": { "attack": { "file": "media/attack.ogg" }, "night": { "file": "media/night.ogg", "for": ["briefing", "battle"], "loudness": 60 } }`, and the step `{ "music": "attack" }`. `files` in place of `file` is a queue: `{ "files": ["media/a.ogg", "media/b.ogg"], "shuffle": true, "pause": "1:00" }`. The step takes `"after": true` (when this track is over) and `"back": true` (once, then the one before goes on).
 
@@ -1001,8 +1006,8 @@ For `do`. `"meanwhile": true` lets the next step begin without waiting for this 
 - **`talk`** (talk) People speak. The next step waits until they are finished, and until a question at the end is answered. `talk("bridge_taken")`
 - **`card`** (text, `sub`? (text), `for`? (time), `to`? (hearer)) A title across the screen, for 5 seconds unless you say otherwise. `card("@bridge.title", "@bridge.time")`
 - **`music`** (music, `fade`? (time), `to`? (hearer), `after`? (yes no), `back`? (yes no)) Plays an entry of `music` in place of the one before, or `none`. The next step doesn't wait. If it plays already, it just goes on. `music("attack", 4)`
-- **`next_track`** (yes no, `fade`? (time), `to`? (hearer)) Goes on to the next track of the music that plays, or to what waits for the end of this one. A single file begins again. Nothing happens in silence. `next_track(true)`
-- **`music_loudness`** (number: 0 to 100, `fade`? (time), `to`? (hearer)) Makes the music softer or louder from now on, also what plays later. The player's own volume comes on top. `music_loudness(40, 3)`
+- **`next_track`** (yes no, `fade`? (time), `to`? (hearer)) Goes on to the next track, or to what waits for the end of this one. A single file begins again. `next_track(true)`
+- **`music_loudness`** (number: 0 to 100, `fade`? (time), `to`? (hearer)) Makes all music softer or louder from now on. `music_loudness(40, 3)`
 - **`mark`** (text, `place` (place), `ink`? (ink), `to`? (hearer)) Words on the map that stay. New ones at the same place, for the same people, take the place of the old ones. `mark("@mark.column", "ridge", "red")`
 - **`look`** (place, `text`? (text), `to`? (hearer)) A marker, and a key to look there. The camera stays with the player. `look("ridge")`
 - **`send`** (group, `at`? (place), `anew`? (yes no)) A group that waits comes onto the field, and its first order begins. The next step waits until it is there. A second time does nothing, unless `anew` is set: then a group that has nobody left comes once more, as fresh as the first time. `send("column")`
@@ -1247,7 +1252,6 @@ At most: file kb 2048, missions 200, seats 12, seats on side 6, kind letters 24,
 - Not: `{"wait": 40}`. But: `{"wait": "0:40"}`. In the script it is `wait(40)`.
 - Not: No `give_up` when something can go wrong. But: Give it one, or the event may hang for the rest of the battle.
 - Not: The line itself in `talk`. But: Its name. The lines stand in `talks`.
-- Not: A `wait` as long as the music, to play the next one. But: `{"music": "night", "after": true}`, or several `files` in one entry.
 - Not: `send` to move a group that is on the field. But: `order` with `move`, or `put` to have it there at once.
 - Not: An order to a group with the owner `player`, or an exact one to a group with `ai`. But: First `owner` with `story`, then the order.
 - Not: `player` for a group without a seat. But: Name a `seat` in the step, or give the group one and start it with `"owner": "story"`.

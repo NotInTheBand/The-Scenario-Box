@@ -95,6 +95,7 @@ static func print_of(s: Dictionary) -> String:
 	for talk in kept.get("talks", {}).values():
 		for line in talk.get("lines", []):
 			line.erase("seconds")
+			line.erase("heard")
 	return JSON.stringify(kept, "", true).sha256_text()
 
 

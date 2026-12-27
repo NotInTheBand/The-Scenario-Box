@@ -58,6 +58,10 @@
         { "who": "sergeant", "say": "Understood. We go in from this side.", "by": "radio" }
       ]
     },
+    "soon": {
+      "kind": "battle",
+      "lines": [{ "who": "sergeant", "say": "The village is ours. They'll be back in less than half a minute!", "by": "shout" }]
+    },
     "they_come": {
       "kind": "battle",
       "lines": [{ "who": "sergeant", "say": "More of them, behind the village! Get into the houses!", "by": "shout" }]
@@ -81,7 +85,7 @@
       "name": "They want it back",
       "note": "The surprise. Change how long the player gets to breathe, or who comes.",
       "when": { "done": "take_village" },
-      "do": [{ "start": "beat_reserve" }, { "wait": "0:20" }, { "send": "reserve" }, { "talk": "they_come" }]
+      "do": [{ "start": "beat_reserve" }, { "talk": "soon", "meanwhile": true }, { "wait": "0:20" }, { "send": "reserve" }, { "talk": "they_come" }]
     },
     "time_is_up": {
       "name": "Time is up",

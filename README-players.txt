@@ -1,10 +1,11 @@
 The Scenario Box 0.1.0 for Defilade
 ===================================
 
-Play, build and share scenarios and campaigns.
+Make your own missions for Defilade, play them, and share them with others.
 An unofficial community project, not made by the developer of Defilade.
 
-THIS IS AN EARLY VERSION. Some of it was only tried outside the game so far, above all playing together.
+THIS IS AN EARLY VERSION. Parts of it were only tried outside the game so far.
+Playing together was never tried with a second person.
 If you got it from somewhere other than https://github.com/NotInTheBand/The-Scenario-Box or a page that is linked there,
 it isn't from us.
 
@@ -20,6 +21,15 @@ To update, delete the old "scenario_box" folder first, then copy the new one.
 Your own scenarios and your progress are kept elsewhere and stay.
 
 To remove it, delete the folder. The game's own files are never changed.
+
+
+Make a mission
+--------------
+In the game, choose "Scenarios", then "Build your own". A guided first mission shows the way, and F1 opens the guide.
+"Play it" tries your mission at once and brings you back to the editor. "Share it" makes one .zip for others.
+
+The missions that come with this download are Demo Missions. They show what can be built, and you can open a copy of
+each in the editor to see how it was made. The missions to come are yours.
 
 
 Scenarios from others

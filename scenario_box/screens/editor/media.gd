@@ -238,6 +238,8 @@ func add_files(some: Array, done := Callable(), several := false) -> void:
 	if not some.is_empty():
 		_last_folder = str(some[0]).get_base_dir()
 	files.look_again()
+	if not done.is_valid() and open_tab in ["voices", "files"] and tab("voices").takes(some):
+		return
 	var there := some.filter(func(path: String) -> bool: return files.is_other_media(path))
 	if there.is_empty():
 		_add(some, false, done, several)
@@ -276,15 +278,18 @@ func _add(some: Array, replace: bool, done: Callable, several := false) -> void:
 
 # --- Choosing one --------------------------------------------------------------------------------
 
-## The list of files of one kind, "sound" or "png". `done` gets the name in the pack, or null for none. With `several` it gets a
-## list, and many can come from the PC at once.
-func choose(near: Rect2, kind: String, now: Variant, done: Callable, can_go := true, several := false) -> void:
+## The list of files of one kind, "sound" or "png". `done` gets the name in the pack, or null for none. `others` are
+## rows that aren't files, each with what `other` gets when it is chosen.
+## With `several` `done` gets a list, and many can come from the PC at once.
+func choose(near: Rect2, kind: String, now: Variant, done: Callable, can_go := true, others := [], other := Callable(), several := false) -> void:
 	files.look_again()
 	var all := [["+", say("media.from_pc"), "", ""]]
 	if now is String and now != "" and kind == "sound":
 		all.append([">", say("media.play"), "", ""])
 	if now is String and can_go:
 		all.append(["-", say("media.without"), "", ""])
+	for one in others:
+		all.append(["=" + one[0], one[1], one[2], ""])
 	for f in files.media():
 		if f.sound == (kind == "sound"):
 			all.append([f.file, look.plain(f.file.get_file(), 48), look.clock(ceilf(f.seconds)) if f.sound else "", ""])
@@ -293,5 +298,7 @@ func choose(near: Rect2, kind: String, now: Variant, done: Callable, can_go := t
 			ask_for_files.call_deferred(done, kind, several)
 		elif one == ">":
 			play(now)
+		elif one.begins_with("="):
+			other.call(one.substr(1))
 		else:
 			done.call(null if one == "-" else ([one] if several else one)))

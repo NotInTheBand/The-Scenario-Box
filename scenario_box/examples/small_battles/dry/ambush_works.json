@@ -11,5 +11,5 @@
     { "at": "2:20", "put": "ambushers", "place": "way_home" },
     { "at": "2:20", "put": "gunners", "place": "way_home" }
   ],
-  "expect": { "ending": "nobody_heard", "ran": ["in_sight", "spring_the_trap", "away"], "never": ["trucks_away", "reserve"], "done": ["get_away", "few_lost"], "failed": ["papers"] }
+  "expect": { "ending": "nobody_heard", "ran": ["trucks_are_there", "in_sight", "spring_the_trap", "away"], "never": ["trucks_away", "reserve"], "done": ["lie_still", "stop_trucks", "get_away", "few_lost"], "failed": ["papers"] }
 }

@@ -94,10 +94,15 @@ const AMBUSH_NEEDS := {"ai/soldier_brain.gd": ["stance", "hold_here", "_sprung"]
 const HIDE_NEEDS := {"core/game.gd": ["trench", "arena"], "world/arena.gd": ["growth"], "world/terrain_props.gd": ["trees_near"], "world/trench.gd": ["contains_point"],
 	"ai/soldier_brain.gd": ["take_order", "hides"]}
 const ALONE := 1.8               # metres between two who hide
-const AT_TRUNK := 1.0            # and from a tree
+const AT_TRUNK := 1.5            # and from a tree. Closer to it a man takes the trunk for his cover, and there he never counts as hidden
 const EDGE := 0.6                # from the side of a trench
 const CROWN := 2.0               # a smaller tree hides nobody
 const WIDE := 3.0                # and one like this is taken first
+## For keeping a man in his hide. Left to himself he looks for cover all around his post, and one walked out of a good hide that
+## way, to a cover where nobody can hide (seen in the real game, December 2026). So his post is only as large as the hide.
+const POST_NEEDS := {"ai/soldier_brain.gd": ["order_radius"]}
+const POST := 0.3                # metres
+const USUAL_POST := 7.0          # once he fights, he may take cover around it again
 const SLIP := 0.1                # metres a hidden man may slip from his spot before he is moved back
 const SLIP_BACK := 0.25          # so far at a time, or it would show
 const WALKS := &"scenario_walks" # on a man who walks: where he was at the last look, and for how many looks he hasn't moved
@@ -531,19 +536,19 @@ func knows_cover() -> bool:
 
 ## The places around a point where a man can get behind something, as [Vector2], or none if the game can't say. `foe`: only
 ## those that help against somebody there. It only reads. Vehicles drive off, so what is beside them doesn't count.
-func cover_near(at: Vector3, radius: float, foe := Vector3.INF) -> Array:
+func cover_near(at: Vector3, radius: float, foe := Vector3.INF, trees := true) -> Array:
 	var out := []
 	if not knows_cover() or game() == null or game().cover == null:
 		return out
 	for p in game().cover.near(at, radius):
-		if is_instance_valid(p.carrier) or flat(p.position).distance_to(flat(at)) > radius:
+		if is_instance_valid(p.carrier) or flat(p.position).distance_to(flat(at)) > radius or not trees and p.is_tree():
 			continue
 		if not foe.is_finite() or p.is_tree() or p.protection_from(foe) >= BEHIND:      # a man goes round a tree as he needs it
 			out.append(flat(p.position))
 	return out
 
 
-## Turns the player's view to a place. Only when the player asks for it.
+## Turns the player's view to a place: when a battle begins, and later only when the player asks for it.
 func look_at(at: Vector3) -> void:
 	if can_look() and game() != null:
 		game().look_at_ground(Vector3(at.x, 0.0, at.z))
@@ -950,7 +955,7 @@ func hides_near(at: Vector3, radius: float, but := [], crown := CROWN) -> Array:
 				var spot := trunk + (middle_ - trunk).normalized() * AT_TRUNK
 				if _has_room(taken, spot):
 					out.append(spot)
-	for spot in cover_near(at, radius):
+	for spot in cover_near(at, radius, Vector3.INF, false):      # who stands at a trunk never counts as hidden
 		if _has_room(taken, spot):
 			out.append(spot)
 	return out
@@ -1029,6 +1034,8 @@ func keep_hidden(units: Array) -> void:
 	for m in on_foot(able(units)):
 		var here := flat(m.global_position)
 		var walks: bool = m.has_method(&"is_moving") and m.is_moving()
+		if is_instance_valid(m.brain) and m.brain._sprung:
+			_widen_post(m.brain)
 		if walks and _can(HALT_NEEDS):
 			var was: Array = m.get_meta(WALKS, [Vector2.INF, 0])
 			var looks: int = was[1] + 1 if here.distance_to(was[0]) < SLIP else 0
@@ -1047,6 +1054,11 @@ func keep_hidden(units: Array) -> void:
 		elif off > SLIP:
 			var to := here.move_toward(spot, SLIP_BACK)
 			m.global_position = Vector3(to.x, m.global_position.y, to.y)
+
+
+func _widen_post(brain) -> void:
+	if _can(POST_NEEDS) and brain.order_radius <= POST:
+		brain.order_radius = USUAL_POST
 
 
 ## How many of these men lie in wait, and how many of those nobody sees: [all, hidden].
@@ -1081,7 +1093,10 @@ func lie_in_wait(units: Array, on: bool, at := Vector3.INF, radius := 0.0, only_
 				u.brain.take_order(Vector3(spots[u].x, 0.0, spots[u].y))
 			else:
 				u.brain.hold_here()
+			if (spots.has(u) or u.concealed) and _can(POST_NEEDS):
+				u.brain.order_radius = POST
 		elif not on and u.brain.stance == hidden:
+			_widen_post(u.brain)
 			u.brain.stance = usual
 			u.brain._sprung = false
 			u.concealed = false

@@ -154,7 +154,7 @@ func panel(details: Object, e: Dictionary) -> void:
 	if all.size() > 1 and id == _hears:
 		row.add_child(parts.button(say("queue.next"), next, "next"))
 	details._all.add_child(row)
-	details._all.add_child(look.paragraph(say("queue.order") if all.size() > 1 else say("music.file"), 2, 14, look.SOFT))
+	details._all.add_child(look.paragraph(say("music.file" if all.size() < 2 else ("queue.any_order" if details.mission._yes(e.get("shuffle")) else "queue.order")), 2, 14, look.SOFT))
 	for i in mini(all.size(), most() + 5):
 		_track(details, id, all, i)
 	var add: Button = parts.button(say("queue.add"), Callable(), "plus", say("queue.add_tip"))
@@ -165,13 +165,6 @@ func panel(details: Object, e: Dictionary) -> void:
 			add_tracks(id, file), false))
 	add.disabled = all.size() >= most()
 	details._all.add_child(add)
-	if all.size() > 1:
-		details._yes_no(say("queue.shuffle"), details.mission._yes(e.get("shuffle")), func(on: bool) -> void: details._change({"shuffle": true if on else null}))
-	if all.size() > 1 or e.has("fade") or e.has("pause"):
-		_between(details, e)
-	var loud: Variant = e.get("loudness")
-	details._all.add_child(parts.pair(say("music.loudness"), parts.number(clampf(float(loud), 1.0, 100.0) if loud is float or loud is int else 100.0, 1, 100, 1, func(now: float) -> void: details._change({"loudness": int(now) if now < 100 else null})), "%"))
-	details._yes_no(say("music.again" if all.size() < 2 else "queue.again"), not details.mission._yes(e.get("once")), func(on: bool) -> void: details._change({"once": null if on else true}))
 	var when: VBoxContainer = look.column(2)
 	var now: Array = media.moments_of(e)
 	for moment in ["briefing", "battle"] + details.mission.options("ending").slice(0, 12).map(func(o: Array) -> String: return o[0]):
@@ -182,6 +175,16 @@ func panel(details: Object, e: Dictionary) -> void:
 				moments.append(moment)
 			details._change({"for": null if moments.is_empty() else (moments[0] if moments.size() == 1 else moments)})))
 	details._tall(say("music.begins"), when)
+	var by_trigger: Button = parts.button(say("queue.trigger"), Callable(), "plus", say("queue.trigger_tip"))
+	by_trigger.pressed.connect(func() -> void: media.window.quick.ask_what_happens(by_trigger.get_global_rect(), {"music": media.mission.name_of(id)}))
+	details._all.add_child(by_trigger)
+	if all.size() > 1:
+		details._yes_no(say("queue.shuffle"), details.mission._yes(e.get("shuffle")), func(on: bool) -> void: details._change({"shuffle": true if on else null}))
+	if all.size() > 1 or e.has("fade") or e.has("pause"):
+		_between(details, e)
+	var loud: Variant = e.get("loudness")
+	details._all.add_child(parts.pair(say("music.loudness"), parts.number(clampf(float(loud), 1.0, 100.0) if loud is float or loud is int else 100.0, 1, 100, 1, func(now: float) -> void: details._change({"loudness": int(now) if now < 100 else null})), "%"))
+	details._yes_no(say("music.again" if all.size() < 2 else "queue.again"), not details.mission._yes(e.get("once")), func(on: bool) -> void: details._change({"once": null if on else true}))
 	details._all.add_child(look.paragraph(say("queue.by_step"), 6, 13, look.FAINT))
 	_tell()
 	follow(id)

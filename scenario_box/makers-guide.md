@@ -257,7 +257,7 @@ Everything works without a recording, because every line can be read. Add voices
 
 ### Music
 
-A piece of music plays from a moment you choose, such as the start of the battle, or a trigger starts it with "Play music". One piece plays at a time, and it gets softer while somebody speaks.
+A piece of music plays from a moment you choose, such as the start of the battle, or a trigger starts it with "Play music". "Let a trigger play it" makes that trigger for you: you only choose what has to happen. One piece plays at a time, and it gets softer while somebody speaks.
 
 - Add a track to a piece, and it becomes a queue: its tracks play one after the other, in your order or in another one each time. They can follow at once, blend into each other, or leave a pause. Quiet stretches do a mission good, so a pause of a minute or two is worth a try.
 - Listen plays the whole queue as the battle does. Next track saves you the wait until the end of a track.

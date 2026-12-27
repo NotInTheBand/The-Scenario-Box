@@ -1,0 +1,13 @@
+{
+  "scenario": "three_bells",
+  "seed": 1,
+  "minutes": 20,
+  "note": "The line in the west buys both squads early. A third time there is nothing left to buy",
+  "then": [
+    { "at": "1:00", "put": "west_squad_1", "place": "church" },
+    { "at": "1:00", "put": "west_squad_2", "place": "mill" },
+    { "at": "3:00", "call": "west_men_early" },
+    { "at": "4:30", "call": "west_men_early" }
+  ],
+  "expect": { "winner": "west", "ran": ["west_men_early", "more_men"], "never": ["east_men_early"] }
+}

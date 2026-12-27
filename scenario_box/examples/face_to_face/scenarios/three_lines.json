@@ -583,7 +583,7 @@
       "do": [{ "set": "shells_left", "to": 0 }, { "use": "shells_fall" }]
     },
     "smoke_is_called": {
-      "when": { "all": [{ "called": "@lines.call.smoke", "to": "guns" }, { "value": "smoke_left", "at_least": 1 }, { "after": "0:20" }] },
+      "when": { "all": [{ "called": "@lines.call.smoke", "to": "storm" }, { "value": "smoke_left", "at_least": 1 }, { "after": "0:20" }] },
       "repeat": { "rest": "0:10" },
       "do": [{ "set": "smoke_left", "to": 0 }, { "use": "smoke_comes" }]
     },

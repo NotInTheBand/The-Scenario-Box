@@ -31,6 +31,7 @@ var houses: RefCounted
 var street: RefCounted           # edit/street.gd: many buildings at once
 var rolling: RefCounted          # edit/rolling.gd: hills all over the map
 var detour: RefCounted           # edit/detour.gd: roads around a lake
+var by_road: RefCounted          # edit/by_road.gd: the way along the roads for vehicles
 var good_for: RefCounted         # edit/good_for.gd: what a map is good for
 var ways: RefCounted             # edit/ways.gd: round bends, and a road to a town
 var roll_amount := "some"        # few, some or many of them
@@ -878,6 +879,51 @@ func reach_over(id: String, only_ask := false) -> bool:
 	return true
 
 
+const GAP_ROOM := 1.5             # metres beside a road that stay free, too
+const LEAST_LEFT := 6.0           # a rest shorter than this isn't worth keeping
+
+## Parts a trench or a ditch where roads cross it, so that vehicles get through. False if that changes nothing or leaves nothing.
+func leave_gap(id: String, only_ask := false) -> bool:
+	var before: Variant = entry(id)
+	if not before is Dictionary or map_data.shape_of("works", before) != "line":
+		return false
+	var line := points_of(id)
+	var land: Dictionary = map_data.land(edits.scenario.map if edits.scenario.get("map") is Dictionary else {}, survey)
+	var mine: float = map_data.width_of("works", before) * 0.5
+	var roads := []              # [points, how far they reach]
+	for road in land.roads.values() + (survey.streets if survey.get("streets") is Array else []):
+		if road is Dictionary:
+			roads.append([map_data.points_of("country.roads", road), map_data.width_of("country.roads", road) * 0.5 + mine + GAP_ROOM])
+	var left := [PackedVector2Array()]
+	var cut := false
+	for i in line.size():
+		var from := line[maxi(i - 1, 0)]
+		var steps := maxi(1, ceili(from.distance_to(line[i]))) if i > 0 else 1
+		for k in range(1, steps + 1):
+			var p := from.lerp(line[i], float(k) / steps)
+			if roads.any(func(road: Array) -> bool: return map_data.distance_to_line(road[0], p) < road[1]):
+				cut = true
+				if not left[-1].is_empty():
+					left.append(PackedVector2Array())
+			elif k == steps or left[-1].is_empty():
+				left[-1].append(p)
+			elif steps > 1 and roads.any(func(road: Array) -> bool: return map_data.distance_to_line(road[0], from.lerp(line[i], float(k + 1) / steps)) < road[1]):
+				left[-1].append(p)
+	left = left.filter(func(part: PackedVector2Array) -> bool: return part.size() > 1 and map_data.length_of(part) >= LEAST_LEFT)
+	if not cut or left.is_empty():
+		return false
+	if not only_ask:
+		edits.begin(say("do.leave_gap"))
+		for i in left.size():
+			var points := Array(left[i]).map(func(p: Vector2) -> Array: return map_data.to_data(p))
+			if i == 0:
+				edits.change(id, {"points": points})
+			else:
+				edits.add("works", before.duplicate(true).merged({"points": points}, true))
+		edits.finish()
+	return true
+
+
 ## Whether the tool puts something small on a spot, of which people want many.
 func can_strew() -> bool:
 	return tool.layer == "craters" or tool.layer == "props" and map_data.shape_of("props", {"kind": tool.kind}) == "spot"
@@ -1118,6 +1164,12 @@ func time_for(metres: float, drive := false, short := false) -> String:
 		unit = "s"
 	var time: String = "%d %s" % [both[0], unit] if both[0] == both[1] else say("one.from_to", {"least": both[0], "most": "%d %s" % [both[1], unit]})
 	return time if short else say("one.by_vehicle" if drive else "one.on_foot", {"time": time})
+
+
+## The way for a vehicle along the roads, without where it begins. Empty if no road helps.
+func road_way(from: Vector2, to: Vector2) -> PackedVector2Array:
+	by_road.read(edits.scenario.map if edits.scenario.get("map") is Dictionary else {}, survey)
+	return by_road.way(from, to)
 
 
 func _lines_of(which: String, land: Dictionary, without := "") -> Array:

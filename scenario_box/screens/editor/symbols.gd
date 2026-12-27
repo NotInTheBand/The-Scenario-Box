@@ -523,7 +523,7 @@ func relief(on: CanvasItem, survey_: Dictionary, put: Transform2D, seen: Rect2) 
 	var view := Rect2(seen.position / half, seen.size / half)
 	for line in one.lines:
 		if view.intersects(line[1]):
-			on.draw_polyline(to * line[0], Color(RAISED[season].darkened(0.12), 0.55), wide, true)
+			on.draw_polyline(to * line[0], Color(RAISED[season].darkened(0.12), 0.3), wide, true)
 
 
 func _relief_in(survey_: Dictionary) -> Dictionary:

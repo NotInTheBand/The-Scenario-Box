@@ -285,6 +285,17 @@ func _unit(unit: Variant) -> Dictionary:
 	return own_units[name] if own_units.has(name) else words.get("units", {}).get(name, {})
 
 
+## What a unit is in the end: "truck", also for a type of the maker's own that was made from one.
+func kind_of_unit(unit: Variant) -> String:
+	var name := str(unit).get_slice(":", 0)
+	for i in 8:
+		var made: Variant = own_units.get(name)
+		if not made is Dictionary or not made.get("from") is String or made.from == name:
+			break
+		name = made.from
+	return name
+
+
 func men_in(unit: Variant) -> int:
 	if not unit is String:
 		return 0

@@ -1654,6 +1654,12 @@ func _fill_strip() -> void:
 		_strip.add_child(parts.button(_say("new.people"), new_entry.bind("people"), "plus"))
 	for kind in desk.kinds(desk.layer):
 		_strip.add_child(_tile(desk.layer, kind, desk.kind_name(desk.layer, kind)))
+	# A good place is made quickest from what is there already.
+	if desk.layer in ["works", "buildings", "props", "craters", "country.hills", "country.lakes", "country.fields"]:
+		var ready: Button = parts.button(_say("pieces.ready"), Callable(), "plus", _say("pieces.ready_tip"))
+		ready.pressed.connect(func() -> void: choose_piece(ready.get_global_rect()))
+		ready.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		_strip.add_child(ready)
 	_fill_side()
 	_fill_land_note()
 	_show_hint()
@@ -1848,6 +1854,11 @@ func _add_roll(row: Control) -> void:
 	row.add_child(parts.choice(["few", "some", "many"].map(func(n: String) -> Array: return [n, _say("roll." + n)]), desk.roll_amount,
 		func(value: String) -> void: desk.roll_amount = value, true))
 	row.add_child(parts.button(_say("roll.go"), desk.roll_hills, "", _say("roll.tip")))
+	# The lines on Defilade's maps look like heights, and somebody will want to use them.
+	if desk.ids("country.hills").is_empty() and desk.survey.has("relief"):
+		var flat: Label = look.label(_say("hills.flat"), 13, look.INK)
+		flat.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(flat)
 
 var _brush_pulls := {}
 
@@ -2547,6 +2558,28 @@ func all_pieces() -> Array:
 	return (desk.pieces.list(pieces_folder) + _ready_pieces()).filter(func(one: Dictionary) -> bool: return not one.get("broken", false))
 
 
+# What the ready-made ones are for. One that is in no list comes last.
+const PURPOSES := {"hold": ["strongpoint", "roadblock", "walled_farm", "ridge_and_pass"], "near": ["gully", "shelled_crossroads", "orchard", "wooded_knoll", "horseshoe", "valley", "column"],
+	"look": ["depot", "hay_field", "farmland", "pond_and_marsh"]}
+
+## All pieces in one list, by what they are for. The chosen one goes into the hand.
+func choose_piece(near: Rect2) -> void:
+	var all := []
+	var own: Array = desk.pieces.list(pieces_folder).filter(func(one: Dictionary) -> bool: return not one.get("broken", false))
+	for one in own:
+		all.append([one.file, one.name, "", _say("list.pieces")])
+	var ready := _ready_pieces().filter(func(one: Dictionary) -> bool: return not one.get("broken", false))
+	for purpose in PURPOSES:
+		for name in PURPOSES[purpose]:
+			for one in ready:
+				if one.file.get_file().get_basename() == name:
+					all.append([one.file, "%s. %s" % [one.name, one.get("about", "")], "", _say("pieces.for." + purpose)])
+	for one in ready:
+		if not all.any(func(row: Array) -> bool: return row[0] == one.file):
+			all.append([one.file, one.name, "", _say("pieces.ready")])
+	blank.choose_from(near, all, _say("list.search"), hold_piece)
+
+
 ## Takes the piece in this file into the hand, so that the next click places it.
 func hold_piece(file: String) -> void:
 	var read: Dictionary = desk.pieces.read(file)
@@ -2651,6 +2684,8 @@ func _problem_row(f: Dictionary) -> Control:
 		words.add_child(look.label(_say("problems.test", {"name": mission.readable(f.test)}), 13, look.SOFT, 560))
 	elif id != "" and desk.entry(id) != null:
 		words.add_child(look.label(desk.title_of(id), 13, look.SOFT, 560))
+	elif id.begins_with(desk.LAND):
+		words.add_child(look.label(_say("layer." + desk.layer_of(id)), 13, look.SOFT, 560))
 	elif f.get("where", "") != "":
 		var row_there: String = _row_for(f)
 		words.add_child(look.label(_say("layer." + row_there) if row_there != "" else str(f.where), 13, look.SOFT, 560))
@@ -3707,11 +3742,16 @@ func _offer_orders(add: Callable, p: Vector2) -> void:
 		return
 	var there := _under(p)
 	# What is offered after the first order has the keys, because that is what one does again and again.
+	var goal := _goal_at(p)
+	var by_road: bool = there.route == "" and quick.has_road_to(some, goal)
+	if by_road:
+		add.call("menu.by_road" if some.all(func(id: String) -> bool: return quick.way_of(id).is_empty()) else "menu.by_road_then", _say("key.shift_right") if _is_convoy(some) else "",
+			_drive.bind(some, goal))
 	if some.all(func(id: String) -> bool: return not quick.way_of(id).is_empty()):
 		if there.route != "":
 			add.call("menu.walk_route_then", "", _then_order.bind(some, "move", p))
 		for one in [["menu.go_then", "move"], ["menu.hold_then", "hold"], ["menu.attack_then", "attack"]]:
-			add.call(one[0], _say("key.shift_right") if _next_word(some) == one[1] else "", _then_order.bind(some, one[1], p, true))
+			add.call(one[0], _say("key.shift_right") if _next_word(some) == one[1] and not (by_road and _is_convoy(some)) else "", _then_order.bind(some, one[1], p, true))
 		if some.all(quick.can_go_round):
 			add.call("menu.go_round", "", _go_round.bind(some))
 	if there.route != "":
@@ -3720,11 +3760,27 @@ func _offer_orders(add: Callable, p: Vector2) -> void:
 		if there.area == "":
 			return
 	for one in [["menu.go_first", "move"], ["menu.hold_first", "hold"], ["menu.attack_first", "attack"]]:
-		add.call(one[0], _say("key.shift_right") if one[1] == "move" and some.all(func(id: String) -> bool: return quick.way_of(id).is_empty()) else "", func() -> void:
+		add.call(one[0], _say("key.shift_right") if one[1] == "move" and not (by_road and _is_convoy(some)) and some.all(func(id: String) -> bool: return quick.way_of(id).is_empty()) else "", func() -> void:
 			mission._as_one(_say("do.order"), func() -> void:
 				var place := _place_at(p, some)
 				if place != "":
 					_first_order(some, one[1], {"place": place})))
+
+
+# The middle of the area there, or the spot itself.
+func _goal_at(p: Vector2) -> Vector2:
+	var area: String = _under(p).area
+	return desk.map_data.point(desk.entry("places." + area).at) if area != "" and desk.map_data.is_point(desk.entry("places." + area).get("at")) else p.round()
+
+
+# Trucks and carriers take the road without being told.
+func _is_convoy(some: Array) -> bool:
+	return some.all(quick.drives.bind(["truck", "apc"]))
+
+
+func _drive(some: Array, to: Vector2) -> void:
+	var why: String = quick.drive_to(some, to)
+	toast(why if why != "" else _say("hint.by_road"))
 
 
 ## The names of the route and the area under a point, or "".
@@ -3760,6 +3816,9 @@ func order_next(p: Vector2) -> void:
 	var some: Array = desk.chosen.duplicate()
 	if desk.is_outside(p):
 		toast(_say("hint.outside"))
+		return
+	if _next_word(some) == "move" and _under(p).route == "" and _is_convoy(some) and not some.any(quick.can_go_round) and quick.has_road_to(some, _goal_at(p)):
+		_drive(some, _goal_at(p))
 		return
 	_then_order(some, _next_word(some), p)
 

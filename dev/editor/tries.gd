@@ -59,6 +59,7 @@ func run(part := "") -> void:
 	await _another_map()
 	await _lakes_by_itself()
 	await _roads_and_names()
+	await _gaps_and_ready()
 	await _names_apart()
 	await _houses_of_the_map()
 	await _many_houses()
@@ -112,6 +113,7 @@ func _own_missions() -> void:
 	await _by_itself()
 	await _a_raid()
 	await _a_convoy()
+	await _by_road()
 	await _ground_stays()
 	await _mended()
 	await _goal_after_goal()
@@ -2293,6 +2295,97 @@ func _roads_and_names() -> void:
 	await t.click(on(free.x - 60, free.y - 40))
 	var nest: String = edits.ids("works").back()
 	ok("a new gun looks to the enemy", absf(angle_difference(deg_to_rad(desk.map_data.facing_of(edits.entry(nest))), deg_to_rad(desk.map_data.degrees(Vector2(360, 40))))) < 0.2)
+	await escape(2)
+	w.files.drop_kept()
+
+
+## Vehicles go straight across country unless an order names a way, so the editor offers the road.
+func _by_road() -> void:
+	print("--- by road")
+	w.work_on(w.files.fresh("By road"), false)
+	w._close_over()
+	edits.set_part(["map", "code"], "W1-MADE-UP-1")
+	await t._wait(1.2)
+	w.set_work("mission")
+	# Two towns with a road between them that isn't straight.
+	var towns: Array = desk.ids("country.towns").map(func(id: String) -> Vector2: return desk.map_data.point(desk.entry(id).at))
+	var from := Vector2.INF
+	var to := Vector2.INF
+	for a: Vector2 in towns:
+		for b: Vector2 in towns:
+			if a != b and desk.road_way(a, b).size() > 2 and (not from.is_finite() or a.distance_to(b) < from.distance_to(to)):
+				from = a
+				to = b
+	ok("a road leads from town to town", from.is_finite())
+	edits.begin("Convoy")
+	for i in 2:
+		edits.add("groups", {"side": desk.sides_for_piece().enemy, "units": ["truck"], "at": [from.x + i * 15, from.y]}, "truck_%d" % i)
+	edits.add("groups", {"side": desk.sides_for_piece().enemy, "units": ["rifles:8"], "at": [from.x, from.y + 30]}, "men")
+	edits.finish()
+	var trucks: Array = edits.ids("groups").filter(func(id: String) -> bool: return id.contains("truck"))
+	desk.choose(trucks)
+	w.view.fit(Rect2(from, Vector2.ZERO).expand(to), 160.0)
+	await t._wait(0.3)
+	await t.click(on(to.x, to.y), MOUSE_BUTTON_RIGHT)
+	ok("a right click offers it", t.button(say("menu.by_road")) != null)
+	await t.shot("79-by-road-menu")
+	await t.push(say("menu.by_road"))
+	var routes: Array = edits.ids("places").filter(func(id: String) -> bool: return edits.entry(id).has("path"))
+	ok("one route for both, along the road", routes.size() == 1 and edits.entry(routes[0]).path.size() > 2 and trucks.all(func(id: String) -> bool: return edits.entry(id).order == {"do": "move", "along": desk.name_of(routes[0])}))
+	w.check()
+	ok("nothing is wrong with it", not w.found.any(func(f: Dictionary) -> bool: return f.get("id") in routes + trucks))
+	await t.shot("79-by-road")
+	await t.key(KEY_Z, true)
+	ok("one undo takes it back", not edits.ids("places").any(func(id: String) -> bool: return edits.entry(id).has("path")) and not edits.entry(trucks[0]).has("order"))
+	desk.choose(trucks)
+	await t.click(on(to.x, to.y), MOUSE_BUTTON_RIGHT, true)
+	ok("Shift and a right click takes the road, too", edits.entry(trucks[0]).get("order", {}).has("along"))
+	await t.key(KEY_Z, true)
+	var men: String = edits.ids("groups").filter(func(id: String) -> bool: return id.contains("men"))[0]
+	desk.choose([men])
+	await t.click(on(to.x, to.y), MOUSE_BUTTON_RIGHT, true)
+	ok("men on foot don't", edits.entry(men).get("order", {}).has("place"))
+	mission.change(trucks[0], {"order": {"do": "move", "place": edits.entry(men).order.place}, "owner": "story"})
+	desk.choose([trucks[0]])
+	await t._wait(0.2)
+	ok("an order that is there can be changed to it", await t.push(say("order.take_road")) and edits.entry(trucks[0]).order.has("along") and not edits.entry(trucks[0]).order.has("place"))
+	await escape(2)
+	w.files.drop_kept()
+
+
+## A trench over a road gets a gap, and ready-made places stand beside the tools.
+func _gaps_and_ready() -> void:
+	print("--- a gap for the road, and ready-made places")
+	w.work_on(w.files.fresh("Gaps"), false)
+	w._close_over()
+	edits.set_part(["map", "code"], "W1-MADE-UP-1")
+	await t._wait(1.2)
+	desk.own("country.roads")
+	edits.set_part(["map", "country", "roads"], {"r": {"points": [[-400, 0], [400, 0]]}})
+	await t._wait(1.2)
+	var trench: String = edits.add("works", {"kind": "trench", "side": desk.side, "points": [[10, -40], [0, 0], [12, 45]], "facing": 90})
+	await layer("works")
+	desk.choose([trench])
+	w.check()
+	await t._wait(0.2)
+	ok("a trench over a road is named", w.found.any(func(f: Dictionary) -> bool: return f.id == trench and str(f.raw).begins_with("This cuts through a road")))
+	await look(0, 0, 3.0)
+	await t.shot("80-over-the-road")
+	ok("and one press leaves a gap", await t.push(say("mend.gap")) and edits.ids("works").size() == 2)
+	w.check()
+	ok("then nothing is wrong", not w.found.any(func(f: Dictionary) -> bool: return str(f.get("id", "")).begins_with("works.")))
+	ok("both parts are as the one before", edits.ids("works").all(func(id: String) -> bool: return edits.entry(id).side == desk.side and edits.entry(id).facing == 90) and t.near(points(edits.ids("works")[0])[0][1], -40.0))
+	await t.shot("80-gap")
+	await t.key(KEY_Z, true)
+	ok("one undo joins them again", edits.ids("works") == [trench] and points(trench).size() == 3)
+	desk.choose([])
+	await t.push(say("pieces.ready"))
+	ok("ready-made places come in a list", w.blank.is_open() and w.blank._shown.size() >= 15)
+	await t.shot("80-ready-made")
+	await t.write("strongpoint")
+	await t.key(KEY_ENTER)
+	await t.click(on(60, 90))
+	ok("and a click sets one down", edits.ids("works").size() > 3)
 	await escape(2)
 	w.files.drop_kept()
 

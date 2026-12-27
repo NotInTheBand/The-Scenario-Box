@@ -537,6 +537,16 @@ func _order_fields(order: Dictionary, done: Callable, base := "") -> void:
 			else:
 				made[key] = now
 			done.call(made), mission.words.get("steps", {}).get("order", {}))
+	# Vehicles go straight across country unless an order names a way.
+	var who := "groups.%s" % order.order if order.get("order") is String else _id
+	if order.get("place") is String and str(order.get("do")) in ["move", "withdraw"] and mission.part_of(who) == "groups" and window.quick.drives(who):
+		var to: PackedVector2Array = desk.points_of("places." + order.place)
+		if not to.is_empty() and desk.map_data.is_point(mission.entry(who).get("at")) and not desk.road_way(desk.map_data.point(mission.entry(who).at), to[-1]).is_empty():
+			_all.add_child(parts.button(say("order.take_road"), func() -> void:
+				mission._as_one(say("do.order"), func() -> void:
+					var made: Dictionary = window.quick.along_road(who, order)
+					if not made.is_empty():
+						done.call(made)), "", say("order.take_road_tip")))
 
 
 func _place(e: Dictionary) -> void:

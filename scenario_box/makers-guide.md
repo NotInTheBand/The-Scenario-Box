@@ -73,6 +73,8 @@ The upper rows on the left are things you put on the land: trenches, wire, mines
 - Lakes and marshes are drawn with a brush: one click makes a round one, a pull a long one, and Shift and the wheel make it wider. Nobody crosses a lake. Men wade through a marsh, and vehicles stay out, so it shields a side against tanks. Roads run into them until you say otherwise: choose the lake and press "Lead the roads around it" on the right, or "Lead the roads over it on bridges".
 - Hills are drawn with a brush. One click makes a round hill, a pull makes a ridge, and Hollow takes away from hills, for a valley or a pass. Shift and the wheel make the brush wider, Ctrl and the wheel make it higher. On a hill you have chosen, pull the arrow in the middle for its height and those at the sides for its width. Men and vehicles can go up anywhere, and nobody sees through a hill. Beside houses, water, bridges and trenches the ground stays flat by itself. A road leads over a hill, and cuts into it where it is steep. **Roll hills** above the map lays hills all over it at once, few or many, wherever houses and water leave room. Press it again until you like them. What you changed yourself stays.
 - A plateau is something else: high ground with cliffs, which is climbed only by its ramps.
+- **Ready-made** beside the tools lists places by what they are for: a strongpoint or a roadblock to hold, a gully or an orchard to get close, a farm yard to look lived in. Choose one and click where it goes.
+- A trench over a road stops vehicles. "Leave a gap for the road", under the problem at the lower right, parts it there.
 - R turns what is chosen, M mirrors it, X makes it face the other way.
 - **I** takes up another one like what is under the mouse, or like what is chosen: the same kind, size and side. Click where it goes. A right click has "Another like this", too.
 - The arrow keys move what is chosen by one metre, with Shift by ten. In 3D, hold Ctrl as well, because the arrows alone move the camera there.
@@ -142,7 +144,7 @@ An area is a circle with a name. Goals, orders and triggers use areas to say whe
 - **Below 15 metres** men may never quite stand inside, and your trigger never runs.
 - Give areas names that you would say aloud: "Mill", "Behind the mill". You choose them from lists later, and "Area 7" tells you nothing.
 
-A route is a line of clicks. Vehicles drive from point to point and cut corners, so give a route along a road a point in every bend.
+A route is a line of clicks. Vehicles go straight across country unless their order names a way. Choose a truck and click with the right mouse button where it should go: "Drive here by road" draws a route along the roads, over bridges and fords. For trucks and carriers, Shift and a right click does that by itself. If an order leads to a place already, press "Take the road there" below it. Vehicles drive from point to point and cut corners, so give a route along a road a point in every bend.
 
 An area can also go along with a group instead of staying where it is. Then "somebody comes near the convoy" works wherever the convoy is.
 

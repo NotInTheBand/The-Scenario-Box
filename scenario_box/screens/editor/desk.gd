@@ -31,6 +31,7 @@ var houses: RefCounted
 var street: RefCounted           # edit/street.gd: many buildings at once
 var rolling: RefCounted          # edit/rolling.gd: hills all over the map
 var detour: RefCounted           # edit/detour.gd: roads around a lake
+var ways: RefCounted             # edit/ways.gd: round bends, and a road to a town
 var roll_amount := "some"        # few, some or many of them
 ## How the tool for buildings works: "way" ("one", "street", "area"), and for many at once "sides", "gap" and "mixed".
 var many := {"way": "one", "sides": "both", "gap": "usual", "mixed": false, "road": false, "yard": "none"}
@@ -789,7 +790,45 @@ func entry_with_tool(line: PackedVector2Array) -> Dictionary:
 		made.merge(brush.get(tool.kind, {}), true)
 	if tool.layer == "works" or tool.layer == "country.starts":
 		made["side"] = side
+	if tool.layer == "works" and map_data.about("works", made).get("faces", false) and not _like.has("facing"):
+		_face_enemy(made, line)
+	if tool.layer == "country.towns":
+		made["name"] = _town_name()
 	return made
+
+
+## Works are built against somebody, so a new one looks to where the others are: their nearest group, or their starting place. A
+## line only looks to one of its two sides.
+func _face_enemy(made: Dictionary, line: PackedVector2Array) -> void:
+	var from := line[0].lerp(line[-1], 0.5)
+	var there := Vector2.INF
+	for which in ["groups", "country.starts"]:
+		for id in ids(which):
+			var other: Variant = entry(id)
+			if other is Dictionary and other.get("side") is String and other.side != side and map_data.is_point(other.get("at")):
+				if map_data.point(other.at).distance_to(from) < there.distance_to(from):
+					there = map_data.point(other.at)
+		if there.is_finite():
+			break
+	if not there.is_finite() or there.distance_to(from) < 1.0:
+		return
+	var way: float = map_data.degrees(there - from)
+	if made.has("points"):
+		var left: float = map_data.facing_of(made)
+		if line.size() > 1 and absf(angle_difference(deg_to_rad(left), deg_to_rad(way))) > PI * 0.5:
+			made["facing"] = posmod(roundi(left) + 180, 360)
+	else:
+		made["facing"] = posmod(roundi(way / 15.0) * 15, 360)
+
+
+# A name that no town here has yet. The next one stays the same until it is used.
+func _town_name() -> String:
+	var used := ids("country.towns").map(title_of)
+	var free := TOWNS.filter(func(n: String) -> bool: return not n in used)
+	return free[_look_of % free.size()] if not free.is_empty() else ""
+
+const TOWNS := ["Aldercroft", "Birch End", "Cold Ash", "Dray Bridge", "Elmstead", "Fernley", "Goose Green", "Hollin", "Ivy Cross", "Kettle Hill", "Larkfield", "Marl Pit", "Nether Combe",
+	"Old Ferry", "Pine Lodge", "Quarry Bank", "Rushmere", "Stone Barn", "Thornby", "Upper Mill", "Vine Court", "Westering", "Yarrow", "Millbrook", "Ashby Lane", "Red Gate"]
 
 
 # --- Many houses at once -------------------------------------------------------------------------
@@ -878,6 +917,20 @@ func troubles_in_hand() -> Dictionary:
 		if why != "":
 			out[id] = why
 	return out
+
+
+## What the check says names things as the file does: "house_1". Here they are called as in the list, and in the maker's language.
+func in_names(text: String) -> String:
+	var pieces: PackedStringArray = text.split("\"")
+	for i in range(1, pieces.size(), 2):
+		for which in NAMED_BY_CHECK:
+			if entry(which + "." + pieces[i]) is Dictionary:
+				pieces[i] = title_of(which + "." + pieces[i])
+				break
+	return look.again("\"".join(pieces))
+
+const NAMED_BY_CHECK := ["buildings", "works", "props", "craters", "changes", "country.towns", "country.roads", "country.rivers", "country.lakes", "country.fords", "country.woods",
+	"country.fields", "country.plateaus", "country.hills", "country.starts", "places", "groups"]
 
 
 ## What the check would say about this new thing, "" if nothing.
@@ -1053,6 +1106,72 @@ func roads_over(id: String) -> Dictionary:
 		if span.size() == 2 and map_data.length_of(span) <= map_data.about("props", {"kind": "bridge"}).most:
 			out[n] = {"span": span, "points": detour.over(road, span)}
 	return out
+
+
+func _lines_of(which: String, land: Dictionary, without := "") -> Array:
+	var out := []
+	for n in land[which] if land.get(which) is Dictionary else {}:
+		if str(n) != without and land[which][n] is Dictionary:
+			out.append(map_data.points_of(LAND + which, land[which][n]))
+	return out
+
+
+# How this road, river or route would run with round bends. Where another one meets it, and on a bridge, it stays as it is.
+func _with_round_bends(id: String) -> PackedVector2Array:
+	var which := layer_of(id)
+	var line := points_of(id)
+	var stays := []
+	if which.begins_with(LAND):
+		var land: Dictionary = map_data.land(edits.scenario.map if edits.scenario.get("map") is Dictionary else {}, survey)
+		stays = ways.meetings(line, _lines_of(which.trim_prefix(LAND), land, name_of(id)))
+		for other in edits.ids("props"):
+			if map_data.about("props", entry(other)).get("crosses", false):
+				for end in points_of(other):
+					for p in line:
+						if p.distance_to(end) < 25.0:
+							stays.append(p)
+	return ways.rounded(line, stays, int(map_data.limits.get("line_points", 64)))
+
+
+func can_round_off(id: String) -> bool:
+	return layer_of(id) in ["country.roads", "country.rivers"] and shape_of(id) == "line" and not is_locked(id) and _with_round_bends(id) != points_of(id)
+
+
+func round_off(id: String) -> void:
+	do(say("do.round_off"), func(all: Array) -> void:
+		for one in all:
+			edits.change(one, {"points": Array(_with_round_bends(one)).map(func(p: Vector2) -> Array: return map_data.to_data(p))}))
+
+
+## Whether a road leads to this town. Also true if nobody knows the roads.
+func has_road(id: String) -> bool:
+	var land: Dictionary = map_data.land(edits.scenario.map if edits.scenario.get("map") is Dictionary else {}, survey)
+	return ways.is_reached(hold_of(id), map_data.width_of("country.towns", entry(id)) * 0.5, _lines_of("roads", land))
+
+
+## Leads a road from this town to the nearest one, or to the nearest town where there is none.
+func lead_road_to(id: String) -> void:
+	if not has_room("country.roads"):
+		return
+	var land: Dictionary = map_data.land(edits.scenario.map if edits.scenario.get("map") is Dictionary else {}, survey)
+	var towns := ids("country.towns").filter(func(other: String) -> bool: return other != id).map(hold_of)
+	var closed := []
+	for which in ["plateaus", "lakes"]:
+		for n in land[which] if land.get(which) is Dictionary else {}:
+			if land[which][n] is Dictionary:
+				closed.append_array(map_data.rim("country.lakes", land.lakes[n], 5.0) if which == "lakes" else [map_data.points_of("country.plateaus", land.plateaus[n])])
+	var way: PackedVector2Array = ways.to_roads(hold_of(id), _lines_of("roads", land), towns, _lines_of("rivers", land), closed)
+	if way.size() < 2:
+		tell(say("hint.no_way"))
+		return
+	edits.begin(say("do.lead_road"))
+	var made := ""
+	if own("country.roads"):
+		made = edits.add("country.roads", {"points": Array(way).map(func(p: Vector2) -> Array: return map_data.to_data(p))})
+		tell(say("hint.road_led") if made != "" else edits.why)
+	edits.finish()
+	if made != "":
+		choose([made])
 
 
 func bridge_over(id: String, kind := "bridge") -> void:

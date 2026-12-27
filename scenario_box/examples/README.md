@@ -19,12 +19,12 @@ One platoon, one doctor, and a voice on the radio that says it is on your side. 
 | Mission | What it is | Worth copying for | What it leaves behind |
 | --- | --- | --- | --- |
 | `sallow_bridge` | *The Sallow Bridge*: hold the last bridge, and blow it or fetch six engineers first | Goals that teach by doing, a count and clocks on the screen, a choice that changes the whole second half, reminders for whoever hesitates | The bridge, the engineers |
-| `last_truck` | *The Last Truck*: a farm full of wounded and three trucks | A surprise that was hinted at, a choice, someone who takes over the lines of the dead | The doctor, the trucks |
-| `radio_silence` | *Radio Silence*: sneak up to a radio station | Soldiers who notice and need a moment to call, an alarm, somebody who gets away or is taken alive | The voice, Column Four |
-| `house_call` | *House Call*: fetch the doctor. Only if they stayed at the farm | A truck that follows when the way is open, an enemy who keeps their word | A truce, Captain Maren awake or not |
-| `three_minutes_late` | *Three Minutes Late*: a convoy with two roads. Only if the doctor came along | As many trucks as came home before, two ways through the same mission | The trucks, Captain Maren awake or not |
-| `their_frequency` | *Their Frequency*: three targets in any order, and home before it gets light | An own step used twice, a commander with a post, targets that make the last mission easier | Guns, fuel, Colonel Strake |
-| `hold_your_fire` | *Hold Your Fire*: the last line | A battle put together from everything before, a question whose answer the player may already know, a roll call | |
+| `last_truck` | *The Last Truck*: a farm full of wounded and three trucks | A surprise that was hinted at, a choice with a clock, mortars to call for that two targets share, someone who takes over the lines of the dead | The doctor, the trucks |
+| `radio_silence` | *Radio Silence*: sneak up to a radio station | Soldiers who notice and need a moment to call, an alarm, a noise that draws a patrol away, somebody who gets away or is taken alive | The voice, Column Four |
+| `house_call` | *House Call*: fetch the doctor. Only if they stayed at the farm | A truck that follows when the way is open, a few calls for smoke, an enemy who keeps their word | A truce, Captain Maren awake or not |
+| `three_minutes_late` | *Three Minutes Late*: a convoy with two roads. Only if the doctor came along | As many trucks as came home before, two ways through the same mission, a train on a clock | The trucks, Captain Maren awake or not |
+| `their_frequency` | *Their Frequency*: three targets in any order, and home before it gets light | An own step used twice, guards who can be sent away at a risk, a commander with a post, targets that make the last mission easier | Guns, fuel, Colonel Strake |
+| `hold_your_fire` | *Hold Your Fire*: the last line | A battle put together from everything before, a question whose answer the player may already know, a charge that works once, a last attack from either side, a roll call | |
 
 Sgt. Reyk, Cpl. Lind and Cpl. Sima stay dead if they die, and somebody else says their lines. What is remembered is in `campaigns/hold_your_fire.json`. `dev/tests/campaign.gd` plays the campaign from beginning to end without battles, on three ways.
 

@@ -26,6 +26,7 @@ var _sets := {}             # switch or counter -> the events that change it
 var _topples := {}          # place -> the events that bring its buildings down
 var _wins := []
 var _hurts := {}            # events that lose a goal or the battle
+var _closes := {}           # events that fail a goal: no harm in the one that wins, because what was left over has to be closed there
 
 
 ## Before the run begins: questions that the plan leaves open get the first answer.
@@ -50,6 +51,9 @@ func setup(run: RefCounted) -> void:
 			side = n
 	for n in s.get("events", {}):
 		_look_through(n, s.events[n].get("do", []))
+	for n in _closes:
+		if not n in _wins:
+			_hurts[n] = true
 
 
 ## Goes along with the run: call it after each step. What has to happen goes into the run and into its plan.
@@ -103,7 +107,7 @@ func _look_through(event: String, steps: Variant) -> void:
 		if steps.get("collapse") is String:
 			_note(_topples, steps.collapse, event)
 		if steps.get("fail") is String and _run.s.get("goals", {}).get(steps.fail, {}).get("side", side) == side:   # the others' may fail
-			_hurts[event] = true
+			_closes[event] = true
 		if steps.has("end"):
 			var how: Variant = steps.end
 			var ending: Variant = _run.s.get("endings", {}).get(how)

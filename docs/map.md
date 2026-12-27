@@ -192,7 +192,7 @@ From the map window to the game layer:
 | `m` | Also in it | Meaning |
 | --- | --- | --- |
 | `survey` | `ask` (a number), `map` | Look at this map without building it. A newer `ask` replaces an older one |
-| `play` | `reader`, `scenario`, `difficulty`, perhaps `from` and `chosen` | Start this battle, with `from` (`moment` in `dry_run.gd`) at a later moment of a dry run. The window has checked it, and waits behind it (`step_aside`, `come_back` in `editor.gd`) |
+| `play` | `reader`, `scenario`, `difficulty`, perhaps `seat`, or `from` and `chosen` | Start this battle, in the role `seat` or else the first one, with `from` (`moment` in `dry_run.gd`) at a later moment of a dry run. The window has checked it, and waits behind it (`step_aside`, `come_back` in `editor.gd`) |
 | `map_look` | `to` (`drawing`, `game` or `field`) | How the player wants the land drawn. `main.gd` keeps it in the settings |
 | `settings` | | Which settings a new map can have |
 | `roll` | `ask`, `settings`, perhaps `code` | Make a map from settings, or look for the one that a typed code really gives |

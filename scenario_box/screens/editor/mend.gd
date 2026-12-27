@@ -29,6 +29,16 @@ const FOR := {
 	"This goes through a building": "_free_spot",
 	"This is in the water": "_free_spot",
 	"This town is too close to the edge": "_free_spot",
+	" the map, which ends ": "_onto_map",
+	" m are left of this hill, because": "_free_spot",
+	"This hill lies on the plateau": "_free_spot",
+	" m of room.": "_free_spot",                                      # a lake or marsh
+	"This starting place is too close to the edge": "_onto_map",
+	"The starting place \"": "_free_spot",
+	"The town \"": "_free_spot",
+	"over the edge of the plateau \"": "_cliff_away",
+	"is too close to the plateau \"": "_cliff_away",
+	"There is no river here, so there won't be a ford.": "_onto_river",
 	"One end of this road leads nowhere.": "_join",
 	"This plateau has no ramp": "_ramp",
 	"in the middle of the land. Let it": "_to_the_edge",
@@ -48,6 +58,7 @@ const FOR := {
 	"No event ever finishes or fails this goal.": "_goal_done",
 	"No event ever fails this goal, so everybody reaches it.": "_goal_fails",
 	"No way to win was found.": "_no_end",
+	"This side has no goal that counts": "_goal_for_side",
 	"count down, so it never runs out.": "_counts_down",
 	"isn't in any group here, so this never becomes true.": "_into_group",
 	"is in no group, so nothing comes of this.": "_into_group",
@@ -68,6 +79,7 @@ const FOR := {
 ## What the editor finds by itself (`_mission_found` in `window.gd`): nobody is left at a goal.
 const THEY_LEAVE := "The defenders of this place go for the enemy."
 const DEAD_END := "Nothing happens when the group of this goal is lost."
+const NO_WORDS := "Text is missing here."          # the checker's own words
 const LATER := "1:00"
 const SOON := "0:05"
 const RAMP := 14.0
@@ -138,10 +150,32 @@ func _road_there(_f: Dictionary, name: String) -> Array:
 	return [[window._say("one.lead_road"), func() -> void: window.desk.lead_road_to(id)]]
 
 
+func _onto_map(f: Dictionary, _name: String) -> Array:
+	return _with_it(f, "one.onto_map", window.desk.bring_onto_map) if window.desk.way_onto_map(str(f.get("id", ""))) != Vector2.ZERO else []
+
+
+func _onto_river(f: Dictionary, _name: String) -> Array:
+	return _with_it(f, "one.onto_river", window.desk.ford_to_river) if not window.desk.map_data.land(window.desk.edits.scenario.get("map", {}), window.desk.survey).rivers.is_empty() else []
+
+
 func _free_spot(f: Dictionary, _name: String) -> Array:
+	if not window.desk.can_go_free(str(f.get("id", ""))):
+		return []
 	return _with_it(f, "one.free_spot", func(id: String) -> void:
 		if not window.desk.to_free_spot(id):
 			window.desk.tell(window._say("one.no_free_spot")))
+
+
+# A road or river stays as it was drawn. The high ground goes out of its way.
+func _cliff_away(f: Dictionary, name: String) -> Array:
+	if not f.id.get_slice(".", 1) in ["roads", "rivers"]:
+		return _free_spot(f, name)
+	var plateau := "country.plateaus." + str(f.raw).get_slice("the plateau \"", 1).get_slice("\"", 0)
+	if not window.desk.entry(plateau) is Dictionary or window.desk.is_locked(plateau):
+		return []
+	return [[window._say("one.cliff_away"), func() -> void:
+		if not window.desk.own("country.plateaus") or not window.desk.to_free_spot(plateau):
+			window.desk.tell(window._say("one.no_free_spot"))]]
 
 
 func _join(f: Dictionary, _name: String) -> Array:
@@ -284,6 +318,11 @@ func _unknown_field(f: Dictionary, name: String) -> Array:
 
 func _no_end(_f: Dictionary, _name: String) -> Array:
 	return [[say("add_goal"), func() -> void: window.quick.ask_goal()]]
+
+
+func _goal_for_side(f: Dictionary, _name: String) -> Array:
+	var side: String = mission.name_of(str(f.get("where", "")))
+	return [[say("goal_for_side", {"side": mission.title("sides." + side)}), func() -> void: window.quick.ask_goal(window.quick._middle(), "", "", side)]] if side in mission.led_by_players() else []
 
 
 func _first_line(f: Dictionary, _name: String) -> Array:

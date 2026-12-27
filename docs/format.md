@@ -110,6 +110,7 @@ The player picks easy, normal or hard before the battle, in a lobby the host. **
 - `ours` is the side that players lead, `theirs` the other. Every percentage of a [unit type](#unit-types-in-packjson-or-in-a-scenario) can be written, and it counts on top of what a unit type or a person has. Vehicles take only `health` and `speed` from it.
 - What stands there for a level replaces what the Box does by itself on that level. `"hard": {}` changes nobody.
 - The value `difficulty` tells which level it is, so events, sums and `with` can ask for it: `{ "value": "difficulty", "equals": "hard" }`, `"with": { "difficulty": ["normal", "hard"] }`. No step can change it, and no value of your own can have this name.
+- `says` holds a sentence for each level, at most 90 letters: `"says": { "hard": "A second truck comes" }`. The player reads it below the buttons, on the page and in the lobby. Say what is different in your mission. It changes nothing by itself, and a level without one gets the Box's own words.
 - `"difficulty": "none"` means that there is only normal. The same goes for players on both sides.
 - A dry run picks with `"chosen": { "difficulty": "hard" }`. Write one for each level on which other groups or events are there.
 
@@ -302,7 +303,7 @@ The Box comes with some own steps, such as `take_a_look` and `counter_attack`: [
 "save_orlov":  { "do": "keep_alive", "person": "orlov", "optional": true, "text": "@bridge.orlov" }
 ```
 
-A goal opens at the start, or when the one in `after` is done, or with `"waits": true` when an event starts it. `heard_by` is a side or seat, if not the whole side of the players. `side` says whose goal it is, see [Players on both sides](#players-on-both-sides). The steps `start`, `finish` and `fail` work with every goal. A `story` goal with `"unless_failed": true` is for what players mustn't do or lose, such as "Stay unseen": an event fails it, and otherwise it is done when the battle ends. A `story` goal may have a `place`, which decides nothing: it puts the sign there while the goal is open.
+A goal opens at the start, or when the one in `after` is done, or with `"waits": true` when an event starts it. `heard_by` is a side or seat, if not the whole side of the players. `side` says whose goal it is, see [Players on both sides](#players-on-both-sides). The steps `start`, `finish`, `fail` and `drop` work with every goal. `drop` is for one that no longer matters: it leaves the list, and a goal that waits for it in `after` doesn't count either, unless a step starts it. A `story` goal with `"unless_failed": true` is for what players mustn't do or lose, such as "Stay unseen": an event fails it, and otherwise it is done when the battle ends. A `story` goal may have a `place`, which decides nothing: it puts the sign there while the goal is open.
 
 ## How it ends
 

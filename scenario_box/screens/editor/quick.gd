@@ -283,6 +283,10 @@ func conditions_by_name() -> Array:
 			for one in _what_happens(id):
 				var entry: Dictionary = one[0] if not one[0].has("near") else one[0].merged({"of": id})
 				out.append([entry, say("when.of", {"who": desk.title_of(id), "what": one[1]}), "", say("then.by_name"), "", look.words.get("map.also." + ("enters" if one[0].has("near") else str(one[0].keys()[0])), "")])
+	# "Our squad reaches Mill", for as many as a list can hold.
+	for id in mission.ids("groups").slice(0, 24):
+		for place in mission.ids("areas").slice(0, 12):
+			out.append([{"enters": mission.name_of(place), "who": mission.name_of(id)}, say("when.of", {"who": desk.title_of(id), "what": say("when.enters_named", {"place": desk.title_of(place)})}), "", say("then.by_name"), "", look.words.get("map.also.enters", "")])
 	return out
 
 
@@ -376,6 +380,7 @@ func _new_trigger(named: String, condition: Dictionary, step: Dictionary, before
 	var made := _make_trigger(named, condition, step, before)
 	if made == "":
 		return
+	window.filling(made)
 	desk.choose([made])
 	if window._mission_sheet.view == "script":
 		window._mission_sheet.show_as("lines")
@@ -467,11 +472,21 @@ func when_done(id: String, near := _middle()) -> void:
 
 
 ## Every goal that can be made at once: with everything it needs, and a text. With `about` only those for this one thing. With
-## `after` it opens once that goal is reached.
-func ask_goal(near := _middle(), about := "", after := "") -> void:
-	var all := _likely_goals(after) if about == "" else []
-	var likely: Array = all.map(func(one: Array) -> Dictionary: return one[0])
+## `after` it opens once that goal is reached. If players lead both sides, it is for the side `whose`: the other one is the
+## enemy then. Left out, that is asked first.
+func ask_goal(near := _middle(), about := "", after := "", whose := "") -> void:
 	var led: Array = mission.led_by_players()
+	if led.size() > 1:
+		var before: Variant = mission.entry("goals." + after) if after != "" else null
+		if whose == "" and before is Dictionary and before.get("side") in led:
+			whose = before.side
+		if whose == "":
+			window.blank.choose_from(near, led.map(func(n: String) -> Array: return [n, say("goal.for_side", {"side": mission.title("sides." + n)}), ""]), say("goal.whose"), func(side: String) -> void:
+				ask_goal.call_deferred(near, about, after, side))
+			return
+		led = [whose]
+	var all := _likely_goals(after, led) if about == "" else []
+	var likely: Array = all.map(func(one: Array) -> Dictionary: return one[0])
 	var alone: bool = about != "" and mission.part_of(about) == "groups" and _is_alone(about)
 	var add := func(word: String, field: String, id: String) -> void:
 		var what: String = desk.title_of(id)
@@ -550,6 +565,8 @@ func ask_goal(near := _middle(), about := "", after := "") -> void:
 			return
 		if after != "":
 			made["after"] = after
+		if whose != "":
+			made["side"] = whose
 		var open: Array = made.keys().filter(func(k: String) -> bool: return made[k] == null)
 		if open.is_empty():
 			_new_goal(made, about != "")
@@ -562,7 +579,7 @@ func ask_goal(near := _middle(), about := "", after := "") -> void:
 
 # What fits the mission as it is, for the top of the list: holding what was just taken, the places where enemies stand, and the
 # enemies themselves.
-func _likely_goals(after: String) -> Array:
+func _likely_goals(after: String, led: Array) -> Array:
 	var out := []
 	var head := say("goal.of.likely")
 	var add := func(goal: Dictionary, what: String) -> void:
@@ -571,7 +588,6 @@ func _likely_goals(after: String) -> Array:
 	var before: Variant = mission.entry("goals." + after) if after != "" else null
 	if before is Dictionary and before.get("do") in ["take", "reach"] and before.get("place") is String:
 		add.call({"do": "hold", "place": before.place}, say("goal.as.hold", {"what": mission.title("places." + before.place)}))
-	var led: Array = mission.led_by_players()
 	# Whoever puts trucks there mostly wants them to arrive.
 	for id in mission.ids("groups"):
 		var units: Variant = mission.entry(id).get("units")
@@ -747,7 +763,7 @@ func _new_goal(made: Dictionary, stay: bool) -> void:
 	if not made.has("text"):
 		made["text"] = text_for(made)
 	var led: Array = mission.led_by_players()
-	if led.size() > 1:
+	if led.size() > 1 and not made.has("side"):
 		var side: String = mission.side_of(about) if made.do == "keep_alive" else desk.side
 		if never.has("what"):
 			side = never.what

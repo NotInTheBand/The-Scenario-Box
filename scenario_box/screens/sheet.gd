@@ -39,7 +39,7 @@ func _ready() -> void:
 	else:
 		all.add_child(look.paragraph(text, 8, 17, look.INK))
 	_close = look.button(look.say("war.close"), true)
-	_close.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_close.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_close.pressed.connect(func() -> void: closed.emit())
 	all.add_child(_close)
 	# Our page may ask for the focus in the same moment, so this waits a little longer.

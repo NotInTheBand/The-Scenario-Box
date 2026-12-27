@@ -341,7 +341,7 @@ func _talk(id: String) -> void:
 					mission.put_in(id, "lines.%d.look" % i, now)
 			# Most lines look nowhere. A small eye says so more quietly than "no place" in every row.
 			if any_look:
-				row.add_child(sheet.window.scripts.briefing_sheet.place_chip(sheet, line.get("look"), say("talk.look"), looks))
+				row.add_child(sheet.window.late.call("briefing_sheet").place_chip(sheet, line.get("look"), say("talk.look"), looks))
 			else:
 				var eye: Button = sheet.parts.button("", Callable(), "eye", say("talk.look"))
 				eye.get_meta("sign").colour = sheet.look.FAINT

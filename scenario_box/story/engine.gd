@@ -1520,6 +1520,20 @@ func _step_fail(_run, step) -> void:
 	_close(step.fail, "failed")
 
 
+## Nobody has to do this goal any more. It counts for nothing from here on, neither as done nor as failed.
+func _step_drop(_run, step) -> void:
+	var g: Dictionary = _m.goals[step.drop]
+	if g.state in ["done", "failed", "gone"]:
+		return
+	var seen: bool = g.state == "open"
+	g.state = "gone"
+	g["never_open"] = not seen
+	_wake("goal " + step.drop)
+	_note("", "goal", "\"%s\" is gone" % step.drop)
+	if seen:                                # whoever never heard of it needn't hear that it's gone
+		_show(_goal_message(step.drop))
+
+
 func _step_set(_run, step) -> void:
 	_set_value(step.set, step.to)
 
@@ -1733,7 +1747,7 @@ func _judge(c: Dictionary, dice: Dictionary) -> Array:
 		return [have <= c.get("at_most", have), have, c.get("at_most", c.get("at_least"))]
 	if c.has("started"):
 		var state: String = _m.goals[c.started].state
-		return [state != "waits", state, "open"]
+		return [state != "waits" and not _m.goals[c.started].get("never_open", false), state, "open"]
 	if c.has("done"):
 		return [_m.goals[c.done].state == "done", _m.goals[c.done].state, "done"]
 	if c.has("failed"):
@@ -2916,9 +2930,20 @@ func _verdict() -> void:
 		_end(_m.verdict.result, _m.verdict.result, "", _m.verdict.get("side", ""))
 
 
+## Whether this goal was taken away, or waits for one that was. Nobody can be asked to do it, unless a step opens it.
+func _is_goal_out(n: String) -> bool:
+	for i in _m.goals.size():               # goals may wait in a circle
+		if _m.goals[n].state != "waits":
+			return _m.goals[n].state == "gone"
+		n = s.goals[n].get("after", "")
+		if not _m.goals.has(n):
+			return false
+	return false
+
+
 ## What the goals of one side say about it: "won", "lost" or "" as long as nothing is decided.
 func _goals_say(side: String) -> String:
-	var counted: Array = _m.goals.keys().filter(func(n): return _m.goals[n].state != "gone" and s.goals[n].get("optional", false) != true and _side_of_goal(n) == side)
+	var counted: Array = _m.goals.keys().filter(func(n): return not _is_goal_out(n) and s.goals[n].get("optional", false) != true and _side_of_goal(n) == side)
 	if counted.any(func(n): return _m.goals[n].state == "failed"):
 		return "lost"
 	var guards: Array = counted.filter(func(n): return _lasts(n) and _m.goals[n].state == "open")

@@ -90,7 +90,7 @@ func _dashes(on: Control) -> void:
 
 
 func empty_text(kind: String, field := "") -> String:
-	var key := "blank." + kind
+	var key := "blank." + ("counter" if kind == "value" and field in NUMBERS else kind)
 	var text := say(key)
 	return say("blank.any", {"what": field_name(field)}) if text == "map." + key else text
 
@@ -113,8 +113,20 @@ func is_open() -> bool:
 func close() -> void:
 	if is_open():
 		_over.queue_free()
+		_give_back.call_deferred(_had_it)
 	_over = null
 	_many = null
+
+
+var _had_it: Variant               # who had the keys before the list opened
+
+# Over a sheet, Enter goes on where it was before the list opened.
+func _give_back(to: Variant) -> void:
+	if window._sheet == null or is_open() or not is_instance_valid(to) or not to.is_visible_in_tree():
+		return
+	var now: Control = window.get_viewport().gui_get_focus_owner()
+	if now == null or now == _find:
+		window.by_keys.ready(to)
 
 
 ## Opens under `near`. `done` gets the new value, or null for "leave it out", which is only offered with `can_go`.
@@ -150,7 +162,7 @@ func ask(near: Rect2, kind: String, value: Variant, done: Callable, can_go := fa
 		_all.append([null, say("blank.leave_out"), ""])
 	_open(near, say("blank.write_talk") if single == "talk" else say("list.search") if not writes else say("blank.write_" + ("time" if single == "time" else ("text" if single in ["text", "name"] else "number"))))
 	if CAN_BE_NEW.has(single):
-		_foot(say("new." + CAN_BE_NEW[single]), func() -> void: _make_new(single))
+		_foot(say("new.counter" if single == "value" and field in NUMBERS else "new." + CAN_BE_NEW[single]), func() -> void: _make_new(single))
 	if single in ON_MAP and window.mode != "loading":
 		_foot(say("blank.on_map"), func() -> void:
 			var then := _done
@@ -206,6 +218,7 @@ func choose_from(near: Rect2, all: Array, hint: String, done: Callable) -> void:
 
 
 func _open(near: Rect2, hint: String) -> void:
+	_had_it = window.get_viewport().gui_get_focus_owner()
 	window._let_go()
 	_over = Control.new()
 	_over.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -276,7 +289,7 @@ static func _stem(word: String) -> String:
 
 
 ## How well one word fits an entry: 0 begins a word of its name, 1 is in its name, 2 is another word for it, 3 is only in what
-## is said about it, 9 not at all. `one[5]` has the other words for the same thing.
+## is said about it, 9 not at all. `one[5]` has the other words for the same thing, the best one first.
 static func _fit(one: Array, word: Array) -> int:
 	var name := " " + str(one[1]).to_lower()
 	var also := " " + str(one[5]).to_lower() if one.size() > 5 else ""
@@ -294,6 +307,7 @@ func _found(text: String) -> Array:
 	if text == "":
 		return [_all, true]
 	var wanted := _wanted(text)
+	var only: String = str(wanted[0][0]) if wanted.size() == 1 else ""
 	var whole := []                    # [how well, place in the list]. Sorting doesn't keep the order of equals
 	var part := []
 	for i in _all.size():
@@ -309,7 +323,7 @@ func _found(text: String) -> Array:
 		var none: int = fits.count(9)
 		if none == 0:
 			# What only turns up in an explanation comes last.
-			whole.append([fits.reduce(func(sum: int, f: int) -> int: return sum + f, 0) + (20 if 3 in fits else 0), i])
+			whole.append([fits.reduce(func(sum: int, f: int) -> int: return sum + f, 0) + (20 if 3 in fits else 0) - int(only != "" and one.size() > 5 and str(one[5]).get_slice(" ", 0) == only), i])
 		elif none < fits.size() and fits.any(func(f: int) -> bool: return f < 3):
 			part.append([none * 10 + fits.reduce(func(sum: int, f: int) -> int: return sum + (f if f < 9 else 0), 0), i])
 	var has_all := whole.any(func(w: Array) -> bool: return w[0] < 99) or part.is_empty() or CAN_BE_NEW.has(_kind)      # a new name isn't looked for

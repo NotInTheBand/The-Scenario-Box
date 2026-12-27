@@ -387,25 +387,25 @@ func _start_and_picker() -> void:
 	ok("then the picker shows a map", w._picker != null and w._picker.seen.size() == 1)
 	for i in 3:
 		await t.push(say("pick.roll"))
-		await t._wait(0.2)
+		await _picker_rests()
 	w._picker._choose(8, "cities")
-	await t._wait(0.2)
+	await _picker_rests()
 	ok("what was chosen stays chosen", t.near(w._picker.chosen.cities, 8))
 	await t.push("Small")
-	await t._wait(0.2)
+	await _picker_rests()
 	ok("and goes down when the map gets too small for it", t.near(w._picker.chosen.cities, 2))
 	await t.push(say("pick.roll"))
-	await t._wait(0.2)
+	await _picker_rests()
 	ok("the settings count", w._picker.seen.back().code.begins_with("W1") and w._picker.seen.size() >= 5)
 	var had: int = w._picker.seen.size()
 	await t.push("Autumn")
-	await t._wait(1.2)
+	await _picker_rests()
 	ok("a changed setting brings a map by itself", w._picker.seen.size() == had + 1 and w._picker.seen.back().code.begins_with("A"))
 	await t.push("Winter")
-	await t._wait(1.2)
+	await _picker_rests()
 	t.game.fails = true
 	await t.push(say("pick.roll"))
-	await t._wait(0.2)
+	await _picker_rests()
 	ok("a refusal of the game is shown", w._picker._cover.visible and w._picker._note.text.begins_with("The game has changed") and w._picker._use.disabled)
 	t.game.fails = false
 	w._picker.show_one(2)
@@ -425,10 +425,17 @@ func _start_and_picker() -> void:
 	ok("the maps seen before are still there", w._picker.seen.size() == had and not w._picker._use.disabled)
 	w._picker.show_one(2)
 	await t.push(say("pick.use"))
-	await t._wait(0.2)
+	await _until(func() -> bool: return w._picker == null)
 	ok("the map is in the scenario", edits.scenario.map.code == "W2-MADE-UP-3" and edits.scenario.map.land.length() == 12 and w._picker == null)
 	ok("only its code, not the game's land", not JSON.stringify(edits.scenario).contains("Kessel"))
 	await t.shot("3-map")
+
+
+# A chosen setting brings a map by itself a moment later, and the page moves then. A slow computer takes longer for it.
+func _picker_rests() -> void:
+	await t._wait(0.2)
+	await _until(func() -> bool: return w._picker._wait_roll <= 0.0 and not w._picker._waiting, 10.0)
+	await t.still()
 
 
 func _draw_works() -> void:

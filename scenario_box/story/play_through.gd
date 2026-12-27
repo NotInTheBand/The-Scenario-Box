@@ -91,8 +91,10 @@ func next() -> Dictionary:
 
 # --- What leads where ----------------------------------------------------------------------------
 
-func _look_through(event: String, steps: Variant) -> void:
+func _look_through(event: String, steps: Variant, inside: Array = []) -> void:
 	if steps is Dictionary:
+		if steps.get("use") is String and not steps.use in inside:   # a step of the maker's own
+			_look_through(event, _run.s.get("own_steps", {}).get(steps.use, {}).get("do", []), inside + [steps.use])
 		if steps.get("finish") is String:
 			_note(_leads_to, steps.finish, event)
 		if steps.get("start") is String:
@@ -113,10 +115,10 @@ func _look_through(event: String, steps: Variant) -> void:
 			elif not good:
 				_hurts[event] = true
 		for key in steps:
-			_look_through(event, steps[key])
+			_look_through(event, steps[key], inside)
 	elif steps is Array:
 		for one in steps:
-			_look_through(event, one)
+			_look_through(event, one, inside)
 
 
 func _note(into: Dictionary, goal: String, event: String) -> void:

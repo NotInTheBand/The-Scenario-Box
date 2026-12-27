@@ -17,6 +17,7 @@ const SHOW_EVERY := 0.25
 const SILENCE := 30.0                # seconds without a word from the host until the player hears of it
 const SILENT := 12.0                 # the host tells its battle time at least every 10 seconds
 
+var wanted := true                    # the player's switch in Options
 var works := false
 var why_not := ""
 
@@ -136,6 +137,7 @@ func setup(load_part: Callable, battle_: Node, words_list: Dictionary, store_, o
 			show.emit(message))
 	story.answer.connect(to_engine.emit)
 	lobby.entered.connect(func() -> void:
+		log_line.emit("In a lobby of The Scenario Box, as %s." % ("its host" if lobby.i_am_host() else "a guest"))
 		room.enter()
 		_view = {}
 		_next = 0.0
@@ -152,6 +154,11 @@ func _ready() -> void:
 
 ## Looks once whether this version of the game has all it takes. Without it, only playing together is off.
 func look() -> String:
+	if not wanted and not is_in():
+		works = false
+		why_not = "Playing together is switched off in Options."
+		lobby.rest()
+		return why_not
 	var lost: Array = lobby.missing()
 	works = lost.is_empty()
 	why_not = "" if works else "This version of Defilade has changed, and The Scenario Box can't play together in it yet. An update of the mod is needed."
@@ -159,6 +166,19 @@ func look() -> String:
 		log_line.emit("Missing in this version of the game: " + ", ".join(lost))
 	lobby.set_process(works)
 	return why_not
+
+
+## The player's switch. Off counts at once, or as soon as they are out of the lobby they are in.
+func use(on: bool) -> void:
+	wanted = on
+	if on:
+		lobby.set_process(true)          # it looks by itself whether this version of the game has all it takes
+	_rest()
+
+
+func _rest() -> void:
+	if not wanted and not is_in():
+		lobby.rest()
 
 
 ## The mods that run: [{"id", "name", "version", "folder"}]. Once is enough, because they can't change while the game runs.
@@ -215,6 +235,8 @@ func busy() -> Array:
 # --- From the window ----------------------------------------------------------------------------------------------
 
 func hear(message: Dictionary) -> void:
+	if not wanted and not is_in():
+		return
 	match message.m:
 		"find":
 			lobby.find(func(rows: Array) -> void: window.emit({"m": "lobbies", "list": room.listed(rows)}))
@@ -342,6 +364,8 @@ func _match_told(message: Dictionary) -> void:
 		_here = false
 		_heard = 0.0
 	if message.m in ["left", "problem"]:
+		# For the report, without what the game or the host said: there can be names in it.
+		log_line.emit("A match together is over: " + ("nobody got in." if message.m == "problem" else "the story had ended." if _ended else "the player left." if message.why == "" else "the connection ended."))
 		message = message.duplicate()
 		message["why"] = _reason(message)
 		_why = ""
@@ -387,6 +411,7 @@ func _room_said(message: Dictionary) -> void:
 		"problem":
 			window.emit({"m": "note" if is_in() else "out", "text": message.text})
 		"play_host":
+			log_line.emit("A match together begins, as its host.")
 			start.emit(message)
 		"play_guest":
 			var r = open_pack.call(message.pack)
@@ -398,6 +423,7 @@ func _room_said(message: Dictionary) -> void:
 			story.begin(s, lobby.host())
 			eye.begin(s)
 			joined.emit({"m": "entering", "pack": message.pack, "scenario": message.scenario, "seat": message.seat})
+			log_line.emit("A match together begins, as a guest.")
 			_ended = false
 			_quiet = false
 			_why = ""
@@ -416,6 +442,8 @@ func _left(why: String) -> void:
 		aside.emit(why)
 	room.leave()
 	_view = {}
+	log_line.emit("Out of the lobby.")
+	_rest.call_deferred()            # the lobby is still in the middle of leaving
 	window.emit({"m": "out", "text": why})
 
 
@@ -438,6 +466,7 @@ func _process(seconds: float) -> void:
 		clock.emit(_clock + _speed * minf(_heard, SILENT))
 		if _quiet != (_heard > SILENCE):
 			_quiet = not _quiet
+			log_line.emit("Nothing comes from the host's story." if _quiet else "The host's story goes on.")
 			silent.emit(_quiet)
 	_next -= seconds
 	if _next <= 0.0:

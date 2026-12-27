@@ -234,6 +234,8 @@ func _use_settings() -> void:
 				library._speak(_reader)
 			if screens.page_is_open():
 				screens.take_entries(library.entries(_folders() + _received(), _running().keys()))
+		if key == "together":
+			online.use(settings.value("together"))
 		if key == "reading":
 			battle.hear({"m": "pace", "times": _pace()}))
 
@@ -1253,6 +1255,7 @@ func _connect_online() -> void:
 	online.aside.connect(func(text: String) -> void: screens.tell_briefly(screens.look.again(text), 8.0))
 	online.silent.connect(func(on: bool) -> void: screens.tell_briefly(screens.look.say("together.trouble.silent" if on else "together.trouble.back", {"host": online.host_name()}), 10.0 if on else 4.0))
 	online.to_engine.connect(battle.hear)
+	online.use(settings.value("together"))
 	battle.others_in = online.may_go_on
 	battle.others_lost = online.broke_off
 	add_child(online)

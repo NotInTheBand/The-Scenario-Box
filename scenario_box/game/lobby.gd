@@ -90,11 +90,29 @@ func ready_to_use() -> bool:
 	_lb = lb
 	_link = lb.link
 	_lb.changed.connect(_look)
-	_lb.failed.connect(func(why: String) -> void:
-		if not _opening.is_empty() or ours != 0 or _joining:
-			_joining = false
-			failed.emit(why))
+	_lb.failed.connect(_game_failed)
 	return _link.on
+
+
+func _game_failed(why: String) -> void:
+	if not _opening.is_empty() or ours != 0 or _joining:
+		_joining = false
+		failed.emit(why)
+
+
+## Lets go of the game's lobby altogether, and looks for none any more. Not while one of ours is open or on its way: false.
+func rest() -> bool:
+	if ours != 0 or not _opening.is_empty() or _late or _joining:
+		return false
+	set_process(false)
+	_checked = false
+	_give_back()
+	if _lb != null and is_instance_valid(_lb):
+		_lb.changed.disconnect(_look)
+		_lb.failed.disconnect(_game_failed)
+	_lb = null
+	_link = null
+	return true
 
 
 # --- Finding, opening, joining, leaving ----------------------------------------------------------

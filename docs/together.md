@@ -150,6 +150,10 @@ Whoever is out of a match is back in the lobby, or in the list if the lobby is g
 | A guest gets into the match without our button | That connection is closed (`_only_our_way`), because the story wouldn't come along, and a line says which way works |
 | Steam doesn't answer when joining a lobby | A line after 20 seconds, and the list can be used again |
 
+**Off altogether:** "Playing together" in Options (`together` in `settings.gd`). Then `rest` in `lobby.gd` takes our connections to the game's lobby away and looks for no lobby, also from the start of the game on, and the window says why there is none. In a lobby it counts once the player has left it.
+
+The report that players can copy says when a lobby and a match began and in which way they ended, without names and without what the game or the host said.
+
 A reason can come from the host's computer, so `parcels.shown` cleans and cuts it first, and it always stands behind "The game says:".
 
 If the host leaves, the lobby closes for all, so the window asks first when others are there: nobody else's computer has the story. If only the lobby is gone and the host's battle goes on, everybody else's seat counts as empty.

@@ -217,6 +217,7 @@ func test_the_sketch_keeps_secrets() -> void:
 	check("mill" in lib.plan_of("x", s, "one", says).places, "such a place is on the sketch")
 	s.briefing.append_array([{"draw": "circle", "at": "wood", "text": "The wood"}, {"draw": "circle", "at": "mill", "text": "Old name"}, {"draw": "circle", "at": "road", "text": "Theirs", "to": "east"}])
 	same(lib.plan_of("x", s, "one", says).names, {"wood": "The wood", "mill": "The mill"}, "and what the briefing writes there")
+	s.erase("level")
 	s.groups["easy"] = {"side": "west", "at": "road", "with": {"difficulty": "easy"}}
 	check(not lib.plan_of("x", s, "one").groups.has("easy"), "nobody who is only there on another difficulty")
 

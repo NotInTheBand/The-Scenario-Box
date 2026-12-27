@@ -6989,6 +6989,8 @@ func _guided() -> void:
 	await t._wait(0.3)
 	ok("then it stands on the right", g._box.get_parent() != null and g._box.is_visible_in_tree() and not w.first_steps.is_wanted())
 	await _press_ring("mission")
+	if g._shown[1] == "layer":    # another row was open there before
+		await _press_ring("layer")
 	await t.shot("83-guided-tool")
 	await _press_ring("tool")
 	await look(0, 0, 1.6)
@@ -7069,8 +7071,6 @@ func _press_ring(part: String) -> void:
 	ok("the ring shows what to press: %s" % ", ".join(g._shown), g._shown.size() == 2 and g._shown[1] == part and g._target != null and g._target.is_visible_in_tree())
 	if g._target != null:
 		await t.click(g._target.get_global_rect().get_center())
-	else:
-		print("no target: ", g._shown, " layer ", w.desk.layer, " work ", w.desk.work, " rows ", w._layer_rows.keys())
 	await t._wait(0.1)
 
 
@@ -8071,7 +8071,7 @@ func _trucks_to_a_town() -> void:
 	await t.write(say("goal.this.bring", {"place": town.name}))
 	await t.key(KEY_ENTER)
 	await t._wait(0.2)
-	ok("and the goal says what players bring where: %s" % mission.title(mission.ids("goals")[-1]), mission.title(mission.ids("goals")[-1]) == say("goal.as.bring", {"who": say("goal.own.vehicles"), "what": town.name}))
+	ok("and the goal says what players bring where: %s" % mission.title(mission.ids("goals")[-1]), mission.title(mission.ids("goals")[-1]) == say("goal.as.bring", {"who": say("goal.own.one", mission.unit_words("truck", true)), "what": town.name}))
 
 
 ## Choosing a group while areas are in hand brings more tools above the map. The ground stays under the mouse meanwhile.

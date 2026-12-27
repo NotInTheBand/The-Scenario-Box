@@ -390,6 +390,7 @@ func show_card(text: String, under: String, seconds: float) -> void:
 	_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_card.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(_card)
+	_root.move_child(_card, 0)              # its dark band goes behind the goals
 	# Darker behind the words, so they can be read on snow.
 	var shade := Gradient.new()
 	shade.offsets = [0.0, 0.5, 1.0]
@@ -401,6 +402,7 @@ func show_card(text: String, under: String, seconds: float) -> void:
 	fill.height = 128
 	var band := TextureRect.new()
 	band.texture = fill
+	band.material = _fades_aside()
 	band.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	band.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	band.set_anchors_preset(Control.PRESET_HCENTER_WIDE)
@@ -432,6 +434,15 @@ func show_card(text: String, under: String, seconds: float) -> void:
 		all.add_child(below)
 	look.appear(_card, 0.7)
 	look.leave(_card, maxf(seconds, 2.2) - (0.0 if look.calm else 1.0), 1.0)
+
+
+# Dark in the middle of the window and clear at its sides, so that it's no bar across the battle.
+func _fades_aside() -> ShaderMaterial:
+	var shader := Shader.new()
+	shader.code = "shader_type canvas_item; void fragment() { COLOR.a *= smoothstep(0.0, 0.32, UV.x) * smoothstep(1.0, 0.68, UV.x); }"
+	var made := ShaderMaterial.new()
+	made.shader = shader
+	return made
 
 
 ## Takes the title away before its time is over.

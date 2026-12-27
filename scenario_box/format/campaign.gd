@@ -40,6 +40,37 @@ static func scenario_of(reader, campaign: String, mission: String) -> String:
 	return scenario if reader.scenarios.has(scenario) else ""
 
 
+## Which mission of a campaign each scenario is: {scenario: {"campaign" (its title), "number", "of"}}. `number` counts the missions on
+## the shortest way there, so two that stand in for one another have the same.
+static func chapters(reader) -> Dictionary:
+	var out := {}
+	for n in reader.campaigns:
+		var missions = reader.campaigns[n].get("missions")
+		var next := [str(reader.campaigns[n].get("start", ""))]
+		var seen := {}
+		var mine := {}
+		var number := 0
+		while missions is Dictionary and not next.is_empty():
+			var here := next
+			next = []
+			var any := false
+			for m in here:
+				if seen.has(m) or not missions.get(m) is Dictionary:
+					continue
+				seen[m] = true
+				var scenario := scenario_of(reader, n, m)
+				if scenario != "" and not mine.has(scenario) and not out.has(scenario):
+					mine[scenario] = number + 1
+					any = true
+				for way in missions[m].next if missions[m].get("next") is Array else []:
+					if way is Dictionary:
+						next.append(str(way.get("to", "")))
+			number += 1 if any else 0
+		for scenario in mine:
+			out[scenario] = {"campaign": reader.words(reader.campaigns[n].get("title", n)), "number": mine[scenario], "of": number}
+	return out
+
+
 ## How far the campaigns of a pack have come: {campaign: {mission, scenario, remember, last}}, and "gone" if somebody has died.
 func where(id: String, reader) -> Dictionary:
 	var out := {}

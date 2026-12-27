@@ -26,7 +26,7 @@ from pathlib import Path
 HOME = Path(__file__).resolve().parent.parent
 MOD = HOME / "scenario_box"
 GODOT = os.environ.get("GODOT") or shutil.which("godot") or "godot"
-WRONG = re.compile(r"SCRIPT ERROR|Parse Error|Failed to load script")
+WRONG = re.compile(r"SCRIPT ERROR|Parse Error|Failed to load script|SHADER ERROR|[Ss]hader compilation failed")
 MAY_BE_IN_THE_MOD = {".gd", ".json", ".md", ".ogg", ".png"}
 LIMIT = 900        # seconds for one check
 ALONE = "speed"    # checks that measure time run alone, at the end
@@ -60,11 +60,11 @@ def every_check():
         out.append(Check(f"pack {pack.name}", script("scenario_box/box.gd", "check", at), 1))
         if any((pack / "dry").glob("*.json")):
             out.append(Check(f"dry runs of {pack.name}", script("scenario_box/box.gd", "dry", at), 2))
-    for name, folder, rest, seconds in (("screens", "screens", [], 90), ("screens together", "screens", ["together.tscn"], 90), ("screens skirmish", "screens", ["skirmish.tscn"], 5), ("editor, first half", "editor", ["--", "--only=first_half"], 200), ("editor, second half", "editor", ["--", "--only=second_half"], 200), ("editor, missions of their own", "editor", ["--", "--only=own_missions"], 200)):
+    for name, folder, rest, seconds in (("screens", "screens", [], 90), ("screens together", "screens", ["together.tscn"], 90), ("screens skirmish", "screens", ["skirmish.tscn"], 5), ("screens, our missions", "screens", ["shipped.tscn"], 60), ("editor, first half", "editor", ["--", "--only=first_half"], 200), ("editor, second half", "editor", ["--", "--only=second_half"], 200), ("editor, missions of their own", "editor", ["--", "--only=own_missions"], 200)):
         out.append(Check(name, [GODOT, "--path", str(HOME / "dev" / folder), *rest], seconds, window=True))
     # The hardest case: a small window, large text, strong contrast, and words 40% longer than the English ones.
     hard = ["--resolution", "1280x720", "--", "--long", "--text=150", "--contrast", "--calm"]
-    for name, scene, seconds in (("screens, large and long", [], 90), ("screens together, large and long", ["together.tscn"], 90)):
+    for name, scene, seconds in (("screens, large and long", [], 90), ("screens together, large and long", ["together.tscn"], 90), ("screens, our missions, large and long", ["shipped.tscn"], 60)):
         out.append(Check(name, [GODOT, "--path", str(HOME / "dev/screens"), *scene, *hard], seconds, window=True))
     # In two parts, because all of it at once came close to its 300 seconds on GitHub's computers. Neither is quick.
     for name, part, seconds in (("world editor window", "rest", 130), ("world editor, side by side", "beside", 75)):

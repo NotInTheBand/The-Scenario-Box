@@ -17,6 +17,8 @@ It ends with "All tries passed." or names what failed, and the exit code says th
 
 `godot --path dev/screens together.tscn` does the same for the window for playing together, with made-up lobbies.
 
+`godot --path dev/screens shipped.tscn` shows the missions that come with the mod: page, briefing, the longest line and question, the fullest list of goals, and the end. `story/play_through.gd` plays each one, so what is shown is what the mission really says. It names every text that is cut off. `-- --mission=bridge` takes only those with that in their file name, and `--packs=/a/folder,/another` adds packs of your own.
+
 `godot --path dev/screens skirmish.tscn` tries the switch for Gods Eye View in the lobby of a normal skirmish. `--lobby=` puts a picture of that lobby behind it.
 
 `godot --path dev/screens gods_eye.tscn` shows the screen of Gods Eye View over a made-up battle seen from above. As it is, you can play with it by mouse and keyboard. With `-- --try` it goes through everything by itself and checks what comes out; `--shots`, `--text`, `--contrast` and `--calm` work as above. Every action it sends is looked at with the same check that the mode uses.

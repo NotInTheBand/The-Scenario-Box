@@ -63,6 +63,12 @@ func _ready() -> void:
 		print("FAILED  the tries stopped on the way")
 		get_tree().quit(1))
 	await _wait(0.3)
+	await _tries()
+	print("All tries passed." if failed == 0 else "%d tries failed." % failed)
+	get_tree().quit(mini(failed, 1))
+
+
+func _tries() -> void:
 	await _menu_and_page()
 	await _with_land()
 	await _from_others()
@@ -73,8 +79,6 @@ func _ready() -> void:
 	if not options.has("text"):
 		await _options()
 	await _hostile()
-	print("All tries passed." if failed == 0 else "%d tries failed." % failed)
-	get_tree().quit(mini(failed, 1))
 
 
 # The land lies below the sketch, on the page and in the briefing, and gives nothing away.

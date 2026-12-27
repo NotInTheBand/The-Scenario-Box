@@ -17,14 +17,17 @@ Every way through the player's half of the Box, step by step, for people who cha
 ## 1. Choose
 
 1. The main menu has the button **Scenarios**. If it can't be placed after an update of the game, F7 opens the page.
-2. The page shows the list on the left and the chosen scenario on the right: map, length, players, what it's about, own progress, needed mods. Arrows choose, Enter or a double click plays, Esc leads back.
+2. The page shows the list on the left and the chosen scenario on the right: map, length, players, what it's about, own progress, needed mods. Whoever hasn't played it yet reads the first goals in the place of their progress, or the roles if there are several.
+   - Of the scenarios that come with the mod, the campaign stands first, and those for several players last. A mission of a campaign has its number. As long as nothing was played, the first one says that it's a good place to begin, and is chosen.
+   - With several roles, **With others** leads to the lobbies.
+   - Arrows choose, Enter or a double click plays, Esc leads back.
    - What was played last stands at the top as well, also if it was left before its end. If it isn't won yet, the page opens there.
    - The search looks for every word in name, description and mod. Ctrl+F leads there, Enter or Down to the list, Esc clears it.
    - With large text, Page Up and Page Down move what is said about a scenario, if it needs more room than there is.
    - Nothing found, or no scenario at all: the open box says so, with a button that leads on.
    - If the Box can't start battles after an update of the game, a line above the list says so, and Play is off everywhere.
    - The filters are All, New, For several and Mine. One that would show nothing isn't offered.
-3. Under a name in the list stands its state: not played, finished in, or why it can't be played ("Can't be played yet", "Needs another mod", "Didn't start").
+3. Under a name in the list stands how long it takes and for how many it is, and once there is more to say, its state: finished in, or why it can't be played ("Can't be played yet", "Needs another mod", "Didn't start").
 4. Every pack is checked before anything of it is shown or played. That happens beside the game, small packs first, and usually it is over before the page opens. A big one stands in the list with the name of its mod and "Being checked", the others can be played meanwhile, and its scenarios take its place when it is done. **Stop checking** leaves it out until the player presses **Check it** or its files change. Whoever leaves the page stops the check, and it begins anew next time.
 5. **Add a scenario** takes a downloaded .zip as it is, also dropped onto the window, and updates, removes and puts back ([sharing.md](sharing.md)). Whoever copies one into `mods` by hand while the game runs only has to come back to the game's window: the page looks again by itself.
 6. If a battle was saved in the middle, its place in the list says so. **Continue from 4:32** is then the main button, also for Enter, with **From the start** beside it. The save can be deleted there. If the scenario was changed since, the page says that the save doesn't fit any more, and Play begins anew.

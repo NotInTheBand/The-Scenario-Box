@@ -354,11 +354,11 @@ class Mark extends Control:
 				draw_arc(c, s * 0.5 - 1.0, 0, TAU, 28, colour, 1.6, true)
 
 
-## How long a scenario takes and for how many it is, in one line. `entry` as on the page.
-func facts(entry: Dictionary) -> String:
+## How long a scenario takes and for how many it is, in one line. `entry` as on the page. `short`: for a row of a list.
+func facts(entry: Dictionary, short := false) -> String:
 	var out := PackedStringArray()
 	if int(entry.get("minutes", 0)) > 0:
-		out.append(say("page.minutes", {count = int(entry.minutes)}))
+		out.append(say("page.minutes_short" if short else "page.minutes", {count = int(entry.minutes)}))
 	var players: Array = entry.get("players", [])
 	if players.size() > 0:
 		var most := int(players.max())
@@ -366,7 +366,9 @@ func facts(entry: Dictionary) -> String:
 			out.append(say("page.one_player"))
 		else:
 			var least := int(players.min())
-			out.append(say("page.two_players" if most - least == 1 else "page.players", {least = least, most = most}))
+			out.append(say("page.exactly" if most == least else "page.two_players" if most - least == 1 else "page.players", {least = least, most = most}))
+			if entry.has("versus") and not short:
+				out.append(say("page.versus" if entry.versus else "page.same_side"))
 	return "   ·   ".join(out)
 
 

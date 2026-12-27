@@ -2650,7 +2650,7 @@ func _problem_row(f: Dictionary) -> Control:
 		words.add_child(look.label(desk.title_of(id), 13, look.SOFT, 560))
 	elif f.get("where", "") != "":
 		var row_there: String = _row_for(f)
-		words.add_child(look.label(_say("layer." + row_there) if row_there != "" else str(f.where), 13, look.SOFT, 560))
+		words.add_child(look.label(_say("layer." + row_there) if row_there != "" else desk.called("work." + str(f.where), str(f.where)), 13, look.SOFT, 560))
 	var text: Label = look.paragraph(f.get("text", ""), 5, 13, look.INK)
 	text.custom_minimum_size.x = 240
 	words.add_child(text)

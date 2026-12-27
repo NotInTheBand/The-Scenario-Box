@@ -47,6 +47,8 @@ const FOR := {
 	"There are between 2 and": "_more_answers",
 	"Exactly one choice needs \"otherwise\"": "_usual_answer",
 	"There is no value called": "_make_value",
+	"Nothing asks what was answered here": "_follows",
+	"The players lose here because": "_show_time",
 	"No event ever goes to the stage": "_stage_out",
 }
 const LATER := "1:00"
@@ -385,6 +387,32 @@ static func _last_is_usual(all: Array) -> Array:
 			one.erase("otherwise")
 	all[-1]["otherwise"] = true
 	return all
+
+
+func _follows(f: Dictionary, _name: String) -> Array:
+	var now: Variant = _answers(f)
+	var out := []
+	for i in mini(now.size(), 4) if now is Array else 0:
+		var says: String = mission.read(str(now[i].get("say", ""))) if now[i] is Dictionary else ""
+		if says != "":
+			out.append([say("follows", {"answer": window.look.plain(says, 24)}), func() -> void: window.quick.when_answered(f.id, i, window.quick._middle())])
+	return out
+
+
+# A countdown beside the goals that runs out in the same moment.
+func _show_time(f: Dictionary, _name: String) -> Array:
+	if not _is_trigger(f):
+		return []
+	var when: Variant = mission.entry(f.id).get("when")
+	if not when is Dictionary or not when.get("after") is String:
+		return []
+	return [[say("show_time"), func() -> void:
+		mission._as_one(say("show_time"), func() -> void:
+			var value: String = mission.name_of(mission.add("values", {"type": "number", "start": 0}, "time_left"))
+			var begins := {"after": "0:00"}
+			if when.has("since"):
+				begins["since"] = when.since
+			mission.add("events", {"name": say("time_left"), "when": begins, "do": [{"countdown": value, "for": when.after}, {"show": value, "text": say("time_left"), "like": "time"}]}, say("time_left")))]]
 
 
 # A trigger whose When only the maker can know. It opens there.

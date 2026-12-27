@@ -50,6 +50,7 @@ const SAID := [
 	["No event ever finishes or fails this goal.", "goal_open"],
 	["No event ever fails this goal, so everybody reaches it.", "goal_never_fails"],
 	["No event leads to this ending.", "ending_never"],
+	["The players lose here because %s are over, and no \"countdown\" shows it.", "hidden_deadline"],
 	# Triggers
 	["This event has no condition. Add \"when\".", "no_when"],
 	["Nothing happens here.", "no_step"],
@@ -68,6 +69,7 @@ const SAID := [
 	["No event starts this talk.", "talk_never"],
 	["Text is missing here.", "no_text"],
 	["There are between 2 and %d choices.", "answers"],
+	["Nothing asks what was answered here, so it makes no difference.", "answers_unheard"],
 	["Exactly one choice needs \"otherwise\": true, for when nobody answers.", "no_usual"],
 	["Somebody speaks here, but there is no \"text\" to read for those who play without sound.", "only_voice"],
 	["Nothing ever plays this music.", "music_never"],

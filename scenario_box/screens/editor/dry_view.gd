@@ -30,6 +30,8 @@ var speed := 4
 ## The saved test that is being looked at.
 var test := ""
 
+const LOW := 230.0
+
 var _reader: RefCounted
 var _owed := 0.0
 var _goal := -1.0            # it is played up to this time as fast as it goes
@@ -37,6 +39,9 @@ var _next_from := -1         # until something is seen that comes after this one
 var _ended := false
 var _by_itself: RefCounted     # while it plays the players' part, too
 var _outcome := ""
+var _shows := []               # what the run shows about the mission: {text, colour, weight, id, at}
+var _idle: RefCounted           # a second run in which the players do nothing
+var _idle_plan := {}
 var _late := false           # the mission has changed since
 var _tracks := {}
 var _tracked := 0.0
@@ -57,6 +62,8 @@ var _speed: Control
 var _clock: Label
 var _let: Array[Button] = []
 var _time: Control
+var _still_head: Label
+var _below: ScrollContainer
 var _foot: HBoxContainer
 var _note: Label
 var _happened: VBoxContainer
@@ -136,12 +143,13 @@ func setup() -> void:
 	_scroll = parts.scroll(parts.padded(_happened, 8, 0, 6, 8))
 	side.add_child(_scroll)
 	side.add_child(look.rule())
-	side.add_child(parts.padded(look.heading(_say("waiting"), look.SOFT), 16, 12, 16, 6))
+	_still_head = look.heading(_say("waiting"), look.SOFT)
+	side.add_child(parts.padded(_still_head, 16, 12, 16, 6))
 	_still = look.column(8)
-	var below: ScrollContainer = parts.scroll(parts.padded(_still, 16, 0, 12, 10))
-	below.size_flags_vertical = Control.SIZE_FILL
-	below.custom_minimum_size.y = 230
-	side.add_child(below)
+	_below = parts.scroll(parts.padded(_still, 16, 0, 12, 10))
+	_below.size_flags_vertical = Control.SIZE_FILL
+	_below.custom_minimum_size.y = LOW
+	side.add_child(_below)
 
 
 func _make_room(rows: HFlowContainer) -> void:
@@ -178,6 +186,7 @@ func close() -> void:
 	if run != null:
 		run.finish()
 	run = null
+	_forget_review()
 	_reader = null
 	_rows = []
 	_tracks = {}
@@ -229,6 +238,7 @@ func _begin(up_to: float) -> void:
 	_ended = false
 	_by_itself = null
 	_outcome = ""
+	_forget_review()
 	_goal = up_to
 	_next_from = -1
 	_owed = 0.0
@@ -271,7 +281,7 @@ func play_through() -> void:
 	_fill()
 
 
-# What came of it, in a sentence.
+# What came of it, in a sentence at the bottom and point by point on the right.
 func _tell_outcome() -> void:
 	var report: Dictionary = run.engine.report()
 	if report.ended and report.result == "won":
@@ -281,10 +291,74 @@ func _tell_outcome() -> void:
 	else:
 		var open: Array = report.goals.keys().filter(func(n: String) -> bool: return report.goals[n] == "open")
 		_outcome = _say("through_stuck", {"goals": ", ".join(open.slice(0, 3).map(func(n: String) -> String: return mission.title("goals." + n)))}) if not open.is_empty() else _say("through_no_end")
+	_shows = [{"text": _outcome, "colour": look.GOOD if report.result == "won" else look.WARN, "weight": 640}]
+	var review: GDScript = window.scripts["story/review.gd"]
+	for q in review.silences(run.seen, plan, run.t):
+		_shows.append({"text": _say("silence", {"from": look.clock(q.from), "to": look.clock(q.to)}), "colour": look.WARN, "at": q.from})
+	for n in review.left_open(run.s, report):
+		_shows.append({"text": _say("left_open", {"goal": mission.title("goals." + n)}), "colour": look.WARN, "id": "goals." + n})
+	_idle_plan = review.idle(plan)
+	# Long enough to see whether anything comes of it, and no longer.
+	_idle_plan["minutes"] = minf(float(_idle_plan.get("minutes", INF)), ceilf(run.t / 60.0) * 2.0 + 5.0)
+	_idle = window.tests.begin_run(_reader, _idle_plan)
 	# Those that lose something are left alone on purpose.
-	var never: int = report.never_ran.filter(func(n: String) -> bool: return _by_itself == null or not _by_itself.loses(n)).size()
-	if never > 0:
-		_outcome += " " + _say("through_never" if never > 1 else "through_never_one", {"count": never})
+	var never: Array = report.never_ran.filter(func(n: String) -> bool: return _by_itself == null or not _by_itself.loses(n))
+	if not never.is_empty():
+		_outcome += " " + _say("through_never" if never.size() > 1 else "through_never_one", {"count": never.size()})
+		_shows.append({"text": _say("never_ran"), "colour": look.SOFT, "weight": 640})
+		for n in never.slice(0, MOST_WAITING):
+			_shows.append({"text": mission.title("events." + n), "colour": look.SOFT, "id": "events." + n})
+
+
+# The run in which the players do nothing goes on beside everything else, and its answer comes in when it's there.
+func _go_on_idle(until: int) -> void:
+	while _idle.is_running():
+		if Time.get_ticks_msec() >= until:
+			return
+		_idle.step()
+	var result: String = window.scripts["story/review.gd"].idle_result(_idle.s, _idle.engine.report(), _idle.seen)
+	_shows.insert(1, {"text": _say("idle_" + result, {"time": look.clock(_idle.t)}), "colour": look.WARN if result == "won" else look.SOFT})
+	_idle.finish()
+	_idle = null
+	_fill_waiting()
+
+
+func _forget_review() -> void:
+	_shows = []
+	if _idle != null:
+		_idle.finish()
+	_idle = null
+
+
+func _fill_review() -> void:
+	for one in _shows:
+		var words := _words(one.text, one.colour, one.get("weight", 500))
+		_still.add_child(words)
+		if not one.has("id") and not one.has("at"):
+			continue
+		words.mouse_filter = Control.MOUSE_FILTER_STOP
+		words.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		words.tooltip_text = _say("go_there" if one.has("at") else "open_it")
+		if one.has("id"):
+			words.gui_input.connect(_open_on_click.bind(one.id))
+		else:
+			words.gui_input.connect(func(event: InputEvent) -> void:
+				if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+					_look_at_time.call_deferred(one.at))
+
+
+func _fit_review() -> void:
+	await get_tree().process_frame
+	if not _shows.is_empty():
+		_below.custom_minimum_size.y = clampf(_still.get_combined_minimum_size().y + 12.0, LOW, maxf(LOW, side.size.y * 0.5))
+
+
+# Back to a moment, and what the run has shown stays beside it.
+func _look_at_time(at: float) -> void:
+	var kept := _shows
+	go_to(at)
+	_shows = kept
+	_fill_waiting()
 
 
 ## On to the next thing that is seen.
@@ -321,9 +395,11 @@ func go_on(seconds: float) -> void:
 		else:
 			play(false)
 			window.toast(_say("broken"), 7.0)
+	var until := Time.get_ticks_msec() + BUDGET
+	if _idle != null:
+		_go_on_idle(until)
 	if _ended or not is_working() and not playing:
 		return
-	var until := Time.get_ticks_msec() + BUDGET
 	_owed = minf(_owed + seconds * speed, 2.0 * speed) if playing else 0.0
 	while Time.get_ticks_msec() < until and not _ended:
 		if _goal >= 0.0:
@@ -973,6 +1049,12 @@ func _fill_calls() -> void:
 func _fill_waiting() -> void:
 	parts.clear(_still)
 	_waiting_known = run.t
+	_still_head.text = _say("waiting" if _shows.is_empty() else "shows").to_upper()
+	_below.custom_minimum_size.y = LOW
+	if not _shows.is_empty():
+		_fill_review()
+		_fit_review.call_deferred()
+		return
 	var left := 0
 	for id in mission.ids("triggers"):
 		var n: String = mission.name_of(id)

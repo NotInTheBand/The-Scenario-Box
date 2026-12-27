@@ -117,6 +117,7 @@ func _own_missions() -> void:
 	await _ground_stays()
 	await _mended()
 	await _advised()
+	await _asked_on_the_page()
 	await _goal_after_goal()
 	await _long_mission()
 	await _change_of_mind()
@@ -6645,6 +6646,11 @@ func _advised() -> void:
 	mission.add("goals", {"do": "story", "unless_failed": true, "text": "Stay unseen"}, "unseen")
 	mission.add("talks", {"kind": "story", "lines": [{"who": "ann", "say": "Only {shots} shots left."}], "then_ask": {"text": "Go on?", "within": "0:30", "choices": []}}, "asks")
 	mission.add("events", {"name": "Early", "when": {"after": "0:10"}, "do": [{"talk": "asks"}]}, "early")
+	mission.add("talks", {"kind": "story", "lines": [{"who": "ann", "say": "Now what?"}], "then_ask": {"text": "Wait?", "within": "0:30", "choices": [{"say": "Wait"}, {"say": "Go", "otherwise": true}]}}, "unheard")
+	mission.add("events", {"name": "Unheard", "when": {"after": "0:20"}, "do": [{"talk": "unheard"}]}, "unheard")
+	mission.add("events", {"name": "Too late", "when": {"after": "9:00", "since": "early"}, "do": [{"end": "lost"}]}, "too_late")
+	mission.add("events", {"name": "Early", "when": {"after": "0:05"}, "do": [{"set": "left", "to": 0}]}, "quietly")
+	mission.change("events.too_late", {"when": {"after": "9:00", "since": "quietly"}})
 	mission.add("events", {"name": "Nothing", "when": {"after": "0:30"}, "do": []}, "nothing")
 	mission.add("events", {"name": "Whenever", "do": [{"say_nothing": 1}]}, "whenever")
 	mission.add("events", {"name": "Again", "when": {"enters": "bridge", "who": "west"}, "do": [{"wait_until": {"gone": "guards"}}], "repeat": {}}, "again")
@@ -6665,7 +6671,7 @@ func _advised() -> void:
 			offered[way[0]] = f.raw
 	print("    ", offered.keys())
 	for key in [["choose_when"], ["choose_step"], ["choose_now"], ["rest"], ["only_once"], ["rounds"], ["dont_wait"], ["trigger_finishes"], ["trigger_fails"], ["counts_down"], ["add_answers"],
-			["make_value", {"name": "shots"}], ["into_group", {"who": "Bo"}], ["soldier", {"who": "Bo"}], ["soldier", {"who": "Ann"}], ["take_out"]]:
+			["make_value", {"name": "shots"}], ["into_group", {"who": "Bo"}], ["soldier", {"who": "Bo"}], ["soldier", {"who": "Ann"}], ["take_out"], ["show_time"], ["follows", {"answer": "Wait"}]]:
 		ok("there is a button for " + key[0], offered.has(say("mend." + key[0], key[1] if key.size() > 1 else {})))
 	# Those that are done with the click itself.
 	for key in [["rest"], ["give_up"], ["rounds"], ["counts_down"], ["add_answers"], ["make_value", {"name": "shots"}], ["soldier", {"who": "Ann"}], ["take_out"]]:
@@ -6694,6 +6700,29 @@ func _advised() -> void:
 		await t._wait(0.1)
 
 
+## On the page of talks a question gets the keys at once, or its letters would run commands.
+func _asked_on_the_page() -> void:
+	print("--- a question on the page of talks")
+	w.work_on(w.files.fresh("Asked"), false)
+	w._close_picker()
+	w.set_work("mission")
+	mission.add("people", {"name": "Ann", "side": "west"}, "ann")
+	mission.add("talks", {"kind": "story", "lines": [{"who": "ann", "say": "They are late."}]}, "late")
+	desk.take_layer("talks")
+	await t._wait(0.3)
+	await t.push(say("ask.add"))
+	await t._wait(0.3)
+	await t.write("Wait or go?")
+	await t.key(KEY_ENTER)
+	await t._wait(0.3)
+	ok("what is typed is the question", mission.entry("talks.late").then_ask.text == "Wait or go?" and not w.blank.is_open())
+	await t.shot("59-asked")
+	await t.push(say("ask.then"))
+	await t._wait(0.3)
+	ok("and what follows is one click away", w.blank.is_open())
+	w.blank.close()
+
+
 ## The dry run plays the players' part, and a group is pulled somewhere on its map.
 func _by_itself() -> void:
 	print("--- played through by itself")
@@ -6713,6 +6742,10 @@ func _by_itself() -> void:
 	await t.push(say("dry.through"))
 	ok("it comes to an end", await _until(func() -> bool: return dry._ended))
 	ok("and says how: " + dry._outcome, dry._outcome != "" and dry.plan.then.size() > 1 and dry.plan.then[0].walk == n)
+	await t._wait(0.2)
+	ok("what the run shows stands beside it", dry._shows.size() > 1 and dry._shows[0].text != "")
+	print("     ", dry._shows.map(func(one: Dictionary) -> String: return one.text))
+	ok("and what happens if the players do nothing", await _until(func() -> bool: return dry._idle == null) and dry._shows[1].text.begins_with(say("dry.idle_goes_on").left(20)))
 	await t._wait(0.2)
 	await t.shot("55-by-itself")
 	var steps: int = dry.plan.then.size()

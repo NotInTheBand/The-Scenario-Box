@@ -3087,6 +3087,35 @@ func test_the_checker_warns_of_a_wait_without_end() -> void:
 		same(str(o[0].found).contains("only when its steps are through"), x[2], "a warning for %s, %s" % [str(x[0]), str(x[1])])
 
 
+func test_the_checker_warns_of_answers_nobody_hears() -> void:
+	var o := opened(LOOKOUT)
+	var s: Dictionary = o[0].scenarios.lookout
+	s.values["said_yes"] = {"type": "switch", "start": false}
+	s.talks["asks"] = {"kind": "story", "lines": [], "then_ask": {"text": "Go?", "within": "0:20", "choices": [{"say": "Yes", "set": {"said_yes": true}}, {"say": "No", "otherwise": true}]}}
+	for x in [[[{"talk": "asks"}], true], [[{"talk": "asks"}, {"if": {"value": "said_yes"}, "then": [{"wait": "0:01"}]}], false], [[{"talk": "asks"}, {"if": {"is": "=not said_yes"}, "then": [{"wait": "0:01"}]}], false],
+			[[{"talk": "asks"}, {"set": "said_yes", "to": false}], true]]:
+		s.events["asks"] = {"when": {"after": "0:05"}, "do": x[0]}
+		o[0].found.clear()
+		o[1].check()
+		same(str(o[0].found).contains("Nothing asks what was answered"), x[1], "answers in %s" % [x[0]])
+
+
+func test_the_checker_warns_of_a_hidden_deadline() -> void:
+	var o := opened(LOOKOUT)
+	var s: Dictionary = o[0].scenarios.lookout
+	s.values["left"] = {"type": "number", "start": 0}
+	var late := {"when": {"after": "6:00"}, "do": [{"end": "lost"}]}
+	for x in [[{"late": late}, true], [{"late": {"when": {"after": "0:30"}, "do": [{"end": "lost"}]}}, false], [{"late": {"when": {"after": "6:00"}, "do": [{"end": "won"}]}}, false],
+			[{"late": late, "clock": {"when": {"after": "0:00"}, "do": [{"countdown": "left", "for": "6:00"}, {"show": "left", "text": "Left", "like": "time"}]}}, false],
+			[{"late": late, "warns": {"when": {"after": "4:00"}, "do": [{"card": "Hurry."}]}}, false], [{"late": late, "warns": {"when": {"after": "0:10"}, "do": [{"card": "Hurry."}]}}, true]]:
+		for n in ["late", "clock", "warns"]:
+			s.events.erase(n)
+		s.events.merge(x[0].duplicate(true))
+		o[0].found.clear()
+		o[1].check()
+		same(str(o[0].found).contains("The players lose here because"), x[1], "a deadline in %s" % [x[0]])
+
+
 func test_the_checker_reads_the_names_of_towns() -> void:
 	var o := opened(LOOKOUT)
 	var texts: Dictionary = o[0].texts[o[0].language]

@@ -853,7 +853,7 @@ Use it with `{ "use": "fall_back", "who": "riders", "to": "ridge" }`.
 }
 ```
 
-What is in `remember` is used in the missions like something in `values`. `to` is a mission, `"retry"` or `"end"`. Say where every way leads after `won` and after `lost`. People in `carry` who die stay dead (`gone`). `"if": { "value": "well_poisoned" }` makes a briefing entry depend on it. So does `{ "value": "difficulty", "equals": "hard" }`, to say what hard means here. Dry runs take `"remember": { ... }` and `"gone": ["imre"]`.
+What is in `remember` is used in the missions like something in `values`. `to` is a mission, `"retry"` or `"end"`. Say where every way leads after `won` and after `lost`. People in `carry` who die stay dead (`gone`). `"if": { "value": "well_poisoned" }` makes a briefing entry depend on it. So does `{ "value": "difficulty", "equals": "hard" }`. Dry runs take `"remember": { ... }` and `"gone": ["imre"]`.
 
 ## Every entry a file may have
 
@@ -874,7 +874,7 @@ These hold named entries, each with:
 
 | In | An entry may have |
 | --- | --- |
-| `sides` | `led_by`, `name`, `shares`: `true`, and a player who has lost everybody gets a group from the others on that side after 20 seconds |
+| `sides` | `led_by`, `name`, `shares` (`true`: who lost everybody gets a group) |
 | `seats` | `side`, `name`, `if_empty`, and what players read about the role, see [Roles](#roles) |
 | `places` | `at` and `radius`, or `path`; `name` |
 | `groups` | `side`, `units`, `at`, `people`, `seat`, `owner`, `order`, `waits`, `rides`, `name`, `with`, `players` |
@@ -905,7 +905,7 @@ You can't record anything, so only name files that the maker has. Every text has
 
 ## Roles
 
-A seat is a role that a player takes: a character, a class, a faction. Give each something only it can do. At most 3 people play on a side; other roles are left to `if_empty` (`"ai"`, `"leave_out"`, another seat).
+A seat is a player's role: a character, a class, a faction. Give each something only it can do. At most 3 people play on a side, other roles go to `if_empty` (`"ai"`, `"leave_out"`, another seat).
 
 ```json
 "seats": { "riker": { "side": "west", "name": "Cmdr. Riker", "kind": "Character", "about": ["He lost this ridge last winter."], "person": "riker",

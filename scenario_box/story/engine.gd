@@ -737,6 +737,13 @@ func _tell_of_seat(seat: String) -> void:
 	if _m.seats[seat] == "player":
 		message.text = "%s is back in the battle" % who
 		message.sub = "They lead their own men again."
+		# Who has just come in needs something else first: who they are here, and what to do.
+		var about = s.seats[seat].get("about", "")
+		_show(message.merged({"to": seat, "text": who, "sub": about[0] if about is Array and not about.is_empty() else about if about is String else "", "seconds": 9.0 * _pace()}, true))
+		for other in _m.seats:
+			if other != seat and _m.seats[other] == "player" and s.seats[other].side == side:
+				_show(message.merged({"to": other}, true))
+		return
 	else:
 		var next := _who_has(seat)
 		if next == "leave_out":
@@ -1625,7 +1632,8 @@ func _step_countdown(_run, step) -> void:
 
 
 func _step_show(_run, step) -> void:
-	_m.counters[step.show] = {"text": step.text, "to": _ears(step.get("to", _everybody())), "unit": "seconds" if step.get("like") == "time" else "count", "of": step.get("of"), "told": null}
+	var to: String = step.get("to", _everybody())
+	_m.counters[step.show] = {"text": step.text, "to": _ears(to), "for": to, "unit": "seconds" if step.get("like") == "time" else "count", "of": step.get("of"), "told": null}
 
 
 func _step_hide(_run, step) -> void:
@@ -2660,6 +2668,11 @@ func _run_out(n: String) -> void:
 func _told_again() -> void:
 	for n in _m.counters:
 		var c: Dictionary = _m.counters[n]
+		var to := _ears(c.get("for", c.to))
+		if to != c.to:                     # somebody left or came back, so somebody else reads it now
+			_show({"m": "counter", "to": c.to, "counter": n, "state": "gone"})
+			c.to = to
+			c.told = null
 		var now := [_value(n), _values_in(c.text)]
 		if c.told == null or JSON.stringify(_whole(now)) != c.told:
 			c.told = JSON.stringify(_whole(now))

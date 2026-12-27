@@ -1849,7 +1849,12 @@ func _tile(which: String, kind: String, text: String) -> Button:
 		made.add_child(keyed)
 	if _tight:
 		return made              # its name is in the tip, and in the line below once it is taken
-	var label: Label = look.label(text, 12, look.INK if on else look.SOFT, 500)
+	# In some languages one word is wider than the tile. Smaller letters are easier to read than half a word.
+	var size := 12
+	for word in text.split(" "):
+		while size > 9 and look.font(500).get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > made.custom_minimum_size.x - 2.0:
+			size -= 1
+	var label: Label = look.label(text, size, look.INK if on else look.SOFT, 500)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

@@ -564,6 +564,8 @@ func _place(e: Dictionary) -> void:
 		both.add_child(window._details._slider(r, 5, 200, 5, func(now: float) -> void: _change({"radius": now})))
 		both.add_child(parts.number(r, 1, 1000, 1, func(now: float) -> void: _change({"radius": now})))
 		_all.add_child(parts.pair(say("area.radius"), both, "m"))
+		if desk.map_data.is_point(e.get("at")):
+			window._details.how_it_lies(_all, desk.map_data.point(e.at))
 		_moves(e)
 	_note(e)
 	_happens()

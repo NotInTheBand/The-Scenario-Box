@@ -1350,6 +1350,13 @@ func _sight() -> void:
 		desk.edits.undo()
 	await t.key(KEY_L)
 	ok("and L switches it off", not w.eyes.on)
+	var area: String = w.mission.add("places", {"name": "Clearing", "at": [-40, -60], "radius": 30}, "clearing")
+	desk.choose([area])
+	await t._wait(0.2)
+	var told: String = w.eyes.in_words(Vector2(-40, -60))
+	ok("an area says how it lies: %s" % told, told != "" and w.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text == told))
+	await t.shot("sight-words")
+	desk.edits.undo()
 
 
 ## Things that lie on top of each other, by name and with Alt.

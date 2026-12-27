@@ -1608,7 +1608,7 @@ func _layer_row(which: String) -> Control:
 			box.border_width_left = 2
 			box.border_color = look.ACCENT
 		row.add_theme_stylebox_override(state, box)
-	row.pressed.connect(desk.take_layer.bind(which))
+	row.pressed.connect(_press_layer.bind(which))
 	var hidden: bool = desk.hidden.has(which)
 	var inside: HBoxContainer = look.row(2)
 	inside.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -1632,6 +1632,13 @@ func _layer_row(which: String) -> Control:
 	inside.add_child(_small("lock" if desk.locked.has(which) else "lock_open", desk.locked.has(which), func() -> void: desk.lock_layer(which, not desk.locked.has(which)), _say("layer.lock")))
 	inside.add_child(_small("eye_off" if hidden else "eye", hidden, func() -> void: desk.show_layer(which, hidden), _say("layer.eye")))
 	return row
+
+
+# Whoever opens a row of the land that has nothing yet wants the first one, so its tool is in the hand at once.
+func _press_layer(which: String) -> void:
+	desk.take_layer(which)
+	if desk.is_land(which) and which != "country.starts" and desk.ids(which).is_empty() and not desk.locked.has(which) and not desk.hidden.has(which) and desk.tool.layer == "" and hand.placing.is_empty():
+		desk.take_tool(which, desk.kinds(which)[0])
 
 
 func _small(sign: String, strong: bool, press: Callable, tip: String) -> Button:

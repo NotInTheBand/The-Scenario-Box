@@ -918,7 +918,9 @@ func _draw_handles(on: Control) -> void:
 	if doing == "size":
 		view.write(on, pointer + Vector2(18, -18), desk.size_in_words(desk.chosen[0], _side))
 	if desk.chosen.size() > 1:
-		on.draw_rect(view.area_on_screen(desk.bounds_of_chosen()).grow(12.0), Color(symbols.CHOSEN, 0.7), false, 1.2)
+		# On whole pixels, or some of its sides would nearly vanish.
+		var frame: Rect2 = view.area_on_screen(desk.bounds_of_chosen()).grow(12.0)
+		on.draw_rect(Rect2(frame.position.round() + Vector2(0.5, 0.5), frame.size.round()), Color(symbols.CHOSEN, 0.8), false, 1.0)
 		if doing != "turn" and desk.chosen.all(func(id: String) -> bool: return desk.layer_of(id) in ["works", "buildings", "props", "craters"]):
 			_draw_front_of(on, desk.chosen.filter(func(id: String) -> bool: return desk.layer_of(id) == "works").map(desk.entry), desk.bounds_of_chosen())
 	if desk.can_turn() and doing != "move":

@@ -1168,6 +1168,7 @@ func _fords() -> void:
 
 func _hills() -> void:
 	await layer("country.hills")
+	ok("an empty row of the land has its first tool in the hand", desk.tool.kind == "hill")
 	var had: Vector2 = w.view.centre
 	await look(-300, 250, 0.9)
 	var free := Vector2(-300, 250)

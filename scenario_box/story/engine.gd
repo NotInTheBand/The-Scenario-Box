@@ -2199,6 +2199,10 @@ func _watch() -> void:
 			_asked_by({"holds": g.place}, about)
 		elif g.do == "reach":
 			_asked_by({"enters": g.place, "who": g.get("group", _side_of_goal(n))}, about)
+			if g.get("share", "any") != "any" and not g.has("group"):
+				for one in _part("groups"):
+					if s.groups[one].side == _side_of_goal(n):
+						_asked_by({"enters": g.place, "who": one}, about)
 		elif g.has("group"):
 			for one in _all_under(g.group):
 				about["group " + one] = true
@@ -2843,6 +2847,12 @@ func _open(n: String) -> void:
 	_show_goal(n)
 
 
+## Whom the players of a side lead at this moment, for "get everybody out". The group that the place goes along with is always there.
+func _with_players(side: String, place: String) -> Array:
+	var own := _goes_with(place)
+	return _m.groups.keys().filter(func(n: String) -> bool: return n != own and s.groups[n].side == side and _m.groups[n]["is"] == "here" and _m.groups[n].owner == "player")
+
+
 func _close(n: String, state: String) -> void:
 	var g: Dictionary = _m.goals[n]
 	if g.state in ["done", "failed", "gone"]:
@@ -2904,6 +2914,13 @@ func _goal(n: String, passed: float) -> void:
 				if g.get("share", "any") != "any":
 					var left := _strength(g.group)
 					need = maxi(1, left if g.share == "all" else ceili(left / 2.0))
+			elif g.get("share", "any") != "any":
+				var left := 0
+				there = 0
+				for one in _with_players(own, g.place):
+					there += _inside(one, g.place)
+					left += _strength(one)
+				need = maxi(1, left if g.share == "all" else ceili(left / 2.0))
 			if there >= need:
 				_close(n, "done")
 		"destroy":

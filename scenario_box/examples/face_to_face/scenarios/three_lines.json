@@ -318,7 +318,47 @@
     "second_try": { "kind": "battle", "heard_by": "east", "lines": [{ "who": "sand", "say": "@lines.t.second_try", "by": "radio" }] },
     "east_1": { "kind": "story", "heard_by": "east", "lines": [{ "who": "sand", "say": "@lines.t.east_1", "by": "radio" }] },
     "east_2": { "kind": "story", "heard_by": "east", "lines": [{ "who": "sand", "say": "@lines.t.east_2", "by": "radio" }] },
-    "east_3": { "kind": "story", "heard_by": "east", "lines": [{ "who": "sand", "say": "@lines.t.east_3", "by": "radio" }] }
+    "east_3": { "kind": "story", "heard_by": "east", "lines": [{ "who": "sand", "say": "@lines.t.east_3", "by": "radio" }] },
+    "contact_1_west": {
+      "kind": "battle",
+      "heard_by": "west",
+      "lines": [{ "who": "holt", "say": "@lines.x.contact_1_west", "by": "radio" }]
+    },
+    "contact_1_east": {
+      "kind": "battle",
+      "heard_by": "east",
+      "lines": [{ "who": "sand", "say": "@lines.x.contact_1_east", "by": "radio" }]
+    },
+    "contact_2_west": {
+      "kind": "battle",
+      "heard_by": "west",
+      "lines": [{ "who": "holt", "say": "@lines.x.contact_2_west", "by": "radio" }]
+    },
+    "contact_2_east": {
+      "kind": "battle",
+      "heard_by": "east",
+      "lines": [{ "who": "sand", "say": "@lines.x.contact_2_east", "by": "radio" }]
+    },
+    "contact_3_west": {
+      "kind": "battle",
+      "heard_by": "west",
+      "lines": [{ "who": "holt", "say": "@lines.x.contact_3_west", "by": "radio" }]
+    },
+    "contact_3_east": {
+      "kind": "battle",
+      "heard_by": "east",
+      "lines": [{ "who": "sand", "say": "@lines.x.contact_3_east", "by": "radio" }]
+    },
+    "nobody_goes_west": {
+      "kind": "battle",
+      "heard_by": "west",
+      "lines": [{ "who": "holt", "say": "@lines.x.nobody_goes_west", "by": "radio" }]
+    },
+    "nobody_goes_east": {
+      "kind": "battle",
+      "heard_by": "east",
+      "lines": [{ "who": "sand", "say": "@lines.x.nobody_goes_east", "by": "radio" }]
+    }
   },
   "events": {
     "opening": {
@@ -698,6 +738,31 @@
       "stays_true": "0:03",
       "repeat": { "rest": "1:00" },
       "do": [{ "set": "answer_left", "to": 0 }, { "use": "answer_falls" }]
+    },
+    "contact_1": {
+      "when": { "all": [{ "value": "line", "equals": 1 }, { "enters": "smoke_1", "who": "east", "at_least": 3 }] },
+      "stays_true": "0:02",
+      "do": [{ "talk": "contact_1_west", "meanwhile": true }, { "talk": "contact_1_east", "meanwhile": true }]
+    },
+    "contact_2": {
+      "when": { "all": [{ "value": "line", "equals": 2 }, { "enters": "smoke_2", "who": "east", "at_least": 3 }] },
+      "stays_true": "0:02",
+      "do": [{ "talk": "contact_2_west", "meanwhile": true }, { "talk": "contact_2_east", "meanwhile": true }]
+    },
+    "contact_3": {
+      "when": { "all": [{ "value": "line", "equals": 3 }, { "enters": "smoke_3", "who": "east", "at_least": 3 }] },
+      "stays_true": "0:02",
+      "do": [{ "talk": "contact_3_west", "meanwhile": true }, { "talk": "contact_3_east", "meanwhile": true }]
+    },
+    "nobody_goes": {
+      "when": {
+        "all": [
+          { "value": "line", "equals": 1 },
+          { "value": "clock", "at_most": 285 },
+          { "not": { "enters": "smoke_1", "who": "east", "at_least": 3 } }
+        ]
+      },
+      "do": [{ "talk": "nobody_goes_west", "meanwhile": true }, { "talk": "nobody_goes_east", "meanwhile": true }]
     }
   },
   "own_steps": {

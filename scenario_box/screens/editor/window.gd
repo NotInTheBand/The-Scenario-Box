@@ -186,6 +186,13 @@ var share: RefCounted:
 			share.load_part = load_part
 			share.box_version = str(files.words_list.get("box_version", ""))
 		return share
+## The briefing as players see it.
+var seen_by_players: RefCounted:
+	get:
+		if seen_by_players == null:
+			seen_by_players = _put_in("seen_by_players")
+			seen_by_players.load_part = load_part
+		return seen_by_players
 var checker: RefCounted
 ## What is in the mission, and how it is told.
 var mission: RefCounted
@@ -1406,6 +1413,8 @@ func check() -> void:
 	_map_errors = _errors_in(found)
 	if desk.work == "mission":
 		var more := _calmer(_mission_found())
+		if _is_beginning_to_write():
+			more = more.filter(func(f: Dictionary) -> bool: return f.raw != mend.NO_WORDS)
 		_mission_errors = _errors_in(more)
 		found.append_array(more)
 		found.append_array(tests.problems())
@@ -1454,6 +1463,21 @@ func _calmer(all: Array) -> Array:
 		told[step] = true
 		_blanks_left += int(id == _writing)
 		return id != _writing)
+
+
+## The pointer stands in a line that has no words yet. That's no mistake while they are about to be written, so nobody is told
+## off for it, and it is looked at again once the field is left.
+func _is_beginning_to_write() -> bool:
+	var field: Control = get_viewport().gui_get_focus_owner()
+	if not field is TextEdit or not field.has_meta("speech") or field.text != "":
+		return false
+	if not field.focus_exited.is_connected(_check_soon):
+		field.focus_exited.connect(_check_soon, CONNECT_ONE_SHOT)
+	return true
+
+
+func _check_soon() -> void:
+	_wait_check = 0.1
 
 
 ## What the saved dry runs came to is known.
@@ -3600,7 +3624,7 @@ func _input(event: InputEvent) -> void:
 		_keep_pull(event)
 	if event is InputEventKey:
 		_last_key = 0.0
-	if not visible or not event is InputEventKey:
+	if not visible or not event is InputEventKey or seen_by_players.is_open():
 		return
 	if event.keycode == KEY_SPACE and hand != null:
 		hand.hold_space(event.pressed)
@@ -5061,11 +5085,12 @@ func _played(message: Dictionary) -> void:
 	if message.get("ended", false):
 		text = _say("play.won" if message.won else "play.lost", {"time": look.clock(message.seconds)})
 	var outcome := text
-	var silent: Array = message.get("never_ran", []).map(func(n: Variant) -> String: return mission.title("events." + str(n)))
-	if not silent.is_empty():
+	last_try.take(message.get("log", []), outcome, message)
+	# Whoever lost or left hasn't seen the rest, so what didn't run is no news then. The right side has it.
+	var silent: Array = last_try.silent().map(func(n: Variant) -> String: return mission.title("events." + str(n)))
+	if not silent.is_empty() and message.get("won", false):
 		var some: String = ", ".join(silent.slice(0, 3)) + (_say("play.more") if silent.size() > 3 else "")
 		text += " " + _say("play.never_ran_one" if silent.size() == 1 else "play.never_ran", {"count": silent.size(), "what": some})
-	last_try.take(message.get("log", []), outcome, message)
 	_details.to_top()
 	refresh_all()
 	toast(text, 10.0)

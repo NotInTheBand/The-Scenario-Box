@@ -220,6 +220,10 @@ func test_the_sketch_keeps_secrets() -> void:
 	s.erase("level")
 	s.groups["easy"] = {"side": "west", "at": "road", "with": {"difficulty": "easy"}}
 	check(not lib.plan_of("x", s, "one").groups.has("easy"), "nobody who is only there on another difficulty")
+	s.places.hill["name"] = "The hill"
+	s.places.ambush["name"] = "Ambush"
+	s.places.camp["name"] = "Camp"
+	same(lib.plan_of("x", s, "one", says).names, {"wood": "The wood", "mill": "The mill", "hill": "The hill"}, "a goal's place has the name from its maker, and only those of which players hear")
 
 
 # Whoever plays alone reads whether somebody leads the other side.

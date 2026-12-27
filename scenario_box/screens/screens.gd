@@ -724,6 +724,15 @@ func read_briefing(play: Dictionary) -> void:
 	add_child(_reading)
 
 
+## The same for the editor, which puts it on the screen itself. Nobody listens or talks meanwhile, so recordings are heard.
+func briefing_to_read(play: Dictionary) -> CanvasLayer:
+	_play = play
+	var made := _new_briefing(_briefing_of_play())
+	_play = {}
+	made.reading = true
+	return made
+
+
 func _end_reading() -> void:
 	if _reading != null:
 		_remove(_reading)

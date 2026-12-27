@@ -76,6 +76,7 @@ const FOR := {
 ## What the editor finds by itself (`_mission_found` in `window.gd`): nobody is left at a goal.
 const THEY_LEAVE := "The defenders of this place go for the enemy."
 const DEAD_END := "Nothing happens when the group of this goal is lost."
+const NO_WORDS := "Text is missing here."          # the checker's own words
 const LATER := "1:00"
 const SOON := "0:05"
 const RAMP := 14.0

@@ -130,8 +130,16 @@ func _draw_places() -> void:
 		for p in line if line.size() else [spots[name].at]:
 			var around := Rect2(p, Vector2.ZERO).grow(spots[name].wide)
 			bounds = around if bounds == Rect2() else bounds.merge(around)
-	_unknown.visible = spots.is_empty() and not _has_land()
-	if spots.is_empty():
+	# Somebody who builds a scenario puts groups down anywhere, not only at places.
+	var standing := {}
+	for name in groups:
+		var at: Variant = _table(groups[name]).get("at")
+		if standing.size() < 60 and _is_ours(_table(groups[name])) and _is_point(at):
+			standing[name] = Vector2(at[0], at[1])
+			var around := Rect2(standing[name], Vector2.ZERO).grow(20.0)
+			bounds = around if bounds == Rect2() else bounds.merge(around)
+	_unknown.visible = spots.is_empty() and standing.is_empty() and not _has_land()
+	if spots.is_empty() and standing.is_empty():
 		if _has_land():
 			_land.show_at(Vector2.ZERO, minf(size.x, size.y) / _land.wide())
 		return
@@ -169,11 +177,11 @@ func _draw_places() -> void:
 	for name in groups if size.y > 110.0 else {}:          # in a flat picture they would cover everything
 		var group := _table(groups[name])
 		var place = group.get("at")
-		if str(group.get("side")) == str(content.get("side")) and not group.get("waits", false) and place is String and spots.has(place):
+		if _is_ours(group) and (standing.has(name) or place is String and spots.has(place)):
 			# Whoever leads them is a sign that is filled, friends are only an outline.
 			# What the story leads belongs to nobody.
 			var own := not group.has("owner") and str(group.get("seat", "")) == str(content.get("seat", group.get("seat", "")))
-			var at: Vector2 = put.call(spots[place].at)
+			var at: Vector2 = put.call(standing[name] if standing.has(name) else spots[place].at)
 			var near := here.filter(func(h: Dictionary) -> bool: return h.own == own and h.at.distance_to(at) < CLOSE)
 			if near.is_empty():
 				here.append({at = at, own = own, count = 1})
@@ -206,6 +214,11 @@ func _draw_places() -> void:
 	if not here.is_empty():
 		_legend(here.any(func(h: Dictionary) -> bool: return h.own), here.any(func(h: Dictionary) -> bool: return not h.own),
 			spots.keys().any(func(name: Variant) -> bool: return name in goals and spots[name].wide > 0.0))
+
+
+# Whoever is there from the start on the player's side.
+func _is_ours(group: Dictionary) -> bool:
+	return str(group.get("side")) == str(content.get("side")) and not group.get("waits", false)
 
 
 # What stands at the places, as on the map in battle. A name without room stays away.

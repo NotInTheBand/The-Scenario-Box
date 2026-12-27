@@ -590,6 +590,11 @@ static func plan_of(id: String, s: Dictionary, seat: String, words := Callable()
 			known.append_array(["look", "from", "to", "at"].map(func(k): return b.get(k)))
 	var names := _names_at_start(s, side, seat, words) if words.is_valid() else {}
 	known.append_array(names.keys())
+	# Where a goal is and what a line speaks of has the name that its maker gave it.
+	for n in goals + (s.briefing.map(func(b: Variant) -> Variant: return b.get("look") if b is Dictionary else null) if s.get("briefing") is Array else []) if words.is_valid() else []:
+		var place: Variant = s.get("places", {}).get(n) if n is String and not names.has(n) else null
+		if place is Dictionary and place.get("name") is String:
+			_name_place(names, n, words.call(place.name))
 	var places := {}
 	for n in s.get("places", {}):
 		if n in known:

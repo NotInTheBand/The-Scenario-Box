@@ -986,7 +986,7 @@ card("@bridge.title", "@bridge.time")
 
 #### `mark`
 
-Words on the map that stay.
+Words on the map that stay. New ones at the same place, for the same people, take the place of the old ones.
 
 | | What goes in | Meaning |
 | --- | --- | --- |

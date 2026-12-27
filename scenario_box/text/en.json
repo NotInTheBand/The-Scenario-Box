@@ -2292,7 +2292,7 @@
   "map.talking": "How people talk",
   "map.talking.voices": "Recordings",
   "map.talking.noises": "Noises",
-  "map.talking.mixed": "Recordings and noises",
+  "map.talking.mixed": "Mixed",
   "map.talking.text": "Only text",
   "map.talking.about.voices": "Each line plays its recording. A line without one is only read.",
   "map.talking.about.noises": "Everybody talks in noises, like in an old game, while the text types itself. Each person sounds different. Choose how under People.",

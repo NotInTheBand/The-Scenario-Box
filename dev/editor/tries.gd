@@ -8068,7 +8068,7 @@ func _trucks_to_a_town() -> void:
 	await t.write(say("goal.this.bring", {"place": town.name}))
 	await t.key(KEY_ENTER)
 	await t._wait(0.2)
-	ok("and the goal says what players bring where", mission.title(mission.ids("goals")[-1]) == say("goal.as.bring", {"who": say("goal.own.vehicles"), "what": town.name}))
+	ok("and the goal says what players bring where: %s" % mission.title(mission.ids("goals")[-1]), mission.title(mission.ids("goals")[-1]) == say("goal.as.bring", {"who": w.quick._our_own(truck), "what": town.name}) and not w.quick._our_own(truck).begins_with("Truck"))
 
 
 ## Choosing a group while areas are in hand brings more tools above the map. The ground stays under the mouse meanwhile.

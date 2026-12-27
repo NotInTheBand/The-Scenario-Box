@@ -136,7 +136,11 @@ func _ready() -> void:
 	var left: VBoxContainer = look.column(10)
 	_middle.add_child(left)
 	_search = look.field("", 60)
-	_search.text_changed.connect(func(_text: String) -> void: fill())
+	_search.text_changed.connect(func(_text: String) -> void:
+		fill()
+		# Enter plays what is chosen, so it has to be the one whose name was typed.
+		if not _rows.is_empty() and not _words().is_empty() and _is_named(entries[_shown[0]]) and not _is_named(entries[_chosen]):
+			_choose_row(0))
 	left.add_child(_search)
 	_chips = look.flow()
 	left.add_child(_chips)
@@ -236,9 +240,10 @@ func fill() -> void:
 		_add_row(last)
 		_list.add_child(look.gap(20))
 	var group = null
-	for i in entries.size():
-		if not _fits(entries[i], _filter) or not _is_found(entries[i]):
-			continue
+	var found := range(entries.size()).filter(func(i: int) -> bool: return _fits(entries[i], _filter) and _is_found(entries[i]))
+	if not _words().is_empty():
+		found = found.filter(func(i: int) -> bool: return _is_named(entries[i])) + found.filter(func(i: int) -> bool: return not _is_named(entries[i]))
+	for i: int in found:
 		var entry: Dictionary = entries[i]
 		if entry.get("group", "") != group:
 			if group != null:
@@ -315,6 +320,11 @@ static func _fits(entry: Dictionary, filter: String) -> bool:
 
 func _words() -> PackedStringArray:
 	return _search.text.to_lower().split(" ", false)
+
+
+# Whether the words are in the name itself. Those come first.
+func _is_named(entry: Dictionary) -> bool:
+	return Array(_words()).all(func(word: String) -> bool: return word in str(entry.title).to_lower())
 
 
 # Every word has to be in there somewhere, in any order.

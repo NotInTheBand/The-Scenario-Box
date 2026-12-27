@@ -41,6 +41,12 @@ func _tries() -> void:
 			screens.choose(_list[i].pack, _list[i].scenario)
 			await _picture("%s-1-page" % _list[i].scenario)
 	await _take_along(_list.filter(func(e: Dictionary) -> bool: return e.scenario == "until_morning"))
+	# A word that is in the name of one mission and in what is told about others: Enter has to play the one with the name.
+	for x in [["nine", "nine_loads"], ["until", "until_morning"]]:
+		screens._page._search.text = x[0]
+		screens._page._search.text_changed.emit(x[0])
+		_check("searching for \"%s\"" % x[0], screens._page.entries[screens._page._chosen].scenario == x[1] and screens._page._at == 0)
+	screens._page._search.clear()
 	screens.close_page()
 	for e in _list:
 		if only == "" or only in e.scenario:

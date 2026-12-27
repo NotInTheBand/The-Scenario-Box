@@ -3641,9 +3641,6 @@ func _key(event: InputEventKey, writing: bool) -> bool:
 	if event.keycode == KEY_T and not ctrl and desk.work == "mission" and desk.chosen.size() > 1 and desk.chosen.any(func(id: String) -> bool: return mission.part_of(id) == "groups"):
 		ready_made.open()
 		return true
-	if event.keycode == KEY_T and not ctrl and desk.work == "mission" and desk.chosen.is_empty():
-		new_entry("triggers")
-		return true
 	if event.keycode == KEY_G and not ctrl and desk.work == "mission" and (desk.chosen.is_empty() or desk.chosen.size() == 1 and quick.can_be_goal(desk.chosen[0])):
 		quick.ask_goal(quick._middle(), "" if desk.chosen.is_empty() else desk.chosen[0])
 		return true

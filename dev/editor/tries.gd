@@ -1728,7 +1728,7 @@ func _problems() -> void:
 	ok("a click on one leads there", desk.chosen == [first.id])
 	var house := "buildings.farm"
 	var in_a_house: Array = w.found.filter(func(f: Dictionary) -> bool: return str(f.get("id", "")).begins_with("buildings."))
-	ok("a house in a house has a way out", not in_a_house.is_empty() and not w.mend.ways(in_a_house[0]).is_empty())
+	ok("a house in a house has a way out: %s" % [in_a_house], not in_a_house.is_empty() and not w.mend.ways(in_a_house[0]).is_empty())
 	if not in_a_house.is_empty():
 		house = in_a_house[0].id
 		var began := Time.get_ticks_msec()
@@ -3768,7 +3768,8 @@ func _first_steps() -> void:
 	await t._wait(0.1)
 	await t.key(KEY_T)
 	await t._wait(0.2)
-	ok("T makes a trigger with nothing chosen, too", mission.ids("triggers").size() == 2 and mission.part_of(desk.chosen[0]) == "events")
+	ok("T asks what happens with nothing chosen, too", w.blank.is_open())
+	await t.key(KEY_ESCAPE)
 	await escape(3)
 	edits.set_part(["title"], "Second name")
 	await t.key(KEY_S, true)
@@ -6936,7 +6937,7 @@ func _beginnings() -> void:
 		ok("%s: its places have moved" % one[1], desk.work == "mission" and JSON.stringify(edits.scenario.places) != JSON.stringify(JSON.parse_string(before).places))
 		ok("%s: it can be played at once" % one[1], w.files.to_play(edits.scenario).wrong.is_empty())
 		await t._wait(0.6)
-		ok("%s: nothing to complain about" % one[1], w.found.filter(func(f: Dictionary) -> bool: return f.level != "note").is_empty())
+		ok("%s: nothing to complain about: %s" % [one[1], w.found.filter(func(f: Dictionary) -> bool: return f.level != "note")], w.found.filter(func(f: Dictionary) -> bool: return f.level != "note").is_empty())
 		await t.shot("81-" + one[0])
 		await t.key(KEY_Z, true)
 		ok("%s: one step takes the map back with all of it" % one[1], JSON.stringify(edits.scenario) == before)
@@ -7054,6 +7055,8 @@ func _press_ring(part: String) -> void:
 	ok("the ring shows what to press: %s" % ", ".join(g._shown), g._shown.size() == 2 and g._shown[1] == part and g._target != null and g._target.is_visible_in_tree())
 	if g._target != null:
 		await t.click(g._target.get_global_rect().get_center())
+	else:
+		print("no target: ", g._shown, " layer ", w.desk.layer, " work ", w.desk.work, " rows ", w._layer_rows.keys())
 	await t._wait(0.1)
 
 
@@ -8054,7 +8057,7 @@ func _trucks_to_a_town() -> void:
 	await t.write(say("goal.this.bring", {"place": town.name}))
 	await t.key(KEY_ENTER)
 	await t._wait(0.2)
-	ok("and the goal says what players bring where", mission.title(mission.ids("goals")[-1]) == say("goal.as.bring", {"who": say("goal.own.vehicles"), "what": town.name}))
+	ok("and the goal says what players bring where: %s" % mission.title(mission.ids("goals")[-1]), mission.title(mission.ids("goals")[-1]) == say("goal.as.bring", {"who": say("goal.own.vehicles"), "what": town.name}))
 
 
 ## Choosing a group while areas are in hand brings more tools above the map. The ground stays under the mouse meanwhile.

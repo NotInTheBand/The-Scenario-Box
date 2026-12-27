@@ -139,8 +139,13 @@ func _without_a_mouse() -> void:
 	await t.key(KEY_ENTER)
 	await t._wait(0.1)
 	ok("on the first page Enter begins a new scenario", w._sheet != null)
-	await t.key(KEY_ESCAPE)
-	w._drop_empty()
+	await t.key(KEY_ENTER)
+	await t._wait(0.5)
+	ok("and leads on to the map", w._picker != null)
+	await t.key(KEY_ENTER)
+	await t._wait(0.4)
+	ok("which it takes", w._picker == null and str(edits.scenario.get("map", {}).get("code", "")) != "")
+	ok("Play it stands back while the list has a step to press", w._play.has_meta("quiet"))
 
 
 func _pages_fit() -> void:

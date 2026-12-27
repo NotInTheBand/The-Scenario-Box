@@ -1794,9 +1794,11 @@ func _fill_top() -> void:
 	_fill.visible = _is_narrow
 	_walk.disabled = not open or mode in ["loading", "dry"]
 	_play.disabled = not open or mode == "loading"
-	if (mode == "dry") != _play.has_meta("quiet"):          # the dry run has a main button of its own
-		parts.stand_out(_play, mode != "dry")
-		if mode == "dry":
+	# The dry run has a main button of its own, and so has the list of what comes next, as long as nothing can be played.
+	var quiet: bool = mode == "dry" or open and first_steps.is_wanted() and first_steps.left() > 0
+	if quiet != _play.has_meta("quiet"):
+		parts.stand_out(_play, not quiet)
+		if quiet:
 			_play.set_meta("quiet", true)
 		else:
 			_play.remove_meta("quiet")
@@ -4814,6 +4816,10 @@ func open_picker() -> void:
 	_picker.ask.connect(func(message: Dictionary) -> void: said.emit(message))
 	_picker.closed.connect(_close_picker)
 	_picker.taken.connect(_take_map)
+	_picker.ready_to_take.connect(func(button: Button) -> void:
+		var on: Control = get_viewport().gui_get_focus_owner()
+		if on == null or not _picker.is_ancestor_of(on):
+			by_keys.ready(button))
 	_root.add_child(_picker)
 	var now := str(_table(desk.edits.scenario.get("map")).get("code", ""))
 	if now != "" and not desk.survey.is_empty() and _table(desk.edits.scenario.map.get("country")).is_empty():

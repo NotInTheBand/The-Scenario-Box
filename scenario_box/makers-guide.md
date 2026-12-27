@@ -249,12 +249,21 @@ The row Talks has all of them on one page. New talk begins with its first line, 
 
 Everything works without a recording, because every line can be read. Add voices last, when the lines no longer change.
 
-- Add files takes .ogg sounds and .png or .jpg pictures. You can also drop them onto the window.
+- Add files takes sounds (.ogg, .mp3, .wav, .flac, .aiff) and pictures (.png, .jpg). You can also drop them onto the window, many at once.
 - Copy the lines to record gives a list with every line and the name its file should get. Drop the files onto the window, and each finds its line by itself, also if you put other lines in between meanwhile. If you change the first words of a line, choose its recording by hand.
 - The loudspeaker beside a line chooses a recording by hand.
 - A person or a role gets a face in its panel on the right. Whoever has none is drawn: the figure comes from their name, so it is the same in talks, briefings and the lobby. "Capt." or "Sgt." in front of a name changes what they wear.
 - Music plays from a moment you choose, or a trigger starts it.
 - Use only what you made yourself or are allowed to share.
+
+### Recordings of your own
+
+A phone is good enough. Speak close to it, in a room with curtains or clothes, and save each line as a file of its own.
+
+- A recording that finds its line loses the silence in front and behind, and becomes about as loud as the others. The file itself never changes.
+- Edit beside a sound shows it from beginning to end. Pull the two lines to where it should begin and end, click to listen from there, and make it louder or softer with the slider. As recorded takes all of it back.
+- Record somebody on the radio plainly. The game makes it sound like a radio.
+- .mp3 and .ogg are about ten times smaller than .wav. That counts for friends who get the mission from you in the lobby: one sound can have 4 MB, all together 32 MB.
 
 ## Switches and counters
 <!-- here: values -->

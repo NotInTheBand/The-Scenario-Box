@@ -57,6 +57,8 @@ Without a briefing of its own a scenario starts straight away. With others nobod
 8. The game's own menu still leads to the main menu.
 9. A line with a recording is heard, and its text can be read as well. The recording waits when the battle stands still. Music gets softer while somebody speaks. Without the file, for a player who took the scenario without its voices, the text is there as always. Voices, music and subtitles have a row each in the options.
 
+   A short soft tone goes with what is told about a goal at the top, upwards for good news and downwards for a goal that failed, and with a question that waits for this player. The tones are worked out in `chime.gd`, so they are nobody's recording. They have a channel and a row in the options of their own, too. Nobody has heard them in a real battle yet (December 2026).
+
 ## 4. The end
 
 1. Won or lost above the ending's own name, its text, goals, time and losses. What the story asked and what was answered stands below the goals. The ending can be read aloud and have music, both until this screen is left.

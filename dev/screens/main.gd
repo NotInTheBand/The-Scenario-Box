@@ -777,7 +777,7 @@ func _sounds() -> void:
 	screens.show({m = "loading", part = "placing"})
 	screens.show({m = "ready"})
 	await _wait(0.1)
-	_check("the briefing is read aloud, with its music", sound.is_talking() and sound.music_now() == "media/calm.ogg" and AudioServer.bus_count == channels + 3)
+	_check("the briefing is read aloud, with its music", sound.is_talking() and sound.music_now() == "media/calm.ogg" and AudioServer.bus_count == channels + 4)
 	_check("the first line is the one being read", screens._briefing._heard == 0)
 	await _shot("25-briefing-aloud")
 	sound.line_over.emit()
@@ -829,6 +829,18 @@ func _sounds() -> void:
 	screens.settings.put("music", 0)
 	_check("music can be off alone", AudioServer.is_bus_mute(AudioServer.get_bus_index("ScenarioBoxMusic")) and not AudioServer.is_bus_mute(AudioServer.get_bus_index("ScenarioBoxVoices")))
 	screens.settings.put("music", 70)
+	sound._chimed = -10.0
+	screens.show({m = "ask", ask = 1, talk = "a", text = "What do you need?", choices = ["Trucks", "Mortars"], until = 90.0, default = 1})
+	_check("a question that waits is heard, over a channel of its own", sound._chime != null and sound._chime.playing and sound._chime.bus == "ScenarioBoxSignals")
+	screens._talk.close_ask()
+	screens.settings.put("signals", 0)
+	sound._remove(sound._chime)
+	sound._chime = null
+	screens._talk.news.emit("done")
+	_check("whoever wants no tones gets none", sound._chime == null)
+	sound._chimed = -10.0
+	screens.settings.put("signals", 50)
+	_check("changing how loud they are lets one hear it", sound._chime != null)
 	screens.show({m = "end", result = "won", ending = "won", seconds = 60})
 	_check("the ending is read aloud, with its own music", sound.is_talking() and sound.music_now() == "media/calm.ogg")
 	screens.end_scenario()

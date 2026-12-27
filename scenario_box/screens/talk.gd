@@ -7,6 +7,7 @@ extends CanvasLayer
 signal answered(ask: int, choice: int)
 signal called(what: String)      # the name of a call
 signal skipped(talk: String, line: int)
+signal news(kind: String)        # "new", "done" or "failed" for a goal that is told at the top, "ask" for a question that waits
 
 ## Free space below, for what the game itself shows there.
 const LIFT := 138.0
@@ -367,6 +368,8 @@ func show_ask(ask: Dictionary) -> void:
 	_bottom.add_child(_ask)
 	_bottom.move_child(_ask, 0)
 	_appear(_ask)
+	if ask.get("may", true):
+		news.emit("ask")
 	tick(now)
 
 
@@ -630,6 +633,7 @@ func _tell_news() -> void:
 		all.add_child(look.paragraph(_news.pop_front()[1], 3, 17, look.INK, 560))
 		count += 1
 	_root.add_child(_told)
+	news.emit("new" if kind == "extra" else kind)
 	_told_until = now + (NEWS_FOR + 1.5 * (count - 1)) * look.pace
 	_appear(_told)
 

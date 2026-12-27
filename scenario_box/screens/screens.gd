@@ -7,7 +7,7 @@ extends Node
 
 signal said(message: Dictionary)
 
-const FILES := ["look", "plan", "portrait", "page", "briefing", "pause", "talk", "ending", "saved_war", "sheet", "signs", "together", "roles", "eye_room", "eye_sign", "tips", "manager", "testing", "add", "options", "sound", "notice"]
+const FILES := ["look", "plan", "portrait", "page", "briefing", "pause", "talk", "ending", "saved_war", "sheet", "signs", "together", "roles", "eye_room", "eye_sign", "tips", "manager", "testing", "add", "options", "sound", "notice", "chime"]
 const AT_ONCE := ["look", "sound", "tips"]        # the rest is loaded when it is first shown, or by main.gd while the main menu stands there
 
 
@@ -47,6 +47,7 @@ var _page: CanvasLayer
 var _talk: CanvasLayer
 var _taken := 0.0                    # down to where the top of the middle is taken
 var _signs: CanvasLayer
+var _chime: RefCounted
 var signs_there := Callable()    # gives the Rect2 of signs that aren't ours, so that ours make way
 var eye_key := "F7"            # the key for Gods Eye View
 var _eye: CanvasLayer          # Gods Eye View with others: the sign, and the question
@@ -104,17 +105,25 @@ func setup(load_script: Callable, words: Dictionary) -> bool:
 func use_settings(the_settings: RefCounted) -> void:
 	settings = the_settings
 	look.follow(settings)
-	settings.changed.connect(func(_key: String) -> void:
+	settings.changed.connect(func(key: String) -> void:
 		look.follow(settings)
-		_use_volumes())
+		_use_volumes()
+		if key == "signals":
+			_sound_for("new", true))              # so that one hears how loud it is
 	_use_volumes()
 
 
 # Also in the middle of a line: nobody is left with neither words nor voice.
 func _use_volumes() -> void:
-	sound.use({voices = settings.value("voices"), music = settings.value("music"), subtitles = settings.value("subtitles")})
+	sound.use({voices = settings.value("voices"), music = settings.value("music"), signals = settings.value("signals"), subtitles = settings.value("subtitles")})
 	if _talk != null and (sound.subtitles or sound.volumes.voices <= 0.0):
 		_talk.show_words()
+
+
+func _sound_for(kind: String, urgent: bool) -> void:
+	if _chime == null:
+		_chime = _scripts.chime.new()
+	sound.signal_with(_chime.of(kind), urgent)
 
 
 ## The sheet with the player's settings, from the page or in a pause. What lies behind it is built anew once it closes.
@@ -134,6 +143,8 @@ func close_options() -> void:
 		return
 	_remove(_options)
 	_options = null
+	if _talk == null:
+		sound.let_go()               # a tone to try the volume
 	if _page != null:
 		var blocked: String = _page.blocked
 		close_page()
@@ -396,6 +407,7 @@ func begin_scenario(play: Dictionary) -> void:
 	_talk.at_left = play.get("builds", false)
 	if play.get("alone", true) and _table(play.get("data")).get("briefing") is Array:
 		_talk.read_before = _briefing_of_play(false).goals.map(func(goal: Dictionary) -> String: return goal.text)
+	_talk.news.connect(func(kind: String) -> void: _sound_for(kind, kind == "ask"))
 	_talk.answered.connect(func(ask: int, choice: int) -> void:
 		said.emit({m = "answer", ask = ask, choice = choice, seat = _play.get("seat", "")}))
 	_talk.called.connect(func(what: String) -> void: said.emit({m = "call", call = what, seat = _play.get("seat", "")}))

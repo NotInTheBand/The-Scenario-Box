@@ -792,7 +792,7 @@ func _mark(message: Dictionary) -> void:
 	if _signs != null and at != Vector3.INF and words != "":
 		var id := ["mark", int(message.get("mark", 0))]
 		# A picture of the whole story brings those again that are there already.
-		if _signs.has(id):
+		if _signs.says(id) == words:
 			return
 		_signs.put(id, words, ink, at)
 	_talk.show_notice(words, ink)

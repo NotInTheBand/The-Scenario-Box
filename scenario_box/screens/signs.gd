@@ -91,6 +91,11 @@ func has(id: Array) -> bool:
 	return _signs.has(id)
 
 
+## What stands on the sign at a place, "" if there is none.
+func says(id: Array) -> String:
+	return _signs[id].words if _signs.has(id) else ""
+
+
 func take(id: Array) -> void:
 	if _signs.has(id):
 		_signs[id].sign.queue_free()

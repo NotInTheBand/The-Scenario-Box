@@ -354,5 +354,8 @@
   "lines.x.contact_3_west": "They're on the sand in front of the battery. There is no fourth line!",
   "lines.x.contact_3_east": "Last bit of sand! Whoever stops now has to walk it twice.",
   "lines.x.nobody_goes_west": "They're still behind the dunes. Use it: one more man in every gap.",
-  "lines.x.nobody_goes_east": "The clock is running, and you're still behind the dunes. Go!"
+  "lines.x.nobody_goes_east": "The clock is running, and you're still behind the dunes. Go!",
+  "fox.x.seen_2": "The miller's wife heard boots. She hears everything. Marked!",
+  "fox.x.seen_3": "A dog barked where there's no dog. I'm marking it.",
+  "fox.x.seen_4": "Somebody lit a cigarette there. Good tobacco, too. Marked!"
 }

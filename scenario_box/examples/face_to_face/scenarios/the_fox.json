@@ -152,7 +152,8 @@
     "fox_led_by_ai": { "type": "switch", "start": false },
     "ears": { "type": "number", "start": 3, "least": 0, "most": 3 },
     "new_way": { "type": "word", "start": "none", "of": ["none", "north", "west", "east"] },
-    "listen_at": { "type": "word", "start": "none", "of": ["none", "north", "west", "east"] }
+    "listen_at": { "type": "word", "start": "none", "of": ["none", "north", "west", "east"] },
+    "sightings": { "type": "number", "start": 0, "least": 0, "most": 99 }
   },
   "places": {
     "den": { "at": [0, 0], "radius": 30 },
@@ -340,7 +341,10 @@
     "ten_west": { "kind": "battle", "heard_by": "west", "lines": [{ "who": "huntsman", "say": "@fox.x.ten_west", "by": "radio" }] },
     "ten_east": { "kind": "battle", "heard_by": "east", "lines": [{ "who": "vixen", "say": "@fox.x.ten_east", "by": "radio" }] },
     "eleven_west": { "kind": "battle", "heard_by": "west", "lines": [{ "who": "huntsman", "say": "@fox.x.eleven_west", "by": "radio" }] },
-    "eleven_east": { "kind": "battle", "heard_by": "east", "lines": [{ "who": "vixen", "say": "@fox.x.eleven_east", "by": "radio" }] }
+    "eleven_east": { "kind": "battle", "heard_by": "east", "lines": [{ "who": "vixen", "say": "@fox.x.eleven_east", "by": "radio" }] },
+    "seen_2": { "kind": "battle", "heard_by": "west", "lines": [{ "who": "huntsman", "say": "@fox.x.seen_2", "by": "radio" }] },
+    "seen_3": { "kind": "battle", "heard_by": "west", "lines": [{ "who": "huntsman", "say": "@fox.x.seen_3", "by": "radio" }] },
+    "seen_4": { "kind": "battle", "heard_by": "west", "lines": [{ "who": "huntsman", "say": "@fox.x.seen_4", "by": "radio" }] }
   },
   "events": {
     "opening": {
@@ -403,7 +407,12 @@
       "when": { "all": [{ "after": "1:30" }, { "not": { "dead": "fox" } }] },
       "repeat": { "rest": "1:30" },
       "do": [
-        { "talk": "seen", "meanwhile": true },
+        { "add": "sightings", "by": 1 },
+        { "let": "how", "to": "=sightings % 4" },
+        { "if": { "is": "=how == 1" }, "then": [{ "talk": "seen", "meanwhile": true }] },
+        { "if": { "is": "=how == 2" }, "then": [{ "talk": "seen_2", "meanwhile": true }] },
+        { "if": { "is": "=how == 3" }, "then": [{ "talk": "seen_3", "meanwhile": true }] },
+        { "if": { "is": "=how == 0" }, "then": [{ "talk": "seen_4", "meanwhile": true }] },
         {
           "if": { "value": "false_report" },
           "then": [

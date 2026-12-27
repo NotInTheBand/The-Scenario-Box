@@ -138,7 +138,8 @@
     "bell_gun": { "type": "number", "start": 0, "least": 0, "most": 30 },
     "bell_west": { "type": "number", "start": 0, "least": 0, "most": 30 },
     "bell_east": { "type": "number", "start": 0, "least": 0, "most": 30 },
-    "extra": { "type": "word", "start": "none", "of": ["none", "mast", "fuel", "gun"] }
+    "extra": { "type": "word", "start": "none", "of": ["none", "mast", "fuel", "gun"] },
+    "whistled": { "type": "switch", "start": false }
   },
   "places": {
     "boats": { "at": [-150, 350], "radius": 45 },
@@ -263,7 +264,12 @@
     "smoke": { "kind": "story", "lines": [{ "who": "heron", "say": "@three.t.smoke", "by": "radio" }] },
     "two_will_do": { "kind": "story", "lines": [{ "who": "heron", "say": "@three.t.two_will_do", "by": "radio" }] },
     "at_least_two": { "kind": "battle", "lines": [{ "who": "heron", "say": "@three.t.at_least_two", "by": "radio" }] },
-    "on_the_way": { "kind": "battle", "lines": [{ "who": "heron", "say": "@three.t.on_the_way", "by": "radio" }] }
+    "on_the_way": { "kind": "battle", "lines": [{ "who": "heron", "say": "@three.t.on_the_way", "by": "radio" }] },
+    "chat_5": { "kind": "chatter", "lines": [{ "who": "mole", "say": "@three.x.chat_5", "by": "radio" }] },
+    "chat_6": { "kind": "chatter", "lines": [{ "who": "heron", "say": "@three.x.chat_6", "by": "radio" }] },
+    "chat_7": { "kind": "chatter", "lines": [{ "who": "badger", "say": "@three.x.chat_7", "by": "radio" }] },
+    "chat_8": { "kind": "chatter", "lines": [{ "who": "mole", "say": "@three.x.chat_8", "by": "radio" }] },
+    "chat_9": { "kind": "chatter", "lines": [{ "who": "badger", "say": "@three.x.chat_9", "by": "radio" }] }
   },
   "events": {
     "opening": {
@@ -775,6 +781,7 @@
         "all": [{ "called": "@three.call.whistle" }, { "after": "0:40" }, { "not": { "value": "alarm" } }, { "not": { "value": "blown" } }]
       },
       "do": [
+        { "set": "whistled", "to": true },
         { "talk": "whistle", "meanwhile": true },
         { "order": "west_patrol", "do": "search", "place": "landing", "for": "0:30" },
         { "order": "east_patrol", "do": "search", "place": "river_bank", "for": "0:30" },
@@ -959,7 +966,63 @@
       "repeat": { "rest": "1:30", "most": 2 },
       "do": [{ "talk": "at_least_two" }]
     },
-    "on_the_way": { "when": { "after": "1:20", "since": "on_three" }, "do": [{ "talk": "on_the_way" }] }
+    "on_the_way": { "when": { "after": "1:20", "since": "on_three" }, "do": [{ "talk": "on_the_way" }] },
+    "chat_5": {
+      "when": {
+        "all": [
+          { "after": "1:35" },
+          { "not": { "value": "blown" } },
+          { "not": { "value": "alarm" } },
+          { "value": "charges", "at_most": 2 }
+        ]
+      },
+      "do": [{ "talk": "chat_5", "meanwhile": true }]
+    },
+    "chat_6": {
+      "when": {
+        "all": [
+          { "after": "4:00" },
+          { "not": { "value": "blown" } },
+          { "not": { "value": "alarm" } },
+          { "value": "charges", "at_most": 2 },
+          { "not": { "value": "whistled" } }
+        ]
+      },
+      "do": [{ "talk": "chat_6", "meanwhile": true }]
+    },
+    "chat_7": {
+      "when": {
+        "all": [
+          { "after": "6:40" },
+          { "not": { "value": "blown" } },
+          { "not": { "value": "alarm" } },
+          { "value": "charges", "at_most": 2 }
+        ]
+      },
+      "do": [{ "talk": "chat_7", "meanwhile": true }]
+    },
+    "chat_8": {
+      "when": {
+        "all": [
+          { "after": "9:15" },
+          { "not": { "value": "blown" } },
+          { "not": { "value": "alarm" } },
+          { "value": "charges", "at_most": 2 }
+        ]
+      },
+      "do": [{ "talk": "chat_8", "meanwhile": true }]
+    },
+    "chat_9": {
+      "when": {
+        "all": [
+          { "after": "11:45" },
+          { "not": { "value": "blown" } },
+          { "not": { "value": "alarm" } },
+          { "value": "charges", "at_most": 2 }
+        ]
+      },
+      "do": [{ "talk": "chat_9", "meanwhile": true }]
+    }
   },
   "own_steps": {
     "row": {

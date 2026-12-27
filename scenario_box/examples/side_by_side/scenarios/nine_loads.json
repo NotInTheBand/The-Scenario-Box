@@ -296,7 +296,9 @@
     "smoke_comes": { "kind": "battle", "lines": [{ "who": "fenn", "say": "@loads.t.smoke_comes", "by": "radio" }] },
     "guns_come": { "kind": "battle", "lines": [{ "who": "haddad", "say": "@loads.t.guns_come", "by": "radio" }] },
     "half_a_minute": { "kind": "battle", "lines": [{ "who": "warden", "say": "@loads.t.half_a_minute", "by": "shout" }] },
-    "no_trucks": { "kind": "story", "lines": [{ "who": "tilly", "say": "@loads.t.no_trucks", "by": "radio" }] }
+    "no_trucks": { "kind": "story", "lines": [{ "who": "tilly", "say": "@loads.t.no_trucks", "by": "radio" }] },
+    "trucks_stand": { "kind": "battle", "lines": [{ "who": "tilly", "say": "@loads.x.trucks_stand", "by": "radio" }] },
+    "trucks_still_stand": { "kind": "battle", "lines": [{ "who": "haddad", "say": "@loads.x.trucks_still_stand", "by": "radio" }] }
   },
   "events": {
     "opening": {
@@ -738,6 +740,14 @@
         { "fail": "nine" },
         { "end": "lost", "why": "@loads.lost" }
       ]
+    },
+    "trucks_stand": {
+      "when": { "all": [{ "after": "1:35" }, { "value": "saved", "at_most": 0 }, { "value": "aboard", "at_most": 0 }] },
+      "do": [{ "if": { "not": { "after": "2:30" } }, "then": [{ "talk": "trucks_stand", "meanwhile": true }] }]
+    },
+    "trucks_still_stand": {
+      "when": { "all": [{ "after": "2:25" }, { "value": "saved", "at_most": 0 }, { "value": "aboard", "at_most": 0 }] },
+      "do": [{ "if": { "not": { "after": "3:15" } }, "then": [{ "talk": "trucks_still_stand", "meanwhile": true }] }]
     }
   },
   "endings": { "all_nine": { "result": "won", "title": "@loads.end.nine.title", "text": "@loads.end.nine" } },

@@ -342,5 +342,12 @@
   "night.brief.1": "Two hundred people are still in Lastholm. The only road out goes west.",
   "night.brief.2": "We have trenches in the north, the east and the south. They'll try all of them.",
   "night.brief.3": "I have one lorry to send you between attacks. You'll have to agree on what it brings.",
-  "night.brief.4": "Until the buses leave, this village stays ours. That's the whole plan."
+  "night.brief.4": "Until the buses leave, this village stays ours. That's the whole plan.",
+  "three.x.chat_5": "Radio, fuel, gun. Same knot three times. Somebody just has to get me there.",
+  "three.x.chat_6": "If the patrols are in your way, tell me to whistle. They'll come and look for me.",
+  "three.x.chat_7": "I've been lying in a nettle since midnight. Can we blow something up?",
+  "three.x.chat_8": "The charges keep dry until morning. I don't.",
+  "three.x.chat_9": "If we wait any longer, they'll bring us breakfast.",
+  "loads.x.trucks_stand": "The trucks are still standing here! Send one to every village, and wait beside them.",
+  "loads.x.trucks_still_stand": "They wait at the well with their suitcases. Somebody has to drive there!"
 }

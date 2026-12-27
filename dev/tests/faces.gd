@@ -47,6 +47,13 @@ func _initialize() -> void:
 				check(look.face(media, reader, file) != null and file.get_file() in known, "%s in %s has a face from the list" % [who, pack])
 				look.art = false
 				check(look.face(media, reader, file) == null, "and without drawn pictures the figure of before")
+		# A painted face beside a drawn one looks unfinished, so a mission has all of its faces or none.
+		for n in reader.scenarios:
+			var people: Dictionary = reader.pack.get("people", {}).merged(reader.scenarios[n].get("people", {}), true)
+			var speak := {}
+			_who_speaks(reader.scenarios[n], speak)
+			var without := speak.keys().filter(func(who: String) -> bool: return people.has(who) and not people[who].has("picture"))
+			check(without.is_empty() or without.size() == speak.keys().filter(func(who: String) -> bool: return people.has(who)).size(), "%s has a face for everybody or nobody, but none for %s" % [n, ", ".join(without)])
 		for file in reader.files:
 			check(file.get_extension() != "png" or used.has(file), "%s of %s is somebody's" % [file, pack])
 	# A maker's own picture always stays.
@@ -55,6 +62,14 @@ func _initialize() -> void:
 	check(own.open("res://test_scenarios/test_range") and look.face(media, own, "media/low.png") != null, "a picture out of another pack stays")
 	print("%d faces, %d failed" % [faces.size(), bad])
 	quit(mini(bad, 1))
+
+
+func _who_speaks(value: Variant, into: Dictionary) -> void:
+	if value is Dictionary and value.get("who") is String and value.has("say"):
+		into[value.who] = true
+	if value is Dictionary or value is Array:
+		for one in value.values() if value is Dictionary else value:
+			_who_speaks(one, into)
 
 
 func check(good: bool, what: String) -> void:

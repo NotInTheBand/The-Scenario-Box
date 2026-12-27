@@ -250,6 +250,7 @@ var _problem_scroll: ScrollContainer
 var _menu: Control
 var _sheet: Control
 var _picker: Control
+var _maps_seen := []             # the maps in the picker, as long as the editor is there
 var _empty: Control
 var _cover: Control
 var _cover_text: Label
@@ -4143,6 +4144,7 @@ func open_picker() -> void:
 	_picker.desk = desk
 	_picker.view_script = scripts.map_view
 	_picker.symbols = symbols
+	_picker.seen = _maps_seen
 	_picker.has_things = desk.edits.ids().any(func(id: String) -> bool: return not id.begins_with("places"))
 	_picker.ask.connect(func(message: Dictionary) -> void: said.emit(message))
 	_picker.closed.connect(_close_picker)
@@ -4151,6 +4153,8 @@ func open_picker() -> void:
 	var now := str(_table(desk.edits.scenario.get("map")).get("code", ""))
 	if now != "" and not desk.survey.is_empty() and _table(desk.edits.scenario.map.get("country")).is_empty():
 		_picker.add(now, desk.survey)
+	else:
+		_picker.show_again(now)
 
 
 func _close_picker() -> void:

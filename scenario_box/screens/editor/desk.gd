@@ -31,6 +31,7 @@ var houses: RefCounted
 var street: RefCounted           # edit/street.gd: many buildings at once
 var rolling: RefCounted          # edit/rolling.gd: hills all over the map
 var detour: RefCounted           # edit/detour.gd: roads around a lake
+var good_for: RefCounted         # edit/good_for.gd: what a map is good for
 var ways: RefCounted             # edit/ways.gd: round bends, and a road to a town
 var roll_amount := "some"        # few, some or many of them
 ## How the tool for buildings works: "way" ("one", "street", "area"), and for many at once "sides", "gap" and "mixed".

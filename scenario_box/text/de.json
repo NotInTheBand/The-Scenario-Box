@@ -702,7 +702,7 @@
   "map.pick.rolling": "Die Karte wird gebaut",
   "map.pick.cancel": "Abbrechen",
   "map.pick.use": "Diese Karte nehmen",
-  "map.pick.facts": "{km} km breit. Städte: {towns}, Häuser: {houses}, Brücken: {bridges}.",
+  "map.pick.facts": "{km} km breit, zu Fuß {least} bis {most} Minuten. Städte: {towns}, Häuser: {houses}, Brücken: {bridges}.",
   "map.pick.start": "Start",
   "map.pick.has_things": "Auf der jetzigen Karte steht schon etwas von dir. Auf einer anderen bleibt es an denselben Stellen, und gezeichnetes Gelände wird verworfen. Du kannst es rückgängig machen.",
   "map.walk.loading": "Die Karte wird gebaut. Das dauert etwa eine halbe Minute.",

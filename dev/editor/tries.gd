@@ -7049,6 +7049,7 @@ func _second_map() -> bool:
 func _guided() -> void:
 	await escape(3)
 	await t.key(KEY_1, true)      # on the mission side, the guide rightly leaves out one press
+	desk._last_row.clear()        # and in a row chosen earlier it rightly asks for one more
 	var g: RefCounted = w.guided
 	t.game._latest = 0            # always the same first map, however many were rolled before: on some a wood or a river lies where this clicks
 	w.make_new()

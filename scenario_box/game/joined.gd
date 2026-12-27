@@ -11,6 +11,7 @@ const NEEDS := {"units/veterancy.gd": ["book"]}    # for the names above people.
 const FOG_NEEDS := {"ui/fog_of_war.gd": ["setup", "reveal_all", "show_markers"], "ui/fog_shroud.gd": ["setup", "reveal_all"]}
 
 enum Is { IDLE, GOING, IN }
+const LINKS := 12.0                  # seconds in which the way to the host has to be there
 const PATIENCE := 240.0              # seconds until going in counts as failed. The other computers build the map, too
 
 var field
@@ -21,6 +22,7 @@ var lobby                            # lobby.gd
 var is_ := Is.IDLE
 
 var _wait := 0.0
+var _linked := false                  # there was a connection to the host, so without one it has ended
 var _map := {}                        # what has to be built here, too (for_guest in land.gd)
 var _builds := false                  # and is being built now
 var _run := 0
@@ -57,8 +59,9 @@ func go(scenario: Dictionary, say: Callable) -> void:
 	if not _finds:
 		log_line.emit("Names above people of the story can't be shown here. This version of the game lacks what they need.")
 	_wait = PATIENCE
+	_linked = false
 	field.own_ending(true)
-	told.emit({"m": "loading", "part": "map", "share": 0.1})
+	told.emit({"m": "loading", "part": "join", "share": 0.1})
 	lobby.go_in()
 
 
@@ -67,7 +70,7 @@ func leave() -> void:
 		if _fog and is_ == Is.IN:
 			field.fog_off()
 		field.leave()
-		_over()
+		_over("")
 
 
 ## In the match, and with everything of the map in its place. What falls from now on the game tells by itself.
@@ -102,6 +105,8 @@ func where(what: String, n: String):
 func _process(seconds: float) -> void:
 	if is_ == Is.GOING:
 		_wait -= seconds
+		var linked: bool = lobby.is_linked()
+		_linked = _linked or linked
 		if lobby.is_in():
 			is_ = Is.IN
 			field.hide_tools()
@@ -114,13 +119,14 @@ func _process(seconds: float) -> void:
 			told.emit({"m": "in"})
 			if _builds:
 				_build()
-		elif _wait <= 0.0 or lobby.ours == 0:
+		elif _wait <= 0.0 or lobby.ours == 0 or not linked and (_linked or _wait < PATIENCE - LINKS):
+			var why: String = lobby.why_ended()
 			_give_back()
 			if not field.menu_is_up():
 				field.leave()
-			told.emit(_with_war({"m": "problem", "text": "The match of the host couldn't be joined. You can try it again."}))
+			told.emit(_with_war({"m": "problem", "text": "The match of the host couldn't be joined. You can try it again.", "why": why}))
 	elif is_ == Is.IN and field.menu_is_up():
-		_over()
+		_over(lobby.why_ended())
 
 
 # The game has compared the maps by now, as they were before anybody changed them.
@@ -139,9 +145,10 @@ func _build() -> void:
 	_builds = false
 
 
-func _over() -> void:
+# `why`: in the words of the game or the host, or "" if the player left.
+func _over(why: String) -> void:
 	_give_back()
-	told.emit(_with_war({"m": "left", "then": "together"}))
+	told.emit(_with_war({"m": "left", "then": "together", "why": why}))
 
 
 # On every way out, also when nobody got in: has the player's saved war stayed as it was?

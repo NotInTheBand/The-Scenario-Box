@@ -10,8 +10,11 @@ signal clock(time: float)            # battle time of the host, for the screens 
 signal to_engine(message: Dictionary)
 signal arrived                       # in a lobby of ours, also by an invitation
 signal log_line(text: String)
+signal aside(text: String)           # something the player should know in the middle of a battle
+signal silent(on: bool)              # the host's story has fallen silent, or goes on
 
 const SHOW_EVERY := 0.25
+const SILENCE := 30.0                # seconds without a word from the host until the player hears of it
 const SILENT := 12.0                 # the host tells its battle time at least every 10 seconds
 
 var works := false
@@ -34,6 +37,9 @@ var _clock := 0.0                    # what the host said last, how fast its bat
 var _speed := 0.0
 var _heard := 0.0
 var _job: RefCounted                 # the check of a pack that a host sent, or of one of ours for their lobby
+var _quiet := false                  # the player has been told that nothing comes
+var _ended := false                  # the story came to its end, so nobody wonders why the battle is over
+var _why := ""                       # why it is over, for the window that opens afterwards
 var _here := false                   # the host knows that this computer is in the battle
 
 
@@ -124,6 +130,8 @@ func setup(load_part: Callable, battle_: Node, words_list: Dictionary, store_, o
 	story.show.connect(func(message: Dictionary) -> void:
 		if eye.hear(message):
 			return
+		if message.get("m") == "end":
+			_ended = true
 		if not match_.hear(message):
 			show.emit(message))
 	story.answer.connect(to_engine.emit)
@@ -276,6 +284,7 @@ func watch(mode: Node) -> void:
 
 ## The host's battle, before it is started. `seats`: those of the others who are expected.
 func begin_host(scenario: Dictionary, seats: Array) -> void:
+	_why = ""
 	story.begin(scenario)
 	eye.begin(scenario)
 	story.expected = seats.duplicate()
@@ -333,11 +342,38 @@ func _match_told(message: Dictionary) -> void:
 		_here = false
 		_heard = 0.0
 	if message.m in ["left", "problem"]:
+		message = message.duplicate()
+		message["why"] = _reason(message)
+		_why = ""
 		story.end()
 		eye.end()
 		lobby.end_match()
 		room.match_over()
 	joined.emit(message)
+
+
+# In words for the player. What the game or the host said comes from another computer.
+func _reason(message: Dictionary) -> String:
+	var said: String = room.parcels.shown(str(message.get("why", "")), 160)
+	if message.m == "problem":
+		if _why != "":
+			return _why
+		return message.text if said == "" else "The match of the host couldn't be joined. You can try it again. The game says: %s" % said
+	if said == "" or _ended:
+		return _why
+	return "The host has ended the battle." if said == "The match is over." else "You are out of the battle. The game says: %s" % said
+
+
+## Why the lobby went away during the battle that is over now, or "". Only once.
+func last_words() -> String:
+	var why := _why
+	_why = ""
+	return why
+
+
+## On the way into somebody else's battle, but not there yet.
+func is_going() -> bool:
+	return match_.is_ == match_.Is.GOING
 
 
 func _clock_told(time: float, speed: float) -> void:
@@ -362,6 +398,9 @@ func _room_said(message: Dictionary) -> void:
 			story.begin(s, lobby.host())
 			eye.begin(s)
 			joined.emit({"m": "entering", "pack": message.pack, "scenario": message.scenario, "seat": message.seat})
+			_ended = false
+			_quiet = false
+			_why = ""
 			match_.go(s, r.words)
 		"heard":
 			story.hear(message.from, message.message)
@@ -372,6 +411,9 @@ func _left(why: String) -> void:
 	if not story.tells():
 		story.end()
 		eye.end()
+	if why != "" and room.running:
+		_why = why
+		aside.emit(why)
 	room.leave()
 	_view = {}
 	window.emit({"m": "out", "text": why})
@@ -394,6 +436,9 @@ func _process(seconds: float) -> void:
 		# Between two news from the host the clock goes on by itself, but not for ever: the host may have fallen silent.
 		_heard += seconds
 		clock.emit(_clock + _speed * minf(_heard, SILENT))
+		if _quiet != (_heard > SILENCE):
+			_quiet = not _quiet
+			silent.emit(_quiet)
 	_next -= seconds
 	if _next <= 0.0:
 		_next = SHOW_EVERY

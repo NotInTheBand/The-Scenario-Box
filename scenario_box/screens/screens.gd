@@ -590,7 +590,7 @@ func show(message: Dictionary) -> bool:
 				message[key] = look.again(message[key])
 	if kind == "loading":
 		var part := str(message.get("part", ""))
-		var covers: bool = part in ["works", "placing"] or part == "map" and message.get("hides") == true or part == "checking" and (_page != null or _together != null)
+		var covers: bool = part in ["works", "placing", "join"] or part == "map" and message.get("hides") == true or part == "checking" and (_page != null or _together != null)
 		_waiting("wait." + part if not covers and part != "map" and look.words.has("wait." + part) else "")
 		_draw_curtain(message if covers else {})
 		return true
@@ -1189,8 +1189,16 @@ func _draw_curtain(message: Dictionary) -> void:
 		var words: Label = look.paragraph("", 2, 16, look.SOFT)
 		all.add_child(words)
 		_curtain.set_meta("words", words)
+		if message.part == "join":
+			# Nobody knows how long another computer takes, so there is always a way back.
+			var stop: Button = look.button(look.say("together.trouble.stop"))
+			stop.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+			stop.pressed.connect(func() -> void: said.emit({"m": "leave"}))
+			all.add_child(look.gap(6))
+			all.add_child(stop)
+			stop.grab_focus.call_deferred()
 		add_child(_curtain)
-	_curtain.get_meta("words").text = look.say("wait." + str(message.part))
+	_curtain.get_meta("words").text = look.say("wait." + str(message.part), {"host": look.plain(message.get("host", ""), 40)})
 	_curtain.get_meta("bar").set_meta("share", clampf(float(message.get("share", 0.0)), 0.04, 1.0))
 	_curtain.get_meta("bar").queue_redraw()
 

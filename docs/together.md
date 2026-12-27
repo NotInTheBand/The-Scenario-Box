@@ -136,6 +136,22 @@ Names above people work for everyone: a `sign` carries the number the game gave 
 
 While somebody is in a lobby of ours, Scenarios in the main menu leads back into it.
 
+## When something breaks
+
+Whoever is out of a match is back in the lobby, or in the list if the lobby is gone, and reads why. Nobody waits in front of an empty screen.
+
+| What happens | What the player gets |
+| --- | --- |
+| A guest is on the way in | A picture with the title and the host's name, and "Back to the lobby", until the map loads (`join`) |
+| No connection within 12 seconds, or it ends on the way | Back at once, with the reason if there is one (`is_linked`, `why_ended` in `lobby.gd`) |
+| The host's battle ends, or the connection does | "The host has ended the battle.", or what the game says. Nothing after the story's own end, or when the player left |
+| The lobby closes during the battle | A line in the battle, and once more in the window afterwards. The battle itself goes on |
+| No word from the host's story for 30 seconds | A line that goals and messages may be missing, and another one when it goes on. The host writes at least every 10 seconds |
+| A guest gets into the match without our button | That connection is closed (`_only_our_way`), because the story wouldn't come along, and a line says which way works |
+| Steam doesn't answer when joining a lobby | A line after 20 seconds, and the list can be used again |
+
+A reason can come from the host's computer, so `parcels.shown` cleans and cuts it first, and it always stands behind "The game says:".
+
 If the host leaves, the lobby closes for all, so the window asks first when others are there: nobody else's computer has the story. If only the lobby is gone and the host's battle goes on, everybody else's seat counts as empty.
 
 ## Between window and `online.gd`

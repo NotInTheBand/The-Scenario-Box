@@ -360,6 +360,12 @@ func _finding() -> void:
 	await _wait(0.1)
 	_check("if the last one is won, the first unfinished one is chosen", screens._page._chosen == 0)
 	screens.close_page()
+	screens.come_back_to(many[1].pack, many[1].scenario)
+	screens.show_page(many)
+	await _wait(0.1)
+	_check("after a mission of a campaign the next one is chosen", screens._page._chosen == 1)
+	screens.close_page()
+	screens._last = []
 
 
 # Packs that aren't checked yet, and a list that comes anew when one of them is.

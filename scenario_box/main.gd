@@ -1119,6 +1119,8 @@ func _remember(message: Dictionary) -> Dictionary:
 	var own := {"record": library.record(id, _playing.scenario, _reader, mine[0], mine[1], float(message.seconds), _was_helped())}
 	_next = {} if _playing.has("others") else library.next_mission(_playing, _reader, mine[0], mine[1], message.get("remember", {}), screens._entries, message.get("people", {}))
 	if not _next.is_empty():
+		"ready":
+			_next = {}                   # that of the battle before
 		own["next"] = _next.title
 		for e in screens._entries:
 			if e.pack == _next.pack and e.scenario == _next.scenario:
@@ -1241,6 +1243,9 @@ func _problem(message: Dictionary) -> void:
 func _connect_online() -> void:
 	online.window.connect(_online_window)
 	online.page_of = _page_of
+	# Whoever comes back from the end of a mission finds the next one of the campaign chosen, not the one they have just played.
+	if message.then in ["page", "menu"] and _next.has("campaign") and not _next.get("anew", false):
+		screens.come_back_to(_next.pack, _next.scenario)
 	online.room.again = language.again
 	online.log_line.connect(_note)
 	online.arrived.connect(func() -> void:

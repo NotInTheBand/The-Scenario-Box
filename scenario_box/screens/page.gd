@@ -294,8 +294,12 @@ func _name_of_group(first: int) -> String:
 	if not entry.has("chapter"):
 		return entry.get("group", "")
 	var missions := entries.filter(func(e: Dictionary) -> bool: return _same_campaign(e, entry))
-	var won := missions.filter(func(e: Dictionary) -> bool: return _progress(e).get("won", false)).size()
-	return look.say("page.of_campaign" if won > 0 else "page.a_campaign", {title = entry.chapter.campaign, count = missions.size(), won = won})
+	# Where the way forks, two missions have the same number, and one of them is enough.
+	var won := {}
+	for e: Dictionary in missions:
+		if _progress(e).get("won", false):
+			won[e.chapter.number] = true
+	return look.say("page.of_campaign" if not won.is_empty() else "page.a_campaign", {title = entry.chapter.campaign, count = entry.chapter.of, won = won.size()})
 
 
 func _add_row(i: int) -> void:

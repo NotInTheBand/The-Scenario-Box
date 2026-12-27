@@ -5531,6 +5531,22 @@ func _newcomer() -> void:
 		await t.push("No")
 	ok("with the other answer", w.dry.plan.answers == {mission.name_of(talk): 2})
 	w.leave_dry_run()
+
+	# Won in the second of the answer: what it was to bring never begins, and the run says so.
+	mission.add("values", {"type": "switch", "start": false}, "hold it")
+	mission.change(talk, {"then_ask": {"text": "Cross?", "within": "0:25", "choices": [{"say": "Yes", "set": {"hold_it": true}, "otherwise": true}, {"say": "No"}]}})
+	mission.change(met, {"do": [{"finish": "take"}, {"talk": mission.name_of(talk)}]})
+	mission.add("events", {"name": "Counterattack", "when": {"value": "hold_it"}, "do": [{"card": "Here they come"}]}, "counterattack")
+	await t._wait(0.6)
+	w.dry_run()
+	await t._wait(0.3)
+	w.dry.play_through()
+	for i in 200:
+		await t._wait(0.05)
+		if w.dry._outcome != "":
+			break
+	ok("won before the answer could do anything: %s" % w.dry._outcome, w.dry._outcome == say("dry.through_no_time", {"trigger": "Counterattack"}))
+	w.leave_dry_run()
 	await t._wait(0.3)
 
 
@@ -6005,7 +6021,7 @@ func _wave_after_wave() -> void:
 	ok("a town is a place without drawing one", mission.title("places." + area) == "Mill End" and mission.entry("places." + area).radius >= 20)
 	await t.push(say("ready.go"))
 	await t._wait(0.2)
-	ok("with no goal yet, beating them wins", w.files.to_play(edits.scenario).wrong.is_empty() and mission.ids("triggers").size() == 3)
+	ok("with no goal yet, beating them wins and gives players one, and losing the place loses", w.files.to_play(edits.scenario).wrong.is_empty() and mission.ids("triggers").size() == 4 and mission.ids("goals").size() == 1 and JSON.stringify(edits.scenario.events).contains("{\"holds\":\"%s\",\"side\":\"east\"}" % area))
 	var told: Array = mission.ids("goals")
 	ok("and players are told what to do", told.size() == 1 and mission.entry(told[0]).do == "story" and mission.entry(mission.ids("triggers")[2]).do == [{"finish": mission.name_of(told[0])}, {"end": "won"}])
 	desk.choose(["groups.three"])
@@ -6016,10 +6032,10 @@ func _wave_after_wave() -> void:
 	ready.make()
 	await t._wait(0.2)
 	var all := JSON.stringify(edits.scenario.events)
-	ok("it comes after the second, and has to be beaten, too", mission.ids("triggers").size() == 4 and all.contains('{"half":"two"}') and all.contains('{"gone":"three"}') and mission.ids("triggers").any(func(id: String) -> bool: return mission.title(id) == say("ready.wave", {"number": 3})))
+	ok("it comes after the second, and has to be beaten, too", mission.ids("triggers").size() == 5 and all.contains('{"half":"two"}') and all.contains('{"gone":"three"}') and mission.ids("triggers").any(func(id: String) -> bool: return mission.title(id) == say("ready.wave", {"number": 3})))
 	desk.choose(["groups.squad"])
 	ready.open("waves")
-	ok("the player's own squad doesn't attack", ready.values.groups == null)
+	ok("the player's own squad doesn't attack: %s" % [ready.values.groups], not "squad" in ready.values.groups)
 	w._drop_sheet()
 	var fourth: String = mission.add("groups", {"side": "east", "units": ["rifles"], "at": [90, 90], "waits": true}, "four")
 	desk.choose([])
@@ -6385,9 +6401,10 @@ func _ready_made() -> void:
 	await t._wait(0.1)
 	ok("one step for undo", edits.steps().size() == steps + 1 and w._sheet == null and desk.layer == "groups")
 	var made: Array = mission.ids("triggers").filter(func(id: String) -> bool: return mission.entry(id).get("folder") == say("ready.waves"))
-	ok("three waves, each after the one before", made.size() == 3 and mission.entry(made[2]).when.any[1].since == mission.name_of(made[1]) and mission.entry(made[1]).do == [{"send": "patrol"}])
+	ok("three waves, each after the one before, and the place can fall", made.size() == 4 and mission.entry(made[2]).when.any[1].since == mission.name_of(made[1]) and mission.entry(made[1]).do == [{"send": "patrol"}])
 	edits.undo()
 	await _waves_from_nothing(ready)
+	_names_and_words()
 	var usual := {"what": "Boats leave in", "groups": ["patrol", "reserve"], "group": "lookout", "place": "bridge", "who": "west", "person": "hale", "text": "Here they come!", "question": "Hold or go?", "first": "Hold", "second": "Go", "ending": "lost", "time": "2:00", "count": 1}
 	for name in ready.ALL:
 		desk.choose([])
@@ -6456,12 +6473,21 @@ func _ready_made() -> void:
 	await escape(2)
 
 
+## A long goal keeps whole words in the name that the campaign remembers it by, and Ctrl+K finds what somebody says.
+func _names_and_words() -> void:
+	var short: String = w.missions._short("Stop the attack from the south road", 31)
+	ok("a long name ends with a whole word", short == "Stop the attack from the south" and w.missions._short("Take it", 31) == "Take it")
+	var talk: String = mission.ids("talks")[0]
+	var said: String = w.words_in(mission.entry(talk))
+	ok("Ctrl+K knows what is said", said.length() > 20 and w.anything._things().any(func(one: Array) -> bool: return one[4] == said.left(4000)))
+
+
 ## Holding a bridge of the map against waves, with nobody there yet to attack it.
 func _waves_from_nothing(ready: RefCounted) -> void:
 	var before := JSON.stringify(edits.scenario)
 	var groups: Array = mission.ids("groups")
 	var spots: Array = desk.bridges_without_area(Vector2.ZERO)
-	ok("the map's bridges have names", not spots.is_empty() and spots.all(func(one: Array) -> bool: return not one[1].is_empty() and desk.spot_at(one[0]).is_finite()))
+	ok("the map's bridges have names: %s of %s" % [spots, desk.survey.get("bridges")], not spots.is_empty() and spots.all(func(one: Array) -> bool: return not one[1].is_empty() and desk.spot_at(one[0]).is_finite()))
 	var area: String = desk.area_on_town(spots[0][0])
 	ok("and one becomes an area", mission.title(area) == spots[0][1] and not desk.bridges_without_area(Vector2.ZERO).any(func(one: Array) -> bool: return one[0] == spots[0][0]))
 	var goal: String = mission.add("goals", {"text": "Hold it", "do": "hold", "place": mission.name_of(area), "for": "5:00"}, "Hold it")

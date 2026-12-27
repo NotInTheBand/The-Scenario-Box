@@ -111,7 +111,8 @@ func _mission(m: String, number: int) -> void:
 		_tag(head, say("not_reached"), look.WARN)
 		head.add_child(parts.button(say("make_first"), missions.set_start.bind(m)))
 	var wrong: Array = missions.mistakes().get("scenarios/%s.json" % missions.scenario_of(m), [])
-	if not wrong.is_empty():
+	# What the open one still needs stands at the top right all the time, and there it's never older than the last change.
+	if not wrong.is_empty() and not is_open:
 		_tag(head, say("not_ready"), look.WARN)
 		head.get_child(-1).tooltip_text = sheet.window._in_our_words(str(wrong[0]))
 		head.get_child(-1).mouse_filter = Control.MOUSE_FILTER_PASS

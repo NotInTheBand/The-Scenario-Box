@@ -154,7 +154,7 @@ func _things() -> Array:
 	var out := []
 	for row in mission.PARTS:
 		for id in mission.ids(row):
-			out.append([say("any.things"), desk.title_of(id), say("layer." + row), window.choose_thing.bind(id), ""])
+			out.append([say("any.things"), desk.title_of(id), say("layer." + row), window.choose_thing.bind(id), window.words_in(desk.entry(id)).left(4000)])
 	for which in desk.ORDER:
 		for id in desk.ids(which):
 			if mission.part_of(id) == "":

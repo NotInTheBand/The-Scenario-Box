@@ -267,6 +267,7 @@ var _play: Button
 var _dry_button: Button
 var _left_side: Control
 var _dry_note: Control
+var _dry_about: Label
 var _layers: VBoxContainer
 var _layer_rows := {}
 var _folded_groups := {}         # headings of the rows whose rows are out of the way
@@ -721,11 +722,12 @@ func _make_middle() -> Control:
 	_dry_note.position = Vector2(12, 12)
 	_dry_note.visible = false
 	_dry_note.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var about: Label = look.paragraph(_say("dry.about"), 3, 14, look.INK, 520)
-	var natural: float = about.get_theme_font("font").get_string_size(about.text, HORIZONTAL_ALIGNMENT_LEFT, -1, about.get_theme_font_size("font_size")).x + 2.0
+	var about: Label = look.paragraph(_say("dry.about"), 4, 14, look.INK, 520)
+	_dry_about = about
 	_dry_note.add_child(parts.padded(about, 14, 10))
 	stage.add_child(_dry_note)
 	stage.resized.connect(func() -> void:
+		var natural: float = about.get_theme_font("font").get_string_size(_say("dry.about"), HORIZONTAL_ALIGNMENT_LEFT, -1, about.get_theme_font_size("font_size")).x + 2.0
 		about.custom_minimum_size.x = clampf(stage.size.x - 24.0 - 30.0, 120.0, natural)
 		_dry_note.modulate.a = 1.0 if stage.size.y > 240.0 else 0.0          # the map needs that little room itself
 		_dry_note.reset_size.call_deferred())
@@ -2473,9 +2475,27 @@ func _found_in_mission(wanted: String) -> Array:
 	return out
 
 
+const READ := ["say", "text", "note", "about", "card", "sub", "mark", "why"]
+
+## All that is said and written in one entry of the mission, for the list at Ctrl+K.
+func words_in(value: Variant, deep := 0) -> String:
+	var out := PackedStringArray()
+	if value is Dictionary and deep < 12:
+		for key in value:
+			if value[key] is String:
+				if key in READ:
+					out.append(files.words(value[key]))
+			else:
+				out.append(words_in(value[key], deep + 1))
+	elif value is Array and deep < 12:
+		for one in value:
+			out.append(words_in(one, deep + 1))
+	return " ".join(out)
+
+
 func _says(value: Variant, wanted: String, deep: int) -> bool:
 	if value is Dictionary and deep < 12:
-		return value.keys().any(func(key: Variant) -> bool: return key in ["say", "text", "note", "about", "card", "sub", "mark", "why"] and value[key] is String and files.words(value[key]).to_lower().contains(wanted) or _says(value[key], wanted, deep + 1))
+		return value.keys().any(func(key: Variant) -> bool: return key in READ and value[key] is String and files.words(value[key]).to_lower().contains(wanted) or _says(value[key], wanted, deep + 1))
 	return value is Array and deep < 12 and value.any(func(one: Variant) -> bool: return _says(one, wanted, deep + 1))
 
 
@@ -5177,6 +5197,10 @@ func dry_run(test := "", back := {}) -> void:
 	_problem_box.visible = false
 	_details.visible = false
 	_left_side.visible = false
+	var as_if: String = missions.as_if(dry.plan)
+	mission.dead_before = Array(dry.plan.gone) if dry.plan.get("gone") is Array else (dry.plan.gone.keys() if dry.plan.get("gone") is Dictionary else [])
+	_dry_about.text = _say("dry.about") + ("" if as_if == "" else "\n" + _say("dry.as_if", {"what": as_if}))
+	_dry_note.reset_size.call_deferred()
 	_dry_note.visible = true
 	_set_mode("dry")
 	view.refresh()
@@ -5227,6 +5251,7 @@ func leave_dry_run(id := "") -> void:
 	_problem_box.visible = _problems_were
 	_details.visible = true
 	_left_side.visible = true
+	mission.dead_before = []
 	_dry_note.visible = false
 	_set_mode("map")
 	if id != "" and mission.entry(id) != null:

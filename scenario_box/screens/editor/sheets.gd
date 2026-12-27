@@ -68,6 +68,9 @@ func fill() -> void:
 
 
 func _fill_now() -> void:
+	var now: String = sheet.desk.chosen[0] if sheet.desk.chosen.size() == 1 else ""
+	if now != _brought:
+		_bring.call_deferred(now)
 	var row: String = sheet.desk.layer
 	var before := _scroll.scroll_vertical if _shown == row else 0
 	_shown = row
@@ -274,10 +277,37 @@ func _panel(id: String, into: VBoxContainer = _all) -> VBoxContainer:
 			sheet.desk.choose.call_deferred([id])
 			if event.button_index == MOUSE_BUTTON_RIGHT:
 				sheet.window.open_entry_menu.call_deferred(box.get_global_transform() * event.position))
+	box.set_meta("panel_of", id)
 	into.add_child(box)
 	var all: VBoxContainer = sheet.look.column(5)
 	box.add_child(all)
 	return all
+
+
+# What was chosen elsewhere, by searching or from a problem, comes into sight here, once.
+func _bring(id: String) -> void:
+	_brought = id
+	if id == "" or not is_inside_tree():
+		return
+	# Dozens of talks need up to a second until each has its height. Whenever something moved, it's looked for again.
+	var was := Vector2(-1, -1)
+	for i in 60:
+		await get_tree().process_frame
+		if not is_inside_tree() or _brought != id:
+			return
+		for box in _all.find_children("*", "PanelContainer", true, false):
+			if box.has_meta("panel_of") and box.get_meta("panel_of") == id and not box.is_queued_for_deletion():
+				var now := Vector2(box.global_position.y - _all.global_position.y, box.size.y)
+				if now != was and i > 1:
+					was = now
+					var end := now.x + now.y - _scroll.size.y
+					if now.y <= _scroll.size.y:
+						_scroll.scroll_vertical = int(clampf(_scroll.scroll_vertical, end, now.x))
+					elif _scroll.scroll_vertical < now.x or _scroll.scroll_vertical > end:       # whoever writes in the middle of a long one stays there
+						_scroll.scroll_vertical = int(now.x)
+				break
+
+var _brought := ""
 
 
 func _problems(id: String, into: VBoxContainer) -> void:

@@ -46,6 +46,7 @@ func _init() -> void:
 		test_walking()
 	test_ambush()
 	test_missed()
+	test_led_by_the_story()
 	print("%d checks, %d wrong" % [checks, wrong])
 	quit(1 if wrong > 0 else 0)
 
@@ -161,6 +162,20 @@ func test_missed() -> void:
 	check(review.missed(s, {"when": {"enters": "cross", "who": "east"}}, tracks).is_empty(), "somebody was near enough, so it is something else")
 	for odd in [null, {}, {"when": []}, {"when": {"enters": "moving", "who": "west"}}, {"when": {"enters": "nowhere", "who": "west"}}, {"when": {"enters": "cross", "who": {}}}, {"when": {"after": "1:00"}}]:
 		check(review.missed(s, odd, tracks).is_empty(), "nothing is said about %s" % [odd])
+
+
+# Trucks that the story sends once the guards are gone don't drive off before, although the goal is about them.
+func test_led_by_the_story() -> void:
+	var s := small()
+	s.groups["trucks"] = {"side": "west", "owner": "story", "units": ["truck"], "at": [0, 60]}
+	s.goals = {"clear": {"do": "destroy", "group": "guards", "text": "Clear the way"}, "home": {"do": "reach", "group": "trucks", "place": "gate", "text": "Bring the trucks to the gate"}}
+	s.events = {"off_they_go": {"when": {"gone": "guards"}, "do": [{"order": "trucks", "do": "move", "place": "gate"}]}}
+	var got := play(s)
+	check(not got.plan.then.any(func(x): return x.get("walk") == "trucks") and got.report.events.off_they_go == 1 and got.report.result == "won", "whom the story sends isn't moved before: %s" % [got.plan.then])
+	# Without a trigger that sends them, somebody has to.
+	s.events = {}
+	got = play(s)
+	check(got.plan.then.any(func(x): return x.get("walk") == "trucks") and got.report.result == "won", "whom nobody sends is moved")
 
 
 func check(good: bool, what: String) -> void:

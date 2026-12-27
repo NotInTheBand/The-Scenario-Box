@@ -30,6 +30,7 @@ const NEW_WAVES := 3
 const FROM := [380.0, 460.0, 300.0]         # metres from the place at which new squads begin, the best first
 const FROM_PLAYERS := 220.0        # metres at least between them and the players' soldiers
 const AFTER_LAST := 90             # seconds for the last wave to come and be beaten
+const FALLEN := "0:20"             # so long the attackers have to have the place to themselves
 const APART := 90.0                # metres between two waves
 
 var window: CanvasLayer
@@ -47,6 +48,7 @@ var values := {}                   # of the one that is shown
 var _after := ""                   # the wave that new waves come after, "" for waves of their own
 var _tell := false                 # players read of every wave
 var _longer := true                # a goal to hold that place lasts until the last wave is there
+var _lost := true                 # the attackers hold the place: the mission is lost
 var _wins := true                  # all waves beaten: the mission is won
 var _from := []                    # what was chosen when it was opened
 var _on_map := false
@@ -134,6 +136,7 @@ func _begin(name: String) -> void:
 		if groups.is_empty():
 			values["groups"] = NEW.duplicate()
 		_wins = mission.ids("goals").is_empty()
+		_lost = not mission.ids("triggers").any(func(id: String) -> bool: return JSON.stringify(mission.entry(id).get("do")).contains("\"end\":\"lost\""))
 		_go_on_after(_last_wave())
 
 
@@ -319,6 +322,11 @@ func _fill() -> void:
 		if not short.is_empty():
 			_sentence.add_child(look.paragraph(say("waves.too_short", {"goal": mission.title("goals." + short[0]), "time": str(mission.entry("goals." + short[0])["for"]), "last": look.clock(_last_comes())}), 4, 14, look.WARN))
 			_sentence.add_child(parts.choice([[true, say("waves.longer", {"time": look.clock(_until_the_last())})], [false, say("waves.leave_time")]], _longer, func(now: bool) -> void: _longer = now, true))
+	if which == "waves" and _after == "":
+		var falls: HBoxContainer = look.row(8)
+		falls.add_child(look.label(say("waves.falls"), 14, look.SOFT))
+		falls.add_child(parts.choice([[true, say("waves.lost")], [false, say("waves.nothing")]], _lost, func(now: bool) -> void: _lost = now, true))
+		_sentence.add_child(falls)
 	var about := which + ".about"
 	if _is_new():
 		about = "waves.about_new"
@@ -396,8 +404,8 @@ func make() -> void:
 
 # --- What each one becomes -----------------------------------------------------------------------
 
-func _trigger(name: String, when: Dictionary, steps: Array) -> String:
-	var id: String = mission.add("events", {"name": name.left(48), "folder": say(which), "when": when, "do": steps}, name)
+func _trigger(name: String, when: Dictionary, steps: Array, more := {}) -> String:
+	var id: String = mission.add("events", {"name": name.left(48), "folder": say(which), "when": when, "do": steps}.merged(more), name)
 	return mission.name_of(id) if id != "" else ""
 
 
@@ -459,8 +467,25 @@ func _make_waves() -> void:
 	_make_each_wave()
 	if end != "":
 		mission.change("events." + end, {"when": {"all": _parts(mission.entry("events." + end).when) + gone}})
-	elif _wins:
-		_trigger(say("waves.beaten"), gone[0] if gone.size() == 1 else {"all": gone}, _ending("won", look.say("map.goal.as.defend", {"what": mission.title("places." + values.place)})))
+	# With nothing to do yet, players get to read what it is about.
+	var goal := ""
+	if _wins and mission.ids("goals").is_empty() and _after == "":
+		var text: String = look.say("map.goal.as.hold", {"what": mission.title("places." + str(values.place))})
+		goal = mission.name_of(mission.add("goals", {"do": "story", "text": text}, text))
+	if end == "" and _wins:
+		_trigger(say("waves.beaten"), gone[0] if gone.size() == 1 else {"all": gone}, ([{"finish": goal}] if goal != "" else []) + [{"end": "won"}])
+	if _lost and _after == "":
+		var side: String = mission.side_of("groups." + str(values.groups[0]))
+		_trigger(say("waves.has_fallen", {"place": mission.title("places." + str(values.place))}), {"holds": values.place, "side": side}, ([{"fail": goal}] if goal != "" else []) + [{"end": "lost"}], {"stays_true": FALLEN})
+
+
+## Where the places of a list begin: beside the players' soldiers if waves are to attack, because that is mostly what they defend.
+func nearest_to(otherwise: Vector2) -> Vector2:
+	if is_open() and which == "waves":
+		for id in mission.ids("groups"):
+			if mission.side_of(id) in mission.led_by_players() and mission.stands(id) is Vector2:
+				return mission.stands(id)
+	return otherwise
 
 
 func _is_new() -> bool:

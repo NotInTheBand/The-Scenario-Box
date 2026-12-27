@@ -2327,6 +2327,42 @@ func _roads_and_names() -> void:
 	ok("the list says where the road leads: %s" % desk.where_is(road), desk.where_is(road).contains(edits.entry(town).name))
 	await layer("country.roads")
 	await t.shot("78-road-led")
+	ok("no end of it is loose", desk.loose_ends(road).is_empty())
+	var alone := Vector2.INF
+	for x in range(-400, 401, 20):
+		for z in range(-400, 401, 20):
+			if not alone.is_finite() and not _something_near(Vector2(x, z), 60.0) and not _something_near(Vector2(x + 50, z), 60.0):
+				alone = Vector2(x, z)
+	var loose: String = edits.add("country.roads", {"points": [[alone.x, alone.y], [alone.x + 50, alone.y]]})
+	desk.choose([loose])
+	await t._wait(0.2)
+	ok("a road in open land has two: %s" % alone, desk.loose_ends(loose) == [0, -1])
+	ok("one press joins one end to the others", await t.push(say("one.join_road")) and desk.loose_ends(loose).size() == 1 and desk.points_of(loose).size() == 3)
+	await t._wait(0.2)
+	ok("and the list has scrolled to it", w._list.get_children().any(func(row: Node) -> bool: return row.has_meta("id") and row.get_meta("id") == loose and row.get_global_rect().end.y < w.get_viewport().get_visible_rect().size.y))
+	await t.shot("78-joined")
+	await t.key(KEY_Z, true)
+	ok("as one step", desk.points_of(loose).size() == 2)
+	w.check()
+	var nowhere: Array = w.found.filter(func(f: Dictionary) -> bool: return f.get("id") == loose)
+	var ways: Array = w.mend.ways(nowhere[0]) if not nowhere.is_empty() else []
+	ok("the problem offers it, too: %s" % [ways.map(func(one: Array) -> String: return one[0])], ways.size() == 1)
+	if ways.size() == 1:
+		ways[0][1].call()
+	ok("and does it", desk.points_of(loose).size() == 3)
+	edits.undo()
+	var stream: String = edits.add("country.rivers", {"points": [[alone.x, alone.y], [alone.x + 50, alone.y]], "width": 12})
+	w.check()
+	var ends: Array = w.found.filter(func(f: Dictionary) -> bool: return f.get("id") == stream and str(f.raw).contains("in the middle of the land"))
+	ok("a river that begins in the open can be led to the edge", not ends.is_empty() and w.mend.ways(ends[0]).size() == 1)
+	if not ends.is_empty():
+		w.mend.ways(ends[0])[0][1].call()
+		w.check()
+		ok("then nothing is wrong with its ends", not w.found.any(func(f: Dictionary) -> bool: return f.get("id") == stream and str(f.raw).contains("in the middle of the land")))
+		edits.undo()
+	edits.undo()
+	desk.choose([loose])
+	edits.undo()
 	await t.key(KEY_Z, true)
 	ok("one undo takes it back", edits.ids("country.roads").size() == roads and not desk.has_road(town))
 	desk.choose([town])

@@ -1980,6 +1980,30 @@ func _fill_land_note() -> void:
 
 
 func _fill_list() -> void:
+	_fill_rows()
+	_bring_row.call_deferred()
+
+
+# What was chosen on the map comes into sight in the list, once. After that the maker scrolls as they like.
+func _bring_row() -> void:
+	var now: String = desk.chosen[-1] if not desk.chosen.is_empty() else ""
+	if now == _row_brought or not is_inside_tree():
+		return
+	_row_brought = now
+	await get_tree().process_frame
+	for row in _list.get_children():
+		if row.has_meta("id") and row.get_meta("id") == now and not row.is_queued_for_deletion():
+			var over: Node = _list.get_parent()
+			while over != null and not over is ScrollContainer:
+				over = over.get_parent()
+			if over != null:
+				over.ensure_control_visible(row)
+			return
+
+var _row_brought := ""
+
+
+func _fill_rows() -> void:
 	parts.clear(_list)
 	_tabs.visible = desk.work == "map"
 	_find.get_parent().visible = _list_kind == "things"

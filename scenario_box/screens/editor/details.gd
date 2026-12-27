@@ -164,6 +164,8 @@ func _one(id: String) -> void:
 		_place(id, layer, entry)
 		if desk.can_round_off(id):
 			_all.add_child(parts.button(desk.say("one.round_off"), desk.round_off.bind(id), "", desk.say("one.round_off_tip")))
+		if layer == "country.roads" and not desk.loose_ends(id).is_empty():
+			_all.add_child(parts.button(desk.say("one.join_road"), desk.join_road.bind(id), "", desk.say("one.join_road_tip")))
 		if layer == "country.towns" and not desk.has_road(id):
 			_all.add_child(look.gap(2))
 			_all.add_child(look.paragraph(desk.say("one.no_road"), 3, 13, look.FAINT))

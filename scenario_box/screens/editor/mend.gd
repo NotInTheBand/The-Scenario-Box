@@ -22,9 +22,13 @@ const FOR := {
 	"This doesn't reach far enough over the water": "_longer",
 	"No road leads from the town": "_road_there",
 	"This cuts through a road": "_gap",
+	"One end of this road leads nowhere.": "_join",
+	"This plateau has no ramp": "_ramp",
+	"in the middle of the land. Let it": "_to_the_edge",
 }
 const LATER := "1:00"
 const SOON := "0:05"
+const RAMP := 14.0
 
 var window: CanvasLayer
 var mission: RefCounted:
@@ -63,6 +67,28 @@ func _road_there(_f: Dictionary, name: String) -> Array:
 	if not window.desk.entry(id) is Dictionary or window.desk.has_road(id):
 		return []
 	return [[window._say("one.lead_road"), func() -> void: window.desk.lead_road_to(id)]]
+
+
+func _join(f: Dictionary, _name: String) -> Array:
+	return _with_it(f, "one.join_road", window.desk.join_road) if window.desk.entry(str(f.get("id", ""))) is Dictionary and not window.desk.loose_ends(str(f.id)).is_empty() else []
+
+
+func _ramp(f: Dictionary, _name: String) -> Array:
+	return _with_it(f, "ramp.add", window.desk.add_ramp.bind(RAMP))
+
+
+func _to_the_edge(f: Dictionary, _name: String) -> Array:
+	return _with_it(f, "one.to_the_edge", window.desk.lead_to_edge)
+
+
+# These change what is chosen, so that is chosen first. The maker sees at once what became of it.
+func _with_it(f: Dictionary, key: String, how: Callable) -> Array:
+	var id := str(f.get("id", ""))
+	if not window.desk.entry(id) is Dictionary or window.desk.is_locked(id):
+		return []
+	return [[window._say(key), func() -> void:
+		window.desk.choose([id])
+		how.call(id)]]
 
 
 func _nobody_sends(f: Dictionary, _name: String) -> Array:

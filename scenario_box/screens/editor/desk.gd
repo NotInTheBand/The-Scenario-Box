@@ -746,8 +746,9 @@ func where_is(id: String) -> String:
 					passed.append(town)
 		if passed.size() > 1:
 			return say("where.joins", {"from": title_of(passed[0]), "to": title_of(passed[-1])})
-		return say("where.near", {"town": title_of(passed[0])}) if passed.size() == 1 else ""
-	var at: Vector2 = map_data.middle_of(layer, drawn(id))
+		if passed.size() == 1:
+			return say("where.near", {"town": title_of(passed[0])})
+	var at: Vector2 = map_data.middle_of(layer, drawn(id)) if shape_of(id) != "line" else points_of(id)[points_of(id).size() / 2] if not points_of(id).is_empty() else Vector2.ZERO
 	var best := ""
 	var least := INF
 	for town in towns:
@@ -1259,14 +1260,7 @@ func has_road(id: String) -> bool:
 func lead_road_to(id: String) -> void:
 	if not has_room("country.roads"):
 		return
-	var land: Dictionary = map_data.land(edits.scenario.map if edits.scenario.get("map") is Dictionary else {}, survey)
-	var towns := ids("country.towns").filter(func(other: String) -> bool: return other != id).map(hold_of)
-	var closed := []
-	for which in ["plateaus", "lakes"]:
-		for n in land[which] if land.get(which) is Dictionary else {}:
-			if land[which][n] is Dictionary:
-				closed.append_array(map_data.rim("country.lakes", land.lakes[n], 5.0) if which == "lakes" else [map_data.points_of("country.plateaus", land.plateaus[n])])
-	var way: PackedVector2Array = ways.to_roads(hold_of(id), _lines_of("roads", land), towns, _lines_of("rivers", land), closed)
+	var way := _way_to_road(hold_of(id), ids("country.towns").filter(func(other: String) -> bool: return other != id), "")
 	if way.size() < 2:
 		tell(say("hint.no_way"))
 		return
@@ -1278,6 +1272,84 @@ func lead_road_to(id: String) -> void:
 	edits.finish()
 	if made != "":
 		choose([made])
+
+
+# Straight from here to the nearest road, or to one of these towns if there is none.
+func _way_to_road(from: Vector2, towns: Array, without: String) -> PackedVector2Array:
+	var land: Dictionary = map_data.land(edits.scenario.map if edits.scenario.get("map") is Dictionary else {}, survey)
+	var closed := []
+	for which in ["plateaus", "lakes"]:
+		for n in land[which] if land.get(which) is Dictionary else {}:
+			if land[which][n] is Dictionary:
+				closed.append_array(map_data.rim("country.lakes", land.lakes[n], 5.0) if which == "lakes" else [map_data.points_of("country.plateaus", land.plateaus[n])])
+	return ways.to_roads(from, _lines_of("roads", land, without), towns.map(hold_of), _lines_of("rivers", land), closed)
+
+
+const JOINED := 12.0
+
+## Which ends of a road lie in open land: [0], [-1], both or none. One that leaves the map leads somewhere, too.
+func loose_ends(id: String) -> Array:
+	var line := points_of(id)
+	if line.size() < 2:
+		return []
+	var land: Dictionary = map_data.land(edits.scenario.map if edits.scenario.get("map") is Dictionary else {}, survey)
+	var others: Array = _lines_of("roads", land, name_of(id))
+	var half: float = map_data.half_of(edits.scenario.map if edits.scenario.get("map") is Dictionary else {}, survey)
+	var starts := ids("country.starts").map(hold_of)
+	var is_loose := func(end: int) -> bool:
+		var p: Vector2 = line[end]
+		if half > 0.0 and maxf(absf(p.x), absf(p.y)) > half - 20.0 or town_at(p) != "" or ways.is_reached(p, JOINED, others):
+			return false
+		return not starts.any(func(start: Vector2) -> bool: return start.distance_to(p) < 40.0)
+	return [0, -1].filter(is_loose)
+
+
+## Leads the loose end of a road on to the nearest other one. With two of them, the one that has the shorter way.
+func join_road(id: String) -> void:
+	var line := points_of(id)
+	var best := PackedVector2Array()
+	var at := 0
+	for end in loose_ends(id):
+		var way := _way_to_road(line[end], [], name_of(id))
+		if way.size() > 1 and (best.is_empty() or map_data.length_of(way) < map_data.length_of(best)):
+			best = way
+			at = end
+	if best.is_empty():
+		tell(say("hint.no_way"))
+		return
+	for p in best.slice(1):
+		if at == 0:
+			line.insert(0, p)
+		else:
+			line.append(p)
+	do(say("do.join_road"), func(all: Array) -> void:
+		for one in all:
+			edits.change(one, {"points": Array(line).map(func(p: Vector2) -> Array: return map_data.to_data(p))}))
+	tell(say("hint.joined"))
+
+
+## Leads the ends of a river that lie within the map straight on past its edge, on the side that is nearest.
+func lead_to_edge(id: String) -> void:
+	var line := points_of(id)
+	var half: float = map_data.half_of(edits.scenario.map if edits.scenario.get("map") is Dictionary else {}, survey)
+	if line.size() < 2 or half <= 0.0:
+		return
+	var land: Dictionary = map_data.land(edits.scenario.map if edits.scenario.get("map") is Dictionary else {}, survey)
+	var others: Array = _lines_of("rivers", land, name_of(id))
+	for end in [0, -1]:
+		var p := line[end]
+		if maxf(absf(p.x), absf(p.y)) >= half or ways.is_reached(p, map_data.width_of("country.rivers", entry(id)), others):
+			continue
+		var out := Vector2(signf(p.x) * (half + PAST_EDGE), p.y) if absf(p.x) > absf(p.y) else Vector2(p.x, signf(p.y) * (half + PAST_EDGE))
+		if end == 0:
+			line.insert(0, out)
+		else:
+			line.append(out)
+	do(say("do.to_the_edge"), func(all: Array) -> void:
+		for one in all:
+			edits.change(one, {"points": Array(line).map(func(p: Vector2) -> Array: return map_data.to_data(p))}))
+
+const PAST_EDGE := 60.0
 
 
 func bridge_over(id: String, kind := "bridge") -> void:

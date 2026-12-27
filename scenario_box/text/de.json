@@ -208,7 +208,7 @@
   "eye.not_yours": "Diese Einheiten führst du gerade nicht. Jemand anders führt sie, oder der Host.",
   "eye.only_host": "Nur der Host kann Gods Eye View benutzen.",
   "end.host_decides": "Von dort kann der Host das nächste Gefecht starten.",
-  "why.gone": "Defilade hat sich geändert, und The Scenario Box braucht ein Update, bevor sie wieder Gefechte starten kann.",
+  "why.gone": "Defilade hat sich geändert, und The Scenario Box braucht ein Update, bevor sie wieder Gefechte starten kann. Sieh nach einer neueren Version, wo du diese herhast.",
   "why.gone_start": "Diese Version von Defilade hat sich geändert, und The Scenario Box kann darin noch keine Gefechte starten. Dafür braucht es ein Update der Mod.",
   "why.gone_works": "Dieses Szenario verändert seine Karte, und diese Version von Defilade hat sich geändert, deshalb kann The Scenario Box das nicht. Dafür braucht es ein Update der Mod.",
   "why.gone_notice": "Dieses Szenario erkennt, was Soldaten sehen, und diese Version von Defilade hat sich geändert, deshalb kann The Scenario Box das nicht. Dafür braucht es ein Update der Mod.",

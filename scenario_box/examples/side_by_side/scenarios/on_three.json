@@ -53,7 +53,21 @@
           "density": 70
         }
       },
-      "starts": { "west_start": { "at": [-150, 300], "side": "west" }, "east_start": { "at": [20, -440], "side": "east" } }
+      "starts": { "west_start": { "at": [-150, 300], "side": "west" }, "east_start": { "at": [20, -440], "side": "east" } },
+      "hills": {},
+      "fields": {
+        "east_green": { "kind": "green", "outline": [[75, 4], [170, -14], [180, 55], [88, 68]] },
+        "north_stubble": { "kind": "stubble", "outline": [[-130, -232], [-14, -215], [-12, -150], [-110, -140]] }
+      }
+    },
+    "props": {
+      "west_hedge": { "kind": "hedge", "points": [[-205, 195], [-216, 125]], "seed": 3 },
+      "east_hedge": { "kind": "hedge", "points": [[130, 190], [182, 120]], "seed": 3 },
+      "north_hedge": { "kind": "hedge", "points": [[-106, -134], [-20, -142]], "seed": 3 },
+      "field_wall": { "kind": "stone_wall", "points": [[192, 58], [196, 84]], "tall": 1.1 },
+      "bale_1": { "kind": "bale", "at": [-70, -190], "seed": 1 },
+      "bale_2": { "kind": "bale", "at": [-60, -182], "seed": 2 },
+      "bale_3": { "kind": "bale", "at": [-48, -172], "seed": 3 }
     }
   },
   "sides": { "west": { "led_by": "players" }, "east": { "led_by": "story" } },

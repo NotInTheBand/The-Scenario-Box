@@ -58,7 +58,33 @@
           "density": 80
         }
       },
-      "starts": { "west_start": { "at": [-440, -120], "side": "west" }, "east_start": { "at": [30, 40], "side": "east" } }
+      "starts": { "west_start": { "at": [-440, -120], "side": "west" }, "east_start": { "at": [30, 40], "side": "east" } },
+      "hills": {
+        "west_rise": { "kind": "hill", "points": [[-330, -60], [-310, 0]], "width": 100, "height": 7, "top": 20 },
+        "east_rise": { "kind": "hill", "points": [[320, -110], [335, -50]], "width": 100, "height": 7, "top": 20 }
+      },
+      "fields": {
+        "hen_field": { "kind": "stubble", "outline": [[-380, -300], [-290, -310], [-290, -238], [-365, -232]] },
+        "goose_field": { "kind": "green", "outline": [[300, 185], [390, 188], [395, 250], [320, 240]] },
+        "goose_stubble": { "kind": "stubble", "outline": [[140, 212], [200, 222], [188, 276], [128, 268]] },
+        "west_field": { "kind": "stubble", "outline": [[-405, 215], [-320, 205], [-325, 232], [-405, 272]] }
+      }
+    },
+    "props": {
+      "north_hedge_1": { "kind": "hedge", "points": [[22, -395], [20, -455]], "seed": 3 },
+      "north_hedge_2": { "kind": "hedge", "points": [[106, -392], [104, -452]], "seed": 3 },
+      "west_hedge_1": { "kind": "hedge", "points": [[-300, 235], [-400, 290]], "seed": 3 },
+      "west_hedge_2": { "kind": "hedge", "points": [[-240, 265], [-335, 322]], "seed": 3 },
+      "east_hedge_1": { "kind": "hedge", "points": [[270, 284], [380, 346]], "seed": 3 },
+      "east_hedge_2": { "kind": "hedge", "points": [[305, 178], [392, 181]], "seed": 3 },
+      "goose_hedge": { "kind": "hedge", "points": [[120, 206], [116, 266]], "seed": 3 },
+      "hen_hedge": { "kind": "hedge", "points": [[-286, -306], [-284, -244]], "seed": 3 },
+      "hen_wall": { "kind": "stone_wall", "points": [[-300, -190], [-272, -180]], "tall": 1.1 },
+      "goose_wall": { "kind": "stone_wall", "points": [[222, 286], [246, 292]], "tall": 1.1 },
+      "bale_1": { "kind": "bale", "at": [-340, -280], "seed": 1 },
+      "bale_2": { "kind": "bale", "at": [-332, -270], "seed": 2 },
+      "bale_3": { "kind": "bale", "at": [165, 246], "seed": 3 },
+      "bale_4": { "kind": "bale", "at": [-370, 240], "seed": 4 }
     }
   },
   "sides": { "east": { "led_by": "players" }, "west": { "led_by": "players" } },

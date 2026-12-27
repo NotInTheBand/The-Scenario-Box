@@ -617,8 +617,14 @@ func _make_middle() -> Control:
 	_dry_note.position = Vector2(12, 12)
 	_dry_note.visible = false
 	_dry_note.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_dry_note.add_child(parts.padded(look.label(_say("dry.about"), 14, look.INK, 520), 14, 10))
+	var about: Label = look.paragraph(_say("dry.about"), 3, 14, look.INK, 520)
+	var natural: float = about.get_theme_font("font").get_string_size(about.text, HORIZONTAL_ALIGNMENT_LEFT, -1, about.get_theme_font_size("font_size")).x + 2.0
+	_dry_note.add_child(parts.padded(about, 14, 10))
 	stage.add_child(_dry_note)
+	stage.resized.connect(func() -> void:
+		about.custom_minimum_size.x = clampf(stage.size.x - 24.0 - 30.0, 120.0, natural)
+		_dry_note.modulate.a = 1.0 if stage.size.y > 240.0 else 0.0          # the map needs that little room itself
+		_dry_note.reset_size.call_deferred())
 
 	_mission_sheet = scripts.trigger_sheet.new()
 	_mission_sheet.window = self
@@ -4214,6 +4220,11 @@ func show_start() -> void:
 			grid.add_theme_constant_override("v_separation", 8)
 			some.add_child(grid)
 		grid.add_child(_start_card(one, true))
+	if grid != null and grid.columns == 2 and grid.get_child_count() == 1:
+		var beside := Control.new()             # so that a card alone is as wide as those above it
+		beside.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		beside.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		grid.add_child(beside)
 	all.add_child(look.gap(20))
 	var foot: HBoxContainer = look.row(18)
 	all.add_child(foot)
@@ -4369,6 +4380,7 @@ func _little_map(of: Dictionary, with_groups: bool) -> Control:
 	made.scenario = of if files.wrong_shape(of) == "" else {}          # nothing that would stop the window
 	made.find = find_survey
 	made.with_groups = with_groups
+	made.says_unknown = true
 	made.position = Vector2(6.0, 6.0)
 	made.size = LITTLE
 	return made

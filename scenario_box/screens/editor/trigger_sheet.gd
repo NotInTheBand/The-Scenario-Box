@@ -152,9 +152,11 @@ func _fill_head() -> void:
 	if e is Dictionary:
 		_head.add_child(parts.button("", func() -> void: desk.choose([]), "left", say(desk.layer + ".back")))
 	var title: Label = look.label(mission.title(id) if e is Dictionary else say("head." + desk.layer), 17, look.INK, 640)
-	title.custom_minimum_size.x = minf(title.get_combined_minimum_size().x * 1.05 + 14, 180.0 if window._is_narrow else 400.0)
+	title.custom_minimum_size.x = minf(title.get_combined_minimum_size().x * 1.05 + 14, 170.0 if window._is_narrow else 400.0)
 	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_head.add_child(title)
+	# The buttons of the nodes need that room, and the name stands in the panel beside them, too.
+	title.visible = not (window._is_narrow and e is Dictionary and desk.layer == "triggers" and view != "lines")
 	if e is Dictionary and window.helper_mark(id) != "":
 		var made: Label = look.label("%s: %s" % [window.helper_name, window.helper_mark(id)], 13, window._marks.ON_DARK, 560)
 		made.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -179,7 +181,7 @@ func _fill_head() -> void:
 		return
 	if e == null and window.last_try.is_there():
 		_head.add_child(parts.button(say("last.open"), window.last_try.open, "", say("last.open_tip")))
-	if e == null:
+	if e == null and not window._is_narrow:           # both stand above the list on the left, too
 		_head.add_child(parts.button(say("new.triggers"), window.new_entry.bind("triggers"), "plus"))
 		_head.add_child(parts.button(say("ready.open"), window.ready_made.open, "plus", say("ready.open_tip")))
 	for one in now().tools():

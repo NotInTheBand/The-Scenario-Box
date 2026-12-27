@@ -2805,7 +2805,7 @@
   "map.order.no_end": "{who} patrols without an end, so nothing can come after it. Say how often on the right.",
   "map.hint.seats": "Players read this in the lobby, before they take a role.",
   "map.hint.posts": "Whoever stands first has the command. When they are out, the next one takes over.",
-  "map.hint.unit_types": "What you change is gold. The arrow behind a line takes it back.",
+  "map.hint.unit_types": "What you change is light blue. The arrow behind a line takes it back.",
   "map.next_question": "Next",
   "map.under.box": "From the game",
   "map.under.made": "Made by you",

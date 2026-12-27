@@ -6,7 +6,9 @@ extends Control
 ## the run begins anew and is played up to that time, and it comes out the same each time.
 
 const BUDGET := 12           # thousandths of a second in a picture
-const HIGH := 196
+const HIGH := 236.0
+const TIME := 92.0
+const LOWER := 10.0          # so much less is the line of time where there is little room
 const SPEEDS := [1, 4, 16]
 const REACTS := 1.5          # seconds until a trigger has surely heard of something
 const TRACK_EVERY := 0.5     # seconds between two points of the way that is drawn
@@ -57,7 +59,8 @@ var _speed: Control
 var _clock: Label
 var _let: Array[Button] = []
 var _time: Control
-var _foot: HBoxContainer
+var _foot: HFlowContainer
+var _button_rows := []              # the three rows of buttons, which can each take more than one line
 var _note: Label
 var _happened: VBoxContainer
 var _scroll: ScrollContainer
@@ -83,15 +86,10 @@ func setup() -> void:
 	add_child(back)
 	var all: VBoxContainer = look.column(4)
 	back.add_child(parts.padded(all, 14, 10, 14, 8))
-	# In a narrow window what can happen gets a line of its own.
-	var both := HFlowContainer.new()
-	both.add_theme_constant_override("h_separation", 8)
-	both.add_theme_constant_override("v_separation", 6)
-	all.add_child(both)
-	var row: HBoxContainer = look.row(8)
-	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	both.add_child(row)
-	both.sort_children.connect(_make_room.bind(both), CONNECT_DEFERRED)
+	# In a narrow window each of the rows goes on in a next line.
+	var row: HFlowContainer = look.flow(8)
+	all.add_child(row)
+	_button_rows.append(row)
 	_start = parts.button(_say("start"), to_start, "", _say("start_tip"))
 	_play = parts.button(_say("play"), func() -> void: play(not playing), "", _say("play_tip"))
 	_play.custom_minimum_size.x = 72
@@ -104,8 +102,9 @@ func setup() -> void:
 	_clock.custom_minimum_size.x = 76
 	_clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	row.add_child(_clock)
-	row = look.row(8)
-	both.add_child(row)
+	row = look.flow(8)
+	all.add_child(row)
+	_button_rows.append(row)
 	var label: Label = look.label(_say("let"), 14, look.SOFT)
 	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(label)
@@ -115,14 +114,17 @@ func setup() -> void:
 		row.add_child(b)
 		_let.append(b)
 	_time = Control.new()
-	_time.custom_minimum_size.y = 92
+	_time.custom_minimum_size.y = TIME
 	_time.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_time.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	_time.draw.connect(_draw_time)
 	_time.gui_input.connect(_time_input)
 	all.add_child(_time)
-	_foot = look.row(8)
+	_foot = look.flow(8)
 	all.add_child(_foot)
+	_button_rows.append(_foot)
+	for one in _button_rows:
+		one.sort_children.connect(_make_room, CONNECT_DEFERRED)
 
 	side = look.column(0)
 	side.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -144,8 +146,11 @@ func setup() -> void:
 	side.add_child(below)
 
 
-func _make_room(rows: HFlowContainer) -> void:
-	var high := HIGH + 40.0 * maxi(rows.get_line_count() - 1, 0)
+func _make_room() -> void:
+	_time.custom_minimum_size.y = TIME - (LOWER if window._is_narrow else 0.0)
+	var high := HIGH - (LOWER if window._is_narrow else 0.0)
+	for row in _button_rows:
+		high += 40.0 * maxi(row.get_line_count() - 1, 0)
 	if custom_minimum_size.y != high:
 		custom_minimum_size.y = high
 
@@ -1060,6 +1065,7 @@ func _fill_foot() -> void:
 	_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_note.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_note.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_note.custom_minimum_size.x = 160
 	_note.tooltip_text = look.plain(text, 400)
 	_foot.add_child(_note)
 	var travel: LineEdit = parts.field(plan.travel, _set_travel, "", 6)

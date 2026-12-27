@@ -7,6 +7,7 @@ var DEEP := Color(0.05, 0.058, 0.066)
 var RAISED := Color(0.112, 0.127, 0.141)
 var EDGE := Color(1, 1, 1, 0.1)
 var LIT := Color(1, 1, 1, 0.07)
+const SPEECH_BELOW := 640.0       # a list narrower than this has what is said below who says it
 const HIGH := 32.0
 
 var look: RefCounted:
@@ -316,10 +317,26 @@ func note(text: String, done: Callable, hint := "", most := 200) -> TextEdit:
 
 
 ## A row with such words in it: everything else stays at the top beside them.
-func beside_speech(row: Control) -> void:
+## Where a list is only `wide`, what is said goes below the rest. Gives back what belongs into the list.
+func beside_speech(row: Control, wide := 900.0, inset := 0.0) -> Control:
+	var said: Control = null
 	for one in row.get_children():
-		if not one is TextEdit:
+		if one is TextEdit:
+			said = one
+		else:
 			one.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	if said == null or wide >= SPEECH_BELOW:
+		return row
+	var room := Control.new()
+	room.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	room.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(room)
+	row.move_child(room, said.get_index())
+	row.remove_child(said)
+	var both: VBoxContainer = look.column(4)
+	both.add_child(row)
+	both.add_child(padded(said, inset, 0, 0, 6))
+	return both
 
 
 ## A number to fill in. What isn't a number, or is outside, goes back to what was there.

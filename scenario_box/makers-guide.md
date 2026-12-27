@@ -9,7 +9,7 @@ The Scenario Box isn't released yet, and only a little of it has been tried in t
 
 Scenarios in the main menu, then Build your own, then New scenario. There are three good ways to begin:
 
-- **Your first mission, step by step.** A card tells you what to do next, and a gold frame shows where. You do every step yourself. At the end you have a small mission of your own that can be played.
+- **Your first mission, step by step.** A card tells you what to do next, and a white frame shows where. You do every step yourself. At the end you have a small mission of your own that can be played.
 - **A half-finished mission.** People, goals and a surprise are there already. Choose a map, and everything finds its place on it. Then press Play it, and change what you like.
 - **An empty mission.** A list on the right says what comes next.
 

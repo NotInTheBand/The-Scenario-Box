@@ -178,7 +178,7 @@ func _steps(list: Variant, spot: String, from: Vector2, down: bool, before: Stri
 			at.x += WIDE + GAP.x
 		lowest = maxf(lowest, bottom)
 		# Like words on a page: at the end of a row it goes on in the next one. So a long trigger can be read without moving it.
-		if not down and at.x > from.x + (IN_ROW - 0.5) * (WIDE + GAP.x):
+		if not down and at.x > from.x + (IN_ROW - (1.5 if sheet.window._is_narrow else 0.5)) * (WIDE + GAP.x):
 			at = Vector2(from.x, lowest + GAP.y * 1.5)
 	if first_wire and spot == "do":
 		_cards["end"] = {"at": at, "size": Vector2(WIDE, 40), "card": null, "list": "do", "count": list.size() if list is Array else 0}

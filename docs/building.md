@@ -23,7 +23,7 @@ Under each example stands what it is about. **Read the guide** opens the maker's
 
 A **half-finished mission** (`scenario_box/starters/`) can be played as soon as it has a map: choosing one puts its groups, areas and routes on fitting ground, all turned and moved together, towns to a town and convoys along a road ([`edit/fit.gd`](../scenario_box/edit/fit.gd)). One Ctrl+Z takes back the map and all of that. If a mission that already stands on a map gets another one, the editor asks whether things should find new places or stay.
 
-The **guided first mission** shows one step at a time on a card, with a golden ring around what to press: map, own soldiers, enemy, area, goal, a talk, a trigger, play it. It looks at the mission itself to see what is done, so the maker may do things in another order, undo them, or leave the guide with the X at any time.
+The **guided first mission** shows one step at a time on a card, with a white ring around what to press: map, own soldiers, enemy, area, goal, a talk, a trigger, play it. It looks at the mission itself to see what is done, so the maker may do things in another order, undo them, or leave the guide with the X at any time.
 
 **Still open:** the folder of a scenario of one's own can't be found from here.
 
@@ -62,7 +62,7 @@ Under **The story**, **Player roles** adds a second player and says what each on
 
 An **area** lies still, goes with a group or a person, or is where a group last saw an enemy. A **group** can start in the vehicle of another one: choose it, right click on the vehicle, **Start in**. What few groups need, such as who else may command it, is behind **More about it** on the right.
 
-**Unit types**, under The story, asks only from which unit. Then a table shows every setting beside the unit it was made from. What was changed is gold, and an arrow takes it back. The type is in every list of units from then on.
+**Unit types**, under The story, asks only from which unit. Then a table shows every setting beside the unit it was made from. What was changed is light blue, and an arrow takes it back. The type is in every list of units from then on.
 
 **Still open:** a unit type can't be kept for other missions of one's own.
 

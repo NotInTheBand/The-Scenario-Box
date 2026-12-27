@@ -152,7 +152,7 @@ func _goal_words(id: String) -> String:
 		out.append(say("goal.optional"))
 	if sheet.mission._yes(e.get("waits")):
 		out.append(say("goal.by_trigger"))
-	return ", ".join(out)
+	return " · ".join(out)
 
 
 func _holder_words(id: String) -> String:
@@ -232,6 +232,7 @@ func _talk(id: String) -> void:
 	all.add_child(head)
 	var lines: Array = e.lines if e.get("lines") is Array else []
 	var people: Array = mission.options("person").map(func(o: Array) -> Array: return [o[0], o[1]])
+	var any_look: bool = lines.any(func(line: Variant) -> bool: return line is Dictionary and line.has("look"))
 	for i in mini(lines.size(), 60):
 		var line: Dictionary = lines[i] if lines[i] is Dictionary else {}
 		var row: HBoxContainer = sheet.look.row(6)
@@ -245,21 +246,31 @@ func _talk(id: String) -> void:
 		var text: TextEdit = sheet.parts.speech(mission.read(raw), func(now: String) -> void: mission.put_in(id, "lines.%d.say" % i, now), _next_line.bind(id, i), say("talk.says"))
 		row.add_child(text)
 		if line.has("look") or not sheet.mission.ids("areas").is_empty():
-			row.add_child(sheet.window.scripts.briefing_sheet.place_chip(sheet, line.get("look"), say("talk.look"), func(now: Variant) -> void:
+			var looks := func(now: Variant) -> void:
 				if now == null:
 					mission.take_out(id, ["lines.%d.look" % i])
 				else:
-					mission.put_in(id, "lines.%d.look" % i, now)))
+					mission.put_in(id, "lines.%d.look" % i, now)
+			# Most lines look nowhere. A small eye says so more quietly than "no place" in every row.
+			if any_look:
+				row.add_child(sheet.window.scripts.briefing_sheet.place_chip(sheet, line.get("look"), say("talk.look"), looks))
+			else:
+				var eye: Button = sheet.parts.button("", Callable(), "eye", say("talk.look"))
+				eye.get_meta("sign").colour = sheet.look.FAINT
+				eye.pressed.connect(func() -> void: sheet.window.blank.ask(eye.get_global_rect(), "place", null, looks, true))
+				row.add_child(eye)
 		row.add_child(sheet.media.voice_button(line.get("voice"), func(now: Variant) -> void: mission.put_in(id, "lines.%d.voice" % i, now)))
 		row.add_child(sheet.parts.button("", func() -> void: mission.take_out(id, ["lines.%d" % i]), "cross", say("menu.remove")))
-		sheet.parts.beside_speech(row)
-		all.add_child(row)
+		all.add_child(sheet.parts.beside_speech(row, _all.custom_minimum_size.x))
 		if _after == [id, i]:
 			_after = []
 			text.grab_focus.call_deferred()
 	var add: Button = sheet.parts.button(say("talk.add_line"), func() -> void: _next_line(id, lines.size() - 1), "plus")
-	add.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	all.add_child(add)
+	var ways: HFlowContainer = HFlowContainer.new()
+	ways.add_theme_constant_override("h_separation", 6)
+	ways.add_theme_constant_override("v_separation", 6)
+	ways.add_child(add)
+	all.add_child(ways)
 	if people.is_empty():
 		all.add_child(sheet.look.paragraph(say("talk.no_people"), 2, 13, sheet.look.WARN))
 		var first: Button = sheet.parts.button(say("new.people"), _first_speaker.bind(id), "plus")
@@ -269,8 +280,7 @@ func _talk(id: String) -> void:
 		_question(id, e.then_ask if e.then_ask is Dictionary else {}, all)
 	else:
 		var asks: Button = sheet.parts.button(say("ask.add"), sheet.window.quick.ask_players.bind(id), "plus")
-		asks.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-		all.add_child(asks)
+		ways.add_child(asks)
 	_problems(id, all)
 
 
@@ -285,7 +295,7 @@ func _question(id: String, ask: Dictionary, all: VBoxContainer) -> void:
 	head.add_child(sheet.parts.field(mission.read(ask.get("text", "")), func(now: String) -> void: mission.put_in(id, "then_ask.text", now), say("ask.hint"), 300))
 	head.add_child(sheet.parts.button("", func() -> void: mission.change(id, {"then_ask": null}), "trash", say("ask.remove")))
 	all.add_child(head)
-	var under: HBoxContainer = sheet.look.row(6)
+	var under: HFlowContainer = sheet.look.flow(6)
 	under.add_child(_word(say("ask.asked")))
 	under.add_child(_chip("hearer", ask.get("asked"), say("ask.players"), func(chip: Button) -> void:
 		var some: Array = mission.led_by_players().map(func(n: String) -> Array: return [n, mission.title("sides." + n), say("ask.votes")]) + mission.options("seat").map(func(o: Array) -> Array: return [o[0], o[1], ""])
@@ -314,7 +324,9 @@ func _answer(id: String, choices: Array, i: int, all: VBoxContainer) -> void:
 	var mission: RefCounted = sheet.mission
 	var c: Dictionary = choices[i] if choices[i] is Dictionary else {}
 	var spot := "then_ask.choices.%d" % i
-	var row: HBoxContainer = sheet.look.row(6)
+	# Where there is little room, what an answer does goes below it.
+	var is_tight: bool = _all.custom_minimum_size.x < sheet.parts.SPEECH_BELOW
+	var row: Container = sheet.look.flow(6) if is_tight else sheet.look.row(6)
 	var usual: bool = mission._yes(c.get("otherwise"))
 	# One of them counts when nobody answers, and only one.
 	var first: Button = sheet.parts.button("", func() -> void:
@@ -328,7 +340,10 @@ func _answer(id: String, choices: Array, i: int, all: VBoxContainer) -> void:
 	first.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
 	first.get_meta("sign").colour = sheet.look.GOOD if usual else sheet.look.FAINT
 	row.add_child(first)
-	row.add_child(sheet.parts.field(mission.read(c.get("say", "")), func(now: String) -> void: mission.put_in(id, spot + ".say", now), say("ask.answer"), 200))
+	var answer: LineEdit = sheet.parts.field(mission.read(c.get("say", "")), func(now: String) -> void: mission.put_in(id, spot + ".say", now), say("ask.answer"), 200)
+	if is_tight:
+		answer.custom_minimum_size.x = _all.custom_minimum_size.x - 90.0
+	row.add_child(answer)
 	var sets: Dictionary = c.set if c.get("set") is Dictionary else {}
 	for v in sets.keys().slice(0, 4):
 		var chip := _chip("anything", null, "%s: %s" % [mission.title("values." + str(v)), sheet.tell.value_text("anything", sets[v])], func(chip: Button) -> void: _what_to_set(chip, id, spot, sets, str(v)))

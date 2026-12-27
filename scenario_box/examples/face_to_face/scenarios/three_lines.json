@@ -70,7 +70,7 @@
       "crates_2": { "kind": "crates", "at": [-246, 56], "seed": 2 }
     }
   },
-  "sides": { "east": { "led_by": "players" }, "west": { "led_by": "players" } },
+  "sides": { "east": { "led_by": "players", "shares": true }, "west": { "led_by": "players", "shares": true } },
   "seats": {
     "storm": {
       "side": "east",
@@ -85,7 +85,10 @@
         "extra": {
           "name": "@lines.extra",
           "value": "storm_brings",
-          "of": { "medics": { "name": "@lines.extra.medics" }, "flankers": { "name": "@lines.extra.flankers" } }
+          "of": {
+            "medics": { "name": "@lines.extra.medics", "about": "@lines.extra.medics.about" },
+            "flankers": { "name": "@lines.extra.flankers", "about": "@lines.extra.flankers.about" }
+          }
         }
       }
     },
@@ -102,7 +105,10 @@
         "kind": {
           "name": "@lines.kind",
           "value": "steel_kind",
-          "of": { "mixed": { "name": "@lines.kind.mixed" }, "fighters": { "name": "@lines.kind.fighters" } }
+          "of": {
+            "mixed": { "name": "@lines.kind.mixed", "about": "@lines.kind.mixed.about" },
+            "fighters": { "name": "@lines.kind.fighters", "about": "@lines.kind.fighters.about" }
+          }
         }
       }
     },
@@ -119,7 +125,10 @@
         "team": {
           "name": "@lines.team",
           "value": "guns_team",
-          "of": { "gun": { "name": "@lines.team.gun" }, "snipers": { "name": "@lines.team.snipers" } }
+          "of": {
+            "gun": { "name": "@lines.team.gun", "about": "@lines.team.gun.about" },
+            "snipers": { "name": "@lines.team.snipers", "about": "@lines.team.snipers.about" }
+          }
         }
       }
     },
@@ -136,7 +145,10 @@
         "wire": {
           "name": "@lines.wire",
           "value": "warden_kept",
-          "of": { "engineers": { "name": "@lines.wire.engineers" }, "medics": { "name": "@lines.wire.medics" } }
+          "of": {
+            "engineers": { "name": "@lines.wire.engineers", "about": "@lines.wire.engineers.about" },
+            "medics": { "name": "@lines.wire.medics", "about": "@lines.wire.medics.about" }
+          }
         }
       }
     },
@@ -153,7 +165,10 @@
         "heavy": {
           "name": "@lines.heavy",
           "value": "nests_heavy",
-          "of": { "mortar": { "name": "@lines.heavy.mortar" }, "rockets": { "name": "@lines.heavy.rockets" } }
+          "of": {
+            "mortar": { "name": "@lines.heavy.mortar", "about": "@lines.heavy.mortar.about" },
+            "rockets": { "name": "@lines.heavy.rockets", "about": "@lines.heavy.rockets.about" }
+          }
         }
       }
     },
@@ -170,7 +185,10 @@
         "ready": {
           "name": "@lines.ready",
           "value": "reserve_ready",
-          "of": { "carrier": { "name": "@lines.ready.carrier" }, "squad": { "name": "@lines.ready.squad" } }
+          "of": {
+            "carrier": { "name": "@lines.ready.carrier", "about": "@lines.ready.carrier.about" },
+            "squad": { "name": "@lines.ready.squad", "about": "@lines.ready.squad.about" }
+          }
         }
       }
     }

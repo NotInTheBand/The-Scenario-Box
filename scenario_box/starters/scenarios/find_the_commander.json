@@ -69,7 +69,8 @@
   },
   "values": {
     "alarm": { "type": "switch", "start": false },
-    "time_left": { "type": "number", "start": 0, "least": 0, "most": 1800 }
+    "time_left": { "type": "number", "start": 0, "least": 0, "most": 1800 },
+    "runs_in": { "type": "number", "start": 0, "least": 0, "most": 600 }
   },
   "goals": { "stop_varga": { "do": "story", "text": "Stop Commander Varga" } },
   "briefing": [
@@ -91,6 +92,10 @@
       ]
     }
   },
+  "endings": {
+    "won": { "result": "won", "title": "He never knew", "text": "Commander Varga heard of you when it was too late." },
+    "noisy": { "result": "won", "title": "At the last moment", "text": "His men had seen you and he was on his way out. You were faster." }
+  },
   "events": {
     "opening": {
       "name": "Opening",
@@ -109,12 +114,17 @@
     },
     "alarm": {
       "name": "Alarm",
-      "note": "Change the wait: that is the time the player has before he leaves.",
+      "note": "Change 1:00 in both places: that is the time the player has before he leaves. The long clock starts anew, so that it doesn't end the hunt too soon.",
       "when": { "value": "alarm" },
       "do": [
         { "talk": "alarm", "meanwhile": true },
+        { "hide": "time_left" },
+        { "countdown": "time_left", "for": "6:00" },
+        { "countdown": "runs_in", "for": "1:00" },
+        { "show": "runs_in", "text": "He runs in", "like": "time" },
         { "send": "reserve" },
         { "wait": "1:00" },
+        { "hide": "runs_in" },
         { "order": "staff", "do": "withdraw", "place": "way_out" }
       ]
     },
@@ -126,13 +136,13 @@
     "varga_dead": {
       "name": "Varga is dead or caught",
       "when": { "any": [{ "dead": "varga" }, { "captured": "varga" }] },
-      "do": [{ "finish": "stop_varga" }, { "talk": "varga_dead" }]
+      "do": [{ "finish": "stop_varga" }, { "talk": "varga_dead" }, { "if": { "value": "alarm" }, "then": [{ "end": "noisy" }] }]
     },
     "time_is_up": {
       "name": "Time is up",
       "note": "Without this, a player who stops could sit here for ever. Change the time in \"Opening\", or delete both.",
       "when": { "ran_out": "time_left" },
-      "do": [{ "end": "lost", "why": "Varga left with the evening convoy." }]
+      "do": [{ "fail": "stop_varga" }, { "end": "lost", "why": "Varga left with the evening convoy." }]
     }
   }
 }

@@ -267,6 +267,23 @@ func _roles_of_others(v: Dictionary) -> void:
 	said.clear()
 	_press_on("picks_host")
 	_check("only the host", said == [{"m": "who_picks", "by_host": true}])
+	said.clear()
+	_press_on("turn")
+	_check("another round the other way round", said == [{"m": "cast", "do": "turn"}])
+	var after := _view("host")
+	after.played = true
+	screens.tell_together({"m": "room", "view": after})
+	await _wait(0.1)
+	await _shot("5f-another-round")
+	said.clear()
+	_press_on("turn")
+	_check("on top after a match", said == [{"m": "cast", "do": "turn"}])
+	after = _view("guest")
+	after.moved = "Colonel Voss"
+	screens.tell_together({"m": "room", "view": after})
+	await _wait(0.1)
+	_check("whoever was moved reads it", _shows("Mira gave you another role: Colonel Voss.") or "--long" in OS.get_cmdline_user_args())
+	await _shot("5g-moved")
 	screens.tell_together({"m": "room", "view": _view("host")})
 	await _wait(0.1)
 	said.clear()
@@ -703,7 +720,7 @@ func _roles(role: String) -> Array:
 			"troops": "Riker himself, two rifle squads, and what he brings", "wins": "The truck is home at dawn, and Riker is alive", "strong": "Holding ground, keeping men alive", "weak": "Armour. You have nothing against it.",
 			"choices": [{"choice": "brings", "name": "Riker brings", "of": [{"answer": "medic", "name": "A second medic", "about": "More of the wounded come back."}, {"answer": "engineers", "name": "Engineers", "about": "They clear wire and mines."}, {"answer": "gun", "name": "A machine gun", "about": "For holding what you take."}]}], "picks": {"brings": "medic"}}),
 		one.call("truck", "The Quiet Ones", "Class", "west", "recon", "Oskar", {"about": ["Six scouts who see far and hit hard once. Find the guns before the truck gets there."], "troops": "1 sniper team, 2 scout teams", "wins": "The truck is home at dawn",
-			"choices": [{"choice": "way", "name": "How you go in", "of": [{"answer": "foot", "name": "On foot", "about": "Slow, and hard to notice."}, {"answer": "ride", "name": "By truck", "about": "There in two minutes, and heard by everyone."}]}], "picks": {"way": "foot"}}),
+			"choices": [{"choice": "way", "name": "How you go in", "of": [{"answer": "foot", "name": "On foot", "about": "Slow, and hard to notice."}, {"answer": "ride", "name": "By truck", "about": "There in two minutes, and heard by everybody in the valley."}]}], "picks": {"way": "foot"}}),
 		one.call("scouts", "Tank platoon", "Class", "west", "tank", "", {"troops": "3 tanks", "about": ["Loud, slow to turn and very hard to stop."], "choices": [{"choice": "load", "name": "Loaded with", "of": [{"answer": "ap", "name": "Shells for armour", "about": ""}, {"answer": "he", "name": "Shells for men", "about": ""}]}], "picks": {"load": "ap"}}),
 		one.call("hunters", "Colonel Voss", "Character", "east", "rifles", "Tariq", {"face": true}), one.call("clans", "Hill clans", "Faction", "east", "rifles", "", {"empty": "leave_out"})]
 
@@ -715,7 +732,7 @@ func _view(role: String) -> Dictionary:
 		return p
 	return {"role": role, "title": "The last truck", "about": "One truck is still out there, and it carries what everybody waits for. Bring it home before dawn.", "invited": false,
 		"people": [person.call(0, "Mira", "host", "escort"), person.call(1, "Oskar", "getting" if role == "host" else "ready", "truck", {"share": 0.42}), person.call(2, "Tariq", "ready", "hunters", {"ready": true}), person.call(3, "Ines", "no_box", "")],
-		"seats": _roles(role), "levels": ["easy", "normal", "hard"], "level": "hard", "levels_say": {"hard": "Twelve seconds to stop whoever has seen you, and more men sleep in the barracks by the road"}, "eye": {"on": [], "may": ["units", "control", "triggers", "effects", "messages"] if role == "host" else [], "mine": "", "in_match": "", "holds": false, "missing": [], "plays": {"how": "against", "side": "west", "side_name": "West"}}, "by_host": false, "may_pick": true, "given": [], "print": "0123456789abcdef",
+		"seats": _roles(role), "levels": ["easy", "normal", "hard"], "level": "hard", "levels_say": {"hard": "Twelve seconds to stop whoever has seen you, and more men sleep in the barracks by the road"}, "eye": {"on": [], "may": ["units", "control", "triggers", "effects", "messages"] if role == "host" else [], "mine": "", "in_match": "", "holds": false, "missing": [], "plays": {"how": "against", "side": "west", "side_name": "West"}}, "by_host": false, "may_pick": true, "given": [], "turns": "sides" if role == "host" else "", "print": "0123456789abcdef",
 		"lines": [["Mira", "This is a Scenario Box game. You need the free mod The Scenario Box to play it."], ["Tariq", "hi"], ["Ines", "one moment, I'm getting it"]],
 		"advice": [["together.advice.waiting_one", {"count": 1}], ["together.advice.no_box", {"names": "Ines"}], ["together.advice.empty_ai", {"roles": "Tank platoon"}], ["together.advice.empty_leave_out", {"roles": "Hill clans"}]] if role == "host" else [], "question": {}, "door": false, "running": false, "can_go_in": false, "state": "open",
 		"ready": false, "can_media": false, "can_remove": role == "host", "mods": {"done": true, "shared": false, "wants": ["Oskar"], "differs": ["Oskar"], "with": []}}

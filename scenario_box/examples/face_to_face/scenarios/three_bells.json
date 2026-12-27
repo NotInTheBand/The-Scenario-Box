@@ -96,7 +96,7 @@
       "bale_3_e": { "kind": "bale", "at": [70, -104], "seed": 3 }
     }
   },
-  "sides": { "west": { "led_by": "players" }, "east": { "led_by": "players" } },
+  "sides": { "west": { "led_by": "players", "shares": true }, "east": { "led_by": "players", "shares": true } },
   "seats": {
     "west_line": {
       "side": "west",
@@ -111,7 +111,10 @@
         "with": {
           "name": "@bells.with",
           "value": "west_line_with",
-          "of": { "gun": { "name": "@bells.with.gun" }, "helpers": { "name": "@bells.with.helpers" } }
+          "of": {
+            "gun": { "name": "@bells.with.gun", "about": "@bells.with.gun.about" },
+            "helpers": { "name": "@bells.with.helpers", "about": "@bells.with.helpers.about" }
+          }
         }
       }
     },
@@ -128,7 +131,10 @@
         "steel": {
           "name": "@bells.steel",
           "value": "west_steel",
-          "of": { "tank": { "name": "@bells.steel.tank" }, "carriers": { "name": "@bells.steel.carriers" } }
+          "of": {
+            "tank": { "name": "@bells.steel.tank", "about": "@bells.steel.tank.about" },
+            "carriers": { "name": "@bells.steel.carriers", "about": "@bells.steel.carriers.about" }
+          }
         }
       }
     },
@@ -145,7 +151,10 @@
         "far": {
           "name": "@bells.far",
           "value": "west_far",
-          "of": { "snipers": { "name": "@bells.far.snipers" }, "rockets": { "name": "@bells.far.rockets" } }
+          "of": {
+            "snipers": { "name": "@bells.far.snipers", "about": "@bells.far.snipers.about" },
+            "rockets": { "name": "@bells.far.rockets", "about": "@bells.far.rockets.about" }
+          }
         }
       }
     },
@@ -162,7 +171,10 @@
         "with": {
           "name": "@bells.with",
           "value": "east_line_with",
-          "of": { "gun": { "name": "@bells.with.gun" }, "helpers": { "name": "@bells.with.helpers" } }
+          "of": {
+            "gun": { "name": "@bells.with.gun", "about": "@bells.with.gun.about" },
+            "helpers": { "name": "@bells.with.helpers", "about": "@bells.with.helpers.about" }
+          }
         }
       }
     },
@@ -179,7 +191,10 @@
         "steel": {
           "name": "@bells.steel",
           "value": "east_steel",
-          "of": { "tank": { "name": "@bells.steel.tank" }, "carriers": { "name": "@bells.steel.carriers" } }
+          "of": {
+            "tank": { "name": "@bells.steel.tank", "about": "@bells.steel.tank.about" },
+            "carriers": { "name": "@bells.steel.carriers", "about": "@bells.steel.carriers.about" }
+          }
         }
       }
     },
@@ -196,7 +211,10 @@
         "far": {
           "name": "@bells.far",
           "value": "east_far",
-          "of": { "snipers": { "name": "@bells.far.snipers" }, "rockets": { "name": "@bells.far.rockets" } }
+          "of": {
+            "snipers": { "name": "@bells.far.snipers", "about": "@bells.far.snipers.about" },
+            "rockets": { "name": "@bells.far.rockets", "about": "@bells.far.rockets.about" }
+          }
         }
       }
     }

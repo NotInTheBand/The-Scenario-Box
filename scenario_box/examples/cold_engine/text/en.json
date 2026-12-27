@@ -33,9 +33,9 @@
   "end.empty": "Both of them are home. Ilva went straight to the ward to say what wasn't coming.",
   "end.one.title": "One Seat Empty",
   "end.one": "You went for two and brought back one. Nobody in the carrier spoke on the way in.",
-  "end.dead": "Ilva and Tomas are dead. There is nobody left to bring home.",
-  "end.late": "The road was shut before you were back across it.",
-  "end.squad": "The rescue never reached the truck. Nobody else was coming.",
+  "end.dead": "Ilva and Tomas are dead. Smoke around the truck would have hidden them for a while.",
+  "end.late": "The road was shut before you were back across it. The crates cost a minute, unless Ilva starts early.",
+  "end.squad": "The rescue never reached the truck. The wood in the south leads around the post.",
   "brief.4": "A patrol has seen them. It will be back, and we don't know from which side.",
   "brief.5": "There's a wood just south of it. We could walk in where they aren't looking.",
   "goal.both": "Bring both of them back alive",
@@ -61,5 +61,7 @@
   "loading_half.1": "Half of it is on the road already. Twenty seconds, no more!",
   "patrol_close.1": "They're here. We're under the truck. Please be quick.",
   "stays.1": "I don't want to complain. But the last time I sat this long behind this truck, it died.",
-  "stays.2": "Roan, the ward keeps asking me when you're here. So I keep asking you."
+  "stays.2": "Roan, the ward keeps asking me when you're here. So I keep asking you.",
+  "cold.easy": "You also have a machine gun team.",
+  "cold.hard": "A race: the patrol is on its way to the truck from the start."
 }

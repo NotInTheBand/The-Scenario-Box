@@ -45,6 +45,8 @@ func _init() -> void:
 		test_left_over()
 		test_walking()
 	test_ambush()
+	test_missed()
+	test_led_by_the_story()
 	print("%d checks, %d wrong" % [checks, wrong])
 	quit(1 if wrong > 0 else 0)
 
@@ -146,6 +148,34 @@ func test_hunt() -> void:
 		check(far > 50 and far < 70 if travel == "distance" else far == 500.0, "a counterattack comes near, if orders go by distance (%s: %s)" % [travel, far])
 		check(run.groups.wait.at == [0, 700], "whom triggers lead waits")
 		check(run.seen.filter(func(x): return x.has("hunts")).size() == int(travel == "distance"), "and it is told once")
+
+
+# Why a trigger that waits in an area never ran.
+func test_missed() -> void:
+	var review: GDScript = load(HOME + "story/review.gd")
+	var s := small()
+	s.groups = {"trucks": {"side": "west", "at": [0, 0]}, "raiders": {"side": "east", "at": [200, 60]}}
+	s.places = {"cross": {"at": [200, 100], "radius": 30}, "moving": {"around": "trucks", "radius": 30}}
+	var tracks := {"trucks": PackedVector2Array([Vector2(0, 0), Vector2(400, 0)]), "raiders": PackedVector2Array([Vector2(200, 80)])}
+	check(review.missed(s, {"when": {"enters": "cross", "who": "west"}}, tracks) == {"who": "west", "place": "cross", "far": 70.0}, "70 m were missing, on the way and not at its ends")
+	check(review.missed(s, {"when": {"all": [{"after": "1:00"}, {"enters": "cross", "who": "trucks"}]}}, tracks).get("far") == 70.0, "also as one of several conditions")
+	check(review.missed(s, {"when": {"enters": "cross", "who": "east"}}, tracks).is_empty(), "somebody was near enough, so it is something else")
+	for odd in [null, {}, {"when": []}, {"when": {"enters": "moving", "who": "west"}}, {"when": {"enters": "nowhere", "who": "west"}}, {"when": {"enters": "cross", "who": {}}}, {"when": {"after": "1:00"}}]:
+		check(review.missed(s, odd, tracks).is_empty(), "nothing is said about %s" % [odd])
+
+
+# Trucks that the story sends once the guards are gone don't drive off before, although the goal is about them.
+func test_led_by_the_story() -> void:
+	var s := small()
+	s.groups["trucks"] = {"side": "west", "owner": "story", "units": ["truck"], "at": [0, 60]}
+	s.goals = {"clear": {"do": "destroy", "group": "guards", "text": "Clear the way"}, "home": {"do": "reach", "group": "trucks", "place": "gate", "text": "Bring the trucks to the gate"}}
+	s.events = {"off_they_go": {"when": {"gone": "guards"}, "do": [{"order": "trucks", "do": "move", "place": "gate"}]}}
+	var got := play(s)
+	check(not got.plan.then.any(func(x): return x.get("walk") == "trucks") and got.report.events.off_they_go == 1 and got.report.result == "won", "whom the story sends isn't moved before: %s" % [got.plan.then])
+	# Without a trigger that sends them, somebody has to.
+	s.events = {}
+	got = play(s)
+	check(got.plan.then.any(func(x): return x.get("walk") == "trucks") and got.report.result == "won", "whom nobody sends is moved")
 
 
 func check(good: bool, what: String) -> void:

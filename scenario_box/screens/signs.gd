@@ -116,7 +116,7 @@ func _process(seconds: float) -> void:
 	var seen := []
 	for who in _signs:
 		var s: Dictionary = _signs[who]
-		s.sign.points = Vector2.ZERO
+		var points := Vector2.ZERO
 		if s.has("place"):
 			if camera == null:
 				s.sign.hide()
@@ -137,10 +137,11 @@ func _process(seconds: float) -> void:
 				free = free.grow_individual(-half.x, -half.y, -half.x, -half.y)
 				if behind or not free.has_point(there):
 					there = _at_edge(camera.global_transform.affine_inverse() * s.at, there, behind, free)
-					s.sign.points = there - free.get_center()
+					points = there - free.get_center()
 			elif behind:
 				s.sign.hide()
 				continue
+			s.sign.points = points          # once, or it would be drawn anew in every frame
 			seen.append([camera.global_position.distance_to(s.at), there, s])
 			continue
 		var spot = where.call("person", who) if where.is_valid() else null
@@ -184,10 +185,13 @@ func _process(seconds: float) -> void:
 		var is_new := not made.visible
 		s.lift = lift if is_new else lerpf(s.lift, lift, 1.0 - exp(-12.0 * seconds))
 		# Counted with where it will come to rest, so that two don't push each other to and fro.
-		taken.append(Rect2(place.position - Vector2(0, lift), place.size))
+		var rests := Rect2(place.position - Vector2(0, lift), place.size)
+		var row := 0                    # from the lowest up, as above. Quicker than sorting anew for each sign
+		while row < taken.size() and taken[row].position.y > rests.position.y:
+			row += 1
+		taken.insert(row, rests)
 		# Nearer ones lie on top, so that no line crosses a name.
 		made.z_index = -taken.size()
-		taken.sort_custom(func(a, b): return a.position.y > b.position.y)
 		if is_new:
 			made.modulate.a = 0.0
 			made.show()

@@ -7,7 +7,7 @@ signal closed
 
 const FILES := ["parts", "symbols", "map_view", "hills", "view_3d", "plan", "land_look", "overview", "little_map", "hand", "eyes", "desk", "map_houses", "files", "details", "window",
 	"mission", "mission_details", "blank", "trigger_sheet", "sheets", "first_steps", "begin", "guided", "dry_view", "dry_tests",
-	"quick", "missions", "advice", "leads", "listen", "by_keys"]
+	"quick", "missions", "advice", "leads", "listen", "by_keys", "aim"]
 const OTHERS := ["format/map_data.gd", "edit/edits.gd", "edit/mentions.gd", "format/map_check.gd", "format/pieces.gd", "format/writer.gd", "format/reader.gd", "format/checker.gd",
 	"story/engine.gd", "edit/ground.gd", "edit/sight.gd", "edit/street.gd", "edit/rolling.gd", "edit/detour.gd", "edit/ways.gd", "edit/good_for.gd", "edit/by_road.gd", "assistant/link.gd", "assistant/marks.gd", "assistant/panel.gd", "story/tell.gd", "story/links.gd", "screens/sound.gd", "screens/talk.gd", "format/media.gd"]
 ## What nobody needs in the first moment. It is loaded once the window is there, one file in a picture, or at once by whoever asks

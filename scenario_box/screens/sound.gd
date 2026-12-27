@@ -1,18 +1,18 @@
 extends Node
-## Plays what a scenario brings along to hear: the recording of a line, and music. Makes no decision and knows no scenario.
+## Plays what a scenario brings along to hear: the recording of a line, and music. Also the short tones of our own (chime.gd). Makes no decision and knows no scenario.
 ##
 ## It has channels of its own for sound, so that nothing of the game's gets louder, softer or different. They are there only
 ## while something plays, and `let_go` takes them away at once.
 
 signal line_over                     # a recording has reached its end by itself
 
-const CHANNELS := {"voices": "ScenarioBoxVoices", "radio": "ScenarioBoxRadio", "music": "ScenarioBoxMusic"}
+const CHANNELS := {"voices": "ScenarioBoxVoices", "radio": "ScenarioBoxRadio", "music": "ScenarioBoxMusic", "signals": "ScenarioBoxSignals"}
 const UNDER_VOICES := 0.4            # how loud music stays while somebody speaks
 const STANDS_STILL := 0.3            # seconds without a step of the battle until a recording waits, too
 const SILENT := 0.0001
 
-## From the player's settings. `voices` and `music` from 0 to 100. Without `subtitles` a line's text goes while its recording plays.
-var volumes := {"voices": 100.0, "music": 70.0}
+## From the player's settings. `voices`, `music` and `signals` from 0 to 100. Without `subtitles` a line's text goes while its recording plays.
+var volumes := {"voices": 100.0, "music": 70.0, "signals": 25.0}
 var subtitles := true
 
 var _voice: AudioStreamPlayer
@@ -23,6 +23,8 @@ var _held := false
 var _music: AudioStreamPlayer        # the one that plays or comes
 var _file := ""
 var _under := 1.0
+var _chime: AudioStreamPlayer
+var _chimed := -10.0                 # when, in seconds of the computer's clock
 
 
 func _ready() -> void:
@@ -132,6 +134,26 @@ func _fade(player: AudioStreamPlayer, to: float, seconds: float, then_gone: bool
 	player.set_meta("fade", tween)
 
 
+# --- Our own tones -----------------------------------------------------------------------------------
+
+## One at a time, and never two within a second: whoever gets three goals at once hears it once.
+## `urgent`: a question waits for an answer, so it always comes.
+func signal_with(stream: AudioStream, urgent := false) -> void:
+	var now := Time.get_ticks_msec() / 1000.0
+	if stream == null or volumes.signals <= 0.0 or not urgent and now - _chimed < 1.0:
+		return
+	_chimed = now
+	_make_channels()
+	_remove(_chime)
+	_chime = _player(stream, CHANNELS.signals)
+	var mine := _chime
+	_chime.finished.connect(func() -> void:
+		if _chime == mine:
+			_chime = null
+		_remove(mine))
+	_chime.play()
+
+
 # --- Both --------------------------------------------------------------------------------------------
 
 func _process(seconds: float) -> void:
@@ -155,6 +177,7 @@ func let_go() -> void:
 		_remove(child)
 	_voice = null
 	_music = null
+	_chime = null
 	_file = ""
 	_under = 1.0
 	for name_ in CHANNELS.values():
@@ -179,9 +202,9 @@ func _remove(what: Node) -> void:
 
 # They stand behind all of the game's own, so that none of those gets another number.
 func _make_channels() -> void:
-	if AudioServer.get_bus_index(CHANNELS.voices) > 0 and AudioServer.get_bus_index(CHANNELS.radio) > 0 and AudioServer.get_bus_index(CHANNELS.music) > 0:
+	if CHANNELS.values().all(func(name_: String) -> bool: return AudioServer.get_bus_index(name_) > 0):
 		return
-	for what in ["voices", "music", "radio"]:
+	for what in ["voices", "music", "signals", "radio"]:
 		if AudioServer.get_bus_index(CHANNELS[what]) > 0:
 			continue
 		var i := AudioServer.bus_count

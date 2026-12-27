@@ -163,6 +163,16 @@ func test_ours() -> void:
 
 # --- Scenarios
 
+## The later of two lines with the same key wins without a word, and the first sentence is never shown.
+func test_no_key_twice() -> void:
+	for file in ["en", "de"]:
+		var seen := {}
+		for line in FileAccess.get_file_as_string(HOME + "text/%s.json" % file).split("\n"):
+			var key: String = line.get_slice("\"", 1) if line.begins_with("  \"") else ""
+			check(key == "" or not seen.has(key), "%s.json has %s twice" % [file, key])
+			seen[key] = true
+
+
 func test_a_pack_in_two_languages() -> void:
 	copy("res://dev/tests/night_bridge", "night")
 	var pack: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(here.path_join("night/pack.json")))

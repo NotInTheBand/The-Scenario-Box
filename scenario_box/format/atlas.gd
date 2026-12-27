@@ -42,12 +42,18 @@ func keep(map: Dictionary, survey: Dictionary) -> bool:
 
 ## The copy of exactly this map, with what is drawn on it. {} if there is none.
 func find(map: Dictionary) -> Dictionary:
-	return _read(name_of(map))
+	var found := _read(name_of(map))
+	if not found.is_empty():
+		return found
+	# The time of day changes no land, so a copy of the same map in the other light is as good.
+	var other: String = map_data.in_light(map.get("code"), not map_data.is_dusk(map.get("code")))
+	found = _read(name_of(map.merged({"code": other}, true))) if other != "" else {}
+	return found if found.is_empty() else found.merged({"code": map.code}, true)
 
 
 ## The copy of the map that a code gives, without anything drawn.
 func of_code(code: Variant) -> Dictionary:
-	return _read(name_of({"code": code}))
+	return find({"code": code})
 
 
 ## The codes of all maps there are copies of, the last one first.

@@ -2271,7 +2271,7 @@
   "map.do.order": "Erster Befehl",
   "map.hint.seats": "Das lesen Spieler in der Lobby, bevor sie eine Rolle nehmen.",
   "map.hint.posts": "Wer als Erster dasteht, hat das Kommando. Fällt er aus, übernimmt der Nächste.",
-  "map.hint.unit_types": "Was du änderst, ist golden. Der Pfeil hinter einer Zeile nimmt es zurück.",
+  "map.hint.unit_types": "Was du änderst, ist hellblau. Der Pfeil hinter einer Zeile nimmt es zurück.",
   "map.next_question": "Weiter",
   "map.under.box": "Aus dem Spiel",
   "map.under.made": "Von dir gemacht",

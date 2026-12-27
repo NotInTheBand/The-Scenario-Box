@@ -101,6 +101,50 @@ func _larger_text() -> void:
 	w._fit_window()
 
 
+## At 150% every page of the mission side has its buttons and fields in sight, and room for what is said.
+func _pages_fit() -> void:
+	var one: Dictionary = w.files.in_folders(w.examples).filter(func(o: Dictionary) -> bool: return o.name.contains("last_truck"))[0]
+	w.open_file(one.folder, one.name, true)
+	await t._wait(0.5)
+	var was: float = w.look.larger
+	w.look.larger = 1.5
+	w._fit_window()
+	w.set_work("mission")
+	desk.choose([])
+	var sheet: Control = w._mission_sheet
+	for layer in ["triggers", "posts", "talks", "music", "goals", "values", "seats", "briefing", "endings", "difficulty", "campaign", "unit_types"]:
+		desk.take_layer(layer)
+		await t._wait(0.15)
+		var out := _sticking_out(sheet, sheet)
+		ok("%s fits at 150%%: %s" % [layer, out], sheet.visible and out.is_empty())
+	desk.take_layer("talks")
+	await t._wait(0.15)
+	ok("what is said has room", sheet.now().find_children("*", "TextEdit", true, false).all(func(f: Control) -> bool: return f.size.x > 300.0))
+	desk.take_layer("triggers")
+	desk.choose([desk.ids("triggers")[0]])
+	for view in ["lines", "nodes", "script"]:
+		sheet.show_as(view)
+		await t._wait(0.15)
+		var out := _sticking_out(sheet._head, sheet)
+		ok("a trigger as %s has a way to the others at 150%%: %s" % [view, out], out.is_empty())
+	sheet.show_as("lines")
+	w.dry_run()
+	await t._wait(0.4)
+	var out := _sticking_out(w.dry, w.dry)
+	ok("the dry run fits at 150%%: %s" % [out], w.dry.is_visible_in_tree() and out.is_empty())
+	w.leave_dry_run()
+	w._give_sharpness_back()
+	w.look.larger = was
+	w._fit_window()
+	desk.choose([])
+
+
+func _sticking_out(from: Control, of: Control) -> Array:
+	return from.find_children("*", "Control", true, false).filter(func(c: Control) -> bool:
+		return (c is BaseButton or c is LineEdit or c is TextEdit) and c.is_visible_in_tree() and c.get_global_rect().end.x > of.get_global_rect().end.x + 1.0) \
+		.map(func(c: Control) -> String: return str(c.get("text")).left(30) if c.get("text") else str(c.name))
+
+
 func _second_half() -> void:
 	await _mission()
 	await _first_steps()
@@ -147,6 +191,7 @@ func _own_missions() -> void:
 	await _beginnings()
 	await _guided()
 	await _handbook()
+	await _pages_fit()
 
 
 ## What is on the map after `_draw_works`, for a part that is tried alone.

@@ -158,10 +158,10 @@ A try doesn't count as progress on the Scenarios page.
 
 **Still open:** every try loads the map again, also if only a trigger was changed. A try always begins at the start, so a late part of a long mission takes long to reach.
 
-## 9. Share
+## 9. Publish
 
-With nothing chosen on the mission side, **Share it** stands under the mission's name once it can be played. It asks for name and maker, for what it is about if that is missing, and from the second time on for the version and what is new. It makes one .zip with a text for Nexus Mods beside it, and has words ready for a friend who gets the file. Players add that .zip in the game ([sharing.md](sharing.md)). In a lobby nobody has to do that, because the host sends the scenario ([sending.md](sending.md)). The mod's name follows the title, unless the maker wrote another one.
+With nothing chosen on the mission side, **Publish** stands under the mission's name once it can be played. It asks for name, maker, what it is about, a picture and the version, and from the second time on for what is new and the number of its page. It makes a mod out of the mission, one .zip, and then goes through the upload to Nexus Mods step by step, with the text for the page ready to be copied. Players install it with a mod manager, add it in the game, or unpack it by hand ([sharing.md](sharing.md)). In a lobby nobody has to do that, because the host sends the scenario ([sending.md](sending.md)). The mod's name follows the title, unless the maker wrote another one.
 
 The Box opens nothing itself, because mod checks rightly ask about calls that can start programs. So paths are copied, to paste into the file manager.
 
-**Still open:** the maker has to make the page and its pictures themselves.
+**Still open:** the maker uploads it and takes the pictures themselves, and nobody has published a mission this way yet (December 2026).

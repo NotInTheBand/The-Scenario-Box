@@ -381,11 +381,38 @@ It can't play the mission and can't judge a fight. That stays with you.
 
 Ctrl+S saves. Your mission is then on the Scenarios page. A mission that can't be played yet can be saved, too.
 
-To share it, go to Mission with nothing chosen and press Share it, under the mission's name. While it can't be played yet, the button is at the end of the right side. Fill in your name and what it is about, and press Make the file. Copy its path from there, and send that one .zip to a friend, together with the words that the window has ready for them. Or put it on Nexus Mods. Players press Add a scenario on the Scenarios page and choose it, or drop it onto the game's window. Nobody has to unpack anything. It holds only data, never a program.
+### Publish it
 
-Take a higher version each time you share it again. Then players see that yours is newer, and what has changed.
+Publishing makes a mod out of your mission. Others install it like any other mod, and it adds your mission to their Scenarios page. They need The Scenario Box for it, and the mod says so by itself.
 
-Everything you wrote into notes is in there, too, and others can read it.
+1. Go to Mission with nothing chosen and press Publish, under the mission's name. While it can't be played yet, the button is at the end of the right side.
+2. Fill in your name and what the mission is about. Say what happens and why it is worth playing: this is the first thing people read.
+3. Choose a picture for its page. A screenshot from your mission is best. In Steam, F12 takes one while you play.
+4. Press Make the mod. You get one .zip, and it is finished: don't unpack or change it.
+
+### Put it on Nexus Mods
+
+The window goes on with these steps, and copies for you what you need for each. You need an account there. The Scenario Box never uploads anything itself.
+
+1. On nexusmods.com, sign in, go to Defilade and choose to upload a mod.
+2. Paste the text for the page. It has a part for each field. Read it through and change what you like.
+3. Add your picture, and then the .zip as the main file.
+4. Name The Scenario Box and DefiladeSE as requirements, and every other mod your mission needs.
+5. Publish the page.
+
+Players download the file and drop it onto Defilade Mod Management. There it is called a Scenario Box addon. They turn it on and press Play. Without a mod manager they press Add a scenario on the Scenarios page and choose the file, or unpack it into the folder mods.
+
+Only publish what is yours: your own story, and sounds and pictures that you made or may pass on.
+
+### Bring out a new version
+
+Press Publish again. The next version is filled in already. Write what is new, because players read that when they update. Also fill in the number of your page: it is at the end of its address. Then upload the new .zip on the same page, as a new version of the old file. Players keep their progress.
+
+### Send it to a friend
+
+The same .zip works without a page. Below the steps are words that tell your friend what to do with it.
+
+Everything you wrote into notes is in the .zip, too, and others can read it.
 
 ## When something doesn't work
 <!-- here: problems -->

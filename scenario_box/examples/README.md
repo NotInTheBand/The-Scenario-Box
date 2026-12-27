@@ -4,7 +4,7 @@
 
 | Pack | What it is | Worth copying for |
 | --- | --- | --- |
-| `last_truck` | *Hold Your Fire*, a campaign for one player. Seven missions of about 12 to 18 minutes, six on each way through | See below |
+| `last_truck` | *Hold Your Fire*, a campaign for one player. Seven missions of about 10 to 16 minutes, six on each way through | See below |
 | `small_battles` | *The Quiet Road*, an ambush of about 6 minutes, and the way home from it | Men who lie in wait, then change hands during the battle, sooner if the player says "Now!". A column that stops and drives on. An optional goal that costs time |
 | | *The Chapel*, a last stand of about 8 minutes | Waves from a side that changes from start to start, a minute to prepare with a question, artillery that the player calls for, help that arrives |
 | | *Bread Run*, a convoy of about 8 minutes | Vehicles on a route that wait and go on when the player says so, men who ride and climb out, a countdown, houses added to a map of the game |

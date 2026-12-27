@@ -3,7 +3,7 @@
   "version": "0.1",
   "title": "@their_frequency.title",
   "about": "@their_frequency.about",
-  "minutes": 18,
+  "minutes": 15,
   "tried_with": [],
   "needs": [],
   "note": "Three targets in any order; one is enough to leave. What is destroyed here is missing in the last mission. The land is drawn, so the map code only gives its season and size.",
@@ -81,15 +81,15 @@
     "colonel": { "from": "rifles", "name": "@their_frequency.unit.colonel", "men": ["rifleman"], "skill": "veteran", "uniform": 2 }
   },
   "places": {
-    "start": { "at": [-460, 95], "radius": 35 },
-    "home": { "at": [-520, 72], "radius": 50 },
+    "start": { "at": [-290, 62], "radius": 35 },
+    "home": { "at": [-360, 52], "radius": 50 },
     "guns": { "at": [238, -280], "radius": 35 },
     "fuel": { "at": [306, 224], "radius": 35 },
     "command": { "at": [130, -28], "radius": 35 },
     "gun_mark": { "at": [238, -280], "radius": 60 },
     "round_guns": { "path": [[170, -160], [200, -230], [290, -240], [300, -320], [200, -340]] },
     "round_guns_back": { "path": [[200, -340], [300, -320], [290, -240], [200, -230], [170, -160]] },
-    "halfway": { "at": [-160, 45], "radius": 120 },
+    "halfway": { "at": [-90, 35], "radius": 100 },
     "sent_away": { "at": [440, -60], "radius": 40 },
     "main_road": { "at": [620, -4], "radius": 30 },
     "crossing": { "at": [60, 10], "radius": 30 },
@@ -136,7 +136,7 @@
   "values": {
     "rope_used": { "type": "switch", "start": false },
     "light_left": { "type": "number", "start": 1200 },
-    "home_left": { "type": "number", "start": 480 },
+    "home_left": { "type": "number", "start": 360 },
     "fuse": { "type": "number", "start": 30 },
     "voices": { "type": "number", "start": 1 },
     "risk": { "type": "number", "start": 35 },
@@ -176,6 +176,7 @@
     { "draw": "circle", "at": "command", "ink": "red", "text": "@their_frequency.brief.7" }
   ],
   "talks": {
+    "chaos_3": { "kind": "chatter", "lines": [{ "who": "patrol", "say": "@their_frequency.chaos_3.1", "by": "radio" }] },
     "net_4": {
       "kind": "chatter",
       "lines": [
@@ -502,7 +503,7 @@
         { "set": "too_light", "to": true },
         { "hide": "light_left" },
         { "talk": "light" },
-        { "countdown": "home_left", "for": "8:00" },
+        { "countdown": "home_left", "for": "6:00" },
         { "show": "home_left", "text": "@their_frequency.home_left", "like": "time" }
       ]
     },
@@ -556,6 +557,10 @@
     "nudge_3": {
       "when": { "all": [{ "value": "light_left", "at_most": 150 }, { "value": "targets", "equals": 0 }] },
       "do": [{ "talk": "nudge_3" }]
+    },
+    "chaos_3": {
+      "when": { "all": [{ "after": "4:30", "since": "reserve_wakes" }, { "not": { "value": "targets", "at_least": 3 } }] },
+      "do": [{ "talk": "chaos_3" }]
     },
     "platoon_lost": {
       "when": { "gone": "lantern" },

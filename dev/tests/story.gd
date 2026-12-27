@@ -2164,6 +2164,17 @@ func test_a_whole_side() -> void:
 	same([p.e.report().goals.all, p.e.report().goals.both, p.e.report().result], ["done", "done", "won"], "nobody is left or can come")
 
 
+func test_whoever_is_picked_gets_sent() -> void:
+	for only in ["waiting", "there"]:
+		var folder := copied("picked")
+		var path := folder + "/scenarios/bridge.json"
+		var s: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+		s.groups["late"] = {"side": s.groups.values()[0].side, "units": ["rifles"], "at": s.groups.values()[0].at, "waits": true}
+		s.events["late"] = {"when": {"after": "0:01"}, "do": [{"pick": ["late"], "only": only, "as": "next"}, {"send": "$next"}]}
+		put(path, JSON.stringify(s))
+		same(opened(folder)[1].found.any(func(one): return str(one).contains("no event ever sends")), only == "there", "picked among those who are %s" % only)
+
+
 func test_picking_by_chance() -> void:
 	var got := {}
 	for seed_ in 40:

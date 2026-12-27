@@ -119,8 +119,8 @@ func do_it(step: String) -> void:
 			if made is Dictionary and made.get("do", "story") in ["story", "destroy"] and not _enemies().is_empty():
 				var enemy: String = _enemies()[0]
 				var fields := {"do": "destroy", "group": mission.name_of(enemy)}
-				if str(made.get("text", "")) in ["", _say("new.goal_name")] or str(made.text).begins_with(_say("next.goal_name", {"who": ""})):
-					fields["text"] = _say("next.goal_name", {"who": mission.title(enemy)})
+				if str(made.get("text", "")) in ["", _say("new.goal_name"), window.quick.text_for(made)]:
+					fields["text"] = window.quick.text_for(fields)
 				mission.change(desk.chosen[0], fields)
 			elif not open.is_empty():
 				desk.tell(_say("next.fill_goal"))

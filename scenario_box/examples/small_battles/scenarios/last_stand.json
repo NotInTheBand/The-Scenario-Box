@@ -3,10 +3,10 @@
   "version": "0.1",
   "title": "@stand.title",
   "about": "@stand.about",
-  "minutes": 10,
+  "minutes": 8,
   "tried_with": [],
   "needs": [],
-  "note": "Shows attacks in waves, an optional goal, and help that arrives. The land is drawn: a chapel that stands alone, with trenches to the north, east and south, and open ground around it. x grows to the east, z to the south.",
+  "note": "Shows attacks in waves from a side that changes from start to start, a minute to prepare with a question, artillery that the player calls for, and help that arrives. The land is drawn: a chapel that stands alone, with trenches to the north, east and south, and open ground around it. x grows to the east, z to the south.",
   "map": {
     "code": "A1-0C2T-R0H0W1-F-BF",
     "game": "0.1.261",
@@ -37,24 +37,41 @@
       "starts": { "west_start": { "at": [-430, 19], "side": "west" }, "east_start": { "at": [124, 440], "side": "east" } }
     }
   },
-  "sides": { "west": { "led_by": "players" }, "east": { "led_by": "story" } },
+  "sides": {
+    "west": { "led_by": "players" },
+    "east": { "led_by": "story" }
+  },
   "seats": { "leader": { "side": "west", "name": "@seat.leader" } },
   "places": {
     "chapel": { "at": [0, 0], "radius": 60 },
     "east_field": { "at": [320, 40], "radius": 35 },
     "north_wood": { "at": [-40, -320], "radius": 35 },
     "south_track": { "at": [120, 320], "radius": 35 },
-    "west_road": { "at": [-400, 20], "radius": 30 }
+    "west_road": { "at": [-400, 20], "radius": 30 },
+    "north_field": { "at": [-20, -175], "radius": 28 },
+    "east_meadow": { "at": [185, 20], "radius": 28 },
+    "south_bend": { "at": [68, 185], "radius": 26 },
+    "west_wood": { "at": [-185, 205], "radius": 25 }
+  },
+  "values": {
+    "first_side": { "type": "number", "start": 1, "least": 1, "most": 2, "note": "1 is the east, 2 the north" },
+    "to_first": { "type": "number", "start": 0, "least": 0, "most": 120 },
+    "to_relief": { "type": "number", "start": 0, "least": 0, "most": 180 },
+    "shells": { "type": "number", "start": 2, "least": 0, "most": 2 },
+    "mines_south": { "type": "switch", "start": false },
+    "mines_north": { "type": "switch", "start": false },
+    "mines_east": { "type": "switch", "start": false }
   },
   "groups": {
     "riflemen": { "side": "west", "units": ["rifles", "rifles"], "at": "chapel", "people": ["okoro"], "seat": "leader" },
     "gunners": { "side": "west", "units": ["mg", "at"], "at": "chapel", "seat": "leader" },
     "first_wave": {
       "side": "east",
-      "units": ["rifles:6"],
+      "units": ["rifles"],
       "at": "east_field",
       "waits": true,
-      "order": { "do": "attack", "place": "chapel" }
+      "order": { "do": "attack", "place": "chapel" },
+      "note": "Comes from the east or the north, as `first_side` says. The second wave takes the other side"
     },
     "second_wave": {
       "side": "east",
@@ -77,59 +94,236 @@
       "waits": true,
       "owner": "ai",
       "order": { "do": "attack", "place": "chapel" }
+    },
+    "flank": {
+      "side": "east",
+      "units": ["rifles:6"],
+      "at": "west_wood",
+      "waits": true,
+      "with": { "difficulty": "hard" },
+      "order": { "do": "attack", "place": "chapel" }
     }
   },
   "goals": {
-    "hold_chapel": { "do": "story", "text": "@stand.goal" },
-    "keep_riflemen": { "do": "story", "optional": true, "text": "@stand.goal.squad" }
+    "hold_chapel": { "do": "story", "text": "@stand.goal", "place": "chapel" },
+    "keep_riflemen": { "do": "story", "optional": true, "unless_failed": true, "text": "@stand.goal.squad" }
   },
   "ends_by": "events",
+  "endings": {
+    "all_here": { "result": "won", "title": "@stand.all_here.title", "text": "@stand.all_here" },
+    "at_a_price": { "result": "won", "title": "@stand.at_a_price.title", "text": "@stand.at_a_price" }
+  },
+  "briefing": [
+    { "say": "@stand.brief.1", "who": "haven", "look": "chapel" },
+    { "say": "@stand.brief.2", "who": "haven", "look": "south_track" },
+    { "say": "@stand.brief.3", "who": "haven", "look": "west_road" },
+    { "draw": "circle", "at": "east_field", "ink": "red", "text": "@stand.brief.men" },
+    { "draw": "circle", "at": "north_wood", "ink": "red", "text": "@stand.brief.men" },
+    { "draw": "arrow", "from": "south_track", "to": "chapel", "ink": "red", "text": "@stand.brief.armour" },
+    { "draw": "arrow", "from": "west_road", "to": "chapel", "ink": "blue", "text": "@stand.brief.relief" }
+  ],
   "talks": {
     "opening": {
       "kind": "story",
       "lines": [
         { "who": "haven", "say": "@stand.opening.1", "by": "radio" },
-        { "who": "okoro", "say": "@stand.opening.2", "by": "radio" }
+        { "who": "haven", "say": "@stand.opening.4", "by": "radio" },
+        { "who": "okoro", "say": "@stand.opening.2", "by": "radio" },
+        { "who": "lenz", "say": "@stand.opening.3", "by": "near" }
+      ],
+      "then_ask": {
+        "text": "@stand.mines.ask",
+        "within": "0:25",
+        "asked": "west",
+        "choices": [
+          { "say": "@stand.mines.south", "set": { "mines_south": true }, "otherwise": true },
+          { "say": "@stand.mines.north", "set": { "mines_north": true } },
+          { "say": "@stand.mines.east", "set": { "mines_east": true } }
+        ]
+      }
+    },
+    "mines_laid": { "kind": "chatter", "lines": [{ "who": "lenz", "say": "@stand.mines_laid.1", "by": "near" }] },
+    "from_east": { "kind": "battle", "lines": [{ "who": "okoro", "say": "@stand.from_east.1", "by": "shout" }] },
+    "from_north": { "kind": "battle", "lines": [{ "who": "okoro", "say": "@stand.from_north.1", "by": "shout" }] },
+    "first_beaten": {
+      "kind": "chatter",
+      "lines": [
+        { "who": "lenz", "say": "@stand.first_beaten.1", "by": "near" },
+        { "who": "okoro", "say": "@stand.first_beaten.2", "by": "near" }
       ]
     },
-    "second": { "kind": "battle", "lines": [{ "who": "okoro", "say": "@stand.second.1", "by": "radio" }] },
+    "second_east": { "kind": "battle", "lines": [{ "who": "okoro", "say": "@stand.second_east.1", "by": "radio" }] },
+    "second_north": { "kind": "battle", "lines": [{ "who": "okoro", "say": "@stand.second_north.1", "by": "radio" }] },
+    "second_beaten": {
+      "kind": "chatter",
+      "lines": [
+        { "who": "lenz", "say": "@stand.second_beaten.1", "by": "near" },
+        { "who": "okoro", "say": "@stand.second_beaten.2", "by": "near" }
+      ]
+    },
     "third": {
       "kind": "story",
-      "lines": [
-        { "who": "okoro", "say": "@stand.third.1", "by": "radio" },
-        { "who": "haven", "say": "@stand.third.2", "by": "radio" }
-      ]
+      "lines": [{ "who": "okoro", "say": "@stand.third.1", "by": "radio" }, { "who": "haven", "say": "@stand.third.2", "by": "radio" }]
     },
-    "relief": { "kind": "story", "lines": [{ "who": "haven", "say": "@stand.relief.1", "by": "radio" }] }
+    "nearly": {
+      "kind": "chatter",
+      "lines": [{ "who": "lenz", "say": "@stand.nearly.1", "by": "near" }, { "who": "okoro", "say": "@stand.nearly.2", "by": "near" }]
+    },
+    "flank": { "kind": "battle", "lines": [{ "who": "lenz", "say": "@stand.flank.1", "by": "shout" }] },
+    "shells_on_the_way": { "kind": "battle", "lines": [{ "who": "haven", "say": "@stand.shells.1", "by": "radio" }] },
+    "shells_gone": { "kind": "battle", "lines": [{ "who": "haven", "say": "@stand.shells.2", "by": "radio" }] },
+    "relief": {
+      "kind": "story",
+      "lines": [
+        { "who": "haven", "say": "@stand.relief.1", "by": "radio" },
+        { "who": "okoro", "say": "@stand.relief.2", "by": "radio" },
+        { "who": "haven", "say": "@stand.relief.3", "by": "radio" }
+      ]
+    }
   },
   "events": {
     "opening": {
       "when": { "after": "0:02" },
-      "do": [{ "card": "@stand.title", "sub": "@stand.time" }, { "send": "first_wave" }, { "talk": "opening" }]
+      "do": [
+        { "card": "@stand.title", "sub": "@stand.time" },
+        { "set": "first_side", "to": "=math.random(1, 2)" },
+        { "countdown": "to_first", "for": "1:20" },
+        { "show": "to_first", "text": "@stand.to_first", "like": "time" },
+        { "show": "shells", "text": "@stand.shells", "like": "number" },
+        { "talk": "opening" }
+      ]
     },
+    "mines_south": {
+      "when": { "value": "mines_south" },
+      "do": [
+        { "lay_mines": "south_bend", "side": "west", "count": 14 },
+        { "mark": "@stand.mark.mines", "place": "south_bend", "ink": "blue" },
+        { "talk": "mines_laid" }
+      ]
+    },
+    "mines_north": {
+      "when": { "value": "mines_north" },
+      "do": [
+        { "lay_mines": "north_field", "side": "west", "count": 14 },
+        { "mark": "@stand.mark.mines", "place": "north_field", "ink": "blue" },
+        { "talk": "mines_laid" }
+      ]
+    },
+    "mines_east": {
+      "when": { "value": "mines_east" },
+      "do": [
+        { "lay_mines": "east_meadow", "side": "west", "count": 14 },
+        { "mark": "@stand.mark.mines", "place": "east_meadow", "ink": "blue" },
+        { "talk": "mines_laid" }
+      ]
+    },
+    "first": {
+      "when": { "ran_out": "to_first" },
+      "do": [
+        { "hide": "to_first" },
+        {
+          "if": { "value": "first_side", "equals": 1 },
+          "then": [{ "send": "first_wave", "at": "east_field" }, { "look": "east_field" }, { "talk": "from_east" }],
+          "else": [{ "send": "first_wave", "at": "north_wood" }, { "look": "north_wood" }, { "talk": "from_north" }]
+        }
+      ]
+    },
+    "first_beaten": { "when": { "gone": "first_wave" }, "do": [{ "wait": "0:04" }, { "talk": "first_beaten" }] },
     "second": {
-      "when": { "any": [{ "all": [{ "after": "2:00" }, { "gone": "first_wave" }] }, { "after": "3:00" }] },
-      "do": [{ "wait": "0:20" }, { "send": "second_wave" }, { "talk": "second" }]
+      "when": {
+        "any": [{ "all": [{ "after": "1:15", "since": "first" }, { "gone": "first_wave" }] }, { "after": "2:15", "since": "first" }]
+      },
+      "do": [
+        { "wait": "0:20" },
+        {
+          "if": { "value": "first_side", "equals": 1 },
+          "then": [{ "send": "second_wave", "at": "north_wood" }, { "look": "north_wood" }, { "talk": "second_north" }],
+          "else": [{ "send": "second_wave", "at": "east_field" }, { "look": "east_field" }, { "talk": "second_east" }]
+        }
+      ]
+    },
+    "second_beaten": {
+      "when": { "all": [{ "gone": "second_wave" }, { "not": { "alive": "third_wave" } }] },
+      "do": [{ "wait": "0:04" }, { "talk": "second_beaten" }]
     },
     "third": {
       "when": {
-        "any": [
-          { "all": [{ "after": "2:00", "since": "second" }, { "gone": "second_wave" }] },
-          { "after": "3:00", "since": "second" }
-        ]
+        "any": [{ "all": [{ "after": "1:30", "since": "second" }, { "gone": "second_wave" }] }, { "after": "2:30", "since": "second" }]
       },
-      "do": [{ "wait": "0:20" }, { "send": "third_wave" }, { "talk": "third" }]
+      "do": [
+        { "wait": "0:20" },
+        { "send": "third_wave" },
+        { "look": "south_track" },
+        { "talk": "third" },
+        { "countdown": "to_relief", "for": "2:20" },
+        { "show": "to_relief", "text": "@stand.to_relief", "like": "time" },
+        { "wait": "1:15" },
+        { "talk": "nearly" }
+      ]
     },
-    "relief_comes": { "when": { "after": "2:30", "since": "third" }, "do": [{ "send": "relief" }, { "talk": "relief" }] },
+    "flank": {
+      "note": "Only on hard",
+      "when": { "after": "0:50", "since": "third" },
+      "do": [
+        { "if": { "value": "difficulty", "equals": "hard" }, "then": [{ "send": "flank" }, { "look": "west_wood" }, { "talk": "flank" }] }
+      ]
+    },
+    "shells_north": {
+      "when": { "all": [{ "called": "@stand.call.north" }, { "value": "shells", "at_least": 1 }] },
+      "repeat": { "rest": "0:20", "most": 2 },
+      "do": [
+        { "add": "shells", "by": -1 },
+        {
+          "if": { "value": "shells", "at_least": 1 },
+          "then": [{ "talk": "shells_on_the_way", "meanwhile": true }],
+          "else": [{ "talk": "shells_gone", "meanwhile": true }]
+        },
+        { "wait": "0:08" },
+        { "fire": "north_field", "size": "medium", "for": "0:15" }
+      ]
+    },
+    "shells_east": {
+      "when": { "all": [{ "called": "@stand.call.east" }, { "value": "shells", "at_least": 1 }] },
+      "repeat": { "rest": "0:20", "most": 2 },
+      "do": [
+        { "add": "shells", "by": -1 },
+        {
+          "if": { "value": "shells", "at_least": 1 },
+          "then": [{ "talk": "shells_on_the_way", "meanwhile": true }],
+          "else": [{ "talk": "shells_gone", "meanwhile": true }]
+        },
+        { "wait": "0:08" },
+        { "fire": "east_meadow", "size": "medium", "for": "0:15" }
+      ]
+    },
+    "shells_south": {
+      "when": { "all": [{ "called": "@stand.call.south" }, { "value": "shells", "at_least": 1 }] },
+      "repeat": { "rest": "0:20", "most": 2 },
+      "do": [
+        { "add": "shells", "by": -1 },
+        {
+          "if": { "value": "shells", "at_least": 1 },
+          "then": [{ "talk": "shells_on_the_way", "meanwhile": true }],
+          "else": [{ "talk": "shells_gone", "meanwhile": true }]
+        },
+        { "wait": "0:08" },
+        { "fire": "south_bend", "size": "medium", "for": "0:15" }
+      ]
+    },
+    "no_more_shells": { "when": { "value": "shells", "equals": 0 }, "stays_true": "0:20", "do": [{ "hide": "shells" }] },
+    "relief_comes": {
+      "when": { "ran_out": "to_relief" },
+      "do": [{ "hide": "to_relief" }, { "send": "relief" }, { "look": "west_road" }, { "talk": "relief" }]
+    },
     "relieved": {
-      "when": { "any": [{ "enters": "chapel", "who": "relief" }, { "after": "2:00", "since": "relief_comes" }] },
-      "do": [{ "finish": "hold_chapel" }, { "wait": "0:03" }, { "end": "won", "why": "@stand.won" }]
+      "when": { "any": [{ "enters": "chapel", "who": "relief" }, { "after": "2:30", "since": "relief_comes" }] },
+      "do": [
+        { "finish": "hold_chapel" },
+        { "wait": "0:03" },
+        { "if": { "failed": "keep_riflemen" }, "then": [{ "end": "at_a_price" }], "else": [{ "end": "all_here" }] }
+      ]
     },
     "half_the_riflemen": { "when": { "half": "riflemen" }, "do": [{ "fail": "keep_riflemen" }] },
-    "riflemen_kept": {
-      "when": { "all": [{ "done": "hold_chapel" }, { "not": { "half": "riflemen" } }] },
-      "do": [{ "finish": "keep_riflemen" }]
-    },
     "chapel_lost": {
       "when": { "all": [{ "holds": "chapel", "side": "east" }, { "not": { "done": "hold_chapel" } }] },
       "stays_true": "0:30",
@@ -137,7 +331,7 @@
     },
     "men_lost": {
       "when": { "all": [{ "gone": "riflemen" }, { "gone": "gunners" }, { "not": { "done": "hold_chapel" } }] },
-      "do": [{ "end": "lost", "why": "@stand.lost_men" }]
+      "do": [{ "fail": "hold_chapel" }, { "end": "lost", "why": "@stand.lost_men" }]
     }
   }
 }

@@ -285,6 +285,35 @@ func _unit(unit: Variant) -> Dictionary:
 	return own_units[name] if own_units.has(name) else words.get("units", {}).get(name, {})
 
 
+## Whether players fight this side. Where people lead both, nobody is the enemy for everyone.
+func is_enemy(side: String) -> bool:
+	var led := led_by_players()
+	return led.size() == 1 and side != "" and side != led[0]
+
+
+func enemy_name(unit: Variant) -> String:
+	return say("new.enemy", unit_words(unit))
+
+
+## For texts: a unit's name as it is, and as it stands within a sentence.
+func unit_words(unit: Variant) -> Dictionary:
+	var name := unit_name(unit)
+	return {"unit": name, "small": name.left(1).to_lower() + name.substr(1)}
+
+
+## Whether a group is still called what the editor called it.
+func has_usual_name(id: String) -> bool:
+	var e: Variant = entry(id)
+	if part_of(id) != "groups" or e == null:
+		return false
+	var units: Array = e.units if e.get("units") is Array else []
+	var name := title(id)
+	return units.slice(0, 1).any(func(unit: Variant) -> bool:
+		return [unit_name(unit), enemy_name(unit)].any(func(usual: String) -> bool:
+			var rest := name.trim_prefix(usual)
+			return name.begins_with(usual) and (rest == "" or rest.begins_with(" ") and rest.substr(1).is_valid_int())))
+
+
 func men_in(unit: Variant) -> int:
 	if not unit is String:
 		return 0

@@ -206,15 +206,61 @@ func conditions_by_name() -> Array:
 	return out
 
 
-func _new_trigger(named: String, condition: Dictionary, step: Dictionary, before := Callable()) -> void:
+# --- When somebody comes -------------------------------------------------------------------------
+
+## The triggers that send this group in.
+func senders_of(group: String) -> Array:
+	return mission.ids("triggers").filter(func(id: String) -> bool: return _sends(mission.entry(id).get("do"), mission.name_of(group), 0))
+
+
+func _sends(what: Variant, name: String, deep: int) -> bool:
+	if what is Array:
+		return deep < 12 and what.any(func(one: Variant) -> bool: return _sends(one, name, deep + 1))
+	if not what is Dictionary:
+		return false
+	if what.get("send") is String and what.send == name:
+		return true
+	return deep < 12 and window.tell.inside(what).any(func(key: String) -> bool: return _sends(what.get(key), name, deep + 1))
+
+
+## "When do they come?" for a group that comes later: the trigger that sends it is whole with one click, and the map stays.
+func ask_when(group: String, near := _middle()) -> void:
+	var all := [[{"after": null}, say("comes.after"), "", say("comes.time"), "", say("comes.also_time")]]
+	for part in ["goals", "areas", "groups", "talks", "people", "values"]:
+		for id in mission.ids(part).slice(0, MOST):
+			for one in _what_happens(id) if id != group else []:
+				if not one[0].has("near"):
+					all.append([one[0], say("when.of", {"who": desk.title_of(id), "what": one[1]}), "", say("layer." + part), "", look.words.get("map.also." + str(one[0].keys()[0]), "")])
+	window.blank.choose_from(near, all, say("comes.search"), func(when: Dictionary) -> void:
+		var named := say("then.send", {"who": desk.title_of(group)}).left(48)
+		var step := {"send": mission.name_of(group)}
+		# What still has a blank is filled in at the trigger itself.
+		if when.values().has(null):
+			_new_trigger(named, when, step)
+		elif _make_trigger(named, when.duplicate(true), step) != "":
+			window.toast(say("comes.made", {"who": desk.title_of(group), "when": window.tell.plain(window.tell.condition(when, "when"))})))
+
+
+## Whether this trigger brings somebody whom the players would have to fight.
+func brings_enemies(id: String) -> bool:
+	var led: Array = mission.led_by_players()
+	return mission.ids("groups").any(func(group: String) -> bool: return not mission.side_of(group) in led and _sends(mission.entry(id).get("do"), mission.name_of(group), 0))
+
+
+func _make_trigger(named: String, condition: Dictionary, step: Dictionary, before := Callable()) -> String:
 	var out := [""]              # a function inside gets only copies of the plain variables outside
 	mission._as_one(say("do.add", {"what": say("one.trigger")}), func() -> void:
 		var when: Dictionary = before.call() if before.is_valid() else condition
 		if not when.is_empty():
-			out[0] = mission.add("events", {"name": named, "when": when, "do": [step] if not step.is_empty() else []}, named))
-	var made: String = out[0]
-	if made == "":
+			out[0] = mission.add("events", {"name": named.left(1).to_upper() + named.substr(1), "when": when, "do": [step] if not step.is_empty() else []}, named))
+	if out[0] == "":
 		window.toast(desk.edits.why)
+	return out[0]
+
+
+func _new_trigger(named: String, condition: Dictionary, step: Dictionary, before := Callable()) -> void:
+	var made := _make_trigger(named, condition, step, before)
+	if made == "":
 		return
 	desk.choose([made])
 	if window._mission_sheet.view == "script":
@@ -412,7 +458,19 @@ func text_for(goal: Dictionary) -> String:
 		return say("new.goal_name")
 	if goal.do == "reach" and goal.get("group") is String and goal.get("place") is String:
 		return say("goal.as.bring", {"who": mission.title("groups." + goal.group), "what": mission.title("places." + goal.place)})
+	if goal.do == "destroy" and about != "" and mission.has_usual_name(about):
+		return _the_enemy(about)
 	return say("goal.as." + goal.do, {"what": desk.title_of(about) if about != "" else "…"})
+
+
+# Players never hear of "Enemy rifle squad 2". So a group that the maker gave no name is called by where it stands.
+func _the_enemy(group: String) -> String:
+	var at: Variant = mission.stands(group)
+	var place: String = desk.place_at(at) if at is Vector2 else ""
+	if place != "":
+		return say("goal.as.destroy_at", {"place": place})
+	var units: Variant = mission.entry(group).get("units")
+	return say("goal.as.destroy_unit", mission.unit_words(units[0])) if units is Array and not units.is_empty() else say("goal.as.destroy_all")
 
 
 # From the map one stays on the map, because the next thing to do is usually there, too.

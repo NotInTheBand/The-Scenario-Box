@@ -235,6 +235,9 @@ func _press_with_tool(event: InputEventMouseButton) -> void:
 			if desk.is_outside(at):
 				desk.tell(desk.say("hint.outside"))
 				return
+			# The second half of a double click would put another one on top of the first.
+			if event.double_click and _just != "" and _just_at.distance_to(event.position) < STILL:
+				return
 			desk.edits.begin(desk.say("do.add", {"what": desk.kind_name(layer, desk.tool.kind)}))
 			_new = desk.add_with_tool(at)
 			if _new == "":
@@ -376,6 +379,9 @@ func _motion(event: InputEventMouseMotion, by: Vector2) -> void:
 				snapped = {}
 
 
+const STILL := 14.0              # pixels: so far may the mouse move after a click and still mean the same spot
+var _just := ""                  # what was placed last, as long as the mouse is still on it
+var _just_at := Vector2.ZERO
 var _free_hand := false
 var _box := false                # and it is a rectangle
 var _was_high := 0.0
@@ -440,6 +446,8 @@ func _release(event: InputEventMouseButton) -> void:
 		"aim":
 			desk.edits.finish()
 			desk.choose([_new])
+			_just = _new
+			_just_at = event.position
 			_new = ""
 		"free":
 			if _free_hand:
@@ -695,7 +703,7 @@ func draw(on: Control) -> void:
 		for id in wrong:
 			view.draw_thing(on, desk.layer_of(id), desk.entry(id), "bad")
 		if not wrong.is_empty():
-			_warn(on, pointer + Vector2(0, 44), look.again(wrong.values()[0]) if desk.chosen.size() == 1 else desk.say("hint.piece_wrong", {"count": wrong.size(), "all": desk.chosen.size()}))
+			_warn(on, pointer + Vector2(0, 44), desk.in_names(wrong.values()[0]) if desk.chosen.size() == 1 else desk.say("hint.piece_wrong", {"count": wrong.size(), "all": desk.chosen.size()}))
 	if doing == "band":
 		var box := Rect2(_from, Vector2.ZERO).expand(pointer)
 		on.draw_rect(box, Color(symbols.CHOSEN, 0.12))
@@ -739,6 +747,7 @@ func _draw_tape(on: Control) -> void:
 			if line.size() > 2 and long * view.zoom > 60.0:
 				view.write(on, view.to_screen(line[i - 1].lerp(line[i], 0.5)) + Vector2(0, -12), "%d m" % roundi(long), 12)
 		view.write(on, view.to_screen(line[-1]) + Vector2(0, -24), "%d m" % roundi(whole), 16)
+		view.write(on, view.to_screen(line[-1]) + Vector2(0, -44), desk.time_for(whole), 13)
 	for p in tape:
 		var at: Vector2 = view.to_screen(p)
 		on.draw_circle(at, 4.0, Color.WHITE, true, -1, true)
@@ -772,6 +781,33 @@ func _draw_plan(on: Control, line: PackedVector2Array) -> String:
 	return str(all.size())
 
 
+# Which way a trench or a gun looks, as an arrow. What stands up shows that in 3D by itself.
+func _draw_front(on: Control, layer: String, entry: Variant) -> void:
+	if layer != "works" or not entry is Dictionary or not desk.map_data.about("works", entry).get("faces", false):
+		return
+	var middle: Vector2 = desk.map_data.middle_of(layer, entry)
+	var line: PackedVector2Array = desk.map_data.points_of(layer, entry)
+	if line.size() > 1:
+		var half: float = desk.map_data.length_of(line) * 0.5
+		for i in range(1, line.size()):
+			var long := line[i - 1].distance_to(line[i])
+			if half <= long and long > 0.0:
+				middle = line[i - 1].lerp(line[i], half / long)
+				break
+			half -= long
+	var way: Vector2 = desk.map_data.direction(desk.map_data.facing_of(entry))
+	var from: Vector2 = view.to_screen(middle)
+	var ahead: Vector2 = view.to_screen(middle + way * 5.0) - from
+	if ahead.length() < 0.5:
+		return
+	ahead = ahead.normalized()
+	from += ahead * (14.0 if line.size() > 1 else 20.0)
+	var tip := from + ahead * 26.0
+	for stroke in [[DARK, 5.0], [symbols.CHOSEN, 2.4]]:
+		on.draw_line(from, tip, stroke[0], stroke[1], true)
+		on.draw_polyline(PackedVector2Array([tip - ahead.rotated(0.6) * 10.0, tip, tip - ahead.rotated(-0.6) * 10.0]), stroke[0], stroke[1], true)
+
+
 func _draw_handles(on: Control) -> void:
 	if desk.chosen_locked():
 		return
@@ -786,6 +822,8 @@ func _draw_handles(on: Control) -> void:
 			var box := Rect2(line[i] - Vector2(4.5, 4.5), Vector2(9, 9))
 			on.draw_rect(box, symbols.CHOSEN if i == point else Color.WHITE)
 			on.draw_rect(box, DARK, false, 1.4)
+	if desk.chosen.size() == 1 and doing != "turn":
+		_draw_front(on, desk.layer_of(desk.chosen[0]), desk.entry(desk.chosen[0]))
 	var hill := _hill_handles()
 	if not hill.is_empty() and not doing in ["move", "point"]:
 		var e: Dictionary = desk.entry(desk.chosen[0])
@@ -855,6 +893,9 @@ func _draw_draft(on: Control) -> void:
 			var long := draft[-1].distance_to(next)
 			if long * view.zoom > 30.0:
 				view.write(on, view.to_screen(draft[-1].lerp(next, 0.5)) + Vector2(0, -14), "%d m" % roundi(long))
+		if desk.tool.layer == "routes" and line.size() > 1:
+			var whole: float = desk.map_data.length_of(line)
+			view.write(on, view.to_screen(line[-1]) + Vector2(0, -26), "%d m, %s" % [roundi(whole), desk.time_for(whole)], 14)
 
 
 # On a ground of its own, because it is read over houses and trees.
@@ -871,6 +912,11 @@ func _warn(on: Control, at: Vector2, text: String) -> void:
 
 func _draw_next(on: Control) -> void:
 	var at: Vector2 = snapped.get("at", view.to_map(pointer))
+	# What was just placed is in the way of the next one until the mouse moves on. That isn't a mistake, so nobody hears of it.
+	if _just != "":
+		if desk.entry(_just) != null and (_just_at.distance_to(pointer) < STILL or thing_under(pointer) == _just):
+			return
+		_just = ""
 	match desk.tool_shape():
 		"line", "area":
 			if desk.paints():
@@ -903,4 +949,4 @@ func _draw_next(on: Control) -> void:
 					why = desk.trouble_with(desk.tool.layer, entry)
 				view.draw_thing(on, desk.tool.layer if not desk.tool.layer in ["areas", "routes"] else "places", entry, "ghost" if why == "" else "bad")
 				if why != "":
-					_warn(on, view.to_screen(at) + Vector2(0, 44), look.again(why))
+					_warn(on, view.to_screen(at) + Vector2(0, 44), desk.in_names(why))

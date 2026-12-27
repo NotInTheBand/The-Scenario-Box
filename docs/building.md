@@ -33,7 +33,7 @@ In a new mission without the guide on, a list on the right says **what comes nex
 
 ## 2. The map
 
-1. Size, season, towns, cities and high ground, then **Roll a map** until one fits. Or type the code of a map they know.
+1. Size, season, towns, cities and high ground, then **Roll a map** until one fits. A changed setting rolls by itself. Above the map stands what it is good for, such as holding a bridge or an ambush on a road, and a press shows where. The maps seen before stay below it, also after leaving the page. Or type the code of a map they know.
 2. **Use this map** opens the editor on the side **Map**.
 3. If they like: trenches, buildings, trees, walls, wrecks and craters, ready-made pieces such as a roadblock or a walled farm, whole streets or villages of houses with their roads, moving or taking away the houses the map has, bridges and causeways, yards around houses, or towns, roads, rivers, lakes, marshes, fords, woods, fields, high ground, hills and starting places of their own. The first change to a layer of the land makes that layer theirs.
 4. **Look in 3D** builds the map in the game in about half a minute. Everything can be built there as well: works, groups, areas, routes, triggers and the land. A house or a trench goes along while it is pulled. Hills rise, and roads, woods and fields change on the ground, while they are drawn. Other drawn land is see-through at first, and "Build it again" shows the new ground from the same spot. Esc leads back. **Tab** ("From above") shows the same battlefield as a map from straight above, with the whole flat map's hand on it, and Tab again leads back into 3D. On a wide screen **U** ("Side by side") shows flat map and 3D next to each other: work in either, and both show it at once.
@@ -47,6 +47,9 @@ The switch **Mission** (Ctrl+2) opens with **Groups**.
 1. Choose the side, choose a unit above the map, click. The player leads what is placed for their side, and the game's AI leads the other side.
    A click beside the map places nothing and says so. A group that ends up out there, for example after another map was chosen, is among the problems.
 2. On the right: more units, who leads it, whether it comes later, its first order. Below "Who leads it" a sentence says what they will do with that: the game's AI goes for the nearest enemies, and with an order to go, attack or hold it only takes the place as its aim. If it is told to hold, the check says that they may leave again, with a button that lets triggers lead them.
+   Told to **hold**, a group gets the area or town it stands in as its place. Other orders ask at once for what they need.
+   Under **Comes later** stands "Comes when": a list of goals, areas and groups, and one click makes the trigger that sends them. Once there is one, its words stand there and lead to it.
+   An enemy group is called "Enemy rifle squad" until the maker names it, and a goal to destroy it says where it stands: "Destroy the enemy at Weir".
 3. **Areas** and **Routes** are drawn the same way. Goals and orders need them.
 4. **New person** in a group gives a soldier a name, a skill and more. Somebody who only speaks needs no group. Under **People**, **Put them on the map…** gives one of those a place with a click: alone, on their feet, and led by triggers.
 5. With a group chosen, a right click on the map, an area or a route says where it goes first. If the game's AI led it, triggers lead it from then on, because the AI would do it in its own way.
@@ -71,7 +74,8 @@ An **area** lies still, goes with a group or a person, or is where a group last 
 1. On the map: choose an area, a group or a person and press **G**. The goal has everything it needs, also a text, and the map stays. A group of the players can be kept alive, or has to be brought to an area.
 2. Or **Goals**, New goal: a list of everything that could be a goal here, such as "Take Mill" or "Destroy Lookout". A few letters are enough to find it.
 3. **One after the other:** G on a goal, or "The next goal", makes one that opens once it is reached. The page of goals shows them further in, each with its triggers, and "When it is reached" adds one. Arrows change the order.
-4. Without a goal that has to be reached, or a trigger that ends the mission, it can't be played. The list of problems says so from the start.
+4. **Won too early:** enemies who are sent when the last goal is reached come for nothing, because the mission is won at that moment. A warning says so, with buttons for a goal that comes after it: hold the place, destroy those who come, or another one. With several goals open at once only the dry run can tell: "Play it through" says it then.
+5. Without a goal that has to be reached, or a trigger that ends the mission, it can't be played. The list of problems says so from the start.
 
 ## 5. What happens
 

@@ -8731,6 +8731,19 @@ func _broken_silence() -> void:
 	w.leave_dry_run()
 	edits.undo()
 	ok("one step back takes all of it away", edits.scenario.get("events", {}).is_empty() and edits.scenario.get("talks", {}).is_empty() and edits.scenario.places.size() == 1 and edits.scenario.get("people", {}).is_empty())
+	# Somebody who walks there and is too late is told to be too late, and not that the area is in the wrong place.
+	w.leave_dry_run()
+	mission.add("events", {"name": "Too soon", "when": {"after": "0:20"}, "do": [{"end": "lost"}]}, "too_soon")
+	mission.add("events", {"name": "At last", "when": {"enters": "far", "who": "west"}, "do": [{"card": "There"}]}, "at_last")
+	await t._wait(0.3)
+	w.dry_run()
+	await t._wait(0.3)
+	w.dry.play_through()
+	await _until(func() -> bool: return w.dry._ended, 20.0)
+	await t._wait(0.2)
+	var words := say("dry.missed_late", {"who": "West", "place": "Far", "far": "|"})
+	ok("they were still on the way: %s" % [w.dry._shows.map(func(one: Dictionary) -> String: return one.text)], w.dry._shows.any(func(one: Dictionary) -> bool: return one.text.begins_with(words.get_slice("|", 0))))
+	w.leave_dry_run()
 
 
 func _long_ways() -> void:

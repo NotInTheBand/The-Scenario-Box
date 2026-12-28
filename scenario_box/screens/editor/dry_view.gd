@@ -387,8 +387,18 @@ func _tell_outcome() -> void:
 			_shows.append({"text": mission.title("events." + n), "colour": look.ACCENT, "id": "events." + n})
 			var missed: Dictionary = review.missed(run.s, run.s.events.get(n), _tracks)
 			if not missed.is_empty():
-				_shows.append({"text": _say("missed", {"who": mission.shown("who", missed.who), "place": mission.title("places." + missed.place), "far": "%d m" % maxi(5, roundi(missed.far / 5.0) * 5)}),
+				var late: bool = report.ended and _was_coming(missed.place)
+				_shows.append({"text": _say("missed_late" if late else "missed", {"who": mission.shown("who", missed.who), "place": mission.title("places." + missed.place), "far": "%d m" % maxi(5, roundi(missed.far / 5.0) * 5)}),
 					"colour": look.WARN, "id": "places." + missed.place})
+
+
+# Whether somebody was still on their way there when it ended. Then the place is right and the time is short.
+func _was_coming(place: String) -> bool:
+	var sent := {}
+	for x in plan.then:
+		if x is Dictionary and x.get("walk") is String:
+			sent[x.walk] = x.get("to")
+	return sent.keys().any(func(n: String) -> bool: return sent[n] is String and sent[n] == place and run.groups.has(n) and run.is_walking(n))
 
 
 # What the dry run can't know. It says at least who meets whom, counting everybody who was on the field by now.

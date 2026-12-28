@@ -3922,6 +3922,7 @@
   "map.ready.question.about": "It becomes a talk with a question at its end. If nobody answers within 30 seconds, the second answer counts. You can change both in the talk. What comes of each answer is the next thing you choose.",
   "map.ready.question.also": "choice choose decision decide ask question answer yes no options branch dialogue",
   "map.ready.question.made": "Now Then… beside an answer says what comes of it.",
+  "map.dry.missed_late": "{who} was still on the way to {place} when it ended, {far} short. Let what ends it come later, or let them begin closer.",
   "map.dry.missed": "{who} came no nearer than {far} to {place}. Put the area on their way, or tell players why they should go there.",
   "map.dry.passed_nobody": "{who} got away and never came nearer than {far} to the players. Draw a way for them that leads past, or put the players closer.",
   "map.dry.no_way": "{who} can't get to {to}: water or a cliff lies in between, and no road, bridge, ford or ramp leads across.",

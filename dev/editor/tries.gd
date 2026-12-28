@@ -318,6 +318,7 @@ func _own_missions() -> void:
 	await _asked_on_the_page()
 	await _goal_after_goal()
 	await _long_mission()
+	await _for_the_other_side()
 	await _change_of_mind()
 	await _beginnings()
 	await _guided()
@@ -7884,6 +7885,41 @@ func _why_it_was_lost(log: Array, report: Dictionary) -> void:
 		mission.remove([id])
 	w.hear(before)
 	await t._wait(0.3)
+
+
+## Two players against each other: what West gets for the town, East gets, too.
+func _for_the_other_side() -> void:
+	print("--- the same for the other side")
+	w.open_file(t.box.path_join("starters"), "a_town_for_two", true)
+	await t._wait(0.5)
+	await escape()
+	w.set_work("mission")
+	desk.take_layer("triggers")
+	await t._wait(0.3)
+	for one in [["west_tank", "Tank of West", "west", "first"], ["east_tank", "Tank 2", "east", "second"]]:
+		mission.add("groups", {"name": one[1], "side": one[2], "units": ["rifles"], "at": one[2] + "_start", "seat": one[3], "waits": one[2] == "west"}, one[0])
+	mission.add("goals", {"side": "west", "do": "hold", "place": "town", "for": "2:00", "text": "West holds the town with its tank", "group": "west_tank"}, "west_tank_goal")
+	var once: String = mission.add("events", {"name": "West has the town, not East", "when": {"all": [{"holds": "town", "side": "west"}, {"not": {"holds": "town", "side": "east"}}]},
+		"do": [{"send": "west_tank"}, {"card": "West gets a tank", "to": "first"}, {"start": "west_tank_goal"}, {"order": "west_squad", "do": "move", "place": "west_start"}, {"finish": "west_holds"}]}, "west_gets_a_tank")
+	ok("the trigger is there", once != "")
+	desk.choose([once])
+	await t._wait(0.3)
+	await t.push(say("same_for.open"))
+	ok("the goal of West's tank goes along", w.same_for.of == "groups.west_tank" and "goals.west_tank_goal" in w.same_for.own)
+	await t.push("Tank 2")
+	await t._wait(0.1)
+	await t.shot("47-for-the-other-side")
+	await t.push(say("same_for.go_one"))
+	await t._wait(0.3)
+	var now: Variant = mission.entry(desk.chosen[0]) if desk.chosen.size() == 1 and desk.chosen[0] != once else {}
+	ok("sides and roles are turned round", now.get("when") == {"all": [{"holds": "town", "side": "east"}, {"not": {"holds": "town", "side": "west"}}]} and now.do[0].send == "east_tank" and now.do[1].to == "second")
+	ok("and so are the words", now.get("name") == "East has the town, not West" and mission.read(now.do[1].card) == "East gets a tank")
+	var goal: Variant = mission.entry("goals." + str(now.do[2].start))
+	ok("its goal is the other side's", goal != null and goal.side == "east" and goal.group == "east_tank" and mission.read(goal.text) == "East holds the town with its tank")
+	ok("what is there for each side changes places", now.do[3].order == "east_squad" and now.do[3].place == "east_start" and now.do[4].finish == "east_holds")
+	ok("its tank comes later, too", mission.entry("groups.east_tank").get("waits") == true)
+	ok("nothing is wrong with them", w.found.filter(func(f: Dictionary) -> bool: return f.level == "error").is_empty())
+	ok("West's own stays as it was", mission.entry(once).do[0].send == "west_tank" and mission.entry("goals.west_tank_goal").side == "west" and edits.scenario.sides.keys() == ["west", "east"])
 
 
 ## A long mission: choose several triggers, order and folders, and "The same for others".

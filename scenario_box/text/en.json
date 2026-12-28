@@ -3978,6 +3978,7 @@
   "map.same_for.for": "take",
   "map.same_for.own": "Each gets its own",
   "map.same_for.own_about": "What isn't ticked is shared by all of them. If there is one with the right name already, it is taken.",
+  "map.same_for.turned": "For the other side, {one} and {other} change places in it.",
   "map.same_for.go": "Write {count} triggers",
   "map.same_for.go_one": "Write one trigger",
   "map.triggers.find": "Show only triggers with these words",

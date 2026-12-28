@@ -2,6 +2,8 @@ extends RefCounted
 ## The same triggers once more for others: what truck 1 does, trucks 2 to 5 do as well. The copies name the other group, person or
 ## area wherever the chosen triggers name this one, also in their names and texts. A switch, counter, talk or goal that belongs to
 ## it, such as "Truck 1 full", can get a copy for each, too. What comes out are plain triggers.
+## If the other is on another side, the copy is turned round: where West holds the town and gets its tank, East holds it and gets
+## its own.
 
 const FOR := ["groups", "people", "places"]
 const OWN := ["values", "talks", "goals"]
@@ -72,6 +74,8 @@ func make() -> Array:
 			if some.is_empty():
 				return
 			made.append_array(some)
+			for id in some:
+				_send_later(mission.entry(id))
 		var order := []
 		for n in mission.all_of("events").keys():
 			if not "events." + n in made:
@@ -85,6 +89,15 @@ func make() -> Array:
 	desk.choose(made)
 	window.toast(say("made_one" if made.size() == 1 else "made", {"count": made.size()}), 5.0)
 	return made
+
+
+# Whoever is sent in by a copy comes later, too, as deep in the steps as it may be.
+func _send_later(value: Variant) -> void:
+	if value is Dictionary and value.has("send"):
+		window.quick.comes_later(value)
+	for inside in value.values() if value is Dictionary else (value if value is Array else []):
+		if inside is Dictionary or inside is Array:
+			_send_later(inside)
 
 
 # --- What becomes of it --------------------------------------------------------------------------
@@ -162,8 +175,10 @@ func _copies(other: String) -> Array:
 	if small.rename(of, other) == "":
 		desk.edits.why = small.why
 		return []
+	var turned := _turned(other)
+	_turn(small, turned)
 	var new_own := {}                  # its id -> its new name
-	for id in own:
+	for id in own.filter(func(id: String) -> bool: return not turned.any(func(pair: Array) -> bool: return id in pair)):
 		var name := _name_for(mission.name_of(id), other)
 		new_own[id] = name
 		var there: bool = mission.entry(mission.part_of(id) + "." + name) != null
@@ -180,13 +195,49 @@ func _copies(other: String) -> Array:
 	var out := []
 	for id in chosen:
 		var e: Dictionary = _in_its_words(small.entry("events." + names[id]), other)
-		if with_name(mission.title(id), mission.title(of), "_") == mission.title(id):
+		if _in_its_words(mission.title(id), other, "name") == mission.title(id):
 			e["name"] = ("%s (%s)" % [mission.title(id).left(30), mission.title(part + "." + other)]).left(48)
 		var made: String = mission.add("events", e, names[id])
 		if made == "":
 			return []
 		out.append(made)
 	return out
+
+
+# The sides of this one and of the other if they aren't the same, the roles if each of the two has one, and what is there for
+# each side: "Start of West" and "Start of East". [[id, id], ...]
+func _turned(other: String) -> Array:
+	var part: String = mission.part_of(of)
+	var ours: String = mission.side_of(of)
+	var theirs: String = mission.side_of(part + "." + other)
+	if not part in ["groups", "people"] or ours == "" or theirs == "" or ours == theirs or not mission.all_of("sides").has_all([ours, theirs]):
+		return []
+	var out := [["sides." + ours, "sides." + theirs]]
+	var seats := [ours, theirs].map(func(side: String) -> Array: return mission.ids("seats").filter(func(id: String) -> bool: return mission.side_of(id) == side))
+	if seats[0].size() == 1 and seats[1].size() == 1:
+		out.append([seats[0][0], seats[1][0]])
+	for id in _named_in(chosen):
+		if id == of or mission.entry(id) == null or not mission.part_of(id) in FOR + OWN or out.any(func(pair: Array) -> bool: return id in pair):
+			continue
+		for one in mission.ids(mission.row_of(id)):
+			if one != id and one != part + "." + other and _is_opposite(id, one, ours, theirs):
+				out.append([id, one])
+				break
+	return out
+
+
+func _is_opposite(id: String, one: String, ours: String, theirs: String) -> bool:
+	return with_name(mission.name_of(id), ours, theirs) == mission.name_of(one) or with_name(mission.title(id), mission.title("sides." + ours), mission.title("sides." + theirs)) == mission.title(one)
+
+
+# Each takes the name of its opposite. Only the small mission hears of it.
+func _turn(small: RefCounted, turned: Array) -> void:
+	for pair in turned:
+		var a: String = mission.name_of(pair[0])
+		var b: String = mission.name_of(pair[1])
+		var between: String = small.rename(pair[0], "between_the_two")
+		if between != "" and small.rename(pair[1], a) != "":
+			small.rename(between, b)
 
 
 # The other's name in everything that people read.
@@ -201,6 +252,8 @@ func _in_its_words(value: Variant, other: String, key := "") -> Variant:
 	if value is String and key in TEXTS:
 		var words: String = mission.words_of.call(value) if value.begins_with("@") else value
 		var now := with_name(words, mission.title(of), mission.title(mission.part_of(of) + "." + other))
+		for pair in _turned(other):
+			now = with_name(with_name(with_name(now, mission.title(pair[0]), "\u0001"), mission.title(pair[1]), mission.title(pair[0])), "\u0001", mission.title(pair[1]))
 		return now if now != words else value
 	return value
 
@@ -251,6 +304,13 @@ func _fill() -> void:
 
 func _fill_foot() -> void:
 	parts.clear(_foot)
+	for other in others:
+		var turned := _turned(other)
+		if not turned.is_empty():
+			var told: Label = look.paragraph(say("turned", {"one": mission.title(turned[0][0]), "other": mission.title(turned[0][1])}), 2, 13, look.SOFT)
+			told.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			_foot.add_child(told)
+			break
 	_foot.add_child(parts.button(look.say("map.pick.cancel"), window._drop_sheet))
 	var count := chosen.size() * others.size()
 	var go: Button = parts.main_button(look.say("map.ready.go") if count == 0 else say("go_one" if count == 1 else "go", {"count": count}), make)

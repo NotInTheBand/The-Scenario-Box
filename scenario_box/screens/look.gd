@@ -38,6 +38,8 @@ var larger := 1.0                 # only for a twin: see `share`
 ## Nothing may move or fade by itself. `appear` and `leave` ask for it, and whoever moves something has to ask, too.
 var calm := false
 var strong := false
+## Enemies are to be known by their shape, too, not only by their colour. Who draws signs hands it to symbols.gd.
+var shapes := false
 ## How much longer the player wants to have for reading, 1 for normal.
 var pace := 1.0
 var _usual := {}
@@ -59,6 +61,7 @@ func follow(settings: RefCounted) -> void:
 	calm = settings.value("calm")
 	pace = settings.value("reading") / 100.0
 	strong = settings.value("contrast")
+	shapes = settings.value("side_shapes")
 	for colour in STRONG:
 		set(colour, STRONG[colour] if strong else _usual[colour])
 
@@ -78,6 +81,7 @@ func share(other: RefCounted) -> void:
 	other.larger = big
 	other.calm = calm
 	other.strong = strong
+	other.shapes = shapes
 	for colour in STRONG:
 		other.set(colour, get(colour))
 
@@ -252,6 +256,8 @@ func button(text: String, main := false) -> Button:
 	for b in [plain_box, lit, off]:
 		b.set_border_width_all(1)
 		b.border_color = LINE if strong else Color(1, 1, 1, 0.14)
+	if strong:                       # what can't be pressed has no frame, or it looks like the others
+		off.border_color = Color.TRANSPARENT
 	made.add_theme_stylebox_override("normal", plain_box)
 	made.add_theme_stylebox_override("hover", lit)
 	made.add_theme_stylebox_override("pressed", lit)

@@ -1057,7 +1057,7 @@ func test_mods() -> void:
 # Only game/lobby.gd's way out of a match, with a made-up connection.
 func test_the_connection_ends_with_the_match() -> void:
 	var net := GDScript.new()
-	net.source_code = "extends RefCounted\nstatic var session = null\nstatic var role := 0\nvar stops := 0\nfunc stop(_why := \"\") -> void:\n\tstops += 1\n\trole = 0\nstatic func is_host() -> bool: return role == 1\nstatic func is_client() -> bool: return role == 2\n"
+	net.source_code = "extends RefCounted\nstatic var session = null\nstatic var role := 0\nvar stops := 0\nvar my_team := 0\nfunc stop(_why := \"\") -> void:\n\tstops += 1\n\trole = 0\nstatic func is_host() -> bool: return role == 1\nstatic func is_client() -> bool: return role == 2\n"
 	net.reload()
 	var session = net.new()
 	net.set("session", session)
@@ -1079,6 +1079,14 @@ func test_the_connection_ends_with_the_match() -> void:
 	lobby._connected = true
 	lobby.end_match()
 	is_true(session.stops == 1 and not lobby._connected, "nothing is closed if the match never opened")
+	session.my_team = 1
+	lobby._connected = true
+	lobby._before = {"my_team": 0}
+	lobby.end_match()
+	is_true(session.my_team == 0 and lobby._before.is_empty(), "and the side noted for it goes")
+	session.my_team = 1
+	lobby.end_match()
+	is_true(session.my_team == 1, "but only once")
 	net.set("session", null)
 	lobby.free()
 
@@ -1086,6 +1094,7 @@ func test_the_connection_ends_with_the_match() -> void:
 class MadeUpField:
 	var net: GDScript
 	func script(_path: String) -> GDScript: return net
+	func game(): return null
 
 
 func test_leaving() -> void:

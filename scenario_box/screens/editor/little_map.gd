@@ -261,5 +261,9 @@ func _draw_groups(on: Control) -> void:
 	var sides: Array = scenario.sides.keys() if scenario.get("sides") is Dictionary else []
 	for group in _groups():
 		var at: Vector2 = map.put() * (group[0] as Vector2)
+		if symbols.shapes and sides.find(group[1]) > 0:
+			on.draw_colored_polygon(symbols.diamond(at, DOT * 1.9 + 1.4), Color.WHITE)
+			on.draw_colored_polygon(symbols.diamond(at, DOT * 1.9), symbols.RED)
+			continue
 		on.draw_circle(at, DOT + 1.0, Color.WHITE, true, -1.0, true)
 		on.draw_circle(at, DOT, symbols.BLUE if sides.find(group[1]) <= 0 else symbols.RED, true, -1.0, true)

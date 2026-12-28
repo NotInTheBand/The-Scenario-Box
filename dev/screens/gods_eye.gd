@@ -33,6 +33,7 @@ func _ready() -> void:
 	settings.put("text_size", int(options.get("text", "100")))
 	settings.put("contrast", options.has("contrast"))
 	settings.put("calm", options.has("calm"))
+	settings.put("side_shapes", options.has("shapes"))
 	look.follow(settings)
 	stage = preload("res://gods_eye_stage.gd").new()
 	stage.look = look

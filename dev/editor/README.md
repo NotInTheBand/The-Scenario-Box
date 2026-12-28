@@ -4,14 +4,14 @@ A small Godot project that opens the editor's window, clicks, drags and types as
 
 ```
 godot --path dev/editor -- --play                    # use the editor yourself
-godot --path dev/editor                              # all tries, about 6 minutes
-godot --headless --path dev/editor -- --only=land    # one part of them, or one of three heaps: first_half, second_half, own_missions
+godot --path dev/editor                              # all tries, about 20 minutes
+godot --headless --path dev/editor -- --only=land    # one part of them, or one of four heaps: first_half, second_half, with_sounds, own_missions
 godot --path dev/editor -- --shots=/some/folder      # also save pictures (the folder has to be there)
 ```
 
 It ends with "All tries passed." or names what failed, and the exit code says the same. A mistake inside a script counts as a failure. On a computer without a screen, put `xvfb-run -a` in front, or use `--headless`, which takes no pictures.
 
-- The parts are the functions in `tries.gd`. Each can run alone with `--only=`, so several can run side by side; `first_half`, `second_half` and `own_missions` (those that begin a mission of their own) are all of them. `undo_everything` needs all that came before it. `at_random` clicks, pulls and presses keys at random for a minute, and isn't in the halves. After joining work of several people, run it with a few numbers: `SEED=3 godot --path dev/editor -- --only=at_random`.
+- The parts are the functions in `tries.gd`. Each can run alone with `--only=`, so several can run side by side; `first_half`, `second_half`, `with_sounds` and `own_missions` (those that begin a mission of their own) are all of them. `undo_everything` needs all that came before it. `at_random` clicks, pulls and presses keys at random for a minute, and isn't in the halves. After joining work of several people, run it with a few numbers: `SEED=3 godot --path dev/editor -- --only=at_random`.
   - `moving_the_view`
   - `draw_works`
   - `choose_and_move`

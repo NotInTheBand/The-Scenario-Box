@@ -430,6 +430,13 @@ func _take_place(instead: Dictionary) -> int:
 	return instead.size()
 
 
+## Another file for one that is missing, wherever the mission names it.
+func choose_instead(file: String, near: Rect2) -> void:
+	choose(near, "png" if file.get_extension() == "png" else "sound", null, func(other: Variant) -> void:
+		if other is String and other != "":
+			_take_place({file: other}), false)
+
+
 static func _with_others(value: Variant, instead: Dictionary, deep: int) -> Variant:
 	if value is String:
 		return instead.get(value, value)

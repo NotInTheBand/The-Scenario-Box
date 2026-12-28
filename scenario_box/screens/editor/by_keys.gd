@@ -90,6 +90,14 @@ func in_part(event: InputEventKey, writing: bool) -> bool:
 	return good or led and not writing
 
 
+## The keys go to this one, which stands in their panel, wherever what they pressed has gone.
+func go(to: Variant) -> void:
+	if part == null or not is_instance_valid(to) or not to.is_inside_tree():
+		return
+	_go(to)
+	_place = maxi(in_reach(part).find(to), 0)
+
+
 ## Gives this one the focus without showing it, so that Enter presses it.
 func ready(button: Control, seen := false) -> void:
 	_take(button, not seen)

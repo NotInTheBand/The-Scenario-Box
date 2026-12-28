@@ -9,6 +9,8 @@ var player: Node                     # music.gd, once something was played
 var _shown_last := ""                # whose panel was there last
 var _hears := ""                     # the id of what is played
 var _bars := {}                      # id -> {"line": Label, "row": Control}: what tells how far it is
+var _follows := []                   # [id, place, "up" or "down"]: the track that the keys have just moved, so that they go with it
+var _keys_on: Button                 # its button, while the panel is built
 var _spots := []                     # the same for the tracks in the panel: [{id, i, line}]
 
 
@@ -148,7 +150,7 @@ func came(files: Array) -> int:
 	for key in made.keys():
 		if made[key] == null:
 			made.erase(key)
-	var id: String = media.mission.add("music", made, str(files[0]).get_file().get_basename())
+	var id: String = media.mission.add("music", made, _title_of(files))
 	if id == "":
 		media.sheet.desk.tell(media.sheet.desk.edits.why)
 		return 0
@@ -164,6 +166,14 @@ static func _by_number(files: Array) -> Array:
 	var out := files.duplicate()
 	out.sort_custom(func(a: String, b: String) -> bool: return a.naturalnocasecmp_to(b) < 0)
 	return out
+
+
+# One file gives its name to the music. Several that differ only in their number give what they share: "night_patrol".
+static func _title_of(files: Array) -> String:
+	var name: String = str(files[0]).get_file().get_basename()
+	var without := func(f: Variant) -> String: return str(f).get_file().get_basename().rstrip("0123456789").rstrip("_- ")
+	var stem: String = without.call(files[0])
+	return stem if files.size() > 1 and stem != "" and files.all(func(f: Variant) -> bool: return without.call(f) == stem) else name
 
 
 # What tells long names apart is mostly at their end, so it is the middle that goes.
@@ -189,15 +199,7 @@ func panel(details: Object, e: Dictionary) -> void:
 	if all.size() > 1 and id == _hears:
 		row.add_child(parts.button(say("queue.next"), next, "next"))
 	details._all.add_child(row)
-	details._all.add_child(look.paragraph(say("music.file" if all.size() < 2 else ("queue.any_order" if details.mission._yes(e.get("shuffle")) else "queue.order")), 2, 14, look.SOFT))
-	for i in mini(all.size(), most() + 5):
-		_track(details, id, all, i)
-	var add: Button = parts.button(say("queue.add"), Callable(), "plus", say("queue.add_tip"))
-	add.pressed.connect(func() -> void: media.choose(add.get_global_rect(), "sound", null, func(some: Variant) -> void:
-		if some is Array:
-			add_tracks(id, some), false, false, true))
-	add.disabled = all.size() >= most()
-	details._all.add_child(add)
+	# Before the tracks: below twenty of them nobody finds it.
 	var when: VBoxContainer = look.column(2)
 	var now: Array = media.moments_of(e)
 	for moment in ["briefing", "battle"] + details.mission.options("ending").slice(0, 12).map(func(o: Array) -> String: return o[0]):
@@ -211,6 +213,15 @@ func panel(details: Object, e: Dictionary) -> void:
 	var by_trigger: Button = parts.button(say("queue.trigger"), Callable(), "plus", say("queue.trigger_tip"))
 	by_trigger.pressed.connect(func() -> void: media.window.quick.ask_what_happens(by_trigger.get_global_rect(), {"music": media.mission.name_of(id)}))
 	details._all.add_child(by_trigger)
+	details._all.add_child(look.paragraph(say("music.file" if all.size() < 2 else ("queue.any_order" if details.mission._yes(e.get("shuffle")) else "queue.order")), 2, 14, look.SOFT))
+	for i in mini(all.size(), most() + 5):
+		_track(details, id, all, i)
+	var add: Button = parts.button(say("queue.add"), Callable(), "plus", say("queue.add_tip"))
+	add.pressed.connect(func() -> void: media.choose(add.get_global_rect(), "sound", null, func(some: Variant) -> void:
+		if some is Array:
+			add_tracks(id, some), false, false, true))
+	add.disabled = all.size() >= most()
+	details._all.add_child(add)
 	if all.size() > 1:
 		details._yes_no(say("queue.shuffle"), details.mission._yes(e.get("shuffle")), func(on: bool) -> void: details._change({"shuffle": true if on else null}))
 	if all.size() > 1 or e.has("fade") or e.has("pause"):
@@ -224,6 +235,10 @@ func panel(details: Object, e: Dictionary) -> void:
 	details._yes_no(say("music.again" if all.size() < 2 else "queue.again"), not details.mission._yes(e.get("once")), func(on: bool) -> void: details._change({"once": null if on else true}))
 	details._all.add_child(look.paragraph(say("queue.by_step"), 6, 13, look.FAINT))
 	_tell()
+	if _keys_on != null:
+		media.window.by_keys.go.call_deferred(_keys_on)
+	_keys_on = null
+	_follows = []
 
 
 func _track(details: Object, id: String, all: Array, i: int) -> void:
@@ -248,9 +263,13 @@ func _track(details: Object, id: String, all: Array, i: int) -> void:
 	_spots.append({"id": id, "i": i, "name": name_, "long": long})
 	if all.size() > 1:
 		for way in [["up", -1], ["down", 1]]:
-			var made: Button = parts.button("", move_track.bind(id, i, i + way[1]), way[0], say("queue." + way[0]))
+			var made: Button = parts.button("", func() -> void:
+				_follows = [id, i + way[1], way[0]] if media.window.by_keys.part != null else []
+				move_track(id, i, i + way[1]), way[0], say("queue." + way[0]))
 			made.disabled = i + way[1] < 0 or i + way[1] >= all.size()
 			row.add_child(made)
+			if _follows.slice(0, 2) == [id, i] and not made.disabled and (_keys_on == null or way[0] == _follows[2]):
+				_keys_on = made
 		row.add_child(parts.button("", drop_track.bind(id, i), "cross", say("queue.drop")))
 	# Five buttons and a name stand in one line of the narrow panel.
 	for one in row.get_children():
@@ -301,7 +320,8 @@ func play(id: String) -> void:
 		media.add_child(player)
 	media.window.sound.let_go()
 	media.window.sound.volumes.music = 100.0
-	player.begin(media.mission.all_of("music"), func(file: Variant) -> Variant: return media.files.media_reader.sound(media.files.pack_reader(), file))
+	player.begin(media.mission.all_of("music"), func(file: Variant) -> Variant: return media.files.media_reader.sound(media.files.pack_reader(), file),
+		func(file: Variant) -> float: return media.files.media_reader.seconds(media.files.pack_reader(), file))
 	player.play(media.mission.name_of(id), 0.0)
 	if player.now().is_empty():
 		media.sheet.desk.tell(say("media.cant_play"))

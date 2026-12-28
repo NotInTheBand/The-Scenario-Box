@@ -11,8 +11,8 @@ var edits: RefCounted:
 	get: return w.desk.edits
 
 
-## `part`: only this one, after a map was chosen. So several can run side by side. "first_half", "second_half" and
-## "own_missions" are all of them together, which is what dev/check.py does.
+## `part`: only this one, after a map was chosen. So several can run side by side. "first_half", "second_half",
+## "with_sounds" and "own_missions" are all of them together, which is what dev/check.py does.
 func run(part := "") -> void:
 	await _start_and_picker()
 	if part == "second_half":
@@ -76,6 +76,7 @@ func run(part := "") -> void:
 	await _larger_text()
 	if part == "":
 		await _second_half()
+		await _with_sounds()
 		await _own_missions()
 
 
@@ -273,13 +274,6 @@ func _second_half() -> void:
 	await _side_by_side()
 	await _roles()
 	await _unit_types()
-	await _sounds_and_faces()
-	await _sounds_around()
-	await _voices()
-	await _voices_by_keys()
-	await _how_they_talk()
-	await _own_recordings()
-	await _music_queue()
 	await _posts_and_orders()
 	await _quick_ways()
 	await _ready_made()
@@ -291,6 +285,16 @@ func _second_half() -> void:
 	await _dry_run()
 	await _dry_calls()
 	await _rest_of_the_format()
+
+
+func _with_sounds() -> void:
+	await _sounds_and_faces()
+	await _sounds_around()
+	await _voices()
+	await _voices_by_keys()
+	await _how_they_talk()
+	await _own_recordings()
+	await _music_queue()
 
 
 ## These begin missions of their own, so nothing that counts on the one before comes after them.
@@ -5340,6 +5344,11 @@ func _music_queue() -> void:
 	await _files_are_in()
 	ok("one more goes to the chosen one", music.tracks(mission.entry(id)).size() == 4 and mission.ids("music").filter(func(one_: String) -> bool: return one_.begins_with("music.")).size() == 1)
 	edits.undo()
+	await _until(func() -> bool: w._wait_check = 0.0; return w.found.any(func(f: Dictionary) -> bool: return f.get("id") == id))
+	var ways: Array = w.found.filter(func(f: Dictionary) -> bool: return f.get("id") == id).map(func(f: Dictionary) -> Array: return w.mend.ways(f))[0]
+	ways[0][1].call()
+	ok("music that nothing plays begins with the battle by one click", mission.entry(id).get("for") == "battle" and ways.size() == 2)
+	edits.undo()
 	ok("which can be undone", music.tracks(mission.entry(id)).size() == 3)
 	await t._wait(0.2)
 	await t.push(say("queue.trigger"))
@@ -5358,6 +5367,21 @@ func _music_queue() -> void:
 	mission.change(id, {"loudness": null})
 	desk.choose([])
 	await t._wait(0.1)
+	# A track whose file is gone.
+	mission.change(id, {"files": ["media/drums.ogg", "media/gone.ogg", "media/brass.ogg"], "for": "battle"})
+	w._wait_check = 0.0
+	await _until(func() -> bool: return w.found.any(func(f: Dictionary) -> bool: return f.get("raw", "").contains("gone.ogg")))
+	var gone: Dictionary = w.found.filter(func(f: Dictionary) -> bool: return f.get("raw", "").contains("gone.ogg"))[0]
+	ways = w.mend.ways(gone)
+	ok("a track that is missing is named, and can go or be replaced: %s" % gone.text, gone.id == id and gone.text.contains("gone.ogg") and gone.text.contains("can be played") and ways.size() == 2)
+	ways[1][1].call()
+	ok("gone", music.tracks(mission.entry(id)) == ["media/drums.ogg", "media/brass.ogg"])
+	edits.undo()
+	ways[0][1].call()
+	await _take("low_strings.ogg")
+	ok("or another one: %s" % [music.tracks(mission.entry(id))], music.tracks(mission.entry(id)) == ["media/drums.ogg", "media/low_strings.ogg", "media/brass.ogg"])
+	mission.change(id, {"files": ["media/drums.ogg", "media/brass.ogg", "media/low_strings.ogg"], "for": null})
+	desk.choose([])
 	mission.add("music", {"file": "media/alarm.ogg"}, "Alarm")
 	desk.choose(["music.alarm"])
 	await t._wait(0.2)
@@ -5389,6 +5413,19 @@ func _music_queue() -> void:
 	music.move_track(id, 7, 0)
 	music.drop_track(id, 9)
 	ok("but never out of the list", music.tracks(mission.entry(id)).size() == 3)
+	# Without a mouse: the keys go along with the track.
+	await t._wait(0.2)
+	await t.key(KEY_F4)
+	w.by_keys.go(w.by_keys.in_reach(w._right).filter(func(c: Control) -> bool: return c.tooltip_text == say("queue.down"))[0])
+	for i in 2:
+		await t.key(KEY_ENTER)
+		await t._wait(0.2)
+	ok("two presses of Enter move a track down twice", music.tracks(mission.entry(id)) == ["media/drums.ogg", "media/brass.ogg", "media/low_strings.ogg"])
+	for i in 2:
+		await t.key(KEY_ENTER)
+		await t._wait(0.2)
+	ok("and at the foot of the list they lead up again", music.tracks(mission.entry(id)) == ["media/low_strings.ogg", "media/drums.ogg", "media/brass.ogg"])
+	await t.key(KEY_ESCAPE)
 	await t._wait(0.2)
 	await t.push(say("queue.play"))
 	await t._wait(0.3)

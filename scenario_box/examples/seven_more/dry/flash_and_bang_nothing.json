@@ -1,0 +1,22 @@
+{
+  "scenario": "flash_and_bang",
+  "seed": 1,
+  "minutes": 25,
+  "travel": "distance",
+  "then": [],
+  "expect": {
+    "ending": "lost",
+    "failed": [
+      "find",
+      "school"
+    ],
+    "ran": [
+      "street_gone"
+    ],
+    "never": [
+      "crew_gone",
+      "they_notice"
+    ],
+    "within": "12:00"
+  }
+}

@@ -1,0 +1,95 @@
+{
+  "scenario": "wet_feet",
+  "seed": 1,
+  "minutes": 22,
+  "travel": "distance",
+  "chosen": {
+    "difficulty": "easy"
+  },
+  "then": [
+    {
+      "at": "1:20",
+      "kill": "front_1"
+    },
+    {
+      "at": "2:20",
+      "call": "leave_1"
+    },
+    {
+      "at": "2:22",
+      "walk": "rifles_1",
+      "to": "toll_house"
+    },
+    {
+      "at": "2:22",
+      "walk": "rifles_2",
+      "to": "toll_house"
+    },
+    {
+      "at": "2:22",
+      "walk": "gunners",
+      "to": "toll_house"
+    },
+    {
+      "at": "2:22",
+      "walk": "rockets",
+      "to": "toll_house"
+    },
+    {
+      "at": "6:50",
+      "call": "leave_2"
+    },
+    {
+      "at": "6:52",
+      "walk": "rifles_1",
+      "to": "sluice"
+    },
+    {
+      "at": "6:52",
+      "walk": "rifles_2",
+      "to": "sluice"
+    },
+    {
+      "at": "6:52",
+      "walk": "gunners",
+      "to": "sluice"
+    },
+    {
+      "at": "6:52",
+      "walk": "rockets",
+      "to": "sluice"
+    },
+    {
+      "at": "11:20",
+      "call": "leave_3"
+    },
+    {
+      "at": "11:22",
+      "walk": "rifles_1",
+      "to": "home"
+    },
+    {
+      "at": "11:22",
+      "walk": "rifles_2",
+      "to": "home"
+    },
+    {
+      "at": "11:22",
+      "walk": "gunners",
+      "to": "home"
+    },
+    {
+      "at": "11:22",
+      "walk": "rockets",
+      "to": "home"
+    },
+    {
+      "at": "11:22",
+      "walk": "ferrymen",
+      "to": "home"
+    }
+  ],
+  "expect": {
+    "ending": "winter"
+  }
+}

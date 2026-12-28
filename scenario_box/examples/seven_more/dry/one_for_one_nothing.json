@@ -1,0 +1,12 @@
+{
+  "scenario": "one_for_one",
+  "seed": 1,
+  "minutes": 22,
+  "travel": "distance",
+  "then": [],
+  "expect": {
+    "ending": "lost",
+    "never": ["send_pair", "breaks"],
+    "failed": ["swap"]
+  }
+}

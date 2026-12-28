@@ -1,0 +1,12 @@
+{
+  "scenario": "one_for_one",
+  "seed": 1,
+  "minutes": 22,
+  "travel": "distance",
+  "then": [{ "at": "0:30", "put": "squad_1", "place": "no_rifles" }],
+  "expect": {
+    "ending": "lost",
+    "ran": ["too_long"],
+    "failed": ["open_door", "keep_truce", "swap"]
+  }
+}

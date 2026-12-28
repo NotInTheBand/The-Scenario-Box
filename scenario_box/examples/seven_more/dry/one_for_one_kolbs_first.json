@@ -1,0 +1,16 @@
+{
+  "scenario": "one_for_one",
+  "seed": 1,
+  "minutes": 22,
+  "travel": "distance",
+  "then": [
+    { "at": "0:10", "put": "squad_1", "place": "hill_top" },
+    { "at": "0:10", "put": "squad_2", "place": "hill_top" },
+    { "at": "0:40", "put": "squad_1", "place": "camp" },
+    { "at": "0:40", "put": "squad_2", "place": "camp" },
+    { "at": "1:00", "call": "send_pair" },
+    { "at": "3:50", "call": "send_pair" },
+    { "at": "6:30", "call": "send_pair" }
+  ],
+  "expect": { "ending": "not_a_shot" }
+}

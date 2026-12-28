@@ -1,0 +1,23 @@
+{
+  "scenario": "one_for_one",
+  "seed": 1,
+  "minutes": 22,
+  "travel": "distance",
+  "then": [
+    { "at": "0:25", "call": "send_pair" },
+    { "at": "0:40", "call": "reserve" },
+    { "at": "1:20", "put": "medic", "place": "middle" },
+    { "at": "4:20", "call": "send_pair" },
+    { "at": "5:00", "call": "smoke" },
+    { "at": "5:05", "put": "squad_1", "place": "no_rifles" },
+    { "at": "7:00", "kill": "company_1" },
+    { "at": "7:00", "kill": "company_2" },
+    { "at": "7:05", "put": "squad_1", "place": "east_bank" }
+  ],
+  "answers": { "glint": 1, "dario_asks": 1 },
+  "expect": {
+    "ending": "by_force",
+    "ran": ["breaks", "door_open"],
+    "never": ["carrier_comes"]
+  }
+}

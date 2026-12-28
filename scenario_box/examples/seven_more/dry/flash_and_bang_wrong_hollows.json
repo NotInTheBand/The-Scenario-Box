@@ -1,0 +1,34 @@
+{
+  "scenario": "flash_and_bang",
+  "seed": 1,
+  "minutes": 25,
+  "travel": "distance",
+  "then": [
+    {
+      "at": "0:10",
+      "walk": "rifles_1",
+      "to": "lime"
+    },
+    {
+      "at": "3:30",
+      "walk": "rifles_1",
+      "to": "fox"
+    },
+    {
+      "at": "5:00",
+      "walk": "rifles_1",
+      "to": "clay"
+    },
+    {
+      "at": "7:00",
+      "walk": "rifles_1",
+      "to": "birch"
+    }
+  ],
+  "expect": {
+    "ending": "lost",
+    "ran": [
+      "street_gone"
+    ]
+  }
+}

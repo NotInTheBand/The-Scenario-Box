@@ -34,7 +34,7 @@ The order: a version of our mod manager with the page for Radio comes before the
 
 ### The Demo Missions, in the game
 
-- [ ] Each one starts, shows what it is there for, and comes to an end without a fault. Three were played to an end on December 27, as they were that day: *The Quiet Road*, *The Sallow Bridge* and *One More Trip*.
+- [ ] Each one starts, shows what it is there for, and comes to an end without a fault. Three were played to an end on December 27, as they were that day: *The Quiet Road*, *The Sallow Bridge* and *One More Trip*. The seven of `seven_more` came in on December 28, and none of them was started in the game yet.
 - [x] The way from a won mission to the next one of the campaign (December 27).
 - [ ] Save in the middle and go on, with goals and talks as they were. Save a second time beside the first, and go on with each of them from the mission's page and from "Your saves".
 - [ ] Two faults of December 24 were mended and have to be seen gone: countdowns ran out too early from the second battle on, and W, A, S, D, Q and E moved the camera behind the briefing.

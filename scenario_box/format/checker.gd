@@ -1519,15 +1519,15 @@ func _in_own(n: String) -> Dictionary:
 	return _uses_of[n]
 
 
-## These steps and all inside of them, except those that are set aside.
-func _all_steps(steps) -> Array:
-	var out := []
+## These steps and all inside of them, except those that are set aside. All go into one list, `out`, because lists joined at
+## every level take a mod manager that reads this code in advance far too long.
+func _all_steps(steps, out := []) -> Array:
 	for step in steps if steps is Array else []:
 		if step is Dictionary:
 			out.append(step)
 			for key in INNER:
 				if step.get(key) is Array:
-					out.append_array(_all_steps(step[key]))
+					_all_steps(step[key], out)
 	return out
 
 

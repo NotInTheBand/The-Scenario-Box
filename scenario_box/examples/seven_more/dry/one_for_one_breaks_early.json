@@ -1,0 +1,18 @@
+{
+  "scenario": "one_for_one",
+  "seed": 1,
+  "minutes": 22,
+  "travel": "distance",
+  "then": [
+    { "at": "0:30", "put": "squad_1", "place": "no_rifles" },
+    { "at": "3:00", "kill": "company_1" },
+    { "at": "3:00", "kill": "company_2", "leave": 2 },
+    { "at": "3:10", "put": "squad_1", "place": "east_bank" }
+  ],
+  "expect": {
+    "ending": "by_force",
+    "ran": ["breaks", "carrier_comes", "door_open"],
+    "failed": ["keep_truce"],
+    "done": ["open_door", "cover_them", "swap"]
+  }
+}

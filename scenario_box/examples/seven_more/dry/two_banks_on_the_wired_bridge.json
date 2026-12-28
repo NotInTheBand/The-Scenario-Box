@@ -1,0 +1,8 @@
+{
+  "scenario": "two_banks",
+  "seed": 1,
+  "minutes": 15,
+  "travel": "distance",
+  "then": [{ "at": "1:00", "put": "left_team", "place": "bridge" }],
+  "expect": { "ending": "lost", "ran": ["off_the_bridge", "too_late"] }
+}

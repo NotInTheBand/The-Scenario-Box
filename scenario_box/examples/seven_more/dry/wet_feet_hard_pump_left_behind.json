@@ -1,0 +1,52 @@
+{
+  "scenario": "wet_feet",
+  "seed": 1,
+  "minutes": 22,
+  "travel": "distance",
+  "chosen": {
+    "difficulty": "hard"
+  },
+  "then": [
+    {
+      "at": "0:55",
+      "call": "leave_1"
+    },
+    {
+      "at": "0:57",
+      "walk": "rifles_1",
+      "to": "toll_house"
+    },
+    {
+      "at": "0:57",
+      "walk": "rifles_2",
+      "to": "toll_house"
+    },
+    {
+      "at": "0:57",
+      "walk": "gunners",
+      "to": "toll_house"
+    },
+    {
+      "at": "0:57",
+      "walk": "rockets",
+      "to": "toll_house"
+    },
+    {
+      "at": "1:30",
+      "put": "front_1",
+      "place": "reed_end"
+    }
+  ],
+  "expect": {
+    "ending": "lost",
+    "failed": [
+      "pump_home"
+    ],
+    "ran": [
+      "not_without_the_pump"
+    ],
+    "never": [
+      "leave_1"
+    ]
+  }
+}

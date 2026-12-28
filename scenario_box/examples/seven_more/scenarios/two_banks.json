@@ -1,0 +1,5182 @@
+{
+  "format": 1,
+  "version": "0.1",
+  "desk": {
+    "demo": "two_banks"
+  },
+  "title": "@two_banks.title",
+  "about": "@two_banks.about",
+  "minutes": 14,
+  "tried_with": [],
+  "difficulty": {
+    "says": {
+      "easy": "@two_banks.lv.easy",
+      "hard": "@two_banks.lv.hard"
+    }
+  },
+  "needs": [],
+  "note": "For two players who need each other. Each sees and hears what waits on the other bank (heard_by and to with a seat), and each one's buttons only help the other. Whoever plays alone gets both. Never played in the game: strengths, times and what can be seen from the lookouts are guesses.",
+  "talking": "noises",
+  "map": {
+    "code": "W1-0C2T-R0H0W1-F-BL",
+    "game": "0.1.275",
+    "works": {
+      "left_nest": {
+        "kind": "foxhole",
+        "side": "east",
+        "at": [
+          -70,
+          -140
+        ],
+        "facing": 200
+      },
+      "right_nest": {
+        "kind": "foxhole",
+        "side": "east",
+        "at": [
+          70,
+          -140
+        ],
+        "facing": 160
+      }
+    },
+    "country": {
+      "towns": {
+        "left_village": {
+          "kind": "town",
+          "at": [
+            -138,
+            -215
+          ],
+          "radius": 45,
+          "name": "@two_banks.p.left",
+          "seed": 41
+        },
+        "right_village": {
+          "kind": "town",
+          "at": [
+            138,
+            -215
+          ],
+          "radius": 45,
+          "name": "@two_banks.p.right",
+          "seed": 42
+        }
+      },
+      "roads": {
+        "bridge_road": {
+          "points": [
+            [
+              -138,
+              -215
+            ],
+            [
+              0,
+              -200
+            ],
+            [
+              138,
+              -215
+            ]
+          ]
+        },
+        "west_road": {
+          "points": [
+            [
+              -138,
+              -215
+            ],
+            [
+              -300,
+              -210
+            ],
+            [
+              -620,
+              -215
+            ]
+          ]
+        },
+        "school_road": {
+          "points": [
+            [
+              138,
+              -215
+            ],
+            [
+              300,
+              -210
+            ],
+            [
+              620,
+              -200
+            ]
+          ]
+        },
+        "left_north": {
+          "points": [
+            [
+              -138,
+              -215
+            ],
+            [
+              -170,
+              -360
+            ],
+            [
+              -180,
+              -620
+            ]
+          ]
+        },
+        "right_north": {
+          "points": [
+            [
+              138,
+              -215
+            ],
+            [
+              170,
+              -360
+            ],
+            [
+              180,
+              -620
+            ]
+          ]
+        },
+        "left_south": {
+          "points": [
+            [
+              -138,
+              -215
+            ],
+            [
+              -190,
+              -60
+            ],
+            [
+              -450,
+              60
+            ],
+            [
+              -440,
+              330
+            ],
+            [
+              -200,
+              340
+            ]
+          ]
+        },
+        "right_south": {
+          "points": [
+            [
+              138,
+              -215
+            ],
+            [
+              190,
+              -60
+            ],
+            [
+              450,
+              60
+            ],
+            [
+              440,
+              330
+            ],
+            [
+              200,
+              340
+            ]
+          ]
+        }
+      },
+      "rivers": {
+        "river": {
+          "points": [
+            [
+              10,
+              -900
+            ],
+            [
+              -6,
+              -450
+            ],
+            [
+              0,
+              -200
+            ],
+            [
+              6,
+              60
+            ],
+            [
+              -4,
+              360
+            ],
+            [
+              10,
+              900
+            ]
+          ],
+          "width": 20,
+          "banks": "reeds"
+        }
+      },
+      "plateaus": {},
+      "woods": {
+        "left_start_wood": {
+          "outline": [
+            [
+              -130,
+              455
+            ],
+            [
+              -240,
+              470
+            ],
+            [
+              -300,
+              440
+            ],
+            [
+              -290,
+              395
+            ],
+            [
+              -180,
+              378
+            ],
+            [
+              -110,
+              390
+            ]
+          ],
+          "density": 65
+        },
+        "left_side_wood": {
+          "outline": [
+            [
+              -340,
+              10
+            ],
+            [
+              -400,
+              40
+            ],
+            [
+              -455,
+              20
+            ],
+            [
+              -450,
+              -50
+            ],
+            [
+              -390,
+              -80
+            ],
+            [
+              -330,
+              -60
+            ]
+          ],
+          "density": 65
+        },
+        "left_north_wood": {
+          "outline": [
+            [
+              -270,
+              -350
+            ],
+            [
+              -330,
+              -325
+            ],
+            [
+              -390,
+              -350
+            ],
+            [
+              -380,
+              -410
+            ],
+            [
+              -320,
+              -440
+            ],
+            [
+              -260,
+              -420
+            ]
+          ],
+          "density": 65
+        },
+        "right_start_wood": {
+          "outline": [
+            [
+              110,
+              390
+            ],
+            [
+              180,
+              378
+            ],
+            [
+              290,
+              395
+            ],
+            [
+              300,
+              440
+            ],
+            [
+              240,
+              470
+            ],
+            [
+              130,
+              455
+            ]
+          ],
+          "density": 65
+        },
+        "right_side_wood": {
+          "outline": [
+            [
+              330,
+              -60
+            ],
+            [
+              390,
+              -80
+            ],
+            [
+              450,
+              -50
+            ],
+            [
+              455,
+              20
+            ],
+            [
+              400,
+              40
+            ],
+            [
+              340,
+              10
+            ]
+          ],
+          "density": 65
+        },
+        "right_north_wood": {
+          "outline": [
+            [
+              260,
+              -420
+            ],
+            [
+              320,
+              -440
+            ],
+            [
+              380,
+              -410
+            ],
+            [
+              390,
+              -350
+            ],
+            [
+              330,
+              -325
+            ],
+            [
+              270,
+              -350
+            ]
+          ],
+          "density": 65
+        }
+      },
+      "starts": {
+        "west_start": {
+          "at": [
+            -200,
+            340
+          ],
+          "side": "west"
+        },
+        "west_start_right": {
+          "at": [
+            200,
+            340
+          ],
+          "side": "west"
+        },
+        "east_start": {
+          "at": [
+            230,
+            -470
+          ],
+          "side": "east"
+        }
+      },
+      "hills": {
+        "left_ridge": {
+          "kind": "hill",
+          "points": [
+            [
+              -105,
+              125
+            ],
+            [
+              -330,
+              140
+            ]
+          ],
+          "width": 90,
+          "height": 11,
+          "top": 14
+        },
+        "right_ridge": {
+          "kind": "hill",
+          "points": [
+            [
+              105,
+              125
+            ],
+            [
+              330,
+              140
+            ]
+          ],
+          "width": 90,
+          "height": 11,
+          "top": 14
+        }
+      },
+      "fields": {
+        "left_field": {
+          "kind": "stubble",
+          "outline": [
+            [
+              -330,
+              200
+            ],
+            [
+              -230,
+              195
+            ],
+            [
+              -225,
+              280
+            ],
+            [
+              -325,
+              285
+            ]
+          ]
+        },
+        "right_field": {
+          "kind": "ploughed",
+          "outline": [
+            [
+              230,
+              195
+            ],
+            [
+              330,
+              200
+            ],
+            [
+              325,
+              285
+            ],
+            [
+              225,
+              280
+            ]
+          ]
+        }
+      }
+    },
+    "props": {
+      "left_hedge": {
+        "kind": "hedge",
+        "points": [
+          [
+            -95,
+            -20
+          ],
+          [
+            -160,
+            -75
+          ]
+        ],
+        "seed": 5
+      },
+      "right_hedge": {
+        "kind": "hedge",
+        "points": [
+          [
+            95,
+            -20
+          ],
+          [
+            160,
+            -75
+          ]
+        ],
+        "seed": 5
+      },
+      "left_wall": {
+        "kind": "stone_wall",
+        "points": [
+          [
+            -45,
+            -95
+          ],
+          [
+            -80,
+            -98
+          ]
+        ],
+        "tall": 1.1
+      },
+      "right_wall": {
+        "kind": "stone_wall",
+        "points": [
+          [
+            45,
+            -95
+          ],
+          [
+            80,
+            -98
+          ]
+        ],
+        "tall": 1.1
+      },
+      "left_bale_1": {
+        "kind": "bale",
+        "at": [
+          -75,
+          -60
+        ],
+        "seed": 1
+      },
+      "left_bale_2": {
+        "kind": "bale",
+        "at": [
+          -84,
+          -52
+        ],
+        "seed": 2
+      },
+      "left_bale_3": {
+        "kind": "bale",
+        "at": [
+          -70,
+          40
+        ],
+        "seed": 3
+      },
+      "right_bale_1": {
+        "kind": "bale",
+        "at": [
+          75,
+          -60
+        ],
+        "seed": 1
+      },
+      "right_bale_2": {
+        "kind": "bale",
+        "at": [
+          84,
+          -52
+        ],
+        "seed": 2
+      },
+      "right_bale_3": {
+        "kind": "bale",
+        "at": [
+          70,
+          40
+        ],
+        "seed": 3
+      }
+    }
+  },
+  "sides": {
+    "west": {
+      "led_by": "players",
+      "shares": true
+    },
+    "east": {
+      "led_by": "story"
+    }
+  },
+  "seats": {
+    "left": {
+      "side": "west",
+      "name": "@two_banks.left",
+      "kind": "@two_banks.kind",
+      "person": "tb_harl",
+      "about": "@two_banks.left.about",
+      "troops": "@two_banks.left.troops",
+      "wins": "@two_banks.wins",
+      "strong": "@two_banks.left.strong",
+      "weak": "@two_banks.left.weak",
+      "if_empty": "right",
+      "choices": {
+        "brings": {
+          "name": "@two_banks.left.brings",
+          "value": "left_brings",
+          "of": {
+            "gun": {
+              "name": "@two_banks.left.gun",
+              "about": "@two_banks.left.gun.about"
+            },
+            "engineers": {
+              "name": "@two_banks.left.engineers",
+              "about": "@two_banks.left.engineers.about"
+            }
+          }
+        }
+      }
+    },
+    "right": {
+      "side": "west",
+      "name": "@two_banks.right",
+      "kind": "@two_banks.kind",
+      "person": "tb_ivo",
+      "about": "@two_banks.right.about",
+      "troops": "@two_banks.right.troops",
+      "wins": "@two_banks.wins",
+      "strong": "@two_banks.right.strong",
+      "weak": "@two_banks.right.weak",
+      "if_empty": "left",
+      "choices": {
+        "brings": {
+          "name": "@two_banks.right.brings",
+          "value": "right_brings",
+          "of": {
+            "snipers": {
+              "name": "@two_banks.right.snipers",
+              "about": "@two_banks.right.snipers.about"
+            },
+            "rockets": {
+              "name": "@two_banks.right.rockets",
+              "about": "@two_banks.right.rockets.about"
+            }
+          }
+        }
+      }
+    }
+  },
+  "values": {
+    "left_brings": {
+      "type": "word",
+      "start": "gun",
+      "of": [
+        "gun",
+        "engineers"
+      ],
+      "note": "What the left player took along."
+    },
+    "right_brings": {
+      "type": "word",
+      "start": "snipers",
+      "of": [
+        "snipers",
+        "rockets"
+      ],
+      "note": "What the right player took along."
+    },
+    "left_seen": {
+      "type": "switch",
+      "start": false,
+      "note": "Ivo has looked across to the left bank."
+    },
+    "right_seen": {
+      "type": "switch",
+      "start": false,
+      "note": "Harl has looked across to the right bank."
+    },
+    "cut": {
+      "type": "number",
+      "start": 0,
+      "least": 0,
+      "most": 2,
+      "note": "How many of the two wires are cut."
+    },
+    "alone": {
+      "type": "switch",
+      "start": false,
+      "note": "On one bank nobody is left. Then the clock between the wires no longer counts."
+    },
+    "rang": {
+      "type": "switch",
+      "start": false,
+      "note": "The second wire took too long, so more men come."
+    },
+    "they_blow_it_in": {
+      "type": "number",
+      "start": 600,
+      "least": 0,
+      "most": 720,
+      "note": "Seconds until the enemy blows the bridge."
+    },
+    "other_box_in": {
+      "type": "number",
+      "start": 45,
+      "least": 0,
+      "most": 60,
+      "note": "Seconds left for the second wire."
+    },
+    "over": {
+      "type": "number",
+      "start": 0,
+      "least": 0,
+      "most": 2,
+      "note": "How many trucks are across."
+    },
+    "wrecked": {
+      "type": "number",
+      "start": 0,
+      "least": 0,
+      "most": 2,
+      "note": "How many trucks are lost. The crossing is done once both numbers make two."
+    },
+    "over_1": {
+      "type": "switch",
+      "start": false,
+      "note": "The first truck is across, so it counts only once."
+    },
+    "over_2": {
+      "type": "switch",
+      "start": false,
+      "note": "The second truck is across, so it counts only once."
+    },
+    "hold_it": {
+      "type": "switch",
+      "start": false,
+      "note": "The answer was: hold the bridge."
+    },
+    "blow_it": {
+      "type": "switch",
+      "start": false,
+      "note": "The answer was: blow it."
+    },
+    "pressed": {
+      "type": "switch",
+      "start": false,
+      "note": "Somebody has pressed the switch."
+    },
+    "hold_for": {
+      "type": "number",
+      "start": 240,
+      "least": 0,
+      "most": 300,
+      "note": "Seconds they still have to hold."
+    },
+    "oda_waits": {
+      "type": "number",
+      "start": 150,
+      "least": 0,
+      "most": 150,
+      "note": "Seconds until Oda blows the bridge herself."
+    }
+  },
+  "places": {
+    "bridge": {
+      "at": [
+        0,
+        -200
+      ],
+      "radius": 14
+    },
+    "left_start": {
+      "at": [
+        -200,
+        340
+      ],
+      "radius": 30
+    },
+    "right_start": {
+      "at": [
+        200,
+        340
+      ],
+      "radius": 30
+    },
+    "left_lookout": {
+      "at": [
+        -60,
+        150
+      ],
+      "radius": 24
+    },
+    "right_lookout": {
+      "at": [
+        60,
+        150
+      ],
+      "radius": 24
+    },
+    "left_near": {
+      "at": [
+        -170,
+        10
+      ],
+      "radius": 30
+    },
+    "left_far": {
+      "at": [
+        -250,
+        25
+      ],
+      "radius": 30
+    },
+    "right_near": {
+      "at": [
+        170,
+        10
+      ],
+      "radius": 30
+    },
+    "right_far": {
+      "at": [
+        250,
+        25
+      ],
+      "radius": 30
+    },
+    "left_box": {
+      "at": [
+        -50,
+        -165
+      ],
+      "radius": 28
+    },
+    "right_box": {
+      "at": [
+        50,
+        -165
+      ],
+      "radius": 28
+    },
+    "left_north": {
+      "at": [
+        -210,
+        -420
+      ],
+      "radius": 35
+    },
+    "left_hills": {
+      "at": [
+        -240,
+        -470
+      ],
+      "radius": 40
+    },
+    "left_gun_spot": {
+      "around": "left_gun",
+      "radius": 20
+    },
+    "left_second_gun_spot": {
+      "around": "left_second_gun",
+      "radius": 20
+    },
+    "left_relief_spot": {
+      "around": "left_relief",
+      "radius": 20
+    },
+    "left_extra_spot": {
+      "around": "left_extra",
+      "radius": 20
+    },
+    "left_company_spot": {
+      "around": "left_company",
+      "radius": 20
+    },
+    "left_team_spot": {
+      "around": "left_team",
+      "radius": 25
+    },
+    "right_north": {
+      "at": [
+        210,
+        -420
+      ],
+      "radius": 35
+    },
+    "right_hills": {
+      "at": [
+        240,
+        -470
+      ],
+      "radius": 40
+    },
+    "right_gun_spot": {
+      "around": "right_gun",
+      "radius": 20
+    },
+    "right_second_gun_spot": {
+      "around": "right_second_gun",
+      "radius": 20
+    },
+    "right_relief_spot": {
+      "around": "right_relief",
+      "radius": 20
+    },
+    "right_extra_spot": {
+      "around": "right_extra",
+      "radius": 20
+    },
+    "right_company_spot": {
+      "around": "right_company",
+      "radius": 20
+    },
+    "right_team_spot": {
+      "around": "right_team",
+      "radius": 25
+    },
+    "school": {
+      "at": [
+        480,
+        -206
+      ],
+      "radius": 30
+    },
+    "school_road": {
+      "path": [
+        [
+          480,
+          -206
+        ],
+        [
+          300,
+          -210
+        ],
+        [
+          110,
+          -205
+        ],
+        [
+          0,
+          -200
+        ],
+        [
+          -110,
+          -205
+        ],
+        [
+          -300,
+          -210
+        ]
+      ]
+    },
+    "over": {
+      "at": [
+        -110,
+        -205
+      ],
+      "radius": 45
+    },
+    "far_side_1": {
+      "at": [
+        300,
+        -460
+      ],
+      "radius": 308,
+      "name": "Right bank 1",
+      "note": "Six circles side by side cover all of the right bank down to the water, so nobody over there is overlooked."
+    },
+    "far_side_2": {
+      "at": [
+        300,
+        -260
+      ],
+      "radius": 308,
+      "name": "Right bank 2"
+    },
+    "far_side_3": {
+      "at": [
+        300,
+        -60
+      ],
+      "radius": 308,
+      "name": "Right bank 3"
+    },
+    "far_side_4": {
+      "at": [
+        300,
+        140
+      ],
+      "radius": 308,
+      "name": "Right bank 4"
+    },
+    "far_side_5": {
+      "at": [
+        300,
+        340
+      ],
+      "radius": 308,
+      "name": "Right bank 5"
+    },
+    "far_side_6": {
+      "at": [
+        300,
+        540
+      ],
+      "radius": 308,
+      "name": "Right bank 6"
+    },
+    "near_the_bridge": {
+      "at": [
+        110,
+        -205
+      ],
+      "radius": 40
+    }
+  },
+  "groups": {
+    "left_team": {
+      "side": "west",
+      "units": [
+        "rifles"
+      ],
+      "at": "left_start",
+      "seat": "left",
+      "people": [
+        "tb_harl"
+      ]
+    },
+    "left_medic": {
+      "side": "west",
+      "units": [
+        "medic"
+      ],
+      "at": "left_start",
+      "seat": "left"
+    },
+    "left_with_gun": {
+      "side": "west",
+      "units": [
+        "mg"
+      ],
+      "at": "left_start",
+      "seat": "left",
+      "with": {
+        "left_brings": "gun"
+      }
+    },
+    "left_with_engineers": {
+      "side": "west",
+      "units": [
+        "engineers:4"
+      ],
+      "at": "left_start",
+      "seat": "left",
+      "with": {
+        "left_brings": "engineers"
+      }
+    },
+    "right_team": {
+      "side": "west",
+      "units": [
+        "rifles"
+      ],
+      "at": "right_start",
+      "seat": "right",
+      "people": [
+        "tb_ivo"
+      ]
+    },
+    "right_medic": {
+      "side": "west",
+      "units": [
+        "medic"
+      ],
+      "at": "right_start",
+      "seat": "right"
+    },
+    "right_with_snipers": {
+      "side": "west",
+      "units": [
+        "snipers"
+      ],
+      "at": "right_start",
+      "seat": "right",
+      "with": {
+        "right_brings": "snipers"
+      }
+    },
+    "right_with_rockets": {
+      "side": "west",
+      "units": [
+        "at"
+      ],
+      "at": "right_start",
+      "seat": "right",
+      "with": {
+        "right_brings": "rockets"
+      }
+    },
+    "left_gun": {
+      "side": "east",
+      "units": [
+        "mg"
+      ],
+      "at": "left_near",
+      "waits": true
+    },
+    "left_second_gun": {
+      "side": "east",
+      "units": [
+        "mg"
+      ],
+      "at": "left_far",
+      "waits": true,
+      "with": {
+        "difficulty": "hard"
+      }
+    },
+    "left_guards": {
+      "side": "east",
+      "units": [
+        "rifles:5"
+      ],
+      "at": "left_box",
+      "order": {
+        "do": "hold",
+        "place": "left_box"
+      }
+    },
+    "left_relief": {
+      "side": "east",
+      "units": [
+        "rifles"
+      ],
+      "at": "left_north",
+      "waits": true,
+      "order": {
+        "do": "attack",
+        "place": "left_box"
+      }
+    },
+    "left_extra": {
+      "side": "east",
+      "units": [
+        "rifles:5"
+      ],
+      "at": "left_north",
+      "waits": true,
+      "order": {
+        "do": "attack",
+        "place": "left_box"
+      }
+    },
+    "left_company": {
+      "side": "east",
+      "units": [
+        "rifles"
+      ],
+      "at": "left_hills",
+      "waits": true,
+      "order": {
+        "do": "attack",
+        "place": "left_box"
+      }
+    },
+    "left_company_more": {
+      "side": "east",
+      "units": [
+        "rifles:3"
+      ],
+      "at": "left_hills",
+      "waits": true,
+      "with": {
+        "difficulty": [
+          "normal",
+          "hard"
+        ]
+      },
+      "order": {
+        "do": "attack",
+        "place": "left_box"
+      }
+    },
+    "right_gun": {
+      "side": "east",
+      "units": [
+        "mg"
+      ],
+      "at": "right_near",
+      "waits": true
+    },
+    "right_second_gun": {
+      "side": "east",
+      "units": [
+        "mg"
+      ],
+      "at": "right_far",
+      "waits": true,
+      "with": {
+        "difficulty": "hard"
+      }
+    },
+    "right_guards": {
+      "side": "east",
+      "units": [
+        "rifles:5"
+      ],
+      "at": "right_box",
+      "order": {
+        "do": "hold",
+        "place": "right_box"
+      }
+    },
+    "right_relief": {
+      "side": "east",
+      "units": [
+        "rifles"
+      ],
+      "at": "right_north",
+      "waits": true,
+      "order": {
+        "do": "attack",
+        "place": "right_box"
+      }
+    },
+    "right_extra": {
+      "side": "east",
+      "units": [
+        "rifles:5"
+      ],
+      "at": "right_north",
+      "waits": true,
+      "order": {
+        "do": "attack",
+        "place": "right_box"
+      }
+    },
+    "right_company": {
+      "side": "east",
+      "units": [
+        "rifles"
+      ],
+      "at": "right_hills",
+      "waits": true,
+      "order": {
+        "do": "attack",
+        "place": "right_box"
+      }
+    },
+    "right_company_more": {
+      "side": "east",
+      "units": [
+        "rifles:3"
+      ],
+      "at": "right_hills",
+      "waits": true,
+      "with": {
+        "difficulty": [
+          "normal",
+          "hard"
+        ]
+      },
+      "order": {
+        "do": "attack",
+        "place": "right_box"
+      }
+    },
+    "carrier": {
+      "side": "east",
+      "units": [
+        "apc"
+      ],
+      "with": {
+        "difficulty": [
+          "normal",
+          "hard"
+        ]
+      },
+      "at": "right_hills",
+      "waits": true,
+      "order": {
+        "do": "attack",
+        "place": "right_box"
+      }
+    },
+    "truck_1": {
+      "side": "west",
+      "units": [
+        "truck"
+      ],
+      "at": "school",
+      "owner": "story",
+      "players": false,
+      "waits": true,
+      "order": {
+        "do": "move",
+        "along": "school_road"
+      }
+    },
+    "truck_2": {
+      "side": "west",
+      "units": [
+        "truck"
+      ],
+      "at": "school",
+      "owner": "story",
+      "players": false,
+      "waits": true,
+      "order": {
+        "do": "move",
+        "along": "school_road"
+      }
+    }
+  },
+  "lists": {
+    "bank_left": [
+      "left_team",
+      "left_medic",
+      "left_with_gun",
+      "left_with_engineers"
+    ],
+    "bank_right": [
+      "right_team",
+      "right_medic",
+      "right_with_snipers",
+      "right_with_rockets"
+    ],
+    "both": [
+      "left_team",
+      "left_medic",
+      "left_with_gun",
+      "left_with_engineers",
+      "right_team",
+      "right_medic",
+      "right_with_snipers",
+      "right_with_rockets"
+    ],
+    "trucks": [
+      "truck_1",
+      "truck_2"
+    ]
+  },
+  "goals": {
+    "left_look": {
+      "do": "story",
+      "optional": true,
+      "heard_by": "left",
+      "place": "left_lookout",
+      "text": "@two_banks.g.look_left"
+    },
+    "right_look": {
+      "do": "story",
+      "optional": true,
+      "heard_by": "right",
+      "place": "right_lookout",
+      "text": "@two_banks.g.look_right"
+    },
+    "left_wire": {
+      "do": "story",
+      "place": "left_box",
+      "text": "@two_banks.g.left_wire"
+    },
+    "right_wire": {
+      "do": "story",
+      "place": "right_box",
+      "text": "@two_banks.g.right_wire"
+    },
+    "together": {
+      "do": "story",
+      "optional": true,
+      "text": "@two_banks.g.together"
+    },
+    "school": {
+      "do": "story",
+      "waits": true,
+      "place": "bridge",
+      "text": "@two_banks.g.school"
+    },
+    "both_trucks": {
+      "do": "story",
+      "waits": true,
+      "optional": true,
+      "text": "@two_banks.g.both_trucks"
+    },
+    "stand_left": {
+      "do": "story",
+      "waits": true,
+      "place": "left_box",
+      "text": "@two_banks.g.stand_left"
+    },
+    "stand_right": {
+      "do": "story",
+      "waits": true,
+      "place": "right_box",
+      "text": "@two_banks.g.stand_right"
+    },
+    "cross": {
+      "do": "story",
+      "waits": true,
+      "place": "over",
+      "text": "@two_banks.g.cross"
+    }
+  },
+  "ends_by": "events",
+  "briefing": [
+    {
+      "say": "@two_banks.b.1",
+      "who": "tb_oda",
+      "look": "bridge"
+    },
+    {
+      "say": "@two_banks.b.2",
+      "who": "tb_harl",
+      "look": "left_start"
+    },
+    {
+      "say": "@two_banks.b.3",
+      "who": "tb_ivo",
+      "look": "right_lookout"
+    },
+    {
+      "say": "@two_banks.b.4",
+      "who": "tb_oda",
+      "look": "school"
+    },
+    {
+      "draw": "arrow",
+      "from": "left_start",
+      "to": "left_box",
+      "ink": "blue"
+    },
+    {
+      "draw": "arrow",
+      "from": "right_start",
+      "to": "right_box",
+      "ink": "blue"
+    },
+    {
+      "draw": "circle",
+      "at": "left_lookout"
+    },
+    {
+      "draw": "circle",
+      "at": "right_lookout"
+    }
+  ],
+  "talks": {
+    "opening": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "tb_oda",
+          "say": "@two_banks.t.opening.1",
+          "by": "radio"
+        },
+        {
+          "who": "tb_harl",
+          "say": "@two_banks.t.opening.2",
+          "by": "radio"
+        },
+        {
+          "who": "tb_ivo",
+          "say": "@two_banks.t.opening.3",
+          "by": "radio"
+        }
+      ]
+    },
+    "how": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "tb_oda",
+          "say": "@two_banks.t.how.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "two_players": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "tb_oda",
+          "say": "@two_banks.t.two_players.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "one_player": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "tb_oda",
+          "say": "@two_banks.t.one_player.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "left_gun_seen": {
+      "kind": "story",
+      "heard_by": "right",
+      "lines": [
+        {
+          "who": "tb_ivo",
+          "say": "@two_banks.t.left_gun_seen.1",
+          "by": "near",
+          "look": "left_gun_spot"
+        }
+      ]
+    },
+    "left_second_seen": {
+      "kind": "battle",
+      "heard_by": "right",
+      "lines": [
+        {
+          "who": "tb_ivo",
+          "say": "@two_banks.t.left_second_seen.1",
+          "by": "near",
+          "look": "left_second_gun_spot"
+        }
+      ]
+    },
+    "left_ask": {
+      "kind": "battle",
+      "heard_by": "left",
+      "lines": [
+        {
+          "who": "tb_oda",
+          "say": "@two_banks.t.left_ask.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "left_gun_gone": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "tb_oda",
+          "say": "@two_banks.t.left_gun_gone.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "right_go_look": {
+      "kind": "story",
+      "heard_by": "right",
+      "lines": [
+        {
+          "who": "tb_oda",
+          "say": "@two_banks.t.right_go_look.1",
+          "by": "radio",
+          "look": "right_lookout"
+        }
+      ]
+    },
+    "left_shells": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "tb_oda",
+          "say": "@two_banks.t.left_shells.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "left_smoke": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "tb_oda",
+          "say": "@two_banks.t.left_smoke.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "left_cut": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "tb_harl",
+          "say": "@two_banks.t.left_cut.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "left_cut_last": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "tb_harl",
+          "say": "@two_banks.t.left_cut_last.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "left_relief": {
+      "kind": "battle",
+      "heard_by": "right",
+      "lines": [
+        {
+          "who": "tb_ivo",
+          "say": "@two_banks.t.left_relief.1",
+          "by": "shout",
+          "look": "left_relief_spot"
+        }
+      ]
+    },
+    "left_relief_heard": {
+      "kind": "battle",
+      "heard_by": "left",
+      "lines": [
+        {
+          "who": "tb_oda",
+          "say": "@two_banks.t.left_relief_heard.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "left_company": {
+      "kind": "battle",
+      "heard_by": "right",
+      "lines": [
+        {
+          "who": "tb_ivo",
+          "say": "@two_banks.t.left_company.1",
+          "by": "shout",
+          "look": "left_company_spot"
+        }
+      ]
+    },
+    "left_company_heard": {
+      "kind": "battle",
+      "heard_by": "left",
+      "lines": [
+        {
+          "who": "tb_oda",
+          "say": "@two_banks.t.left_company_heard.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "left_end_taken": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "tb_oda",
+          "say": "@two_banks.t.left_end_taken.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "left_alone": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "tb_oda",
+          "say": "@two_banks.t.left_alone.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "right_gun_seen": {
+      "kind": "story",
+      "heard_by": "left",
+      "lines": [
+        {
+          "who": "tb_harl",
+          "say": "@two_banks.t.right_gun_seen.1",
+          "by": "near",
+          "look": "right_gun_spot"
+        }
+      ]
+    },
+    "right_second_seen": {
+      "kind": "battle",
+      "heard_by": "left",
+      "lines": [
+        {
+          "who": "tb_harl",
+          "say": "@two_banks.t.right_second_seen.1",
+          "by": "near",
+          "look": "right_second_gun_spot"
+        }
+      ]
+    },
+    "right_ask": {
+      "kind": "battle",
+      "heard_by": "right",
+      "lines": [
+        {
+          "who": "tb_oda",
+          "say": "@two_banks.t.right_ask.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "right_gun_gone": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "tb_oda",
+          "say": "@two_banks.t.right_gun_gone.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "left_go_look": {
+      "kind": "story",
+      "heard_by": "left",
+      "lines": [
+        {
+          "who": "tb_oda",
+          "say": "@two_banks.t.left_go_look.1",
+          "by": "radio",
+          "look": "left_lookout"
+        }
+      ]
+    },
+    "right_shells": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "tb_oda",
+          "say": "@two_banks.t.right_shells.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "right_smoke": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "tb_oda",
+          "say": "@two_banks.t.right_smoke.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "right_cut": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "tb_ivo",
+          "say": "@two_banks.t.right_cut.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "right_cut_last": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "tb_ivo",
+          "say": "@two_banks.t.right_cut_last.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "right_relief": {
+      "kind": "battle",
+      "heard_by": "left",
+      "lines": [
+        {
+          "who": "tb_harl",
+          "say": "@two_banks.t.right_relief.1",
+          "by": "shout",
+          "look": "right_relief_spot"
+        }
+      ]
+    },
+    "right_relief_heard": {
+      "kind": "battle",
+      "heard_by": "right",
+      "lines": [
+        {
+          "who": "tb_oda",
+          "say": "@two_banks.t.right_relief_heard.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "right_company": {
+      "kind": "battle",
+      "heard_by": "left",
+      "lines": [
+        {
+          "who": "tb_harl",
+          "say": "@two_banks.t.right_company.1",
+          "by": "shout",
+          "look": "right_company_spot"
+        }
+      ]
+    },
+    "right_company_heard": {
+      "kind": "battle",
+      "heard_by": "right",
+      "lines": [
+        {
+          "who": "tb_oda",
+          "say": "@two_banks.t.right_company_heard.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "right_end_taken": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "tb_oda",
+          "say": "@two_banks.t.right_end_taken.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "right_alone": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "tb_oda",
+          "say": "@two_banks.t.right_alone.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "only_you": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "tb_oda",
+          "say": "@two_banks.t.only_you.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "off_bridge": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "tb_oda",
+          "say": "@two_banks.t.off_bridge.1",
+          "by": "shout"
+        }
+      ]
+    },
+    "box_hint": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "tb_oda",
+          "say": "@two_banks.t.box_hint.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "half_time": {
+      "kind": "chatter",
+      "lines": [
+        {
+          "who": "tb_oda",
+          "say": "@two_banks.t.half_time.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "so_slow": {
+      "kind": "chatter",
+      "lines": [
+        {
+          "who": "tb_lotte",
+          "say": "@two_banks.t.so_slow.1",
+          "by": "radio"
+        },
+        {
+          "who": "tb_oda",
+          "say": "@two_banks.t.so_slow.2",
+          "by": "radio"
+        }
+      ]
+    },
+    "last_two": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "tb_oda",
+          "say": "@two_banks.t.last_two.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "rang": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "tb_oda",
+          "say": "@two_banks.t.rang.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "in_time": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "tb_ivo",
+          "say": "@two_banks.t.in_time.1",
+          "by": "radio"
+        },
+        {
+          "who": "tb_harl",
+          "say": "@two_banks.t.in_time.2",
+          "by": "radio"
+        }
+      ]
+    },
+    "both_cut": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "tb_oda",
+          "say": "@two_banks.t.both_cut.1",
+          "by": "radio"
+        },
+        {
+          "who": "tb_oda",
+          "say": "@two_banks.t.both_cut.2",
+          "by": "radio"
+        }
+      ]
+    },
+    "they_drive": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "tb_oda",
+          "say": "@two_banks.t.they_drive.1",
+          "by": "radio",
+          "look": "school"
+        }
+      ]
+    },
+    "lake": {
+      "kind": "chatter",
+      "lines": [
+        {
+          "who": "tb_lotte",
+          "say": "@two_banks.t.lake.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "truck_lost": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "tb_oda",
+          "say": "@two_banks.t.truck_lost.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "stuck": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "tb_oda",
+          "say": "@two_banks.t.stuck.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "question": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "tb_oda",
+          "say": "@two_banks.t.question.1",
+          "by": "radio"
+        },
+        {
+          "who": "tb_lotte",
+          "say": "@two_banks.t.question.2",
+          "by": "radio"
+        }
+      ],
+      "then_ask": {
+        "text": "@two_banks.ask",
+        "within": "0:30",
+        "asked": "west",
+        "choices": [
+          {
+            "say": "@two_banks.ask.hold",
+            "set": {
+              "hold_it": true
+            }
+          },
+          {
+            "say": "@two_banks.ask.blow",
+            "set": {
+              "blow_it": true
+            },
+            "otherwise": true
+          }
+        ]
+      }
+    },
+    "we_hold": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "tb_oda",
+          "say": "@two_banks.t.we_hold.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "half_way": {
+      "kind": "chatter",
+      "lines": [
+        {
+          "who": "tb_oda",
+          "say": "@two_banks.t.half_way.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "lights": {
+      "kind": "chatter",
+      "lines": [
+        {
+          "who": "tb_lotte",
+          "say": "@two_banks.t.lights.1",
+          "by": "radio"
+        },
+        {
+          "who": "tb_oda",
+          "say": "@two_banks.t.lights.2",
+          "by": "radio"
+        }
+      ]
+    },
+    "last_lamps": {
+      "kind": "chatter",
+      "lines": [
+        {
+          "who": "tb_oda",
+          "say": "@two_banks.t.last_lamps.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "we_blow": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "tb_oda",
+          "say": "@two_banks.t.we_blow.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "ivo_runs": {
+      "kind": "battle",
+      "heard_by": "left",
+      "lines": [
+        {
+          "who": "tb_ivo",
+          "say": "@two_banks.t.ivo_runs.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "all_over": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "tb_ivo",
+          "say": "@two_banks.t.all_over.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "thirty": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "tb_oda",
+          "say": "@two_banks.t.thirty.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "bang_all": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "tb_lotte",
+          "say": "@two_banks.t.bang_all.1",
+          "by": "near"
+        }
+      ]
+    },
+    "bang_some": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "tb_ivo",
+          "say": "@two_banks.t.bang_some.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "bang_oda": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "tb_oda",
+          "say": "@two_banks.t.bang_oda.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "lamps": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "tb_oda",
+          "say": "@two_banks.t.lamps.1",
+          "by": "radio"
+        },
+        {
+          "who": "tb_oda",
+          "say": "@two_banks.t.lamps.2",
+          "by": "radio"
+        }
+      ]
+    },
+    "same_river": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "tb_harl",
+          "say": "@two_banks.t.same_river.1",
+          "by": "radio"
+        },
+        {
+          "who": "tb_ivo",
+          "say": "@two_banks.t.same_river.2",
+          "by": "radio"
+        }
+      ]
+    }
+  },
+  "events": {
+    "opening": {
+      "name": "The beginning: where the guns stand",
+      "folder": "Start",
+      "note": "On each bank a gun waits in one of two places, behind the ridge. Which one is thrown by dice in every battle, so nobody can know it beforehand.",
+      "when": {
+        "after": "0:02"
+      },
+      "do": [
+        {
+          "card": "@two_banks.title",
+          "sub": "@two_banks.time"
+        },
+        {
+          "mark": "@two_banks.m.box_l",
+          "place": "left_box",
+          "ink": "red"
+        },
+        {
+          "mark": "@two_banks.m.box_r",
+          "place": "right_box",
+          "ink": "red"
+        },
+        {
+          "if": {
+            "value": "difficulty",
+            "equals": "easy"
+          },
+          "then": [
+            {
+              "countdown": "they_blow_it_in",
+              "for": "12:00"
+            }
+          ],
+          "else": [
+            {
+              "countdown": "they_blow_it_in",
+              "for": "10:00"
+            }
+          ]
+        },
+        {
+          "show": "they_blow_it_in",
+          "text": "@two_banks.s.blow",
+          "like": "time"
+        },
+        {
+          "pick_place": [
+            "left_near",
+            "left_far"
+          ],
+          "as": "left_place"
+        },
+        {
+          "send": "left_gun",
+          "at": "$left_place"
+        },
+        {
+          "order": "left_gun",
+          "do": "hold",
+          "place": "$left_place",
+          "quiet": true
+        },
+        {
+          "pick_place": [
+            "right_near",
+            "right_far"
+          ],
+          "as": "right_place"
+        },
+        {
+          "send": "right_gun",
+          "at": "$right_place"
+        },
+        {
+          "order": "right_gun",
+          "do": "hold",
+          "place": "$right_place",
+          "quiet": true
+        },
+        {
+          "talk": "opening"
+        },
+        {
+          "talk": "how"
+        },
+        {
+          "if": {
+            "players": "west",
+            "at_most": 1
+          },
+          "then": [
+            {
+              "talk": "one_player"
+            }
+          ],
+          "else": [
+            {
+              "talk": "two_players"
+            }
+          ]
+        },
+        {
+          "look": "left_lookout",
+          "text": "@two_banks.m.lookout",
+          "to": "left"
+        },
+        {
+          "look": "right_lookout",
+          "text": "@two_banks.m.lookout",
+          "to": "right"
+        }
+      ]
+    },
+    "second_guns": {
+      "name": "On hard: a second gun on each bank",
+      "folder": "Start",
+      "note": "It stands in the place that the dice left empty.",
+      "when": {
+        "all": [
+          {
+            "after": "0:06"
+          },
+          {
+            "value": "difficulty",
+            "equals": "hard"
+          }
+        ]
+      },
+      "do": [
+        {
+          "if": {
+            "enters": "left_far",
+            "who": "left_gun",
+            "at_least": 1
+          },
+          "then": [
+            {
+              "send": "left_second_gun",
+              "at": "left_near"
+            },
+            {
+              "order": "left_second_gun",
+              "do": "hold",
+              "place": "left_near",
+              "quiet": true
+            }
+          ],
+          "else": [
+            {
+              "send": "left_second_gun",
+              "at": "left_far"
+            },
+            {
+              "order": "left_second_gun",
+              "do": "hold",
+              "place": "left_far",
+              "quiet": true
+            }
+          ]
+        },
+        {
+          "if": {
+            "enters": "right_far",
+            "who": "right_gun",
+            "at_least": 1
+          },
+          "then": [
+            {
+              "send": "right_second_gun",
+              "at": "right_near"
+            },
+            {
+              "order": "right_second_gun",
+              "do": "hold",
+              "place": "right_near",
+              "quiet": true
+            }
+          ],
+          "else": [
+            {
+              "send": "right_second_gun",
+              "at": "right_far"
+            },
+            {
+              "order": "right_second_gun",
+              "do": "hold",
+              "place": "right_far",
+              "quiet": true
+            }
+          ]
+        }
+      ]
+    },
+    "left_gun_seen": {
+      "name": "Ivo sees the gun on the left bank",
+      "folder": "Eyes for the other bank",
+      "note": "Only one player hears this and gets the marks. In the talk that is \"Who hears it\", in the steps it is whom they are for. The other one is told to ask.",
+      "when": {
+        "all": [
+          {
+            "enters": "right_lookout",
+            "who": "bank_right",
+            "at_least": 1
+          },
+          {
+            "after": "0:12"
+          }
+        ]
+      },
+      "stays_true": "0:03",
+      "do": [
+        {
+          "finish": "right_look"
+        },
+        {
+          "set": "left_seen",
+          "to": true
+        },
+        {
+          "if": {
+            "alive": "left_gun"
+          },
+          "then": [
+            {
+              "mark": "@two_banks.m.gun",
+              "place": "left_gun_spot",
+              "ink": "red",
+              "to": "right"
+            },
+            {
+              "if": {
+                "value": "cut",
+                "at_most": 1
+              },
+              "then": [
+                {
+                  "look": "left_gun_spot",
+                  "text": "@two_banks.m.gun",
+                  "to": "right"
+                },
+                {
+                  "talk": "left_gun_seen"
+                }
+              ]
+            },
+            {
+              "if": {
+                "alive": "left_second_gun"
+              },
+              "then": [
+                {
+                  "mark": "@two_banks.m.gun",
+                  "place": "left_second_gun_spot",
+                  "ink": "red",
+                  "to": "right"
+                },
+                {
+                  "if": {
+                    "value": "cut",
+                    "at_most": 1
+                  },
+                  "then": [
+                    {
+                      "talk": "left_second_seen"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "if": {
+                "all": [
+                  {
+                    "alive": "left_gun"
+                  },
+                  {
+                    "players": "west",
+                    "at_least": 2
+                  },
+                  {
+                    "value": "cut",
+                    "at_most": 1
+                  }
+                ]
+              },
+              "then": [
+                {
+                  "talk": "left_ask",
+                  "meanwhile": true
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "right_go_look": {
+      "name": "Hint for Ivo: go and look",
+      "folder": "Eyes for the other bank",
+      "when": {
+        "all": [
+          {
+            "after": "2:15"
+          },
+          {
+            "not": {
+              "value": "left_seen"
+            }
+          },
+          {
+            "value": "cut",
+            "at_most": 0
+          },
+          {
+            "alive": "bank_right"
+          }
+        ]
+      },
+      "do": [
+        {
+          "talk": "right_go_look",
+          "meanwhile": true
+        }
+      ]
+    },
+    "left_gun_gone": {
+      "name": "The gun on the left bank is quiet",
+      "folder": "Eyes for the other bank",
+      "when": {
+        "all": [
+          {
+            "gone": "left_gun"
+          },
+          {
+            "not": {
+              "alive": "left_second_gun"
+            }
+          },
+          {
+            "value": "cut",
+            "at_most": 1
+          }
+        ]
+      },
+      "do": [
+        {
+          "talk": "left_gun_gone",
+          "meanwhile": true
+        }
+      ]
+    },
+    "right_gun_seen": {
+      "name": "Harl sees the gun on the right bank",
+      "folder": "Eyes for the other bank",
+      "note": "Only one player hears this and gets the marks. In the talk that is \"Who hears it\", in the steps it is whom they are for. The other one is told to ask.",
+      "when": {
+        "all": [
+          {
+            "enters": "left_lookout",
+            "who": "bank_left",
+            "at_least": 1
+          },
+          {
+            "after": "0:12"
+          }
+        ]
+      },
+      "stays_true": "0:03",
+      "do": [
+        {
+          "finish": "left_look"
+        },
+        {
+          "set": "right_seen",
+          "to": true
+        },
+        {
+          "if": {
+            "alive": "right_gun"
+          },
+          "then": [
+            {
+              "mark": "@two_banks.m.gun",
+              "place": "right_gun_spot",
+              "ink": "red",
+              "to": "left"
+            },
+            {
+              "if": {
+                "value": "cut",
+                "at_most": 1
+              },
+              "then": [
+                {
+                  "look": "right_gun_spot",
+                  "text": "@two_banks.m.gun",
+                  "to": "left"
+                },
+                {
+                  "talk": "right_gun_seen"
+                }
+              ]
+            },
+            {
+              "if": {
+                "alive": "right_second_gun"
+              },
+              "then": [
+                {
+                  "mark": "@two_banks.m.gun",
+                  "place": "right_second_gun_spot",
+                  "ink": "red",
+                  "to": "left"
+                },
+                {
+                  "if": {
+                    "value": "cut",
+                    "at_most": 1
+                  },
+                  "then": [
+                    {
+                      "talk": "right_second_seen"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "if": {
+                "all": [
+                  {
+                    "alive": "right_gun"
+                  },
+                  {
+                    "players": "west",
+                    "at_least": 2
+                  },
+                  {
+                    "value": "cut",
+                    "at_most": 1
+                  }
+                ]
+              },
+              "then": [
+                {
+                  "talk": "right_ask",
+                  "meanwhile": true
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "left_go_look": {
+      "name": "Hint for Harl: go and look",
+      "folder": "Eyes for the other bank",
+      "when": {
+        "all": [
+          {
+            "after": "2:15"
+          },
+          {
+            "not": {
+              "value": "right_seen"
+            }
+          },
+          {
+            "value": "cut",
+            "at_most": 0
+          },
+          {
+            "alive": "bank_left"
+          }
+        ]
+      },
+      "do": [
+        {
+          "talk": "left_go_look",
+          "meanwhile": true
+        }
+      ]
+    },
+    "right_gun_gone": {
+      "name": "The gun on the right bank is quiet",
+      "folder": "Eyes for the other bank",
+      "when": {
+        "all": [
+          {
+            "gone": "right_gun"
+          },
+          {
+            "not": {
+              "alive": "right_second_gun"
+            }
+          },
+          {
+            "value": "cut",
+            "at_most": 1
+          }
+        ]
+      },
+      "do": [
+        {
+          "talk": "right_gun_gone",
+          "meanwhile": true
+        }
+      ]
+    },
+    "left_shells": {
+      "name": "Ivo calls shells for Harl",
+      "folder": "Help for the other bank",
+      "note": "The button belongs to one bank and the shells fall on the other. They go for the first enemy in this list who is still there, and hit whoever stands beside them.",
+      "when": {
+        "all": [
+          {
+            "called": "@two_banks.c.left_shells",
+            "to": "right"
+          },
+          {
+            "any": [
+              {
+                "all": [
+                  {
+                    "value": "left_seen"
+                  },
+                  {
+                    "any": [
+                      {
+                        "alive": "left_gun"
+                      },
+                      {
+                        "alive": "left_second_gun"
+                      },
+                      {
+                        "men": "left_guards",
+                        "at_least": 2
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "alive": "left_relief"
+              },
+              {
+                "alive": "left_extra"
+              },
+              {
+                "alive": "left_company"
+              }
+            ]
+          },
+          {
+            "not": {
+              "value": "pressed"
+            }
+          }
+        ]
+      },
+      "repeat": {
+        "most": 4,
+        "rest": "0:40"
+      },
+      "do": [
+        {
+          "talk": "left_shells",
+          "meanwhile": true
+        },
+        {
+          "if": {
+            "men": "left_gun",
+            "at_least": 1
+          },
+          "then": [
+            {
+              "look": "left_gun_spot",
+              "text": "@two_banks.m.shells",
+              "to": "left"
+            },
+            {
+              "use": "shells_fall",
+              "on": "left_gun_spot"
+            }
+          ],
+          "else": [
+            {
+              "if": {
+                "men": "left_second_gun",
+                "at_least": 1
+              },
+              "then": [
+                {
+                  "look": "left_second_gun_spot",
+                  "text": "@two_banks.m.shells",
+                  "to": "left"
+                },
+                {
+                  "use": "shells_fall",
+                  "on": "left_second_gun_spot"
+                }
+              ],
+              "else": [
+                {
+                  "if": {
+                    "men": "left_guards",
+                    "at_least": 2
+                  },
+                  "then": [
+                    {
+                      "look": "left_box",
+                      "text": "@two_banks.m.shells",
+                      "to": "left"
+                    },
+                    {
+                      "use": "shells_fall",
+                      "on": "left_box"
+                    }
+                  ],
+                  "else": [
+                    {
+                      "if": {
+                        "men": "left_relief",
+                        "at_least": 1
+                      },
+                      "then": [
+                        {
+                          "look": "left_relief_spot",
+                          "text": "@two_banks.m.shells",
+                          "to": "left"
+                        },
+                        {
+                          "use": "shells_fall",
+                          "on": "left_relief_spot"
+                        }
+                      ],
+                      "else": [
+                        {
+                          "if": {
+                            "men": "left_extra",
+                            "at_least": 1
+                          },
+                          "then": [
+                            {
+                              "look": "left_extra_spot",
+                              "text": "@two_banks.m.shells",
+                              "to": "left"
+                            },
+                            {
+                              "use": "shells_fall",
+                              "on": "left_extra_spot"
+                            }
+                          ],
+                          "else": [
+                            {
+                              "if": {
+                                "men": "left_company",
+                                "at_least": 1
+                              },
+                              "then": [
+                                {
+                                  "look": "left_company_spot",
+                                  "text": "@two_banks.m.shells",
+                                  "to": "left"
+                                },
+                                {
+                                  "use": "shells_fall",
+                                  "on": "left_company_spot"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "left_smoke": {
+      "name": "Ivo calls smoke for Harl",
+      "folder": "Help for the other bank",
+      "when": {
+        "all": [
+          {
+            "called": "@two_banks.c.left_smoke",
+            "to": "right"
+          },
+          {
+            "after": "0:30"
+          },
+          {
+            "alive": "left_team"
+          },
+          {
+            "not": {
+              "value": "pressed"
+            }
+          }
+        ]
+      },
+      "repeat": {
+        "most": 2,
+        "rest": "0:40"
+      },
+      "do": [
+        {
+          "talk": "left_smoke",
+          "meanwhile": true
+        },
+        {
+          "wait": "0:04"
+        },
+        {
+          "smoke": "left_team_spot",
+          "for": "0:40"
+        }
+      ]
+    },
+    "right_shells": {
+      "name": "Harl calls shells for Ivo",
+      "folder": "Help for the other bank",
+      "note": "The button belongs to one bank and the shells fall on the other. They go for the first enemy in this list who is still there, and hit whoever stands beside them.",
+      "when": {
+        "all": [
+          {
+            "called": "@two_banks.c.right_shells",
+            "to": "left"
+          },
+          {
+            "any": [
+              {
+                "all": [
+                  {
+                    "value": "right_seen"
+                  },
+                  {
+                    "any": [
+                      {
+                        "alive": "right_gun"
+                      },
+                      {
+                        "alive": "right_second_gun"
+                      },
+                      {
+                        "men": "right_guards",
+                        "at_least": 2
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "alive": "right_relief"
+              },
+              {
+                "alive": "right_extra"
+              },
+              {
+                "alive": "right_company"
+              }
+            ]
+          },
+          {
+            "not": {
+              "value": "pressed"
+            }
+          }
+        ]
+      },
+      "repeat": {
+        "most": 4,
+        "rest": "0:40"
+      },
+      "do": [
+        {
+          "talk": "right_shells",
+          "meanwhile": true
+        },
+        {
+          "if": {
+            "men": "right_gun",
+            "at_least": 1
+          },
+          "then": [
+            {
+              "look": "right_gun_spot",
+              "text": "@two_banks.m.shells",
+              "to": "right"
+            },
+            {
+              "use": "shells_fall",
+              "on": "right_gun_spot"
+            }
+          ],
+          "else": [
+            {
+              "if": {
+                "men": "right_second_gun",
+                "at_least": 1
+              },
+              "then": [
+                {
+                  "look": "right_second_gun_spot",
+                  "text": "@two_banks.m.shells",
+                  "to": "right"
+                },
+                {
+                  "use": "shells_fall",
+                  "on": "right_second_gun_spot"
+                }
+              ],
+              "else": [
+                {
+                  "if": {
+                    "men": "right_guards",
+                    "at_least": 2
+                  },
+                  "then": [
+                    {
+                      "look": "right_box",
+                      "text": "@two_banks.m.shells",
+                      "to": "right"
+                    },
+                    {
+                      "use": "shells_fall",
+                      "on": "right_box"
+                    }
+                  ],
+                  "else": [
+                    {
+                      "if": {
+                        "men": "right_relief",
+                        "at_least": 1
+                      },
+                      "then": [
+                        {
+                          "look": "right_relief_spot",
+                          "text": "@two_banks.m.shells",
+                          "to": "right"
+                        },
+                        {
+                          "use": "shells_fall",
+                          "on": "right_relief_spot"
+                        }
+                      ],
+                      "else": [
+                        {
+                          "if": {
+                            "men": "right_extra",
+                            "at_least": 1
+                          },
+                          "then": [
+                            {
+                              "look": "right_extra_spot",
+                              "text": "@two_banks.m.shells",
+                              "to": "right"
+                            },
+                            {
+                              "use": "shells_fall",
+                              "on": "right_extra_spot"
+                            }
+                          ],
+                          "else": [
+                            {
+                              "if": {
+                                "men": "right_company",
+                                "at_least": 1
+                              },
+                              "then": [
+                                {
+                                  "look": "right_company_spot",
+                                  "text": "@two_banks.m.shells",
+                                  "to": "right"
+                                },
+                                {
+                                  "use": "shells_fall",
+                                  "on": "right_company_spot"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "right_smoke": {
+      "name": "Harl calls smoke for Ivo",
+      "folder": "Help for the other bank",
+      "when": {
+        "all": [
+          {
+            "called": "@two_banks.c.right_smoke",
+            "to": "left"
+          },
+          {
+            "after": "0:30"
+          },
+          {
+            "alive": "right_team"
+          },
+          {
+            "not": {
+              "value": "pressed"
+            }
+          }
+        ]
+      },
+      "repeat": {
+        "most": 2,
+        "rest": "0:40"
+      },
+      "do": [
+        {
+          "talk": "right_smoke",
+          "meanwhile": true
+        },
+        {
+          "wait": "0:04"
+        },
+        {
+          "smoke": "right_team_spot",
+          "for": "0:40"
+        }
+      ]
+    },
+    "left_wire_cut": {
+      "name": "The left wire is cut",
+      "folder": "The two boxes",
+      "note": "Somebody beside the box for six seconds, once the guards are gone. The first cut starts a clock for the other bank.",
+      "when": {
+        "all": [
+          {
+            "enters": "left_box",
+            "who": "both",
+            "at_least": 1
+          },
+          {
+            "any": [
+              {
+                "gone": "left_guards"
+              },
+              {
+                "men": "left_guards",
+                "at_most": 1
+              }
+            ]
+          }
+        ]
+      },
+      "stays_true": "0:06",
+      "do": [
+        {
+          "add": "cut",
+          "by": 1
+        },
+        {
+          "finish": "left_wire"
+        },
+        {
+          "mark": "@two_banks.m.cut",
+          "place": "left_box",
+          "ink": "blue"
+        },
+        {
+          "if": {
+            "all": [
+              {
+                "value": "cut",
+                "at_most": 1
+              },
+              {
+                "not": {
+                  "value": "alone"
+                }
+              }
+            ]
+          },
+          "then": [
+            {
+              "talk": "left_cut",
+              "meanwhile": true
+            },
+            {
+              "if": {
+                "value": "difficulty",
+                "equals": "easy"
+              },
+              "then": [
+                {
+                  "countdown": "other_box_in",
+                  "for": "1:00"
+                }
+              ],
+              "else": [
+                {
+                  "if": {
+                    "value": "difficulty",
+                    "equals": "hard"
+                  },
+                  "then": [
+                    {
+                      "countdown": "other_box_in",
+                      "for": "0:30"
+                    }
+                  ],
+                  "else": [
+                    {
+                      "countdown": "other_box_in",
+                      "for": "0:45"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "show": "other_box_in",
+              "text": "@two_banks.s.other_right",
+              "like": "time"
+            }
+          ],
+          "else": [
+            {
+              "talk": "left_cut_last",
+              "meanwhile": true
+            }
+          ]
+        }
+      ]
+    },
+    "right_wire_cut": {
+      "name": "The right wire is cut",
+      "folder": "The two boxes",
+      "note": "Somebody beside the box for six seconds, once the guards are gone. The first cut starts a clock for the other bank.",
+      "when": {
+        "all": [
+          {
+            "enters": "right_box",
+            "who": "both",
+            "at_least": 1
+          },
+          {
+            "any": [
+              {
+                "gone": "right_guards"
+              },
+              {
+                "men": "right_guards",
+                "at_most": 1
+              }
+            ]
+          }
+        ]
+      },
+      "stays_true": "0:06",
+      "do": [
+        {
+          "add": "cut",
+          "by": 1
+        },
+        {
+          "finish": "right_wire"
+        },
+        {
+          "mark": "@two_banks.m.cut",
+          "place": "right_box",
+          "ink": "blue"
+        },
+        {
+          "if": {
+            "all": [
+              {
+                "value": "cut",
+                "at_most": 1
+              },
+              {
+                "not": {
+                  "value": "alone"
+                }
+              }
+            ]
+          },
+          "then": [
+            {
+              "talk": "right_cut",
+              "meanwhile": true
+            },
+            {
+              "if": {
+                "value": "difficulty",
+                "equals": "easy"
+              },
+              "then": [
+                {
+                  "countdown": "other_box_in",
+                  "for": "1:00"
+                }
+              ],
+              "else": [
+                {
+                  "if": {
+                    "value": "difficulty",
+                    "equals": "hard"
+                  },
+                  "then": [
+                    {
+                      "countdown": "other_box_in",
+                      "for": "0:30"
+                    }
+                  ],
+                  "else": [
+                    {
+                      "countdown": "other_box_in",
+                      "for": "0:45"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "show": "other_box_in",
+              "text": "@two_banks.s.other_left",
+              "like": "time"
+            }
+          ],
+          "else": [
+            {
+              "talk": "right_cut_last",
+              "meanwhile": true
+            }
+          ]
+        }
+      ]
+    },
+    "somebody_rings": {
+      "name": "The second wire took too long",
+      "folder": "The two boxes",
+      "note": "Nothing is lost by it, but more men will come.",
+      "when": {
+        "all": [
+          {
+            "ran_out": "other_box_in"
+          },
+          {
+            "value": "cut",
+            "equals": 1
+          },
+          {
+            "not": {
+              "value": "alone"
+            }
+          }
+        ]
+      },
+      "do": [
+        {
+          "hide": "other_box_in"
+        },
+        {
+          "set": "rang",
+          "to": true
+        },
+        {
+          "fail": "together"
+        },
+        {
+          "talk": "rang"
+        }
+      ]
+    },
+    "box_hint": {
+      "name": "Hint: clear the box first",
+      "folder": "The two boxes",
+      "when": {
+        "all": [
+          {
+            "any": [
+              {
+                "all": [
+                  {
+                    "enters": "left_box",
+                    "who": "both",
+                    "at_least": 1
+                  },
+                  {
+                    "men": "left_guards",
+                    "at_least": 2
+                  }
+                ]
+              },
+              {
+                "all": [
+                  {
+                    "enters": "right_box",
+                    "who": "both",
+                    "at_least": 1
+                  },
+                  {
+                    "men": "right_guards",
+                    "at_least": 2
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "value": "cut",
+            "at_most": 0
+          }
+        ]
+      },
+      "stays_true": "0:08",
+      "do": [
+        {
+          "talk": "box_hint",
+          "meanwhile": true
+        }
+      ]
+    },
+    "off_the_bridge": {
+      "name": "Somebody walks on the wired bridge",
+      "folder": "The two boxes",
+      "when": {
+        "all": [
+          {
+            "enters": "bridge",
+            "who": "both",
+            "at_least": 1
+          },
+          {
+            "value": "cut",
+            "at_most": 1
+          },
+          {
+            "not": {
+              "value": "alone"
+            }
+          }
+        ]
+      },
+      "repeat": {
+        "rest": "0:20"
+      },
+      "stays_true": "0:02",
+      "do": [
+        {
+          "talk": "off_bridge",
+          "meanwhile": true
+        },
+        {
+          "wait": "0:07"
+        },
+        {
+          "if": {
+            "all": [
+              {
+                "enters": "bridge",
+                "who": "both",
+                "at_least": 1
+              },
+              {
+                "value": "cut",
+                "at_most": 1
+              }
+            ]
+          },
+          "then": [
+            {
+              "explode": "bridge",
+              "size": "small"
+            }
+          ]
+        }
+      ]
+    },
+    "left_only_you": {
+      "name": "Reminder for the left bank, alone",
+      "folder": "The two boxes",
+      "when": {
+        "all": [
+          {
+            "after": "1:15",
+            "since": "left_alone"
+          },
+          {
+            "value": "cut",
+            "at_most": 1
+          },
+          {
+            "alive": "bank_left"
+          }
+        ]
+      },
+      "repeat": {
+        "most": 2,
+        "rest": "1:30"
+      },
+      "do": [
+        {
+          "talk": "only_you",
+          "meanwhile": true
+        }
+      ]
+    },
+    "right_only_you": {
+      "name": "Reminder for the right bank, alone",
+      "folder": "The two boxes",
+      "when": {
+        "all": [
+          {
+            "after": "1:15",
+            "since": "right_alone"
+          },
+          {
+            "value": "cut",
+            "at_most": 1
+          },
+          {
+            "alive": "bank_right"
+          }
+        ]
+      },
+      "repeat": {
+        "most": 2,
+        "rest": "1:30"
+      },
+      "do": [
+        {
+          "talk": "only_you",
+          "meanwhile": true
+        }
+      ]
+    },
+    "half_time": {
+      "name": "Five minutes gone, a wire still whole",
+      "folder": "The two boxes",
+      "when": {
+        "all": [
+          {
+            "after": "5:00"
+          },
+          {
+            "value": "cut",
+            "at_most": 1
+          }
+        ]
+      },
+      "do": [
+        {
+          "talk": "half_time"
+        }
+      ]
+    },
+    "so_slow": {
+      "name": "Lotte wonders why it takes so long",
+      "folder": "The two boxes",
+      "when": {
+        "all": [
+          {
+            "after": "6:30"
+          },
+          {
+            "value": "cut",
+            "at_most": 1
+          }
+        ]
+      },
+      "do": [
+        {
+          "talk": "so_slow"
+        }
+      ]
+    },
+    "last_two": {
+      "name": "Two minutes left",
+      "folder": "The two boxes",
+      "when": {
+        "all": [
+          {
+            "after": "1:00"
+          },
+          {
+            "value": "they_blow_it_in",
+            "at_most": 120
+          },
+          {
+            "value": "cut",
+            "at_most": 1
+          }
+        ]
+      },
+      "do": [
+        {
+          "talk": "last_two",
+          "meanwhile": true
+        }
+      ]
+    },
+    "left_alone": {
+      "name": "Only the left bank is left",
+      "folder": "The two boxes",
+      "note": "The other bank can't be reached any more, so the bridge carries whoever is left.",
+      "when": {
+        "all": [
+          {
+            "gone": "bank_right"
+          },
+          {
+            "alive": "bank_left"
+          },
+          {
+            "value": "cut",
+            "at_most": 1
+          }
+        ]
+      },
+      "stays_true": "0:03",
+      "do": [
+        {
+          "set": "alone",
+          "to": true
+        },
+        {
+          "hide": "other_box_in"
+        },
+        {
+          "talk": "left_alone"
+        }
+      ]
+    },
+    "right_alone": {
+      "name": "Only the right bank is left",
+      "folder": "The two boxes",
+      "note": "The other bank can't be reached any more, so the bridge carries whoever is left.",
+      "when": {
+        "all": [
+          {
+            "gone": "bank_left"
+          },
+          {
+            "alive": "bank_right"
+          },
+          {
+            "value": "cut",
+            "at_most": 1
+          }
+        ]
+      },
+      "stays_true": "0:03",
+      "do": [
+        {
+          "set": "alone",
+          "to": true
+        },
+        {
+          "hide": "other_box_in"
+        },
+        {
+          "talk": "right_alone"
+        }
+      ]
+    },
+    "both_cut": {
+      "name": "Both wires are cut: the relief comes",
+      "folder": "The school crosses",
+      "when": {
+        "value": "cut",
+        "at_least": 2
+      },
+      "do": [
+        {
+          "hide": "they_blow_it_in"
+        },
+        {
+          "hide": "other_box_in"
+        },
+        {
+          "drop": "left_look"
+        },
+        {
+          "drop": "right_look"
+        },
+        {
+          "if": {
+            "any": [
+              {
+                "value": "alone"
+              },
+              {
+                "value": "rang"
+              }
+            ]
+          },
+          "then": [
+            {
+              "drop": "together"
+            }
+          ],
+          "else": [
+            {
+              "finish": "together"
+            },
+            {
+              "if": {
+                "all": [
+                  {
+                    "not": {
+                      "dead": "tb_harl"
+                    }
+                  },
+                  {
+                    "not": {
+                      "dead": "tb_ivo"
+                    }
+                  }
+                ]
+              },
+              "then": [
+                {
+                  "talk": "in_time"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "start": "school"
+        },
+        {
+          "start": "both_trucks"
+        },
+        {
+          "talk": "both_cut"
+        },
+        {
+          "if": {
+            "not": {
+              "value": "rang"
+            }
+          },
+          "then": [
+            {
+              "wait": "0:20"
+            }
+          ]
+        },
+        {
+          "send": "left_relief"
+        },
+        {
+          "send": "right_relief"
+        },
+        {
+          "if": {
+            "value": "rang"
+          },
+          "then": [
+            {
+              "send": "left_extra"
+            },
+            {
+              "send": "right_extra"
+            }
+          ]
+        },
+        {
+          "use": "tell_across"
+        }
+      ]
+    },
+    "school_drives": {
+      "name": "The school drives when the road is quiet",
+      "folder": "The school crosses",
+      "note": "It waits until both reliefs are broken, or for two and a half minutes. Then it drives, quiet or not.",
+      "when": {
+        "after": "0:30",
+        "since": "both_cut"
+      },
+      "do": [
+        {
+          "wait_until": {
+            "all": [
+              {
+                "any": [
+                  {
+                    "half": "right_relief"
+                  },
+                  {
+                    "arrived": "right_relief"
+                  }
+                ]
+              },
+              {
+                "any": [
+                  {
+                    "half": "left_relief"
+                  },
+                  {
+                    "arrived": "left_relief"
+                  }
+                ]
+              }
+            ]
+          },
+          "give_up": "2:30"
+        },
+        {
+          "wait": "0:10"
+        },
+        {
+          "send": "truck_1"
+        },
+        {
+          "talk": "they_drive",
+          "meanwhile": true
+        },
+        {
+          "wait": "0:06"
+        },
+        {
+          "send": "truck_2"
+        }
+      ]
+    },
+    "lake": {
+      "name": "Lotte sees the water",
+      "folder": "The school crosses",
+      "when": {
+        "enters": "near_the_bridge",
+        "who": "truck_1",
+        "at_least": 1
+      },
+      "do": [
+        {
+          "talk": "lake",
+          "meanwhile": true
+        }
+      ]
+    },
+    "truck_1_over": {
+      "name": "The first truck is across",
+      "folder": "The school crosses",
+      "when": {
+        "all": [
+          {
+            "any": [
+              {
+                "enters": "over",
+                "who": "truck_1",
+                "at_least": 1
+              },
+              {
+                "arrived": "truck_1"
+              }
+            ]
+          },
+          {
+            "not": {
+              "value": "over_1"
+            }
+          }
+        ]
+      },
+      "do": [
+        {
+          "if": {
+            "vehicles": "truck_1",
+            "at_least": 1
+          },
+          "then": [
+            {
+              "set": "over_1",
+              "to": true
+            },
+            {
+              "add": "over",
+              "by": 1
+            }
+          ]
+        }
+      ]
+    },
+    "truck_1_lost": {
+      "name": "The first truck is lost",
+      "folder": "The school crosses",
+      "when": {
+        "all": [
+          {
+            "gone": "truck_1"
+          },
+          {
+            "not": {
+              "value": "over_1"
+            }
+          }
+        ]
+      },
+      "do": [
+        {
+          "add": "wrecked",
+          "by": 1
+        },
+        {
+          "fail": "both_trucks"
+        },
+        {
+          "if": {
+            "value": "wrecked",
+            "at_most": 1
+          },
+          "then": [
+            {
+              "talk": "truck_lost"
+            }
+          ]
+        }
+      ]
+    },
+    "truck_2_over": {
+      "name": "The second truck is across",
+      "folder": "The school crosses",
+      "when": {
+        "all": [
+          {
+            "any": [
+              {
+                "enters": "over",
+                "who": "truck_2",
+                "at_least": 1
+              },
+              {
+                "arrived": "truck_2"
+              }
+            ]
+          },
+          {
+            "not": {
+              "value": "over_2"
+            }
+          }
+        ]
+      },
+      "do": [
+        {
+          "if": {
+            "vehicles": "truck_2",
+            "at_least": 1
+          },
+          "then": [
+            {
+              "set": "over_2",
+              "to": true
+            },
+            {
+              "add": "over",
+              "by": 1
+            }
+          ]
+        }
+      ]
+    },
+    "truck_2_lost": {
+      "name": "The second truck is lost",
+      "folder": "The school crosses",
+      "when": {
+        "all": [
+          {
+            "gone": "truck_2"
+          },
+          {
+            "not": {
+              "value": "over_2"
+            }
+          }
+        ]
+      },
+      "do": [
+        {
+          "add": "wrecked",
+          "by": 1
+        },
+        {
+          "fail": "both_trucks"
+        },
+        {
+          "if": {
+            "value": "wrecked",
+            "at_most": 1
+          },
+          "then": [
+            {
+              "talk": "truck_lost"
+            }
+          ]
+        }
+      ]
+    },
+    "truck_stuck": {
+      "name": "A truck that is stuck: they walk",
+      "folder": "The school crosses",
+      "note": "A way out: a truck without a driver never arrives and is never gone.",
+      "when": {
+        "after": "3:30",
+        "since": "school_drives"
+      },
+      "do": [
+        {
+          "if": {
+            "is": "=over + wrecked < 2"
+          },
+          "then": [
+            {
+              "talk": "stuck"
+            },
+            {
+              "if": {
+                "all": [
+                  {
+                    "alive": "truck_1"
+                  },
+                  {
+                    "not": {
+                      "value": "over_1"
+                    }
+                  }
+                ]
+              },
+              "then": [
+                {
+                  "set": "over_1",
+                  "to": true
+                },
+                {
+                  "add": "over",
+                  "by": 1
+                }
+              ]
+            },
+            {
+              "if": {
+                "all": [
+                  {
+                    "alive": "truck_2"
+                  },
+                  {
+                    "not": {
+                      "value": "over_2"
+                    }
+                  }
+                ]
+              },
+              "then": [
+                {
+                  "set": "over_2",
+                  "to": true
+                },
+                {
+                  "add": "over",
+                  "by": 1
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "school_is_over": {
+      "name": "The school is over: hold it or blow it?",
+      "folder": "Hold it or blow it",
+      "when": {
+        "is": "=over + wrecked >= 2"
+      },
+      "do": [
+        {
+          "if": {
+            "value": "over",
+            "at_most": 0
+          },
+          "then": [
+            {
+              "use": "lose",
+              "why": "@two_banks.lost.school"
+            }
+          ]
+        },
+        {
+          "finish": "school"
+        },
+        {
+          "if": {
+            "value": "wrecked",
+            "at_most": 0
+          },
+          "then": [
+            {
+              "finish": "both_trucks"
+            }
+          ]
+        },
+        {
+          "send": "left_company"
+        },
+        {
+          "send": "left_company_more"
+        },
+        {
+          "send": "right_company"
+        },
+        {
+          "send": "right_company_more"
+        },
+        {
+          "send": "carrier"
+        },
+        {
+          "talk": "question"
+        }
+      ]
+    },
+    "we_hold": {
+      "name": "They hold the bridge",
+      "folder": "Hold it or blow it",
+      "when": {
+        "value": "hold_it"
+      },
+      "do": [
+        {
+          "start": "stand_left"
+        },
+        {
+          "start": "stand_right"
+        },
+        {
+          "if": {
+            "value": "difficulty",
+            "equals": "hard"
+          },
+          "then": [
+            {
+              "countdown": "hold_for",
+              "for": "5:00"
+            }
+          ],
+          "else": [
+            {
+              "if": {
+                "value": "difficulty",
+                "equals": "easy"
+              },
+              "then": [
+                {
+                  "countdown": "hold_for",
+                  "for": "3:00"
+                }
+              ],
+              "else": [
+                {
+                  "countdown": "hold_for",
+                  "for": "4:00"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "show": "hold_for",
+          "text": "@two_banks.s.hold",
+          "like": "time"
+        },
+        {
+          "talk": "we_hold"
+        },
+        {
+          "use": "tell_across_again"
+        },
+        {
+          "wait": "0:45"
+        },
+        {
+          "if": {
+            "value": "difficulty",
+            "equals": "hard"
+          },
+          "then": [
+            {
+              "wait": "0:20"
+            }
+          ]
+        },
+        {
+          "if": {
+            "not": {
+              "any": [
+                {
+                  "holds": "left_box",
+                  "side": "east"
+                },
+                {
+                  "holds": "right_box",
+                  "side": "east"
+                }
+              ]
+            }
+          },
+          "then": [
+            {
+              "talk": "lights"
+            }
+          ]
+        },
+        {
+          "wait": "0:45"
+        },
+        {
+          "if": {
+            "value": "difficulty",
+            "equals": "hard"
+          },
+          "then": [
+            {
+              "wait": "0:20"
+            }
+          ]
+        },
+        {
+          "talk": "half_way"
+        },
+        {
+          "wait": "0:45"
+        },
+        {
+          "if": {
+            "value": "difficulty",
+            "equals": "hard"
+          },
+          "then": [
+            {
+              "wait": "0:20"
+            }
+          ]
+        },
+        {
+          "if": {
+            "not": {
+              "done": "stand_left"
+            }
+          },
+          "then": [
+            {
+              "talk": "last_lamps"
+            }
+          ]
+        }
+      ]
+    },
+    "we_blow": {
+      "name": "They blow the bridge",
+      "folder": "Hold it or blow it",
+      "when": {
+        "value": "blow_it"
+      },
+      "do": [
+        {
+          "start": "cross"
+        },
+        {
+          "countdown": "oda_waits",
+          "for": "2:30"
+        },
+        {
+          "show": "oda_waits",
+          "text": "@two_banks.s.oda",
+          "like": "time"
+        },
+        {
+          "talk": "we_blow"
+        },
+        {
+          "if": {
+            "all": [
+              {
+                "not": {
+                  "dead": "tb_harl"
+                }
+              },
+              {
+                "not": {
+                  "dead": "tb_ivo"
+                }
+              },
+              {
+                "any": [
+                  {
+                    "enters": "far_side_1",
+                    "who": "both",
+                    "at_least": 1
+                  },
+                  {
+                    "enters": "far_side_2",
+                    "who": "both",
+                    "at_least": 1
+                  },
+                  {
+                    "enters": "far_side_3",
+                    "who": "both",
+                    "at_least": 1
+                  },
+                  {
+                    "enters": "far_side_4",
+                    "who": "both",
+                    "at_least": 1
+                  },
+                  {
+                    "enters": "far_side_5",
+                    "who": "both",
+                    "at_least": 1
+                  },
+                  {
+                    "enters": "far_side_6",
+                    "who": "both",
+                    "at_least": 1
+                  }
+                ]
+              }
+            ]
+          },
+          "then": [
+            {
+              "talk": "ivo_runs"
+            }
+          ]
+        },
+        {
+          "use": "tell_across_again"
+        }
+      ]
+    },
+    "all_over": {
+      "name": "Nobody is left on the right bank: Ivo says so",
+      "folder": "Hold it or blow it",
+      "when": {
+        "all": [
+          {
+            "value": "blow_it"
+          },
+          {
+            "started": "cross"
+          },
+          {
+            "not": {
+              "value": "pressed"
+            }
+          },
+          {
+            "alive": "bank_right"
+          },
+          {
+            "not": {
+              "any": [
+                {
+                  "enters": "far_side_1",
+                  "who": "both",
+                  "at_least": 1
+                },
+                {
+                  "enters": "far_side_2",
+                  "who": "both",
+                  "at_least": 1
+                },
+                {
+                  "enters": "far_side_3",
+                  "who": "both",
+                  "at_least": 1
+                },
+                {
+                  "enters": "far_side_4",
+                  "who": "both",
+                  "at_least": 1
+                },
+                {
+                  "enters": "far_side_5",
+                  "who": "both",
+                  "at_least": 1
+                },
+                {
+                  "enters": "far_side_6",
+                  "who": "both",
+                  "at_least": 1
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "stays_true": "0:05",
+      "do": [
+        {
+          "talk": "all_over",
+          "meanwhile": true
+        }
+      ]
+    },
+    "thirty": {
+      "name": "Thirty seconds until Oda blows it",
+      "folder": "Hold it or blow it",
+      "when": {
+        "all": [
+          {
+            "value": "blow_it"
+          },
+          {
+            "started": "cross"
+          },
+          {
+            "value": "oda_waits",
+            "at_most": 30
+          },
+          {
+            "not": {
+              "value": "pressed"
+            }
+          }
+        ]
+      },
+      "do": [
+        {
+          "talk": "thirty",
+          "meanwhile": true
+        }
+      ]
+    },
+    "press": {
+      "name": "Harl presses the switch",
+      "folder": "Hold it or blow it",
+      "note": "Only the left bank has this button, and the men of the right bank pay for it if it comes too early.",
+      "when": {
+        "all": [
+          {
+            "called": "@two_banks.c.blow",
+            "to": "left"
+          },
+          {
+            "value": "blow_it"
+          },
+          {
+            "started": "cross"
+          },
+          {
+            "not": {
+              "value": "pressed"
+            }
+          }
+        ]
+      },
+      "do": [
+        {
+          "set": "pressed",
+          "to": true
+        }
+      ]
+    },
+    "oda_does_it": {
+      "name": "Nobody presses, so Oda does",
+      "folder": "Hold it or blow it",
+      "when": {
+        "all": [
+          {
+            "ran_out": "oda_waits"
+          },
+          {
+            "value": "blow_it"
+          },
+          {
+            "not": {
+              "value": "pressed"
+            }
+          }
+        ]
+      },
+      "do": [
+        {
+          "set": "pressed",
+          "to": true
+        }
+      ]
+    },
+    "bang": {
+      "name": "The bridge goes",
+      "folder": "Endings",
+      "when": {
+        "value": "pressed"
+      },
+      "do": [
+        {
+          "hide": "oda_waits"
+        },
+        {
+          "if": {
+            "any": [
+              {
+                "enters": "far_side_1",
+                "who": "both",
+                "at_least": 1
+              },
+              {
+                "enters": "far_side_2",
+                "who": "both",
+                "at_least": 1
+              },
+              {
+                "enters": "far_side_3",
+                "who": "both",
+                "at_least": 1
+              },
+              {
+                "enters": "far_side_4",
+                "who": "both",
+                "at_least": 1
+              },
+              {
+                "enters": "far_side_5",
+                "who": "both",
+                "at_least": 1
+              },
+              {
+                "enters": "far_side_6",
+                "who": "both",
+                "at_least": 1
+              }
+            ]
+          },
+          "then": [
+            {
+              "fail": "cross"
+            },
+            {
+              "use": "boom"
+            },
+            {
+              "if": {
+                "all": [
+                  {
+                    "alive": "bank_right"
+                  },
+                  {
+                    "not": {
+                      "dead": "tb_ivo"
+                    }
+                  }
+                ]
+              },
+              "then": [
+                {
+                  "talk": "bang_some"
+                }
+              ],
+              "else": [
+                {
+                  "talk": "bang_oda"
+                }
+              ]
+            },
+            {
+              "end": "one_stays"
+            }
+          ]
+        },
+        {
+          "finish": "cross"
+        },
+        {
+          "use": "boom"
+        },
+        {
+          "talk": "bang_all"
+        },
+        {
+          "end": "two_shores"
+        }
+      ]
+    },
+    "left_end_taken": {
+      "name": "The enemy has the left end",
+      "folder": "Hold it or blow it",
+      "note": "It counts from 45 seconds after the answer on, so that there is time to get to both ends.",
+      "when": {
+        "all": [
+          {
+            "started": "stand_left"
+          },
+          {
+            "not": {
+              "done": "stand_left"
+            }
+          },
+          {
+            "after": "0:45",
+            "since": "we_hold"
+          },
+          {
+            "holds": "left_box",
+            "side": "east"
+          }
+        ]
+      },
+      "stays_true": "0:08",
+      "repeat": {
+        "rest": "0:05"
+      },
+      "do": [
+        {
+          "talk": "left_end_taken",
+          "meanwhile": true
+        },
+        {
+          "look": "left_box",
+          "text": "@two_banks.m.taken"
+        },
+        {
+          "wait": "0:40"
+        },
+        {
+          "if": {
+            "all": [
+              {
+                "holds": "left_box",
+                "side": "east"
+              },
+              {
+                "not": {
+                  "done": "stand_left"
+                }
+              }
+            ]
+          },
+          "then": [
+            {
+              "use": "lose",
+              "why": "@two_banks.lost.end_left"
+            }
+          ]
+        }
+      ]
+    },
+    "right_end_taken": {
+      "name": "The enemy has the right end",
+      "folder": "Hold it or blow it",
+      "note": "It counts from 45 seconds after the answer on, so that there is time to get to both ends.",
+      "when": {
+        "all": [
+          {
+            "started": "stand_left"
+          },
+          {
+            "not": {
+              "done": "stand_left"
+            }
+          },
+          {
+            "after": "0:45",
+            "since": "we_hold"
+          },
+          {
+            "holds": "right_box",
+            "side": "east"
+          }
+        ]
+      },
+      "stays_true": "0:08",
+      "repeat": {
+        "rest": "0:05"
+      },
+      "do": [
+        {
+          "talk": "right_end_taken",
+          "meanwhile": true
+        },
+        {
+          "look": "right_box",
+          "text": "@two_banks.m.taken"
+        },
+        {
+          "wait": "0:40"
+        },
+        {
+          "if": {
+            "all": [
+              {
+                "holds": "right_box",
+                "side": "east"
+              },
+              {
+                "not": {
+                  "done": "stand_left"
+                }
+              }
+            ]
+          },
+          "then": [
+            {
+              "use": "lose",
+              "why": "@two_banks.lost.end_right"
+            }
+          ]
+        }
+      ]
+    },
+    "lamps_on": {
+      "name": "Held long enough",
+      "folder": "Endings",
+      "when": {
+        "all": [
+          {
+            "ran_out": "hold_for"
+          },
+          {
+            "started": "stand_left"
+          }
+        ]
+      },
+      "do": [
+        {
+          "finish": "stand_left"
+        },
+        {
+          "finish": "stand_right"
+        },
+        {
+          "hide": "hold_for"
+        },
+        {
+          "talk": "lamps"
+        },
+        {
+          "if": {
+            "all": [
+              {
+                "not": {
+                  "dead": "tb_harl"
+                }
+              },
+              {
+                "not": {
+                  "dead": "tb_ivo"
+                }
+              }
+            ]
+          },
+          "then": [
+            {
+              "talk": "same_river"
+            }
+          ]
+        },
+        {
+          "end": "lamps"
+        }
+      ]
+    },
+    "too_late": {
+      "name": "Nobody cut both wires in time",
+      "folder": "Endings",
+      "when": {
+        "all": [
+          {
+            "ran_out": "they_blow_it_in"
+          },
+          {
+            "value": "cut",
+            "at_most": 1
+          }
+        ]
+      },
+      "do": [
+        {
+          "use": "boom"
+        },
+        {
+          "use": "lose",
+          "why": "@two_banks.lost.late"
+        }
+      ]
+    },
+    "nobody_left": {
+      "name": "Everybody has fallen",
+      "folder": "Endings",
+      "when": {
+        "gone": "both"
+      },
+      "do": [
+        {
+          "use": "lose",
+          "why": "@two_banks.lost.nobody"
+        }
+      ]
+    }
+  },
+  "own_steps": {
+    "shells_fall": {
+      "name": "Shells after ten seconds",
+      "folder": "Own steps",
+      "blanks": {
+        "on": "place"
+      },
+      "do": [
+        {
+          "wait": "0:10"
+        },
+        {
+          "fire": "$on",
+          "size": "small",
+          "for": "0:12"
+        }
+      ]
+    },
+    "tell_across": {
+      "name": "Each bank hears what comes on the other",
+      "folder": "Own steps",
+      "blanks": {},
+      "do": [
+        {
+          "mark": "@two_banks.m.they",
+          "place": "left_north",
+          "ink": "red",
+          "to": "right"
+        },
+        {
+          "mark": "@two_banks.m.they",
+          "place": "right_north",
+          "ink": "red",
+          "to": "left"
+        },
+        {
+          "talk": "left_relief"
+        },
+        {
+          "talk": "right_relief"
+        },
+        {
+          "if": {
+            "players": "west",
+            "at_least": 2
+          },
+          "then": [
+            {
+              "wait": "0:20"
+            },
+            {
+              "talk": "left_relief_heard"
+            },
+            {
+              "talk": "right_relief_heard"
+            }
+          ]
+        }
+      ]
+    },
+    "tell_across_again": {
+      "name": "Each bank hears of the company on the other",
+      "folder": "Own steps",
+      "blanks": {},
+      "do": [
+        {
+          "mark": "@two_banks.m.they",
+          "place": "left_hills",
+          "ink": "red",
+          "to": "right"
+        },
+        {
+          "mark": "@two_banks.m.they",
+          "place": "right_hills",
+          "ink": "red",
+          "to": "left"
+        },
+        {
+          "if": {
+            "all": [
+              {
+                "not": {
+                  "value": "pressed"
+                }
+              }
+            ]
+          },
+          "then": [
+            {
+              "talk": "left_company"
+            }
+          ]
+        },
+        {
+          "if": {
+            "all": [
+              {
+                "not": {
+                  "value": "pressed"
+                }
+              },
+              {
+                "any": [
+                  {
+                    "value": "hold_it"
+                  },
+                  {
+                    "any": [
+                      {
+                        "enters": "far_side_1",
+                        "who": "both",
+                        "at_least": 1
+                      },
+                      {
+                        "enters": "far_side_2",
+                        "who": "both",
+                        "at_least": 1
+                      },
+                      {
+                        "enters": "far_side_3",
+                        "who": "both",
+                        "at_least": 1
+                      },
+                      {
+                        "enters": "far_side_4",
+                        "who": "both",
+                        "at_least": 1
+                      },
+                      {
+                        "enters": "far_side_5",
+                        "who": "both",
+                        "at_least": 1
+                      },
+                      {
+                        "enters": "far_side_6",
+                        "who": "both",
+                        "at_least": 1
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "then": [
+            {
+              "talk": "right_company"
+            }
+          ]
+        },
+        {
+          "if": {
+            "players": "west",
+            "at_least": 2
+          },
+          "then": [
+            {
+              "wait": "0:20"
+            },
+            {
+              "if": {
+                "all": [
+                  {
+                    "not": {
+                      "value": "pressed"
+                    }
+                  }
+                ]
+              },
+              "then": [
+                {
+                  "talk": "left_company_heard"
+                }
+              ]
+            },
+            {
+              "if": {
+                "all": [
+                  {
+                    "not": {
+                      "value": "pressed"
+                    }
+                  },
+                  {
+                    "any": [
+                      {
+                        "value": "hold_it"
+                      },
+                      {
+                        "any": [
+                          {
+                            "enters": "far_side_1",
+                            "who": "both",
+                            "at_least": 1
+                          },
+                          {
+                            "enters": "far_side_2",
+                            "who": "both",
+                            "at_least": 1
+                          },
+                          {
+                            "enters": "far_side_3",
+                            "who": "both",
+                            "at_least": 1
+                          },
+                          {
+                            "enters": "far_side_4",
+                            "who": "both",
+                            "at_least": 1
+                          },
+                          {
+                            "enters": "far_side_5",
+                            "who": "both",
+                            "at_least": 1
+                          },
+                          {
+                            "enters": "far_side_6",
+                            "who": "both",
+                            "at_least": 1
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              "then": [
+                {
+                  "talk": "right_company_heard"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "boom": {
+      "name": "The bridge goes up",
+      "folder": "Own steps",
+      "blanks": {},
+      "do": [
+        {
+          "explode": "bridge",
+          "size": "large"
+        },
+        {
+          "collapse": "bridge"
+        },
+        {
+          "wait": "0:04"
+        }
+      ]
+    },
+    "lose": {
+      "name": "Lose, and say why",
+      "folder": "Own steps",
+      "blanks": {
+        "why": "text"
+      },
+      "do": [
+        {
+          "hide": "hold_for"
+        },
+        {
+          "hide": "they_blow_it_in"
+        },
+        {
+          "if": {
+            "started": "left_look"
+          },
+          "then": [
+            {
+              "fail": "left_look"
+            }
+          ]
+        },
+        {
+          "if": {
+            "started": "right_look"
+          },
+          "then": [
+            {
+              "fail": "right_look"
+            }
+          ]
+        },
+        {
+          "if": {
+            "started": "left_wire"
+          },
+          "then": [
+            {
+              "fail": "left_wire"
+            }
+          ]
+        },
+        {
+          "if": {
+            "started": "right_wire"
+          },
+          "then": [
+            {
+              "fail": "right_wire"
+            }
+          ]
+        },
+        {
+          "if": {
+            "started": "together"
+          },
+          "then": [
+            {
+              "fail": "together"
+            }
+          ]
+        },
+        {
+          "if": {
+            "started": "school"
+          },
+          "then": [
+            {
+              "fail": "school"
+            }
+          ]
+        },
+        {
+          "if": {
+            "started": "both_trucks"
+          },
+          "then": [
+            {
+              "fail": "both_trucks"
+            }
+          ]
+        },
+        {
+          "if": {
+            "started": "stand_left"
+          },
+          "then": [
+            {
+              "fail": "stand_left"
+            }
+          ]
+        },
+        {
+          "if": {
+            "started": "stand_right"
+          },
+          "then": [
+            {
+              "fail": "stand_right"
+            }
+          ]
+        },
+        {
+          "if": {
+            "started": "cross"
+          },
+          "then": [
+            {
+              "fail": "cross"
+            }
+          ]
+        },
+        {
+          "end": "lost",
+          "why": "$why"
+        }
+      ]
+    }
+  },
+  "endings": {
+    "lamps": {
+      "result": "won",
+      "title": "@two_banks.e.lamps.t",
+      "text": "@two_banks.e.lamps"
+    },
+    "two_shores": {
+      "result": "won",
+      "title": "@two_banks.e.two.t",
+      "text": "@two_banks.e.two"
+    },
+    "one_stays": {
+      "result": "won",
+      "title": "@two_banks.e.stays.t",
+      "text": "@two_banks.e.stays"
+    }
+  }
+}

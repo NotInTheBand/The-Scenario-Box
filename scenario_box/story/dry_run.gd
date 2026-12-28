@@ -997,6 +997,8 @@ func _show(m: Dictionary, answers: Dictionary, look_up: Callable) -> void:
 			_tell("MUSIC%s  %s%s%s" % [_for_whom(m), does.music, " when the track is over" if m.has("after") else "", ", then back" if m.has("back") else ""], {"does": does})
 		"next_track":
 			_tell("MUSIC%s  next track" % _for_whom(m), {"does": {"next_track": true}})
+		"radio_widget":
+			_tell("RADIO%s  %s" % [_for_whom(m), m["is"]], {"does": {"radio_widget": m["is"]}})
 		"music_loudness":
 			_tell("MUSIC%s  loudness %d%%" % [_for_whom(m), roundi(m.loudness)], {"does": {"music_loudness": m.loudness}})
 		"sound":

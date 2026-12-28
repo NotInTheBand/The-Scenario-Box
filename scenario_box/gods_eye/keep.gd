@@ -250,11 +250,12 @@ static func _without_media(made: Dictionary) -> bool:
 	var had := false
 	for part in ["talks", "people", "seats", "briefing", "endings"]:
 		had = _mute(made.get(part)) or had
-	for one in [["music", ["music", "next_track", "music_loudness"]], ["sounds", ["sound", "stop_sound"]]]:
+	for one in [["music", ["music", "next_track", "music_loudness", "radio_widget"]], ["sounds", ["sound", "stop_sound"]]]:
 		if made.erase(one[0]):
 			had = true
 			for part in ["events", "own_steps"]:
 				_silence(made.get(part), one[1])
+	made.erase("radio")
 	return had
 
 

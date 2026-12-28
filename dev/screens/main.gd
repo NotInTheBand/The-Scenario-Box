@@ -85,6 +85,7 @@ func _tries() -> void:
 	await _battle()
 	await _sounds()
 	await _noises()
+	await _radio()
 	await _signs()
 	if not options.has("text"):
 		await _options()
@@ -1068,6 +1069,83 @@ func _sounds() -> void:
 	_check("and with sounds of its own", screens.around.names() == ["wind"])
 	screens.end_scenario()
 	_check("afterwards nothing of it is left", AudioServer.bus_count == channels and not sound.is_talking() and sound.music_now() == "")
+
+
+# The mission asks for the player's radio. A made-up one that only remembers what it hears.
+class MadeUpRadio extends RefCounted:
+	signal changed
+	signal song_changed
+	var log := []
+	var state := "asking"
+	var asked := {}
+	func is_open() -> bool: return true
+	func load_bytes(_bytes: Variant, _how: Variant) -> RefCounted: return null
+	func add_playlist(what: Dictionary) -> RefCounted:
+		log.append(["station", what.name, what.dial])
+		return null
+	func take_over(what: Dictionary) -> RefCounted:
+		asked = what
+		state = "asking"
+		return self
+	func answer() -> String: return state
+	func is_heard() -> bool: return state == "yes"
+	func playing() -> Dictionary: return {}
+	func lend(_on: bool) -> bool: return true
+	func play(list: String, _how: Variant) -> bool: log.append(["play", list]); return true
+	func widget(how: String) -> bool: log.append(["widget", how]); return true
+	func end() -> void: state = "over"
+	func reply(yes: bool) -> bool:
+		log.append(["reply", yes])
+		state = "yes" if yes else "no"
+		changed.emit()
+		return true
+
+
+func _radio() -> void:
+	var radio := MadeUpRadio.new()
+	var data := {title = "Cold Engine", seats = {first = {side = "west"}}, sides = {west = {name = "West"}}, goals = {reach = {text = "Reach the broken-down truck"}, home = {text = "Bring Ilva and Tomas home"}},
+		briefing = [{say = "Our supply truck has died here. Ilva and Tomas are still in it."}, {say = "A small post holds the crossing. Take it first, or you won't get back."}],
+		music = {calm = {file = "media/calm.ogg"}}, radio = {station = "calm", name = "Night watch"}}
+	var play := {pack = "p", scenario = "cold", data = data, seat = "first", alone = true, plan = _entries()[0].plan}
+	screens.steer.use(radio)
+	screens.begin_scenario(play)
+	screens.show({m = "ready"})
+	await _wait(0.5)
+	_check("the mission asks on the briefing's page, and its station is there", screens._briefing.question != null and radio.asked.own_question and ["station", "Night watch", 54.5] in radio.log)
+	await _shot("26-briefing-radio")
+	var ask: Control = screens._briefing.question
+	_check("the question is in the window", get_viewport().get_visible_rect().encloses(ask.get_global_rect()))
+	await _key(KEY_ESCAPE)
+	_check("going back is no answer", not radio.log.any(func(l: Array) -> bool: return l[0] == "reply"))
+	screens.begin_scenario(play)
+	screens.show({m = "ready"})
+	await _wait(0.1)
+	ask = screens._briefing.question
+	ask._yes.grab_focus()
+	await _key(KEY_ENTER)
+	_check("a yes counts at once", ["reply", true] in radio.log and screens._briefing != null)
+	await _shot("26b-briefing-radio-yes")
+	screens._briefing._go.grab_focus()
+	await _key(KEY_ENTER)
+	_check("and stays when it begins", radio.log.count(["reply", true]) == 1 and not ["reply", false] in radio.log)
+	screens.show({"m": "radio_widget", "to": "everyone", "is": "locked"})
+	_check("a trigger locks the radio", radio.log.back() == ["widget", "locked"])
+	screens.end_scenario()
+	_check("then the radio is the player's again", radio.state == "over")
+	radio.log.clear()
+	screens.begin_scenario(play)
+	screens.show({m = "ready"})
+	await _wait(0.1)
+	_check("the same mission doesn't ask twice", screens._briefing.question == null and ["reply", true] in radio.log)
+	screens.end_scenario()
+	play.scenario = "other"
+	screens.begin_scenario(play)
+	screens.show({m = "ready"})
+	await _wait(0.1)
+	await _key(KEY_ENTER)
+	_check("beginning without an answer is a no", radio.log.back() == ["reply", false] and screens._briefing == null)
+	screens.end_scenario()
+	screens.steer.use(null)
 
 
 func _briefing(data: Dictionary) -> void:

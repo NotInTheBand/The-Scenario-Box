@@ -7,7 +7,7 @@ extends Node
 
 signal said(message: Dictionary)
 
-const FILES := ["look", "around", "plan", "portrait", "page", "briefing", "pause", "talk", "ending", "saved_war", "sheet", "signs", "together", "roles", "eye_room", "eye_sign", "tips", "manager", "testing", "add", "options", "sound", "music", "music_queue", "notice", "chime", "noises"]
+const FILES := ["look", "around", "plan", "portrait", "page", "briefing", "pause", "talk", "ending", "saved_war", "sheet", "signs", "together", "roles", "eye_room", "eye_sign", "tips", "manager", "testing", "add", "options", "sound", "music", "music_queue", "steer", "radio_question", "notice", "chime", "noises"]
 const AT_ONCE := ["look", "sound", "around", "tips"]        # the rest is loaded when it is first shown, or by main.gd while the main menu stands there
 
 
@@ -41,6 +41,12 @@ var art_home := ""
 var around: Node
 ## Says which track comes when (music.gd). There while something is played.
 var music: Node
+## What a mission has to do with the player's radio, the mod Defilade - Radio (steer.gd). Tell it with `steer.use` whether that is there.
+var steer: RefCounted:
+	get:
+		if steer == null:
+			steer = _scripts.steer.new()
+		return steer
 ## The lines about our mod manager, and the sheet behind them.
 var tips: RefCounted
 ## Gives an empty little_map.gd for the land below a sketch, see plan.gd. Not set without the editor's files.
@@ -432,6 +438,7 @@ func begin_scenario(play: Dictionary) -> void:
 	music.sound = sound
 	add_child(music)
 	music.begin(_table(play.get("data")).get("music"), _sound, _play.get("sound_seconds", Callable()))
+	steer.begin(play, _words(_table(play.get("data")).get("title", "")), _briefs())
 	_talk = _scripts.talk.new()
 	_talk.look = look
 	_talk.portrait_script = _scripts.portrait
@@ -493,10 +500,13 @@ func end_scenario() -> void:
 	_said_so_far = []
 	_goes_on = false
 	_asked = {}
+	var was_empty := _play.is_empty()
 	_play = {}
 	around.let_go()
 	_remove(music)
 	music = null
+	if not was_empty:
+		steer.over()
 	sound.let_go()
 
 
@@ -688,6 +698,8 @@ func show(message: Dictionary) -> bool:
 		"music", "next_track", "music_loudness":
 			if music != null:
 				music.hear(message)
+		"radio_widget":
+			steer.hear(message)
 		"sound":
 			var one := _table(_table(_table(_play.get("data")).get("sounds")).get(message.get("sound")))
 			around.play(message, one, _sounds_of(one))
@@ -765,6 +777,11 @@ func eye_asked(why: String) -> void:
 func _show_briefing() -> void:
 	_remove(_briefing)
 	_briefing = _new_briefing(_briefing_of_play())
+	if steer.asks():
+		_briefing.question = _scripts.radio_question.new()
+		_briefing.question.look = look
+		_briefing.question.steer = steer
+		_briefing.question.mission = _briefing.briefing.scenario
 	_briefing.begun.connect(func() -> void:
 		_remove(_briefing)
 		_briefing = null
@@ -1372,7 +1389,9 @@ func _prepare_noises() -> void:
 			_noise_maker().prepare(_voice_of(_table(_table(_play.get("people")).get(line.who)), line.who), str(line.get("by", "radio")))
 
 
-func _process(_seconds: float) -> void:
+func _process(seconds: float) -> void:
+	if steer != null and music != null:
+		steer.tick(seconds)
 	if _noises != null:
 		_noises.make_some()
 

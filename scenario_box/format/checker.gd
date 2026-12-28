@@ -8,7 +8,7 @@ const TIME := "^\\d{1,3}:[0-5]\\d\\z"
 const COMMENT := "note"
 const PLACEHOLDER_MAPS := ["", "NOT-CHOSEN-YET"]
 const TOP := ["format", "version", "title", "about", "minutes", "tried_with", "needs", "map", "sides", "seats", "places", "groups", "values",
-	"goals", "talks", "events", "own_steps", "stages", "briefing", "endings", "ends_by", "wiped_out", "people", "unit_types", "posts", "lists", "desk", "join_late", "difficulty", "music", "sounds", "gods_eye", "talking"]
+	"goals", "talks", "events", "own_steps", "stages", "briefing", "endings", "ends_by", "wiped_out", "people", "unit_types", "posts", "lists", "desk", "join_late", "difficulty", "music", "sounds", "radio", "gods_eye", "talking"]
 const PEOPLE := ["name", "side", "soldier", "class", "voice", "talking", "noise", "noise_pitch", "picture", "if_dead", "face", "skill", "temper", "protected", "leader", "sign"]
 const ON_THE_FIELD := ["skill", "temper", "protected", "leader", "sign"]      # what only a soldier can have
 const PARTS := {
@@ -399,6 +399,7 @@ func _scenario(n: String) -> void:
 	_groups()
 	_on_the_field()
 	_briefing()
+	_radio()              # before the music, because a station is a way to hear it
 	_music()
 	_sounds()
 	_can_end()
@@ -1290,6 +1291,8 @@ func _music() -> void:
 		var e := _entry(all, n)
 		if n == "none":
 			_say("error", at, "\"none\" means silence. Give this another name.")
+		if n == "radio":
+			_say("error", at, "\"radio\" means the player's own radio. Give this another name.")
 		_tracks(at, e)
 		var about: Dictionary = w.parts.music.fields
 		if e.has("loudness") and (not _is_number(e.loudness) or e.loudness < about.loudness.least or e.loudness > about.loudness.most):
@@ -1305,6 +1308,39 @@ func _music() -> void:
 				moments[moment] = n
 		if not e.has("for") and not _seen.has("music:" + n):
 			_say("warning", at, "Nothing ever plays this music.")
+
+
+## What the mission wishes of the player's radio.
+func _radio() -> void:
+	if not _s.has("radio"):
+		return
+	if not _s.radio is Dictionary:
+		_say("error", "radio", "This is { ... }, as in %s." % JSON.stringify(w.radio.example))
+		return
+	var e: Dictionary = _s.radio
+	var all := _part("music")
+	_unknown("radio", e, w.radio.fields.keys())
+	for key in ["take_over", "hide_widget"]:
+		if e.has(key):
+			_yes_no("radio." + key, e[key])
+	if e.has("station") and _known("radio.station", e.station, all, "music") and not _seen.has("music:" + e.station):
+		_seen["music:" + e.station] = "radio.station"
+	if e.has("name"):
+		_text("radio.name", e.name)
+		if e.name is String and not e.name.begins_with("@") and e.name.length() > w.radio.fields.name.most:
+			_say("error", "radio.name", "This has more than %d letters." % w.radio.fields.name.most)
+	var dial: Dictionary = w.radio.fields.dial
+	if e.has("dial") and (not _is_number(e.dial) or e.dial < dial.least or e.dial > dial.most or not is_equal_approx(e.dial * 2.0, roundf(e.dial * 2.0))):
+		_say("error", "radio.dial", "This is a number from %s to %s, in steps of 0.5." % [dial.least, dial.most])
+	for key in ["name", "dial"]:
+		if e.has(key) and not e.has("station"):
+			_say("warning", "radio." + key, "Without \"station\" this does nothing.")
+	if _is(e.get("take_over"), true) and all.is_empty():
+		_say("warning", "radio.take_over", "The scenario has no music, so the player's radio would only fall silent.")
+	if _is(e.get("take_over"), false):
+		var played := all.keys().filter(func(n): return _entry(all, n).has("for") or _seen.get("music:" + str(n), "radio.station") != "radio.station")
+		if not played.is_empty():
+			_say("warning", "radio.take_over", "The scenario plays \"%s\", but doesn't ask to take over the player's radio. So nobody hears it there." % played[0])
 
 
 ## What is heard around: every entry of `sounds`.
@@ -2471,7 +2507,7 @@ func _kind(at: String, kind: String, value) -> void:
 		"ending":
 			_known(at, value, _names_of(["won or lost", "endings"]), "ending")
 		"music":
-			_known(at, value, _names_of(["none", "music"]), "music")
+			_known(at, value, _names_of(["none", "radio", "music"]), "music")
 		"stage":
 			_known(at, value, _names_of(["stages"]), "stage")
 		"sound_or_all":
@@ -2859,7 +2895,7 @@ func _names_of(parts: Array) -> Dictionary:
 					all["difficulty"] = r.difficulty_value()
 				"briefing or battle", "won or lost":
 					all.merge(_as_set(part.split(" or ")))
-				"none", "all":
+				"none", "all", "radio":
 					all[part] = true
 				"stages":
 					all.merge(_as_set(_s.stages.slice(0, r.limit("stages", 100)) if _s.get("stages") is Array else []))

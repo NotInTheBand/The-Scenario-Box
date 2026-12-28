@@ -33,6 +33,7 @@ func fill(all: VBoxContainer) -> void:
 		var fight: Button = media.parts.button(say("ready.fight_music") + " …", func() -> void: media.window.ready_made.open("fight_music"), "plus", say("ready.fight_music.about"))
 		fight.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		all.add_child(fight)
+	media.tab("radio").fill(all)
 
 
 func _row(all: VBoxContainer, id: String) -> void:

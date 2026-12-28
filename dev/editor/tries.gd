@@ -296,6 +296,7 @@ func _with_sounds() -> void:
 	await _how_they_talk()
 	await _own_recordings()
 	await _music_queue()
+	await _the_players_radio()
 
 
 ## These begin missions of their own, so nothing that counts on the one before comes after them.
@@ -6036,6 +6037,46 @@ func _show(what: Control) -> void:
 
 
 ## Files from the maker's PC, by their names to their lines, and music with everything that can be set.
+# What the mission wishes of the player's radio, on the tab for music and in a trigger.
+func _the_players_radio() -> void:
+	await _in_the_mission()
+	var shows := func(key: String) -> bool: return sheet.find_children("*", "Control", true, false).any(func(c: Control) -> bool: return (c is Label or c is Button) and c.is_visible_in_tree() and c.text == say(key))
+	edits.set_part(["radio"], null)
+	edits.set_part(["music"], {})
+	await layer("music")
+	sheet.media.show_tab("music")
+	desk.choose([])
+	await t._wait(0.1)
+	ok("without music there is only hiding to choose", not shows.call("radio.take_over") and shows.call("radio.hide"))
+	edits.set_part(["music"], {"calm": {"file": "media/calm.ogg", "for": "battle"}, "night": {"files": ["media/calm.ogg", "media/tense.ogg"]}})
+	await t._wait(0.1)
+	var radio: RefCounted = sheet.media.tab("radio")
+	await t.push(say("radio.hide"))
+	ok("hiding the radio is written down", edits.scenario.get("radio") == {"hide_widget": true})
+	await t.push(say("radio.take_over"))
+	await t._wait(0.1)
+	ok("music that may not play there gets a warning", edits.scenario.radio.get("take_over") == false and shows.call("radio.not_heard"))
+	await t.push(say("radio.take_over"))
+	await t.push(say("radio.hide"))
+	ok("and without a wish nothing of it stays", not edits.scenario.has("radio"))
+	radio.change({"station": "night", "name": "Night watch", "dial": 60.5})
+	await t._wait(0.2)
+	await t.shot("radio-of-the-player")
+	ok("a station has a name and a place", shows.call("radio.name") and shows.call("radio.dial"))
+	ok("its music counts as used", mission.used_by("music.night").size() > 0)
+	edits.rename("music.night", "watch")
+	ok("and a new name is followed", edits.scenario.radio.station == "watch")
+	radio.change({"station": null, "name": null, "dial": null})
+	edits.undo()
+	ok("undo brings it back", edits.scenario.radio.get("dial") == 60.5)
+	ok("a trigger can give the music back to the radio", mission.options("music").any(func(o: Array) -> bool: return o[0] == "radio") and mission.shown("music", "radio") == say("music.radio"))
+	for odd in [3, [], {"station": 4, "name": [], "dial": "x", "hide_widget": 1}, {"station": "gone"}]:
+		edits.set_part(["radio"], odd)
+		await t._wait(0.05)
+	ok("whatever stands there, the tab opens", shows.call("radio.title"))
+	edits.set_part(["radio"], null)
+
+
 func _sounds_and_faces() -> void:
 	await _in_the_mission()
 	var from: String = t.box.path_join("../test_scenarios/test_range/media").simplify_path()

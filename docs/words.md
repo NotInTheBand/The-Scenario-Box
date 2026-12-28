@@ -712,11 +712,11 @@ wait_until(gone("guards"), 120)
 
 #### `music`
 
-Plays an entry of `music` in place of the one before, or `none`. The next step doesn't wait. If it plays already, it just goes on.
+Plays an entry of `music` in place of the one before, or `none`. The next step doesn't wait. If it plays already, it just goes on. Heard only by players who let the mission use their radio.
 
 | | What goes in | Meaning |
 | --- | --- | --- |
-| `music` | music | The name of the music, or `none` for silence. |
+| `music` | music | The name of the music, `none` for silence, or `radio`: the player's own radio goes on where it was. |
 | `fade`? | time (usually `"0:02"`) | How long the change takes. |
 | `to`? | hearer | Who hears it. Left out: everybody. |
 | `after`? | yes no (usually `false`) | Begins when the track that plays now is over. Several of them line up. |
@@ -802,6 +802,22 @@ Makes all music softer or louder from now on.
 ```
 ```lua
 music_loudness(40, 3)
+```
+
+#### `radio_widget`
+
+Shows or hides the radio on the player's screen, or keeps it from skipping songs. Only for players who let the mission use their radio. They can bring it back and take it back at any time.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `radio_widget` | `shown` or `hidden` or `locked` | `shown`, `hidden`, or `locked`: shown, but without the button for the next song. |
+| `to`? | hearer | For whom. Left out: everybody. |
+
+```json
+{"radio_widget": "hidden"}
+```
+```lua
+radio_widget("hidden")
 ```
 
 #### `event`
@@ -1699,7 +1715,7 @@ What goes into a field.
 | talk | The name of a talk. |
 | seat | The name of a seat, from `seats`. Roles are seats, too. |
 | stage | One of `stages`. |
-| music | The name of an entry in `music`, or `none`. |
+| music | The name of an entry in `music`, or `none`, or `radio`. |
 | sound | The name of an entry in `sounds`. |
 | sound or all | The name of an entry in `sounds`, or `all`. |
 | ending | `won`, `lost` or the name of one of `endings`. |
@@ -2025,6 +2041,20 @@ How they work is in [map.md](map.md). Metres, and degrees clockwise from north.
 | `country.fields` | `sunflowers` | Sunflowers | `outline` |
 | `country.fields` | `fallow` | Fallow field | `outline` |
 | `country.fords` |  | Ford | `at`, `width` (10 to 120) |
+
+## The player's radio
+
+Optional. What a mission wishes of the player's radio, the mod Defilade - Radio. The player is asked once, and only a yes lets the mission's music play in place of theirs. Without `radio`, a mission that has `music` asks to take over. Whoever says no hears their own music, and still every voice and every sound. So never let music alone tell something.
+
+| Field in `radio` | It can be | Meaning |
+| --- | --- | --- |
+| `take_over`? | yes no | The mission's music plays in place of the player's. Left out: yes, if the scenario has `music`. |
+| `hide_widget`? | yes no | The radio isn't on the screen while the mission runs. A key brings it back. |
+| `station`? | music | An entry of `music` that everybody finds as a station on their radio while the mission runs, also after a no. |
+| `name`? | text | What the station is called. Left out: the title of the scenario. |
+| `dial`? | number, 30 to 87.5 | Where on the dial the station would like to be, in steps of 0.5. If that is taken, it gets the next free place. |
+
+An example: `"radio": {"take_over": true, "hide_widget": false, "station": "night", "name": "Night watch", "dial": 54.5}`
 
 ## Gods Eye View
 

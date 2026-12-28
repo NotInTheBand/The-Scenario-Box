@@ -269,10 +269,6 @@ You use your own account there. The game connects to nobody: you copy a text, an
 - For one new line later, copy again. Only what is missing or changed goes out.
 - Look up what your plan allows before you share the mission. In December 2026 the free plan was only for things that earn nothing, and wanted "elevenlabs.io" in the title.
 
-### Voices from people
-
-Copy as a table gives each line with who says it and the name its file should get. A file with that name finds its line by itself, also if you put other lines in between meanwhile.
-
 ### Noises, like in an old game
 
 People can also talk in short noises while their text types itself. You need no files for that. Choose it at the top of Talks, for the whole mission:
@@ -282,16 +278,19 @@ People can also talk in short noises while their text types itself. You need no 
 - Mixed: noises for every line that has no recording yet. That is also a good way to try a mission before you record it.
 - Only text: nothing is heard.
 
-Each person sounds different by themselves. In a person's panel you can choose another noise and how high it is, and listen to it. A person can also talk in another way than the mission, such as a robot among people with real voices. The loudspeaker beside a line does the same for one line.
+Each person gets noises of their own by themselves. The panel of a person says if somebody else sounds almost the same. There you can choose another noise and how high it is, and listen to it. A person can also talk in another way than the mission, such as a robot among people with real voices. The loudspeaker beside a line does the same for one line.
 
 ### Recordings of your own
+
+Copy as a table gives each line with who says it and the name its file should get. A file with that name finds its line by itself, also if you put other lines in between meanwhile.
 
 A phone is good enough. Speak close to it, in a room with curtains or clothes, and save each line as a file of its own. What phones and the Windows recorder save (.m4a) goes in as it is.
 
 - A recording that finds its line loses the silence in front and behind, and becomes about as loud as the others. The file itself never changes.
 - Edit beside a sound shows it from beginning to end. Pull the two lines to where it should begin and end, click to listen from there, and make it louder or softer with the slider. As recorded takes all of it back.
 - Record somebody on the radio plainly. The game makes it sound like a radio.
-- .mp3 and .ogg are about ten times smaller than .wav. That counts for friends who get the mission from you in the lobby: one sound can have 4 MB, all together 32 MB.
+- Lines that were recorded once more leave their older files behind. Delete … sounds that nothing uses, under Files, clears them away at once.
+- Recordings that aren't .mp3 or .ogg become .qoa, a fifth of the size, and you hardly hear a difference. Size counts for friends who get the mission from you in the lobby: one sound can have 4 MB, all together 32 MB. That is about half an hour of recordings from a phone.
 
 ### Music
 
@@ -304,6 +303,21 @@ A piece of music plays from a moment you choose, such as the start of the battle
 - With "back" a short piece plays once, and then the one before goes on where it was. That is for a fanfare, or an alarm.
 - "Loudness of the music" makes everything softer for a while, for example before an ambush.
 - All players hear the same, also in another order each time. Whoever joins late or loads a save comes in at about the same place.
+
+### Sounds around
+
+Rain, birds, a siren in a town, guns far away: the tab **Sounds around** has what the world of your mission sounds like. Many can be heard at the same time, and none of them stops the music or a voice.
+
+1. Press **New sound** and choose a file, or drop files onto the tab. Files that are called alike but for a number, such as thunder_1 and thunder_2, become one sound.
+2. Say when it plays. Under **Plays by itself** you choose the briefing, the start of the battle or an ending. **Play it when something happens** makes a trigger for it.
+3. Say how often. Rain plays **until it is stopped**. A bell plays three times. With a **Silence** of 0:20 or up to 0:50, thunder comes when nobody expects it.
+4. Say where. **Everywhere** is right for weather. With an area, a sound comes from there and gets quieter with the distance.
+
+- The quickest way to a sound at a place is a right click on the map: **A sound from here…** makes the area, too. The dashed ring shows how far it is heard.
+- What counts is where the player looks, not where their soldiers are. Seen from high above, everything at a place gets quieter.
+- With several files, **A different one each time** keeps shots and barks from sounding all the same.
+- The steps **Play a sound** and **Stop a sound** are in the list of steps. The same sound can play at several places at once, and "Stop a sound" with an area ends only the one there.
+- A sound is only for the ears. Players can turn it down, so anything they have to know also needs words.
 
 ## Switches and counters
 <!-- here: values -->

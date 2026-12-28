@@ -82,6 +82,7 @@ func _mod_init(the_api) -> void:
 		return "Leave the lobby or match first." if not _playing.has("others") and (_online() or api.is_in_match()) else ""
 	battle.pack_of = _pack_of
 	battle.said_so_far = screens.said_so_far
+	battle.music_began = screens.music_began
 	walk.may_start = _why_no_walk
 	walk.wants_picture = func(map: Dictionary) -> bool: return not photos.has(map)
 	walk.pictured.connect(_keep_picture)
@@ -1155,6 +1156,9 @@ func _begin_screens(alone := true, host := true) -> void:
 	for one in data.get("music", {}).values():
 		for file in one.get("files", [one.get("file")]):
 			media.sound(_reader, file)          # now, while the player waits anyway
+	for one in data.get("sounds", {}).values():
+		for file in one.get("files", [one.get("file")]):
+			media.sound(_reader, file)
 	screens.begin_scenario({"pack": _playing.pack, "scenario": _playing.scenario, "data": data, "people": data.get("people", {}),
 		"seat": _playing.seat, "alone": alone, "host": host, "host_name": online.host_name(), "testing": _playing.has("test"), "level": str(_playing.get("chosen", {}).get("difficulty", "")), "may_save": battle.may_save if host else Callable(), "saved": _saved_now().get("time", -1.0), "words": _reader.words, "picture": _picture, "sound": func(file): return media.sound(_reader, file), "units": _unit_names(), "plan": library.plan_of(library.id_of(_playing.pack) + "/" + _playing.scenario, data, _playing.seat, _reader.words, _roles_taken(alone)),
 		"where": battle.where if host else online.match_.where, "can_look": battle.field.can_look()})

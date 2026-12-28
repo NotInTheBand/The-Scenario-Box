@@ -132,24 +132,28 @@ func _who_talks_how() -> void:
 	check(reader.wants_recording({}, {}, {}) and not reader.wants_recording({}, {}, n), "who needs a recording")
 
 
-# What has to be made in a single frame may not stop it.
+# What has to be made in a single frame may not stop it. The best of three, because a busy computer now and then stops
+# somebody for a while, and as fast as this computer is (pace.gd).
 func _in_time() -> void:
-	var fresh: RefCounted = load(HOME + "screens/noises.gd").new()
 	var voice := {"kind": "gruff", "pitch": 88}
-	fresh.prepare(voice, "radio")
-	var worst := 0
-	var frames := 0
-	while true:
-		var from := Time.get_ticks_usec()
-		var more: bool = fresh.make_some()
-		worst = maxi(worst, Time.get_ticks_usec() - from)
-		frames += 1
-		if not more:
-			break
-	var many: int = fresh._made.size()
-	var from := Time.get_ticks_usec()
-	fresh.line(SAYS.repeat(6), voice, 40.0, "radio")
-	var took := Time.get_ticks_usec() - from
-	check(fresh._made.size() == many, "nothing is missing when the line comes")
-	print("made in %d frames, the slowest %.1f ms; then the longest line in %.1f ms" % [frames, worst / 1000.0, took / 1000.0])
-	check(took < 12000 and worst < 12000, "that is quick enough")
+	var slowness: float = maxf(1.0, load("res://dev/tests/pace.gd").slowness())
+	var worst := INF
+	var took := INF
+	for i in 3:
+		var fresh: RefCounted = load(HOME + "screens/noises.gd").new()
+		fresh.prepare(voice, "radio")
+		var slowest := 0.0
+		while true:
+			var from := Time.get_ticks_usec()
+			var more: bool = fresh.make_some()
+			slowest = maxf(slowest, (Time.get_ticks_usec() - from) / 1000.0)
+			if not more:
+				break
+		worst = minf(worst, slowest)
+		var many: int = fresh._made.size()
+		var before := Time.get_ticks_usec()
+		fresh.line(SAYS.repeat(6), voice, 40.0, "radio")
+		took = minf(took, (Time.get_ticks_usec() - before) / 1000.0)
+		check(fresh._made.size() == many, "nothing is missing when the line comes")
+	print("the slowest frame of preparing %.1f ms, the longest line %.1f ms, on a computer %.1f times as slow as usual" % [worst, took, slowness])
+	check(took < 8.0 * slowness and worst < 8.0 * slowness, "that is quick enough")

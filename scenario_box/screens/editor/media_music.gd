@@ -268,7 +268,7 @@ func play_button(id: String, text := "") -> Button:
 ## The whole queue, as it is heard in the battle. Once more stops it.
 func play(id: String) -> void:
 	var stops := id == _hears
-	stop()
+	media.hush()
 	if stops:
 		return
 	if player == null:

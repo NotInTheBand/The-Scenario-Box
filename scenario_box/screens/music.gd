@@ -13,6 +13,8 @@ var sound: Node
 var stream_of := Callable()          # (file) -> AudioStream or null
 
 var _let_gone := 0                   # the sound's own count
+var _own := ""                       # the piece that `play` began and that still plays, since when (the computer's clock, in ms)
+var _own_since := 0
 var _past := []                      # what was asked before this player came, oldest first
 
 
@@ -35,6 +37,9 @@ func begin(music: Variant, the_streams: Callable) -> void:
 func play(music: String, fade := FADE) -> void:
 	_past.clear()
 	sound.music_level(1.0, fade)
+	if music != queue.now.get("name", ""):
+		_own_since = Time.get_ticks_msec()
+	_own = music
 	_ask({"m": "music", "music": music, "fade": fade, "seed": randi() % 1000000})
 
 
@@ -45,7 +50,18 @@ func hear(message: Dictionary) -> void:
 		_past.append(message)
 		return
 	_catch_up()
+	if message.get("m") == "music" and _own != "":
+		# Everybody mixed it for themselves while they read the briefing. From now on it is the same for all.
+		if message.get("music") == _own and queue.now.get("shuffle", false):
+			queue.play("")
+		if message.get("music") != _own or queue.now.is_empty():
+			_own = ""
 	_ask(message)
+
+
+## How many seconds ago the piece `music` began here, if it went on from the briefing into the battle. Otherwise 0.
+func began_before(music: String) -> float:
+	return (Time.get_ticks_msec() - _own_since) / 1000.0 if music != "" and music == _own else 0.0
 
 
 func let_go() -> void:

@@ -27,7 +27,7 @@ HOME = Path(__file__).resolve().parent.parent
 MOD = HOME / "scenario_box"
 GODOT = os.environ.get("GODOT") or shutil.which("godot") or "godot"
 WRONG = re.compile(r"SCRIPT ERROR|Parse Error|Failed to load script|SHADER ERROR|[Ss]hader compilation failed")
-MAY_BE_IN_THE_MOD = {".gd", ".json", ".md", ".ogg", ".mp3", ".wav", ".png"}
+MAY_BE_IN_THE_MOD = {".gd", ".json", ".md", ".ogg", ".mp3", ".wav", ".qoa", ".png"}
 LIMIT = 900        # seconds for one check
 ALONE = "speed"    # checks that measure time run alone, at the end
 

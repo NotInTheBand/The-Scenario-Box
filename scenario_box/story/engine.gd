@@ -33,6 +33,8 @@ const RETAKEN := 30.0
 const ALL_ASIDE := ["gone", "half", "alive", "men", "vehicles"]      # conditions that count, and take a list or a side as well
 const COUNTS := ["men", "vehicles", "men_at_start", "vehicles_at_start", "men_lost", "vehicles_lost"]       # what sums can count
 const TOLD := ["text", "sub", "say", "title", "why"]         # texts for players in messages to the screens
+const MOST_SOUNDS := 100        # kept for those who come later
+const SOUND_OVER := 600.0       # seconds after which a sound that ends by itself is surely over
 const POINT := 30.0             # radius of a point that is no place, in metres
 
 ## Goals for as long as it takes: whoever wins before the time is up has reached them.
@@ -131,7 +133,7 @@ func setup(scenario: Dictionary, facts_, start := {}) -> void:
 	_m = {"t": 0.0, "begun": false, "last": 0.0, "lap": 0.0, "next": 0, "goals_at": 0.0, "stage": "", "values": {}, "remember": {}, "events": {}, "groups": {}, "goals": {},
 		"seats": {}, "runs": [], "run": 0, "id": 0, "orders": {}, "queue": [], "speaking": null, "ask": null, "said": {}, "marks": [], "number": 0,
 		"expects": [], "verdict": null, "left": {}, "end": null, "stopped": "", "posts": {},
-		"falling": {}, "ran_out": {}, "counters": {}, "calls": {}, "called": {}, "pace": 1.0, "music": [], "music_turns": {},
+		"falling": {}, "ran_out": {}, "counters": {}, "calls": {}, "called": {}, "pace": 1.0, "music": [], "music_turns": {}, "sounds": [], "sound": 0,
 		"live": {"in": {}, "out": {}, "sums": {}, "now": {}, "count": 0}}
 	_set_pace(start.get("pace", 1.0))
 	for side in _led:
@@ -368,6 +370,11 @@ func picture() -> Array:
 	# In the order in which it was asked. Whoever comes later goes through it, and is at the same track then.
 	for playing in _m.music:
 		list.append(playing.merged({"gone": snappedf(maxf(_m.t - playing.get("t", _m.t), 0.0), 0.01)}, true))
+	for one in _m.sounds:
+		if not _is_long_over(one):
+			list.append(one.duplicate(true))
+			for to in one.get("hushed", []):
+				list.append({"m": "sound_end", "t": _m.t, "to": to, "sound": one.sound, "n": one.n, "fade": 0.0})
 	if _m.speaking != null and _m.speaking.has("shown"):
 		var line: Dictionary = _m.speaking.shown.duplicate(true)
 		line["seconds"] = maxf(0.0, _m.speaking.until - _m.t)
@@ -592,6 +599,9 @@ func _begin() -> void:
 		if music_for(s, n, "battle"):
 			_keep_music({"m": "music", "to": "everyone", "music": n, "fade": 0.0})
 			break
+	for n in _part("sounds"):
+		if begins_at(s.sounds[n], "battle"):
+			_play_sound({"sound": n})
 	for n in _m.groups:
 		if _m.groups[n]["is"] == "here":
 			_settle(n)
@@ -1385,11 +1395,17 @@ func _keep_music(message: Dictionary) -> void:
 		if first >= 0 and before[first].to == message.to and before[first].music == message.music:
 			if _just_goes_on(message, plain):
 				return
-		else:
+		elif not before.any(func(x): return x.m == "music" and _shares_a_file(x.music, message.music)):
 			_m.music = _m.music.filter(func(x): return not over.call(x))
 	_m.music.append(message)
 	if _m.music.size() > MOST_MUSIC:
 		_m.music.remove_at(1)
+
+
+# Whether two pieces have a file in common. Then the new one may go on in the middle of it, where only the one before says.
+func _shares_a_file(a: String, b: String) -> bool:
+	var files := func(n: String): return _part("music").get(n, {}).get("files", [_part("music").get(n, {}).get("file")])
+	return a != b and files.call(a) is Array and files.call(b) is Array and files.call(a).any(func(f): return f is String and f in files.call(b))
 
 
 # Whether the last that was asked is the very same.
@@ -1411,9 +1427,82 @@ func _give_turn(message: Dictionary) -> void:
 	_m.music_turns[message.music] = (turn + 1) % e.files.size()
 
 
+func _step_sound(_run, step) -> void:
+	_play_sound(step)
+
+
+## A sound of the surroundings. The screens work out by themselves which of its files plays when, all from `seed` and `starts`,
+## so that everybody hears the same, also who comes later. So the message is kept and nothing has to be told again.
+func _play_sound(step: Dictionary) -> void:
+	var e: Dictionary = s.get("sounds", {}).get(step.sound, {})
+	if e.is_empty():
+		return
+	var message := {"m": "sound", "sound": step.sound, "to": _ears(step.get("to", "everyone")), "starts": snappedf(_m.t + _time(step.get("delay", "0:00")), 0.01),
+		"loudness": step.get("loudness", e.get("loudness", 100)), "fade": _time(step.get("fade", "0:00"))}
+	var place = step.get("at", e.get("at"))
+	if place != null and not _show_place(message, place):
+		return                           # it moves, and is nowhere yet
+	if _goes_on_for_ever(message):
+		for old in _m.sounds:
+			if old.sound == message.sound and old.to == message.to and _is_same_place(old, message):
+				message.merge({"n": old.n, "seed": old.seed, "starts": old.starts if old.starts <= _m.t else message.starts}, true)
+				_show(message)
+				if old.has("hushed"):
+					message["hushed"] = old.hushed.filter(func(x): return x != message.to)
+				_m.sounds[_m.sounds.find(old)] = message
+				return
+	if not message.has("n"):
+		_m.sound += 1
+		message["n"] = _m.sound
+		message["seed"] = absi(hash([_m.sound, message.sound, str(_dice.seed)])) % 1000000
+	_show(message)
+	_m.sounds = _m.sounds.filter(func(x): return not _is_long_over(x))
+	_m.sounds.append(message)
+	if _m.sounds.size() > MOST_SOUNDS:       # rather one that ends by itself anyway
+		var ends: int = _m.sounds.find_custom(func(x): return not _goes_on_for_ever(x))
+		_m.sounds.remove_at(maxi(ends, 0))
+
+
+## The messages of the sounds that aren't over, for the game layer.
+func sounds_that_go_on() -> Array:
+	return _m.sounds.filter(func(x): return not _is_long_over(x))
+
+
+func _step_stop_sound(_run, step) -> void:
+	var message := {"m": "sound_end", "sound": "" if step.stop_sound == "all" else step.stop_sound, "to": _ears(step.get("to", "everyone")), "fade": _time(step.get("fade", "0:02"))}
+	if step.has("at") and not _show_place(message, step.at):
+		return
+	_show(message)
+	for one in _m.sounds.duplicate():
+		if message.sound in ["", one.sound] and (not step.has("at") or _is_same_place(one, message)):
+			if message.to in ["everyone", one.to, _part("seats").get(one.to, {}).get("side")]:
+				_m.sounds.erase(one)
+			elif not message.to in one.get("hushed", []):       # the others go on hearing it
+				one["hushed"] = one.get("hushed", []) + [message.to]
+
+
+func _goes_on_for_ever(sound: Dictionary) -> bool:
+	return is_same(s.get("sounds", {}).get(sound.sound, {}).get("repeat"), true)
+
+
+static func _is_same_place(a: Dictionary, b: Dictionary) -> bool:
+	return a.get("place") == b.get("place") and str(a.get("at")) == str(b.get("at"))
+
+
+# One that ends by itself. How long its files are is known only to the screens, so this is far more than any of them needs.
+func _is_long_over(sound: Dictionary) -> bool:
+	var times = s.get("sounds", {}).get(sound.sound, {}).get("repeat", false)
+	return not _goes_on_for_ever(sound) and _m.t > sound.starts + SOUND_OVER * (1 if times is bool else int(times))
+
+
 ## Whether a piece of music starts by itself at this moment: "briefing", "battle" or the name of an ending.
 static func music_for(scenario: Dictionary, n: String, moment: String) -> bool:
-	var when = scenario.music[n].get("for", [])
+	return begins_at(scenario.music[n], moment)
+
+
+## The same for an entry of `music` or `sounds`.
+static func begins_at(entry: Dictionary, moment: String) -> bool:
+	var when = entry.get("for", [])
 	return moment in when if when is Array else when == moment
 
 

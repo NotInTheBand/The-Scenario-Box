@@ -483,6 +483,8 @@ func _battle() -> void:
 	for part in ["players", "works", "placing", "host"]:
 		screens.show({m = "loading", part = part, share = 0.5, title = "The Crossing", pack = "crossing", scenario = "crossing"})
 		_check("a word while waiting: " + part, _waits() == words["wait." + part])
+		if part == "players":
+			_check("the host can stop waiting", screens._wait.find_children("*", "Button", true, false).size() == 1)
 		if part in ["players", "works"]:
 			await _shot("5d-waiting" if part == "players" else "5d-curtain")
 	screens.show({m = "loading", part = "join", share = 0.1, title = "The Crossing", host = "Ana"})

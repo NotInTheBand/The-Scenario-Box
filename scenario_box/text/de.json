@@ -261,6 +261,7 @@
   "why.match_lost": "Du bist nicht mehr im Gefecht. Das Spiel sagt: {reason}",
   "why.join_our_way": "Nimm „Ins Gefecht“ in The Scenario Box. Der eigene Weg des Spiels bringt das Szenario nicht mit.",
   "why.together_off": "Zusammen spielen ist in den Optionen ausgeschaltet.",
+  "why.stopped_waiting": "Du hast nicht länger gewartet, deshalb wurde das Gefecht nicht gestartet.",
   "why.steam": "Steam ist nicht da. Starte Steam und dann Defilade neu.",
   "why.steam_opening": "Steam öffnet noch eine Lobby. Versuch es gleich noch einmal.",
   "why.lobby_first": "Verlass erst die Lobby, in der du bist.",

@@ -143,6 +143,7 @@ Whoever is out of a match is back in the lobby, or in the list if the lobby is g
 | What happens | What the player gets |
 | --- | --- |
 | A guest is on the way in | A picture with the title and the host's name, and "Back to the lobby", until the map loads (`join`) |
+| The host waits for the others | "Back to the lobby" beside the line about waiting (`stop_waiting`) |
 | No connection within 12 seconds, or it ends on the way | Back at once, with the reason if there is one (`is_linked`, `why_ended` in `lobby.gd`) |
 | The host's battle ends, or the connection does | "The host has ended the battle.", or what the game says. Nothing after the story's own end, or when the player left |
 | The lobby closes during the battle | A line in the battle, and once more in the window afterwards. The battle itself goes on |

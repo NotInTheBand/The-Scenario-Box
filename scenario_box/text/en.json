@@ -359,6 +359,7 @@
   "why.match_lost": "You are out of the battle. The game says: {reason}",
   "why.join_our_way": "Use \"Join the battle\" in The Scenario Box. The game's own way in doesn't bring the scenario along.",
   "why.together_off": "Playing together is switched off in Options.",
+  "why.stopped_waiting": "You stopped waiting, so the battle wasn't started.",
   "why.steam": "Steam isn't there. Start Steam, then start Defilade again.",
   "why.steam_opening": "Steam is still opening a lobby. Try again in a moment.",
   "why.lobby_first": "Leave the lobby you are in first.",

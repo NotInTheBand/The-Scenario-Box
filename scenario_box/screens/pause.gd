@@ -11,6 +11,7 @@ signal options
 
 ## Above the game's pause menu, below the pages that open from it.
 const LAYER := 47
+const TOP := 14
 
 var look: RefCounted
 ## `title`, `time` (battle time), `goals`: [{text, state, optional}], `said`: [{time, name, text, colour}],
@@ -19,6 +20,8 @@ var look: RefCounted
 ## `may_save`: this battle can be saved now. `saved`: the battle time of the save that would be replaced, or -1.
 ## `full`: there is no room for another save.
 var told := {}
+## Where something lies above the bar that isn't ours: a Rect2, without a size if there is nothing.
+var in_the_way := Callable()
 
 var _root: Control
 var _bar: HBoxContainer
@@ -39,15 +42,18 @@ func _ready() -> void:
 	var pane: PanelContainer = look.pane(9, look.ACCENT)
 	pane.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	pane.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	pane.offset_top = 14
+	pane.offset_top = TOP
+	pane.minimum_size_changed.connect(_make_way)
 	_root.add_child(pane)
 	_bar = look.row(10)
 	pane.add_child(_bar)
 	_fill_bar()
+	_make_way()
 	# The game's own options, open under this bar, can make the window smaller.
 	get_viewport().size_changed.connect(func() -> void:
 		if not _buttons().is_empty():      # it says that it's saving, and an answer follows
-			_fill_bar())
+			_fill_bar()
+		_make_way())
 
 
 func _fill_bar() -> void:
@@ -99,6 +105,21 @@ func _fit(words: Label, may_go := false) -> void:
 
 func _over() -> float:
 	return _bar.get_parent().get_combined_minimum_size().x + 24.0 - get_viewport().get_visible_rect().size.x
+
+
+# DefiladeSE's button lies above everything, and the player can move it. The bar goes aside for it, as far as the window has room.
+func _make_way() -> void:
+	var pane: Control = _bar.get_parent()
+	var size_ := pane.get_combined_minimum_size()
+	var wide := get_viewport().get_visible_rect().size.x
+	var from := (wide - size_.x) * 0.5
+	var room := maxf(from - 12.0, 0.0)
+	var button: Rect2 = in_the_way.call() if in_the_way.is_valid() else Rect2()
+	var aside := 0.0
+	if button.has_area() and button.intersects(Rect2(from - 8.0, TOP, size_.x + 16.0, size_.y)):
+		aside = button.end.x + 8.0 - from if button.get_center().x < wide * 0.5 else button.position.x - 8.0 - size_.x - from
+	pane.offset_left = clampf(aside, -room, room)
+	pane.offset_right = pane.offset_left
 
 
 func _leave_question() -> String:

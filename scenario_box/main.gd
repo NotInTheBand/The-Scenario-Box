@@ -214,6 +214,8 @@ func _load_parts() -> bool:
 		return false
 	screens = _part("screens/screens.gd").new()
 	screens.land = _land_below
+	screens.in_the_way = _mods_button
+	screens.marks_there = func() -> Array: return battle.field.marks_there() if eye == null or not eye.is_open() else []
 	heard = _part("screens/heard.gd").new()
 	heard.load_part = _part
 	radio = _part("game/radio.gd").new()

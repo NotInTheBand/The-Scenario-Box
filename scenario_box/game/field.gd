@@ -114,6 +114,8 @@ const LOOK_NEEDS := {"core/game.gd": ["look_at_ground"]}
 const ATTACK_NEEDS := {"ai/field_order.gd": ["give_attack", "let_squad_go"], "ai/squad.gd": ["field_order", "team"]}
 ## For stopping somebody in the middle of a step.
 const HALT_NEEDS := {"units/soldier.gd": ["halt", "stop_aiming"]}
+## For the game's own signs above units, so that our names make way for them. Without it they may lie behind one.
+const MARK_NEEDS := {"ui/command.gd": ["_unit_marks"], "ui/unit_marks.gd": ["rects"]}
 ## For manning the guns that a scenario has built. Without them these stay empty, unless a player sends somebody.
 const GUN_NEEDS := {"core/game.gd": ["nests"], "units/mg_nest.gd": ["manned", "order_to_man", "stand_down", "gunner", "walker", "team"], "units/soldier.gd": ["on_gun"]}
 ## For sending each man by himself when an attack has come to a halt. Without it the squad is only told once more.
@@ -497,6 +499,14 @@ func wipe(mark: StringName) -> void:
 ## Whether the player at this computer leads this side.
 func own_team() -> int:
 	return int(game().player_team)
+
+
+## Where the game's own signs above units lie on the screen, as Rect2.
+func marks_there() -> Array:
+	var g := game()
+	if g == null or not is_instance_valid(g.command) or not _can(MARK_NEEDS) or not is_instance_valid(g.command._unit_marks):
+		return []
+	return g.command._unit_marks.rects()
 
 
 ## Lets the battle begin. Nobody has orders of their own: every side stays where it is.

@@ -10,6 +10,8 @@ const SMALLEST := 0.8
 const JUMP := 12.0           # metres. Whoever moves further at once didn't walk, so the sign jumps as well
 const WIDEST := 280.0
 const GAP := 3.0
+const ASIDE := 90.0          # of the game's signs only those as near as this, in pixels, count for one of ours
+const CLIMB := 110.0
 const POLE := 34.0           # how high the sign of a place stands above it
 const MOST_PLACES := 100     # signs at places. Then the oldest goes, or a host could fill the screens of others without end
 const INSIDE := Rect2(0.14, 0.18, 0.61, 0.52)     # part of the window in which a sign that leads somewhere stays, clear of the panels, ours and the game's
@@ -19,6 +21,8 @@ var look: RefCounted
 var where: Callable
 ## What lies there already and isn't ours, as a list of Rect2: the signs of Gods Eye View. May be empty.
 var others: Callable
+## The same for the game's own signs of units, which lie above ours. There can be many of them.
+var marks: Callable
 var goals_left := false      # the list of goals stands at the left (`at_left` in talk.gd)
 
 var _signs := {}             # name, or [kind, name] of a place -> {"words", "sign", "for": {who sees it: true}, "at": Vector3 or null, "lift", "place", "leads"}
@@ -161,6 +165,9 @@ func _process(seconds: float) -> void:
 	var taken: Array[Rect2] = []
 	if others.is_valid():
 		taken.assign(others.call())
+	if marks.is_valid() and not seen.is_empty():
+		_add_marks(taken, seen)
+	if not taken.is_empty():
 		taken.sort_custom(func(a, b): return a.position.y > b.position.y)
 	var window := get_viewport().get_visible_rect()
 	for x in seen:
@@ -200,6 +207,18 @@ func _process(seconds: float) -> void:
 		made.foot = s.has("place")
 		made.scale = Vector2(size, size)
 		made.position = (place.position - Vector2(0, s.lift)).round()
+
+
+# Only those near a sign of ours, so that no name climbs up a whole crowd.
+func _add_marks(taken: Array[Rect2], seen: Array) -> void:
+	var near: Array[Rect2] = []
+	for x in seen:
+		near.append(Rect2(x[1], Vector2.ZERO).grow_individual(ASIDE, CLIMB, ASIDE, 0.0))
+	for mark: Rect2 in marks.call():
+		for place in near:
+			if place.intersects(mark):
+				taken.append(mark)
+				break
 
 
 # Where a sign waits for a place that isn't in the window: on the way there from the middle.

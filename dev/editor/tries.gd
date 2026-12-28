@@ -5852,6 +5852,8 @@ func _sounds_and_faces() -> void:
 	ok("or the old one goes", FileAccess.get_file_as_bytes(folder.path_join("media/night_watch.ogg")) == FileAccess.get_file_as_bytes(from.path_join("low.ogg")))
 	media.add_files([pc.path_join("night watch.ogg")])
 	await _files_are_in()
+	var listed: String = (await w.link.tools.use("read", {"ids": ["media"]})).text
+	ok("Claude is told which files there are", listed.contains("- media/night_watch.ogg, ") and listed.contains("crickets"))
 	ok("the same file once more changes nothing", w._sheet == null and w.files.media().size() == 5)
 	await t.push(say("new.music"))
 	await _take("night_watch.ogg")

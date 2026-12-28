@@ -3339,6 +3339,10 @@ func _kept_further() -> void:
 	w.missions.set_title("From here")
 	other = JSON.parse_string(FileAccess.get_file_as_string(file))
 	ok("what somebody else wrote into the campaign stays: %s, %s" % [other.get("title"), other.get("about")], other.title == "From here" and other.get("about") == "Written by hand")
+	w.share_it()
+	await t._wait(0.2)
+	ok("Publish proposes the campaign's own words", w.share._fields.what.text == "Written by hand")
+	w._drop_sheet()
 	# Somebody of the campaign gets another name in one mission.
 	w.open_file(folder, first)
 	await t._wait(0.3)

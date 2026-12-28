@@ -4851,6 +4851,7 @@ func _in_the_mission() -> void:
 		edits.set_part([part], _example()[part])
 	w.set_work("mission")
 	w._mission_sheet.media.open_tab = "voices"         # the page keeps the tab that was open last
+	w._mission_sheet.media.tab("voices")._out = false   # and whether the box for voice programs is open: then every clip goes there
 	await t._wait(0.3)
 	await layer("triggers")
 	await t._wait(0.1)

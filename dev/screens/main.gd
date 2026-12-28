@@ -315,6 +315,15 @@ func _saves() -> void:
 	screens.show_saves(all.slice(0, 1) + all.slice(2))
 	await _wait(0.1)
 	_check("its neighbour is chosen then", page._rows.size() == all.size() - 1 and page._at == 1)
+	screens.show_saves(all)
+	page._rows[1].grab_focus()
+	await _shot("5g-saves-for-two")
+	_check("nothing sticks out", _in_window(page) and _button("saves.alone", page) != null)
+	said.clear()
+	await _click(_button("saves.with_others", page).get_global_rect().get_center())
+	_check("one for several leads to a lobby", said == [{m = "together", pack = all[1].pack, scenario = all[1].scenario, slot = all[1].slot}] and not screens.saves_are_open())
+	screens.show_saves(all, ["", ""])
+	page = screens._saves
 	page._rows[-1].grab_focus()
 	await _shot("5h-saves-gone")
 	said.clear()
@@ -339,7 +348,7 @@ func _saves() -> void:
 func _saved_list(list: Array) -> Array:
 	var now := Time.get_unix_time_from_system()
 	var out := []
-	for x in [[0, 1510.0, 0, {people = 3, says = "Day two, near the school. Four soldiers with you, fuel for one more trip."}], [1, 760.0, 3000, {level = "hard"}], [1, 272.0, 90000, {level = "normal"}],
+	for x in [[0, 1510.0, 0, {people = 3, says = "Day two, near the school. Four soldiers with you, fuel for one more trip."}], [1, 760.0, 3000, {level = "hard", people = 2, for_lobby = true}], [1, 272.0, 90000, {level = "normal"}],
 			[2, 60.0, 400000, {why = "The scenario was changed after this was saved, so its story can't go on from there."}],
 			[3, 95.0, 900000, {why = "The scenario isn't there any more."}]]:
 		var e: Dictionary = list[x[0]]

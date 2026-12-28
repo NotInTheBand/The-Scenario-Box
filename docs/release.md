@@ -68,6 +68,7 @@ One PC can show these, with one person alone in a private lobby. **Opening a lob
 
 - [x] A private lobby opens and can be left again (December 24).
 - [ ] A match starts, and the pause menu leads out of it, back to the lobby and to the main menu.
+- [ ] The host saves a match of a scenario in notes, and the lobby goes on from there, with the same people and with one fewer.
 - [ ] The game is ended by force in the middle of a match. After the next start the menu is there, and a mission can be played.
 - [ ] After each of these, the player's saves and their saved war are the same, byte for byte.
 - [ ] After each of these, a battle alone runs, and the game doesn't think it is still online. On December 24 it did. That was mended, but not tried again.

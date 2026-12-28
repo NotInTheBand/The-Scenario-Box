@@ -532,7 +532,7 @@ func _set_up(run: int) -> void:
 
 # What a companion hears about the battle, besides its own data and state.
 func _about() -> Dictionary:
-	return {"scenario": str(_start.get("scenario", "")), "seat": own_seat(), "difficulty": str(_picked().get("difficulty", "normal")), "clock": _clock,
+	return {"scenario": str(_start.get("scenario", "")), "seat": own_seat(), "seats": [own_seat()] + others_there(), "difficulty": str(_picked().get("difficulty", "normal")), "clock": _clock,
 		"players": 1 + (_start.others.size() if _start.get("others") is Array else 0), "test": _start.get("test") == true}
 
 
@@ -580,12 +580,13 @@ func _begin_in_the_middle(from: Dictionary) -> void:
 		await _give_up("The battle couldn't be started.")
 		return
 	_begun = true
-	if not _noted.is_empty():        # as after loading: the player looks around first
+	var alone := not _start.has("others")
+	if not _noted.is_empty() and alone:        # as after loading: the player looks around first. With others a battle can't stand still
 		get_tree().paused = true
 		_paused = true
 	_clock = from.clock
 	field.set_clock(_clock)
-	_engine.load_state(from.engine)
+	_engine.load_state(from.engine, not _noted.is_empty())
 	for n in from.groups:
 		var was: Dictionary = from.engine.groups[n]
 		if was.has("players"):           # a step said it. The engine has it already, and `owner` below asks for it
@@ -610,7 +611,7 @@ func _begin_in_the_middle(from: Dictionary) -> void:
 	for message in _engine.picture():
 		_pass_on(message)
 	ticked.emit(_clock)
-	if not _noted.is_empty() and not field.open_pause_menu():
+	if not _noted.is_empty() and alone and not field.open_pause_menu():
 		get_tree().paused = false
 
 
@@ -1213,9 +1214,10 @@ func live_parts(parts: Dictionary) -> void:
 
 # --- Saving in the middle, and going on from there ---------------------------------------------
 
-## Whether the player may save here: alone, in a battle that runs, and not in a try from the editor.
+## Whether the player may save here: in a battle that runs, and not in a try from the editor. With others only the host, and only in
+## notes, because the game saves no match.
 func may_save() -> bool:
-	return is_ == Is.RUNNING and not _adopted and not _saving and not _start.has("others") and _start.get("test") != true and (_in_notes() or field.can_save())
+	return is_ == Is.RUNNING and not _adopted and not _saving and _start.get("test") != true and (_in_notes() or not _start.has("others") and field.can_save())
 
 
 # Whether this scenario is saved without the game's own saves.
@@ -1231,9 +1233,10 @@ func save(place: String) -> void:
 	_saving = true
 	var run := _run
 	var stood := get_tree().paused
-	get_tree().paused = true
-	for i in 2:                      # so that everybody hears that the battle stands still
-		await get_tree().process_frame
+	if not _start.has("others"):     # a match goes on, and notes are written within one frame
+		get_tree().paused = true
+		for i in 2:                  # so that everybody hears that the battle stands still
+			await get_tree().process_frame
 	var why := "The battle is over."
 	if run == _run and is_ == Is.RUNNING:
 		var handed: Dictionary = companions.states(_s)
@@ -1250,7 +1253,7 @@ func save(place: String) -> void:
 				why = "The battle was saved, but not the note that the Scenarios page needs to find it. Is the disk full?"
 			if why == "":
 				saves.forget_notes(place)
-	if run == _run:
+	if run == _run and not _start.has("others"):
 		get_tree().paused = stood
 	_saving = false
 	if why != "":
@@ -1265,7 +1268,7 @@ func _write_notes(place: String, states: Dictionary) -> String:
 	if live is Dictionary and live.values().any(func(x): return (x is Dictionary or x is Array) and not x.is_empty()):
 		return "The battle was changed in Gods Eye View, and this scenario can't be saved with that."
 	return saves.write_notes({"id": str(_start.get("id", "")), "title": _reader.words(_s.get("title", _s.name)), "print": saves.print_of(_written), "start": _start_to_save(),
-		"clock": _clock, "from": _moment(engine), "states": states}, place)
+		"clock": _clock, "from": _moment(engine), "states": states, "seats": engine.seats.keys().filter(func(n): return engine.seats[n] == "player")}, place)
 
 
 # This moment in the shape that `moment` in story/dry_run.gd gives.

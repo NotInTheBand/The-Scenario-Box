@@ -57,6 +57,8 @@ var _ready := false
 var _age := 0.0                       # seconds in this lobby
 var _cast_is := []                    # the scenario that `cast` is about
 var _roles := []                      # its roles in words, for the window
+var saved_of := func(_folder: String, _scenario: String, _slot: String) -> Dictionary: return {}   # what main.gd knows of a save, {} if nobody can go on from it
+var _saved := {}                      # on the host: the save from which this lobby goes on, {slot, time, level, seats}, or {}
 var _my_wish := ""                    # the last one, for the host and until Steam has it
 var _since := {}                      # Steam number -> _age when they came into the lobby
 var _eye_first := false               # the lobby was opened with Gods Eye View
@@ -78,11 +80,12 @@ var _mods_sent := {}
 # --- In and out -----------------------------------------------------------------------------------------
 
 ## The host: opens a lobby for a scenario. `kind`: "everyone" or "invited". `with_eye`: with Gods Eye View from the start.
-func open(folder: String, name_: String, kind := "everyone", with_eye := false) -> void:
+## `slot`: a save of it, to go on from there.
+func open(folder: String, name_: String, kind := "everyone", with_eye := false, slot := "") -> void:
 	if role != "":                        # the one that is open keeps its scenario. Another goes through `choose`
 		return
 	_eye_first = with_eye
-	var why := _choose(folder, name_)
+	var why := _choose(folder, name_, slot)
 	if why != "":
 		said.emit({"m": "problem", "text": why})
 		return
@@ -92,10 +95,10 @@ func open(folder: String, name_: String, kind := "everyone", with_eye := false) 
 
 
 ## The host: another scenario, or the same one after a change.
-func choose(folder: String, name_: String) -> void:
+func choose(folder: String, name_: String, slot := "") -> void:
 	if role != "host" or running:
 		return
-	var why := _choose(folder, name_)
+	var why := _choose(folder, name_, slot)
 	if why != "":
 		said.emit({"m": "problem", "text": why})
 		return
@@ -106,10 +109,42 @@ func choose(folder: String, name_: String) -> void:
 	_look()
 
 
-func _choose(folder: String, name_: String) -> String:
+## The host: from the start after all.
+func from_the_start() -> void:
+	if role == "host" and not running:
+		_go_on_from("")
+		_next = 0.0
+
+
+## The host's battle was saved in this place, so the next one goes on from there. "" if there is nothing left to go on with.
+func saved_in(slot: String) -> void:
+	if role == "host":
+		_go_on_from(slot)
+
+
+func _go_on_from(slot: String) -> void:
+	_saved = saved_of.call(pack, scenario, slot) if slot != "" else {}
+	lobby.set_mark("sbx_saved", _saved_mark())
+	lobby.set_mark("sbx_level", _level())
+
+
+func _saved_mark() -> String:
+	return "" if _saved.is_empty() else str(int(_saved.time))
+
+
+# As it was when that battle was saved.
+func _level() -> String:
+	return level if _saved.is_empty() else _saved.level if _saved.level != "" else "normal"
+
+
+func _choose(folder: String, name_: String, slot: String) -> String:
 	var r = open_pack.call(folder)
 	if r == null or not r.scenarios.has(name_):
 		return "This scenario can't be read any more."
+	var from: Dictionary = saved_of.call(folder, name_, slot) if slot != "" else {}
+	if slot != "" and from.is_empty():
+		return "The saved battle isn't there any more."
+	_saved = from
 	_reader = r
 	pack = folder
 	scenario = name_
@@ -129,13 +164,14 @@ func _marks() -> Dictionary:
 		seats += mini(n, cast.MOST_ON_A_SIDE)      # there may be more roles, but not more players
 	return {"sbx": RULES, "sbx_id": _parcel.id, "sbx_scenario": scenario, "sbx_title": _parcel.title, "sbx_print": _parcel.print.left(16), "sbx_seats": str(seats),
 		"sbx_kind": "versus" if sides.size() > 1 else "together", "sbx_about": parcels.shown(_reader.words(s.get("about", "")), ABOUT),
-		"sbx_minutes": str(int(s.get("minutes", 0))), "sbx_level": level, "sbx_needs": manager.needs_text(_parcel.needs, page_of)}
+		"sbx_minutes": str(int(s.get("minutes", 0))), "sbx_level": _level(), "sbx_saved": _saved_mark(), "sbx_needs": manager.needs_text(_parcel.needs, page_of)}
 
 
 ## lobby.entered leads here.
 func enter() -> void:
 	var was_pack := pack
 	var was_name := scenario
+	var was_saved := _saved
 	_forget()
 	role = "host" if lobby.i_am_host() else "guest"
 	line.may_talk = may_talk
@@ -145,6 +181,7 @@ func enter() -> void:
 	if role == "host":
 		pack = was_pack
 		scenario = was_name
+		_saved = was_saved
 		eye.wish(eye.known if _eye_first else [])
 		_reader = open_pack.call(pack)
 		giver.bytes_of_file = func(path: String) -> PackedByteArray: return _reader.bytes(path)
@@ -179,6 +216,7 @@ func _forget() -> void:
 	pack = ""
 	scenario = ""
 	running = false
+	_saved = {}
 	_reader = null
 	_people = {}
 	_since = {}
@@ -619,7 +657,7 @@ func cast_do(d: Dictionary) -> String:
 ## The host: whether only they give out roles.
 ## The host: how difficult the match will be.
 func set_level(to: String) -> void:
-	if role == "host" and not running and to in _levels():
+	if role == "host" and not running and _saved.is_empty() and to in _levels():
 		level = to
 		lobby.set_mark("sbx_level", level)
 		_next = 0.0
@@ -773,6 +811,11 @@ func start() -> String:
 	if parcels.list_of(now, scenario).print != _parcel.print:
 		choose(pack, scenario)
 		return "The scenario has changed since the lobby was opened. The others get the new one now. Start again in a moment."
+	if not _saved.is_empty():
+		_go_on_from(_saved.slot)       # it may have been deleted meanwhile
+		if _saved.is_empty():
+			_next = 0.0
+			return "The saved battle isn't there any more."
 	# Nobody waits for those who don't have the scenario yet. They get it after the match.
 	var others_ := others().filter(func(id): return _people[id].state == "ready" and _is_in_place(id))
 	eye.plays_for(_host_plays().side)  # a role from this very moment counts, too
@@ -784,7 +827,7 @@ func start() -> String:
 		return why
 	running = true
 	notes.begin_host()
-	said.emit({"m": "play_host", "pack": pack, "scenario": scenario, "seat": seat_of(lobby.me()), "seats": others_.map(seat_of), "chosen": cast.chosen() if _levels().is_empty() else cast.chosen().merged({"difficulty": level})})
+	said.emit({"m": "play_host", "pack": pack, "scenario": scenario, "seat": seat_of(lobby.me()), "seats": others_.map(seat_of), "chosen": cast.chosen() if _levels().is_empty() else cast.chosen().merged({"difficulty": level}), "slot": _saved.get("slot", "")})
 	return ""
 
 
@@ -846,7 +889,7 @@ func listed(rows: Array) -> Array:
 		out.append({"lobby": r.lobby, "title": parcels.shown(m.sbx_title, 80), "host": parcels.shown(r.host, 40), "people": r.people, "roles": cast.read_list(m.get("sbx_roles", ""), parcels.shown), "seats": clampi(m.sbx_seats.left(6).to_int(), 0, 6),
 			"about": parcels.shown(m.get("sbx_about", ""), ABOUT), "minutes": clampi(m.get("sbx_minutes", "").left(6).to_int(), 0, 600),
 			"eye": not eye.read(m.get("sbx_eye", "")).is_empty(), "needs": manager.needs_of(m.get("sbx_needs", "")).filter(func(n): return parcels.is_name(n.id)),
-			"versus": m.sbx_kind == "versus", "state": r.state if r.state in ["open", "starting", "ready", "playing"] else "open", "same_game": r.same_game,
+			"versus": m.sbx_kind == "versus", "saved": _seconds(m.get("sbx_saved", "")), "state": r.state if r.state in ["open", "starting", "ready", "playing"] else "open", "same_game": r.same_game,
 			"locked": r.locked, "removed": r.removed, "box": m.sbx == RULES,
 			"have": parcels.is_name(m.sbx_id) and _own(m.sbx_id).values().any(func(p): return p.left(16) == m.sbx_print)})
 	return out
@@ -864,7 +907,10 @@ func view() -> Dictionary:
 		return {}
 	var out := {"role": role, "title": parcels.shown(lobby.mark("sbx_title"), 80), "about": "", "can_brief": false, "invited": lobby.mark("sbx_open") == "invited",
 		"people": [], "seats": [], "lines": [], "advice": [], "question": {}, "door": lobby.at_the_door(), "running": running, "can_go_in": can_go_in(), "state": lobby.state(),
-		"ready": _ready, "can_media": false, "can_remove": role == "host" and not running and lobby.can_remove(), "mods": _mods_view(), "print": lobby.mark("sbx_print")}
+		"ready": _ready, "can_media": false, "can_remove": role == "host" and not running and lobby.can_remove(), "mods": _mods_view(), "print": lobby.mark("sbx_print"), "saved": {}}
+	var time := _seconds(lobby.mark("sbx_saved"))
+	if time >= 0:
+		out.saved = {"time": time}
 	if _reader != null and _reader.scenarios.has(scenario):
 		out.about = _reader.words(_reader.scenarios[scenario].get("about", ""))
 		out.can_brief = _reader.scenarios[scenario].get("briefing") is Array and not _reader.scenarios[scenario].briefing.is_empty()
@@ -879,12 +925,12 @@ func view() -> Dictionary:
 	for r in _roles:
 		var id: int = cast.roles.get(r.seat, {}).get("id", 0)
 		out.seats.append(r.merged({"who": _people.get(id, {}).get("name", "?") if id != 0 else "", "number": number_of(id) if _people.has(id) else -1, "mine": id == lobby.me(), "free": id == 0,
-			"full": full[r.side], "picks": cast.picks_of(r.seat), "kept": cast.roles.get(r.seat, {}).get("kept", false)}))
+			"full": full[r.side], "choices": r.choices if out.saved.is_empty() else [], "picks": cast.picks_of(r.seat), "kept": cast.roles.get(r.seat, {}).get("kept", false)}, true))
 	out.by_host = cast.by_host
 	out.eye = _eye_view()
 	out.levels = _levels()
 	out.levels_say = _reader.levels_say(_reader.scenarios[scenario]) if not out.levels.is_empty() else {}
-	var now: String = level if role == "host" else lobby.mark("sbx_level")
+	var now: String = _level() if role == "host" else lobby.mark("sbx_level")
 	out.level = now if now in out.levels else "normal"
 	out.may_pick = not running and cast.may_pick(lobby.me(), lobby.host())
 	out.given = _given.map(_role_name)
@@ -1047,6 +1093,11 @@ func _is_left_out(seat: String, seats: Dictionary) -> bool:
 	return false
 
 
+# A battle time that another computer wrote, -1 for none.
+static func _seconds(text: String) -> int:
+	return clampi(text.to_int(), 0, 360000) if text.length() <= 6 and text.is_valid_int() else -1
+
+
 func _advice(v: Dictionary) -> Array:
 	var out := []
 	if not lobby.still_ours():
@@ -1089,6 +1140,11 @@ func _advice(v: Dictionary) -> Array:
 		var map = _reader.scenarios[scenario].get("map", {})
 		if map is Dictionary and (not map.get("buildings", {}).is_empty() if map.get("buildings") is Dictionary else false):
 			out.append(["together.advice.buildings", {}])
+	if role == "host" and not running and not _saved.is_empty():
+		# Nobody played it then, so its men were left out of that battle and aren't in the save.
+		var without: Array = v.seats.filter(func(x): return not x.free and x.empty == "leave_out" and not x.seat in _saved.seats).map(func(x): return x.name)
+		if not without.is_empty():
+			out.append(["together.advice.not_in_save", {"names": ", ".join(without)}])
 	if role == "host" and not running:
 		for kind in ["ai", "leave_out", "other"]:
 			var empty: Array = v.seats.filter(func(x): return x.free and x.empty == kind).map(func(x): return x.name)

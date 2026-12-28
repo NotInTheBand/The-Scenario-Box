@@ -60,7 +60,7 @@ Your object can have these functions. All of them may be missing.
 | `battle_left()` | Once, on every way out: left, started again, another save loaded, a problem, the Box switched off. Put everything back here |
 | `save() -> Dictionary` | What has to be in a save. It is also asked whenever the battle comes to a pause, so it has to be quick |
 
-`about` has `data` (yours from the scenario), `saved`, `state`, `scenario`, `seat`, `difficulty`, `clock`, `players` and `test` (a try from the editor).
+`about` has `data` (yours from the scenario), `saved`, `state`, `scenario`, `seat`, `seats`, `difficulty`, `clock`, `players` and `test` (a try from the editor).
 
 The door has:
 
@@ -80,4 +80,8 @@ The door has:
 - If the scenario itself was changed after the save, except for its words, it can't go on. The Box says so before you are asked.
 - Save who somebody is by what the game keeps for good, never by a name on the screen.
 
-With others in a match, nothing of ours can be saved yet.
+## With others in a match
+
+- In `"notes"` the host can save a match, and a lobby can go on from it ([together.md](together.md#saving-a-match-and-going-on-with-it)). `save` and `battle_ready` are only asked on the host's computer, because the story runs there.
+- `about.seats` has the roles with a player now, the host's first. They may be others than when it was saved, more or fewer. So keep in your state what belongs to which role, and cope with a role that is new or has nobody.
+- The Box doesn't carry messages of a companion between the computers yet. What the others have to see of your mod, your mod has to bring to them.

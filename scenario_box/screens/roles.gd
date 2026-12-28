@@ -191,7 +191,7 @@ func level(box: Control, v: Dictionary) -> void:
 	box.add_child(look.gap(18))
 	box.add_child(look.heading(look.say("level.title"), look.FAINT))
 	box.add_child(look.gap(6))
-	if v.role == "host" and not v.running:
+	if v.role == "host" and not v.running and v.get("saved", {}).is_empty():
 		var made: HFlowContainer = look.levels(v.levels, v.level, func(to: String) -> void: win.said.emit({"m": "level", "level": to}))
 		for b in made.get_children():
 			win._name(b, "level_" + b.get_meta("level"))
@@ -200,6 +200,20 @@ func level(box: Control, v: Dictionary) -> void:
 		box.add_child(look.label(look.say("level." + v.level), 17, look.INK))
 	box.add_child(look.gap(4))
 	box.add_child(look.paragraph(look.level_help(v.level, v.get("levels_say")), 3, 14, look.SOFT))
+
+
+## The lobby goes on from a save. The host may still begin from the start.
+func saved(box: Control, v: Dictionary) -> void:
+	box.add_child(look.heading(look.say("together.saved"), look.ACCENT))
+	box.add_child(look.gap(4))
+	box.add_child(look.paragraph(look.say("together.saved_help", {"time": look.clock(v.saved.time)}), 5, 15, look.INK))
+	if v.role == "host" and not v.running:
+		box.add_child(look.gap(8))
+		var made: Button = look.button(look.say("together.saved_not"))
+		win._name(made, "from_start")
+		made.pressed.connect(func() -> void: win.said.emit({"m": "from_start"}))
+		box.add_child(made)
+	box.add_child(look.gap(18))
 
 
 func who_picks(box: Control, v: Dictionary) -> void:

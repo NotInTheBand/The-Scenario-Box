@@ -34,6 +34,7 @@ engine.for_screens()      # Array of what to show since the last call, oldest fi
 engine.picture()          # Array that brings an empty screen up to date: after loading, or for someone who joins late
 engine.save()             # Dictionary, at any moment between two ticks
 engine.load_state(saved)  # after setup. Orders still under way are given again with the same id
+engine.load_state(saved, true)  # the same, but the seats stay as setup was told: others may play now
 engine.what_happened()    # the log: {"t", "event", "step", "text"} for each entry
 engine.why_not(event)     # each condition with what it has and what it needs
 engine.report()           # how it ended, what a test expected, events that never ran
@@ -226,7 +227,8 @@ The engine has no part in these.
 | `delete` | `pack`: delete it. The page has asked before | | The page is shown anew |
 | `keep_work` | The host wants to keep what they changed in Gods Eye View as a scenario, offered on the closing screen | `kept` | `good`, and `text` in plain words: under which name, or why not |
 | `put_back` | The player wants the copy of the saved war back, offered on the closing screen | `war_back` | `good`, and `text` in plain words: whether it worked, and where the copy is if not |
-| `save` | Alone, while the battle runs: save it with its story. `new`: beside the ones that are there, else in the place of the one that was saved or loaded last | `saved` | `good`, `clock`: the battle time in it, `slot`: its place, and `text` in plain words if it didn't work |
+| `save` | Alone, or as the host of a match in notes, while the battle runs: save it with its story. `new`: beside the ones that are there, else in the place of the one that was saved or loaded last | `saved` | `good`, `clock`: the battle time in it, `slot`: its place, and `text` in plain words if it didn't work |
+| `together` | The player opens the window for playing together. With `pack`, `scenario` and `slot`: to open a lobby from that save. Only for `main.gd` | | |
 | `saves` | The player opens "Your saves", with `pack` and `scenario` if it is for one of them. Only for `main.gd`, which answers with `show_saves` | | |
 | `continue` | `pack`, `scenario`, and `slot` for a certain save, else the newest: go on from it. `main.gd` adds what `start` said when it was saved | `continued` | `clock`, and `said`: what the pause shows of the talks. The battle stands still. Then comes everything from `picture()` |
 | `forget` | `pack`, `scenario`, `slot`: delete that save. Only for `main.gd` | | |
@@ -269,4 +271,5 @@ The game saves the battle, and the story lies inside of that save as one text (`
 - What the host changed in Gods Eye View goes along: the changes to the mission in the engine's part (`live`), what the mode itself remembers in `above`. Before anything else is looked at, `check_saved` in `gods_eye/live_story.gd` puts the changes through the checker, like a scenario. `print` stays the one of the maker's scenario.
 - Other mods that play along hand over their part (`states`), at most 1 MB of plain data each: see [companions.md](companions.md). If one can't, nothing is saved.
 - A scenario with `"saved_as": "notes"` is saved without the game. `<place>.notes` has the story, a moment as `moment` in `story/dry_run.gd` gives one, and the `states`. Going on from there is a start (`_take_notes` in `battle.gd`) that places everybody as they were then, by the same way as "Play from here" in the editor. So a new field there goes into both.
-- With others, in a try from the editor and in a skirmish that Gods Eye View took over there is no saving of ours.
+- With others only the host saves, and only a scenario in notes. A lobby goes on from such a save: [together.md](together.md#saving-a-match-and-going-on-with-it).
+- In a try from the editor and in a skirmish that Gods Eye View took over there is no saving of ours.

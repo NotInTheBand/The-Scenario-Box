@@ -442,6 +442,9 @@ func show_saves(entries: Array, only_of := []) -> void:
 		# The page stands there again if it can't start, and says why.
 		close_saves()
 		said.emit({m = "continue", pack = entry.pack, scenario = entry.scenario, slot = entry.slot}))
+	_saves.with_others.connect(func(entry: Dictionary) -> void:
+		close_saves()
+		said.emit({m = "together", pack = entry.pack, scenario = entry.scenario, slot = entry.slot}))
 	_saves.forget.connect(func(entry: Dictionary) -> void: said.emit({m = "forget", pack = entry.pack, scenario = entry.scenario, slot = entry.slot}))
 	_page.hide()
 	add_child(_saves)
@@ -555,6 +558,12 @@ func show_together(entries: Array, blocked := "", picture := Callable()) -> void
 		said.emit(message))
 	add_child(_together)
 	_tell_lobby()
+
+
+## Opens it where a lobby is opened, with this save chosen.
+func pick_together(pack: String, scenario: String, slot: String) -> void:
+	if _together != null and _together.blocked == "":
+		_together.pick_save(pack, scenario, slot)
 
 
 func close_together() -> void:

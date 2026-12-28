@@ -52,6 +52,7 @@ var expected := []                   # seats whose players should be here soon, 
 var _here := {}                      # id -> {"seat", "wait", "queue", "answers", "shown", "again", "picture": messages in the last whole one}: who is in the battle
 var _signs := {}                     # [who, to] -> message: the signs that are on. The engine's picture doesn't have them
 var _running := false
+var _begins := 0.0                   # battle time at which it began here: later than 0 if it goes on from a save
 var _known := {"goal": {}, "sign": {}}   # the goals and people of the scenario: nothing else is shown on a guest's screen
 var _made := {}                      # the same kinds -> those the host added in Gods Eye View, on a guest
 
@@ -67,6 +68,7 @@ func begin(scenario: Dictionary, new_host := 0) -> void:
 
 func end() -> void:
 	_running = false
+	_begins = 0.0
 	host = 0
 	sides = {}
 	expected = []
@@ -93,6 +95,8 @@ static func is_for_side(message: Dictionary, seats: Dictionary, seat: String) ->
 
 ## What the engine says to the screens.
 func pass_on(message: Dictionary) -> void:
+	if message.get("m") == "continued":
+		_begins = float(message.get("clock", 0.0))
 	if not _running or host != 0 or not KINDS.has(message.get("m")):
 		return
 	if message.m == "sign":
@@ -143,7 +147,7 @@ func tick_host(seconds: float, time: float, present: Array) -> void:
 		g.answers = minf(g.answers + ANSWERS * seconds, ANSWERS)
 		while not g.queue.is_empty() and post.call(id, g.queue[0]):
 			_note(g.shown, g.queue.pop_front().show)
-	if time > LATE and not expected.is_empty():
+	if time > _begins + LATE and not expected.is_empty():
 		for seat in expected:
 			answer.emit({"m": "seat", "seat": seat, "state": "empty"})
 		expected = []

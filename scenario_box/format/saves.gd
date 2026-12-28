@@ -15,6 +15,7 @@ const MOST_STATE := 1000000    # letters that one mod may hand over for a save
 const MOST_VALUES := 200000    # and values in it
 const MOST_DEEP := 32          # and levels
 const PLACES := 5              # saves of one scenario. Each can take some 25 MB
+const MOST_SEATS := 64         # in a note
 const MOST_LISTED := 1000      # notes that are looked at for the list of all saves
 ## Besides PARTS a story may have "above": what Gods Eye View remembers (`save` in gods_eye/mode.gd), and "states": what other mods
 ## handed over (`states` in game/companions.gd), id -> plain data.
@@ -273,6 +274,7 @@ func _note(one: String) -> Dictionary:
 	note["slot"] = one
 	for n in ["id", "title"]:              # older notes don't have them
 		note[n] = note[n].left(200) if note.get(n) is String else ""
+	note["seats"] = note.seats.slice(0, MOST_SEATS) if note.get("seats") is Array and note.seats.all(func(x): return x is String) else []
 	return note if _is_start(note.start) else {}
 
 
@@ -285,10 +287,17 @@ func fits(note: Dictionary, s: Dictionary) -> bool:
 	return note.version == VERSION and note["print"] == print_of(s)
 
 
-## Beside a battle that was just saved, or `notes` of one. False if it couldn't be written.
+## Whether a lobby can be opened from this save. The game saves no battle with others in it and loads none for them, so only notes can.
+## A mission of a campaign goes on for the one whose campaign it is.
+static func is_for_lobby(note: Dictionary, s: Dictionary) -> bool:
+	return note.get("notes") == true and str(note.start.get("campaign", "")) == "" and s.get("seats") is Dictionary and s.seats.size() > 1
+
+
+## Beside a battle that was just saved, or `notes` of one. False if it couldn't be written. `story.seats`: the roles with a player,
+## never who they were.
 func write_note(id: String, story: Dictionary, place: String, notes := false) -> bool:
 	return load_part.call("format/writer.gd").new().save(folder.path_join(place + ".json"), ({"notes": true} if notes else {}).merged(
-		{"version": VERSION, "id": id, "title": str(story.get("title", "")), "start": story.start, "print": story["print"], "clock": story.clock, "made": Time.get_unix_time_from_system()}))
+		{"version": VERSION, "id": id, "title": str(story.get("title", "")), "start": story.start, "print": story["print"], "clock": story.clock, "seats": story.get("seats", []), "made": Time.get_unix_time_from_system()}))
 
 
 func forget_note(place: String) -> void:

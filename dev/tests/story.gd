@@ -2013,6 +2013,43 @@ func test_empty_seats() -> void:
 	same(owners.call(play({"seats": {"two": {"side": "west", "name": "Two", "if_empty": "ai"}}}).run(1), "more"), [["ai", ""]], "led by the AI")
 
 
+# A save goes on with other people than were there when it was made.
+func test_others_go_on_from_a_save() -> void:
+	var owners := func(p: Play, n: String) -> Array: return p.orders("owner").filter(func(m): return m.group == n).map(func(m): return [m.who, m.get("seat", "")])
+	var again := func(changes: Dictionary, then: Dictionary, now: Dictionary) -> Play:
+		var p := play(changes, {"seats": then}).run(20)
+		var kept: Dictionary = JSON.parse_string(JSON.stringify(p.e.save()))
+		var q := play(changes, {"seats": now, "host": "two"})
+		q.e.load_state(kept, true)
+		return q.run(1)
+	var q: Play = again.call({}, {"one": "player", "two": "player"}, {"two": "player"})
+	same([q.e.save().seats, q.e.save().host], [{"one": "empty", "two": "player"}, "two"], "who plays now counts")
+	same([owners.call(q, "us"), owners.call(q, "more")], [[["player", "two"]], [["player", "two"]]], "one is missing: the other leads both")
+	same(q.shown("card"), [], "nobody left this battle, so nobody is told so")
+	q = again.call({}, {"one": "player"}, {"one": "player", "two": "player"})
+	same([owners.call(q, "us"), owners.call(q, "more")], [[["player", "one"]], [["player", "two"]]], "one is new and gets the men of their role")
+	q = again.call({}, {"one": "player", "two": "player"}, {"two": "player", "one": "player"})
+	same(owners.call(q, "us") + owners.call(q, "more"), [], "the same people: nothing to hand out")
+	q = again.call({"seats": {"two": {"side": "west", "name": "Two", "if_empty": "leave_out"}}}, {"one": "player", "two": "player"}, {"one": "player"})
+	same(q.orders("remove").map(func(m): return m.group), ["more"], "a role that is left out without a player")
+	# A question that was open when it was saved.
+	var asks := {"talks": {"t": {"lines": [{"who": "ann", "say": "Go?"}], "then_ask": {"asked": "one", "text": "Go?", "within": "5:00", "choices": [{"say": "Yes", "set": {"n": 1}}, {"say": "No", "otherwise": true, "set": {"n": 2}}]}}}, "values": {"n": {"type": "number", "start": 0, "least": 0, "most": 3}},
+		"events": {"e": {"when": {"after": "0:01"}, "do": [{"talk": "t"}]}}}
+	var p := play(asks, {"seats": {"one": "player", "two": "player"}}).run(20)
+	same(p.shown("ask").size(), 1, "it is asked")
+	var kept: Dictionary = JSON.parse_string(JSON.stringify(p.e.save()))
+	q = play(asks, {"seats": {"two": "player"}})
+	q.e.load_state(kept, true)
+	q.run(1)
+	same([q.e.save().ask, q.e.save().values.n], [null, 2], "whoever was asked isn't here: nobody waits for them")
+	q = play(asks, {"seats": {"one": "player"}})
+	q.e.load_state(kept, true)
+	q.run(1)
+	q.e.hear({"m": "answer", "ask": kept.ask.shown.ask, "choice": 1, "seat": "one"})
+	q.run(1)
+	same(q.e.save().values.n, 1, "whoever is here can still answer")
+
+
 ## What is meant for an empty seat reaches whoever leads its men.
 func test_an_empty_seat_is_spoken_for() -> void:
 	var seats := {"one": {"side": "west", "name": "One"}, "two": {"side": "west", "name": "Two"}}

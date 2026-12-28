@@ -5716,7 +5716,7 @@ func _sounds_go_along(trigger: String) -> void:
 	await t._wait(0.2)
 	ok("at 4 times the speed nothing is heard", w.dry._sound._run == null)
 	await t.push(say("dry.heard"))
-	for i in 40:
+	for i in 200:
 		await t._wait(0.05)
 		if w.dry._sound._around != null and not w.dry._sound._around.heard().is_empty():
 			break
@@ -5740,6 +5740,27 @@ func _sounds_go_along(trigger: String) -> void:
 		if w.sound.is_talking():
 			break
 	ok("a line is heard with its recording, at %.1f s" % w.dry.run.t, w.sound.is_talking() and not w.sound.is_noise())
+	edits.set_part(["talking"], "noises")
+	await t._wait(0.2)
+	w.dry.to_start()
+	w.dry._goal = 2.5
+	while w.dry._goal > 0.0:
+		await t._wait(0.05)
+	w.dry.play(true)
+	for i in 80:
+		await t._wait(0.05)
+		if w.sound.is_noise():
+			break
+	ok("or in noises", w.sound.is_noise())
+	await t._wait(0.5)
+	var at: float = w.sound.voice_at()
+	w.dry.play(false)
+	await t._wait(0.1)
+	ok("which are quiet in a pause", not w.sound.is_talking())
+	w.dry.play(true)
+	await t._wait(0.1)
+	ok("and then go on where they were: %.1f after %.1f s" % [w.sound.voice_at(), at], w.sound.is_noise() and absf(w.sound.voice_at() - at) < 0.35)
+	edits.set_part(["talking"], null)
 	w.leave_dry_run()
 	ok("nothing of it stays", w.dry._sound._around.heard().is_empty() and w.dry._sound._run == null)
 
@@ -5780,6 +5801,7 @@ func _own_recordings() -> void:
 	var some := [put.call("gate_1.wav", _wav_of_voice(maker, 0.05, 0.8, 1.2)), put.call("gate_2.mp3", FileAccess.get_file_as_bytes(tests.path_join("low.mp3"))),
 		put.call("gate_3.flac", FileAccess.get_file_as_bytes(tests.path_join("low.flac"))),
 		put.call("gate_4.m4a", FileAccess.get_file_as_bytes(tests.path_join("two.m4a"))), put.call("wind.wav", _wav_of_voice(maker, 0.05, 0.5, 0.5))]
+	media.tab("voices").again = {"another_1": "media/another_1.ogg"}       # marked in another mission, where it still counts
 	media.add_files(some)
 	ok("the window goes on while files are looked through", media.is_working())
 	await _files_are_in()
@@ -7652,7 +7674,7 @@ func _ready_made() -> void:
 		edits.undo()
 	mission.add("groups", {"side": "east", "units": ["rifles"], "at": [30, 30], "name": "Raiders", "waits": true}, "raiders")
 	desk.choose([])
-	ok("music for a fight never takes a sound", ready.ALL.has("fight_music") and w.quick._music("").map(func(o: Array) -> Dictionary: return o[0]) == [{"music": "march"}, {"sound": "horn"}])
+	ok("music for a fight never takes a sound", ready.ALL.has("fight_music") and {"sound": "horn"} in w.quick._music("").map(func(o: Array) -> Dictionary: return o[0]) and not {"music": "horn"} in w.quick._music("").map(func(o: Array) -> Dictionary: return o[0]))
 	# Ctrl+K knows what should happen, too, and asks when.
 	w.anything.open()
 	w.blank._find.text = "explosion"

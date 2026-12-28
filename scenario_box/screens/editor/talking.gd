@@ -101,11 +101,11 @@ func _noises() -> RefCounted:
 	return _maker
 
 
-## Plays the noises of a line that stays for so many seconds. Gives when each letter of it appears.
-func play(line: Dictionary, text: String, seconds := INF) -> PackedFloat32Array:
+## Plays the noises of a line that stays for so many seconds, of which `from` are over. Gives when each letter of it appears.
+func play(line: Dictionary, text: String, seconds := INF, from := 0.0) -> PackedFloat32Array:
 	var by: String = line.by if line.get("by") is String else "radio"
 	window.sound.volumes.noises = LOUD
-	window.sound.say_noises(_noises().line(text, voice_of(line.who), seconds, by), by, false)
+	window.sound.say_noises(_noises().line(text, voice_of(line.who), seconds, by), by, false, from)
 	return _noises().times(text, seconds)
 
 

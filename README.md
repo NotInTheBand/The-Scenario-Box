@@ -2,6 +2,12 @@
 
 A planned mod for [Defilade](https://store.steampowered.com/app/5246700/) for building and playing your own scenarios and campaigns. It is an unofficial community project.
 
+> [!IMPORTANT]
+> **The Scenario Box needs Defilade - Radio.**
+> Radio plays all of its sound: music, voices and the custom sounds in missions. This is our own mod and isn't out yet. Both come out together, so this holds from the first version, 0.1.0, on.
+>
+> **You don't need our mod manager for that.** It's only needed to add your own songs to the radio.
+
 **Status: being tested. There is nothing to download or install yet.** In December 2026 missions have started, run and ended in the real game on one PC, and the editor has opened there. Much of the rest was only tried outside the game, and playing together has never been tried with a second person. So what stands below is a goal, not a promise. Parts may change or turn out not to be possible.
 
 ## The idea
@@ -42,6 +48,8 @@ How these fit together is still being planned.
 
 - Defilade on Steam.
 - [Defilade Script Extender (DefiladeSE)](https://www.nexusmods.com/defilade/mods/3), which loads mods.
+
+- Defilade - Radio, our own mod for all the sound. It isn't out yet, and its address will stand here.
 
 No mod manager will be required. Installing by hand should always work.
 

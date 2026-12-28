@@ -6120,6 +6120,9 @@ func _campaign() -> void:
 	first["values"] = {"bridge_stands": {"type": "switch", "start": true}, "trucks": {"type": "number", "start": 3}}
 	first["goals"] = {"wait": {"do": "survive", "for": "1:00", "text": "Hold on"}}
 	first["groups"] = {"squad": {"units": ["rifles"], "side": "west", "seat": "first", "at": [0, 0], "people": ["reyk"]}}
+	first.groups["others"] = {"units": ["engineers"], "side": "west", "seat": "first", "at": [60, 0]}
+	first.groups["prisoner"] = {"units": ["rifles:1"], "side": "west", "owner": "frozen", "at": [90, 0]}
+	first.groups["them"] = {"units": ["rifles"], "side": "east", "at": [300, 0]}
 	first["endings"] = {"traded": {"result": "won", "title": "Traded"}}
 	w.work_on(first, false)
 	await t._wait(0.4)
@@ -6136,6 +6139,10 @@ func _campaign() -> void:
 	var folder: String = w.files.folder
 	ok("the next mission is open, on the same land and for the same players", w.files.name == "second_day" and edits.scenario.map.code == first.map.code and edits.scenario.seats == first.seats and w.is_saved())
 	ok("whom the player leads comes along, with their group, where they stood: %s" % [edits.scenario.groups], edits.scenario.groups.has("squad") and edits.scenario.groups.squad.people == ["reyk"] and mission.stands("groups.squad") == Vector2.ZERO and mission.shared.has("reyk"))
+	ok("the players begin with the same groups, without the others", edits.scenario.groups.keys() == ["squad", "others"] and not edits.scenario.groups.others.has("people"))
+	mission.remove(["groups.others"])
+	w.save()
+	await t._wait(0.2)
 	desk.take_layer("campaign")
 	await t._wait(0.2)
 	ok("people of the other missions can be ticked here", t.button("Reyk") != null)
@@ -6162,6 +6169,25 @@ func _campaign() -> void:
 	missions.remember("trucks")
 	await t._wait(0.3)
 	ok("what is remembered leaves the mission and is still known in it", mission.ids("values").is_empty() and mission.options("value").any(func(one: Array) -> bool: return one[0] == "trucks") and w.is_saved())
+	# "Keep them alive" is done only once the battle is over. So the trigger waits for the opposite, and runs before any that ends it.
+	mission.add("events", {"when": {"after": "9:00"}, "do": [{"end": "won"}]}, "over")
+	var guard: String = mission.add("goals", {"do": "keep_alive", "person": "reyk", "text": "Keep Reyk Holm alive", "optional": true}, "guard")
+	missions.remember_goal(guard)
+	var alive: String = missions.kept_by(guard)
+	ok("a goal that lasts holds until it fails", alive != "" and missions.remembered()[alive].start == true and edits.scenario.events.values()[0].when == {"failed": "guard"} and edits.scenario.events.values()[0].do == [{"set": alive, "to": false}])
+	ok("it keeps the name in it: " + mission.title("values." + alive), mission.title("values." + alive) == "Keep Reyk Holm alive")
+	ok("two are two", missions.goals_elsewhere().is_empty())
+	w.save()
+	await t._wait(0.3)
+	missions.forget(alive)
+	await t._wait(0.1)
+	ok("before it is forgotten, it says which mission needs it", w._sheet != null and missions.remembered().has(alive))
+	await t.push(say("campaign.forget_it"))
+	await t._wait(0.1)
+	ok("then it is gone", not missions.remembered().has(alive))
+	mission.remove([guard] + mission.ids("triggers"))
+	w.save()
+	await t._wait(0.3)
 	# A goal that isn't needed can matter later.
 	var bonus: String = mission.add("goals", {"do": "survive", "for": "0:30", "text": "Save the depot", "optional": true}, "Save the depot")
 	await t._wait(0.3)

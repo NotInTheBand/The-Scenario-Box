@@ -184,7 +184,7 @@ Every seat is a role: a character, a class, a faction, whatever the scenario nee
 }
 ```
 
-A campaign's `remember` is written the same way, and its values are used the same way in every mission of it. No name may be in both. When a scenario of a campaign is played by itself, remembered values have their start value, unless the campaign goes on with it.
+A campaign's `remember` is written the same way (an entry there may also have a `name`, which only the editor shows), and its values are used the same way in every mission of it. No name may be in both. When a scenario of a campaign is played by itself, remembered values have their start value, unless the campaign goes on with it.
 
 **Who died stays dead** if the campaign says so: `"carry": { "people": ["orlov"], "if_dead": "gone" }`. Those who aren't in the list are always back.
 

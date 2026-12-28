@@ -7,8 +7,8 @@ extends Node
 
 signal said(message: Dictionary)
 
-const FILES := ["look", "plan", "portrait", "page", "briefing", "pause", "talk", "ending", "saved_war", "sheet", "signs", "together", "roles", "eye_room", "eye_sign", "tips", "manager", "testing", "add", "options", "sound", "notice", "chime"]
-const AT_ONCE := ["look", "sound", "tips"]        # the rest is loaded when it is first shown, or by main.gd while the main menu stands there
+const FILES := ["look", "around", "plan", "portrait", "page", "briefing", "pause", "talk", "ending", "saved_war", "sheet", "signs", "together", "roles", "eye_room", "eye_sign", "tips", "manager", "testing", "add", "options", "sound", "music", "music_queue", "notice", "chime", "noises"]
+const AT_ONCE := ["look", "sound", "around", "tips"]        # the rest is loaded when it is first shown, or by main.gd while the main menu stands there
 
 
 ## The scripts of the single screens by name, `_scripts.page`, each loaded when somebody first asks for it.
@@ -35,6 +35,10 @@ var last_look := 1.8          # how long the closing screen shows only its headl
 var look: RefCounted
 ## Plays recordings and music. `sound.use(...)` takes the player's settings.
 var sound: Node
+## Plays what a scenario lets one hear of the surroundings.
+var around: Node
+## Says which track comes when (music.gd). There while something is played.
+var music: Node
 ## The lines about our mod manager, and the sheet behind them.
 var tips: RefCounted
 ## Gives an empty little_map.gd for the land below a sketch, see plan.gd. Not set without the editor's files.
@@ -51,6 +55,7 @@ var _talk: CanvasLayer
 var _taken := 0.0                    # down to where the top of the middle is taken
 var _signs: CanvasLayer
 var _chime: RefCounted
+var _noises: RefCounted          # noises.gd, once somebody talks that way
 var signs_there := Callable()    # gives the Rect2 of signs that aren't ours, so that ours make way
 var eye_key := "F7"            # the key for Gods Eye View
 var _eye: CanvasLayer          # Gods Eye View with others: the sign, and the question
@@ -99,6 +104,10 @@ func setup(load_script: Callable, words: Dictionary) -> bool:
 	sound = _scripts.sound.new()
 	sound.line_over.connect(_line_was_heard)
 	add_child(sound)
+	around = _scripts.around.new()
+	around.bus = sound.CHANNELS.around
+	around.before = sound._make_channels
+	add_child(around)
 	tips = _scripts.tips.new()
 	tips.setup(look, show_manager)
 	tips.wanted.connect(func(yes: bool) -> void: said.emit({m = "tips", on = yes}))
@@ -111,14 +120,17 @@ func use_settings(the_settings: RefCounted) -> void:
 	settings.changed.connect(func(key: String) -> void:
 		look.follow(settings)
 		_use_volumes()
+		# So that one hears how loud it is. A line that waits in a pause isn't lost for that.
 		if key == "signals":
-			_sound_for("new", true))              # so that one hears how loud it is
+			_sound_for("new", true)
+		elif key == "noises" and not sound.is_talking():
+			sound.say_noises(_noise_maker().line(look.say("options.noises.sample"), {"kind": "mumble", "pitch": 100}, INF), "near", false))
 	_use_volumes()
 
 
 # Also in the middle of a line: nobody is left with neither words nor voice.
 func _use_volumes() -> void:
-	sound.use({voices = settings.value("voices"), music = settings.value("music"), signals = settings.value("signals"), subtitles = settings.value("subtitles")})
+	sound.use({voices = settings.value("voices"), noises = settings.value("noises"), music = settings.value("music"), sounds = settings.value("sounds"), signals = settings.value("signals"), subtitles = settings.value("subtitles")})
 	if _talk != null and (sound.subtitles or sound.volumes.voices <= 0.0):
 		_talk.show_words()
 
@@ -412,6 +424,11 @@ func begin_scenario(play: Dictionary) -> void:
 	end_scenario()
 	_play = play
 	_now = 0.0
+	music = _scripts.music.new()
+	music.queue = _scripts.music_queue.new()
+	music.sound = sound
+	add_child(music)
+	music.begin(_table(play.get("data")).get("music"), _sound, _play.get("sound_seconds", Callable()))
 	_talk = _scripts.talk.new()
 	_talk.look = look
 	_talk.portrait_script = _scripts.portrait
@@ -429,6 +446,7 @@ func begin_scenario(play: Dictionary) -> void:
 			_talk.end_line()
 			sound.stop_line())
 	add_child(_talk)
+	_prepare_noises()
 	_signs = _scripts.signs.new()
 	_signs.look = look
 	_signs.where = play.get("where", Callable())
@@ -473,6 +491,9 @@ func end_scenario() -> void:
 	_goes_on = false
 	_asked = {}
 	_play = {}
+	around.let_go()
+	_remove(music)
+	music = null
 	sound.let_go()
 
 
@@ -483,6 +504,7 @@ func tick(battle_time: float) -> void:
 		if battle_time > _wait_from + 1.0:
 			_waiting("")
 	sound.step(battle_time)
+	around.step(battle_time)
 	if _talk != null:
 		_talk.tick(battle_time)
 	if _testing != null:
@@ -523,6 +545,11 @@ func pause(open: bool) -> void:
 	_pause.leave.connect(func() -> void: said.emit({m = "leave", then = "editor" if _play.get("testing", false) else "page"}))
 	_pause.options.connect(show_options)
 	add_child(_pause)
+
+
+## How long a piece of music has gone on from the briefing into the battle, in seconds.
+func music_began(n: String) -> float:
+	return music.began_before(n) if music != null else 0.0
 
 
 ## What the pause shows of the talks, for saving it with the battle.
@@ -646,16 +673,25 @@ func show(message: Dictionary) -> bool:
 				_talk.show_card(card, _words(message.get("sub", ""), message.get("with")), float(message.get("seconds", 5)))
 		"line":
 			var line := _line(message)
-			line.silent = _say_line(message) and not sound.subtitles and sound.volumes.voices > 0.0
+			line.at = _times(message, line)
+			line.silent = _say_line(message, line) and not sound.subtitles and sound.volumes.voices > 0.0
 			_talk.show_line(line)
 			_note_said(message, line.name, line.text, line.colour)
 		"line_end":
 			_talk.end_line()
-			# When the battle runs faster than usual, the line's time is up before the recording is. Then it may finish.
-			if message.get("cut") == true:
+			# When the battle runs faster than usual, the line's time is up before the recording is. Then it may finish. Noises are nothing without their text.
+			if message.get("cut") == true or sound.is_noise():
 				sound.stop_line()
-		"music":
-			_play_music(str(message.get("music", "")), float(message.get("fade", 2.0)))
+		"music", "next_track", "music_loudness":
+			if music != null:
+				music.hear(message)
+		"sound":
+			var one := _table(_table(_table(_play.get("data")).get("sounds")).get(message.get("sound")))
+			around.play(message, one, _sounds_of(one))
+		"sound_moves":
+			around.move(message)
+		"sound_end":
+			around.end(message)
 		"ask":
 			_asked = message
 			_ask(message)
@@ -730,11 +766,15 @@ func _show_briefing() -> void:
 		_remove(_briefing)
 		_briefing = null
 		sound.stop_line()
-		_play_music("", 2.5)
+		# What goes on in the battle isn't torn off to begin anew.
+		if _music_for(["battle"]) == "" or _music_for(["battle"]) != _music_for(["briefing"]):
+			music.play("", 2.5)
+		around.end_all(false, 2.5)
 		said.emit({m = "begin"}))
 	_briefing.left.connect(func() -> void: said.emit({m = "leave", then = "page"}))
 	add_child(_briefing)
-	_play_music(_music_for(["briefing"]), 1.0)
+	music.play(_music_for(["briefing"]), 1.0)
+	_sound_around(["briefing"])
 
 
 ## The briefing for somebody in a lobby, over it. `play` as for `begin_scenario`, with the seat that is looked at.
@@ -747,6 +787,7 @@ func read_briefing(play: Dictionary) -> void:
 	_play = {}
 	for line in shown.lines:
 		line.voice = null            # the lobby talks meanwhile
+		line.noises = null
 	_reading = _new_briefing(shown)
 	_reading.reading = true
 	_reading.left.connect(_end_reading)
@@ -806,7 +847,9 @@ func _briefing_of_play(heard := true) -> Dictionary:
 					plan.spots.append(entry.look)
 				spot = plan.spots.find(entry.look) + 1
 			shown.lines.append({name = _words(person.get("name", entry.get("who", ""))), text = _words(entry.say), colour = _colour(person.get("side", "")), spot = spot,
-				picture = _picture(person.get("picture")), soldier = person.get("soldier", false) == true, by = str(entry.get("by", "near")), voice = _sound(entry.get("voice")) if heard else null})
+				picture = _picture(person.get("picture")), soldier = person.get("soldier", false) == true, by = str(entry.get("by", "near")), voice = _sound(entry.get("voice")) if heard and entry.get("heard", "voices") in ["voices", "mixed"] else null})
+			if heard and entry.get("heard") in ["noises", "mixed"]:
+				shown.lines[-1].noises = _noises_later(_noise_maker(), _voice_of(person, str(entry.get("who", ""))), shown.lines[-1].text, shown.lines[-1].by)
 	for goal in _table(data.get("goals")).values():
 		# The others come up during the battle, and some are a surprise.
 		if goal is Dictionary and not goal.get("waits", false) and not goal.has("after") and str(goal.get("side", _side())) == _side():
@@ -860,11 +903,12 @@ func _person(message: Dictionary) -> Dictionary:
 
 func _line(message: Dictionary) -> Dictionary:
 	var person := _person(message)
+	var gone := clampf(float(message.get("gone", 0.0)), 0.0, 600.0)      # for somebody who comes in the middle of it
 	return {
 		talk = str(message.get("talk", "")), line = int(message.get("line", 1)),
 		name = _words(person.get("name", message.get("who", ""))), text = _words(message.get("say", ""), message.get("with")),
 		colour = _colour(person.get("side", "")), soldier = person.get("soldier", false) == true,
-		picture = _picture(person.get("picture")), by = str(message.get("by", "near")), seconds = float(message.get("seconds", 0)),
+		picture = _picture(person.get("picture")), by = str(message.get("by", "near")), seconds = float(message.get("seconds", 0)) + gone, gone = gone,
 	}
 
 
@@ -1058,7 +1102,9 @@ func _end(message: Dictionary) -> void:
 	# The recording belongs to the ending's own text. An event may have given another reason.
 	if declared.has("voice") and shown.why == _words(declared.get("text", "")):
 		sound.say_line(_sound(declared.voice), "near", 0.0, false)
-	_play_music(_music_for([name, "won" if won else "lost"]), 1.5)
+	music.play(_music_for([name, "won" if won else "lost"]), 1.5)
+	around.end_all(true, 2.5)
+	_sound_around([name, "won" if won else "lost"])
 	if message.get("above") is Array:
 		shown.above = message.above
 		shown.keep = message.get("keep", false) == true
@@ -1275,13 +1321,57 @@ func _sound(file: Variant) -> AudioStream:
 
 
 # Whether there is something to hear. Who comes in the middle of a line begins in the middle of its recording.
-func _say_line(message: Dictionary) -> bool:
+func _say_line(message: Dictionary, line: Dictionary) -> bool:
 	var stream := _sound(message.get("voice"))
 	if stream == null:
 		sound.stop_line()
+		if message.get("noises") == true and sound.volumes.noises > 0.0:
+			sound.say_noises(_noise_maker().line(line.text, _voice_of(_person(message), str(message.get("who", ""))), line.seconds, line.by), line.by, true, line.gone)
 		return false
-	var gone := stream.get_length() - float(message.get("seconds", 0.0))
+	var gone: float = sound.length_of(stream) - float(message.get("seconds", 0.0))
 	return sound.say_line(stream, str(message.get("by", "near")), gone if gone > 0.5 else 0.0)
+
+
+# The letters come with the noises, also for somebody who has them turned off: without a sound the text keeps its own pace.
+func _times(message: Dictionary, line: Dictionary) -> PackedFloat32Array:
+	if message.get("noises") != true or _sound(message.get("voice")) != null:
+		return PackedFloat32Array()
+	return _scripts.noises.times(line.text, line.seconds)
+
+
+func _noise_maker() -> RefCounted:
+	if _noises == null:
+		_noises = _scripts.noises.new()
+	return _noises
+
+
+# Everybody's noises are worked out together, once, so that nobody sounds like somebody else and nobody changes in the middle.
+# Whoever the host adds during the battle isn't among them.
+func _voice_of(person: Dictionary, who: String) -> Dictionary:
+	if not _play.has("noises_of"):
+		_play["noises_of"] = _scripts.noises.voices_of(_table(_play.get("people")), _play.shared if _play.get("shared") is Array else [], _table(_play.get("data")).get("talks"))
+	return _play.noises_of[who] if _play.noises_of.has(who) else _scripts.noises.voice_of(person, who)
+
+
+# For a line that is perhaps never read aloud. Static, because in the editor the briefing outlives these screens.
+static func _noises_later(maker: RefCounted, voice: Dictionary, text: String, by: String) -> Callable:
+	return func() -> AudioStream: return maker.line(text, voice, INF, by)
+
+
+# The noises of everybody who will talk that way, before the first of them does. `_process` makes them.
+func _prepare_noises() -> void:
+	var data := _table(_play.get("data"))
+	var lines: Array = data.briefing.duplicate() if data.get("briefing") is Array else []
+	for talk in _table(data.get("talks")).values():
+		lines.append_array(talk.lines if _table(talk).get("lines") is Array else [])
+	for line in lines:
+		if _table(line).get("heard") in ["noises", "mixed"] and line.get("who") is String:
+			_noise_maker().prepare(_voice_of(_table(_table(_play.get("people")).get(line.who)), line.who), str(line.get("by", "radio")))
+
+
+func _process(_seconds: float) -> void:
+	if _noises != null:
+		_noises.make_some()
 
 
 # Without a recording to listen to, a text that was hidden for it has to come back.
@@ -1290,13 +1380,6 @@ func _line_was_heard() -> void:
 		_talk.show_words()
 	if _briefing != null:
 		_briefing.go_on()
-
-
-## `name` from the scenario's part "music", "" for silence.
-func _play_music(name: String, fade: float) -> void:
-	var one := _table(_table(_table(_play.get("data")).get("music")).get(name))
-	var loudness: Variant = one.get("loudness", 100)
-	sound.play_music(_sound(one.get("file")), str(one.get("file", "")), float(loudness) if loudness is float or loudness is int else 100.0, one.get("once") == true, clampf(fade, 0.0, 60.0))
 
 
 ## The first music that a scenario has for one of these moments, "" for none.
@@ -1308,6 +1391,26 @@ func _music_for(moments: Array) -> String:
 			if moment in when if when is Array else when is String and when == moment:
 				return str(name)
 	return ""
+
+
+## Every sound of the surroundings that belongs to the first of these moments that has any. No battle runs then, so none has a place.
+func _sound_around(moments: Array) -> void:
+	var all := _table(_table(_play.get("data")).get("sounds"))
+	for moment in moments:
+		var some := false
+		for name in all:
+			var one := _table(all[name])
+			var when: Variant = one.get("for")
+			if moment in when if when is Array else when is String and when == moment:
+				around.play({"sound": str(name), "seed": hash(name), "fade": 1.0}, one, _sounds_of(one), false)
+				some = true
+		if some:
+			return
+
+
+func _sounds_of(entry: Dictionary) -> Array:
+	var files: Variant = entry.get("files", [entry.get("file")])
+	return files.map(_sound) if files is Array else []
 
 
 static func _table(value: Variant) -> Dictionary:

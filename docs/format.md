@@ -12,7 +12,7 @@ night_bridge/
   scenarios/<name>.json  one mission
   pieces/<name>.json     reusable pieces of a map, for the editor only
   text/<language>.json   every word a player reads
-  media/                 voices (.ogg) and pictures (.png)
+  media/                 sounds (.ogg, .mp3, .wav, .qoa) and pictures (.png)
   dry/<name>.json        dry runs, for the maker only
 ```
 
@@ -30,7 +30,7 @@ A player who joins without the scenario is to get it from the host ([sending.md]
 
 - What is sent: `pack.json`, `campaigns/`, `scenarios/`, `text/`, and the voices and pictures that the scenario names. Others can read all of it, also every `"note"`.
 - `"sending": "no"` in `pack.json` if you don't want that. Then players are only told its name.
-- At most 4 MB of `.json` and 32 MB of voices and pictures for one scenario. The checker warns above that. Such a pack can still be played and shared as a download, up to 8 MB of `.json` for the whole pack.
+- At most 4 MB of `.json` and 32 MB of voices, music and pictures for one scenario. The checker warns above that. What is too large among sounds and pictures stays behind, the largest first, and the joining player plays without it. Such a pack can still be played and shared as a download, up to 8 MB of `.json` for the whole pack.
 
 ## Rules for names, texts and times
 
@@ -98,6 +98,7 @@ What can be changed, and how far, is in [words.md](words.md#unit-types).
 | `briefing` | Before the battle: lines and drawings in order. A line with `look` gets a number, which also stands at that place on the map. The goals known from the start and what the player leads are added by themselves. The map shows only where their groups start, where these goals are, and what the briefing names. Shown to somebody who plays alone (not tried in the real game yet, December 2026) |
 | `endings`, `ends_by`, `wiped_out` | See below |
 | `music` | What plays in the background, see [Sound and pictures](#sound-and-pictures) |
+| `sounds` | What the surroundings sound like, see [Sounds of the surroundings](#sounds-of-the-surroundings) |
 
 ## Difficulty
 
@@ -220,7 +221,7 @@ They can also be read and written as a script, see [script.md](script.md).
 - `{ "break": true }` leaves the nearest repetition, `{ "return": true }` the event or own step. Nothing may stand after them. `{ "aside": [ ... ] }` holds steps that never run.
 - What `as` and `let` name can be used as `$i`, `$g` or `$left` in the steps after it, **inside the same list and the lists in it**. It can't be changed. What changes, or what other events have to see, is a value.
 - An `order` with `"and_wait": true` can give a result, too: with `"as": "done"`, `$done` is true if it was carried out.
-- An entry with nothing but `note` is a comment. `note` can stand anywhere, and events and own steps may have a `name` and a `folder`, talks a `name`, for the maker's lists. None of these change what happens. `desk` holds where the maker put things in the editor's window.
+- An entry with nothing but `note` is a comment. `note` can stand anywhere, and events and own steps may have a `name` and a `folder`, talks a `name`, for the maker's lists. None of these change what happens. `desk` holds where the maker put things in the editor's window, and what each clip said when it was recorded ([voices.md](voices.md)).
 
 ## Sums
 
@@ -367,7 +368,7 @@ If two sides have `"led_by": "players"`, people play against each other. Nothing
 
 - `kind`: `story` waits its turn and is never dropped. `battle` goes before chatter and is dropped when it is 10 seconds late. `chatter` is only said when nobody else speaks, and is dropped otherwise.
 - `by`: `radio`, `near`, `shout` or `thought`.
-- One person speaks at a time. A line stays for the length of its recording, or for text alone 1.5 seconds and 0.06 for each letter.
+- One person speaks at a time. A line stays for the length of its recording, or for text alone 1.5 seconds and 0.06 for each letter. A Chinese, Japanese or Korean sign counts as two.
 - `asked` is a seat, or a side that votes. If nobody has this seat, whoever leads its groups is asked, as `if_empty` says. The same goes for everything else that is meant for one seat: talks, `card`, `mark`, `look`, `show` and `called`. `otherwise` marks the answer that counts when nobody chooses or it's a tie without the host.
 - A line's fixed name is its talk and number: `bridge_taken` 2.
 
@@ -379,18 +380,60 @@ Everything to hear and see lies in `media/`. None of it was tried in the real ga
 "music": {
   "night":  { "file": "media/night.ogg", "for": ["briefing", "battle"], "loudness": 60 },
   "attack": { "file": "media/attack.ogg" },
-  "home":   { "file": "media/home.ogg", "for": "won", "once": true }
+  "home":   { "file": "media/home.ogg", "for": "won", "once": true },
+  "march":  { "files": ["media/a.ogg", "media/b.ogg", "media/c.ogg"], "shuffle": true, "pause": "1:00" }
 }
 ```
 
 - **Recordings:** `"voice": "media/taken_2.ogg"` in a line of a talk or of the briefing. A recording lasts at most 3 minutes. With `"by": "radio"` it sounds like a radio, so record it plainly. If somebody else says the line because its speaker is dead, only the text is there.
+- **Noises, as in an old game:** `"talking"` says how lines are heard, at the top level of the scenario, for a person, or in a line of a talk or the briefing. The line counts first, then whoever speaks, then the scenario.
+
+  | `talking` | What is heard |
+  | --- | --- |
+  | `voices` | The recording of the line. Without one it is only read. This counts when nothing is said. |
+  | `noises` | A short noise for each syllable, while the text types itself. A recording isn't played. |
+  | `mixed` | The recording where there is one, noises everywhere else |
+  | `text` | Nothing |
+
+  A person can have `"noise"` (`mumble`, `gruff`, `squeak`, `whisper`, `soft`, `blip`, `robot` or `teletype`) and `"noise_pitch"` (50 to 200, in percent). Left out, both are worked out from the person's short name, and nobody gets noises like those of somebody else as long as there are others left, which is for sixteen people. People of the pack come first, so they sound the same in all its missions. The Box makes the noises itself, so a pack needs no file for them. They don't change how long a line stays. If somebody else says the line because its speaker is dead, the noises are theirs.
 - **In the briefing** the recordings play one after the other. The player can stop them or begin before the end.
 - **An ending** can have a `voice`, too, which reads its `text` aloud. It stays silent when the `end` step gave another `why`.
 - **Music:** `for` lets it begin by itself, for the `briefing`, the `battle` or an ending. The step `{ "music": "attack", "fade": "0:04" }` changes it, and `{ "music": "none" }` ends it. It begins again when it is over, unless it has `once`, and gets softer while somebody speaks. What plays in the battle ends with it.
+- **A queue:** `files` in place of `file`, 1 to 20 of them, which play one after the other and then from the start again. `shuffle` gives them another order each round, never the same track twice running, and the same for all players. Between two tracks there is nothing, a `fade` in which one goes over into the next (at most 20 seconds), or a `pause` (at most 10 minutes). A file that is missing on somebody's computer is left out there. `once` ends it after the last track. A queue that begins once more, such as after a fight, does so with its next track, unless it has `once`.
+- **Changing it from a trigger:** the step `music` changes at once. With `"after": true` it waits for the end of the track that plays, not of the whole queue, and several of them line up. With `"back": true` it plays once, and then what was there before goes on where it was. `{ "next_track": true }` goes on to the next one. `{ "music_loudness": 40 }` makes all music softer until another such step.
+- **Joining late and loading:** whoever comes later is at about the same place of the same track. Music goes on in a pause of the battle, so it can be off by as long as the pauses were.
 - **Faces:** `"picture": "media/orlov.png"` for a person or a [role](#roles). The frame is a little higher than wide, and what sticks out is cut off. 512 pixels are enough: larger ones are made smaller, and more than 2048 isn't allowed.
 - **The text always counts.** Players may turn voices off, wait for the files, or not hear well. So never let somebody say something that isn't in the text.
-- **Files:** Ogg Vorbis (`.ogg`) with one or two channels, and `.png`. Audacity, for example, saves a sound as Ogg Vorbis. An Opus sound with the ending `.ogg` doesn't work. For joining players, a sound may have 4 MB and a picture 2 MB, see [Sending it](#sending-it-to-joining-players).
+- **Louder, softer, shorter:** `clips` in `pack.json` says how a sound is played, without changing the file:
+
+  ```json
+  "clips": { "media/taken_2.ogg": { "gain": 3.5, "from": 0.4, "to": 5.2 } }
+  ```
+
+  `gain` is how much louder (or, below 0, softer) it gets, from -24 to 12 decibels, and counts wherever the sound is used. `from` and `to` are seconds of the file and cut off silence. They count for recordings, not for music. All three are optional. What makes no sense there is left out, and the maker gets a warning. The editor writes this by itself for recordings that come in.
+- **Files:** `.png` for pictures. Sounds are Ogg Vorbis (`.ogg`), `.mp3`, `.wav` or `.qoa` ([Quite OK Audio](https://qoaformat.org)), with one or two channels, up to 20 MB each. The ending has to fit what is inside: an Opus sound called `.ogg` doesn't work. A `.wav` holds plain samples with 8, 16, 24 or 32 bits, and is about ten times larger than an `.ogg` or `.mp3`. A `.qoa` is about a fifth of a `.wav`, in an open format that few programs for sounds know: `box.gd -- wav <pack folder> <folder>` turns those of a pack back into `.wav`, to work on them. The editor also takes `.m4a`, `.flac` and `.aiff`, and turns these and every `.wav` into a `.qoa`. For joining players, a sound may have 4 MB and a picture 2 MB, see [Sending it](#sending-it-to-joining-players).
 - **Only use what you may pass on:** your own recordings, or files whose licence allows it. Name the source in a `.txt` in the pack.
+
+## Sounds of the surroundings
+
+Rain, a siren in the town, guns behind the hills: many can play at the same time, beside music and voices. Not tried in the real game yet, and nobody has listened to it (December 2026).
+
+```json
+"sounds": {
+  "rain":    { "file": "media/rain.ogg", "loudness": 40, "repeat": true, "for": ["briefing", "battle"] },
+  "thunder": { "files": ["media/thunder_1.ogg", "media/thunder_2.ogg"], "shuffle": true, "repeat": true, "pause": "0:20", "pause_up_to": "0:50", "for": "battle" },
+  "siren":   { "file": "media/siren.ogg", "at": "town", "reach": 400, "repeat": 3 }
+}
+```
+
+- **By itself or by an event:** `for` as for music. The step `{ "sound": "siren", "delay": "0:03" }` plays one, and the next step doesn't wait for it. `{ "stop_sound": "siren", "fade": "0:04" }` ends it, `{ "stop_sound": "all" }` ends everything.
+- **A queue:** `files` holds up to 12, played one after the other. `shuffle` mixes them, `one` plays only one of them each time, picked at random. `repeat` begins from the front again: `true` until it is stopped, or a number of times. `pause` is the silence between two, and with `pause_up_to` a random time between both. One file with `repeat` and no pause goes on without a gap, if the recording itself fits together at its ends.
+- **At a place:** with `at` it comes from there. It is loudest inside of the place and can't be heard any more `reach` metres away from its edge (200 unless you say otherwise). What counts is where the player looks, and from high above it is softer. `at` in the step goes before that of the entry, so one sound can play in several places. From a place that goes along with somebody, the sound goes along, too.
+- **Louder and softer:** the step for a sound that is already going on without end at this place only changes its loudness: `{ "sound": "rain", "loudness": 90, "fade": "0:20" }`.
+- **In the battle's time:** delays and pauses go by the battle's clock, and everything waits while it stands still. After loading, and for somebody who joins late, it goes on where it is.
+- **The same for everybody:** what is random comes from one number that the host tells, so all players hear the same thunder. `to` lets only one side or seat hear it.
+- **In a briefing and at the end** there is no battlefield to listen on, so sounds are heard without their place.
+- At most 16 can be heard at once. If there are more, the softest wait. Players have a volume of their own for them, so no event may count on somebody hearing a sound.
 
 ## Dry runs
 

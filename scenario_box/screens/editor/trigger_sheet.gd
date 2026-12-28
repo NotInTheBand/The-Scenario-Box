@@ -34,6 +34,14 @@ var _number: Label
 var _views := {}
 var media: Control:                # sounds and faces, also for a talk and a person
 	get: return page("music")
+var around: RefCounted:            # what the world sounds like, a tab of the same sheet
+	get: return media.tab("around")
+var talking: RefCounted:           # recordings or noises, for a mission, a person and a line
+	get:
+		if talking == null:
+			talking = window.late.call("talking").new()
+			talking.sheet = self
+		return talking
 var _sheets: Control
 var _pages := {}                   # rows of which one entry fills the sheet: roles and unit types
 var _ready_to_fill := false
@@ -130,6 +138,17 @@ func hint() -> String:
 	return now().hint()
 
 
+## The sounds that come from this place, whether they begin by themselves or a trigger plays them there.
+func sounds_at(place: String) -> Array:
+	return mission.used_by("places." + place).filter(func(one: Dictionary) -> bool: return mission.part_of(one.id) == "sounds").map(func(one: Dictionary) -> String: return one.id)
+
+
+## Nothing that a maker listens to goes on.
+func hush() -> void:
+	if _pages.has("music"):
+		media.hush()
+
+
 ## What was typed as a script a moment ago counts now.
 func settle() -> void:
 	if _views.has("script"):
@@ -195,7 +214,7 @@ func _fill_head() -> void:
 			_tag(say("trigger.off"))
 		elif e.get("stage") is String:
 			_tag(say("trigger.in_stage", {"stage": mission.shown("stage", e.stage)}))
-	elif e == null and not desk.layer in mission.ALONE:
+	elif e == null and not desk.layer in mission.ALONE and desk.layer != "music":       # that sheet has lines and files, too
 		_tag(str(many.size()))
 		_number = _head.get_child(-1)
 	_head.add_child(_spread())
@@ -203,7 +222,7 @@ func _fill_head() -> void:
 		for one in now().tools():
 			_head.add_child(one)
 		if not desk.layer in mission.ALONE:
-			_head.add_child(parts.button(say("new." + desk.layer), window.begin_entry.bind(desk.layer), "plus"))
+			_head.add_child(parts.button(say("new." + window.kind_of_new()), window.begin_entry.bind(window.kind_of_new()), "plus"))
 		return
 	if e == null and window.last_try.is_there():
 		_head.add_child(parts.button(say("last.open"), window.last_try.open, "", say("last.open_tip")))

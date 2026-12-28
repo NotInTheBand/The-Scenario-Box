@@ -141,7 +141,7 @@ func _one_by_one(some: Array, make: Callable, opens: bool) -> void:
 func _go_on(until: int) -> void:
 	while not _rest.is_empty():
 		var id: String = _rest.pop_front()
-		if sheet.mission.entry(id) != null:
+		if id == "" or sheet.mission.entry(id) != null:
 			_make.call(id)
 		if until > 0 and Time.get_ticks_msec() >= until:
 			break
@@ -177,8 +177,10 @@ func _fill_kept(some: Array, make: Callable, opens: bool) -> void:
 	# News can come while somebody writes. Their panel waits until the field is left, or the letters after it would be lost.
 	var field: Control = get_viewport().gui_get_focus_owner() if is_inside_tree() else null
 	var writes: bool = field != null and field.has_meta("was") and "text" in field and field.text != str(field.get_meta("was"))
+	if _shown == "talks":
+		some = [""] + some           # how people talk comes before all of them
 	for id in some:
-		var from := [for_all, sheet.mission.entry(id), id in sheet.desk.chosen, sheet.window.found.filter(func(f: Dictionary) -> bool: return str(f.get("id", "")) == id)].hash()
+		var from := [sheet.talking.unused(), sheet.desk.edits.scenario.get("talking")].hash() if id == "" else [for_all, sheet.mission.entry(id), sheet.window.leads.talk_seconds(sheet.mission.entry(id)) if _shown == "talks" else 0.0, id in sheet.desk.chosen, sheet.window.found.filter(func(f: Dictionary) -> bool: return str(f.get("id", "")) == id)].hash()
 		if _kept.has(id) and (_kept[id][0] == from and (_after.is_empty() or _after[0] != id) or writes and _kept[id][1].is_ancestor_of(field)):
 			stays[id] = _kept[id]
 		else:
@@ -190,7 +192,10 @@ func _fill_kept(some: Array, make: Callable, opens: bool) -> void:
 	_kept = {}
 	_one_by_one(some, func(id: String) -> void:
 		if stays[id][1] == null:
-			make.call(id)
+			if id == "":
+				_all.add_child(sheet.talking.row())
+			else:
+				make.call(id)
 			stays[id][1] = _all.get_child(-1)
 		_kept[id] = stays[id]
 		if stays[id][1].get_index() != _kept.size() - 1:
@@ -455,7 +460,7 @@ func _talk(id: String) -> void:
 				eye.get_meta("sign").colour = sheet.look.FAINT
 				eye.pressed.connect(func() -> void: sheet.window.blank.ask(eye.get_global_rect(), "place", null, looks, true))
 				row.add_child(eye)
-		row.add_child(sheet.media.voice_button(line.get("voice"), func(now: Variant) -> void: mission.put_in(id, "lines.%d.voice" % i, now)))
+		row.add_child(sheet.talking.line_button(line, func(fields: Dictionary) -> void: mission.put_in(id, "lines.%d" % i, sheet.talking.changed(line, fields))))
 		row.add_child(sheet.parts.button("", func() -> void: mission.take_out(id, ["lines.%d" % i]), "cross", say("menu.remove")))
 		all.add_child(sheet.parts.beside_speech(row, _all.custom_minimum_size.x))
 		if _after == [id, i]:

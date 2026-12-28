@@ -8,8 +8,8 @@ const TIME := "^\\d{1,3}:[0-5]\\d\\z"
 const COMMENT := "note"
 const PLACEHOLDER_MAPS := ["", "NOT-CHOSEN-YET"]
 const TOP := ["format", "version", "title", "about", "minutes", "tried_with", "needs", "map", "sides", "seats", "places", "groups", "values",
-	"goals", "talks", "events", "own_steps", "stages", "briefing", "endings", "ends_by", "wiped_out", "people", "unit_types", "posts", "lists", "desk", "join_late", "difficulty", "music", "gods_eye"]
-const PEOPLE := ["name", "side", "soldier", "class", "voice", "picture", "if_dead", "face", "skill", "temper", "protected", "leader", "sign"]
+	"goals", "talks", "events", "own_steps", "stages", "briefing", "endings", "ends_by", "wiped_out", "people", "unit_types", "posts", "lists", "desk", "join_late", "difficulty", "music", "sounds", "gods_eye", "talking"]
+const PEOPLE := ["name", "side", "soldier", "class", "voice", "talking", "noise", "noise_pitch", "picture", "if_dead", "face", "skill", "temper", "protected", "leader", "sign"]
 const ON_THE_FIELD := ["skill", "temper", "protected", "leader", "sign"]      # what only a soldier can have
 const PARTS := {
 	"sides": ["led_by", "name", "shares"],
@@ -22,12 +22,13 @@ const PARTS := {
 	"events": ["when", "do", "stays_true", "repeat", "stage", "off", "name", "folder"],
 	"own_steps": ["blanks", "do", "name", "folder"],
 	"endings": ["result", "title", "text", "side", "voice"],
-	"music": ["file", "loudness", "once", "for"],
+	"music": ["file", "files", "shuffle", "loudness", "once", "fade", "pause", "for"],
+	"sounds": ["file", "files", "shuffle", "one", "repeat", "pause", "pause_up_to", "loudness", "at", "reach", "for"],
 	"people": PEOPLE,
 	"posts": ["side", "held_by", "takes", "leads", "while_vacant", "name"],
 }
 const TYPE := ["from", "name", "about"]          # in a unit type, besides the fields in words.json
-const LINE := ["who", "say", "by", "look", "voice"]
+const LINE := ["who", "say", "by", "look", "voice", "talking"]
 const INNER := ["then", "else", "do", "repeat"]      # where a step holds other steps
 const KINDS_OF_TALK := ["story", "battle", "chatter"]
 # What a host can send to a joining player. The same numbers as in send/parcel.gd, which a test compares.
@@ -35,7 +36,7 @@ const SEND_DATA_FILES := 200
 const SEND_MEDIA_FILES := 300
 const SEND_DATA := 4 * 1024 * 1024
 const SEND_MEDIA := 32 * 1024 * 1024
-const SEND_EACH := {"json": 2 * 1024 * 1024, "ogg": 4 * 1024 * 1024, "png": 2 * 1024 * 1024}
+const SEND_EACH := {"json": 2 * 1024 * 1024, "ogg": 4 * 1024 * 1024, "mp3": 4 * 1024 * 1024, "wav": 4 * 1024 * 1024, "qoa": 4 * 1024 * 1024, "png": 2 * 1024 * 1024}
 const MOST_COMPARED := 200000
 const MOST_FILLED := 500000           # values looked up in texts
 const ONLY_PICKED := "The player picks the difficulty before the battle, and it can't change afterwards."
@@ -112,7 +113,7 @@ func check() -> bool:
 	r.sums = {}
 	_file = "pack.json"
 	_format(r.pack)
-	_unknown("", r.pack, ["format", "needs_box", "languages", "campaigns", "scenarios", "pieces", "people", "unit_types", "harmless_mods", "name", "sending", "pages", "changes"])
+	_unknown("", r.pack, ["format", "needs_box", "languages", "campaigns", "scenarios", "pieces", "people", "unit_types", "harmless_mods", "name", "sending", "pages", "changes", "clips"])
 	if r.pack.has("sending"):
 		_known("sending", r.pack.sending, _as_set(["yes", "no"]), "answer")
 	_sharing()
@@ -128,6 +129,8 @@ func check() -> bool:
 		_file = "mod.json"
 		_say("warning", "", "This file is missing. Without it, the folder isn't found as a mod.")
 	_file = "pack.json"
+	if r.pack.has("clips") and r.with_pieces:
+		_clips()
 	_people = _dict(r.pack, "people", "people")
 	if _people.size() > r.limit("people", 1000):
 		_say("error", "people", "There are %d people, at most %d." % [_people.size(), r.limit("people", 1000)])
@@ -194,19 +197,20 @@ func _can_be_sent() -> void:
 
 func _too_much(what: String, paths: Array, most_files: int, most: int) -> void:
 	var sum := 0
+	var without := " They play without the largest." if most == SEND_MEDIA else ""      # as `left_out` in send/parcel.gd does it
 	for path in paths:
 		sum += r.files[path]
 		var each: int = SEND_EACH[path.get_extension()]
 		if r.files[path] > each:
-			_say("warning", "", "Too large to send to joining players: %s has %.1f MB, at most %d." % [path, r.files[path] / 1048576.0, each / 1048576])
+			_say("warning", "", "Too large to send to joining players: %s has %.1f MB, at most %d.%s" % [path, r.files[path] / 1048576.0, each / 1048576, "" if path.get_extension() == "json" else " They play without it."])
 	if sum > most:
-		_say("warning", "", "Too large to send to joining players: %.1f MB of %s, at most %d." % [sum / 1048576.0, what, most / 1048576])
+		_say("warning", "", "Too large to send to joining players: %.1f MB of %s, at most %d.%s" % [sum / 1048576.0, what, most / 1048576, without])
 	if paths.size() > most_files:
-		_say("warning", "", "Too much to send to joining players: %d %s, at most %d." % [paths.size(), what, most_files])
+		_say("warning", "", "Too much to send to joining players: %d %s, at most %d.%s" % [paths.size(), what, most_files, without])
 
 
 func _media_in(x, named: Dictionary) -> void:
-	if not r.files.keys().any(func(path: String) -> bool: return path.get_extension() in ["ogg", "png"]):
+	if not r.files.keys().any(func(path: String) -> bool: return path.get_extension() != "json"):
 		return
 	_look_for_media(x, named)
 
@@ -218,7 +222,7 @@ func _look_for_media(x, named: Dictionary) -> void:
 	elif x is Array:
 		for v in x:
 			_look_for_media(v, named)
-	elif x is String and r.files.has(x) and x.get_extension() in ["ogg", "png"]:
+	elif x is String and r.files.has(x) and x.get_extension() != "json":
 		named[x] = true
 
 
@@ -228,7 +232,13 @@ func errors() -> int:
 
 ## The errors that keep this scenario from being played: its own, and those outside of all scenarios. The page and the battle both ask this.
 func stops(scenario: String) -> Array:
-	return found.filter(func(f): return f.level == "error" and (scenario_of(f.file) in ["", scenario]))
+	return found.filter(func(f): return keeps_from_playing(f) and (scenario_of(f.file) in ["", scenario]))
+
+
+## Whether this finding is a mistake with which nobody may play. A sound or picture that is missing is one for the maker
+## only: the text of a voice is there, a queue goes on with its next track, and the rest is silence.
+static func keeps_from_playing(f: Dictionary) -> bool:
+	return f.level == "error" and not f.get("goes_on", false)
 
 
 ## The scenario that this file is, or "".
@@ -325,6 +335,7 @@ func _scenario(n: String) -> void:
 		_say("error", "minutes", "This is a number of minutes, up to 600.")
 	if _s.has("version") and not _s.version is String:
 		_say("error", "version", "The version is written in quotes, like \"1.0\".")
+	_talking("", _s)
 	for n_ in _list(_s.get("tried_with", []), "tried_with"):
 		if not _is_whole(n_):
 			_say("error", "tried_with", "This is a list of whole numbers.")
@@ -342,7 +353,7 @@ func _scenario(n: String) -> void:
 	elif RegEx.create_from_string("^[A-Z][0-9A-Z]-.*[0-9]").search(map.code.strip_edges()) == null or map.code == "MADE-UP-CODE":
 		_say("warning", "map", "\"%s\" doesn't look like a map code of the game. Take one that the game shows for a map." % map.code.left(40))
 	# Everything below compares things with each other. With far too many of them it would take minutes, also on the Scenarios page.
-	if ["groups", "places", "events", "talks", "values", "goals", "posts", "lists", "people", "sides", "seats", "endings", "own_steps", "music"].map(_too_many).has(true):
+	if ["groups", "places", "events", "talks", "values", "goals", "posts", "lists", "people", "sides", "seats", "endings", "own_steps", "music", "sounds"].map(_too_many).has(true):
 		return
 	for f in _maps.check(_s):
 		_put_down(f.level, f)
@@ -389,6 +400,7 @@ func _scenario(n: String) -> void:
 	_on_the_field()
 	_briefing()
 	_music()
+	_sounds()
 	_can_end()
 
 
@@ -402,6 +414,12 @@ func _desk(desk) -> void:
 		spots += desk.nodes[id].size() if desk.nodes[id] is Dictionary else 1
 	if spots > r.limit("desk_positions", 2000) or desk.get("folded", []).size() > r.limit("desk_positions", 2000):
 		_say("error", "desk", "There are more than %d positions." % r.limit("desk_positions", 2000))
+	# What each clip said when it was made and who said it, and which voice each person had.
+	var voices = desk.get("voices", {})
+	if not voices is Dictionary or ["said", "who", "names"].any(func(part): return not voices.get(part, {}) is Dictionary):
+		_say("error", "desk.voices", "This has to be { \"said\": { ... }, \"who\": { ... }, \"names\": { ... } }. It can be left out.")
+	elif voices.get("said", {}).size() + voices.get("names", {}).size() > r.limit("desk_positions", 2000):
+		_say("error", "desk.voices", "There are more than %d notes." % r.limit("desk_positions", 2000))
 
 
 # The names that only the maker reads.
@@ -639,7 +657,7 @@ func _short(at: String, value, most: int) -> void:
 
 func _picture(at: String, value) -> void:
 	if not value in r.absent and not r.has_file(value, "png"):
-		_say("error", at + ".picture", "There is no picture %s in this pack." % JSON.stringify(value).left(80))
+		_say("error", at + ".picture", "There is no picture %s in this pack." % JSON.stringify(value).left(80), "", _may_be_missing(value, ["png"]))
 
 
 ## Several groups under one name, for conditions and for steps that go through them.
@@ -1201,28 +1219,67 @@ func _line(at: String, line) -> void:
 		_known(at + ".look", line.look, _part("places"), "place")
 	if line.has("voice"):
 		_voice(at + ".voice", line.voice)
+	_talking(at, line)
+
+
+## How lines are heard, in the scenario, a person or a line.
+func _talking(at: String, entry: Dictionary) -> void:
+	if entry.has("talking"):
+		_known(at + ".talking" if at != "" else "talking", entry.talking, w.talkings, "way to talk")
 
 
 ## A recording of somebody who speaks. The line stays as long as it lasts, so it can't be endless.
 func _voice(at: String, file) -> void:
 	_sound(at, file)
 	var most: int = r.limit("voice_seconds", 180)
-	if file is String and r.ogg_seconds(file) > most:
-		_say("error", at, "This recording is %d seconds long, at most %d. Cut it into several lines." % [r.ogg_seconds(file), most])
+	if file is String and r.sound_seconds(file) > most:
+		_say("error", at, "This recording is %d seconds long, at most %d. Cut it into several lines." % [r.sound_seconds(file), most])
+
+
+# Whatever has the plain name of a sound or picture may be missing. Anything else is a mistake that nothing after us expects.
+static func _may_be_missing(file, endings: Array) -> bool:
+	return file is String and file.begins_with("media/") and not ".." in file and file.get_extension() in endings
 
 
 func _sound(at: String, file) -> void:
 	if file in r.absent:
 		return
-	if not r.has_file(file, "ogg"):
-		_say("error", at, "There is no sound file %s in this pack." % JSON.stringify(file).left(80), _near(file, r.files.keys()) if file is String else "")
-	elif r.ogg_seconds(file) <= 0.0:
-		_say("error", at, "This isn't an Ogg Vorbis sound.")
+	if not file is String or not file.get_extension() in r.SOUNDS or not r.files.has(file):
+		_say("error", at, "There is no sound file %s in this pack." % JSON.stringify(file).left(80), _near(file, r.files.keys()) if file is String else "",
+			_may_be_missing(file, r.SOUNDS))
+	elif r.whole_seconds(file) <= 0.0:
+		_say("error", at, "This isn't an Ogg Vorbis sound." if file.get_extension() == "ogg" else "This isn't an .%s sound." % file.get_extension(), "", true)
 	elif r.with_pieces:
 		# Reads the whole file, so only for the maker. A player hears nothing of a file that isn't fit, and the text is there.
-		var why: String = _media.why_no_sound(r.bytes(file))
+		var why: String = _media.why_no_sound(r.bytes(file), file.get_extension())
 		if why != "":
-			_say("error", at, why)
+			_say("error", at, why, "", true)
+
+
+# How a sound is trimmed and evened out. What is wrong here is left out when it plays, so these are only warnings, and only makers
+# get them.
+func _clips() -> void:
+	var all = r.pack.clips
+	if not all is Dictionary:
+		_say("warning", "clips", "This has to be a list of sounds with entries: { \"media/a.ogg\": { \"gain\": 3 } }.")
+		return
+	for file in all:
+		var at := "clips.%s" % str(file).left(80)
+		var c = all[file]
+		if not c is Dictionary:
+			_say("warning", at, "This has to be an entry with \"gain\", \"from\" and \"to\".")
+			continue
+		if not file.get_extension() in r.SOUNDS or not r.files.has(file):
+			_say("warning", at, "There is no sound file %s in this pack." % JSON.stringify(file).left(80), _near(file, r.files.keys()))
+			continue
+		for key in c:
+			if not key in ["gain", "from", "to"]:
+				_say("warning", at, "Nobody knows \"%s\" here. There are \"gain\", \"from\" and \"to\"." % str(key).left(40))
+		if c.has("gain") and (not _is_number(c.gain) or c.gain < r.LEAST_GAIN or c.gain > r.MOST_GAIN):
+			_say("warning", at + ".gain", "This is a number from %d to %d, in decibels." % [r.LEAST_GAIN, r.MOST_GAIN])
+		var kept: Dictionary = r.clip(file)
+		if c.has("from") and not kept.has("from") or c.has("to") and not kept.has("to"):
+			_say("warning", at, "\"from\" and \"to\" are seconds inside of the sound, which is %.2f long, with at least 0.1 between them. All of it plays now." % r.whole_seconds(file))
 
 
 func _music() -> void:
@@ -1233,7 +1290,7 @@ func _music() -> void:
 		var e := _entry(all, n)
 		if n == "none":
 			_say("error", at, "\"none\" means silence. Give this another name.")
-		_sound(at + ".file", e.get("file"))
+		_tracks(at, e)
 		var about: Dictionary = w.parts.music.fields
 		if e.has("loudness") and (not _is_number(e.loudness) or e.loudness < about.loudness.least or e.loudness > about.loudness.most):
 			_say("error", at + ".loudness", "This is a number from %d to %d." % [about.loudness.least, about.loudness.most])
@@ -1248,6 +1305,73 @@ func _music() -> void:
 				moments[moment] = n
 		if not e.has("for") and not _seen.has("music:" + n):
 			_say("warning", at, "Nothing ever plays this music.")
+
+
+## What is heard around: every entry of `sounds`.
+func _sounds() -> void:
+	var all := _part("sounds")
+	var about: Dictionary = w.parts.sounds.fields
+	for n in all:
+		var at := "sounds.%s" % n
+		var e := _entry(all, n)
+		if n == "all":
+			_say("error", at, "\"all\" means every sound. Give this another name.")
+		var most: int = r.limit("files_in_sound", 12)
+		if not e.has("files"):
+			_sound(at + ".file", e.get("file"))
+		elif e.has("file"):
+			_say("error", at, "This has both \"file\" and \"files\". Take one of them away.")
+		elif not e.files is Array or e.files.is_empty() or e.files.size() > most:
+			_say("error", at + ".files", "This is a list of 1 to %d sound files." % most)
+		else:
+			for i in e.files.size():
+				_sound("%s.files[%d]" % [at, i], e.files[i])
+		for key in ["loudness", "reach"]:
+			if e.has(key) and (not _is_number(e[key]) or e[key] < about[key].least or e[key] > about[key].most):
+				_say("error", "%s.%s" % [at, key], "This is a number from %d to %d." % [about[key].least, about[key].most])
+		for key in ["shuffle", "one"]:
+			if e.has(key):
+				_yes_no("%s.%s" % [at, key], e[key])
+		var times: int = r.limit("sound_times", 100)
+		if e.has("repeat") and not e.repeat is bool and not (_is_number(e.repeat) and e.repeat == floorf(e.repeat) and e.repeat >= 1 and e.repeat <= times):
+			_say("error", at + ".repeat", "This is true, false or a whole number from 1 to %d." % times)
+		for key in ["pause", "pause_up_to"]:
+			if e.has(key):
+				_a_time("%s.%s" % [at, key], e[key])
+		if e.has("pause_up_to") and _is_time(e.pause_up_to) and _seconds(e.pause_up_to) < (_seconds(e.pause) if _is_time(e.get("pause")) else 0.0):
+			_say("error", at + ".pause_up_to", "\"pause_up_to\" is shorter than \"pause\".")
+		if e.has("at"):
+			_kind(at + ".at", "place", e.at)
+		for moment in (e["for"] if e.get("for") is Array else [e["for"]]) if e.has("for") else []:
+			_known(at + ".for", moment, _names_of(["briefing or battle", "won or lost", "endings"]), "moment")
+		if not e.has("for") and not _seen.has("sound:" + n):
+			_say("warning", at, "Nothing ever plays this sound.")
+
+
+## One file, or several that play one after the other.
+func _tracks(at: String, e: Dictionary) -> void:
+	var many := 1
+	if not e.has("files"):
+		_sound(at + ".file", e.get("file"))
+	else:
+		var files := _list(e.files, at + ".files")
+		many = files.size()
+		var most: int = r.limit("tracks", 20)
+		if e.has("file"):
+			_say("error", at, "Music has \"file\" or \"files\", not both.")
+		if e.files is Array and (files.is_empty() or many > most):
+			_say("error", at + ".files", "This is a list of 1 to %d sound files." % most)
+		for i in mini(many, most):
+			_sound("%s.files[%d]" % [at, i], files[i])
+	if e.has("shuffle"):
+		_yes_no(at + ".shuffle", e.shuffle)
+		if many < 2:
+			_say("warning", at + ".shuffle", "With one track there is nothing to shuffle.")
+	for key in ["fade", "pause"]:
+		if e.has(key) and _a_time("%s.%s" % [at, key], e[key]) and _seconds(e[key]) > r.limit("track_" + key, 20):
+			_say("error", "%s.%s" % [at, key], "This is at most %d seconds." % r.limit("track_" + key, 20))
+	if e.has("fade") and e.has("pause"):
+		_say("warning", at, "With \"pause\" the tracks don't go over into each other, so \"fade\" does nothing here.")
 
 
 func _briefing() -> void:
@@ -2350,6 +2474,8 @@ func _kind(at: String, kind: String, value) -> void:
 			_known(at, value, _names_of(["none", "music"]), "music")
 		"stage":
 			_known(at, value, _names_of(["stages"]), "stage")
+		"sound_or_all":
+			_known(at, value, _names_of(["all", "sounds"]), "sound")
 		"person":
 			_known(at, value, _people, "person")
 		"order", "owner", "size", "ink", "protection":
@@ -2519,7 +2645,7 @@ func _person(n: String, among: Dictionary, at: String) -> void:
 		if not _is(p.get("soldier"), true):
 			_say("warning", at + ".class", "This does nothing, because only a soldier is on the field. Add \"soldier\": true.")
 	var about: Dictionary = w.parts.people.fields
-	for key in ["face"] + ON_THE_FIELD:
+	for key in ["face", "talking", "noise", "noise_pitch"] + ON_THE_FIELD:
 		if not p.has(key) or _not_yet("%s.%s" % [at, key], about[key], key):
 			continue
 		if about[key].kind == "yes_no":
@@ -2733,8 +2859,8 @@ func _names_of(parts: Array) -> Dictionary:
 					all["difficulty"] = r.difficulty_value()
 				"briefing or battle", "won or lost":
 					all.merge(_as_set(part.split(" or ")))
-				"none":
-					all["none"] = true
+				"none", "all":
+					all[part] = true
 				"stages":
 					all.merge(_as_set(_s.stages.slice(0, r.limit("stages", 100)) if _s.get("stages") is Array else []))
 				_:
@@ -2765,11 +2891,11 @@ func _as_set(list) -> Dictionary:
 	return all
 
 
-func _say(level: String, at: String, text: String, near := "") -> void:
+func _say(level: String, at: String, text: String, near := "", goes_on := false) -> void:
 	if _quiet:
 		return
 	var before: int = r.found.size()
-	r.say(level, _file, at, text, near)
+	r.say(level, _file, at, text, near, goes_on)
 	if r.found.size() > before and at.contains("["):       # the same way of naming a spot as in script.gd
 		r.found.back()["spot"] = at.replace("[", ".").replace("]", "")
 

@@ -12,6 +12,7 @@ signal reins_changed                       # who may lead what isn't what it was
 
 enum Is { IDLE, LOADING, READY, RUNNING, OVER, LEAVING }
 
+const MUSIC := ["music", "next_track", "music_loudness"]      # messages for music.gd
 const LOOK := 0.5                # seconds of battle between two looks at the orders under way
 const STANDS := 3.0              # seconds without coming nearer after which somebody has arrived at a point
 const NEAR := 30.0               # radius of a place that names none, and how near counts at the points of a path
@@ -80,6 +81,7 @@ var others_in := Callable()      # with others: whether everybody is in, or nobo
 var others_lost := Callable()    # with others: why nobody can come in any more, or ""
 var saves                        # saves.gd: the story as a text, and where our saves are
 var pack_of := Callable()        # for a save that the player loads on the game's own page: story -> {pack, reader, id} or {text}
+var music_began := Callable()    # (name) -> seconds: how long a piece of music has gone on from the briefing
 var said_so_far := Callable()    # what the pause shows of the talks, to be saved along
 var above := Callable()          # what Gods Eye View has to remember of this battle, to be saved along. {} if it wasn't used
 var is_ := Is.IDLE
@@ -103,11 +105,13 @@ var _shells := []                # {id, until}
 var _booms := [0.0, 0]           # explosions: since when they are counted, and how many
 var _people := {}                # person -> man
 var _were := {}                  # group or person -> [where they were, when that was, whether anybody could still fight]
+var _music_since := {}           # battle time -> the computer's clock, in ms, when music was asked for then
 var _around := []                # groups and people whom a place goes along with
 var _told := {}                  # group -> {at, was}: when it was last looked at for orders of a player, and what there was
 var _heard_last := -1              # the group that was looked at last
 var _seats := []                 # who came or went before the engine was there
 var _clock := 0.0
+var _sounds_moved := 0.0        # when it was last told where moving sounds are
 var _look := 0.0
 var _begun := false
 var _paused := false
@@ -558,6 +562,7 @@ func _forget_all() -> void:
 	_people = {}
 	_were = {}
 	_around = []
+	_music_since = {}
 	_loaded = false
 	_given = {}
 	brought = {}
@@ -609,7 +614,7 @@ func time() -> float:
 func picture() -> Array:
 	if _engine == null:
 		return []
-	var all: Array = _engine.picture().map(_with_spot)
+	var all: Array = _engine.picture().map(_with_spot).map(_by_the_clock)
 	var fell: Dictionary = land.fallen()
 	if not fell.is_empty():
 		all.append({"m": "ruins", "fell": JSON.stringify(fell)})     # for land.gd on the other computers, not for a screen
@@ -1214,7 +1219,8 @@ func _story() -> Dictionary:
 		how[p] = people.how(p)
 	return {"id": str(_start.get("id", "")), "print": saves.print_of(_written), "start": start_, "engine": _engine.save(), "clock": _clock,
 		"groups": groups, "orders": orders, "last_steps": last_steps, "shells": _shells.duplicate(true), "falling": field.falling(), "coming_down": buildings.coming_down(), "people": how,
-		"were": _were.duplicate(true), "seen": noticing.seen(), "fog": field.seen_ground(), "said": said_so_far.call() if said_so_far.is_valid() else [], "above": above.call() if above.is_valid() else {}}
+		"were": _were.duplicate(true), "seen": noticing.seen(), "fog": field.seen_ground(), "said": said_so_far.call() if said_so_far.is_valid() else [], "above": above.call() if above.is_valid() else {},
+		"music_since": _music_since.keys().map(func(t: float) -> Array: return [t, (Time.get_ticks_msec() - _music_since[t]) / 1000.0])}
 
 
 ## Goes on with a scenario from our own save. `message` is a `start` with `slot`.
@@ -1398,10 +1404,20 @@ func _take_over(story: Dictionary) -> String:
 	for p in _people:
 		if is_instance_valid(_people[p]) and not _people[p].dead:
 			people.come_back(p, story.people[p])
+	_take_music_since(story.get("music_since"))
 	for message in engine.picture():
-		_pass_on(message)
+		_pass_on(_by_the_clock(message))
 	ticked.emit(_clock)
 	return ""
+
+
+# Older saves don't have it. Then the music counts by battle time. A time comes back a hair different from a save.
+func _take_music_since(all: Variant) -> void:
+	if not all is Array:
+		return
+	for x in all.slice(0, 100):
+		if x is Array and x.size() == 2 and x.all(func(n: Variant) -> bool: return n is float and is_finite(n)):
+			_music_since[x[0]] = Time.get_ticks_msec() - int(clampf(x[1], 0.0, 360000.0) * 1000.0)
 
 
 # What the host had changed from above belongs to the scenario of this battle again. Whatever the file says about it is checked
@@ -1485,7 +1501,19 @@ func _process(seconds: float) -> void:
 		_engine.tick(minf(passed, MOST_STEP))
 		passed -= MOST_STEP
 		_hand_on()
+	if _clock >= _sounds_moved + 1.0 or _clock < _sounds_moved:
+		_sounds_moved = _clock
+		_move_sounds()
 	ticked.emit(now)
+
+
+# A sound at a place that goes along with somebody comes from where they are now.
+func _move_sounds() -> void:
+	for one in _engine.sounds_that_go_on():
+		if one.get("place") is String and _moves(one.place):
+			var spot: Variant = _with_spot(one).get("spot")
+			if spot != null:
+				told.emit({"m": "sound_moves", "to": one.to, "n": one.n, "spot": spot})
 
 
 # What the engine said since the last time, to the game and to the screens.
@@ -1501,7 +1529,22 @@ func _pass_on(message: Dictionary) -> void:
 	if message.get("m") == "end" and war.can_put_back():
 		message = message.duplicate()
 		message["warning"] = "Your saved war isn't what it was before this scenario. You can have the copy back."
+	if message.get("m") in MUSIC and not message.has("gone"):
+		_music_since[message.t] = Time.get_ticks_msec()
+		if _music_since.size() > 100:
+			_music_since.erase(_music_since.keys()[0])
 	told.emit(_with_spot(message))
+	if message.get("m") == "music" and _clock < 1.0 and _music_since.has(message.t) and music_began.is_valid():
+		_music_since[message.t] -= int(music_began.call(message.music) * 1000.0)
+
+
+# Music goes on while the battle stands still or runs faster. So whoever comes later hears of the real seconds since then.
+func _by_the_clock(message: Dictionary) -> Dictionary:
+	if message.get("m") in MUSIC:
+		for t: float in _music_since:
+			if absf(t - message.get("t", INF)) < 0.001:
+				message["gone"] = (Time.get_ticks_msec() - _music_since[t]) / 1000.0
+	return message
 
 
 # The screens show goals, words on the map and places to look at where they are. The others in a match don't know the
@@ -1509,8 +1552,8 @@ func _pass_on(message: Dictionary) -> void:
 func _with_spot(message: Dictionary) -> Dictionary:
 	var aim := []
 	match message.get("m"):
-		"mark", "look":
-			aim = _aim(message)
+		"mark", "look", "sound":
+			aim = _aim(message) if message.has("place") or message.has("at") else []
 		"goal":
 			if message.get("state") == "open":
 				aim = _spot_of(str(_s.get("goals", {}).get(message.goal, {}).get("place", "")))
@@ -1518,6 +1561,8 @@ func _with_spot(message: Dictionary) -> Dictionary:
 		return message
 	var out := message.duplicate()
 	out["spot"] = [aim[0].x, field.height_at(aim[0]), aim[0].z]
+	if message.m == "sound":
+		out["radius"] = aim[1]                # inside of its place it is heard in full
 	return out
 
 

@@ -22,7 +22,7 @@
     {
       "name": "read",
       "title": "Read entries",
-      "description": "Entries in full, as JSON. \"events.riker_dies\" is one entry, \"events\" the whole part. With `script`, triggers come as text in a small part of Lua, for reading along and for sending back changed.",
+      "description": "Entries in full, as JSON. \"events.riker_dies\" is one entry, \"events\" the whole part. \"voices\" lists every line that can be recorded, with the name its recording needs and whether it is there. \"media\" lists the sound and picture files that music, sounds and faces can use. With `script`, triggers come as text in a small part of Lua, for reading along and for sending back changed.",
       "inputSchema": {
         "type": "object",
         "properties": {

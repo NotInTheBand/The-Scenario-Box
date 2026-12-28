@@ -37,6 +37,8 @@ var told := []              # {t, text}
 var _low := {}              # who is short of ammunition
 ## The same for a window that shows it: {t, text} and what it was about, for example "runs", "you", "order" or "line".
 var seen := []
+## Gets every message that the screens would get, for who wants to hear the run.
+var listener := Callable()
 var expected := {}
 var _by_plan := false       # what happens now stands in the plan
 var _walks := {}             # group -> {way, from, at, to}: where players take it
@@ -258,6 +260,8 @@ func step() -> void:
 		if note.event != "" and note.step == "" and note.text.begins_with("runs"):
 			_see({"runs": note.event})
 	for message in engine.for_screens():
+		if listener.is_valid():
+			listener.call(message)
 		_show(message, _answers, _words)
 	_tell_dropped(notes + _new_notes())       # an answer may have set off something at once
 	for message in orders:
@@ -986,7 +990,23 @@ func _show(m: Dictionary, answers: Dictionary, look_up: Callable) -> void:
 		"mark":
 			_tell("MAP%s  \"%s\" at %s" % [_for_whom(m), words.call(m.text), _place_text(m)], {"does": {"mark": words.call(m.text), "place": m.get("place", m.get("at"))}})
 		"music":
-			_tell("MUSIC%s  %s" % [_for_whom(m), m.music if m.music != "" else "none"], {"does": {"music": m.music if m.music != "" else "none"}})
+			var does := {"music": m.music if m.music != "" else "none"}
+			for key in ["after", "back"]:
+				if m.has(key):
+					does[key] = true
+			_tell("MUSIC%s  %s%s%s" % [_for_whom(m), does.music, " when the track is over" if m.has("after") else "", ", then back" if m.has("back") else ""], {"does": does})
+		"next_track":
+			_tell("MUSIC%s  next track" % _for_whom(m), {"does": {"next_track": true}})
+		"music_loudness":
+			_tell("MUSIC%s  loudness %d%%" % [_for_whom(m), roundi(m.loudness)], {"does": {"music_loudness": m.loudness}})
+		"sound":
+			var where_ := " at " + _place_text(m) if m.has("place") or m.has("at") else ""
+			var does := {"sound": m.sound}
+			if where_ != "":
+				does["at"] = m.get("place", m.get("at"))
+			_tell("SOUND%s  %s%s%s" % [_for_whom(m), m.sound, where_, " in %d s" % roundi(m.starts - m.t) if m.starts > m.t + 0.5 else ""], {"does": does})
+		"sound_end":
+			_tell("SOUND%s  %s stops" % [_for_whom(m), m.sound if m.sound != "" else "every sound"], {"does": {"stop_sound": m.sound if m.sound != "" else "all"}})
 		"look":
 			_tell("LOOK%s  %s" % [_for_whom(m), _place_text(m)], {"does": {"look": m.get("place", m.get("at"))}})
 		"trouble":

@@ -1536,7 +1536,7 @@ func _step_send(run, step) -> void:
 	var state: Dictionary = _m.groups[step.send]
 	var why := ""
 	if state["is"] == "left_out":
-		why = "\"%s\" isn't in this battle, because something else was picked."
+		why = "\"%s\" isn't in this battle"         # as the maker wanted it, so no whole sentence
 	elif state["is"] == "comes":
 		why = "\"%s\" is on its way already."
 	elif state["is"] != "waits" and not step.get("anew", false):

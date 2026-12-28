@@ -428,7 +428,7 @@ func begin_scenario(play: Dictionary) -> void:
 	music.queue = _scripts.music_queue.new()
 	music.sound = sound
 	add_child(music)
-	music.begin(_table(play.get("data")).get("music"), _sound)
+	music.begin(_table(play.get("data")).get("music"), _sound, _play.get("sound_seconds", Callable()))
 	_talk = _scripts.talk.new()
 	_talk.look = look
 	_talk.portrait_script = _scripts.portrait
@@ -880,7 +880,8 @@ func _units_of(seat: String) -> String:
 		for unit in group.get("units", []) if group.get("units") is Array else []:
 			var kind := str(unit).get_slice(":", 0)
 			var own := _table(_table(data.get("unit_types")).get(kind))
-			var name := _words(own.name) if own.has("name") else str(_table(_play.get("units")).get(kind, kind))
+			# As the maker wrote it, or as `unit_types` in the reader says it for a battle.
+			var name := _words(own.get("name", own.get("says", ""))) if own.has("name") or own.has("says") else str(_table(_play.get("units")).get(kind, kind))
 			count[name] = count.get(name, 0) + 1
 	return ", ".join(count.keys().map(func(name: String) -> String: return name if count[name] == 1 else look.say("briefing.several", {name = name, count = count[name]})))
 

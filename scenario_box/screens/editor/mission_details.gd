@@ -593,6 +593,9 @@ func _new_units(units: Array) -> void:
 		desk.tell(say("hint.locked"))
 	else:
 		mission.set_units(_id, units)
+		if not mission.recounted.is_empty():
+			var names: Array = mission.recounted.slice(0, 3).map(func(id: String) -> String: return say("group.counted_one", {"what": mission.title(id)}))
+			window.toast(say("group.counted", {"what": ", ".join(names)}), 8.0)
 
 
 # Whoever joins this group leaves the one before, and is a soldier from now on.
@@ -1017,6 +1020,10 @@ func _step(e: Dictionary, spot: String) -> void:
 		_tall(say("step.asks"), parts.choice([[false, say("step.is_true")], [true, say("step.is_not")]], turned, func(on: bool) -> void:
 			var at := spot.trim_suffix(".not") if turned else spot
 			mission.put_in(_id, at, {"not": entry} if on else entry)))
+		if mission.part_of(_id) in ["events", "own_steps"]:
+			var either: Button = parts.button(say("step.or_else"), Callable(), "plus", say("step.or_else_tip"))
+			either.pressed.connect(func() -> void: window._mission_sheet.add_or(spot.trim_suffix(".not") if turned else spot, either.get_global_rect()))
+			_all.add_child(either)
 	if part == "steps" and word == "order":
 		var kinds: Dictionary = tell.fields("order", "steps")
 		_field("order", "group", entry.get("order"), false, func(now: Variant) -> void: _put(spot, "order", now), known)

@@ -23,12 +23,13 @@ func _ready() -> void:
 
 
 ## `music`: the scenario's part. Nothing plays yet.
-func begin(music: Variant, the_streams: Callable) -> void:
+## `lengths`: (file) -> seconds, if somebody knows them without making the sound.
+func begin(music: Variant, the_streams: Callable, lengths := Callable()) -> void:
 	_past.clear()
 	queue = queue.get_script().new()
 	queue.all = music if music is Dictionary else {}
 	stream_of = the_streams
-	queue.length = func(file: String) -> float:
+	queue.length = lengths if lengths.is_valid() else func(file: String) -> float:
 		var stream := _stream(file)
 		return sound.length_of(stream) if stream != null else 0.0
 
@@ -158,7 +159,7 @@ func _bring() -> void:
 	if queue.is_silent():
 		sound.play_music(null, "", 100.0, false, queue.fade)
 	else:
-		sound.play_music(_stream(one.file), one.file, one.loudness, queue.turns_round(), queue.fade, one.at)
+		sound.play_music(_stream(one.file), one.file, one.loudness, queue.turns_round(), queue.fade, one.at, queue.goes_on_later())
 
 
 func _catch_up() -> void:

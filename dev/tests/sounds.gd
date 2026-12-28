@@ -233,6 +233,14 @@ func _taken_in() -> void:
 	check(take(media.wav_file(twice + twice + twice + twice + twice, 44100, 2)).data.slice(44, 244) == tone(44100, 0.3).slice(0, 200), "the same on both ears becomes one channel")
 	var both := tone(44100, 0.3, true)
 	check(media.look_through(take(media.wav_file(both, 44100, 2)).data).channels == 2, "two different ones stay two")
+	for side in 2:
+		var lonely := PackedByteArray()
+		lonely.resize(44100 * 4)
+		for i in 44100:
+			lonely.encode_s16(i * 4 + side * 2, int(9000 * sin(i * 0.05)))
+			lonely.encode_s16(i * 4 + 2 - side * 2, i % 41 - 20)
+		var heard: Dictionary = media.look_through(take(media.wav_file(lonely, 44100, 2)).data)
+		check(heard.channels == 1 and range(0, 44100, 97).all(func(i: int) -> bool: return heard.samples.decode_s16(i * 2) == int(9000 * sin(i * 0.05))), "a microphone on one side only is heard on both, %d" % side)
 	var x: Dictionary = media.look_through(take(media.wav_file(tone(96000, 0.3), 96000, 1)).data)
 	check(x.rate == 48000 and absf(x.seconds - 0.3) < 0.001, "more samples than anybody hears become 48,000")
 	var wide := PackedByteArray(); wide.resize(4410); wide.fill(192)

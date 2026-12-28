@@ -133,6 +133,7 @@ class Watching extends Facts:
 			"inside": return inside(x.who, x.place)
 			"notices": return known.get("notices %s %s %s %s" % [x.who, x.get("of", "-"), x.how, x.kind], {"count": 0})
 			"ruined": return known.get("ruined " + x.place, false)
+			"hears": return known.get("hears %s %s" % [x.who, x.get("sound", "-")], false)
 			"shot_at", "low_ammo", "captured": return known.get("%s %s" % [x.what, x.who], false)
 		return null
 	func tell() -> void:
@@ -2834,6 +2835,7 @@ func test_sleeping_changes_nothing() -> void:
 					var who: String = ["us", "east", "ben", "more"][dice.randi() % 4]
 					p.f.known["notices %s %s" % [who, ["them seen any", "more seen any", "- heard any", "- seen any"][dice.randi() % 4]]] = [{"count": 0}, {"count": 1 + dice.randi() % 4, "by": "us", "seen": "them", "at": [dice.randi() % 90, 5]}][dice.randi() % 2]
 				if dice.randi() % 30 == 0 and watching: p.f.known[["shot_at ", "captured ", "low_ammo "][dice.randi() % 3] + ["us", "more", "them", "ben"][dice.randi() % 4]] = dice.randi() % 2 == 0
+				if dice.randi() % 40 == 0 and watching: p.f.known["hears %s -" % ["us", "more", "them", "ben"][dice.randi() % 4]] = dice.randi() % 2 == 0
 				if dice.randi() % 40 == 0 and watching: p.f.known["ruined " + ["hill", "farm"][dice.randi() % 2]] = dice.randi() % 2 == 0
 				if dice.randi() % 300 == 0: p.f.people[["ben", "cat"][dice.randi() % 2]] = ["well", "wounded", "dead"][dice.randi() % 3]
 				if dice.randi() % 200 == 0: p.e.hear({"m": "seat", "seat": ["one", "two"][dice.randi() % 2], "state": ["player", "empty"][dice.randi() % 2]})
@@ -2894,7 +2896,7 @@ func random_condition(dice: RandomNumberGenerator, deep := 0) -> Dictionary:
 		14: return {"after": pick.call(["=5 * n", "=20 - 2 * n"])}
 		15: return {"chance": dice.randi() % 100}
 		16, 17: return [{"notices": pick.call(["us", "east", "ben", "ours"]), "what": pick.call(["them", "all"]), "at_least": 1 + dice.randi() % 3}, {"notices": pick.call(["us", "east", "ben"]), "how": "heard"}, {"is": "=notices(\"us\") + notices(\"ours\", \"them\") > n"}][dice.randi() % 3]
-		18: return {pick.call(["shot_at", "captured", "low_ammo"]): pick.call(["us", "more", "them", "ben", "ours", "all", "west", "east"])}
+		18: return {pick.call(["hears", "shot_at", "captured", "low_ammo"]): pick.call(["us", "more", "them", "ben", "ours", "all", "west", "east"])}
 		19: return pick.call([{"wounded": "ben"}, {"warned": "them"}, {"warned": "us"}])
 		20: return pick.call([{"vacant": "p"}, {"held": "p"}, {"held": "p", "by": "cat"}])
 		21: return pick.call([{"played": "two"}, {"not": {"played": "one"}}, {"players": "west", "at_least": 2}, {"is": "=players(\"west\") > n"}])
@@ -3409,6 +3411,8 @@ func turns(p: Play) -> Array:
 		[{"notices": "us"}, func(): fact.call("notices us - seen any", seen_), func(): fact.call("notices us - seen any", {"count": 0})],
 		[{"notices": "west", "what": "them", "how": "heard", "at_least": 3, "kind": "men"}, func(): fact.call("notices west them heard men", seen_), func(): fact.call("notices west them heard men", seen_.merged({"count": 2}, true))],
 		[{"shot_at": "us"}, func(): fact.call("shot_at us", true), func(): fact.call("shot_at us", false)],
+		[{"hears": "us", "sound": "bang"}, func(): fact.call("hears us bang", true), func(): fact.call("hears us bang", false)],
+		[{"hears": "west"}, func(): fact.call("hears more -", true), func(): fact.call("hears more -", false)],
 		[{"low_ammo": "us"}, func(): fact.call("low_ammo us", true), func(): fact.call("low_ammo us", false)],
 		[{"low_ammo": "west"}, func(): fact.call("low_ammo more", true), func(): fact.call("low_ammo more", false)],
 		[{"shot_at": "west"}, func(): fact.call("shot_at more", true), func(): fact.call("shot_at more", false)],
@@ -3498,7 +3502,7 @@ func test_the_ready_made_steps_notice() -> void:
 func test_nobody_is_no_mistake() -> void:
 	var none := {"nearest": ["them"], "to": "hill", "at_least": 50, "as": "h"}
 	var asks := []
-	for word in ["alive", "gone", "half", "arrived", "gave_up", "warned", "notices", "shot_at", "low_ammo", "captured"]:
+	for word in ["alive", "gone", "half", "arrived", "gave_up", "warned", "notices", "shot_at", "low_ammo", "captured", "hears"]:
 		asks.append({"if": {word: "$h"}, "then": [{"card": word}]})
 	asks.append({"if": {"men": "$h", "at_most": 3}, "then": [{"card": "men"}]})
 	asks.append({"if": {"enters": "hill", "who": "$h"}, "then": [{"card": "enters"}]})

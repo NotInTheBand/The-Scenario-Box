@@ -165,6 +165,7 @@ func setup(load_part_: Callable, words_list_: Dictionary, get_game: Callable, tr
 	noticing.changed = func(i): _engine.hear({"m": "changed", "watch": i})
 	supplies = supplies_script.new()
 	supplies.setup(field)
+	noticing.noises = _noises
 	noticing.is_low = func(men): return supplies.works and supplies.is_low(men)
 	buildings = buildings_script.new()
 	buildings.setup(field)
@@ -831,6 +832,16 @@ func _moves(place: String) -> bool:
 
 
 # Where a message wants something to happen: at a place, or at a point.
+# For watch.gd: the sounds of the story that people can hear now, with where they are.
+func _noises() -> Array:
+	var out := []
+	for one in _engine.noises() if _engine != null else []:
+		var aim := _aim(one)
+		if not aim.is_empty() and aim[0] != Vector3.INF:
+			out.append({"sound": one.sound, "at": aim[0], "far": one.carries + (aim[1] if one.has("place") else 0.0)})
+	return out
+
+
 func _aim(message: Dictionary) -> Array:
 	if message.get("at") is Array:
 		return [Vector3(message.at[0], 0.0, message.at[1]), maxf(4.0, float(message.get("radius", NEAR)))]

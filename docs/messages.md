@@ -73,6 +73,7 @@ Asking for everything four times a second costs time in a big battle. So the eng
 | `{"what": "notices", "who", "of", "how", "kind"}` | `{"count": 3, "by": "lookout", "seen": "platoon", "at": [x, z]}`. How many different enemies, which group noticed the last one, which group that one belongs to, and where. With `count` 0 there is nothing else in it. `of` can be left out for any enemy. `how`: `"seen"` (default) or `"heard"`, which includes seen. `kind`: `"any"` (default), `"men"`, `"vehicles"` |
 | `{"what": "shot_at", "who"}` | true or false |
 | `{"what": "low_ammo", "who"}` | true or false |
+| `{"what": "hears", "who", "sound"}` | true while somebody of them is near enough to one of the engine's `noises()`. Without `sound`, to any of them |
 | `{"what": "captured", "who"}` | true when they gave up and none of them can still fight |
 | `{"what": "ruined", "place"}` | true when buildings are there and none of them stands. Without `watch`, the engine asks `ruined(place)`, if the game layer has that |
 | `{"what": "inside", "place", "who"}` | A number, as from `inside` |

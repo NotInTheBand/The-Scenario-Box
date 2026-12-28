@@ -21,6 +21,7 @@ const KNOWN := {
 	"noises": {"first": 60, "least": 0, "most": 100},                 # talking without words, in scenarios that have it
 	"music": {"first": 70, "least": 0, "most": 100},
 	"sounds": {"first": 80, "least": 0, "most": 100},                 # rain, sirens and other sounds around
+	"hear_from": {"first": true},                                     # from one's own character with marks around them, in missions that have it
 	"signals": {"first": 25, "least": 0, "most": 100},                # our own short tones for goals and questions
 	"subtitles": {"first": true},
 	"map_look": {"first": "game", "of": ["game", "drawing", "field"]},          # how the editor draws the land. Its own switch is below the map

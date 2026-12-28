@@ -288,6 +288,24 @@ warned("reserve")
 
 Noticed: at once.
 
+#### `hears`
+
+Somebody of them is within `carries` of a sound at a place, for 3 seconds or while it repeats.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `hears` | who or list | A group, a side or a person. |
+| `sound`? | sound | Left out: any. |
+
+```json
+{"hears": "guards", "sound": "window"}
+```
+```lua
+hears("guards", "window")
+```
+
+Noticed: usually within a quarter of a second.
+
 #### `low_ammo`
 
 Their men together have less than a quarter of their ammunition left. Shells and rounds of vehicles don't count.
@@ -1876,15 +1894,16 @@ In `sounds`: rain, a siren, distant guns. The step `sound` plays an entry, or `f
 | `file` | text | The sound file, such as `"media/rain.ogg"`. |
 | `files` | [text, ...] | Instead of `file`: up to 12, played one after the other. |
 | `shuffle` | yes no, usually `false` | With `files`: in a random order, never the same twice in a row. |
-| `one` | yes no, usually `false` | With `files`: only one of them each time, at random, such as for shots. With a `kind` this is so by itself, unless `one` is `false` or there is `shuffle`. |
+| `one` | yes no, usually `false` | With `files`: only one of them each time, at random, such as for shots. Usual with a `kind`, unless there is `shuffle`. |
 | `repeat` | yes no, usually `false` | `true`: from the front again, until a step stops it. A number: so many times. |
 | `pause` | time | Silence before the next one. |
 | `pause_up_to` | time | The longest silence. Then each is a random time between the two. |
 | `loudness` | number (1 to 100), usually `100` | In percent. |
 | `at` | place | Where it comes from. It is loudest inside of the place. Left out: heard everywhere. |
 | `reach` | number (10 to 2000), usually `200` | With a place: how many metres from its edge it is heard. |
-| `kind` | sound kind | What sort of sound it is, such as `steps` or `shot`. It fills in `loudness`, `reach` and `vary` where they are left out, and keeps too many of them from playing at once. |
+| `kind` | sound kind | Fills in `loudness`, `reach`, `vary` and `carries` where left out, and limits how many play at once. |
 | `vary` | number (0 to 30) | With a `kind`: by how many percent it differs each time, so that it doesn't sound like a machine. |
+| `carries` | number (1 to 1000) | Metres at which people hear it, for `hears`. |
 | `for` | ending | Begins by itself: `briefing`, `battle` (when the battle begins) or an ending. Several stand in a list. In a briefing and at the end it is heard without a place. |
 
 ```json
@@ -2091,20 +2110,20 @@ An example: `{"easy": {"ours": {"health": 150}}, "hard": {"theirs": {"accuracy":
 
 ## Kinds of sounds
 
-The `kind` of an entry in `sounds`. It fills in what the entry leaves out, so that sounds from many places fit together. The numbers are guesses until somebody has listened to them in the game.
+The `kind` of an entry in `sounds`. It fills in what the entry leaves out.
 
-| `kind` | Meaning | `loudness` | `reach` | `vary` | Heard at once |
-| --- | --- | --- | --- | --- | --- |
-| `steps` | Somebody walks, runs or crawls. | 45 | 30 | 8 | 4 |
-| `voice` | A call, a scream, a murmur, without anything the story needs. | 80 | 60 | 0 | 4 |
-| `creature` | An animal, or something that isn't one. | 75 | 80 | 10 | 5 |
-| `door` | A door, a gate, a shutter. | 60 | 40 | 4 | 3 |
-| `thing` | Something falls, clicks or clatters. | 55 | 50 | 6 | 4 |
-| `breaking` | Glass, wood or a wall breaks. | 85 | 120 | 6 | 4 |
-| `shot` | A shot or a burst. | 100 | 600 | 4 | 6 |
-| `blast` | An explosion. | 100 | 1500 | 5 | 4 |
-| `engine` | A car, a generator, a machine. | 70 | 200 | 0 | 4 |
-| `alarm` | A siren, a horn, a bell, a car alarm. | 80 | 400 | 0 | 2 |
+| `kind` | Meaning | `loudness` | `reach` | `carries` | `vary` | Heard at once |
+| --- | --- | --- | --- | --- | --- | --- |
+| `steps` | Somebody walks, runs or crawls. | 45 | 30 | 4 | 8 | 4 |
+| `voice` | A call or a scream, nothing that the story needs. | 80 | 60 | 15 | 0 | 4 |
+| `creature` | An animal or a monster. | 75 | 80 | 10 | 10 | 5 |
+| `door` | A door, a gate, a shutter. | 60 | 40 | 8 | 4 | 3 |
+| `thing` | Something falls or clatters. | 55 | 50 | 8 | 6 | 4 |
+| `breaking` | Glass, wood or a wall breaks. | 85 | 120 | 25 | 6 | 4 |
+| `shot` | A shot or a burst. | 100 | 600 | 60 | 4 | 6 |
+| `blast` | An explosion. | 100 | 1500 | 150 | 5 | 4 |
+| `engine` | A car, a generator. | 70 | 200 | 40 | 0 | 4 |
+| `alarm` | A siren, a horn, a bell. | 80 | 400 | 120 | 0 | 2 |
 
 ## Short lists
 
@@ -2113,6 +2132,7 @@ The `kind` of an entry in `sounds`. It fills in what the entry leaves out, so th
 - **Temper:** `steady`: Keeps calm under fire. `cautious`: Stays back and in cover. `bold`: Goes forward early. `jumpy`: Shoots early and ducks for long. `patient`: Waits for a good shot.
 - **Sign:** `own_side`: Only their own side sees it. `when_noticed`: Their own side always sees it, the enemy while they have them in sight. `always`: Everybody sees it. `never`: Nobody does.
 - **How people talk, `talking`:** `voices`: The recording of a line is played. A line without one is only text. `noises`: Each line has noises, in time with its text. Recordings aren't used. `mixed`: The recording where there is one, and noises for every other line. `text`: Nothing is heard.
+- **Where sounds are heard from, `hear_from`:** `camera`: From where the player looks, the usual. `own`: From the `person` of the player's seat, with marks around them for sounds with a `kind`. Players can switch it off.
 - **Noise:** `mumble`: Somebody talks in an ordinary voice, without words. `gruff`: The same, deep and rough. `squeak`: The same, small and quick. `whisper`: The same, only breath. `soft`: Round, soft tones. `blip`: Short, hard tones, as from an old console. `robot`: A machine that talks, all on one note. `teletype`: Keys that strike paper.
 - **Owner of a group:** `story`: Does what the events order, and defends itself. `ai`: The game's AI leads it. `player`: The player whose seat it has. `frozen`: Doesn't move or react.
 - **Who leads a side, `led_by`:** `players`: People, by seat. `story`: The events. `ai`: The game's AI leads every group without another owner.

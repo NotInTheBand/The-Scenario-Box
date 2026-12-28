@@ -81,6 +81,8 @@ const SAID := [
 	["The scenario plays \"%s\", but doesn't ask to take over the player's radio. So nobody hears it there.", "radio_unasked"],
 	["The scenario has no music, so the player's radio would only fall silent.", "radio_silent"],
 	["\"all\" means every sound. Give this another name.", "sound_all"],
+	["Nobody hears \"%s\", because it has neither a \"kind\" nor \"carries\".", "sound_unheard"],
+	["Whoever has this role hears the battle from the camera, because no \"person\" belongs to it.", "hear_from_nobody"],
 	["\"pause_up_to\" is shorter than \"pause\".", "sound_pause"],
 	["\"%s\" already plays then, so this isn't heard.", "music_twice"],
 	["\"%s\" stays as it is here. Values are only filled in during the battle.", "value_too_early"],

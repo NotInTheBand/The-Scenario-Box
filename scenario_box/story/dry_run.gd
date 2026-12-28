@@ -340,6 +340,8 @@ func watched(i: int):
 			return side_inside(q.who, q.place) if s.sides.has(q.who) and not s.groups.has(q.who) else inside(q.who, q.place)
 		"shot_at":
 			return [q.who, _group_of(q.who)].any(func(n): return _shot.get(n, -1.0) > t)
+		"hears":
+			return _hears(q.who, q.get("sound", ""))
 		"low_ammo":
 			return [q.who, _group_of(q.who)].any(func(n): return _low.has(n))
 		"captured":
@@ -349,6 +351,21 @@ func watched(i: int):
 		"notices":
 			return _notices(q)
 	return null
+
+
+# Groups stand at one spot here, so all of them hear a sound or none.
+func _hears(who: String, sound: String) -> bool:
+	for one in engine.noises():
+		if not sound in ["", one.sound]:
+			continue
+		var at := _spot(one.get("place", one.get("at")))
+		var far: float = one.carries + (float(s.places[one.place].get("radius", 0.0)) if s.places.has(one.get("place")) else 0.0)
+		for n in groups if s.sides.has(who) and not s.groups.has(who) else [who]:
+			var there: bool = person(n) == "well" if not s.groups.has(n) else groups.has(n) and groups[n].men > 0 and (n == who or s.groups[n].side == who)
+			var spot = where(n) if there else null
+			if spot != null and Vector2(spot[0] - at[0], spot[1] - at[1]).length() <= far:
+				return true
+	return false
 
 
 ## Where a group, person or place is. null if it is nowhere.

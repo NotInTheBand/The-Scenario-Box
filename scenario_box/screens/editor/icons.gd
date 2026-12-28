@@ -126,7 +126,7 @@ const WORDS := {
 		"surrender": "surrender", "start": "goals", "finish": "goal_done", "fail": "goal_failed", "drop": "goal_failed", "countdown": "countdown", "use": "own",
 		"nearest": "look", "pick": "dice", "pick_place": "dice", "resume": "order"},
 	"conditions": {"after": "clock", "enters": "enter", "holds": "country.starts", "ruined": "changes", "gone": "gone", "half": "strength", "alive": "strength", "men": "strength", "vehicles": "strength",
-		"arrived": "arrived", "gave_up": "surrender", "notices": "notices", "shot_at": "fire", "warned": "notices", "low_ammo": "ammunition", "dead": "gone", "wounded": "wounded",
+		"arrived": "arrived", "gave_up": "surrender", "notices": "notices", "shot_at": "fire", "hears": "sound", "warned": "notices", "low_ammo": "ammunition", "dead": "gone", "wounded": "wounded",
 		"captured": "surrender", "vacant": "posts", "held": "posts", "played": "seats", "called": "choice", "players": "seats", "started": "goals", "done": "goal_done", "failed": "goal_failed",
 		"said": "talks", "ran_out": "countdown", "chance": "dice", "not": "not", "all": "both", "any": "both"},
 }

@@ -13,6 +13,7 @@ var around: Node                     # screens/around.gd, or its twin
 var kinds := {}                      # name -> its entry in words.json
 ## Where one listens: () -> {"at": Vector3, "high": metres}, or null without a battlefield.
 var ear := Callable()
+var hearing: CanvasLayer             # hearing.gd, gets a mark for each that plays. null in the editor
 
 var _now := 0.0                      # of the battle
 var _going := []                     # [{"n", "name", "where", "kind", "from", "until", "loud", "spot", "reach", "radius"}]
@@ -20,10 +21,12 @@ var _last := {}                      # name of a sound -> the file that was hear
 
 
 ## As in around.gd. `lengths`: how many seconds each of `sounds` is heard. False if it was one too many.
-func play(message: Dictionary, entry: Dictionary, sounds: Array, lengths: Array, with_battle := true) -> bool:
+func play(message: Dictionary, entry: Dictionary, sounds: Array, lengths: Array, with_battle := true, with_mark := true) -> bool:
 	var kind: Variant = kinds.get(entry.get("kind")) if entry.get("kind") is String else null
 	if not kind is Dictionary or entry.get("repeat", false) is not bool or entry.get("repeat", false) or not with_battle:
 		around.play(message, entry, sounds, with_battle)
+		if with_battle and with_mark:
+			_mark(message, entry, 0.0, true)
 		return true
 	var there := range(sounds.size()).filter(func(i: int) -> bool: return sounds[i] != null)
 	if there.is_empty():
@@ -31,17 +34,23 @@ func play(message: Dictionary, entry: Dictionary, sounds: Array, lengths: Array,
 	var dice := RandomNumberGenerator.new()
 	dice.seed = int(_number(message.get("seed"), _number(message.get("n"), 0.0)))
 	var loud := clampf(_number(message.get("loudness"), _number(entry.get("loudness"), 100.0)), 0.0, 100.0) / 100.0
-	loud *= 1.0 - clampf(_number(entry.get("vary"), 0.0), 0.0, 30.0) / 100.0 * dice.randf()
+	var vary := clampf(_number(entry.get("vary"), 0.0), 0.0, 30.0) / 100.0
+	loud *= 1.0 - vary * dice.randf()
 	var name := str(message.get("sound", ""))
 	message = message.merged({"loudness": loud * 100.0}, true)
 	if not entry.get("one", false):          # all of its files, in their order or mixed, as the maker wants it
 		around.play(message, entry, sounds, with_battle)
+		if with_mark:
+			_mark(message, entry, _number(lengths.reduce(func(a: Variant, b: Variant) -> float: return float(a) + float(b), 0.0), 0.0))
 		return true
 	var which: int = there[dice.randi() % there.size()]
 	if which == _last.get(name) and there.size() > 1:
 		which = there[(there.find(which) + 1) % there.size()]
+	var speed := clampf(1.0 + vary * dice.randf_range(-1.0, 1.0), 0.8, 1.25)        # higher and shorter, or lower and longer. around.gd takes no more
+	message["speed"] = speed
+	var length := _number(lengths[which], 0.0) / speed
 	var from := _number(message.get("starts"), _now)
-	var one := {"n": int(_number(message.get("n"), 0.0)), "name": name, "where": _where(message), "kind": entry.kind, "from": from, "until": from + _number(lengths[which], 0.0), "loud": loud,
+	var one := {"n": int(_number(message.get("n"), 0.0)), "name": name, "where": _where(message), "kind": entry.kind, "from": from, "until": from + length, "loud": loud,
 		"spot": _spot(message.get("spot")), "reach": clampf(_number(entry.get("reach"), 200.0), 1.0, 100000.0), "radius": maxf(_number(message.get("radius"), 0.0), 0.0)}
 	if one.until <= _now:
 		return true                          # over before this player came
@@ -52,7 +61,14 @@ func play(message: Dictionary, entry: Dictionary, sounds: Array, lengths: Array,
 	_last[name] = which
 	_going.append(one)
 	around.play(message, entry, [sounds[which]], with_battle)
+	if with_mark:
+		_mark(message, entry, length)
 	return true
+
+
+func _mark(message: Dictionary, entry: Dictionary, length: float, goes_on := false) -> void:
+	if hearing != null:
+		hearing.add(message, entry, length, goes_on)
 
 
 ## One goes along with somebody, as in around.gd.
@@ -62,16 +78,20 @@ func move(message: Dictionary) -> void:
 		if e.n == int(_number(message.get("n"), 0.0)) and e.spot != null and spot != null:
 			e.spot = spot
 	around.move(message)
+	if hearing != null:
+		hearing.move(message)
 
 
 ## The story ends some. What fades out makes room at once.
 func end(message: Dictionary) -> void:
-	_going = _going.filter(func(e: Dictionary) -> bool: return not is_meant(message, e))
+	_going = _going.filter(func(e: Dictionary) -> bool: return not is_meant(e, message))
 	around.end(message)
+	if hearing != null:
+		hearing.end(is_meant.bind(message))
 
 
 ## Whether this message ends that sound, by the rules of `end` in around.gd.
-static func is_meant(message: Dictionary, e: Dictionary) -> bool:
+static func is_meant(e: Dictionary, message: Dictionary) -> bool:
 	if message.has("n") and int(_number(message.n, 0.0)) != e.n or not str(message.get("sound", "")) in ["", e.name]:
 		return false
 	return not (message.has("place") or message.has("at")) or _where(message) == e.where

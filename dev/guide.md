@@ -625,15 +625,15 @@ These hold named entries, each with:
 
 ## Sound and faces
 
-You can't record anything, so only name files that the maker has. Every text has to work without sound.
+Name only files the maker has. Texts must do without sound.
 
-- **Recordings:** `"voice": "media/riders_1.ogg"` in a line of a talk or the briefing, or in an ending with `text`. One file for each line, up to 3 minutes. The line stays as long as the recording lasts, and `radio` makes it sound like a radio.
+- **Recordings:** `"voice": "media/riders_1.ogg"` in a line of a talk or the briefing, or in an ending with `text`. One file for each line, up to 3 minutes. The line lasts as long, and `radio` makes it sound like a radio.
 - **Noises instead of voices, as in an old game:** `"talking": "noises"` at the top level, for a person or in a line. It needs no file. `mixed` plays recordings where there are some. A person can choose `"noise": "gruff"` and `"noise_pitch": 80`, or gets their own by themselves.
 - **Louder or shorter:** `"clips": { "media/riders_1.ogg": { "gain": 3, "from": 0.4, "to": 5.2 } }` in `pack.json` (decibels, seconds). The editor sets this for recordings by itself.
 - **Faces:** `"picture": "media/riker.png"` for a person.
 - **Music:** `"music": { "attack": { "file": "media/attack.ogg" }, "night": { "file": "media/night.ogg", "for": ["briefing", "battle"], "loudness": 60 } }`, and the step `{ "music": "attack" }`. `files` in place of `file` is a queue: `{ "files": ["media/a.ogg", "media/b.ogg"], "shuffle": true, "pause": "1:00" }`. The step takes `"after": true` (when this track is over) and `"back": true` (once, then the one before goes on).
 - **The player's radio:** some players have a mod that plays their own music, and they may say no to yours. So never tell anything by music alone. `{ "music": "radio" }` gives their radio back for a while. See `radio` below.
-- **Surroundings:** `"sounds": { "siren": { "file": "media/siren.ogg", "at": "town", "reach": 400, "repeat": 3 } }`, and the steps `sound` and `stop_sound`. For a storm take `files` with `"shuffle": true`, `"repeat": true`, `"pause": "0:20"`, `"pause_up_to": "0:50"`. `"one": true` plays one of them each time. For steps, shots, doors and the like give a `kind`, see [Kinds of sounds](#kinds-of-sounds). `scenario_box/sounds/` has some to copy into `media/`.
+- **Surroundings:** `"sounds": { "siren": { "file": "media/siren.ogg", "at": "town", "reach": 400, "repeat": 3 } }`, and the steps `sound` and `stop_sound`. For a storm take `files` with `"shuffle": true`, `"repeat": true`, `"pause": "0:20"`, `"pause_up_to": "0:50"`. `"one": true` plays one of them each time. For steps, shots and doors see [Kinds of sounds](#kinds-of-sounds).
 
 ## Roles
 

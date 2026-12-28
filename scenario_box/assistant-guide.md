@@ -896,15 +896,15 @@ These hold named entries, each with:
 
 ## Sound and faces
 
-You can't record anything, so only name files that the maker has. Every text has to work without sound.
+Name only files the maker has. Texts must do without sound.
 
-- **Recordings:** `"voice": "media/riders_1.ogg"` in a line of a talk or the briefing, or in an ending with `text`. One file for each line, up to 3 minutes. The line stays as long as the recording lasts, and `radio` makes it sound like a radio.
+- **Recordings:** `"voice": "media/riders_1.ogg"` in a line of a talk or the briefing, or in an ending with `text`. One file for each line, up to 3 minutes. The line lasts as long, and `radio` makes it sound like a radio.
 - **Noises instead of voices, as in an old game:** `"talking": "noises"` at the top level, for a person or in a line. It needs no file. `mixed` plays recordings where there are some. A person can choose `"noise": "gruff"` and `"noise_pitch": 80`, or gets their own by themselves.
 - **Louder or shorter:** `"clips": { "media/riders_1.ogg": { "gain": 3, "from": 0.4, "to": 5.2 } }` in `pack.json` (decibels, seconds). The editor sets this for recordings by itself.
 - **Faces:** `"picture": "media/riker.png"` for a person.
 - **Music:** `"music": { "attack": { "file": "media/attack.ogg" }, "night": { "file": "media/night.ogg", "for": ["briefing", "battle"], "loudness": 60 } }`, and the step `{ "music": "attack" }`. `files` in place of `file` is a queue: `{ "files": ["media/a.ogg", "media/b.ogg"], "shuffle": true, "pause": "1:00" }`. The step takes `"after": true` (when this track is over) and `"back": true` (once, then the one before goes on).
 - **The player's radio:** some players have a mod that plays their own music, and they may say no to yours. So never tell anything by music alone. `{ "music": "radio" }` gives their radio back for a while. See `radio` below.
-- **Surroundings:** `"sounds": { "siren": { "file": "media/siren.ogg", "at": "town", "reach": 400, "repeat": 3 } }`, and the steps `sound` and `stop_sound`. For a storm take `files` with `"shuffle": true`, `"repeat": true`, `"pause": "0:20"`, `"pause_up_to": "0:50"`. `"one": true` plays one of them each time. For steps, shots, doors and the like give a `kind`, see [Kinds of sounds](#kinds-of-sounds). `scenario_box/sounds/` has some to copy into `media/`.
+- **Surroundings:** `"sounds": { "siren": { "file": "media/siren.ogg", "at": "town", "reach": 400, "repeat": 3 } }`, and the steps `sound` and `stop_sound`. For a storm take `files` with `"shuffle": true`, `"repeat": true`, `"pause": "0:20"`, `"pause_up_to": "0:50"`. `"one": true` plays one of them each time. For steps, shots and doors see [Kinds of sounds](#kinds-of-sounds).
 
 ## Roles
 
@@ -995,6 +995,7 @@ For `when`, `wait_until`, `if`, `while` and `expect`.
 - **`ruined`** (place) There are buildings in this place, and none of them stands any more. Buildings of the map count like your own. One of which a part still stands isn't down yet. `ruined("depot")`
 - **`captured`** (who or list) This person has given up, or everybody who is left of the group or side has. `captured("riker")`
 - **`warned`** (group) A `warn` step has reached this group. Stays true. `warned("reserve")`
+- **`hears`** (who or list, `sound`? (sound)) Somebody of them is within `carries` of a sound at a place, for 3 seconds or while it repeats. `hears("guards", "window")`
 - **`low_ammo`** (who or list) Their men together have less than a quarter of their ammunition left. Shells and rounds of vehicles don't count. `low_ammo("platoon")`
 - **`vacant`** (post) Whoever held this post is out, and nobody has taken over yet. Stays true when nobody is left who could. `vacant("east_command")`
 - **`held`** (post, `by`? (person)) Somebody holds this post, or this person does. `held("east_command", "voss")`
@@ -1241,23 +1242,24 @@ An example: `{"easy": {"ours": {"health": 150}}, "hard": {"theirs": {"accuracy":
 
 ### Kinds of sounds
 
-The `kind` of an entry in `sounds`. It fills in what the entry leaves out, so that sounds from many places fit together. The numbers are guesses until somebody has listened to them in the game.
+The `kind` of an entry in `sounds`. It fills in what the entry leaves out.
 
-| `kind` | Meaning | `loudness` | `reach` | `vary` | Heard at once |
-| --- | --- | --- | --- | --- | --- |
-| `steps` | Somebody walks, runs or crawls. | 45 | 30 | 8 | 4 |
-| `voice` | A call, a scream, a murmur, without anything the story needs. | 80 | 60 | 0 | 4 |
-| `creature` | An animal, or something that isn't one. | 75 | 80 | 10 | 5 |
-| `door` | A door, a gate, a shutter. | 60 | 40 | 4 | 3 |
-| `thing` | Something falls, clicks or clatters. | 55 | 50 | 6 | 4 |
-| `breaking` | Glass, wood or a wall breaks. | 85 | 120 | 6 | 4 |
-| `shot` | A shot or a burst. | 100 | 600 | 4 | 6 |
-| `blast` | An explosion. | 100 | 1500 | 5 | 4 |
-| `engine` | A car, a generator, a machine. | 70 | 200 | 0 | 4 |
-| `alarm` | A siren, a horn, a bell, a car alarm. | 80 | 400 | 0 | 2 |
+| `kind` | Meaning | `loudness` | `reach` | `carries` | `vary` | Heard at once |
+| --- | --- | --- | --- | --- | --- | --- |
+| `steps` | Somebody walks, runs or crawls. | 45 | 30 | 4 | 8 | 4 |
+| `voice` | A call or a scream, nothing that the story needs. | 80 | 60 | 15 | 0 | 4 |
+| `creature` | An animal or a monster. | 75 | 80 | 10 | 10 | 5 |
+| `door` | A door, a gate, a shutter. | 60 | 40 | 8 | 4 | 3 |
+| `thing` | Something falls or clatters. | 55 | 50 | 8 | 6 | 4 |
+| `breaking` | Glass, wood or a wall breaks. | 85 | 120 | 25 | 6 | 4 |
+| `shot` | A shot or a burst. | 100 | 600 | 60 | 4 | 6 |
+| `blast` | An explosion. | 100 | 1500 | 150 | 5 | 4 |
+| `engine` | A car, a generator. | 70 | 200 | 40 | 0 | 4 |
+| `alarm` | A siren, a horn, a bell. | 80 | 400 | 120 | 0 | 2 |
 
 ### Short lists
 
+- **Where sounds are heard from, `hear_from`:** `camera`: From where the player looks, the usual. `own`: From the `person` of the player's seat, with marks around them for sounds with a `kind`. Players can switch it off.
 - **Owner of a group:** `story`: Does what the events order, and defends itself. `ai`: The game's AI leads it. `player`: The player whose seat it has. `frozen`: Doesn't move or react.
 - **Who leads a side, `led_by`:** `players`: People, by seat. `story`: The events. `ai`: The game's AI leads every group without another owner.
 - **What a scenario `needs`:** `bases`: Bases and buying. `fog`: Fog of war.

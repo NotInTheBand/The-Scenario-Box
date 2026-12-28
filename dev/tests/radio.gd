@@ -124,6 +124,7 @@ func _start_radio() -> void:
 
 
 func _connect_mod(ask: Dictionary) -> void:
+	check(ask.get("api") is MadeUpApi, "it says who asks")
 	ask.merge({"radio": there if there != null and there.open else null, "radio_version": "0.1.0", "why": ""}, true)
 	ask.merge(answer, true)
 

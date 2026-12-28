@@ -3568,6 +3568,17 @@ func test_the_checker_warns_of_a_stop() -> void:
 			same(play({"events": {"e": ev({"after": "0:01"}, x[0])}}).run(2).e.report().stopped != "", x[1], "and the engine agrees")
 
 
+func test_a_talk_handed_to_an_own_step_is_heard() -> void:
+	for x in [[[{"talk": "$what"}], false], [[{"if": {"alive": "us"}, "then": [{"talk": "$what"}]}], false], [[{"card": "x"}], true]]:
+		var o := opened(LOOKOUT)
+		var s: Dictionary = o[0].scenarios.lookout
+		s.get_or_add("talks", {})["handed"] = {"kind": "story", "lines": [{"who": s.talks.values()[0].lines[0].who, "say": "x"}]}
+		s.get_or_add("own_steps", {})["says"] = {"blanks": {"what": "talk"}, "do": x[0]}
+		s.events.taken["do"].append({"use": "says", "what": "handed"})
+		o[1].check()
+		same(o[0].found.any(func(f): return str(f).contains("talks.handed") and str(f).contains("starts this talk")), x[1], "with %s" % str(x[0]))
+
+
 func test_a_repeating_event_waits_for_its_last_run() -> void:
 	var p := play({"events": {
 		"long": ev({"alive": "us"}, [{"wait": "0:05"}], {"repeat": {"rest": "0:01"}}),

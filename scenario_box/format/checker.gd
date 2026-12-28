@@ -1859,6 +1859,8 @@ func _step(at: String, step) -> void:
 				_say("error", at, "The blank \"%s\" isn't filled in." % b)
 			elif blanks[b] is String:
 				_kind("%s.%s" % [at, b], blanks[b], step[b])
+				if blanks[b] == "talk" and step[b] is String and _own_step_does(value, "talk", b):
+					_seen["talk:" + step[b]] = at
 				if blanks[b] == "group" and step[b] is String:
 					_seen["order:" + step[b]] = at       # what the own step does with it isn't followed further
 					_seen["send:" + step[b]] = at if _own_step_does(value, "send", b) else _seen.get("send:" + step[b])

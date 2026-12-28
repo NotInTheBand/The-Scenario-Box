@@ -257,6 +257,12 @@ func _read(with: Dictionary) -> Dictionary:
 		return _read_script(ids)
 	var out := []
 	for id in ids.slice(0, 60):
+		if id is String and id == "voices":
+			out.append_array(_spoken())
+			continue
+		if id is String and id == "media":
+			out.append_array(_media())
+			continue
 		var value = null
 		if id is String:
 			value = _table(edits.scenario.get(id)) if _parts.has(id) else (_value(id) if not _way(id).is_empty() else null)
@@ -272,6 +278,28 @@ func _read(with: Dictionary) -> Dictionary:
 				unseen.erase(other)
 		out.append("%s: %s" % [id, _json(value)])
 	return _yes(_lines(out, 4000))
+
+
+# Every line that somebody can record, and what its file is called. Files come in by the maker's hand only.
+func _spoken() -> Array:
+	var tab: RefCounted = window._mission_sheet.media.tab("voices")
+	var said: Dictionary = tab.noted().said
+	var out := ["voices: every line that can be recorded. `file` is the name a recording needs (.mp3 or .wav). Your person drops the files onto the editor, and each finds its line. `clip`: missing, there, changed (the recording says something else by now) or quiet (it needs none)."]
+	for l in tab.lines():
+		out.append(_json({"file": tab._lines.file_of(l), "who": tab.who_says(l), "how": l.by if l.by is String else "", "clip": tab._lines.state(l, said), "text": l.text}))
+	return out
+
+
+# The sounds and pictures of the pack, for music, sounds around and faces. Only the maker brings some in, the ready-made ones, too.
+func _media() -> Array:
+	var all: Array = window.files.media()
+	var out := ["media: %d sounds and pictures of this mission's pack. Name them as they stand here. Only your person can add some, under Sounds and faces: their own files, or a ready-made one (%s) with New sound under Sounds around." % [
+		all.size(), ", ".join(window._mission_sheet.media.tab("around").READY.keys())]]
+	for f in all.slice(0, 400):
+		out.append("- %s%s" % [f.file, ", %.1f seconds" % f.seconds if f.sound else ", %d x %d" % [f.size.x, f.size.y]])
+	if all.size() > 400:
+		out.append("- and %d more" % (all.size() - 400))
+	return out
 
 
 func _read_script(ids: Array) -> Dictionary:

@@ -1,15 +1,19 @@
 extends RefCounted
-# Reads a scenario pack from its folder. A pack comes from a stranger: only .json, .ogg and .png count, nothing goes
+# Reads a scenario pack from its folder. A pack comes from a stranger: only the kinds in DATA count, nothing goes
 # through the engine's own loading, and no path may leave the folder.
 
-const DATA := ["json", "ogg", "png"]
+const SOUNDS := ["ogg", "mp3", "wav", "qoa"]     # what can be heard. Whoever has to know asks here
+const MEDIA := ["ogg", "mp3", "wav", "qoa", "png"]
+const DATA := ["json", "ogg", "mp3", "wav", "qoa", "png"]
 const PLAIN := ["txt", "md"]        # may lie in the folder, are never read
 const LEFTOVERS := [".ds_store", "thumbs.db", "desktop.ini"]     # Windows and Mac put these there by themselves. Never read
 const MOST_FILES := 2000
 const MOST_DEEP := 6
 const MOST_NESTED := 40     # lists and entries inside of each other in a file
 const MOST_FOUND := 500
-const MOST_OGG := 20 * 1024 * 1024
+const MOST_SOUND := 20 * 1024 * 1024
+const LEAST_GAIN := -24.0           # dB, in "clips"
+const MOST_GAIN := 12.0
 const MOST_PNG := 8 * 1024 * 1024
 const MOST_PIXELS := 2048
 
@@ -37,6 +41,7 @@ var _wrong_files := {}              # files with an error in `found`
 var _listed := 0                    # files and folders seen
 var _taken := 0                     # bytes of all .json files read
 var _seconds := {}                  # sound -> its length
+var _clips := {}                    # sound -> its entry in "clips", looked through
 var _name := RegEx.create_from_string("^[a-z][a-z0-9_]*\\z")
 var _path := RegEx.create_from_string("^[A-Za-z0-9_][A-Za-z0-9_ \\-]*(/[A-Za-z0-9_][A-Za-z0-9_ \\-]*)*\\.[a-z0-9]+\\z")
 var _string := RegEx.create_from_string("\"[^\\\\\"]*+(?:\\\\.[^\\\\\"]*+)*+\"")
@@ -60,6 +65,7 @@ func open(from: String) -> bool:
 	_listed = 0
 	_taken = 0
 	_seconds = {}
+	_clips = {}
 	found = []
 	if not DirAccess.dir_exists_absolute(folder):
 		say("error", "", "", "There is no folder here: %s" % folder)
@@ -94,15 +100,20 @@ func open(from: String) -> bool:
 	return true
 
 
-func say(level: String, file: String, where: String, text: String, near := "") -> void:
+## `goes_on`: a mistake for the maker that keeps nobody from playing, such as a sound or picture that is missing.
+func say(level: String, file: String, where: String, text: String, near := "", goes_on := false) -> void:
 	if found.is_empty():
 		_wrong_files = {}
-	# Remarks can't push out mistakes: every file with an error keeps one, or it would count as good.
-	if found.size() >= MOST_FOUND and (level != "error" or _wrong_files.has(file)):
+	# Remarks can't push out mistakes: every file with an error keeps one, or it would count as good. A mistake that keeps nobody
+	# from playing is like a remark here.
+	var stops := level == "error" and not goes_on
+	if found.size() >= MOST_FOUND and (not stops or _wrong_files.has(file)):
 		return
-	if level == "error":
+	if stops:
 		_wrong_files[file] = true
 	var f := {"level": level, "file": file, "where": where, "text": text}
+	if goes_on:
+		f["goes_on"] = true
 	if near != "":
 		f["near"] = near
 	found.append(f)
@@ -161,6 +172,19 @@ func names_in(data: Dictionary, key: String, file: String, otherwise: Array) -> 
 	return good
 
 
+static func is_sound(path) -> bool:
+	return path is String and path.get_extension() in SOUNDS
+
+
+static func is_media(path) -> bool:
+	return path is String and path.get_extension() in MEDIA
+
+
+## Whether a scenario may name this sound. Looks only at the list, as `has_file` does.
+func has_sound(path) -> bool:
+	return is_sound(path) and files.has(path)
+
+
 ## Whether a scenario may name this file. Looks only at the text and the list made in open(), never at the disk.
 func has_file(path, ending: String) -> bool:
 	return path is String and path.get_extension() == ending and files.has(path)
@@ -170,13 +194,118 @@ func bytes(path: String) -> PackedByteArray:
 	return FileAccess.get_file_as_bytes(folder.path_join(path)) if files.has(path) else PackedByteArray()
 
 
-## Seconds of an .ogg sound, read from its own headers. 0 if it can't be told. Many lines may name one file, so it is looked at once.
-func ogg_seconds(path: String) -> float:
-	if not has_file(path, "ogg"):
+## How long a sound of the pack is heard, in seconds: without the silence that its entry in "clips" cuts off. 0 if it can't be told.
+func sound_seconds(path) -> float:
+	if not has_sound(path):
+		return 0.0
+	var all := whole_seconds(path)
+	var c := clip(path)
+	return maxf(0.0, minf(all, c.get("to", all)) - c.get("from", 0.0))
+
+
+## How long the file itself is. Many lines may name one, so it is looked at once.
+func whole_seconds(path: String) -> float:
+	if not path.get_extension() in SOUNDS or not files.has(path):
 		return 0.0
 	if not _seconds.has(path):
-		_seconds[path] = _length_of(FileAccess.open(folder.path_join(path), FileAccess.READ))
+		match path.get_extension():
+			"ogg": _seconds[path] = _length_of(FileAccess.open(folder.path_join(path), FileAccess.READ))
+			"mp3": _seconds[path] = _mp3_seconds(bytes(path))
+			"wav": _seconds[path] = _wav_seconds(FileAccess.open(folder.path_join(path), FileAccess.READ))
+			"qoa": _seconds[path] = _qoa_seconds(FileAccess.open(folder.path_join(path), FileAccess.READ))
 	return _seconds[path]
+
+
+## What pack.json says about a sound, as far as it makes sense: {"gain": dB, "from": seconds, "to": seconds}, all optional.
+func clip(path: String) -> Dictionary:
+	var all = pack.get("clips")
+	var c = all.get(path) if all is Dictionary else null
+	if not c is Dictionary or c.is_empty() or not files.has(path):
+		return {}
+	if not _clips.has(path):
+		_clips[path] = clip_from(c, whole_seconds(path))
+	return _clips[path]
+
+
+## After its entry was changed in `pack`.
+func forget_clip(path: String) -> void:
+	_clips.erase(path)
+
+
+## The entry without what is wrong in it.
+static func clip_from(c: Dictionary, seconds: float) -> Dictionary:
+	var out := {}
+	for key in ["gain", "from", "to"]:
+		var x = c.get(key)
+		if (x is float or x is int) and is_finite(x):
+			out[key] = float(x)
+	if out.has("gain"):
+		out.gain = clampf(out.gain, LEAST_GAIN, MOST_GAIN)
+	# At least a tenth of a second has to be left.
+	if out.get("from", 0.0) < 0.0 or out.get("to", seconds) > seconds + 0.05 or out.get("to", seconds) - out.get("from", 0.0) < 0.1:
+		out.erase("from")
+		out.erase("to")
+	return out
+
+
+# The pieces of an .mp3 are counted, because what it says itself may be wrong. media.gd looks closer before it is played.
+static func _mp3_seconds(b: PackedByteArray) -> float:
+	const SPEEDS := [[0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 0], [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160, 0]]
+	var at := 0
+	if b.size() > 10 and b.slice(0, 3).get_string_from_ascii() == "ID3":
+		at = 10 + ((b[6] & 127) << 21 | (b[7] & 127) << 14 | (b[8] & 127) << 7 | b[9] & 127) + (10 if b[5] & 16 else 0)
+	var out := 0.0
+	var lost := 0
+	while at >= 0 and at + 4 <= b.size() and lost < 4096:
+		var kind := b[at + 1] >> 3 & 3
+		var third := b[at + 2]
+		var kbit: int = SPEEDS[0 if kind == 3 else 1][third >> 4]
+		if b[at] != 0xff or b[at + 1] & 0xe6 != 0xe2 or kind == 1 or kbit == 0 or third & 0x0c == 0x0c:
+			at = b.find(0xff, at + 1)
+			lost += 1
+			continue
+		var rate: int = [44100, 48000, 32000][third >> 2 & 3] >> [2, 0, 1, 0][kind]
+		var many := 1152 if kind == 3 else 576
+		at += many * 125 * kbit / rate + (third >> 1 & 1)
+		if at <= b.size():
+			out += float(many) / rate
+	# The first piece often only counts the others, and there is a little silence in front and behind.
+	return minf(out, 3600.0) if out > 0.1 else 0.0
+
+
+static func _wav_seconds(f: FileAccess) -> float:
+	if f == null or f.get_length() < 44 or f.get_buffer(4).get_string_from_ascii() != "RIFF":
+		return 0.0
+	f.seek(8)
+	if f.get_buffer(4).get_string_from_ascii() != "WAVE":
+		return 0.0
+	var a_second := 0
+	for i in 100:
+		var name_ := f.get_32()
+		var size := f.get_32()
+		var here := f.get_position()
+		if f.eof_reached() or name_ == 0x20746d66 and size < 16:
+			return 0.0
+		if name_ == 0x20746d66:
+			f.get_16()
+			var channels := f.get_16()
+			var rate := f.get_32()
+			f.seek(here + 14)
+			a_second = channels * rate * f.get_16() / 8
+		elif name_ == 0x61746164:
+			return minf(float(mini(size, f.get_length() - here)) / a_second, 3600.0) if a_second >= 8000 else 0.0
+		f.seek(mini(here + size + (size & 1), f.get_length()))
+	return 0.0
+
+
+# As many samples as it says, but never more than its size can hold.
+static func _qoa_seconds(f: FileAccess) -> float:
+	var b := f.get_buffer(16) if f != null else PackedByteArray()
+	if b.size() < 16 or b.slice(0, 4).get_string_from_ascii() != "qoaf":
+		return 0.0
+	var rate := b[9] << 16 | b[10] << 8 | b[11]
+	var count := mini(b[4] << 24 | b[5] << 16 | b[6] << 8 | b[7], f.get_length() * 5 / 2 / maxi(b[8], 1))
+	return minf(float(count) / rate, 3600.0) if rate >= 8000 else 0.0
 
 
 static func _length_of(f: FileAccess) -> float:
@@ -260,7 +389,11 @@ func for_play(scenario: String, campaign := "", before := {}) -> Dictionary:
 		s["briefing"] = s.briefing.filter(func(b): return not b.has("if") or fits(b["if"], known))
 	for t in s.get("talks", {}).values():
 		for line in t.get("lines", []):
+			line["heard"] = talking_of(line, people.get(line.get("who")), s)
 			line["seconds"] = line_seconds(line)
+	for line in s.get("briefing", []):
+		if line.has("say"):
+			line["heard"] = talking_of(line, people.get(line.get("who")), s)
 	var units := units_for(s["unit_types"])
 	for g in s.get("groups", {}).values():
 		g["counted_in"] = "vehicles" if _only_vehicles(g, units) and own_men(g, people).is_empty() else "men"
@@ -344,18 +477,42 @@ func difficulty_value() -> Dictionary:
 	return {"type": "word", "of": words_list.get("difficulty", {}).get("levels", {}).keys(), "start": "normal"}
 
 
+## How a line is heard: `voices` (its recording), `noises`, `mixed` (noises where there is no recording) or `text`. The line says
+## it, or else whoever speaks, or else the scenario. Each may be anything, because the editor asks about damaged ones, too.
+static func talking_of(line: Variant, person: Variant = null, scenario: Variant = null) -> String:
+	for one in [line, person, scenario]:
+		if one is Dictionary and one.get("talking") is String and one.talking in ["voices", "noises", "mixed", "text"]:
+			return one.talking
+	return "voices"
+
+
+## Whether a recording of this line would be played. A line of `for_play` has what counts for it in `heard`.
+static func wants_recording(line: Variant, person: Variant = null, scenario: Variant = null) -> bool:
+	return talking_of(line, person, scenario) in ["voices", "mixed"]
+
+
 ## How long a line stays: its voice, or the longest of its texts, so that nobody's language is cut short.
 func line_seconds(line: Dictionary) -> float:
-	var voice := ogg_seconds(line["voice"]) if line.has("voice") else 0.0
+	var voice := sound_seconds(line["voice"]) if line.get("voice") is String and line.get("heard", "voices") in ["voices", "mixed"] else 0.0
 	if voice > 0.0:
 		return voice + 0.3
 	var say_ = line.get("say", "")
-	var letters: int = say_.length() if not say_.begins_with("@") else 0
+	var letters: int = letters_of(say_) if not say_.begins_with("@") else 0
 	for table in texts.values() + [extra]:
 		var t = table.get(key_of(say_))
 		if t is String:
-			letters = maxi(letters, t.length())
+			letters = maxi(letters, letters_of(t))
 	return seconds_for(letters)
+
+
+## How many letters there are to read. A Chinese, Japanese or Korean sign takes as long as two, or such a line would be gone too soon.
+static func letters_of(text: String) -> int:
+	if text.to_utf8_buffer().size() < text.length() * 2:
+		return text.length()             # most texts, without a look at each letter
+	var signs := 0
+	for i in text.length():
+		signs += int(text.unicode_at(i) >= 0x3040 and text.unicode_at(i) <= 0xD7FF)
+	return text.length() + signs
 
 
 ## How long so many letters stay.
@@ -470,13 +627,13 @@ func _list(inside: String, deep: int) -> void:
 		elif kind in PLAIN or n == "LICENSE" or n.to_lower() in LEFTOVERS or n.begins_with("._"):
 			continue
 		elif not kind in DATA:
-			say("error", path, "", "A scenario pack holds only data: .json, .ogg and .png. This kind of file isn't allowed.")
+			say("error", path, "", "A scenario pack holds only data: .json, .ogg, .mp3, .wav, .qoa and .png. This kind of file isn't allowed.")
 		elif _path.search(path) == null:
 			say("error", path, "", "File names here may only have letters, digits, _, - and spaces, and the ending in small letters.")
 		else:
 			var f := FileAccess.open(here + "/" + n, FileAccess.READ)
 			var size := f.get_length() if f != null else 0
-			var most: int = {"json": limit("file_kb", 2048) * 1024, "ogg": MOST_OGG, "png": MOST_PNG}[kind]
+			var most: int = {"json": limit("file_kb", 2048) * 1024, "png": MOST_PNG}.get(kind, MOST_SOUND)
 			if size > most:
 				say("error", path, "", "This file is too large: %d KB, at most %d." % [size / 1024, most / 1024])
 			else:

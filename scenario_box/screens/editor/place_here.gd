@@ -3,6 +3,7 @@ extends RefCounted
 ## kind of thing is in here by itself.
 
 const MOST_LAST := 2
+const SOUND := 15                   # metres around the spot of a sound in which it is heard fully
 
 var window
 var desk
@@ -31,10 +32,27 @@ func offer(add: Callable, near: Rect2, p: Vector2) -> void:
 		add.call(say("here.units", {"side": _side(side)}), "", _list.bind(near, _all_of_side(side), p))
 	offer_building(add, near, p)
 	add.call(say("here.area"), "", _put.bind(["areas", "", desk.side], p))
+	add.call(say("here.sound"), "", put_sound.bind(p))
 	add.call(say("here.goal"), "", func() -> void:
 		var id: String = _put(["areas", "", desk.side], p)
 		if id != "":
 			window.quick.ask_goal(near, id))
+
+
+## A sound that comes from this spot: its file is chosen, and an area for it stands here. It goes on from the start, because
+## whoever puts one down wants to hear it. The area stays chosen, so that the map stays in view.
+func put_sound(p: Vector2, place := "") -> void:
+	window._mission_sheet.around.ask_files(func(some: Array, more: Dictionary) -> void:
+		mission._as_one(say("do.add", {"what": say("one.sound")}), func() -> void:
+			var at := place
+			if at == "":
+				at = mission.add("places", {"at": [roundi(p.x), roundi(p.y)], "radius": SOUND}, window._mission_sheet.around.named(some[0]))
+			var id: String = window._mission_sheet.around.make(some, more.merged({"at": mission.name_of(at), "repeat": true, "for": "battle"}, true)) if at != "" else ""
+			if id != "":
+				if place == "":
+					mission.change(at, {"name": mission.title(id)})
+				desk.choose([at])
+				window.toast(say("around.put", {"what": mission.title(id)}))))
 
 
 ## What can be done with the building here, if there is one. Also in the menu of an area that it stands in.

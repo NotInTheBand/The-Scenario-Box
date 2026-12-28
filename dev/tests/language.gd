@@ -206,6 +206,28 @@ func test_no_key_twice() -> void:
 			seen[key] = true
 
 
+## A text that a script asks for by its whole name is there. The part in front of it is put on by the script's own `say`, so any will do.
+func test_nothing_is_missing() -> void:
+	var ends := {}
+	for key: String in english:
+		var at := 0
+		while at >= 0:
+			ends[key.substr(at)] = true
+			at = key.find(".", at) + 1 if key.find(".", at) >= 0 else -1
+	var asks := RegEx.create_from_string("\\b_?say\\(\"([a-z0-9_]+(?:\\.[a-z0-9_]+)+)\"\\s*[,)]")
+	var folders := [HOME]
+	while not folders.is_empty():
+		var folder: String = folders.pop_back()
+		folders.append_array(Array(DirAccess.get_directories_at(folder)).map(func(n: String) -> String: return folder.path_join(n)))
+		for file in DirAccess.get_files_at(folder):
+			if file.ends_with(".gd"):
+				for m in asks.search_all(FileAccess.get_file_as_string(folder.path_join(file))):
+					check(ends.has(m.get_string(1)), "%s asks for \"%s\", which en.json hasn't got" % [file, m.get_string(1)])
+	for key in JSON.parse_string(FileAccess.get_file_as_string(HOME + "text/de.json")):
+		# What begins with "words." belongs to the word list, and `test_ours` looks at that.
+		check(key == "language" or key.begins_with("words.") or english.has(key), "de.json has %s, which en.json hasn't got any more" % key)
+
+
 func test_a_pack_in_two_languages() -> void:
 	copy("res://dev/tests/night_bridge", "night")
 	var pack: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(here.path_join("night/pack.json")))

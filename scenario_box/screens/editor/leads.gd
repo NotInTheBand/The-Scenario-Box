@@ -107,12 +107,12 @@ func _wide(word: String, size: int) -> float:
 
 # --- How long things take ------------------------------------------------------------------------
 
-## About how many seconds a talk lasts without its question. Recordings can make it longer or shorter.
+## About how many seconds a talk lasts without its question.
 func talk_seconds(talk: Variant) -> float:
 	var all := 0.0
 	for line in talk.lines.slice(0, 200) if talk is Dictionary and talk.get("lines") is Array else []:
 		if line is Dictionary:
-			all += window.scripts["format/reader.gd"].seconds_for(mission.read(str(line.get("say", ""))).length())
+			all += window._mission_sheet.talking.lasts(line, mission.read(str(line.get("say", ""))))
 	return all
 
 

@@ -106,7 +106,7 @@ func _as_field(name: String) -> String:
 	return _say("field." + name) if look.words.has("map.field." + name) else name
 
 ## Where to look for something that is no single thing on the left.
-const WHERE_ELSE := {"seats": "seats", "posts": "posts", "unit_types": "unit_types", "events": "triggers", "stages": "triggers", "goals": "goals", "people": "people", "talks": "talks", "music": "music", "values": "values", "groups": "groups",
+const WHERE_ELSE := {"seats": "seats", "posts": "posts", "unit_types": "unit_types", "events": "triggers", "stages": "triggers", "goals": "goals", "people": "people", "talks": "talks", "music": "music", "sounds": "music", "values": "values", "groups": "groups",
 	"briefing": "briefing", "difficulty": "difficulty", "endings": "endings", "lists": "groups"}
 
 const LEVELS := ["error", "warning", "note"]
@@ -1617,7 +1617,7 @@ func _save_now(then: Callable) -> void:
 			ask_people(_say("saved.too_much"), _say("saved.too_much_text", {"why": files.too_much}), [[_say("close"), Callable()]])
 		else:
 			# The Scenarios page refuses a mission with a mistake in it, so nobody is sent there for nothing.
-			var wrong := _mission_found().filter(func(f: Dictionary) -> bool: return f.level == "error")
+			var wrong := _mission_found().filter(func(f: Dictionary) -> bool: return f.level == "error" and not f.get("goes_on", false))
 			_mission_errors = wrong.size()
 			if wrong.is_empty():
 				toast(_say("saved.done"))
@@ -1759,6 +1759,8 @@ var _all_comes := false              # everything is about to be filled anyway
 ## What has no place on the map gets a sheet over it. The map keeps its place and size behind it.
 func _fill_mission(with_sheet := true) -> void:
 	var on: bool = desk.edits != null and not mode in ["loading", "dry"] and desk.has_sheet(desk.layer) and _pick.is_empty()
+	if _mission_sheet.visible and not on:
+		_mission_sheet.hush()            # nothing on the map could stop it
 	_mission_sheet.visible = on
 	_side_box.modulate.a = 0.0 if mode == "dry" else 1.0
 	_strip_box.visible = not mode in ["loading", "dry"] and not on and _panels.button_pressed
@@ -2444,7 +2446,7 @@ func _fill_rows() -> void:
 	if wanted == "":
 		all = desk.ids(desk.layer)
 		if desk.work == "mission" and not desk.layer in mission.ON_MAP and not desk.layer in mission.ALONE:
-			var new_one: Button = parts.button(_say("new." + desk.layer), begin_entry.bind(desk.layer), "plus")
+			var new_one: Button = parts.button(_say("new." + kind_of_new()), begin_entry.bind(kind_of_new()), "plus")
 			new_one.add_theme_stylebox_override("normal", look.box(Color.TRANSPARENT, 38, 5))
 			_list.add_child(new_one)
 			if desk.layer == "triggers":
@@ -2680,6 +2682,11 @@ func choose_thing(id: String, spot := "") -> void:
 		look_at_thing(id)
 
 
+## What the button for something new makes in the open row. Two kinds share the row with the sounds.
+func kind_of_new() -> String:
+	return _mission_sheet.media.new_kind() if desk.layer == "music" else desk.layer
+
+
 ## "New goal" asks which one, because the text and what it needs follow from that. The others begin empty.
 func begin_entry(row: String) -> void:
 	if row == "goals":
@@ -2696,6 +2703,10 @@ func new_entry(row: String) -> void:
 		return
 	if row == "music":
 		_ask_music()
+		return
+	if row == "sounds":
+		desk.take_layer("music")
+		_mission_sheet.around.ask_new()
 		return
 	if row == "talks":
 		_begin_talk()
@@ -2755,7 +2766,7 @@ func _begin_talk() -> void:
 
 ## Music begins with its file, and is called like it.
 func _ask_music() -> void:
-	_mission_sheet.now().choose(Rect2(_root.size * 0.5 - Vector2(165, 200), Vector2.ZERO), "ogg", null, func(file: Variant) -> void:
+	_mission_sheet.now().choose(Rect2(_root.size * 0.5 - Vector2(165, 200), Vector2.ZERO), "sound", null, func(file: Variant) -> void:
 		if not file is String:
 			return
 		var id: String = mission.add("music", {"file": file}, file.get_file().get_basename())
@@ -2894,6 +2905,7 @@ func _draw_arrows(on: Control, plan: Control = null, shown: Control = plan) -> v
 		return
 	if plan == null:
 		_draw_moving_areas(on, shown)
+		_draw_sounds(on, shown)
 	var all := arrows()
 	var few := all.filter(func(a: Dictionary) -> bool: return view.chosen.has(a.group))
 	if few.is_empty() and all.size() <= MOST_ARROWS:
@@ -2929,6 +2941,43 @@ func _draw_arrows(on: Control, plan: Control = null, shown: Control = plan) -> v
 				var units: Variant = _table(desk.entry(a.group)).get("units")
 				text = "%s, %d m, %s" % [text, roundi(long), desk.time_for(long, units is Array and not units.is_empty() and units.all(mission.is_vehicle), true)]
 			shown.say_along(on, line, text, colour.darkened(0.25) if strong else Color(colour.darkened(0.3), 0.8), strong)
+
+
+# How far a sound is heard, around the area it comes from, while that one or a trigger that names it is chosen.
+func _draw_sounds(on: Control, shown: Control) -> void:
+	if desk.chosen.size() != 1:
+		return
+	var id: String = desk.chosen[0]
+	var some := []
+	if mission.part_of(id) == "places":
+		some = _mission_sheet.sounds_at(mission.name_of(id)).map(func(s: String) -> Array: return [s, mission.name_of(id)])
+	elif mission.part_of(id) in ["events", "own_steps"]:
+		var asked := JSON.stringify(mission.entry(id))
+		for n in mission.all_of("sounds"):
+			var e: Variant = mission.entry("sounds." + str(n))
+			if e is Dictionary and e.get("at") is String and asked.contains('"%s"' % n):
+				some.append(["sounds." + str(n), e.at])
+	for one in some.slice(0, 4):
+		var place: Variant = mission.entry("places." + one[1])
+		if not place is Dictionary or not desk.map_data.is_point(place.get("at")):
+			continue
+		var reach: Variant = mission.entry(one[0]).get("reach")
+		var r: float = desk.map_data.width_of("places", place) * 0.5 + clampf(float(reach) if reach is float or reach is int else 200.0, 1.0, 2000.0)
+		var ring := PackedVector2Array()
+		for i in 65:
+			ring.append(desk.map_data.point(place.at) + Vector2.from_angle(TAU * i / 64.0) * r)
+		var line: PackedVector2Array = shown.on_screen(ring)
+		var colour: Color = Color(symbols.INK, 0.6)
+		var seen := Rect2(Vector2.ZERO, on.size).grow(20.0)
+		for i in line.size() - 1:
+			if i % 2 == 0 and not i in [46, 48] and (seen.has_point(line[i]) or seen.has_point(line[i + 1])):
+				on.draw_line(line[i], line[i + 1], colour, 1.8, true)
+		if line.size() > 50:
+			shown.say_along(on, PackedVector2Array([line[47], line[49]]), say_heard(one[0]), colour, true)
+
+
+func say_heard(sound_: String) -> String:
+	return _say("around.heard_to_here", {"what": mission.title(sound_)})
 
 
 # An area that goes along with somebody isn't on the map by itself. How far it reaches is shown around them while it, the
@@ -3928,6 +3977,13 @@ func _key(event: InputEventKey, writing: bool) -> bool:
 	if event.keycode == KEY_F5:
 		play_it()
 		return true
+	# "Sounds and faces" is a page of buttons, so the keys lead through it like through a question.
+	if _mission_sheet.visible and desk.layer == "music" and not ctrl:
+		var on := get_viewport().gui_get_focus_owner()
+		if on is BaseButton and _mission_sheet.is_ancestor_of(on) and event.keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
+			return false                 # it is pressed
+		if (on == null or _mission_sheet.is_ancestor_of(on)) and by_keys.key(_mission_sheet, event):
+			return true
 	if writing:
 		if event.keycode == KEY_ESCAPE:
 			get_viewport().gui_get_focus_owner().release_focus()
@@ -5221,7 +5277,7 @@ func _say_not_yet(text: String) -> void:
 	_problem_box.visible = true
 	var answers := [[_say("walk.stay"), Callable()]]
 	var step: String = first_steps.next()
-	var wrong := found.filter(func(f: Dictionary) -> bool: return f.level == "error")
+	var wrong := found.filter(func(f: Dictionary) -> bool: return f.level == "error" and not f.get("goes_on", false))
 	if step in first_steps.NEEDED:
 		# What stands in the way of a later step would only confuse here.
 		text = _say("problem.no_map") if step == "map" else _say("next.short", {"what": first_steps.called(step)}) + "\n\n" + first_steps.about(step)
@@ -5269,7 +5325,7 @@ func dry_run(test := "", back := {}) -> void:
 	if not dry.on:
 		_fill_top()
 		check()
-		var wrong := found.filter(func(f: Dictionary) -> bool: return f.level == "error")
+		var wrong := found.filter(func(f: Dictionary) -> bool: return f.level == "error" and not f.get("goes_on", false))
 		_say_not_yet(wrong[0].text if not wrong.is_empty() else "")
 		return
 	desk.choose([])

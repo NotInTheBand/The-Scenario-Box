@@ -62,9 +62,11 @@ func test_who_is_there() -> void:
 
 func test_wishes() -> void:
 	var l = link.new(home)
-	put("wish.json", {"what": "scenario", "pack": "p", "scenario": "s", "at": now()})
+	# One moment for all three: two wishes with the same time count as one.
+	var begun: float = now()
+	put("wish.json", {"what": "scenario", "pack": "p", "scenario": "s", "at": begun})
 	is_true(l.wish() == {"what": "scenario", "pack": "p", "scenario": "s"} and l.wish() == {} and not FileAccess.file_exists(home + "/wish.json"), "a wish counts once")
-	for w in [{"what": "lobbies", "at": now() - 1}, {"what": "find", "at": now() - 2}]:
+	for w in [{"what": "lobbies", "at": begun - 1}, {"what": "find", "at": begun - 2}]:
 		put("wish.json", w)
 		is_true(l.wish() == {"what": w.what}, "wish: %s" % w)
 	for w in [{"what": "find", "at": now() - 700}, {"what": "find"}, {"what": "quit", "at": now()}, {"what": "scenario", "pack": 1, "scenario": "s", "at": now()}, {"what": ["find"], "at": now()}, "nonsense", "x".repeat(70000)]:

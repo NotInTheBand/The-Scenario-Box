@@ -44,6 +44,7 @@ var running := false                  # this computer is in the match, or on its
 var _reader
 var _parcel := {}
 var _stopped := ""                    # why the scenario can't be sent, for the host
+var _left_out := []                    # its sounds and pictures that are too large to be sent, for the host
 var _next := 0.0
 var _line_open := false
 var _rest := 0.0
@@ -114,6 +115,7 @@ func _choose(folder: String, name_: String) -> String:
 	scenario = name_
 	_parcel = parcels.list_of(r, name_)
 	_stopped = parcels.why_not_send(r, _parcel)
+	_left_out = parcels.left_out(r, name_)
 	return ""
 
 
@@ -1061,6 +1063,8 @@ func _advice(v: Dictionary) -> Array:
 			out.append(["together.advice.not_sent", {"why": _stopped}])
 		elif not _can_send():
 			out.append(["together.advice.cant_send", {}])
+		elif not _left_out.is_empty() and v.people.size() > 1:
+			out.append(["together.advice.left_out", {"count": _left_out.size(), "first": _left_out[0].get_file().left(40)}])
 		var waiting := 0
 		var strangers := []
 		for p in v.people:

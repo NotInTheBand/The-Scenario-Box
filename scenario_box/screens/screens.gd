@@ -1295,7 +1295,7 @@ func _say_line(message: Dictionary, line: Dictionary) -> bool:
 		if message.get("noises") == true and sound.volumes.noises > 0.0:
 			sound.say_noises(_noise_maker().line(line.text, _noise_maker().voice_of(_person(message), str(message.get("who", ""))), line.seconds, line.by), line.by)
 		return false
-	var gone := stream.get_length() - float(message.get("seconds", 0.0))
+	var gone := _scripts.around.long(stream) - float(message.get("seconds", 0.0))       # without what was cut off
 	return sound.say_line(stream, str(message.get("by", "near")), gone if gone > 0.5 else 0.0)
 
 

@@ -1,0 +1,109 @@
+{
+  "format": 1,
+  "version": "0.1",
+  "title": "@demo.title",
+  "about": "@demo.about",
+  "minutes": 3,
+  "tried_with": [],
+  "needs": [],
+  "note": "Nobody fights. All sounds were made by small programs, and the recordings say no words.",
+  "map": { "code": "W3-0C7T-R0H0W2-F-3PWJI", "game": "0.1.261" },
+  "talking": "mixed",
+  "sides": { "west": { "led_by": "story" }, "east": { "led_by": "story" } },
+  "seats": { "watcher": { "side": "west", "name": "@seat.watcher" } },
+  "people": {
+    "desk": { "name": "@demo.desk", "side": "west", "noise": "teletype" },
+    "hale": { "name": "@demo.hale", "side": "west" },
+    "kole": { "name": "@demo.kole", "side": "west", "noise": "gruff" },
+    "pim": { "name": "@demo.pim", "side": "west", "noise": "squeak", "noise_pitch": 110 },
+    "unit": { "name": "@demo.unit", "side": "west", "noise": "robot" },
+    "ghost": { "name": "@demo.ghost", "side": "east", "noise": "whisper" }
+  },
+  "places": {
+    "west_end": { "at": [42, -368], "radius": 15 },
+    "chapel": { "at": [122, -368], "radius": 15 },
+    "front": { "at": [42, 300], "radius": 60 }
+  },
+  "groups": { "watcher_man": { "side": "west", "units": ["rifles:1"], "at": "west_end", "seat": "watcher", "owner": "frozen" } },
+  "music": {
+    "queue": { "files": ["media/queue_drums.ogg", "media/queue_strings.ogg", "media/queue_brass.ogg"], "fade": "0:03" },
+    "horn": { "file": "media/queue_horn.ogg" }
+  },
+  "sounds": {
+    "rain": { "file": "media/rain.ogg", "repeat": true, "for": ["briefing", "battle"], "loudness": 50 },
+    "thunder": { "files": ["media/thunder_1.ogg", "media/thunder_2.ogg", "media/thunder_3.ogg"], "shuffle": true, "repeat": true, "pause": "0:12", "pause_up_to": "0:25", "for": "battle" },
+    "guns": { "files": ["media/guns_1.ogg", "media/guns_2.ogg", "media/guns_3.ogg"], "one": true, "repeat": true, "pause": "0:03", "pause_up_to": "0:09", "at": "front", "reach": 1500, "loudness": 80 },
+    "bell": { "file": "media/bell.ogg", "repeat": 3, "at": "chapel", "reach": 250 },
+    "siren": { "file": "media/siren.ogg", "repeat": true, "at": "west_end", "reach": 300 },
+    "crickets": { "file": "media/crickets.ogg", "repeat": true, "for": "won", "loudness": 60 }
+  },
+  "briefing": [
+    { "who": "desk", "say": "@demo.brief.1" },
+    { "who": "hale", "say": "@demo.brief.2", "voice": "media/voice_plain.qoa" }
+  ],
+  "talks": {
+    "noises": {
+      "lines": [
+        { "who": "kole", "say": "@demo.noise.1", "by": "near" },
+        { "who": "pim", "say": "@demo.noise.2", "by": "shout" },
+        { "who": "unit", "say": "@demo.noise.3", "by": "near" },
+        { "who": "ghost", "say": "@demo.noise.4", "by": "near" },
+        { "who": "desk", "say": "@demo.noise.5", "by": "radio" }
+      ]
+    },
+    "voices": {
+      "lines": [
+        { "who": "hale", "say": "@demo.voice.1", "by": "near", "voice": "media/voice_plain.qoa" },
+        { "who": "hale", "say": "@demo.voice.2", "by": "near", "voice": "media/voice_far.qoa" },
+        { "who": "hale", "say": "@demo.voice.3", "by": "radio", "voice": "media/voice_phone.qoa" }
+      ]
+    },
+    "all": {
+      "lines": [
+        { "who": "kole", "say": "@demo.all.1", "by": "near" },
+        { "who": "hale", "say": "@demo.all.2", "by": "near", "voice": "media/voice_plain.qoa" },
+        { "who": "kole", "say": "@demo.all.3", "by": "near", "talking": "text" }
+      ]
+    }
+  },
+  "endings": { "won": { "text": "@demo.done" } },
+  "ends_by": "events",
+  "wiped_out": "goes_on",
+  "events": {
+    "listen": {
+      "when": { "after": "0:04" },
+      "do": [
+        { "card": "@demo.1", "sub": "@demo.1.sub" },
+        { "wait": "0:04" },
+        { "talk": "noises" },
+        { "wait": "0:03" },
+        { "card": "@demo.2", "sub": "@demo.2.sub" },
+        { "wait": "0:04" },
+        { "talk": "voices" },
+        { "wait": "0:03" },
+        { "card": "@demo.3", "sub": "@demo.3.sub" },
+        { "music": "queue", "fade": "0:03" },
+        { "wait": "0:12" },
+        { "next_track": true, "fade": "0:02" },
+        { "wait": "0:08" },
+        { "music": "horn", "back": true, "fade": "0:01" },
+        { "wait": "0:08" },
+        { "card": "@demo.4", "sub": "@demo.4.sub" },
+        { "sound": "guns" },
+        { "sound": "bell", "delay": "0:03" },
+        { "wait": "0:15" },
+        { "sound": "siren", "fade": "0:02" },
+        { "wait": "0:06" },
+        { "card": "@demo.5", "sub": "@demo.5.sub" },
+        { "wait": "0:04" },
+        { "talk": "all" },
+        { "stop_sound": "siren", "fade": "0:03" },
+        { "wait": "0:06" },
+        { "music": "none", "fade": "0:04" },
+        { "stop_sound": "all", "fade": "0:05" },
+        { "wait": "0:06" },
+        { "end": "won" }
+      ]
+    }
+  }
+}

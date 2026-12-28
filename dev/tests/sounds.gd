@@ -215,8 +215,12 @@ func _channels() -> void:
 	var sound: Node = load(HOME + "screens/sound.gd").new()
 	root.add_child(sound)
 	sound._make_channels()
-	for name_ in sound.CHANNELS.values():
+	for what in sound.CHANNELS:
+		var name_: String = sound.CHANNELS[what]
 		var i := AudioServer.get_bus_index(name_)
+		if what in sound.MADE_HERE:
+			check(i > 0 and AudioServer.get_bus_effect_count(i) == 0, "%s changes nothing about our own sounds" % name_)
+			continue
 		var last := AudioServer.get_bus_effect_count(i) - 1
 		check(i > 0 and last >= 0 and AudioServer.get_bus_effect(i, last) is AudioEffectHardLimiter, "%s ends with a limiter" % name_)
 	sound.free()

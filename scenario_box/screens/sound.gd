@@ -15,7 +15,8 @@ const APART := 0.25                  # seconds that noises may be away from thei
 const STANDS_STILL := 0.3            # seconds without a step of the battle until a recording waits, too
 const NEAR_ENOUGH := 1.0             # seconds that the place of a resting piece may be off
 const SILENT := 0.0001
-const LIMITERS := 3                  # at the end of each channel. An ordinary sound passes them unchanged, and one alone doesn't hold back everything
+const LIMITERS := 3                  # at the end of each channel for sounds from files. One alone doesn't hold back everything
+const MADE_HERE := ["noises", "signals"]     # never too loud. They go without limiters, which would change how a shout sounds
 const USUAL := {"voices": 100.0, "noises": 60.0, "music": 70.0, "sounds": 80.0, "signals": 25.0}      # what a player hears who has set nothing
 
 ## From the player's settings. One number from 0 to 100 for each name in SETS. Without `subtitles` a line's text goes while its recording plays.
@@ -64,6 +65,11 @@ func use(values: Dictionary) -> void:
 	if values.get("subtitles") is bool:
 		subtitles = values.subtitles
 	_set_volumes()
+
+
+## Whether the player hears any of it, one of the names in `volumes`.
+func is_on(what: String) -> bool:
+	return volumes[what] > 0.0
 
 
 # --- Recordings --------------------------------------------------------------------------------------
@@ -427,7 +433,7 @@ func _make_channels() -> void:
 				cut.db = AudioEffectFilter.FILTER_12DB
 				AudioServer.add_bus_effect(i, cut)
 			AudioServer.set_bus_volume_db(i, 3.0)       # about what a voice loses by that
-		for k in LIMITERS:                              # last of all, so that the player's volume always counts
+		for k in 0 if what in MADE_HERE else LIMITERS:  # last of all, so that the player's volume always counts
 			AudioServer.add_bus_effect(i, AudioEffectHardLimiter.new())
 	_set_volumes()
 

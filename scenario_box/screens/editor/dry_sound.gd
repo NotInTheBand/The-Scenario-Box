@@ -10,6 +10,7 @@ const HIGH := 0.25               # of the metres that the map shows from top to 
 var window: CanvasLayer
 var dry: Control
 
+var _told := false               # once for each window is enough, whoever only reads along needs no sound
 var _run: RefCounted             # the one that is heard
 var _around: Node
 var _music: Node
@@ -50,16 +51,15 @@ func _begin(heard: RefCounted) -> void:
 	window._mission_sheet.media.hush()
 	var sound: Node = window.sound
 	sound.let_go()
+	if not _told:
+		_told = true
+		window.heard.wanted()
 	sound.use(sound.USUAL)      # as loud beside each other as for a player
 	if _around == null:
-		_around = window.late.call("screens/around.gd").new()
-		_around.bus = sound.CHANNELS.around
-		_around.before = sound._make_channels
+		_around = window.heard.around(sound)
 		_around.ear = _ear
 		add_child(_around)
-		_music = window.late.call("screens/music.gd").new()
-		_music.queue = window.late.call("screens/music_queue.gd").new()
-		_music.sound = sound
+		_music = window.heard.music(sound)
 		add_child(_music)
 	_run = heard
 	_next_look = 0.0
@@ -121,8 +121,8 @@ func _ear() -> Dictionary:
 	return {"at": Vector3(middle.x, 0.0, middle.y), "high": absf(view.to_map(view.size).y - view.to_map(Vector2.ZERO).y) * HIGH}
 
 
-func _stream(file: Variant) -> AudioStream:
-	return window.files.media_reader.sound(window.files.pack_reader(), file) as AudioStream if file is String and window.files.has_sound(file) else null
+func _stream(file: Variant) -> RefCounted:
+	return window.heard.of(window.files.media_reader).sound(window.files.pack_reader(), file) as RefCounted if file is String and window.files.has_sound(file) else null
 
 
 static func _table(value: Variant) -> Dictionary:

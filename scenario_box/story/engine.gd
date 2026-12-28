@@ -133,7 +133,7 @@ func setup(scenario: Dictionary, facts_, start := {}) -> void:
 	_m = {"t": 0.0, "begun": false, "last": 0.0, "lap": 0.0, "next": 0, "goals_at": 0.0, "stage": "", "values": {}, "remember": {}, "events": {}, "groups": {}, "goals": {},
 		"seats": {}, "runs": [], "run": 0, "id": 0, "orders": {}, "queue": [], "speaking": null, "ask": null, "said": {}, "marks": [], "number": 0,
 		"expects": [], "verdict": null, "left": {}, "end": null, "stopped": "", "posts": {},
-		"falling": {}, "ran_out": {}, "counters": {}, "calls": {}, "called": {}, "pace": 1.0, "music": [], "music_turns": {}, "sounds": [], "sound": 0,
+		"falling": {}, "ran_out": {}, "counters": {}, "calls": {}, "called": {}, "pace": 1.0, "music": [], "music_turns": {}, "widget": [], "sounds": [], "sound": 0,
 		"live": {"in": {}, "out": {}, "sums": {}, "now": {}, "count": 0}}
 	_set_pace(start.get("pace", 1.0))
 	for side in _led:
@@ -370,6 +370,7 @@ func picture() -> Array:
 	# In the order in which it was asked. Whoever comes later goes through it, and is at the same track then.
 	for playing in _m.music:
 		list.append(playing.merged({"gone": snappedf(maxf(_m.t - playing.get("t", _m.t), 0.0), 0.01)}, true))
+	list.append_array(_m.get("widget", []).duplicate(true))
 	for one in _m.sounds:
 		if not _is_long_over(one):
 			list.append(one.duplicate(true))
@@ -1375,6 +1376,13 @@ func _step_next_track(_run, step) -> void:
 
 func _step_music_loudness(_run, step) -> void:
 	_keep_music({"m": "music_loudness", "to": step.get("to", "everyone"), "loudness": clampf(_number_of(step.music_loudness), 0.0, 100.0), "fade": _time(step.get("fade", "0:02"))})
+
+
+func _step_radio_widget(_run, step) -> void:
+	var message := {"m": "radio_widget", "to": step.get("to", "everyone"), "is": step.radio_widget}
+	_show(message)
+	_m.widget = _m.get("widget", []).filter(func(x): return not message.to in ["everyone", x.to])
+	_m.widget.append(message)
 
 
 ## Shows it, and keeps what matters for those who come later: how loud it is, and everything since the last music that began at once.

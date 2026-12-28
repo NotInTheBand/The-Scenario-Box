@@ -85,6 +85,7 @@ func _tries() -> void:
 	await _battle()
 	await _sounds()
 	await _noises()
+	await _radio()
 	await _signs()
 	if not options.has("text"):
 		await _options()
@@ -213,6 +214,7 @@ func _menu_and_page() -> void:
 	await _into_the_editor()
 	await _manager()
 	await _notice()
+	await _no_radio()
 	tester_menu.queue_free()
 
 
@@ -480,6 +482,40 @@ func _notice() -> void:
 	await _wait(0.1)
 	_check("and stays away", not _shows(told))
 	screens.close_page()
+
+
+# Defilade - Radio plays all our sound, and it can be missing, off, too old or broken.
+func _no_radio() -> void:
+	for trouble in ["missing", "off", "old", "broken"]:
+		screens.know_radio({"trouble": trouble, "version": "0.0.9", "address": "example.com/defilade-radio", "folder": "D:/Games/Defilade/mods"})
+		screens.show_page(_entries())
+		await _wait(0.1)
+		_check("the page says that Radio is " + trouble, _shows(words["radio.%s.line" % trouble]))
+		if trouble == "missing":
+			await _shot("5e-radio-line")
+		await _press("radio.what")
+		_check("and what to do about it", screens._no_radio != null and _reads(words["radio.%s.title" % trouble]))
+		await _shot("5e-radio-" + trouble)
+		await _key(KEY_ESCAPE)
+		_check("it closes, and the page is still there", screens._no_radio == null and screens.page_is_open())
+		screens.close_page()
+	screens.show_page(_entries())
+	await _press("radio.what")
+	screens.know_radio({})
+	await _wait(0.1)
+	_check("Radio comes: sheet and line go, and the page says so", screens._no_radio == null and not screens._page.before_all.visible and _shows(words["radio.back"]))
+	screens.know_radio({"trouble": "off"})
+	await _wait(0.1)
+	_check("it goes while the page is there", _shows(words["radio.off.line"]))
+	screens.close_page()
+	screens.show_page(_entries())
+	await _press("care.hide")
+	screens.close_page()
+	screens.show_page(_entries())
+	await _wait(0.1)
+	_check("hidden once, it stays away", not _shows(words["radio.off.line"]))
+	screens.close_page()
+	screens.know_radio({})
 
 
 func _manager() -> void:
@@ -988,6 +1024,13 @@ func _sounds() -> void:
 	_check("the button reads it once more", sound.is_talking())
 	screens._briefing._listen.pressed.emit()
 	_check("and stops it", not sound.is_talking())
+	screens.know_radio({"trouble": "off"})
+	await _wait(0.1)
+	_check("without Radio the briefing says why it is silent, and offers nobody to read it", _reads(words["radio.off.line"]) and not screens._briefing._listen.visible)
+	await _shot("25b-briefing-unheard")
+	screens.know_radio({})
+	await _wait(0.1)
+	_check("with it again it does", not _reads(words["radio.off.line"]) and screens._briefing._listen.visible)
 	screens._briefing._listen.pressed.emit()
 	await _key(KEY_ENTER)
 	_check("Begin ends both", not sound.is_talking() and sound.music_now() == "")
@@ -1068,6 +1111,98 @@ func _sounds() -> void:
 	_check("and with sounds of its own", screens.around.names() == ["wind"])
 	screens.end_scenario()
 	_check("afterwards nothing of it is left", AudioServer.bus_count == channels and not sound.is_talking() and sound.music_now() == "")
+
+
+# The mission asks for the player's radio. A made-up one that only remembers what it hears.
+class MadeUpRadio extends RefCounted:
+	signal changed
+	signal song_changed
+	var log := []
+	var state := "asking"
+	var asked := {}
+	func is_open() -> bool: return true
+	func load_bytes(_bytes: Variant, _how: Variant) -> RefCounted: return null
+	func add_station(what: Dictionary) -> RefCounted:
+		log.append(["station", what.name, what.dial])
+		return null
+	func take_over(what: Dictionary) -> RefCounted:
+		asked = what
+		state = "asking"
+		return self
+	func answer() -> String: return state
+	func is_heard() -> bool: return state == "yes"
+	func playing() -> Dictionary: return {}
+	func lend(_on: bool) -> bool: return true
+	func play(list: String, _how: Variant) -> bool: log.append(["play", list]); return true
+	func widget(how: String) -> bool: log.append(["widget", how]); return true
+	func end() -> void: state = "over"
+	func reply(yes: bool) -> bool:
+		log.append(["reply", yes])
+		state = "yes" if yes else "no"
+		changed.emit()
+		return true
+
+
+func _radio() -> void:
+	var radio := MadeUpRadio.new()
+	var data := {title = "Cold Engine", seats = {first = {side = "west"}}, sides = {west = {name = "West"}}, goals = {reach = {text = "Reach the broken-down truck"}, home = {text = "Bring Ilva and Tomas home"}},
+		briefing = [{say = "Our supply truck has died here. Ilva and Tomas are still in it."}, {say = "A small post holds the crossing. Take it first, or you won't get back."}],
+		music = {calm = {file = "media/calm.ogg"}}, radio = {station = "calm", name = "Night watch"}}
+	var play := {pack = "p", scenario = "cold", data = data, seat = "first", alone = true, plan = _entries()[0].plan}
+	screens.steer.use(radio)
+	screens.begin_scenario(play)
+	screens.show({m = "ready"})
+	await _wait(0.5)
+	_check("the mission asks on the briefing's page, and its station is there", screens._briefing.question != null and radio.asked.own_question and ["station", "Night watch", 54.5] in radio.log)
+	await _shot("26-briefing-radio")
+	var ask: Control = screens._briefing.question
+	_check("the question is in the window", get_viewport().get_visible_rect().encloses(ask.get_global_rect()))
+	await _key(KEY_ESCAPE)
+	_check("going back is no answer", not radio.log.any(func(l: Array) -> bool: return l[0] == "reply"))
+	screens.begin_scenario(play)
+	screens.show({m = "ready"})
+	await _wait(0.1)
+	ask = screens._briefing.question
+	ask._yes.grab_focus()
+	await _key(KEY_ENTER)
+	_check("a yes counts at once", ["reply", true] in radio.log and screens._briefing != null)
+	await _shot("26b-briefing-radio-yes")
+	screens._briefing._go.grab_focus()
+	await _key(KEY_ENTER)
+	_check("and stays when it begins", radio.log.count(["reply", true]) == 1 and not ["reply", false] in radio.log)
+	screens.show({"m": "radio_widget", "to": "everyone", "is": "locked"})
+	_check("a trigger locks the radio", radio.log.back() == ["widget", "locked"])
+	screens.end_scenario()
+	_check("then the radio is the player's again", radio.state == "over")
+	radio.log.clear()
+	screens.begin_scenario(play)
+	screens.show({m = "ready"})
+	await _wait(0.1)
+	ask = screens._briefing.question
+	_check("next time the same answer is chosen already", ask._yes.text.begins_with("✓") and ["reply", true] in radio.log)
+	ask._no.pressed.emit()
+	_check("and can be changed", ask._no.text.begins_with("✓") and not ask._yes.text.begins_with("✓") and radio.log.back() == ["reply", false])
+	screens.steer.use(null)
+	_check("without the radio there is nothing to ask", not ask.visible)
+	screens.steer.use(radio)
+	screens.end_scenario()
+	play.scenario = "other"
+	screens.begin_scenario(play)
+	screens.show({m = "ready"})
+	await _wait(0.1)
+	await _key(KEY_ENTER)
+	_check("beginning without an answer is a no", radio.log.back() == ["reply", false] and screens._briefing == null)
+	screens.end_scenario()
+	play.testing = true
+	screens.begin_scenario(play)
+	_check("a try from the editor plays the music without a question", screens.steer.answer() == "yes" and not screens._testing._silent.visible)
+	radio.state = "no"
+	radio.changed.emit()
+	await _wait(0.1)
+	_check("and says so if the maker's own radio goes on", screens._testing._silent.visible)
+	await _shot("26c-testing-radio")
+	screens.end_scenario()
+	screens.steer.use(null)
 
 
 func _briefing(data: Dictionary) -> void:
@@ -1462,6 +1597,13 @@ func _another_language() -> void:
 	screens.look.language = language
 	var use := func(_key_: String) -> void: language.use(language.pick(screens.settings.value("language"), "en"))
 	screens.settings.changed.connect(use)
+	screens.heard.by_radio = true
+	screens.show_options()
+	await _wait(0.1)
+	_check("with Radio, how loud it is stands on the radio and not here", _reads(words["options.loudness.by_radio"]) and not _reads(words["options.voices.about"]))
+	await _shot("22c-options-by-radio")
+	await _key(KEY_ESCAPE)
+	screens.heard.by_radio = false
 	screens.show_options()
 	await _wait(0.1)
 	await _key(KEY_RIGHT)

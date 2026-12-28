@@ -8,6 +8,7 @@ const MEDIA := ["ogg", "mp3", "wav", "qoa", "png"]     # as in reader.gd
 ## The tabs and their files. Each has `media` and fill(all), and may have came(files): files came into the pack, how many of them found
 ## their place?
 const TABS := {"voices": "voices", "music": "media_music", "around": "media_around", "files": "media_files"}
+const UNDER := {"radio": "media_radio"}      # what stands at the end of a tab
 const SHOWN_IN := {"music": "music", "sounds": "around"}     # part of the mission -> the tab that opens with one of it
 const MOST_AT_ONCE := 500
 const MOST_TOGETHER := 256 * 1024 * 1024     # bytes that come in at once
@@ -91,7 +92,7 @@ func rect_of(_s: String) -> Rect2:
 ## A tab's own script, which other sheets may ask, too.
 func tab(which: String) -> RefCounted:
 	if not _tabs.has(which):
-		_tabs[which] = window.late.call(TABS[which]).new()
+		_tabs[which] = window.late.call(TABS[which] if TABS.has(which) else UNDER[which]).new()
 		_tabs[which].media = self
 	return _tabs[which]
 
@@ -197,17 +198,19 @@ func play(file: Variant, loudness: Variant = 100) -> void:
 		sound.let_go()
 		return
 	_playing = str(file)
+	window.heard.wanted()
 	sound.volumes.voices = clampf(float(loudness), 1.0, 100.0) if loudness is float or loudness is int else 100.0
-	if not sound.say_line(files.media_reader.sound(files.pack_reader(), file), "near", 0.0, false):
+	if not sound.say_line(window.heard.of(files.media_reader).sound(files.pack_reader(), file), "near", 0.0, false):
 		sheet.desk.tell(say("media.cant_play"))
 
 
 ## The same from this second on, counted from where it begins to be heard.
 func play_from(file: String, at: float) -> void:
 	window.sound.let_go()
+	window.heard.wanted()
 	_playing = file
 	window.sound.volumes.voices = 100.0
-	window.sound.say_line(files.media_reader.sound(files.pack_reader(), file), "near", at, false)
+	window.sound.say_line(window.heard.of(files.media_reader).sound(files.pack_reader(), file), "near", at, false)
 
 
 ## The file that `play` played last.

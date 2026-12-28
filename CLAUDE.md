@@ -334,6 +334,23 @@ What to know before changing them:
 - The window gets a whole `view` at a time and builds only what has changed, so that news about others takes nobody's focus or text away.
 - After a change run `dev/tests/online.gd` and `godot --path dev/screens together.tscn`. Hosting and joining with the whole mod is tried outside the repository, because it needs a stand-in for the game's lobby. Not tried with the real Steam or game yet (December 2026).
 
+## Defilade - Radio
+
+Our mod Defilade - Radio plays everything that is heard of the Box (the user's decision, 28 December 2026).
+
+- `game/radio.gd` is the only file that knows Radio. It asks for it through DefiladeSE's events, like any other mod. Ask `now()` each time and never keep what it gives: Radio can come and go at any time, also in the middle of a battle.
+- **`screens/heard.gd` is the one door for sound.** It hands out every player, for battle, page and editor, and holds the switch `PLAYS_BY_RADIO` between the Box's own players in `screens/` and the ones in `by_radio/`. So nobody else loads `sound.gd`, `music.gd`, `around.gd`, `noises.gd` or `chime.gd` to play something, and a sound of a pack comes from `heard.of(media)`. With Radio that is no sound of the engine: hand it on and ask only `seconds()`. The switch stays off until the real game has shown that everything sounds the same. Whoever turns it on writes `"requires": ["defilade_radio"]` into `mod.json` in the same step. No copy for players may be made while it is off: with Radio installed, a mission's music would play beside the player's.
+- Radio reads files beside the game. So a line is prepared before it is needed (`_ready_voices` in `screens.gd`), and whoever wants to know what plays has to cope with "not yet".
+- With Radio, how loud everything is stands on the radio only, and `options.gd` says so in place of its five rows.
+- A new function of a player in `screens/` that others call goes into its twin in `by_radio/`, too. `dev/tests/heard.gd` compares them.
+- `by_radio/` has players with the functions of those in `screens/`, which hand everything to Radio. Without Radio they note what goes on, and tell it anew on `came`.
+- **Without Radio everything works, only silently.** Never keep anybody from playing or building because of it, and let no story wait for a sound. `trouble()` says why it isn't there, `know_radio` in `screens.gd` tells the player, and `screens/no_radio.gd` what to do. Nobody else in a match hears of it.
+- `screens/steer.gd` is the only one that asks for the player's radio (`take_over`) and brings a mission's station. What a mission wishes stands in the part `radio` of the scenario, what triggers do with it in the steps `music` (`radio` gives it back) and `radio_widget`. No answer is a no, nobody but the player answers, and the answer never reaches the host or the story. Radio takes one answer for each question, so a change of mind on the briefing asks anew. After a change run `dev/tests/steer.gd`, `dev/screens` with `--only=radio`, and `the_players_radio` in `dev/editor`.
+- `room()` in `screens.gd` says where the radio on the screen has to make way for us, and `main.gd` hands it on twice a second: a screen of ours that fills the window means that the radio goes away. So a new one needs its place there. In a battle `places()` in `talk.gd` names the goals and the words, and the place of the goals only grows, or the radio would jump about.
+- Once Radio has a page on Nexus Mods, its address goes into `PAGE` in `game/radio.gd`.
+- `dev/with_radio.gd` lets the editor's tries play through the real Radio, without the game: `godot --path dev/editor -- --only=music_queue --radio=<its folder defilade_radio>`.
+- After a change run `dev/tests/heard.gd` and `dev/tests/radio.gd`, and `dev/screens` with `--only=no_radio`. Nothing of it was tried in the real game yet (December 2026).
+
 ## Our mod manager
 
 - `docs/manager.md` has the files that go between the Box and the manager, and the rules for tips about it. Keep it true: the manager's `scenarios.rs` reads and writes the same files.

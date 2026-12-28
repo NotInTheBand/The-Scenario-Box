@@ -16,6 +16,8 @@ var portrait_script: GDScript
 var sound: Node
 var briefing := {}
 var reading := false
+var question: Control           # radio_question.gd if the mission asks for the radio, or null
+var unheard := ""                # why nothing can be heard, or "". Later on through `hear`
 var keys_say := "briefing.keys_read"    # what stands beside "Back" while it is only read
 
 var _go: Button
@@ -24,6 +26,7 @@ var _done := false
 var _rows := []                      # the row of each line
 var _heard := -1                     # the line whose recording plays
 var _listen: Button
+var _why: Label
 
 
 func _ready() -> void:
@@ -55,7 +58,14 @@ func _ready() -> void:
 	pane.custom_minimum_size.x = 520
 	middle.add_child(pane)
 	_scroll = look.scroll()
-	pane.add_child(_scroll)
+	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var both_: VBoxContainer = look.column(16)
+	pane.add_child(both_)
+	both_.add_child(_scroll)
+	if question != null:
+		both_.add_child(question)
+	_why = look.paragraph("", 3, 14, look.WARN)
+	both_.add_child(_why)
 	var told: VBoxContainer = look.column(10)
 	told.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_scroll.add_child(told)
@@ -103,6 +113,7 @@ func _ready() -> void:
 				_stop())
 		foot.add_child(_listen)
 		_listen_from(0)
+	hear(unheard)
 	if reading:
 		_go = back
 		_go.grab_focus.call_deferred()
@@ -112,6 +123,17 @@ func _ready() -> void:
 	_go.pressed.connect(_end.bind(begun))
 	foot.add_child(_go)
 	_go.grab_focus.call_deferred()
+
+
+## Whether anything can be heard: "", or why not. Then nobody is offered to be read to.
+func hear(why: String) -> void:
+	unheard = why
+	_why.text = why
+	_why.visible = why != ""
+	if _listen != null:
+		if why != "" and _listen.has_focus():
+			_go.grab_focus()
+		_listen.visible = why == ""
 
 
 ## A recording is over: the next one, until none is left.
@@ -196,6 +218,8 @@ func _line(line: Dictionary, numbered: bool, goes_on: bool) -> Control:
 func _end(how: Signal) -> void:
 	if not _done:
 		_done = true
+		if question != null and how == begun:         # whoever goes back is asked again next time
+			question.close()
 		how.emit()
 
 

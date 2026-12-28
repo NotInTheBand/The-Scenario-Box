@@ -36,6 +36,7 @@ It ends with "All tries passed." or names what failed, and the exit code says th
   - `walk`
   - `large`
   - `strangers`
+  - `the_players_radio` (what a mission wishes of the radio mod)
   - `damaged_things` (every field of every thing on the map with a wrong value)
   - `hostile`
   - `assistant`

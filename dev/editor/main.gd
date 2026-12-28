@@ -8,6 +8,7 @@ var game: Node
 var look: RefCounted
 var options := {}
 var box := ""
+var with_radio: Node                 # dev/with_radio.gd, with --radio=<folder>
 var failed := 0
 var at := ""
 var catcher := Catcher.new()
@@ -53,6 +54,10 @@ func _ready() -> void:
 	add_child(game)
 	editor = _part("screens/editor/editor.gd").new()
 	add_child(editor)
+	if options.has("radio"):             # everything is heard through Radio, whose folder this is
+		with_radio = load(box.path_join("../dev/with_radio.gd").simplify_path()).new()
+		add_child(with_radio)
+		editor.heard = with_radio.start(options.radio, _part)
 	editor.folders = {"mine": at.path_join("mine"), "kept": at.path_join("kept"), "pieces": at.path_join("pieces"), "assistant": at.path_join("assistant")}
 	editor.home = box
 	editor.examples = [box.path_join("examples/last_truck"), box.path_join("examples/cold_engine")]

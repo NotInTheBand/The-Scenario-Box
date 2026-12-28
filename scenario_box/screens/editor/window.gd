@@ -107,7 +107,7 @@ func _as_field(name: String) -> String:
 	return _say("field." + name) if look.words.has("map.field." + name) else name
 
 ## Where to look for something that is no single thing on the left.
-const WHERE_ELSE := {"seats": "seats", "posts": "posts", "unit_types": "unit_types", "events": "triggers", "stages": "triggers", "goals": "goals", "people": "people", "talks": "talks", "music": "music", "sounds": "music", "values": "values", "groups": "groups",
+const WHERE_ELSE := {"seats": "seats", "posts": "posts", "unit_types": "unit_types", "events": "triggers", "stages": "triggers", "goals": "goals", "people": "people", "talks": "talks", "music": "music", "sounds": "music", "radio": "music", "values": "values", "groups": "groups",
 	"briefing": "briefing", "difficulty": "difficulty", "endings": "endings", "lists": "groups"}
 
 const LEVELS := ["error", "warning", "note"]
@@ -216,6 +216,7 @@ var script_text: RefCounted:
 		return script_text
 var blank: RefCounted
 var listen: Node                    # plays a talk as players see it
+var heard: RefCounted               # hands out everything that plays something, see screens/heard.gd
 var sound: Node                     # plays a file that the maker wants to hear
 var scripts := {}
 ## Gives a script that isn't loaded with the others, see LATE in editor.gd. The variables above that have a `get` ask for theirs.
@@ -3419,6 +3420,8 @@ func _go_to_problem(f: Dictionary) -> void:
 		desk.take_tool("", "")
 		desk.choose([])
 		desk.take_layer(_row_for(f))
+		if _row_for(f) == "music" and _mission_sheet.media != null:
+			_mission_sheet.media.show_tab("music")
 	elif id != "" and desk.entry(id) != null:
 		var which: String = desk.row_of(id)
 		if desk.hidden.has(which):

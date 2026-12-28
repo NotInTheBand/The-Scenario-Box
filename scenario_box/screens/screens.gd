@@ -7,8 +7,8 @@ extends Node
 
 signal said(message: Dictionary)
 
-const FILES := ["look", "around", "plan", "portrait", "page", "briefing", "pause", "talk", "ending", "saved_war", "sheet", "signs", "together", "roles", "eye_room", "eye_sign", "tips", "manager", "testing", "add", "options", "sound", "music", "music_queue", "notice", "chime", "noises"]
-const AT_ONCE := ["look", "sound", "around", "tips"]        # the rest is loaded when it is first shown, or by main.gd while the main menu stands there
+const FILES := ["look", "around", "plan", "portrait", "page", "briefing", "pause", "talk", "ending", "saved_war", "sheet", "signs", "together", "roles", "eye_room", "eye_sign", "tips", "manager", "testing", "add", "options", "sound", "music", "music_queue", "notice", "chime", "noises", "heard", "no_radio", "steer", "radio_question"]
+const AT_ONCE := ["look", "heard", "sound", "around", "tips"]        # the rest is loaded when it is first shown, or by main.gd while the main menu stands there
 
 
 ## The scripts of the single screens by name, `_scripts.page`, each loaded when somebody first asks for it.
@@ -30,9 +30,12 @@ const LOOK_FOR := 20.0         # seconds of battle that a place to look at stays
 const SHOWS_FIELD := ["ready", "continued", "problem", "left", "end"]      # what takes the curtain away
 const COMES_IN := 0.3          # seconds until the briefing covers everything
 const MOST_LOOKS := 3
+const MOST_READY := 60         # recordings that Radio reads before the battle
 
 var last_look := 1.8          # how long the closing screen shows only its headline, in seconds
 var look: RefCounted
+## Hands out everything that plays something (heard.gd). Set it before `setup` to share it.
+var heard: RefCounted
 ## Plays recordings and music. `sound.use(...)` takes the player's settings.
 var sound: Node
 ## The folder with our own pictures. Set it before `setup`.
@@ -41,6 +44,12 @@ var art_home := ""
 var around: Node
 ## Says which track comes when (music.gd). There while something is played.
 var music: Node
+## What a mission has to do with the player's radio, the mod Defilade - Radio (steer.gd). Tell it with `steer.use` whether that is there.
+var steer: RefCounted:
+	get:
+		if steer == null:
+			steer = _scripts.steer.new()
+		return steer
 ## The lines about our mod manager, and the sheet behind them.
 var tips: RefCounted
 ## Gives an empty little_map.gd for the land below a sketch, see plan.gd. Not set without the editor's files.
@@ -80,6 +89,9 @@ var _manager: CanvasLayer
 var _add: CanvasLayer         # the sheet for adding a scenario
 var _options: CanvasLayer
 var _notice := ""             # what stands above the list on the page, "" for nothing
+var _radio := {}              # {trouble, version, address, folder} while we can't be heard, see `know_radio`
+var _radio_hidden := false    # the player knows, and doesn't want to read it again
+var _no_radio: CanvasLayer
 var _wait: CanvasLayer        # one line while a battle is being made ready
 var _wait_from := -1.0
 var _curtain: CanvasLayer     # from Play to the briefing, wherever the game has no picture of its own
@@ -104,17 +116,26 @@ func setup(load_script: Callable, words: Dictionary) -> bool:
 	look = _scripts.look.new()
 	look.words = words
 	look.art_home = art_home
-	sound = _scripts.sound.new()
+	if heard == null:
+		heard = _scripts.heard.new()
+		heard.by_radio = false           # only in a try: main.gd hands us one that knows the radio
+		heard.load_part = func(file: String) -> Variant: return load_script.call(file.trim_prefix("screens/"))
+	sound = heard.sound()
 	sound.line_over.connect(_line_was_heard)
 	add_child(sound)
-	around = _scripts.around.new()
-	around.bus = sound.CHANNELS.around
-	around.before = sound._make_channels
+	around = heard.around(sound)
+	if heard.by_radio and heard.radio != null:
+		heard.radio.came.connect(_use_radio)
+		heard.radio.went.connect(_use_radio)
 	add_child(around)
 	tips = _scripts.tips.new()
 	tips.setup(look, show_manager)
 	tips.wanted.connect(func(yes: bool) -> void: said.emit({m = "tips", on = yes}))
 	return true
+
+
+func _use_radio() -> void:
+	steer.use(heard.radio.now() if heard.radio != null else null)
 
 
 func use_settings(the_settings: RefCounted) -> void:
@@ -134,13 +155,13 @@ func use_settings(the_settings: RefCounted) -> void:
 # Also in the middle of a line: nobody is left with neither words nor voice.
 func _use_volumes() -> void:
 	sound.use({voices = settings.value("voices"), noises = settings.value("noises"), music = settings.value("music"), sounds = settings.value("sounds"), signals = settings.value("signals"), subtitles = settings.value("subtitles")})
-	if _talk != null and (sound.subtitles or sound.volumes.voices <= 0.0):
+	if _talk != null and (sound.subtitles or not sound.is_on("voices")):
 		_talk.show_words()
 
 
 func _sound_for(kind: String, urgent: bool) -> void:
 	if _chime == null:
-		_chime = _scripts.chime.new()
+		_chime = heard.chime()
 	sound.signal_with(_chime.of(kind), urgent)
 
 
@@ -151,6 +172,7 @@ func show_options() -> void:
 	_options = _scripts.options.new()
 	_options.look = look
 	_options.settings = settings
+	_options.by_radio = plays_by_radio()
 	_options.closed.connect(close_options)
 	_options.report.connect(func() -> void: said.emit({m = "copy_report"}))
 	add_child(_options)
@@ -206,6 +228,79 @@ func show_manager() -> void:
 func close_manager() -> void:
 	_remove(_manager)
 	_manager = null
+
+
+## Where the radio on the screen has to make way for us: see `keep_room` in game/radio.gd.
+func room() -> Variant:
+	if page_is_open() or together_is_open() or [_briefing, _ending, _wait, _curtain].any(func(one: Variant) -> bool: return one != null):
+		return true
+	return _talk.places() if _talk != null else false
+
+
+## Whether our sound goes through Defilade - Radio already, or still through players of our own.
+func plays_by_radio() -> bool:
+	return heard.by_radio
+
+
+## Whether Defilade - Radio plays what we want to be heard. {} if so, or else {"trouble", "version", "address", "folder"}, as in no_radio.gd.
+## It may come and go while the page or a battle is there.
+func know_radio(what: Dictionary) -> void:
+	var before: String = _radio.get("trouble", "")
+	_radio = what
+	var now: String = _radio.get("trouble", "")
+	if now == before:
+		return
+	close_no_radio()
+	_radio_hidden = false
+	if _briefing != null:
+		_briefing.hear(_why_unheard())
+	elif _together != null:
+		if now == "":
+			_together.note(look.say("radio.back"), true)
+		_tell_lobby()
+	elif _talk != null:
+		if now == "":
+			_talk.show_notice(look.say("radio.came"), look.ACCENT)
+		elif before == "":
+			_talk.show_notice(look.say("radio.went"), look.WARN)
+	elif _page != null:
+		if _page.before_all != null and _page.before_all.act != "":
+			_page.before_all.hide()
+		tell_page({"text": look.say("radio.back")} if now == "" else {"text": look.say("radio.%s.line" % now), "button": look.say("radio.what"), "does": show_no_radio})
+
+
+func _why_unheard() -> String:
+	return "" if _radio.is_empty() else look.say("radio.%s.line" % _radio.trouble)
+
+
+# In the lobby's own place for what isn't as it should be. Only this player reads it.
+func _tell_lobby() -> void:
+	if not _radio.is_empty():
+		_together.note(look.say("radio.lobby", {"line": look.say("radio.%s.line" % _radio.trouble)}))
+
+
+func show_no_radio() -> void:
+	if _radio.is_empty() or _no_radio != null:
+		return
+	var before: WeakRef = weakref(get_viewport().gui_get_focus_owner())
+	_no_radio = _scripts.no_radio.new()
+	_no_radio.look = look
+	for key in ["trouble", "version", "address", "folder"]:
+		_no_radio.set(key, _radio.get(key, ""))
+	_no_radio.report.connect(func() -> void: said.emit({m = "copy_report"}))
+	_no_radio.closed.connect(func() -> void:
+		close_no_radio()
+		var had = before.get_ref()
+		if had != null and had.is_visible_in_tree():
+			had.grab_focus()
+		elif _page != null:
+			_page.take_focus())
+	add_child(_no_radio)
+
+
+func close_no_radio() -> void:
+	_remove(_no_radio)
+	_no_radio = null
 
 
 func show_page(entries: Array, blocked := "") -> void:
@@ -310,10 +405,20 @@ func tell_notice(text: String) -> void:
 
 
 func _make_notice() -> Control:
-	if _notice == "":
-		return null
 	var made: Control = _scripts.notice.new()
 	made.look = look
+	if _notice == "":
+		if _radio.is_empty() or _radio_hidden:
+			made.free()
+			return null
+		made.text = look.say("radio.%s.line" % _radio.trouble)
+		made.act = look.say("radio.what")
+		made.acted.connect(show_no_radio)
+		made.hidden_by_player.connect(func() -> void:
+			_radio_hidden = true
+			made.hide()
+			_page.take_focus())
+		return made
 	made.text = _notice
 	made.copied.connect(func() -> void: said.emit({m = "copy_report"}))
 	made.hidden_by_player.connect(func() -> void:
@@ -326,6 +431,7 @@ func _make_notice() -> Control:
 
 func close_page() -> void:
 	close_manager()
+	close_no_radio()
 	close_add()
 	_remove(_options)
 	_options = null
@@ -360,7 +466,7 @@ func page_is_open() -> bool:
 
 ## Nothing of ours lies over the page.
 func page_is_in_front() -> bool:
-	return _page != null and _sheet == null and _manager == null and _add == null and _options == null
+	return _page != null and _sheet == null and _manager == null and _no_radio == null and _add == null and _options == null
 
 
 ## The window for playing together (together.gd). `blocked`: why that isn't possible. `picture`: a file of
@@ -388,6 +494,7 @@ func show_together(entries: Array, blocked := "", picture := Callable()) -> void
 			settings.put("eye_lobby", message.eye)
 		said.emit(message))
 	add_child(_together)
+	_tell_lobby()
 
 
 func close_together() -> void:
@@ -427,11 +534,14 @@ func begin_scenario(play: Dictionary) -> void:
 	end_scenario()
 	_play = play
 	_now = 0.0
-	music = _scripts.music.new()
-	music.queue = _scripts.music_queue.new()
-	music.sound = sound
+	music = heard.music(sound)
 	add_child(music)
+	if heard.by_radio:                  # its music goes through this one. Without it, it would take itself for the editor's, which asks nobody
+		music.steer = steer
+		_use_radio()
 	music.begin(_table(play.get("data")).get("music"), _sound, _play.get("sound_seconds", Callable()))
+	_ready_voices(_table(_table(play.get("data")).get("talks")).keys(), 0)
+	steer.begin(play, _words(_table(play.get("data")).get("title", "")), _briefs())
 	_talk = _scripts.talk.new()
 	_talk.look = look
 	_talk.portrait_script = _scripts.portrait
@@ -466,6 +576,7 @@ func begin_scenario(play: Dictionary) -> void:
 	if play.get("testing", false):
 		_testing = _scripts.testing.new()
 		_testing.look = look
+		_testing.steer = steer
 		_testing.grown.connect(_notes_below)
 		_testing.again.connect(func() -> void: said.emit({m = "again"}))
 		_testing.back.connect(func() -> void: said.emit({m = "leave", then = "editor"}))
@@ -493,10 +604,13 @@ func end_scenario() -> void:
 	_said_so_far = []
 	_goes_on = false
 	_asked = {}
+	var was_empty := _play.is_empty()
 	_play = {}
 	around.let_go()
 	_remove(music)
 	music = null
+	if not was_empty:
+		steer.over()
 	sound.let_go()
 
 
@@ -675,9 +789,10 @@ func show(message: Dictionary) -> bool:
 			else:
 				_talk.show_card(card, _words(message.get("sub", ""), message.get("with")), float(message.get("seconds", 5)))
 		"line":
+			_ready_voices([message.get("talk")], int(message.get("line", 1)))
 			var line := _line(message)
 			line.at = _times(message, line)
-			line.silent = _say_line(message, line) and not sound.subtitles and sound.volumes.voices > 0.0
+			line.silent = _say_line(message, line) and not sound.subtitles and sound.is_on("voices")
 			_talk.show_line(line)
 			_note_said(message, line.name, line.text, line.colour)
 		"line_end":
@@ -688,6 +803,8 @@ func show(message: Dictionary) -> bool:
 		"music", "next_track", "music_loudness":
 			if music != null:
 				music.hear(message)
+		"radio_widget":
+			steer.hear(message)
 		"sound":
 			var one := _table(_table(_table(_play.get("data")).get("sounds")).get(message.get("sound")))
 			around.play(message, one, _sounds_of(one))
@@ -765,6 +882,12 @@ func eye_asked(why: String) -> void:
 func _show_briefing() -> void:
 	_remove(_briefing)
 	_briefing = _new_briefing(_briefing_of_play())
+	_briefing.unheard = _why_unheard()
+	if steer.wishes().values().has(true):        # out of sight as long as there is nothing to choose. Radio may come while they read
+		_briefing.question = _scripts.radio_question.new()
+		_briefing.question.look = look
+		_briefing.question.steer = steer
+		_briefing.question.mission = _briefing.briefing.scenario
 	_briefing.begun.connect(func() -> void:
 		_remove(_briefing)
 		_briefing = null
@@ -802,6 +925,7 @@ func read_briefing(play: Dictionary) -> void:
 func briefing_to_read(play: Dictionary) -> CanvasLayer:
 	_play = play
 	var made := _new_briefing(_briefing_of_play())
+	made.unheard = _why_unheard()
 	_play = {}
 	made.reading = true
 	return made
@@ -1318,9 +1442,10 @@ func _picture(file: Variant) -> Texture2D:
 	return read.call(file) as Texture2D if file is String and read is Callable and read.is_valid() else null
 
 
-func _sound(file: Variant) -> AudioStream:
+# What `heard.of` gives for this file: only to be handed on to whoever plays it.
+func _sound(file: Variant) -> RefCounted:
 	var read = _play.get("sound")
-	return read.call(file) as AudioStream if file is String and read is Callable and read.is_valid() else null
+	return read.call(file) as RefCounted if file is String and read is Callable and read.is_valid() else null
 
 
 # Whether there is something to hear. Who comes in the middle of a line begins in the middle of its recording.
@@ -1328,11 +1453,31 @@ func _say_line(message: Dictionary, line: Dictionary) -> bool:
 	var stream := _sound(message.get("voice"))
 	if stream == null:
 		sound.stop_line()
-		if message.get("noises") == true and sound.volumes.noises > 0.0:
+		if message.get("noises") == true and sound.is_on("noises"):
 			sound.say_noises(_noise_maker().line(line.text, _voice_of(_person(message), str(message.get("who", ""))), line.seconds, line.by), line.by, true, line.gone)
 		return false
 	var gone: float = sound.length_of(stream) - float(message.get("seconds", 0.0))
 	return sound.say_line(stream, str(message.get("by", "near")), gone if gone > 0.5 else 0.0)
+
+
+# The recordings that come next: the first one of each talk before the battle, and then always the two after the one that is heard.
+func _ready_voices(talks: Array, spoken: int) -> void:
+	var soon: Variant = _play.get("sounds_soon")
+	if not soon is Callable or not soon.is_valid():
+		return
+	var all := _table(_table(_play.get("data")).get("talks"))
+	var files := []
+	for talk in talks:
+		var lines: Variant = _table(all.get(talk)).get("lines")
+		for line in lines.slice(spoken, spoken + (2 if spoken > 0 else 1)) if lines is Array else []:
+			if _table(line).get("voice") is String:
+				files.append(line.voice)
+	if spoken == 0 and _table(_play.get("data")).get("briefing") is Array:
+		for line in _play.data.briefing:
+			if _table(line).get("voice") is String:
+				files.append(line.voice)
+	if not files.is_empty():
+		soon.call(files.slice(0, MOST_READY))
 
 
 # The letters come with the noises, also for somebody who has them turned off: without a sound the text keeps its own pace.
@@ -1344,7 +1489,7 @@ func _times(message: Dictionary, line: Dictionary) -> PackedFloat32Array:
 
 func _noise_maker() -> RefCounted:
 	if _noises == null:
-		_noises = _scripts.noises.new()
+		_noises = heard.noises()
 	return _noises
 
 
@@ -1358,7 +1503,7 @@ func _voice_of(person: Dictionary, who: String) -> Dictionary:
 
 # For a line that is perhaps never read aloud. Static, because in the editor the briefing outlives these screens.
 static func _noises_later(maker: RefCounted, voice: Dictionary, text: String, by: String) -> Callable:
-	return func() -> AudioStream: return maker.line(text, voice, INF, by)
+	return func() -> RefCounted: return maker.line(text, voice, INF, by)
 
 
 # The noises of everybody who will talk that way, before the first of them does. `_process` makes them.
@@ -1372,7 +1517,9 @@ func _prepare_noises() -> void:
 			_noise_maker().prepare(_voice_of(_table(_table(_play.get("people")).get(line.who)), line.who), str(line.get("by", "radio")))
 
 
-func _process(_seconds: float) -> void:
+func _process(seconds: float) -> void:
+	if steer != null and music != null:
+		steer.tick(seconds)
 	if _noises != null:
 		_noises.make_some()
 

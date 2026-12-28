@@ -27,7 +27,7 @@
     "talk": "The name of a talk.",
     "seat": "The name of a seat, from `seats`. Roles are seats, too.",
     "stage": "One of `stages`.",
-    "music": "The name of an entry in `music`, or `none`.",
+    "music": "The name of an entry in `music`, or `none`, or `radio`.",
     "sound": "The name of an entry in `sounds`.",
     "sound_or_all": "The name of an entry in `sounds`, or `all`.",
     "ending": "`won`, `lost` or the name of one of `endings`.",
@@ -557,8 +557,8 @@
     "music": {
       "takes": "music",
       "may": {"fade": "time", "to": "hearer", "after": "yes_no", "back": "yes_no"},
-      "says": "Plays an entry of `music` in place of the one before, or `none`. The next step doesn't wait. If it plays already, it just goes on.",
-      "fields": {"music": "The name of the music, or `none` for silence.", "fade": "How long the change takes.", "to": "Who hears it. Left out: everybody.", "after": "Begins when the track that plays now is over. Several of them line up.", "back": "Plays it once, then what played before goes on where it was. For a fanfare or an alarm."},
+      "says": "Plays an entry of `music` in place of the one before, or `none`. The next step doesn't wait. If it plays already, it just goes on. Heard only by players who let the mission use their radio.",
+      "fields": {"music": "The name of the music, `none` for silence, or `radio`: the player's own radio goes on where it was.", "fade": "How long the change takes.", "to": "Who hears it. Left out: everybody.", "after": "Begins when the track that plays now is over. Several of them line up.", "back": "Plays it once, then what played before goes on where it was. For a fanfare or an alarm."},
       "usual": {"fade": "0:02", "after": false, "back": false},
       "example": {"music": "attack", "fade": "0:04"},
       "shown": {"after": {"true": "when the track is over", "false": ""}, "back": {"true": "then go back to what played before", "false": ""}},
@@ -621,6 +621,17 @@
       "sentence": "set the music to {music_loudness} percent[ within {fade}][, for {to}]",
       "under": "On the way",
       "menu": "Loudness of the music"
+    },
+    "radio_widget": {
+      "takes": "shown|hidden|locked",
+      "may": {"to": "hearer"},
+      "says": "Shows or hides the radio on the player's screen, or keeps it from skipping songs. Only for players who let the mission use their radio. They can bring it back and take it back at any time.",
+      "fields": {"radio_widget": "`shown`, `hidden`, or `locked`: shown, but without the button for the next song.", "to": "For whom. Left out: everybody."},
+      "example": {"radio_widget": "hidden"},
+      "shown": {"radio_widget": {"shown": "show", "hidden": "hide", "locked": "show and lock"}},
+      "sentence": "{radio_widget} the player's radio[, for {to}]",
+      "under": "On the way",
+      "menu": "Show or hide the radio"
     },
     "mark": {
       "takes": "text",
@@ -1764,6 +1775,17 @@
     "desk_positions": 2000,
     "unit_types": 60,
     "men_in_type": 12
+  },
+  "radio": {
+    "about": "Optional. What a mission wishes of the player's radio, the mod Defilade - Radio. The player is asked once, and only a yes lets the mission's music play in place of theirs. Without `radio`, a mission that has `music` asks to take over. Whoever says no hears their own music, and still every voice and every sound. So never let music alone tell something.",
+    "fields": {
+      "take_over": {"kind": "yes_no", "says": "The mission's music plays in place of the player's. Left out: yes, if the scenario has `music`."},
+      "hide_widget": {"kind": "yes_no", "says": "The radio isn't on the screen while the mission runs. A key brings it back.", "usual": false},
+      "station": {"kind": "music", "says": "An entry of `music` that everybody finds as a station on their radio while the mission runs, also after a no."},
+      "name": {"kind": "text", "says": "What the station is called. Left out: the title of the scenario.", "most": 40},
+      "dial": {"kind": "number", "says": "Where on the dial the station would like to be, in steps of 0.5. If that is taken, it gets the next free place.", "least": 30, "most": 87.5}
+    },
+    "example": { "take_over": true, "hide_widget": false, "station": "night", "name": "Night watch", "dial": 54.5 }
   },
   "gods_eye": {
     "about": "Gods Eye View: whoever plays alone, or the host of a lobby, can change the running battle from above. Every scenario allows it without saying so. `\"gods_eye\": \"no\"` forbids it, and a list allows only these parts. In a lobby it is off until the host switches it on, and everybody in it is asked before the match.",

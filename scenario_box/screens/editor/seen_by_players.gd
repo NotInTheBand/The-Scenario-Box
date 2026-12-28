@@ -45,11 +45,14 @@ func show_to(seat: String) -> void:
 	window.look.share(screens.look)
 	screens.look.big = window.look.larger
 	screens.look.larger = 1.0
+	screens.heard = window.heard
 	screens.sound = window.sound
+	if window.heard.trouble() != "":
+		screens.know_radio({"trouble": window.heard.trouble()})
 	screens.land = _land
 	_page = screens.briefing_to_read({"pack": reader.folder, "scenario": name, "data": data, "people": data.get("people", {}), "seat": seat, "words": reader.words, "units": units,
 		"picture": func(file: Variant) -> Variant: return window.look.face(files.media_reader, files.pack_reader(), file),
-		"sound": func(file: Variant) -> Variant: return files.media_reader.sound(files.pack_reader(), file),
+		"sound": func(file: Variant) -> Variant: return window.heard.of(files.media_reader).sound(files.pack_reader(), file),
 		"plan": parts["format/library.gd"].plan_of(name, data, seat, reader.words)})
 	screens.free()
 	_page.keys_say = "briefing.keys_editor"

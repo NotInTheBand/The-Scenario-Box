@@ -32,6 +32,8 @@ func play(id: String, from := 0) -> void:
 		return
 	_lines = (e.lines if e.get("lines") is Array else []).filter(func(l: Variant) -> bool: return l is Dictionary)
 	talk = id
+	if _lines.any(window._mission_sheet.talking.has_noises) or _lines.any(window._mission_sheet.talking.is_used):
+		window.heard.wanted()
 	_screen = window.scripts["screens/talk.gd"].new()
 	_screen.look = window.look
 	_screen.portrait_script = window.scripts["screens/portrait.gd"]
@@ -109,7 +111,7 @@ func _show(line: Dictionary) -> void:
 		"soldier": person.get("soldier") is bool and person.soldier, "picture": window.look.face(files.media_reader, files.pack_reader(), person.get("picture")), "by": by, "at": at, "seconds": _until - _now})
 	if talking.is_used(line):
 		window.sound.volumes.voices = 100.0
-		window.sound.say_line(files.media_reader.sound(files.pack_reader(), line.voice), by, 0.0, false)
+		window.sound.say_line(window.heard.of(files.media_reader).sound(files.pack_reader(), line.voice), by, 0.0, false)
 
 
 # What follows an answer is in triggers, so it only says which.

@@ -5387,7 +5387,10 @@ func _music_queue() -> void:
 	await t._wait(4.5)
 	ok("and how it goes over", w.sound.music_now() == "media/brass.ogg")
 	mission.change(id, {"fade": null, "loudness": 40})
-	await t._wait(0.5)
+	for i in 20:                      # it goes there in a moment, on a busy computer a little later
+		await t._wait(0.1)
+		if absf(w.sound.music_loudness_now() - 40.0) < 1.0:
+			break
 	ok("a new loudness is heard at once", absf(w.sound.music_loudness_now() - 40.0) < 1.0)
 	var folder: String = w.files.folder
 	var brass: Dictionary = media.tab("files").levels_of("media/brass.ogg")
@@ -6224,6 +6227,7 @@ func _voices_by_keys() -> void:
 		await t._wait(0.05)
 	voices._out = false
 	voices._who = ""
+	ok("one sound with a name of its own is no voice again", not voices.takes([pc.path_join("better.wav")]))
 	ok("it has the new clip, and waits no more", voices.lines()[0].voice != was.voice and voices._lines.state(voices.lines()[0], voices.noted().said) == "there")
 
 

@@ -172,6 +172,7 @@ func show_options() -> void:
 	_options = _scripts.options.new()
 	_options.look = look
 	_options.settings = settings
+	_options.by_radio = plays_by_radio()
 	_options.closed.connect(close_options)
 	_options.report.connect(func() -> void: said.emit({m = "copy_report"}))
 	add_child(_options)

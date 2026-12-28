@@ -13,6 +13,7 @@ var dry: Control
 var _told := false               # once for each window is enough, whoever only reads along needs no sound
 var _run: RefCounted             # the one that is heard
 var _around: Node
+var _effects: RefCounted         # stands before it, for sounds with a kind
 var _music: Node
 var _ears := []                  # what the player's side hears
 var _next_look := 0.0
@@ -28,6 +29,7 @@ func let_go() -> void:
 	_run.listener = Callable()
 	_run = null
 	_around.let_go()
+	_effects.let_go()
 	_music.let_go()
 	window.sound.let_go()
 
@@ -41,10 +43,11 @@ func _process(_seconds: float) -> void:
 	if _run == null:
 		return
 	_around.step(_run.t)
+	_effects.step(_run.t)
 	if _run.t >= _next_look:
 		_next_look = _run.t + _around.EVERY
 		for message in _run.engine.sounds_that_go_on():
-			_around.move(_with_spot(message))
+			_effects.move(_with_spot(message))
 
 
 func _begin(heard: RefCounted) -> void:
@@ -58,6 +61,10 @@ func _begin(heard: RefCounted) -> void:
 	if _around == null:
 		_around = window.heard.around(sound)
 		_around.ear = _ear
+		_effects = window.late.call("screens/effects.gd").new()
+		_effects.around = _around
+		_effects.ear = _ear
+		_effects.kinds = window.mission.words.get("sound_kinds", {}).get("of", {})
 		add_child(_around)
 		_music = window.heard.music(sound)
 		add_child(_music)
@@ -68,6 +75,7 @@ func _begin(heard: RefCounted) -> void:
 	_ears = ["everyone"] + led.slice(0, 1)
 	_ears.append_array(seats.keys().filter(func(n: String) -> bool: return _table(seats[n]).get("side") in _ears))
 	_around.step(_run.t)
+	_effects.step(_run.t)
 	_music.begin(_run.s.get("music"), _stream)
 	for message in _run.engine.picture():
 		_hear(message)
@@ -81,9 +89,10 @@ func _hear(message: Dictionary) -> void:
 		"sound":
 			var entry := _table(_table(_run.s.get("sounds")).get(message.sound))
 			var files: Array = entry.files if entry.get("files") is Array else [entry.get("file")]
-			_around.play(_with_spot(message), entry, files.map(_stream))
+			var streams := files.map(_stream)
+			_effects.play(_with_spot(message), entry, streams, streams.map(func(one: RefCounted) -> float: return window.sound.length_of(one) if one != null else 0.0))
 		"sound_end":
-			_around.end(message)
+			_effects.end(message)
 		"music", "next_track", "music_loudness":
 			_music.hear(message)
 		"line":

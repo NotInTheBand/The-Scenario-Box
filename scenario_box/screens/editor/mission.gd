@@ -616,6 +616,8 @@ func shown(kind: String, value: Variant) -> String:
 			return say("around.all") if name == "all" else title("sounds." + name)
 		"ending":
 			return {"won": say("mission.won"), "lost": say("mission.lost")}.get(name, title("endings." + name))
+		"sound_kind":
+			return say("around.kind_" + name)
 		"noise", "talking":
 			return say(("talking.noise_" if kind == "noise" else "talking.") + name)
 	var key := "word." + name
@@ -716,6 +718,9 @@ func options(kind: String) -> Array:
 			for n in list if list is Dictionary else {}:
 				var means: Variant = list[n]
 				out.append([str(n), shown(kind, str(n)), look.plain(str(means.get("says", "")) if means is Dictionary else str(means), 160)])
+		"sound_kind":
+			for n in words.get("sound_kinds", {}).get("of", {}):
+				out.append([str(n), shown(kind, str(n)), look.plain(str(words.sound_kinds.of[n].says), 160)])
 		_:
 			if kind.contains("|"):
 				for one in kind.split("|"):

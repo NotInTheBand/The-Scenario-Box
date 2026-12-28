@@ -2000,7 +2000,7 @@
   "map.then.lost": "die Mission ist verloren",
   "map.then.end": "die Mission endet",
   "map.then.nothing": "Ich wähle später",
-  "map.then.music": "spielt die Musik „{what}“",
+  "map.then.music": "die Musik „{what}“ spielen",
   "map.then.name": "{who} {what}",
   "map.menu.rename": "Umbenennen",
   "map.menu.used": "Wo wird es benutzt?",

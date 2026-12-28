@@ -34,7 +34,7 @@
     "thunder": { "files": ["media/thunder_1.ogg", "media/thunder_2.ogg", "media/thunder_3.ogg"], "shuffle": true, "repeat": true, "pause": "0:12", "pause_up_to": "0:25", "for": "battle" },
     "guns": { "files": ["media/guns_1.ogg", "media/guns_2.ogg", "media/guns_3.ogg"], "one": true, "repeat": true, "pause": "0:03", "pause_up_to": "0:09", "at": "front", "reach": 1500, "loudness": 80 },
     "bell": { "file": "media/bell.ogg", "repeat": 3, "at": "chapel", "reach": 250 },
-    "siren": { "file": "media/siren.ogg", "repeat": true, "at": "west_end", "reach": 300 },
+    "siren": { "file": "media/siren.ogg", "repeat": true, "at": "west_end", "reach": 300, "loudness": 50 },
     "crickets": { "file": "media/crickets.ogg", "repeat": true, "for": "won", "loudness": 60 }
   },
   "briefing": [

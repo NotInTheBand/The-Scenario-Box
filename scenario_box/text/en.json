@@ -2275,6 +2275,8 @@
   "map.goal.this.take": "Players have to take it",
   "map.goal.this.hold": "Players have to hold it for a while",
   "map.goal.this.reach": "Somebody has to get there",
+  "map.goal.these": "Players have to destroy all of them",
+  "map.goal.all_name": "All {what}",
   "map.goal.this.destroy": "Players have to destroy it",
   "map.goal.this.keep_alive": "Players have to keep them alive",
   "map.goal.this.bring": "Players have to bring them all to {place}",

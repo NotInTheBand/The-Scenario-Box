@@ -173,7 +173,7 @@ A goal is what the player sees as their task. When all goals that are needed are
 | Keep alive | A person or a group must not die. |
 | Decided by the story | Only a trigger finishes it or lets it fail. Give it an area if there is one, so that its sign stands there. |
 
-The quick way: choose an area, a group or a person on the map and press G. New goal shows all that could be one, so write a few letters of what you want.
+The quick way: choose an area, a group or a person on the map and press G. New goal shows all that could be one, so write a few letters of what you want. With several enemy groups chosen, G makes one goal: all of them have to be destroyed.
 
 - One or two goals at a time are enough. Open the next one when the first is done: choose the first one and press G, or The next goal.
 - The page of goals shows the way through the mission. Under each goal stand the triggers that have to do with it, and When it is reached adds one.

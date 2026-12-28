@@ -648,6 +648,33 @@ func can_be_goal(id: String) -> bool:
 	return mission.part_of(id) in ["groups", "people"] or mission.row_of(id) == "areas"
 
 
+## Whether these are several groups that players fight, so that one goal can be about all of them.
+func can_destroy_all(some: Array) -> bool:
+	var led: Array = mission.led_by_players()
+	return some.size() > 1 and led.size() == 1 and some.all(func(id: String) -> bool: return mission.part_of(id) == "groups" and not mission.side_of(id) in led)
+
+
+## One goal for all of them. They get one name for it, unless they have one already.
+func destroy_all(some: Array) -> void:
+	var names: Array = some.map(mission.name_of)
+	var kinds := []
+	for id in some:
+		var units: Variant = mission.entry(id).get("units")
+		kinds.append_array(units if units is Array else [])
+	var same: bool = mission.are_same(kinds)
+	var text: String = say("goal.as.destroy_unit", mission.unit_words(kinds[0], true)) if same else say("goal.as.destroy_all")
+	var called := ""
+	for n in mission.lists():
+		if mission.lists()[n].size() == names.size() and names.all(func(one: String) -> bool: return one in mission.lists()[n]):
+			called = n
+			text = say("goal.as.destroy", {"what": mission.readable(n)})
+	mission._as_one(say("do.add", {"what": say("one.goal")}), func() -> void:
+		if called == "":
+			called = mission.free_name("lists", say("goal.all_name", {"what": mission.many_name(kinds[0]) if same else say("lists.groups")}))
+			mission.set_list(called, names)
+		_new_goal({"do": "destroy", "group": called, "text": text}, true))
+
+
 ## The goal that players get once this one is reached.
 func ask_goal_after(id: String, near := _middle()) -> void:
 	ask_goal(near, "", mission.name_of(id))
@@ -732,7 +759,9 @@ func _all_goals(about := "", after := "", for_step := false, whose := "") -> Arr
 		if not mission.side_of(id) in led:
 			add.call("destroy", "group", id)
 			var way: Array = way_of(id) if about != "" else []
-			if not way.is_empty() and way[-1].get("place") is String and not goes_round(id):
+			# Whoever holds the place where they stand never gets anywhere.
+			var stays: bool = way.size() == 1 and way[0].get("do") == "hold" and mission.stands(id) is Vector2 and way[0].get("place") == mission.name_of(desk.area_at(mission.stands(id)))
+			if not way.is_empty() and not stays and way[-1].get("place") is String and not goes_round(id):
 				var stop := {"who": _their_own(id), "place": mission.title("places." + way[-1].place)}
 				all.append([{"do": "destroy", "group": mission.name_of(id), "text": say("goal.stop", stop), "never": {"enters": way[-1].place, "who": mission.name_of(id)}}, say("goal.this.stop", stop), "", desk.title_of(id)])
 	if about == "":

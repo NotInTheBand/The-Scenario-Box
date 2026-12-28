@@ -8764,6 +8764,18 @@ func _broken_silence() -> void:
 	await _until(func() -> bool: return w.found.any(func(f: Dictionary) -> bool: return f.get("id", "") == "endings.alive"), 5.0)
 	var lonely: Array = w.found.filter(func(f: Dictionary) -> bool: return f.get("id", "") == "endings.alive")
 	ok("it offers a trigger for it first", not lonely.is_empty() and w.mend.ways(lonely[0])[0][0] == say("ending.leads"))
+	# One goal about several enemies, with G.
+	var pair: Array = [w.desk.new_group("artillery", "east", Vector2(-300, 300)), w.desk.new_group("artillery", "east", Vector2(-300, 420))]
+	desk.choose(pair)
+	await t._wait(0.2)
+	await t.key(KEY_G)
+	await t._wait(0.2)
+	var all_of_them: Array = mission.all_of("goals").values().filter(func(g: Dictionary) -> bool: return g.do == "destroy")
+	ok("one goal for both: %s %s" % [all_of_them, mission.lists()], all_of_them.size() == 1 and mission.lists().get(all_of_them[0].group) == pair.map(mission.name_of) and not w.found.any(func(f: Dictionary) -> bool: return f.level == "error"))
+	edits.undo()
+	ok("one step takes both back", mission.lists().is_empty() and mission.all_of("goals").size() == 1)
+	mission.change(pair[0], {"owner": "story", "order": desk.hold_there(pair[0])})
+	ok("whoever stays can't arrive", not w.quick._all_goals(pair[0]).any(func(one: Array) -> bool: return one[0].has("never") and one[0].never.has("enters")))
 	# An enemy truck doesn't go looking for a fight, a squad does.
 	var truck: String = w.desk.new_group("truck", "east", Vector2(300, 300))
 	var foes: String = w.desk.new_group("rifles", "east", Vector2(300, 380))

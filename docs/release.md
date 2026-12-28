@@ -10,6 +10,8 @@ State: December 28, 2026. **Not ready, and it waits for Defilade - Radio.**
 
 **It needs our mod Defilade - Radio, and both are released together** (the user's decisions, December 28). From then on all sound of the Box goes through Radio: music, voices, talking noises and sounds around. Radio also works alone. It isn't built yet, so a file of the Box made before the move is a test build and never the release.
 
+The order: a version of our mod manager with the page for Radio comes before the two or together with them, and Radio and 0.1.0 together. The Box and its sound work without the manager. Only adding one's own songs to the radio needs it.
+
 ## Has to be done
 
 "In the game" means in the real Defilade, in its present version.
@@ -80,6 +82,7 @@ These need a second person with a PC and a Steam account of their own, so they s
 
 ### The release
 
+- [ ] The notice "The Scenario Box needs Defilade - Radio" stands in a box near the top of `README.md`, `README-players.txt` and the page on Nexus Mods (the user's wish, December 28), without "isn't out yet" and without the line about test copies.
 - [ ] Defilade - Radio is finished, tried in the game, and goes out together with the Box. `README.md`, `README-players.txt`, the page on Nexus Mods and the pages that "Publish" writes for makers name it as needed, with its address.
 - [ ] Everything the Box says about our mod manager is true for the version that is out by then. For makers' files that is so: 0.6.1 installs them, and only the add-on label comes with 0.6.2. Each tip in `screens/tips.gd` still has to be compared with it.
 - [ ] The Box knows the number of its own page on Nexus Mods (`BOX_PAGE` in `scenario_box/share/packer.gd`), because the texts for makers' pages lead there. So the page is begun, unseen, before the file is made.

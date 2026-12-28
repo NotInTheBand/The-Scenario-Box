@@ -4854,6 +4854,7 @@ func _in_the_mission() -> void:
 		edits.set_part([part], _example()[part])
 	w.set_work("mission")
 	w._mission_sheet.media.open_tab = "voices"         # the page keeps the tab that was open last
+	w._mission_sheet.media.tab("voices")._out = false   # and whether the box for voice programs is open: then every clip goes there
 	await t._wait(0.3)
 	await layer("triggers")
 	await t._wait(0.1)
@@ -5271,7 +5272,11 @@ func _how_they_talk() -> void:
 	await t._wait(0.1)
 	ok("a person gets noises of their own, and says something at once", mission.entry("people.riker").get("noise") == "robot" and w.sound.is_noise())
 	await t.shot("69b-a-person-and-their-noises")
-	mission.change("people.bird", {"noise": "robot", "noise_pitch": usual.pitch + 5})
+	mission.change("people.bird", {"noise": "robot"})
+	await t._wait(0.1)
+	ok("whoever gets the same kind gets another pitch by themselves", talking.sounds_like("bird") == "" and talking.voice_of("bird").kind == "robot")
+	mission.change("people.riker", {"noise_pitch": usual.pitch})
+	mission.change("people.bird", {"noise_pitch": usual.pitch + 5})
 	await t._wait(0.1)
 	ok("two who sound almost alike are named", _texts(w._right).contains(say("talking.like", {"who": "Bird"})) and talking.sounds_like("bird") == "riker")
 	mission.change("people.bird", {"noise": "squeak"})

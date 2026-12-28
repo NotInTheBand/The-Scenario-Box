@@ -2200,6 +2200,7 @@
   "map.media.tab.around": "Sounds around",
   "map.media.tab.files": "Files",
   "map.media.other_kind": "This kind of file doesn't work. Sounds can be .ogg, .mp3, .wav, .m4a, .flac or .aiff, pictures .png or .jpg.",
+  "map.media.opus": "Chat programs send voice messages as .opus. Save it as .mp3 first, with a free program such as Audacity.",
   "map.media.unreadable": "It can't be read.",
   "map.media.too_large": "It is too large.",
   "map.media.too_large_wav": "It is too large: more than 20 MB even when it is packed. Save it as .ogg or .mp3.",

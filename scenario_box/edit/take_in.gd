@@ -32,7 +32,7 @@ func from_file(path: String) -> Dictionary:
 	var is_picture := ending in PICTURES
 	var size := FileAccess.get_size(path) if FileAccess.file_exists(path) else 0
 	if not is_picture and not ending in SOUNDS:
-		out.why = "media.other_kind"
+		out.why = "media.opus" if ending == "opus" else "media.other_kind"
 	elif size <= 0:
 		out.why = "media.unreadable"
 	elif size > (MOST_PICTURE if is_picture else MOST_BYTES):

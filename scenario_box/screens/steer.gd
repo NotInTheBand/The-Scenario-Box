@@ -159,7 +159,7 @@ func _ask() -> void:
 	if not s.is_empty():
 		s.songs = s.songs.map(_sound)
 		s["mission"] = _title
-		station = radio.add_playlist(s)
+		station = radio.add_station(s) if radio.has_method("add_station") else radio.add_playlist(s)
 
 
 func _let_go() -> void:

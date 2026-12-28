@@ -70,11 +70,11 @@ func _begin(heard: RefCounted) -> void:
 	_around.step(_run.t)
 	_music.begin(_run.s.get("music"), _stream)
 	for message in _run.engine.picture():
-		_hear(message, true)
+		_hear(message)
 	_run.listener = _hear
 
 
-func _hear(message: Dictionary, later := false) -> void:
+func _hear(message: Dictionary) -> void:
 	if not message.get("to", "everyone") in _ears:
 		return
 	match message.m:
@@ -87,11 +87,11 @@ func _hear(message: Dictionary, later := false) -> void:
 		"music", "next_track", "music_loudness":
 			_music.hear(message)
 		"line":
-			_say(message, later)
+			_say(message)
 
 
-# `later`: the line has begun before. A recording goes on from there, noises wait for the next one.
-func _say(message: Dictionary, later: bool) -> void:
+# A line that has begun before, such as after a pause, goes on from there.
+func _say(message: Dictionary) -> void:
 	var lines: Variant = _table(window.mission.entry("talks." + str(message.talk))).get("lines")
 	var i := int(message.line) - 1
 	if not lines is Array or i < 0 or i >= lines.size() or not lines[i] is Dictionary:
@@ -102,8 +102,8 @@ func _say(message: Dictionary, later: bool) -> void:
 	if stream != null:
 		var gone: float = window.sound.length_of(stream) - float(message.seconds)
 		window.sound.say_line(stream, str(message.get("by", "radio")), gone if gone > 0.5 else 0.0, false)
-	elif not later and talking.has_noises(line):
-		talking.play(line, window.look.plain(window.mission.read(line.get("say", "")), 600), message.seconds)
+	elif talking.has_noises(line):
+		talking.play(line, window.look.plain(window.mission.read(line.get("say", "")), 600), message.seconds + message.get("gone", 0.0), message.get("gone", 0.0))
 
 
 # Where on the map it is now. Also a place that goes along with somebody.

@@ -5640,6 +5640,27 @@ func _sounds_go_along(trigger: String) -> void:
 		if w.sound.is_talking():
 			break
 	ok("a line is heard with its recording, at %.1f s" % w.dry.run.t, w.sound.is_talking() and not w.sound.is_noise())
+	edits.set_part(["talking"], "noises")
+	await t._wait(0.2)
+	w.dry.to_start()
+	w.dry._goal = 2.5
+	while w.dry._goal > 0.0:
+		await t._wait(0.05)
+	w.dry.play(true)
+	for i in 80:
+		await t._wait(0.05)
+		if w.sound.is_noise():
+			break
+	ok("or in noises", w.sound.is_noise())
+	await t._wait(0.5)
+	var at: float = w.sound.voice_at()
+	w.dry.play(false)
+	await t._wait(0.1)
+	ok("which are quiet in a pause", not w.sound.is_talking())
+	w.dry.play(true)
+	await t._wait(0.1)
+	ok("and then go on where they were: %.1f after %.1f s" % [w.sound.voice_at(), at], w.sound.is_noise() and absf(w.sound.voice_at() - at) < 0.35)
+	edits.set_part(["talking"], null)
 	w.leave_dry_run()
 	ok("nothing of it stays", w.dry._sound._around.heard().is_empty() and w.dry._sound._run == null)
 

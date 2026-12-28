@@ -24,7 +24,7 @@ const KINDS := {
 	"counter": {"counter": "text", "state": "text", "text": "text", "have": "number", "need": "number", "unit": "text"},
 	"mark": {"mark": "number", "text": "text", "place": "text", "at": "point", "radius": "number", "ink": "text", "spot": "spot"},
 	"look": {"place": "text", "at": "point", "radius": "number", "text": "text", "spot": "spot"},
-	"music": {"music": "text", "fade": "number", "seed": "number", "after": "yes", "back": "yes", "gone": "number"},
+	"music": {"music": "text", "fade": "number", "seed": "number", "turn": "number", "after": "yes", "back": "yes", "gone": "number"},
 	"next_track": {"fade": "number", "gone": "number"}, "music_loudness": {"loudness": "number", "fade": "number", "gone": "number"},
 	"sound": {"sound": "text", "n": "number", "seed": "number", "starts": "number", "loudness": "number", "fade": "number", "place": "text", "at": "point", "radius": "number", "spot": "spot"},
 	"sound_moves": {"n": "number", "spot": "spot"},

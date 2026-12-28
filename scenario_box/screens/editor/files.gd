@@ -656,6 +656,10 @@ func media() -> Array:
 
 
 ## Why a sound of the pack can't be played, in words, or "". Looking takes a while, so it is done again only for a file that changed.
+func has_sound(path: Variant) -> bool:
+	return _reader != null and _reader.has_sound(path)
+
+
 func why_not_media(path: String) -> String:
 	if not _reader.is_sound(path):
 		return ""

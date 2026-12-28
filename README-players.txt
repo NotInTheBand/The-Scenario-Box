@@ -5,7 +5,8 @@ Make your own missions for Defilade, play them, and share them with others.
 An unofficial community project, not made by the developer of Defilade.
 
 THIS IS AN EARLY VERSION. Parts of it were only tried outside the game so far.
-Playing together was never tried with a second person.
+Playing together is EXPERIMENTAL. It was never tried with a second person, so a match may not start, may differ
+between you, or may break off. If something goes wrong, leave through the pause menu.
 If you got it from somewhere other than https://github.com/NotInTheBand/The-Scenario-Box or a page that is linked there,
 it isn't from us.
 
@@ -26,7 +27,7 @@ To remove it, delete the folder. The game's own files are never changed.
 Make a mission
 --------------
 In the game, choose "Scenarios", then "Build your own". A guided first mission shows the way, and F1 opens the guide.
-"Play it" tries your mission at once and brings you back to the editor. "Share it" makes one .zip for others.
+"Play it" tries your mission at once and brings you back to the editor. "Publish" makes a mod of it, one .zip for Nexus Mods or a friend.
 
 The missions that come with this download are Demo Missions. They show what can be built, and you can open a copy of
 each in the editor to see how it was made. The missions to come are yours.

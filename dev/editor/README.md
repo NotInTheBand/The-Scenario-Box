@@ -47,6 +47,8 @@ It ends with "All tries passed." or names what failed, and the exit code says th
   - `guided` (the guided first mission, pressing only what the ring shows)
   - `handbook` (the guide and its chapter for each row)
   - `next_and_play` (the list of what comes next, "Play it" and the way back)
+  - `aim_by_keys` (a cross on the map, led by the arrow keys)
+  - `panels_by_keys` (F4 leads into the panels, Tab and the arrows through them)
   - `never_stuck` (what goes wrong for somebody who builds for the first time: a click beside the map, playing too early, a goal that can't be reached)
   - `views` (one trigger as sentences, nodes and script)
   - `writing_a_script` (text that isn't finished, or was changed elsewhere meanwhile)

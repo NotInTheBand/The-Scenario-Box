@@ -15,11 +15,11 @@ Main menu, **Scenarios**, **Build your own**.
 | Their first mission | Show me how | The guided first mission, see below |
 | Something new | New scenario, a name, and how to begin: empty, with every step shown, or from one of eight half-finished missions | The map picker |
 | To make another like it, or clear up | The two small buttons beside one of "Yours" | A copy with a name of its own, written when it is saved. Or it leaves the list: its folder moves to `removed`, beside `mine`, and nothing is deleted. One press brings it back as long as the editor is open |
-| A whole campaign once more, their own or the example | "Copy all" beside its name, in either list | A copy with all missions, the ways between them, people, words, sounds and dry runs, written at once under "Yours". If one of its files can't be read, nothing is copied and they are told |
-| To go on | One of "Yours", the latest first | The editor. If there is newer work that was never saved, they are asked which one they want |
-| To learn from an example | One of "Open a copy of an example" | A copy, open at its mission with the groups on the map. The example stays as it is |
+| A whole campaign once more, their own or the demo | "Copy all" beside its name, in either list | A copy with all missions, the ways between them, people, words, sounds and dry runs, written at once under "Yours". If one of its files can't be read, nothing is copied and they are told |
+| To go on | One of "Yours", the latest first, or "Open in the editor" beside it on the Scenarios page | The editor. If there is newer work that was never saved, they are asked which one they want |
+| To learn from a Demo Mission | On the Scenarios page "Open a copy in the editor" beside it, or in the editor one of "Open a copy of a Demo Mission" | A copy, open at its mission with the groups on the map. The demo stays as it is |
 
-Under each example stands what it is about. **Read the guide** opens the maker's guide.
+Under each demo stands what it is about. **Read the guide** opens the maker's guide.
 
 A **half-finished mission** (`scenario_box/starters/`) can be played as soon as it has a map: choosing one puts its groups, areas and routes on fitting ground, all turned and moved together, towns to a town and convoys along a road ([`edit/fit.gd`](../scenario_box/edit/fit.gd)). One Ctrl+Z takes back the map and all of that. If a mission that already stands on a map gets another one, the editor asks whether things should find new places or stay.
 
@@ -127,7 +127,7 @@ A talk can end with a **question** to the players, with up to four answers. **Th
 
 A recording that finds its line is evened out by itself: the silence in front and behind isn't played, and all voices are about as loud as each other. The file stays whole. **Edit** beside a sound shows how loud it is from beginning to end. There the two lines are pulled to where it should begin and end, a click listens from there, a slider makes it louder or softer, and **As recorded** takes all of that back. **Even out … voices** does it for the recordings that were there before. Music and noises are never evened out by themselves. None of this is a step for undo, because all missions of a pack share its files.
 
-The tab **Sounds around** has what the world sounds like: rain, a siren in a town, guns far away. Each entry has one file or several that take turns, and says when it plays, how often, with how much silence between, and where. Files that are numbered (`thunder_1.ogg`, `thunder_2.ogg`) become one sound when they are dropped there. **Play it when something happens** makes the trigger. On the map, a right click has **A sound from here…**, which makes the area along with it, and a dashed ring shows how far it is heard. **Listen** plays it as it sounds from close by, with long silences cut to 2 seconds.
+The tab **Sounds around** has what the world sounds like: rain, a siren in a town, guns far away. Each entry has one file or several that take turns, and says when it plays, how often, with how much silence between, and where. Files that are numbered (`thunder_1.ogg`, `thunder_2.ogg`) become one sound when they are dropped there. **Play it when something happens** makes the trigger. On the map, a right click has **A sound from here…**, which makes the area along with it, and a dashed ring shows how far it is heard. For makers without files the list has eleven ready-made ones (`scenario_box/sounds/`), which are copied into the pack and come with fitting times and distances. **Listen** plays it as it sounds from close by, with long silences cut to 2 seconds.
 
 ## 6. With Claude
 
@@ -142,6 +142,8 @@ The list of problems at the lower right follows every change. A click leads to t
 **Dry run** (F6) plays the triggers on the map without a battle. Nobody fights: the maker says who falls, who is noticed and what a player answers, with the buttons under the map or a click on a group. What a player could call for at that moment has a button on the right. **Try another answer** below a question that was answered, also by "Play it through", goes back to it. The groups walk where they are ordered. On the right stands what happened, and for each trigger that hasn't run, what it still waits for. A click on the line of time goes back or ahead. **Save as a test** keeps what they let happen and what came of it. A saved test runs again after every change and turns up among the problems when something comes out differently.
 
 **Play it through** plays the players' part, too: from goal to goal the straight way, past everything that lies between. Then **What this run shows** says whether and how the mission ends, when nothing is said or shown for a long time, which goals stay open, how many of the players meet how many enemies (the fight itself is what it can't know), what comes of it if the players do nothing at all, and which triggers never ran, with how far everybody passed from an area that one waited in. A click on a line leads there. Its steps stand in the same plan, so any of them can be taken out, or the whole kept as a test. It brings every mission that comes with the mod to a good end by itself, except *Nine Loads*, which needs four trucks that go to and fro. A group can also be **pulled** somewhere with the mouse, and walks there.
+
+**With sound:** at the speed "1× with sound" the dry run is heard: recordings and noises of those who talk, the music, and the sounds around, as one side of players would hear them. A sound at a place is louder the closer the middle of the map is to it and the closer one looks. A pause, a question and the faster speeds are quiet, and afterwards everything goes on where it would be by then. `dry_sound.gd` does it, with the same `around.gd`, `music.gd` and `sound.gd` as in the battle.
 
 **Play from here**, beside it, begins the real battle at that moment, without the briefing. Groups stand where the dry run had them, with as many as it had left. Whoever fell is gone, counted values and goals stay, and orders under way go on. Afterwards the editor shows that moment of the dry run again. "Start again" in the battle goes back to the same moment. So the end of a long mission can be tried without playing its beginning. Tried outside the game only (December 2026).
 
@@ -160,10 +162,10 @@ A try doesn't count as progress on the Scenarios page.
 
 **Still open:** every try loads the map again, also if only a trigger was changed. A try always begins at the start, so a late part of a long mission takes long to reach.
 
-## 9. Share
+## 9. Publish
 
-With nothing chosen on the mission side, **Share it** stands under the mission's name once it can be played. It asks for name and maker, for what it is about if that is missing, and from the second time on for the version and what is new. It makes one .zip with a text for Nexus Mods beside it, and has words ready for a friend who gets the file. Players add that .zip in the game ([sharing.md](sharing.md)). In a lobby nobody has to do that, because the host sends the scenario ([sending.md](sending.md)). The mod's name follows the title, unless the maker wrote another one.
+With nothing chosen on the mission side, **Publish** stands under the mission's name once it can be played. It asks for name, maker, what it is about, a picture and the version, and from the second time on for what is new and the number of its page. It makes a mod out of the mission, one .zip, and then goes through the upload to Nexus Mods step by step, with the text for the page ready to be copied. Players install it with a mod manager, add it in the game, or unpack it by hand ([sharing.md](sharing.md)). In a lobby nobody has to do that, because the host sends the scenario ([sending.md](sending.md)). The mod's name follows the title, unless the maker wrote another one.
 
 The Box opens nothing itself, because mod checks rightly ask about calls that can start programs. So paths are copied, to paste into the file manager.
 
-**Still open:** the maker has to make the page and its pictures themselves.
+**Still open:** the maker uploads it and takes the pictures themselves, and nobody has published a mission this way yet (December 2026).

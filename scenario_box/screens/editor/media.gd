@@ -107,6 +107,14 @@ func show_tab(which: String) -> void:
 	window._fill_list()
 
 
+## Shows this sound under Files, open, from wherever the maker is.
+func open_file(file: String) -> void:
+	if not visible:
+		window.desk.take_layer("music")
+	tab("files").open_alone(file)
+	show_tab("files")
+
+
 # What is chosen, in the list at the left perhaps, is on one of the tabs.
 func _follow_chosen() -> void:
 	var chosen: Array = window.desk.chosen
@@ -248,7 +256,7 @@ func voice_button(voice: Variant, done: Callable) -> Button:
 ## `done` gets the name of the file in the pack, if one came, or with `several` a list of names. `speaks`: it is for something that
 ## somebody says.
 func ask_for_files(done := Callable(), only := "", speaks := false, several := false) -> void:
-	_when_saved(func() -> void:
+	when_saved(func() -> void:
 		if is_instance_valid(_asked):
 			_asked.queue_free()
 		_asked = FileDialog.new()
@@ -270,10 +278,11 @@ static var _last_folder := ""
 func _dropped(some: PackedStringArray) -> void:
 	if not window.visible or not window.can_process() or window.mode != "map" or window.desk.edits == null or window.desk.work != "mission" or window._sheet != null or window._empty != null:
 		return
-	_when_saved(func() -> void: add_files(some))
+	when_saved(func() -> void: add_files(some))
 
 
-func _when_saved(then: Callable) -> void:
+## Files need a folder of the maker's own.
+func when_saved(then: Callable) -> void:
 	if files.is_mine():
 		then.call()
 	else:
@@ -361,6 +370,7 @@ func _add(all: Array, replace: bool, done: Callable, speaks: bool, several: bool
 		else:
 			wrong.append("%s: %s" % [look.plain(str(x.path).get_file(), 48), say(files.why) if files.why.begins_with("media.") else files.why])
 	files.look_again()
+	tab("files").newest = came
 	var found := []             # what somebody says
 	var found_a_place := 0
 	if done.is_valid():
@@ -505,24 +515,33 @@ func _exit_tree() -> void:
 # --- Choosing one --------------------------------------------------------------------------------
 
 ## The list of files of one kind, "sound" or "png". `done` gets the name in the pack, or null for none. With `several` it gets a
-## list, and many can come from the PC at once. `others` are rows that aren't files, each with what `other` gets when it is chosen.
+## list, and many can come from the PC at once. `others` are rows that aren't files, each with
+## what `other` gets when it is chosen. One with a fourth value stands below the files.
 func choose(near: Rect2, kind: String, now: Variant, done: Callable, can_go := true, speaks := false, several := false, others := [], other := Callable()) -> void:
 	files.look_again()
 	var all := [["+", say("media.from_pc"), "", ""]]
 	if now is String and now != "" and kind == "sound":
 		all.append([">", say("media.play"), "", ""])
+		if files.is_mine() and files.why_not_media(now) == "":
+			all.append(["~", say("clip.change"), "", ""])
 	if now is String and can_go:
 		all.append(["-", say("media.without"), "", ""])
 	for one in others:
-		all.append(["=" + one[0], one[1], one[2], ""])
+		if one.size() < 4:
+			all.append(["=" + one[0], one[1], one[2], ""])
 	for f in files.media():
 		if f.sound == (kind == "sound"):
 			all.append([f.file, look.plain(f.file.get_file(), 48), look.clock(ceilf(f.seconds)) if f.sound else "", ""])
+	for one in others:
+		if one.size() == 4:
+			all.append(["=" + one[0], one[1], one[2], ""])
 	window.blank.choose_from(near, all, say("list.search"), func(one: String) -> void:
 		if one == "+":
 			ask_for_files.call_deferred(done, kind, speaks, several)
 		elif one == ">":
 			play(now)
+		elif one == "~":
+			open_file.call_deferred(now)
 		elif one.begins_with("="):
 			other.call(one.substr(1))
 		else:

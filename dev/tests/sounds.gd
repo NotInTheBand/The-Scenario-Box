@@ -17,6 +17,19 @@ class Catcher extends Logger:
 		errors.append("%s:%d %s %s" % [file, line, code, rationale])
 
 
+func _tracks_alike() -> void:
+	var clips: GDScript = load("res://scenario_box/edit/clips.gd")
+	var one := func(level: float, peak: float) -> Dictionary:
+		var levels := PackedFloat32Array()
+		levels.resize(200)
+		levels.fill(level)
+		return {"levels": levels, "peak": peak}
+	check(clips.alike([one.call(-10.0, -2.0), one.call(-20.0, -8.0)]) == [-5.0, 5.0], "they meet in the middle")
+	check(clips.alike([one.call(-10.0, -2.0), one.call(-20.0, -3.0)]) == [-8.0, 2.0], "but none so loud that it crackles")
+	check(clips.alike([one.call(-15.0, -3.0), one.call(-15.4, -3.0), one.call(-80.0, -80.0)]) == [0.0, 0.0, 0.0], "small differences and silence stay")
+	check(clips.alike([]) == [], "none at all")
+
+
 func _initialize() -> void:
 	await process_frame      # so that players of sounds have a tree to be in
 	OS.add_logger(catcher)
@@ -32,6 +45,7 @@ func _initialize() -> void:
 	_packed_small()
 	_evened()
 	_clips_of_a_pack()
+	_tracks_alike()
 	OS.remove_logger(catcher)
 	# The engine itself complains about some of the damaged ones, which is fine. Our own scripts mustn't.
 	_at_random()
@@ -294,6 +308,8 @@ func _unpacked_m4a() -> void:
 	for i in 4: other[at + i] = "alac".unicode_at(i)
 	check(take(other).why.contains("can't be read"), "one that is packed in another way says so: %s" % take(other).why)
 	check(take(b.slice(0, b.size() / 2)).why != "", "half a file is refused")
+	var lossless := take(FileAccess.get_file_as_bytes("res://dev/tests/sounds/lossless.m4a"))
+	check(lossless.why == "" and lossless.data == take(FileAccess.get_file_as_bytes("res://dev/tests/sounds/low.flac")).data, "what an iPhone saves as Lossless comes out as it went in: %s" % lossless.why)
 
 
 func _packed_small() -> void:
@@ -354,6 +370,9 @@ func _evened() -> void:
 	var noisy := levels.duplicate()
 	for i in noisy.size(): noisy[i] = maxf(noisy[i], -50.0)
 	check(clips.speech(noisy, 4.73).distance_to(part) < 0.02, "a room with a hum is told from a voice")
+	for i in noisy.size():
+		if i > 160 and i < 300 and i % 20 < 8: noisy[i] = -80.0
+	check(clips.speech(noisy, 4.73).distance_to(part) < 0.02, "also if there is nothing at all between the words")
 
 
 ## The same for the kinds that we unpack ourselves.
@@ -366,14 +385,15 @@ func _taken_at_random() -> void:
 	var ima: PackedByteArray = media.wav_file(tone(44100, 0.05), 44100, 1)
 	ima.encode_u16(20, 17)
 	ima.encode_u16(32, 256)
-	var good := [FileAccess.get_file_as_bytes("res://dev/tests/sounds/low.flac"), aiff(turned), ima, FileAccess.get_file_as_bytes("res://dev/tests/sounds/two.m4a")]
+	var good := [FileAccess.get_file_as_bytes("res://dev/tests/sounds/low.flac"), aiff(turned), ima, FileAccess.get_file_as_bytes("res://dev/tests/sounds/two.m4a"),
+		FileAccess.get_file_as_bytes("res://dev/tests/sounds/lossless.m4a")]
 	var through := 0
 	var before := Time.get_ticks_msec()
 	var longest := 0
-	for i in 800:
-		var b: PackedByteArray = good[i % 4].duplicate()
+	for i in 1000:
+		var b: PackedByteArray = good[i % 5].duplicate()
 		for k in dice.randi_range(1, 8):
-			b[dice.randi() % (b.size() if i % 8 < 4 else 100 if i % 4 < 3 else 900)] = dice.randi() % 256
+			b[dice.randi() % (b.size() if i % 10 < 5 else 100 if i % 5 < 3 else 900)] = dice.randi() % 256
 		var now := Time.get_ticks_msec()
 		var x := take(b)
 		longest = maxi(longest, Time.get_ticks_msec() - now)
@@ -382,7 +402,7 @@ func _taken_at_random() -> void:
 			if media.look_through(x.data).why != "":
 				check(false, "damage %d made something that can't be played" % i)
 	OS.remove_logger(catcher)
-	check(through > 100, "of 800 damaged files %d get through, in %d ms, the longest in %d" % [through, Time.get_ticks_msec() - before, longest])
+	check(through > 100, "of 1000 damaged files %d get through, in %d ms, the longest in %d" % [through, Time.get_ticks_msec() - before, longest])
 
 
 ## A pack with sounds of all kinds and what pack.json says about them.

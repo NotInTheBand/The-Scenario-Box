@@ -8,12 +8,13 @@ signal line_over                     # a recording has reached its end by itself
 
 const CHANNELS := {"voices": "ScenarioBoxVoices", "radio": "ScenarioBoxRadio", "noises": "ScenarioBoxNoises", "music": "ScenarioBoxMusic", "around": "ScenarioBoxAround", "signals": "ScenarioBoxSignals"}
 const SETS := {"music": "music", "voices": "voices", "noises": "noises", "around": "sounds", "signals": "signals"}     # channel -> the player's setting for it
-const UNDER_VOICES := {"music": 0.4, "around": 0.7}     # how loud these stay while somebody speaks
+const UNDER_VOICES := {"music": 0.4, "around": 0.5}     # how loud these stay while somebody speaks
 const STANDS_STILL := 0.3            # seconds without a step of the battle until a recording waits, too
 const SILENT := 0.0001
+const USUAL := {"voices": 100.0, "noises": 80.0, "music": 70.0, "sounds": 80.0, "signals": 25.0}      # what a player hears who has set nothing
 
 ## From the player's settings. One number from 0 to 100 for each name in SETS. Without `subtitles` a line's text goes while its recording plays.
-var volumes := {"voices": 100.0, "noises": 60.0, "music": 70.0, "sounds": 80.0, "signals": 25.0}
+var volumes := USUAL.duplicate()
 var subtitles := true
 
 var _voice: AudioStreamPlayer
@@ -77,6 +78,11 @@ func say_line(stream: AudioStream, by := "near", from := 0.0, with_battle := tru
 	_voice.finished.connect(_line_is_over)
 	_voice.play(from)
 	return true
+
+
+## How long a recording is, in seconds, without what "clips" cut off.
+static func heard_of(stream: AudioStream) -> float:
+	return minf(stream.get_meta("to", INF), stream.get_length()) - stream.get_meta("from", 0.0)
 
 
 ## The noises of a line (noises.gd), in place of a recording. After a pause they go on where the text is.
@@ -345,6 +351,7 @@ func _make_channels() -> void:
 				cut.cutoff_hz = 380.0 if cut is AudioEffectHighPassFilter else 3400.0
 				cut.db = AudioEffectFilter.FILTER_12DB
 				AudioServer.add_bus_effect(i, cut)
+			AudioServer.set_bus_volume_db(i, 3.0)       # about what a voice loses by that
 	_set_volumes()
 
 

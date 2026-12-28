@@ -179,7 +179,7 @@ func check(folder: String, scenario: String, absent := []) -> String:
 	c.setup(r, func(p): return part(p))
 	c.check()
 	for f in r.found:
-		if f.level == "error": return f.text
+		if c.keeps_from_playing(f): return f.text
 	return "" if r.scenarios.has(scenario) else "no scenario"
 
 
@@ -1014,6 +1014,33 @@ func test_already_here() -> void:
 	hosted()
 	var g := computer(2, "Bo"); g.packs = ["res://dev/tests/night_bridge"]; come_in(g, "Bo"); pass_time(5.0)
 	is_true(g.room.taker.state == "ready" and g.room.pack == "res://dev/tests/night_bridge", "no question when it is installed already")
+
+
+# The host's copy lacks a recording and its music. One player has both files, another gets the pack from the host.
+func test_the_host_lacks_sounds() -> void:
+	var theirs := home + "/theirs/night_bridge"; var hosts := home + "/hosts/night_bridge"
+	copy(ProjectSettings.globalize_path("res://dev/tests/night_bridge"), theirs)
+	var file := theirs + "/scenarios/bridge.json"
+	var s: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(file))
+	s["music"] = {"calm": {"files": ["media/calm.ogg", "media/night.ogg"], "for": "battle"}}
+	s.talks["lost"] = {"lines": [{"who": "hale", "say": "Hello.", "voice": "media/hello.ogg"}]}
+	put(file, JSON.stringify(s, "", false))
+	copy(theirs, hosts)
+	copy(ProjectSettings.globalize_path("res://test_scenarios/test_range/media"), theirs + "/media")
+	var sound: String = Array(DirAccess.get_files_at(theirs + "/media")).filter(func(n): return n.ends_with(".ogg"))[0]
+	for n in ["calm", "night", "hello"]:
+		DirAccess.copy_absolute(theirs + "/media/" + sound, theirs + "/media/%s.ogg" % n)
+	var h := hosted(hosts)
+	var has := computer(2, "Bo"); has.packs = [theirs]; come_in(has, "Bo")
+	var gets := computer(3, "Cy"); come_in(gets, "Cy")
+	pass_time(6.0)
+	is_true(has.room.taker.state == "ready" and has.room.pack == theirs, "whoever has the sounds plays with their own copy: %s %s" % [has.room.taker.state, has.room.taker.why])
+	gets.room.taker.yes()
+	pass_time(10.0)
+	is_true(gets.room.taker.state == "ready" and gets.room.pack != "", "and the pack of the host is good without them: %s %s" % [gets.room.taker.state, gets.room.taker.why])
+	is_true(h.room.start() == "" and h.said.back().m == "play_host", "the host starts: %s" % [h.said])
+	meeting.state = "ready"; has.room.match_open(); gets.room.match_open(); pass_time(1.0)
+	is_true(has.said.back().m == "play_guest" and has.said.back().pack == theirs and gets.said.back().m == "play_guest", "and both follow")
 
 
 func test_without_steams_functions() -> void:

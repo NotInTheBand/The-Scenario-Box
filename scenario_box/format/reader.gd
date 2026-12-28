@@ -100,15 +100,20 @@ func open(from: String) -> bool:
 	return true
 
 
-func say(level: String, file: String, where: String, text: String, near := "") -> void:
+## `goes_on`: a mistake for the maker that keeps nobody from playing, such as a sound or picture that is missing.
+func say(level: String, file: String, where: String, text: String, near := "", goes_on := false) -> void:
 	if found.is_empty():
 		_wrong_files = {}
-	# Remarks can't push out mistakes: every file with an error keeps one, or it would count as good.
-	if found.size() >= MOST_FOUND and (level != "error" or _wrong_files.has(file)):
+	# Remarks can't push out mistakes: every file with an error keeps one, or it would count as good. A mistake that keeps nobody
+	# from playing is like a remark here.
+	var stops := level == "error" and not goes_on
+	if found.size() >= MOST_FOUND and (not stops or _wrong_files.has(file)):
 		return
-	if level == "error":
+	if stops:
 		_wrong_files[file] = true
 	var f := {"level": level, "file": file, "where": where, "text": text}
+	if goes_on:
+		f["goes_on"] = true
 	if near != "":
 		f["near"] = near
 	found.append(f)

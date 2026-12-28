@@ -140,6 +140,12 @@ func test_back_again() -> void:
 	q.play("horn", 0, 0.0, true, true)
 	same(heard(q, 20), [[0, "a"], [10, "horn"], [13, "b"]], "after a track, then the next one")
 	q = queue(all)
+	q.play("m")
+	q.pass_by(3.0)
+	q.play("horn", 0, 2.0, false, true)
+	q.play("m")
+	same([q.now.file, q.now.at], ["a", 5.0], "what gets softer for two seconds goes on after them")
+	q = queue(all)
 	q.play("horn", 0, 0.0, false, true)
 	same(heard(q, 10), [[0, "horn"], [4, ""]], "from silence back to silence")
 	q.play("one")
@@ -323,9 +329,18 @@ func test_played() -> void:
 	same(sound.music_now(), "a", "what waits is not heard yet")
 	check(await until(func() -> bool: return sound.music_now() == "c") and sound._music.stream.loop_mode == AudioStreamWAV.LOOP_FORWARD, "then it is, and turns round by itself")
 	await wait(0.5)
+	var long_one: AudioStreamPlayer = sound._music
 	leads.hear({"m": "music", "music": "horn", "fade": 0.0, "back": true})
 	same([sound.music_now(), sound._music.stream.loop_mode], ["horn", AudioStreamWAV.LOOP_DISABLED], "a horn")
 	check(await until(func() -> bool: return sound.music_now() == "c") and sound.music_at() > 0.3, "and on where it was: %s" % sound.music_at())
+	check(sound._music == long_one and not long_one.stream_paused, "it only stood still, so nothing had to be looked for in the file")
+	leads.hear({"m": "music", "music": "horn", "fade": 0.1, "back": true})
+	await wait(0.2)
+	check(long_one.stream_paused and sound.music_now() == "horn", "it stands still once it is silent")
+	leads.hear({"m": "music", "music": "a", "fade": 0.0})
+	check(long_one.is_queued_for_deletion() and sound._rests == null, "and goes if something else comes instead")
+	leads.hear({"m": "music", "music": "one", "fade": 0.0})
+	await wait(0.7)
 	leads.hear({"m": "music", "music": "other", "fade": 0.0})
 	check(sound.music_now() == "c" and sound.music_at() > 0.3 and absf(sound._music.volume_linear - 0.3) < 0.01, "the same file under another name goes on, with its loudness")
 	leads.hear({"m": "music_loudness", "loudness": 40, "fade": 0.1})
@@ -390,7 +405,7 @@ func test_coming_in_late() -> void:
 		[[{"m": "music", "music": "one", "gone": 65.0}], "c", 5.0],
 		[[{"m": "music", "music": "m", "gone": 15.0}, {"m": "next_track", "gone": 12.0}], "b", 12.0],
 		[[{"m": "music", "music": "one", "gone": 20.0}, {"m": "music", "music": "horn", "back": true, "gone": 2.0}], "horn", 2.0],
-		[[{"m": "music", "music": "one", "gone": 20.0}, {"m": "music", "music": "horn", "back": true, "gone": 10.0}], "c", 17.0],
+		[[{"m": "music", "music": "one", "gone": 20.0}, {"m": "music", "music": "horn", "back": true, "gone": 10.0}], "c", 19.0],      # it was heard for two more seconds while it got softer
 		[[{"m": "music", "music": "m", "gone": 20.0}, {"m": "music", "music": "one", "after": true, "fade": 0.0, "gone": 18.0}], "c", 10.0],
 		[[{"m": "music", "music": "m", "gone": 28.0}, {"m": "music", "music": "one", "after": true, "fade": 4.0, "gone": 16.0}, {"m": "music_loudness", "loudness": 40.0, "fade": 50.0, "gone": 1.0}], "c", 2.0],
 		[[{"m": "music", "music": "m", "gone": 20.0}, {"m": "music", "music": "", "gone": 1.0}], "", -1.0]]

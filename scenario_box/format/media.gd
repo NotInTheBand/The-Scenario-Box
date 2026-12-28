@@ -22,18 +22,21 @@ static var _table := PackedInt64Array()
 static var _good_heads := {}            # fingerprints of tables that were read before: a program writes the same ones each time
 
 var _sounds := {}                       # [folder, file] -> {"stream", "bytes"}
+var _lengths := {}                      # [folder, file] -> seconds, also of those that are no longer in `_sounds`
 var _pictures := {}                     # [folder, file] -> Texture2D or null
 
 
 ## Frees everything. A changed file is read anew after this.
 func forget() -> void:
 	_sounds.clear()
+	_lengths.clear()
 	_pictures.clear()
 
 
 ## After its entry in "clips" was changed.
 func forget_one(reader: RefCounted, file: String) -> void:
 	_sounds.erase([reader.folder, file])
+	_lengths.erase([reader.folder, file])
 
 
 ## A sound of the open pack, or null if there is none or it isn't fit to be played. `reader` is a reader.gd with the pack open.
@@ -59,7 +62,18 @@ func sound(reader: RefCounted, file: Variant) -> AudioStream:
 				all -= _sounds[other].bytes
 				_sounds.erase(other)
 		_sounds[key] = {"stream": made, "bytes": bytes.size()}
+		_lengths[key] = maxf(minf(made.get_meta("to", INF), made.get_length()) - made.get_meta("from", 0.0), 0.0) if made != null else 0.0
 	return _sounds[key].stream
+
+
+## How long it is heard, 0 if it can't be. That is known also of one that no longer stays in memory: a queue asks for all of its
+## tracks at once, and reading twenty of them again would make the battle jerk.
+func seconds(reader: RefCounted, file: Variant) -> float:
+	if reader == null or not file is String:
+		return 0.0
+	if not _lengths.has([reader.folder, file]):
+		sound(reader, file)
+	return _lengths.get([reader.folder, file], 0.0)
 
 
 ## Any sound that is made as usual, ready to be played, or null. The engine gets only what `look_through` gives.

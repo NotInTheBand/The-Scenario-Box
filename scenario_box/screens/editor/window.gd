@@ -985,6 +985,7 @@ func _make_right() -> Control:
 	leads = scripts.leads.new()
 	leads.window = self
 	advice = scripts.advice.new()
+	desk.advice = advice
 	missions = scripts.missions.new()
 	missions.window = self
 	begin = scripts.begin.new()
@@ -1381,13 +1382,14 @@ func _process(seconds: float) -> void:
 		_wait_check -= seconds
 		if _wait_check < 0.0:
 			check()
-			if _tests_late:
-				_tests_late = false
-				tests.start_again()
+	# In pictures of their own: getting ready takes as long as the check itself.
+	elif _tests_late and _wait_check < 0.0 and not hand.busy() and not _is_pressing():
+		_tests_late = false
+		tests.start_again()
+	elif tests.go_on():
+		tests_changed()
 	_follow_helper(seconds)
 	dry.go_on(seconds)
-	if tests.go_on():
-		tests_changed()
 	# The game can't look at another map while it shows one.
 	if _wait_survey >= 0.0 and not hand.busy() and not mode in ["walking", "loading"]:
 		_wait_survey -= seconds
@@ -1740,14 +1742,22 @@ func set_work(now: String) -> void:
 	view.work = now
 	if now == "mission":
 		_list_kind = "things"
+	_all_comes = true
 	desk.set_work(now)
+	_all_comes = false
 	_show_field()
 	refresh_all()
+	if mode == "walking":
+		_show_hint()
+	_show_row()
 	_wait_check = 0.0
 
 
+var _all_comes := false              # everything is about to be filled anyway
+
+
 ## What has no place on the map gets a sheet over it. The map keeps its place and size behind it.
-func _fill_mission() -> void:
+func _fill_mission(with_sheet := true) -> void:
 	var on: bool = desk.edits != null and not mode in ["loading", "dry"] and desk.has_sheet(desk.layer) and _pick.is_empty()
 	_mission_sheet.visible = on
 	_side_box.modulate.a = 0.0 if mode == "dry" else 1.0
@@ -1760,7 +1770,8 @@ func _fill_mission() -> void:
 	_find.placeholder_text = _say("list.find" if desk.work == "map" else "list.find_all")
 	if on:
 		_where.visible = false           # it tells where the pointer is on the map
-		_mission_sheet.fill()
+		if with_sheet:
+			_mission_sheet.fill()
 
 
 ## Asks for a click on something of this kind. `done` gets its name, or a new area for a click on empty ground.
@@ -3427,6 +3438,7 @@ func _mark_chosen() -> void:
 
 
 func _chosen_changed() -> void:
+	var here_too: bool = not desk.more_comes and not _all_comes
 	if _no_longer_writing():
 		check.call_deferred()
 	hand.point = -1
@@ -3434,8 +3446,9 @@ func _chosen_changed() -> void:
 	view.refresh()
 	if found.size() > 1 and _problems_for != desk.chosen:
 		_fill_problems.call_deferred()          # later, because the click may have been on one of them
-	_details.fill()
-	if _mission_sheet.visible:
+	if here_too:
+		_details.fill()
+	if here_too and _mission_sheet.visible:
 		_mission_sheet.fill()
 	for row in _list.get_children():
 		if row.has_meta("id"):
@@ -3446,11 +3459,14 @@ func _chosen_changed() -> void:
 
 
 func _layer_changed() -> void:
-	_fill_mission()
+	if _all_comes:
+		return
+	_fill_mission(not desk.more_comes)
 	_fill_layers()
 	_fill_strip()
 	_fill_list()
-	_details.fill()
+	if not desk.more_comes:
+		_details.fill()
 	_show_field()
 	view.refresh()
 	if mode == "walking":
@@ -5068,6 +5084,9 @@ func _fill_lost(into: Control, lost: Array) -> void:
 			var scenario: Dictionary = files.take_kept(one.file)
 			if not scenario.is_empty():
 				work_on(scenario, false)
+				if not mission.all_of("groups").is_empty():
+					set_work("mission")
+				_fit_opened()
 				_take_scripts(one.file))
 		b.custom_minimum_size.y = 40
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT

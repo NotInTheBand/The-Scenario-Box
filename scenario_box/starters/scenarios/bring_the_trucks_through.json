@@ -54,7 +54,7 @@
   },
   "briefing": [
     { "say": "Two trucks have to get to the end of this road.", "who": "sergeant", "look": "end" },
-    { "say": "There's a wood beside it. We'd rather not know what's in there.", "who": "sergeant", "look": "hideout" },
+    { "say": "There's good cover beside it. We'd rather not know what's in there.", "who": "sergeant", "look": "hideout" },
     { "draw": "circle", "at": "hideout", "ink": "red", "text": "Raiders?" }
   ],
   "talks": {

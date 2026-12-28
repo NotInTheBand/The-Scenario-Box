@@ -153,6 +153,22 @@ func _address(page: int) -> String:
 	return load_part.call("format/library.gd").address(page)
 
 
+## What several missions are about, in words that the maker has written already: the campaign's, or else those of the mission it
+## begins with. "" if there are none.
+func about_all(reader) -> String:
+	var begins: Variant = reader.scenarios.keys()[0] if not reader.scenarios.is_empty() else null
+	if reader.campaigns.size() == 1:
+		var campaign: Dictionary = reader.campaigns.values()[0]
+		var said: String = reader.words(campaign.get("about", "")).strip_edges()
+		if said != "":
+			return said
+		var missions: Variant = campaign.get("missions")
+		var first: Variant = missions.get(campaign.get("start")) if missions is Dictionary else null
+		if first is Dictionary and reader.scenarios.has(first.get("scenario")):
+			begins = first.scenario
+	return reader.words(reader.scenarios[begins].get("about", "")).strip_edges() if begins != null else ""
+
+
 ## For the page on Nexus Mods: {"name", "summary", "description" (with its [b] and [list]), "version", "changes"}.
 func page(reader) -> Dictionary:
 	var card: Dictionary = load_part.call("share/shelf.gd").card(reader.folder)
@@ -166,7 +182,9 @@ func page(reader) -> Dictionary:
 	var out := "[b]%s[/b]\n\n" % _line(name)
 	if about.size() > 1 and card.about != "":
 		first = _plain(card.about)
-		out += first + "\n\n"
+		# The words of one of the missions stand there again below.
+		if not about.any(func(one: Dictionary) -> bool: return one.about == first):
+			out += first + "\n\n"
 	if about.size() == 1:
 		out += "%s\n\n%s" % [first, about[0].facts + "\n\n" if about[0].facts != "" else ""]
 	else:

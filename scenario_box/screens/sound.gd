@@ -13,6 +13,7 @@ const FOR_NOISES := 0.8              # noises need no more than this part of it:
 const STAYS_DOWN := 1.2              # seconds until the others come back, or they would swell up between two lines
 const APART := 0.25                  # seconds that noises may be away from their text, when the battle runs slower or faster than the clock
 const STANDS_STILL := 0.3            # seconds without a step of the battle until a recording waits, too
+const NEAR_ENOUGH := 1.0             # seconds that the place of a resting piece may be off
 const SILENT := 0.0001
 const USUAL := {"voices": 100.0, "noises": 60.0, "music": 70.0, "sounds": 80.0, "signals": 25.0}      # what a player hears who has set nothing
 
@@ -30,6 +31,8 @@ var _noise := false                  # the voice is noises
 var _said_at := 0.0                  # when they began, by the battle's clock
 var _early := false                  # they wait for their text
 var _music: AudioStreamPlayer        # the one that plays or comes
+var _rests: AudioStreamPlayer        # one that stands still, to go on after `_music`
+var _rests_file := ""
 var _file := ""
 var _quiet := 0.0                    # 0 to 1: how far the others have gone down for somebody who speaks
 var _since_said := INF               # seconds since somebody spoke
@@ -132,28 +135,52 @@ func _line_is_over() -> void:
 # --- Music -------------------------------------------------------------------------------------------
 
 ## In place of what plays now, or silence with null. `loudness` from 1 to 100. `turns`: round and round, without a gap.
-## `fade`: how long the change takes. `from`: seconds into it. Which file comes when is worked out in music.gd.
-func play_music(stream: AudioStream, file := "", loudness := 100.0, turns := false, fade := 2.0, from := 0.0) -> void:
+## `fade`: how long the change takes. `from`: seconds into it. `later`: the file that goes on after this one. If it plays now, it only
+## stands still meanwhile: to begin an .mp3 in its middle takes the engine a tenth of a second, and the battle would jerk.
+## Which file comes when is worked out in music.gd.
+func play_music(stream: AudioStream, file := "", loudness := 100.0, turns := false, fade := 2.0, from := 0.0, later := "") -> void:
+	var rested := _rests if stream != null and file == _rests_file and file != "" else null
+	if rested != null:
+		if absf(rested.get_playback_position() - _part_of(stream).x - from) < NEAR_ENOUGH:
+			_rests = null
+		else:
+			rested = null
 	if _music != null:
-		_fade(_music, SILENT, fade, true)
+		if later != "" and later == _file and _rests == null and rested == null:
+			_rests = _music
+			_rests_file = _file
+			_fade(_music, SILENT, fade, _stand_still.bind(_music))
+		else:
+			_fade(_music, SILENT, fade, _remove.bind(_music))
 		_music = null
+	if _rests != null and later != _rests_file:
+		_remove(_rests)
+		_rests = null
 	_file = ""
 	if stream == null:
 		return
 	_file = file
 	_make_channels()
-	_music = _player(stream.duplicate(), CHANNELS.music)       # its own, so that nobody else's begins to turn
 	_part = _part_of(stream)
+	if rested != null:
+		_music = rested
+		_music.stream_paused = false
+		music_turns(turns)
+		_fade(_music, clampf(loudness, 1.0, 100.0) / 100.0 * gain_of(stream), fade)
+		return
+	_music = _player(stream.duplicate(), CHANNELS.music)       # its own, so that nobody else's begins to turn
 	music_turns(turns)
 	var mine := _music
 	_music.finished.connect(func() -> void:
 		if _music == mine:
 			_music = null
 			_file = ""
+		if _rests == mine:
+			_rests = null
 		_remove(mine))
 	_music.volume_linear = SILENT
 	_music.play(_part.x + from)
-	_fade(_music, clampf(loudness, 1.0, 100.0) / 100.0 * gain_of(stream), fade, false)
+	_fade(_music, clampf(loudness, 1.0, 100.0) / 100.0 * gain_of(stream), fade)
 
 
 ## Whether what plays begins again by itself. Also while it plays.
@@ -194,7 +221,7 @@ func _is_cut() -> bool:
 ## How loud one track is, while it plays.
 func music_loudness(loudness: float, fade: float) -> void:
 	if _music != null:
-		_fade(_music, clampf(loudness, 1.0, 100.0) / 100.0 * gain_of(_music.stream), fade, false)
+		_fade(_music, clampf(loudness, 1.0, 100.0) / 100.0 * gain_of(_music.stream), fade)
 
 
 func music_loudness_now() -> float:
@@ -215,19 +242,25 @@ func music_now() -> String:
 	return _file
 
 
-func _fade(player: AudioStreamPlayer, to: float, seconds: float, then_gone: bool) -> void:
+# Only if it is still the one that rests: it may be wanted again while it still gets softer.
+func _stand_still(player: AudioStreamPlayer) -> void:
+	if player == _rests:
+		player.stream_paused = true
+
+
+func _fade(player: AudioStreamPlayer, to: float, seconds: float, then := Callable()) -> void:
 	if player.has_meta("fade"):
 		player.get_meta("fade").kill()
 	if seconds <= 0.0:
 		player.volume_linear = to
-		if then_gone:
-			_remove(player)
+		if then.is_valid():
+			then.call()
 		return
 	# A tween of its own node goes with it.
 	var tween := player.create_tween().set_ignore_time_scale(true)
 	tween.tween_property(player, "volume_linear", to, seconds)
-	if then_gone:
-		tween.tween_callback(_remove.bind(player))
+	if then.is_valid():
+		tween.tween_callback(then)
 	player.set_meta("fade", tween)
 
 
@@ -310,6 +343,7 @@ func let_go() -> void:
 		_remove(child)
 	_voice = null
 	_music = null
+	_rests = null
 	_chime = null
 	_file = ""
 	_quiet = 0.0

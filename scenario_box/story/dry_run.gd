@@ -227,6 +227,22 @@ func is_running() -> bool:
 	return t < _end and not engine.ended()
 
 
+## Whether it goes on past its time until the countdowns that are running have run out, with a minute for what comes of it.
+## Never past `most` seconds in all.
+func wait_for_clocks(most: float) -> bool:
+	if engine.ended():
+		return false
+	var left := 0.0
+	for n in engine._m.falling:
+		var now: Variant = engine._value(n)
+		if now is int or now is float:
+			left = maxf(left, float(now))
+	if left <= 0.0 or t + left > most:
+		return false
+	_end = t + left + 60.0
+	return true
+
+
 func step() -> void:
 	while not _then.is_empty() and _seconds(_then[0].at) <= t:
 		_happens(_then.pop_front())
@@ -854,7 +870,7 @@ static func _along(way: Array, part: float) -> Array:
 func _flies(n: String) -> bool:
 	for u: String in s.groups[n].get("units", []):
 		var kind := u.get_slice(":", 0)
-		if not str(s.get("unit_types", {}).get(kind, {}).get("from", kind)) in FLYING:
+		if not str(s.get("unit_types", {}).get(kind, {}).get("unit", kind)) in FLYING:
 			return false
 	return groups[n].vehicles > 0
 

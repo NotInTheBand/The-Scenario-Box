@@ -50,6 +50,7 @@ var _later := []               # notices that came while the title was there: [t
 var _goals_box: PanelContainer
 var _goals_list: VBoxContainer
 var _goals_title: Label
+var _only_extras := false          # nothing else is left, and the list has a heading of its own for them
 var _counters_list: VBoxContainer
 var _counters := {}
 var _calls_box: VBoxContainer
@@ -792,7 +793,7 @@ func places() -> Array[Rect2]:
 
 func _show_boxes() -> void:
 	_counters_list.visible = not _counters.is_empty()
-	_goals_title.visible = not _goals.is_empty()
+	_goals_title.visible = not _goals.is_empty() and not _only_extras
 	_goals_list.visible = not _goals.is_empty()
 	_calls_box.visible = _call_buttons.values().any(func(b: Button) -> bool: return b.visible)
 	_rules[0].visible = _counters_list.visible and _goals_list.visible
@@ -816,6 +817,8 @@ func _show_goals() -> void:
 	var apart: bool = _tight > 1 and open_ones.any(func(name: String) -> bool: return _goals[name].get("optional", false))
 	# What wins the battle stands above the extras, also when it came later.
 	open_ones = open_ones.filter(func(name: String) -> bool: return not _goals[name].get("optional", false)) + open_ones.filter(func(name: String) -> bool: return _goals[name].get("optional", false))
+	_only_extras = apart and _goals[open_ones[0]].get("optional", false)
+	_goals_title.visible = not _goals.is_empty() and not _only_extras
 	_goals_list.add_theme_constant_override("separation", 10 if _tight < 3 else 5)
 	_settles = INF
 	for name in names:

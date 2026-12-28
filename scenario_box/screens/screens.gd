@@ -43,6 +43,7 @@ var art_home := ""
 ## Plays what a scenario lets one hear of the surroundings.
 var around: Node
 var effects: RefCounted            # effects.gd: sounds with a kind go through it to `around`
+var _door: RefCounted
 var hearing: CanvasLayer           # hearing.gd: listening as one's own character, and the marks around them
 ## Says which track comes when (music.gd). There while something is played.
 var music: Node
@@ -1610,11 +1611,13 @@ func use_ears() -> void:
 		around.ear = from
 
 
-## What another mod may do with the sounds of this mission (sound_door.gd). One for each who asks.
+## What another mod may do with the sounds of this mission (sound_door.gd). The same one for all who ask, because it numbers the sounds
+## and counts how many there are in a second.
 func sound_door() -> RefCounted:
-	var made: RefCounted = _scripts.sound_door.new()
-	made.setup(self)
-	return made
+	if _door == null:
+		_door = _scripts.sound_door.new()
+		_door.setup(self)
+	return _door
 
 
 ## An entry of `sounds` of the mission that runs, or null.

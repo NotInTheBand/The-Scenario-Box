@@ -1345,7 +1345,6 @@ func _radio() -> void:
 			_say("warning", "radio.take_over", "The scenario plays \"%s\", but doesn't ask to take over the player's radio. So nobody hears it there." % played[0])
 
 
-## What is heard around: every entry of `sounds`.
 # With `hear_from`, a role without a person hears from the camera.
 func _who_hears() -> void:
 	for n in _part("seats"):
@@ -1355,6 +1354,7 @@ func _who_hears() -> void:
 			_say("warning", "seats.%s" % str(n).left(60), "Whoever has this role hears the battle from the camera, because no \"person\" belongs to it.")
 
 
+## What is heard around: every entry of `sounds`.
 func _sounds() -> void:
 	var all := _part("sounds")
 	var about: Dictionary = w.parts.sounds.fields

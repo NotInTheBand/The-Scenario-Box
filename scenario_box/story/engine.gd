@@ -36,7 +36,7 @@ const TOLD := ["text", "sub", "say", "title", "why"]         # texts for players
 const MOST_SOUNDS := 100        # kept for those who come later
 const SOUND_OVER := 600.0       # seconds after which a sound that ends by itself is surely over
 const IN_THE_EAR := 3.0             # seconds for which `hears` stays true, as long as `shot_at`
-const MOST_NOISES := 12             # that somebody can hear at once, the newest
+const MOST_NOISES := 12             # places of one sound at which it can be heard at once, the newest. Another sound never takes their room
 const POINT := 30.0             # radius of a point that is no place, in metres
 
 ## Goals for as long as it takes: whoever wins before the time is up has reached them.
@@ -1499,18 +1499,20 @@ func sounds_that_go_on() -> Array:
 
 
 ## What people on the battlefield can hear now: [{"sound", "place" or "at", "carries"}], the newest first. That is what `carries`, and
-## began a moment ago or goes on without end. It never asks whether a player heard it, because that differs from screen to screen.
+## began a moment ago or goes on without end. The same one at the same place counts once. It never asks whether a player heard it, because that differs from screen to screen.
 func noises() -> Array:
 	var out := []
+	var places := {}        # sound -> [where it is heard], those without end apart from the others
 	for i in range(_m.sounds.size() - 1, -1, -1):
 		var one: Dictionary = _m.sounds[i]
 		var carries: float = s.get("sounds", {}).get(one.sound, {}).get("carries", 0.0)
 		if carries > 0.0 and (one.has("place") or one.has("at")) and one.starts <= _m.t and (_goes_on_for_ever(one) or _m.t - one.starts < IN_THE_EAR):
-			var made := {"sound": one.sound, "carries": carries}
-			made["place" if one.has("place") else "at"] = one.get("place", one.get("at"))
-			out.append(made)
-			if out.size() >= MOST_NOISES:
-				break
+			var there = one.get("place", one.get("at"))
+			var known: Array = places.get_or_add([one.sound, _goes_on_for_ever(one)], [])
+			if there in known or known.size() >= MOST_NOISES:
+				continue
+			known.append(there)
+			out.append({"sound": one.sound, "carries": carries, ("place" if one.has("place") else "at"): there})
 	return out
 
 

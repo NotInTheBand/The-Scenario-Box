@@ -401,10 +401,22 @@ func _hears(who: String, sound: String) -> bool:
 	if _heard_at != _clock:
 		_heard_at = _clock
 		_heard = noises.call() if noises.is_valid() else []
-	for x in _heard:
-		if sound in ["", x.sound] and _all_of(who).any(func(n): return near(n, x.at, x.far) > 0):
-			return true
+	var wanted := _heard.filter(func(x: Dictionary) -> bool: return sound in ["", x.sound])
+	if wanted.is_empty():
+		return false
+	for n in _all_of(who):
+		for u in _ears_of(n):
+			var at := Vector2(u.global_position.x, u.global_position.z)
+			for x in wanted:
+				if at.distance_squared_to(Vector2(x.at.x, x.at.z)) <= x.far * x.far:
+					return true
 	return false
+
+
+# The men, and vehicles with a crew of their own: others that sit in one are among the men anyway.
+func _ears_of(n: String) -> Array:
+	var crewed: Array = field.able(groups[n].vehicles).filter(func(v): return field.crew_of(v) > 0) if groups.has(n) else []
+	return field.able(_men_of(n)) + crewed
 
 
 func _shot_at(n: String) -> bool:

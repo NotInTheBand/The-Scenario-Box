@@ -271,6 +271,19 @@ func test_who_hears_it() -> void:
 	check(heard.max() == 1 and heard[-1] == 0, "nothing is left after it has ended")
 
 
+func test_none_takes_the_room_of_another() -> void:
+	var engine: Object = load("res://scenario_box/story/engine.gd").new()
+	engine.s = {"sounds": {"siren": {"repeat": true, "carries": 120.0}, "gun": {"carries": 60.0}, "glass": {"carries": 25.0}}}
+	engine._m = {"t": 100.0, "sounds": [{"sound": "siren", "place": "town", "starts": 1.0}, {"sound": "glass", "at": [5, 5], "starts": 97.5}]}
+	for i in 40:
+		engine._m.sounds.append({"sound": "gun", "place": "hill", "starts": 98.0 + i * 0.04})
+	check(engine.noises().map(func(x): return x.sound) == ["gun", "glass", "siren"], "a volley from one place is one: %s" % [engine.noises()])
+	for i in 40:
+		engine._m.sounds.append({"sound": "gun", "at": [i, 0], "starts": 99.0})
+	var now: Array = engine.noises()
+	check(now.size() == engine.MOST_NOISES + 2 and now.any(func(x): return x.sound == "siren") and now.any(func(x): return x.sound == "glass") and now[0].at == [39, 0], "and from many places the newest: %d" % now.size())
+
+
 func test_near_enough_in_the_battle() -> void:
 	var watch: Object = load("res://scenario_box/game/watch.gd").new()
 	var man := OurMan.new()
@@ -289,6 +302,12 @@ func test_near_enough_in_the_battle() -> void:
 	one.at = Vector3.ZERO
 	man.dead = true
 	check(not ask.call("guards"), "the dead hear nothing")
+	watch.groups.guards.vehicles = [OurMan.new(), OurMan.new()]
+	check(ask.call("guards"), "a crew does")
+	watch.field.crews = 0
+	check(not ask.call("guards"), "an empty vehicle doesn't")
+	watch.groups.guards.vehicles.map(func(v): v.free())
+	watch.groups.guards.vehicles = []
 	man.dead = false
 	watch.noises = Callable()
 	check(not ask.call("guards"), "without sounds")
@@ -302,7 +321,8 @@ class OurMan extends Node3D:
 
 class OurField extends RefCounted:
 	func able(units: Array) -> Array: return units.filter(func(u): return not u.dead)
-	func crew_of(_v) -> int: return 2
+	var crews := 2
+	func crew_of(_v) -> int: return crews
 
 
 func test_a_mission() -> void:

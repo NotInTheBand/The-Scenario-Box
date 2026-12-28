@@ -15,7 +15,6 @@ const LEAST := 0.8                   # seconds that a mark stays in full, howeve
 const FADES := 1.2                   # seconds in which it goes
 const MOST_KNOWN := 60
 const WIDE := 15.0                   # metres at which a sound comes fully from one side, for somebody on foot
-const STANDS_STILL := 0.3            # seconds without a step of the battle, until the marks wait, too
 
 var look: RefCounted
 var kinds := {}                      # name -> its entry in words.json
@@ -30,7 +29,6 @@ var instead := Callable()
 
 var _all := []                       # [{"n", "name", "where", "sign", "spot", "loud", "reach", "radius", "from", "holds", "goes_on"}]
 var _time := 0.0                     # of the battle
-var _since_step := 0.0
 var _page: OurMarks
 
 
@@ -127,8 +125,6 @@ func end(is_meant: Callable) -> void:
 func step(battle_time: float) -> void:
 	if battle_time < _time:
 		_all.clear()
-	if battle_time != _time:
-		_since_step = 0.0
 	_time = battle_time
 
 
@@ -170,8 +166,7 @@ func _shown(from: Vector3, turned: Basis) -> Array:
 	return some
 
 
-func _process(passed: float) -> void:
-	_since_step += passed
+func _process(_passed: float) -> void:
 	var marks := [] if _all.is_empty() else shown()
 	if marks.is_empty():
 		if not _page.marks.is_empty():

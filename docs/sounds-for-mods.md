@@ -20,7 +20,7 @@ Ask when a battle begins and let go of it afterwards. Everything here is for thi
 | `is_from_person() -> bool` | Whether this player hears from the character and sees marks. They can switch it off at any time, so ask each time |
 
 - `play` takes an entry with a `kind` or without one. With a kind, the [limits](format.md#kinds-of-sounds) hold and the files take turns. `repeat` doesn't count here.
-- At most 60 calls of `play` and `mark` count in a second.
+- At most 60 calls of `play` and `mark` count in a second, those of all mods together.
 - Give a mark only for what the player may know. A mark shows where something is, also behind a wall.
 - While our mod Defilade - Radio plays the Box's sounds, everything is silent without it. The marks don't need it.
 

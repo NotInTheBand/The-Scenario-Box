@@ -71,10 +71,13 @@ func let_go() -> void:
 
 ## Another loudness for what plays, while the maker tries it.
 func loudness_now(loudness: Variant) -> void:
-	if not queue.now.is_empty():
-		queue.now.loudness = clampf(_number(loudness, 100.0), 1.0, 100.0)
-		if absf(sound.music_loudness_now() - queue.now.loudness) > 0.5:
-			sound.music_loudness(queue.now.loudness, 0.1)
+	if queue.now.is_empty():
+		return
+	# Not what is heard at this moment: a track that just fades in may pass by there.
+	var before := _number(queue.now.get("loudness"), 100.0)
+	queue.now.loudness = clampf(_number(loudness, 100.0), 1.0, 100.0)
+	if absf(before - queue.now.loudness) > 0.5:
+		sound.music_loudness(queue.now.loudness, 0.1)
 
 
 ## Plays from a few seconds before a track gives way to the next.

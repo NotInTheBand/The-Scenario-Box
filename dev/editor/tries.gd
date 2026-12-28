@@ -5392,6 +5392,14 @@ func _music_queue() -> void:
 	mission.change(id, {"fade": null, "loudness": 40})
 	await t._wait(0.5)
 	ok("a new loudness is heard at once", absf(w.sound.music_loudness_now() - 40.0) < 1.0)
+	music.player.sound.music_loudness(100.0, 1.0)
+	while w.sound.music_loudness_now() < 60.0:
+		await t._wait(0.02)
+	music.player.queue.now.loudness = 100.0            # it fades in, and is about as loud now as the maker wants it
+	music.player.loudness_now(w.sound.music_loudness_now())
+	var wanted: float = music.player.now().loudness
+	await t._wait(0.4)
+	ok("also in the middle of a fade", absf(w.sound.music_loudness_now() - wanted) < 1.0)
 	var folder: String = w.files.folder
 	var brass: Dictionary = media.tab("files").levels_of("media/brass.ogg")
 	media.tab("files")._levels["%s %d %d" % [folder.path_join("media/drums.ogg"), FileAccess.get_size(folder.path_join("media/drums.ogg")), FileAccess.get_modified_time(folder.path_join("media/drums.ogg"))]] = \
@@ -5678,6 +5686,7 @@ func _own_recordings() -> void:
 	var some := [put.call("gate_1.wav", _wav_of_voice(maker, 0.05, 0.8, 1.2)), put.call("gate_2.mp3", FileAccess.get_file_as_bytes(tests.path_join("low.mp3"))),
 		put.call("gate_3.flac", FileAccess.get_file_as_bytes(tests.path_join("low.flac"))),
 		put.call("gate_4.m4a", FileAccess.get_file_as_bytes(tests.path_join("two.m4a"))), put.call("wind.wav", _wav_of_voice(maker, 0.05, 0.5, 0.5))]
+	media.tab("voices").again = {"another_1": "media/another_1.ogg"}       # marked in another mission, where it still counts
 	media.add_files(some)
 	ok("the window goes on while files are looked through", media.is_working())
 	await _files_are_in()

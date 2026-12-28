@@ -774,7 +774,7 @@ func _warn_of_enemies(groups: Array) -> void:
 func _make_warning() -> void:
 	var there := {"enters": values.place, "who": values.who}
 	var id := _trigger(say("warning.name", {"what": mission.title("sounds." + values.sound), "where": mission.title("places." + values.place)}), there, [
-		{"sound": values.sound, "at": values.place}, {"wait_until": {"not": there.duplicate()}}, {"stop_sound": values.sound, "at": values.place, "fade": "0:03"}, {"wait": "0:10"}])
+		{"sound": values.sound, "at": values.place}, {"while": there.duplicate(), "do": [{"wait_until": {"not": there.duplicate()}, "give_up": "5:00"}]}, {"stop_sound": values.sound, "at": values.place, "fade": "0:03"}, {"wait": "0:10"}])
 	if id != "":
 		mission.change("events." + id, {"repeat": {"rest": "0:01"}})
 

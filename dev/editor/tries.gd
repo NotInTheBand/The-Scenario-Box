@@ -4850,6 +4850,7 @@ func _in_the_mission() -> void:
 	for part in _example():
 		edits.set_part([part], _example()[part])
 	w.set_work("mission")
+	w._mission_sheet.media.open_tab = "voices"         # the page keeps the tab that was open last
 	await t._wait(0.3)
 	await layer("triggers")
 	await t._wait(0.1)
@@ -5308,6 +5309,7 @@ func _music_queue() -> void:
 		DirAccess.copy_absolute(from.path_join("calm.ogg" if n != "alarm" else "tense.ogg"), pc.path_join(n + ".ogg"))
 	if not w.files.is_mine():
 		w.files.save(edits.scenario)
+	edits.set_part(["music"], {})
 	await layer("music")
 	sheet.media.show_tab("music")
 	var media: Control = sheet.media
@@ -5554,7 +5556,7 @@ func _ready_sounds() -> void:
 	await _take("siren")
 	await t._wait(0.3)
 	await t.shot("sounds_around_trigger")
-	ok("a new trigger gets one by typing alone: %s" % [mission.entry(desk.chosen[0])], mission.entry(desk.chosen[0]).get("do") == [{"sound": "siren"}] and mission.entry("sounds.siren") == {"file": "media/siren.ogg", "repeat": 3, "reach": 600})
+	ok("a new trigger gets one by typing alone: %s" % [mission.entry(desk.chosen[0])], mission.entry(desk.chosen[0]).get("do") == [{"sound": "siren"}] and mission.entry("sounds.siren") == {"file": "media/siren.ogg", "repeat": 3, "reach": 600, "loudness": 50})
 	await escape(3)
 	for part in ["sounds", "events"]:
 		edits.set_part([part], before[part])
@@ -5584,8 +5586,8 @@ func _ready_sounds() -> void:
 	await t.shot("sounds_around_warning_full")
 	await t.push(say("ready.go"))
 	await t._wait(0.6)
-	var warns: Array = mission.ids("triggers").filter(func(id: String) -> bool: return mission.entry(id).get("folder") == say("ready.warning"))
-	ok("it is one trigger, without a mistake", warns.size() == 1 and not w.found.any(func(f: Dictionary) -> bool: return str(f.where).begins_with(warns[0])))
+	var warns: Array = mission.ids("triggers").filter(func(id: String) -> bool: return JSON.stringify(mission.entry(id).get("do")).contains("\"stop_sound\":\"siren\""))
+	ok("it is one trigger, without a mistake: %s %s" % [warns, w.found.filter(func(f: Dictionary) -> bool: return str(f.where).begins_with("events.")).map(func(f: Dictionary) -> String: return f.where + " " + f.text)], warns.size() == 1 and not w.found.any(func(f: Dictionary) -> bool: return str(f.where).begins_with(warns[0])))
 	await escape(3)
 	for part in ["sounds", "events"]:
 		edits.set_part([part], before[part])
@@ -5966,16 +5968,19 @@ func _sounds_and_faces() -> void:
 ## Clips from a voice program, whose names say nothing about our lines: one for each line, and one long one with all of them.
 func _voices() -> void:
 	await _in_the_mission()
-	var pc: String = t.at.path_join("strange")
+	var pc: String = t.at.path_join("strange/voices")
 	DirAccess.make_dir_recursive_absolute(pc)
 	edits.set_part(["people"], {"hale": {"name": "Capt. Hale", "side": "west"}, "orlov": {"name": "Orlov", "side": "west"}})
 	var texts := ["The road is watched. Keep your heads down.", "Copy.", "How many do you see?", "Two trucks and a dozen men, maybe more behind the barn.", "Then we wait for dark.", "And if they move before that?"]
 	var long := [2.9, 0.5, 1.4, 3.6, 1.5, 2.0]
 	edits.set_part(["talks"], {"road": {"lines": range(6).map(func(i: int) -> Dictionary: return {"who": "hale" if i % 2 == 0 else "orlov", "say": texts[i]})}})
 	edits.set_part(["briefing"], [])
+	edits.set_part(["endings"], {})
 	await layer("music")
 	var media: Control = sheet.media
 	var voices: RefCounted = media.tab("voices")
+	voices._out = false
+	voices._who = ""
 	if not w.files.is_mine():
 		await t.key(KEY_S, true)
 		await t._wait(0.3)
@@ -5991,6 +5996,7 @@ func _voices() -> void:
 	await t.shot("69-voices-out")
 	await t.push(say("lines.copy"))
 	ok("the text of one person goes out", DisplayServer.get_name() == "headless" or DisplayServer.clipboard_get() == "[long pause]".join([texts[0] + "\n\n", "\n\n" + texts[2] + "\n\n", "\n\n" + texts[4]]))
+	var before: int = w.files.media().size()
 	# What comes back is called after the hour and the voice.
 	var paths := []
 	for i in [4, 0, 2]:
@@ -6000,14 +6006,14 @@ func _voices() -> void:
 	w.get_window().files_dropped.emit(PackedStringArray([pc]))
 	w.get_window().files_dropped.emit(PackedStringArray([paths[1]]))
 	await _looked_at(voices)
-	ok("nothing is changed before the maker has seen it", w._sheet != null and voices.lines().all(func(l: Dictionary) -> bool: return l.voice == null) and w.files.media().is_empty())
+	ok("nothing is changed before the maker has seen it", w._sheet != null and voices.lines().all(func(l: Dictionary) -> bool: return l.voice == null) and w.files.media().size() == before)
 	await t.shot("69-which-clip")
 	ok("the voice is his", voices.clips_in.clips.by_voice == {"George": "hale"})
 	await t.push(say("lines.in.take", {"count": 3}))
 	await t._wait(0.2)
 	var have: Array = voices.lines().map(func(l: Dictionary) -> Variant: return l.voice)
 	ok("three clips are on their lines: %s" % [have], have == ["media/road_1_the_road_is_watched.qoa", null, "media/road_3_how_many_do_you.qoa", null, "media/road_5_then_we_wait_for.qoa", null])
-	ok("each is the right one", range(3).all(func(i: int) -> bool: return absf(w.files.pack_reader().whole_seconds(w.files.media()[i].file) - long[i * 2] - 0.6) < 0.2))
+	ok("each is the right one", range(3).all(func(i: int) -> bool: return absf(w.files.pack_reader().whole_seconds(str(have[i * 2])) - long[i * 2] - 0.6) < 0.2))
 	ok("and evened out", not w.files.clip(have[0]).is_empty())
 	ok("and whose voice it was is known the next time", voices.noted().names == {"hale": "George"})
 	edits.undo()
@@ -6142,14 +6148,16 @@ func _voices() -> void:
 	await t.click(w._sheet.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.text == say("menu.remove"))[0].get_global_rect().get_center())
 	await t._wait(0.1)
 	var left: Array = w.files.media().map(func(f: Dictionary) -> String: return f.file)
-	ok("they go, and those in use stay: %s of %s" % [left, used.keys()], left.all(func(f: String) -> bool: return used.has(f)) and voices.lines().all(func(l: Dictionary) -> bool: return l.voice == null or l.voice in left))
+	voices._out = false
+	voices._who = ""
+	ok("they go, and those in use stay: %s of %s" % [left, used.keys()], left.all(func(f: String) -> bool: return used.has(f) or f.ends_with(".png")) and voices.lines().all(func(l: Dictionary) -> bool: return l.voice == null or l.voice in left))
 
 
 # From a mission with 40 lines to the voiced one, by somebody who has never done it: in large letters and without a mouse. Then ten
 # lines change.
 func _voices_by_keys() -> void:
 	await _in_the_mission()
-	var pc: String = t.at.path_join("strange")
+	var pc: String = t.at.path_join("strange/by_keys")
 	DirAccess.make_dir_recursive_absolute(pc)
 	edits.set_part(["people"], {"hale": {"name": "Capt. Hale", "side": "west"}, "orlov": {"name": "Orlov", "side": "west"}, "vega": {"name": "Vega", "side": "west"}})
 	var words := "the men wait behind the barn until night comes over the river and nobody sees them go home with six trucks".split(" ")
@@ -6158,9 +6166,12 @@ func _voices_by_keys() -> void:
 		talks["talk_%d" % k] = {"lines": range(5).map(func(i: int) -> Dictionary: return {"who": ["hale", "orlov", "hale", "vega", "orlov"][i], "say": " ".join(words.slice(k + i, k + i + 3 + (k * 7 + i * 5) % 10)) + "."})}
 	edits.set_part(["talks"], talks)
 	edits.set_part(["briefing"], [])
+	edits.set_part(["endings"], {})
 	await layer("music")
 	var media: Control = sheet.media
 	var voices: RefCounted = media.tab("voices")
+	voices._out = false
+	voices._who = ""
 	if not w.files.is_mine():
 		await t.key(KEY_S, true)
 		await t._wait(0.3)
@@ -6242,6 +6253,8 @@ func _voices_by_keys() -> void:
 	await t._wait(0.3)
 	while media.is_working():
 		await t._wait(0.05)
+	voices._out = false
+	voices._who = ""
 	ok("it has the new clip, and waits no more", voices.lines()[0].voice != was.voice and voices._lines.state(voices.lines()[0], voices.noted().said) == "there")
 
 

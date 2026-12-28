@@ -9,9 +9,12 @@ signal line_over                     # a recording has reached its end by itself
 const CHANNELS := {"voices": "ScenarioBoxVoices", "radio": "ScenarioBoxRadio", "noises": "ScenarioBoxNoises", "music": "ScenarioBoxMusic", "around": "ScenarioBoxAround", "signals": "ScenarioBoxSignals"}
 const SETS := {"music": "music", "voices": "voices", "noises": "noises", "around": "sounds", "signals": "signals"}     # channel -> the player's setting for it
 const UNDER_VOICES := {"music": 0.4, "around": 0.5}     # how loud these stay while somebody speaks
+const FOR_NOISES := 0.8              # noises need no more than this part of it: nobody has to make out words in them
+const STAYS_DOWN := 1.2              # seconds until the others come back, or they would swell up between two lines
+const APART := 0.25                  # seconds that noises may be away from their text, when the battle runs slower or faster than the clock
 const STANDS_STILL := 0.3            # seconds without a step of the battle until a recording waits, too
 const SILENT := 0.0001
-const USUAL := {"voices": 100.0, "noises": 80.0, "music": 70.0, "sounds": 80.0, "signals": 25.0}      # what a player hears who has set nothing
+const USUAL := {"voices": 100.0, "noises": 60.0, "music": 70.0, "sounds": 80.0, "signals": 25.0}      # what a player hears who has set nothing
 
 ## From the player's settings. One number from 0 to 100 for each name in SETS. Without `subtitles` a line's text goes while its recording plays.
 var volumes := USUAL.duplicate()
@@ -25,9 +28,11 @@ var _battle_time := -1.0
 var _held := false
 var _noise := false                  # the voice is noises
 var _said_at := 0.0                  # when they began, by the battle's clock
+var _early := false                  # they wait for their text
 var _music: AudioStreamPlayer        # the one that plays or comes
 var _file := ""
 var _quiet := 0.0                    # 0 to 1: how far the others have gone down for somebody who speaks
+var _since_said := INF               # seconds since somebody spoke
 var let_gone := 0                    # how often everything was stopped, so that music.gd doesn't take it for the end of a track
 var _part := Vector2(0.0, INF)       # what is heard of the file, in seconds: "clips" in pack.json can cut off its ends
 var _turns := false
@@ -80,19 +85,15 @@ func say_line(stream: AudioStream, by := "near", from := 0.0, with_battle := tru
 	return true
 
 
-## How long a recording is, in seconds, without what "clips" cut off.
-static func heard_of(stream: AudioStream) -> float:
-	return minf(stream.get_meta("to", INF), stream.get_length()) - stream.get_meta("from", 0.0)
-
-
 ## The noises of a line (noises.gd), in place of a recording. After a pause they go on where the text is.
-func say_noises(stream: AudioStream, by := "near", with_battle := true) -> bool:
-	if volumes.noises <= 0.0 or not say_line(stream, "near", 0.0, with_battle):
+func say_noises(stream: AudioStream, by := "near", with_battle := true, from := 0.0) -> bool:
+	if volumes.noises <= 0.0 or not say_line(stream, "near", from, with_battle):
 		return false
 	_voice.bus = CHANNELS.noises
 	_voice.volume_linear = {"shout": 1.4, "thought": 0.6}.get(by, 1.0)
 	_noise = true
-	_said_at = _battle_time
+	_early = false
+	_said_at = _battle_time - from
 	return true
 
 
@@ -265,7 +266,10 @@ func _process(seconds: float) -> void:
 			_held = still
 			_voice.stream_paused = still
 			if _noise and not still:
-				_voice.seek(clampf(_battle_time - _said_at, 0.0, _voice.stream.get_length() - 0.01))
+				_early = false
+				_noises_to_text()
+		elif _noise and _with_battle and not still:
+			_keep_to_text()
 		if not still and _voice_end < _voice.stream.get_length() and _voice.get_playback_position() >= _voice_end:
 			_line_is_over()
 	# A little before the end, because a picture can come too late for it.
@@ -276,10 +280,27 @@ func _process(seconds: float) -> void:
 			_remove(_music)
 			_music = null
 			_file = ""
-	var wanted := 1.0 if _voice != null and not _held else 0.0
+	_since_said = 0.0 if _voice != null and not _held else _since_said + seconds
+	var wanted := _quiet if _since_said < STAYS_DOWN else 0.0
+	if _since_said == 0.0:
+		wanted = FOR_NOISES if _noise else 1.0
 	if _quiet != wanted:
-		_quiet = move_toward(_quiet, wanted, seconds * 3.3)
+		_quiet = move_toward(_quiet, wanted, seconds * (3.3 if wanted > _quiet else 1.2))
 		_set_volumes()
+
+
+# A big battle can run slower than the clock, and then its text does, too. So noises wait a moment now and then, or jump ahead.
+func _keep_to_text() -> void:
+	var ahead := _voice.get_playback_position() - (_battle_time - _said_at)
+	if ahead < -APART:
+		_noises_to_text()
+	elif _early != (ahead > (0.0 if _early else APART)):
+		_early = not _early
+		_voice.stream_paused = _early
+
+
+func _noises_to_text() -> void:
+	_voice.seek(clampf(_battle_time - _said_at, 0.0, _voice.stream.get_length() - 0.01))
 
 
 ## Stops everything and gives the game its list of channels back as it was. Waits for no later frame.
@@ -292,6 +313,7 @@ func let_go() -> void:
 	_chime = null
 	_file = ""
 	_quiet = 0.0
+	_since_said = INF
 	_level = 1.0
 	_level_to = 1.0
 	for name_ in CHANNELS.values():

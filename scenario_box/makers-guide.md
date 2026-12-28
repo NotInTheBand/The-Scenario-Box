@@ -295,7 +295,7 @@ A phone is good enough. Speak close to it, in a room with curtains or clothes, a
 - Record somebody on the radio plainly. The game makes it sound like a radio.
 - With many files, search for a name or for whoever uses it. "Used by nothing" shows only the rest. What you added last stands at the top.
 - Lines that were recorded once more leave their older files behind. Delete … sounds that nothing uses, under Files, clears them away at once. With many files it is there once you press "Used by nothing".
-- Recordings that aren't .mp3 or .ogg become .qoa, a fifth of the size, and you hardly hear a difference. Size counts for friends who get the mission from you in the lobby: one sound can have 4 MB, all together 32 MB. That is about half an hour of recordings from a phone.
+- Recordings that aren't .mp3 or .ogg become .qoa, a fifth of the size, and you hardly hear a difference. If the microphone was recorded for one ear only, it is heard in both. Size counts for friends who get the mission from you in the lobby: one sound can have 4 MB, all together 32 MB. That is about half an hour of recordings from a phone.
 
 ### Music
 

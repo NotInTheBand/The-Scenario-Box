@@ -7,18 +7,19 @@ extends RefCounted
 const MOST_SHOWN := 60
 const LONGEST_PAUSE := 2.0          # seconds, while a maker listens: nobody wants to wait for the next thunder
 ## Sounds of our own for whoever has none (scenario_box/sounds, made by dev/sounds/make.py): how many files, and how each is played.
+# All of them are equally loud by numbers (`even` in dev/sounds/make.py), so `loudness` is what fits each beside the others.
 const READY := {
-	"rain": [1, {"repeat": true, "for": "battle"}],
-	"wind": [1, {"repeat": true, "for": "battle", "loudness": 60}],
-	"thunder": [3, {"repeat": true, "for": "battle", "shuffle": true, "pause": "0:08", "pause_up_to": "0:30"}],
+	"rain": [1, {"repeat": true, "for": "battle", "loudness": 50}],
+	"wind": [1, {"repeat": true, "for": "battle", "loudness": 50}],
+	"thunder": [3, {"repeat": true, "for": "battle", "shuffle": true, "pause": "0:08", "pause_up_to": "0:30", "loudness": 70}],
 	"guns": [3, {"repeat": true, "for": "battle", "shuffle": true, "pause": "0:05", "pause_up_to": "0:25", "loudness": 60}],
-	"birds": [1, {"repeat": true, "for": "battle", "loudness": 50}],
-	"crickets": [1, {"repeat": true, "for": "battle", "loudness": 40}],
-	"water": [1, {"repeat": true, "for": "battle", "reach": 60}],
-	"fire": [1, {"repeat": true, "for": "battle", "reach": 60}],
-	"siren": [1, {"repeat": 3, "reach": 600}],
-	"bell": [1, {"repeat": 6, "reach": 400}],
-	"static": [2, {"one": true, "loudness": 60}],
+	"birds": [1, {"repeat": true, "for": "battle", "loudness": 40}],
+	"crickets": [1, {"repeat": true, "for": "battle", "loudness": 35}],
+	"water": [1, {"repeat": true, "for": "battle", "reach": 60, "loudness": 60}],
+	"fire": [1, {"repeat": true, "for": "battle", "reach": 60, "loudness": 60}],
+	"siren": [1, {"repeat": 3, "reach": 600, "loudness": 50}],
+	"bell": [1, {"repeat": 6, "reach": 400, "loudness": 60}],
+	"static": [2, {"one": true, "loudness": 50}],
 }
 
 var media: Control                 # media.gd, the sheet

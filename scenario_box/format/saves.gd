@@ -7,6 +7,8 @@ const FOLDER := "user://scenario_box/saves"
 const VERSION := 1             # raise it when the story engine can't go on with what an older one saved
 const MOST := 16000000         # letters in a story
 const MOST_NOTE := 1000000     # bytes in a note
+const PLACES := 5              # saves of one scenario. Each can take some 25 MB
+const MOST_LISTED := 1000      # notes that are looked at for the list of all saves
 ## Besides PARTS a story may have "above": what Gods Eye View remembers (`save` in gods_eye/mode.gd).
 ## What `start` said and a battle needs again.
 const START := ["scenario", "seat", "campaign", "mission", "remember", "chosen", "gone"]
@@ -20,9 +22,23 @@ var load_part: Callable
 var folder := FOLDER
 
 
-## The name of the place where a scenario is saved. Each has one. It is also what the game calls the save.
-static func slot(id: String, scenario: String) -> String:
-	return (id + "/" + scenario).sha256_text().left(16)
+## The name of a place where a scenario is saved. Each has PLACES of them, `n` from 0. It is also what the game calls the save.
+static func slot(id: String, scenario: String, n := 0) -> String:
+	return ((id + "/" + scenario) if n == 0 else "%s/%s/save %d" % [id, scenario, n]).sha256_text().left(16)
+
+
+## Every place that a scenario has.
+static func slots(id: String, scenario: String) -> Array:
+	return range(PLACES).map(func(n): return slot(id, scenario, n))
+
+
+## A place for one more save, or "" if all are taken.
+func free_slot(id: String, scenario: String) -> String:
+	for one in slots(id, scenario):
+		var place := folder.path_join(one)
+		if not FileAccess.file_exists(place + ".json") and not DirAccess.dir_exists_absolute(place):
+			return one
+	return ""
 
 
 # --- The story as a text -----------------------------------------------------------------------
@@ -101,9 +117,42 @@ static func print_of(s: Dictionary) -> String:
 
 # --- The notes for the page --------------------------------------------------------------------
 
-## What the page says about a save, without opening it: {start, print, clock, made}. {} if there is none.
-func about(id: String, scenario: String) -> Dictionary:
-	var place := folder.path_join(slot(id, scenario))
+## What the page says about the saves of a scenario, without opening them: [{slot, start, print, clock, made}], the newest first.
+func all_of(id: String, scenario: String) -> Array:
+	return _sorted(slots(id, scenario).map(_note).filter(func(note): return note.get("start", {}).get("scenario") == scenario))
+
+
+## The save in this place, if it is one of this scenario, or else {}.
+func about(id: String, scenario: String, place: String) -> Dictionary:
+	var found := all_of(id, scenario).filter(func(note): return note.slot == place)
+	return found[0] if not found.is_empty() else {}
+
+
+## Every save there is, also of scenarios that are gone.
+func all() -> Array:
+	return _sorted(Array(DirAccess.get_files_at(folder)).filter(func(f): return f.length() == 21 and f.ends_with(".json") and is_slot(f.left(16))) \
+		.slice(0, MOST_LISTED).map(func(f): return _note(f.left(16))).filter(func(note): return not note.is_empty()))
+
+
+static func is_slot(name_: String) -> bool:
+	return name_.length() == 16 and name_.is_valid_hex_number()
+
+
+static func _sorted(notes: Array) -> Array:
+	notes.sort_custom(func(a, b): return a.made > b.made)
+	return notes
+
+
+## The bytes of a save on the disk.
+func size_of(place: String) -> int:
+	var out := 0
+	for f in DirAccess.get_files_at(folder.path_join(place)):
+		out += maxi(0, FileAccess.get_size(folder.path_join(place).path_join(f)))
+	return out
+
+
+func _note(one: String) -> Dictionary:
+	var place := folder.path_join(one)
 	var f := FileAccess.open(place + ".json", FileAccess.READ)
 	if f == null or f.get_length() > MOST_NOTE or not has_battle(place):
 		return {}
@@ -111,9 +160,12 @@ func about(id: String, scenario: String) -> Dictionary:
 	var note = json.data if json.parse(f.get_as_text()) == OK else null
 	if not note is Dictionary or not note.get("start") is Dictionary or not note.get("print") is String or not note.get("version") is float:
 		return {}
-	if note.start.get("scenario") != scenario or not ["clock", "made"].all(func(n): return note.get(n) is float and is_finite(note[n])):
+	if not note.start.get("scenario") is String or not ["clock", "made"].all(func(n): return note.get(n) is float and is_finite(note[n])):
 		return {}
 	_only_ours(note.start)
+	note["slot"] = one
+	for n in ["id", "title"]:              # older notes don't have them
+		note[n] = note[n].left(200) if note.get(n) is String else ""
 	return note if _is_start(note.start) else {}
 
 
@@ -127,10 +179,11 @@ func fits(note: Dictionary, s: Dictionary) -> bool:
 
 
 ## Beside a battle that was just saved. False if it couldn't be written.
-func write_note(id: String, story: Dictionary) -> bool:
-	return load_part.call("format/writer.gd").new().save(folder.path_join(slot(id, story.start.scenario) + ".json"),
-		{"version": VERSION, "start": story.start, "print": story["print"], "clock": story.clock, "made": Time.get_unix_time_from_system()})
+func write_note(id: String, story: Dictionary, place: String) -> bool:
+	return load_part.call("format/writer.gd").new().save(folder.path_join(place + ".json"),
+		{"version": VERSION, "id": id, "title": str(story.get("title", "")), "start": story.start, "print": story["print"], "clock": story.clock, "made": Time.get_unix_time_from_system()})
 
 
-func forget_note(id: String, scenario: String) -> void:
-	DirAccess.remove_absolute(folder.path_join(slot(id, scenario) + ".json"))
+func forget_note(place: String) -> void:
+	if is_slot(place):
+		DirAccess.remove_absolute(folder.path_join(place + ".json"))

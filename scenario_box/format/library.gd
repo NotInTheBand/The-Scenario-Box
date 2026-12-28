@@ -405,10 +405,10 @@ func _pack(place: Dictionary, installed: Array) -> Array:
 		_where_from(e, place)
 		# A pack that was closed: the battle in it may have been saved or deleted since.
 		if k.is == "done" and saves != null and e.scenario != "":
-			var note: Dictionary = saves.about(id_of(place.folder), e.scenario)
-			if note.is_empty():
+			var now := _names_of(saves.all_of(id_of(place.folder), e.scenario))
+			if now.is_empty():
 				e.erase("saved")
-			elif note.clock != e.get("saved", {}).get("time"):
+			elif now != _names_of(e.get("saved", {}).get("all", [])):
 				k.is = "waits"
 	return k.entries.map(func(e): return e.duplicate() if k.is == "done" else e.merged({"checking": k.is, "problems": [NOT_CHECKED]}, true))
 
@@ -542,15 +542,62 @@ func _tell_of_it(e: Dictionary, s: Dictionary, reader) -> void:
 	e["aims"] = goals.map(func(g): return {"text": reader.words(g.text), "optional": g.get("optional", false) == true})
 
 
-## The battle of this scenario that was saved in the middle: {time, changed}, or {}. `changed`: the scenario isn't the same any more.
+## The battles of this scenario that were saved in the middle: {slot, time, changed, count, all}, or {}. The first three are of the
+## newest one that can go on, or else of the newest. `changed`: the scenario isn't the same any more. `all`: [{slot, time, made, level,
+## changed}], the newest first.
 func saved_in(id: String, scenario: String, reader, has_mistakes := false) -> Dictionary:
-	var note: Dictionary = saves.about(id, scenario) if saves != null else {}
-	if note.is_empty():
+	var all := []
+	for note in saves.all_of(id, scenario) if saves != null else []:
+		# With mistakes in it, nothing can go on from there, and only a scenario without any may be made ready for a battle.
+		var fits: bool = not has_mistakes and saves.fits(note, reader.for_play(scenario, note.start.get("campaign", ""), note.start))
+		all.append({"slot": note.slot, "time": note.clock, "made": note.made, "level": str(note.start.get("chosen", {}).get("difficulty", "")), "changed": not fits})
+	if all.is_empty():
 		return {}
-	# With mistakes in it, nothing can go on from there, and only a scenario without any may be made ready for a battle.
-	if has_mistakes:
-		return {"time": note.clock, "changed": true}
-	return {"time": note.clock, "changed": not saves.fits(note, reader.for_play(scenario, note.start.get("campaign", ""), note.start))}
+	var good := all.filter(func(one): return not one.changed)
+	var first: Dictionary = all[0] if good.is_empty() else good[0]
+	return {"slot": first.slot, "time": first.time, "changed": first.changed, "count": all.size(), "all": all}
+
+
+# To notice that one came, went or was replaced.
+static func _names_of(all: Array) -> Array:
+	return all.map(func(one): return [one.slot, one.made])
+
+
+## Every save for the page with all of them (`entries` in screens/saves_page.gd). `entries` as the Scenarios page has them.
+func all_saves(entries: Array) -> Array:
+	var whose := {}                # place -> [entry, what it says about this save]
+	for e in entries:
+		if e.scenario != "":
+			for one in saves.slots(id_of(e.pack), e.scenario):
+				whose[one] = [e, null]
+			for one in e.get("saved", {}).get("all", []):
+				whose[one.slot] = [e, one]
+	var checking := entries.any(func(e): return e.has("checking") and e.scenario == "")
+	var out := []
+	for note in saves.all():
+		var one := {"pack": "", "scenario": note.start.scenario, "slot": note.slot, "title": note.title if note.title != "" else note.start.scenario, "group": "",
+			"time": note.clock, "made": note.made, "level": str(note.start.get("chosen", {}).get("difficulty", "")), "size": saves.size_of(note.slot)}
+		out.append(one)
+		if not whose.has(note.slot):
+			one["why"] = "Its scenario is still being checked." if checking else "The scenario isn't there any more."
+			continue
+		var e: Dictionary = whose[note.slot][0]
+		var its = whose[note.slot][1]
+		one.pack = e.pack
+		one.title = e.title
+		one.group = e.group
+		for n in ["plan", "picture"]:
+			if e.has(n):
+				one[n] = e[n]
+		if e.has("checking"):
+			one["why"] = "Its scenario is still being checked."
+		elif its != null and its.changed:
+			one["why"] = "The scenario was changed after this was saved, so its story can't go on from there."
+		elif not e.get("problems", []).is_empty():
+			one["why"] = e.problems[0]
+		elif its == null:
+			one["why"] = "Its scenario is still being checked."
+	return out
 
 
 func _broken(place: Dictionary, found: Array, scenario := "") -> Dictionary:

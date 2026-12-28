@@ -14,7 +14,8 @@ extends CanvasLayer
 ##   lacks              names of those of `mods` that aren't there or are off, may be missing
 ##   stopped            why it didn't start a moment ago, when it may well start now. Goes with the next try
 ##   progress           {won, times, best, last, endings: [{title, seen}]}, may be missing. `last`: when it was begun last
-##   saved              {time, changed}: a battle saved in the middle, at `time`. `changed`: the scenario is another one since. May be missing
+##   saved              {slot, time, changed, count}: the newest battle saved in the middle that can go on, at `time`. `changed`: none can, because
+##                      the scenario is another one since. `count`: how many saves there are, 1 if missing. May be missing
 ##   campaign           {title, last}: a campaign goes on with this one, since `last`. May be missing
 ##   seats              how many people it has places for
 ##   ours               it comes with the Box, may be missing
@@ -37,6 +38,8 @@ signal check(pack: String, yes: bool)
 ## To the battle that was saved in the middle, and away with it.
 signal go_on(pack: String, scenario: String)
 signal forget(pack: String, scenario: String)
+## All saves in one place. `pack` and `scenario`: only that one's at first, or "" for all.
+signal saves(pack: String, scenario: String)
 ## The player wants to make a scenario of their own.
 signal build
 # This one in the editor: one of ours as a copy, one of the player's own as it is.
@@ -118,7 +121,9 @@ func _ready() -> void:
 	others.add_child(look.badge(look.say("page.experimental")))
 	var own: Button = look.button(look.say("page.build"))
 	own.pressed.connect(func() -> void: build.emit())
-	for b in [more, others, own]:
+	var kept: Button = look.button(look.say("saves.button"))
+	kept.pressed.connect(func() -> void: saves.emit("", ""))
+	for b in [kept, more, others, own]:
 		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		head.add_child(b)
 	all.add_child(look.gap(24))
@@ -847,6 +852,11 @@ func _add_editing(into: HBoxContainer, entry: Dictionary) -> void:
 
 func _add_saved(into: HBoxContainer, entry: Dictionary) -> void:
 	var words: String = look.say("saved.changed" if entry.saved.get("changed", false) else "saved.is", {time = look.clock(entry.saved.time)})
+	if int(entry.saved.get("count", 1)) > 1:
+		if _is_saved(entry):
+			words = look.say("saved.several", {count = int(entry.saved.count), time = look.clock(entry.saved.time)})
+		_fill_received(into, words, "", Callable(), "saved.all", func() -> void: saves.emit(entry.pack, entry.scenario))
+		return
 	_fill_received(into, words, "", Callable(), "saved.delete", func() -> void: _ask_forget(into, entry))
 
 

@@ -264,6 +264,7 @@
   },
   "events": {
     "opening": {
+      "folder": "Start",
       "when": { "after": "0:02" },
       "do": [
         { "card": "@trip.title", "sub": "@trip.time" },
@@ -274,6 +275,7 @@
       ]
     },
     "truck_goes": {
+      "folder": "One trip after another",
       "note": "One trip: twelve people there, whatever was ordered back. Each trip brings one of the five attacks, never the same twice",
       "when": {
         "all": [
@@ -297,6 +299,7 @@
       ]
     },
     "truck_there": {
+      "folder": "One trip after another",
       "when": { "all": [{ "enters": "west_end", "who": "bus" }, { "value": "bus_is", "equals": 1 }] },
       "repeat": { "rest": "0:01" },
       "do": [
@@ -314,6 +317,7 @@
       ]
     },
     "truck_back": {
+      "folder": "One trip after another",
       "when": { "all": [{ "enters": "stop", "who": "bus" }, { "value": "bus_is", "equals": 2 }, { "not": { "value": "leaving_now" } }] },
       "repeat": { "rest": "0:01" },
       "do": [
@@ -345,6 +349,7 @@
       ]
     },
     "road_free": {
+      "folder": "Only on hard",
       "when": { "all": [{ "value": "road_shut" }, { "gone": "road_men" }] },
       "do": [
         { "set": "road_shut", "to": false },
@@ -360,6 +365,7 @@
       ]
     },
     "road_anyway": {
+      "folder": "Only on hard",
       "note": "He doesn't wait for ever",
       "when": { "value": "road_shut" },
       "stays_true": "3:00",
@@ -377,17 +383,24 @@
       ]
     },
     "runners": {
+      "folder": "Five attacks",
       "when": { "alive": "runners" },
       "do": [{ "look": "north_edge" }, { "smoke": "north_field", "for": "0:40" }, { "talk": "runners" }]
     },
-    "lorry": { "when": { "alive": "lorry" }, "do": [{ "look": "east_road" }, { "talk": "lorry" }] },
-    "carrier": { "when": { "alive": "carrier" }, "do": [{ "look": "south_track" }, { "talk": "carrier" }] },
+    "lorry": { "folder": "Five attacks", "when": { "alive": "lorry" }, "do": [{ "look": "east_road" }, { "talk": "lorry" }] },
+    "carrier": {
+      "folder": "Five attacks",
+      "when": { "alive": "carrier" },
+      "do": [{ "look": "south_track" }, { "talk": "carrier" }]
+    },
     "creepers": {
+      "folder": "Five attacks",
       "note": "First only a feeling, then where they are",
       "when": { "alive": "creepers" },
       "do": [{ "talk": "creepers" }, { "look": "south_wood" }]
     },
     "storm": {
+      "folder": "Five attacks",
       "note": "Shells on the eastern trench first, so nobody should sit in it",
       "when": { "alive": "storm" },
       "do": [
@@ -398,6 +411,7 @@
       ]
     },
     "order_men": {
+      "folder": "What the truck brings back",
       "when": {
         "all": [
           { "called": "@trip.call.men" },
@@ -410,6 +424,7 @@
       "do": [{ "set": "ordered", "to": 1 }, { "talk": "order_men", "meanwhile": true }]
     },
     "order_rockets": {
+      "folder": "What the truck brings back",
       "when": {
         "all": [
           { "called": "@trip.call.rockets" },
@@ -422,6 +437,7 @@
       "do": [{ "set": "ordered", "to": 2 }, { "talk": "order_rockets", "meanwhile": true }]
     },
     "order_mines": {
+      "folder": "What the truck brings back",
       "when": {
         "all": [
           { "called": "@trip.call.mines" },
@@ -434,11 +450,13 @@
       "do": [{ "set": "ordered", "to": 3 }, { "talk": "order_mines", "meanwhile": true }]
     },
     "no_more_orders": {
+      "folder": "What the truck brings back",
       "note": "A button is only there while it is of use",
       "when": { "any": [{ "value": "leaving_now" }, { "value": "people", "at_least": 48 }] },
       "do": [{ "event": "order_men", "on": false }, { "event": "order_rockets", "on": false }, { "event": "order_mines", "on": false }]
     },
     "leave_early": {
+      "folder": "When it is enough",
       "when": { "all": [{ "value": "go_now" }, { "not": { "value": "leaving_now" } }] },
       "do": [
         { "set": "leaving_now", "to": true },
@@ -450,6 +468,7 @@
       ]
     },
     "all_out": {
+      "folder": "When it is enough",
       "when": { "all": [{ "value": "people", "at_least": 60 }, { "not": { "value": "leaving_now" } }] },
       "do": [
         { "set": "leaving_now", "to": true },
@@ -460,6 +479,7 @@
       ]
     },
     "truck_lost": {
+      "folder": "When it is enough",
       "when": { "all": [{ "vehicles": "bus", "at_most": 0 }, { "not": { "value": "leaving_now" } }] },
       "do": [
         { "set": "leaving_now", "to": true },
@@ -477,6 +497,7 @@
       ]
     },
     "away": {
+      "folder": "Endings",
       "when": { "all": [{ "value": "leaving_now" }, { "started": "get_away" }, { "enters": "west_end", "who": "us", "share": "half" }] },
       "do": [
         { "set": "over", "to": true },
@@ -493,6 +514,7 @@
       ]
     },
     "slow": {
+      "folder": "Endings",
       "note": "Whoever stays behind to fight is asked once, and then it is over",
       "when": { "all": [{ "value": "leaving_now" }, { "started": "get_away" }] },
       "stays_true": "4:00",
@@ -511,16 +533,19 @@
       ]
     },
     "still_here_2": {
+      "folder": "When it is enough",
       "when": { "all": [{ "value": "leaving_now" }, { "started": "get_away" }] },
       "stays_true": "2:35",
       "do": [{ "talk": "still_here_2" }]
     },
     "still_here": {
+      "folder": "When it is enough",
       "when": { "all": [{ "value": "leaving_now" }, { "started": "get_away" }] },
       "stays_true": "1:20",
       "do": [{ "talk": "still_here" }]
     },
     "school_lost": {
+      "folder": "Endings",
       "when": { "all": [{ "holds": "school", "side": "east" }, { "not": { "value": "leaving_now" } }] },
       "stays_true": "0:25",
       "do": [
@@ -533,8 +558,13 @@
         { "end": "lost", "why": "@trip.lost_school" }
       ]
     },
-    "many_lost": { "when": { "is": "=men_lost(\"us\") > 8" }, "do": [{ "fail": "few_lost" }, { "talk": "losses" }] },
+    "many_lost": {
+      "folder": "When it is enough",
+      "when": { "is": "=men_lost(\"us\") > 8" },
+      "do": [{ "fail": "few_lost" }, { "talk": "losses" }]
+    },
     "men_lost": {
+      "folder": "Endings",
       "when": { "all": [{ "gone": "us" }, { "not": { "value": "over" } }] },
       "stays_true": "0:03",
       "do": [

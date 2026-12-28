@@ -12,7 +12,7 @@ const OTHERS := ["format/map_data.gd", "edit/edits.gd", "edit/mentions.gd", "for
 	"story/engine.gd", "edit/ground.gd", "edit/sight.gd", "edit/street.gd", "edit/rolling.gd", "edit/detour.gd", "edit/ways.gd", "edit/good_for.gd", "edit/by_road.gd", "assistant/link.gd", "assistant/marks.gd", "assistant/panel.gd", "story/tell.gd", "story/links.gd", "screens/sound.gd", "screens/talk.gd", "format/media.gd"]
 ## What nobody needs in the first moment. It is loaded once the window is there, one file in a picture, or at once by whoever asks
 ## `window.late` for it first. So whatever is in here may not be used while the window is being built, or opening takes longer.
-const LATE := ["trigger_lines", "trigger_nodes", "trigger_script", "role_sheet", "briefing_sheet", "difficulty_sheet", "unit_sheet", "media", "voices", "clips_in", "media_music", "media_around", "media_files", "campaign_sheet", "handbook", "share", "seen_by_players", "ready", "carry", "anything", "with_it", "place_here", "same_for", "trigger_all", "last_try", "mend", "picker", "talking",
+const LATE := ["trigger_lines", "trigger_nodes", "trigger_script", "role_sheet", "briefing_sheet", "difficulty_sheet", "unit_sheet", "media", "voices", "clips_in", "media_music", "media_around", "media_files", "campaign_sheet", "handbook", "share", "seen_by_players", "ready", "carry", "anything", "with_it", "place_here", "dry_sound", "same_for", "trigger_all", "last_try", "mend", "picker", "talking",
 	"story/dry_run.gd", "story/play_through.gd", "story/review.gd", "edit/fit.gd", "edit/take_in.gd", "edit/clips.gd", "edit/lines.gd", "edit/which_clip.gd", "format/cut.gd", "assistant/tools.gd", "screens/portrait.gd", "screens/noises.gd", "screens/around.gd", "screens/music.gd", "screens/music_queue.gd", "format/script.gd"]
 
 var look: RefCounted
@@ -100,6 +100,7 @@ func open() -> void:
 	parts.look = look
 	var symbols = _scripts.symbols.new()
 	symbols.map_data = _map_data
+	symbols.shapes = look.shapes
 	var writer = _scripts["format/writer.gd"].new()
 	var pieces = _scripts["format/pieces.gd"].new()
 	var checker = _scripts["format/map_check.gd"].new()
@@ -198,6 +199,12 @@ func open() -> void:
 		close()
 		closed.emit())
 	add_child(window)
+
+
+## This scenario, as if it had been pressed on the editor's first page. With `copy` it stays as it is, and a new one is opened.
+func open_file(folder: String, scenario: String, copy: bool) -> void:
+	if window != null:
+		window.open_file(folder, scenario, copy)
 
 
 ## A battle is tried. The window stays as it is behind it, and hears and shows nothing until `come_back`.

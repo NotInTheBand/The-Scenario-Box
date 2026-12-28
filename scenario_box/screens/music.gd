@@ -13,6 +13,8 @@ var sound: Node
 var stream_of := Callable()          # (file) -> AudioStream or null
 
 var _let_gone := 0                   # the sound's own count
+var _own := ""                       # the piece that `play` began and that still plays, since when (the computer's clock, in ms)
+var _own_since := 0
 var _past := []                      # what was asked before this player came, oldest first
 
 
@@ -35,6 +37,9 @@ func begin(music: Variant, the_streams: Callable) -> void:
 func play(music: String, fade := FADE) -> void:
 	_past.clear()
 	sound.music_level(1.0, fade)
+	if music != queue.now.get("name", ""):
+		_own_since = Time.get_ticks_msec()
+	_own = music
 	_ask({"m": "music", "music": music, "fade": fade, "seed": randi() % 1000000})
 
 
@@ -45,7 +50,18 @@ func hear(message: Dictionary) -> void:
 		_past.append(message)
 		return
 	_catch_up()
+	if message.get("m") == "music" and _own != "":
+		# Everybody mixed it for themselves while they read the briefing. From now on it is the same for all.
+		if message.get("music") == _own and queue.now.get("shuffle", false):
+			queue.play("")
+		if message.get("music") != _own or queue.now.is_empty():
+			_own = ""
 	_ask(message)
+
+
+## How many seconds ago the piece `music` began here, if it went on from the briefing into the battle. Otherwise 0.
+func began_before(music: String) -> float:
+	return (Time.get_ticks_msec() - _own_since) / 1000.0 if music != "" and music == _own else 0.0
 
 
 func let_go() -> void:
@@ -59,6 +75,14 @@ func loudness_now(loudness: Variant) -> void:
 		queue.now.loudness = clampf(_number(loudness, 100.0), 1.0, 100.0)
 		if absf(sound.music_loudness_now() - queue.now.loudness) > 0.5:
 			sound.music_loudness(queue.now.loudness, 0.1)
+
+
+## Plays from a few seconds before a track gives way to the next.
+func to_the_change(track: int, seconds := 4.0) -> void:
+	queue.to_the_change(track, seconds)
+	queue.fade = 0.2
+	if not queue.now.is_empty():
+		_bring()
 
 
 ## What plays, for whoever wants to show it: {} or {name, file, at, long, ...}.
@@ -97,7 +121,7 @@ func _ask(message: Dictionary) -> void:
 func _do(message: Dictionary, on: RefCounted, fade: float) -> bool:
 	match message.get("m"):
 		"music":
-			return on.play(str(message.get("music", "")), int(_number(message.get("seed"), 0.0)), fade, message.get("after") == true, message.get("back") == true)
+			return on.play(str(message.get("music", "")), int(_number(message.get("seed"), 0.0)), fade, message.get("after") == true, message.get("back") == true, maxi(int(_number(message.get("turn"), 0.0)), 0))
 		"next_track":
 			return on.next(fade)
 		"music_loudness":
@@ -105,10 +129,10 @@ func _do(message: Dictionary, on: RefCounted, fade: float) -> bool:
 	return false
 
 
-# Two entries may name the same file. Then it isn't torn off to begin anew.
+# The queue goes on in the file that plays, with another entry.
 func _goes_on(before: Dictionary) -> bool:
 	var after: Dictionary = queue.now
-	if before.is_empty() or after.is_empty() or before.name == after.name or after.at > 0.0 or before.file != after.file or sound.music_now() != after.file:
+	if before.is_empty() or after.is_empty() or before.name == after.name or after.at != before.at or before.file != after.file or sound.music_now() != after.file:
 		return false
 	after.at = maxf(sound.music_at(), 0.0)
 	sound.music_loudness(after.loudness, queue.fade)

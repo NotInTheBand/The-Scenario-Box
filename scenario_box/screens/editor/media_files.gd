@@ -313,6 +313,38 @@ func even_out(some: Array, quiet := false) -> void:
 			media.fill())
 
 
+## Makes the tracks of a queue about as loud as each other, beginning and end stay. One file in a picture, because each takes a moment.
+func make_alike(some: Array) -> void:
+	var folder: String = files.folder
+	var paths := []
+	for file: Variant in some:
+		if file is String and not file in paths and files.why_not_media(file) == "" and FileAccess.file_exists(folder.path_join(file)):
+			paths.append(file)
+	if paths.size() < 2 or not files.is_mine():
+		media.sheet.desk.tell(say("clip.not_mine") if not files.is_mine() else say("media.cant_play"))
+		return
+	window_quiet()
+	var all := []
+	for file: String in paths:
+		media.sheet.desk.tell(say("clip.working", {"done": all.size(), "count": paths.size()}))
+		await media.get_tree().process_frame
+		if not is_instance_valid(media) or not media.is_inside_tree() or files.folder != folder:
+			return                       # closed meanwhile, or another mission is open
+		all.append(levels_of(file))
+	var gains: Array = media.window.late.call("edit/clips.gd").alike(all)
+	var changes := {}
+	for i in paths.size():
+		if absf(gains[i] - float(files.clip(paths[i]).get("gain", 0.0))) > 0.25:
+			changes[paths[i]] = {"gain": gains[i] if gains[i] != 0.0 else null}
+	if not changes.is_empty() and not files.set_clips(changes):
+		media.sheet.desk.tell(say("saved.failed"))
+		return
+	media.window._wait_check = 0.0
+	media.sheet.desk.tell(say("clip.evened", {"count": changes.size()}) if not changes.is_empty() else say("clip.even_already"))
+	if media.is_visible_in_tree():
+		media.fill()
+
+
 func ask_remove(file: String) -> void:
 	media.window.ask_people(say("media.remove", {"what": file.get_file()}), say("media.remove_text"), [[say("menu.remove"), func() -> void:
 		media.window.sound.let_go()

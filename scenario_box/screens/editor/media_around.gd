@@ -6,6 +6,20 @@ extends RefCounted
 
 const MOST_SHOWN := 60
 const LONGEST_PAUSE := 2.0          # seconds, while a maker listens: nobody wants to wait for the next thunder
+## Sounds of our own for whoever has none (scenario_box/sounds, made by dev/sounds/make.py): how many files, and how each is played.
+const READY := {
+	"rain": [1, {"repeat": true, "for": "battle"}],
+	"wind": [1, {"repeat": true, "for": "battle", "loudness": 60}],
+	"thunder": [3, {"repeat": true, "for": "battle", "shuffle": true, "pause": "0:08", "pause_up_to": "0:30"}],
+	"guns": [3, {"repeat": true, "for": "battle", "shuffle": true, "pause": "0:05", "pause_up_to": "0:25", "loudness": 60}],
+	"birds": [1, {"repeat": true, "for": "battle", "loudness": 50}],
+	"crickets": [1, {"repeat": true, "for": "battle", "loudness": 40}],
+	"water": [1, {"repeat": true, "for": "battle", "reach": 60}],
+	"fire": [1, {"repeat": true, "for": "battle", "reach": 60}],
+	"siren": [1, {"repeat": 3, "reach": 600}],
+	"bell": [1, {"repeat": 6, "reach": 400}],
+	"static": [2, {"one": true, "loudness": 60}],
+}
 
 var media: Control                 # media.gd, the sheet
 var mission: RefCounted:
@@ -124,8 +138,10 @@ static func _plays(step: Variant) -> bool:
 
 ## A sound begins with its file and is called like it. `then` gets its id.
 func ask_new(then := Callable()) -> void:
-	ask_file(func(file: String) -> void:
-		var id := make([file])
+	ask_files(func(some: Array, more: Dictionary) -> void:
+		if then.is_valid():
+			more.erase("for")            # the trigger that asked plays it
+		var id := make(some, more)
 		if id != "":
 			if then.is_valid():
 				then.call(id)
@@ -134,10 +150,29 @@ func ask_new(then := Callable()) -> void:
 				window._details.focus_name.call_deferred())
 
 
-func ask_file(done: Callable) -> void:
+## `done` gets the files and, for a ready-made sound, the fields that go well with it.
+func ask_files(done: Callable) -> void:
+	var ready := READY.keys().map(func(n: String) -> Array: return [n, say("ready_sound." + n), say("ready_sound"), true])
 	media.choose(Rect2(window._root.size * 0.5 - Vector2(165, 200), Vector2.ZERO), "sound", null, func(file: Variant) -> void:
 		if file is String:
-			done.call(file))
+			done.call([file], {}), true, false, false, ready, func(n: String) -> void: media.when_saved(func() -> void:
+				var some := _take_ready(n)
+				if not some.is_empty():
+					done.call(some, READY[n][1].duplicate())))
+
+
+# Copies them into the pack, so that whoever gets the mission has them, too. [] with a word to the maker if that fails.
+func _take_ready(n: String) -> Array:
+	var some := []
+	for i in READY[n][0]:
+		var path: String = window.home.path_join("sounds/%s.ogg" % (n if READY[n][0] == 1 else "%s_%d" % [n, i + 1]))
+		var file: String = files.put_media({"path": path, "kind": "ogg", "data": FileAccess.get_file_as_bytes(path), "why": "" if FileAccess.file_exists(path) else "media.not_written"})
+		if file == "":
+			window.desk.tell(say(files.why))
+			return []
+		some.append(file)
+	files.look_again()
+	return some
 
 
 func named(file: String) -> String:
@@ -149,7 +184,7 @@ func make(some: Array, more := {}) -> String:
 	for key in fields.keys():
 		if fields[key] == null:
 			fields.erase(key)
-	if some.size() > 1:
+	if some.size() > 1 and not more.has("shuffle"):
 		fields["one"] = true
 	var id: String = mission.add("sounds", fields.merged(more), _stem(some[0]))
 	if id == "":

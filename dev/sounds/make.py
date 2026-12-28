@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Makes the sounds of the surroundings that the Box's own scenarios use, out of nothing but numbers: no recording, so nobody
+"""Makes the ready-made sounds that the editor offers (scenario_box/sounds), out of nothing but numbers: no recording, so nobody
 else has a say in them. The same script gives the same sounds, apart from what the encoder does.
 
-    python3 dev/sounds/make.py <folder>        needs numpy, and ffmpeg with libvorbis
+    python3 dev/sounds/make.py scenario_box/sounds        needs numpy, and ffmpeg with libvorbis
 
-Rain, wind and crickets begin anew without a seam, because their noise is made of waves that fit into them a whole number of times.
+Rain, wind, water, fire, birds and crickets begin anew without a seam, because their noise is made of waves that fit into them a whole number of times.
 """
 import pathlib
 import subprocess
@@ -125,7 +125,61 @@ def bell(_rng):
     return at_ease(made * np.minimum(1, (long - t) / 1.0), 0.6)
 
 
-ALL = {"rain": (rain, 1), "wind": (wind, 1), "crickets": (crickets, 1), "thunder": (thunder, 3), "guns": (guns, 3), "siren": (siren, 1), "bell": (bell, 1)}
+def drop_in(made, sound, at):
+    """What doesn't fit at the end goes on at the beginning."""
+    made[(at + np.arange(sound.size)) % made.size] += sound
+
+
+def water(rng):
+    long = 10.0
+    made = noise(long, lambda hz: band(250, 3000, 1.0)(hz) / np.sqrt(hz), rng) * (1 + 0.15 * noise(long, band(0.2, 1.5), rng))
+    for _ in range(260):                                          # bubbles: short tones that rise
+        size = int(rng.uniform(0.02, 0.07) * RATE)
+        t = np.arange(size) / size
+        hz = rng.uniform(350, 1300) * (1 + 0.5 * t)
+        drop_in(made, np.sin(2 * np.pi * np.cumsum(hz) / RATE) * np.sin(np.pi * t) ** 2 * rng.uniform(0.2, 1.3), int(rng.integers(made.size)))
+    return made / np.max(np.abs(made)) * 0.55
+
+
+def fire(rng):
+    long = 10.0
+    made = 0.35 * noise(long, band(40, 260, 1.0), rng) * np.clip(1 + 0.4 * noise(long, band(0.5, 4), rng), 0.1, None)
+    made += 0.05 * noise(long, band(900, 6000, 1.0), rng)
+    for _ in range(170):                                          # crackling
+        size = int(rng.uniform(0.004, 0.03) * RATE)
+        crack = rng.normal(size=size) * np.exp(-np.arange(size) / size * 7)
+        drop_in(made, crack * rng.uniform(0.2, 1.0) ** 3 * 2.2, int(rng.integers(made.size)))
+    return made / np.max(np.abs(made)) * 0.6
+
+
+def birds(rng):
+    long = 14.0
+    made = 0.012 * noise(long, band(400, 3000, 1.0), rng)
+    for _ in range(4):                                            # four birds, each with a call of its own
+        low, wide, notes, loud = rng.uniform(2300, 4200), rng.uniform(300, 1300), rng.integers(2, 6), rng.uniform(0.2, 1.0)
+        turns = [rng.uniform(-1, 1) for _ in range(notes)]
+        at = rng.uniform(0, 3)
+        while at < long - 1.5:
+            for k in range(notes):
+                size = int(rng.uniform(0.07, 0.13) * RATE)
+                t = np.arange(size) / size
+                hz = low + wide * (0.5 + 0.5 * turns[k] * np.cos(np.pi * t)) + 60 * np.sin(2 * np.pi * 3 * t)
+                drop_in(made, np.sin(2 * np.pi * np.cumsum(hz) / RATE) * np.sin(np.pi * t) ** 1.5 * loud, int((at + k * 0.15) * RATE))
+            at += rng.uniform(2.0, 4.5)
+    return made / np.max(np.abs(made)) * 0.4
+
+
+def static(rng):
+    """A radio on which nobody speaks: hiss that breaks off, and whistling."""
+    long = 5.0
+    t = times(long)
+    made = noise(long, band(400, 3000, 2.0), rng) * (0.6 + 0.4 * np.sign(noise(long, band(1, 9), rng) + 0.7))
+    made += 0.5 * np.sin(2 * np.pi * np.cumsum(1100 + 350 * np.sin(2 * np.pi * 0.7 * t) + 90 * np.sin(2 * np.pi * 5 * t)) / RATE) * (noise(long, band(0.3, 2), rng) > 0.6)
+    return at_ease(made, 0.45)
+
+
+ALL = {"rain": (rain, 1), "wind": (wind, 1), "crickets": (crickets, 1), "thunder": (thunder, 3), "guns": (guns, 3), "siren": (siren, 1), "bell": (bell, 1),
+    "water": (water, 1), "fire": (fire, 1), "birds": (birds, 1), "static": (static, 2)}
 
 
 def main():

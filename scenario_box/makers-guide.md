@@ -13,9 +13,11 @@ Scenarios in the main menu, then Build your own, then New scenario. There are th
 - **A half-finished mission.** People, goals and a surprise are there already. Choose a map, and everything finds its place on it. Then press Play it, and change what you like.
 - **An empty mission.** A list on the right says what comes next.
 
+If you'd rather see a finished one first, play a Demo Mission on the Scenarios page, then press Open a copy in the editor beside it.
+
 If you don't know which one to take, do the first one once and use half-finished missions from then on. Changing something that works is quicker than starting from nothing, also for people who have built many.
 
-Ctrl+K opens one list with everything: tools, new things, pages and whatever is in your scenario. Type a few letters of what you want and press Enter. If you type what should happen in the mission, such as "explosion", it asks when. The first page, questions and this guide work without a mouse, too: Tab and the arrows lead on, Enter presses, Esc goes back. So does the flat map: take a tool with 1 to 9 or from Ctrl+K, move the cross with the arrows (Shift goes further), and Enter puts the thing down. A line gets a point with each Enter, and twice in one place ends it.
+Ctrl+K opens one list with everything: tools, new things, pages and whatever is in your scenario. Type a few letters of what you want and press Enter. If you type what should happen in the mission, such as "explosion", it asks when. The first page, questions, "Sounds and faces" and this guide work without a mouse, too: Tab and the arrows lead on, Enter presses, Esc goes back. So does the flat map: take a tool with 1 to 9 or from Ctrl+K, move the cross with the arrows (Shift goes further), and Enter puts the thing down. A line gets a point with each Enter, and twice in one place ends it. F4 leads into the panels: first the one on the right, then the lists on the left, the tools above the map and the bar at the top. Tab and the arrows go on from there, and Esc leads back to the map.
 
 You can't break anything. Ctrl+Z takes back every change and shows you where it was, and work that you haven't saved is kept as a copy.
 
@@ -71,11 +73,11 @@ The upper rows on the left are things you put on the land: trenches, wire, mines
 - A road that ends in the open has "Join it to the next road" on the right. Each press leads one end on to the road that is nearest.
 - A new trench or gun faces the nearest enemy group, or their starting place. The arrow on it shows which way that is.
 - A ford is a shallow place in a river. Click on the water, and men and vehicles can go through there without a bridge.
-- Fields: pull from corner to corner, or click around the edge. Choose what grows there. The rows follow the longest side. Every field takes the trees and bushes off its ground, also across a wood.
+- Fields: drag from corner to corner, or click around the edge. Choose what grows there. The rows follow the longest side. Every field takes the trees and bushes off its ground, also across a wood.
 - A river can get wider or narrower on its way: choose it and set its width at its end. The arrows on it show which end that is.
-- Lakes and marshes are drawn with a brush: one click makes a round one, a pull a long one, and Shift and the wheel make it wider. Nobody crosses a lake. Men wade through a marsh, and vehicles stay out, so it shields a side against tanks. Roads run into them until you say otherwise: choose the lake and press "Lead the roads around it" on the right, or "Lead the roads over it on bridges".
-- Hills are drawn with a brush. One click makes a round hill, a pull makes a ridge, and Hollow takes away from hills, for a valley or a pass. Shift and the wheel make the brush wider, Ctrl and the wheel make it higher. On a hill you have chosen, pull the arrow in the middle for its height and those at the sides for its width. Men and vehicles can go up anywhere, and nobody sees through a hill. Beside houses, water, bridges and trenches the ground stays flat by itself. A road leads over a hill, and cuts into it where it is steep. **Roll hills** above the map lays hills all over it at once, few or many, wherever houses and water leave room. Press it again until you like them. What you changed yourself stays.
-- A wood: pull straight across the land and it lies there, or draw its edge with the button held. A plateau is made the same way.
+- Lakes and marshes are drawn with a brush: one click makes a round one, dragging a long one, and Shift and the wheel make it wider. Nobody crosses a lake. Men wade through a marsh, and vehicles stay out, so it shields a side against tanks. Roads run into them until you say otherwise: choose the lake and press "Lead the roads around it" on the right, or "Lead the roads over it on bridges".
+- Hills are drawn with a brush. One click makes a round hill, dragging makes a ridge, and Hollow takes away from hills, for a valley or a pass. Shift and the wheel make the brush wider, Ctrl and the wheel make it higher. On a hill you have chosen, drag the arrow in the middle for its height and those at the sides for its width. Men and vehicles can go up anywhere, and nobody sees through a hill. Beside houses, water, bridges and trenches the ground stays flat by itself. A road leads over a hill, and cuts into it where it is steep. **Roll hills** above the map lays hills all over it at once, few or many, wherever houses and water leave room. Press it again until you like them. What you changed yourself stays.
+- A wood: drag straight across the land and it lies there, or draw its edge with the button held. A plateau is made the same way.
 - A plateau is something else: high ground with cliffs, which is climbed only by its ramps. A new one has a ramp in its longest side. An upper level goes along when you move the one below it.
 - **Ready-made** beside the tools lists places by what they are for: a strongpoint or a roadblock to hold, a gully or an orchard to get close, a farm yard to look lived in. Each has a small picture. Choose one and click where it goes. What has a front turns to the enemy while you carry it, and the arrow shows where it looks. A roadblock and a shot-up column lie along the road. R turns them as you like.
 - A trench over a road stops vehicles. "Leave a gap for the road", under the problem at the lower right, parts it there.
@@ -85,13 +87,13 @@ The upper rows on the left are things you put on the land: trenches, wire, mines
 - The arrow keys move what is chosen by one metre, with Shift by ten. In 3D, hold Ctrl as well, because the arrows alone move the camera there.
 - A click on a wood, a road or a river chooses it, whatever row is in hand. While something is chosen, a click beside it only lets go of that, and the next one chooses.
 - Things often lie on top of each other. A right click names everything at that spot under "Also here", and Alt + click goes on to the next one below.
-- Close up, a small map of everything comes into the corner. Click or pull on it to go somewhere else.
+- Close up, a small map of everything comes into the corner. Click or drag on it to go somewhere else.
 - Hold O to see the land as it was before your changes.
 - N measures how far it is, on the map and in 3D. Click along the way for the length of all of it. A right click has "Measure from here", too.
-- The houses that the map already has can be changed, too. Click one, then pull it somewhere else, turn it, give it another size, or press Delete. In a village its fences and sheds go with it. Everything you changed is under "Ruined and removed", and deleting it there puts the house back.
-- A building that is chosen has a white dot on each side: pull it to make the building larger. In 3D there is one more over the roof: up gives a block of flats or a house more floors. A crater or an area has one. A house that you place looks at the road beside it.
+- The houses that the map already has can be changed, too. Click one, then drag it somewhere else, turn it, give it another size, or press Delete. In a village its fences and sheds go with it. Everything you changed is under "Ruined and removed", and deleting it there puts the house back.
+- A building that is chosen has a white dot on each side: drag it to make the building larger. In 3D there is one more over the roof: up gives a block of flats or a house more floors. A crater or an area has one. A house that you place looks at the road beside it.
 - Many houses at once: choose House or another building, then "Along a street" or "Fill an area" over the map. You see the houses before they are built, and one undo takes all of them away. "Mixed" makes it look like a village.
-- To clear or ruin a whole village, go to "Ruined and removed", choose "Change to a building", then Ruin or Take away, and pull a frame over it. "Half" and "A few" leave the others standing, as after a battle, and "With craters" adds the shell holes around them. Craters can be strewn over a field, too. "With roads" lays a road along the houses and leads it to the nearest one, so that a new village can be reached.
+- To clear or ruin a whole village, go to "Ruined and removed", choose "Change to a building", then Ruin or Take away, and drag a frame over it. "Half" and "A few" leave the others standing, as after a battle, and "With craters" adds the shell holes around them. Craters can be strewn over a field, too. "With roads" lays a road along the houses and leads it to the nearest one, so that a new village can be reached.
 - "Trees and things" has single trees, bushes, hedges, walls, fences, cars, trucks, hay and crates. Walls, cars, hay and crates give cover, and a car can be burnt out. Hedges and bushes are only to look at: nobody is hidden behind them.
 - Rivers and lakes can have bare banks, reeds or stones: choose the water and pick them on the right. Large stones give cover, reeds are only to look at.
 - Bridge and Causeway are in the same row. Click on a river, lake or marsh, and one goes the shortest way across. Or click on one bank and then on the other. The ends find dry ground by themselves. A bridge can be blown up, a causeway can't. Draw a road over it if one should lead there.
@@ -141,12 +143,12 @@ Set At the start to Comes later, and the group isn't there until a trigger sends
 
 ### Riding, and one name for several groups
 
-A group can start inside a vehicle of another group: choose the men, click the vehicle with the right mouse button, and take Start in. The same is on the right, behind More about it. Choose several groups, with Shift or by pulling a frame around them, to change who leads them, how many men they have and their first order all at once. If triggers often speak of the same groups, choose them together and press Give them one name. Triggers can then ask about all of them at once.
+A group can start inside a vehicle of another group: choose the men, click the vehicle with the right mouse button, and take Start in. The same is on the right, behind More about it. Choose several groups, with Shift or by dragging a frame around them, to change who leads them, how many men they have and their first order all at once. If triggers often speak of the same groups, choose them together and press Give them one name. Triggers can then ask about all of them at once.
 
 ## Areas and routes
 <!-- here: areas, routes -->
 
-An area is a circle with a name. Goals, orders and triggers use areas to say where. Click for the middle and pull outwards for the size. The towns of the map need none: they are in every list of places, and choosing one makes its area.
+An area is a circle with a name. Goals, orders and triggers use areas to say where. Click for the middle and drag outwards for the size. The towns of the map need none: they are in every list of places, and choosing one makes its area.
 
 - **30 to 60 metres** suit a farm, a crossroads or a small village.
 - **Below 15 metres** men may never quite stand inside, and your trigger never runs.
@@ -259,14 +261,16 @@ Everything works without a recording, because every line can be read. Add voices
 
 You use your own account there. The game connects to nobody: you copy a text, and bring back a file.
 
-- Press For ElevenLabs and others, and choose whose lines you want. One voice speaks one text.
+- Press For ElevenLabs and others. The first person who still needs clips is chosen, and the number says how many. One voice speaks one text. Once their clips are in, the next person is chosen by itself.
 - Copy the text, paste it into Text to Speech there, choose a voice and make it in one go. The text asks for a long pause between two lines. Leave those in.
 - Download it as .mp3 or .wav and drop the file onto the editor. It is cut at the pauses, and you see each line with its part. Listen to those with a yellow edge first.
+- If the voice says "long pause" out loud, choose Older ElevenLabs models before you copy. The words are cut away if there are five lines or more.
 - If a part has words too many or too few, move its beginning or its end to the next pause. If a line wasn't spoken at all, press its cross.
 - Nothing changes until you press the button at the bottom, and Ctrl+Z takes it back.
-- Many single clips work, too. Drop all of them at once: they go to the lines in the order in which they were made.
+- Many single clips work, too. Drop all of them at once, or the folder they lie in: they go to the lines in the order in which they were made.
 - Studio at ElevenLabs can give each paragraph a voice of its own. For that, choose Everybody and the older models, paste it there, set the voices, and download the whole chapter as one file.
 - For one new line later, copy again. Only what is missing or changed goes out.
+- If a line didn't come out well, press the arrow in its row. It goes out with the next text, and the old clip is heard until the new one is there.
 - Look up what your plan allows before you share the mission. In December 2026 the free plan was only for things that earn nothing, and wanted "elevenlabs.io" in the title.
 
 ### Noises, like in an old game
@@ -297,8 +301,9 @@ A phone is good enough. Speak close to it, in a room with curtains or clothes, a
 
 A piece of music plays from a moment you choose, such as the start of the battle, or a trigger starts it with "Play music". "Let a trigger play it" makes that trigger for you: you only choose what has to happen. One piece plays at a time, and it gets softer while somebody speaks.
 
-- Add a track to a piece, and it becomes a queue: its tracks play one after the other, in your order or in another one each time. They can follow at once, blend into each other, or leave a pause. Quiet stretches do a mission good, so a pause of a minute or two is worth a try.
-- Listen plays the whole queue as the battle does. Next track saves you the wait until the end of a track.
+- Add a track to a piece, and it becomes a queue: its tracks play one after the other, in your order or in another one each time. They can follow at once, blend into each other, or leave a pause. Quiet stretches do a mission good, so a pause of a minute or two is worth a try. If a queue begins once more, such as after a fight, it does so with its next track.
+- Listen plays the whole queue as the battle does. Next track saves you the wait until the end of a track, and "Listen to the change" plays its last seconds and what comes after them.
+- Tracks from different places are rarely equally loud. "Make all tracks equally loud" turns them up or down, and leaves the files as they are.
 - "Music for a fight …" makes a trigger that changes the music when your players come under fire, and back once it has been quiet for a while.
 - "Play music" in a trigger changes the piece at once. With "after" it waits until the track that plays now is over, which sounds less abrupt. Several of these line up.
 - With "back" a short piece plays once, and then the one before goes on where it was. That is for a fanfare, or an alarm.
@@ -309,7 +314,7 @@ A piece of music plays from a moment you choose, such as the start of the battle
 
 Rain, birds, a siren in a town, guns far away: the tab **Sounds around** has what the world of your mission sounds like. Many can be heard at the same time, and none of them stops the music or a voice.
 
-1. Press **New sound** and choose a file, or drop files onto the tab. Files that are called alike but for a number, such as thunder_1 and thunder_2, become one sound.
+1. Press **New sound** and choose a file, or drop files onto the tab. If you have none, take one of the ready-made ones further down in the list, such as rain, thunder, guns far away or a siren. They are copied into your mission, and you can share it with them. Files that are called alike but for a number, such as thunder_1 and thunder_2, become one sound.
 2. Say when it plays. Under **Plays by itself** you choose the briefing, the start of the battle or an ending. **Play it when something happens** makes a trigger for it.
 3. Say how often. Rain plays **until it is stopped**. A bell plays three times. With a **Silence** of 0:20 or up to 0:50, thunder comes when nobody expects it.
 4. Say where. **Everywhere** is right for weather. With an area, a sound comes from there and gets quieter with the distance.
@@ -419,7 +424,9 @@ Then let somebody else play it and watch without explaining anything. Nothing te
 
 Dry run, or F6, plays only the triggers, on the map and within seconds. An order takes as long as its way, and everybody goes around water and cliffs. If no road, bridge or ford leads across, the group stays where it is and the dry run tells you. Groups that the game's AI leads go for the nearest enemies. From a list or a trigger it opens where the mission takes place, and F shows the whole map. Next thing goes on until something happens. Click a group to let it notice somebody, lose men or arrive somewhere. What a player can call for has a button on the right while it can be pressed. The right side tells what each trigger did, and what the others still wait for.
 
-Play it through does the players' part for you. It goes from goal to goal the straight way and tells whether the mission can come to a good end, and which triggers never ran. If one waited in an area, it says how far everybody passed from it. How the fight goes it can't know, so it only counts who meets whom. It also says when players hear and see nothing for minutes, and what happens to somebody who just stands there. Try it after every larger change. To go another way, pull a group on the map to where the player would take it.
+Play it through does the players' part for you. It goes from goal to goal the straight way and tells whether the mission can come to a good end, and which triggers never ran. If one waited in an area, it says how far everybody passed from it. How the fight goes it can't know, so it only counts who meets whom. It also says when players hear and see nothing for minutes, and what happens to somebody who just stands there. Try it after every larger change. To go another way, drag a group on the map to where the player would take it.
+
+Choose 1× with sound to hear it as well: the voices, the music and the sounds around, at the pace of the battle. Move the map to hear a sound at a place from closer by or from far away.
 
 Save as a test keeps what happened. After every change the editor plays it again, and tells you when it comes out differently. Play from here begins the battle at this moment: groups stand where they are now, and whoever fell is gone. Use it to try the end of a long mission without its beginning. Nobody fights in a dry run, so it never says whether the battle can be won.
 
@@ -445,11 +452,38 @@ It can't play the mission and can't judge a fight. That stays with you.
 
 Ctrl+S saves. Your mission is then on the Scenarios page. A mission that can't be played yet can be saved, too.
 
-To share it, go to Mission with nothing chosen and press Share it, under the mission's name. While it can't be played yet, the button is at the end of the right side. Fill in your name and what it is about, and press Make the file. Copy its path from there, and send that one .zip to a friend, together with the words that the window has ready for them. Or put it on Nexus Mods. Players press Add a scenario on the Scenarios page and choose it, or drop it onto the game's window. Nobody has to unpack anything. It holds only data, never a program.
+### Publish it
 
-Take a higher version each time you share it again. Then players see that yours is newer, and what has changed.
+Publishing makes a mod out of your mission. Others install it like any other mod, and it adds your mission to their Scenarios page. They need The Scenario Box for it, and the mod says so by itself.
 
-Everything you wrote into notes is in there, too, and others can read it.
+1. Go to Mission with nothing chosen and press Publish, under the mission's name. While it can't be played yet, the button is at the end of the right side.
+2. Fill in your name and what the mission is about. Say what happens and why it is worth playing: this is the first thing people read.
+3. Choose a picture for its page. A screenshot from your mission is best. In Steam, F12 takes one while you play.
+4. Press Make the mod. You get one .zip, and it is finished: don't unpack or change it.
+
+### Put it on Nexus Mods
+
+The window goes on with these steps, and copies for you what you need for each. You need an account there. The Scenario Box never uploads anything itself.
+
+1. On nexusmods.com, sign in, go to Defilade and choose to upload a mod.
+2. Paste the text for the page. It has a part for each field. Read it through and change what you like.
+3. Add your picture, and then the .zip as the main file.
+4. Name The Scenario Box and DefiladeSE as requirements, and every other mod your mission needs.
+5. Publish the page.
+
+Players download the file and drop it onto Defilade Mod Management. There it is called a Scenario Box addon. They turn it on and press Play. Without a mod manager they press Add a scenario on the Scenarios page and choose the file, or unpack it into the folder mods.
+
+Only publish what is yours: your own story, and sounds and pictures that you made or may pass on.
+
+### Bring out a new version
+
+Press Publish again. The next version is filled in already. Write what is new, because players read that when they update. Also fill in the number of your page: it is at the end of its address. Then upload the new .zip on the same page, as a new version of the old file. Players keep their progress.
+
+### Send it to a friend
+
+The same .zip works without a page. Below the steps are words that tell your friend what to do with it.
+
+Everything you wrote into notes is in the .zip, too, and others can read it.
 
 ## When something doesn't work
 <!-- here: problems -->
@@ -489,4 +523,4 @@ Beside each of your own scenarios are two small buttons. One makes a copy, to tr
 
 Above the missions of a campaign stands Copy all. It copies the whole campaign, with every mission, the ways between them, the people, the sounds and the dry runs. The copy lies under Yours at once, with a name of its own, and what you change there leaves the first one as it was. The button beside a single mission copies only that one, and it belongs to no campaign then.
 
-The examples on the first page of the editor are finished missions. Open a copy, press Mission, and take it apart.
+The Demo Missions are there to learn from. On the Scenarios page, choose one and press Open a copy in the editor. They also stand on the editor's first page. Your copy opens at its mission: click a group or a trigger to see how it's done, change something, and press Play it. The demo itself stays as it is. For a first look take The Quiet Road, which is the smallest.

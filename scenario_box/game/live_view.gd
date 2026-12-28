@@ -166,6 +166,7 @@ func open() -> String:
 		add_child(n)
 	if mode.settings != null:
 		_look.follow(mode.settings)
+		_symbols.shapes = _look.shapes
 	_symbols.sides = mode.battle.scenario().get("sides", {}).keys()
 	var was: Dictionary = _aside.looked()
 	# Back to where the host was up here, unless they have gone to another place with their team since.

@@ -286,7 +286,7 @@ func _rename(home: String, reader, args: Array) -> int:
 	return 0
 
 
-# The .zip for others, as "Share it" in the editor makes it. The version and the rest come from the files as they are.
+# The .zip for others, as "Publish" in the editor makes it. The version and the rest come from the files as they are.
 func _pack(home: String, reader, checker, to: String) -> int:
 	if to == "":
 		printerr("Name the folder for the .zip, too.")

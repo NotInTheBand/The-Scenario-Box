@@ -61,6 +61,7 @@ func run(part := "") -> void:
 	await _roads_and_names()
 	await _gaps_and_ready()
 	await _aim_by_keys()
+	await _panels_by_keys()
 	await _names_apart()
 	await _houses_of_the_map()
 	await _many_houses()
@@ -275,6 +276,7 @@ func _second_half() -> void:
 	await _sounds_and_faces()
 	await _sounds_around()
 	await _voices()
+	await _voices_by_keys()
 	await _how_they_talk()
 	await _own_recordings()
 	await _music_queue()
@@ -2944,6 +2946,54 @@ func _gaps_and_ready() -> void:
 	w.files.drop_kept()
 
 
+## Everything around the map, reached with F4.
+func _panels_by_keys() -> void:
+	print("--- the panels without a mouse")
+	w.work_on(w.files.fresh("Panels"), false)
+	w._close_over()
+	edits.set_part(["map", "code"], "W1-MADE-UP-1")
+	await t._wait(1.2)
+	w.set_work("mission")
+	var a: String = w.mission.add("groups", {"side": "west", "units": ["rifles"], "at": [0, 0]}, "guard")
+	desk.choose([a])
+	await t._wait(0.3)
+	var focus := func() -> Control: return w.get_viewport().gui_get_focus_owner()
+	var inside := func(part: Control) -> bool: return focus.call() != null and part.is_ancestor_of(focus.call())
+	await t.key(KEY_F4)
+	ok("F4 leads into the panel on the right", inside.call(w._right) and w._hint.text == say("hint.by_keys"))
+	await t.shot("82-panel-by-keys")
+	var met := {}
+	for i in w.by_keys.in_reach(w._right).size():
+		met[focus.call()] = true
+		await t.key(KEY_TAB)
+	ok("Tab goes to everything in there and stays", inside.call(w._right) and met.size() == w.by_keys.in_reach(w._right).size() and met.size() > 3)
+	var chosen: Array = desk.chosen.duplicate()
+	var was: PackedVector2Array = desk.points_of(a)
+	await t.key(KEY_DOWN)
+	ok("the arrows move the keys and not the group", inside.call(w._right) and desk.points_of(a) == was and desk.chosen == chosen)
+	await t.key(KEY_F4)
+	ok("again, and it's the lists on the left", inside.call(w._left))
+	var row: Button = w._left.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.is_visible_in_tree() and b.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text == say("layer.goals")))[0]
+	w.by_keys._go(row)
+	await t.key(KEY_ENTER)
+	await t._wait(0.3)
+	ok("Enter opens a page there", desk.layer == "goals")
+	await t.key(KEY_DOWN)
+	ok("and the keys stay in the list", inside.call(w._left))
+	await t.key(KEY_F4, false, true)
+	ok("with Shift back to the right one", inside.call(w._right))
+	await t.key(KEY_ESCAPE)
+	ok("Esc gives the keys back to the map", focus.call() == null and w.by_keys.part == null and w._hint.text != say("hint.by_keys"))
+	for i in 8:
+		await t.key(KEY_F4)
+		if w.by_keys.part == null:
+			break
+	ok("after the last panel comes the map again", w.by_keys.part == null and focus.call() == null)
+	await t.key(KEY_F4)
+	await t.click(on(80, 80))
+	ok("a click with the mouse ends it, too", w.by_keys.part == null)
+
+
 func _aim_by_keys() -> void:
 	print("--- on the map without a mouse")
 	w.work_on(w.files.fresh("By keys"), false)
@@ -4068,7 +4118,7 @@ func _first_steps() -> void:
 	await _share()
 
 
-## "Share it": the questions, the file, and a second version of it.
+## "Publish": the questions, the file, and a second version of it.
 func _share() -> void:
 	var id: String = w.files.folder.get_file()
 	edits.set_part(["about"], null)
@@ -4084,16 +4134,34 @@ func _share() -> void:
 	await t.key(KEY_ENTER)
 	ok("Enter goes on to what is still empty", share._fields.what.has_focus() and not DirAccess.dir_exists_absolute(share.folder()))
 	share._fields.what.text = "Hold the ford until help comes."
-	ok("a friend's file needs neither number nor page: they are folded away", not share._fields.version.is_visible_in_tree() and not share._fields.page.is_visible_in_tree())
+	ok("nobody is asked for a page before there is one", not share._fields.has("page") and share._fields.version.text == "0.1")
+	var photo := OS.get_user_data_dir().path_join("photo.jpg")
+	FileAccess.open(photo, FileAccess.WRITE).store_string("no picture")
+	ok("what isn't a picture is said to be none", not share.take_picture(photo) and share._warn.text == say("share.why.picture") and not share.has_picture())
+	Image.create(3000, 1500, false, Image.FORMAT_RGB8).save_jpg(photo)
+	ok("a picture for the page is taken over", share.take_picture(photo) and not share._warn.visible and share._picture_name.text == say("share.picture.there"))
 	share._fields.version.text = "soon"
 	await t.push(say("share.make"))
-	ok("a version is numbers", share._warn.text == say("share.why.version") and share._fields.version.is_visible_in_tree())
+	ok("a version is numbers", share._warn.text == say("share.why.version") and share._fields.version.has_focus())
 	share._fields.version.text = "0.1"
 	await t.push(say("share.make"))
 	await t._wait(0.1)
 	await t.shot("share-2")
 	var zip: String = share.folder().path_join(id + "-0.1.zip")
 	ok("the file is there, and the text for its page beside it", FileAccess.file_exists(zip) and FileAccess.get_file_as_string(zip.get_basename() + "-page.txt").contains("Hold the ford until help comes."))
+	ok("so is the picture, not larger than a page needs", Image.load_from_file(zip.get_basename() + ".png").get_size() == Vector2i(1920, 960) and not _names_in_zip(zip).any(func(n: String) -> bool: return n.ends_with(".png")))
+	ok("lists of mods say what it is about, too", JSON.parse_string(FileAccess.get_file_as_string(w.files.folder.path_join("mod.json"))).description == "Hold the ford until help comes.")
+	var was: float = w.look.larger
+	w.look.larger = 1.5
+	w._fit_window()
+	await t._wait(0.2)
+	var foot: Control = w._sheet.find_children("*", "Button", true, false).back()
+	ok("with large text all of it can be reached: %s in %s" % [foot.get_global_rect(), w._root.size], foot.text == say("close") and Rect2(Vector2.ZERO, w._root.size).encloses(foot.get_global_rect()))
+	await t.shot("share-large")
+	w.look.larger = was
+	w._fit_window()
+	await t._wait(0.1)
+	ok("the steps lead to a new page", w._sheet.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text == say("share.step.begin")))
 	ok("what it is about was written right there", edits.scenario.get("about") == "Hold the ford until help comes." and w.is_saved())
 	await t.push(say("share.copy_letter"))
 	ok("what a friend has to do can be sent along", w._toast_text.text == say("share.letter_copied"))
@@ -4112,8 +4180,12 @@ func _share() -> void:
 	ok("the old number isn't taken again", share._warn.visible and share._warn.text.contains("0.2"))
 	share._fields.version.text = "0.2"
 	share._fields.news.text = "Shorter."
+	share._fields.page.text = "321"
 	share._take()
 	pack = JSON.parse_string(FileAccess.get_file_as_string(w.files.folder.path_join("pack.json")))
+	ok("with a page the steps lead there", w._sheet.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text.contains("mods/321")) and pack.pages == {id: 321.0})
+	await t._wait(0.1)
+	await t.shot("share-4")
 	ok("what is new is in the file", FileAccess.file_exists(share.folder().path_join(id + "-0.2.zip")) and pack.changes == {"0.2": "Shorter."})
 	w._drop_sheet()
 	w.share_it()
@@ -4122,6 +4194,11 @@ func _share() -> void:
 	w._drop_sheet()
 	await t.key(KEY_S, true)
 	ok("saving still works afterwards", w.is_saved() and not w.files.is_changed_outside())
+
+
+func _names_in_zip(path: String) -> Array:
+	var zip := ZIPReader.new()
+	return Array(zip.get_files()) if zip.open(path) == OK else ["?.png"]
 
 
 ## The list of what comes next, followed from an empty mission to "Play it", and back from the battle.
@@ -5300,9 +5377,26 @@ func _music_queue() -> void:
 	await t.shot("69-music-queue-heard")
 	await t.push(say("queue.next"))
 	ok("and the next track", w.sound.music_now() == "media/drums.ogg")
-	mission.change(id, {"loudness": 40})
+	mission.change(id, {"fade": "0:02"})
+	await t._wait(0.2)
+	await t.push(say("queue.change"))
+	await t._wait(0.2)
+	ok("the last seconds of a track can be heard: %s" % [music.player.now()], w.sound.music_now() == "media/drums.ogg" and absf(music.player.now().long - music.player.now().at - 6.0) < 1.0)
+	await t._wait(4.5)
+	ok("and how it goes over", w.sound.music_now() == "media/brass.ogg")
+	mission.change(id, {"fade": null, "loudness": 40})
 	await t._wait(0.5)
 	ok("a new loudness is heard at once", absf(w.sound.music_loudness_now() - 40.0) < 1.0)
+	var folder: String = w.files.folder
+	var brass: Dictionary = media.tab("files").levels_of("media/brass.ogg")
+	media.tab("files")._levels["%s %d %d" % [folder.path_join("media/drums.ogg"), FileAccess.get_size(folder.path_join("media/drums.ogg")), FileAccess.get_modified_time(folder.path_join("media/drums.ogg"))]] = \
+		{"levels": PackedFloat32Array(Array(brass.levels).map(func(x: float) -> float: return maxf(x - 9.0, -80.0))), "peak": brass.peak - 9.0, "seconds": brass.seconds}
+	w.files.set_clips({"media/brass.ogg": {"from": 1.0}})
+	await t.push(say("queue.alike"))
+	await t._wait(0.5)
+	var gains: Array = ["media/drums.ogg", "media/brass.ogg"].map(func(f: String) -> float: return w.files.clip(f).get("gain", 0.0))
+	ok("a soft track gets louder and the loud ones softer, but keep their beginning: %s" % [gains], absf(gains[0] - gains[1] - 9.0) < 0.6 and w.files.clip("media/brass.ogg").get("from") == 1.0)
+	w.files.set_clips({"media/drums.ogg": null, "media/brass.ogg": null, "media/low_strings.ogg": null})
 	media.play("media/brass.ogg")
 	ok("another file ends it", music.hears() == "" and w.sound.is_talking() and w.sound.music_now() == "")
 	music.play(id)
@@ -5373,6 +5467,16 @@ func _sounds_around() -> void:
 	t.editor.step_aside()
 	ok("trying the battle ends it", around._player.names().is_empty())
 	t.editor.come_back()
+	var was: float = w.look.larger
+	w.look.larger = 1.5
+	w._fit_window()
+	await t._wait(0.3)
+	var out := _sticking_out(sheet, sheet)
+	ok("at 150%% the tab fits, with its panel: %d, %s" % [w._right.get_combined_minimum_size().x, out], w._right.get_combined_minimum_size().x <= w.RIGHT + 0.5 and out.is_empty())
+	await t.shot("sounds_around_large")
+	w.look.larger = was
+	w._fit_window()
+	await t._wait(0.2)
 	desk.choose(["sounds.thunder"])
 	await t._wait(0.1)
 	await t.push(say("around.mixed"))
@@ -5403,6 +5507,113 @@ func _sounds_around() -> void:
 	await t.shot("sounds_around_map")
 	edits.undo()
 	ok("one step takes both back", mission.entry("places.rain") == null and mission.entry("sounds.rain_2") == null)
+	await _ready_sounds()
+	await _sounds_go_along(made)
+
+
+# Whoever has no sounds of their own takes one of ours.
+func _ready_sounds() -> void:
+	await layer("music")
+	await t.push(say("media.tab.around"))
+	var before: Dictionary = edits.scenario.duplicate(true)
+	await t.push(say("new.sounds"))
+	await t._wait(0.1)
+	await t.shot("sounds_around_ready")
+	await _take(say("ready_sound.guns"))
+	var made: Variant = mission.entry("sounds.guns")
+	ok("a ready-made sound comes with its files, and plays by itself: %s" % [made], made is Dictionary and made.files.size() == 3 and made.shuffle == true and made.get("for") == "battle")
+	var around: RefCounted = sheet.around
+	for n in around.READY:
+		var some: Array = around._take_ready(n)
+		ok("%s is there, with a name and sound" % n, some.size() == around.READY[n][0] and w.look.words.has("map.ready_sound." + n) and some.all(func(f: String) -> bool: return w.files.why_not_media(f) == ""))
+		around.make(some, around.READY[n][1].duplicate())
+	await t._wait(0.6)
+	var said: Array = w.found.filter(func(f: Dictionary) -> bool: return str(f.get("id", "")).begins_with("sounds."))
+	ok("the check has nothing against them but that some play nowhere yet: %s" % [said.map(func(f: Dictionary) -> String: return f.id + " " + f.text)], said.all(func(f: Dictionary) -> bool: return f.level != "error"))
+	edits.set_part(["sounds"], before.sounds)
+	await layer("areas")
+	w.place_here.put_sound(Vector2(-60, 40))
+	await t._wait(0.1)
+	await _take(say("ready_sound.fire"))
+	ok("one can be put on the map: %s" % [mission.entry("sounds.fire")], mission.entry("places.fire") != null and mission.entry("sounds.fire").get("at") == "fire" and mission.entry("sounds.fire").reach == 60)
+	edits.undo()
+
+
+# Copied, played in a dry run, and taken away again.
+func _sounds_go_along(trigger: String) -> void:
+	desk.choose(["sounds.storm"])
+	var before: Dictionary = edits.scenario.duplicate(true)
+	await t.key(KEY_C, true)
+	await t.key(KEY_V, true)
+	var second: String = desk.chosen[0] if not desk.chosen.is_empty() else ""
+	ok("a sound can be copied, with its files: %s" % second, second != "sounds.storm" and second.begins_with("sounds.") and mission.entry(second).get("files") == mission.entry("sounds.storm").files)
+	edits.undo()
+	mission.change(trigger, {"when": {"after": "0:02"}, "do": [{"sound": "storm", "at": "church"}, {"wait": "0:03"}, {"stop_sound": "all"}]})
+	var text: String = w.carry.text_of([trigger])
+	var plan: Dictionary = w.late.call("with_it").new().plan(edits.scenario, ["sounds.storm"], edits.mentions, desk.map_data)
+	ok("without the sound, the step that plays it goes too, and the rest stays: %s" % [plan], plan.steps == 1 and plan.changed.has(trigger) and plan.changed[trigger].do.size() == 2)
+	edits.set_part(["sounds", "storm"], null)
+	var ids: Array = w.carry.put(w.carry.read(text), Vector2.INF)
+	ok("a trigger brings the sound it plays", ids.size() == 1 and mission.entry("sounds.storm") != null and mission.entry("sounds.storm").files.size() == 2)
+	var bad: Dictionary = w.carry.read(text.replace("media/thunder_1.ogg", "../thunder.ogg").replace("media/thunder_2.ogg", "media/not_there.ogg"))
+	ok("files that this pack hasn't got stay away", not bad.parts.sounds.storm.has("files"))
+	w.work_on(_dry_mission(), false)
+	w._close_picker()
+	w.save(func() -> void: pass)
+	w.set_work("mission")
+	await layer("music")
+	w.get_window().files_dropped.emit(PackedStringArray([t.at.path_join("around/rain.ogg")]))
+	await _files_are_in()
+	await t._wait(0.3)
+	ok("a file dropped into a new mission is a sound there", mission.entry("sounds.rain") == {"file": "media/rain.ogg"})
+	edits.rename("sounds.rain", "storm")
+	edits.set_part(["events", "storm"], {"when": {"after": "0:02"}, "do": [{"sound": "storm", "at": mission.ids("areas")[0].get_slice(".", 1)}, {"wait": "0:02"}, {"stop_sound": "all"}]})
+	w.dry_run()
+	await t._wait(0.3)
+	w.dry._goal = 8.0
+	while w.dry._goal > 0.0:
+		await t._wait(0.05)
+	var told := _texts(w.dry.side)
+	ok("the dry run says what is heard, and where", told.contains("Storm") and told.contains(mission.title("places." + str(mission.entry("events.storm").do[0].at))))
+	await t.shot("sounds_around_dry_run")
+	mission.change("sounds.storm", {"repeat": true})
+	mission.change("events.storm", {"do": [{"sound": "storm"}, {"music": "calm"}]})
+	edits.set_part(["music"], {"calm": {"file": "media/rain.ogg"}})
+	await t._wait(0.2)
+	w.dry.to_start()
+	w.dry._goal = 3.5
+	while w.dry._goal > 0.0:
+		await t._wait(0.05)
+	w.dry.play(true)
+	await t._wait(0.2)
+	ok("at 4 times the speed nothing is heard", w.dry._sound._run == null)
+	await t.push(say("dry.heard"))
+	for i in 40:
+		await t._wait(0.05)
+		if w.dry._sound._around != null and not w.dry._sound._around.heard().is_empty():
+			break
+	ok("at the usual speed it is, from where it would be by then: %s" % [w.dry._sound._around.heard()], w.dry._sound._around.heard() == ["storm"] and w.dry._sound._music.now().get("name") == "calm")
+	w.dry.play(false)
+	await t._wait(0.1)
+	ok("and a pause is quiet", w.dry._sound._run == null and w.dry._sound._around.heard().is_empty() and w.sound.music_now() == "")
+	w.dry.play(true)
+	await t._wait(0.1)
+	await t.shot("sounds_around_dry_run_heard")
+	var says: String = mission.ids("talks")[0]
+	mission.change(says, {"lines": mission.entry(says).lines.map(func(l: Dictionary) -> Dictionary: return l.merged({"voice": "media/rain.ogg"}))})
+	await t._wait(0.2)
+	w.dry.to_start()
+	w.dry._goal = 2.5
+	while w.dry._goal > 0.0:
+		await t._wait(0.05)
+	w.dry.play(true)
+	for i in 80:
+		await t._wait(0.05)
+		if w.sound.is_talking():
+			break
+	ok("a line is heard with its recording, at %.1f s" % w.dry.run.t, w.sound.is_talking() and not w.sound.is_noise())
+	w.leave_dry_run()
+	ok("nothing of it stays", w.dry._sound._around.heard().is_empty() and w.dry._sound._run == null)
 
 
 ## Files are looked through beside the window.
@@ -5756,6 +5967,8 @@ func _voices() -> void:
 	media.fill()
 	ok("other signs change nothing that can be heard", voices._lines.state(voices.lines()[0], voices.noted().said) == "there")
 	mission.put_in("talks.road", "lines.0.say", "The bridge is watched. Keep your heads down.")
+	ok("the next person is chosen by itself", voices._who == "orlov")
+	voices._who = ""
 	media.fill()
 	await t._wait(0.1)
 	ok("a changed line is named, with what its clip says", _texts(sheet).contains("“The road is watched. Keep your heads down.”"))
@@ -5876,6 +6089,126 @@ func _voices() -> void:
 	await t._wait(0.1)
 	var left: Array = w.files.media().map(func(f: Dictionary) -> String: return f.file)
 	ok("they go, and those in use stay: %s of %s" % [left, used.keys()], left.all(func(f: String) -> bool: return used.has(f)) and voices.lines().all(func(l: Dictionary) -> bool: return l.voice == null or l.voice in left))
+
+
+# From a mission with 40 lines to the voiced one, by somebody who has never done it: in large letters and without a mouse. Then ten
+# lines change.
+func _voices_by_keys() -> void:
+	await _in_the_mission()
+	var pc: String = t.at.path_join("strange")
+	DirAccess.make_dir_recursive_absolute(pc)
+	edits.set_part(["people"], {"hale": {"name": "Capt. Hale", "side": "west"}, "orlov": {"name": "Orlov", "side": "west"}, "vega": {"name": "Vega", "side": "west"}})
+	var words := "the men wait behind the barn until night comes over the river and nobody sees them go home with six trucks".split(" ")
+	var talks := {}
+	for k in 8:
+		talks["talk_%d" % k] = {"lines": range(5).map(func(i: int) -> Dictionary: return {"who": ["hale", "orlov", "hale", "vega", "orlov"][i], "say": " ".join(words.slice(k + i, k + i + 3 + (k * 7 + i * 5) % 10)) + "."})}
+	edits.set_part(["talks"], talks)
+	edits.set_part(["briefing"], [])
+	await layer("music")
+	var media: Control = sheet.media
+	var voices: RefCounted = media.tab("voices")
+	if not w.files.is_mine():
+		await t.key(KEY_S, true)
+		await t._wait(0.3)
+	w.look.larger = 1.5
+	w._fit_window()
+	media.fill()
+	await t._wait(0.1)
+	ok("the keys lead to the lines", await _tab_to(say("media.tab.voices")))
+	await t.key(KEY_ENTER)
+	await t._wait(0.2)
+	ok("and to what copies them", media.open_tab == "voices" and await _tab_to(say("lines.program")))
+	await t.key(KEY_ENTER)
+	await t._wait(0.1)
+	ok("the first who speaks is chosen, not everybody", voices._who == "hale")
+	await t.shot("69-by-keys")
+	var presses := []
+	for who in ["hale", "orlov", "vega"]:
+		ok("%s is next" % who, voices._who == who)
+		_presses = 0
+		ok("their text can be copied", await _tab_to(say("lines.copy")))
+		await t.key(KEY_ENTER)
+		await t._wait(0.1)
+		ok("the keys stay where they were", str(w.get_viewport().gui_get_focus_owner().text if w.get_viewport().gui_get_focus_owner() is Button else "").contains(say("lines.copy")))
+		ok("the way back in is within reach", await _tab_to(say("media.add")))
+		await _bring(voices, pc.path_join(who + ".wav"), voices.lines().filter(func(l: Dictionary) -> bool: return l.who == who))
+		ok("the last button is reached", await _tab_to(say("lines.in.take", {"count": 16 if who != "vega" else 8})))
+		await t.key(KEY_ENTER)
+		await t._wait(0.3)
+		while media.is_working():
+			await t._wait(0.05)
+		presses.append(_presses)
+	print("        presses of Tab for each of three people: ", presses)
+	ok("all 40 lines have their clip", voices.lines().all(func(l: Dictionary) -> bool: return l.voice is String))
+	await t.shot("69-by-keys-done")
+	# Ten lines change afterwards.
+	for i in 10:
+		mission.put_in("talks.talk_%d" % (i % 8), "lines.%d.say" % (i % 3), "Now it is something else, and it says number %d." % i)
+	voices._out = false
+	voices._who = ""
+	media.fill()
+	await t._wait(0.1)
+	await _tab_to(say("lines.program"))
+	await t.key(KEY_ENTER)
+	await t._wait(0.1)
+	var rounds := 0
+	while voices.next_to_speak() != "" and rounds < 4:
+		rounds += 1
+		var who: String = voices._who
+		var said: Dictionary = voices.noted().said
+		var some: Array = voices.lines().filter(func(l: Dictionary) -> bool: return l.who == who and voices._lines.waits(voices._lines.state(l, said)))
+		await _tab_to(say("lines.copy"))
+		await t.key(KEY_ENTER)
+		await _bring(voices, pc.path_join("again %d.wav" % rounds), some)
+		ok("only the changed ones of %s are asked for" % who, w._sheet != null and voices.clips_in._good_rows().size() == some.size())
+		await _tab_to(say("lines.in.take", {"count": some.size()}))
+		await t.key(KEY_ENTER)
+		await t._wait(0.3)
+		while media.is_working():
+			await t._wait(0.05)
+	ok("ten changed lines are spoken anew, in %d rounds" % rounds, voices.next_to_speak() == "" and rounds == 2)
+	w._give_sharpness_back()
+	w.look.larger = 1.0
+	w._fit_window()
+	# One of them didn't come out well.
+	voices._out = false
+	voices._who = ""
+	media.fill()
+	await t._wait(0.1)
+	var was: Dictionary = voices.lines()[0]
+	await t.push(say("lines.another_take"))
+	ok("a line can wait for another take", voices._lines.state(voices.lines()[0], voices.noted().said) == "again")
+	await t.shot("69-another-take")
+	await t.push(say("lines.program"))
+	await t._wait(0.1)
+	await t.push(say("lines.copy"))
+	await _bring(voices, pc.path_join("better.wav"), [was])
+	ok("only that one is asked for", w._sheet != null and voices.clips_in.clips.rows.map(func(r: Dictionary) -> String: return r.line.called) == [was.called])
+	await t.key(KEY_ENTER)
+	await t._wait(0.3)
+	while media.is_working():
+		await t._wait(0.05)
+	ok("it has the new clip, and waits no more", voices.lines()[0].voice != was.voice and voices._lines.state(voices.lines()[0], voices.noted().said) == "there")
+
+
+var _presses := 0
+
+# With Tab to the button with these words, as somebody without a mouse would.
+func _tab_to(text: String) -> bool:
+	for i in 80:
+		var at: Control = w.get_viewport().gui_get_focus_owner()
+		if at is Button and at.text.trim_prefix("✓").strip_edges() == text:
+			return true
+		await t.key(KEY_TAB)
+		_presses += 1
+	return false
+
+
+# A recording of these lines, each as long as it takes to say.
+func _bring(voices: RefCounted, path: String, some: Array) -> void:
+	FileAccess.open(path, FileAccess.WRITE).store_buffer(_many_spoken(some.map(func(l: Dictionary) -> float: return voices._lines.seconds_for(l.text))))
+	w.get_window().files_dropped.emit(PackedStringArray([path]))
+	await _looked_at(voices)
 
 
 func _looked_at(voices: RefCounted) -> void:
@@ -6909,7 +7242,9 @@ func _change_of_mind() -> void:
 	await t.shot("46-long-mission")
 	var cards: Array = nodes._cards.values()
 	ok("none lies on another", not cards.any(func(a: Dictionary) -> bool: return cards.any(func(b: Dictionary) -> bool: return a != b and Rect2(a.at, a.size).intersects(Rect2(b.at, b.size)))))
-	ok("most lines lead to the right: circles can't", nodes._wires.filter(func(x: Dictionary) -> bool: return nodes._cards[x.from].at.x >= nodes._cards[x.to].at.x).size() * 4 < nodes._wires.size())
+	# Each folder has a frame of its own, and lines between two of them go wherever the other one lies.
+	var inside: Array = nodes._wires.filter(func(x: Dictionary) -> bool: return mission.folder(x.from) == mission.folder(x.to))
+	ok("most lines in a folder lead to the right: circles can't", not inside.is_empty() and inside.filter(func(x: Dictionary) -> bool: return nodes._cards[x.from].at.x >= nodes._cards[x.to].at.x).size() * 4 < inside.size())
 	w._mission_sheet.show_as("lines")
 	desk.choose(["events.column_two_calls"])
 	await t._wait(0.3)
@@ -8397,6 +8732,10 @@ func _why_it_was_lost(log: Array, report: Dictionary) -> void:
 func _long_mission() -> void:
 	print("--- a long mission")
 	w.open_file(t.box.path_join("examples/side_by_side"), "nine_loads", true)
+	# Its makers put everything into folders. Here that is still to be done.
+	for part in ["events", "own_steps"]:
+		for e: Dictionary in edits.scenario[part].values():
+			e.erase("folder")
 	await t._wait(0.5)
 	w.set_work("mission")
 	await t._wait(0.3)

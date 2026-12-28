@@ -88,7 +88,7 @@ func _build(groups: Array) -> void:
 	var title: String = kit.group_name(who[0]) if who.size() == 1 else look.say("eye.chosen.groups", {"count": who.size()})
 	if who[0].begins_with("#") and who.size() == 1:
 		title = look.say("eye.chosen.one_man")
-	head.add_child(kit.unit_sign(kit.kind_of(groups[0].get("units")) if who.size() == 1 else "", kit.side_colour(str(side)) if side != null else look.SOFT, 22))
+	head.add_child(kit.unit_sign(kit.kind_of(groups[0].get("units")) if who.size() == 1 else "", kit.side_colour(str(side)) if side != null else look.SOFT, 22, str(side) if side != null else ""))
 	head.add_child(look.paragraph(title, 2, 18, look.INK, 640))
 	_strength = look.paragraph("", 3, 14, look.SOFT)
 	_all.add_child(_strength)

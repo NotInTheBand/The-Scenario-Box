@@ -384,6 +384,7 @@
       ]
     },
     "seen_by_fuel": {
+      "name": "The fuel guards see somebody",
       "folder": "Somebody sees them",
       "note": "Once somebody has seen them, there is time to stop him: 20 seconds, 30 on easy and 12 on hard.",
       "when": {
@@ -428,6 +429,7 @@
       ]
     },
     "seen_by_gun": {
+      "name": "The gun guards see somebody",
       "folder": "Somebody sees them",
       "note": "Once somebody has seen them, there is time to stop him: 20 seconds, 30 on easy and 12 on hard.",
       "when": {
@@ -472,6 +474,7 @@
       ]
     },
     "seen_by_west": {
+      "name": "The west patrol sees somebody",
       "folder": "Somebody sees them",
       "note": "Once somebody has seen them, there is time to stop him: 20 seconds, 30 on easy and 12 on hard.",
       "when": {
@@ -516,6 +519,7 @@
       ]
     },
     "seen_by_east": {
+      "name": "The east patrol sees somebody",
       "folder": "Somebody sees them",
       "note": "Once somebody has seen them, there is time to stop him: 20 seconds, 30 on easy and 12 on hard.",
       "when": {
@@ -640,6 +644,7 @@
       "do": [{ "talk": "clear_first", "meanwhile": true }]
     },
     "fuel_by_mole": {
+      "name": "Mole lays the charge at the fuel",
       "folder": "The three charges",
       "when": {
         "all": [
@@ -664,6 +669,7 @@
       ]
     },
     "fuel_by_others": {
+      "name": "The others lay the charge at the fuel",
       "folder": "The three charges",
       "when": {
         "all": [
@@ -718,6 +724,7 @@
       "do": [{ "talk": "clear_first", "meanwhile": true }]
     },
     "gun_by_mole": {
+      "name": "Mole lays the charge at the gun",
       "folder": "The three charges",
       "when": {
         "all": [
@@ -742,6 +749,7 @@
       ]
     },
     "gun_by_others": {
+      "name": "The others lay the charge at the gun",
       "folder": "The three charges",
       "when": {
         "all": [

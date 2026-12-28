@@ -323,6 +323,10 @@ func test_played() -> void:
 	var sound: Node = p[1]
 	leads.hear({"m": "music", "music": "m", "fade": 0.0})
 	same([sound.music_now(), sound._music.volume_linear], ["a", 0.5], "the first begins, as loud as it should be")
+	check(sound._music.stream == sounds.a, "a song isn't copied for it, that takes too long")
+	sound.say_line(sounds.a, "near", 0.0, false)
+	check(sound._voice.stream != sounds.a, "whoever says the same recording gets a copy, so music may turn round")
+	sound.stop_line()
 	check(await until(func() -> bool: return sound.music_now() == "b"), "the second follows")
 	check(await until(func() -> bool: return sound.music_now() == "a"), "and the first again")
 	leads.hear({"m": "music", "music": "one", "fade": 0.1, "after": true})

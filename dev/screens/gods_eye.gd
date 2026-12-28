@@ -26,6 +26,7 @@ func _ready() -> void:
 	words = load("res://main.gd")._translated(words, options.get("language", ""), box)
 	look = _script("screens/look.gd").new()
 	look.words = words
+	look.art_home = box.path_join("art") if not options.has("no-art") else ""
 	var settings: RefCounted = _script("settings.gd").new()
 	settings.file = "user://gods_eye_settings.json"
 	settings.writer = _script("format/writer.gd")
@@ -39,6 +40,7 @@ func _ready() -> void:
 	stage.settings = settings
 	stage.words_list = JSON.parse_string(FileAccess.get_file_as_string(box.path_join("format/words.json")))
 	stage.signs = _script("screens/editor/symbols.gd").new()
+	stage.signs.look = look
 	stage.load_part = _script
 	add_child(stage)
 	panel = _script("screens/gods_eye/panel.gd").new()

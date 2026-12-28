@@ -235,6 +235,8 @@ func close() -> void:
 
 
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and _scripts.has("parts"):
+		_scripts.parts.Sign.icons = null           # it is kept by the script itself, and holds on to all fonts and pictures
 	if window == null:
 		return
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:

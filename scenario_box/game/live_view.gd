@@ -104,6 +104,7 @@ func setup(mode_: Node) -> bool:
 	_look = _scripts.look.new()
 	_symbols = _scripts.symbols.new()
 	_symbols.map_data = _land.map_data
+	_symbols.look = _look
 	return true
 
 
@@ -166,6 +167,7 @@ func open() -> String:
 		add_child(n)
 	if mode.settings != null:
 		_look.follow(mode.settings)
+	_look.art_home = mode.home.path_join("art") if mode.home != "" else ""
 	_symbols.sides = mode.battle.scenario().get("sides", {}).keys()
 	var was: Dictionary = _aside.looked()
 	# Back to where the host was up here, unless they have gone to another place with their team since.

@@ -34,7 +34,7 @@ The order: a version of our mod manager with the page for Radio comes before the
 
 ### The Demo Missions, in the game
 
-- [ ] Each one starts, shows what it is there for, and comes to an end without a fault. Three were played to an end on December 27, as they were that day: *The Quiet Road*, *The Sallow Bridge* and *One More Trip*.
+- [ ] Each one starts, shows what it is there for, and comes to an end without a fault. Three were played to an end on December 27, as they were that day: *The Quiet Road*, *The Sallow Bridge* and *One More Trip*. The seven of `seven_more` came in on December 28, and none of them was started in the game yet.
 - [x] The way from a won mission to the next one of the campaign (December 27).
 - [ ] Save in the middle and go on, with goals and talks as they were.
 - [ ] Two faults of December 24 were mended and have to be seen gone: countdowns ran out too early from the second battle on, and W, A, S, D, Q and E moved the camera behind the briefing.
@@ -42,7 +42,7 @@ The order: a version of our mod manager with the page for Radio comes before the
 
 ### What can be heard
 
-The user has listened to a film of all of it (December 28) and likes the noises in which people talk. The music and the sounds around that we had made with small programs don't come with the mod. In the game nobody has heard anything yet.
+The user has listened to a film of all of it (December 28) and likes the noises in which people talk. The music and the sounds around that we had made with small programs don't come with the mod. In the game nobody has heard anything yet. That goes for the kinds of sounds, too: how loud each is, how far it carries and how many are heard at once are guesses until somebody has listened.
 
 - [ ] `PLAYS_BY_RADIO` in `screens/heard.gd` is on. The guide and the editor speak of the radio already, so no copy for players is made from `main` before that.
 - [ ] The sound code has moved to Defilade - Radio, and all of the Box's sound goes through it. This comes first. Whatever was tried with the Box's own sound before the move has to be tried again after it, so the points below count only then.

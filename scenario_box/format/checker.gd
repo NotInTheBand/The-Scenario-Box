@@ -23,7 +23,7 @@ const PARTS := {
 	"own_steps": ["blanks", "do", "name", "folder"],
 	"endings": ["result", "title", "text", "side", "voice"],
 	"music": ["file", "files", "shuffle", "loudness", "once", "fade", "pause", "for"],
-	"sounds": ["file", "files", "shuffle", "one", "repeat", "pause", "pause_up_to", "loudness", "at", "reach", "for"],
+	"sounds": ["file", "files", "shuffle", "one", "repeat", "pause", "pause_up_to", "loudness", "at", "reach", "for", "kind", "vary"],
 	"people": PEOPLE,
 	"posts": ["side", "held_by", "takes", "leads", "while_vacant", "name"],
 }
@@ -1362,7 +1362,11 @@ func _sounds() -> void:
 		else:
 			for i in e.files.size():
 				_sound("%s.files[%d]" % [at, i], e.files[i])
-		for key in ["loudness", "reach"]:
+		if e.has("kind"):
+			_known(at + ".kind", e.kind, w.sound_kinds.of, "kind of sound")
+		elif e.has("vary"):
+			_say("warning", at + ".vary", "Without a \"kind\" this does nothing.")
+		for key in ["loudness", "reach", "vary"]:
 			if e.has(key) and (not _is_number(e[key]) or e[key] < about[key].least or e[key] > about[key].most):
 				_say("error", "%s.%s" % [at, key], "This is a number from %d to %d." % [about[key].least, about[key].most])
 		for key in ["shuffle", "one"]:
@@ -1519,15 +1523,15 @@ func _in_own(n: String) -> Dictionary:
 	return _uses_of[n]
 
 
-## These steps and all inside of them, except those that are set aside.
-func _all_steps(steps) -> Array:
-	var out := []
+## These steps and all inside of them, except those that are set aside. All go into one list, `out`, because lists joined at
+## every level take a mod manager that reads this code in advance far too long.
+func _all_steps(steps, out := []) -> Array:
 	for step in steps if steps is Array else []:
 		if step is Dictionary:
 			out.append(step)
 			for key in INNER:
 				if step.get(key) is Array:
-					out.append_array(_all_steps(step[key]))
+					_all_steps(step[key], out)
 	return out
 
 

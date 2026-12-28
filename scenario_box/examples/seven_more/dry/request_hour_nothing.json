@@ -1,0 +1,16 @@
+{
+  "scenario": "request_hour",
+  "seed": 1,
+  "minutes": 16,
+  "travel": "1:00",
+  "then": [],
+  "expect": {
+    "ending": "lost",
+    "failed": [
+      "climb"
+    ],
+    "ran": [
+      "fold_lost"
+    ]
+  }
+}

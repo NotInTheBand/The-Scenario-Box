@@ -789,17 +789,17 @@ func _may_send(a: Dictionary, with_them: Dictionary) -> String:
 	return no if no != "" else _would_be_seen(spots)
 
 
-# Every step that sends somebody in, wherever it stands.
-func _sends_in(v, deep := 0) -> Array:
-	var out := []
+# Every step that sends somebody in, wherever it stands. All go into one list, `out`, because lists joined at every level
+# take a mod manager that reads this code in advance far too long. The same goes for _named_in below.
+func _sends_in(v, deep := 0, out := []) -> Array:
 	if v is Dictionary:
 		if v.has("send"):
 			out.append(v)
 		if deep < MOST_DEEP:
-			out.append_array(_sends_in(_own_step(v).get("do"), deep + 1))
+			_sends_in(_own_step(v).get("do"), deep + 1, out)
 	for x in v if v is Array else v.values() if v is Dictionary else []:
 		if x is Array or x is Dictionary:
-			out.append_array(_sends_in(x, deep))
+			_sends_in(x, deep, out)
 	return out
 
 
@@ -1044,14 +1044,14 @@ func _may_be(v, blanks: Dictionary) -> Array:
 
 
 # Every group and side that a condition names.
-func _named_in(v) -> Array:
-	var out := []
+func _named_in(v, out := []) -> Array:
 	if v is String and (eyes.groups().has(v) or mode.battle.scenario().get("sides", {}).has(v)):
 		out.append(v)
 	elif v is Array or v is Dictionary:
-		out = _may_be(v, {}) if v is Dictionary and (v.has("of") or v.has("list")) else []
+		if v is Dictionary and (v.has("of") or v.has("list")):
+			out.append_array(_may_be(v, {}))
 		for x in v if v is Array else v.values():
-			out.append_array(_named_in(x))
+			_named_in(x, out)
 	return out
 
 

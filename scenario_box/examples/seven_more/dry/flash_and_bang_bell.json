@@ -1,0 +1,47 @@
+{
+  "scenario": "flash_and_bang",
+  "seed": 1,
+  "minutes": 25,
+  "travel": "distance",
+  "then": [
+    {
+      "at": "0:10",
+      "walk": "scouts",
+      "to": "barn"
+    },
+    {
+      "at": "0:10",
+      "walk": "listeners",
+      "to": "oak"
+    },
+    {
+      "at": "0:10",
+      "walk": "rifles_1",
+      "to": "signpost"
+    },
+    {
+      "at": "0:10",
+      "walk": "rifles_2",
+      "to": "signpost"
+    },
+    {
+      "at": "2:20",
+      "call": "bell"
+    },
+    {
+      "at": "3:50",
+      "call": "bell"
+    },
+    {
+      "at": "5:20",
+      "call": "bell"
+    }
+  ],
+  "expect": {
+    "ending": "lost",
+    "ran": [
+      "bell"
+    ],
+    "within": "10:00"
+  }
+}

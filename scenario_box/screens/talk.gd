@@ -50,6 +50,7 @@ var _later := []               # notices that came while the title was there: [t
 var _goals_box: PanelContainer
 var _goals_list: VBoxContainer
 var _goals_title: Label
+var _only_extras := false          # nothing else is left, and the list has a heading of its own for them
 var _counters_list: VBoxContainer
 var _counters := {}
 var _calls_box: VBoxContainer
@@ -160,7 +161,7 @@ func _add_goals_box() -> void:
 
 # Many goals and calls in large letters may be higher than the window. Then, one after the other: what was just done is
 # only counted; letters get smaller, calls lower, and extra goals share one heading; calls that can't be used now go;
-# letters get smaller still; and at last each goal gets one line. The pause has all goals in full.
+# letters get smaller still, also those of the numbers; and at last each goal gets one line. The pause has all goals in full.
 func _keep_in() -> void:
 	if _keeping:
 		return
@@ -172,6 +173,8 @@ func _keep_in() -> void:
 		for name in _call_buttons:
 			_fit_call(_call_buttons[name])
 			_say_state(name)
+		for row: Control in _counter_rows.values():
+			_fit_counter(row)
 		_show_goals()
 		await get_tree().process_frame
 		await get_tree().process_frame
@@ -187,6 +190,11 @@ func _fit_call(button: Button) -> void:
 	text.resized.emit()
 
 
+func _fit_counter(row: Control) -> void:
+	row.get_child(0).add_theme_font_size_override("font_size", _small() if _tight > 3 else look.px(15))
+	row.get_child(1).add_theme_font_size_override("font_size", look.px(15 if _tight > 3 else 20))
+
+
 func _small() -> int:
 	return mini(look.px(14), 19 if _tight < 4 else 17)
 
@@ -199,6 +207,8 @@ func _loosen() -> void:
 	for name in _call_buttons:
 		_fit_call(_call_buttons[name])
 		_say_state(name)
+	for row: Control in _counter_rows.values():
+		_fit_counter(row)
 	_show_goals()
 	_keep_in.call_deferred()
 
@@ -689,6 +699,7 @@ func show_counter(counter: Dictionary) -> void:
 				if _counters.has(name) and _counters[name].has("need"):
 					_bar(made, _share(_counters[name]), 1.0))
 			_counter_rows[name] = made
+			_fit_counter(made)
 			_counters_list.add_child(made)
 			# The time stands first, then the numbers as they came.
 			if counter.get("unit") == "seconds":
@@ -792,7 +803,7 @@ func places() -> Array[Rect2]:
 
 func _show_boxes() -> void:
 	_counters_list.visible = not _counters.is_empty()
-	_goals_title.visible = not _goals.is_empty()
+	_goals_title.visible = not _goals.is_empty() and not _only_extras
 	_goals_list.visible = not _goals.is_empty()
 	_calls_box.visible = _call_buttons.values().any(func(b: Button) -> bool: return b.visible)
 	_rules[0].visible = _counters_list.visible and _goals_list.visible
@@ -816,6 +827,8 @@ func _show_goals() -> void:
 	var apart: bool = _tight > 1 and open_ones.any(func(name: String) -> bool: return _goals[name].get("optional", false))
 	# What wins the battle stands above the extras, also when it came later.
 	open_ones = open_ones.filter(func(name: String) -> bool: return not _goals[name].get("optional", false)) + open_ones.filter(func(name: String) -> bool: return _goals[name].get("optional", false))
+	_only_extras = apart and _goals[open_ones[0]].get("optional", false)
+	_goals_title.visible = not _goals.is_empty() and not _only_extras
 	_goals_list.add_theme_constant_override("separation", 10 if _tight < 3 else 5)
 	_settles = INF
 	for name in names:

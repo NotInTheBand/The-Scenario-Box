@@ -13,7 +13,7 @@ const OTHERS := ["format/map_data.gd", "edit/edits.gd", "edit/mentions.gd", "for
 ## What nobody needs in the first moment. It is loaded once the window is there, one file in a picture, or at once by whoever asks
 ## `window.late` for it first. So whatever is in here may not be used while the window is being built, or opening takes longer.
 const LATE := ["trigger_lines", "trigger_nodes", "trigger_script", "role_sheet", "briefing_sheet", "difficulty_sheet", "unit_sheet", "media", "voices", "clips_in", "media_music", "media_radio", "media_around", "media_files", "campaign_sheet", "handbook", "share", "seen_by_players", "ready", "carry", "anything", "with_it", "place_here", "dry_sound", "same_for", "trigger_all", "last_try", "lesson", "mend", "picker", "resize", "talking",
-	"story/dry_run.gd", "story/play_through.gd", "story/review.gd", "edit/fit.gd", "edit/own_land.gd", "edit/take_in.gd", "edit/clips.gd", "edit/lines.gd", "edit/which_clip.gd", "format/cut.gd", "assistant/tools.gd", "screens/portrait.gd", "screens/noises.gd", "screens/around.gd", "screens/music.gd", "screens/music_queue.gd", "screens/chime.gd", "screens/steer.gd", "format/script.gd"]
+	"story/dry_run.gd", "story/play_through.gd", "story/review.gd", "edit/fit.gd", "edit/own_land.gd", "edit/take_in.gd", "edit/clips.gd", "edit/lines.gd", "edit/which_clip.gd", "format/cut.gd", "assistant/tools.gd", "screens/portrait.gd", "screens/noises.gd", "screens/around.gd", "screens/effects.gd", "screens/music.gd", "screens/music_queue.gd", "screens/chime.gd", "screens/steer.gd", "format/script.gd"]
 
 var look: RefCounted
 ## Hands out everything that plays something, see screens/heard.gd. Set it before `open` to share it.

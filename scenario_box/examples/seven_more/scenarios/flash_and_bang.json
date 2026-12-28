@@ -1,0 +1,4157 @@
+{
+  "format": 1,
+  "version": "0.1",
+  "desk": {
+    "demo": "flash_and_bang"
+  },
+  "title": "@flash_and_bang.title",
+  "about": "@flash_and_bang.about",
+  "minutes": 10,
+  "difficulty": {
+    "says": {
+      "easy": "@flash_and_bang.easy",
+      "hard": "@flash_and_bang.hard"
+    }
+  },
+  "tried_with": [],
+  "needs": [],
+  "talking": "noises",
+  "note": "Shows chance that the player can reason out: dice put a mortar into one of four hollows, and three posts each give a number that fits two of them. Oak and barn, or oak and chapel, are enough; chapel and barn say the same. The land is drawn. x grows to the east, z to the south.",
+  "map": {
+    "code": "A2-0C2T-R0H0W1-FD-FB",
+    "buildings": {
+      "bakery": {
+        "kind": "house",
+        "at": [
+          -462,
+          -24
+        ],
+        "size": [
+          12,
+          9
+        ],
+        "facing": 180,
+        "seed": 11
+      },
+      "post_office": {
+        "kind": "house",
+        "at": [
+          -436,
+          32
+        ],
+        "size": [
+          12,
+          9
+        ],
+        "facing": 0,
+        "seed": 18
+      },
+      "tailor": {
+        "kind": "farm",
+        "at": [
+          -432,
+          -26
+        ],
+        "size": [
+          11,
+          9
+        ],
+        "facing": 180,
+        "seed": 25
+      },
+      "chemist": {
+        "kind": "house",
+        "at": [
+          -404,
+          34
+        ],
+        "size": [
+          12,
+          9
+        ],
+        "facing": 0,
+        "seed": 32
+      },
+      "inn": {
+        "kind": "house",
+        "at": [
+          -400,
+          -28
+        ],
+        "size": [
+          12,
+          9
+        ],
+        "facing": 180,
+        "seed": 39
+      },
+      "cinema": {
+        "kind": "house",
+        "at": [
+          -370,
+          34
+        ],
+        "size": [
+          12,
+          9
+        ],
+        "facing": 0,
+        "seed": 46
+      },
+      "clockmaker": {
+        "kind": "farm",
+        "at": [
+          -368,
+          -28
+        ],
+        "size": [
+          11,
+          9
+        ],
+        "facing": 180,
+        "seed": 53
+      },
+      "school": {
+        "kind": "house",
+        "at": [
+          -466,
+          34
+        ],
+        "size": [
+          16,
+          10
+        ],
+        "facing": 0,
+        "seed": 60
+      },
+      "chapel": {
+        "kind": "church",
+        "at": [
+          -92,
+          -340
+        ],
+        "size": [
+          14,
+          11
+        ],
+        "facing": 180,
+        "seed": 4
+      },
+      "barn": {
+        "kind": "barn",
+        "at": [
+          36,
+          -190
+        ],
+        "size": [
+          12,
+          7.5
+        ],
+        "facing": 180,
+        "seed": 6
+      }
+    },
+    "props": {
+      "oak": {
+        "kind": "tree",
+        "at": [
+          0,
+          150
+        ],
+        "tall": 14,
+        "seed": 3
+      },
+      "barn_wall": {
+        "kind": "stone_wall",
+        "points": [
+          [
+            52,
+            -176
+          ],
+          [
+            54,
+            -160
+          ]
+        ],
+        "tall": 1.1
+      },
+      "bale_1": {
+        "kind": "bale",
+        "at": [
+          24,
+          -164
+        ],
+        "seed": 1
+      },
+      "bale_2": {
+        "kind": "bale",
+        "at": [
+          27,
+          -161
+        ],
+        "seed": 2
+      },
+      "chapel_wall": {
+        "kind": "stone_wall",
+        "points": [
+          [
+            -74,
+            -326
+          ],
+          [
+            -72,
+            -306
+          ]
+        ],
+        "tall": 1.1
+      },
+      "oak_wall": {
+        "kind": "stone_wall",
+        "points": [
+          [
+            12,
+            146
+          ],
+          [
+            14,
+            164
+          ]
+        ],
+        "tall": 1.1
+      },
+      "birch_crates_1": {
+        "kind": "crates",
+        "at": [
+          405.9,
+          -217.5
+        ],
+        "seed": 1
+      },
+      "birch_crates_2": {
+        "kind": "crates",
+        "at": [
+          412.1,
+          -200.5
+        ],
+        "seed": 2
+      },
+      "fox_crates_1": {
+        "kind": "crates",
+        "at": [
+          198.5,
+          95.2
+        ],
+        "seed": 1
+      },
+      "fox_crates_2": {
+        "kind": "crates",
+        "at": [
+          207.5,
+          110.8
+        ],
+        "seed": 2
+      },
+      "clay_crates_1": {
+        "kind": "crates",
+        "at": [
+          478.1,
+          15.5
+        ],
+        "seed": 1
+      },
+      "clay_crates_2": {
+        "kind": "crates",
+        "at": [
+          471.9,
+          32.5
+        ],
+        "seed": 2
+      },
+      "lime_crates_1": {
+        "kind": "crates",
+        "at": [
+          40.9,
+          309.4
+        ],
+        "seed": 1
+      },
+      "lime_crates_2": {
+        "kind": "crates",
+        "at": [
+          23.1,
+          312.6
+        ],
+        "seed": 2
+      }
+    },
+    "country": {
+      "towns": {
+        "sarn": {
+          "kind": "town",
+          "at": [
+            -570,
+            10
+          ],
+          "radius": 55,
+          "name": "Sarn",
+          "seed": 12
+        }
+      },
+      "roads": {
+        "main_road": {
+          "points": [
+            [
+              -900,
+              14
+            ],
+            [
+              -570,
+              8
+            ],
+            [
+              -415,
+              3
+            ],
+            [
+              -190,
+              0
+            ],
+            [
+              20,
+              -20
+            ],
+            [
+              170,
+              -45
+            ],
+            [
+              280,
+              -75
+            ],
+            [
+              440,
+              -100
+            ],
+            [
+              900,
+              -110
+            ]
+          ]
+        },
+        "chapel_lane": {
+          "points": [
+            [
+              -60,
+              -13
+            ],
+            [
+              -75,
+              -150
+            ],
+            [
+              -105,
+              -300
+            ],
+            [
+              -120,
+              -420
+            ],
+            [
+              -130,
+              -900
+            ]
+          ]
+        },
+        "south_lane": {
+          "points": [
+            [
+              -20,
+              -16
+            ],
+            [
+              -30,
+              130
+            ],
+            [
+              -50,
+              260
+            ],
+            [
+              -40,
+              900
+            ]
+          ]
+        }
+      },
+      "woods": {
+        "north_wood": {
+          "outline": [
+            [
+              249,
+              -330
+            ],
+            [
+              224,
+              -299
+            ],
+            [
+              185,
+              -273
+            ],
+            [
+              136,
+              -258
+            ],
+            [
+              96,
+              -281
+            ],
+            [
+              64,
+              -314
+            ],
+            [
+              55,
+              -349
+            ],
+            [
+              98,
+              -385
+            ],
+            [
+              136,
+              -391
+            ],
+            [
+              189,
+              -383
+            ],
+            [
+              217,
+              -368
+            ]
+          ],
+          "density": 70
+        },
+        "birch_wood": {
+          "outline": [
+            [
+              332,
+              -170
+            ],
+            [
+              316,
+              -143
+            ],
+            [
+              303,
+              -116
+            ],
+            [
+              279,
+              -111
+            ],
+            [
+              261,
+              -132
+            ],
+            [
+              241,
+              -155
+            ],
+            [
+              245,
+              -187
+            ],
+            [
+              260,
+              -213
+            ],
+            [
+              278,
+              -218
+            ],
+            [
+              301,
+              -220
+            ],
+            [
+              320,
+              -203
+            ]
+          ],
+          "density": 65
+        },
+        "middle_wood": {
+          "outline": [
+            [
+              179,
+              215
+            ],
+            [
+              166,
+              238
+            ],
+            [
+              152,
+              258
+            ],
+            [
+              124,
+              255
+            ],
+            [
+              100,
+              243
+            ],
+            [
+              79,
+              228
+            ],
+            [
+              89,
+              202
+            ],
+            [
+              98,
+              186
+            ],
+            [
+              123,
+              177
+            ],
+            [
+              148,
+              173
+            ],
+            [
+              174,
+              191
+            ]
+          ],
+          "density": 60
+        },
+        "clay_wood": {
+          "outline": [
+            [
+              396,
+              45
+            ],
+            [
+              393,
+              78
+            ],
+            [
+              375,
+              98
+            ],
+            [
+              349,
+              93
+            ],
+            [
+              323,
+              86
+            ],
+            [
+              311,
+              62
+            ],
+            [
+              316,
+              30
+            ],
+            [
+              322,
+              8
+            ],
+            [
+              349,
+              -12
+            ],
+            [
+              373,
+              -10
+            ],
+            [
+              397,
+              17
+            ]
+          ],
+          "density": 65
+        },
+        "south_wood": {
+          "outline": [
+            [
+              -55,
+              330
+            ],
+            [
+              -51,
+              366
+            ],
+            [
+              -95,
+              381
+            ],
+            [
+              -141,
+              384
+            ],
+            [
+              -192,
+              379
+            ],
+            [
+              -205,
+              348
+            ],
+            [
+              -211,
+              315
+            ],
+            [
+              -191,
+              287
+            ],
+            [
+              -141,
+              264
+            ],
+            [
+              -92,
+              275
+            ],
+            [
+              -56,
+              301
+            ]
+          ],
+          "density": 70
+        },
+        "east_wood": {
+          "outline": [
+            [
+              658,
+              -260
+            ],
+            [
+              656,
+              -210
+            ],
+            [
+              622,
+              -188
+            ],
+            [
+              591,
+              -170
+            ],
+            [
+              558,
+              -184
+            ],
+            [
+              549,
+              -236
+            ],
+            [
+              537,
+              -283
+            ],
+            [
+              561,
+              -333
+            ],
+            [
+              592,
+              -357
+            ],
+            [
+              628,
+              -334
+            ],
+            [
+              646,
+              -306
+            ]
+          ],
+          "density": 70
+        },
+        "west_copse": {
+          "outline": [
+            [
+              -138,
+              -170
+            ],
+            [
+              -149,
+              -150
+            ],
+            [
+              -172,
+              -136
+            ],
+            [
+              -198,
+              -126
+            ],
+            [
+              -220,
+              -139
+            ],
+            [
+              -234,
+              -160
+            ],
+            [
+              -241,
+              -181
+            ],
+            [
+              -218,
+              -204
+            ],
+            [
+              -197,
+              -209
+            ],
+            [
+              -169,
+              -202
+            ],
+            [
+              -154,
+              -193
+            ]
+          ],
+          "density": 60
+        },
+        "south_east_wood": {
+          "outline": [
+            [
+              442,
+              330
+            ],
+            [
+              406,
+              361
+            ],
+            [
+              372,
+              392
+            ],
+            [
+              315,
+              401
+            ],
+            [
+              272,
+              375
+            ],
+            [
+              227,
+              347
+            ],
+            [
+              232,
+              310
+            ],
+            [
+              271,
+              278
+            ],
+            [
+              314,
+              273
+            ],
+            [
+              369,
+              273
+            ],
+            [
+              410,
+              291
+            ]
+          ],
+          "density": 65
+        }
+      },
+      "hills": {
+        "birch_ring": {
+          "kind": "hill",
+          "points": [
+            [
+              443,
+              -175
+            ],
+            [
+              419,
+              -162
+            ],
+            [
+              392,
+              -164
+            ],
+            [
+              370,
+              -180
+            ],
+            [
+              361,
+              -206
+            ],
+            [
+              367,
+              -232
+            ],
+            [
+              387,
+              -251
+            ],
+            [
+              413,
+              -257
+            ]
+          ],
+          "width": 70,
+          "height": 9,
+          "top": 10
+        },
+        "fox_ring": {
+          "kind": "hill",
+          "points": [
+            [
+              242,
+              131
+            ],
+            [
+              221,
+              147
+            ],
+            [
+              194,
+              150
+            ],
+            [
+              170,
+              138
+            ],
+            [
+              156,
+              114
+            ],
+            [
+              158,
+              87
+            ],
+            [
+              174,
+              65
+            ],
+            [
+              199,
+              55
+            ]
+          ],
+          "width": 70,
+          "height": 9,
+          "top": 10
+        },
+        "clay_ring": {
+          "kind": "hill",
+          "points": [
+            [
+              479,
+              72
+            ],
+            [
+              453,
+              66
+            ],
+            [
+              433,
+              47
+            ],
+            [
+              427,
+              21
+            ],
+            [
+              436,
+              -5
+            ],
+            [
+              458,
+              -21
+            ],
+            [
+              485,
+              -23
+            ],
+            [
+              509,
+              -10
+            ]
+          ],
+          "width": 70,
+          "height": 9,
+          "top": 10
+        },
+        "lime_ring": {
+          "kind": "hill",
+          "points": [
+            [
+              -7,
+              339
+            ],
+            [
+              -16,
+              313
+            ],
+            [
+              -9,
+              286
+            ],
+            [
+              11,
+              268
+            ],
+            [
+              37,
+              263
+            ],
+            [
+              62,
+              274
+            ],
+            [
+              78,
+              296
+            ],
+            [
+              78,
+              323
+            ]
+          ],
+          "width": 70,
+          "height": 9,
+          "top": 10
+        }
+      },
+      "fields": {
+        "turnips": {
+          "kind": "green",
+          "outline": [
+            [
+              -470,
+              80
+            ],
+            [
+              -330,
+              85
+            ],
+            [
+              -325,
+              190
+            ],
+            [
+              -460,
+              200
+            ]
+          ]
+        },
+        "stubble": {
+          "kind": "stubble",
+          "outline": [
+            [
+              -20,
+              -140
+            ],
+            [
+              80,
+              -130
+            ],
+            [
+              95,
+              -50
+            ],
+            [
+              -10,
+              -45
+            ]
+          ]
+        },
+        "ploughed": {
+          "kind": "ploughed",
+          "outline": [
+            [
+              -170,
+              60
+            ],
+            [
+              -55,
+              70
+            ],
+            [
+              -60,
+              210
+            ],
+            [
+              -180,
+              200
+            ]
+          ]
+        }
+      },
+      "rivers": {},
+      "plateaus": {},
+      "starts": {
+        "west_start": {
+          "at": [
+            -250,
+            0
+          ],
+          "side": "west"
+        },
+        "east_start": {
+          "at": [
+            640,
+            -105
+          ],
+          "side": "east"
+        }
+      }
+    }
+  },
+  "sides": {
+    "west": {
+      "led_by": "players"
+    },
+    "east": {
+      "led_by": "story"
+    }
+  },
+  "seats": {
+    "leader": {
+      "side": "west",
+      "name": "@flash_and_bang.seat"
+    }
+  },
+  "places": {
+    "start": {
+      "at": [
+        -190,
+        0
+      ],
+      "radius": 30
+    },
+    "signpost": {
+      "at": [
+        170,
+        -45
+      ],
+      "radius": 35
+    },
+    "street": {
+      "at": [
+        -415,
+        3
+      ],
+      "radius": 70
+    },
+    "chapel": {
+      "at": [
+        -92,
+        -314
+      ],
+      "radius": 30
+    },
+    "barn": {
+      "at": [
+        36,
+        -170
+      ],
+      "radius": 30
+    },
+    "oak": {
+      "at": [
+        0,
+        155
+      ],
+      "radius": 30
+    },
+    "birch": {
+      "at": [
+        409,
+        -209
+      ],
+      "radius": 40
+    },
+    "fox": {
+      "at": [
+        203,
+        103
+      ],
+      "radius": 40
+    },
+    "clay": {
+      "at": [
+        475,
+        24
+      ],
+      "radius": 40
+    },
+    "lime": {
+      "at": [
+        32,
+        311
+      ],
+      "radius": 40
+    },
+    "at_bakery": {
+      "at": [
+        -462,
+        -24
+      ],
+      "radius": 9
+    },
+    "at_post_office": {
+      "at": [
+        -436,
+        32
+      ],
+      "radius": 9
+    },
+    "at_tailor": {
+      "at": [
+        -432,
+        -26
+      ],
+      "radius": 9
+    },
+    "at_chemist": {
+      "at": [
+        -404,
+        34
+      ],
+      "radius": 9
+    },
+    "at_inn": {
+      "at": [
+        -400,
+        -28
+      ],
+      "radius": 9
+    },
+    "at_cinema": {
+      "at": [
+        -370,
+        34
+      ],
+      "radius": 9
+    },
+    "at_clockmaker": {
+      "at": [
+        -368,
+        -28
+      ],
+      "radius": 9
+    },
+    "at_school": {
+      "at": [
+        -466,
+        34
+      ],
+      "radius": 9
+    },
+    "by_tube": {
+      "around": "fb_chief",
+      "radius": 70
+    },
+    "patrol_way": {
+      "path": [
+        [
+          330,
+          -130
+        ],
+        [
+          235,
+          -60
+        ],
+        [
+          170,
+          20
+        ],
+        [
+          150,
+          110
+        ],
+        [
+          100,
+          250
+        ]
+      ]
+    }
+  },
+  "unit_types": {
+    "fb_crew": {
+      "from": "rifles",
+      "name": "@flash_and_bang.unit.crew",
+      "mark": "mortar",
+      "men": [
+        "support",
+        "rifleman",
+        "engineer",
+        "rifleman",
+        "rifleman"
+      ]
+    }
+  },
+  "lists": {
+    "us": [
+      "rifles_1",
+      "rifles_2",
+      "scouts",
+      "listeners"
+    ]
+  },
+  "groups": {
+    "rifles_1": {
+      "side": "west",
+      "units": [
+        "rifles"
+      ],
+      "at": "start",
+      "people": [
+        "fb_tamm"
+      ],
+      "seat": "leader"
+    },
+    "rifles_2": {
+      "side": "west",
+      "units": [
+        "rifles"
+      ],
+      "at": "start",
+      "seat": "leader"
+    },
+    "scouts": {
+      "side": "west",
+      "units": [
+        "recon"
+      ],
+      "at": "start",
+      "seat": "leader"
+    },
+    "listeners": {
+      "side": "west",
+      "units": [
+        "snipers"
+      ],
+      "at": "start",
+      "people": [
+        "fb_wick"
+      ],
+      "seat": "leader"
+    },
+    "crew": {
+      "side": "east",
+      "units": [
+        "fb_crew:5"
+      ],
+      "at": "birch",
+      "people": [
+        "fb_chief"
+      ],
+      "waits": true,
+      "note": "The first trigger picks the hollow. The shells come from the story, not from these men."
+    },
+    "birch_guard": {
+      "side": "east",
+      "units": [
+        "rifles:3"
+      ],
+      "at": "birch",
+      "order": {
+        "do": "hold",
+        "place": "birch"
+      }
+    },
+    "fox_guard": {
+      "side": "east",
+      "units": [
+        "rifles:3"
+      ],
+      "at": "fox",
+      "order": {
+        "do": "hold",
+        "place": "fox"
+      }
+    },
+    "clay_guard": {
+      "side": "east",
+      "units": [
+        "rifles:3"
+      ],
+      "at": "clay",
+      "order": {
+        "do": "hold",
+        "place": "clay"
+      }
+    },
+    "lime_guard": {
+      "side": "east",
+      "units": [
+        "rifles:3"
+      ],
+      "at": "lime",
+      "order": {
+        "do": "hold",
+        "place": "lime"
+      }
+    },
+    "patrol": {
+      "side": "east",
+      "units": [
+        "rifles:4"
+      ],
+      "at": "fox",
+      "order": {
+        "do": "patrol",
+        "along": "patrol_way"
+      }
+    }
+  },
+  "values": {
+    "where": {
+      "type": "number",
+      "start": 0,
+      "least": 0,
+      "most": 3,
+      "note": "Where the mortar is: 0 Birch, 1 Fox, 2 Clay, 3 Lime"
+    },
+    "first_house": {
+      "type": "number",
+      "start": 0,
+      "least": 0,
+      "most": 6
+    },
+    "houses": {
+      "type": "number",
+      "start": 8,
+      "least": 0,
+      "most": 8
+    },
+    "shells": {
+      "type": "number",
+      "start": 0,
+      "least": 0,
+      "most": 99
+    },
+    "shells_here": {
+      "type": "number",
+      "start": 0,
+      "least": 0,
+      "most": 99,
+      "note": "Since the mortar was set up in this hollow"
+    },
+    "thunder_in": {
+      "type": "number",
+      "start": 0,
+      "least": 0,
+      "most": 60
+    },
+    "thunder_left": {
+      "type": "number",
+      "start": 0,
+      "least": 0,
+      "most": 60
+    },
+    "thunder": {
+      "type": "switch",
+      "start": false
+    },
+    "moving": {
+      "type": "switch",
+      "start": false
+    },
+    "in_air": {
+      "type": "switch",
+      "start": false
+    },
+    "bell_rings": {
+      "type": "switch",
+      "start": false
+    },
+    "found": {
+      "type": "switch",
+      "start": false
+    },
+    "solved": {
+      "type": "switch",
+      "start": false
+    },
+    "over": {
+      "type": "switch",
+      "start": false
+    },
+    "counted_chapel": {
+      "type": "switch",
+      "start": false
+    },
+    "counted_barn": {
+      "type": "switch",
+      "start": false
+    },
+    "counted_oak": {
+      "type": "switch",
+      "start": false
+    },
+    "looked_birch": {
+      "type": "switch",
+      "start": false
+    },
+    "looked_fox": {
+      "type": "switch",
+      "start": false
+    },
+    "looked_clay": {
+      "type": "switch",
+      "start": false
+    },
+    "looked_lime": {
+      "type": "switch",
+      "start": false
+    }
+  },
+  "goals": {
+    "find": {
+      "do": "story",
+      "text": "@flash_and_bang.goal.find"
+    },
+    "school": {
+      "do": "story",
+      "optional": true,
+      "unless_failed": true,
+      "text": "@flash_and_bang.goal.school"
+    },
+    "alone": {
+      "do": "story",
+      "optional": true,
+      "unless_failed": true,
+      "text": "@flash_and_bang.goal.alone"
+    }
+  },
+  "ends_by": "events",
+  "endings": {
+    "most_stand": {
+      "result": "won",
+      "title": "@flash_and_bang.end.most.title",
+      "text": "@flash_and_bang.end.most"
+    },
+    "some_stand": {
+      "result": "won",
+      "title": "@flash_and_bang.end.some.title",
+      "text": "@flash_and_bang.end.some"
+    },
+    "one_stands": {
+      "result": "won",
+      "title": "@flash_and_bang.end.one.title",
+      "text": "@flash_and_bang.end.one"
+    }
+  },
+  "briefing": [
+    {
+      "say": "@flash_and_bang.brief.1",
+      "who": "fb_sanna",
+      "look": "street"
+    },
+    {
+      "say": "@flash_and_bang.brief.2",
+      "who": "fb_tamm"
+    },
+    {
+      "say": "@flash_and_bang.brief.3",
+      "who": "fb_wick",
+      "look": "barn"
+    },
+    {
+      "say": "@flash_and_bang.brief.4",
+      "who": "fb_wick"
+    },
+    {
+      "say": "@flash_and_bang.brief.5",
+      "who": "fb_tamm"
+    },
+    {
+      "say": "@flash_and_bang.easy",
+      "who": "fb_tamm",
+      "if": {
+        "value": "difficulty",
+        "equals": "easy"
+      }
+    },
+    {
+      "say": "@flash_and_bang.hard",
+      "who": "fb_tamm",
+      "if": {
+        "value": "difficulty",
+        "equals": "hard"
+      }
+    },
+    {
+      "draw": "circle",
+      "at": "chapel",
+      "ink": "blue",
+      "text": "@flash_and_bang.place.chapel"
+    },
+    {
+      "draw": "circle",
+      "at": "barn",
+      "ink": "blue",
+      "text": "@flash_and_bang.place.barn"
+    },
+    {
+      "draw": "circle",
+      "at": "oak",
+      "ink": "blue",
+      "text": "@flash_and_bang.place.oak"
+    },
+    {
+      "draw": "circle",
+      "at": "birch",
+      "ink": "red",
+      "text": "@flash_and_bang.place.birch"
+    },
+    {
+      "draw": "circle",
+      "at": "fox",
+      "ink": "red",
+      "text": "@flash_and_bang.place.fox"
+    },
+    {
+      "draw": "circle",
+      "at": "clay",
+      "ink": "red",
+      "text": "@flash_and_bang.place.clay"
+    },
+    {
+      "draw": "circle",
+      "at": "lime",
+      "ink": "red",
+      "text": "@flash_and_bang.place.lime"
+    }
+  ],
+  "talks": {
+    "chapel_1_5": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "fb_wick",
+          "say": "@flash_and_bang.chapel_1_5.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "chapel_2": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "fb_wick",
+          "say": "@flash_and_bang.chapel_2.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "barn_1": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "fb_wick",
+          "say": "@flash_and_bang.barn_1.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "barn_1_5": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "fb_wick",
+          "say": "@flash_and_bang.barn_1_5.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "oak_0_5": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "fb_wick",
+          "say": "@flash_and_bang.oak_0_5.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "oak_1_5": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "fb_wick",
+          "say": "@flash_and_bang.oak_1_5.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "opening": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "fb_tamm",
+          "say": "@flash_and_bang.opening.1",
+          "by": "near"
+        },
+        {
+          "who": "fb_wick",
+          "say": "@flash_and_bang.opening.2",
+          "by": "near"
+        }
+      ]
+    },
+    "flash": {
+      "kind": "chatter",
+      "lines": [
+        {
+          "who": "fb_wick",
+          "say": "@flash_and_bang.flash.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "nobody_counts": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "fb_wick",
+          "say": "@flash_and_bang.nobody_counts.1",
+          "by": "near"
+        }
+      ]
+    },
+    "lightning": {
+      "kind": "chatter",
+      "lines": [
+        {
+          "who": "fb_wick",
+          "say": "@flash_and_bang.lightning.1",
+          "by": "near"
+        }
+      ]
+    },
+    "bell": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "fb_sanna",
+          "say": "@flash_and_bang.bell.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "packing": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "fb_tamm",
+          "say": "@flash_and_bang.packing.1",
+          "by": "shout"
+        },
+        {
+          "who": "fb_wick",
+          "say": "@flash_and_bang.packing.2",
+          "by": "radio"
+        }
+      ]
+    },
+    "moves_on": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "fb_wick",
+          "say": "@flash_and_bang.moves_on.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "set_up": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "fb_tamm",
+          "say": "@flash_and_bang.set_up.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "clank": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "fb_wick",
+          "say": "@flash_and_bang.clank.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "found": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "fb_tamm",
+          "say": "@flash_and_bang.found.1",
+          "by": "shout"
+        }
+      ]
+    },
+    "half": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "fb_sanna",
+          "say": "@flash_and_bang.half.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "last_house": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "fb_sanna",
+          "say": "@flash_and_bang.last_house.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "losses": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "fb_tamm",
+          "say": "@flash_and_bang.losses.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "miss": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "fb_sanna",
+          "say": "@flash_and_bang.miss.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "won": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "fb_tamm",
+          "say": "@flash_and_bang.won.1",
+          "by": "radio"
+        },
+        {
+          "who": "fb_sanna",
+          "say": "@flash_and_bang.won.2",
+          "by": "radio"
+        },
+        {
+          "who": "fb_wick",
+          "say": "@flash_and_bang.won.3",
+          "by": "near"
+        }
+      ]
+    },
+    "wick_oak_far": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "fb_wick",
+          "say": "@flash_and_bang.wick_oak_far.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "wick_oak_near": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "fb_wick",
+          "say": "@flash_and_bang.wick_oak_near.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "wick_north": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "fb_wick",
+          "say": "@flash_and_bang.wick_north.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "wick_south": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "fb_wick",
+          "say": "@flash_and_bang.wick_south.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "wick_birch": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "fb_wick",
+          "say": "@flash_and_bang.wick_birch.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "empty_birch": {
+      "kind": "chatter",
+      "lines": [
+        {
+          "who": "fb_tamm",
+          "say": "@flash_and_bang.empty_birch.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "wick_fox": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "fb_wick",
+          "say": "@flash_and_bang.wick_fox.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "empty_fox": {
+      "kind": "chatter",
+      "lines": [
+        {
+          "who": "fb_tamm",
+          "say": "@flash_and_bang.empty_fox.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "wick_clay": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "fb_wick",
+          "say": "@flash_and_bang.wick_clay.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "empty_clay": {
+      "kind": "chatter",
+      "lines": [
+        {
+          "who": "fb_tamm",
+          "say": "@flash_and_bang.empty_clay.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "wick_lime": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "fb_wick",
+          "say": "@flash_and_bang.wick_lime.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "empty_lime": {
+      "kind": "chatter",
+      "lines": [
+        {
+          "who": "fb_tamm",
+          "say": "@flash_and_bang.empty_lime.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "hit_bakery": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "fb_sanna",
+          "say": "@flash_and_bang.hit_bakery.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "hit_post_office": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "fb_sanna",
+          "say": "@flash_and_bang.hit_post_office.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "hit_tailor": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "fb_sanna",
+          "say": "@flash_and_bang.hit_tailor.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "hit_chemist": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "fb_sanna",
+          "say": "@flash_and_bang.hit_chemist.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "hit_inn": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "fb_sanna",
+          "say": "@flash_and_bang.hit_inn.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "hit_cinema": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "fb_sanna",
+          "say": "@flash_and_bang.hit_cinema.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "hit_clockmaker": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "fb_sanna",
+          "say": "@flash_and_bang.hit_clockmaker.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "hit_school": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "fb_sanna",
+          "say": "@flash_and_bang.hit_school.1",
+          "by": "radio"
+        }
+      ]
+    }
+  },
+  "own_steps": {
+    "table": {
+      "folder": "Working it out",
+      "name": "Write the seconds on the map",
+      "note": "What each hollow would sound like at each post, 340 metres to a second, to the nearest half. It is also the clean slate after the mortar has moved.",
+      "do": [
+        {
+          "mark": "@flash_and_bang.mark.birch",
+          "place": "birch",
+          "ink": "red"
+        },
+        {
+          "mark": "@flash_and_bang.mark.fox",
+          "place": "fox",
+          "ink": "red"
+        },
+        {
+          "mark": "@flash_and_bang.mark.clay",
+          "place": "clay",
+          "ink": "red"
+        },
+        {
+          "mark": "@flash_and_bang.mark.lime",
+          "place": "lime",
+          "ink": "red"
+        },
+        {
+          "mark": "@flash_and_bang.mark.chapel",
+          "place": "chapel",
+          "ink": "blue"
+        },
+        {
+          "mark": "@flash_and_bang.mark.barn",
+          "place": "barn",
+          "ink": "blue"
+        },
+        {
+          "mark": "@flash_and_bang.mark.oak",
+          "place": "oak",
+          "ink": "blue"
+        },
+        {
+          "set": "counted_chapel",
+          "to": false
+        },
+        {
+          "set": "counted_barn",
+          "to": false
+        },
+        {
+          "set": "counted_oak",
+          "to": false
+        },
+        {
+          "set": "looked_birch",
+          "to": false
+        },
+        {
+          "set": "looked_fox",
+          "to": false
+        },
+        {
+          "set": "looked_clay",
+          "to": false
+        },
+        {
+          "set": "looked_lime",
+          "to": false
+        },
+        {
+          "set": "found",
+          "to": false
+        },
+        {
+          "set": "solved",
+          "to": false
+        }
+      ]
+    },
+    "count": {
+      "folder": "A shell, a count, a house",
+      "note": "Each number fits two hollows. In the value where: 0 Birch, 1 Fox, 2 Clay, 3 Lime.",
+      "name": "Every post that is manned tells its seconds",
+      "do": [
+        {
+          "if": {
+            "enters": "chapel",
+            "who": "us"
+          },
+          "then": [
+            {
+              "set": "counted_chapel",
+              "to": true
+            },
+            {
+              "if": {
+                "any": [
+                  {
+                    "value": "where",
+                    "equals": 0
+                  },
+                  {
+                    "value": "where",
+                    "equals": 1
+                  }
+                ]
+              },
+              "then": [
+                {
+                  "mark": "@flash_and_bang.mark.chapel.1_5",
+                  "place": "chapel",
+                  "ink": "blue"
+                },
+                {
+                  "talk": "chapel_1_5",
+                  "meanwhile": true
+                }
+              ],
+              "else": [
+                {
+                  "mark": "@flash_and_bang.mark.chapel.2",
+                  "place": "chapel",
+                  "ink": "blue"
+                },
+                {
+                  "talk": "chapel_2",
+                  "meanwhile": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "if": {
+            "enters": "barn",
+            "who": "us"
+          },
+          "then": [
+            {
+              "set": "counted_barn",
+              "to": true
+            },
+            {
+              "if": {
+                "any": [
+                  {
+                    "value": "where",
+                    "equals": 0
+                  },
+                  {
+                    "value": "where",
+                    "equals": 1
+                  }
+                ]
+              },
+              "then": [
+                {
+                  "mark": "@flash_and_bang.mark.barn.1",
+                  "place": "barn",
+                  "ink": "blue"
+                },
+                {
+                  "talk": "barn_1",
+                  "meanwhile": true
+                }
+              ],
+              "else": [
+                {
+                  "mark": "@flash_and_bang.mark.barn.1_5",
+                  "place": "barn",
+                  "ink": "blue"
+                },
+                {
+                  "talk": "barn_1_5",
+                  "meanwhile": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "if": {
+            "enters": "oak",
+            "who": "us"
+          },
+          "then": [
+            {
+              "set": "counted_oak",
+              "to": true
+            },
+            {
+              "if": {
+                "any": [
+                  {
+                    "value": "where",
+                    "equals": 1
+                  },
+                  {
+                    "value": "where",
+                    "equals": 3
+                  }
+                ]
+              },
+              "then": [
+                {
+                  "mark": "@flash_and_bang.mark.oak.0_5",
+                  "place": "oak",
+                  "ink": "blue"
+                },
+                {
+                  "talk": "oak_0_5",
+                  "meanwhile": true
+                }
+              ],
+              "else": [
+                {
+                  "mark": "@flash_and_bang.mark.oak.1_5",
+                  "place": "oak",
+                  "ink": "blue"
+                },
+                {
+                  "talk": "oak_1_5",
+                  "meanwhile": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "if": {
+            "all": [
+              {
+                "not": {
+                  "enters": "chapel",
+                  "who": "us"
+                }
+              },
+              {
+                "not": {
+                  "enters": "barn",
+                  "who": "us"
+                }
+              },
+              {
+                "not": {
+                  "enters": "oak",
+                  "who": "us"
+                }
+              },
+              {
+                "value": "shells",
+                "at_most": 3
+              }
+            ]
+          },
+          "then": [
+            {
+              "talk": "nobody_counts",
+              "meanwhile": true
+            }
+          ]
+        }
+      ]
+    },
+    "house_falls": {
+      "folder": "A shell, a count, a house",
+      "note": "A bang, and then the house falls the way the game lets houses fall.",
+      "name": "One house comes down",
+      "blanks": {
+        "house": "place"
+      },
+      "do": [
+        {
+          "explode": "$house",
+          "size": "large"
+        },
+        {
+          "collapse": "$house"
+        },
+        {
+          "mark": "@flash_and_bang.mark.down",
+          "place": "$house",
+          "ink": "black"
+        },
+        {
+          "add": "houses",
+          "by": -1
+        }
+      ]
+    },
+    "shell_lands": {
+      "folder": "A shell, a count, a house",
+      "name": "Which house it is",
+      "note": "The school is always the fifth. The other seven come in their order, from a different one each time.",
+      "do": [
+        {
+          "if": {
+            "value": "houses",
+            "equals": 4
+          },
+          "then": [
+            {
+              "use": "house_falls",
+              "house": "at_school"
+            },
+            {
+              "talk": "hit_school",
+              "meanwhile": true
+            }
+          ],
+          "else": [
+            {
+              "let": "house",
+              "to": "=(first_house + 8 - houses - math.floor((8 - houses) / 5)) % 7"
+            },
+            {
+              "if": {
+                "is": "=house == 0"
+              },
+              "then": [
+                {
+                  "use": "house_falls",
+                  "house": "at_bakery"
+                },
+                {
+                  "talk": "hit_bakery",
+                  "meanwhile": true
+                }
+              ],
+              "else": [
+                {
+                  "if": {
+                    "is": "=house == 1"
+                  },
+                  "then": [
+                    {
+                      "use": "house_falls",
+                      "house": "at_post_office"
+                    },
+                    {
+                      "talk": "hit_post_office",
+                      "meanwhile": true
+                    }
+                  ],
+                  "else": [
+                    {
+                      "if": {
+                        "is": "=house == 2"
+                      },
+                      "then": [
+                        {
+                          "use": "house_falls",
+                          "house": "at_tailor"
+                        },
+                        {
+                          "talk": "hit_tailor",
+                          "meanwhile": true
+                        }
+                      ],
+                      "else": [
+                        {
+                          "if": {
+                            "is": "=house == 3"
+                          },
+                          "then": [
+                            {
+                              "use": "house_falls",
+                              "house": "at_chemist"
+                            },
+                            {
+                              "talk": "hit_chemist",
+                              "meanwhile": true
+                            }
+                          ],
+                          "else": [
+                            {
+                              "if": {
+                                "is": "=house == 4"
+                              },
+                              "then": [
+                                {
+                                  "use": "house_falls",
+                                  "house": "at_inn"
+                                },
+                                {
+                                  "talk": "hit_inn",
+                                  "meanwhile": true
+                                }
+                              ],
+                              "else": [
+                                {
+                                  "if": {
+                                    "is": "=house == 5"
+                                  },
+                                  "then": [
+                                    {
+                                      "use": "house_falls",
+                                      "house": "at_cinema"
+                                    },
+                                    {
+                                      "talk": "hit_cinema",
+                                      "meanwhile": true
+                                    }
+                                  ],
+                                  "else": [
+                                    {
+                                      "use": "house_falls",
+                                      "house": "at_clockmaker"
+                                    },
+                                    {
+                                      "talk": "hit_clockmaker",
+                                      "meanwhile": true
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "move_away": {
+      "folder": "The crew",
+      "name": "The crew carries the mortar to another hollow",
+      "note": "They really walk there, so they can be caught. No shell falls meanwhile.",
+      "do": [
+        {
+          "set": "moving",
+          "to": true
+        },
+        {
+          "set": "where",
+          "to": "=(where + math.random(1, 3)) % 4"
+        },
+        {
+          "use": "table"
+        },
+        {
+          "if": {
+            "value": "where",
+            "equals": 0
+          },
+          "then": [
+            {
+              "order": "crew",
+              "do": "withdraw",
+              "place": "birch"
+            },
+            {
+              "wait_until": {
+                "any": [
+                  {
+                    "enters": "birch",
+                    "who": "crew",
+                    "at_least": 2
+                  },
+                  {
+                    "value": "over"
+                  }
+                ]
+              },
+              "give_up": "1:45"
+            },
+            {
+              "if": {
+                "all": [
+                  {
+                    "not": {
+                      "enters": "birch",
+                      "who": "crew",
+                      "at_least": 2
+                    }
+                  },
+                  {
+                    "not": {
+                      "value": "over"
+                    }
+                  }
+                ]
+              },
+              "then": [
+                {
+                  "order": "crew",
+                  "do": "move",
+                  "place": "birch"
+                },
+                {
+                  "wait_until": {
+                    "any": [
+                      {
+                        "enters": "birch",
+                        "who": "crew",
+                        "at_least": 2
+                      },
+                      {
+                        "value": "over"
+                      }
+                    ]
+                  },
+                  "give_up": "1:30"
+                }
+              ]
+            },
+            {
+              "order": "crew",
+              "do": "hold",
+              "place": "birch"
+            }
+          ],
+          "else": [
+            {
+              "if": {
+                "value": "where",
+                "equals": 1
+              },
+              "then": [
+                {
+                  "order": "crew",
+                  "do": "withdraw",
+                  "place": "fox"
+                },
+                {
+                  "wait_until": {
+                    "any": [
+                      {
+                        "enters": "fox",
+                        "who": "crew",
+                        "at_least": 2
+                      },
+                      {
+                        "value": "over"
+                      }
+                    ]
+                  },
+                  "give_up": "1:45"
+                },
+                {
+                  "if": {
+                    "all": [
+                      {
+                        "not": {
+                          "enters": "fox",
+                          "who": "crew",
+                          "at_least": 2
+                        }
+                      },
+                      {
+                        "not": {
+                          "value": "over"
+                        }
+                      }
+                    ]
+                  },
+                  "then": [
+                    {
+                      "order": "crew",
+                      "do": "move",
+                      "place": "fox"
+                    },
+                    {
+                      "wait_until": {
+                        "any": [
+                          {
+                            "enters": "fox",
+                            "who": "crew",
+                            "at_least": 2
+                          },
+                          {
+                            "value": "over"
+                          }
+                        ]
+                      },
+                      "give_up": "1:30"
+                    }
+                  ]
+                },
+                {
+                  "order": "crew",
+                  "do": "hold",
+                  "place": "fox"
+                }
+              ],
+              "else": [
+                {
+                  "if": {
+                    "value": "where",
+                    "equals": 2
+                  },
+                  "then": [
+                    {
+                      "order": "crew",
+                      "do": "withdraw",
+                      "place": "clay"
+                    },
+                    {
+                      "wait_until": {
+                        "any": [
+                          {
+                            "enters": "clay",
+                            "who": "crew",
+                            "at_least": 2
+                          },
+                          {
+                            "value": "over"
+                          }
+                        ]
+                      },
+                      "give_up": "1:45"
+                    },
+                    {
+                      "if": {
+                        "all": [
+                          {
+                            "not": {
+                              "enters": "clay",
+                              "who": "crew",
+                              "at_least": 2
+                            }
+                          },
+                          {
+                            "not": {
+                              "value": "over"
+                            }
+                          }
+                        ]
+                      },
+                      "then": [
+                        {
+                          "order": "crew",
+                          "do": "move",
+                          "place": "clay"
+                        },
+                        {
+                          "wait_until": {
+                            "any": [
+                              {
+                                "enters": "clay",
+                                "who": "crew",
+                                "at_least": 2
+                              },
+                              {
+                                "value": "over"
+                              }
+                            ]
+                          },
+                          "give_up": "1:30"
+                        }
+                      ]
+                    },
+                    {
+                      "order": "crew",
+                      "do": "hold",
+                      "place": "clay"
+                    }
+                  ],
+                  "else": [
+                    {
+                      "order": "crew",
+                      "do": "withdraw",
+                      "place": "lime"
+                    },
+                    {
+                      "wait_until": {
+                        "any": [
+                          {
+                            "enters": "lime",
+                            "who": "crew",
+                            "at_least": 2
+                          },
+                          {
+                            "value": "over"
+                          }
+                        ]
+                      },
+                      "give_up": "1:45"
+                    },
+                    {
+                      "if": {
+                        "all": [
+                          {
+                            "not": {
+                              "enters": "lime",
+                              "who": "crew",
+                              "at_least": 2
+                            }
+                          },
+                          {
+                            "not": {
+                              "value": "over"
+                            }
+                          }
+                        ]
+                      },
+                      "then": [
+                        {
+                          "order": "crew",
+                          "do": "move",
+                          "place": "lime"
+                        },
+                        {
+                          "wait_until": {
+                            "any": [
+                              {
+                                "enters": "lime",
+                                "who": "crew",
+                                "at_least": 2
+                              },
+                              {
+                                "value": "over"
+                              }
+                            ]
+                          },
+                          "give_up": "1:30"
+                        }
+                      ]
+                    },
+                    {
+                      "order": "crew",
+                      "do": "hold",
+                      "place": "lime"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "note": "Whoever was held up counts from where they really are."
+        },
+        {
+          "if": {
+            "enters": "birch",
+            "who": "crew",
+            "at_least": 2
+          },
+          "then": [
+            {
+              "set": "where",
+              "to": 0
+            }
+          ]
+        },
+        {
+          "if": {
+            "enters": "fox",
+            "who": "crew",
+            "at_least": 2
+          },
+          "then": [
+            {
+              "set": "where",
+              "to": 1
+            }
+          ]
+        },
+        {
+          "if": {
+            "enters": "clay",
+            "who": "crew",
+            "at_least": 2
+          },
+          "then": [
+            {
+              "set": "where",
+              "to": 2
+            }
+          ]
+        },
+        {
+          "if": {
+            "enters": "lime",
+            "who": "crew",
+            "at_least": 2
+          },
+          "then": [
+            {
+              "set": "where",
+              "to": 3
+            }
+          ]
+        },
+        {
+          "if": {
+            "not": {
+              "value": "over"
+            }
+          },
+          "then": [
+            {
+              "talk": "set_up",
+              "meanwhile": true
+            },
+            {
+              "wait": "0:08"
+            }
+          ]
+        },
+        {
+          "set": "shells_here",
+          "to": 0
+        },
+        {
+          "set": "moving",
+          "to": false
+        }
+      ]
+    },
+    "wick_thinks": {
+      "folder": "Working it out",
+      "note": "Compares what was counted with the table, just as the player can.",
+      "name": "What the counts so far tell",
+      "do": [
+        {
+          "if": {
+            "all": [
+              {
+                "value": "counted_oak"
+              },
+              {
+                "any": [
+                  {
+                    "value": "counted_chapel"
+                  },
+                  {
+                    "value": "counted_barn"
+                  }
+                ]
+              }
+            ]
+          },
+          "then": [
+            {
+              "set": "solved",
+              "to": true
+            },
+            {
+              "if": {
+                "value": "where",
+                "equals": 0
+              },
+              "then": [
+                {
+                  "talk": "wick_birch",
+                  "meanwhile": true
+                },
+                {
+                  "look": "birch"
+                }
+              ],
+              "else": [
+                {
+                  "if": {
+                    "value": "where",
+                    "equals": 1
+                  },
+                  "then": [
+                    {
+                      "talk": "wick_fox",
+                      "meanwhile": true
+                    },
+                    {
+                      "look": "fox"
+                    }
+                  ],
+                  "else": [
+                    {
+                      "if": {
+                        "value": "where",
+                        "equals": 2
+                      },
+                      "then": [
+                        {
+                          "talk": "wick_clay",
+                          "meanwhile": true
+                        },
+                        {
+                          "look": "clay"
+                        }
+                      ],
+                      "else": [
+                        {
+                          "talk": "wick_lime",
+                          "meanwhile": true
+                        },
+                        {
+                          "look": "lime"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "else": [
+            {
+              "if": {
+                "value": "counted_oak"
+              },
+              "then": [
+                {
+                  "if": {
+                    "any": [
+                      {
+                        "value": "where",
+                        "equals": 1
+                      },
+                      {
+                        "value": "where",
+                        "equals": 3
+                      }
+                    ]
+                  },
+                  "then": [
+                    {
+                      "talk": "wick_oak_near",
+                      "meanwhile": true
+                    }
+                  ],
+                  "else": [
+                    {
+                      "talk": "wick_oak_far",
+                      "meanwhile": true
+                    }
+                  ]
+                }
+              ],
+              "else": [
+                {
+                  "if": {
+                    "any": [
+                      {
+                        "value": "where",
+                        "equals": 0
+                      },
+                      {
+                        "value": "where",
+                        "equals": 1
+                      }
+                    ]
+                  },
+                  "then": [
+                    {
+                      "talk": "wick_north",
+                      "meanwhile": true
+                    }
+                  ],
+                  "else": [
+                    {
+                      "talk": "wick_south",
+                      "meanwhile": true
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "events": {
+    "dice": {
+      "name": "Where the mortar is",
+      "folder": "Start",
+      "when": {
+        "after": "0:01"
+      },
+      "note": "The dice are thrown once. After that everything can be reasoned out.",
+      "do": [
+        {
+          "set": "where",
+          "to": "=math.random(0, 3)"
+        },
+        {
+          "set": "first_house",
+          "to": "=math.random(0, 6)"
+        },
+        {
+          "if": {
+            "value": "where",
+            "equals": 0
+          },
+          "then": [
+            {
+              "send": "crew",
+              "at": "birch"
+            },
+            {
+              "order": "crew",
+              "do": "hold",
+              "place": "birch"
+            }
+          ],
+          "else": [
+            {
+              "if": {
+                "value": "where",
+                "equals": 1
+              },
+              "then": [
+                {
+                  "send": "crew",
+                  "at": "fox"
+                },
+                {
+                  "order": "crew",
+                  "do": "hold",
+                  "place": "fox"
+                }
+              ],
+              "else": [
+                {
+                  "if": {
+                    "value": "where",
+                    "equals": 2
+                  },
+                  "then": [
+                    {
+                      "send": "crew",
+                      "at": "clay"
+                    },
+                    {
+                      "order": "crew",
+                      "do": "hold",
+                      "place": "clay"
+                    }
+                  ],
+                  "else": [
+                    {
+                      "send": "crew",
+                      "at": "lime"
+                    },
+                    {
+                      "order": "crew",
+                      "do": "hold",
+                      "place": "lime"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "opening": {
+      "name": "Title, goals and the table on the map",
+      "folder": "Start",
+      "when": {
+        "after": "0:02"
+      },
+      "do": [
+        {
+          "card": "@flash_and_bang.title",
+          "sub": "@flash_and_bang.time"
+        },
+        {
+          "use": "table"
+        },
+        {
+          "mark": "@flash_and_bang.mark.signpost",
+          "place": "signpost",
+          "ink": "blue"
+        },
+        {
+          "show": "houses",
+          "text": "@flash_and_bang.houses",
+          "of": 8
+        },
+        {
+          "talk": "opening"
+        }
+      ]
+    },
+    "shell": {
+      "name": "Flash, count, bang",
+      "folder": "A shell, a count, a house",
+      "when": {
+        "all": [
+          {
+            "after": "0:45"
+          },
+          {
+            "not": {
+              "value": "moving"
+            }
+          },
+          {
+            "not": {
+              "value": "over"
+            }
+          },
+          {
+            "alive": "crew"
+          },
+          {
+            "value": "houses",
+            "at_least": 1
+          }
+        ]
+      },
+      "repeat": {
+        "rest": "0:01"
+      },
+      "note": "Runs again and again. While the crew is moving it waits.",
+      "do": [
+        {
+          "set": "in_air",
+          "to": true
+        },
+        {
+          "add": "shells",
+          "by": 1
+        },
+        {
+          "add": "shells_here",
+          "by": 1
+        },
+        {
+          "if": {
+            "all": [
+              {
+                "value": "shells",
+                "at_most": 4
+              },
+              {
+                "any": [
+                  {
+                    "enters": "chapel",
+                    "who": "us"
+                  },
+                  {
+                    "enters": "barn",
+                    "who": "us"
+                  },
+                  {
+                    "enters": "oak",
+                    "who": "us"
+                  }
+                ]
+              }
+            ]
+          },
+          "then": [
+            {
+              "talk": "flash",
+              "meanwhile": true
+            }
+          ]
+        },
+        {
+          "wait": "0:02"
+        },
+        {
+          "use": "count"
+        },
+        {
+          "wait": "0:08"
+        },
+        {
+          "if": {
+            "value": "over"
+          },
+          "then": [
+            {
+              "talk": "miss",
+              "meanwhile": true
+            }
+          ],
+          "else": [
+            {
+              "use": "shell_lands"
+            }
+          ]
+        },
+        {
+          "set": "in_air",
+          "to": false
+        },
+        {
+          "set": "bell_rings",
+          "to": false
+        },
+        {
+          "if": {
+            "value": "difficulty",
+            "equals": "easy"
+          },
+          "then": [
+            {
+              "wait_until": {
+                "any": [
+                  {
+                    "value": "bell_rings"
+                  },
+                  {
+                    "value": "moving"
+                  },
+                  {
+                    "value": "over"
+                  }
+                ]
+              },
+              "give_up": "1:30"
+            }
+          ],
+          "else": [
+            {
+              "wait_until": {
+                "any": [
+                  {
+                    "value": "bell_rings"
+                  },
+                  {
+                    "value": "moving"
+                  },
+                  {
+                    "value": "over"
+                  }
+                ]
+              },
+              "give_up": "1:10"
+            }
+          ]
+        }
+      ]
+    },
+    "bell": {
+      "name": "The player has the bell rung",
+      "folder": "A shell, a count, a house",
+      "when": {
+        "all": [
+          {
+            "called": "@flash_and_bang.call.bell"
+          },
+          {
+            "not": {
+              "value": "in_air"
+            }
+          },
+          {
+            "not": {
+              "value": "moving"
+            }
+          },
+          {
+            "not": {
+              "value": "over"
+            }
+          },
+          {
+            "after": "1:00"
+          }
+        ]
+      },
+      "repeat": {
+        "most": 3,
+        "rest": "1:10"
+      },
+      "note": "A count at once, for a house sooner.",
+      "do": [
+        {
+          "talk": "bell",
+          "meanwhile": true
+        },
+        {
+          "wait": "0:03"
+        },
+        {
+          "set": "bell_rings",
+          "to": true
+        }
+      ]
+    },
+    "lightning": {
+      "name": "Lightning, then thunder",
+      "folder": "A shell, a count, a house",
+      "when": {
+        "all": [
+          {
+            "after": "1:12"
+          },
+          {
+            "not": {
+              "value": "over"
+            }
+          }
+        ]
+      },
+      "repeat": {
+        "rest": "0:01"
+      },
+      "note": "The same lesson once more: the light tells when the sound will come.",
+      "do": [
+        {
+          "if": {
+            "value": "shells",
+            "at_most": 3
+          },
+          "then": [
+            {
+              "talk": "lightning",
+              "meanwhile": true
+            }
+          ]
+        },
+        {
+          "countdown": "thunder_in",
+          "for": "0:10"
+        },
+        {
+          "show": "thunder_in",
+          "text": "@flash_and_bang.thunder_in",
+          "like": "time"
+        },
+        {
+          "wait_until": {
+            "ran_out": "thunder_in"
+          },
+          "give_up": "0:15"
+        },
+        {
+          "hide": "thunder_in"
+        },
+        {
+          "set": "thunder",
+          "to": true
+        },
+        {
+          "countdown": "thunder_left",
+          "for": "0:30"
+        },
+        {
+          "show": "thunder_left",
+          "text": "@flash_and_bang.thunder_left",
+          "like": "time"
+        },
+        {
+          "wait_until": {
+            "ran_out": "thunder_left"
+          },
+          "give_up": "0:35"
+        },
+        {
+          "hide": "thunder_left"
+        },
+        {
+          "set": "thunder",
+          "to": false
+        },
+        {
+          "wait": "0:30",
+          "up_to": "0:45"
+        }
+      ]
+    },
+    "half": {
+      "name": "Four houses left",
+      "folder": "A shell, a count, a house",
+      "when": {
+        "value": "houses",
+        "at_most": 4
+      },
+      "do": [
+        {
+          "wait": "0:12"
+        },
+        {
+          "if": {
+            "not": {
+              "value": "over"
+            }
+          },
+          "then": [
+            {
+              "talk": "half",
+              "meanwhile": true
+            }
+          ]
+        }
+      ]
+    },
+    "last_house": {
+      "name": "One house left",
+      "folder": "A shell, a count, a house",
+      "when": {
+        "value": "houses",
+        "at_most": 1
+      },
+      "do": [
+        {
+          "wait": "0:06"
+        },
+        {
+          "if": {
+            "all": [
+              {
+                "not": {
+                  "value": "over"
+                }
+              },
+              {
+                "value": "houses",
+                "at_least": 1
+              }
+            ]
+          },
+          "then": [
+            {
+              "talk": "last_house",
+              "meanwhile": true
+            }
+          ]
+        }
+      ]
+    },
+    "ask_wick": {
+      "name": "The player asks Wick",
+      "folder": "Working it out",
+      "when": {
+        "all": [
+          {
+            "called": "@flash_and_bang.call.wick"
+          },
+          {
+            "any": [
+              {
+                "value": "counted_chapel"
+              },
+              {
+                "value": "counted_barn"
+              },
+              {
+                "value": "counted_oak"
+              }
+            ]
+          },
+          {
+            "not": {
+              "value": "solved"
+            }
+          },
+          {
+            "not": {
+              "value": "over"
+            }
+          },
+          {
+            "not": {
+              "value": "moving"
+            }
+          }
+        ]
+      },
+      "repeat": {
+        "rest": "0:15"
+      },
+      "do": [
+        {
+          "if": {
+            "any": [
+              {
+                "value": "counted_oak"
+              },
+              {
+                "any": [
+                  {
+                    "value": "counted_chapel"
+                  },
+                  {
+                    "value": "counted_barn"
+                  }
+                ]
+              }
+            ]
+          },
+          "then": [
+            {
+              "fail": "alone"
+            }
+          ]
+        },
+        {
+          "use": "wick_thinks"
+        }
+      ]
+    },
+    "wick_helps": {
+      "name": "On easy, Wick says it by himself",
+      "folder": "Working it out",
+      "when": {
+        "all": [
+          {
+            "value": "difficulty",
+            "equals": "easy"
+          },
+          {
+            "value": "counted_oak"
+          },
+          {
+            "any": [
+              {
+                "value": "counted_chapel"
+              },
+              {
+                "value": "counted_barn"
+              }
+            ]
+          },
+          {
+            "not": {
+              "value": "solved"
+            }
+          },
+          {
+            "not": {
+              "value": "over"
+            }
+          }
+        ]
+      },
+      "repeat": {
+        "rest": "1:30"
+      },
+      "do": [
+        {
+          "wait": "0:04"
+        },
+        {
+          "use": "wick_thinks"
+        }
+      ]
+    },
+    "empty_birch": {
+      "name": "Birch Hollow is the wrong one",
+      "folder": "Working it out",
+      "when": {
+        "all": [
+          {
+            "enters": "birch",
+            "who": "us"
+          },
+          {
+            "not": {
+              "value": "where",
+              "equals": 0
+            }
+          },
+          {
+            "not": {
+              "value": "moving"
+            }
+          },
+          {
+            "not": {
+              "value": "looked_birch"
+            }
+          },
+          {
+            "not": {
+              "value": "over"
+            }
+          }
+        ]
+      },
+      "repeat": {
+        "rest": "0:01"
+      },
+      "stays_true": "0:02",
+      "do": [
+        {
+          "set": "looked_birch",
+          "to": true
+        },
+        {
+          "mark": "@flash_and_bang.mark.empty",
+          "place": "birch",
+          "ink": "black"
+        },
+        {
+          "talk": "empty_birch",
+          "meanwhile": true
+        }
+      ]
+    },
+    "empty_fox": {
+      "name": "Fox Hollow is the wrong one",
+      "folder": "Working it out",
+      "when": {
+        "all": [
+          {
+            "enters": "fox",
+            "who": "us"
+          },
+          {
+            "not": {
+              "value": "where",
+              "equals": 1
+            }
+          },
+          {
+            "not": {
+              "value": "moving"
+            }
+          },
+          {
+            "not": {
+              "value": "looked_fox"
+            }
+          },
+          {
+            "not": {
+              "value": "over"
+            }
+          }
+        ]
+      },
+      "repeat": {
+        "rest": "0:01"
+      },
+      "stays_true": "0:02",
+      "do": [
+        {
+          "set": "looked_fox",
+          "to": true
+        },
+        {
+          "mark": "@flash_and_bang.mark.empty",
+          "place": "fox",
+          "ink": "black"
+        },
+        {
+          "talk": "empty_fox",
+          "meanwhile": true
+        }
+      ]
+    },
+    "empty_clay": {
+      "name": "Clay Hollow is the wrong one",
+      "folder": "Working it out",
+      "when": {
+        "all": [
+          {
+            "enters": "clay",
+            "who": "us"
+          },
+          {
+            "not": {
+              "value": "where",
+              "equals": 2
+            }
+          },
+          {
+            "not": {
+              "value": "moving"
+            }
+          },
+          {
+            "not": {
+              "value": "looked_clay"
+            }
+          },
+          {
+            "not": {
+              "value": "over"
+            }
+          }
+        ]
+      },
+      "repeat": {
+        "rest": "0:01"
+      },
+      "stays_true": "0:02",
+      "do": [
+        {
+          "set": "looked_clay",
+          "to": true
+        },
+        {
+          "mark": "@flash_and_bang.mark.empty",
+          "place": "clay",
+          "ink": "black"
+        },
+        {
+          "talk": "empty_clay",
+          "meanwhile": true
+        }
+      ]
+    },
+    "empty_lime": {
+      "name": "Lime Hollow is the wrong one",
+      "folder": "Working it out",
+      "when": {
+        "all": [
+          {
+            "enters": "lime",
+            "who": "us"
+          },
+          {
+            "not": {
+              "value": "where",
+              "equals": 3
+            }
+          },
+          {
+            "not": {
+              "value": "moving"
+            }
+          },
+          {
+            "not": {
+              "value": "looked_lime"
+            }
+          },
+          {
+            "not": {
+              "value": "over"
+            }
+          }
+        ]
+      },
+      "repeat": {
+        "rest": "0:01"
+      },
+      "stays_true": "0:02",
+      "do": [
+        {
+          "set": "looked_lime",
+          "to": true
+        },
+        {
+          "mark": "@flash_and_bang.mark.empty",
+          "place": "lime",
+          "ink": "black"
+        },
+        {
+          "talk": "empty_lime",
+          "meanwhile": true
+        }
+      ]
+    },
+    "found": {
+      "name": "Somebody of ours sees them",
+      "folder": "The crew",
+      "when": {
+        "all": [
+          {
+            "notices": "us",
+            "what": "crew",
+            "how": "seen"
+          },
+          {
+            "not": {
+              "value": "found"
+            }
+          },
+          {
+            "not": {
+              "value": "over"
+            }
+          }
+        ]
+      },
+      "repeat": {
+        "rest": "0:20"
+      },
+      "do": [
+        {
+          "set": "found",
+          "to": true
+        },
+        {
+          "if": {
+            "not": {
+              "value": "moving"
+            }
+          },
+          "then": [
+            {
+              "if": {
+                "value": "where",
+                "equals": 0
+              },
+              "then": [
+                {
+                  "mark": "@flash_and_bang.mark.mortar",
+                  "place": "birch",
+                  "ink": "red"
+                }
+              ],
+              "else": [
+                {
+                  "if": {
+                    "value": "where",
+                    "equals": 1
+                  },
+                  "then": [
+                    {
+                      "mark": "@flash_and_bang.mark.mortar",
+                      "place": "fox",
+                      "ink": "red"
+                    }
+                  ],
+                  "else": [
+                    {
+                      "if": {
+                        "value": "where",
+                        "equals": 2
+                      },
+                      "then": [
+                        {
+                          "mark": "@flash_and_bang.mark.mortar",
+                          "place": "clay",
+                          "ink": "red"
+                        }
+                      ],
+                      "else": [
+                        {
+                          "mark": "@flash_and_bang.mark.mortar",
+                          "place": "lime",
+                          "ink": "red"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "look": "$seen_at"
+        },
+        {
+          "talk": "found",
+          "meanwhile": true
+        }
+      ]
+    },
+    "they_notice": {
+      "name": "The crew notices somebody, without thunder",
+      "folder": "The crew",
+      "when": {
+        "all": [
+          {
+            "notices": "crew",
+            "what": "west"
+          },
+          {
+            "not": {
+              "value": "thunder"
+            }
+          },
+          {
+            "not": {
+              "value": "in_air"
+            }
+          },
+          {
+            "not": {
+              "value": "moving"
+            }
+          },
+          {
+            "not": {
+              "value": "over"
+            }
+          },
+          {
+            "not": {
+              "enters": "by_tube",
+              "who": "us",
+              "at_least": 3
+            }
+          },
+          {
+            "value": "shells_here",
+            "at_least": 1
+          },
+          {
+            "men": "crew",
+            "at_least": 3
+          }
+        ]
+      },
+      "repeat": {
+        "rest": "0:01"
+      },
+      "stays_true": "0:10",
+      "note": "Thunder covers everything. Once three of ours are within 70 m, or only two of the crew are left, it is too late to pack up, and they fight.",
+      "do": [
+        {
+          "talk": "packing",
+          "meanwhile": true
+        },
+        {
+          "use": "move_away"
+        }
+      ]
+    },
+    "they_move_on": {
+      "name": "Hard: after four shells they go by themselves",
+      "folder": "The crew",
+      "when": {
+        "all": [
+          {
+            "value": "difficulty",
+            "equals": "hard"
+          },
+          {
+            "value": "shells_here",
+            "at_least": 4
+          },
+          {
+            "not": {
+              "value": "in_air"
+            }
+          },
+          {
+            "not": {
+              "value": "moving"
+            }
+          },
+          {
+            "not": {
+              "value": "over"
+            }
+          },
+          {
+            "not": {
+              "enters": "by_tube",
+              "who": "us",
+              "at_least": 3
+            }
+          },
+          {
+            "value": "shells_here",
+            "at_least": 1
+          },
+          {
+            "men": "crew",
+            "at_least": 3
+          }
+        ]
+      },
+      "repeat": {
+        "rest": "0:01"
+      },
+      "do": [
+        {
+          "talk": "moves_on",
+          "meanwhile": true
+        },
+        {
+          "use": "move_away"
+        }
+      ]
+    },
+    "clank": {
+      "name": "A minute on the way, and Wick hears them",
+      "folder": "The crew",
+      "when": {
+        "all": [
+          {
+            "value": "moving"
+          },
+          {
+            "not": {
+              "value": "over"
+            }
+          },
+          {
+            "alive": "crew"
+          }
+        ]
+      },
+      "repeat": {
+        "rest": "0:30"
+      },
+      "stays_true": "1:00",
+      "note": "So that nobody waits without knowing for what. They can be caught there.",
+      "do": [
+        {
+          "talk": "clank",
+          "meanwhile": true
+        },
+        {
+          "look": "by_tube"
+        }
+      ]
+    },
+    "losses": {
+      "name": "Half of our men are gone",
+      "folder": "The crew",
+      "when": {
+        "half": "us"
+      },
+      "do": [
+        {
+          "talk": "losses",
+          "meanwhile": true
+        }
+      ]
+    },
+    "crew_gone": {
+      "name": "The mortar is silent",
+      "folder": "How it ends",
+      "when": {
+        "all": [
+          {
+            "any": [
+              {
+                "gone": "crew"
+              },
+              {
+                "men": "crew",
+                "at_most": 1
+              }
+            ]
+          },
+          {
+            "value": "houses",
+            "at_least": 1
+          }
+        ]
+      },
+      "stays_true": "0:04",
+      "do": [
+        {
+          "set": "over",
+          "to": true
+        },
+        {
+          "cancel": "lightning"
+        },
+        {
+          "hide": "thunder_in"
+        },
+        {
+          "hide": "thunder_left"
+        },
+        {
+          "finish": "find"
+        },
+        {
+          "wait_until": {
+            "not": {
+              "value": "in_air"
+            }
+          },
+          "give_up": "0:15"
+        },
+        {
+          "wait": "0:02"
+        },
+        {
+          "talk": "won"
+        },
+        {
+          "if": {
+            "value": "houses",
+            "at_least": 4
+          },
+          "then": [
+            {
+              "end": "most_stand"
+            }
+          ],
+          "else": [
+            {
+              "if": {
+                "value": "houses",
+                "at_least": 2
+              },
+              "then": [
+                {
+                  "end": "some_stand"
+                }
+              ],
+              "else": [
+                {
+                  "end": "one_stands"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "street_gone": {
+      "name": "The last house has fallen",
+      "folder": "How it ends",
+      "when": {
+        "all": [
+          {
+            "value": "houses",
+            "at_most": 0
+          },
+          {
+            "not": {
+              "value": "over"
+            }
+          }
+        ]
+      },
+      "do": [
+        {
+          "set": "over",
+          "to": true
+        },
+        {
+          "fail": "find"
+        },
+        {
+          "wait": "0:06"
+        },
+        {
+          "end": "lost",
+          "why": "@flash_and_bang.end.street"
+        }
+      ]
+    },
+    "nobody_left": {
+      "name": "Nobody of ours is left",
+      "folder": "How it ends",
+      "when": {
+        "all": [
+          {
+            "gone": "us"
+          },
+          {
+            "not": {
+              "value": "over"
+            }
+          }
+        ]
+      },
+      "stays_true": "0:05",
+      "do": [
+        {
+          "set": "over",
+          "to": true
+        },
+        {
+          "fail": "find"
+        },
+        {
+          "wait": "0:03"
+        },
+        {
+          "end": "lost",
+          "why": "@flash_and_bang.end.platoon"
+        }
+      ]
+    },
+    "school_hit": {
+      "name": "The school is hit",
+      "folder": "How it ends",
+      "when": {
+        "value": "houses",
+        "at_most": 3
+      },
+      "do": [
+        {
+          "fail": "school"
+        }
+      ]
+    }
+  }
+}

@@ -11,7 +11,7 @@ const MOST_KNOWN := 120              # as there: that go on, also those too far 
 
 var radio: RefCounted                # game/radio.gd
 var sound_of := Callable()           # (what stands in `streams`) -> a sound of Radio's, or null
-var ear := Callable():               # where one listens, if no camera of this window looks: () -> {at, high}
+var ear := Callable():               # where one listens, if no camera of this window looks: () -> {at, high}, and `side` and `wide`
 	set(to):
 		ear = to
 		_tell_ear()
@@ -68,6 +68,9 @@ func play(message: Dictionary, entry: Dictionary, streams: Array, with_battle :=
 		"pause": pause, "pause_up_to": maxf(seconds(entry.get("pause_up_to")), pause), "seed": int(_number(message.get("seed"), n)), "pauses": with_battle}
 	if spot != null:
 		options["at"] = spot
+	var speed := clampf(_number(message.get("speed"), 1.0), 0.8, 1.25)
+	if speed != 1.0:
+		options["speed"] = speed         # only then, because Radio's API 1.0 doesn't know it
 	if with_battle:
 		options["starts"] = maxf(_number(message.get("starts"), maxf(_time, 0.0)), 0.0)
 	var e := {"n": n, "name": str(message.get("sound", "")), "where": _where(message), "with_battle": with_battle, "options": options, "streams": streams, "ends": false, "playing": null}

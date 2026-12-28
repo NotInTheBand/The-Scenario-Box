@@ -1,0 +1,21 @@
+{
+  "scenario": "two_banks",
+  "seed": 1,
+  "minutes": 25,
+  "travel": "distance",
+  "then": [
+    { "at": "3:30", "kill": "left_gun" },
+    { "at": "3:30", "kill": "right_gun" },
+    { "at": "3:30", "kill": "left_guards", "leave": 1 },
+    { "at": "3:31", "kill": "right_guards", "leave": 1 },
+    { "at": "4:00", "put": "left_team", "place": "left_box" },
+    { "at": "4:20", "put": "right_team", "place": "right_box" },
+    { "at": "6:00", "kill": "left_relief" },
+    { "at": "6:05", "kill": "right_relief" },
+    { "at": "11:30", "kill": "left_company" },
+    { "at": "11:35", "kill": "right_company" },
+    { "at": "11:35", "kill": "carrier" }
+  ],
+  "answers": { "question": 1 },
+  "expect": { "ending": "lamps", "ran": ["left_go_look", "right_go_look"] }
+}

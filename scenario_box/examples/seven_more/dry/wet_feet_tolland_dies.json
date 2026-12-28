@@ -1,0 +1,99 @@
+{
+  "scenario": "wet_feet",
+  "seed": 1,
+  "minutes": 22,
+  "travel": "distance",
+  "then": [
+    {
+      "at": "0:40",
+      "die": "wf_tolland"
+    },
+    {
+      "at": "1:00",
+      "call": "mines"
+    },
+    {
+      "at": "1:40",
+      "call": "smoke"
+    },
+    {
+      "at": "1:52",
+      "call": "leave_1"
+    },
+    {
+      "at": "1:55",
+      "walk": "rifles_1",
+      "to": "toll_house"
+    },
+    {
+      "at": "1:55",
+      "walk": "rifles_2",
+      "to": "toll_house"
+    },
+    {
+      "at": "1:55",
+      "walk": "gunners",
+      "to": "toll_house"
+    },
+    {
+      "at": "1:55",
+      "walk": "rockets",
+      "to": "toll_house"
+    },
+    {
+      "at": "5:20",
+      "call": "leave_2"
+    },
+    {
+      "at": "5:22",
+      "walk": "rifles_1",
+      "to": "sluice"
+    },
+    {
+      "at": "5:22",
+      "walk": "rifles_2",
+      "to": "sluice"
+    },
+    {
+      "at": "5:22",
+      "walk": "gunners",
+      "to": "sluice"
+    },
+    {
+      "at": "5:22",
+      "walk": "rockets",
+      "to": "sluice"
+    },
+    {
+      "at": "8:40",
+      "call": "leave_3"
+    },
+    {
+      "at": "8:42",
+      "walk": "rifles_1",
+      "to": "home"
+    },
+    {
+      "at": "8:42",
+      "walk": "rifles_2",
+      "to": "home"
+    },
+    {
+      "at": "8:42",
+      "walk": "gunners",
+      "to": "home"
+    },
+    {
+      "at": "8:42",
+      "walk": "rockets",
+      "to": "home"
+    }
+  ],
+  "expect": {
+    "ending": "enough",
+    "ran": [
+      "mines",
+      "smoke"
+    ]
+  }
+}

@@ -5678,9 +5678,47 @@ func _sounds_around() -> void:
 	await t.shot("sounds_around_map")
 	edits.undo()
 	ok("one step takes both back", mission.entry("places.rain") == null and mission.entry("sounds.rain_2") == null)
+	await _sound_with_a_kind()
 	await _ready_sounds()
 	sheet.around.ready_in = ""
 	await _sounds_go_along(made)
+
+
+# Files that were recorded very differently fit together once they have a kind.
+func _sound_with_a_kind() -> void:
+	var pc: String = t.at.path_join("kinds")
+	DirAccess.make_dir_recursive_absolute(pc)
+	FileAccess.open(pc.path_join("gun_1.wav"), FileAccess.WRITE).store_buffer(_many_spoken([1.0]))
+	FileAccess.open(pc.path_join("gun_2.wav"), FileAccess.WRITE).store_buffer(_many_spoken([2.0]))
+	await layer("music")
+	await t.push(say("media.tab.around"))
+	w.get_window().files_dropped.emit(PackedStringArray([pc.path_join("gun_1.wav"), pc.path_join("gun_2.wav")]))
+	await _files_are_in()
+	var id: String = desk.chosen[0] if not desk.chosen.is_empty() else ""
+	var some: Array = mission.entry(id).get("files", [])
+	ok("two files are one sound without a kind: %s" % id, some.size() == 2 and not mission.entry(id).has("kind") and some.all(func(f: String) -> bool: return w.files.clip(f).is_empty()))
+	await t.push(say("around.no_kind"))
+	await _take(say("around.kind_shot"))
+	await t._wait(1.0)
+	ok("it gets a kind, and nothing else has to be written", mission.entry(id) == {"files": some, "kind": "shot"})
+	ok("its files are cut and evened out: %s" % [some.map(w.files.clip)], some.all(func(f: String) -> bool: return not w.files.clip(f).is_empty()))
+	await t.shot("sound_with_a_kind")
+	var one: Dictionary = w.files.clip(some[0])
+	w.files.set_clips({some[0]: {"gain": 9.0}})
+	sheet.around.fit(id)
+	await t._wait(0.5)
+	ok("what the maker set by hand stays", w.files.clip(some[0]).gain == 9.0)
+	await t.push(say("around.even"))
+	await t._wait(0.5)
+	ok("until they ask for it", w.files.clip(some[0]) == one)
+	await t.push(say("around.in_turn"))
+	ok("all in turn has to be said with a kind", is_same(mission.entry(id).get("one"), false))
+	await t.push(say("around.kind_shot"))
+	await _take(say("around.no_kind"))
+	await t._wait(1.0)
+	ok("without a kind all is as before: %s" % [mission.entry(id)], mission.entry(id) == {"files": some} and some.all(func(f: String) -> bool: return w.files.clip(f).is_empty()))
+	mission.remove([id])
+	await t._wait(0.2)
 
 
 # Whoever has no sounds of their own takes one of ours.

@@ -1,0 +1,68 @@
+{
+  "scenario": "request_hour",
+  "seed": 1,
+  "minutes": 16,
+  "travel": "1:00",
+  "then": [
+    {
+      "at": "0:45",
+      "kill": "climbers"
+    },
+    {
+      "at": "0:50",
+      "put": "squad_1",
+      "place": "fold"
+    },
+    {
+      "at": "0:50",
+      "put": "squad_2",
+      "place": "fold"
+    },
+    {
+      "at": "0:50",
+      "put": "gunners",
+      "place": "fold"
+    },
+    {
+      "at": "2:40",
+      "kill": "wave_1"
+    },
+    {
+      "at": "4:20",
+      "kill": "wave_2"
+    },
+    {
+      "at": "6:10",
+      "kill": "wave_3"
+    },
+    {
+      "at": "2:20",
+      "call": "holes"
+    },
+    {
+      "at": "2:50",
+      "kill": "howler"
+    },
+    {
+      "at": "4:30",
+      "call": "read_names"
+    },
+    {
+      "at": "8:50",
+      "put": "studio",
+      "place": "bridge"
+    }
+  ],
+  "expect": {
+    "ending": "every_kitchen",
+    "done": [
+      "howler"
+    ],
+    "ran": [
+      "howler_quiet"
+    ]
+  },
+  "chosen": {
+    "difficulty": "hard"
+  }
+}

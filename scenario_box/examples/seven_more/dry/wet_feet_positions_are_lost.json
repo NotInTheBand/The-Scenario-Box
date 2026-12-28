@@ -1,0 +1,141 @@
+{
+  "scenario": "wet_feet",
+  "seed": 1,
+  "minutes": 22,
+  "travel": "distance",
+  "then": [
+    {
+      "at": "1:30",
+      "put": "rifles_1",
+      "place": "east_road"
+    },
+    {
+      "at": "1:30",
+      "put": "rifles_2",
+      "place": "east_road"
+    },
+    {
+      "at": "1:30",
+      "put": "gunners",
+      "place": "east_road"
+    },
+    {
+      "at": "1:30",
+      "put": "rockets",
+      "place": "east_road"
+    },
+    {
+      "at": "1:31",
+      "put": "front_1",
+      "place": "reed_end"
+    },
+    {
+      "at": "2:10",
+      "put": "carrier_1",
+      "place": "reed_end"
+    },
+    {
+      "at": "2:50",
+      "put": "rifles_1",
+      "place": "toll_house"
+    },
+    {
+      "at": "2:50",
+      "put": "rifles_2",
+      "place": "toll_house"
+    },
+    {
+      "at": "2:50",
+      "put": "gunners",
+      "place": "toll_house"
+    },
+    {
+      "at": "2:50",
+      "put": "rockets",
+      "place": "toll_house"
+    },
+    {
+      "at": "3:20",
+      "kill": "waders_first"
+    },
+    {
+      "at": "5:20",
+      "put": "rifles_1",
+      "place": "sedge_road"
+    },
+    {
+      "at": "5:20",
+      "put": "rifles_2",
+      "place": "sedge_road"
+    },
+    {
+      "at": "5:20",
+      "put": "gunners",
+      "place": "sedge_road"
+    },
+    {
+      "at": "5:20",
+      "put": "rockets",
+      "place": "sedge_road"
+    },
+    {
+      "at": "5:21",
+      "put": "front_1",
+      "place": "toll_house"
+    },
+    {
+      "at": "5:50",
+      "walk": "rifles_1",
+      "to": "sluice"
+    },
+    {
+      "at": "5:50",
+      "walk": "rifles_2",
+      "to": "sluice"
+    },
+    {
+      "at": "5:50",
+      "walk": "gunners",
+      "to": "sluice"
+    },
+    {
+      "at": "5:50",
+      "walk": "rockets",
+      "to": "sluice"
+    },
+    {
+      "at": "11:00",
+      "call": "leave_3"
+    },
+    {
+      "at": "11:02",
+      "walk": "rifles_1",
+      "to": "home"
+    },
+    {
+      "at": "11:02",
+      "walk": "rifles_2",
+      "to": "home"
+    },
+    {
+      "at": "11:02",
+      "walk": "gunners",
+      "to": "home"
+    },
+    {
+      "at": "11:02",
+      "walk": "rockets",
+      "to": "home"
+    }
+  ],
+  "expect": {
+    "failed": [
+      "hold_1",
+      "hold_2"
+    ],
+    "ran": [
+      "overrun_1",
+      "overrun_2"
+    ]
+  }
+}

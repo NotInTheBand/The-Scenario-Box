@@ -1,0 +1,78 @@
+{
+  "scenario": "corner_shop",
+  "seed": 3,
+  "minutes": 30,
+  "travel": "0:30",
+  "then": [
+    {
+      "at": "0:10",
+      "put": "squad_1",
+      "place": "shop"
+    },
+    {
+      "at": "0:10",
+      "put": "squad_2",
+      "place": "pump"
+    },
+    {
+      "at": "0:10",
+      "put": "squad_3",
+      "place": "bakery"
+    },
+    {
+      "at": "0:28",
+      "call": "next_please"
+    },
+    {
+      "at": "1:08",
+      "kill": "wave_1"
+    },
+    {
+      "at": "1:18",
+      "call": "next_please"
+    },
+    {
+      "at": "1:58",
+      "kill": "wave_2"
+    },
+    {
+      "at": "2:08",
+      "call": "next_please"
+    },
+    {
+      "at": "2:48",
+      "kill": "wave_3"
+    },
+    {
+      "at": "2:58",
+      "call": "next_please"
+    },
+    {
+      "at": "3:38",
+      "kill": "wave_4"
+    },
+    {
+      "at": "3:48",
+      "call": "next_please"
+    },
+    {
+      "at": "4:28",
+      "kill": "wave_5"
+    },
+    {
+      "at": "4:38",
+      "call": "next_please"
+    },
+    {
+      "at": "5:18",
+      "kill": "wave_6"
+    }
+  ],
+  "expect": {
+    "ending": "held",
+    "ran": [
+      "next_please"
+    ],
+    "within": "8:00"
+  }
+}

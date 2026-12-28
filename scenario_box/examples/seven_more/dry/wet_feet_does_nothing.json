@@ -1,0 +1,18 @@
+{
+  "scenario": "wet_feet",
+  "seed": 1,
+  "minutes": 22,
+  "travel": "distance",
+  "then": [],
+  "expect": {
+    "ending": "lost",
+    "ran": [
+      "last_word_1",
+      "stuck_1"
+    ],
+    "never": [
+      "leave_1",
+      "arrive_2"
+    ]
+  }
+}

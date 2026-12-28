@@ -1,0 +1,17 @@
+{
+  "scenario": "corner_shop",
+  "seed": 3,
+  "minutes": 30,
+  "travel": "0:30",
+  "then": [],
+  "expect": {
+    "ending": "lost",
+    "failed": [
+      "hold_shop"
+    ],
+    "never": [
+      "captain_comes"
+    ],
+    "within": "6:00"
+  }
+}

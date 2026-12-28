@@ -1,0 +1,3657 @@
+{
+  "format": 1,
+  "version": "0.1",
+  "desk": {
+    "demo": "request_hour"
+  },
+  "title": "@request_hour.title",
+  "about": "@request_hour.about",
+  "minutes": 11,
+  "difficulty": {
+    "says": {
+      "easy": "@request_hour.easy",
+      "hard": "@request_hour.hard"
+    }
+  },
+  "tried_with": [],
+  "needs": [],
+  "talking": "noises",
+  "note": "Shows calls that share one thing: only one record can play at a time, and while it plays nobody hears a street. Each record sends help, and each is expected the second time. The land is drawn. x grows to the east, z to the south. The songs are wishes, see SONGS.md.",
+  "map": {
+    "code": "A1-0C2T-R0H0W1-F-RH",
+    "props": {
+      "van": {
+        "kind": "truck",
+        "at": [
+          4,
+          -64
+        ],
+        "facing": 90
+      },
+      "fold_north": {
+        "kind": "stone_wall",
+        "points": [
+          [
+            -24,
+            -84
+          ],
+          [
+            0,
+            -88
+          ],
+          [
+            26,
+            -84
+          ]
+        ],
+        "tall": 1.2
+      },
+      "fold_east": {
+        "kind": "stone_wall",
+        "points": [
+          [
+            32,
+            -78
+          ],
+          [
+            34,
+            -54
+          ],
+          [
+            30,
+            -40
+          ]
+        ],
+        "tall": 1.2
+      },
+      "fold_west": {
+        "kind": "stone_wall",
+        "points": [
+          [
+            -30,
+            -78
+          ],
+          [
+            -32,
+            -56
+          ],
+          [
+            -28,
+            -42
+          ]
+        ],
+        "tall": 1.2
+      },
+      "fold_south": {
+        "kind": "stone_wall",
+        "points": [
+          [
+            -22,
+            -34
+          ],
+          [
+            -10,
+            -32
+          ]
+        ],
+        "tall": 1.1
+      },
+      "crates_1": {
+        "kind": "crates",
+        "at": [
+          12,
+          -72
+        ],
+        "seed": 1
+      },
+      "crates_2": {
+        "kind": "crates",
+        "at": [
+          -12,
+          -74
+        ],
+        "seed": 2
+      },
+      "bale_1": {
+        "kind": "bale",
+        "at": [
+          22,
+          -66
+        ],
+        "seed": 1
+      },
+      "bale_2": {
+        "kind": "bale",
+        "at": [
+          -20,
+          -62
+        ],
+        "seed": 2
+      },
+      "mast_tree": {
+        "kind": "tree",
+        "at": [
+          -4,
+          -60
+        ],
+        "tall": 12,
+        "seed": 5
+      },
+      "slope_wall_n": {
+        "kind": "stone_wall",
+        "points": [
+          [
+            -60,
+            -150
+          ],
+          [
+            -24,
+            -154
+          ]
+        ],
+        "tall": 1.1
+      },
+      "slope_wall_e": {
+        "kind": "stone_wall",
+        "points": [
+          [
+            112,
+            -86
+          ],
+          [
+            116,
+            -56
+          ]
+        ],
+        "tall": 1.1
+      }
+    },
+    "buildings": {
+      "quarry_shed": {
+        "kind": "barn",
+        "at": [
+          258,
+          -300
+        ],
+        "size": [
+          12,
+          7.5
+        ],
+        "facing": 180,
+        "seed": 3
+      }
+    },
+    "country": {
+      "towns": {
+        "quillen": {
+          "kind": "town",
+          "at": [
+            -60,
+            350
+          ],
+          "radius": 60,
+          "name": "Quillen",
+          "seed": 31
+        }
+      },
+      "roads": {
+        "hill_road": {
+          "points": [
+            [
+              -40,
+              640
+            ],
+            [
+              -60,
+              350
+            ],
+            [
+              -34,
+              270
+            ],
+            [
+              -30,
+              215
+            ],
+            [
+              -34,
+              160
+            ],
+            [
+              -78,
+              96
+            ],
+            [
+              -60,
+              30
+            ],
+            [
+              -22,
+              -10
+            ],
+            [
+              -40,
+              -52
+            ],
+            [
+              -40,
+              -104
+            ],
+            [
+              -4,
+              -190
+            ],
+            [
+              24,
+              -420
+            ]
+          ]
+        },
+        "valley_road": {
+          "points": [
+            [
+              -640,
+              390
+            ],
+            [
+              -300,
+              370
+            ],
+            [
+              -60,
+              350
+            ],
+            [
+              260,
+              372
+            ],
+            [
+              640,
+              380
+            ]
+          ]
+        },
+        "north_road": {
+          "points": [
+            [
+              20,
+              -640
+            ],
+            [
+              24,
+              -420
+            ],
+            [
+              250,
+              -330
+            ],
+            [
+              440,
+              -120
+            ],
+            [
+              640,
+              -100
+            ]
+          ]
+        }
+      },
+      "rivers": {
+        "quill": {
+          "points": [
+            [
+              -640,
+              190
+            ],
+            [
+              -330,
+              204
+            ],
+            [
+              -30,
+              215
+            ],
+            [
+              250,
+              206
+            ],
+            [
+              640,
+              190
+            ]
+          ],
+          "width": 16
+        }
+      },
+      "woods": {
+        "north_wood": {
+          "outline": [
+            [
+              -190,
+              -400
+            ],
+            [
+              -150,
+              -424
+            ],
+            [
+              -90,
+              -418
+            ],
+            [
+              -46,
+              -396
+            ],
+            [
+              -30,
+              -350
+            ],
+            [
+              -52,
+              -318
+            ],
+            [
+              -110,
+              -308
+            ],
+            [
+              -170,
+              -322
+            ],
+            [
+              -196,
+              -360
+            ]
+          ],
+          "density": 65
+        },
+        "quarry_wood": {
+          "outline": [
+            [
+              150,
+              -262
+            ],
+            [
+              190,
+              -276
+            ],
+            [
+              220,
+              -262
+            ],
+            [
+              228,
+              -230
+            ],
+            [
+              206,
+              -206
+            ],
+            [
+              168,
+              -204
+            ],
+            [
+              146,
+              -226
+            ]
+          ],
+          "density": 70
+        },
+        "bend_wood": {
+          "outline": [
+            [
+              -168,
+              60
+            ],
+            [
+              -130,
+              50
+            ],
+            [
+              -104,
+              72
+            ],
+            [
+              -106,
+              112
+            ],
+            [
+              -134,
+              132
+            ],
+            [
+              -166,
+              120
+            ],
+            [
+              -178,
+              90
+            ]
+          ],
+          "density": 65
+        },
+        "east_wood": {
+          "outline": [
+            [
+              420,
+              -60
+            ],
+            [
+              458,
+              -74
+            ],
+            [
+              500,
+              -56
+            ],
+            [
+              512,
+              -10
+            ],
+            [
+              492,
+              36
+            ],
+            [
+              446,
+              44
+            ],
+            [
+              416,
+              16
+            ],
+            [
+              408,
+              -22
+            ]
+          ],
+          "density": 65
+        }
+      },
+      "hills": {
+        "upstairs": {
+          "kind": "hill",
+          "points": [
+            [
+              -14,
+              -60
+            ],
+            [
+              16,
+              -62
+            ]
+          ],
+          "width": 330,
+          "height": 20,
+          "top": 18
+        },
+        "east_rise": {
+          "kind": "hill",
+          "points": [
+            [
+              286,
+              30
+            ]
+          ],
+          "width": 150,
+          "height": 8,
+          "top": 20
+        }
+      },
+      "fields": {
+        "straw_north": {
+          "kind": "stubble",
+          "outline": [
+            [
+              -40,
+              -260
+            ],
+            [
+              60,
+              -264
+            ],
+            [
+              66,
+              -214
+            ],
+            [
+              -36,
+              -208
+            ]
+          ]
+        },
+        "meadow": {
+          "kind": "green",
+          "outline": [
+            [
+              60,
+              110
+            ],
+            [
+              210,
+              104
+            ],
+            [
+              214,
+              176
+            ],
+            [
+              64,
+              180
+            ]
+          ]
+        }
+      },
+      "plateaus": {},
+      "starts": {
+        "west_start": {
+          "at": [
+            -300,
+            370
+          ],
+          "side": "west"
+        },
+        "east_start": {
+          "at": [
+            22,
+            -500
+          ],
+          "side": "east"
+        }
+      }
+    }
+  },
+  "sides": {
+    "west": {
+      "led_by": "players"
+    },
+    "east": {
+      "led_by": "story"
+    }
+  },
+  "seats": {
+    "leader": {
+      "side": "west",
+      "name": "@request_hour.seat"
+    }
+  },
+  "places": {
+    "start": {
+      "at": [
+        -30,
+        112
+      ],
+      "radius": 26
+    },
+    "fold": {
+      "at": [
+        0,
+        -60
+      ],
+      "radius": 38
+    },
+    "van": {
+      "at": [
+        2,
+        -58
+      ],
+      "radius": 10
+    },
+    "north_foot": {
+      "at": [
+        -90,
+        -300
+      ],
+      "radius": 25
+    },
+    "north_edge": {
+      "at": [
+        20,
+        -400
+      ],
+      "radius": 30
+    },
+    "north_slope": {
+      "at": [
+        10,
+        -170
+      ],
+      "radius": 40
+    },
+    "east_edge": {
+      "at": [
+        390,
+        -90
+      ],
+      "radius": 30
+    },
+    "east_slope": {
+      "at": [
+        150,
+        -66
+      ],
+      "radius": 40
+    },
+    "quarry": {
+      "at": [
+        236,
+        -286
+      ],
+      "radius": 22
+    },
+    "quarry_wood": {
+      "at": [
+        188,
+        -238
+      ],
+      "radius": 22
+    },
+    "town": {
+      "at": [
+        -44,
+        300
+      ],
+      "radius": 20
+    },
+    "road_bend": {
+      "at": [
+        -134,
+        92
+      ],
+      "radius": 24
+    },
+    "river_path": {
+      "at": [
+        130,
+        150
+      ],
+      "radius": 25
+    },
+    "bridge": {
+      "at": [
+        -32,
+        246
+      ],
+      "radius": 26
+    },
+    "east_rise": {
+      "at": [
+        286,
+        30
+      ],
+      "radius": 26
+    },
+    "around_mina": {
+      "around": "rh_mina",
+      "radius": 25
+    },
+    "road_up": {
+      "path": [
+        [
+          -34,
+          270
+        ],
+        [
+          -30,
+          215
+        ],
+        [
+          -34,
+          160
+        ],
+        [
+          -78,
+          96
+        ],
+        [
+          -60,
+          30
+        ],
+        [
+          -14,
+          -6
+        ],
+        [
+          0,
+          -46
+        ]
+      ]
+    },
+    "road_down": {
+      "path": [
+        [
+          -14,
+          -6
+        ],
+        [
+          -60,
+          30
+        ],
+        [
+          -78,
+          96
+        ],
+        [
+          -34,
+          160
+        ],
+        [
+          -30,
+          215
+        ],
+        [
+          -44,
+          300
+        ]
+      ]
+    }
+  },
+  "people": {},
+  "lists": {
+    "us": [
+      "squad_1",
+      "squad_2",
+      "gunners",
+      "early_men",
+      "helpers"
+    ]
+  },
+  "values": {
+    "streets_warned": {
+      "type": "number",
+      "start": 0,
+      "least": 0,
+      "most": 10,
+      "note": "How many streets have been warned"
+    },
+    "page_line": {
+      "type": "number",
+      "start": 0,
+      "least": 0,
+      "most": 7,
+      "note": "How many of the seven on her page. The other three need the forty names"
+    },
+    "street_takes": {
+      "type": "number",
+      "start": 30,
+      "least": 0,
+      "most": 60,
+      "note": "Seconds for one street"
+    },
+    "street_left": {
+      "type": "number",
+      "start": 0,
+      "least": 0,
+      "most": 60
+    },
+    "on_air_left": {
+      "type": "number",
+      "start": 0,
+      "least": 0,
+      "most": 60
+    },
+    "on_air": {
+      "type": "word",
+      "start": "streets",
+      "of": [
+        "streets",
+        "boots",
+        "harvest",
+        "holes",
+        "names"
+      ],
+      "note": "What goes out right now. Every call asks for \"streets\", so only one thing plays at a time"
+    },
+    "fuel": {
+      "type": "number",
+      "start": 0,
+      "least": 0,
+      "most": 900
+    },
+    "no_power": {
+      "type": "switch",
+      "start": false,
+      "note": "No fuel: nothing goes out"
+    },
+    "were_there_first": {
+      "type": "switch",
+      "start": false,
+      "note": "They reached the sheepfold before us"
+    },
+    "lorry_out": {
+      "type": "switch",
+      "start": false,
+      "note": "The lorry is on its way up"
+    },
+    "lorry_lost": {
+      "type": "switch",
+      "start": false
+    },
+    "from_east": {
+      "type": "switch",
+      "start": false,
+      "note": "Where the last attack came from"
+    },
+    "boots_known": {
+      "type": "switch",
+      "start": false,
+      "note": "They have heard this record and expect it"
+    },
+    "harvest_known": {
+      "type": "switch",
+      "start": false
+    },
+    "shells_known": {
+      "type": "switch",
+      "start": false,
+      "note": "Dace has warned of the shells once"
+    },
+    "holes_known": {
+      "type": "switch",
+      "start": false
+    },
+    "list_here": {
+      "type": "switch",
+      "start": false
+    },
+    "names_read": {
+      "type": "switch",
+      "start": false
+    },
+    "record_left": {
+      "type": "number",
+      "start": 0,
+      "least": 0,
+      "most": 180
+    }
+  },
+  "groups": {
+    "squad_1": {
+      "side": "west",
+      "units": [
+        "rifles"
+      ],
+      "at": "start",
+      "people": [
+        "rh_dace"
+      ],
+      "seat": "leader"
+    },
+    "squad_2": {
+      "side": "west",
+      "units": [
+        "rifles:6"
+      ],
+      "at": "start",
+      "seat": "leader"
+    },
+    "gunners": {
+      "side": "west",
+      "units": [
+        "mg",
+        "at"
+      ],
+      "at": "start",
+      "seat": "leader"
+    },
+    "early_men": {
+      "side": "west",
+      "units": [
+        "rifles:6"
+      ],
+      "at": "start",
+      "seat": "leader",
+      "with": {
+        "difficulty": "easy"
+      }
+    },
+    "helpers": {
+      "side": "west",
+      "units": [
+        "rifles:5"
+      ],
+      "at": "van",
+      "waits": true,
+      "seat": "leader"
+    },
+    "studio": {
+      "side": "west",
+      "units": [
+        "rh_presenter:1"
+      ],
+      "at": "van",
+      "people": [
+        "rh_mina"
+      ],
+      "seat": "leader",
+      "owner": "story",
+      "order": {
+        "do": "hold",
+        "place": "van",
+        "quiet": true
+      }
+    },
+    "lorry": {
+      "side": "west",
+      "units": [
+        "truck"
+      ],
+      "at": "town",
+      "waits": true,
+      "owner": "story"
+    },
+    "quarrymen": {
+      "side": "west",
+      "units": [
+        "rh_quarryman:9"
+      ],
+      "at": "quarry",
+      "waits": true,
+      "owner": "story"
+    },
+    "climbers": {
+      "side": "east",
+      "units": [
+        "rifles:5"
+      ],
+      "at": "north_foot",
+      "waits": true,
+      "order": {
+        "do": "attack",
+        "place": "fold"
+      }
+    },
+    "wave_1": {
+      "side": "east",
+      "units": [
+        "rifles"
+      ],
+      "at": "north_edge",
+      "waits": true,
+      "order": {
+        "do": "attack",
+        "place": "fold"
+      }
+    },
+    "wave_2": {
+      "side": "east",
+      "units": [
+        "rifles",
+        "mg"
+      ],
+      "at": "east_edge",
+      "waits": true,
+      "order": {
+        "do": "attack",
+        "place": "fold"
+      }
+    },
+    "wave_3": {
+      "side": "east",
+      "units": [
+        "apc",
+        "rifles"
+      ],
+      "at": "north_edge",
+      "waits": true,
+      "order": {
+        "do": "attack",
+        "place": "fold"
+      }
+    },
+    "wave_4": {
+      "side": "east",
+      "units": [
+        "rifles",
+        "rifles:6"
+      ],
+      "at": "east_edge",
+      "waits": true,
+      "order": {
+        "do": "attack",
+        "place": "fold"
+      }
+    },
+    "late_wave": {
+      "side": "east",
+      "units": [
+        "rifles"
+      ],
+      "at": "north_edge",
+      "waits": true,
+      "order": {
+        "do": "attack",
+        "place": "fold"
+      }
+    },
+    "quarry_trap": {
+      "side": "east",
+      "units": [
+        "rifles:5",
+        "mg"
+      ],
+      "at": "quarry_wood",
+      "waits": true,
+      "order": {
+        "do": "hold",
+        "place": "quarry_wood",
+        "quiet": true
+      },
+      "note": "They wait for the quarrymen, once they know the record"
+    },
+    "road_trap": {
+      "side": "east",
+      "units": [
+        "rifles:5"
+      ],
+      "at": "road_bend",
+      "waits": true,
+      "order": {
+        "do": "hold",
+        "place": "road_bend",
+        "quiet": true
+      },
+      "note": "They wait for the lorry"
+    },
+    "howler": {
+      "side": "east",
+      "units": [
+        "truck",
+        "rifles:5"
+      ],
+      "at": "east_rise",
+      "order": {
+        "do": "hold",
+        "place": "east_rise",
+        "quiet": true
+      },
+      "with": {
+        "difficulty": "hard"
+      }
+    },
+    "chasers": {
+      "side": "east",
+      "units": [
+        "rifles",
+        "rifles:6"
+      ],
+      "at": "north_edge",
+      "waits": true,
+      "order": {
+        "do": "attack",
+        "place": "around_mina"
+      }
+    },
+    "river_men": {
+      "side": "east",
+      "units": [
+        "rifles:5"
+      ],
+      "at": "river_path",
+      "waits": true,
+      "order": {
+        "do": "attack",
+        "place": "bridge"
+      }
+    }
+  },
+  "goals": {
+    "climb": {
+      "do": "story",
+      "place": "fold",
+      "text": "@request_hour.goal.climb"
+    },
+    "warn": {
+      "do": "story",
+      "waits": true,
+      "text": "@request_hour.goal.warn"
+    },
+    "fuel": {
+      "do": "story",
+      "waits": true,
+      "place": "van",
+      "text": "@request_hour.goal.fuel"
+    },
+    "names": {
+      "do": "story",
+      "waits": true,
+      "optional": true,
+      "text": "@request_hour.goal.names"
+    },
+    "howler": {
+      "do": "story",
+      "waits": true,
+      "optional": true,
+      "place": "east_rise",
+      "text": "@request_hour.goal.howler"
+    },
+    "home": {
+      "do": "story",
+      "waits": true,
+      "place": "bridge",
+      "text": "@request_hour.goal.home"
+    }
+  },
+  "stages": [
+    "climb",
+    "on_air",
+    "way_down"
+  ],
+  "ends_by": "events",
+  "wiped_out": "goes_on",
+  "endings": {
+    "every_kitchen": {
+      "result": "won",
+      "title": "@request_hour.end.every_kitchen.title",
+      "text": "@request_hour.end.every_kitchen"
+    },
+    "seven_streets": {
+      "result": "won",
+      "title": "@request_hour.end.seven_streets.title",
+      "text": "@request_hour.end.seven_streets"
+    },
+    "needle": {
+      "result": "won",
+      "title": "@request_hour.end.needle.title",
+      "text": "@request_hour.end.needle"
+    }
+  },
+  "briefing": [
+    {
+      "say": "@request_hour.brief.1",
+      "who": "rh_dace",
+      "look": "town"
+    },
+    {
+      "say": "@request_hour.brief.2",
+      "who": "rh_mina",
+      "look": "fold"
+    },
+    {
+      "say": "@request_hour.brief.3",
+      "who": "rh_mina"
+    },
+    {
+      "say": "@request_hour.brief.4",
+      "who": "rh_mina",
+      "look": "quarry"
+    },
+    {
+      "say": "@request_hour.brief.5",
+      "who": "rh_mina"
+    },
+    {
+      "say": "@request_hour.brief.6",
+      "who": "rh_mina",
+      "look": "town"
+    },
+    {
+      "say": "@request_hour.brief.7",
+      "who": "rh_dace"
+    },
+    {
+      "say": "@request_hour.brief.8",
+      "who": "rh_dace"
+    },
+    {
+      "say": "@request_hour.brief.easy",
+      "who": "rh_dace",
+      "if": {
+        "value": "difficulty",
+        "equals": "easy"
+      }
+    },
+    {
+      "say": "@request_hour.brief.hard",
+      "who": "rh_mina",
+      "look": "east_rise",
+      "if": {
+        "value": "difficulty",
+        "equals": "hard"
+      }
+    },
+    {
+      "draw": "arrow",
+      "from": "start",
+      "to": "fold",
+      "ink": "blue",
+      "text": "@request_hour.draw.you"
+    },
+    {
+      "draw": "arrow",
+      "from": "north_edge",
+      "to": "fold",
+      "ink": "red",
+      "text": "@request_hour.draw.them"
+    },
+    {
+      "draw": "arrow",
+      "from": "east_edge",
+      "to": "fold",
+      "ink": "red",
+      "text": "@request_hour.draw.them"
+    },
+    {
+      "draw": "circle",
+      "at": "quarry",
+      "ink": "blue",
+      "text": "@request_hour.draw.quarry"
+    },
+    {
+      "draw": "circle",
+      "at": "east_rise",
+      "ink": "red",
+      "text": "@request_hour.draw.howler",
+      "if": {
+        "value": "difficulty",
+        "equals": "hard"
+      }
+    }
+  ],
+  "talks": {
+    "opening": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "rh_mina",
+          "say": "@request_hour.opening.1",
+          "by": "radio"
+        },
+        {
+          "who": "rh_dace",
+          "say": "@request_hour.opening.2",
+          "by": "near"
+        }
+      ]
+    },
+    "hello": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "rh_mina",
+          "say": "@request_hour.hello.1",
+          "by": "near"
+        }
+      ]
+    },
+    "hello_late": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "rh_mina",
+          "say": "@request_hour.hello_late.1",
+          "by": "near"
+        }
+      ]
+    },
+    "howls": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "rh_mina",
+          "say": "@request_hour.howls.1",
+          "by": "near"
+        }
+      ]
+    },
+    "howler_quiet": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "rh_mina",
+          "say": "@request_hour.howler_quiet.1",
+          "by": "near"
+        }
+      ]
+    },
+    "street_1": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "rh_mina",
+          "say": "@request_hour.street_1.1",
+          "by": "near"
+        }
+      ]
+    },
+    "street_2": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "rh_mina",
+          "say": "@request_hour.street_2.1",
+          "by": "near"
+        }
+      ]
+    },
+    "street_3": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "rh_mina",
+          "say": "@request_hour.street_3.1",
+          "by": "near"
+        }
+      ]
+    },
+    "street_4": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "rh_mina",
+          "say": "@request_hour.street_4.1",
+          "by": "near"
+        }
+      ]
+    },
+    "street_5": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "rh_mina",
+          "say": "@request_hour.street_5.1",
+          "by": "near"
+        }
+      ]
+    },
+    "street_6": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "rh_mina",
+          "say": "@request_hour.street_6.1",
+          "by": "near"
+        }
+      ]
+    },
+    "street_7": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "rh_mina",
+          "say": "@request_hour.street_7.1",
+          "by": "near"
+        }
+      ]
+    },
+    "page_done": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "rh_mina",
+          "say": "@request_hour.page_done.1",
+          "by": "near"
+        }
+      ]
+    },
+    "enough": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "rh_dace",
+          "say": "@request_hour.enough.1",
+          "by": "near"
+        }
+      ]
+    },
+    "play_boots": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "rh_mina",
+          "say": "@request_hour.play_boots.1",
+          "by": "near"
+        }
+      ]
+    },
+    "play_boots_2": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "rh_mina",
+          "say": "@request_hour.play_boots_2.1",
+          "by": "near"
+        }
+      ]
+    },
+    "play_harvest_2": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "rh_mina",
+          "say": "@request_hour.play_harvest_2.1",
+          "by": "near"
+        }
+      ]
+    },
+    "play_holes_2": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "rh_mina",
+          "say": "@request_hour.play_holes_2.1",
+          "by": "near"
+        }
+      ]
+    },
+    "they_are_first": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "rh_mina",
+          "say": "@request_hour.they_are_first.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "hurry_down": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "rh_mina",
+          "say": "@request_hour.hurry_down.1",
+          "by": "near"
+        }
+      ]
+    },
+    "they_learn": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "rh_mina",
+          "say": "@request_hour.they_learn.1",
+          "by": "near"
+        }
+      ]
+    },
+    "boots_trap": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "rh_dace",
+          "say": "@request_hour.boots_trap.1",
+          "by": "near"
+        }
+      ]
+    },
+    "play_harvest": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "rh_mina",
+          "say": "@request_hour.play_harvest.1",
+          "by": "near"
+        }
+      ]
+    },
+    "smoke_shells": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "rh_dace",
+          "say": "@request_hour.smoke_shells.1",
+          "by": "shout"
+        }
+      ]
+    },
+    "smoke_shells_2": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "rh_dace",
+          "say": "@request_hour.smoke_shells_2.1",
+          "by": "shout"
+        }
+      ]
+    },
+    "play_holes": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "rh_mina",
+          "say": "@request_hour.play_holes.1",
+          "by": "near"
+        }
+      ]
+    },
+    "road_trap": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "rh_dace",
+          "say": "@request_hour.road_trap.1",
+          "by": "near"
+        }
+      ]
+    },
+    "lorry_here": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "rh_mina",
+          "say": "@request_hour.lorry_here.1",
+          "by": "near"
+        }
+      ]
+    },
+    "lorry_lost": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "rh_dace",
+          "say": "@request_hour.lorry_lost.1",
+          "by": "near"
+        }
+      ]
+    },
+    "list": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "rh_mina",
+          "say": "@request_hour.list.1",
+          "by": "near"
+        },
+        {
+          "who": "rh_mina",
+          "say": "@request_hour.list.2",
+          "by": "near"
+        }
+      ]
+    },
+    "names": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "rh_mina",
+          "say": "@request_hour.names.1",
+          "by": "near"
+        },
+        {
+          "who": "rh_mina",
+          "say": "@request_hour.names.2",
+          "by": "near"
+        }
+      ]
+    },
+    "names_end": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "rh_mina",
+          "say": "@request_hour.names_end.1",
+          "by": "near"
+        }
+      ]
+    },
+    "wave_1": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "rh_dace",
+          "say": "@request_hour.wave_1.1",
+          "by": "shout"
+        }
+      ]
+    },
+    "wave_2": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "rh_dace",
+          "say": "@request_hour.wave_2.1",
+          "by": "shout"
+        }
+      ]
+    },
+    "wave_3": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "rh_dace",
+          "say": "@request_hour.wave_3.1",
+          "by": "shout"
+        }
+      ]
+    },
+    "wave_4": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "rh_dace",
+          "say": "@request_hour.wave_4.1",
+          "by": "shout"
+        }
+      ]
+    },
+    "more": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "rh_dace",
+          "say": "@request_hour.more.1",
+          "by": "near"
+        }
+      ]
+    },
+    "fuel_low": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "rh_mina",
+          "say": "@request_hour.fuel_low.1",
+          "by": "near"
+        }
+      ]
+    },
+    "fuel_out": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "rh_mina",
+          "say": "@request_hour.fuel_out.1",
+          "by": "near"
+        }
+      ]
+    },
+    "last_record": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "rh_mina",
+          "say": "@request_hour.last_record.1",
+          "by": "near"
+        },
+        {
+          "who": "rh_dace",
+          "say": "@request_hour.last_record.2",
+          "by": "near"
+        }
+      ]
+    },
+    "river_men": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "rh_dace",
+          "say": "@request_hour.river_men.1",
+          "by": "near"
+        }
+      ]
+    },
+    "chasers": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "rh_mina",
+          "say": "@request_hour.chasers.1",
+          "by": "near"
+        }
+      ]
+    },
+    "home": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "rh_mina",
+          "say": "@request_hour.home.1",
+          "by": "near"
+        }
+      ]
+    }
+  },
+  "own_steps": {
+    "street_waits": {
+      "name": "The street has to wait",
+      "note": "Stops the clock of the street. Every record begins with this",
+      "folder": "2 One street after another",
+      "blanks": {},
+      "do": [
+        {
+          "countdown": "street_left",
+          "on": false
+        },
+        {
+          "hide": "street_left"
+        }
+      ]
+    },
+    "back_to_streets": {
+      "name": "Back to the streets",
+      "note": "Ends whatever is on the air and lets the street go on where it was",
+      "folder": "2 One street after another",
+      "blanks": {},
+      "do": [
+        {
+          "set": "on_air",
+          "to": "streets"
+        },
+        {
+          "hide": "on_air_left"
+        },
+        {
+          "if": {
+            "all": [
+              {
+                "value": "page_line",
+                "at_most": 6
+              },
+              {
+                "not": {
+                  "value": "no_power"
+                }
+              }
+            ]
+          },
+          "then": [
+            {
+              "countdown": "street_left",
+              "on": true
+            },
+            {
+              "show": "street_left",
+              "text": "@request_hour.show.street",
+              "like": "time"
+            }
+          ]
+        }
+      ]
+    },
+    "it_is_lost": {
+      "name": "Close every open goal",
+      "note": "So that no goal stays open on the last screen",
+      "folder": "6 No fuel",
+      "blanks": {},
+      "do": [
+        {
+          "if": {
+            "started": "climb"
+          },
+          "then": [
+            {
+              "fail": "climb"
+            }
+          ]
+        },
+        {
+          "if": {
+            "started": "warn"
+          },
+          "then": [
+            {
+              "fail": "warn"
+            }
+          ]
+        },
+        {
+          "if": {
+            "started": "fuel"
+          },
+          "then": [
+            {
+              "fail": "fuel"
+            }
+          ]
+        },
+        {
+          "if": {
+            "started": "names"
+          },
+          "then": [
+            {
+              "fail": "names"
+            }
+          ]
+        },
+        {
+          "if": {
+            "started": "howler"
+          },
+          "then": [
+            {
+              "drop": "howler"
+            }
+          ]
+        },
+        {
+          "if": {
+            "started": "home"
+          },
+          "then": [
+            {
+              "fail": "home"
+            }
+          ]
+        }
+      ]
+    },
+    "attack_comes": {
+      "name": "An attack comes from there",
+      "note": "Sends a group and points at the place it comes from",
+      "folder": "5 The attacks",
+      "blanks": {
+        "who": "group",
+        "from": "place"
+      },
+      "do": [
+        {
+          "send": "$who",
+          "at": "$from"
+        },
+        {
+          "look": "$from"
+        }
+      ]
+    },
+    "go_down": {
+      "name": "Down to the bridge",
+      "note": "Clears the screen of the hill and starts the way down. Used by both ways to leave",
+      "folder": "7 The last record",
+      "blanks": {},
+      "do": [
+        {
+          "countdown": "fuel",
+          "on": false
+        },
+        {
+          "countdown": "street_left",
+          "on": false
+        },
+        {
+          "countdown": "on_air_left",
+          "on": false
+        },
+        {
+          "hide": "fuel"
+        },
+        {
+          "hide": "street_left"
+        },
+        {
+          "hide": "on_air_left"
+        },
+        {
+          "if": {
+            "all": [
+              {
+                "started": "howler"
+              },
+              {
+                "not": {
+                  "done": "howler"
+                }
+              }
+            ]
+          },
+          "then": [
+            {
+              "drop": "howler"
+            }
+          ]
+        },
+        {
+          "if": {
+            "all": [
+              {
+                "started": "names"
+              },
+              {
+                "not": {
+                  "done": "names"
+                }
+              }
+            ]
+          },
+          "then": [
+            {
+              "fail": "names"
+            }
+          ]
+        },
+        {
+          "if": {
+            "not": {
+              "any": [
+                {
+                  "done": "fuel"
+                },
+                {
+                  "failed": "fuel"
+                }
+              ]
+            }
+          },
+          "then": [
+            {
+              "drop": "fuel"
+            }
+          ]
+        },
+        {
+          "finish": "warn"
+        },
+        {
+          "stage": "way_down"
+        }
+      ]
+    }
+  },
+  "events": {
+    "opening": {
+      "name": "The beginning",
+      "note": "Only easy brings six more men",
+      "folder": "1 The race up the hill",
+      "when": {
+        "after": "0:02"
+      },
+      "do": [
+        {
+          "card": "@request_hour.title",
+          "sub": "@request_hour.time"
+        },
+        {
+          "look": "fold"
+        },
+        {
+          "talk": "opening"
+        }
+      ]
+    },
+    "they_climb": {
+      "name": "Five of them climb the other side",
+      "folder": "1 The race up the hill",
+      "when": {
+        "after": "0:30"
+      },
+      "do": [
+        {
+          "send": "climbers"
+        },
+        {
+          "look": "north_foot"
+        }
+      ]
+    },
+    "we_are_first": {
+      "name": "Somebody of ours is at the fold",
+      "folder": "1 The race up the hill",
+      "stage": "climb",
+      "when": {
+        "enters": "fold",
+        "who": "us",
+        "at_least": 3
+      },
+      "do": [
+        {
+          "finish": "climb"
+        },
+        {
+          "stage": "on_air"
+        },
+        {
+          "if": {
+            "value": "were_there_first"
+          },
+          "then": [
+            {
+              "talk": "hello_late"
+            }
+          ],
+          "else": [
+            {
+              "talk": "hello"
+            }
+          ]
+        },
+        {
+          "start": "warn"
+        },
+        {
+          "start": "fuel"
+        },
+        {
+          "show": "streets_warned",
+          "text": "@request_hour.show.streets",
+          "of": 10
+        },
+        {
+          "if": {
+            "value": "difficulty",
+            "equals": "hard"
+          },
+          "then": [
+            {
+              "set": "street_takes",
+              "to": 45
+            },
+            {
+              "start": "howler"
+            },
+            {
+              "mark": "@request_hour.mark.howler",
+              "place": "east_rise",
+              "ink": "red"
+            },
+            {
+              "talk": "howls",
+              "meanwhile": true
+            }
+          ]
+        },
+        {
+          "countdown": "fuel",
+          "for": "3:00"
+        },
+        {
+          "show": "fuel",
+          "text": "@request_hour.show.fuel",
+          "like": "time"
+        },
+        {
+          "countdown": "street_left",
+          "for": "=street_takes"
+        },
+        {
+          "show": "street_left",
+          "text": "@request_hour.show.street",
+          "like": "time"
+        },
+        {
+          "talk": "street_1"
+        }
+      ]
+    },
+    "fold_lost": {
+      "name": "They are in the fold and we are not",
+      "folder": "1 The race up the hill",
+      "when": {
+        "all": [
+          {
+            "enters": "fold",
+            "who": "east",
+            "at_least": 3
+          },
+          {
+            "not": {
+              "enters": "fold",
+              "who": "us"
+            }
+          },
+          {
+            "not": {
+              "value": "record_left",
+              "at_least": 1
+            }
+          },
+          {
+            "not": {
+              "started": "home"
+            }
+          }
+        ]
+      },
+      "stays_true": "0:45",
+      "do": [
+        {
+          "use": "it_is_lost"
+        },
+        {
+          "if": {
+            "value": "streets_warned",
+            "at_least": 7
+          },
+          "then": [
+            {
+              "end": "needle"
+            }
+          ],
+          "else": [
+            {
+              "end": "lost",
+              "why": "@request_hour.lost.fold"
+            }
+          ]
+        }
+      ]
+    },
+    "they_are_first": {
+      "name": "They are at her wall: a moment is left",
+      "folder": "1 The race up the hill",
+      "when": {
+        "all": [
+          {
+            "enters": "fold",
+            "who": "east",
+            "at_least": 3
+          },
+          {
+            "not": {
+              "enters": "fold",
+              "who": "us"
+            }
+          },
+          {
+            "not": {
+              "value": "record_left",
+              "at_least": 1
+            }
+          },
+          {
+            "not": {
+              "started": "home"
+            }
+          }
+        ]
+      },
+      "stays_true": "0:03",
+      "repeat": {
+        "rest": "1:00"
+      },
+      "do": [
+        {
+          "look": "fold"
+        },
+        {
+          "if": {
+            "alive": "climbers"
+          },
+          "then": [
+            {
+              "order": "climbers",
+              "do": "hold",
+              "place": "fold"
+            }
+          ]
+        },
+        {
+          "set": "were_there_first",
+          "to": true
+        },
+        {
+          "talk": "they_are_first",
+          "meanwhile": true
+        }
+      ]
+    },
+    "too_late_up": {
+      "name": "Nobody came up",
+      "folder": "1 The race up the hill",
+      "stage": "climb",
+      "when": {
+        "after": "5:00"
+      },
+      "do": [
+        {
+          "use": "it_is_lost"
+        },
+        {
+          "end": "lost",
+          "why": "@request_hour.lost.nobody"
+        }
+      ]
+    },
+    "street_done": {
+      "name": "A street has heard it, the next one",
+      "folder": "2 One street after another",
+      "note": "Her page has seven streets. Each needs `street_takes` seconds without a record",
+      "stage": "on_air",
+      "when": {
+        "all": [
+          {
+            "ran_out": "street_left"
+          },
+          {
+            "value": "page_line",
+            "at_most": 6
+          }
+        ]
+      },
+      "repeat": {
+        "rest": "0:01"
+      },
+      "do": [
+        {
+          "add": "page_line",
+          "by": 1
+        },
+        {
+          "add": "streets_warned",
+          "by": 1
+        },
+        {
+          "if": {
+            "value": "page_line",
+            "at_most": 6
+          },
+          "then": [
+            {
+              "countdown": "street_left",
+              "for": "=street_takes"
+            },
+            {
+              "if": {
+                "any": [
+                  {
+                    "value": "no_power"
+                  },
+                  {
+                    "not": {
+                      "value": "on_air",
+                      "equals": "streets"
+                    }
+                  }
+                ]
+              },
+              "then": [
+                {
+                  "countdown": "street_left",
+                  "on": false
+                }
+              ]
+            }
+          ],
+          "else": [
+            {
+              "hide": "street_left"
+            }
+          ]
+        },
+        {
+          "if": {
+            "value": "page_line",
+            "equals": 1
+          },
+          "then": [
+            {
+              "talk": "street_2",
+              "meanwhile": true
+            }
+          ]
+        },
+        {
+          "if": {
+            "value": "page_line",
+            "equals": 2
+          },
+          "then": [
+            {
+              "talk": "street_3",
+              "meanwhile": true
+            }
+          ]
+        },
+        {
+          "if": {
+            "value": "page_line",
+            "equals": 3
+          },
+          "then": [
+            {
+              "talk": "street_4",
+              "meanwhile": true
+            }
+          ]
+        },
+        {
+          "if": {
+            "value": "page_line",
+            "equals": 4
+          },
+          "then": [
+            {
+              "talk": "street_5",
+              "meanwhile": true
+            }
+          ]
+        },
+        {
+          "if": {
+            "value": "page_line",
+            "equals": 5
+          },
+          "then": [
+            {
+              "talk": "street_6",
+              "meanwhile": true
+            }
+          ]
+        },
+        {
+          "if": {
+            "value": "page_line",
+            "equals": 6
+          },
+          "then": [
+            {
+              "talk": "street_7",
+              "meanwhile": true
+            }
+          ]
+        },
+        {
+          "if": {
+            "all": [
+              {
+                "value": "page_line",
+                "equals": 7
+              },
+              {
+                "not": {
+                  "value": "names_read"
+                }
+              }
+            ]
+          },
+          "then": [
+            {
+              "talk": "page_done"
+            }
+          ]
+        }
+      ]
+    },
+    "enough": {
+      "name": "Seven streets: the town has heard enough",
+      "folder": "2 One street after another",
+      "stage": "on_air",
+      "when": {
+        "value": "streets_warned",
+        "at_least": 7
+      },
+      "do": [
+        {
+          "finish": "warn"
+        },
+        {
+          "talk": "enough",
+          "meanwhile": true
+        }
+      ]
+    },
+    "record_over": {
+      "name": "The record is over",
+      "folder": "2 One street after another",
+      "stage": "on_air",
+      "when": {
+        "all": [
+          {
+            "ran_out": "on_air_left"
+          },
+          {
+            "not": {
+              "value": "on_air",
+              "equals": "streets"
+            }
+          }
+        ]
+      },
+      "repeat": {
+        "rest": "0:01"
+      },
+      "do": [
+        {
+          "if": {
+            "value": "on_air",
+            "equals": "names"
+          },
+          "then": [
+            {
+              "set": "names_read",
+              "to": true
+            },
+            {
+              "add": "streets_warned",
+              "by": 3
+            },
+            {
+              "finish": "names"
+            },
+            {
+              "talk": "names_end"
+            }
+          ]
+        },
+        {
+          "use": "back_to_streets"
+        }
+      ]
+    },
+    "boots": {
+      "name": "Borrowed Boots: the quarrymen",
+      "folder": "3 The records",
+      "note": "They come while it plays and go home afterwards. The second time somebody lies in wait for them",
+      "stage": "on_air",
+      "when": {
+        "all": [
+          {
+            "called": "@request_hour.call.boots"
+          },
+          {
+            "not": {
+              "value": "no_power"
+            }
+          },
+          {
+            "value": "on_air",
+            "equals": "streets"
+          },
+          {
+            "not": {
+              "gone": "quarrymen"
+            }
+          }
+        ]
+      },
+      "repeat": {
+        "rest": "0:05",
+        "most": 2
+      },
+      "do": [
+        {
+          "use": "street_waits"
+        },
+        {
+          "set": "on_air",
+          "to": "boots"
+        },
+        {
+          "countdown": "on_air_left",
+          "for": "0:45"
+        },
+        {
+          "show": "on_air_left",
+          "text": "@request_hour.show.boots",
+          "like": "time"
+        },
+        {
+          "if": {
+            "value": "boots_known"
+          },
+          "then": [
+            {
+              "talk": "play_boots_2",
+              "meanwhile": true
+            }
+          ],
+          "else": [
+            {
+              "talk": "play_boots",
+              "meanwhile": true
+            }
+          ]
+        },
+        {
+          "send": "quarrymen"
+        },
+        {
+          "if": {
+            "value": "from_east"
+          },
+          "then": [
+            {
+              "order": "quarrymen",
+              "do": "attack",
+              "place": "east_slope"
+            }
+          ],
+          "else": [
+            {
+              "order": "quarrymen",
+              "do": "attack",
+              "place": "north_slope"
+            }
+          ]
+        },
+        {
+          "if": {
+            "value": "boots_known"
+          },
+          "then": [
+            {
+              "talk": "boots_trap",
+              "meanwhile": true
+            },
+            {
+              "look": "quarry_wood"
+            }
+          ]
+        },
+        {
+          "wait": "2:15"
+        },
+        {
+          "order": "quarrymen",
+          "do": "withdraw",
+          "place": "quarry"
+        },
+        {
+          "if": {
+            "all": [
+              {
+                "not": {
+                  "value": "boots_known"
+                }
+              },
+              {
+                "not": {
+                  "started": "home"
+                }
+              }
+            ]
+          },
+          "then": [
+            {
+              "set": "boots_known",
+              "to": true
+            },
+            {
+              "wait": "0:15"
+            },
+            {
+              "if": {
+                "not": {
+                  "started": "home"
+                }
+              },
+              "then": [
+                {
+                  "send": "quarry_trap"
+                },
+                {
+                  "talk": "they_learn",
+                  "meanwhile": true
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "harvest": {
+      "name": "Harvest Without Me: smoke",
+      "folder": "3 The records",
+      "note": "The farmers burn straw where the last attack came from. The second time the smoke draws shells",
+      "stage": "on_air",
+      "when": {
+        "all": [
+          {
+            "called": "@request_hour.call.harvest"
+          },
+          {
+            "not": {
+              "value": "no_power"
+            }
+          },
+          {
+            "value": "on_air",
+            "equals": "streets"
+          }
+        ]
+      },
+      "repeat": {
+        "rest": "0:05",
+        "most": 3
+      },
+      "do": [
+        {
+          "use": "street_waits"
+        },
+        {
+          "set": "on_air",
+          "to": "harvest"
+        },
+        {
+          "countdown": "on_air_left",
+          "for": "0:35"
+        },
+        {
+          "show": "on_air_left",
+          "text": "@request_hour.show.harvest",
+          "like": "time"
+        },
+        {
+          "if": {
+            "value": "harvest_known"
+          },
+          "then": [
+            {
+              "talk": "play_harvest_2",
+              "meanwhile": true
+            }
+          ],
+          "else": [
+            {
+              "talk": "play_harvest",
+              "meanwhile": true
+            }
+          ]
+        },
+        {
+          "wait": "0:06"
+        },
+        {
+          "if": {
+            "value": "from_east"
+          },
+          "then": [
+            {
+              "smoke": "east_slope",
+              "for": "0:50"
+            }
+          ],
+          "else": [
+            {
+              "smoke": "north_slope",
+              "for": "0:50"
+            }
+          ]
+        },
+        {
+          "if": {
+            "value": "harvest_known"
+          },
+          "then": [
+            {
+              "mark": "@request_hour.mark.shells",
+              "place": "fold",
+              "ink": "red"
+            },
+            {
+              "if": {
+                "value": "shells_known"
+              },
+              "then": [
+                {
+                  "talk": "smoke_shells_2",
+                  "meanwhile": true
+                }
+              ],
+              "else": [
+                {
+                  "talk": "smoke_shells",
+                  "meanwhile": true
+                },
+                {
+                  "set": "shells_known",
+                  "to": true
+                }
+              ]
+            },
+            {
+              "wait": "0:12"
+            },
+            {
+              "fire": "fold",
+              "size": "small",
+              "for": "0:10"
+            }
+          ],
+          "else": [
+            {
+              "set": "harvest_known",
+              "to": true
+            }
+          ]
+        }
+      ]
+    },
+    "holes": {
+      "name": "Every Hole by Name: the lorry",
+      "folder": "3 The records",
+      "note": "Fuel and ammunition. Without this record the generator stops after three minutes. The second time somebody waits at the bend",
+      "stage": "on_air",
+      "when": {
+        "all": [
+          {
+            "called": "@request_hour.call.holes"
+          },
+          {
+            "not": {
+              "value": "no_power"
+            }
+          },
+          {
+            "value": "on_air",
+            "equals": "streets"
+          },
+          {
+            "not": {
+              "value": "lorry_out"
+            }
+          },
+          {
+            "not": {
+              "value": "lorry_lost"
+            }
+          }
+        ]
+      },
+      "repeat": {
+        "rest": "0:10",
+        "most": 2
+      },
+      "do": [
+        {
+          "use": "street_waits"
+        },
+        {
+          "set": "on_air",
+          "to": "holes"
+        },
+        {
+          "countdown": "on_air_left",
+          "for": "0:40"
+        },
+        {
+          "show": "on_air_left",
+          "text": "@request_hour.show.holes",
+          "like": "time"
+        },
+        {
+          "set": "lorry_out",
+          "to": true
+        },
+        {
+          "send": "lorry"
+        },
+        {
+          "order": "lorry",
+          "do": "move",
+          "along": "road_up"
+        },
+        {
+          "if": {
+            "value": "holes_known"
+          },
+          "then": [
+            {
+              "talk": "play_holes_2",
+              "meanwhile": true
+            }
+          ],
+          "else": [
+            {
+              "talk": "play_holes",
+              "meanwhile": true
+            }
+          ]
+        },
+        {
+          "if": {
+            "value": "holes_known"
+          },
+          "then": [
+            {
+              "send": "road_trap"
+            },
+            {
+              "wait": "0:05"
+            },
+            {
+              "look": "road_bend"
+            },
+            {
+              "talk": "road_trap",
+              "meanwhile": true
+            }
+          ]
+        },
+        {
+          "wait_until": {
+            "any": [
+              {
+                "enters": "fold",
+                "who": "lorry"
+              },
+              {
+                "gone": "lorry"
+              }
+            ]
+          },
+          "give_up": "2:15"
+        },
+        {
+          "if": {
+            "alive": "lorry"
+          },
+          "then": [
+            {
+              "set": "lorry_out",
+              "to": false
+            },
+            {
+              "if": {
+                "not": {
+                  "started": "home"
+                }
+              },
+              "then": [
+                {
+                  "countdown": "fuel",
+                  "for": "=fuel + 240"
+                },
+                {
+                  "finish": "fuel"
+                },
+                {
+                  "each": {
+                    "list": "us"
+                  },
+                  "as": "g",
+                  "do": [
+                    {
+                      "resupply": "$g"
+                    }
+                  ]
+                },
+                {
+                  "talk": "lorry_here",
+                  "meanwhile": true
+                },
+                {
+                  "if": {
+                    "not": {
+                      "value": "holes_known"
+                    }
+                  },
+                  "then": [
+                    {
+                      "send": "helpers"
+                    }
+                  ]
+                },
+                {
+                  "set": "holes_known",
+                  "to": true
+                }
+              ]
+            },
+            {
+              "wait": "0:10"
+            },
+            {
+              "order": "lorry",
+              "do": "move",
+              "along": "road_down"
+            }
+          ]
+        }
+      ]
+    },
+    "lorry_lost": {
+      "name": "The lorry is shot",
+      "folder": "3 The records",
+      "stage": "on_air",
+      "when": {
+        "gone": "lorry"
+      },
+      "do": [
+        {
+          "set": "lorry_lost",
+          "to": true
+        },
+        {
+          "set": "lorry_out",
+          "to": false
+        },
+        {
+          "if": {
+            "not": {
+              "done": "fuel"
+            }
+          },
+          "then": [
+            {
+              "fail": "fuel"
+            }
+          ]
+        },
+        {
+          "talk": "lorry_lost",
+          "meanwhile": true
+        }
+      ]
+    },
+    "list_comes": {
+      "name": "The list from the hospital",
+      "folder": "4 The forty names",
+      "stage": "on_air",
+      "when": {
+        "after": "1:30",
+        "since": "we_are_first"
+      },
+      "do": [
+        {
+          "talk": "list"
+        },
+        {
+          "start": "names"
+        },
+        {
+          "set": "list_here",
+          "to": true
+        }
+      ]
+    },
+    "read_names": {
+      "name": "She reads the names",
+      "folder": "4 The forty names",
+      "note": "Fifty seconds in which neither a street nor a record goes out",
+      "stage": "on_air",
+      "when": {
+        "all": [
+          {
+            "called": "@request_hour.call.names"
+          },
+          {
+            "not": {
+              "value": "no_power"
+            }
+          },
+          {
+            "value": "on_air",
+            "equals": "streets"
+          },
+          {
+            "value": "list_here"
+          },
+          {
+            "not": {
+              "value": "names_read"
+            }
+          }
+        ]
+      },
+      "do": [
+        {
+          "use": "street_waits"
+        },
+        {
+          "set": "on_air",
+          "to": "names"
+        },
+        {
+          "countdown": "on_air_left",
+          "for": "0:50"
+        },
+        {
+          "show": "on_air_left",
+          "text": "@request_hour.show.names",
+          "like": "time"
+        },
+        {
+          "talk": "names",
+          "meanwhile": true
+        }
+      ]
+    },
+    "wave_1": {
+      "name": "First attack, from the north",
+      "folder": "5 The attacks",
+      "stage": "on_air",
+      "when": {
+        "after": "0:40",
+        "since": "we_are_first"
+      },
+      "do": [
+        {
+          "set": "from_east",
+          "to": false
+        },
+        {
+          "use": "attack_comes",
+          "who": "wave_1",
+          "from": "north_edge"
+        },
+        {
+          "talk": "wave_1",
+          "meanwhile": true
+        }
+      ]
+    },
+    "wave_2": {
+      "name": "Second attack, from the east",
+      "folder": "5 The attacks",
+      "stage": "on_air",
+      "when": {
+        "after": "2:30",
+        "since": "we_are_first"
+      },
+      "do": [
+        {
+          "set": "from_east",
+          "to": true
+        },
+        {
+          "use": "attack_comes",
+          "who": "wave_2",
+          "from": "east_edge"
+        },
+        {
+          "talk": "wave_2",
+          "meanwhile": true
+        }
+      ]
+    },
+    "wave_3": {
+      "name": "Third attack: the carrier",
+      "folder": "5 The attacks",
+      "stage": "on_air",
+      "when": {
+        "after": "4:20",
+        "since": "we_are_first"
+      },
+      "do": [
+        {
+          "set": "from_east",
+          "to": false
+        },
+        {
+          "use": "attack_comes",
+          "who": "wave_3",
+          "from": "north_edge"
+        },
+        {
+          "talk": "wave_3",
+          "meanwhile": true
+        }
+      ]
+    },
+    "wave_4": {
+      "name": "Fourth attack: two squads",
+      "folder": "5 The attacks",
+      "stage": "on_air",
+      "when": {
+        "after": "6:10",
+        "since": "we_are_first"
+      },
+      "do": [
+        {
+          "set": "from_east",
+          "to": true
+        },
+        {
+          "use": "attack_comes",
+          "who": "wave_4",
+          "from": "east_edge"
+        },
+        {
+          "talk": "wave_4",
+          "meanwhile": true
+        }
+      ]
+    },
+    "more_of_them": {
+      "name": "They keep coming",
+      "folder": "5 The attacks",
+      "note": "Whoever stays too long gets one squad after the other",
+      "stage": "on_air",
+      "when": {
+        "after": "8:00",
+        "since": "we_are_first"
+      },
+      "repeat": {
+        "rest": "1:30"
+      },
+      "do": [
+        {
+          "set": "from_east",
+          "to": false
+        },
+        {
+          "send": "late_wave",
+          "anew": true
+        },
+        {
+          "look": "north_edge"
+        },
+        {
+          "talk": "more",
+          "meanwhile": true
+        }
+      ]
+    },
+    "howler_quiet": {
+      "name": "The van on the rise is silent",
+      "folder": "Only on hard",
+      "stage": "on_air",
+      "when": {
+        "all": [
+          {
+            "value": "difficulty",
+            "equals": "hard"
+          },
+          {
+            "gone": "howler"
+          }
+        ]
+      },
+      "do": [
+        {
+          "set": "street_takes",
+          "to": 30
+        },
+        {
+          "finish": "howler"
+        },
+        {
+          "talk": "howler_quiet",
+          "meanwhile": true
+        }
+      ]
+    },
+    "fuel_low": {
+      "name": "A minute of fuel is left",
+      "note": "A hint for whoever forgot the lorry",
+      "folder": "6 No fuel",
+      "stage": "on_air",
+      "when": {
+        "all": [
+          {
+            "value": "fuel",
+            "at_most": 60
+          },
+          {
+            "after": "0:30",
+            "since": "we_are_first"
+          },
+          {
+            "not": {
+              "value": "lorry_out"
+            }
+          },
+          {
+            "not": {
+              "value": "lorry_lost"
+            }
+          },
+          {
+            "value": "on_air",
+            "equals": "streets"
+          }
+        ]
+      },
+      "do": [
+        {
+          "talk": "fuel_low",
+          "meanwhile": true
+        }
+      ]
+    },
+    "fuel_out": {
+      "name": "The generator stops",
+      "folder": "6 No fuel",
+      "stage": "on_air",
+      "when": {
+        "all": [
+          {
+            "ran_out": "fuel"
+          },
+          {
+            "not": {
+              "value": "no_power"
+            }
+          }
+        ]
+      },
+      "repeat": {
+        "rest": "0:01"
+      },
+      "do": [
+        {
+          "set": "no_power",
+          "to": true
+        },
+        {
+          "countdown": "street_left",
+          "on": false
+        },
+        {
+          "countdown": "on_air_left",
+          "on": false
+        },
+        {
+          "if": {
+            "value": "streets_warned",
+            "at_most": 6
+          },
+          "then": [
+            {
+              "talk": "fuel_out",
+              "meanwhile": true
+            }
+          ]
+        }
+      ]
+    },
+    "power_back": {
+      "name": "The generator runs again",
+      "folder": "6 No fuel",
+      "stage": "on_air",
+      "when": {
+        "all": [
+          {
+            "value": "no_power"
+          },
+          {
+            "value": "fuel",
+            "at_least": 1
+          }
+        ]
+      },
+      "repeat": {
+        "rest": "0:01"
+      },
+      "do": [
+        {
+          "set": "no_power",
+          "to": false
+        },
+        {
+          "if": {
+            "value": "on_air",
+            "equals": "streets"
+          },
+          "then": [
+            {
+              "use": "back_to_streets"
+            }
+          ],
+          "else": [
+            {
+              "countdown": "on_air_left",
+              "on": true
+            }
+          ]
+        }
+      ]
+    },
+    "dead_air": {
+      "name": "Nobody brings any more fuel",
+      "folder": "6 No fuel",
+      "stage": "on_air",
+      "when": {
+        "all": [
+          {
+            "value": "no_power"
+          },
+          {
+            "value": "streets_warned",
+            "at_most": 6
+          },
+          {
+            "not": {
+              "value": "lorry_out"
+            }
+          }
+        ]
+      },
+      "stays_true": "0:15",
+      "do": [
+        {
+          "use": "it_is_lost"
+        },
+        {
+          "end": "lost",
+          "why": "@request_hour.lost.dead_air"
+        }
+      ]
+    },
+    "nobody_left": {
+      "name": "Nobody of ours is left",
+      "folder": "6 No fuel",
+      "when": {
+        "all": [
+          {
+            "gone": "us"
+          },
+          {
+            "not": {
+              "started": "home"
+            }
+          }
+        ]
+      },
+      "stays_true": "0:05",
+      "do": [
+        {
+          "use": "it_is_lost"
+        },
+        {
+          "if": {
+            "value": "streets_warned",
+            "at_least": 7
+          },
+          "then": [
+            {
+              "end": "needle"
+            }
+          ],
+          "else": [
+            {
+              "end": "lost",
+              "why": "@request_hour.lost.squad"
+            }
+          ]
+        }
+      ]
+    },
+    "leave": {
+      "name": "The player says: enough",
+      "folder": "7 The last record",
+      "stage": "on_air",
+      "when": {
+        "all": [
+          {
+            "called": "@request_hour.call.leave"
+          },
+          {
+            "value": "streets_warned",
+            "at_least": 7
+          },
+          {
+            "not": {
+              "value": "no_power"
+            }
+          },
+          {
+            "value": "on_air",
+            "equals": "streets"
+          }
+        ]
+      },
+      "do": [
+        {
+          "use": "go_down"
+        }
+      ]
+    },
+    "all_ten": {
+      "name": "All ten streets",
+      "folder": "7 The last record",
+      "stage": "on_air",
+      "when": {
+        "all": [
+          {
+            "value": "streets_warned",
+            "at_least": 10
+          },
+          {
+            "value": "on_air",
+            "equals": "streets"
+          }
+        ]
+      },
+      "do": [
+        {
+          "use": "go_down"
+        }
+      ]
+    },
+    "dry_but_done": {
+      "name": "No fuel, but the town knows",
+      "folder": "7 The last record",
+      "stage": "on_air",
+      "when": {
+        "all": [
+          {
+            "value": "no_power"
+          },
+          {
+            "value": "streets_warned",
+            "at_least": 7
+          },
+          {
+            "not": {
+              "value": "lorry_out"
+            }
+          }
+        ]
+      },
+      "do": [
+        {
+          "use": "go_down"
+        }
+      ]
+    },
+    "last_record": {
+      "name": "The longest record she has",
+      "folder": "7 The last record",
+      "note": "As long as it plays they believe that somebody is up there",
+      "stage": "way_down",
+      "when": {
+        "value": "streets_warned",
+        "at_least": 7
+      },
+      "do": [
+        {
+          "talk": "last_record"
+        },
+        {
+          "owner": "studio",
+          "to": "player"
+        },
+        {
+          "protect": "rh_mina",
+          "how": "no"
+        },
+        {
+          "start": "home"
+        },
+        {
+          "countdown": "record_left",
+          "for": "2:00"
+        },
+        {
+          "show": "record_left",
+          "text": "@request_hour.show.porch",
+          "like": "time"
+        },
+        {
+          "wait": "0:30"
+        },
+        {
+          "send": "river_men"
+        },
+        {
+          "look": "river_path"
+        },
+        {
+          "talk": "river_men",
+          "meanwhile": true
+        }
+      ]
+    },
+    "needle_lifts": {
+      "name": "The record is over, and they know",
+      "folder": "7 The last record",
+      "stage": "way_down",
+      "when": {
+        "ran_out": "record_left"
+      },
+      "do": [
+        {
+          "hide": "record_left"
+        },
+        {
+          "send": "chasers"
+        },
+        {
+          "look": "north_edge"
+        },
+        {
+          "talk": "chasers",
+          "meanwhile": true
+        }
+      ]
+    },
+    "home": {
+      "name": "Mina is at the bridge",
+      "folder": "7 The last record",
+      "stage": "way_down",
+      "when": {
+        "all": [
+          {
+            "started": "home"
+          },
+          {
+            "enters": "bridge",
+            "who": "rh_mina"
+          }
+        ]
+      },
+      "do": [
+        {
+          "finish": "home"
+        },
+        {
+          "hide": "record_left"
+        },
+        {
+          "talk": "home"
+        },
+        {
+          "if": {
+            "value": "streets_warned",
+            "at_least": 10
+          },
+          "then": [
+            {
+              "end": "every_kitchen"
+            }
+          ],
+          "else": [
+            {
+              "end": "seven_streets"
+            }
+          ]
+        }
+      ]
+    },
+    "mina_dies": {
+      "name": "Mina is hit",
+      "note": "Not lost: the town was warned. It has an ending of its own",
+      "folder": "7 The last record",
+      "stage": "way_down",
+      "when": {
+        "all": [
+          {
+            "dead": "rh_mina"
+          },
+          {
+            "not": {
+              "done": "home"
+            }
+          }
+        ]
+      },
+      "do": [
+        {
+          "fail": "home"
+        },
+        {
+          "hide": "record_left"
+        },
+        {
+          "wait": "0:04"
+        },
+        {
+          "end": "needle"
+        }
+      ]
+    },
+    "hurry_down": {
+      "name": "A word for whoever stays up here",
+      "folder": "7 The last record",
+      "stage": "way_down",
+      "when": {
+        "all": [
+          {
+            "after": "3:30",
+            "since": "last_record"
+          },
+          {
+            "not": {
+              "done": "home"
+            }
+          }
+        ]
+      },
+      "do": [
+        {
+          "look": "bridge"
+        },
+        {
+          "talk": "hurry_down",
+          "meanwhile": true
+        }
+      ]
+    },
+    "none_get_down": {
+      "name": "Nobody can walk any further",
+      "folder": "7 The last record",
+      "note": "Wounded counts, too: `gone` asks who can still fight, `dead` in the trigger about Mina does not",
+      "stage": "way_down",
+      "when": {
+        "all": [
+          {
+            "gone": "us"
+          },
+          {
+            "gone": "studio"
+          },
+          {
+            "not": {
+              "done": "home"
+            }
+          },
+          {
+            "not": {
+              "dead": "rh_mina"
+            }
+          }
+        ]
+      },
+      "stays_true": "0:05",
+      "do": [
+        {
+          "fail": "home"
+        },
+        {
+          "hide": "record_left"
+        },
+        {
+          "end": "needle"
+        }
+      ]
+    },
+    "too_long_down": {
+      "name": "They cut the road",
+      "folder": "7 The last record",
+      "note": "Nobody waits for ever",
+      "stage": "way_down",
+      "when": {
+        "all": [
+          {
+            "after": "6:00",
+            "since": "last_record"
+          },
+          {
+            "not": {
+              "done": "home"
+            }
+          }
+        ]
+      },
+      "do": [
+        {
+          "use": "it_is_lost"
+        },
+        {
+          "end": "needle"
+        }
+      ]
+    }
+  }
+}

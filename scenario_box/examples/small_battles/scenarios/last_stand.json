@@ -278,6 +278,7 @@
   },
   "events": {
     "opening": {
+      "folder": "Start",
       "when": { "after": "0:02" },
       "do": [
         { "card": "@stand.title", "sub": "@stand.time" },
@@ -289,6 +290,7 @@
       ]
     },
     "mines_south": {
+      "folder": "Mines, a question",
       "when": { "value": "mines_south" },
       "do": [
         { "lay_mines": "south_bend", "side": "west", "count": 14 },
@@ -297,6 +299,7 @@
       ]
     },
     "mines_north": {
+      "folder": "Mines, a question",
       "when": { "value": "mines_north" },
       "do": [
         { "lay_mines": "north_field", "side": "west", "count": 14 },
@@ -305,6 +308,7 @@
       ]
     },
     "mines_east": {
+      "folder": "Mines, a question",
       "when": { "value": "mines_east" },
       "do": [
         { "lay_mines": "east_meadow", "side": "west", "count": 14 },
@@ -313,6 +317,7 @@
       ]
     },
     "first": {
+      "folder": "Three attacks",
       "when": { "ran_out": "to_first" },
       "do": [
         { "hide": "to_first" },
@@ -323,8 +328,13 @@
         }
       ]
     },
-    "first_beaten": { "when": { "gone": "first_wave" }, "do": [{ "wait": "0:04" }, { "talk": "first_beaten" }] },
+    "first_beaten": {
+      "folder": "Three attacks",
+      "when": { "gone": "first_wave" },
+      "do": [{ "wait": "0:04" }, { "talk": "first_beaten" }]
+    },
     "second": {
+      "folder": "Three attacks",
       "when": {
         "any": [{ "all": [{ "after": "1:15", "since": "first" }, { "gone": "first_wave" }] }, { "after": "2:15", "since": "first" }]
       },
@@ -338,10 +348,12 @@
       ]
     },
     "second_beaten": {
+      "folder": "Three attacks",
       "when": { "all": [{ "gone": "second_wave" }, { "not": { "alive": "third_wave" } }] },
       "do": [{ "wait": "0:04" }, { "talk": "second_beaten" }]
     },
     "third": {
+      "folder": "Three attacks",
       "when": {
         "any": [{ "all": [{ "after": "1:30", "since": "second" }, { "gone": "second_wave" }] }, { "after": "2:30", "since": "second" }]
       },
@@ -360,6 +372,7 @@
       ]
     },
     "wood": {
+      "folder": "Only on hard",
       "note": "Only on hard: somebody has to leave the chapel and open the road",
       "when": { "all": [{ "value": "difficulty", "equals": "hard" }, { "after": "0:35", "since": "third" }, { "alive": "wood_men" }] },
       "do": [
@@ -370,23 +383,28 @@
       ]
     },
     "wood_clear": {
+      "folder": "Only on hard",
       "when": { "all": [{ "value": "difficulty", "equals": "hard" }, { "gone": "wood_men" }] },
       "do": [{ "if": { "started": "clear_wood" }, "then": [{ "finish": "clear_wood" }] }, { "talk": "wood_clear" }]
     },
     "wood_waits": {
+      "folder": "Only on hard",
       "when": { "all": [{ "value": "difficulty", "equals": "hard" }, { "ran_out": "to_relief" }, { "alive": "wood_men" }] },
       "do": [{ "hide": "to_relief" }, { "talk": "wood_waits" }]
     },
     "wood_still": {
+      "folder": "Only on hard",
       "when": { "all": [{ "value": "difficulty", "equals": "hard" }, { "after": "1:00", "since": "wood_waits" }, { "alive": "wood_men" }] },
       "do": [{ "talk": "wood_still" }]
     },
     "wood_around": {
+      "folder": "Only on hard",
       "note": "The relief finds another way in the end, but it costs time",
       "when": { "all": [{ "value": "difficulty", "equals": "hard" }, { "after": "2:00", "since": "wood_waits" }, { "alive": "wood_men" }] },
       "do": [{ "fail": "clear_wood" }, { "talk": "wood_around" }]
     },
     "shells_north": {
+      "folder": "Buttons for the player",
       "when": { "all": [{ "called": "@stand.call.north" }, { "value": "shells", "at_least": 1 }] },
       "repeat": { "rest": "0:20", "most": 2 },
       "do": [
@@ -401,6 +419,7 @@
       ]
     },
     "shells_east": {
+      "folder": "Buttons for the player",
       "when": { "all": [{ "called": "@stand.call.east" }, { "value": "shells", "at_least": 1 }] },
       "repeat": { "rest": "0:20", "most": 2 },
       "do": [
@@ -415,6 +434,7 @@
       ]
     },
     "shells_south": {
+      "folder": "Buttons for the player",
       "when": { "all": [{ "called": "@stand.call.south" }, { "value": "shells", "at_least": 1 }] },
       "repeat": { "rest": "0:20", "most": 2 },
       "do": [
@@ -429,6 +449,7 @@
       ]
     },
     "no_more_shells": {
+      "folder": "Buttons for the player",
       "when": { "value": "shells", "equals": 0 },
       "stays_true": "0:20",
       "do": [
@@ -439,6 +460,7 @@
       ]
     },
     "bell": {
+      "folder": "Buttons for the player",
       "note": "The relief hurries, but the enemy's mortar hears the bell, too",
       "off": true,
       "when": { "all": [{ "called": "@stand.call.bell" }, { "value": "to_relief", "at_least": 60 }] },
@@ -451,12 +473,14 @@
       ]
     },
     "too_late_to_ring": {
+      "folder": "Buttons for the player",
       "note": "A button is only there while it is of use",
       "when": { "value": "to_relief", "at_most": 59 },
       "do": [{ "event": "bell", "on": false }],
       "off": true
     },
     "relief_comes": {
+      "folder": "Help arrives",
       "when": {
         "all": [
           { "ran_out": "to_relief" },
@@ -466,6 +490,7 @@
       "do": [{ "hide": "to_relief" }, { "send": "relief" }, { "look": "west_road" }, { "talk": "relief" }]
     },
     "relieved": {
+      "folder": "Help arrives",
       "when": { "any": [{ "enters": "chapel", "who": "relief" }, { "after": "2:30", "since": "relief_comes" }] },
       "do": [
         { "finish": "hold_chapel" },
@@ -478,8 +503,9 @@
         }
       ]
     },
-    "half_the_riflemen": { "when": { "half": "riflemen" }, "do": [{ "fail": "keep_riflemen" }] },
+    "half_the_riflemen": { "folder": "Losses and defeat", "when": { "half": "riflemen" }, "do": [{ "fail": "keep_riflemen" }] },
     "chapel_lost": {
+      "folder": "Losses and defeat",
       "when": { "all": [{ "holds": "chapel", "side": "east" }, { "not": { "done": "hold_chapel" } }] },
       "stays_true": "0:30",
       "do": [
@@ -492,6 +518,7 @@
       ]
     },
     "men_lost": {
+      "folder": "Losses and defeat",
       "when": { "all": [{ "gone": "riflemen" }, { "gone": "gunners" }, { "not": { "done": "hold_chapel" } }] },
       "do": [
         { "fail": "hold_chapel" },

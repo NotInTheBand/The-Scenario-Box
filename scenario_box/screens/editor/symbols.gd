@@ -38,6 +38,8 @@ var waters := []                # the rivers, as map_data.waters gives them, for
 ## Is the land drawn as on Defilade's own maps? If not, as a drawing on paper.
 var game_look := true
 var season := 1
+## Enemies are known by their shape, too: signs get a point at each side, dots become diamonds. The player's wish (`shapes` in look.gd).
+var shapes := false
 var _trees := {}
 var _relief := {}                      # what was worked out from the last few surveys
 ## A house of a survey -> the building that most likely stands on its plot.
@@ -62,6 +64,43 @@ func side_colour(side: Variant) -> Color:
 	if side is String:
 		i = ["own", "enemy"].find(side) if side in ["own", "enemy"] and not side in sides else sides.find(side)
 	return INK if i < 0 else (BLUE if i == 0 else RED)
+
+
+## Does this side have a shape of its own? Never without the player's wish.
+func is_pointed(side: Variant) -> bool:
+	return shapes and side_colour(side) == RED
+
+
+## Somebody seen from so far away that only a dot is left.
+func dot(on: CanvasItem, at: Vector2, r: float, side: Variant) -> void:
+	if is_pointed(side):
+		on.draw_colored_polygon(diamond(at, r * 1.9), side_colour(side))
+	else:
+		on.draw_circle(at, r, side_colour(side), true, -1.0, true)
+
+
+## What lies behind such a dot, `edge` pixels wider.
+func dot_edge(on: CanvasItem, at: Vector2, r: float, edge: float, side: Variant, colour: Color) -> void:
+	if is_pointed(side):
+		on.draw_colored_polygon(diamond(at, r * 1.9 + edge * 1.4), colour)
+	else:
+		on.draw_circle(at, r + edge, colour, true, -1.0, true)
+
+
+static func diamond(at: Vector2, r: float) -> PackedVector2Array:
+	return PackedVector2Array([at + Vector2(0, -r), at + Vector2(r, 0), at + Vector2(0, r), at + Vector2(-r, 0)])
+
+
+## The edge of a sign, closed: a box, or for enemies with a point at each side.
+static func frame(box: Rect2, pointed: bool) -> PackedVector2Array:
+	var a := box.position
+	var b := box.end
+	var out := PackedVector2Array([a, Vector2(b.x, a.y), b, Vector2(a.x, b.y), a])
+	if pointed:
+		var middle := box.get_center().y
+		var far := box.size.y * POINT
+		out = PackedVector2Array([a, Vector2(b.x, a.y), Vector2(b.x + far, middle), b, Vector2(a.x, b.y), Vector2(a.x - far, middle), a])
+	return out
 
 
 func place(points: PackedVector2Array, put: Transform2D) -> PackedVector2Array:
@@ -935,6 +974,7 @@ func _place(on: CanvasItem, entry: Dictionary, line: PackedVector2Array, s: floa
 # --- Groups --------------------------------------------------------------------------------------
 
 const GROUP_BOX := Vector2(36, 26)
+const POINT := 0.36                    # how far the point of an enemy's sign reaches out, of the height of the sign
 
 ## Several groups in one spot stand side by side: how far this one is from the spot, in pixels.
 static func beside(entry: Dictionary) -> Vector2:
@@ -954,20 +994,26 @@ func group(on: CanvasItem, entry: Dictionary, at: Vector2, zoom: float, alpha :=
 	var box := group_box(entry, zoom)
 	box.position += at
 	var c := box.get_center()
+	var pointed := is_pointed(entry.get("side"))
+	var around := frame(box, pointed)
 	if map_data._is_number(entry.get("facing")):
 		var way: Vector2 = map_data.direction(entry.facing)
-		var edge := c + way * (box.size.length() * 0.5 + 1.0)
+		var edge := c + way * (box.size.length() * 0.5 + (box.size.y * 0.2 if pointed else 1.0))
 		on.draw_line(edge, edge + way * 7.0, colour, 2.0, true)
 		head(on, edge + way * 11.0, way, colour, 7.0)
-	on.draw_rect(box, Color(PAPER.lightened(0.35), alpha))
+	if pointed:
+		on.draw_colored_polygon(around.slice(0, -1), Color(PAPER.lightened(0.35), alpha))
+	else:
+		on.draw_rect(box, Color(PAPER.lightened(0.35), alpha))
 	unit(on, str(entry.get("kind", "")), box, colour)
 	if entry.get("waits", false):
-		var around := PackedVector2Array([box.position, Vector2(box.end.x, box.position.y), box.end, Vector2(box.position.x, box.end.y), box.position])
 		_dashes(on, around, colour, 2.2, 5.0, 3.5)
+	elif pointed:
+		on.draw_polyline(around, colour, 2.2, true)
 	else:
 		on.draw_rect(box, colour, false, 2.2)
 	if int(entry.get("more", 0)) > 0:
-		on.draw_string(ThemeDB.fallback_font, Vector2(box.end.x + 3, box.end.y - 1), "+%d" % int(entry.more), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, colour)
+		on.draw_string(ThemeDB.fallback_font, Vector2(box.end.x + (box.size.y * POINT * 0.6 if pointed else 0.0) + 3, box.end.y - 1), "+%d" % int(entry.more), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, colour)
 	if entry.get("star", false):
 		var star := Vector2(box.end.x, box.position.y)
 		on.draw_circle(star, 8.0, colour, true, -1, true)

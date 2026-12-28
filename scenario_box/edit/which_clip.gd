@@ -15,9 +15,10 @@ var lines := []                     # all lines that a clip may go to
 var by_voice := {}                  # voice of the clips ("" for unknown) -> the person who speaks with it, or "" for everybody
 var names := {}                     # person -> voice, from earlier times
 var asked_for := ""                 # whose text the maker copied last, so these are probably theirs
-var texts := []                     # what went out as texts of their own: [{"who", "lines": [names]}], the last one at the end
+var texts := []                     # what went out as texts of their own: [{"who", "lines": [names]}], see `went_out`
 var only := {}                      # name of a line -> true: the recording holds one of these texts, so no other line. {} for all
 var together := false               # long recordings with many lines each
+var read_aloud := false             # the words for a pause were spoken, and are left out
 var with_done := false              # also lines that have a clip which fits
 var left_out := {}                  # name of a line -> true: it isn't in the recording
 var rows := []                      # [{"line", "clip", "from", "to"}]: `clip` is -1 for none, `from` and `to` count only for `together`
@@ -32,6 +33,21 @@ func setup(lines_script: GDScript, cut_script: GDScript, all_lines: Array, said:
 	cut = cut_script
 	names = names_
 	lines = all_lines.map(func(l: Dictionary) -> Dictionary: return l.merged({"state": lines_gd.state(l, said)}, true))
+
+
+## What went out as texts: [{"who", "lines": {name: what it said}}], the last one at the end. Other missions have lines of the same
+## names, so a text only counts here if most of its lines still say the same.
+func went_out(all: Array) -> void:
+	var now := {}
+	for l in lines:
+		now[l.called] = lines_gd.as_said(l.text)
+	texts = []
+	asked_for = ""
+	for t in all:
+		var same: Array = t.lines.keys().filter(func(n: String) -> bool: return now.get(n) == t.lines[n])
+		if same.size() * 2 > t.lines.size():
+			texts.append({"who": t.who, "lines": same})
+			asked_for = t.who
 
 
 ## `some`: as `clips`, in any order.
@@ -59,7 +75,19 @@ func set_together(yes: bool) -> void:
 	left_out = {}
 	if together:
 		_which_text()
+	else:
+		_same_number()
 	settle()
+
+
+# As many clips as the last text had lines: they are for these, although others wait, too.
+func _same_number() -> void:
+	if texts.is_empty() or not by_voice.values().all(func(who: String) -> bool: return who in ["", texts[-1].who]):
+		return
+	var sent := open_lines("").filter(func(l: Dictionary) -> bool: return l.called in texts[-1].lines)
+	if sent.size() == clips.size() and sent.size() < open_lines(by_voice.values()[0] if by_voice.size() == 1 else "").size():
+		for l in sent:
+			only[l.called] = true
 
 
 # Whose lines are in these recordings, and which of them? A person with many lines gets several texts, and a recording holds one of
@@ -106,7 +134,12 @@ func _which_text(whose_lines := []) -> void:
 			var x: float = absf(log(maxf(speaks, 0.1) / maxf(should.reduce(func(a: float, b: float) -> float: return a + b, 0.0), 0.1)))
 			if x > 0.7 or tries[k].lines.any(func(l: Dictionary) -> bool: return chosen.has(l.called)):
 				continue                 # so many words don't fit into this time, or another recording has them
-			x = x * 0.3 + cut.best(length, gaps, should).off + tries[k].off
+			var made: Dictionary = cut.best(length, gaps, should)
+			var without: Array = cut.said_between(length, gaps, should) if clips.size() == 1 else []
+			if without.is_empty():
+				x = x * 0.3 + made.off + _pauses_inside(made.pieces, gaps) + tries[k].off
+			else:
+				x = cut.best(length, without, should).off + tries[k].off      # the words for a pause were spoken, too
 			if x < least - 0.001:
 				least = x
 				found = k
@@ -125,6 +158,18 @@ func _which_text(whose_lines := []) -> void:
 			by_voice[voice] = person
 	if chosen.size() < open_lines(person).size():
 		only = chosen
+
+
+# A text with too few lines leaves pauses inside of them that are as long as those in between.
+func _pauses_inside(pieces: Array, gaps: Array) -> float:
+	var between := INF
+	var inside := []
+	for p in gaps:
+		if pieces.any(func(one: Array) -> bool: return one[0] < p[0] and p[1] < one[1]):
+			inside.append(p[1] - p[0])
+		elif not pieces.is_empty() and p[0] >= pieces[0][1] - 0.02 and p[1] <= pieces[-1][0] + 0.02:
+			between = minf(between, p[1] - p[0])
+	return 0.3 * inside.filter(func(long: float) -> bool: return long > between).size() / maxf(pieces.size(), 1.0)
 
 
 # Longer than anybody needs for the longest line, or far fewer clips than their length has lines.
@@ -212,6 +257,7 @@ func _how_far_off(seconds_: Array, texts: Array) -> float:
 ## Works out anew which clip is which line, from what the maker has said so far.
 func settle() -> void:
 	rows = []
+	read_aloud = false
 	if together:
 		_cut()
 		return
@@ -258,7 +304,13 @@ func _cut() -> void:
 	var who: Array = by_voice.values()
 	var some := lines.filter(func(l: Dictionary) -> bool: return (only.is_empty() or only.has(l.called)) and _counts(l) and ("" in who or (l.who if l.who is String else "") in who))
 	var there := some.filter(func(l: Dictionary) -> bool: return not left_out.has(l.called))
-	var got: Array = cut.pieces(_loud, there.map(func(l: Dictionary) -> float: return lines_gd.seconds_for(l.text)))
+	var should := there.map(func(l: Dictionary) -> float: return lines_gd.seconds_for(l.text))
+	var length: float = _loud.size() * cut.STEP
+	var without: Array = cut.said_between(length, _pauses, should) if clips.size() == 1 else []
+	read_aloud = not without.is_empty()
+	if read_aloud:
+		_pauses = without
+	var got: Array = cut.best(length, _pauses, should).pieces
 	var at := 0
 	for l in some:
 		var row := {"line": l, "clip": -1, "from": 0.0, "to": 0.0}

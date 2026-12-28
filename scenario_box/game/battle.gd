@@ -81,6 +81,7 @@ var others_in := Callable()      # with others: whether everybody is in, or nobo
 var others_lost := Callable()    # with others: why nobody can come in any more, or ""
 var saves                        # saves.gd: the story as a text, and where our saves are
 var pack_of := Callable()        # for a save that the player loads on the game's own page: story -> {pack, reader, id} or {text}
+var music_began := Callable()    # (name) -> seconds: how long a piece of music has gone on from the briefing
 var said_so_far := Callable()    # what the pause shows of the talks, to be saved along
 var above := Callable()          # what Gods Eye View has to remember of this battle, to be saved along. {} if it wasn't used
 var is_ := Is.IDLE
@@ -1533,6 +1534,8 @@ func _pass_on(message: Dictionary) -> void:
 		if _music_since.size() > 100:
 			_music_since.erase(_music_since.keys()[0])
 	told.emit(_with_spot(message))
+	if message.get("m") == "music" and _clock < 1.0 and _music_since.has(message.t) and music_began.is_valid():
+		_music_since[message.t] -= int(music_began.call(message.music) * 1000.0)
 
 
 # Music goes on while the battle stands still or runs faster. So whoever comes later hears of the real seconds since then.

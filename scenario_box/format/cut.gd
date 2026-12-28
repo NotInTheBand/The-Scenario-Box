@@ -10,6 +10,9 @@ const SHORTEST_PAUSE := 0.12
 const BESIDE := 0.12                    # what stays of the silence before and after a line
 const MOST_LINES := 300
 const MOST_PAUSES := 1500
+const LONG_PAUSE := 0.85                # seconds to say these words
+const FEWEST_TO_TELL := 5               # with fewer lines the same length can be chance
+const MOST_OFF := 0.6                   # how badly these words may fit in between, on average
 const PATIENCE := 12000000              # steps for finding the best cuts
 
 
@@ -142,6 +145,37 @@ static func best(length: float, pauses_: Array, should: Array) -> Dictionary:
 		out.push_front([snappedf(from[a], STEP), snappedf(to[b], STEP)])
 		b = a
 	return {"pieces": out, "off": cost[last] / count}
+
+
+## Some programs read "long pause" out loud instead of making one. Then the same words stand between all lines, always about as long.
+## Gives the pauses with these words as a part of them, or [] if it isn't so.
+static func said_between(length: float, gaps: Array, should: Array) -> Array:
+	if should.size() < FEWEST_TO_TELL or gaps.size() > MOST_PAUSES:
+		return []
+	# As if these words were lines, too.
+	var both := []
+	for s in should:
+		both.append_array([s, LONG_PAUSE])
+	both.pop_back()
+	var made := best(length, gaps, both)
+	if made.off > MOST_OFF:
+		return []
+	var words := range(1, made.pieces.size(), 2).map(func(i: int) -> Array: return made.pieces[i])
+	var lengths := words.map(func(w: Array) -> float: return w[1] - w[0])
+	lengths.sort()
+	var usual: float = lengths[lengths.size() / 2]
+	if lengths.filter(func(l: float) -> bool: return absf(log(l / usual)) < 0.2).size() < lengths.size() * 0.8:
+		return []
+	var out := []
+	var at := 0
+	for i in gaps.size():
+		while at < words.size() and words[at][1] < gaps[i][0] - STEP * 0.5:
+			at += 1
+		if at < words.size() and not out.is_empty() and absf(words[at][1] - gaps[i][0]) < STEP:
+			out[-1] = [out[-1][0], gaps[i][1]]
+		else:
+			out.append(gaps[i])
+	return out
 
 
 ## The same pieces with a little of the silence around them, never into a neighbour.

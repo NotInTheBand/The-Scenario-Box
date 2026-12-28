@@ -200,6 +200,10 @@ func panel(details: Object, e: Dictionary) -> void:
 		details._yes_no(say("queue.shuffle"), details.mission._yes(e.get("shuffle")), func(on: bool) -> void: details._change({"shuffle": true if on else null}))
 	if all.size() > 1 or e.has("fade") or e.has("pause"):
 		_between(details, e)
+	if all.size() > 1:
+		var alike: Button = parts.button(say("queue.alike"), func() -> void: media.tab("files").make_alike(all), "", say("queue.alike_tip"))
+		alike.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		details._all.add_child(alike)
 	var loud: Variant = e.get("loudness")
 	details._all.add_child(parts.pair(say("music.loudness"), parts.number(clampf(float(loud), 1.0, 100.0) if loud is float or loud is int else 100.0, 1, 100, 1, func(now: float) -> void: details._change({"loudness": int(now) if now < 100 else null})), "%"))
 	details._yes_no(say("music.again" if all.size() < 2 else "queue.again"), not details.mission._yes(e.get("once")), func(on: bool) -> void: details._change({"once": null if on else true}))
@@ -253,6 +257,10 @@ func _between(details: Object, e: Dictionary) -> void:
 			details._change({how: "%d:%02d" % [int(now) / 60, int(now) % 60] if now > 0 else null})), say("queue.s")))
 
 
+	if tracks(e).size() > 1:
+		details._all.add_child(parts.button(say("queue.change"), play_change.bind(details._id), "play", say("queue.change_tip")))
+
+
 static func seconds_in(text: Variant) -> float:
 	return clampf(text.get_slice(":", 0).to_float() * 60.0 + text.get_slice(":", 1).to_float(), 0.0, 3600.0) if text is String and text.get_slice_count(":") == 2 else 0.0
 
@@ -286,6 +294,16 @@ func play(id: String) -> void:
 		return
 	_hears = id
 	_show_anew()
+
+
+## The last seconds of the track that plays, or of the first, and what comes after it. With everything as it is set now.
+func play_change(id: String) -> void:
+	var track: int = player.now().get("i", 0) if id == _hears else 0
+	stop()
+	play(id)
+	if _hears == id:
+		player.to_the_change(track)
+		_tell()
 
 
 func next() -> void:

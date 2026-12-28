@@ -500,6 +500,7 @@
   },
   "events": {
     "opening": {
+      "folder": "Start",
       "when": { "after": "0:01" },
       "do": [
         { "card": "@lines.title", "sub": "@lines.time", "to": "everyone" },
@@ -514,6 +515,7 @@
       ]
     },
     "line_1_shakes": {
+      "folder": "A line falls",
       "when": {
         "all": [
           { "value": "line", "equals": 1 },
@@ -527,6 +529,7 @@
       "do": [{ "use": "fight_for", "at": "line_1" }]
     },
     "line_2_shakes": {
+      "folder": "A line falls",
       "when": {
         "all": [
           { "value": "line", "equals": 2 },
@@ -540,6 +543,7 @@
       "do": [{ "use": "fight_for", "at": "line_2" }]
     },
     "line_3_shakes": {
+      "folder": "A line falls",
       "when": {
         "all": [
           { "value": "line", "equals": 3 },
@@ -553,6 +557,7 @@
       "do": [{ "use": "fight_for", "at": "line_3" }]
     },
     "line_1_falls": {
+      "folder": "A line falls",
       "when": { "all": [{ "value": "line_lost" }, { "value": "line", "equals": 1 }] },
       "do": [
         { "set": "line", "to": 2 },
@@ -575,6 +580,7 @@
       ]
     },
     "line_2_falls": {
+      "folder": "A line falls",
       "when": { "all": [{ "value": "line_lost" }, { "value": "line", "equals": 2 }] },
       "do": [
         { "set": "line", "to": 3 },
@@ -597,6 +603,7 @@
       ]
     },
     "line_3_falls": {
+      "folder": "A line falls",
       "when": { "all": [{ "value": "line_lost" }, { "value": "line", "equals": 3 }] },
       "do": [
         { "set": "line", "to": 4 },
@@ -608,14 +615,17 @@
       ]
     },
     "half_time_1": {
+      "folder": "The clock",
       "when": { "all": [{ "value": "clock", "at_most": 180 }, { "value": "line", "equals": 1 }] },
       "do": [{ "talk": "half_1_east", "meanwhile": true }, { "talk": "half_1_west", "meanwhile": true }]
     },
     "minute_1": {
+      "folder": "The clock",
       "when": { "all": [{ "value": "clock", "at_most": 60 }, { "value": "line", "equals": 1 }] },
       "do": [{ "talk": "east_minute", "meanwhile": true }, { "talk": "west_minute", "meanwhile": true }]
     },
     "too_late_1": {
+      "folder": "The clock",
       "when": {
         "all": [
           { "ran_out": "clock" },
@@ -676,14 +686,17 @@
       "repeat": { "rest": "0:03", "most": 2 }
     },
     "half_time_2": {
+      "folder": "The clock",
       "when": { "all": [{ "value": "clock", "at_most": 180 }, { "value": "line", "equals": 2 }] },
       "do": [{ "talk": "half_2_east", "meanwhile": true }, { "talk": "half_2_west", "meanwhile": true }]
     },
     "minute_2": {
+      "folder": "The clock",
       "when": { "all": [{ "value": "clock", "at_most": 60 }, { "value": "line", "equals": 2 }] },
       "do": [{ "talk": "east_minute", "meanwhile": true }, { "talk": "west_minute", "meanwhile": true }]
     },
     "too_late_2": {
+      "folder": "The clock",
       "when": {
         "all": [
           { "ran_out": "clock" },
@@ -744,6 +757,7 @@
       "repeat": { "rest": "0:03", "most": 2 }
     },
     "extra_150": {
+      "folder": "The second chance",
       "note": "The time that the second chance bought: the loudest part of the match, not a silent one.",
       "when": {
         "all": [
@@ -757,6 +771,7 @@
       "do": [{ "talk": "extra_150_east", "meanwhile": true }, { "talk": "extra_150_west", "meanwhile": true }]
     },
     "extra_100": {
+      "folder": "The second chance",
       "when": {
         "all": [
           { "value": "asked_at", "at_least": 1 },
@@ -768,6 +783,7 @@
       "do": [{ "talk": "extra_100_east", "meanwhile": true }, { "talk": "extra_100_west", "meanwhile": true }]
     },
     "extra_60": {
+      "folder": "The second chance",
       "when": {
         "all": [
           { "value": "asked_at", "at_least": 1 },
@@ -791,6 +807,7 @@
       ]
     },
     "extra_30": {
+      "folder": "The second chance",
       "when": {
         "all": [
           { "value": "asked_at", "at_least": 1 },
@@ -802,6 +819,7 @@
       "do": [{ "talk": "extra_30_east", "meanwhile": true }, { "talk": "extra_30_west", "meanwhile": true }]
     },
     "extra_10": {
+      "folder": "The second chance",
       "when": {
         "all": [
           { "value": "asked_at", "at_least": 1 },
@@ -813,14 +831,17 @@
       "do": [{ "talk": "extra_10_east", "meanwhile": true }, { "talk": "extra_10_west", "meanwhile": true }]
     },
     "half_time_3": {
+      "folder": "The clock",
       "when": { "all": [{ "value": "clock", "at_most": 180 }, { "value": "line", "equals": 3 }] },
       "do": [{ "talk": "half_3_east", "meanwhile": true }, { "talk": "half_3_west", "meanwhile": true }]
     },
     "minute_3": {
+      "folder": "The clock",
       "when": { "all": [{ "value": "clock", "at_most": 60 }, { "value": "line", "equals": 3 }] },
       "do": [{ "talk": "east_minute", "meanwhile": true }, { "talk": "west_minute", "meanwhile": true }]
     },
     "too_late_3": {
+      "folder": "The clock",
       "when": {
         "all": [
           { "ran_out": "clock" },
@@ -848,16 +869,19 @@
       ]
     },
     "shells_are_called": {
+      "folder": "Buttons for the players",
       "when": { "all": [{ "called": "@lines.call.shells", "to": "guns" }, { "value": "shells_left", "at_least": 1 }, { "after": "0:20" }] },
       "repeat": { "rest": "0:10" },
       "do": [{ "set": "shells_left", "to": 0 }, { "use": "shells_fall" }]
     },
     "smoke_is_called": {
+      "folder": "Buttons for the players",
       "when": { "all": [{ "called": "@lines.call.smoke", "to": "storm" }, { "value": "smoke_left", "at_least": 1 }, { "after": "0:20" }] },
       "repeat": { "rest": "0:10" },
       "do": [{ "set": "smoke_left", "to": 0 }, { "use": "smoke_comes" }]
     },
     "the_answer_is_called": {
+      "folder": "Buttons for the players",
       "when": {
         "all": [{ "called": "@lines.call.answer", "to": "nests" }, { "value": "answer_left", "at_least": 1 }, { "after": "0:20" }]
       },
@@ -865,6 +889,7 @@
       "do": [{ "set": "answer_left", "to": 0 }, { "use": "answer_falls" }]
     },
     "men_come_early": {
+      "folder": "Buttons for the players",
       "note": "The men who would come once the line has fallen. The attackers get more time for it, or calling at once would always be right. A second `send` does nothing.",
       "when": { "all": [{ "called": "@lines.call.early", "to": "reserve" }, { "after": "1:00" }, { "value": "line", "at_most": 2 }] },
       "do": [
@@ -879,6 +904,7 @@
       ]
     },
     "defence_is_gone": {
+      "folder": "Endings",
       "when": { "gone": "west" },
       "stays_true": "0:05",
       "do": [
@@ -890,6 +916,7 @@
       ]
     },
     "second_try": {
+      "folder": "More men for the attack",
       "note": "An attack that breaks down gets its next men at once, but then none when the line falls.",
       "when": {
         "all": [
@@ -911,6 +938,7 @@
       ]
     },
     "attack_is_gone": {
+      "folder": "Endings",
       "when": { "gone": "east" },
       "stays_true": "0:05",
       "do": [
@@ -922,6 +950,7 @@
       ]
     },
     "how_hard": {
+      "folder": "A side without people",
       "note": "Somebody plays against the AI and says how hard it should try. Only at the beginning: whoever is left alone later isn't asked.",
       "when": { "all": [{ "after": "0:14" }, { "any": [{ "players": "west", "at_most": 0 }, { "players": "east", "at_most": 0 }] }] },
       "stays_true": "0:03",
@@ -944,6 +973,7 @@
       ]
     },
     "attack_without_people": {
+      "folder": "A side without people",
       "note": "Nobody leads this side: the AI does, always for the line that counts.",
       "when": { "players": "east", "at_most": 0 },
       "stays_true": "0:03",
@@ -951,6 +981,7 @@
       "do": [{ "if": { "not": { "value": "attack_by_ai" } }, "then": [{ "set": "attack_by_ai", "to": true }] }]
     },
     "attack_goes_on": {
+      "folder": "A side without people",
       "when": { "value": "attack_by_ai" },
       "repeat": { "rest": "0:50" },
       "do": [
@@ -966,11 +997,13 @@
       ]
     },
     "attack_is_back": {
+      "folder": "A side without people",
       "when": { "all": [{ "players": "east", "at_least": 1 }, { "value": "attack_by_ai" }] },
       "repeat": { "rest": "0:05" },
       "do": [{ "set": "attack_by_ai", "to": false }, { "each": { "of": "east" }, "as": "g", "do": [{ "owner": "$g", "to": "player" }] }]
     },
     "defence_without_people": {
+      "folder": "A side without people",
       "note": "Nobody leads this side: the AI does, always for the line that counts.",
       "when": { "players": "west", "at_most": 0 },
       "stays_true": "0:03",
@@ -978,6 +1011,7 @@
       "do": [{ "if": { "not": { "value": "defence_by_ai" } }, "then": [{ "set": "defence_by_ai", "to": true }] }]
     },
     "defence_goes_on": {
+      "folder": "A side without people",
       "when": { "value": "defence_by_ai" },
       "repeat": { "rest": "0:50" },
       "do": [
@@ -1010,17 +1044,20 @@
       ]
     },
     "defence_is_back": {
+      "folder": "A side without people",
       "when": { "all": [{ "players": "west", "at_least": 1 }, { "value": "defence_by_ai" }] },
       "repeat": { "rest": "0:05" },
       "do": [{ "set": "defence_by_ai", "to": false }, { "each": { "of": "west" }, "as": "g", "do": [{ "owner": "$g", "to": "player" }] }]
     },
     "the_ai_calls_smoke": {
+      "folder": "A side without people",
       "when": { "all": [{ "value": "attack_by_ai" }, { "value": "smoke_left", "at_least": 1 }, { "value": "clock", "at_most": 300 }] },
       "stays_true": "0:10",
       "repeat": { "rest": "1:00" },
       "do": [{ "set": "smoke_left", "to": 0 }, { "use": "smoke_comes" }]
     },
     "the_ai_calls_shells": {
+      "folder": "A side without people",
       "when": {
         "all": [
           { "value": "attack_by_ai" },
@@ -1034,6 +1071,7 @@
       "do": [{ "set": "shells_left", "to": 0 }, { "use": "shells_fall" }]
     },
     "the_ai_answers": {
+      "folder": "A side without people",
       "when": {
         "all": [
           { "value": "defence_by_ai" },
@@ -1053,21 +1091,25 @@
       "do": [{ "set": "answer_left", "to": 0 }, { "use": "answer_falls" }]
     },
     "contact_1": {
+      "folder": "How a fight is going",
       "when": { "all": [{ "value": "line", "equals": 1 }, { "enters": "smoke_1", "who": "east", "at_least": 3 }] },
       "stays_true": "0:02",
       "do": [{ "talk": "contact_1_west", "meanwhile": true }, { "talk": "contact_1_east", "meanwhile": true }]
     },
     "contact_2": {
+      "folder": "How a fight is going",
       "when": { "all": [{ "value": "line", "equals": 2 }, { "enters": "smoke_2", "who": "east", "at_least": 3 }] },
       "stays_true": "0:02",
       "do": [{ "talk": "contact_2_west", "meanwhile": true }, { "talk": "contact_2_east", "meanwhile": true }]
     },
     "contact_3": {
+      "folder": "How a fight is going",
       "when": { "all": [{ "value": "line", "equals": 3 }, { "enters": "smoke_3", "who": "east", "at_least": 3 }] },
       "stays_true": "0:02",
       "do": [{ "talk": "contact_3_west", "meanwhile": true }, { "talk": "contact_3_east", "meanwhile": true }]
     },
     "nobody_goes": {
+      "folder": "How a fight is going",
       "when": {
         "all": [
           { "value": "line", "equals": 1 },
@@ -1078,14 +1120,17 @@
       "do": [{ "talk": "nobody_goes_west", "meanwhile": true }, { "talk": "nobody_goes_east", "meanwhile": true }]
     },
     "midway_2": {
+      "folder": "How a fight is going",
       "when": { "all": [{ "value": "line", "equals": 2 }, { "value": "clock", "at_most": 285 }] },
       "do": [{ "talk": "midway_2_west", "meanwhile": true }, { "talk": "midway_2_east", "meanwhile": true }]
     },
     "midway_3": {
+      "folder": "How a fight is going",
       "when": { "all": [{ "value": "line", "equals": 3 }, { "value": "clock", "at_most": 285 }] },
       "do": [{ "talk": "midway_3_west", "meanwhile": true }, { "talk": "midway_3_east", "meanwhile": true }]
     },
     "kit_calls": {
+      "folder": "The man with the telephone",
       "note": "One man stays behind in the lost first line and telephones, until somebody finds him.",
       "when": { "all": [{ "value": "line", "at_least": 2 }, { "value": "line", "at_most": 3 }, { "not": { "value": "kit_found" } }] },
       "stays_true": "0:30",
@@ -1104,6 +1149,7 @@
       ]
     },
     "somebody_telephones": {
+      "folder": "The man with the telephone",
       "when": { "value": "line", "at_least": 2 },
       "stays_true": "1:00",
       "do": [
@@ -1113,6 +1159,7 @@
       ]
     },
     "kit_is_found": {
+      "folder": "The man with the telephone",
       "when": { "all": [{ "value": "phone_heard" }, { "enters": "telephone", "who": "east", "at_least": 2 }] },
       "stays_true": "0:10",
       "do": [
@@ -1126,6 +1173,7 @@
   },
   "own_steps": {
     "signs": {
+      "folder": "Own steps",
       "do": [
         {
           "if": { "value": "line", "equals": 1 },
@@ -1163,6 +1211,7 @@
       ]
     },
     "fight_for": {
+      "folder": "Own steps",
       "note": "Fifteen seconds that both sides see. One man in a cellar doesn't hold a line: three do.",
       "blanks": { "at": "place" },
       "do": [
@@ -1191,6 +1240,7 @@
       ]
     },
     "next_line": {
+      "folder": "Own steps",
       "note": "More time for the attackers, new shells for both batteries, and something nobody planned for.",
       "do": [
         { "set": "line_lost", "to": false },
@@ -1205,6 +1255,7 @@
       ]
     },
     "shells_fall": {
+      "folder": "Own steps",
       "do": [
         { "talk": "shells_soon", "meanwhile": true },
         { "wait": "0:15" },
@@ -1214,6 +1265,7 @@
       ]
     },
     "smoke_comes": {
+      "folder": "Own steps",
       "do": [
         { "talk": "smoke_soon", "meanwhile": true },
         { "wait": "0:10" },
@@ -1223,6 +1275,7 @@
       ]
     },
     "answer_falls": {
+      "folder": "Own steps",
       "do": [
         { "talk": "answer_soon", "meanwhile": true },
         { "talk": "answer_heard", "meanwhile": true },

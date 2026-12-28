@@ -107,6 +107,14 @@ func show_tab(which: String) -> void:
 	window._fill_list()
 
 
+## Shows this sound under Files, open, from wherever the maker is.
+func open_file(file: String) -> void:
+	if not visible:
+		window.desk.take_layer("music")
+	tab("files").open_alone(file)
+	show_tab("files")
+
+
 # What is chosen, in the list at the left perhaps, is on one of the tabs.
 func _follow_chosen() -> void:
 	var chosen: Array = window.desk.chosen
@@ -122,6 +130,10 @@ func new_kind() -> String:
 
 
 func fill() -> void:
+	window.by_keys.keep(sheet, _fill_now)
+
+
+func _fill_now() -> void:
 	_follow_chosen()
 	var before := _scroll.scroll_vertical if _shown else 0
 	_shown = true
@@ -358,6 +370,7 @@ func _add(all: Array, replace: bool, done: Callable, speaks: bool, several: bool
 		else:
 			wrong.append("%s: %s" % [look.plain(str(x.path).get_file(), 48), say(files.why) if files.why.begins_with("media.") else files.why])
 	files.look_again()
+	tab("files").newest = came
 	var found := []             # what somebody says
 	var found_a_place := 0
 	if done.is_valid():
@@ -509,6 +522,8 @@ func choose(near: Rect2, kind: String, now: Variant, done: Callable, can_go := t
 	var all := [["+", say("media.from_pc"), "", ""]]
 	if now is String and now != "" and kind == "sound":
 		all.append([">", say("media.play"), "", ""])
+		if files.is_mine() and files.why_not_media(now) == "":
+			all.append(["~", say("clip.change"), "", ""])
 	if now is String and can_go:
 		all.append(["-", say("media.without"), "", ""])
 	for one in others:
@@ -525,6 +540,8 @@ func choose(near: Rect2, kind: String, now: Variant, done: Callable, can_go := t
 			ask_for_files.call_deferred(done, kind, speaks, several)
 		elif one == ">":
 			play(now)
+		elif one == "~":
+			open_file.call_deferred(now)
 		elif one.begins_with("="):
 			other.call(one.substr(1))
 		else:

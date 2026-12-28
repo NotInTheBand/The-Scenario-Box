@@ -9,6 +9,7 @@ const LEAST := -24.0
 const MOST := 12.0
 const BEFORE := 0.06                # seconds of silence that stay in front of the first word
 const AFTER := 0.18                 # and behind the last, where a word dies away
+const AT_AN_END := 15               # steps that tell how quiet it is there
 const WORTH_IT := 0.12              # shorter silence stays
 
 
@@ -59,6 +60,12 @@ static func quiet_below(levels: PackedFloat32Array) -> float:
 	if loud < -60.0:
 		return -80.0
 	var room := sorted[int((sorted.size() - 1) * 0.05)]
+	# Between words there can be less than before the first: some programs cut a pause out altogether. So the ends count, too, as
+	# far as nobody speaks there.
+	for end in [levels.slice(0, AT_AN_END), levels.slice(-AT_AN_END)]:
+		end.sort()
+		if end[end.size() / 2] < loud - 18.0:
+			room = maxf(room, end[end.size() / 2])
 	return minf(maxf(clampf(loud - 35.0, -60.0, -30.0), room + 6.0), loud - 12.0)
 
 
@@ -68,6 +75,21 @@ static func gain_for(levels: PackedFloat32Array, peak: float) -> float:
 	if now <= -70.0:
 		return 0.0
 	return snappedf(clampf(minf(WANTED - now, PEAK - peak), LEAST, MOST), 0.5)
+
+
+## By how many dB each of several pieces has to change so that all are about as loud as their middle, or a little less if one of
+## them would crackle there. `all`: [{"levels", "peak"}]. What is silent, or changes by less than anybody hears, gets 0.
+static func alike(all: Array) -> Array:
+	var loud := all.map(func(x: Dictionary) -> float: return average(x.levels))
+	var heard := range(all.size()).filter(func(i: int) -> bool: return loud[i] > -70.0)
+	var wanted := 0.0
+	for i: int in heard:
+		wanted += loud[i] / heard.size()
+	for i: int in heard:
+		wanted = minf(wanted, loud[i] + PEAK - minf(all[i].peak, PEAK))
+	return range(all.size()).map(func(i: int) -> float:
+		var gain := snappedf(clampf(wanted - loud[i], LEAST, MOST), 0.5) if i in heard else 0.0
+		return gain if absf(gain) >= 1.0 else 0.0)
 
 
 ## How loud it is while there is something to hear, in dB.

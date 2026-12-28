@@ -97,8 +97,8 @@ func _show(line: Dictionary) -> void:
 	if not person is Dictionary:
 		person = {}
 	var text: String = mission.read(line.get("say", ""))
-	var long: float = line.seconds if line.get("seconds") is float else window.scripts["format/reader.gd"].seconds_for(text.length())
-	_until = _now + clampf(long, 0.5, 60.0)
+	var long: float = window._mission_sheet.talking.lasts(line, text)
+	_until = _now + clampf(long, 0.5, 180.0)
 	var files: RefCounted = window.files
 	var by: String = str(line.get("by", "radio"))
 	var at := PackedFloat32Array()

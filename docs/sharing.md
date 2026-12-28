@@ -1,10 +1,20 @@
 # From a finished mission to other players
 
-How a maker turns a mission into a file, and how players add, update and remove it. For people who change these parts. `share/` does the work, `screens/add.gd` and `screens/editor/share.gd` are the windows. Sending a scenario inside a lobby is something else: [sending.md](sending.md).
+Missions are shared like mods: a maker publishes one as an addon for The Scenario Box, usually on Nexus Mods, and players install it with a mod manager. The same .zip also goes in through the game or by hand. This page says how a maker makes it, and how players add, update and remove it. For people who change these parts. `share/` does the work, `screens/add.gd` and `screens/editor/share.gd` are the windows. Sending a scenario inside a lobby is something else: [sending.md](sending.md).
 
 **Tried outside the game only (December 2026).**
 
-## What a player does
+## Three ways in
+
+| | What the player does | Where it lies |
+| --- | --- | --- |
+| **With a mod manager**, the usual way | In ours, Defilade Mod Management: drop the .zip onto the window, turn it on, press Play. The list calls it a "Scenario Box addon" (from 0.6.2 on; 0.6.1 installs it as well, only without that) | the game's folder `mods` |
+| **In the game** | Add a scenario, see below | `user://scenario_box/added` |
+| **By hand** | Unpack it into `mods`, next to `scenario_box` | the same |
+
+All three lead to the same entry on the Scenarios page, and the same progress, because that goes by the pack's id. The pack needs no script: DefiladeSE takes a folder with a `mod.json`, and the Box finds packs in the mods folders by itself. `depends` in `mod.json` names the Box, so whoever lacks it is told.
+
+## What a player does in the game
 
 1. **Add a scenario** at the top of the Scenarios page, then choose the downloaded .zip, or drop one or more onto the game's window. A folder can be dropped as well. Nothing has to be unpacked and the game doesn't have to start again.
 2. The Box looks through all of it before it asks anything: name, maker, version, what is in it, and what has changed since the version that is here. A big one takes seconds. The game goes on meanwhile, and **Stop** gives it up.
@@ -36,20 +46,25 @@ In `user://scenario_box`:
 | `added/<id>/` | in use |
 | `replaced/<id>/` | the one version before, or what was removed. `since.json` says since when. After 30 days it goes |
 | `adding/` | while one is being looked at. Emptied each time |
-| `shared/` | the files a maker made. `shared.json` remembers the last version of each pack and `maker.json` the maker's name |
+| `shared/` | the files a maker made, and `<id>-picture.png`, the picture chosen for the page. `shared.json` remembers the last version of each pack and `maker.json` the maker's name |
 
 If the same id is in `mods` too, the one added here counts, unless the one in `mods` has a higher version.
 
 ## What a maker does
 
-**Share it** in the editor: under the mission's name on the right, as soon as the mission can be played, or with Ctrl+K. The first time it asks for a name, a maker, and what it is about if that isn't written yet (one mission only). Version and page on Nexus Mods are folded away then, because the first file mostly goes to a friend. From the second time on they are open, and so is what is new. The first version is 0.1 and the next one is suggested. If something changed since the last time and the number didn't, it asks for a higher one.
+**Publish** in the editor: under the mission's name on the right, as soon as the mission can be played, or with Ctrl+K. It asks for the name, the maker, what it is about, a picture for the page, and the version. The first is 0.1. From the second time on the next version is suggested, and the window also asks what is new and for the number of the page on Nexus Mods. If something changed since the last time and the number didn't, it asks for a higher one. Whether the mission can be played yet is said at the top, and never stops anybody.
 
-Out come two files:
+Of a single mission, what it is about is the text on the Scenarios page. Of a pack with several it is the `description` in `mod.json`, because each mission has a text of its own.
 
-- `<id>-<version>.zip`: one folder with the pack, and `HOW TO INSTALL.txt`. Dry runs stay out. The `.json` files are byte for byte those of the maker, because a lobby compares them. After writing, the Box reads the file back and compares.
-- a text with one part for each field of a page on Nexus Mods, made from the scenario's own words. The maker looks it over, because nothing is uploaded by the Box.
+Out come, side by side in `shared/`:
 
-The window then has words for a friend, which say what they need and where to press. The Box opens neither the folder nor a page. It copies the path, those words, or the text for the page.
+- `<id>-<version>.zip`: the mod. One folder with the pack, and `HOW TO INSTALL.txt`. Dry runs stay out. The `.json` files are byte for byte those of the maker, because a lobby compares them. After writing, the Box reads the file back and compares.
+- `<id>-<version>-page.txt`: a text with one part for each field of a page on Nexus Mods, made from the scenario's own words. It names the mod manager first, then the game, then the way by hand. The maker looks it over.
+- `<id>-<version>.png`: the picture, if one was chosen, at most 1920 pixels wide or high. It is only for the page and not in the .zip.
+
+The window then goes through the upload step by step: a new page the first time, and the page that is there once its number is known. Below that are words for a friend. **The Box uploads nothing**, and opens neither the folder nor a page. It copies the path, those words, or the text for the page.
+
+`BOX_PAGE` in `share/packer.gd` is the number of The Scenario Box's own page on Nexus Mods. While it is 0, texts name the Box without a link.
 
 Without the game: `box.gd -- pack <pack folder> <folder for the .zip>`.
 
@@ -67,6 +82,8 @@ Without the game: `box.gd -- pack <pack folder> <folder for the .zip>`.
 - `pages` has numbers of pages on Nexus Mods, by the id of the mod. The pack's own id stands for its own page.
 - `changes` says what is new in each version.
 
+`description` in `mod.json` is what mod managers show. The window writes it from what the maker said the mission is about.
+
 Mistakes in these three are only warnings, and never a reason not to play.
 
 A version is numbers with dots: 0.9 comes before 0.10, 1.0 is the same as 1.0.0, and 1.0-beta comes before 1.0. If one of two can't be read, nobody can tell which is newer, and the player is asked.
@@ -83,4 +100,4 @@ A version is numbers with dots: 0.9 comes before 0.10, 1.0 is the same as 1.0.0,
 
 ## Trying it
 
-`dev/tests/share.gd` for files, versions and folders, `dev/screens` for the window on the page, and `dev/editor -- --only=first_steps` for **Share it**.
+`dev/tests/share.gd` for files, versions and folders, `dev/screens` for the window on the page, and `dev/editor -- --only=first_steps` for **Publish**.

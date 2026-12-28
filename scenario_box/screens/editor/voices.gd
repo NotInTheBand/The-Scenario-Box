@@ -32,8 +32,8 @@ var _who := ""                      # only this person, "" for everybody
 var _rows := AT_ONCE
 var _out := false                   # the box for voice programs is open
 var _kind := "tags"
-var copied_for := ""                # whose text went out last
-var texts := []                     # what went out since the editor was opened: [{"who", "lines": [names]}]
+var texts := []                     # what went out since the editor was opened: [{"who", "lines": {name: what it said}}]
+var again := {}                     # name of a line -> its clip, of which the maker wants another take
 var _copied := {}                   # which parts of the text were copied: [who, kind, number] -> true
 
 
@@ -46,7 +46,11 @@ func say(key: String, values := {}) -> String:
 func lines() -> Array:
 	var reads: RefCounted = _lines.new()
 	reads.setup(mission.read, files.media_name, sheet.talking.of_line)
-	return reads.lines(sheet.desk.edits.scenario)
+	var out: Array = reads.lines(sheet.desk.edits.scenario)
+	for l in out:
+		if again.has(l.called) and again[l.called] == l.voice:
+			l["again"] = true
+	return out
 
 
 func noted() -> Dictionary:
@@ -77,7 +81,7 @@ func fill(all: VBoxContainer) -> void:
 	if some.is_empty():
 		all.add_child(parts.nothing_yet(say("none"), [[media.say("new.talks"), window.begin_entry.bind("talks")]]))
 		return
-	var states := {"missing": 0, "changed": 0, "there": 0, "quiet": 0}
+	var states := {"missing": 0, "changed": 0, "again": 0, "there": 0, "quiet": 0}
 	for l in some:
 		l["state"] = _lines.state(l, said)
 		states[l.state] += 1
@@ -90,6 +94,8 @@ func fill(all: VBoxContainer) -> void:
 	var row: HFlowContainer = look.flow(8)
 	row.add_child(parts.button(say("program"), func() -> void:
 		_out = not _out
+		if _out and _who == "":
+			_who = next_to_speak()       # one voice speaks a whole text, so mostly it goes out person by person
 		media.fill(), "down" if _out else "right", say("program_tip")))
 	row.add_child(parts.button(say("table"), copy_table, "", say("table_tip")))
 	all.add_child(row)
@@ -97,7 +103,7 @@ func fill(all: VBoxContainer) -> void:
 		_program(all, some, speakers)
 	all.add_child(look.gap(4))
 	var chips: HFlowContainer = look.flow(6)
-	for one in ["all", "missing", "changed", "quiet"]:
+	for one in ["all", "missing", "changed", "again", "quiet"]:
 		if one == "all" or states[one] > 0:
 			chips.add_child(_chip("%s  %d" % [say("show_" + one), some.size() if one == "all" else states[one]], _shows == one, func() -> void: _shows = one))
 	if speakers.size() > 1:
@@ -155,12 +161,24 @@ func _line(all: VBoxContainer, l: Dictionary, said: Dictionary) -> void:
 		"changed":
 			words.add_child(look.paragraph(about + " · " + look.plain(l.voice.get_file(), 48), 2, 13, look.SOFT))
 			words.add_child(look.paragraph(say("is_changed", {"text": look.plain(said[l.voice], 160)}), 3, 13, look.WARN))
+		"again":
+			words.add_child(look.paragraph(about + " · " + look.plain(l.voice.get_file(), 48), 2, 13, look.SOFT))
+			words.add_child(look.paragraph(say("is_again"), 2, 13, look.WARN))
 	if _lines.has_values(l.text) and l.state != "quiet":
 		words.add_child(look.paragraph(say("has_values"), 2, 13, look.WARN))
 	if l.state == "changed":
 		var fits: Button = parts.button(say("still_fits"), func() -> void: give([[l, l.voice]], {}, say("do_fits")), "", say("still_fits_tip"))
 		fits.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(fits)
+	if l.state in ["there", "again"]:
+		var other: Button = parts.button("", func() -> void:
+			if l.state == "again":
+				again.erase(l.called)
+			else:
+				again[l.called] = l.voice
+			media.fill(), "redo" if l.state == "there" else "cross", say("another_take" if l.state == "there" else "keep_take"))
+		other.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(other)
 	var pick: Button
 	if l.part[0] == "endings":
 		pick = media.voice_button(l.voice, func(now: Variant) -> void: give([[l, now]]))
@@ -197,7 +215,8 @@ func _program(all: VBoxContainer, some: Array, speakers: Dictionary) -> void:
 	all.add_child(pane)
 	var who := [["", say("everybody")]]
 	for one in speakers:
-		who.append([one, who_says({"who": one})])
+		var open_ := some.filter(func(l: Dictionary) -> bool: return l.who is String and l.who == one and _lines.waits(l.state)).size()
+		who.append([one, "%s  %s" % [who_says({"who": one}), str(open_) if open_ > 0 else "✓"]])
 	var pick: OptionButton = parts.chooser(who, _who, func(now: String) -> void:
 		_who = now
 		media.fill())
@@ -231,8 +250,10 @@ func _program(all: VBoxContainer, some: Array, speakers: Dictionary) -> void:
 		var made: Button = parts.main_button(say("copy") if out.size() == 1 else say("copy_part", {"part": i + 1, "all": out.size()}), func() -> void:
 			DisplayServer.clipboard_set(out[i].text)
 			_copied[key] = true
-			copied_for = _who
-			texts = texts.slice(-50) + [{"who": _who, "lines": out[i].lines.map(func(l: Dictionary) -> String: return l.called)}]
+			var went := {}
+			for l in out[i].lines:
+				went[l.called] = _lines.as_said(l.text)
+			texts = texts.slice(-50) + [{"who": _who, "lines": went}]
 			sheet.desk.tell(say("copied", {"count": out[i].lines.size()}))
 			media.fill())
 		if _copied.has(key):
@@ -245,7 +266,18 @@ func _program(all: VBoxContainer, some: Array, speakers: Dictionary) -> void:
 	box.add_child(look.paragraph(say("terms"), 5, 13, look.FAINT))
 
 
-# What still needs a clip, or everything if nothing does.
+## The first person who has two lines or more without a clip, or else one. "" if nobody has.
+func next_to_speak() -> String:
+	var said: Dictionary = noted().said
+	var open_ := _speakers(lines().filter(func(l: Dictionary) -> bool: return _lines.waits(_lines.state(l, said))))
+	for least in [2, 1]:
+		for who in open_:
+			if open_[who] >= least:
+				return who
+	return ""
+
+
+# What still needs a clip.
 func _for_program(some: Array) -> Array:
 	return some.filter(func(l: Dictionary) -> bool: return _lines.waits(l.state) and (_who == "" or l.who is String and l.who == _who))
 

@@ -6,7 +6,8 @@ extends RefCounted
 ## Defilade - Radio. Both have the same functions, so that nobody who plays something has to know which it is. What `of` gives for a
 ## file is a sound to hand on, and nothing else: with Radio it isn't one of the engine's.
 
-const PLAYS_BY_RADIO := false        # until the real game has shown that everything sounds the same
+## Off until the real game has shown that everything sounds the same. Together with it, `"requires": ["defilade_radio"]` goes into mod.json.
+const PLAYS_BY_RADIO := false
 
 var by_radio := PLAYS_BY_RADIO       # set it before somebody asks for a player
 ## game/radio.gd: `now()` gives Radio's object or null, the signals `came` and `went` say when that changes. Only for `by_radio`.
@@ -77,6 +78,17 @@ func from_bytes(bytes: PackedByteArray, media: GDScript) -> RefCounted:
 	if bytes.is_empty():
 		return null
 	return load_part.call("by_radio/media.gd").from_bytes(bytes, media) if by_radio else media.sound_from(bytes)
+
+
+## Why nothing can be heard: "", or a word of game/radio.gd.
+func trouble() -> String:
+	return radio.trouble() if by_radio and radio != null else ""
+
+
+## Somebody wants to hear something, in the editor. Without the radio they are told why it stays silent.
+func wanted() -> void:
+	if by_radio and radio != null and radio.now() == null:
+		radio.miss()
 
 
 ## After a battle: the sounds of its pack don't have to wait for anybody.

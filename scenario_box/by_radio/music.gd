@@ -21,6 +21,7 @@ var _all := {}                       # the scenario's part `music`
 var _own := ""                       # the piece that `play` began and that still plays, since when (the computer's clock, in ms)
 var _own_since := 0
 var _is_ours := false                # we have made `steer`
+var _goes_to := []                   # [track, seconds]: what `to_the_change` still has to do
 var _plays := false                  # as `moved` told it last
 
 
@@ -64,6 +65,7 @@ func play(music: String, fade := FADE) -> void:
 
 ## `music`, `next_track` or `music_loudness`, see docs/messages.md. With `gone` it was asked that many seconds ago.
 func hear(message: Dictionary) -> void:
+	_goes_to = []
 	if message.get("m") == "music" and not message.has("gone") and _own != "":
 		# Everybody mixed it for themselves while they read the briefing. From now on it is the same for all.
 		var mixed: bool = _all.get(_own) is Dictionary and is_same(_all[_own].get("shuffle"), true)
@@ -89,6 +91,7 @@ func let_go() -> void:
 ## Nothing of ours plays any more. The radio is the player's again, unless a battle still holds it.
 func end() -> void:
 	_own = ""
+	_goes_to = []
 	if steer != null and _is_ours:
 		steer.over()
 		steer = null
@@ -104,8 +107,8 @@ func changed(entry: Dictionary) -> void:
 
 ## Plays from a few seconds before a track gives way to the next.
 func to_the_change(track: int, seconds := 4.0) -> void:
-	if steer != null and steer.take != null:
-		steer.take.near_end(track, seconds)
+	# Radio may still be reading what was just begun. Then it goes there as soon as something plays.
+	_goes_to = [] if steer == null or steer.take == null or steer.take.near_end(track, seconds) else [track, seconds]
 
 
 ## What plays, for whoever wants to show it: {} or {name, file, song, i, at, long, rests}. `song`: its place in the entry's `files`, `i` in the order they play now.
@@ -124,6 +127,8 @@ func can_play(entry: Variant) -> bool:
 
 func _process(_seconds: float) -> void:
 	var plays := not now().is_empty()
+	if plays and not _goes_to.is_empty():
+		to_the_change(_goes_to[0], _goes_to[1])
 	if plays or _plays:
 		_plays = plays
 		moved.emit()

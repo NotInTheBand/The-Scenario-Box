@@ -1024,6 +1024,13 @@ func _sounds() -> void:
 	_check("the button reads it once more", sound.is_talking())
 	screens._briefing._listen.pressed.emit()
 	_check("and stops it", not sound.is_talking())
+	screens.know_radio({"trouble": "off"})
+	await _wait(0.1)
+	_check("without Radio the briefing says why it is silent, and offers nobody to read it", _reads(words["radio.off.line"]) and not screens._briefing._listen.visible)
+	await _shot("25b-briefing-unheard")
+	screens.know_radio({})
+	await _wait(0.1)
+	_check("with it again it does", not _reads(words["radio.off.line"]) and screens._briefing._listen.visible)
 	screens._briefing._listen.pressed.emit()
 	await _key(KEY_ENTER)
 	_check("Begin ends both", not sound.is_talking() and sound.music_now() == "")
@@ -1591,6 +1598,13 @@ func _another_language() -> void:
 	screens.look.language = language
 	var use := func(_key_: String) -> void: language.use(language.pick(screens.settings.value("language"), "en"))
 	screens.settings.changed.connect(use)
+	screens.heard.by_radio = true
+	screens.show_options()
+	await _wait(0.1)
+	_check("with Radio, how loud it is stands on the radio and not here", _reads(words["options.loudness.by_radio"]) and not _reads(words["options.voices.about"]))
+	await _shot("22c-options-by-radio")
+	await _key(KEY_ESCAPE)
+	screens.heard.by_radio = false
 	screens.show_options()
 	await _wait(0.1)
 	await _key(KEY_RIGHT)

@@ -47,6 +47,8 @@ func show_to(seat: String) -> void:
 	screens.look.larger = 1.0
 	screens.heard = window.heard
 	screens.sound = window.sound
+	if window.heard.trouble() != "":
+		screens.know_radio({"trouble": window.heard.trouble()})
 	screens.land = _land
 	_page = screens.briefing_to_read({"pack": reader.folder, "scenario": name, "data": data, "people": data.get("people", {}), "seat": seat, "words": reader.words, "units": units,
 		"picture": func(file: Variant) -> Variant: return window.look.face(files.media_reader, files.pack_reader(), file),

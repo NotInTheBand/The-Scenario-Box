@@ -27,8 +27,11 @@ const ROWS := [
 	{"key": "eye_fewer", "of": [false, true]},
 ]
 
+const LOUDNESS := ["voices", "noises", "music", "sounds", "signals"]
+
 var look: RefCounted
 var settings: RefCounted
+var by_radio := false             # Radio plays everything, so how loud it is stands there and nowhere else
 
 const EDGE := 40                  # above and below the sheet
 const BESIDE := 460.0             # values wider than this stand below their words
@@ -78,6 +81,12 @@ func fill(at := "") -> void:
 			# Nothing to choose as long as there is only one.
 			if look.language != null and look.language.all().size() > 1:
 				_all.add_child(_row({"key": "language", "of": ["auto"] + look.language.all().keys()}))
+		elif by_radio and row.key in LOUDNESS:
+			if row.key == LOUDNESS[0]:
+				var both: VBoxContainer = look.column(2)
+				both.add_child(look.label(look.say("options.loudness"), 18, look.INK, 600))
+				both.add_child(look.paragraph(look.say("options.loudness.by_radio"), 3, 14, look.FAINT, 760))
+				_all.add_child(both)
 		elif not row.get("hidden", false):
 			_all.add_child(_row(row))
 	var foot: HBoxContainer = look.row(24)

@@ -737,6 +737,19 @@ func test_ready_pieces() -> void:
 		check(words.get(key) == piece.name and words.get(key + ".about") == piece.about, "its words can be translated: " + file)
 
 
+# Milliseconds that something takes. Over the limit it gets two more goes: GitHub's computers stand still now and then,
+# and work of 0.14 s once took 4.3 s there. What is really too slow is so every time.
+func quickest(limit: int, work: Callable) -> int:
+	var best := 1 << 30
+	for i in 3:
+		var began := Time.get_ticks_msec()
+		work.call()
+		best = mini(best, Time.get_ticks_msec() - began)
+		if best < limit:
+			break
+	return best
+
+
 func test_many_things_at_once() -> void:
 	var street = load(HOME + "edit/street.gd").new()
 	street.map_data = data
@@ -790,10 +803,11 @@ func test_many_things_at_once() -> void:
 	var one: Array = street.row(line, {"kind": "tree", "seed": 7})
 	check(one == street.row(line, {"kind": "tree", "seed": 7}) and one != street.row(line, {"kind": "tree", "seed": 8}), "the same wish gives the same trees")
 	check(street.row(line, {"kind": "car", "seed": 7})[0].facing == 90, "cars stand along the line")
-	var began := Time.get_ticks_msec()
 	var huge: Array = street.strewn(Rect2(-900, -900, 1800, 1800), {"kind": "bush", "gap": "tight", "seed": 1})
-	street.row(PackedVector2Array([Vector2(-1e6, 0), Vector2(1e6, 3)]), {"kind": "bush"})
-	check(huge.size() <= 600 and Time.get_ticks_msec() - began < 4000, "a huge area is no trouble: %d in %d ms" % [huge.size(), Time.get_ticks_msec() - began])
+	var took := quickest(4000, func() -> void:
+		street.strewn(Rect2(-900, -900, 1800, 1800), {"kind": "bush", "gap": "tight", "seed": 1})
+		street.row(PackedVector2Array([Vector2(-1e6, 0), Vector2(1e6, 3)]), {"kind": "bush"}))
+	check(huge.size() <= 600 and took < 4000, "a huge area is no trouble: %d in %d ms" % [huge.size(), took])
 	check(huge.any(func(x): return x.at[1] > 200) and huge.any(func(x): return x.at[1] < -200), "and is strewn all over")
 
 
@@ -835,10 +849,10 @@ func test_many_houses_at_once() -> void:
 			check(checker.check(s, survey()).all(func(f): return not f.where.contains("new_")), "and nothing wrong with them")
 	check(street.inside(Rect2(-100, 240, 200, 130), {"kind": "house"}).size() >= 16, "an area is well filled: %d" % street.inside(Rect2(-100, 240, 200, 130), {"kind": "house"}).size())
 	check(street.along(lines[0], {"kind": "house", "most": 3}).size() == 3, "never more than asked for")
-	var began := Time.get_ticks_msec()
-	street.inside(Rect2(-700, -700, 1400, 1400), {"kind": "house", "gap": "tight"})
-	street.along(PackedVector2Array([Vector2(-1e6, 0), Vector2(1e6, 3)]), {"kind": "house"})
-	check(Time.get_ticks_msec() - began < 1500, "a wish without end has one: %d ms" % (Time.get_ticks_msec() - began))
+	var took := quickest(1500, func() -> void:
+		street.inside(Rect2(-700, -700, 1400, 1400), {"kind": "house", "gap": "tight"})
+		street.along(PackedVector2Array([Vector2(-1e6, 0), Vector2(1e6, 3)]), {"kind": "house"}))
+	check(took < 1500, "a wish without end has one: %d ms" % took)
 
 
 func test_against_the_land_that_is_there() -> void:

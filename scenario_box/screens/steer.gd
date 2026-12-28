@@ -213,15 +213,31 @@ func _show_widget() -> void:
 		take.widget(_widget if _widget in ["shown", "hidden", "locked"] else "hidden" if _wishes.starts_hidden else "shown")
 
 
-# Everything since the last music that began at once, and the last loudness. The rest makes no difference any more.
+# Everything since the last music that began at once, and the last loudness. The rest makes no difference any more. A piece that may
+# play already, or shares a file with one that does, goes on where it is. So then what came before still counts, as in engine.gd.
 func _keep(message: Dictionary) -> void:
 	var begins := func(m: Dictionary) -> bool: return m.get("m") == "music" and m.get("after") != true and m.get("back") != true
-	if begins.call(message):
-		_asked = _asked.filter(func(one: Dictionary) -> bool: return one.message.m == "music_loudness")
-	elif message.m == "music_loudness":
-		_asked = _asked.filter(func(one: Dictionary) -> bool: return one.message.m != "music_loudness")
-	if _asked.size() < MOST_ASKED:
-		_asked.append({"message": message, "when": Time.get_ticks_msec(), "gone": maxf(_number(message.get("gone"), 0.0), 0.0)})
+	var is_loudness := func(one: Dictionary) -> bool: return one.message.m == "music_loudness"
+	if message.m == "music_loudness":
+		_asked = _asked.filter(func(one: Dictionary) -> bool: return not is_loudness.call(one))
+	elif begins.call(message):
+		var pieces := _asked.filter(func(one: Dictionary) -> bool: return not is_loudness.call(one))
+		if not pieces.is_empty() and begins.call(pieces[-1].message) and pieces[-1].message.get("music") == message.get("music"):
+			return                       # the same once more just goes on
+		if not pieces.any(func(one: Dictionary) -> bool: return one.message.m == "music" and _is_alike(one.message.get("music"), message.get("music"))):
+			_asked = _asked.filter(is_loudness)
+	_asked.append({"message": message, "when": Time.get_ticks_msec(), "gone": maxf(_number(message.get("gone"), 0.0), 0.0)})
+	if _asked.size() > MOST_ASKED:
+		_asked.remove_at(1)
+
+
+# Whether these are the same piece, or two with a file in common.
+func _is_alike(a: Variant, b: Variant) -> bool:
+	var all: Variant = _play.get("data", {}).get("music")
+	if a == b or not all is Dictionary:
+		return a == b
+	var files := files_of(all.get(b))
+	return files_of(all.get(a)).any(func(file: String) -> bool: return file in files)
 
 
 func _do(message: Dictionary, gone: float) -> void:

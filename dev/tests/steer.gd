@@ -226,6 +226,28 @@ func test_a_radio_that_comes_later() -> void:
 	s.over()
 
 
+func test_what_a_later_radio_still_hears() -> void:
+	var asks := func(steps: Array) -> Array:
+		var s := Steer.new()
+		s.begin(play({"music": {"calm": {"files": ["media/a.ogg", "media/b.ogg"]}, "fight": {"file": "media/fight.ogg"}, "march": {"files": ["media/b.ogg", "media/c.ogg"]}}}), "T")
+		for step in steps:
+			s.hear({"m": "next_track"} if step == ">" else {"m": "music", "music": step.trim_prefix("+").trim_prefix("<"), "after": step.begins_with("+"), "back": step.begins_with("<")})
+		var out := s._asked.map(func(one: Dictionary) -> String: return ("+" if one.message.get("after") == true else "<" if one.message.get("back") == true else "") + one.message.get("music", ">"))
+		s.over()
+		return out
+	same(asks.call(["calm", "fight"]), ["fight"], "another piece, and what was before is forgotten")
+	same(asks.call(["calm", ">", "fight", "calm", "calm"]), ["calm"], "it began anew, and the same once more just goes on")
+	same(asks.call(["fight", "+calm", "calm"]), ["fight", "+calm", "calm"], "it may play already, as it waited for the end of another")
+	same(asks.call(["fight", "<calm", ">", "calm"]), ["fight", "<calm", ">", "calm"], "or was put in between")
+	same(asks.call(["calm", ">", "calm"]), ["calm", ">", "calm"], "or went on to its next track")
+	same(asks.call(["calm", "march"]), ["calm", "march"], "a file of both isn't torn off")
+	var many := []
+	for i in 150:
+		many.append_array(["calm", ">"])
+	many = asks.call(many)
+	same([many.size(), many[0], many[-1]], [Steer.MOST_ASKED, "calm", ">"], "the list stays small, and the last one is always in it")
+
+
 func test_odd_missions() -> void:
 	var s := Steer.new()
 	s.use(MadeUp.new())

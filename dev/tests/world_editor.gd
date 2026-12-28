@@ -84,6 +84,19 @@ func same(a: Variant, b: Variant) -> bool:
 
 # --- Land made here
 
+func test_cut_at_the_edge() -> void:
+	var line := PackedVector2Array([Vector2(-900, 0), Vector2(0, 0), Vector2(0, 900), Vector2(300, 900), Vector2(300, 0), Vector2(310, 0)])
+	var pieces: Array = own_land.within(line, 500.0, 400.0, false)
+	is_true(pieces.size() == 2, "a line that comes back is two")
+	is_true(pieces[0].size() == 3 and pieces[0][0].is_equal_approx(Vector2(-500, 0)) and pieces[0][2].is_equal_approx(Vector2(0, 500)), "it ends past the edge, in the same direction")
+	is_true(pieces[1].size() == 3 and pieces[1][0].is_equal_approx(Vector2(300, 500)) and pieces[1][2] == Vector2(310, 0), "and so does the rest")
+	is_true(own_land.within(PackedVector2Array([Vector2(-900, 450), Vector2(900, 450)]), 500.0, 400.0, false).is_empty(), "what only passes by isn't there")
+	is_true(own_land.within(PackedVector2Array([Vector2(-900, 10), Vector2(900, 10)]), 500.0, 400.0, false).size() == 1, "a line with both ends far outside is")
+	var wood := PackedVector2Array([Vector2(0, 0), Vector2(900, 0), Vector2(900, 200), Vector2(0, 200)])
+	var left: Array = own_land.within(wood, 500.0, 400.0, true)
+	is_true(left.size() == 1 and Array(left[0]).all(func(p: Vector2) -> bool: return p.x <= 500.1), "an outline is cut, too")
+
+
 func test_own_land() -> void:
 	for size in [1, 2, 3]:
 		var s: Dictionary = own_land.make(settings(size), size * 11)

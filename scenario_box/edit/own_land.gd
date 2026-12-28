@@ -160,6 +160,47 @@ func _is_new(p: Vector2, room: float) -> bool:
 	return _inner <= 0.0 or maxf(absf(p.x), absf(p.y)) > _inner + room
 
 
+## What is left of a line or an outline within `edge` metres from the middle, piece by piece in the order in which it was drawn.
+## Pieces that never come onto the map, which ends at `half`, aren't in it.
+static func within(points: PackedVector2Array, edge: float, half: float, closed: bool) -> Array:
+	var box := Rect2(-edge, -edge, edge * 2.0, edge * 2.0)
+	var map := Rect2(-half, -half, half * 2.0, half * 2.0)
+	var pieces := []
+	if closed:
+		pieces = Geometry2D.intersect_polygons(points, _corners(box))
+		return pieces.filter(func(p: PackedVector2Array) -> bool: return p.size() > 2 and not Geometry2D.intersect_polygons(p, _corners(map)).is_empty())
+	for i in range(1, points.size()):
+		var part := _inside(points[i - 1], points[i], box)
+		if part.is_empty():
+			continue
+		if pieces.is_empty() or not pieces[-1][-1].is_equal_approx(part[0]):
+			pieces.append(PackedVector2Array([part[0]]))
+		if not part[1].is_equal_approx(part[0]):
+			pieces[-1].append(part[1])
+	return pieces.filter(func(p: PackedVector2Array) -> bool: return range(1, p.size()).any(func(i: int) -> bool: return not _inside(p[i - 1], p[i], map).is_empty()))
+
+
+static func _corners(r: Rect2) -> PackedVector2Array:
+	return PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])
+
+
+# The part of a straight line that lies in there, as its two ends. Empty if there is none.
+static func _inside(a: Vector2, b: Vector2, r: Rect2) -> PackedVector2Array:
+	var from := 0.0
+	var to := 1.0
+	for axis in 2:
+		var way := b[axis] - a[axis]
+		if is_zero_approx(way):
+			if a[axis] < r.position[axis] or a[axis] > r.end[axis]:
+				return PackedVector2Array()
+			continue
+		var one := (r.position[axis] - a[axis]) / way
+		var other := (r.end[axis] - a[axis]) / way
+		from = maxf(from, minf(one, other))
+		to = minf(to, maxf(one, other))
+	return PackedVector2Array() if from > to else PackedVector2Array([a if from == 0.0 else a.lerp(b, from), b if to == 1.0 else a.lerp(b, to)])
+
+
 static func _free(there: Dictionary, name: String) -> String:
 	var i := there.size() + 1
 	while there.has("%s_%d" % [name, i]):

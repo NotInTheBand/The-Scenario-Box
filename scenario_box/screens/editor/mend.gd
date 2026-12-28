@@ -165,6 +165,9 @@ func _road_there(_f: Dictionary, name: String) -> Array:
 
 
 func _onto_map(f: Dictionary, _name: String) -> Array:
+	var id := str(f.get("id", ""))
+	if window.resize.is_too_far(id):
+		return [] if window.desk.is_locked(id) else [[say("cut"), func() -> void: window.resize.cut(id)]]
 	return _with_it(f, "one.onto_map", window.desk.bring_onto_map) if window.desk.way_onto_map(str(f.get("id", ""))) != Vector2.ZERO else []
 
 

@@ -230,6 +230,13 @@ func close_manager() -> void:
 	_manager = null
 
 
+## Where the radio on the screen has to make way for us: see `keep_room` in game/radio.gd.
+func room() -> Variant:
+	if page_is_open() or together_is_open() or [_briefing, _ending, _wait, _curtain].any(func(one: Variant) -> bool: return one != null):
+		return true
+	return _talk.places() if _talk != null else false
+
+
 ## Whether our sound goes through Defilade - Radio already, or still through players of our own.
 func plays_by_radio() -> bool:
 	return heard.by_radio

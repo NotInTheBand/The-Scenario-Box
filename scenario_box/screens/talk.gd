@@ -12,6 +12,7 @@ signal news(kind: String)        # "new", "done" or "failed" for a goal that is 
 ## Free space below, for what the game itself shows there.
 const LIFT := 138.0
 const WIDE := 640.0
+const SPEAKS_HIGH := 150.0             # a line of two or three rows with its face
 const NOTICE_TOP := 108.0
 const GOALS_WIDE := 300.0
 const NEWS_FOR := 5.0                  # how long a new goal, or one that is done, stands at the top
@@ -71,6 +72,8 @@ var _told_until := 0.0
 var _making_room := false
 var _tight := 0               # how far the goals had to give way to stay in the window, see `_keep_in`
 var _keeping := false
+var _most := Rect2()           # see `places`
+var _measured := Vector2.ZERO
 
 
 func _ready() -> void:
@@ -767,6 +770,24 @@ func _say_state(name: String) -> void:
 
 func _ready_calls() -> Array:
 	return _call_buttons.values().filter(func(b: Button) -> bool: return not b.disabled)
+
+
+## Where goals, numbers and calls stand, and where somebody speaks or asks. What stands beside us has to leave these free. The list of
+## goals comes and goes and changes its height all the time, so its place only ever grows, or whoever makes way would jump about.
+func places() -> Array[Rect2]:
+	var on := _root.get_viewport_rect().size
+	if on != _measured:
+		_measured = on
+		_most = Rect2()
+	if is_instance_valid(_goals_box) and _goals_box.visible and _goals_box.is_inside_tree():
+		var now_there := _goals_box.get_global_rect()
+		_most = now_there if not _most.has_area() else _most.merge(now_there)
+	var out: Array[Rect2] = []
+	if _most.has_area() and not covered:
+		out.append(_most)
+	var wide := _bottom.custom_minimum_size.x
+	out.append(Rect2((on.x - wide) / 2.0, on.y - LIFT - SPEAKS_HIGH, wide, SPEAKS_HIGH))
+	return out
 
 
 func _show_boxes() -> void:

@@ -5506,6 +5506,84 @@ func _sounds_around() -> void:
 	await t.shot("sounds_around_map")
 	edits.undo()
 	ok("one step takes both back", mission.entry("places.rain") == null and mission.entry("sounds.rain_2") == null)
+	await _sounds_go_along(made)
+
+
+# Copied, played in a dry run, and taken away again.
+func _sounds_go_along(trigger: String) -> void:
+	desk.choose(["sounds.storm"])
+	var before: Dictionary = edits.scenario.duplicate(true)
+	await t.key(KEY_C, true)
+	await t.key(KEY_V, true)
+	var second: String = desk.chosen[0] if not desk.chosen.is_empty() else ""
+	ok("a sound can be copied, with its files: %s" % second, second != "sounds.storm" and second.begins_with("sounds.") and mission.entry(second).get("files") == mission.entry("sounds.storm").files)
+	edits.undo()
+	mission.change(trigger, {"when": {"after": "0:02"}, "do": [{"sound": "storm", "at": "church"}, {"wait": "0:03"}, {"stop_sound": "all"}]})
+	var text: String = w.carry.text_of([trigger])
+	var plan: Dictionary = w.late.call("with_it").new().plan(edits.scenario, ["sounds.storm"], edits.mentions, desk.map_data)
+	ok("without the sound, the step that plays it goes too, and the rest stays: %s" % [plan], plan.steps == 1 and plan.changed.has(trigger) and plan.changed[trigger].do.size() == 2)
+	edits.set_part(["sounds", "storm"], null)
+	var ids: Array = w.carry.put(w.carry.read(text), Vector2.INF)
+	ok("a trigger brings the sound it plays", ids.size() == 1 and mission.entry("sounds.storm") != null and mission.entry("sounds.storm").files.size() == 2)
+	var bad: Dictionary = w.carry.read(text.replace("media/thunder_1.ogg", "../thunder.ogg").replace("media/thunder_2.ogg", "media/not_there.ogg"))
+	ok("files that this pack hasn't got stay away", not bad.parts.sounds.storm.has("files"))
+	w.work_on(_dry_mission(), false)
+	w._close_picker()
+	w.save(func() -> void: pass)
+	w.set_work("mission")
+	await layer("music")
+	w.get_window().files_dropped.emit(PackedStringArray([t.at.path_join("around/rain.ogg")]))
+	await _files_are_in()
+	await t._wait(0.3)
+	ok("a file dropped into a new mission is a sound there", mission.entry("sounds.rain") == {"file": "media/rain.ogg"})
+	edits.rename("sounds.rain", "storm")
+	edits.set_part(["events", "storm"], {"when": {"after": "0:02"}, "do": [{"sound": "storm", "at": mission.ids("areas")[0].get_slice(".", 1)}, {"wait": "0:02"}, {"stop_sound": "all"}]})
+	w.dry_run()
+	await t._wait(0.3)
+	w.dry._goal = 8.0
+	while w.dry._goal > 0.0:
+		await t._wait(0.05)
+	var told := _texts(w.dry.side)
+	ok("the dry run says what is heard, and where", told.contains("Storm") and told.contains(mission.title("places." + str(mission.entry("events.storm").do[0].at))))
+	await t.shot("sounds_around_dry_run")
+	mission.change("sounds.storm", {"repeat": true})
+	mission.change("events.storm", {"do": [{"sound": "storm"}, {"music": "calm"}]})
+	edits.set_part(["music"], {"calm": {"file": "media/rain.ogg"}})
+	await t._wait(0.2)
+	w.dry.to_start()
+	w.dry._goal = 3.5
+	while w.dry._goal > 0.0:
+		await t._wait(0.05)
+	w.dry.play(true)
+	await t._wait(0.2)
+	ok("at 4 times the speed nothing is heard", w.dry._sound._run == null)
+	await t.push(say("dry.heard"))
+	for i in 40:
+		await t._wait(0.05)
+		if w.dry._sound._around != null and not w.dry._sound._around.heard().is_empty():
+			break
+	ok("at the usual speed it is, from where it would be by then: %s" % [w.dry._sound._around.heard()], w.dry._sound._around.heard() == ["storm"] and w.dry._sound._music.now().get("name") == "calm")
+	w.dry.play(false)
+	await t._wait(0.1)
+	ok("and a pause is quiet", w.dry._sound._run == null and w.dry._sound._around.heard().is_empty() and w.sound.music_now() == "")
+	w.dry.play(true)
+	await t._wait(0.1)
+	await t.shot("sounds_around_dry_run_heard")
+	var says: String = mission.ids("talks")[0]
+	mission.change(says, {"lines": mission.entry(says).lines.map(func(l: Dictionary) -> Dictionary: return l.merged({"voice": "media/rain.ogg"}))})
+	await t._wait(0.2)
+	w.dry.to_start()
+	w.dry._goal = 2.5
+	while w.dry._goal > 0.0:
+		await t._wait(0.05)
+	w.dry.play(true)
+	for i in 80:
+		await t._wait(0.05)
+		if w.sound.is_talking():
+			break
+	ok("a line is heard with its recording, at %.1f s" % w.dry.run.t, w.sound.is_talking() and not w.sound.is_noise())
+	w.leave_dry_run()
+	ok("nothing of it stays", w.dry._sound._around.heard().is_empty() and w.dry._sound._run == null)
 
 
 ## Files are looked through beside the window.

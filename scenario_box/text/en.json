@@ -3746,6 +3746,8 @@
   "map.dry.start_tip": "Begin again. What you let happen stays planned.",
   "map.dry.play": "Play",
   "map.dry.pause": "Pause",
+  "map.dry.heard": "1× with sound",
+  "map.dry.heard_tip": "As fast as in the battle. You hear the voices, the music and the sounds around, as loud as from above the middle of the map you see",
   "map.dry.play_tip": "Let the time run (Space)",
   "map.dry.through": "Play it through",
   "map.dry.through_tip": "It plays the players' part, too, from goal to goal the straight way, and tells how it ends and what never happened. Nobody fights, so it says nothing about how hard the mission is",

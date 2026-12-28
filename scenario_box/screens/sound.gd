@@ -11,9 +11,10 @@ const SETS := {"music": "music", "voices": "voices", "noises": "noises", "around
 const UNDER_VOICES := {"music": 0.4, "around": 0.5}     # how loud these stay while somebody speaks
 const STANDS_STILL := 0.3            # seconds without a step of the battle until a recording waits, too
 const SILENT := 0.0001
+const USUAL := {"voices": 100.0, "noises": 80.0, "music": 70.0, "sounds": 80.0, "signals": 25.0}      # what a player hears who has set nothing
 
 ## From the player's settings. One number from 0 to 100 for each name in SETS. Without `subtitles` a line's text goes while its recording plays.
-var volumes := {"voices": 100.0, "noises": 80.0, "music": 70.0, "sounds": 80.0, "signals": 25.0}
+var volumes := USUAL.duplicate()
 var subtitles := true
 
 var _voice: AudioStreamPlayer

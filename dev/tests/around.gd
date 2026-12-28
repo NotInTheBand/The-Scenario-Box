@@ -246,6 +246,26 @@ func test_not_too_many() -> void:
 	a.free()
 
 
+# A stranger's scenario may ask for a great many short ones, and somebody comes in hours later.
+func test_hours_later() -> void:
+	var a := new_around()
+	a.step(3600.0)
+	var short := sound(0.1)
+	for i in 40:
+		a.play(message({"n": i + 1}), {"repeat": true, "pause_up_to": "0:01"}, [short])
+	a._process(0.05)
+	check(a._all.any(func(e): return e.until < 3000.0) and a.get_child_count() == 0, "not all of it is worked out in one frame, and nothing is heard meanwhile")
+	for i in 400:
+		a._process(0.0)
+	check(a._all.all(func(e): return e.until > 3600.0), "then all are where they belong")
+	a.let_go()
+	var long := sound(20.0)
+	for i in 5:
+		a.play(message({"n": i + 1}), {"repeat": true}, [long])
+	check(a._all.all(func(e): return is_same(e.stream, a._all[0].stream)), "whatever goes on without an end is there once, however many play it")
+	a.free()
+
+
 func test_a_briefing() -> void:
 	var a := new_around()
 	a.play({"sound": "rain"}, {"repeat": true, "loudness": 40}, [sound(1.0)], false)

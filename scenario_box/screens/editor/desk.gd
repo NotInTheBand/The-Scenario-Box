@@ -2000,11 +2000,16 @@ func building_at(p: Vector2) -> Dictionary:
 	return house_at(p)
 
 
+## Whether this is an area so small that it stands for one building.
+func is_just_a_building(id: String) -> bool:
+	return mission.row_of(id) == "areas" and map_data.is_point(entry(id).get("at")) and map_data.width_of("places", entry(id)) <= AROUND_ONE * 2.0
+
+
 ## An area just around this building, the one that is there or a new one. Gives its id, "" with `edits.why` when there is no more room.
 func area_on_building(building: Dictionary) -> String:
 	var box: Rect2 = map_data.footprint(building)
 	for id in mission.ids("areas"):
-		if map_data.is_point(entry(id).get("at")) and map_data.width_of("places", entry(id)) <= AROUND_ONE * 2.0 and box.has_point(map_data.point(entry(id).at)):
+		if is_just_a_building(id) and box.has_point(map_data.point(entry(id).at)):
 			return id
 	var kind: String = kind_name("buildings", str(building.get("kind", "house")))
 	var town := town_at(box.get_center())

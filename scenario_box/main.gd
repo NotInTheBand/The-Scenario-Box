@@ -7,6 +7,13 @@ const STUCK := 300.0       # seconds without a step while a battle loads, until 
 # What nobody needs before the main menu stands there. First what the Scenarios page asks for.
 const LATER := ["format/reader.gd", "format/checker.gd", "format/map_check.gd", "format/script.gd", "format/check_job.gd", "format/relief.gd", "format/fords.gd", "format/pieces.gd", "story/engine.gd",
 	"share/versions.gd", "share/unzip.gd", "share/packer.gd"]
+# What Gods Eye View consists of, apart from everything in the folders `EYE_IN`. It is half of what the mod loads, and nobody can open it
+# at the main menu. One that is missing here still works, but then it is loaded together with others in one picture.
+const EYE := ["story/tell.gd", "edit/mentions.gd", "game/normal.gd", "game/live_view.gd", "game/marks.gd", "game/tags.gd", "game/spare.gd", "screens/editor/symbols.gd",
+	"assistant/commander.gd", "assistant/commander_eyes.gd", "assistant/commander_orders.gd", "assistant/folder.gd"]
+const EYE_IN := ["gods_eye", "screens/gods_eye"]
+const LOADS_FOR := 6        # milliseconds in a picture, for what is loaded at the main menu
+const IDLE_FOR := 1.0       # seconds without mouse or keys on the page, until the editor's parts are loaded ahead
 const KEY := KEY_F7        # opens the page when the button can't be put into the menu
 
 var api
@@ -40,6 +47,8 @@ var _reader: RefCounted
 var _to_start := {}        # the start that waits until its pack is checked
 var _to_choose := []       # pack and scenario that the manager asked for, until they are in the list
 var _unknown := {}
+var _news := false          # a pack is checked, and the page or window doesn't show it yet
+var _next_fill := 0         # when it may, in milliseconds
 var _looked := {}          # what the shelf found in the files that were chosen last
 var _looking := false      # it isn't done with them yet
 var _next_wish := 0.0
@@ -47,6 +56,12 @@ var _next_look := 0.0
 var _no_step := 0.0        # seconds since the loading battle said something
 var _hidden_notice := ""
 var _page_is := 0          # what the folders held when the page was filled
+var _eye_later := []       # and those of Gods Eye View
+var _has_eye := false      # it is there, or can't be
+var _is_prepared := false  # see `_prepare_page`
+var _prepares := false     # it is still going on
+var _idle_for := 0.0       # seconds
+var _mouse_was := Vector2.ZERO
 var _later := []          # parts still to load, see LATER
 var _pill: Variant = null  # DefiladeSE's button
 var _time_for_pill := 0
@@ -99,9 +114,7 @@ func _mod_init(the_api) -> void:
 	add_child(editor)
 	# DefiladeSE puts us into the tree only after this, so the window comes from there.
 	api.get_tree().root.files_dropped.connect(_dropped)
-	_add_eye()
-	_add_eye_card()
-	health.setup(battle, online, eye)
+	health.setup(battle, online)          # and once more with Gods Eye View, see `_finish_eye`
 	set_process(true)
 
 
@@ -172,6 +185,11 @@ func _load_parts() -> bool:
 		if _part(path) == null:
 			return false
 	_later = LATER + _part("screens/screens.gd").FILES.map(func(file: String) -> String: return "screens/%s.gd" % file)
+	_eye_later = EYE.duplicate()
+	for folder in EYE_IN:
+		for file in DirAccess.get_files_at(api.mod_dir.path_join(folder)):
+			if file.ends_with(".gd"):
+				_eye_later.append(folder.path_join(file))
 	if not _later.all(func(path: String) -> bool: return FileAccess.file_exists(api.mod_dir.path_join(path))):
 		return false
 	screens = _part("screens/screens.gd").new()
@@ -273,15 +291,57 @@ func _pace() -> float:
 	return settings.value("reading") / 100.0
 
 
-# Nobody should wait for these before the main menu, so they come afterwards, one in a frame. Whoever needs one sooner gets it at once.
+# Nobody should wait for these before the main menu, so they come afterwards, a few in a frame. Whoever needs one sooner gets it at once.
 func _load_later() -> void:
-	if _later.is_empty() or battle.is_ != battle.Is.IDLE or api.is_in_match():
+	if battle.is_ != battle.Is.IDLE or api.is_in_match() or online.is_in():
+		# A battle or lobby came first. There the host may want to look from above, or others ask for it.
+		_finish_eye()
 		return
-	var path: String = _later.pop_front()
-	if _part(path) == null:
-		_later = []
-		menu.let_go()              # a button that leads nowhere helps nobody
-		_note_error("A part of The Scenario Box is broken (%s). Install it again." % path)
+	var until := Time.get_ticks_msec() + LOADS_FOR
+	while not _later.is_empty():
+		var path: String = _later.pop_front()
+		if _part(path) == null:
+			_later = []
+			menu.let_go()              # a button that leads nowhere helps nobody
+			_note_error("A part of The Scenario Box is broken (%s). Install it again." % path)
+		if Time.get_ticks_msec() >= until:
+			return
+	while not _eye_later.is_empty():
+		_part(_eye_later.pop_front())  # without one of them only that part of the mode is off
+		if Time.get_ticks_msec() >= until:
+			return
+	_finish_eye()
+
+
+func _finish_eye() -> void:
+	if _has_eye:
+		return
+	_has_eye = true
+	_eye_later = []
+	_add_eye()
+	_add_eye_card()
+	health.setup(battle, online, eye)
+
+
+# Most who open the editor have looked at the page before. So its parts are loaded while they read and don't move anything, one in a frame.
+func _load_editor_ahead(seconds: float) -> void:
+	var mouse := get_viewport().get_mouse_position()
+	if not screens.page_is_in_front() or Input.is_anything_pressed() or mouse != _mouse_was or library.is_busy() or not _has_eye:
+		_idle_for = 0.0
+	_mouse_was = mouse
+	_idle_for += seconds
+	if _idle_for > IDLE_FOR:
+		editor.load_next()
+
+
+# While the main menu stands there, our own scenarios are checked on another core, so that the page is complete when it opens.
+func _prepare_page() -> void:
+	var at_menu: bool = menu.works and menu.menu_is_back() and battle.is_ == battle.Is.IDLE and not api.is_in_match() and not online.is_in()
+	if at_menu and _has_eye and not _is_prepared:
+		_is_prepared = true
+		_prepares = true
+		library.prepare(_folders().filter(func(place: Dictionary) -> bool: return place.get("ours", false)))
+	_prepares = _prepares and at_menu and library.is_busy()
 
 
 func _part(path: String) -> GDScript:
@@ -302,6 +362,7 @@ func _process(seconds: float) -> void:
 	_go_on_checking()
 	_go_on_looking()
 	_load_later()
+	_load_editor_ahead(seconds)
 	_next_look -= seconds
 	if _next_look <= 0.0:
 		_next_look = 0.5
@@ -384,7 +445,10 @@ func _add_eye() -> void:
 	eye_screen.covers_goals.connect(screens.cover_goals)
 	eye_screen.covers_top.connect(screens.top_is_taken)
 	eye_screen.keys_elsewhere = screens.answers_with_keys
-	eye.told.connect(eye_screen.show_message)
+	eye.told.connect(func(message: Dictionary) -> void:
+		# Whoever plays their first mission has enough to learn, so its key isn't named before they have seen an end.
+		if message.get("m") != "hint" or library.has_played():
+			eye_screen.show_message(message))
 
 
 # The switch in the lobby of a normal skirmish.
@@ -518,10 +582,14 @@ func _go_on_checking() -> void:
 	if not page:
 		_to_choose = []
 		_to_start = {}
-	if not page and not screens.together_is_open():
+	_prepare_page()
+	if not page and not screens.together_is_open() and not _prepares:
 		library.rest(not online.is_playing())        # a match may be waiting for its pack
-	if not library.tick():
+	_news = library.tick() or _news
+	if not _news or Time.get_ticks_msec() < _next_fill and not _is_awaited():
 		return
+	_news = false
+	var from := Time.get_ticks_msec()
 	if page:
 		_fill_page()
 		_choose_wanted()
@@ -529,6 +597,15 @@ func _go_on_checking() -> void:
 			_start(_to_start)
 	elif screens.together_is_open():
 		screens.renew_together(library.entries(_folders() + _received(), _running().keys(), false))
+	# With many packs one is done in every other picture, and showing them all takes longer than a picture. So most pictures stay free for it.
+	var now := Time.get_ticks_msec()
+	_next_fill = now + mini((now - from) * 8, 1000) if library.is_busy() else 0
+
+
+# Whether the player waits for just the pack that is ready now, or for the last one.
+func _is_awaited() -> bool:
+	return not library.is_busy() or not _to_start.is_empty() and library.checked(_place_of(_to_start.pack)) != null \
+		or not _to_choose.is_empty() and library.checked(_place_of(_to_choose[0])) != null
 
 
 # Without a scenario it is the first one of the pack, which has no name before the check is done.
@@ -1247,7 +1324,8 @@ func _unit_names() -> Dictionary:
 func _left(message: Dictionary) -> void:
 	screens.end_scenario()
 	# Whoever comes back from the end of a mission finds the next one of the campaign chosen, not the one they have just played.
-	if message.then in ["page", "menu"] and _next.has("campaign") and not _next.get("anew", false):
+	# The same goes for whoever begins the next one and leaves its briefing.
+	if not _next.is_empty() and (message.then == "next" or message.then in ["page", "menu"] and _next.has("campaign") and not _next.get("anew", false)):
 		screens.come_back_to(_next.pack, _next.scenario)
 	if message.then == "loaded":
 		# The player's own battle comes next. What isn't saved in the editor is kept.
@@ -1400,6 +1478,9 @@ func _said_online(message: Dictionary) -> bool:
 				online.leave_match()
 			"put_back":
 				return false
+		return true
+	if message.m == "leave" and _playing.has("others") and battle.is_ == battle.Is.LOADING:
+		online.stop_waiting()
 		return true
 	if message.m == "eye_ask":
 		screens.eye_asked(online.ask_eye([]))

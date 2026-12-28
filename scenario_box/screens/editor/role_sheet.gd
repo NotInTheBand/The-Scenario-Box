@@ -213,7 +213,7 @@ func chips(some: Array, take_out: Callable, add: String, others: Array, put_in: 
 			return
 		var all: Array = others.map(func(id: String) -> Array: return [id, mission.title(id), mission.about(id)])
 		if new_one.is_valid():
-			all.append(["", say("seat.new_group"), ""])
+			all.append(["", say("seat.new_group"), "", "", null, " ".join(mission.all_units().keys().map(mission.unit_name))])
 		sheet.window.blank.choose_from(more.get_global_rect(), all, say("list.search"), func(id: String) -> void:
 			if id == "":
 				new_one.call()
@@ -242,7 +242,7 @@ func _choices(id: String) -> void:
 	var mine: Array = mission.choices().filter(func(c: Dictionary) -> bool: return "seats." + c.seat == id)
 	for one in mine:
 		_choice(id, one, int(limits.get("answers_in_choice", 6)))
-	var more: Button = parts.button(say("seat.add_choice"), _new_choice.bind(id), "plus")
+	var more: Button = parts.button(say("seat.first_choice" if mine.is_empty() else "seat.add_choice"), _new_choice.bind(id), "plus")
 	more.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	more.disabled = mine.size() >= int(limits.get("choices_in_role", 3))
 	_all.add_child(more)
@@ -298,7 +298,8 @@ func _choice(id: String, one: Dictionary, most: int) -> void:
 		var groups := chips(there, func(g: String) -> void:
 			mission.set_picked_for(g, one.value, mission.picked_for(mission.entry(g), one.value).filter(func(w: Variant) -> bool: return not parts.same(w, word))),
 			say("seat.add_group"), mission.ids("groups").filter(func(g: String) -> bool: return not g in there), func(g: String) -> void:
-			mission.set_picked_for(g, one.value, mission.picked_for(mission.entry(g), one.value) + [word]))
+			mission.set_picked_for(g, one.value, mission.picked_for(mission.entry(g), one.value) + [word]),
+			_new_with_answer.bind(id, one.value, word, label))
 		groups.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		under.add_child(groups)
 		all.add_child(under)
@@ -307,6 +308,11 @@ func _choice(id: String, one: Dictionary, most: int) -> void:
 	more.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	more.disabled = one.of.size() >= most
 	all.add_child(more)
+
+
+# What an answer brings along mostly isn't on the map yet: which unit, then a click there, and back to the role.
+func _new_with_answer(id: String, value: String, word: Variant, beside: Control) -> void:
+	sheet.window.quick.new_group(beside.get_global_rect(), false, func(_made: String) -> void: sheet.window.choose_thing.call_deferred(id), id, {"with": {value: word}})
 
 
 # A name can't be empty. Then the one before comes back.

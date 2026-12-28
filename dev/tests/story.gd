@@ -1858,6 +1858,24 @@ func test_goals() -> void:
 	same(p.screens.size(), before, "silent after the end")
 
 
+## "Get everybody out": without a group it asks about all whom the players lead then, and one man isn't enough.
+func test_everybody_has_to_be_there() -> void:
+	for share in ["any", "half", "all"]:
+		var p := play({"ends_by": "events", "goals": {"out": {"do": "reach", "place": "hill", "share": share, "text": "Out"}}})
+		p.run(1)
+		var ours: Array = p.e.s.groups.keys().filter(func(n: String) -> bool: return p.e.s.groups[n].side == "west" and p.e.about_group(n).get("owner") == "player")
+		check(not ours.is_empty(), "somebody is led by the players")
+		p.f.places["west hill"] = 1
+		for n in ours:
+			p.f.places[n + " hill"] = 1 if n == ours[0] else 0
+		p.run(2)
+		same(p.e.report().goals.out, "done" if share == "any" else "open", "one man, %s of %s" % [share, ours])
+		for n in ours:
+			p.f.places[n + " hill"] = 100
+		p.run(2)
+		same(p.e.report().goals.out, "done", "all are there, " + share)
+
+
 ## "Hold the mill, or go home?" Nobody knows before whether the second goal will be there. So it doesn't hold up the victory
 ## while it waits, and the mission goes on once an answer has opened it.
 func test_a_goal_that_counts_once_it_is_open() -> void:

@@ -42,7 +42,7 @@ func takes(paths: Array) -> bool:
 	if strange.is_empty():
 		return false
 	var theirs := strange.filter(func(p: String) -> bool: return voices._lines.from_name(p).at != "")
-	if theirs.is_empty() and strange.size() < 2 and not voices._out and voices.again.is_empty():
+	if theirs.is_empty() and strange.size() < 2 and not voices._out and not all.any(func(l: Dictionary) -> bool: return l.has("again")):
 		return false                 # one sound with a name of its own is music, or something for later
 	open(sounds)
 	return true

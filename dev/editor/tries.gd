@@ -9346,6 +9346,21 @@ func _a_third_truck() -> void:
 	await escape(2)
 	ok("a third goes beside them", mission.add_or("events.one_lost", "when.all.1.any.0", {"after": "9:00"}) == "when.all.1.any.1" and mission.entry("events.one_lost").when.all[1].any.size() == 3)
 	ok("beside one that is turned round, too", mission.put_in("events.some", "when", {"not": {"half": "trucks"}}) != false and mission.add_or("events.some", "when.not", {"after": "9:00"}) == "when.any.1" and mission.entry("events.some").when.any[0] == {"not": {"half": "trucks"}})
+	# "The tank comes": typed by name, also when it still stands there from the start.
+	mission.add("groups", {"name": "Old tank", "side": "west", "owner": "player", "units": ["tank"], "at": [40, 200]}, "old_tank")
+	desk.choose(["groups.convoy"])
+	await t.key(KEY_T)
+	await t._wait(0.2)
+	await t.write("lost half")
+	await t.key(KEY_ENTER)
+	await t._wait(0.3)
+	await t.write("tank comes")
+	await t.key(KEY_ENTER)
+	await t._wait(0.4)
+	ok("who is sent by a trigger comes later", mission.ids("triggers").any(func(id: String) -> bool: return mission.entry(id).get("do") == [{"send": "old_tank"}]) and mission.entry("groups.old_tank").get("waits") == true)
+	await escape(2)
+	await t.key(KEY_Z, true)
+	ok("one step takes back both", not mission.entry("groups.old_tank").has("waits") and not JSON.stringify(mission.all_of("events")).contains("old_tank"))
 	# Whoever is picked by chance and sent then doesn't wait for a wave any more.
 	mission.add("groups", {"name": "Spare", "side": "east", "owner": "story", "units": ["rifles"], "at": [200, 200], "waits": true}, "spare")
 	var ready: RefCounted = w.ready_made

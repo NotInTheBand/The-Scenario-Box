@@ -292,6 +292,10 @@ func _things_to_do(id: String) -> Array:
 	for one in window._mission_sheet.all_words("steps"):
 		if not one[0] in here:
 			all.append([one[0] if one[0] is Dictionary else window._mission_sheet.fresh(one[0], "steps"), one[1], one[2], one[3]] + one.slice(4))
+	# Whoever is there from the start can come only then instead. Nobody who this is about, and only a few would want it.
+	for group in mission.ids("groups").slice(0, MOST):
+		if group != id and not mission._yes(mission.entry(group).get("waits")):
+			all.append([{"send": mission.name_of(group)}, say("then.send", {"who": mission.title(group)}), say("then.send_later"), say("then.by_name"), "", look.words.get("map.also.send", "")])
 	return all
 
 
@@ -312,6 +316,8 @@ func steps_by_name(trigger: String) -> Array:
 		# Whom it sends already isn't sent twice.
 		if waits and not _sends(mission.entry(trigger).get("do") if mission.entry(trigger) is Dictionary else null, "send", name, 0):
 			out.append([{"send": name}, say("then.send", who), "", head, "", look.words.get("map.also.send", "")])
+		elif not waits:
+			out.append([{"send": name}, say("then.send", who), say("then.send_later"), say("then.by_name"), "", look.words.get("map.also.send", "")])
 		if mission.leader(e) != "player":
 			out.append([{"order": name, "do": null}, say("then.order_one", who), "", head, "", look.words.get("map.also.order", "")])
 			out.append([{"remove": name}, say("then.remove", who), "", head, "", look.words.get("map.also.remove", "")])
@@ -490,7 +496,23 @@ func _make_trigger(named: String, condition: Dictionary, step: Dictionary, befor
 
 
 func _new_trigger(named: String, condition: Dictionary, step: Dictionary, before := Callable()) -> void:
-	var made := _make_trigger(named, condition, step, before)
+	var made := [""]
+	mission._as_one(say("do.change"), func() -> void:
+		made[0] = _make_trigger(named, condition, step, before)
+		if made[0] != "":
+			comes_later(step))
+	_show_new(made[0], condition)
+
+
+## Whoever is sent in can't stand there already, so they come later from now on.
+func comes_later(step: Dictionary) -> void:
+	var group: Variant = mission.entry("groups." + str(step.get("send")))
+	if step.get("send") is String and group is Dictionary and not mission._yes(group.get("waits")) and not mission._yes(step.get("anew")):
+		mission.change("groups." + step.send, {"waits": true})
+		window.toast(window._say("then.comes_later", {"who": mission.title("groups." + step.send)}))
+
+
+func _show_new(made: String, condition: Dictionary) -> void:
 	if made == "":
 		return
 	window.filling(made)

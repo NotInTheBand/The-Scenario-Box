@@ -36,6 +36,8 @@ func _tries() -> void:
 	if not "--no-art" in OS.get_cmdline_user_args():
 		_check("a mission of somebody else with the same name has none", screens.look.cover("/somewhere/mods/last_truck", "last_truck") == null
 			and screens.look.cover(box.path_join("examples/last_truck"), "../people/voss") == null)
+		for e in _list:
+			_check("%s has a cover" % e.scenario, screens.look.cover(e.pack, e.scenario) != null)
 	screens.show_page(_list)
 	await _wait(0.2)
 	var only: String = options.get("mission", "")

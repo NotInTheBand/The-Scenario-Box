@@ -5386,6 +5386,12 @@ func _music_queue() -> void:
 	desk.choose(["music.alarm"])
 	await t._wait(0.2)
 	ok("music that is chosen brings its tab to the front", media.open_tab == "music")
+	w._wait_check = 0.0
+	mission.change(id, {"for": "battle"})
+	await _until(func() -> bool: return w.found.any(func(f: Dictionary) -> bool: return f.get("id") == "music.alarm"))
+	ways = w.mend.ways(w.found.filter(func(f: Dictionary) -> bool: return f.get("id") == "music.alarm")[0])
+	ok("a second piece that nothing plays can be the one for a fight: %s" % [ways.map(func(way: Array) -> String: return way[0])], ways[0][0] == say("ready.fight_music") + " …" and ways.size() == 2)
+	mission.change(id, {"for": null})
 	mission.remove(["music.alarm"])
 	desk.choose([id])
 	await t._wait(0.2)

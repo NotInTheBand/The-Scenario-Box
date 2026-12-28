@@ -5558,6 +5558,37 @@ func _ready_sounds() -> void:
 	await escape(3)
 	for part in ["sounds", "events"]:
 		edits.set_part([part], before[part])
+	# The ready-made trigger, in a mission without a free sound.
+	edits.set_part(["sounds"], {})
+	await layer("music")
+	await t.push(say("media.tab.around"))
+	await t.push(say("new.sounds"))
+	await _take(say("ready_sound.rain"))
+	desk.choose([])
+	await t._wait(0.1)
+	await t.push(say("ready.warning") + " …")
+	await t._wait(0.2)
+	var ready: RefCounted = w.ready_made
+	ok("a siren that warns is offered under Sounds around: %s" % [ready.values], ready.is_open() and ready.which == "warning" and mission.is_enemy(mission.side_of("groups." + str(ready.values.who)) if not ready.values.who in desk.symbols.sides else ready.values.who))
+	ready.values["place"] = mission.name_of(mission.ids("areas")[0])
+	ready._fill()
+	await t._wait(0.1)
+	await t.shot("sounds_around_warning")
+	await t.push(say("blank.sound"))
+	await t._wait(0.2)
+	await _take("siren")
+	await t._wait(0.3)
+	await _take("siren")
+	await t._wait(0.3)
+	ok("a new sound goes into its blank: %s" % [ready.values], ready.is_open() and ready.values.sound == "siren" and not ready._go.disabled)
+	await t.shot("sounds_around_warning_full")
+	await t.push(say("ready.go"))
+	await t._wait(0.6)
+	var warns: Array = mission.ids("triggers").filter(func(id: String) -> bool: return mission.entry(id).get("folder") == say("ready.warning"))
+	ok("it is one trigger, without a mistake", warns.size() == 1 and not w.found.any(func(f: Dictionary) -> bool: return str(f.where).begins_with(warns[0])))
+	await escape(3)
+	for part in ["sounds", "events"]:
+		edits.set_part([part], before[part])
 
 
 # Copied, played in a dry run, and taken away again.
@@ -7420,6 +7451,7 @@ func _quick_ways() -> void:
 func _ready_made() -> void:
 	await _in_the_mission()
 	mission.add("music", {"file": "media/march.ogg"}, "march")
+	mission.add("sounds", {"file": "media/horn.ogg", "repeat": true}, "horn")
 	await layer("groups")
 	await look(0, 0, 1.6)
 	var ready: RefCounted = w.ready_made
@@ -7456,7 +7488,7 @@ func _ready_made() -> void:
 	edits.undo()
 	await _waves_from_nothing(ready)
 	_names_and_words()
-	var usual := {"what": "Boats leave in", "groups": ["patrol", "reserve"], "group": "lookout", "place": "bridge", "who": "west", "person": "hale", "text": "Here they come!", "question": "Hold or go?", "first": "Hold", "second": "Go", "ending": "lost", "time": "2:00", "count": 1, "music": "march", "calm": "none"}
+	var usual := {"what": "Boats leave in", "groups": ["patrol", "reserve"], "group": "lookout", "place": "bridge", "who": "west", "person": "hale", "text": "Here they come!", "question": "Hold or go?", "first": "Hold", "second": "Go", "ending": "lost", "time": "2:00", "count": 1, "music": "march", "calm": "none", "sound": "horn"}
 	for name in ready.ALL:
 		desk.choose([])
 		ready.open(name)
@@ -7478,6 +7510,7 @@ func _ready_made() -> void:
 		edits.undo()
 	mission.add("groups", {"side": "east", "units": ["rifles"], "at": [30, 30], "name": "Raiders", "waits": true}, "raiders")
 	desk.choose([])
+	ok("music for a fight never takes a sound", ready.ALL.has("fight_music") and w.quick._music("").map(func(o: Array) -> Dictionary: return o[0]) == [{"music": "march"}, {"sound": "horn"}])
 	# Ctrl+K knows what should happen, too, and asks when.
 	w.anything.open()
 	w.blank._find.text = "explosion"

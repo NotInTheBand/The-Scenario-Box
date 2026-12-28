@@ -55,6 +55,9 @@ func fill(all: VBoxContainer) -> void:
 	add.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	all.add_child(look.gap(4))
 	all.add_child(add)
+	var warn: Button = parts.button(say("ready.warning") + " …", func() -> void: window.ready_made.open("warning"), "plus", say("ready.warning.about"))
+	warn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	all.add_child(warn)
 
 
 func tools() -> Array:
@@ -62,7 +65,7 @@ func tools() -> Array:
 
 
 func entries() -> Array:
-	return mission.all_of("sounds").keys().map(func(n: Variant) -> String: return "sounds." + str(n)).filter(func(id: String) -> bool: return mission.entry(id) != null)
+	return mission.ids_of("sounds")
 
 
 func hint() -> String:

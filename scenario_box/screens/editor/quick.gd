@@ -305,10 +305,14 @@ func steps_by_name(trigger: String) -> Array:
 	return out + _music(say("then.by_name"))
 
 
-# Each piece of music by its name.
+# Each piece of music and each sound by its name.
 func _music(head: String) -> Array:
-	return mission.ids("music").slice(0, MOST).map(func(id: String) -> Array:
-		return [{"music": mission.name_of(id)}, say("then.music", {"what": mission.title(id)}), "", head, "", look.words.get("map.also.music", "")])
+	var out := []
+	for part in ["music", "sounds"]:
+		var word: String = part.trim_suffix("s")
+		for id in mission.ids_of(part).slice(0, MOST):
+			out.append([{word: mission.name_of(id)}, say("then." + word, {"what": mission.title(id)}), "", head, "", look.words.get("map.also." + word, "")])
+	return out
 
 
 ## What a trigger of this mission would most likely wait for: [[whom or what it is about, the condition, its words], ...]

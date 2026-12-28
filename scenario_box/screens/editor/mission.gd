@@ -89,6 +89,11 @@ func ids(row: String) -> Array:
 	return out
 
 
+## Only one part of a row, such as the music without the sounds around.
+func ids_of(part: String) -> Array:
+	return all_of(part).keys().map(func(n: Variant) -> String: return "%s.%s" % [part, n]).filter(func(id: String) -> bool: return entry(id) != null)
+
+
 ## What people read: its own name, or the one in the file, made readable.
 func title(id: String) -> String:
 	var e: Variant = entry(id)

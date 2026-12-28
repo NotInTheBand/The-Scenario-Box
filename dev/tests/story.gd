@@ -827,6 +827,18 @@ func test_music_for_a_fight() -> void:
 		same(heard.call(), part[2], part[3])
 
 
+## The trigger that `_make_warning` in the editor's ready.gd makes.
+func test_a_siren_that_warns() -> void:
+	var there := {"enters": "hill", "who": "us"}
+	var p := play({"sounds": {"siren": {"file": "a.ogg", "repeat": true}}, "events": {"e": {"when": there, "repeat": {"rest": "0:01"}, "do": [
+		{"sound": "siren", "at": "hill"}, {"wait_until": {"not": there}}, {"stop_sound": "siren", "at": "hill", "fade": "0:03"}, {"wait": "0:10"}]}}})
+	for part in [[false, 5, 0, 0, "nobody is there"], [true, 60, 1, 0, "one siren while they are there"], [false, 3, 1, 1, "it ends when they are gone"],
+			[true, 3, 1, 1, "back at once they don't start it again"], [true, 10, 2, 1, "but a little later"]]:
+		p.f.places["us hill"] = 3 if part[0] else 0
+		p.run(part[1])
+		same([p.shown("sound").size(), p.shown("sound_end").size()], [part[2], part[3]], part[4])
+
+
 func test_the_music_log_stays_small() -> void:
 	var p := play({"music": {"calm": {"files": ["a.ogg", "b.ogg"], "for": "battle"}}, "events": {"a": {"when": {"after": "0:01"}, "do": [{"repeat": [{"next_track": true}, {"music": "calm"}, {"music": "calm", "after": true}], "times": 100}]}}})
 	p.run(3)

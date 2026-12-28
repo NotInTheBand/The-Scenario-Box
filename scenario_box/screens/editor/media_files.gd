@@ -15,6 +15,7 @@ var all_in: VBoxContainer                # what the tab is made in
 var wave: OurWave                        # of the sound that is open
 
 var _finds := ""                        # only names with this in them, or what is used by such
+var newest := []                         # what was added last stands at the top
 var _unused_only := false
 var _shown := MOST_SHOWN
 var _lists: VBoxContainer               # the rows, which follow while somebody types
@@ -51,11 +52,6 @@ func fill(into: VBoxContainer) -> void:
 	var bytes: int = all.reduce(func(sum: int, f: Dictionary) -> int: return sum + f.bytes, 0)
 	if bytes > TOGETHER * 0.75:
 		all_in.add_child(look.paragraph(say("clip.together", {"mb": "%.1f" % (bytes / 1048576.0), "most": TOGETHER / 1048576}), 4, 14, look.WARN if bytes > TOGETHER else look.SOFT))
-	var idle := sounds.filter(func(f: Dictionary) -> bool: return not used.has(f.file))
-	if idle.size() > 1 and files.is_mine():
-		var clear: Button = parts.button(say("clip.remove_unused", {"count": idle.size()}), ask_remove_unused, "trash", say("clip.remove_unused_tip"))
-		clear.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-		all_in.add_child(clear)
 	if all.size() > FEW or _finds != "" or _unused_only:
 		var row: HFlowContainer = look.flow(10)
 		all_in.add_child(row)
@@ -71,6 +67,12 @@ func fill(into: VBoxContainer) -> void:
 			_unused_only = now
 			_shown = MOST_SHOWN
 			media.fill.call_deferred(), true))
+	# With many files only where they can be seen: the first thing after adding 200 shouldn't be a button that deletes them.
+	var idle := sounds.filter(func(f: Dictionary) -> bool: return not used.has(f.file))
+	if idle.size() > 1 and files.is_mine() and (_unused_only or all.size() <= FEW):
+		var clear: Button = parts.button(say("clip.remove_unused", {"count": idle.size()}), ask_remove_unused, "trash", say("clip.remove_unused_tip"))
+		clear.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		all_in.add_child(clear)
 	_lists = look.column(int(all_in.get_theme_constant("separation")))
 	all_in.add_child(_lists)
 	_fill_lists()
@@ -82,6 +84,7 @@ func _fill_lists() -> void:
 	var all: Array = files.media()
 	var some := all.filter(func(f: Dictionary) -> bool: return _is_wanted(f, used))
 	var is_part := some.size() < all.size()
+	some = some.filter(func(f: Dictionary) -> bool: return f.file in newest) + some.filter(func(f: Dictionary) -> bool: return not f.file in newest)
 	if is_part and some.is_empty():
 		_lists.add_child(look.paragraph(say("clip.none_like_it"), 2, 14, look.FAINT))
 		return
@@ -141,9 +144,11 @@ func _row(f: Dictionary, by: Array) -> void:
 	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(words)
 	words.add_child(look.paragraph(f.file.get_file(), 1, 15, look.INK, 560))
-	var about: String = look.clock(ceilf(f.seconds)) if is_sound else "%d × %d" % [f.size.x, f.size.y]
+	var about: String = (look.clock(roundf(f.seconds)) if f.seconds >= 9.95 else say("clip.seconds", {"seconds": parts.number_text(maxf(0.1, snappedf(f.seconds, 0.1)))})) if is_sound else "%d × %d" % [f.size.x, f.size.y]
 	if is_sound and not files.clip(f.file).is_empty():
 		about += " · " + _changed_words(files.clip(f.file))
+	if f.file in newest:
+		about = say("clip.new") + " · " + about
 	words.add_child(look.paragraph(about + " · " + (say("value.used", {"by": ", ".join(by.slice(0, 4)) + (" …" if by.size() > 4 else "")}) if not by.is_empty() else say("value.unused")), 2, 13, look.SOFT if not by.is_empty() else look.FAINT))
 	var warn := why
 	if warn == "" and f.bytes > files.most_to_send(f.kind):
@@ -327,6 +332,7 @@ func ask_remove_unused() -> void:
 		for f in _unused():
 			if not files.remove_media(f.file):
 				stayed += 1
+		_unused_only = false
 		media.fill()
 		if stayed > 0:
 			media.window.desk.tell(say("saved.failed"))], [say("pick.cancel"), Callable()]], true)

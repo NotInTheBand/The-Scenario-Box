@@ -289,8 +289,8 @@ A phone is good enough. Speak close to it, in a room with curtains or clothes, a
 - A recording that finds its line loses the silence in front and behind, and becomes about as loud as the others. The file itself never changes.
 - Edit beside a sound shows it from beginning to end. The loudspeaker of a line leads there, too. Pull the two lines to where it should begin and end, click to listen from there, and make it louder or softer with the slider. As recorded takes all of it back.
 - Record somebody on the radio plainly. The game makes it sound like a radio.
-- With many files, search for a name or for whoever uses it. "Used by nothing" shows only the rest.
-- Lines that were recorded once more leave their older files behind. Delete … sounds that nothing uses, under Files, clears them away at once.
+- With many files, search for a name or for whoever uses it. "Used by nothing" shows only the rest. What you added last stands at the top.
+- Lines that were recorded once more leave their older files behind. Delete … sounds that nothing uses, under Files, clears them away at once. With many files it is there once you press "Used by nothing".
 - Recordings that aren't .mp3 or .ogg become .qoa, a fifth of the size, and you hardly hear a difference. Size counts for friends who get the mission from you in the lobby: one sound can have 4 MB, all together 32 MB. That is about half an hour of recordings from a phone.
 
 ### Music

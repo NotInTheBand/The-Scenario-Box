@@ -384,7 +384,10 @@ func _add_eye() -> void:
 	eye_screen.covers_goals.connect(screens.cover_goals)
 	eye_screen.covers_top.connect(screens.top_is_taken)
 	eye_screen.keys_elsewhere = screens.answers_with_keys
-	eye.told.connect(eye_screen.show_message)
+	eye.told.connect(func(message: Dictionary) -> void:
+		# Whoever plays their first mission has enough to learn, so its key isn't named before they have seen an end.
+		if message.get("m") != "hint" or library.has_played():
+			eye_screen.show_message(message))
 
 
 # The switch in the lobby of a normal skirmish.

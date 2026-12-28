@@ -574,7 +574,9 @@ func quick(folder: String, what: String) -> void:
 
 func test_progress() -> void:
 	var lib := library()
+	check(not lib.has_played(), "nobody has played anything")
 	check(lib.remember("p", "a", "won", true, 90.0), "it is written down")
+	check(lib.has_played() and library().has_played(), "now somebody has, also in the next game")
 	check(lib.remember("p", "a", "lost", false, 10.0), "and again")
 	check(library().remember("p", "b", "won", true, 5.0), "by the next game, too")
 	var p = read(lib.progress_file)

@@ -8844,6 +8844,20 @@ func _three_fires() -> void:
 	var line: Dictionary = mission.all_of("talks").values()[0].lines[0]
 	ok("no enemy tells the players of it, but %s" % mission.title("people." + line.who), mission.entry("people." + line.who).side == "west")
 
+	# Whoever is sent in by a trigger can't stand there from the start.
+	var sends: String = mission.add("events", {"name": "Send them", "when": {"after": "1:00"}, "do": [{"send": null}]}, "sends")
+	w.blank.close()
+	desk.choose([sends])
+	await t._wait(0.2)
+	ok("the empty blank asks by itself", w.blank.is_open())
+	await t.write("sniper")
+	await t.key(KEY_ENTER)
+	await t._wait(0.2)
+	ok("the group that is sent comes later from now on", mission.entry(sends).do == [{"send": mission.name_of(came[0])}] and mission.entry(came[0]).get("waits") == true)
+	edits.undo()
+	ok("in one step", mission.entry(sends).do == [{"send": null}] and not mission.entry(came[0]).has("waits"))
+	mission.remove([sends])
+
 	# One more for each goal: a copy with another goal is called by it.
 	mission.add("values", {"name": "Fires", "type": "number", "start": 0}, "fires")
 	ok("whoever counts begins with one", w._mission_sheet.fresh("add", "steps").by == 1)

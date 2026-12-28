@@ -1,0 +1,401 @@
+{
+  "format": 1,
+  "needs_box": "0.1",
+  "languages": [
+    "en",
+    "de"
+  ],
+  "campaigns": [],
+  "scenarios": [
+    "corner_shop",
+    "request_hour",
+    "flash_and_bang",
+    "ghost_column",
+    "one_for_one",
+    "wet_feet",
+    "two_banks"
+  ],
+  "people": {
+    "cs_quill": {
+      "name": "@corner_shop.who.quill",
+      "side": "west",
+      "talking": "noises",
+      "noise": "gruff",
+      "noise_pitch": 85,
+      "picture": "media/corner_shop_quill.png"
+    },
+    "cs_pip": {
+      "name": "@corner_shop.who.pip",
+      "side": "west",
+      "talking": "noises",
+      "noise": "squeak",
+      "noise_pitch": 125,
+      "picture": "media/corner_shop_pip.png"
+    },
+    "cs_brusk": {
+      "name": "Capt. Brusk",
+      "side": "east",
+      "soldier": true,
+      "class": "cs_guard",
+      "talking": "noises",
+      "noise": "blip",
+      "leader": true,
+      "protected": "wounded_only",
+      "sign": "always",
+      "if_dead": "nobody",
+      "picture": "media/corner_shop_brusk.png"
+    },
+    "rh_mina": {
+      "name": "Mina",
+      "side": "west",
+      "soldier": true,
+      "if_dead": "rh_dace",
+      "protected": "full",
+      "sign": "own_side",
+      "noise": "soft",
+      "noise_pitch": 125,
+      "picture": "media/request_hour_mina.png"
+    },
+    "rh_dace": {
+      "name": "Sgt. Dace",
+      "side": "west",
+      "soldier": true,
+      "if_dead": "rh_mina",
+      "leader": true,
+      "noise": "gruff",
+      "noise_pitch": 85,
+      "picture": "media/request_hour_dace.png"
+    },
+    "fb_tamm": {
+      "name": "Sgt. Tamm",
+      "side": "west",
+      "soldier": true,
+      "leader": true,
+      "noise": "gruff",
+      "if_dead": "fb_wick",
+      "picture": "media/flash_and_bang_tamm.png"
+    },
+    "fb_wick": {
+      "name": "Wick",
+      "side": "west",
+      "soldier": true,
+      "noise": "whisper",
+      "if_dead": "fb_tamm",
+      "picture": "media/flash_and_bang_wick.png"
+    },
+    "fb_sanna": {
+      "name": "Sanna, medic",
+      "side": "west",
+      "noise": "soft",
+      "picture": "media/flash_and_bang_sanna.png"
+    },
+    "fb_chief": {
+      "name": "Mortar chief",
+      "side": "east",
+      "soldier": true,
+      "leader": true,
+      "sign": "never",
+      "if_dead": "nobody"
+    },
+    "gc_odry": {
+      "name": "Pim Odry",
+      "side": "east",
+      "noise": "gruff",
+      "noise_pitch": 115,
+      "picture": "media/ghost_column_odry.png"
+    },
+    "gc_marrick": {
+      "name": "Capt. Marrick",
+      "side": "east",
+      "noise": "mumble",
+      "noise_pitch": 95,
+      "picture": "media/ghost_column_marrick.png"
+    },
+    "gc_falk": {
+      "name": "Maj. Falk",
+      "side": "west",
+      "noise": "soft",
+      "noise_pitch": 75,
+      "picture": "media/ghost_column_falk.png"
+    },
+    "oo_adair": {
+      "name": "Gen. Adair",
+      "side": "west",
+      "if_dead": "nobody",
+      "noise": "soft",
+      "noise_pitch": 80,
+      "picture": "media/one_for_one_adair.png"
+    },
+    "oo_ruvo": {
+      "name": "Capt. Ruvo",
+      "side": "east",
+      "if_dead": "nobody",
+      "noise": "gruff",
+      "noise_pitch": 85,
+      "picture": "media/one_for_one_ruvo.png"
+    },
+    "oo_vey": {
+      "name": "Vey, reporter",
+      "side": "west",
+      "if_dead": "nobody",
+      "noise": "mumble",
+      "noise_pitch": 120,
+      "picture": "media/one_for_one_vey.png"
+    },
+    "oo_toby": {
+      "name": "Pvt. Toby",
+      "side": "west",
+      "if_dead": "nobody",
+      "soldier": true,
+      "class": "oo_ours",
+      "sign": "always",
+      "temper": "steady",
+      "noise": "squeak",
+      "noise_pitch": 90,
+      "picture": "media/one_for_one_toby.png"
+    },
+    "oo_bram": {
+      "name": "Cpl. Bram",
+      "side": "west",
+      "if_dead": "nobody",
+      "soldier": true,
+      "class": "oo_ours",
+      "sign": "always",
+      "temper": "steady",
+      "noise": "mumble",
+      "noise_pitch": 75,
+      "picture": "media/one_for_one_bram.png"
+    },
+    "oo_amsel": {
+      "name": "Lt. Amsel",
+      "side": "west",
+      "if_dead": "nobody",
+      "soldier": true,
+      "class": "oo_ours",
+      "sign": "always",
+      "temper": "steady",
+      "noise": "mumble",
+      "noise_pitch": 105,
+      "picture": "media/one_for_one_amsel.png"
+    },
+    "oo_oskar": {
+      "name": "Oskar",
+      "side": "west",
+      "if_dead": "nobody",
+      "soldier": true,
+      "class": "oo_theirs",
+      "sign": "always",
+      "temper": "steady",
+      "noise": "gruff",
+      "noise_pitch": 110,
+      "picture": "media/one_for_one_oskar.png"
+    },
+    "oo_luzi": {
+      "name": "Luzi",
+      "side": "west",
+      "if_dead": "nobody",
+      "soldier": true,
+      "class": "oo_theirs",
+      "sign": "always",
+      "temper": "steady",
+      "noise": "soft",
+      "noise_pitch": 125,
+      "picture": "media/one_for_one_luzi.png"
+    },
+    "oo_dario": {
+      "name": "Dario",
+      "side": "west",
+      "if_dead": "nobody",
+      "soldier": true,
+      "class": "oo_theirs",
+      "sign": "always",
+      "temper": "steady",
+      "noise": "whisper",
+      "noise_pitch": 100,
+      "picture": "media/one_for_one_dario.png"
+    },
+    "wf_tolland": {
+      "name": "Sgt. Tolland",
+      "side": "west",
+      "soldier": true,
+      "leader": true,
+      "skill": "seasoned",
+      "if_dead": "wf_kes",
+      "noise": "gruff",
+      "picture": "media/wet_feet_tolland.png"
+    },
+    "wf_kes": {
+      "name": "Kes, reed cutter",
+      "side": "west",
+      "noise": "whisper",
+      "picture": "media/wet_feet_kes.png"
+    },
+    "wf_aune": {
+      "name": "Aune, dike keeper",
+      "side": "west",
+      "noise": "soft",
+      "picture": "media/wet_feet_aune.png"
+    },
+    "wf_pell": {
+      "name": "Old Pell, driver",
+      "side": "west",
+      "noise": "mumble",
+      "noise_pitch": 120,
+      "picture": "media/wet_feet_pell.png"
+    },
+    "tb_harl": {
+      "name": "Sgt. Harl",
+      "side": "west",
+      "soldier": true,
+      "leader": true,
+      "skill": "seasoned",
+      "if_dead": "tb_oda",
+      "picture": "media/two_banks_harl.png"
+    },
+    "tb_ivo": {
+      "name": "Sgt. Ivo",
+      "side": "west",
+      "soldier": true,
+      "leader": true,
+      "skill": "seasoned",
+      "if_dead": "tb_oda",
+      "noise": "gruff",
+      "picture": "media/two_banks_ivo.png"
+    },
+    "tb_oda": {
+      "name": "Oda, who drives the school",
+      "side": "west",
+      "picture": "media/two_banks_oda.png"
+    },
+    "tb_lotte": {
+      "name": "Lotte, aged nine",
+      "side": "west",
+      "noise": "squeak",
+      "picture": "media/two_banks_girl.png"
+    }
+  },
+  "unit_types": {
+    "cs_early": {
+      "from": "rifles",
+      "name": "@corner_shop.unit.early",
+      "skill": "green",
+      "speed": 120,
+      "nerve": 60,
+      "uniform": 1
+    },
+    "cs_quiet": {
+      "from": "recon",
+      "name": "@corner_shop.unit.quiet",
+      "skill": "veteran",
+      "sight": 130,
+      "uniform": 2
+    },
+    "cs_heavy": {
+      "from": "rifles",
+      "name": "@corner_shop.unit.heavy",
+      "health": 150,
+      "speed": 80,
+      "nerve": 150,
+      "men": [
+        "gunner",
+        "gunner",
+        "rifleman",
+        "rifleman",
+        "medic",
+        "rifleman"
+      ],
+      "uniform": 3
+    },
+    "cs_smoky": {
+      "from": "rifles",
+      "name": "@corner_shop.unit.smoky",
+      "smokes": 4,
+      "aggression": 150,
+      "uniform": 4
+    },
+    "cs_guard": {
+      "from": "rifles",
+      "name": "@corner_shop.unit.guard",
+      "skill": "veteran",
+      "uniform": 5
+    },
+    "cs_milo": {
+      "from": "mg",
+      "name": "@corner_shop.unit.milo",
+      "skill": "seasoned",
+      "health": 130
+    },
+    "rh_presenter": {
+      "from": "rifles",
+      "name": "@request_hour.unit.presenter",
+      "men": [
+        "rifleman"
+      ],
+      "skill": "green",
+      "health": 150,
+      "grenades": 0
+    },
+    "rh_quarryman": {
+      "from": "rifles",
+      "name": "@request_hour.unit.quarryman",
+      "men": [
+        "rifleman",
+        "rifleman",
+        "engineer",
+        "rifleman"
+      ],
+      "skill": "trained",
+      "nerve": 130
+    },
+    "oo_ours": {
+      "from": "rifles",
+      "name": "@one_for_one.unit.ours",
+      "men": [
+        "rifleman"
+      ],
+      "uniform": 1,
+      "nerve": 200,
+      "aggression": 0,
+      "discipline": 200,
+      "magazines": 0,
+      "grenades": 0,
+      "smokes": 0
+    },
+    "oo_theirs": {
+      "from": "oo_ours",
+      "name": "@one_for_one.unit.theirs",
+      "uniform": 4
+    },
+    "oo_kolb": {
+      "from": "rifles",
+      "name": "@one_for_one.unit.kolb",
+      "men": [
+        "marksman",
+        "rifleman"
+      ],
+      "skill": "trained",
+      "uniform": 5,
+      "nerve": 70
+    },
+    "wf_locals": {
+      "from": "rifles",
+      "name": "@wet_feet.unit.locals",
+      "skill": "green",
+      "uniform": 2
+    },
+    "wf_waders": {
+      "from": "rifles",
+      "name": "@wet_feet.unit.waders",
+      "men": [
+        "rifleman",
+        "gunner",
+        "rifleman",
+        "rifleman",
+        "medic"
+      ],
+      "skill": "trained",
+      "grenades": 1,
+      "uniform": 3
+    }
+  }
+}

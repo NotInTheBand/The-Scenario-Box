@@ -1,0 +1,4130 @@
+{
+  "format": 1,
+  "version": "0.1",
+  "desk": {
+    "demo": "one_for_one"
+  },
+  "title": "@one_for_one.title",
+  "about": "@one_for_one.about",
+  "minutes": 8,
+  "difficulty": {
+    "easy": {
+      "ours": {
+        "health": 130,
+        "nerve": 130
+      },
+      "theirs": {
+        "accuracy": 75,
+        "reaction": 75
+      }
+    },
+    "hard": {},
+    "says": {
+      "easy": "@one_for_one.easy",
+      "hard": "@one_for_one.hard"
+    }
+  },
+  "tried_with": [],
+  "needs": [],
+  "note": "Shows a truce: one number (nerves) that nearly every trigger reads or changes, six named people, two questions whose price comes later, and a second stage that only begins if the truce breaks. The land is drawn. x grows to the east, z to the south.",
+  "talking": "mixed",
+  "map": {
+    "code": "A1-0C2T-R0H0W1-F-BX",
+    "buildings": {
+      "toll_west": {
+        "kind": "house",
+        "at": [
+          -88,
+          20
+        ],
+        "size": [
+          9,
+          8
+        ],
+        "facing": 0,
+        "floors": 1,
+        "seed": 4
+      },
+      "toll_east": {
+        "kind": "house",
+        "at": [
+          90,
+          -19
+        ],
+        "size": [
+          9,
+          8
+        ],
+        "facing": 180,
+        "floors": 1,
+        "seed": 9
+      },
+      "ferry_shed": {
+        "kind": "barn",
+        "at": [
+          -78,
+          -74
+        ],
+        "size": [
+          11,
+          7
+        ],
+        "facing": 90,
+        "seed": 3
+      }
+    },
+    "props": {
+      "wall_west_1": {
+        "kind": "stone_wall",
+        "points": [
+          [
+            -62,
+            -12
+          ],
+          [
+            -60,
+            -34
+          ]
+        ],
+        "tall": 1.1
+      },
+      "wall_west_2": {
+        "kind": "stone_wall",
+        "points": [
+          [
+            -62,
+            14
+          ],
+          [
+            -64,
+            38
+          ]
+        ],
+        "tall": 1.1
+      },
+      "wall_east_1": {
+        "kind": "stone_wall",
+        "points": [
+          [
+            64,
+            -12
+          ],
+          [
+            62,
+            -32
+          ]
+        ],
+        "tall": 1.1
+      },
+      "wall_east_2": {
+        "kind": "stone_wall",
+        "points": [
+          [
+            64,
+            14
+          ],
+          [
+            66,
+            36
+          ]
+        ],
+        "tall": 1.1
+      },
+      "crates": {
+        "kind": "crates",
+        "at": [
+          -74,
+          18
+        ],
+        "seed": 2
+      },
+      "crates_east": {
+        "kind": "crates",
+        "at": [
+          76,
+          -18
+        ],
+        "seed": 5
+      },
+      "old_car": {
+        "kind": "car",
+        "at": [
+          92,
+          22
+        ],
+        "facing": 90,
+        "seed": 3
+      },
+      "oak_west": {
+        "kind": "tree",
+        "at": [
+          -122,
+          16
+        ],
+        "tall": 11,
+        "seed": 5
+      },
+      "oak_east": {
+        "kind": "tree",
+        "at": [
+          126,
+          -16
+        ],
+        "tall": 10,
+        "seed": 8
+      }
+    },
+    "country": {
+      "towns": {
+        "ferry_end": {
+          "kind": "town",
+          "at": [
+            -440,
+            92
+          ],
+          "radius": 50,
+          "name": "Ferry End",
+          "seed": 14
+        }
+      },
+      "roads": {
+        "main_road": {
+          "points": [
+            [
+              -640,
+              36
+            ],
+            [
+              -440,
+              24
+            ],
+            [
+              -300,
+              14
+            ],
+            [
+              -120,
+              2
+            ],
+            [
+              -34,
+              0
+            ],
+            [
+              34,
+              0
+            ],
+            [
+              120,
+              2
+            ],
+            [
+              300,
+              12
+            ],
+            [
+              640,
+              -10
+            ]
+          ]
+        }
+      },
+      "rivers": {
+        "river": {
+          "points": [
+            [
+              -40,
+              -640
+            ],
+            [
+              -24,
+              -360
+            ],
+            [
+              8,
+              -190
+            ],
+            [
+              0,
+              -60
+            ],
+            [
+              0,
+              60
+            ],
+            [
+              -10,
+              200
+            ],
+            [
+              26,
+              400
+            ],
+            [
+              10,
+              640
+            ]
+          ],
+          "width": 22,
+          "banks": "reeds"
+        }
+      },
+      "hills": {
+        "ferry_hill": {
+          "kind": "hill",
+          "points": [
+            [
+              -150,
+              -215
+            ],
+            [
+              -172,
+              -300
+            ]
+          ],
+          "width": 190,
+          "height": 18,
+          "top": 25
+        },
+        "camp_rise": {
+          "kind": "hill",
+          "points": [
+            [
+              -205,
+              96
+            ],
+            [
+              -215,
+              190
+            ]
+          ],
+          "width": 130,
+          "height": 10,
+          "top": 25
+        },
+        "east_ridge": {
+          "kind": "hill",
+          "points": [
+            [
+              248,
+              -190
+            ],
+            [
+              255,
+              -85
+            ],
+            [
+              250,
+              90
+            ],
+            [
+              240,
+              190
+            ]
+          ],
+          "width": 150,
+          "height": 14,
+          "top": 20
+        }
+      },
+      "woods": {
+        "ferry_wood": {
+          "outline": [
+            [
+              -115,
+              -295
+            ],
+            [
+              -119,
+              -264
+            ],
+            [
+              -143,
+              -244
+            ],
+            [
+              -172,
+              -233
+            ],
+            [
+              -203,
+              -241
+            ],
+            [
+              -219,
+              -268
+            ],
+            [
+              -226,
+              -295
+            ],
+            [
+              -229,
+              -328
+            ],
+            [
+              -201,
+              -345
+            ],
+            [
+              -172,
+              -352
+            ],
+            [
+              -138,
+              -354
+            ],
+            [
+              -120,
+              -325
+            ]
+          ],
+          "density": 80
+        },
+        "south_copse": {
+          "outline": [
+            [
+              -68,
+              190
+            ],
+            [
+              -75,
+              219
+            ],
+            [
+              -96,
+              238
+            ],
+            [
+              -124,
+              240
+            ],
+            [
+              -145,
+              219
+            ],
+            [
+              -155,
+              190
+            ],
+            [
+              -139,
+              166
+            ],
+            [
+              -123,
+              146
+            ],
+            [
+              -96,
+              140
+            ],
+            [
+              -75,
+              161
+            ]
+          ],
+          "density": 60
+        },
+        "east_wood": {
+          "outline": [
+            [
+              456,
+              -150
+            ],
+            [
+              444,
+              -123
+            ],
+            [
+              426,
+              -97
+            ],
+            [
+              390,
+              -97
+            ],
+            [
+              355,
+              -99
+            ],
+            [
+              333,
+              -122
+            ],
+            [
+              329,
+              -150
+            ],
+            [
+              330,
+              -179
+            ],
+            [
+              360,
+              -195
+            ],
+            [
+              390,
+              -208
+            ],
+            [
+              421,
+              -196
+            ],
+            [
+              443,
+              -176
+            ]
+          ],
+          "density": 70
+        },
+        "west_wood": {
+          "outline": [
+            [
+              -295,
+              -150
+            ],
+            [
+              -295,
+              -118
+            ],
+            [
+              -328,
+              -105
+            ],
+            [
+              -359,
+              -94
+            ],
+            [
+              -385,
+              -113
+            ],
+            [
+              -403,
+              -136
+            ],
+            [
+              -413,
+              -167
+            ],
+            [
+              -386,
+              -188
+            ],
+            [
+              -359,
+              -205
+            ],
+            [
+              -326,
+              -199
+            ],
+            [
+              -301,
+              -179
+            ]
+          ],
+          "density": 65
+        }
+      },
+      "fields": {
+        "meadow": {
+          "kind": "green",
+          "outline": [
+            [
+              -300,
+              -110
+            ],
+            [
+              -190,
+              -115
+            ],
+            [
+              -185,
+              -20
+            ],
+            [
+              -300,
+              -15
+            ]
+          ]
+        },
+        "stubble": {
+          "kind": "stubble",
+          "outline": [
+            [
+              84,
+              60
+            ],
+            [
+              165,
+              55
+            ],
+            [
+              160,
+              160
+            ],
+            [
+              80,
+              165
+            ]
+          ]
+        }
+      },
+      "plateaus": {},
+      "starts": {
+        "west_start": {
+          "at": [
+            -330,
+            60
+          ],
+          "side": "west"
+        },
+        "east_start": {
+          "at": [
+            440,
+            20
+          ],
+          "side": "east"
+        }
+      }
+    }
+  },
+  "sides": {
+    "west": {
+      "led_by": "players"
+    },
+    "east": {
+      "led_by": "story"
+    }
+  },
+  "seats": {
+    "leader": {
+      "side": "west",
+      "name": "@one_for_one.seat",
+      "troops": "@one_for_one.troops"
+    }
+  },
+  "stages": [
+    "truce",
+    "fight"
+  ],
+  "lists": {
+    "armed": [
+      "squad_1",
+      "squad_2",
+      "gunners",
+      "carrier"
+    ],
+    "platoon": [
+      "squad_1",
+      "squad_2",
+      "gunners"
+    ],
+    "company": [
+      "company_1",
+      "company_2"
+    ]
+  },
+  "places": {
+    "camp": {
+      "at": [
+        -285,
+        70
+      ],
+      "radius": 28
+    },
+    "camp_road": {
+      "at": [
+        -530,
+        29
+      ],
+      "radius": 14
+    },
+    "no_rifles": {
+      "at": [
+        -34,
+        0
+      ],
+      "radius": 48
+    },
+    "lorry_near": {
+      "at": [
+        -34,
+        0
+      ],
+      "radius": 72
+    },
+    "west_gate": {
+      "at": [
+        -84,
+        1
+      ],
+      "radius": 12
+    },
+    "east_gate": {
+      "at": [
+        84,
+        1
+      ],
+      "radius": 12
+    },
+    "east_bank": {
+      "at": [
+        92,
+        0
+      ],
+      "radius": 45
+    },
+    "bridge": {
+      "at": [
+        0,
+        0
+      ],
+      "radius": 32
+    },
+    "middle": {
+      "at": [
+        0,
+        0
+      ],
+      "radius": 12
+    },
+    "by_oskar": {
+      "around": "oo_oskar",
+      "radius": 14
+    },
+    "hill_top": {
+      "at": [
+        -175,
+        -300
+      ],
+      "radius": 26
+    },
+    "around_hill": {
+      "at": [
+        -175,
+        -300
+      ],
+      "radius": 190
+    },
+    "hill_edge": {
+      "at": [
+        -138,
+        -205
+      ],
+      "radius": 18
+    },
+    "behind_ridge": {
+      "at": [
+        370,
+        -20
+      ],
+      "radius": 28
+    },
+    "behind_ridge_2": {
+      "at": [
+        360,
+        70
+      ],
+      "radius": 24
+    },
+    "west_road": {
+      "at": [
+        -300,
+        15
+      ],
+      "radius": 30
+    },
+    "ridge": {
+      "at": [
+        228,
+        30
+      ],
+      "radius": 22
+    },
+    "lorry_start": {
+      "at": [
+        -478,
+        26
+      ],
+      "radius": 14
+    },
+    "east_away": {
+      "at": [
+        320,
+        12
+      ],
+      "radius": 25
+    }
+  },
+  "values": {
+    "nerves": {
+      "type": "number",
+      "start": 20,
+      "least": 0,
+      "most": 100,
+      "note": "How nervous the other bank is. Nearly every trigger reads it or changes it. At 100 the truce is over"
+    },
+    "noon": {
+      "type": "number",
+      "start": 720,
+      "least": 0,
+      "most": 900,
+      "note": "Seconds until the truce ends"
+    },
+    "pair": {
+      "type": "number",
+      "start": 0,
+      "least": 0,
+      "most": 3,
+      "note": "How many pairs were sent"
+    },
+    "home": {
+      "type": "number",
+      "start": 0,
+      "least": 0,
+      "most": 3,
+      "note": "How many of our three are back"
+    },
+    "walking": {
+      "type": "switch",
+      "start": false,
+      "note": "Two people are on the bridge"
+    },
+    "ready": {
+      "type": "switch",
+      "start": true,
+      "note": "The next pair may be sent"
+    },
+    "told": {
+      "type": "switch",
+      "start": false,
+      "note": "Ruvo knows about Ferry Hill"
+    },
+    "hill_safe": {
+      "type": "switch",
+      "start": false,
+      "note": "Kolb's people are gone from the hill, or have given up"
+    },
+    "shots": {
+      "type": "switch",
+      "start": false,
+      "note": "Somebody fired this morning"
+    },
+    "asked_him": {
+      "type": "switch",
+      "start": false
+    },
+    "dario_stays": {
+      "type": "switch",
+      "start": false
+    },
+    "said_waiting": {
+      "type": "number",
+      "start": 0,
+      "least": 0,
+      "most": 3,
+      "note": "Which reminder comes next"
+    },
+    "chats": {
+      "type": "number",
+      "start": 0,
+      "least": 0,
+      "most": 3,
+      "note": "How often they talked"
+    },
+    "reserve_here": {
+      "type": "switch",
+      "start": false
+    },
+    "tense": {
+      "type": "switch",
+      "start": false,
+      "note": "Which music plays"
+    },
+    "over": {
+      "type": "switch",
+      "start": false,
+      "note": "An ending has begun, so no other one may"
+    }
+  },
+  "groups": {
+    "squad_1": {
+      "side": "west",
+      "units": [
+        "rifles:8"
+      ],
+      "at": "camp",
+      "seat": "leader"
+    },
+    "squad_2": {
+      "side": "west",
+      "units": [
+        "rifles:8"
+      ],
+      "at": "camp",
+      "seat": "leader"
+    },
+    "gunners": {
+      "side": "west",
+      "units": [
+        "mg"
+      ],
+      "at": "camp",
+      "seat": "leader"
+    },
+    "medic": {
+      "side": "west",
+      "units": [
+        "medic"
+      ],
+      "at": "west_gate",
+      "seat": "leader"
+    },
+    "carrier": {
+      "side": "west",
+      "units": [
+        "apc"
+      ],
+      "at": "camp_road",
+      "seat": "leader",
+      "waits": true,
+      "note": "The reserve. Comes early if the player calls for it, or a while after the truce breaks"
+    },
+    "toby_walks": {
+      "side": "west",
+      "units": [],
+      "people": [
+        "oo_toby"
+      ],
+      "at": "east_gate",
+      "owner": "story",
+      "waits": true,
+      "order": {
+        "do": "move",
+        "place": "west_gate"
+      }
+    },
+    "bram_walks": {
+      "side": "west",
+      "units": [],
+      "people": [
+        "oo_bram"
+      ],
+      "at": "east_gate",
+      "owner": "story",
+      "waits": true,
+      "order": {
+        "do": "move",
+        "place": "west_gate"
+      }
+    },
+    "amsel_walks": {
+      "side": "west",
+      "units": [],
+      "people": [
+        "oo_amsel"
+      ],
+      "at": "east_gate",
+      "owner": "story",
+      "waits": true,
+      "order": {
+        "do": "move",
+        "place": "west_gate"
+      }
+    },
+    "oskar_walks": {
+      "side": "west",
+      "units": [],
+      "people": [
+        "oo_oskar"
+      ],
+      "at": "west_gate",
+      "owner": "story",
+      "waits": true,
+      "order": {
+        "do": "move",
+        "place": "east_gate"
+      },
+      "note": "On our side in the file, or both sides would shoot at him as an enemy"
+    },
+    "luzi_walks": {
+      "side": "west",
+      "units": [],
+      "people": [
+        "oo_luzi"
+      ],
+      "at": "west_gate",
+      "owner": "story",
+      "waits": true,
+      "order": {
+        "do": "move",
+        "place": "east_gate"
+      }
+    },
+    "dario_walks": {
+      "side": "west",
+      "units": [],
+      "people": [
+        "oo_dario"
+      ],
+      "at": "west_gate",
+      "owner": "story",
+      "waits": true,
+      "order": {
+        "do": "move",
+        "place": "east_gate"
+      }
+    },
+    "kolbs_people": {
+      "side": "east",
+      "units": [
+        "oo_kolb:5"
+      ],
+      "at": "hill_top",
+      "owner": "story",
+      "order": {
+        "do": "hold",
+        "place": "hill_top",
+        "quiet": true
+      }
+    },
+    "lorry": {
+      "side": "east",
+      "units": [
+        "truck",
+        "oo_kolb:5"
+      ],
+      "at": "lorry_start",
+      "owner": "story",
+      "waits": true,
+      "with": {
+        "difficulty": "hard"
+      },
+      "order": {
+        "do": "attack",
+        "place": "no_rifles"
+      }
+    },
+    "company_1": {
+      "side": "east",
+      "units": [
+        "rifles:8"
+      ],
+      "at": "behind_ridge",
+      "owner": "story",
+      "waits": true,
+      "order": {
+        "do": "hold",
+        "place": "east_bank"
+      }
+    },
+    "company_2": {
+      "side": "east",
+      "units": [
+        "rifles:6"
+      ],
+      "at": "behind_ridge_2",
+      "owner": "story",
+      "waits": true,
+      "order": {
+        "do": "hold",
+        "place": "east_bank"
+      }
+    },
+    "their_gun": {
+      "side": "east",
+      "units": [
+        "mg"
+      ],
+      "at": "ridge",
+      "owner": "story",
+      "waits": true,
+      "note": "Only comes if the player told Ruvo about the hill",
+      "order": {
+        "do": "hold",
+        "place": "ridge"
+      }
+    }
+  },
+  "goals": {
+    "swap": {
+      "do": "story",
+      "text": "@one_for_one.goal.swap"
+    },
+    "keep_truce": {
+      "do": "story",
+      "text": "@one_for_one.goal.truce",
+      "optional": true,
+      "unless_failed": true
+    },
+    "help_oskar": {
+      "do": "story",
+      "text": "@one_for_one.goal.oskar",
+      "optional": true,
+      "waits": true,
+      "place": "bridge"
+    },
+    "clear_hill": {
+      "do": "story",
+      "text": "@one_for_one.goal.hill",
+      "optional": true,
+      "waits": true,
+      "place": "hill_top"
+    },
+    "stop_lorry": {
+      "do": "story",
+      "text": "@one_for_one.goal.lorry",
+      "optional": true,
+      "waits": true,
+      "place": "west_road"
+    },
+    "open_door": {
+      "do": "story",
+      "text": "@one_for_one.goal.door",
+      "waits": true,
+      "place": "east_gate"
+    },
+    "cover_them": {
+      "do": "story",
+      "text": "@one_for_one.goal.cover",
+      "waits": true,
+      "place": "bridge"
+    }
+  },
+  "ends_by": "events",
+  "wiped_out": "goes_on",
+  "endings": {
+    "not_a_shot": {
+      "result": "won",
+      "title": "@one_for_one.end.not_a_shot.title",
+      "text": "@one_for_one.end.not_a_shot"
+    },
+    "one_for_one": {
+      "result": "won",
+      "title": "@one_for_one.end.one_for_one.title",
+      "text": "@one_for_one.end.one_for_one"
+    },
+    "three_for_two": {
+      "result": "won",
+      "title": "@one_for_one.end.three_for_two.title",
+      "text": "@one_for_one.end.three_for_two"
+    },
+    "two_of_three": {
+      "result": "won",
+      "title": "@one_for_one.end.two_of_three.title",
+      "text": "@one_for_one.end.two_of_three"
+    },
+    "by_force": {
+      "result": "won",
+      "title": "@one_for_one.end.by_force.title",
+      "text": "@one_for_one.end.by_force"
+    }
+  },
+  "briefing": [
+    {
+      "say": "@one_for_one.brief.1",
+      "who": "oo_adair",
+      "look": "bridge"
+    },
+    {
+      "say": "@one_for_one.brief.2",
+      "who": "oo_adair",
+      "look": "west_gate"
+    },
+    {
+      "say": "@one_for_one.brief.3",
+      "who": "oo_ruvo",
+      "look": "east_gate"
+    },
+    {
+      "say": "@one_for_one.brief.4",
+      "who": "oo_vey"
+    },
+    {
+      "say": "@one_for_one.brief.easy",
+      "who": "oo_adair",
+      "if": {
+        "value": "difficulty",
+        "equals": "easy"
+      }
+    },
+    {
+      "say": "@one_for_one.brief.hard",
+      "who": "oo_adair",
+      "if": {
+        "value": "difficulty",
+        "equals": "hard"
+      },
+      "look": "camp_road"
+    },
+    {
+      "draw": "circle",
+      "at": "no_rifles",
+      "ink": "red",
+      "text": "@one_for_one.brief.ring"
+    },
+    {
+      "draw": "arrow",
+      "from": "east_gate",
+      "to": "west_gate",
+      "ink": "blue",
+      "text": "@one_for_one.brief.ours"
+    }
+  ],
+  "talks": {
+    "opening": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "oo_vey",
+          "say": "@one_for_one.opening.1",
+          "by": "near"
+        },
+        {
+          "who": "oo_ruvo",
+          "say": "@one_for_one.opening.2",
+          "by": "radio"
+        },
+        {
+          "who": "oo_vey",
+          "say": "@one_for_one.opening.3",
+          "by": "near"
+        }
+      ]
+    },
+    "first": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "oo_ruvo",
+          "say": "@one_for_one.first.1",
+          "by": "radio"
+        },
+        {
+          "who": "oo_oskar",
+          "say": "@one_for_one.first.2",
+          "by": "near"
+        }
+      ]
+    },
+    "oskar_falls": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "oo_vey",
+          "say": "@one_for_one.oskar_falls.1",
+          "by": "near"
+        }
+      ]
+    },
+    "medic_may": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "oo_ruvo",
+          "say": "@one_for_one.medic_may.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "oskar_up": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "oo_oskar",
+          "say": "@one_for_one.oskar_up.1",
+          "by": "near"
+        },
+        {
+          "who": "oo_ruvo",
+          "say": "@one_for_one.oskar_up.2",
+          "by": "radio"
+        }
+      ]
+    },
+    "oskar_crawls": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "oo_vey",
+          "say": "@one_for_one.oskar_crawls.1",
+          "by": "near"
+        }
+      ]
+    },
+    "toby_home": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "oo_toby",
+          "say": "@one_for_one.toby_home.1",
+          "by": "near"
+        },
+        {
+          "who": "oo_ruvo",
+          "say": "@one_for_one.toby_home.2",
+          "by": "radio"
+        }
+      ]
+    },
+    "glint": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "oo_vey",
+          "say": "@one_for_one.glint.1",
+          "by": "near"
+        },
+        {
+          "who": "oo_adair",
+          "say": "@one_for_one.glint.2",
+          "by": "radio"
+        }
+      ],
+      "then_ask": {
+        "text": "@one_for_one.ask.hill",
+        "within": "0:30",
+        "asked": "west",
+        "choices": [
+          {
+            "say": "@one_for_one.ask.hill.tell",
+            "set": {
+              "told": true
+            }
+          },
+          {
+            "say": "@one_for_one.ask.hill.quiet",
+            "set": {
+              "told": false
+            },
+            "otherwise": true
+          }
+        ]
+      }
+    },
+    "told": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "oo_ruvo",
+          "say": "@one_for_one.told.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "not_told": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "oo_vey",
+          "say": "@one_for_one.not_told.1",
+          "by": "near"
+        }
+      ]
+    },
+    "hill_hint": {
+      "kind": "chatter",
+      "lines": [
+        {
+          "who": "oo_vey",
+          "say": "@one_for_one.hill_hint.1",
+          "by": "near"
+        }
+      ]
+    },
+    "heard_told": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "oo_ruvo",
+          "say": "@one_for_one.heard_told.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "heard": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "oo_ruvo",
+          "say": "@one_for_one.heard.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "hands_up": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "oo_vey",
+          "say": "@one_for_one.hands_up.1",
+          "by": "near"
+        }
+      ]
+    },
+    "hill_clear": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "oo_vey",
+          "say": "@one_for_one.hill_clear.1",
+          "by": "near"
+        }
+      ]
+    },
+    "hill_full": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "oo_vey",
+          "say": "@one_for_one.hill_full.1",
+          "by": "near"
+        }
+      ]
+    },
+    "second": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "oo_luzi",
+          "say": "@one_for_one.second.1",
+          "by": "near"
+        },
+        {
+          "who": "oo_ruvo",
+          "say": "@one_for_one.second.2",
+          "by": "radio"
+        }
+      ]
+    },
+    "they_meet": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "oo_vey",
+          "say": "@one_for_one.they_meet.1",
+          "by": "near"
+        }
+      ]
+    },
+    "nutmeg": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "oo_ruvo",
+          "say": "@one_for_one.nutmeg.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "shots": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "oo_vey",
+          "say": "@one_for_one.shots.1",
+          "by": "shout"
+        }
+      ]
+    },
+    "one_down": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "oo_vey",
+          "say": "@one_for_one.one_down.1",
+          "by": "shout"
+        },
+        {
+          "who": "oo_ruvo",
+          "say": "@one_for_one.one_down.2",
+          "by": "radio"
+        }
+      ]
+    },
+    "amsel_down": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "oo_vey",
+          "say": "@one_for_one.amsel_down.1",
+          "by": "shout"
+        }
+      ]
+    },
+    "bram_home": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "oo_bram",
+          "say": "@one_for_one.bram_home.1",
+          "by": "near"
+        }
+      ]
+    },
+    "dario_asks": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "oo_dario",
+          "say": "@one_for_one.dario_asks.1",
+          "by": "near"
+        },
+        {
+          "who": "oo_dario",
+          "say": "@one_for_one.dario_asks.2",
+          "by": "near"
+        },
+        {
+          "who": "oo_adair",
+          "say": "@one_for_one.dario_asks.3",
+          "by": "radio"
+        }
+      ],
+      "then_ask": {
+        "text": "@one_for_one.ask.dario",
+        "within": "0:30",
+        "asked": "west",
+        "choices": [
+          {
+            "say": "@one_for_one.ask.dario.go",
+            "set": {
+              "asked_him": false
+            },
+            "otherwise": true
+          },
+          {
+            "say": "@one_for_one.ask.dario.stay",
+            "set": {
+              "asked_him": true
+            }
+          }
+        ]
+      }
+    },
+    "dario_goes": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "oo_dario",
+          "say": "@one_for_one.dario_goes.1",
+          "by": "near"
+        }
+      ]
+    },
+    "ruvo_yes": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "oo_ruvo",
+          "say": "@one_for_one.ruvo_yes.1",
+          "by": "radio"
+        },
+        {
+          "who": "oo_ruvo",
+          "say": "@one_for_one.ruvo_yes.2",
+          "by": "radio"
+        }
+      ]
+    },
+    "ruvo_no": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "oo_ruvo",
+          "say": "@one_for_one.ruvo_no.1",
+          "by": "radio"
+        },
+        {
+          "who": "oo_dario",
+          "say": "@one_for_one.ruvo_no.2",
+          "by": "near"
+        }
+      ]
+    },
+    "third": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "oo_ruvo",
+          "say": "@one_for_one.third.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "looks_back": {
+      "kind": "chatter",
+      "lines": [
+        {
+          "who": "oo_vey",
+          "say": "@one_for_one.looks_back.1",
+          "by": "near"
+        }
+      ]
+    },
+    "amsel_home": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "oo_amsel",
+          "say": "@one_for_one.amsel_home.1",
+          "by": "near"
+        }
+      ]
+    },
+    "done": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "oo_ruvo",
+          "say": "@one_for_one.done.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "too_near": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "oo_ruvo",
+          "say": "@one_for_one.too_near.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "high": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "oo_vey",
+          "say": "@one_for_one.high.1",
+          "by": "near"
+        }
+      ]
+    },
+    "talk_1": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "oo_ruvo",
+          "say": "@one_for_one.talk_1.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "talk_2": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "oo_ruvo",
+          "say": "@one_for_one.talk_2.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "talk_3": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "oo_ruvo",
+          "say": "@one_for_one.talk_3.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "engine": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "oo_ruvo",
+          "say": "@one_for_one.engine.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "wait_1": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "oo_ruvo",
+          "say": "@one_for_one.wait_1.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "wait_2": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "oo_vey",
+          "say": "@one_for_one.wait_2.1",
+          "by": "near"
+        }
+      ]
+    },
+    "wait_3": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "oo_adair",
+          "say": "@one_for_one.wait_3.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "lorry_seen": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "oo_vey",
+          "say": "@one_for_one.lorry_seen.1",
+          "by": "near"
+        },
+        {
+          "who": "oo_adair",
+          "say": "@one_for_one.lorry_seen.2",
+          "by": "radio"
+        }
+      ]
+    },
+    "lorry_comes": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "oo_vey",
+          "say": "@one_for_one.lorry_comes.1",
+          "by": "shout"
+        }
+      ]
+    },
+    "lorry_there": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "oo_ruvo",
+          "say": "@one_for_one.lorry_there.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "lorry_down": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "oo_vey",
+          "say": "@one_for_one.lorry_down.1",
+          "by": "near"
+        }
+      ]
+    },
+    "broken": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "oo_vey",
+          "say": "@one_for_one.broken.1",
+          "by": "shout"
+        }
+      ]
+    },
+    "storm": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "oo_adair",
+          "say": "@one_for_one.storm.1",
+          "by": "radio"
+        },
+        {
+          "who": "oo_vey",
+          "say": "@one_for_one.storm.2",
+          "by": "near"
+        }
+      ]
+    },
+    "carrier": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "oo_adair",
+          "say": "@one_for_one.carrier.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "door_open": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "oo_vey",
+          "say": "@one_for_one.door_open.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "losses": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "oo_vey",
+          "say": "@one_for_one.losses.1",
+          "by": "near"
+        }
+      ]
+    },
+    "storm_hint": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "oo_vey",
+          "say": "@one_for_one.storm_hint.1",
+          "by": "near"
+        }
+      ]
+    },
+    "last_push": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "oo_vey",
+          "say": "@one_for_one.last_push.1",
+          "by": "near"
+        }
+      ]
+    },
+    "hurry": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "oo_adair",
+          "say": "@one_for_one.hurry.1",
+          "by": "radio"
+        }
+      ]
+    }
+  },
+  "own_steps": {
+    "cross": {
+      "name": "One pair crosses",
+      "folder": "Own steps",
+      "note": "One of ours and one of theirs walk over at the same time. Used three times",
+      "blanks": {
+        "ours": "group",
+        "theirs": "group"
+      },
+      "do": [
+        {
+          "set": "walking",
+          "to": true
+        },
+        {
+          "send": "$ours"
+        },
+        {
+          "send": "$theirs"
+        },
+        {
+          "wait_until": {
+            "all": [
+              {
+                "any": [
+                  {
+                    "arrived": "$ours"
+                  },
+                  {
+                    "gone": "$ours"
+                  }
+                ]
+              },
+              {
+                "any": [
+                  {
+                    "arrived": "$theirs"
+                  },
+                  {
+                    "gone": "$theirs"
+                  }
+                ]
+              }
+            ]
+          },
+          "give_up": "3:30"
+        },
+        {
+          "if": {
+            "alive": "$ours"
+          },
+          "then": [
+            {
+              "add": "home",
+              "by": 1
+            },
+            {
+              "order": "$ours",
+              "do": "move",
+              "place": "camp"
+            }
+          ]
+        },
+        {
+          "remove": "$theirs"
+        },
+        {
+          "set": "walking",
+          "to": false
+        }
+      ]
+    },
+    "cross_alone": {
+      "name": "One of ours crosses alone",
+      "folder": "Own steps",
+      "note": "The same without anybody going back",
+      "blanks": {
+        "ours": "group"
+      },
+      "do": [
+        {
+          "set": "walking",
+          "to": true
+        },
+        {
+          "send": "$ours"
+        },
+        {
+          "wait_until": {
+            "any": [
+              {
+                "arrived": "$ours"
+              },
+              {
+                "gone": "$ours"
+              }
+            ]
+          },
+          "give_up": "3:30"
+        },
+        {
+          "if": {
+            "alive": "$ours"
+          },
+          "then": [
+            {
+              "add": "home",
+              "by": 1
+            },
+            {
+              "order": "$ours",
+              "do": "move",
+              "place": "camp"
+            }
+          ]
+        },
+        {
+          "set": "walking",
+          "to": false
+        }
+      ]
+    },
+    "fetch": {
+      "name": "Somebody runs out of the toll house",
+      "folder": "Own steps",
+      "note": "Somebody runs out of the open toll house",
+      "blanks": {
+        "ours": "group"
+      },
+      "do": [
+        {
+          "send": "$ours"
+        },
+        {
+          "wait_until": {
+            "any": [
+              {
+                "arrived": "$ours"
+              },
+              {
+                "gone": "$ours"
+              }
+            ]
+          },
+          "give_up": "2:00"
+        },
+        {
+          "if": {
+            "alive": "$ours"
+          },
+          "then": [
+            {
+              "add": "home",
+              "by": 1
+            },
+            {
+              "order": "$ours",
+              "do": "move",
+              "place": "camp"
+            }
+          ]
+        }
+      ]
+    },
+    "cross_out": {
+      "name": "Fail a goal that is still open",
+      "folder": "Own steps",
+      "note": "So that nothing stays open on the last screen",
+      "blanks": {
+        "which": "goal"
+      },
+      "do": [
+        {
+          "if": {
+            "all": [
+              {
+                "started": "$which"
+              },
+              {
+                "not": {
+                  "done": "$which"
+                }
+              },
+              {
+                "not": {
+                  "failed": "$which"
+                }
+              }
+            ]
+          },
+          "then": [
+            {
+              "fail": "$which"
+            }
+          ]
+        }
+      ]
+    },
+    "give_up": {
+      "name": "It is lost",
+      "folder": "Own steps",
+      "note": "Every way to lose begins with it. The sentence for the player comes after it",
+      "do": [
+        {
+          "set": "over",
+          "to": true
+        },
+        {
+          "fail": "swap"
+        },
+        {
+          "use": "cross_out",
+          "which": "clear_hill"
+        },
+        {
+          "use": "cross_out",
+          "which": "stop_lorry"
+        },
+        {
+          "use": "cross_out",
+          "which": "help_oskar"
+        },
+        {
+          "use": "cross_out",
+          "which": "open_door"
+        },
+        {
+          "use": "cross_out",
+          "which": "cover_them"
+        }
+      ]
+    }
+  },
+  "events": {
+    "opening": {
+      "name": "The start",
+      "folder": "1 The start",
+      "when": {
+        "after": "0:02"
+      },
+      "do": [
+        {
+          "card": "@one_for_one.title",
+          "sub": "@one_for_one.time"
+        },
+        {
+          "if": {
+            "value": "difficulty",
+            "equals": "easy"
+          },
+          "then": [
+            {
+              "countdown": "noon",
+              "for": "14:00"
+            }
+          ],
+          "else": [
+            {
+              "countdown": "noon",
+              "for": "12:00"
+            }
+          ]
+        },
+        {
+          "show": "noon",
+          "text": "@one_for_one.show.noon",
+          "like": "time"
+        },
+        {
+          "show": "nerves",
+          "text": "@one_for_one.show.nerves",
+          "of": 100
+        },
+        {
+          "show": "home",
+          "text": "@one_for_one.show.home",
+          "of": 3
+        },
+        {
+          "mark": "@one_for_one.mark.paint",
+          "place": "west_gate",
+          "ink": "red"
+        },
+        {
+          "mark": "@one_for_one.mark.theirs",
+          "place": "east_gate",
+          "ink": "red"
+        },
+        {
+          "talk": "opening"
+        }
+      ]
+    },
+    "send_pair": {
+      "name": "The player gives the word",
+      "folder": "2 Three pairs cross",
+      "when": {
+        "all": [
+          {
+            "called": "@one_for_one.call.send"
+          },
+          {
+            "value": "ready"
+          },
+          {
+            "not": {
+              "value": "walking"
+            }
+          },
+          {
+            "value": "nerves",
+            "at_most": 69
+          },
+          {
+            "value": "pair",
+            "at_most": 2
+          },
+          {
+            "after": "0:22"
+          }
+        ]
+      },
+      "repeat": {
+        "most": 3,
+        "rest": "0:05"
+      },
+      "stage": "truce",
+      "do": [
+        {
+          "set": "walking",
+          "to": true
+        },
+        {
+          "set": "ready",
+          "to": false
+        },
+        {
+          "add": "pair",
+          "by": 1
+        },
+        {
+          "if": {
+            "all": [
+              {
+                "value": "pair",
+                "at_least": 2
+              },
+              {
+                "not": {
+                  "value": "hill_safe"
+                }
+              }
+            ]
+          },
+          "then": [
+            {
+              "talk": "hill_full"
+            }
+          ]
+        },
+        {
+          "if": {
+            "value": "pair",
+            "equals": 1
+          },
+          "then": [
+            {
+              "talk": "first",
+              "meanwhile": true
+            },
+            {
+              "use": "cross",
+              "ours": "toby_walks",
+              "theirs": "oskar_walks"
+            }
+          ],
+          "else": [
+            {
+              "if": {
+                "value": "pair",
+                "equals": 2
+              },
+              "then": [
+                {
+                  "talk": "second",
+                  "meanwhile": true
+                },
+                {
+                  "use": "cross",
+                  "ours": "bram_walks",
+                  "theirs": "luzi_walks"
+                }
+              ],
+              "else": [
+                {
+                  "talk": "third",
+                  "meanwhile": true
+                },
+                {
+                  "if": {
+                    "value": "dario_stays"
+                  },
+                  "then": [
+                    {
+                      "use": "cross_alone",
+                      "ours": "amsel_walks"
+                    }
+                  ],
+                  "else": [
+                    {
+                      "use": "cross",
+                      "ours": "amsel_walks",
+                      "theirs": "dario_walks"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "oskar_falls": {
+      "name": "Oskar falls on the bridge",
+      "folder": "2 Three pairs cross",
+      "when": {
+        "enters": "middle",
+        "who": "oskar_walks"
+      },
+      "stage": "truce",
+      "do": [
+        {
+          "order": "oskar_walks",
+          "do": "stop"
+        },
+        {
+          "talk": "oskar_falls"
+        },
+        {
+          "if": {
+            "alive": "medic"
+          },
+          "then": [
+            {
+              "start": "help_oskar"
+            },
+            {
+              "talk": "medic_may"
+            },
+            {
+              "wait_until": {
+                "any": [
+                  {
+                    "enters": "by_oskar",
+                    "who": "medic"
+                  },
+                  {
+                    "gone": "medic"
+                  }
+                ]
+              },
+              "give_up": "0:45"
+            }
+          ]
+        },
+        {
+          "if": {
+            "enters": "by_oskar",
+            "who": "medic"
+          },
+          "then": [
+            {
+              "finish": "help_oskar"
+            },
+            {
+              "add": "nerves",
+              "by": -15
+            },
+            {
+              "talk": "oskar_up"
+            }
+          ],
+          "else": [
+            {
+              "use": "cross_out",
+              "which": "help_oskar"
+            },
+            {
+              "add": "nerves",
+              "by": 12
+            },
+            {
+              "talk": "oskar_crawls"
+            }
+          ]
+        },
+        {
+          "resume": "oskar_walks"
+        }
+      ]
+    },
+    "after_first": {
+      "name": "The first pair is over",
+      "folder": "2 Three pairs cross",
+      "when": {
+        "all": [
+          {
+            "value": "pair",
+            "equals": 1
+          },
+          {
+            "not": {
+              "value": "walking"
+            }
+          },
+          {
+            "not": {
+              "value": "ready"
+            }
+          }
+        ]
+      },
+      "stays_true": "0:01",
+      "stage": "truce",
+      "do": [
+        {
+          "if": {
+            "alive": "toby_walks"
+          },
+          "then": [
+            {
+              "talk": "toby_home"
+            }
+          ]
+        },
+        {
+          "wait": "0:06"
+        },
+        {
+          "if": {
+            "all": [
+              {
+                "not": {
+                  "value": "hill_safe"
+                }
+              },
+              {
+                "value": "nerves",
+                "at_most": 99
+              }
+            ]
+          },
+          "then": [
+            {
+              "look": "hill_top",
+              "text": "@one_for_one.look.hill"
+            },
+            {
+              "talk": "glint"
+            },
+            {
+              "mark": "@one_for_one.mark.hill",
+              "place": "hill_top",
+              "ink": "red"
+            },
+            {
+              "start": "clear_hill"
+            },
+            {
+              "if": {
+                "value": "told"
+              },
+              "then": [
+                {
+                  "add": "noon",
+                  "by": -60
+                },
+                {
+                  "add": "nerves",
+                  "by": 5
+                },
+                {
+                  "talk": "told"
+                }
+              ],
+              "else": [
+                {
+                  "talk": "not_told"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "set": "ready",
+          "to": true
+        }
+      ]
+    },
+    "they_meet": {
+      "name": "Bram and Luzi meet",
+      "folder": "2 Three pairs cross",
+      "when": {
+        "all": [
+          {
+            "enters": "middle",
+            "who": "bram_walks"
+          },
+          {
+            "any": [
+              {
+                "value": "hill_safe"
+              },
+              {
+                "not": {
+                  "value": "shots"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "stage": "truce",
+      "do": [
+        {
+          "talk": "they_meet"
+        },
+        {
+          "wait": "0:02"
+        },
+        {
+          "if": {
+            "all": [
+              {
+                "alive": "bram_walks"
+              },
+              {
+                "alive": "luzi_walks"
+              }
+            ]
+          },
+          "then": [
+            {
+              "talk": "nutmeg"
+            }
+          ]
+        }
+      ]
+    },
+    "after_second": {
+      "name": "The second pair is over",
+      "folder": "2 Three pairs cross",
+      "when": {
+        "all": [
+          {
+            "value": "pair",
+            "equals": 2
+          },
+          {
+            "not": {
+              "value": "walking"
+            }
+          },
+          {
+            "not": {
+              "value": "ready"
+            }
+          }
+        ]
+      },
+      "stays_true": "0:01",
+      "stage": "truce",
+      "do": [
+        {
+          "if": {
+            "alive": "bram_walks"
+          },
+          "then": [
+            {
+              "talk": "bram_home"
+            }
+          ]
+        },
+        {
+          "wait": "0:05"
+        },
+        {
+          "talk": "dario_asks"
+        },
+        {
+          "if": {
+            "value": "asked_him"
+          },
+          "then": [
+            {
+              "if": {
+                "all": [
+                  {
+                    "value": "nerves",
+                    "at_most": 39
+                  },
+                  {
+                    "any": [
+                      {
+                        "value": "told"
+                      },
+                      {
+                        "not": {
+                          "value": "shots"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              "then": [
+                {
+                  "set": "dario_stays",
+                  "to": true
+                },
+                {
+                  "talk": "ruvo_yes"
+                }
+              ],
+              "else": [
+                {
+                  "add": "nerves",
+                  "by": 25
+                },
+                {
+                  "talk": "ruvo_no"
+                }
+              ]
+            }
+          ],
+          "else": [
+            {
+              "talk": "dario_goes"
+            }
+          ]
+        },
+        {
+          "if": {
+            "all": [
+              {
+                "value": "difficulty",
+                "equals": "hard"
+              },
+              {
+                "value": "nerves",
+                "at_most": 99
+              }
+            ]
+          },
+          "then": [
+            {
+              "start": "stop_lorry"
+            },
+            {
+              "mark": "@one_for_one.mark.lorry",
+              "place": "lorry_start",
+              "ink": "red"
+            },
+            {
+              "talk": "lorry_seen"
+            }
+          ]
+        },
+        {
+          "set": "ready",
+          "to": true
+        }
+      ]
+    },
+    "too_near": {
+      "name": "Rifles near the bridge",
+      "folder": "3 The nerves",
+      "when": {
+        "enters": "no_rifles",
+        "who": "armed"
+      },
+      "repeat": {
+        "rest": "0:05"
+      },
+      "stays_true": "0:01",
+      "stage": "truce",
+      "do": [
+        {
+          "add": "nerves",
+          "by": 6
+        }
+      ]
+    },
+    "too_near_said": {
+      "name": "Ruvo notices it",
+      "folder": "3 The nerves",
+      "when": {
+        "enters": "no_rifles",
+        "who": "armed"
+      },
+      "repeat": {
+        "rest": "0:40"
+      },
+      "stage": "truce",
+      "do": [
+        {
+          "talk": "too_near"
+        }
+      ]
+    },
+    "calm_down": {
+      "name": "They calm down by themselves",
+      "folder": "3 The nerves",
+      "when": {
+        "all": [
+          {
+            "value": "nerves",
+            "at_least": 1
+          },
+          {
+            "not": {
+              "enters": "no_rifles",
+              "who": "armed"
+            }
+          },
+          {
+            "not": {
+              "shot_at": "armed"
+            }
+          }
+        ]
+      },
+      "repeat": {
+        "rest": "0:05"
+      },
+      "stage": "truce",
+      "do": [
+        {
+          "add": "nerves",
+          "by": -1
+        }
+      ]
+    },
+    "high": {
+      "name": "Rifles go up",
+      "folder": "3 The nerves",
+      "when": {
+        "value": "nerves",
+        "at_least": 70
+      },
+      "repeat": {
+        "rest": "0:45"
+      },
+      "stage": "truce",
+      "do": [
+        {
+          "talk": "high"
+        }
+      ]
+    },
+    "talk_to_him": {
+      "name": "Talk to Ruvo",
+      "folder": "3 The nerves",
+      "when": {
+        "all": [
+          {
+            "called": "@one_for_one.call.talk"
+          },
+          {
+            "value": "nerves",
+            "at_least": 10
+          },
+          {
+            "value": "noon",
+            "at_least": 60
+          },
+          {
+            "after": "0:22"
+          }
+        ]
+      },
+      "repeat": {
+        "most": 3,
+        "rest": "0:30"
+      },
+      "stage": "truce",
+      "do": [
+        {
+          "add": "noon",
+          "by": -30
+        },
+        {
+          "add": "nerves",
+          "by": -15
+        },
+        {
+          "add": "chats",
+          "by": 1
+        },
+        {
+          "if": {
+            "value": "chats",
+            "equals": 1
+          },
+          "then": [
+            {
+              "talk": "talk_1"
+            }
+          ],
+          "else": [
+            {
+              "if": {
+                "value": "chats",
+                "equals": 2
+              },
+              "then": [
+                {
+                  "talk": "talk_2"
+                }
+              ],
+              "else": [
+                {
+                  "talk": "talk_3"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "waiting": {
+      "name": "Nobody gives the word",
+      "folder": "3 The nerves",
+      "when": {
+        "all": [
+          {
+            "value": "ready"
+          },
+          {
+            "not": {
+              "value": "walking"
+            }
+          },
+          {
+            "not": {
+              "ran_out": "noon"
+            }
+          }
+        ]
+      },
+      "stays_true": "1:20",
+      "repeat": {
+        "rest": "0:05"
+      },
+      "stage": "truce",
+      "do": [
+        {
+          "add": "said_waiting",
+          "by": 1
+        },
+        {
+          "if": {
+            "not": {
+              "all": [
+                {
+                  "started": "clear_hill"
+                },
+                {
+                  "not": {
+                    "done": "clear_hill"
+                  }
+                }
+              ]
+            }
+          },
+          "then": [
+            {
+              "add": "nerves",
+              "by": 8
+            }
+          ]
+        },
+        {
+          "if": {
+            "value": "said_waiting",
+            "equals": 1
+          },
+          "then": [
+            {
+              "talk": "wait_1"
+            }
+          ],
+          "else": [
+            {
+              "if": {
+                "value": "said_waiting",
+                "equals": 2
+              },
+              "then": [
+                {
+                  "talk": "wait_2"
+                }
+              ],
+              "else": [
+                {
+                  "talk": "wait_3"
+                },
+                {
+                  "set": "said_waiting",
+                  "to": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "reserve": {
+      "name": "Bring the carrier up early",
+      "folder": "3 The nerves",
+      "when": {
+        "all": [
+          {
+            "called": "@one_for_one.call.reserve"
+          },
+          {
+            "value": "nerves",
+            "at_most": 75
+          },
+          {
+            "after": "0:22"
+          }
+        ]
+      },
+      "stage": "truce",
+      "do": [
+        {
+          "set": "reserve_here",
+          "to": true
+        },
+        {
+          "send": "carrier"
+        },
+        {
+          "add": "nerves",
+          "by": 18
+        },
+        {
+          "talk": "engine"
+        }
+      ]
+    },
+    "music_tense": {
+      "name": "Tense music",
+      "folder": "3 The nerves",
+      "when": {
+        "all": [
+          {
+            "value": "nerves",
+            "at_least": 45
+          },
+          {
+            "not": {
+              "value": "tense"
+            }
+          }
+        ]
+      },
+      "repeat": {
+        "rest": "0:20"
+      },
+      "stage": "truce",
+      "do": [
+        {
+          "set": "tense",
+          "to": true
+        }
+      ]
+    },
+    "music_calm": {
+      "name": "Calm music again",
+      "folder": "3 The nerves",
+      "when": {
+        "all": [
+          {
+            "value": "nerves",
+            "at_most": 30
+          },
+          {
+            "value": "tense"
+          }
+        ]
+      },
+      "repeat": {
+        "rest": "0:20"
+      },
+      "stage": "truce",
+      "do": [
+        {
+          "set": "tense",
+          "to": false
+        }
+      ]
+    },
+    "one_falls": {
+      "name": "Somebody dies on the bridge",
+      "folder": "3 The nerves",
+      "when": {
+        "any": [
+          {
+            "dead": "oo_toby"
+          },
+          {
+            "dead": "oo_bram"
+          },
+          {
+            "dead": "oo_amsel"
+          },
+          {
+            "dead": "oo_oskar"
+          },
+          {
+            "dead": "oo_luzi"
+          },
+          {
+            "dead": "oo_dario"
+          }
+        ]
+      },
+      "stage": "truce",
+      "do": [
+        {
+          "add": "nerves",
+          "by": 30
+        },
+        {
+          "talk": "one_down"
+        }
+      ]
+    },
+    "they_count": {
+      "name": "Both squads stand around them: they give up",
+      "folder": "4 Ferry Hill",
+      "when": {
+        "all": [
+          {
+            "enters": "around_hill",
+            "who": "platoon",
+            "at_least": 12
+          },
+          {
+            "alive": "kolbs_people"
+          }
+        ]
+      },
+      "stays_true": "0:02",
+      "do": [
+        {
+          "surrender": "kolbs_people"
+        },
+        {
+          "talk": "hands_up"
+        }
+      ]
+    },
+    "hill_shots": {
+      "name": "Shots on the hill",
+      "folder": "4 Ferry Hill",
+      "when": {
+        "any": [
+          {
+            "shot_at": "kolbs_people"
+          },
+          {
+            "all": [
+              {
+                "shot_at": "armed"
+              },
+              {
+                "enters": "around_hill",
+                "who": "armed"
+              }
+            ]
+          }
+        ]
+      },
+      "stage": "truce",
+      "do": [
+        {
+          "set": "shots",
+          "to": true
+        },
+        {
+          "if": {
+            "value": "told"
+          },
+          "then": [
+            {
+              "add": "nerves",
+              "by": 5
+            },
+            {
+              "talk": "heard_told"
+            }
+          ],
+          "else": [
+            {
+              "add": "nerves",
+              "by": 25
+            },
+            {
+              "talk": "heard"
+            }
+          ]
+        }
+      ]
+    },
+    "hill_clear": {
+      "name": "The hill is clear",
+      "folder": "4 Ferry Hill",
+      "when": {
+        "any": [
+          {
+            "gone": "kolbs_people"
+          },
+          {
+            "captured": "kolbs_people"
+          }
+        ]
+      },
+      "stays_true": "0:01",
+      "stage": "truce",
+      "do": [
+        {
+          "set": "hill_safe",
+          "to": true
+        },
+        {
+          "start": "clear_hill"
+        },
+        {
+          "finish": "clear_hill"
+        },
+        {
+          "wait": "0:04"
+        },
+        {
+          "if": {
+            "gone": "kolbs_people"
+          },
+          "then": [
+            {
+              "talk": "hill_clear"
+            }
+          ]
+        }
+      ]
+    },
+    "hill_hint": {
+      "name": "A hint for the hill",
+      "folder": "4 Ferry Hill",
+      "when": {
+        "all": [
+          {
+            "started": "clear_hill"
+          },
+          {
+            "not": {
+              "value": "hill_safe"
+            }
+          },
+          {
+            "not": {
+              "value": "shots"
+            }
+          }
+        ]
+      },
+      "stays_true": "0:25",
+      "stage": "truce",
+      "do": [
+        {
+          "talk": "hill_hint"
+        }
+      ]
+    },
+    "they_shoot": {
+      "name": "Kolb's people shoot at the bridge",
+      "folder": "4 Ferry Hill",
+      "when": {
+        "all": [
+          {
+            "value": "walking"
+          },
+          {
+            "value": "pair",
+            "at_least": 2
+          },
+          {
+            "not": {
+              "value": "hill_safe"
+            }
+          }
+        ]
+      },
+      "stays_true": "0:14",
+      "repeat": {
+        "most": 2,
+        "rest": "1:00"
+      },
+      "stage": "truce",
+      "do": [
+        {
+          "set": "shots",
+          "to": true
+        },
+        {
+          "order": "kolbs_people",
+          "do": "move",
+          "place": "hill_edge"
+        },
+        {
+          "talk": "shots",
+          "meanwhile": true
+        },
+        {
+          "add": "nerves",
+          "by": 20
+        },
+        {
+          "wait": "0:12"
+        },
+        {
+          "if": {
+            "all": [
+              {
+                "not": {
+                  "value": "hill_safe"
+                }
+              },
+              {
+                "not": {
+                  "half": "kolbs_people"
+                }
+              }
+            ]
+          },
+          "then": [
+            {
+              "if": {
+                "value": "pair",
+                "equals": 2
+              },
+              "then": [
+                {
+                  "if": {
+                    "alive": "bram_walks"
+                  },
+                  "then": [
+                    {
+                      "kill": "oo_bram"
+                    }
+                  ]
+                }
+              ],
+              "else": [
+                {
+                  "if": {
+                    "alive": "amsel_walks"
+                  },
+                  "then": [
+                    {
+                      "kill": "oo_amsel"
+                    },
+                    {
+                      "talk": "amsel_down"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "order": "kolbs_people",
+          "do": "hold",
+          "place": "hill_top"
+        }
+      ]
+    },
+    "looks_back": {
+      "name": "Dario stops and looks back",
+      "folder": "5 Dario",
+      "when": {
+        "enters": "middle",
+        "who": "dario_walks"
+      },
+      "do": [
+        {
+          "order": "dario_walks",
+          "do": "stop"
+        },
+        {
+          "talk": "looks_back",
+          "meanwhile": true
+        },
+        {
+          "wait": "0:07"
+        },
+        {
+          "resume": "dario_walks"
+        }
+      ],
+      "stage": "truce"
+    },
+    "lorry_comes": {
+      "name": "The lorry comes with the last pair",
+      "folder": "6 The lorry, only on hard",
+      "when": {
+        "all": [
+          {
+            "value": "difficulty",
+            "equals": "hard"
+          },
+          {
+            "value": "pair",
+            "equals": 3
+          },
+          {
+            "value": "walking"
+          }
+        ]
+      },
+      "stage": "truce",
+      "do": [
+        {
+          "send": "lorry"
+        },
+        {
+          "look": "lorry_start"
+        },
+        {
+          "talk": "lorry_comes"
+        }
+      ]
+    },
+    "lorry_there": {
+      "name": "It reaches the bridge",
+      "folder": "6 The lorry, only on hard",
+      "when": {
+        "enters": "lorry_near",
+        "who": "lorry"
+      },
+      "stage": "truce",
+      "do": [
+        {
+          "fail": "stop_lorry"
+        },
+        {
+          "set": "shots",
+          "to": true
+        },
+        {
+          "add": "nerves",
+          "by": 80
+        },
+        {
+          "talk": "lorry_there"
+        }
+      ]
+    },
+    "lorry_stays": {
+      "name": "It stands at the bridge",
+      "folder": "6 The lorry, only on hard",
+      "when": {
+        "enters": "lorry_near",
+        "who": "lorry"
+      },
+      "stays_true": "0:03",
+      "repeat": {
+        "rest": "0:04"
+      },
+      "stage": "truce",
+      "do": [
+        {
+          "add": "nerves",
+          "by": 8
+        }
+      ]
+    },
+    "lorry_down": {
+      "name": "It is stopped",
+      "folder": "6 The lorry, only on hard",
+      "when": {
+        "half": "lorry"
+      },
+      "do": [
+        {
+          "set": "shots",
+          "to": true
+        },
+        {
+          "finish": "stop_lorry"
+        },
+        {
+          "talk": "lorry_down"
+        }
+      ]
+    },
+    "breaks": {
+      "name": "At 100 the truce is over",
+      "folder": "7 When the truce breaks",
+      "when": {
+        "all": [
+          {
+            "value": "nerves",
+            "at_least": 100
+          },
+          {
+            "not": {
+              "value": "over"
+            }
+          }
+        ]
+      },
+      "stage": "truce",
+      "do": [
+        {
+          "stage": "fight"
+        },
+        {
+          "set": "shots",
+          "to": true
+        },
+        {
+          "fail": "keep_truce"
+        },
+        {
+          "countdown": "noon",
+          "on": false
+        },
+        {
+          "hide": "noon"
+        },
+        {
+          "hide": "nerves"
+        },
+        {
+          "if": {
+            "all": [
+              {
+                "started": "help_oskar"
+              },
+              {
+                "not": {
+                  "done": "help_oskar"
+                }
+              },
+              {
+                "not": {
+                  "failed": "help_oskar"
+                }
+              }
+            ]
+          },
+          "then": [
+            {
+              "drop": "help_oskar"
+            }
+          ]
+        },
+        {
+          "if": {
+            "all": [
+              {
+                "started": "clear_hill"
+              },
+              {
+                "not": {
+                  "done": "clear_hill"
+                }
+              },
+              {
+                "not": {
+                  "failed": "clear_hill"
+                }
+              }
+            ]
+          },
+          "then": [
+            {
+              "drop": "clear_hill"
+            }
+          ]
+        },
+        {
+          "if": {
+            "all": [
+              {
+                "started": "stop_lorry"
+              },
+              {
+                "not": {
+                  "done": "stop_lorry"
+                }
+              },
+              {
+                "not": {
+                  "failed": "stop_lorry"
+                }
+              }
+            ]
+          },
+          "then": [
+            {
+              "drop": "stop_lorry"
+            }
+          ]
+        },
+        {
+          "card": "@one_for_one.card.broken"
+        },
+        {
+          "talk": "broken"
+        },
+        {
+          "send": "company_1"
+        },
+        {
+          "send": "company_2"
+        },
+        {
+          "if": {
+            "value": "told"
+          },
+          "then": [
+            {
+              "send": "their_gun"
+            }
+          ]
+        },
+        {
+          "if": {
+            "value": "pair",
+            "at_most": 2
+          },
+          "then": [
+            {
+              "start": "open_door"
+            },
+            {
+              "talk": "storm"
+            }
+          ],
+          "else": [
+            {
+              "start": "cover_them"
+            }
+          ]
+        }
+      ]
+    },
+    "carrier_comes": {
+      "name": "The carrier comes after all",
+      "folder": "7 When the truce breaks",
+      "when": {
+        "not": {
+          "value": "reserve_here"
+        }
+      },
+      "stays_true": "0:45",
+      "stage": "fight",
+      "do": [
+        {
+          "set": "reserve_here",
+          "to": true
+        },
+        {
+          "send": "carrier"
+        },
+        {
+          "talk": "carrier"
+        }
+      ]
+    },
+    "smoke": {
+      "name": "Smoke on the bridge",
+      "folder": "7 When the truce breaks",
+      "when": {
+        "called": "@one_for_one.call.smoke"
+      },
+      "repeat": {
+        "most": 3,
+        "rest": "1:15"
+      },
+      "stage": "fight",
+      "do": [
+        {
+          "smoke": "bridge",
+          "for": "1:00"
+        }
+      ]
+    },
+    "losses": {
+      "name": "Half of the platoon is gone",
+      "folder": "7 When the truce breaks",
+      "when": {
+        "all": [
+          {
+            "half": "platoon"
+          },
+          {
+            "alive": "platoon"
+          }
+        ]
+      },
+      "stage": "fight",
+      "do": [
+        {
+          "talk": "losses"
+        }
+      ]
+    },
+    "door_open": {
+      "name": "The far toll house is ours",
+      "folder": "7 When the truce breaks",
+      "when": {
+        "all": [
+          {
+            "started": "open_door"
+          },
+          {
+            "not": {
+              "value": "walking"
+            }
+          },
+          {
+            "enters": "east_bank",
+            "who": "armed",
+            "at_least": 3
+          },
+          {
+            "any": [
+              {
+                "half": "company"
+              },
+              {
+                "after": "3:00",
+                "since": "breaks"
+              }
+            ]
+          }
+        ]
+      },
+      "stays_true": "0:06",
+      "stage": "fight",
+      "do": [
+        {
+          "finish": "open_door"
+        },
+        {
+          "start": "cover_them"
+        },
+        {
+          "talk": "door_open",
+          "meanwhile": true
+        },
+        {
+          "if": {
+            "value": "pair",
+            "at_most": 0
+          },
+          "then": [
+            {
+              "use": "fetch",
+              "ours": "toby_walks",
+              "meanwhile": true
+            },
+            {
+              "wait": "0:03"
+            }
+          ]
+        },
+        {
+          "if": {
+            "value": "pair",
+            "at_most": 1
+          },
+          "then": [
+            {
+              "use": "fetch",
+              "ours": "bram_walks",
+              "meanwhile": true
+            },
+            {
+              "wait": "0:03"
+            }
+          ]
+        },
+        {
+          "use": "fetch",
+          "ours": "amsel_walks"
+        },
+        {
+          "wait_until": {
+            "value": "home",
+            "at_least": 3
+          },
+          "give_up": "0:15"
+        },
+        {
+          "if": {
+            "value": "home",
+            "at_least": 2
+          },
+          "then": [
+            {
+              "finish": "cover_them"
+            },
+            {
+              "set": "over",
+              "to": true
+            },
+            {
+              "finish": "swap"
+            },
+            {
+              "end": "by_force"
+            }
+          ],
+          "else": [
+            {
+              "use": "give_up"
+            },
+            {
+              "end": "lost",
+              "why": "@one_for_one.lost.nobody"
+            }
+          ]
+        }
+      ]
+    },
+    "last_two_run": {
+      "name": "It broke with the last two on the bridge",
+      "folder": "7 When the truce breaks",
+      "when": {
+        "all": [
+          {
+            "value": "pair",
+            "equals": 3
+          },
+          {
+            "not": {
+              "value": "walking"
+            }
+          },
+          {
+            "not": {
+              "value": "over"
+            }
+          }
+        ]
+      },
+      "stage": "fight",
+      "do": [
+        {
+          "wait": "0:05"
+        },
+        {
+          "if": {
+            "value": "home",
+            "at_least": 2
+          },
+          "then": [
+            {
+              "finish": "cover_them"
+            },
+            {
+              "set": "over",
+              "to": true
+            },
+            {
+              "finish": "swap"
+            },
+            {
+              "end": "by_force"
+            }
+          ],
+          "else": [
+            {
+              "use": "give_up"
+            },
+            {
+              "end": "lost",
+              "why": "@one_for_one.lost.nobody"
+            }
+          ]
+        }
+      ]
+    },
+    "storm_hint": {
+      "name": "A hint for the storm",
+      "folder": "7 When the truce breaks",
+      "when": {
+        "all": [
+          {
+            "started": "open_door"
+          },
+          {
+            "not": {
+              "done": "open_door"
+            }
+          }
+        ]
+      },
+      "stays_true": "1:20",
+      "stage": "fight",
+      "do": [
+        {
+          "talk": "storm_hint"
+        }
+      ]
+    },
+    "storm_hint_2": {
+      "name": "The relief is on its way",
+      "folder": "7 When the truce breaks",
+      "when": {
+        "all": [
+          {
+            "after": "2:50",
+            "since": "breaks"
+          },
+          {
+            "started": "open_door"
+          },
+          {
+            "not": {
+              "done": "open_door"
+            }
+          }
+        ]
+      },
+      "stage": "fight",
+      "do": [
+        {
+          "talk": "hurry"
+        }
+      ]
+    },
+    "last_push": {
+      "name": "The last hint before the relief",
+      "folder": "7 When the truce breaks",
+      "when": {
+        "all": [
+          {
+            "after": "4:30",
+            "since": "breaks"
+          },
+          {
+            "started": "open_door"
+          },
+          {
+            "not": {
+              "done": "open_door"
+            }
+          }
+        ]
+      },
+      "stage": "fight",
+      "do": [
+        {
+          "talk": "last_push"
+        }
+      ]
+    },
+    "too_long": {
+      "name": "Their relief comes",
+      "folder": "7 When the truce breaks",
+      "when": {
+        "all": [
+          {
+            "after": "6:00",
+            "since": "breaks"
+          },
+          {
+            "not": {
+              "started": "cover_them"
+            }
+          },
+          {
+            "not": {
+              "value": "over"
+            }
+          }
+        ]
+      },
+      "stage": "fight",
+      "do": [
+        {
+          "use": "give_up"
+        },
+        {
+          "end": "lost",
+          "why": "@one_for_one.lost.late"
+        }
+      ]
+    },
+    "everybody": {
+      "name": "All pairs are through, and most are home",
+      "folder": "8 Endings",
+      "when": {
+        "all": [
+          {
+            "value": "pair",
+            "equals": 3
+          },
+          {
+            "not": {
+              "value": "walking"
+            }
+          },
+          {
+            "value": "home",
+            "at_least": 2
+          },
+          {
+            "not": {
+              "value": "over"
+            }
+          }
+        ]
+      },
+      "stays_true": "0:01",
+      "stage": "truce",
+      "do": [
+        {
+          "wait": "0:02"
+        },
+        {
+          "if": {
+            "value": "over"
+          },
+          "then": [
+            {
+              "return": true
+            }
+          ]
+        },
+        {
+          "set": "over",
+          "to": true
+        },
+        {
+          "countdown": "noon",
+          "on": false
+        },
+        {
+          "if": {
+            "alive": "amsel_walks"
+          },
+          "then": [
+            {
+              "talk": "amsel_home"
+            }
+          ]
+        },
+        {
+          "talk": "done"
+        },
+        {
+          "if": {
+            "value": "home",
+            "at_least": 3
+          },
+          "then": [
+            {
+              "if": {
+                "value": "dario_stays"
+              },
+              "then": [
+                {
+                  "set": "over",
+                  "to": true
+                },
+                {
+                  "finish": "swap"
+                },
+                {
+                  "end": "three_for_two"
+                }
+              ],
+              "else": [
+                {
+                  "if": {
+                    "value": "shots"
+                  },
+                  "then": [
+                    {
+                      "set": "over",
+                      "to": true
+                    },
+                    {
+                      "finish": "swap"
+                    },
+                    {
+                      "end": "one_for_one"
+                    }
+                  ],
+                  "else": [
+                    {
+                      "set": "over",
+                      "to": true
+                    },
+                    {
+                      "finish": "swap"
+                    },
+                    {
+                      "end": "not_a_shot"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "else": [
+            {
+              "set": "over",
+              "to": true
+            },
+            {
+              "finish": "swap"
+            },
+            {
+              "end": "two_of_three"
+            }
+          ]
+        }
+      ]
+    },
+    "too_few": {
+      "name": "All pairs are through, and too few are home",
+      "folder": "8 Endings",
+      "when": {
+        "all": [
+          {
+            "value": "pair",
+            "equals": 3
+          },
+          {
+            "not": {
+              "value": "walking"
+            }
+          },
+          {
+            "value": "home",
+            "at_most": 1
+          },
+          {
+            "not": {
+              "value": "over"
+            }
+          }
+        ]
+      },
+      "stays_true": "0:01",
+      "stage": "truce",
+      "do": [
+        {
+          "wait": "0:02"
+        },
+        {
+          "if": {
+            "value": "over"
+          },
+          "then": [
+            {
+              "return": true
+            }
+          ]
+        },
+        {
+          "set": "over",
+          "to": true
+        },
+        {
+          "countdown": "noon",
+          "on": false
+        },
+        {
+          "if": {
+            "alive": "amsel_walks"
+          },
+          "then": [
+            {
+              "talk": "amsel_home"
+            }
+          ]
+        },
+        {
+          "use": "give_up"
+        },
+        {
+          "end": "lost",
+          "why": "@one_for_one.lost.few"
+        }
+      ]
+    },
+    "noon": {
+      "name": "The truce runs out",
+      "folder": "8 Endings",
+      "when": {
+        "all": [
+          {
+            "ran_out": "noon"
+          },
+          {
+            "not": {
+              "value": "over"
+            }
+          }
+        ]
+      },
+      "stage": "truce",
+      "do": [
+        {
+          "card": "@one_for_one.card.noon",
+          "sub": "@one_for_one.card.noon.sub"
+        },
+        {
+          "wait": "0:05"
+        },
+        {
+          "wait_until": {
+            "not": {
+              "value": "walking"
+            }
+          },
+          "give_up": "3:30"
+        },
+        {
+          "if": {
+            "any": [
+              {
+                "value": "over"
+              },
+              {
+                "value": "pair",
+                "at_least": 3
+              },
+              {
+                "value": "nerves",
+                "at_least": 100
+              }
+            ]
+          },
+          "then": [
+            {
+              "return": true
+            }
+          ]
+        },
+        {
+          "if": {
+            "value": "home",
+            "at_least": 2
+          },
+          "then": [
+            {
+              "set": "over",
+              "to": true
+            },
+            {
+              "finish": "swap"
+            },
+            {
+              "end": "two_of_three"
+            }
+          ],
+          "else": [
+            {
+              "use": "give_up"
+            },
+            {
+              "end": "lost",
+              "why": "@one_for_one.lost.noon"
+            }
+          ]
+        }
+      ]
+    },
+    "nobody_left": {
+      "name": "The platoon is gone",
+      "folder": "8 Endings",
+      "when": {
+        "all": [
+          {
+            "gone": "platoon"
+          },
+          {
+            "not": {
+              "value": "over"
+            }
+          }
+        ]
+      },
+      "stays_true": "0:08",
+      "do": [
+        {
+          "fail": "keep_truce"
+        },
+        {
+          "use": "give_up"
+        },
+        {
+          "end": "lost",
+          "why": "@one_for_one.lost.men"
+        }
+      ]
+    }
+  }
+}

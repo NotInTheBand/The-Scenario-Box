@@ -1,0 +1,16 @@
+{
+  "scenario": "one_for_one",
+  "seed": 1,
+  "minutes": 22,
+  "travel": "distance",
+  "then": [
+    { "at": "0:30", "put": "squad_1", "place": "no_rifles" },
+    { "at": "3:00", "kill": "squad_1" },
+    { "at": "3:10", "kill": "squad_2" },
+    { "at": "3:20", "kill": "gunners" }
+  ],
+  "expect": {
+    "ending": "lost",
+    "ran": ["losses", "nobody_left"]
+  }
+}

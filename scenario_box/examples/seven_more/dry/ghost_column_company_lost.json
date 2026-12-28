@@ -1,0 +1,53 @@
+{
+  "scenario": "ghost_column",
+  "seed": 1,
+  "minutes": 20,
+  "travel": "distance",
+  "then": [
+    {
+      "at": "0:15",
+      "walk": "lorry",
+      "to": "mill_spot"
+    },
+    {
+      "at": "0:15",
+      "walk": "squad_1",
+      "to": "mill_spot"
+    },
+    {
+      "at": "0:15",
+      "walk": "squad_2",
+      "to": "ferry_spot"
+    },
+    {
+      "at": "1:15",
+      "call": "tank_at_mill"
+    },
+    {
+      "at": "5:00",
+      "call": "send_company"
+    },
+    {
+      "at": "7:20",
+      "kill": "third_1"
+    },
+    {
+      "at": "7:22",
+      "kill": "third_2"
+    },
+    {
+      "at": "7:24",
+      "kill": "third_guns",
+      "leave": 2
+    }
+  ],
+  "expect": {
+    "ending": "lost",
+    "ran": [
+      "company_lost"
+    ],
+    "failed": [
+      "bring_over"
+    ]
+  }
+}

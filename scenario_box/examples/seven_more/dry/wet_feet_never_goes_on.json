@@ -1,0 +1,55 @@
+{
+  "scenario": "wet_feet",
+  "seed": 1,
+  "minutes": 22,
+  "travel": "distance",
+  "then": [
+    {
+      "at": "1:20",
+      "kill": "front_1"
+    },
+    {
+      "at": "1:52",
+      "call": "leave_1"
+    },
+    {
+      "at": "2:00",
+      "put": "rifles_1",
+      "place": "east_road"
+    },
+    {
+      "at": "2:00",
+      "put": "rifles_2",
+      "place": "east_road"
+    },
+    {
+      "at": "2:00",
+      "put": "gunners",
+      "place": "east_road"
+    },
+    {
+      "at": "2:00",
+      "put": "rockets",
+      "place": "east_road"
+    },
+    {
+      "at": "2:10",
+      "kill": "waders_first"
+    },
+    {
+      "at": "2:10",
+      "kill": "carrier_1"
+    },
+    {
+      "at": "2:10",
+      "kill": "front_2"
+    }
+  ],
+  "expect": {
+    "ending": "lost",
+    "ran": [
+      "slow_2",
+      "overrun_2"
+    ]
+  }
+}

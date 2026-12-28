@@ -1,0 +1,22 @@
+{
+  "scenario": "one_for_one",
+  "seed": 1,
+  "minutes": 22,
+  "travel": "distance",
+  "chosen": { "difficulty": "hard" },
+  "then": [
+    { "at": "0:25", "call": "send_pair" },
+    { "at": "3:20", "put": "squad_1", "place": "hill_top" },
+    { "at": "3:20", "put": "squad_2", "place": "hill_top" },
+    { "at": "3:40", "put": "squad_1", "place": "camp" },
+    { "at": "3:40", "put": "squad_2", "place": "camp" },
+    { "at": "4:20", "call": "send_pair" },
+    { "at": "7:00", "call": "send_pair" }
+  ],
+  "answers": { "glint": 1, "dario_asks": 1 },
+  "expect": {
+    "ending": "by_force",
+    "ran": ["lorry_there", "last_two_run"],
+    "failed": ["stop_lorry", "keep_truce"]
+  }
+}

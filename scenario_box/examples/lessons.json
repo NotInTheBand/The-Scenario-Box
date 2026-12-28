@@ -78,5 +78,33 @@
   "three_lines": {
     "look": ["own_steps.fight_for", "events.line_1_falls", "own_steps.next_line", "events.kit_calls"],
     "try": ["events.second_try", "groups.gift_east_tank"]
+  },
+  "corner_shop": {
+    "look": ["own_steps.one_wave", "events.the_waves", "events.buy_mines", "events.he_pays"],
+    "try": ["values.credit", "groups.wave_1", "values.waves"]
+  },
+  "request_hour": {
+    "look": ["events.boots", "own_steps.back_to_streets", "events.holes", "values.on_air"],
+    "try": ["values.street_takes", "events.harvest"]
+  },
+  "flash_and_bang": {
+    "look": ["events.dice", "own_steps.count", "own_steps.table", "own_steps.move_away"],
+    "try": ["places.oak", "events.shell", "groups.crew"]
+  },
+  "ghost_column": {
+    "look": ["events.tank_at_mill", "own_steps.fooled", "events.brigade_in_linnet", "events.found_out"],
+    "try": ["values.patience", "places.ferry_bank"]
+  },
+  "one_for_one": {
+    "look": ["values.nerves", "own_steps.cross", "events.breaks", "talks.glint"],
+    "try": ["events.too_near", "events.calm_down"]
+  },
+  "wet_feet": {
+    "look": ["own_steps.a_position", "events.cut_1", "own_steps.a_cart", "events.leave_1", "events.sluice_asks"],
+    "try": ["values.clock", "groups.waders_south_2"]
+  },
+  "two_banks": {
+    "look": ["events.left_gun_seen", "events.right_shells", "events.left_wire_cut", "talks.question"],
+    "try": ["events.somebody_rings", "events.opening"]
   }
 }

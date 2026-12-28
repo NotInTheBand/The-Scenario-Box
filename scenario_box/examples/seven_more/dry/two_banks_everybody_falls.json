@@ -1,0 +1,15 @@
+{
+  "scenario": "two_banks",
+  "seed": 1,
+  "minutes": 15,
+  "travel": "distance",
+  "then": [
+    { "at": "3:00", "kill": "left_team" },
+    { "at": "3:00", "kill": "left_medic" },
+    { "at": "3:00", "kill": "left_with_gun" },
+    { "at": "3:00", "kill": "right_team" },
+    { "at": "3:00", "kill": "right_medic" },
+    { "at": "3:00", "kill": "right_with_snipers" }
+  ],
+  "expect": { "ending": "lost", "ran": ["nobody_left"] }
+}

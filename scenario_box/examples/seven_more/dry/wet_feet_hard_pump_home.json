@@ -1,0 +1,112 @@
+{
+  "scenario": "wet_feet",
+  "seed": 1,
+  "minutes": 22,
+  "travel": "distance",
+  "chosen": {
+    "difficulty": "hard"
+  },
+  "then": [
+    {
+      "at": "1:20",
+      "kill": "front_1"
+    },
+    {
+      "at": "2:10",
+      "kill": "waders_first"
+    },
+    {
+      "at": "2:10",
+      "kill": "carrier_1"
+    },
+    {
+      "at": "2:30",
+      "call": "leave_1"
+    },
+    {
+      "at": "2:32",
+      "walk": "rifles_1",
+      "to": "toll_house"
+    },
+    {
+      "at": "2:32",
+      "walk": "rifles_2",
+      "to": "toll_house"
+    },
+    {
+      "at": "2:32",
+      "walk": "gunners",
+      "to": "toll_house"
+    },
+    {
+      "at": "2:32",
+      "walk": "rockets",
+      "to": "toll_house"
+    },
+    {
+      "at": "6:25",
+      "call": "leave_2"
+    },
+    {
+      "at": "6:27",
+      "walk": "rifles_1",
+      "to": "sluice"
+    },
+    {
+      "at": "6:27",
+      "walk": "rifles_2",
+      "to": "sluice"
+    },
+    {
+      "at": "6:27",
+      "walk": "gunners",
+      "to": "sluice"
+    },
+    {
+      "at": "6:27",
+      "walk": "rockets",
+      "to": "sluice"
+    },
+    {
+      "at": "6:30",
+      "kill": "waders_north_2"
+    },
+    {
+      "at": "6:30",
+      "kill": "waders_south_2"
+    },
+    {
+      "at": "10:20",
+      "call": "leave_3"
+    },
+    {
+      "at": "10:22",
+      "walk": "rifles_1",
+      "to": "home"
+    },
+    {
+      "at": "10:22",
+      "walk": "rifles_2",
+      "to": "home"
+    },
+    {
+      "at": "10:22",
+      "walk": "gunners",
+      "to": "home"
+    },
+    {
+      "at": "10:22",
+      "walk": "rockets",
+      "to": "home"
+    }
+  ],
+  "expect": {
+    "done": [
+      "pump_home",
+      "get_home"
+    ],
+    "ran": [
+      "pump_there"
+    ]
+  }
+}

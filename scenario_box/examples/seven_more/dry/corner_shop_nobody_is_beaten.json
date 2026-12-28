@@ -1,0 +1,29 @@
+{
+  "scenario": "corner_shop",
+  "seed": 3,
+  "minutes": 40,
+  "travel": "0:30",
+  "then": [
+    {
+      "at": "0:10",
+      "put": "squad_1",
+      "place": "shop"
+    },
+    {
+      "at": "0:10",
+      "put": "squad_2",
+      "place": "pump"
+    },
+    {
+      "at": "0:10",
+      "put": "squad_3",
+      "place": "bakery"
+    }
+  ],
+  "expect": {
+    "ending": "lost",
+    "failed": [
+      "hold_shop"
+    ]
+  }
+}

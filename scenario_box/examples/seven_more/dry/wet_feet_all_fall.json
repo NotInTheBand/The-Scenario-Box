@@ -1,0 +1,30 @@
+{
+  "scenario": "wet_feet",
+  "seed": 1,
+  "minutes": 22,
+  "travel": "distance",
+  "then": [
+    {
+      "at": "2:00",
+      "kill": "rifles_1"
+    },
+    {
+      "at": "2:00",
+      "kill": "rifles_2"
+    },
+    {
+      "at": "2:00",
+      "kill": "gunners"
+    },
+    {
+      "at": "2:00",
+      "kill": "rockets"
+    }
+  ],
+  "expect": {
+    "ending": "lost",
+    "ran": [
+      "all_gone"
+    ]
+  }
+}

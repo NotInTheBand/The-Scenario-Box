@@ -86,7 +86,7 @@ func _build(all: Dictionary) -> void:
 		inside.offset_left = 10
 		inside.offset_right = -8
 		made.add_child(inside)
-		inside.add_child(kit.unit_sign(kit.kind_of(all[n].get("units")), kit.side_colour(str(all[n].get("side", ""))), 18))
+		inside.add_child(kit.unit_sign(kit.kind_of(all[n].get("units")), kit.side_colour(str(all[n].get("side", ""))), 18, str(all[n].get("side", ""))))
 		var both: VBoxContainer = look.column(0)
 		both.alignment = BoxContainer.ALIGNMENT_CENTER
 		both.size_flags_horizontal = Control.SIZE_EXPAND_FILL

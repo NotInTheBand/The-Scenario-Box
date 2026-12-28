@@ -293,6 +293,8 @@ What to know before changing them:
 ## Sharing as a file
 
 - `docs/sharing.md` has what players and makers see, the folders, versions and limits. Keep it true. `share/shelf.gd` is the only file that changes `added`, `replaced` and `adding`, and it never touches the mods folder.
+- **Publishing as an addon is the main way** (the user, December 2026): "Publish" in the editor makes a mod for Nexus Mods and mod managers, and the same .zip can be added in the game or unpacked by hand. All three have to keep working. The Box never uploads. Once it has a page of its own, its number goes into `BOX_PAGE` in `share/packer.gd`.
+- `addon` in the manager's `scenarios.rs` reads `scenarios` and `needs_box` in `pack.json`, so change those only together with it.
 - `throw_away` in `store.gd` deletes for both. The shelf hands it its own three folders, and it still refuses everything else and never follows a link.
 - `box_version` in the words list comes from `main.gd` or `box.gd`, not from the reader. A test that needs it sets it.
 - Our manager's check asks about the Box, because it unpacks files and compiles scripts from text. That is true, so don't write `unzip.gd` in a way that hides it. Every other question is a mistake of ours: look with the manager's `check_mods` example after a change.

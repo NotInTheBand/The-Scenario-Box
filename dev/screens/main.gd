@@ -34,6 +34,7 @@ func _ready() -> void:
 	settings.put("text_size", int(options.get("text", "100")))
 	settings.put("contrast", options.has("contrast"))
 	settings.put("calm", options.has("calm"))
+	settings.put("side_shapes", options.has("shapes"))
 	screens.use_settings(settings)
 	var map_data: RefCounted = _script("format/map_data.gd").new()
 	map_data.setup(JSON.parse_string(FileAccess.get_file_as_string(box.path_join("format/words.json"))))
@@ -403,6 +404,12 @@ func _finding() -> void:
 	await _wait(0.1)
 	_check("if the last one is won, the first unfinished one is chosen", screens._page._chosen == 0)
 	screens.close_page()
+	screens.come_back_to(many[1].pack, many[1].scenario)
+	screens.show_page(many)
+	await _wait(0.1)
+	_check("after a mission of a campaign the next one is chosen", screens._page._chosen == 1)
+	screens.close_page()
+	screens._last = []
 
 
 # Packs that aren't checked yet, and a list that comes anew when one of them is.
@@ -451,6 +458,9 @@ func _notice() -> void:
 	_check("the page says in one line that the game stopped", _shows(told.left(told.find(". ") + 1)) and not _shows(told))
 	_check("the list still has the focus", screens._page._rows[screens._page._at].has_focus())
 	await _shot("5d-notice")
+	screens.choose(screens._entries[0].pack, screens._entries[0].scenario)
+	await _wait(0.1)
+	_check("with a line above the list, everything still fits into the window", screens._page._keys.get_global_rect().end.y <= get_viewport().get_visible_rect().size.y)
 	said.clear()
 	await _press("care.more")
 	_check("and the rest when asked", _shows(told))
@@ -518,6 +528,13 @@ func _battle() -> void:
 		_check("a word while waiting: " + part, _waits() == words["wait." + part])
 		if part in ["players", "works"]:
 			await _shot("5d-waiting" if part == "players" else "5d-curtain")
+	screens.show({m = "loading", part = "join", share = 0.1, title = "The Crossing", host = "Ana"})
+	_check("on the way to a host there is a way back", _waits() == words["wait.join"].format({host = "Ana"}) and screens._curtain.find_children("*", "Button", true, false).size() == 1)
+	await _shot("5d-join")
+	said.clear()
+	screens._curtain.find_children("*", "Button", true, false)[0].pressed.emit()
+	_check("and it says so", said == [{"m": "leave"}])
+	screens.nothing_loads()
 	screens.show({m = "loading", part = "map", share = 0.1})
 	_check("a guest and the walk view have the game's own picture while a map loads", _waits() == "")
 	screens.show({m = "loading", part = "map", share = 0.1, hides = true})
@@ -557,7 +574,11 @@ func _battle() -> void:
 	screens.show({m = "call", call = "trucks", state = "busy", text = "The trucks"})
 	screens.show({m = "call", call = "half", text = "Only half a message"})
 	screens.tick(screens._talk.now + 0.1)
-	_check("a call without a state is shown and can't be pressed", screens._talk._call_buttons.half.disabled)
+	_check("a call without a state can't be pressed", screens._talk._call_buttons.half.disabled)
+	_check("what could never be called for yet isn't listed", not screens._talk._call_buttons.trucks.visible and screens._talk._call_buttons.guns.visible)
+	screens.show({m = "call", call = "trucks", state = "ready", text = "The trucks"})
+	screens.show({m = "call", call = "trucks", state = "busy", text = "The trucks"})
+	_check("from then on it stays, also when it's busy", screens._talk._call_buttons.trucks.visible)
 	screens.show({m = "call", call = "half", state = "gone"})
 	screens._talk.restyle()
 	said.clear()
@@ -579,6 +600,7 @@ func _battle() -> void:
 	_check("also after the player changed how text looks", screens._talk._counters_list.get_child_count() == 2)
 	screens.show({m = "goal", t = 200, goal = "take", state = "done"})
 	screens.show({m = "goal", t = 200, goal = "hold", state = "open", have = 24, need = 300, unit = "seconds"})
+	_check("a goal that wins stands above an extra one that was there first", screens._talk._goal_rows.keys().slice(0, 2) == ["hold", "orlov"])
 	screens.tick(200.0)
 	screens.show({m = "line", t = 200, talk = "taken", line = 2, who = "hale", say = "Good. Watch the ridge, they will want it back. I can send you the mortars or the trucks. Not both.", by = "radio", seconds = 7.0})
 	screens.show({m = "ask", t = 200, ask = 1, talk = "taken", text = "What do you ask Hale for?", choices = ["The mortars. We hold the bridge.", "The trucks. We get the wounded out."], until = 230.0, default = 2, seats = ["first"]})
@@ -1246,6 +1268,9 @@ func _options() -> void:
 	for i in 4:
 		await _key(KEY_UP)
 	await _key(KEY_RIGHT)
+	_check("enemies by shape", settings.value("side_shapes") and screens.look.shapes)
+	await _key(KEY_DOWN)
+	await _key(KEY_RIGHT)
 	_check("less motion", settings.value("calm") and screens.look.calm)
 	await _key(KEY_ESCAPE)
 	await _wait(0.1)
@@ -1287,6 +1312,7 @@ func _options() -> void:
 	settings.put("text_size", 100)
 	settings.put("contrast", false)
 	settings.put("calm", false)
+	settings.put("side_shapes", false)
 	await _key(KEY_ESCAPE)
 	await _wait(0.1)
 	_check("back in the pause, with usual text", screens._pause != null and screens._options == null and screens.look.px(20) == 20 and screens.look.INK != Color.WHITE)
@@ -1624,6 +1650,9 @@ func _shot(name: String) -> void:
 	var out := _outside(screens)
 	if not out.is_empty():
 		_check("%s: nothing sticks out of the window: %s" % [name, ", ".join(out)], false)
+	var far := _not_by_key(screens)
+	if not far.is_empty():
+		_check("%s: the keys reach every button: %s" % [name, ", ".join(far)], false)
 	if options.has("shots"):
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(options.shots.path_join(name + ".png"))
@@ -1641,6 +1670,34 @@ static func _outside(all: Node) -> Array:
 			above = above.get_parent()
 		if above == null and not window.encloses(part.get_global_rect()):
 			out.append(part.text if part is Button else "a panel %s" % part.get_global_rect())
+	return out
+
+
+# The buttons beside the one with the keys that can be pressed, but that neither Tab nor the arrows lead to from where the keys are.
+static func _not_by_key(all: Node) -> Array:
+	var now: Control = all.get_viewport().gui_get_focus_owner()
+	if now == null:
+		return []            # the keys belong to the battle
+	# What lies directly on a layer. A sheet that covers the window keeps the keys away from what is below it, and has to.
+	var piece := func(part: Node) -> Node:
+		while part.get_parent() != null and not part.get_parent() is CanvasLayer:
+			part = part.get_parent()
+		return part
+	var found := {now: true}
+	var next := [now]
+	while not next.is_empty():
+		var at: Control = next.pop_back()
+		var ways := [at.find_next_valid_focus(), at.find_prev_valid_focus()]
+		for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+			ways.append(at.find_valid_focus_neighbor(side))
+		for to in ways:
+			if to != null and not found.has(to):
+				found[to] = true
+				next.append(to)
+	var out := []
+	for part in all.find_children("*", "BaseButton", true, false):
+		if part.is_visible_in_tree() and not part.disabled and part.get_viewport() == now.get_viewport() and piece.call(part) == piece.call(now) and not found.has(part):
+			out.append(str(part.get("text")) if str(part.get("text")) != "" else str(part.get_path()))
 	return out
 
 

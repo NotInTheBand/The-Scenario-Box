@@ -107,6 +107,7 @@ func open() -> void:
 	parts.look = look
 	var symbols = _scripts.symbols.new()
 	symbols.map_data = _map_data
+	symbols.shapes = look.shapes
 	var writer = _scripts["format/writer.gd"].new()
 	var pieces = _scripts["format/pieces.gd"].new()
 	var checker = _scripts["format/map_check.gd"].new()

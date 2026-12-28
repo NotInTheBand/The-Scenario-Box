@@ -1384,7 +1384,8 @@ func _ending(e: Dictionary) -> void:
 			_tall(say("ending.side"), parts.choice(mission.led_by_players().map(func(n: String) -> Array: return [n, mission.title("sides." + n)]), e.get("side"), func(now: String) -> void: _change({"side": now})))
 	_tall(say("ending.text"), parts.area(mission.read(e.text) if e.get("text") is String else "", func(text: String) -> void: _change({"text": text if text != "" else null}), say("ending.text_hint"), 600, 5))
 	var voice: HBoxContainer = look.row(8)
-	voice.add_child(window._mission_sheet.media.voice_button(e.get("voice"), func(now: Variant) -> void: _change({"voice": now})))
+	voice.add_child(window._mission_sheet.media.voice_button(e.get("voice"), func(now: Variant) -> void:
+		window._mission_sheet.media.tab("voices").chosen(now, e.get("text"), func() -> void: _change({"voice": now}))))
 	voice.add_child(look.label(look.plain(e.voice.get_file(), 48) if e.get("voice") is String else say("talk.no_voice"), 14, look.SOFT))
 	_tall(say("ending.voice"), voice)
 	if not usual:

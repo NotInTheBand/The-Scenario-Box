@@ -45,6 +45,11 @@ func fill(into: VBoxContainer) -> void:
 	var bytes: int = all.reduce(func(sum: int, f: Dictionary) -> int: return sum + f.bytes, 0)
 	if bytes > TOGETHER * 0.75:
 		all_in.add_child(look.paragraph(say("clip.together", {"mb": "%.1f" % (bytes / 1048576.0), "most": TOGETHER / 1048576}), 4, 14, look.WARN if bytes > TOGETHER else look.SOFT))
+	var idle := sounds.filter(func(f: Dictionary) -> bool: return not used.has(f.file))
+	if idle.size() > 1 and files.is_mine():
+		var clear: Button = parts.button(say("clip.remove_unused", {"count": idle.size()}), ask_remove_unused, "trash", say("clip.remove_unused_tip"))
+		clear.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		all_in.add_child(clear)
 	_rows(sounds, used)
 	all_in.add_child(look.gap(12))
 	all_in.add_child(look.heading(say("media.faces")))
@@ -251,6 +256,27 @@ func ask_remove(file: String) -> void:
 			media.fill()
 		else:
 			media.window.desk.tell(say("saved.failed"))], [say("pick.cancel"), Callable()]], true)
+
+
+## All sounds that nothing in the pack uses, such as the older recordings of lines that were recorded once more.
+func ask_remove_unused() -> void:
+	var some: Array = _unused()
+	var bytes: int = some.reduce(func(sum: int, f: Dictionary) -> int: return sum + f.bytes, 0)
+	media.window.ask_people(say("clip.remove_unused", {"count": some.size()}), ", ".join(some.slice(0, 8).map(func(f: Dictionary) -> String: return look.plain(f.file.get_file(), 48))) + (" …" if some.size() > 8 else "") + " · %.1f MB\n\n" % (bytes / 1048576.0) + say("clip.remove_unused_text"), [[say("menu.remove"), func() -> void:
+		media.window.sound.let_go()
+		var stayed := 0
+		for f in _unused():
+			if not files.remove_media(f.file):
+				stayed += 1
+		media.fill()
+		if stayed > 0:
+			media.window.desk.tell(say("saved.failed"))], [say("pick.cancel"), Callable()]], true)
+
+
+func _unused() -> Array:
+	files.look_again()
+	var used: Dictionary = media.used_files()
+	return files.media().filter(func(f: Dictionary) -> bool: return f.sound and not used.has(f.file))
 
 
 # Where in the open sound it plays now, in seconds, or -1.

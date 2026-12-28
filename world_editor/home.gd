@@ -6,7 +6,7 @@ const APP := "5246700"
 const INSIDE := "Godot/app_userdata/Defilade"
 const PROTON := "steamapps/compatdata/%s/pfx/drive_c/users/steamuser/AppData/Roaming" % APP
 const STEAMS := [".local/share/Steam", ".steam/steam", ".var/app/com.valvesoftware.Steam/.local/share/Steam", "snap/steam/common/.local/share/Steam"]
-const DATA := ["json", "ogg", "png"]
+const DATA := ["json", "ogg", "mp3", "wav", "qoa", "png"]     # as in reader.gd
 const MOST_DEEP := 6
 
 var game := ""                  # Defilade's folder, "" if there is none

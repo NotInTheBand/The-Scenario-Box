@@ -19,7 +19,7 @@ const MOST_CARD := 64 * 1024        # of mod.json
 const MOST_PLAIN := 256 * 1024      # of a text that only lies beside the scenario
 const MOST_NEWS := 5
 const MOST_WAITING := 20
-const DATA := ["json", "ogg", "mp3", "wav", "png"]     # as in reader.gd
+const DATA := ["json", "ogg", "mp3", "wav", "qoa", "png"]     # as in reader.gd
 const MOST_NEEDS := 50              # mods that one can ask for
 
 var load_part: Callable             # "format/reader.gd" -> script

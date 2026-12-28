@@ -8,7 +8,7 @@ const PARTS := ["places", "unit_types", "values", "people", "talks", "goals", "g
 const MOST_TEXT := 1024 * 1024
 const MOST := 400
 const DEEP := 40
-const MEDIA := ["ogg", "mp3", "wav", "png"]     # as in reader.gd
+const MEDIA := ["ogg", "mp3", "wav", "qoa", "png"]     # as in reader.gd
 const FILES := ["voice", "picture", "face", "file", "files"]      # these lie in the folder of the other mission
 
 var window: CanvasLayer

@@ -43,6 +43,12 @@ func is_used(line: Dictionary) -> bool:
 	return line.get("voice") is String and of_line(line) in ["voices", "mixed"]
 
 
+## How long a line lasts in a battle, in seconds, as `line_seconds` in reader.gd has it for the finished mission.
+func lasts(line: Dictionary, text: String) -> float:
+	var recorded: float = window.files.pack_reader().sound_seconds(line.voice) if is_used(line) and window.files.pack_reader() != null else 0.0
+	return recorded + 0.3 if recorded > 0.0 else window.scripts["format/reader.gd"].seconds_for(text.length())
+
+
 func has_noises(line: Dictionary) -> bool:
 	return line.get("who") is String and (of_line(line) == "noises" or of_line(line) == "mixed" and not line.get("voice") is String)
 

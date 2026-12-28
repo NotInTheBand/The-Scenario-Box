@@ -366,6 +366,7 @@ func _add(all: Array, replace: bool, done: Callable, speaks: bool, several: bool
 		else:
 			wrong.append("%s: %s" % [look.plain(str(x.path).get_file(), 48), say(files.why) if files.why.begins_with("media.") else files.why])
 	files.look_again()
+	tab("files").newest = came
 	var found := []             # what somebody says
 	var found_a_place := 0
 	if done.is_valid():

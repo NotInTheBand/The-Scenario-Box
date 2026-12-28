@@ -207,7 +207,7 @@ func _fill_head() -> void:
 			_tag(say("trigger.off"))
 		elif e.get("stage") is String:
 			_tag(say("trigger.in_stage", {"stage": mission.shown("stage", e.stage)}))
-	elif e == null and not desk.layer in mission.ALONE:
+	elif e == null and not desk.layer in mission.ALONE and desk.layer != "music":       # that sheet has lines and files, too
 		_tag(str(many.size()))
 		_number = _head.get_child(-1)
 	_head.add_child(_spread())

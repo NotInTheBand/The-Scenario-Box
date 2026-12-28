@@ -5659,6 +5659,8 @@ func _own_recordings() -> void:
 	ok("a soft voice with silence around it is evened out by itself", clip.get("gain", 0.0) > 3.0 and absf(clip.get("from", 0.0) - 0.74) < 0.05 and absf(clip.get("to", 9.0) - 1.98) < 0.05)
 	ok("what nobody says stays as it was", w.files.clip("media/wind.qoa") == {} and w.files.media().size() == before + 5)
 	ok("a line lasts as long as what is heard of it", absf(w.files.pack_reader().sound_seconds("media/gate_1.qoa") - 1.24) < 0.1)
+	ok("and a talk as long as its recordings", absf(w.leads.talk_seconds({"lines": [{"say": "Open the gate, and tell all of them to be quick about it.", "voice": "media/gate_1.qoa"}]}) - 1.54) < 0.1 \
+		and w.leads.talk_seconds({"lines": [{"say": "Go.", "voice": "media/gate_1.qoa", "talking": "text"}]}) == w.leads.talk_seconds({"lines": [{"say": "Go."}]}))
 	var tab: RefCounted = media.tab("files")
 	media.show_tab("files")
 	tab._open("media/gate_1.qoa")
@@ -5734,6 +5736,7 @@ func _own_recordings() -> void:
 	print("        it took %d ms, the longest picture meanwhile %d ms" % [Time.get_ticks_msec() - began, longest])
 	await t.shot("64c-many-recordings")
 	var rows := func() -> Array: return tab._lists.find_children("*", "Label", true, false).filter(func(l: Label) -> bool: return l.text.get_extension() in media.MEDIA).map(func(l: Label) -> String: return l.text)
+	ok("what has just come stands at the top", rows.call()[0] == "crowd_0.qoa")
 	ok("a long list shows its beginning", rows.call().size() < 60 and t.button(say("clip.more", {"count": 80, "all": w.files.media().filter(func(f: Dictionary) -> bool: return f.sound).size()})) != null)
 	var find: LineEdit = tab.all_in.find_children("*", "LineEdit", true, false)[0]
 	find.grab_focus()
@@ -5741,7 +5744,11 @@ func _own_recordings() -> void:
 	ok("typing finds a file, and the field keeps the keys", rows.call() == ["crowd_19.qoa"] + range(190, 200).map(func(i: int) -> String: return "crowd_%d.qoa" % i) and find.has_focus())
 	find.text = ""
 	find.text_changed.emit("")
+	var idle: int = w.files.media().filter(func(f: Dictionary) -> bool: return f.sound and not media.used_files().has(f.file)).size()
+	var clear: String = say("clip.remove_unused", {"count": idle})
+	var was_there: bool = t.button(clear) != null
 	await t.push(say("clip.unused"))
+	ok("and only then a button deletes all of them", t.button(clear) != null and not was_there)
 	ok("what nothing uses can be shown alone", not "gate_1.qoa" in rows.call() and "crowd_0.qoa" in rows.call())
 	await t.shot("64d-used-by-nothing")
 	for file in w.files.media().filter(func(f: Dictionary) -> bool: return f.file.contains("crowd")):
@@ -6072,6 +6079,7 @@ func _voices() -> void:
 	var used: Dictionary = media.used_files()
 	var idle: int = w.files.media().filter(func(f: Dictionary) -> bool: return f.sound and not used.has(f.file)).size()
 	await t.shot("69-unused")
+	await t.push(say("clip.unused"))
 	await t.push(say("clip.remove_unused", {"count": idle}))
 	ok("before old recordings go, it is asked", w._sheet != null and idle > 1)
 	await t.click(w._sheet.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.text == say("menu.remove"))[0].get_global_rect().get_center())

@@ -2355,6 +2355,8 @@
   "map.clip.find": "Find a file, or what uses it",
   "map.clip.all": "All",
   "map.clip.unused": "Used by nothing",
+  "map.clip.new": "New",
+  "map.clip.seconds": "{seconds} s",
   "map.clip.none_like_it": "There is no such file.",
   "map.clip.more": "Show {count} more of {all}",
   "map.clip.even_already": "They are fine as they are.",

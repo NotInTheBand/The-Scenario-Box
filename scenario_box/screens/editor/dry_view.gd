@@ -51,6 +51,7 @@ var _before_through := {}      # the plan as the maker had it, for the turn of t
 var _shows := []               # what the run shows about the mission: {text, colour, weight, id, at}
 var _idle: RefCounted           # a second run in which the players do nothing
 var _idle_plan := {}
+var _is_won := false              # whether the side for which it was played has won
 var _warns := false            # whether the outcome says something that has to be mended
 var _late := false           # the mission has changed since
 var _tracks := {}
@@ -322,6 +323,7 @@ func _tell_outcome() -> void:
 	var led: Array = mission.led_by_players()
 	var whose: String = _by_itself.side if _by_itself != null and led.size() > 1 else ""
 	var won: bool = report.result == "won" if whose == "" else report.winner == whose
+	_is_won = won
 	if report.ended and whose != "":
 		_outcome = _say("through_won_side" if won else "through_lost_side" if report.winner != "" else "through_nobody_side", {"time": look.clock(run.t), "side": mission.title("sides." + whose), "winner": mission.title("sides." + str(report.winner))})
 	elif report.ended and report.result == "won":
@@ -418,6 +420,8 @@ func _go_on_idle(until: int) -> void:
 		if not _idle.is_running() and _idle.wait_for_clocks(LONGEST_IDLE):      # "Time is up" is how most of them end
 			continue
 	var result: String = window.late.call("story/review.gd").idle_result(_idle.s, _idle.engine.report(), _idle.seen)
+	if result == "lost" and mission.led_by_players().size() > 1:
+		result = "nobody"
 	_shows.insert(1, {"text": _say("idle_" + result, {"time": look.clock(_idle.t)}), "colour": look.WARN if result == "won" else look.SOFT})
 	_idle.finish()
 	_idle = null
@@ -1294,7 +1298,7 @@ func why_in_words(w: Dictionary, is_over := false) -> Array:
 			text = look.say("map.last.waited", {"what": text.left(1).to_lower() + text.substr(1) if c.condition.has("after") else text})
 		var counts: bool = not is_over or ["after", "at_least", "at_most", "half"].any(func(key: String) -> bool: return c.condition.has(key))
 		if counts and c.has("have") and not c.have is Dictionary and not c.have is Array and not c.have is bool:
-			text += ". " + _say("was" if is_over else "now", {"have": look.clock(c.have) if c.condition.has("after") else _holder(c.have) if c.condition.has("vacant") or c.condition.has("held") else mission.shown("", str(int(c.have)) if c.have is float and c.have == floorf(c.have) else c.have)})
+			text += ". " + _say("was" if is_over else "now", {"have": look.clock(c.have) if c.condition.has("after") or c.condition.has("ran_out") and (c.have is float or c.have is int) else _holder(c.have) if c.condition.has("vacant") or c.condition.has("held") else mission.shown("", str(int(c.have)) if c.have is float and c.have == floorf(c.have) else c.have)})
 		out.append(text)
 	if out.is_empty() and w.has("held_needs"):
 		out.append(_say("held", {"now": look.clock(w.held), "needs": look.clock(w.held_needs)}))
@@ -1338,7 +1342,7 @@ func _fill_foot() -> void:
 		text = _say("test_open", {"name": mission.readable(test)})
 	elif _ended and _outcome != "":
 		text = _outcome
-		colour = look.GOOD if run.engine.ended() and run.engine.report().result == "won" and not _warns else look.WARN
+		colour = look.GOOD if run.engine.ended() and _is_won and not _warns else look.WARN
 	elif _ended:
 		text = _say("over") if run.engine.ended() else _say("time_up")
 	_note = look.paragraph(text, 2, 13, colour)

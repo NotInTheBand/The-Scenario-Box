@@ -7890,8 +7890,10 @@ func _why_it_was_lost(log: Array, report: Dictionary) -> void:
 ## Two players against each other: what West gets for the town, East gets, too.
 func _for_the_other_side() -> void:
 	print("--- the same for the other side")
+	var code: String = edits.scenario.map.code
 	w.open_file(t.box.path_join("starters"), "a_town_for_two", true)
 	await t._wait(0.5)
+	edits.scenario.map.code = code
 	await escape()
 	w.set_work("mission")
 	desk.take_layer("triggers")
@@ -7920,6 +7922,30 @@ func _for_the_other_side() -> void:
 	ok("its tank comes later, too", mission.entry("groups.east_tank").get("waits") == true)
 	ok("nothing is wrong with them", w.found.filter(func(f: Dictionary) -> bool: return f.level == "error").is_empty())
 	ok("West's own stays as it was", mission.entry(once).do[0].send == "west_tank" and mission.entry("goals.west_tank_goal").side == "west" and edits.scenario.sides.keys() == ["west", "east"])
+	await _through_for_both()
+
+
+func _through_for_both() -> void:
+	mission.remove(mission.ids("goals").filter(func(id: String) -> bool: return id.contains("tank")) + mission.ids("triggers").filter(func(id: String) -> bool: return id.contains("tank")) + ["groups.west_tank", "groups.east_tank"])
+	await t._wait(0.5)
+	w.dry_run()
+	await t._wait(0.3)
+	for side in ["west", "east"]:
+		w.dry.play_through("" if side == "west" else side)
+		await _until(func() -> bool: return w.dry._ended, 30.0)
+		await t._wait(0.3)
+		ok("%s can win, and only its own men move: %s" % [side, w.dry._outcome], w.dry._is_won and w.dry.run.engine.report().winner == side
+			and w.dry.plan.then.all(func(x: Dictionary) -> bool: return not x.has("walk") or mission.side_of("groups." + x.walk) == side))
+	var idle := func() -> bool: return w.dry._shows.any(func(one: Dictionary) -> bool: return one.text.begins_with(say("dry.idle_nobody").get_slice("{", 0)))
+	await _until(idle, 20.0)
+	ok("nobody wins if neither does anything", idle.call())
+	w.dry._shows.filter(func(one: Dictionary) -> bool: return one.get("button") == say("dry.speak"))[0].does.call()
+	await t._wait(0.2)
+	await t.write("The mill is empty.")
+	await t.key(KEY_ENTER)
+	await t._wait(0.5)
+	ok("it says for whom that is", edits.scenario.talks.values().any(func(e: Dictionary) -> bool: return mission.read(e.lines[0].say) == "The mill is empty." and e.get("heard_by") in ["east", "everyone"]))
+	ok("so nobody is warned of it", not w.found.any(func(f: Dictionary) -> bool: return f.text.contains(say("problem.both_see"))))
 
 
 ## A long mission: choose several triggers, order and folders, and "The same for others".

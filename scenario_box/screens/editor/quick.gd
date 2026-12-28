@@ -564,6 +564,8 @@ func speak(text: String, where: Array, seconds: float) -> void:
 			made[0] = mission.add("places", {"name": say("quick.on_the_way"), "at": [roundf(where[1].x), roundf(where[1].y)], "radius": 40}, say("quick.on_the_way"))
 			when = {"enters": mission.name_of(made[0]), "who": where[0]}
 		window.blank._begin_talk(text, func(talk: String) -> void:
+			if mission.led_by_players().size() > 1:      # what comes with the clock is for both, and what one side finds is its own
+				mission.change("talks." + talk, {"heard_by": "everyone" if where.is_empty() else mission.side_of("groups." + where[0])})
 			made[1] = mission.add("events", {"name": mission.title("talks." + talk), "when": when, "do": [{"talk": talk}]}, talk)))
 	if made[1] == "":
 		return

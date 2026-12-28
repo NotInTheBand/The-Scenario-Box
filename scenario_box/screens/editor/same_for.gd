@@ -120,7 +120,8 @@ func _instead_of(id: String) -> Array:
 		return (2 if other.get("side") == e.get("side") else 0) + (1 if JSON.stringify(other.get("units")) == JSON.stringify(e.get("units")) else 0)
 	var best := out.filter(func(n: String) -> bool: return like.call(n) == 3)
 	var good := out.filter(func(n: String) -> bool: return like.call(n) == 2)
-	return best + good + out.filter(func(n: String) -> bool: return like.call(n) < 2)
+	var opposite := out.filter(func(n: String) -> bool: return like.call(n) == 1)
+	return best + good + opposite + out.filter(func(n: String) -> bool: return like.call(n) == 0)
 
 
 func _take(id: String) -> void:

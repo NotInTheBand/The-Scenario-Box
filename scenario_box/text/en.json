@@ -3703,6 +3703,7 @@
   "map.dry.unsaid": "{who} is dead, so nobody says “{line}”.",
   "map.dry.never_ran": "Never ran on this way:",
   "map.dry.idle_lost": "If players do nothing, they lose after {time}.",
+  "map.dry.idle_nobody": "If neither player does anything, it ends without a winner after {time}.",
   "map.dry.idle_goes_on": "If players do nothing, it still isn't over after {time}.",
   "map.dry.idle_holds": "If players do nothing and nobody falls, they win after {time}. So the attack has to be strong enough.",
   "map.dry.idle_won": "Players win after {time} without doing anything. Check what this mission asks of them.",

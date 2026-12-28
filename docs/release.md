@@ -44,6 +44,7 @@ The order: a version of our mod manager with the page for Radio comes before the
 
 The user has listened to a film of all of it (December 28) and likes the noises in which people talk. The music and the sounds around that we had made with small programs don't come with the mod. In the game nobody has heard anything yet.
 
+- [ ] `PLAYS_BY_RADIO` in `screens/heard.gd` is on. The guide and the editor speak of the radio already, so no copy for players is made from `main` before that.
 - [ ] The sound code has moved to Defilade - Radio, and all of the Box's sound goes through it. This comes first. Whatever was tried with the Box's own sound before the move has to be tried again after it, so the points below count only then.
 - [ ] Without Radio, with it switched off or too old, the Box says so in plain words, and says what to do with a mod manager and by hand. The player always gets back to the main menu.
 - [ ] Turning the music off, or keeping one's own, never silences the voices and sounds of a mission.

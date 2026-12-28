@@ -753,25 +753,36 @@ func _how_to() -> void:
 	main.get_window().size = Vector2i(1280, 720)
 	await wait(0.3)
 	w.show_start()
+	await wait(1.5)                     # the small maps are drawn one by one
 	await _shot("1-open", _button("Commander Riker"))
 	w.open_file("res://example", "commander_riker", true)
 	await until(func() -> bool: return not w.desk.survey.is_empty())
 	w.set_work("mission")
 	w.desk.take_tool("groups", "rifles")
 	await wait(0.2)
-	var at: Vector2 = w.view.get_global_rect().position + Vector2(210, 330)
+	var at: Vector2 = w.view.get_global_transform() * w.view.to_screen(Vector2(-480, 140))
+	var had: int = main.editor.edits().ids("groups").size()
 	await pull(at, at)
+	if main.editor.edits().ids("groups").size() != had + 1:
+		catcher.errors.append("no squad in the picture")
 	await _shot("2-units", Rect2(at - Vector2(34, 30), Vector2(68, 74)), _button(w._say("tool.groups.rifles")))
 	w.desk.choose([])
 	w.new_entry("triggers")
-	await wait(0.2)
+	await until(func() -> bool: return w.blank.is_open(), 2.0)       # its list of conditions opens by itself
+	w.blank.close()
 	var id: String = w._mission_sheet.id
 	main.editor.edits().change(id, {"name": "Corrin is ours", "when": {"holds": "corrin", "side": "west"}, "do": [{"talk": main.editor.edits().scenario.talks.keys()[0]}, {"wait": "0:05"}]})
 	await wait(0.3)
 	w._mission_sheet.id = id
 	await _shot("3-trigger", w._mission_sheet.now().get_global_rect().grow_side(SIDE_RIGHT, -w._mission_sheet.now().size.x * 0.4).grow_side(SIDE_BOTTOM, -w._mission_sheet.now().size.y * 0.5))
 	main.editor.edits().change(id, {"when": null})
-	await wait(0.8)
+	w.desk.choose([])                   # while a new trigger is being written, nothing in it counts as a problem
+	await wait(0.3)
+	w.desk.choose([id])
+	if not await until(func() -> bool: return not w.found.is_empty(), 5.0):
+		catcher.errors.append("no problem in the picture")
+	await wait(0.4)
+	w.blank.close()
 	await _shot("4-check", w._problem_box.get_global_rect())
 	main.editor.edits().undo()
 	await wait(0.8)
@@ -805,6 +816,13 @@ func _how_to() -> void:
 	await wait(1.5)
 	main.walk._eye.look(Vector2(-415, 45), 0, 240.0, -38.0)
 	await _shot("8-land", w._side_box.get_global_rect(), _button(w._say("top.back")))
+	w._walk_or_back()
+	await until(func() -> bool: return w.mode == "map")
+	w.desk.take_tool("", "")
+	w.set_work("mission")
+	w.desk.take_layer("music")
+	await wait(0.5)
+	await _shot("9-sounds", _button(w._say("layer.music")))
 
 
 func _button(text: String) -> Rect2:

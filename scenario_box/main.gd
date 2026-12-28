@@ -1290,12 +1290,10 @@ func _begin_screens(alone := true, host := true) -> void:
 	var data: Dictionary = _reader.for_play(_playing.scenario, str(_playing.get("campaign", "")), _playing)
 	screens.eye_key = _eye_key()
 	media.forget()             # the maker may have changed a file since the last time
-	for one in data.get("music", {}).values():
-		for file in one.get("files", [one.get("file")]):
-			media.sound(_reader, file)          # now, while the player waits anyway
-	for one in data.get("sounds", {}).values():
-		for file in one.get("files", [one.get("file")]):
-			media.sound(_reader, file)
+	var heard := []
+	for one in data.get("music", {}).values() + data.get("sounds", {}).values():
+		heard.append_array(one.get("files", [one.get("file")]))
+	media.prepare(_reader, heard)          # now, while the player waits anyway
 	screens.begin_scenario({"pack": _playing.pack, "scenario": _playing.scenario, "data": data, "people": data.get("people", {}), "shared": _shared_people(_reader),
 		"seat": _playing.seat, "alone": alone, "host": host, "host_name": online.host_name(), "testing": _playing.has("test"), "level": str(_playing.get("chosen", {}).get("difficulty", "")), "may_save": battle.may_save if host else Callable(), "saved": _saved_now().get("time", -1.0), "words": _reader.words, "picture": _picture, "sound": func(file): return media.sound(_reader, file), "sound_seconds": func(file): return media.seconds(_reader, file), "units": _unit_names(), "plan": library.plan_of(library.id_of(_playing.pack) + "/" + _playing.scenario, data, _playing.seat, _reader.words, _roles_taken(alone)),
 		"where": battle.where if host else online.match_.where, "can_look": battle.field.can_look()})
@@ -1334,6 +1332,7 @@ func _unit_names() -> Dictionary:
 
 func _left(message: Dictionary) -> void:
 	screens.end_scenario()
+	media.forget()                       # its music alone can be 100 MB
 	# Whoever comes back from the end of a mission finds the next one of the campaign chosen, not the one they have just played.
 	# The same goes for whoever begins the next one and leaves its briefing.
 	if not _next.is_empty() and (message.then == "next" or message.then in ["page", "menu"] and _next.has("campaign") and not _next.get("anew", false)):

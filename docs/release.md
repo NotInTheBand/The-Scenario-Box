@@ -42,13 +42,16 @@ The order: a version of our mod manager with the page for Radio comes before the
 
 ### What can be heard
 
-Noises, recordings, queues of music and sounds around were only measured until now (December 28). Nobody has listened to them.
+The user has listened to a film of all of it (December 28) and likes the noises in which people talk. The music and the sounds around that we had made with small programs don't come with the mod. In the game nobody has heard anything yet.
 
 - [ ] The sound code has moved to Defilade - Radio, and all of the Box's sound goes through it. This comes first. Whatever was tried with the Box's own sound before the move has to be tried again after it, so the points below count only then.
 - [ ] Without Radio, with it switched off or too old, the Box says so in plain words, and says what to do with a mod manager and by hand. The player always gets back to the main menu.
 - [ ] Turning the music off, or keeping one's own, never silences the voices and sounds of a mission.
-- [ ] A person has listened to `sound_demo` in the Test Range, in the game: everything is heard, voices are understood beside the rest and beside the game's own sounds, and nothing is unpleasant.
+- [ ] `dev/tests/all_sounds` has real music and sounds: files with the same names as those in its `media/` go in their place. Until then it is only a test.
+- [ ] A person has listened to it in the game: everything is heard, voices are understood beside the rest and beside the game's own sounds, and nothing is unpleasant.
 - [ ] Sounds stop in the pause menu, after "Start over" and on the way to the main menu, as they should.
+- [ ] The user's music is in `scenario_box/music/`: every .ogg, .mp3, .wav or .qoa there is offered in the tab Music as "ready-made", called by its file name, so call the files as makers should read them. Nothing else has to be changed. Before that: its licence allows it here and is named in `README.md`, and each file has at most 12 MB (five minutes at 320 kbit/s), or it isn't sent to joining players. The folder is part of every download, so look at the size, too. Without files nothing of it shows.
+- [ ] Decided whether 0.1.0 brings ready-made sounds. The ones made in code are out again. Files of the user go into `scenario_box/sounds`, named as its `README.md` says: `rain`, `wind`, `thunder`, `guns`, `birds`, `crickets`, `water`, `fire`, `siren`, `bell`, `static`, as `.ogg`, `.mp3`, `.wav` or `.qoa`, and `thunder_1`, `thunder_2` if there are several. The editor then offers them by itself. Without any, makers bring their own, and nothing is missing.
 - [ ] A maker drops recordings of their own onto the window in the game, and they arrive.
 
 ### What belongs to the player

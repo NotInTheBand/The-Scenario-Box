@@ -1043,13 +1043,13 @@ func test_the_host_lacks_sounds() -> void:
 	is_true(has.said.back().m == "play_guest" and has.said.back().pack == theirs and gets.said.back().m == "play_guest", "and both follow")
 
 
-# A song of five minutes easily has more than may be sent.
+# A long one, or one that was saved without any packing.
 func test_a_song_too_large_to_send() -> void:
 	var hosts := home + "/singer/night_bridge"
 	copy(ProjectSettings.globalize_path("res://dev/tests/night_bridge"), hosts)
 	copy(ProjectSettings.globalize_path("res://test_scenarios/test_range/media"), hosts + "/media")
 	var song := FileAccess.open(hosts + "/media/calm.ogg", FileAccess.READ_WRITE)
-	song.seek(5 * 1024 * 1024); song.store_8(0); song.close()
+	song.seek(13 * 1024 * 1024); song.store_8(0); song.close()
 	var file := hosts + "/scenarios/bridge.json"
 	var s: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(file))
 	s["music"] = {"calm": {"files": ["media/calm.ogg", "media/tense.ogg"], "for": "battle"}}
@@ -1063,6 +1063,26 @@ func test_a_song_too_large_to_send() -> void:
 	is_true(h.room.start() == "", "the host starts")
 	meeting.state = "ready"; g.room.match_open(); pass_time(1.0)
 	is_true(g.said.back().m == "play_guest", "and the other comes along")
+
+
+# The scenario is there long before its song. The host hears of it, because nothing is sent during a match.
+func test_a_song_on_its_way() -> void:
+	var hosts := home + "/long_song/night_bridge"
+	copy(ProjectSettings.globalize_path("res://dev/tests/night_bridge"), hosts)
+	copy(ProjectSettings.globalize_path("res://test_scenarios/test_range/media"), hosts + "/media")
+	var song := FileAccess.open(hosts + "/media/calm.ogg", FileAccess.READ_WRITE)
+	song.seek(3 * 1024 * 1024); song.store_8(0); song.close()
+	var file := hosts + "/scenarios/bridge.json"
+	var s: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(file))
+	s["music"] = {"calm": {"files": ["media/calm.ogg", "media/tense.ogg"], "for": "battle"}}
+	put(file, JSON.stringify(s, "", false))
+	var h := hosted(hosts)
+	var g := computer(2, "Bo"); come_in(g, "Bo")
+	pass_time(6.0); g.room.taker.yes(); pass_time(8.0)
+	is_true(g.room.taker.state == "ready" and FileAccess.file_exists(g.room.pack + "/media/tense.ogg") and not FileAccess.file_exists(g.room.pack + "/media/calm.ogg"), "the small ones come first: %s" % g.room.taker.state)
+	is_true(h.room.view().advice.has(["together.advice.sounds_coming", {"names": "Bo"}]), "the host hears that a song is on its way: %s" % [h.room.view().advice])
+	pass_time(20.0)
+	is_true(FileAccess.file_exists(g.room.pack + "/media/calm.ogg") and not h.room.view().advice.any(func(a): return a[0] == "together.advice.sounds_coming"), "until it is there")
 
 
 func test_without_steams_functions() -> void:

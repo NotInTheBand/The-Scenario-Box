@@ -1073,6 +1073,10 @@ func _advice(v: Dictionary) -> Array:
 				strangers.append(p.name)
 		if waiting > 0:
 			out.append(["together.advice.waiting_one" if waiting == 1 else "together.advice.waiting", {"count": waiting}])
+		# They could begin, but a song or some voices are still on their way, and nothing is sent during a match.
+		var late: Array = v.people.filter(func(p): return p.state == "ready" and p.share > 0.0 and p.share < 1.0).map(func(p): return p.name)
+		if not late.is_empty() and not running:
+			out.append(["together.advice.sounds_coming", {"names": ", ".join(late)}])
 		if not strangers.is_empty():
 			out.append(["together.advice.no_box", {"names": ", ".join(strangers)}])
 	var unseated: Array = v.people.filter(func(p): return p.seat == "" and (p.state == "ready" or p.state == "host" and v.eye.on.is_empty())).map(func(p): return p.name)

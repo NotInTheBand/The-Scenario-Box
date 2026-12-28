@@ -1,0 +1,1 @@
+{ "id": "all_sounds", "name": "All sounds", "version": "1.0.0", "author": "Example", "description": "Tries noises, recordings, music and sounds around of The Scenario Box together.", "depends": ["scenario_box"] }

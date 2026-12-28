@@ -7,9 +7,10 @@ const FOLDERS := ["campaigns", "scenarios", "text"]     # .json only. Unit types
 const MOST_DATA_FILES := 200
 const MOST_MEDIA_FILES := 300
 const MOST_DATA := 4 * 1024 * 1024          # all .json together
-const MOST_MEDIA := 32 * 1024 * 1024        # all voices and pictures together
+const MOST_MEDIA := 64 * 1024 * 1024        # all voices, music and pictures together: about five and a half minutes for one player
+# A song of five minutes with 320 kbit/s has 12 MB. It comes after everything smaller, and nobody has to wait for it.
 const MEDIA := ["ogg", "mp3", "wav", "qoa", "png"]     # as in reader.gd
-const MOST_OF := {"json": 2 * 1024 * 1024, "ogg": 4 * 1024 * 1024, "mp3": 4 * 1024 * 1024, "wav": 4 * 1024 * 1024, "qoa": 4 * 1024 * 1024, "png": 2 * 1024 * 1024}
+const MOST_OF := {"json": 2 * 1024 * 1024, "ogg": 12 * 1024 * 1024, "mp3": 12 * 1024 * 1024, "wav": 12 * 1024 * 1024, "qoa": 12 * 1024 * 1024, "png": 2 * 1024 * 1024}
 const MOST_LETTERS := 100                   # of a path
 const UNSEEN := [0xad, 0x61c, 0x115f, 0x1160, 0x17b4, 0x17b5, 0x180e, 0x2800, 0x3164, 0xffa0]     # letters that look like nothing
 const TAKEN := ["con", "prn", "aux", "nul", "com0", "com1", "com2", "com3", "com4", "com5", "com6", "com7", "com8", "com9",

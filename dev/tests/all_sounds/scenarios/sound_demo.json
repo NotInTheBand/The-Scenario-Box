@@ -6,7 +6,7 @@
   "minutes": 3,
   "tried_with": [],
   "needs": [],
-  "note": "Nobody fights. All sounds were made by small programs, and the recordings say no words.",
+  "note": "Only a test, never for players: its music and its sounds were made by small programs. To hear it with real ones, put files of the same names into media/. Nobody fights.",
   "map": { "code": "W3-0C7T-R0H0W2-F-3PWJI", "game": "0.1.261" },
   "talking": "mixed",
   "sides": { "west": { "led_by": "story" }, "east": { "led_by": "story" } },

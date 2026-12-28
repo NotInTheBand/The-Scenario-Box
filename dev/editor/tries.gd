@@ -443,6 +443,7 @@ func _start_and_picker() -> void:
 	await t._wait(0.3)
 	ok("the maps seen before are still there", w._picker.seen.size() == had and not w._picker._use.disabled)
 	w._picker.show_one(2)
+	await _picker_rests()
 	await t.push(say("pick.use"))
 	await _until(func() -> bool: return w._picker == null)
 	ok("the map is in the scenario", edits.scenario.map.code == "W2-MADE-UP-3" and edits.scenario.map.land.length() == 12 and w._picker == null)
@@ -5511,6 +5512,8 @@ func _music_queue() -> void:
 		await t._wait(0.05)
 	music.stop()
 	ok("damaged ones are shown, too", sheet.visible)
+	edits.set_part(["music"], {})
+	await _ready_music(from)
 
 
 ## Files from the maker's PC, by their names to their lines, and music with everything that can be set.
@@ -5600,6 +5603,7 @@ func _sounds_around() -> void:
 	edits.undo()
 	ok("one step takes both back", mission.entry("places.rain") == null and mission.entry("sounds.rain_2") == null)
 	await _ready_sounds()
+	sheet.around.ready_in = ""
 	await _sounds_go_along(made)
 
 
@@ -5608,17 +5612,33 @@ func _ready_sounds() -> void:
 	await layer("music")
 	await t.push(say("media.tab.around"))
 	var before: Dictionary = edits.scenario.duplicate(true)
+	var around: RefCounted = sheet.around
+	var none: String = t.at.path_join("no_sounds")
+	DirAccess.make_dir_recursive_absolute(none)
+	around.ready_in = none
+	await t.push(say("new.sounds"))
+	await t._wait(0.1)
+	ok("none is offered while no file is there", around.ready_ones().is_empty() and not _texts(w._root).contains(say("ready_sound")))
+	await escape(1)
+	# Whoever puts files there may have them in any kind, one or several.
+	for one in [["low.mp3", "rain.mp3"], ["low.mp3", "bell_2.mp3"], ["low.mp3", "bell_10.mp3"], ["low.mp3", "bell_tower.mp3"], ["low.mp3", "thunderstorm.mp3"], ["two.m4a", "fire.m4a"]]:
+		DirAccess.copy_absolute(w.home.path_join("../dev/tests/sounds").path_join(one[0]), none.path_join(one[1]))
+	FileAccess.open(none.path_join("wind.wav"), FileAccess.WRITE).store_buffer(_many_spoken([2.0]))
+	ok("one is offered as soon as a file with its name is there: %s" % [around.ready_ones()], around.ready_ones() == ["rain", "wind", "bell"])
+	ok("also an .mp3 and a .wav, and several in their order", around._take_ready("rain") == ["media/rain.mp3"] and around._take_ready("wind") == ["media/wind.qoa"] and around._take_ready("bell") == ["media/bell_2.mp3", "media/bell_10.mp3"])
+	around.ready_in = _sounds_made()
 	await t.push(say("new.sounds"))
 	await t._wait(0.1)
 	await t.shot("sounds_around_ready")
+	var offered := _texts(w._root).contains(say("ready_sound"))
 	await _take(say("ready_sound.guns"))
 	var made: Variant = mission.entry("sounds.guns")
 	ok("a ready-made sound comes with its files, and plays by itself: %s" % [made], made is Dictionary and made.files.size() == 3 and made.shuffle == true and made.get("for") == "battle")
-	var around: RefCounted = sheet.around
+	ok("what lies there is offered, each by its name", offered and around.ready_ones() == around.READY.keys())
 	for n in around.READY:
 		var some: Array = around._take_ready(n)
-		ok("%s is there, with a name and sound" % n, some.size() == around.READY[n][0] and w.look.words.has("map.ready_sound." + n) and some.all(func(f: String) -> bool: return w.files.why_not_media(f) == ""))
-		around.make(some, around.READY[n][1].duplicate())
+		ok("%s is there, with a name and sound" % n, some.size() == {"thunder": 3, "guns": 3, "static": 2}.get(n, 1) and w.look.words.has("map.ready_sound." + n) and some.all(func(f: String) -> bool: return w.files.why_not_media(f) == ""))
+		around.make(some, around.READY[n].duplicate())
 	await t._wait(0.6)
 	var said: Array = w.found.filter(func(f: Dictionary) -> bool: return str(f.get("id", "")).begins_with("sounds."))
 	ok("the check has nothing against them but that some play nowhere yet: %s" % [said.map(func(f: Dictionary) -> String: return f.id + " " + f.text)], said.all(func(f: Dictionary) -> bool: return f.level != "error"))
@@ -5681,6 +5701,11 @@ func _ready_sounds() -> void:
 	await escape(3)
 	for part in ["sounds", "events"]:
 		edits.set_part([part], before[part])
+
+
+# The Box brings none yet. These are only for tries.
+func _sounds_made() -> String:
+	return w.home.path_join("../dev/sounds/made").simplify_path()
 
 
 # Copied, played in a dry run, and taken away again.
@@ -5780,7 +5805,10 @@ func _sounds_go_along(trigger: String) -> void:
 	await t._wait(0.1)
 	ok("which are quiet in a pause", not w.sound.is_talking())
 	w.dry.play(true)
-	await t._wait(0.1)
+	for i in 100:                        # a busy computer takes a moment to begin, and says 0.0 until then
+		await t._wait(0.02)
+		if w.sound.voice_at() > 0.0:
+			break
 	ok("and then go on where they were: %.1f after %.1f s" % [w.sound.voice_at(), at], w.sound.is_noise() and absf(w.sound.voice_at() - at) < 0.35)
 	edits.set_part(["talking"], null)
 	w.leave_dry_run()
@@ -5788,6 +5816,51 @@ func _sounds_go_along(trigger: String) -> void:
 
 
 ## Files are looked through beside the window.
+# Music that lies in the Box's own folder `music`, here in one of the tries.
+func _ready_music(from: String) -> void:
+	var media: Control = sheet.media
+	var music: RefCounted = media.tab("music")
+	var home: String = w.home
+	var was: Dictionary = edits.scenario.duplicate(true)
+	w.home = t.at.path_join("box")
+	desk.choose([])
+	await t.push(say("new.music"))
+	ok("without music of the Box nobody hears of it", w.blank.is_open() and not w.blank._all.any(func(one: Array) -> bool: return one[2] == say("queue.ready")))
+	w.blank.close()
+	DirAccess.make_dir_recursive_absolute(w.home.path_join("music"))
+	for n in ["Low Sun (Part 2).ogg", "Low Sun (Part 1).ogg"]:
+		DirAccess.copy_absolute(from.path_join("calm.ogg" if n.contains("1") else "tense.ogg"), w.home.path_join("music/" + n))
+	FileAccess.open(w.home.path_join("music/licence.txt"), FileAccess.WRITE).store_string("no")
+	FileAccess.open(w.home.path_join("music/Broken.mp3"), FileAccess.WRITE).store_string("no")
+	await t.push(say("new.music"))
+	ok("with some it is offered by its name: %s" % [music.ready_made()], w.blank._all.filter(func(one: Array) -> bool: return one[2] == say("queue.ready")).map(func(one: Array) -> String: return one[1]) == ["Broken", "Low Sun (Part 1)", "Low Sun (Part 2)"])
+	await t.shot("64-ready-music")
+	await _take("Part 1")
+	await _files_are_in()
+	var id: String = desk.chosen[0] if desk.chosen.size() == 1 else ""
+	var file := "media/low_sun_part_1.ogg"
+	ok("it is a new piece, with its file in the mission", mission.entry(id) == {"file": file} and FileAccess.get_file_as_bytes(w.files.folder.path_join(file)) == FileAccess.get_file_as_bytes(from.path_join("calm.ogg")))
+	await t._wait(0.2)
+	await t.push(say("queue.add"))
+	await t.write("sun part 2")
+	await t._wait(0.05)
+	await t.key(KEY_ENTER)
+	await t._wait(0.1)
+	await _files_are_in()
+	ok("and another one is its second track: %s %s" % [mission.entry(id), w._toast_text.text], mission.entry(id) == {"files": [file, "media/low_sun_part_2.ogg"]})
+	await t._wait(0.2)
+	await t.push(say("queue.add"))
+	await _take("Broken")
+	await _files_are_in()
+	ok("a broken one changes nothing and says so", music.tracks(mission.entry(id)).size() == 2 and (w._sheet != null or w._toast_text.text != ""))
+	await escape(1)
+	w.home = home
+	mission.remove([id])
+	var names := ["Ночной дозор", "l'été", "Über den Fluß (2)", "e\u0301te", "夜の街"].map(func(n: String) -> String: return w.files.media_name("/" + n + ".mp3", "ogg").get_file().get_basename())
+	ok("songs with names in other letters can still be told apart: %s" % [names], names == ["nochnoi_dozor", "l_ete", "ueber_den_fluss_2", "ete", "file"])
+	ok("nothing else was touched", edits.scenario.get("music", {}) == was.get("music", {}))
+
+
 func _files_are_in() -> void:
 	if not await _until(func() -> bool: return not sheet.media.is_working(), 60.0):
 		ok("files come in within a minute, or a question is in their way: %s" % [_texts(w._sheet) if w._sheet != null else ""], false)
@@ -6011,8 +6084,13 @@ func _sounds_and_faces() -> void:
 	ok("or the old one goes", FileAccess.get_file_as_bytes(folder.path_join("media/night_watch.ogg")) == FileAccess.get_file_as_bytes(from.path_join("low.ogg")))
 	media.add_files([pc.path_join("night watch.ogg")])
 	await _files_are_in()
+	sheet.around.ready_in = pc
 	var listed: String = (await w.link.tools.use("read", {"ids": ["media"]})).text
-	ok("Claude is told which files there are", listed.contains("- media/night_watch.ogg, ") and listed.contains("crickets"))
+	ok("Claude is told which files there are", listed.contains("- media/night_watch.ogg, ") and not listed.contains("ready-made"))
+	sheet.around.ready_in = _sounds_made()
+	listed = (await w.link.tools.use("read", {"ids": ["media"]})).text
+	ok("and which ready-made ones, if there are any", listed.contains("ready-made") and listed.contains("crickets"))
+	sheet.around.ready_in = ""
 	ok("the same file once more changes nothing", w._sheet == null and w.files.media().size() == 5)
 	await t.push(say("new.music"))
 	await _take("night_watch.ogg")
@@ -6158,6 +6236,19 @@ func _voices() -> void:
 	ok("and whose voice it was is known the next time", voices.noted().names == {"hale": "George"})
 	edits.undo()
 	ok("all of it is one step back", voices.lines().all(func(l: Dictionary) -> bool: return l.voice == null) and voices.noted().names == {})
+	# Several downloads at once come as a .zip.
+	var packer := ZIPPacker.new()
+	packer.open(t.at.path_join("clips.zip"))
+	for path in paths:
+		packer.start_file("clips/" + path.get_file())
+		packer.write_file(FileAccess.get_file_as_bytes(path))
+		packer.close_file()
+	packer.close()
+	w.get_window().files_dropped.emit(PackedStringArray([t.at.path_join("clips.zip")]))
+	await _looked_at(voices)
+	ok("a .zip with them opens the same page", w._sheet != null and voices.clips_in.clips.by_voice == {"George": "hale"} and t.button(say("lines.in.take", {"count": 3})) != null)
+	voices.clips_in._close()
+	await t._wait(0.1)
 	edits.redo()
 	var tools: RefCounted = w.link.tools
 	var told: String = (await tools.use("read", {"ids": ["voices"]})).text

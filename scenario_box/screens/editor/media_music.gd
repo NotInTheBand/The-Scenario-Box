@@ -3,6 +3,8 @@ extends RefCounted
 ## a whole queue as the battle plays it. Changes go through mission.gd, and nothing here keeps anything of its own.
 
 const MOST_SHOWN := 50
+const READY := "music"               # the folder of the Box for ready-made music
+const MOST_READY := 60
 
 var media: Control                   # the sheet
 var player: Node                     # music.gd, once something was played
@@ -119,6 +121,26 @@ func add_tracks(id: String, files: Array) -> void:
 		media.mission.change(id, with_tracks(all + files.slice(0, room)))
 
 
+## Music that comes with the Box: whatever sounds lie in its folder `music`, called as they are there. Without any nobody hears of it.
+func ready_made() -> Array:
+	var from: String = media.window.home.path_join(READY)
+	if not DirAccess.dir_exists_absolute(from):
+		return []
+	var out := Array(DirAccess.get_files_at(from)).filter(func(n: String) -> bool: return n.get_extension().to_lower() in media.files.reader_script().SOUNDS)
+	out.sort_custom(func(a: String, b: String) -> bool: return a.naturalnocasecmp_to(b) < 0)
+	return out.slice(0, MOST_READY)
+
+
+## Asks for a sound of the pack, from the maker's PC or ready-made. `done` gets the files, all in the pack by then.
+func ask_tracks(near: Rect2, done: Callable) -> void:
+	var ready := ready_made().map(func(n: String) -> Array: return [n, media.look.plain(n.get_basename(), 48), say("queue.ready"), true])
+	media.choose(near, "sound", null, func(some: Variant) -> void:
+		if some is Array:
+			done.call(some), false, false, true, ready, func(n: String) -> void:
+				if n in ready_made():
+					media.add_ready(media.window.home.path_join(READY).path_join(n), done))
+
+
 func move_track(id: String, from: int, to: int) -> void:
 	var all := tracks(media.mission.entry(id))
 	if from < 0 or from >= all.size() or to < 0 or to >= all.size() or from == to:
@@ -145,6 +167,11 @@ func came(files: Array) -> int:
 		var before := tracks(media.mission.entry(chosen[0])).size()
 		add_tracks(chosen[0], _by_number(files))
 		return tracks(media.mission.entry(chosen[0])).size() - before
+	return mini(files.size(), most()) if begin_with(files) != "" else 0
+
+
+## A new piece with these tracks. Gives its id, or "" with a word to the maker.
+func begin_with(files: Array) -> String:
 	files = _by_number(files).slice(0, most())
 	var made := with_tracks(files)
 	for key in made.keys():
@@ -153,9 +180,9 @@ func came(files: Array) -> int:
 	var id: String = media.mission.add("music", made, _title_of(files))
 	if id == "":
 		media.sheet.desk.tell(media.sheet.desk.edits.why)
-		return 0
+		return ""
 	media.sheet.desk.choose([id])
-	return files.size()
+	return id
 
 
 # Several files that all have a number at one end of their names come in that order. A window hands them over in any.
@@ -217,9 +244,7 @@ func panel(details: Object, e: Dictionary) -> void:
 	for i in mini(all.size(), most() + 5):
 		_track(details, id, all, i)
 	var add: Button = parts.button(say("queue.add"), Callable(), "plus", say("queue.add_tip"))
-	add.pressed.connect(func() -> void: media.choose(add.get_global_rect(), "sound", null, func(some: Variant) -> void:
-		if some is Array:
-			add_tracks(id, some), false, false, true))
+	add.pressed.connect(func() -> void: ask_tracks(add.get_global_rect(), func(some: Array) -> void: add_tracks(id, some)))
 	add.disabled = all.size() >= most()
 	details._all.add_child(add)
 	if all.size() > 1:
@@ -320,6 +345,7 @@ func play(id: String) -> void:
 		media.add_child(player)
 	media.window.sound.let_go()
 	media.window.sound.volumes.music = 100.0
+	media.files.media_reader.prepare(media.files.pack_reader(), tracks(media.mission.entry(id)))      # a queue asks for the length of each
 	player.begin(media.mission.all_of("music"), func(file: Variant) -> Variant: return media.files.media_reader.sound(media.files.pack_reader(), file),
 		func(file: Variant) -> float: return media.files.media_reader.seconds(media.files.pack_reader(), file))
 	player.play(media.mission.name_of(id), 0.0)

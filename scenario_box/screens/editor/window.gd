@@ -2855,15 +2855,9 @@ func _begin_talk() -> void:
 
 ## Music begins with its file, and is called like it.
 func _ask_music() -> void:
-	_mission_sheet.now().choose(Rect2(_root.size * 0.5 - Vector2(165, 200), Vector2.ZERO), "sound", null, func(file: Variant) -> void:
-		if not file is String:
-			return
-		var id: String = mission.add("music", {"file": file}, file.get_file().get_basename())
-		if id == "":
-			toast(desk.edits.why)
-			return
-		desk.choose([id])
-		_details.focus_name.call_deferred())
+	_mission_sheet.media.tab("music").ask_tracks(Rect2(_root.size * 0.5 - Vector2(165, 200), Vector2.ZERO), func(some: Array) -> void:
+		if _mission_sheet.media.tab("music").begin_with(some) != "":
+			_details.focus_name.call_deferred())
 
 
 ## What can be done with an entry of a list.

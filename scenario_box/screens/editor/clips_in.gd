@@ -89,8 +89,7 @@ func open(paths: Array) -> void:
 		return
 	clips = window.late.call("edit/which_clip.gd").new()
 	clips.setup(voices._lines, window.late.call("format/cut.gd"), voices.lines(), voices.noted().said, voices.names_known())
-	clips.asked_for = voices.copied_for
-	clips.texts = voices.texts
+	clips.went_out(voices.texts)
 	clips.take(got)
 	_show()
 

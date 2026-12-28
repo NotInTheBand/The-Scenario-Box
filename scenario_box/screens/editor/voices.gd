@@ -32,8 +32,7 @@ var _who := ""                      # only this person, "" for everybody
 var _rows := AT_ONCE
 var _out := false                   # the box for voice programs is open
 var _kind := "tags"
-var copied_for := ""                # whose text went out last
-var texts := []                     # what went out since the editor was opened: [{"who", "lines": [names]}]
+var texts := []                     # what went out since the editor was opened: [{"who", "lines": {name: what it said}}]
 var _copied := {}                   # which parts of the text were copied: [who, kind, number] -> true
 
 
@@ -231,8 +230,10 @@ func _program(all: VBoxContainer, some: Array, speakers: Dictionary) -> void:
 		var made: Button = parts.main_button(say("copy") if out.size() == 1 else say("copy_part", {"part": i + 1, "all": out.size()}), func() -> void:
 			DisplayServer.clipboard_set(out[i].text)
 			_copied[key] = true
-			copied_for = _who
-			texts = texts.slice(-50) + [{"who": _who, "lines": out[i].lines.map(func(l: Dictionary) -> String: return l.called)}]
+			var went := {}
+			for l in out[i].lines:
+				went[l.called] = _lines.as_said(l.text)
+			texts = texts.slice(-50) + [{"who": _who, "lines": went}]
 			sheet.desk.tell(say("copied", {"count": out[i].lines.size()}))
 			media.fill())
 		if _copied.has(key):

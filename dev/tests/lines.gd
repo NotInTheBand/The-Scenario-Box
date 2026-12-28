@@ -287,6 +287,26 @@ func test_two_lines_in_one_file() -> void:
 	same(c.rows.filter(func(r: Dictionary) -> bool: return r.clip == 0).map(func(r: Dictionary) -> String: return r.line.called), ["road_2", "road_4"], "and both have their part")
 
 
+func test_only_what_this_mission_says() -> void:
+	var c := _clips()
+	var said := {}
+	for l in c.lines:
+		said[l.called] = lines_gd.as_said(l.text)
+	var elsewhere := {}
+	for n in said:
+		elsewhere[n] = "Something else."
+	var who: String = c.lines[0].who
+	c.went_out([{"who": who, "lines": said}, {"who": "somebody", "lines": elsewhere}])
+	same(c.asked_for, who, "a text of another mission doesn't count, although its lines have the same names")
+	same(c.texts.size(), 1, "it is left out")
+	var changed := said.duplicate()
+	changed[changed.keys()[0]] = "It said this before."
+	c.went_out([{"who": who, "lines": changed}])
+	check(c.texts.size() == 1 and not c.texts[0].lines.has(changed.keys()[0]), "a line changed since is taken out of the text, the others stay")
+	c.went_out([])
+	check(c.texts.is_empty() and c.asked_for == "", "and nothing went out")
+
+
 func test_long_ogg_is_named() -> void:
 	var c := _clips()
 	c.take([_clip("all.ogg", 60.0).merged({"kind": "ogg"}, true)])

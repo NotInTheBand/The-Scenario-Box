@@ -753,29 +753,14 @@ static func _seconds(time: String) -> int:
 	return seconds
 
 
-# How many men a unit has and whether it is a vehicle, also for a type of the scenario's own, which is made from another.
-static func _about_unit(word: String, words: Dictionary, types: Dictionary) -> Dictionary:
-	var men := 0
-	for i in types.size() + 1:
-		if not types.get(word) is Dictionary:
-			break
-		if men == 0 and types[word].get("men") is Array:
-			men = types[word].men.size()
-		word = str(types[word].get("from", ""))
-	var about: Dictionary = words.get("units", {}).get(word, {}).duplicate()
-	if men > 0:
-		about["men"] = men
-	return about
-
-
 ## The units of a group with so many men and vehicles left. Nobody knows which squad a fallen man belonged to, so all of them
-## shrink alike, and the last ones go first.
+## shrink alike, and the last ones go first. `types` are the scenario's own, as `unit_types` in the reader works them out.
 static func shrunk(units: Array, men: int, vehicles: int, words: Dictionary, types: Dictionary) -> Array:
 	var list := []
 	var all := 0
 	for u in units:
 		var word := str(u).get_slice(":", 0)
-		var about := _about_unit(word, words, types)
+		var about: Dictionary = types.get(word, words.get("units", {}).get(word, {}))
 		var count := int(str(u).get_slice(":", 1)) if str(u).contains(":") else 0
 		if about.get("vehicle", false):
 			list.append({"word": word, "vehicle": true, "count": maxi(1, count)})

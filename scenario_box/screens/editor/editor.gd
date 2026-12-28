@@ -200,6 +200,7 @@ func open() -> void:
 	window.scripts = _scripts
 	if heard == null:
 		heard = _scripts["screens/heard.gd"].new()
+		heard.by_radio = false           # the World Editor, or a try: there is no radio there
 		heard.load_part = func(file: String) -> GDScript: return _late(file)
 	window.heard = heard
 	window.sound = heard.sound()

@@ -69,6 +69,7 @@ func _to_do() -> Array:
 	for row in window.GROUPS.mission[1][1] + ["endings"]:
 		if row in mission.PARTS and row != "music":
 			add.call(say("new." + row), "", _new.bind(row), say("any.also.new") + " " + say("layer." + row) + " " + _other_words(row))
+	add.call(say("new.sounds"), "", _new_sound, " ".join([say("any.also.new"), say("around.tab"), window.look.words.get("map.also.sound", "")]))
 	for name in window.ready_made.ALL:
 		add.call(say("any.ready", {"what": say("ready." + name)}), "", func() -> void:
 			_go("triggers", "mission")
@@ -170,6 +171,11 @@ func _go(which: String, work: String) -> void:
 	if desk.work != work:
 		window.set_work(work)
 	desk.take_layer(which)
+
+
+func _new_sound() -> void:
+	_go("music", "mission")
+	window.new_entry("sounds")
 
 
 func _new(row: String) -> void:

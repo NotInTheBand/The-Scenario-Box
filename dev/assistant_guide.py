@@ -16,7 +16,7 @@ import words_page
 HOME = Path(__file__).resolve().parent.parent
 GUIDE = HOME / "scenario_box/assistant-guide.md"
 MAPS = HOME / "scenario_box/assistant-guide-maps.md"
-MOST = 84 * 1024       # so that it fits into one message to an assistant
+MOST = 88 * 1024       # so that it fits into one message to an assistant
 TOLD = {"name", "side", "soldier", "class", "if_dead", "voice", "picture"}        # the guide explains these in its own words
 ON_THE_MAP = {"works", "buildings", "changes", "props", "props_metres", "clearings", "crossings", "yards", "craters", "line_points", "line_metres", "map_points", "towns", "roads", "rivers", "woods", "plateaus", "hills", "lakes", "fords", "fields", "pieces", "desk_positions", "watched_groups"}
 OF_THE_PACK = {"pack_kb", "languages", "campaigns", "scenarios"}      # nobody who writes one scenario comes near these
@@ -82,7 +82,7 @@ def short_list(words):
     rest = "\n".join(words_page.rest(words))
     rest = rest[:rest.index("## Limits")]
     rest = rest.replace("\n".join(words_page.map_part(words)), "")       # they are on the page about maps
-    rest = "\n".join(l for l in rest.split("\n") if not l.startswith(("- **Protection", "- **Skill", "- **Temper", "- **Sign:")))       # they stand with the people
+    rest = "\n".join(l for l in rest.split("\n") if not l.startswith(("- **Protection", "- **Skill", "- **Temper", "- **Sign:", "- **How people talk", "- **Noise:")))       # they stand with the people
     rest = rest.replace("\n## ", "\n### ").replace("## Goals", "### Goals", 1)
     if "unit_types" in words:
         rest = re.sub(r"### Unit types\n.*?(?=\n### )", lambda m: unit_types(words), rest, flags=re.S)

@@ -12,6 +12,7 @@ const FOR := {
 	"No event starts this talk.": "_nobody_plays",
 	"No event leads to this ending.": "_take_out",
 	"Nothing ever plays this music.": "_take_out",
+	"Nothing ever plays this sound.": "_nobody_hears",
 	"This event starts turned off, and nothing turns it on.": "_turned_off",
 	"so it goes there in its own way and may leave again.": "_ai_holds",
 	"may be dead by then. Say who speaks": "_may_be_dead",
@@ -266,6 +267,12 @@ func _nobody_starts(f: Dictionary, _name: String) -> Array:
 func _nobody_plays(f: Dictionary, _name: String) -> Array:
 	var id := str(f.get("id", ""))
 	return [[say("trigger_plays"), func() -> void: _trigger("mend.talk_begins", {"what": mission.title(id)}, SOON, {"talk": mission.name_of(id)})]] if _is_there(id) else []
+
+
+func _nobody_hears(f: Dictionary, _name: String) -> Array:
+	var id := str(f.get("id", ""))
+	return [[say("sound_battle"), func() -> void: mission.change(id, {"for": "battle"})],
+		[say("ask_when"), func() -> void: window._mission_sheet.around.play_when.call_deferred(id, window.quick._middle())]] if _is_there(id) else []
 
 
 func _take_out(f: Dictionary, _name: String) -> Array:

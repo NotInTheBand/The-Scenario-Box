@@ -8,6 +8,7 @@ const MEDIA := ["ogg", "mp3", "wav", "qoa", "png"]     # as in reader.gd
 ## The tabs and their files. Each has `media` and fill(all), and may have came(files): files came into the pack, how many of them found
 ## their place?
 const TABS := {"voices": "voices", "music": "media_music", "around": "media_around", "files": "media_files"}
+const SHOWN_IN := {"music": "music", "sounds": "around"}     # part of the mission -> the tab that opens with one of it
 const MOST_AT_ONCE := 500
 const MOST_TOGETHER := 256 * 1024 * 1024     # bytes that come in at once
 const FACE := Vector2(52, 62)
@@ -55,15 +56,24 @@ func _notification(what: int) -> void:
 
 
 func tools() -> Array:
+	if tab(open_tab).has_method("tools"):
+		return tab(open_tab).tools()
 	return [parts.button(say("media.add"), ask_for_files, "plus")]
 
 
 func left() -> void:
-	tab("music").stop()
+	hush()
+
+
+## A queue of music or a sound that a maker listens to ends.
+func hush() -> void:
+	for one in _tabs.values():
+		if one.has_method("stop"):
+			one.stop()
 
 
 func hint() -> String:
-	return say("hint.music")
+	return tab(open_tab).hint() if tab(open_tab).has_method("hint") else say("hint.music")
 
 
 func key(_event: InputEventKey) -> bool:
@@ -89,12 +99,30 @@ func tab(which: String) -> RefCounted:
 func show_tab(which: String) -> void:
 	_shown = _shown and open_tab == which
 	if which != open_tab:
-		tab("music").stop()
+		hush()
 	open_tab = which
-	fill()
+	if window.desk.chosen.any(func(id: String) -> bool: return SHOWN_IN.get(mission.part_of(id), which) != which):
+		window.desk.choose([])                   # it is on the tab that was left
+	sheet.fill()
+	window._fill_list()
+
+
+# What is chosen, in the list at the left perhaps, is on one of the tabs.
+func _follow_chosen() -> void:
+	var chosen: Array = window.desk.chosen
+	if chosen.size() == 1 and SHOWN_IN.has(mission.part_of(chosen[0])):
+		_shown = _shown and open_tab == SHOWN_IN[mission.part_of(chosen[0])]
+		open_tab = SHOWN_IN[mission.part_of(chosen[0])]
+
+
+## What a new entry is on the open tab: "music" or "sounds".
+func new_kind() -> String:
+	_follow_chosen()
+	return "sounds" if open_tab == "around" else "music"
 
 
 func fill() -> void:
+	_follow_chosen()
 	var before := _scroll.scroll_vertical if _shown else 0
 	_shown = true
 	parts.clear(_all)
@@ -152,7 +180,7 @@ func play_button(file: Variant, loudness: Variant = 100) -> Button:
 ## Plays a file of the pack, or stops it when it is playing.
 func play(file: Variant, loudness: Variant = 100) -> void:
 	var sound: Node = window.sound
-	tab("music").stop()
+	hush()
 	if sound.is_talking() and _playing == file:
 		sound.let_go()
 		return
@@ -183,7 +211,7 @@ var _playing := ""
 func used_files() -> Dictionary:
 	var out := {}
 	var s: Dictionary = sheet.desk.edits.scenario
-	for part in ["people", "seats", "talks", "music", "endings"]:
+	for part in ["people", "seats", "talks", "music", "sounds", "endings"]:
 		for n in mission.all_of(part):
 			_files_in(mission.all_of(part)[n], mission.title("%s.%s" % [part, n]), out, 0)
 	_files_in(s.get("briefing"), say("music.at_briefing"), out, 0)
@@ -254,7 +282,7 @@ func add_files(some: Array, done := Callable(), speaks := false, several := fals
 	some = _with_folders(some)
 	if some.size() > MOST_AT_ONCE:
 		window.ask_people(say("media.too_many", {"count": some.size(), "most": MOST_AT_ONCE}), "", [[say("close"), Callable()]])
-	elif done.is_valid() or not tab("voices").takes(some):
+	elif done.is_valid() or not "voices" in _who_gets() or not tab("voices").takes(some):
 		add_as_files(some, done, speaks, several)
 
 
@@ -302,6 +330,12 @@ func _looked_through(all: Array, done: Callable, speaks: bool, several: bool) ->
 		[[say("media.replace"), _add.bind(all, true, done, speaks, several)], [say("media.keep_both"), _add.bind(all, false, done, speaks, several)], [say("pick.cancel"), Callable()]])
 
 
+# The tabs that hear of new files. What is dropped onto the open one with music or sounds is meant for that, not for a line.
+func _who_gets() -> Array:
+	var all := TABS.keys().filter(func(which: String) -> bool: return tab(which).has_method("came"))
+	return [open_tab] if is_visible_in_tree() and open_tab in ["music", "around"] and open_tab in all else all
+
+
 func _add(all: Array, replace: bool, done: Callable, speaks: bool, several: bool) -> void:
 	window.sound.let_go()
 	var came := []
@@ -331,9 +365,8 @@ func _add(all: Array, replace: bool, done: Callable, speaks: bool, several: bool
 			found = [came[0]] if speaks else []
 	else:
 		var places := _take_place(instead)
-		for which in TABS:
-			if tab(which).has_method("came"):
-				places += tab(which).came(came)
+		for which in _who_gets():
+			places += tab(which).came(came)
 		found_a_place = places
 		var said: Array = tab("files").voices()
 		found = came.filter(func(file: String) -> bool: return file in said)

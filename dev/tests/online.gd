@@ -1465,6 +1465,11 @@ func test_story_with_sound() -> void:
 	var s = a_story()
 	is_true(s.clean({"m": "line", "talk": "a", "line": 1, "say": "x", "voice": "media/a.ogg"}).get("voice") == "media/a.ogg", "a line's recording")
 	is_true(s.clean({"m": "music", "music": "calm", "fade": 2.0, "file": "x"}) == {"m": "music", "music": "calm", "fade": 2.0}, "music")
+	var siren := {"m": "sound", "sound": "siren", "n": 3, "seed": 12, "starts": 4.5, "loudness": 40, "fade": 1.0, "place": "town", "radius": 20.0, "spot": [1.0, 2.0, 3.0]}
+	is_true(s.clean(siren.merged({"file": "x"})) == siren, "a sound of the surroundings, with where it comes from")
+	is_true(s.clean({"m": "sound_moves", "n": 3, "spot": [1, 2, 3], "x": 1}) == {"m": "sound_moves", "n": 3, "spot": [1, 2, 3]}, "and that it moves")
+	is_true(s.clean({"m": "sound_end", "sound": "", "fade": 2.0, "file": "x"}) == {"m": "sound_end", "sound": "", "fade": 2.0}, "and its end")
+	is_true(not s.clean({"m": "sound", "sound": "siren", "starts": INF}).has("starts"), "no such time")
 	for x in [7, ["a"], {"a": 1}, null]:
 		is_true(not s.clean({"m": "music", "music": x}).has("music"), "no such music: %s" % [x])
 	is_true(not s.clean({"m": "music", "music": "calm", "fade": NAN}).has("fade"), "no such time")

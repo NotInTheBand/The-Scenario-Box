@@ -790,7 +790,7 @@ func _levels(levels: Array, says: Variant) -> Control:
 # Whoever hasn't played it yet reads here what it will be about.
 func _add_aims(into: VBoxContainer, aims: Array) -> void:
 	into.add_child(look.heading(look.say("page.aims")))
-	for aim in aims.slice(0, 3):
+	for aim in look.main_first(aims).slice(0, 3):
 		var line: HBoxContainer = look.row(10)
 		line.add_child(look.mark("open", look.GOLD, 18))
 		var both: VBoxContainer = look.column()

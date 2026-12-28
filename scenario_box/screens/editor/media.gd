@@ -307,6 +307,11 @@ func add_as_files(some: Array, done := Callable(), speaks := false, several := f
 	work(some, func(all: Array) -> void: _looked_through(all, done, speaks, several))
 
 
+## Takes a file that comes with the Box into the pack, so that whoever gets the mission has it, too. `done` gets [its name there].
+func add_ready(path: String, done: Callable) -> void:
+	when_saved(func() -> void: work([path], func(all: Array) -> void: _looked_through(all, done, false, true)))
+
+
 # In place of a folder what lies in it, as far as the editor can use it.
 func _with_folders(some: Array) -> Array:
 	var kinds: GDScript = window.late.call("edit/take_in.gd")

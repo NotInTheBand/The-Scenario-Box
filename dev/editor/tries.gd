@@ -5496,6 +5496,8 @@ func _music_queue() -> void:
 		await t._wait(0.05)
 	music.stop()
 	ok("damaged ones are shown, too", sheet.visible)
+	edits.set_part(["music"], {})
+	await _ready_music(from)
 
 
 ## Files from the maker's PC, by their names to their lines, and music with everything that can be set.
@@ -5773,6 +5775,49 @@ func _sounds_go_along(trigger: String) -> void:
 
 
 ## Files are looked through beside the window.
+# Music that lies in the Box's own folder `music`, here in one of the tries.
+func _ready_music(from: String) -> void:
+	var media: Control = sheet.media
+	var music: RefCounted = media.tab("music")
+	var home: String = w.home
+	var was: Dictionary = edits.scenario.duplicate(true)
+	w.home = t.at.path_join("box")
+	desk.choose([])
+	await t.push(say("new.music"))
+	ok("without music of the Box nobody hears of it", w.blank.is_open() and not w.blank._all.any(func(one: Array) -> bool: return one[2] == say("queue.ready")))
+	w.blank.close()
+	DirAccess.make_dir_recursive_absolute(w.home.path_join("music"))
+	for n in ["Low Sun (Part 2).ogg", "Low Sun (Part 1).ogg"]:
+		DirAccess.copy_absolute(from.path_join("calm.ogg" if n.contains("1") else "tense.ogg"), w.home.path_join("music/" + n))
+	FileAccess.open(w.home.path_join("music/licence.txt"), FileAccess.WRITE).store_string("no")
+	FileAccess.open(w.home.path_join("music/Broken.mp3"), FileAccess.WRITE).store_string("no")
+	await t.push(say("new.music"))
+	ok("with some it is offered by its name: %s" % [music.ready_made()], w.blank._all.filter(func(one: Array) -> bool: return one[2] == say("queue.ready")).map(func(one: Array) -> String: return one[1]) == ["Broken", "Low Sun (Part 1)", "Low Sun (Part 2)"])
+	await t.shot("64-ready-music")
+	await _take("Part 1")
+	await _files_are_in()
+	var id: String = desk.chosen[0] if desk.chosen.size() == 1 else ""
+	var file := "media/low_sun_part_1.ogg"
+	ok("it is a new piece, with its file in the mission", mission.entry(id) == {"file": file} and FileAccess.get_file_as_bytes(w.files.folder.path_join(file)) == FileAccess.get_file_as_bytes(from.path_join("calm.ogg")))
+	await t._wait(0.2)
+	await t.push(say("queue.add"))
+	await t.write("sun part 2")
+	await t._wait(0.05)
+	await t.key(KEY_ENTER)
+	await t._wait(0.1)
+	await _files_are_in()
+	ok("and another one is its second track: %s %s" % [mission.entry(id), w._toast_text.text], mission.entry(id) == {"files": [file, "media/low_sun_part_2.ogg"]})
+	await t._wait(0.2)
+	await t.push(say("queue.add"))
+	await _take("Broken")
+	await _files_are_in()
+	ok("a broken one changes nothing and says so", music.tracks(mission.entry(id)).size() == 2 and (w._sheet != null or w._toast_text.text != ""))
+	await escape(1)
+	w.home = home
+	mission.remove([id])
+	ok("nothing else was touched", edits.scenario.get("music", {}) == was.get("music", {}))
+
+
 func _files_are_in() -> void:
 	if not await _until(func() -> bool: return not sheet.media.is_working(), 60.0):
 		ok("files come in within a minute, or a question is in their way: %s" % [_texts(w._sheet) if w._sheet != null else ""], false)

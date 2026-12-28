@@ -2422,6 +2422,7 @@
   "map.queue.stop": "Stop",
   "map.queue.next": "Next track",
   "map.queue.order": "Tracks, in this order",
+  "map.queue.ready": "ready-made",
   "map.queue.add": "Add a track",
   "map.queue.add_tip": "A second track makes a queue: they play one after the other.",
   "map.queue.full": "A piece of music has at most {count} tracks. The rest was left out.",

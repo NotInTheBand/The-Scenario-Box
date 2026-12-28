@@ -282,6 +282,7 @@ func _second_half() -> void:
 	await _anything()
 	await _what_they_say()
 	await _written_line_by_line()
+	await _long_list_bit_by_bit()
 	await _dry_run()
 	await _dry_calls()
 	await _rest_of_the_format()
@@ -6922,6 +6923,33 @@ func _anything() -> void:
 
 
 ## A story from the area on the map: a talk, a question, and what each answer leads to. Names in the file follow the maker's.
+# A long list shows its first entries at once, and the rest comes in the pictures after that.
+func _long_list_bit_by_bit() -> void:
+	w.open_file(t.box.path_join("examples/last_truck"), "hold_your_fire", true)
+	await t._wait(0.5)
+	desk.take_layer("groups")
+	await t._wait(0.2)
+	var sheet: Control = w._mission_sheet._sheets
+	var ids: Array = w.mission.ids("talks")
+	var there := func() -> Array: return sheet._all.get_children().map(func(one: Node) -> int: return ids.find_custom(func(id: String) -> bool: return sheet._kept.has(id) and sheet._kept[id][1] == one))
+	desk.take_layer("talks")
+	var first: Array = there.call()
+	ok("the first talks are there at once, not all of them: %d of %d" % [first.size(), ids.size()], first.size() > 0 and first.size() < ids.size() and sheet.is_filling())
+	desk.take_layer("goals")
+	desk.take_layer("talks")
+	ok("away and back begins anew", there.call().size() > 0 and sheet.is_filling())
+	await t.get_tree().process_frame
+	desk.edits.change(ids[-1], {"title": "Changed meanwhile"})
+	w.refresh_all()
+	await t._wait(0.1)
+	ok("a little later all are there, each once and in order", there.call() == range(ids.size()) and not sheet.is_filling())
+	desk.take_layer("groups")
+	await t._wait(0.1)
+	desk.choose([ids[-1]])
+	ok("whoever comes for a certain one finds all at once", there.call() == range(ids.size()))
+	await t._wait(0.2)
+
+
 func _written_line_by_line() -> void:
 	print("--- a talk, line by line")
 	await _in_the_mission()

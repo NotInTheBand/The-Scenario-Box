@@ -76,6 +76,11 @@ func _put_view(made: Control) -> Control:
 	return made
 
 
+## Whether a long list is still being filled, see sheets.gd.
+func is_filling() -> bool:
+	return visible and now() != null and now().has_method("is_filling") and now().is_filling()
+
+
 func now() -> Control:
 	return _view(view) if desk.layer == "triggers" else page(desk.layer) if PAGES.has(desk.layer) else _sheets
 

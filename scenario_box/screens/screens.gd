@@ -230,6 +230,13 @@ func close_manager() -> void:
 	_manager = null
 
 
+## Where the radio on the screen has to make way for us: see `keep_room` in game/radio.gd.
+func room() -> Variant:
+	if page_is_open() or together_is_open() or [_briefing, _ending, _wait, _curtain].any(func(one: Variant) -> bool: return one != null):
+		return true
+	return _talk.places() if _talk != null else false
+
+
 ## Whether our sound goes through Defilade - Radio already, or still through players of our own.
 func plays_by_radio() -> bool:
 	return heard.by_radio
@@ -245,7 +252,9 @@ func know_radio(what: Dictionary) -> void:
 		return
 	close_no_radio()
 	_radio_hidden = false
-	if _together != null:
+	if _briefing != null:
+		_briefing.hear(_why_unheard())
+	elif _together != null:
 		if now == "":
 			_together.note(look.say("radio.back"), true)
 		_tell_lobby()
@@ -258,6 +267,10 @@ func know_radio(what: Dictionary) -> void:
 		if _page.before_all != null and _page.before_all.act != "":
 			_page.before_all.hide()
 		tell_page({"text": look.say("radio.back")} if now == "" else {"text": look.say("radio.%s.line" % now), "button": look.say("radio.what"), "does": show_no_radio})
+
+
+func _why_unheard() -> String:
+	return "" if _radio.is_empty() else look.say("radio.%s.line" % _radio.trouble)
 
 
 # In the lobby's own place for what isn't as it should be. Only this player reads it.
@@ -523,10 +536,10 @@ func begin_scenario(play: Dictionary) -> void:
 	_now = 0.0
 	music = heard.music(sound)
 	add_child(music)
-	music.begin(_table(play.get("data")).get("music"), _sound, _play.get("sound_seconds", Callable()))
-	if heard.by_radio:                  # its music goes through this one
+	if heard.by_radio:                  # its music goes through this one. Without it, it would take itself for the editor's, which asks nobody
 		music.steer = steer
 		_use_radio()
+	music.begin(_table(play.get("data")).get("music"), _sound, _play.get("sound_seconds", Callable()))
 	_ready_voices(_table(_table(play.get("data")).get("talks")).keys(), 0)
 	steer.begin(play, _words(_table(play.get("data")).get("title", "")), _briefs())
 	_talk = _scripts.talk.new()
@@ -869,7 +882,8 @@ func eye_asked(why: String) -> void:
 func _show_briefing() -> void:
 	_remove(_briefing)
 	_briefing = _new_briefing(_briefing_of_play())
-	if steer.may_choose():
+	_briefing.unheard = _why_unheard()
+	if steer.wishes().values().has(true):        # out of sight as long as there is nothing to choose. Radio may come while they read
 		_briefing.question = _scripts.radio_question.new()
 		_briefing.question.look = look
 		_briefing.question.steer = steer
@@ -911,6 +925,7 @@ func read_briefing(play: Dictionary) -> void:
 func briefing_to_read(play: Dictionary) -> CanvasLayer:
 	_play = play
 	var made := _new_briefing(_briefing_of_play())
+	made.unheard = _why_unheard()
 	_play = {}
 	made.reading = true
 	return made

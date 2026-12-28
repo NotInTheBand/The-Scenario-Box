@@ -50,7 +50,9 @@ class MadeUpRadio extends RefCounted:
 	var time := -1.0
 	var ear := Callable()
 	var playing := []
+	var rooms := []
 	func is_open() -> bool: return open
+	func make_room(what: Variant) -> void: rooms.append(what)
 	func clock(seconds: float) -> void: time = seconds
 	func listen_from(where := Callable()) -> void: ear = where
 	func play(sounds: Array, options: Dictionary) -> RefCounted:
@@ -131,6 +133,43 @@ func _connect_mod(ask: Dictionary) -> void:
 
 func storm(more := {}) -> Dictionary:
 	return {"m": "sound", "sound": "storm", "n": 1, "seed": 77, "starts": 1.0, "loudness": 50, "fade": 0.0}.merged(more, true)
+
+
+func test_room_for_our_screens() -> void:
+	radio.keep_room(true)
+	_start_radio()
+	same(there.rooms, [true], "Radio comes after us and hears that a window of ours fills the screen")
+	radio.keep_room(true)
+	var places: Array[Rect2] = [Rect2(1288, 292, 300, 400)]
+	radio.keep_room(places)
+	radio.keep_room([Rect2(1288, 292, 300, 400)] as Array[Rect2])
+	same(there.rooms, [true, places], "then places to keep free, each said once")
+	radio.keep_room(false)
+	same(there.rooms.back(), false, "and nothing any more")
+
+
+func test_places_of_a_battle() -> void:
+	var look: RefCounted = load("res://scenario_box/screens/look.gd").new()
+	if look.has_method("setup"):
+		look.setup("res://scenario_box/")
+	var talk: CanvasLayer = load("res://scenario_box/screens/talk.gd").new()
+	talk.look = look
+	root.size = Vector2i(1600, 900)
+	root.add_child(talk)
+	await process_frame
+	var speaks := Rect2(480, 612, 640, 150)
+	same(talk.places(), [speaks] as Array[Rect2], "without goals only the place where somebody speaks")
+	for i in 5:
+		talk.show_goal({"goal": "g%d" % i, "text": "Hold the bridge until the trucks are across", "state": "open", "order": i})
+	for i in 3:
+		await process_frame
+	var most: Rect2 = talk.places()[0]
+	check(talk.places().size() == 2 and most.end.x == 1588.0 and most.position.y == 292.0 and most.size.y > 100.0, "the goals at the right: %s" % most)
+	talk.clear()
+	for i in 3:
+		await process_frame
+	same(talk.places()[0], most, "a shorter list keeps its place")
+	talk.free()
 
 
 func test_there_or_not() -> void:

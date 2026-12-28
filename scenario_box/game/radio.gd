@@ -21,6 +21,7 @@ var api
 var _radio: RefCounted
 var _why := ""                       # why it didn't answer with itself, in its own word
 var _version := ""                   # of Radio, once it answered
+var _room: Variant = false           # see `keep_room`
 
 
 func setup(the_api) -> void:
@@ -47,6 +48,7 @@ func look() -> void:
 	if got is RefCounted and got.has_method("is_open") and got.has_signal("closed") and got.is_open():
 		_radio = got
 		_radio.closed.connect(_gone)
+		_tell_room()
 		came.emit()
 
 
@@ -81,6 +83,21 @@ func version() -> String:
 	var one: Variant = mods.get(ID) if mods is Dictionary else null
 	var says: Variant = one.get("manifest") if one is Dictionary else null
 	return str(says.get("version", "")).left(24) if says is Dictionary else ""
+
+
+## Where the radio on the screen would be in our way: `true` while something of ours fills the screen, a list of Rect2 for places that players
+## have to see, `false` for nothing. Say it as often as you like, Radio only hears what is new. One that comes later hears it, too.
+func keep_room(what: Variant) -> void:
+	if typeof(what) == typeof(_room) and what == _room:
+		return
+	_room = what
+	_tell_room()
+
+
+func _tell_room() -> void:
+	var there := now()
+	if there != null and there.has_method("make_room"):
+		there.make_room(_room)
 
 
 ## When the Box is switched off: Radio ends at once what we began.

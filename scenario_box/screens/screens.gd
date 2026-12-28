@@ -118,6 +118,7 @@ func setup(load_script: Callable, words: Dictionary) -> bool:
 	look.art_home = art_home
 	if heard == null:
 		heard = _scripts.heard.new()
+		heard.by_radio = false           # only in a try: main.gd hands us one that knows the radio
 		heard.load_part = func(file: String) -> Variant: return load_script.call(file.trim_prefix("screens/"))
 	sound = heard.sound()
 	sound.line_over.connect(_line_was_heard)
@@ -171,6 +172,7 @@ func show_options() -> void:
 	_options = _scripts.options.new()
 	_options.look = look
 	_options.settings = settings
+	_options.by_radio = plays_by_radio()
 	_options.closed.connect(close_options)
 	_options.report.connect(func() -> void: said.emit({m = "copy_report"}))
 	add_child(_options)

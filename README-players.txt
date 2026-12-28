@@ -4,6 +4,15 @@ The Scenario Box 0.1.0 for Defilade
 Make your own missions for Defilade, play them, and share them with others.
 An unofficial community project, not made by the developer of Defilade.
 
++----------------------------------------------------------------------------------------------------------+
+| THE SCENARIO BOX NEEDS DEFILADE - RADIO.                                                                 |
+| Radio plays all of its sound: music, voices and the custom sounds in missions.                           |
+|                                                                                                          |
+| You don't need our mod manager for that. It's only needed to add your own songs to the radio.            |
+|                                                                                                          |
+| Test copies from before Radio is out still play their sound themselves and don't need it.                |
++----------------------------------------------------------------------------------------------------------+
+
 THIS IS AN EARLY VERSION. Parts of it were only tried outside the game so far.
 Playing together is EXPERIMENTAL. It was never tried with a second person, so a match may not start, may differ
 between you, or may break off. If something goes wrong, leave through the pause menu. You can switch playing together
@@ -15,12 +24,13 @@ it isn't from us.
 Install
 -------
 1. Install Defilade Script Extender (DefiladeSE): https://www.nexusmods.com/defilade/mods/3
-2. Copy the folder "scenario_box" from this download into the "mods" folder beside Defilade.exe.
+2. Install Defilade - Radio, our own mod, the same way as this one.
+3. Copy the folder "scenario_box" from this download into the "mods" folder beside Defilade.exe.
    Inside of it has to be mod.json, not another folder called scenario_box.
    To find that folder: in Steam, right-click Defilade, then Manage, then Browse local files.
-3. Start the game. The main menu has a new button, "Scenarios".
+4. Start the game. The main menu has a new button, "Scenarios".
 
-With our mod manager, Defilade Mod Management, add this .zip there instead of step 2 and turn it on: new mods start
+With our mod manager, Defilade Mod Management, add this .zip there instead of step 3 and turn it on: new mods start
 turned off.
 
 No "Scenarios" button in the main menu? Then DefiladeSE isn't installed, the folder "scenario_box" isn't directly in

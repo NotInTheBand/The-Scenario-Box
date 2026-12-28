@@ -208,8 +208,8 @@ func _what_happens(id: String) -> Array:
 		_:
 			var person: bool = mission.part_of(id) == "people"
 			var group: String = mission.name_of(mission.group_with(name)) if person else name
-			for one in [["dead", {"dead": name}, true], ["wounded", {"wounded": name}, true], ["notices", {"notices": name}, null], ["enters", {"enters": null, "who": group}, null],
-					["lost_one", _lost_one(id) if mission.part_of(id) == "groups" else {}, false], ["half", {"half": name}, false], ["gone", {"gone": name}, false], ["arrived", {"arrived": name}, false], ["shot_at", {"shot_at": name}, null], ["low_ammo", {"low_ammo": name}, false]]:
+			for one in [["dead", {"dead": name}, true], ["wounded", {"wounded": name}, true], ["captured", {"captured": name}, true], ["notices", {"notices": name}, null], ["enters", {"enters": null, "who": group}, null],
+					["lost_one", _lost_one(id) if mission.part_of(id) == "groups" else {}, false], ["half", {"half": name}, false], ["gone", {"gone": name}, false], ["captured", {"captured": name}, false], ["arrived", {"arrived": name}, false], ["shot_at", {"shot_at": name}, null], ["low_ammo", {"low_ammo": name}, false]]:
 				if (one[2] == null or one[2] == person) and not (one[0] == "enters" and group == "") and not (one[0] == "half" and _is_alone(id)) and not one[1].is_empty():
 					all.append([one[1], say("when." + one[0])])
 			if group != "":

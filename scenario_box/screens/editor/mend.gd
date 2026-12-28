@@ -10,7 +10,7 @@ const FOR := {
 	"This goal waits, but no event ever starts it.": "_nobody_starts",
 	"An event starts this goal, but it is there from the start.": "_starts_at_once",
 	"No event starts this talk.": "_nobody_plays",
-	"No event leads to this ending.": "_take_out",
+	"No event leads to this ending.": "_no_way_there",
 	"Nothing ever plays this music.": "_take_out",
 	"This event starts turned off, and nothing turns it on.": "_turned_off",
 	"so it goes there in its own way and may leave again.": "_ai_holds",
@@ -267,6 +267,11 @@ func _nobody_starts(f: Dictionary, _name: String) -> Array:
 func _nobody_plays(f: Dictionary, _name: String) -> Array:
 	var id := str(f.get("id", ""))
 	return [[say("trigger_plays"), func() -> void: _trigger("mend.talk_begins", {"what": mission.title(id)}, SOON, {"talk": mission.name_of(id)})]] if _is_there(id) else []
+
+
+func _no_way_there(f: Dictionary, name: String) -> Array:
+	var id := str(f.get("id", ""))
+	return ([[window._say("ending.leads"), func() -> void: window.quick.ask_what_happens(window.quick._middle(), {"end": mission.name_of(id)})]] if _is_there(id) else []) + _take_out(f, name)
 
 
 # Two players against each other. `key` is the field that says for whom it is: a talk's or a step's.

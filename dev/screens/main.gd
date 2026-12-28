@@ -796,7 +796,7 @@ func _noises() -> void:
 	await _wait(0.1)
 	var some := words.visible_ratio
 	_check("a line has noises while its letters come", sound.is_noise() and sound._voice.playing and (some == 1.0 if screens.look.calm else some > 0.1 and some < 0.5))
-	_check("music would step back for it", sound._quiet > 0.0)
+	_check("music would step back for it, but less than for a voice", sound._quiet > 0.0 and sound._quiet <= sound.FOR_NOISES)
 	await _shot("27-line-with-noises")
 	var nods := range(20).map(func(i: int) -> float:
 		screens._talk.tick(10.5 + i * 0.05)
@@ -808,6 +808,7 @@ func _noises() -> void:
 	screens.tick(11.5)
 	await _wait(0.1)
 	_check("and go on where the text is", not sound._voice.stream_paused and absf(sound._voice.get_playback_position() - 1.55) < 0.3)
+	await _slow_battle(line)
 	screens.settings.put("subtitles", false)
 	screens.show(line)
 	_check("the words of such a line always stay", words != screens._talk._line_words and screens._talk._line_words.visible)
@@ -824,6 +825,30 @@ func _noises() -> void:
 	_check("in the options one hears how loud they are", sound.is_noise())
 	screens.end_scenario()
 	_check("and nothing of that stays", not sound.is_talking())
+
+
+# With hundreds of men a battle can run at half its speed, or faster than the clock.
+func _slow_battle(line: Dictionary) -> void:
+	var sound: Node = screens.sound
+	for speed in [0.4, 2.0]:
+		screens.tick(10.0)
+		screens.show(line)
+		var from := Time.get_ticks_msec()
+		var most := 0.0
+		var at := 0.0
+		while at < 1.6 and sound.is_noise():
+			at = (Time.get_ticks_msec() - from) / 1000.0 * speed
+			screens.tick(10.0 + at)
+			await _wait(0.03)
+			most = maxf(most, absf(sound._voice.get_playback_position() - at))
+		_check("noises keep to their text in a battle at %s times its speed: %.2f s" % [speed, most], at >= 1.6 and most < 0.45)
+	screens.show({m = "line_end", talk = "a", line = 1, cut = true})
+	_check("a line that is skipped takes its noises along", not sound.is_talking())
+	await _wait(0.3)
+	_check("the music stays down between two lines", sound._quiet > 0.3)
+	await _wait(sound.STAYS_DOWN + 1.0)
+	_check("and comes back once nobody speaks", sound._quiet == 0.0)
+	screens.tick(11.5)
 
 
 ## Recordings, music and faces, with the files of The Test Range.

@@ -11,8 +11,8 @@ const COMMA := 0.13           # and this much longer behind one of these
 const STOP := 0.3
 const REST := 0.35            # seconds at the end of a line in which all of it stands there, at the least
 const BREATH := 0.3           # silence behind the last noise, before somebody else begins
-const LOUDEST := 0.5          # of what a sound can hold
-const EVEN := 0.13            # how loud each noise is on the whole
+const LOUDEST := 0.7          # of what a sound can hold
+const EVEN := 0.2             # how loud each noise is on the whole
 const MOST_KEPT := 600        # noises that are kept, about 4 KB each
 const AT_ONCE := 1500         # microseconds in a frame for making noises before they are needed
 

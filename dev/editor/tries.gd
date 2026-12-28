@@ -6168,7 +6168,7 @@ func _sounds_and_faces() -> void:
 	edits.set_part(["events", "tune"], {"when": {"after": "0:05"}, "do": [{"music": "night_watch"}, {"music": "none"}]})
 	var now: String = edits.rename(id, "evening")
 	ok("its steps follow a new name, and silence stays silence", now == "music.evening" and mission.entry("events.tune").do == [{"music": "evening"}, {"music": "none"}])
-	ok("a trigger offers it, and none", mission.options("music").map(func(o: Array) -> String: return o[0]) == ["none", "evening"])
+	ok("a trigger offers it, none and the player's radio", mission.options("music").map(func(o: Array) -> String: return o[0]) == ["none", "radio", "evening"])
 	media.play("media/night_watch.ogg", 50)
 	ok("a click plays a file", w.sound.is_talking())
 	media.play("media/night_watch.ogg", 50)

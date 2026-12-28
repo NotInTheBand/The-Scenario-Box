@@ -6,6 +6,7 @@ extends RefCounted
 ## all missions of a pack share its files. "As recorded" takes it back.
 
 const MOST_SHOWN := 40                  # at first, and more with each press
+const CLIPS_MOST := 12.0                # dB. As loud as evening out makes anything, MOST in edit/clips.gd
 const FEW := 8                          # so many need no search
 const TOGETHER := 32 * 1024 * 1024      # what can be sent to joining players, as in send/parcel.gd
 
@@ -15,6 +16,7 @@ var all_in: VBoxContainer                # what the tab is made in
 var wave: OurWave                        # of the sound that is open
 
 var _finds := ""                        # only names with this in them, or what is used by such
+var _voices := []                       # the files in which somebody speaks, while the rows are made
 var newest := []                         # what was added last stands at the top
 var _unused_only := false
 var _shown := MOST_SHOWN
@@ -79,6 +81,7 @@ func fill(into: VBoxContainer) -> void:
 
 
 func _fill_lists() -> void:
+	_voices = voices()
 	parts.clear(_lists)
 	var used: Dictionary = media.used_files()
 	var all: Array = files.media()
@@ -155,6 +158,8 @@ func _row(f: Dictionary, by: Array) -> void:
 		warn = say("media.too_large_to_send", {"mb": int(files.most_to_send(f.kind) / 1048576)})
 		if f.kind == "wav":
 			warn += " " + say("clip.wav_is_large")
+	if warn == "" and is_sound and (is_open or files.clip(f.file).get("gain", 0.0) >= CLIPS_MOST) and f.file in _voices:
+		warn = _soft_words(f.file)
 	if warn != "":
 		words.add_child(look.paragraph(warn, 3, 13, look.WARN))
 	if is_sound and why == "":
@@ -167,6 +172,17 @@ func _row(f: Dictionary, by: Array) -> void:
 		row.add_child(remove)
 	if is_open:
 		_inside(inside, f)
+
+
+# Why this voice stays softer than the others, or "".
+func _soft_words(file: String) -> String:
+	var about := levels_of(file)
+	var clips: GDScript = media.window.late.call("edit/clips.gd")
+	var soft: String = clips.stays_soft(about.levels, about.peak)
+	# Whoever made it louder by hand than it would be by itself has decided.
+	if soft == "" or files.clip(file).get("gain", 0.0) > clips.gain_for(about.levels, about.peak) + 0.25:
+		return ""
+	return say("clip.soft." + soft)
 
 
 # "trimmed, 3.5 dB louder"
@@ -308,9 +324,17 @@ func even_out(some: Array, quiet := false) -> void:
 			files.set_clips(changes)
 		media.window._wait_check = 0.0
 		if not quiet:
-			media.sheet.desk.tell(say("clip.evened", {"count": changes.size()}) if not changes.is_empty() else say("clip.even_already"))
+			media.sheet.desk.tell((say("clip.evened", {"count": changes.size()}) if not changes.is_empty() else say("clip.even_already")) + soft_ones(all.map(func(x: Dictionary) -> Array: return [x.path.get_file(), x.soft])))
 		if media.is_visible_in_tree():
 			media.fill())
+
+
+## What is said about those that stay soft: [[name of the file, "far"]].
+func soft_ones(all: Array) -> String:
+	var some := all.filter(func(one: Array) -> bool: return one[1] != "")
+	if some.is_empty():
+		return ""
+	return " " + say("clip.soft_ones", {"names": ", ".join(some.slice(0, 3).map(func(one: Array) -> String: return look.plain(one[0], 48))) + (" …" if some.size() > 3 else "")})
 
 
 ## Makes the tracks of a queue about as loud as each other, beginning and end stay. One file in a picture, because each takes a moment.

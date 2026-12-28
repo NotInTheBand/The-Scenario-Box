@@ -1,6 +1,7 @@
 {
   "format": 1,
   "version": "0.1",
+  "desk": { "demo": "until_morning" },
   "title": "@night.title",
   "about": "@night.about",
   "minutes": 20,
@@ -512,6 +513,7 @@
       ]
     },
     "night": {
+      "name": "The whole night",
       "folder": "The five attacks",
       "when": { "after": "0:22" },
       "do": [
@@ -856,6 +858,7 @@
   },
   "own_steps": {
     "the_three": {
+      "name": "Are all three still alive?",
       "folder": "Own steps",
       "blanks": {},
       "do": [
@@ -866,6 +869,7 @@
       ]
     },
     "warn": {
+      "name": "Warn of an attack",
       "folder": "Own steps",
       "note": "Half a minute of warning, with a sign where they come from.",
       "blanks": { "from": "place" },
@@ -903,6 +907,7 @@
       ]
     },
     "drive_out": {
+      "name": "One bus drives out",
       "folder": "Own steps",
       "note": "One bus after the other, so that they don't stand in each other's way.",
       "blanks": { "bus": "group" },
@@ -920,6 +925,7 @@
       ]
     },
     "a_small_thing": {
+      "name": "A small surprise",
       "folder": "Own steps",
       "note": "Something else happens in this quiet minute each night.",
       "do": [

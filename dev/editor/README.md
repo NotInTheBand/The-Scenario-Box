@@ -68,11 +68,14 @@ It ends with "All tries passed." or names what failed, and the exit code says th
   - `counterattack` (enemies who come once a goal is reached, and whether that is too late)
   - `ground_stays` (the map doesn't move under the mouse)
   - `a_raid` (a charge, staying unseen, losing nobody)
+  - `three_fires` (a group for an answer, a post for a squad without names, a counter, a goal that opens later)
+  - `the_old_guard` (stages, a unit type of one's own)
   - `by_itself` (the dry run plays the players' part)
   - `written_line_by_line` (a new talk from its first line on)
   - `broken_silence` (words put on the players' way where a dry run was silent)
   - `opened_by_answer` (a question to the players, and the goal that an answer opens)
   - `long_ways` (a dry run whose groups go around water, or have no way)
+  - `lessons` (what stands beside a copy of each Demo Mission, and where it leads)
   - `mended`, `gone_mended` and `advised` (what is said about a problem, and the buttons under it)
   - `asked_on_the_page` (a question typed on the page of talks)
   - `rescue` (a group in a vehicle by right click, bringing somebody somewhere, somebody comes near)
@@ -98,6 +101,6 @@ It ends with "All tries passed." or names what failed, and the exit code says th
 - `--play --assistant=/some/folder` opens a new mission with the letterbox for an assistant in that folder ([`docs/assistant.md`](../../docs/assistant.md)). With `claude_helper/server.js` copied in there, `node server.js look` asks by hand.
 - `--language=de` shows the editor in that language, for looking at it. Many tries look for the English words, so they fail then.
 - `--soon` treats the words marked `soon` in `words.json` as if they were built, to see how they will look in the editor.
-- Files go into a folder of their own and are removed at the end. With `--play` they stay in the temporary folder.
+- Files go into a folder of their own and are removed at the end. With `--play` they stay in the temporary folder, or in one of yours with `--files=/some/folder`. The same folder the next time shows how it goes on the next day.
 
 **Nothing here says how the editor behaves in the real game.** To try there: whether keys and mouse reach only the window, whether the game's menu stays hidden behind it, and whether the way to the walk view and back holds.

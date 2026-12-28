@@ -1,6 +1,7 @@
 {
   "format": 1,
   "version": "0.1",
+  "desk": { "demo": "on_three" },
   "title": "@three.title",
   "about": "@three.about",
   "minutes": 14,
@@ -338,6 +339,7 @@
       "do": [{ "look": "west_spot", "text": "@three.m.patrol" }, { "look": "east_spot", "text": "@three.m.patrol" }]
     },
     "seen_by_mast": {
+      "name": "The mast guards see somebody",
       "folder": "Somebody sees them",
       "note": "Once somebody has seen them, there is time to stop him: 20 seconds, 30 on easy and 12 on hard.",
       "when": {
@@ -382,6 +384,7 @@
       ]
     },
     "seen_by_fuel": {
+      "name": "The fuel guards see somebody",
       "folder": "Somebody sees them",
       "note": "Once somebody has seen them, there is time to stop him: 20 seconds, 30 on easy and 12 on hard.",
       "when": {
@@ -426,6 +429,7 @@
       ]
     },
     "seen_by_gun": {
+      "name": "The gun guards see somebody",
       "folder": "Somebody sees them",
       "note": "Once somebody has seen them, there is time to stop him: 20 seconds, 30 on easy and 12 on hard.",
       "when": {
@@ -470,6 +474,7 @@
       ]
     },
     "seen_by_west": {
+      "name": "The west patrol sees somebody",
       "folder": "Somebody sees them",
       "note": "Once somebody has seen them, there is time to stop him: 20 seconds, 30 on easy and 12 on hard.",
       "when": {
@@ -514,6 +519,7 @@
       ]
     },
     "seen_by_east": {
+      "name": "The east patrol sees somebody",
       "folder": "Somebody sees them",
       "note": "Once somebody has seen them, there is time to stop him: 20 seconds, 30 on easy and 12 on hard.",
       "when": {
@@ -558,6 +564,7 @@
       ]
     },
     "mast_by_mole": {
+      "name": "Mole lays the charge at the mast",
       "folder": "The three charges",
       "when": {
         "all": [
@@ -582,6 +589,7 @@
       ]
     },
     "mast_by_others": {
+      "name": "The others lay the charge at the mast",
       "folder": "The three charges",
       "when": {
         "all": [
@@ -636,6 +644,7 @@
       "do": [{ "talk": "clear_first", "meanwhile": true }]
     },
     "fuel_by_mole": {
+      "name": "Mole lays the charge at the fuel",
       "folder": "The three charges",
       "when": {
         "all": [
@@ -660,6 +669,7 @@
       ]
     },
     "fuel_by_others": {
+      "name": "The others lay the charge at the fuel",
       "folder": "The three charges",
       "when": {
         "all": [
@@ -714,6 +724,7 @@
       "do": [{ "talk": "clear_first", "meanwhile": true }]
     },
     "gun_by_mole": {
+      "name": "Mole lays the charge at the gun",
       "folder": "The three charges",
       "when": {
         "all": [
@@ -738,6 +749,7 @@
       ]
     },
     "gun_by_others": {
+      "name": "The others lay the charge at the gun",
       "folder": "The three charges",
       "when": {
         "all": [
@@ -887,6 +899,7 @@
       "do": [{ "set": "called_it", "to": true }]
     },
     "somebody_counts": {
+      "name": "Somebody counts if nobody else does",
       "folder": "On three",
       "note": "If nobody calls, Mole counts after a while.",
       "when": { "value": "charges", "at_least": 3 },
@@ -894,6 +907,7 @@
       "do": [{ "set": "called_it", "to": true }]
     },
     "on_three": {
+      "name": "Everything blows up",
       "folder": "On three",
       "when": { "value": "called_it" },
       "do": [
@@ -1137,6 +1151,7 @@
       ]
     },
     "the_officer": {
+      "name": "An officer walks round",
       "folder": "The officer with the key",
       "note": "Some nights an officer can't sleep and walks round with a torch. Whoever stops him has the key to the barracks.",
       "when": { "all": [{ "after": "3:30" }, { "not": { "value": "alarm" } }, { "not": { "value": "blown" } }] },
@@ -1204,6 +1219,7 @@
   },
   "own_steps": {
     "row": {
+      "name": "The boats leave: which ending",
       "folder": "Own steps",
       "blanks": {},
       "do": [
@@ -1225,6 +1241,7 @@
       ]
     },
     "lose": {
+      "name": "Lose, and say why",
       "folder": "Own steps",
       "blanks": { "why": "text" },
       "do": [

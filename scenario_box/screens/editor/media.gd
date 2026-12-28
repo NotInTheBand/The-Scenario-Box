@@ -354,6 +354,7 @@ func _add(all: Array, replace: bool, done: Callable, speaks: bool, several: bool
 	var came := []
 	var wrong := []
 	var evened := {}
+	var soft := {}              # stays softer than the others, whatever is done
 	var instead := {}           # the file of before -> the one that takes its place
 	for x in all:
 		var is_new: bool = x.why == "" and not FileAccess.file_exists(files.folder.path_join(files.media_name(x.path, x.kind))) or files.is_other_media(x)
@@ -367,6 +368,8 @@ func _add(all: Array, replace: bool, done: Callable, speaks: bool, several: bool
 			came.append(file)
 			if is_new and not x.evened.is_empty():
 				evened[file] = x.evened
+			if is_new and x.soft != "":
+				soft[file] = x.soft
 		else:
 			wrong.append("%s: %s" % [look.plain(str(x.path).get_file(), 48), say(files.why) if files.why.begins_with("media.") else files.why])
 	files.look_again()
@@ -396,7 +399,8 @@ func _add(all: Array, replace: bool, done: Callable, speaks: bool, several: bool
 	if not wrong.is_empty():
 		window.ask_people(say("media.not_added", {"count": wrong.size()}), "\n".join(wrong.slice(0, 6)) + ("\n…" if wrong.size() > 6 else ""), [[say("close"), Callable()]])
 	elif not came.is_empty():
-		sheet.desk.tell(say("media.came_found" if found_a_place > 0 else "media.came", {"count": came.size(), "found": found_a_place}) + (" " + say("clip.evened", {"count": evened.size()}) if not evened.is_empty() else ""))
+		sheet.desk.tell(say("media.came_found" if found_a_place > 0 else "media.came", {"count": came.size(), "found": found_a_place}) + (" " + say("clip.evened", {"count": evened.size()}) if not evened.is_empty() else "")
+			+ tab("files").soft_ones(soft.keys().filter(func(file: String) -> bool: return file in found).map(func(file: String) -> Array: return [file.get_file(), soft[file]])))
 
 
 # The mission names the new files where it named the old ones, which stay in the pack. Gives how many did so.

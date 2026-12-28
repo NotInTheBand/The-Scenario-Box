@@ -87,6 +87,10 @@ var _chips: HFlowContainer
 var _filter := "all"
 var _rows: Array[Button] = []
 var _shown: Array[int] = []  # for each row, which of `entries` it is. The one played last has two rows
+var _in_list := {}           # what `_list` holds: what a part of it says -> the parts that say it. `fill` makes only what is new
+var _from_before := {}       # the same during `fill`, for what wasn't used again yet
+var _so_far := 0             # and how many parts are in their place
+var _sheet_is := 0           # what the sheet at the right was made from, 0 to make it anew
 var _chosen := -1           # which of `entries`
 var _at := -1               # which row
 var _touched := false       # whether the player has done anything here yet
@@ -217,9 +221,11 @@ func fill() -> void:
 	var before := _chosen
 	var row_before := _at
 	var name_before := _chosen_name
-	for child in _list.get_children():
-		_list.remove_child(child)
-		child.queue_free()
+	if _at >= 0 and _at < _rows.size():
+		look.choose_row(_rows[_at], false)
+	_from_before = _in_list
+	_in_list = {}
+	_so_far = 0
 	_rows.clear()
 	_shown.clear()
 	_chosen = -1
@@ -232,16 +238,16 @@ func fill() -> void:
 	_search.placeholder_text = look.say("page.search_one") if entries.size() == 1 else look.say("page.search", {count = entries.size()})
 	_fill_chips()
 	if entries.is_empty():
+		_drop_the_rest()
 		_empty_detail()
 		tips.rest(_tip, true)
 		_nothing.get_meta("first").grab_focus.call_deferred()
 		return
 	var last := _played_last()
 	if last >= 0 and entries.size() > 1 and _filter == "all" and _words().is_empty():
-		_list.add_child(look.group(look.say("page.campaign" if _goes_on(entries[last]) else "page.last")))
-		_list.add_child(look.gap(6))
+		_put_heading(look.say("page.campaign" if _goes_on(entries[last]) else "page.last"))
 		_add_row(last)
-		_list.add_child(look.gap(20))
+		_put_gap(20)
 	var group = null
 	var in_demos := false
 	var found := range(entries.size()).filter(func(i: int) -> bool: return _fits(entries[i], _filter) and _is_found(entries[i]))
@@ -251,14 +257,14 @@ func fill() -> void:
 		var entry: Dictionary = entries[i]
 		if entry.get("group", "") != group:
 			if group != null:
-				_list.add_child(look.gap(20))
+				_put_gap(20)
 			group = entry.get("group", "")
 			if entry.get("ours", false) and not in_demos:
 				in_demos = true
 				_add_demo_head()
-			_list.add_child(look.group(_name_of_group(i)))
-			_list.add_child(look.gap(6))
+			_put_heading(_name_of_group(i))
 		_add_row(i)
+	_drop_the_rest()
 	if _rows.is_empty():
 		_show_nothing_found()
 		return
@@ -283,10 +289,43 @@ func fill() -> void:
 
 # Ours are there to learn from. The heading says so once, above all of them.
 func _add_demo_head() -> void:
-	_list.add_child(look.paragraph(look.say("page.demos"), 2, 19, look.INK, 600))
-	_list.add_child(look.gap(4))
-	_list.add_child(look.paragraph(look.say("page.demos_about"), 5, 14, look.SOFT))
-	_list.add_child(look.gap(14))
+	var words := [look.say("page.demos"), look.say("page.demos_about")]
+	_put(["demos", words[0]], func() -> Control: return look.paragraph(words[0], 2, 19, look.INK, 600))
+	_put_gap(4)
+	_put(["demos", words[1]], func() -> Control: return look.paragraph(words[1], 5, 14, look.SOFT))
+	_put_gap(14)
+
+
+# The next part of the list. One that says the same was perhaps there before, and then it only comes to its new place: with hundreds of
+# scenarios, making all of them anew takes long, and the page is filled again whenever another pack is checked.
+func _put(says: Array, make: Callable) -> Control:
+	var same: Array = _from_before.get(says, [])
+	var made: Control = make.call() if same.is_empty() else same.pop_front()
+	if made.get_parent() == null:
+		_list.add_child(made)
+	if made.get_index() != _so_far:
+		_list.move_child(made, _so_far)
+	_so_far += 1
+	_in_list.get_or_add(says, []).append(made)
+	return made
+
+
+func _put_gap(high: int) -> void:
+	_put(["gap", high], func() -> Control: return look.gap(high))
+
+
+func _put_heading(text: String) -> void:
+	_put(["group", text], func() -> Control: return look.group(text))
+	_put_gap(6)
+
+
+# Whatever of the list wasn't used again.
+func _drop_the_rest() -> void:
+	for parts in _from_before.values():
+		for part: Control in parts:
+			_list.remove_child(part)
+			part.queue_free()
+	_from_before = {}
 
 
 # A campaign says that it is one, and how far the player has come.
@@ -304,10 +343,21 @@ func _name_of_group(first: int) -> String:
 
 
 func _add_row(i: int) -> void:
-	var made := _row(entries[i], i, _rows.size())
+	var entry: Dictionary = entries[i]
+	var bad := not (entry.get("problems", []) as Array).is_empty() and not entry.has("checking")
+	var won: bool = _progress(entry).get("won", false)
+	var stage := []
+	if entry.has("chapter"):
+		var next: bool = entry.has("campaign") or _is_the_beginning(entry)
+		# The line to the missions before and after it, where they stand beside it in the list.
+		var beside := _filter == "all" and _words().is_empty() and not (_rows.is_empty() and _is_twice(i))
+		stage = [int(entry.chapter.number), "next" if next else "done" if won else "",
+			beside and i > 0 and _same_campaign(entry, entries[i - 1]), beside and i + 1 < entries.size() and _same_campaign(entry, entries[i + 1])]
+	# All that a row shows has to be in here.
+	var says := ["row", str(entry.title), _state(entry), bad or entry.has("stopped"), not bad and won and stage.is_empty(), stage]
+	var made: Button = _put(says, _row.bind(says))
 	_rows.append(made)
 	_shown.append(i)
-	_list.add_child(made)
 
 
 func _played_last() -> int:
@@ -385,32 +435,31 @@ func _show_nothing_found() -> void:
 	var all: Button = look.button(look.say("page.show_all"))
 	all.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	all.pressed.connect(_show_all)
-	_list.add_child(all)
+	_put(["all"], func() -> Control: return all)
 
 
-func _row(entry: Dictionary, i: int, row: int) -> Button:
+# A row that says this. It may stand for another scenario later, so it asks each time which one it is now.
+func _row(says: Array) -> Button:
 	var made: Button = look.list_row()
 	var inside: HBoxContainer = look.row(12)
 	inside.set_anchors_preset(Control.PRESET_FULL_RECT)
 	inside.offset_left = 16
 	inside.offset_right = -14
 	made.add_child(inside)
-	var bad := not (entry.get("problems", []) as Array).is_empty() and not entry.has("checking")
-	if entry.has("chapter"):
-		var next: bool = entry.has("campaign") or _is_the_beginning(entry)
-		# The line to the missions before and after it, where they stand beside it in the list.
-		var beside := _filter == "all" and _words().is_empty() and not (row == 0 and _is_twice(i))
-		inside.add_child(look.stage(int(entry.chapter.number), "next" if next else "done" if _progress(entry).get("won", false) else "",
-			beside and i > 0 and _same_campaign(entry, entries[i - 1]), beside and i + 1 < entries.size() and _same_campaign(entry, entries[i + 1])))
-	inside.add_child(look.two_lines(entry.title, _state(entry), look.WARN if bad or entry.has("stopped") else look.FAINT))
-	if not bad and _progress(entry).get("won", false) and not entry.has("chapter"):
+	if not says[5].is_empty():
+		inside.add_child(look.stage(says[5][0], says[5][1], says[5][2], says[5][3]))
+	inside.add_child(look.two_lines(says[1], says[2], look.WARN if says[3] else look.FAINT))
+	if says[4]:
 		var tick: Control = look.mark("done", look.GOOD, 20)
 		tick.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		inside.add_child(tick)
-	made.focus_entered.connect(_choose_row.bind(row))
+	made.focus_entered.connect(func() -> void: _choose_row(_rows.find(made)))
 	made.pressed.connect(func() -> void:
+		var row := _rows.find(made)
+		if row < 0:
+			return
 		_choose_row(row)
-		if _was_double(i):
+		if _was_double(_shown[row]):
 			_play())
 	return made
 
@@ -506,8 +555,12 @@ func _choose_row(row: int) -> void:
 		return
 	_chosen = i
 	_chosen_name = [entries[i].pack, entries[i].scenario]
-	_empty_detail()
-	_detail.add_child(_sheet(entries[i]))
+	# While other packs are checked, the sheet stays as it is, also under a mouse button that is just being pressed.
+	var is_now := [entries[i], blocked, notice.is_empty(), look.big, look.say("page.play")].hash()
+	if is_now != _sheet_is or _detail.get_child_count() != 1:
+		_empty_detail()
+		_detail.add_child(_sheet(entries[i]))
+		_sheet_is = is_now
 	# One line about it is enough at a time.
 	tips.rest(_tip, not notice.is_empty() or before_all != null and before_all.visible or look.big >= 1.3 or not (entries[i].get("lacks", []) as Array).is_empty() or blocked == "" and _played_last() < 0)
 
@@ -526,6 +579,7 @@ func _keep_in_sight() -> void:
 
 
 func _empty_detail() -> void:
+	_sheet_is = 0
 	for child in _detail.get_children():
 		_detail.remove_child(child)
 		child.queue_free()
@@ -553,7 +607,8 @@ func _sheet(entry: Dictionary) -> Control:
 	picture.custom_minimum_size.y = 90 if look.big < 1.3 else 40
 	all.add_child(picture)
 	# With big text the lines about a save need its room, or "Back" would lie outside of a small window.
-	picture.visible = not _is_small() and not (entry.get("saved") is Dictionary and look.big > 1.2)
+	# The same goes for a line above the list, which would leave two lines of what is said about the scenario.
+	picture.visible = not _is_small() and not (look.big > 1.2 and (entry.get("saved") is Dictionary or before_all != null and before_all.visible))
 
 	var frame := MarginContainer.new()
 	for side in ["left", "right"]:
@@ -858,6 +913,7 @@ func _ask_delete(into: HBoxContainer, entry: Dictionary) -> void:
 
 # Gives the second button. Without a key there is no first one.
 func _fill_received(into: HBoxContainer, words: String, one: String, does_one: Callable, two: String, does_two: Callable, values := {}) -> Button:
+	_sheet_is = 0                  # a question may stand there now, so the sheet isn't kept
 	for child in into.get_children():
 		into.remove_child(child)
 		child.queue_free()

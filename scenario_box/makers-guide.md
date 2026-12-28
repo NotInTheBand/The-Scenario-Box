@@ -341,6 +341,7 @@ Rain, birds, a siren in a town, guns far away: the tab **Sounds around** has wha
 - With several files, **A different one each time** keeps shots and barks from sounding all the same.
 - Steps, shots, doors, screams: give such a sound a **Kind**. Its files are cut and made as loud as others of that kind, take turns, and are a little different each time. Loudness and distance are filled in, and you can still change them. Rain and wind need no kind.
 - **Even out again** does that anew, also after you trimmed a file by hand. Your files never change.
+- People in the battle can notice such a sound, too: take the condition **Somebody hears a sound** in a trigger, and let the guards walk there. How near they have to be depends on the kind: a few metres for steps, 60 for a shot. They do nothing by themselves.
 - **Heard from** at the end of the tab: choose **The player's own character** when each player leads one person, such as in a mission about survival. Then a sound comes from where it is to that person, and marks around them show the side. Give each role its person first. Players can switch it off.
 - The steps **Play a sound** and **Stop a sound** are in the list of steps. The same sound can play at several places at once, and "Stop a sound" with an area ends only the one there.
 - A sound is only for the ears. Players can turn it down, so anything they have to know also needs words.

@@ -53,6 +53,7 @@
 		{"file": "examples/side_by_side/media/warden.png", "name": "warden", "of": "people"},
 		{"file": "examples/face_to_face/media/sexton.png", "name": "sexton", "of": "people"},
 		{"file": "art/people/rebel.png", "name": "rebel", "of": "people"},
+		{"file": "art/people/reporter.png", "name": "reporter", "of": "people"},
 		{"file": "art/people/mayor.png", "name": "mayor", "of": "people"},
 		{"file": "art/people/farmer.png", "name": "farmer", "of": "people"},
 		{"file": "art/people/boy.png", "name": "boy", "of": "people"}

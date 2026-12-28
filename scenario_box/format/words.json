@@ -561,7 +561,6 @@
       "fields": {"music": "The name of the music, or `none` for silence.", "fade": "How long the change takes.", "to": "Who hears it. Left out: everybody.", "after": "Begins when the track that plays now is over. Several of them line up.", "back": "Plays it once, then what played before goes on where it was. For a fanfare or an alarm."},
       "usual": {"fade": "0:02", "after": false, "back": false},
       "example": {"music": "attack", "fade": "0:04"},
-      "mistakes": [{"wrong": "A `wait` as long as the music, to play the next one", "right": "`{\"music\": \"night\", \"after\": true}`, or several `files` in one entry"}],
       "shown": {"after": {"true": "when the track is over", "false": ""}, "back": {"true": "then go back to what played before", "false": ""}},
       "sentence": "play the music {music}[ {after}][ within {fade}][, for {to}][, {back}]",
       "under": "On the way",
@@ -602,7 +601,7 @@
     "next_track": {
       "takes": "yes_no",
       "may": {"fade": "time", "to": "hearer"},
-      "says": "Goes on to the next track of the music that plays, or to what waits for the end of this one. A single file begins again. Nothing happens in silence.",
+      "says": "Goes on to the next track, or to what waits for the end of this one. A single file begins again.",
       "fields": {"next_track": "Always `true`.", "fade": "How long the change takes.", "to": "Who hears it. Left out: everybody."},
       "usual": {"fade": "0:02"},
       "example": {"next_track": true},
@@ -613,7 +612,7 @@
     "music_loudness": {
       "takes": "number",
       "may": {"fade": "time", "to": "hearer"},
-      "says": "Makes the music softer or louder from now on, also what plays later. The player's own volume comes on top.",
+      "says": "Makes all music softer or louder from now on.",
       "fields": {"music_loudness": "In percent: 100 is as usual, 0 silent.", "fade": "How long the change takes.", "to": "Who hears it. Left out: everybody."},
       "usual": {"fade": "0:02"},
       "least": {"music_loudness": 0},

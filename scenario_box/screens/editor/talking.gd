@@ -4,6 +4,7 @@ extends RefCounted
 ## right. What counts for a line is asked in format/reader.gd, so that the editor never shows anything else than what players hear.
 
 const WAYS := ["voices", "noises", "mixed", "text"]
+const ALIKE := 12                 # percent of pitch, a guess: less than about two half notes
 const LOUD := 60.0                # as loud as players have it at first
 
 var sheet: Control
@@ -55,6 +56,18 @@ func unused() -> int:
 	return _lines().filter(func(line: Dictionary) -> bool: return line.get("voice") is String and not is_used(line)).size()
 
 
+## Somebody else who has nearly the same noises in this mission, or "". Without a choice it is chance, and with six people it
+## happens in every second mission.
+func sounds_like(who: String) -> String:
+	var mine := voice_of(who)
+	for line in _lines():
+		if has_noises(line) and line.who != who:
+			var other := voice_of(line.who)
+			if other.kind == mine.kind and absi(other.pitch - mine.pitch) < ALIKE:
+				return line.who
+	return ""
+
+
 func _lines() -> Array:
 	var out := []
 	for talk in mission.all_of("talks").values():
@@ -84,7 +97,7 @@ func play(line: Dictionary, text: String, seconds := INF) -> PackedFloat32Array:
 func hear(who: String) -> void:
 	var text := say("talking.sample")
 	for line in _lines():
-		if line.get("who") == who and line.get("say") is String and line.say.strip_edges() != "":
+		if line.get("who") is String and line.who == who and line.get("say") is String and line.say.strip_edges() != "":
 			text = mission.read(line.say)
 			break
 	play({"who": who, "by": "near"}, text.left(90))
@@ -131,6 +144,9 @@ func for_person(panel: Object, who: String) -> void:
 	var listen: Button = parts.button(say("talking.hear"), hear.bind(who), "play")
 	listen.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	panel._all.add_child(listen)
+	var like := sounds_like(who)
+	if like != "":
+		panel._all.add_child(look.paragraph(say("talking.like", {"who": mission.shown("person", like)}), 2, 13, look.WARN))
 
 
 func _change_and_hear(panel: Object, who: String, fields: Dictionary) -> void:
@@ -186,7 +202,7 @@ func _choose_for(near: Rect2, line: Dictionary, done: Callable) -> void:
 			fields["talking"] = null if usual in ["voices", "mixed"] else "voices"
 		elif line.get("talking") == "voices":
 			fields["talking"] = null
-		done.call(fields), true, true, false, rows, func(way: String) -> void:
+		sheet.media.tab("voices").chosen(file, line.get("say"), func() -> void: done.call(fields)), true, true, false, rows, func(way: String) -> void:
 			if way == ">":
 				play(line, mission.read(str(line.get("say", ""))))
 			else:

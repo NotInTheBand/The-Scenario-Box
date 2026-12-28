@@ -9,7 +9,7 @@ How a maker gets the lines spoken, by a voice program such as ElevenLabs or by p
 1. **Sounds and faces** lists every line: talks, briefing, endings. Each says who speaks it and whether its clip is there, missing, or no longer says what the line says. A line that is heard as noises or is only read needs none (`talking` in [format.md](format.md)).
 2. **For ElevenLabs and others**: choose one person, then **Copy the text**. All their lines without a fitting clip go into the clipboard as one text, with a long pause between two lines. A long text comes in parts.
 3. In the program, on the maker's own account: paste, choose the voice, make it, download one file.
-4. Drop the file onto the editor. It is cut at the pauses, and a page shows each line with its part. The maker listens, moves a cut to the pause beside it if needed, and presses the button. Only then something is written, and one undo takes all of it back.
+4. Drop the file, or a folder with several, onto the editor. It is cut at the pauses, and a page shows each line with its part. The maker listens, moves a cut to the pause beside it if needed, and presses the button. Only then something is written, and one undo takes all of it back.
 
 ElevenLabs' Studio can give each paragraph its own voice and saves a chapter as one file, so there **Everybody** can go out at once. Its breaks last 3 seconds at most.
 
@@ -21,7 +21,7 @@ The same list as a command: `box.gd -- lines <pack folder> [scenario] [--json]`.
 
 | What is known | What happens |
 | --- | --- |
-| The file is called like the line (`road_2_two_trucks_and_a.mp3`) | It goes there at once. The words count before the number, so other lines may come in between meanwhile |
+| The file is called like the line (`road_2_two_trucks_and_a.mp3`) | It goes there at once. The words count before the number, so other lines may come in between meanwhile. A second file of one name, `… (1)`, finds it, too |
 | One of ElevenLabs' names, with the hour and the voice | Put in the order of the hours, by how long each line takes to say. The voice is noted with the person, so next time it is clear whose clips they are |
 | Many files with names that say nothing | The same, by name, with 2 before 10 |
 | One file much longer than any line | Cut at its pauses |
@@ -31,7 +31,7 @@ Order and length together say more than one of them. A line without a clip and a
 
 ## Cutting
 
-`format/cut.gd` takes whole frames of an .mp3 and whole samples of a .wav, so nothing is encoded anew and nothing gets worse. An .ogg can't be cut this way and stays whole, and the page says so. What comes as .m4a or .flac is a .wav by then (`edit/take_in.gd`). A pause is what is much quieter than the rest for a while, compared with this recording's own noise. Each piece keeps a little air at both ends. Once the clips are on their lines, `even_out` in `media_files.gd` makes them about as loud as each other.
+`format/cut.gd` takes whole frames of an .mp3 and whole samples of a .wav, so the pieces are as good as the whole. A piece of a .wav then becomes a .qoa, a fifth of its size, like every other .wav that comes in. An .ogg can't be cut this way and stays whole, and the page says so. What comes as .m4a or .flac is a .wav by then (`edit/take_in.gd`). Files are looked through beside the window, so it goes on meanwhile. A pause is what is much quieter than the rest for a while, compared with this recording's own noise. Each piece keeps a little air at both ends. Once the clips are on their lines, `even_out` in `media_files.gd` makes them about as loud as each other.
 
 With a computer voice (365 lines of our own missions in 23 recordings, five voices at different speeds, pauses of 0.7 to 1.8 seconds, half of them .mp3), every piece was the right one and began and ended within 0.06 seconds. The same with breaths and pauses of up to 0.75 seconds inside of lines, and at least 0.9 between them: 355 of 355. Seven whole missions with everybody in one file, each person with another voice and speed: 420 of 420. Real voices weren't tried. With made-up loudness, every line was found while the pauses between lines were 0.9 seconds or longer. At 0.45 seconds it was 472 of 480. That is why the text asks for long pauses.
 

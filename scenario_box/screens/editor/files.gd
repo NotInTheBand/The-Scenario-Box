@@ -9,7 +9,7 @@ const MINE := "user://scenario_box/mine"
 const KEPT := "user://scenario_box/autosave"
 const MOST_KEPT := 8 * 1024 * 1024
 const SHARED := ["people", "unit_types"]      # what all scenarios of a pack have in common
-const MEDIA := ["ogg", "mp3", "wav", "png"]     # as in reader.gd
+const MEDIA := ["ogg", "mp3", "wav", "qoa", "png"]     # as in reader.gd
 const MOST_COPIED := 128 * 1024 * 1024  # sounds and pictures that go along into a copy
 const MOST_RAMPS := 12             # on one plateau, as map_check.gd has it
 
@@ -681,7 +681,7 @@ func rest_of_pack() -> Dictionary:
 	return {"scenarios": others, "people": _reader.pack.get("people")}
 
 
-## What a file from the maker's PC will be called in the pack. `kind` is what it is by now: a .flac becomes a .wav.
+## What a file from the maker's PC will be called in the pack. `kind` is what it is by now: a .wav becomes a .qoa.
 static func media_name(path: String, kind := "") -> String:
 	var plain := ""
 	for c in path.get_file().get_basename().to_lower().left(48):
@@ -693,7 +693,7 @@ static func media_name(path: String, kind := "") -> String:
 		plain = ("file_" + plain).trim_suffix("_")
 	if kind == "":
 		var ending := path.get_extension().to_lower()
-		kind = ending if ending in ["ogg", "mp3", "wav"] else "png" if ending in ["png", "jpg", "jpeg"] else "wav"
+		kind = ending if ending in ["ogg", "mp3"] else "png" if ending in ["png", "jpg", "jpeg"] else "qoa"
 	return "media/%s.%s" % [plain, kind]
 
 
@@ -742,6 +742,11 @@ func put_media(x: Dictionary, replace := false) -> String:
 ## Writes a sound that another part of the editor has made, such as a piece cut out of a longer one. As with `put_media`.
 func add_clip(called: String, bytes: PackedByteArray, replace := false) -> String:
 	var x: Dictionary = media_reader.look_through(bytes)
+	if x.why == "" and x.kind == "wav":
+		x.kind = "qoa"
+		x.data = media_reader.qoa_from(x.data)
+	if x.why == "" and x.data.size() > reader_script().MOST_SOUND:
+		x.why = "media.too_large"
 	return put_media({"path": called, "why": x.why, "kind": x.kind, "data": x.data}, replace)
 
 

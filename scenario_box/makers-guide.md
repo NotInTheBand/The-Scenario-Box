@@ -269,10 +269,6 @@ You use your own account there. The game connects to nobody: you copy a text, an
 - For one new line later, copy again. Only what is missing or changed goes out.
 - Look up what your plan allows before you share the mission. In December 2026 the free plan was only for things that earn nothing, and wanted "elevenlabs.io" in the title.
 
-### Voices from people
-
-Copy as a table gives each line with who says it and the name its file should get. A file with that name finds its line by itself, also if you put other lines in between meanwhile.
-
 ### Noises, like in an old game
 
 People can also talk in short noises while their text types itself. You need no files for that. Choose it at the top of Talks, for the whole mission:
@@ -282,16 +278,19 @@ People can also talk in short noises while their text types itself. You need no 
 - Mixed: noises for every line that has no recording yet. That is also a good way to try a mission before you record it.
 - Only text: nothing is heard.
 
-Each person sounds different by themselves. In a person's panel you can choose another noise and how high it is, and listen to it. A person can also talk in another way than the mission, such as a robot among people with real voices. The loudspeaker beside a line does the same for one line.
+Each person gets noises of their own by themselves. The panel of a person says if somebody else sounds almost the same. There you can choose another noise and how high it is, and listen to it. A person can also talk in another way than the mission, such as a robot among people with real voices. The loudspeaker beside a line does the same for one line.
 
 ### Recordings of your own
+
+Copy as a table gives each line with who says it and the name its file should get. A file with that name finds its line by itself, also if you put other lines in between meanwhile.
 
 A phone is good enough. Speak close to it, in a room with curtains or clothes, and save each line as a file of its own. What phones and the Windows recorder save (.m4a) goes in as it is.
 
 - A recording that finds its line loses the silence in front and behind, and becomes about as loud as the others. The file itself never changes.
 - Edit beside a sound shows it from beginning to end. Pull the two lines to where it should begin and end, click to listen from there, and make it louder or softer with the slider. As recorded takes all of it back.
 - Record somebody on the radio plainly. The game makes it sound like a radio.
-- .mp3 and .ogg are about ten times smaller than .wav. That counts for friends who get the mission from you in the lobby: one sound can have 4 MB, all together 32 MB.
+- Lines that were recorded once more leave their older files behind. Delete … sounds that nothing uses, under Files, clears them away at once.
+- Recordings that aren't .mp3 or .ogg become .qoa, a fifth of the size, and you hardly hear a difference. Size counts for friends who get the mission from you in the lobby: one sound can have 4 MB, all together 32 MB. That is about half an hour of recordings from a phone.
 
 ### Music
 
@@ -299,6 +298,7 @@ A piece of music plays from a moment you choose, such as the start of the battle
 
 - Add a track to a piece, and it becomes a queue: its tracks play one after the other, in your order or in another one each time. They can follow at once, blend into each other, or leave a pause. Quiet stretches do a mission good, so a pause of a minute or two is worth a try.
 - Listen plays the whole queue as the battle does. Next track saves you the wait until the end of a track.
+- "Music for a fight …" makes a trigger that changes the music when your players come under fire, and back once it has been quiet for a while.
 - "Play music" in a trigger changes the piece at once. With "after" it waits until the track that plays now is over, which sounds less abrupt. Several of these line up.
 - With "back" a short piece plays once, and then the one before goes on where it was. That is for a fanfare, or an alarm.
 - "Loudness of the music" makes everything softer for a while, for example before an ambush.

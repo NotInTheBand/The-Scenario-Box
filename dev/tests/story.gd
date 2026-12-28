@@ -776,6 +776,7 @@ func test_music_queue() -> void:
 	same(p.shown("next_track").map(func(m): return [m.to, m.fade]), [["west", 2.0]], "a step skips a track")
 	same(p.shown("music_loudness").map(func(m): return [m.loudness, m.fade]), [[40.0, 3.0]], "and one makes all of it softer")
 	same(now.call(p.e, ["m", "music", "after", "back"]), [["music", "calm", null, null], ["next_track", null, null, null], ["music_loudness", null, null, null], ["music", "horn", null, true], ["music", "tense", true, null]], "whoever comes later gets all of it in its order")
+	check(now.call(p.e, ["fade"]).all(func(x): return x[0] != null), "with the fades")
 	var ago = now.call(p.e, ["gone"]).map(func(x): return roundi(x[0]))
 	same(ago, [5, 3, 3, 1, 1], "with how long ago it was")
 	var again := play(tune.merged({"events": {}}))
@@ -790,6 +791,21 @@ func test_music_queue() -> void:
 	var twin := play(tune.merged({"events": {}}))
 	twin.run(1)
 	same(twin.shown("music")[0].get("seed"), seed_, "the same battle has the same order")
+
+
+## The trigger that `_make_fight_music` in the editor's ready.gd makes.
+func test_music_for_a_fight() -> void:
+	var shot := {"shot_at": "us"}
+	var p := play({"music": {"calm": {"file": "a.ogg", "for": "battle"}, "fight": {"file": "b.ogg"}}, "events": {"e": {"when": shot, "repeat": {"rest": "0:01"}, "do": [
+		{"music": "fight"}, {"while": shot, "do": [{"wait_until": {"not": shot}, "give_up": "0:30"}, {"wait_until": shot, "give_up": "0:20"}]}, {"music": "calm"}]}}}, {}, true)
+	var heard := func(): return p.shown("music").map(func(m): return m.music)
+	p.run(2)
+	for part in [[true, 70, ["calm", "fight"], "a long fight has its music all the time"], [false, 15, ["calm", "fight"], "a lull doesn't end it"], [true, 3, ["calm", "fight"], "with the next shot it goes on"],
+			[false, 17, ["calm", "fight"], "and the quiet counts anew"], [false, 6, ["calm", "fight", "calm"], "then it is over"], [false, 60, ["calm", "fight", "calm"], "and stays so"], [true, 2, ["calm", "fight", "calm", "fight"], "until somebody shoots again"]]:
+		p.f.known["shot_at us"] = part[0]
+		p.f.tell()
+		p.run(part[1])
+		same(heard.call(), part[2], part[3])
 
 
 func test_the_music_log_stays_small() -> void:

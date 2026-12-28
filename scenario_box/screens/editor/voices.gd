@@ -161,9 +161,24 @@ func _line(all: VBoxContainer, l: Dictionary, said: Dictionary) -> void:
 		var fits: Button = parts.button(say("still_fits"), func() -> void: give([[l, l.voice]], {}, say("do_fits")), "", say("still_fits_tip"))
 		fits.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(fits)
-	var pick: Button = media.voice_button(l.voice, func(now: Variant) -> void: give([[l, now]]))
+	var pick: Button
+	if l.part[0] == "endings":
+		pick = media.voice_button(l.voice, func(now: Variant) -> void: give([[l, now]]))
+	else:
+		var whole: Variant = mission.entry("talks." + l.part[1]).lines if l.part[0] == "talks" else sheet.desk.edits.scenario.briefing
+		pick = sheet.talking.line_button(whole[l.at], func(fields: Dictionary) -> void: _change(l, fields))
 	pick.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(pick)
+
+
+func _change(l: Dictionary, fields: Dictionary) -> void:
+	var whole: Variant = sheet.desk.edits.scenario
+	for key in l.part:
+		whole = whole[key]
+	whole = whole.duplicate(true)
+	var lines_: Array = whole.lines if l.part[0] == "talks" else whole
+	lines_[l.at] = sheet.talking.changed(lines_[l.at], fields)
+	sheet.desk.edits.set_part(l.part, whole)
 
 
 func _where(l: Dictionary) -> String:
@@ -258,6 +273,10 @@ func takes(paths: Array) -> bool:
 	return clips_in.takes(paths)
 
 
+func is_from_a_program(path: String) -> bool:
+	return _lines.from_name(path).at != ""
+
+
 ## Files that came into the pack under names that belong to lines. Gives how many found one that waited.
 func came(some: Array) -> int:
 	var said: Dictionary = noted().said
@@ -294,6 +313,18 @@ func give(to: Array, names := {}, text := "") -> void:
 			edits.set_part(l.part, whole)
 		for who in names:
 			all.names[who] = names[who]
+		_note(all))
+
+
+## The same where a line is changed elsewhere, as in "Talks": `how` puts the file there, `text` is what the line says.
+func chosen(file: Variant, text: Variant, how: Callable) -> void:
+	if not file is String:
+		how.call()
+		return
+	mission._as_one(media.say("do.voices", {"count": 1}), func() -> void:
+		how.call()
+		var all: Dictionary = noted()
+		all.said[file] = _lines.spoken(mission.read(text) if text is String else "").left(_lines.MOST_TEXT)
 		_note(all))
 
 

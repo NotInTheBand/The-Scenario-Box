@@ -194,12 +194,12 @@ the_well/
   scenarios/<name>.json  one mission each
   campaigns/<name>.json  only for a campaign
   text/<language>.json   every word a player reads
-  media/                 sounds (.ogg, .mp3, .wav) and pictures (.png), if there are any
+  media/                 sounds (.ogg, .mp3, .wav, .qoa) and pictures (.png), if there are any
   dry/<name>.json        dry runs, only for you
 ```
 
 - The folder's name and `id` in `mod.json` are the same.
-- Only `.json`, `.ogg`, `.mp3`, `.wav` and `.png`. A `.txt` or `.md` may lie in the folder and is never read. A pack with any other kind of file isn't played.
+- Only `.json`, `.ogg`, `.mp3`, `.wav`, `.qoa` and `.png`. A `.txt` or `.md` may lie in the folder and is never read. A pack with any other kind of file isn't played.
 - **Names** are small letters, digits and `_`, and begin with a letter. A group, a list, a side, a seat and a person can't share one: the commander is `riker`, his men are `riker_guards`.
 - **Texts** are written `"@well.title"` and looked up in `text/en.json`. Put every word there, so that the mission can be translated: `translate <pack folder> <language>` (like `check`) makes `text/<language>.json` with empty texts to fill in, and `languages` in `pack.json` then names both, yours first.
 - **Times** are minutes and seconds in quotes: `"2:30"`, `"0:05"`. Never a bare number.
@@ -1011,8 +1011,8 @@ For `do`. `"meanwhile": true` lets the next step begin without waiting for this 
 - **`music`** (music, `fade`? (time), `to`? (hearer), `after`? (yes no), `back`? (yes no)) Plays an entry of `music` in place of the one before, or `none`. The next step doesn't wait. If it plays already, it just goes on. `music("attack", 4)`
 - **`sound`** (sound, `at`? (place), `loudness`? (number: 1 to 100), `delay`? (time), `fade`? (time), `to`? (hearer)) Plays an entry of `sounds`. The next step doesn't wait. If it already plays there without end, only its loudness changes. `sound("siren", "town", { delay = 3 })`
 - **`stop_sound`** (sound or all, `at`? (place), `fade`? (time), `to`? (hearer)) Ends a sound everywhere, or all of them. `stop_sound("siren", { fade = 4 })`
-- **`next_track`** (yes no, `fade`? (time), `to`? (hearer)) Goes on to the next track of the music that plays, or to what waits for the end of this one. A single file begins again. Nothing happens in silence. `next_track(true)`
-- **`music_loudness`** (number: 0 to 100, `fade`? (time), `to`? (hearer)) Makes the music softer or louder from now on, also what plays later. The player's own volume comes on top. `music_loudness(40, 3)`
+- **`next_track`** (yes no, `fade`? (time), `to`? (hearer)) Goes on to the next track, or to what waits for the end of this one. A single file begins again. `next_track(true)`
+- **`music_loudness`** (number: 0 to 100, `fade`? (time), `to`? (hearer)) Makes all music softer or louder from now on. `music_loudness(40, 3)`
 - **`mark`** (text, `place` (place), `ink`? (ink), `to`? (hearer)) Words on the map that stay. New ones at the same place, for the same people, take the place of the old ones. `mark("@mark.column", "ridge", "red")`
 - **`look`** (place, `text`? (text), `to`? (hearer)) A marker, and a key to look there. The camera stays with the player. `look("ridge")`
 - **`send`** (group, `at`? (place), `anew`? (yes no)) A group that waits comes onto the field, and its first order begins. The next step waits until it is there. A second time does nothing, unless `anew` is set: then a group that has nobody left comes once more, as fresh as the first time. `send("column")`
@@ -1259,7 +1259,6 @@ At most: file kb 2048, missions 200, seats 12, seats on side 6, kind letters 24,
 - Not: `{"wait": 40}`. But: `{"wait": "0:40"}`. In the script it is `wait(40)`.
 - Not: No `give_up` when something can go wrong. But: Give it one, or the event may hang for the rest of the battle.
 - Not: The line itself in `talk`. But: Its name. The lines stand in `talks`.
-- Not: A `wait` as long as the music, to play the next one. But: `{"music": "night", "after": true}`, or several `files` in one entry.
 - Not: The file in `sound`. But: The name of an entry in `sounds`.
 - Not: `send` to move a group that is on the field. But: `order` with `move`, or `put` to have it there at once.
 - Not: An order to a group with the owner `player`, or an exact one to a group with `ai`. But: First `owner` with `story`, then the order.

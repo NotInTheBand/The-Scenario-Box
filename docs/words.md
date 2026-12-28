@@ -729,8 +729,6 @@ Plays an entry of `music` in place of the one before, or `none`. The next step d
 music("attack", 4)
 ```
 
-- **Not:** A `wait` as long as the music, to play the next one. **But:** `{"music": "night", "after": true}`, or several `files` in one entry.
-
 #### `sound`
 
 Plays an entry of `sounds`. The next step doesn't wait. If it already plays there without end, only its loudness changes.
@@ -774,7 +772,7 @@ stop_sound("siren", { fade = 4 })
 
 #### `next_track`
 
-Goes on to the next track of the music that plays, or to what waits for the end of this one. A single file begins again. Nothing happens in silence.
+Goes on to the next track, or to what waits for the end of this one. A single file begins again.
 
 | | What goes in | Meaning |
 | --- | --- | --- |
@@ -791,7 +789,7 @@ next_track(true)
 
 #### `music_loudness`
 
-Makes the music softer or louder from now on, also what plays later. The player's own volume comes on top.
+Makes all music softer or louder from now on.
 
 | | What goes in | Meaning |
 | --- | --- | --- |

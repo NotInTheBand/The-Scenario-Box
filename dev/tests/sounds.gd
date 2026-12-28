@@ -29,6 +29,7 @@ func _initialize() -> void:
 	_others()
 	_loudness()
 	_taken_in()
+	_packed_small()
 	_evened()
 	_clips_of_a_pack()
 	OS.remove_logger(catcher)
@@ -181,15 +182,15 @@ func _loudness() -> void:
 func _at_random() -> void:
 	var dice := RandomNumberGenerator.new()
 	dice.seed = 27
-	var good := [FileAccess.get_file_as_bytes("res://dev/tests/sounds/low.mp3"), counted(40, 40), media.wav_file(tone(44100, 0.3), 44100, 1), media.wav_file(tone(44100, 0.3), 44100, 2, 24)]
+	var good := [FileAccess.get_file_as_bytes("res://dev/tests/sounds/low.mp3"), counted(40, 40), media.wav_file(tone(44100, 0.3), 44100, 1), media.wav_file(tone(44100, 0.3), 44100, 2, 24), media.qoa_from(media.wav_file(tone(44100, 0.3), 44100, 1))]
 	var through := 0
 	var wrong := 0
-	for i in 1200:
-		var b: PackedByteArray = good[i % 4].duplicate()
+	for i in 1500:
+		var b: PackedByteArray = good[i % 5].duplicate()
 		for k in dice.randi_range(1, 12):
-			var where := dice.randi() % (b.size() if i % 3 == 0 else 60 if i % 4 > 1 else 700)
+			var where := dice.randi() % (b.size() if i % 3 == 0 else 60 if i % 5 > 1 else 700)
 			b[where] = dice.randi() % 256 if k % 2 else 0xff
-		if i % 5 == 0:
+		if i % 7 == 0:
 			b = b.slice(0, dice.randi() % b.size())
 		var x: Dictionary = media.look_through(b)
 		var made: AudioStream = media.sound_from(b)
@@ -201,7 +202,7 @@ func _at_random() -> void:
 			player.mix_audio(1.0, 30000)
 			if absf(made.get_length() - x.seconds) > 0.03:
 				wrong += 1
-	check(through > 300 and through < 1200, "of 1,200 damaged files some get through, some don't: %d" % through)
+	check(through > 300 and through < 1500, "of 1,500 damaged files some get through, some don't: %d" % through)
 	check(wrong < 12, "their length is known beforehand: %d are off" % wrong)
 
 
@@ -293,6 +294,48 @@ func _unpacked_m4a() -> void:
 	for i in 4: other[at + i] = "alac".unicode_at(i)
 	check(take(other).why.contains("can't be read"), "one that is packed in another way says so: %s" % take(other).why)
 	check(take(b.slice(0, b.size() / 2)).why != "", "half a file is refused")
+
+
+func _packed_small() -> void:
+	for both in [false, true]:
+		var samples := tone(44100, 0.7, both)
+		var wav: PackedByteArray = media.wav_file(samples, 44100, 2 if both else 1)
+		var b: PackedByteArray = media.qoa_from(wav)
+		var x: Dictionary = media.look_through(b)
+		check(x.why == "" and x.kind == "qoa" and x.data == b and absf(x.seconds - 0.7) < 0.0001 and b.size() * 4.8 < wav.size(), "a .wav becomes a .qoa of a fifth: %d and %d" % [wav.size(), b.size()])
+		var back: PackedByteArray = media.wav_from(b)
+		var apart := 0.0
+		for i in range(44, mini(back.size(), wav.size()), 2):
+			apart += absf(back.decode_s16(i) - wav.decode_s16(i))
+		check(back.size() == wav.size() and media.look_through(back).kind == "wav" and apart / samples.size() * 2 < 300, "and a .wav again: %.0f of 32768 apart" % (apart / samples.size() * 2))
+		var same: PackedByteArray = media.wav_from(wav)
+		check(same.size() == wav.size() and range(44, wav.size() - 40, 2).all(func(i: int) -> bool: return absi(same.decode_s16(i) - wav.decode_s16(i)) < 2), "a .wav comes back as it is")
+		var made: AudioStream = media.sound_from(b)
+		var plain: AudioStream = media.sound_from(wav)
+		for from in [0.0, 0.31]:
+			var one := made.instantiate_playback()
+			var two := plain.instantiate_playback()
+			one.start(from)
+			two.start(from)
+			var a: PackedVector2Array = one.mix_audio(1.0, 12000)
+			var c: PackedVector2Array = two.mix_audio(1.0, 12000)
+			var wrong := 0.0
+			var whole := 0.0
+			for i in a.size():
+				wrong += a[i].distance_squared_to(c[i])
+				whole += c[i].length_squared()
+			check(whole > 0.0 and wrong < whole * 0.001, "it sounds the same from %.2f s on: %.6f of it is wrong" % [from, wrong / whole])
+		var round_: AudioStream = load(HOME + "screens/sound.gd").looped(made)
+		var player := round_.instantiate_playback()
+		player.start(0.6)
+		var after: PackedVector2Array = player.mix_audio(1.0, 44100)
+		check(round_.loop_end == samples.size() / (4 if both else 2) and Array(after.slice(20000, 44000)).any(func(v: Vector2) -> bool: return absf(v.x) > 0.1), "and begins again as music: %d" % round_.loop_end)
+		check(media.look_through(b.slice(0, b.size() - 1)).why != "", "half of one is refused")
+		b.append(7)
+		check(media.look_through(b).data == x.data, "what is behind it is left out")
+	var liar: PackedByteArray = media.qoa_from(media.wav_file(tone(44100, 0.3), 44100, 1))
+	for i in 4: liar[4 + i] = 255
+	check(media.look_through(liar).why.contains("damaged"), "one that says it lasts a day is refused")
 
 
 func _evened() -> void:

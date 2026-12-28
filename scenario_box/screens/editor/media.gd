@@ -4,12 +4,12 @@ extends Control
 ##
 ## A file is written when it is added, a mission only when it is saved. So a mission that has no folder yet is saved first.
 
-const MEDIA := ["ogg", "mp3", "wav", "png"]     # as in reader.gd
+const MEDIA := ["ogg", "mp3", "wav", "qoa", "png"]     # as in reader.gd
 ## The tabs and their files. Each has `media` and fill(all), and may have came(files): files came into the pack, how many of them found
 ## their place?
 const TABS := {"voices": "voices", "music": "media_music", "around": "media_around", "files": "media_files"}
 const SHOWN_IN := {"music": "music", "sounds": "around"}     # part of the mission -> the tab that opens with one of it
-const MOST_AT_ONCE := 200
+const MOST_AT_ONCE := 500
 const MOST_TOGETHER := 256 * 1024 * 1024     # bytes that come in at once
 const FACE := Vector2(52, 62)
 
@@ -279,27 +279,54 @@ func _when_saved(then: Callable) -> void:
 ## Takes files from the maker's PC into the pack. They are looked through beside the window. What is there under the same name is
 ## replaced only if they say so.
 func add_files(some: Array, done := Callable(), speaks := false, several := false) -> void:
-	if not done.is_valid() and "voices" in _who_gets() and tab("voices").takes(some.slice(0, MOST_AT_ONCE)):
-		return
-	add_as_files(some, done, speaks, several)
+	some = _with_folders(some)
+	if some.size() > MOST_AT_ONCE:
+		window.ask_people(say("media.too_many", {"count": some.size(), "most": MOST_AT_ONCE}), "", [[say("close"), Callable()]])
+	elif done.is_valid() or not "voices" in _who_gets() or not tab("voices").takes(some):
+		add_as_files(some, done, speaks, several)
 
 
 ## The same without asking whether they are clips for lines.
 func add_as_files(some: Array, done := Callable(), speaks := false, several := false) -> void:
-	some = some.slice(0, MOST_AT_ONCE)
 	if some.is_empty():
 		return
 	_last_folder = str(some[0]).get_base_dir()
 	work(some, func(all: Array) -> void: _looked_through(all, done, speaks, several))
 
 
+# In place of a folder what lies in it, as far as the editor can use it.
+func _with_folders(some: Array) -> Array:
+	var kinds: GDScript = window.late.call("edit/take_in.gd")
+	var out := []
+	for path in some:
+		if not DirAccess.dir_exists_absolute(path):
+			out.append(path)
+			continue
+		for file in DirAccess.get_files_at(path):
+			if file.get_extension().to_lower() in kinds.SOUNDS + kinds.PICTURES and out.size() <= MOST_AT_ONCE:
+				out.append(str(path).path_join(file))
+	return out
+
+
+## The sounds of the pack that have the name of this new one, but another ending: gate_1.mp3 for a new gate_1.wav.
+func _same_name(x: Dictionary) -> Array:
+	if x.why != "" or not x.kind in files.reader_script().SOUNDS:
+		return []
+	var usual: String = files.media_name(x.path, x.kind)
+	return files.reader_script().SOUNDS.map(func(kind: String) -> String: return usual.get_basename() + "." + kind).filter(func(file: String) -> bool:
+		return file != usual and FileAccess.file_exists(files.folder.path_join(file)))
+
+
 func _looked_through(all: Array, done: Callable, speaks: bool, several: bool) -> void:
 	files.look_again()
-	var there := all.filter(files.is_other_media)
+	var there := all.filter(func(x: Dictionary) -> bool: return files.is_other_media(x) or not done.is_valid() and not _same_name(x).is_empty())
 	if there.is_empty():
 		_add(all, false, done, speaks, several)
 		return
-	window.ask_people(say("media.there"), say("media.there_text", {"names": ", ".join(there.slice(0, 5).map(func(x: Dictionary) -> String: return files.media_name(x.path, x.kind).get_file())) + (" …" if there.size() > 5 else "")}),
+	# Missions of a campaign share their files, and both can have a "briefing_1".
+	var used := used_files()
+	var elsewhere: bool = there.any(func(x: Dictionary) -> bool: return say("media.elsewhere") in used.get(files.media_name(x.path, x.kind), []))
+	window.ask_people(say("media.there"), say("media.there_text", {"names": ", ".join(there.slice(0, 5).map(func(x: Dictionary) -> String: return files.media_name(x.path, x.kind).get_file())) + (" …" if there.size() > 5 else "")}) + (" " + say("media.there_elsewhere") if elsewhere else ""),
 		[[say("media.replace"), _add.bind(all, true, done, speaks, several)], [say("media.keep_both"), _add.bind(all, false, done, speaks, several)], [say("pick.cancel"), Callable()]])
 
 
@@ -314,10 +341,16 @@ func _add(all: Array, replace: bool, done: Callable, speaks: bool, several: bool
 	var came := []
 	var wrong := []
 	var evened := {}
+	var instead := {}           # the file of before -> the one that takes its place
 	for x in all:
 		var is_new: bool = x.why == "" and not FileAccess.file_exists(files.folder.path_join(files.media_name(x.path, x.kind))) or files.is_other_media(x)
-		var file: String = files.put_media(x, replace)
+		# Two that come at the same time never replace each other.
+		var file: String = files.put_media(x, replace and not files.media_name(x.path, x.kind) in came)
 		if file != "":
+			if replace and not done.is_valid():
+				for old in _same_name(x):
+					if not old in came:
+						instead[old] = file
 			came.append(file)
 			if is_new and not x.evened.is_empty():
 				evened[file] = x.evened
@@ -331,7 +364,7 @@ func _add(all: Array, replace: bool, done: Callable, speaks: bool, several: bool
 			done.call(came if several else came[0])
 			found = [came[0]] if speaks else []
 	else:
-		var places := 0
+		var places := _take_place(instead)
 		for which in _who_gets():
 			places += tab(which).came(came)
 		found_a_place = places
@@ -352,14 +385,50 @@ func _add(all: Array, replace: bool, done: Callable, speaks: bool, several: bool
 		sheet.desk.tell(say("media.came_found" if found_a_place > 0 else "media.came", {"count": came.size(), "found": found_a_place}) + (" " + say("clip.evened", {"count": evened.size()}) if not evened.is_empty() else ""))
 
 
+# The mission names the new files where it named the old ones, which stay in the pack. Gives how many did so.
+func _take_place(instead: Dictionary) -> int:
+	var scenario: Dictionary = window.desk.edits.scenario
+	var changed := {}
+	for part in scenario:
+		var now: Variant = _with_others(scenario[part], instead, 0)
+		if now != scenario[part]:
+			changed[part] = now
+	if changed.is_empty():
+		return 0
+	mission._as_one(say("do.voices", {"count": instead.size()}), func() -> void:
+		for part in changed:
+			window.desk.edits.set_part([part], changed[part])
+		# What they say now is noted, or the lines would count as changed since.
+		var spoken: RefCounted = tab("voices")
+		spoken.give(spoken.lines().filter(func(l: Dictionary) -> bool: return l.voice in instead.values()).map(func(l: Dictionary) -> Array: return [l, l.voice])))
+	return instead.size()
+
+
+static func _with_others(value: Variant, instead: Dictionary, deep: int) -> Variant:
+	if value is String:
+		return instead.get(value, value)
+	if deep < 40 and value is Dictionary:
+		var out := {}
+		for key_ in value:
+			out[key_] = _with_others(value[key_], instead, deep + 1)
+		return out
+	if deep < 40 and value is Array:
+		return value.map(func(one: Variant) -> Variant: return _with_others(one, instead, deep + 1))
+	return value
+
+
 # --- Work beside the window ----------------------------------------------------------------------
 
 var _job := {}                      # {"id", "count", "done", "out", "stop", "of", "since"} while something is looked through
+var _waiting := []                  # [[paths, then, the pack]]
 
 ## Looks through these files on the PC, several at once (`from_file` in edit/take_in.gd), and calls `then` with all that came out, in
-## their order. What was begun before is given up.
+## their order. One after the other: what comes meanwhile waits, also while the maker is asked something.
 func work(paths: Array, then: Callable) -> void:
-	_drop_work()
+	set_process(true)
+	if not _job.is_empty() or not _waiting.is_empty() or window._sheet != null:
+		_waiting.append([paths, then, files.folder])
+		return
 	var job := {"count": paths.size(), "then": then, "out": [], "stop": false, "of": files.folder, "since": Time.get_ticks_msec()}
 	job.out.resize(paths.size())
 	var lock := Mutex.new()
@@ -382,12 +451,22 @@ func work(paths: Array, then: Callable) -> void:
 
 
 func is_working() -> bool:
-	return not _job.is_empty()
+	return not _job.is_empty() or not _waiting.is_empty()
 
 
 func _process(_seconds: float) -> void:
 	if _job.is_empty():
-		set_process(false)
+		if _waiting.is_empty():
+			set_process(false)
+		elif window._sheet == null:
+			var next: Array = _waiting.pop_front()
+			if next[2] == files.folder:
+				var others := _waiting
+				_waiting = []
+				work(next[0], next[1])
+				_waiting = others
+			else:
+				_other_mission(next[0].size())
 		return
 	if not WorkerThreadPool.is_group_task_completed(_job.id):
 		if Time.get_ticks_msec() - _job.since > 500:
@@ -399,9 +478,16 @@ func _process(_seconds: float) -> void:
 	# Another mission may be open by now.
 	if job.of == files.folder:
 		job.then.call(job.out)
+	else:
+		_other_mission(job.count)
+
+
+func _other_mission(count: int) -> void:
+	window.desk.tell(say("media.not_added", {"count": count}) + ". " + say("media.other_mission"))
 
 
 func _drop_work() -> void:
+	_waiting.clear()
 	if not _job.is_empty():
 		_job.stop = true
 		WorkerThreadPool.wait_for_group_task_completion(_job.id)

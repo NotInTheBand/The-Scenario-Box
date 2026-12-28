@@ -13,7 +13,7 @@ How a maker gets the lines spoken, by a voice program such as ElevenLabs or by p
 
 So each person takes three things in the editor: copy, drop, press. All of it works without a mouse and in letters of 150% (`voices_by_keys` in `dev/editor`: 40 lines of three people, then ten changed lines).
 
-ElevenLabs' Studio can give each paragraph its own voice and saves a chapter as one file, so there **Everybody** can go out at once. Its breaks last 3 seconds at most.
+ElevenLabs' Studio can (December 2026) give each paragraph its own voice and saves a chapter as one file, so there **Everybody** can go out at once. Its breaks last 3 seconds at most.
 
 A line that has a clip can wait for **another take** (the arrow in its row, `again` in `voices.gd`). It goes out with the next text like a missing one and keeps its clip meanwhile. That is only remembered until the editor closes. If as many clips come back as the last text had lines, they are for these (`_same_number` in `edit/which_clip.gd`).
 

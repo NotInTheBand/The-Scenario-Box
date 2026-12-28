@@ -204,7 +204,7 @@ To free a whole group, place them for the player's side and choose Wait for a tr
 
 With nothing chosen, T asks what happens in this mission. What fits it stands first: somebody speaks at the beginning, or when the enemy is noticed or has lost half. Choose one, then what to do. New trigger begins with the same list.
 
-Many missions need the same things: waves, an ambush, a clock, help that comes, artillery or smoke that players call for with a button. Ready-made has them as one sentence each. Choose the groups on the map, press T, fill in what is missing, and Make it. Without a choice it takes the groups that come later and that no trigger sends yet. For an ambush they are there from the start, hidden. If players have no goal yet, one that ends with a victory gives them one. The triggers it writes are like your own, so open them to see how it is done. Waves can grow later: place another group, choose Waves again, and it comes after the last one.
+Many missions need the same things: waves, an ambush, a clock, help that comes, a siren while enemies are somewhere, artillery or smoke that players call for with a button. Ready-made has them as one sentence each. Choose the groups on the map, press T, fill in what is missing, and Make it. Without a choice it takes the groups that come later and that no trigger sends yet. For an ambush they are there from the start, hidden. If players have no goal yet, one that ends with a victory gives them one. The triggers it writes are like your own, so open them to see how it is done. Waves can grow later: place another group, choose Waves again, and it comes after the last one.
 
 If no enemy is there yet, Waves places three new squads for you, on the enemy's side and out of sight where the map allows it. It also says when a goal to hold that place would end before the last wave comes, and makes it last longer if you like. If the mission has no goal yet, players get one: hold the place. The mission is lost once the attackers have it to themselves for 20 seconds, unless you choose "Nothing" there.
 
@@ -268,7 +268,7 @@ You use your own account there. The game connects to nobody: you copy a text, an
 - If a part has words too many or too few, move its beginning or its end to the next pause. If a line wasn't spoken at all, press its cross.
 - Nothing changes until you press the button at the bottom, and Ctrl+Z takes it back.
 - Many single clips work, too. Drop all of them at once, or the folder they lie in: they go to the lines in the order in which they were made.
-- Studio at ElevenLabs can give each paragraph a voice of its own. For that, choose Everybody and the older models, paste it there, set the voices, and download the whole chapter as one file.
+- Studio at ElevenLabs can (December 2026) give each paragraph a voice of its own. For that, choose Everybody and the older models, paste it there, set the voices, and download the whole chapter as one file.
 - For one new line later, copy again. Only what is missing or changed goes out.
 - If a line didn't come out well, press the arrow in its row. It goes out with the next text, and the old clip is heard until the new one is there.
 - Look up what your plan allows before you share the mission. In December 2026 the free plan was only for things that earn nothing, and wanted "elevenlabs.io" in the title.
@@ -282,7 +282,7 @@ People can also talk in short noises while their text types itself. You need no 
 - Mixed: noises for every line that has no recording yet. That is also a good way to try a mission before you record it.
 - Only text: nothing is heard.
 
-Each person gets noises of their own by themselves. The panel of a person says if somebody else sounds almost the same. There you can choose another noise and how high it is, and listen to it. A person can also talk in another way than the mission, such as a robot among people with real voices. The loudspeaker beside a line does the same for one line.
+Each person gets noises of their own by themselves, unlike those of the others. If you choose them yourself, the panel of a person says when somebody else sounds almost the same. There you can choose another noise and how high it is, and listen to it. A person can also talk in another way than the mission, such as a robot among people with real voices. The loudspeaker beside a line does the same for one line.
 
 ### Recordings of your own
 
@@ -302,8 +302,9 @@ A phone is good enough. Speak close to it, in a room with curtains or clothes, a
 A piece of music plays from a moment you choose, such as the start of the battle, or a trigger starts it with "Play music". "Let a trigger play it" makes that trigger for you: you only choose what has to happen. One piece plays at a time, and it gets softer while somebody speaks.
 
 - Add a track to a piece, and it becomes a queue: its tracks play one after the other, in your order or in another one each time. They can follow at once, blend into each other, or leave a pause. Quiet stretches do a mission good, so a pause of a minute or two is worth a try. If a queue begins once more, such as after a fight, it does so with its next track.
-- Listen plays the whole queue as the battle does. Next track saves you the wait until the end of a track, and "Listen to the change" plays its last seconds and what comes after them.
+- Listen plays the whole queue as the battle does. Next track saves you the wait until the end of a track, and "Listen to the change" plays its last seconds and what comes after them. What you change is heard at once, also while you listen.
 - Tracks from different places are rarely equally loud. "Make all tracks equally loud" turns them up or down, and leaves the files as they are.
+- Drop several files at once and they become one queue. If their names have numbers, they come in that order. If a file goes missing later, the problems name it. Players can still play the mission: the queue goes on with its next track.
 - "Music for a fight …" makes a trigger that changes the music when your players come under fire, and back once it has been quiet for a while.
 - "Play music" in a trigger changes the piece at once. With "after" it waits until the track that plays now is over, which sounds less abrupt. Several of these line up.
 - With "back" a short piece plays once, and then the one before goes on where it was. That is for a fanfare, or an alarm.

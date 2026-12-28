@@ -69,15 +69,25 @@ func let_go() -> void:
 	queue.play("")
 
 
-## Another loudness for what plays, while the maker tries it.
-func loudness_now(loudness: Variant) -> void:
+## What the maker does to the entry that plays is heard at once.
+func changed(entry: Dictionary) -> void:
 	if queue.now.is_empty():
 		return
-	# Not what is heard at this moment: a track that just fades in may pass by there.
-	var before := _number(queue.now.get("loudness"), 100.0)
-	queue.now.loudness = clampf(_number(loudness, 100.0), 1.0, 100.0)
-	if absf(before - queue.now.loudness) > 0.5:
-		sound.music_loudness(queue.now.loudness, 0.1)
+	var before: float = queue.now.loudness
+	var other: bool = queue.changed(entry)
+	if not queue.now.is_empty():
+		queue.now.loudness = _loudness(entry)
+	if other:
+		queue.fade = 0.2
+		_bring()
+	elif not queue.is_silent():
+		sound.music_turns(queue.turns_round())
+		if queue.now.loudness != before:
+			sound.music_loudness(queue.now.loudness, 0.1)
+
+
+static func _loudness(entry: Dictionary) -> float:
+	return clampf(_number(entry.get("loudness"), 100.0), 1.0, 100.0)
 
 
 ## Plays from a few seconds before a track gives way to the next.

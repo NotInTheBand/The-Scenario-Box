@@ -8070,7 +8070,7 @@ func _long_mission() -> void:
 	await t._wait(0.2)
 	ok("and beside the trigger itself", w._details.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text == say("last.never_here")))
 	desk.choose([])
-	desk.set_layer("triggers") if desk.has_method("set_layer") else await layer("triggers")
+	desk.take_layer("triggers") if desk.has_method("set_layer") else await layer("triggers")
 	await t._wait(0.3)
 	ok("the list of triggers says which ran and which didn't", w.last_try.of("events.too_early") == say("last.once", {"at": "0:03"}) and w.last_try.never_ran("events.much_later") and not w.last_try.never_ran("events.opening"))
 	await t.shot("49-which-ran")
@@ -8813,6 +8813,14 @@ func _broken_silence() -> void:
 	ok("and is said there: %s" % [mission.entry("events.at_last").do], mission.all_of("talks").size() == talks + 1 and mission.entry("events.at_last").do[1].has("talk"))
 	edits.undo()
 	ok("one step takes it back", mission.all_of("talks").size() == talks and mission.entry("events.at_last").do.size() == 1)
+	# The list of all triggers says what runs again, and a name made by itself ends with a whole word.
+	var minute: String = mission.add("events", {"name": say("new.trigger_name"), "when": {"all": [{"after": "1:00"}, {"alive": "squad"}, {"alive": mission.name_of(pair[0])}]}, "do": [{"fire": "far"}], "repeat": {"rest": "1:00"}}, "Every minute")
+	ok("a long name says that more follows: " + mission.title(minute), mission.title(minute).ends_with("…") and mission.title(minute).length() <= 48)
+	desk.choose([])
+	desk.take_layer("triggers")
+	await t._wait(0.3)
+	ok("how often stands in the list", w._mission_sheet.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text.ends_with(say("trigger.again_after", {"time": "1:00"}))))
+	mission.remove([minute])
 	# An enemy truck doesn't go looking for a fight, a squad does.
 	var truck: String = w.desk.new_group("truck", "east", Vector2(300, 300))
 	var foes: String = w.desk.new_group("rifles", "east", Vector2(300, 380))

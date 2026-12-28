@@ -2194,6 +2194,7 @@
   "map.trigger.runs": "How often",
   "map.trigger.once": "Runs once",
   "map.trigger.again": "Runs again",
+  "map.trigger.again_after": "Runs again after {time}",
   "map.trigger.up_to": "Runs up to {count} times",
   "map.trigger.rest": "Pause between",
   "map.trigger.most": "At most",

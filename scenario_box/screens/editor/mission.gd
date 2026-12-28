@@ -121,7 +121,12 @@ func _by_itself(e: Dictionary) -> String:
 	_naming = false
 	if said.contains("…") or said.strip_edges() == "":
 		return ""
-	return look.plain(said.left(1).to_upper() + said.substr(1), 48)
+	said = look.plain(said.left(1).to_upper() + said.substr(1))
+	if said.length() <= 48:
+		return said
+	# Too long for a name: whole words, and a sign that more follows.
+	said = said.left(47)
+	return said.left(maxi(said.rfind(" "), 24)).rstrip(" ,") + "…"
 
 
 # The question whose answers this word remembers, or "".

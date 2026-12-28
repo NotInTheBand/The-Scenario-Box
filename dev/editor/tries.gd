@@ -175,7 +175,7 @@ func _pages_fit() -> void:
 	ok("the people whom the pack brings along are counted", mission.ids("people").size() < w.mission.shared.size() and w._layer_rows.people.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text == str(mission.ids("people").size() + w._others_known().size())))
 	ok("numbers are whole on the left: %s" % mission.about("values.drivers_wait"), desk.ids("values").all(func(id: String) -> bool: return not mission.about(id).ends_with(".0")))
 	var gone: String = w._in_our_words("There is no talk called \"nobody_there\". Did you mean \"x\"?")
-	ok("what is gone is said in plain words: %s" % gone, gone.contains("talk “nobody there”"))
+	ok("what is gone is said in plain words: %s" % gone, gone.contains("%s “nobody there”" % desk.called("problem_kind.talk", "talk")))
 	var was: float = w.look.larger
 	w.look.larger = 1.5
 	w._fit_window()

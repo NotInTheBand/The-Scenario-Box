@@ -4,8 +4,8 @@ extends RefCounted
 ## because the game can't play them. In the end `from_file` packs every .wav as a .qoa, which has a fifth of its size. Knows neither window nor game, and trusts nothing in the file: it can come from the internet.
 
 const MOST_RATE := 48000
-const MOST_FLAC := 10400000         # samples of all channels together: more doesn't fit into a pack as a .wav. Unpacking them takes seconds
-const TOO_LONG := "This sound is too long to be turned into a .wav here. Save it as .ogg or .mp3."
+const MOST_FLAC := 32000000         # samples of all channels together: a song of five and a half minutes, which takes about 20 seconds
+const TOO_LONG := "This sound is too long to be unpacked here: at most five and a half minutes. Save it as .ogg or .mp3."
 const DAMAGED := "This sound file is damaged. Save it once more."
 const PACKED := "This .wav is packed in a way that the game can't play. Save it as plain PCM with 16 bits."
 

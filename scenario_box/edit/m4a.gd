@@ -4,11 +4,11 @@ extends RefCounted
 ##
 ## About a tenth of a second for a second of sound, so it runs beside the window.
 
-const MOST_SECONDS := 300
+const MOST_SECONDS := 330
 const MOST_PIECES := 16000                # each has 1024 samples
 const OTHER := "This .m4a is packed in a way that can't be read here. Save it as .mp3 or .wav."
 const DAMAGED := "This sound file is damaged. Save it once more."
-const TOO_LONG := "This .m4a is too long to be unpacked here: at most five minutes. Save it as .mp3."
+const TOO_LONG := "This .m4a is too long to be unpacked here: at most five and a half minutes. Save it as .mp3."
 
 const LONG_ONLY := 0
 const LONG_START := 1

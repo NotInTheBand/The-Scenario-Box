@@ -269,9 +269,16 @@ You use your own account there. The game connects to nobody: you copy a text, an
 - For one new line later, copy again. Only what is missing or changed goes out.
 - Look up what your plan allows before you share the mission. In December 2026 the free plan was only for things that earn nothing, and wanted "elevenlabs.io" in the title.
 
-### Voices from people
+### Recordings of your own
 
 Copy as a table gives each line with who says it and the name its file should get. A file with that name finds its line by itself, also if you put other lines in between meanwhile.
+
+A phone is good enough. Speak close to it, in a room with curtains or clothes, and save each line as a file of its own. What phones and the Windows recorder save (.m4a) goes in as it is.
+
+- A recording that finds its line loses the silence in front and behind, and becomes about as loud as the others. The file itself never changes.
+- Edit beside a sound shows it from beginning to end. Pull the two lines to where it should begin and end, click to listen from there, and make it louder or softer with the slider. As recorded takes all of it back.
+- Record somebody on the radio plainly. The game makes it sound like a radio.
+- Recordings that aren't .mp3 or .ogg become .qoa, a fifth of the size, and you hardly hear a difference. Size counts for friends who get the mission from you in the lobby: one sound can have 4 MB, all together 32 MB. That is about half an hour of recordings from a phone.
 
 ### Noises, like in an old game
 

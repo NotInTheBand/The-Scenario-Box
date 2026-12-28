@@ -273,6 +273,10 @@ func takes(paths: Array) -> bool:
 	return clips_in.takes(paths)
 
 
+func is_from_a_program(path: String) -> bool:
+	return _lines.from_name(path).at != ""
+
+
 ## Files that came into the pack under names that belong to lines. Gives how many found one that waited.
 func came(some: Array) -> int:
 	var said: Dictionary = noted().said

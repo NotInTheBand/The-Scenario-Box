@@ -5335,7 +5335,7 @@ func _files_are_in() -> void:
 
 
 # Somebody who speaks for a second, with silence around it, as .wav.
-func _spoken(media: GDScript, loud: float, before: float, after: float) -> PackedByteArray:
+func _wav_of_voice(media: GDScript, loud: float, before: float, after: float) -> PackedByteArray:
 	var b := PackedByteArray()
 	b.resize(int((before + 1.0 + after) * 22050) * 2)
 	for i in 22050:
@@ -5360,9 +5360,9 @@ func _own_recordings() -> void:
 		await t._wait(0.3)
 	var before: int = w.files.media().size()
 	var tests: String = t.box.path_join("../dev/tests/sounds").simplify_path()
-	var some := [put.call("gate_1.wav", _spoken(maker, 0.05, 0.8, 1.2)), put.call("gate_2.mp3", FileAccess.get_file_as_bytes(tests.path_join("low.mp3"))),
+	var some := [put.call("gate_1.wav", _wav_of_voice(maker, 0.05, 0.8, 1.2)), put.call("gate_2.mp3", FileAccess.get_file_as_bytes(tests.path_join("low.mp3"))),
 		put.call("gate_3.flac", FileAccess.get_file_as_bytes(tests.path_join("low.flac"))),
-		put.call("gate_4.m4a", FileAccess.get_file_as_bytes(tests.path_join("two.m4a"))), put.call("wind.wav", _spoken(maker, 0.05, 0.5, 0.5))]
+		put.call("gate_4.m4a", FileAccess.get_file_as_bytes(tests.path_join("two.m4a"))), put.call("wind.wav", _wav_of_voice(maker, 0.05, 0.5, 0.5))]
 	media.add_files(some)
 	ok("the window goes on while files are looked through", media.is_working())
 	await _files_are_in()
@@ -5391,7 +5391,7 @@ func _own_recordings() -> void:
 	ok("even out does it again", w.files.clip("media/gate_1.qoa") == clip)
 	tab._put("media/gate_1.qoa", {"gain": 40.0, "from": 7.0})
 	ok("what makes no sense is left out", w.files.clip("media/gate_1.qoa").get("gain") == 12.0 and not w.files.clip("media/gate_1.qoa").has("from"))
-	put.call("gate_1.wav", _spoken(maker, 0.12, 0.0, 0.0))
+	put.call("gate_1.wav", _wav_of_voice(maker, 0.12, 0.0, 0.0))
 	media.add_files([pc.path_join("gate_1.wav")])
 	await _files_are_in()
 	await t.push(say("media.replace"))
@@ -5406,7 +5406,7 @@ func _own_recordings() -> void:
 	var copy: String = w.files.copy_pack(w.files.folder, "Copied")
 	ok("a copy of the pack has it, too", copy != "" and FileAccess.get_file_as_string(copy.path_join("pack.json")).contains("gate_1.qoa"))
 	# Nothing is lost or replaced without a word.
-	put.call("gate_2.wav", _spoken(maker, 0.2, 0.0, 0.0))
+	put.call("gate_2.wav", _wav_of_voice(maker, 0.2, 0.0, 0.0))
 	media.add_files([pc.path_join("gate_2.wav")])
 	await _files_are_in()
 	ok("a new recording for a line that has one of another kind is asked about", w._sheet != null and _texts(w._sheet).contains("gate_2"))
@@ -5419,12 +5419,12 @@ func _own_recordings() -> void:
 	edits.undo()
 	ok("which can be undone", mission.entry("talks.gate").lines[1].voice == "media/gate_2.mp3")
 	DirAccess.make_dir_recursive_absolute(pc.path_join("takes/more"))
-	put.call("takes/shot.wav", _spoken(maker, 0.3, 0.0, 0.1))
-	put.call("takes/more/shot.wav", _spoken(maker, 0.3, 0.1, 0.0))
+	put.call("takes/shot.wav", _wav_of_voice(maker, 0.3, 0.0, 0.1))
+	put.call("takes/more/shot.wav", _wav_of_voice(maker, 0.3, 0.1, 0.0))
 	put.call("takes/notes.txt", PackedByteArray([1]))
 	var count: int = w.files.media().size()
 	media.add_files([pc.path_join("takes"), pc.path_join("takes/more/shot.wav")])
-	media.add_files([put.call("late.wav", _spoken(maker, 0.3, 0.2, 0.2))])
+	media.add_files([put.call("late.wav", _wav_of_voice(maker, 0.3, 0.2, 0.2))])
 	await _files_are_in()
 	await _files_are_in()
 	ok("a folder, two files of one name and a second lot at once: all are in", w.files.media().size() == count + 3 and w._sheet == null)
@@ -5433,7 +5433,7 @@ func _own_recordings() -> void:
 	var some_at := pc.path_join("crowd")
 	DirAccess.make_dir_recursive_absolute(some_at)
 	for i in 200:
-		put.call("crowd/crowd %d.wav" % i, _spoken(maker, 0.002 * i + 0.02, 0.5, 0.5))
+		put.call("crowd/crowd %d.wav" % i, _wav_of_voice(maker, 0.002 * i + 0.02, 0.5, 0.5))
 	var began := Time.get_ticks_msec()
 	media.add_files([some_at])
 	var longest := 0
@@ -5456,6 +5456,7 @@ func _show(what: Control) -> void:
 	await t._wait(0.05)
 
 
+## Files from the maker's PC, by their names to their lines, and music with everything that can be set.
 func _sounds_and_faces() -> void:
 	await _in_the_mission()
 	var from: String = t.box.path_join("../test_scenarios/test_range/media").simplify_path()
@@ -5648,8 +5649,18 @@ func _voices() -> void:
 	await t.push(say("lines.still_fits"))
 	ok("or the maker says that it still fits", voices._lines.state(voices.lines()[0], voices.noted().said) == "there")
 	# One long recording with all that is missing.
-	var one: String = pc.path_join("orlov all.wav")
-	FileAccess.open(one, FileAccess.WRITE).store_buffer(_many_spoken([long[1], long[3], long[5]]))
+	# As an .aiff, which stands for all kinds that are unpacked first.
+	var one: String = pc.path_join("orlov all.aiff")
+	var plain: PackedByteArray = _many_spoken([long[1], long[3], long[5]]).slice(44)
+	plain.bswap16()
+	var numbers := PackedByteArray()
+	numbers.resize(4)
+	numbers.encode_u32(0, plain.size() / 2)
+	numbers.reverse()
+	var head := "FORM0000AIFFCOMM".to_ascii_buffer() + PackedByteArray([0, 0, 0, 18, 0, 1]) + numbers + PackedByteArray([0, 16, 0x40, 0x0d, 0xac, 0x44, 0, 0, 0, 0, 0, 0]) + "SSND".to_ascii_buffer()
+	numbers.encode_u32(0, plain.size() + 8)
+	numbers.reverse()
+	FileAccess.open(one, FileAccess.WRITE).store_buffer(head + numbers + PackedByteArray([0, 0, 0, 0, 0, 0, 0, 0]) + plain)
 	voices._out = true
 	w.get_window().files_dropped.emit(PackedStringArray([one]))
 	await _looked_at(voices)

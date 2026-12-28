@@ -361,7 +361,10 @@ func _take_place(instead: Dictionary) -> int:
 		return 0
 	mission._as_one(say("do.voices", {"count": instead.size()}), func() -> void:
 		for part in changed:
-			window.desk.edits.set_part([part], changed[part]))
+			window.desk.edits.set_part([part], changed[part])
+		# What they say now is noted, or the lines would count as changed since.
+		var spoken: RefCounted = tab("voices")
+		spoken.give(spoken.lines().filter(func(l: Dictionary) -> bool: return l.voice in instead.values()).map(func(l: Dictionary) -> Array: return [l, l.voice])))
 	return instead.size()
 
 

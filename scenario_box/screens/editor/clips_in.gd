@@ -361,7 +361,7 @@ func take() -> void:
 	_close()
 	voices.files.look_again()
 	voices.give(to, clips.voices_heard())
-	voices.media.tab("files").even_out(to.map(func(one: Array) -> String: return one[1]))
+	voices.media.tab("files").even_out(to.map(func(one: Array) -> String: return one[1]), true)
 	window._wait_check = 0.0
 	clips = null
 	voices.media.fill()

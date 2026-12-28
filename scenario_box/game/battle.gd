@@ -1217,7 +1217,8 @@ func _story() -> Dictionary:
 		how[p] = people.how(p)
 	return {"id": str(_start.get("id", "")), "print": saves.print_of(_written), "start": start_, "engine": _engine.save(), "clock": _clock,
 		"groups": groups, "orders": orders, "last_steps": last_steps, "shells": _shells.duplicate(true), "falling": field.falling(), "coming_down": buildings.coming_down(), "people": how,
-		"were": _were.duplicate(true), "seen": noticing.seen(), "fog": field.seen_ground(), "said": said_so_far.call() if said_so_far.is_valid() else [], "above": above.call() if above.is_valid() else {}}
+		"were": _were.duplicate(true), "seen": noticing.seen(), "fog": field.seen_ground(), "said": said_so_far.call() if said_so_far.is_valid() else [], "above": above.call() if above.is_valid() else {},
+		"music_since": _music_since.keys().map(func(t: float) -> Array: return [t, (Time.get_ticks_msec() - _music_since[t]) / 1000.0])}
 
 
 ## Goes on with a scenario from our own save. `message` is a `start` with `slot`.
@@ -1401,10 +1402,20 @@ func _take_over(story: Dictionary) -> String:
 	for p in _people:
 		if is_instance_valid(_people[p]) and not _people[p].dead:
 			people.come_back(p, story.people[p])
+	_take_music_since(story.get("music_since"))
 	for message in engine.picture():
-		_pass_on(message)
+		_pass_on(_by_the_clock(message))
 	ticked.emit(_clock)
 	return ""
+
+
+# Older saves don't have it. Then the music counts by battle time. A time comes back a hair different from a save.
+func _take_music_since(all: Variant) -> void:
+	if not all is Array:
+		return
+	for x in all.slice(0, 100):
+		if x is Array and x.size() == 2 and x.all(func(n: Variant) -> bool: return n is float and is_finite(n)):
+			_music_since[x[0]] = Time.get_ticks_msec() - int(clampf(x[1], 0.0, 360000.0) * 1000.0)
 
 
 # What the host had changed from above belongs to the scenario of this battle again. Whatever the file says about it is checked
@@ -1513,8 +1524,10 @@ func _pass_on(message: Dictionary) -> void:
 
 # Music goes on while the battle stands still or runs faster. So whoever comes later hears of the real seconds since then.
 func _by_the_clock(message: Dictionary) -> Dictionary:
-	if message.get("m") in MUSIC and _music_since.has(message.get("t")):
-		message["gone"] = (Time.get_ticks_msec() - _music_since[message.t]) / 1000.0
+	if message.get("m") in MUSIC:
+		for t: float in _music_since:
+			if absf(t - message.get("t", INF)) < 0.001:
+				message["gone"] = (Time.get_ticks_msec() - _music_since[t]) / 1000.0
 	return message
 
 

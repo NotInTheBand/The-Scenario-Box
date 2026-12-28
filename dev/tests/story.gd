@@ -670,6 +670,7 @@ func test_music_queue() -> void:
 	same(p.shown("next_track").map(func(m): return [m.to, m.fade]), [["west", 2.0]], "a step skips a track")
 	same(p.shown("music_loudness").map(func(m): return [m.loudness, m.fade]), [[40.0, 3.0]], "and one makes all of it softer")
 	same(now.call(p.e, ["m", "music", "after", "back"]), [["music", "calm", null, null], ["next_track", null, null, null], ["music_loudness", null, null, null], ["music", "horn", null, true], ["music", "tense", true, null]], "whoever comes later gets all of it in its order")
+	check(now.call(p.e, ["fade"]).all(func(x): return x[0] != null), "with the fades")
 	var ago = now.call(p.e, ["gone"]).map(func(x): return roundi(x[0]))
 	same(ago, [5, 3, 3, 1, 1], "with how long ago it was")
 	var again := play(tune.merged({"events": {}}))

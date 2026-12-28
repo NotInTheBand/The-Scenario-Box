@@ -4853,7 +4853,12 @@ func _in_the_mission() -> void:
 	for part in _example():
 		edits.set_part([part], _example()[part])
 	w.set_work("mission")
-	w._mission_sheet.media.open_tab = "voices"         # the page keeps the tab that was open last
+	var media: Control = w._mission_sheet.media
+	media.open_tab = "voices"         # the page keeps the tab that was open last
+	var voices: RefCounted = media.tab("voices")
+	voices._out = false               # and what was being spoken: as long as that is open, new files are clips for lines
+	voices._who = ""
+	voices.again.clear()
 	await t._wait(0.3)
 	await layer("triggers")
 	await t._wait(0.1)

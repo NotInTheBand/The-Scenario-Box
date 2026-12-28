@@ -7,9 +7,11 @@ How a maker gets the lines spoken, by a voice program such as ElevenLabs or by p
 ## What a maker does
 
 1. **Sounds and faces** lists every line: talks, briefing, endings. Each says who speaks it and whether its clip is there, missing, or no longer says what the line says. A line that is heard as noises or is only read needs none (`talking` in [format.md](format.md)).
-2. **For ElevenLabs and others**: choose one person, then **Copy the text**. All their lines without a fitting clip go into the clipboard as one text, with a long pause between two lines. A long text comes in parts.
+2. **For ElevenLabs and others**: the first person who still waits for clips is chosen, then **Copy the text**. All their lines without a fitting clip go into the clipboard as one text, with a long pause between two lines. A long text comes in parts.
 3. In the program, on the maker's own account: paste, choose the voice, make it, download one file.
-4. Drop the file, or a folder with several, onto the editor. It is cut at the pauses, and a page shows each line with its part. The maker listens, moves a cut to the pause beside it if needed, and presses the button. Only then something is written, and one undo takes all of it back.
+4. Drop the file, or a folder with several, onto the editor. It is cut at the pauses, and a page shows each line with its part. The maker listens, moves a cut to the pause beside it if needed, and presses the button. Only then something is written, and one undo takes all of it back. Then the next person is chosen.
+
+So each person takes three things in the editor: copy, drop, press. All of it works without a mouse and in letters of 150% (`voices_by_keys` in `dev/editor`: 40 lines of three people, then ten changed lines).
 
 ElevenLabs' Studio can give each paragraph its own voice and saves a chapter as one file, so there **Everybody** can go out at once. Its breaks last 3 seconds at most.
 
@@ -35,6 +37,8 @@ Order and length together say more than one of them. A line without a clip and a
 
 With a computer voice (365 lines of our own missions in 23 recordings, five voices at different speeds, pauses of 0.7 to 1.8 seconds, half of them .mp3), every piece was the right one and began and ended within 0.06 seconds. The same with breaths and pauses of up to 0.75 seconds inside of lines, and at least 0.9 between them: 355 of 355. Seven whole missions with everybody in one file, each person with another voice and speed: 420 of 420. Real voices weren't tried. With made-up loudness, every line was found while the pauses between lines were 0.9 seconds or longer. At 0.45 seconds it was 472 of 480. That is why the text asks for long pauses.
 
+A whole campaign (*Hold Your Fire*, seven missions, one recording for each person or text) went through the editor's window like this: 546 of 546 lines got their own piece. Missions of a pack often have lines of the same names, so a text that went out counts only for the mission whose lines say the same (`went_out` in `edit/which_clip.gd`).
+
 A recording may last 10 minutes and have 100 MB. It never lies in the pack, only its pieces do.
 
 ## What is remembered
@@ -55,4 +59,4 @@ What ElevenLabs understands is in `FOR` in `edit/lines.gd`. In December 2026 Ele
 
 ## After a change
 
-`dev/tests/lines.gd` for matching and cutting, and the part `voices` of `dev/editor` for the way through the window.
+`dev/tests/lines.gd` for matching and cutting, and the parts `voices` and `voices_by_keys` of `dev/editor` for the way through the window.

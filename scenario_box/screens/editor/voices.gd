@@ -89,6 +89,8 @@ func fill(all: VBoxContainer) -> void:
 	var row: HFlowContainer = look.flow(8)
 	row.add_child(parts.button(say("program"), func() -> void:
 		_out = not _out
+		if _out and _who == "":
+			_who = next_to_speak()       # one voice speaks a whole text, so mostly it goes out person by person
 		media.fill(), "down" if _out else "right", say("program_tip")))
 	row.add_child(parts.button(say("table"), copy_table, "", say("table_tip")))
 	all.add_child(row)
@@ -196,7 +198,8 @@ func _program(all: VBoxContainer, some: Array, speakers: Dictionary) -> void:
 	all.add_child(pane)
 	var who := [["", say("everybody")]]
 	for one in speakers:
-		who.append([one, who_says({"who": one})])
+		var open_ := some.filter(func(l: Dictionary) -> bool: return l.who is String and l.who == one and _lines.waits(l.state)).size()
+		who.append([one, "%s  %s" % [who_says({"who": one}), str(open_) if open_ > 0 else "✓"]])
 	var pick: OptionButton = parts.chooser(who, _who, func(now: String) -> void:
 		_who = now
 		media.fill())
@@ -246,7 +249,18 @@ func _program(all: VBoxContainer, some: Array, speakers: Dictionary) -> void:
 	box.add_child(look.paragraph(say("terms"), 5, 13, look.FAINT))
 
 
-# What still needs a clip, or everything if nothing does.
+## The first person who has two lines or more without a clip, or else one. "" if nobody has.
+func next_to_speak() -> String:
+	var said: Dictionary = noted().said
+	var open_ := _speakers(lines().filter(func(l: Dictionary) -> bool: return _lines.waits(_lines.state(l, said))))
+	for least in [2, 1]:
+		for who in open_:
+			if open_[who] >= least:
+				return who
+	return ""
+
+
+# What still needs a clip.
 func _for_program(some: Array) -> Array:
 	return some.filter(func(l: Dictionary) -> bool: return _lines.waits(l.state) and (_who == "" or l.who is String and l.who == _who))
 

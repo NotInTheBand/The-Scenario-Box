@@ -15,7 +15,7 @@ Scenarios in the main menu, then Build your own, then New scenario. There are th
 
 If you don't know which one to take, do the first one once and use half-finished missions from then on. Changing something that works is quicker than starting from nothing, also for people who have built many.
 
-Ctrl+K opens one list with everything: tools, new things, pages and whatever is in your scenario. Type a few letters of what you want and press Enter. If you type what should happen in the mission, such as "explosion", it asks when. The first page, questions and this guide work without a mouse, too: Tab and the arrows lead on, Enter presses, Esc goes back. So does the flat map: take a tool with 1 to 9 or from Ctrl+K, move the cross with the arrows (Shift goes further), and Enter puts the thing down. A line gets a point with each Enter, and twice in one place ends it.
+Ctrl+K opens one list with everything: tools, new things, pages and whatever is in your scenario. Type a few letters of what you want and press Enter. If you type what should happen in the mission, such as "explosion", it asks when. The first page, questions, "Sounds and faces" and this guide work without a mouse, too: Tab and the arrows lead on, Enter presses, Esc goes back. So does the flat map: take a tool with 1 to 9 or from Ctrl+K, move the cross with the arrows (Shift goes further), and Enter puts the thing down. A line gets a point with each Enter, and twice in one place ends it.
 
 You can't break anything. Ctrl+Z takes back every change and shows you where it was, and work that you haven't saved is kept as a copy.
 
@@ -259,7 +259,7 @@ Everything works without a recording, because every line can be read. Add voices
 
 You use your own account there. The game connects to nobody: you copy a text, and bring back a file.
 
-- Press For ElevenLabs and others, and choose whose lines you want. One voice speaks one text.
+- Press For ElevenLabs and others. The first person who still needs clips is chosen, and the number says how many. One voice speaks one text. Once their clips are in, the next person is chosen by itself.
 - Copy the text, paste it into Text to Speech there, choose a voice and make it in one go. The text asks for a long pause between two lines. Leave those in.
 - Download it as .mp3 or .wav and drop the file onto the editor. It is cut at the pauses, and you see each line with its part. Listen to those with a yellow edge first.
 - If a part has words too many or too few, move its beginning or its end to the next pause. If a line wasn't spoken at all, press its cross.

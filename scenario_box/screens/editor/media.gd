@@ -122,6 +122,10 @@ func new_kind() -> String:
 
 
 func fill() -> void:
+	window.by_keys.keep(sheet, _fill_now)
+
+
+func _fill_now() -> void:
 	_follow_chosen()
 	var before := _scroll.scroll_vertical if _shown else 0
 	_shown = true

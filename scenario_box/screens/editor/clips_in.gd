@@ -137,9 +137,17 @@ func _show() -> void:
 	_foot = look.row(8)
 	all.add_child(_foot)
 	_fill()
+	# Enter takes them, and Tab leads to the top. One undo takes all of it back.
+	var go: Button = _foot.get_child(-1)
+	if not go.disabled:
+		window.by_keys.ready(go, true)
 
 
 func _fill() -> void:
+	window.by_keys.keep(window._sheet, _fill_now)
+
+
+func _fill_now() -> void:
 	var before := _scroll.scroll_vertical
 	for one in [_head, _rows, _foot]:
 		parts.clear(one)
@@ -357,8 +365,22 @@ func take() -> void:
 	voices.media.tab("files").even_out(to.map(func(one: Array) -> String: return one[1]), true)
 	window._wait_check = 0.0
 	clips = null
+	var next := _go_on()
 	voices.media.fill()
 	if not wrong.is_empty():
 		window.ask_people(voices.media.say("media.not_added", {"count": wrong.size()}), "\n".join(wrong.slice(0, 6)) + ("\n…" if wrong.size() > 6 else ""), [[voices.media.say("close"), Callable()]])
 	else:
-		window.toast(say("taken", {"count": to.size()}), 5.0)
+		window.toast(say("taken", {"count": to.size()}) + next, 5.0)
+
+
+# Whoever goes from person to person finds the next one chosen. Gives the words that say so.
+func _go_on() -> String:
+	var said: Dictionary = voices.noted().said
+	var open_: Array = voices.lines().filter(func(l: Dictionary) -> bool: return voices._lines.waits(voices._lines.state(l, said)))
+	if open_.is_empty():
+		return " " + voices.say("all_there")
+	if not voices._out or voices._who == "" or open_.any(func(l: Dictionary) -> bool: return l.who is String and l.who == voices._who):
+		return ""
+	voices._who = voices.next_to_speak()
+	voices.media._scroll.scroll_vertical = 0         # to the button that copies their text
+	return "" if voices._who == "" else " " + say("next", {"name": voices.who_says({"who": voices._who})})

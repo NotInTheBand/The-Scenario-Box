@@ -9,14 +9,14 @@
     "dunn": { "name": "Sgt. Dunn", "side": "west", "soldier": true, "leader": true, "skill": "seasoned", "if_dead": "bette" },
     "oso": { "name": "Lt. Oso", "side": "west", "soldier": true, "class": "rifles", "skill": "seasoned", "if_dead": "bette" },
     "bette": { "name": "Bette, telephone exchange", "side": "west" },
-    "wren": { "name": "Wren", "side": "west", "soldier": true, "leader": true, "if_dead": "heron" },
-    "mole": { "name": "Mole", "side": "west", "soldier": true, "leader": true, "if_dead": "heron" },
-    "badger": { "name": "Badger", "side": "west", "soldier": true, "leader": true, "if_dead": "heron" },
-    "heron": { "name": "Heron, at the boats", "side": "west" },
-    "tilly": { "name": "Tilly", "side": "west", "if_dead": "nobody" },
-    "haddad": { "name": "Capt. Haddad", "side": "west", "soldier": true, "leader": true, "if_dead": "tilly" },
-    "fenn": { "name": "Fenn", "side": "west", "soldier": true, "leader": true, "if_dead": "tilly" },
-    "warden": { "name": "The bridge warden", "side": "west" }
+    "wren": { "name": "Wren", "picture": "media/wren.png", "side": "west", "soldier": true, "leader": true, "if_dead": "heron" },
+    "mole": { "name": "Mole", "picture": "media/mole.png", "side": "west", "soldier": true, "leader": true, "if_dead": "heron" },
+    "badger": { "name": "Badger", "picture": "media/badger.png", "side": "west", "soldier": true, "leader": true, "if_dead": "heron" },
+    "heron": { "name": "Heron, at the boats", "picture": "media/heron.png", "side": "west" },
+    "tilly": { "name": "Tilly", "picture": "media/tilly.png", "side": "west", "if_dead": "nobody" },
+    "haddad": { "name": "Capt. Haddad", "picture": "media/haddad.png", "side": "west", "soldier": true, "leader": true, "if_dead": "tilly" },
+    "fenn": { "name": "Fenn", "picture": "media/fenn.png", "side": "west", "soldier": true, "leader": true, "if_dead": "tilly" },
+    "warden": { "name": "The bridge warden", "picture": "media/warden.png", "side": "west" }
   },
   "unit_types": {
     "volunteers": { "from": "rifles", "name": "@unit.volunteers", "skill": "green", "uniform": 2 },

@@ -78,6 +78,7 @@ func _land_and_houses(edits: RefCounted) -> void:
 	_note("houses in the street", houses.size())
 	_note("they stand in 3D", houses.size() > 5 and await _until(func() -> bool: return houses.all(func(id: String) -> bool: return main.land._parts.has(id))))
 	var piece: Dictionary = desk.pieces.read(w.home.path_join("pieces/walled_farm.json"))
+	_note("faces to choose from", w.files.faces().filter(func(f: Dictionary) -> bool: return w.files.face_picture(f.file) != null).size())
 	_note("a ready-made farm placed", not desk.place_piece(piece.get("piece", {}), Vector2(-250, 170), 0, false).is_empty())
 	_note("ready-made sounds, if the Box has any", w._mission_sheet.media.tab("around").ready_ones())
 	desk.choose([])

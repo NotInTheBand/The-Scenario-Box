@@ -56,7 +56,7 @@
   "seats": { "platoon": { "side": "west", "name": "@seat.platoon" } },
   "people": {
     "brandt": {
-      "name": "@house_call.person.brandt",
+      "name": "@house_call.person.brandt", "picture": "media/brandt.png",
       "side": "west",
       "soldier": true,
       "class": "doctor",
@@ -64,8 +64,8 @@
       "if_dead": "protected",
       "sign": "own_side"
     },
-    "hauke": { "name": "@house_call.person.hauke", "side": "east" },
-    "post": { "name": "@house_call.person.post", "side": "east" }
+    "hauke": { "name": "@house_call.person.hauke", "picture": "media/hauke.png", "side": "east" },
+    "post": { "name": "@house_call.person.post", "picture": "media/east_depot.png", "side": "east" }
   },
   "unit_types": { "doctor": { "from": "rifles", "name": "@house_call.unit.doctor", "men": ["medic"], "uniform": 5 } },
   "places": {

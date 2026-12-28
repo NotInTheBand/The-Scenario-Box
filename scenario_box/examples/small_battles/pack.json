@@ -5,9 +5,9 @@
   "campaigns": [],
   "scenarios": ["ambush", "last_stand", "convoy", "borrowed_tank", "he_knows_where", "one_more_trip"],
   "people": {
-    "okoro": { "name": "Sgt. Okoro", "side": "west", "soldier": true, "if_dead": "lenz" },
-    "lenz": { "name": "Pvt. Lenz", "side": "west" },
-    "haven": { "name": "Haven", "side": "west" },
-    "driver": { "name": "Marek, driver", "side": "west" }
+    "okoro": { "name": "Sgt. Okoro", "picture": "media/okoro.png", "side": "west", "soldier": true, "if_dead": "lenz" },
+    "lenz": { "name": "Pvt. Lenz", "picture": "media/lenz.png", "side": "west" },
+    "haven": { "name": "Haven", "picture": "media/haven.png", "side": "west" },
+    "driver": { "name": "Marek, driver", "picture": "media/driver.png", "side": "west" }
   }
 }

@@ -485,11 +485,13 @@ func _from_above(edits: RefCounted, eye: Camera3D) -> void:
 	edits.undo()
 	w.view.zoom = 4.0
 	w.view.go_to(group + Vector2(30, 0))
+	var spot := Vector2(800, 600)                 # on the screen, on the map with a low row of tools and with a high one
+	var under: Vector2 = w.view.to_map(w.view.get_global_transform().affine_inverse() * spot)
 	w.set_work("mission")
 	await wait(0.2)
 	# The row of tools has another height now, and the ground stayed where it was on the screen.
 	var middle: Vector2 = w.view.to_map(w.view.size * 0.5)
-	ok("the ground stays under a row of tools that grows", middle.distance_to(group + Vector2(30, 0)) < 10.0)
+	ok("the ground stays under a row of tools that grows", w.view.to_map(w.view.get_global_transform().affine_inverse() * spot).distance_to(under) < 1.0)
 	await tab()
 	await wait(0.4)
 	ok("and back, still in the same place", not w.flat and w.field_view.visible and eye.projection == Camera3D.PROJECTION_PERSPECTIVE and eye.aim().distance_to(middle) < 4.0)

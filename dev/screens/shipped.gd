@@ -33,6 +33,11 @@ func _tries() -> void:
 	_list = _lib.entries(ids, [])
 	var ids_again := ids.duplicate(true)
 	_check("every mission that comes with the mod can be played", not _list.is_empty() and _list.all(func(e: Dictionary) -> bool: return e.problems.is_empty()))
+	if not "--no-art" in OS.get_cmdline_user_args():
+		_check("a mission of somebody else with the same name has none", screens.look.cover("/somewhere/mods/last_truck", "last_truck") == null
+			and screens.look.cover(box.path_join("examples/last_truck"), "../people/voss") == null)
+		for e in _list:
+			_check("%s has a cover" % e.scenario, screens.look.cover(e.pack, e.scenario) != null)
 	_check("each of them says what it shows", _list.filter(func(e: Dictionary) -> bool: return e.get("ours", false)).all(func(e: Dictionary) -> bool: return words.has("page.demo." + e.scenario)))
 	screens.show_page(_list)
 	await _wait(0.2)
@@ -85,7 +90,9 @@ func _mission(e: Dictionary) -> void:
 		units[n] = _lib.words_list.units[n].get("says", n)
 	var run := _played(data, reader)
 	var alone: bool = e.get("seats", 1) < 2
+	var media: RefCounted = _script("format/media.gd").new()
 	screens.begin_scenario({pack = e.pack, scenario = e.scenario, data = data, people = data.get("people", {}), seat = seat, alone = alone, host = true,
+		picture = func(file: Variant) -> Variant: return media.picture(reader, file) if screens.look.art_home != "" else null,
 		words = reader.words, units = units, plan = _lib.plan_of(e.scenario, data, seat, reader.words)})
 	if data.has("briefing"):
 		screens._play.alone = true               # with others it is read from the lobby, and looks the same

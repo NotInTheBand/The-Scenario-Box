@@ -60,7 +60,7 @@
   "seats": { "platoon": { "side": "west", "name": "@seat.platoon" } },
   "people": {
     "tarn": {
-      "name": "@radio_silence.person.tarn",
+      "name": "@radio_silence.person.tarn", "picture": "media/tarn.png",
       "side": "east",
       "soldier": true,
       "class": "signals_officer",
@@ -69,8 +69,8 @@
       "sign": "when_noticed",
       "if_dead": "nobody"
     },
-    "north_post": { "name": "@radio_silence.person.north_post", "side": "east" },
-    "four": { "name": "@radio_silence.person.four", "side": "west" }
+    "north_post": { "name": "@radio_silence.person.north_post", "picture": "media/east_guard.png", "side": "east" },
+    "four": { "name": "@radio_silence.person.four", "picture": "media/haven.png", "side": "west" }
   },
   "unit_types": {
     "signal_guard": {

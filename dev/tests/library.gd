@@ -68,7 +68,7 @@ func copied(from: String, name: String) -> String:
 func copy(from: String, to: String) -> void:
 	DirAccess.make_dir_recursive_absolute(to)
 	for f in DirAccess.get_files_at(from):
-		put(to + "/" + f, FileAccess.get_file_as_string(from + "/" + f))
+		DirAccess.copy_absolute(from + "/" + f, to + "/" + f)        # as a text, a picture would break
 	for d in DirAccess.get_directories_at(from):
 		copy(from + "/" + d, to + "/" + d)
 

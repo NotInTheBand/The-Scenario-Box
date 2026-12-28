@@ -941,6 +941,9 @@ func text_for(goal: Dictionary) -> String:
 		return say("goal.as.keep_alive", {"what": _our_own(about)})
 	if goal.do == "destroy" and about != "" and mission.has_usual_name(about):
 		return _the_enemy(about)
+	# "Position of Enemy artillery 2" is the editor's own name for where somebody stays, and tells players nothing.
+	if goal.get("place") is String and mission.ids("groups").any(func(id: String) -> bool: return mission.title(about) == say("acts.post", {"who": mission.title(id)})):
+		return say("goal.as." + goal.do, {"what": say("goal.a_position")})
 	return say("goal.as." + goal.do, {"what": desk.title_of(about) if about != "" else "…"})
 
 
@@ -987,7 +990,7 @@ func _their_own(group: String) -> String:
 func _the_enemy(group: String) -> String:
 	var at: Variant = mission.stands(group)
 	var place: String = desk.place_at(at) if at is Vector2 else ""
-	if place != "":
+	if place != "" and place != say("acts.post", {"who": mission.title(group)}):
 		return say("goal.as.destroy_at", {"place": place})
 	var units: Variant = mission.entry(group).get("units")
 	return say("goal.as.destroy_unit", mission.unit_words(units[0])) if units is Array and not units.is_empty() else say("goal.as.destroy_all")

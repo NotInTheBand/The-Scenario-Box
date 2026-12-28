@@ -8775,6 +8775,10 @@ func _broken_silence() -> void:
 	edits.undo()
 	ok("one step takes both back", mission.lists().is_empty() and mission.all_of("goals").size() == 1)
 	mission.change(pair[0], {"owner": "story", "order": desk.hold_there(pair[0])})
+	mission.change(pair[0], {"at": [570, -640], "order": null})
+	mission.change(pair[0], {"order": desk.hold_there(pair[0])})
+	var post: String = str(mission.entry(pair[0]).order.get("place"))
+	ok("players don't read the editor's name for a position: %s" % mission.title("places." + post), mission.title("places." + post) != say("acts.post", {"who": mission.title(pair[0])}) or w.quick.text_for({"do": "take", "place": post}) == say("goal.as.take", {"what": say("goal.a_position")}) and not mission.title("places." + post) in w.quick.text_for({"do": "destroy", "group": mission.name_of(pair[0])}))
 	ok("whoever stays can't arrive", not w.quick._all_goals(pair[0]).any(func(one: Array) -> bool: return one[0].has("never") and one[0].never.has("enters")))
 	# An enemy truck doesn't go looking for a fight, a squad does.
 	var truck: String = w.desk.new_group("truck", "east", Vector2(300, 300))

@@ -399,8 +399,7 @@ func _talk(id: String) -> void:
 		row.add_child(sheet.parts.button("", func() -> void: mission.take_out(id, ["lines.%d" % i]), "cross", say("menu.remove")))
 		all.add_child(sheet.parts.beside_speech(row, _all.custom_minimum_size.x))
 		if _after == [id, i]:
-			_after = []
-			text.grab_focus.call_deferred()
+			_go_on_in.call_deferred(text)
 			text.set_caret_column(text.text.length())
 	var add: Button = sheet.parts.button(say("talk.add_line"), func() -> void: _next_line(id, lines.size() - 1), "plus")
 	var ways: HFlowContainer = HFlowContainer.new()
@@ -424,6 +423,17 @@ func _talk(id: String) -> void:
 	_problems(id, all)
 
 
+# A panel can be made twice in one picture, when more than one thing has changed. Then the first is gone by now, and the wish is still
+# there for the field in the second.
+func _go_on_in(field: Control) -> void:
+	if not field.is_inside_tree():
+		return
+	_after = []
+	field.grab_focus()
+	if field is LineEdit and field.text != "":
+		field.select_all()
+
+
 # --- A question to the players -------------------------------------------------------------------
 
 func _question(id: String, ask: Dictionary, all: VBoxContainer) -> void:
@@ -435,8 +445,7 @@ func _question(id: String, ask: Dictionary, all: VBoxContainer) -> void:
 	var question: LineEdit = sheet.parts.field(mission.read(ask.get("text", "")), func(now: String) -> void: mission.put_in(id, "then_ask.text", now), say("ask.hint"), 300)
 	head.add_child(question)
 	if _after == [id, "question"]:
-		_after = []
-		question.grab_focus.call_deferred()
+		_go_on_in.call_deferred(question)
 	question.text_submitted.connect(func(_t: String) -> void: _go_to_answer.call_deferred(id, 0))
 	head.add_child(sheet.parts.button("", func() -> void: mission.change(id, {"then_ask": null}), "trash", say("ask.remove")))
 	all.add_child(head)
@@ -491,9 +500,7 @@ func _answer(id: String, choices: Array, i: int, all: VBoxContainer) -> void:
 		answer.custom_minimum_size.x = _all.custom_minimum_size.x - 90.0
 	row.add_child(answer)
 	if _after == [id, "answer %d" % i]:
-		_after = []
-		answer.grab_focus.call_deferred()
-		answer.select_all.call_deferred()
+		_go_on_in.call_deferred(answer)
 	var sets: Dictionary = c.set if c.get("set") is Dictionary else {}
 	for v in sets.keys().slice(0, 4):
 		var chip := _chip("anything", null, "%s: %s" % [mission.title("values." + str(v)), sheet.tell.value_text("anything", sets[v])], func(chip: Button) -> void: _what_to_set(chip, id, spot, sets, str(v)))

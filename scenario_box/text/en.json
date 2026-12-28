@@ -4485,6 +4485,7 @@
   "map.land_problem.bridge_cliff": "The edge of a plateau is in the way, so this won't be there. Move it.",
   "map.land_problem.bridge_trench": "A trench is in the way, so this won't be there. Move one of them.",
   "map.land_problem.bridge_bridge": "Another bridge is in the way, so this won't be there. Move one of them.",
+  "map.land_problem.bridge_road": "A road crosses the river here and brings its own bridge, so this won't be there. Delete it, or move it away from the road.",
   "map.land_problem.work_house": "This goes through a building. Lead it around.",
   "map.land_problem.work_water": "This is in the water. Move it onto dry land.",
   "map.land_problem.work_cliff": "This crosses the edge of a plateau. Dig above it or below it.",

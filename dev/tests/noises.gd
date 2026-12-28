@@ -186,28 +186,38 @@ func _who_talks_how() -> void:
 	check(reader.wants_recording({}, {}, {}) and not reader.wants_recording({}, {}, n), "who needs a recording")
 
 
-# What has to be made in a single frame may not stop it. The best of three, because a busy computer now and then stops
-# somebody for a while, and as fast as this computer is (pace.gd).
+# What has to be made in a single frame may not stop it. A frame goes on until its time is up, so it takes that long and at
+# most one noise more. A busy computer now and then stops somebody for a while, and with dozens of frames one of them was
+# hit in each of three rounds (GitHub's Windows, December 2026). So each noise counts with the best of its three times, and
+# of the frames the middle one. As fast as this computer is (pace.gd).
 func _in_time() -> void:
 	var voice := {"kind": "gruff", "pitch": 88}
 	var slowness: float = maxf(1.0, load("res://dev/tests/pace.gd").slowness())
-	var worst := INF
+	var best := {}                    # noise: its best time
+	var middle := INF
 	var took := INF
 	for i in 3:
 		var fresh: RefCounted = load(HOME + "screens/noises.gd").new()
 		fresh.prepare(voice, "radio")
-		var slowest := 0.0
+		var alone: RefCounted = load(HOME + "screens/noises.gd").new()
+		for key: Array in fresh._to_make:
+			var start := Time.get_ticks_usec()
+			alone._noise.callv(key)
+			best[key] = minf(best.get(key, INF), (Time.get_ticks_usec() - start) / 1000.0)
+		var frames := []
 		while true:
 			var from := Time.get_ticks_usec()
 			var more: bool = fresh.make_some()
-			slowest = maxf(slowest, (Time.get_ticks_usec() - from) / 1000.0)
+			frames.append((Time.get_ticks_usec() - from) / 1000.0)
 			if not more:
 				break
-		worst = minf(worst, slowest)
+		frames.sort()
+		middle = minf(middle, frames[frames.size() / 2])
 		var many: int = fresh._made.size()
 		var before := Time.get_ticks_usec()
 		fresh.line(SAYS.repeat(6), voice, 40.0, "radio")
 		took = minf(took, (Time.get_ticks_usec() - before) / 1000.0)
 		check(fresh._made.size() == many, "nothing is missing when the line comes")
-	print("the slowest frame of preparing %.1f ms, the longest line %.1f ms, on a computer %.1f times as slow as usual" % [worst, took, slowness])
-	check(took < 8.0 * slowness and worst < 8.0 * slowness, "that is quick enough")
+	var worst: float = noises.AT_ONCE / 1000.0 + best.values().max()
+	print("a frame of preparing %.1f ms, at worst %.1f ms, the longest line %.1f ms, on a computer %.1f times as slow as usual" % [middle, worst, took, slowness])
+	check(took < 8.0 * slowness and middle < 8.0 * slowness and worst < 8.0 * slowness, "that is quick enough")

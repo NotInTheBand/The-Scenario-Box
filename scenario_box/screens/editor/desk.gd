@@ -34,6 +34,7 @@ var detour: RefCounted           # edit/detour.gd: roads around a lake
 var by_road: RefCounted          # edit/by_road.gd: the way along the roads for vehicles
 var good_for: RefCounted         # edit/good_for.gd: what a map is good for
 var ways: RefCounted             # edit/ways.gd: round bends, and a road to a town
+var advice: RefCounted           # advice.gd: what the check says, in words for makers
 var roll_amount := "some"        # few, some or many of them
 ## How the tool for buildings works: "way" ("one", "street", "area"), and for many at once "sides", "gap" and "mixed".
 var many := {"way": "one", "sides": "both", "gap": "usual", "mixed": false, "road": false, "yard": "none"}
@@ -1261,13 +1262,22 @@ func one_part() -> String:
 
 ## What the check says names things as the file does: "house_1". Here they are called as in the list, and in the maker's language.
 func in_names(text: String) -> String:
+	var better: Array = advice.on_land(text) if advice != null else []
+	if not better.is_empty():
+		for key in better[1]:
+			better[1][key] = _named_by_check(better[1][key])
+		return say("land_problem." + better[0], better[1])
 	var pieces: PackedStringArray = text.split("\"")
 	for i in range(1, pieces.size(), 2):
-		for which in NAMED_BY_CHECK:
-			if entry(which + "." + pieces[i]) is Dictionary:
-				pieces[i] = title_of(which + "." + pieces[i])
-				break
+		pieces[i] = _named_by_check(pieces[i])
 	return look.again("\"".join(pieces))
+
+
+func _named_by_check(name: String) -> String:
+	for which in NAMED_BY_CHECK:
+		if entry(which + "." + name) is Dictionary:
+			return title_of(which + "." + name)
+	return name
 
 const NAMED_BY_CHECK := ["buildings", "works", "props", "craters", "changes", "country.towns", "country.roads", "country.rivers", "country.lakes", "country.fords", "country.woods",
 	"country.fields", "country.plateaus", "country.hills", "country.starts", "places", "groups"]

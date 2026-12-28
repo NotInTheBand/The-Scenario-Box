@@ -1045,6 +1045,21 @@ func add_condition(id: String, condition: Dictionary, must := false) -> String:
 	return "when.all.1"
 
 
+## A condition beside this one of which either is enough: "A, and B or C". Gives its spot.
+func add_or(id: String, spot: String, condition: Dictionary) -> String:
+	while last_of(parent_of(spot)) == "not" or last_of(spot) == "not":
+		spot = parent_of(spot)
+	var before: Variant = at_spot(entry(id), spot)
+	if before == null:
+		return ""
+	var list := parent_of(spot)
+	if last_of(list) == "any":
+		var at := int(last_of(spot)) + 1
+		return "%s.%d" % [list, at] if insert(id, list, at, [condition]) else ""
+	put_in(id, spot, {"any": [before, condition]})
+	return spot + ".any.1"
+
+
 ## Where the maker put the nodes of a trigger: {"do.1": [x, y]}.
 func nodes_of(id: String) -> Dictionary:
 	var desk: Variant = edits.scenario.get("desk")

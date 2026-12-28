@@ -9305,6 +9305,29 @@ func _a_third_truck() -> void:
 	ok("and the maker hears of it: %s" % w._toast_text.text, "One is lost" in w._toast_text.text and "All are there" in w._toast_text.text and not "Somebody" in w._toast_text.text)
 	await t.key(KEY_Z, true)
 	ok("one step back takes back all of it", mission.entry("groups.trucks").units.size() == 2 and mission.entry("events.one_lost").when.any[0].at_most == 1 and mission.entry("events.all_there").when.at_least == 2)
+	# "A, and B or C": the button beside the condition writes it.
+	desk.choose(["events.one_lost"])
+	await t._wait(0.3)
+	mission.put_in("events.one_lost", "when", {"all": [{"after": "0:05"}, {"half": "trucks"}]})
+	await t._wait(0.3)
+	sheet._choose_step("when.all.1")
+	await t._wait(0.2)
+	await t.push(say("step.or_else"))
+	await t._wait(0.2)
+	await t.write("some time")
+	await t.key(KEY_ENTER)
+	await t._wait(0.4)
+	var both: Dictionary = mission.entry("events.one_lost").when
+	ok("'or something else' stands beside that one only: %s" % [both], both.get("all") is Array and both.all.size() == 2 and both.all[1].get("any") is Array and both.all[1].any.size() == 2 and both.all[1].any[0] == {"half": "trucks"})
+	await escape(2)
+	ok("a third goes beside them", mission.add_or("events.one_lost", "when.all.1.any.0", {"after": "9:00"}) == "when.all.1.any.1" and mission.entry("events.one_lost").when.all[1].any.size() == 3)
+	ok("beside one that is turned round, too", mission.put_in("events.some", "when", {"not": {"half": "trucks"}}) != false and mission.add_or("events.some", "when.not", {"after": "9:00"}) == "when.any.1" and mission.entry("events.some").when.any[0] == {"not": {"half": "trucks"}})
+	# Whoever is picked by chance and sent then doesn't wait for a wave any more.
+	mission.add("groups", {"name": "Spare", "side": "east", "owner": "story", "units": ["rifles"], "at": [200, 200], "waits": true}, "spare")
+	var ready: RefCounted = w.ready_made
+	ok("a group that nobody sends is offered", "spare" in ready._idle())
+	mission.add("events", {"name": "Pick", "when": {"after": "9:00"}, "do": [{"pick": ["spare"], "as": "chosen"}, {"send": "$chosen"}]}, "pick")
+	ok("and one that is picked by chance isn't", not "spare" in ready._idle())
 
 
 ## Trucks that go by themselves and have to arrive: put down, sent, and asked for, with the tool still in the hand.

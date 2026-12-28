@@ -213,6 +213,7 @@ You can look at a trigger as sentences, as nodes or as script. All three show th
 ### What to know
 
 - A trigger runs once, at the moment when its condition becomes true. On the right you can let it run again.
+- Several conditions all have to be true. Click the "and" between them, and one of them is enough. For "the ambush was sprung, and they have lost half or their captain is out", choose the line with the half and press Or something else on the right.
 - Its steps run one after the other. A talk and a wait hold up the next step.
 - On the right, What leads here names the triggers that this one waits for, and What it leads to those that wait for it. A click goes there. At the end of each step stands how long after the beginning it comes, such as +0:32.
 - Several triggers can run at the same time. They don't know of each other.

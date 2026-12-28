@@ -1218,11 +1218,16 @@ func _begin_screens(alone := true, host := true) -> void:
 	for one in data.get("sounds", {}).values():
 		for file in one.get("files", [one.get("file")]):
 			media.sound(_reader, file)
-	screens.begin_scenario({"pack": _playing.pack, "scenario": _playing.scenario, "data": data, "people": data.get("people", {}),
+	screens.begin_scenario({"pack": _playing.pack, "scenario": _playing.scenario, "data": data, "people": data.get("people", {}), "shared": _shared_people(_reader),
 		"seat": _playing.seat, "alone": alone, "host": host, "host_name": online.host_name(), "testing": _playing.has("test"), "level": str(_playing.get("chosen", {}).get("difficulty", "")), "may_save": battle.may_save if host else Callable(), "saved": _saved_now().get("time", -1.0), "words": _reader.words, "picture": _picture, "sound": func(file): return media.sound(_reader, file), "units": _unit_names(), "plan": library.plan_of(library.id_of(_playing.pack) + "/" + _playing.scenario, data, _playing.seat, _reader.words, _roles_taken(alone)),
 		"where": battle.where if host else online.match_.where, "can_look": battle.field.can_look()})
 	if not alone:
 		online.show_again()
+
+
+func _shared_people(reader) -> Array:
+	var all: Variant = reader.pack.get("people")
+	return all.keys() if all is Dictionary else []
 
 
 # For somebody who waits in a lobby. `seat`: the role they are looking at.
@@ -1233,7 +1238,7 @@ func _read_briefing(seat: String) -> void:
 	var data: Dictionary = reader.for_play(online.room.scenario)
 	if not data.get("seats", {}).has(seat):
 		seat = library.first_seat(data)
-	screens.read_briefing({"pack": reader.folder, "scenario": online.room.scenario, "data": data, "people": data.get("people", {}), "seat": seat, "words": reader.words,
+	screens.read_briefing({"pack": reader.folder, "scenario": online.room.scenario, "data": data, "people": data.get("people", {}), "shared": _shared_people(reader), "seat": seat, "words": reader.words,
 		"picture": _lobby_picture, "units": _unit_names(), "plan": library.plan_of(library.id_of(reader.folder) + "/" + online.room.scenario, data, seat, reader.words, online.room.cast.roles.keys())})
 
 

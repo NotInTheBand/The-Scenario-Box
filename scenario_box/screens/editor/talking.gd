@@ -4,7 +4,6 @@ extends RefCounted
 ## right. What counts for a line is asked in format/reader.gd, so that the editor never shows anything else than what players hear.
 
 const WAYS := ["voices", "noises", "mixed", "text"]
-const ALIKE := 12                 # percent of pitch, a guess: less than about two half notes
 const LOUD := 60.0                # as loud as players have it at first
 
 var sheet: Control
@@ -53,8 +52,18 @@ func has_noises(line: Dictionary) -> bool:
 	return line.get("who") is String and (of_line(line) == "noises" or of_line(line) == "mixed" and not line.get("voice") is String)
 
 
+## As the battle has it: people whose noises nobody chose get some that differ from the others'.
 func voice_of(who: String) -> Dictionary:
-	return _noises().voice_of(person(who), who)
+	return _voices({}).get(who, _noises().voice_of(person(who), who))
+
+
+# `without`: for whom the maker's choice doesn't count.
+func _voices(without: Dictionary) -> Dictionary:
+	var people: Dictionary = mission.shared.merged(mission.all_of("people"), true)
+	for who in without:
+		if people.get(who) is Dictionary:
+			people[who] = people[who].merged({"noise": null, "noise_pitch": null}, true)
+	return _noises().voices_of(people, mission.shared.keys(), mission.all_of("talks"))
 
 
 ## How many recordings lie at a line that is heard in another way.
@@ -65,11 +74,12 @@ func unused() -> int:
 ## Somebody else who has nearly the same noises in this mission, or "". Without a choice it is chance, and with six people it
 ## happens in every second mission.
 func sounds_like(who: String) -> String:
-	var mine := voice_of(who)
+	var all := _voices({})
+	if not all.has(who):
+		return ""
 	for line in _lines():
-		if has_noises(line) and line.who != who:
-			var other := voice_of(line.who)
-			if other.kind == mine.kind and absi(other.pitch - mine.pitch) < ALIKE:
+		if has_noises(line) and line.who != who and all.has(line.who):
+			if all[line.who].kind == all[who].kind and absi(all[line.who].pitch - all[who].pitch) < _noises().ALIKE:
 				return line.who
 	return ""
 
@@ -139,7 +149,7 @@ func for_person(panel: Object, who: String) -> void:
 		func(to: Variant) -> void: panel._change({"talking": to}))
 	if not of_line({"who": who}) in ["noises", "mixed"] and not e.has("noise") and not e.has("noise_pitch") and not _lines().any(func(line: Dictionary) -> bool: return line.get("who") is String and line.who == who and has_noises(line)):
 		return
-	var by_itself: Dictionary = _noises().voice_of({}, who)
+	var by_itself: Dictionary = _voices({who: true}).get(who, _noises().voice_of({}, who))
 	var now := voice_of(who)
 	var usual := say("talking.by_itself", {"how": mission.shown("noise", by_itself.kind)})
 	var chosen: bool = e.get("noise") is String and e.noise == now.kind

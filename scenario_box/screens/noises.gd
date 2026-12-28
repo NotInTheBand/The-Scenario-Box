@@ -30,6 +30,8 @@ const KINDS := {
 }
 ## For people without one of their own.
 const USUAL := ["mumble", "soft", "gruff", "blip"]
+const PITCHES := [76, 92, 108, 124]
+const ALIKE := 12             # percent of pitch, a guess: less than about two half notes
 const MELODY := [-5, -3, -1, 0, 2, 4, 7]      # half notes from the middle, which is the fourth
 const MIDDLE := 3
 ## Where a mouth resounds for a, e, i, o, u, in hertz.
@@ -50,14 +52,64 @@ func _init() -> void:
 
 
 ## How somebody sounds: {"kind", "pitch"}. `person` is their entry, `who` their short name. Without a choice of the maker's
-## it is worked out from that name, so that it is the same each time and on every computer.
+## it is worked out from that name alone, so that it is the same each time and on every computer. See `voices_of` for several.
 static func voice_of(person: Dictionary, who: String) -> Dictionary:
 	var by_chance := absi(who.hash())
 	var kind: Variant = person.get("noise")
 	var pitch: Variant = person.get("noise_pitch")
 	var chosen: bool = kind is String and KINDS.has(kind)
 	return {"kind": kind if chosen else USUAL[by_chance % USUAL.size()],
-		"pitch": clampi(int(pitch), 50, 200) if pitch is float or pitch is int else 84 + by_chance / 7 % 5 * 8}
+		"pitch": clampi(int(pitch), 50, 200) if pitch is float or pitch is int else PITCHES[by_chance / 7 % PITCHES.size()]}
+
+
+## The same for everybody: short name -> {"kind", "pitch"}. Nobody sounds like somebody before them as long as there is another
+## way, first by the kind and then by the pitch. `shared`: whom the pack has for all its missions. They come first, so that they
+## sound the same in each. `talks` of the mission: whoever speaks there goes before those who don't.
+static func voices_of(people: Dictionary, shared: Array, talks: Variant) -> Dictionary:
+	var speak := {}
+	for talk in talks.values() if talks is Dictionary else []:
+		for line in talk.lines if talk is Dictionary and talk.get("lines") is Array else []:
+			if line is Dictionary and line.get("who") is String:
+				speak[line.who] = true
+	var out := {}
+	var taken := {}                   # kind -> the pitches that are in use
+	for group in 3:
+		var some := people.keys().filter(func(who: Variant) -> bool: return who is String and people[who] is Dictionary and group == (0 if who in shared else 1 if speak.has(who) else 2))
+		# By name, because a file can have them in another order. Those for whom the maker chose something go first.
+		some.sort_custom(func(a: String, b: String) -> bool:
+			var free := [_free(people[a]), _free(people[b])]
+			return free[0] < free[1] if free[0] != free[1] else a < b)
+		for who: String in some:
+			out[who] = _another(people[who], voice_of(people[who], who), taken)
+			if not taken.has(out[who].kind):
+				taken[out[who].kind] = []
+			taken[out[who].kind].append(out[who].pitch)
+	return out
+
+
+# How much of somebody's noises the maker has left open: 0 to 2.
+static func _free(person: Dictionary) -> int:
+	return int(not (person.get("noise") is String and KINDS.has(person.noise))) + int(not (person.get("noise_pitch") is float or person.get("noise_pitch") is int))
+
+
+# `voice`, or what is next to it and isn't taken. The maker's choice stays.
+static func _another(person: Dictionary, voice: Dictionary, taken: Dictionary) -> Dictionary:
+	var kind: String = voice.kind
+	if not (person.get("noise") is String and KINDS.has(person.noise)):
+		for i in USUAL.size():
+			var other: String = USUAL[(USUAL.find(voice.kind) + i) % USUAL.size()]
+			if taken.get(other, []).size() < taken.get(kind, []).size():
+				kind = other
+	var pitch: int = voice.pitch
+	if not (person.get("noise_pitch") is float or person.get("noise_pitch") is int):
+		var most := -1
+		for i in PITCHES.size():
+			var other: int = PITCHES[(PITCHES.find(voice.pitch) + i) % PITCHES.size()]
+			var apart: int = mini(ALIKE, taken.get(kind, []).reduce(func(least: int, one: int) -> int: return mini(least, absi(one - other)), ALIKE))
+			if apart > most:
+				most = apart
+				pitch = other
+	return {"kind": kind, "pitch": pitch}
 
 
 ## When each letter of `text` appears, in seconds from the beginning of the line, which stays for `seconds` in all.

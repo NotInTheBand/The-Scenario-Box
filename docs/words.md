@@ -1765,8 +1765,8 @@ In `people`, of the pack or of one scenario. Someone who is only heard needs not
 | `if_dead` | person | Who says their lines when they are dead: another person or `nobody`. `protected` is the old way of writing `"protected": "full"`. |
 | `voice` | text | Not used yet. The recording of a line stands in the line itself. |
 | `talking` | talking | How their lines are heard: noises like in an old game, recordings, or neither. Left out: as `talking` of the scenario says. One line can say something else. |
-| `noise` | noise | What their noises sound like. Left out: made from their short name, so that people differ. |
-| `noise_pitch` | number (50 to 200) | How high their noises are, in percent of the usual. Left out: made from their short name. |
+| `noise` | noise | What their noises sound like. Left out: made from their short name, and unlike the others in the mission. |
+| `noise_pitch` | number (50 to 200) | How high their noises are, in percent of the usual. Left out: like `noise`. |
 | `picture` | text | Their face in talks and in the briefing, such as `"media/riker.png"`: upright, 512 pixels high is enough. Goes before `face`. |
 | `face` | number (0 to 9999) | Which drawn face they have in talks. Left out: made from their short name. Not built yet. |
 | `skill` | skill | How well they shoot, see and keep their head. Goes before the skill of their `class`. Left out: like the others of their group. |

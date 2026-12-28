@@ -118,9 +118,51 @@ func _people() -> void:
 		check(voice == noises.voice_of({}, who) and voice.kind in noises.USUAL, who + " always sounds the same")
 		heard[voice] = true
 	check(heard.size() >= 6, "eight people have at least six voices: %d" % heard.size())
+	_all_apart()
 	check(noises.voice_of({"noise": "robot"}, "hale").kind == "robot", "the maker's choice goes first")
 	for strange in [{"noise": 7}, {"noise": "none"}, {"noise": null, "noise_pitch": "high"}, {"noise_pitch": []}]:
 		check(noises.voice_of(strange, "hale") == noises.voice_of({}, "hale"), "%s counts for nothing" % strange)
+
+
+func _alike(all: Dictionary) -> int:
+	var many := 0
+	for a in all:
+		for b in all:
+			many += int(a < b and all[a].kind == all[b].kind and absi(all[a].pitch - all[b].pitch) < noises.ALIKE)
+	return many
+
+
+func _all_apart() -> void:
+	var names := ["hale", "orlov", "riker", "voss", "medic", "narrator", "base", "driver", "ann", "ben", "cole", "dora", "eli", "fay", "gus", "ida"]
+	var chance := RandomNumberGenerator.new()
+	chance.seed = 4
+	var wrong := []
+	for i in 200:
+		var some := {}
+		for k in names.size():
+			some["%s_%d" % [names[k], chance.randi() % 100]] = {}
+		if _alike(noises.voices_of(some, [], {})) > 0:
+			wrong.append(some.keys())
+		var four := some.keys().slice(0, 4)
+		var kinds := {}
+		var all: Dictionary = noises.voices_of(some, [], {"t": {"lines": four.map(func(who: String) -> Dictionary: return {"who": who})}})
+		for who in four:
+			kinds[all[who].kind] = true
+		if kinds.size() < 4:
+			wrong.append(four)
+	check(wrong.is_empty(), "sixteen people never sound alike, and the four who talk have four kinds of noises: %s" % [wrong.slice(0, 2)])
+	var mission := {"voss": {}, "hale": {}, "ann": {"noise": "robot"}, "ben": {"noise": "robot"}, "cole": {"noise": "blip", "noise_pitch": 100}}
+	var pack := {"riker": {}, "base": {}}
+	var here: Dictionary = noises.voices_of(pack.merged(mission), ["riker", "base"], {})
+	check(here.ann.kind == "robot" and here.ben.kind == "robot" and _alike(here) == 0, "two with the same kind differ in pitch: %s" % here)
+	check(here.cole == {"kind": "blip", "pitch": 100}, "the maker's choice stays")
+	var there: Dictionary = noises.voices_of(pack.merged({"zoe": {}, "aaron": {}}), ["riker", "base"], {})
+	check(there.riker == here.riker and there.base == here.base, "whom the pack shares sounds the same in each mission")
+	var turned := {}
+	for who in ["cole", "ben", "ann", "hale", "voss", "base", "riker"]:
+		turned[who] = mission.get(who, {})
+	check(noises.voices_of(turned, ["base", "riker"], {}) == here, "the order in the file doesn't count")
+	check(noises.voices_of({"a": 7, 3: {}, "b": {"noise": 5}}, [], {"t": 4, "u": {"lines": [1, {"who": 2}]}}).keys() == ["b"], "damaged entries do no harm")
 
 
 func _who_talks_how() -> void:

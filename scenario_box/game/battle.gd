@@ -1945,7 +1945,8 @@ func _send(n: String, id: int, aim := []) -> void:
 		fallen = _groups[n].men.filter(field.may_get_up)
 		_groups[n] = _new_group(n)
 	var all := _place(n, aim[0] if not aim.is_empty() else Vector3.INF)
-	_groups[n].men.append_array(fallen)        # whom a medic helps up belongs to them again
+	for u in fallen:        # whom a medic helps up belongs to them again. One by one for the same reason as _all_steps in checker.gd
+		_groups[n].men.append(u)
 	if field.able(_units(n)).is_empty():
 		return _failed(id, "no_room", "Nobody of \"%s\" could be placed." % n)
 	if not all:

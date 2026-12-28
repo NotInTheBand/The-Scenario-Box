@@ -107,12 +107,12 @@ func _take_in(into: Control, key: String, field: Control) -> void:
 	into.add_child(window.parts.pair(_say(key), field))
 
 
-# What it is about, as it stands in the files.
+# What it is about, as it stands in the files. For several missions a first draft, until the maker has said something.
 func _said_about(is_one: bool) -> String:
 	if is_one and not _reader.scenarios.is_empty():
 		return _reader.words(_reader.scenarios.values()[0].get("about", "")).strip_edges()
 	var said = _json("mod.json").get("description", "")
-	return said if said is String and said != NOTHING_SAID else ""
+	return said if said is String and not said.strip_edges() in ["", NOTHING_SAID] else _packer().about_all(_reader)
 
 
 func _page() -> int:

@@ -167,7 +167,19 @@ func _idle() -> Array:
 
 
 func _is_sent(n: String) -> bool:
-	return JSON.stringify([mission.all_of("events"), mission.all_of("own_steps")]).contains("\"send\":\"%s\"" % n)
+	var all := [mission.all_of("events"), mission.all_of("own_steps")]
+	return JSON.stringify(all).contains("\"send\":\"%s\"" % n) or _is_picked(all, n, 0)
+
+
+# "Pick one of these by chance", which is sent afterwards by another name.
+static func _is_picked(what: Variant, n: String, deep: int) -> bool:
+	if deep > 24:
+		return false
+	if what is Array:
+		return what.any(func(one: Variant) -> bool: return _is_picked(one, n, deep + 1))
+	if what is Dictionary:
+		return what.get("pick") is Array and n in what.pick or what.values().any(func(one: Variant) -> bool: return _is_picked(one, n, deep + 1))
+	return false
 
 
 # Whoever lies in wait or stands there to be freed has to be there. One that comes later and that nobody sends would never be seen.
@@ -724,7 +736,7 @@ func _make_charge() -> void:
 	# The houses at its ends aren't what the charge is for.
 	var bridge: bool = desk.is_on_bridge("places." + values.place)
 	var falls: bool = not bridge and desk.has_building("places." + values.place)
-	var goal := {"do": "story", "text": say("charge.goal", what)}
+	var goal := {"do": "story", "text": say("charge.goal", what), "place": values.place}
 	if mission.led_by_players().size() > 1:
 		goal["side"] = side
 	var made: String = mission.name_of(mission.add("goals", goal, goal.text))

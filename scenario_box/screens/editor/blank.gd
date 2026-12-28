@@ -626,8 +626,8 @@ func _begin_talk(text: String, then: Callable) -> void:
 		window.toast(say("talk.far_away_speaks"))
 
 
-## Who speaks in the open trigger: somebody it names, or somebody of a group it is about. Otherwise the first there is, and null
-## if there is nobody.
+## Who speaks in the open trigger: somebody it names, or somebody of a group it is about. Otherwise one of the players' own,
+## and null if there is nobody: an enemy who happens to have a name doesn't report to the players, and the dead say nothing.
 func _likely_speaker() -> Variant:
 	var people: Array = mission.options("person").filter(func(one: Array) -> bool: return one[0] is String and not one[0].begins_with("$"))
 	var open: Variant = mission.entry(window.desk.chosen[0]) if window.desk.chosen.size() == 1 else null
@@ -637,6 +637,7 @@ func _likely_speaker() -> Variant:
 		for id in mission.ids("areas"):
 			if about.contains('"%s"' % mission.name_of(id)):
 				about += JSON.stringify(mission.entry(id))
+		people = people.filter(func(one: Array) -> bool: return not about.contains('"dead":"%s"' % one[0]))
 		for one in people:
 			if about.contains('"%s"' % one[0]):
 				return one[0]
@@ -648,7 +649,11 @@ func _likely_speaker() -> Variant:
 	for one in people:
 		if mission.entry("people." + one[0]) != null and mission.entry("people." + one[0]).get("side") in mission.led_by_players():
 			return one[0]
-	return people[0][0] if not people.is_empty() else null
+	# Then somebody of no side, such as a farmer.
+	for one in people:
+		if mission.entry("people." + one[0]) != null and mission.entry("people." + one[0]).get("side") == null:
+			return one[0]
+	return null
 
 
 # --- Writing -------------------------------------------------------------------------------------

@@ -254,6 +254,26 @@ func test_what_a_pack_of_several_is_about() -> void:
 	var said: Dictionary = packer().page(opened(folder))
 	same(said.summary, "Two nights (at) the river.", "what the maker said about all of it")
 	check(said.description.begins_with("[b]") and said.description.contains("\n\nTwo nights (at) the river.\n\n") and plain.summary != said.summary, "and at the top of the page")
+	# The maker's own words, wherever they stand already.
+	var other: Dictionary = one.duplicate(true)
+	other["about"] = "The second night."
+	FileAccess.open(folder + "/scenarios/second.json", FileAccess.WRITE).store_string(JSON.stringify(other))
+	var first: String = opened(folder).words(opened(folder).scenarios.cold_engine.about).strip_edges()
+	check(first != "", "the example says what it is about")
+	same(packer().about_all(opened(folder)), first, "without a campaign the first mission speaks for all")
+	DirAccess.make_dir_absolute(folder + "/campaigns")
+	var campaign := {"format": 1, "title": "Camp", "start": "b", "missions": {"b": {"scenario": "second", "next": []}, "a": {"scenario": "cold_engine", "next": []}}}
+	FileAccess.open(folder + "/campaigns/camp.json", FileAccess.WRITE).store_string(JSON.stringify(campaign))
+	change(folder + "/pack.json", {"campaigns": ["camp"]})
+	same(packer().about_all(opened(folder)), "The second night.", "with one, the mission it begins with")
+	change(folder + "/mod.json", {"description": "The second night."})
+	same(packer().page(opened(folder)).description.count("The second night."), 1, "which the page doesn't say twice")
+	for odd in [{"start": 4}, {"start": "none"}, {"missions": []}, {"missions": {"b": 1}}, {"about": 3}]:
+		FileAccess.open(folder + "/campaigns/camp.json", FileAccess.WRITE).store_string(JSON.stringify(campaign.merged(odd, true)))
+		packer().about_all(opened(folder))
+	campaign["about"] = "Two nights by the river."
+	FileAccess.open(folder + "/campaigns/camp.json", FileAccess.WRITE).store_string(JSON.stringify(campaign))
+	same(packer().about_all(opened(folder)), "Two nights by the river.", "or the campaign's own words")
 
 
 func test_what_the_maker_hears_before() -> void:
@@ -296,6 +316,14 @@ func test_hostile_and_odd_zips() -> void:
 	same(says([["camp.zip", "x"]]), "zip_in_zip", "a packed one inside")
 	same(says([["holiday.png", "x"]]), "no_scenario", "something else")
 	same(says(plain_pack("scenario_box")), "ours", "our own name")
+	var box := [["scenario_box/mod.json", "{\"id\": \"scenario_box\"}"], ["scenario_box/main.gd", "x"], ["README.txt", "x"]] + plain_pack("starters", "scenario_box/starters/")
+	for top in ["", "scenario_box/"]:
+		raw_zip(HERE + "/odd.zip", box.map(func(f): return [f[0].trim_prefix(top), f[1]]))
+		var found: Dictionary = shelf().look([HERE + "/odd.zip"], [], [])
+		same([found.packs, found.wrong.map(func(w): return w.why)], [[], ["the_box"]], "the Box itself is named, and nothing inside of it is offered")
+	raw_zip(HERE + "/odd.zip", box + plain_pack())
+	var both: Dictionary = shelf().look([HERE + "/odd.zip"], [], [])
+	same([both.packs.map(func(p): return p.id), both.wrong.map(func(w): return w.why)], [["camp"], ["the_box"]], "a scenario beside it still is")
 	same(says(plain_pack("CON!", "CON!/")), "", "a name that can't be used gives way to the file's")
 	same(DirAccess.get_files_at(HERE), PackedStringArray(["odd.zip"]), "nothing was written elsewhere")
 	for text in ["", "PK", "x".repeat(70000)]:

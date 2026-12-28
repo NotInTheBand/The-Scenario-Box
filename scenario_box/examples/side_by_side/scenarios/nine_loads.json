@@ -1,6 +1,7 @@
 {
   "format": 1,
   "version": "0.1",
+  "desk": { "demo": "nine_loads" },
   "title": "@loads.title",
   "about": "@loads.about",
   "minutes": 12,
@@ -380,6 +381,7 @@
       ]
     },
     "truck_1_loads": {
+      "name": "Truck 1 takes a load",
       "folder": "Each truck, there and back",
       "when": {
         "all": [
@@ -432,6 +434,7 @@
       ]
     },
     "truck_1_unloads": {
+      "name": "Truck 1 brings it over",
       "folder": "Each truck, there and back",
       "when": { "all": [{ "value": "truck_1_full" }, { "enters": "far_bank", "who": "truck_1" }] },
       "stays_true": "0:05",
@@ -775,6 +778,7 @@
       "do": [{ "talk": "rush_soon", "meanwhile": true }, { "wait": "0:30" }, { "send": "rush" }]
     },
     "more_time_is_asked": {
+      "name": "More time for the bridge",
       "folder": "Buttons for the players",
       "when": {
         "all": [
@@ -843,6 +847,7 @@
       "do": [{ "set": "over", "to": true }]
     },
     "the_bridge_goes_up": {
+      "name": "The bridge goes up, and the score counts",
       "folder": "The end",
       "when": { "value": "over" },
       "do": [
@@ -909,6 +914,7 @@
   "endings": { "all_nine": { "result": "won", "title": "@loads.end.nine.title", "text": "@loads.end.nine" } },
   "own_steps": {
     "signs": {
+      "name": "What each village still has",
       "folder": "Own steps",
       "note": "What each village still has, on its sign.",
       "do": [

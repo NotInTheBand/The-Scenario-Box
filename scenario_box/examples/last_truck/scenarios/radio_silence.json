@@ -1,6 +1,7 @@
 {
   "format": 1,
   "version": "0.1",
+  "desk": { "demo": "radio_silence" },
   "title": "@radio_silence.title",
   "about": "@radio_silence.about",
   "minutes": 14,
@@ -396,6 +397,7 @@
       "do": [{ "talk": "noise_offer" }]
     },
     "noise": {
+      "name": "A noise draws the patrol away",
       "folder": "A noise draws them away",
       "when": { "all": [{ "called": "@radio_silence.call.noise" }, { "after": "0:35" }, { "not": { "value": "alarm" } }, { "not": { "value": "down" } }] },
       "do": [
@@ -408,6 +410,7 @@
       "note": "It clears the west side for a while. The price: the reserve comes sooner once somebody raises the alarm"
     },
     "somebody_sees_them": {
+      "name": "A guard notices them",
       "folder": "Unseen, or an alarm",
       "when": { "all": [{ "notices": "east", "what": "west", "at_least": 2 }, { "not": { "value": "alarm" } }] },
       "repeat": { "rest": "0:05" },
@@ -427,6 +430,7 @@
       "note": "Whoever sees them needs a moment to call. A quick player can prevent it"
     },
     "alarm": {
+      "name": "What an alarm brings",
       "folder": "Unseen, or an alarm",
       "when": { "value": "alarm" },
       "do": [
@@ -502,6 +506,7 @@
       ]
     },
     "he_is_caught": {
+      "name": "The man at the radio is caught",
       "folder": "The man at the radio",
       "when": {
         "all": [

@@ -266,7 +266,7 @@ func _goals(into: ScrollContainer) -> void:
 	into.add_child(list)
 	if told.goals.is_empty():
 		list.add_child(look.label(look.say("pause.no_goals"), 15, look.FAINT))
-	for goal in told.goals:
+	for goal in look.main_first(told.goals):
 		var row: HBoxContainer = look.row(12)
 		row.add_child(look.mark(goal.state, {done = look.GOOD, failed = look.THEIRS}.get(goal.state, look.GOLD), 18))
 		var both: VBoxContainer = look.column(1)

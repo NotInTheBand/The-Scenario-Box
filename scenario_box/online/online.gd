@@ -41,6 +41,7 @@ var _job: RefCounted                 # the check of a pack that a host sent, or 
 var _quiet := false                  # the player has been told that nothing comes
 var _ended := false                  # the story came to its end, so nobody wonders why the battle is over
 var _why := ""                       # why it is over, for the window that opens afterwards
+var _stopped := false                # the host has had enough of waiting for the others
 var _here := false                   # the host knows that this computer is in the battle
 
 
@@ -319,7 +320,14 @@ func may_go_on() -> bool:
 
 ## Why the host's battle doesn't have to wait any longer: the game gave up opening the match, so nobody will ever be in.
 func broke_off() -> String:
+	if _stopped:
+		return "You stopped waiting, so the battle wasn't started."
 	return "The match couldn't be opened for the others. The lobby is still there, so you can try again." if is_in() and lobby.state() == "open" else ""
+
+
+## The host doesn't want to wait for the others any longer, and not to play without them either.
+func stop_waiting() -> void:
+	_stopped = true
 
 
 ## What the engine says. False if it isn't for the player at this computer.
@@ -412,6 +420,7 @@ func _room_said(message: Dictionary) -> void:
 			window.emit({"m": "note" if is_in() else "out", "text": message.text})
 		"play_host":
 			log_line.emit("A match together begins, as its host.")
+			_stopped = false
 			start.emit(message)
 		"play_guest":
 			var r = open_pack.call(message.pack)

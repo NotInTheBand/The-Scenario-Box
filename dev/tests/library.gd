@@ -474,6 +474,25 @@ func test_checked_beside_the_game() -> void:
 
 
 ## Open packs take a lot of memory, so only some stay open. Their entries stay.
+func test_checked_before_the_page_opens() -> void:
+	var lib = library()
+	var places := [{"folder": PACKS[0], "name": "Night Bridge"}, {"folder": "res://not_there", "name": "Nothing"}]
+	lib.prepare(places)
+	check(lib.is_busy(), "it begins before anybody asks for the list")
+	var until := Time.get_ticks_msec() + 60000
+	while lib.is_busy() and Time.get_ticks_msec() < until:
+		lib.tick()
+		OS.delay_msec(1)
+	lib.rest()
+	lib.patience = 0
+	check(not lib.entries(places, []).any(func(e): return e.has("checking")), "and then the page has everything at once")
+	lib = library()
+	lib.prepare(places)
+	lib.rest()
+	lib.tick()
+	check(not lib._known.values().any(func(k): return k.is == "now"), "a battle that begins meanwhile has the cores for itself")
+
+
 func test_not_every_pack_stays_open() -> void:
 	var places := []
 	for i in 4:
@@ -574,7 +593,9 @@ func quick(folder: String, what: String) -> void:
 
 func test_progress() -> void:
 	var lib := library()
+	check(not lib.has_played(), "nobody has played anything")
 	check(lib.remember("p", "a", "won", true, 90.0), "it is written down")
+	check(lib.has_played() and library().has_played(), "now somebody has, also in the next game")
 	check(lib.remember("p", "a", "lost", false, 10.0), "and again")
 	check(library().remember("p", "b", "won", true, 5.0), "by the next game, too")
 	var p = read(lib.progress_file)

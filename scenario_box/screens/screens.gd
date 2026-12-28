@@ -790,7 +790,7 @@ func _new_briefing(shown: Dictionary) -> CanvasLayer:
 func _briefing_of_play(heard := true) -> Dictionary:
 	var data := _table(_play.data)
 	var plan: Dictionary = _table(_play.get("plan")).duplicate()
-	var shown := {scenario = _words(data.get("title", "")), cover = look.cover(_play.get("pack", ""), _play.get("scenario", "")), lines = [], goals = [], troops = _troops(), facts = "", plan = plan}
+	var shown := {scenario = _words(data.get("title", "")), lines = [], goals = [], troops = _troops(), facts = "", plan = plan}
 	if int(data.get("minutes", 0)) > 0:
 		shown.facts = look.say("page.minutes", {count = int(data.minutes)})
 	plan.drawings = []
@@ -840,7 +840,8 @@ func _units_of(seat: String) -> String:
 		for unit in group.get("units", []) if group.get("units") is Array else []:
 			var kind := str(unit).get_slice(":", 0)
 			var own := _table(_table(data.get("unit_types")).get(kind))
-			var name := _words(own.name) if own.has("name") else str(_table(_play.get("units")).get(kind, kind))
+			# As the maker wrote it, or as `unit_types` in the reader says it for a battle.
+			var name := _words(own.get("name", own.get("says", ""))) if own.has("name") or own.has("says") else str(_table(_play.get("units")).get(kind, kind))
 			count[name] = count.get(name, 0) + 1
 	return ", ".join(count.keys().map(func(name: String) -> String: return name if count[name] == 1 else look.say("briefing.several", {name = name, count = count[name]})))
 
@@ -1044,7 +1045,6 @@ func _end(message: Dictionary) -> void:
 		shown.losses = {ours = _table(losses[side]), theirs = theirs}
 	if message.get("warning", "") != "":
 		shown.warning = str(message.warning)
-	shown.cover = look.cover(_play.get("pack", ""), _play.get("scenario", ""))
 	if message.get("record") is Dictionary:
 		shown.record = message.record
 	if str(message.get("next", "")) != "":
@@ -1161,12 +1161,28 @@ func _waiting(key: String) -> void:
 	pane.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	pane.offset_top = 108
 	pane.custom_minimum_size.x = 420 * (1.0 + (look.big - 1.0) * 0.6)
-	pane.add_child(look.paragraph(look.say(key), 3, 15, look.INK, 500))
+	var words: Label = look.paragraph(look.say(key), 3, 15, look.INK, 500)
+	if key == "wait.players":
+		var all: VBoxContainer = look.column(10)
+		all.add_child(words)
+		all.add_child(_way_back())
+		pane.add_child(all)
+	else:
+		pane.add_child(words)
 	_wait.add_child(pane)
 	add_child(_wait)
 
 
 # While a battle is made ready: what comes, and how far it is. So nobody looks at half a battlefield, or at the page between two missions.
+# Nobody knows how long another computer takes, so there is a way back while waiting for one.
+func _way_back() -> Button:
+	var stop: Button = look.button(look.say("together.trouble.stop"))
+	stop.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	stop.pressed.connect(func() -> void: said.emit({"m": "leave"}))
+	stop.tree_entered.connect(func() -> void: stop.grab_focus.call_deferred())
+	return stop
+
+
 func _draw_curtain(message: Dictionary) -> void:
 	if message.is_empty():
 		_remove(_curtain)
@@ -1201,13 +1217,8 @@ func _draw_curtain(message: Dictionary) -> void:
 		all.add_child(words)
 		_curtain.set_meta("words", words)
 		if message.part == "join":
-			# Nobody knows how long another computer takes, so there is always a way back.
-			var stop: Button = look.button(look.say("together.trouble.stop"))
-			stop.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-			stop.pressed.connect(func() -> void: said.emit({"m": "leave"}))
 			all.add_child(look.gap(6))
-			all.add_child(stop)
-			stop.grab_focus.call_deferred()
+			all.add_child(_way_back())
 		add_child(_curtain)
 	_curtain.get_meta("words").text = look.say("wait." + str(message.part), {"host": look.plain(message.get("host", ""), 40)})
 	_curtain.get_meta("bar").set_meta("share", clampf(float(message.get("share", 0.0)), 0.04, 1.0))

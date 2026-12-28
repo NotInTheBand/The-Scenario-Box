@@ -432,10 +432,6 @@ func _pick(can: Array, i: int) -> void:
 	_put("scenario", [i, with_eye], func(box: Control) -> void:
 		if i < 0:
 			return
-		var cover: Texture2D = look.cover(can[i].pack, can[i].scenario)
-		if cover != null and look.big < 1.3:
-			box.add_child(look.stand(cover, Vector2(0, 170)))
-			box.add_child(look.gap(14))
 		box.add_child(look.paragraph(can[i].title, 2, 28, look.INK, 660))
 		box.add_child(look.gap(6))
 		var facts: String = look.facts(can[i])

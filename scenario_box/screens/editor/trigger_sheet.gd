@@ -360,7 +360,14 @@ func fill_blank(chip: Control, bit: Dictionary, and_next := false) -> void:
 			desk.spots = [step]
 			desk.chosen_changed.emit()
 		else:
-			mission.put_in(trigger, spot, value)
+			mission._as_one(window._say("do.change"), func() -> void:
+				mission.put_in(trigger, spot, value)
+				mission.call_copy(trigger, bit.value, value)
+				# Whoever is sent in can't stand there already. Those that were marked as "there from the start" come later from now on.
+				var sent: Variant = mission.entry("groups." + str(value)) if bit.field == "send" else null
+				if sent is Dictionary and not mission._yes(sent.get("waits")) and not (holder is Dictionary and mission._yes(holder.get("anew"))):
+					mission.change("groups." + str(value), {"waits": true})
+					window.toast(window._say("then.comes_later", {"who": mission.title("groups." + str(value))})))
 		if and_next:
 			next_blank(step), not bit.field in must, window.blanks_for(bit.kind, bit.field, tell.about(word, part) if word != "" else {}), str(bit.field))
 
@@ -561,6 +568,9 @@ func fresh(word: String, part: String) -> Dictionary:
 				out[key] = str(some[0])
 	if word == "countdown":
 		out["for"] = "5:00"
+	# Whoever counts, counts one at a time.
+	if word == "add" and part == "steps":
+		out["by"] = 1
 	# What a step finds needs a name for the steps after it. Nobody has to think of one.
 	if part == "steps" and NAMED.has(word):
 		out["as"] = _free_name(NAMED[word])
@@ -608,6 +618,17 @@ func add_condition(near: Rect2) -> void:
 		var spot: String = mission.add_condition(trigger, entry)
 		_choose_step(spot)
 		next_blank(spot))
+
+
+## Asks for a condition that is enough instead of the one at `spot`.
+func add_or(spot: String, near: Rect2) -> void:
+	var trigger := id
+	ask_word("conditions", near, func(entry: Dictionary) -> void:
+		window.filling(trigger)
+		var there: String = mission.add_or(trigger, spot, entry)
+		if there != "":
+			_choose_step(there)
+			next_blank(there))
 
 
 func _choose_step(spot: String) -> void:
@@ -793,6 +814,7 @@ func open_step_menu(spot: String, at: Vector2) -> void:
 	var all := []
 	if condition:
 		all.append(["menu.not", func() -> void: turn_condition(spot)])
+		all.append(["menu.or_else", add_or.bind(spot, Rect2(at, Vector2.ZERO))])
 	else:
 		all.append(["menu.step_after", add_after.bind(spot)])
 		all.append(["menu.up", shift_step.bind(spot, -1)])

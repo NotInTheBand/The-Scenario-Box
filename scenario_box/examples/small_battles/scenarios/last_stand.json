@@ -1,6 +1,7 @@
 {
   "format": 1,
   "version": "0.1",
+  "desk": { "demo": "last_stand" },
   "title": "@stand.title",
   "about": "@stand.about",
   "minutes": 8,
@@ -317,6 +318,7 @@
       ]
     },
     "first": {
+      "name": "The first attack",
       "folder": "Three attacks",
       "when": { "ran_out": "to_first" },
       "do": [
@@ -334,6 +336,7 @@
       "do": [{ "wait": "0:04" }, { "talk": "first_beaten" }]
     },
     "second": {
+      "name": "The second attack",
       "folder": "Three attacks",
       "when": {
         "any": [{ "all": [{ "after": "1:15", "since": "first" }, { "gone": "first_wave" }] }, { "after": "2:15", "since": "first" }]
@@ -353,6 +356,7 @@
       "do": [{ "wait": "0:04" }, { "talk": "second_beaten" }]
     },
     "third": {
+      "name": "The third attack",
       "folder": "Three attacks",
       "when": {
         "any": [{ "all": [{ "after": "1:30", "since": "second" }, { "gone": "second_wave" }] }, { "after": "2:30", "since": "second" }]
@@ -404,6 +408,7 @@
       "do": [{ "fail": "clear_wood" }, { "talk": "wood_around" }]
     },
     "shells_north": {
+      "name": "Shells on the north field",
       "folder": "Buttons for the player",
       "when": { "all": [{ "called": "@stand.call.north" }, { "value": "shells", "at_least": 1 }] },
       "repeat": { "rest": "0:20", "most": 2 },
@@ -460,6 +465,7 @@
       ]
     },
     "bell": {
+      "name": "The player rings the bell",
       "folder": "Buttons for the player",
       "note": "The relief hurries, but the enemy's mortar hears the bell, too",
       "off": true,

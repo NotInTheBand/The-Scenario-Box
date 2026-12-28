@@ -260,7 +260,7 @@ func _nobody_starts(f: Dictionary, _name: String) -> Array:
 	if not _is_there(id):
 		return []
 	return [[say("goal_at_once"), func() -> void: mission.change(id, {"waits": null})],
-		[say("trigger_starts"), func() -> void: _trigger("then.start", {"goal": mission.title(id)}, LATER, {"start": mission.name_of(id)})]]
+		[say("ask_when"), func() -> void: window.quick.ask_when(id)]]
 
 
 func _nobody_plays(f: Dictionary, _name: String) -> Array:
@@ -428,7 +428,10 @@ func _rounds(f: Dictionary, _name: String) -> Array:
 
 
 func _stage_out(_f: Dictionary, name: String) -> Array:
-	return [[say("take_out"), func() -> void: mission.set_stages(mission.stages().filter(func(one: Variant) -> bool: return one != name))]] if mission.uses_stage(name).is_empty() else []
+	var out := [[say("ask_when"), func() -> void: window.quick.ask_when("stages." + name)]]
+	if mission.uses_stage(name).is_empty():
+		out.append([say("take_out"), func() -> void: mission.set_stages(mission.stages().filter(func(one: Variant) -> bool: return one != name))])
+	return out
 
 
 # --- Goals and values

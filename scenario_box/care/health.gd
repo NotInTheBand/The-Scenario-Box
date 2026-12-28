@@ -18,6 +18,7 @@ var _found := {}                 # part -> [what is gone], once asked
 ## `eye` is Gods Eye View, or null.
 func setup(battle: Node, online: Node, eye: Node = null) -> void:
 	field = battle.field
+	_found = {}
 	_asks = {"battles": battle.field.missing, "senses": battle.noticing.missing, "people": battle.people.missing, "supplies": battle.supplies.missing, "buildings": battle.buildings.missing, "mines": battle.mines.missing, "moving": battle.hand.missing, "leading": battle.reins.missing, "unit_types": battle.types.missing,
 		"map_works": battle.land.missing, "map_things": battle.land.missing_things, "bridges": battle.land.missing_bridges, "drawn_maps": battle.maps.missing.bind(true), "hills": battle.maps.missing_hills, "fords": battle.maps.missing_fords, "fields": battle.maps.missing_fields, "walking": battle.land.missing_for_looking, "together": online.lobby.missing,
 		"gods_eye": func() -> Array: return eye.view.missing() + eye.units.missing() if eye != null and eye.view != null and eye.units != null else [],

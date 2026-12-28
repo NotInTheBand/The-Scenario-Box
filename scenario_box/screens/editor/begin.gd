@@ -102,7 +102,9 @@ func _row(one: Array, group: ButtonGroup, field: LineEdit) -> Button:
 		if field.text == _suggested:
 			_suggested = one[1] if not one[0] in ["", "guided"] else look.say("map.new.name")
 			field.text = _suggested
-		field.grab_focus())
+		field.grab_focus()
+		if field.text == _suggested:
+			field.select_all())
 	return made
 
 

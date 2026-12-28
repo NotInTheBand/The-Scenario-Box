@@ -10,6 +10,9 @@ const HEAD := 29.0
 const IN_ROW := 3                   # steps in one row, beside "When"
 const CARD := Vector2(262, 128)     # in the overview all are the same size, so that only those in view have to be made
 const FRAME := 38.0
+const BETWEEN := 22.0               # between two frames, and between two columns of them
+const BESIDE := 60.0
+const SHAPE := 1.35                 # as wide to its height as the room for it in a usual window
 const COLOURS := {"when": Color(0.17, 0.25, 0.36), "if": Color(0.29, 0.24, 0.15), "": Color(0.155, 0.17, 0.185)}
 const YES := Color(0.55, 0.8, 0.6)
 const ELSE := Color(0.95, 0.66, 0.36)
@@ -292,32 +295,81 @@ func _lay_out_all() -> void:
 	if by.has(""):
 		names.append("")
 	var y := 0.0
+	var open := []                 # the size of each frame as if it were open
 	for n in names:
 		var closed: bool = _closed.has(n)
 		var most := Vector2(CARD.x, 0)
+		var places := _places(by[n])
+		for id in by[n]:
+			var at := Vector2(14 + places[id][0] * (CARD.x + 84), y + FRAME + places[id][1] * (CARD.y + 18))
+			_cards[id] = {"at": at, "size": CARD, "card": null, "in": n}
+			most = most.max(Vector2(at.x - 14 + CARD.x, at.y - y - FRAME + CARD.y))
+		open.append(most + Vector2(28, FRAME + 16))
 		if closed:
 			for id in by[n]:
 				_cards[id] = {"at": Vector2(14, y + 5), "size": Vector2(CARD.x, 28), "card": null, "in": n}
 			most.y = -16
-		else:
-			var places := _places(by[n])
-			for id in by[n]:
-				var at := Vector2(14 + places[id][0] * (CARD.x + 84), y + FRAME + places[id][1] * (CARD.y + 18))
-				_cards[id] = {"at": at, "size": CARD, "card": null, "in": n}
-				most = most.max(Vector2(at.x - 14 + CARD.x, at.y - y - FRAME + CARD.y))
 		_folders.append({"name": n, "count": by[n].size(), "closed": closed, "rect": Rect2(0, y, most.x + 28, most.y + FRAME + 16)})
 		y += most.y + FRAME + 16 + 22
-	# Frames of the same width look calmer.
-	var wide := 0.0
-	for f in _folders:
-		wide = maxf(wide, f.rect.size.x)
-	for f in _folders:
-		f.rect.size.x = wide
+	_beside_each_other(open)
 	for l in _links:
 		var from := "events." + str(l.from)
 		var to := "events." + str(l.to)
 		if _cards.has(from) and _cards.has(to) and not (_cards[from].in == _cards[to].in and _closed.has(_cards[from].in)):
 			_wires.append({"from": from, "to": to, "colour": LINE, "text": _link_text(l), "down": false})
+
+
+# One frame below the other would be a tall, thin tower with many folders. So they stand in columns, read from top to bottom, as
+# many as fill a window best. `open` decides that, so that closing one moves only those below it.
+func _beside_each_other(open: Array) -> void:
+	var tallest := 0.0
+	var total := 0.0
+	for one: Vector2 in open:
+		tallest = maxf(tallest, one.y)
+		total += one.y + BETWEEN
+	var best := []
+	var least := INF
+	for i in 24:
+		var columns := _columns(open, lerpf(tallest, total, i / 23.0))
+		var whole := Vector2.ZERO
+		for column: Array in columns:
+			var high := 0.0
+			var wide := 0.0
+			for at: int in column:
+				high += open[at].y + BETWEEN
+				wide = maxf(wide, open[at].x)
+			whole = Vector2(whole.x + wide + BESIDE, maxf(whole.y, high))
+		var needs := maxf(whole.x / SHAPE, whole.y)
+		if needs < least:
+			least = needs
+			best = columns
+	var x := 0.0
+	for column: Array in best:
+		var up: float = _folders[column[0]].rect.position.y
+		var wide := 0.0
+		for at: int in column:
+			wide = maxf(wide, _folders[at].rect.size.x)
+		for at: int in column:
+			# Frames of the same width look calmer.
+			_folders[at].rect.size.x = wide
+			_folders[at].rect.position += Vector2(x, -up)
+			for one: Dictionary in _cards.values():
+				if one.in == _folders[at].name:
+					one.at += Vector2(x, -up)
+		x += wide + BESIDE
+
+
+# The frames in order, as many in a column as fit into `high`.
+static func _columns(open: Array, high: float) -> Array:
+	var columns := [[]]
+	var y := 0.0
+	for i in open.size():
+		if y > 0.0 and y + open[i].y > high + 0.5:
+			columns.append([])
+			y = 0.0
+		columns[-1].append(i)
+		y += open[i].y + BETWEEN
+	return columns
 
 
 ## Where each trigger stands, as [column, row]: right of all it waits for, and near them. Those without a line stand below,
@@ -463,8 +515,15 @@ func _from_afar(card: Control) -> void:
 		one.visible = far != one.has_meta("near")
 	if far:
 		var large: Label = card.get_node("Large")
-		large.add_theme_font_size_override("font_size", mini(roundi(sheet.look.px(12) / zoom), 40))
-		large.size = CARD - Vector2(20, 12)
+		var room := CARD - Vector2(20, 12)
+		var letters := mini(roundi(sheet.look.px(12) / zoom), 40)
+		if large.get_meta("letters", 0) != letters:
+			large.set_meta("letters", letters)
+			# A long name gets smaller letters, so that it stays on its card.
+			while letters > 16 and large.get_theme_font("font").get_multiline_string_size(large.text, HORIZONTAL_ALIGNMENT_LEFT, room.x, letters).y > room.y:
+				letters -= 2
+			large.add_theme_font_size_override("font_size", letters)
+		large.size = room
 
 
 # --- The camera ----------------------------------------------------------------------------------
@@ -570,7 +629,7 @@ func _draw_lines() -> void:
 		var text: String = f.name if f.name != "" else say("list.no_folder")
 		if f.closed:
 			text += "  (%d)" % f.count
-		_lines.draw_string(sheet.look.font(620), f.rect.position + Vector2(14, 25), text.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, f.rect.size.x - 30, 12, sheet.look.FAINT)
+		_lines.draw_string(sheet.look.font(620), f.rect.position + Vector2(14, 25), text.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, f.rect.size.x - 30, clampi(roundi(12.0 / zoom), 12, 26), sheet.look.FAINT)
 	var here := seen().grow(60)
 	var near: String = sheet.desk.chosen[0] if sheet.id == "" and not sheet.desk.chosen.is_empty() else ""
 	var said := []
@@ -582,8 +641,12 @@ func _draw_lines() -> void:
 		if not here.intersects(Rect2(a, Vector2.ONE).expand(b).grow(30)):
 			continue
 		var colour: Color = wire.colour
+		# Lines from one folder to another would hide the cards in a long mission, so they stand back until one of their ends is chosen.
+		var across: bool = sheet.id == "" and _cards[wire.from].in != _cards[wire.to].in
 		if near != "" and near != wire.from and near != wire.to:
-			colour.a = 0.3
+			colour.a = 0.1 if across else 0.3
+		elif near == "" and across:
+			colour.a = 0.2
 		if sheet.id != "" and not wire.down and b.x < a.x and b.y > a.y + HEAD:
 			_to_next_row(_lines, a, b, _cards[wire.to].at.y - GAP.y * 0.75, colour)
 		else:

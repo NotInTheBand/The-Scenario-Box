@@ -15,7 +15,7 @@ from PIL import Image
 
 ART = Path(__file__).resolve().parents[2] / "scenario_box/art"
 KINDS = {                       # folder, largest size, most bytes
-    "cover": ("pages", (720, 486), 240_000),      # the page shows it about 500 wide. Under 256 colours olive green turns brown
+    "cover": ("pages", (320, 216), 60_000),       # shown about 112 wide. Under 256 colours olive green turns brown
     "face": ("people", (300, 360), 45_000),
     "piece": ("editor", (224, 224), 22_000),
 }

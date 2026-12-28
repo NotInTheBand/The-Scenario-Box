@@ -1,6 +1,7 @@
 {
   "format": 1,
   "version": "0.1",
+  "desk": { "demo": "he_knows_where" },
   "title": "@dorn.title",
   "about": "@dorn.about",
   "minutes": 10,
@@ -280,6 +281,7 @@
   },
   "events": {
     "hide_him": {
+      "name": "Which house he is in",
       "folder": "Start",
       "when": { "after": "0:01" },
       "do": [
@@ -313,6 +315,7 @@
       ]
     },
     "listen": {
+      "name": "Listen to their radio",
       "folder": "Finding out where he is",
       "note": "Knowledge for time: the longer they talk on the radio, the sooner the car comes",
       "when": {
@@ -568,6 +571,7 @@
       "do": [{ "if": { "not": { "value": "caught" } }, "then": [{ "talk": "car_down" }] }]
     },
     "gives_up": {
+      "name": "He gives up",
       "folder": "Caught",
       "when": {
         "all": [
@@ -615,6 +619,7 @@
       ]
     },
     "gives_up_hurt": {
+      "name": "He gives up, wounded",
       "folder": "Caught",
       "when": {
         "all": [

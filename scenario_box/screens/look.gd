@@ -30,6 +30,8 @@ const STRONG := {
 ## Sizes are for a window 900 high. The game scales its interface to the real one.
 const EDGE := 72.0
 
+static var _odd: RegEx           # a letter that `plain` may have to change
+
 var words := {}
 var language: RefCounted          # format/language.gd, null for English only
 ## How large the player wants text, 1 for normal. Every size goes through `px`.
@@ -49,6 +51,7 @@ var art := true
 var _usual := {}
 var _base: Font
 var _fonts := {}
+var _signs: SystemFont
 var _tag := {}
 
 
@@ -224,6 +227,15 @@ func font(weight := 450, spacing := 0) -> Font:
 			system.font_weight = weight
 			made.base_font = system
 		made.spacing_glyph = spacing
+		# A sign that the game's font lacks, such as a tick, is looked for in all fonts of the PC, and that anew for each text. One that is
+		# named here is found at once. What isn't in it either is looked for as before.
+		if _signs == null:
+			_signs = SystemFont.new()
+			_signs.font_names = ["Segoe UI Symbol", "Apple Symbols", "DejaVu Sans"]
+			_signs.allow_system_fallback = false
+		var others: Array[Font] = made.base_font.fallbacks.duplicate()
+		others.append(_signs)
+		made.fallbacks = others
 		_fonts[key] = made
 	return _fonts[key]
 
@@ -241,8 +253,13 @@ func again(text) -> String:
 ## Makes text from a scenario fit to show: one paragraph style, no invisible characters
 ## that could hide or reorder words, and never endless.
 static func plain(text: Variant, most := 600) -> String:
+	if _odd == null:
+		_odd = RegEx.create_from_string("[^\\x{20}-\\x{7e}\\x{a0}-\\x{200a}\\x{2010}-\\x{2027}\\x{202f}-\\x{205f}\\x{2070}-\\x{fefe}\\x{ff00}-\\x{10ffff}]")
+	var short := str(text).left(most)
+	if _odd.search(short) == null:      # nearly every text, and letter by letter takes long
+		return short.strip_edges()
 	var out := ""
-	for c in str(text).left(most):
+	for c in short:
 		var u := c.unicode_at(0)
 		if u == 10:
 			out += "\n"
@@ -683,6 +700,12 @@ func group(text: String) -> Label:
 	var made := heading(text, ACCENT.lerp(FAINT, 0.35))
 	made.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	return made
+
+
+## Goals the way every list has them: what wins the battle first, then the extras, both in the maker's order.
+func main_first(goals: Array) -> Array:
+	return goals.filter(func(goal: Dictionary) -> bool: return not goal.get("optional", false)) \
+		+ goals.filter(func(goal: Dictionary) -> bool: return goal.get("optional", false))
 
 
 ## A small sign on the upper edge of a button. It takes no room and stays clear of the button's own words.

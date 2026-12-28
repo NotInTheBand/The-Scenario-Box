@@ -79,6 +79,8 @@ func _as_shown(name: String) -> String:
 	for part in ["people", "groups", "places", "goals", "talks", "events", "values", "posts", "seats", "unit_types"]:
 		if desk.edits != null and mission.all_of(part).has(name):
 			return desk.title_of("%s.%s" % [part, name])
+	if desk.edits != null and name in mission.stages():
+		return mission.shown("stage", name)
 	return _say("field." + name) if look.words.has("map.field." + name) else name
 
 
@@ -139,6 +141,11 @@ var last_try: RefCounted:
 		if last_try == null:
 			last_try = _put_in("last_try")
 		return last_try
+var lesson: RefCounted:
+	get:
+		if lesson == null:
+			lesson = _put_in("lesson")
+		return lesson
 var leads: RefCounted
 var mend: RefCounted:
 	get:
@@ -978,6 +985,7 @@ func _make_right() -> Control:
 	leads = scripts.leads.new()
 	leads.window = self
 	advice = scripts.advice.new()
+	desk.advice = advice
 	missions = scripts.missions.new()
 	missions.window = self
 	begin = scripts.begin.new()
@@ -1374,13 +1382,14 @@ func _process(seconds: float) -> void:
 		_wait_check -= seconds
 		if _wait_check < 0.0:
 			check()
-			if _tests_late:
-				_tests_late = false
-				tests.start_again()
+	# In pictures of their own: getting ready takes as long as the check itself.
+	elif _tests_late and _wait_check < 0.0 and not hand.busy() and not _is_pressing():
+		_tests_late = false
+		tests.start_again()
+	elif tests.go_on():
+		tests_changed()
 	_follow_helper(seconds)
 	dry.go_on(seconds)
-	if tests.go_on():
-		tests_changed()
 	# The game can't look at another map while it shows one.
 	if _wait_survey >= 0.0 and not hand.busy() and not mode in ["walking", "loading"]:
 		_wait_survey -= seconds
@@ -1733,14 +1742,22 @@ func set_work(now: String) -> void:
 	view.work = now
 	if now == "mission":
 		_list_kind = "things"
+	_all_comes = true
 	desk.set_work(now)
+	_all_comes = false
 	_show_field()
 	refresh_all()
+	if mode == "walking":
+		_show_hint()
+	_show_row()
 	_wait_check = 0.0
 
 
+var _all_comes := false              # everything is about to be filled anyway
+
+
 ## What has no place on the map gets a sheet over it. The map keeps its place and size behind it.
-func _fill_mission() -> void:
+func _fill_mission(with_sheet := true) -> void:
 	var on: bool = desk.edits != null and not mode in ["loading", "dry"] and desk.has_sheet(desk.layer) and _pick.is_empty()
 	_mission_sheet.visible = on
 	_side_box.modulate.a = 0.0 if mode == "dry" else 1.0
@@ -1753,7 +1770,8 @@ func _fill_mission() -> void:
 	_find.placeholder_text = _say("list.find" if desk.work == "map" else "list.find_all")
 	if on:
 		_where.visible = false           # it tells where the pointer is on the map
-		_mission_sheet.fill()
+		if with_sheet:
+			_mission_sheet.fill()
 
 
 ## Asks for a click on something of this kind. `done` gets its name, or a new area for a click on empty ground.
@@ -2167,7 +2185,7 @@ func _draw_tile(on: Control, which: String, kind: String) -> void:
 
 func _draw_sign(on: Control, which: String, kind: String, middle: Vector2) -> void:
 	if which == "groups":
-		symbols.group(on, {"kind": kind, "base": mission.kind_of_unit(kind), "side": desk.side}, middle, 0.35)
+		symbols.group(on, {"kind": mission.kind_of_unit(kind), "side": desk.side}, middle, 0.35)
 		return
 	var clear: bool = symbols.is_clear()
 	if clear and which == "buildings" and parts.icons.has("building." + kind):
@@ -2737,8 +2755,9 @@ func choose_thing(id: String, spot := "") -> void:
 		set_work("mission" if mission.part_of(id) != "" else "map")
 	stop_picking()
 	desk.choose([id])
-	if spot != "":
-		desk.spots = [spot]
+	# The trigger that is open already: from now on Del means all of it, no longer the step that was chosen in it.
+	if spot != "" or not desk.spots.is_empty():
+		desk.spots = [spot] if spot != "" else []
 		desk.chosen_changed.emit()
 	if not desk.has_sheet(desk.layer):
 		look_at_thing(id)
@@ -3459,6 +3478,7 @@ func _mark_chosen() -> void:
 
 
 func _chosen_changed() -> void:
+	var here_too: bool = not desk.more_comes and not _all_comes
 	if _no_longer_writing():
 		check.call_deferred()
 	hand.point = -1
@@ -3466,8 +3486,9 @@ func _chosen_changed() -> void:
 	view.refresh()
 	if found.size() > 1 and _problems_for != desk.chosen:
 		_fill_problems.call_deferred()          # later, because the click may have been on one of them
-	_details.fill()
-	if _mission_sheet.visible:
+	if here_too:
+		_details.fill()
+	if here_too and _mission_sheet.visible:
 		_mission_sheet.fill()
 	for row in _list.get_children():
 		if row.has_meta("id"):
@@ -3478,11 +3499,14 @@ func _chosen_changed() -> void:
 
 
 func _layer_changed() -> void:
-	_fill_mission()
+	if _all_comes:
+		return
+	_fill_mission(not desk.more_comes)
 	_fill_layers()
 	_fill_strip()
 	_fill_list()
-	_details.fill()
+	if not desk.more_comes:
+		_details.fill()
 	_show_field()
 	view.refresh()
 	if mode == "walking":
@@ -4502,6 +4526,9 @@ func _open_menu(at: Vector2, p: Vector2) -> void:
 			place_here.offer(add, Rect2(view.get_global_position() + at, Vector2.ZERO), p)
 		add.call("menu.all", "Ctrl+A", desk.choose_all)
 	elif desk.work == "mission" and mission.row_of(desk.thing_at(p, 9.0 / view.zoom)) in ["", "areas"] and not desk.is_outside(p):
+		# Whoever clicks a house in a town means the house, although the whole town is an area.
+		if not (desk.chosen.size() == 1 and desk.is_just_a_building(desk.chosen[0])):
+			place_here.offer_building(add, Rect2(view.get_global_position() + at, Vector2.ZERO), p)
 		add.call("menu.place_here", "", func() -> void:
 			desk.choose([])
 			_open_menu(at, p))
@@ -5012,7 +5039,10 @@ func _start_card(one: Dictionary, copy_: bool) -> Button:
 	text.offset_right = -10
 	text.add_child(look.paragraph(called, 1 if copy_ else 2, 16, look.INK, 560))
 	if copy_:
-		text.add_child(look.paragraph(one.about, 2, 13, look.FAINT))
+		# Here somebody looks for a thing to learn from. The story comes once it is open.
+		var shows: String = "page.demo." + str(one.name)
+		var words: String = look.say("page.demo_shows", {"what": look.say(shows)}) if look.words.has(shows) else one.about
+		text.add_child(look.paragraph(words, 2, 13, look.FAINT))
 	else:
 		text.add_child(look.paragraph(Time.get_datetime_string_from_unix_time(one.date + Time.get_time_zone_from_system().bias * 60, true).left(16), 1, 12, look.FAINT))
 	made.add_child(text)
@@ -5087,6 +5117,9 @@ func _fill_lost(into: Control, lost: Array) -> void:
 			var scenario: Dictionary = files.take_kept(one.file)
 			if not scenario.is_empty():
 				work_on(scenario, false)
+				if not mission.all_of("groups").is_empty():
+					set_work("mission")
+				_fit_opened()
 				_take_scripts(one.file))
 		b.custom_minimum_size.y = 40
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -5185,6 +5218,18 @@ func _take_map(code: String, survey: Dictionary) -> void:
 
 
 ## Daylight or dusk, from the panel of the map and from Ctrl+K.
+## Whether this map can be seen by day and at dusk.
+func has_light() -> bool:
+	return desk.map_data.in_light(str(_table(desk.edits.scenario.get("map")).get("code", "")), true) != ""
+
+
+## The choice between the two, for both sides of the editor.
+func light_row() -> Control:
+	var light: Control = parts.choice([[false, _say("light.day_short")], [true, _say("light.dusk_short")]], desk.map_data.is_dusk(str(_table(desk.edits.scenario.get("map")).get("code", ""))), set_dusk, true)
+	light.tooltip_text = _say("light.tip")
+	return parts.pair(_say("light.title"), light)
+
+
 func set_dusk(on: bool) -> void:
 	if not desk.set_dusk(on):
 		toast(_say("light.none"))

@@ -26,15 +26,20 @@ var _known := {}                     # file -> seconds
 
 
 ## `music`: a name, "" for silence. `after`: once the track that plays is over. `back`: once, and then what played before goes on.
-## True if something else plays now.
-func play(music: String, seed_ := 0, how_long := FADE, after := false, back := false) -> bool:
-	var asked := {"name": music, "seed": seed_, "fade": maxf(how_long, 0.0), "back": back}
+## `turn`: the track with which a queue begins that isn't mixed, from 0. True if something else plays now.
+func play(music: String, seed_ := 0, how_long := FADE, after := false, back := false, turn := 0) -> bool:
+	var asked := {"name": music, "seed": seed_, "fade": maxf(how_long, 0.0), "back": back, "turn": turn}
 	if after and not now.is_empty() and now.rests <= 0.0:
 		if _waits.size() < MOST_WAITING:
 			_waits.append(asked)
 		return false
 	_waits.clear()
-	return _begin(asked)
+	var before := now
+	var changed := _begin(asked)
+	# Two entries may name the same file. Then it isn't torn off to begin anew.
+	if changed and not now.is_empty() and not before.is_empty() and before.rests <= 0.0 and now.file == before.file and now.at == 0.0:
+		now.at = before.at
+	return changed
 
 
 ## The next track, or what waits for the end of this one.
@@ -47,6 +52,16 @@ func next(how_long := FADE) -> bool:
 	else:
 		_go_on(maxf(how_long, 0.0))
 	return true
+
+
+## To the last seconds of a track, from 0 in the order they play now, for whoever wants to hear how it goes on.
+func to_the_change(track: int, seconds: float) -> void:
+	if now.is_empty():
+		return
+	now.rests = 0.0
+	now.i = clampi(track, 0, now.order.size() - 1)
+	_take(now)
+	now.at = maxf(left_now() - seconds, 0.0)
 
 
 ## Time goes by. True if something else plays now.
@@ -118,7 +133,7 @@ func _begin(asked: Dictionary) -> bool:
 		now = _back
 		_back = {}
 		return true
-	var made := _made(asked.name, asked.seed)
+	var made := _made(asked.name, asked.seed, asked.turn)
 	if made.is_empty():
 		# Nothing of it can be heard here. Then what is there after it: silence, or what played before.
 		if asked.back:
@@ -136,7 +151,7 @@ func _begin(asked: Dictionary) -> bool:
 	return true
 
 
-func _made(name: String, seed_: int) -> Dictionary:
+func _made(name: String, seed_: int, turn: int) -> Dictionary:
 	var e: Variant = all.get(name)
 	var files := files_of(e)
 	if not files.any(_is_there):
@@ -144,6 +159,9 @@ func _made(name: String, seed_: int) -> Dictionary:
 	var out := {"name": name, "seed": seed_, "fade": _time(e.get("fade")), "pause": _time(e.get("pause")), "loudness": _number(e.get("loudness"), 100.0), "shuffle": _yes(e.get("shuffle")),
 		"once": _yes(e.get("once")), "files": files, "round": 0, "order": [], "i": 0, "at": 0.0, "rests": 0.0, "last": -1}
 	out.order = _order(out)
+	if turn > 0 and not out.shuffle:
+		# By its place among all files, so that it is the same track for everybody, also where one is missing.
+		out.i = maxi(out.order.find_custom(func(i: int) -> bool: return i >= turn % files.size()), 0)
 	_take(out)
 	return out
 

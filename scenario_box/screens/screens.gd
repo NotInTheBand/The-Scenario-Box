@@ -540,6 +540,11 @@ func pause(open: bool) -> void:
 	add_child(_pause)
 
 
+## How long a piece of music has gone on from the briefing into the battle, in seconds.
+func music_began(n: String) -> float:
+	return music.began_before(n) if music != null else 0.0
+
+
 ## What the pause shows of the talks, for saving it with the battle.
 func said_so_far() -> Array:
 	return _said_so_far.duplicate(true)

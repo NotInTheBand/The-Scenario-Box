@@ -77,6 +77,21 @@ static func gain_for(levels: PackedFloat32Array, peak: float) -> float:
 	return snappedf(clampf(minf(WANTED - now, PEAK - peak), LEAST, MOST), 0.5)
 
 
+## By how many dB each of several pieces has to change so that all are about as loud as their middle, or a little less if one of
+## them would crackle there. `all`: [{"levels", "peak"}]. What is silent, or changes by less than anybody hears, gets 0.
+static func alike(all: Array) -> Array:
+	var loud := all.map(func(x: Dictionary) -> float: return average(x.levels))
+	var heard := range(all.size()).filter(func(i: int) -> bool: return loud[i] > -70.0)
+	var wanted := 0.0
+	for i: int in heard:
+		wanted += loud[i] / heard.size()
+	for i: int in heard:
+		wanted = minf(wanted, loud[i] + PEAK - minf(all[i].peak, PEAK))
+	return range(all.size()).map(func(i: int) -> float:
+		var gain := snappedf(clampf(wanted - loud[i], LEAST, MOST), 0.5) if i in heard else 0.0
+		return gain if absf(gain) >= 1.0 else 0.0)
+
+
 ## How loud it is while there is something to hear, in dB.
 static func average(levels: PackedFloat32Array) -> float:
 	var line := -70.0

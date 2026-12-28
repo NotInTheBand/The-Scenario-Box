@@ -82,6 +82,7 @@ func _mod_init(the_api) -> void:
 		return "Leave the lobby or match first." if not _playing.has("others") and (_online() or api.is_in_match()) else ""
 	battle.pack_of = _pack_of
 	battle.said_so_far = screens.said_so_far
+	battle.music_began = screens.music_began
 	walk.may_start = _why_no_walk
 	walk.wants_picture = func(map: Dictionary) -> bool: return not photos.has(map)
 	walk.pictured.connect(_keep_picture)

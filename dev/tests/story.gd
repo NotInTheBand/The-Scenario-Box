@@ -793,6 +793,25 @@ func test_music_queue() -> void:
 	same(twin.shown("music")[0].get("seed"), seed_, "the same battle has the same order")
 
 
+func test_music_begins_again_with_the_next_track() -> void:
+	var tune := {"music": {"calm": {"files": ["a.ogg", "b.ogg", "c.ogg"], "for": "battle"}, "tense": {"file": "b.ogg"}, "short": {"files": ["a.ogg", "b.ogg"], "once": true}, "mixed": {"files": ["a.ogg", "b.ogg"], "shuffle": true}}}
+	var p := play(tune.merged({"events": {"a": {"when": {"after": "0:01"}, "do": [{"music": "calm"}, {"music": "tense"}, {"music": "calm"}, {"music": "short"}, {"music": "mixed"}, {"music": "short"}, {"music": "mixed"}, {"music": "calm", "after": true}, {"music": "none"}, {"music": "calm"}]}}}))
+	p.run(4)
+	var kept = JSON.parse_string(JSON.stringify(p.e.save()))
+	var turns := func(all: Array, n: String): return all.filter(func(m): return m.music == n).map(func(m): return m.get("turn", 0))
+	var calm: Array = turns.call(p.shown("music"), "calm")
+	same(calm, [0, 0, 1, 2, 0], "what plays already just goes on, and after another music comes the next track")
+	same(["tense", "short", "mixed"].map(func(n): return turns.call(p.shown("music"), n)), [[0], [0, 0], [0, 0]], "a single file, what plays once and what is mixed have no turns")
+	var again := play(tune.merged({"events": {}}))
+	again.e.load_state(kept)
+	same(int(again.e.save().music_turns.calm), int(kept.music_turns.calm), "a saved battle knows it")
+	kept.music_turns = {"calm": "x", "tense": []}
+	again = play(tune.merged({"events": {"b": {"when": {"after": "0:06"}, "do": [{"music": "none"}, {"music": "calm"}]}}}))
+	again.e.load_state(kept)
+	again.run(8)
+	check(again.shown("music").size() > 0, "a damaged one breaks nothing")
+
+
 ## The trigger that `_make_fight_music` in the editor's ready.gd makes.
 func test_music_for_a_fight() -> void:
 	var shot := {"shot_at": "us"}

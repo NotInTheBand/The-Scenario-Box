@@ -1600,7 +1600,7 @@ func _another_language() -> void:
 	screens.heard.by_radio = true
 	screens.show_options()
 	await _wait(0.1)
-	_check("with Radio, how loud it is stands on the radio and not here", _shows(words["options.loudness.by_radio"]) and not _shows(words["options.voices.about"]))
+	_check("with Radio, how loud it is stands on the radio and not here", _reads(words["options.loudness.by_radio"]) and not _reads(words["options.voices.about"]))
 	await _shot("22c-options-by-radio")
 	await _key(KEY_ESCAPE)
 	screens.heard.by_radio = false

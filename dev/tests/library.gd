@@ -573,8 +573,8 @@ func test_the_list_in_another_language() -> void:
 
 class Saves extends RefCounted:
 	var clock = null
-	func about(_id: String, scenario: String) -> Dictionary:
-		return {"clock": clock, "start": {}} if clock != null and scenario == "bridge" else {}
+	func all_of(_id: String, scenario: String) -> Array:
+		return [{"slot": "a", "made": clock, "clock": clock, "start": {}}] if clock != null and scenario == "bridge" else []
 	func fits(_note: Dictionary, _s: Dictionary) -> bool:
 		return true
 
@@ -669,13 +669,17 @@ func test_saves() -> void:
 	same(saves.from_text(saves.to_text(odd)).start, story.start, "a save can't say that others are playing, or name another pack")
 
 	var entry := func() -> Dictionary: return lib.entries([{"folder": folder, "name": "N"}], []).filter(func(e): return e.scenario == "bridge")[0].get("saved", {})
+	var short := func() -> Array:
+		var now: Dictionary = entry.call()
+		return [now.get("time"), now.get("changed"), now.get("count")]
+	var slot: String = saves.slot("night_bridge", "bridge")
 	same(entry.call(), {}, "nothing is saved")
-	check(saves.write_note("night_bridge", story), "the note is written")
+	check(saves.write_note("night_bridge", story, slot), "the note is written")
 	same(entry.call(), {}, "a note without a battle counts for nothing")
-	var place: String = saves.folder + "/" + saves.slot("night_bridge", "bridge")
+	var place: String = saves.folder + "/" + slot
 	DirAccess.make_dir_recursive_absolute(place)
 	put(place + "/g1.dsav", "x")
-	same(entry.call(), {"time": 12.5, "changed": false}, "the page knows of the save")
+	same(short.call(), [12.5, false, 1], "the page knows of the save")
 	put(folder + "/text/en.json", FileAccess.get_file_as_string(folder + "/text/en.json").replace("The Bridge", "A Bridge"))
 	same(entry.call().changed, false, "other words are the same scenario")
 	var file := folder + "/scenarios/bridge.json"
@@ -683,16 +687,62 @@ func test_saves() -> void:
 	same(entry.call().changed, true, "another place isn't")
 	var good := FileAccess.get_file_as_string(file)
 	put(file, JSON.stringify(read(file).merged({"talks": {"x": {"lines": ["x", 5]}}}, true)))
-	same(entry.call(), {"time": 12.5, "changed": true}, "nor is a new version full of mistakes")
+	same(short.call(), [12.5, true, 1], "nor is a new version full of mistakes")
 	put(file, good)
 	put(place + ".json", FileAccess.get_file_as_string(place + ".json").replace("\"seat\"", "\"others\": [], \"seat\""))
-	same(saves.about("night_bridge", "bridge").start, story.start, "nor can its note")
+	same(saves.about("night_bridge", "bridge", slot).start, story.start, "nor can its note")
 	for bad_ in ["", "[]", "{\"start\": 3}", FileAccess.get_file_as_string(place + ".json").replace("bridge", "other"), FileAccess.get_file_as_string(place + ".json").replace("12.5", "\"x\"")]:
 		put(place + ".json", bad_)
 		same(entry.call(), {}, "a damaged note")
-	saves.forget_note("night_bridge", "bridge")
+	saves.forget_note(slot)
 	check(not FileAccess.file_exists(place + ".json"), "the note is gone")
 	check(saves.slot("a", "b/c") != saves.slot("a/b", "d") and saves.slot("../x", "y").is_valid_hex_number(), "no name leads out of the folder")
+
+
+# Several saves of one scenario, and the list of all of them.
+func test_several_saves() -> void:
+	var saves = load(HOME + "format/saves.gd").new()
+	saves.load_part = func(path): return load(HOME + path)
+	saves.folder = HERE + "/several"
+	var folder := copied("res://dev/tests/night_bridge", "night_bridge")
+	var lib := library()
+	lib.saves = saves
+	var places := [{"folder": folder, "name": "N"}]
+	var begun := {"scenario": "bridge", "seat": "assault", "chosen": {"difficulty": "hard"}}
+	var good: String = saves.print_of(lib.reader_for(folder).for_play("bridge", "", begun))
+	var put_one := func(id: String, scenario: String, slot: String, clock: float, print_: String) -> void:
+		DirAccess.make_dir_recursive_absolute(saves.folder + "/" + slot)
+		put(saves.folder + "/" + slot + "/g1.dsav", "xyz")
+		check(saves.write_note(id, {"title": "Of " + id, "start": begun.merged({"scenario": scenario}, true), "print": print_, "clock": clock}, slot), "a note")
+		OS.delay_msec(3)               # so that each has a time of its own
+	same(saves.slots("a", "b")[0], ("a/b").sha256_text().left(16), "saves from before there were several are found")
+	var used := []
+	for i in saves.PLACES:
+		var slot: String = saves.free_slot("night_bridge", "bridge")
+		check(slot != "" and not slot in used, "place %d" % i)
+		used.append(slot)
+		put_one.call("night_bridge", "bridge", slot, 10.0 + i, good if i < 3 else "another")
+	same(saves.free_slot("night_bridge", "bridge"), "", "then it is full")
+	var entries: Array = lib.entries(places, [])
+	var saved: Dictionary = entries.filter(func(e): return e.scenario == "bridge")[0].saved
+	same([saved.time, saved.changed, saved.count, saved.slot], [12.0, false, 5, used[2]], "the newest one that can go on")
+	same(saved.all.map(func(one): return [one.time, one.changed]), [[14.0, true], [13.0, true], [12.0, false], [11.0, false], [10.0, false]], "all of them, the newest first")
+	put_one.call("gone", "away", saves.slot("gone", "away"), 99.0, "x")
+	put(saves.folder + "/0123456789abcdef.json", "{}")
+	put(saves.folder + "/notes.json", "{}")
+	var all: Array = lib.all_saves(entries)
+	same(all.map(func(one): return [one.pack == folder, one.title, one.time, one.has("why")]),
+		[[false, "Of gone", 99.0, true]] + [14.0, 13.0, 12.0, 11.0, 10.0].map(func(t): return [true, "The Bridge", t, t > 12.5]), "the list of all")
+	same([all[1].size, all[1].level], [3, "hard"], "what it says about one")
+	# The pack is closed meanwhile, and one save goes.
+	lib._give_up(lib._known[folder])
+	DirAccess.remove_absolute(saves.folder + "/" + used[1] + "/g1.dsav")
+	saves.forget_note(used[1])
+	lib.entries(places, [])
+	saved = lib.entries(places, []).filter(func(e): return e.scenario == "bridge")[0].saved
+	same([saved.count, saved.all.any(func(one): return one.slot == used[1])], [4, false], "one that was deleted is noticed, although it wasn't the newest")
+	same(lib.all_saves(lib.entries([], [])).all(func(one): return one.pack == "" and one.has("why")), true, "without its pack nothing goes on, but everything can be seen")
+	saves.forget_note("../../x")
 
 
 # What the closing screen says about this time and the times before.

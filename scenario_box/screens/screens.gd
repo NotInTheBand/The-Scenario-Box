@@ -7,7 +7,7 @@ extends Node
 
 signal said(message: Dictionary)
 
-const FILES := ["look", "around", "plan", "portrait", "page", "briefing", "pause", "talk", "ending", "saved_war", "sheet", "signs", "together", "roles", "eye_room", "eye_sign", "tips", "manager", "testing", "add", "options", "sound", "music", "music_queue", "notice", "chime", "noises", "heard", "no_radio", "steer", "radio_question"]
+const FILES := ["look", "around", "plan", "portrait", "page", "saves_page", "briefing", "pause", "talk", "ending", "saved_war", "sheet", "signs", "together", "roles", "eye_room", "eye_sign", "tips", "manager", "testing", "add", "options", "sound", "music", "music_queue", "notice", "chime", "noises", "heard", "no_radio", "steer", "radio_question"]
 const AT_ONCE := ["look", "heard", "sound", "around", "tips"]        # the rest is loaded when it is first shown, or by main.gd while the main menu stands there
 
 
@@ -62,6 +62,7 @@ var manager_page := ""
 
 var _scripts: Parts
 var _page: CanvasLayer
+var _saves: CanvasLayer       # all saves in one place, over the page
 var _talk: CanvasLayer
 var _taken := 0.0                    # down to where the top of the middle is taken
 var _signs: CanvasLayer
@@ -333,6 +334,7 @@ func show_page(entries: Array, blocked := "") -> void:
 			said.emit({m = "continue", pack = pack, scenario = scenario}))
 		_page.forget.connect(func(pack: String, scenario: String) -> void:
 			said.emit({m = "forget", pack = pack, scenario = scenario}))
+		_page.saves.connect(func(pack: String, scenario: String) -> void: said.emit({m = "saves", pack = pack, scenario = scenario}))
 		_page.level = settings.value("difficulty") if settings != null else "normal"
 		_page.level_picked.connect(func(to: String) -> void:
 			if settings != null:
@@ -399,6 +401,47 @@ func close_add() -> void:
 	_add = null
 
 
+## All saves of all scenarios (saves_page.gd), in the place of the page until it is closed. `entries` as in there.
+## `only_of`: [pack, scenario] whose saves come first, or []. Once more with other `entries` while it is open: something was deleted.
+func show_saves(entries: Array, only_of := []) -> void:
+	if _page == null:
+		return
+	if _saves != null:
+		_saves.entries = entries
+		return _saves.fill()
+	close_manager()
+	close_add()
+	_saves = _scripts.saves_page.new()
+	_saves.look = look
+	_saves.plan_script = _scripts.plan
+	_saves.land = land
+	_saves.entries = entries
+	_saves.only_of = only_of if only_of != ["", ""] else []
+	_saves.blocked = _page.blocked
+	_saves.closed.connect(func() -> void:
+		close_saves()
+		if _page != null:
+			_page.take_focus())
+	_saves.go_on.connect(func(entry: Dictionary) -> void:
+		# The page stands there again if it can't start, and says why.
+		close_saves()
+		said.emit({m = "continue", pack = entry.pack, scenario = entry.scenario, slot = entry.slot}))
+	_saves.forget.connect(func(entry: Dictionary) -> void: said.emit({m = "forget", pack = entry.pack, scenario = entry.scenario, slot = entry.slot}))
+	_page.hide()
+	add_child(_saves)
+
+
+func saves_are_open() -> bool:
+	return _saves != null
+
+
+func close_saves() -> void:
+	_remove(_saves)
+	_saves = null
+	if _page != null:
+		_page.show()
+
+
 ## Something the player should know, above the list on the page. It stays until they hide it. Say it before `show_page`.
 func tell_notice(text: String) -> void:
 	_notice = text
@@ -430,6 +473,7 @@ func _make_notice() -> Control:
 
 
 func close_page() -> void:
+	close_saves()
 	close_manager()
 	close_no_radio()
 	close_add()
@@ -466,7 +510,7 @@ func page_is_open() -> bool:
 
 ## Nothing of ours lies over the page.
 func page_is_in_front() -> bool:
-	return _page != null and _sheet == null and _manager == null and _no_radio == null and _add == null and _options == null
+	return _page != null and _saves == null and _sheet == null and _manager == null and _no_radio == null and _add == null and _options == null
 
 
 ## The window for playing together (together.gd). `blocked`: why that isn't possible. `picture`: a file of
@@ -654,7 +698,8 @@ func pause(open: bool) -> void:
 	var may = _play.get("may_save")
 	_pause.told.may_save = may is Callable and may.is_valid() and may.call()
 	_pause.told.saved = float(_play.get("saved", -1.0))
-	_pause.save.connect(func() -> void: said.emit({m = "save"}))
+	_pause.told.full = _play.get("full", false)
+	_pause.save.connect(func(new: bool) -> void: said.emit({m = "save", new = new}))
 	_pause.told.briefing = _briefing_of_play(false).lines if _play.get("data") is Dictionary else []
 	_pause.told.new_map = _play.get("loaded", false)
 	_pause.again.connect(func() -> void: said.emit({m = "again"}))
@@ -687,7 +732,9 @@ func _saved(message: Dictionary) -> void:
 	var good: bool = message.get("good") == true
 	if good:
 		_play.saved = float(message.get("clock", 0.0))
+		_play.full = message.get("full", false) == true
 	if _pause != null:
+		_pause.told.full = _play.get("full", false)
 		_pause.answer(good, float(_play.get("saved", -1.0)), look.plain(str(message.get("text", ""))))
 	elif _talk != null:
 		_talk.show_notice(look.say("pause.saved", {time = look.clock(float(message.get("clock", 0.0)))}) if good else look.plain(str(message.get("text", ""))), look.GOLD if good else look.WARN)

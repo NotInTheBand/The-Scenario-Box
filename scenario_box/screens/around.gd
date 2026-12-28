@@ -53,7 +53,7 @@ func play(message: Dictionary, entry: Dictionary, streams: Array, with_battle :=
 			e.spot = spot
 			e.there = spot
 			return
-	streams = streams.filter(func(s: Variant) -> bool: return s is AudioStream and long(s) > 0.0)
+	streams = streams.filter(func(s: Variant) -> bool: return s is AudioStream and long(s) > 0.0).map(_not_for_music)
 	if streams.is_empty() or _all.size() >= MOST_KNOWN:
 		return
 	var now := _now(with_battle)
@@ -310,6 +310,14 @@ static func _where(message: Dictionary) -> String:
 
 
 ## How long it plays, without what "clips" in pack.json cut off (media.gd puts that on the sound).
+static func _not_for_music(stream: AudioStream) -> AudioStream:
+	if stream.has_meta("in_music"):              # it may turn round for ever there. As in sound.gd
+		stream = stream.duplicate()
+		stream.remove_meta("in_music")
+	stream.set_meta("elsewhere", true)
+	return stream
+
+
 static func long(stream: AudioStream) -> float:
 	return minf(stream.get_meta("to", INF), stream.get_length()) - stream.get_meta("from", 0.0)
 

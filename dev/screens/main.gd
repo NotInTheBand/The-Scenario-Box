@@ -1542,6 +1542,7 @@ func _options() -> void:
 	_check("Escape leads back to the page, where the same one is chosen", screens._options == null and screens.page_is_open() and screens._page._chosen == 4 and said.is_empty())
 	await _shot("22-page-large")
 	await _another_language()
+	await _seats_named_by_a_key()
 	screens.close_page()
 	_backdrop("battle")
 	screens.begin_scenario({data = {title = "The Crossing", seats = {first = {side = "west"}}, goals = {take = {text = "Take the bridge"}}}, seat = "first", alone = true, people = {hale = {name = "Capt. Hale", side = "west"}}})
@@ -1623,6 +1624,29 @@ func _another_language() -> void:
 	screens.look.words = words
 	screens.look.language = null
 	DirAccess.remove_absolute(file)
+
+
+# "Left bank has left the battle": the sentence is ours, the names are texts of the mission. Both in the player's language.
+func _seats_named_by_a_key() -> void:
+	var language: RefCounted = _script("format/language.gd").new()
+	language.setup(JSON.parse_string(FileAccess.get_file_as_string(box.path_join("text/en.json"))), box.path_join("text"))
+	screens.look.language = language
+	var texts := {"en": {"@mill.left": "Left bank", "@mill.right": "Right bank"}, "de": {"@mill.left": "Linkes Ufer", "@mill.right": "Rechtes Ufer"}}
+	var should := {"en": [["Left bank has left the battle", "Their men listen to Right bank now."], ["Left bank has nobody left", "Some of Right bank's men listen to them now."]],
+		"de": [["Linkes Ufer hat das Gefecht verlassen", "Ihre Leute hören jetzt auf Rechtes Ufer."], ["Linkes Ufer hat niemanden mehr", "Einige Leute von Rechtes Ufer hören jetzt auf dieses Kommando."]]}
+	var names := {"_who": "@mill.left", "_other": "@mill.right"}
+	for code in ["en", "de"]:
+		language.use(code)
+		screens.begin_scenario({pack = "mill", scenario = "mill", data = {title = "The Mill", seats = {first = {side = "west"}}}, seat = "first", alone = false, host = false, people = {}, words = func(text: String) -> String: return texts[code].get(text, text)})
+		screens.show({m = "started"})
+		for i in 2:
+			screens.show({m = "card", text = ["{_who} has left the battle", "{_who} has nobody left"][i], sub = ["Their men listen to {_other} now.", "Some of {_other}'s men listen to them now."][i], names = names, seconds = 5.0})
+			await _wait(0.1)
+			for line: String in should[code][i]:
+				_check("a role named by a key, in %s: %s" % [code, line], _reads(line))
+		await _shot("22d-role-left-" + code)
+		screens.end_scenario()
+	screens.look.language = null
 
 
 func _signs() -> void:

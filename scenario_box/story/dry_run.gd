@@ -955,7 +955,10 @@ func _enemies_at(n: String, place: String) -> bool:
 # --- What a player would see
 
 func _show(m: Dictionary, answers: Dictionary, look_up: Callable) -> void:
-	var words := func(text) -> String: return engine.filled(look_up.call(text), m.get("with", {}))
+	var values: Dictionary = m.get("with", {}).duplicate()
+	for n in m.get("names", {}):
+		values[n] = look_up.call(m.names[n])
+	var words := func(text) -> String: return engine.filled(look_up.call(text), values)
 	match m.m:
 		"stage":
 			_tell("Stage: %s" % m.stage, {"does": {"stage": m.stage}})

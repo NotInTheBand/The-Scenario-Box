@@ -12,6 +12,7 @@ const MOST_BOOKS := 256
 const MOST_ENTRIES := 16384             # in one table for unpacking. The usual programs stay below 7,000
 const MOST_NUMBERS := 262144            # in one table
 const MOST_NUMBERS_TOGETHER := 4194304
+const MOST_VALUE := 1000000.0          # what one table may add to a sound. The usual programs stay below 50,000
 const MOST_RUBBISH := 256 * 1024        # what lies between the pieces of an .mp3 and belongs to nothing
 const LEAST_PIECES := 4                 # of an .mp3, a tenth of a second
 const SPEEDS := [[0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320], [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160]]     # kbit a second in an .mp3
@@ -644,8 +645,10 @@ static func _tables_are_usual(setup: PackedByteArray) -> bool:
 	bits.b = setup
 	bits.at = 56
 	var books := bits.read(8) + 1
+	if books > MOST_BOOKS:
+		return false
 	var together := 0
-	for i in mini(books, MOST_BOOKS):
+	for i in books:
 		if bits.read(24) != 0x564342:
 			return false
 		var wide := bits.read(16)
@@ -673,14 +676,45 @@ static func _tables_are_usual(setup: PackedByteArray) -> bool:
 		if kind > 2:
 			return false
 		if kind > 0:
-			bits.at += 64
+			var least := _table_value(bits.read(32))
+			var step := _table_value(bits.read(32))
 			var each := bits.read(4) + 1
-			bits.at += 1
+			var adds := bits.read(1) == 1           # each number comes on top of the one before
+			if (least + step * ((1 << each) - 1)) * (wide if adds else 1) > MOST_VALUE:
+				return false
 			var numbers := wide * entries if kind == 2 else _root(entries, wide)
 			bits.at += each * numbers
 		if bits.is_over():
 			return false
+	return _curves_are_usual(bits)
+
+
+# Behind the tables stands how loud each pitch is. Of the two ways to say that, programs have used only the second since 2001.
+static func _curves_are_usual(bits: Bits) -> bool:
+	bits.at += 16 * (bits.read(6) + 1)
+	for i in bits.read(6) + 1:
+		if bits.read(16) != 1:
+			return false
+		var kinds := []
+		for k in bits.read(5):
+			kinds.append(bits.read(4))
+		var sizes := []
+		for k in (kinds.max() + 1 if not kinds.is_empty() else 0):
+			sizes.append(bits.read(3) + 1)
+			var parts := bits.read(2)
+			bits.at += (8 if parts > 0 else 0) + 8 * (1 << parts)
+		bits.at += 2
+		var wide := bits.read(4)
+		for kind in kinds:
+			bits.at += wide * sizes[kind]
+		if bits.is_over():
+			return false
 	return true
+
+
+# A number as these tables write it, without its sign.
+static func _table_value(written: int) -> float:
+	return (written & 0x1fffff) * pow(2.0, clampi((written >> 21 & 0x3ff) - 788, -63, 63))
 
 
 # How many numbers in a row, one for each of `wide`, give no more than `entries` ways.

@@ -76,6 +76,11 @@ func _put_view(made: Control) -> Control:
 	return made
 
 
+## Whether a long list is still being filled, see sheets.gd.
+func is_filling() -> bool:
+	return visible and now() != null and now().has_method("is_filling") and now().is_filling()
+
+
 func now() -> Control:
 	return _view(view) if desk.layer == "triggers" else page(desk.layer) if PAGES.has(desk.layer) else _sheets
 
@@ -149,6 +154,8 @@ func take_unfinished(all: Dictionary) -> Array:
 func forget() -> void:
 	if _views.has("script"):
 		_views.script.forget()
+	if _sheets != null:
+		_sheets.forget()
 
 
 ## Mistakes at this spot or inside it, the worst first. Inside a step, those of the steps in it belong to them.

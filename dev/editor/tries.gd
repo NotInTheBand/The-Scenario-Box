@@ -282,6 +282,7 @@ func _second_half() -> void:
 	await _anything()
 	await _what_they_say()
 	await _written_line_by_line()
+	await _long_list_bit_by_bit()
 	await _dry_run()
 	await _dry_calls()
 	await _rest_of_the_format()
@@ -420,8 +421,10 @@ func _start_and_picker() -> void:
 	await t.push(say("pick.good." + good[0].what))
 	ok("and shows where", w._picker._around == good[0] and w._picker._view.seen().has_point(good[0].at))
 	await t.shot("2-picker-where")
-	await t.push(say("pick.good." + good[0].what))
-	ok("a second press shows the whole map again", w._picker._around.is_empty())
+	var shown_before: bool = w._picker._around == good[0]
+	var pressed: bool = await t.push(say("pick.good." + good[0].what))
+	# Failed once on GitHub's Windows and never when tried again on a slowed-down computer, so it says what it saw (December 2026).
+	ok("a second press shows the whole map again%s" % ("" if w._picker._around.is_empty() else ": %s" % [{"pressed": pressed, "shown before": shown_before, "around": w._picker._around, "at": w._picker.at, "rolls": w._picker._waiting}]), w._picker._around.is_empty())
 	had = w._picker.seen.size()
 	await t.push(say("pick.cancel"))
 	w.open_picker()
@@ -6933,6 +6936,35 @@ func _anything() -> void:
 
 
 ## A story from the area on the map: a talk, a question, and what each answer leads to. Names in the file follow the maker's.
+# A long list shows its first entries at once, and the rest comes in the pictures after that.
+func _long_list_bit_by_bit() -> void:
+	desk.take_layer("talks")          # also if another mission's were there just before
+	await t._wait(0.1)
+	w.open_file(t.box.path_join("examples/last_truck"), "hold_your_fire", true)
+	await t._wait(0.5)
+	desk.take_layer("groups")
+	await t._wait(0.2)
+	var sheet: Control = w._mission_sheet._sheets
+	var ids: Array = w.mission.ids("talks")
+	var there := func() -> Array: return sheet._all.get_children().map(func(one: Node) -> int: return ids.find_custom(func(id: String) -> bool: return sheet._kept.has(id) and sheet._kept[id][1] == one))
+	desk.take_layer("talks")
+	var first: Array = there.call()
+	ok("the first talks are there at once, not all of them: %d of %d" % [first.size(), ids.size()], first.size() > 0 and first.size() < ids.size() and sheet.is_filling())
+	desk.take_layer("goals")
+	desk.take_layer("talks")
+	ok("away and back begins anew", there.call().size() > 0 and sheet.is_filling())
+	await t.get_tree().process_frame
+	desk.edits.change(ids[-1], {"title": "Changed meanwhile"})
+	w.refresh_all()
+	await t._wait(0.1)
+	ok("a little later all are there, each once and in order", there.call() == range(ids.size()) and not sheet.is_filling())
+	desk.take_layer("groups")
+	await t._wait(0.1)
+	desk.choose([ids[-1]])
+	ok("whoever comes for a certain one finds all at once", there.call() == range(ids.size()))
+	await t._wait(0.2)
+
+
 func _written_line_by_line() -> void:
 	print("--- a talk, line by line")
 	await _in_the_mission()
@@ -7550,6 +7582,8 @@ func _dry_run() -> void:
 	var told := 0
 	for i in 5000:
 		told += int(w.tests.go_on())
+		if w.tests.is_getting_ready():
+			OS.delay_msec(1)
 	w.tests.budget = usual
 	ok("that all are played is told once, also when time runs out with the last one", told == 1 and not w.tests.results.riker_falls.is_empty())
 	w._go_to_problem(w.found.filter(func(f: Dictionary) -> bool: return f.has("test"))[0])

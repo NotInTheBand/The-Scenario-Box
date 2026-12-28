@@ -38,9 +38,10 @@ State: December 27, 2026. **Not ready.**
 
 ### What can be heard
 
-Noises, recordings, queues of music and sounds around were only measured until now (December 28). Nobody has listened to them.
+The user has listened to a film of all of it (December 28) and likes the noises in which people talk. The music and the sounds around that we had made with small programs don't come with the mod. In the game nobody has heard anything yet.
 
-- [ ] A person has listened to `sound_demo` in the Test Range, in the game: everything is heard, voices are understood beside the rest and beside the game's own sounds, and nothing is unpleasant.
+- [ ] `dev/tests/all_sounds` has real music and sounds: files with the same names as those in its `media/` go in their place. Until then it is only a test.
+- [ ] A person has listened to it in the game: everything is heard, voices are understood beside the rest and beside the game's own sounds, and nothing is unpleasant.
 - [ ] Sounds stop in the pause menu, after "Start over" and on the way to the main menu, as they should.
 - [ ] A maker drops recordings of their own onto the window in the game, and they arrive.
 

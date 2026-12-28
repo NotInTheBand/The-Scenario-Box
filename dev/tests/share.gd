@@ -211,7 +211,8 @@ func test_the_file_is_what_the_maker_has() -> void:
 	check(zip.open(path), "it can be read")
 	var names: Array = zip.names.keys()
 	names.sort()
-	same(names, ["camp/CREDITS.txt", "camp/HOW TO INSTALL.txt", "camp/mod.json", "camp/pack.json", "camp/scenarios/cold_engine.json", "camp/text/en.json"], "what is in it")
+	same(names, ["camp/CREDITS.txt", "camp/HOW TO INSTALL.txt", "camp/media/haven.png", "camp/media/ilva.png", "camp/media/roan.png", "camp/media/tomas.png",
+		"camp/mod.json", "camp/pack.json", "camp/scenarios/cold_engine.json", "camp/text/en.json"], "what is in it")
 	same(zip.bytes("camp/pack.json"), FileAccess.get_file_as_bytes(folder + "/pack.json"), "byte for byte")
 	var usual := ZIPReader.new()
 	check(usual.open(path) == OK and usual.read_file("camp/pack.json") == zip.bytes("camp/pack.json"), "other programs read the same")
@@ -281,7 +282,7 @@ func test_what_the_maker_hears_before() -> void:
 	change(folder + "/mod.json", {"depends": ["scenario_box", "winter"]})
 	var about: Dictionary = packer().look(opened(folder))
 	same([about.stops, about.all], [1, 1], "it has no map yet")
-	same(about.hints, ["author", "needs_pages"], "the hints")
+	same(about.hints, ["author", "needs_pages", "media"], "the hints")
 	var before: String = packer().print_of(opened(folder))
 	change(folder + "/mod.json", {"version": "0.4"})
 	change(folder + "/pack.json", {"changes": {"0.4": "x"}, "needs_box": "0.1"})

@@ -255,7 +255,7 @@ Everything works without a recording, because every line can be read. Add voices
 - Add files takes sounds (.ogg, .mp3, .wav, .m4a, .flac, .aiff) and pictures (.png, .jpg). You can also drop them onto the window, many at once.
 - The list at the top has every line, and says which have no clip yet and which were changed after they were recorded.
 - The loudspeaker beside a line chooses a recording by hand.
-- A person or a role gets a face in its panel on the right. Whoever has none is drawn: the figure comes from their name, so it is the same in talks, briefings and the lobby. "Capt." or "Sgt." in front of a name changes what they wear.
+- A person or a role gets a face in its panel on the right. Whoever has none is drawn: the figure comes from their name, so it is the same in talks, briefings and the lobby. "Capt." or "Sgt." in front of a name changes what they wear. **A face from the Scenario Box** in the same list has ready ones to choose from, also by a word such as "medic" or "old". The one you take is copied into your mission.
 - Use only what you made yourself or are allowed to share.
 
 ### Voices from ElevenLabs or another program

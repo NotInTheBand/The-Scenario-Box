@@ -539,6 +539,8 @@ func _exit_tree() -> void:
 func choose(near: Rect2, kind: String, now: Variant, done: Callable, can_go := true, speaks := false, several := false, others := [], other := Callable()) -> void:
 	files.look_again()
 	var all := [["+", say("media.from_pc"), "", ""]]
+	if kind == "png" and look.art and not files.faces().is_empty():
+		all.append(["*", say("media.from_box"), "", ""])
 	if now is String and now != "" and kind == "sound":
 		all.append([">", say("media.play"), "", ""])
 		if files.is_mine() and files.why_not_media(now) == "":
@@ -557,6 +559,8 @@ func choose(near: Rect2, kind: String, now: Variant, done: Callable, can_go := t
 	window.blank.choose_from(near, all, say("list.search"), func(one: String) -> void:
 		if one == "+":
 			ask_for_files.call_deferred(done, kind, speaks, several)
+		elif one == "*":
+			choose_face.call_deferred(near, done)
 		elif one == ">":
 			play(now)
 		elif one == "~":
@@ -565,3 +569,28 @@ func choose(near: Rect2, kind: String, now: Variant, done: Callable, can_go := t
 			other.call(one.substr(1))
 		else:
 			done.call(null if one == "-" else ([one] if several else one)))
+
+
+## The faces that come with the Box, each with its picture. The one that is taken is copied into the maker's pack, so the mission
+## doesn't depend on ours being there.
+func choose_face(near: Rect2, done: Callable) -> void:
+	var all := []
+	for f in files.faces():
+		all.append([f.file, say("face." + f.name), "", say("face.of." + f.of), _our_face.bind(f.file), say("face.also." + f.name)])
+	window.blank.choose_from(near, all, say("face.search"), func(file: String) -> void:
+		when_saved(func() -> void:
+			var came: String = files.add_face(file)
+			files.look_again()
+			if came != "":
+				done.call(came)
+			else:
+				sheet.desk.tell(say(files.why))))
+
+
+func _our_face(file: String) -> Control:
+	var made: Control = window.late.call("screens/portrait.gd").new()
+	made.look = look
+	made.person = {"picture": files.face_picture(file), "colour": look.OURS}
+	made.custom_minimum_size = FACE
+	made.size = FACE
+	return made

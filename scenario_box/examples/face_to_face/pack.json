@@ -5,11 +5,11 @@
   "campaigns": [],
   "scenarios": ["three_bells", "the_fox", "three_lines"],
   "people": {
-    "sexton": { "name": "Old Marten, the sexton" },
-    "ringer_west": { "name": "Corporal Ames", "side": "west" },
-    "ringer_east": { "name": "Corporal Rusk", "side": "east" },
+    "sexton": { "name": "Old Marten, the sexton", "picture": "media/sexton.png" },
+    "ringer_west": { "name": "Corporal Ames", "picture": "media/haven.png", "side": "west" },
+    "ringer_east": { "name": "Corporal Rusk", "picture": "media/east_guard.png", "side": "east" },
     "fox": {
-      "name": "Col. Renard",
+      "name": "Col. Renard", "picture": "media/renard.png",
       "side": "east",
       "soldier": true,
       "class": "officer",
@@ -17,11 +17,11 @@
       "sign": "own_side",
       "if_dead": "nobody"
     },
-    "vixen": { "name": "The guide", "side": "east" },
-    "huntsman": { "name": "Huntsman", "side": "west" },
-    "holt": { "name": "Maj. Holt", "side": "west", "if_dead": "nobody" },
-    "sand": { "name": "Maj. Sander", "side": "east", "if_dead": "nobody" },
-    "kit": { "name": "Kit, first line", "side": "west" }
+    "vixen": { "name": "The guide", "picture": "media/guide.png", "side": "east" },
+    "huntsman": { "name": "Huntsman", "picture": "media/huntsman.png", "side": "west" },
+    "holt": { "name": "Maj. Holt", "picture": "media/holt.png", "side": "west", "if_dead": "nobody" },
+    "sand": { "name": "Maj. Sander", "picture": "media/sander.png", "side": "east", "if_dead": "nobody" },
+    "kit": { "name": "Kit, first line", "picture": "media/kit.png", "side": "west" }
   },
   "unit_types": {
     "officer": { "from": "rifles", "name": "@unit.officer", "men": ["marksman"], "skill": "veteran", "health": 150, "uniform": 4 },

@@ -14,6 +14,7 @@ const MOST_COPIED := 128 * 1024 * 1024  # sounds and pictures that go along into
 const MOST_RAMPS := 12             # on one plateau, as map_check.gd has it
 
 var load_part: Callable          # "format/reader.gd" -> script
+var home := ""                    # the folder of the mod, for the faces that come with it
 var words_list := {}
 var writer: RefCounted
 var media_reader: RefCounted:     # format/media.gd. Whoever saves a scenario without the editor doesn't have to bring it
@@ -804,6 +805,55 @@ func set_clips(changes: Dictionary) -> bool:
 			_reader.forget_clip(file)
 			media_reader.forget_one(_reader, file)
 	return good
+
+
+# --- The faces that come with the Box ------------------------------------------------------------
+
+const OUR_FACES := "art/faces.json"
+const MOST_FACES := 200
+
+var _faces := []
+var _faces_read := false
+var _face_pictures := {}
+
+
+## [{file, name, of}]: where each lies in the mod, its name in the texts, and under which heading it stands. Empty without the list.
+func faces() -> Array:
+	if not _faces_read:
+		_faces_read = true
+		var json := JSON.new()
+		var there := FileAccess.get_file_as_string(home.path_join(OUR_FACES)) if FileAccess.file_exists(home.path_join(OUR_FACES)) else ""
+		if there != "" and json.parse(there) == OK and json.data is Dictionary and json.data.get("faces") is Array:
+			_faces = json.data.faces.filter(func(f: Variant) -> bool:
+				return f is Dictionary and f.get("name") is String and f.get("of") is String and f.get("file") is String and FileAccess.file_exists(home.path_join(f.file))).slice(0, MOST_FACES)
+	return _faces
+
+
+func face_picture(file: String) -> Texture2D:
+	if not _face_pictures.has(file):
+		var image: Image = media_reader.image_from(FileAccess.get_file_as_bytes(home.path_join(file)))
+		if image != null:
+			image.generate_mipmaps()
+		_face_pictures[file] = ImageTexture.create_from_image(image) if image != null else null
+	return _face_pictures[file]
+
+
+## Copies one of them into the open pack, byte for byte. Gives its name there, or "" with `why`.
+func add_face(file: String) -> String:
+	why = "media.not_written"
+	if not is_mine() or not faces().any(func(f: Dictionary) -> bool: return f.file == file):
+		return ""
+	var bytes := FileAccess.get_file_as_bytes(home.path_join(file))
+	var usual := media_name(file)
+	var to := usual
+	var i := 2
+	while FileAccess.file_exists(folder.path_join(to)) and FileAccess.get_file_as_bytes(folder.path_join(to)) != bytes:
+		to = "%s_%d.png" % [usual.get_basename(), i]
+		i += 1
+	if bytes.is_empty() or not _write_bytes(folder, to, bytes):
+		return ""
+	why = ""
+	return to
 
 
 func reader_script() -> GDScript:

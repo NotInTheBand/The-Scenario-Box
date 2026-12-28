@@ -77,7 +77,8 @@ func tell(found: Dictionary) -> void:
 	if _all == null:
 		return
 	var packs: Array = found.packs
-	_begin("add.nothing" if packs.is_empty() else "add.found_one" if packs.size() == 1 else "add.found", {count = packs.size()})
+	var had: bool = packs.all(func(p: Dictionary) -> bool: return p.change == "same")
+	_begin("add.nothing" if packs.is_empty() else "add.already" if had else "add.found_one" if packs.size() == 1 else "add.found", {count = packs.size()})
 	# As high as it needs to be, but the buttons stay on the screen.
 	var list: VBoxContainer = look.column(20)
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -95,7 +96,7 @@ func tell(found: Dictionary) -> void:
 		var values: Dictionary = wrong.with.duplicate()
 		for k in values:
 			values[k] = look.plain(values[k], 80)
-		list.add_child(look.paragraph("%s: %s" % [look.plain(wrong.file, 60), look.say("add.why." + wrong.why, values)], 4, 15, look.WARN))
+		list.add_child(look.paragraph("%s: %s" % [look.plain(wrong.file, 60), look.say("add.why." + wrong.why, values)], 7, 15, look.WARN))
 	if found.wrong.size() > 4:
 		list.add_child(look.label(look.say("add.more_wrong", {count = found.wrong.size() - 4}), 15, look.FAINT))
 	_all.add_child(look.gap(8))

@@ -233,7 +233,12 @@ func _unpacked(paths: Array) -> Dictionary:
 			out.wrong.append(_wrong(path, from.why))
 			continue
 		var roots := _roots(from.names)
-		if roots.is_empty():
+		# The examples and starters inside of our own download aren't what somebody wants who drops it here to update the Box.
+		var box := _box_in(from)
+		if box != "none":
+			roots = roots.filter(func(r: String) -> bool: return box != "" and not r.begins_with(box + "/"))
+			out.wrong.append(_wrong(path, "the_box"))
+		elif roots.is_empty():
 			out.wrong.append(_wrong(path, _what_else(from.names)))
 		for root in roots:
 			tried += 1
@@ -313,6 +318,21 @@ static func _roots(names: Dictionary) -> Array:
 			if all.has(r):
 				return false
 		return true)
+
+
+# The folder in which The Scenario Box itself lies there, or "none". "" is the top of the .zip.
+static func _box_in(from: Dictionary) -> String:
+	var looked := 0
+	for n in from.names:
+		if n.get_file() != "mod.json" or n.count("/") > MOST_FOLDERS or from.names[n] > MOST_CARD or from.names.has(n.get_base_dir().path_join("pack.json")):
+			continue
+		looked += 1
+		if looked > MOST_TRIED:
+			break
+		var raw = from.read.call(n)
+		if raw != null and card_from(raw).id == "scenario_box":
+			return n.get_base_dir()
+	return "none"
 
 
 # No scenario in it. What is it then? So that the player hears what to do with it.

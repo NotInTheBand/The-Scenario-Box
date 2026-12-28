@@ -315,6 +315,7 @@ func test_coming_in_late() -> void:
 		[[{"m": "music", "music": "one", "gone": 20.0}, {"m": "music", "music": "horn", "back": true, "gone": 2.0}], "horn", 2.0],
 		[[{"m": "music", "music": "one", "gone": 20.0}, {"m": "music", "music": "horn", "back": true, "gone": 10.0}], "c", 17.0],
 		[[{"m": "music", "music": "m", "gone": 20.0}, {"m": "music", "music": "one", "after": true, "fade": 0.0, "gone": 18.0}], "c", 10.0],
+		[[{"m": "music", "music": "m", "gone": 28.0}, {"m": "music", "music": "one", "after": true, "fade": 4.0, "gone": 16.0}, {"m": "music_loudness", "loudness": 40.0, "fade": 50.0, "gone": 1.0}], "c", 2.0],
 		[[{"m": "music", "music": "m", "gone": 20.0}, {"m": "music", "music": "", "gone": 1.0}], "", -1.0]]
 	for x in cases:
 		var p := player(music, sounds)

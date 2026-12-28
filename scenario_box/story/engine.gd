@@ -367,7 +367,7 @@ func picture() -> Array:
 	list.append_array(_m.marks.duplicate(true))
 	# In the order in which it was asked. Whoever comes later goes through it, and is at the same track then.
 	for playing in _m.music:
-		list.append(playing.merged({"fade": 1.0, "gone": snappedf(maxf(_m.t - playing.get("t", _m.t), 0.0), 0.01)}, true))
+		list.append(playing.merged({"gone": snappedf(maxf(_m.t - playing.get("t", _m.t), 0.0), 0.01)}, true))
 	if _m.speaking != null and _m.speaking.has("shown"):
 		var line: Dictionary = _m.speaking.shown.duplicate(true)
 		line["seconds"] = maxf(0.0, _m.speaking.until - _m.t)

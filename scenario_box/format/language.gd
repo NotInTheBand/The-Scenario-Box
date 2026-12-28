@@ -15,6 +15,14 @@ var english := {}
 var words := {}                   # always the same Dictionary, because the screens hold on to it
 var now := "en"
 
+## The parts of the word list (words.json) whose texts a maker reads in the editor: name in a translation -> where it stands. A
+## text in there has the key "words.<name>.<word>.<what>", such as "words.steps.wait.menu". Units and orders have theirs in en.json.
+const LISTED := {"conditions": ["conditions"], "steps": ["steps"], "orders": ["orders"], "goals": ["goals"], "ready": ["ready", "own_steps"],
+	"owners": ["owners"], "led_by": ["led_by"], "protections": ["protections"], "skills": ["skills"], "tempers": ["tempers"], "signs": ["signs"],
+	"fields": ["unit_types", "fields"], "roles": ["unit_types", "roles"], "levels": ["difficulty", "levels"], "eye": ["gods_eye", "parts"]}
+const READ_IN := ["menu", "says", "sentence", "sentence_not", "shown"]
+
+var _listed := {}                 # what the translation has for the word list
 var _back := {}                   # an English sentence of the game layer -> its key
 var _shapes := []                 # the same for sentences with something filled in: [RegEx, key, names]
 
@@ -71,6 +79,7 @@ static func codes(locale: String) -> Array:
 
 func use(code: String) -> void:
 	now = code
+	_listed = {}
 	var made := english.duplicate()
 	if code != "en":
 		for place in [folder, own.path_join("box")]:
@@ -78,8 +87,82 @@ func use(code: String) -> void:
 			for key in theirs:
 				if english.has(key) and theirs[key] != "" and same_blanks(english[key], theirs[key]):
 					made[key] = theirs[key]
+				elif key.begins_with("words.") and theirs[key] != "":
+					_listed[key] = theirs[key]
 	words.clear()
 	words.merge(made)
+
+
+## Every text of the word list that can be translated: key -> English.
+func of_list(list: Dictionary) -> Dictionary:
+	var out := {}
+	_go_through(list, func(key: String, text: String) -> String:
+		out[key] = text
+		return text)
+	return out
+
+
+## The word list in the player's language, for the editor's sentences and lists. In English it is the very same one. Only what is
+## read changes, so whoever checks or plays a scenario may have either.
+func over(list: Dictionary) -> Dictionary:
+	if now == "en":
+		return list
+	var out: Dictionary = list.duplicate(true)
+	_go_through(out, func(key: String, text: String) -> String:
+		var theirs: String = _listed.get(key, "")
+		return theirs if theirs != "" and same_fields(text, theirs) else text)
+	for unit in out.get("units", {}):
+		if out.units[unit] is Dictionary and words.has("unit." + str(unit)):
+			out.units[unit]["says"] = words["unit." + str(unit)]
+	out["tell"] = {}
+	for key: String in words:
+		if key.begins_with("map.tell."):
+			out.tell[key.trim_prefix("map.tell.")] = words[key]
+	# What stands before a condition that is read by itself. English needs nothing there, so there is no English text for it.
+	out.tell["alone"] = _listed.get("words.alone", "")
+	return out
+
+
+# Hands each text to `change` and puts what comes back in its place.
+func _go_through(list: Dictionary, change: Callable) -> void:
+	for name in LISTED:
+		var part: Variant = list
+		for step in LISTED[name]:
+			part = part.get(step) if part is Dictionary else null
+		for word in part if part is Dictionary else {}:
+			var key := "words.%s.%s" % [name, word]
+			if part[word] is String:
+				part[word] = change.call(key, part[word]) if part[word] != "" else ""
+			elif part[word] is Dictionary:
+				for what in READ_IN:
+					if part[word].has(what):
+						part[word][what] = _changed(key + "." + what, part[word][what], change)
+
+
+func _changed(key: String, what: Variant, change: Callable) -> Variant:
+	if what is String:
+		return change.call(key, what) if what != "" else ""
+	var out: Variant = what
+	if what is Dictionary:
+		for one in what:
+			out[one] = _changed("%s.%s" % [key, one], what[one], change)
+	elif what is Array:
+		for i in what.size():
+			out[i] = _changed("%s.%d" % [key, i + 1], what[i], change)
+	return out
+
+
+## Whether a sentence of the word list has the same blanks in both languages, and the brackets around what can be left out are whole.
+static func same_fields(a: String, b: String) -> bool:
+	return _fields(a) == _fields(b) and b.count("[") == b.count("]") and b.count("{") == b.count("}")
+
+
+static func _fields(text: String) -> Array:
+	var out := []
+	for found in RegEx.create_from_string("\\{([a-z_]+)(\\|[^{}]*)?\\}").search_all(text):
+		out.append(found.get_string(1) + ("|" if found.get_string(2) != "" else ""))
+	out.sort()
+	return out
 
 
 ## What the player has for a pack that doesn't speak their language itself, or {}. `id` is the name of its folder.

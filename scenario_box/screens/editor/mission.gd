@@ -117,6 +117,8 @@ var _naming := false
 func _by_itself(e: Dictionary) -> String:
 	_naming = true
 	var said: String = tell.plain(tell.condition(e.get("when"), "when"))
+	if said.strip_edges() != "":
+		said = tell.alone(said)
 	_naming = false
 	if said.contains("…") or said.strip_edges() == "":
 		return ""

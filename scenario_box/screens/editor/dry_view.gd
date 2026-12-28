@@ -1251,9 +1251,10 @@ func why_in_words(w: Dictionary, is_over := false) -> Array:
 	for c in w.conditions:
 		if c.met or out.size() >= (4 if not is_over else 12):
 			continue
-		var text := _as_sentence(window.tell.plain(window.tell.condition(c.condition, "", c["not"])))
+		var said: String = window.tell.plain(window.tell.condition(c.condition, "", c["not"]))
+		var text := _as_sentence(window.tell.alone(said))
 		if is_over:
-			text = look.say("map.last.waited", {"what": text.left(1).to_lower() + text.substr(1) if c.condition.has("after") else text})
+			text = look.say("map.last.waited", {"what": said if c.condition.has("after") or window.tell.alone("") != "" else text})
 		var counts: bool = not is_over or ["after", "at_least", "at_most", "half"].any(func(key: String) -> bool: return c.condition.has(key))
 		if counts and c.has("have") and not c.have is Dictionary and not c.have is Array and not c.have is bool:
 			text += ". " + _say("was" if is_over else "now", {"have": look.clock(c.have) if c.condition.has("after") else mission.shown("", str(int(c.have)) if c.have is float and c.have == floorf(c.have) else c.have)})

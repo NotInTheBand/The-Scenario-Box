@@ -14,6 +14,12 @@ const MOST_LINES := 40
 const SEVERAL := ["all", "any"]
 const ONE := {" men": " man", " vehicles": " vehicle", " players": " player", " times": " time"}      # after a 1
 
+## Words that belong to no single condition or step. A translation of the word list brings its own under "tell" (language.gd).
+const FIXED := {"and": " and ", "or": " or ", "not_true": "it isn't true that ", "turn": "turn {set} {to}", "change": "change {add} by {by}",
+	"and_wait": ", and wait until it's done", "at_most": ", at most ", "unknown": "something this version doesn't know: ", "all_of": "all of ", "on": "on", "off": "off",
+	"it": "whoever set it off", "seen": "who was noticed", "seen_at": "where they were noticed", "to": " to ", "otherwise": "otherwise:",
+	"and_stays": ", and stays so for ", "stays": "stays so for ", "alone": ""}
+
 var words := {}
 ## Called with a kind and a value, gives what people read: "lookout" becomes "Lookout".
 var names: Callable
@@ -27,6 +33,15 @@ var _word := RegEx.create_from_string("[A-Za-z_][A-Za-z_0-9]*")
 func setup(the_words: Dictionary) -> void:
 	words = the_words
 	_cut = {}
+
+
+func _fixed(what: String) -> String:
+	return words.tell.get(what, FIXED[what]) if words.get("tell") is Dictionary else FIXED[what]
+
+
+## A condition that stands alone, without "When" before it. In English that needs nothing more. In German it is no sentence by itself.
+func alone(condition_text: String) -> String:
+	return _fixed("alone") + condition_text
 
 
 # --- What an entry is ----------------------------------------------------------------------------
@@ -117,7 +132,7 @@ func condition(entry: Variant, spot: String, turned := false, deep := 0) -> Dict
 			if entry.get(both) is Array and not entry[both].is_empty():
 				var bits := []
 				# "Not all of these" is "not this, or not that".
-				var between := " and " if (both == "all") != turned else " or "
+				var between := _fixed("and") if (both == "all") != turned else _fixed("or")
 				for i in entry[both].size():
 					var one := condition(entry[both][i], "%s.%s.%d" % [spot, both, i], turned, deep + 1)
 					var framed: bool = one.word in SEVERAL
@@ -153,7 +168,7 @@ func _told(entry: Variant, spot: String, part: String, turned: bool, deep: int) 
 		for key in entry if entry is Dictionary else {}:
 			if key != "note":
 				what = key
-		return {"word": "", "known": false, "bits": [{"text": "something this version doesn't know: %s" % str(what).left(60)}]}
+		return {"word": "", "known": false, "bits": [{"text": _fixed("unknown") + str(what).left(60)}]}
 	if word in SEVERAL:
 		return {"word": word, "known": true, "bits": [{"spot": spot + "." + word + ".0", "field": "", "kind": "condition", "value": null}]}
 	var known := about(word, part)
@@ -161,13 +176,13 @@ func _told(entry: Variant, spot: String, part: String, turned: bool, deep: int) 
 		entry = _with_where(entry)
 	var patterns := [_fitting(known.get("sentence", _without_pattern(word, part)), entry)]
 	if turned:
-		patterns = [_fitting(known.sentence_not, entry)] if known.has("sentence_not") else ["it isn't true that ", patterns[0]]
+		patterns = [_fitting(known.sentence_not, entry)] if known.has("sentence_not") else [_fixed("not_true"), patterns[0]]
 	if part == "steps" and word == "order" and entry.get("do") is String and about(entry.do, "orders").has("sentence"):
 		patterns = [_fitting(about(entry.do, "orders").sentence, entry)]
 	if part == "steps" and word == "set" and entry.get("to") is bool:
-		patterns = ["turn {set} {to}"]
+		patterns = [_fixed("turn")]
 	if part == "steps" and word == "add" and (entry.get("by") is float or entry.get("by") is int) and entry.by < 0:
-		patterns = ["change {add} by {by}"]
+		patterns = [_fixed("change")]
 	var own_words: Variant = _own_words(entry.use) if part == "steps" and word == "use" else null
 	if own_words is String:
 		patterns = [own_words]
@@ -176,9 +191,9 @@ func _told(entry: Variant, spot: String, part: String, turned: bool, deep: int) 
 	if part == "steps" and word == "order":
 		bits = _with_verb(bits, entry, spot)
 	if part == "steps" and entry.get("and_wait") is bool and entry.and_wait:
-		bits.append({"text": ", and wait until it's done"})
+		bits.append({"text": _fixed("and_wait")})
 		if entry.has("give_up"):
-			bits.append_array([{"text": ", at most "}, _blank("give_up", entry, spot, kinds, known)])
+			bits.append_array([{"text": _fixed("at_most")}, _blank("give_up", entry, spot, kinds, known)])
 	if part == "steps" and word == "use" and not own_words is String:
 		for key in kinds:
 			if key != "use":
@@ -195,13 +210,14 @@ func _with_where(entry: Dictionary) -> Dictionary:
 
 
 # What the group shall do is a blank as well: "order Patrol to [attack] Bridge".
-static func _with_verb(bits: Array, entry: Dictionary, spot: String) -> Array:
-	if bits.size() < 3 or not entry.get("do") is String or bits[1].get("field") != "order" or not str(bits[2].get("text", "")).begins_with(" to "):
+func _with_verb(bits: Array, entry: Dictionary, spot: String) -> Array:
+	var to := _fixed("to")
+	if bits.size() < 3 or not entry.get("do") is String or bits[1].get("field") != "order" or not str(bits[2].get("text", "")).begins_with(to):
 		return bits
-	var verb := str(bits[2].text).trim_prefix(" to ").strip_edges()
+	var verb := str(bits[2].text).trim_prefix(to).strip_edges()
 	if verb == "" or verb.contains(","):
 		return bits
-	return bits.slice(0, 2) + [{"text": " to "}, {"spot": spot + ".do", "field": "do", "kind": "order", "value": entry.do, "shown": verb}, {"text": " "}] + bits.slice(3)
+	return bits.slice(0, 2) + [{"text": to}, {"spot": spot + ".do", "field": "do", "kind": "order", "value": entry.do, "shown": verb}, {"text": " "}] + bits.slice(3)
 
 
 func _bits(patterns: Array, entry: Dictionary, spot: String, kinds: Dictionary, known: Dictionary, deep: int) -> Array:
@@ -286,12 +302,12 @@ func value_text(kind: String, value: Variant) -> String:
 		return ", ".join(value.slice(0, 40).map(func(one: Variant) -> String: return value_text({"groups": "group", "places": "place", "persons": "person"}.get(kind, kind), one)))
 	if value is Dictionary:
 		if value.get("of") is String:
-			return "all of " + value_text("side", value.of)
+			return _fixed("all_of") + value_text("side", value.of)
 		return "…"
 	if value is bool:
-		return "on" if value else "off"
+		return _fixed("on" if value else "off")
 	if value is String and value.begins_with("$"):
-		return {"$it": "whoever set it off", "$seen": "who was noticed", "$seen_at": "where they were noticed"}.get(value, value.substr(1).replace("_", " "))
+		return _fixed(value.substr(1)) if value in ["$it", "$seen", "$seen_at"] else value.substr(1).replace("_", " ")
 	if value is String and value.begins_with("="):
 		return _sum_text(value.substr(1).strip_edges().left(300))
 	if value is float and value == floorf(value) and absf(value) < 1e9:
@@ -327,7 +343,7 @@ func event(entry: Dictionary) -> Dictionary:
 func event_bits(entry: Dictionary) -> Dictionary:
 	var when: Array = condition(entry.get("when"), "when").bits.duplicate()
 	if entry.get("stays_true") != null:
-		when.append_array([{"text": ", and stays so for "}, {"spot": "stays_true", "field": "stays_true", "kind": "time", "value": entry.stays_true}])
+		when.append_array([{"text": _fixed("and_stays")}, {"spot": "stays_true", "field": "stays_true", "kind": "time", "value": entry.stays_true}])
 	var said := []
 	_say_steps(entry.get("do"), said, 0)
 	var then := []
@@ -346,7 +362,7 @@ func event_lines(entry: Dictionary) -> Dictionary:
 	var when := []
 	_condition_lines(entry.get("when"), "when", when, "", 0, false)
 	if entry.get("stays_true") != null and not when.is_empty():
-		when.append({"join": "and", "deep": 0, "bits": [{"text": "stays so for "}, {"spot": "stays_true", "field": "stays_true", "kind": "time", "value": entry.stays_true}]})
+		when.append({"join": "and", "deep": 0, "bits": [{"text": _fixed("stays")}, {"spot": "stays_true", "field": "stays_true", "kind": "time", "value": entry.stays_true}]})
 	var then := []
 	_step_lines(entry.get("do"), then, 0)
 	return {"when": when, "then": then}
@@ -389,7 +405,7 @@ func _step_lines(list: Variant, into: Array, deep: int) -> void:
 		for key in within:
 			if one.get(key) is Array and not one[key].is_empty():
 				if key == "else":
-					into.append({"join": "", "deep": deep, "bits": [{"text": "otherwise:"}]})
+					into.append({"join": "", "deep": deep, "bits": [{"text": _fixed("otherwise")}]})
 				_step_lines(one[key], into, deep + 1)
 	if not run.is_empty():
 		into.append({"join": "", "deep": deep, "bits": _joined(run)})

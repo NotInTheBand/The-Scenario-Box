@@ -33,7 +33,10 @@ func _run(args: PackedStringArray) -> int:
 		return 2
 	var home: String = get_script().resource_path.get_base_dir()
 	if plain[0] == "translate" and not FileAccess.file_exists(plain[1].path_join("pack.json")) and FileAccess.file_exists(plain[1].path_join("text/en.json")):
-		var ours = load(home + "/format/language.gd").read(plain[1].path_join("text/en.json"))
+		var ours: Dictionary = load(home + "/format/language.gd").read(plain[1].path_join("text/en.json"))
+		var list = JSON.parse_string(FileAccess.get_file_as_string(plain[1].path_join("format/words.json")))
+		if list is Dictionary:
+			ours.merge(load(home + "/format/language.gd").new().of_list(list))
 		return _translate(home, plain[1], ours, "en", plain.slice(2))
 	var reader = load(home + "/format/reader.gd").new()
 	reader.words_list = reader.read_words(home + "/format/words.json")

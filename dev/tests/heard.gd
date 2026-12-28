@@ -298,6 +298,46 @@ func test_a_whole_mission_asks_once_and_gives_the_radio_back() -> void:
 	same([there.takes.size(), there.take.state], [1, "over"], "afterwards the radio is the player's again")
 
 
+func _click(on: Control) -> void:
+	for down in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = down
+		event.position = on.get_global_rect().get_center()
+		event.global_position = event.position
+		root.push_input(event, true)
+	await process_frame
+
+
+func _press(key: Key) -> void:
+	for down in [true, false]:
+		var event := InputEventKey.new()
+		event.keycode = key
+		event.pressed = down
+		root.push_input(event, true)
+	await process_frame
+
+
+func test_enter_begins_after_a_click_on_the_answer() -> void:
+	there.asks = true
+	root.size = Vector2i(1280, 720)
+	var screens := _screens()
+	screens.begin_scenario(_mission())
+	screens.show({"m": "ready"})
+	await create_timer(0.1).timeout
+	var page: CanvasLayer = screens._briefing
+	var begun := [0]
+	page.begun.connect(func() -> void: begun[0] += 1)
+	page.question._no.grab_focus()
+	await _press(KEY_ENTER)
+	same([there.take.state, begun[0], page.question._no.has_focus()], ["no", 0, true], "with the keys one stays at the answer")
+	await _click(page.question._yes)
+	same([there.take.state, begun[0], page._go.has_focus()], ["yes", 0, true], "a click answers, and Begin is next")
+	await _press(KEY_ENTER)
+	same(begun[0], 1, "Enter begins the battle")
+	screens.end_scenario()
+
+
 func test_radio_comes_while_the_briefing_is_read() -> void:
 	there.asks = true
 	door.radio.radio = null

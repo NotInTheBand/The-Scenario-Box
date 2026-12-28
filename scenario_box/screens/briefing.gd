@@ -223,6 +223,8 @@ func _end(how: Signal) -> void:
 
 # The game is there already and listens to keys of its own. None of them may reach it while the briefing is read.
 func _input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+		_back_to_begin.call_deferred()         # once the button under the mouse has had its click
 	if not event is InputEventKey:
 		return
 	if event.pressed:
@@ -233,6 +235,13 @@ func _input(event: InputEvent) -> void:
 				_scroll.scroll_vertical += 60 if event.keycode in [KEY_DOWN, KEY_PAGEDOWN] else -60
 	if is_inside_tree() and not event.keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_TAB, KEY_LEFT, KEY_RIGHT]:
 		get_viewport().set_input_as_handled()
+
+
+# Whoever clicks on something else here, such as an answer about the radio, still begins with Enter. With Tab they stay where they are.
+func _back_to_begin() -> void:
+	var on: Control = get_viewport().gui_get_focus_owner() if is_inside_tree() and not _done else null
+	if on != null and on != _go and is_ancestor_of(on):
+		_go.grab_focus()
 
 
 # What the focused button didn't use.

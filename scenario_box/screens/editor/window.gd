@@ -1374,13 +1374,14 @@ func _process(seconds: float) -> void:
 		_wait_check -= seconds
 		if _wait_check < 0.0:
 			check()
-			if _tests_late:
-				_tests_late = false
-				tests.start_again()
+	# In pictures of their own: getting ready takes as long as the check itself.
+	elif _tests_late and _wait_check < 0.0 and not hand.busy() and not _is_pressing():
+		_tests_late = false
+		tests.start_again()
+	elif tests.go_on():
+		tests_changed()
 	_follow_helper(seconds)
 	dry.go_on(seconds)
-	if tests.go_on():
-		tests_changed()
 	# The game can't look at another map while it shows one.
 	if _wait_survey >= 0.0 and not hand.busy() and not mode in ["walking", "loading"]:
 		_wait_survey -= seconds

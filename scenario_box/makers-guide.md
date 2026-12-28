@@ -213,6 +213,7 @@ You can look at a trigger as sentences, as nodes or as script. All three show th
 ### What to know
 
 - A trigger runs once, at the moment when its condition becomes true. On the right you can let it run again.
+- Several conditions all have to be true. Click the "and" between them, and one of them is enough. For "the ambush was sprung, and they have lost half or their captain is out", choose the line with the half and press Or something else on the right.
 - Its steps run one after the other. A talk and a wait hold up the next step.
 - On the right, What leads here names the triggers that this one waits for, and What it leads to those that wait for it. A click goes there. At the end of each step stands how long after the beginning it comes, such as +0:32.
 - Several triggers can run at the same time. They don't know of each other.
@@ -221,7 +222,7 @@ You can look at a trigger as sentences, as nodes or as script. All three show th
 - Move a group somewhere at once sets it down at another place, which other editors call teleport or set position. Whatever it was doing is over, and men in its own vehicles come along. The player sees men vanish, so do it out of sight or while a title is on the screen. A group that comes later needs no such step: Send it takes a place, too.
 - Lay mines puts them into an area, for the side you name. Only the other side sets them off, and men who come close can see them. Nobody has to walk there. To make it look as if engineers did it, order them there and wait until they have arrived, let them stay for half a minute, and then lay the mines. They stay where they are until the mission starts again.
 - Write triggers about what happens, not about minutes. Nobody knows how long a fight takes.
-- A long mission can have stages. A trigger that belongs to one listens only during it, and the step "Next stage" leads on.
+- A long mission can have stages. You add them beside All triggers. A trigger that belongs to one listens only during it, and the step "Next stage" leads on. To put several triggers into a stage at once, choose them with Ctrl or Shift. The list says behind each name in which stage it listens.
 
 ### Five that every mission can use
 
@@ -385,7 +386,8 @@ Players pick the difficulty before the battle. Normal is what you built. What ea
 - My own lets you change the numbers. 100 percent changes nothing.
 - Below each level you can write one sentence that the player reads before choosing, such as "A second truck comes". Leave it empty and the player reads ours.
 - Only normal takes the choice away.
-- A group can be there on some levels only. That is on the right when you choose it, and it is often better than higher numbers.
+- One more group on Hard is often better than higher numbers. Choose which group it is like: it comes with that one, and whoever waits until that one is gone waits for both. Then move it on the map or change its units. For any other group, choose on the right on which levels it is there.
+- In the dry run, What players picked has the levels, too.
 - Play it: Hard starts the mission on that level.
 
 ## Several missions in a row

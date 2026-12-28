@@ -880,7 +880,8 @@ func _units_of(seat: String) -> String:
 		for unit in group.get("units", []) if group.get("units") is Array else []:
 			var kind := str(unit).get_slice(":", 0)
 			var own := _table(_table(data.get("unit_types")).get(kind))
-			var name := _words(own.name) if own.has("name") else str(_table(_play.get("units")).get(kind, kind))
+			# As the maker wrote it, or as `unit_types` in the reader says it for a battle.
+			var name := _words(own.get("name", own.get("says", ""))) if own.has("name") or own.has("says") else str(_table(_play.get("units")).get(kind, kind))
 			count[name] = count.get(name, 0) + 1
 	return ", ".join(count.keys().map(func(name: String) -> String: return name if count[name] == 1 else look.say("briefing.several", {name = name, count = count[name]})))
 

@@ -261,14 +261,16 @@ Everything works without a recording, because every line can be read. Add voices
 
 You use your own account there. The game connects to nobody: you copy a text, and bring back a file.
 
-- Press For ElevenLabs and others, and choose whose lines you want. One voice speaks one text.
+- Press For ElevenLabs and others. The first person who still needs clips is chosen, and the number says how many. One voice speaks one text. Once their clips are in, the next person is chosen by itself.
 - Copy the text, paste it into Text to Speech there, choose a voice and make it in one go. The text asks for a long pause between two lines. Leave those in.
 - Download it as .mp3 or .wav and drop the file onto the editor. It is cut at the pauses, and you see each line with its part. Listen to those with a yellow edge first.
+- If the voice says "long pause" out loud, choose Older ElevenLabs models before you copy. The words are cut away if there are five lines or more.
 - If a part has words too many or too few, move its beginning or its end to the next pause. If a line wasn't spoken at all, press its cross.
 - Nothing changes until you press the button at the bottom, and Ctrl+Z takes it back.
 - Many single clips work, too. Drop all of them at once, or the folder they lie in: they go to the lines in the order in which they were made.
 - Studio at ElevenLabs can give each paragraph a voice of its own. For that, choose Everybody and the older models, paste it there, set the voices, and download the whole chapter as one file.
 - For one new line later, copy again. Only what is missing or changed goes out.
+- If a line didn't come out well, press the arrow in its row. It goes out with the next text, and the old clip is heard until the new one is there.
 - Look up what your plan allows before you share the mission. In December 2026 the free plan was only for things that earn nothing, and wanted "elevenlabs.io" in the title.
 
 ### Noises, like in an old game

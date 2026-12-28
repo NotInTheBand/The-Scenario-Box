@@ -58,6 +58,7 @@ It ends with "All tries passed." or names what failed, and the exit code says th
   - `how_they_talk` (recordings, noises or only text, for the mission, a person and a line)
   - `sounds_and_faces` (files from the maker's PC, recordings that find their lines, and music)
   - `voices` (lines out to a voice program, and its clips back on their lines)
+  - `voices_by_keys` (the same for 40 lines without a mouse and in large letters, then ten changed ones)
   - `music_queue` (music of several tracks, put together and heard)
   - `roles`
   - `unit_types`

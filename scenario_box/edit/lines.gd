@@ -114,19 +114,21 @@ static func noted(s: Dictionary) -> Dictionary:
 	return out
 
 
-## "missing", "changed" (the clip says something else than the line does now), "there", or "quiet": it is heard as noises or only read,
-## so it needs no clip.
+## "missing", "changed" (the clip says something else than the line does now), "again" (the maker wants another take, as `again` in the
+## line says), "there", or "quiet": it is heard as noises or only read, so it needs no clip.
 static func state(l: Dictionary, said: Dictionary) -> String:
 	if l.get("talking", "") in ["noises", "text"]:
 		return "quiet"
 	if not l.voice is String or l.voice == "":
 		return "missing"
-	return "changed" if said.has(l.voice) and as_said(said[l.voice]) != as_said(l.text) else "there"
+	if said.has(l.voice) and as_said(said[l.voice]) != as_said(l.text):
+		return "changed"
+	return "again" if l.get("again", false) else "there"
 
 
 ## Is a clip still to come for a line in this state?
 static func waits(state_: String) -> bool:
-	return state_ in ["missing", "changed"]
+	return state_ in ["missing", "changed", "again"]
 
 
 ## The text as it is compared: signs, spaces and large letters that nobody hears don't count.

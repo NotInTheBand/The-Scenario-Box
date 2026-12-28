@@ -42,7 +42,7 @@ func takes(paths: Array) -> bool:
 	if strange.is_empty():
 		return false
 	var theirs := strange.filter(func(p: String) -> bool: return voices._lines.from_name(p).at != "")
-	if theirs.is_empty() and strange.size() < 2 and not voices._out:
+	if theirs.is_empty() and strange.size() < 2 and not voices._out and voices.again.is_empty():
 		return false                 # one sound with a name of its own is music, or something for later
 	open(sounds)
 	return true
@@ -137,9 +137,17 @@ func _show() -> void:
 	_foot = look.row(8)
 	all.add_child(_foot)
 	_fill()
+	# Enter takes them, and Tab leads to the top. One undo takes all of it back.
+	var go: Button = _foot.get_child(-1)
+	if not go.disabled:
+		window.by_keys.ready(go, true)
 
 
 func _fill() -> void:
+	window.by_keys.keep(window._sheet, _fill_now)
+
+
+func _fill_now() -> void:
 	var before := _scroll.scroll_vertical
 	for one in [_head, _rows, _foot]:
 		parts.clear(one)
@@ -179,13 +187,15 @@ func _fill() -> void:
 		_rows.add_child(look.paragraph(say("no_lines"), 3, 15, look.WARN))
 	elif clips.together and clips.rows.all(func(r: Dictionary) -> bool: return r.clip < 0):
 		_head.add_child(look.paragraph(say("no_pauses"), 4, 14, look.WARN))
+	if clips.read_aloud:
+		_head.add_child(look.paragraph(say("read_aloud"), 4, 14, look.WARN))
 	if clips.cant_cut():
 		_head.add_child(look.paragraph(say("cant_cut"), 3, 14, look.WARN))
-	if clips.together and not clips.only.is_empty():
+	if not clips.only.is_empty():
 		var note: HFlowContainer = look.flow(10)
-		var told_: Label = look.paragraph(say("one_text", {"count": clips.rows.size()}), 2, 14, look.SOFT, 300)
+		var told_: Label = look.paragraph(say("one_text" if clips.together else "last_text", {"count": clips.rows.size()}), 2, 14, look.SOFT, 300)
 		note.add_child(told_)
-		note.add_child(parts.button(say("all_theirs"), func() -> void:
+		note.add_child(parts.button(say("all_theirs" if clips.together else "all_waiting"), func() -> void:
 			clips.take_all()
 			_from_the_top()))
 		_head.add_child(note)
@@ -357,8 +367,22 @@ func take() -> void:
 	voices.media.tab("files").even_out(to.map(func(one: Array) -> String: return one[1]), true)
 	window._wait_check = 0.0
 	clips = null
+	var next := _go_on()
 	voices.media.fill()
 	if not wrong.is_empty():
 		window.ask_people(voices.media.say("media.not_added", {"count": wrong.size()}), "\n".join(wrong.slice(0, 6)) + ("\n…" if wrong.size() > 6 else ""), [[voices.media.say("close"), Callable()]])
 	else:
-		window.toast(say("taken", {"count": to.size()}), 5.0)
+		window.toast(say("taken", {"count": to.size()}) + next, 5.0)
+
+
+# Whoever goes from person to person finds the next one chosen. Gives the words that say so.
+func _go_on() -> String:
+	var said: Dictionary = voices.noted().said
+	var open_: Array = voices.lines().filter(func(l: Dictionary) -> bool: return voices._lines.waits(voices._lines.state(l, said)))
+	if open_.is_empty():
+		return " " + voices.say("all_there")
+	if not voices._out or voices._who == "" or open_.any(func(l: Dictionary) -> bool: return l.who is String and l.who == voices._who):
+		return ""
+	voices._who = voices.next_to_speak()
+	voices.media._scroll.scroll_vertical = 0         # to the button that copies their text
+	return "" if voices._who == "" else " " + say("next", {"name": voices.who_says({"who": voices._who})})

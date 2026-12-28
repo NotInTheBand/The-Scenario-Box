@@ -276,6 +276,7 @@ func _second_half() -> void:
 	await _sounds_and_faces()
 	await _sounds_around()
 	await _voices()
+	await _voices_by_keys()
 	await _how_they_talk()
 	await _own_recordings()
 	await _music_queue()
@@ -5966,6 +5967,8 @@ func _voices() -> void:
 	media.fill()
 	ok("other signs change nothing that can be heard", voices._lines.state(voices.lines()[0], voices.noted().said) == "there")
 	mission.put_in("talks.road", "lines.0.say", "The bridge is watched. Keep your heads down.")
+	ok("the next person is chosen by itself", voices._who == "orlov")
+	voices._who = ""
 	media.fill()
 	await t._wait(0.1)
 	ok("a changed line is named, with what its clip says", _texts(sheet).contains("“The road is watched. Keep your heads down.”"))
@@ -6086,6 +6089,126 @@ func _voices() -> void:
 	await t._wait(0.1)
 	var left: Array = w.files.media().map(func(f: Dictionary) -> String: return f.file)
 	ok("they go, and those in use stay: %s of %s" % [left, used.keys()], left.all(func(f: String) -> bool: return used.has(f)) and voices.lines().all(func(l: Dictionary) -> bool: return l.voice == null or l.voice in left))
+
+
+# From a mission with 40 lines to the voiced one, by somebody who has never done it: in large letters and without a mouse. Then ten
+# lines change.
+func _voices_by_keys() -> void:
+	await _in_the_mission()
+	var pc: String = t.at.path_join("strange")
+	DirAccess.make_dir_recursive_absolute(pc)
+	edits.set_part(["people"], {"hale": {"name": "Capt. Hale", "side": "west"}, "orlov": {"name": "Orlov", "side": "west"}, "vega": {"name": "Vega", "side": "west"}})
+	var words := "the men wait behind the barn until night comes over the river and nobody sees them go home with six trucks".split(" ")
+	var talks := {}
+	for k in 8:
+		talks["talk_%d" % k] = {"lines": range(5).map(func(i: int) -> Dictionary: return {"who": ["hale", "orlov", "hale", "vega", "orlov"][i], "say": " ".join(words.slice(k + i, k + i + 3 + (k * 7 + i * 5) % 10)) + "."})}
+	edits.set_part(["talks"], talks)
+	edits.set_part(["briefing"], [])
+	await layer("music")
+	var media: Control = sheet.media
+	var voices: RefCounted = media.tab("voices")
+	if not w.files.is_mine():
+		await t.key(KEY_S, true)
+		await t._wait(0.3)
+	w.look.larger = 1.5
+	w._fit_window()
+	media.fill()
+	await t._wait(0.1)
+	ok("the keys lead to the lines", await _tab_to(say("media.tab.voices")))
+	await t.key(KEY_ENTER)
+	await t._wait(0.2)
+	ok("and to what copies them", media.open_tab == "voices" and await _tab_to(say("lines.program")))
+	await t.key(KEY_ENTER)
+	await t._wait(0.1)
+	ok("the first who speaks is chosen, not everybody", voices._who == "hale")
+	await t.shot("69-by-keys")
+	var presses := []
+	for who in ["hale", "orlov", "vega"]:
+		ok("%s is next" % who, voices._who == who)
+		_presses = 0
+		ok("their text can be copied", await _tab_to(say("lines.copy")))
+		await t.key(KEY_ENTER)
+		await t._wait(0.1)
+		ok("the keys stay where they were", str(w.get_viewport().gui_get_focus_owner().text if w.get_viewport().gui_get_focus_owner() is Button else "").contains(say("lines.copy")))
+		ok("the way back in is within reach", await _tab_to(say("media.add")))
+		await _bring(voices, pc.path_join(who + ".wav"), voices.lines().filter(func(l: Dictionary) -> bool: return l.who == who))
+		ok("the last button is reached", await _tab_to(say("lines.in.take", {"count": 16 if who != "vega" else 8})))
+		await t.key(KEY_ENTER)
+		await t._wait(0.3)
+		while media.is_working():
+			await t._wait(0.05)
+		presses.append(_presses)
+	print("        presses of Tab for each of three people: ", presses)
+	ok("all 40 lines have their clip", voices.lines().all(func(l: Dictionary) -> bool: return l.voice is String))
+	await t.shot("69-by-keys-done")
+	# Ten lines change afterwards.
+	for i in 10:
+		mission.put_in("talks.talk_%d" % (i % 8), "lines.%d.say" % (i % 3), "Now it is something else, and it says number %d." % i)
+	voices._out = false
+	voices._who = ""
+	media.fill()
+	await t._wait(0.1)
+	await _tab_to(say("lines.program"))
+	await t.key(KEY_ENTER)
+	await t._wait(0.1)
+	var rounds := 0
+	while voices.next_to_speak() != "" and rounds < 4:
+		rounds += 1
+		var who: String = voices._who
+		var said: Dictionary = voices.noted().said
+		var some: Array = voices.lines().filter(func(l: Dictionary) -> bool: return l.who == who and voices._lines.waits(voices._lines.state(l, said)))
+		await _tab_to(say("lines.copy"))
+		await t.key(KEY_ENTER)
+		await _bring(voices, pc.path_join("again %d.wav" % rounds), some)
+		ok("only the changed ones of %s are asked for" % who, w._sheet != null and voices.clips_in._good_rows().size() == some.size())
+		await _tab_to(say("lines.in.take", {"count": some.size()}))
+		await t.key(KEY_ENTER)
+		await t._wait(0.3)
+		while media.is_working():
+			await t._wait(0.05)
+	ok("ten changed lines are spoken anew, in %d rounds" % rounds, voices.next_to_speak() == "" and rounds == 2)
+	w._give_sharpness_back()
+	w.look.larger = 1.0
+	w._fit_window()
+	# One of them didn't come out well.
+	voices._out = false
+	voices._who = ""
+	media.fill()
+	await t._wait(0.1)
+	var was: Dictionary = voices.lines()[0]
+	await t.push(say("lines.another_take"))
+	ok("a line can wait for another take", voices._lines.state(voices.lines()[0], voices.noted().said) == "again")
+	await t.shot("69-another-take")
+	await t.push(say("lines.program"))
+	await t._wait(0.1)
+	await t.push(say("lines.copy"))
+	await _bring(voices, pc.path_join("better.wav"), [was])
+	ok("only that one is asked for", w._sheet != null and voices.clips_in.clips.rows.map(func(r: Dictionary) -> String: return r.line.called) == [was.called])
+	await t.key(KEY_ENTER)
+	await t._wait(0.3)
+	while media.is_working():
+		await t._wait(0.05)
+	ok("it has the new clip, and waits no more", voices.lines()[0].voice != was.voice and voices._lines.state(voices.lines()[0], voices.noted().said) == "there")
+
+
+var _presses := 0
+
+# With Tab to the button with these words, as somebody without a mouse would.
+func _tab_to(text: String) -> bool:
+	for i in 80:
+		var at: Control = w.get_viewport().gui_get_focus_owner()
+		if at is Button and at.text.trim_prefix("✓").strip_edges() == text:
+			return true
+		await t.key(KEY_TAB)
+		_presses += 1
+	return false
+
+
+# A recording of these lines, each as long as it takes to say.
+func _bring(voices: RefCounted, path: String, some: Array) -> void:
+	FileAccess.open(path, FileAccess.WRITE).store_buffer(_many_spoken(some.map(func(l: Dictionary) -> float: return voices._lines.seconds_for(l.text))))
+	w.get_window().files_dropped.emit(PackedStringArray([path]))
+	await _looked_at(voices)
 
 
 func _looked_at(voices: RefCounted) -> void:

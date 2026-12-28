@@ -3947,6 +3947,13 @@ func _key(event: InputEventKey, writing: bool) -> bool:
 	if event.keycode == KEY_F5:
 		play_it()
 		return true
+	# "Sounds and faces" is a page of buttons, so the keys lead through it like through a question.
+	if _mission_sheet.visible and desk.layer == "music" and not ctrl:
+		var on := get_viewport().gui_get_focus_owner()
+		if on is BaseButton and _mission_sheet.is_ancestor_of(on) and event.keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
+			return false                 # it is pressed
+		if (on == null or _mission_sheet.is_ancestor_of(on)) and by_keys.key(_mission_sheet, event):
+			return true
 	if writing:
 		if event.keycode == KEY_ESCAPE:
 			get_viewport().gui_get_focus_owner().release_focus()

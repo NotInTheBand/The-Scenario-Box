@@ -95,6 +95,38 @@ func ready(button: Control, seen := false) -> void:
 	_take(button, not seen)
 
 
+## Makes something anew with `fill` while the keys are on a part of it. Afterwards they are on the same one, or on what stands in its
+## place now, or each press would send them back to the top.
+func keep(over: Control, fill: Callable) -> void:
+	var now: Control = over.get_viewport().gui_get_focus_owner() if over.is_inside_tree() else null
+	if now == null or not over.is_ancestor_of(now) or now is OptionButton and now.get_popup().visible:
+		fill.call()
+		return
+	var is_ := _sign(now)
+	var before := in_reach(over)
+	var at := before.find(now)
+	var like := before.slice(0, maxi(at, 0)).filter(func(c: Control) -> bool: return _sign(c) == is_).size()
+	var column: int = now.caret_column if now is LineEdit else 0
+	fill.call()
+	if at < 0 or over.get_viewport().gui_get_focus_owner() != null:
+		return
+	var after := in_reach(over)
+	if after.is_empty():
+		return
+	var same := after.filter(func(c: Control) -> bool: return _sign(c) == is_)
+	var from_end := before.size() - at
+	var place := at if at < from_end else after.size() - from_end      # what is near the foot stays near it
+	var to: Control = same[mini(like, same.size() - 1)] if not same.is_empty() else after[clampi(place, 0, after.size() - 1)]
+	_take(to, false)
+	if to is LineEdit:
+		to.caret_column = column
+
+
+# By which something is known again. What stands in a list of choices changes with the choice.
+func _sign(c: Control) -> Array:
+	return [c.get_class(), c.tooltip_text, c.text if c is Button and not c is OptionButton else ""]
+
+
 ## Everything in there that can be pressed or filled in, in the order in which it stands.
 func in_reach(over: Control) -> Array:
 	return over.find_children("*", "Control", true, false).filter(func(c: Control) -> bool:

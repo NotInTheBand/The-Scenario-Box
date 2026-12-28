@@ -2655,8 +2655,9 @@ func choose_thing(id: String, spot := "") -> void:
 		set_work("mission" if mission.part_of(id) != "" else "map")
 	stop_picking()
 	desk.choose([id])
-	if spot != "":
-		desk.spots = [spot]
+	# The trigger that is open already: from now on Del means all of it, no longer the step that was chosen in it.
+	if spot != "" or not desk.spots.is_empty():
+		desk.spots = [spot] if spot != "" else []
 		desk.chosen_changed.emit()
 	if not desk.has_sheet(desk.layer):
 		look_at_thing(id)
@@ -4420,6 +4421,9 @@ func _open_menu(at: Vector2, p: Vector2) -> void:
 			place_here.offer(add, Rect2(view.get_global_position() + at, Vector2.ZERO), p)
 		add.call("menu.all", "Ctrl+A", desk.choose_all)
 	elif desk.work == "mission" and mission.row_of(desk.thing_at(p, 9.0 / view.zoom)) in ["", "areas"] and not desk.is_outside(p):
+		# Whoever clicks a house in a town means the house, although the whole town is an area.
+		if not (desk.chosen.size() == 1 and desk.is_just_a_building(desk.chosen[0])):
+			place_here.offer_building(add, Rect2(view.get_global_position() + at, Vector2.ZERO), p)
 		add.call("menu.place_here", "", func() -> void:
 			desk.choose([])
 			_open_menu(at, p))
@@ -5106,6 +5110,18 @@ func _take_map(code: String, survey: Dictionary) -> void:
 
 
 ## Daylight or dusk, from the panel of the map and from Ctrl+K.
+## Whether this map can be seen by day and at dusk.
+func has_light() -> bool:
+	return desk.map_data.in_light(str(_table(desk.edits.scenario.get("map")).get("code", "")), true) != ""
+
+
+## The choice between the two, for both sides of the editor.
+func light_row() -> Control:
+	var light: Control = parts.choice([[false, _say("light.day_short")], [true, _say("light.dusk_short")]], desk.map_data.is_dusk(str(_table(desk.edits.scenario.get("map")).get("code", ""))), set_dusk, true)
+	light.tooltip_text = _say("light.tip")
+	return parts.pair(_say("light.title"), light)
+
+
 func set_dusk(on: bool) -> void:
 	if not desk.set_dusk(on):
 		toast(_say("light.none"))

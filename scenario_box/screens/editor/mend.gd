@@ -260,7 +260,7 @@ func _nobody_starts(f: Dictionary, _name: String) -> Array:
 	if not _is_there(id):
 		return []
 	return [[say("goal_at_once"), func() -> void: mission.change(id, {"waits": null})],
-		[say("trigger_starts"), func() -> void: _trigger("then.start", {"goal": mission.title(id)}, LATER, {"start": mission.name_of(id)})]]
+		[say("ask_when"), func() -> void: window.quick.ask_when(id)]]
 
 
 func _nobody_plays(f: Dictionary, _name: String) -> Array:

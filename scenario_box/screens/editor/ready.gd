@@ -724,7 +724,7 @@ func _make_charge() -> void:
 	# The houses at its ends aren't what the charge is for.
 	var bridge: bool = desk.is_on_bridge("places." + values.place)
 	var falls: bool = not bridge and desk.has_building("places." + values.place)
-	var goal := {"do": "story", "text": say("charge.goal", what)}
+	var goal := {"do": "story", "text": say("charge.goal", what), "place": values.place}
 	if mission.led_by_players().size() > 1:
 		goal["side"] = side
 	var made: String = mission.name_of(mission.add("goals", goal, goal.text))

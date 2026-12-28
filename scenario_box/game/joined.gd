@@ -119,7 +119,8 @@ func _process(seconds: float) -> void:
 			told.emit({"m": "in"})
 			if _builds:
 				_build()
-		elif _wait <= 0.0 or lobby.ours == 0 or not linked and (_linked or _wait < PATIENCE - LINKS):
+		# A map that is being built is never left in the middle, as long as the way to the host holds.
+		elif _wait <= 0.0 or lobby.ours == 0 and field.menu_is_up() or not linked and (_linked or _wait < PATIENCE - LINKS):
 			var why: String = lobby.why_ended()
 			_give_back()
 			if not field.menu_is_up():

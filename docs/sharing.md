@@ -31,6 +31,7 @@ Copying the unpacked folder into `mods` works as before. If a scenario lies ther
 | Same id, another maker | They are probably two different ones: replace, or **Keep both**. The second gets `_2` behind its id |
 | Made with a newer Box | Only if something in it can't be played here. Then one line says so, instead of a list of mistakes |
 | Needs mods that aren't there | Which ones, with their pages if the maker wrote them down. It can be added all the same |
+| The Box's own download, dropped here to update it | How to update it. None of the missions inside are offered |
 | A normal mod, program code, a wrong archive, a damaged file | What it is, and what to do with it |
 
 **Remove** is on the page beside the scenario, after one question. It can be put back for 30 days. Progress stays, also through updates, because it is kept by the pack's id.

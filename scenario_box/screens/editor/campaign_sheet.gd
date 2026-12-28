@@ -293,6 +293,7 @@ func ask_new() -> void:
 	var here: Array = known.keys().filter(func(p: Variant) -> bool: return mission.all_of("people").has(p) or mission.group_with(str(p)) != "").slice(0, 12)
 	var along: Array = here.filter(func(p: Variant) -> bool: return known[p].get("side") in mission.led_by_players())
 	var stay := [false]
+	var squads := [true]
 	if not here.is_empty():
 		all.add_child(look.gap(2))
 		all.add_child(look.label(say("along"), 14))
@@ -305,6 +306,10 @@ func ask_new() -> void:
 					along.append(p)))
 		all.add_child(flow)
 		all.add_child(parts.check(say("along_dead"), false, func(on: bool) -> void: stay[0] = on))
+	# On other land nobody knows where they would stand.
+	var again: Button = parts.check(say("along_squads"), true, func(on: bool) -> void: squads[0] = on)
+	again.tooltip_text = say("along_squads_tip")
+	all.add_child(again)
 	all.add_child(look.gap(4))
 	var go := func() -> void:
 		var text: String = look.plain(name.text, 60)
@@ -313,11 +318,13 @@ func ask_new() -> void:
 			return
 		window._drop_sheet()
 		window.save(func() -> void:
-			var made: String = missions.add(text, land[0], along)
+			var made: String = missions.add(text, land[0], along, squads[0])
 			if made != "":
 				if stay[0]:
 					for p in along:
-						missions.carry(str(p), true)
+						# A voice on the radio can't fall.
+						if mission._yes(missions.everybody().get(p, {}).get("soldier")):
+							missions.carry(str(p), true)
 				window.open_other(made)
 				window.toast(say("made", {"what": text}), 7.0))
 	name.text_submitted.connect(func(_t: String) -> void: go.call())
@@ -357,7 +364,7 @@ func _remembered() -> void:
 		var use: Button = parts.button(say("use_here"), Callable(), "", say("use_here_tip"))
 		use.pressed.connect(func() -> void: sheet.window.quick.when_value(v, use.get_global_rect()))
 		row.add_child(use)
-		row.add_child(parts.button("", missions.set_value.bind(v, null), "cross", say("forget")))
+		row.add_child(parts.button("", missions.forget.bind(v), "cross", say("forget")))
 		_all.add_child(row)
 	var add: HFlowContainer = HFlowContainer.new()
 	add.add_theme_constant_override("h_separation", 6)

@@ -1,6 +1,7 @@
 {
   "format": 1,
   "version": "0.1",
+  "desk": { "demo": "sallow_bridge" },
   "title": "@sallow_bridge.title",
   "about": "@sallow_bridge.about",
   "minutes": 10,
@@ -343,6 +344,7 @@
   },
   "own_steps": {
     "truck_is_through": {
+      "name": "Count a truck",
       "folder": "Own steps",
       "blanks": { "truck": "group" },
       "do": [
@@ -435,6 +437,7 @@
       "do": [{ "finish": "hold_bridge" }, { "drop": "man_north" }, { "drop": "man_south" }, { "hide": "trucks_over" }, { "send": "sappers" }, { "talk": "sima" }]
     },
     "they_blow_it": {
+      "name": "They blow the bridge",
       "folder": "A choice",
       "when": { "value": "blow" },
       "do": [
@@ -453,6 +456,7 @@
       ]
     },
     "they_fetch_them": {
+      "name": "They fetch the engineers first",
       "folder": "A choice",
       "when": { "value": "fetch" },
       "do": [

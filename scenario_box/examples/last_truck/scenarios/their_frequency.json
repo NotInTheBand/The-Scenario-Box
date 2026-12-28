@@ -1,6 +1,7 @@
 {
   "format": 1,
   "version": "0.1",
+  "desk": { "demo": "their_frequency" },
   "title": "@their_frequency.title",
   "about": "@their_frequency.about",
   "minutes": 15,
@@ -404,6 +405,7 @@
   },
   "own_steps": {
     "charge": {
+      "name": "Lay a charge",
       "folder": "Own steps",
       "blanks": { "at": "place" },
       "do": [
@@ -475,6 +477,7 @@
       "do": [{ "talk": "net_3" }]
     },
     "voice_guns": {
+      "name": "A false order to the gun guards",
       "folder": "Sending guards away",
       "when": {
         "all": [
@@ -497,6 +500,7 @@
       "note": "Their own question: who is this, and what is your name?"
     },
     "voice_fuel": {
+      "name": "A false order to the fuel guards",
       "folder": "Sending guards away",
       "when": {
         "all": [
@@ -582,6 +586,7 @@
       "do": [{ "set": "loud", "to": true }]
     },
     "reserve_wakes": {
+      "name": "Shots wake the reserve",
       "folder": "Shots wake the reserve",
       "when": { "value": "loud" },
       "do": [
@@ -616,6 +621,7 @@
       ]
     },
     "one_is_left": {
+      "name": "The last target is different",
       "folder": "Counting them",
       "when": { "value": "targets", "equals": 2 },
       "do": [
@@ -721,6 +727,7 @@
       "do": [{ "talk": "pick_one" }]
     },
     "light": {
+      "name": "It gets light",
       "folder": "The way home",
       "when": { "ran_out": "light_left" },
       "do": [

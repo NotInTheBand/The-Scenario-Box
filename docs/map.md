@@ -89,6 +89,7 @@ They are drawn on the ground. They aren't hollows, and give no cover.
 - The limits are in `words.json` under `across`. 4,000 m is where Defilade itself ends. Above `known` nobody is stopped, only told: more land takes longer to load and to work out, for everybody in a match.
 - A map can come out up to 7 m narrower than its number. `half_of` in `map_data.gd` knows the exact edge. Ask only there.
 - The land of the code lies in the middle and doesn't grow. What is around it is empty until it is drawn: `edit/own_land.gd` makes land for a new map (`roll`) and around one that is there (`around`).
+- When a map gets smaller, `cut` in `screens/editor/resize.gd` ends roads, rivers, woods and fields that would go on more than 400 m outside, which the check refuses. Everything else stays and is only counted.
 - A survey of such a map has `across`, too. Whether a survey belongs to a map is asked with `is_map_of`, because two sizes of one code are two maps.
 - One big city can't have a size of its own, because nothing can be drawn there.
 - `game/maps.gd` hands the size to the game before anything is built (`_give_size`). If an update took that away (`SIZE_NEEDS`), only these maps are off, with the reason.

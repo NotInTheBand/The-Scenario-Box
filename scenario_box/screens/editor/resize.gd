@@ -2,6 +2,9 @@ extends RefCounted
 ## Gives the open map another size: any width, also one that no map of Defilade has. Everything stays where it is. A larger map
 ## gets empty land all around, or land that `edit/own_land.gd` makes for it. All of it is one step that can be taken back.
 
+const MAY_LEAVE := ["country.roads", "country.rivers", "country.woods", "country.fields"]
+const CUT_AT := 100.0            # metres past the edge, so that nothing is seen to end
+
 var window: CanvasLayer
 var fills := true                # new land gets woods, towns and roads
 
@@ -74,15 +77,64 @@ func put(across: int, with_land: bool) -> void:
 			window.toast(say("no_land"), 9.0)        # what the code makes isn't known, so ours could lie across it
 		else:
 			_add_land(before, after)
+	var cuts := 0
+	if after < before:
+		for layer in MAY_LEAVE:
+			for id in edits.ids(layer):
+				cuts += int(is_too_far(id) and cut(id))
 	edits.finish()
+	var told := PackedStringArray()
+	if cuts > 0:
+		told.append(say("cut.one" if cuts == 1 else "cut", {"count": cuts}))
 	var out: int = desk.things().filter(func(t: Array) -> bool: return is_out(t, after)).size()
 	if out > 0:
-		window.toast(say("outside.one" if out == 1 else "outside", {"count": out}), 9.0)
+		told.append(say("outside.one" if out == 1 else "outside", {"count": out}))
+	if not told.is_empty():
+		told.append(say("undo"))
+		window.toast(" ".join(told), 9.0)
+
+
+## Does this road, river, wood or field of the maker go on so far outside that the check complains?
+func is_too_far(id: String) -> bool:
+	var desk: RefCounted = window.desk
+	var layer: String = desk.layer_of(id)
+	if not layer in MAY_LEAVE or not desk.edits.entry(id) is Dictionary:
+		return false
+	var room: float = desk.map_data.half_of(desk.edits.scenario.map, desk.survey) + window.checker.PAST_EDGE
+	return Array(desk.map_data.points_of(layer, desk.edits.entry(id))).any(func(p: Vector2) -> bool: return maxf(absf(p.x), absf(p.y)) > room)
+
+
+## Ends it a little past the edge. If it comes back onto the map somewhere else, that part becomes one of its own, and if it never
+## touches the map, it goes.
+func cut(id: String) -> bool:
+	var desk: RefCounted = window.desk
+	var edits: RefCounted = desk.edits
+	if desk.is_locked(id):
+		return false
+	var layer: String = desk.layer_of(id)
+	var e: Dictionary = edits.entry(id)
+	var place := "outline" if e.has("outline") else "points"
+	var half: float = desk.map_data.half_of(edits.scenario.map, desk.survey)
+	var pieces: Array = window.late.call("edit/own_land.gd").within(desk.map_data.points_of(layer, e), half + CUT_AT, half, place == "outline")
+	var under_way: bool = edits.is_under_way()
+	if not under_way:
+		edits.begin(say("cut_step"))
+	if pieces.is_empty():
+		edits.remove([id])
+	for i in pieces.size():
+		var points := Array(pieces[i]).map(func(p: Vector2) -> Array: return [snappedf(p.x, 0.1), snappedf(p.y, 0.1)])
+		if i == 0:
+			edits.change(id, {place: points})
+		else:
+			edits.add(layer, e.merged({place: points}, true))
+	if not under_way:
+		edits.finish()
+	return true
 
 
 # Roads and rivers may leave the map.
 func is_out(thing: Array, half: float) -> bool:
-	if thing[1] in ["country.roads", "country.rivers", "country.woods", "country.fields"] or not thing[2] is Dictionary:
+	if thing[1] in MAY_LEAVE or not thing[2] is Dictionary:
 		return false
 	var at: Vector2 = window.desk.map_data.middle_of(thing[1], thing[2])
 	return maxf(absf(at.x), absf(at.y)) >= half

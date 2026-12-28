@@ -3,5 +3,9 @@
   "needs_box": "0.1",
   "languages": ["en"],
   "campaigns": [],
-  "scenarios": ["empty_field", "one_of_everything", "hundreds_of_men", "own_units", "sound_check"]
+  "scenarios": ["empty_field", "one_of_everything", "hundreds_of_men", "own_units", "sound_check", "sound_demo"],
+  "clips": {
+    "media/voice_far.qoa": { "from": 1.34, "to": 3.61, "gain": 12.0 },
+    "media/voice_phone.qoa": { "to": 1.73, "gain": -1.0 }
+  }
 }

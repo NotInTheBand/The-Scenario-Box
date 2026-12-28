@@ -12,8 +12,8 @@ const OTHERS := ["format/map_data.gd", "edit/edits.gd", "edit/mentions.gd", "for
 	"story/engine.gd", "edit/ground.gd", "edit/sight.gd", "edit/street.gd", "edit/rolling.gd", "edit/detour.gd", "edit/ways.gd", "edit/good_for.gd", "edit/by_road.gd", "assistant/link.gd", "assistant/marks.gd", "assistant/panel.gd", "story/tell.gd", "story/links.gd", "screens/sound.gd", "screens/talk.gd", "format/media.gd"]
 ## What nobody needs in the first moment. It is loaded once the window is there, one file in a picture, or at once by whoever asks
 ## `window.late` for it first. So whatever is in here may not be used while the window is being built, or opening takes longer.
-const LATE := ["trigger_lines", "trigger_nodes", "trigger_script", "role_sheet", "briefing_sheet", "difficulty_sheet", "unit_sheet", "media", "campaign_sheet", "handbook", "share", "seen_by_players", "ready", "carry", "anything", "with_it", "place_here", "same_for", "trigger_all", "last_try", "lesson", "mend", "picker",
-	"story/dry_run.gd", "story/play_through.gd", "story/review.gd", "edit/fit.gd", "assistant/tools.gd", "screens/portrait.gd", "format/script.gd"]
+const LATE := ["trigger_lines", "trigger_nodes", "trigger_script", "role_sheet", "briefing_sheet", "difficulty_sheet", "unit_sheet", "media", "voices", "clips_in", "media_music", "media_around", "media_files", "campaign_sheet", "handbook", "share", "seen_by_players", "ready", "carry", "anything", "with_it", "place_here", "dry_sound", "same_for", "trigger_all", "last_try", "lesson", "mend", "picker", "talking",
+	"story/dry_run.gd", "story/play_through.gd", "story/review.gd", "edit/fit.gd", "edit/take_in.gd", "edit/clips.gd", "edit/lines.gd", "edit/which_clip.gd", "format/cut.gd", "assistant/tools.gd", "screens/portrait.gd", "screens/noises.gd", "screens/around.gd", "screens/music.gd", "screens/music_queue.gd", "format/script.gd"]
 
 var look: RefCounted
 var window: CanvasLayer
@@ -219,6 +219,7 @@ func step_aside() -> void:
 	if window != null:
 		window.listen.stop()
 		window.sound.let_go()
+		window._mission_sheet.hush()
 		window.visible = false
 		window.process_mode = Node.PROCESS_MODE_DISABLED
 

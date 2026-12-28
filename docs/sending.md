@@ -5,7 +5,7 @@ A player who joins without the host's scenario gets it from the host's computer,
 ## The rules
 
 - Only people in our own lobby who have the Box, and whom the game itself lets in, are ever contacted. The game's password, removal and block come first.
-- Nothing is sent before the player says yes, and nothing but `.json`, `.ogg` and `.png`. Never a script, `mod.json` or another mod.
+- Nothing is sent before the player says yes, and nothing but `.json`, `.ogg`, `.mp3`, `.wav`, `.qoa` and `.png`. Never a script, `mod.json` or another mod.
 - The host may start at any time. Who isn't ready yet gets the scenario after the match, and what had begun goes on then: nothing is sent during a match ([together.md](together.md) says why). The Box advises, it refuses nobody.
 - Only through Steam's relays, so that players don't see each other's internet address through us.
 - The receiver trusts nothing: names, sizes, fingerprints (SHA-256) and the Box's own checker, before a file is used.
@@ -27,6 +27,8 @@ A player who joins without the host's scenario gets it from the host's computer,
 ## Versions
 
 Compared by fingerprint, never by number: SHA-256 over the pack's id, the mods it needs, and name, size and SHA-256 of every `.json`. Voices and pictures aren't in it, because a match works without them.
+
+So a sound or picture that is too large doesn't keep the scenario at home. `left_out` in `parcel.gd` says which ones stay behind: each that is over its own limit, then the largest until the rest fits. They aren't on the list, the host is told in the lobby, and the maker by the checker.
 
 ## Messages
 

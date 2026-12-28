@@ -619,8 +619,20 @@ class Sign extends Control:
 				draw_colored_polygon(PackedVector2Array([Vector2(2, 7), Vector2(5, 7), Vector2(9, 3.4), Vector2(9, 14.6), Vector2(5, 11), Vector2(2, 11)]), colour)
 				draw_arc(Vector2(9.4, 9), 3.2, -0.9, 0.9, 10, colour, 1.4, true)
 				draw_arc(Vector2(9.4, 9), 6.2, -0.9, 0.9, 12, colour, 1.4, true)
+			"noise":                                # a mouth that makes blips
+				draw_colored_polygon(PackedVector2Array([Vector2(2, 7), Vector2(5, 7), Vector2(9, 3.4), Vector2(9, 14.6), Vector2(5, 11), Vector2(2, 11)]), colour)
+				for bar in [[11, 7, 4], [13.4, 4.6, 8.8], [15.8, 7.8, 2.4]]:
+					draw_rect(Rect2(bar[0], bar[1], 1.5, bar[2]), colour)
+			"silent":
+				draw_colored_polygon(PackedVector2Array([Vector2(2, 7), Vector2(5, 7), Vector2(9, 3.4), Vector2(9, 14.6), Vector2(5, 11), Vector2(2, 11)]), colour)
+				_line([[11.4, 6.6], [16, 11.4]], 1.4); _line([[16, 6.6], [11.4, 11.4]], 1.4)
 			"play":
 				draw_colored_polygon(PackedVector2Array([Vector2(5, 3), Vector2(15, 9), Vector2(5, 15)]), colour)
+			"stop":
+				draw_rect(Rect2(4.5, 4.5, 9, 9), colour)
+			"next":
+				draw_colored_polygon(PackedVector2Array([Vector2(3, 4), Vector2(11.5, 9), Vector2(3, 14)]), colour)
+				_line([[13.4, 4], [13.4, 14]], 2.0)
 			"plus":
 				_line([[9, 3], [9, 15]]); _line([[3, 9], [15, 9]])
 			"minus":

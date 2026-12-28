@@ -19,6 +19,7 @@ const MOST_CARD := 64 * 1024        # of mod.json
 const MOST_PLAIN := 256 * 1024      # of a text that only lies beside the scenario
 const MOST_NEWS := 5
 const MOST_WAITING := 20
+const DATA := ["json", "ogg", "mp3", "wav", "qoa", "png"]     # as in reader.gd
 const MOST_NEEDS := 50              # mods that one can ask for
 
 var load_part: Callable             # "format/reader.gd" -> script
@@ -346,7 +347,9 @@ static func _what_else(names: Dictionary) -> String:
 func _stage(from: Dictionary, root: String, path: String, number: String) -> Dictionary:
 	var parcels = load_part.call("send/parcel.gd")
 	var reader = load_part.call("format/reader.gd")
-	var most := {"json": int(words_list.get("limits", {}).get("file_kb", 2048)) * 1024, "ogg": reader.MOST_OGG, "png": reader.MOST_PNG}
+	var most := {"json": int(words_list.get("limits", {}).get("file_kb", 2048)) * 1024, "png": reader.MOST_PNG}
+	for sound in reader.SOUNDS:
+		most[sound] = reader.MOST_SOUND
 	var inside := root + "/" if root != "" else ""
 	var take := []
 	var bytes := 0
@@ -493,7 +496,7 @@ static func _prints(folder: String, inside: String, lines: Array, deep: int) -> 
 	if dir == null or deep > 6 or inside == "dry":
 		return
 	for n in dir.get_files():
-		if n.get_extension() in ["json", "ogg", "png"] and lines.size() < MOST_FILES:
+		if n.get_extension() in DATA and lines.size() < MOST_FILES:
 			lines.append("%s %s" % [inside.path_join(n), FileAccess.get_sha256(folder.path_join(inside).path_join(n))])
 	for n in dir.get_directories():
 		if not dir.is_link(n):

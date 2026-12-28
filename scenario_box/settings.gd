@@ -17,7 +17,9 @@ const KNOWN := {
 	"reading": {"first": 100, "of": [100, 150, 200, 300]},            # percent of the time for lines and questions
 	"difficulty": {"first": "normal", "of": ["easy", "normal", "hard"]},      # picked last, beside Play
 	"voices": {"first": 100, "least": 0, "most": 100},                # percent
+	"noises": {"first": 60, "least": 0, "most": 100},                 # talking without words, in scenarios that have it
 	"music": {"first": 70, "least": 0, "most": 100},
+	"sounds": {"first": 80, "least": 0, "most": 100},                 # rain, sirens and other sounds around
 	"signals": {"first": 25, "least": 0, "most": 100},                # our own short tones for goals and questions
 	"subtitles": {"first": true},
 	"map_look": {"first": "game", "of": ["game", "drawing", "field"]},          # how the editor draws the land. Its own switch is below the map

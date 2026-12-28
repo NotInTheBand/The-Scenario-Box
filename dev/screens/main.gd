@@ -73,12 +73,16 @@ func _ready() -> void:
 
 
 func _tries() -> void:
+	if options.has("only"):
+		await call("_" + options.only)
+		return
 	await _menu_and_page()
 	await _with_land()
 	await _from_others()
 	await _adding()
 	await _battle()
 	await _sounds()
+	await _noises()
 	await _signs()
 	if not options.has("text"):
 		await _options()
@@ -857,6 +861,91 @@ func _saving(button_: Callable) -> void:
 	screens._play.erase("may_save")
 
 
+## Talking without words, as in an old game.
+func _noises() -> void:
+	var sound: Node = screens.sound
+	var says := "Two on the bridge, one asleep by the truck. Do we go in?"
+	screens.begin_scenario({
+		data = {title = "Beep", seats = {first = {side = "west"}}, briefing = [{say = "This is the only crossing.", who = "hale", heard = "noises"}, {say = "And the farm?", who = "orlov", by = "radio", heard = "mixed"}, {say = "Leave it alone.", who = "hale", heard = "text"}],
+			talks = {a = {lines = [{who = "orlov", say = says, heard = "noises"}]}}},
+		seat = "first", alone = true, plan = {}, units = {}, people = {hale = {name = "Capt. Hale", side = "west", noise = "gruff"}, orlov = {name = "Sgt. Orlov", side = "west", soldier = true, noise = "blip", noise_pitch = 120}},
+		words = func(text: String) -> String: return text, sound = func(_file: Variant) -> AudioStream: return null, picture = func(_file: Variant) -> Texture2D: return null})
+	screens.show({m = "loading", part = "placing"})
+	screens.show({m = "ready"})
+	await _wait(0.1)
+	_check("the briefing talks in noises", sound.is_noise() and sound._voice.bus == "ScenarioBoxNoises" and screens._briefing._heard == 0)
+	sound.line_over.emit()
+	_check("each line with its own", screens._briefing._heard == 1 and sound.is_noise())
+	sound.stop_line()
+	sound.line_over.emit()
+	_check("and stops before a line that is only text", screens._briefing._heard == -1 and not sound.is_talking())
+	await _key(KEY_ENTER)
+	screens.tick(10.0)
+	var line := {m = "line", t = 10, talk = "a", line = 1, who = "orlov", say = says, by = "near", seconds = 5.0, noises = true}
+	screens.show(line)
+	var words: Label = screens._talk._line_words
+	screens.tick(10.5)
+	await _wait(0.1)
+	var some := words.visible_ratio
+	_check("a line has noises while its letters come", sound.is_noise() and sound._voice.playing and (some == 1.0 if screens.look.calm else some > 0.1 and some < 0.5))
+	_check("music would step back for it, but less than for a voice", sound._quiet > 0.0 and sound._quiet <= sound.FOR_NOISES)
+	await _shot("27-line-with-noises")
+	var nods := range(20).map(func(i: int) -> float:
+		screens._talk.tick(10.5 + i * 0.05)
+		return screens._talk._line_at.face.nod)
+	_check("whoever talks nods with the words, but not without motion: %s" % [nods], nods.min() == 0.0 and (nods.max() == 0.0 if screens.look.calm else nods.max() > 0.5))
+	screens._talk.tick(10.5)
+	await _wait(0.4)
+	_check("they wait when the battle does", sound._voice.stream_paused and words.visible_ratio == some)
+	screens.tick(11.5)
+	await _wait(0.1)
+	_check("and go on where the text is", not sound._voice.stream_paused and absf(sound._voice.get_playback_position() - 1.55) < 0.3)
+	await _slow_battle(line)
+	screens.show(line.merged({seconds = 3.5, gone = 1.5}, true))
+	screens.tick(11.5)
+	_check("whoever comes in the middle of a line begins there", absf(sound._voice.get_playback_position() - 1.5) < 0.2 and screens._talk._line_words.visible_ratio > 0.4 and absf(screens._talk._line.left - 0.7) < 0.05)
+	screens.settings.put("subtitles", false)
+	screens.show(line)
+	_check("the words of such a line always stay", words != screens._talk._line_words and screens._talk._line_words.visible)
+	screens.settings.put("subtitles", true)
+	screens.tick(16.4)
+	_check("at its end all of it stands there", screens._talk._line_words.visible_ratio >= 1.0)
+	screens.show({m = "line_end", talk = "a", line = 1})
+	_check("without the text there are no noises", not sound.is_talking())
+	screens.settings.put("noises", 0)
+	screens.show(line)
+	_check("whoever turned them off reads in peace", not sound.is_talking() and screens._talk._line_words.visible)
+	screens.show({m = "line_end", talk = "a", line = 1})
+	screens.settings.put("noises", 60)
+	_check("in the options one hears how loud they are", sound.is_noise())
+	screens.end_scenario()
+	_check("and nothing of that stays", not sound.is_talking())
+
+
+# With hundreds of men a battle can run at half its speed, or faster than the clock.
+func _slow_battle(line: Dictionary) -> void:
+	var sound: Node = screens.sound
+	for speed in [0.4, 2.0]:
+		screens.tick(10.0)
+		screens.show(line)
+		var from := Time.get_ticks_msec()
+		var most := 0.0
+		var at := 0.0
+		while at < 1.6 and sound.is_noise():
+			at = (Time.get_ticks_msec() - from) / 1000.0 * speed
+			screens.tick(10.0 + at)
+			await _wait(0.03)
+			most = maxf(most, absf(sound._voice.get_playback_position() - at))
+		_check("noises keep to their text in a battle at %s times its speed: %.2f s" % [speed, most], at >= 1.6 and most < 0.45)
+	screens.show({m = "line_end", talk = "a", line = 1, cut = true})
+	_check("a line that is skipped takes its noises along", not sound.is_talking())
+	await _wait(0.3)
+	_check("the music stays down between two lines", sound._quiet > 0.3)
+	await _wait(sound.STAYS_DOWN + 1.0)
+	_check("and comes back once nobody speaks", sound._quiet == 0.0)
+	screens.tick(11.5)
+
+
 ## Recordings, music and faces, with the files of The Test Range.
 func _sounds() -> void:
 	var media := _script("format/media.gd")
@@ -864,13 +953,19 @@ func _sounds() -> void:
 	var channels := AudioServer.bus_count
 	var play := {
 		data = {title = "Can you hear me?", seats = {first = {side = "west"}}, music = {
-				calm = {"file": "media/calm.ogg", "for": "briefing", "loudness": 50}, tense = {file = "media/tense.ogg"}, last = {"file": "media/calm.ogg", "for": ["won"], "once": true}},
+				calm = {"file": "media/calm.ogg", "for": "briefing", "loudness": 50}, tense = {files = ["media/tense.ogg", "media/calm.ogg"]}, last = {"file": "media/calm.ogg", "for": ["won"], "once": true}},
+			sounds = {rain = {"file": "media/tense.ogg", "repeat": true, "for": ["briefing", "battle"], "loudness": 40}, guns = {"files": ["media/low.ogg", "media/high.ogg"], "at": "hill"}, wind = {"file": "media/tense.ogg", "repeat": true, "for": "won"}},
 			briefing = [{say = "This is the only crossing for twenty kilometres.", who = "hale", voice = "media/low.ogg"}, {say = "And the farm?", who = "orlov", by = "radio", voice = "media/high.ogg"}, {say = "Leave it alone.", who = "hale"}],
 			endings = {won = {result = "won", text = "The convoy is across.", voice = "media/low.ogg"}}},
 		seat = "first", alone = true, plan = {}, units = {},
 		people = {hale = {name = "Capt. Hale", side = "west", picture = "media/low.png"}, orlov = {name = "Sgt. Orlov", side = "west", soldier = true, picture = "media/high.png"}},
 		words = func(text: String) -> String: return text,
-		sound = func(file: String) -> AudioStream: return media.sound_from(FileAccess.get_file_as_bytes(files.path_join(file))),
+		sound = func(file: String) -> AudioStream:
+			var made: AudioStream = media.sound_from(FileAccess.get_file_as_bytes(files.path_join(file.replace("trimmed", "calm"))))
+			if made != null and file.contains("trimmed"):
+				made.set_meta("from", 2.0)
+				made.set_meta("to", 3.5)
+			return made,
 		picture = func(file: String) -> Texture2D: return ImageTexture.create_from_image(Image.load_from_file(files.path_join(file)))}
 	var sound: Node = screens.sound
 	screens.begin_scenario(play)
@@ -878,7 +973,8 @@ func _sounds() -> void:
 	screens.show({m = "loading", part = "placing"})
 	screens.show({m = "ready"})
 	await _wait(0.1)
-	_check("the briefing is read aloud, with its music", sound.is_talking() and sound.music_now() == "media/calm.ogg" and AudioServer.bus_count == channels + 4)
+	_check("the briefing is read aloud, with its music", sound.is_talking() and sound.music_now() == "media/calm.ogg" and AudioServer.bus_count == channels + sound.CHANNELS.size())
+	_check("it rains in the briefing", screens.around.heard() == ["rain"])
 	_check("the first line is the one being read", screens._briefing._heard == 0)
 	await _shot("25-briefing-aloud")
 	sound.line_over.emit()
@@ -893,14 +989,22 @@ func _sounds() -> void:
 	screens._briefing._listen.pressed.emit()
 	await _key(KEY_ENTER)
 	_check("Begin ends both", not sound.is_talking() and sound.music_now() == "")
+	_check("the rain of the briefing goes with it", screens.around.names().is_empty())
 	screens.tick(1.0)
+	screens.show({m = "sound", sound = "rain", n = 1, seed = 5, starts = 0.0, loudness = 40, fade = 0.0})
+	screens.show({m = "sound", sound = "guns", n = 2, seed = 5, starts = 0.0, loudness = 100, fade = 0.0, place = "hill"})
+	screens.show({m = "sound", sound = "nothing", n = 3, seed = 5, starts = 0.0, loudness = 100, fade = 0.0})
+	screens.tick(1.02)
+	await _wait(0.1)
+	_check("sounds of the battle: one is heard, one is nowhere, one isn't there", screens.around.names() == ["rain"] and screens.around._all[-1].player != null and not "guns" in screens.around.heard())
 	var line := {m = "line", t = 1, talk = "a", line = 1, who = "orlov", say = "Two on the bridge, one asleep by the truck.", by = "radio", seconds = 9.0, voice = "media/low.ogg"}
 	screens.show({m = "music", music = "tense", fade = 0.0})
 	screens.show(line)
 	screens.tick(1.1)
 	await _wait(0.2)
 	_check("a line with a recording is heard and read", sound.is_talking() and screens._talk._line_words.visible)
-	_check("music steps back for it", sound._under < 1.0)
+	_check("music steps back for it", sound._quiet > 0.0)
+	_check("and the rain a little", AudioServer.get_bus_volume_linear(AudioServer.get_bus_index("ScenarioBoxAround")) < 0.8)
 	await _wait(0.4)
 	_check("it waits when the battle does", sound._voice.stream_paused and not sound._music.stream_paused)
 	screens.tick(1.2)
@@ -908,15 +1012,26 @@ func _sounds() -> void:
 	_check("and goes on with it", not sound._voice.stream_paused)
 	screens.show({m = "line_end", talk = "a", line = 1, cut = true})
 	_check("a skipped line falls silent", not sound.is_talking())
+	screens.show(line.merged({voice = "media/trimmed.ogg", seconds = 1.8}, true))
+	_check("a trimmed recording begins where it was cut", sound.is_talking() and absf(sound.voice_at() - 2.0) < 0.1)
+	screens.show({m = "line_end", talk = "a", line = 1, cut = true})
+	screens.show(line.merged({voice = "media/trimmed.ogg", seconds = 0.7}, true))
+	_check("and whoever comes later hears the rest of what is left", sound.is_talking() and absf(sound.voice_at() - 2.8) < 0.1)
+	screens.show({m = "line_end", talk = "a", line = 1, cut = true})
 	screens.show(line.merged({voice = "media/gone.ogg"}, true))
 	_check("without its file a line is only read", not sound.is_talking() and screens._talk._line_words.visible)
 	screens.show({m = "line_end", talk = "a", line = 1, cut = true})
+	screens.show({m = "next_track", fade = 0.0})
+	_check("a track can be skipped", sound.music_now() == "media/calm.ogg")
+	screens.show({m = "music", music = "last", fade = 0.0, back = true})
+	screens.show({m = "music_loudness", loudness = 50.0, fade = 0.0})
+	_check("something short goes in between, and all of it is softer", screens.music.now().name == "last" and sound._level == 0.5)
 	screens.settings.put("subtitles", false)
 	screens.settings.put("voices", 75)
 	screens.show(line)
 	_check("without subtitles its words stay away", sound.is_talking() and not screens._talk._line_words.visible)
 	await _shot("26-line-without-subtitles")
-	_check("but are kept under what was said", screens._said_so_far.size() == 3)
+	_check("but are kept under what was said", screens._said_so_far.size() == 5)
 	sound.stop_line()
 	sound.line_over.emit()
 	_check("and come back once it is over", screens._talk._line_words.visible)
@@ -930,6 +1045,9 @@ func _sounds() -> void:
 	screens.settings.put("music", 0)
 	_check("music can be off alone", AudioServer.is_bus_mute(AudioServer.get_bus_index("ScenarioBoxMusic")) and not AudioServer.is_bus_mute(AudioServer.get_bus_index("ScenarioBoxVoices")))
 	screens.settings.put("music", 70)
+	screens.settings.put("sounds", 0)
+	_check("and so can the surroundings", AudioServer.is_bus_mute(AudioServer.get_bus_index("ScenarioBoxAround")))
+	screens.settings.put("sounds", 80)
 	sound._chimed = -10.0
 	screens.show({m = "ask", ask = 1, talk = "a", text = "What do you need?", choices = ["Trucks", "Mortars"], until = 90.0, default = 1})
 	_check("a question that waits is heard, over a channel of its own", sound._chime != null and sound._chime.playing and sound._chime.bus == "ScenarioBoxSignals")
@@ -944,6 +1062,8 @@ func _sounds() -> void:
 	_check("changing how loud they are lets one hear it", sound._chime != null)
 	screens.show({m = "end", result = "won", ending = "won", seconds = 60})
 	_check("the ending is read aloud, with its own music", sound.is_talking() and sound.music_now() == "media/calm.ogg")
+	await _wait(0.1)
+	_check("and with sounds of its own", screens.around.names() == ["wind"])
 	screens.end_scenario()
 	_check("afterwards nothing of it is left", AudioServer.bus_count == channels and not sound.is_talking() and sound.music_now() == "")
 

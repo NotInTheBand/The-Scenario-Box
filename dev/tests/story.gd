@@ -458,12 +458,13 @@ func test_sounds_and_pictures() -> void:
 	image.save_png(to + "/media/a.png")
 	put(to + "/media/b.png", "not a picture, but long enough to look at")
 	var o := opened(to)
-	same(o[0].ogg_seconds("media/a.ogg"), 5.0, "length of a sound")
-	same(o[0].ogg_seconds("media/b.ogg"), 0.0, "length of something else")
+	same(o[0].sound_seconds("media/a.ogg"), 5.0, "length of a sound")
+	same(o[0].sound_seconds("media/b.ogg"), 0.0, "length of something else")
 	same(o[0].png_size("media/a.png"), Vector2i(20, 10), "size of a picture")
 	check(o[1].found.any(func(f): return f.file == "media/b.png" and f.level == "error"), "a broken picture")
 	same(o[0].line_seconds({"say": "@x", "voice": "media/a.ogg"}), 5.3, "a line with a voice")
 	same(o[0].line_seconds({"say": "ten letter"}), 2.1, "a line without")
+	same([o[0].letters_of("桥上有两个人。"), o[0].letters_of("Двое на мосту."), o[0].letters_of("")], [13, 14, 0], "a sign takes as long to read as two letters")
 
 
 # --- Recordings and music
@@ -482,6 +483,21 @@ const WRONG_MUSIC := [      # where in the scenario, what to put there, and a pa
 	["music.calm", [], "an entry with"],
 	["music.none", {"file": "media/calm.ogg", "for": "won"}, "means silence"],
 	["music.more", {"file": "media/calm.ogg"}, "Nothing ever plays"],
+	["music.calm.files", ["media/calm.ogg"], "not both"],
+	["music.more", {"files": [], "for": "lost"}, "1 to 20"],
+	["music.more", {"files": "media/calm.ogg", "for": "lost"}, "has to be a list"],
+	["music.more", {"files": ["media/calm.ogg", "media/clam.ogg"], "for": "lost"}, "no sound file"],
+	["music.more", {"files": ["media/calm.ogg", {}], "for": "lost"}, "no sound file"],
+	["music.more", {"files": ["media/calm.ogg", "media/tense.ogg"], "shuffle": 1, "for": "lost"}, "true or false"],
+	["music.more", {"files": ["media/calm.ogg", "media/tense.ogg"], "fade": 3, "for": "lost"}, "minutes and seconds"],
+	["music.more", {"files": ["media/calm.ogg", "media/tense.ogg"], "fade": "0:21", "for": "lost"}, "at most 20 seconds"],
+	["music.more", {"files": ["media/calm.ogg", "media/tense.ogg"], "pause": "10:01", "for": "lost"}, "at most 600 seconds"],
+	["music.more", {"files": ["media/calm.ogg", "media/tense.ogg"], "pause": "0:05", "fade": "0:02", "for": "lost"}, "does nothing here"],
+	["music.more", {"file": "media/calm.ogg", "shuffle": true, "for": "lost"}, "nothing to shuffle"],
+	["events.listen.do", [{"music": "calm", "after": "soon"}], "true or false"],
+	["events.listen.do", [{"next_track": true, "to": "wset"}], "wset"],
+	["events.listen.do", [{"music_loudness": 101}], "100"],
+	["events.listen.do", [{"music_loudness": "loud"}], "number"],
 	["events.listen.do", [{"music": "clam"}], "clam"],
 	["events.listen.do", [{"music": "calm", "fade": "soon"}], "minutes and seconds"],
 	["events.listen.do", [{"music": "calm", "to": "wset"}], "wset"],
@@ -505,6 +521,52 @@ func test_mistakes_about_music() -> void:
 	for i in 21: o[0].scenarios.sound_check.music["m%d" % i] = {"file": "media/calm.ogg", "for": "won"}
 	o[0].found.clear()
 	check(not o[1].check(), "far too much music")
+
+
+func test_noises_instead_of_voices() -> void:
+	var said := []
+	for how in [null, "voices", "noises", "mixed", "text"]:
+		for by in ["ann", "ben"]:
+			var one := line(by)
+			one.merge({"voice": "media/a.ogg"})
+			if how != null: one["heard"] = how
+			var p := play({"talks": {"t": {"lines": [one]}}, "events": {"a": {"when": {"after": "0:01"}, "do": [{"talk": "t"}]}}})
+			p.f.people["ben"] = "dead"
+			var message: Dictionary = p.run(4).shown("line")[0]
+			said.append([message.has("voice"), message.get("noises") == true])
+	same(said, [[true, false], [false, false], [true, false], [false, false], [false, true], [false, true], [true, true], [false, true], [false, false], [false, false]],
+		"recording and noises, for each way to talk, with the speaker and with a stand-in")
+	var late := play({"talks": {"t": {"lines": [line("ann").merged({"heard": "noises", "seconds": 6.0}, true)]}}, "events": {"a": {"when": {"after": "0:01"}, "do": [{"talk": "t"}]}}})
+	late.run(3)
+	var there: Dictionary = late.e.picture().filter(func(m): return m.m == "line")[0]
+	check(there.noises and there.gone > 1.0 and absf(there.gone + there.seconds - 6.0) < 0.02, "whoever comes in the middle of a line hears how much of it is over: %s" % there)
+	# The line counts first, then whoever speaks, then the scenario.
+	var o := opened(RANGE)
+	var s: Dictionary = o[0].scenarios.sound_check
+	var talk: String = s.talks.keys().filter(func(t): return s.talks[t].lines.any(func(l): return l.has("voice")))[0]
+	var at: int = range(s.talks[talk].lines.size()).filter(func(i): return s.talks[talk].lines[i].has("voice"))[0]
+	var it: Dictionary = s.talks[talk].lines[at]
+	var long: float = o[0].for_play("sound_check").talks[talk].lines[at].seconds
+	same(o[0].for_play("sound_check").talks[talk].lines[at].heard, "voices", "as before when nobody says anything")
+	s["talking"] = "noises"
+	same(o[0].for_play("sound_check").talks[talk].lines[at].heard, "noises", "the scenario")
+	same(o[0].for_play("sound_check").talks[talk].lines[at].seconds, o[0].line_seconds({"say": it.say}), "the length of a recording that isn't played doesn't count")
+	s.people[it.who]["talking"] = "text"
+	same(o[0].for_play("sound_check").talks[talk].lines[at].heard, "text", "whoever speaks")
+	it["talking"] = "mixed"
+	same(o[0].for_play("sound_check").talks[talk].lines[at].heard, "mixed", "the line")
+	same(o[0].for_play("sound_check").talks[talk].lines[at].seconds, long, "and its recording counts again")
+	s.people[it.who].merge({"noise": "gruff", "noise_pitch": 80})
+	o[0].found.clear()
+	o[1].check()
+	same(o[1].errors(), 0, "nothing wrong with that")
+	for x in [["noise", "grufff"], ["noise", 3], ["noise_pitch", 10], ["noise_pitch", "high"], ["talking", "voice"], ["talking", []]]:
+		var was = s.people[it.who][x[0]]
+		s.people[it.who][x[0]] = x[1]
+		o[0].found.clear()
+		o[1].check()
+		check(o[1].errors() > 0, "%s is a mistake" % [x])
+		s.people[it.who][x[0]] = was
 
 
 func test_damaged_music_breaks_nothing() -> void:
@@ -597,6 +659,196 @@ func test_music() -> void:
 	var again := play(tune.merged({"events": {}}))
 	again.e.load_state(kept)
 	same(now.call(again.e), [["calm", "everyone"], ["tense", "west"], ["tense", "one"]], "a saved battle still knows it")
+
+
+const WRONG_SOUNDS := [
+	["sounds.rain.file", "media/rian.ogg", "no sound file"],
+	["sounds.rain.file", null, "no sound file"],
+	["sounds.rain.files", ["media/calm.ogg"], "both"],
+	["sounds.storm.files", [], "a list of 1 to 12"],
+	["sounds.storm.files", "media/calm.ogg", "a list of 1 to 12"],
+	["sounds.storm.files", ["media/low.ogg", 7], "no sound file"],
+	["sounds.storm.pause", 5, "minutes and seconds"],
+	["sounds.storm.pause_up_to", "0:01", "shorter"],
+	["sounds.storm.repeat", 0, "whole number"],
+	["sounds.storm.repeat", 2.5, "whole number"],
+	["sounds.storm.repeat", "yes", "whole number"],
+	["sounds.storm.shuffle", 1, "true or false"],
+	["sounds.rain.loudness", 101, "from 1 to 100"],
+	["sounds.siren.reach", 5, "from 10 to 2000"],
+	["sounds.siren.at", "twon", "twon"],
+	["sounds.rain.for", "batle", "batle"],
+	["sounds.rain.volume", 5, "volume"],
+	["sounds.rain", [], "an entry with"],
+	["sounds.all", {"file": "media/calm.ogg", "for": "won"}, "means every sound"],
+	["sounds.more", {"file": "media/calm.ogg"}, "Nothing ever plays"],
+	["events.listen.do", [{"sound": "siern"}], "siern"],
+	["events.listen.do", [{"sound": "media/calm.ogg"}], "media/calm.ogg"],
+	["events.listen.do", [{"sound": "siren", "at": "nowhere"}], "nowhere"],
+	["events.listen.do", [{"sound": "siren", "loudness": 0}], "from 1 to 100"],
+	["events.listen.do", [{"sound": "siren", "delay": 3}], "minutes and seconds"],
+	["events.listen.do", [{"stop_sound": "none"}], "none"],
+]
+
+
+func _with_sounds(s: Dictionary) -> Dictionary:
+	s = s.duplicate(true)
+	s["sounds"] = {"rain": {"file": "media/calm.ogg", "repeat": true, "for": ["briefing", "battle"], "loudness": 40}, "siren": {"file": "media/low.ogg", "at": "west_end", "reach": 300, "repeat": 3},
+		"storm": {"files": ["media/low.ogg", "media/high.ogg"], "shuffle": true, "repeat": true, "pause": "0:05", "pause_up_to": "0:20", "for": "battle"}}
+	s.events["listen"]["do"].push_front({"sound": "siren", "delay": "0:02", "fade": "0:01", "to": "west"})
+	s.events["listen"]["do"].push_front({"stop_sound": "all"})
+	return s
+
+
+func test_mistakes_about_sounds() -> void:
+	var o := opened(RANGE)
+	var clean := _with_sounds(o[0].scenarios.sound_check)
+	o[0].scenarios.sound_check = clean
+	o[0].found.clear()
+	o[1].check()
+	same(o[0].found.filter(func(f): return f.level != "note").map(func(f): return f.text), [], "sounds as they should be")
+	for x in WRONG_SOUNDS:
+		o[0].scenarios.sound_check = clean.duplicate(true)
+		var spot: Dictionary = o[0].scenarios.sound_check
+		var way: PackedStringArray = x[0].split(".")
+		for i in way.size() - 1: spot = spot[way[i]]
+		spot[way[-1]] = x[1]
+		o[0].found.clear()
+		o[1].check()
+		check(o[0].found.any(func(f): return f.text.contains(x[2])), "%s\n    says: %s" % [x, o[0].found.map(func(f): return "%s: %s" % [f.where, f.text])])
+	o[0].scenarios.sound_check = clean.duplicate(true)
+	for i in 41: o[0].scenarios.sound_check.sounds["m%d" % i] = {"file": "media/calm.ogg", "for": "won"}
+	o[0].found.clear()
+	check(not o[1].check(), "far too many sounds")
+
+
+func test_sounds() -> void:
+	var all := {"sounds": {"rain": {"file": "a.ogg", "for": "battle", "repeat": true, "loudness": 40}, "siren": {"file": "b.ogg", "at": "hill", "repeat": true}, "bang": {"files": ["b.ogg", "a.ogg"]}, "bells": {"file": "b.ogg", "repeat": 3}}}
+	var at := func(when: String, steps: Array): return {"when": {"after": when}, "do": steps}
+	var p := play(all.merged({"events": {
+		"a": at.call("0:02", [{"sound": "siren"}, {"sound": "siren", "at": "farm", "to": "west"}, {"sound": "bang", "delay": "0:03"}, {"sound": "bang"}, {"sound": "bells"}]),
+		"b": at.call("0:04", [{"sound": "rain", "loudness": 90, "fade": "0:05"}]),
+		"c": at.call("0:06", [{"stop_sound": "siren", "at": "hill"}]), "d": at.call("0:08", [{"stop_sound": "siren", "fade": "0:00"}, {"stop_sound": "rain", "to": "west"}]),
+		"e": at.call("0:10", [{"stop_sound": "all"}])}}))
+	var now := func(e): return e.picture().filter(func(m): return m.m == "sound").map(func(m): return [m.sound, m.get("place", ""), m.loudness])
+	p.run(1)
+	same(now.call(p.e), [["rain", "", 40]], "what belongs to the battle begins with it")
+	p.run(2)
+	var bangs: Array = p.shown("sound").filter(func(m): return m.sound == "bang")
+	check(is_equal_approx(bangs[0].starts, bangs[1].starts + 3.0), "one begins later: %s" % [bangs])
+	check(bangs[0].n != bangs[1].n and bangs[0].seed != bangs[1].seed, "each is one of its own")
+	same(now.call(p.e).map(func(x): return x.slice(0, 2)), [["rain", ""], ["siren", "hill"], ["siren", "farm"], ["bang", ""], ["bang", ""], ["bells", ""]], "one sound at two places")
+	var rain: Dictionary = p.shown("sound")[0]
+	p.run(2)
+	var louder: Dictionary = p.shown("sound")[-1]
+	check(louder.n == rain.n and louder.seed == rain.seed and louder.starts == rain.starts and louder.loudness == 90 and louder.fade == 5.0, "the running one gets louder and doesn't begin anew")
+	var kept = JSON.parse_string(JSON.stringify(p.e.save()))
+	p.run(2)
+	same(now.call(p.e).filter(func(x): return x[0] == "siren").map(func(x): return x[1]), ["farm"], "only the one at this place stops")
+	p.run(2)
+	same(now.call(p.e).map(func(x): return x[0]), ["rain", "bang", "bang", "bells"], "every siren stops, and rain that everybody hears isn't one of a side alone")
+	p.run(2)
+	same(now.call(p.e), [], "and then all")
+	same(p.shown("sound_end")[-1].sound, "", "which is said without a name")
+	var again := play(all.merged({"events": {}}))
+	again.e.load_state(kept)
+	same(now.call(again.e).size(), 6, "a saved battle still knows them")
+	var old: Dictionary = JSON.parse_string(JSON.stringify(play({}).e.save()))
+	old.erase("sounds")
+	old.erase("sound")
+	again = play({})
+	again.e.load_state(old)
+	again.run(1)
+	same(now.call(again.e), [], "and one from before there were any goes on")
+	var many := play(all.merged({"events": {"a": {"when": {"after": "0:01"}, "do": [{"repeat": [{"sound": "bang"}], "times": 100}, {"wait": "0:01"}, {"repeat": [{"sound": "bang"}], "times": 90}]}}}))
+	many.run(5)
+	check(now.call(many.e).size() <= 100 and now.call(many.e)[0][0] == "rain", "far too many don't push out the rain: %d" % now.call(many.e).size())
+	many.e._m.t += 700.0
+	same(now.call(many.e).size(), 1, "whoever comes later hears nothing of what is over")
+
+
+func test_music_queue() -> void:
+	var tune := {"music": {"calm": {"files": ["a.ogg", "b.ogg", "c.ogg"], "shuffle": true, "for": "battle"}, "tense": {"file": "b.ogg"}, "horn": {"file": "h.ogg", "once": true}}}
+	var at := func(when: String, steps: Array): return {"when": {"after": when}, "do": steps}
+	var p := play(tune.merged({"events": {
+		"a": at.call("0:02", [{"next_track": true, "to": "west"}, {"music_loudness": 40, "fade": "0:03"}]), "b": at.call("0:04", [{"music": "horn", "back": true}, {"music": "tense", "after": true}]),
+		"c": at.call("0:06", [{"music": "calm"}]), "d": at.call("0:08", [{"music": "none"}, {"music_loudness": 100}]), "e": at.call("0:10", [{"music": "tense"}]), "f": at.call("0:12", [{"music": "tense"}])}}))
+	var now := func(e, keys: Array): return e.picture().filter(func(m): return m.m in ["music", "next_track", "music_loudness"]).map(func(m): return keys.map(func(k): return m.get(k)))
+	p.run(1)
+	var seed_ = p.shown("music")[0].get("seed")
+	check(seed_ is int and seed_ > 0, "a shuffled queue has a number from the engine: %s" % [seed_])
+	p.run(4)
+	same(p.shown("next_track").map(func(m): return [m.to, m.fade]), [["west", 2.0]], "a step skips a track")
+	same(p.shown("music_loudness").map(func(m): return [m.loudness, m.fade]), [[40.0, 3.0]], "and one makes all of it softer")
+	same(now.call(p.e, ["m", "music", "after", "back"]), [["music", "calm", null, null], ["next_track", null, null, null], ["music_loudness", null, null, null], ["music", "horn", null, true], ["music", "tense", true, null]], "whoever comes later gets all of it in its order")
+	check(now.call(p.e, ["fade"]).all(func(x): return x[0] != null), "with the fades")
+	var ago = now.call(p.e, ["gone"]).map(func(x): return roundi(x[0]))
+	same(ago, [5, 3, 3, 1, 1], "with how long ago it was")
+	var again := play(tune.merged({"events": {}}))
+	again.e.load_state(JSON.parse_string(JSON.stringify(p.e.save())))
+	same(now.call(again.e, ["m", "music", "seed"]), now.call(p.e, ["m", "music", "seed"]), "and a saved battle keeps it")
+	p.run(2)
+	same(now.call(p.e, ["m", "music"])[-1], ["music", "calm"], "the first music once more goes behind what was asked since")
+	p.run(2)
+	same(now.call(p.e, ["m", "music", "loudness"]), [["music", "", null], ["music_loudness", null, 100.0]], "silence ends all that")
+	p.run(5)
+	same(now.call(p.e, ["music", "gone"]).map(func(x): return [x[0], roundi(x[1]) if x[1] != null else -1])[-1], ["tense", 4], "music that plays already still counts from its beginning")
+	var twin := play(tune.merged({"events": {}}))
+	twin.run(1)
+	same(twin.shown("music")[0].get("seed"), seed_, "the same battle has the same order")
+
+
+func test_music_begins_again_with_the_next_track() -> void:
+	var tune := {"music": {"calm": {"files": ["a.ogg", "b.ogg", "c.ogg"], "for": "battle"}, "tense": {"file": "b.ogg"}, "short": {"files": ["a.ogg", "b.ogg"], "once": true}, "mixed": {"files": ["a.ogg", "b.ogg"], "shuffle": true}}}
+	var p := play(tune.merged({"events": {"a": {"when": {"after": "0:01"}, "do": [{"music": "calm"}, {"music": "tense"}, {"music": "calm"}, {"music": "short"}, {"music": "mixed"}, {"music": "short"}, {"music": "mixed"}, {"music": "calm", "after": true}, {"music": "none"}, {"music": "calm"}]}}}))
+	p.run(4)
+	var kept = JSON.parse_string(JSON.stringify(p.e.save()))
+	var turns := func(all: Array, n: String): return all.filter(func(m): return m.music == n).map(func(m): return m.get("turn", 0))
+	var calm: Array = turns.call(p.shown("music"), "calm")
+	same(calm, [0, 0, 1, 2, 0], "what plays already just goes on, and after another music comes the next track")
+	same(["tense", "short", "mixed"].map(func(n): return turns.call(p.shown("music"), n)), [[0], [0, 0], [0, 0]], "a single file, what plays once and what is mixed have no turns")
+	var again := play(tune.merged({"events": {}}))
+	again.e.load_state(kept)
+	same(int(again.e.save().music_turns.calm), int(kept.music_turns.calm), "a saved battle knows it")
+	kept.music_turns = {"calm": "x", "tense": []}
+	again = play(tune.merged({"events": {"b": {"when": {"after": "0:06"}, "do": [{"music": "none"}, {"music": "calm"}]}}}))
+	again.e.load_state(kept)
+	again.run(8)
+	check(again.shown("music").size() > 0, "a damaged one breaks nothing")
+
+
+## The trigger that `_make_fight_music` in the editor's ready.gd makes.
+func test_music_for_a_fight() -> void:
+	var shot := {"shot_at": "us"}
+	var p := play({"music": {"calm": {"file": "a.ogg", "for": "battle"}, "fight": {"file": "b.ogg"}}, "events": {"e": {"when": shot, "repeat": {"rest": "0:01"}, "do": [
+		{"music": "fight"}, {"while": shot, "do": [{"wait_until": {"not": shot}, "give_up": "0:30"}, {"wait_until": shot, "give_up": "0:20"}]}, {"music": "calm"}]}}}, {}, true)
+	var heard := func(): return p.shown("music").map(func(m): return m.music)
+	p.run(2)
+	for part in [[true, 70, ["calm", "fight"], "a long fight has its music all the time"], [false, 15, ["calm", "fight"], "a lull doesn't end it"], [true, 3, ["calm", "fight"], "with the next shot it goes on"],
+			[false, 17, ["calm", "fight"], "and the quiet counts anew"], [false, 6, ["calm", "fight", "calm"], "then it is over"], [false, 60, ["calm", "fight", "calm"], "and stays so"], [true, 2, ["calm", "fight", "calm", "fight"], "until somebody shoots again"]]:
+		p.f.known["shot_at us"] = part[0]
+		p.f.tell()
+		p.run(part[1])
+		same(heard.call(), part[2], part[3])
+
+
+## The trigger that `_make_warning` in the editor's ready.gd makes.
+func test_a_siren_that_warns() -> void:
+	var there := {"enters": "hill", "who": "us"}
+	var p := play({"sounds": {"siren": {"file": "a.ogg", "repeat": true}}, "events": {"e": {"when": there, "repeat": {"rest": "0:01"}, "do": [
+		{"sound": "siren", "at": "hill"}, {"while": there, "do": [{"wait_until": {"not": there}, "give_up": "0:30"}]}, {"stop_sound": "siren", "at": "hill", "fade": "0:03"}, {"wait": "0:10"}]}}})
+	for part in [[false, 5, 0, 0, "nobody is there"], [true, 60, 1, 0, "one siren while they are there"], [false, 3, 1, 1, "it ends when they are gone"],
+			[true, 3, 1, 1, "back at once they don't start it again"], [true, 10, 2, 1, "but a little later"]]:
+		p.f.places["us hill"] = 3 if part[0] else 0
+		p.run(part[1])
+		same([p.shown("sound").size(), p.shown("sound_end").size()], [part[2], part[3]], part[4])
+
+
+func test_the_music_log_stays_small() -> void:
+	var p := play({"music": {"calm": {"files": ["a.ogg", "b.ogg"], "for": "battle"}}, "events": {"a": {"when": {"after": "0:01"}, "do": [{"repeat": [{"next_track": true}, {"music": "calm"}, {"music": "calm", "after": true}], "times": 100}]}}})
+	p.run(3)
+	check(p.shown("next_track").size() == 100, "all of them ran: %d" % p.shown("next_track").size())
+	check(p.e._m.music.size() <= 60 and p.e._m.music[0].music == "calm" and p.e._m.music[0].t < 0.5, "only the last ones are kept, and the first: %d" % p.e._m.music.size())
 
 
 func pages(b: PackedByteArray) -> Array:
@@ -2498,7 +2750,7 @@ func test_sleeping_changes_nothing() -> void:
 			var goals := {"g1": {"do": "take", "place": "hill", "text": "1 {left}", "waits": true}, "g2": {"do": "keep_alive", "group": "more", "text": "2"}, "g3": {"do": "story", "text": "3", "waits": true}, "g4": {"do": "destroy", "group": pick_side(seed_), "count": true, "text": "4"}}
 			var talks := {"t1": {"lines": [line("ann", 1.0)]}, "t2": {"lines": [line("ann", 0.5)], "question": {"to": "west", "text": "?", "seconds": "0:04", "if_nobody": "a", "choices": {"a": {"text": "a", "set": {"alarm": true}}, "b": {"text": "b"}}}}}
 			var watching: bool = seed_ % 4 != 0
-			var p := play({"lists": {"ours": ["us", "more"], "all": ["more", "them", "late"]}, "events": events, "goals": goals, "talks": talks, "stages": ["first", "second"], "music": {"tune": {"file": "a.ogg"}}, "places": {"way": {"path": [[0, 0], [9, 9]]}}, "posts": {"p": {"side": "east", "held_by": ["ben", "cat"], "takes": "0:05", "leads": ["them", "late"], "while_vacant": "hold"}},
+			var p := play({"lists": {"ours": ["us", "more"], "all": ["more", "them", "late"]}, "events": events, "goals": goals, "talks": talks, "stages": ["first", "second"], "music": {"tune": {"file": "a.ogg"}}, "sounds": {"rain": {"file": "a.ogg", "repeat": true}, "bang": {"file": "a.ogg", "at": "hill"}}, "places": {"way": {"path": [[0, 0], [9, 9]]}}, "posts": {"p": {"side": "east", "held_by": ["ben", "cat"], "takes": "0:05", "leads": ["them", "late"], "while_vacant": "hold"}},
 				"values": {"n": {"type": "number", "start": 0, "least": 0, "most": 6}, "left": {"type": "number", "start": 3}}, "remember": {"r": {"type": "number", "start": 0}},
 				"own_steps": {"own": {"blanks": {"who": "group"}, "do": [{"wait_until": {"half": "$who"}, "give_up": "0:07"}, {"add": "n", "by": 1}]}}}, {"never_sleep": never, "seed": seed_}, watching)
 			if watching: p.f.spots = {"them": [5, 5], "us": [9, 9], "hill": [0, 0]}
@@ -2598,7 +2850,8 @@ func random_event(dice: RandomNumberGenerator) -> Dictionary:
 			{"start": pick.call(["g1", "g3"])}, {"finish": "g3"}, {"drop": pick.call(["g1", "g3"])}, {"talk": pick.call(["t1", "t2"])}, {"wait_until": random_condition(dice), "give_up": "0:05"}, {"use": "own", "who": pick.call(["us", "them"])},
 			{"countdown": pick.call(["left", "n"]), "for": "0:%02d" % (dice.randi() % 6)}, {"countdown": "left", "on": dice.randi() % 2 == 0}, pick.call([{"show": "left", "text": "{n} {alarm}", "like": "time"}, {"show": "n", "text": "{left:time}", "of": 6}]), {"hide": pick.call(["left", "n"])},
 			{"if": random_condition(dice), "then": [{"add": "n", "by": 1}], "else": [{"card": "y"}]}, {"warn": ["them", "us"], "about": "late"}, {"resume": pick.call(["us", "them"])}, {"owner": pick.call(["them", "late"]), "to": pick.call(["ai", "ai", "story"])}, {"aside": [{"nearest": ["us", "them", "more"], "to": "hill", "calm": true, "at_least": 3, "as": "g"}, {"order": "$g", "do": "patrol", "along": "way"}]},
-			{"order": "us", "do": "search", "place": "$seen_at", "for": "0:05", "and_wait": true}, {"remove": "more"} if dice.randi() % 5 == 0 else {"card": "z"}, {"music": pick.call(["none", "tune"]), "to": pick.call(["west", "one", "everyone"])}]))
+			{"order": "us", "do": "search", "place": "$seen_at", "for": "0:05", "and_wait": true}, {"remove": "more"} if dice.randi() % 5 == 0 else {"card": "z"}, {"music": pick.call(["none", "tune"]), "to": pick.call(["west", "one", "everyone"])},
+			{"music": "tune", pick.call(["after", "back"]): true}, {"sound": pick.call(["rain", "bang"]), "delay": "0:02"}, {"stop_sound": pick.call(["rain", "all"])}, {"next_track": true}, {"music_loudness": dice.randi() % 101}]))
 	return e
 
 

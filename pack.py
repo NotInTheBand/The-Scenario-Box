@@ -17,7 +17,7 @@ from pathlib import Path
 HOME = Path(__file__).resolve().parent
 MOD = HOME / "scenario_box"
 NOT_FOR_PLAYERS = {"README.md", "examples/README.md"}      # both are for people who work on the mod
-KINDS = {".gd", ".json", ".md", ".ogg", ".png"}
+KINDS = {".gd", ".json", ".md", ".ogg", ".mp3", ".wav", ".qoa", ".png"}
 
 sys.path.insert(0, str(HOME / "claude_helper"))
 import pack as helper  # noqa: E402  claude_helper/pack.py

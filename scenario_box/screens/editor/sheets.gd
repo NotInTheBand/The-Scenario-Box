@@ -120,8 +120,9 @@ func _fill_talks(some: Array) -> void:
 	# News can come while somebody writes. Their panel waits until the field is left, or the letters after it would be lost.
 	var field: Control = get_viewport().gui_get_focus_owner() if is_inside_tree() else null
 	var writes: bool = field != null and field.has_meta("was") and "text" in field and field.text != str(field.get_meta("was"))
+	some = [""] + some               # how people talk comes before all of them
 	for id in some:
-		var from := [for_all, sheet.mission.entry(id), id in sheet.desk.chosen, sheet.window.found.filter(func(f: Dictionary) -> bool: return str(f.get("id", "")) == id)].hash()
+		var from := [sheet.talking.unused(), sheet.desk.edits.scenario.get("talking")].hash() if id == "" else [for_all, sheet.mission.entry(id), sheet.window.leads.talk_seconds(sheet.mission.entry(id)), id in sheet.desk.chosen, sheet.window.found.filter(func(f: Dictionary) -> bool: return str(f.get("id", "")) == id)].hash()
 		if _kept.has(id) and (_kept[id][0] == from and (_after.is_empty() or _after[0] != id) or writes and _kept[id][1].is_ancestor_of(field)):
 			stays[id] = _kept[id]
 		else:
@@ -132,13 +133,16 @@ func _fill_talks(some: Array) -> void:
 			child.queue_free()
 	for i in some.size():
 		if stays[some[i]][1] == null:
-			_talk(some[i])
+			if some[i] == "":
+				_all.add_child(sheet.talking.row())
+			else:
+				_talk(some[i])
 			stays[some[i]][1] = _all.get_child(-1)
 		if stays[some[i]][1].get_index() != i:
 			_all.move_child(stays[some[i]][1], i)
 	_kept = stays
-	if sheet.mission.ids("talks").size() > some.size():
-		_all.add_child(sheet.look.label(say("list.more", {"count": sheet.mission.ids("talks").size() - some.size()}), 14, sheet.look.FAINT))
+	if sheet.mission.ids("talks").size() >= some.size():
+		_all.add_child(sheet.look.label(say("list.more", {"count": sheet.mission.ids("talks").size() + 1 - some.size()}), 14, sheet.look.FAINT))
 
 
 # A goal with everything that hangs on it. One that opens after another stands further in, so the way through the mission
@@ -399,7 +403,7 @@ func _talk(id: String) -> void:
 				eye.get_meta("sign").colour = sheet.look.FAINT
 				eye.pressed.connect(func() -> void: sheet.window.blank.ask(eye.get_global_rect(), "place", null, looks, true))
 				row.add_child(eye)
-		row.add_child(sheet.media.voice_button(line.get("voice"), func(now: Variant) -> void: mission.put_in(id, "lines.%d.voice" % i, now)))
+		row.add_child(sheet.talking.line_button(line, func(fields: Dictionary) -> void: mission.put_in(id, "lines.%d" % i, sheet.talking.changed(line, fields))))
 		row.add_child(sheet.parts.button("", func() -> void: mission.take_out(id, ["lines.%d" % i]), "cross", say("menu.remove")))
 		all.add_child(sheet.parts.beside_speech(row, _all.custom_minimum_size.x))
 		if _after == [id, i]:

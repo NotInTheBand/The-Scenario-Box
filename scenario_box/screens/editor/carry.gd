@@ -4,11 +4,13 @@ extends RefCounted
 ## changes every mention. The text can come from anywhere, so nothing in it is trusted.
 
 const MARK := "scenario_box_mission"
-const PARTS := ["places", "unit_types", "values", "people", "talks", "goals", "groups", "posts", "own_steps", "events"]
+const PARTS := ["places", "unit_types", "values", "people", "talks", "music", "sounds", "goals", "groups", "posts", "own_steps", "events"]
 const MOST_TEXT := 1024 * 1024
 const MOST := 400
 const DEEP := 40
-const FILES := ["voice", "picture", "face", "file"]      # these lie in the folder of the other mission
+const MEDIA := ["ogg", "mp3", "wav", "qoa", "png"]     # as in reader.gd
+const FILES := ["voice", "picture", "face", "file", "files"]      # these lie in the folder of the other mission
+const HEARD := ["music", "sounds"]                             # nothing without their files, so these go along wherever the pack has them
 
 var window: CanvasLayer
 var desk: RefCounted:
@@ -44,7 +46,7 @@ func text_of(chosen: Array) -> String:
 		var part: String = mission.part_of(id)
 		if not parts.has(part):
 			parts[part] = {}
-		parts[part][mission.name_of(id)] = _plain(mission.entry(id), 0)
+		parts[part][mission.name_of(id)] = _entry(part, mission.entry(id))
 		if part == "groups" and mission.stands(id) is Vector2:
 			var at: Vector2 = mission.stands(id)
 			stands[mission.name_of(id)] = [at.x, at.y]
@@ -58,12 +60,28 @@ func _plain(value: Variant, deep: int) -> Variant:
 	if value is Dictionary:
 		var out := {}
 		for key in value:
-			if not (key in FILES and value[key] is String and value[key].get_extension() in ["ogg", "png"]):
+			if not (key in FILES and (value[key] is Array and value[key].any(_is_file) or _is_file(value[key]))):
 				out[key] = _plain(value[key], deep + 1)
 		return out
 	if value is Array:
 		return value.map(func(one: Variant) -> Variant: return _plain(one, deep + 1))
 	return mission.words_of.call(value) if value is String and value.begins_with("@") else value
+
+
+func _entry(part: String, entry: Variant) -> Variant:
+	var out: Variant = _plain(entry, 0)
+	if part in HEARD and entry is Dictionary:
+		if window.files.has_sound(entry.get("file")):
+			out["file"] = entry.file
+		if entry.get("files") is Array:
+			var here: Array = entry.files.filter(window.files.has_sound)
+			if not here.is_empty():
+				out["files"] = here
+	return out
+
+
+static func _is_file(value: Variant) -> bool:
+	return value is String and value.get_extension() in MEDIA
 
 
 # --- Pasting -------------------------------------------------------------------------------------
@@ -84,7 +102,7 @@ func read(text: String) -> Dictionary:
 				continue
 			if not out.parts.has(part):
 				out.parts[part] = {}
-			out.parts[part][n] = _plain(entries[n], 0)
+			out.parts[part][n] = _entry(part, entries[n])
 			count += 1
 	var is_there := func(id: String) -> bool: return out.parts.get(mission.part_of(id), {}).has(mission.name_of(id))
 	for id in data.chosen if data.get("chosen") is Array else []:
@@ -117,7 +135,7 @@ func put(what: Dictionary, to: Vector2) -> Array:
 		for n in what.parts[part]:
 			var id := "%s.%s" % [part, n]
 			var here: Variant = mission.entry(id)
-			if here != null and not id in what.chosen and (part in ["people", "unit_types"] or _same(_plain(here, 0), what.parts[part][n])):
+			if here != null and not id in what.chosen and (part in ["people", "unit_types"] or _same(_entry(part, here), what.parts[part][n])):
 				kept[id] = true
 				continue
 			if here != null:

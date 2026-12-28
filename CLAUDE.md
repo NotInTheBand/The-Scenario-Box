@@ -105,7 +105,7 @@ What to know before changing them:
 
 ## Battles
 
-- What keeps a scenario from being played is asked in one place, `stops` in `checker.gd`: its own mistakes and those outside of all scenarios. Page and battle both use it, so they never disagree.
+- What keeps a scenario from being played is asked in one place, `stops` in `checker.gd`: its own mistakes and those outside of all scenarios. Page and battle both use it, so they never disagree. A mistake with `goes_on` counts only for the maker: a sound or picture that is missing or damaged. Whatever uses a file of a pack has to do without it, in a voice, a queue or a face.
 - `main.gd` loads the parts from text and passes messages between them. `format/library.gd` finds packs, says what the page shows and keeps the player's progress.
 - `_mod_unload` in `main.gd` runs when the mod is switched off or reloaded in a running game, and we are freed right after it. So whatever takes something from the game or the player needs a `let_go` that gives it back at once, without waiting for a frame. When the game closes it does nothing.
 - The page finds packs in the mods folders by itself, because DefiladeSE only looks at the start and on Reload Mods. Packs with a script of their own wait for DefiladeSE.

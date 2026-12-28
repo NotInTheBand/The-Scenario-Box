@@ -373,15 +373,21 @@ func _add(all: Array, replace: bool, done: Callable, speaks: bool, several: bool
 	tab("files").newest = came
 	var found := []             # what somebody says
 	var found_a_place := 0
+	var as_told := ""
 	if done.is_valid():
 		if not came.is_empty():
 			done.call(came if several else came[0])
 			found = [came[0]] if speaks else []
 	else:
-		var places := _take_place(instead)
+		var replaced := _take_place(instead)
 		for which in _who_gets():
-			places += tab(which).came(came)
-		found_a_place = places
+			found_a_place += tab(which).came(came)
+		if _who_gets() == ["music"]:
+			# Tracks have no lines. The maker only hears of those that found no room.
+			if found_a_place > 0 and found_a_place < came.size():
+				as_told = say("queue.came_some", {"count": came.size(), "found": found_a_place, "most": tab("music").most()})
+			found_a_place = 0
+		found_a_place += replaced
 		var said: Array = tab("files").voices()
 		found = came.filter(func(file: String) -> bool: return file in said)
 	# Only what somebody says is evened out by itself: music and noises may be as soft as they are.
@@ -396,7 +402,9 @@ func _add(all: Array, replace: bool, done: Callable, speaks: bool, several: bool
 	if not wrong.is_empty():
 		window.ask_people(say("media.not_added", {"count": wrong.size()}), "\n".join(wrong.slice(0, 6)) + ("\n…" if wrong.size() > 6 else ""), [[say("close"), Callable()]])
 	elif not came.is_empty():
-		sheet.desk.tell(say("media.came_found" if found_a_place > 0 else "media.came", {"count": came.size(), "found": found_a_place}) + (" " + say("clip.evened", {"count": evened.size()}) if not evened.is_empty() else ""))
+		if as_told == "":
+			as_told = say("media.came_found" if found_a_place > 0 else "media.came", {"count": came.size(), "found": found_a_place})
+		sheet.desk.tell(as_told + (" " + say("clip.evened", {"count": evened.size()}) if not evened.is_empty() else ""))
 
 
 # The mission names the new files where it named the old ones, which stay in the pack. Gives how many did so.

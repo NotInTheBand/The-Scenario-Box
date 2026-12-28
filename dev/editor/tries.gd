@@ -5310,6 +5310,7 @@ func _music_queue() -> void:
 	if not w.files.is_mine():
 		w.files.save(edits.scenario)
 	edits.set_part(["music"], {})
+	edits.set_part(["sounds"], {})             # they stand in the same row
 	await layer("music")
 	sheet.media.show_tab("music")
 	var media: Control = sheet.media
@@ -5387,8 +5388,17 @@ func _music_queue() -> void:
 	await t._wait(4.5)
 	ok("and how it goes over", w.sound.music_now() == "media/brass.ogg")
 	mission.change(id, {"fade": null, "loudness": 40})
-	await t._wait(0.5)
-	ok("a new loudness is heard at once", absf(w.sound.music_loudness_now() - 40.0) < 1.0)
+	ok("a new loudness is heard at once", await _until(func() -> bool: return absf(w.sound.music_loudness_now() - 40.0) < 1.0))
+	music.drop_track(id, music.tracks(mission.entry(id)).find(w.sound.music_now()))
+	await t._wait(0.2)
+	ok("a track that is taken out ends, and the next one begins", music.hears() == id and w.sound.music_now() in music.tracks(mission.entry(id)))
+	edits.undo()
+	mission.remove([id])
+	await t._wait(0.2)
+	ok("music that is deleted is silent", music.hears() == "" and w.sound.music_now() == "")
+	edits.undo()
+	desk.choose([id])
+	await t._wait(0.2)
 	var folder: String = w.files.folder
 	var brass: Dictionary = media.tab("files").levels_of("media/brass.ogg")
 	media.tab("files")._levels["%s %d %d" % [folder.path_join("media/drums.ogg"), FileAccess.get_size(folder.path_join("media/drums.ogg")), FileAccess.get_modified_time(folder.path_join("media/drums.ogg"))]] = \

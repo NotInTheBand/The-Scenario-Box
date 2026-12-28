@@ -423,7 +423,7 @@ func _start_and_picker() -> void:
 	ok("a refusal of the game is shown", w._picker._cover.visible and w._picker._note.text.begins_with("The game has changed") and w._picker._use.disabled)
 	t.game.fails = false
 	w._picker.show_one(2)
-	await t._wait(0.1)
+	await _picker_rests()
 	var good: Array = w._picker.seen[2].good.filter(func(one: Dictionary) -> bool: return one.has("at"))
 	ok("it says what the map is good for", not good.is_empty() and t.button(say("pick.good." + good[0].what)) != null)
 	await t.shot("2-picker")
@@ -5386,6 +5386,12 @@ func _music_queue() -> void:
 	desk.choose(["music.alarm"])
 	await t._wait(0.2)
 	ok("music that is chosen brings its tab to the front", media.open_tab == "music")
+	w._wait_check = 0.0
+	mission.change(id, {"for": "battle"})
+	await _until(func() -> bool: return w.found.any(func(f: Dictionary) -> bool: return f.get("id") == "music.alarm"))
+	ways = w.mend.ways(w.found.filter(func(f: Dictionary) -> bool: return f.get("id") == "music.alarm")[0])
+	ok("a second piece that nothing plays can be the one for a fight: %s" % [ways.map(func(way: Array) -> String: return way[0])], ways[0][0] == say("ready.fight_music") + " …" and ways.size() == 2)
+	mission.change(id, {"for": null})
 	mission.remove(["music.alarm"])
 	desk.choose([id])
 	await t._wait(0.2)
@@ -5450,6 +5456,11 @@ func _music_queue() -> void:
 	await t._wait(0.2)
 	ok("music that is deleted is silent", music.hears() == "" and w.sound.music_now() == "")
 	edits.undo()
+	music.play("music.drums")
+	var heard: bool = w.sound.music_now() != ""
+	await layer("groups")
+	ok("so is what plays when the maker goes to the map, where nothing could stop it", heard and music.hears() == "" and w.sound.music_now() == "")
+	await layer("music")
 	desk.choose([id])
 	await t._wait(0.2)
 	var folder: String = w.files.folder
@@ -5506,7 +5517,7 @@ func _sounds_around() -> void:
 		w.save(func() -> void: pass)
 		await t._wait(0.3)
 	w.get_window().files_dropped.emit(PackedStringArray(["Thunder 2.ogg", "thunder 1.ogg", "rain.ogg"].map(func(n: String) -> String: return pc.path_join(n))))
-	await t._wait(0.2)
+	await _files_are_in()
 	ok("files that are numbered become one sound", mission.entry("sounds.thunder") == {"files": ["media/thunder_1.ogg", "media/thunder_2.ogg"], "one": true} and mission.entry("sounds.rain") == {"file": "media/rain.ogg"})
 	edits.undo()
 	ok("in one step", mission.all_of("sounds").is_empty())
@@ -5756,8 +5767,8 @@ func _sounds_go_along(trigger: String) -> void:
 
 ## Files are looked through beside the window.
 func _files_are_in() -> void:
-	while sheet.media.is_working():
-		await t.get_tree().process_frame
+	if not await _until(func() -> bool: return not sheet.media.is_working(), 60.0):
+		ok("files come in within a minute, or a question is in their way: %s" % [_texts(w._sheet) if w._sheet != null else ""], false)
 	await t._wait(0.05)
 
 
@@ -5953,11 +5964,11 @@ func _sounds_and_faces() -> void:
 		await t._wait(0.1)
 		ok("a mission without a folder is saved first", w._sheet != null and not w.files.is_mine())
 		await t.push(say("media.save"))
-		await t._wait(0.3)
+		await _files_are_in()
 		ok("and then the file comes in", w.files.is_mine() and w.files.media().size() == 1)
 	var folder: String = w.files.folder
 	w.get_window().files_dropped.emit(PackedStringArray(["Radio Check 1.OGG", "night watch.ogg", "song.mp3", "broken.ogg", "Riker.jpg", "small.png"].map(func(n: String) -> String: return pc.path_join(n))))
-	await t._wait(0.2)
+	await _files_are_in()
 	ok("four of six files fit", w.files.media().map(func(f: Dictionary) -> String: return f.file) == ["media/night_watch.ogg", "media/radio_check_1.ogg", "media/riker.png", "media/small.png"])
 	ok("the others are named, with the reason", w._sheet != null and _texts(w._sheet).contains("song.mp3") and _texts(w._sheet).contains("broken.ogg"))
 	await escape(1)
@@ -6208,7 +6219,7 @@ func _voices() -> void:
 	media.show_tab("music")
 	await t._wait(0.1)
 	w.get_window().files_dropped.emit(PackedStringArray(songs.slice(0, 2)))
-	await t._wait(0.4)
+	await _files_are_in()
 	ok("on the tab for music sounds just come in", w._sheet == null and w.files.media().any(func(f: Dictionary) -> bool: return f.file == "media/track_two.qoa"))
 	media.show_tab("voices")
 	await t._wait(0.1)
@@ -6230,7 +6241,7 @@ func _voices() -> void:
 	voices._out = false
 	FileAccess.open(pc.path_join("evening.wav"), FileAccess.WRITE).store_buffer(_many_spoken([2.0]))
 	w.get_window().files_dropped.emit(PackedStringArray([pc.path_join("evening.wav")]))
-	await t._wait(0.3)
+	await _files_are_in()
 	ok("one sound with a name of its own just comes in", w._sheet == null and w.files.media().any(func(f: Dictionary) -> bool: return f.file == "media/evening.qoa"))
 	# A clip chosen by hand says what the line says now, wherever it is chosen, and undo takes both back.
 	var steps: Dictionary = edits.scenario.duplicate(true)
@@ -6309,8 +6320,7 @@ func _voices_by_keys() -> void:
 		ok("the last button is reached", await _tab_to(say("lines.in.take", {"count": 16 if who != "vega" else 8})))
 		await t.key(KEY_ENTER)
 		await t._wait(0.3)
-		while media.is_working():
-			await t._wait(0.05)
+		await _files_are_in()
 		presses.append(_presses)
 	print("        presses of Tab for each of three people: ", presses)
 	ok("all 40 lines have their clip", voices.lines().all(func(l: Dictionary) -> bool: return l.voice is String))
@@ -6338,8 +6348,7 @@ func _voices_by_keys() -> void:
 		await _tab_to(say("lines.in.take", {"count": some.size()}))
 		await t.key(KEY_ENTER)
 		await t._wait(0.3)
-		while media.is_working():
-			await t._wait(0.05)
+		await _files_are_in()
 	ok("ten changed lines are spoken anew, in %d rounds" % rounds, voices.next_to_speak() == "" and rounds == 2)
 	w._give_sharpness_back()
 	w.look.larger = 1.0
@@ -6360,8 +6369,7 @@ func _voices_by_keys() -> void:
 	ok("only that one is asked for", w._sheet != null and voices.clips_in.clips.rows.map(func(r: Dictionary) -> String: return r.line.called) == [was.called])
 	await t.key(KEY_ENTER)
 	await t._wait(0.3)
-	while media.is_working():
-		await t._wait(0.05)
+	await _files_are_in()
 	voices._out = false
 	voices._who = ""
 	ok("one sound with a name of its own is no voice again", not voices.takes([pc.path_join("better.wav")]))
@@ -7607,13 +7615,13 @@ func _quick_ways() -> void:
 func _ready_made() -> void:
 	await _in_the_mission()
 	for part in ["music", "sounds"]:
-		edits.set_part([part], null)                    # what earlier tries left
+		edits.set_part([part], null)
 	mission.add("music", {"file": "media/march.ogg"}, "march")
 	mission.add("sounds", {"file": "media/horn.ogg", "repeat": true}, "horn")
 	await layer("groups")
 	await look(0, 0, 1.6)
 	var ready: RefCounted = w.ready_made
-	ready.which = "waves"                                # it offers the one that was used last
+	ready.which = "warning"          # the last one, with no blank for several groups
 	desk.choose(["groups.lookout", "groups.patrol", "groups.reserve"])
 	await t.key(KEY_T)
 	await t._wait(0.1)

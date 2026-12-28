@@ -7,6 +7,9 @@ extends RefCounted
 
 const STEP := 0.01                      # seconds. The loudness (0 to 1) is known for each of these
 const SHORTEST_PAUSE := 0.12
+const OVER_NOISE := 2.8                 # so much louder than the room is somebody who speaks
+const STILL := 6.0                      # and so much louder it has to be for each swell of the noise to stay below that
+const CALM := 4                         # steps before and after a moment that are taken together with it
 const BESIDE := 0.12                    # what stays of the silence before and after a line
 const MOST_LINES := 300
 const MOST_PAUSES := 1500
@@ -23,7 +26,12 @@ static func pauses(loud: PackedFloat32Array) -> Array:
 	var out := []
 	if loud.is_empty():
 		return out
-	var limit := _limit(loud)
+	var levels := _levels(loud)
+	if levels.noise * STILL > levels.voice * 0.03:
+		# A noise swells and fades, and each swell would end a pause. Taken together with its neighbours it is steadier.
+		loud = _calmer(loud)
+		levels = _levels(loud)
+	var limit := clampf(levels.noise * OVER_NOISE, levels.voice * 0.03, levels.voice * 0.25)
 	var from := -1
 	for i in loud.size() + 1:
 		var quiet := i < loud.size() and loud[i] < limit
@@ -36,17 +44,28 @@ static func pauses(loud: PackedFloat32Array) -> Array:
 	return out
 
 
-# Below this it is quiet. A room with a fan is louder than a program's silence, so it is measured where nobody speaks.
-static func _limit(loud: PackedFloat32Array) -> float:
+# How loud it is where nobody speaks, and where somebody does. A room with a fan is louder than a program's silence.
+static func _levels(loud: PackedFloat32Array) -> Dictionary:
 	var around := PackedFloat32Array()
 	for i in range(0, loud.size() - 6, 6):
 		around.append(maxf(maxf(maxf(loud[i], loud[i + 1]), maxf(loud[i + 2], loud[i + 3])), maxf(loud[i + 4], loud[i + 5])))
 	if around.is_empty():
-		return 0.0
+		return {"noise": 0.0, "voice": 0.0}
 	around.sort()
-	var noise := around[around.size() / 20]
-	var voice := around[around.size() * 9 / 10]
-	return clampf(noise * 1.7, voice * 0.03, voice * 0.25)
+	return {"noise": around[around.size() / 20], "voice": around[around.size() * 9 / 10]}
+
+
+# Each moment as loud as it is on average from CALM steps before to CALM after it.
+static func _calmer(loud: PackedFloat32Array) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(loud.size())
+	var sum := 0.0
+	for i in loud.size() + CALM:
+		sum += loud[i] if i < loud.size() else 0.0
+		sum -= loud[i - CALM * 2 - 1] if i > CALM * 2 else 0.0
+		if i >= CALM:
+			out[i - CALM] = sum / (mini(i, loud.size() - 1) - maxi(i - CALM * 2, 0) + 1)
+	return out
 
 
 # --- Where to cut --------------------------------------------------------------------------------

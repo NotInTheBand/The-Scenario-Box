@@ -28,6 +28,8 @@ A player who joins without the host's scenario gets it from the host's computer,
 
 Compared by fingerprint, never by number: SHA-256 over the pack's id, the mods it needs, and name, size and SHA-256 of every `.json`. Voices and pictures aren't in it, because a match works without them.
 
+So a sound or picture that is too large doesn't keep the scenario at home. `left_out` in `parcel.gd` says which ones stay behind: each that is over its own limit, then the largest until the rest fits. They aren't on the list, the host is told in the lobby, and the maker by the checker.
+
 ## Messages
 
 First byte 1: JSON in plain letters, others written as `\u....`, at most 128 KB. First byte 2: a piece of a file.

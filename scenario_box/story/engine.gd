@@ -131,7 +131,7 @@ func setup(scenario: Dictionary, facts_, start := {}) -> void:
 	_m = {"t": 0.0, "begun": false, "last": 0.0, "lap": 0.0, "next": 0, "goals_at": 0.0, "stage": "", "values": {}, "remember": {}, "events": {}, "groups": {}, "goals": {},
 		"seats": {}, "runs": [], "run": 0, "id": 0, "orders": {}, "queue": [], "speaking": null, "ask": null, "said": {}, "marks": [], "number": 0,
 		"expects": [], "verdict": null, "left": {}, "end": null, "stopped": "", "posts": {},
-		"falling": {}, "ran_out": {}, "counters": {}, "calls": {}, "called": {}, "pace": 1.0, "music": [],
+		"falling": {}, "ran_out": {}, "counters": {}, "calls": {}, "called": {}, "pace": 1.0, "music": [], "music_turns": {},
 		"live": {"in": {}, "out": {}, "sums": {}, "now": {}, "count": 0}}
 	_set_pace(start.get("pace", 1.0))
 	for side in _led:
@@ -1368,12 +1368,14 @@ func _step_music_loudness(_run, step) -> void:
 
 ## Shows it, and keeps what matters for those who come later: how loud it is, and everything since the last music that began at once.
 func _keep_music(message: Dictionary) -> void:
+	var plain := func(x): return x.m == "music" and not x.has("after") and not x.has("back")
 	if message.m == "music" and _part("music").get(message.music, {}).get("shuffle", false):
 		# Not from the dice of the story, or a mission would go another way because of its music.
 		message["seed"] = absi(hash("%s %s %s" % [message.music, _m.t, _dice.seed])) % 1000000
+	elif message.m == "music" and not (plain.call(message) and _just_goes_on(message, plain)):
+		_give_turn(message)
 	_show(message)
 	var over := func(x): return message.to in ["everyone", x.to] and (x.m == "music_loudness") == (message.m == "music_loudness")
-	var plain := func(x): return x.m == "music" and not x.has("after") and not x.has("back")
 	if message.m == "music_loudness":
 		_m.music = _m.music.filter(func(x): return not over.call(x))
 	elif plain.call(message):
@@ -1381,13 +1383,32 @@ func _keep_music(message: Dictionary) -> void:
 		var before: Array = _m.music.filter(over)
 		var first: int = before.find_custom(plain)
 		if first >= 0 and before[first].to == message.to and before[first].music == message.music:
-			if plain.call(before[-1]):
+			if _just_goes_on(message, plain):
 				return
 		else:
 			_m.music = _m.music.filter(func(x): return not over.call(x))
 	_m.music.append(message)
 	if _m.music.size() > MOST_MUSIC:
 		_m.music.remove_at(1)
+
+
+# Whether the last that was asked is the very same.
+func _just_goes_on(message: Dictionary, plain: Callable) -> bool:
+	var before: Array = _m.music.filter(func(x): return x.m != "music_loudness" and message.to in ["everyone", x.to])
+	return not before.is_empty() and plain.call(before[-1]) and before[-1].to == message.to and before[-1].music == message.music
+
+
+# A queue that begins once more, such as after a fight, does so with its next track. Otherwise nobody would ever hear more than the
+# beginning of the first. What plays only once always begins at the front.
+func _give_turn(message: Dictionary) -> void:
+	var e = _part("music").get(message.music, {})
+	if e.get("once", false) or not e.get("files") is Array or e.files.size() < 2:
+		return
+	var turn = _m.music_turns.get(message.music, 0)
+	turn = int(turn) if turn is int or turn is float else 0
+	if turn > 0 and not message.has("back"):
+		message["turn"] = turn
+	_m.music_turns[message.music] = (turn + 1) % e.files.size()
 
 
 ## Whether a piece of music starts by itself at this moment: "briefing", "battle" or the name of an ending.

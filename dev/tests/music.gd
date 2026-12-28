@@ -174,6 +174,32 @@ func test_what_is_missing() -> void:
 
 
 ## Whoever goes through it at once is where somebody is who heard all of it.
+func test_the_same_file_goes_on() -> void:
+	var q := queue({"m": {"files": ["a", "b"]}, "n": {"file": "a"}, "o": {"files": ["b", "a"]}})
+	q.play("m")
+	q.pass_by(4.0)
+	q.play("n")
+	same([q.now.name, q.now.at], ["n", 4.0], "another entry with the same file goes on in it")
+	q.play("o", 0, 0.0, true)
+	q.pass_by(26.0)
+	same([q.now.name, q.now.file, snappedf(q.now.at, 0.01)], ["o", "a", 0.0], "what waited begins at the front")
+
+
+func test_begins_with_its_turn() -> void:
+	var q := queue({"m": {"files": ["a", "missing", "c"]}, "n": {"file": "d"}, "mixed": {"files": ["a", "b", "c"], "shuffle": true}})
+	for x in [[0, "a"], [1, "c"], [2, "c"], [3, "a"], [7, "c"]]:
+		q.play("")
+		q.play("m", 0, 0.0, false, false, x[0])
+		same(q.now.file, x[1], "turn %d" % x[0])
+	q.play("n", 0, 0.0, false, false, 5)
+	same(q.now.file, "d", "a single file has only one beginning")
+	q.play("mixed", 7)
+	var first: String = q.now.file
+	q.play("")
+	q.play("mixed", 7, 0.0, false, false, 2)
+	same(q.now.file, first, "what is mixed goes by its seed")
+
+
 func test_late_is_the_same() -> void:
 	var dice := RandomNumberGenerator.new()
 	dice.seed = 5
@@ -188,7 +214,7 @@ func test_late_is_the_same() -> void:
 				if how == 4:
 					q.next()
 				else:
-					q.play(name, i, 1.0, how == 1 or how == 3, how >= 2)
+					q.play(name, i, 1.0, how == 1 or how == 3, how >= 2, k)
 			var seconds := dice.randf_range(0.0, 80.0)
 			quick.pass_by(seconds)
 			for part in 100:

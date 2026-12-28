@@ -2,11 +2,13 @@
 
 One list for everybody who works on The Scenario Box. A point is ticked only when it was seen to work, not when it is built. 0.1.0 goes out when all of "Has to be done" is ticked and the user has said yes.
 
-State: December 27, 2026. **Not ready.**
+State: December 28, 2026. **Not ready, and it waits for Defilade - Radio.**
 
 **What 0.1.0 is** (the user's decision, December 27): a tool with which players make missions. The missions that come with it are **Demo Missions**, there to learn from and to show what the Box can do. So how hard they are, and how well balanced, holds nothing up. What makers need does.
 
 **Playing together is in it as experimental** (the user's decision, December 27). It has never been tried with a second person, and the button, its window, the README files and the page on Nexus Mods say so. Matches may break. What they may never do stands below, under "When a match breaks".
+
+**It needs our mod Defilade - Radio, and both are released together** (the user's decisions, December 28). From then on all sound of the Box goes through Radio: music, voices, talking noises and sounds around. Radio also works alone. It isn't built yet, so a file of the Box made before the move is a test build and never the release.
 
 ## Has to be done
 
@@ -40,6 +42,9 @@ State: December 27, 2026. **Not ready.**
 
 Noises, recordings, queues of music and sounds around were only measured until now (December 28). Nobody has listened to them.
 
+- [ ] The sound code has moved to Defilade - Radio, and all of the Box's sound goes through it. This comes first. Whatever was tried with the Box's own sound before the move has to be tried again after it, so the points below count only then.
+- [ ] Without Radio, with it switched off or too old, the Box says so in plain words, and says what to do with a mod manager and by hand. The player always gets back to the main menu.
+- [ ] Turning the music off, or keeping one's own, never silences the voices and sounds of a mission.
 - [ ] A person has listened to `sound_demo` in the Test Range, in the game: everything is heard, voices are understood beside the rest and beside the game's own sounds, and nothing is unpleasant.
 - [ ] Sounds stop in the pause menu, after "Start over" and on the way to the main menu, as they should.
 - [ ] A maker drops recordings of their own onto the window in the game, and they arrive.
@@ -69,10 +74,13 @@ These need a second person with a PC and a Steam account of their own, so they s
 - Somebody who joined leaves, or loses the connection, and goes back in.
 - The host leaves, or their game crashes, while somebody else is in the match: that person gets back to the menu.
 - The host ends the battle: whoever joined is back in the lobby and reads why.
+- The host waits for somebody who still loads and presses "Back to the lobby": both are in the lobby, and a second start works.
+- The host pauses for more than 30 seconds, and nobody is told that the host has fallen silent.
 - The saves and the saved war of somebody who joined are as before.
 
 ### The release
 
+- [ ] Defilade - Radio is finished, tried in the game, and goes out together with the Box. `README.md`, `README-players.txt`, the page on Nexus Mods and the pages that "Publish" writes for makers name it as needed, with its address.
 - [ ] Everything the Box says about our mod manager is true for the version that is out by then. For makers' files that is so: 0.6.1 installs them, and only the add-on label comes with 0.6.2. Each tip in `screens/tips.gd` still has to be compared with it.
 - [ ] The Box knows the number of its own page on Nexus Mods (`BOX_PAGE` in `scenario_box/share/packer.gd`), because the texts for makers' pages lead there. So the page is begun, unseen, before the file is made.
 - [ ] The format holds: every mission that works in 0.1.0 has to go on working after it.

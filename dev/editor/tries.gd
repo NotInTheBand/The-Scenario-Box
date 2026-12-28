@@ -6074,6 +6074,16 @@ func _the_players_radio() -> void:
 		edits.set_part(["radio"], odd)
 		await t._wait(0.05)
 	ok("whatever stands there, the tab opens", shows.call("radio.title"))
+	edits.set_part(["radio"], {"take_over": false})
+	sheet.media.show_tab("files")
+	await layer("goals")
+	await t._wait(0.8)
+	var unasked: Array = w.found.filter(func(f: Dictionary) -> bool: return str(f.where) == "radio.take_over")
+	ok("music that nobody is asked about is found", unasked.size() == 1 and str(unasked[0].text).contains(say("radio.take_over")))
+	if not unasked.is_empty():
+		w._go_to_problem(unasked[0])
+		await t._wait(0.2)
+	ok("and a click on it leads to the box", shows.call("radio.title"))
 	edits.set_part(["radio"], null)
 
 

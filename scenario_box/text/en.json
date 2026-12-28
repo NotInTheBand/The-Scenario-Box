@@ -686,6 +686,8 @@
   "map.problem.no_picture_file": "The picture {a} isn't in this pack any more. The mission can be played, but nobody sees it. Add the file again or choose another one.",
   "map.problem.only_voice": "There is only a recording here. Write down what is said for those who play without sound.",
   "map.problem.music_never": "Nothing plays this music. Choose when it plays, or let a trigger play it.",
+  "map.problem.radio_unasked": "Nobody hears the music “{a}” on their radio, because the mission doesn't ask for it. Tick “The mission's music may play on their radio”.",
+  "map.problem.radio_silent": "This mission has no music, so there is nothing to ask the player's radio for.",
   "map.problem.sound_never": "Nothing plays this sound. Choose when it plays, or let a trigger play it.",
   "map.problem.sound_all": "This name means every sound. Give it another one.",
   "map.problem.sound_pause": "The longest silence is shorter than the shortest one.",

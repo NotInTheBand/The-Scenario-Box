@@ -78,6 +78,8 @@ const SAID := [
 	["There is no picture %s in this pack.", "no_picture_file"],
 	["Nothing ever plays this music.", "music_never"],
 	["Nothing ever plays this sound.", "sound_never"],
+	["The scenario plays \"%s\", but doesn't ask to take over the player's radio. So nobody hears it there.", "radio_unasked"],
+	["The scenario has no music, so the player's radio would only fall silent.", "radio_silent"],
 	["\"all\" means every sound. Give this another name.", "sound_all"],
 	["\"pause_up_to\" is shorter than \"pause\".", "sound_pause"],
 	["\"%s\" already plays then, so this isn't heard.", "music_twice"],

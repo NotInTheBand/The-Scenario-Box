@@ -686,6 +686,8 @@
   "map.problem.no_usual": "Wähle, welche Antwort gilt, wenn niemand rechtzeitig antwortet: das runde Zeichen davor.",
   "map.problem.only_voice": "Hier gibt es nur eine Aufnahme. Schreib auf, was gesagt wird, für alle, die ohne Ton spielen.",
   "map.problem.music_never": "Nichts spielt diese Musik. Wähle, wann sie spielt, oder lass sie von einem Auslöser starten.",
+  "map.problem.radio_unasked": "Die Musik „{a}“ hört niemand im Radio, weil die Mission nicht darum bittet. Setze den Haken bei der Musik der Mission.",
+  "map.problem.radio_silent": "Diese Mission hat keine Musik, also gibt es nichts, worum sie das Radio bitten könnte.",
   "map.problem.music_twice": "{a} spielt dann schon, also wird diese niemand hören.",
   "map.problem.value_too_early": "Spieler würden hier „{a}“ lesen, Buchstabe für Buchstabe: Zahlen werden erst eingesetzt, wenn das Gefecht läuft.",
   "map.problem.no_value": "Spieler würden hier „{b}“ lesen, Buchstabe für Buchstabe: Es gibt keine Zahl und kein Wort namens {a}.",

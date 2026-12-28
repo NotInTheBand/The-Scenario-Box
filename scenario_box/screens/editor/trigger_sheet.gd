@@ -603,6 +603,7 @@ func add_step(list: String, at: int, near: Rect2) -> void:
 		if entry.has("countdown") and entry.countdown == null and not mission.ids("values").any(func(v: String) -> bool: return str(mission.entry(v).get("type")) == "number"):
 			_first_countdown(list, at)
 		elif mission.insert(trigger, list, at, [entry]):
+			window.quick.comes_later(entry)
 			_choose_step("%s.%d" % [list, at])
 			next_blank("%s.%d" % [list, at]))
 

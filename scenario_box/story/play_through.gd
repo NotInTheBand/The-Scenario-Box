@@ -305,6 +305,8 @@ func _bring(who: Array, place: Variant, whose: String, alone: bool, all: bool, d
 		return {}
 	if whose != side and _keeps.has(place):
 		return {}           # that would lose it
+	if whose != side and _run.s.get("sides", {}).get(whose, {}).get("led_by") == "players":
+		return {}           # where the other player goes is up to them
 	var may: Array = (who if not who.is_empty() else _run.groups.keys().filter(func(n: String) -> bool: return _run.s.groups[n].side == whose)).filter(_is_there)
 	var there: bool = may.any(func(n: String) -> bool: return _run.inside(n, place) > 0)
 	if alone and there and whose == side:
@@ -326,7 +328,7 @@ func _bring(who: Array, place: Variant, whose: String, alone: bool, all: bool, d
 	# Whoever a player leads goes first, and whoever stands in no other place that counts.
 	may.sort_custom(func(a: String, b: String) -> bool: return _use(a) > _use(b))
 	for n in may:
-		if _run.inside(n, place) == 0 and not _run.is_walking(n):
+		if _run.inside(n, place) == 0 and not _run.is_walking(n) and not _is_holding(n):
 			var out := _unless_done({"walk": n, "to": place})
 			if not out.is_empty():
 				return out
@@ -433,6 +435,16 @@ func _side_named(who: Variant) -> String:
 func _has_to_stay(n: String) -> bool:
 	for place in _keeps:
 		if _run.inside(n, place) > 0 and not _run.groups.keys().any(func(g: String) -> bool: return g != n and _is_ours(g) and _is_there(g) and not _run.is_walking(g) and _run.inside(g, place) > 0):
+			return true
+	return false
+
+
+# The last of ours in a place that a goal wants held for some time. That comes to an end by itself, so they wait for it.
+func _is_holding(n: String) -> bool:
+	var goals: Dictionary = _run.s.get("goals", {})
+	for g in goals:
+		if goals[g].get("do") == "hold" and goals[g].has("for") and goals[g].get("side", side) == side and _run.inside(n, goals[g].get("place", "")) > 0 and _run.engine.report().goals.get(g) == "open" \
+				and not _run.groups.keys().any(func(other: String) -> bool: return other != n and _is_ours(other) and _is_there(other) and not _run.is_walking(other) and _run.inside(other, goals[g].place) > 0):
 			return true
 	return false
 

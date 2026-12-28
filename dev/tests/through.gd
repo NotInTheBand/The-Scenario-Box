@@ -48,17 +48,19 @@ func _init() -> void:
 	test_missed()
 	test_led_by_the_story()
 	test_stays_where_it_counts()
+	test_two_players()
 	print("%d checks, %d wrong" % [checks, wrong])
 	quit(1 if wrong > 0 else 0)
 
 
-func play(scenario: Dictionary, with := {}, words_of := func(text): return text, by_itself := true) -> Dictionary:
+func play(scenario: Dictionary, with := {}, words_of := func(text): return text, by_itself := true, whose := "") -> Dictionary:
 	var plan := {"scenario": scenario.get("id", "x"), "then": [], "answers": {}}.merged(with.duplicate(true), true)
 	var dry = load(HOME + "story/dry_run.gd").new()
 	var script = load(HOME + "story/play_through.gd")
 	script.answer_all(scenario, plan)
 	dry.begin(load(HOME + "story/engine.gd").new(), scenario, plan, words, words_of)
 	var player = script.new()
+	player.side = whose
 	player.setup(dry)
 	while dry.is_running():
 		dry.step()
@@ -191,6 +193,26 @@ func test_stays_where_it_counts() -> void:
 	s.events.erase("they_come")
 	got = play(s)
 	check(got.report.result == "won" and got.plan.then.any(func(x): return x.has("walk")), "but not for ever: %s" % [got.plan.then])
+
+
+# Two players against each other. It plays for one of them, so it never moves the other's men, and it doesn't leave the place that
+# it has to hold only because something else could still happen elsewhere.
+func test_two_players() -> void:
+	var s := small()
+	for side in s.sides:
+		s.sides[side] = {"led_by": "players"}
+	s.places["town"] = {"at": [150, 100], "radius": 50}
+	s.places["mill"] = {"at": [0, 300], "radius": 40}
+	s.goals = {}
+	s.events = {}
+	for side in ["west", "east"]:
+		s.goals[side + "_holds"] = {"side": side, "do": "hold", "place": "town", "for": "4:00", "text": "Hold the town"}
+		s.events[side + "_mill"] = {"when": {"holds": "mill", "side": side}, "do": [{"card": "The mill"}]}
+	for side in ["west", "east"]:
+		var got := play(s, {}, func(text): return text, true, side)
+		var walks: Array = got.plan.then.filter(func(x): return x.has("walk"))
+		check(got.report.winner == side, "%s can win: %s" % [side, got.report])
+		check(walks.size() == 1 and s.groups[walks[0].walk].side == side, "and only moves its own, once: %s" % [walks])
 
 
 func check(good: bool, what: String) -> void:

@@ -76,6 +76,7 @@ const FOR := {
 	"No event ever goes to the stage": "_stage_out",
 	"There is no seat, so nobody could play.": "_first_role",
 	"A group has between 1 and": "_alone_there",
+	"Both sides get this, so the enemy does as well.": "_who_sees",
 	"There is no ": "_choose_another",
 	THEY_LEAVE: "_let_stay",
 	DEAD_END: "_fail_without_them",
@@ -266,6 +267,17 @@ func _nobody_starts(f: Dictionary, _name: String) -> Array:
 func _nobody_plays(f: Dictionary, _name: String) -> Array:
 	var id := str(f.get("id", ""))
 	return [[say("trigger_plays"), func() -> void: _trigger("mend.talk_begins", {"what": mission.title(id)}, SOON, {"talk": mission.name_of(id)})]] if _is_there(id) else []
+
+
+# Two players against each other. `key` is the field that says for whom it is: a talk's or a step's.
+func _who_sees(f: Dictionary, key: String) -> Array:
+	var id := str(f.get("id", ""))
+	if not _is_there(id):
+		return []
+	var spot: String = window._step_of(str(f.get("spot", ""))) if mission.part_of(id) in ["events", "own_steps"] else ""
+	var into := (spot + "." if spot != "" else "") + key
+	return [[say("for_both"), func() -> void: mission.put_in(id, into, "everyone")]] \
+		+ mission.led_by_players().map(func(side: String) -> Array: return [say("for_one", {"side": mission.title("sides." + side)}), func() -> void: mission.put_in(id, into, side)])
 
 
 func _take_out(f: Dictionary, _name: String) -> Array:

@@ -319,6 +319,7 @@ func _own_missions() -> void:
 	await _asked_on_the_page()
 	await _goal_after_goal()
 	await _long_mission()
+	await _for_the_other_side()
 	await _change_of_mind()
 	await _beginnings()
 	await _guided()
@@ -2259,6 +2260,13 @@ func _lost_kept_copies() -> void:
 	ok("saving one leaves the other's", w.files.kept_new().map(func(one: Dictionary) -> String: return one.title) == ["First"])
 	var second: String = w.files.folder
 	w.show_start()
+	var kept_one: Dictionary = w.files.kept_new()[0]
+	ok("not the one that is open", w.files.put_new_aside(w.files.kept_file()) == "")
+	w._remove_lost(kept_one)
+	await t._wait(0.2)
+	ok("it can be taken out of the list", w.files.kept_new().is_empty() and not w.find_children("*", "Button", true, false).any(func(b: Node) -> bool: return b.text == say("start.kept", {"what": "First"}) and not b.is_queued_for_deletion()))
+	ok("and one press brings it back", await _answer(say("start.back", {"what": "First"})) and w.files.kept_new() == [kept_one])
+	await t._wait(0.2)
 	ok("the first page offers it", await _answer(say("start.kept", {"what": "First"})))
 	ok("and goes on with it", edits.scenario.title == "First" and not w.is_saved())
 	w._close_over()
@@ -7913,6 +7921,79 @@ func _why_it_was_lost(log: Array, report: Dictionary) -> void:
 	await t._wait(0.3)
 
 
+## Two players against each other: what West gets for the town, East gets, too.
+func _for_the_other_side() -> void:
+	print("--- the same for the other side")
+	var code: String = edits.scenario.map.code
+	w.open_file(t.box.path_join("starters"), "a_town_for_two", true)
+	await t._wait(0.5)
+	edits.scenario.map.code = code
+	await escape()
+	w.set_work("mission")
+	desk.take_layer("triggers")
+	await t._wait(0.3)
+	for one in [["west_tank", "Tank of West", "west", "first"], ["east_tank", "Tank 2", "east", "second"]]:
+		mission.add("groups", {"name": one[1], "side": one[2], "units": ["rifles"], "at": one[2] + "_start", "seat": one[3], "waits": one[2] == "west"}, one[0])
+	mission.add("goals", {"side": "west", "do": "hold", "place": "town", "for": "2:00", "text": "West holds the town with its tank", "group": "west_tank"}, "west_tank_goal")
+	var once: String = mission.add("events", {"name": "West has the town, not East", "when": {"all": [{"holds": "town", "side": "west"}, {"not": {"holds": "town", "side": "east"}}]},
+		"do": [{"send": "west_tank"}, {"card": "West gets a tank", "to": "first"}, {"start": "west_tank_goal"}, {"order": "west_squad", "do": "move", "place": "west_start"}, {"finish": "west_holds"}]}, "west_gets_a_tank")
+	ok("the trigger is there", once != "")
+	desk.choose([once])
+	await t._wait(0.3)
+	await t.push(say("same_for.open"))
+	ok("the goal of West's tank goes along", w.same_for.of == "groups.west_tank" and "goals.west_tank_goal" in w.same_for.own)
+	await t.push("Tank 2")
+	await t._wait(0.1)
+	await t.shot("47-for-the-other-side")
+	await t.push(say("same_for.go_one"))
+	await t._wait(0.3)
+	var now: Variant = mission.entry(desk.chosen[0]) if desk.chosen.size() == 1 and desk.chosen[0] != once else {}
+	ok("sides and roles are turned round", now.get("when") == {"all": [{"holds": "town", "side": "east"}, {"not": {"holds": "town", "side": "west"}}]} and now.do[0].send == "east_tank" and now.do[1].to == "second")
+	ok("and so are the words", now.get("name") == "East has the town, not West" and mission.read(now.do[1].card) == "East gets a tank")
+	var goal: Variant = mission.entry("goals." + str(now.do[2].start))
+	ok("its goal is the other side's", goal != null and goal.side == "east" and goal.group == "east_tank" and mission.read(goal.text) == "East holds the town with its tank")
+	ok("what is there for each side changes places", now.do[3].order == "east_squad" and now.do[3].place == "east_start" and now.do[4].finish == "east_holds")
+	ok("its tank comes later, too", mission.entry("groups.east_tank").get("waits") == true)
+	ok("nothing is wrong with them", w.found.filter(func(f: Dictionary) -> bool: return f.level == "error").is_empty())
+	ok("West's own stays as it was", mission.entry(once).do[0].send == "west_tank" and mission.entry("goals.west_tank_goal").side == "west" and edits.scenario.sides.keys() == ["west", "east"])
+	mission.add("events", {"name": "Seen by both", "when": {"after": "0:30"}, "do": [{"wait": "0:02"}, {"card": "Look"}]}, "seen_by_both")
+	mission.add("talks", {"kind": "story", "lines": [{"who": "observer", "say": "Listen."}]}, "listen")
+	mission.put_in("events.seen_by_both", "do.2", {"talk": "listen"})
+	w._wait_check = 0.0
+	await t._wait(0.6)
+	for one in [["events.seen_by_both", 0, "everyone"], ["talks.listen", 2, "east"]]:
+		var found: Array = w.found.filter(func(f: Dictionary) -> bool: return f.get("id") == one[0] and str(f.get("raw")).contains("Both sides get this"))
+		ok("a way out is offered for %s" % one[0], found.size() == 1 and w.mend.ways(found[0]).size() == 3)
+		if found.size() == 1:
+			w.mend.ways(found[0])[one[1]][1].call()
+	ok("they say for whom it is: %s" % [mission.entry("events.seen_by_both")], mission.entry("events.seen_by_both").do[1].get("to") == "everyone" and mission.entry("talks.listen").get("heard_by") == "east")
+	mission.remove(["events.seen_by_both", "talks.listen"])
+	await _through_for_both()
+
+
+func _through_for_both() -> void:
+	mission.remove(mission.ids("goals").filter(func(id: String) -> bool: return id.contains("tank")) + mission.ids("triggers").filter(func(id: String) -> bool: return id.contains("tank")) + ["groups.west_tank", "groups.east_tank"])
+	await t._wait(0.5)
+	w.dry_run()
+	await t._wait(0.3)
+	for side in ["west", "east"]:
+		w.dry.play_through("" if side == "west" else side)
+		await _until(func() -> bool: return w.dry._ended, 30.0)
+		await t._wait(0.3)
+		ok("%s can win, and only its own men move: %s" % [side, w.dry._outcome], w.dry._is_won and w.dry.run.engine.report().winner == side
+			and w.dry.plan.then.all(func(x: Dictionary) -> bool: return not x.has("walk") or mission.side_of("groups." + x.walk) == side))
+	var idle := func() -> bool: return w.dry._shows.any(func(one: Dictionary) -> bool: return one.text.begins_with(say("dry.idle_nobody").get_slice("{", 0)))
+	await _until(idle, 20.0)
+	ok("nobody wins if neither does anything", idle.call())
+	w.dry._shows.filter(func(one: Dictionary) -> bool: return one.get("button") == say("dry.speak"))[0].does.call()
+	await t._wait(0.2)
+	await t.write("The mill is empty.")
+	await t.key(KEY_ENTER)
+	await t._wait(0.5)
+	ok("it says for whom that is", edits.scenario.talks.values().any(func(e: Dictionary) -> bool: return mission.read(e.lines[0].say) == "The mill is empty." and e.get("heard_by") in ["east", "everyone"]))
+	ok("so nobody is warned of it", not w.found.any(func(f: Dictionary) -> bool: return f.text.contains(say("problem.both_see"))))
+
+
 ## A long mission: choose several triggers, order and folders, and "The same for others".
 func _long_mission() -> void:
 	print("--- a long mission")
@@ -8684,6 +8765,19 @@ func _broken_silence() -> void:
 	w.leave_dry_run()
 	edits.undo()
 	ok("one step back takes all of it away", edits.scenario.get("events", {}).is_empty() and edits.scenario.get("talks", {}).is_empty() and edits.scenario.places.size() == 1 and edits.scenario.get("people", {}).is_empty())
+	# Somebody who walks there and is too late is told to be too late, and not that the area is in the wrong place.
+	w.leave_dry_run()
+	mission.add("events", {"name": "Too soon", "when": {"after": "0:20"}, "do": [{"end": "lost"}]}, "too_soon")
+	mission.add("events", {"name": "At last", "when": {"enters": "far", "who": "west"}, "do": [{"card": "There"}]}, "at_last")
+	await t._wait(0.3)
+	w.dry_run()
+	await t._wait(0.3)
+	w.dry.play_through()
+	await _until(func() -> bool: return w.dry._ended, 20.0)
+	await t._wait(0.2)
+	var words := say("dry.missed_late", {"who": "West", "place": "Far", "far": "|"})
+	ok("they were still on the way: %s" % [w.dry._shows.map(func(one: Dictionary) -> String: return one.text)], w.dry._shows.any(func(one: Dictionary) -> bool: return one.text.begins_with(words.get_slice("|", 0))))
+	w.leave_dry_run()
 
 
 func _long_ways() -> void:
@@ -9373,6 +9467,21 @@ func _a_third_truck() -> void:
 	await escape(2)
 	ok("a third goes beside them", mission.add_or("events.one_lost", "when.all.1.any.0", {"after": "9:00"}) == "when.all.1.any.1" and mission.entry("events.one_lost").when.all[1].any.size() == 3)
 	ok("beside one that is turned round, too", mission.put_in("events.some", "when", {"not": {"half": "trucks"}}) != false and mission.add_or("events.some", "when.not", {"after": "9:00"}) == "when.any.1" and mission.entry("events.some").when.any[0] == {"not": {"half": "trucks"}})
+	# "The tank comes": typed by name, also when it still stands there from the start.
+	mission.add("groups", {"name": "Old tank", "side": "west", "owner": "player", "units": ["tank"], "at": [40, 200]}, "old_tank")
+	desk.choose(["groups.convoy"])
+	await t.key(KEY_T)
+	await t._wait(0.2)
+	await t.write("lost half")
+	await t.key(KEY_ENTER)
+	await t._wait(0.3)
+	await t.write("tank comes")
+	await t.key(KEY_ENTER)
+	await t._wait(0.4)
+	ok("who is sent by a trigger comes later", mission.ids("triggers").any(func(id: String) -> bool: return mission.entry(id).get("do") == [{"send": "old_tank"}]) and mission.entry("groups.old_tank").get("waits") == true)
+	await escape(2)
+	await t.key(KEY_Z, true)
+	ok("one step takes back both", not mission.entry("groups.old_tank").has("waits") and not JSON.stringify(mission.all_of("events")).contains("old_tank"))
 	# Whoever is picked by chance and sent then doesn't wait for a wave any more.
 	mission.add("groups", {"name": "Spare", "side": "east", "owner": "story", "units": ["rifles"], "at": [200, 200], "waits": true}, "spare")
 	var ready: RefCounted = w.ready_made

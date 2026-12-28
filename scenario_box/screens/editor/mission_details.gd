@@ -825,6 +825,8 @@ func _buttons() -> void:
 	if desk.can_turn():
 		row.add_child(parts.button(say("menu.turn"), window.turn_by_key.bind(false), "", "R"))
 	row.add_child(parts.button("", window.remove_chosen, "trash", say("menu.remove")))
+	if window.same_for.can(desk.chosen):
+		row.add_child(parts.button(say("same_for.open"), window.same_for.open, "", say("same_for.tip")))
 	_all.add_child(row)
 
 

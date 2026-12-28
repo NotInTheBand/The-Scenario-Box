@@ -4855,7 +4855,10 @@ func show_start() -> void:
 			rows.add_child(_start_row(one[1], one[2], begin.open.bind(one[0])))
 	if not _removed.is_empty():
 		var back: Button = parts.button(_say("start.back", {"what": look.plain(_removed.title, 40)}), func() -> void:
-			if not files.take_back(_removed.from, _removed.to):
+			if _removed.has("new"):
+				if not files.take_new_back(_removed.from, _removed.to):
+					toast(_say("start.not_removed"))
+			elif not files.take_back(_removed.from, _removed.to):
 				toast(_say("start.not_removed"))
 			elif _removed.edits != null and _removed.edits == desk.edits and files.folder == "":
 				_belongs_to(_removed.to)
@@ -5039,9 +5042,24 @@ func _fill_lost(into: Control, lost: Array) -> void:
 		b.clip_text = true
 		b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		b.add_theme_font_size_override("font_size", 15)
-		rows.add_child(b)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var line: HBoxContainer = look.row(6)
+		line.add_child(b)
+		if one.file != files.kept_file():
+			line.add_child(parts.button("", _remove_lost.bind(one), "trash", _say("start.remove_this")))
+		rows.add_child(line)
 	into.add_child(rows)
 	into.add_child(look.gap(10))
+
+
+# Nothing is asked, because one press brings it back.
+func _remove_lost(one: Dictionary) -> void:
+	var to: String = files.put_new_aside(one.file)
+	if to == "":
+		toast(_say("start.not_removed"))
+	else:
+		_removed = {"title": one.title, "from": to, "to": one.file, "new": true}
+	show_start()
 
 
 func _little_map(of: Dictionary, with_groups: bool) -> Control:

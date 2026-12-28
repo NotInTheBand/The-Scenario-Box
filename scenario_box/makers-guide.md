@@ -232,7 +232,7 @@ You can look at a trigger as sentences, as nodes or as script. All three show th
 4. When the guards notice somebody, the reserve comes.
 5. When the men to be saved are gone, the mission is lost, and it says why.
 
-When there are many, choose several with Ctrl or Shift and give them one folder. If three trucks do the same, write the triggers for one, choose them and press The same for others.
+When there are many, choose several with Ctrl or Shift and give them one folder. If three trucks do the same, write the triggers for one, choose them and press The same for others. It works between two sides, too: what West gets for holding the town, East gets for holding it, once you choose East's group there.
 
 ## Talks
 <!-- here: talks -->
@@ -276,7 +276,7 @@ A role is a place for one player: who they are, which groups they lead, and what
 - Everybody can read the texts of all roles in the lobby, so don't put a secret there.
 - First give each role a group. Choose it under **Groups that this role leads**.
 - **Play as this role** starts the battle with you in it, so you can try each side of a mission for several people by yourself.
-- For players against each other, open the settings of the mission and let a player lead the other side, too. It gets a role by itself. Then each side needs a goal, and a new goal asks whose it is. **Play it through** in the dry run shows for one side after the other that it can win.
+- For players against each other, open the settings of the mission and let a player lead the other side, too. It gets a role by itself. Then each side needs a goal, and a new goal asks whose it is. **Play it through** in the dry run shows for one side after the other that it can win. What somebody says and what stands on the screen says for whom it is, and a button beside it answers that: for both, or only for one.
 - Say what happens if nobody takes a role. Another player can lead its groups, the game's AI can, or they aren't there.
 - A choice asks what the player brings along. Under each answer you add the groups that are only there if it was picked. **A new one, placed on the map** makes one right there. A trigger can ask for the answer, too.
 

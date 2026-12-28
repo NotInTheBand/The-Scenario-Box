@@ -106,6 +106,8 @@ func is_heard() -> bool:
 ## Radio takes one answer for each question. So whoever thinks again while the page is open is asked anew, and answers that.
 func decide(yes: bool) -> void:
 	is_from_before = false
+	if (may_choose() or asks()) and not _is_test():
+		_said[_key] = yes                # at once: another mod may get its turn before ours is asked anew
 	if may_choose() and answer() == ("no" if yes else "yes"):
 		_end_take()
 		_take_over()
@@ -201,6 +203,7 @@ func _heard_answer() -> void:
 			var before: bool = _is_test() or _said[_key]
 			decide(before)
 			is_from_before = true
+			changed.emit()               # `decide` has told it already, but not that this is last time's answer
 			return
 	if answer() in ["yes", "no"] and not _is_test():
 		_said[_key] = answer() == "yes"
@@ -232,7 +235,9 @@ func _keep(message: Dictionary) -> void:
 			_asked = _asked.filter(is_loudness)
 	_asked.append({"message": message, "when": Time.get_ticks_msec(), "gone": maxf(_number(message.get("gone"), 0.0), 0.0)})
 	if _asked.size() > MOST_ASKED:
-		_asked.remove_at(1)
+		# Never the piece with which it began, or a radio that comes later gets no music at all.
+		var began: int = _asked.find_custom(func(one: Dictionary) -> bool: return begins.call(one.message))
+		_asked.remove_at(began + 1)
 
 
 # Whether these are the same piece, or two with a file in common.

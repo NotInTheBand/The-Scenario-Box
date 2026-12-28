@@ -1409,7 +1409,15 @@ func _keep_music(message: Dictionary) -> void:
 			_m.music = _m.music.filter(func(x): return not over.call(x))
 	_m.music.append(message)
 	if _m.music.size() > MOST_MUSIC:
-		_m.music.remove_at(1)
+		# Never a loudness, nor the piece with which it began for somebody, or whoever comes later hears no music at all.
+		var began := {}
+		for i in _m.music.size():
+			var x: Dictionary = _m.music[i]
+			if plain.call(x) and not began.has(x.to):
+				began[x.to] = true
+			elif x.m != "music_loudness":
+				_m.music.remove_at(i)
+				break
 
 
 # Whether two pieces have a file in common. Then the new one may go on in the middle of it, where only the one before says.

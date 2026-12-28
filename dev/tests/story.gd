@@ -817,6 +817,13 @@ func test_music_begins_again_with_the_next_track() -> void:
 	check(again.shown("music").size() > 0, "a damaged one breaks nothing")
 
 
+func test_long_music_keeps_its_beginning() -> void:
+	var p := play({"music": {"calm": {"files": ["a.ogg", "b.ogg"]}}, "events": {"a": {"when": {"after": "0:01"}, "do": [{"music_loudness": 40}, {"music": "calm"}, {"repeat": [{"next_track": true}], "times": 90}]}}})
+	p.run(3)
+	var kept: Array = p.e.picture().filter(func(m): return m.m in ["music", "next_track", "music_loudness"]).map(func(m): return m.get("music", m.m))
+	same([kept.size() <= 61, kept.slice(0, 3)], [true, ["music_loudness", "calm", "next_track"]], "whoever comes late still hears the piece, however often the track changed: %d kept" % kept.size())
+
+
 ## Whoever comes late goes through what the picture says and has to land where the others are, whatever the story asked for before.
 func test_music_is_the_same_for_latecomers() -> void:
 	var tune := {"calm": {"files": ["a.ogg", "b.ogg", "c.ogg"], "shuffle": true, "for": "battle"}, "tense": {"files": ["b.ogg", "d.ogg"]}, "march": {"files": ["e.ogg", "f.ogg"], "pause": "0:02"}, "horn": {"file": "h.ogg", "once": true}}

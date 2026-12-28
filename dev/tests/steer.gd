@@ -224,6 +224,19 @@ func test_another_mod_has_its_turn() -> void:
 	s.begin(play(), "T", true)
 	turn.call()
 	same([s.answer(), s.is_from_before], ["yes", true], "what they said before still counts when the turn comes")
+	radio.is_busy = false
+	s.begin(play({}, {"scenario": "again"}), "T", true)
+	s.decide(true)
+	radio.is_busy = true
+	s.decide(false)
+	same(s.answer(), "waiting", "they think again, and another mod is quicker")
+	var told := []
+	var hear := func() -> void: told.append([s.answer(), s.is_from_before])
+	s.changed.connect(hear)
+	turn.call()
+	s.changed.disconnect(hear)
+	same(s.answer(), "no", "their last word counts, not the one before")
+	same(told.back(), ["no", true], "and the page hears that it is from before")
 
 
 func test_a_radio_that_comes_later() -> void:
@@ -274,6 +287,14 @@ func test_what_a_later_radio_still_hears() -> void:
 		many.append_array(["calm", ">"])
 	many = asks.call(many)
 	same([many.size(), many[0], many[-1]], [Steer.MOST_ASKED, "calm", ">"], "the list stays small, and the last one is always in it")
+	var s := Steer.new()
+	s.begin(play(), "T")
+	s.hear({"m": "music_loudness", "loudness": 50})
+	s.hear({"m": "music", "music": "calm"})
+	for i in 250:
+		s.hear({"m": "next_track"})
+	same([s._asked.size(), s._asked[0].message.m, s._asked[1].message.get("music")], [Steer.MOST_ASKED, "music_loudness", "calm"], "the piece with which it began stays, also behind a loudness")
+	s.over()
 
 
 func test_odd_missions() -> void:

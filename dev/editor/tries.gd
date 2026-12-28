@@ -5456,6 +5456,11 @@ func _music_queue() -> void:
 	await t._wait(0.2)
 	ok("music that is deleted is silent", music.hears() == "" and w.sound.music_now() == "")
 	edits.undo()
+	music.play("music.drums")
+	var heard: bool = w.sound.music_now() != ""
+	await layer("groups")
+	ok("so is what plays when the maker goes to the map, where nothing could stop it", heard and music.hears() == "" and w.sound.music_now() == "")
+	await layer("music")
 	desk.choose([id])
 	await t._wait(0.2)
 	var folder: String = w.files.folder

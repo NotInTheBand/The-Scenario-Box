@@ -5898,7 +5898,7 @@ func _sounds_and_faces() -> void:
 		ok("and then the file comes in", w.files.is_mine() and w.files.media().size() == 1)
 	var folder: String = w.files.folder
 	w.get_window().files_dropped.emit(PackedStringArray(["Radio Check 1.OGG", "night watch.ogg", "song.mp3", "broken.ogg", "Riker.jpg", "small.png"].map(func(n: String) -> String: return pc.path_join(n))))
-	await t._wait(0.2)
+	await _files_are_in()
 	ok("four of six files fit", w.files.media().map(func(f: Dictionary) -> String: return f.file) == ["media/night_watch.ogg", "media/radio_check_1.ogg", "media/riker.png", "media/small.png"])
 	ok("the others are named, with the reason", w._sheet != null and _texts(w._sheet).contains("song.mp3") and _texts(w._sheet).contains("broken.ogg"))
 	await escape(1)
@@ -7547,11 +7547,14 @@ func _quick_ways() -> void:
 ## Every ready-made trigger, filled in and made: the checker finds nothing wrong with any of them, and a dry run goes through.
 func _ready_made() -> void:
 	await _in_the_mission()
+	for part in ["music", "sounds"]:
+		edits.set_part([part], null)
 	mission.add("music", {"file": "media/march.ogg"}, "march")
 	mission.add("sounds", {"file": "media/horn.ogg", "repeat": true}, "horn")
 	await layer("groups")
 	await look(0, 0, 1.6)
 	var ready: RefCounted = w.ready_made
+	ready.which = "warning"          # the last one, with no blank for several groups
 	desk.choose(["groups.lookout", "groups.patrol", "groups.reserve"])
 	await t.key(KEY_T)
 	await t._wait(0.1)

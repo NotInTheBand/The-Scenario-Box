@@ -84,6 +84,10 @@ func open(first := "") -> void:
 	_from = desk.chosen.duplicate()
 	_on_map = not window._mission_sheet.visible
 	wrong = ""
+	# The last one again, unless it has no blank for what is chosen now.
+	if first == "" and not _from.is_empty():
+		var fits := fit_for(_from[0])
+		first = fits[0] if not fits.is_empty() and not which in fits else ""
 	_begin(first if first != "" else which)
 	_show()
 

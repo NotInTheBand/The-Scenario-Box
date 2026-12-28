@@ -81,14 +81,17 @@ static func file_of(l: Dictionary) -> String:
 
 ## Which of these lines a clip with this name belongs to: the words count first, then the number alone. {} for none.
 static func line_for(file: String, all: Array) -> Dictionary:
-	for l in all:
-		if l.words != "" and file == l.called + "_" + l.words:
-			return l
-	for l in all:
-		var talk: String = l.called.left(l.called.rfind("_") + 1)
-		var rest := file.trim_prefix(talk)
-		if l.words != "" and talk != "" and rest != file and rest.get_slice("_", 0).is_valid_int() and rest.get_slice("_", 0) + "_" + l.words == rest:
-			return l
+	# A second file of one name is called "name (1)" by the browser and "name_2" in a pack.
+	var end := file.get_slice("_", file.get_slice_count("_") - 1)
+	for name in [file, file.trim_suffix("_" + end)] if end.is_valid_int() else [file]:
+		for l in all:
+			if l.words != "" and name == l.called + "_" + l.words:
+				return l
+		for l in all:
+			var talk: String = l.called.left(l.called.rfind("_") + 1)
+			var rest: String = name.trim_prefix(talk)
+			if l.words != "" and talk != "" and rest != name and rest.get_slice("_", 0).is_valid_int() and rest.get_slice("_", 0) + "_" + l.words == rest:
+				return l
 	for l in all:
 		if file == l.called:
 			return l

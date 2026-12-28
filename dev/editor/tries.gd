@@ -5519,6 +5519,9 @@ func _voices() -> void:
 	edits.undo()
 	ok("all of it is one step back", voices.lines().all(func(l: Dictionary) -> bool: return l.voice == null) and voices.noted().names == {})
 	edits.redo()
+	var tools: RefCounted = w.link.tools
+	var told: String = (await tools.use("read", {"ids": ["voices"]})).text
+	ok("an assistant can read which lines still need a clip", told.contains("road_2_copy") and told.contains("\"clip\":\"missing\"") and told.contains("\"clip\":\"there\""))
 	# A line that changes afterwards.
 	mission.put_in("talks.road", "lines.0.say", "The road is watched! Keep your heads down...")
 	media.fill()

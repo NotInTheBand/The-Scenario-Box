@@ -21,7 +21,7 @@ The same list as a command: `box.gd -- lines <pack folder> [scenario] [--json]`.
 
 | What is known | What happens |
 | --- | --- |
-| The file is called like the line (`road_2_two_trucks_and_a.mp3`) | It goes there at once. The words count before the number, so other lines may come in between meanwhile |
+| The file is called like the line (`road_2_two_trucks_and_a.mp3`) | It goes there at once. The words count before the number, so other lines may come in between meanwhile. A second file of one name, `… (1)`, finds it, too |
 | One of ElevenLabs' names, with the hour and the voice | Put in the order of the hours, by how long each line takes to say. The voice is noted with the person, so next time it is clear whose clips they are |
 | Many files with names that say nothing | The same, by name, with 2 before 10 |
 | One file much longer than any line | Cut at its pauses |

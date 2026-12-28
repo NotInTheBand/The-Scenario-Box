@@ -291,7 +291,10 @@ func _looked_through(all: Array, done: Callable, speaks: bool) -> void:
 	if there.is_empty():
 		_add(all, false, done, speaks)
 		return
-	window.ask_people(say("media.there"), say("media.there_text", {"names": ", ".join(there.slice(0, 5).map(func(x: Dictionary) -> String: return files.media_name(x.path, x.kind).get_file())) + (" …" if there.size() > 5 else "")}),
+	# Missions of a campaign share their files, and both can have a "briefing_1".
+	var used := used_files()
+	var elsewhere: bool = there.any(func(x: Dictionary) -> bool: return say("media.elsewhere") in used.get(files.media_name(x.path, x.kind), []))
+	window.ask_people(say("media.there"), say("media.there_text", {"names": ", ".join(there.slice(0, 5).map(func(x: Dictionary) -> String: return files.media_name(x.path, x.kind).get_file())) + (" …" if there.size() > 5 else "")}) + (" " + say("media.there_elsewhere") if elsewhere else ""),
 		[[say("media.replace"), _add.bind(all, true, done, speaks)], [say("media.keep_both"), _add.bind(all, false, done, speaks)], [say("pick.cancel"), Callable()]])
 
 

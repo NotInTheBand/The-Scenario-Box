@@ -106,7 +106,7 @@ func _show(line: Dictionary) -> void:
 	if talking.has_noises(line):
 		at = talking.play(line, window.look.plain(text, 600), _until - _now)
 	_screen.show_line({"talk": talk, "line": _at + 1, "name": mission.shown("person", who) if who is String else "", "text": window.look.plain(text, 600), "colour": window.look.OURS if person.get("side", "") in mission.led_by_players() else window.look.THEIRS,
-		"soldier": person.get("soldier") is bool and person.soldier, "picture": files.media_reader.picture(files.pack_reader(), person.get("picture")), "by": by, "at": at, "seconds": _until - _now})
+		"soldier": person.get("soldier") is bool and person.soldier, "picture": window.look.face(files.media_reader, files.pack_reader(), person.get("picture")), "by": by, "at": at, "seconds": _until - _now})
 	if talking.is_used(line):
 		window.sound.volumes.voices = 100.0
 		window.sound.say_line(files.media_reader.sound(files.pack_reader(), line.voice), by, 0.0, false)

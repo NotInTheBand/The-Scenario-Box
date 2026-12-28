@@ -57,6 +57,7 @@ func start() -> bool:
 	_words["map.start.about"] = _say("start.about") + "\n" + _where()
 	var look: RefCounted = _part("screens/look.gd").new()
 	look.words = _words
+	look.art_home = box.path_join("art")
 	editor = _part("screens/editor/editor.gd").new()
 	add_child(editor)
 	editor.home = box

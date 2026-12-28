@@ -230,6 +230,7 @@ func _load_parts() -> bool:
 	library.translations = language
 	battle.speak = library._speak
 	_speak()
+	screens.art_home = api.mod_dir.path_join("art")
 	return words_list.size() > 1 and screens.setup(func(file): return _part("screens/" + file), language.words) \
 		and battle.setup(_part, words_list, api.get_game, api.get_tree()) \
 		and walk.setup(_part, battle.field, battle.land.map_data, battle.teams_of, battle.maps) \
@@ -1525,7 +1526,7 @@ func _packs_with(id: String) -> Array:
 
 
 func _picture(file: String) -> Texture2D:
-	return media.picture(_reader, file)
+	return screens.look.face(media, _reader, file)
 
 
 # Where DefiladeSE's "Mods" button lies. It is above our windows, and the player can move it or switch it off.
@@ -1543,4 +1544,4 @@ func _mods_button() -> Rect2:
 
 # From the scenario of the lobby we are in.
 func _lobby_picture(file: String) -> Texture2D:
-	return media.picture(online.room.reader(), file)
+	return screens.look.face(media, online.room.reader(), file)

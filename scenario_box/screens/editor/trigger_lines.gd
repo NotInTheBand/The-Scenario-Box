@@ -5,6 +5,7 @@ extends Control
 const DEEP := 26.0
 const NUMBER := 27.0
 const LINE_ROOM := 6.0
+const SIGN := 26.0                  # and as much more once a sign stands before the words
 const MAP := Vector2(332, 236)
 
 var sheet: Control
@@ -176,6 +177,11 @@ func _line(spot: String, bits: Array, deep: int, before: String, can_choose: boo
 		var number: Label = sheet.look.label(before, 13, sheet.look.FAINT)
 		number.position = Vector2(6, LINE_ROOM + 5)
 		row.add_child(number)
+	var sign: Control = _sign_for(spot) if can_choose else null
+	if sign != null:
+		sign.position = Vector2(at, LINE_ROOM + 5)
+		row.add_child(sign)
+		at += SIGN
 	var wide := room() - at - 8
 	if more.get("time", 0.0) > 0.0:
 		var late: Label = sheet.look.label("+" + sheet.look.clock(more.time), 13, sheet.look.FAINT)
@@ -231,6 +237,17 @@ func _line(spot: String, bits: Array, deep: int, before: String, can_choose: boo
 	else:
 		row.mouse_filter = Control.MOUSE_FILTER_PASS
 	_all.add_child(row)
+
+
+# What kind of condition or step this is, to be found again at a glance.
+func _sign_for(spot: String) -> Control:
+	var part: String = "conditions" if sheet.window._details.mission_details.is_condition(spot) else "steps"
+	var entry: Variant = sheet.mission.at_spot(sheet.mission.entry(sheet.id), spot)
+	var word: String = sheet.tell.word_of(entry, part)
+	# "Not" stands in its sentence already. What it is about says more.
+	if word == "not" and entry.get("not") is Dictionary and sheet.tell.word_of(entry.not, part) != "":
+		word = sheet.tell.word_of(entry.not, part)
+	return sheet.parts.sign_of(sheet.parts.icons.for_word(part, word, str(sheet.tell.about(word, part).get("under", ""))) if word != "" else "note", sheet.look.FAINT)
 
 
 func _frame() -> StyleBoxFlat:

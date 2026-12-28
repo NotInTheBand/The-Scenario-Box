@@ -70,7 +70,7 @@
   "seats": { "platoon": { "side": "west", "name": "@seat.platoon" } },
   "people": {
     "strake": {
-      "name": "@their_frequency.person.strake",
+      "name": "@their_frequency.person.strake", "picture": "media/strake.png",
       "side": "east",
       "soldier": true,
       "class": "colonel",
@@ -79,7 +79,7 @@
       "if_dead": "nobody"
     },
     "aide": {
-      "name": "@their_frequency.person.aide",
+      "name": "@their_frequency.person.aide", "picture": "media/orlin.png",
       "side": "east",
       "soldier": true,
       "class": "colonel",
@@ -87,11 +87,11 @@
       "sign": "when_noticed",
       "if_dead": "nobody"
     },
-    "hauke": { "name": "@their_frequency.person.hauke", "side": "east" },
-    "battery": { "name": "@their_frequency.person.battery", "side": "east" },
-    "patrol": { "name": "@their_frequency.person.patrol", "side": "east" },
-    "depot": { "name": "@their_frequency.person.depot", "side": "east" },
-    "tarn": { "name": "@their_frequency.person.tarn", "side": "east" }
+    "hauke": { "name": "@their_frequency.person.hauke", "picture": "media/hauke.png", "side": "east" },
+    "battery": { "name": "@their_frequency.person.battery", "picture": "media/east_gunner.png", "side": "east" },
+    "patrol": { "name": "@their_frequency.person.patrol", "picture": "media/east_guard.png", "side": "east" },
+    "depot": { "name": "@their_frequency.person.depot", "picture": "media/east_depot.png", "side": "east" },
+    "tarn": { "name": "@their_frequency.person.tarn", "picture": "media/tarn.png", "side": "east" }
   },
   "unit_types": {
     "staff_guard": {

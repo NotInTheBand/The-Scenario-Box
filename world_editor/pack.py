@@ -147,6 +147,9 @@ def project(systems: dict, version: str) -> Path:
     shutil.rmtree(to, ignore_errors=True)
     shutil.copytree(HERE, to, ignore=shutil.ignore_patterns(*NOT_IN_IT, "*.uid", "*.import", "__pycache__"))
     shutil.copytree(ROOT / "scenario_box", to / "scenario_box", ignore=shutil.ignore_patterns("*.uid", "*.import", ".godot"))
+    # Pictures go in as they are, because the mod reads the files themselves. Godot would put only its own version of them in.
+    for picture in (to / "scenario_box").rglob("*.png"):
+        picture.with_name(picture.name + ".import").write_text('[remap]\n\nimporter="keep"\n', encoding="utf-8")
     # Without this Godot turns sounds into something of its own, and the editor doesn't find the files that it copies for makers.
     for sound in (to / "scenario_box").rglob("*.ogg"):
         sound.with_name(sound.name + ".import").write_text('[remap]\n\nimporter="keep"\n', encoding="utf-8")

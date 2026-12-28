@@ -7,7 +7,7 @@ signal closed
 
 const FILES := ["parts", "symbols", "map_view", "hills", "view_3d", "plan", "land_look", "overview", "little_map", "hand", "eyes", "desk", "map_houses", "files", "details", "window",
 	"mission", "mission_details", "blank", "trigger_sheet", "sheets", "first_steps", "begin", "guided", "dry_view", "dry_tests",
-	"quick", "missions", "advice", "leads", "listen", "by_keys", "aim"]
+	"quick", "missions", "advice", "leads", "listen", "by_keys", "aim", "icons"]
 const OTHERS := ["format/map_data.gd", "edit/edits.gd", "edit/mentions.gd", "format/map_check.gd", "format/pieces.gd", "format/writer.gd", "format/reader.gd", "format/checker.gd",
 	"story/engine.gd", "edit/ground.gd", "edit/sight.gd", "edit/street.gd", "edit/rolling.gd", "edit/detour.gd", "edit/ways.gd", "edit/good_for.gd", "edit/by_road.gd", "assistant/link.gd", "assistant/marks.gd", "assistant/panel.gd", "story/tell.gd", "story/links.gd", "screens/sound.gd", "screens/talk.gd", "format/media.gd"]
 ## What nobody needs in the first moment. It is loaded once the window is there, one file in a picture, or at once by whoever asks
@@ -105,8 +105,12 @@ func open() -> void:
 		return
 	var parts = _scripts.parts.new()
 	parts.look = look
+	parts.icons = _scripts.icons.new()
+	parts.icons.look = look
+	_scripts.parts.Sign.icons = parts.icons
 	var symbols = _scripts.symbols.new()
 	symbols.map_data = _map_data
+	symbols.look = look
 	symbols.shapes = look.shapes
 	var writer = _scripts["format/writer.gd"].new()
 	var pieces = _scripts["format/pieces.gd"].new()
@@ -117,6 +121,7 @@ func open() -> void:
 	pieces.setup(reader, checker, writer)
 	var files = _scripts.files.new()
 	files.load_part = _load
+	files.home = home
 	files.words_list = _words_list
 	files.writer = writer
 	files.mine = folders.get("mine", files.mine)
@@ -242,9 +247,12 @@ func close() -> void:
 	window.put_away()
 	window.queue_free()
 	window = null
+	_scripts.parts.Sign.icons = null
 
 
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and _scripts.has("parts"):
+		_scripts.parts.Sign.icons = null           # it is kept by the script itself, and holds on to all fonts and pictures
 	if window == null:
 		return
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:

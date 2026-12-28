@@ -1,0 +1,2574 @@
+{
+  "format": 1,
+  "version": "0.1",
+  "desk": {
+    "demo": "corner_shop"
+  },
+  "title": "@corner_shop.title",
+  "about": "@corner_shop.about",
+  "minutes": 12,
+  "difficulty": {
+    "says": {
+      "easy": "@corner_shop.easy",
+      "hard": "@corner_shop.hard"
+    }
+  },
+  "tried_with": [],
+  "needs": [],
+  "note": "The small one, to be read in one go. Every wave is one line in the trigger 'Six waves, one line for each', and the own step 'wave' does the rest: it opens the shop, sends them, counts what is held. The wares are five calls that only listen in the stage 'shop'. The land is drawn. x grows to the east, z to the south.",
+  "map": {
+    "code": "A1-0C2T-R0H0W1-F-CS",
+    "buildings": {
+      "shop": {
+        "kind": "house",
+        "at": [
+          19,
+          -16
+        ],
+        "size": [
+          16,
+          11
+        ],
+        "facing": 180,
+        "seed": 11,
+        "floors": 2
+      },
+      "corner_north_west": {
+        "kind": "house",
+        "at": [
+          -18,
+          -16
+        ],
+        "size": [
+          13,
+          10
+        ],
+        "facing": 180,
+        "seed": 12,
+        "floors": 2
+      },
+      "corner_south_west": {
+        "kind": "house",
+        "at": [
+          -18,
+          16
+        ],
+        "size": [
+          14,
+          10
+        ],
+        "facing": 0,
+        "seed": 13
+      },
+      "corner_south_east": {
+        "kind": "farm",
+        "at": [
+          18,
+          16
+        ],
+        "size": [
+          11,
+          9
+        ],
+        "facing": 0,
+        "seed": 14
+      },
+      "west_1": {
+        "kind": "farm",
+        "at": [
+          -43,
+          -16
+        ],
+        "size": [
+          11,
+          9
+        ],
+        "facing": 180,
+        "seed": 15
+      },
+      "west_2": {
+        "kind": "house",
+        "at": [
+          -68,
+          -16
+        ],
+        "size": [
+          12,
+          9
+        ],
+        "facing": 180,
+        "seed": 16,
+        "yard": "garden"
+      },
+      "west_3": {
+        "kind": "barn",
+        "at": [
+          -43,
+          16
+        ],
+        "size": [
+          12,
+          7.5
+        ],
+        "facing": 0,
+        "seed": 17
+      },
+      "west_4": {
+        "kind": "farm",
+        "at": [
+          -68,
+          16
+        ],
+        "size": [
+          10,
+          9
+        ],
+        "facing": 0,
+        "seed": 18,
+        "yard": "garden"
+      },
+      "inn": {
+        "kind": "house",
+        "at": [
+          -112,
+          -17
+        ],
+        "size": [
+          16,
+          11
+        ],
+        "facing": 180,
+        "seed": 19,
+        "floors": 2
+      },
+      "inn_barn": {
+        "kind": "barn",
+        "at": [
+          -114,
+          18
+        ],
+        "size": [
+          12,
+          7.5
+        ],
+        "facing": 0,
+        "seed": 20
+      },
+      "east_1": {
+        "kind": "farm",
+        "at": [
+          45,
+          -16
+        ],
+        "size": [
+          11,
+          9
+        ],
+        "facing": 180,
+        "seed": 21
+      },
+      "east_2": {
+        "kind": "house",
+        "at": [
+          70,
+          -16
+        ],
+        "size": [
+          12,
+          9
+        ],
+        "facing": 180,
+        "seed": 22
+      },
+      "east_3": {
+        "kind": "house",
+        "at": [
+          45,
+          16
+        ],
+        "size": [
+          12,
+          9
+        ],
+        "facing": 0,
+        "seed": 23
+      },
+      "east_4": {
+        "kind": "farm",
+        "at": [
+          72,
+          16
+        ],
+        "size": [
+          11,
+          9
+        ],
+        "facing": 0,
+        "seed": 24,
+        "yard": "garden"
+      },
+      "bakery": {
+        "kind": "house",
+        "at": [
+          124,
+          -17
+        ],
+        "size": [
+          15,
+          11
+        ],
+        "facing": 180,
+        "seed": 25
+      },
+      "bakery_shed": {
+        "kind": "barn",
+        "at": [
+          122,
+          17
+        ],
+        "size": [
+          12,
+          7.5
+        ],
+        "facing": 0,
+        "seed": 26
+      },
+      "north_1": {
+        "kind": "farm",
+        "at": [
+          16,
+          -48
+        ],
+        "size": [
+          10,
+          9
+        ],
+        "facing": 270,
+        "seed": 27
+      },
+      "north_2": {
+        "kind": "house",
+        "at": [
+          -16,
+          -46
+        ],
+        "size": [
+          11,
+          9
+        ],
+        "facing": 90,
+        "seed": 28
+      },
+      "north_3": {
+        "kind": "house",
+        "at": [
+          16,
+          -74
+        ],
+        "size": [
+          11,
+          9
+        ],
+        "facing": 270,
+        "seed": 29
+      },
+      "north_4": {
+        "kind": "farm",
+        "at": [
+          -16,
+          -76
+        ],
+        "size": [
+          10,
+          9
+        ],
+        "facing": 90,
+        "seed": 30
+      },
+      "pump_house": {
+        "kind": "farm",
+        "at": [
+          17,
+          -120
+        ],
+        "size": [
+          10,
+          9
+        ],
+        "facing": 270,
+        "seed": 31
+      },
+      "pump_yard": {
+        "kind": "barn",
+        "at": [
+          -17,
+          -126
+        ],
+        "size": [
+          12,
+          7.5
+        ],
+        "facing": 90,
+        "seed": 32
+      },
+      "garage": {
+        "kind": "barn",
+        "at": [
+          190,
+          -16
+        ],
+        "size": [
+          13,
+          8
+        ],
+        "facing": 180,
+        "seed": 33
+      },
+      "south_1": {
+        "kind": "farm",
+        "at": [
+          -17,
+          52
+        ],
+        "size": [
+          10,
+          9
+        ],
+        "facing": 90,
+        "seed": 34
+      },
+      "mill": {
+        "kind": "barn",
+        "at": [
+          -58,
+          196
+        ],
+        "size": [
+          12,
+          7.5
+        ],
+        "facing": 90,
+        "seed": 35
+      }
+    },
+    "props": {
+      "pump_wall_1": {
+        "kind": "stone_wall",
+        "points": [
+          [
+            9,
+            -140
+          ],
+          [
+            24,
+            -140
+          ]
+        ],
+        "tall": 1.1
+      },
+      "pump_wall_2": {
+        "kind": "stone_wall",
+        "points": [
+          [
+            -9,
+            -142
+          ],
+          [
+            -26,
+            -142
+          ]
+        ],
+        "tall": 1.1
+      },
+      "bakery_wall_1": {
+        "kind": "stone_wall",
+        "points": [
+          [
+            140,
+            -9
+          ],
+          [
+            140,
+            -26
+          ]
+        ],
+        "tall": 1.1
+      },
+      "bakery_wall_2": {
+        "kind": "stone_wall",
+        "points": [
+          [
+            140,
+            9
+          ],
+          [
+            140,
+            26
+          ]
+        ],
+        "tall": 1.1
+      },
+      "goods_1": {
+        "kind": "crates",
+        "at": [
+          32,
+          -11
+        ],
+        "seed": 1
+      },
+      "goods_2": {
+        "kind": "crates",
+        "at": [
+          35,
+          -14
+        ],
+        "seed": 2
+      },
+      "goods_3": {
+        "kind": "crates",
+        "at": [
+          32,
+          12
+        ],
+        "seed": 3
+      },
+      "car_1": {
+        "kind": "car",
+        "at": [
+          -56,
+          -10
+        ],
+        "facing": 90,
+        "seed": 4
+      },
+      "car_2": {
+        "kind": "car",
+        "at": [
+          58,
+          10
+        ],
+        "facing": 270,
+        "seed": 5
+      },
+      "cart": {
+        "kind": "truck",
+        "at": [
+          -46,
+          176
+        ],
+        "facing": 0,
+        "seed": 6
+      },
+      "hay_1": {
+        "kind": "bale",
+        "at": [
+          134,
+          14
+        ],
+        "seed": 7
+      },
+      "hay_2": {
+        "kind": "bale",
+        "at": [
+          -10,
+          -138
+        ],
+        "seed": 8
+      },
+      "tree_1": {
+        "kind": "tree",
+        "at": [
+          -90,
+          -12
+        ],
+        "tall": 9,
+        "seed": 9
+      },
+      "tree_2": {
+        "kind": "tree",
+        "at": [
+          96,
+          13
+        ],
+        "tall": 8,
+        "seed": 10
+      },
+      "tree_3": {
+        "kind": "tree",
+        "at": [
+          12,
+          -98
+        ],
+        "tall": 8,
+        "seed": 11
+      }
+    },
+    "country": {
+      "towns": {
+        "oxley": {
+          "kind": "town",
+          "at": [
+            -440,
+            -230
+          ],
+          "radius": 50,
+          "name": "Oxley",
+          "seed": 9
+        }
+      },
+      "roads": {
+        "main_road": {
+          "points": [
+            [
+              -640,
+              10
+            ],
+            [
+              -440,
+              6
+            ],
+            [
+              -200,
+              2
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              200,
+              0
+            ],
+            [
+              420,
+              6
+            ],
+            [
+              640,
+              0
+            ]
+          ]
+        },
+        "north_road": {
+          "points": [
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              -150
+            ],
+            [
+              4,
+              -290
+            ],
+            [
+              0,
+              -460
+            ],
+            [
+              10,
+              -640
+            ]
+          ]
+        },
+        "oxley_road": {
+          "points": [
+            [
+              -440,
+              6
+            ],
+            [
+              -440,
+              -230
+            ]
+          ]
+        },
+        "south_road": {
+          "points": [
+            [
+              0,
+              0
+            ],
+            [
+              -2,
+              80
+            ],
+            [
+              -34,
+              180
+            ],
+            [
+              -40,
+              400
+            ],
+            [
+              -30,
+              640
+            ]
+          ]
+        }
+      },
+      "woods": {
+        "north_wood_west": {
+          "outline": [
+            [
+              -20,
+              -236
+            ],
+            [
+              -60,
+              -226
+            ],
+            [
+              -110,
+              -240
+            ],
+            [
+              -124,
+              -290
+            ],
+            [
+              -100,
+              -336
+            ],
+            [
+              -50,
+              -344
+            ],
+            [
+              -20,
+              -330
+            ]
+          ],
+          "density": 70
+        },
+        "north_wood_east": {
+          "outline": [
+            [
+              28,
+              -236
+            ],
+            [
+              70,
+              -228
+            ],
+            [
+              112,
+              -246
+            ],
+            [
+              120,
+              -296
+            ],
+            [
+              90,
+              -338
+            ],
+            [
+              50,
+              -342
+            ],
+            [
+              28,
+              -330
+            ]
+          ],
+          "density": 70
+        },
+        "east_wood_north": {
+          "outline": [
+            [
+              262,
+              -22
+            ],
+            [
+              330,
+              -20
+            ],
+            [
+              352,
+              -60
+            ],
+            [
+              336,
+              -104
+            ],
+            [
+              286,
+              -112
+            ],
+            [
+              254,
+              -70
+            ]
+          ],
+          "density": 70
+        },
+        "east_wood_south": {
+          "outline": [
+            [
+              262,
+              24
+            ],
+            [
+              330,
+              26
+            ],
+            [
+              350,
+              70
+            ],
+            [
+              320,
+              112
+            ],
+            [
+              272,
+              108
+            ],
+            [
+              252,
+              66
+            ]
+          ],
+          "density": 70
+        }
+      },
+      "fields": {
+        "wheat": {
+          "kind": "stubble",
+          "outline": [
+            [
+              40,
+              -100
+            ],
+            [
+              104,
+              -104
+            ],
+            [
+              106,
+              -190
+            ],
+            [
+              44,
+              -200
+            ]
+          ]
+        },
+        "flowers": {
+          "kind": "sunflowers",
+          "outline": [
+            [
+              60,
+              60
+            ],
+            [
+              180,
+              56
+            ],
+            [
+              184,
+              150
+            ],
+            [
+              64,
+              156
+            ]
+          ]
+        },
+        "green": {
+          "kind": "green",
+          "outline": [
+            [
+              -150,
+              -70
+            ],
+            [
+              -50,
+              -66
+            ],
+            [
+              -48,
+              -180
+            ],
+            [
+              -146,
+              -186
+            ]
+          ]
+        }
+      },
+      "hills": {},
+      "rivers": {},
+      "plateaus": {},
+      "starts": {
+        "west_start": {
+          "at": [
+            -300,
+            4
+          ],
+          "side": "west"
+        },
+        "east_start": {
+          "at": [
+            440,
+            6
+          ],
+          "side": "east"
+        }
+      }
+    }
+  },
+  "sides": {
+    "west": {
+      "led_by": "players"
+    },
+    "east": {
+      "led_by": "story"
+    }
+  },
+  "seats": {
+    "leader": {
+      "side": "west",
+      "name": "@corner_shop.seat"
+    }
+  },
+  "places": {
+    "inn": {
+      "at": [
+        -104,
+        0
+      ],
+      "radius": 25
+    },
+    "shop": {
+      "at": [
+        10,
+        0
+      ],
+      "radius": 32
+    },
+    "pump": {
+      "at": [
+        0,
+        -122
+      ],
+      "radius": 28
+    },
+    "bakery": {
+      "at": [
+        124,
+        0
+      ],
+      "radius": 28
+    },
+    "north_road": {
+      "at": [
+        2,
+        -205
+      ],
+      "radius": 24
+    },
+    "east_road": {
+      "at": [
+        222,
+        1
+      ],
+      "radius": 24
+    },
+    "north_far": {
+      "at": [
+        4,
+        -285
+      ],
+      "radius": 22
+    },
+    "east_far": {
+      "at": [
+        290,
+        2
+      ],
+      "radius": 22
+    },
+    "garage": {
+      "at": [
+        190,
+        0
+      ],
+      "radius": 18
+    },
+    "mill": {
+      "at": [
+        -40,
+        176
+      ],
+      "radius": 26
+    },
+    "captain_spot": {
+      "around": "cs_brusk",
+      "radius": 25
+    }
+  },
+  "lists": {
+    "us": [
+      "squad_1",
+      "squad_2",
+      "squad_3",
+      "milo"
+    ],
+    "them": [
+      "wave_1",
+      "wave_2",
+      "wave_3",
+      "wave_4",
+      "wave_5",
+      "wave_6"
+    ]
+  },
+  "stages": [
+    "fight",
+    "shop"
+  ],
+  "values": {
+    "waves": {
+      "type": "number",
+      "start": 6,
+      "note": "How many there are, for the screen"
+    },
+    "wave": {
+      "type": "number",
+      "start": 0,
+      "note": "Which one it is now"
+    },
+    "credit": {
+      "type": "number",
+      "start": 3,
+      "least": 0,
+      "most": 99,
+      "note": "What the player can spend"
+    },
+    "beaten": {
+      "type": "number",
+      "start": 0,
+      "note": "How many waves ran home"
+    },
+    "earned": {
+      "type": "number",
+      "start": 0,
+      "note": "What the last wave brought"
+    },
+    "shop_time": {
+      "type": "number",
+      "start": 0,
+      "least": 0,
+      "most": 120
+    },
+    "next_now": {
+      "type": "switch",
+      "start": false,
+      "note": "The player doesn't want to wait"
+    },
+    "mines": {
+      "type": "switch",
+      "start": false,
+      "note": "Bought, for the next wave"
+    },
+    "shells": {
+      "type": "switch",
+      "start": false,
+      "note": "Bought, for the next wave"
+    },
+    "stocked": {
+      "type": "switch",
+      "start": true,
+      "note": "Off on hard, until the delivery is fetched"
+    }
+  },
+  "groups": {
+    "squad_1": {
+      "side": "west",
+      "units": [
+        "rifles"
+      ],
+      "at": "inn",
+      "seat": "leader"
+    },
+    "squad_2": {
+      "side": "west",
+      "units": [
+        "rifles"
+      ],
+      "at": "inn",
+      "seat": "leader"
+    },
+    "squad_3": {
+      "side": "west",
+      "units": [
+        "rifles:6"
+      ],
+      "at": "inn",
+      "seat": "leader"
+    },
+    "milo": {
+      "side": "west",
+      "units": [
+        "cs_milo"
+      ],
+      "at": "shop",
+      "seat": "leader",
+      "waits": true
+    },
+    "wave_1": {
+      "side": "east",
+      "units": [
+        "cs_early:7"
+      ],
+      "at": "north_far",
+      "waits": true,
+      "order": {
+        "do": "attack",
+        "place": "pump"
+      }
+    },
+    "wave_2": {
+      "side": "east",
+      "units": [
+        "cs_quiet:6"
+      ],
+      "at": "east_far",
+      "waits": true,
+      "order": {
+        "do": "attack",
+        "place": "bakery"
+      }
+    },
+    "wave_3": {
+      "side": "east",
+      "units": [
+        "truck",
+        "rifles:8"
+      ],
+      "at": "east_far",
+      "waits": true,
+      "order": {
+        "do": "attack",
+        "place": "bakery"
+      }
+    },
+    "wave_4": {
+      "side": "east",
+      "units": [
+        "cs_heavy",
+        "cs_heavy:4"
+      ],
+      "at": "north_far",
+      "waits": true,
+      "order": {
+        "do": "attack",
+        "place": "shop"
+      }
+    },
+    "wave_5": {
+      "side": "east",
+      "units": [
+        "cs_smoky",
+        "cs_smoky:6"
+      ],
+      "at": "north_far",
+      "waits": true,
+      "order": {
+        "do": "attack",
+        "place": "pump"
+      }
+    },
+    "wave_6": {
+      "side": "east",
+      "units": [
+        "truck",
+        "cs_guard",
+        "cs_smoky:6"
+      ],
+      "at": "east_far",
+      "waits": true,
+      "order": {
+        "do": "attack",
+        "place": "bakery"
+      }
+    },
+    "captain": {
+      "side": "east",
+      "units": [
+        "cs_guard:3"
+      ],
+      "people": [
+        "cs_brusk"
+      ],
+      "at": "east_far",
+      "waits": true,
+      "order": {
+        "do": "hold",
+        "place": "garage"
+      }
+    }
+  },
+  "goals": {
+    "open_up": {
+      "do": "reach",
+      "place": "shop",
+      "text": "@corner_shop.goal.open"
+    },
+    "hold_shop": {
+      "do": "story",
+      "place": "shop",
+      "text": "@corner_shop.goal.shop"
+    },
+    "beat_them": {
+      "do": "destroy",
+      "group": "them",
+      "optional": true,
+      "text": "@corner_shop.goal.beat"
+    },
+    "bill": {
+      "do": "story",
+      "optional": true,
+      "waits": true,
+      "place": "garage",
+      "text": "@corner_shop.goal.bill"
+    },
+    "fetch": {
+      "do": "story",
+      "optional": true,
+      "waits": true,
+      "place": "mill",
+      "text": "@corner_shop.goal.fetch"
+    }
+  },
+  "ends_by": "events",
+  "wiped_out": "goes_on",
+  "endings": {
+    "paid": {
+      "result": "won",
+      "title": "@corner_shop.end.paid.title",
+      "text": "@corner_shop.end.paid"
+    },
+    "held": {
+      "result": "won",
+      "title": "@corner_shop.end.held.title",
+      "text": "@corner_shop.end.held"
+    }
+  },
+  "talking": "noises",
+  "briefing": [
+    {
+      "say": "@corner_shop.brief.1",
+      "who": "cs_quill",
+      "look": "shop"
+    },
+    {
+      "say": "@corner_shop.brief.2",
+      "who": "cs_quill",
+      "look": "pump"
+    },
+    {
+      "say": "@corner_shop.brief.3",
+      "who": "cs_quill",
+      "look": "inn"
+    },
+    {
+      "say": "@corner_shop.brief.prices",
+      "who": "cs_quill",
+      "look": "shop"
+    },
+    {
+      "say": "@corner_shop.brief.hard",
+      "who": "cs_quill",
+      "if": {
+        "value": "difficulty",
+        "equals": "hard"
+      }
+    },
+    {
+      "draw": "arrow",
+      "from": "north_far",
+      "to": "pump",
+      "ink": "red",
+      "text": "@corner_shop.brief.maybe"
+    },
+    {
+      "draw": "arrow",
+      "from": "east_far",
+      "to": "bakery",
+      "ink": "red",
+      "text": "@corner_shop.brief.maybe"
+    },
+    {
+      "draw": "arrow",
+      "from": "inn",
+      "to": "shop",
+      "ink": "blue"
+    }
+  ],
+  "talks": {
+    "opening": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "cs_quill",
+          "say": "@corner_shop.opening.1",
+          "by": "near"
+        },
+        {
+          "who": "cs_pip",
+          "say": "@corner_shop.opening.2",
+          "by": "near"
+        },
+        {
+          "who": "cs_quill",
+          "say": "@corner_shop.opening.3",
+          "by": "near"
+        }
+      ]
+    },
+    "news_1": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "cs_pip",
+          "say": "@corner_shop.news_1.1",
+          "by": "near"
+        }
+      ]
+    },
+    "news_2": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "cs_pip",
+          "say": "@corner_shop.news_2.1",
+          "by": "near"
+        }
+      ]
+    },
+    "news_3": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "cs_pip",
+          "say": "@corner_shop.news_3.1",
+          "by": "near"
+        }
+      ]
+    },
+    "news_4": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "cs_pip",
+          "say": "@corner_shop.news_4.1",
+          "by": "near"
+        }
+      ]
+    },
+    "news_5": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "cs_pip",
+          "say": "@corner_shop.news_5.1",
+          "by": "near"
+        }
+      ]
+    },
+    "news_6": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "cs_pip",
+          "say": "@corner_shop.news_6.1",
+          "by": "near"
+        },
+        {
+          "who": "cs_quill",
+          "say": "@corner_shop.news_6.2",
+          "by": "near"
+        },
+        {
+          "who": "cs_pip",
+          "say": "@corner_shop.news_6.3",
+          "by": "near"
+        }
+      ]
+    },
+    "sold_milo": {
+      "kind": "chatter",
+      "lines": [
+        {
+          "who": "cs_quill",
+          "say": "@corner_shop.sold_milo.1",
+          "by": "near"
+        }
+      ]
+    },
+    "sold_mines": {
+      "kind": "chatter",
+      "lines": [
+        {
+          "who": "cs_quill",
+          "say": "@corner_shop.sold_mines.1",
+          "by": "near"
+        }
+      ]
+    },
+    "sold_shells": {
+      "kind": "chatter",
+      "lines": [
+        {
+          "who": "cs_quill",
+          "say": "@corner_shop.sold_shells.1",
+          "by": "near"
+        }
+      ]
+    },
+    "sold_bandages": {
+      "kind": "chatter",
+      "lines": [
+        {
+          "who": "cs_quill",
+          "say": "@corner_shop.sold_bandages.1",
+          "by": "near"
+        }
+      ]
+    },
+    "end_falls": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "cs_quill",
+          "say": "@corner_shop.end_falls.1",
+          "by": "near"
+        }
+      ]
+    },
+    "pays_all": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "cs_quill",
+          "say": "@corner_shop.pays_all.1",
+          "by": "near"
+        }
+      ]
+    },
+    "pays_all_again": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "cs_quill",
+          "say": "@corner_shop.pays_all_again.1",
+          "by": "near"
+        }
+      ]
+    },
+    "pays_no_pump": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "cs_quill",
+          "say": "@corner_shop.pays_no_pump.1",
+          "by": "near"
+        }
+      ]
+    },
+    "pays_no_bakery": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "cs_quill",
+          "say": "@corner_shop.pays_no_bakery.1",
+          "by": "near"
+        }
+      ]
+    },
+    "pays_little": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "cs_quill",
+          "say": "@corner_shop.pays_little.1",
+          "by": "near"
+        }
+      ]
+    },
+    "pays_no_wave": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "cs_quill",
+          "say": "@corner_shop.pays_no_wave.1",
+          "by": "near"
+        }
+      ]
+    },
+    "delivery": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "cs_quill",
+          "say": "@corner_shop.delivery.1",
+          "by": "near"
+        },
+        {
+          "who": "cs_quill",
+          "say": "@corner_shop.delivery.2",
+          "by": "near"
+        }
+      ]
+    },
+    "delivery_here": {
+      "kind": "chatter",
+      "lines": [
+        {
+          "who": "cs_quill",
+          "say": "@corner_shop.delivery_here.1",
+          "by": "near"
+        }
+      ]
+    },
+    "delivery_gone": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "cs_pip",
+          "say": "@corner_shop.delivery_gone.1",
+          "by": "near"
+        }
+      ]
+    },
+    "only_him": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "cs_pip",
+          "say": "@corner_shop.only_him.1",
+          "by": "near"
+        }
+      ]
+    },
+    "he_pays": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "cs_brusk",
+          "say": "@corner_shop.he_pays.1",
+          "by": "near"
+        },
+        {
+          "who": "cs_quill",
+          "say": "@corner_shop.he_pays.2",
+          "by": "radio"
+        }
+      ]
+    },
+    "he_left": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "cs_quill",
+          "say": "@corner_shop.he_left.1",
+          "by": "near"
+        }
+      ]
+    },
+    "he_is_dead": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "cs_quill",
+          "say": "@corner_shop.he_is_dead.1",
+          "by": "near"
+        }
+      ]
+    }
+  },
+  "own_steps": {
+    "one_wave": {
+      "folder": "The six waves",
+      "note": "The heart: opens the shop, sends them, waits, and counts what was held.",
+      "blanks": {
+        "who": "group",
+        "called": "text",
+        "road": "place",
+        "news": "talk"
+      },
+      "do": [
+        {
+          "add": "wave",
+          "by": 1
+        },
+        {
+          "stage": "shop"
+        },
+        {
+          "countdown": "shop_time",
+          "for": "0:35"
+        },
+        {
+          "if": {
+            "is": "=wave == 1"
+          },
+          "then": [
+            {
+              "countdown": "shop_time",
+              "for": "1:00"
+            }
+          ]
+        },
+        {
+          "show": "shop_time",
+          "text": "@corner_shop.shop_time",
+          "like": "time"
+        },
+        {
+          "talk": "$news",
+          "meanwhile": true
+        },
+        {
+          "wait_until": {
+            "any": [
+              {
+                "ran_out": "shop_time"
+              },
+              {
+                "value": "next_now"
+              }
+            ]
+          },
+          "give_up": "1:15"
+        },
+        {
+          "hide": "shop_time"
+        },
+        {
+          "set": "next_now",
+          "to": false
+        },
+        {
+          "stage": "fight"
+        },
+        {
+          "if": {
+            "value": "mines"
+          },
+          "then": [
+            {
+              "set": "mines",
+              "to": false
+            },
+            {
+              "lay_mines": "$road",
+              "side": "west",
+              "count": 12
+            },
+            {
+              "mark": "@corner_shop.mark.mines",
+              "place": "$road",
+              "ink": "red"
+            }
+          ]
+        },
+        {
+          "send": "$who"
+        },
+        {
+          "card": "$called",
+          "sub": "@corner_shop.wave_of",
+          "for": "0:04"
+        },
+        {
+          "look": "$road"
+        },
+        {
+          "if": {
+            "value": "shells"
+          },
+          "then": [
+            {
+              "set": "shells",
+              "to": false
+            },
+            {
+              "wait_until": {
+                "enters": "$road",
+                "who": "$who"
+              },
+              "give_up": "0:50"
+            },
+            {
+              "fire": "$road",
+              "size": "small",
+              "for": "0:12"
+            }
+          ]
+        },
+        {
+          "wait_until": {
+            "any": [
+              {
+                "half": "$who"
+              },
+              {
+                "arrived": "$who"
+              }
+            ]
+          },
+          "give_up": "1:45"
+        },
+        {
+          "wait_until": {
+            "half": "$who"
+          },
+          "give_up": "0:25"
+        },
+        {
+          "if": {
+            "not": {
+              "half": "$who"
+            }
+          },
+          "then": [
+            {
+              "order": "$who",
+              "do": "attack",
+              "place": "shop"
+            },
+            {
+              "wait_until": {
+                "half": "$who"
+              },
+              "give_up": "1:15"
+            }
+          ]
+        },
+        {
+          "set": "earned",
+          "to": 0
+        },
+        {
+          "if": {
+            "half": "$who"
+          },
+          "then": [
+            {
+              "add": "earned",
+              "by": 2
+            },
+            {
+              "add": "beaten",
+              "by": 1
+            },
+            {
+              "use": "go_home",
+              "who": "$who",
+              "road": "$road",
+              "meanwhile": true
+            }
+          ]
+        },
+        {
+          "if": {
+            "holds": "pump",
+            "side": "west"
+          },
+          "then": [
+            {
+              "add": "earned",
+              "by": 1
+            }
+          ]
+        },
+        {
+          "if": {
+            "holds": "bakery",
+            "side": "west"
+          },
+          "then": [
+            {
+              "add": "earned",
+              "by": 1
+            }
+          ]
+        },
+        {
+          "add": "credit",
+          "by": "=earned"
+        },
+        {
+          "card": "@corner_shop.counted",
+          "sub": "@corner_shop.counted.sub",
+          "for": "0:04"
+        },
+        {
+          "if": {
+            "is": "=wave < waves"
+          },
+          "then": [
+            {
+              "use": "she_says_why",
+              "who": "$who",
+              "meanwhile": true
+            }
+          ]
+        },
+        {
+          "wait": "0:04"
+        }
+      ]
+    },
+    "she_says_why": {
+      "folder": "The shop",
+      "note": "Mrs. Quill says what she paid for, or why it is less.",
+      "blanks": {
+        "who": "group"
+      },
+      "do": [
+        {
+          "if": {
+            "not": {
+              "half": "$who"
+            }
+          },
+          "then": [
+            {
+              "talk": "pays_no_wave"
+            }
+          ],
+          "else": [
+            {
+              "if": {
+                "is": "=earned == 4"
+              },
+              "then": [
+                {
+                  "if": {
+                    "is": "=wave == 1 or wave == 3 or wave == 5"
+                  },
+                  "then": [
+                    {
+                      "talk": "pays_all"
+                    }
+                  ],
+                  "else": [
+                    {
+                      "talk": "pays_all_again"
+                    }
+                  ]
+                }
+              ],
+              "else": [
+                {
+                  "if": {
+                    "is": "=earned == 2"
+                  },
+                  "then": [
+                    {
+                      "talk": "pays_little"
+                    }
+                  ],
+                  "else": [
+                    {
+                      "if": {
+                        "holds": "pump",
+                        "side": "west"
+                      },
+                      "then": [
+                        {
+                          "talk": "pays_no_bakery"
+                        }
+                      ],
+                      "else": [
+                        {
+                          "talk": "pays_no_pump"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "go_home": {
+      "folder": "The six waves",
+      "note": "Whoever is left of a beaten wave, or the captain, runs back along the road and is gone.",
+      "blanks": {
+        "who": "group",
+        "road": "place"
+      },
+      "do": [
+        {
+          "if": {
+            "alive": "$who"
+          },
+          "then": [
+            {
+              "order": "$who",
+              "do": "withdraw",
+              "place": "$road",
+              "and_wait": true,
+              "give_up": "1:00"
+            },
+            {
+              "remove": "$who"
+            }
+          ]
+        }
+      ]
+    },
+    "closed": {
+      "folder": "Losing",
+      "note": "Every way to lose ends here, with its own reason.",
+      "blanks": {
+        "why": "text"
+      },
+      "do": [
+        {
+          "fail": "open_up"
+        },
+        {
+          "fail": "hold_shop"
+        },
+        {
+          "fail": "beat_them"
+        },
+        {
+          "if": {
+            "started": "bill"
+          },
+          "then": [
+            {
+              "fail": "bill"
+            }
+          ]
+        },
+        {
+          "if": {
+            "started": "fetch"
+          },
+          "then": [
+            {
+              "fail": "fetch"
+            }
+          ]
+        },
+        {
+          "end": "lost",
+          "why": "$why"
+        }
+      ]
+    }
+  },
+  "events": {
+    "opening": {
+      "folder": "Start",
+      "name": "Mrs. Quill explains her shop",
+      "when": {
+        "after": "0:02"
+      },
+      "do": [
+        {
+          "card": "@corner_shop.title",
+          "sub": "@corner_shop.time"
+        },
+        {
+          "if": {
+            "value": "difficulty",
+            "equals": "easy"
+          },
+          "then": [
+            {
+              "add": "credit",
+              "by": 3
+            }
+          ]
+        },
+        {
+          "show": "credit",
+          "text": "@corner_shop.credit"
+        },
+        {
+          "mark": "@corner_shop.mark.pump",
+          "place": "pump",
+          "ink": "blue"
+        },
+        {
+          "mark": "@corner_shop.mark.bakery",
+          "place": "bakery",
+          "ink": "blue"
+        },
+        {
+          "talk": "opening"
+        }
+      ]
+    },
+    "the_waves": {
+      "folder": "The six waves",
+      "name": "Six waves, one line for each",
+      "note": "The own step One wave does the rest for each line. For a seventh: make a group that comes later and a talk, copy the last line here, choose the group, its road and the talk, set the value `waves` to 7, and put the group into the list `them`.",
+      "when": {
+        "said": "opening"
+      },
+      "do": [
+        {
+          "use": "one_wave",
+          "who": "wave_1",
+          "called": "@corner_shop.wave_1",
+          "road": "north_road",
+          "news": "news_1"
+        },
+        {
+          "use": "one_wave",
+          "who": "wave_2",
+          "called": "@corner_shop.wave_2",
+          "road": "east_road",
+          "news": "news_2"
+        },
+        {
+          "use": "one_wave",
+          "who": "wave_3",
+          "called": "@corner_shop.wave_3",
+          "road": "east_road",
+          "news": "news_3"
+        },
+        {
+          "use": "one_wave",
+          "who": "wave_4",
+          "called": "@corner_shop.wave_4",
+          "road": "north_road",
+          "news": "news_4"
+        },
+        {
+          "use": "one_wave",
+          "who": "wave_5",
+          "called": "@corner_shop.wave_5",
+          "road": "north_road",
+          "news": "news_5"
+        },
+        {
+          "use": "one_wave",
+          "who": "wave_6",
+          "called": "@corner_shop.wave_6",
+          "road": "east_road",
+          "news": "news_6"
+        },
+        {
+          "if": {
+            "not": {
+              "any": [
+                {
+                  "done": "bill"
+                },
+                {
+                  "failed": "bill"
+                }
+              ]
+            }
+          },
+          "then": [
+            {
+              "talk": "only_him"
+            },
+            {
+              "wait_until": {
+                "any": [
+                  {
+                    "not": {
+                      "alive": "wave_6"
+                    }
+                  },
+                  {
+                    "done": "bill"
+                  },
+                  {
+                    "failed": "bill"
+                  }
+                ]
+              },
+              "give_up": "1:00"
+            }
+          ]
+        },
+        {
+          "if": {
+            "not": {
+              "any": [
+                {
+                  "done": "bill"
+                },
+                {
+                  "failed": "bill"
+                }
+              ]
+            }
+          },
+          "then": [
+            {
+              "countdown": "shop_time",
+              "for": "1:45"
+            },
+            {
+              "show": "shop_time",
+              "text": "@corner_shop.leaves",
+              "like": "time"
+            },
+            {
+              "wait_until": {
+                "any": [
+                  {
+                    "done": "bill"
+                  },
+                  {
+                    "failed": "bill"
+                  },
+                  {
+                    "ran_out": "shop_time"
+                  }
+                ]
+              },
+              "give_up": "2:00"
+            },
+            {
+              "hide": "shop_time"
+            },
+            {
+              "if": {
+                "not": {
+                  "any": [
+                    {
+                      "done": "bill"
+                    },
+                    {
+                      "failed": "bill"
+                    }
+                  ]
+                }
+              },
+              "then": [
+                {
+                  "fail": "bill"
+                },
+                {
+                  "use": "go_home",
+                  "who": "captain",
+                  "road": "east_far",
+                  "meanwhile": true
+                },
+                {
+                  "talk": "he_left"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "wait_until": {
+            "any": [
+              {
+                "said": "he_pays"
+              },
+              {
+                "said": "he_is_dead"
+              },
+              {
+                "said": "he_left"
+              }
+            ]
+          },
+          "give_up": "0:20"
+        },
+        {
+          "wait_until": {
+            "not": {
+              "enters": "shop",
+              "who": "east"
+            }
+          },
+          "give_up": "0:45"
+        },
+        {
+          "if": {
+            "all": [
+              {
+                "done": "open_up"
+              },
+              {
+                "not": {
+                  "enters": "shop",
+                  "who": "east"
+                }
+              }
+            ]
+          },
+          "then": [
+            {
+              "finish": "hold_shop"
+            },
+            {
+              "if": {
+                "is": "=beaten >= waves"
+              },
+              "then": [
+                {
+                  "finish": "beat_them"
+                }
+              ],
+              "else": [
+                {
+                  "fail": "beat_them"
+                }
+              ]
+            },
+            {
+              "if": {
+                "done": "bill"
+              },
+              "then": [
+                {
+                  "end": "paid"
+                }
+              ],
+              "else": [
+                {
+                  "fail": "bill"
+                },
+                {
+                  "end": "held"
+                }
+              ]
+            }
+          ],
+          "else": [
+            {
+              "use": "closed",
+              "why": "@corner_shop.lost.empty"
+            }
+          ]
+        }
+      ]
+    },
+    "buy_milo": {
+      "folder": "The shop",
+      "name": "A gun team, once",
+      "stage": "shop",
+      "when": {
+        "all": [
+          {
+            "called": "@corner_shop.call.milo"
+          },
+          {
+            "value": "credit",
+            "at_least": 6
+          },
+          {
+            "value": "stocked"
+          }
+        ]
+      },
+      "do": [
+        {
+          "add": "credit",
+          "by": -6
+        },
+        {
+          "send": "milo"
+        },
+        {
+          "talk": "sold_milo",
+          "meanwhile": true
+        }
+      ]
+    },
+    "buy_mines": {
+      "folder": "The shop",
+      "name": "Mines for the next wave",
+      "stage": "shop",
+      "when": {
+        "all": [
+          {
+            "called": "@corner_shop.call.mines"
+          },
+          {
+            "value": "credit",
+            "at_least": 3
+          },
+          {
+            "value": "stocked"
+          },
+          {
+            "not": {
+              "value": "mines"
+            }
+          }
+        ]
+      },
+      "do": [
+        {
+          "add": "credit",
+          "by": -3
+        },
+        {
+          "set": "mines",
+          "to": true
+        },
+        {
+          "talk": "sold_mines",
+          "meanwhile": true
+        }
+      ],
+      "repeat": {
+        "rest": "0:02"
+      }
+    },
+    "buy_shells": {
+      "folder": "The shop",
+      "name": "Shells for the next wave",
+      "stage": "shop",
+      "when": {
+        "all": [
+          {
+            "called": "@corner_shop.call.shells"
+          },
+          {
+            "value": "credit",
+            "at_least": 3
+          },
+          {
+            "value": "stocked"
+          },
+          {
+            "not": {
+              "value": "shells"
+            }
+          }
+        ]
+      },
+      "do": [
+        {
+          "add": "credit",
+          "by": -3
+        },
+        {
+          "set": "shells",
+          "to": true
+        },
+        {
+          "talk": "sold_shells",
+          "meanwhile": true
+        }
+      ],
+      "repeat": {
+        "rest": "0:02"
+      }
+    },
+    "buy_bandages": {
+      "folder": "The shop",
+      "name": "The wounded get up, magazines are filled",
+      "stage": "shop",
+      "when": {
+        "all": [
+          {
+            "called": "@corner_shop.call.bandages"
+          },
+          {
+            "value": "credit",
+            "at_least": 2
+          },
+          {
+            "value": "stocked"
+          }
+        ]
+      },
+      "do": [
+        {
+          "add": "credit",
+          "by": -2
+        },
+        {
+          "revive": "west"
+        },
+        {
+          "resupply": "west"
+        },
+        {
+          "talk": "sold_bandages",
+          "meanwhile": true
+        }
+      ],
+      "repeat": {
+        "rest": "0:02"
+      }
+    },
+    "next_please": {
+      "folder": "The shop",
+      "name": "The next wave early, for a point",
+      "stage": "shop",
+      "when": {
+        "all": [
+          {
+            "called": "@corner_shop.call.next"
+          },
+          {
+            "not": {
+              "value": "next_now"
+            }
+          }
+        ]
+      },
+      "repeat": {
+        "rest": "0:02"
+      },
+      "do": [
+        {
+          "add": "credit",
+          "by": 1
+        },
+        {
+          "set": "next_now",
+          "to": true
+        }
+      ]
+    },
+    "delivery": {
+      "folder": "Only on hard",
+      "name": "The shelves are empty",
+      "when": {
+        "all": [
+          {
+            "value": "difficulty",
+            "equals": "hard"
+          },
+          {
+            "value": "wave",
+            "at_least": 3
+          }
+        ]
+      },
+      "do": [
+        {
+          "set": "stocked",
+          "to": false
+        },
+        {
+          "start": "fetch"
+        },
+        {
+          "talk": "delivery"
+        },
+        {
+          "wait_until": {
+            "enters": "mill",
+            "who": "west",
+            "at_least": 3
+          },
+          "give_up": "3:00"
+        },
+        {
+          "if": {
+            "enters": "mill",
+            "who": "west",
+            "at_least": 3
+          },
+          "then": [
+            {
+              "finish": "fetch"
+            },
+            {
+              "set": "stocked",
+              "to": true
+            },
+            {
+              "talk": "delivery_here"
+            }
+          ],
+          "else": [
+            {
+              "fail": "fetch"
+            },
+            {
+              "talk": "delivery_gone"
+            }
+          ]
+        }
+      ]
+    },
+    "smoke_break": {
+      "folder": "The six waves",
+      "name": "The fifth comes through smoke",
+      "when": {
+        "alive": "wave_5"
+      },
+      "do": [
+        {
+          "smoke": "north_road",
+          "for": "0:40"
+        }
+      ]
+    },
+    "captain_comes": {
+      "folder": "Captain Brusk",
+      "name": "He comes behind the last wave",
+      "when": {
+        "alive": "wave_6"
+      },
+      "do": [
+        {
+          "send": "captain"
+        },
+        {
+          "start": "bill"
+        }
+      ]
+    },
+    "he_pays": {
+      "folder": "Captain Brusk",
+      "name": "Three of us stand around him",
+      "when": {
+        "all": [
+          {
+            "enters": "captain_spot",
+            "who": "west",
+            "at_least": 3
+          },
+          {
+            "half": "captain"
+          },
+          {
+            "not": {
+              "dead": "cs_brusk"
+            }
+          },
+          {
+            "not": {
+              "any": [
+                {
+                  "done": "bill"
+                },
+                {
+                  "failed": "bill"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "stays_true": "0:04",
+      "do": [
+        {
+          "if": {
+            "wounded": "cs_brusk"
+          },
+          "then": [
+            {
+              "revive": "cs_brusk"
+            }
+          ]
+        },
+        {
+          "surrender": "captain"
+        },
+        {
+          "finish": "bill"
+        },
+        {
+          "talk": "he_pays"
+        }
+      ]
+    },
+    "he_is_dead": {
+      "folder": "Captain Brusk",
+      "name": "Nobody pays any more",
+      "when": {
+        "all": [
+          {
+            "dead": "cs_brusk"
+          },
+          {
+            "not": {
+              "any": [
+                {
+                  "done": "bill"
+                },
+                {
+                  "failed": "bill"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "do": [
+        {
+          "fail": "bill"
+        },
+        {
+          "talk": "he_is_dead"
+        }
+      ]
+    },
+    "end_falls": {
+      "folder": "Losing",
+      "name": "They hold the pump or the bakery",
+      "when": {
+        "any": [
+          {
+            "holds": "pump",
+            "side": "east"
+          },
+          {
+            "holds": "bakery",
+            "side": "east"
+          }
+        ]
+      },
+      "stays_true": "0:15",
+      "do": [
+        {
+          "talk": "end_falls"
+        }
+      ]
+    },
+    "shop_lost": {
+      "folder": "Losing",
+      "name": "They hold the shop",
+      "when": {
+        "holds": "shop",
+        "side": "east"
+      },
+      "stays_true": "0:25",
+      "do": [
+        {
+          "use": "closed",
+          "why": "@corner_shop.lost.shop"
+        }
+      ]
+    },
+    "nobody_left": {
+      "folder": "Losing",
+      "name": "Nobody is left",
+      "when": {
+        "gone": "us"
+      },
+      "stays_true": "0:03",
+      "do": [
+        {
+          "use": "closed",
+          "why": "@corner_shop.lost.men"
+        }
+      ]
+    }
+  }
+}

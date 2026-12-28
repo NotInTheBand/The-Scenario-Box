@@ -1,0 +1,3965 @@
+{
+  "format": 1,
+  "version": "0.1",
+  "desk": {
+    "demo": "ghost_column"
+  },
+  "title": "@ghost_column.title",
+  "about": "@ghost_column.about",
+  "minutes": 11,
+  "talking": "noises",
+  "difficulty": {
+    "says": {
+      "easy": "@ghost_column.says.easy",
+      "hard": "@ghost_column.says.hard"
+    }
+  },
+  "tried_with": [],
+  "needs": [],
+  "note": "Shows how to lie to the enemy: calls of the player that give orders to the other side, sounds at places, a number for how many look the wrong way. The players are the east side. The land is drawn. x grows to the east, z to the south.",
+  "map": {
+    "code": "A1-0C2T-R1H0W1-FD-GC",
+    "works": {
+      "reeds_hole": {
+        "kind": "foxhole",
+        "side": "west",
+        "at": [
+          -150,
+          300
+        ],
+        "facing": 90
+      }
+    },
+    "buildings": {
+      "mill": {
+        "kind": "barn",
+        "at": [
+          -52,
+          -352
+        ],
+        "size": [
+          12,
+          7.5
+        ],
+        "facing": 90,
+        "seed": 4
+      },
+      "ferry_house": {
+        "kind": "house",
+        "at": [
+          -62,
+          118
+        ],
+        "size": [
+          8,
+          8
+        ],
+        "facing": 90,
+        "seed": 7
+      },
+      "bakery": {
+        "kind": "house",
+        "at": [
+          262,
+          -104
+        ],
+        "size": [
+          10,
+          9
+        ],
+        "facing": 180,
+        "floors": 2,
+        "seed": 12
+      },
+      "bakery_shed": {
+        "kind": "barn",
+        "at": [
+          286,
+          -106
+        ],
+        "size": [
+          11,
+          7
+        ],
+        "facing": 180,
+        "seed": 5
+      },
+      "barrow_farm": {
+        "kind": "farm",
+        "at": [
+          -262,
+          404
+        ],
+        "size": [
+          11,
+          9
+        ],
+        "facing": 0,
+        "seed": 6
+      }
+    },
+    "props": {
+      "mill_wall": {
+        "kind": "stone_wall",
+        "points": [
+          [
+            -84,
+            -300
+          ],
+          [
+            -84,
+            -278
+          ]
+        ],
+        "tall": 1.1
+      },
+      "ferry_crates": {
+        "kind": "crates",
+        "at": [
+          -46,
+          134
+        ],
+        "seed": 2
+      },
+      "ferry_crates_2": {
+        "kind": "crates",
+        "at": [
+          48,
+          142
+        ],
+        "seed": 3
+      },
+      "lane_tree_1": {
+        "kind": "tree",
+        "at": [
+          196,
+          -150
+        ],
+        "tall": 9,
+        "seed": 1
+      },
+      "lane_tree_2": {
+        "kind": "tree",
+        "at": [
+          184,
+          40
+        ],
+        "tall": 10,
+        "seed": 2
+      },
+      "lane_tree_3": {
+        "kind": "tree",
+        "at": [
+          176,
+          232
+        ],
+        "tall": 8,
+        "seed": 3
+      },
+      "bale_1": {
+        "kind": "bale",
+        "at": [
+          -236,
+          392
+        ],
+        "seed": 1
+      },
+      "bale_2": {
+        "kind": "bale",
+        "at": [
+          -250,
+          388
+        ],
+        "seed": 2
+      }
+    },
+    "country": {
+      "towns": {
+        "linnet": {
+          "kind": "town",
+          "at": [
+            210,
+            -40
+          ],
+          "radius": 45,
+          "name": "Linnet",
+          "seed": 17
+        },
+        "ostrey": {
+          "kind": "town",
+          "at": [
+            -270,
+            0
+          ],
+          "radius": 42,
+          "name": "Ostrey",
+          "seed": 23
+        }
+      },
+      "roads": {
+        "main_road": {
+          "points": [
+            [
+              -640,
+              8
+            ],
+            [
+              -430,
+              4
+            ],
+            [
+              -270,
+              0
+            ],
+            [
+              -120,
+              -14
+            ],
+            [
+              4,
+              -20
+            ],
+            [
+              110,
+              -26
+            ],
+            [
+              210,
+              -40
+            ],
+            [
+              420,
+              -34
+            ],
+            [
+              640,
+              -30
+            ]
+          ]
+        },
+        "mill_lane": {
+          "points": [
+            [
+              210,
+              -40
+            ],
+            [
+              204,
+              -140
+            ],
+            [
+              178,
+              -240
+            ],
+            [
+              146,
+              -306
+            ],
+            [
+              176,
+              -420
+            ],
+            [
+              230,
+              -640
+            ]
+          ]
+        },
+        "south_lane": {
+          "points": [
+            [
+              210,
+              -40
+            ],
+            [
+              196,
+              60
+            ],
+            [
+              160,
+              134
+            ],
+            [
+              166,
+              230
+            ],
+            [
+              176,
+              300
+            ],
+            [
+              178,
+              400
+            ],
+            [
+              210,
+              640
+            ]
+          ]
+        },
+        "west_mill_lane": {
+          "points": [
+            [
+              -270,
+              0
+            ],
+            [
+              -228,
+              -120
+            ],
+            [
+              -160,
+              -236
+            ],
+            [
+              -96,
+              -300
+            ],
+            [
+              -88,
+              -430
+            ],
+            [
+              -110,
+              -640
+            ]
+          ]
+        },
+        "barrow_lane": {
+          "points": [
+            [
+              -270,
+              0
+            ],
+            [
+              -256,
+              130
+            ],
+            [
+              -240,
+              250
+            ],
+            [
+              -232,
+              350
+            ],
+            [
+              -226,
+              440
+            ],
+            [
+              -250,
+              640
+            ]
+          ]
+        }
+      },
+      "rivers": {
+        "linnet_water": {
+          "points": [
+            [
+              26,
+              -660
+            ],
+            [
+              12,
+              -420
+            ],
+            [
+              -8,
+              -250
+            ],
+            [
+              4,
+              -60
+            ],
+            [
+              10,
+              110
+            ],
+            [
+              -4,
+              280
+            ],
+            [
+              -10,
+              420
+            ],
+            [
+              -24,
+              660
+            ]
+          ],
+          "width": 18,
+          "banks": "reeds"
+        }
+      },
+      "fords": {
+        "mill_ford": {
+          "at": [
+            4,
+            -352
+          ],
+          "width": 22
+        },
+        "reeds_ford": {
+          "at": [
+            -6,
+            336
+          ],
+          "width": 60
+        }
+      },
+      "lakes": {
+        "west_reeds": {
+          "kind": "marsh",
+          "points": [
+            [
+              -70,
+              318
+            ],
+            [
+              -66,
+              356
+            ]
+          ],
+          "width": 70
+        }
+      },
+      "hills": {
+        "cobb_hill": {
+          "kind": "hill",
+          "points": [
+            [
+              92,
+              -176
+            ],
+            [
+              84,
+              -128
+            ]
+          ],
+          "width": 120,
+          "height": 14,
+          "top": 20
+        },
+        "mill_rise": {
+          "kind": "hill",
+          "points": [
+            [
+              84,
+              -316
+            ],
+            [
+              80,
+              -290
+            ]
+          ],
+          "width": 70,
+          "height": 7,
+          "top": 15
+        },
+        "ferry_rise": {
+          "kind": "hill",
+          "points": [
+            [
+              92,
+              120
+            ],
+            [
+              94,
+              156
+            ]
+          ],
+          "width": 80,
+          "height": 7,
+          "top": 15
+        },
+        "barrow": {
+          "kind": "hill",
+          "points": [
+            [
+              -330,
+              300
+            ],
+            [
+              -350,
+              360
+            ]
+          ],
+          "width": 130,
+          "height": 12,
+          "top": 15
+        }
+      },
+      "woods": {
+        "company_wood": {
+          "outline": [
+            [
+              330,
+              336
+            ],
+            [
+              309,
+              372
+            ],
+            [
+              272,
+              386
+            ],
+            [
+              228,
+              389
+            ],
+            [
+              206,
+              355
+            ],
+            [
+              206,
+              317
+            ],
+            [
+              230,
+              286
+            ],
+            [
+              273,
+              278
+            ],
+            [
+              304,
+              304
+            ]
+          ],
+          "density": 75
+        },
+        "mill_wood": {
+          "outline": [
+            [
+              -126,
+              -372
+            ],
+            [
+              -146,
+              -344
+            ],
+            [
+              -180,
+              -329
+            ],
+            [
+              -224,
+              -327
+            ],
+            [
+              -240,
+              -358
+            ],
+            [
+              -248,
+              -388
+            ],
+            [
+              -222,
+              -414
+            ],
+            [
+              -180,
+              -415
+            ],
+            [
+              -144,
+              -401
+            ]
+          ],
+          "density": 65
+        },
+        "north_wood": {
+          "outline": [
+            [
+              387,
+              -262
+            ],
+            [
+              372,
+              -228
+            ],
+            [
+              333,
+              -207
+            ],
+            [
+              283,
+              -213
+            ],
+            [
+              261,
+              -245
+            ],
+            [
+              250,
+              -282
+            ],
+            [
+              284,
+              -310
+            ],
+            [
+              331,
+              -309
+            ],
+            [
+              380,
+              -301
+            ]
+          ],
+          "density": 60
+        },
+        "ostrey_wood": {
+          "outline": [
+            [
+              -333,
+              -150
+            ],
+            [
+              -341,
+              -114
+            ],
+            [
+              -380,
+              -90
+            ],
+            [
+              -422,
+              -106
+            ],
+            [
+              -455,
+              -131
+            ],
+            [
+              -457,
+              -170
+            ],
+            [
+              -424,
+              -198
+            ],
+            [
+              -381,
+              -201
+            ],
+            [
+              -335,
+              -191
+            ]
+          ],
+          "density": 60
+        },
+        "ferry_copse": {
+          "outline": [
+            [
+              -122,
+              96
+            ],
+            [
+              -126,
+              113
+            ],
+            [
+              -144,
+              123
+            ],
+            [
+              -163,
+              115
+            ],
+            [
+              -181,
+              106
+            ],
+            [
+              -178,
+              87
+            ],
+            [
+              -164,
+              75
+            ],
+            [
+              -145,
+              69
+            ],
+            [
+              -126,
+              79
+            ]
+          ],
+          "density": 60
+        }
+      },
+      "fields": {
+        "linnet_field": {
+          "kind": "stubble",
+          "outline": [
+            [
+              262,
+              10
+            ],
+            [
+              372,
+              6
+            ],
+            [
+              380,
+              110
+            ],
+            [
+              270,
+              118
+            ]
+          ]
+        },
+        "ostrey_field": {
+          "kind": "ploughed",
+          "outline": [
+            [
+              -214,
+              150
+            ],
+            [
+              -120,
+              150
+            ],
+            [
+              -116,
+              250
+            ],
+            [
+              -206,
+              254
+            ]
+          ]
+        },
+        "north_field": {
+          "kind": "green",
+          "outline": [
+            [
+              -200,
+              -100
+            ],
+            [
+              -90,
+              -90
+            ],
+            [
+              -84,
+              -190
+            ],
+            [
+              -160,
+              -200
+            ]
+          ]
+        }
+      },
+      "plateaus": {},
+      "starts": {
+        "west_start": {
+          "at": [
+            -470,
+            4
+          ],
+          "side": "west"
+        },
+        "east_start": {
+          "at": [
+            420,
+            -34
+          ],
+          "side": "east"
+        }
+      }
+    }
+  },
+  "sides": {
+    "west": {
+      "led_by": "story"
+    },
+    "east": {
+      "led_by": "players"
+    }
+  },
+  "seats": {
+    "leader": {
+      "side": "east",
+      "name": "@ghost_column.seat"
+    }
+  },
+  "unit_types": {
+    "gc_horns": {
+      "from": "truck",
+      "name": "@ghost_column.unit.horns",
+      "health": 150
+    }
+  },
+  "places": {
+    "start": {
+      "at": [
+        330,
+        -20
+      ],
+      "radius": 30
+    },
+    "mill_spot": {
+      "at": [
+        146,
+        -306
+      ],
+      "radius": 38
+    },
+    "ferry_spot": {
+      "at": [
+        160,
+        134
+      ],
+      "radius": 38
+    },
+    "linnet_spot": {
+      "at": [
+        210,
+        -40
+      ],
+      "radius": 42
+    },
+    "reeds_spot": {
+      "at": [
+        150,
+        322
+      ],
+      "radius": 45
+    },
+    "mill_bank": {
+      "at": [
+        -84,
+        -316
+      ],
+      "radius": 40
+    },
+    "ferry_bank": {
+      "at": [
+        -84,
+        134
+      ],
+      "radius": 36
+    },
+    "bridge_bank": {
+      "at": [
+        -88,
+        -16
+      ],
+      "radius": 36
+    },
+    "reeds_bank": {
+      "at": [
+        -142,
+        330
+      ],
+      "radius": 42
+    },
+    "ostrey": {
+      "at": [
+        -270,
+        0
+      ],
+      "radius": 42
+    },
+    "company_wood": {
+      "at": [
+        255,
+        336
+      ],
+      "radius": 32
+    },
+    "barrow": {
+      "at": [
+        -262,
+        372
+      ],
+      "radius": 62
+    },
+    "bakery": {
+      "at": [
+        272,
+        -104
+      ],
+      "radius": 26
+    },
+    "cobb": {
+      "at": [
+        88,
+        -152
+      ],
+      "radius": 42
+    },
+    "mill_wood": {
+      "at": [
+        -190,
+        -372
+      ],
+      "radius": 28
+    },
+    "by_lorry": {
+      "around": "lorry",
+      "radius": 30
+    },
+    "company_way": {
+      "path": [
+        [
+          255,
+          336
+        ],
+        [
+          150,
+          336
+        ],
+        [
+          40,
+          336
+        ],
+        [
+          -70,
+          336
+        ],
+        [
+          -142,
+          330
+        ]
+      ]
+    }
+  },
+  "values": {
+    "time_to_fool": {
+      "type": "number",
+      "start": 0,
+      "least": 0,
+      "most": 900,
+      "note": "Time left before the company has to go"
+    },
+    "time_to_cross": {
+      "type": "number",
+      "start": 0,
+      "least": 0,
+      "most": 600,
+      "note": "Time left for the crossing"
+    },
+    "patience": {
+      "type": "number",
+      "start": 150,
+      "least": 0,
+      "most": 600,
+      "note": "How long they look for something that isn't there, in seconds. Try 60"
+    },
+    "at_wrong_place": {
+      "type": "number",
+      "start": 0,
+      "least": 0,
+      "most": 3,
+      "note": "How many of Falk's groups are at the wrong place"
+    },
+    "fooled_now": {
+      "type": "number",
+      "start": 0,
+      "least": 0,
+      "most": 3,
+      "note": "How many are at a wrong place or on their way to one"
+    },
+    "records_played": {
+      "type": "number",
+      "start": 0,
+      "least": 0,
+      "most": 4
+    },
+    "nothing_found": {
+      "type": "number",
+      "start": 0,
+      "least": 0,
+      "most": 3
+    },
+    "across": {
+      "type": "number",
+      "start": 0,
+      "least": 0,
+      "most": 60
+    },
+    "believed": {
+      "type": "switch",
+      "start": true,
+      "note": "Off on hard until Cobb Hill is clear"
+    },
+    "told_mill": {
+      "type": "switch",
+      "start": false
+    },
+    "told_ferry": {
+      "type": "switch",
+      "start": false
+    },
+    "told_linnet": {
+      "type": "switch",
+      "start": false
+    },
+    "told_last": {
+      "type": "switch",
+      "start": false
+    },
+    "bell_rung": {
+      "type": "switch",
+      "start": false
+    },
+    "no_bell": {
+      "type": "switch",
+      "start": false
+    },
+    "been_first_squad": {
+      "type": "switch",
+      "start": false,
+      "note": "Nobody falls for it twice"
+    },
+    "been_second_squad": {
+      "type": "switch",
+      "start": false
+    },
+    "been_carrier": {
+      "type": "switch",
+      "start": false
+    },
+    "away_now": {
+      "type": "switch",
+      "start": false
+    },
+    "back_now": {
+      "type": "switch",
+      "start": false
+    },
+    "watched": {
+      "type": "switch",
+      "start": false
+    },
+    "crossing": {
+      "type": "switch",
+      "start": false
+    },
+    "found_out": {
+      "type": "switch",
+      "start": false
+    },
+    "shelled": {
+      "type": "switch",
+      "start": false
+    },
+    "over": {
+      "type": "switch",
+      "start": false
+    }
+  },
+  "lists": {
+    "third_company": [
+      "third_1",
+      "third_2",
+      "third_guns"
+    ],
+    "falks_men": [
+      "first_squad",
+      "second_squad",
+      "carrier"
+    ]
+  },
+  "groups": {
+    "squad_1": {
+      "side": "east",
+      "units": [
+        "rifles"
+      ],
+      "at": "start",
+      "seat": "leader",
+      "name": "@ghost_column.group.squad_1"
+    },
+    "squad_2": {
+      "side": "east",
+      "units": [
+        "rifles"
+      ],
+      "at": "start",
+      "seat": "leader",
+      "name": "@ghost_column.group.squad_2"
+    },
+    "lorry": {
+      "side": "east",
+      "units": [
+        "gc_horns"
+      ],
+      "at": "start",
+      "seat": "leader",
+      "name": "@ghost_column.group.lorry"
+    },
+    "third_1": {
+      "side": "east",
+      "units": [
+        "rifles"
+      ],
+      "at": "company_wood",
+      "seat": "leader",
+      "owner": "story",
+      "players": false,
+      "name": "@ghost_column.group.third_1"
+    },
+    "third_2": {
+      "side": "east",
+      "units": [
+        "rifles"
+      ],
+      "at": "company_wood",
+      "seat": "leader",
+      "owner": "story",
+      "players": false,
+      "name": "@ghost_column.group.third_2"
+    },
+    "third_guns": {
+      "side": "east",
+      "units": [
+        "mg"
+      ],
+      "at": "company_wood",
+      "seat": "leader",
+      "owner": "story",
+      "players": false,
+      "name": "@ghost_column.group.third_guns"
+    },
+    "first_squad": {
+      "side": "west",
+      "units": [
+        "rifles"
+      ],
+      "at": "ostrey",
+      "order": {
+        "do": "hold",
+        "place": "ostrey"
+      },
+      "name": "@ghost_column.group.first",
+      "note": "Goes for record 1, or for record 3"
+    },
+    "second_squad": {
+      "side": "west",
+      "units": [
+        "rifles"
+      ],
+      "at": "ostrey",
+      "order": {
+        "do": "hold",
+        "place": "ostrey"
+      },
+      "name": "@ghost_column.group.second",
+      "note": "Goes for record 2, or for record 3"
+    },
+    "carrier": {
+      "side": "west",
+      "units": [
+        "apc"
+      ],
+      "at": "ostrey",
+      "order": {
+        "do": "hold",
+        "place": "ostrey"
+      },
+      "name": "@ghost_column.group.carrier",
+      "note": "Goes only for record 3, and only without the bell"
+    },
+    "reeds_guard": {
+      "side": "west",
+      "units": [
+        "rifles:5"
+      ],
+      "at": "reeds_bank",
+      "order": {
+        "do": "hold",
+        "place": "reeds_bank"
+      }
+    },
+    "bridge_guard": {
+      "side": "west",
+      "units": [
+        "rifles:5"
+      ],
+      "at": "bridge_bank",
+      "order": {
+        "do": "hold",
+        "place": "bridge_bank"
+      }
+    },
+    "observer": {
+      "side": "west",
+      "units": [
+        "recon:3"
+      ],
+      "at": "cobb",
+      "with": {
+        "difficulty": "hard"
+      },
+      "order": {
+        "do": "hold",
+        "place": "cobb"
+      }
+    },
+    "hunters": {
+      "side": "west",
+      "units": [
+        "rifles:5"
+      ],
+      "at": "mill_wood",
+      "waits": true,
+      "with": {
+        "difficulty": [
+          "normal",
+          "hard"
+        ]
+      },
+      "order": {
+        "do": "move",
+        "place": "by_lorry"
+      }
+    }
+  },
+  "goals": {
+    "take_hill": {
+      "do": "story",
+      "waits": true,
+      "place": "cobb",
+      "text": "@ghost_column.goal.hill"
+    },
+    "fool_them": {
+      "do": "story",
+      "text": "@ghost_column.goal.fool"
+    },
+    "bring_over": {
+      "do": "story",
+      "place": "barrow",
+      "text": "@ghost_column.goal.over"
+    },
+    "spare_linnet": {
+      "do": "story",
+      "optional": true,
+      "unless_failed": true,
+      "text": "@ghost_column.goal.linnet"
+    },
+    "save_lorry": {
+      "do": "story",
+      "optional": true,
+      "unless_failed": true,
+      "text": "@ghost_column.goal.lorry"
+    }
+  },
+  "ends_by": "events",
+  "wiped_out": "goes_on",
+  "endings": {
+    "all_ears": {
+      "result": "won",
+      "title": "@ghost_column.end.ears.title",
+      "text": "@ghost_column.end.ears"
+    },
+    "across_at_last": {
+      "result": "won",
+      "title": "@ghost_column.end.across.title",
+      "text": "@ghost_column.end.across"
+    },
+    "linnet_paid": {
+      "result": "won",
+      "title": "@ghost_column.end.linnet.title",
+      "text": "@ghost_column.end.linnet"
+    }
+  },
+  "briefing": [
+    {
+      "say": "@ghost_column.brief.1",
+      "who": "gc_marrick",
+      "look": "reeds_bank"
+    },
+    {
+      "say": "@ghost_column.brief.2",
+      "who": "gc_marrick",
+      "look": "ostrey"
+    },
+    {
+      "say": "@ghost_column.brief.3",
+      "who": "gc_odry"
+    },
+    {
+      "say": "@ghost_column.brief.4",
+      "who": "gc_odry"
+    },
+    {
+      "say": "@ghost_column.brief.5",
+      "who": "gc_odry",
+      "look": "linnet_spot"
+    },
+    {
+      "say": "@ghost_column.brief.6",
+      "who": "gc_marrick"
+    },
+    {
+      "say": "@ghost_column.brief.easy",
+      "who": "gc_marrick",
+      "if": {
+        "value": "difficulty",
+        "equals": "easy"
+      }
+    },
+    {
+      "say": "@ghost_column.brief.hard",
+      "who": "gc_marrick",
+      "look": "cobb",
+      "if": {
+        "value": "difficulty",
+        "equals": "hard"
+      }
+    },
+    {
+      "draw": "circle",
+      "at": "mill_spot",
+      "ink": "blue",
+      "text": "@ghost_column.brief.d1"
+    },
+    {
+      "draw": "circle",
+      "at": "ferry_spot",
+      "ink": "blue",
+      "text": "@ghost_column.brief.d2"
+    },
+    {
+      "draw": "circle",
+      "at": "linnet_spot",
+      "ink": "blue",
+      "text": "@ghost_column.brief.d3"
+    },
+    {
+      "draw": "circle",
+      "at": "ostrey",
+      "ink": "red",
+      "text": "@ghost_column.place.ostrey"
+    },
+    {
+      "draw": "arrow",
+      "from": "company_wood",
+      "to": "barrow",
+      "ink": "blue",
+      "text": "@ghost_column.brief.arrow"
+    },
+    {
+      "draw": "cross",
+      "at": "cobb",
+      "ink": "red",
+      "text": "@ghost_column.place.cobb",
+      "if": {
+        "value": "difficulty",
+        "equals": "hard"
+      }
+    }
+  ],
+  "talks": {
+    "opening": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "gc_marrick",
+          "say": "@ghost_column.opening.1",
+          "by": "radio"
+        },
+        {
+          "who": "gc_odry",
+          "say": "@ghost_column.opening.2",
+          "by": "near"
+        },
+        {
+          "who": "gc_odry",
+          "say": "@ghost_column.opening.3",
+          "by": "near"
+        }
+      ]
+    },
+    "opening_hard": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "gc_marrick",
+          "say": "@ghost_column.opening_hard.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "hill_clear": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "gc_marrick",
+          "say": "@ghost_column.hill_clear.1",
+          "by": "radio"
+        },
+        {
+          "who": "gc_odry",
+          "say": "@ghost_column.hill_clear.2",
+          "by": "near"
+        }
+      ]
+    },
+    "mill_plays": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "gc_odry",
+          "say": "@ghost_column.mill_plays.1",
+          "by": "near"
+        }
+      ]
+    },
+    "mill_bites": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "gc_falk",
+          "say": "@ghost_column.mill_bites.1",
+          "by": "radio"
+        },
+        {
+          "who": "gc_odry",
+          "say": "@ghost_column.mill_bites.2",
+          "by": "near"
+        }
+      ]
+    },
+    "ferry_plays": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "gc_odry",
+          "say": "@ghost_column.ferry_plays.1",
+          "by": "near"
+        }
+      ]
+    },
+    "ferry_bites": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "gc_falk",
+          "say": "@ghost_column.ferry_bites.1",
+          "by": "radio"
+        },
+        {
+          "who": "gc_odry",
+          "say": "@ghost_column.ferry_bites.2",
+          "by": "near"
+        }
+      ]
+    },
+    "no_more": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "gc_falk",
+          "say": "@ghost_column.no_more.1",
+          "by": "radio"
+        },
+        {
+          "who": "gc_odry",
+          "say": "@ghost_column.no_more.2",
+          "by": "near"
+        }
+      ]
+    },
+    "cut_short": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "gc_odry",
+          "say": "@ghost_column.cut_short.1",
+          "by": "shout"
+        }
+      ]
+    },
+    "linnet_ask": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "gc_odry",
+          "say": "@ghost_column.linnet_ask.1",
+          "by": "near"
+        },
+        {
+          "who": "gc_odry",
+          "say": "@ghost_column.linnet_ask.2",
+          "by": "near"
+        }
+      ],
+      "then_ask": {
+        "text": "@ghost_column.linnet_ask.q",
+        "within": "0:25",
+        "asked": "east",
+        "choices": [
+          {
+            "say": "@ghost_column.linnet_ask.a1",
+            "set": {
+              "bell_rung": true
+            },
+            "otherwise": true
+          },
+          {
+            "say": "@ghost_column.linnet_ask.a2",
+            "set": {
+              "no_bell": true
+            }
+          }
+        ]
+      }
+    },
+    "bell": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "gc_odry",
+          "say": "@ghost_column.bell.1",
+          "by": "near"
+        }
+      ]
+    },
+    "linnet_plays": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "gc_odry",
+          "say": "@ghost_column.linnet_plays.1",
+          "by": "near"
+        }
+      ]
+    },
+    "linnet_bites": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "gc_falk",
+          "say": "@ghost_column.linnet_bites.1",
+          "by": "radio"
+        },
+        {
+          "who": "gc_odry",
+          "say": "@ghost_column.linnet_bites.2",
+          "by": "shout"
+        }
+      ]
+    },
+    "linnet_bites_bell": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "gc_falk",
+          "say": "@ghost_column.linnet_bites_bell.1",
+          "by": "radio"
+        },
+        {
+          "who": "gc_falk",
+          "say": "@ghost_column.linnet_bites_bell.2",
+          "by": "radio"
+        }
+      ]
+    },
+    "bakery_down": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "gc_odry",
+          "say": "@ghost_column.bakery_down.1",
+          "by": "near"
+        }
+      ]
+    },
+    "one_there": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "gc_marrick",
+          "say": "@ghost_column.one_there.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "one_back": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "gc_marrick",
+          "say": "@ghost_column.one_back.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "ready": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "gc_marrick",
+          "say": "@ghost_column.ready.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "watched": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "gc_falk",
+          "say": "@ghost_column.watched.1",
+          "by": "radio"
+        },
+        {
+          "who": "gc_marrick",
+          "say": "@ghost_column.watched.2",
+          "by": "radio"
+        }
+      ]
+    },
+    "cough": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "gc_falk",
+          "say": "@ghost_column.cough.1",
+          "by": "radio"
+        },
+        {
+          "who": "gc_odry",
+          "say": "@ghost_column.cough.2",
+          "by": "near"
+        }
+      ]
+    },
+    "hunters_down": {
+      "kind": "chatter",
+      "lines": [
+        {
+          "who": "gc_odry",
+          "say": "@ghost_column.hunters_down.1",
+          "by": "near"
+        }
+      ]
+    },
+    "lorry_lost": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "gc_marrick",
+          "say": "@ghost_column.lorry_lost.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "lorry_lost_early": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "gc_marrick",
+          "say": "@ghost_column.lorry_lost_early.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "hill_waits": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "gc_marrick",
+          "say": "@ghost_column.hill_waits.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "second_kettle": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "gc_falk",
+          "say": "@ghost_column.second_kettle.1",
+          "by": "radio"
+        },
+        {
+          "who": "gc_odry",
+          "say": "@ghost_column.second_kettle.2",
+          "by": "near"
+        }
+      ]
+    },
+    "nudge": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "gc_odry",
+          "say": "@ghost_column.nudge.1",
+          "by": "near"
+        }
+      ]
+    },
+    "one_minute": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "gc_marrick",
+          "say": "@ghost_column.one_minute.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "go": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "gc_marrick",
+          "say": "@ghost_column.go.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "go_time": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "gc_marrick",
+          "say": "@ghost_column.go_time.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "found_out": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "gc_falk",
+          "say": "@ghost_column.found_out.1",
+          "by": "radio"
+        },
+        {
+          "who": "gc_odry",
+          "say": "@ghost_column.found_out.2",
+          "by": "near"
+        }
+      ]
+    },
+    "found_out_alone": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "gc_falk",
+          "say": "@ghost_column.found_out_alone.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "last_lie": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "gc_falk",
+          "say": "@ghost_column.last_lie.1",
+          "by": "radio"
+        },
+        {
+          "who": "gc_falk",
+          "say": "@ghost_column.last_lie.2",
+          "by": "radio"
+        }
+      ]
+    },
+    "over_water": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "gc_marrick",
+          "say": "@ghost_column.over_water.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "half_lost": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "gc_marrick",
+          "say": "@ghost_column.half_lost.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "home": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "gc_marrick",
+          "say": "@ghost_column.home.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "too_late": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "gc_marrick",
+          "say": "@ghost_column.too_late.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "quiet_evening": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "gc_falk",
+          "say": "@ghost_column.quiet_evening.1",
+          "by": "radio"
+        },
+        {
+          "who": "gc_odry",
+          "say": "@ghost_column.quiet_evening.2",
+          "by": "near"
+        }
+      ]
+    },
+    "falk_asks": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "gc_falk",
+          "say": "@ghost_column.falk_asks.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "bakery_empty": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "gc_odry",
+          "say": "@ghost_column.bakery_empty.1",
+          "by": "near"
+        }
+      ]
+    },
+    "called_off": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "gc_marrick",
+          "say": "@ghost_column.called_off.1",
+          "by": "radio"
+        }
+      ]
+    }
+  },
+  "own_steps": {
+    "fooled": {
+      "name": "Look for something that isn't there",
+      "folder": "What Falk does",
+      "note": "They go there, wait, find nothing and walk home. at_wrong_place counts who is there, fooled_now also who is still on the way",
+      "blanks": {
+        "who": "group",
+        "where": "place"
+      },
+      "do": [
+        {
+          "add": "fooled_now",
+          "by": 1
+        },
+        {
+          "order": "$who",
+          "do": "move",
+          "place": "$where",
+          "and_wait": true,
+          "give_up": "4:00"
+        },
+        {
+          "add": "at_wrong_place",
+          "by": 1
+        },
+        {
+          "set": "away_now",
+          "to": true
+        },
+        {
+          "order": "$who",
+          "do": "hold",
+          "place": "$where"
+        },
+        {
+          "wait": "=patience"
+        },
+        {
+          "add": "at_wrong_place",
+          "by": -1
+        },
+        {
+          "add": "fooled_now",
+          "by": -1
+        },
+        {
+          "add": "nothing_found",
+          "by": 1
+        },
+        {
+          "set": "back_now",
+          "to": true
+        },
+        {
+          "order": "$who",
+          "do": "move",
+          "place": "ostrey"
+        }
+      ]
+    }
+  },
+  "events": {
+    "opening": {
+      "folder": "Start",
+      "when": {
+        "after": "0:02"
+      },
+      "do": [
+        {
+          "card": "@ghost_column.title",
+          "sub": "@ghost_column.time"
+        },
+        {
+          "countdown": "time_to_fool",
+          "for": "8:00"
+        },
+        {
+          "if": {
+            "value": "difficulty",
+            "equals": "easy"
+          },
+          "then": [
+            {
+              "countdown": "time_to_fool",
+              "for": "10:00"
+            },
+            {
+              "set": "patience",
+              "to": 210
+            }
+          ]
+        },
+        {
+          "if": {
+            "value": "difficulty",
+            "equals": "hard"
+          },
+          "then": [
+            {
+              "countdown": "time_to_fool",
+              "for": "9:30"
+            }
+          ]
+        },
+        {
+          "show": "time_to_fool",
+          "text": "@ghost_column.show.dawn",
+          "like": "time"
+        },
+        {
+          "show": "at_wrong_place",
+          "text": "@ghost_column.show.away",
+          "of": 3
+        },
+        {
+          "mark": "@ghost_column.mark.mill",
+          "place": "mill_spot",
+          "ink": "blue"
+        },
+        {
+          "mark": "@ghost_column.mark.ferry",
+          "place": "ferry_spot",
+          "ink": "blue"
+        },
+        {
+          "mark": "@ghost_column.mark.linnet",
+          "place": "linnet_spot",
+          "ink": "blue"
+        },
+        {
+          "mark": "@ghost_column.mark.reeds",
+          "place": "reeds_bank",
+          "ink": "black"
+        },
+        {
+          "talk": "opening"
+        }
+      ]
+    },
+    "hill_first": {
+      "name": "Hard: their man on the hill",
+      "folder": "Start",
+      "note": "On hard nobody believes a record while somebody can see the empty road",
+      "when": {
+        "all": [
+          {
+            "value": "difficulty",
+            "equals": "hard"
+          },
+          {
+            "after": "0:01"
+          }
+        ]
+      },
+      "do": [
+        {
+          "set": "believed",
+          "to": false
+        },
+        {
+          "start": "take_hill"
+        },
+        {
+          "talk": "opening_hard"
+        }
+      ]
+    },
+    "hill_clear": {
+      "folder": "Start",
+      "when": {
+        "all": [
+          {
+            "not": {
+              "value": "believed"
+            }
+          },
+          {
+            "started": "take_hill"
+          },
+          {
+            "any": [
+              {
+                "gone": "observer"
+              },
+              {
+                "holds": "cobb",
+                "side": "east"
+              }
+            ]
+          }
+        ]
+      },
+      "stays_true": "0:04",
+      "do": [
+        {
+          "set": "believed",
+          "to": true
+        },
+        {
+          "finish": "take_hill"
+        },
+        {
+          "talk": "hill_clear"
+        }
+      ]
+    },
+    "tank_at_mill": {
+      "name": "Record 1: a tank at the mill",
+      "folder": "The three records",
+      "note": "The lorry has to stay for twenty seconds, or the record is broken off and can be called for again",
+      "when": {
+        "all": [
+          {
+            "called": "@ghost_column.call.mill"
+          },
+          {
+            "value": "believed"
+          },
+          {
+            "not": {
+              "value": "told_mill"
+            }
+          },
+          {
+            "not": {
+              "value": "crossing"
+            }
+          },
+          {
+            "enters": "mill_spot",
+            "who": "lorry"
+          }
+        ]
+      },
+      "repeat": {
+        "rest": "0:05"
+      },
+      "do": [
+        {
+          "set": "told_mill",
+          "to": true
+        },
+        {
+          "talk": "mill_plays"
+        },
+        {
+          "wait": "0:18"
+        },
+        {
+          "if": {
+            "not": {
+              "enters": "mill_spot",
+              "who": "lorry"
+            }
+          },
+          "then": [
+            {
+              "if": {
+                "alive": "lorry"
+              },
+              "then": [
+                {
+                  "set": "told_mill",
+                  "to": false
+                },
+                {
+                  "talk": "cut_short"
+                }
+              ]
+            },
+            {
+              "return": true
+            }
+          ]
+        },
+        {
+          "add": "records_played",
+          "by": 1
+        },
+        {
+          "if": {
+            "any": [
+              {
+                "value": "been_first_squad"
+              },
+              {
+                "gone": "first_squad"
+              }
+            ]
+          },
+          "then": [
+            {
+              "talk": "no_more"
+            }
+          ],
+          "else": [
+            {
+              "set": "been_first_squad",
+              "to": true
+            },
+            {
+              "mark": "@ghost_column.mark.here",
+              "place": "mill_bank",
+              "ink": "red"
+            },
+            {
+              "talk": "mill_bites",
+              "meanwhile": true
+            },
+            {
+              "use": "fooled",
+              "who": "first_squad",
+              "where": "mill_bank"
+            },
+            {
+              "mark": "@ghost_column.mark.empty",
+              "place": "mill_bank",
+              "ink": "black"
+            }
+          ]
+        }
+      ]
+    },
+    "bridge_at_ferry": {
+      "name": "Record 2: bridge builders at the ferry",
+      "folder": "The three records",
+      "note": "The lorry has to stay for twenty seconds, or the record is broken off and can be called for again",
+      "when": {
+        "all": [
+          {
+            "called": "@ghost_column.call.ferry"
+          },
+          {
+            "value": "believed"
+          },
+          {
+            "not": {
+              "value": "told_ferry"
+            }
+          },
+          {
+            "not": {
+              "value": "crossing"
+            }
+          },
+          {
+            "enters": "ferry_spot",
+            "who": "lorry"
+          }
+        ]
+      },
+      "repeat": {
+        "rest": "0:05"
+      },
+      "do": [
+        {
+          "set": "told_ferry",
+          "to": true
+        },
+        {
+          "talk": "ferry_plays"
+        },
+        {
+          "wait": "0:18"
+        },
+        {
+          "if": {
+            "not": {
+              "enters": "ferry_spot",
+              "who": "lorry"
+            }
+          },
+          "then": [
+            {
+              "if": {
+                "alive": "lorry"
+              },
+              "then": [
+                {
+                  "set": "told_ferry",
+                  "to": false
+                },
+                {
+                  "talk": "cut_short"
+                }
+              ]
+            },
+            {
+              "return": true
+            }
+          ]
+        },
+        {
+          "add": "records_played",
+          "by": 1
+        },
+        {
+          "if": {
+            "any": [
+              {
+                "value": "been_second_squad"
+              },
+              {
+                "gone": "second_squad"
+              }
+            ]
+          },
+          "then": [
+            {
+              "talk": "no_more"
+            }
+          ],
+          "else": [
+            {
+              "set": "been_second_squad",
+              "to": true
+            },
+            {
+              "mark": "@ghost_column.mark.here",
+              "place": "ferry_bank",
+              "ink": "red"
+            },
+            {
+              "talk": "ferry_bites",
+              "meanwhile": true
+            },
+            {
+              "use": "fooled",
+              "who": "second_squad",
+              "where": "ferry_bank"
+            },
+            {
+              "mark": "@ghost_column.mark.empty",
+              "place": "ferry_bank",
+              "ink": "black"
+            }
+          ]
+        }
+      ]
+    },
+    "brigade_in_linnet": {
+      "name": "Record 3: a brigade in Linnet",
+      "folder": "The three records",
+      "note": "The strongest lie, and somebody else pays for it",
+      "when": {
+        "all": [
+          {
+            "called": "@ghost_column.call.linnet"
+          },
+          {
+            "value": "believed"
+          },
+          {
+            "not": {
+              "value": "told_linnet"
+            }
+          },
+          {
+            "not": {
+              "value": "crossing"
+            }
+          },
+          {
+            "enters": "linnet_spot",
+            "who": "lorry"
+          }
+        ]
+      },
+      "repeat": {
+        "rest": "0:05"
+      },
+      "do": [
+        {
+          "set": "told_linnet",
+          "to": true
+        },
+        {
+          "if": {
+            "not": {
+              "any": [
+                {
+                  "value": "bell_rung"
+                },
+                {
+                  "value": "no_bell"
+                }
+              ]
+            }
+          },
+          "then": [
+            {
+              "talk": "linnet_ask"
+            },
+            {
+              "if": {
+                "value": "bell_rung"
+              },
+              "then": [
+                {
+                  "add": "time_to_fool",
+                  "by": -60
+                },
+                {
+                  "talk": "bell"
+                },
+                {
+                  "wait": "0:10"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "talk": "linnet_plays"
+        },
+        {
+          "wait": "0:18"
+        },
+        {
+          "if": {
+            "not": {
+              "enters": "linnet_spot",
+              "who": "lorry"
+            }
+          },
+          "then": [
+            {
+              "if": {
+                "alive": "lorry"
+              },
+              "then": [
+                {
+                  "set": "told_linnet",
+                  "to": false
+                },
+                {
+                  "talk": "cut_short"
+                }
+              ]
+            },
+            {
+              "return": true
+            }
+          ]
+        },
+        {
+          "add": "records_played",
+          "by": 1
+        },
+        {
+          "mark": "@ghost_column.mark.here",
+          "place": "bridge_bank",
+          "ink": "red"
+        },
+        {
+          "if": {
+            "all": [
+              {
+                "not": {
+                  "value": "been_first_squad"
+                }
+              },
+              {
+                "alive": "first_squad"
+              }
+            ]
+          },
+          "then": [
+            {
+              "set": "been_first_squad",
+              "to": true
+            },
+            {
+              "use": "fooled",
+              "who": "first_squad",
+              "where": "bridge_bank",
+              "meanwhile": true
+            }
+          ]
+        },
+        {
+          "if": {
+            "all": [
+              {
+                "not": {
+                  "value": "been_second_squad"
+                }
+              },
+              {
+                "alive": "second_squad"
+              }
+            ]
+          },
+          "then": [
+            {
+              "set": "been_second_squad",
+              "to": true
+            },
+            {
+              "use": "fooled",
+              "who": "second_squad",
+              "where": "bridge_bank",
+              "meanwhile": true
+            }
+          ]
+        },
+        {
+          "if": {
+            "all": [
+              {
+                "not": {
+                  "value": "been_carrier"
+                }
+              },
+              {
+                "alive": "carrier"
+              },
+              {
+                "value": "no_bell"
+              }
+            ]
+          },
+          "then": [
+            {
+              "set": "been_carrier",
+              "to": true
+            },
+            {
+              "use": "fooled",
+              "who": "carrier",
+              "where": "bridge_bank",
+              "meanwhile": true
+            }
+          ]
+        },
+        {
+          "if": {
+            "value": "bell_rung"
+          },
+          "then": [
+            {
+              "talk": "linnet_bites_bell"
+            }
+          ],
+          "else": [
+            {
+              "talk": "linnet_bites"
+            }
+          ]
+        },
+        {
+          "wait": "0:20"
+        },
+        {
+          "set": "shelled",
+          "to": true
+        },
+        {
+          "fire": "bakery",
+          "size": "medium",
+          "for": "0:20",
+          "meanwhile": true
+        },
+        {
+          "wait": "0:14"
+        },
+        {
+          "explode": "bakery",
+          "size": "large"
+        },
+        {
+          "collapse": "bakery"
+        },
+        {
+          "if": {
+            "value": "no_bell"
+          },
+          "then": [
+            {
+              "fail": "spare_linnet"
+            }
+          ]
+        },
+        {
+          "wait": "0:08"
+        },
+        {
+          "if": {
+            "value": "no_bell"
+          },
+          "then": [
+            {
+              "talk": "bakery_down"
+            }
+          ],
+          "else": [
+            {
+              "talk": "bakery_empty"
+            }
+          ]
+        }
+      ]
+    },
+    "first_there": {
+      "name": "One of them is at the wrong place",
+      "folder": "What Falk does",
+      "when": {
+        "all": [
+          {
+            "value": "away_now"
+          },
+          {
+            "not": {
+              "value": "crossing"
+            }
+          }
+        ]
+      },
+      "repeat": {
+        "rest": "0:03"
+      },
+      "do": [
+        {
+          "set": "away_now",
+          "to": false
+        },
+        {
+          "talk": "one_there"
+        }
+      ]
+    },
+    "one_goes_home": {
+      "folder": "What Falk does",
+      "when": {
+        "all": [
+          {
+            "value": "back_now"
+          },
+          {
+            "not": {
+              "value": "crossing"
+            }
+          }
+        ]
+      },
+      "repeat": {
+        "rest": "0:03"
+      },
+      "do": [
+        {
+          "set": "back_now",
+          "to": false
+        },
+        {
+          "talk": "one_back"
+        }
+      ]
+    },
+    "all_home": {
+      "name": "Everybody is back",
+      "folder": "What Falk does",
+      "note": "From here on the reeds are guarded as before",
+      "when": {
+        "all": [
+          {
+            "value": "fooled_now",
+            "at_most": 0
+          },
+          {
+            "value": "nothing_found",
+            "at_least": 1
+          },
+          {
+            "not": {
+              "value": "crossing"
+            }
+          }
+        ]
+      },
+      "stays_true": "0:02",
+      "repeat": {
+        "rest": "0:20"
+      },
+      "do": [
+        {
+          "mark": "@ghost_column.mark.home",
+          "place": "ostrey",
+          "ink": "red"
+        },
+        {
+          "wait_until": {
+            "any": [
+              {
+                "value": "fooled_now",
+                "at_least": 1
+              },
+              {
+                "value": "crossing"
+              }
+            ]
+          },
+          "give_up": "9:00"
+        }
+      ]
+    },
+    "reeds_watched": {
+      "name": "Somebody was seen at the reeds",
+      "folder": "What Falk does",
+      "note": "Whoever shoots or shows up there gives the place away for a while",
+      "when": {
+        "all": [
+          {
+            "not": {
+              "value": "crossing"
+            }
+          },
+          {
+            "after": "0:20"
+          },
+          {
+            "any": [
+              {
+                "notices": "reeds_guard",
+                "what": "east",
+                "how": "seen"
+              },
+              {
+                "shot_at": "reeds_guard"
+              }
+            ]
+          }
+        ]
+      },
+      "stays_true": "0:03",
+      "repeat": {
+        "rest": "2:00",
+        "most": 3
+      },
+      "do": [
+        {
+          "set": "watched",
+          "to": true
+        },
+        {
+          "talk": "watched"
+        },
+        {
+          "if": {
+            "all": [
+              {
+                "enters": "ostrey",
+                "who": "first_squad"
+              },
+              {
+                "any": [
+                  {
+                    "not": {
+                      "value": "been_first_squad"
+                    }
+                  },
+                  {
+                    "value": "fooled_now",
+                    "at_most": 0
+                  }
+                ]
+              }
+            ]
+          },
+          "then": [
+            {
+              "order": "first_squad",
+              "do": "hold",
+              "place": "reeds_bank"
+            }
+          ]
+        },
+        {
+          "if": {
+            "all": [
+              {
+                "enters": "ostrey",
+                "who": "second_squad"
+              },
+              {
+                "any": [
+                  {
+                    "not": {
+                      "value": "been_second_squad"
+                    }
+                  },
+                  {
+                    "value": "fooled_now",
+                    "at_most": 0
+                  }
+                ]
+              }
+            ]
+          },
+          "then": [
+            {
+              "order": "second_squad",
+              "do": "hold",
+              "place": "reeds_bank"
+            }
+          ]
+        },
+        {
+          "if": {
+            "all": [
+              {
+                "enters": "ostrey",
+                "who": "carrier"
+              },
+              {
+                "any": [
+                  {
+                    "not": {
+                      "value": "been_carrier"
+                    }
+                  },
+                  {
+                    "value": "fooled_now",
+                    "at_most": 0
+                  }
+                ]
+              }
+            ]
+          },
+          "then": [
+            {
+              "order": "carrier",
+              "do": "hold",
+              "place": "reeds_bank"
+            }
+          ]
+        },
+        {
+          "wait": "1:15"
+        },
+        {
+          "set": "watched",
+          "to": false
+        },
+        {
+          "if": {
+            "all": [
+              {
+                "not": {
+                  "enters": "ostrey",
+                  "who": "first_squad"
+                }
+              },
+              {
+                "any": [
+                  {
+                    "not": {
+                      "value": "been_first_squad"
+                    }
+                  },
+                  {
+                    "value": "fooled_now",
+                    "at_most": 0
+                  }
+                ]
+              },
+              {
+                "not": {
+                  "value": "crossing"
+                }
+              }
+            ]
+          },
+          "then": [
+            {
+              "order": "first_squad",
+              "do": "hold",
+              "place": "ostrey"
+            }
+          ]
+        },
+        {
+          "if": {
+            "all": [
+              {
+                "not": {
+                  "enters": "ostrey",
+                  "who": "second_squad"
+                }
+              },
+              {
+                "any": [
+                  {
+                    "not": {
+                      "value": "been_second_squad"
+                    }
+                  },
+                  {
+                    "value": "fooled_now",
+                    "at_most": 0
+                  }
+                ]
+              },
+              {
+                "not": {
+                  "value": "crossing"
+                }
+              }
+            ]
+          },
+          "then": [
+            {
+              "order": "second_squad",
+              "do": "hold",
+              "place": "ostrey"
+            }
+          ]
+        },
+        {
+          "if": {
+            "all": [
+              {
+                "not": {
+                  "enters": "ostrey",
+                  "who": "carrier"
+                }
+              },
+              {
+                "any": [
+                  {
+                    "not": {
+                      "value": "been_carrier"
+                    }
+                  },
+                  {
+                    "value": "fooled_now",
+                    "at_most": 0
+                  }
+                ]
+              },
+              {
+                "not": {
+                  "value": "crossing"
+                }
+              }
+            ]
+          },
+          "then": [
+            {
+              "order": "carrier",
+              "do": "hold",
+              "place": "ostrey"
+            }
+          ]
+        }
+      ]
+    },
+    "he_hears_it": {
+      "name": "Falk notices the cough",
+      "folder": "What Falk does",
+      "note": "Hinted at in the first talk. Not on easy",
+      "when": {
+        "all": [
+          {
+            "any": [
+              {
+                "value": "records_played",
+                "at_least": 2
+              },
+              {
+                "value": "nothing_found",
+                "at_least": 1
+              }
+            ]
+          },
+          {
+            "not": {
+              "value": "crossing"
+            }
+          },
+          {
+            "alive": "lorry"
+          },
+          {
+            "not": {
+              "value": "difficulty",
+              "equals": "easy"
+            }
+          }
+        ]
+      },
+      "stays_true": "0:22",
+      "do": [
+        {
+          "send": "hunters"
+        },
+        {
+          "talk": "cough"
+        },
+        {
+          "order": "hunters",
+          "do": "attack",
+          "place": "by_lorry"
+        }
+      ]
+    },
+    "hunters_down": {
+      "folder": "What Falk does",
+      "when": {
+        "gone": "hunters"
+      },
+      "stays_true": "0:04",
+      "do": [
+        {
+          "talk": "hunters_down"
+        }
+      ]
+    },
+    "ready": {
+      "name": "The company can go",
+      "folder": "The crossing",
+      "when": {
+        "all": [
+          {
+            "value": "at_wrong_place",
+            "at_least": 1
+          },
+          {
+            "not": {
+              "value": "crossing"
+            }
+          }
+        ]
+      },
+      "do": [
+        {
+          "finish": "fool_them"
+        },
+        {
+          "wait": "0:05"
+        },
+        {
+          "if": {
+            "not": {
+              "value": "crossing"
+            }
+          },
+          "then": [
+            {
+              "talk": "ready"
+            }
+          ]
+        }
+      ]
+    },
+    "send_company": {
+      "name": "Third Company: go",
+      "folder": "The crossing",
+      "note": "Only while somebody is at the wrong place and nobody watches the reeds",
+      "when": {
+        "all": [
+          {
+            "called": "@ghost_column.call.go"
+          },
+          {
+            "value": "at_wrong_place",
+            "at_least": 1
+          },
+          {
+            "not": {
+              "value": "watched"
+            }
+          },
+          {
+            "not": {
+              "value": "crossing"
+            }
+          }
+        ]
+      },
+      "do": [
+        {
+          "set": "crossing",
+          "to": true
+        },
+        {
+          "talk": "go"
+        }
+      ]
+    },
+    "they_have_to_go": {
+      "name": "Time is up",
+      "folder": "The crossing",
+      "when": {
+        "all": [
+          {
+            "ran_out": "time_to_fool"
+          },
+          {
+            "not": {
+              "value": "crossing"
+            }
+          }
+        ]
+      },
+      "do": [
+        {
+          "wait_until": {
+            "any": [
+              {
+                "value": "at_wrong_place",
+                "at_least": 1
+              },
+              {
+                "value": "crossing"
+              },
+              {
+                "value": "fooled_now",
+                "at_most": 0
+              }
+            ]
+          },
+          "give_up": "3:00"
+        },
+        {
+          "if": {
+            "value": "crossing"
+          },
+          "then": [
+            {
+              "return": true
+            }
+          ]
+        },
+        {
+          "if": {
+            "value": "at_wrong_place",
+            "at_least": 1
+          },
+          "then": [
+            {
+              "set": "crossing",
+              "to": true
+            },
+            {
+              "talk": "go_time"
+            }
+          ],
+          "else": [
+            {
+              "set": "over",
+              "to": true
+            },
+            {
+              "if": {
+                "all": [
+                  {
+                    "value": "difficulty",
+                    "equals": "hard"
+                  },
+                  {
+                    "not": {
+                      "value": "believed"
+                    }
+                  }
+                ]
+              },
+              "then": [
+                {
+                  "fail": "take_hill"
+                }
+              ]
+            },
+            {
+              "if": {
+                "value": "nothing_found",
+                "at_least": 1
+              },
+              "then": [
+                {
+                  "fail": "bring_over"
+                },
+                {
+                  "talk": "too_late"
+                },
+                {
+                  "end": "lost",
+                  "why": "@ghost_column.lost.back"
+                }
+              ]
+            },
+            {
+              "fail": "fool_them"
+            },
+            {
+              "fail": "bring_over"
+            },
+            {
+              "talk": "called_off"
+            },
+            {
+              "if": {
+                "all": [
+                  {
+                    "value": "difficulty",
+                    "equals": "hard"
+                  },
+                  {
+                    "not": {
+                      "value": "believed"
+                    }
+                  }
+                ]
+              },
+              "then": [
+                {
+                  "end": "lost",
+                  "why": "@ghost_column.lost.hill"
+                },
+                {
+                  "return": true
+                }
+              ]
+            },
+            {
+              "end": "lost",
+              "why": "@ghost_column.lost.nobody"
+            }
+          ]
+        }
+      ]
+    },
+    "crossing": {
+      "name": "Through the reeds",
+      "folder": "The crossing",
+      "when": {
+        "value": "crossing"
+      },
+      "do": [
+        {
+          "countdown": "time_to_fool",
+          "on": false
+        },
+        {
+          "hide": "time_to_fool"
+        },
+        {
+          "hide": "at_wrong_place"
+        },
+        {
+          "countdown": "time_to_cross",
+          "for": "6:00"
+        },
+        {
+          "show": "time_to_cross",
+          "text": "@ghost_column.show.gap",
+          "like": "time"
+        },
+        {
+          "finish": "fool_them"
+        },
+        {
+          "mark": "@ghost_column.mark.farm",
+          "place": "barrow",
+          "ink": "blue"
+        },
+        {
+          "each": [
+            "third_1",
+            "third_2",
+            "third_guns"
+          ],
+          "as": "g",
+          "do": [
+            {
+              "may_lead": "$g",
+              "on": true
+            },
+            {
+              "order": "$g",
+              "do": "attack",
+              "place": "reeds_bank"
+            }
+          ]
+        },
+        {
+          "wait_until": {
+            "any": [
+              {
+                "enters": "reeds_bank",
+                "who": "third_company",
+                "at_least": 6
+              },
+              {
+                "gone": "third_company"
+              }
+            ]
+          },
+          "give_up": "3:30"
+        },
+        {
+          "if": {
+            "value": "over"
+          },
+          "then": [
+            {
+              "return": true
+            }
+          ]
+        },
+        {
+          "talk": "over_water",
+          "meanwhile": true
+        },
+        {
+          "wait": "0:12"
+        },
+        {
+          "if": {
+            "value": "over"
+          },
+          "then": [
+            {
+              "return": true
+            }
+          ]
+        },
+        {
+          "each": [
+            "third_1",
+            "third_2",
+            "third_guns"
+          ],
+          "as": "g",
+          "do": [
+            {
+              "order": "$g",
+              "do": "attack",
+              "place": "barrow"
+            }
+          ]
+        }
+      ]
+    },
+    "found_out": {
+      "name": "Falk understands",
+      "folder": "The crossing",
+      "note": "From now on it only counts how far away they are",
+      "when": {
+        "all": [
+          {
+            "value": "crossing"
+          },
+          {
+            "any": [
+              {
+                "notices": "reeds_guard",
+                "what": "third_company"
+              },
+              {
+                "shot_at": "reeds_guard"
+              },
+              {
+                "after": "0:50",
+                "since": "crossing"
+              }
+            ]
+          }
+        ]
+      },
+      "do": [
+        {
+          "cancel": "tank_at_mill"
+        },
+        {
+          "cancel": "bridge_at_ferry"
+        },
+        {
+          "cancel": "brigade_in_linnet"
+        },
+        {
+          "cancel": "reeds_watched"
+        },
+        {
+          "set": "found_out",
+          "to": true
+        },
+        {
+          "each": [
+            "first_squad",
+            "second_squad",
+            "carrier"
+          ],
+          "as": "g",
+          "do": [
+            {
+              "order": "$g",
+              "do": "attack",
+              "place": "reeds_bank"
+            }
+          ]
+        },
+        {
+          "if": {
+            "all": [
+              {
+                "alive": "lorry"
+              },
+              {
+                "not": {
+                  "value": "told_last"
+                }
+              }
+            ]
+          },
+          "then": [
+            {
+              "mark": "@ghost_column.mark.last",
+              "place": "reeds_spot",
+              "ink": "blue"
+            },
+            {
+              "talk": "found_out"
+            }
+          ],
+          "else": [
+            {
+              "talk": "found_out_alone"
+            }
+          ]
+        },
+        {
+          "wait": "1:30"
+        },
+        {
+          "each": [
+            "first_squad",
+            "second_squad",
+            "carrier"
+          ],
+          "as": "g",
+          "do": [
+            {
+              "order": "$g",
+              "do": "attack",
+              "place": "barrow"
+            }
+          ]
+        }
+      ]
+    },
+    "last_lie": {
+      "name": "One last time: the tank",
+      "folder": "The crossing",
+      "note": "Worth bringing the lorry through for",
+      "when": {
+        "all": [
+          {
+            "called": "@ghost_column.call.last"
+          },
+          {
+            "value": "found_out"
+          },
+          {
+            "not": {
+              "value": "told_last"
+            }
+          },
+          {
+            "enters": "reeds_spot",
+            "who": "lorry"
+          }
+        ]
+      },
+      "do": [
+        {
+          "set": "told_last",
+          "to": true
+        },
+        {
+          "wait": "0:04"
+        },
+        {
+          "each": [
+            "first_squad",
+            "second_squad",
+            "carrier"
+          ],
+          "as": "g",
+          "do": [
+            {
+              "order": "$g",
+              "do": "stop"
+            }
+          ]
+        },
+        {
+          "talk": "last_lie",
+          "meanwhile": true
+        },
+        {
+          "wait": "0:50"
+        },
+        {
+          "each": [
+            "first_squad",
+            "second_squad",
+            "carrier"
+          ],
+          "as": "g",
+          "do": [
+            {
+              "resume": "$g"
+            }
+          ]
+        }
+      ]
+    },
+    "half_lost": {
+      "folder": "The crossing",
+      "when": {
+        "all": [
+          {
+            "value": "crossing"
+          },
+          {
+            "half": "third_company"
+          },
+          {
+            "alive": "third_company"
+          }
+        ]
+      },
+      "do": [
+        {
+          "talk": "half_lost"
+        }
+      ]
+    },
+    "nudge": {
+      "folder": "Reminders",
+      "when": {
+        "all": [
+          {
+            "after": "2:00"
+          },
+          {
+            "value": "records_played",
+            "at_most": 0
+          },
+          {
+            "not": {
+              "value": "told_mill"
+            }
+          },
+          {
+            "not": {
+              "value": "told_ferry"
+            }
+          },
+          {
+            "not": {
+              "value": "told_linnet"
+            }
+          },
+          {
+            "value": "believed"
+          },
+          {
+            "alive": "lorry"
+          }
+        ]
+      },
+      "do": [
+        {
+          "talk": "nudge"
+        }
+      ]
+    },
+    "quiet_evening": {
+      "folder": "Reminders",
+      "when": {
+        "all": [
+          {
+            "after": "4:30"
+          },
+          {
+            "value": "records_played",
+            "at_most": 0
+          },
+          {
+            "not": {
+              "value": "told_mill"
+            }
+          },
+          {
+            "not": {
+              "value": "told_ferry"
+            }
+          },
+          {
+            "not": {
+              "value": "told_linnet"
+            }
+          },
+          {
+            "value": "believed"
+          },
+          {
+            "alive": "lorry"
+          },
+          {
+            "not": {
+              "value": "crossing"
+            }
+          }
+        ]
+      },
+      "do": [
+        {
+          "talk": "quiet_evening"
+        }
+      ]
+    },
+    "hill_waits": {
+      "name": "Hard: the hill is forgotten",
+      "folder": "Reminders",
+      "when": {
+        "all": [
+          {
+            "after": "2:15"
+          },
+          {
+            "value": "difficulty",
+            "equals": "hard"
+          },
+          {
+            "not": {
+              "value": "believed"
+            }
+          },
+          {
+            "not": {
+              "value": "crossing"
+            }
+          },
+          {
+            "not": {
+              "value": "over"
+            }
+          }
+        ]
+      },
+      "repeat": {
+        "rest": "2:30",
+        "most": 3
+      },
+      "do": [
+        {
+          "talk": "hill_waits"
+        }
+      ]
+    },
+    "second_kettle": {
+      "folder": "Reminders",
+      "note": "Only where there is still time: on easy, and on hard",
+      "when": {
+        "all": [
+          {
+            "after": "6:40"
+          },
+          {
+            "value": "records_played",
+            "at_most": 0
+          },
+          {
+            "not": {
+              "value": "told_mill"
+            }
+          },
+          {
+            "not": {
+              "value": "told_ferry"
+            }
+          },
+          {
+            "not": {
+              "value": "told_linnet"
+            }
+          },
+          {
+            "value": "believed"
+          },
+          {
+            "alive": "lorry"
+          },
+          {
+            "value": "time_to_fool",
+            "at_least": 90
+          },
+          {
+            "not": {
+              "value": "crossing"
+            }
+          }
+        ]
+      },
+      "do": [
+        {
+          "talk": "second_kettle"
+        }
+      ]
+    },
+    "one_minute": {
+      "folder": "Reminders",
+      "when": {
+        "all": [
+          {
+            "value": "time_to_fool",
+            "at_most": 60,
+            "at_least": 1
+          },
+          {
+            "after": "1:00"
+          },
+          {
+            "not": {
+              "value": "crossing"
+            }
+          }
+        ]
+      },
+      "do": [
+        {
+          "talk": "one_minute"
+        }
+      ]
+    },
+    "lorry_lost": {
+      "folder": "Endings",
+      "when": {
+        "all": [
+          {
+            "gone": "lorry"
+          },
+          {
+            "not": {
+              "value": "over"
+            }
+          }
+        ]
+      },
+      "stays_true": "0:02",
+      "do": [
+        {
+          "fail": "save_lorry"
+        },
+        {
+          "if": {
+            "all": [
+              {
+                "not": {
+                  "value": "crossing"
+                }
+              },
+              {
+                "value": "fooled_now",
+                "at_least": 1
+              }
+            ]
+          },
+          "then": [
+            {
+              "talk": "lorry_lost"
+            }
+          ],
+          "else": [
+            {
+              "if": {
+                "not": {
+                  "value": "crossing"
+                }
+              },
+              "then": [
+                {
+                  "talk": "lorry_lost_early"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "nothing_left_to_play": {
+      "name": "No lorry, and nobody fooled",
+      "folder": "Endings",
+      "when": {
+        "all": [
+          {
+            "gone": "lorry"
+          },
+          {
+            "value": "fooled_now",
+            "at_most": 0
+          },
+          {
+            "not": {
+              "value": "crossing"
+            }
+          },
+          {
+            "not": {
+              "value": "over"
+            }
+          }
+        ]
+      },
+      "stays_true": "0:12",
+      "do": [
+        {
+          "set": "over",
+          "to": true
+        },
+        {
+          "if": {
+            "all": [
+              {
+                "value": "difficulty",
+                "equals": "hard"
+              },
+              {
+                "not": {
+                  "value": "believed"
+                }
+              }
+            ]
+          },
+          "then": [
+            {
+              "fail": "take_hill"
+            }
+          ]
+        },
+        {
+          "fail": "fool_them"
+        },
+        {
+          "fail": "bring_over"
+        },
+        {
+          "end": "lost",
+          "why": "@ghost_column.lost.lorry"
+        }
+      ]
+    },
+    "at_the_farm": {
+      "name": "Third Company is through",
+      "folder": "Endings",
+      "when": {
+        "all": [
+          {
+            "value": "crossing"
+          },
+          {
+            "enters": "barrow",
+            "who": "third_company",
+            "at_least": 6
+          },
+          {
+            "not": {
+              "value": "over"
+            }
+          }
+        ]
+      },
+      "stays_true": "0:08",
+      "do": [
+        {
+          "set": "over",
+          "to": true
+        },
+        {
+          "set": "across",
+          "to": "=men(\"third_company\")"
+        },
+        {
+          "countdown": "time_to_cross",
+          "on": false
+        },
+        {
+          "hide": "time_to_cross"
+        },
+        {
+          "finish": "bring_over"
+        },
+        {
+          "talk": "home"
+        },
+        {
+          "if": {
+            "value": "no_bell"
+          },
+          "then": [
+            {
+              "if": {
+                "value": "shelled"
+              },
+              "then": [
+                {
+                  "end": "linnet_paid"
+                },
+                {
+                  "return": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "talk": "falk_asks"
+        },
+        {
+          "if": {
+            "is": "=across * 10 >= men_at_start(\"third_company\") * 7"
+          },
+          "then": [
+            {
+              "end": "all_ears"
+            }
+          ],
+          "else": [
+            {
+              "end": "across_at_last"
+            }
+          ]
+        }
+      ]
+    },
+    "company_lost": {
+      "folder": "Endings",
+      "when": {
+        "all": [
+          {
+            "value": "crossing"
+          },
+          {
+            "men": "third_company",
+            "at_most": 5
+          },
+          {
+            "not": {
+              "value": "over"
+            }
+          }
+        ]
+      },
+      "stays_true": "0:03",
+      "do": [
+        {
+          "set": "over",
+          "to": true
+        },
+        {
+          "fail": "bring_over"
+        },
+        {
+          "end": "lost",
+          "why": "@ghost_column.lost.company"
+        }
+      ]
+    },
+    "too_slow": {
+      "folder": "Endings",
+      "when": {
+        "all": [
+          {
+            "ran_out": "time_to_cross"
+          },
+          {
+            "not": {
+              "value": "over"
+            }
+          }
+        ]
+      },
+      "do": [
+        {
+          "set": "over",
+          "to": true
+        },
+        {
+          "fail": "bring_over"
+        },
+        {
+          "end": "lost",
+          "why": "@ghost_column.lost.slow"
+        }
+      ]
+    }
+  }
+}

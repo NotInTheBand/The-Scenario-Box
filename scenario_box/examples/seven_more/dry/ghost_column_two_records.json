@@ -1,0 +1,73 @@
+{
+  "scenario": "ghost_column",
+  "seed": 1,
+  "minutes": 20,
+  "travel": "distance",
+  "then": [
+    {
+      "at": "0:15",
+      "walk": "lorry",
+      "to": "mill_spot"
+    },
+    {
+      "at": "0:15",
+      "walk": "squad_1",
+      "to": "mill_spot"
+    },
+    {
+      "at": "0:15",
+      "walk": "squad_2",
+      "to": "ferry_spot"
+    },
+    {
+      "at": "1:15",
+      "call": "tank_at_mill"
+    },
+    {
+      "at": "1:45",
+      "walk": "lorry",
+      "to": "ferry_spot"
+    },
+    {
+      "at": "3:10",
+      "call": "bridge_at_ferry"
+    },
+    {
+      "at": "4:30",
+      "kill": "hunters"
+    },
+    {
+      "at": "5:40",
+      "call": "send_company"
+    },
+    {
+      "at": "5:45",
+      "walk": "lorry",
+      "to": "reeds_spot"
+    },
+    {
+      "at": "7:00",
+      "call": "last_lie"
+    },
+    {
+      "at": "7:10",
+      "kill": "reeds_guard"
+    }
+  ],
+  "expect": {
+    "ending": "all_ears",
+    "ran": [
+      "he_hears_it",
+      "last_lie",
+      "hunters_down"
+    ],
+    "never": [
+      "they_have_to_go"
+    ],
+    "done": [
+      "spare_linnet",
+      "save_lorry",
+      "bring_over"
+    ]
+  }
+}

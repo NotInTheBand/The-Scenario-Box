@@ -1,0 +1,80 @@
+{
+  "scenario": "corner_shop",
+  "seed": 3,
+  "minutes": 30,
+  "travel": "0:30",
+  "then": [
+    {
+      "at": "0:10",
+      "put": "squad_1",
+      "place": "shop"
+    },
+    {
+      "at": "0:10",
+      "put": "squad_2",
+      "place": "pump"
+    },
+    {
+      "at": "0:10",
+      "put": "squad_3",
+      "place": "bakery"
+    },
+    {
+      "at": "0:30",
+      "call": "buy_mines"
+    },
+    {
+      "at": "1:44",
+      "kill": "wave_1"
+    },
+    {
+      "at": "3:09",
+      "kill": "wave_2"
+    },
+    {
+      "at": "4:34",
+      "kill": "wave_3"
+    },
+    {
+      "at": "5:59",
+      "kill": "wave_4"
+    },
+    {
+      "at": "7:24",
+      "kill": "wave_5"
+    },
+    {
+      "at": "8:49",
+      "kill": "wave_6"
+    },
+    {
+      "at": "2:00",
+      "call": "buy_shells"
+    },
+    {
+      "at": "3:25",
+      "call": "buy_bandages"
+    },
+    {
+      "at": "4:50",
+      "call": "buy_milo"
+    },
+    {
+      "at": "6:12",
+      "call": "buy_mines"
+    },
+    {
+      "at": "6:16",
+      "call": "buy_bandages"
+    }
+  ],
+  "expect": {
+    "ending": "held",
+    "ran": [
+      "buy_mines",
+      "buy_shells",
+      "buy_bandages",
+      "buy_milo"
+    ]
+  }
+}

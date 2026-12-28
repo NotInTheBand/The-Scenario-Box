@@ -1,0 +1,16 @@
+{
+  "scenario": "ghost_column",
+  "seed": 1,
+  "minutes": 20,
+  "travel": "distance",
+  "then": [],
+  "chosen": {
+    "difficulty": "easy"
+  },
+  "expect": {
+    "ending": "lost",
+    "ran": [
+      "second_kettle"
+    ]
+  }
+}

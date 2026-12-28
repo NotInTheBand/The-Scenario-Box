@@ -1,0 +1,17 @@
+{
+  "scenario": "ghost_column",
+  "seed": 1,
+  "minutes": 20,
+  "travel": "distance",
+  "then": [],
+  "expect": {
+    "ending": "lost",
+    "never": [
+      "crossing"
+    ],
+    "failed": [
+      "fool_them",
+      "bring_over"
+    ]
+  }
+}

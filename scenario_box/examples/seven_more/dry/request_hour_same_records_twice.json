@@ -1,0 +1,87 @@
+{
+  "scenario": "request_hour",
+  "seed": 1,
+  "minutes": 20,
+  "travel": "1:00",
+  "then": [
+    {
+      "at": "0:45",
+      "kill": "climbers"
+    },
+    {
+      "at": "0:50",
+      "put": "squad_1",
+      "place": "fold"
+    },
+    {
+      "at": "0:50",
+      "put": "squad_2",
+      "place": "fold"
+    },
+    {
+      "at": "0:50",
+      "put": "gunners",
+      "place": "fold"
+    },
+    {
+      "at": "2:40",
+      "kill": "wave_1"
+    },
+    {
+      "at": "4:20",
+      "kill": "wave_2"
+    },
+    {
+      "at": "6:10",
+      "kill": "wave_3"
+    },
+    {
+      "at": "8:00",
+      "kill": "wave_4"
+    },
+    {
+      "at": "1:45",
+      "call": "harvest"
+    },
+    {
+      "at": "2:30",
+      "call": "holes"
+    },
+    {
+      "at": "3:15",
+      "call": "boots"
+    },
+    {
+      "at": "4:00",
+      "call": "harvest"
+    },
+    {
+      "at": "5:00",
+      "call": "holes"
+    },
+    {
+      "at": "6:20",
+      "call": "boots"
+    },
+    {
+      "at": "6:30",
+      "kill": "road_trap"
+    },
+    {
+      "at": "8:00",
+      "kill": "quarry_trap"
+    },
+    {
+      "at": "8:10",
+      "call": "read_names"
+    },
+    {
+      "at": "13:00",
+      "put": "studio",
+      "place": "bridge"
+    }
+  ],
+  "expect": {
+    "ending": "every_kitchen"
+  }
+}

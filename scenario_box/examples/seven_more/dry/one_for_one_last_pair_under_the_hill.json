@@ -1,0 +1,19 @@
+{
+  "scenario": "one_for_one",
+  "seed": 1,
+  "minutes": 22,
+  "travel": "distance",
+  "then": [
+    { "at": "0:25", "call": "send_pair" },
+    { "at": "1:20", "put": "medic", "place": "middle" },
+    { "at": "3:30", "kill": "kolbs_people", "leave": 2 },
+    { "at": "4:20", "call": "send_pair" },
+    { "at": "7:00", "call": "send_pair" }
+  ],
+  "answers": { "glint": 1, "dario_asks": 1 },
+  "expect": {
+    "ending": "one_for_one",
+    "ran": ["they_shoot", "looks_back"],
+    "never": ["one_falls", "too_few"]
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "scenario": "flash_and_bang",
+  "seed": 1,
+  "minutes": 25,
+  "travel": "distance",
+  "chosen": {
+    "difficulty": "hard"
+  },
+  "then": [],
+  "expect": {
+    "ending": "lost",
+    "ran": [
+      "they_move_on",
+      "street_gone"
+    ]
+  }
+}

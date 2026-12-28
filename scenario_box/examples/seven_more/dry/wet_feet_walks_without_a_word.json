@@ -1,0 +1,86 @@
+{
+  "scenario": "wet_feet",
+  "seed": 1,
+  "minutes": 22,
+  "travel": "distance",
+  "then": [
+    {
+      "at": "1:20",
+      "kill": "front_1"
+    },
+    {
+      "at": "1:30",
+      "walk": "rifles_1",
+      "to": "toll_house"
+    },
+    {
+      "at": "1:30",
+      "walk": "rifles_2",
+      "to": "toll_house"
+    },
+    {
+      "at": "1:30",
+      "walk": "gunners",
+      "to": "toll_house"
+    },
+    {
+      "at": "1:30",
+      "walk": "rockets",
+      "to": "toll_house"
+    },
+    {
+      "at": "6:00",
+      "walk": "rifles_1",
+      "to": "sluice"
+    },
+    {
+      "at": "6:00",
+      "walk": "rifles_2",
+      "to": "sluice"
+    },
+    {
+      "at": "6:00",
+      "walk": "gunners",
+      "to": "sluice"
+    },
+    {
+      "at": "6:00",
+      "walk": "rockets",
+      "to": "sluice"
+    },
+    {
+      "at": "9:10",
+      "walk": "rifles_1",
+      "to": "home"
+    },
+    {
+      "at": "9:10",
+      "walk": "rifles_2",
+      "to": "home"
+    },
+    {
+      "at": "9:10",
+      "walk": "gunners",
+      "to": "home"
+    },
+    {
+      "at": "9:10",
+      "walk": "rockets",
+      "to": "home"
+    }
+  ],
+  "expect": {
+    "done": [
+      "get_home"
+    ],
+    "ran": [
+      "walked_1",
+      "walked_2",
+      "walked_3"
+    ],
+    "never": [
+      "leave_1",
+      "overrun_1"
+    ]
+  }
+}

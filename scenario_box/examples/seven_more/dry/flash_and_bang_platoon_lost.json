@@ -1,0 +1,33 @@
+{
+  "scenario": "flash_and_bang",
+  "seed": 1,
+  "minutes": 25,
+  "travel": "distance",
+  "then": [
+    {
+      "at": "2:00",
+      "kill": "rifles_1"
+    },
+    {
+      "at": "2:01",
+      "kill": "rifles_2"
+    },
+    {
+      "at": "2:02",
+      "kill": "scouts"
+    },
+    {
+      "at": "2:03",
+      "kill": "listeners"
+    }
+  ],
+  "expect": {
+    "ending": "lost",
+    "ran": [
+      "nobody_left"
+    ],
+    "failed": [
+      "find"
+    ]
+  }
+}

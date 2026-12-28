@@ -60,7 +60,7 @@ func say_noises(what: RefCounted, by := "near", with_battle := true, from := 0.0
 
 
 func _say(there: RefCounted, what: RefCounted, how: Dictionary) -> bool:
-	var ready: RefCounted = what.of(there)
+	var ready: RefCounted = what.of(there, true)
 	if ready == null:
 		return false
 	var said: RefCounted = there.say(ready, how)

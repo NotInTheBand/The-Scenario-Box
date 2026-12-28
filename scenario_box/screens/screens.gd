@@ -7,7 +7,7 @@ extends Node
 
 signal said(message: Dictionary)
 
-const FILES := ["look", "around", "plan", "portrait", "page", "briefing", "pause", "talk", "ending", "saved_war", "sheet", "signs", "together", "roles", "eye_room", "eye_sign", "tips", "manager", "testing", "add", "options", "sound", "music", "music_queue", "notice", "chime", "noises", "heard"]
+const FILES := ["look", "around", "plan", "portrait", "page", "briefing", "pause", "talk", "ending", "saved_war", "sheet", "signs", "together", "roles", "eye_room", "eye_sign", "tips", "manager", "testing", "add", "options", "sound", "music", "music_queue", "notice", "chime", "noises", "heard", "no_radio"]
 const AT_ONCE := ["look", "heard", "sound", "around", "tips"]        # the rest is loaded when it is first shown, or by main.gd while the main menu stands there
 
 
@@ -82,6 +82,9 @@ var _manager: CanvasLayer
 var _add: CanvasLayer         # the sheet for adding a scenario
 var _options: CanvasLayer
 var _notice := ""             # what stands above the list on the page, "" for nothing
+var _radio := {}              # {trouble, version, address, folder} while we can't be heard, see `know_radio`
+var _radio_hidden := false    # the player knows, and doesn't want to read it again
+var _no_radio: CanvasLayer
 var _wait: CanvasLayer        # one line while a battle is being made ready
 var _wait_from := -1.0
 var _curtain: CanvasLayer     # from Play to the briefing, wherever the game has no picture of its own
@@ -211,6 +214,66 @@ func close_manager() -> void:
 	_manager = null
 
 
+## Whether our sound goes through Defilade - Radio already, or still through players of our own.
+func plays_by_radio() -> bool:
+	return false
+
+
+## Whether Defilade - Radio plays what we want to be heard. {} if so, or else {"trouble", "version", "address", "folder"}, as in no_radio.gd.
+## It may come and go while the page or a battle is there.
+func know_radio(what: Dictionary) -> void:
+	var before: String = _radio.get("trouble", "")
+	_radio = what
+	var now: String = _radio.get("trouble", "")
+	if now == before:
+		return
+	close_no_radio()
+	_radio_hidden = false
+	if _together != null:
+		if now == "":
+			_together.note(look.say("radio.back"), true)
+		_tell_lobby()
+	elif _talk != null:
+		if now == "":
+			_talk.show_notice(look.say("radio.came"), look.ACCENT)
+		elif before == "":
+			_talk.show_notice(look.say("radio.went"), look.WARN)
+	elif _page != null:
+		if _page.before_all != null and _page.before_all.act != "":
+			_page.before_all.hide()
+		tell_page({"text": look.say("radio.back")} if now == "" else {"text": look.say("radio.%s.line" % now), "button": look.say("radio.what"), "does": show_no_radio})
+
+
+# In the lobby's own place for what isn't as it should be. Only this player reads it.
+func _tell_lobby() -> void:
+	if not _radio.is_empty():
+		_together.note(look.say("radio.lobby", {"line": look.say("radio.%s.line" % _radio.trouble)}))
+
+
+func show_no_radio() -> void:
+	if _radio.is_empty() or _no_radio != null:
+		return
+	var before: WeakRef = weakref(get_viewport().gui_get_focus_owner())
+	_no_radio = _scripts.no_radio.new()
+	_no_radio.look = look
+	for key in ["trouble", "version", "address", "folder"]:
+		_no_radio.set(key, _radio.get(key, ""))
+	_no_radio.report.connect(func() -> void: said.emit({m = "copy_report"}))
+	_no_radio.closed.connect(func() -> void:
+		close_no_radio()
+		var had = before.get_ref()
+		if had != null and had.is_visible_in_tree():
+			had.grab_focus()
+		elif _page != null:
+			_page.take_focus())
+	add_child(_no_radio)
+
+
+func close_no_radio() -> void:
+	_remove(_no_radio)
+	_no_radio = null
+
+
 func show_page(entries: Array, blocked := "") -> void:
 	_entries = entries
 	_remove(_ending)
@@ -313,10 +376,20 @@ func tell_notice(text: String) -> void:
 
 
 func _make_notice() -> Control:
-	if _notice == "":
-		return null
 	var made: Control = _scripts.notice.new()
 	made.look = look
+	if _notice == "":
+		if _radio.is_empty() or _radio_hidden:
+			made.free()
+			return null
+		made.text = look.say("radio.%s.line" % _radio.trouble)
+		made.act = look.say("radio.what")
+		made.acted.connect(show_no_radio)
+		made.hidden_by_player.connect(func() -> void:
+			_radio_hidden = true
+			made.hide()
+			_page.take_focus())
+		return made
 	made.text = _notice
 	made.copied.connect(func() -> void: said.emit({m = "copy_report"}))
 	made.hidden_by_player.connect(func() -> void:
@@ -329,6 +402,7 @@ func _make_notice() -> Control:
 
 func close_page() -> void:
 	close_manager()
+	close_no_radio()
 	close_add()
 	_remove(_options)
 	_options = null
@@ -363,7 +437,7 @@ func page_is_open() -> bool:
 
 ## Nothing of ours lies over the page.
 func page_is_in_front() -> bool:
-	return _page != null and _sheet == null and _manager == null and _add == null and _options == null
+	return _page != null and _sheet == null and _manager == null and _no_radio == null and _add == null and _options == null
 
 
 ## The window for playing together (together.gd). `blocked`: why that isn't possible. `picture`: a file of
@@ -391,6 +465,7 @@ func show_together(entries: Array, blocked := "", picture := Callable()) -> void
 			settings.put("eye_lobby", message.eye)
 		said.emit(message))
 	add_child(_together)
+	_tell_lobby()
 
 
 func close_together() -> void:

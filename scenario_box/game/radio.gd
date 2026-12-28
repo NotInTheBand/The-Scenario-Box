@@ -7,9 +7,11 @@ extends RefCounted
 
 signal came                          # Radio is there, for the first time or again. `now` gives another object than before
 signal went                          # it is gone. `now` gives null
+signal unheard                       # somebody pressed "listen", and nobody plays it. See `miss`
 
 const ID := "defilade_radio"
 const TITLE := "Defilade - Radio"
+const PAGE := ""                     # its address on Nexus Mods without "https://www.", once it is out. Until then nobody is offered one
 const CONNECT := "defilade_radio_connect"
 const HERE := "defilade_radio_here"
 const SPEAKS := 1                    # the number of its interface that we were written for
@@ -37,7 +39,7 @@ func look() -> void:
 	if _radio != null and _radio.is_open():
 		return
 	_gone()
-	var ask := {"mod": api.mod_id, "version": SPEAKS, "needs": NEEDS.duplicate()}
+	var ask := {"api": api, "version": SPEAKS, "needs": NEEDS.duplicate()}
 	api.emit(CONNECT, ask)               # heard at once, so the answer is in it now
 	_why = str(ask.get("why", ""))
 	_version = str(ask.get("radio_version", "")).left(24)
@@ -63,6 +65,11 @@ func trouble() -> String:
 	if not one is Dictionary:
 		return "missing"
 	return "off" if one.get("status") == "disabled" else "broken"
+
+
+## Whoever should play something that the player asked for with a click, and has no Radio, says so here. Not for a battle, which goes on in silence.
+func miss() -> void:
+	unheard.emit()
 
 
 ## Which version of Radio there is, "" if nobody knows.

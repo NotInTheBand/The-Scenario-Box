@@ -60,6 +60,7 @@ func of(media: RefCounted) -> RefCounted:
 	if not _packs.has(key):
 		_packs.clear()
 		_packs[key] = load_part.call("by_radio/media.gd").new()
+		_packs[key].radio = radio
 	return _packs[key]
 
 

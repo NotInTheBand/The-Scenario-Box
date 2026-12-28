@@ -16,6 +16,8 @@ var ear := Callable():               # where one listens, if no camera of this w
 		ear = to
 		_tell_ear()
 
+var only_now := false                # for a maker who listens: without Radio it is over at once, and they are told
+
 var _all := []                       # what goes on: {n, name, where, with_battle, options, streams, playing}
 var _time := -1.0                    # of the battle
 var _off := false
@@ -53,6 +55,10 @@ func play(message: Dictionary, entry: Dictionary, streams: Array, with_battle :=
 					e.playing.move_to(spot)
 				e.playing.set_loudness(loud, fade)
 			return
+	if only_now and _now() == null:
+		all_over.emit.call_deferred()
+		radio.miss()
+		return
 	if streams.is_empty() or _all.size() >= MOST_KNOWN and not _forget_an_old_one():
 		return
 	var again: Variant = entry.get("repeat", false)

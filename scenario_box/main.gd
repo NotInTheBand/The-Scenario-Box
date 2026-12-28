@@ -34,6 +34,7 @@ var eye_screen: Node       # its screen
 var eye_card: Node         # its switch in the lobby of a normal skirmish
 var diary: RefCounted      # what is going on, for a report after a crash
 var health: RefCounted     # which parts an update of the game has switched off
+var radio: RefCounted      # the line to Defilade - Radio, which plays all our sound, and may not be there
 var manager: RefCounted    # the line to our mod manager, which may not be there
 var photos: RefCounted     # and pictures of them from above
 var atlas: RefCounted      # copies of the maps the player has seen, for the World Editor
@@ -89,6 +90,11 @@ func _mod_init(the_api) -> void:
 	screens.said.connect(_said)
 	screens.know_manager(manager.version, manager.PAGE, manager.tips)
 	_use_settings()
+	radio.setup(api)
+	# A moment later, because DefiladeSE notes only after that what it has switched off.
+	radio.came.connect(_tell_radio, CONNECT_DEFERRED)
+	radio.went.connect(_tell_radio, CONNECT_DEFERRED)
+	radio.unheard.connect(_tell_unheard, CONNECT_DEFERRED)
 	_connect_online()
 	battle.told.connect(_told)
 	battle.ticked.connect(screens.tick)
@@ -174,6 +180,7 @@ func _mod_unload() -> void:
 	screens.close_page()
 	screens.close_together()
 	menu.let_go()
+	radio.let_go()
 	# Not only in _exit_tree: on Reload Mods the new one of us opens the notes before the old one is freed.
 	diary.close()
 
@@ -183,7 +190,7 @@ func _load_parts() -> bool:
 	var words = api.load_json("text/en.json", {})
 	for path in ["screens/screens.gd", "game/battle.gd", "game/walk.gd", "game/main_menu.gd", "format/library.gd", "format/saves.gd", "format/map_data.gd",
 			"screens/editor/editor.gd", "send/parcel.gd", "send/store.gd", "online/online.gd", "manager/link.gd", "settings.gd", "format/writer.gd", "format/atlas.gd", "format/photos.gd",
-			"format/media.gd", "format/language.gd", "share/shelf.gd", "care/diary.gd", "care/health.gd"]:
+			"format/media.gd", "format/language.gd", "share/shelf.gd", "care/diary.gd", "care/health.gd", "game/radio.gd"]:
 		if _part(path) == null:
 			return false
 	_later = LATER + _part("screens/screens.gd").FILES.map(func(file: String) -> String: return "screens/%s.gd" % file)
@@ -210,6 +217,7 @@ func _load_parts() -> bool:
 	online = _part("online/online.gd").new()
 	store = _part("send/store.gd").new()
 	manager = _part("manager/link.gd").new()
+	radio = _part("game/radio.gd").new()
 	saves = _part("format/saves.gd").new()
 	saves.load_part = _part
 	library.saves = saves
@@ -579,6 +587,7 @@ func _fill_page(wait := false) -> void:
 	var gone: Array = battle.field.missing()
 	if not screens.page_is_open():
 		screens.tell_notice(_notice(gone.is_empty()))
+		_tell_radio()
 	screens.show_page(library.entries(_folders() + _received(), _running().keys(), wait),
 		"" if gone.is_empty() else "Defilade has changed, and The Scenario Box needs an update before it can start battles again. Look for a newer version where you got this one.")
 
@@ -631,6 +640,21 @@ func _choose_wanted() -> void:
 
 func _place_of(folder: String) -> Dictionary:
 	return {"folder": folder, "absent": _received_as(folder).get("absent", [])}
+
+
+# Whether we can be heard. Asked when the page opens, not at the start of the game: Radio may start after us.
+func _tell_radio() -> void:
+	var trouble: String = radio.trouble() if screens.plays_by_radio() else ""
+	if trouble == "no_screen":
+		trouble = ""
+	screens.know_radio({} if trouble == "" else {"trouble": trouble, "version": radio.version(), "address": radio.PAGE, "folder": api.mod_dir.trim_suffix("/").get_base_dir()})
+
+
+# Somebody in the editor wants to listen to something, and nobody plays it.
+func _tell_unheard() -> void:
+	var trouble: String = radio.trouble()
+	if trouble in ["missing", "off", "old", "broken"]:
+		editor.tell(screens.look.say("radio.%s.line" % trouble))
 
 
 # The one thing worth saying above the list, "" for nothing. The worst comes first.
@@ -721,6 +745,7 @@ func _report() -> String:
 		["DefiladeSE", se.get_script().get_script_constant_map().get("SE_VERSION", "") if is_instance_valid(se) and se.get_script() != null else ""],
 		["System", "%s, %s, %d cores, %s" % [OS.get_name(), OS.get_processor_name(), OS.get_processor_count(), card]],
 		["Language", TranslationServer.get_locale()],
+		["Defilade - Radio", "%s %s" % [radio.version(), radio.trouble()]],
 		["Mark of the game", health.mark()],
 		["Off in this version", "; ".join(off.keys().map(func(p): return "%s (%s)" % [p, ", ".join(off[p])]))],
 		["Other mods", ", ".join(mods.keys().filter(func(id): return id != api.mod_id).map(func(id): return "%s %s" % [id, mods[id].manifest.get("version", "")]))],

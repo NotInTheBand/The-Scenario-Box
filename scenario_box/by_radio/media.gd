@@ -13,17 +13,18 @@ class OurSound:
 	var _of := 0                     # the Radio that has it
 	var _there: RefCounted
 
-	## The same for Radio, which may be another one than last time.
-	func of(radio: RefCounted) -> RefCounted:
+	## The same for Radio, which may be another one than last time. `at_once`: read it in this picture, for a line that is said now.
+	func of(radio: RefCounted, at_once := false) -> RefCounted:
 		if _there == null or _of != radio.get_instance_id():
 			_of = radio.get_instance_id()
-			_there = radio.load_bytes(read, how)
+			_there = radio.load_bytes(read, how.merged({"now": at_once}))
 		return _there
 
 	func seconds() -> float:
 		return length.call()
 
 
+var radio: RefCounted                # game/radio.gd
 var _sounds := {}
 
 
@@ -52,9 +53,13 @@ func seconds(reader: RefCounted, file: Variant) -> float:
 	return reader.sound_seconds(file) if reader != null and file is String else 0.0
 
 
-## Radio reads all songs of a mission as soon as it hears of them.
-func prepare(_reader: RefCounted, _files: Array) -> void:
-	pass
+## Radio reads all of these now, beside the game, so that they begin without a wait.
+func prepare(reader: RefCounted, files: Array) -> void:
+	var there: RefCounted = radio.now() if radio != null else null
+	for file in files if there != null else []:
+		var one := sound(reader, file)
+		if one != null:
+			one.of(there)
 
 
 static func from_bytes(bytes: PackedByteArray, media: GDScript) -> RefCounted:

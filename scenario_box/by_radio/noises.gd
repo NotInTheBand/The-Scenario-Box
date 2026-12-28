@@ -9,7 +9,7 @@ class OurNoises:
 	var text := ""
 	var how := {}
 
-	func of(there: RefCounted) -> RefCounted:
+	func of(there: RefCounted, _at_once := false) -> RefCounted:
 		return there.noises(text, how)
 
 	func seconds() -> float:

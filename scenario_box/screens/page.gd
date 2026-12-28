@@ -1012,7 +1012,7 @@ func _input(event: InputEvent) -> void:
 	if visible and event.is_pressed() and not event.is_echo():
 		_touched = true
 	# A sheet that lies over the page has the keys.
-	if not visible or not event is InputEventKey or not event.pressed or ["_manager", "_add", "_options"].any(func(sheet): return get_parent().get(sheet) != null):
+	if not visible or not event is InputEventKey or not event.pressed or ["_manager", "_add", "_options", "_no_radio"].any(func(sheet): return get_parent().get(sheet) != null):
 		return
 	var used := true
 	if _search.has_focus():

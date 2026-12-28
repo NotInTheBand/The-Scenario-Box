@@ -334,6 +334,16 @@ What to know before changing them:
 - The window gets a whole `view` at a time and builds only what has changed, so that news about others takes nobody's focus or text away.
 - After a change run `dev/tests/online.gd` and `godot --path dev/screens together.tscn`. Hosting and joining with the whole mod is tried outside the repository, because it needs a stand-in for the game's lobby. Not tried with the real Steam or game yet (December 2026).
 
+## Defilade - Radio
+
+Our mod Defilade - Radio plays everything that is heard of the Box (the user's decision, 28 December 2026).
+
+- `game/radio.gd` is the only file that knows Radio. It asks for it through DefiladeSE's events, like any other mod. Ask `now()` each time and never keep what it gives: Radio can come and go at any time, also in the middle of a battle.
+- `by_radio/` has players with the functions of those in `screens/`, which hand everything to Radio. Without Radio they note what goes on, and tell it anew on `came`.
+- **Without Radio everything works, only silently.** Never keep anybody from playing or building because of it, and let no story wait for a sound. `trouble()` says why it isn't there, `know_radio` in `screens.gd` tells the player, and `screens/no_radio.gd` what to do. Nobody else in a match hears of it.
+- Once Radio has a page on Nexus Mods, its address goes into `PAGE` in `game/radio.gd`.
+- After a change run `dev/tests/radio.gd`, and `dev/screens` with `--only=no_radio`. Nothing of it was tried in the real game yet (December 2026).
+
 ## Our mod manager
 
 - `docs/manager.md` has the files that go between the Box and the manager, and the rules for tips about it. Keep it true: the manager's `scenarios.rs` reads and writes the same files.

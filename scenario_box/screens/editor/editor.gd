@@ -225,6 +225,12 @@ func open() -> void:
 	add_child(window)
 
 
+## One line for the maker, at the foot of the window.
+func tell(text: String) -> void:
+	if window != null and window.visible:
+		window.toast(text, 6.0)
+
+
 ## This scenario, as if it had been pressed on the editor's first page. With `copy` it stays as it is, and a new one is opened.
 func open_file(folder: String, scenario: String, copy: bool) -> void:
 	if window != null:

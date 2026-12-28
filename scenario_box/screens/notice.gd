@@ -4,9 +4,11 @@ extends PanelContainer
 
 signal copied
 signal hidden_by_player
+signal acted                 # the button `act` was pressed
 
 var look: RefCounted
 var text := ""
+var act := ""                # what a button says that does something about it. Then there is no report to copy
 
 var _copy: Button
 
@@ -19,7 +21,7 @@ func _ready() -> void:
 	add_theme_stylebox_override("panel", back)
 	var all: HBoxContainer = look.row(20)
 	add_child(all)
-	var first := text.find(". ") + 1
+	var first := text.find(". ") + 1 if act == "" else 0
 	var words: Label = look.paragraph(text.left(first) if first > 0 else text, 6, 15, look.INK)
 	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	all.add_child(words)
@@ -30,8 +32,11 @@ func _ready() -> void:
 		more.hide()
 		_copy.grab_focus())
 	all.add_child(more)
-	_copy = look.button(look.say("care.copy"))
+	_copy = look.button(act if act != "" else look.say("care.copy"))
 	_copy.pressed.connect(func() -> void:
+		if act != "":
+			acted.emit()
+			return
 		copied.emit()
 		_copy.text = look.say("care.copied").to_upper())
 	all.add_child(_copy)

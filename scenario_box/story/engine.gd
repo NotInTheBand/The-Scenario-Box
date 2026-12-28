@@ -378,6 +378,7 @@ func picture() -> Array:
 	if _m.speaking != null and _m.speaking.has("shown"):
 		var line: Dictionary = _m.speaking.shown.duplicate(true)
 		line["seconds"] = maxf(0.0, _m.speaking.until - _m.t)
+		line["gone"] = snappedf(maxf(0.0, _m.speaking.shown.seconds - line.seconds), 0.01)
 		list.append(line)
 	if _m.ask != null:
 		list.append(_m.ask.shown.duplicate(true))

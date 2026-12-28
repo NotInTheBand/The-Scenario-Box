@@ -535,6 +535,10 @@ func test_noises_instead_of_voices() -> void:
 			said.append([message.has("voice"), message.get("noises") == true])
 	same(said, [[true, false], [false, false], [true, false], [false, false], [false, true], [false, true], [true, true], [false, true], [false, false], [false, false]],
 		"recording and noises, for each way to talk, with the speaker and with a stand-in")
+	var late := play({"talks": {"t": {"lines": [line("ann").merged({"heard": "noises", "seconds": 6.0}, true)]}}, "events": {"a": {"when": {"after": "0:01"}, "do": [{"talk": "t"}]}}})
+	late.run(3)
+	var there: Dictionary = late.e.picture().filter(func(m): return m.m == "line")[0]
+	check(there.noises and there.gone > 1.0 and absf(there.gone + there.seconds - 6.0) < 0.02, "whoever comes in the middle of a line hears how much of it is over: %s" % there)
 	# The line counts first, then whoever speaks, then the scenario.
 	var o := opened(RANGE)
 	var s: Dictionary = o[0].scenarios.sound_check

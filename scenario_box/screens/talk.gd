@@ -274,12 +274,12 @@ func _nod(said: int) -> float:
 	return 1.0 - clampf((now - _line_at.from - _line_at.at[begun]) / 0.14, 0.0, 1.0) if begun >= 0 and begun < _line_at.at.size() and not text[begun] in " \n" else 0.0
 
 
-## `line`: talk, line, name, text, colour, soldier, picture, by, seconds, others (true when somebody else plays too),
-## at (when each letter appears, in seconds from now; without it, all of them one after the other),
+## `line`: talk, line, name, text, colour, soldier, picture, by, seconds, gone (how much of them is over already), others (true when somebody else plays too),
+## at (when each letter appears, in seconds from its beginning; without it, all of them one after the other),
 ## silent (true: its text stays away, because the player wants no subtitles and can hear it).
 func show_line(line: Dictionary) -> void:
 	end_line()
-	_line_at = {from = now, seconds = float(line.get("seconds", 0.0)), typing = maxf(str(line.text).length() / 55.0, 0.1), talk = line.get("talk", ""), line = int(line.get("line", 1)), at = line.get("at", PackedFloat32Array())}
+	_line_at = {from = now - line.get("gone", 0.0), seconds = float(line.get("seconds", 0.0)), typing = maxf(str(line.text).length() / 55.0, 0.1), talk = line.get("talk", ""), line = int(line.get("line", 1)), at = line.get("at", PackedFloat32Array())}
 	var by: String = line.get("by", "near")
 	var colour: Color = line.get("colour", look.OURS)
 	var sheet: PanelContainer = look.pane(0)

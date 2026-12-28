@@ -1464,6 +1464,8 @@ func test_story_with_points() -> void:
 func test_story_with_sound() -> void:
 	var s = a_story()
 	is_true(s.clean({"m": "line", "talk": "a", "line": 1, "say": "x", "voice": "media/a.ogg"}).get("voice") == "media/a.ogg", "a line's recording")
+	var beeps := {"m": "line", "talk": "a", "line": 1, "say": "x", "seconds": 2.0, "gone": 3.5, "noises": true}
+	is_true(s.clean(beeps) == beeps and not s.clean(beeps.merged({"gone": INF}, true)).has("gone"), "or that it is said in noises, and how much of it is over")
 	is_true(s.clean({"m": "music", "music": "calm", "fade": 2.0, "file": "x"}) == {"m": "music", "music": "calm", "fade": 2.0}, "music")
 	var siren := {"m": "sound", "sound": "siren", "n": 3, "seed": 12, "starts": 4.5, "loudness": 40, "fade": 1.0, "place": "town", "radius": 20.0, "spot": [1.0, 2.0, 3.0]}
 	is_true(s.clean(siren.merged({"file": "x"})) == siren, "a sound of the surroundings, with where it comes from")

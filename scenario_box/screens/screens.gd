@@ -890,11 +890,12 @@ func _person(message: Dictionary) -> Dictionary:
 
 func _line(message: Dictionary) -> Dictionary:
 	var person := _person(message)
+	var gone := clampf(float(message.get("gone", 0.0)), 0.0, 600.0)      # for somebody who comes in the middle of it
 	return {
 		talk = str(message.get("talk", "")), line = int(message.get("line", 1)),
 		name = _words(person.get("name", message.get("who", ""))), text = _words(message.get("say", ""), message.get("with")),
 		colour = _colour(person.get("side", "")), soldier = person.get("soldier", false) == true,
-		picture = _picture(person.get("picture")), by = str(message.get("by", "near")), seconds = float(message.get("seconds", 0)),
+		picture = _picture(person.get("picture")), by = str(message.get("by", "near")), seconds = float(message.get("seconds", 0)) + gone, gone = gone,
 	}
 
 
@@ -1293,7 +1294,7 @@ func _say_line(message: Dictionary, line: Dictionary) -> bool:
 	if stream == null:
 		sound.stop_line()
 		if message.get("noises") == true and sound.volumes.noises > 0.0:
-			sound.say_noises(_noise_maker().line(line.text, _noise_maker().voice_of(_person(message), str(message.get("who", ""))), line.seconds, line.by), line.by)
+			sound.say_noises(_noise_maker().line(line.text, _noise_maker().voice_of(_person(message), str(message.get("who", ""))), line.seconds, line.by), line.by, true, line.gone)
 		return false
 	var gone := stream.get_length() - float(message.get("seconds", 0.0))
 	return sound.say_line(stream, str(message.get("by", "near")), gone if gone > 0.5 else 0.0)

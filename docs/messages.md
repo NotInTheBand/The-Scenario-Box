@@ -148,7 +148,7 @@ Deaths aren't reported one by one. The engine sees them in `facts`.
 | --- | --- | --- |
 | `stage` | `stage` | A new stage began |
 | `card` | `text`, `sub`, `seconds` | Title across the screen |
-| `line` | `talk`, `line` (from 1), `who`, `say`, `by`, `kind`, `seconds`, `look`, `voice`, `noises` | Someone speaks. `who` is the person who really speaks, also when they stand in for someone dead. `seconds` is for the text; the engine doesn't know how long a voice is, see below |
+| `line` | `talk`, `line` (from 1), `who`, `say`, `by`, `kind`, `seconds`, `gone`, `look`, `voice`, `noises` | Someone speaks. `who` is the person who really speaks, also when they stand in for someone dead. `seconds` is for the text; the engine doesn't know how long a voice is, see below. Only for whoever comes in the middle of a line, `gone` says how many seconds of it are over, and `seconds` how many are left |
 | `line_end` | `talk`, `line`, `cut` | Take it away. `cut` is true if it was broken off |
 | `ask` | `ask` (a number), `talk`, `text`, `choices` (texts, in order), `default` (the choice that counts when nobody answers, from 1), `until` (battle time), `seats` (who may answer) | A choice is open |
 | `answered` | `ask`, `choice` (from 1), `by`: a seat, `"vote"` or `"nobody"` | It is closed |

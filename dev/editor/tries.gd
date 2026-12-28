@@ -12,7 +12,7 @@ var edits: RefCounted:
 
 
 ## `part`: only this one, after a map was chosen. So several can run side by side. "first_half", "second_half",
-## "with_sounds" and "own_missions" are all of them together, which is what dev/check.py does.
+## "with_sounds", "own_missions" and "more_missions" are all of them together, which is what dev/check.py does.
 func run(part := "") -> void:
 	await _start_and_picker()
 	if part == "second_half":
@@ -22,6 +22,9 @@ func run(part := "") -> void:
 		return
 	if part == "own_missions":
 		await _own_missions()
+		return
+	if part == "more_missions":
+		await _more_missions()
 		return
 	if not part in ["", "first_half"]:
 		if part != "draw_works":
@@ -78,6 +81,7 @@ func run(part := "") -> void:
 		await _second_half()
 		await _with_sounds()
 		await _own_missions()
+		await _more_missions()
 
 
 ## With larger text the whole window is drawn larger. Nothing may stick out of it, and the mouse has to mean the same place.
@@ -319,6 +323,10 @@ func _own_missions() -> void:
 	await _three_fires()
 	await _the_old_guard()
 	await _a_convoy()
+
+
+## The rest of them, apart, because all of them at once needed nearly the whole time that one run has on GitHub's computers.
+func _more_missions() -> void:
 	await _by_road()
 	await _counterattack()
 	await _ground_stays()

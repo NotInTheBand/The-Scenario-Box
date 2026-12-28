@@ -95,8 +95,7 @@ func _ready() -> void:
 	goals.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	halves.add_child(goals)
 	# What decided the battle stands first, like during it. The list scrolls, so only a very long one is cut.
-	var shown: Array = ending.get("goals", []).filter(func(g): return not g.get("optional", false))
-	shown.append_array(ending.get("goals", []).filter(func(g): return g.get("optional", false)))
+	var shown: Array = look.main_first(ending.get("goals", []))
 	if not shown.is_empty():
 		goals.add_child(look.heading(look.say("goals.title")))
 	for goal in shown.slice(0, MOST_GOALS):

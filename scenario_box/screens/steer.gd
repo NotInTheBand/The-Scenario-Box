@@ -136,7 +136,7 @@ func hear(message: Dictionary) -> bool:
 			_keep(message)
 			_do(message, _number(message.get("gone"), -1.0))
 		"radio_widget":
-			_widget = str(message.get("is", ""))
+			_widget = message.is if message.get("is") is String else ""
 			_show_widget()
 		_:
 			return false
@@ -206,7 +206,7 @@ func _show_widget() -> void:
 
 # Everything since the last music that began at once, and the last loudness. The rest makes no difference any more.
 func _keep(message: Dictionary) -> void:
-	var begins := func(m: Dictionary) -> bool: return m.get("m") == "music" and m.get("after") != true and m.get("back") != true
+	var begins := func(m: Dictionary) -> bool: return m.get("m") == "music" and not is_same(m.get("after"), true) and not is_same(m.get("back"), true)
 	if begins.call(message):
 		_asked = _asked.filter(func(one: Dictionary) -> bool: return one.message.m == "music_loudness")
 	elif message.m == "music_loudness":
@@ -227,10 +227,9 @@ func _do(message: Dictionary, gone: float) -> void:
 		"music_loudness":
 			take.set_loudness(clampf(_number(message.get("loudness"), 100.0), 0.0, 100.0) / 100.0, how)
 		"music":
-			var name := str(message.get("music", ""))
-			name = name if name != "" else "none"
-			var after: bool = message.get("after") == true
-			var back: bool = message.get("back") == true
+			var name: String = message.music if message.get("music") is String and message.music != "" else "none"
+			var after: bool = is_same(message.get("after"), true)
+			var back: bool = is_same(message.get("back"), true)
 			if name == "radio":
 				# At the end of what plays, or at once. The mission's own music goes on unheard until something else is asked for.
 				_lends = "after" if after and _lends != "now" else "now"

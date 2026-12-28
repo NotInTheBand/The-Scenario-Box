@@ -33,6 +33,7 @@ func _tries() -> void:
 	_list = _lib.entries(ids, [])
 	var ids_again := ids.duplicate(true)
 	_check("every mission that comes with the mod can be played", not _list.is_empty() and _list.all(func(e: Dictionary) -> bool: return e.problems.is_empty()))
+	_check("each of them says what it shows", _list.filter(func(e: Dictionary) -> bool: return e.get("ours", false)).all(func(e: Dictionary) -> bool: return words.has("page.demo." + e.scenario)))
 	screens.show_page(_list)
 	await _wait(0.2)
 	var only: String = options.get("mission", "")

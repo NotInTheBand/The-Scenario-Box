@@ -61,6 +61,7 @@ func run(part := "") -> void:
 	await _roads_and_names()
 	await _gaps_and_ready()
 	await _aim_by_keys()
+	await _panels_by_keys()
 	await _names_apart()
 	await _houses_of_the_map()
 	await _many_houses()
@@ -2937,6 +2938,54 @@ func _gaps_and_ready() -> void:
 		await escape(1)
 	await escape(2)
 	w.files.drop_kept()
+
+
+## Everything around the map, reached with F4.
+func _panels_by_keys() -> void:
+	print("--- the panels without a mouse")
+	w.work_on(w.files.fresh("Panels"), false)
+	w._close_over()
+	edits.set_part(["map", "code"], "W1-MADE-UP-1")
+	await t._wait(1.2)
+	w.set_work("mission")
+	var a: String = w.mission.add("groups", {"side": "west", "units": ["rifles"], "at": [0, 0]}, "guard")
+	desk.choose([a])
+	await t._wait(0.3)
+	var focus := func() -> Control: return w.get_viewport().gui_get_focus_owner()
+	var inside := func(part: Control) -> bool: return focus.call() != null and part.is_ancestor_of(focus.call())
+	await t.key(KEY_F4)
+	ok("F4 leads into the panel on the right", inside.call(w._right) and w._hint.text == say("hint.by_keys"))
+	await t.shot("82-panel-by-keys")
+	var met := {}
+	for i in w.by_keys.in_reach(w._right).size():
+		met[focus.call()] = true
+		await t.key(KEY_TAB)
+	ok("Tab goes to everything in there and stays", inside.call(w._right) and met.size() == w.by_keys.in_reach(w._right).size() and met.size() > 3)
+	var chosen: Array = desk.chosen.duplicate()
+	var was: PackedVector2Array = desk.points_of(a)
+	await t.key(KEY_DOWN)
+	ok("the arrows move the keys and not the group", inside.call(w._right) and desk.points_of(a) == was and desk.chosen == chosen)
+	await t.key(KEY_F4)
+	ok("again, and it's the lists on the left", inside.call(w._left))
+	var row: Button = w._left.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.is_visible_in_tree() and b.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text == say("layer.goals")))[0]
+	w.by_keys._go(row)
+	await t.key(KEY_ENTER)
+	await t._wait(0.3)
+	ok("Enter opens a page there", desk.layer == "goals")
+	await t.key(KEY_DOWN)
+	ok("and the keys stay in the list", inside.call(w._left))
+	await t.key(KEY_F4, false, true)
+	ok("with Shift back to the right one", inside.call(w._right))
+	await t.key(KEY_ESCAPE)
+	ok("Esc gives the keys back to the map", focus.call() == null and w.by_keys.part == null and w._hint.text != say("hint.by_keys"))
+	for i in 8:
+		await t.key(KEY_F4)
+		if w.by_keys.part == null:
+			break
+	ok("after the last panel comes the map again", w.by_keys.part == null and focus.call() == null)
+	await t.key(KEY_F4)
+	await t.click(on(80, 80))
+	ok("a click with the mouse ends it, too", w.by_keys.part == null)
 
 
 func _aim_by_keys() -> void:
@@ -6299,7 +6348,9 @@ func _change_of_mind() -> void:
 	await t.shot("46-long-mission")
 	var cards: Array = nodes._cards.values()
 	ok("none lies on another", not cards.any(func(a: Dictionary) -> bool: return cards.any(func(b: Dictionary) -> bool: return a != b and Rect2(a.at, a.size).intersects(Rect2(b.at, b.size)))))
-	ok("most lines lead to the right: circles can't", nodes._wires.filter(func(x: Dictionary) -> bool: return nodes._cards[x.from].at.x >= nodes._cards[x.to].at.x).size() * 4 < nodes._wires.size())
+	# Each folder has a frame of its own, and lines between two of them go wherever the other one lies.
+	var inside: Array = nodes._wires.filter(func(x: Dictionary) -> bool: return mission.folder(x.from) == mission.folder(x.to))
+	ok("most lines in a folder lead to the right: circles can't", not inside.is_empty() and inside.filter(func(x: Dictionary) -> bool: return nodes._cards[x.from].at.x >= nodes._cards[x.to].at.x).size() * 4 < inside.size())
 	w._mission_sheet.show_as("lines")
 	desk.choose(["events.column_two_calls"])
 	await t._wait(0.3)
@@ -7786,6 +7837,10 @@ func _why_it_was_lost(log: Array, report: Dictionary) -> void:
 func _long_mission() -> void:
 	print("--- a long mission")
 	w.open_file(t.box.path_join("examples/side_by_side"), "nine_loads", true)
+	# Its makers put everything into folders. Here that is still to be done.
+	for part in ["events", "own_steps"]:
+		for e: Dictionary in edits.scenario[part].values():
+			e.erase("folder")
 	await t._wait(0.5)
 	w.set_work("mission")
 	await t._wait(0.3)

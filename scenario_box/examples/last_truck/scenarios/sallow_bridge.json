@@ -343,6 +343,7 @@
   },
   "own_steps": {
     "truck_is_through": {
+      "folder": "Own steps",
       "blanks": { "truck": "group" },
       "do": [
         { "add": "trucks_done", "by": 1 },
@@ -361,6 +362,7 @@
   },
   "events": {
     "opening": {
+      "folder": "Start",
       "when": { "after": "0:03" },
       "do": [
         { "if": { "not": { "dead": "lind" } }, "then": [{ "set": "lind_here", "to": true }] },
@@ -370,46 +372,56 @@
       ]
     },
     "north_manned": {
+      "folder": "Goals that teach",
       "when": { "all": [{ "enters": "north_trench", "who": "lantern", "at_least": 3 }, { "started": "man_north" }, { "not": { "value": "column_over" } }] },
       "stays_true": "0:01",
       "do": [{ "finish": "man_north" }]
     },
     "south_manned": {
+      "folder": "Goals that teach",
       "when": { "all": [{ "enters": "south_trench", "who": "lantern", "at_least": 3 }, { "started": "man_south" }, { "not": { "value": "column_over" } }] },
       "stays_true": "0:01",
       "do": [{ "finish": "man_south" }]
     },
     "both_manned": {
+      "folder": "Goals that teach",
       "when": { "all": [{ "done": "man_north" }, { "done": "man_south" }] },
       "do": [{ "talk": "in_place" }]
     },
     "trucks_come": {
+      "folder": "Counting the trucks",
       "when": { "after": "0:25" },
       "do": [{ "send": "column_2" }, { "wait": "0:55" }, { "send": "column_3" }],
       "note": "One after the other, so that there is something to count, and to wait for"
     },
     "first_truck": {
+      "folder": "Counting the trucks",
       "when": { "any": [{ "enters": "village", "who": "column_1" }, { "gone": "column_1" }] },
       "do": [{ "use": "truck_is_through", "truck": "column_1" }]
     },
     "second_truck": {
+      "folder": "Counting the trucks",
       "when": { "any": [{ "enters": "village", "who": "column_2" }, { "gone": "column_2" }] },
       "do": [{ "use": "truck_is_through", "truck": "column_2" }]
     },
     "third_truck": {
+      "folder": "Counting the trucks",
       "when": { "any": [{ "enters": "village", "who": "column_3" }, { "gone": "column_3" }] },
       "do": [{ "use": "truck_is_through", "truck": "column_3" }]
     },
     "scouts_come": {
+      "folder": "A choice",
       "when": { "after": "1:00" },
       "do": [{ "send": "scouts" }, { "wait": "0:15" }, { "talk": "scouts" }, { "look": "far_wood", "text": "@sallow_bridge.look.wood" }]
     },
-    "maren_calls": { "when": { "after": "1:50" }, "do": [{ "talk": "maren" }] },
+    "maren_calls": { "folder": "A choice", "when": { "after": "1:50" }, "do": [{ "talk": "maren" }] },
     "truck_stands": {
+      "folder": "Counting the trucks",
       "when": { "all": [{ "after": "2:50" }, { "not": { "value": "column_over" } }] },
       "do": [{ "talk": "truck_stands" }]
     },
     "column_is_over": {
+      "folder": "Counting the trucks",
       "when": {
         "any": [{ "value": "trucks_done", "at_least": 3 }, { "after": "3:50" }]
       },
@@ -417,11 +429,13 @@
       "note": "The trucks may be shot or stuck, so the story also goes on by time"
     },
     "sima_calls": {
+      "folder": "A choice",
       "when": { "all": [{ "value": "column_over" }, { "said": "maren" }] },
       "stays_true": "0:05",
       "do": [{ "finish": "hold_bridge" }, { "drop": "man_north" }, { "drop": "man_south" }, { "hide": "trucks_over" }, { "send": "sappers" }, { "talk": "sima" }]
     },
     "they_blow_it": {
+      "folder": "A choice",
       "when": { "value": "blow" },
       "do": [
         { "set": "bridge_blown", "to": true },
@@ -439,6 +453,7 @@
       ]
     },
     "they_fetch_them": {
+      "folder": "A choice",
       "when": { "value": "fetch" },
       "do": [
         { "set": "bridge_blown", "to": false },
@@ -454,6 +469,7 @@
       ]
     },
     "they_meet": {
+      "folder": "Fetching the engineers",
       "when": {
         "all": [
           { "started": "fetch_sima" },
@@ -471,6 +487,7 @@
       "do": [{ "finish": "fetch_sima" }, { "owner": "sappers", "to": "player" }, { "start": "bring_sima" }, { "talk": "met" }]
     },
     "they_are_back": {
+      "folder": "Fetching the engineers",
       "when": { "all": [{ "started": "bring_sima" }, { "enters": "west_bank", "who": "sappers", "share": "half" }] },
       "do": [
         { "set": "engineers", "to": true },
@@ -480,16 +497,19 @@
       ]
     },
     "sappers_lost": {
+      "folder": "Fetching the engineers",
       "when": { "all": [{ "started": "fetch_sima" }, { "gone": "sappers" }, { "not": { "done": "bring_sima" } }, { "not": { "value": "engineers" } }] },
       "stays_true": "0:03",
       "do": [{ "fail": "fetch_sima" }, { "if": { "started": "bring_sima" }, "then": [{ "fail": "bring_sima" }] }, { "talk": "lost_them" }, { "set": "bank", "to": true }]
     },
     "sappers_fall_later": {
+      "folder": "Fetching the engineers",
       "when": { "all": [{ "value": "engineers" }, { "gone": "sappers" }] },
       "do": [{ "set": "engineers", "to": false }],
       "note": "They came back over the bridge and fell on the bank, so no later mission may have them"
     },
     "nobody_comes": {
+      "folder": "Fetching the engineers",
       "when": {
         "all": [
           { "not": { "value": "bank" } },
@@ -510,6 +530,7 @@
       "note": "Nobody went, or they stand about over there. In the second case they can still come back"
     },
     "no_waiting_soon": {
+      "folder": "Reminders",
       "when": {
         "all": [
           { "started": "bring_sima" },
@@ -522,10 +543,12 @@
       "do": [{ "talk": "no_waiting_soon" }]
     },
     "road_waits": {
+      "folder": "Reminders",
       "when": { "all": [{ "started": "go_home" }, { "value": "road_left", "at_most": 150 }] },
       "do": [{ "talk": "road_waits" }]
     },
     "hold_the_bank": {
+      "folder": "Holding the bank",
       "when": { "value": "bank" },
       "do": [
         { "start": "hold_bank" },
@@ -575,6 +598,7 @@
       ]
     },
     "strike_the_ford": {
+      "folder": "Holding the bank",
       "when": {
         "all": [
           { "called": "@sallow_bridge.call.ford" },
@@ -596,6 +620,7 @@
       "note": "Only once: on the first party at once, or on the larger one that follows"
     },
     "time_to_go": {
+      "folder": "The way home",
       "when": {
         "any": [
           { "all": [{ "half": "ford_party" }, { "half": "ford_party_2" }] },
@@ -619,6 +644,7 @@
       "note": "Whoever is still there comes after them, as far as the village"
     },
     "home": {
+      "folder": "Endings",
       "when": { "all": [{ "value": "leaving" }, { "enters": "road_home", "who": "lantern", "share": "half" }] },
       "stays_true": "0:03",
       "do": [
@@ -636,6 +662,7 @@
       ]
     },
     "still_empty": {
+      "folder": "Goals that teach",
       "when": { "all": [{ "after": "0:42" }, { "not": { "all": [{ "done": "man_north" }, { "done": "man_south" }] } }, { "not": { "after": "0:58" } }] },
       "do": [{ "talk": "still_empty" },
         {
@@ -645,52 +672,95 @@
         }],
       "note": "The two hints and the reminders below are only for somebody who doesn't know what to do"
     },
-    "sima_waits": { "when": { "all": [{ "started": "fetch_sima" }, { "not": { "done": "fetch_sima" } }, { "alive": "sappers" }] }, "stays_true": "1:30", "do": [{ "talk": "sima_waits" }] },
+    "sima_waits": {
+      "folder": "Reminders",
+      "when": { "all": [{ "started": "fetch_sima" }, { "not": { "done": "fetch_sima" } }, { "alive": "sappers" }] },
+      "stays_true": "1:30",
+      "do": [{ "talk": "sima_waits" }]
+    },
     "sima_waits_last": {
+      "folder": "Reminders",
       "when": { "all": [{ "started": "fetch_sima" }, { "not": { "done": "fetch_sima" } }, { "alive": "sappers" }] },
       "stays_true": "4:15",
       "do": [{ "talk": "sima_waits_last" }]
     },
     "engineers_stand_long": {
+      "folder": "Reminders",
       "when": { "all": [{ "started": "bring_sima" }, { "not": { "done": "bring_sima" } }, { "alive": "sappers" }] },
       "stays_true": "3:00",
       "do": [{ "talk": "engineers_stand_long" }]
     },
     "one_more_minute": {
+      "folder": "Holding the bank",
       "when": { "all": [{ "started": "hold_bank" }, { "value": "village_left", "at_most": 65 }, { "not": { "value": "leaving" } }] },
       "do": [{ "talk": "one_more_minute" }]
     },
-    "sima_waits_long": { "when": { "all": [{ "started": "fetch_sima" }, { "not": { "done": "fetch_sima" } }, { "alive": "sappers" }] }, "stays_true": "3:00", "do": [{ "talk": "sima_waits_long" }] },
-    "engineers_stand": { "when": { "all": [{ "started": "bring_sima" }, { "not": { "done": "bring_sima" } }, { "alive": "sappers" }] }, "stays_true": "1:30", "do": [{ "talk": "engineers_stand" }] },
-    "still_there": { "when": { "all": [{ "after": "1:45", "since": "time_to_go" }, { "enters": "west_bank", "who": "lantern" }] }, "do": [{ "talk": "still_there" }] },
-    "on_the_road": { "when": { "after": "0:45", "since": "time_to_go" }, "do": [{ "talk": "on_the_road" }] },
+    "sima_waits_long": {
+      "folder": "Reminders",
+      "when": { "all": [{ "started": "fetch_sima" }, { "not": { "done": "fetch_sima" } }, { "alive": "sappers" }] },
+      "stays_true": "3:00",
+      "do": [{ "talk": "sima_waits_long" }]
+    },
+    "engineers_stand": {
+      "folder": "Reminders",
+      "when": { "all": [{ "started": "bring_sima" }, { "not": { "done": "bring_sima" } }, { "alive": "sappers" }] },
+      "stays_true": "1:30",
+      "do": [{ "talk": "engineers_stand" }]
+    },
+    "still_there": {
+      "folder": "The way home",
+      "when": { "all": [{ "after": "1:45", "since": "time_to_go" }, { "enters": "west_bank", "who": "lantern" }] },
+      "do": [{ "talk": "still_there" }]
+    },
+    "on_the_road": {
+      "folder": "The way home",
+      "when": { "after": "0:45", "since": "time_to_go" },
+      "do": [{ "talk": "on_the_road" }]
+    },
     "in_the_village": {
+      "folder": "The way home",
       "when": { "all": [{ "value": "leaving" }, { "enters": "village", "who": "east" }] },
       "stays_true": "0:02",
       "do": [{ "talk": "behind_us" }]
     },
-    "road_closes": { "when": { "all": [{ "started": "go_home" }, { "value": "road_left", "at_most": 90 }] }, "do": [{ "talk": "road_closes" }] },
-    "too_late": { "when": { "ran_out": "road_left" }, "do": [{ "fail": "go_home" }, { "end": "lost", "why": "@sallow_bridge.too_late" }] },
+    "road_closes": {
+      "folder": "The way home",
+      "when": { "all": [{ "started": "go_home" }, { "value": "road_left", "at_most": 90 }] },
+      "do": [{ "talk": "road_closes" }]
+    },
+    "too_late": {
+      "folder": "Endings",
+      "when": { "ran_out": "road_left" },
+      "do": [{ "fail": "go_home" }, { "end": "lost", "why": "@sallow_bridge.too_late" }]
+    },
     "bank_lost": {
+      "folder": "Endings",
       "when": { "all": [{ "holds": "village", "side": "east" }, { "not": { "value": "leaving" } }] },
       "stays_true": "0:30",
       "do": [{ "fail": "hold_bank" }, { "end": "lost", "why": "@sallow_bridge.bank_lost" }]
     },
     "first_shells": {
+      "folder": "Start",
       "when": { "after": "0:06" },
       "note": "Nobody is there. It shows and tells within seconds that the front is close",
       "do": [{ "fire": "empty_field", "size": "small", "for": "0:12" }]
     },
     "platoon_lost": {
+      "folder": "Endings",
       "when": { "gone": "lantern" },
       "stays_true": "0:05",
       "do": [{ "fail": "keep_reyk" }, { "end": "lost", "why": "@sallow_bridge.platoon_lost" }]
     },
-    "lind_dies": { "when": { "all": [{ "value": "lind_here" }, { "dead": "lind" }] }, "do": [{ "talk": "lind_down" }] },
+    "lind_dies": {
+      "folder": "Somebody dies",
+      "when": { "all": [{ "value": "lind_here" }, { "dead": "lind" }] },
+      "do": [{ "talk": "lind_down" }]
+    },
     "sima_dies": {
+      "folder": "Somebody dies",
       "when": { "all": [{ "started": "bring_sima" }, { "dead": "sima" }, { "alive": "sappers" }] },
       "do": [{ "talk": "sima_down" }]
     },
-    "reyk_dies": { "when": { "failed": "keep_reyk" }, "do": [{ "talk": "reyk_down" }] }
+    "reyk_dies": { "folder": "Somebody dies", "when": { "failed": "keep_reyk" }, "do": [{ "talk": "reyk_down" }] }
   }
 }

@@ -192,7 +192,7 @@ func _tile(title: String, units: Array, sign_: String, off: String, like: String
 	inside.offset_left = 10
 	inside.offset_right = -8
 	made.add_child(inside)
-	inside.add_child(kit.unit_sign(sign_, look.FAINT if off != "" else kit.side_colour(side), 18))
+	inside.add_child(kit.unit_sign(sign_, look.FAINT if off != "" else kit.side_colour(side), 18, side))
 	var words: Label = look.label(title, 15, look.FAINT if off != "" else look.INK, 520)
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER

@@ -5,7 +5,8 @@ Make your own missions for Defilade, play them, and share them with others.
 An unofficial community project, not made by the developer of Defilade.
 
 THIS IS AN EARLY VERSION. Parts of it were only tried outside the game so far.
-Playing together was never tried with a second person.
+Playing together is EXPERIMENTAL. It was never tried with a second person, so a match may not start, may differ
+between you, or may break off. If something goes wrong, leave through the pause menu.
 If you got it from somewhere other than https://github.com/NotInTheBand/The-Scenario-Box or a page that is linked there,
 it isn't from us.
 

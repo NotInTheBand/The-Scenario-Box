@@ -62,6 +62,7 @@ func _mod_init(the_api) -> void:
 		return
 	if not _load_parts():
 		api.log_error("A part of The Scenario Box is missing or broken. Install it again.")
+		_say_broken()
 		return
 	diary.open()
 	if diary.stopped_in != "":
@@ -102,6 +103,23 @@ func _mod_init(the_api) -> void:
 	_add_eye_card()
 	health.setup(battle, online, eye)
 	set_process(true)
+
+
+# Without all of its files there is no button and no page, so the reason has to stand in the main menu itself. No part of ours
+# is sure to be there, and neither is a translation. A click takes it away.
+func _say_broken() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 60
+	var words := Button.new()
+	words.text = "The Scenario Box can't start: some of its files are missing or damaged.\nClose Defilade, delete the folder \"scenario_box\" from your \"mods\" folder and copy it there again from the download.\nWhat you built and how far you are stays. Click here to close this."
+	words.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	words.focus_mode = Control.FOCUS_NONE
+	words.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE, Control.PRESET_MODE_MINSIZE, 24)
+	words.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	words.pressed.connect(layer.queue_free)
+	layer.add_child(words)
+	add_child(layer)
 
 
 # When the game closes. After a crash this never comes, and that is how the next start knows.
@@ -215,6 +233,7 @@ func _land_below() -> Control:
 	made.hills_script = parts.hills
 	made.symbols = parts.symbols.new()
 	made.symbols.map_data = made.map_data
+	made.symbols.shapes = screens.look.shapes
 	made.find = atlas.find
 	return made
 
@@ -234,6 +253,8 @@ func _use_settings() -> void:
 				library._speak(_reader)
 			if screens.page_is_open():
 				screens.take_entries(library.entries(_folders() + _received(), _running().keys()))
+		if key == "together":
+			online.use(settings.value("together"))
 		if key == "reading":
 			battle.hear({"m": "pace", "times": _pace()}))
 
@@ -285,7 +306,7 @@ func _process(seconds: float) -> void:
 	if _next_look <= 0.0:
 		_next_look = 0.5
 		diary.doing(_going_on())
-	if battle.is_ == battle.Is.IDLE:
+	if battle.is_ == battle.Is.IDLE and not (online.is_going() and battle.field.menu_is_up()):
 		screens.nothing_loads()
 	_no_step = _no_step + minf(seconds, 1.0) if battle.is_ == battle.Is.LOADING else 0.0
 	if _no_step > STUCK:
@@ -540,13 +561,46 @@ func _notice(battles_work: bool) -> String:
 		if not _unknown.has(part):
 			_unknown[part] = true
 			_note("Off in this version of Defilade: %s. Missing: %s" % [part, ", ".join(off[part])])
-	if diary.stopped_in != "":
+	var other := _other_copy()
+	if not other.is_empty():
+		text = screens.look.say("care.two_newer" if other.newer else "care.two", other)
+	elif diary.stopped_in != "":
 		text = screens.look.say("care.stopped", {"what": diary.stopped_in})
 	elif not off.is_empty() and battles_work:
 		text = screens.look.say("care.gone", {"parts": ", ".join(off.keys().map(func(p): return screens.look.say("care.part." + p)))})
 	elif health.is_new():
 		text = screens.look.say("care.new")
 	return "" if text == _hidden_notice else text
+
+
+# Whoever puts a new copy beside the old one, instead of in its place, goes on playing the old one and can't know: DefiladeSE
+# takes the first it finds. {} if there is none in another version, or else {here, old, there, new, newer}.
+func _other_copy() -> Dictionary:
+	if _unknown.has("other_copy"):
+		return _unknown.other_copy
+	_unknown["other_copy"] = {}
+	var ours: String = str(words_list.get("box_version", ""))
+	var places = api.get_se().get("mod_search_dirs")
+	for place in places if places is Array else []:
+		for folder in _copies_in(str(place), 0):
+			var version := str(library.mod_in(folder).get("version", "")).left(24)
+			if version != ours and _unknown.other_copy.is_empty():
+				_unknown.other_copy = {"here": api.mod_dir, "old": ours, "there": folder, "new": version, "newer": _part("share/versions.gd").compare(version, ours) > 0}
+				_note("Another copy of The Scenario Box, version %s, isn't used." % version)
+	return _unknown.other_copy
+
+
+# Other folders with our id, as deep as DefiladeSE looks. Never into other mods.
+func _copies_in(place: String, depth: int) -> Array:
+	var out := []
+	for n in DirAccess.get_directories_at(place):
+		var folder := place.path_join(n)
+		if FileAccess.file_exists(folder.path_join("mod.json")):
+			if folder.simplify_path() != str(api.mod_dir).simplify_path() and str(library.mod_in(folder).get("id", n)) == api.mod_id:
+				out.append(folder)
+		elif depth < 2 and not n.begins_with(".") and not n in ["DefiladeSE", "dumps", "__MACOSX"]:
+			out.append_array(_copies_in(folder, depth + 1))
+	return out
 
 
 # How the scenario that is being played or started is called.
@@ -705,6 +759,9 @@ func _said(message: Dictionary) -> void:
 			_forget(message)
 		"build":
 			_open_editor()
+		"edit":
+			_open_editor()
+			editor.open_file(message.pack, message.scenario, message.copy)
 		"together":
 			screens.close_page()
 			_open_together()
@@ -1065,6 +1122,8 @@ func _told(message: Dictionary) -> void:
 		return
 	var own := {}
 	match message.m:
+		"ready":
+			_next = {}                   # that of the battle before
 		"loading":
 			own = {"pack": _playing.get("pack", ""), "scenario": _playing.get("scenario", ""), "title": _title_now()}
 			# The checks are behind us: now the page can go.
@@ -1187,6 +1246,9 @@ func _unit_names() -> Dictionary:
 
 func _left(message: Dictionary) -> void:
 	screens.end_scenario()
+	# Whoever comes back from the end of a mission finds the next one of the campaign chosen, not the one they have just played.
+	if message.then in ["page", "menu"] and _next.has("campaign") and not _next.get("anew", false):
+		screens.come_back_to(_next.pack, _next.scenario)
 	if message.then == "loaded":
 		# The player's own battle comes next. What isn't saved in the editor is kept.
 		if _playing.has("others"):
@@ -1201,6 +1263,9 @@ func _left(message: Dictionary) -> void:
 		online.battle_over()
 		if message.then in ["page", "together"] or online.is_in():
 			_open_together()
+			var why: String = online.last_words()
+			if why != "":
+				screens.tell_together({"m": "note", "text": why})
 	elif message.then == "page":
 		menu.open()
 	elif message.then == "saved":
@@ -1247,7 +1312,10 @@ func _connect_online() -> void:
 	online.joined.connect(_joined)
 	online.show.connect(func(message: Dictionary) -> void: screens.show(message))
 	online.clock.connect(screens.tick)
+	online.aside.connect(func(text: String) -> void: screens.tell_briefly(screens.look.again(text), 8.0))
+	online.silent.connect(func(on: bool) -> void: screens.tell_briefly(screens.look.say("together.trouble.silent" if on else "together.trouble.back", {"host": online.host_name()}), 10.0 if on else 4.0))
 	online.to_engine.connect(battle.hear)
+	online.use(settings.value("together"))
 	battle.others_in = online.may_go_on
 	battle.others_lost = online.broke_off
 	add_child(online)
@@ -1299,6 +1367,7 @@ func _joined(message: Dictionary) -> void:
 			_playing = {"pack": message.pack, "scenario": message.scenario, "seat": message.seat, "guest": true}
 		"loading":
 			screens.close_together()
+			screens.show(message.merged({"title": _title_now(), "host": online.host_name()}))
 		"in":
 			_begin_screens(false, false)
 			screens.show({"m": "loading", "part": "host"})
@@ -1307,10 +1376,14 @@ func _joined(message: Dictionary) -> void:
 			screens.show(message)
 			_playing = {}
 			_open_together()
+			if message.why != "":
+				screens.tell_together({"m": "note", "text": message.why})
 		"problem":
 			_playing = {}
 			_open_together()
-			screens.tell_together({"m": "note", "text": message.text})
+			screens.tell_together({"m": "note", "text": message.why})
+			if message.has("warning"):
+				screens.show({"m": "left", "warning": message.warning})
 
 
 # What a player does during a battle together. True if that settles it.

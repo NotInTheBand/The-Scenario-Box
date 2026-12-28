@@ -432,6 +432,7 @@
   },
   "events": {
     "opening": {
+      "folder": "Start",
       "when": { "after": "0:02" },
       "do": [
         { "card": "@fox.title", "sub": "@fox.time", "to": "everyone" },
@@ -446,10 +447,23 @@
         { "if": { "players": "east", "at_least": 1 }, "then": [{ "talk": "off_you_go" }] }
       ]
     },
-    "way_north": { "when": { "value": "way", "equals": "north" }, "do": [{ "use": "fox_signs" }, { "look": "north_exit", "to": "east" }] },
-    "way_west": { "when": { "value": "way", "equals": "west" }, "do": [{ "use": "fox_signs" }, { "look": "west_exit", "to": "east" }] },
-    "way_east": { "when": { "value": "way", "equals": "east" }, "do": [{ "use": "fox_signs" }, { "look": "east_exit", "to": "east" }] },
+    "way_north": {
+      "folder": "Which road he paid for",
+      "when": { "value": "way", "equals": "north" },
+      "do": [{ "use": "fox_signs" }, { "look": "north_exit", "to": "east" }]
+    },
+    "way_west": {
+      "folder": "Which road he paid for",
+      "when": { "value": "way", "equals": "west" },
+      "do": [{ "use": "fox_signs" }, { "look": "west_exit", "to": "east" }]
+    },
+    "way_east": {
+      "folder": "Which road he paid for",
+      "when": { "value": "way", "equals": "east" },
+      "do": [{ "use": "fox_signs" }, { "look": "east_exit", "to": "east" }]
+    },
     "guard_is_there": {
+      "folder": "Which road he paid for",
       "when": { "all": [{ "ran_out": "guard_in" }, { "not": { "value": "roads_closed" } }] },
       "do": [
         { "hide": "guard_in" },
@@ -459,6 +473,7 @@
       ]
     },
     "too_early": {
+      "folder": "Which road he paid for",
       "when": {
         "all": [
           { "any": [{ "not": { "ran_out": "guard_in" } }, { "value": "roads_closed" }] },
@@ -476,6 +491,7 @@
       "do": [{ "talk": "not_yet" }]
     },
     "wrong_road": {
+      "folder": "Which road he paid for",
       "when": {
         "any": [
           { "all": [{ "not": { "value": "way", "equals": "north" } }, { "enters": "north_exit", "who": "fox" }] },
@@ -488,6 +504,7 @@
       "do": [{ "talk": "wrong" }]
     },
     "somebody_was_seen": {
+      "folder": "What the hunters hear",
       "when": { "all": [{ "after": "1:30" }, { "not": { "dead": "fox" } }] },
       "repeat": { "rest": "1:30" },
       "do": [
@@ -521,11 +538,13 @@
       ]
     },
     "fox_lies": {
+      "folder": "Buttons for the players",
       "when": { "all": [{ "called": "@fox.call.lie", "to": "fox" }, { "after": "0:40" }, { "not": { "value": "false_report" } }] },
       "repeat": { "rest": "2:00", "most": 3 },
       "do": [{ "set": "false_report", "to": true }, { "talk": "lie_sent" }]
     },
     "farmers_are_asked": {
+      "folder": "Buttons for the players",
       "when": { "all": [{ "called": "@fox.call.farmers", "to": "hounds" }, { "after": "2:00" }, { "not": { "dead": "fox" } }] },
       "repeat": { "rest": "3:00", "most": 2 },
       "do": [
@@ -535,6 +554,7 @@
       ]
     },
     "woods_listen": {
+      "folder": "Buttons for the players",
       "when": { "all": [{ "called": "@fox.call.listen", "to": "net" }, { "after": "1:00" }, { "value": "ears", "at_least": 1 }] },
       "repeat": { "rest": "0:20" },
       "do": [
@@ -581,6 +601,7 @@
       ]
     },
     "pays_again": {
+      "folder": "Which road he paid for",
       "when": {
         "all": [
           { "called": "@fox.call.pay", "to": "fox" },
@@ -626,6 +647,7 @@
       ]
     },
     "new_guard_is_there": {
+      "folder": "Which road he paid for",
       "off": true,
       "when": { "all": [{ "ran_out": "guard_in" }, { "not": { "value": "roads_closed" } }] },
       "do": [
@@ -636,6 +658,7 @@
       ]
     },
     "first_hint": {
+      "folder": "What the hunters hear",
       "note": "No guard talks if the AI leads the fox and tries as hard as it can.",
       "when": { "after": "4:00" },
       "do": [
@@ -674,6 +697,7 @@
       ]
     },
     "second_hint": {
+      "folder": "What the hunters hear",
       "when": { "after": "8:00" },
       "do": [
         { "if": { "all": [{ "value": "ai_tries", "equals": "hard" }, { "value": "fox_led_by_ai" }] }, "then": [{ "return": true }] },
@@ -717,8 +741,13 @@
         { "talk": "they_know" }
       ]
     },
-    "last_minute": { "when": { "after": "13:00" }, "do": [{ "talk": "one_minute" }, { "talk": "one_minute_fox" }] },
+    "last_minute": {
+      "folder": "The clock",
+      "when": { "after": "13:00" },
+      "do": [{ "talk": "one_minute" }, { "talk": "one_minute_fox" }]
+    },
     "he_is_out": {
+      "folder": "Endings",
       "when": {
         "all": [
           { "ran_out": "guard_in" },
@@ -743,6 +772,7 @@
       ]
     },
     "he_is_dead": {
+      "folder": "Endings",
       "when": { "any": [{ "dead": "fox" }, { "captured": "fox" }] },
       "do": [
         { "finish": "catch_him" },
@@ -761,15 +791,18 @@
       ]
     },
     "he_is_down": {
+      "folder": "Endings",
       "when": { "wounded": "fox" },
       "stays_true": "1:00",
       "do": [{ "finish": "catch_him" }, { "fail": "get_out" }, { "end": "won", "side": "west", "why": "@fox.down" }]
     },
     "time_is_up": {
+      "folder": "Endings",
       "when": { "ran_out": "closes_in" },
       "do": [{ "finish": "catch_him" }, { "fail": "get_out" }, { "end": "won", "side": "west", "why": "@fox.late" }]
     },
     "how_hard": {
+      "folder": "A side without people",
       "note": "Somebody plays against the AI and says how hard it should try. Only at the beginning: whoever is left alone later isn't asked.",
       "when": { "all": [{ "after": "0:40" }, { "any": [{ "players": "west", "at_most": 0 }, { "players": "east", "at_most": 0 }] }] },
       "stays_true": "0:03",
@@ -820,6 +853,7 @@
       ]
     },
     "hunters_without_people": {
+      "folder": "A side without people",
       "note": "Nobody hunts: the AI does. It watches the farms, lies on all three roads, on one of them with more men, and may close them once.",
       "when": { "players": "west", "at_most": 0 },
       "stays_true": "0:03",
@@ -867,6 +901,7 @@
       ]
     },
     "hunters_are_back": {
+      "folder": "A side without people",
       "when": { "all": [{ "players": "west", "at_least": 1 }, { "value": "hunters_led_by_ai" }] },
       "repeat": { "rest": "0:05" },
       "do": [
@@ -875,6 +910,7 @@
       ]
     },
     "renard_goes_alone": {
+      "folder": "A side without people",
       "note": "Nobody plays the fox: he waits near his road until the guard is there. If hunters lie on it, he pays for another one, once.",
       "when": { "all": [{ "players": "east", "at_most": 0 }, { "after": "0:32" }, { "not": { "value": "fox_led_by_ai" } }] },
       "stays_true": "0:03",
@@ -979,6 +1015,7 @@
       ]
     },
     "renard_is_back": {
+      "folder": "A side without people",
       "when": { "all": [{ "players": "east", "at_least": 1 }, { "value": "fox_led_by_ai" }] },
       "repeat": { "rest": "0:05" },
       "do": [
@@ -988,6 +1025,7 @@
       ]
     },
     "what_he_brought": {
+      "folder": "Start",
       "note": "The hunters hear which trick the fox has chosen.",
       "when": { "after": "2:12" },
       "do": [
@@ -1006,22 +1044,27 @@
       ]
     },
     "roads_need_men": {
+      "folder": "The clock",
       "when": { "all": [{ "after": "5:35" }, { "not": { "value": "roads_closed" } }] },
       "do": [{ "talk": "open_west", "meanwhile": true }, { "talk": "open_east", "meanwhile": true }]
     },
     "a_word_at_seven": {
+      "folder": "The clock",
       "when": { "after": "6:50" },
       "do": [{ "talk": "seven_west", "meanwhile": true }, { "talk": "seven_east", "meanwhile": true }]
     },
     "a_word_at_ten": {
+      "folder": "The clock",
       "when": { "after": "9:50" },
       "do": [{ "talk": "ten_west", "meanwhile": true }, { "talk": "ten_east", "meanwhile": true }]
     },
     "a_word_at_eleven": {
+      "folder": "The clock",
       "when": { "after": "11:20" },
       "do": [{ "talk": "eleven_west", "meanwhile": true }, { "talk": "eleven_east", "meanwhile": true }]
     },
     "hunters_wait_north": {
+      "folder": "Lying in wait at a road",
       "note": "Lying at a road all night isn't free: the fox hears of it and goes elsewhere.",
       "when": { "all": [{ "after": "1:00" }, { "enters": "north_exit", "who": "west", "at_least": 3 }] },
       "stays_true": "0:40",
@@ -1029,6 +1072,7 @@
       "do": [{ "look": "north_exit", "text": "@fox.x.waiting", "to": "east" }, { "talk": "waits_north", "meanwhile": true }]
     },
     "hunters_wait_west": {
+      "folder": "Lying in wait at a road",
       "note": "Lying at a road all night isn't free: the fox hears of it and goes elsewhere.",
       "when": { "all": [{ "after": "1:00" }, { "enters": "west_exit", "who": "west", "at_least": 3 }] },
       "stays_true": "0:40",
@@ -1036,6 +1080,7 @@
       "do": [{ "look": "west_exit", "text": "@fox.x.waiting", "to": "east" }, { "talk": "waits_west", "meanwhile": true }]
     },
     "hunters_wait_east": {
+      "folder": "Lying in wait at a road",
       "note": "Lying at a road all night isn't free: the fox hears of it and goes elsewhere.",
       "when": { "all": [{ "after": "1:00" }, { "enters": "east_exit", "who": "west", "at_least": 3 }] },
       "stays_true": "0:40",
@@ -1043,6 +1088,7 @@
       "do": [{ "look": "east_exit", "text": "@fox.x.waiting", "to": "east" }, { "talk": "waits_east", "meanwhile": true }]
     },
     "roads_are_closed": {
+      "folder": "Buttons for the players",
       "note": "One minute in which nobody gets out, not even past a paid guard. Not in the last two minutes, or it would win by itself.",
       "when": {
         "all": [
@@ -1055,6 +1101,7 @@
       "do": [{ "set": "has_closed", "to": true }, { "use": "close_the_roads" }]
     },
     "the_ai_closes_roads": {
+      "folder": "A side without people",
       "note": "The AI has the same minute as the riders, and uses it when the guard comes or a little later.",
       "when": {
         "all": [
@@ -1071,6 +1118,7 @@
       ]
     },
     "hunters_are_gone": {
+      "folder": "Endings",
       "when": { "gone": "west" },
       "stays_true": "0:05",
       "do": [{ "finish": "get_out" }, { "fail": "catch_him" }, { "end": "won", "side": "east", "why": "@fox.nobody" }]
@@ -1078,6 +1126,7 @@
   },
   "own_steps": {
     "fox_signs": {
+      "folder": "Own steps",
       "do": [
         {
           "if": { "value": "way", "equals": "north" },
@@ -1115,6 +1164,7 @@
       ]
     },
     "hunters_signs": {
+      "folder": "Own steps",
       "do": [
         {
           "if": { "value": "heard_way", "equals": "north" },
@@ -1152,6 +1202,7 @@
       ]
     },
     "seen_at": {
+      "folder": "Own steps",
       "blanks": { "spot": "place" },
       "do": [
         { "look": "$spot", "text": "@fox.seen", "to": "west" },
@@ -1188,6 +1239,7 @@
       ]
     },
     "he_hides": {
+      "folder": "Own steps",
       "note": "The Colonel lies down near his road, and his doubles show themselves at the other two.",
       "do": [
         {
@@ -1223,6 +1275,7 @@
       ]
     },
     "the_new_guard_comes": {
+      "folder": "Own steps",
       "note": "He has paid at another road. Nobody knows which, only that he did.",
       "do": [
         { "countdown": "guard_in", "for": "1:30" },
@@ -1237,6 +1290,7 @@
       ]
     },
     "close_the_roads": {
+      "folder": "Own steps",
       "note": "One minute in which nobody gets out, not even past a paid guard.",
       "do": [
         { "set": "roads_closed", "to": true },

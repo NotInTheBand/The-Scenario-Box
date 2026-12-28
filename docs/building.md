@@ -15,11 +15,11 @@ Main menu, **Scenarios**, **Build your own**.
 | Their first mission | Show me how | The guided first mission, see below |
 | Something new | New scenario, a name, and how to begin: empty, with every step shown, or from one of eight half-finished missions | The map picker |
 | To make another like it, or clear up | The two small buttons beside one of "Yours" | A copy with a name of its own, written when it is saved. Or it leaves the list: its folder moves to `removed`, beside `mine`, and nothing is deleted. One press brings it back as long as the editor is open |
-| A whole campaign once more, their own or the example | "Copy all" beside its name, in either list | A copy with all missions, the ways between them, people, words, sounds and dry runs, written at once under "Yours". If one of its files can't be read, nothing is copied and they are told |
-| To go on | One of "Yours", the latest first | The editor. If there is newer work that was never saved, they are asked which one they want |
-| To learn from an example | One of "Open a copy of an example" | A copy, open at its mission with the groups on the map. The example stays as it is |
+| A whole campaign once more, their own or the demo | "Copy all" beside its name, in either list | A copy with all missions, the ways between them, people, words, sounds and dry runs, written at once under "Yours". If one of its files can't be read, nothing is copied and they are told |
+| To go on | One of "Yours", the latest first, or "Open in the editor" beside it on the Scenarios page | The editor. If there is newer work that was never saved, they are asked which one they want |
+| To learn from a Demo Mission | On the Scenarios page "Open a copy in the editor" beside it, or in the editor one of "Open a copy of a Demo Mission" | A copy, open at its mission with the groups on the map. The demo stays as it is |
 
-Under each example stands what it is about. **Read the guide** opens the maker's guide.
+Under each demo stands what it is about. **Read the guide** opens the maker's guide.
 
 A **half-finished mission** (`scenario_box/starters/`) can be played as soon as it has a map: choosing one puts its groups, areas and routes on fitting ground, all turned and moved together, towns to a town and convoys along a road ([`edit/fit.gd`](../scenario_box/edit/fit.gd)). One Ctrl+Z takes back the map and all of that. If a mission that already stands on a map gets another one, the editor asks whether things should find new places or stay.
 

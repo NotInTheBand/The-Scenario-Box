@@ -311,6 +311,7 @@
   },
   "own_steps": {
     "mortars_fire": {
+      "folder": "Own steps",
       "blanks": { "at": "place" },
       "do": [
         { "set": "mortars_busy", "to": true },
@@ -325,6 +326,7 @@
   },
   "events": {
     "trucks_line_up": {
+      "folder": "Start",
       "when": { "after": "0:01" },
       "do": [
         { "send": "truck_1", "note": "Only as many as came home from the farm" },
@@ -334,6 +336,7 @@
       ]
     },
     "opening": {
+      "folder": "Start",
       "when": { "after": "0:03" },
       "do": [
         { "card": "@three_minutes_late.title", "sub": "@three_minutes_late.opening.sub" },
@@ -352,47 +355,61 @@
       ]
     },
     "contact": {
+      "folder": "Opening the first village",
       "when": { "any": [{ "notices": "lantern", "what": "village_guard" }, { "shot_at": "lantern" }] },
       "do": [{ "talk": "contact" }]
     },
-    "on_the_way": { "when": { "all": [{ "after": "0:50" }, { "not": { "shot_at": "lantern" } }, { "not": { "done": "open_orsa" } }] }, "do": [{ "talk": "on_the_way" }] },
+    "on_the_way": {
+      "folder": "What is said meanwhile",
+      "when": { "all": [{ "after": "0:50" }, { "not": { "shot_at": "lantern" } }, { "not": { "done": "open_orsa" } }] },
+      "do": [{ "talk": "on_the_way" }]
+    },
     "berta": {
+      "folder": "What is said meanwhile",
       "when": { "all": [{ "after": "2:10" }, { "not": { "done": "open_orsa" } }] },
       "do": [{ "talk": "berta" }]
     },
     "nearly": {
+      "folder": "What is said meanwhile",
       "when": { "all": [{ "after": "8:10" }, { "not": { "done": "open_orsa" } }] },
       "do": [{ "talk": "nearly" }]
     },
     "platform": {
+      "folder": "What is said meanwhile",
       "when": { "all": [{ "after": "10:40" }, { "not": { "done": "open_orsa" } }] },
       "do": [{ "talk": "platform" }]
     },
     "early": {
+      "folder": "What is said meanwhile",
       "when": { "all": [{ "after": "13:20" }, { "not": { "done": "open_orsa" } }] },
       "do": [{ "talk": "early" }]
     },
     "still_here": {
+      "folder": "Reminders",
       "when": { "all": [{ "after": "3:30" }, { "not": { "done": "open_orsa" } }, { "not": { "enters": "orsa", "who": "lantern" } }] },
       "do": [{ "talk": "still_here" }]
     },
     "still_here_later": {
+      "folder": "Reminders",
       "when": { "all": [{ "value": "train_left", "at_most": 600 }, { "not": { "done": "open_orsa" } }] },
       "do": [{ "talk": "still_here_later" }]
     },
     "to_the_block": {
+      "folder": "Reminders",
       "when": { "all": [{ "started": "open_block" }, { "not": { "value": "last_leg" } }, { "not": { "enters": "roadblock", "who": "lantern" } }] },
       "stays_true": "2:15",
       "repeat": { "most": 2, "rest": "1:30" },
       "do": [{ "talk": "to_the_block" }]
     },
     "to_the_mill": {
+      "folder": "Reminders",
       "when": { "all": [{ "started": "hold_mill" }, { "not": { "value": "last_leg" } }, { "not": { "enters": "mill_bend", "who": "lantern" } }] },
       "stays_true": "2:30",
       "repeat": { "most": 2, "rest": "1:30" },
       "do": [{ "talk": "to_the_mill" }]
     },
     "mortars_block": {
+      "folder": "Buttons for the player",
       "when": {
         "all": [
           { "called": "@three_minutes_late.call.block" },
@@ -406,6 +423,7 @@
       "do": [{ "use": "mortars_fire", "at": "roadblock" }]
     },
     "mortars_mill": {
+      "folder": "Buttons for the player",
       "when": {
         "all": [
           { "called": "@three_minutes_late.call.mill" },
@@ -419,10 +437,12 @@
       "do": [{ "use": "mortars_fire", "at": "mill" }]
     },
     "five_minutes": {
+      "folder": "The train's clock",
       "when": { "all": [{ "value": "train_left", "at_most": 300 }, { "not": { "value": "long_way" } }] },
       "do": [{ "talk": "five_minutes" }]
     },
     "whistle": {
+      "folder": "The train's clock",
       "when": { "all": [{ "ran_out": "train_left" }, { "not": { "value": "long_way" } }] },
       "do": [
         { "set": "train_whistled", "to": true },
@@ -433,8 +453,13 @@
       ],
       "note": "On the quarry road the train waits as long as the title says"
     },
-    "driver_goes": { "when": { "after": "9:00", "since": "mill_road" }, "do": [{ "talk": "driver_goes" }] },
+    "driver_goes": {
+      "folder": "The train's clock",
+      "when": { "after": "9:00", "since": "mill_road" },
+      "do": [{ "talk": "driver_goes" }]
+    },
     "orsa_open": {
+      "folder": "Opening the first village",
       "when": { "any": [{ "men": "village_guard", "at_most": 4 }, { "gone": "village_guard" }] },
       "stays_true": "0:04",
       "do": [
@@ -450,6 +475,7 @@
       ]
     },
     "quarry_road": {
+      "folder": "The short road",
       "when": { "value": "short_way" },
       "do": [
         { "set": "maren_awake", "to": true },
@@ -471,6 +497,7 @@
       ]
     },
     "trucks_follow": {
+      "folder": "The short road",
       "when": { "all": [{ "value": "short_way" }, { "enters": "fork", "who": "lantern" }, { "not": { "value": "last_leg" } }] },
       "stays_true": "0:20",
       "do": [
@@ -482,6 +509,7 @@
       ]
     },
     "block_falls": {
+      "folder": "The short road",
       "when": {
         "all": [
           { "started": "open_block" },
@@ -512,6 +540,7 @@
       ]
     },
     "mill_road": {
+      "folder": "The long road",
       "when": { "value": "long_way" },
       "do": [
         { "set": "maren_awake", "to": false },
@@ -531,6 +560,7 @@
       ]
     },
     "trucks_follow_to_mill": {
+      "folder": "The long road",
       "when": {
         "all": [
           { "started": "hold_mill" },
@@ -543,18 +573,22 @@
       "note": "They drive much faster than men walk, so they wait halfway for somebody to go first"
     },
     "stalling_1": {
+      "folder": "Stalling the train",
       "when": { "all": [{ "after": "1:20", "since": "mill_road" }, { "not": { "value": "last_leg" } }] },
       "do": [{ "talk": "stalling_1" }]
     },
     "asleep": {
+      "folder": "Stalling the train",
       "when": { "all": [{ "after": "2:05", "since": "mill_road" }, { "not": { "value": "last_leg" } }] },
       "do": [{ "talk": "asleep" }]
     },
     "stalling_2": {
+      "folder": "Stalling the train",
       "when": { "all": [{ "after": "3:20", "since": "mill_road" }, { "not": { "value": "last_leg" } }] },
       "do": [{ "talk": "stalling_2" }]
     },
     "ten_past_two": {
+      "folder": "Stalling the train",
       "when": { "all": [{ "value": "mill_reached" }, { "not": { "done": "reach_halt" } }] },
       "do": [
         { "wait": "0:03" },
@@ -564,6 +598,7 @@
       ]
     },
     "past_the_mill": {
+      "folder": "The long road",
       "when": {
         "all": [
           { "started": "hold_mill" },
@@ -586,6 +621,7 @@
       ]
     },
     "drivers_risk_it": {
+      "folder": "Trucks",
       "when": { "all": [{ "ran_out": "drivers_wait" }, { "not": { "value": "block_open" } }, { "not": { "value": "mill_reached" } }, { "any": [{ "enters": "fork", "who": "lantern" }, { "enters": "roadblock", "who": "lantern" }, { "enters": "mill_bend", "who": "lantern" }, { "enters": "mill", "who": "lantern" }] }] },
       "do": [
         { "set": "last_leg", "to": true },
@@ -604,20 +640,24 @@
       "note": "However the fight goes, the trucks try their luck in the end"
     },
     "trucks_stand": {
+      "folder": "Trucks",
       "when": { "all": [{ "value": "last_leg" }, { "not": { "done": "reach_halt" } }] },
       "stays_true": "2:30",
       "note": "A truck stops when its driver is shot, until somebody else takes the wheel",
       "do": [{ "talk": "trucks_stand" }, { "countdown": "road_left", "for": "4:00" }, { "show": "road_left", "text": "@road_left", "like": "time" }]
     },
     "trucks_never_come": {
+      "folder": "Endings",
       "when": { "all": [{ "ran_out": "road_left" }, { "not": { "done": "reach_halt" } }] },
       "do": [{ "fail": "reach_halt" }, { "end": "lost", "why": "@three_minutes_late.trucks_stood" }]
     },
     "truck_burns": {
+      "folder": "Trucks",
       "when": { "all": [{ "after": "0:05" }, { "is": "=vehicles(\"trucks\") < trucks" }] },
       "do": [{ "set": "lost_one", "to": true }, { "fail": "every_truck" }, { "talk": "truck_lost" }]
     },
     "home": {
+      "folder": "Endings",
       "when": {
         "all": [
           { "enters": "halt", "who": "trucks", "share": "half" },
@@ -642,6 +682,7 @@
       ]
     },
     "trucks_lost": {
+      "folder": "Endings",
       "when": {
         "all": [
           { "after": "0:10" },
@@ -653,30 +694,37 @@
       "do": [{ "end": "lost", "why": "@three_minutes_late.trucks_lost" }]
     },
     "nudge_1": {
+      "folder": "Reminders",
       "when": { "all": [{ "after": "5:15" }, { "not": { "done": "open_orsa" } }] },
       "do": [{ "talk": "nudge_1" }]
     },
     "nudge_2": {
+      "folder": "Reminders",
       "when": { "all": [{ "after": "9:20" }, { "not": { "done": "open_orsa" } }] },
       "do": [{ "talk": "nudge_2" }]
     },
     "nudge_3": {
+      "folder": "Reminders",
       "when": { "all": [{ "value": "train_left", "at_most": 150 }, { "not": { "done": "open_orsa" } }] },
       "do": [{ "talk": "nudge_3" }]
     },
     "nudge_4": {
+      "folder": "Reminders",
       "when": { "all": [{ "value": "train_left", "at_most": 70 }, { "not": { "done": "open_orsa" } }] },
       "do": [{ "talk": "nudge_4" }]
     },
     "drivers_restless": {
+      "folder": "Trucks",
       "when": { "all": [{ "value": "drivers_wait", "at_most": 150 }, { "any": [{ "started": "open_block" }, { "started": "hold_mill" }] }, { "not": { "value": "last_leg" } }] },
       "do": [{ "talk": "drivers_restless" }]
     },
     "last_look": {
+      "folder": "The train's clock",
       "when": { "all": [{ "value": "driver_looks", "at_most": 90 }, { "not": { "done": "reach_halt" } }] },
       "do": [{ "talk": "last_look" }]
     },
     "drivers_give_up": {
+      "folder": "Endings",
       "when": { "all": [{ "ran_out": "drivers_wait" }, { "not": { "value": "block_open" } }, { "not": { "value": "mill_reached" } }, { "not": { "any": [{ "enters": "fork", "who": "lantern" }, { "enters": "roadblock", "who": "lantern" }, { "enters": "mill_bend", "who": "lantern" }, { "enters": "mill", "who": "lantern" }] } }] },
       "note": "Nobody went ahead of them, so they don't go either",
       "do": [
@@ -689,11 +737,13 @@
       ]
     },
     "platoon_lost": {
+      "folder": "Endings",
       "when": { "all": [{ "gone": "lantern" }, { "not": { "value": "block_open" } }, { "not": { "value": "mill_reached" } }] },
       "stays_true": "0:05",
       "do": [{ "fail": "keep_reyk" }, { "end": "lost", "why": "@three_minutes_late.platoon_lost" }]
     },
     "train_gone": {
+      "folder": "Endings",
       "when": { "all": [{ "any": [{ "ran_out": "driver_looks" }, { "after": "11:00", "since": "mill_road" }] }, { "not": { "done": "reach_halt" } }] },
       "do": [
         { "fail": "reach_halt" },
@@ -704,8 +754,16 @@
         }
       ]
     },
-    "lind_dies": { "when": { "all": [{ "value": "lind_here" }, { "dead": "lind" }] }, "do": [{ "talk": "lind_down" }] },
-    "sima_dies": { "when": { "all": [{ "value": "sima_here" }, { "dead": "sima" }] }, "do": [{ "talk": "sima_down" }] },
-    "reyk_dies": { "when": { "failed": "keep_reyk" }, "do": [{ "talk": "reyk_down" }] }
+    "lind_dies": {
+      "folder": "Somebody dies",
+      "when": { "all": [{ "value": "lind_here" }, { "dead": "lind" }] },
+      "do": [{ "talk": "lind_down" }]
+    },
+    "sima_dies": {
+      "folder": "Somebody dies",
+      "when": { "all": [{ "value": "sima_here" }, { "dead": "sima" }] },
+      "do": [{ "talk": "sima_down" }]
+    },
+    "reyk_dies": { "folder": "Somebody dies", "when": { "failed": "keep_reyk" }, "do": [{ "talk": "reyk_down" }] }
   }
 }

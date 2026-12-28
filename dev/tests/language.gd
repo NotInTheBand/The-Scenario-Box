@@ -150,6 +150,7 @@ func test_sentences_are_still_the_same() -> void:
 ## The translations that come with the mod. A text that they don't have yet is no mistake: players read it in English.
 func test_ours() -> void:
 	var l = made()
+	var listed: Dictionary = l.of_list(words.duplicate(true))
 	for file in DirAccess.get_files_at(HOME + "text"):
 		if file == "en.json":
 			continue
@@ -157,8 +158,40 @@ func test_ours() -> void:
 		check(not l.is_code(file.get_basename() + "\n"), "a line break is no part of a code")
 		check(l.is_code(file.get_basename()) and str(theirs.get("language.name", "")).length() in range(1, 31), "%s says which language it is" % file)
 		for key in theirs:
+			if key.begins_with("words.") and key != "words.alone":
+				check(listed.has(key) and l.same_fields(listed.get(key, ""), theirs[key]), "%s, %s: gone from the word list, or with other blanks: %s" % [file, key, theirs[key]])
 			if english.has(key):
 				check(theirs[key] != "" and l.same_blanks(english[key], theirs[key]), "%s, %s has other blanks than the English: %s" % [file, key, theirs[key]])
+
+
+## The word list in another language says the same things, and only what is read is different.
+func test_the_word_list() -> void:
+	var tell = load(HOME + "story/tell.gd").new()
+	for what in tell.FIXED:
+		if what != "alone":
+			same(english.get("map.tell." + what), tell.FIXED[what], "the words for " + what)
+	var headings := {}
+	for part in ["conditions", "steps"]:
+		for word in words[part]:
+			headings[words[part][word].under] = true
+	for under in headings:
+		same(english.get("map.heading." + under.to_lower().replace(" ", "_")), under, "the heading " + under)
+	var l = made()
+	check(is_same(l.over(words), words), "in English it is the very same list")
+	var before := JSON.stringify(words)
+	put("text/de.json", {"unit.tank": "Panzer", "map.tell.and": " und ", "words.alone": "wenn ", "words.conditions.gone.menu": "Weg", "words.conditions.gone.sentence": "{gone} weg ist",
+		"words.conditions.dead.sentence": "{wrong} tot ist", "words.conditions.after.sentence": "seit {since|Beginn {after} vergangen", "words.conditions.men.sentence.2": "{men} höchstens {at_most} Mann hat",
+		"words.steps.send.shown.anew.true": "noch einmal", "words.skills.green": "Neu", "words.steps.wait.takes": "group", "words.nothing.at.all": "x"})
+	l.use("de")
+	var ours: Dictionary = l.over(words)
+	same(JSON.stringify(words), before, "the list itself stays as it is")
+	same([ours.units.tank.says, ours.conditions.gone.menu, ours.steps.send.shown.anew["true"], ours.skills.green, ours.steps.wait.takes], ["Panzer", "Weg", "noch einmal", "Neu", words.steps.wait.takes], "what is read, and nothing else")
+	same([ours.conditions.dead.sentence, ours.conditions.after.sentence], [words.conditions.dead.sentence, words.conditions.after.sentence], "a sentence with other blanks or broken brackets stays in English")
+	tell.setup(ours)
+	same(tell.plain(tell.condition({"all": [{"gone": "guards"}, {"men": "west", "at_most": 3}]}, "when")), "guards weg ist und west höchstens 3 Mann hat", "a sentence")
+	same(tell.alone("x"), "wenn x", "a condition by itself")
+	tell.setup(words)
+	same(tell.alone("x"), "x", "which English doesn't need")
 
 
 # --- Scenarios
@@ -191,7 +224,8 @@ func test_nothing_is_missing() -> void:
 				for m in asks.search_all(FileAccess.get_file_as_string(folder.path_join(file))):
 					check(ends.has(m.get_string(1)), "%s asks for \"%s\", which en.json hasn't got" % [file, m.get_string(1)])
 	for key in JSON.parse_string(FileAccess.get_file_as_string(HOME + "text/de.json")):
-		check(key == "language" or english.has(key), "de.json has %s, which en.json hasn't got any more" % key)
+		# What begins with "words." belongs to the word list, and `test_ours` looks at that.
+		check(key == "language" or key.begins_with("words.") or english.has(key), "de.json has %s, which en.json hasn't got any more" % key)
 
 
 func test_a_pack_in_two_languages() -> void:
@@ -243,4 +277,4 @@ func test_a_file_for_translators() -> void:
 	same(FileAccess.get_file_as_string(file), "{ broken", "isn't touched")
 	same([run.call([folder, "../x"]), run.call([folder])], [2, 2], "only for a language")
 	same(run.call([ProjectSettings.globalize_path(HOME), "sv", here.path_join("box.json")]), 0, "for the Box itself, into another place")
-	same(JSON.parse_string(FileAccess.get_file_as_string(here.path_join("box.json"))).size(), english.size(), "all of it")
+	same(JSON.parse_string(FileAccess.get_file_as_string(here.path_join("box.json"))).size(), english.size() + made().of_list(words.duplicate(true)).size(), "all of it, with the word list")

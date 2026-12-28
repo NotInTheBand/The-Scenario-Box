@@ -4,6 +4,8 @@ extends RefCounted
 ## searched for.
 
 const MOST := 200
+const AT_ONCE := 40                 # ms for the first rows when the list is opened, and then in each picture
+const THEN := 12
 const SEARCH_FROM := 8              # fewer triggers need no search
 
 var lines: Control                  # trigger_lines.gd, on which it stands
@@ -22,6 +24,8 @@ var parts: RefCounted:
 
 var _wanted := ""
 var _into: VBoxContainer
+var _rest := []                     # triggers whose rows are still to be made: {"id", "folder"}, or with "id" "" a heading and its "count"
+var _left_out := 0                  # more than the list shows
 var _rows := []                     # {"id", "folder", "row"}; with "id" "" the heading of a folder
 var _from := ""                     # the trigger under the pressed button
 var _from_at := Vector2.ZERO
@@ -32,8 +36,10 @@ func say(key: String, values := {}) -> String:
 	return sheet.say(key, values)
 
 
-func fill(into: VBoxContainer) -> void:
+## Only just `opened`: the first rows are there at once, and the others follow with `go_on`.
+func fill(into: VBoxContainer, opened := false) -> void:
 	_from = ""
+	forget()
 	_drop = {}
 	if mission.ids("triggers").is_empty():
 		into.add_child(parts.nothing_yet(say("triggers.none"), [[say("new.triggers"), window.new_entry.bind("triggers")], [say("ready.open"), window.ready_made.open]]))
@@ -49,12 +55,25 @@ func fill(into: VBoxContainer) -> void:
 		_wanted = ""
 	_into = look.column(2)
 	into.add_child(_into)
-	_fill_rows()
+	_fill_rows(opened)
 
 
-func _fill_rows() -> void:
+func is_filling() -> bool:
+	return not _rest.is_empty()
+
+
+func forget() -> void:
+	_rest = []
+
+
+func go_on() -> void:
+	_go_on(Time.get_ticks_msec() + THEN)
+
+
+func _fill_rows(opened := false) -> void:
 	parts.clear(_into)
 	_rows = []
+	_rest = []
 	var all: Array = window.in_order(mission.ids("triggers"))
 	if _wanted.strip_edges() != "":
 		var words: PackedStringArray = _wanted.to_lower().split(" ", false)
@@ -70,14 +89,29 @@ func _fill_rows() -> void:
 	for id in all.slice(0, MOST):
 		var folder: String = mission.folder(id)
 		if folder != last and (count.size() > 1 or folder != ""):
-			_into.add_child(_heading(folder, count[folder]))
+			_rest.append({"id": "", "folder": folder, "count": count[folder]})
 		last = folder
 		if not window._folded.has(folder) or _wanted != "":
-			var row := _row(id)
+			_rest.append({"id": id, "folder": folder})
+	_left_out = maxi(0, all.size() - MOST)
+	_go_on(Time.get_ticks_msec() + AT_ONCE if opened else 0)
+
+
+# Until that time, or with 0 to the end.
+func _go_on(until: int) -> void:
+	while not _rest.is_empty():
+		var one: Dictionary = _rest.pop_front()
+		if one.id == "":
+			_into.add_child(_heading(one.folder, one.count))
+		elif mission.entry(one.id) != null:
+			var row := _row(one.id)
 			_into.add_child(row)
-			_rows.append({"id": id, "folder": folder, "row": row})
-	if all.size() > MOST:
-		_into.add_child(look.label(say("list.more", {"count": all.size() - MOST}), 14, look.FAINT))
+			_rows.append({"id": one.id, "folder": one.folder, "row": row})
+		if until > 0 and Time.get_ticks_msec() >= until:
+			break
+	if _rest.is_empty() and _left_out > 0:
+		_into.add_child(look.label(say("list.more", {"count": _left_out}), 14, look.FAINT))
+		_left_out = 0
 
 
 func _sentence(id: String) -> String:
@@ -127,6 +161,11 @@ func _row(id: String) -> Control:
 	row.add_child(words)
 	var is_off: bool = mission._yes(mission.entry(id).get("off"))
 	var about: String = say("mission.off") if is_off else say("trigger.in_stage", {"stage": mission.shown("stage", mission.entry(id).stage)}) if mission.entry(id).get("stage") is String else ""
+	var repeat: Variant = mission.entry(id).get("repeat")
+	if repeat is Dictionary:
+		var rest: String = str(repeat.rest) if repeat.get("rest") is String else ""
+		var often: String = say("trigger.up_to", {"count": int(repeat.most) if repeat.most is float else repeat.most}) if repeat.has("most") else say("trigger.again_after", {"time": rest}) if rest != "" else say("trigger.again")
+		about = often if about == "" else about + "   ·   " + often
 	var title: Label = look.paragraph(mission.title(id) + ("   ·   " + about if about != "" else ""), 1, 15, look.SOFT if is_off else look.INK, 600)
 	var ran: String = window.last_try.of(id)
 	if ran == "":
@@ -158,6 +197,7 @@ func _on_row(event: InputEvent, id: String, row: Control) -> void:
 			window.open_entry_menu.call_deferred(row.get_global_transform() * event.position)
 		elif event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 			window._let_go()
+			_go_on(0)                    # dragging needs all of them
 			_from = id
 			_from_at = row.get_global_transform() * event.position
 		elif event.button_index == MOUSE_BUTTON_LEFT and _from != "":

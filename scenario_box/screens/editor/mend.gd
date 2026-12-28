@@ -10,7 +10,7 @@ const FOR := {
 	"This goal waits, but no event ever starts it.": "_nobody_starts",
 	"An event starts this goal, but it is there from the start.": "_starts_at_once",
 	"No event starts this talk.": "_nobody_plays",
-	"No event leads to this ending.": "_take_out",
+	"No event leads to this ending.": "_no_way_there",
 	"There is no sound file \"": "_other_file",
 	"There is no picture \"": "_other_file",
 	"Nothing ever plays this music.": "_no_music_yet",
@@ -79,6 +79,7 @@ const FOR := {
 	"No event ever goes to the stage": "_stage_out",
 	"There is no seat, so nobody could play.": "_first_role",
 	"A group has between 1 and": "_alone_there",
+	"Both sides get this, so the enemy does as well.": "_who_sees",
 	"There is no ": "_choose_another",
 	THEY_LEAVE: "_let_stay",
 	DEAD_END: "_fail_without_them",
@@ -271,6 +272,17 @@ func _nobody_plays(f: Dictionary, _name: String) -> Array:
 	return [[say("trigger_plays"), func() -> void: _trigger("mend.talk_begins", {"what": mission.title(id)}, SOON, {"talk": mission.name_of(id)})]] if _is_there(id) else []
 
 
+# Two players against each other. `key` is the field that says for whom it is: a talk's or a step's.
+func _who_sees(f: Dictionary, key: String) -> Array:
+	var id := str(f.get("id", ""))
+	if not _is_there(id):
+		return []
+	var spot: String = window._step_of(str(f.get("spot", ""))) if mission.part_of(id) in ["events", "own_steps"] else ""
+	var into := (spot + "." if spot != "" else "") + key
+	return [[say("for_both"), func() -> void: mission.put_in(id, into, "everyone")]] \
+		+ mission.led_by_players().map(func(side: String) -> Array: return [say("for_one", {"side": mission.title("sides." + side)}), func() -> void: mission.put_in(id, into, side)])
+
+
 func _nobody_hears(f: Dictionary, _name: String) -> Array:
 	var id := str(f.get("id", ""))
 	return [[say("sound_battle"), func() -> void: mission.change(id, {"for": "battle"})],
@@ -308,6 +320,11 @@ func _no_music_yet(f: Dictionary, _name: String) -> Array:
 func _take_out(f: Dictionary, _name: String) -> Array:
 	var id := str(f.get("id", ""))
 	return [[say("delete"), func() -> void: mission.remove([id])]] if _is_there(id) else []
+
+
+func _no_way_there(f: Dictionary, name: String) -> Array:
+	var id := str(f.get("id", ""))
+	return ([[window._say("ending.leads"), func() -> void: window.quick.ask_what_happens(window.quick._middle(), {"end": mission.name_of(id)})]] if _is_there(id) else []) + _take_out(f, name)
 
 
 func _turned_off(f: Dictionary, _name: String) -> Array:

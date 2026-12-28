@@ -84,6 +84,11 @@ func _put_view(made: Control) -> Control:
 	return made
 
 
+## Whether a long list is still being filled, see sheets.gd.
+func is_filling() -> bool:
+	return visible and now() != null and now().has_method("is_filling") and now().is_filling()
+
+
 func now() -> Control:
 	return _view(view) if desk.layer == "triggers" else page(desk.layer) if PAGES.has(desk.layer) else _sheets
 
@@ -168,6 +173,10 @@ func take_unfinished(all: Dictionary) -> Array:
 func forget() -> void:
 	if _views.has("script"):
 		_views.script.forget()
+	if _views.has("lines"):
+		_views.lines.left()
+	if _sheets != null:
+		_sheets.forget()
 
 
 ## Mistakes at this spot or inside it, the worst first. Inside a step, those of the steps in it belong to them.
@@ -538,24 +547,39 @@ func ask_word(part: String, near: Rect2, done: Callable) -> void:
 			window.quick.take_condition(word, done)
 		else:
 			done.call(window.quick.with_time(fresh(word, part) if word is String else word, part)), to_do if is_new else Callable())
+	# Whoever writes a sentence there means that somebody says it.
+	if part == "steps":
+		window.blank.otherwise = func(text: String) -> Array:
+			if text.split(" ", false).size() < 3:
+				return []
+			return [say("steps.somebody_says", {"what": look.plain(text, 60)}), "", func() -> void:
+				mission._as_one(say("do.add", {"what": say("one.talk")}), func() -> void:
+					window.blank._begin_talk(text, func(talk: String) -> void: done.call({"talk": talk})))]
+
+
+# The word list has its headings in English.
+func _heading_of(under: String) -> String:
+	var key := "map.heading." + under.to_lower().replace(" ", "_")
+	return look.say(key) if look.words.has(key) else under
 
 
 ## Every word of a kind as a row of that list: [the word or a whole entry, its name, what it does, heading, "", other words].
 func all_words(part: String) -> Array:
 	var all := []
-	var under: Array = UNDER.duplicate()
+	var under: Array = UNDER.map(_heading_of)
 	for one in tell.menu(part):
 		if one.word in ["all", "any", "not"]:
 			continue
-		if not one.under in under:
-			under.append(one.under)
-		all.append([one.word, one.text, window.means(str(tell.about(one.word, part).get("says", ""))).get_slice(". ", 0), one.under, "", look.words.get("map.also." + one.word, "")])
+		var heading := _heading_of(one.under)
+		if not heading in under:
+			under.append(heading)
+		all.append([one.word, one.text, window.means(str(tell.about(one.word, part).get("says", ""))).get_slice(". ", 0), heading, "", look.words.get("map.also." + one.word, "")])
 	if part == "steps":
 		# Whoever wants men to attack looks for "attack", not for "give an order".
 		for n in mission.words.get("orders", {}):
 			var order: Dictionary = mission.words.orders[n]
 			if not order.get("soon", false):
-				all.append([window._details.mission_details.order_for({"order": null}, n), say("steps.order", {"what": look.say("eye.order." + n)}), str(order.get("says", "")).get_slice(". ", 0), ORDERS, "", look.words.get("map.also.order." + n, "")])
+				all.append([window._details.mission_details.order_for({"order": null}, n), say("steps.order", {"what": look.say("eye.order." + n)}), str(order.get("says", "")).get_slice(". ", 0), _heading_of(ORDERS), "", look.words.get("map.also.order." + n, "")])
 		for n in mission.all_of("own_steps"):
 			if "own_steps." + str(n) != id:
 				all.append([{"use": str(n)}, mission.title("own_steps." + str(n)), "", say("under.own")])
@@ -616,6 +640,7 @@ func add_step(list: String, at: int, near: Rect2) -> void:
 		if entry.has("countdown") and entry.countdown == null and not mission.ids("values").any(func(v: String) -> bool: return str(mission.entry(v).get("type")) == "number"):
 			_first_countdown(list, at)
 		elif mission.insert(trigger, list, at, [entry]):
+			window.quick.comes_later(entry)
 			_choose_step("%s.%d" % [list, at])
 			next_blank("%s.%d" % [list, at]))
 

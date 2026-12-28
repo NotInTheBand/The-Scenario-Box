@@ -173,7 +173,7 @@ A goal is what the player sees as their task. When all goals that are needed are
 | Keep alive | A person or a group must not die. |
 | Decided by the story | Only a trigger finishes it or lets it fail. Give it an area if there is one, so that its sign stands there. |
 
-The quick way: choose an area, a group or a person on the map and press G. New goal shows all that could be one, so write a few letters of what you want.
+The quick way: choose an area, a group or a person on the map and press G. New goal shows all that could be one, so write a few letters of what you want. With several enemy groups chosen, G makes one goal: all of them have to be destroyed.
 
 - One or two goals at a time are enough. Open the next one when the first is done: choose the first one and press G, or The next goal.
 - The page of goals shows the way through the mission. Under each goal stand the triggers that have to do with it, and When it is reached adds one.
@@ -232,7 +232,7 @@ You can look at a trigger as sentences, as nodes or as script. All three show th
 4. When the guards notice somebody, the reserve comes.
 5. When the men to be saved are gone, the mission is lost, and it says why.
 
-When there are many, choose several with Ctrl or Shift and give them one folder. If three trucks do the same, write the triggers for one, choose them and press The same for others.
+When there are many, choose several with Ctrl or Shift and give them one folder. If three trucks do the same, write the triggers for one, choose them and press The same for others. It works between two sides, too: what West gets for holding the town, East gets for holding it, once you choose East's group there.
 
 ## Talks
 <!-- here: talks -->
@@ -346,7 +346,7 @@ A role is a place for one player: who they are, which groups they lead, and what
 - Everybody can read the texts of all roles in the lobby, so don't put a secret there.
 - First give each role a group. Choose it under **Groups that this role leads**.
 - **Play as this role** starts the battle with you in it, so you can try each side of a mission for several people by yourself.
-- For players against each other, open the settings of the mission and let a player lead the other side, too. It gets a role by itself. Then each side needs a goal, and a new goal asks whose it is. **Play it through** in the dry run shows for one side after the other that it can win.
+- For players against each other, open the settings of the mission and let a player lead the other side, too. It gets a role by itself. Then each side needs a goal, and a new goal asks whose it is. **Play it through** in the dry run shows for one side after the other that it can win. What somebody says and what stands on the screen says for whom it is, and a button beside it answers that: for both, or only for one.
 - Say what happens if nobody takes a role. Another player can lead its groups, the game's AI can, or they aren't there.
 - A choice asks what the player brings along. Under each answer you add the groups that are only there if it was picked. **A new one, placed on the map** makes one right there. A trigger can ask for the answer, too.
 
@@ -387,7 +387,7 @@ Players pick the difficulty before the battle. Normal is what you built. What ea
 - My own lets you change the numbers. 100 percent changes nothing.
 - Below each level you can write one sentence that the player reads before choosing, such as "A second truck comes". Leave it empty and the player reads ours.
 - Only normal takes the choice away.
-- One more group on Hard is often better than higher numbers. Choose which group it is like: it comes with that one, and whoever waits until that one is gone waits for both. Then move it on the map or change its units. For any other group, choose on the right on which levels it is there.
+- One more group on Hard is often better than higher numbers. Choose which group it is like: it comes with that one, and whoever waits until that one is gone waits for both. If the first is a guard whose shout raises the alarm, so is the new one. Then move it on the map or change its units. For any other group, choose on the right on which levels it is there.
 - In the dry run, What players picked has the levels, too.
 - Play it: Hard starts the mission on that level.
 
@@ -431,7 +431,7 @@ Then let somebody else play it and watch without explaining anything. Nothing te
 
 Dry run, or F6, plays only the triggers, on the map and within seconds. An order takes as long as its way, and everybody goes around water and cliffs. If no road, bridge or ford leads across, the group stays where it is and the dry run tells you. Groups that the game's AI leads go for the nearest enemies. From a list or a trigger it opens where the mission takes place, and F shows the whole map. Next thing goes on until something happens. Click a group to let it notice somebody, lose men or arrive somewhere. What a player can call for has a button on the right while it can be pressed. The right side tells what each trigger did, and what the others still wait for.
 
-Play it through does the players' part for you. It goes from goal to goal the straight way and tells whether the mission can come to a good end, and which triggers never ran. If one waited in an area, it says how far everybody passed from it. How the fight goes it can't know, so it only counts who meets whom. It also says when players hear and see nothing for minutes, and what happens to somebody who just stands there. Try it after every larger change. To go another way, drag a group on the map to where the player would take it.
+Play it through does the players' part for you. It goes from goal to goal the straight way and tells whether the mission can come to a good end, and which triggers never ran. If one waited in an area, it says how far everybody passed from it. If a goal is still open when players have won, it stands below the ending in every dry run, with a button that mends it. It also says when a clock leaves hardly any time for a fight. How the fight goes it can't know, so it only counts who meets whom. It also says when players hear and see nothing for minutes, and what happens to somebody who just stands there. Try it after every larger change. To go another way, drag a group on the map to where the player would take it.
 
 Choose 1× with sound to hear it as well: the voices, the music and the sounds around, at the pace of the battle. Move the map to hear a sound at a place from closer by or from far away.
 

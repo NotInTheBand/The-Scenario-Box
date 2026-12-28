@@ -44,6 +44,7 @@ The user has listened to a film of all of it (December 28) and likes the noises 
 - [ ] A person has listened to it in the game: everything is heard, voices are understood beside the rest and beside the game's own sounds, and nothing is unpleasant.
 - [ ] Sounds stop in the pause menu, after "Start over" and on the way to the main menu, as they should.
 - [ ] The user's music is in `scenario_box/music/`: every .ogg, .mp3, .wav or .qoa there is offered in the tab Music as "ready-made", called by its file name, so call the files as makers should read them. Nothing else has to be changed. Before that: its licence allows it here and is named in `README.md`, and each file has at most 4 MB (four minutes at 128 kbit/s), or it isn't sent to joining players. The folder is part of every download, so look at the size, too. Without files nothing of it shows.
+- [ ] Decided whether 0.1.0 brings ready-made sounds. The ones made in code are out again. Files of the user go into `scenario_box/sounds`, named as its `README.md` says: `rain`, `wind`, `thunder`, `guns`, `birds`, `crickets`, `water`, `fire`, `siren`, `bell`, `static`, as `.ogg`, `.mp3`, `.wav` or `.qoa`, and `thunder_1`, `thunder_2` if there are several. The editor then offers them by itself. Without any, makers bring their own, and nothing is missing.
 - [ ] A maker drops recordings of their own onto the window in the game, and they arrive.
 
 ### What belongs to the player

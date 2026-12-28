@@ -594,6 +594,13 @@ func _begin_in_the_middle(from: Dictionary) -> void:
 			if was.get("aim", "") is Array or was.get("aim", "") != "":
 				message["at" if was.aim is Array else "place"] = was.aim
 			_carry_out(message)
+	for p in from.dead:
+		_people[p] = null            # also of a group that is gone as a whole
+	for n in from.get("began", {}):  # what counts for "half of them" and "gone", also for whoever has nobody left
+		if _groups.has(n):
+			_groups[n].men_at_start = int(from.began[n][0])
+			_groups[n].vehicles_at_start = int(from.began[n][1])
+			_groups[n].sent = true
 	for p in from.protected:
 		people.protect(p, from.protected[p])
 	is_ = Is.RUNNING
@@ -1253,8 +1260,11 @@ func _write_notes(place: String, states: Dictionary) -> String:
 # This moment in the shape that `moment` in story/dry_run.gd gives.
 func _moment(engine: Dictionary) -> Dictionary:
 	var there := {}
+	var began := {}
 	for n in _groups:
 		var g: Dictionary = group(n)
+		if _groups[n].sent:
+			began[n] = [g.men_at_start, g.vehicles_at_start]
 		if g.men <= 0 and g.vehicles <= 0:
 			continue
 		var at := _middle_of(n)
@@ -1263,7 +1273,7 @@ func _moment(engine: Dictionary) -> Dictionary:
 	for p in _people:
 		if person(p) != "dead":
 			protected[p] = people.how(p)
-	return {"clock": _clock, "engine": engine, "groups": there, "dead": _people.keys().filter(func(p): return person(p) == "dead"), "protected": protected,
+	return {"clock": _clock, "engine": engine, "groups": there, "dead": _people.keys().filter(func(p): return person(p) == "dead"), "protected": protected, "began": began,
 		"said": said_so_far.call() if said_so_far.is_valid() else []}
 
 

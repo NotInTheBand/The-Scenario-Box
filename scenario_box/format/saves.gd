@@ -203,6 +203,7 @@ func read_notes(place: String) -> Dictionary:
 
 static func _is_from(from: Dictionary) -> bool:
 	return FROM.keys().all(func(n): return typeof(from.get(n)) == FROM[n]) and is_finite(from.clock) and from.clock >= 0.0 and from.get("said") is Array and from.said.all(func(x): return x is Dictionary) and from.dead.all(func(p): return p is String) \
+		and from.get("began", {}) is Dictionary and from.get("began", {}).values().all(func(x): return x is Array and x.size() == 2 and x.all(func(y): return y is int and y >= 0 and y < 10000)) \
 		and from.protected.keys().all(func(p): return p is String and from.protected[p] is String) \
 		and from.groups.keys().all(func(n): return n is String and from.groups[n] is Dictionary and _is_from_group(from.groups[n]) \
 			and from.engine.get("groups") is Dictionary and from.engine.groups.get(n) is Dictionary and from.engine.groups[n].get("owner") is String)

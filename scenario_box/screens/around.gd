@@ -15,12 +15,16 @@ const TAIL := 0.25                   # seconds in which one goes that the next o
 const SHORTEST := 0.1                # seconds from one file to the next, however short it is
 const STEPS := 1500                  # files that may be gone through in a frame, by all together, for whoever comes hours later
 const HIGH_UP := 0.4                 # how much of the camera's height counts as distance
+const SLOWEST := 0.8                 # `speed` in a message, so that ten steps out of three files don't sound alike. It is higher or lower with it, too
+const FASTEST := 1.25
 const EVERY := 1.0                   # seconds of battle until it is told anew where a moving one is
 const TOO_FAR := 150.0               # metres in that time: it was set down somewhere else and doesn't glide there
 const TO_ONE_SIDE := 60.0            # metres from its edge at which a place is heard fully from one side
+const ONE_SIDE := 0.8                # what that means for whoever listens somewhere with `side`: 5 times as loud there as on the other
 
 var bus := "Master"
-var ear := Callable()                # where one listens, if no camera of this window looks: () -> {at, high}. Then no side is heard
+var ear := Callable()                # where one listens, if not at the camera: () -> {at, high}. Then no side is heard, except with `side`: true,
+									 # as it is on the screen, and `wide`, the metres at which it is heard fully from there
 var before := Callable()             # called before something plays, to have the channel ready
 
 var _all := []
@@ -29,6 +33,7 @@ var _own_time := 0.0                 # for a briefing and an ending, where no ba
 var _since_step := 0.0
 var _still := false
 var _steps := STEPS
+var _turned: Variant = null          # with `side`: {right, ahead} on the ground as the screen has them, and `by`, whose ears Godot takes
 
 
 func _ready() -> void:
@@ -66,7 +71,7 @@ func play(message: Dictionary, entry: Dictionary, streams: Array, with_battle :=
 		"rounds": (1 << 40) if is_same(again, true) else int(clampf(_number(again, 1.0), 1.0, 1000.0)), "pause": pause, "pause_up_to": maxf(seconds(entry.get("pause_up_to")), pause),
 		"dice": RandomNumberGenerator.new(), "order": [], "last": -1, "stream": null, "begins": starts, "until": starts, "endless": false,
 		"spot": spot, "there": spot, "speed_there": 0.0, "radius": clampf(_number(message.get("radius"), 0.0), 0.0, 100000.0) if spot != null else 0.0, "reach": clampf(_number(entry.get("reach"), 200.0), 1.0, 100000.0),
-		"loud": 0.0 if fade > 0.0 and now < starts + fade else loud, "wanted": loud, "speed": loud / fade if fade > 0.0 else INF, "ends": false, "player": null}
+		"loud": 0.0 if fade > 0.0 and now < starts + fade else loud, "wanted": loud, "speed": loud / fade if fade > 0.0 else INF, "ends": false, "pace": clampf(_number(message.get("speed"), 1.0), SLOWEST, FASTEST), "player": null, "beside": false}
 	e.dice.seed = int(_number(message.get("seed"), n))
 	if streams.size() == 1 and e.pause_up_to <= 0.0 and is_same(again, true) and long(streams[0]) >= streams[0].get_length():
 		e.stream = looped(streams[0])            # by itself, so that nobody hears where it begins anew
@@ -149,7 +154,8 @@ func _process(passed: float) -> void:
 	_since_step += passed
 	_own_time += passed
 	_still = _since_step > STANDS_STILL
-	var from: Variant = ear.call() if ear.is_valid() else _ear()
+	var from: Variant = _place(ear.call()) if ear.is_valid() else _ear()
+	_turned = _turn() if from != null and from.get("side", false) else null
 	var wanted := []
 	_steps = STEPS
 	for e: Dictionary in _all.duplicate():
@@ -175,7 +181,7 @@ func _process(passed: float) -> void:
 			continue
 		if e.spot != null and e.spot != e.there:
 			e.spot = e.spot.move_toward(e.there, e.speed_there * passed) if is_finite(e.speed_there) else e.there
-			if e.player is Node3D:
+			if e.player is Node3D and not e.beside:
 				e.player.position = e.spot
 		e["now"] = e.loud * nearness(e, from) if e.stream != null and now >= e.begins else 0.0
 		if e.now > TOO_QUIET:
@@ -190,10 +196,34 @@ func _process(passed: float) -> void:
 	for e: Dictionary in wanted:
 		if e.player == null and not (e.with_battle and _still) and not e.ends:
 			_begin(e, _now(e.with_battle))
+		elif e.player != null and e.spot != null and (e.beside != (_turned != null) or (e.player is Node3D) != (_turned != null or not ear.is_valid())) and not e.player.stream_paused:
+			_other_ears(e)
 		if e.player != null:
 			e.player.volume_linear = maxf(e.now * gain_of(e.stream), 0.0001)
-			if e.player is Node3D:
+			if e.beside and _turned != null:
+				_put_beside(e, from)
+			elif e.player is Node3D and not e.beside:
 				e.player.panning_strength = clampf(e.away / TO_ONE_SIDE, 0.0, 1.0)
+
+
+# Listens somewhere else from now on, so that it needs another player, or only another place.
+func _other_ears(e: Dictionary) -> void:
+	if e.player is Node3D and (_turned != null or not ear.is_valid()):
+		e.beside = _turned != null
+		e.player.position = e.spot
+		return
+	_silence(e, TAIL)
+	_begin(e, _now(e.with_battle))
+
+
+# Godot hears it from the camera, so it is put beside the camera, in the direction in which it lies from the one who listens.
+# Only the direction counts there. Worked out on the ground, or somebody who looks down steeply hears everything at the very side.
+func _put_beside(e: Dictionary, from: Dictionary) -> void:
+	var way := Vector3(e.spot.x - from.at.x, 0.0, e.spot.z - from.at.z)
+	var there := Vector3(way.dot(_turned.right), 0.0, -way.dot(_turned.ahead))
+	there = there.normalized() if there.length() > 0.01 else Vector3.FORWARD
+	e.player.position = _turned.by.origin + _turned.by.basis.orthonormalized() * there * 10.0
+	e.player.panning_strength = clampf(e.away / from.wide, 0.0, 1.0) * ONE_SIDE / clampf(ProjectSettings.get_setting("audio/general/3d_panning_strength", 0.5), 0.1, 1.0)
 
 
 # From one file to the next, until the one is found that plays now. False when it was the last.
@@ -213,7 +243,7 @@ func _go_on(e: Dictionary, now: float) -> bool:
 		e.last = e.order.pop_front()
 		e.stream = e.streams[e.last]
 		e.begins = e.until
-		e.until += maxf(long(e.stream), SHORTEST)
+		e.until += maxf(long(e.stream) / e.pace, SHORTEST)
 	return true
 
 
@@ -236,7 +266,7 @@ static func _order_of(e: Dictionary) -> Array:
 
 func _begin(e: Dictionary, now: float) -> void:
 	var from: float = maxf(now - e.begins, 0.0)
-	var length := long(e.stream)
+	var length: float = long(e.stream) / e.pace
 	if e.endless:
 		from = fmod(from, length)
 	elif from > length - 0.05:
@@ -244,7 +274,8 @@ func _begin(e: Dictionary, now: float) -> void:
 	if before.is_valid():
 		before.call()
 	var made: Node
-	if e.spot == null or ear.is_valid():
+	e.beside = e.spot != null and _turned != null
+	if e.spot == null or ear.is_valid() and not e.beside:
 		made = AudioStreamPlayer.new()
 	else:
 		made = AudioStreamPlayer3D.new()         # only for the side it comes from. How loud it is, is worked out here
@@ -257,7 +288,8 @@ func _begin(e: Dictionary, now: float) -> void:
 	made.bus = bus
 	made.volume_linear = maxf(e.now * gain_of(e.stream), 0.0001)
 	add_child(made)
-	made.play((from if from > 0.15 else 0.0) + e.stream.get_meta("from", 0.0))      # what begins now is heard from its very start
+	made.pitch_scale = e.pace
+	made.play((from * e.pace if from > 0.15 else 0.0) + e.stream.get_meta("from", 0.0))      # what begins now is heard from its very start
 	e.player = made
 
 
@@ -297,6 +329,27 @@ func _ear() -> Variant:
 	if listener != null:
 		return {"at": listener.global_position, "high": maxf(camera.global_position.y - listener.global_position.y, 0.0) if camera != null else 0.0}
 	return {"at": camera.global_position, "high": 0.0} if camera != null else null
+
+
+# What `ear` says, or null if it is no place.
+static func _place(said: Variant) -> Variant:
+	if not said is Dictionary or not said.get("at") is Vector3 or not said.at.is_finite():
+		return null
+	return {"at": said.at, "high": _number(said.get("high"), 0.0), "side": is_same(said.get("side"), true), "wide": clampf(_number(said.get("wide"), TO_ONE_SIDE), 1.0, 10000.0)}
+
+
+# Which way right and ahead are on the ground for whoever looks at the screen. null without a camera: then no side can be heard.
+func _turn() -> Variant:
+	var view := get_viewport()
+	var camera := view.get_camera_3d() if view != null else null
+	if camera == null:
+		return null
+	var right := camera.global_basis.x * Vector3(1, 0, 1)
+	if right.length() < 0.01:
+		return null                          # it lies on its side
+	right = right.normalized()
+	var ears: Node3D = view.get_audio_listener_3d()
+	return {"right": right, "ahead": Vector3.UP.cross(right), "by": (ears if ears != null else camera).global_transform}
 
 
 # --- Small things ------------------------------------------------------------------------------------

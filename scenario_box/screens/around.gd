@@ -13,7 +13,7 @@ const STANDS_STILL := 0.3            # seconds without a step of the battle unti
 const TOO_QUIET := 0.004             # of full loudness
 const TAIL := 0.25                   # seconds in which one goes that the next one takes over from
 const SHORTEST := 0.1                # seconds from one file to the next, however short it is
-const STEPS := 5000                  # files that may be gone through in a frame, for whoever comes hours later
+const STEPS := 1500                  # files that may be gone through in a frame, by all together, for whoever comes hours later
 const HIGH_UP := 0.4                 # how much of the camera's height counts as distance
 const EVERY := 1.0                   # seconds of battle until it is told anew where a moving one is
 const TOO_FAR := 150.0               # metres in that time: it was set down somewhere else and doesn't glide there
@@ -27,6 +27,7 @@ var _time := -1.0                    # of the battle
 var _own_time := 0.0                 # for a briefing and an ending, where no battle runs
 var _since_step := 0.0
 var _still := false
+var _steps := STEPS
 
 
 func _ready() -> void:
@@ -149,6 +150,7 @@ func _process(passed: float) -> void:
 	_still = _since_step > STANDS_STILL
 	var ear: Variant = _ear()
 	var wanted := []
+	_steps = STEPS
 	for e: Dictionary in _all.duplicate():
 		var holds: bool = e.with_battle and _still and not e.ends
 		if e.player != null and e.player.stream_paused != holds:
@@ -195,9 +197,10 @@ func _process(passed: float) -> void:
 
 # From one file to the next, until the one is found that plays now. False when it was the last.
 func _go_on(e: Dictionary, now: float) -> bool:
-	for i in STEPS:
-		if now < e.until:
-			return true
+	while now >= e.until:
+		if _steps <= 0:
+			return true                          # goes on with it in the next frame
+		_steps -= 1
 		if e.order.is_empty():
 			if e.rounds <= 0:
 				return false
@@ -317,6 +320,8 @@ static func gain_of(stream: AudioStream) -> float:
 
 ## The same sound, but it begins anew by itself.
 static func looped(stream: AudioStream) -> AudioStream:
+	if stream.has_meta("looped"):
+		return stream.get_meta("looped")         # one copy for all who play it, because a recording can be large
 	var own: AudioStream = stream.duplicate()
 	if own is AudioStreamWAV:
 		own.loop_mode = AudioStreamWAV.LOOP_FORWARD
@@ -324,6 +329,7 @@ static func looped(stream: AudioStream) -> AudioStream:
 		own.loop_end = int(stream.get_length() * stream.mix_rate)
 	elif "loop" in own:
 		own.loop = true
+	stream.set_meta("looped", own)
 	return own
 
 

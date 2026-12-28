@@ -2388,6 +2388,10 @@ func _follow(n: String, o: Dictionary) -> void:
 		o.again = false
 	elif last and o["do"] in ["move", "hold", "withdraw"] and left <= reach + ALMOST and _clock - o.gained > HALTED:
 		_arrive(n, o)
+	# The same for an attack once there is nobody left to fight. A few men at the edge of the place would try for minutes to
+	# get in, and the attack counted as failed in the end (seen in the real game, December 2026).
+	elif last and o["do"] == "attack" and left <= reach + ALMOST and _clock - o.gained > STILL and _enemies_in(n, at, reach + ALMOST) == 0:
+		_arrive(n, o)
 	else:
 		_ask_if_stuck(n, o)
 

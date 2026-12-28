@@ -152,6 +152,21 @@ func try() -> void:
 	got = _answer()
 	_check("halted in front of an enemy: %s" % [got], got[1] == "stuck" and got[2] > 340 and got[2] < 380)
 
+	_begin(24, 100)
+	_give("attack")
+	got = _answer()
+	_check("at the edge of a place that nobody holds any more, it is taken: %s" % [got], got[0] == "done" and got[2] > 55 and got[2] < 75)
+
+	_begin(24, 28)
+	_give("attack")
+	got = _answer()
+	_check("but not with an enemy still beside it: %s" % [got], got[1] == "stuck")
+
+	_begin(40, 5000)
+	_give("attack")
+	got = _answer()
+	_check("and not from further away: %s" % [got], got[1] == "stuck")
+
 	_begin(300, 5000)
 	_give("move")
 	got = _answer()

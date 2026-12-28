@@ -111,7 +111,7 @@ Every order has an `"id"`, a number that only rises. The game layer answers each
 | `do` | Done when |
 | --- | --- |
 | `move`, `withdraw` | Most of the group is in the place, or at the end of the path |
-| `attack` | Most are there, and no enemy who can fight is |
+| `attack` | Most are there, and no enemy who can fight is. Or their middle is within 12 m of the place, no enemy who can fight is that close to it, and they have come no nearer for a minute |
 | `hold` | They have reached it. They go on holding |
 | `stop` | At once. They stop where they are and defend themselves. Whoever rides in a vehicle stays aboard; the vehicle is a group of its own |
 | `ride` | Everyone who can is aboard `vehicle` (a group). Whoever finds no seat stays behind. Whoever sits in another vehicle gets out of it first |

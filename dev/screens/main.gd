@@ -816,12 +816,11 @@ func _pause(data: Dictionary) -> void:
 				return b.get_global_rect().get_center()
 		return Vector2(-1, -1)
 	var bar_ := func() -> Rect2: return screens._pause._bar.get_parent().get_global_rect()
-	var button := Rect2(bar_.call().position + Vector2(-60, 4), Vector2(80, 26))
-	var room: float = bar_.call().position.x - 12.0
+	var button := Rect2(bar_.call().position + Vector2(-60, -4), Vector2(80, 26))
 	screens._pause.in_the_way = func() -> Rect2: return button
 	screens._pause._make_way()
 	await _wait(0.1)
-	_check("the bar goes aside for DefiladeSE's button, as far as there is room", bar_.call().position.x >= button.end.x or room < 28.0)
+	_check("the bar goes aside for DefiladeSE's button, or below it where there is no room", not bar_.call().intersects(button))
 	_check("and stays in the window", bar_.call().end.x <= get_viewport().get_visible_rect().size.x)
 	screens._pause.in_the_way = Callable()
 	screens._pause._make_way()

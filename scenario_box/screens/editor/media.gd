@@ -4,12 +4,13 @@ extends Control
 ##
 ## A file is written when it is added, a mission only when it is saved. So a mission that has no folder yet is saved first.
 
-const PICTURES := ["png", "jpg", "jpeg"]
 const MEDIA := ["ogg", "mp3", "wav", "png"]     # as in reader.gd
-## The tabs and their files. Each has `media` and fill(all), and may have came(files): files came into the pack, how many of them found their place?
+## The tabs and their files. Each has `media` and fill(all), and may have came(files): files came into the pack, how many of them found
+## their place?
 const TABS := {"voices": "voices", "music": "media_music", "around": "media_around", "files": "media_files"}
 const SHOWN_IN := {"music": "music", "sounds": "around"}     # part of the mission -> the tab that opens with one of it
 const MOST_AT_ONCE := 200
+const MOST_TOGETHER := 256 * 1024 * 1024     # bytes that come in at once
 const FACE := Vector2(52, 62)
 
 var sheet: Control
@@ -61,9 +62,14 @@ func tools() -> Array:
 
 
 func left() -> void:
+	hush()
+
+
+## A queue of music or a sound that a maker listens to ends.
+func hush() -> void:
 	for one in _tabs.values():
-		if one.has_method("left"):
-			one.left()
+		if one.has_method("stop"):
+			one.stop()
 
 
 func hint() -> String:
@@ -92,10 +98,11 @@ func tab(which: String) -> RefCounted:
 
 func show_tab(which: String) -> void:
 	_shown = _shown and open_tab == which
+	if which != open_tab:
+		hush()
 	open_tab = which
 	if window.desk.chosen.any(func(id: String) -> bool: return SHOWN_IN.get(mission.part_of(id), which) != which):
 		window.desk.choose([])                   # it is on the tab that was left
-	left()
 	sheet.fill()
 	window._fill_list()
 
@@ -173,6 +180,7 @@ func play_button(file: Variant, loudness: Variant = 100) -> Button:
 ## Plays a file of the pack, or stops it when it is playing.
 func play(file: Variant, loudness: Variant = 100) -> void:
 	var sound: Node = window.sound
+	hush()
 	if sound.is_talking() and _playing == file:
 		sound.let_go()
 		return
@@ -180,6 +188,19 @@ func play(file: Variant, loudness: Variant = 100) -> void:
 	sound.volumes.voices = clampf(float(loudness), 1.0, 100.0) if loudness is float or loudness is int else 100.0
 	if not sound.say_line(files.media_reader.sound(files.pack_reader(), file), "near", 0.0, false):
 		sheet.desk.tell(say("media.cant_play"))
+
+
+## The same from this second on, counted from where it begins to be heard.
+func play_from(file: String, at: float) -> void:
+	window.sound.let_go()
+	_playing = file
+	window.sound.volumes.voices = 100.0
+	window.sound.say_line(files.media_reader.sound(files.pack_reader(), file), "near", at, false)
+
+
+## The file that `play` played last.
+func playing() -> String:
+	return _playing
 
 var _playing := ""
 
@@ -214,26 +235,28 @@ static func _files_in(value: Variant, by: String, into: Dictionary, deep: int) -
 func voice_button(voice: Variant, done: Callable) -> Button:
 	var made: Button = sheet.parts.button("", Callable(), "sound", say("talk.voice", {"file": look.plain(voice.get_file(), 48)}) if voice is String else say("talk.no_voice"))
 	made.get_meta("sign").colour = look.ACCENT if voice is String else look.FAINT
-	made.pressed.connect(func() -> void: choose(made.get_global_rect(), "sound", voice, done))
+	made.pressed.connect(func() -> void: choose(made.get_global_rect(), "sound", voice, done, true, true))
 	return made
 
 
 # --- Files come and go ---------------------------------------------------------------------------
 
-## `done` gets the names of the files in the pack, if any came.
-func ask_for_files(done := Callable(), only := "") -> void:
+## `done` gets the name of the file in the pack, if one came, or with `several` a list of names. `speaks`: it is for something that
+## somebody says.
+func ask_for_files(done := Callable(), only := "", speaks := false, several := false) -> void:
 	_when_saved(func() -> void:
 		if is_instance_valid(_asked):
 			_asked.queue_free()
 		_asked = FileDialog.new()
 		_asked.access = FileDialog.ACCESS_FILESYSTEM
-		_asked.file_mode = FileDialog.FILE_MODE_OPEN_FILES if not done.is_valid() else FileDialog.FILE_MODE_OPEN_FILE
+		_asked.file_mode = FileDialog.FILE_MODE_OPEN_FILES if several or not done.is_valid() else FileDialog.FILE_MODE_OPEN_FILE
 		_asked.title = say("media.add")
-		var kinds: Array = {"sound": files.reader_script().SOUNDS, "png": PICTURES}.get(only, files.reader_script().SOUNDS + PICTURES)
+		var about: GDScript = window.late.call("edit/take_in.gd")
+		var kinds: Array = {"sound": about.SOUNDS, "png": about.PICTURES}.get(only, about.SOUNDS + about.PICTURES)
 		_asked.filters = [", ".join(kinds.map(func(k: String) -> String: return "*." + k))]
 		_asked.current_dir = _last_folder if _last_folder != "" else OS.get_system_dir(OS.SYSTEM_DIR_DOCUMENTS)
-		_asked.files_selected.connect(func(some: PackedStringArray) -> void: add_files(some, done))
-		_asked.file_selected.connect(func(one: String) -> void: add_files([one], done))
+		_asked.files_selected.connect(func(some: PackedStringArray) -> void: add_files(some, done, speaks, several))
+		_asked.file_selected.connect(func(one: String) -> void: add_files([one], done, speaks, several))
 		window.add_child(_asked)
 		_asked.popup_centered_clamped(Vector2i(900, 600), 0.9))
 
@@ -253,20 +276,31 @@ func _when_saved(then: Callable) -> void:
 		window.ask_people(say("media.save_first"), say("media.save_first_text"), [[say("media.save"), window.save.bind(then)], [say("pick.cancel"), Callable()]])
 
 
-## Takes files from the maker's PC into the pack. What is there under the same name is replaced only if they say so.
-func add_files(some: Array, done := Callable()) -> void:
+## Takes files from the maker's PC into the pack. They are looked through beside the window. What is there under the same name is
+## replaced only if they say so.
+func add_files(some: Array, done := Callable(), speaks := false, several := false) -> void:
+	if not done.is_valid() and "voices" in _who_gets() and tab("voices").takes(some.slice(0, MOST_AT_ONCE)):
+		return
+	add_as_files(some, done, speaks, several)
+
+
+## The same without asking whether they are clips for lines.
+func add_as_files(some: Array, done := Callable(), speaks := false, several := false) -> void:
 	some = some.slice(0, MOST_AT_ONCE)
-	if not some.is_empty():
-		_last_folder = str(some[0]).get_base_dir()
+	if some.is_empty():
+		return
+	_last_folder = str(some[0]).get_base_dir()
+	work(some, func(all: Array) -> void: _looked_through(all, done, speaks, several))
+
+
+func _looked_through(all: Array, done: Callable, speaks: bool, several: bool) -> void:
 	files.look_again()
-	if not done.is_valid() and "voices" in _who_gets() and tab("voices").takes(some):
-		return
-	var there := some.filter(func(path: String) -> bool: return files.is_other_media(path))
+	var there := all.filter(files.is_other_media)
 	if there.is_empty():
-		_add(some, false, done)
+		_add(all, false, done, speaks, several)
 		return
-	window.ask_people(say("media.there"), say("media.there_text", {"names": ", ".join(there.slice(0, 5).map(func(path: String) -> String: return files.media_name(path).get_file())) + (" …" if there.size() > 5 else "")}),
-		[[say("media.replace"), _add.bind(some, true, done)], [say("media.keep_both"), _add.bind(some, false, done)], [say("pick.cancel"), Callable()]])
+	window.ask_people(say("media.there"), say("media.there_text", {"names": ", ".join(there.slice(0, 5).map(func(x: Dictionary) -> String: return files.media_name(x.path, x.kind).get_file())) + (" …" if there.size() > 5 else "")}),
+		[[say("media.replace"), _add.bind(all, true, done, speaks, several)], [say("media.keep_both"), _add.bind(all, false, done, speaks, several)], [say("pick.cancel"), Callable()]])
 
 
 # The tabs that hear of new files. What is dropped onto the open one with music or sounds is meant for that, not for a line.
@@ -275,38 +309,114 @@ func _who_gets() -> Array:
 	return [open_tab] if is_visible_in_tree() and open_tab in ["music", "around"] and open_tab in all else all
 
 
-func _add(some: Array, replace: bool, done: Callable) -> void:
+func _add(all: Array, replace: bool, done: Callable, speaks: bool, several: bool) -> void:
 	window.sound.let_go()
 	var came := []
 	var wrong := []
-	for path in some:
-		var file: String = files.add_media(path, replace)
+	var evened := {}
+	for x in all:
+		var is_new: bool = x.why == "" and not FileAccess.file_exists(files.folder.path_join(files.media_name(x.path, x.kind))) or files.is_other_media(x)
+		var file: String = files.put_media(x, replace)
 		if file != "":
 			came.append(file)
+			if is_new and not x.evened.is_empty():
+				evened[file] = x.evened
 		else:
-			wrong.append("%s: %s" % [look.plain(str(path).get_file(), 48), say(files.why) if files.why.begins_with("media.") else files.why])
+			wrong.append("%s: %s" % [look.plain(str(x.path).get_file(), 48), say(files.why) if files.why.begins_with("media.") else files.why])
 	files.look_again()
-	var found := 0
+	var found := []             # what somebody says
+	var found_a_place := 0
 	if done.is_valid():
 		if not came.is_empty():
-			done.call(came[0])
+			done.call(came if several else came[0])
+			found = [came[0]] if speaks else []
 	else:
+		var places := 0
 		for which in _who_gets():
-			found += tab(which).came(came)
+			places += tab(which).came(came)
+		found_a_place = places
+		var said: Array = tab("files").voices()
+		found = came.filter(func(file: String) -> bool: return file in said)
+	# Only what somebody says is evened out by itself: music and noises may be as soft as they are.
+	for file in evened.keys():
+		if not file in found:
+			evened.erase(file)
+	if not evened.is_empty():
+		files.set_clips(evened)
 	window._wait_check = 0.0
 	if visible:
 		fill()
 	if not wrong.is_empty():
 		window.ask_people(say("media.not_added", {"count": wrong.size()}), "\n".join(wrong.slice(0, 6)) + ("\n…" if wrong.size() > 6 else ""), [[say("close"), Callable()]])
 	elif not came.is_empty():
-		sheet.desk.tell(say("media.came_found" if found > 0 else "media.came", {"count": came.size(), "found": found}))
+		sheet.desk.tell(say("media.came_found" if found_a_place > 0 else "media.came", {"count": came.size(), "found": found_a_place}) + (" " + say("clip.evened", {"count": evened.size()}) if not evened.is_empty() else ""))
+
+
+# --- Work beside the window ----------------------------------------------------------------------
+
+var _job := {}                      # {"id", "count", "done", "out", "stop", "of", "since"} while something is looked through
+
+## Looks through these files on the PC, several at once (`from_file` in edit/take_in.gd), and calls `then` with all that came out, in
+## their order. What was begun before is given up.
+func work(paths: Array, then: Callable) -> void:
+	_drop_work()
+	var job := {"count": paths.size(), "then": then, "out": [], "stop": false, "of": files.folder, "since": Time.get_ticks_msec()}
+	job.out.resize(paths.size())
+	var lock := Mutex.new()
+	var taker: RefCounted = files.taker(paths.any(func(path: String) -> bool: return window.late.call("edit/take_in.gd").needs_m4a(path)))
+	taker.stopped = func() -> bool: return job.stop
+	var room := [MOST_TOGETHER]
+	job["id"] = WorkerThreadPool.add_group_task(func(i: int) -> void:
+		if job.stop:
+			return
+		var x: Dictionary = taker.from_file(paths[i])
+		lock.lock()
+		room[0] -= x.data.size()
+		if room[0] < 0 and x.why == "":
+			x.why = "media.too_much"
+			x.data = PackedByteArray()
+		job.out[i] = x
+		lock.unlock(), paths.size(), clampi(OS.get_processor_count() - 1, 1, 4), true)
+	_job = job
+	set_process(true)
+
+
+func is_working() -> bool:
+	return not _job.is_empty()
+
+
+func _process(_seconds: float) -> void:
+	if _job.is_empty():
+		set_process(false)
+		return
+	if not WorkerThreadPool.is_group_task_completed(_job.id):
+		if Time.get_ticks_msec() - _job.since > 500:
+			window.toast(say("clip.working", {"done": WorkerThreadPool.get_group_processed_element_count(_job.id), "count": _job.count}), 2.0)
+		return
+	WorkerThreadPool.wait_for_group_task_completion(_job.id)
+	var job := _job
+	_job = {}
+	# Another mission may be open by now.
+	if job.of == files.folder:
+		job.then.call(job.out)
+
+
+func _drop_work() -> void:
+	if not _job.is_empty():
+		_job.stop = true
+		WorkerThreadPool.wait_for_group_task_completion(_job.id)
+		_job = {}
+
+
+func _exit_tree() -> void:
+	_drop_work()
 
 
 # --- Choosing one --------------------------------------------------------------------------------
 
-## The list of files of one kind, "sound" or "png". `done` gets the name in the pack, or null for none. `others` are
-## rows that aren't files, each with what `other` gets when it is chosen.
-func choose(near: Rect2, kind: String, now: Variant, done: Callable, can_go := true, others := [], other := Callable()) -> void:
+## The list of files of one kind, "sound" or "png". `done` gets the name in the pack, or null for none. With `several` it gets a
+## list, and many can come from the PC at once. `others` are rows that aren't files, each with what `other` gets when it is chosen.
+func choose(near: Rect2, kind: String, now: Variant, done: Callable, can_go := true, speaks := false, several := false, others := [], other := Callable()) -> void:
 	files.look_again()
 	var all := [["+", say("media.from_pc"), "", ""]]
 	if now is String and now != "" and kind == "sound":
@@ -320,10 +430,10 @@ func choose(near: Rect2, kind: String, now: Variant, done: Callable, can_go := t
 			all.append([f.file, look.plain(f.file.get_file(), 48), look.clock(ceilf(f.seconds)) if f.sound else "", ""])
 	window.blank.choose_from(near, all, say("list.search"), func(one: String) -> void:
 		if one == "+":
-			ask_for_files.call_deferred(done, kind)
+			ask_for_files.call_deferred(done, kind, speaks, several)
 		elif one == ">":
 			play(now)
 		elif one.begins_with("="):
 			other.call(one.substr(1))
 		else:
-			done.call(null if one == "-" else one))
+			done.call(null if one == "-" else ([one] if several else one)))

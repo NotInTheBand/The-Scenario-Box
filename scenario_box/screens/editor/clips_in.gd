@@ -22,6 +22,7 @@ var _foot: HBoxContainer
 var _head: VBoxContainer
 var _scroll: ScrollContainer
 var _wrong := []
+var _paths := []
 
 
 func say(key: String, values := {}) -> String:
@@ -30,10 +31,12 @@ func say(key: String, values := {}) -> String:
 
 ## True if this window looks after them.
 func takes(paths: Array) -> bool:
-	var all: Array = voices.all_lines()
-	var sounds := paths.filter(func(p: Variant) -> bool: return str(p).get_extension().to_lower() in ["mp3", "wav", "ogg"])
+	var all: Array = voices.lines()
+	var sounds := paths.filter(func(p: Variant) -> bool: return str(p).get_extension().to_lower() in window.late.call("edit/take_in.gd").SOUNDS)
 	if sounds.is_empty() or sounds.size() < paths.size() or all.is_empty():
 		return false
+	if voices.media.is_visible_in_tree() and voices.media.open_tab != "voices":
+		return false                 # they are for what the maker looks at: music, or sounds around
 	# A name of ours says where it belongs.
 	var strange := sounds.filter(func(p: String) -> bool: return voices._lines.line_for(voices.files.media_name(p).trim_prefix("media/").get_basename(), all).is_empty())
 	if strange.is_empty():
@@ -52,6 +55,7 @@ func open(paths: Array) -> void:
 	await window.get_tree().process_frame
 	var media: GDScript = voices.window.scripts["format/media.gd"]
 	var got := []
+	_paths = paths
 	_wrong = []
 	for path: String in paths.slice(0, MOST_FILES):
 		var made := _read(path, media)
@@ -67,7 +71,7 @@ func open(paths: Array) -> void:
 		window.ask_people(voices.media.say("media.not_added", {"count": _wrong.size()}), "\n".join(_wrong.slice(0, 6)), [[voices.media.say("close"), Callable()]])
 		return
 	clips = window.late.call("edit/which_clip.gd").new()
-	clips.setup(voices._lines, window.late.call("format/cut.gd"), voices.all_lines(), voices.noted().said, voices.names_known())
+	clips.setup(voices._lines, window.late.call("format/cut.gd"), voices.lines(), voices.noted().said, voices.names_known())
 	clips.asked_for = voices.copied_for
 	clips.texts = voices.texts
 	clips.take(got)
@@ -80,9 +84,9 @@ func _read(path: String, media: GDScript) -> Dictionary:
 		return {"why": voices.media.say("media.unreadable")}
 	if size > MOST_BYTES:
 		return {"why": voices.media.say("media.too_large")}
-	var x: Dictionary = media.look_through(FileAccess.get_file_as_bytes(path))
+	var x: Dictionary = voices.files.taker(window.late.call("edit/take_in.gd").needs_m4a(path)).take(FileAccess.get_file_as_bytes(path))
 	if x.why != "":
-		return {"why": x.why}
+		return {"why": voices.media.say(x.why) if x.why.begins_with("media.") else x.why}
 	var stream: AudioStream = media.sound_from(x.data)
 	if stream == null:
 		return {"why": voices.media.say("media.cant_play")}
@@ -158,6 +162,8 @@ func _fill() -> void:
 		_rows.add_child(look.paragraph(say("no_lines"), 3, 15, look.WARN))
 	elif clips.together and clips.rows.all(func(r: Dictionary) -> bool: return r.clip < 0):
 		_head.add_child(look.paragraph(say("no_pauses"), 4, 14, look.WARN))
+	if clips.cant_cut():
+		_head.add_child(look.paragraph(say("cant_cut"), 3, 14, look.WARN))
 	if clips.together and not clips.only.is_empty():
 		var note: HFlowContainer = look.flow(10)
 		var told_: Label = look.paragraph(say("one_text", {"count": clips.rows.size()}), 2, 14, look.SOFT, 300)
@@ -182,6 +188,10 @@ func _fill() -> void:
 	told.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	told.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_foot.add_child(told)
+	_foot.add_child(parts.button(say("no_voices"), func() -> void:
+		var all: Array = _paths
+		_close()
+		voices.media.add_as_files(all), "", say("no_voices_tip")))
 	_foot.add_child(parts.button(voices.media.say("pick.cancel"), _close))
 	var go: Button = parts.main_button(say("take", {"count": count}), take)
 	go.disabled = count == 0
@@ -328,6 +338,7 @@ func take() -> void:
 	_close()
 	voices.files.look_again()
 	voices.give(to, clips.voices_heard())
+	voices.media.tab("files").even_out(to.map(func(one: Array) -> String: return one[1]))
 	window._wait_check = 0.0
 	clips = null
 	voices.media.fill()

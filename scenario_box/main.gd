@@ -1153,7 +1153,8 @@ func _begin_screens(alone := true, host := true) -> void:
 	screens.eye_key = _eye_key()
 	media.forget()             # the maker may have changed a file since the last time
 	for one in data.get("music", {}).values():
-		media.sound(_reader, one.file)          # now, while the player waits anyway
+		for file in one.get("files", [one.get("file")]):
+			media.sound(_reader, file)          # now, while the player waits anyway
 	for one in data.get("sounds", {}).values():
 		for file in one.get("files", [one.get("file")]):
 			media.sound(_reader, file)

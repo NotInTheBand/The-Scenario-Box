@@ -17,6 +17,7 @@ const LEAST_PIECES := 4                 # of an .mp3, a tenth of a second
 const SPEEDS := [[0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320], [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160]]     # kbit a second in an .mp3
 const RATES := [44100, 48000, 32000]
 
+static var _lock := Mutex.new()          # the editor looks through several files at once, and these two belong to all of them
 static var _table := PackedInt64Array()
 static var _good_heads := {}            # fingerprints of tables that were read before: a program writes the same ones each time
 
@@ -28,6 +29,11 @@ var _pictures := {}                     # [folder, file] -> Texture2D or null
 func forget() -> void:
 	_sounds.clear()
 	_pictures.clear()
+
+
+## After its entry in "clips" was changed.
+func forget_one(reader: RefCounted, file: String) -> void:
+	_sounds.erase([reader.folder, file])
 
 
 ## A sound of the open pack, or null if there is none or it isn't fit to be played. `reader` is a reader.gd with the pack open.
@@ -424,6 +430,13 @@ static func _ogg_seconds(b: PackedByteArray, rate: int) -> float:
 
 
 static func _why_no_ogg(b: PackedByteArray) -> String:
+	_lock.lock()
+	var why := _why_no_ogg_alone(b)
+	_lock.unlock()
+	return why
+
+
+static func _why_no_ogg_alone(b: PackedByteArray) -> String:
 	const OTHER := "This isn't an Ogg Vorbis sound. An .ogg can also hold other kinds, such as Opus. Save it as Ogg Vorbis, .mp3 or .wav."
 	const DAMAGED := "This sound file is damaged. Save it as Ogg Vorbis once more."
 	if b.size() < 58 or b.slice(0, 4).get_string_from_ascii() != "OggS" or b.slice(29, 35).get_string_from_ascii() != "vorbis":

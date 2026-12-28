@@ -194,12 +194,12 @@ the_well/
   scenarios/<name>.json  one mission each
   campaigns/<name>.json  only for a campaign
   text/<language>.json   every word a player reads
-  media/                 voices (.ogg) and pictures (.png), if there are any
+  media/                 sounds (.ogg, .mp3, .wav) and pictures (.png), if there are any
   dry/<name>.json        dry runs, only for you
 ```
 
 - The folder's name and `id` in `mod.json` are the same.
-- Only `.json`, `.ogg` and `.png`. A `.txt` or `.md` may lie in the folder and is never read. A pack with any other kind of file isn't played.
+- Only `.json`, `.ogg`, `.mp3`, `.wav` and `.png`. A `.txt` or `.md` may lie in the folder and is never read. A pack with any other kind of file isn't played.
 - **Names** are small letters, digits and `_`, and begin with a letter. A group, a list, a side, a seat and a person can't share one: the commander is `riker`, his men are `riker_guards`.
 - **Texts** are written `"@well.title"` and looked up in `text/en.json`. Put every word there, so that the mission can be translated: `translate <pack folder> <language>` (like `check`) makes `text/<language>.json` with empty texts to fill in, and `languages` in `pack.json` then names both, yours first.
 - **Times** are minutes and seconds in quotes: `"2:30"`, `"0:05"`. Never a bare number.
@@ -883,7 +883,8 @@ These hold named entries, each with:
 | `talks` | `kind`, `heard_by`, `lines`, `then_ask`, `name` (for the editor's list) |
 | `events` | `when`, `do`, `stays_true`, `repeat`, `stage`, `off` (starts turned off) |
 | `endings` | `result`, `title`, `text`, `side`, `voice` (a recording of the text) |
-| `music`, `sounds` | See [Sound and faces](#sound-and-faces) |
+| `music` | `file` or `files`, `shuffle`, `fade`, `pause`, `loudness`, `once`, `for`, see [Sound and faces](#sound-and-faces) |
+| `sounds` | See [Sound and faces](#sound-and-faces) |
 | `own_steps` | `blanks`, `do` |
 | `people` | `name`, `side`, `soldier`, `class`, `if_dead`, `voice`, `picture`, `talking`, `noise`, `noise_pitch`. Also in `pack.json`, for all missions |
 | `people`, more | `face`, `skill`, `temper`, `protected`, `leader`, `sign`, see [People and talks](#people-and-talks) |
@@ -899,8 +900,9 @@ You can't record anything, so only name files that the maker has. Every text has
 
 - **Recordings:** `"voice": "media/riders_1.ogg"` in a line of a talk or the briefing, or in an ending with `text`. One file for each line, up to 3 minutes. The line stays as long as the recording lasts, and `radio` makes it sound like a radio.
 - **Noises instead of voices, as in an old game:** `"talking": "noises"` at the top level, for a person or in a line. It needs no file. `mixed` plays recordings where there are some. A person can choose `"noise": "gruff"` and `"noise_pitch": 80`, or gets their own by themselves.
+- **Louder or shorter:** `"clips": { "media/riders_1.ogg": { "gain": 3, "from": 0.4, "to": 5.2 } }` in `pack.json` (decibels, seconds). The editor sets this for recordings by itself.
 - **Faces:** `"picture": "media/riker.png"` for a person.
-- **Music:** `"music": { "attack": { "file": "media/attack.ogg" }, "night": { "file": "media/night.ogg", "for": ["briefing", "battle"], "loudness": 60 } }`, and the step `{ "music": "attack" }`.
+- **Music:** `"music": { "attack": { "file": "media/attack.ogg" }, "night": { "file": "media/night.ogg", "for": ["briefing", "battle"], "loudness": 60 } }`, and the step `{ "music": "attack" }`. `files` in place of `file` is a queue: `{ "files": ["media/a.ogg", "media/b.ogg"], "shuffle": true, "pause": "1:00" }`. The step takes `"after": true` (when this track is over) and `"back": true` (once, then the one before goes on).
 - **Surroundings:** `"sounds": { "siren": { "file": "media/siren.ogg", "at": "town", "reach": 400, "repeat": 3 } }`, and the steps `sound` and `stop_sound`. For a storm take `files` with `"shuffle": true`, `"repeat": true`, `"pause": "0:20"`, `"pause_up_to": "0:50"`. `"one": true` plays one of them each time.
 
 ## Roles
@@ -1006,9 +1008,11 @@ For `do`. `"meanwhile": true` lets the next step begin without waiting for this 
 - **`wait_until`** (condition, `give_up`? (time)) Waits until this is true, or until `give_up` has passed. If it is true already, the next step begins at once. `wait_until(gone("guards"), 120)`
 - **`talk`** (talk) People speak. The next step waits until they are finished, and until a question at the end is answered. `talk("bridge_taken")`
 - **`card`** (text, `sub`? (text), `for`? (time), `to`? (hearer)) A title across the screen, for 5 seconds unless you say otherwise. `card("@bridge.title", "@bridge.time")`
-- **`music`** (music, `fade`? (time), `to`? (hearer)) Plays a piece of `music` in place of the one before, or `none`. The next step doesn't wait. `music("attack", 4)`
+- **`music`** (music, `fade`? (time), `to`? (hearer), `after`? (yes no), `back`? (yes no)) Plays an entry of `music` in place of the one before, or `none`. The next step doesn't wait. If it plays already, it just goes on. `music("attack", 4)`
 - **`sound`** (sound, `at`? (place), `loudness`? (number: 1 to 100), `delay`? (time), `fade`? (time), `to`? (hearer)) Plays an entry of `sounds`. The next step doesn't wait. If it already plays there without end, only its loudness changes. `sound("siren", "town", { delay = 3 })`
 - **`stop_sound`** (sound or all, `at`? (place), `fade`? (time), `to`? (hearer)) Ends a sound everywhere, or all of them. `stop_sound("siren", { fade = 4 })`
+- **`next_track`** (yes no, `fade`? (time), `to`? (hearer)) Goes on to the next track of the music that plays, or to what waits for the end of this one. A single file begins again. Nothing happens in silence. `next_track(true)`
+- **`music_loudness`** (number: 0 to 100, `fade`? (time), `to`? (hearer)) Makes the music softer or louder from now on, also what plays later. The player's own volume comes on top. `music_loudness(40, 3)`
 - **`mark`** (text, `place` (place), `ink`? (ink), `to`? (hearer)) Words on the map that stay. New ones at the same place, for the same people, take the place of the old ones. `mark("@mark.column", "ridge", "red")`
 - **`look`** (place, `text`? (text), `to`? (hearer)) A marker, and a key to look there. The camera stays with the player. `look("ridge")`
 - **`send`** (group, `at`? (place), `anew`? (yes no)) A group that waits comes onto the field, and its first order begins. The next step waits until it is there. A second time does nothing, unless `anew` is set: then a group that has nobody left comes once more, as fresh as the first time. `send("column")`
@@ -1228,7 +1232,7 @@ An example: `{"easy": {"ours": {"health": 150}}, "hard": {"theirs": {"accuracy":
 
 ### Limits
 
-At most: file kb 2048, missions 200, seats 12, seats on side 6, kind letters 24, role letters 300, paragraphs 6, choices in role 3, answers in choice 6, text letters 600, level letters 90, name letters 48, groups 200, units in group 40, men 600, places 300, path points 100, events 1000, stages 100, blanks 200, steps in list 200, talks 500, music 20, sounds 40, files in sound 12, sound times 100, voice seconds 180, lines in talk 100, choices 4, calls 6, own step depth 8, condition depth 12, values 300, goals 60, steps in moment 500, events in moment 256, waiting 256, step depth 8, times 100, while rounds 1000, groups in list 40, lists 60, sum letters 1000, people on field 40, posts 20, people in post 6, unit types 60, men in type 12.
+At most: file kb 2048, missions 200, seats 12, seats on side 6, kind letters 24, role letters 300, paragraphs 6, choices in role 3, answers in choice 6, text letters 600, level letters 90, name letters 48, groups 200, units in group 40, men 600, places 300, path points 100, events 1000, stages 100, blanks 200, steps in list 200, talks 500, music 20, sounds 40, files in sound 12, sound times 100, tracks 20, track fade 20, track pause 600, voice seconds 180, lines in talk 100, choices 4, calls 6, own step depth 8, condition depth 12, values 300, goals 60, steps in moment 500, events in moment 256, waiting 256, step depth 8, times 100, while rounds 1000, groups in list 40, lists 60, sum letters 1000, people on field 40, posts 20, people in post 6, unit types 60, men in type 12.
 
 ### Often written wrongly
 
@@ -1255,6 +1259,7 @@ At most: file kb 2048, missions 200, seats 12, seats on side 6, kind letters 24,
 - Not: `{"wait": 40}`. But: `{"wait": "0:40"}`. In the script it is `wait(40)`.
 - Not: No `give_up` when something can go wrong. But: Give it one, or the event may hang for the rest of the battle.
 - Not: The line itself in `talk`. But: Its name. The lines stand in `talks`.
+- Not: A `wait` as long as the music, to play the next one. But: `{"music": "night", "after": true}`, or several `files` in one entry.
 - Not: The file in `sound`. But: The name of an entry in `sounds`.
 - Not: `send` to move a group that is on the field. But: `order` with `move`, or `put` to have it there at once.
 - Not: An order to a group with the owner `player`, or an exact one to a group with `ai`. But: First `owner` with `story`, then the order.

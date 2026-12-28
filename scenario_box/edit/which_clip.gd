@@ -138,11 +138,21 @@ func _looks_long() -> bool:
 		if sent.size() > 1 and clips[0].seconds > sent.reduce(func(a: float, l: Dictionary) -> float: return a + lines_gd.seconds_for(l.text), 0.0) * 0.7 \
 				and cut.pauses(clips[0].loud).size() >= sent.size() - 1:
 			return true
-	var longest := 0.0
-	for l in open_:
-		longest = maxf(longest, lines_gd.seconds_for(l.text))
-	var over := clips.filter(func(c: Dictionary) -> bool: return c.seconds > longest * 1.7 + 1.5).size()
+	var over := _over(open_).size()
 	return over > 0 and over * 2 >= clips.size()
+
+
+# The clips that are longer than anybody needs for the longest of these lines.
+func _over(some: Array) -> Array:
+	var longest := 0.0
+	for l in some:
+		longest = maxf(longest, lines_gd.seconds_for(l.text))
+	return clips.filter(func(c: Dictionary) -> bool: return c.seconds > longest * 1.7 + 1.5)
+
+
+## Is there a long recording of a kind that can't be cut?
+func cant_cut() -> bool:
+	return open_lines("").size() > 1 and _over(open_lines("")).any(func(c: Dictionary) -> bool: return not cut.can_cut("x." + c.kind))
 
 
 ## The lines of one person ("" for everybody) that wait for a clip.

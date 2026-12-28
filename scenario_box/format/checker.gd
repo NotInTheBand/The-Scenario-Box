@@ -22,7 +22,7 @@ const PARTS := {
 	"events": ["when", "do", "stays_true", "repeat", "stage", "off", "name", "folder"],
 	"own_steps": ["blanks", "do", "name", "folder"],
 	"endings": ["result", "title", "text", "side", "voice"],
-	"music": ["file", "loudness", "once", "for"],
+	"music": ["file", "files", "shuffle", "loudness", "once", "fade", "pause", "for"],
 	"sounds": ["file", "files", "shuffle", "one", "repeat", "pause", "pause_up_to", "loudness", "at", "reach", "for"],
 	"people": PEOPLE,
 	"posts": ["side", "held_by", "takes", "leads", "while_vacant", "name"],
@@ -1277,7 +1277,7 @@ func _music() -> void:
 		var e := _entry(all, n)
 		if n == "none":
 			_say("error", at, "\"none\" means silence. Give this another name.")
-		_sound(at + ".file", e.get("file"))
+		_tracks(at, e)
 		var about: Dictionary = w.parts.music.fields
 		if e.has("loudness") and (not _is_number(e.loudness) or e.loudness < about.loudness.least or e.loudness > about.loudness.most):
 			_say("error", at + ".loudness", "This is a number from %d to %d." % [about.loudness.least, about.loudness.most])
@@ -1333,6 +1333,32 @@ func _sounds() -> void:
 			_known(at + ".for", moment, _names_of(["briefing or battle", "won or lost", "endings"]), "moment")
 		if not e.has("for") and not _seen.has("sound:" + n):
 			_say("warning", at, "Nothing ever plays this sound.")
+
+
+## One file, or several that play one after the other.
+func _tracks(at: String, e: Dictionary) -> void:
+	var many := 1
+	if not e.has("files"):
+		_sound(at + ".file", e.get("file"))
+	else:
+		var files := _list(e.files, at + ".files")
+		many = files.size()
+		var most: int = r.limit("tracks", 20)
+		if e.has("file"):
+			_say("error", at, "Music has \"file\" or \"files\", not both.")
+		if e.files is Array and (files.is_empty() or many > most):
+			_say("error", at + ".files", "This is a list of 1 to %d sound files." % most)
+		for i in mini(many, most):
+			_sound("%s.files[%d]" % [at, i], files[i])
+	if e.has("shuffle"):
+		_yes_no(at + ".shuffle", e.shuffle)
+		if many < 2:
+			_say("warning", at + ".shuffle", "With one track there is nothing to shuffle.")
+	for key in ["fade", "pause"]:
+		if e.has(key) and _a_time("%s.%s" % [at, key], e[key]) and _seconds(e[key]) > r.limit("track_" + key, 20):
+			_say("error", "%s.%s" % [at, key], "This is at most %d seconds." % r.limit("track_" + key, 20))
+	if e.has("fade") and e.has("pause"):
+		_say("warning", at, "With \"pause\" the tracks don't go over into each other, so \"fade\" does nothing here.")
 
 
 func _briefing() -> void:

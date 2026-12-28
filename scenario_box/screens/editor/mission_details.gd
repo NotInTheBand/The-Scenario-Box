@@ -1236,24 +1236,7 @@ func _music(e: Dictionary) -> void:
 	var sheet: Control = window._mission_sheet
 	_heading(say("one.music"))
 	_short_name()
-	var pick: Button = parts.button(sheet.media.called(e.get("file")), Callable())
-	pick.clip_text = true
-	pick.pressed.connect(func() -> void: sheet.media.choose(pick.get_global_rect(), "sound", e.get("file"), func(now: Variant) -> void: _change({"file": now}), false))
-	_pair(say("music.file"), pick)
-	var loud: Variant = e.get("loudness")
-	_all.add_child(parts.pair(say("music.loudness"), parts.number(clampf(float(loud), 1.0, 100.0) if loud is float or loud is int else 100.0, 1, 100, 1, func(now: float) -> void: _change({"loudness": int(now) if now < 100 else null})), "%"))
-	_yes_no(say("music.again"), not mission._yes(e.get("once")), func(on: bool) -> void: _change({"once": null if on else true}))
-	var when: VBoxContainer = look.column(2)
-	var now: Array = sheet.media.moments_of(e)
-	for moment in ["briefing", "battle"] + mission.options("ending").slice(0, 12).map(func(o: Array) -> String: return o[0]):
-		when.add_child(parts.check(sheet.media.moment_name(moment), moment in now, func(on: bool) -> void:
-			var all: Array = now.duplicate()
-			all.erase(moment)
-			if on:
-				all.append(moment)
-			_change({"for": null if all.is_empty() else (all[0] if all.size() == 1 else all)})))
-	_tall(say("music.begins"), when)
-	_all.add_child(look.paragraph(say("music.by_step"), 4, 13, look.FAINT))
+	sheet.media.tab("music").panel(self, e)
 	_note(e)
 	_happens()
 	_buttons()

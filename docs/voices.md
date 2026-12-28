@@ -11,6 +11,8 @@ How a maker gets the lines spoken, by a voice program such as ElevenLabs or by p
 3. In the program, on the maker's own account: paste, choose the voice, make it, download one file.
 4. Drop the file onto the editor. It is cut at the pauses, and a page shows each line with its part. The maker listens, moves a cut to the pause beside it if needed, and presses the button. Only then something is written, and one undo takes all of it back.
 
+ElevenLabs' Studio can give each paragraph its own voice and saves a chapter as one file, so there **Everybody** can go out at once. Its breaks last 3 seconds at most.
+
 Single clips work the same way, many at once. For people who record themselves, **Copy as a table** has each line with who says it and the name its file needs.
 
 The same list as a command: `box.gd -- lines <pack folder> [scenario] [--json]`.
@@ -29,9 +31,9 @@ Order and length together say more than one of them. A line without a clip and a
 
 ## Cutting
 
-`format/cut.gd` takes whole frames of an .mp3 and whole samples of a .wav, so nothing is encoded anew and nothing gets worse. An .ogg can't be cut this way and stays whole. A pause is what is much quieter than the rest for a while, compared with this recording's own noise. Each piece keeps a little air at both ends.
+`format/cut.gd` takes whole frames of an .mp3 and whole samples of a .wav, so nothing is encoded anew and nothing gets worse. An .ogg can't be cut this way and stays whole, and the page says so. What comes as .m4a or .flac is a .wav by then (`edit/take_in.gd`). A pause is what is much quieter than the rest for a while, compared with this recording's own noise. Each piece keeps a little air at both ends. Once the clips are on their lines, `even_out` in `media_files.gd` makes them about as loud as each other.
 
-With a computer voice (365 lines of our own missions in 23 recordings, five voices at different speeds, pauses of 0.7 to 1.8 seconds, half of them .mp3), every piece was the right one and began and ended within 0.06 seconds. The same with breaths and pauses of up to 0.75 seconds inside of lines, and at least 0.9 between them: 355 of 355. Real voices weren't tried. With made-up loudness, every line was found while the pauses between lines were 0.9 seconds or longer. At 0.45 seconds it was 472 of 480. That is why the text asks for long pauses.
+With a computer voice (365 lines of our own missions in 23 recordings, five voices at different speeds, pauses of 0.7 to 1.8 seconds, half of them .mp3), every piece was the right one and began and ended within 0.06 seconds. The same with breaths and pauses of up to 0.75 seconds inside of lines, and at least 0.9 between them: 355 of 355. Seven whole missions with everybody in one file, each person with another voice and speed: 420 of 420. Real voices weren't tried. With made-up loudness, every line was found while the pauses between lines were 0.9 seconds or longer. At 0.45 seconds it was 472 of 480. That is why the text asks for long pauses.
 
 A recording may last 10 minutes and have 100 MB. It never lies in the pack, only its pieces do.
 

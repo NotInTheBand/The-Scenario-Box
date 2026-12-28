@@ -221,6 +221,11 @@ func clip(path: String) -> Dictionary:
 	return _clips[path]
 
 
+## After its entry was changed in `pack`.
+func forget_clip(path: String) -> void:
+	_clips.erase(path)
+
+
 ## The entry without what is wrong in it.
 static func clip_from(c: Dictionary, seconds: float) -> Dictionary:
 	var out := {}

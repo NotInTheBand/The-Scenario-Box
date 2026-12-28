@@ -970,7 +970,15 @@ func _show(m: Dictionary, answers: Dictionary, look_up: Callable) -> void:
 		"mark":
 			_tell("MAP%s  \"%s\" at %s" % [_for_whom(m), words.call(m.text), _place_text(m)], {"does": {"mark": words.call(m.text), "place": m.get("place", m.get("at"))}})
 		"music":
-			_tell("MUSIC%s  %s" % [_for_whom(m), m.music if m.music != "" else "none"], {"does": {"music": m.music if m.music != "" else "none"}})
+			var does := {"music": m.music if m.music != "" else "none"}
+			for key in ["after", "back"]:
+				if m.has(key):
+					does[key] = true
+			_tell("MUSIC%s  %s%s%s" % [_for_whom(m), does.music, " when the track is over" if m.has("after") else "", ", then back" if m.has("back") else ""], {"does": does})
+		"next_track":
+			_tell("MUSIC%s  next track" % _for_whom(m), {"does": {"next_track": true}})
+		"music_loudness":
+			_tell("MUSIC%s  loudness %d%%" % [_for_whom(m), roundi(m.loudness)], {"does": {"music_loudness": m.loudness}})
 		"sound":
 			var where_ := " at " + _place_text(m) if m.has("place") or m.has("at") else ""
 			var does := {"sound": m.sound}

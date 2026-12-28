@@ -141,7 +141,7 @@ func sounds_at(place: String) -> Array:
 ## Nothing that a maker listens to goes on.
 func hush() -> void:
 	if _pages.has("music"):
-		around.stop()
+		media.hush()
 
 
 ## What was typed as a script a moment ago counts now.

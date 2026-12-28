@@ -712,13 +712,15 @@ wait_until(gone("guards"), 120)
 
 #### `music`
 
-Plays a piece of `music` in place of the one before, or `none`. The next step doesn't wait.
+Plays an entry of `music` in place of the one before, or `none`. The next step doesn't wait. If it plays already, it just goes on.
 
 | | What goes in | Meaning |
 | --- | --- | --- |
 | `music` | music | The name of the music, or `none` for silence. |
 | `fade`? | time (usually `"0:02"`) | How long the change takes. |
 | `to`? | hearer | Who hears it. Left out: everybody. |
+| `after`? | yes no (usually `false`) | Begins when the track that plays now is over. Several of them line up. |
+| `back`? | yes no (usually `false`) | Plays it once, then what played before goes on where it was. For a fanfare or an alarm. |
 
 ```json
 {"music": "attack", "fade": "0:04"}
@@ -726,6 +728,8 @@ Plays a piece of `music` in place of the one before, or `none`. The next step do
 ```lua
 music("attack", 4)
 ```
+
+- **Not:** A `wait` as long as the music, to play the next one. **But:** `{"music": "night", "after": true}`, or several `files` in one entry.
 
 #### `sound`
 
@@ -766,6 +770,40 @@ Ends a sound everywhere, or all of them.
 ```
 ```lua
 stop_sound("siren", { fade = 4 })
+```
+
+#### `next_track`
+
+Goes on to the next track of the music that plays, or to what waits for the end of this one. A single file begins again. Nothing happens in silence.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `next_track` | yes no | Always `true`. |
+| `fade`? | time (usually `"0:02"`) | How long the change takes. |
+| `to`? | hearer | Who hears it. Left out: everybody. |
+
+```json
+{"next_track": true}
+```
+```lua
+next_track(true)
+```
+
+#### `music_loudness`
+
+Makes the music softer or louder from now on, also what plays later. The player's own volume comes on top.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `music_loudness` | number (0 to 100) | In percent: 100 is as usual, 0 silent. |
+| `fade`? | time (usually `"0:02"`) | How long the change takes. |
+| `to`? | hearer | Who hears it. Left out: everybody. |
+
+```json
+{"music_loudness": 40, "fade": "0:03"}
+```
+```lua
+music_loudness(40, 3)
 ```
 
 #### `event`
@@ -1797,17 +1835,21 @@ In `places`. A place has `at` and `radius`, or `path`, or it moves.
 
 ## Music
 
-In `music`. The step `music` plays an entry, or `for` lets it begin by itself. One plays at a time, and it gets softer while somebody speaks.
+In `music`. The step `music` plays an entry, or `for` lets it begin by itself. One entry plays at a time, and it gets softer while somebody speaks. It has `file`, or `files` for a queue.
 
 | Field | What goes in | Meaning |
 | --- | --- | --- |
 | `file` | text | The sound file, such as `"media/night.ogg"`. |
+| `files` | [file, ...] | Instead of `file`: 1 to 20 files that play one after the other. |
+| `shuffle` | yes no, usually `false` | The files in another order each round, the same for all players. |
 | `loudness` | number (1 to 100), usually `100` | In percent. The player's own volume comes on top. |
-| `once` | yes no, usually `false` | Ends when it is over. Otherwise it begins again. |
+| `once` | yes no, usually `false` | Ends when it is over, with `files` after the last one. Otherwise it begins again. |
+| `fade` | time | How long one track goes over into the next, up to `"0:20"`. Left out: one directly after the other. |
+| `pause` | time | Silence between two tracks, up to `"10:00"`. Not together with `fade`. |
 | `for` | ending | Begins by itself: `briefing`, `battle` (when the battle begins) or an ending. Several stand in a list. An ending without music of its own takes that of `won` or `lost`. |
 
 ```json
-{"night": {"file": "media/night.ogg", "for": ["briefing", "battle"], "loudness": 60}}
+{"night": {"file": "media/night.ogg", "for": ["briefing", "battle"], "loudness": 60}, "fight": {"files": ["media/drums.ogg", "media/brass.ogg", "media/low.ogg"], "shuffle": true, "fade": "0:03"}}
 ```
 
 ## Sounds
@@ -2065,6 +2107,9 @@ A scenario from a stranger mustn't freeze the game, so there are upper limits.
 | sounds | 40 |
 | files in sound | 12 |
 | sound times | 100 |
+| tracks | 20 |
+| track fade | 20 |
+| track pause | 600 |
 | voice seconds | 180 |
 | lines in talk | 100 |
 | choices | 4 |

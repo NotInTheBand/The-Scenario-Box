@@ -51,10 +51,6 @@ func entries() -> Array:
 	return mission.all_of("sounds").keys().map(func(n: Variant) -> String: return "sounds." + str(n)).filter(func(id: String) -> bool: return mission.entry(id) != null)
 
 
-func left() -> void:
-	stop()
-
-
 func hint() -> String:
 	return say("hint.sounds")
 
@@ -219,7 +215,7 @@ func listen_button(id: String, with_words: bool) -> Button:
 ## Plays an entry as players hear it from close by, with its files in their order. Once more stops it.
 func listen(id: String) -> void:
 	var was := _heard
-	stop()
+	media.hush()
 	var e: Variant = mission.entry(id)
 	if was == id or not e is Dictionary:
 		return

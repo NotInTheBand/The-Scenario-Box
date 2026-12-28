@@ -88,6 +88,7 @@ What can be changed, and how far, is in [words.md](words.md#unit-types).
 | `unit_types` | Units of your own, see above |
 | `difficulty` | What easy and hard change, or `"none"`: see [Difficulty](#difficulty) |
 | `gods_eye` | What the host may do with Gods Eye View in this scenario: see [Gods Eye View](#gods-eye-view) |
+| `with_mods`, `saved_as` | Other mods that play along, each with its own data, and how a battle is saved, `"battle"` or `"notes"`: see [companions.md](companions.md) |
 | `posts` | Commands that somebody takes over, see below |
 | `values` | Switches, numbers and words of this mission, see below |
 | `goals` | What has to be done, see below |

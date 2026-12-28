@@ -2151,6 +2151,9 @@ A scenario from a stranger mustn't freeze the game, so there are upper limits.
 | campaigns | 20 |
 | missions | 200 |
 | scenarios | 100 |
+| with mods | 8 |
+| mod data kb | 64 |
+| mod data values | 5000 |
 | seats | 12 |
 | seats on side | 6 |
 | kind letters | 24 |

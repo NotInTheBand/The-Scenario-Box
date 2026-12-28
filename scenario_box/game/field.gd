@@ -269,6 +269,14 @@ func pause_menu_is_open() -> bool:
 	return is_instance_valid(menu) and menu.get("is_open") == true
 
 
+## Whether it is open now. Without it nobody could end a pause of ours.
+func open_pause_menu() -> bool:
+	var menu = game().get("pause_menu") if is_open() else null
+	if not pause_menu_is_open() and is_instance_valid(menu) and menu.has_method("open"):
+		menu.open()
+	return pause_menu_is_open()
+
+
 ## Before a battle starts over or ends by our buttons, so that the menu doesn't stay on top of it.
 func close_pause_menu() -> void:
 	if pause_menu_is_open() and game().pause_menu.has_method("close"):

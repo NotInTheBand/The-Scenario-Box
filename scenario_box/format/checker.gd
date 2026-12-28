@@ -8,7 +8,7 @@ const TIME := "^\\d{1,3}:[0-5]\\d\\z"
 const COMMENT := "note"
 const PLACEHOLDER_MAPS := ["", "NOT-CHOSEN-YET"]
 const TOP := ["format", "version", "title", "about", "minutes", "tried_with", "needs", "map", "sides", "seats", "places", "groups", "values",
-	"goals", "talks", "events", "own_steps", "stages", "briefing", "endings", "ends_by", "wiped_out", "people", "unit_types", "posts", "lists", "desk", "join_late", "difficulty", "music", "sounds", "radio", "gods_eye", "talking", "hear_from"]
+	"goals", "talks", "events", "own_steps", "stages", "briefing", "endings", "ends_by", "wiped_out", "people", "unit_types", "posts", "lists", "desk", "join_late", "difficulty", "music", "sounds", "radio", "gods_eye", "talking", "hear_from", "with_mods", "saved_as"]
 const PEOPLE := ["name", "side", "soldier", "class", "voice", "talking", "noise", "noise_pitch", "picture", "if_dead", "face", "skill", "temper", "protected", "leader", "sign"]
 const ON_THE_FIELD := ["skill", "temper", "protected", "leader", "sign"]      # what only a soldier can have
 const PARTS := {
@@ -341,6 +341,10 @@ func _scenario(n: String) -> void:
 			_say("error", "tried_with", "This is a list of whole numbers.")
 	if _s.has("gods_eye"):
 		_gods_eye()
+	if _s.has("with_mods"):
+		_with_mods()
+	if _s.has("saved_as") and not (_s.saved_as is String and _s.saved_as in ["battle", "notes"]):
+		_say("error", "saved_as", "This is \"battle\" or \"notes\".")
 	if _s.has("hear_from") and _known("hear_from", _s.hear_from, w.hear_from, "place to hear from") and _is(_s.hear_from, "own"):
 		_who_hears()
 	if _s.has("desk"):
@@ -484,6 +488,34 @@ func _sides_and_seats() -> void:
 
 
 ## What the host may change from above during the battle.
+# Mods that play along, each with data that only it can read. So we look only whether it is too much.
+func _with_mods() -> void:
+	var mods := _dict(_s, "with_mods", "with_mods")
+	if mods.size() > r.limit("with_mods", 8):
+		_say("error", "with_mods", "At most %d mods can play along." % r.limit("with_mods", 8))
+		return
+	for id in mods:
+		var at := "with_mods.%s" % str(id).left(60)
+		if not r.is_mod_id(id):
+			_say("error", "with_mods", "\"%s\" isn't the id of a mod. It is the \"id\" in its mod.json." % str(id).left(60))
+		elif not mods[id] is Dictionary:
+			_say("error", at, "This is what the mod gets to read, in { }. It can be empty.")
+		elif _values_in(mods[id], r.limit("mod_data_values", 5000)) < 0 or JSON.stringify(mods[id]).length() > r.limit("mod_data_kb", 64) * 1024:
+			_say("error", at, "This is too much for one mod: at most %d KB and %d values, 16 levels deep." % [r.limit("mod_data_kb", 64), r.limit("mod_data_values", 5000)])
+
+
+# How many more values may come, or less than 0.
+func _values_in(x, left: int, deep := 0) -> int:
+	left -= 1
+	if left < 0 or deep > 16:
+		return -1
+	for inside in x.values() if x is Dictionary else x if x is Array else []:
+		left = _values_in(inside, left, deep + 1)
+		if left < 0:
+			return -1
+	return left
+
+
 func _gods_eye() -> void:
 	if _is(_s.gods_eye, "yes") or _is(_s.gods_eye, "no"):
 		return

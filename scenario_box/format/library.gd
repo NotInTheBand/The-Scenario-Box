@@ -413,6 +413,11 @@ func _pack(place: Dictionary, installed: Array) -> Array:
 	return k.entries.map(func(e): return e.duplicate() if k.is == "done" else e.merged({"checking": k.is, "problems": [NOT_CHECKED]}, true))
 
 
+# The mods that a scenario names under `with_mods`. It may have mistakes.
+static func _plays_along(s: Dictionary) -> Array:
+	return s.with_mods.keys().slice(0, 8) if s.get("with_mods") is Dictionary else []
+
+
 func _made_of(place: Dictionary, installed: Array, job: RefCounted) -> Array:
 	var reader = job.reader
 	var checker = job.checker
@@ -429,7 +434,7 @@ func _made_of(place: Dictionary, installed: Array, job: RefCounted) -> Array:
 		var problems: Array = checker.stops(n).map(_told)
 		if newer != "" and not problems.is_empty():
 			problems = [_too_old(newer)]
-		for id in lacks:
+		for id in lacks + _plays_along(s).filter(func(id): return not id in installed and not id in lacks):
 			var page := page_number(reader, id)
 			problems.append("It needs the mod \"%s\", which isn't there or is off." % id if page <= 0 else "It needs the mod \"%s\", which isn't there or is off. Its page: %s" % [id, address(page)])
 		if problems.is_empty() and str(s.map.code).begins_with("NOT-CHOSEN"):

@@ -1186,6 +1186,15 @@ func _radio() -> void:
 	await _key(KEY_ENTER)
 	_check("beginning without an answer is a no", radio.log.back() == ["reply", false] and screens._briefing == null)
 	screens.end_scenario()
+	play.testing = true
+	screens.begin_scenario(play)
+	_check("a try from the editor plays the music without a question", screens.steer.answer() == "yes" and not screens._testing._silent.visible)
+	radio.state = "no"
+	radio.changed.emit()
+	await _wait(0.1)
+	_check("and says so if the maker's own radio goes on", screens._testing._silent.visible)
+	await _shot("26c-testing-radio")
+	screens.end_scenario()
 	screens.steer.use(null)
 
 

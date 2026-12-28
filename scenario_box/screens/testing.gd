@@ -6,9 +6,11 @@ signal back
 signal grown
 
 var look: RefCounted
+var steer: RefCounted                # steer.gd: whether the maker hears the music of the mission
 
 var _pane: PanelContainer
 var _clock: Label
+var _silent: Label
 var _buttons: Array[Button] = []
 
 
@@ -23,8 +25,10 @@ func _ready() -> void:
 	pane.resized.connect(grown.emit)
 	_pane = pane
 	add_child(pane)
+	var both: VBoxContainer = look.column(4)
+	pane.add_child(both)
 	var row: HBoxContainer = look.row(12)
-	pane.add_child(row)
+	both.add_child(row)
 	row.add_child(_text(look.say("testing.title"), look.ACCENT))
 	_clock = _text(look.clock(0.0), look.SOFT)
 	_clock.custom_minimum_size.x = 52
@@ -39,11 +43,20 @@ func _ready() -> void:
 			one[1].emit())
 		_buttons.append(made)
 		row.add_child(made)
+	_silent = look.paragraph(look.say("testing.silent"), 2, 13, look.WARN)
+	both.add_child(_silent)
+	steer.changed.connect(_tell_silent)
+	_tell_silent()
 
 
 ## Down to where it reaches, with a gap.
 func bottom() -> float:
 	return _pane.offset_top + _pane.size.y + 10.0 if _pane != null else 0.0
+
+
+# Their radio may be set to keep their own music in every mission. Whoever forgot that looks for a mistake in the mission.
+func _tell_silent() -> void:
+	_silent.visible = steer.answer() == "no" and steer.wishes().music
 
 
 func tick(battle_time: float) -> void:

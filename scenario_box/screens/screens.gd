@@ -548,6 +548,7 @@ func begin_scenario(play: Dictionary) -> void:
 	if play.get("testing", false):
 		_testing = _scripts.testing.new()
 		_testing.look = look
+		_testing.steer = steer
 		_testing.grown.connect(_notes_below)
 		_testing.again.connect(func() -> void: said.emit({m = "again"}))
 		_testing.back.connect(func() -> void: said.emit({m = "leave", then = "editor"}))

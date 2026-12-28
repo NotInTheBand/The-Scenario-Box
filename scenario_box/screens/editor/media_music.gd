@@ -200,6 +200,10 @@ func panel(details: Object, e: Dictionary) -> void:
 		details._yes_no(say("queue.shuffle"), details.mission._yes(e.get("shuffle")), func(on: bool) -> void: details._change({"shuffle": true if on else null}))
 	if all.size() > 1 or e.has("fade") or e.has("pause"):
 		_between(details, e)
+	if all.size() > 1:
+		var alike: Button = parts.button(say("queue.alike"), func() -> void: media.tab("files").make_alike(all), "", say("queue.alike_tip"))
+		alike.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		details._all.add_child(alike)
 	var loud: Variant = e.get("loudness")
 	details._all.add_child(parts.pair(say("music.loudness"), parts.number(clampf(float(loud), 1.0, 100.0) if loud is float or loud is int else 100.0, 1, 100, 1, func(now: float) -> void: details._change({"loudness": int(now) if now < 100 else null})), "%"))
 	details._yes_no(say("music.again" if all.size() < 2 else "queue.again"), not details.mission._yes(e.get("once")), func(on: bool) -> void: details._change({"once": null if on else true}))

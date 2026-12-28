@@ -298,6 +298,7 @@ A piece of music plays from a moment you choose, such as the start of the battle
 
 - Add a track to a piece, and it becomes a queue: its tracks play one after the other, in your order or in another one each time. They can follow at once, blend into each other, or leave a pause. Quiet stretches do a mission good, so a pause of a minute or two is worth a try. If a queue begins once more, such as after a fight, it does so with its next track.
 - Listen plays the whole queue as the battle does. Next track saves you the wait until the end of a track, and "Listen to the change" plays its last seconds and what comes after them.
+- Tracks from different places are rarely equally loud. "Make all tracks equally loud" turns them up or down, and leaves the files as they are.
 - "Music for a fight …" makes a trigger that changes the music when your players come under fire, and back once it has been quiet for a while.
 - "Play music" in a trigger changes the piece at once. With "after" it waits until the track that plays now is over, which sounds less abrupt. Several of these line up.
 - With "back" a short piece plays once, and then the one before goes on where it was. That is for a fanfare, or an alarm.

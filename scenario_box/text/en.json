@@ -2213,6 +2213,8 @@
   "map.queue.over": "Blend",
   "map.queue.silence": "Pause",
   "map.queue.seconds": "How long",
+  "map.queue.alike": "Make all tracks equally loud",
+  "map.queue.alike_tip": "Their files stay as they are. It counts wherever these sounds are used, and “As recorded” under Files takes it back.",
   "map.queue.change": "Listen to the change",
   "map.queue.change_tip": "Plays the last seconds of a track, and what comes after it.",
   "map.queue.s": "s",

@@ -17,6 +17,19 @@ class Catcher extends Logger:
 		errors.append("%s:%d %s %s" % [file, line, code, rationale])
 
 
+func _tracks_alike() -> void:
+	var clips: GDScript = load("res://scenario_box/edit/clips.gd")
+	var one := func(level: float, peak: float) -> Dictionary:
+		var levels := PackedFloat32Array()
+		levels.resize(200)
+		levels.fill(level)
+		return {"levels": levels, "peak": peak}
+	check(clips.alike([one.call(-10.0, -2.0), one.call(-20.0, -8.0)]) == [-5.0, 5.0], "they meet in the middle")
+	check(clips.alike([one.call(-10.0, -2.0), one.call(-20.0, -3.0)]) == [-8.0, 2.0], "but none so loud that it crackles")
+	check(clips.alike([one.call(-15.0, -3.0), one.call(-15.4, -3.0), one.call(-80.0, -80.0)]) == [0.0, 0.0, 0.0], "small differences and silence stay")
+	check(clips.alike([]) == [], "none at all")
+
+
 func _initialize() -> void:
 	await process_frame      # so that players of sounds have a tree to be in
 	OS.add_logger(catcher)
@@ -32,6 +45,7 @@ func _initialize() -> void:
 	_packed_small()
 	_evened()
 	_clips_of_a_pack()
+	_tracks_alike()
 	OS.remove_logger(catcher)
 	# The engine itself complains about some of the damaged ones, which is fine. Our own scripts mustn't.
 	_at_random()

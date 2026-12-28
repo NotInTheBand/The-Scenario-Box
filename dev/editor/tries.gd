@@ -5310,6 +5310,16 @@ func _music_queue() -> void:
 	mission.change(id, {"fade": null, "loudness": 40})
 	await t._wait(0.5)
 	ok("a new loudness is heard at once", absf(w.sound.music_loudness_now() - 40.0) < 1.0)
+	var folder: String = w.files.folder
+	var brass: Dictionary = media.tab("files").levels_of("media/brass.ogg")
+	media.tab("files")._levels["%s %d %d" % [folder.path_join("media/drums.ogg"), FileAccess.get_size(folder.path_join("media/drums.ogg")), FileAccess.get_modified_time(folder.path_join("media/drums.ogg"))]] = \
+		{"levels": PackedFloat32Array(Array(brass.levels).map(func(x: float) -> float: return maxf(x - 9.0, -80.0))), "peak": brass.peak - 9.0, "seconds": brass.seconds}
+	w.files.set_clips({"media/brass.ogg": {"from": 1.0}})
+	await t.push(say("queue.alike"))
+	await t._wait(0.5)
+	var gains: Array = ["media/drums.ogg", "media/brass.ogg"].map(func(f: String) -> float: return w.files.clip(f).get("gain", 0.0))
+	ok("a soft track gets louder and the loud ones softer, but keep their beginning: %s" % [gains], absf(gains[0] - gains[1] - 9.0) < 0.6 and w.files.clip("media/brass.ogg").get("from") == 1.0)
+	w.files.set_clips({"media/drums.ogg": null, "media/brass.ogg": null, "media/low_strings.ogg": null})
 	media.play("media/brass.ogg")
 	ok("another file ends it", music.hears() == "" and w.sound.is_talking() and w.sound.music_now() == "")
 	music.play(id)

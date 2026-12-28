@@ -1172,7 +1172,8 @@ func _radio() -> void:
 	screens.show({m = "ready"})
 	await _wait(0.1)
 	ask = screens._briefing.question
-	_check("next time the same answer is chosen already", ask._yes.text.begins_with("✓") and ["reply", true] in radio.log)
+	_check("next time the same answer counts, said in words and with no button ticked", not ask._yes.text.begins_with("✓") and ask._under.text == screens.look.say("radio.ask.before_yes") and ["reply", true] in radio.log)
+	await _shot("26d-briefing-radio-before")
 	ask._no.pressed.emit()
 	_check("and can be changed", ask._no.text.begins_with("✓") and not ask._yes.text.begins_with("✓") and radio.log.back() == ["reply", false])
 	screens.steer.use(null)

@@ -245,6 +245,8 @@
   "radio.ask.no": "Keep my music",
   "radio.ask.no_hide": "Keep my radio",
   "radio.ask.yes": "Let it",
+  "radio.ask.before_yes": "Last time you let it, and that still counts. You can choose anew.",
+  "radio.ask.before_no": "Last time you kept yours, and that still counts. You can choose anew.",
   "radio.ask.then_yes": "You can take your radio back at any time. Its settings can answer for every mission.",
   "radio.ask.then_no": "You still hear all voices and sounds. On the radio you can change your mind.",
   "pause.told": "Goals and talks",

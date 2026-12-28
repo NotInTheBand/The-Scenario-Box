@@ -238,6 +238,8 @@
   "radio.ask.no": "Meine Musik behalten",
   "radio.ask.no_hide": "Mein Radio behalten",
   "radio.ask.yes": "Erlauben",
+  "radio.ask.before_yes": "Letztes Mal hast du es erlaubt, und das gilt weiter. Du kannst neu wählen.",
+  "radio.ask.before_no": "Letztes Mal hast du deines behalten, und das gilt weiter. Du kannst neu wählen.",
   "radio.ask.then_yes": "Du kannst dein Radio jederzeit zurücknehmen. In seinen Einstellungen kannst du für alle Missionen antworten.",
   "radio.ask.then_no": "Alle Stimmen und Geräusche hörst du trotzdem. Am Radio kannst du es dir anders überlegen.",
   "pause.told": "Ziele und Gespräche",

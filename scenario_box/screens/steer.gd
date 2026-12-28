@@ -26,6 +26,7 @@ var _key := ""
 var _wishes := {}
 var _briefs := false                 # the question stands on our page, not on the radio
 var _is_ours := false                # Radio left the question to us, so the player may choose on our page
+var is_from_before := false            # nobody pressed anything this time: the answer of last time counts
 var _said := {}                      # what the player answered since the game started, so that "start over" doesn't ask again
 var _sounds := {}                    # file -> Radio's sound, one for music and station together
 var _asked := []                     # [{message, when}]: since the last music that began at once
@@ -104,6 +105,7 @@ func is_heard() -> bool:
 ## The player answered on our page, for this mission. "For every mission" stands only in Radio's own settings.
 ## Radio takes one answer for each question. So whoever thinks again while the page is open is asked anew, and answers that.
 func decide(yes: bool) -> void:
+	is_from_before = false
 	if may_choose() and answer() == ("no" if yes else "yes"):
 		_end_take()
 		_take_over()
@@ -146,11 +148,13 @@ func hear(message: Dictionary) -> bool:
 # --- Inside -------------------------------------------------------------------------------------------
 
 func _ask() -> void:
+	is_from_before = false
 	if radio == null or not radio.is_open():
 		return
 	_take_over()
 	if asks() and (_is_test() or _said.has(_key)):
 		decide(_is_test() or _said[_key])                # the maker pressed "Play it", or it was answered before
+		is_from_before = true
 	var s := station_of(_play.get("data"), _title, _play.get("words", Callable()))
 	if not s.is_empty():
 		s.songs = s.songs.map(_sound)

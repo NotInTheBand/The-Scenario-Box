@@ -1,6 +1,6 @@
 extends PanelContainer
 ## The question whether the mission's music may play in place of the player's radio, on the page of the briefing. Until the page is
-## closed they can choose anew, and what they chose last time is chosen already. Nobody has to answer: no answer is a no.
+## closed they can choose anew. What they said last time counts and stands there in words. Only what they press now is ticked. Nobody has to answer: no answer is a no.
 
 var look: RefCounted
 var steer: RefCounted                # steer.gd
@@ -45,7 +45,10 @@ func _show() -> void:
 	var wishes: Dictionary = steer.wishes()
 	var said: Variant = {"yes": true, "no": false}.get(steer.answer())
 	for one in [[_no, false, "radio.ask.no" if wishes.music else "radio.ask.no_hide"], [_yes, true, "radio.ask.yes"]]:
-		var on := is_same(said, one[1])
+		var on: bool = is_same(said, one[1]) and not steer.is_from_before
 		one[0].text = ("✓  " if on else "") + look.say(one[2]).to_upper()
 		look.light_chip(one[0], on)
-	_under.text = look.say("radio.ask.under" if said == null and wishes.music else "radio.ask.under_hide" if said == null else "radio.ask.then_yes" if said else "radio.ask.then_no")
+	var under := "under" if wishes.music else "under_hide"
+	if said != null:
+		under = ("before_" if steer.is_from_before else "then_") + ("yes" if said else "no")
+	_under.text = look.say("radio.ask." + under)

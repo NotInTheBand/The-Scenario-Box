@@ -87,7 +87,7 @@
                   "description": "hold: go there and defend it. withdraw: fall back there. ride and unload: into and out of the vehicle of the group in `to`. join: what is left of these squads, close to each other, becomes one group with the name of the first."
                 },
                 "to": {
-                  "description": "Where: [x, z] in metres, the name of a place, or the name of a group. Not needed for stop, unload and join.",
+                  "description": "Where: [x, z] in metres, the name of a place, or the name of a group. Not needed for stop, unload and join. hold without it: where they stand now.",
                   "anyOf": [
                     {
                       "type": "array",
@@ -301,7 +301,7 @@
               "type": "string"
             },
             "minItems": 1,
-            "description": "What comes each time. [\"rifles:8\"] unless you say otherwise."
+            "description": "What comes each time, only men: vehicles come with battle_bring. [\"rifles:8\"] unless you say otherwise."
           },
           "at": {
             "type": "array",
@@ -523,7 +523,7 @@
     {
       "name": "battle_words",
       "title": "Look up words",
-      "description": "What battle_change knows (\"actions\"), a list of words for triggers such as \"conditions\" or \"steps\", a single word, or a chapter of the guide. Without `about`, what there is.",
+      "description": "What battle_change knows (\"actions\"), what does well against what (\"units\"), a list of words for triggers such as \"conditions\" or \"steps\", a single word, or a chapter of the guide. Without `about`, what there is.",
       "inputSchema": {
         "type": "object",
         "properties": {

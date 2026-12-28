@@ -2256,6 +2256,13 @@ func _lost_kept_copies() -> void:
 	ok("saving one leaves the other's", w.files.kept_new().map(func(one: Dictionary) -> String: return one.title) == ["First"])
 	var second: String = w.files.folder
 	w.show_start()
+	var kept_one: Dictionary = w.files.kept_new()[0]
+	ok("not the one that is open", w.files.put_new_aside(w.files.kept_file()) == "")
+	w._remove_lost(kept_one)
+	await t._wait(0.2)
+	ok("it can be taken out of the list", w.files.kept_new().is_empty() and not w.find_children("*", "Button", true, false).any(func(b: Node) -> bool: return b.text == say("start.kept", {"what": "First"}) and not b.is_queued_for_deletion()))
+	ok("and one press brings it back", await _answer(say("start.back", {"what": "First"})) and w.files.kept_new() == [kept_one])
+	await t._wait(0.2)
 	ok("the first page offers it", await _answer(say("start.kept", {"what": "First"})))
 	ok("and goes on with it", edits.scenario.title == "First" and not w.is_saved())
 	w._close_over()

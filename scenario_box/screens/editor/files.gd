@@ -89,6 +89,23 @@ func take_back(from: String, of: String) -> bool:
 	return of.begins_with(mine + "/") and not DirAccess.dir_exists_absolute(of) and DirAccess.rename_absolute(from, of) == OK
 
 
+## Takes a scenario that was never saved out of the list. It moves to "removed" like a saved one. Gives its new file, or "".
+func put_new_aside(file: String) -> String:
+	if file.get_base_dir() != kept or not file.ends_with(".json") or file == kept_file():
+		return ""
+	var to := mine.get_base_dir().path_join("removed")
+	DirAccess.make_dir_recursive_absolute(to)
+	to = to.path_join("%s_%d" % [file.get_file().get_basename(), Time.get_unix_time_from_system()])
+	while FileAccess.file_exists(to + ".json"):
+		to += "_2"
+	to += ".json"
+	return to if DirAccess.rename_absolute(file, to) == OK else ""
+
+
+func take_new_back(from: String, to: String) -> bool:
+	return to.get_base_dir() == kept and not FileAccess.file_exists(to) and DirAccess.rename_absolute(from, to) == OK
+
+
 func in_folders(folders: Array) -> Array:
 	var out := []
 	for one in folders:

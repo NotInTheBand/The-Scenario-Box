@@ -169,6 +169,26 @@ func test_the_music_goes_back_to_the_player() -> void:
 	same([short.call().back(), radio.plays], [["play", "none", false, false], {}], "silence is the mission's")
 
 
+func test_a_closing_screen_without_music() -> void:
+	for yes: bool in [true, false]:
+		var radio := MadeUp.new()
+		var s := Steer.new()
+		s.use(radio)
+		s.begin(play(), "T")
+		s.decide(yes)
+		s.hear({"m": "music", "music": "calm"})
+		s.hear({"m": "radio_widget", "is": "locked"})
+		s.play("", 1.5)                    # as screens.gd does it at the end
+		s.give_back()
+		same([radio.is_lent, radio.log.back(), s.answer()], [true, ["widget", "shown"], "yes" if yes else "no"], "the player's own plays, nothing stays locked, and the answer holds")
+		var late := MadeUp.new()
+		s.use(late)
+		same([late.is_lent, late.log.filter(func(l: Array) -> bool: return l[0] == "widget").back()], [true, ["widget", "shown"]], "also for a radio that comes now")
+		s.begin(play(), "T")
+		s.hear({"m": "music", "music": "calm"})
+		same([s.answer(), s.is_heard(), late.is_lent], ["yes" if yes else "no", yes, false], "started over: the last answer, and the mission's music again")
+
+
 func test_who_answers_and_how_long_it_counts() -> void:
 	var radio := MadeUp.new()
 	var s := Steer.new()

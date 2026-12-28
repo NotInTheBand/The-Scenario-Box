@@ -135,6 +135,12 @@ func play(music: String, fade := 2.0) -> void:
 	hear({"m": "music", "music": music, "fade": fade, "seed": randi() % 1000000})
 
 
+## The closing screen has no music, so the player's own plays there again. Their answer stays, for "start over".
+func give_back() -> void:
+	hear({"m": "music", "music": "radio"})
+	hear({"m": "radio_widget", "is": "shown"})
+
+
 ## `music`, `next_track`, `music_loudness` and `radio_widget`, see docs/messages.md. True if it was one of them.
 func hear(message: Dictionary) -> bool:
 	match message.get("m"):

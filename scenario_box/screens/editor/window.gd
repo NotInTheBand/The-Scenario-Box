@@ -1734,14 +1734,22 @@ func set_work(now: String) -> void:
 	view.work = now
 	if now == "mission":
 		_list_kind = "things"
+	_all_comes = true
 	desk.set_work(now)
+	_all_comes = false
 	_show_field()
 	refresh_all()
+	if mode == "walking":
+		_show_hint()
+	_show_row()
 	_wait_check = 0.0
 
 
+var _all_comes := false              # everything is about to be filled anyway
+
+
 ## What has no place on the map gets a sheet over it. The map keeps its place and size behind it.
-func _fill_mission() -> void:
+func _fill_mission(with_sheet := true) -> void:
 	var on: bool = desk.edits != null and not mode in ["loading", "dry"] and desk.has_sheet(desk.layer) and _pick.is_empty()
 	_mission_sheet.visible = on
 	_side_box.modulate.a = 0.0 if mode == "dry" else 1.0
@@ -1754,7 +1762,8 @@ func _fill_mission() -> void:
 	_find.placeholder_text = _say("list.find" if desk.work == "map" else "list.find_all")
 	if on:
 		_where.visible = false           # it tells where the pointer is on the map
-		_mission_sheet.fill()
+		if with_sheet:
+			_mission_sheet.fill()
 
 
 ## Asks for a click on something of this kind. `done` gets its name, or a new area for a click on empty ground.
@@ -3373,6 +3382,7 @@ func _mark_chosen() -> void:
 
 
 func _chosen_changed() -> void:
+	var here_too: bool = not desk.more_comes and not _all_comes
 	if _no_longer_writing():
 		check.call_deferred()
 	hand.point = -1
@@ -3380,8 +3390,9 @@ func _chosen_changed() -> void:
 	view.refresh()
 	if found.size() > 1 and _problems_for != desk.chosen:
 		_fill_problems.call_deferred()          # later, because the click may have been on one of them
-	_details.fill()
-	if _mission_sheet.visible:
+	if here_too:
+		_details.fill()
+	if here_too and _mission_sheet.visible:
 		_mission_sheet.fill()
 	for row in _list.get_children():
 		if row.has_meta("id"):
@@ -3392,11 +3403,14 @@ func _chosen_changed() -> void:
 
 
 func _layer_changed() -> void:
-	_fill_mission()
+	if _all_comes:
+		return
+	_fill_mission(not desk.more_comes)
 	_fill_layers()
 	_fill_strip()
 	_fill_list()
-	_details.fill()
+	if not desk.more_comes:
+		_details.fill()
 	_show_field()
 	view.refresh()
 	if mode == "walking":

@@ -511,6 +511,11 @@ func house_at(p: Vector2) -> Dictionary:
 
 # --- Choosing ------------------------------------------------------------------------------------
 
+## `layer_changed` and `chosen_changed` often come together. While the first of the two is heard, this is true, so that a long sheet
+## isn't made twice in a row.
+var more_comes := false
+
+
 func choose(which: Array) -> void:
 	var now := which.filter(func(id: String) -> bool: return entry(id) != null)
 	if now == chosen:
@@ -522,7 +527,9 @@ func choose(which: Array) -> void:
 	spots = []
 	if not chosen.is_empty() and not chosen.any(func(id: String) -> bool: return row_of(id) == layer):
 		layer = row_of(chosen[0])
+		more_comes = true
 		layer_changed.emit()
+		more_comes = false
 	chosen_changed.emit()
 
 
@@ -647,7 +654,9 @@ func take_layer(which: String) -> void:
 	if tool.layer != "":
 		take_tool("", "")
 	if chosen.any(func(id: String) -> bool: return row_of(id) != which):
+		more_comes = true
 		choose([])
+		more_comes = false
 	layer_changed.emit()
 
 

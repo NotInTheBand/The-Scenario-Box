@@ -24,7 +24,9 @@ func _ready() -> void:
 	add_child(_scroll)
 	resized.connect(func() -> void:
 		if visible:
-			fill.call_deferred())
+			(func() -> void:
+				if _all.custom_minimum_size.x != _wide():         # nothing else in here depends on the size
+					fill()).call_deferred())
 
 
 func tools() -> Array:
@@ -60,6 +62,10 @@ func rect_of(_s: String) -> Rect2:
 	return get_global_rect()
 
 
+func _wide() -> float:
+	return clampf(size.x - 60.0, 300.0, 900.0)
+
+
 func fill() -> void:
 	if _shown == sheet.desk.layer:
 		sheet.parts.fill_around(_all, _fill_now)
@@ -75,7 +81,7 @@ func _fill_now() -> void:
 	var before := _scroll.scroll_vertical if _shown == row else 0
 	_shown = row
 	_told = _wrong_now()
-	_all.custom_minimum_size.x = clampf(size.x - 60.0, 300.0, 900.0)
+	_all.custom_minimum_size.x = _wide()
 	_all.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	if row == "talks" and not sheet.mission.ids(row).is_empty():
 		_fill_talks(sheet.mission.ids(row).slice(0, 100))

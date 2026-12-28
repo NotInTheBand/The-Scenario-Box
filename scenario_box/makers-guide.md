@@ -252,7 +252,7 @@ The row Talks has all of them on one page. New talk begins with its first line, 
 
 Everything works without a recording, because every line can be read. Add voices last, when the lines no longer change.
 
-- Add files takes sounds (.ogg, .mp3, .wav, .m4a, .flac, .aiff) and pictures (.png, .jpg). You can also drop them onto the window, many at once.
+- Add files takes sounds (.ogg, .mp3, .wav, .m4a, .flac, .aiff) and pictures (.png, .jpg). You can also drop them onto the window, many at once, or a .zip with them.
 - The list at the top has every line, and says which have no clip yet and which were changed after they were recorded.
 - The loudspeaker beside a line chooses a recording by hand.
 - A person or a role gets a face in its panel on the right. Whoever has none is drawn: the figure comes from their name, so it is the same in talks, briefings and the lobby. "Capt." or "Sgt." in front of a name changes what they wear.
@@ -268,7 +268,7 @@ You use your own account there. The game connects to nobody: you copy a text, an
 - If the voice says "long pause" out loud, choose Older ElevenLabs models before you copy. The words are cut away if there are five lines or more.
 - If a part has words too many or too few, move its beginning or its end to the next pause. If a line wasn't spoken at all, press its cross.
 - Nothing changes until you press the button at the bottom, and Ctrl+Z takes it back.
-- Many single clips work, too. Drop all of them at once, or the folder they lie in: they go to the lines in the order in which they were made.
+- Many single clips work, too. Drop all of them at once, or the folder or .zip they lie in: they go to the lines in the order in which they were made.
 - Studio at ElevenLabs can (December 2026) give each paragraph a voice of its own. For that, choose Everybody and the older models, paste it there, set the voices, and download the whole chapter as one file.
 - For one new line later, copy again. Only what is missing or changed goes out. A line that you gave to somebody else counts as changed, because its clip has the other voice.
 - If a line didn't come out well, press the arrow in its row. It goes out with the next text, and the old clip is heard until the new one is there.

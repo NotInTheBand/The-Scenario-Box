@@ -265,6 +265,8 @@ func ask_for_files(done := Callable(), only := "", speaks := false, several := f
 		_asked.title = say("media.add")
 		var about: GDScript = window.late.call("edit/take_in.gd")
 		var kinds: Array = {"sound": about.SOUNDS, "png": about.PICTURES}.get(only, about.SOUNDS + about.PICTURES)
+		if several or not done.is_valid():
+			kinds = kinds + ["zip"]
 		_asked.filters = [", ".join(kinds.map(func(k: String) -> String: return "*." + k))]
 		_asked.current_dir = _last_folder if _last_folder != "" else OS.get_system_dir(OS.SYSTEM_DIR_DOCUMENTS)
 		_asked.files_selected.connect(func(some: PackedStringArray) -> void: add_files(some, done, speaks, several))
@@ -303,7 +305,9 @@ func add_files(some: Array, done := Callable(), speaks := false, several := fals
 func add_as_files(some: Array, done := Callable(), speaks := false, several := false) -> void:
 	if some.is_empty():
 		return
-	_last_folder = str(some[0]).get_base_dir()
+	var from := str(some[0])
+	var zip := from.to_lower().find(".zip/")
+	_last_folder = (from if zip < 0 else from.left(zip)).get_base_dir()
 	work(some, func(all: Array) -> void: _looked_through(all, done, speaks, several))
 
 
@@ -312,13 +316,14 @@ func add_ready(path: String, done: Callable) -> void:
 	when_saved(func() -> void: work([path], func(all: Array) -> void: _looked_through(all, done, false, true)))
 
 
-# In place of a folder what lies in it, as far as the editor can use it.
+# In place of a folder or a .zip what lies in it, as far as the editor can use it.
 func _with_folders(some: Array) -> Array:
 	var kinds: GDScript = window.late.call("edit/take_in.gd")
 	var out := []
 	for path in some:
 		if not DirAccess.dir_exists_absolute(path):
-			out.append(path)
+			var inside: Array = kinds.in_zip(path, files.load_part.call("share/unzip.gd"), MOST_AT_ONCE + 1) if str(path).get_extension().to_lower() == "zip" else []
+			out.append_array(inside if not inside.is_empty() else [path])
 			continue
 		for file in DirAccess.get_files_at(path):
 			if file.get_extension().to_lower() in kinds.SOUNDS + kinds.PICTURES and out.size() <= MOST_AT_ONCE:

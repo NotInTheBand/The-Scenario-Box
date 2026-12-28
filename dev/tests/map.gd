@@ -1258,6 +1258,28 @@ func test_bridges() -> void:
 	check(says.call({"a": {"kind": "bridge", "points": [[-330, 0], [-300, 5], [-270, 0]]}}, "It has 3 points"), "a bridge has no bends")
 	check(says.call({"a": {"kind": "bridge", "points": [[-400, 0], [0, 0]]}}, "It is 400 m long, at most 340"), "and an end")
 	check(says.call({"a": good, "b": {"kind": "bridge", "points": [[-330, 20], [-270, -20]]}}, "Another bridge is in the way"), "two in one place")
+	# Where a road crosses the river it gets a bridge by itself, and nobody needs a survey to know that.
+	var over := {"roads": {"road": {"points": [[-500, 0], [-100, 0]], "width": 7}}}
+	check(says.call({"a": good}, "gets a bridge by itself", over), "a bridge where a road crosses the river is told without a survey")
+	check(not says.call({"a": {"kind": "bridge", "points": [[-330, 60], [-270, 60]]}}, "bridge by itself", over), "one further along isn't")
+	check(not says.call({"a": good}, "bridge by itself", {"roads": {"road": {"points": [[-500, 0], [-340, 0]], "width": 7}}}), "and neither is one whose road stops at the bank")
+	var known: Array = checker.check(with.call({"a": good}, over), {"country": {}, "bridges": [{"at": [-300, 0]}]})
+	check(known.filter(func(f): return f.text.contains("Another bridge is in the way") or f.text.contains("bridge by itself")).size() == 1, "with a survey it is told once")
+	known = checker.check(with.call({"a": good}, over), {"country": {}, "bridges": []})
+	check(not known.any(func(f): return f.text.contains("bridge by itself")), "and a survey that names no bridge there is believed")
+	var knot := {"roads": {}, "rivers": {}}
+	for i in 80:
+		knot.roads["r%d" % i] = {"points": range(50).map(func(k): return [-300 + (k % 2) * 40 - 20, i + k]), "width": 7}
+	for i in 4:
+		knot.rivers["r%d" % i] = {"points": range(60).map(func(k): return [-300 + (k % 2) * 30 - 15, i * 20 + k * 2]), "width": 20}
+	var crowd := {}
+	for i in 16:
+		crowd["b%d" % i] = {"kind": "bridge", "points": [[-330, 500 + i * 2], [-270, 0 + i * 2]]}
+	var from := Time.get_ticks_msec()
+	says.call(crowd, "-", knot)
+	var took := Time.get_ticks_msec() - from
+	print("  bridges in a knot: %d ms" % took)
+	check(took < 8000, "and a knot of roads, rivers and bridges doesn't take long")
 	var many := {}
 	for i in 17:
 		many["b%d" % i] = {"kind": "bridge", "points": [[-330, -450 + i * 30], [-270, -450 + i * 30]]}

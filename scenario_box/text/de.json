@@ -4127,6 +4127,7 @@
   "map.land_problem.bridge_cliff": "Die Kante einer Hochfläche ist im Weg, also wird das nicht gebaut. Verschieb es.",
   "map.land_problem.bridge_trench": "Ein Graben ist im Weg, also wird das nicht gebaut. Verschieb eins von beiden.",
   "map.land_problem.bridge_bridge": "Eine andere Brücke ist im Weg, also wird das nicht gebaut. Verschieb eine von beiden.",
+  "map.land_problem.bridge_road": "Hier führt eine Straße über den Fluss und bringt ihre eigene Brücke mit, also wird das nicht gebaut. Lösch es oder verschieb es weg von der Straße.",
   "map.land_problem.work_house": "Das führt durch ein Gebäude. Führ es außen herum.",
   "map.land_problem.work_water": "Das liegt im Wasser. Leg es aufs Trockene.",
   "map.land_problem.work_cliff": "Das kreuzt die Kante einer Hochfläche. Grab darüber oder darunter.",

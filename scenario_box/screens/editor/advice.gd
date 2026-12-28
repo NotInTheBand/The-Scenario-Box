@@ -129,6 +129,7 @@ const LAND := [
 	["The edge of a plateau is in the way of this, so it is left out.", "bridge_cliff"],
 	["A trench is in the way of this, so it is left out.", "bridge_trench"],
 	["Another bridge is in the way of this, so it is left out.", "bridge_bridge"],
+	["A road crosses the river here and gets a bridge by itself, so this is left out.", "bridge_road"],
 	["This goes through a building.", "work_house"],
 	["This is in the water.", "work_water"],
 	["This crosses the edge of a plateau. Dig above it or below it.", "work_cliff"],

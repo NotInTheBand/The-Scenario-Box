@@ -331,24 +331,27 @@ func _found(text: String, among := _all) -> Array:
 		return [among, true, true]
 	var wanted := _wanted(text)
 	var only: String = str(wanted[0][0]) if wanted.size() == 1 else ""
-	var whole := []                    # [how well, place in the list]. Sorting doesn't keep the order of equals
+	# Numbers aren't looked for, but of two that fit as well, the one with the number comes first: "part 2".
+	var numbers := Array(text.split(" ", false)).slice(0, 12).map(func(w: String) -> String: return w.lstrip("(#").rstrip(").,")).filter(func(w: String) -> bool: return w.is_valid_int())
+	var whole := []                    # [how well, numbers it hasn't, place in the list]. Sorting doesn't keep the order of equals
 	var part := []
 	for i in among.size():
 		var one: Array = among[i]
 		if one[0] == null and _kind != "list":
-			whole.append([99, i])
+			whole.append([99, 0, i])
 			continue
 		var name := str(one[1]).to_lower()
 		if name == text or name.begins_with(text):
-			whole.append([-2 if name == text else -1, i])
+			whole.append([-2 if name == text else -1, 0, i])
 			continue
 		var fits := wanted.map(func(w: Array) -> int: return _fit(one, w))
 		var none: int = fits.count(9)
+		var without: int = 0 if numbers.is_empty() else numbers.filter(func(n: String) -> bool: return not name.contains(n)).size()
 		if none == 0:
 			# What only turns up in an explanation comes last.
-			whole.append([fits.reduce(func(sum: int, f: int) -> int: return sum + f, 0) + (20 if 3 in fits else 0) - int(only != "" and one.size() > 5 and str(one[5]).get_slice(" ", 0) == only), i])
+			whole.append([fits.reduce(func(sum: int, f: int) -> int: return sum + f, 0) + (20 if 3 in fits else 0) - int(only != "" and one.size() > 5 and str(one[5]).get_slice(" ", 0) == only), without, i])
 		elif none < fits.size() and fits.any(func(f: int) -> bool: return f < 3):
-			part.append([none * 10 + fits.reduce(func(sum: int, f: int) -> int: return sum + (f if f < 9 else 0), 0), i])
+			part.append([none * 10 + fits.reduce(func(sum: int, f: int) -> int: return sum + (f if f < 9 else 0), 0), without, i])
 	var has_all := whole.any(func(w: Array) -> bool: return w[0] < 99) or part.is_empty() or _can_be_new(_kind)      # a new name isn't looked for
 	var best := whole if has_all else part
 	best.sort()
@@ -356,7 +359,7 @@ func _found(text: String, among := _all) -> Array:
 	if _kind == "list" and has_all and best.any(func(w: Array) -> bool: return w[0] < 20):
 		best = best.filter(func(w: Array) -> bool: return w[0] < 20)
 	var by_name: bool = has_all and best.any(func(w: Array) -> bool: return w[0] < 20)
-	return [best.slice(0, MOST if has_all else CLOSEST).map(func(w: Array) -> Array: return among[w[1]]), has_all, by_name]
+	return [best.slice(0, MOST if has_all else CLOSEST).map(func(w: Array) -> Array: return among[w[2]]), has_all, by_name]
 
 
 func _fill() -> void:

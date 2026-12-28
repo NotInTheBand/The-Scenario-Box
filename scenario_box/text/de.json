@@ -1615,6 +1615,7 @@
   "map.queue.stop": "Anhalten",
   "map.queue.next": "Nächster Titel",
   "map.queue.order": "Titel, in dieser Reihenfolge",
+  "map.queue.ready": "fertig",
   "map.queue.add": "Titel hinzufügen",
   "map.queue.add_tip": "Mit einem zweiten Titel wird eine Warteschlange daraus: Sie spielen nacheinander.",
   "map.queue.full": "Ein Musikstück hat höchstens {count} Titel. Der Rest wurde weggelassen.",

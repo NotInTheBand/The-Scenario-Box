@@ -132,7 +132,7 @@ name="{name}"
 platform="{system['platform']}"
 runnable=true
 export_filter="all_resources"
-include_filter="*.json,*.md,*/LICENSE"
+include_filter="*.json,*.md,*.qoa,*/LICENSE"
 exclude_filter=""
 script_export_mode=0
 
@@ -148,7 +148,7 @@ def project(systems: dict, version: str) -> Path:
     shutil.copytree(HERE, to, ignore=shutil.ignore_patterns(*NOT_IN_IT, "*.uid", "*.import", "__pycache__"))
     shutil.copytree(ROOT / "scenario_box", to / "scenario_box", ignore=shutil.ignore_patterns("*.uid", "*.import", ".godot"))
     # Without this Godot turns sounds into something of its own, and the editor doesn't find the files that it copies for makers.
-    for sound in (to / "scenario_box").rglob("*.ogg"):
+    for sound in [f for f in (to / "scenario_box").rglob("*") if f.suffix in {".ogg", ".mp3", ".wav"}]:
         sound.with_name(sound.name + ".import").write_text('[remap]\n\nimporter="keep"\n', encoding="utf-8")
     settings = to / "project.godot"
     settings.write_text(settings.read_text(encoding="utf-8").replace("[application]\n", f'[application]\nconfig/version="{version}"\n', 1), encoding="utf-8")

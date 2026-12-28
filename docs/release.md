@@ -42,6 +42,7 @@ Noises, recordings, queues of music and sounds around were only measured until n
 
 - [ ] A person has listened to `sound_demo` in the Test Range, in the game: everything is heard, voices are understood beside the rest and beside the game's own sounds, and nothing is unpleasant.
 - [ ] Sounds stop in the pause menu, after "Start over" and on the way to the main menu, as they should.
+- [ ] The user's music is in `scenario_box/music/`: every .ogg, .mp3, .wav or .qoa there is offered in the tab Music as "ready-made", called by its file name, so call the files as makers should read them. Nothing else has to be changed. Before that: its licence allows it here and is named in `README.md`, and each file has at most 4 MB (four minutes at 128 kbit/s), or it isn't sent to joining players. The folder is part of every download, so look at the size, too. Without files nothing of it shows.
 - [ ] A maker drops recordings of their own onto the window in the game, and they arrive.
 
 ### What belongs to the player

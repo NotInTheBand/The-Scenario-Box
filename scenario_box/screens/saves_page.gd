@@ -8,16 +8,17 @@ extends CanvasLayer
 ##   why                    why it can't go on, missing if it can
 ##   says                   what a mod tells about its own save, in one or two sentences. May be missing
 ##   people                 how many people played, 1 if missing
+##   for_lobby              whether a lobby can be opened from it. May be missing
 ##   level                  "easy", "normal" or "hard", may be missing
 ##   size                   bytes on the disk
 ##   picture, plan          as on the Scenarios page
 
 signal go_on(entry: Dictionary)
+signal with_others(entry: Dictionary)
 signal forget(entry: Dictionary)
 signal closed
 
 const LIST_WIDE := 420.0
-const DAY := 86400
 
 var look: RefCounted
 var plan_script: GDScript
@@ -136,7 +137,7 @@ func _add_row(entry: Dictionary) -> void:
 	inside.offset_right = -14
 	made.add_child(inside)
 	# The heading above says which day it was.
-	var under := _at_clock(entry.made).substr(11) if _days_ago(entry.made) in [0, 1] else when(entry.made)
+	var under: String = look.at_clock(entry.made).substr(11) if look.days_ago(entry.made) in [0, 1] else look.when(entry.made)
 	if entry.has("why"):
 		under = look.say("saves.row_not", {when = under})
 	elif entry.has("time"):
@@ -210,7 +211,7 @@ func _sheet(entry: Dictionary) -> Control:
 	if entry.get("group", "") != "":
 		story.add_child(look.paragraph(entry.group, 1, 13, look.FAINT, 560))
 	story.add_child(look.paragraph(entry.title, 2, 30, look.INK, 660))
-	story.add_child(look.paragraph(look.say("saves.saved", {when = when(entry.made)}), 2, 14, look.ACCENT, 520))
+	story.add_child(look.paragraph(look.say("saves.saved", {when = look.when(entry.made)}), 2, 14, look.ACCENT, 520))
 	story.add_child(look.gap(2))
 	if entry.has("why"):
 		story.add_child(look.paragraph(look.again(entry.why), 4, 16, look.WARN))
@@ -233,29 +234,44 @@ func _sheet(entry: Dictionary) -> Control:
 	for fact in facts:
 		side.add_child(look.paragraph(fact, 2, 15, look.INK))
 
-	var foot: HBoxContainer = look.row(20)
+	var sure: Label = look.paragraph(look.say("saved.sure"), 2, 15, look.WARN)
+	sure.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	under.add_child(sure)
+	_detail.set_meta("sure", sure)
+	# In large text three long buttons need two lines.
+	var foot: HFlowContainer = look.flow(20 if look.big < 1.3 else 10)
+	foot.alignment = FlowContainer.ALIGNMENT_END
 	under.add_child(foot)
 	_fill_foot(foot, entry)
 	return sheet
 
 
-# "No" lies where "Delete" was, so a double click does no harm, and Continue never changes its place.
-func _fill_foot(foot: HBoxContainer, entry: Dictionary) -> void:
+# "No" lies where "Delete" was and is as wide, so a double click does no harm. What is right of it stays.
+func _fill_foot(foot: HFlowContainer, entry: Dictionary) -> void:
+	var wide := 0.0
+	if _asks and _detail.has_meta("delete") and is_instance_valid(_detail.get_meta("delete")):
+		wide = _detail.get_meta("delete").size.x
 	_empty(foot)
-	var words: Label = look.paragraph(look.say("saved.sure") if _asks else "", 2, 15, look.WARN)
-	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	foot.add_child(words)
+	_detail.get_meta("sure").visible = _asks
 	if _asks:
 		var yes: Button = look.button(look.say("received.yes"))
 		yes.pressed.connect(func() -> void: forget.emit(entry))
 		foot.add_child(yes)
 	var no: Button = look.button(look.say("received.no" if _asks else "saved.delete"))
 	no.pressed.connect(_ask.bind(not _asks))
+	no.custom_minimum_size.x = maxf(no.custom_minimum_size.x, wide)
 	foot.add_child(no)
 	if _asks:
 		no.grab_focus.call_deferred()
-	var on: Button = look.button(look.say("saves.continue"), true)
+	else:
+		_detail.set_meta("delete", no)
+	var both: bool = entry.get("for_lobby", false) and not entry.has("why")
+	if both:
+		var with_: Button = look.button(look.say("saves.with_others"))
+		with_.disabled = blocked != ""
+		with_.pressed.connect(func() -> void: with_others.emit(entry))
+		foot.add_child(with_)
+	var on: Button = look.button(look.say("saves.alone" if both else "saves.continue"), true)
 	on.custom_minimum_size.x = 170
 	on.disabled = blocked != "" or entry.has("why")
 	on.pressed.connect(_go_on)
@@ -275,31 +291,9 @@ func _go_on() -> void:
 		go_on.emit(_shown[_at])
 
 
-static func _day(made: float) -> String:
-	var days := _days_ago(made)
+func _day(made: float) -> String:
+	var days: int = look.days_ago(made)
 	return "today" if days <= 0 else "yesterday" if days == 1 else "earlier"
-
-
-# By the player's own calendar, not by 24 hours.
-static func _days_ago(made: float) -> int:
-	var shift := int(Time.get_time_zone_from_system().bias) * 60
-	return (int(Time.get_unix_time_from_system()) + shift) / DAY - (int(made) + shift) / DAY
-
-
-# "2026-12-28 14:02", by the player's own clock.
-static func _at_clock(made: float) -> String:
-	return Time.get_datetime_string_from_unix_time(int(made) + int(Time.get_time_zone_from_system().bias) * 60, true).left(16)
-
-
-## "Today, 14:02". A clock that was changed since can make it later than now; then it says the date.
-func when(made: float) -> String:
-	var at := _at_clock(made)
-	match _days_ago(made):
-		0:
-			return look.say("saves.at_today", {time = at.substr(11)})
-		1:
-			return look.say("saves.at_yesterday", {time = at.substr(11)})
-	return at
 
 
 static func _size(bytes: int) -> String:

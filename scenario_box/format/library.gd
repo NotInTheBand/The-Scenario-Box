@@ -549,13 +549,14 @@ func _tell_of_it(e: Dictionary, s: Dictionary, reader) -> void:
 
 ## The battles of this scenario that were saved in the middle: {slot, time, changed, count, all}, or {}. The first three are of the
 ## newest one that can go on, or else of the newest. `changed`: the scenario isn't the same any more. `all`: [{slot, time, made, level,
-## changed}], the newest first.
+## changed, people, for_lobby}], the newest first. `for_lobby`: a lobby can be opened from it.
 func saved_in(id: String, scenario: String, reader, has_mistakes := false) -> Dictionary:
 	var all := []
 	for note in saves.all_of(id, scenario) if saves != null else []:
 		# With mistakes in it, nothing can go on from there, and only a scenario without any may be made ready for a battle.
 		var fits: bool = not has_mistakes and saves.fits(note, reader.for_play(scenario, note.start.get("campaign", ""), note.start))
-		all.append({"slot": note.slot, "time": note.clock, "made": note.made, "level": str(note.start.get("chosen", {}).get("difficulty", "")), "changed": not fits})
+		all.append({"slot": note.slot, "time": note.clock, "made": note.made, "level": str(note.start.get("chosen", {}).get("difficulty", "")), "changed": not fits,
+			"people": maxi(1, note.seats.size()), "for_lobby": fits and saves.is_for_lobby(note, reader.scenarios[scenario])})
 	if all.is_empty():
 		return {}
 	var good := all.filter(func(one): return not one.changed)
@@ -581,7 +582,7 @@ func all_saves(entries: Array) -> Array:
 	var out := []
 	for note in saves.all():
 		var one := {"pack": "", "scenario": note.start.scenario, "slot": note.slot, "title": note.title if note.title != "" else note.start.scenario, "group": "",
-			"time": note.clock, "made": note.made, "level": str(note.start.get("chosen", {}).get("difficulty", "")), "size": saves.size_of(note.slot)}
+			"time": note.clock, "made": note.made, "level": str(note.start.get("chosen", {}).get("difficulty", "")), "size": saves.size_of(note.slot), "people": maxi(1, note.seats.size())}
 		out.append(one)
 		if not whose.has(note.slot):
 			one["why"] = "Its scenario is still being checked." if checking else "The scenario isn't there any more."
@@ -602,6 +603,8 @@ func all_saves(entries: Array) -> Array:
 			one["why"] = e.problems[0]
 		elif its == null:
 			one["why"] = "Its scenario is still being checked."
+		else:
+			one["for_lobby"] = its.for_lobby
 	return out
 
 

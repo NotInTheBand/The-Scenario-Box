@@ -574,9 +574,11 @@ func test_the_list_in_another_language() -> void:
 class Saves extends RefCounted:
 	var clock = null
 	func all_of(_id: String, scenario: String) -> Array:
-		return [{"slot": "a", "made": clock, "clock": clock, "start": {}}] if clock != null and scenario == "bridge" else []
+		return [{"slot": "a", "made": clock, "clock": clock, "start": {}, "seats": []}] if clock != null and scenario == "bridge" else []
 	func fits(_note: Dictionary, _s: Dictionary) -> bool:
 		return true
+	func is_for_lobby(_note: Dictionary, _s: Dictionary) -> bool:
+		return false
 
 
 ## A battle is saved or deleted while its pack is closed.
@@ -742,6 +744,16 @@ func test_several_saves() -> void:
 	saved = lib.entries(places, []).filter(func(e): return e.scenario == "bridge")[0].saved
 	same([saved.count, saved.all.any(func(one): return one.slot == used[1])], [4, false], "one that was deleted is noticed, although it wasn't the newest")
 	same(lib.all_saves(lib.entries([], [])).all(func(one): return one.pack == "" and one.has("why")), true, "without its pack nothing goes on, but everything can be seen")
+	# One in notes, for a lobby.
+	var notes := {"id": "night_bridge", "title": "N", "start": begun, "print": good, "clock": 60.0, "from": {}, "states": {}, "seats": ["assault", "guns"]}
+	check(saves.write_notes(notes, used[1]) == "", "notes")
+	saved = lib.entries(places, []).filter(func(e): return e.scenario == "bridge")[0].saved
+	same(saved.all.map(func(one): return [one.people, one.for_lobby])[0], [2, true], "how many played, and that a lobby can go on from it")
+	same(saved.all.slice(1).any(func(one): return one.for_lobby or one.people != 1), false, "a battle of the game's own can't")
+	var listed: Dictionary = lib.all_saves(lib.entries(places, [])).filter(func(one): return one.slot == used[1])[0]
+	same([listed.people, listed.for_lobby], [2, true], "the same in the list of all")
+	check(not saves.is_for_lobby(saves.about("night_bridge", "bridge", used[1]).merged({"start": begun.merged({"campaign": "c"})}, true), {"seats": {"a": {}, "b": {}}}), "a campaign goes on for one")
+	check(not saves.is_for_lobby(saves.about("night_bridge", "bridge", used[1]), {"seats": {"a": {}}}), "one role is no lobby")
 	saves.forget_note("../../x")
 
 

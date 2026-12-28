@@ -422,8 +422,13 @@ func is_whole(saved: Dictionary) -> bool:
 
 
 ## After setup() with the same scenario. Orders under way are given again with their old ids.
-func load_state(saved: Dictionary) -> void:
+## `who_is_here`: the seats stay as setup() was told, because others may play now than when it was saved. Without it they are as saved.
+func load_state(saved: Dictionary, who_is_here := false) -> void:
 	var all := saved.duplicate(true)
+	var others: bool = who_is_here and all.seats != _m.seats
+	if who_is_here:
+		all["seats"] = _m.seats
+		all["host"] = _m.host
 	_dice.seed = int(all.dice[0])
 	_dice.state = int(all.dice[1])
 	_log = all.log
@@ -453,6 +458,19 @@ func load_state(saved: Dictionary) -> void:
 	_game = []
 	for id in _m.orders:
 		_game.append(_m.orders[id].duplicate(true))
+	if others:
+		_seats_are_new()
+
+
+# Everybody gets the men of the role they have now, and nobody waits for an answer of somebody who isn't here. Nobody is told about
+# those who are missing: they didn't leave this battle.
+func _seats_are_new() -> void:
+	for n in _m.groups:
+		if _seat_of_group(n) != "" and _m.groups[n].owner == "player" and _m.groups[n]["is"] == "here":
+			_give_to_player(n)
+	if _m.ask != null:
+		_m.ask.shown["seats"] = _asked_seats(_m.ask.shown.to)
+		_count_votes(false)
 
 
 # JSON makes 2.0 of every 2, and the numbers of orders and lines have to stay whole.
@@ -3810,7 +3828,7 @@ func _speaker(who: String) -> String:
 func _ask(now: Dictionary) -> void:
 	var a: Dictionary = s.talks[now.talk].then_ask
 	var asked := _ears(a.get("asked", _everybody()))
-	var seats: Array = _m.seats.keys().filter(func(n): return _m.seats[n] == "player" and (asked in [n, s.seats[n].side, "everyone"]))
+	var seats := _asked_seats(asked)
 	_m.number += 1
 	var otherwise := 1
 	for i in a.choices.size():
@@ -3823,6 +3841,10 @@ func _ask(now: Dictionary) -> void:
 	_show(message)
 	if seats.is_empty():
 		_count_votes(true)
+
+
+func _asked_seats(asked: String) -> Array:
+	return _m.seats.keys().filter(func(n): return _m.seats[n] == "player" and (asked in [n, s.seats[n].side, "everyone"]))
 
 
 func _answer(message: Dictionary) -> void:

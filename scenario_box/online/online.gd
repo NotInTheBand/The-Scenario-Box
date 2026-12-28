@@ -3,7 +3,7 @@ extends Node
 ## the story for everyone (story.gd) and a match on another computer (game/joined.gd). main.gd talks to this one only.
 
 signal window(message: Dictionary)   # for the window: lobbies, room, out, note
-signal start(message: Dictionary)    # the host's battle: pack, scenario, seat, seats
+signal start(message: Dictionary)    # the host's battle: pack, scenario, seat, seats, chosen, and slot of the save it goes on from, or ""
 signal joined(message: Dictionary)   # a match on another computer: loading, in, left, problem, and "entering" with pack, scenario, seat
 signal show(message: Dictionary)     # the host's story, for the screens here
 signal clock(time: float)            # battle time of the host, for the screens here
@@ -243,9 +243,11 @@ func hear(message: Dictionary) -> void:
 			lobby.find(func(rows: Array) -> void: window.emit({"m": "lobbies", "list": room.listed(rows)}))
 		"open":
 			room.level = message.get("level", "normal")
-			room.open(message.pack, message.scenario, message.kind, message.get("eye", false))
+			room.open(message.pack, message.scenario, message.kind, message.get("eye", false), str(message.get("slot", "")))
 		"choose":
-			room.choose(message.pack, message.scenario)
+			room.choose(message.pack, message.scenario, str(message.get("slot", "")))
+		"from_start":
+			room.from_the_start()
 		"join":
 			lobby.join(message.lobby)
 		"leave_lobby":

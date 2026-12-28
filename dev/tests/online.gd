@@ -317,6 +317,38 @@ func test_picking_a_role() -> void:
 	is_true(h.room.seat_of(HOST) == "voss", "the roles stay for another round")
 
 
+# The host opens a lobby from a save. What a save is, only main.gd knows: here it is made up.
+func test_from_a_save() -> void:
+	var all_ := ridge(["Oskar"], {"tanks": {"side": "west", "name": "Tank platoon", "if_empty": "leave_out"}})
+	var h: Computer = all_[0]; var g: Computer = all_[1]
+	var there := {"a": {"slot": "a", "time": 125.4, "level": "hard", "seats": ["commander"]}, "b": {"slot": "b", "time": 300.0, "level": "", "seats": ["commander", "tanks"]}}
+	h.room.saved_of = func(_folder, _name, slot): return there.get(slot, {})
+	is_true(h.room.view().saved.is_empty() and meeting.data.sbx_saved == "", "from the start at first")
+	h.room.choose(h.room.pack, "ridge", "gone")
+	is_true(h.said.back() == {"m": "problem", "text": "The saved battle isn't there any more."} and h.room.view().saved.is_empty(), "one that is gone")
+	h.room.choose(h.room.pack, "ridge", "a"); pass_time(1.0)
+	is_true(h.room.view().saved == {"time": 125} and g.room.view().saved == {"time": 125} and h.room.seat_of(2) != "", "everybody sees it, and the roles stay: %s" % [g.room.view().saved])
+	is_true(h.room.view().seats.all(func(s): return s.choices.is_empty()) and g.room.view().seats.all(func(s): return s.choices.is_empty()), "what was picked inside of a role stays as saved")
+	h.room.set_level("easy")
+	is_true(h.room.level != "easy" and meeting.data.sbx_level == "hard", "and so does the difficulty")
+	g.room.sit("tanks"); pass_time(1.0)
+	is_true(h.room.view().advice.any(func(a): return a[0] == "together.advice.not_in_save" and a[1].names == "Tank platoon"), "the host reads that these men aren't there: %s" % [h.room.view().advice])
+	g.room.set_ready(true); pass_time(1.0)
+	is_true(h.room.start() == "" and h.said.back().slot == "a", "the battle hears which save")
+	h.room.saved_in("b"); h.room.match_over(); g.room.match_over(); pass_time(1.0)
+	is_true(h.room.view().saved == {"time": 300} and meeting.data.sbx_level == "normal" and not h.room.view().advice.any(func(a): return a[0] == "together.advice.not_in_save"), "saved in the match: the next one goes on from there")
+	there.erase("b")
+	is_true(h.room.start() == "The saved battle isn't there any more." and not h.room.running and h.room.view().saved.is_empty(), "deleted meanwhile")
+	h.room.choose(h.room.pack, "ridge", "a"); g.room.from_the_start(); is_true(not h.room.view().saved.is_empty(), "only the host decides")
+	h.room.from_the_start(); pass_time(1.0)
+	is_true(g.room.view().saved.is_empty() and h.room.start() == "" and h.said.back().slot == "", "from the start after all")
+	h.room.match_over(); g.room.match_over()
+	for odd in ["x", "-5", "99999999", "1.5"]:
+		meeting.data["sbx_saved"] = odd
+		is_true(g.room.view().saved.get("time", 0) >= 0, "a stranger's mark: %s" % odd)
+	h.room.choose(h.room.pack, "ridge", "a"); h.room.leave(); is_true(h.room._saved.is_empty(), "nothing stays after the lobby")
+
+
 func test_another_round_the_other_way_round() -> void:
 	var seats := {"voss": {"side": "east", "name": "Colonel Voss"}}
 	var all_ := ridge(["Oskar"], seats)
@@ -1569,6 +1601,10 @@ func test_story_seats() -> void:
 	for id in [2, 3]: h.hear(id, {"m": "answer", "do": "here"})
 	h.tick_host(0.1, 32.0, [3])
 	is_true(not ["right", "empty"] in engine, "a seat that somebody else has by now isn't empty: %s" % [engine])
+	h = a_story(); engine.clear(); h.answer.connect(func(m): engine.append([m.seat, m.state]))
+	h.expected = ["left"]; h.pass_on({"m": "continued", "clock": 600.0}); h.tick_host(0.1, 601.0, [])
+	is_true(engine.is_empty(), "a battle that goes on from a save waits as long for somebody who is late")
+	h.tick_host(0.1, 631.0, []); is_true(engine == [["left", "empty"]], "and not longer")
 
 
 # So much waits that the rest comes as a new picture. What has to go from the screen still goes.

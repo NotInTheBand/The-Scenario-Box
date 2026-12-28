@@ -166,15 +166,51 @@ func _pick() -> void:
 	screens.renew_together(more.duplicate())
 	await _wait(0.1)
 	_check("then it is there, and what was picked stays picked", _button("row2") != null and not _shows(words["together.still_one"]) and _shows("The First Winter") and screens._together._picked == 1)
+	# It was saved with others: the lobby can go on from there.
+	more[2] = more[2].duplicate()
+	var now := Time.get_unix_time_from_system()
+	more[2]["saved"] = {"all": [{"slot": "new", "time": 1510.0, "made": now, "level": "hard", "changed": false, "people": 3, "for_lobby": true}, {"slot": "old", "time": 272.0, "made": now - 90000, "level": "", "changed": false, "people": 1, "for_lobby": true},
+		{"slot": "other", "time": 60.0, "made": now - 400000, "level": "", "changed": true, "people": 2, "for_lobby": false}]}
+	screens.renew_together(more.duplicate())
+	await _wait(0.1)
+	_check("its saves are offered, but not one that can't go on", _button("from.") != null and _button("from.new") != null and _button("from.old") != null and _button("from.other") == null)
+	_press_on("from.new")
+	await _wait(0.1)
+	await _shot("4c-pick-save")
+	await _key(KEY_DOWN)
+	await _key(KEY_UP)
+	_check("another scenario, and back: from the start again", screens._together._from == "")
+	screens.pick_together("b", "truck", "old")
+	await _wait(0.1)
+	_check("from the page with all saves", screens._together._from == "old" and screens._together._picked == 1)
 	said.clear()
 	_press_on("together.open_now")
-	_check("opening, with what was chosen", said == [{"m": "open", "pack": "b", "scenario": "truck", "kind": "everyone", "eye": false}])
+	_check("it goes along", said.size() == 1 and said[0].slot == "old")
+	screens._together._opening = false
+	_press_on("from.")
+	await _wait(0.1)
+	said.clear()
+	_press_on("together.open_now")
+	_check("opening, with what was chosen", said == [{"m": "open", "pack": "b", "scenario": "truck", "kind": "everyone", "eye": false, "slot": ""}])
 	screens.tell_together({"m": "note", "text": "Steam doesn't answer. Try again in a moment."})
 
 
 func _host() -> void:
 	screens.tell_together({"m": "room", "view": _view("host")})
 	await _shot("5-host")
+	var saved := _view("host")
+	saved["saved"] = {"time": 1510}
+	for s in saved.seats:
+		s.choices = []
+	saved.advice.push_front(["together.advice.not_in_save", {"names": "Hill clans"}])
+	screens.tell_together({"m": "room", "view": saved})
+	await _shot("5-host-saved")
+	_check("it goes on from a save: the difficulty stands", _shows(words["together.saved_help"].format({"time": "25:10"})) and _button("level_easy") == null)
+	said.clear()
+	_press_on("from_start")
+	_check("the host can begin anew", said == [{"m": "from_start"}])
+	screens.tell_together({"m": "room", "view": _view("host")})
+	await _wait(0.1)
 	said.clear()
 	var write: LineEdit = _all("LineEdit")[0]
 	write.grab_focus()

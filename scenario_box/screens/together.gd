@@ -18,6 +18,7 @@ var roles: RefCounted                # roles.gd
 var eye: RefCounted                  # eye_room.gd: Gods Eye View
 var entries := []                    # what can be played, as on the Scenarios page
 var wanted := []                     # pack and scenario that were chosen on the page
+var _from := ""                      # the save from which the new lobby goes on, "" for the start
 var blocked := ""                    # why there is no playing together at all
 
 var _all: VBoxContainer
@@ -301,6 +302,9 @@ func _lobby(box: Control, l: Dictionary) -> void:
 			box.add_child(look.gap(6))
 	if l.state != "open":
 		box.add_child(look.paragraph(look.say("together.runs"), 3, 14, look.SOFT))
+	if l.get("saved", -1) >= 0:
+		box.add_child(look.paragraph(look.say("together.saved_in_list", {"time": look.clock(l.saved)}), 3, 14, look.SOFT))
+		box.add_child(look.gap(6))
 	if l.get("eye", false):
 		box.add_child(look.paragraph(look.say("together.eye.in_list"), 4, 14, look.SOFT))
 		box.add_child(look.gap(6))
@@ -339,7 +343,27 @@ func _join() -> void:
 
 # --- What to play ----------------------------------------------------------------------------------------
 
+## The page on which a lobby is opened, with this save chosen.
+func pick_save(pack: String, scenario: String, slot: String) -> void:
+	wanted = [pack, scenario]
+	_picked = -1
+	_show_pick()
+	if _picked >= 0 and _saves_of(_can_be_opened()[_picked]).any(func(one): return one.slot == slot):
+		_choose_from(slot)
+
+
+# The saves from which a lobby can go on, the newest first.
+func _saves_of(entry: Dictionary) -> Array:
+	return entry.get("saved", {}).get("all", []).filter(func(one): return one.get("for_lobby", false))
+
+
+func _choose_from(slot: String) -> void:
+	_from = slot
+	_pick(_can_be_opened(), _picked)
+
+
 func _show_pick() -> void:
+	_from = ""
 	# The mission for one that was played last isn't what a lobby is opened for.
 	var several := _can_be_opened().filter(_for_several)
 	if not _changing and not several.is_empty() and not several.any(func(e): return [e.pack, e.scenario] == wanted):
@@ -429,7 +453,10 @@ func _pick(can: Array, i: int) -> void:
 	if i >= 0 and i < rows.size():
 		look.choose_row(rows[i], true)
 	_picked = i
-	_put("scenario", [i, with_eye], func(box: Control) -> void:
+	var some: Array = _saves_of(can[i]) if i >= 0 and i < can.size() else []
+	if not some.any(func(one): return one.slot == _from):          # each scenario has its own
+		_from = ""
+	_put("scenario", [i, with_eye, _from, some], func(box: Control) -> void:
 		if i < 0:
 			return
 		box.add_child(look.paragraph(can[i].title, 2, 28, look.INK, 660))
@@ -442,6 +469,16 @@ func _pick(can: Array, i: int) -> void:
 		if not can[i].get("roles", []).is_empty():
 			box.add_child(look.gap(16))
 			look.add_roles(box, can[i], 8, true)
+		if not some.is_empty():
+			box.add_child(look.gap(16))
+			box.add_child(look.heading(look.say("together.from"), look.FAINT))
+			box.add_child(look.gap(6))
+			_from_row(box, "", look.say("together.from_start"), "")
+			for one in some:
+				var facts_ := PackedStringArray([look.say("saves.time", {"time": look.clock(one.time)}), look.say("page.one_player") if one.people <= 1 else look.say("page.exactly", {"most": one.people})])
+				if one.level in ["easy", "normal", "hard"]:
+					facts_.append(look.say("level." + one.level))
+				_from_row(box, one.slot, look.say("saves.saved", {"when": look.when(one.made)}), "   ·   ".join(facts_))
 		var above: bool = with_eye and not _changing and not can[i].get("no_eye", false)
 		if can[i].get("seats", 0) == 1:
 			box.add_child(look.gap(14))
@@ -451,6 +488,14 @@ func _pick(can: Array, i: int) -> void:
 			box.add_child(look.paragraph(look.say("together.eye.not_with_this"), 4, 14, look.WARN))
 		box.add_child(look.gap(14))
 		box.add_child(look.paragraph(look.say("together.others_get_it"), 4, 14, look.FAINT)))
+
+
+func _from_row(box: Control, slot: String, title: String, under: String) -> void:
+	var made := _row(title, under, look.FAINT)
+	_name(made, "from." + slot)
+	look.choose_row(made, slot == _from)
+	made.pressed.connect(_choose_from.bind(slot))
+	box.add_child(made)
 
 
 func _unpick() -> void:
@@ -467,12 +512,12 @@ func _open() -> void:
 	if _picked < 0 or _picked >= can.size() or _opening:
 		return
 	if _changing:
-		said.emit({"m": "choose", "pack": can[_picked].pack, "scenario": can[_picked].scenario})
+		said.emit({"m": "choose", "pack": can[_picked].pack, "scenario": can[_picked].scenario, "slot": _from})
 		_unpick()
 		return
 	_opening = true
 	note(look.say("together.opening"), true)
-	said.emit({"m": "open", "pack": can[_picked].pack, "scenario": can[_picked].scenario, "kind": _kind, "eye": with_eye})
+	said.emit({"m": "open", "pack": can[_picked].pack, "scenario": can[_picked].scenario, "kind": _kind, "eye": with_eye, "slot": _from})
 
 
 # --- The lobby ----------------------------------------------------------------------------------------------
@@ -548,7 +593,7 @@ func _fill_room() -> void:
 			var line: Label = look.label("%s:  %s" % [l[0], l[1]], 15, look.SOFT)
 			line.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 			box.add_child(line))
-	_put("side", [v.about, v.question, v.advice, v.mods, v.door, v.can_media, v.role, v.seats, v.given, v.by_host, v.may_pick, v.running, v.levels, v.level, v.eye, v.ready, roles.state()], func(box: Control) -> void: _side_of_room(box, v))
+	_put("side", [v.about, v.question, v.advice, v.mods, v.door, v.can_media, v.role, v.seats, v.given, v.by_host, v.may_pick, v.running, v.levels, v.level, v.eye, v.ready, v.get("saved", {}), roles.state()], func(box: Control) -> void: _side_of_room(box, v))
 	var asked: Dictionary = {} if v.door else v.question
 	_put("answers", asked, func(box: Control) -> void: _answers(box, asked))
 	# A new question may not hide above what was being read: whoever agrees has to have seen it.
@@ -777,6 +822,8 @@ func _side_of_room(box: Control, v: Dictionary) -> void:
 		return
 	if v.role == "guest":
 		eye.guest(box, v)
+	if not v.get("saved", {}).is_empty() and not v.running:
+		roles.saved(box, v)
 	if not v.question.is_empty():
 		_question(box, v.question)
 	else:

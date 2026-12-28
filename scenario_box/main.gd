@@ -896,6 +896,8 @@ func _said(message: Dictionary) -> void:
 		"together":
 			screens.close_page()
 			_open_together()
+			if message.has("slot"):
+				screens.pick_together(message.pack, message.scenario, message.slot)
 		"keep_work":
 			var kept: Dictionary = eye.keep.act_keep({"a": "keep", "how": "start"}) if eye != null and eye.keep != null else {"ok": false, "why": ""}
 			screens.show({"m": "kept", "good": kept.ok, "text": kept.get("text", kept.get("why", ""))})
@@ -919,7 +921,7 @@ func _said(message: Dictionary) -> void:
 			# The game's own page has the password and who may stay. Our button leads back here.
 			screens.close_together()
 			menu.give_back()
-		"find", "open", "choose", "join", "leave_lobby", "invite", "say", "sit", "cast", "level", "who_picks", "ready_mark", "eye_parts", "eye_answer", "start_together", "go_in", "remove", "get", "get_not", "get_media", "compare_mods":
+		"find", "open", "choose", "join", "leave_lobby", "invite", "say", "sit", "cast", "level", "from_start", "who_picks", "ready_mark", "eye_parts", "eye_answer", "start_together", "go_in", "remove", "get", "get_not", "get_media", "compare_mods":
 			if message.m == "level":
 				settings.put("difficulty", message.level)
 			online.hear(message.merged({"level": settings.value("difficulty")}))
@@ -1177,6 +1179,14 @@ func _start(message: Dictionary) -> void:
 		_playing["absent"] = from_others.absent
 		store.played(from_others.key)
 	_playing["id"] = library.id_of(message.pack)
+	if message.has("others") and message.get("slot", "") != "":
+		# Everybody has the role they took in the lobby. The rest is as it was saved.
+		var note: Dictionary = saves.about(_playing.id, message.scenario, message.slot)
+		if note.is_empty() or not saves.is_for_lobby(note, _reader.scenarios[message.scenario]):
+			return _told({"m": "problem", "pack": message.pack, "scenario": message.scenario, "text": "The saved battle isn't there any more."})
+		_playing.merge(note.start.merged({"seat": message.seat}, true), true)
+		_playing["notes"] = true
+		return battle.hear(_playing)
 	if message.m == "continue":
 		var slot: String = message.get("slot", library.saved_in(_playing.id, message.scenario, _reader).get("slot", ""))
 		var note: Dictionary = saves.about(_playing.id, message.scenario, slot)
@@ -1238,10 +1248,19 @@ func _save(new: bool) -> void:
 	battle.hear({"m": "save", "slot": free if free != "" and (new or last == "") else last})
 
 
+# A save for a lobby, or {} if nobody can go on from it with others.
+func _saved_of(folder: String, scenario: String, slot: String) -> Dictionary:
+	var reader := _reader_for(folder)
+	if reader == null or not reader.scenarios.has(scenario):
+		return {}
+	var found: Array = library.saved_in(library.id_of(folder), scenario, reader).get("all", []).filter(func(one): return one.slot == slot and one.for_lobby)
+	return {} if found.is_empty() else {"slot": slot, "time": found[0].time, "level": found[0].level, "seats": saves.about(library.id_of(folder), scenario, slot).get("seats", [])}
+
+
 # The save of the scenario being played, if one can go on from it: the one this battle was saved in or loaded from last, or else the
 # newest. `full`: there is no place for another one.
 func _saved_now() -> Dictionary:
-	if _playing.has("others") or _playing.has("test") or _playing.has("guest"):
+	if _playing.has("test") or _playing.has("guest") or _playing.has("others") and _reader.scenarios[_playing.scenario].get("saved_as") != "notes":
 		return {}
 	var id: String = library.id_of(_playing.pack)
 	var saved: Dictionary = library.saved_in(id, _playing.scenario, _reader)
@@ -1283,6 +1302,8 @@ func _told(message: Dictionary) -> void:
 			if message.good:
 				_playing["slot"] = message.slot
 				own["full"] = _saved_now().get("full", false)
+				if _playing.has("others"):
+					online.room.saved_in(message.slot)
 		"loading":
 			own = {"pack": _playing.get("pack", ""), "scenario": _playing.get("scenario", ""), "title": _title_now()}
 			# The checks are behind us: now the page can go.
@@ -1300,10 +1321,13 @@ func _told(message: Dictionary) -> void:
 			if not _playing.has("test"):
 				own = _remember(message)
 				var saved := _saved_now()
-				if not saved.get("changed", true):
+				if not saved.get("changed", true) and not _playing.has("others"):
 					own["saved"] = saved.time
 			if _playing.has("others"):
 				own["played"] = online.room.who_played()
+				# After a victory there is nothing to go on with. After a defeat the lobby offers the save once more.
+				if screens.how_it_ended(message)[1]:
+					online.room.saved_in("")
 			# Everybody reads what the host changed from above. Only the host can keep it.
 			if eye != null and eye.keep != null and eye.keep.has_work():
 				message = message.duplicate()
@@ -1473,6 +1497,7 @@ func _problem(message: Dictionary) -> void:
 func _connect_online() -> void:
 	online.window.connect(_online_window)
 	online.page_of = _page_of
+	online.room.saved_of = _saved_of
 	online.room.again = language.again
 	online.log_line.connect(_note)
 	online.arrived.connect(func() -> void:
@@ -1523,7 +1548,7 @@ func _start_together(message: Dictionary) -> void:
 			if not online.is_playing():
 				library.skip(message.pack)
 				return online.battle_over()
-	_start({"m": "start", "pack": message.pack, "scenario": message.scenario, "seat": message.seat, "others": message.seats, "chosen": message.chosen})
+	_start({"m": "start", "pack": message.pack, "scenario": message.scenario, "seat": message.seat, "others": message.seats, "chosen": message.chosen, "slot": message.slot})
 	if battle.is_ == battle.Is.IDLE:
 		return online.battle_over()
 	online.begin_host(_reader.for_play(message.scenario), message.seats)

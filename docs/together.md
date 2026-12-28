@@ -47,6 +47,7 @@ Short texts that Steam keeps with the lobby and with everybody in it. Strangers 
 | `sbx_cast` | Who has which role, see below. Only this counts |
 | `sbx_pick` | `all`, or `host` when only the host gives out roles |
 | `sbx_level` | `easy`, `normal` or `hard`, as the host has picked. Shown only if the scenario has levels |
+| `sbx_saved` | Goes on from a save: how many seconds into the battle that is. Empty: from the start |
 | `sbx_eye` | What the host would like to do in Gods Eye View: `3.<fingerprint>.<scenario>;units,messages;west`. The last word is the side the host plays for, if others can play on another one. The number rises with every question. Empty: switched off |
 | `sbx_eye_on` | For this match: `1` on, `0` off, `?` while the host asks in the middle of it, `+` while they have it and ask for more. Empty before and after |
 | `sbx_run` | A new word for each match, so that notes of an older one don't count |
@@ -136,6 +137,18 @@ Names above people work for everyone: a `sign` carries the number the game gave 
 
 While somebody is in a lobby of ours, Scenarios in the main menu leads back into it.
 
+## Saving a match and going on with it
+
+Only for a scenario with `"saved_as": "notes"` ([companions.md](companions.md#in-the-scenario)), because the game saves no match and loads none. Tried with a made-up game and a made-up Steam (December 2026), not in the real game and not with a second person.
+
+- **The host saves,** with Save in the bar above the pause menu. The battle goes on meanwhile: notes are written within one frame. The save says which roles had a player, never who they were.
+- **A lobby goes on from a save** in three ways: "With others" in "Your saves", the list "Where to begin" while a lobby is opened, and by itself after a match in which the host saved. After a victory it doesn't. The host can still choose "From the start instead". Everybody reads in the lobby that it goes on from a save, and how far into the battle.
+- Difficulty and what was picked inside the roles stay as saved. **Who has which role is decided in the lobby,** as always. `load_state` in the engine keeps those who play now: the men of each role listen to whoever has it, those of a missing player to whoever stands in (`if_empty`), and a question that was put to somebody who isn't there is over. A role with `leave_out` that had no player then has no men in the save, which the host reads.
+- A save of a match can be gone on with alone, and one of a player alone with others, as long as the scenario has two roles. A mission of a campaign can't.
+- With others the battle isn't stopped after loading. Whoever is late has the usual 30 seconds until their seat counts as empty.
+- What the host changed in Gods Eye View can't be saved in notes. Then the host reads that nothing was saved.
+- The others need no save of their own, and they get none.
+
 ## When something breaks
 
 Whoever is out of a match is back in the lobby, or in the list if the lobby is gone, and reads why. Nobody waits in front of an empty screen.
@@ -161,7 +174,7 @@ If the host leaves, the lobby closes for all, so the window asks first when othe
 
 ## Between window and `online.gd`
 
-The window says `find`, `open` (`pack`, `scenario`, `kind`, `eye`: with Gods Eye View), `join` (`lobby`), `leave_lobby`, `invite`, `choose`, `sit` (`seat`, `picks`: what was picked inside of it), `cast` (from the host: `number` and `do`: `give` with `seat`, `pick` with `choice` and `answer`, `keep` with `on`, or only `do`: `turn`), `level` (`level`, from the host: the difficulty), `who_picks` (`by_host`), `ready_mark` (`on`, `eye`: whether they agree to Gods Eye View), `eye_parts` (`parts`, from the host: what it may do, `[]` switches it off), `eye_answer` (`yes`, from a guest who is asked outside of "ready"), `say`, `start_together`, `go_in`, `remove` (`number`, from the view), `get` (`media`), `get_not`, `get_media`, `compare_mods`, and to `main.gd` `read_briefing`, `together_closed`, `game_page`, `copy_mods` (`name`, `list`) and `tips` (`on`). It is told `lobbies` (`list`), `room` (`view`, all it shows), `out` and `note` (`text`).
+The window says `find`, `open` (`pack`, `scenario`, `kind`, `eye`: with Gods Eye View, `slot`: a save to go on from), `from_start` (from the host: no longer from a save), `join` (`lobby`), `leave_lobby`, `invite`, `choose`, `sit` (`seat`, `picks`: what was picked inside of it), `cast` (from the host: `number` and `do`: `give` with `seat`, `pick` with `choice` and `answer`, `keep` with `on`, or only `do`: `turn`), `level` (`level`, from the host: the difficulty), `who_picks` (`by_host`), `ready_mark` (`on`, `eye`: whether they agree to Gods Eye View), `eye_parts` (`parts`, from the host: what it may do, `[]` switches it off), `eye_answer` (`yes`, from a guest who is asked outside of "ready"), `say`, `start_together`, `go_in`, `remove` (`number`, from the view), `get` (`media`), `get_not`, `get_media`, `compare_mods`, and to `main.gd` `read_briefing`, `together_closed`, `game_page`, `copy_mods` (`name`, `list`) and `tips` (`on`). It is told `lobbies` (`list`), `room` (`view`, all it shows), `out` and `note` (`text`).
 
 ## What isn't there yet
 
@@ -169,4 +182,5 @@ The window says `find`, `open` (`pack`, `scenario`, `kind`, `eye`: with Gods Eye
 - Coming into a role that is empty or led by the AI while the match runs. `join_late` in a scenario is kept for that.
 - A block of flats that the scenario takes away moves the numbers of the blocks behind it. Whoever comes in late can see an old hit on the wrong block until then.
 - A joined player can choose only the groups they may lead, once the host's list has come (`eye` messages, [gods-eye.md](gods-eye.md)). Without the Box on their computer, or if an update of the game gets in the way, the host takes back orders to locked groups. Between two players of one side nothing takes an order back.
-- Campaigns together, and saving in the middle.
+- Campaigns together.
+- Saving a match whose scenario isn't saved in notes. The game saves no match.

@@ -571,6 +571,28 @@ static func clock(seconds: float) -> String:
 	return "%d:%02d" % [whole / 60, whole % 60]
 
 
+## How many days ago, by the player's own calendar, not by 24 hours.
+static func days_ago(made: float) -> int:
+	var shift := int(Time.get_time_zone_from_system().bias) * 60
+	return (int(Time.get_unix_time_from_system()) + shift) / 86400 - (int(made) + shift) / 86400
+
+
+## "2026-12-28 14:02", by the player's own clock.
+static func at_clock(made: float) -> String:
+	return Time.get_datetime_string_from_unix_time(int(made) + int(Time.get_time_zone_from_system().bias) * 60, true).left(16)
+
+
+## "Today, 14:02". A clock that was changed since can make it later than now; then it says the date.
+func when(made: float) -> String:
+	var at := at_clock(made)
+	match days_ago(made):
+		0:
+			return say("saves.at_today", {time = at.substr(11)})
+		1:
+			return say("saves.at_yesterday", {time = at.substr(11)})
+	return at
+
+
 # --- What all pages are made of ---------------------------------------------------------------------------
 
 ## Darkens what lies behind. A page covers the menu, a sheet lies over a page and lets more of it through.

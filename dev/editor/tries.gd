@@ -11,8 +11,8 @@ var edits: RefCounted:
 	get: return w.desk.edits
 
 
-## `part`: only this one, after a map was chosen. So several can run side by side. "first_half", "second_half" and
-## "own_missions" are all of them together, which is what dev/check.py does.
+## `part`: only this one, after a map was chosen. So several can run side by side. "first_half", "second_half",
+## "with_sounds" and "own_missions" are all of them together, which is what dev/check.py does.
 func run(part := "") -> void:
 	await _start_and_picker()
 	if part == "second_half":
@@ -76,6 +76,7 @@ func run(part := "") -> void:
 	await _larger_text()
 	if part == "":
 		await _second_half()
+		await _with_sounds()
 		await _own_missions()
 
 
@@ -273,13 +274,6 @@ func _second_half() -> void:
 	await _side_by_side()
 	await _roles()
 	await _unit_types()
-	await _sounds_and_faces()
-	await _sounds_around()
-	await _voices()
-	await _voices_by_keys()
-	await _how_they_talk()
-	await _own_recordings()
-	await _music_queue()
 	await _posts_and_orders()
 	await _quick_ways()
 	await _ready_made()
@@ -291,6 +285,16 @@ func _second_half() -> void:
 	await _dry_run()
 	await _dry_calls()
 	await _rest_of_the_format()
+
+
+func _with_sounds() -> void:
+	await _sounds_and_faces()
+	await _sounds_around()
+	await _voices()
+	await _voices_by_keys()
+	await _how_they_talk()
+	await _own_recordings()
+	await _music_queue()
 
 
 ## These begin missions of their own, so nothing that counts on the one before comes after them.

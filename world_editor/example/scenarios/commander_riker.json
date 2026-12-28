@@ -606,7 +606,7 @@
     "reserve": { "at": [330, 40], "name": "Reserve", "owner": "story", "side": "east", "units": ["rifles"], "waits": true }
   },
   "goals": {
-    "no_noise": { "do": "story", "optional": true, "text": "Stay unseen" },
+    "no_noise": { "do": "story", "optional": true, "text": "Stay unseen", "waits": true },
     "take_corrin": { "do": "take", "place": "corrin", "text": "Take Corrin" }
   },
   "events": {

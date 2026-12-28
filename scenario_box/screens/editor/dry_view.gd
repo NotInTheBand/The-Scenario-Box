@@ -1082,11 +1082,17 @@ func _time_input(event: InputEvent) -> void:
 # --- Filling the sides ---------------------------------------------------------------------------
 
 var _drawn := []
+var _filled := -1000          # when that was, by the clock of the computer
 
 func _fill() -> void:
 	if run == null:
 		return
 	_clock.text = look.clock(run.t)
+	# On the way to a time, showing it ten times a second is enough to follow, and the rest of the time goes into the run. At the end
+	# everything is shown.
+	if is_working() and Time.get_ticks_msec() - _filled < 100:
+		return
+	_filled = Time.get_ticks_msec()
 	_next.disabled = _ended
 	for b in _let:
 		b.disabled = _ended

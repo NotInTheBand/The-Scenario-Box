@@ -1854,6 +1854,10 @@ func _files() -> void:
 	var folder: String = w.files.folder
 	var name: String = w.files.name
 	ok("as a pack of its own", name == "my_first_scenario" and FileAccess.file_exists(folder.path_join("mod.json")) and FileAccess.file_exists(folder.path_join("pack.json")))
+	w.begin.open()
+	await t._wait(0.1)
+	ok("the next one isn't called the first", w._sheet.find_children("*", "LineEdit", true, false)[0].text == say("start.new"))
+	w._drop_sheet()
 	await t.push(say("top.files"))
 	await t._wait(0.1)
 	ok("it is on the first page", w.files.own().size() == 1 and t.button("My first scenario") != null)

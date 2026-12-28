@@ -314,6 +314,7 @@ Rain, birds, a siren in a town, guns far away: the tab **Sounds around** has wha
 4. Say where. **Everywhere** is right for weather. With an area, a sound comes from there and gets quieter with the distance.
 
 - The quickest way to a sound at a place is a right click on the map: **A sound from here…** makes the area, too. The dashed ring shows how far it is heard.
+- An area that goes along with a group takes its sound with it: a siren on a truck, a radio with a squad.
 - What counts is where the player looks, not where their soldiers are. Seen from high above, everything at a place gets quieter.
 - With several files, **A different one each time** keeps shots and barks from sounding all the same.
 - The steps **Play a sound** and **Stop a sound** are in the list of steps. The same sound can play at several places at once, and "Stop a sound" with an area ends only the one there.

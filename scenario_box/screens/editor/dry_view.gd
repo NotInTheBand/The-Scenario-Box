@@ -768,7 +768,6 @@ func forget(x: Dictionary) -> void:
 	_begin(run.t)
 
 
-## Back to the question, for another answer than the one in the plan, also after "Play it through".
 # Which step of that row's trigger ends the mission, or -1 if it lies inside of another step.
 func _at_the_end(row: Dictionary) -> int:
 	var trigger: Variant = mission.entry(row.get("id", ""))
@@ -789,6 +788,7 @@ func _finish_goal(row: Dictionary, goal: String) -> void:
 	mission.change(row.id, {"do": steps}, _say("finish_goal"))
 
 
+## Back to the question, for another answer than the one in the plan, also after "Play it through".
 func ask_again(talk: String, t: float) -> void:
 	plan.answers.erase(talk)
 	_left_open.erase(talk)

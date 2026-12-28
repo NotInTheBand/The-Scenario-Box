@@ -2264,6 +2264,7 @@
   "map.media.without": "None",
   "map.clip.about": "Sounds can be .ogg, .mp3, .wav, .m4a, .flac or .aiff. Press Edit to cut off silence or to make one louder. The file itself stays as it is.",
   "map.clip.open": "Edit",
+  "map.clip.change": "Cut it, or make it louder …",
   "map.clip.close": "Close",
   "map.clip.open_tip": "Cut off silence, make it louder or softer",
   "map.clip.wave_tip": "Pull the lines to where it should begin and end. Click between them to listen from there.",

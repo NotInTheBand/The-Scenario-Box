@@ -107,6 +107,14 @@ func show_tab(which: String) -> void:
 	window._fill_list()
 
 
+## Shows this sound under Files, open, from wherever the maker is.
+func open_file(file: String) -> void:
+	if not visible:
+		window.desk.take_layer("music")
+	tab("files").open_alone(file)
+	show_tab("files")
+
+
 # What is chosen, in the list at the left perhaps, is on one of the tabs.
 func _follow_chosen() -> void:
 	var chosen: Array = window.desk.chosen
@@ -507,6 +515,8 @@ func choose(near: Rect2, kind: String, now: Variant, done: Callable, can_go := t
 	var all := [["+", say("media.from_pc"), "", ""]]
 	if now is String and now != "" and kind == "sound":
 		all.append([">", say("media.play"), "", ""])
+		if files.is_mine() and files.why_not_media(now) == "":
+			all.append(["~", say("clip.change"), "", ""])
 	if now is String and can_go:
 		all.append(["-", say("media.without"), "", ""])
 	for one in others:
@@ -519,6 +529,8 @@ func choose(near: Rect2, kind: String, now: Variant, done: Callable, can_go := t
 			ask_for_files.call_deferred(done, kind, speaks, several)
 		elif one == ">":
 			play(now)
+		elif one == "~":
+			open_file.call_deferred(now)
 		elif one.begins_with("="):
 			other.call(one.substr(1))
 		else:

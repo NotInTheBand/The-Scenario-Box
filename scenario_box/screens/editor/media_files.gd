@@ -180,6 +180,14 @@ func _open(file: String) -> void:
 	media.fill()
 
 
+## The next time the tab is made, it has only this one, open. Emptying the search field brings the others back.
+func open_alone(file: String) -> void:
+	window_quiet()
+	opened = file
+	_unused_only = false
+	_finds = file.get_file() if files.media().size() > FEW else ""
+
+
 func window_quiet() -> void:
 	if media.window.sound.is_talking():
 		media.window.sound.let_go()

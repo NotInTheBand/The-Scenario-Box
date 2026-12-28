@@ -287,7 +287,7 @@ Copy as a table gives each line with who says it and the name its file should ge
 A phone is good enough. Speak close to it, in a room with curtains or clothes, and save each line as a file of its own. What phones and the Windows recorder save (.m4a) goes in as it is. Voice messages from a chat program are often .opus, or an .ogg with Opus inside: save those as .mp3 first, with a free program such as Audacity.
 
 - A recording that finds its line loses the silence in front and behind, and becomes about as loud as the others. The file itself never changes.
-- Edit beside a sound shows it from beginning to end. Pull the two lines to where it should begin and end, click to listen from there, and make it louder or softer with the slider. As recorded takes all of it back.
+- Edit beside a sound shows it from beginning to end. The loudspeaker of a line leads there, too. Pull the two lines to where it should begin and end, click to listen from there, and make it louder or softer with the slider. As recorded takes all of it back.
 - Record somebody on the radio plainly. The game makes it sound like a radio.
 - With many files, search for a name or for whoever uses it. "Used by nothing" shows only the rest.
 - Lines that were recorded once more leave their older files behind. Delete … sounds that nothing uses, under Files, clears them away at once.

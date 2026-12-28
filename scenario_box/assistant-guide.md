@@ -1009,7 +1009,7 @@ For `do`. `"meanwhile": true` lets the next step begin without waiting for this 
 - **`talk`** (talk) People speak. The next step waits until they are finished, and until a question at the end is answered. `talk("bridge_taken")`
 - **`card`** (text, `sub`? (text), `for`? (time), `to`? (hearer)) A title across the screen, for 5 seconds unless you say otherwise. `card("@bridge.title", "@bridge.time")`
 - **`music`** (music, `fade`? (time), `to`? (hearer), `after`? (yes no), `back`? (yes no)) Plays an entry of `music` in place of the one before, or `none`. The next step doesn't wait. If it plays already, it just goes on. `music("attack", 4)`
-- **`sound`** (sound, `at`? (place), `loudness`? (number: 1 to 100), `delay`? (time), `fade`? (time), `to`? (hearer)) Plays an entry of `sounds`. The next step doesn't wait. If it already plays there without end, only its loudness changes. `sound("siren", "town", { delay = 3 })`
+- **`sound`** (sound, `at`? (place), `loudness`? (number: 1 to 100), `delay`? (time), `fade`? (time), `to`? (hearer)) Plays a sound of the surroundings. The next step doesn't wait. If it already plays there without end, only its loudness changes. `sound("siren", "town", { delay = 3 })`
 - **`stop_sound`** (sound or all, `at`? (place), `fade`? (time), `to`? (hearer)) Ends a sound everywhere, or all of them. `stop_sound("siren", { fade = 4 })`
 - **`next_track`** (yes no, `fade`? (time), `to`? (hearer)) Goes on to the next track, or to what waits for the end of this one. A single file begins again. `next_track(true)`
 - **`music_loudness`** (number: 0 to 100, `fade`? (time), `to`? (hearer)) Makes all music softer or louder from now on. `music_loudness(40, 3)`

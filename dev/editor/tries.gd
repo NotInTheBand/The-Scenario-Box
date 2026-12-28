@@ -5539,6 +5539,27 @@ func _ready_sounds() -> void:
 	await _take(say("ready_sound.fire"))
 	ok("one can be put on the map: %s" % [mission.entry("sounds.fire")], mission.entry("places.fire") != null and mission.entry("sounds.fire").get("at") == "fire" and mission.entry("sounds.fire").reach == 60)
 	edits.undo()
+	# From a trigger, by typing alone.
+	w._close_picker()
+	before = edits.scenario.duplicate(true)
+	desk.take_layer("triggers")
+	w.new_entry("triggers")
+	await t._wait(0.3)
+	await _take(say("comes.after").left(1).to_upper() + say("comes.after").substr(1))
+	await t._wait(0.2)
+	await _take("0:10")
+	await t._wait(0.2)
+	await _take("play a sound")
+	await t._wait(0.2)
+	await _take("siren")
+	await t._wait(0.3)
+	await _take("siren")
+	await t._wait(0.3)
+	await t.shot("sounds_around_trigger")
+	ok("a new trigger gets one by typing alone: %s" % [mission.entry(desk.chosen[0])], mission.entry(desk.chosen[0]).get("do") == [{"sound": "siren"}] and mission.entry("sounds.siren") == {"file": "media/siren.ogg", "repeat": 3, "reach": 600})
+	await escape(3)
+	for part in ["sounds", "events"]:
+		edits.set_part([part], before[part])
 
 
 # Copied, played in a dry run, and taken away again.
@@ -5833,6 +5854,8 @@ func _sounds_and_faces() -> void:
 	ok("or the old one goes", FileAccess.get_file_as_bytes(folder.path_join("media/night_watch.ogg")) == FileAccess.get_file_as_bytes(from.path_join("low.ogg")))
 	media.add_files([pc.path_join("night watch.ogg")])
 	await _files_are_in()
+	var listed: String = (await w.link.tools.use("read", {"ids": ["media"]})).text
+	ok("Claude is told which files there are", listed.contains("- media/night_watch.ogg, ") and listed.contains("crickets"))
 	ok("the same file once more changes nothing", w._sheet == null and w.files.media().size() == 5)
 	await t.push(say("new.music"))
 	await _take("night_watch.ogg")

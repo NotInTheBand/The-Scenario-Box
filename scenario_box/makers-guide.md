@@ -295,7 +295,7 @@ A phone is good enough. Speak close to it, in a room with curtains or clothes, a
 - Record somebody on the radio plainly. The game makes it sound like a radio.
 - With many files, search for a name or for whoever uses it. "Used by nothing" shows only the rest. What you added last stands at the top.
 - Lines that were recorded once more leave their older files behind. Delete … sounds that nothing uses, under Files, clears them away at once. With many files it is there once you press "Used by nothing".
-- Recordings that aren't .mp3 or .ogg become .qoa, a fifth of the size, and you hardly hear a difference. Size counts for friends who get the mission from you in the lobby: one sound can have 4 MB, all together 32 MB. That is about half an hour of recordings from a phone.
+- Recordings that aren't .mp3 or .ogg become .qoa, a fifth of the size, and you hardly hear a difference. If the microphone was recorded for one ear only, it is heard in both. Size counts for friends who get the mission from you in the lobby: one sound can have 4 MB, all together 32 MB. That is about half an hour of recordings from a phone.
 
 ### Music
 
@@ -320,6 +320,7 @@ Rain, birds, a siren in a town, guns far away: the tab **Sounds around** has wha
 4. Say where. **Everywhere** is right for weather. With an area, a sound comes from there and gets quieter with the distance.
 
 - The quickest way to a sound at a place is a right click on the map: **A sound from here…** makes the area, too. The dashed ring shows how far it is heard.
+- An area that goes along with a group takes its sound with it: a siren on a truck, a radio with a squad.
 - What counts is where the player looks, not where their soldiers are. Seen from high above, everything at a place gets quieter.
 - With several files, **A different one each time** keeps shots and barks from sounding all the same.
 - The steps **Play a sound** and **Stop a sound** are in the list of steps. The same sound can play at several places at once, and "Stop a sound" with an area ends only the one there.

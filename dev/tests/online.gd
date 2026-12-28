@@ -122,9 +122,12 @@ class FakeLobby:
 	func same_game(): return true
 	func still_ours(): return true
 	func steam(): return api
-	func open(marks): m.data = marks; m.owner = my
+	var places := 0
+	func open(marks, places_): m.data = marks; m.owner = my; places = places_
+	func set_places(places_): places = places_
 	var waited := -1
-	func start_match(others): waited = others; m.state = "starting"; return ""
+	var team_for := Callable()
+	func start_match(others, team_for_): waited = others; team_for = team_for_; m.state = "starting"; return ""
 	func reopen(): m.state = "open"
 
 
@@ -393,7 +396,7 @@ func test_another_round_the_other_way_round() -> void:
 		cast.turn()
 	is_true(been.size() == 4 and now.call() == {"a1": 1, "b1": 2, "b2": 3, "b3": 4}, "one against three: everybody is the one once")
 	put.call({"a1": 1, "a2": 2, "a3": 3, "b1": 4, "b2": 5, "b3": 6}); cast.turn()
-	is_true(now.call() == {"a1": 3, "a2": 1, "a3": 2, "b1": 6, "b2": 4, "b3": 5}, "six stay on their side: %s" % [now.call()])
+	is_true(now.call() == {"a1": 4, "a2": 5, "a3": 6, "b1": 1, "b2": 2, "b3": 3}, "three against three go over, too: %s" % [now.call()])
 	put.call({"a1": 1, "a3": 2}); cast.turn()
 	is_true(now.call() == {"b1": 1, "b2": 2}, "two against the AI go over together: %s" % [now.call()])
 	put.call({"a1": 1}); cast.turn()
@@ -483,13 +486,103 @@ func test_roles_of_another_scenario_of_the_pack() -> void:
 	is_true(meeting.members[2].seat.begins_with("w"), "with a seat of the game")
 
 
+# Any number on a side: the role decides where somebody plays, not one of the game's six seats.
+func test_more_than_three_on_a_side() -> void:
+	var more := {}
+	for n in ["a", "b", "c"]: more[n] = {"side": "west", "name": n.to_upper()}
+	var all_ := ridge(["Bo", "Cy", "Di"], more)
+	var h: Computer = all_[0]
+	is_true(h.lobby.places == 6 and meeting.data.sbx_seats == "5", "places for five roles and one who leads from above: %s" % h.lobby.places)
+	meeting.members[4].seat = "e1"               # the game gives the fourth whatever is free
+	pass_time(1.0)
+	is_true(not h.room.view().advice.any(func(a): return "place" in a[0]), "nothing to complain about: %s" % [h.room.view().advice])
+	is_true(h.room.start() == "" and h.lobby.waited == 3, "the match waits for all three: %s" % h.lobby.waited)
+	is_true([HOST, 2, 3, 4].all(func(id): return h.lobby.team_for.call(id) == 0), "and all four are on one side")
+	is_true(h.said.back().seats.size() == 3 and not "" in h.said.back().seats, "each with a role: %s" % [h.said.back()])
+	is_true(h.lobby.team_for.call(99) == 0, "somebody without a role watches where people play")
+	# The rules by themselves, with twelve roles: seven against one, and an eleventh who wants to play.
+	var cast = part("online/cast.gd").new()
+	var seats := {}
+	for i in 12: seats["r%d" % i] = {"side": "a" if i != 11 else "b", "name": "R"}
+	cast.begin({"seats": seats}, {"a": 0, "b": 1}, "x")
+	for i in 8: cast.look({}, 1, i)
+	var people := {}
+	for i in 8: people[i + 1] = "" if i < 7 else "x;r11"
+	cast.by_host = true; cast.look(people, 1, 20.0); cast.give(8, "r11")
+	for i in range(1, 7): cast.give(i + 1, "r%d" % i)
+	is_true(cast.roles.keys().filter(func(n): return cast.team_of(n) == 0).size() == 7 and cast.role_of(8) == "r11", "seven against one: %s" % [cast.roles.keys()])
+	is_true(cast.team_to_watch(1) == 1 and cast.team_to_watch(-1) == 0, "whoever watches does so on a side where somebody plays")
+	cast.turn(); cast.turn()
+	is_true(cast.roles.size() == 8, "nobody loses their role in another round")
+	for i in [9, 10]: is_true(cast.give(i, "r%d" % (i - 2)), "room for ten")
+	is_true(not cast.give(11, "r9") and cast.role_of(11) == "" and cast.has_room("r9", 10), "but not for more, and whoever has a role can take another")
+	var other = part("online/cast.gd").new()
+	other.begin({"seats": seats}, {"a": 0, "b": 1}, "x"); other.read(cast.text())
+	is_true(other.roles.size() == 10 and other.text() == cast.text(), "everybody reads the same ten")
+	is_true(part("online/cast.gd").read_list(cast.list_text(Dictionary(seats.keys().reduce(func(d, n): d[n] = [seats[n].side, n]; return d, {}))), part("send/parcel.gd").shown)[0].roles.size() == 11, "and the list of lobbies shows all roles")
+
+
+# What the host's computer tells the game about who plays where, with a made-up session and lobby of the game.
+func test_the_sides_of_a_match() -> void:
+	var net := GDScript.new()
+	net.source_code = "extends RefCounted\nsignal peers_changed\nstatic var session = null\nstatic var hosting := false\nvar clients := {}\nvar my_team := -1\nvar my_force := 7\nvar human_sides := []\nvar side_forces := []\nvar host_versus := true\nfunc stop(_why := \"\") -> void:\n\tclients = {}\n\thuman_sides = []\n\thosting = false\n\tpeers_changed.emit()\nstatic func is_host() -> bool: return hosting\nstatic func is_client() -> bool: return false\n"
+	net.reload()
+	var s = net.new(); net.set("session", s)
+	var lobby = part("game/lobby.gd").new()
+	lobby.field = MadeUpGame.new(); lobby.field.net = net
+	lobby._lb = MadeUpLobby.new(); lobby._link = MadeUpLobby.new()
+	lobby.ours = 5; lobby._owner = 1; lobby._link.my_id = 1
+	lobby._lb.members = {1: {}, 2: {}, 3: {}, 4: {}}
+	is_true(lobby.start_match(3, func(_id): return 0) == "" and s.my_team == 0 and s.my_force == 0 and s.human_sides == [true, false] and not s.host_versus, "four against the AI: %s" % [s.human_sides])
+	net.set("hosting", true)
+	# The game put the fourth on the AI's side, and a fifth, who has no seat, on none.
+	s.clients = {10: {"steam_id": 4, "team": 1, "force": 0}, 11: {"steam_id": 5, "team": -1, "force": 0}, 12: {"team": -1}}
+	s.human_sides = [true, true]; s.peers_changed.emit()
+	is_true(s.clients[10].team == 0 and s.clients[11].team == 0 and s.human_sides == [true, false], "everybody on the side of their role, and the AI keeps its own: %s" % [s.clients])
+	is_true(s.clients[12].team == -1, "whoever the game doesn't know yet is left alone")
+	lobby.end_match()
+	is_true(s.my_team == -1 and s.my_force == 7 and s.human_sides == [] and s.host_versus, "afterwards all is as it was")
+	s.clients = {10: {"steam_id": 4, "team": 1, "force": 0}}; s.peers_changed.emit()
+	is_true(s.clients[10].team == 1 and s.peers_changed.get_connections().is_empty(), "and a match of the game's own is none of our business")
+	is_true(lobby.start_match(1, func(id): return 0 if id == 1 else 1) == "" and s.human_sides == [true, true] and s.host_versus, "one against three")
+	lobby.end_match()
+	lobby.set_places(9); lobby.set_places(9)
+	is_true(lobby._link.limits == [[5, 9]], "the lobby holds as many as the scenario needs: %s" % [lobby._link.limits])
+	lobby._lb.free(); lobby._link.free(); lobby._lb = null; lobby._link = null
+	net.set("session", null)
+	lobby.field.net_game.free(); lobby.free()
+
+
+class MadeUpGame:
+	var net: GDScript
+	var net_game := MadeUpMatch.new()
+	func script(_path: String) -> GDScript: return net
+	func game(): return self
+
+
+class MadeUpMatch extends Node:
+	var _lobby_seats_wanted := 0
+	var _lobby_host_pending := false
+	func _check_schema(): pass
+
+
+class MadeUpLobby extends Node:
+	signal ready_to_join
+	var members := {}
+	var my_id := 0
+	var limits := []
+	func can_start(): return ""
+	func start(): return ""
+	func set_member_limit(id, n): limits.append([id, n])
+
+
 func test_full_sides_and_hostile_marks() -> void:
 	var more := {}
 	for n in ["a", "b", "c"]: more[n] = {"side": "west", "name": n.to_upper()}
 	var all_ := ridge(["Bo", "Cy", "Di"], more)
 	var h: Computer = all_[0]; var d: Computer = all_[3]
-	is_true(h.room.seat_of(2) != "" and h.room.seat_of(3) != "" and h.room.seat_of(4) == "" and role_in(h, "c").full, "three on a side, whatever the scenario has")
-	is_true(h.room.cast_do({"do": "give", "number": person(h, "Di").number, "seat": "c"}) != "", "and the host is told why")
+	is_true([HOST, 2, 3, 4].all(func(id): return h.room.seat_of(id) != "") and not role_in(h, "c").full, "four on a side, and room for more")
+	h.room.cast_do({"do": "give", "number": person(h, "Di").number, "seat": ""}); pass_time(1.0)
 	var before: String = meeting.data.sbx_cast
 	var key: String = "%s.%s" % [meeting.data.sbx_print, meeting.data.sbx_scenario]
 	for text in ["", ";", "x;a", "%s;nobody" % key, "%s;" % key, "|".repeat(5000), "%s;commander=1;brings=gun" % key, "0000000000000000;c"]:
@@ -498,7 +591,7 @@ func test_full_sides_and_hostile_marks() -> void:
 	var p := key
 	for text in ["", "x|a=2", p, p + "|a", p + "|nobody=2|a=x", p + "|a=2|a=3|b=2", p + "|a=1|b=2|c=3|commander=4", p + "|commander=2;brings=nonsense;x=y", "|".repeat(9000)]:
 		d.room.cast.read(text)
-		is_true(d.room.cast.roles.size() <= 3 and d.room.cast.roles.values().all(func(x): return x.id > 0) and d.room.view().has("seats"), "a cast that makes no sense: %s" % text.left(40))
+		is_true(d.room.cast.roles.size() <= 4 and d.room.cast.roles.values().all(func(x): return x.id > 0) and d.room.view().has("seats"), "a cast that makes no sense: %s" % text.left(40))
 	d.room.cast.read(p + "|a=2|a=3|b=2")
 	is_true(d.room.cast.roles.keys() == ["a"], "nobody has two, and no role has two")
 	var list = part("online/cast.gd")
@@ -886,7 +979,7 @@ func test_no_line_in_a_match() -> void:
 	is_true(no_line(g), "nor right after it")
 	pass_time(8.0)
 	is_true(g.room.line._lines.get(HOST, {}).get("open", false) and h.room.line._lines[2].open, "then it opens again")
-	h.lobby.start_match(0); pass_time(1.0)
+	h.lobby.start_match(0, h.room.team_for); pass_time(1.0)
 	is_true(no_line(h) and no_line(g), "a match that began in another way closes it as well")
 
 
@@ -1158,7 +1251,7 @@ func test_mods() -> void:
 # Only game/lobby.gd's way out of a match, with a made-up connection.
 func test_the_connection_ends_with_the_match() -> void:
 	var net := GDScript.new()
-	net.source_code = "extends RefCounted\nstatic var session = null\nstatic var role := 0\nvar stops := 0\nvar my_team := 0\nfunc stop(_why := \"\") -> void:\n\tstops += 1\n\trole = 0\nstatic func is_host() -> bool: return role == 1\nstatic func is_client() -> bool: return role == 2\n"
+	net.source_code = "extends RefCounted\nsignal peers_changed\nstatic var session = null\nstatic var role := 0\nvar stops := 0\nvar my_team := 0\nfunc stop(_why := \"\") -> void:\n\tstops += 1\n\trole = 0\nstatic func is_host() -> bool: return role == 1\nstatic func is_client() -> bool: return role == 2\n"
 	net.reload()
 	var session = net.new()
 	net.set("session", session)

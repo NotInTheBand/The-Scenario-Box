@@ -362,7 +362,7 @@ If you have only one trigger that asks, you don't need a switch. Put the steps i
 ## Player roles
 <!-- here: seats -->
 
-A role is a place for one player: who they are, which groups they lead, and what they pick before the battle. A mission for one player needs none. Several roles make a mission for several people, and at most 3 people can play on a side.
+A role is a place for one player: who they are, which groups they lead, and what they pick before the battle. A mission for one player needs none. Several roles make a mission for several people, together on one side or on two. Up to 10 people can play in a match, and there can be up to 12 roles.
 
 - Everybody can read the texts of all roles in the lobby, so don't put a secret there.
 - First give each role a group. Choose it under **Groups that this role leads**.

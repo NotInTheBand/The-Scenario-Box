@@ -637,7 +637,7 @@ Name only files the maker has. Texts must do without sound.
 
 ## Roles
 
-A seat is a player's role: a character, a class, a faction. Give each something only it can do. At most 3 people play on a side, other roles go to `if_empty` (`"ai"`, `"leave_out"`, another seat).
+A seat is a player's role: a character, a class, a faction. Give each something only it can do. At most 10 people play, on one side or two, other roles go to `if_empty` (`"ai"`, `"leave_out"`, another seat).
 
 ```json
 "seats": { "riker": { "side": "west", "name": "Cmdr. Riker", "kind": "Character", "about": ["He lost this ridge last winter."], "person": "riker",

@@ -172,7 +172,7 @@ Every seat is a role: a character, a class, a faction, whatever the scenario nee
 - **A choice fills a value** of the type `word` before the battle, and its answers are exactly the words of this value. Each choice has a value of its own. What the value has as `start` counts when nobody has the role or nothing was picked.
 - **`with`** on a group: it is only there if this was picked. A list allows several answers, and with several values all of them have to fit. It looks at the start of the battle only: setting the value later neither brings nor takes a group. A group that isn't there counts like one that was never sent: `alive` and `gone` are both untrue, `men` is 0, and orders and `send` do nothing.
 - Events can ask for the value like for any other: `{ "value": "brings", "equals": "engineers" }`.
-- At most 12 roles, 6 on a side. **Only 3 people can play on a side,** also in roles without troops, because the game has no more seats. For the other roles `if_empty` counts.
+- At most 12 roles, on one side or on two, in any numbers: four together against the AI, or seven against one. **At most 10 people play in a match.** For roles without a player `if_empty` counts.
 - The texts of all roles are on every player's computer, so none of them is secret.
 - A dry run picks with `"chosen": { "brings": "engineers" }`. Without it, the start of each value counts.
 

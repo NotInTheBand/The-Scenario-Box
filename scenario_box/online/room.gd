@@ -10,6 +10,7 @@ signal said(message: Dictionary)      # to main.gd: "play_host", "play_guest", "
 const RULES := "1"                    # version of the marks and messages in docs/sending.md
 const SETTLING := 6.0                 # seconds for the marks of somebody new to arrive
 const LOOK := 0.5                     # seconds between two looks at the lobby
+const FEWEST_PLACES := 6              # of a lobby, also for a scenario with fewer roles
 const REST := 3.0                     # seconds after a match until our own connection may open again
 const MOST_WORDS := 200               # of a line in the chat that we show
 const MOST_READ := 600                # of each text about a role
@@ -91,7 +92,7 @@ func open(folder: String, name_: String, kind := "everyone", with_eye := false, 
 		return
 	var marks := _marks()
 	marks["sbx_open"] = "" if kind == "everyone" else "invited"
-	lobby.open(marks)
+	lobby.open(marks, _places())
 
 
 ## The host: another scenario, or the same one after a change.
@@ -105,6 +106,7 @@ func choose(folder: String, name_: String, slot := "") -> void:
 	var marks := _marks()
 	for key in marks:
 		lobby.set_mark(key, marks[key])
+	lobby.set_places(_places())
 	giver.setup(_parcel)
 	_look()
 
@@ -156,15 +158,18 @@ func _choose(folder: String, name_: String, slot: String) -> String:
 
 func _marks() -> Dictionary:
 	var s: Dictionary = _reader.scenarios[scenario]
-	var seats := 0
 	var sides := {}
 	for seat in s.get("seats", {}).values():
-		sides[seat.get("side", "")] = sides.get(seat.get("side", ""), 0) + 1
-	for n in sides.values():
-		seats += mini(n, cast.MOST_ON_A_SIDE)      # there may be more roles, but not more players
+		sides[seat.get("side", "")] = true
+	var seats := mini(s.get("seats", {}).size(), cast.MOST_PLAYERS)      # there may be more roles, but not more players
 	return {"sbx": RULES, "sbx_id": _parcel.id, "sbx_scenario": scenario, "sbx_title": _parcel.title, "sbx_print": _parcel.print.left(16), "sbx_seats": str(seats),
 		"sbx_kind": "versus" if sides.size() > 1 else "together", "sbx_about": parcels.shown(_reader.words(s.get("about", "")), ABOUT),
 		"sbx_minutes": str(int(s.get("minutes", 0))), "sbx_level": _level(), "sbx_saved": _saved_mark(), "sbx_needs": manager.needs_text(_parcel.needs + _plays_with().filter(func(n): return not n in _parcel.needs), page_of)}
+
+
+# How many the lobby holds: everybody who can have a role, and one more, because the host may lead from above without one.
+func _places() -> int:
+	return clampi(_reader.scenarios[scenario].get("seats", {}).size() + 1, FEWEST_PLACES, cast.MOST_PLAYERS)
 
 
 ## lobby.entered leads here.
@@ -645,7 +650,7 @@ func cast_do(d: Dictionary) -> String:
 	match d.get("do"):
 		"give":
 			if not cast.give(id, str(d.get("seat", ""))):
-				why = "This side is full. Defilade lets %d people play on it." % cast.MOST_ON_A_SIDE
+				why = "All places are taken. At most %d people can play in a match." % cast.MOST_PLAYERS
 		"pick":
 			cast.set_pick(id, str(d.get("choice", "")), str(d.get("answer", "")))
 		"keep":
@@ -674,8 +679,8 @@ func pick_by_host(yes: bool) -> void:
 		_next = 0.0
 
 
-# The game knows only its own seats, and everybody can take one only for themselves. So everyone's Box looks for a free one
-# on the side of their role, and goes on until it has one.
+# The side of a role counts (`team_for`), not the game's own seat. But the game's own pages show its seats, so everyone's Box
+# takes a free one on the side of their role while there is one: the game has three on each side.
 func _sit() -> void:
 	if running or not _people.has(lobby.me()) or _is_in_place(lobby.me()) or cast.role_of(lobby.me()) == "":
 		return
@@ -690,6 +695,12 @@ func _sit() -> void:
 func _is_in_place(id: int) -> bool:
 	var role_: String = cast.role_of(id)
 	return role_ != "" and _team(_people[id].seat) == cast.team_of(role_)
+
+
+## The side on which the game has to have this person in the match, 0 or 1. Their role decides, whatever seat the game gave them.
+func team_for(id: int) -> int:
+	var role_: String = cast.role_of(id)
+	return cast.team_of(role_) if role_ != "" else cast.team_to_watch(_team(_people.get(id, {}).get("seat", "")))
 
 
 static func _team(game_seat: String) -> int:
@@ -817,11 +828,11 @@ func start() -> String:
 			_next = 0.0
 			return "The saved battle isn't there any more."
 	# Nobody waits for those who don't have the scenario yet. They get it after the match.
-	var others_ := others().filter(func(id): return _people[id].state == "ready" and _is_in_place(id))
+	var others_ := others().filter(func(id): return _people[id].state == "ready" and seat_of(id) != "")
 	eye.plays_for(_host_plays().side)  # a role from this very moment counts, too
 	eye.settle(_going_in())
 	_close_line()                      # before the game begins with its own connections. If it doesn't, _look opens it again
-	var why: String = lobby.start_match(others_.size())
+	var why: String = lobby.start_match(others_.size(), team_for)
 	if why != "":
 		eye.end_match()
 		return why
@@ -886,7 +897,7 @@ func listed(rows: Array) -> Array:
 		var m: Dictionary = r.marks
 		if m.sbx_open == "invited" or m.sbx == "":
 			continue
-		out.append({"lobby": r.lobby, "title": parcels.shown(m.sbx_title, 80), "host": parcels.shown(r.host, 40), "people": r.people, "roles": cast.read_list(m.get("sbx_roles", ""), parcels.shown), "seats": clampi(m.sbx_seats.left(6).to_int(), 0, 6),
+		out.append({"lobby": r.lobby, "title": parcels.shown(m.sbx_title, 80), "host": parcels.shown(r.host, 40), "people": r.people, "roles": cast.read_list(m.get("sbx_roles", ""), parcels.shown), "seats": clampi(m.sbx_seats.left(6).to_int(), 0, cast.MOST_PLAYERS),
 			"about": parcels.shown(m.get("sbx_about", ""), ABOUT), "minutes": clampi(m.get("sbx_minutes", "").left(6).to_int(), 0, 600),
 			"eye": not eye.read(m.get("sbx_eye", "")).is_empty(), "needs": manager.needs_of(m.get("sbx_needs", "")).filter(func(n): return parcels.is_name(n.id)),
 			"versus": m.sbx_kind == "versus", "saved": _seconds(m.get("sbx_saved", "")), "state": r.state if r.state in ["open", "starting", "ready", "playing"] else "open", "same_game": r.same_game,
@@ -919,13 +930,10 @@ func view() -> Dictionary:
 			out.lines.append([parcels.shown(str(l[0]), 40), parcels.shown(str(l[1]), MOST_WORDS)])
 	for id in _people:
 		out.people.append(_person(id))
-	var full := {}
-	for r in _roles:
-		full[r.side] = _on_side(r.side) >= cast.MOST_ON_A_SIDE
 	for r in _roles:
 		var id: int = cast.roles.get(r.seat, {}).get("id", 0)
 		out.seats.append(r.merged({"who": _people.get(id, {}).get("name", "?") if id != 0 else "", "number": number_of(id) if _people.has(id) else -1, "mine": id == lobby.me(), "free": id == 0,
-			"full": full[r.side], "choices": r.choices if out.saved.is_empty() else [], "picks": cast.picks_of(r.seat), "kept": cast.roles.get(r.seat, {}).get("kept", false)}, true))
+			"full": not cast.has_room(r.seat, lobby.me()), "choices": r.choices if out.saved.is_empty() else [], "picks": cast.picks_of(r.seat), "kept": cast.roles.get(r.seat, {}).get("kept", false)}, true))
 	out.by_host = cast.by_host
 	out.eye = _eye_view()
 	out.levels = _levels()
@@ -971,10 +979,6 @@ func who_played() -> Array:
 	return _roles.filter(func(r): return _people.has(cast.roles.get(r.seat, {}).get("id", 0))).map(func(r):
 		var id: int = cast.roles[r.seat].id
 		return {"side": r.side, "side_name": r.side_name, "role": r.name, "who": _people[id].name, "me": id == lobby.me()})
-
-
-func _on_side(side: String) -> int:
-	return _roles.filter(func(r): return r.side == side and cast.roles.has(r.seat)).size()
 
 
 func _role_name(seat: String) -> String:
@@ -1149,9 +1153,6 @@ func _advice(v: Dictionary) -> Array:
 	var unseated: Array = v.people.filter(func(p): return p.seat == "" and (p.state == "ready" or p.state == "host" and v.eye.on.is_empty())).map(func(p): return p.name)
 	if not unseated.is_empty() and not v.seats.is_empty():
 		out.append(["together.advice.no_seat", {"names": ", ".join(unseated)}])
-	var standing: Array = _people.keys().filter(func(id): return seat_of(id) != "" and not _is_in_place(id)).map(func(id): return _people[id].name)
-	if role == "host" and not running and _age > 5.0 and not standing.is_empty():
-		out.append(["together.advice.no_place", {"names": ", ".join(standing)}])
 	if _reader != null and _reader.scenarios.has(scenario) and role == "host":
 		var map = _reader.scenarios[scenario].get("map", {})
 		if map is Dictionary and (not map.get("buildings", {}).is_empty() if map.get("buildings") is Dictionary else false):

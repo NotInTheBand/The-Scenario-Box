@@ -1275,10 +1275,14 @@ func test_mistakes_in_roles() -> void:
 		check(o[0].found.any(func(f): return (f.text + str(f.get("near", ""))).contains(wrong[2])), "%s = %s is found. Said was: %s" % [wrong[0], wrong[1], o[0].found.map(func(f): return f.text)])
 		o[0].scenarios.ridge = s
 	var many := {}
-	for i in 7:
+	for i in 13:
 		many["r%d" % i] = {"side": "west", "name": "R"}
-	_changed(o[0], "seats", many)
-	check(o[0].found.any(func(f): return f.text.contains("7 seats on the side")), "seven roles on one side")
+		var before: Dictionary = _changed(o[0], "seats", many.duplicate(true))
+		if i in [6, 11]:
+			check(not o[0].found.any(func(f): return f.level == "error" and f.where == "seats"), "%d roles on one side are fine" % (i + 1))
+		elif i == 12:
+			check(o[0].found.any(func(f): return f.level == "error" and f.where.begins_with("seats")), "thirteen are too many: %s" % [o[0].found.filter(func(f): return "seat" in f.where)])
+		o[0].scenarios.ridge = before
 
 
 # Checks with one thing changed. Gives the scenario as it was, to put back.

@@ -78,6 +78,7 @@ One PC can show these, with one person alone in a private lobby. **Opening a lob
 These need a second person with a PC and a Steam account of their own, so they stay untried unless there is such an evening. They don't hold 0.1.0 up, but the texts have to say that nobody has seen them:
 
 - Somebody joins, gets the scenario and plays to the end.
+- Four people on one side, and five or more in a match: everybody stands on the side of their role, and the AI keeps its own.
 - Somebody on the way in changes their mind: "Back to the lobby" is there until the map loads, and it works.
 - Somebody who joined leaves, or loses the connection, and goes back in.
 - The host leaves, or their game crashes, while somebody else is in the match: that person gets back to the menu.

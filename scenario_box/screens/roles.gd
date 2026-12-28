@@ -48,7 +48,7 @@ func shown(v: Dictionary) -> Dictionary:
 
 ## Free for the player here, who would leave the role they have.
 static func can_have(v: Dictionary, s: Dictionary) -> bool:
-	return s.free and not v.running and (not s.full or mine(v).get("side", "") == s.side)
+	return s.free and not v.running and not s.full
 
 
 func take(s: Dictionary) -> void:
@@ -387,8 +387,7 @@ func _give_row(into: Control, v: Dictionary, o: Dictionary, who: Dictionary) -> 
 	var has: bool = o.seat == who.seat
 	var made := _frame(46, has, look.ACCENT if has else Color.TRANSPARENT)
 	win._name(made, "give_" + o.seat)
-	var side: String = named(v, who.seat).get("side", "")
-	var full: bool = o.free and o.full and side != o.side
+	var full: bool = o.free and o.full and who.seat == ""
 	made.disabled = full
 	made.pressed.connect(func() -> void: win.said.emit({"m": "cast", "do": "give", "number": who.number, "seat": o.seat}))
 	var line := _inside(made, 10)

@@ -12,7 +12,7 @@ const EVERY := 0.5                   # seconds between two versions of a note
 # Letters in all notes of this computer together. Steam takes 8,192 bytes, and whether that is for each mark or for all of
 # a player's marks isn't clear from its papers. So the notes for several guests share it.
 const MOST := 7000
-const PART := 1000                   # longer messages are sent in parts
+const PART := 650                    # longer messages are sent in parts. So small that one for each of nine guests fits into MOST
 const MOST_PARTS := 128 * 1024       # of one message, as in letters.gd
 const MOST_WAITING := 2 * MOST
 const AT_ONCE := 4                   # messages of one note in a frame. The rest follows in the next ones: each may change the screen

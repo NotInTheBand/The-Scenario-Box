@@ -5,10 +5,11 @@ extends RefCounted
 ##
 ## What comes in was written by other computers, the host's included. So nothing counts that isn't in the scenario.
 
-const MOST_ON_A_SIDE := 3            # the game has no more seats
+const MOST_PLAYERS := 10             # in a match, the host included. The one place for this number, and there is none for a side
 const MOST_WISH := 400               # letters. The longest names with three choices need 359
-const MOST_CAST := 4000
+const MOST_CAST := 6000              # ten of the longest names, each with three choices
 const MOST_LIST := 1500              # for the list of lobbies
+const MOST_ROLES := 12              # of a scenario (`seats` in words.json)
 const NAME := 24
 const REST := 1.0                    # seconds until another wish of the same person is looked at
 
@@ -47,6 +48,13 @@ func team_of(role: String) -> int:
 	return _teams.get(str(_seats.get(role, {}).get("side", "")), 0)
 
 
+## The side on which somebody without a role watches: `wished` if somebody plays there, otherwise the first where somebody does.
+## Never one that the AI leads, because the game would take it for a person's.
+func team_to_watch(wished: int) -> int:
+	var played := roles.keys().map(team_of)
+	return wished if wished in played else played[0] if not played.is_empty() else 0
+
+
 ## Every choice of a role with its answer. What nobody picked is as the scenario begins.
 func picks_of(role: String) -> Dictionary:
 	var out := {}
@@ -65,9 +73,9 @@ func chosen() -> Dictionary:
 	return out
 
 
-## Whether one more person fits on the side of this role. `id` doesn't count, because they would leave their old one.
+## Whether one more person can have a role. `id` doesn't count, because they would leave their old one.
 func has_room(role: String, id := 0) -> bool:
-	return roles.keys().filter(func(n): return n != role and roles[n].id != id and team_of(n) == team_of(role)).size() < MOST_ON_A_SIDE
+	return roles.keys().filter(func(n): return n != role and roles[n].id != id).size() < MOST_PLAYERS
 
 
 ## Whether this person may pick for themselves.
@@ -130,7 +138,7 @@ func look(people: Dictionary, host: int, time: float) -> void:
 # On the side with the fewest people, so that two who come to play against each other don't end up together.
 func _first_free() -> String:
 	var best := ""
-	var least := MOST_ON_A_SIDE
+	var least := MOST_PLAYERS
 	for n in _seats:
 		var there := roles.keys().filter(func(r): return team_of(r) == team_of(n)).size()
 		if not roles.has(n) and there < least:
@@ -155,7 +163,7 @@ func _put(role: String, id: int, picks: Dictionary, kept := false) -> void:
 	roles[role] = {"id": id, "picks": picks, "kept": kept, "set": false}
 
 
-## The host gives somebody a role, "" for none. Whoever has it gets theirs in exchange. False if that side is full.
+## The host gives somebody a role, "" for none. Whoever has it gets theirs in exchange. False if nobody else can have one.
 func give(id: int, role: String) -> bool:
 	var old := role_of(id)
 	if role == old and role != "":
@@ -188,8 +196,7 @@ func turns() -> String:
 	if there[0].size() + there[1].size() < 2:
 		return ""
 	var both: bool = _seats.keys().any(func(n): return team_of(n) != team_of(_seats.keys()[0]))
-	# With all seats of the game taken nobody could be the first to go over.
-	if both and there[0].size() < MOST_ON_A_SIDE and there[1].size() < MOST_ON_A_SIDE and (there[0].size() == there[1].size() or there[0].is_empty() or there[1].is_empty()):
+	if both and (there[0].size() == there[1].size() or there[0].is_empty() or there[1].is_empty()):
 		return "sides"
 	return "roles"
 
@@ -208,11 +215,9 @@ func turn() -> void:
 				if i < over.size():
 					to[old[there[side][i]].id] = over[i]
 	elif how == "roles":
-		# Six people: each side among themselves.
-		var rings: Array = there if there[0].size() == MOST_ON_A_SIDE and there[1].size() == MOST_ON_A_SIDE else [there[0] + there[1]]
-		for ring in rings:
-			for i in ring.size():
-				to[old[ring[i]].id] = ring[(i + 1) % ring.size()]
+		var ring: Array = there[0] + there[1]
+		for i in ring.size():
+			to[old[ring[i]].id] = ring[(i + 1) % ring.size()]
 	if to.is_empty():
 		return
 	roles = {}
@@ -296,6 +301,6 @@ static func read_list(from: String, shown: Callable) -> Array:
 	var out := []
 	for s in json.data.slice(0, 2):
 		if s is Array and s.size() == 2 and s[0] is String and s[1] is Array:
-			out.append({"side": shown.call(s[0], NAME), "roles": s[1].slice(0, 6).filter(func(n): return n is String and n.length() > 1)
+			out.append({"side": shown.call(s[0], NAME), "roles": s[1].slice(0, MOST_ROLES).filter(func(n): return n is String and n.length() > 1)
 				.map(func(n): return {"name": shown.call(n.substr(1), NAME), "taken": n[0] == "+"})})
 	return out

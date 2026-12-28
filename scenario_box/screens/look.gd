@@ -38,6 +38,8 @@ var larger := 1.0                 # only for a twin: see `share`
 ## Nothing may move or fade by itself. `appear` and `leave` ask for it, and whoever moves something has to ask, too.
 var calm := false
 var strong := false
+## Enemies are to be known by their shape, too, not only by their colour. Who draws signs hands it to symbols.gd.
+var shapes := false
 ## How much longer the player wants to have for reading, 1 for normal.
 var pace := 1.0
 ## Where our drawn pictures lie (the mod's folder `art`), "" for none. Everything looks right without them, too.
@@ -64,6 +66,7 @@ func follow(settings: RefCounted) -> void:
 	pace = settings.value("reading") / 100.0
 	strong = settings.value("contrast")
 	art = settings.value("pictures")
+	shapes = settings.value("side_shapes")
 	for colour in STRONG:
 		set(colour, STRONG[colour] if strong else _usual[colour])
 
@@ -86,6 +89,7 @@ func share(other: RefCounted) -> void:
 	other.calm = calm
 	other.strong = strong
 	other.art = art
+	other.shapes = shapes
 	for colour in STRONG:
 		other.set(colour, get(colour))
 
@@ -119,7 +123,15 @@ func picture(called: String) -> Texture2D:
 	return made
 
 
-## The same, ready to be put on a screen, whole and as large as fits into `size`. Null if there is none.
+## The picture of somebody in a scenario, from its own pack, or null. Without our drawn pictures, the people of the missions that come
+## with the mod are drawn by `portrait.gd` again. A picture that a maker chose always stays. `media` is format/media.gd.
+func face(media: RefCounted, reader: RefCounted, file: Variant) -> Texture2D:
+	if not art and art_home != "" and reader != null and reader.folder.begins_with(art_home.get_base_dir().path_join("examples") + "/"):
+		return null
+	return media.picture(reader, file)
+
+
+## The same as `picture`, ready to be put on a screen, whole and as large as fits into `size`. Null if there is none.
 func picture_box(called: String, size: Vector2) -> TextureRect:
 	var texture := picture(called)
 	if texture == null:
@@ -132,6 +144,40 @@ func picture_box(called: String, size: Vector2) -> TextureRect:
 	made.custom_minimum_size = size
 	made.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return made
+
+
+## The cover of a mission that comes with the mod, or null. `pack` is its folder: a mission of somebody else can have the same
+## name, and has no cover.
+func cover(pack: Variant, scenario: Variant) -> Texture2D:
+	if art_home == "" or str(pack).simplify_path().get_base_dir() != art_home.get_base_dir().path_join("examples") or not str(scenario).is_valid_filename():
+		return null
+	return picture("pages/" + str(scenario))
+
+
+## A drawn picture that stands on the lower edge of its place, as large as fits in. A small one gets a lighter `ground`,
+## or a dark wood is only a dark patch there.
+func stand(texture: Texture2D, size := Vector2.ZERO, ground := Color.TRANSPARENT) -> Control:
+	var made := OurStand.new()
+	made.texture = texture
+	made.ground = ground
+	made.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	made.custom_minimum_size = size
+	made.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return made
+
+
+class OurStand extends Control:
+	var texture: Texture2D
+	var ground := Color.TRANSPARENT
+
+	func _ready() -> void:
+		resized.connect(queue_redraw)
+
+	func _draw() -> void:
+		draw_rect(Rect2(Vector2.ZERO, size), ground)
+		var whole := texture.get_size()
+		var drawn := whole * minf(size.x / whole.x, size.y / whole.y)
+		draw_texture_rect(texture, Rect2(Vector2((size.x - drawn.x) * 0.5, size.y - drawn.y), drawn), false)
 
 
 ## A size of text, or a height that holds text, as large as the player wants it. Titles are large already and grow less.
@@ -304,6 +350,8 @@ func button(text: String, main := false) -> Button:
 	for b in [plain_box, lit, off]:
 		b.set_border_width_all(1)
 		b.border_color = LINE if strong else Color(1, 1, 1, 0.14)
+	if strong:                       # what can't be pressed has no frame, or it looks like the others
+		off.border_color = Color.TRANSPARENT
 	made.add_theme_stylebox_override("normal", plain_box)
 	made.add_theme_stylebox_override("hover", lit)
 	made.add_theme_stylebox_override("pressed", lit)
@@ -553,15 +601,17 @@ func head(title: String, over := "") -> HBoxContainer:
 
 
 ## What stands in the place of a list or a page when there is nothing to show: a picture, what is the case, and what to do.
-## Buttons and more can be added below. `busy`: it is still being looked for.
-func empty(title: String, text := "", busy := false, side := 132.0) -> VBoxContainer:
+## Buttons and more can be added below. `busy`: it is still being looked for. `drawn`: the picture for `picture`, if there is one.
+func empty(title: String, text := "", busy := false, side := 132.0, drawn := "") -> VBoxContainer:
 	var made := column(8)
 	made.alignment = BoxContainer.ALIGNMENT_CENTER
 	made.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	made.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var sign := box_sign(true)
-	sign.busy = busy
-	sign.custom_minimum_size = Vector2(side, side)
+	var sign: Control = picture_box(drawn, Vector2(side, side)) if drawn != "" else null
+	if sign == null:
+		sign = box_sign(true)
+		sign.busy = busy
+		sign.custom_minimum_size = Vector2(side, side)
 	sign.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	made.add_child(sign)
 	made.add_child(gap(6))
@@ -632,6 +682,23 @@ func two_lines(title: String, under: String, tone := FAINT) -> VBoxContainer:
 func group(text: String) -> Label:
 	var made := heading(text, ACCENT.lerp(FAINT, 0.35))
 	made.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	return made
+
+
+## A small sign on the upper edge of a button. It takes no room and stays clear of the button's own words.
+func badge(text: String) -> PanelContainer:
+	var made := PanelContainer.new()
+	made.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	made.add_theme_stylebox_override("panel", box(WARN, 6, 1))
+	var word := label(text, 10, ON_ACCENT, 700, 1)
+	word.uppercase = true
+	word.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	made.add_child(word)
+	made.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	made.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	made.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	made.offset_top = 6
+	made.offset_bottom = 6
 	return made
 
 

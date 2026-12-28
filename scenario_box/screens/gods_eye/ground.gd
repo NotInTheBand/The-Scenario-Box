@@ -23,6 +23,7 @@ func setup(kit_: RefCounted, load_part: Callable) -> void:
 	symbols = load_part.call("screens/editor/symbols.gd").new()
 	symbols.map_data = map_data
 	symbols.look = kit.look
+	symbols.shapes = kit.look.shapes
 	view = load_part.call("screens/editor/map_view.gd").new()
 	view.look = kit.look
 	view.symbols = symbols
@@ -68,8 +69,9 @@ func draw_dots(on: Control) -> void:
 			if u[1] != "groups" or view.chosen.has(u[0]) != chosen:
 				continue
 			var at: Vector2 = to * Vector2(u[2].at[0], u[2].at[1])
-			on.draw_circle(at, 6.0 if chosen else 4.0, symbols.CHOSEN if chosen else symbols.PAPER, true, -1, true)
-			on.draw_circle(at, 3.5 if chosen else 3.0, symbols.side_colour(u[2].side), true, -1, true)
+			var r := 3.5 if chosen else 3.0
+			symbols.dot_edge(on, at, r, 2.5 if chosen else 1.0, u[2].side, symbols.CHOSEN if chosen else symbols.PAPER)
+			symbols.dot(on, at, r, u[2].side)
 
 
 ## Where players who call the host were looking. That comes from their computers, so it is looked at once more.

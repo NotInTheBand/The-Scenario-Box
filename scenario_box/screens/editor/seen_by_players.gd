@@ -48,7 +48,7 @@ func show_to(seat: String) -> void:
 	screens.sound = window.sound
 	screens.land = _land
 	_page = screens.briefing_to_read({"pack": reader.folder, "scenario": name, "data": data, "people": data.get("people", {}), "seat": seat, "words": reader.words, "units": units,
-		"picture": func(file: Variant) -> Variant: return files.media_reader.picture(files.pack_reader(), file),
+		"picture": func(file: Variant) -> Variant: return window.look.face(files.media_reader, files.pack_reader(), file),
 		"sound": func(file: Variant) -> Variant: return files.media_reader.sound(files.pack_reader(), file),
 		"plan": parts["format/library.gd"].plan_of(name, data, seat, reader.words)})
 	screens.free()
@@ -74,6 +74,7 @@ func _land() -> Control:
 	made.size = Vector2.ZERO
 	made.symbols = window.scripts.symbols.new()          # the editor's own go with the look chosen there
 	made.symbols.map_data = made.map_data
+	made.symbols.shapes = window.look.shapes
 	# The game keeps a copy of a map once it has made it, and the editor has seen this one.
 	var survey: Dictionary = window.desk.survey
 	made.find = func(_map: Dictionary) -> Dictionary: return survey

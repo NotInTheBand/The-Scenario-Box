@@ -10,6 +10,7 @@
   "note": "The end of the campaign. Nearly everything decided before changes it: guns, tanks, vehicles, helpers, and who is still there. The land is drawn, so the map code only gives its season and size.",
   "own_steps": {
     "mortars_fire": {
+      "folder": "Own steps",
       "blanks": { "at": "place" },
       "do": [
         { "set": "mortars_busy", "to": true },
@@ -75,9 +76,9 @@
   "sides": { "west": { "led_by": "players" }, "east": { "led_by": "story" } },
   "seats": { "platoon": { "side": "west", "name": "@seat.platoon" } },
   "people": {
-    "okell": { "name": "@hold_your_fire.person.okell", "side": "west", "soldier": true, "skill": "veteran", "if_dead": "nobody" },
-    "hauke": { "name": "@hold_your_fire.person.hauke", "side": "east" },
-    "enemy": { "name": "@hold_your_fire.person.enemy", "side": "east" }
+    "okell": { "name": "@hold_your_fire.person.okell", "picture": "media/okell.png", "side": "west", "soldier": true, "skill": "veteran", "if_dead": "nobody" },
+    "hauke": { "name": "@hold_your_fire.person.hauke", "picture": "media/hauke.png", "side": "east" },
+    "enemy": { "name": "@hold_your_fire.person.enemy", "picture": "media/unknown.png", "side": "east" }
   },
   "places": {
     "post": { "at": [-50, 0], "radius": 45 },
@@ -472,6 +473,7 @@
   },
   "events": {
     "who_is_here": {
+      "folder": "What comes from earlier missions",
       "when": { "after": "0:01" },
       "do": [
         { "if": { "value": "trucks", "at_least": 2 }, "then": [{ "send": "reserve_1" }] },
@@ -480,6 +482,7 @@
       ]
     },
     "opening": {
+      "folder": "Start",
       "when": { "after": "0:03" },
       "do": [
         { "if": { "not": { "dead": "lind" } }, "then": [{ "set": "lind_here", "to": true }] },
@@ -498,6 +501,7 @@
       ]
     },
     "charge": {
+      "folder": "What comes from earlier missions",
       "when": {
         "all": [
           { "called": "@hold_your_fire.call.charge" },
@@ -515,6 +519,7 @@
       "note": "What bringing the engineers home at Sallow is worth here"
     },
     "mortars_north": {
+      "folder": "Buttons for the player",
       "when": {
         "all": [
           { "called": "@hold_your_fire.call.north" },
@@ -528,6 +533,7 @@
       "do": [{ "use": "mortars_fire", "at": "north_field" }]
     },
     "mortars_south": {
+      "folder": "Buttons for the player",
       "when": {
         "all": [
           { "called": "@hold_your_fire.call.south" },
@@ -541,6 +547,7 @@
       "do": [{ "use": "mortars_fire", "at": "south_field" }]
     },
     "guns_fire": {
+      "folder": "What comes from earlier missions",
       "when": { "all": [{ "after": "1:00" }, { "not": { "value": "guns_silent" } }] },
       "do": [
         { "talk": "guns", "meanwhile": true },
@@ -555,6 +562,7 @@
       ]
     },
     "first_wave": {
+      "folder": "The first attack",
       "when": { "after": "1:40" },
       "do": [
         {
@@ -586,12 +594,14 @@
       ]
     },
     "still_there": {
+      "folder": "The first attack",
       "when": { "after": "4:10", "since": "first_wave" },
       "do": [
         { "if": { "all": [{ "alive": "first_wave" }, { "not": { "started": "let_in" } }] }, "then": [{ "talk": "still_there" }] }
       ]
     },
     "somebody_calls": {
+      "folder": "Which voice is right",
       "when": {
         "any": [
           { "all": [{ "after": "3:00", "since": "first_wave" }, { "half": "first_wave" }] },
@@ -624,6 +634,7 @@
       ]
     },
     "okell_comes": {
+      "folder": "Which voice is right",
       "when": { "value": "north" },
       "do": [
         { "send": "column_two" },
@@ -638,6 +649,7 @@
       ]
     },
     "the_wrong_ones_come": {
+      "folder": "Which voice is right",
       "when": { "value": "east" },
       "do": [
         { "send": "false_friends" },
@@ -660,10 +672,12 @@
       ]
     },
     "nobody_comes": {
+      "folder": "Which voice is right",
       "when": { "value": "nobody" },
       "do": [{ "talk": "let_nobody" }, { "drop": "let_in" }, { "set": "decided", "to": true }]
     },
     "last_attack": {
+      "folder": "The last attack",
       "when": { "value": "decided" },
       "do": [
         { "start": "last_attack" },
@@ -709,22 +723,27 @@
       ]
     },
     "last_seen": {
+      "folder": "The clock",
       "when": { "all": [{ "value": "last_begun" }, { "value": "train_left", "at_most": 370 }, { "not": { "value": "held_out" } }] },
       "do": [{ "talk": "last_seen" }]
     },
     "voss_hears": {
+      "folder": "The clock",
       "when": { "all": [{ "value": "last_begun" }, { "value": "train_left", "at_most": 305 }, { "not": { "value": "held_out" } }] },
       "do": [{ "talk": "voss_hears" }]
     },
     "trains_half": {
+      "folder": "The clock",
       "when": { "all": [{ "value": "last_begun" }, { "value": "train_left", "at_most": 240 }, { "not": { "value": "held_out" } }] },
       "do": [{ "talk": "trains_half" }]
     },
     "trains_soon": {
+      "folder": "The clock",
       "when": { "all": [{ "value": "last_begun" }, { "value": "train_left", "at_most": 90 }, { "not": { "value": "held_out" } }] },
       "do": [{ "talk": "trains_soon" }]
     },
     "column_four_comes": {
+      "folder": "What comes from earlier missions",
       "when": { "all": [{ "value": "column_four" }, { "value": "last_begun" }, { "after": "2:15", "since": "last_attack" }] },
       "do": [
         { "send": "column_four" },
@@ -734,14 +753,17 @@
       ]
     },
     "guns_in_south": {
+      "folder": "The last attack",
       "when": { "all": [{ "started": "guns_south" }, { "not": { "failed": "guns_south" } }, { "enters": "line_south", "who": "gunners" }] },
       "do": [{ "finish": "guns_south" }, { "talk": "moved" }]
     },
     "squad_in_north": {
+      "folder": "The last attack",
       "when": { "all": [{ "started": "squad_north" }, { "not": { "failed": "squad_north" } }, { "enters": "line_north", "who": "rifles_2" }] },
       "do": [{ "finish": "squad_north" }, { "talk": "moved" }]
     },
     "nobody_moved": {
+      "folder": "The last attack",
       "when": {
         "all": [
           { "value": "last_begun" },
@@ -764,6 +786,7 @@
       "note": "The end of the trench that was left as it was"
     },
     "fall_back": {
+      "folder": "Falling back",
       "when": {
         "all": [
           { "value": "last_begun" },
@@ -785,14 +808,17 @@
       "note": "The last thing that nobody else can do for the player. Whoever only watches loses here"
     },
     "holding_my_fire": {
+      "folder": "The clock",
       "when": { "all": [{ "started": "to_the_farm" }, { "not": { "done": "to_the_farm" } }, { "value": "train_left", "at_most": 40 }] },
       "do": [{ "talk": "holding_my_fire" }]
     },
     "too_late": {
+      "folder": "Endings",
       "when": { "all": [{ "started": "to_the_farm" }, { "not": { "done": "to_the_farm" } }, { "ran_out": "train_left" }] },
       "do": [{ "fail": "to_the_farm" }, { "fail": "last_attack" }, { "end": "lost", "why": "@hold_your_fire.too_late" }]
     },
     "it_is_over": {
+      "folder": "Endings",
       "when": {
         "all": [
           { "started": "to_the_farm" },
@@ -859,11 +885,13 @@
       ]
     },
     "line_lost": {
+      "folder": "Endings",
       "when": { "all": [{ "holds": "post", "side": "east" }, { "not": { "value": "held_out" } }] },
       "stays_true": "0:30",
       "do": [{ "end": "lost", "why": "@hold_your_fire.line_lost" }]
     },
     "line_given_up": {
+      "folder": "Endings",
       "when": {
         "all": [
           { "holds": "line", "side": "east" },
@@ -876,6 +904,7 @@
       "do": [{ "end": "lost", "why": "@hold_your_fire.line_lost" }]
     },
     "platoon_lost": {
+      "folder": "Endings",
       "when": {
         "all": [
           { "gone": "lantern" },
@@ -888,13 +917,15 @@
       "do": [{ "fail": "keep_reyk" }, { "end": "lost", "why": "@hold_your_fire.platoon_lost" }]
     },
     "lind_dies": {
+      "folder": "Somebody dies",
       "when": { "all": [{ "value": "lind_here" }, { "dead": "lind" }, { "not": { "value": "held_out" } }] },
       "do": [{ "talk": "lind_down" }]
     },
     "sima_dies": {
+      "folder": "Somebody dies",
       "when": { "all": [{ "value": "sima_here" }, { "dead": "sima" }, { "not": { "value": "held_out" } }] },
       "do": [{ "talk": "sima_down" }]
     },
-    "reyk_dies": { "when": { "failed": "keep_reyk" }, "do": [{ "talk": "reyk_down" }] }
+    "reyk_dies": { "folder": "Somebody dies", "when": { "failed": "keep_reyk" }, "do": [{ "talk": "reyk_down" }] }
   }
 }

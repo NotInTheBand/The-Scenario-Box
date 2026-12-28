@@ -283,6 +283,7 @@ var _strip_box: Control
 var hills: RefCounted            # hills.gd: the shape of the land, for the picture of it
 var _side_box: Control
 var _left: Control
+var _bar: Control
 var _right: Control
 const MOST_HERE := 6              # names of what else lies at a spot, in the menu
 const LEAST_HINT := 200.0
@@ -388,7 +389,8 @@ func _ready() -> void:
 	var all: VBoxContainer = look.column(0)
 	all.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(all)
-	all.add_child(_make_top())
+	_bar = _make_top()
+	all.add_child(_bar)
 	var halves: HBoxContainer = look.row(0)
 	halves.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	all.add_child(halves)
@@ -2682,10 +2684,15 @@ func _dress_row(row: Button, id: String, deep: int) -> void:
 		sign.position = Vector2(left - 1, 6)
 		sign.size = Vector2(22, 16)
 		sign.draw.connect(func() -> void:
-			var box := Rect2(1, 1, 20, 14)
-			sign.draw_rect(box, Color(ink, 0.14))
+			var pointed: bool = symbols.is_pointed(side)
+			var box := Rect2(5, 1, 12, 14) if pointed else Rect2(1, 1, 20, 14)
+			var around: PackedVector2Array = symbols.frame(box, pointed)
+			sign.draw_colored_polygon(around.slice(0, -1), Color(ink, 0.14))
 			symbols.unit(sign, kind, box, ink)
-			sign.draw_rect(box, ink, false, 1.4))
+			if pointed:
+				sign.draw_polyline(around, ink, 1.4, true)
+			else:
+				sign.draw_rect(box, ink, false, 1.4))
 		row.add_child(sign)
 		left += 28
 	elif side != "" and id.begins_with("people.") and symbols.is_clear():
@@ -3537,6 +3544,9 @@ func _fill_hint() -> void:
 	if not _pick.is_empty():
 		_hint.text = ""              # the bar above says it
 		return
+	if by_keys.part != null:
+		_hint.text = _say("hint.by_keys")
+		return
 	if aim.hint() != "":
 		_hint.text = _say(aim.hint())
 		return
@@ -3879,9 +3889,12 @@ func _input(event: InputEvent) -> void:
 		_keep_pull(event)
 	if event is InputEventKey:
 		_last_key = 0.0
+	elif event is InputEventMouseButton and event.pressed and by_keys.part != null:
+		by_keys.leave()            # the mouse leads again
+		_show_hint()
 	if not visible or not event is InputEventKey or seen_by_players.is_open():
 		return
-	if event.keycode == KEY_SPACE and hand != null:
+	if event.keycode == KEY_SPACE and hand != null and by_keys.part == null:
 		hand.hold_space(event.pressed)
 	if event.keycode == KEY_ALT:
 		view.refresh_over()
@@ -3925,6 +3938,23 @@ func _key(event: InputEventKey, writing: bool) -> bool:
 		return false
 	if blank.is_open():
 		return blank.key(event)
+	if event.keycode == KEY_F4 and not event.alt_pressed and hand.doing == "":
+		if by_keys.part == null:
+			_close_menu()
+			if not _left.visible:
+				show_panels(true)
+		by_keys.go_round([_right, _left, _strip_box, _bar], event.shift_pressed)
+		_show_hint()
+		return true
+	if by_keys.part != null and not ctrl:
+		if event.keycode == KEY_ESCAPE:
+			by_keys.leave()
+			_show_hint()
+			return true
+		if by_keys.in_part(event, writing):
+			return true
+		if event.keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
+			return false
 	if event.keycode == KEY_F6:
 		dry_run()
 		return true

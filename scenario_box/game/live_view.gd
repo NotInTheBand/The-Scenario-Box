@@ -167,6 +167,7 @@ func open() -> String:
 		add_child(n)
 	if mode.settings != null:
 		_look.follow(mode.settings)
+		_symbols.shapes = _look.shapes
 	_look.art_home = mode.home.path_join("art") if mode.home != "" else ""
 	_symbols.sides = mode.battle.scenario().get("sides", {}).keys()
 	var was: Dictionary = _aside.looked()

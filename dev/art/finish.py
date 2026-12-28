@@ -15,7 +15,7 @@ from PIL import Image
 
 ART = Path(__file__).resolve().parents[2] / "scenario_box/art"
 KINDS = {                       # folder, largest size, most bytes
-    "cover": ("pages", (960, 640), 170_000),
+    "cover": ("pages", (720, 486), 240_000),      # the page shows it about 500 wide. Under 256 colours olive green turns brown
     "face": ("people", (300, 360), 45_000),
     "piece": ("editor", (224, 224), 22_000),
 }
@@ -60,11 +60,20 @@ def framed(kind, image):
         return made
     # A face stands on the lower edge, its shoulders may run out at the sides.
     by = high * 0.93 / image.height
+    pixels = np.array(image)[..., 3] > 40
+    # Where the drawing ended, a shoulder is cut off straight. Such an edge has to lie outside, or it hangs in the air.
+    cut = [pixels[:, side].any(1).sum() > image.height * 0.04 for side in (slice(0, 3), slice(-3, None))]
+    if all(cut):
+        by = max(by, wide / image.width)
     part = scaled(image, (image.width * by, image.height * by))
-    pixels = np.array(part)[..., 3] > 40
-    top = pixels[: int(part.height * 0.4)]
+    top = np.array(part)[: int(part.height * 0.4), :, 3] > 40
     middle = int(np.where(top.any(0))[0].mean()) if top.any() else part.width // 2
-    made.paste(part, (wide // 2 - middle, high - part.height))
+    left = wide // 2 - middle
+    if cut[0]:
+        left = min(left, 0)
+    if cut[1]:
+        left = max(left, wide - part.width)
+    made.paste(part, (left, max(high - part.height, round(high * 0.05))))
     return made
 
 

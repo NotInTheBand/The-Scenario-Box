@@ -1,4 +1,6 @@
-# Scenarios that come with the mod
+# Demo Missions
+
+Made to learn from and to show what a scenario can do. The real missions are meant to come from players. On the Scenarios page, **Open a copy in the editor** stands beside each of them: take it apart, change it, play it. The demo itself stays as it is.
 
 **None of these has been won in the game yet.** *The Quiet Road* was started there several times in December 2026. The hidden men were found and the trucks were gone at once, so it was rebuilt, and the new version hasn't been tried there. Nor has anything that was added to these battles since: the choices, calls, countdowns and second halves. Strengths and times are guesses until then. `cold_engine`, *The Quiet Road* and *Bread Run* are on maps of the game that were picked for them, and their places were set by pictures of those maps. *The Chapel*, *Borrowed Tank*, *He Knows Where* and *One More Trip* have land drawn for them. `last_truck` draws its own towns, roads, rivers and woods, so its places already fit the land. `side_by_side` and `face_to_face` have maps drawn for them.
 

@@ -12,6 +12,7 @@ const ROWS := [
 	{"key": "language", "of": ["auto"]},            # and those there are
 	{"key": "text_size", "of": [100, 115, 130, 150]},
 	{"key": "contrast", "of": [false, true]},
+	{"key": "side_shapes", "of": [false, true]},
 	{"key": "calm", "of": [false, true]},
 	{"key": "pictures", "of": [true, false]},
 	{"key": "reading", "of": [100, 150, 200, 300]},
@@ -19,6 +20,7 @@ const ROWS := [
 	{"key": "voices", "of": [0, 25, 50, 75, 100]},
 	{"key": "music", "of": [0, 25, 50, 70, 100]},
 	{"key": "signals", "of": [0, 25, 50, 75, 100]},
+	{"key": "together", "of": [true, false]},
 	{"key": "eye_key", "of": ["auto", "F5", "F7", "F10", "Insert", "Home"]},
 	{"key": "eye_fewer", "of": [false, true]},
 ]

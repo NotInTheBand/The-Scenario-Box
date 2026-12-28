@@ -196,6 +196,7 @@
   },
   "own_steps": {
     "home": {
+      "folder": "Own steps",
       "blanks": {},
       "do": [
         { "finish": "get_away" },
@@ -210,6 +211,7 @@
   },
   "events": {
     "opening": {
+      "folder": "Start",
       "note": "The trucks set out once the question is answered. Before, it still lay over the screen while they drove into the trap",
       "when": { "after": "0:02" },
       "do": [
@@ -222,12 +224,18 @@
       ]
     },
     "trucks_are_there": {
+      "folder": "The trucks come",
       "note": "Only now is there something to destroy, so only now does the goal say so",
       "when": { "any": [{ "enters": "in_sight", "who": "trucks" }, { "enters": "trap", "who": "trucks" }, { "gone": "trucks" }, { "after": "4:00" }] },
       "do": [{ "hide": "to_trucks" }, { "finish": "lie_still" }, { "start": "stop_trucks" }]
     },
-    "charge_set": { "when": { "any": [{ "value": "charge_behind" }, { "value": "charge_carrier" }] }, "do": [{ "talk": "charge_set" }] },
+    "charge_set": {
+      "folder": "Start",
+      "when": { "any": [{ "value": "charge_behind" }, { "value": "charge_carrier" }] },
+      "do": [{ "talk": "charge_set" }]
+    },
     "escort_follows": {
+      "folder": "The trucks come",
       "when": { "any": [{ "enters": "crossroads", "who": "trucks" }, { "after": "1:30" }] },
       "do": [
         { "wait": "0:01", "up_to": "0:25" },
@@ -237,6 +245,7 @@
       ]
     },
     "in_sight": {
+      "folder": "The trucks come",
       "when": { "enters": "in_sight", "who": "trucks" },
       "do": [
         {
@@ -251,6 +260,7 @@
       ]
     },
     "now": {
+      "folder": "Who leads the ambush",
       "note": "Too early, and the trucks are still far away. Too late, and they are gone",
       "off": true,
       "when": { "all": [{ "called": "@ambush.call.now" }, { "value": "in_sight" }, { "not": { "value": "led" } }] },
@@ -262,6 +272,7 @@
       ]
     },
     "ambushers_found": {
+      "folder": "Who leads the ambush",
       "note": "Only those who were found get up. The others stay hidden, until the player calls or the trucks are in the trap",
       "when": { "all": [{ "shot_at": "ambushers" }, { "not": { "value": "led" } }] },
       "do": [
@@ -279,6 +290,7 @@
       ]
     },
     "gunners_found": {
+      "folder": "Who leads the ambush",
       "note": "Only those who were found get up. The others stay hidden, until the player calls or the trucks are in the trap",
       "when": { "all": [{ "shot_at": "gunners" }, { "not": { "value": "led" } }] },
       "do": [
@@ -296,6 +308,7 @@
       ]
     },
     "hand_over": {
+      "folder": "Who leads the ambush",
       "when": {
         "any": [
           { "enters": "trap", "who": "trucks" },
@@ -316,6 +329,7 @@
       ]
     },
     "spring_the_trap": {
+      "folder": "The trap",
       "when": { "enters": "trap", "who": "trucks" },
       "do": [
         { "explode": "crater", "size": "large" },
@@ -327,11 +341,13 @@
       ]
     },
     "shut_in": {
+      "folder": "The trap",
       "note": "The second charge behind the last truck: it takes them longer to find a way around",
       "when": { "all": [{ "value": "charge_behind" }, { "after": "0:05", "since": "spring_the_trap" }] },
       "do": [{ "explode": "near_the_trees", "size": "medium" }, { "talk": "shut_in" }]
     },
     "carrier_hit": {
+      "folder": "The escort",
       "note": "Or on the road for the carrier: its men have to walk from there",
       "when": { "all": [{ "value": "charge_carrier" }, { "enters": "road_bend", "who": "escort" }] },
       "do": [
@@ -342,6 +358,7 @@
       ]
     },
     "escort_arrives": {
+      "folder": "The escort",
       "when": { "all": [{ "alive": "escort" }, { "any": [{ "enters": "near_the_trees", "who": "escort" }, { "shot_at": "escort" }] }] },
       "do": [
         { "talk": "carrier", "meanwhile": true },
@@ -352,15 +369,18 @@
       ]
     },
     "escort_down": {
+      "folder": "The escort",
       "when": { "all": [{ "gone": "escort" }, { "gone": "escort_men" }, { "alive": "trucks" }] },
       "do": [{ "talk": "escort_down" }]
     },
-    "trucks_stopped": { "when": { "gone": "trucks" }, "do": [{ "finish": "stop_trucks" }] },
+    "trucks_stopped": { "folder": "The trap", "when": { "gone": "trucks" }, "do": [{ "finish": "stop_trucks" }] },
     "trucks_away": {
+      "folder": "Endings",
       "when": { "all": [{ "enters": "far_end", "who": "trucks" }, { "not": { "done": "stop_trucks" } }] },
       "do": [{ "fail": "stop_trucks" }, { "end": "lost", "why": "@ambush.lost_trucks" }]
     },
     "trucks_stand": {
+      "folder": "The trap",
       "when": {
         "all": [
           { "alive": "trucks" },
@@ -377,6 +397,7 @@
       "do": [{ "finish": "stop_trucks" }]
     },
     "ambushers_lost": {
+      "folder": "Endings",
       "when": { "all": [{ "gone": "ambushers" }, { "gone": "gunners" }] },
       "do": [
         { "fail": "lie_still" },
@@ -387,8 +408,13 @@
         { "end": "lost", "why": "@ambush.lost_men" }
       ]
     },
-    "many_lost": { "when": { "is": "=men_lost(\"west\") > 8" }, "do": [{ "fail": "few_lost" }, { "talk": "losses" }] },
+    "many_lost": {
+      "folder": "Getting away",
+      "when": { "is": "=men_lost(\"west\") > 8" },
+      "do": [{ "fail": "few_lost" }, { "talk": "losses" }]
+    },
     "away": {
+      "folder": "Getting away",
       "note": "The second half: the village has heard it",
       "when": { "done": "stop_trucks" },
       "do": [
@@ -402,6 +428,7 @@
       ]
     },
     "papers": {
+      "folder": "Getting away",
       "when": {
         "all": [{ "any": [{ "started": "papers" }, { "started": "need_papers" }] }, { "any": [{ "enters": "by_trucks", "who": "us", "at_least": 2 }, { "enters": "trap", "who": "us", "at_least": 2 }] }]
       },
@@ -413,11 +440,13 @@
       ]
     },
     "they_gather": {
+      "folder": "Getting away",
       "note": "Says beforehand from where they will come",
       "when": { "value": "to_reserve", "at_most": 45, "at_least": 1 },
       "do": [{ "if": { "value": "from_west", "equals": 1 }, "then": [{ "talk": "from_west" }], "else": [{ "talk": "from_village" }] }]
     },
     "reserve": {
+      "folder": "Getting away",
       "when": { "ran_out": "to_reserve" },
       "do": [
         { "hide": "to_reserve" },
@@ -432,6 +461,7 @@
       ]
     },
     "got_away": {
+      "folder": "Endings",
       "when": {
         "all": [
           { "started": "get_away" },
@@ -443,6 +473,7 @@
       "do": [{ "if": { "not": { "value": "have_papers" } }, "then": [{ "talk": "left_behind" }] }, { "use": "home" }]
     },
     "without_it": {
+      "folder": "Getting away",
       "note": "Only on hard",
       "when": {
         "all": [
@@ -455,6 +486,7 @@
       "do": [{ "talk": "without_it" }]
     },
     "nobody_follows": {
+      "folder": "Endings",
       "note": "Whoever beats them all has nobody left to run from, but everybody has heard it",
       "when": {
         "all": [
@@ -475,14 +507,17 @@
       ]
     },
     "still_here": {
+      "folder": "Getting away",
       "when": { "all": [{ "after": "2:45", "since": "away" }, { "started": "get_away" }, { "not": { "done": "get_away" } }] },
       "do": [{ "talk": "still_here" }]
     },
     "last_call": {
+      "folder": "Getting away",
       "when": { "all": [{ "after": "4:05", "since": "away" }, { "started": "get_away" }, { "not": { "done": "get_away" } }] },
       "do": [{ "talk": "last_call" }]
     },
     "stayed_too_long": {
+      "folder": "Endings",
       "when": { "after": "5:20", "since": "away" },
       "do": [
         {

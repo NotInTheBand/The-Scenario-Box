@@ -147,6 +147,9 @@ def project(systems: dict, version: str) -> Path:
     shutil.rmtree(to, ignore_errors=True)
     shutil.copytree(HERE, to, ignore=shutil.ignore_patterns(*NOT_IN_IT, "*.uid", "*.import", "__pycache__"))
     shutil.copytree(ROOT / "scenario_box", to / "scenario_box", ignore=shutil.ignore_patterns("*.uid", "*.import", ".godot"))
+    # Pictures go in as they are, because the mod reads the files themselves. Godot would put only its own version of them in.
+    for picture in (to / "scenario_box").rglob("*.png"):
+        picture.with_name(picture.name + ".import").write_text('[remap]\n\nimporter="keep"\n', encoding="utf-8")
     settings = to / "project.godot"
     settings.write_text(settings.read_text(encoding="utf-8").replace("[application]\n", f'[application]\nconfig/version="{version}"\n', 1), encoding="utf-8")
     (to / "export_presets.cfg").write_text(presets(systems, version), encoding="utf-8")

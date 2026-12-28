@@ -102,7 +102,7 @@
   "seats": { "leader": { "side": "west", "name": "@seat.leader" } },
   "people": {
     "dorn": {
-      "name": "Lt. Dorn",
+      "name": "Lt. Dorn", "picture": "media/dorn.png",
       "side": "east",
       "soldier": true,
       "skill": "veteran",
@@ -280,6 +280,7 @@
   },
   "events": {
     "hide_him": {
+      "folder": "Start",
       "when": { "after": "0:01" },
       "do": [
         { "set": "where", "to": "=math.random(0, 2)" },
@@ -298,6 +299,7 @@
       ]
     },
     "opening": {
+      "folder": "Start",
       "when": { "after": "0:02" },
       "do": [
         { "card": "@dorn.title", "sub": "@dorn.time" },
@@ -311,6 +313,7 @@
       ]
     },
     "listen": {
+      "folder": "Finding out where he is",
       "note": "Knowledge for time: the longer they talk on the radio, the sooner the car comes",
       "when": {
         "all": [
@@ -338,11 +341,13 @@
       ]
     },
     "no_more_listening": {
+      "folder": "Finding out where he is",
       "note": "A button is only there while it is of use",
       "when": { "any": [{ "value": "to_car", "at_most": 149, "at_least": 1 }, { "value": "found" }, { "value": "alarm" }] },
       "do": [{ "event": "listen", "on": false }]
     },
     "empty_mill": {
+      "folder": "Finding out where he is",
       "when": {
         "all": [
           { "gone": "mill_guard" },
@@ -354,6 +359,7 @@
       "do": [{ "mark": "@dorn.mark.not", "place": "mill", "ink": "blue" }, { "talk": "empty_mill" }]
     },
     "empty_kiln": {
+      "folder": "Finding out where he is",
       "when": {
         "all": [
           { "gone": "kiln_guard" },
@@ -365,6 +371,7 @@
       "do": [{ "mark": "@dorn.mark.not", "place": "kiln", "ink": "blue" }, { "talk": "empty_kiln" }]
     },
     "empty_fold": {
+      "folder": "Finding out where he is",
       "when": {
         "all": [
           { "gone": "fold_guard" },
@@ -376,6 +383,7 @@
       "do": [{ "mark": "@dorn.mark.not", "place": "fold", "ink": "blue" }, { "talk": "empty_fold" }]
     },
     "wood": {
+      "folder": "Finding out where he is",
       "note": "Whoever only watches learns it, too, but late",
       "when": {
         "all": [{ "after": "4:15" }, { "not": { "value": "found" } }, { "not": { "value": "leaving" } }, { "not": { "value": "caught" } }]
@@ -389,18 +397,21 @@
       ]
     },
     "nudge": {
+      "folder": "What is said meanwhile",
       "when": {
         "all": [{ "after": "1:35" }, { "not": { "value": "found" } }, { "not": { "value": "alarm" } }, { "not": { "value": "caught" } }]
       },
       "do": [{ "talk": "nudge" }]
     },
     "dog": {
+      "folder": "What is said meanwhile",
       "when": {
         "all": [{ "after": "3:05" }, { "not": { "value": "found" } }, { "not": { "value": "alarm" } }, { "not": { "value": "caught" } }]
       },
       "do": [{ "talk": "dog" }]
     },
     "light": {
+      "folder": "What is said meanwhile",
       "when": {
         "all": [
           { "after": "5:10" },
@@ -413,6 +424,7 @@
       "do": [{ "talk": "light" }]
     },
     "birds": {
+      "folder": "What is said meanwhile",
       "when": {
         "all": [
           { "value": "to_car", "at_most": 125, "at_least": 40 },
@@ -424,10 +436,12 @@
       "do": [{ "talk": "birds" }]
     },
     "seen": {
+      "folder": "Finding out where he is",
       "when": { "all": [{ "alive": "dorns" }, { "notices": "west", "what": "dorn", "how": "seen" }] },
       "do": [{ "set": "found", "to": true }, { "talk": "seen" }]
     },
     "alarm": {
+      "folder": "The alarm and his car",
       "when": {
         "any": [
           { "shot_at": "mill_guard" },
@@ -483,10 +497,12 @@
       ]
     },
     "car_near": {
+      "folder": "The alarm and his car",
       "when": { "value": "to_car", "at_most": 35, "at_least": 1 },
       "do": [{ "send": "car" }, { "look": "east_road" }, { "talk": "lights" }]
     },
     "leaving": {
+      "folder": "The alarm and his car",
       "when": { "ran_out": "to_car" },
       "do": [
         { "hide": "to_car" },
@@ -512,6 +528,7 @@
       ]
     },
     "at_the_car": {
+      "folder": "The alarm and his car",
       "when": { "all": [{ "value": "leaving" }, { "enters": "car_stop", "who": "dorn" }, { "not": { "value": "caught" } }] },
       "do": [
         {
@@ -529,10 +546,12 @@
       ]
     },
     "walked_away": {
+      "folder": "Endings",
       "when": { "all": [{ "enters": "way_out", "who": "dorn" }, { "not": { "value": "caught" } }] },
       "do": [{ "fail": "catch_dorn" }, { "fail": "alive" }, { "end": "lost", "why": "@dorn.lost_foot" }]
     },
     "out_of_sight": {
+      "folder": "Endings",
       "note": "However he went, nobody has caught him",
       "when": { "value": "leaving" },
       "stays_true": "5:00",
@@ -543,8 +562,13 @@
         }
       ]
     },
-    "car_down": { "when": { "gone": "car" }, "do": [{ "if": { "not": { "value": "caught" } }, "then": [{ "talk": "car_down" }] }] },
+    "car_down": {
+      "folder": "The alarm and his car",
+      "when": { "gone": "car" },
+      "do": [{ "if": { "not": { "value": "caught" } }, "then": [{ "talk": "car_down" }] }]
+    },
     "gives_up": {
+      "folder": "Caught",
       "when": {
         "all": [
           { "half": "dorns" },
@@ -591,6 +615,7 @@
       ]
     },
     "gives_up_hurt": {
+      "folder": "Caught",
       "when": {
         "all": [
           { "wounded": "dorn" },
@@ -637,14 +662,17 @@
       ]
     },
     "they_want_him": {
+      "folder": "Caught",
       "when": { "all": [{ "value": "caught" }, { "value": "to_truck", "at_most": 110, "at_least": 1 }] },
       "do": [{ "talk": "they_want_him" }]
     },
     "truck_comes": {
+      "folder": "Caught",
       "when": { "all": [{ "value": "caught" }, { "value": "to_truck", "at_most": 55, "at_least": 1 }] },
       "do": [{ "send": "our_truck" }, { "talk": "truck_comes" }]
     },
     "taken_back": {
+      "folder": "Endings",
       "when": {
         "all": [
           { "value": "caught" },
@@ -657,6 +685,7 @@
       "do": [{ "set": "over", "to": true }, { "fail": "keep_him" }, { "fail": "alive" }, { "end": "lost", "why": "@dorn.lost_back" }]
     },
     "truck_here": {
+      "folder": "Endings",
       "when": { "all": [{ "ran_out": "to_truck" }, { "enters": "by_dorn", "who": "west" }, { "not": { "dead": "dorn" } }] },
       "do": [
         { "set": "over", "to": true },
@@ -667,12 +696,14 @@
       ]
     },
     "nobody_with_him": {
+      "folder": "Endings",
       "note": "The truck came, but nobody was with him",
       "when": { "all": [{ "ran_out": "to_truck" }, { "not": { "value": "over" } }] },
       "stays_true": "1:00",
       "do": [{ "set": "over", "to": true }, { "fail": "keep_him" }, { "fail": "alive" }, { "end": "lost", "why": "@dorn.lost_back" }]
     },
     "dead": {
+      "folder": "Endings",
       "when": { "all": [{ "dead": "dorn" }, { "not": { "value": "over" } }] },
       "do": [
         { "set": "over", "to": true },
@@ -687,12 +718,18 @@
       ]
     },
     "hard_to_catch": {
+      "folder": "Start",
       "note": "On hard a stray bullet can kill him",
       "when": { "value": "difficulty", "equals": "hard" },
       "do": [{ "protect": "dorn", "how": "no" }]
     },
-    "many_lost": { "when": { "is": "=men_lost(\"west\") > 5" }, "do": [{ "fail": "few_lost" }, { "talk": "losses" }] },
+    "many_lost": {
+      "folder": "Caught",
+      "when": { "is": "=men_lost(\"west\") > 5" },
+      "do": [{ "fail": "few_lost" }, { "talk": "losses" }]
+    },
     "men_lost": {
+      "folder": "Endings",
       "when": { "all": [{ "gone": "west" }, { "not": { "value": "over" } }] },
       "stays_true": "0:03",
       "do": [

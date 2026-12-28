@@ -69,7 +69,7 @@
   "seats": { "platoon": { "side": "west", "name": "@seat.platoon" } },
   "people": {
     "strake": {
-      "name": "@their_frequency.person.strake",
+      "name": "@their_frequency.person.strake", "picture": "media/strake.png",
       "side": "east",
       "soldier": true,
       "class": "colonel",
@@ -78,7 +78,7 @@
       "if_dead": "nobody"
     },
     "aide": {
-      "name": "@their_frequency.person.aide",
+      "name": "@their_frequency.person.aide", "picture": "media/orlin.png",
       "side": "east",
       "soldier": true,
       "class": "colonel",
@@ -86,11 +86,11 @@
       "sign": "when_noticed",
       "if_dead": "nobody"
     },
-    "hauke": { "name": "@their_frequency.person.hauke", "side": "east" },
-    "battery": { "name": "@their_frequency.person.battery", "side": "east" },
-    "patrol": { "name": "@their_frequency.person.patrol", "side": "east" },
-    "depot": { "name": "@their_frequency.person.depot", "side": "east" },
-    "tarn": { "name": "@their_frequency.person.tarn", "side": "east" }
+    "hauke": { "name": "@their_frequency.person.hauke", "picture": "media/hauke.png", "side": "east" },
+    "battery": { "name": "@their_frequency.person.battery", "picture": "media/east_gunner.png", "side": "east" },
+    "patrol": { "name": "@their_frequency.person.patrol", "picture": "media/east_guard.png", "side": "east" },
+    "depot": { "name": "@their_frequency.person.depot", "picture": "media/east_depot.png", "side": "east" },
+    "tarn": { "name": "@their_frequency.person.tarn", "picture": "media/tarn.png", "side": "east" }
   },
   "unit_types": {
     "staff_guard": {
@@ -404,6 +404,7 @@
   },
   "own_steps": {
     "charge": {
+      "folder": "Own steps",
       "blanks": { "at": "place" },
       "do": [
         {
@@ -427,8 +428,9 @@
     }
   },
   "events": {
-    "sappers_come_along": { "when": { "value": "engineers" }, "do": [{ "send": "sappers" }] },
+    "sappers_come_along": { "folder": "Start", "when": { "value": "engineers" }, "do": [{ "send": "sappers" }] },
     "opening": {
+      "folder": "Start",
       "when": { "after": "0:03" },
       "do": [
         { "card": "@their_frequency.title", "sub": "@their_frequency.opening.sub" },
@@ -444,8 +446,13 @@
         { "if": { "value": "voice", "equals": "taken" }, "then": [{ "wait": "0:20" }, { "talk": "tarn" }] }
       ]
     },
-    "net_1": { "when": { "all": [{ "after": "0:50" }, { "not": { "value": "loud" } }] }, "do": [{ "talk": "net_1" }] },
+    "net_1": {
+      "folder": "What is said meanwhile",
+      "when": { "all": [{ "after": "0:50" }, { "not": { "value": "loud" } }] },
+      "do": [{ "talk": "net_1" }]
+    },
     "hauke_asks": {
+      "folder": "What is said meanwhile",
       "when": {
         "all": [
           { "after": "1:30" },
@@ -457,9 +464,18 @@
       "do": [{ "talk": "hauke_asks" }],
       "note": "Whoever took the doctor away at once hears what became of the boy on her table"
     },
-    "net_2": { "when": { "all": [{ "after": "1:55" }, { "not": { "value": "loud" } }] }, "do": [{ "talk": "net_2" }] },
-    "net_3": { "when": { "all": [{ "after": "3:40" }, { "not": { "value": "loud" } }] }, "do": [{ "talk": "net_3" }] },
+    "net_2": {
+      "folder": "What is said meanwhile",
+      "when": { "all": [{ "after": "1:55" }, { "not": { "value": "loud" } }] },
+      "do": [{ "talk": "net_2" }]
+    },
+    "net_3": {
+      "folder": "What is said meanwhile",
+      "when": { "all": [{ "after": "3:40" }, { "not": { "value": "loud" } }] },
+      "do": [{ "talk": "net_3" }]
+    },
     "voice_guns": {
+      "folder": "Sending guards away",
       "when": {
         "all": [
           { "called": "@their_frequency.call.guns" },
@@ -481,6 +497,7 @@
       "note": "Their own question: who is this, and what is your name?"
     },
     "voice_fuel": {
+      "folder": "Sending guards away",
       "when": {
         "all": [
           { "called": "@their_frequency.call.fuel" },
@@ -502,10 +519,12 @@
       ]
     },
     "hauke_looks_away": {
+      "folder": "Sending guards away",
       "when": { "all": [{ "value": "truce" }, { "after": "1:30" }] },
       "do": [{ "talk": "hauke" }, { "order": "fuel_guard", "do": "move", "place": "veld" }]
     },
     "guns_out": {
+      "folder": "Three targets",
       "when": {
         "all": [
           { "enters": "gun_yard", "who": "lantern", "at_least": 2 },
@@ -522,6 +541,7 @@
       ]
     },
     "fuel_out": {
+      "folder": "Three targets",
       "when": { "enters": "fuel_yard", "who": "lantern", "at_least": 2 },
       "stays_true": "0:05",
       "do": [
@@ -532,6 +552,7 @@
       ]
     },
     "strake_out": {
+      "folder": "Three targets",
       "when": { "any": [{ "dead": "strake" }, { "captured": "strake" }] },
       "do": [
         { "set": "strake_dead", "to": true },
@@ -542,6 +563,7 @@
       ]
     },
     "strake_gives_up": {
+      "folder": "Three targets",
       "when": {
         "all": [
           { "men": "staff", "at_most": 3 },
@@ -554,11 +576,13 @@
       "note": "His guard is beaten and Lantern stands around him, in the house or on the road: he puts his hands up"
     },
     "shots": {
+      "folder": "Shots wake the reserve",
       "when": { "any": [{ "shot_at": "east" }, { "notices": "east", "what": "west", "how": "seen", "at_least": 3 }] },
       "stays_true": "0:04",
       "do": [{ "set": "loud", "to": true }]
     },
     "reserve_wakes": {
+      "folder": "Shots wake the reserve",
       "when": { "value": "loud" },
       "do": [
         {
@@ -578,6 +602,7 @@
       ]
     },
     "one_is_enough": {
+      "folder": "Counting them",
       "when": { "value": "targets", "at_least": 1 },
       "do": [
         { "finish": "one_target" },
@@ -591,6 +616,7 @@
       ]
     },
     "one_is_left": {
+      "folder": "Counting them",
       "when": { "value": "targets", "equals": 2 },
       "do": [
         { "wait": "0:25" },
@@ -631,6 +657,7 @@
       "note": "The third target is never like the first two: the colonel walks away, the guns shoot at everything that burns, the depot calls its guard back"
     },
     "strake_leaves": {
+      "folder": "The last target leaves",
       "when": { "all": [{ "value": "he_leaves" }, { "not": { "dead": "strake" } }, { "not": { "captured": "strake" } }] },
       "do": [
         { "talk": "strake_leaves" },
@@ -640,6 +667,7 @@
       ]
     },
     "strake_gone": {
+      "folder": "The last target leaves",
       "when": {
         "all": [
           { "value": "he_leaves" },
@@ -650,35 +678,50 @@
       },
       "do": [{ "remove": "staff" }, { "drop": "strake" }, { "talk": "strake_gone" }]
     },
-    "all_three": { "when": { "value": "targets", "at_least": 3 }, "do": [{ "wait": "0:20" }, { "talk": "all_three" }, { "wait": "0:35" }, { "talk": "nobody_on" }] },
+    "all_three": {
+      "folder": "Counting them",
+      "when": { "value": "targets", "at_least": 3 },
+      "do": [{ "wait": "0:20" }, { "talk": "all_three" }, { "wait": "0:35" }, { "talk": "nobody_on" }]
+    },
     "halfway": {
+      "folder": "The way home",
       "when": { "all": [{ "value": "targets", "at_least": 1 }, { "enters": "halfway", "who": "lantern", "at_least": 3 }] },
       "stays_true": "0:10",
       "do": [{ "if": { "dead": "reyk" }, "then": [{ "talk": "halfway_alone" }], "else": [{ "talk": "halfway" }] }]
     },
-    "five_minutes": { "when": { "value": "light_left", "at_most": 300 }, "do": [{ "talk": "five_minutes" }] },
+    "five_minutes": {
+      "folder": "The way home",
+      "when": { "value": "light_left", "at_most": 300 },
+      "do": [{ "talk": "five_minutes" }]
+    },
     "go_on_later": {
+      "folder": "Reminders",
       "when": { "all": [{ "after": "8:00" }, { "enters": "start", "who": "lantern", "share": "half" }, { "value": "targets", "equals": 0 }] },
       "do": [{ "talk": "go_on_later" }]
     },
     "net_6": {
+      "folder": "What is said meanwhile",
       "when": { "all": [{ "after": "12:00" }, { "not": { "value": "loud" } }, { "value": "targets", "equals": 0 }] },
       "do": [{ "talk": "net_6" }]
     },
     "net_7": {
+      "folder": "What is said meanwhile",
       "when": { "all": [{ "after": "16:20" }, { "not": { "value": "loud" } }, { "value": "targets", "equals": 0 }] },
       "do": [{ "talk": "net_7" }]
     },
     "go_on": {
+      "folder": "Reminders",
       "when": { "enters": "start", "who": "lantern", "share": "half" },
       "stays_true": "2:00",
       "do": [{ "if": { "value": "targets", "equals": 0 }, "then": [{ "talk": "go_on" }] }]
     },
     "pick_one": {
+      "folder": "Reminders",
       "when": { "all": [{ "after": "9:00" }, { "value": "targets", "equals": 0 }] },
       "do": [{ "talk": "pick_one" }]
     },
     "light": {
+      "folder": "The way home",
       "when": { "ran_out": "light_left" },
       "do": [
         { "set": "too_light", "to": true },
@@ -688,8 +731,13 @@
         { "show": "home_left", "text": "@their_frequency.home_left", "like": "time" }
       ]
     },
-    "two_minutes": { "when": { "value": "home_left", "at_most": 120 }, "do": [{ "talk": "two_minutes" }] },
+    "two_minutes": {
+      "folder": "The way home",
+      "when": { "value": "home_left", "at_most": 120 },
+      "do": [{ "talk": "two_minutes" }]
+    },
     "home": {
+      "folder": "Endings",
       "when": { "all": [{ "value": "targets", "at_least": 1 }, { "enters": "home", "who": "lantern", "share": "half" }] },
       "stays_true": "0:05",
       "do": [
@@ -711,45 +759,62 @@
       ]
     },
     "nothing_done": {
+      "folder": "Endings",
       "when": { "all": [{ "value": "too_light" }, { "value": "targets", "equals": 0 }] },
       "stays_true": "2:00",
       "do": [{ "end": "lost", "why": "@their_frequency.nothing_done" }]
     },
     "caught_by_daylight": {
+      "folder": "Endings",
       "when": { "ran_out": "home_left" },
       "do": [{ "fail": "go_home" }, { "end": "lost", "why": "@their_frequency.caught_by_daylight" }]
     },
     "net_4": {
+      "folder": "What is said meanwhile",
       "when": { "all": [{ "after": "5:20" }, { "not": { "value": "loud" } }] },
       "do": [{ "talk": "net_4" }]
     },
     "net_5": {
+      "folder": "What is said meanwhile",
       "when": { "all": [{ "after": "7:10" }, { "not": { "value": "loud" } }] },
       "do": [{ "talk": "net_5" }]
     },
     "nudge_1": {
+      "folder": "Reminders",
       "when": { "all": [{ "after": "11:00" }, { "value": "targets", "equals": 0 }] },
       "do": [{ "talk": "nudge_1" }]
     },
     "nudge_2": {
+      "folder": "Reminders",
       "when": { "all": [{ "value": "light_left", "at_most": 420 }, { "value": "targets", "equals": 0 }] },
       "do": [{ "talk": "nudge_2" }]
     },
     "nudge_3": {
+      "folder": "Reminders",
       "when": { "all": [{ "value": "light_left", "at_most": 150 }, { "value": "targets", "equals": 0 }] },
       "do": [{ "talk": "nudge_3" }]
     },
     "chaos_3": {
+      "folder": "Shots wake the reserve",
       "when": { "all": [{ "after": "4:30", "since": "reserve_wakes" }, { "not": { "value": "targets", "at_least": 3 } }] },
       "do": [{ "talk": "chaos_3" }]
     },
     "platoon_lost": {
+      "folder": "Endings",
       "when": { "gone": "lantern" },
       "stays_true": "0:05",
       "do": [{ "fail": "keep_reyk" }, { "end": "lost", "why": "@their_frequency.platoon_lost" }]
     },
-    "lind_dies": { "when": { "all": [{ "value": "lind_here" }, { "dead": "lind" }] }, "do": [{ "talk": "lind_down" }] },
-    "sima_dies": { "when": { "all": [{ "value": "sima_here" }, { "dead": "sima" }] }, "do": [{ "talk": "sima_down" }] },
-    "reyk_dies": { "when": { "failed": "keep_reyk" }, "do": [{ "talk": "reyk_down" }] }
+    "lind_dies": {
+      "folder": "Somebody dies",
+      "when": { "all": [{ "value": "lind_here" }, { "dead": "lind" }] },
+      "do": [{ "talk": "lind_down" }]
+    },
+    "sima_dies": {
+      "folder": "Somebody dies",
+      "when": { "all": [{ "value": "sima_here" }, { "dead": "sima" }] },
+      "do": [{ "talk": "sima_down" }]
+    },
+    "reyk_dies": { "folder": "Somebody dies", "when": { "failed": "keep_reyk" }, "do": [{ "talk": "reyk_down" }] }
   }
 }

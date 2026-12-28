@@ -5814,6 +5814,8 @@ func _ready_music(from: String) -> void:
 	await escape(1)
 	w.home = home
 	mission.remove([id])
+	var names := ["Ночной дозор", "l'été", "Über den Fluß (2)", "e\u0301te", "夜の街"].map(func(n: String) -> String: return w.files.media_name("/" + n + ".mp3", "ogg").get_file().get_basename())
+	ok("songs with names in other letters can still be told apart: %s" % [names], names == ["nochnoi_dozor", "l_ete", "ueber_den_fluss_2", "ete", "file"])
 	ok("nothing else was touched", edits.scenario.get("music", {}) == was.get("music", {}))
 
 

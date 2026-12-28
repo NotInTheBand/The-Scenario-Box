@@ -177,6 +177,18 @@ func test_one_long_recording() -> void:
 				right += range(texts.size()).filter(func(i: int) -> bool: return absf(got[i][0] - made_.truth[i][0]) < 0.1 and absf(got[i][1] - made_.truth[i][1]) < 0.1).size()
 		print("        about %.2f s between lines: %d of %d cut where they should be" % [one[0], right, all])
 		check(right >= all * (0.99 if one[0] > 0.8 else 0.85), "cuts with %.2f s between lines" % one[0])
+	# A fan or a street outside: a noise that swells and fades from moment to moment, up to about 20 dB below the voice.
+	for loud in [0.003, 0.01, 0.03]:
+		var right := 0
+		for turn in 20:
+			var texts := range(12).map(func(_i: int) -> String: return TEXTS[rng.randi() % TEXTS.size()])
+			var made_: Dictionary = _spoken(texts, rng, 0.9, 15.0, 0.0)
+			for i in made_.loud.size():
+				made_.loud[i] += loud * exp(rng.randfn(0.0, 0.4))
+			var got: Array = cut.pieces(made_.loud, texts.map(func(t: String) -> float: return lines_gd.seconds_for(t)))
+			right += range(got.size()).filter(func(i: int) -> bool: return absf(got[i][0] - made_.truth[i][0]) < 0.1 and absf(got[i][1] - made_.truth[i][1]) < 0.1).size()
+		print("        a room as loud as %.3f: %d of 240 cut where they should be" % [loud, right])
+		check(right >= 235, "cuts in a room as loud as %.3f" % loud)
 	same(cut.pieces(_spoken(["Copy."], rng).loud, [0.5, 0.5, 0.5]), [], "too few pauses")
 	same(cut.pieces(PackedFloat32Array(), [1.0]), [], "nothing at all")
 	var silent := PackedFloat32Array()

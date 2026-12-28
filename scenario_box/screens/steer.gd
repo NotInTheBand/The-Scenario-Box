@@ -117,7 +117,9 @@ func decide(yes: bool) -> void:
 ## (`stood_there`), because Radio wasn't there yet when it opened, Radio asks.
 func close_question(stood_there := true) -> void:
 	_briefs = false
-	if not asks():
+	if answer() == "waiting":            # another mod had its turn all along, so nobody could answer here. Radio asks when it is ours
+		stood_there = false
+	elif not asks():
 		return
 	if stood_there:
 		decide(false)
@@ -193,6 +195,13 @@ func _end_take() -> void:
 
 # Also when they take the radio back later, or give it again.
 func _heard_answer() -> void:
+	if asks():                           # another mod had its turn until now
+		_is_ours = true
+		if _is_test() or _said.has(_key):
+			var before: bool = _is_test() or _said[_key]
+			decide(before)
+			is_from_before = true
+			return
 	if answer() in ["yes", "no"] and not _is_test():
 		_said[_key] = answer() == "yes"
 	changed.emit()

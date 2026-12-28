@@ -17,6 +17,7 @@ class MadeUp extends RefCounted:
 	var plays := {}
 	var is_lent := false
 	var keeps := false                 # the player told it to keep their music in every mission
+	var is_busy := false               # another mod has its turn
 	func is_open() -> bool: return true
 	func load_bytes(what: Variant, how: Dictionary) -> RefCounted:
 		var made := Sound.new()
@@ -30,7 +31,7 @@ class MadeUp extends RefCounted:
 		asked = what
 		is_lent = false
 		plays = {}
-		state = "no" if keeps else "asking"
+		state = "waiting" if is_busy else "no" if keeps else "asking"
 		return self
 	func answer() -> String: return state
 	func is_heard() -> bool: return state == "yes" and not is_lent
@@ -200,6 +201,29 @@ func test_who_answers_and_how_long_it_counts() -> void:
 	same([s.answer(), s.asks(), s.may_choose()], ["no", false, false], "and never against their setting")
 	s.begin(play({"music": {}}), "T", true)
 	same([s.take, s.asks()], [null, false], "without music nobody is asked")
+
+
+func test_another_mod_has_its_turn() -> void:
+	var radio := MadeUp.new()
+	radio.is_busy = true
+	var s := Steer.new()
+	s.use(radio)
+	var turn := func() -> void:
+		radio.state = "asking"
+		radio.changed.emit()
+	s.begin(play(), "T", true)
+	same([s.answer(), s.may_choose()], ["waiting", false], "nobody can answer yet")
+	turn.call()
+	same(s.may_choose(), true, "now they can")
+	s.begin(play(), "T", true)
+	s.close_question()
+	same([s.answer(), radio.asked.own_question], ["waiting", false], "the page is gone, so Radio will ask")
+	turn.call()
+	same(s.asks(), true, "and it does")
+	s.decide(true)
+	s.begin(play(), "T", true)
+	turn.call()
+	same([s.answer(), s.is_from_before], ["yes", true], "what they said before still counts when the turn comes")
 
 
 func test_a_radio_that_comes_later() -> void:

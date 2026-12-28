@@ -273,6 +273,48 @@ func _saved_on_the_page() -> void:
 	_check("a window with a line of text closes with Enter", screens._sheet == null)
 
 
+# While packs are checked, the page is filled again and again. Only what says something new may be made anew.
+func _filled_again(page: CanvasLayer, many: Array) -> void:
+	await _wait(0.1)
+	var rows: Array = page._rows.duplicate()
+	var sheet: Node = page._detail.get_child(0)
+	screens.show_page(many.duplicate(true))
+	_check("nothing new: the rows and the sheet stay as they are", page._rows == rows and page._detail.get_child(0) == sheet)
+	var news: Array = many.duplicate(true)
+	news[0].title = "A better name"
+	news.insert(3, {pack = "late", scenario = "one", group = "Came later", title = "Another one", about = ""})
+	screens.show_page(news)
+	_check("what is new is there, and the others stay", page._rows.filter(func(r: Button) -> bool: return r in rows).size() == rows.size() - 1 and page._rows.size() == rows.size() + 1)
+	_check("the one that was chosen still is", page.entries[page._chosen].title == "Hill 60" and page._rows[page._at].has_focus())
+	# However it came to its rows, it says the same as a page that was just opened.
+	var says := func(of: CanvasLayer) -> Array: return of._list.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)
+	for turn in 12:
+		var some: Array = news.duplicate(true)
+		seed(turn)
+		some.shuffle()
+		some = some.slice(0, 1 + turn % some.size())
+		for e: Dictionary in some:
+			if turn % 3 == 0 and e.has("progress"): e.erase("progress")
+			if turn % 4 == 1: e.group = "All of them"
+		page._chosen_name = []
+		page._touched = false
+		screens.show_page(some)
+		var fresh = page.get_script().new()
+		for what in ["look", "plan_script", "land", "tips", "entries"]:
+			fresh.set(what, page.get(what))
+		page.get_parent().add_child(fresh)
+		var good: bool = says.call(page) == says.call(fresh) and page._shown == fresh._shown and page._rows.map(func(r: Button) -> int: return r.get_index()) == fresh._rows.map(func(r: Button) -> int: return r.get_index())
+		fresh.queue_free()
+		if not good or turn == 11:
+			_check("filled in any order it says the same as a new page (%d)" % turn, good)
+	var row: Button = page._rows[-1]
+	row.pressed.emit()
+	_check("a row that stayed leads to what it says now", page._at == page._rows.size() - 1 and page.entries[page._chosen].title in says.call(page))
+	screens.show_page(many)
+	page.choose(5)
+	await _wait(0.1)
+
+
 # Search, filters and what was played last.
 func _finding() -> void:
 	var many := _entries()
@@ -327,6 +369,7 @@ func _finding() -> void:
 	page.fill()
 	await _key(KEY_ESCAPE)
 	_check("Escape clears the search first and keeps the place", page._search.text == "" and page._chosen == 5 and said.is_empty() and page._rows[page._at].has_focus())
+	await _filled_again(page, many)
 	filter.call("mine")
 	many.pop_back()
 	screens.show_page(many)

@@ -31,7 +31,10 @@ func from_file(path: String) -> Dictionary:
 	var out := {"path": path, "why": "", "kind": "", "data": PackedByteArray(), "evened": {}, "soft": ""}
 	var ending := path.get_extension().to_lower()
 	var is_picture := ending in PICTURES
-	var size := FileAccess.get_size(path) if FileAccess.file_exists(path) else 0
+	# `get_size` says 0 for what lies inside the World Editor's program, as ready-made music does.
+	var there := FileAccess.open(path, FileAccess.READ)
+	var size := there.get_length() if there != null else 0
+	there = null
 	if not is_picture and not ending in SOUNDS:
 		out.why = "media.opus" if ending == "opus" else "media.other_kind"
 	elif size <= 0:

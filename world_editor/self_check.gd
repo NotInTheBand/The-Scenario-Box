@@ -80,7 +80,7 @@ func _land_and_houses(edits: RefCounted) -> void:
 	var piece: Dictionary = desk.pieces.read(w.home.path_join("pieces/walled_farm.json"))
 	_note("faces to choose from", w.files.faces().filter(func(f: Dictionary) -> bool: return w.files.face_picture(f.file) != null).size())
 	_note("a ready-made farm placed", not desk.place_piece(piece.get("piece", {}), Vector2(-250, 170), 0, false).is_empty())
-	_note("a ready-made sound is in the program", FileAccess.file_exists(w.home.path_join("sounds/rain.ogg")))
+	_note("ready-made sounds, if the Box has any", w._mission_sheet.media.tab("around").ready_ones())
 	desk.choose([])
 	eye.look(Vector2(-400, 20), 0, 230.0, -40.0)
 	await _picture("4-land-and-houses")

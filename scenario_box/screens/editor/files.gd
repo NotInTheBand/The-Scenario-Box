@@ -627,8 +627,9 @@ func _free_name(title: String) -> String:
 
 static func _plain_name(title: String) -> String:
 	var plain := ""
-	for c in title.to_lower().replace("ä", "ae").replace("ö", "oe").replace("ü", "ue").replace("ß", "ss").left(40):
-		plain += c if (c >= "a" and c <= "z") or (c >= "0" and c <= "9") else "_"
+	for c in title.to_lower().left(40):
+		plain += c if (c >= "a" and c <= "z") or (c >= "0" and c <= "9") else _in_plain(c)
+	plain = plain.left(40)
 	while plain.contains("__"):
 		plain = plain.replace("__", "_")
 	plain = plain.trim_prefix("_").trim_suffix("_")
@@ -703,11 +704,28 @@ func rest_of_pack() -> Dictionary:
 	return {"scenarios": others, "people": _reader.pack.get("people")}
 
 
+# Letters that names of files are full of, in the letters a file of a pack may have. What isn't here becomes "_".
+const IN_PLAIN := {
+	"a": "àáâãåāăąа", "ae": "äæ", "b": "б", "c": "çćčĉċ", "d": "ďđðд", "e": "èéêëēĕėęěеёэє", "f": "ф", "g": "ĝğġģгґ",
+	"h": "ĥħ", "i": "ìíîïĩīĭįıиіїй", "j": "ĵ", "k": "ķк", "l": "ĺļľłл", "m": "м", "n": "ñńņňн", "o": "òóôõōŏőо", "oe": "öøœ",
+	"p": "п", "r": "ŕŗřр", "s": "śŝşšșс", "ss": "ß", "t": "ţťțт", "th": "þ", "u": "ùúûũūŭůűųу", "ue": "ü", "v": "в", "w": "ŵ",
+	"y": "ýÿŷы", "z": "źżžз", "zh": "ж", "kh": "х", "ts": "ц", "ch": "ч", "sh": "ш", "shch": "щ", "yu": "ю", "ya": "я", "": "ъь\u0301\u0306\u0308",
+}
+
+
+static func _in_plain(c: String) -> String:
+	for to: String in IN_PLAIN:
+		if IN_PLAIN[to].contains(c):
+			return to
+	return "_"
+
+
 ## What a file from the maker's PC will be called in the pack. `kind` is what it is by now: a .wav becomes a .qoa.
 static func media_name(path: String, kind := "") -> String:
 	var plain := ""
 	for c in path.get_file().get_basename().to_lower().left(48):
-		plain += c if (c >= "a" and c <= "z") or (c >= "0" and c <= "9") else "_"
+		plain += c if (c >= "a" and c <= "z") or (c >= "0" and c <= "9") else _in_plain(c)
+	plain = plain.left(48)
 	while plain.contains("__"):
 		plain = plain.replace("__", "_")
 	plain = plain.trim_prefix("_").trim_suffix("_")
@@ -724,6 +742,7 @@ func taker(with_m4a := false) -> RefCounted:
 	var made: RefCounted = load_part.call("edit/take_in.gd").new()
 	made.media = load_part.call("format/media.gd")
 	made.clips = load_part.call("edit/clips.gd")
+	made.unzip = load_part.call("share/unzip.gd")
 	made.most_sound = reader_script().MOST_SOUND
 	if with_m4a:
 		made.m4a = load_part.call("edit/m4a.gd")

@@ -1,6 +1,6 @@
 extends RefCounted
 ## Turns a sound from the maker's PC into one that may lie in a pack: .ogg and .mp3 stay as they are, without titles and pictures
-## in an .mp3. Every .wav becomes a plain one with 16 bits. AIFF, FLAC, AAC (.m4a) and .wav of other kinds become a .wav, too,
+## in an .mp3. Every .wav becomes a plain one with 16 bits. AIFF, FLAC, .m4a (AAC and ALAC) and .wav of other kinds become a .wav, too,
 ## because the game can't play them. In the end `from_file` packs every .wav as a .qoa, which has a fifth of its size. Knows neither window nor game, and trusts nothing in the file: it can come from the internet.
 
 const MOST_RATE := 48000

@@ -294,6 +294,8 @@ func _unpacked_m4a() -> void:
 	for i in 4: other[at + i] = "alac".unicode_at(i)
 	check(take(other).why.contains("can't be read"), "one that is packed in another way says so: %s" % take(other).why)
 	check(take(b.slice(0, b.size() / 2)).why != "", "half a file is refused")
+	var lossless := take(FileAccess.get_file_as_bytes("res://dev/tests/sounds/lossless.m4a"))
+	check(lossless.why == "" and lossless.data == take(FileAccess.get_file_as_bytes("res://dev/tests/sounds/low.flac")).data, "what an iPhone saves as Lossless comes out as it went in: %s" % lossless.why)
 
 
 func _packed_small() -> void:
@@ -369,14 +371,15 @@ func _taken_at_random() -> void:
 	var ima: PackedByteArray = media.wav_file(tone(44100, 0.05), 44100, 1)
 	ima.encode_u16(20, 17)
 	ima.encode_u16(32, 256)
-	var good := [FileAccess.get_file_as_bytes("res://dev/tests/sounds/low.flac"), aiff(turned), ima, FileAccess.get_file_as_bytes("res://dev/tests/sounds/two.m4a")]
+	var good := [FileAccess.get_file_as_bytes("res://dev/tests/sounds/low.flac"), aiff(turned), ima, FileAccess.get_file_as_bytes("res://dev/tests/sounds/two.m4a"),
+		FileAccess.get_file_as_bytes("res://dev/tests/sounds/lossless.m4a")]
 	var through := 0
 	var before := Time.get_ticks_msec()
 	var longest := 0
-	for i in 800:
-		var b: PackedByteArray = good[i % 4].duplicate()
+	for i in 1000:
+		var b: PackedByteArray = good[i % 5].duplicate()
 		for k in dice.randi_range(1, 8):
-			b[dice.randi() % (b.size() if i % 8 < 4 else 100 if i % 4 < 3 else 900)] = dice.randi() % 256
+			b[dice.randi() % (b.size() if i % 10 < 5 else 100 if i % 5 < 3 else 900)] = dice.randi() % 256
 		var now := Time.get_ticks_msec()
 		var x := take(b)
 		longest = maxi(longest, Time.get_ticks_msec() - now)
@@ -385,7 +388,7 @@ func _taken_at_random() -> void:
 			if media.look_through(x.data).why != "":
 				check(false, "damage %d made something that can't be played" % i)
 	OS.remove_logger(catcher)
-	check(through > 100, "of 800 damaged files %d get through, in %d ms, the longest in %d" % [through, Time.get_ticks_msec() - before, longest])
+	check(through > 100, "of 1000 damaged files %d get through, in %d ms, the longest in %d" % [through, Time.get_ticks_msec() - before, longest])
 
 
 ## A pack with sounds of all kinds and what pack.json says about them.

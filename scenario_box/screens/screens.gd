@@ -1500,9 +1500,7 @@ func _prepare_noises() -> void:
 			_noise_maker().prepare(_voice_of(_table(_table(_play.get("people")).get(line.who)), line.who), str(line.get("by", "radio")))
 
 
-func _process(seconds: float) -> void:
-	if steer != null and music != null:
-		steer.tick(seconds)
+func _process(_seconds: float) -> void:
 	if _noises != null:
 		_noises.make_some()
 

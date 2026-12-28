@@ -35,7 +35,8 @@ class MadeUp extends RefCounted:
 	func answer() -> String: return state
 	func is_heard() -> bool: return state == "yes" and not is_lent
 	func playing() -> Dictionary: return plays
-	func lend(on: bool) -> bool:
+	func lend(on: bool, how := {}) -> bool:
+		log.append(["lend", on, how])
 		is_lent = on
 		return true
 	func play(list: String, how: Dictionary) -> bool:
@@ -122,7 +123,7 @@ func test_a_yes_and_the_way_through() -> void:
 	s.use(radio)
 	s.begin(play({"radio": {"station": "calm"}}), "Cold Engine", true)
 	same([radio.asked.title, radio.asked.own_question, radio.asked.music, radio.asked.hide_widget], ["Cold Engine", true, true, false], "what it asks")
-	same([radio.asked.lists.calm.loudness, radio.asked.lists.calm.pause, radio.asked.lists.calm.shuffle, radio.asked.lists.fight.once, radio.asked.lists.none, radio.asked.lists.radio], [0.6, 10.0, true, true, [], []], "its lists")
+	same([radio.asked.lists.calm.loudness, radio.asked.lists.calm.pause, radio.asked.lists.calm.shuffle, radio.asked.lists.fight.once, radio.asked.lists.none], [0.6, 10.0, true, true, []], "its lists")
 	same([radio.asked.lists.calm.songs[0].how, radio.asked.lists.calm.songs[0].what.call()], [{"title": "Calm night", "gain": 2.0}, "media/01_calm_night.ogg".to_utf8_buffer()], "a song")
 	same(radio.log, [["widget", "shown"], ["station", "Cold Engine", 54.5, 2, "Cold Engine"]], "widget and station")
 	radio.log.clear()
@@ -148,27 +149,23 @@ func test_the_music_goes_back_to_the_player() -> void:
 	s.use(radio)
 	s.begin(play(), "T")
 	s.decide(true)
-	s.hear({"m": "music", "music": "radio"})
-	same(radio.is_lent, true, "at once")
-	s.hear({"m": "music", "music": "fight", "back": true})
-	same(radio.is_lent, false, "a piece in between")
-	s.tick(1.0)
-	same(radio.is_lent, false, "while it plays")
-	radio.plays = {}
-	s.tick(0.1)
-	same(radio.is_lent, false, "a short silence isn't its end")
-	s.tick(0.2)
-	same(radio.is_lent, true, "then the radio goes on")
-	s.hear({"m": "music", "music": "calm"})
+	radio.log.clear()
+	var short := func() -> Array:
+		var out := radio.log.map(func(l: Array) -> Array: return [l[0], l[1], l[2].get("after"), l[2].get("back")])
+		radio.log.clear()
+		return out
 	s.hear({"m": "music", "music": "radio", "after": true})
-	same(radio.is_lent, false, "after the track that plays")
-	radio.plays = {}
-	s.tick(5.0)
-	same(radio.is_lent, false, "the pause of a list isn't its end")
-	s.tick(6.0)
-	same(radio.is_lent, true, "but then")
+	same(short.call(), [["lend", true, true, null]], "after the track that plays")
+	s.hear({"m": "music", "music": "calm", "after": true})
+	same(short.call(), [["lend", false, null, null], ["play", "calm", true, false]], "or the next piece after it")
+	s.hear({"m": "music", "music": "radio"})
+	same(short.call(), [["lend", true, false, null]], "at once")
+	s.hear({"m": "music", "music": "fight", "back": true})
+	same(short.call(), [["play", "fight", false, true]], "a piece in between: Radio goes back by itself")
+	s.hear({"m": "music", "music": "calm", "after": true})
+	same(short.call(), [["lend", false, null, null], ["play", "calm", false, false]], "nobody waits for a track that isn't heard")
 	s.hear({"m": "music", "music": "none"})
-	same([radio.is_lent, radio.plays], [false, {}], "silence is the mission's")
+	same([short.call().back(), radio.plays], [["play", "none", false, false], {}], "silence is the mission's")
 
 
 func test_who_answers_and_how_long_it_counts() -> void:
@@ -222,7 +219,6 @@ func test_a_radio_that_comes_later() -> void:
 	same([radio.state, s.answer()], ["over", ""], "gone again")
 	s.hear({"m": "music", "music": "fight"})
 	s.decide(true)
-	s.tick(1.0)
 	s.over()
 
 

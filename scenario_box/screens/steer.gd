@@ -12,7 +12,7 @@ const DIAL := [30.0, 87.5]
 const USUAL := 54.5                  # where a mission's station stands if the maker said nothing
 const LETTERS := 80
 const MOST_ASKED := 200              # requests that are kept for a radio that comes later
-const SILENCE := ["none", "radio"]   # names that no music of a mission can have. For Radio they are lists without a song
+const SILENCE := ["none"]            # a name that no music of a mission can have. For Radio it is a list without a song
 
 ## What Radio gave us, or null. Set it with `use`.
 var radio: Object
@@ -30,10 +30,7 @@ var _said := {}                      # what the player answered since the game s
 var _sounds := {}                    # file -> Radio's sound, one for music and station together
 var _asked := []                     # [{message, when}]: since the last music that began at once
 var _widget := ""
-var _is_lent := false                # the player's own radio plays for now
-var _radio_after := false            # it goes on when the piece that plays is over
-var _rests := 0.0                    # how long that piece is silent between two songs, in seconds
-var _quiet := 0.0                    # how long nothing has played
+var _lends := ""                     # the player's own radio plays "now", or "after" the track that plays. "" if not
 
 
 ## Radio is there, there again, or gone (null). In the middle of a mission it is told everything anew.
@@ -140,17 +137,6 @@ func hear(message: Dictionary) -> bool:
 	return true
 
 
-## In every picture, for what goes back to the player's radio by itself.
-func tick(seconds: float) -> void:
-	if not _radio_after or take == null:
-		return
-	var plays: bool = not take.playing().is_empty() or _sounds.values().any(func(s: Object) -> bool: return s != null and s.is_loading())
-	_quiet = 0.0 if plays else _quiet + seconds
-	if _quiet > _rests + 0.2:
-		_radio_after = false
-		_lend(true)
-
-
 # --- Inside -------------------------------------------------------------------------------------------
 
 func _ask() -> void:
@@ -192,8 +178,7 @@ func _end_take() -> void:
 		take.end()
 	take = null
 	_is_ours = false
-	_is_lent = false
-	_radio_after = false
+	_lends = ""
 
 
 # Also when they take the radio back later, or give it again.
@@ -241,23 +226,15 @@ func _do(message: Dictionary, gone: float) -> void:
 			var after: bool = message.get("after") == true
 			var back: bool = message.get("back") == true
 			if name == "radio":
-				# At the end of what plays, or at once.
-				_radio_after = after and not _is_lent
-				_lend(not _radio_after)
-			else:
-				# After a piece that was put in between, it goes on as before: also the player's radio.
-				_radio_after = back and (_radio_after or _is_lent)
-				_lend(false)
-			_quiet = 0.0
-			var e: Variant = _play.data.music.get(name)
-			_rests = maxf(_rests, _time(e.get("pause")) if e is Dictionary else 0.0)
+				# At the end of what plays, or at once. The mission's own music goes on unheard until something else is asked for.
+				_lends = "after" if after and _lends != "now" else "now"
+				take.lend(true, {"after": after})
+				return
+			if not back and _lends != "":
+				after = after and _lends != "now"    # nobody waits for the end of a track that isn't heard
+				_lends = ""
+				take.lend(false)
 			take.play(name, how.merged({"after": after, "back": back, "seed": absi(int(_number(message.get("seed"), 0.0))), "turn": clampi(int(_number(message.get("turn"), 0.0)), 0, 99)}))
-
-
-func _lend(on: bool) -> void:
-	if on != _is_lent:
-		_is_lent = on
-		take.lend(on)
 
 
 # All music of the mission, as Radio wants it.

@@ -354,6 +354,9 @@ func _evened() -> void:
 	var noisy := levels.duplicate()
 	for i in noisy.size(): noisy[i] = maxf(noisy[i], -50.0)
 	check(clips.speech(noisy, 4.73).distance_to(part) < 0.02, "a room with a hum is told from a voice")
+	for i in noisy.size():
+		if i > 160 and i < 300 and i % 20 < 8: noisy[i] = -80.0
+	check(clips.speech(noisy, 4.73).distance_to(part) < 0.02, "also if there is nothing at all between the words")
 
 
 ## The same for the kinds that we unpack ourselves.

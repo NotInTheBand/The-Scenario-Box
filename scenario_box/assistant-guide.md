@@ -278,7 +278,7 @@ event("counterattack", {
 - **`when = dead("imre")` isn't worked out while reading.** It is what the event waits for. Everything that happens stands inside of `run`.
 - **`e.who`** is the group that set the event off, `$it` in the file.
 - **Values:** `waves = number(0, { least = 0, most = 5 })` or `alarm = false` outside of events makes one. Inside, `waves = waves + 1` changes it, and `alarm` or `waves >= 2` asks for it.
-- **Own steps** are functions: `function fall_back(who, to) ... end`, with a line `---@param who group` above for each blank.
+- **Own steps** are functions: `function fall_back(who, to) ... end`, with a line `---@param who group` above for each blank, and `---@name ...` and `---@folder ...` if it has them.
 - **Lua keeps some words for itself,** so these are spelled differently: `end` is `end_battle`, the step `event` is `switch_event`, the field `for` is `seconds`, `do` is `action`, and the `repeat` beside `when` is `again`.
 - **Nothing else of Lua is there:** no `..` to put texts together, no tables that change, no `require`, no `repeat ... until`, no functions inside of steps. **Names are never put together from pieces,** because the checker has to know each one.
 

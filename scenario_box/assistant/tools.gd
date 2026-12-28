@@ -322,7 +322,10 @@ func _read_script(ids: Array) -> Dictionary:
 		parts[way[0]][way[1]] = _value(id)
 	if parts.values().all(func(p: Dictionary) -> bool: return p.is_empty()):
 		return _yes("-- There is nothing here yet.")
-	return _yes(_lines(Array(_script_reader().write(parts).split("\n")), 4000))
+	var script := _script_reader()
+	if parts.has("own_steps"):
+		parts.own_steps = script.with_blanks(parts.own_steps)
+	return _yes(_lines(Array(script.write(parts).split("\n")), 4000))
 
 
 func _ground(with: Dictionary) -> Dictionary:

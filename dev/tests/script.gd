@@ -231,7 +231,7 @@ func test_whatever_has_no_form_comes_back() -> void:
 	var parts := {
 		"values": {"good": {"type": "number", "start": 1}, "send": {"type": "number", "start": 1}, "my value": {"type": "switch", "start": true}, "odd": 5, "nothing": null, "more": {"type": "word", "start": "a", "of": ["a"], "x": {"y": [1, "2"]}}, "plain": {}},
 		"own_steps": {"good": {"blanks": {"who": "group"}, "do": [{"send": "$who"}]}, "send": {"blanks": {}, "do": []}, "my step": {"blanks": {}, "do": [{"wait": "0:01"}]}, "bare": {"do": [{"wait": "0:01"}]},
-			"more": {"blanks": {"who": "group"}, "do": [], "more": 5}, "odd": 5, "types": {"blanks": {"who": 7, "b c": "group"}, "do": []}, "name": {"blanks": {}, "do": [], "name": "Falls back"}},
+			"more": {"blanks": {"who": "group"}, "do": [], "more": 5}, "odd": 5, "types": {"blanks": {"who": 7, "b c": "group"}, "do": []}, "name": {"blanks": {}, "do": [], "name": "Falls back\nand on"}},
 		"events": {"calls": {"when": {"dead": "riker"}, "do": [{"use": "more", "who": "a"}, {"use": "my step"}, {"use": "send"}, {"use": "bare"}]}, "odd": 5, "deep": {"when": {"dead": "riker"}, "do": [deep]}, "chain": {"when": chain, "do": []}}}
 	var x = scripter()
 	var text: String = x.write(parts)
@@ -240,6 +240,34 @@ func test_whatever_has_no_form_comes_back() -> void:
 	for part in parts:
 		check(got[part].keys() == parts[part].keys(), "%s: %s" % [part, got[part].keys()])
 		for n in parts[part]: check(JSON.stringify(got[part].get(n)) == JSON.stringify(JSON.parse_string(JSON.stringify(parts[part][n]))) if n == "deep" else x._same(got[part].get(n), parts[part][n]), "%s %s came back as something else" % [part, n])
+
+
+func test_own_steps_with_name_and_folder() -> void:
+	var step := {"name": "Fight for a line", "folder": "Own steps", "note": "Fifteen seconds.\n\nThree men do.", "blanks": {"at": "place"}, "do": [{"smoke": "$at"}]}
+	var text: String = scripter().write({"own_steps": {"fight_for": step}})
+	check(text.begins_with("-- Fifteen seconds.\n--\n-- Three men do.\n---@name Fight for a line\n---@folder Own steps\n---@param at place\nfunction fight_for(at)\n"), text)
+	check(scripter().read(text).own_steps.fight_for == step, str(scripter().read(text)))
+	var bare := {"bare": {"folder": "Own steps", "do": []}, "odd": 5}
+	check(scripter().write({"own_steps": script_file.with_blanks(bare)}).begins_with("---@folder Own steps\nfunction bare()\n") and not bare.bare.has("blanks"), "without blanks")
+	var twice: Dictionary = scripter().read("---@name One\n---@name Two\n---@folder\nfunction x()\nend\n")
+	check(twice.found.is_empty() and twice.own_steps.x == {"blanks": {}, "do": [], "name": "One", "note": "@name Two\n@folder"}, "nothing said above it gets lost: %s" % twice)
+
+
+func test_random_own_steps_come_back() -> void:
+	var said := ["Falls back", "What they do", " room", "a  b", "", "@name x", "two\nlines", "x\nfunction evil()\nend", "é -- [[", 5, "@param who place", "\tx"]
+	var raw := 0
+	for i in 1500:
+		var step := {"do": some_steps()}
+		if dice.randi() % 4: step["blanks"] = [{}, {"who": "group"}, {"who": "group", "to": "place"}][dice.randi() % 3]
+		for key in ["name", "folder", "note"]:
+			if dice.randi() % 2: step[key] = said[dice.randi() % (2 if dice.randi() % 3 else said.size())]
+		var text: String = scripter(REST).write({"own_steps": {"mine": step}})
+		raw += int(text.begins_with("own_step_json"))
+		var got: Dictionary = scripter(REST).read(text)
+		if not got.found.is_empty() or got.own_steps.keys() != ["mine"] or not script_file._same(got.own_steps.mine, step):
+			check(false, "lost: %s\n%s\n%s" % [JSON.stringify(step), text, got.found])
+			return
+	check(raw < 1100, "%d of 1500 have no form of their own" % raw)
 
 
 func test_a_hostile_script_is_read_quickly() -> void:

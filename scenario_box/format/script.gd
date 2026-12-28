@@ -30,6 +30,7 @@ const ELSEWHERE := {
 	"&": "\"And\" is written as a word: dead(\"orlov\") and waves > 2.", "|": "\"Or\" is written as a word: dead(\"orlov\") or waves > 2.",
 	"“": "Quotes have to be straight ones: \".", "”": "Quotes have to be straight ones: \".", "„": "Quotes have to be straight ones: \".", "‘": "Quotes have to be straight ones: \".", "’": "Quotes have to be straight ones: \".",
 }
+const ABOVE := ["name", "folder"]      # what an own step can have, too: ---@name and ---@folder above it
 const DEEP := 60
 const CHAIN := 150          # parts of 1 + 1 + 1 ..., and how deep an entry may be to be written as a script
 const MISTAKES := 100       # then the reader stops
@@ -591,13 +592,16 @@ func _find_types(own: Dictionary) -> void:
 				step[b] = _time_of(step[b])
 
 
-# "---@param who group" above an own step says what a blank takes. Left out, it is found from where the blank is used.
+# What stands above an own step, besides its note: "---@name Falls back" and "---@folder What they do", and "---@param who group"
+# for what a blank takes. Left out, that is found from where the blank is used.
 func _read_params(step: Dictionary) -> void:
 	var rest := []
 	for l in str(step.get("note", "")).split("\n"):
 		var w: PackedStringArray = l.strip_edges().split(" ", false)
 		if w.size() == 3 and w[0] == "@param" and step.blanks.has(w[1]):
 			step.blanks[w[1]] = w[2]
+		elif w.size() > 1 and w[0].trim_prefix("@") in ABOVE and w[0][0] == "@" and not step.has(w[0].substr(1)):
+			step[w[0].substr(1)] = l.strip_edges().trim_prefix(w[0]).strip_edges()
 		else:
 			rest.append(l)
 	if "\n".join(rest) == "":
@@ -1349,6 +1353,15 @@ func write(parts: Dictionary) -> String:
 	return "\n".join(blocks)
 
 
+## Own steps, each saying that it has no blanks if it left that out, because a function always says it. Otherwise it stays JSON.
+static func with_blanks(own: Dictionary) -> Dictionary:
+	var out := own.duplicate()
+	for n in out:
+		if out[n] is Dictionary and not out[n].has("blanks"):
+			out[n] = out[n].merged({"blanks": {}})
+	return out
+
+
 func _good_name(n: String) -> bool:
 	return _ident(n) and not n in OWN and _word_of("steps", n) == "" and _word_of("conditions", n) == "" and not STEP_NAMES.has(n)
 
@@ -1390,6 +1403,12 @@ func _function_text(n: String, step) -> String:
 		return ""
 	_names = _functions[n].duplicate()
 	var out := _comment(step, 0)
+	for key in ABOVE:
+		if step.has(key):
+			var said: Variant = step[key]
+			if not said is String or said == "" or said != said.strip_edges() or said.contains("\n") or said.contains("\r"):
+				return ""
+			out += "---@%s %s\n" % [key, said]
 	for b in step.blanks:
 		out += "---@param %s %s\n" % [b, str(step.blanks[b])]
 	return out + "function %s(%s)\n%send\n" % [n, ", ".join(_functions[n]), _block_text(step["do"], 1)]

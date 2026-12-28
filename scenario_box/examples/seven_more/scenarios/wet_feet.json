@@ -1,0 +1,1356 @@
+{
+  "format": 1,
+  "version": "0.1",
+  "desk": { "demo": "wet_feet" },
+  "title": "@wet_feet.title",
+  "about": "@wet_feet.about",
+  "minutes": 9,
+  "difficulty": { "says": { "easy": "@wet_feet.easy", "hard": "@wet_feet.hard" } },
+  "tried_with": [],
+  "needs": [],
+  "talking": "noises",
+  "note": "Shows a retreat that the player times. Three positions along one road, and each works by the same own steps: a_position, a_cart, give_up. Vehicles need the dam and the bridge, men can wade. The land is drawn. x grows to the east, z to the south.",
+  "map": {
+    "code": "A1-0C2T-R0H0W1-F-WF",
+    "works": {
+      "trench_1a": { "kind": "trench", "side": "west", "points": [[312, -44], [318, -14]], "facing": 90 },
+      "trench_1b": { "kind": "trench", "side": "west", "points": [[318, 16], [312, 46]], "facing": 90 },
+      "trench_2a": { "kind": "trench", "side": "west", "points": [[44, -46], [48, -16]], "facing": 90 },
+      "trench_2b": { "kind": "trench", "side": "west", "points": [[48, 16], [44, 46]], "facing": 90 },
+      "trench_3a": { "kind": "trench", "side": "west", "points": [[-228, -46], [-224, -18]], "facing": 90 },
+      "trench_3b": { "kind": "trench", "side": "west", "points": [[-224, 18], [-228, 46]], "facing": 90 }
+    },
+    "buildings": {
+      "sedge_farm": { "kind": "farm", "at": [262, -42], "size": [11, 9], "facing": 180, "seed": 4 },
+      "sedge_barn": { "kind": "barn", "at": [284, 30], "size": [12, 7.5], "facing": 0, "seed": 6 },
+      "sedge_house": { "kind": "house", "at": [252, 30], "size": [9, 8], "facing": 0, "floors": 2, "seed": 9 },
+      "toll": { "kind": "house", "at": [-6, 26], "size": [10, 8], "facing": 0, "floors": 2, "seed": 12 },
+      "toll_barn": { "kind": "barn", "at": [14, -38], "size": [11, 7], "facing": 180, "seed": 3 },
+      "sluice_house": { "kind": "farm", "at": [-262, 26], "size": [10, 9], "facing": 0, "seed": 15 },
+      "low_barn": { "kind": "barn", "at": [-290, -46], "size": [11, 7], "facing": 180, "seed": 8 }
+    },
+    "props": {
+      "dam": { "kind": "causeway", "points": [[212, 0], [60, 0]] },
+      "bridge": { "kind": "bridge", "points": [[-60, 0], [-212, 0]], "look": "stone" },
+      "wall_1": { "kind": "stone_wall", "points": [[330, -60], [334, -84]], "tall": 1.1 },
+      "wall_2": { "kind": "stone_wall", "points": [[34, 60], [14, 68]], "tall": 1.1 },
+      "wall_3": { "kind": "stone_wall", "points": [[-240, 60], [-262, 66]], "tall": 1.1 },
+      "crates_1": { "kind": "crates", "at": [292, -24], "seed": 2 },
+      "crates_2": { "kind": "crates", "at": [24, -22], "seed": 3 },
+      "crates_3": { "kind": "crates", "at": [-244, -24], "seed": 4 },
+      "bale_1": { "kind": "bale", "at": [300, 20], "seed": 1 },
+      "bale_2": { "kind": "bale", "at": [30, 20], "seed": 2 },
+      "willow_1": { "kind": "tree", "at": [-30, 44], "tall": 8, "seed": 5 },
+      "willow_2": { "kind": "tree", "at": [232, 52], "tall": 9, "seed": 6 },
+      "willow_3": { "kind": "tree", "at": [-280, 58], "tall": 9, "seed": 7 }
+    },
+    "country": {
+      "towns": { "harrow": { "kind": "town", "at": [-452, -125], "radius": 42, "name": "Harrow", "seed": 11 } },
+      "roads": {
+        "dam_road": { "points": [[640, 10], [420, 4], [330, 0], [212, 0], [60, 0], [-60, 0], [-212, 0], [-330, 0], [-462, 0], [-640, -8]] },
+        "harrow_lane": { "points": [[-462, 0], [-456, -80]] }
+      },
+      "rivers": {},
+      "plateaus": {},
+      "woods": {
+        "east_wood": {
+          "outline": [
+            [495, -150],
+            [493, -118],
+            [458, -101],
+            [420, -98],
+            [382, -101],
+            [347, -118],
+            [345, -150],
+            [363, -182],
+            [382, -199],
+            [420, -202],
+            [458, -199],
+            [477, -182]
+          ],
+          "density": 60
+        },
+        "east_copse": {
+          "outline": [
+            [497, 140],
+            [486, 164],
+            [457, 178],
+            [430, 186],
+            [397, 186],
+            [374, 168],
+            [377, 140],
+            [382, 116],
+            [397, 102],
+            [430, 94],
+            [457, 94],
+            [478, 112]
+          ],
+          "density": 60
+        },
+        "home_wood": {
+          "outline": [
+            [-386, 265],
+            [-409, 289],
+            [-437, 309],
+            [-470, 323],
+            [-512, 319],
+            [-531, 295],
+            [-536, 265],
+            [-538, 241],
+            [-512, 221],
+            [-470, 207],
+            [-437, 211],
+            [-402, 235]
+          ],
+          "density": 60
+        },
+        "alders_north_1": {
+          "outline": [
+            [54, -140],
+            [47, -116],
+            [29, -102],
+            [12, -94],
+            [-9, -94],
+            [-23, -112],
+            [-22, -140],
+            [-19, -164],
+            [-9, -178],
+            [12, -186],
+            [29, -186],
+            [43, -168]
+          ],
+          "density": 60
+        },
+        "alders_south_1": {
+          "outline": [
+            [50, 142],
+            [49, 170],
+            [31, 184],
+            [12, 187],
+            [-7, 184],
+            [-25, 170],
+            [-26, 142],
+            [-17, 114],
+            [-7, 100],
+            [12, 97],
+            [31, 100],
+            [41, 114]
+          ],
+          "density": 60
+        },
+        "alders_north_2": {
+          "outline": [
+            [-200, -138],
+            [-210, -119],
+            [-222, -103],
+            [-236, -92],
+            [-254, -95],
+            [-262, -114],
+            [-264, -138],
+            [-265, -157],
+            [-254, -173],
+            [-236, -184],
+            [-222, -181],
+            [-207, -162]
+          ],
+          "density": 60
+        },
+        "alders_south_2": {
+          "outline": [
+            [-200, 140],
+            [-206, 162],
+            [-222, 175],
+            [-236, 183],
+            [-254, 182],
+            [-266, 166],
+            [-264, 140],
+            [-262, 118],
+            [-254, 105],
+            [-236, 97],
+            [-222, 98],
+            [-210, 114]
+          ],
+          "density": 60
+        },
+        "alders_north_3": {
+          "outline": [
+            [-318, -138],
+            [-319, -114],
+            [-335, -101],
+            [-352, -98],
+            [-369, -101],
+            [-385, -114],
+            [-386, -138],
+            [-378, -162],
+            [-369, -175],
+            [-352, -178],
+            [-335, -175],
+            [-326, -162]
+          ],
+          "density": 60
+        },
+        "alders_south_3": {
+          "outline": [
+            [-312, 140],
+            [-323, 161],
+            [-336, 178],
+            [-352, 191],
+            [-372, 187],
+            [-381, 166],
+            [-384, 140],
+            [-385, 119],
+            [-372, 102],
+            [-352, 89],
+            [-336, 93],
+            [-319, 114]
+          ],
+          "density": 60
+        }
+      },
+      "fields": {
+        "low_fields": { "kind": "green", "outline": [[-420, -215], [-300, -205], [-290, -290], [-425, -300]] },
+        "stubble": { "kind": "stubble", "outline": [[-385, 215], [-285, 210], [-280, 290], [-375, 300]] },
+        "potato_field": { "kind": "ploughed", "outline": [[225, 75], [330, 80], [335, 165], [232, 158]] },
+        "sedge_field": { "kind": "stubble", "outline": [[225, -95], [320, -100], [318, -185], [228, -178]] }
+      },
+      "hills": {},
+      "lakes": {
+        "east_reeds": {
+          "kind": "marsh",
+          "points": [[172, -430], [142, -300], [126, -170], [138, -50], [138, 50], [148, 180], [130, 300], [165, 430]],
+          "width": 118
+        },
+        "west_reeds": {
+          "kind": "marsh",
+          "points": [[-172, -430], [-128, -300], [-122, -190], [-138, -50], [-138, 50], [-126, 170], [-142, 300], [-165, 430]],
+          "width": 118
+        },
+        "north_reeds": { "kind": "marsh", "points": [[-160, -380], [-60, -350], [40, -385], [165, -370]], "width": 140 },
+        "south_reeds": { "kind": "marsh", "points": [[-160, 380], [-30, 395], [70, 360], [160, 380]], "width": 140 }
+      },
+      "starts": { "west_start": { "at": [-462, 0], "side": "west" }, "east_start": { "at": [470, 6], "side": "east" } }
+    }
+  },
+  "sides": {
+    "west": { "led_by": "players" },
+    "east": { "led_by": "story" }
+  },
+  "seats": { "leader": { "side": "west", "name": "@wet_feet.seat" } },
+  "stages": ["reed_end", "toll_house", "sluice", "home"],
+  "places": {
+    "reed_end": { "at": [262, 0], "radius": 55 },
+    "toll_house": { "at": [0, 0], "radius": 55 },
+    "sluice": { "at": [-262, 0], "radius": 50 },
+    "home": { "at": [-462, 0], "radius": 42 },
+    "barns": { "at": [-500, 45], "radius": 30 },
+    "front_1": { "at": [300, 0], "radius": 25 },
+    "dam": { "at": [90, 0], "radius": 28 },
+    "bridge": { "at": [-215, 0], "radius": 28 },
+    "road_home": { "at": [-375, 0], "radius": 28 },
+    "east_road": { "at": [522, 6], "radius": 22 },
+    "sedge_road": { "at": [405, 4], "radius": 22 },
+    "reeds_north_1": { "at": [112, -232], "radius": 20 },
+    "reeds_south_1": { "at": [112, 232], "radius": 20 },
+    "wait_north_1": { "at": [25, -116], "radius": 16 },
+    "wait_south_1": { "at": [25, 116], "radius": 16 },
+    "reeds_north_2": { "at": [-125, -232], "radius": 20 },
+    "reeds_south_2": { "at": [-125, 232], "radius": 20 },
+    "wait_north_2": { "at": [-228, -116], "radius": 16 },
+    "wait_south_2": { "at": [-228, 116], "radius": 16 },
+    "reeds_north_3": { "at": [-190, -245], "radius": 20 },
+    "reeds_south_3": { "at": [-190, 245], "radius": 20 },
+    "wait_north_3": { "at": [-352, -116], "radius": 16 },
+    "wait_south_3": { "at": [-352, 116], "radius": 16 },
+    "mines_1": { "at": [352, 3], "radius": 14 },
+    "mines_2": { "at": [222, 0], "radius": 12 },
+    "mines_3": { "at": [-52, 0], "radius": 12 },
+    "spot_1": { "at": [236, -15], "radius": 6 },
+    "spot_2": { "at": [252, -15], "radius": 6 },
+    "spot_3": { "at": [268, -15], "radius": 6 },
+    "spot_4": { "at": [-28, -15], "radius": 6 },
+    "spot_5": { "at": [-12, -15], "radius": 6 },
+    "spot_6": { "at": [4, -15], "radius": 6 },
+    "spot_7": { "at": [-276, -15], "radius": 6 },
+    "spot_8": { "at": [-260, -15], "radius": 6 },
+    "spot_9": { "at": [-306, -58], "radius": 6 },
+    "way_1": { "path": [[240, 0], [212, 0], [60, 0], [-60, 0], [-212, 0], [-330, 0], [-462, 0]] },
+    "way_2": { "path": [[-30, 0], [-60, 0], [-212, 0], [-330, 0], [-462, 0]] },
+    "on_dam": { "at": [136, 0], "radius": 68 },
+    "on_bridge": { "at": [-136, 0], "radius": 68 },
+    "on_road_home": { "at": [-370, 0], "radius": 50 },
+    "way_3": { "path": [[-290, 0], [-330, 0], [-462, 0]] }
+  },
+  "lists": {
+    "west_men": ["rifles_1", "rifles_2", "gunners", "rockets", "ferrymen"],
+    "east_men": [
+      "front_1",
+      "front_2",
+      "front_3",
+      "front_4",
+      "waders_first",
+      "waders_north_2",
+      "waders_south_2",
+      "waders_north_3",
+      "waders_south_3"
+    ]
+  },
+  "values": {
+    "position": { "type": "number", "start": 1, "least": 1, "most": 4, "note": "1 Reed End, 2 toll house, 3 sluice, 4 on the way home" },
+    "carts_home": { "type": "number", "start": 0, "least": 0, "most": 9, "note": "Full ones only" },
+    "rolling": { "type": "number", "start": 0, "least": 0, "most": 9, "note": "Full carts that are on the road now" },
+    "road_open": { "type": "number", "start": 0, "least": 0, "most": 300 },
+    "cut_off": {
+      "type": "number",
+      "start": 0,
+      "least": 0,
+      "most": 120,
+      "note": "Runs once the road behind is under attack. At zero it is lost"
+    },
+    "loading": { "type": "number", "start": 0, "least": 0, "most": 120 },
+    "there": { "type": "switch", "start": false, "note": "The position is being held: its clock runs" },
+    "one_full": { "type": "switch", "start": false, "note": "A cart got away from this position. Before that nobody can give it up" },
+    "home_now": { "type": "switch", "start": false },
+    "flooded": { "type": "switch", "start": false },
+    "answered": { "type": "switch", "start": false },
+    "pump": { "type": "number", "start": 0, "least": 0, "most": 2, "note": "Only on hard. 0 not loaded, 1 on the road, 2 home" },
+    "over": { "type": "switch", "start": false },
+    "clock": {
+      "type": "number",
+      "start": 95,
+      "least": 30,
+      "most": 300,
+      "note": "How long the road behind a position stays open, in seconds"
+    },
+    "half_full": { "type": "switch", "start": false, "note": "A cart had to leave before it was full" },
+    "waited_2": { "type": "switch", "start": false, "note": "They never came to the next position, so its clock runs anyway" },
+    "waited_3": { "type": "switch", "start": false, "note": "As waited, for the sluice" }
+  },
+  "groups": {
+    "rifles_1": { "side": "west", "seat": "leader", "units": ["rifles"], "at": "reed_end", "people": ["wf_tolland"] },
+    "rifles_2": { "side": "west", "seat": "leader", "units": ["rifles"], "at": "reed_end" },
+    "gunners": { "side": "west", "seat": "leader", "units": ["mg"], "at": "front_1" },
+    "rockets": { "side": "west", "seat": "leader", "units": ["at"], "at": "front_1" },
+    "ferrymen": { "side": "west", "seat": "leader", "units": ["wf_locals:6"], "at": "reed_end", "with": { "difficulty": "easy" } },
+    "cart_1": { "side": "west", "units": ["truck"], "at": "spot_1", "owner": "story", "players": false },
+    "cart_2": { "side": "west", "units": ["truck"], "at": "spot_2", "owner": "story", "players": false },
+    "cart_3": { "side": "west", "units": ["truck"], "at": "spot_3", "owner": "story", "players": false },
+    "cart_4": { "side": "west", "units": ["truck"], "at": "spot_4", "owner": "story", "players": false },
+    "cart_5": { "side": "west", "units": ["truck"], "at": "spot_5", "owner": "story", "players": false },
+    "cart_6": { "side": "west", "units": ["truck"], "at": "spot_6", "owner": "story", "players": false },
+    "cart_7": { "side": "west", "units": ["truck"], "at": "spot_7", "owner": "story", "players": false },
+    "cart_8": { "side": "west", "units": ["truck"], "at": "spot_8", "owner": "story", "players": false },
+    "cart_9": { "side": "west", "units": ["truck"], "at": "spot_9", "owner": "story", "players": false },
+    "front_1": {
+      "side": "east",
+      "units": ["rifles", "mg"],
+      "at": "east_road",
+      "waits": true,
+      "owner": "story",
+      "order": { "do": "attack", "place": "reed_end" }
+    },
+    "carrier_1": {
+      "side": "east",
+      "units": ["apc"],
+      "at": "east_road",
+      "waits": true,
+      "owner": "story",
+      "order": { "do": "attack", "place": "reed_end" }
+    },
+    "front_2": {
+      "side": "east",
+      "units": ["rifles", "rifles:5"],
+      "at": "east_road",
+      "waits": true,
+      "owner": "story",
+      "order": { "do": "attack", "place": "reed_end" }
+    },
+    "front_3": {
+      "side": "east",
+      "units": ["rifles", "at"],
+      "at": "sedge_road",
+      "waits": true,
+      "owner": "story",
+      "order": { "do": "attack", "place": "toll_house" }
+    },
+    "carrier_2": {
+      "side": "east",
+      "units": ["apc"],
+      "at": "sedge_road",
+      "waits": true,
+      "owner": "story",
+      "order": { "do": "attack", "place": "toll_house" }
+    },
+    "front_4": {
+      "side": "east",
+      "units": ["rifles", "mg"],
+      "at": "sedge_road",
+      "waits": true,
+      "owner": "story",
+      "order": { "do": "attack", "place": "sluice" }
+    },
+    "waders_first": {
+      "side": "east",
+      "units": ["wf_waders:7"],
+      "at": "reeds_north_1",
+      "waits": true,
+      "owner": "story",
+      "order": { "do": "hold", "place": "wait_north_1", "quiet": true }
+    },
+    "waders_north_2": {
+      "side": "east",
+      "units": ["wf_waders:7"],
+      "at": "reeds_north_2",
+      "waits": true,
+      "owner": "story",
+      "order": { "do": "hold", "place": "wait_north_2", "quiet": true }
+    },
+    "waders_south_2": {
+      "side": "east",
+      "units": ["wf_waders:6"],
+      "at": "reeds_south_2",
+      "waits": true,
+      "owner": "story",
+      "order": { "do": "hold", "place": "wait_south_2", "quiet": true }
+    },
+    "waders_north_3": {
+      "side": "east",
+      "units": ["wf_waders:7"],
+      "at": "reeds_north_3",
+      "waits": true,
+      "owner": "story",
+      "order": { "do": "hold", "place": "wait_north_3", "quiet": true }
+    },
+    "waders_south_3": {
+      "side": "east",
+      "units": ["wf_waders:6"],
+      "at": "reeds_south_3",
+      "waits": true,
+      "owner": "story",
+      "order": { "do": "hold", "place": "wait_south_3", "quiet": true }
+    }
+  },
+  "goals": {
+    "hold_1": { "do": "story", "place": "reed_end", "text": "@wet_feet.goal.1" },
+    "hold_2": { "do": "story", "waits": true, "place": "toll_house", "text": "@wet_feet.goal.2" },
+    "hold_3": { "do": "story", "waits": true, "place": "sluice", "text": "@wet_feet.goal.3" },
+    "get_home": { "do": "story", "waits": true, "place": "home", "text": "@wet_feet.goal.home" },
+    "pump_home": { "do": "story", "waits": true, "text": "@wet_feet.goal.pump" },
+    "seven": { "do": "story", "optional": true, "text": "@wet_feet.goal.seven" }
+  },
+  "ends_by": "events",
+  "wiped_out": "goes_on",
+  "endings": {
+    "winter": { "result": "won", "title": "@wet_feet.end.winter.title", "text": "@wet_feet.end.winter" },
+    "enough": { "result": "won", "title": "@wet_feet.end.enough.title", "text": "@wet_feet.end.enough" },
+    "thin": { "result": "won", "title": "@wet_feet.end.thin.title", "text": "@wet_feet.end.thin" }
+  },
+  "briefing": [
+    { "say": "@wet_feet.brief.1", "who": "wf_aune", "look": "reed_end" },
+    { "say": "@wet_feet.brief.2", "who": "wf_aune" },
+    { "say": "@wet_feet.brief.3", "who": "wf_kes", "look": "dam" },
+    { "say": "@wet_feet.brief.4", "who": "wf_tolland" },
+    { "say": "@wet_feet.brief.easy", "who": "wf_tolland", "if": { "value": "difficulty", "equals": "easy" } },
+    { "say": "@wet_feet.brief.hard", "who": "wf_aune", "if": { "value": "difficulty", "equals": "hard" } },
+    { "say": "@wet_feet.brief.5", "who": "wf_tolland" },
+    { "draw": "circle", "at": "reed_end", "ink": "blue", "text": "@wet_feet.brief.first" },
+    { "draw": "circle", "at": "toll_house", "ink": "blue", "text": "@wet_feet.brief.then" },
+    { "draw": "circle", "at": "sluice", "ink": "blue", "text": "@wet_feet.brief.last" },
+    { "draw": "arrow", "from": "sluice", "to": "home", "ink": "blue", "text": "@wet_feet.brief.home" },
+    { "draw": "arrow", "from": "east_road", "to": "reed_end", "ink": "red" }
+  ],
+  "talks": {
+    "opening": {
+      "kind": "story",
+      "lines": [
+        { "who": "wf_tolland", "say": "@wet_feet.opening.1", "by": "near" },
+        { "who": "wf_pell", "say": "@wet_feet.opening.2", "by": "radio" },
+        { "who": "wf_kes", "say": "@wet_feet.opening.3", "by": "radio" }
+      ]
+    },
+    "hard_pump": { "kind": "story", "lines": [{ "who": "wf_aune", "say": "@wet_feet.hard_pump.1", "by": "radio" }] },
+    "front_1": { "kind": "battle", "lines": [{ "who": "wf_tolland", "say": "@wet_feet.front_1.1", "by": "shout" }] },
+    "carrier_1": { "kind": "battle", "lines": [{ "who": "wf_tolland", "say": "@wet_feet.carrier_1.1", "by": "shout" }] },
+    "frogs_north": { "kind": "story", "lines": [{ "who": "wf_kes", "say": "@wet_feet.frogs_north.1", "by": "radio" }] },
+    "frogs_south": { "kind": "story", "lines": [{ "who": "wf_kes", "say": "@wet_feet.frogs_south.1", "by": "radio" }] },
+    "frogs_both": { "kind": "story", "lines": [{ "who": "wf_kes", "say": "@wet_feet.frogs_both.1", "by": "radio" }] },
+    "frogs_dry": { "kind": "battle", "lines": [{ "who": "wf_kes", "say": "@wet_feet.frogs_dry.1", "by": "radio" }] },
+    "frogs_south_3": { "kind": "battle", "lines": [{ "who": "wf_kes", "say": "@wet_feet.frogs_south_3.1", "by": "radio" }] },
+    "on_the_dam": { "kind": "chatter", "lines": [{ "who": "wf_kes", "say": "@wet_feet.on_the_dam.1", "by": "radio" }] },
+    "on_the_bridge": { "kind": "chatter", "lines": [{ "who": "wf_tolland", "say": "@wet_feet.on_the_bridge.1", "by": "near" }] },
+    "frogs_flooded": { "kind": "story", "lines": [{ "who": "wf_kes", "say": "@wet_feet.frogs_flooded.1", "by": "radio" }] },
+    "cut_1": { "kind": "battle", "lines": [{ "who": "wf_kes", "say": "@wet_feet.cut_1.1", "by": "shout" }] },
+    "cut_2": { "kind": "battle", "lines": [{ "who": "wf_kes", "say": "@wet_feet.cut_2.1", "by": "shout" }] },
+    "cut_3": { "kind": "battle", "lines": [{ "who": "wf_kes", "say": "@wet_feet.cut_3.1", "by": "shout" }] },
+    "last_word": { "kind": "battle", "lines": [{ "who": "wf_tolland", "say": "@wet_feet.last_word.1", "by": "shout" }] },
+    "say_the_word": { "kind": "battle", "lines": [{ "who": "wf_tolland", "say": "@wet_feet.say_the_word.1", "by": "near" }] },
+    "stay_for_pump": { "kind": "battle", "lines": [{ "who": "wf_tolland", "say": "@wet_feet.stay_for_pump.1", "by": "near" }] },
+    "not_without_the_pump": { "kind": "battle", "lines": [{ "who": "wf_aune", "say": "@wet_feet.not_without_the_pump.1", "by": "radio" }] },
+    "hit_loading": { "kind": "chatter", "lines": [{ "who": "wf_pell", "say": "@wet_feet.hit_loading.1", "by": "radio" }] },
+    "walked": { "kind": "story", "lines": [{ "who": "wf_tolland", "say": "@wet_feet.walked.1", "by": "near" }] },
+    "at_toll": { "kind": "battle", "lines": [{ "who": "wf_tolland", "say": "@wet_feet.at_toll.1", "by": "near" }] },
+    "back_1": { "kind": "story", "lines": [{ "who": "wf_tolland", "say": "@wet_feet.back_1.1", "by": "shout" }] },
+    "back_2": { "kind": "story", "lines": [{ "who": "wf_tolland", "say": "@wet_feet.back_2.1", "by": "shout" }] },
+    "back_3": { "kind": "story", "lines": [{ "who": "wf_tolland", "say": "@wet_feet.back_3.1", "by": "shout" }] },
+    "overrun": { "kind": "battle", "lines": [{ "who": "wf_tolland", "say": "@wet_feet.overrun.1", "by": "shout" }] },
+    "half_empty": { "kind": "chatter", "lines": [{ "who": "wf_pell", "say": "@wet_feet.half_empty.1", "by": "radio" }] },
+    "walk_on": { "kind": "battle", "lines": [{ "who": "wf_tolland", "say": "@wet_feet.walk_on.1", "by": "radio" }] },
+    "walk_on_2": { "kind": "battle", "lines": [{ "who": "wf_tolland", "say": "@wet_feet.walk_on_2.1", "by": "radio" }] },
+    "home_1": { "kind": "chatter", "lines": [{ "who": "wf_pell", "say": "@wet_feet.home_1.1", "by": "radio" }] },
+    "home_4": { "kind": "chatter", "lines": [{ "who": "wf_pell", "say": "@wet_feet.home_4.1", "by": "radio" }] },
+    "home_7": { "kind": "chatter", "lines": [{ "who": "wf_pell", "say": "@wet_feet.home_7.1", "by": "radio" }] },
+    "cart_lost": { "kind": "battle", "lines": [{ "who": "wf_pell", "say": "@wet_feet.cart_lost.1", "by": "radio" }] },
+    "sluice": {
+      "kind": "story",
+      "lines": [
+        { "who": "wf_aune", "say": "@wet_feet.sluice.1", "by": "radio" },
+        { "who": "wf_aune", "say": "@wet_feet.sluice.2", "by": "radio" }
+      ],
+      "then_ask": {
+        "text": "@wet_feet.ask",
+        "within": "0:25",
+        "asked": "west",
+        "choices": [{ "say": "@wet_feet.ask.no", "otherwise": true }, { "say": "@wet_feet.ask.yes", "set": { "flooded": true } }]
+      }
+    },
+    "opened": { "kind": "story", "lines": [{ "who": "wf_aune", "say": "@wet_feet.opened.1", "by": "radio" }] },
+    "shut": { "kind": "story", "lines": [{ "who": "wf_aune", "say": "@wet_feet.shut.1", "by": "radio" }] },
+    "carrier_2": { "kind": "battle", "lines": [{ "who": "wf_tolland", "say": "@wet_feet.carrier_2.1", "by": "shout" }] },
+    "at_sluice": {
+      "kind": "story",
+      "lines": [
+        { "who": "wf_aune", "say": "@wet_feet.at_sluice.1", "by": "near" },
+        { "who": "wf_tolland", "say": "@wet_feet.at_sluice.2", "by": "near" }
+      ]
+    },
+    "at_sluice_two": {
+      "kind": "story",
+      "lines": [
+        { "who": "wf_aune", "say": "@wet_feet.at_sluice_two.1", "by": "near" },
+        { "who": "wf_tolland", "say": "@wet_feet.at_sluice_two.2", "by": "near" }
+      ]
+    },
+    "no_more": { "kind": "battle", "lines": [{ "who": "wf_pell", "say": "@wet_feet.no_more.1", "by": "radio" }] },
+    "hurry_home": { "kind": "battle", "lines": [{ "who": "wf_pell", "say": "@wet_feet.hurry_home.1", "by": "radio" }] },
+    "hurry_home_2": { "kind": "battle", "lines": [{ "who": "wf_pell", "say": "@wet_feet.hurry_home_2.1", "by": "radio" }] },
+    "smoke_there": { "kind": "chatter", "lines": [{ "who": "wf_tolland", "say": "@wet_feet.smoke_there.1", "by": "radio" }] },
+    "mines_there": { "kind": "chatter", "lines": [{ "who": "wf_tolland", "say": "@wet_feet.mines_there.1", "by": "radio" }] },
+    "pump_off": { "kind": "story", "lines": [{ "who": "wf_aune", "say": "@wet_feet.pump_off.1", "by": "radio" }] },
+    "pump_there": { "kind": "chatter", "lines": [{ "who": "wf_aune", "say": "@wet_feet.pump_there.1", "by": "radio" }] },
+    "end_flooded": { "kind": "story", "lines": [{ "who": "wf_aune", "say": "@wet_feet.end_flooded.1", "by": "near" }] },
+    "end_dry": { "kind": "story", "lines": [{ "who": "wf_aune", "say": "@wet_feet.end_dry.1", "by": "near" }] }
+  },
+  "own_steps": {
+    "a_cart": {
+      "name": "Load a cart and send it home",
+      "folder": "Own steps",
+      "note": "Used nine times. \"here\" is the number of the position: 1, 2 or 3. Somebody of yours has to be there to load. Whoever gives up the position sends the cart off half empty.",
+      "blanks": { "cart": "group", "yard": "place", "way": "path", "here": "number" },
+      "do": [
+        {
+          "wait_until": { "any": [{ "enters": "$yard", "who": "west_men", "at_least": 3 }, { "is": "=position ~= here" }] },
+          "give_up": "3:00"
+        },
+        {
+          "if": { "all": [{ "is": "=position == here" }, { "alive": "$cart" }] },
+          "then": [
+            { "countdown": "loading", "for": "0:42" },
+            { "show": "loading", "text": "@wet_feet.show.load", "like": "time" },
+            { "wait_until": { "any": [{ "ran_out": "loading" }, { "is": "=position ~= here" }, { "gone": "$cart" }] }, "give_up": "0:50" }
+          ]
+        },
+        {
+          "if": { "not": { "alive": "$cart" } },
+          "then": [
+            { "talk": "hit_loading", "meanwhile": true },
+            { "hide": "loading" },
+            { "set": "one_full", "to": true },
+            { "return": true }
+          ]
+        },
+        { "order": "$cart", "do": "move", "along": "$way" },
+        {
+          "if": { "is": "=position == here" },
+          "then": [
+            { "hide": "loading" },
+            { "add": "rolling", "by": 1 },
+            { "set": "one_full", "to": true },
+            { "use": "full_cart", "cart": "$cart", "meanwhile": true }
+          ],
+          "else": [{ "set": "half_full", "to": true }]
+        }
+      ]
+    },
+    "full_cart": {
+      "name": "Watch a full cart until it is home",
+      "folder": "Own steps",
+      "blanks": { "cart": "group" },
+      "do": [
+        { "wait_until": { "any": [{ "enters": "home", "who": "$cart" }, { "arrived": "$cart" }, { "gone": "$cart" }] }, "give_up": "5:00" },
+        {
+          "if": { "any": [{ "enters": "home", "who": "$cart" }, { "arrived": "$cart" }] },
+          "then": [{ "add": "carts_home", "by": 1 }, { "order": "$cart", "do": "move", "place": "barns" }],
+          "else": [{ "talk": "cart_lost", "meanwhile": true }]
+        },
+        { "add": "rolling", "by": -1 }
+      ]
+    },
+    "a_position": {
+      "name": "The clock of a position",
+      "folder": "Own steps",
+      "note": "Used three times. It only starts and shows the clock. What happens at zero is in the triggers \"Behind you ...\".",
+      "do": [
+        { "set": "there", "to": true },
+        { "set": "one_full", "to": false },
+        { "countdown": "road_open", "for": "=clock" },
+        { "show": "road_open", "text": "@wet_feet.show.road", "like": "time" }
+      ]
+    },
+    "cut_off_soon": {
+      "name": "The last two minutes",
+      "folder": "Own steps",
+      "note": "Used three times. The clock of the road makes way for the one that ends the mission",
+      "do": [
+        { "hide": "road_open" },
+        { "countdown": "cut_off", "for": "2:00" },
+        { "show": "cut_off", "text": "@wet_feet.show.cut", "like": "time" }
+      ]
+    },
+    "give_up": {
+      "name": "Give up a position",
+      "folder": "Own steps",
+      "note": "Used three times: smoke, and then everybody from the east comes after you.",
+      "blanks": { "old": "place", "new": "place" },
+      "do": [
+        { "set": "there", "to": false },
+        { "add": "position", "by": 1 },
+        { "hide": "road_open" },
+        { "hide": "cut_off" },
+        { "hide": "loading" },
+        { "smoke": "$old", "for": "0:35" },
+        { "look": "$new" },
+        { "wait": "0:25" },
+        { "each": { "of": "east" }, "as": "g", "do": [{ "order": "$g", "do": "attack", "place": "$new" }] }
+      ]
+    },
+    "send_after": {
+      "name": "Send them to where the fight is",
+      "folder": "Own steps",
+      "note": "Whoever comes late doesn't go to a position that was given up long ago",
+      "blanks": { "who": "group" },
+      "do": [
+        { "send": "$who" },
+        { "if": { "value": "position", "equals": 2 }, "then": [{ "order": "$who", "do": "attack", "place": "toll_house" }] },
+        { "if": { "value": "position", "equals": 3 }, "then": [{ "order": "$who", "do": "attack", "place": "sluice" }] },
+        { "if": { "value": "position", "at_least": 4 }, "then": [{ "order": "$who", "do": "attack", "place": "home" }] }
+      ]
+    },
+    "out_of_the_reeds": {
+      "name": "Out of the reeds, onto the road",
+      "folder": "Own steps",
+      "blanks": { "who": "group", "road": "place" },
+      "do": [{ "if": { "alive": "$who" }, "then": [{ "order": "$who", "do": "attack", "place": "$road" }] }]
+    },
+    "cross_out": {
+      "name": "Fail a goal that is still open",
+      "folder": "Own steps",
+      "note": "So that nothing stays open on the last screen",
+      "blanks": { "which": "goal" },
+      "do": [
+        {
+          "if": { "all": [{ "started": "$which" }, { "not": { "done": "$which" } }, { "not": { "failed": "$which" } }] },
+          "then": [{ "fail": "$which" }]
+        }
+      ]
+    },
+    "lose": {
+      "name": "It is lost",
+      "folder": "Own steps",
+      "do": [
+        { "set": "over", "to": true },
+        { "hide": "road_open" },
+        { "hide": "cut_off" },
+        { "hide": "loading" },
+        { "use": "cross_out", "which": "hold_1" },
+        { "use": "cross_out", "which": "hold_2" },
+        { "use": "cross_out", "which": "hold_3" },
+        { "use": "cross_out", "which": "get_home" },
+        { "use": "cross_out", "which": "pump_home" },
+        { "use": "cross_out", "which": "seven" }
+      ]
+    }
+  },
+  "events": {
+    "opening": {
+      "name": "The mission begins",
+      "folder": "1 Reed End",
+      "stage": "reed_end",
+      "when": { "after": "0:02" },
+      "do": [
+        { "card": "@wet_feet.title", "sub": "@wet_feet.time" },
+        { "if": { "value": "difficulty", "equals": "easy" }, "then": [{ "set": "clock", "to": 125 }] },
+        { "mark": "@wet_feet.place.reed_end", "place": "reed_end", "ink": "black" },
+        { "mark": "@wet_feet.place.toll_house", "place": "toll_house", "ink": "black" },
+        { "mark": "@wet_feet.place.sluice", "place": "sluice", "ink": "black" },
+        { "mark": "@wet_feet.place.home", "place": "home", "ink": "black" },
+        { "show": "carts_home", "text": "@wet_feet.show.carts", "of": 9 },
+        { "use": "a_position" },
+        { "talk": "opening" },
+        { "if": { "value": "difficulty", "equals": "hard" }, "then": [{ "start": "pump_home" }, { "talk": "hard_pump" }] }
+      ]
+    },
+    "carts_1": {
+      "name": "Three carts at Reed End",
+      "folder": "1 Reed End",
+      "when": { "after": "0:04" },
+      "do": [
+        { "use": "a_cart", "cart": "cart_1", "yard": "reed_end", "way": "way_1", "here": 1 },
+        { "use": "a_cart", "cart": "cart_2", "yard": "reed_end", "way": "way_1", "here": 1 },
+        { "use": "a_cart", "cart": "cart_3", "yard": "reed_end", "way": "way_1", "here": 1 },
+        {
+          "if": { "all": [{ "value": "difficulty", "equals": "hard" }, { "alive": "cart_3" }, { "is": "=position == 1" }] },
+          "then": [{ "set": "pump", "to": 1 }, { "talk": "pump_off" }]
+        }
+      ]
+    },
+    "attack_1": {
+      "name": "They come down the road",
+      "folder": "1 Reed End",
+      "when": { "after": "0:22" },
+      "do": [
+        { "send": "front_1" },
+        { "talk": "front_1" },
+        { "look": "east_road" },
+        { "wait": "0:55" },
+        { "if": { "value": "position", "equals": 1 }, "then": [{ "send": "carrier_1" }, { "talk": "carrier_1", "meanwhile": true }] },
+        { "wait": "0:40" },
+        { "use": "send_after", "who": "front_2" }
+      ]
+    },
+    "reeds_1": {
+      "name": "The frogs stop",
+      "folder": "1 Reed End",
+      "note": "Another side each time",
+      "stage": "reed_end",
+      "when": { "after": "0:35" },
+      "do": [
+        { "pick_place": ["reeds_north_1", "reeds_south_1"], "as": "from" },
+        { "send": "waders_first", "at": "$from" },
+        {
+          "if": { "enters": "reeds_north_1", "who": "waders_first" },
+          "then": [{ "talk": "frogs_north" }, { "look": "wait_north_1" }],
+          "else": [
+            { "order": "waders_first", "do": "hold", "place": "wait_south_1", "quiet": true },
+            { "talk": "frogs_south" },
+            { "look": "wait_south_1" }
+          ]
+        }
+      ]
+    },
+    "cut_1": {
+      "name": "Behind you, on the dam",
+      "folder": "1 Reed End",
+      "stage": "reed_end",
+      "when": { "all": [{ "value": "there" }, { "ran_out": "road_open" }] },
+      "do": [
+        { "use": "cut_off_soon" },
+        { "use": "out_of_the_reeds", "who": "waders_first", "road": "dam" },
+        { "look": "dam" },
+        { "talk": "cut_1" }
+      ]
+    },
+    "leave_1": {
+      "name": "Give up Reed End",
+      "folder": "1 Reed End",
+      "stage": "reed_end",
+      "note": "Only once a cart is full, so nobody leaves with nothing. On hard only once the pump is on its way",
+      "when": {
+        "all": [
+          { "called": "@wet_feet.call.leave_1" },
+          { "value": "one_full" },
+          { "any": [{ "not": { "value": "difficulty", "equals": "hard" } }, { "value": "pump", "at_least": 1 }] }
+        ]
+      },
+      "do": [
+        { "stage": "toll_house" },
+        { "talk": "back_1", "meanwhile": true },
+        { "finish": "hold_1" },
+        { "start": "hold_2" },
+        { "use": "give_up", "old": "reed_end", "new": "toll_house" },
+        { "wait": "0:30" },
+        { "talk": "on_the_dam", "meanwhile": true }
+      ]
+    },
+    "say_the_word": {
+      "name": "The button is explained",
+      "folder": "1 Reed End",
+      "stage": "reed_end",
+      "when": { "all": [{ "value": "there" }, { "value": "one_full" }] },
+      "stays_true": "0:02",
+      "do": [
+        { "if": { "value": "difficulty", "equals": "hard" }, "then": [{ "talk": "stay_for_pump" }], "else": [{ "talk": "say_the_word" }] }
+      ]
+    },
+    "not_without_the_pump": {
+      "name": "Not without the pump",
+      "folder": "Only on hard",
+      "note": "They walk off before it is loaded",
+      "stage": "reed_end",
+      "when": {
+        "all": [
+          { "value": "difficulty", "equals": "hard" },
+          { "value": "pump", "equals": 0 },
+          { "enters": "on_dam", "who": "west_men", "at_least": 5 },
+          { "not": { "enters": "reed_end", "who": "west_men" } }
+        ]
+      },
+      "stays_true": "0:02",
+      "repeat": { "rest": "0:30", "most": 2 },
+      "do": [{ "talk": "not_without_the_pump" }]
+    },
+    "overrun_1": {
+      "name": "Reed End is lost",
+      "folder": "1 Reed End",
+      "stage": "reed_end",
+      "when": {
+        "all": [
+          { "after": "0:30" },
+          {
+            "all": [
+              { "value": "there" },
+              { "enters": "reed_end", "who": "east_men", "at_least": 3 },
+              { "not": { "enters": "reed_end", "who": "west_men" } }
+            ]
+          }
+        ]
+      },
+      "stays_true": "0:30",
+      "do": [
+        { "stage": "toll_house" },
+        { "talk": "overrun", "meanwhile": true },
+        { "fail": "hold_1" },
+        { "start": "hold_2" },
+        { "use": "give_up", "old": "reed_end", "new": "toll_house" },
+        { "wait": "0:30" },
+        { "talk": "on_the_dam", "meanwhile": true }
+      ]
+    },
+    "stuck_1": {
+      "folder": "1 Reed End",
+      "name": "Too long in one place",
+      "stage": "reed_end",
+      "when": { "all": [{ "value": "there" }, { "ran_out": "road_open" }] },
+      "stays_true": "2:00",
+      "do": [{ "use": "lose" }, { "end": "lost", "why": "@wet_feet.lost.late" }]
+    },
+    "last_word_1": {
+      "name": "One more minute",
+      "folder": "1 Reed End",
+      "stage": "reed_end",
+      "when": { "all": [{ "value": "there" }, { "ran_out": "road_open" }] },
+      "stays_true": "1:00",
+      "do": [{ "talk": "last_word" }]
+    },
+    "half_empty": {
+      "name": "A cart had to leave half empty",
+      "folder": "Carts on the road",
+      "when": { "value": "half_full" },
+      "stays_true": "0:06",
+      "do": [{ "talk": "half_empty", "meanwhile": true }]
+    },
+    "arrive_2": {
+      "name": "At the toll house",
+      "folder": "2 The toll house",
+      "stage": "toll_house",
+      "when": { "any": [{ "enters": "toll_house", "who": "west_men", "at_least": 5 }, { "value": "waited_2" }] },
+      "do": [{ "use": "a_position" }, { "talk": "at_toll", "meanwhile": true }]
+    },
+    "sluice_asks": {
+      "name": "The sluice keeper asks",
+      "folder": "2 The toll house",
+      "note": "On the way over the dam, so that the clock of the toll house starts with the answer known",
+      "when": { "value": "position", "equals": 2 },
+      "stays_true": "0:12",
+      "do": [
+        { "talk": "sluice" },
+        { "set": "answered", "to": true },
+        {
+          "if": { "value": "flooded" },
+          "then": [
+            { "remove": "cart_9" },
+            { "mark": "@wet_feet.mark.flooded", "place": "reeds_north_2", "ink": "blue" },
+            { "mark": "@wet_feet.mark.flooded", "place": "reeds_north_1", "ink": "blue" },
+            { "talk": "opened" }
+          ],
+          "else": [{ "talk": "shut" }]
+        }
+      ]
+    },
+    "carts_2": {
+      "name": "Three carts at the toll house",
+      "folder": "2 The toll house",
+      "when": { "all": [{ "value": "there" }, { "value": "position", "equals": 2 }] },
+      "do": [
+        { "use": "a_cart", "cart": "cart_4", "yard": "toll_house", "way": "way_2", "here": 2 },
+        { "use": "a_cart", "cart": "cart_5", "yard": "toll_house", "way": "way_2", "here": 2 },
+        { "use": "a_cart", "cart": "cart_6", "yard": "toll_house", "way": "way_2", "here": 2 }
+      ]
+    },
+    "attack_2": {
+      "name": "They come over the dam",
+      "folder": "2 The toll house",
+      "when": { "value": "position", "at_least": 2 },
+      "do": [
+        { "wait": "1:10" },
+        { "use": "send_after", "who": "front_3" },
+        { "wait_until": { "value": "answered" }, "give_up": "3:00" },
+        { "wait": "0:20" },
+        { "use": "send_after", "who": "carrier_2" },
+        { "talk": "carrier_2", "meanwhile": true }
+      ]
+    },
+    "reeds_2": {
+      "name": "Who still comes through the reeds",
+      "folder": "2 The toll house",
+      "note": "The sluice decides about the north",
+      "stage": "toll_house",
+      "when": { "all": [{ "value": "answered" }, { "value": "there" }] },
+      "stays_true": "0:12",
+      "do": [
+        { "if": { "not": { "value": "flooded" } }, "then": [{ "send": "waders_north_2" }] },
+        { "send": "waders_south_2" },
+        { "wait": "0:08" },
+        {
+          "if": { "value": "flooded" },
+          "then": [{ "talk": "frogs_flooded" }],
+          "else": [{ "talk": "frogs_both" }, { "look": "wait_north_2" }]
+        },
+        { "look": "wait_south_2" }
+      ]
+    },
+    "cut_2": {
+      "name": "Behind you, at the bridge",
+      "folder": "2 The toll house",
+      "stage": "toll_house",
+      "when": { "all": [{ "value": "there" }, { "ran_out": "road_open" }] },
+      "do": [
+        { "use": "cut_off_soon" },
+        { "use": "out_of_the_reeds", "who": "waders_north_2", "road": "bridge" },
+        { "use": "out_of_the_reeds", "who": "waders_south_2", "road": "bridge" },
+        { "look": "bridge" },
+        { "talk": "cut_2" }
+      ]
+    },
+    "leave_2": {
+      "name": "Give up the toll house",
+      "folder": "2 The toll house",
+      "stage": "toll_house",
+      "when": { "all": [{ "called": "@wet_feet.call.leave_2" }, { "value": "there" }, { "value": "one_full" }] },
+      "do": [
+        { "stage": "sluice" },
+        { "talk": "back_2", "meanwhile": true },
+        { "finish": "hold_2" },
+        { "start": "hold_3" },
+        { "use": "give_up", "old": "toll_house", "new": "sluice" },
+        { "wait": "0:20" },
+        { "talk": "on_the_bridge", "meanwhile": true }
+      ]
+    },
+    "overrun_2": {
+      "name": "The toll house is lost",
+      "folder": "2 The toll house",
+      "stage": "toll_house",
+      "when": {
+        "all": [
+          { "value": "position", "equals": 2 },
+          {
+            "all": [
+              { "value": "there" },
+              { "enters": "toll_house", "who": "east_men", "at_least": 3 },
+              { "not": { "enters": "toll_house", "who": "west_men" } }
+            ]
+          }
+        ]
+      },
+      "stays_true": "0:30",
+      "do": [
+        { "stage": "sluice" },
+        { "talk": "overrun", "meanwhile": true },
+        { "fail": "hold_2" },
+        { "start": "hold_3" },
+        { "use": "give_up", "old": "toll_house", "new": "sluice" },
+        { "wait": "0:20" },
+        { "talk": "on_the_bridge", "meanwhile": true }
+      ]
+    },
+    "slow_2": {
+      "name": "They don't come to the toll house",
+      "folder": "2 The toll house",
+      "stage": "toll_house",
+      "when": { "all": [{ "value": "position", "equals": 2 }, { "not": { "value": "there" } }] },
+      "stays_true": "2:00",
+      "do": [
+        { "talk": "walk_on" },
+        { "wait": "1:00" },
+        { "if": { "not": { "value": "there" } }, "then": [{ "set": "waited_2", "to": true }] }
+      ]
+    },
+    "stuck_2": {
+      "folder": "2 The toll house",
+      "name": "Too long in one place",
+      "stage": "toll_house",
+      "when": { "all": [{ "value": "there" }, { "ran_out": "road_open" }] },
+      "stays_true": "2:00",
+      "do": [{ "use": "lose" }, { "end": "lost", "why": "@wet_feet.lost.late" }]
+    },
+    "last_word_2": {
+      "name": "One more minute",
+      "folder": "2 The toll house",
+      "stage": "toll_house",
+      "when": { "all": [{ "value": "there" }, { "ran_out": "road_open" }] },
+      "stays_true": "1:00",
+      "do": [{ "talk": "last_word" }]
+    },
+    "arrive_3": {
+      "name": "At the sluice",
+      "folder": "3 The sluice",
+      "stage": "sluice",
+      "when": { "any": [{ "enters": "sluice", "who": "west_men", "at_least": 5 }, { "value": "waited_3" }] },
+      "do": [
+        { "use": "a_position" },
+        { "if": { "alive": "cart_9" }, "then": [{ "talk": "at_sluice" }], "else": [{ "talk": "at_sluice_two" }] }
+      ]
+    },
+    "carts_3": {
+      "name": "The last carts, at the sluice",
+      "folder": "3 The sluice",
+      "when": { "all": [{ "value": "there" }, { "value": "position", "equals": 3 }] },
+      "do": [
+        { "use": "a_cart", "cart": "cart_7", "yard": "sluice", "way": "way_3", "here": 3 },
+        { "use": "a_cart", "cart": "cart_8", "yard": "sluice", "way": "way_3", "here": 3 },
+        { "if": { "alive": "cart_9" }, "then": [{ "use": "a_cart", "cart": "cart_9", "yard": "sluice", "way": "way_3", "here": 3 }] },
+        { "wait": "0:12" },
+        { "if": { "is": "=position == 3" }, "then": [{ "talk": "no_more" }] }
+      ]
+    },
+    "attack_3": {
+      "name": "They come over the bridge",
+      "folder": "3 The sluice",
+      "when": { "value": "position", "at_least": 3 },
+      "do": [{ "wait": "0:15" }, { "use": "send_after", "who": "front_4" }]
+    },
+    "reeds_3": {
+      "name": "Who comes round the sluice",
+      "folder": "3 The sluice",
+      "stage": "sluice",
+      "when": { "all": [{ "value": "there" }, { "value": "position", "equals": 3 }] },
+      "do": [
+        { "wait": "0:20" },
+        { "if": { "not": { "value": "flooded" } }, "then": [{ "send": "waders_north_3" }] },
+        { "send": "waders_south_3" },
+        {
+          "if": { "value": "flooded" },
+          "then": [{ "talk": "frogs_south_3" }],
+          "else": [{ "talk": "frogs_dry" }, { "look": "wait_north_3" }]
+        },
+        { "look": "wait_south_3" }
+      ]
+    },
+    "cut_3": {
+      "name": "Behind you, on the road home",
+      "folder": "3 The sluice",
+      "stage": "sluice",
+      "when": { "all": [{ "value": "there" }, { "ran_out": "road_open" }] },
+      "do": [
+        { "use": "cut_off_soon" },
+        { "use": "out_of_the_reeds", "who": "waders_north_3", "road": "road_home" },
+        { "use": "out_of_the_reeds", "who": "waders_south_3", "road": "road_home" },
+        { "look": "road_home" },
+        { "talk": "cut_3" }
+      ]
+    },
+    "leave_3": {
+      "name": "Give up the sluice",
+      "folder": "3 The sluice",
+      "stage": "sluice",
+      "when": { "all": [{ "called": "@wet_feet.call.leave_3" }, { "value": "there" }, { "value": "one_full" }] },
+      "do": [
+        { "stage": "home" },
+        { "talk": "back_3", "meanwhile": true },
+        { "finish": "hold_3" },
+        { "start": "get_home" },
+        { "use": "give_up", "old": "sluice", "new": "home" }
+      ]
+    },
+    "overrun_3": {
+      "name": "The sluice is lost",
+      "folder": "3 The sluice",
+      "stage": "sluice",
+      "when": {
+        "all": [
+          { "value": "position", "equals": 3 },
+          {
+            "all": [
+              { "value": "there" },
+              { "enters": "sluice", "who": "east_men", "at_least": 3 },
+              { "not": { "enters": "sluice", "who": "west_men" } }
+            ]
+          }
+        ]
+      },
+      "stays_true": "0:30",
+      "do": [
+        { "stage": "home" },
+        { "talk": "overrun", "meanwhile": true },
+        { "fail": "hold_3" },
+        { "start": "get_home" },
+        { "use": "give_up", "old": "sluice", "new": "home" }
+      ]
+    },
+    "slow_3": {
+      "name": "They don't come to the sluice",
+      "folder": "3 The sluice",
+      "stage": "sluice",
+      "when": { "all": [{ "value": "position", "equals": 3 }, { "not": { "value": "there" } }] },
+      "stays_true": "2:00",
+      "do": [
+        { "talk": "walk_on_2" },
+        { "wait": "1:00" },
+        { "if": { "not": { "value": "there" } }, "then": [{ "set": "waited_3", "to": true }] }
+      ]
+    },
+    "stuck_3": {
+      "folder": "3 The sluice",
+      "name": "Too long in one place",
+      "stage": "sluice",
+      "when": { "all": [{ "value": "there" }, { "ran_out": "road_open" }] },
+      "stays_true": "2:00",
+      "do": [{ "use": "lose" }, { "end": "lost", "why": "@wet_feet.lost.late" }]
+    },
+    "last_word_3": {
+      "name": "One more minute",
+      "folder": "3 The sluice",
+      "stage": "sluice",
+      "when": { "all": [{ "value": "there" }, { "ran_out": "road_open" }] },
+      "stays_true": "1:00",
+      "do": [{ "talk": "last_word" }]
+    },
+    "walked_1": {
+      "name": "They left without a word",
+      "folder": "1 Reed End",
+      "stage": "reed_end",
+      "note": "Whoever simply walks on has given up the position, too. Unless waders are on the road: then they went there to fight",
+      "when": {
+        "all": [
+          { "value": "position", "equals": 1 },
+          { "value": "there" },
+          { "enters": "on_dam", "who": "west_men", "at_least": 5 },
+          { "not": { "enters": "reed_end", "who": "west_men" } },
+          { "not": { "enters": "on_dam", "who": "waders_first" } },
+          { "any": [{ "not": { "value": "difficulty", "equals": "hard" } }, { "value": "pump", "at_least": 1 }] }
+        ]
+      },
+      "stays_true": "0:03",
+      "do": [
+        { "stage": "toll_house" },
+        { "talk": "walked", "meanwhile": true },
+        { "finish": "hold_1" },
+        { "start": "hold_2" },
+        { "use": "give_up", "old": "reed_end", "new": "toll_house" },
+        { "wait": "0:30" },
+        { "talk": "on_the_dam", "meanwhile": true }
+      ]
+    },
+    "walked_2": {
+      "name": "They left without a word",
+      "folder": "2 The toll house",
+      "stage": "toll_house",
+      "note": "Whoever simply walks on has given up the position, too. Unless waders are on the road: then they went there to fight",
+      "when": {
+        "all": [
+          { "value": "position", "equals": 2 },
+          { "value": "there" },
+          { "enters": "on_bridge", "who": "west_men", "at_least": 5 },
+          { "not": { "enters": "toll_house", "who": "west_men" } },
+          { "not": { "enters": "on_bridge", "who": "waders_north_2" } },
+          { "not": { "enters": "on_bridge", "who": "waders_south_2" } }
+        ]
+      },
+      "stays_true": "0:03",
+      "do": [
+        { "stage": "sluice" },
+        { "talk": "walked", "meanwhile": true },
+        { "finish": "hold_2" },
+        { "start": "hold_3" },
+        { "use": "give_up", "old": "toll_house", "new": "sluice" },
+        { "wait": "0:20" },
+        { "talk": "on_the_bridge", "meanwhile": true }
+      ]
+    },
+    "walked_3": {
+      "name": "They left without a word",
+      "folder": "3 The sluice",
+      "stage": "sluice",
+      "note": "Whoever simply walks on has given up the position, too. Unless waders are on the road: then they went there to fight",
+      "when": {
+        "all": [
+          { "value": "position", "equals": 3 },
+          { "value": "there" },
+          { "enters": "on_road_home", "who": "west_men", "at_least": 5 },
+          { "not": { "enters": "sluice", "who": "west_men" } },
+          { "not": { "enters": "on_road_home", "who": "waders_north_3" } },
+          { "not": { "enters": "on_road_home", "who": "waders_south_3" } }
+        ]
+      },
+      "stays_true": "0:03",
+      "do": [
+        { "stage": "home" },
+        { "talk": "walked", "meanwhile": true },
+        { "finish": "hold_3" },
+        { "start": "get_home" },
+        { "use": "give_up", "old": "sluice", "new": "home" }
+      ]
+    },
+    "home": {
+      "name": "Half of them are home",
+      "folder": "4 Home",
+      "stage": "home",
+      "when": { "all": [{ "enters": "home", "who": "west_men", "share": "half" }, { "not": { "value": "over" } }] },
+      "do": [
+        { "set": "over", "to": true },
+        { "if": { "value": "carts_home", "at_least": 3 }, "then": [{ "finish": "get_home" }] },
+        { "set": "home_now", "to": true }
+      ]
+    },
+    "count": {
+      "name": "Count the carts",
+      "folder": "4 Home",
+      "note": "Waits for the carts that are still on the road",
+      "when": { "value": "home_now" },
+      "do": [
+        { "wait_until": { "value": "rolling", "at_most": 0 }, "give_up": "0:50" },
+        { "if": { "value": "carts_home", "at_least": 7 }, "then": [{ "finish": "seven" }], "else": [{ "fail": "seven" }] },
+        {
+          "if": { "not": { "done": "get_home" } },
+          "then": [
+            { "if": { "value": "carts_home", "at_least": 3 }, "then": [{ "finish": "get_home" }], "else": [{ "fail": "get_home" }] }
+          ]
+        },
+        {
+          "if": { "all": [{ "value": "difficulty", "equals": "hard" }, { "not": { "value": "pump", "equals": 2 } }] },
+          "then": [{ "use": "cross_out", "which": "pump_home" }, { "end": "lost", "why": "@wet_feet.lost.pump" }]
+        },
+        { "if": { "value": "carts_home", "at_most": 2 }, "then": [{ "end": "lost", "why": "@wet_feet.lost.empty" }] },
+        { "if": { "value": "flooded" }, "then": [{ "talk": "end_flooded" }], "else": [{ "talk": "end_dry" }] },
+        {
+          "if": { "value": "carts_home", "at_least": 7 },
+          "then": [{ "end": "winter" }],
+          "else": [{ "if": { "value": "carts_home", "at_least": 5 }, "then": [{ "end": "enough" }], "else": [{ "end": "thin" }] }]
+        }
+      ]
+    },
+    "hurry_home": {
+      "name": "Pell waits with the soup",
+      "folder": "4 Home",
+      "stage": "home",
+      "when": { "all": [{ "value": "position", "equals": 4 }, { "not": { "value": "over" } }] },
+      "stays_true": "1:15",
+      "do": [{ "talk": "hurry_home" }, { "wait": "1:10" }, { "if": { "not": { "value": "over" } }, "then": [{ "talk": "hurry_home_2" }] }]
+    },
+    "never_home": {
+      "name": "They never went home",
+      "folder": "4 Home",
+      "stage": "home",
+      "when": { "all": [{ "value": "position", "equals": 4 }, { "not": { "value": "over" } }] },
+      "stays_true": "3:30",
+      "do": [{ "use": "lose" }, { "end": "lost", "why": "@wet_feet.lost.stayed" }]
+    },
+    "all_gone": {
+      "name": "Nobody of yours is left",
+      "folder": "4 Home",
+      "when": { "all": [{ "gone": "west_men" }, { "not": { "value": "over" } }] },
+      "stays_true": "0:03",
+      "do": [{ "use": "lose" }, { "end": "lost", "why": "@wet_feet.lost.men" }]
+    },
+    "home_1": {
+      "name": "Full cart number 1 is home",
+      "folder": "Carts on the road",
+      "when": { "all": [{ "value": "carts_home", "at_least": 1 }, { "not": { "value": "over" } }] },
+      "do": [{ "talk": "home_1", "meanwhile": true }]
+    },
+    "home_4": {
+      "name": "Full cart number 4 is home",
+      "folder": "Carts on the road",
+      "when": { "all": [{ "value": "carts_home", "at_least": 4 }, { "not": { "value": "over" } }] },
+      "do": [{ "talk": "home_4", "meanwhile": true }]
+    },
+    "home_7": {
+      "name": "Full cart number 7 is home",
+      "folder": "Carts on the road",
+      "when": { "all": [{ "value": "carts_home", "at_least": 7 }, { "not": { "value": "over" } }] },
+      "do": [{ "talk": "home_7", "meanwhile": true }]
+    },
+    "pump_there": {
+      "name": "The pump is home",
+      "folder": "Only on hard",
+      "when": { "all": [{ "value": "pump", "equals": 1 }, { "enters": "home", "who": "cart_3" }] },
+      "do": [{ "set": "pump", "to": 2 }, { "finish": "pump_home" }, { "talk": "pump_there", "meanwhile": true }]
+    },
+    "pump_gone": {
+      "name": "The pump is lost",
+      "folder": "Only on hard",
+      "note": "Shot, or left behind at Reed End",
+      "when": {
+        "all": [
+          { "value": "difficulty", "equals": "hard" },
+          { "value": "pump", "at_most": 1 },
+          { "not": { "value": "over" } },
+          { "any": [{ "gone": "cart_3" }, { "all": [{ "value": "position", "at_least": 2 }, { "value": "pump", "equals": 0 }] }] }
+        ]
+      },
+      "stays_true": "0:04",
+      "do": [{ "use": "lose" }, { "end": "lost", "why": "@wet_feet.lost.pump" }]
+    },
+    "smoke": {
+      "folder": "What you can call for",
+      "name": "Smoke behind you",
+      "when": { "all": [{ "called": "@wet_feet.call.smoke" }, { "alive": "west_men" }, { "after": "0:24" }] },
+      "repeat": { "rest": "1:00", "most": 2 },
+      "do": [
+        { "talk": "smoke_there", "meanwhile": true },
+        { "if": { "value": "position", "equals": 1 }, "then": [{ "smoke": "dam", "for": "0:45" }] },
+        { "if": { "value": "position", "equals": 2 }, "then": [{ "smoke": "bridge", "for": "0:45" }] },
+        { "if": { "value": "position", "at_least": 3 }, "then": [{ "smoke": "road_home", "for": "0:45" }] }
+      ]
+    },
+    "mines": {
+      "folder": "What you can call for",
+      "name": "The only mines, in front of you",
+      "note": "Vehicles can't leave the dam, so it is worth waiting for them. Once only",
+      "when": { "all": [{ "called": "@wet_feet.call.mines" }, { "alive": "west_men" }, { "after": "0:24" }] },
+      "do": [
+        { "talk": "mines_there", "meanwhile": true },
+        {
+          "if": { "value": "position", "equals": 1 },
+          "then": [
+            { "lay_mines": "mines_1", "side": "west", "count": 12 },
+            { "mark": "@wet_feet.mark.mines", "place": "mines_1", "ink": "red" }
+          ]
+        },
+        {
+          "if": { "value": "position", "equals": 2 },
+          "then": [
+            { "lay_mines": "mines_2", "side": "west", "count": 12 },
+            { "mark": "@wet_feet.mark.mines", "place": "mines_2", "ink": "red" }
+          ]
+        },
+        {
+          "if": { "value": "position", "at_least": 3 },
+          "then": [
+            { "lay_mines": "mines_3", "side": "west", "count": 12 },
+            { "mark": "@wet_feet.mark.mines", "place": "mines_3", "ink": "red" }
+          ]
+        }
+      ]
+    }
+  }
+}

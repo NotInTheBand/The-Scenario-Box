@@ -1,0 +1,66 @@
+{
+  "scenario": "ghost_column",
+  "seed": 1,
+  "minutes": 20,
+  "travel": "distance",
+  "then": [
+    {
+      "at": "0:10",
+      "walk": "squad_1",
+      "to": "cobb"
+    },
+    {
+      "at": "1:10",
+      "kill": "observer"
+    },
+    {
+      "at": "1:15",
+      "walk": "lorry",
+      "to": "mill_spot"
+    },
+    {
+      "at": "1:15",
+      "walk": "squad_1",
+      "to": "mill_spot"
+    },
+    {
+      "at": "1:15",
+      "walk": "squad_2",
+      "to": "ferry_spot"
+    },
+    {
+      "at": "2:15",
+      "call": "tank_at_mill"
+    },
+    {
+      "at": "2:45",
+      "walk": "lorry",
+      "to": "ferry_spot"
+    },
+    {
+      "at": "4:10",
+      "call": "bridge_at_ferry"
+    },
+    {
+      "at": "6:40",
+      "call": "send_company"
+    },
+    {
+      "at": "6:45",
+      "walk": "lorry",
+      "to": "reeds_spot"
+    }
+  ],
+  "chosen": {
+    "difficulty": "hard"
+  },
+  "expect": {
+    "ending": "all_ears",
+    "ran": [
+      "hill_clear"
+    ],
+    "done": [
+      "take_hill"
+    ]
+  }
+}

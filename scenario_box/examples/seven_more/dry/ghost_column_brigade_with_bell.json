@@ -1,0 +1,39 @@
+{
+  "scenario": "ghost_column",
+  "seed": 1,
+  "minutes": 20,
+  "travel": "distance",
+  "then": [
+    {
+      "at": "0:10",
+      "walk": "lorry",
+      "to": "linnet_spot"
+    },
+    {
+      "at": "0:45",
+      "call": "brigade_in_linnet"
+    },
+    {
+      "at": "1:55",
+      "walk": "lorry",
+      "to": "start"
+    },
+    {
+      "at": "4:30",
+      "call": "send_company"
+    },
+    {
+      "at": "6:00",
+      "kill": "reeds_guard"
+    }
+  ],
+  "answers": {
+    "linnet_ask": 1
+  },
+  "expect": {
+    "ending": "all_ears",
+    "done": [
+      "spare_linnet"
+    ]
+  }
+}

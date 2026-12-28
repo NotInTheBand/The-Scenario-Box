@@ -1,0 +1,93 @@
+{
+  "scenario": "wet_feet",
+  "seed": 1,
+  "minutes": 22,
+  "travel": "distance",
+  "then": [
+    {
+      "at": "0:20",
+      "call": "leave_1"
+    },
+    {
+      "at": "0:50",
+      "call": "leave_1"
+    },
+    {
+      "at": "0:52",
+      "walk": "rifles_1",
+      "to": "toll_house"
+    },
+    {
+      "at": "0:52",
+      "walk": "rifles_2",
+      "to": "toll_house"
+    },
+    {
+      "at": "0:52",
+      "walk": "gunners",
+      "to": "toll_house"
+    },
+    {
+      "at": "0:52",
+      "walk": "rockets",
+      "to": "toll_house"
+    },
+    {
+      "at": "3:20",
+      "call": "leave_2"
+    },
+    {
+      "at": "3:22",
+      "walk": "rifles_1",
+      "to": "sluice"
+    },
+    {
+      "at": "3:22",
+      "walk": "rifles_2",
+      "to": "sluice"
+    },
+    {
+      "at": "3:22",
+      "walk": "gunners",
+      "to": "sluice"
+    },
+    {
+      "at": "3:22",
+      "walk": "rockets",
+      "to": "sluice"
+    },
+    {
+      "at": "5:50",
+      "call": "leave_3"
+    },
+    {
+      "at": "5:52",
+      "walk": "rifles_1",
+      "to": "home"
+    },
+    {
+      "at": "5:52",
+      "walk": "rifles_2",
+      "to": "home"
+    },
+    {
+      "at": "5:52",
+      "walk": "gunners",
+      "to": "home"
+    },
+    {
+      "at": "5:52",
+      "walk": "rockets",
+      "to": "home"
+    }
+  ],
+  "expect": {
+    "ending": "thin",
+    "done": [
+      "get_home"
+    ],
+    "failed": [
+      "seven"
+    ]
+  }
+}

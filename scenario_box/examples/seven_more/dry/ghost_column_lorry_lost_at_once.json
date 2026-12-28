@@ -1,0 +1,23 @@
+{
+  "scenario": "ghost_column",
+  "seed": 1,
+  "minutes": 20,
+  "travel": "distance",
+  "then": [
+    {
+      "at": "0:40",
+      "kill": "lorry"
+    }
+  ],
+  "expect": {
+    "ending": "lost",
+    "ran": [
+      "nothing_left_to_play"
+    ],
+    "failed": [
+      "save_lorry",
+      "fool_them",
+      "bring_over"
+    ]
+  }
+}

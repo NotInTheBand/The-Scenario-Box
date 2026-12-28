@@ -1,0 +1,129 @@
+{
+  "scenario": "ghost_column",
+  "seed": 1,
+  "minutes": 20,
+  "travel": "distance",
+  "then": [
+    {
+      "at": "0:15",
+      "walk": "lorry",
+      "to": "mill_spot"
+    },
+    {
+      "at": "0:15",
+      "walk": "squad_1",
+      "to": "mill_spot"
+    },
+    {
+      "at": "0:15",
+      "walk": "squad_2",
+      "to": "ferry_spot"
+    },
+    {
+      "at": "1:15",
+      "call": "tank_at_mill"
+    },
+    {
+      "at": "1:45",
+      "walk": "lorry",
+      "to": "ferry_spot"
+    },
+    {
+      "at": "3:10",
+      "call": "bridge_at_ferry"
+    },
+    {
+      "at": "5:40",
+      "call": "send_company"
+    },
+    {
+      "at": "5:45",
+      "walk": "lorry",
+      "to": "reeds_spot"
+    },
+    {
+      "at": "8:20",
+      "put": "third_1",
+      "place": "company_wood"
+    },
+    {
+      "at": "8:20",
+      "put": "third_2",
+      "place": "company_wood"
+    },
+    {
+      "at": "8:20",
+      "put": "third_guns",
+      "place": "company_wood"
+    },
+    {
+      "at": "9:00",
+      "put": "third_1",
+      "place": "company_wood"
+    },
+    {
+      "at": "9:00",
+      "put": "third_2",
+      "place": "company_wood"
+    },
+    {
+      "at": "9:00",
+      "put": "third_guns",
+      "place": "company_wood"
+    },
+    {
+      "at": "9:40",
+      "put": "third_1",
+      "place": "company_wood"
+    },
+    {
+      "at": "9:40",
+      "put": "third_2",
+      "place": "company_wood"
+    },
+    {
+      "at": "9:40",
+      "put": "third_guns",
+      "place": "company_wood"
+    },
+    {
+      "at": "10:20",
+      "put": "third_1",
+      "place": "company_wood"
+    },
+    {
+      "at": "10:20",
+      "put": "third_2",
+      "place": "company_wood"
+    },
+    {
+      "at": "10:20",
+      "put": "third_guns",
+      "place": "company_wood"
+    },
+    {
+      "at": "11:00",
+      "put": "third_1",
+      "place": "company_wood"
+    },
+    {
+      "at": "11:00",
+      "put": "third_2",
+      "place": "company_wood"
+    },
+    {
+      "at": "11:00",
+      "put": "third_guns",
+      "place": "company_wood"
+    }
+  ],
+  "expect": {
+    "ending": "lost",
+    "ran": [
+      "too_slow"
+    ],
+    "failed": [
+      "bring_over"
+    ]
+  }
+}

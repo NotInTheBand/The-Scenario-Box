@@ -1,0 +1,40 @@
+{
+  "scenario": "corner_shop",
+  "seed": 3,
+  "minutes": 30,
+  "travel": "0:30",
+  "then": [
+    {
+      "at": "1:44",
+      "kill": "wave_1"
+    },
+    {
+      "at": "3:09",
+      "kill": "wave_2"
+    },
+    {
+      "at": "4:34",
+      "kill": "wave_3"
+    },
+    {
+      "at": "5:59",
+      "kill": "wave_4"
+    },
+    {
+      "at": "7:24",
+      "kill": "wave_5"
+    },
+    {
+      "at": "8:49",
+      "kill": "wave_6"
+    }
+  ],
+  "expect": {
+    "ending": "lost",
+    "failed": [
+      "open_up",
+      "hold_shop",
+      "bill"
+    ]
+  }
+}

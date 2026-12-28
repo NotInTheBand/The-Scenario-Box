@@ -1,0 +1,25 @@
+{
+  "scenario": "one_for_one",
+  "seed": 1,
+  "minutes": 22,
+  "travel": "distance",
+  "chosen": { "difficulty": "hard" },
+  "then": [
+    { "at": "0:25", "call": "send_pair" },
+    { "at": "1:20", "put": "medic", "place": "middle" },
+    { "at": "3:20", "put": "squad_1", "place": "hill_top" },
+    { "at": "3:20", "put": "squad_2", "place": "hill_top" },
+    { "at": "3:40", "put": "squad_1", "place": "camp" },
+    { "at": "3:40", "put": "squad_2", "place": "camp" },
+    { "at": "4:20", "call": "send_pair" },
+    { "at": "7:00", "call": "send_pair" },
+    { "at": "8:20", "kill": "lorry" }
+  ],
+  "answers": { "glint": 1, "dario_asks": 1 },
+  "expect": {
+    "ending": "one_for_one",
+    "ran": ["lorry_there", "lorry_down"],
+    "failed": ["stop_lorry"],
+    "done": ["keep_truce"]
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "scenario": "ghost_column",
+  "seed": 1,
+  "minutes": 20,
+  "travel": "distance",
+  "then": [
+    {
+      "at": "1:00",
+      "kill": "squad_1"
+    },
+    {
+      "at": "1:00",
+      "kill": "squad_2"
+    },
+    {
+      "at": "1:05",
+      "kill": "lorry"
+    }
+  ],
+  "expect": {
+    "ending": "lost"
+  }
+}

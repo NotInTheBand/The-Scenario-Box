@@ -1,0 +1,37 @@
+{
+  "scenario": "ghost_column",
+  "seed": 1,
+  "minutes": 20,
+  "travel": "distance",
+  "then": [
+    {
+      "at": "0:15",
+      "walk": "lorry",
+      "to": "mill_spot"
+    },
+    {
+      "at": "1:15",
+      "call": "tank_at_mill"
+    },
+    {
+      "at": "1:20",
+      "walk": "lorry",
+      "to": "start"
+    },
+    {
+      "at": "2:30",
+      "walk": "lorry",
+      "to": "mill_spot"
+    },
+    {
+      "at": "3:40",
+      "call": "tank_at_mill"
+    }
+  ],
+  "expect": {
+    "ending": "all_ears",
+    "ran": [
+      "they_have_to_go"
+    ]
+  }
+}

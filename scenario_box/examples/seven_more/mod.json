@@ -1,0 +1,10 @@
+{
+  "id": "seven_more",
+  "name": "Seven More",
+  "version": "0.1.0",
+  "author": "The Scenario Box",
+  "description": "Seven Demo Missions, each about one idea: a shop between waves, records as orders, a mortar found by counting, a loudspeaker lorry, a truce on a bridge, a retreat through a marsh, and two banks for two players.",
+  "depends": [
+    "scenario_box"
+  ]
+}

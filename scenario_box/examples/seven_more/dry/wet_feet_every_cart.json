@@ -1,0 +1,142 @@
+{
+  "scenario": "wet_feet",
+  "seed": 1,
+  "minutes": 22,
+  "travel": "distance",
+  "answers": {
+    "sluice": 1
+  },
+  "then": [
+    {
+      "at": "1:20",
+      "kill": "front_1"
+    },
+    {
+      "at": "2:05",
+      "kill": "waders_first"
+    },
+    {
+      "at": "2:05",
+      "kill": "carrier_1"
+    },
+    {
+      "at": "2:20",
+      "call": "leave_1"
+    },
+    {
+      "at": "2:22",
+      "walk": "rifles_1",
+      "to": "toll_house"
+    },
+    {
+      "at": "2:22",
+      "walk": "rifles_2",
+      "to": "toll_house"
+    },
+    {
+      "at": "2:22",
+      "walk": "gunners",
+      "to": "toll_house"
+    },
+    {
+      "at": "2:22",
+      "walk": "rockets",
+      "to": "toll_house"
+    },
+    {
+      "at": "5:00",
+      "kill": "front_2"
+    },
+    {
+      "at": "6:10",
+      "kill": "waders_north_2"
+    },
+    {
+      "at": "6:10",
+      "kill": "waders_south_2"
+    },
+    {
+      "at": "6:40",
+      "call": "leave_2"
+    },
+    {
+      "at": "6:42",
+      "walk": "rifles_1",
+      "to": "sluice"
+    },
+    {
+      "at": "6:42",
+      "walk": "rifles_2",
+      "to": "sluice"
+    },
+    {
+      "at": "6:42",
+      "walk": "gunners",
+      "to": "sluice"
+    },
+    {
+      "at": "6:42",
+      "walk": "rockets",
+      "to": "sluice"
+    },
+    {
+      "at": "8:00",
+      "kill": "front_3"
+    },
+    {
+      "at": "8:00",
+      "kill": "carrier_2"
+    },
+    {
+      "at": "10:40",
+      "kill": "waders_north_3"
+    },
+    {
+      "at": "10:40",
+      "kill": "waders_south_3"
+    },
+    {
+      "at": "10:40",
+      "kill": "front_4"
+    },
+    {
+      "at": "10:50",
+      "call": "leave_3"
+    },
+    {
+      "at": "10:55",
+      "walk": "rifles_1",
+      "to": "home"
+    },
+    {
+      "at": "10:55",
+      "walk": "rifles_2",
+      "to": "home"
+    },
+    {
+      "at": "10:55",
+      "walk": "gunners",
+      "to": "home"
+    },
+    {
+      "at": "10:55",
+      "walk": "rockets",
+      "to": "home"
+    }
+  ],
+  "expect": {
+    "ending": "winter",
+    "done": [
+      "seven",
+      "get_home"
+    ],
+    "ran": [
+      "cut_1",
+      "cut_2",
+      "home_7"
+    ],
+    "never": [
+      "pump_there"
+    ]
+  }
+}

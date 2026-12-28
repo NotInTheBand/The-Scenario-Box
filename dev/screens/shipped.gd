@@ -3,7 +3,7 @@ extends "res://main.gd"
 ## Each is played through by `story/play_through.gd`, and its messages go to the screens. See README.md.
 
 const UNITS := "format/words.json"
-const PLACES := ["cold_engine", "face_to_face", "last_truck", "side_by_side", "small_battles"]
+const PLACES := ["cold_engine", "face_to_face", "last_truck", "seven_more", "side_by_side", "small_battles"]
 
 var _lib: RefCounted
 var _list := []

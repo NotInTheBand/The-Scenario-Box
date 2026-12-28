@@ -1069,6 +1069,11 @@ func _adding() -> void:
 	pack.merge({change = "older", had = {version = "2.0", author = "Ann", place = "added"}, newer_box = "", problems = []}, true)
 	screens.show_add([], {packs = [pack], wrong = []})
 	_check("an older one isn't the usual answer", _add_button("add.older") != null and _add_button("add.keep") != null)
+	screens.show_add([], {packs = [pack.merged({change = "same"}, true)], wrong = []})
+	await _shot("20b-add-already")
+	_check("nobody is asked to add what is there already", screens._add._all.get_child(0).text == words["add.already"])
+	screens.show_add([], {packs = [], wrong = [{file = "scenario-box-0.1.0.zip", why = "the_box", with = {}}]})
+	await _shot("20c-add-the-box")
 	pack.had.place = "mods"
 	screens.show_add([], {packs = [pack], wrong = []})
 	_check("and can't take the place of one in the mods folder", _add_button("add.older") == null)
@@ -1081,7 +1086,7 @@ func _adding() -> void:
 	_check("of several the new ones are added", said == [{m = "add", chosen = [[0, false], [3, false], [6, false]]}])
 	screens.show_add([], {packs = [], wrong = [{file = "winter.zip", why = "a_mod", with = {}}]})
 	await _shot("22-add-nothing")
-	for why in ["unreadable", "no_zip", "other_archive", "damaged", "locked", "links", "names", "method", "too_large", "too_many", "twice", "a_mod", "zip_in_zip", "no_scenario", "code", "file_name", "file_large", "no_id", "ours", "disk"]:
+	for why in ["unreadable", "no_zip", "other_archive", "damaged", "locked", "links", "names", "method", "too_large", "too_many", "twice", "a_mod", "the_box", "zip_in_zip", "no_scenario", "code", "file_name", "file_large", "no_id", "ours", "disk"]:
 		_check("there are words for \"%s\"" % why, words.has("add.why." + why))
 	await _key(KEY_ESCAPE)
 	_check("Esc closes the sheet and not the page", screens._add == null and screens.page_is_open())

@@ -296,6 +296,14 @@ func test_hostile_and_odd_zips() -> void:
 	same(says([["camp.zip", "x"]]), "zip_in_zip", "a packed one inside")
 	same(says([["holiday.png", "x"]]), "no_scenario", "something else")
 	same(says(plain_pack("scenario_box")), "ours", "our own name")
+	var box := [["scenario_box/mod.json", "{\"id\": \"scenario_box\"}"], ["scenario_box/main.gd", "x"], ["README.txt", "x"]] + plain_pack("starters", "scenario_box/starters/")
+	for top in ["", "scenario_box/"]:
+		raw_zip(HERE + "/odd.zip", box.map(func(f): return [f[0].trim_prefix(top), f[1]]))
+		var found: Dictionary = shelf().look([HERE + "/odd.zip"], [], [])
+		same([found.packs, found.wrong.map(func(w): return w.why)], [[], ["the_box"]], "the Box itself is named, and nothing inside of it is offered")
+	raw_zip(HERE + "/odd.zip", box + plain_pack())
+	var both: Dictionary = shelf().look([HERE + "/odd.zip"], [], [])
+	same([both.packs.map(func(p): return p.id), both.wrong.map(func(w): return w.why)], [["camp"], ["the_box"]], "a scenario beside it still is")
 	same(says(plain_pack("CON!", "CON!/")), "", "a name that can't be used gives way to the file's")
 	same(DirAccess.get_files_at(HERE), PackedStringArray(["odd.zip"]), "nothing was written elsewhere")
 	for text in ["", "PK", "x".repeat(70000)]:

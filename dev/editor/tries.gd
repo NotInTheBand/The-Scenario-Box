@@ -6129,6 +6129,19 @@ func _voices() -> void:
 	ok("and whose voice it was is known the next time", voices.noted().names == {"hale": "George"})
 	edits.undo()
 	ok("all of it is one step back", voices.lines().all(func(l: Dictionary) -> bool: return l.voice == null) and voices.noted().names == {})
+	# Several downloads at once come as a .zip.
+	var packer := ZIPPacker.new()
+	packer.open(t.at.path_join("clips.zip"))
+	for path in paths:
+		packer.start_file("clips/" + path.get_file())
+		packer.write_file(FileAccess.get_file_as_bytes(path))
+		packer.close_file()
+	packer.close()
+	w.get_window().files_dropped.emit(PackedStringArray([t.at.path_join("clips.zip")]))
+	await _looked_at(voices)
+	ok("a .zip with them opens the same page", w._sheet != null and voices.clips_in.clips.by_voice == {"George": "hale"} and t.button(say("lines.in.take", {"count": 3})) != null)
+	voices.clips_in._close()
+	await t._wait(0.1)
 	edits.redo()
 	var tools: RefCounted = w.link.tools
 	var told: String = (await tools.use("read", {"ids": ["voices"]})).text

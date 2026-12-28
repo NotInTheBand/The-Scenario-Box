@@ -5705,12 +5705,15 @@ func _voices() -> void:
 	await t._wait(0.2)
 	var have: Array = voices.lines().map(func(l: Dictionary) -> Variant: return l.voice)
 	ok("three clips are on their lines: %s" % [have], have == ["media/road_1_the_road_is_watched.qoa", null, "media/road_3_how_many_do_you.qoa", null, "media/road_5_then_we_wait_for.qoa", null])
-	ok("each is the right one", range(3).all(func(i: int) -> bool: return absf(w.files.media()[i].seconds - long[i * 2]) < 0.7))
+	ok("each is the right one", range(3).all(func(i: int) -> bool: return absf(w.files.pack_reader().whole_seconds(w.files.media()[i].file) - long[i * 2] - 0.6) < 0.2))
 	ok("and evened out", not w.files.clip(have[0]).is_empty())
 	ok("and whose voice it was is known the next time", voices.noted().names == {"hale": "George"})
 	edits.undo()
 	ok("all of it is one step back", voices.lines().all(func(l: Dictionary) -> bool: return l.voice == null) and voices.noted().names == {})
 	edits.redo()
+	var tools: RefCounted = w.link.tools
+	var told: String = (await tools.use("read", {"ids": ["voices"]})).text
+	ok("an assistant can read which lines still need a clip", told.contains("road_2_copy") and told.contains("\"clip\":\"missing\"") and told.contains("\"clip\":\"there\""))
 	# A line that changes afterwards.
 	mission.put_in("talks.road", "lines.0.say", "The road is watched! Keep your heads down...")
 	media.fill()

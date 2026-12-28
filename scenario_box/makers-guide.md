@@ -282,6 +282,8 @@ Each person gets noises of their own by themselves. The panel of a person says i
 
 ### Recordings of your own
 
+Copy as a table gives each line with who says it and the name its file should get. A file with that name finds its line by itself, also if you put other lines in between meanwhile.
+
 A phone is good enough. Speak close to it, in a room with curtains or clothes, and save each line as a file of its own. What phones and the Windows recorder save (.m4a) goes in as it is.
 
 - A recording that finds its line loses the silence in front and behind, and becomes about as loud as the others. The file itself never changes.

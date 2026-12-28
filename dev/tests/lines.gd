@@ -50,6 +50,9 @@ func test_every_line_has_a_name() -> void:
 	same(all.map(func(l: Dictionary) -> String: return lines_gd.file_of(l)), ["road_1_the_road_is_watched", "road_3_from_the_list_of", "briefing_1_listen", "ending_won_well_done"], "names")
 	for l in all:
 		same(lines_gd.line_for(lines_gd.file_of(l), all), l, "finds itself")
+	same(lines_gd.line_for("road_1_the_road_is_watched_2", all), all[0], "a second file of that name")
+	same(lines_gd.line_for("road_4_the_road_is_watched_1", all), all[0], "also after the lines have moved")
+	same(lines_gd.line_for("road_1_1", all), {}, "but a number alone has to be the right one")
 	for damaged in [{}, {"talks": 3, "briefing": "x", "endings": []}, {"talks": {"a": 1, "b": {"lines": {}}, "c": {"lines": [1, null, {"say": 4}]}}, "briefing": [2], "endings": {"x": 2}}]:
 		same(made().lines(damaged), [], "nothing in a damaged one")
 

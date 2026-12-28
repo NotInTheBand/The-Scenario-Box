@@ -346,14 +346,8 @@ func _good_rows() -> Array:
 func take() -> void:
 	var to := []
 	var wrong := []
-	var media: GDScript = window.scripts["format/media.gd"]
 	for r in _good_rows():
-		var kind: String = clips.clips[r.clip].kind
-		var bytes: PackedByteArray = clips.sound_of(r)
-		if kind == "wav" and not bytes.is_empty():
-			kind = "qoa"                 # a fifth of the size, as for every other .wav that comes in
-			bytes = media.qoa_from(bytes)
-		var file: String = voices.files.add_clip("%s.%s" % [voices._lines.file_of(r.line), kind], bytes)
+		var file: String = voices.files.add_clip("%s.%s" % [voices._lines.file_of(r.line), clips.clips[r.clip].kind], clips.sound_of(r))
 		if file != "":
 			to.append([r.line, file])
 		else:

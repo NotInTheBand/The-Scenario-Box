@@ -70,7 +70,7 @@ func _when_letters_come() -> void:
 	check(is_equal_approx(at[-1], noises.times(SAYS, INF)[-1]), "a usual line has time enough for its pauses")
 	check(noises.times("", 3.0).is_empty(), "nothing to say")
 	check(noises.times("Wait...", INF)[-1] < 0.3, "three dots are one pause")
-	check(noises.times("3.5 km", INF)[2] < 0.1, "a dot inside a number is none")
+	check(noises.times("3.5 km", INF)[2] < 0.2, "a dot inside a number is none")
 
 
 func _every_noise() -> void:

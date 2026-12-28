@@ -123,10 +123,17 @@ var _naming := false
 func _by_itself(e: Dictionary) -> String:
 	_naming = true
 	var said: String = tell.plain(tell.condition(e.get("when"), "when"))
+	if said.strip_edges() != "":
+		said = tell.alone(said)
 	_naming = false
 	if said.contains("…") or said.strip_edges() == "":
 		return ""
-	return look.plain(said.left(1).to_upper() + said.substr(1), 48)
+	said = look.plain(said.left(1).to_upper() + said.substr(1))
+	if said.length() <= 48:
+		return said
+	# Too long for a name: whole words, and a sign that more follows.
+	said = said.left(47)
+	return said.left(maxi(said.rfind(" "), 24)).rstrip(" ,") + "…"
 
 
 # The question whose answers this word remembers, or "".
@@ -479,7 +486,9 @@ static func _is_numbered(name: String, usual: String) -> bool:
 
 ## For texts: a unit's name as it is, and as it stands within a sentence.
 func unit_words(unit: Variant, many := false) -> Dictionary:
-	return _within(many_name(unit) if many else unit_name(unit))
+	var name := many_name(unit) if many else unit_name(unit)
+	# German writes every noun with a capital letter, also within a sentence.
+	return {"unit": name, "small": name} if look.language != null and look.language.now.begins_with("de") else _within(name)
 
 
 ## Several of one kind, such as three trucks.
@@ -1329,7 +1338,7 @@ func set_picked_for(id: String, value: String, some: Array) -> void:
 
 
 ## One more group like this one, only on some level. It comes and goes where the first one does: what sends or orders the first
-## does so with it, and who waits until the first is gone waits for both. Gives its id, or "".
+## does so with it, and who waits until the first is gone waits for both, and what one of them notices or suffers counts like that of the first. Gives its id, or "".
 func one_more_on(id: String, level: String) -> String:
 	var name := name_of(id)
 	var e: Dictionary = entry(id).duplicate(true)
@@ -1382,7 +1391,7 @@ static func _with_one_more(what: Variant, name: String, more: String, both: Stri
 	var now := {}
 	for key in what:
 		now[key] = _with_one_more(what[key], name, more, both, used, deep + 1)
-		if key is String and key == "gone" and what[key] is String and what[key] == name:
+		if key is String and (key in ["gone", "notices", "shot_at"] or key == "what" and what.has("notices")) and what[key] is String and what[key] == name:
 			now[key] = both
 			used["list"] = true
 	return now

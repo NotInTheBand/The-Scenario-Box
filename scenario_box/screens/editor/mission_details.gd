@@ -314,6 +314,8 @@ func _several() -> void:
 		var all_groups: Array = desk.chosen.map(func(id: String) -> String: return mission.name_of(id))
 		_all.add_child(look.gap(4))
 		_all.add_child(parts.button(say("ready.open"), window.ready_made.open, "plus", "T"))
+		if window.quick.can_destroy_all(desk.chosen):
+			_all.add_child(parts.button(say("goal.these"), window.quick.destroy_all.bind(desk.chosen.duplicate()), "plus", "G"))
 		_all.add_child(parts.button(say("lists.make"), func() -> void: _new_list(all_groups), "plus", say("lists.about")))
 	if desk.chosen.all(func(id: String) -> bool: return mission.row_of(id) == "triggers"):
 		_triggers_together()
@@ -843,6 +845,8 @@ func _buttons() -> void:
 	if desk.can_turn():
 		row.add_child(parts.button(say("menu.turn"), window.turn_by_key.bind(false), "", "R"))
 	row.add_child(parts.button("", window.remove_chosen, "trash", say("menu.remove")))
+	if window.same_for.can(desk.chosen):
+		row.add_child(parts.button(say("same_for.open"), window.same_for.open, "", say("same_for.tip")))
 	_all.add_child(row)
 
 

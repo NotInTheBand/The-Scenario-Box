@@ -18,6 +18,7 @@ func say(key: String, values := {}) -> String:
 
 
 func _ready() -> void:
+	set_process(false)
 	_all = sheet.look.column(6)
 	_scroll = sheet.parts.scroll(sheet.parts.padded(_all, 26, 20, 26, 60))
 	_scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -66,6 +67,13 @@ func _wide() -> float:
 	return clampf(size.x - 60.0, 300.0, 900.0)
 
 
+## Another mission is about to be opened.
+func forget() -> void:
+	_shown = ""
+	_rest = []
+	set_process(false)
+
+
 func fill() -> void:
 	if _shown == sheet.desk.layer:
 		sheet.parts.fill_around(_all, _fill_now)
@@ -79,12 +87,15 @@ func _fill_now() -> void:
 		_bring.call_deferred(now)
 	var row: String = sheet.desk.layer
 	var before := _scroll.scroll_vertical if _shown == row else 0
+	# Whoever comes from somewhere else sees the top first. For somebody who was here already, everything stays in its place.
+	var opens: bool = (_shown != row or is_filling()) and sheet.desk.chosen.is_empty() and _after.is_empty()
 	_shown = row
+	_rest = []
 	_told = _wrong_now()
 	_all.custom_minimum_size.x = _wide()
 	_all.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	if row == "talks" and not sheet.mission.ids(row).is_empty():
-		_fill_talks(sheet.mission.ids(row).slice(0, 100))
+	if row in ["talks", "goals"] and not sheet.mission.ids(row).is_empty():
+		_fill_kept(sheet.mission.ids(row).slice(0, 100), _talk if row == "talks" else _goal, opens)
 		_scroll.set_deferred("scroll_vertical", before)
 		return
 	_kept = {}
@@ -99,30 +110,77 @@ func _fill_now() -> void:
 		_usual_endings()
 	for id in some.slice(0, 100):
 		match row:
-			"goals": _goal(id)
 			"posts": _simple(id, _holder_words(id), _post_words(id))
 			"endings": _simple(id, sheet.mission.read(sheet.mission.entry(id).text) if sheet.mission.entry(id).get("text") is String else say("ending.no_text"), sheet.mission.readable(sheet.mission.about(id)) + ("" if sheet.mission.name_of(id) in ["won", "lost"] else ". " + _used_words(id)))
 			"values": _simple(id, _value_words(id), _turned_and_asked(id))
 	if some.size() > 100:
-		_all.add_child(sheet.look.label(say("list.more", {"count": some.size() - 100}), 14, sheet.look.FAINT))
+		_more(some.size())
 	_scroll.set_deferred("scroll_vertical", before)
 
 
-# A mission can have dozens of talks, and each is a panel of many parts. So only those are made anew for which something changed.
-func _fill_talks(some: Array) -> void:
+const AT_ONCE := 40                 # thousandths of a second for what is seen first
+const THEN := 8                     # and for more of it in each picture after that
+
+var _rest := []                     # the entries that aren't there yet
+var _make := Callable()             # what makes one of them
+
+
+## Whether more is still to come. A click on what is there works all the same.
+func is_filling() -> bool:
+	return not _rest.is_empty()
+
+
+# `make` for each of them, in order. If the sheet has just been opened, the first ones are there at once and the others follow.
+func _one_by_one(some: Array, make: Callable, opens: bool) -> void:
+	_rest = some.duplicate()
+	_make = make
+	_go_on(Time.get_ticks_msec() + AT_ONCE if opens else 0)
+
+
+# Until that time, or with 0 to the end.
+func _go_on(until: int) -> void:
+	while not _rest.is_empty():
+		var id: String = _rest.pop_front()
+		if id == "" or sheet.mission.entry(id) != null:
+			_make.call(id)
+		if until > 0 and Time.get_ticks_msec() >= until:
+			break
+	set_process(not _rest.is_empty())
+	var count: int = sheet.mission.ids(_shown).size()
+	if _rest.is_empty() and count > 100:
+		_more(count)
+
+
+func _process(_seconds: float) -> void:
+	if sheet.desk.edits == null or sheet.desk.layer != _shown:
+		return                       # it goes on when somebody comes back
+	_go_on(Time.get_ticks_msec() + THEN)
+
+
+func _more(count: int) -> void:
+	_all.add_child(sheet.look.label(say("list.more", {"count": count - 100}), 14, sheet.look.FAINT))
+
+
+# A mission can have dozens of talks, and each is a panel of many parts. A goal has a row for every trigger that has to do with it. So
+# only those are made anew for which something changed.
+func _fill_kept(some: Array, make: Callable, opens: bool) -> void:
 	var s: Dictionary = sheet.desk.edits.scenario
 	var around := {}
 	for part in s:
-		if part != "talks":
+		if part != _shown:
 			around[part] = s[part]
+	# What the panel of one goal shows of the others: their names, their order, and which comes after which.
+	if _shown == "goals":
+		around["goals"] = some.map(func(id: String) -> Array: return [id, sheet.mission.title(id), sheet.mission.entry(id).get("after")])
 	var for_all := [around, sheet.mission.shared, sheet.look.px(100), sheet.window.files.media()].hash()
 	var stays := {}
 	# News can come while somebody writes. Their panel waits until the field is left, or the letters after it would be lost.
 	var field: Control = get_viewport().gui_get_focus_owner() if is_inside_tree() else null
 	var writes: bool = field != null and field.has_meta("was") and "text" in field and field.text != str(field.get_meta("was"))
-	some = [""] + some               # how people talk comes before all of them
+	if _shown == "talks":
+		some = [""] + some           # how people talk comes before all of them
 	for id in some:
-		var from := [sheet.talking.unused(), sheet.desk.edits.scenario.get("talking")].hash() if id == "" else [for_all, sheet.mission.entry(id), sheet.window.leads.talk_seconds(sheet.mission.entry(id)), id in sheet.desk.chosen, sheet.window.found.filter(func(f: Dictionary) -> bool: return str(f.get("id", "")) == id)].hash()
+		var from := [sheet.talking.unused(), sheet.desk.edits.scenario.get("talking")].hash() if id == "" else [for_all, sheet.mission.entry(id), sheet.window.leads.talk_seconds(sheet.mission.entry(id)) if _shown == "talks" else 0.0, id in sheet.desk.chosen, sheet.window.found.filter(func(f: Dictionary) -> bool: return str(f.get("id", "")) == id)].hash()
 		if _kept.has(id) and (_kept[id][0] == from and (_after.is_empty() or _after[0] != id) or writes and _kept[id][1].is_ancestor_of(field)):
 			stays[id] = _kept[id]
 		else:
@@ -131,18 +189,17 @@ func _fill_talks(some: Array) -> void:
 		if not stays.values().any(func(one: Array) -> bool: return one[1] == child):
 			_all.remove_child(child)
 			child.queue_free()
-	for i in some.size():
-		if stays[some[i]][1] == null:
-			if some[i] == "":
+	_kept = {}
+	_one_by_one(some, func(id: String) -> void:
+		if stays[id][1] == null:
+			if id == "":
 				_all.add_child(sheet.talking.row())
 			else:
-				_talk(some[i])
-			stays[some[i]][1] = _all.get_child(-1)
-		if stays[some[i]][1].get_index() != i:
-			_all.move_child(stays[some[i]][1], i)
-	_kept = stays
-	if sheet.mission.ids("talks").size() >= some.size():
-		_all.add_child(sheet.look.label(say("list.more", {"count": sheet.mission.ids("talks").size() + 1 - some.size()}), 14, sheet.look.FAINT))
+				make.call(id)
+			stays[id][1] = _all.get_child(-1)
+		_kept[id] = stays[id]
+		if stays[id][1].get_index() != _kept.size() - 1:
+			_all.move_child(stays[id][1], _kept.size() - 1), opens)
 
 
 # A goal with everything that hangs on it. One that opens after another stands further in, so the way through the mission

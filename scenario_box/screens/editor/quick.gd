@@ -90,7 +90,8 @@ func ask_what_happens(near := _middle(), step := {}) -> void:
 		var when: Dictionary = one[0].duplicate()
 		var id: String = str(when.get("of", ""))
 		when.erase("of")
-		if not all.any(func(o: Array) -> bool: return o[1] == one[1]):
+		# Whoever is there is so from the start, so nothing begins with that.
+		if not when.has("alive") and not all.any(func(o: Array) -> bool: return o[1] == one[1]):
 			all.append([[id, when, one[1]], one[1], "", one[3], "", one[5]])
 	all.append([[], say("when.any_other"), "", say("goal.of.else")])
 	if not step.is_empty():
@@ -210,8 +211,8 @@ func _what_happens(id: String) -> Array:
 		_:
 			var person: bool = mission.part_of(id) == "people"
 			var group: String = mission.name_of(mission.group_with(name)) if person else name
-			for one in [["dead", {"dead": name}, true], ["wounded", {"wounded": name}, true], ["notices", {"notices": name}, null], ["enters", {"enters": null, "who": group}, null],
-					["lost_one", _lost_one(id) if mission.part_of(id) == "groups" else {}, false], ["half", {"half": name}, false], ["gone", {"gone": name}, false], ["arrived", {"arrived": name}, false], ["shot_at", {"shot_at": name}, null], ["low_ammo", {"low_ammo": name}, false]]:
+			for one in [["dead", {"dead": name}, true], ["wounded", {"wounded": name}, true], ["captured", {"captured": name}, true], ["notices", {"notices": name}, null], ["enters", {"enters": null, "who": group}, null],
+					["lost_one", _lost_one(id) if mission.part_of(id) == "groups" else {}, false], ["half", {"half": name}, false], ["gone", {"gone": name}, false], ["captured", {"captured": name}, false], ["arrived", {"arrived": name}, false], ["shot_at", {"shot_at": name}, null], ["low_ammo", {"low_ammo": name}, false]]:
 				if (one[2] == null or one[2] == person) and not (one[0] == "enters" and group == "") and not (one[0] == "half" and _is_alone(id)) and not one[1].is_empty():
 					all.append([one[1], say("when." + one[0])])
 			if group != "":
@@ -295,6 +296,10 @@ func _things_to_do(id: String) -> Array:
 	for one in window._mission_sheet.all_words("steps"):
 		if not one[0] in here:
 			all.append([one[0] if one[0] is Dictionary else window._mission_sheet.fresh(one[0], "steps"), one[1], one[2], one[3]] + one.slice(4))
+	# Whoever is there from the start can come only then instead. Nobody who this is about, and only a few would want it.
+	for group in mission.ids("groups").slice(0, MOST):
+		if group != id and not mission._yes(mission.entry(group).get("waits")):
+			all.append([{"send": mission.name_of(group)}, say("then.send", {"who": mission.title(group)}), say("then.send_later"), say("then.by_name"), "", look.words.get("map.also.send", "")])
 	return all
 
 
@@ -315,6 +320,8 @@ func steps_by_name(trigger: String) -> Array:
 		# Whom it sends already isn't sent twice.
 		if waits and not _sends(mission.entry(trigger).get("do") if mission.entry(trigger) is Dictionary else null, "send", name, 0):
 			out.append([{"send": name}, say("then.send", who), "", head, "", look.words.get("map.also.send", "")])
+		elif not waits:
+			out.append([{"send": name}, say("then.send", who), say("then.send_later"), say("then.by_name"), "", look.words.get("map.also.send", "")])
 		if mission.leader(e) != "player":
 			out.append([{"order": name, "do": null}, say("then.order_one", who), "", head, "", look.words.get("map.also.order", "")])
 			out.append([{"remove": name}, say("then.remove", who), "", head, "", look.words.get("map.also.remove", "")])
@@ -361,6 +368,12 @@ func conditions_by_name() -> Array:
 			for one in _what_happens(id):
 				var entry: Dictionary = one[0] if not one[0].has("near") else one[0].merged({"of": id})
 				out.append([entry, say("when.of", {"who": desk.title_of(id), "what": one[1]}), "", say("then.by_name"), "", look.words.get("map.also." + ("enters" if one[0].has("near") else str(one[0].keys()[0])), "")])
+	# Groups under one name, and who is still there: "as long as the guns stand".
+	var several: Array = mission.lists().keys().slice(0, MOST).map(func(n: String) -> Array: return [n, mission.readable(n)])
+	for one in several:
+		out.append([{"gone": one[0]}, say("when.of", {"who": one[1], "what": say("when.gone")}), "", say("then.by_name"), "", look.words.get("map.also.gone", "")])
+	for one in several + mission.ids("groups").slice(0, MOST).map(func(id: String) -> Array: return [mission.name_of(id), desk.title_of(id)]):
+		out.append([{"alive": one[0]}, say("when.of", {"who": one[1], "what": say("when.alive")}), "", say("then.by_name"), "", look.words.get("map.also.alive", "")])
 	# "Our squad reaches Mill", for as many as a list can hold.
 	for id in mission.ids("groups").slice(0, 24):
 		for place in mission.ids("areas").slice(0, 12):
@@ -491,10 +504,19 @@ func brings_enemies(id: String) -> bool:
 	return mission.ids("groups").any(func(group: String) -> bool: return not mission.side_of(group) in led and _sends(mission.entry(id).get("do"), "send", mission.name_of(group), 0))
 
 
+## Whether this trigger has a group go or attack somewhere, which nobody sees if the mission is over at once.
+func makes_go(id: String) -> bool:
+	var steps: Variant = mission.entry(id).get("do")
+	return steps is Array and steps.any(func(one: Variant) -> bool: return one is Dictionary and one.has("order") and one.get("do") in ["move", "attack"])
+
+
 func _make_trigger(named: String, condition: Dictionary, step: Dictionary, before := Callable()) -> String:
 	var out := [""]              # a function inside gets only copies of the plain variables outside
 	mission._as_one(say("do.add", {"what": say("one.trigger")}), func() -> void:
 		var when: Dictionary = before.call() if before.is_valid() else condition
+		# A time makes a poor name, so it is called after what its condition says, also once somebody changes that.
+		if when.size() == 1 and when.has("after"):
+			named = say("new.trigger_name")
 		if not when.is_empty():
 			out[0] = mission.add("events", {"name": named.left(1).to_upper() + named.substr(1), "when": when, "do": [step] if not step.is_empty() else []}, named))
 	if out[0] == "":
@@ -503,7 +525,23 @@ func _make_trigger(named: String, condition: Dictionary, step: Dictionary, befor
 
 
 func _new_trigger(named: String, condition: Dictionary, step: Dictionary, before := Callable()) -> void:
-	var made := _make_trigger(named, condition, step, before)
+	var made := [""]
+	mission._as_one(say("do.change"), func() -> void:
+		made[0] = _make_trigger(named, condition, step, before)
+		if made[0] != "":
+			comes_later(step))
+	_show_new(made[0], condition)
+
+
+## Whoever is sent in can't stand there already, so they come later from now on.
+func comes_later(step: Dictionary) -> void:
+	var group: Variant = mission.entry("groups." + str(step.get("send")))
+	if step.get("send") is String and group is Dictionary and not mission._yes(group.get("waits")) and not mission._yes(step.get("anew")):
+		mission.change("groups." + step.send, {"waits": true})
+		window.toast(window._say("then.comes_later", {"who": mission.title("groups." + step.send)}))
+
+
+func _show_new(made: String, condition: Dictionary) -> void:
 	if made == "":
 		return
 	window.filling(made)
@@ -555,6 +593,8 @@ func speak(text: String, where: Array, seconds: float) -> void:
 			made[0] = mission.add("places", {"name": say("quick.on_the_way"), "at": [roundf(where[1].x), roundf(where[1].y)], "radius": 40}, say("quick.on_the_way"))
 			when = {"enters": mission.name_of(made[0]), "who": where[0]}
 		window.blank._begin_talk(text, func(talk: String) -> void:
+			if mission.led_by_players().size() > 1:      # what comes with the clock is for both, and what one side finds is its own
+				mission.change("talks." + talk, {"heard_by": "everyone" if where.is_empty() else mission.side_of("groups." + where[0])})
 			made[1] = mission.add("events", {"name": mission.title("talks." + talk), "when": when, "do": [{"talk": talk}]}, talk)))
 	if made[1] == "":
 		return
@@ -632,6 +672,33 @@ func _remember(talk: String, i: int) -> Dictionary:
 
 func can_be_goal(id: String) -> bool:
 	return mission.part_of(id) in ["groups", "people"] or mission.row_of(id) == "areas"
+
+
+## Whether these are several groups that players fight, so that one goal can be about all of them.
+func can_destroy_all(some: Array) -> bool:
+	var led: Array = mission.led_by_players()
+	return some.size() > 1 and led.size() == 1 and some.all(func(id: String) -> bool: return mission.part_of(id) == "groups" and not mission.side_of(id) in led)
+
+
+## One goal for all of them. They get one name for it, unless they have one already.
+func destroy_all(some: Array) -> void:
+	var names: Array = some.map(mission.name_of)
+	var kinds := []
+	for id in some:
+		var units: Variant = mission.entry(id).get("units")
+		kinds.append_array(units if units is Array else [])
+	var same: bool = mission.are_same(kinds)
+	var text: String = say("goal.as.destroy_unit", mission.unit_words(kinds[0], true)) if same else say("goal.as.destroy_all")
+	var called := ""
+	for n in mission.lists():
+		if mission.lists()[n].size() == names.size() and names.all(func(one: String) -> bool: return one in mission.lists()[n]):
+			called = n
+			text = say("goal.as.destroy", {"what": mission.readable(n)})
+	mission._as_one(say("do.add", {"what": say("one.goal")}), func() -> void:
+		if called == "":
+			called = mission.free_name("lists", say("goal.all_name", {"what": mission.many_name(kinds[0]) if same else say("lists.groups")}))
+			mission.set_list(called, names)
+		_new_goal({"do": "destroy", "group": called, "text": text}, true))
 
 
 ## The goal that players get once this one is reached.
@@ -720,7 +787,9 @@ func _all_goals(about := "", after := "", for_step := false, whose := "") -> Arr
 		if not mission.side_of(id) in led:
 			add.call("destroy", "group", id)
 			var way: Array = way_of(id) if about != "" else []
-			if not way.is_empty() and way[-1].get("place") is String and not goes_round(id):
+			# Whoever holds the place where they stand never gets anywhere.
+			var stays: bool = way.size() == 1 and way[0].get("do") == "hold" and mission.stands(id) is Vector2 and way[0].get("place") == mission.name_of(desk.area_at(mission.stands(id)))
+			if not way.is_empty() and not stays and way[-1].get("place") is String and not goes_round(id):
 				var stop := {"who": _their_own(id), "place": mission.title("places." + way[-1].place)}
 				all.append([{"do": "destroy", "group": mission.name_of(id), "text": say("goal.stop", stop), "never": {"enters": way[-1].place, "who": mission.name_of(id)}}, say("goal.this.stop", stop), "", desk.title_of(id)])
 	if about == "":
@@ -832,6 +901,12 @@ func _likely_goals(after: String, led: Array) -> Array:
 	var before: Variant = mission.entry("goals." + after) if after != "" else null
 	if before is Dictionary and before.get("do") in ["take", "reach"] and before.get("place") is String:
 		add.call({"do": "hold", "place": before.place}, say("goal.as.hold", {"what": mission.title("places." + before.place)}))
+	# Where their own men attack once that goal is reached.
+	for e in mission.all_of("events").values() if after != "" else []:
+		if e is Dictionary and e.get("when") is Dictionary and mission.same_text(e.when.get("done"), after) and e.get("do") is Array:
+			for step in e.do:
+				if step is Dictionary and step.get("order") is String and mission.same_text(step.get("do"), "attack") and step.get("place") is String and mission.side_of("groups." + step.order) in led:
+					add.call({"do": "take", "place": step.place}, say("goal.as.take", {"what": mission.title("places." + step.place)}))
 	# Whoever puts trucks there mostly wants them to arrive.
 	for id in mission.ids("groups"):
 		var units: Variant = mission.entry(id).get("units")
@@ -900,6 +975,9 @@ func text_for(goal: Dictionary) -> String:
 		return say("goal.as.keep_alive", {"what": _our_own(about)})
 	if goal.do == "destroy" and about != "" and mission.has_usual_name(about):
 		return _the_enemy(about)
+	# "Position of Enemy artillery 2" is the editor's own name for where somebody stays, and tells players nothing.
+	if goal.get("place") is String and mission.ids("groups").any(func(id: String) -> bool: return mission.title(about) == say("acts.post", {"who": mission.title(id)})):
+		return say("goal.as." + goal.do, {"what": say("goal.a_position")})
 	return say("goal.as." + goal.do, {"what": desk.title_of(about) if about != "" else "…"})
 
 
@@ -946,7 +1024,7 @@ func _their_own(group: String) -> String:
 func _the_enemy(group: String) -> String:
 	var at: Variant = mission.stands(group)
 	var place: String = desk.place_at(at) if at is Vector2 else ""
-	if place != "":
+	if place != "" and place != say("acts.post", {"who": mission.title(group)}):
 		return say("goal.as.destroy_at", {"place": place})
 	var units: Variant = mission.entry(group).get("units")
 	return say("goal.as.destroy_unit", mission.unit_words(units[0])) if units is Array and not units.is_empty() else say("goal.as.destroy_all")

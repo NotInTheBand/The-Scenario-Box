@@ -23,6 +23,7 @@ var fit: RefCounted:
 var _lands := []
 var _home := ""
 var _chosen := ""
+var _usual := ""                # the name for an empty mission
 var _suggested := ""            # the name that we put there. What the maker typed is never replaced.
 
 
@@ -52,7 +53,10 @@ func open(chosen := "") -> void:
 	var all: VBoxContainer = window._sheet_inside(look.say("map.new.title"), "")
 	all.custom_minimum_size.x = 640
 	_chosen = chosen
-	_suggested = look.say("map.new.name")
+	# Only one is the first.
+	var has_some: bool = DirAccess.dir_exists_absolute(window.files.mine) and not DirAccess.get_directories_at(window.files.mine).is_empty()
+	_usual = look.say("map.start.new" if has_some else "map.new.name")
+	_suggested = _usual
 	var field: LineEdit = parts.field(_suggested, Callable(), "", 60)
 	field.custom_minimum_size.y = 38
 	all.add_child(field)
@@ -100,7 +104,7 @@ func _row(one: Array, group: ButtonGroup, field: LineEdit) -> Button:
 	made.pressed.connect(func() -> void:
 		_chosen = one[0]
 		if field.text == _suggested:
-			_suggested = one[1] if not one[0] in ["", "guided"] else look.say("map.new.name")
+			_suggested = one[1] if not one[0] in ["", "guided"] else _usual
 			field.text = _suggested
 		field.grab_focus()
 		if field.text == _suggested:

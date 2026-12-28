@@ -2353,6 +2353,10 @@ func _let_flow(row: HFlowContainer, box: Control = _side_box) -> void:
 	var longest := 0.0
 	var line := 0.0
 	for child: Control in row.get_children():
+		# A sentence that is longer than the map is wide goes on in the next line.
+		if child is Label and child.get_combined_minimum_size().x > room:
+			child.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			child.custom_minimum_size.x = room
 		var wide: float = child.get_combined_minimum_size().x
 		line = wide if line == 0.0 or line + 14.0 + wide > room else line + 14.0 + wide
 		longest = maxf(longest, line)

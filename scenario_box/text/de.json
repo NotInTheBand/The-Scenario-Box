@@ -680,6 +680,7 @@
   "map.problems.one": "1 Problem",
   "map.problems.many": "{count} Probleme",
   "map.work.map": "Karte",
+  "map.work.map.across": "Größe der Karte",
   "map.problems.title": "Probleme",
   "map.problems.good": "Mit dieser Karte ist alles in Ordnung.",
   "map.problems.good_mission": "An dieser Mission ist nichts falsch.",

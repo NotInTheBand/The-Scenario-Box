@@ -139,6 +139,8 @@ func _drawn_on(base: Dictionary, map: Dictionary, country: Dictionary) -> Dictio
 	var stays := func(p: Vector2) -> bool:
 		return maxf(absf(p.x), absf(p.y)) < half and changed.all(func(t: Dictionary) -> bool: return t.at.distance_to(p) > t.radius + AROUND_TOWN)
 	out.houses = out.houses.filter(func(h: Dictionary) -> bool: return stays.call(map_data.point(h.at)))
+	for part in ["bridges", "grounds"]:
+		out[part] = out[part].filter(func(e: Dictionary) -> bool: return maxf(absf(e.at[0]), absf(e.at[1])) < half)
 	out.streets = out.streets.filter(func(s: Dictionary) -> bool: return s.points.all(func(p: Array) -> bool: return stays.call(map_data.point(p))))
 	return out
 

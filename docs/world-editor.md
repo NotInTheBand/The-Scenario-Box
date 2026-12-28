@@ -8,7 +8,7 @@ The code is in [`world_editor/`](../world_editor/), a small Godot project. The m
 
 ## What a maker meets
 
-1. **Start.** The page "Build" says where missions go. If Defilade was found, they are in the game's own list, and the other way round. If the mod in the game has another version, the page says so.
+1. **Start.** Beside our own example all Demo Missions can be opened as a copy. The page "Build" says where missions go. If Defilade was found, they are in the game's own list, and the other way round. If the mod in the game has another version, the page says so.
 2. **New scenario, Choose a map.** *New land* and *Empty land* are made here. *Seen in Defilade* lists the maps that the editor inside the game has shown on this PC.
 3. **Building** is as in the game.
 4. **Look in 3D** shows the land, works, buildings and people in plain shapes of our own. Choosing, placing, moving and turning things works as in the game's walk view, and so does undo.
@@ -57,7 +57,7 @@ python3 dev/world_editor.py [folder for pictures]        # the whole program, wi
 godot --path world_editor -- --box=$PWD/scenario_box --home=/nowhere --own=<folder>        # use it yourself
 ```
 
-`--home` stands in for the user's folder, so that no real missions are touched. `dev/check.py` runs the first two.
+`--home` stands in for the user's folder, so that no real missions are touched. `dev/check.py` runs the first two. `--only=sizes` behind the second tries the narrowest and the widest map (800 and 4,000 m), in every view, and changes one into the other.
 
 ## Making the downloads
 

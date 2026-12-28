@@ -154,6 +154,8 @@ func take_unfinished(all: Dictionary) -> Array:
 func forget() -> void:
 	if _views.has("script"):
 		_views.script.forget()
+	if _sheets != null:
+		_sheets.forget()
 
 
 ## Mistakes at this spot or inside it, the worst first. Inside a step, those of the steps in it belong to them.

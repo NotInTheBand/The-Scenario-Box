@@ -6925,6 +6925,8 @@ func _anything() -> void:
 ## A story from the area on the map: a talk, a question, and what each answer leads to. Names in the file follow the maker's.
 # A long list shows its first entries at once, and the rest comes in the pictures after that.
 func _long_list_bit_by_bit() -> void:
+	desk.take_layer("talks")          # also if another mission's were there just before
+	await t._wait(0.1)
 	w.open_file(t.box.path_join("examples/last_truck"), "hold_your_fire", true)
 	await t._wait(0.5)
 	desk.take_layer("groups")

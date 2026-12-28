@@ -67,6 +67,13 @@ func _wide() -> float:
 	return clampf(size.x - 60.0, 300.0, 900.0)
 
 
+## Another mission is about to be opened.
+func forget() -> void:
+	_shown = ""
+	_rest = []
+	set_process(false)
+
+
 func fill() -> void:
 	if _shown == sheet.desk.layer:
 		sheet.parts.fill_around(_all, _fill_now)

@@ -467,6 +467,22 @@ func ask_when(late: String, near := _middle()) -> void:
 			window.toast(say("comes.made", {"who": called, "when": window.tell.plain(window.tell.condition(when, "when"))})))
 
 
+## Which group gets one more like it on this level. On easy the players' own come first, on hard the enemy's.
+func one_more_on(level: String, near := _middle()) -> void:
+	var led: Array = mission.led_by_players()
+	var there: Array = mission.ids("groups").filter(func(id: String) -> bool:
+		var with: Variant = mission.entry(id).get("with")
+		return not (with is Dictionary and with.has("difficulty")))
+	var ours := func(id: String) -> bool: return mission.side_of(id) in led
+	var first: Array = there.filter(func(id: String) -> bool: return ours.call(id) == (level == "easy"))
+	var all: Array = (first + there.filter(func(id: String) -> bool: return not id in first)).map(func(id: String) -> Array:
+		return [id, desk.title_of(id), mission.about(id), mission.title("sides." + mission.side_of(id))])
+	window.blank.choose_from(near, all, say("difficulty.like_whom"), func(id: String) -> void:
+		var made: String = mission.one_more_on(id, level)
+		if made != "":
+			window.toast(say("difficulty.one_more_made", {"who": desk.title_of(made), "level": mission.level_name(level)})))
+
+
 ## Whether this trigger brings somebody whom the players would have to fight.
 func brings_enemies(id: String) -> bool:
 	var led: Array = mission.led_by_players()
@@ -857,18 +873,11 @@ func _as_long_as(never: Dictionary, text: String) -> Dictionary:
 
 # When one of this group is lost, {} if there is only one or nobody can tell how many they are.
 func _lost_one(id: String) -> Dictionary:
-	var e: Dictionary = mission.entry(id)
-	var units: Array = e.units if e.get("units") is Array else []
-	var vehicles: int = units.filter(mission.is_vehicle).size()
-	if vehicles > 0:      # a single one is what "keep alive" asks about
-		return {"vehicles": mission.name_of(id), "at_most": vehicles - 1} if vehicles > 1 else {}
-	var men := 0
-	for unit in units:
-		men += mission.men_in(unit)
-	for n in e.people if e.get("people") is Array else []:
-		var person: Variant = mission.entry("people." + str(n))
-		men += int(person is Dictionary and person.has("class"))
-	return {"men": mission.name_of(id), "at_most": men - 1} if men > 1 else {}
+	var many: Dictionary = mission.how_many(id)
+	for kind in ["vehicles", "men"]:
+		if many[kind] > 0:      # a single one is what "keep alive" asks about
+			return {kind: mission.name_of(id), "at_most": many[kind] - 1} if many[kind] > 1 else {}
+	return {}
 
 
 ## What a goal says by itself, from what it asks for.

@@ -67,7 +67,7 @@ func _ready() -> void:
 	var goals: Array = briefing.get("goals", [])
 	if not goals.is_empty():
 		_head(told, "briefing.goals")
-		for goal in goals:
+		for goal in look.main_first(goals):
 			var row: HBoxContainer = look.row(12)
 			row.add_child(look.mark("open", look.GOLD, 18))
 			var both: VBoxContainer = look.column(1)

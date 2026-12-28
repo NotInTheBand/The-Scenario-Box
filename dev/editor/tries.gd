@@ -8744,6 +8744,27 @@ func _broken_silence() -> void:
 	var words := say("dry.missed_late", {"who": "West", "place": "Far", "far": "|"})
 	ok("they were still on the way: %s" % [w.dry._shows.map(func(one: Dictionary) -> String: return one.text)], w.dry._shows.any(func(one: Dictionary) -> bool: return one.text.begins_with(words.get_slice("|", 0))))
 	w.leave_dry_run()
+	# Won with a goal still open: the dry run names it, and one click has the trigger say first that it's done.
+	mission.put("events.too_soon", {"name": "Too soon", "when": {"after": "0:05"}, "do": [{"card": "Well done"}, {"end": "won"}]})
+	await t._wait(0.3)
+	for again in 2:
+		w.dry_run()
+		await t._wait(0.3)
+		w.dry.play_through()
+		await _until(func() -> bool: return w.dry._ended, 20.0)
+		await t._wait(0.2)
+		var rows: Array = w.dry._rows.filter(func(row: Dictionary) -> bool: return row.has("end"))
+		ok("the open goal is named only while it is open", rows.size() == 1 and rows[0].still_open == (["go"] if again == 0 else []))
+		if again == 0:
+			w.dry._finish_goal(rows[0], "go")
+			ok("and the trigger says that it's done", mission.entry("events.too_soon").do == [{"card": "Well done"}, {"finish": "go"}, {"end": "won"}])
+		w.leave_dry_run()
+	# An ending that nothing leads to offers the way there, and "caught" finds who may give up.
+	mission.add("endings", {"title": "Alive", "result": "won"}, "alive")
+	await _until(func() -> bool: return w.found.any(func(f: Dictionary) -> bool: return f.get("id", "") == "endings.alive"), 5.0)
+	var lonely: Array = w.found.filter(func(f: Dictionary) -> bool: return f.get("id", "") == "endings.alive")
+	ok("it offers a trigger for it first", not lonely.is_empty() and w.mend.ways(lonely[0])[0][0] == say("ending.leads"))
+	ok("somebody can give up", w.quick.conditions_by_name().any(func(one: Array) -> bool: return one[0] == {"captured": "squad"} and "caught" in one[5]))
 
 
 func _long_ways() -> void:

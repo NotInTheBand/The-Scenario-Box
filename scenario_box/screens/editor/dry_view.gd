@@ -354,8 +354,6 @@ func _tell_outcome() -> void:
 		more = true
 	for one in review.no_way(run.seen):
 		_shows.append({"text": _line(one), "colour": look.WARN, "at": one.t})
-	for n in review.left_open(run.s, report):
-		_shows.append({"text": _say("left_open", {"goal": mission.title("goals." + n)}), "colour": look.WARN, "id": "goals." + n})
 	_idle_plan = review.idle(plan)
 	# Long enough to see whether anything comes of it, and no longer.
 	_idle_plan["minutes"] = minf(float(_idle_plan.get("minutes", INF)), ceilf(run.t / 60.0) * 2.0 + 5.0)
@@ -635,6 +633,7 @@ func _take(what: Dictionary) -> void:
 		_rows[-1]["asked"] = what.talk
 	if what.has("end"):
 		_rows[-1]["end"] = true
+		_rows[-1]["still_open"] = window.late.call("story/review.gd").left_open(run.s, run.engine.report())
 
 
 # Whether this can come from the trigger of that row. A line of a talk that another trigger began, or a goal that players reached just
@@ -753,6 +752,26 @@ func forget(x: Dictionary) -> void:
 
 
 ## Back to the question, for another answer than the one in the plan, also after "Play it through".
+# Which step of that row's trigger ends the mission, or -1 if it lies inside of another step.
+func _at_the_end(row: Dictionary) -> int:
+	var trigger: Variant = mission.entry(row.get("id", ""))
+	if trigger is Dictionary and trigger.get("do") is Array:
+		for i in trigger.do.size():
+			if trigger.do[i] is Dictionary and trigger.do[i].has("end"):
+				return i
+	return -1
+
+
+# Players win and still read a goal as open. So the trigger that ends the mission says first that it's done.
+func _finish_goal(row: Dictionary, goal: String) -> void:
+	var at := _at_the_end(row)
+	if at < 0:
+		return
+	var steps: Array = mission.entry(row.id).do.duplicate(true)
+	steps.insert(at, {"finish": goal})
+	mission.change(row.id, {"do": steps}, _say("finish_goal"))
+
+
 func ask_again(talk: String, t: float) -> void:
 	plan.answers.erase(talk)
 	_left_open.erase(talk)
@@ -1193,6 +1212,10 @@ func _row(row: Dictionary, is_last: bool) -> Control:
 		words.add_child(_words(row.title, look.SOFT if row.has("you") else look.INK, 480 if row.has("you") else 640))
 	for text in row.lines.slice(0, 30):
 		words.add_child(_words(text, look.INK if row.has("end") else look.SOFT, 640 if row.has("end") else 450))
+	for goal in row.get("still_open", []).slice(0, 3):
+		words.add_child(_words(_say("left_open", {"goal": mission.title("goals." + goal)}), look.WARN, 450))
+		if _at_the_end(row) >= 0:
+			words.add_child(parts.button(_say("finish_goal"), _finish_goal.bind(row, goal)))
 	if row.has("asked"):
 		words.add_child(parts.button(_say("ask_again"), ask_again.bind(row.asked, row.t)))
 	if row.has("you"):

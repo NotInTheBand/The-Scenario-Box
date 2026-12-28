@@ -38,9 +38,11 @@ The same command works for the folder of the mod: `translate scenario_box de <fi
 - Whatever stands in `{ }` has to stay as it is, such as `{count}`. It can move to another place in the sentence. A text in which one is missing is shown in English, and the command names it.
 - Everything that begins with `map.` belongs to the editor. The rest is what players see, so begin there.
 - Leave room: buttons and lists have space for words about 40% longer than the English ones.
-- What the checker says about mistakes in a scenario, the sentences and units in the editor, and the words of the script exist only in English.
+- Everything that begins with `words.` comes from the editor's word list (`format/words.json`): sentences, names in lists, explanations. There `[ ]` is left out if nothing in it was chosen, and `{who|somebody}` has the words for an empty blank. The order may change, but every blank and bracket has to stay. A condition follows "When", so in German it ends with the verb.
+- `words.alone` has no English text. It is what your language needs before a condition that stands without "When", such as `wenn `.
+- What the checker says to people who write files, and the words of the script, exist only in English.
 
-There is German in `scenario_box/text/de.json`. Nobody whose first language is German has read it yet, so it calls itself "Deutsch (ungeprüft)" under Options, and says so in the line below. Whoever reads it through and corrects it can take both away. About two fifths of the editor's texts have no German yet (27 December 2026), and the same line says that the editor is only partly translated.
+There is German in `scenario_box/text/de.json`. Nobody whose first language is German has read it yet, so it calls itself "Deutsch (ungeprüft)" under Options, and says so in the line below. Whoever reads it through and corrects it can take both away. Every text has German since 28 December 2026. What comes new is shown in English until somebody translates it.
 
 **After changing an English text, look at its line in the other languages.** Correct it, or take it out so that the English shows. A translation that says something else than the original is worse than none.
 

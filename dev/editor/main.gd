@@ -280,6 +280,12 @@ func near(a: float, b: float) -> bool:
 
 func _wait(seconds: float) -> void:
 	await get_tree().create_timer(seconds).timeout
+	# A long list shows its first entries at once and the others in the pictures after that, on a slow computer some time later.
+	var window = editor.get("window") if editor != null else null
+	for i in 600:
+		if window == null or not is_instance_valid(window) or window.get("_mission_sheet") == null or not window._mission_sheet.is_filling():
+			return
+		await get_tree().process_frame
 
 
 func _check(what: String, good: bool) -> bool:

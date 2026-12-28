@@ -90,6 +90,23 @@ func take_back(from: String, of: String) -> bool:
 	return of.begins_with(mine + "/") and not DirAccess.dir_exists_absolute(of) and DirAccess.rename_absolute(from, of) == OK
 
 
+## Takes a scenario that was never saved out of the list. It moves to "removed" like a saved one. Gives its new file, or "".
+func put_new_aside(file: String) -> String:
+	if file.get_base_dir() != kept or not file.ends_with(".json") or file == kept_file():
+		return ""
+	var to := mine.get_base_dir().path_join("removed")
+	DirAccess.make_dir_recursive_absolute(to)
+	to = to.path_join("%s_%d" % [file.get_file().get_basename(), Time.get_unix_time_from_system()])
+	while FileAccess.file_exists(to + ".json"):
+		to += "_2"
+	to += ".json"
+	return to if DirAccess.rename_absolute(file, to) == OK else ""
+
+
+func take_new_back(from: String, to: String) -> bool:
+	return to.get_base_dir() == kept and not FileAccess.file_exists(to) and DirAccess.rename_absolute(from, to) == OK
+
+
 func in_folders(folders: Array) -> Array:
 	var out := []
 	for one in folders:
@@ -982,8 +999,45 @@ func check_all(scenario: Dictionary) -> Dictionary:
 func to_play(scenario: Dictionary) -> Dictionary:
 	var as_read: Variant = JSON.parse_string(writer.to_text(scenario))
 	var made := check_all(as_read if as_read is Dictionary else {})
-	# A campaign of the pack names scenarios that aren't open here.
-	return {"reader": made.reader, "wrong": made.checker.stops(check_name()).filter(func(f: Dictionary) -> bool: return not f.file.begins_with("campaigns/"))}
+	return {"reader": made.reader, "wrong": _what_stops(made.checker, check_name())}
+
+
+## The same on a processor core of its own, because with a large mission it takes long enough to be felt: {"thread", "reader", "checker"}.
+## The two belong to that core until the thread is through, so everything they get is a copy. `ready_to_play` says what came of it.
+func to_play_beside(scenario: Dictionary) -> Dictionary:
+	var reader := as_pack({})
+	for part in ["files", "texts", "campaigns"]:
+		reader.set(part, reader.get(part).duplicate(true))
+	# Everything that loads a script happens here.
+	var checker: RefCounted = load_part.call("format/checker.gd").new()
+	checker.setup(reader, load_part)
+	var beside := {"thread": Thread.new(), "reader": reader, "checker": checker, "name": check_name()}
+	var work: Callable = _check_beside.bind(load_part.call("format/writer.gd").new(), scenario.duplicate(true), reader, checker, check_name())
+	if beside.thread.start(work, Thread.PRIORITY_LOW) != OK:
+		beside.thread = null
+		work.call()
+	return beside
+
+
+static func _check_beside(with: RefCounted, scenario: Dictionary, reader: RefCounted, checker: RefCounted, called: String) -> void:
+	var as_read: Variant = JSON.parse_string(with.to_text(scenario))
+	reader.scenarios = {called: as_read if as_read is Dictionary else {}}
+	checker.check()
+
+
+## Null while it isn't through, and then {"reader", "wrong"} as from `to_play`.
+func ready_to_play(beside: Dictionary) -> Variant:
+	if beside.thread != null:
+		if beside.thread.is_alive():
+			return null
+		beside.thread.wait_to_finish()
+		beside.thread = null
+	return {"reader": beside.reader, "wrong": _what_stops(beside.checker, beside.name)}
+
+
+# A campaign of the pack names scenarios that aren't open here.
+func _what_stops(checker: RefCounted, called: String) -> Array:
+	return checker.stops(called).filter(func(f: Dictionary) -> bool: return not f.file.begins_with("campaigns/"))
 
 
 ## How many of these a scenario may have.

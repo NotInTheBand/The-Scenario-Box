@@ -17,6 +17,8 @@ var results := {}
 
 var _written := {}           # {name: text}, as the files are
 var _waiting := []
+var _beside := {}            # the mission being made ready on another core, see to_play_beside in files.gd
+var _given_up := []          # the same, for a mission that has changed since. Each is kept until its core is through
 var _reader: RefCounted
 var _run: RefCounted
 var _now := ""
@@ -38,6 +40,11 @@ func begin() -> void:
 func stop() -> void:
 	if _run != null:
 		_run.finish()
+	if not _beside.is_empty():
+		_beside.reader.stopped = true
+		_given_up.append(_beside)
+		_beside = {}
+	_given_up = _given_up.filter(func(one: Dictionary) -> bool: return files.ready_to_play(one) == null)
 	_run = null
 	_reader = null
 	_waiting = []
@@ -50,20 +57,29 @@ func start_again() -> void:
 	results = {}
 	if plans.is_empty():
 		return
-	var made: Dictionary = files.to_play(window.desk.edits.scenario)
-	if made.wrong.is_empty():
-		_reader = made.reader
-		_waiting = plans.keys()
-		_untold = true
+	_beside = files.to_play_beside(window.desk.edits.scenario)
 
 
 func is_busy() -> bool:
-	return _run != null or not _waiting.is_empty()
+	return is_getting_ready() or _run != null or not _waiting.is_empty()
+
+
+func is_getting_ready() -> bool:
+	return not _beside.is_empty()
 
 
 ## True once, when the last of them has been played. That can be found out a picture later: the time for one may be over
 ## just as the last run ends.
 func go_on() -> bool:
+	if is_getting_ready():
+		var made: Variant = files.ready_to_play(_beside)
+		if made == null:
+			return false
+		_beside = {}
+		if made.wrong.is_empty():
+			_reader = made.reader
+			_waiting = plans.keys()
+			_untold = true
 	var until := Time.get_ticks_usec() + budget * 1000
 	while is_busy():
 		_a_little(until if budget > 0 else 0)
@@ -238,3 +254,12 @@ func save() -> void:
 
 static func _text(plan: Dictionary) -> String:
 	return JSON.stringify(plan, "", true)
+
+
+# A thread may not outlive what it works on.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		for one in _given_up + ([_beside] if not _beside.is_empty() else []):
+			if one.thread != null:
+				one.reader.stopped = true
+				one.thread.wait_to_finish()

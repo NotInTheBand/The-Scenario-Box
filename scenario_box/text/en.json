@@ -2352,6 +2352,7 @@
   "map.lines.in.no_lines": "No line of theirs is waiting for a clip.",
   "map.lines.in.cant_cut": "There is a long .ogg among them. That kind can't be cut into lines, so save it as .mp3 or .wav.",
   "map.lines.in.no_pauses": "There are fewer pauses in it than lines. Choose whose lines they are, or mark the lines that aren't in the recording.",
+  "map.lines.in.read_aloud": "The voice read “long pause” out loud between the lines. That is cut away here. Next time choose “Older ElevenLabs models” or “Something else” before you copy.",
   "map.lines.in.unused": "Without a line",
   "map.lines.in.nothing_yet": "Nothing is changed until you press the button.",
   "map.lines.in.no_voices": "These are no voices",

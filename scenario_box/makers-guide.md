@@ -262,6 +262,7 @@ You use your own account there. The game connects to nobody: you copy a text, an
 - Press For ElevenLabs and others. The first person who still needs clips is chosen, and the number says how many. One voice speaks one text. Once their clips are in, the next person is chosen by itself.
 - Copy the text, paste it into Text to Speech there, choose a voice and make it in one go. The text asks for a long pause between two lines. Leave those in.
 - Download it as .mp3 or .wav and drop the file onto the editor. It is cut at the pauses, and you see each line with its part. Listen to those with a yellow edge first.
+- If the voice says "long pause" out loud, choose Older ElevenLabs models before you copy. The words are cut away if there are five lines or more.
 - If a part has words too many or too few, move its beginning or its end to the next pause. If a line wasn't spoken at all, press its cross.
 - Nothing changes until you press the button at the bottom, and Ctrl+Z takes it back.
 - Many single clips work, too. Drop all of them at once, or the folder they lie in: they go to the lines in the order in which they were made.

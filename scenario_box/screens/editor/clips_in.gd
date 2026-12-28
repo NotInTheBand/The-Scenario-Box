@@ -187,6 +187,8 @@ func _fill_now() -> void:
 		_rows.add_child(look.paragraph(say("no_lines"), 3, 15, look.WARN))
 	elif clips.together and clips.rows.all(func(r: Dictionary) -> bool: return r.clip < 0):
 		_head.add_child(look.paragraph(say("no_pauses"), 4, 14, look.WARN))
+	if clips.read_aloud:
+		_head.add_child(look.paragraph(say("read_aloud"), 4, 14, look.WARN))
 	if clips.cant_cut():
 		_head.add_child(look.paragraph(say("cant_cut"), 3, 14, look.WARN))
 	if not clips.only.is_empty():

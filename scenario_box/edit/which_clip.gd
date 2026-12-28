@@ -18,6 +18,7 @@ var asked_for := ""                 # whose text the maker copied last, so these
 var texts := []                     # what went out as texts of their own: [{"who", "lines": [names]}], see `went_out`
 var only := {}                      # name of a line -> true: the recording holds one of these texts, so no other line. {} for all
 var together := false               # long recordings with many lines each
+var read_aloud := false             # the words for a pause were spoken, and are left out
 var with_done := false              # also lines that have a clip which fits
 var left_out := {}                  # name of a line -> true: it isn't in the recording
 var rows := []                      # [{"line", "clip", "from", "to"}]: `clip` is -1 for none, `from` and `to` count only for `together`
@@ -134,7 +135,11 @@ func _which_text(whose_lines := []) -> void:
 			if x > 0.7 or tries[k].lines.any(func(l: Dictionary) -> bool: return chosen.has(l.called)):
 				continue                 # so many words don't fit into this time, or another recording has them
 			var made: Dictionary = cut.best(length, gaps, should)
-			x = x * 0.3 + made.off + _pauses_inside(made.pieces, gaps) + tries[k].off
+			var without: Array = cut.said_between(length, gaps, should) if clips.size() == 1 else []
+			if without.is_empty():
+				x = x * 0.3 + made.off + _pauses_inside(made.pieces, gaps) + tries[k].off
+			else:
+				x = cut.best(length, without, should).off + tries[k].off      # the words for a pause were spoken, too
 			if x < least - 0.001:
 				least = x
 				found = k
@@ -252,6 +257,7 @@ func _how_far_off(seconds_: Array, texts: Array) -> float:
 ## Works out anew which clip is which line, from what the maker has said so far.
 func settle() -> void:
 	rows = []
+	read_aloud = false
 	if together:
 		_cut()
 		return
@@ -298,7 +304,13 @@ func _cut() -> void:
 	var who: Array = by_voice.values()
 	var some := lines.filter(func(l: Dictionary) -> bool: return (only.is_empty() or only.has(l.called)) and _counts(l) and ("" in who or (l.who if l.who is String else "") in who))
 	var there := some.filter(func(l: Dictionary) -> bool: return not left_out.has(l.called))
-	var got: Array = cut.pieces(_loud, there.map(func(l: Dictionary) -> float: return lines_gd.seconds_for(l.text)))
+	var should := there.map(func(l: Dictionary) -> float: return lines_gd.seconds_for(l.text))
+	var length: float = _loud.size() * cut.STEP
+	var without: Array = cut.said_between(length, _pauses, should) if clips.size() == 1 else []
+	read_aloud = not without.is_empty()
+	if read_aloud:
+		_pauses = without
+	var got: Array = cut.best(length, _pauses, should).pieces
 	var at := 0
 	for l in some:
 		var row := {"line": l, "clip": -1, "from": 0.0, "to": 0.0}

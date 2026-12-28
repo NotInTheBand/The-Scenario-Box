@@ -152,7 +152,7 @@ func _spoken(texts: Array, rng: RandomNumberGenerator, between := 0.8, speed := 
 				parts.append(part)
 				part = ""
 		for p in parts.size():
-			for i in int(parts[p].length() / speed * 100 * rng.randf_range(0.8, 1.25)):
+			for i in int(parts[p].length() / speed * 100 * (rng.randf_range(0.9, 1.1) if parts[p] == "Long pause." else rng.randf_range(0.8, 1.25))):
 				loud.append(rng.randf_range(0.1, 0.9) if i % 23 > 3 else 0.03)
 			if p < parts.size() - 1:
 				quiet.call(rng.randf_range(0.15, 0.5))
@@ -322,6 +322,40 @@ func test_another_take() -> void:
 	same(c.rows.map(func(r: Dictionary) -> String: return r.line.called), [last.called], "one clip after one copied line goes there")
 	c.take_all()
 	check(c.rows.size() > 1, "or to another, if the maker says so")
+
+
+func test_the_pause_was_read_aloud() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 21
+	var words := "the men wait behind barn until night comes over river and nobody sees them go home, with six trucks full. Bread".split(" ")
+	var cut_right := 0
+	var all := 0
+	var noticed := 0
+	var wrongly := 0
+	for turn in 60:
+		var texts := range(rng.randi_range(5, 20)).map(func(_i: int) -> String: return " ".join(range(rng.randi_range(2, 16)).map(func(_k: int) -> String: return words[rng.randi() % words.size()])) + ".")
+		var talks := {"road": {"lines": texts.map(func(t: String) -> Dictionary: return {"who": "hale", "say": t})}}
+		var with_words := []
+		for t in texts:
+			with_words.append_array([t, "Long pause."])
+		with_words.pop_back()
+		var sound := _spoken(with_words, rng, 0.45)
+		var c := _clips({}, made().lines({"talks": talks}))
+		c.take([_clip("a.mp3", sound.loud.size() / 100.0).merged({"loud": sound.loud}, true)])
+		noticed += int(c.read_aloud)
+		if c.rows.size() < texts.size():
+			c.take_all()
+		for i in texts.size():
+			all += 1
+			var is_: Array = sound.truth[i * 2]
+			cut_right += int(absf(c.rows[i].from - is_[0]) < 0.06 and absf(c.rows[i].to - is_[1]) < 0.06)
+		sound = _spoken(texts, rng, 0.9)
+		c = _clips({}, made().lines({"talks": talks}))
+		c.take([_clip("a.mp3", sound.loud.size() / 100.0).merged({"loud": sound.loud}, true)])
+		wrongly += int(c.read_aloud)
+	print("        pauses read out loud: noticed in %d of 60, %d of %d lines right. Without them suspected in %d" % [noticed, cut_right, all, wrongly])
+	check(noticed >= 54, "words for a pause that were spoken are noticed")
+	same(wrongly, 0, "and never where there are none")
 
 
 func test_long_ogg_is_named() -> void:

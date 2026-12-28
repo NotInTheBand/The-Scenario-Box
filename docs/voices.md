@@ -41,6 +41,8 @@ With a computer voice (365 lines of our own missions in 23 recordings, five voic
 
 A whole campaign (*Hold Your Fire*, seven missions, one recording for each person or text) went through the editor's window like this: 546 of 546 lines got their own piece. Missions of a pack often have lines of the same names, so a text that went out counts only for the mission whose lines say the same (`went_out` in `edit/which_clip.gd`).
 
+A model that doesn't know `[long pause]` reads it out loud. `said_between` in `format/cut.gd` notices the same words between all lines, from five lines on, and cuts them away, and the page says which model to choose the next time. With a computer voice: 80 of 80 lines in four recordings. With made-up loudness it was noticed in 59 of 60, and never suspected where nothing was read out.
+
 A recording may last 10 minutes and have 100 MB. It never lies in the pack, only its pieces do.
 
 ## What is remembered

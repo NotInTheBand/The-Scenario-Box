@@ -1150,12 +1150,28 @@ func _waiting(key: String) -> void:
 	pane.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	pane.offset_top = 108
 	pane.custom_minimum_size.x = 420 * (1.0 + (look.big - 1.0) * 0.6)
-	pane.add_child(look.paragraph(look.say(key), 3, 15, look.INK, 500))
+	var words: Label = look.paragraph(look.say(key), 3, 15, look.INK, 500)
+	if key == "wait.players":
+		var all: VBoxContainer = look.column(10)
+		all.add_child(words)
+		all.add_child(_way_back())
+		pane.add_child(all)
+	else:
+		pane.add_child(words)
 	_wait.add_child(pane)
 	add_child(_wait)
 
 
 # While a battle is made ready: what comes, and how far it is. So nobody looks at half a battlefield, or at the page between two missions.
+# Nobody knows how long another computer takes, so there is a way back while waiting for one.
+func _way_back() -> Button:
+	var stop: Button = look.button(look.say("together.trouble.stop"))
+	stop.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	stop.pressed.connect(func() -> void: said.emit({"m": "leave"}))
+	stop.tree_entered.connect(func() -> void: stop.grab_focus.call_deferred())
+	return stop
+
+
 func _draw_curtain(message: Dictionary) -> void:
 	if message.is_empty():
 		_remove(_curtain)
@@ -1190,13 +1206,8 @@ func _draw_curtain(message: Dictionary) -> void:
 		all.add_child(words)
 		_curtain.set_meta("words", words)
 		if message.part == "join":
-			# Nobody knows how long another computer takes, so there is always a way back.
-			var stop: Button = look.button(look.say("together.trouble.stop"))
-			stop.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-			stop.pressed.connect(func() -> void: said.emit({"m": "leave"}))
 			all.add_child(look.gap(6))
-			all.add_child(stop)
-			stop.grab_focus.call_deferred()
+			all.add_child(_way_back())
 		add_child(_curtain)
 	_curtain.get_meta("words").text = look.say("wait." + str(message.part), {"host": look.plain(message.get("host", ""), 40)})
 	_curtain.get_meta("bar").set_meta("share", clampf(float(message.get("share", 0.0)), 0.04, 1.0))

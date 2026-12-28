@@ -1341,6 +1341,9 @@ func _said_online(message: Dictionary) -> bool:
 			"put_back":
 				return false
 		return true
+	if message.m == "leave" and _playing.has("others") and battle.is_ == battle.Is.LOADING:
+		online.stop_waiting()
+		return true
 	if message.m == "eye_ask":
 		screens.eye_asked(online.ask_eye([]))
 		return true

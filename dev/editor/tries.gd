@@ -6542,7 +6542,7 @@ func _quick_ways() -> void:
 	ok("and those of other editors", w.blank._shown[0][0] is String and w.blank._shown[0][0] == "send")
 	w.blank._find.clear()
 	await t.write("when all the enemies are destroyed by magic")
-	ok("what has only some of the words is there as the closest", not w.blank._shown.is_empty() and w.blank._shown.size() <= w.blank.CLOSEST and _written_labels(w.blank._rows).has(say("blank.closest")))
+	ok("what has only some of the words is there as the closest", not w.blank._shown.is_empty() and w.blank._shown.size() <= w.blank.CLOSEST + 1 and w.blank._shown.back()[0].has(w.blank.OTHERWISE) and _written_labels(w.blank._rows).has(say("blank.closest")))
 	await escape(2)
 	desk.choose([])
 	w.found = []
@@ -8637,7 +8637,7 @@ func _opened_by_answer() -> void:
 	desk.choose(["groups.squad"])
 	w.quick.when_this()
 	await t._wait(0.1)
-	await t.write("surrender")
+	await t.write("white flag")
 	await t.key(KEY_ENTER)
 	await t._wait(0.2)
 	ok("it asks when that happens", w.blank.is_open() and w.blank._find.placeholder_text == say("when.for_step"))

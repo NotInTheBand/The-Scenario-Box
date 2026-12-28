@@ -14,7 +14,7 @@ const MOST_MADE := 40                # goals, people and the like that a host ma
 ## Messages about something that stays on the screen until it's taken away, and what names it.
 const STAYS := {"goal": "goal", "sign": "who", "counter": "counter", "call": "call"}
 const KINDS := {
-	"stage": {"stage": "text"}, "card": {"text": "text", "sub": "text", "seconds": "number"},
+	"stage": {"stage": "text"}, "card": {"text": "text", "sub": "text", "seconds": "number", "names": "names"},
 	"line": {"talk": "text", "line": "number", "who": "text", "name": "text", "side": "text", "say": "text", "by": "text", "kind": "text", "seconds": "number", "gone": "number", "look": "text", "voice": "text", "noises": "yes"},
 	"line_end": {"talk": "text", "line": "number", "cut": "yes"},
 	"ask": {"ask": "number", "talk": "text", "text": "text", "choices": "texts", "default": "number", "until": "number", "seats": "texts"},

@@ -736,12 +736,21 @@ func _share_men() -> void:
 				_m.groups[n]["seat"] = seat
 				_give_to_player(n)
 				_note("", "", "The seat \"%s\" has nobody left, so it gets \"%s\"." % [seat, n])
-				_show({"m": "card", "text": "%s has nobody left" % s.seats[seat].get("name", seat), "sub": ("Some of %s's men listen to them now." % s.seats[from].get("name", from)) if from != "" else "Some of the AI's men listen to them now.",
-					"seconds": 6.0 * _pace(), "to": side})
+				_show({"m": "card", "text": "%s has nobody left" % "{_who}", "sub": "Some of %s's men listen to them now." % "{_other}" if from != "" else "Some of the AI's men listen to them now.",
+					"names": _seat_names(seat, from), "seconds": 6.0 * _pace(), "to": side})
 
 
 func _to_share(groups: Array) -> Array:
 	return groups.filter(func(n): return not s.groups[n].has("people"))
+
+
+# What stands for `{_who}` and `{_other}` in our own sentences about seats. A name can be the key of a text ("@mill.left"), which
+# every screen looks up in its own language. No value of a scenario can be called like that, because their names begin with a letter.
+func _seat_names(who: String, other := "") -> Dictionary:
+	var out := {"_who": s.seats[who].get("name", who)}
+	if other != "":
+		out["_other"] = s.seats[other].get("name", other)
+	return out
 
 
 # Somebody left in the middle, or came back: the others on that side hear who leads those men now.
@@ -750,9 +759,9 @@ func _tell_of_seat(seat: String) -> void:
 	if _m.end != null or _m.t < COMING or _playing(side) == 0:
 		return                             # at the start everybody comes in one after the other
 	var who: String = s.seats[seat].get("name", seat)
-	var message := {"m": "card", "text": "%s has left the battle" % who, "sub": "The AI leads their men now.", "seconds": 6.0 * _pace(), "to": side}
+	var message := {"m": "card", "text": "%s has left the battle" % "{_who}", "sub": "The AI leads their men now.", "names": _seat_names(seat), "seconds": 6.0 * _pace(), "to": side}
 	if _m.seats[seat] == "player":
-		message.text = "%s is back in the battle" % who
+		message.text = "%s is back in the battle" % "{_who}"
 		message.sub = "They lead their own men again."
 		# Who has just come in needs something else first: who they are here, and what to do.
 		var about = s.seats[seat].get("about", "")
@@ -766,7 +775,8 @@ func _tell_of_seat(seat: String) -> void:
 		if next == "leave_out":
 			message.sub = "Their men leave with them."
 		elif s.seats.has(next):
-			message.sub = "Their men listen to %s now." % s.seats[next].get("name", next)
+			message.sub = "Their men listen to %s now." % "{_other}"
+			message.names = _seat_names(seat, next)
 	_show(message)
 
 

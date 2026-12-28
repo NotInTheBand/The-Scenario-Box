@@ -147,7 +147,7 @@ Deaths aren't reported one by one. The engine sees them in `facts`.
 | `m` | Also in it | Meaning |
 | --- | --- | --- |
 | `stage` | `stage` | A new stage began |
-| `card` | `text`, `sub`, `seconds` | Title across the screen |
+| `card` | `text`, `sub`, `seconds`, `names` | Title across the screen. `names` is there in our own sentences about seats, such as `{_who} has left the battle`: `{"_who": "@mill.left"}`. Each screen looks these names up in its own language and fills them in after the sentence was translated |
 | `line` | `talk`, `line` (from 1), `who`, `say`, `by`, `kind`, `seconds`, `gone`, `look`, `voice`, `noises` | Someone speaks. `who` is the person who really speaks, also when they stand in for someone dead. `seconds` is for the text; the engine doesn't know how long a voice is, see below. Only for whoever comes in the middle of a line, `gone` says how many seconds of it are over, and `seconds` how many are left |
 | `line_end` | `talk`, `line`, `cut` | Take it away. `cut` is true if it was broken off |
 | `ask` | `ask` (a number), `talk`, `text`, `choices` (texts, in order), `default` (the choice that counts when nobody answers, from 1), `until` (battle time), `seats` (who may answer) | A choice is open |

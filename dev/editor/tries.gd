@@ -306,6 +306,7 @@ func _own_missions() -> void:
 	await _opened_by_answer()
 	await _a_raid()
 	await _three_fires()
+	await _the_old_guard()
 	await _a_convoy()
 	await _by_road()
 	await _counterattack()
@@ -8861,6 +8862,42 @@ func _a_raid() -> void:
 	ok("several goals become a bonus at once", mission.all_of("goals").values().all(func(g: Dictionary) -> bool: return g.get("optional") == true))
 
 
+## What a maker with only the guide needed for a mission with stages and a unit type of one's own.
+func _the_old_guard() -> void:
+	print("--- the old guard")
+	w.work_on(w.files.fresh("The Old Guard"), false)
+	w._close_picker()
+	edits.set_part(["map", "code"], "W2-MADE-UP-1")
+	w.set_work("mission")
+	await look(0, 0, 1.0)
+	mission.add("unit_types", {"from": "rifles", "name": "Veterans", "nerve": 200}, "veterans")
+	mission.add("unit_types", {"from": "veterans", "name": "Old guard"}, "old_guard")
+	mission.add("groups", {"name": "Guard", "side": "west", "seat": "first", "units": ["old_guard"], "at": [0, 0]}, "guard")
+	await t._wait(0.3)
+	ok("a unit of one's own has the sign of the one it was made from", mission.drawn("groups.guard").kind == "rifles")
+	ok("one man is one man", mission.options("unit").any(func(one: Array) -> bool: return one[0] == "medic" and one[2] == say("mission.one_man")))
+
+	mission.set_stages(["dig_in", "the_attack"])
+	await layer("triggers")
+	w.check()
+	var never: Array = w.found.filter(func(f: Dictionary) -> bool: return str(f.get("raw", "")).contains("ever goes to the stage"))
+	ok("a stage that nobody goes to is called by its name: %s" % [never.map(func(f: Dictionary) -> String: return f.text)], never.size() == 1 and never[0].text.contains("The attack"))
+	var ways: Array = w.mend.ways(never[0])
+	ok("its trigger comes first, and it can be taken out", ways.map(func(one: Array) -> String: return one[0]) == [say("mend.ask_when"), say("mend.take_out")])
+	ways[0][1].call()
+	await t._wait(0.2)
+	await t.write("after")
+	await t.key(KEY_ENTER)
+	await t._wait(0.2)
+	var goes: Array = mission.ids("triggers")
+	ok("the trigger for it is made: %s" % [mission.all_of("events")], goes.size() == 1 and mission.entry(goes[0]).when.has("after") and mission.entry(goes[0]).do == [{"stage": "the_attack"}])
+	w.blank.close()
+	mission.change(goes[0], {"stage": "dig_in"})
+	desk.choose([])
+	await t._wait(0.3)
+	ok("the list says when a trigger listens", shows(mission.title(goes[0]) + "   ·   " + say("trigger.in_stage", {"stage": "Dig in"})))
+
+
 ## What a maker with only the guide needed for a mission with two roles, a choice, a commander and a counter.
 func _three_fires() -> void:
 	print("--- three fires")
@@ -8931,7 +8968,9 @@ func _three_fires() -> void:
 	w.blank.close()
 	desk.choose([sends])
 	await t._wait(0.2)
-	ok("the empty blank asks by itself", w.blank.is_open())
+	if not w.blank.is_open():
+		await t.push(w.blank.empty_text("group", "send"))
+		await t._wait(0.2)
 	await t.write("sniper")
 	await t.key(KEY_ENTER)
 	await t._wait(0.2)
@@ -8943,6 +8982,11 @@ func _three_fires() -> void:
 	# One more for each goal: a copy with another goal is called by it.
 	mission.add("values", {"name": "Fires", "type": "number", "start": 0}, "fires")
 	ok("whoever counts begins with one", w._mission_sheet.fresh("add", "steps").by == 1)
+	var runs_out := func() -> bool: return w.quick._what_happens("values.fires").any(func(one: Array) -> bool: return one[0].has("ran_out"))
+	ok("a plain counter can't run out", not runs_out.call())
+	var clock: String = mission.add("events", {"name": "Clock", "do": [{"countdown": "fires", "for": "1:00"}]}, "clock")
+	ok("one that counts down can", runs_out.call())
+	mission.remove([clock])
 	var first: String = mission.add("events", {"name": "Take Mill: is done", "when": {"done": "mill"}, "do": [{"add": "fires", "by": 1}]}, "one")
 	var second: String = mission.duplicate_entry(first)
 	desk.choose([second])

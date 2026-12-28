@@ -428,7 +428,10 @@ func _rounds(f: Dictionary, _name: String) -> Array:
 
 
 func _stage_out(_f: Dictionary, name: String) -> Array:
-	return [[say("take_out"), func() -> void: mission.set_stages(mission.stages().filter(func(one: Variant) -> bool: return one != name))]] if mission.uses_stage(name).is_empty() else []
+	var out := [[say("ask_when"), func() -> void: window.quick.ask_when("stages." + name)]]
+	if mission.uses_stage(name).is_empty():
+		out.append([say("take_out"), func() -> void: mission.set_stages(mission.stages().filter(func(one: Variant) -> bool: return one != name))])
+	return out
 
 
 # --- Goals and values

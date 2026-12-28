@@ -64,6 +64,7 @@ It ends with "All tries passed." or names what failed, and the exit code says th
   - `ground_stays` (the map doesn't move under the mouse)
   - `a_raid` (a charge, staying unseen, losing nobody)
   - `three_fires` (a group for an answer, a post for a squad without names, a counter, a goal that opens later)
+  - `the_old_guard` (stages, a unit type of one's own)
   - `by_itself` (the dry run plays the players' part)
   - `written_line_by_line` (a new talk from its first line on)
   - `broken_silence` (words put on the players' way where a dry run was silent)

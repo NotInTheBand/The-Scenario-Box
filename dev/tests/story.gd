@@ -1862,8 +1862,9 @@ func test_goals() -> void:
 func test_everybody_has_to_be_there() -> void:
 	for share in ["any", "half", "all"]:
 		var p := play({"ends_by": "events", "goals": {"out": {"do": "reach", "place": "hill", "share": share, "text": "Out"}}})
-		var ours: Array = p.s.groups.keys().filter(func(n: String) -> bool: return p.s.groups[n].side == "west" and p.e.about_group(n).get("owner") == "player")
 		p.run(1)
+		var ours: Array = p.e.s.groups.keys().filter(func(n: String) -> bool: return p.e.s.groups[n].side == "west" and p.e.about_group(n).get("owner") == "player")
+		check(not ours.is_empty(), "somebody is led by the players")
 		p.f.places["west hill"] = 1
 		for n in ours:
 			p.f.places[n + " hill"] = 1 if n == ours[0] else 0

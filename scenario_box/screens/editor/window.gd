@@ -79,6 +79,8 @@ func _as_shown(name: String) -> String:
 	for part in ["people", "groups", "places", "goals", "talks", "events", "values", "posts", "seats", "unit_types"]:
 		if desk.edits != null and mission.all_of(part).has(name):
 			return desk.title_of("%s.%s" % [part, name])
+	if desk.edits != null and name in mission.stages():
+		return mission.shown("stage", name)
 	return _say("field." + name) if look.words.has("map.field." + name) else name
 
 
@@ -2117,7 +2119,7 @@ func _draw_tile(on: Control, which: String, kind: String) -> void:
 	on.draw_rect(paper, symbols.paper())
 	var middle := paper.get_center()
 	if which == "groups":
-		symbols.group(on, {"kind": kind, "side": desk.side}, middle, 0.35)
+		symbols.group(on, {"kind": mission.kind_of_unit(kind), "side": desk.side}, middle, 0.35)
 		return
 	var layer: String = "places" if which in ["areas", "routes"] else which
 	var entry: Dictionary = desk.map_data.fresh(layer, "path" if which == "routes" else kind, Vector2.ZERO)

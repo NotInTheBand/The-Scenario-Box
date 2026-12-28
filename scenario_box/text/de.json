@@ -1469,7 +1469,7 @@
   "map.trigger.off": "Zuerst aus",
   "map.trigger.stage": "Nur im Abschnitt",
   "map.trigger.any_stage": "immer",
-  "map.trigger.in_stage": "Nur in {stage}",
+  "map.trigger.in_stage": "Nur in „{stage}“",
   "map.step.condition": "Bedingung",
   "map.step.step": "Schritt",
   "map.step.empty": "Noch zu wählen.",

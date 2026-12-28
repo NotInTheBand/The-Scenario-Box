@@ -578,7 +578,7 @@ func choose_face(near: Rect2, done: Callable) -> void:
 	for f in files.faces():
 		all.append([f.file, say("face." + f.name), "", say("face.of." + f.of), _our_face.bind(f.file), say("face.also." + f.name)])
 	window.blank.choose_from(near, all, say("face.search"), func(file: String) -> void:
-		_when_saved(func() -> void:
+		when_saved(func() -> void:
 			var came: String = files.add_face(file)
 			files.look_again()
 			if came != "":

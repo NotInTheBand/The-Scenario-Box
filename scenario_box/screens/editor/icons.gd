@@ -118,7 +118,7 @@ const SIGNS := {
 
 ## Which sign goes before a condition or step. A word that isn't here has the sign of its heading, `HEADINGS`.
 const WORDS := {
-	"steps": {"wait": "clock", "wait_until": "clock", "music": "music", "event": "triggers", "cancel": "stop", "stage": "campaign", "expect": "clock", "end": "endings",
+	"steps": {"wait": "clock", "wait_until": "clock", "music": "music", "next_track": "music", "music_loudness": "music", "sound": "sound", "stop_sound": "stop", "event": "triggers", "cancel": "stop", "stage": "campaign", "expect": "clock", "end": "endings",
 		"if": "branch", "repeat": "again", "each": "again", "while": "again", "return": "stop", "break": "stop", "aside": "branch", "talk": "talks", "card": "words", "mark": "arrived",
 		"look": "look", "explode": "fire", "fire": "fire", "collapse": "changes", "lay_mines": "mines", "smoke": "smoke", "show": "eye", "hide": "eye_off", "send": "send", "order": "order",
 		"owner": "hand_over", "may_lead": "hand_over", "put": "arrived", "remove": "gone", "kill": "gone", "warn": "notices", "protect": "shield", "resupply": "ammunition", "revive": "wounded",
@@ -131,7 +131,7 @@ const WORDS := {
 }
 ## Of the ready-made triggers (ready.gd), and of the goals that are offered.
 const READY := {"waves": "again", "ambush": "eye_off", "alarm": "notices", "help": "shield", "chance": "dice", "call_in": "choice", "shells": "fire", "smoke": "smoke", "clock": "countdown",
-	"rescue": "people", "charge": "charge", "exit": "enter", "all_gone": "gone", "opening": "talks", "question": "choice"}
+	"rescue": "people", "charge": "charge", "exit": "enter", "all_gone": "gone", "opening": "talks", "question": "choice", "fight_music": "music", "warning": "sound"}
 const GOALS := {"take": "country.starts", "hold": "shield", "reach": "arrived", "destroy": "gone", "keep_alive": "groups", "survive": "clock", "story": "triggers"}
 const HEADINGS := {"On the way": "clock", "People speak": "talks", "On the map": "areas", "Groups": "groups", "Goals": "goals", "Switches": "values", "Your own steps": "own", "Time": "clock",
 	"Places": "areas", "People": "people", "Players": "seats", "Talks": "talks", "Together": "both"}

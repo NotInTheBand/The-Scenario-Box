@@ -2769,6 +2769,8 @@
   "map.menu.rename": "Rename",
   "map.menu.used": "Where is it used?",
   "map.menu.step_after": "Add a step after it",
+  "map.mend.for_both": "It's for both",
+  "map.mend.for_one": "Only for {side}",
   "map.mend.gap": "Leave a gap for the road",
   "map.mend.there_at_once": "There from the start",
   "map.mend.ask_when": "When something happens…",

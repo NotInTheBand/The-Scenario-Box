@@ -7922,6 +7922,18 @@ func _for_the_other_side() -> void:
 	ok("its tank comes later, too", mission.entry("groups.east_tank").get("waits") == true)
 	ok("nothing is wrong with them", w.found.filter(func(f: Dictionary) -> bool: return f.level == "error").is_empty())
 	ok("West's own stays as it was", mission.entry(once).do[0].send == "west_tank" and mission.entry("goals.west_tank_goal").side == "west" and edits.scenario.sides.keys() == ["west", "east"])
+	mission.add("events", {"name": "Seen by both", "when": {"after": "0:30"}, "do": [{"wait": "0:02"}, {"card": "Look"}]}, "seen_by_both")
+	mission.add("talks", {"kind": "story", "lines": [{"who": "observer", "say": "Listen."}]}, "listen")
+	mission.put_in("events.seen_by_both", "do.2", {"talk": "listen"})
+	w._wait_check = 0.0
+	await t._wait(0.6)
+	for one in [["events.seen_by_both", 0, "everyone"], ["talks.listen", 2, "east"]]:
+		var found: Array = w.found.filter(func(f: Dictionary) -> bool: return f.get("id") == one[0] and str(f.get("raw")).contains("Both sides get this"))
+		ok("a way out is offered for %s" % one[0], found.size() == 1 and w.mend.ways(found[0]).size() == 3)
+		if found.size() == 1:
+			w.mend.ways(found[0])[one[1]][1].call()
+	ok("they say for whom it is: %s" % [mission.entry("events.seen_by_both")], mission.entry("events.seen_by_both").do[1].get("to") == "everyone" and mission.entry("talks.listen").get("heard_by") == "east")
+	mission.remove(["events.seen_by_both", "talks.listen"])
 	await _through_for_both()
 
 

@@ -272,11 +272,6 @@ func _nobody_plays(f: Dictionary, _name: String) -> Array:
 	return [[say("trigger_plays"), func() -> void: _trigger("mend.talk_begins", {"what": mission.title(id)}, SOON, {"talk": mission.name_of(id)})]] if _is_there(id) else []
 
 
-func _no_way_there(f: Dictionary, name: String) -> Array:
-	var id := str(f.get("id", ""))
-	return ([[window._say("ending.leads"), func() -> void: window.quick.ask_what_happens(window.quick._middle(), {"end": mission.name_of(id)})]] if _is_there(id) else []) + _take_out(f, name)
-
-
 # Two players against each other. `key` is the field that says for whom it is: a talk's or a step's.
 func _who_sees(f: Dictionary, key: String) -> Array:
 	var id := str(f.get("id", ""))
@@ -325,6 +320,11 @@ func _no_music_yet(f: Dictionary, _name: String) -> Array:
 func _take_out(f: Dictionary, _name: String) -> Array:
 	var id := str(f.get("id", ""))
 	return [[say("delete"), func() -> void: mission.remove([id])]] if _is_there(id) else []
+
+
+func _no_way_there(f: Dictionary, name: String) -> Array:
+	var id := str(f.get("id", ""))
+	return ([[window._say("ending.leads"), func() -> void: window.quick.ask_what_happens(window.quick._middle(), {"end": mission.name_of(id)})]] if _is_there(id) else []) + _take_out(f, name)
 
 
 func _turned_off(f: Dictionary, _name: String) -> Array:

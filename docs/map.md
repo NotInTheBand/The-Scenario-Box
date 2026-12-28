@@ -82,9 +82,21 @@ A line has `points`, a spot has `at`.
 
 They are drawn on the ground. They aren't hollows, and give no cover.
 
+### `across`: a size of its own
+
+`"map": { "code": "...", "across": 3200 }` is a map 3,200 m from edge to edge: a whole number from 800 to 4,000. Without it the map is as large as its code says, 1,120, 1,452 or 2,236 m, so older scenarios stay as they were. Maps are always square, and (0, 0) stays in the middle.
+
+- The limits are in `words.json` under `across`. 4,000 m is where Defilade itself ends. Above `known` nobody is stopped, only told: more land takes longer to load and to work out, for everybody in a match.
+- A map can come out up to 7 m narrower than its number. `half_of` in `map_data.gd` knows the exact edge. Ask only there.
+- The land of the code lies in the middle and doesn't grow. What is around it is empty until it is drawn: `edit/own_land.gd` makes land for a new map (`roll`) and around one that is there (`around`).
+- A survey of such a map has `across`, too. Whether a survey belongs to a map is asked with `is_map_of`, because two sizes of one code are two maps.
+- One big city can't have a size of its own, because nothing can be drawn there.
+- `game/maps.gd` hands the size to the game before anything is built (`_give_size`). If an update took that away (`SIZE_NEEDS`), only these maps are off, with the reason.
+- Tried with the game's own map maker outside the game (December 2026), without its models. **Not tried in the real game:** how long one takes to load there, how many pictures a second it has, and how far soldiers find their way.
+
 ### `country`: land of your own
 
-`null` or missing: all of it comes from the code. Otherwise **each part that is missing comes from the code, and each part that is there means exactly this and nothing from the code**, also when it is empty. Size, season and weather always come from the code. Drawing some parts can change others that still come from the code, such as bridges, woods and plateaus. To keep one, take it over as well.
+`null` or missing: all of it comes from the code. Otherwise **each part that is missing comes from the code, and each part that is there means exactly this and nothing from the code**, also when it is empty. Season and weather always come from the code, and so does the size, unless `across` says another one. Drawing some parts can change others that still come from the code, such as bridges, woods and plateaus. To keep one, take it over as well.
 
 ```json
 "country": {

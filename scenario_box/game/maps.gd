@@ -15,6 +15,14 @@ const NEEDS := {
 	"core/load_slices.gd": ["slice_us"],
 	"modes/campaign_build.gd": ["slice_us"],
 }
+## What a map with a size of its own needs besides.
+const SIZE_NEEDS := {
+	"world/arena.gd": ["half", "town_half", "way", "next_plan"],
+	"world/way_field.gd": ["setup"],
+	"world/front_stage.gd": ["front", "sector"],
+	"world/campaign_front.gd": ["plan_for"],
+	"core/match_config.gd": ["campaign_half"],
+}
 ## Settings of a new map: our name, the game's name, its words, and the choices. An empty list of choices is
 ## a number whose highest value depends on the size of the map.
 const SETTINGS := [
@@ -37,6 +45,7 @@ const AUTUMN_V2 := 3                    # a fourth season for us, in Defilade 0.
 var field                       # field.gd
 var maker                       # country.gd
 var map_data                    # map_data.gd, for how much a map may have
+var own_land                    # edit/own_land.gd, the land for a new map with a size of its own. Null if there can't be one
 var asks_later := true          # so that the window can show that it is waiting
 
 var _waiting := {}              # kind of question -> the newest one
@@ -49,6 +58,8 @@ var only_look := false           # the walk view takes trees off a field in its 
 var _to_lay := {}                # the fields of the map that is on its way
 var _fords                      # fords.gd, null if there can't be any
 var _drawn := {}                # what is to be drawn while a battle is loaded
+var _half := 0.0                 # of the map that is on its way, if it has a size of its own
+var _on_way := false             # the map is loaded now, and ours didn't take its place yet
 var _was := []                  # what is switched while a drawn map is loaded, as it was before
 var _left_out := []             # what of a drawn map is too much or too far away
 
@@ -83,6 +94,13 @@ func setup(load_part: Callable, field_, map_data_ = null) -> bool:
 		_no_fields = _lost.bind(fields_script.NEEDS, fields_script.PARTS)
 		if missing_fields().is_empty():
 			fields = fields_script.new()
+	var land = load_part.call("edit/own_land.gd")
+	var checker = load_part.call("format/map_check.gd")
+	if land is GDScript and checker is GDScript and map_data != null and missing_size().is_empty():
+		own_land = land.new()
+		own_land.map_data = map_data
+		own_land.checker = checker.new()
+		own_land.checker.setup(map_data)
 	return true
 
 
@@ -109,6 +127,11 @@ func missing_fords() -> Array:
 ## The same for fields.
 func missing_fields() -> Array:
 	return _no_fields.call() if _no_fields.is_valid() else []
+
+
+## The same for a map with a size of its own.
+func missing_size() -> Array:
+	return _lost(SIZE_NEEDS, {})
 
 
 func _lost(needs: Dictionary, parts: Dictionary) -> Array:
@@ -150,7 +173,10 @@ func _answer(kind: String, message: Dictionary) -> Dictionary:
 	elif kind == "look_up":
 		out = roll({}, str(message.get("code", "")))
 	elif kind == "roll":
-		out = roll(message.get("settings", {}), str(message.get("code", "")))
+		if str(message.get("code", "")) == "" and is_own_size(message.get("settings", {})):
+			out = _roll_own(message.settings, message.like if message.get("like") is Dictionary else {})
+		else:
+			out = roll(message.get("settings", {}), str(message.get("code", "")))
 	elif kind == "survey":
 		var got := survey(message.get("map", {}))
 		out = got if got.has("m") else {"m": "surveyed", "survey": got}
@@ -172,6 +198,11 @@ static func _no(text: String) -> Dictionary:
 ## The choices for a new map. How many towns fit depends on what was chosen already.
 func rows(chosen: Dictionary) -> Array:
 	var out := []
+	if is_own_size(chosen):
+		var size := {"name": "size", "text": "Size", "usual": 0, "choices": []}
+		for i in SETTINGS[0][3].size():
+			size.choices.append({"value": i, "text": SETTINGS[0][3][i]})
+		return [map_data.with_own_sizes(size), own_land.row("land", "Land", "own", [["own", "New land"], ["empty", "Empty land"]])] + own_land.rows(chosen.get("land") == "empty")
 	var now = _settings(chosen)
 	for r in SETTINGS:
 		if not _has(now, r):
@@ -187,7 +218,14 @@ func rows(chosen: Dictionary) -> Array:
 			choices.append({"value": AUTUMN_V2, "text": "Realistic autumn"})
 		if choices.size() > 1:
 			out.append({"name": r[0], "text": "Mountains" if r[0] == "hills" and maker.is_autumn_v2(now) else r[2], "choices": choices, "usual": r[4]})
+			if r[0] == "size" and own_land != null:
+				map_data.with_own_sizes(out[-1])
 	return out
+
+
+## Sizes that no code of the game has are numbers of metres from edge to edge.
+func is_own_size(chosen: Dictionary) -> bool:
+	return own_land != null and (chosen.get("size") is int or chosen.get("size") is float) and chosen.size > SETTINGS[0][3].size()
 
 
 ## The game lowers what doesn't fit, so ask for a lot and see what is left.
@@ -245,6 +283,24 @@ func roll(chosen: Dictionary, code := "") -> Dictionary:
 	return {"m": "rolled", "code": kept.code(), "settings": _chosen(kept), "survey": _survey_of(kept, {})}
 
 
+## A map of another size than the game's own. The code only says which season it is, and all of the land is ours. The game tells
+## which houses it would build in the towns. `like` is a land that only gets another season or light.
+func _roll_own(chosen: Dictionary, like: Dictionary) -> Dictionary:
+	var made: Dictionary = own_land.in_light(like, str(chosen.get("season", "W")), chosen.get("dusk") is int and chosen.dusk == 1) if not like.is_empty() else {}
+	if made.is_empty():
+		made = own_land.roll(chosen, map_data.size_in_range(int(chosen.size)), randi_range(1, MOST_SEED))
+	var s = theirs("world/map_gen.gd").from_code(made.code)
+	if s == null:
+		return _no("This version of Defilade can't have maps of this size.")
+	var kept = theirs("world/map_gen.gd").played(s)
+	var across: int = map_data.across_of(made)
+	maker.own = {}
+	var out := _survey_of(kept, in_order(made.country, [], Callable(), _reach(kept, across)), across)
+	out.country = made.country
+	out["own"] = true
+	return {"m": "rolled", "code": kept.code(), "settings": chosen, "survey": out}
+
+
 # --- What a map looks like -----------------------------------------------------------------------------
 
 ## The survey of `map` from a scenario, or a "problem" message.
@@ -254,14 +310,20 @@ func survey(map: Dictionary, sides := []) -> Dictionary:
 	if s == null:
 		return _no("Defilade doesn't know the map code \"%s\"." % str(map.get("code", "")).left(40))
 	var country = map.get("country")
+	var across: int = map_data.across_of(map) if map_data != null else 0
+	if across > 0 and not _can_draw(s):
+		return _no("This kind of map can't have a size of its own: it is one big city.")
 	if maker.is_drawn(country):
 		if not _can_draw(s):
 			return _no("Nothing can be drawn on this kind of map: it is one big city.")
-		country = in_order(country, sides, Callable(), _reach(s))
+		country = in_order(country, sides, Callable(), _reach(s, across))
 		maker.own = map
 	else:
 		country = {}
-	return _survey_of(gen.played(s), country)
+	var out := _survey_of(gen.played(s), country, across)
+	if across > 0 and map_data.is_all_drawn(map):
+		out["own"] = true
+	return out
 
 
 ## What the land of the running battle looks like, whoever started it. {} if that can't be told. Takes a moment, so ask once.
@@ -271,6 +333,10 @@ func survey_now() -> Dictionary:
 	if not missing(true).is_empty() or stage.front == null or gen.active == null:
 		return {}
 	maker.problems = []
+	# A map can have a size of its own, and then only the battlefield knows it.
+	var arena = field.game().get("arena")
+	var usual: float = gen._map_rect_of(stage.front, gen.active).size.x * 0.5
+	maker.half = arena.half if is_instance_valid(arena) and absf(arena.half - usual) > 5.0 else 0.0
 	var out: Dictionary = maker.survey(stage.front, gen.active)
 	out["code"] = gen.active.code()      # it begins with the season, which decides the colours
 	return out
@@ -281,13 +347,14 @@ func _can_draw(settings) -> bool:
 	return not settings.get("urban") and not settings.get("east") and not settings.get("wild")
 
 
-func _survey_of(settings, country: Dictionary) -> Dictionary:
+func _survey_of(settings, country: Dictionary, across := 0) -> Dictionary:
 	var gen: GDScript = theirs("world/map_gen.gd")
 	var code: String = settings.code()
 	if maker.is_autumn_v2(settings):
 		settings = settings.duplicate()         # `draw` changes them
 	var front = gen.front_for(settings)
 	maker.problems = []
+	maker.half = map_data.half_across(across) if across > 0 else 0.0
 	if not country.is_empty():
 		var was: Array = gen._switches()
 		gen._set_switches(settings)
@@ -298,6 +365,8 @@ func _survey_of(settings, country: Dictionary) -> Dictionary:
 		out.problems = _left_out + out.problems
 	out["code"] = code
 	out["game"] = version()
+	if across > 0:
+		out["across"] = across
 	return out
 
 
@@ -317,7 +386,9 @@ func _limits() -> Dictionary:
 
 
 ## How far from the middle something may lie on this map.
-func _reach(settings) -> float:
+func _reach(settings, across := 0) -> float:
+	if across > 0:
+		return map_data.half_across(across) + maker.OUTSIDE
 	var halves: Dictionary = map_data.w.get("halves", {}) if map_data != null else {}
 	return float(halves.get(settings.code().substr(1, 1), maker.FARTHEST - maker.OUTSIDE)) + maker.OUTSIDE
 
@@ -383,19 +454,25 @@ func begin(scenario: Dictionary, say := Callable(), ready := false) -> String:
 		end()
 	var map: Dictionary = scenario.get("map", {})
 	var sides = scenario.get("sides")
-	if not maker.is_drawn(map.get("country")):
+	var across: int = map_data.across_of(map) if map_data != null else 0
+	if not maker.is_drawn(map.get("country")) and across == 0:
 		return ""
 	var lost := missing(true)
 	if not lost.is_empty():
 		log_line.emit("Missing in this version of the game: " + ", ".join(lost))
 		return "This version of Defilade has changed, and The Scenario Box can't build drawn maps in it yet. An update of the mod is needed."
+	if across > 0 and not missing_size().is_empty():
+		log_line.emit("Missing in this version of the game: " + ", ".join(missing_size()))
+		return "This version of Defilade has changed, and The Scenario Box can't give a map a size of its own in it yet. An update of the mod is needed."
 	var s = theirs("world/map_gen.gd").from_code(str(map.get("code", "")))
 	if s == null or not _can_draw(s):
 		return "Nothing can be drawn on this kind of map: it is one big city."
 	# First, because it forgets what was drawn before.
 	if not ready:
 		get_ready()
-	_drawn = in_order(map.country, first_first(sides), say, _reach(s))
+	_drawn = in_order(map.country, first_first(sides), say, _reach(s, across)) if maker.is_drawn(map.get("country")) else {}
+	_half = map_data.half_across(across) if across > 0 else 0.0
+	_on_way = true
 	_to_lay = _drawn.get("fields", {})
 	maker.own = map
 	field.tree.process_frame.connect(_look)
@@ -427,13 +504,21 @@ func _look() -> void:
 		return
 	var country := _drawn
 	_drawn = {}
+	_on_way = false
 	field.tree.process_frame.disconnect(_look)
 	# The load goes on at its usual pace, which the game sets in both places. `end` gives each its own again.
 	theirs("core/load_slices.gd").slice_us = _was[0]
 	theirs("modes/campaign_build.gd").slice_us = _was[0]
 	if maker.is_autumn_v2(gen.active):
 		gen.active = gen.active.duplicate()     # the game keeps the settings of a code for the next time
-	maker.draw(stage.front, gen.active, country)
+	maker.half = _half
+	if not country.is_empty():
+		maker.draw(stage.front, gen.active, country)
+	else:
+		maker.problems = []
+		maker.fords = []
+		maker.lakes = []
+		maker.banks = []
 	if _fords != null and not _fords.wait_for(field.game().get("arena"), maker.fords, maker.lakes, maker.banks):
 		log_line.emit(_fords.why)
 	for p in _left_out + maker.problems:
@@ -443,6 +528,18 @@ func _look() -> void:
 	theirs("world/water.gd").next_net = []
 	var g: Node = field.game()
 	stage.stage(g, g.cfg, "onemap", gen.active.seed, 0, 0.0)
+	if _half > 0.0:
+		_give_size(stage, g)
+
+
+## Nothing is built yet, so whatever keeps the size gets ours.
+func _give_size(stage: GDScript, g: Node) -> void:
+	g.cfg.campaign_half = _half
+	theirs("world/arena.gd").next_plan = stage.front.plan_for.bind(stage.sector, 0, {}, [], _half)
+	var arena = g.get("arena")
+	arena.half = _half
+	arena.town_half = _half
+	arena.way.setup(_half)
 
 
 ## After the map is loaded, or when it can't be. True if the drawn land is what was built.
@@ -457,7 +554,8 @@ func shape(map: Dictionary, survey: Dictionary) -> String:
 
 
 func end() -> bool:
-	var good := _drawn.is_empty()
+	var good := not _on_way
+	_on_way = false
 	_drawn = {}
 	var lay := _to_lay
 	_to_lay = {}

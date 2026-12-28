@@ -4,14 +4,11 @@ extends Node
 
 signal told(message: Dictionary)
 
-const LAYERS := ["towns", "roads", "rivers", "woods", "plateaus", "hills", "lakes", "fords", "fields", "starts"]
-const SEASONS := {"W": "Winter", "A": "Autumn", "D": "Desert"}
 const SIZES := {1: "1.1 km", 2: "1.5 km", 3: "2.2 km"}
-const FEW := ["Few", "Some", "Many"]
 const AROUND_TOWN := 60.0            # metres past the edge of a town where its last houses stand
 
 var atlas: RefCounted                # format/atlas.gd
-var own_land: RefCounted
+var own_land: RefCounted             # edit/own_land.gd
 var map_data: RefCounted
 var walk: Node                       # game/walk.gd, with our own view in the game's place
 var say: Callable                    # our own words
@@ -58,32 +55,17 @@ func rows(chosen: Dictionary) -> Array:
 	var kinds := [["own", "New land"], ["empty", "Empty land"]]
 	if not seen.is_empty():
 		kinds.append(["seen", "Seen in Defilade"])
-	var out := [_row("land", "Land", "own", kinds)]
+	var out := [own_land.row("land", "Land", "own", kinds)]
 	if chosen.get("land", "own") == "seen" and not seen.is_empty():
-		out.append(_row("map", "Map", seen[0], seen.map(func(code: String) -> Array: return [code, _in_words(code)])))
+		out.append(own_land.row("map", "Map", seen[0], seen.map(func(code: String) -> Array: return [code, _in_words(code)])))
 		return out
-	out.append(_row("size", "Size", 2, SIZES.keys().map(func(n: int) -> Array: return [n, SIZES[n]])))
-	out.append(_row("season", "Season", "W", SEASONS.keys().map(func(n: String) -> Array: return [n, SEASONS[n]])))
-	out.append(_row("dusk", "Time of day", 0, [[0, "Day"], [1, "Dusk"]]))
-	if chosen.get("land", "own") == "own":
-		out.append(_row("towns", "Towns", 1, _numbered(FEW)))
-		out.append(_row("rivers", "Rivers", 1, _numbered(["None", "One", "Two"])))
-		out.append(_row("hills", "High ground", 1, _numbered(["None", "Some", "Much"])))
-		out.append(_row("woods", "Woods", 1, _numbered(FEW)))
-	return out
+	out.append(map_data.with_own_sizes(own_land.row("size", "Size", 2, SIZES.keys().map(func(n: int) -> Array: return [n, SIZES[n]]))))
+	return out + own_land.rows(chosen.get("land", "own") != "own")
 
 
-static func _row(name: String, text: String, usual: Variant, choices: Array) -> Dictionary:
-	return {"name": name, "text": text, "usual": usual, "choices": choices.map(func(c: Array) -> Dictionary: return {"value": c[0], "text": c[1]})}
-
-
-static func _numbered(texts: Array) -> Array:
-	return range(texts.size()).map(func(i: int) -> Array: return [i, texts[i]])
-
-
-static func _in_words(code: String) -> String:
+func _in_words(code: String) -> String:
 	var size: Variant = SIZES.get(code.substr(1, 1).to_int())
-	return "%s, %s: %s" % [SEASONS[code[0]], size, code] if SEASONS.has(code[0]) and size != null else code
+	return "%s, %s: %s" % [own_land.SEASONS[code[0]], size, code] if own_land.SEASONS.has(code[0]) and size != null else code
 
 
 func _roll(message: Dictionary) -> Dictionary:
@@ -93,19 +75,13 @@ func _roll(message: Dictionary) -> Dictionary:
 		var code: String = typed if typed != "" else str(settings.get("map", ""))
 		var survey: Dictionary = atlas.of_code(code)
 		return {"m": "rolled", "code": code, "survey": survey} if not survey.is_empty() else _no(say.call("land.unknown_code", {"code": code.left(40)}))
-	# Whatever is missing is as usual.
-	var full := {}
-	for row in rows(settings):
-		full[row.name] = settings.get(row.name, row.usual)
-	for name in ["towns", "rivers", "hills", "woods"]:
-		full[name] = full.get(name, 0)
 	# Another season or light over the land that is there, with all that the maker has drawn on it.
 	if message.get("like") is Dictionary:
-		var same: Dictionary = own_land.in_light(message.like, str(full.season), int(full.dusk) == 1)
+		var same: Dictionary = own_land.in_light(message.like, str(settings.get("season", "W")), int(settings.get("dusk", 0)) == 1)
 		if not same.is_empty():
 			return {"m": "rolled", "code": same.code, "survey": same}
-	var dice := seeds.randi_range(1, 60000000)
-	var made: Dictionary = own_land.empty(full, dice) if full.land == "empty" else own_land.make(full, dice)
+	var size := int(settings.get("size", 2))
+	var made: Dictionary = own_land.roll(settings, size if SIZES.has(size) else map_data.size_in_range(size), seeds.randi_range(1, 60000000))
 	return {"m": "rolled", "code": made.code, "survey": made}
 
 
@@ -126,9 +102,9 @@ func survey_of(map: Dictionary) -> Dictionary:
 # No "houses": the checks would believe that there are none.
 func _all_drawn(map: Dictionary, country: Dictionary) -> Dictionary:
 	var half: float = map_data.half_of(map)
-	if half <= 0.0 or not LAYERS.all(func(n: String) -> bool: return "country." + n in map_data.ONLY_DRAWN or country.get(n) is Dictionary):
+	if half <= 0.0 or not map_data.is_all_drawn(map):
 		return {}
-	var out := _sound({"code": str(map.get("code", "")), "game": str(map.get("game", "")), "half": half, "country": country.duplicate(true), "streets": [],
+	var out := _sound({"code": str(map.get("code", "")), "game": str(map.get("game", "")), "half": half, "across": map_data.across_of(map), "country": country.duplicate(true), "streets": [],
 		"bridges": own_land.bridges(country), "problems": []})
 	# All of it is the maker's. Without this the check takes a road that leads nowhere for the map's own, and keeps quiet about it.
 	return out.merged({"own": true}) if not out.is_empty() else out
@@ -143,7 +119,12 @@ func _sound(survey: Dictionary) -> Dictionary:
 func _drawn_on(base: Dictionary, map: Dictionary, country: Dictionary) -> Dictionary:
 	var out := base.duplicate(true)
 	var before: Dictionary = base.country
-	out.country = _sound({"half": base.half, "country": map_data.land(map, base).duplicate(true)}).country
+	var half: float = map_data.half_of(map, base)
+	if map_data.across_of(map) > 0:
+		out["half"] = half
+		out["across"] = map_data.across_of(map)
+		out.erase("relief")           # heights on a grid over the size from before
+	out.country = _sound({"half": half, "country": map_data.land(map, base).duplicate(true)}).country
 	if country.has("roads") or country.has("rivers"):
 		out.bridges = own_land.bridges(out.country)
 	# The game lays what comes from the code anew around new towns, starting places and rivers. How, only the game knows.
@@ -156,7 +137,7 @@ func _drawn_on(base: Dictionary, map: Dictionary, country: Dictionary) -> Dictio
 		if a != b:
 			changed.append_array([a, b].filter(func(t: Dictionary) -> bool: return not t.is_empty()))
 	var stays := func(p: Vector2) -> bool:
-		return changed.all(func(t: Dictionary) -> bool: return t.at.distance_to(p) > t.radius + AROUND_TOWN)
+		return maxf(absf(p.x), absf(p.y)) < half and changed.all(func(t: Dictionary) -> bool: return t.at.distance_to(p) > t.radius + AROUND_TOWN)
 	out.houses = out.houses.filter(func(h: Dictionary) -> bool: return stays.call(map_data.point(h.at)))
 	out.streets = out.streets.filter(func(s: Dictionary) -> bool: return s.points.all(func(p: Array) -> bool: return stays.call(map_data.point(p))))
 	return out

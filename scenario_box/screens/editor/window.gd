@@ -147,6 +147,11 @@ var lesson: RefCounted:
 		if lesson == null:
 			lesson = _put_in("lesson")
 		return lesson
+var resize: RefCounted:
+	get:
+		if resize == null:
+			resize = _put_in("resize")
+		return resize
 var leads: RefCounted
 var mend: RefCounted:
 	get:
@@ -355,6 +360,7 @@ var _cover_text: Label
 var _wait_check := -1.0
 var _wait_survey := -1.0
 var _shown_code := ""                    # the map whose land is shown, or was asked for
+var _shown_across := 0                   # and its size, if it has one of its own
 var _wait_look := 0.0
 var _since_kept := 0.0
 var _unkept := false
@@ -1077,6 +1083,7 @@ func work_on(scenario: Dictionary, saved: bool) -> void:
 	_wait_check = 0.0
 	var code := str(scenario.get("map", {}).get("code", ""))
 	_shown_code = code
+	_shown_across = desk.map_data.across_of(_table(scenario.get("map")))
 	_wait_survey = -1.0
 	if code == "" or code.begins_with("NOT-CHOSEN"):
 		open_picker()
@@ -1267,15 +1274,17 @@ func hidden_hills() -> bool:
 func _follow_map() -> void:
 	var map := _table(desk.edits.scenario.get("map"))
 	var code := str(map.get("code", ""))
-	if code == _shown_code:
+	var across: int = desk.map_data.across_of(map)
+	if code == _shown_code and across == _shown_across:
 		return
-	if desk.is_other_light(code, _shown_code) and not desk.survey.is_empty() and not _waiting_survey:
+	if across == _shown_across and desk.is_other_light(code, _shown_code) and not desk.survey.is_empty() and not _waiting_survey:
 		desk.survey = desk.survey.merged({"code": code}, true)           # no land has changed, so nobody has to be asked
 		view.survey = desk.survey
 		_shown_code = code
 		_details.fill()
 		return
 	_shown_code = code
+	_shown_across = across
 	if code == "":
 		_ask += 1            # an answer about the map from before may still come
 		_wait_survey = -1.0
@@ -4263,7 +4272,7 @@ func _map_before() -> Dictionary:
 
 ## Whether all of this land was made for the scenario, so that the game has none of its own under this code.
 func is_made_land() -> bool:
-	return makes_land and desk.is_all_drawn() and (not find_survey.is_valid() or find_survey.call(_map_before()).is_empty())
+	return (makes_land or desk.map_data.across_of(_table(desk.edits.scenario.get("map"))) > 0) and desk.is_all_drawn() and (not find_survey.is_valid() or find_survey.call(_map_before()).is_empty())
 
 
 func show_before(on: bool) -> void:
@@ -5238,6 +5247,9 @@ func open_picker() -> void:
 	_picker.view_script = scripts.map_view
 	_picker.symbols = symbols
 	_picker.seen = _maps_seen
+	var across: int = desk.map_data.across_of(_table(desk.edits.scenario.get("map")))
+	if across > 0:
+		_picker.chosen["size"] = across
 	var now := str(_table(desk.edits.scenario.get("map")).get("code", ""))
 	_picker.is_own = is_same(desk.survey.get("own"), true)
 	_picker.has_things = desk.edits.ids().any(func(id: String) -> bool: return not id.begins_with("places") and not (_picker.is_own and id.begins_with("country."))) \
@@ -5258,6 +5270,11 @@ func open_picker() -> void:
 		_picker.show_again(now)
 
 
+## Maps that are one city are made in another way. Nothing can be drawn on them, and they have only the size of their code.
+func can_resize() -> bool:
+	return mode == "map" and desk.map_data.half_of({"code": _table(desk.edits.scenario.get("map")).get("code")}) > 0.0
+
+
 func _close_picker() -> void:
 	if _picker != null:
 		_picker.queue_free()
@@ -5270,6 +5287,8 @@ func _take_map(code: String, survey: Dictionary) -> void:
 	var is_same_land: bool = is_same(survey.get("own"), true) and survey.country == desk.edits.scenario.map.get("country")
 	desk.edits.begin(_say("do.map"))
 	desk.edits.set_part(["map", "code"], code)
+	if survey.has("across") or desk.edits.scenario.map.has("across"):
+		desk.edits.set_part(["map", "across"], survey.get("across"))
 	desk.edits.set_part(["map", "game"], str(survey.get("game", "")))
 	desk.edits.set_part(["map", "land"], desk.map_data.fingerprint(survey))
 	# Land drawn for another map would lie across this one. Land that no game made is all drawn, so it comes along whole.
@@ -5280,6 +5299,7 @@ func _take_map(code: String, survey: Dictionary) -> void:
 	# A mission that was made without a map, such as a half-finished one or an example, finds its place now.
 	var put: String = begin.put_on_map(survey, true) if is_first else ""
 	_shown_code = code
+	_shown_across = desk.map_data.across_of(desk.edits.scenario.map)
 	desk.edits.finish()
 	_take_survey(survey)
 	view.fit(view.whole(), 24.0)

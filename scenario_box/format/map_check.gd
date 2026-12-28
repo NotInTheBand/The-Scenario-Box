@@ -5,7 +5,7 @@ extends RefCounted
 ## Without a look at the map (a "survey") it checks what the file itself tells. With one, also against the roads, houses, water
 ## and cliffs that are there already. It complains only about what the maker has drawn, never about the game's own land.
 
-const PARTS := ["code", "game", "land", "works", "buildings", "changes", "props", "craters", "country"]
+const PARTS := ["code", "across", "game", "land", "works", "buildings", "changes", "props", "craters", "country"]
 const TAGS := ["note", "part_of", "locked"]
 const OWN_LAYERS := ["works", "buildings", "changes", "props", "craters"]
 const ORDER := {"error": 0, "warning": 1, "note": 2}
@@ -83,6 +83,7 @@ func check(scenario: Dictionary, survey := {}, by_code := {}) -> Array:
 	for key in _map:
 		if not key in PARTS and not key in TAGS:
 			_say("note", "", "\"%s\" isn't known here. It is kept but does nothing." % str(key).left(60), "map", null, _near(str(key), PARTS))
+	_size()
 	for key in ["game", "land"]:
 		if _map.has(key) and not _map[key] is String:
 			_say("error", "", "This has to be text.", "map." + key)
@@ -899,11 +900,22 @@ func _places() -> void:
 				break
 
 
+# A size that no code of the game has. Larger ones are advised about, never refused.
+func _size() -> void:
+	var size: Dictionary = _d.w.get("across", {})
+	if not _map.has("across") or size.is_empty():
+		return
+	if not (_map.across is int or _map.across is float and _map.across == floorf(_map.across)) or _d.across_of(_map) == 0:
+		_say("error", "", "\"across\" is how wide the map is from edge to edge, in whole metres from %d to %d." % [size.least, size.most], "map.across")
+	elif _d.across_of(_map) > size.known:
+		_say("note", "", "This map is %.1f km across, and the largest map of Defilade itself is %.1f km. It takes longer to load, for everybody who plays it." % [_map.across / 1000.0, size.known / 1000.0], "map.across")
+
+
 # Who waits for buildings to be down where none stand waits for ever, and nothing tells the maker. Only with a look at the
 # map, and not where the maker has drawn the towns, because nobody knows their houses before the map is built.
 func _ruins() -> void:
 	if _houses == null or not _survey.get("houses") is Array or not _s.get("places") is Dictionary or _d.is_drawn(_map, "country.towns") \
-			or _survey.get("code") is String and _survey.code != str(_map.get("code")):
+			or _survey.get("code") is String and not _d.is_map_of(_survey, _map):
 		return
 	var left := [MOST_LOOKED]
 	var bare := {}      # name of a place -> whether nothing stands there

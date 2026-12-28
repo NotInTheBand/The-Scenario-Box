@@ -19,17 +19,18 @@ func hear(message: Dictionary) -> void:
 	match message.m:
 		"settings":
 			told.emit({"m": "settings", "rows": [
-				{"name": "size", "text": "Size", "usual": "2", "choices": [{"value": "1", "text": "Small"}, {"value": "2", "text": "Medium"}, {"value": "3", "text": "Large"}]},
+				{"name": "size", "text": "Size", "usual": "2", "choices": [{"value": "1", "text": "Small"}, {"value": "2", "text": "Medium"}, {"value": "3", "text": "Large"}, {"value": 3000, "text": "3 km"}], "least": 800, "most": 4000},
 				{"name": "season", "text": "Season", "usual": "W", "choices": [{"value": "W", "text": "Winter"}, {"value": "A", "text": "Autumn"}, {"value": "D", "text": "Desert"}]},
 				{"name": "towns", "text": "Towns", "usual": "some", "choices": [{"value": "few", "text": "Few"}, {"value": "some", "text": "Some"}, {"value": "many", "text": "Many"}]},
-				{"name": "cities", "text": "Cities", "usual": 0, "choices": range(3 if plain.get("settings", {}).get("size") == "1" else 12).map(func(i: int) -> Dictionary: return {"value": i, "text": str(i)})},
+				{"name": "cities", "text": "Cities", "usual": 0, "choices": range(3 if str(plain.get("settings", {}).get("size")) == "1" else 12).map(func(i: int) -> Dictionary: return {"value": i, "text": str(i)})},
 				{"name": "hills", "text": "High ground", "usual": "some", "choices": [{"value": "none", "text": "None"}, {"value": "some", "text": "Some"}, {"value": "much", "text": "Much"}]},
 			]})
 		"roll":
 			_latest += 1
-			var code: String = plain.get("code", "%s%s-MADE-UP-%d" % [plain.settings.season, plain.settings.size, _latest])
+			var own: bool = plain.has("settings") and plain.settings.get("size") is float      # a size that no code has
+			var code: String = plain.get("code", "%s%s-MADE-UP-%d" % [plain.settings.season, "3" if own else plain.settings.size, _latest])
 			told.emit({"m": "problem", "ask": plain.ask, "text": "The game has changed, so new maps can't be made until The Scenario Box is updated."} if fails
-				else {"m": "rolled", "ask": plain.ask, "code": code, "survey": land.survey({"code": code})})
+				else {"m": "rolled", "ask": plain.ask, "code": code, "survey": land.survey({"code": code, "across": plain.settings.size} if own else {"code": code})})
 		"survey":
 			told.emit({"m": "surveyed", "ask": plain.ask, "survey": land.survey(plain.map)})
 		"walk":

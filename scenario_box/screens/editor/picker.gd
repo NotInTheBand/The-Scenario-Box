@@ -149,7 +149,7 @@ func _ready() -> void:
 	_use.size_flags_horizontal = SIZE_EXPAND_FILL
 	buttons.add_child(_use)
 	_wait(desk.say("pick.asking"))
-	ask.emit({"m": "settings"})
+	ask.emit({"m": "settings", "settings": chosen.duplicate()} if not chosen.is_empty() else {"m": "settings"})
 
 
 # --- What comes back -----------------------------------------------------------------------------
@@ -177,12 +177,29 @@ func _take_rows(now: Array) -> void:
 	var before := chosen.duplicate()
 	for row in now:
 		var values: Array = row.get("choices", []).map(func(c: Dictionary) -> Variant: return c.value)
-		if not values.any(func(v: Variant) -> bool: return parts.same(v, chosen.get(row.name))):
-			var number: bool = chosen.get(row.name) is int or chosen.get(row.name) is float
-			chosen[row.name] = values[-1] if number and not values.is_empty() else row.get("usual")
+		if not values.any(func(v: Variant) -> bool: return parts.same(v, chosen.get(row.name))) and not _is_typed(row):
+			var number: bool = _is_number(chosen.get(row.name)) and not values.is_empty() and _is_number(values[-1]) and not row.has("least")
+			chosen[row.name] = values[-1] if number else row.get("usual")
 	if rows != now or before != chosen:
 		rows = now
 		_fill_settings()
+
+
+static func _is_number(v: Variant) -> bool:
+	return v is int or v is float
+
+
+# A row with `least` and `most` also takes a number that the maker types, such as a size of their own.
+func _is_typed(row: Dictionary) -> bool:
+	return row.has("least") and _is_number(chosen.get(row.name)) and chosen[row.name] >= row.least and chosen[row.name] <= row.most
+
+
+func _choose_typed(text: String, row: Dictionary) -> void:
+	var metres: int = desk.map_data.metres_from(text)
+	if metres > 0:
+		_choose(clampi(metres, int(row.least), int(row.most)), row.name)
+	else:
+		_fill_settings.call_deferred()
 
 
 func _choose(value: Variant, row: String) -> void:
@@ -191,6 +208,8 @@ func _choose(value: Variant, row: String) -> void:
 	ask.emit({"m": "settings", "settings": chosen.duplicate()})
 	# A map with it follows by itself, once the hand rests. The one before stays below.
 	_wait_roll = 0.6
+	if rows.any(func(one: Dictionary) -> bool: return one.name == row and one.has("least")):
+		_fill_settings.call_deferred()         # what is typed and the advice go with it
 
 
 func _process(delta: float) -> void:
@@ -236,14 +255,15 @@ func begin_with(code: String, survey: Dictionary) -> void:
 func _follow_light() -> void:
 	var code: String = seen[at].code
 	var now := {"season": code.left(1), "dusk": 1 if code.contains("-FD-") else 0}
-	if is_own_shown() and (chosen.get("season") != now.season or int(chosen.get("dusk", 0)) != now.dusk):
+	var takes: bool = rows.any(func(row: Dictionary) -> bool: return row.name == "season" and row.choices.any(func(c: Dictionary) -> bool: return parts.same(c.value, now.season)))
+	if takes and is_own_shown() and (chosen.get("season") != now.season or int(chosen.get("dusk", 0)) != now.dusk):
 		chosen.merge(now, true)
 		_fill_settings()
 
 
 func add(code: String, survey: Dictionary) -> void:
 	for i in seen.size():
-		if seen[i].code == code:
+		if seen[i].code == code and seen[i].survey.get("across") == survey.get("across"):
 			show_one(i)
 			return
 	seen.append({"code": code, "survey": survey})
@@ -324,6 +344,12 @@ func _fill_settings() -> void:
 		var made: Control = (parts.choice if choices.size() <= FEW else parts.chooser).call(choices, chosen.get(row.name), _choose.bind(row.name))
 		made.size_flags_horizontal = SIZE_FILL if choices.size() <= FEW else SIZE_SHRINK_BEGIN
 		one.add_child(made)
+		if row.has("least"):
+			var own: LineEdit = parts.field(str(int(chosen[row.name])) if _is_typed(row) else "", _choose_typed.bind(row), desk.say("pick.own_size_hint"), 12)
+			one.add_child(parts.pair(desk.say("pick.own_size"), own, "m"))
+			var advice: String = desk.size_advice(int(chosen[row.name])) if _is_typed(row) else ""
+			if advice != "":
+				one.add_child(look.paragraph(advice, 5, 13, look.SOFT))
 		_settings.add_child(one)
 
 

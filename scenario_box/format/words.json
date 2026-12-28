@@ -1602,6 +1602,7 @@
   "map": {
     "about": "What can be put on a map. Metres everywhere. `shape` is line, spot, box, circle or area. `wide` is how much ground it takes. `fields` are what can be set besides its place: those under `needs` have to be there. What `fields` says for one kind goes before what is said about the field at the end.",
     "halves": { "1": 560, "2": 726, "3": 1118 },
+    "across": { "least": 800, "most": 4000, "known": 2240, "usual": [3000, 4000] },
     "layers": {
       "works": { "one": "Work", "many": "Works", "kinds": {
         "trench": { "one": "Fire trench", "many": "Fire trenches", "shape": "line", "wide": 1.65, "least": 4, "digs": true, "faces": true, "fields": { "side": {}, "facing": {}, "shape": {} } },

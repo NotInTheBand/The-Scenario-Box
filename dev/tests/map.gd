@@ -1130,6 +1130,22 @@ func damage(from, dice: RandomNumberGenerator, odd: Array) -> void:
 
 
 # These stopped the check halfway without a word: what came after them was never looked at.
+func test_a_size_of_its_own() -> void:
+	var map := {"code": "W2-1C2T-R1H1W1-F-AB12"}
+	near(data.half_of(map), 726.0, "the size of the code")
+	same(data.across_of(map), 0, "which nobody chose")
+	map["across"] = 3200
+	near(data.half_of(map), 1597.6, "half of 3.2 km, in the game's steps")
+	near(data.half_of(map, {"code": map.code, "half": 726.0}), 1597.6, "whatever an older survey says")
+	check(not data.is_map_of({"code": map.code, "half": 726.0}, map), "a survey of the size before is another map")
+	fine(func(s) -> void: s.map["across"] = 1500, {}, "a size below the game's largest")
+	finds(func(s) -> void: s.map["across"] = 3200, "takes longer to load")
+	for wrong in [799, 4001, -5, 1500.5, "3000", null, [], INF]:
+		finds(func(s) -> void: s.map["across"] = wrong, "whole metres from 800 to 4000")
+	for typed in [["3000", 3000], ["3000 m", 3000], ["3.2 km", 3200], ["3,2", 3200], ["1 km", 1000], ["", 0], ["wide", 0], ["-5", -5000], ["1e99", 0]]:
+		same(data.metres_from(typed[0]), typed[1], "typed: " + typed[0])
+
+
 func test_odd_values_dont_end_the_check() -> void:
 	for odd in [{}, [], "x", null, true, INF]:
 		var s := scenario()

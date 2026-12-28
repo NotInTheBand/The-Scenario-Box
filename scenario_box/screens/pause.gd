@@ -12,6 +12,7 @@ signal options
 ## Above the game's pause menu, below the pages that open from it.
 const LAYER := 47
 const TOP := 14
+const LOWEST := 40.0        # a button that ends further down than this isn't worth going below
 
 var look: RefCounted
 ## `title`, `time` (battle time), `goals`: [{text, state, optional}], `said`: [{time, name, text, colour}],
@@ -107,7 +108,8 @@ func _over() -> float:
 	return _bar.get_parent().get_combined_minimum_size().x + 24.0 - get_viewport().get_visible_rect().size.x
 
 
-# DefiladeSE's button lies above everything, and the player can move it. The bar goes aside for it, as far as the window has room.
+# DefiladeSE's button lies above everything, and the player can move it. The bar goes aside for it, as far as the window has room,
+# and otherwise a little way down. Not further, because the game's menu begins there.
 func _make_way() -> void:
 	var pane: Control = _bar.get_parent()
 	var size_ := pane.get_combined_minimum_size()
@@ -120,6 +122,11 @@ func _make_way() -> void:
 		aside = button.end.x + 8.0 - from if button.get_center().x < wide * 0.5 else button.position.x - 8.0 - size_.x - from
 	pane.offset_left = clampf(aside, -room, room)
 	pane.offset_right = pane.offset_left
+	var top := float(TOP)
+	if button.has_area() and button.end.y <= LOWEST and button.intersects(Rect2(from + pane.offset_left, TOP, size_.x, size_.y)):
+		top = button.end.y + 6.0
+	pane.offset_top = top
+	pane.offset_bottom = top + size_.y
 
 
 func _leave_question() -> String:

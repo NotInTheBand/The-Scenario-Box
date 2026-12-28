@@ -2648,8 +2648,9 @@ func choose_thing(id: String, spot := "") -> void:
 		set_work("mission" if mission.part_of(id) != "" else "map")
 	stop_picking()
 	desk.choose([id])
-	if spot != "":
-		desk.spots = [spot]
+	# The trigger that is open already: from now on Del means all of it, no longer the step that was chosen in it.
+	if spot != "" or not desk.spots.is_empty():
+		desk.spots = [spot] if spot != "" else []
 		desk.chosen_changed.emit()
 	if not desk.has_sheet(desk.layer):
 		look_at_thing(id)

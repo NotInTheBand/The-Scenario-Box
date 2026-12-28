@@ -909,6 +909,21 @@ func duplicate_entry(id: String) -> String:
 	return add(part_of(id), copy, name_of(id))
 
 
+## A copied trigger that is now about something else: "Mill: is taken (copy)" is called "Bridge: is taken" from then on.
+func call_copy(id: String, before: Variant, after: Variant) -> void:
+	var called: String = str(entry(id).get("name", "")) if entry(id) is Dictionary else ""
+	var ending: String = say("mission.copy_of", {"what": ""})
+	if not (before is String and after is String) or before == after or not called.ends_with(ending):
+		return
+	for part in ["goals", "groups", "places", "people", "values"]:
+		if not (all_of(part).has(before) and all_of(part).has(after)):
+			continue
+		var old := title(part + "." + before)
+		if old != "" and called.contains(old):
+			change(id, {"name": called.trim_suffix(ending).replace(old, title(part + "." + after)).left(48)})
+			return
+
+
 # --- Inside an entry -----------------------------------------------------------------------------
 
 static func at_spot(whole: Variant, spot: String) -> Variant:
@@ -1180,6 +1195,14 @@ func choices() -> Array:
 			if one is Dictionary and one.get("value") is String:
 				out.append({"seat": name_of(id), "key": str(key), "value": one.value, "name": _called(one, str(key)), "of": one.of if one.get("of") is Dictionary else {}})
 	return out
+
+
+## What players read for a word that such a value can hold: "A mortar", not "a_mortar".
+func answer_name(value: String, word: String) -> String:
+	for one in choices():
+		if one.value == value and one.of.has(word):
+			return _called(one.of[word], word)
+	return readable(word)
 
 
 ## The same with the level of difficulty in front, unless there is only one.

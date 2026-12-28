@@ -304,6 +304,7 @@ func _own_missions() -> void:
 	await _broken_silence()
 	await _opened_by_answer()
 	await _a_raid()
+	await _three_fires()
 	await _a_convoy()
 	await _by_road()
 	await _counterattack()
@@ -5096,7 +5097,7 @@ func _roles() -> void:
 	await t._wait(0.1)
 	# The check comes while the button is held down.
 	mission.change(id, {"if_empty": "ai"})
-	var press: Vector2 = t.button(say("seat.add_choice")).get_global_rect().get_center()
+	var press: Vector2 = t.button(say("seat.first_choice")).get_global_rect().get_center()
 	await t.move_to(press)
 	await t.press(press, true)
 	await t._wait(0.6)
@@ -5104,7 +5105,7 @@ func _roles() -> void:
 	ok("a button that is held down for long still works", w._sheet != null)
 	w._drop_sheet()
 	w.undo()
-	await _push_question(say("seat.add_choice"))
+	await _push_question(say("seat.first_choice"))
 	await _answer_with("They bring")
 	await _answer_with("A medic")
 	await _answer_with("Engineers")
@@ -8750,6 +8751,151 @@ func _a_raid() -> void:
 	await t._wait(0.2)
 	ok("asked once for all of them", await t.push(say("no")))
 	ok("several goals become a bonus at once", mission.all_of("goals").values().all(func(g: Dictionary) -> bool: return g.get("optional") == true))
+
+
+## What a maker with only the guide needed for a mission with two roles, a choice, a commander and a counter.
+func _three_fires() -> void:
+	print("--- three fires")
+	w.work_on(w.files.fresh("Fires"), false)
+	w._close_picker()
+	edits.set_part(["map", "code"], "W2-MADE-UP-1")
+	w.set_work("mission")
+	await look(0, 0, 1.0)
+	mission.add("groups", {"name": "Scouts", "side": "west", "seat": "first", "units": ["recon"], "at": [-150, 0]}, "scouts")
+	mission.add("groups", {"name": "Staff", "side": "east", "owner": "story", "units": ["rifles"], "at": [140, 0]}, "staff")
+	mission.add("places", {"name": "Mill", "at": [40, 0], "radius": 40}, "mill")
+	mission.add("places", {"name": "Halt", "at": [140, 0], "radius": 40}, "halt")
+	mission.add("goals", {"do": "take", "place": "mill", "text": "Take Mill"}, "mill")
+	mission.add("goals", {"do": "take", "place": "halt", "text": "Take Halt"}, "halt")
+
+	# A group for an answer that isn't on the map yet.
+	var role := "seats.first"
+	mission.add_choice(role, "What do you bring?", ["A mortar", "A sniper"])
+	var value: String = mission.choices()[0].value
+	await layer("seats")
+	desk.choose([role])
+	await t._wait(0.2)
+	w.quick.new_group(Rect2(600, 300, 10, 10), false, func(_made: String) -> void: pass, role, {"with": {value: "a_sniper"}})
+	await t._wait(0.2)
+	await t.write("sniper")
+	await t.key(KEY_ENTER)
+	await t._wait(0.3)
+	await t.click(on(-200, 100))
+	await t._wait(0.2)
+	var came: Array = mission.comes_with(value, "a_sniper")
+	ok("a new group comes with the answer and is led by this role %s" % [came], came.size() == 1 and mission.entry(came[0]).get("seat") == "first" and mission.entry(came[0]).side == "west")
+	var asks: Array = w.quick._what_happens("values." + value)
+	ok("a choice is asked for by its answers: %s" % [asks.map(func(one: Array) -> String: return one[1])], asks.size() == 2 and asks[1] == [{"value": value, "equals": "a_sniper"}, say("when.value_is", {"answer": "A sniper"})])
+
+	# A post for a squad in which nobody has a name yet.
+	var post: String = mission.add("posts", {"name": "Command", "side": "east", "held_by": []}, "command")
+	for called in ["Col. Dragan", "Capt. Ilic"]:
+		desk.choose([post])
+		await t._wait(0.2)
+		await t.push(say("post.add"))
+		await t._wait(0.1)
+		await t.write(say("post.one_of", {"who": "Staff"}))
+		await t.key(KEY_ENTER)
+		await t._wait(0.3)
+		await t.write(called)
+		await t.key(KEY_ENTER)
+		await t._wait(0.2)
+	var held: Array = mission.entry(post).held_by
+	ok("two men of the squad hold it, one after the other %s" % [held], held.map(func(n: String) -> String: return mission.title("people." + n)) == ["Col. Dragan", "Capt. Ilic"] and mission.entry("groups.staff").people == held)
+	desk.choose([post])
+	await t._wait(0.1)
+	await t.key(KEY_T)
+	await t._wait(0.2)
+	ok("what can happen to a post", w.blank._shown.map(func(one: Array) -> String: return one[1]) == [say("when.vacant"), say("when.taken_over", {"who": "Capt. Ilic"})])
+	await t.key(KEY_ENTER)
+	await t._wait(0.2)
+	await t.write("speaks")
+	await t.key(KEY_ENTER)
+	await t._wait(0.3)
+	await t.write("Their colonel is down.")
+	await t.key(KEY_ENTER)
+	await t._wait(0.2)
+	var line: Dictionary = mission.all_of("talks").values()[0].lines[0]
+	ok("no enemy tells the players of it, but %s" % mission.title("people." + line.who), mission.entry("people." + line.who).side == "west")
+
+	# One more for each goal: a copy with another goal is called by it.
+	mission.add("values", {"name": "Fires", "type": "number", "start": 0}, "fires")
+	ok("whoever counts begins with one", w._mission_sheet.fresh("add", "steps").by == 1)
+	var first: String = mission.add("events", {"name": "Take Mill: is done", "when": {"done": "mill"}, "do": [{"add": "fires", "by": 1}]}, "one")
+	var second: String = mission.duplicate_entry(first)
+	desk.choose([second])
+	await t._wait(0.2)
+	for chip in w.find_children("*", "Button", true, false):
+		if chip.text == "Take Mill" and chip.is_visible_in_tree():
+			await t.click(chip.get_global_rect().get_center())
+			break
+	await t._wait(0.2)
+	await t.write("halt")
+	await t.key(KEY_ENTER)
+	await t._wait(0.2)
+	ok("the copy is about the other goal, by name too: " + mission.title(second), mission.entry(second).when == {"done": "halt"} and mission.title(second) == "Take Halt: is done")
+	edits.undo()
+	ok("in one step", mission.entry(second).when == {"done": "mill"} and mission.title(second).ends_with(say("mission.copy_of", {"what": ""})))
+	edits.redo()
+
+	# Clicked in the list on the left, the open trigger is meant, no longer the step that was chosen in it.
+	desk.spots = ["do.0"]
+	w.choose_thing(second)
+	ok("Del would take the trigger", desk.spots.is_empty())
+
+	# A goal that opens later asks when, like a group.
+	var late: String = mission.add("goals", {"do": "destroy", "side": "west", "group": "staff", "text": "Destroy the enemy", "waits": true}, "late")
+	desk.choose([late])
+	await t._wait(0.2)
+	await t.push(w.blank.empty_text("when"))
+	await t._wait(0.1)
+	await t.write("take halt done")
+	await t.key(KEY_ENTER)
+	await t._wait(0.2)
+	var by: Array = w.quick.senders_of(late)
+	ok("one trigger opens it, and the page stays", by.size() == 1 and mission.entry(by[0]).when == {"done": "halt"} and mission.entry(by[0]).do == [{"start": "late"}] and desk.chosen == [late])
+
+	# An ending says when it comes, and the list of what can happen knows it by name.
+	var ending: String = mission.add("endings", {"title": "Quietly", "result": "won"}, "quietly")
+	desk.choose([ending])
+	await t._wait(0.2)
+	await t.push(say("ending.leads"))
+	await t._wait(0.1)
+	await t.write("take mill done")
+	await t.key(KEY_ENTER)
+	await t._wait(0.2)
+	ok("the ending has its trigger", mission.all_of("events").values().any(func(e: Dictionary) -> bool: return e.when == {"done": "mill"} and e.do == [{"end": "quietly"}]))
+	ok("other triggers can choose it by name", w.quick._things_to_do(late).any(func(one: Array) -> bool: return one[1] == say("then.end_as", {"ending": "Quietly"})))
+
+	# Cards in the middle are chosen together like the rows on the left.
+	desk.choose(["goals.mill"])
+	await layer("goals")
+	desk.choose(["goals.mill"])
+	await t._wait(0.2)
+	for sign in w.find_children("*", "Label", true, false):
+		if sign.text == "Take Halt" and sign.is_visible_in_tree():
+			var at: Vector2 = sign.get_global_rect().get_center()
+			await t.move_to(at)
+			await t.press(at, true, MOUSE_BUTTON_LEFT, false, true)
+			await t.press(at, false, MOUSE_BUTTON_LEFT, false, true)
+			break
+	await t._wait(0.2)
+	ok("Shift chooses several cards %s" % [desk.chosen], desk.chosen.size() == 2)
+	mission.remove(["endings.quietly"] + mission.ids("triggers").filter(func(id: String) -> bool: return mission.entry(id).do == [{"end": "quietly"}]))
+
+	# Played through twice, the second time with something else picked: the first way isn't in the way.
+	w._wait_check = 0.0
+	await t._wait(0.5)
+	ok("the mission can be played: %s" % [w.files.to_play(edits.scenario).wrong], w.files.to_play(edits.scenario).wrong.is_empty())
+	w.dry_run()
+	await t._wait(0.3)
+	var steps := []
+	for i in 2:
+		w.dry.play_through()
+		await _until(func() -> bool: return w.dry._ended, 12.0)
+		steps.append(w.dry.plan.then.size())
+	ok("the same way twice, not one upon the other %s" % [steps], w.dry._ended and steps[0] > 0 and steps[0] == steps[1])
+	w.leave_dry_run()
 
 
 ## A convoy: a way on the map, the goal to stop it in time, and the first drawing of the briefing where they meet.

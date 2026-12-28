@@ -275,14 +275,14 @@ A role is a place for one player: who they are, which groups they lead, and what
 - **Play as this role** starts the battle with you in it, so you can try each side of a mission for several people by yourself.
 - For players against each other, open the settings of the mission and let a player lead the other side, too. It gets a role by itself. Then each side needs a goal, and a new goal asks whose it is. **Play it through** in the dry run shows for one side after the other that it can win.
 - Say what happens if nobody takes a role. Another player can lead its groups, the game's AI can, or they aren't there.
-- A choice asks what the player brings along. Under each answer you add the groups that are only there if it was picked.
+- A choice asks what the player brings along. Under each answer you add the groups that are only there if it was picked. **A new one, placed on the map** makes one right there. A trigger can ask for the answer, too.
 
 ## Posts
 <!-- here: posts -->
 
 A post is a command with an order of people. When the one who holds it is out, the next one takes over after a while. Under it stand the groups that wait for orders in the meantime, if you want that.
 
-Use one when the enemy should lose their head for a moment after the player has found their commander. Everybody who can hold a post has to be a soldier on the field.
+Use one when the enemy should lose their head for a moment after the player has found their commander. Everybody who can hold a post has to be a soldier on the field. **Add somebody** also offers one man of each squad: give him a name, and the squad has its officer. **When this…** says what happens when the post loses its holder, or when the next one takes over.
 
 ## The briefing
 <!-- here: briefing -->
@@ -301,6 +301,8 @@ The map shows the start of the player, the goals and the places that you name he
 <!-- here: endings -->
 
 Every mission can be won or lost, and there are words for both. Write your own, and say what became of the people in the story. New ending makes another one, which a trigger can choose: "Won, but the bridge is gone". What players read then can be written right beside the step that ends the battle.
+
+Press When it ends like this… beside an ending of your own, and say what has to happen. For a better victory with an extra goal, ask there for the last goal, open the trigger, and add the extra one under Add a condition. If both are done, players see your ending, and otherwise the usual one.
 
 With nothing chosen, the right side says whether the goals or a trigger end the mission, and what happens when the player has nobody left.
 

@@ -1225,6 +1225,9 @@ func _options() -> void:
 	for i in 4:
 		await _key(KEY_UP)
 	await _key(KEY_RIGHT)
+	_check("enemies by shape", settings.value("side_shapes") and screens.look.shapes)
+	await _key(KEY_DOWN)
+	await _key(KEY_RIGHT)
 	_check("less motion", settings.value("calm") and screens.look.calm)
 	await _key(KEY_ESCAPE)
 	await _wait(0.1)
@@ -1266,6 +1269,7 @@ func _options() -> void:
 	settings.put("text_size", 100)
 	settings.put("contrast", false)
 	settings.put("calm", false)
+	settings.put("side_shapes", false)
 	await _key(KEY_ESCAPE)
 	await _wait(0.1)
 	_check("back in the pause, with usual text", screens._pause != null and screens._options == null and screens.look.px(20) == 20 and screens.look.INK != Color.WHITE)

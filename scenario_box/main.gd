@@ -38,6 +38,7 @@ var manager: RefCounted    # the line to our mod manager, which may not be there
 var photos: RefCounted     # and pictures of them from above
 var atlas: RefCounted      # copies of the maps the player has seen, for the World Editor
 var words_list := {}
+var heard: RefCounted      # hands out everything that plays something
 var media: RefCounted      # sounds and pictures of the scenarios, looked through and ready
 
 var _parts := {}
@@ -195,11 +196,15 @@ func _load_parts() -> bool:
 		return false
 	screens = _part("screens/screens.gd").new()
 	screens.land = _land_below
+	heard = _part("screens/heard.gd").new()
+	heard.load_part = _part
+	screens.heard = heard
 	battle = _part("game/battle.gd").new()
 	walk = _part("game/walk.gd").new()
 	menu = _part("game/main_menu.gd").new()
 	editor = _part("screens/editor/editor.gd").new()
 	editor.home = api.mod_dir
+	editor.heard = heard
 	editor.in_the_way = _mods_button
 	library = _part("format/library.gd").new()
 	online = _part("online/online.gd").new()
@@ -1290,12 +1295,12 @@ func _begin_screens(alone := true, host := true) -> void:
 	var data: Dictionary = _reader.for_play(_playing.scenario, str(_playing.get("campaign", "")), _playing)
 	screens.eye_key = _eye_key()
 	media.forget()             # the maker may have changed a file since the last time
-	var heard := []
+	var tracks := []
 	for one in data.get("music", {}).values() + data.get("sounds", {}).values():
-		heard.append_array(one.get("files", [one.get("file")]))
-	media.prepare(_reader, heard)          # now, while the player waits anyway
+		tracks.append_array(one.get("files", [one.get("file")]))
+	heard.of(media).prepare(_reader, tracks)          # now, while the player waits anyway
 	screens.begin_scenario({"pack": _playing.pack, "scenario": _playing.scenario, "data": data, "people": data.get("people", {}), "shared": _shared_people(_reader),
-		"seat": _playing.seat, "alone": alone, "host": host, "host_name": online.host_name(), "testing": _playing.has("test"), "level": str(_playing.get("chosen", {}).get("difficulty", "")), "may_save": battle.may_save if host else Callable(), "saved": _saved_now().get("time", -1.0), "words": _reader.words, "picture": _picture, "sound": func(file): return media.sound(_reader, file), "sound_seconds": func(file): return media.seconds(_reader, file), "units": _unit_names(), "plan": library.plan_of(library.id_of(_playing.pack) + "/" + _playing.scenario, data, _playing.seat, _reader.words, _roles_taken(alone)),
+		"seat": _playing.seat, "alone": alone, "host": host, "host_name": online.host_name(), "testing": _playing.has("test"), "level": str(_playing.get("chosen", {}).get("difficulty", "")), "may_save": battle.may_save if host else Callable(), "saved": _saved_now().get("time", -1.0), "words": _reader.words, "picture": _picture, "sound": func(file): return heard.of(media).sound(_reader, file), "sound_seconds": func(file): return heard.of(media).seconds(_reader, file), "units": _unit_names(), "plan": library.plan_of(library.id_of(_playing.pack) + "/" + _playing.scenario, data, _playing.seat, _reader.words, _roles_taken(alone)),
 		"where": battle.where if host else online.match_.where, "can_look": battle.field.can_look()})
 	if not alone:
 		online.show_again()
@@ -1332,6 +1337,7 @@ func _unit_names() -> Dictionary:
 
 func _left(message: Dictionary) -> void:
 	screens.end_scenario()
+	heard.forget()
 	media.forget()                       # its music alone can be 100 MB
 	# Whoever comes back from the end of a mission finds the next one of the campaign chosen, not the one they have just played.
 	# The same goes for whoever begins the next one and leaves its briefing.

@@ -338,16 +338,15 @@ func play(id: String) -> void:
 	if stops:
 		return
 	if player == null:
-		player = media.window.late.call("screens/music.gd").new()
-		player.queue = media.window.late.call("screens/music_queue.gd").new()
-		player.sound = media.window.sound
+		player = media.window.heard.music(media.window.sound)
 		player.moved.connect(_moved)
 		media.add_child(player)
 	media.window.sound.let_go()
 	media.window.sound.volumes.music = 100.0
-	media.files.media_reader.prepare(media.files.pack_reader(), tracks(media.mission.entry(id)))      # a queue asks for the length of each
-	player.begin(media.mission.all_of("music"), func(file: Variant) -> Variant: return media.files.media_reader.sound(media.files.pack_reader(), file),
-		func(file: Variant) -> float: return media.files.media_reader.seconds(media.files.pack_reader(), file))
+	var sounds: RefCounted = media.window.heard.of(media.files.media_reader)
+	sounds.prepare(media.files.pack_reader(), tracks(media.mission.entry(id)))      # a queue asks for the length of each
+	player.begin(media.mission.all_of("music"), func(file: Variant) -> Variant: return sounds.sound(media.files.pack_reader(), file),
+		func(file: Variant) -> float: return sounds.seconds(media.files.pack_reader(), file))
 	player.play(media.mission.name_of(id), 0.0)
 	if player.now().is_empty():
 		media.sheet.desk.tell(say("media.cant_play"))

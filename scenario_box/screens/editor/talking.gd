@@ -54,7 +54,7 @@ func has_noises(line: Dictionary) -> bool:
 
 ## As the battle has it: people whose noises nobody chose get some that differ from the others'.
 func voice_of(who: String) -> Dictionary:
-	return _voices({}).get(who, _noises().voice_of(person(who), who))
+	return _voices({}).get(who, _how().voice_of(person(who), who))
 
 
 # `without`: for whom the maker's choice doesn't count.
@@ -63,7 +63,7 @@ func _voices(without: Dictionary) -> Dictionary:
 	for who in without:
 		if people.get(who) is Dictionary:
 			people[who] = people[who].merged({"noise": null, "noise_pitch": null}, true)
-	return _noises().voices_of(people, mission.shared.keys(), mission.all_of("talks"))
+	return _how().voices_of(people, mission.shared.keys(), mission.all_of("talks"))
 
 
 ## How many recordings lie at a line that is heard in another way.
@@ -79,7 +79,7 @@ func sounds_like(who: String) -> String:
 		return ""
 	for line in _lines():
 		if has_noises(line) and line.who != who and all.has(line.who):
-			if all[line.who].kind == all[who].kind and absi(all[line.who].pitch - all[who].pitch) < _noises().ALIKE:
+			if all[line.who].kind == all[who].kind and absi(all[line.who].pitch - all[who].pitch) < _how().ALIKE:
 				return line.who
 	return ""
 
@@ -95,9 +95,14 @@ func _lines() -> Array:
 
 # --- Hearing it ----------------------------------------------------------------------------------
 
+# Works out who sounds how and when each letter appears. `_noises` is what makes something to hear of it.
+func _how() -> GDScript:
+	return window.late.call("screens/noises.gd")
+
+
 func _noises() -> RefCounted:
 	if _maker == null:
-		_maker = window.late.call("screens/noises.gd").new()
+		_maker = window.heard.noises()
 	return _maker
 
 
@@ -106,7 +111,7 @@ func play(line: Dictionary, text: String, seconds := INF, from := 0.0) -> Packed
 	var by: String = line.by if line.get("by") is String else "radio"
 	window.sound.volumes.noises = LOUD
 	window.sound.say_noises(_noises().line(text, voice_of(line.who), seconds, by), by, false, from)
-	return _noises().times(text, seconds)
+	return _how().times(text, seconds)
 
 
 ## Somebody says the first thing they have to say in this mission, or a few words of ours.
@@ -149,7 +154,7 @@ func for_person(panel: Object, who: String) -> void:
 		func(to: Variant) -> void: panel._change({"talking": to}))
 	if not of_line({"who": who}) in ["noises", "mixed"] and not e.has("noise") and not e.has("noise_pitch") and not _lines().any(func(line: Dictionary) -> bool: return line.get("who") is String and line.who == who and has_noises(line)):
 		return
-	var by_itself: Dictionary = _voices({who: true}).get(who, _noises().voice_of({}, who))
+	var by_itself: Dictionary = _voices({who: true}).get(who, _how().voice_of({}, who))
 	var now := voice_of(who)
 	var usual := say("talking.by_itself", {"how": mission.shown("noise", by_itself.kind)})
 	var chosen: bool = e.get("noise") is String and e.noise == now.kind

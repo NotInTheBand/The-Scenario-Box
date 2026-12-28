@@ -65,6 +65,11 @@ func use(values: Dictionary) -> void:
 	_set_volumes()
 
 
+## Whether the player hears any of it, one of the names in `volumes`.
+func is_on(what: String) -> bool:
+	return volumes[what] > 0.0
+
+
 # --- Recordings --------------------------------------------------------------------------------------
 
 ## `from`: where to begin, for somebody who comes in the middle of it. `with_battle`: it stops while the battle stands still.

@@ -276,15 +276,15 @@ func listen(id: String) -> void:
 		return
 	var streams := []
 	for file in files_of(e):
-		var stream: Variant = files.media_reader.sound(files.pack_reader(), file)
-		if stream is AudioStream:
+		var stream: Variant = window.heard.of(files.media_reader).sound(files.pack_reader(), file)
+		if stream != null:
 			streams.append(stream)
 	if streams.is_empty():
 		window.desk.tell(say("media.cant_play"))
 		return
 	window.sound.let_go()
 	if _player == null:
-		_player = window.late.call("screens/around.gd").new()
+		_player = window.heard.around()
 		media.add_child(_player)
 		_player.all_over.connect(stop)
 	var shown: Dictionary = e.duplicate()

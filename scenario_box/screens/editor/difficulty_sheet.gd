@@ -99,6 +99,8 @@ func _level(level: String) -> void:
 	var fields: Dictionary = mission.words.get("unit_types", {}).get("fields", {})
 	if not own:
 		_all.add_child(look.paragraph(_in_words(now, fields), 4, 14, look.SOFT))
+	_groups(level)
+	if not own:
 		return
 	var over: HBoxContainer = look.row(12)
 	for one in ["", say("difficulty.ours"), say("difficulty.theirs")]:
@@ -110,6 +112,21 @@ func _level(level: String) -> void:
 	for f in fields:
 		if fields[f].get("type") == "percent" and not fields[f].get("soon", false):
 			_row(level, f, fields[f], now)
+
+
+# Who is only there on this level, and one more like somebody who is there already.
+func _groups(level: String) -> void:
+	var row: HFlowContainer = look.flow(6)
+	for id in mission.ids("groups"):
+		var with: Variant = mission.entry(id).get("with")
+		var on: Variant = with.get("difficulty") if with is Dictionary else null
+		if on is String and on == level or on is Array and level in on and not "normal" in on:
+			row.add_child(parts.button(mission.title(id), func() -> void: sheet.window.choose_thing(id)))
+	var more: Button = parts.button(say("difficulty.one_more", {"level": mission.level_name(level)}), Callable(), "plus", say("difficulty.one_more_tip"))
+	more.name = "%s_more" % level
+	more.pressed.connect(func() -> void: sheet.window.quick.one_more_on(level, more.get_global_rect()))
+	row.add_child(more)
+	_all.add_child(row)
 
 
 func _row(level: String, f: String, about: Dictionary, now: Dictionary) -> void:

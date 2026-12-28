@@ -16,5 +16,5 @@
     { "at": "6:00", "kill": "their_tank" },
     { "at": "6:20", "kill": "their_men" }
   ],
-  "expect": { "ending": "about_that_tank", "ran": ["rockets_seen", "shells_barn", "smoke_slope"], "never": ["stays", "goes"] }
+  "expect": { "ending": "about_that_tank", "ran": ["rockets_seen", "shells_barn", "on_foot", "smoke_slope"], "never": ["stays", "goes"] }
 }

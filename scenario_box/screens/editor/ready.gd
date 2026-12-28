@@ -173,7 +173,19 @@ func _idle() -> Array:
 
 
 func _is_sent(n: String) -> bool:
-	return JSON.stringify([mission.all_of("events"), mission.all_of("own_steps")]).contains("\"send\":\"%s\"" % n)
+	var all := [mission.all_of("events"), mission.all_of("own_steps")]
+	return JSON.stringify(all).contains("\"send\":\"%s\"" % n) or _is_picked(all, n, 0)
+
+
+# "Pick one of these by chance", which is sent afterwards by another name.
+static func _is_picked(what: Variant, n: String, deep: int) -> bool:
+	if deep > 24:
+		return false
+	if what is Array:
+		return what.any(func(one: Variant) -> bool: return _is_picked(one, n, deep + 1))
+	if what is Dictionary:
+		return what.get("pick") is Array and n in what.pick or what.values().any(func(one: Variant) -> bool: return _is_picked(one, n, deep + 1))
+	return false
 
 
 # Whoever lies in wait or stands there to be freed has to be there. One that comes later and that nobody sends would never be seen.

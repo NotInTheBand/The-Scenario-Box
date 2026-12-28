@@ -35,8 +35,9 @@ func setup(read: Callable, plain: Callable, heard := Callable()) -> void:
 
 # --- The lines -----------------------------------------------------------------------------------
 
-## [{called, words, who, by, text, voice, talking, part, at}] in the order of the mission. `called` is the name that a file needs to
-## find its line: bridge_taken_2, briefing_1, ending_won. `words` are its first ones, for `file_of`.
+## [{called, words, who, by, text, voice, was, talking, part, at}] in the order of the mission. `called` is the name that a file needs to
+## find its line: bridge_taken_2, briefing_1, ending_won. `words` are its first ones, for `file_of`. `was` is the person whose clip it
+## has, if somebody else says the line now, or else "".
 func lines(s: Dictionary) -> Array:
 	var out := []
 	var talks: Variant = s.get("talks")
@@ -54,6 +55,11 @@ func lines(s: Dictionary) -> Array:
 	var endings: Variant = s.get("endings")
 	for n in endings if endings is Dictionary else {}:
 		_into(out, endings[n], "ending_" + str(n), "text", ["endings", n], -1)
+	var whose: Dictionary = noted(s).who
+	for l in out:
+		l["was"] = whose.get(l.voice, "") if l.voice is String and l.who is String else ""
+		if l["was"] == l.who:
+			l["was"] = ""
 	return out
 
 
@@ -100,12 +106,12 @@ static func line_for(file: String, all: Array) -> Dictionary:
 
 # --- Was the line changed after it was recorded? -------------------------------------------------
 
-## What the maker's window notes about clips and voices: {"said": {file: text}, "names": {person: name of the voice}}. It lies in
-## `desk` in the scenario, which nothing reads in a battle.
+## What the maker's window notes about clips and voices: {"said": {file: text}, "who": {file: person}, "names": {person: name
+## of the voice}}. It lies in `desk` in the scenario, which nothing reads in a battle.
 static func noted(s: Dictionary) -> Dictionary:
 	var desk: Variant = s.get("desk")
 	var voices: Variant = desk.get("voices") if desk is Dictionary else null
-	var out := {"said": {}, "names": {}}
+	var out := {"said": {}, "who": {}, "names": {}}
 	for part in out:
 		if voices is Dictionary and voices.get(part) is Dictionary:
 			for key in voices[part]:
@@ -114,16 +120,21 @@ static func noted(s: Dictionary) -> Dictionary:
 	return out
 
 
-## "missing", "changed" (the clip says something else than the line does now), "again" (the maker wants another take, as `again` in the
+## "missing", "changed" (the clip says something else than the line does now, or somebody else says it), "again" (the maker wants another take, as `again` in the
 ## line says), "there", or "quiet": it is heard as noises or only read, so it needs no clip.
 static func state(l: Dictionary, said: Dictionary) -> String:
 	if l.get("talking", "") in ["noises", "text"]:
 		return "quiet"
 	if not l.voice is String or l.voice == "":
 		return "missing"
-	if said.has(l.voice) and as_said(said[l.voice]) != as_said(l.text):
+	if says_else(l, said) or l.get("was", "") != "":
 		return "changed"
 	return "again" if l.get("again", false) else "there"
+
+
+## Does the clip say something else than the line does now?
+static func says_else(l: Dictionary, said: Dictionary) -> bool:
+	return said.has(l.voice) and as_said(said[l.voice]) != as_said(l.text)
 
 
 ## Is a clip still to come for a line in this state?

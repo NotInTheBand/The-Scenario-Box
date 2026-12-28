@@ -1781,6 +1781,7 @@
   "map.lines.not_played": "{file} wird nicht gespielt",
   "map.lines.show_quiet": "Ohne Stimme",
   "map.lines.is_changed": "Die Zeile wurde seither geändert. Die Aufnahme sagt: „{text}“",
+  "map.clips_out.other_person": "Diese Zeile sagt jetzt jemand anderes. Die Aufnahme hat die Stimme von {name}.",
   "map.lines.has_values": "Diese Zeile zeigt eine Zahl oder einen Namen, der erst im Gefecht feststeht. Eine Aufnahme kann das nicht sagen.",
   "map.lines.still_fits": "Passt noch",
   "map.lines.still_fits_tip": "Die Aufnahme bleibt, und diese Zeile gilt nicht mehr als geändert.",

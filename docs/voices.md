@@ -50,10 +50,10 @@ A recording may last 10 minutes and have 100 MB. It never lies in the pack, only
 In the scenario, under `desk`, which no battle reads:
 
 ```json
-"desk": { "voices": { "said": { "media/road_1_the_road_is_watched.mp3": "The road is watched." }, "names": { "hale": "George" } } }
+"desk": { "voices": { "said": { "media/road_1_the_road_is_watched.mp3": "The road is watched." }, "who": { "media/road_1_the_road_is_watched.mp3": "hale" }, "names": { "hale": "George" } } }
 ```
 
-`said` is what the line said when it got its clip. If the line changes, the page says so, unless only signs or large letters changed. **It still fits** takes over the new text. A clip that came in before December 2026 has no entry, and counts as fitting.
+`said` is what the line said when it got its clip. If the line changes, the page says so, unless only signs or large letters changed. `who` is the person who said it: if somebody else says the line now, the clip has the wrong voice, and the page says that, too. **It still fits** takes over the new text and person. A clip that came in before December 2026 has no entry, and counts as fitting.
 
 ## Nothing goes out by itself
 

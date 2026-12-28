@@ -2549,6 +2549,7 @@
   "map.lines.not_played": "{file} isn't played",
   "map.lines.show_quiet": "Without a voice",
   "map.lines.is_changed": "The line has changed since. The clip says: “{text}”",
+  "map.clips_out.other_person": "Somebody else says this line now. The clip has the voice of {name}.",
   "map.lines.has_values": "This line shows a number or name that is only known in the battle. A clip can't say that.",
   "map.lines.still_fits": "It still fits",
   "map.lines.still_fits_tip": "The clip stays, and this line no longer counts as changed.",

@@ -4853,8 +4853,12 @@ func _in_the_mission() -> void:
 	for part in _example():
 		edits.set_part([part], _example()[part])
 	w.set_work("mission")
-	w._mission_sheet.media.open_tab = "voices"         # the page keeps the tab that was open last
-	w._mission_sheet.media.tab("voices")._out = false   # and whether the box for voice programs is open: then every clip goes there
+	var media: Control = w._mission_sheet.media
+	media.open_tab = "voices"         # the page keeps the tab that was open last
+	var voices: RefCounted = media.tab("voices")
+	voices._out = false               # and what was being spoken: as long as that is open, new files are clips for lines
+	voices._who = ""
+	voices.again.clear()
 	await t._wait(0.3)
 	await layer("triggers")
 	await t._wait(0.1)
@@ -5330,7 +5334,7 @@ func _music_queue() -> void:
 	ok("three files dropped onto the music make one queue", mission.entry(id) == {"files": ["media/drums.ogg", "media/brass.ogg", "media/low_strings.ogg"]} and id == "music.drums")
 	w.get_window().files_dropped.emit(PackedStringArray([pc.path_join("alarm.ogg")]))
 	await _files_are_in()
-	ok("one more goes to the chosen one", music.tracks(mission.entry(id)).size() == 4 and mission.ids("music").size() == 1)
+	ok("one more goes to the chosen one", music.tracks(mission.entry(id)).size() == 4 and mission.ids("music").filter(func(one_: String) -> bool: return one_.begins_with("music.")).size() == 1)
 	edits.undo()
 	ok("which can be undone", music.tracks(mission.entry(id)).size() == 3)
 	await t._wait(0.2)
@@ -6066,6 +6070,22 @@ func _voices() -> void:
 	await t.shot("69-changed")
 	await t.push(say("lines.still_fits"))
 	ok("or the maker says that it still fits", voices._lines.state(voices.lines()[0], voices.noted().said) == "there")
+	# Somebody else says it now, so its clip has the wrong voice.
+	var state_now := func() -> String: return voices._lines.state(voices.lines()[0], voices.noted().said)
+	var first: Dictionary = voices.lines()[0]
+	var from: String = first.who
+	edits.put_in("talks." + first.part[1], "lines.%d.who" % first.at, "orlov")
+	media.fill()
+	await t._wait(0.1)
+	ok("a line that somebody else says now counts as changed", state_now.call() == "changed" and voices.lines()[0].was == from and _texts(sheet).contains(say("clips_out.other_person", {"name": voices.who_says({"who": from})})))
+	await t.push(say("lines.still_fits"))
+	ok("that can be fine, too", state_now.call() == "there" and voices.noted().who[first.voice] == "orlov")
+	edits.rename("people.orlov", "orloff")
+	ok("another name for a person changes nothing", state_now.call() == "there" and voices.noted().who[first.voice] == "orloff")
+	edits.undo()
+	edits.undo()
+	edits.undo()
+	ok("back again", state_now.call() == "there" and voices.lines()[0].who == from)
 	# One long recording with all that is missing.
 	# As an .aiff, which stands for all kinds that are unpacked first.
 	var one: String = pc.path_join("orlov all.aiff")

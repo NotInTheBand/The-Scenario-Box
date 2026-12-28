@@ -320,7 +320,8 @@ func play(id: String) -> void:
 		media.add_child(player)
 	media.window.sound.let_go()
 	media.window.sound.volumes.music = 100.0
-	player.begin(media.mission.all_of("music"), func(file: Variant) -> Variant: return media.files.media_reader.sound(media.files.pack_reader(), file))
+	player.begin(media.mission.all_of("music"), func(file: Variant) -> Variant: return media.files.media_reader.sound(media.files.pack_reader(), file),
+		func(file: Variant) -> float: return media.files.media_reader.seconds(media.files.pack_reader(), file))
 	player.play(media.mission.name_of(id), 0.0)
 	if player.now().is_empty():
 		media.sheet.desk.tell(say("media.cant_play"))

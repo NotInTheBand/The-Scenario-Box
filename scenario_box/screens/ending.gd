@@ -366,7 +366,9 @@ func _add_next(into: VBoxContainer, title: String, what: Dictionary, lines: int)
 # Which endings were found, and the best time.
 func _add_record(into: VBoxContainer, record: Dictionary) -> void:
 	var endings: Array = record.get("endings", [])
-	if endings.size() < 2 and not record.has("best"):
+	var found := endings.filter(func(e: Dictionary) -> bool: return e.seen)
+	# After a defeat, before any was found, there is nothing to list.
+	if (endings.size() < 2 or found.is_empty()) and not record.has("best"):
 		return
 	into.add_child(look.gap(26))
 	var halves: HBoxContainer = look.row(56)
@@ -374,8 +376,7 @@ func _add_record(into: VBoxContainer, record: Dictionary) -> void:
 	var left: VBoxContainer = look.column(10)
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	halves.add_child(left)
-	if endings.size() > 1:
-		var found := endings.filter(func(e: Dictionary) -> bool: return e.seen)
+	if endings.size() > 1 and not found.is_empty():
 		left.add_child(look.heading(look.say("end.endings", {found = found.size(), all = endings.size()})))
 		var grid := GridContainer.new()
 		grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL

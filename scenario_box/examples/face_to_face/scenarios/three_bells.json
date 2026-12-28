@@ -601,6 +601,7 @@
   },
   "events": {
     "opening": {
+      "folder": "Start",
       "when": { "after": "0:02" },
       "do": [
         { "card": "@bells.title", "sub": "@bells.time", "to": "everyone" },
@@ -619,6 +620,7 @@
       ]
     },
     "points": {
+      "folder": "Points",
       "when": { "after": "1:00" },
       "repeat": { "rest": "0:05" },
       "do": [
@@ -667,6 +669,7 @@
       ]
     },
     "a_bell_counts_double": {
+      "folder": "Points",
       "when": { "after": "4:30" },
       "repeat": { "rest": "4:30", "most": 2 },
       "do": [
@@ -702,6 +705,7 @@
       ]
     },
     "the_guns_are_ready": {
+      "folder": "Buttons for the players",
       "when": { "after": "3:00" },
       "do": [
         { "event": "west_shells", "on": true },
@@ -710,6 +714,7 @@
       ]
     },
     "west_shells": {
+      "folder": "Buttons for the players",
       "off": true,
       "note": "One button that asks where, so that the host has room for buttons of their own.",
       "when": { "called": "@bells.shells", "to": "west_long_arm" },
@@ -751,6 +756,7 @@
       ]
     },
     "east_shells": {
+      "folder": "Buttons for the players",
       "off": true,
       "note": "One button that asks where, so that the host has room for buttons of their own.",
       "when": { "called": "@bells.shells", "to": "east_long_arm" },
@@ -792,6 +798,7 @@
       ]
     },
     "more_men": {
+      "folder": "More men",
       "when": { "after": "3:30" },
       "do": [
         { "send": "west_squad_4" },
@@ -805,6 +812,7 @@
       ]
     },
     "last_men": {
+      "folder": "More men",
       "note": "An AI that takes it gently does without them.",
       "when": { "after": "7:00" },
       "do": [
@@ -819,12 +827,18 @@
         { "card": "@bells.last", "to": "everyone" }
       ]
     },
-    "west_halfway": { "when": { "value": "west_points", "at_least": 90 }, "do": [{ "talk": "west_halfway_said" }] },
+    "west_halfway": {
+      "folder": "How it stands",
+      "when": { "value": "west_points", "at_least": 90 },
+      "do": [{ "talk": "west_halfway_said" }]
+    },
     "west_has_enough": {
+      "folder": "Endings",
       "when": { "all": [{ "value": "west_points", "at_least": 180 }, { "is": "=west_points > east_points" }] },
       "do": [{ "finish": "west_points" }, { "fail": "east_points" }, { "use": "the_last_ring", "winner": "west" }]
     },
     "west_has_all": {
+      "folder": "How it stands",
       "when": {
         "all": [
           { "after": "1:00" },
@@ -838,6 +852,7 @@
       "do": [{ "talk": "west_all_three", "meanwhile": true }, { "talk": "east_none", "meanwhile": true }]
     },
     "west_kept_all": {
+      "folder": "Endings",
       "when": {
         "all": [
           { "after": "1:00" },
@@ -849,12 +864,18 @@
       "stays_true": "1:30",
       "do": [{ "finish": "west_points" }, { "fail": "east_points" }, { "end": "won", "side": "west", "why": "@bells.swept" }]
     },
-    "east_halfway": { "when": { "value": "east_points", "at_least": 90 }, "do": [{ "talk": "east_halfway_said" }] },
+    "east_halfway": {
+      "folder": "How it stands",
+      "when": { "value": "east_points", "at_least": 90 },
+      "do": [{ "talk": "east_halfway_said" }]
+    },
     "east_has_enough": {
+      "folder": "Endings",
       "when": { "all": [{ "value": "east_points", "at_least": 180 }, { "is": "=east_points > west_points" }] },
       "do": [{ "finish": "east_points" }, { "fail": "west_points" }, { "use": "the_last_ring", "winner": "east" }]
     },
     "east_has_all": {
+      "folder": "How it stands",
       "when": {
         "all": [
           { "after": "1:00" },
@@ -868,6 +889,7 @@
       "do": [{ "talk": "east_all_three", "meanwhile": true }, { "talk": "west_none", "meanwhile": true }]
     },
     "east_kept_all": {
+      "folder": "Endings",
       "when": {
         "all": [
           { "after": "1:00" },
@@ -880,6 +902,7 @@
       "do": [{ "finish": "east_points" }, { "fail": "west_points" }, { "end": "won", "side": "east", "why": "@bells.swept" }]
     },
     "time_is_up": {
+      "folder": "Endings",
       "when": { "after": "15:00" },
       "do": [
         {
@@ -896,14 +919,17 @@
       ]
     },
     "west_nearly": {
+      "folder": "How it stands",
       "when": { "value": "west_points", "at_least": 150 },
       "do": [{ "card": "@bells.west.nearly", "sub": "@bells.of", "to": "everyone" }, { "talk": "west_nearly_said" }]
     },
     "east_nearly": {
+      "folder": "How it stands",
       "when": { "value": "east_points", "at_least": 150 },
       "do": [{ "card": "@bells.east.nearly", "sub": "@bells.of", "to": "everyone" }, { "talk": "east_nearly_said" }]
     },
     "church_rings_west": {
+      "folder": "Who holds a bell",
       "when": { "all": [{ "holds": "church", "side": "west" }, { "not": { "value": "church_is", "equals": "west" } }] },
       "stays_true": "0:03",
       "repeat": { "rest": "0:03" },
@@ -924,6 +950,7 @@
       ]
     },
     "church_rings_east": {
+      "folder": "Who holds a bell",
       "when": { "all": [{ "holds": "church", "side": "east" }, { "not": { "value": "church_is", "equals": "east" } }] },
       "stays_true": "0:03",
       "repeat": { "rest": "0:03" },
@@ -944,6 +971,7 @@
       ]
     },
     "church_is_silent": {
+      "folder": "Who holds a bell",
       "when": {
         "all": [
           { "not": { "holds": "church", "side": "west" } },
@@ -960,6 +988,7 @@
       ]
     },
     "mill_rings_west": {
+      "folder": "Who holds a bell",
       "when": { "all": [{ "holds": "mill", "side": "west" }, { "not": { "value": "mill_is", "equals": "west" } }] },
       "stays_true": "0:03",
       "repeat": { "rest": "0:03" },
@@ -980,6 +1009,7 @@
       ]
     },
     "mill_rings_east": {
+      "folder": "Who holds a bell",
       "when": { "all": [{ "holds": "mill", "side": "east" }, { "not": { "value": "mill_is", "equals": "east" } }] },
       "stays_true": "0:03",
       "repeat": { "rest": "0:03" },
@@ -1000,6 +1030,7 @@
       ]
     },
     "mill_is_silent": {
+      "folder": "Who holds a bell",
       "when": {
         "all": [
           { "not": { "holds": "mill", "side": "west" } },
@@ -1016,6 +1047,7 @@
       ]
     },
     "quarry_rings_west": {
+      "folder": "Who holds a bell",
       "when": { "all": [{ "holds": "quarry", "side": "west" }, { "not": { "value": "quarry_is", "equals": "west" } }] },
       "stays_true": "0:03",
       "repeat": { "rest": "0:03" },
@@ -1036,6 +1068,7 @@
       ]
     },
     "quarry_rings_east": {
+      "folder": "Who holds a bell",
       "when": { "all": [{ "holds": "quarry", "side": "east" }, { "not": { "value": "quarry_is", "equals": "east" } }] },
       "stays_true": "0:03",
       "repeat": { "rest": "0:03" },
@@ -1056,6 +1089,7 @@
       ]
     },
     "quarry_is_silent": {
+      "folder": "Who holds a bell",
       "when": {
         "all": [
           { "not": { "holds": "quarry", "side": "west" } },
@@ -1072,6 +1106,7 @@
       ]
     },
     "how_hard": {
+      "folder": "A side without people",
       "note": "Somebody plays against the AI and says how hard it should try. Only at the beginning: whoever is left alone later isn't asked.",
       "when": { "all": [{ "after": "0:12" }, { "any": [{ "players": "west", "at_most": 0 }, { "players": "east", "at_most": 0 }] }] },
       "stays_true": "0:03",
@@ -1102,6 +1137,7 @@
       ]
     },
     "west_without_people": {
+      "folder": "A side without people",
       "note": "Whoever plays alone, or beside each other, plays against the AI. It sends somebody to each bell and later the nearest to whichever isn't theirs.",
       "when": { "all": [{ "players": "west", "at_most": 0 }, { "not": { "value": "west_led_by_ai" } }] },
       "stays_true": "0:03",
@@ -1123,6 +1159,7 @@
       ]
     },
     "west_goes_on_without": {
+      "folder": "A side without people",
       "when": { "all": [{ "after": "2:30" }, { "value": "west_led_by_ai" }] },
       "repeat": { "rest": "0:45" },
       "do": [
@@ -1150,11 +1187,13 @@
       ]
     },
     "west_is_back": {
+      "folder": "A side without people",
       "when": { "all": [{ "players": "west", "at_least": 1 }, { "value": "west_led_by_ai" }] },
       "repeat": { "rest": "0:05" },
       "do": [{ "set": "west_led_by_ai", "to": false }, { "each": { "of": "west" }, "as": "g", "do": [{ "owner": "$g", "to": "player" }] }]
     },
     "east_without_people": {
+      "folder": "A side without people",
       "note": "Whoever plays alone, or beside each other, plays against the AI. It sends somebody to each bell and later the nearest to whichever isn't theirs.",
       "when": { "all": [{ "players": "east", "at_most": 0 }, { "not": { "value": "east_led_by_ai" } }] },
       "stays_true": "0:03",
@@ -1176,6 +1215,7 @@
       ]
     },
     "east_goes_on_without": {
+      "folder": "A side without people",
       "when": { "all": [{ "after": "2:30" }, { "value": "east_led_by_ai" }] },
       "repeat": { "rest": "0:45" },
       "do": [
@@ -1203,11 +1243,13 @@
       ]
     },
     "east_is_back": {
+      "folder": "A side without people",
       "when": { "all": [{ "players": "east", "at_least": 1 }, { "value": "east_led_by_ai" }] },
       "repeat": { "rest": "0:05" },
       "do": [{ "set": "east_led_by_ai", "to": false }, { "each": { "of": "east" }, "as": "g", "do": [{ "owner": "$g", "to": "player" }] }]
     },
     "west_calls_shells": {
+      "folder": "A side without people",
       "off": true,
       "note": "The AI has its barrage, too, and uses it on the church once the others are in it.",
       "when": { "all": [{ "after": "5:00" }, { "holds": "church", "side": "east" }, { "value": "west_led_by_ai" }] },
@@ -1224,6 +1266,7 @@
       ]
     },
     "east_calls_shells": {
+      "folder": "A side without people",
       "off": true,
       "note": "The AI has its barrage, too, and uses it on the church once the others are in it.",
       "when": { "all": [{ "after": "5:00" }, { "holds": "church", "side": "west" }, { "value": "east_led_by_ai" }] },
@@ -1240,20 +1283,35 @@
       ]
     },
     "sexton_has_rested": {
+      "folder": "Who holds a bell",
       "note": "He says who rings, but not more than once in forty seconds.",
       "when": { "value": "sexton_rests" },
       "stays_true": "0:40",
       "repeat": { "rest": "0:01" },
       "do": [{ "set": "sexton_rests", "to": false }]
     },
-    "bells_count_now": { "when": { "after": "1:00" }, "do": [{ "talk": "bells_count", "meanwhile": true }] },
-    "ten_minutes_gone": { "when": { "after": "10:00" }, "do": [{ "talk": "ten_minutes", "meanwhile": true }] },
-    "two_minutes_left": { "when": { "after": "13:00" }, "do": [{ "talk": "two_minutes", "meanwhile": true }] },
+    "bells_count_now": {
+      "folder": "Points",
+      "when": { "after": "1:00" },
+      "do": [{ "talk": "bells_count", "meanwhile": true }]
+    },
+    "ten_minutes_gone": {
+      "folder": "How it stands",
+      "when": { "after": "10:00" },
+      "do": [{ "talk": "ten_minutes", "meanwhile": true }]
+    },
+    "two_minutes_left": {
+      "folder": "How it stands",
+      "when": { "after": "13:00" },
+      "do": [{ "talk": "two_minutes", "meanwhile": true }]
+    },
     "guns_wake_up": {
+      "folder": "Start",
       "when": { "after": "2:25" },
       "do": [{ "talk": "guns_soon_west", "meanwhile": true }, { "talk": "guns_soon_east", "meanwhile": true }]
     },
     "how_it_stands_1": {
+      "folder": "How it stands",
       "when": { "after": "6:10" },
       "do": [
         { "if": { "is": "=west_points == east_points" }, "then": [{ "return": true }] },
@@ -1270,6 +1328,7 @@
       ]
     },
     "how_it_stands_2": {
+      "folder": "How it stands",
       "when": { "after": "8:40" },
       "do": [
         { "if": { "is": "=west_points == east_points" }, "then": [{ "return": true }] },
@@ -1286,6 +1345,7 @@
       ]
     },
     "how_it_stands_3": {
+      "folder": "How it stands",
       "when": { "after": "11:40" },
       "do": [
         { "if": { "is": "=west_points == east_points" }, "then": [{ "return": true }] },
@@ -1302,6 +1362,7 @@
       ]
     },
     "west_men_early": {
+      "folder": "Buttons for the players",
       "note": "The next men now, for points. A second `send` does nothing, so nobody comes twice.",
       "when": {
         "all": [
@@ -1323,6 +1384,7 @@
       ]
     },
     "east_men_early": {
+      "folder": "Buttons for the players",
       "note": "The next men now, for points. A second `send` does nothing, so nobody comes twice.",
       "when": {
         "all": [
@@ -1344,11 +1406,13 @@
       ]
     },
     "west_is_gone": {
+      "folder": "Endings",
       "when": { "gone": "west" },
       "stays_true": "0:05",
       "do": [{ "finish": "east_points" }, { "fail": "west_points" }, { "end": "won", "side": "east", "why": "@bells.nobody" }]
     },
     "east_is_gone": {
+      "folder": "Endings",
       "when": { "gone": "east" },
       "stays_true": "0:05",
       "do": [{ "finish": "west_points" }, { "fail": "east_points" }, { "end": "won", "side": "west", "why": "@bells.nobody" }]
@@ -1356,6 +1420,7 @@
   },
   "own_steps": {
     "ring": {
+      "folder": "Own steps",
       "blanks": { "at": "place", "for_side": "side", "other_side": "side", "ours": "text", "theirs": "text" },
       "do": [
         { "mark": "$ours", "place": "$at", "to": "$for_side" },
@@ -1363,6 +1428,7 @@
       ]
     },
     "the_last_ring": {
+      "folder": "Own steps",
       "note": "The closing screen says how close it was.",
       "blanks": { "winner": "side" },
       "do": [

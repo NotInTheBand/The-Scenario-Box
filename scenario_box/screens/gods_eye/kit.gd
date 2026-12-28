@@ -242,11 +242,13 @@ func why_not(right: String) -> String:
 
 
 ## The sign of a unit in a small box, in the colour of its side.
-func unit_sign(kind: String, colour: Color, high := 20.0) -> Control:
+## `side` is whose it is, for players who don't go by colours.
+func unit_sign(kind: String, colour: Color, high := 20.0, side := "") -> Control:
 	var made := UnitSign.new()
 	made.kind = sign_of(kind)
 	made.colour = colour
 	made.signs = signs
+	made.pointed = look.shapes and side != "" and side != own_side()
 	made.custom_minimum_size = Vector2(look.px(high) * 1.5, look.px(high))
 	made.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	made.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -257,9 +259,17 @@ class UnitSign extends Control:
 	var kind := ""
 	var colour := Color.WHITE
 	var signs: RefCounted
+	var pointed := false
 
 	func _draw() -> void:
 		var box := Rect2(Vector2.ONE, (size - Vector2(2, 2)).max(Vector2.ZERO))
+		if pointed:
+			box = box.grow_individual(-box.size.y * 0.3, 0, -box.size.y * 0.3, 0)
+			var around: PackedVector2Array = signs.frame(box, true)
+			draw_colored_polygon(around.slice(0, -1), Color(colour, 0.16))
+			signs.unit(self, kind, box, colour)
+			draw_polyline(around, colour, 1.6, true)
+			return
 		draw_rect(box, Color(colour, 0.16))
 		signs.unit(self, kind, box, colour)
 		draw_rect(box, colour, false, 1.6)

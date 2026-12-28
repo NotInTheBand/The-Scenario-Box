@@ -49,11 +49,13 @@ static func card(folder: String) -> Dictionary:
 static func card_from(raw: PackedByteArray) -> Dictionary:
 	var json := JSON.new()
 	var mod = json.data if not raw.is_empty() and json.parse(raw.get_string_from_utf8().trim_prefix("\ufeff")) == OK else null
-	var out := {"id": "", "name": "", "author": "", "version": "", "needs": []}
+	var out := {"id": "", "name": "", "author": "", "version": "", "needs": [], "about": ""}
 	if mod is Dictionary:
 		for key in ["id", "name", "author", "version"]:
 			if mod.get(key) is String:
 				out[key] = mod[key].left(80).strip_edges()
+		if mod.get("description") is String and mod.description != "A scenario for The Scenario Box.":
+			out.about = mod.description.left(600).strip_edges()
 		if mod.get("depends") is Array:
 			out.needs = mod.depends.slice(0, MOST_NEEDS).filter(func(x): return x is String and x != "scenario_box")
 	return out

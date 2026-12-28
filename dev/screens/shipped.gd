@@ -38,6 +38,7 @@ func _tries() -> void:
 			and screens.look.cover(box.path_join("examples/last_truck"), "../people/voss") == null)
 		for e in _list:
 			_check("%s has a cover" % e.scenario, screens.look.cover(e.pack, e.scenario) != null)
+	_check("each of them says what it shows", _list.filter(func(e: Dictionary) -> bool: return e.get("ours", false)).all(func(e: Dictionary) -> bool: return words.has("page.demo." + e.scenario)))
 	screens.show_page(_list)
 	await _wait(0.2)
 	var only: String = options.get("mission", "")

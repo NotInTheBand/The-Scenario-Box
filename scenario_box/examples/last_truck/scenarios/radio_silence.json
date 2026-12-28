@@ -314,8 +314,9 @@
     "reyk_down": { "kind": "story", "lines": [{ "who": "lind", "say": "@radio_silence.reyk_down.1", "by": "radio" }] }
   },
   "events": {
-    "sappers_come_along": { "when": { "value": "engineers" }, "do": [{ "send": "sappers" }] },
+    "sappers_come_along": { "folder": "Start", "when": { "value": "engineers" }, "do": [{ "send": "sappers" }] },
     "opening": {
+      "folder": "Start",
       "when": { "after": "0:03" },
       "do": [
         { "if": { "not": { "dead": "lind" } }, "then": [{ "set": "lind_here", "to": true }] },
@@ -328,39 +329,74 @@
         { "talk": "opening" }
       ]
     },
-    "he_talks": { "when": { "all": [{ "after": "2:00" }, { "not": { "value": "alarm" } }] }, "do": [{ "talk": "chatter" }] },
-    "he_talks_again": { "when": { "all": [{ "after": "4:20" }, { "not": { "value": "alarm" } }] }, "do": [{ "talk": "chatter_2" }] },
-    "he_sends_them_home": { "when": { "all": [{ "after": "5:40" }, { "not": { "value": "alarm" } }] }, "do": [{ "talk": "chatter_3" }] },
-    "he_hears_them": { "when": { "all": [{ "after": "7:00" }, { "not": { "value": "down" } }] }, "do": [{ "talk": "chatter_4" }] },
-    "two_minutes": { "when": { "all": [{ "after": "8:00" }, { "not": { "value": "down" } }] }, "do": [{ "talk": "two_minutes" }] },
-    "no_answer": { "when": { "all": [{ "after": "12:30" }, { "not": { "value": "down" } }] }, "do": [{ "talk": "no_answer" }] },
-    "last_minutes": { "when": { "all": [{ "value": "light_left", "at_most": 140 }, { "not": { "value": "down" } }] }, "do": [{ "talk": "last_minutes" }] },
+    "he_talks": {
+      "folder": "What is said meanwhile",
+      "when": { "all": [{ "after": "2:00" }, { "not": { "value": "alarm" } }] },
+      "do": [{ "talk": "chatter" }]
+    },
+    "he_talks_again": {
+      "folder": "What is said meanwhile",
+      "when": { "all": [{ "after": "4:20" }, { "not": { "value": "alarm" } }] },
+      "do": [{ "talk": "chatter_2" }]
+    },
+    "he_sends_them_home": {
+      "folder": "What is said meanwhile",
+      "when": { "all": [{ "after": "5:40" }, { "not": { "value": "alarm" } }] },
+      "do": [{ "talk": "chatter_3" }]
+    },
+    "he_hears_them": {
+      "folder": "What is said meanwhile",
+      "when": { "all": [{ "after": "7:00" }, { "not": { "value": "down" } }] },
+      "do": [{ "talk": "chatter_4" }]
+    },
+    "two_minutes": {
+      "folder": "Reminders",
+      "when": { "all": [{ "after": "8:00" }, { "not": { "value": "down" } }] },
+      "do": [{ "talk": "two_minutes" }]
+    },
+    "no_answer": {
+      "folder": "What is said meanwhile",
+      "when": { "all": [{ "after": "12:30" }, { "not": { "value": "down" } }] },
+      "do": [{ "talk": "no_answer" }]
+    },
+    "last_minutes": {
+      "folder": "Reminders",
+      "when": { "all": [{ "value": "light_left", "at_most": 140 }, { "not": { "value": "down" } }] },
+      "do": [{ "talk": "last_minutes" }]
+    },
     "go_on_later": {
+      "folder": "Reminders",
       "when": { "all": [{ "after": "4:55" }, { "enters": "start", "who": "lantern", "share": "half" }, { "not": { "value": "down" } }] },
       "do": [{ "talk": "go_on_later" }]
     },
     "four_asks": {
+      "folder": "What is said meanwhile",
       "when": { "all": [{ "after": "3:10" }, { "not": { "value": "down" } }, { "not": { "value": "four_gone" } }] },
       "do": [{ "talk": "four_asks" }]
     },
     "nobody_answers": {
+      "folder": "What is said meanwhile",
       "when": { "all": [{ "after": "11:15" }, { "not": { "value": "down" } }, { "value": "four_gone" }] },
       "do": [{ "talk": "nobody_answers" }]
     },
     "anybody": {
+      "folder": "What is said meanwhile",
       "when": { "all": [{ "after": "13:45" }, { "not": { "value": "down" } }] },
       "do": [{ "talk": "anybody" }]
     },
     "go_on": {
+      "folder": "Reminders",
       "when": { "all": [{ "enters": "start", "who": "lantern", "share": "half" }, { "not": { "value": "down" } }] },
       "stays_true": "1:45",
       "do": [{ "talk": "go_on" }]
     },
     "noise_offer": {
+      "folder": "A noise draws them away",
       "when": { "all": [{ "after": "0:40" }, { "not": { "value": "noise" } }, { "not": { "value": "alarm" } }, { "not": { "value": "down" } }] },
       "do": [{ "talk": "noise_offer" }]
     },
     "noise": {
+      "folder": "A noise draws them away",
       "when": { "all": [{ "called": "@radio_silence.call.noise" }, { "after": "0:35" }, { "not": { "value": "alarm" } }, { "not": { "value": "down" } }] },
       "do": [
         { "set": "noise", "to": true },
@@ -372,6 +408,7 @@
       "note": "It clears the west side for a while. The price: the reserve comes sooner once somebody raises the alarm"
     },
     "somebody_sees_them": {
+      "folder": "Unseen, or an alarm",
       "when": { "all": [{ "notices": "east", "what": "west", "at_least": 2 }, { "not": { "value": "alarm" } }] },
       "repeat": { "rest": "0:05" },
       "do": [
@@ -390,6 +427,7 @@
       "note": "Whoever sees them needs a moment to call. A quick player can prevent it"
     },
     "alarm": {
+      "folder": "Unseen, or an alarm",
       "when": { "value": "alarm" },
       "do": [
         { "if": { "not": { "done": "unseen" } }, "then": [{ "fail": "unseen" }] },
@@ -443,6 +481,7 @@
       ]
     },
     "he_runs": {
+      "folder": "The man at the radio",
       "when": { "all": [{ "value": "alarm" }, { "not": { "captured": "tarn" } }] },
       "stays_true": "1:30",
       "do": [
@@ -453,6 +492,7 @@
       ]
     },
     "he_is_gone": {
+      "folder": "The man at the radio",
       "when": { "all": [{ "enters": "gone_north", "who": "tarn" }, { "not": { "captured": "tarn" } }] },
       "do": [
         { "remove": "tarn_and_men" },
@@ -462,6 +502,7 @@
       ]
     },
     "he_is_caught": {
+      "folder": "The man at the radio",
       "when": {
         "all": [
           { "men": "tarn_and_men", "at_most": 1 },
@@ -480,10 +521,12 @@
       "note": "His two men are down and ours stand around him. Nothing can hurt him until then"
     },
     "reached_unseen": {
+      "folder": "Unseen, or an alarm",
       "when": { "all": [{ "enters": "station", "who": "lantern" }, { "not": { "value": "alarm" } }] },
       "do": [{ "finish": "unseen" }]
     },
     "station_falls": {
+      "folder": "The station",
       "when": {
         "any": [
           { "holds": "station", "side": "west" },
@@ -511,6 +554,7 @@
       ]
     },
     "four_at_the_ford": {
+      "folder": "The station",
       "when": { "all": [{ "ran_out": "ford_left" }, { "not": { "value": "down" } }] },
       "do": [
         { "set": "four_gone", "to": true },
@@ -521,10 +565,12 @@
       ]
     },
     "still_talking": {
+      "folder": "Reminders",
       "when": { "all": [{ "after": "15:00" }, { "not": { "value": "down" } }] },
       "do": [{ "talk": "still_talking" }, { "countdown": "light_left", "for": "5:00" }, { "show": "light_left", "text": "@radio_silence.light_left", "like": "time" }]
     },
     "home": {
+      "folder": "Endings",
       "when": { "all": [{ "value": "down" }, { "enters": "home", "who": "lantern", "share": "half" }] },
       "stays_true": "0:03",
       "do": [
@@ -538,22 +584,41 @@
       ]
     },
     "morning": {
+      "folder": "Endings",
       "when": { "all": [{ "ran_out": "light_left" }, { "not": { "value": "down" } }] },
       "do": [{ "fail": "station" }, { "end": "lost", "why": "@radio_silence.morning" }]
     },
-    "road_closes": { "when": { "all": [{ "started": "go_home" }, { "value": "road_left", "at_most": 90 }] }, "do": [{ "talk": "road_closes" }] },
-    "cut_off": { "when": { "ran_out": "road_left" }, "do": [{ "fail": "go_home" }, { "end": "lost", "why": "@radio_silence.cut_off" }] },
+    "road_closes": {
+      "folder": "Reminders",
+      "when": { "all": [{ "started": "go_home" }, { "value": "road_left", "at_most": 90 }] },
+      "do": [{ "talk": "road_closes" }]
+    },
+    "cut_off": {
+      "folder": "Endings",
+      "when": { "ran_out": "road_left" },
+      "do": [{ "fail": "go_home" }, { "end": "lost", "why": "@radio_silence.cut_off" }]
+    },
     "light_soon": {
+      "folder": "Reminders",
       "when": { "all": [{ "value": "light_left", "at_most": 220 }, { "not": { "value": "down" } }] },
       "do": [{ "talk": "light_soon" }]
     },
     "platoon_lost": {
+      "folder": "Endings",
       "when": { "gone": "lantern" },
       "stays_true": "0:05",
       "do": [{ "fail": "keep_reyk" }, { "end": "lost", "why": "@radio_silence.platoon_lost" }]
     },
-    "lind_dies": { "when": { "all": [{ "value": "lind_here" }, { "dead": "lind" }] }, "do": [{ "talk": "lind_down" }] },
-    "sima_dies": { "when": { "all": [{ "value": "sima_here" }, { "dead": "sima" }] }, "do": [{ "talk": "sima_down" }] },
-    "reyk_dies": { "when": { "failed": "keep_reyk" }, "do": [{ "talk": "reyk_down" }] }
+    "lind_dies": {
+      "folder": "Somebody dies",
+      "when": { "all": [{ "value": "lind_here" }, { "dead": "lind" }] },
+      "do": [{ "talk": "lind_down" }]
+    },
+    "sima_dies": {
+      "folder": "Somebody dies",
+      "when": { "all": [{ "value": "sima_here" }, { "dead": "sima" }] },
+      "do": [{ "talk": "sima_down" }]
+    },
+    "reyk_dies": { "folder": "Somebody dies", "when": { "failed": "keep_reyk" }, "do": [{ "talk": "reyk_down" }] }
   }
 }

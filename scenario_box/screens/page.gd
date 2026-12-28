@@ -39,6 +39,8 @@ signal go_on(pack: String, scenario: String)
 signal forget(pack: String, scenario: String)
 ## The player wants to make a scenario of their own.
 signal build
+# This one in the editor: one of ours as a copy, one of the player's own as it is.
+signal edit(pack: String, scenario: String, copy: bool)
 ## Lobbies of our own, with others.
 signal together
 ## Only for what came from another player.
@@ -109,6 +111,7 @@ func _ready() -> void:
 	more.pressed.connect(func() -> void: add.emit())
 	var others: Button = look.button(look.say("page.together"))
 	others.pressed.connect(func() -> void: together.emit())
+	others.add_child(look.badge(look.say("page.experimental")))
 	var own: Button = look.button(look.say("page.build"))
 	own.pressed.connect(func() -> void: build.emit())
 	for b in [more, others, own]:
@@ -240,6 +243,7 @@ func fill() -> void:
 		_add_row(last)
 		_list.add_child(look.gap(20))
 	var group = null
+	var in_demos := false
 	var found := range(entries.size()).filter(func(i: int) -> bool: return _fits(entries[i], _filter) and _is_found(entries[i]))
 	if not _words().is_empty():
 		found = found.filter(func(i: int) -> bool: return _is_named(entries[i])) + found.filter(func(i: int) -> bool: return not _is_named(entries[i]))
@@ -249,6 +253,9 @@ func fill() -> void:
 			if group != null:
 				_list.add_child(look.gap(20))
 			group = entry.get("group", "")
+			if entry.get("ours", false) and not in_demos:
+				in_demos = true
+				_add_demo_head()
 			_list.add_child(look.group(_name_of_group(i)))
 			_list.add_child(look.gap(6))
 		_add_row(i)
@@ -274,14 +281,26 @@ func fill() -> void:
 		_choose_row(maxi(0, unfinished))
 
 
+# Ours are there to learn from. The heading says so once, above all of them.
+func _add_demo_head() -> void:
+	_list.add_child(look.paragraph(look.say("page.demos"), 2, 19, look.INK, 600))
+	_list.add_child(look.gap(4))
+	_list.add_child(look.paragraph(look.say("page.demos_about"), 5, 14, look.SOFT))
+	_list.add_child(look.gap(14))
+
+
 # A campaign says that it is one, and how far the player has come.
 func _name_of_group(first: int) -> String:
 	var entry: Dictionary = entries[first]
 	if not entry.has("chapter"):
 		return entry.get("group", "")
 	var missions := entries.filter(func(e: Dictionary) -> bool: return _same_campaign(e, entry))
-	var won := missions.filter(func(e: Dictionary) -> bool: return _progress(e).get("won", false)).size()
-	return look.say("page.of_campaign" if won > 0 else "page.a_campaign", {title = entry.chapter.campaign, count = missions.size(), won = won})
+	# Where the way forks, two missions have the same number, and one of them is enough.
+	var won := {}
+	for e: Dictionary in missions:
+		if _progress(e).get("won", false):
+			won[e.chapter.number] = true
+	return look.say("page.of_campaign" if not won.is_empty() else "page.a_campaign", {title = entry.chapter.campaign, count = entry.chapter.of, won = won.size()})
 
 
 func _add_row(i: int) -> void:
@@ -490,7 +509,7 @@ func _choose_row(row: int) -> void:
 	_empty_detail()
 	_detail.add_child(_sheet(entries[i]))
 	# One line about it is enough at a time.
-	tips.rest(_tip, not notice.is_empty() or look.big >= 1.3 or not (entries[i].get("lacks", []) as Array).is_empty() or blocked == "" and _played_last() < 0)
+	tips.rest(_tip, not notice.is_empty() or before_all != null and before_all.visible or look.big >= 1.3 or not (entries[i].get("lacks", []) as Array).is_empty() or blocked == "" and _played_last() < 0)
 
 
 # Large text in a small window: there is only room for what the page is about.
@@ -531,7 +550,7 @@ func _sheet(entry: Dictionary) -> Control:
 		picture.content = entry.get("plan", {})
 	picture.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	# Large text needs the room more than the picture does.
-	picture.custom_minimum_size.y = 150 if look.big < 1.3 else 40
+	picture.custom_minimum_size.y = 90 if look.big < 1.3 else 40
 	var cover: Texture2D = look.cover(entry.pack, entry.scenario)
 	if cover != null:
 		# The sketch says where, the cover what it will be like. Side by side, so that neither hides the other.
@@ -584,6 +603,8 @@ func _sheet(entry: Dictionary) -> Control:
 		story.add_child(_version_line(entry))
 	story.add_child(look.gap(2))
 	story.add_child(look.paragraph(entry.get("about", ""), 5, 16, look.SOFT))
+	if _story != null and _shows(entry) != "":
+		story.add_child(look.paragraph(_shows(entry), 6, 14, look.SOFT))
 
 	var problems: Array = entry.get("problems", [])
 	var side: VBoxContainer = look.column(8)
@@ -645,6 +666,11 @@ func _sheet(entry: Dictionary) -> Control:
 		var own: HBoxContainer = look.row(12)
 		under.add_child(own)
 		_add_removing(own, entry)
+
+	if not entry.has("checking") and (entry.get("ours", false) or entry.get("mine", false)):
+		var to_editor: HBoxContainer = look.row(12)
+		under.add_child(to_editor)
+		_add_editing(to_editor, entry)
 
 	if not (entry.get("lacks", []) as Array).is_empty() and not _is_small() and (look.big < 1.3 or notice.is_empty() and before_all == null):
 		under.add_child(tips.line("needs"))
@@ -758,6 +784,22 @@ func _add_progress(into: VBoxContainer, progress: Dictionary) -> void:
 			name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			line.add_child(name)
 			into.add_child(line)
+
+
+# What one of our demos is there to show. Which words these are goes by the name of its file.
+func _shows(entry: Dictionary) -> String:
+	var key: String = "page.demo." + str(entry.scenario)
+	return look.say("page.demo_shows", {what = look.say(key)}) if entry.get("ours", false) and look.words.has(key) else ""
+
+
+# The way into the editor, for whoever wants to see how it is made or go on with their own.
+func _add_editing(into: HBoxContainer, entry: Dictionary) -> void:
+	var copy: bool = not entry.get("mine", false)
+	# With large text there is no room beside the button, so what it shows stands above, where it can be scrolled.
+	var words: String = look.say("page.own_help") if not copy else _shows(entry) if _story == null else ""
+	_fill_received(into, words, "", Callable(),
+		"page.demo_open" if copy else "page.own_open", func() -> void: edit.emit(entry.pack, entry.scenario, copy))
+	(into.get_child(0) as Label).max_lines_visible = 3
 
 
 func _add_saved(into: HBoxContainer, entry: Dictionary) -> void:

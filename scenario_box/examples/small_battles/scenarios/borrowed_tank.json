@@ -273,6 +273,7 @@
   },
   "events": {
     "rockets_hide": {
+      "folder": "Start",
       "when": { "after": "0:01" },
       "do": [
         { "set": "in_barn", "to": "=math.random(0, 1)" },
@@ -284,6 +285,7 @@
       ]
     },
     "opening": {
+      "folder": "Start",
       "when": { "after": "0:02" },
       "do": [
         { "if": { "value": "difficulty", "equals": "hard" }, "then": [{ "start": "tank_must" }], "else": [{ "start": "tank_back" }] },
@@ -296,6 +298,7 @@
       ]
     },
     "warm": {
+      "folder": "Start",
       "when": {
         "all": [
           { "after": "1:10" },
@@ -307,6 +310,7 @@
       "do": [{ "talk": "warm" }]
     },
     "rockets_seen": {
+      "folder": "A danger in one of two places",
       "note": "Somebody saw them, or was their target",
       "when": {
         "all": [
@@ -329,6 +333,7 @@
       ]
     },
     "hunters_down": {
+      "folder": "A danger in one of two places",
       "when": { "gone": "hunters" },
       "do": [
         { "event": "shells_orchard", "on": false },
@@ -337,6 +342,7 @@
       ]
     },
     "shells_orchard": {
+      "folder": "Buttons for the player",
       "when": { "all": [{ "called": "@tank.call.orchard" }, { "value": "shells", "at_least": 1 }, { "not": { "gone": "hunters" } }] },
       "do": [
         { "add": "shells", "by": -1 },
@@ -350,6 +356,7 @@
       ]
     },
     "shells_barn": {
+      "folder": "Buttons for the player",
       "when": { "all": [{ "called": "@tank.call.barn" }, { "value": "shells", "at_least": 1 }, { "not": { "gone": "hunters" } }] },
       "do": [
         { "add": "shells", "by": -1 },
@@ -363,6 +370,7 @@
       ]
     },
     "shells_ridge": {
+      "folder": "Buttons for the player",
       "when": { "all": [{ "called": "@tank.call.ridge" }, { "value": "shells", "at_least": 1 }] },
       "do": [
         { "add": "shells", "by": -1 },
@@ -376,11 +384,13 @@
       ]
     },
     "no_more_shells": {
+      "folder": "Buttons for the player",
       "note": "A button is only there while it is of use",
       "when": { "all": [{ "after": "0:10" }, { "value": "shells", "at_most": 0 }] },
       "do": [{ "event": "shells_orchard", "on": false }, { "event": "shells_barn", "on": false }, { "event": "shells_ridge", "on": false }]
     },
     "smoke_slope": {
+      "folder": "Buttons for the player",
       "when": { "all": [{ "called": "@tank.call.smoke" }, { "value": "smokes", "at_least": 1 }] },
       "repeat": { "rest": "0:20", "most": 2 },
       "do": [
@@ -391,6 +401,7 @@
       ]
     },
     "farm_taken": {
+      "folder": "The attack",
       "when": { "done": "take_farm" },
       "do": [
         {
@@ -400,6 +411,7 @@
       ]
     },
     "idle": {
+      "folder": "Reminders",
       "when": {
         "all": [
           { "after": "2:20" },
@@ -410,8 +422,13 @@
       },
       "do": [{ "talk": "idle" }]
     },
-    "still": { "when": { "all": [{ "after": "6:00" }, { "not": { "done": "take_ridge" } }] }, "do": [{ "talk": "still" }] },
+    "still": {
+      "folder": "Reminders",
+      "when": { "all": [{ "after": "6:00" }, { "not": { "done": "take_ridge" } }] },
+      "do": [{ "talk": "still" }]
+    },
     "fences": {
+      "folder": "Reminders",
       "when": {
         "all": [
           { "after": "4:10" },
@@ -423,6 +440,7 @@
       "do": [{ "talk": "fences" }]
     },
     "last_minute": {
+      "folder": "Reminders",
       "when": {
         "all": [
           { "value": "to_noon", "at_most": 95, "at_least": 1 },
@@ -433,18 +451,22 @@
       "do": [{ "talk": "last_minute" }]
     },
     "digging": {
+      "folder": "Reminders",
       "when": { "all": [{ "after": "7:50" }, { "not": { "done": "take_ridge" } }, { "vehicles": "marigold", "at_least": 1 }] },
       "do": [{ "talk": "digging" }]
     },
     "lunch": {
+      "folder": "Reminders",
       "when": { "all": [{ "after": "9:00" }, { "value": "to_noon", "at_least": 185 }, { "not": { "done": "take_ridge" } }] },
       "do": [{ "talk": "lunch" }]
     },
     "hurry": {
+      "folder": "Reminders",
       "when": { "all": [{ "value": "to_noon", "at_most": 180, "at_least": 1 }, { "not": { "done": "take_ridge" } }] },
       "do": [{ "talk": "hurry" }]
     },
     "ridge_taken": {
+      "folder": "The attack",
       "when": { "done": "take_ridge" },
       "do": [
         { "hide": "to_noon" },
@@ -456,10 +478,12 @@
       ]
     },
     "stays": {
+      "folder": "Keep the tank or send it home",
       "when": { "value": "tank_stays" },
       "do": [{ "if": { "vehicles": "marigold", "at_least": 1 }, "then": [{ "talk": "stays" }] }]
     },
     "goes": {
+      "folder": "Keep the tank or send it home",
       "note": "The tank drives home around the mines, on the side without the rocket team, and leaves its rockets behind",
       "when": { "all": [{ "value": "tank_goes" }, { "vehicles": "marigold", "at_least": 1 }] },
       "do": [
@@ -474,10 +498,12 @@
       ]
     },
     "tank_home": {
+      "folder": "Keep the tank or send it home",
       "when": { "all": [{ "value": "tank_goes" }, { "enters": "home", "who": "marigold" }] },
       "do": [{ "talk": "tank_home" }, { "remove": "marigold" }]
     },
     "tank_lost": {
+      "folder": "Keep the tank or send it home",
       "when": { "vehicles": "marigold", "at_most": 0 },
       "do": [
         {
@@ -488,6 +514,7 @@
       ]
     },
     "they_come": {
+      "folder": "Holding the ridge",
       "when": { "ran_out": "to_attack" },
       "do": [
         { "hide": "to_attack" },
@@ -499,8 +526,13 @@
         { "show": "to_hold", "text": "@tank.to_hold", "like": "time" }
       ]
     },
-    "their_tank_down": { "when": { "gone": "their_tank" }, "do": [{ "talk": "their_tank_down" }] },
+    "their_tank_down": {
+      "folder": "Holding the ridge",
+      "when": { "gone": "their_tank" },
+      "do": [{ "talk": "their_tank_down" }]
+    },
     "held": {
+      "folder": "Endings",
       "when": {
         "all": [
           { "done": "take_ridge" },
@@ -522,11 +554,13 @@
       ]
     },
     "ridge_lost": {
+      "folder": "Endings",
       "when": { "all": [{ "holds": "ridge", "side": "east" }, { "started": "hold_ridge" }, { "not": { "done": "hold_ridge" } }] },
       "stays_true": "1:40",
       "do": [{ "fail": "hold_ridge" }, { "end": "lost", "why": "@tank.lost_ridge" }]
     },
     "ridge_slips": {
+      "folder": "Holding the ridge",
       "note": "A warning first, because the ridge can still be taken back",
       "when": { "all": [{ "holds": "ridge", "side": "east" }, { "started": "hold_ridge" }, { "not": { "done": "hold_ridge" } }] },
       "stays_true": "0:04",
@@ -534,6 +568,7 @@
       "do": [{ "talk": "ridge_slips" }]
     },
     "noon": {
+      "folder": "Endings",
       "when": { "all": [{ "ran_out": "to_noon" }, { "not": { "done": "take_ridge" } }] },
       "do": [
         { "fail": "take_farm" },
@@ -546,6 +581,7 @@
       ]
     },
     "men_lost": {
+      "folder": "Endings",
       "when": { "all": [{ "gone": "us" }, { "not": { "done": "hold_ridge" } }] },
       "stays_true": "0:03",
       "do": [{ "fail": "take_farm" }, { "fail": "take_ridge" }, { "fail": "hold_ridge" }, { "end": "lost", "why": "@tank.lost_men" }]

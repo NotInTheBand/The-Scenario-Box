@@ -1067,9 +1067,10 @@ func work_on(scenario: Dictionary, saved: bool) -> void:
 	view.half = desk.map_data.half_of(_table(scenario.get("map")))
 	view.chosen = {}
 	_things_dirty = false
-	refresh_all()
-	if desk.work != "map":
-		set_work("map")
+	if desk.work != "map" and mode != "loading":
+		set_work("map")              # fills everything, so the list that was open isn't made for the new mission only to be put away
+	else:
+		refresh_all()
 	view.fit(_everything() if view.half <= 0.0 else view.whole(), 24.0)
 	_wait_check = 0.0
 	var code := str(scenario.get("map", {}).get("code", ""))

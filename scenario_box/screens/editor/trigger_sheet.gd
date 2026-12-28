@@ -154,6 +154,8 @@ func take_unfinished(all: Dictionary) -> Array:
 func forget() -> void:
 	if _views.has("script"):
 		_views.script.forget()
+	if _views.has("lines"):
+		_views.lines.left()
 	if _sheets != null:
 		_sheets.forget()
 

@@ -6962,6 +6962,24 @@ func _long_list_bit_by_bit() -> void:
 	await t._wait(0.1)
 	desk.choose([ids[-1]])
 	ok("whoever comes for a certain one finds all at once", there.call() == range(ids.size()))
+	desk.choose([])
+	desk.take_layer("triggers")
+	var every: RefCounted = w._mission_sheet._views.lines._every
+	var triggers: Array = w.in_order(w.mission.ids("triggers"))
+	var rows := func() -> Array: return every._rows.filter(func(one: Dictionary) -> bool: return one.id != "").map(func(one: Dictionary) -> String: return one.id)
+	var some: Array = rows.call()
+	ok("the first triggers are there at once, not all: %d of %d" % [some.size(), triggers.size()], some.size() > 0 and some.size() < triggers.size())
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	every._on_row(press, some[0], every._rows.filter(func(one: Dictionary) -> bool: return one.id == some[0])[0].row)
+	every._from = ""
+	ok("all are there as soon as one is held, to be dragged anywhere", rows.call() == triggers and every._into.get_child_count() == every._rows.size())
+	desk.take_layer("groups")
+	desk.take_layer("triggers")
+	var began: bool = every.is_filling()
+	await t._wait(0.1)
+	ok("and otherwise a little later, each once and in order", began and rows.call() == triggers and not every.is_filling())
 	desk.take_layer("goals")
 	await t._wait(0.3)
 	var goals: Array = w.mission.ids("goals")

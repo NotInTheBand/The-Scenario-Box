@@ -20,6 +20,7 @@ var _map: Control
 var _shown := ""
 var _made_for := []                # how wide it was, and whether there was room for the small map
 var _every: RefCounted             # all triggers, while none is open
+var _is_new := true                # it lay behind something else until now
 
 
 func say(key: String, values := {}) -> String:
@@ -41,6 +42,8 @@ func _ready() -> void:
 	_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_mark.visible = false
 	add_child(_mark)
+	set_process(false)
+	visibility_changed.connect(func() -> void: _is_new = _is_new or not is_visible_in_tree())
 	# When it is first shown its size changes right after it was filled. Only what depends on the width has to be made anew.
 	resized.connect(func() -> void:
 		if visible:
@@ -54,7 +57,19 @@ func tools() -> Array:
 
 
 func left() -> void:
-	pass
+	_is_new = true
+	if _every != null:
+		_every.forget()
+
+
+func is_filling() -> bool:
+	return _every != null and _every.is_filling()
+
+
+func _process(_seconds: float) -> void:
+	if is_filling() and sheet.desk.edits != null:
+		_every.go_on()
+	set_process(is_filling())
 
 
 func hint() -> String:
@@ -76,6 +91,10 @@ func fill() -> void:
 		return
 	_made_for = [room(), has_map()]
 	var before := _scroll.scroll_vertical if _shown == sheet.id else 0
+	var opened: bool = (_is_new or _shown != sheet.id or is_filling()) and sheet.desk.chosen.is_empty()
+	_is_new = not is_visible_in_tree()
+	if _every != null:
+		_every.forget()
 	_shown = sheet.id
 	sheet.parts.clear(_all)
 	_rows = []
@@ -86,7 +105,8 @@ func fill() -> void:
 		if _every == null:
 			_every = sheet.window.late.call("trigger_all").new()
 			_every.lines = self
-		_every.fill(_all)
+		_every.fill(_all, opened)
+		set_process(is_filling())
 	else:
 		var e: Dictionary = sheet.mission.entry(sheet.id)
 		if e.get("note") is String:

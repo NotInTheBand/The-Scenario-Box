@@ -25,7 +25,9 @@ func sound() -> Node:
 ## The music of one mission. `with`: the `sound` it belongs to, so that `let_go` there ends it, too.
 func music(with: Node) -> Node:
 	var made := _made("music")
-	if not by_radio:
+	if by_radio:
+		made.new_steer = func() -> RefCounted: return load_part.call("screens/steer.gd").new()
+	else:
 		made.queue = load_part.call("screens/music_queue.gd").new()
 	made.sound = with
 	return made
@@ -62,6 +64,12 @@ func of(media: RefCounted) -> RefCounted:
 		_packs[key] = load_part.call("by_radio/media.gd").new()
 		_packs[key].radio = radio
 	return _packs[key]
+
+
+## These will be wanted in a moment. Our own players read a file as it begins, Radio reads it beside the game before that.
+func soon(media: RefCounted, reader: RefCounted, files: Array) -> void:
+	if by_radio:
+		of(media).prepare(reader, files)
 
 
 ## A sound that isn't in a pack yet, or null if it can't be played.

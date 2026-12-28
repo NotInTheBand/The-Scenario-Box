@@ -3,7 +3,7 @@ extends RefCounted
 ## For renaming something everywhere, and for "what uses this?". What a word takes comes from words.json.
 ##
 ## of(scenario) gives [{"id": "events.alarm", "spot": "do.0.place", "to": "places.mill"}, ...]. `id` is the entry that names
-## something, or "briefing" or "lists" as a whole. A name inside a sum such as "=men(\"guard\") > 3" or a text such as "Wave {waves}" also has "from" and "letters", where it stands
+## something, or "briefing", "lists" or "radio" as a whole. A name inside a sum such as "=men(\"guard\") > 3" or a text such as "Wave {waves}" also has "from" and "letters", where it stands
 ## in the text. A name that is a key, as in the answers to a question, has "key": true.
 ## Nothing here trusts the shape of the data.
 
@@ -61,6 +61,8 @@ func of(scenario: Dictionary) -> Array:
 	for n in lists if lists is Dictionary else {}:
 		if lists[n] is Array:
 			_see("group", lists[n], str(n), 0)
+	_id = "radio"
+	_fields({"station": "music", "name": "text"}, scenario.get("radio"), "")
 	var out := _out
 	_s = {}
 	_out = []

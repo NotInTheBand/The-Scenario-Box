@@ -16,6 +16,7 @@ var portrait_script: GDScript
 var sound: Node
 var briefing := {}
 var reading := false
+var question: Control           # radio_question.gd if the mission asks for the radio, or null
 var keys_say := "briefing.keys_read"    # what stands beside "Back" while it is only read
 
 var _go: Button
@@ -55,7 +56,14 @@ func _ready() -> void:
 	pane.custom_minimum_size.x = 520
 	middle.add_child(pane)
 	_scroll = look.scroll()
-	pane.add_child(_scroll)
+	if question != null:
+		var both_: VBoxContainer = look.column(16)
+		pane.add_child(both_)
+		_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		both_.add_child(_scroll)
+		both_.add_child(question)
+	else:
+		pane.add_child(_scroll)
 	var told: VBoxContainer = look.column(10)
 	told.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_scroll.add_child(told)
@@ -196,6 +204,8 @@ func _line(line: Dictionary, numbered: bool, goes_on: bool) -> Control:
 func _end(how: Signal) -> void:
 	if not _done:
 		_done = true
+		if question != null and how == begun:         # whoever goes back is asked again next time
+			question.close()
 		how.emit()
 
 

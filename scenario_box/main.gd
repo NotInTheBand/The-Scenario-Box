@@ -205,6 +205,8 @@ func _load_parts() -> bool:
 	screens.land = _land_below
 	heard = _part("screens/heard.gd").new()
 	heard.load_part = _part
+	radio = _part("game/radio.gd").new()
+	heard.radio = radio
 	screens.heard = heard
 	battle = _part("game/battle.gd").new()
 	walk = _part("game/walk.gd").new()
@@ -217,7 +219,6 @@ func _load_parts() -> bool:
 	online = _part("online/online.gd").new()
 	store = _part("send/store.gd").new()
 	manager = _part("manager/link.gd").new()
-	radio = _part("game/radio.gd").new()
 	saves = _part("format/saves.gd").new()
 	saves.load_part = _part
 	library.saves = saves
@@ -1321,11 +1322,12 @@ func _begin_screens(alone := true, host := true) -> void:
 	screens.eye_key = _eye_key()
 	media.forget()             # the maker may have changed a file since the last time
 	var tracks := []
-	for one in data.get("music", {}).values() + data.get("sounds", {}).values():
+	for one in ([] if heard.by_radio else data.get("music", {}).values()) + data.get("sounds", {}).values():
 		tracks.append_array(one.get("files", [one.get("file")]))
 	heard.of(media).prepare(_reader, tracks)          # now, while the player waits anyway
 	screens.begin_scenario({"pack": _playing.pack, "scenario": _playing.scenario, "data": data, "people": data.get("people", {}), "shared": _shared_people(_reader),
-		"seat": _playing.seat, "alone": alone, "host": host, "host_name": online.host_name(), "testing": _playing.has("test"), "level": str(_playing.get("chosen", {}).get("difficulty", "")), "may_save": battle.may_save if host else Callable(), "saved": _saved_now().get("time", -1.0), "words": _reader.words, "picture": _picture, "sound": func(file): return heard.of(media).sound(_reader, file), "sound_seconds": func(file): return heard.of(media).seconds(_reader, file), "units": _unit_names(), "plan": library.plan_of(library.id_of(_playing.pack) + "/" + _playing.scenario, data, _playing.seat, _reader.words, _roles_taken(alone)),
+		"seat": _playing.seat, "alone": alone, "host": host, "host_name": online.host_name(), "testing": _playing.has("test"), "level": str(_playing.get("chosen", {}).get("difficulty", "")), "may_save": battle.may_save if host else Callable(), "saved": _saved_now().get("time", -1.0), "words": _reader.words, "picture": _picture, "sound": func(file): return heard.of(media).sound(_reader, file), "sounds_soon": func(files): heard.soon(media, _reader, files), "sound_bytes": func(file): return _reader.bytes.bind(file), "sound_clip": func(file): return _reader.clip(file).merged({"seconds": _reader.sound_seconds(file)}),
+		"sound_seconds": func(file): return heard.of(media).seconds(_reader, file), "units": _unit_names(), "plan": library.plan_of(library.id_of(_playing.pack) + "/" + _playing.scenario, data, _playing.seat, _reader.words, _roles_taken(alone)),
 		"where": battle.where if host else online.match_.where, "can_look": battle.field.can_look()})
 	if not alone:
 		online.show_again()

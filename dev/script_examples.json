@@ -70,6 +70,7 @@
   "pick_place": "local where = pick_place({ \"north_road\", \"south_road\" }, {})",
   "protect": "protect(\"riker\", \"no\")",
   "put": "put(\"platoon\", \"forest_road\", 90)",
+  "radio_widget": "radio_widget(\"hidden\")",
   "remove": "remove(\"column\")",
   "repeat": "for _ = 1, 5 do\n  waves = waves + 1\n  wait(60)\nend",
   "resume": "resume(\"patrol\")",

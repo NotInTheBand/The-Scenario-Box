@@ -611,7 +611,7 @@ func shown(kind: String, value: Variant) -> String:
 		"group", "person", "goal", "talk", "value", "event", "own_step", "side", "seat", "post", "list":
 			return title({"person": "people", "own_step": "own_steps"}.get(kind, kind + "s") + "." + name)
 		"music":
-			return say("music.silence") if name == "none" else title("music." + name)
+			return say("music.silence") if name == "none" else say("music.radio") if name == "radio" else title("music." + name)
 		"sound", "sound_or_all":
 			return say("around.all") if name == "all" else title("sounds." + name)
 		"ending":
@@ -699,6 +699,7 @@ func options(kind: String) -> Array:
 				out.append([str(one), readable(str(one)), ""])
 		"music":
 			out.append(["none", say("music.silence"), ""])
+			out.append(["radio", say("music.radio"), ""])
 			add.call("music", " ")
 		"sound": add.call("sounds", " ")
 		"sound_or_all":

@@ -26,6 +26,7 @@ const KINDS := {
 	"look": {"place": "text", "at": "point", "radius": "number", "text": "text", "spot": "spot"},
 	"music": {"music": "text", "fade": "number", "seed": "number", "turn": "number", "after": "yes", "back": "yes", "gone": "number"},
 	"next_track": {"fade": "number", "gone": "number"}, "music_loudness": {"loudness": "number", "fade": "number", "gone": "number"},
+	"radio_widget": {"is": "text"},
 	"sound": {"sound": "text", "n": "number", "seed": "number", "starts": "number", "loudness": "number", "fade": "number", "place": "text", "at": "point", "radius": "number", "spot": "spot"},
 	"sound_moves": {"n": "number", "spot": "spot"},
 	"sound_end": {"sound": "text", "n": "number", "fade": "number", "place": "text", "at": "point"},

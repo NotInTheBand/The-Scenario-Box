@@ -104,6 +104,11 @@ func now() -> Dictionary:
 	return queue.now
 
 
+## Whether anything of this entry, which was just begun, can be heard here.
+func can_play(_entry: Variant) -> bool:
+	return not queue.now.is_empty()
+
+
 func _process(seconds: float) -> void:
 	_catch_up()
 	if queue.now.is_empty():

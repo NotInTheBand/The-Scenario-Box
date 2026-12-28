@@ -104,6 +104,7 @@ const SIGNS := {
 	"open": "C 12,12 9.2",
 	"turn": "A 12,12.4 8 -25 268;M 8.8,1 12.4,4.4 8.8,7.8",
 	"sound": "tM 3,9 7,9 12,4.4 12,19.6 7,15 3,15z;M 3,9 7,9 12,4.4 12,19.6 7,15 3,15z;A 12.4,12 4.2 -45 45;A 12.4,12 8.2 -45 45",
+	"radio": "tR 3,9 21,20 1.6;R 3,9 21,20 1.6;M 6.5,9 17,3.6;C 8.6,14.5 2.6;M 14,12.6 18,12.6;M 14,16.4 18,16.4",
 	"play": "fM 7,4.2 20,12 7,19.8z;M 7,4.2 20,12 7,19.8z",
 	"fit": "M 3,8.5 3,3 8.5,3;M 15.5,3 21,3 21,8.5;M 21,15.5 21,21 15.5,21;M 8.5,21 3,21 3,15.5",
 	"pan": "M 12,3 12,21;M 3,12 21,12;M 9.4,5.4 12,2.8 14.6,5.4;M 9.4,18.6 12,21.2 14.6,18.6;M 5.4,9.4 2.8,12 5.4,14.6;M 18.6,9.4 21.2,12 18.6,14.6",
@@ -118,7 +119,7 @@ const SIGNS := {
 
 ## Which sign goes before a condition or step. A word that isn't here has the sign of its heading, `HEADINGS`.
 const WORDS := {
-	"steps": {"wait": "clock", "wait_until": "clock", "music": "music", "next_track": "music", "music_loudness": "music", "sound": "sound", "stop_sound": "stop", "event": "triggers", "cancel": "stop", "stage": "campaign", "expect": "clock", "end": "endings",
+	"steps": {"wait": "clock", "wait_until": "clock", "music": "music", "next_track": "music", "music_loudness": "music", "radio_widget": "radio", "sound": "sound", "stop_sound": "stop", "event": "triggers", "cancel": "stop", "stage": "campaign", "expect": "clock", "end": "endings",
 		"if": "branch", "repeat": "again", "each": "again", "while": "again", "return": "stop", "break": "stop", "aside": "branch", "talk": "talks", "card": "words", "mark": "arrived",
 		"look": "look", "explode": "fire", "fire": "fire", "collapse": "changes", "lay_mines": "mines", "smoke": "smoke", "show": "eye", "hide": "eye_off", "send": "send", "order": "order",
 		"owner": "hand_over", "may_lead": "hand_over", "put": "arrived", "remove": "gone", "kill": "gone", "warn": "notices", "protect": "shield", "resupply": "ammunition", "revive": "wounded",

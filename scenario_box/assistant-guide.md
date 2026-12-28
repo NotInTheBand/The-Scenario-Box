@@ -1008,11 +1008,12 @@ For `do`. `"meanwhile": true` lets the next step begin without waiting for this 
 - **`wait_until`** (condition, `give_up`? (time)) Waits until this is true, or until `give_up` has passed. If it is true already, the next step begins at once. `wait_until(gone("guards"), 120)`
 - **`talk`** (talk) People speak. The next step waits until they are finished, and until a question at the end is answered. `talk("bridge_taken")`
 - **`card`** (text, `sub`? (text), `for`? (time), `to`? (hearer)) A title across the screen, for 5 seconds unless you say otherwise. `card("@bridge.title", "@bridge.time")`
-- **`music`** (music, `fade`? (time), `to`? (hearer), `after`? (yes no), `back`? (yes no)) Plays an entry of `music` in place of the one before, or `none`. The next step doesn't wait. If it plays already, it just goes on. `music("attack", 4)`
+- **`music`** (music, `fade`? (time), `to`? (hearer), `after`? (yes no), `back`? (yes no)) Plays an entry of `music` in place of the one before, or `none`. The next step doesn't wait. If it plays already, it just goes on. Heard only by players who let the mission use their radio. `music("attack", 4)`
 - **`sound`** (sound, `at`? (place), `loudness`? (number: 1 to 100), `delay`? (time), `fade`? (time), `to`? (hearer)) Plays a sound of the surroundings. The next step doesn't wait. If it already plays there without end, only its loudness changes. `sound("siren", "town", { delay = 3 })`
 - **`stop_sound`** (sound or all, `at`? (place), `fade`? (time), `to`? (hearer)) Ends a sound everywhere, or all of them. `stop_sound("siren", { fade = 4 })`
 - **`next_track`** (yes no, `fade`? (time), `to`? (hearer)) Goes on to the next track, or to what waits for the end of this one. A single file begins again. `next_track(true)`
 - **`music_loudness`** (number: 0 to 100, `fade`? (time), `to`? (hearer)) Makes all music softer or louder from now on. `music_loudness(40, 3)`
+- **`radio_widget`** (shown|hidden|locked, `to`? (hearer)) Shows or hides the radio on the player's screen, or keeps it from skipping songs. Only for players who let the mission use their radio. They can bring it back and take it back at any time. `radio_widget("hidden")`
 - **`mark`** (text, `place` (place), `ink`? (ink), `to`? (hearer)) Words on the map that stay. New ones at the same place, for the same people, take the place of the old ones. `mark("@mark.column", "ridge", "red")`
 - **`look`** (place, `text`? (text), `to`? (hearer)) A marker, and a key to look there. The camera stays with the player. `look("ridge")`
 - **`send`** (group, `at`? (place), `anew`? (yes no)) A group that waits comes onto the field, and its first order begins. The next step waits until it is there. A second time does nothing, unless `anew` is set: then a group that has nobody left comes once more, as fresh as the first time. `send("column")`
@@ -1081,7 +1082,7 @@ For `do`. `"meanwhile": true` lets the next step begin without waiting for this 
 - name: A name of your own for a result, in small letters. Used later with `$` before it.
 - value: The name of a switch, number or word, from `values` or the campaign's `remember`.
 - seat: The name of a seat, from `seats`. Roles are seats, too.
-- music: The name of an entry in `music`, or `none`.
+- music: The name of an entry in `music`, or `none`, or `radio`.
 - sound: The name of an entry in `sounds`.
 - sound or all: The name of an entry in `sounds`, or `all`.
 - ending: `won`, `lost` or the name of one of `endings`.
@@ -1192,6 +1193,20 @@ What an entry under `unit_types` may change, beside `from`, `name` and `about`, 
 - **Marks:** `rifles`, `mg`, `at`, `recon`, `engineers`, `mortar`, `snipers`, `anti_air`, `missile`, `support`.
 - **Vehicles:** `maxxpro` (from `truck`), `kozak` (from `truck`), `stryker` (from `apc`), `bradley` (from `ifv`), `bmp` (from `ifv`), `leopard` (from `tank`), `t90` (from `tank`).
 - **Common mistakes:** `"health": 1.5` is refused. Half as much again is `150`. `"men": 4` doesn't set how many come. `men` is a list of roles; how many come stands in the group, as in `"units": ["guard:4"]`. A type made from one with `"health": 150` doesn't add to it: `"health": 200` is twice the normal unit, not twice the other type.
+
+### The player's radio
+
+Optional. What a mission wishes of the player's radio, the mod Defilade - Radio. The player is asked once, and only a yes lets the mission's music play in place of theirs. Without `radio`, a mission that has `music` asks to take over. Whoever says no hears their own music, and still every voice and every sound. So never let music alone tell something.
+
+| Field in `radio` | It can be | Meaning |
+| --- | --- | --- |
+| `take_over`? | yes no | The mission's music plays in place of the player's. Left out: yes, if the scenario has `music`. |
+| `hide_widget`? | yes no | The radio isn't on the screen while the mission runs. A key brings it back. |
+| `station`? | music | An entry of `music` that everybody finds as a station on their radio while the mission runs, also after a no. |
+| `name`? | text | What the station is called. Left out: the title of the scenario. |
+| `dial`? | number, 30 to 87.5 | Where on the dial the station would like to be, in steps of 0.5. If that is taken, it gets the next free place. |
+
+An example: `"radio": {"take_over": true, "hide_widget": false, "station": "night", "name": "Night watch", "dial": 54.5}`
 
 ### Gods Eye View
 

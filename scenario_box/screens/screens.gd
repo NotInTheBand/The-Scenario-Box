@@ -7,7 +7,7 @@ extends Node
 
 signal said(message: Dictionary)
 
-const FILES := ["look", "around", "plan", "portrait", "page", "briefing", "pause", "talk", "ending", "saved_war", "sheet", "signs", "together", "roles", "eye_room", "eye_sign", "tips", "manager", "testing", "add", "options", "sound", "music", "music_queue", "notice", "chime", "noises", "heard", "no_radio"]
+const FILES := ["look", "around", "plan", "portrait", "page", "briefing", "pause", "talk", "ending", "saved_war", "sheet", "signs", "together", "roles", "eye_room", "eye_sign", "tips", "manager", "testing", "add", "options", "sound", "music", "music_queue", "notice", "chime", "noises", "heard", "no_radio", "steer", "radio_question"]
 const AT_ONCE := ["look", "heard", "sound", "around", "tips"]        # the rest is loaded when it is first shown, or by main.gd while the main menu stands there
 
 
@@ -30,6 +30,7 @@ const LOOK_FOR := 20.0         # seconds of battle that a place to look at stays
 const SHOWS_FIELD := ["ready", "continued", "problem", "left", "end"]      # what takes the curtain away
 const COMES_IN := 0.3          # seconds until the briefing covers everything
 const MOST_LOOKS := 3
+const MOST_READY := 60         # recordings that Radio reads before the battle
 
 var last_look := 1.8          # how long the closing screen shows only its headline, in seconds
 var look: RefCounted
@@ -43,6 +44,12 @@ var art_home := ""
 var around: Node
 ## Says which track comes when (music.gd). There while something is played.
 var music: Node
+## What a mission has to do with the player's radio, the mod Defilade - Radio (steer.gd). Tell it with `steer.use` whether that is there.
+var steer: RefCounted:
+	get:
+		if steer == null:
+			steer = _scripts.steer.new()
+		return steer
 ## The lines about our mod manager, and the sheet behind them.
 var tips: RefCounted
 ## Gives an empty little_map.gd for the land below a sketch, see plan.gd. Not set without the editor's files.
@@ -116,11 +123,18 @@ func setup(load_script: Callable, words: Dictionary) -> bool:
 	sound.line_over.connect(_line_was_heard)
 	add_child(sound)
 	around = heard.around(sound)
+	if heard.by_radio and heard.radio != null:
+		heard.radio.came.connect(_use_radio)
+		heard.radio.went.connect(_use_radio)
 	add_child(around)
 	tips = _scripts.tips.new()
 	tips.setup(look, show_manager)
 	tips.wanted.connect(func(yes: bool) -> void: said.emit({m = "tips", on = yes}))
 	return true
+
+
+func _use_radio() -> void:
+	steer.use(heard.radio.now() if heard.radio != null else null)
 
 
 func use_settings(the_settings: RefCounted) -> void:
@@ -216,7 +230,7 @@ func close_manager() -> void:
 
 ## Whether our sound goes through Defilade - Radio already, or still through players of our own.
 func plays_by_radio() -> bool:
-	return false
+	return heard.by_radio
 
 
 ## Whether Defilade - Radio plays what we want to be heard. {} if so, or else {"trouble", "version", "address", "folder"}, as in no_radio.gd.
@@ -508,6 +522,11 @@ func begin_scenario(play: Dictionary) -> void:
 	music = heard.music(sound)
 	add_child(music)
 	music.begin(_table(play.get("data")).get("music"), _sound, _play.get("sound_seconds", Callable()))
+	if heard.by_radio:                  # its music goes through this one
+		music.steer = steer
+		_use_radio()
+	_ready_voices(_table(_table(play.get("data")).get("talks")).keys(), 0)
+	steer.begin(play, _words(_table(play.get("data")).get("title", "")), _briefs())
 	_talk = _scripts.talk.new()
 	_talk.look = look
 	_talk.portrait_script = _scripts.portrait
@@ -569,10 +588,13 @@ func end_scenario() -> void:
 	_said_so_far = []
 	_goes_on = false
 	_asked = {}
+	var was_empty := _play.is_empty()
 	_play = {}
 	around.let_go()
 	_remove(music)
 	music = null
+	if not was_empty:
+		steer.over()
 	sound.let_go()
 
 
@@ -751,6 +773,7 @@ func show(message: Dictionary) -> bool:
 			else:
 				_talk.show_card(card, _words(message.get("sub", ""), message.get("with")), float(message.get("seconds", 5)))
 		"line":
+			_ready_voices([message.get("talk")], int(message.get("line", 1)))
 			var line := _line(message)
 			line.at = _times(message, line)
 			line.silent = _say_line(message, line) and not sound.subtitles and sound.is_on("voices")
@@ -764,6 +787,8 @@ func show(message: Dictionary) -> bool:
 		"music", "next_track", "music_loudness":
 			if music != null:
 				music.hear(message)
+		"radio_widget":
+			steer.hear(message)
 		"sound":
 			var one := _table(_table(_table(_play.get("data")).get("sounds")).get(message.get("sound")))
 			around.play(message, one, _sounds_of(one))
@@ -841,6 +866,11 @@ func eye_asked(why: String) -> void:
 func _show_briefing() -> void:
 	_remove(_briefing)
 	_briefing = _new_briefing(_briefing_of_play())
+	if steer.asks():
+		_briefing.question = _scripts.radio_question.new()
+		_briefing.question.look = look
+		_briefing.question.steer = steer
+		_briefing.question.mission = _briefing.briefing.scenario
 	_briefing.begun.connect(func() -> void:
 		_remove(_briefing)
 		_briefing = null
@@ -1412,6 +1442,26 @@ func _say_line(message: Dictionary, line: Dictionary) -> bool:
 	return sound.say_line(stream, str(message.get("by", "near")), gone if gone > 0.5 else 0.0)
 
 
+# The recordings that come next: the first one of each talk before the battle, and then always the two after the one that is heard.
+func _ready_voices(talks: Array, spoken: int) -> void:
+	var soon: Variant = _play.get("sounds_soon")
+	if not soon is Callable or not soon.is_valid():
+		return
+	var all := _table(_table(_play.get("data")).get("talks"))
+	var files := []
+	for talk in talks:
+		var lines: Variant = _table(all.get(talk)).get("lines")
+		for line in lines.slice(spoken, spoken + (2 if spoken > 0 else 1)) if lines is Array else []:
+			if _table(line).get("voice") is String:
+				files.append(line.voice)
+	if spoken == 0 and _table(_play.get("data")).get("briefing") is Array:
+		for line in _play.data.briefing:
+			if _table(line).get("voice") is String:
+				files.append(line.voice)
+	if not files.is_empty():
+		soon.call(files.slice(0, MOST_READY))
+
+
 # The letters come with the noises, also for somebody who has them turned off: without a sound the text keeps its own pace.
 func _times(message: Dictionary, line: Dictionary) -> PackedFloat32Array:
 	if message.get("noises") != true or _sound(message.get("voice")) != null:
@@ -1449,7 +1499,9 @@ func _prepare_noises() -> void:
 			_noise_maker().prepare(_voice_of(_table(_table(_play.get("people")).get(line.who)), line.who), str(line.get("by", "radio")))
 
 
-func _process(_seconds: float) -> void:
+func _process(seconds: float) -> void:
+	if steer != null and music != null:
+		steer.tick(seconds)
 	if _noises != null:
 		_noises.make_some()
 

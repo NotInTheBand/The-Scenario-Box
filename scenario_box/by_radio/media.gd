@@ -13,11 +13,11 @@ class OurSound:
 	var _of := 0                     # the Radio that has it
 	var _there: RefCounted
 
-	## The same for Radio, which may be another one than last time. `at_once`: read it in this picture, for a line that is said now.
-	func of(radio: RefCounted, at_once := false) -> RefCounted:
+	## The same for Radio, which may be another one than last time.
+	func of(radio: RefCounted) -> RefCounted:
 		if _there == null or _of != radio.get_instance_id():
 			_of = radio.get_instance_id()
-			_there = radio.load_bytes(read, how.merged({"now": at_once}))
+			_there = radio.load_bytes(read, how)
 		return _there
 
 	func seconds() -> float:
@@ -41,7 +41,7 @@ func sound(reader: RefCounted, file: Variant) -> RefCounted:
 		var made := OurSound.new()
 		made.read = reader.bytes.bind(file)
 		made.length = reader.sound_seconds.bind(file)
-		made.how = {"title": file.get_file().get_basename().replace("_", " ")}
+		made.how = {"title": file.get_file().get_basename().replace("_", " "), "seconds": reader.sound_seconds(file)}
 		for part in ["gain", "from", "to"]:
 			if clip.has(part):
 				made.how[part] = float(clip[part])

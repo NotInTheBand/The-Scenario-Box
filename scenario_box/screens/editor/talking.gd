@@ -186,7 +186,7 @@ func _choose_for(near: Rect2, line: Dictionary, done: Callable) -> void:
 			fields["talking"] = null if usual in ["voices", "mixed"] else "voices"
 		elif line.get("talking") == "voices":
 			fields["talking"] = null
-		done.call(fields), true, true, rows, func(way: String) -> void:
+		sheet.media.tab("voices").chosen(file, line.get("say"), func() -> void: done.call(fields)), true, true, rows, func(way: String) -> void:
 			if way == ">":
 				play(line, mission.read(str(line.get("say", ""))))
 			else:

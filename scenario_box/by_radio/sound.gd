@@ -16,7 +16,8 @@ var volumes := USUAL.duplicate()
 var subtitles := true
 
 var _voice: RefCounted               # what Radio plays
-var _from := 0.0
+var _from := 0.0                     # where the maker cut its file
+var _begins := 0.0                   # how far into it this one begins
 var _noise := false
 
 
@@ -68,6 +69,7 @@ func _say(there: RefCounted, what: RefCounted, how: Dictionary) -> bool:
 		return false
 	_voice = said
 	_from = what.how.get("from", 0.0)
+	_begins = how.from
 	said.finished.connect(func() -> void:
 		if _voice == said:
 			_line_is_over())
@@ -90,9 +92,9 @@ func is_talking() -> bool:
 	return _voice != null
 
 
-## In seconds of the file, or -1.
+## In seconds of the file, or -1. While Radio still reads it, that is where it is going to begin.
 func voice_at() -> float:
-	return maxf(_voice.at(), 0.0) + _from if _voice != null else -1.0
+	return maxf(_voice.at(), _begins) + _from if _voice != null else -1.0
 
 
 func step(battle_time: float) -> void:

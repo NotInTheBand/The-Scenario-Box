@@ -931,7 +931,7 @@ func _fill_received(into: HBoxContainer, words: String, one: String, does_one: C
 
 
 func _no_scenarios() -> Control:
-	var made: VBoxContainer = look.empty(look.say("page.empty"), look.say("page.empty_help"), false, 190.0 if look.big < 1.3 else 90.0)
+	var made: VBoxContainer = look.empty(look.say("page.empty"), look.say("page.empty_help"), false, 190.0 if look.big < 1.3 else 90.0, "pages/empty")
 	made.add_child(look.gap(12))
 	var ways: HFlowContainer = look.flow(14)
 	ways.alignment = FlowContainer.ALIGNMENT_CENTER

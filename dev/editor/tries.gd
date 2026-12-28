@@ -334,6 +334,7 @@ func _own_missions() -> void:
 	await _handbook()
 	await _pages_fit()
 	await _every_thing_fits()
+	await _signs()
 	await _own_fit()
 	await _without_a_mouse()
 
@@ -6091,6 +6092,20 @@ func _sounds_and_faces() -> void:
 	await _take("riker.png")
 	ok("a person gets a face", mission.entry("people.riker").get("picture") == "media/riker.png")
 	await t.shot("65-a-face")
+	# The faces that come with the Box are copied into the pack.
+	if not w.files.faces().is_empty():
+		var ours: Dictionary = w.files.faces()[0]
+		media.choose_face(Rect2(900, 300, 100, 30), func(file: String) -> void: mission.change("people.riker", {"picture": file}))
+		await t._wait(0.1)
+		await t.shot("65-faces-to-choose")
+		await _take(say("face." + ours.name))
+		var there: String = mission.entry("people.riker").get("picture", "")
+		ok("a face of ours is copied into the pack", there == w.files.media_name(ours.file) and FileAccess.get_file_as_bytes(folder.path_join(there)) == FileAccess.get_file_as_bytes(t.box.path_join(ours.file)))
+		ok("every face has a name, can be read and stands under a heading", w.files.faces().all(func(f: Dictionary) -> bool:
+			return w.files.face_picture(f.file) != null and not say("face." + f.name).begins_with("map.") and not say("face.of." + f.of).begins_with("map.")))
+		ok("nothing else of the mod can be taken that way", w.files.add_face("../mod.json") == "" and w.files.add_face("main.gd") == "")
+		w.files.remove_media(there)
+		mission.change("people.riker", {"picture": "media/riker.png"})
 	await layer("talks")
 	await t._wait(0.1)
 	await t.shot("66-talk-with-recordings")
@@ -10620,6 +10635,48 @@ func _something() -> String:
 	var press: Key = ([KEY_Z, KEY_Z, KEY_Y, KEY_C, KEY_V, KEY_D, KEY_A] if ctrl else [KEY_DELETE, KEY_R, KEY_ENTER, KEY_M, KEY_X, KEY_N, KEY_L, KEY_O, KEY_BACKSPACE, KEY_LEFT, KEY_UP, KEY_V, KEY_F]).pick_random()
 	await t.key(press, ctrl)
 	return ("Ctrl+" if ctrl else "") + OS.get_keycode_string(press)
+
+
+## Every row, condition and step has a sign of its own, and without pictures everything is drawn the way it was.
+func _signs() -> void:
+	var icons: RefCounted = w.parts.icons
+	var without := []
+	for row: String in w._layer_rows:
+		if not icons.has(row):
+			without.append(row)
+	for part in ["conditions", "steps"]:
+		for word: String in w.mission.words.get(part, {}):
+			var under := str(w.tell.about(word, part).get("under", ""))
+			if not icons.has(icons.for_word(part, word, under)) or not (icons.WORDS[part].has(word) or icons.HEADINGS.has(under)):
+				without.append(word)
+	for name: String in w.ready_made.ALL:
+		if not icons.has(icons.READY.get(name, "")):
+			without.append(name)
+	ok("every row, condition, step and ready-made trigger has a sign: %s" % [without], without.is_empty())
+	w.ready_made.open()
+	await t.shot("signs-ready")
+	w._close_over()
+	var had: bool = w.look.art
+	for work in ["map", "mission"]:
+		w.set_work(work)
+		for layer: String in w._layer_rows:
+			desk.take_layer(layer)
+			await t.shot("signs-" + layer.replace(".", "-"))
+	var was: float = w.look.larger
+	w.look.larger = 1.5
+	w._fit_window()
+	for layer in ["works", "buildings", "groups", "triggers"]:
+		w.set_work("mission" if layer in ["groups", "triggers"] else "map")
+		desk.take_layer(layer)
+		await t.shot("signs-150-" + layer)
+	w.look.larger = was
+	w._fit_window()
+	w.set_work("mission")
+	desk.take_layer("groups")
+	w.look.art = false
+	w.refresh_views()
+	ok("without pictures the signs and unit boxes are the old ones", not icons.on() and not w.symbols.is_clear() and w.parts.sign_of("groups", Color.WHITE) == null)
+	w.look.art = had
 
 
 ## At 150%, what is there only for missions of one's own: their names on the first page, the campaign, a role and a unit type.

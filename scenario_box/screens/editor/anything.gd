@@ -26,7 +26,7 @@ func open() -> void:
 	var rows := []
 	for one in _to_do() + _to_place() + _to_open() + _things():
 		# [heading, name, small words, press, other words for it]
-		rows.append([_all.size(), one[1], one[2], one[0], null, one[4]])
+		rows.append([_all.size(), one[1], one[2], one[0], _sign_of(one[5]) if one.size() > 5 else null, one[4]])
 		_all.append(one[3])
 	var near := Rect2(Vector2(window._root.size.x * 0.5 - 165.0, 60.0), Vector2.ZERO)
 	# Whoever types what should happen in the mission ("explosion") is asked when, and gets the trigger.
@@ -36,6 +36,11 @@ func open() -> void:
 		press.call(), window.quick._elsewhere.bind(near, "") if desk.work == "mission" else Callable())
 	window.blank.otherwise = func(text: String) -> Array:
 		return [say("any.in_guide", {"what": text}), "F1", window.handbook.look_for.bind(text)] if window.handbook.has(text) else []
+
+
+# The sign that this row of the editor's list has.
+func _sign_of(row: String) -> Variant:
+	return window.parts.sign_of.bind(row, window.look.SOFT) if window.parts.icons.on() and window.parts.icons.has(row) else null
 
 
 # What makers from other editors call a page and what is on it.
@@ -136,7 +141,7 @@ func _to_place() -> Array:
 				for kind in desk.kinds(which):
 					out.append([say("any.place"), desk.kind_name(which, kind), say("layer." + which), func() -> void:
 						_go(which, work)
-						desk.take_tool(which, kind), say("any.also.place") + " " + desk.other_words(which, kind)])
+						desk.take_tool(which, kind), say("any.also.place") + " " + desk.other_words(which, kind), which])
 	for one in window.all_pieces():
 		out.append([say("any.place"), one.name, say("list.pieces"), func() -> void:
 			_go("works", "map")
@@ -149,7 +154,7 @@ func _to_open() -> Array:
 	for work in ["mission", "map"]:
 		for group in window.GROUPS[work]:
 			for which in group[1]:
-				out.append([say("any.open"), say("layer." + which), say("top." + work), _go.bind(which, work), _other_words(which)])
+				out.append([say("any.open"), say("layer." + which), say("top." + work), _go.bind(which, work), _other_words(which), which])
 	return out
 
 
@@ -157,11 +162,11 @@ func _things() -> Array:
 	var out := []
 	for row in mission.PARTS:
 		for id in mission.ids(row):
-			out.append([say("any.things"), desk.title_of(id), say("layer." + row), window.choose_thing.bind(id), window.words_in(desk.entry(id)).left(4000)])
+			out.append([say("any.things"), desk.title_of(id), say("layer." + row), window.choose_thing.bind(id), window.words_in(desk.entry(id)).left(4000), row])
 	for which in desk.ORDER:
 		for id in desk.ids(which):
 			if mission.part_of(id) == "":
-				out.append([say("any.things"), desk.title_of(id), say("layer." + which), window.choose_thing.bind(id), ""])
+				out.append([say("any.things"), desk.title_of(id), say("layer." + which), window.choose_thing.bind(id), "", which])
 			if out.size() >= MOST_THINGS:
 				return out
 	return out

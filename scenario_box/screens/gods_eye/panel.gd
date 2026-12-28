@@ -116,6 +116,7 @@ func make_kit() -> RefCounted:
 	made.actions = load_part.call("gods_eye/actions.gd").LIST
 	made.has_triggers = _scripts.triggers is GDScript
 	made.signs = load_part.call("screens/editor/symbols.gd").new()
+	made.signs.look = look
 	return made
 
 

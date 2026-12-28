@@ -35,6 +35,7 @@ func _ready() -> void:
 	if options.has("soon"):
 		_take_off_soon(list)
 	look = _part("screens/look.gd").new()
+	look.art_home = box.path_join("art") if not options.has("no-art") else ""
 	look.words = _longer(words) if options.has("long") else words
 	if options.has("language"):
 		var language: RefCounted = _part("format/language.gd").new()

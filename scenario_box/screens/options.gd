@@ -14,6 +14,7 @@ const ROWS := [
 	{"key": "contrast", "of": [false, true]},
 	{"key": "side_shapes", "of": [false, true]},
 	{"key": "calm", "of": [false, true]},
+	{"key": "pictures", "of": [true, false]},
 	{"key": "reading", "of": [100, 150, 200, 300]},
 	{"key": "subtitles", "of": [true, false]},
 	{"key": "voices", "of": [0, 25, 50, 75, 100]},

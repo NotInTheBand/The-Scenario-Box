@@ -159,7 +159,7 @@ func _steps(list: Variant, spot: String, from: Vector2, down: bool, before: Stri
 		if word == "if" and not step.has("else"):
 			branches.append(["else", say("nodes.else")])
 		var bits: Array = [sheet.tell.step(step, here).bits]
-		var made := _card(here, ("%d  " % (i + 1) if not down else "") + title, bits, at, "if" if not inside.is_empty() else "", branches)
+		var made := _card(here, ("%d  " % (i + 1) if not down else "") + title, bits, at, "if" if not inside.is_empty() else "", branches, sheet.parts.icons.for_word("steps", word, str(sheet.tell.about(word, "steps").get("under", ""))) if word != "" else "note")
 		made["aside"] = word == "aside" or _cards.get(before, {}).get("aside", false) and down
 		if before != "":
 			_wires.append({"from": before, "to": here, "colour": colour, "list": spot, "at": i, "text": text if i == 0 else "", "branch": text if i == 0 and down else "", "down": down and i > 0 or _cards[before].get("turned", false) and i > 0})
@@ -206,12 +206,17 @@ func _condition_lines(c: Variant, spot: String) -> Array:
 	return [sheet.tell.condition(c, spot).bits]
 
 
-func _card(spot: String, title: String, lines: Array, at: Vector2, kind := "", branches := []) -> Dictionary:
+func _card(spot: String, title: String, lines: Array, at: Vector2, kind := "", branches := [], sign_ := "") -> Dictionary:
 	var card := Control.new()
 	var name: Label = sheet.look.label(title, 14, sheet.look.INK, 620)
-	name.position = Vector2(11, 5)
+	var sign: Control = sheet.parts.sign_of(sign_, sheet.look.SOFT, 16.0)
+	var left := 11.0 if sign == null else 33.0
+	if sign != null:
+		sign.position = Vector2(11, 7)
+		card.add_child(sign)
+	name.position = Vector2(left, 5)
 	name.clip_text = true
-	name.size = Vector2(WIDE - 22, 20)
+	name.size = Vector2(WIDE - 11 - left, 20)
 	name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	card.add_child(name)
 	var inner := Control.new()

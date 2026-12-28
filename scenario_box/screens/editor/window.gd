@@ -1980,6 +1980,11 @@ func _layer_row(which: String) -> Control:
 		count += _others_known().size()
 	# What a mission can't do without and what has something in it stands out. The rest waits quietly.
 	var matters: bool = on or count > 0 or which in BASICS
+	var sign: Control = parts.sign_of(which, look.ACCENT if on else look.FAINT if hidden else look.SOFT if matters else look.FAINT, 17.0)
+	if sign != null:
+		sign.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		inside.add_child(sign)
+		inside.add_child(look.gap(0, 5))
 	var name: Label = look.label(_say("layer." + which), 14, look.FAINT if hidden else (look.INK if matters else look.SOFT), 560 if on else 480)
 	name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -2081,7 +2086,9 @@ func _tight_width() -> float:
 
 func _tile(which: String, kind: String, text: String) -> Button:
 	var made: Button = parts.toggle("", null, "", text)
-	made.custom_minimum_size = Vector2(_tight_width(), 40) if _tight else Vector2(_wide, 66)
+	# With a drawn picture in it a tool is a little higher, or nobody could make out what the picture shows.
+	var more := MODEL_MORE if not _tight and _has_models(which if which != "" else desk.layer) else 0.0
+	made.custom_minimum_size = Vector2(_tight_width(), 40) if _tight else Vector2(_wide, 66 + more)
 	var on: bool = desk.tool.layer == which and (which == "" or desk.tool.kind == kind)
 	made.button_pressed = on
 	made.pressed.connect(func() -> void:
@@ -2092,7 +2099,7 @@ func _tile(which: String, kind: String, text: String) -> Button:
 	var picture := Control.new()
 	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	picture.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	picture.offset_bottom = 34
+	picture.offset_bottom = 34 + more
 	if which == "":
 		var sign = parts.Sign.new()
 		sign.kind = "select"
@@ -2100,6 +2107,8 @@ func _tile(which: String, kind: String, text: String) -> Button:
 		sign.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		sign.set_anchors_preset(Control.PRESET_FULL_RECT)
 		picture.add_child(sign)
+	elif more > 0.0:
+		_show_model(picture, which, kind)
 	else:
 		picture.draw.connect(_draw_tile.bind(picture, which, kind))
 	made.add_child(picture)
@@ -2122,7 +2131,7 @@ func _tile(which: String, kind: String, text: String) -> Button:
 	label.max_lines_visible = 2
 	label.add_theme_constant_override("line_spacing", -3)
 	label.set_anchors_preset(Control.PRESET_FULL_RECT)
-	label.offset_top = 33
+	label.offset_top = 33 + more
 	label.offset_left = 1
 	label.offset_right = -1
 	label.offset_bottom = -2
@@ -2130,14 +2139,59 @@ func _tile(which: String, kind: String, text: String) -> Button:
 	return made
 
 
+const MODELS := {"groups": "editor/unit_", "works": "editor/work_", "buildings": "editor/building_", "props": "editor/thing_"}
+const SIGN_ONLY := {"groups": ["at", "mortar"]}      # there is no picture of these. They show their sign as large as the pictures beside them
+const MODEL_MORE := 18.0
+
+## Does every tool of this row have a drawn picture, or is known to do without? Half a row of pictures looks like a mistake.
+func _has_models(which: String) -> bool:
+	return MODELS.has(which) and desk.kinds(which).all(func(kind: String) -> bool:
+		return _base_kind(which, kind) in SIGN_ONLY.get(which, []) or look.picture(MODELS[which] + _base_kind(which, kind)) != null)
+
+
+## A unit type of the maker's own looks like the one it was made from.
+func _base_kind(which: String, kind: String) -> String:
+	return mission.kind_of_unit(kind) if which == "groups" else kind
+
+
+## The drawn picture of a tool, with its sign on the map in the corner, because that is what one finds again there.
+func _show_model(on: Control, which: String, kind: String) -> void:
+	var base := _base_kind(which, kind)
+	if base in SIGN_ONLY.get(which, []):
+		on.draw.connect(func() -> void:
+			on.draw_set_transform(Vector2(on.size.x * 0.5 + 4.0, 29.0), 0.0, Vector2(1.12, 1.12))
+			_draw_sign(on, which, kind, Vector2.ZERO)
+			on.draw_set_transform(Vector2.ZERO))
+		return
+	var box: Control = look.picture_box(MODELS[which] + base, Vector2.ZERO)
+	box.set_anchors_preset(Control.PRESET_FULL_RECT)
+	box.offset_left = 22
+	box.offset_top = 3
+	box.offset_right = -4
+	box.offset_bottom = 1
+	on.add_child(box)
+	on.draw.connect(func() -> void:
+		on.draw_set_transform(Vector2(17.0, 40.0), 0.0, Vector2(0.62, 0.62))
+		_draw_sign(on, which, kind, Vector2.ZERO)
+		on.draw_set_transform(Vector2.ZERO))
+
+
 ## The sign of a tool is the thing itself, as it will look on the map, on a scrap of the same paper.
 func _draw_tile(on: Control, which: String, kind: String) -> void:
 	var broad := minf(on.size.x - 2.0, 50.0)
 	var paper := Rect2((on.size.x - broad) * 0.5, 6, broad, 26)
-	on.draw_rect(paper, symbols.paper())
-	var middle := paper.get_center()
+	if which != "groups" or not symbols.is_clear():          # the box of a unit has its own paper
+		on.draw_rect(paper, symbols.paper())
+	_draw_sign(on, which, kind, paper.get_center())
+
+
+func _draw_sign(on: Control, which: String, kind: String, middle: Vector2) -> void:
 	if which == "groups":
 		symbols.group(on, {"kind": mission.kind_of_unit(kind), "side": desk.side}, middle, 0.35)
+		return
+	var clear: bool = symbols.is_clear()
+	if clear and which == "buildings" and parts.icons.has("building." + kind):
+		parts.icons.draw(on, "building." + kind, middle - Vector2(12, 12.5), 24.0, symbols.INK, 0.28)
 		return
 	var layer: String = "places" if which in ["areas", "routes"] else which
 	var entry: Dictionary = desk.map_data.fresh(layer, "path" if which == "routes" else kind, Vector2.ZERO)
@@ -2181,12 +2235,20 @@ func _draw_tile(on: Control, which: String, kind: String) -> void:
 				entry["facing"] = 90
 				middle += Vector2(0, -2)
 				s = {"tree": 3.0, "bush": 5.0, "car": 6.0, "truck": 5.0, "bale": 9.0, "crates": 9.0}.get(kind, 1.0)
-			if which == "country.starts":
+			if which == "country.starts" and clear and symbols.game_look:
+				middle += Vector2(0, 1)
+				s = 0.25
+			elif which == "country.starts":
 				middle += Vector2(-7, 12)
 			else:
 				middle += Vector2(0, 2)
 	if which == "works":
 		entry["side"] = "?"
+		if clear and desk.map_data.shape_of(which, entry) != "line":
+			# What stands alone is as large in its button as on a map seen from near.
+			s = 3.2 if kind == "gun_nest" else 4.0
+			middle += Vector2(-6 if kind == "gun_nest" else 0, -2)
+			entry["facing"] = 90 if kind == "gun_nest" else 0
 	if which == "country.fords":
 		# A ford is nothing without its river.
 		var real: Array = symbols.waters
@@ -2633,9 +2695,34 @@ func in_order(all: Array) -> Array:
 func _dress_row(row: Button, id: String, deep: int) -> void:
 	var side: String = mission.side_of(id)
 	var left := 8 + deep
-	if side != "":
+	var ink: Color = look.OURS if side == _players_side() else look.THEIRS
+	if side != "" and id.begins_with("groups.") and symbols.is_clear():
+		# What kind of unit it is, as its box on the map says it.
+		var kind: String = mission.drawn(id).get("base", "")
+		var sign := Control.new()
+		sign.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		sign.position = Vector2(left - 1, 6)
+		sign.size = Vector2(22, 16)
+		sign.draw.connect(func() -> void:
+			var pointed: bool = symbols.is_pointed(side)
+			var box := Rect2(5, 1, 12, 14) if pointed else Rect2(1, 1, 20, 14)
+			var around: PackedVector2Array = symbols.frame(box, pointed)
+			sign.draw_colored_polygon(around.slice(0, -1), Color(ink, 0.14))
+			symbols.unit(sign, kind, box, ink)
+			if pointed:
+				sign.draw_polyline(around, ink, 1.4, true)
+			else:
+				sign.draw_rect(box, ink, false, 1.4))
+		row.add_child(sign)
+		left += 28
+	elif side != "" and id.begins_with("people.") and symbols.is_clear():
+		var figure: Control = parts.sign_of("people", ink)
+		figure.position = Vector2(left - 1, 5)
+		row.add_child(figure)
+		left += 24
+	elif side != "":
 		var spot := ColorRect.new()
-		spot.color = look.OURS if side == _players_side() else look.THEIRS
+		spot.color = ink
 		spot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		spot.position = Vector2(left, 9)
 		spot.size = Vector2(9, 9)

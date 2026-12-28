@@ -91,6 +91,7 @@ class Mode extends Node:
 	var field: RefCounted
 	var units = null
 	var settings = null
+	var home := ""
 	var words_list := {}
 	func load_part(path: String): return load(HOME + path)
 	func unit_types() -> Dictionary: return {}

@@ -105,7 +105,9 @@ func picture(reader: RefCounted, file: Variant) -> Texture2D:
 		var fits: bool = mini(size.x, size.y) > 0 and maxi(size.x, size.y) <= reader.MOST_PIXELS
 		var image := Image.new()
 		if fits and image.load_png_from_buffer(reader.bytes(file)) == OK:
-			_pictures[key] = ImageTexture.create_from_image(smaller(image))
+			image = smaller(image)
+			image.generate_mipmaps()       # a face is shown at a third of its size, and would look rough without
+			_pictures[key] = ImageTexture.create_from_image(image)
 		else:
 			_pictures[key] = null
 	return _pictures[key]

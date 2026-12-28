@@ -11,12 +11,14 @@ extends SceneTree
 #   godot --headless --no-header --script scenario_box/box.gd -- pack <pack folder> <folder for the .zip>
 #   godot --headless --no-header --script scenario_box/box.gd -- translate <pack folder> <language> [file to write]
 #   godot --headless --no-header --script scenario_box/box.gd -- wav <pack folder> <folder for the .wav files>
+#   godot --headless --no-header --script scenario_box/box.gd -- even <pack folder> [--again]
 # "through" plays each scenario to its end by itself, the straight way from goal to goal, and names what never ran.
 # "rename" changes files: the scenario and the dry runs that name this one. "translate" makes text/<language>.json or
 # brings it up to date, and keeps what is translated already. It works for the folder of The Scenario Box itself, too.
 # "lines" lists everything that can be recorded, with the name its file needs and whether its clip is there and still fits.
 # "pack" writes a .zip and the text for its page. "wav" writes every .qoa of the pack as a .wav, for a program that works on
-# sounds. Nothing else writes.
+# sounds. "even" cuts and evens out every sound that has a "kind", and writes that under "clips" in pack.json. The sounds
+# themselves stay as they are, and so does what stands there already, unless you add --again. Nothing else writes.
 # Exit code: 0 all is well, 1 mistakes were found or a dry run went differently, 2 it couldn't start.
 # The game never runs this file.
 
@@ -30,10 +32,10 @@ func _init() -> void:
 func _run(args: PackedStringArray) -> int:
 	var as_json := args.has("--json")
 	var plain := Array(args).filter(func(a): return not a.begins_with("--"))
-	if plain.size() < 2 or not plain[0] in ["check", "dry", "through", "map", "lines", "script", "read", "rename", "pack", "translate", "wav"]:
+	if plain.size() < 2 or not plain[0] in ["check", "dry", "through", "map", "lines", "script", "read", "rename", "pack", "translate", "wav", "even"]:
 		printerr("Use it like this:\n  check <pack folder> [--json]\n  dry <pack folder> [name] [--json]\n  through <pack folder> [scenario] [--json]\n  map <pack folder> [scenario] [--json]\n  lines <pack folder> [scenario] [--json]\n"
 			+ "  script <pack folder> [scenario [event]]\n  read <pack folder> <scenario> <text file> [--json]\n  rename <pack folder> <scenario> <part.name> <new name>\n"
-			+ "  pack <pack folder> <folder for the .zip>\n  translate <pack folder> <language> [file]\n  wav <pack folder> <folder for the .wav files>")
+			+ "  pack <pack folder> <folder for the .zip>\n  translate <pack folder> <language> [file]\n  wav <pack folder> <folder for the .wav files>\n  even <pack folder> [--again]")
 		return 2
 	var home: String = get_script().resource_path.get_base_dir()
 	if plain[0] == "translate" and not FileAccess.file_exists(plain[1].path_join("pack.json")) and FileAccess.file_exists(plain[1].path_join("text/en.json")):
@@ -76,6 +78,8 @@ func _run(args: PackedStringArray) -> int:
 		return _pack(home, reader, checker, plain[2] if plain.size() > 2 else "") if good else 1
 	if plain[0] == "wav":
 		return _wav(home, reader, plain[2] if plain.size() > 2 else "") if good else 1
+	if plain[0] == "even":
+		return _even(home, reader, args.has("--again")) if good else 1
 	if plain[0] == "check":
 		print(JSON.stringify({"errors": checker.errors(), "found": reader.found}, "  ") if as_json else checker.as_text().strip_edges())
 		return 1 if checker.errors() > 0 else 0
@@ -331,6 +335,63 @@ func _wav(home: String, reader, to: String) -> int:
 			printerr("%s: %s" % [file, "There is a %s already." % path.get_file() if made.is_empty() and FileAccess.file_exists(path) else "It couldn't be written."])
 		else:
 			print(path)
+	return 1 if bad > 0 else 0
+
+
+# Every sound with a kind begins at once and is as loud as the others of its kind.
+func _even(home: String, reader, again: bool) -> int:
+	var clips = load(home + "/edit/clips.gd")
+	var media = load(home + "/format/media.gd").new()
+	var all := {}
+	var elsewhere := JSON.stringify([reader.campaigns, reader.pack.get("people")])
+	for n in reader.scenarios:
+		clips.both(all, clips.with_kind(reader.scenarios[n].get("sounds"), reader.words_list.sound_kinds.of))
+		# How a sound is cut belongs to the file. So one that is also a voice, music, or a sound without a kind stays as it is.
+		var rest: Dictionary = reader.scenarios[n].duplicate()
+		var others: Dictionary = rest.sounds if rest.get("sounds") is Dictionary else {}
+		rest["sounds"] = others.values().filter(func(e): return e is Dictionary and not e.has("kind"))
+		elsewhere += JSON.stringify(rest)
+	for file in all:
+		all[file]["also"] = all[file].has("also") or elsewhere.contains(JSON.stringify(file))
+	var path: String = reader.folder.path_join("pack.json")
+	var pack = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if not pack is Dictionary:
+		printerr("pack.json can't be read.")
+		return 2
+	var now: Dictionary = pack.clips if pack.get("clips") is Dictionary else {}
+	var changed := false
+	var bad := 0
+	for file in all:
+		if now.has(file) and not again:
+			print("%s: stays as it is." % file)
+			continue
+		if all[file].also:
+			bad += 1
+			printerr("%s: Something else plays it, too, as another kind or without one. Copy the file to even it out." % file)
+			continue
+		var stream = media.sound_from(reader.bytes(file)) if reader.has_sound(file) else null
+		if stream == null:
+			bad += 1
+			printerr("%s: It can't be played." % file)
+			continue
+		var about := {}
+		about["levels"] = media.loudness_over_time(stream, clips.STEP, about)
+		var made: Dictionary = clips.standard(about, stream.get_length(), all[file].level, all[file].loops)
+		print("%s: %s%s" % [file, all[file].kind, "" if not made.is_empty() else ", fits as it is"] + "".join(made.keys().map(func(key): return ", %s %s" % [key, made[key]])))
+		if made.is_empty():
+			changed = now.erase(file) or changed
+		elif now.get(file) != made:
+			now[file] = made
+			changed = true
+	if all.is_empty():
+		print("No sound in it has a \"kind\".")
+	if changed:
+		pack["clips"] = now
+		if now.is_empty():
+			pack.erase("clips")
+		if not load(home + "/format/writer.gd").new().save(path, pack):
+			printerr("pack.json couldn't be written.")
+			return 1
 	return 1 if bad > 0 else 0
 
 

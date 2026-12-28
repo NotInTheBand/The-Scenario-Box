@@ -18,7 +18,7 @@ var now := "en"
 ## The parts of the word list (words.json) whose texts a maker reads in the editor: name in a translation -> where it stands. A
 ## text in there has the key "words.<name>.<word>.<what>", such as "words.steps.wait.menu". Units and orders have theirs in en.json.
 const LISTED := {"conditions": ["conditions"], "steps": ["steps"], "orders": ["orders"], "goals": ["goals"], "ready": ["ready", "own_steps"],
-	"owners": ["owners"], "led_by": ["led_by"], "protections": ["protections"], "skills": ["skills"], "tempers": ["tempers"], "signs": ["signs"],
+	"owners": ["owners"], "led_by": ["led_by"], "protections": ["protections"], "skills": ["skills"], "sound_kinds": ["sound_kinds", "of"], "tempers": ["tempers"], "signs": ["signs"],
 	"fields": ["unit_types", "fields"], "roles": ["unit_types", "roles"], "levels": ["difficulty", "levels"], "eye": ["gods_eye", "parts"]}
 const READ_IN := ["menu", "says", "sentence", "sentence_not", "shown"]
 

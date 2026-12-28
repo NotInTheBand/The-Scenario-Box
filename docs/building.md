@@ -127,6 +127,8 @@ A talk can end with a **question** to the players, with up to four answers. **Th
 
 A recording that finds its line is evened out by itself: the silence in front and behind isn't played, and all voices are about as loud as each other. The file stays whole. **Edit** beside a sound shows how loud it is from beginning to end. There the two lines are pulled to where it should begin and end, a click listens from there, a slider makes it louder or softer, and **As recorded** takes all of that back. **Even out … voices** does it for the recordings that were there before. Music and noises are never evened out by themselves. None of this is a step for undo, because all missions of a pack share its files.
 
+The tab **Sounds around** has what the world sounds like: rain, a siren in a town, guns far away. Each entry has one file or several that take turns, and says when it plays, how often, with how much silence between, and where. Files that are numbered (`thunder_1.ogg`, `thunder_2.ogg`) become one sound when they are dropped there. **Play it when something happens** makes the trigger. On the map, a right click has **A sound from here…**, which makes the area along with it, and a dashed ring shows how far it is heard. **Listen** plays it as it sounds from close by, with long silences cut to 2 seconds.
+
 ## 6. With Claude
 
 **Claude** at the top, Turn on. Connecting once: the Claude helper, a download of its own, for the Claude app, or a folder for Claude Code ([assistant.md](assistant.md)). Then they say what they want, press P on the map for "there", and see each change in violet on the map and in a list, where it can be taken back alone or together with the rest of the wish. **Wait** holds Claude back for a moment.

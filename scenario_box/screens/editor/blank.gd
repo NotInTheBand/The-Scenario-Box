@@ -13,7 +13,7 @@ const COLOURS := {
 const EMPTY := Color(0.98, 0.7, 0.38)       # what is still missing: not red, because enemies are
 const ON_MAP := ["place", "path", "group", "groups", "group_or_side", "who", "person"]
 const NUMBERS := ["countdown", "show", "hide", "ran_out", "add"]      # words that take only values which are numbers
-const CAN_BE_NEW := {"value": "values", "talk": "talks", "goal": "goals", "ending": "endings", "person": "people"}
+const CAN_BE_NEW := {"value": "values", "talk": "talks", "goal": "goals", "ending": "endings", "person": "people", "sound": "sounds"}
 const MOST := 60
 const ELSE := "elsewhere"
 const FEW := 3                     # so few rows leave room for those that answer another question
@@ -587,6 +587,9 @@ func _make_new(kind: String, at_once := false, how := "") -> void:
 	close()
 	if kind == "goal" and _field == "start":
 		window.quick.ask_goal_to_open.call_deferred(_near, called, then)
+		return
+	if kind == "sound":
+		window._mission_sheet.around.ask_new.call_deferred(func(id: String) -> void: then.call(mission.name_of(id)))
 		return
 	if kind == "talk" and at_once:
 		_begin_talk(called, then)

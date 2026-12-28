@@ -12,6 +12,7 @@ It ends with "All tries passed." or names what failed, and the exit code says th
 - `--resolution 1280x720` (before the `--`) tries another size of window.
 - `--unscaled` draws a small window with every pixel as it is, which is harder than what we fit everything to: `--resolution 1280x720` shows as much as 1600x900 otherwise. Not all tries pass with it.
 - `--text=150`, `--contrast` and `--calm` show everything with these settings of a player.
+- `--only=sounds` tries only the part with that name in `main.gd`.
 - `--long` makes every text of ours 40% longer, as in other languages.
 - `--language=de` shows our texts in that language, for the first scene, `together.tscn` and `gods_eye.tscn`.
 - `--menu=`, `--page=` and `--battle=` put a picture behind the screens. Use your own screenshots, and don't commit them.

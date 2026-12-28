@@ -55,6 +55,7 @@ func fill(all: VBoxContainer) -> void:
 		"values": _value(e)
 		"talks": _talk(e)
 		"music": _music(e)
+		"sounds": _sound(e)
 		"seats": _seat(e)
 		"posts": _post(e)
 		"unit_types": _unit_type(e)
@@ -713,9 +714,26 @@ func _place(e: Dictionary) -> void:
 		if desk.map_data.is_point(e.get("at")):
 			window._details.how_it_lies(_all, desk.map_data.point(e.at))
 		_moves(e)
+		_heard_here()
 	_note(e)
 	_happens()
 	_buttons()
+
+
+## The sounds that come from this area.
+func _heard_here() -> void:
+	var made: VBoxContainer = look.column(4)
+	var sheet: Control = window._mission_sheet
+	for id: String in sheet.sounds_at(mission.name_of(_id)).slice(0, HAPPENS):
+		var row: HBoxContainer = look.row(4)
+		row.add_child(sheet.around.listen_button(id, false))
+		var open: Button = parts.button(mission.title(id), window.choose_thing.bind(id))
+		open.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		open.clip_text = true
+		row.add_child(open)
+		made.add_child(row)
+	made.add_child(parts.button(say("around.here"), window.place_here.put_sound.bind(Vector2.ZERO, _id), "sound", say("around.here_tip")))
+	_tall(say("around.tab"), made)
 
 
 ## An area lies still, goes with somebody, or is where a group last saw an enemy.
@@ -1008,6 +1026,14 @@ func _step(e: Dictionary, spot: String) -> void:
 		_how_near(entry.enters, entry.get("who"))
 	if part == "steps" and word == "talk" and entry.get("talk") is String and mission.entry("talks." + entry.talk) is Dictionary:
 		_spoken("talks." + entry.talk)
+	if part == "steps" and word == "sound" and entry.get("sound") is String and mission.entry("sounds." + entry.sound) != null:
+		var of: HBoxContainer = look.row(4)
+		of.add_child(window._mission_sheet.around.listen_button("sounds." + entry.sound, false))
+		var open: Button = parts.button(say("around.open", {"what": mission.title("sounds." + entry.sound)}), window.choose_thing.bind("sounds." + entry.sound))
+		open.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		open.clip_text = true
+		of.add_child(open)
+		_all.add_child(of)
 	# An ending of one's own says the same wherever it is used. Its words can be written where it is chosen.
 	if part == "steps" and word == "end" and entry.get("end") is String and mission.entry("endings." + entry.end) is Dictionary:
 		var ending: String = "endings." + entry.end
@@ -1214,6 +1240,109 @@ func _music(e: Dictionary) -> void:
 	_note(e)
 	_happens()
 	_buttons()
+
+
+const REACH := 200.0
+
+## What the world sounds like: its files, where it is heard, how often and when.
+func _sound(e: Dictionary) -> void:
+	var media: Control = window._mission_sheet.media
+	var around: RefCounted = media.tab("around")
+	_heading(say("one.sound"))
+	_short_name()
+	var id := _id
+	_all.add_child(around.listen_button(id, true))
+	_sound_files(e, media, around)
+	var when: VBoxContainer = look.column(2)
+	var now: Array = media.moments_of(e)
+	for moment in ["briefing", "battle"] + mission.options("ending").slice(0, 12).map(func(o: Array) -> String: return o[0]):
+		when.add_child(parts.check(media.moment_name(moment), moment in now, func(on: bool) -> void:
+			var all: Array = now.duplicate()
+			all.erase(moment)
+			if on:
+				all.append(moment)
+			_change({"for": null if all.is_empty() else (all[0] if all.size() == 1 else all)})))
+	_tall(say("music.begins"), when)
+	var by: Button = parts.button(say("around.by_trigger"), Callable(), "plus", say("around.by_trigger_tip"))
+	by.pressed.connect(func() -> void: around.play_when(id, by.get_global_rect()))
+	_all.add_child(by)
+	_all.add_child(look.gap(2))
+	var again: Variant = e.get("repeat")
+	var often: String = "some" if (again is float or again is int) and again > 1 else ("always" if mission._yes(again) else "once")
+	_tall(say("around.plays"), parts.choice([["once", say("around.once")], ["some", say("around.several")], ["always", say("around.always")]], often, func(now: String) -> void:
+		_change({"repeat": {"once": null, "some": 3, "always": true}[now]} if now != "once" else {"repeat": null, "pause": null, "pause_up_to": null})))
+	if often == "some":
+		_all.add_child(parts.pair(say("around.how_many"), parts.number(float(again), 2, int(mission.words.limits.get("sound_times", 100)), 1, func(now: float) -> void: _change({"repeat": int(now)}))))
+	if often != "once" or around.files_of(e).size() > 1 and not mission._yes(e.get("one")):
+		_blank(say("around.pause"), "time", e.get("pause"), func(now: Variant) -> void: _change({"pause": now, "pause_up_to": null} if now == null or _shorter(e.get("pause_up_to"), now) else {"pause": now}), true, say("around.no_pause"))
+		if e.get("pause") is String or e.has("pause_up_to"):
+			_blank(say("around.pause_up_to"), "time", e.get("pause_up_to"), func(now: Variant) -> void:
+				if _shorter(now, e.get("pause")):
+					desk.tell(say("around.too_short"))
+				else:
+					_change({"pause_up_to": now}), true, say("around.same_pause"))
+	_all.add_child(look.gap(2))
+	_blank(say("around.where"), "place", e.get("at"), func(now: Variant) -> void: _change({"at": now} if now != null else {"at": null, "reach": null}), true, say("around.everywhere"))
+	if e.get("at") is String:
+		var reach: Dictionary = mission.words.parts.sounds.fields.reach
+		_all.add_child(parts.pair(say("around.reach"), parts.number(_number_or(e.get("reach"), REACH), reach.least, reach.most, 1, func(now: float) -> void: _change({"reach": int(now) if now != REACH else null})), "m"))
+		_all.add_child(look.paragraph(say("around.about_reach"), 4, 13, look.FAINT))
+	_all.add_child(parts.pair(say("music.loudness"), parts.number(_number_or(e.get("loudness"), 100.0), 1, 100, 1, func(now: float) -> void: _change({"loudness": int(now) if now < 100 else null})), "%"))
+	_note(e)
+	_happens()
+	_buttons()
+
+
+# One row for each file: listen, take another one, sooner or later, out.
+func _sound_files(e: Dictionary, media: Control, around: RefCounted) -> void:
+	var some: Array = around.files_of(e)
+	var made: VBoxContainer = look.column(4)
+	var put := func(all: Array) -> void: _change(around.as_files(all))
+	for i in some.size():
+		var row: HBoxContainer = look.row(4)
+		row.add_child(media.play_button(some[i], e.get("loudness", 100)))
+		var pick: Button = parts.button(media.called(some[i]), Callable())
+		pick.clip_text = true
+		pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		pick.tooltip_text = some[i].get_file()
+		pick.pressed.connect(func() -> void: media.choose(pick.get_global_rect(), "sound", some[i], func(now: Variant) -> void:
+			if now is String:
+				var all := some.duplicate()
+				all[i] = now
+				put.call(all), false))
+		row.add_child(pick)
+		if some.size() > 1:
+			var up: Button = parts.button("", func() -> void:
+				var all := some.duplicate()
+				all.insert(i - 1, all.pop_at(i))
+				put.call(all), "up", say("around.sooner"))
+			up.disabled = i == 0
+			row.add_child(up)
+			row.add_child(parts.button("", func() -> void:
+				var all := some.duplicate()
+				all.remove_at(i)
+				put.call(all), "cross", say("around.take_out")))
+		made.add_child(row)
+	if some.size() < int(mission.words.limits.get("files_in_sound", 12)):
+		var add: Button = parts.button(say("around.add_file") if not some.is_empty() else say("around.first_file"), Callable(), "plus")
+		add.pressed.connect(func() -> void: media.choose(add.get_global_rect(), "sound", null, func(now: Variant) -> void:
+			if now is String:
+				put.call(some + [now])))
+		made.add_child(add)
+	_tall(say("around.its_files") if some.size() > 1 else say("music.file"), made)
+	if some.size() > 1:
+		var how: String = "one" if mission._yes(e.get("one")) else ("mixed" if mission._yes(e.get("shuffle")) else "in_turn")
+		_tall(say("around.which"), parts.choice(["one", "in_turn", "mixed"].map(func(o: String) -> Array: return [o, say("around." + o)]), how, func(now: String) -> void:
+			_change({"one": true if now == "one" else null, "shuffle": true if now == "mixed" else null})))
+
+
+static func _number_or(value: Variant, otherwise: float) -> float:
+	return float(value) if value is float or value is int else otherwise
+
+
+# Whether the first time is shorter than the second. Both can be missing.
+func _shorter(a: Variant, b: Variant) -> bool:
+	return a is String and b is String and int(a.get_slice(":", 0)) * 60 + int(a.get_slice(":", 1)) < int(b.get_slice(":", 0)) * 60 + int(b.get_slice(":", 1))
 
 
 func _into(person: String, group: Variant) -> void:

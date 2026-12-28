@@ -72,6 +72,9 @@ func _ready() -> void:
 
 
 func _tries() -> void:
+	if options.has("only"):
+		await call("_" + options.only)
+		return
 	await _menu_and_page()
 	await _with_land()
 	await _from_others()
@@ -831,6 +834,7 @@ func _sounds() -> void:
 	var play := {
 		data = {title = "Can you hear me?", seats = {first = {side = "west"}}, music = {
 				calm = {"file": "media/calm.ogg", "for": "briefing", "loudness": 50}, tense = {files = ["media/tense.ogg", "media/calm.ogg"]}, last = {"file": "media/calm.ogg", "for": ["won"], "once": true}},
+			sounds = {rain = {"file": "media/tense.ogg", "repeat": true, "for": ["briefing", "battle"], "loudness": 40}, guns = {"files": ["media/low.ogg", "media/high.ogg"], "at": "hill"}, wind = {"file": "media/tense.ogg", "repeat": true, "for": "won"}},
 			briefing = [{say = "This is the only crossing for twenty kilometres.", who = "hale", voice = "media/low.ogg"}, {say = "And the farm?", who = "orlov", by = "radio", voice = "media/high.ogg"}, {say = "Leave it alone.", who = "hale"}],
 			endings = {won = {result = "won", text = "The convoy is across.", voice = "media/low.ogg"}}},
 		seat = "first", alone = true, plan = {}, units = {},
@@ -845,6 +849,7 @@ func _sounds() -> void:
 	screens.show({m = "ready"})
 	await _wait(0.1)
 	_check("the briefing is read aloud, with its music", sound.is_talking() and sound.music_now() == "media/calm.ogg" and AudioServer.bus_count == channels + sound.CHANNELS.size())
+	_check("it rains in the briefing", screens.around.heard() == ["rain"])
 	_check("the first line is the one being read", screens._briefing._heard == 0)
 	await _shot("25-briefing-aloud")
 	sound.line_over.emit()
@@ -859,7 +864,14 @@ func _sounds() -> void:
 	screens._briefing._listen.pressed.emit()
 	await _key(KEY_ENTER)
 	_check("Begin ends both", not sound.is_talking() and sound.music_now() == "")
+	_check("the rain of the briefing goes with it", screens.around.names().is_empty())
 	screens.tick(1.0)
+	screens.show({m = "sound", sound = "rain", n = 1, seed = 5, starts = 0.0, loudness = 40, fade = 0.0})
+	screens.show({m = "sound", sound = "guns", n = 2, seed = 5, starts = 0.0, loudness = 100, fade = 0.0, place = "hill"})
+	screens.show({m = "sound", sound = "nothing", n = 3, seed = 5, starts = 0.0, loudness = 100, fade = 0.0})
+	screens.tick(1.02)
+	await _wait(0.1)
+	_check("sounds of the battle: one is heard, one is nowhere, one isn't there", screens.around.names() == ["rain"] and screens.around._all[-1].player != null and not "guns" in screens.around.heard())
 	var line := {m = "line", t = 1, talk = "a", line = 1, who = "orlov", say = "Two on the bridge, one asleep by the truck.", by = "radio", seconds = 9.0, voice = "media/low.ogg"}
 	screens.show({m = "music", music = "tense", fade = 0.0})
 	screens.show(line)
@@ -867,6 +879,7 @@ func _sounds() -> void:
 	await _wait(0.2)
 	_check("a line with a recording is heard and read", sound.is_talking() and screens._talk._line_words.visible)
 	_check("music steps back for it", sound._quiet > 0.0)
+	_check("and the rain a little", AudioServer.get_bus_volume_linear(AudioServer.get_bus_index("ScenarioBoxAround")) < 0.8)
 	await _wait(0.4)
 	_check("it waits when the battle does", sound._voice.stream_paused and not sound._music.stream_paused)
 	screens.tick(1.2)
@@ -901,6 +914,9 @@ func _sounds() -> void:
 	screens.settings.put("music", 0)
 	_check("music can be off alone", AudioServer.is_bus_mute(AudioServer.get_bus_index("ScenarioBoxMusic")) and not AudioServer.is_bus_mute(AudioServer.get_bus_index("ScenarioBoxVoices")))
 	screens.settings.put("music", 70)
+	screens.settings.put("sounds", 0)
+	_check("and so can the surroundings", AudioServer.is_bus_mute(AudioServer.get_bus_index("ScenarioBoxAround")))
+	screens.settings.put("sounds", 80)
 	sound._chimed = -10.0
 	screens.show({m = "ask", ask = 1, talk = "a", text = "What do you need?", choices = ["Trucks", "Mortars"], until = 90.0, default = 1})
 	_check("a question that waits is heard, over a channel of its own", sound._chime != null and sound._chime.playing and sound._chime.bus == "ScenarioBoxSignals")
@@ -915,6 +931,8 @@ func _sounds() -> void:
 	_check("changing how loud they are lets one hear it", sound._chime != null)
 	screens.show({m = "end", result = "won", ending = "won", seconds = 60})
 	_check("the ending is read aloud, with its own music", sound.is_talking() and sound.music_now() == "media/calm.ogg")
+	await _wait(0.1)
+	_check("and with sounds of its own", screens.around.names() == ["wind"])
 	screens.end_scenario()
 	_check("afterwards nothing of it is left", AudioServer.bus_count == channels and not sound.is_talking() and sound.music_now() == "")
 

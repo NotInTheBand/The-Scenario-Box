@@ -158,6 +158,9 @@ Deaths aren't reported one by one. The engine sees them in `facts`.
 | `music` | `music` (a name from the part `music`, or `""` for silence), `fade` in seconds, `after`, `back`, `seed` | Plays in place of what played before. `after`: once the track that plays is over. `back`: once, then what was there before goes on. `seed`: a number from which every screen makes the same order, if the entry has `shuffle` |
 | `next_track` | `fade` | The next track of the queue, or what waits for the end of this one |
 | `music_loudness` | `loudness` from 0 to 100, `fade` | How loud all music is from now on |
+| `sound` | `sound` (a name from the part `sounds`), `n` (its number in this battle), `starts` (battle time), `seed`, `loudness`, `fade` in seconds, and with a place `place` or `at`, `radius` and `spot` | Plays beside everything else. Which file comes when is worked out on each screen from `seed` and `starts`. The same `n` again changes loudness and place of the one that is playing. With a place but no `spot` it is nowhere, and nothing is heard |
+| `sound_moves` | `n`, `spot` | Once a second for a sound whose place goes along with somebody |
+| `sound_end` | `sound` (`""` for all), `fade`, perhaps `n`, `place` or `at` | Ends those that all of it fits |
 | `mark` | `mark` (a number), `text`, `place` (or a point: `at` with `radius`), `ink` | Words that stay on the map. The same number again brings new words in place of the old ones |
 | `look` | `place` (or a point: `at` with `radius`), `text` | A marker for 20 seconds, and F5 to look there. The camera stays with the player |
 | `end` | `result`, `results`, `ending`, `title`, `why`, `seconds`, `goals` (name and state), `people` (name and how they are), `remember`, `losses`: `{"west": {"men": 6, "vehicles": 0}}` | For the closing screen and the campaign. Groups that were removed aren't losses |

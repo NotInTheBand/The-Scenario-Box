@@ -98,6 +98,7 @@ What can be changed, and how far, is in [words.md](words.md#unit-types).
 | `briefing` | Before the battle: lines and drawings in order. A line with `look` gets a number, which also stands at that place on the map. The goals known from the start and what the player leads are added by themselves. The map shows only where their groups start, where these goals are, and what the briefing names. Shown to somebody who plays alone (not tried in the real game yet, December 2026) |
 | `endings`, `ends_by`, `wiped_out` | See below |
 | `music` | What plays in the background, see [Sound and pictures](#sound-and-pictures) |
+| `sounds` | What the surroundings sound like, see [Sounds of the surroundings](#sounds-of-the-surroundings) |
 
 ## Difficulty
 
@@ -412,6 +413,27 @@ Everything to hear and see lies in `media/`. None of it was tried in the real ga
   `gain` is how much louder (or, below 0, softer) it gets, from -24 to 12 decibels, and counts wherever the sound is used. `from` and `to` are seconds of the file and cut off silence. They count for recordings, not for music. All three are optional. What makes no sense there is left out, and the maker gets a warning. The editor writes this by itself for recordings that come in.
 - **Files:** `.png` for pictures. Sounds are Ogg Vorbis (`.ogg`), `.mp3`, `.wav` or `.qoa` ([Quite OK Audio](https://qoaformat.org)), with one or two channels, up to 20 MB each. The ending has to fit what is inside: an Opus sound called `.ogg` doesn't work. A `.wav` holds plain samples with 8, 16, 24 or 32 bits, and is about ten times larger than an `.ogg` or `.mp3`. A `.qoa` is about a fifth of a `.wav`, in an open format that few programs for sounds know: `box.gd -- wav <pack folder> <folder>` turns those of a pack back into `.wav`, to work on them. The editor also takes `.m4a`, `.flac` and `.aiff`, and turns these and every `.wav` into a `.qoa`. For joining players, a sound may have 4 MB and a picture 2 MB, see [Sending it](#sending-it-to-joining-players).
 - **Only use what you may pass on:** your own recordings, or files whose licence allows it. Name the source in a `.txt` in the pack.
+
+## Sounds of the surroundings
+
+Rain, a siren in the town, guns behind the hills: many can play at the same time, beside music and voices. Not tried in the real game yet, and nobody has listened to it (December 2026).
+
+```json
+"sounds": {
+  "rain":    { "file": "media/rain.ogg", "loudness": 40, "repeat": true, "for": ["briefing", "battle"] },
+  "thunder": { "files": ["media/thunder_1.ogg", "media/thunder_2.ogg"], "shuffle": true, "repeat": true, "pause": "0:20", "pause_up_to": "0:50", "for": "battle" },
+  "siren":   { "file": "media/siren.ogg", "at": "town", "reach": 400, "repeat": 3 }
+}
+```
+
+- **By itself or by an event:** `for` as for music. The step `{ "sound": "siren", "delay": "0:03" }` plays one, and the next step doesn't wait for it. `{ "stop_sound": "siren", "fade": "0:04" }` ends it, `{ "stop_sound": "all" }` ends everything.
+- **A queue:** `files` holds up to 12, played one after the other. `shuffle` mixes them, `one` plays only one of them each time, picked at random. `repeat` begins from the front again: `true` until it is stopped, or a number of times. `pause` is the silence between two, and with `pause_up_to` a random time between both. One file with `repeat` and no pause goes on without a gap, if the recording itself fits together at its ends.
+- **At a place:** with `at` it comes from there. It is loudest inside of the place and can't be heard any more `reach` metres away from its edge (200 unless you say otherwise). What counts is where the player looks, and from high above it is softer. `at` in the step goes before that of the entry, so one sound can play in several places. A place that moves counts where it is when the sound begins.
+- **Louder and softer:** the step for a sound that is already going on without end at this place only changes its loudness: `{ "sound": "rain", "loudness": 90, "fade": "0:20" }`.
+- **In the battle's time:** delays and pauses go by the battle's clock, and everything waits while it stands still. After loading, and for somebody who joins late, it goes on where it is.
+- **The same for everybody:** what is random comes from one number that the host tells, so all players hear the same thunder. `to` lets only one side or seat hear it.
+- **In a briefing and at the end** there is no battlefield to listen on, so sounds are heard without their place.
+- At most 16 can be heard at once. If there are more, the softest wait. Players have a volume of their own for them, so no event may count on somebody hearing a sound.
 
 ## Dry runs
 

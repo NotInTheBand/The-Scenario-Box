@@ -17,6 +17,7 @@ class MadeUp extends RefCounted:
 	var plays := {}
 	var is_lent := false
 	var keeps := false                 # the player told it to keep their music in every mission
+	var is_busy := false               # another mod has its turn
 	func is_open() -> bool: return true
 	func load_bytes(what: Variant, how: Dictionary) -> RefCounted:
 		var made := Sound.new()
@@ -30,12 +31,13 @@ class MadeUp extends RefCounted:
 		asked = what
 		is_lent = false
 		plays = {}
-		state = "no" if keeps else "asking"
+		state = "waiting" if is_busy else "no" if keeps else "asking"
 		return self
 	func answer() -> String: return state
 	func is_heard() -> bool: return state == "yes" and not is_lent
 	func playing() -> Dictionary: return plays
-	func lend(on: bool) -> bool:
+	func lend(on: bool, how := {}) -> bool:
+		log.append(["lend", on, how])
 		is_lent = on
 		return true
 	func play(list: String, how: Dictionary) -> bool:
@@ -122,7 +124,7 @@ func test_a_yes_and_the_way_through() -> void:
 	s.use(radio)
 	s.begin(play({"radio": {"station": "calm"}}), "Cold Engine", true)
 	same([radio.asked.title, radio.asked.own_question, radio.asked.music, radio.asked.hide_widget], ["Cold Engine", true, true, false], "what it asks")
-	same([radio.asked.lists.calm.loudness, radio.asked.lists.calm.pause, radio.asked.lists.calm.shuffle, radio.asked.lists.fight.once, radio.asked.lists.none, radio.asked.lists.radio], [0.6, 10.0, true, true, [], []], "its lists")
+	same([radio.asked.lists.calm.loudness, radio.asked.lists.calm.pause, radio.asked.lists.calm.shuffle, radio.asked.lists.fight.once, radio.asked.lists.none], [0.6, 10.0, true, true, []], "its lists")
 	same([radio.asked.lists.calm.songs[0].how, radio.asked.lists.calm.songs[0].what.call()], [{"title": "Calm night", "gain": 2.0}, "media/01_calm_night.ogg".to_utf8_buffer()], "a song")
 	same(radio.log, [["widget", "shown"], ["station", "Cold Engine", 54.5, 2, "Cold Engine"]], "widget and station")
 	radio.log.clear()
@@ -148,27 +150,23 @@ func test_the_music_goes_back_to_the_player() -> void:
 	s.use(radio)
 	s.begin(play(), "T")
 	s.decide(true)
-	s.hear({"m": "music", "music": "radio"})
-	same(radio.is_lent, true, "at once")
-	s.hear({"m": "music", "music": "fight", "back": true})
-	same(radio.is_lent, false, "a piece in between")
-	s.tick(1.0)
-	same(radio.is_lent, false, "while it plays")
-	radio.plays = {}
-	s.tick(0.1)
-	same(radio.is_lent, false, "a short silence isn't its end")
-	s.tick(0.2)
-	same(radio.is_lent, true, "then the radio goes on")
-	s.hear({"m": "music", "music": "calm"})
+	radio.log.clear()
+	var short := func() -> Array:
+		var out := radio.log.map(func(l: Array) -> Array: return [l[0], l[1], l[2].get("after"), l[2].get("back")])
+		radio.log.clear()
+		return out
 	s.hear({"m": "music", "music": "radio", "after": true})
-	same(radio.is_lent, false, "after the track that plays")
-	radio.plays = {}
-	s.tick(5.0)
-	same(radio.is_lent, false, "the pause of a list isn't its end")
-	s.tick(6.0)
-	same(radio.is_lent, true, "but then")
+	same(short.call(), [["lend", true, true, null]], "after the track that plays")
+	s.hear({"m": "music", "music": "calm", "after": true})
+	same(short.call(), [["lend", false, null, null], ["play", "calm", true, false]], "or the next piece after it")
+	s.hear({"m": "music", "music": "radio"})
+	same(short.call(), [["lend", true, false, null]], "at once")
+	s.hear({"m": "music", "music": "fight", "back": true})
+	same(short.call(), [["play", "fight", false, true]], "a piece in between: Radio goes back by itself")
+	s.hear({"m": "music", "music": "calm", "after": true})
+	same(short.call(), [["lend", false, null, null], ["play", "calm", false, false]], "nobody waits for a track that isn't heard")
 	s.hear({"m": "music", "music": "none"})
-	same([radio.is_lent, radio.plays], [false, {}], "silence is the mission's")
+	same([short.call().back(), radio.plays], [["play", "none", false, false], {}], "silence is the mission's")
 
 
 func test_who_answers_and_how_long_it_counts() -> void:
@@ -205,6 +203,42 @@ func test_who_answers_and_how_long_it_counts() -> void:
 	same([s.take, s.asks()], [null, false], "without music nobody is asked")
 
 
+func test_another_mod_has_its_turn() -> void:
+	var radio := MadeUp.new()
+	radio.is_busy = true
+	var s := Steer.new()
+	s.use(radio)
+	var turn := func() -> void:
+		radio.state = "asking"
+		radio.changed.emit()
+	s.begin(play(), "T", true)
+	same([s.answer(), s.may_choose()], ["waiting", false], "nobody can answer yet")
+	turn.call()
+	same(s.may_choose(), true, "now they can")
+	s.begin(play(), "T", true)
+	s.close_question()
+	same([s.answer(), radio.asked.own_question], ["waiting", false], "the page is gone, so Radio will ask")
+	turn.call()
+	same(s.asks(), true, "and it does")
+	s.decide(true)
+	s.begin(play(), "T", true)
+	turn.call()
+	same([s.answer(), s.is_from_before], ["yes", true], "what they said before still counts when the turn comes")
+	radio.is_busy = false
+	s.begin(play({}, {"scenario": "again"}), "T", true)
+	s.decide(true)
+	radio.is_busy = true
+	s.decide(false)
+	same(s.answer(), "waiting", "they think again, and another mod is quicker")
+	var told := []
+	var hear := func() -> void: told.append([s.answer(), s.is_from_before])
+	s.changed.connect(hear)
+	turn.call()
+	s.changed.disconnect(hear)
+	same(s.answer(), "no", "their last word counts, not the one before")
+	same(told.back(), ["no", true], "and the page hears that it is from before")
+
+
 func test_a_radio_that_comes_later() -> void:
 	var s := Steer.new()
 	s.begin(play(), "T")
@@ -220,9 +254,46 @@ func test_a_radio_that_comes_later() -> void:
 	same(radio.log[2][2].gone >= 0.0, true, "and how long ago")
 	s.use(null)
 	same([radio.state, s.answer()], ["over", ""], "gone again")
+	s.begin(play({}, {"scenario": "late"}), "T", true)
+	s.close_question(false)
+	s.use(radio)
+	same([s.asks(), radio.asked.own_question], [true, false], "the briefing had no question, so the radio asks")
+	s.begin(play({}, {"scenario": "during"}), "T", true)
+	s.close_question(false)
+	same([s.asks(), radio.asked.own_question], [true, false], "also if it came while they read")
+	s.use(null)
 	s.hear({"m": "music", "music": "fight"})
 	s.decide(true)
-	s.tick(1.0)
+	s.over()
+
+
+func test_what_a_later_radio_still_hears() -> void:
+	var asks := func(steps: Array) -> Array:
+		var s := Steer.new()
+		s.begin(play({"music": {"calm": {"files": ["media/a.ogg", "media/b.ogg"]}, "fight": {"file": "media/fight.ogg"}, "march": {"files": ["media/b.ogg", "media/c.ogg"]}}}), "T")
+		for step in steps:
+			s.hear({"m": "next_track"} if step == ">" else {"m": "music", "music": step.trim_prefix("+").trim_prefix("<"), "after": step.begins_with("+"), "back": step.begins_with("<")})
+		var out := s._asked.map(func(one: Dictionary) -> String: return ("+" if one.message.get("after") == true else "<" if one.message.get("back") == true else "") + one.message.get("music", ">"))
+		s.over()
+		return out
+	same(asks.call(["calm", "fight"]), ["fight"], "another piece, and what was before is forgotten")
+	same(asks.call(["calm", ">", "fight", "calm", "calm"]), ["calm"], "it began anew, and the same once more just goes on")
+	same(asks.call(["fight", "+calm", "calm"]), ["fight", "+calm", "calm"], "it may play already, as it waited for the end of another")
+	same(asks.call(["fight", "<calm", ">", "calm"]), ["fight", "<calm", ">", "calm"], "or was put in between")
+	same(asks.call(["calm", ">", "calm"]), ["calm", ">", "calm"], "or went on to its next track")
+	same(asks.call(["calm", "march"]), ["calm", "march"], "a file of both isn't torn off")
+	var many := []
+	for i in 150:
+		many.append_array(["calm", ">"])
+	many = asks.call(many)
+	same([many.size(), many[0], many[-1]], [Steer.MOST_ASKED, "calm", ">"], "the list stays small, and the last one is always in it")
+	var s := Steer.new()
+	s.begin(play(), "T")
+	s.hear({"m": "music_loudness", "loudness": 50})
+	s.hear({"m": "music", "music": "calm"})
+	for i in 250:
+		s.hear({"m": "next_track"})
+	same([s._asked.size(), s._asked[0].message.m, s._asked[1].message.get("music")], [Steer.MOST_ASKED, "music_loudness", "calm"], "the piece with which it began stays, also behind a loudness")
 	s.over()
 
 

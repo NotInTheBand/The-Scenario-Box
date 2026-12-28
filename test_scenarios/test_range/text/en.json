@@ -28,5 +28,17 @@
   "sound.plain": "A low voice, plain. Open the pause menu now: I should stop, and go on afterwards.",
   "sound.radio": "A high voice over the radio. The music has changed by now.",
   "sound.silent": "This line has no recording, and the music has stopped.",
-  "sound.done": "That was everything. The high voice reads this aloud, and the first music plays once more."
+  "sound.done": "That was everything. The high voice reads this aloud, and the first music plays once more.",
+  "radio.title": "Radio Check",
+  "radio.about": "One minute with Defilade - Radio, the mod that plays our sound. The mission asks for your radio, hides it, locks it, gives it back and brings a station of its own. Try it with a yes, with a no, and take the radio back in the middle.",
+  "radio.station": "Radio Check",
+  "radio.brief.1": "Did you find the question about your radio? Let the mission have it, or keep your own music. Both have to work.",
+  "radio.brief.2": "The mission also brings a station called Radio Check, at 60.5. It is there with a yes and with a no.",
+  "radio.begins": "With a yes you hear soft music now, and your own waits. With a no your own just goes on.",
+  "radio.hidden": "With a yes your radio has gone from the screen now. Its key brings it back.",
+  "radio.locked": "It is there again, but it can't skip a song. The music has changed.",
+  "radio.yours": "Now your own music goes on where it stopped, and you can skip again.",
+  "radio.between": "One piece of the mission in between. After it your own music comes back by itself.",
+  "radio.softer": "The first music again, and softer. The volume on the radio stays where you set it.",
+  "radio.done": "That was everything. Your radio is yours again, and the station is gone from the dial."
 }

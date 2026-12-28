@@ -10,6 +10,7 @@ Small battles that put a mod into one known situation, so that its developer can
 | `one_of_everything` | One of each unit that a scenario can name, on both sides: standing still, then moving, then fighting, 5 minutes | Which kinds does the mod break or miss? |
 | `hundreds_of_men` | 150 against 150, led by the AI, 5 minutes | Frame rate and battle speed under load |
 | `sound_check` | Two voices, one of them over the radio, faces, and music that changes, stops and comes back, 1 minute | Can recordings and music be heard beside the game's own sounds, and do they wait in a pause? |
+| `radio_check` | For the mod Defilade - Radio: asks for the radio, hides, locks and gives it back, and brings a station, 1 minute | Does the player hear the right music with a yes, with a no, and after taking the radio back? |
 | `own_units` | [Unit types](../docs/format.md#unit-types-in-packjson-or-in-a-scenario) beside normal units: five uniforms in a row, a person with a unit type of their own among them, a race between two tanks, five duels, 4 minutes | What does each change to a unit really do? |
 
 - The step `expect` says what should be true, such as "this group is alive within 20 seconds". It passes or fails in the report and changes nothing in the battle.

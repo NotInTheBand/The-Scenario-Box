@@ -1404,11 +1404,20 @@ func _keep_music(message: Dictionary) -> void:
 		if first >= 0 and before[first].to == message.to and before[first].music == message.music:
 			if _just_goes_on(message, plain):
 				return
-		elif not before.any(func(x): return x.m == "music" and _shares_a_file(x.music, message.music)):
+		elif not before.any(func(x): return x.m == "music" and (x.music == message.music or _shares_a_file(x.music, message.music))):
+			# Otherwise it may play already, because it waited for the end of another or was put in between. Then it goes on.
 			_m.music = _m.music.filter(func(x): return not over.call(x))
 	_m.music.append(message)
 	if _m.music.size() > MOST_MUSIC:
-		_m.music.remove_at(1)
+		# Never a loudness, nor the piece with which it began for somebody, or whoever comes later hears no music at all.
+		var began := {}
+		for i in _m.music.size():
+			var x: Dictionary = _m.music[i]
+			if plain.call(x) and not began.has(x.to):
+				began[x.to] = true
+			elif x.m != "music_loudness":
+				_m.music.remove_at(i)
+				break
 
 
 # Whether two pieces have a file in common. Then the new one may go on in the middle of it, where only the one before says.

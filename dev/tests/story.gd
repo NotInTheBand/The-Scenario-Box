@@ -817,6 +817,55 @@ func test_music_begins_again_with_the_next_track() -> void:
 	check(again.shown("music").size() > 0, "a damaged one breaks nothing")
 
 
+func test_long_music_keeps_its_beginning() -> void:
+	var p := play({"music": {"calm": {"files": ["a.ogg", "b.ogg"]}}, "events": {"a": {"when": {"after": "0:01"}, "do": [{"music_loudness": 40}, {"music": "calm"}, {"repeat": [{"next_track": true}], "times": 90}]}}})
+	p.run(3)
+	var kept: Array = p.e.picture().filter(func(m): return m.m in ["music", "next_track", "music_loudness"]).map(func(m): return m.get("music", m.m))
+	same([kept.size() <= 61, kept.slice(0, 3)], [true, ["music_loudness", "calm", "next_track"]], "whoever comes late still hears the piece, however often the track changed: %d kept" % kept.size())
+
+
+## Whoever comes late goes through what the picture says and has to land where the others are, whatever the story asked for before.
+func test_music_is_the_same_for_latecomers() -> void:
+	var tune := {"calm": {"files": ["a.ogg", "b.ogg", "c.ogg"], "shuffle": true, "for": "battle"}, "tense": {"files": ["b.ogg", "d.ogg"]}, "march": {"files": ["e.ogg", "f.ogg"], "pause": "0:02"}, "horn": {"file": "h.ogg", "once": true}}
+	var long := {"a.ogg": 7.0, "b.ogg": 11.0, "c.ogg": 5.0, "d.ogg": 9.0, "e.ogg": 6.0, "f.ogg": 8.0, "h.ogg": 3.0}
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 4
+	var ends := func(messages: Array, now: float) -> Array:
+		var q: RefCounted = load(HOME + "screens/music_queue.gd").new()
+		q.all = tune
+		q.length = func(file: String) -> float: return long.get(file, 0.0)
+		var t := 0.0
+		for m in messages:
+			q.pass_by(m.t - t)
+			t = m.t
+			if m.m == "next_track":
+				q.next(m.fade)
+			else:
+				q.play(m.music, int(m.get("seed", 0)), m.fade, m.has("after"), m.has("back"), int(m.get("turn", 0)))
+		q.pass_by(now - t)
+		return [q.now.name, q.now.file, snappedf(q.now.at, 0.1), snappedf(q.now.rests, 0.1)] if not q.now.is_empty() else []
+	for i in 60:
+		var events := {}
+		var when := 0
+		for k in 8:
+			when += dice.randi_range(1, 6)
+			var step := {"next_track": true}
+			if dice.randf() < 0.85:
+				step = {"music": ["calm", "tense", "march", "horn", "none"][dice.randi() % 5], "fade": "0:00"}
+				var how := dice.randi() % 4
+				if how > 1 and step.music != "none":
+					step["after" if how == 2 else "back"] = true
+			events["e%d" % k] = {"when": {"after": "0:%02d" % when}, "do": [step]}
+		var p := play({"music": tune, "events": events})
+		p.run(when + 2)
+		var music := func(m: Dictionary) -> bool: return m.m in ["music", "next_track"]
+		var heard: Array = p.screens.filter(music)
+		var now: float = p.e._m.t
+		var here: Array = ends.call(heard, now)
+		var late: Array = ends.call(p.e.picture().filter(music).map(func(m): return m.merged({"t": now - m.gone}, true)), now)
+		check(here.size() == late.size() and (here.is_empty() or here.slice(0, 2) == late.slice(0, 2) and absf(here[2] - late[2]) < 0.3 and absf(here[3] - late[3]) < 0.3), "run %d: %s, and who comes late %s after %s" % [i, here, late, events.values().map(func(e): return [e.when.after, e.do[0]])])
+
+
 ## The trigger that `_make_fight_music` in the editor's ready.gd makes.
 func test_music_for_a_fight() -> void:
 	var shot := {"shot_at": "us"}

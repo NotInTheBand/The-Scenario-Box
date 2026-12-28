@@ -125,9 +125,7 @@ func can_play(entry: Variant) -> bool:
 	return steer != null and steer.take != null and not steer.files_of(entry).is_empty()
 
 
-func _process(seconds: float) -> void:
-	if steer != null and _is_ours:
-		steer.tick(seconds)
+func _process(_seconds: float) -> void:
 	var plays := not now().is_empty()
 	if plays and not _goes_to.is_empty():
 		to_the_change(_goes_to[0], _goes_to[1])

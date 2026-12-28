@@ -12,7 +12,7 @@ const DIAL := [30.0, 87.5]
 const USUAL := 54.5                  # where a mission's station stands if the maker said nothing
 const LETTERS := 80
 const MOST_ASKED := 200              # requests that are kept for a radio that comes later
-const SILENCE := ["none", "radio"]   # names that no music of a mission can have. For Radio they are lists without a song
+const SILENCE := ["none"]            # a name that no music of a mission can have. For Radio it is a list without a song
 
 ## What Radio gave us, or null. Set it with `use`.
 var radio: Object
@@ -26,14 +26,12 @@ var _key := ""
 var _wishes := {}
 var _briefs := false                 # the question stands on our page, not on the radio
 var _is_ours := false                # Radio left the question to us, so the player may choose on our page
+var is_from_before := false            # nobody pressed anything this time: the answer of last time counts
 var _said := {}                      # what the player answered since the game started, so that "start over" doesn't ask again
 var _sounds := {}                    # file -> Radio's sound, one for music and station together
 var _asked := []                     # [{message, when}]: since the last music that began at once
 var _widget := ""
-var _is_lent := false                # the player's own radio plays for now
-var _radio_after := false            # it goes on when the piece that plays is over
-var _rests := 0.0                    # how long that piece is silent between two songs, in seconds
-var _quiet := 0.0                    # how long nothing has played
+var _lends := ""                     # the player's own radio plays "now", or "after" the track that plays. "" if not
 
 
 ## Radio is there, there again, or gone (null). In the middle of a mission it is told everything anew.
@@ -107,6 +105,9 @@ func is_heard() -> bool:
 ## The player answered on our page, for this mission. "For every mission" stands only in Radio's own settings.
 ## Radio takes one answer for each question. So whoever thinks again while the page is open is asked anew, and answers that.
 func decide(yes: bool) -> void:
+	is_from_before = false
+	if (may_choose() or asks()) and not _is_test():
+		_said[_key] = yes                # at once: another mod may get its turn before ours is asked anew
 	if may_choose() and answer() == ("no" if yes else "yes"):
 		_end_take()
 		_take_over()
@@ -114,11 +115,19 @@ func decide(yes: bool) -> void:
 		take.reply(yes)
 
 
-## The page with the question is closed. No answer is a no, and the radio can still be given at any time.
-func close_question() -> void:
+## The page is closed. No answer is a no, and the radio can still be given at any time. If the page had no question on it
+## (`stood_there`), because Radio wasn't there yet when it opened, Radio asks.
+func close_question(stood_there := true) -> void:
 	_briefs = false
-	if asks():
+	if answer() == "waiting":            # another mod had its turn all along, so nobody could answer here. Radio asks when it is ours
+		stood_there = false
+	elif not asks():
+		return
+	if stood_there:
 		decide(false)
+	else:
+		_end_take()
+		_take_over()
 
 
 ## What belongs to no message: the briefing and the closing screen. "" for silence.
@@ -133,32 +142,23 @@ func hear(message: Dictionary) -> bool:
 			_keep(message)
 			_do(message, _number(message.get("gone"), -1.0))
 		"radio_widget":
-			_widget = str(message.get("is", ""))
+			_widget = message.is if message.get("is") is String else ""
 			_show_widget()
 		_:
 			return false
 	return true
 
 
-## In every picture, for what goes back to the player's radio by itself.
-func tick(seconds: float) -> void:
-	if not _radio_after or take == null:
-		return
-	var plays: bool = not take.playing().is_empty() or _sounds.values().any(func(s: Object) -> bool: return s != null and s.is_loading())
-	_quiet = 0.0 if plays else _quiet + seconds
-	if _quiet > _rests + 0.2:
-		_radio_after = false
-		_lend(true)
-
-
 # --- Inside -------------------------------------------------------------------------------------------
 
 func _ask() -> void:
+	is_from_before = false
 	if radio == null or not radio.is_open():
 		return
 	_take_over()
 	if asks() and (_is_test() or _said.has(_key)):
 		decide(_is_test() or _said[_key])                # the maker pressed "Play it", or it was answered before
+		is_from_before = true
 	var s := station_of(_play.get("data"), _title, _play.get("words", Callable()))
 	if not s.is_empty():
 		s.songs = s.songs.map(_sound)
@@ -192,12 +192,19 @@ func _end_take() -> void:
 		take.end()
 	take = null
 	_is_ours = false
-	_is_lent = false
-	_radio_after = false
+	_lends = ""
 
 
 # Also when they take the radio back later, or give it again.
 func _heard_answer() -> void:
+	if asks():                           # another mod had its turn until now
+		_is_ours = true
+		if _is_test() or _said.has(_key):
+			var before: bool = _is_test() or _said[_key]
+			decide(before)
+			is_from_before = true
+			changed.emit()               # `decide` has told it already, but not that this is last time's answer
+			return
 	if answer() in ["yes", "no"] and not _is_test():
 		_said[_key] = answer() == "yes"
 	changed.emit()
@@ -213,15 +220,33 @@ func _show_widget() -> void:
 		take.widget(_widget if _widget in ["shown", "hidden", "locked"] else "hidden" if _wishes.starts_hidden else "shown")
 
 
-# Everything since the last music that began at once, and the last loudness. The rest makes no difference any more.
+# Everything since the last music that began at once, and the last loudness. The rest makes no difference any more. A piece that may
+# play already, or shares a file with one that does, goes on where it is. So then what came before still counts, as in engine.gd.
 func _keep(message: Dictionary) -> void:
-	var begins := func(m: Dictionary) -> bool: return m.get("m") == "music" and m.get("after") != true and m.get("back") != true
-	if begins.call(message):
-		_asked = _asked.filter(func(one: Dictionary) -> bool: return one.message.m == "music_loudness")
-	elif message.m == "music_loudness":
-		_asked = _asked.filter(func(one: Dictionary) -> bool: return one.message.m != "music_loudness")
-	if _asked.size() < MOST_ASKED:
-		_asked.append({"message": message, "when": Time.get_ticks_msec(), "gone": maxf(_number(message.get("gone"), 0.0), 0.0)})
+	var begins := func(m: Dictionary) -> bool: return m.get("m") == "music" and not is_same(m.get("after"), true) and not is_same(m.get("back"), true)
+	var is_loudness := func(one: Dictionary) -> bool: return one.message.m == "music_loudness"
+	if message.m == "music_loudness":
+		_asked = _asked.filter(func(one: Dictionary) -> bool: return not is_loudness.call(one))
+	elif begins.call(message):
+		var pieces := _asked.filter(func(one: Dictionary) -> bool: return not is_loudness.call(one))
+		if not pieces.is_empty() and begins.call(pieces[-1].message) and is_same(pieces[-1].message.get("music"), message.get("music")):
+			return                       # the same once more just goes on
+		if not pieces.any(func(one: Dictionary) -> bool: return one.message.m == "music" and _is_alike(one.message.get("music"), message.get("music"))):
+			_asked = _asked.filter(is_loudness)
+	_asked.append({"message": message, "when": Time.get_ticks_msec(), "gone": maxf(_number(message.get("gone"), 0.0), 0.0)})
+	if _asked.size() > MOST_ASKED:
+		# Never the piece with which it began, or a radio that comes later gets no music at all.
+		var began: int = _asked.find_custom(func(one: Dictionary) -> bool: return begins.call(one.message))
+		_asked.remove_at(began + 1)
+
+
+# Whether these are the same piece, or two with a file in common.
+func _is_alike(a: Variant, b: Variant) -> bool:
+	var all: Variant = _play.get("data", {}).get("music")
+	if is_same(a, b) or not all is Dictionary:
+		return is_same(a, b)
+	var files := files_of(all.get(b))
+	return files_of(all.get(a)).any(func(file: String) -> bool: return file in files)
 
 
 func _do(message: Dictionary, gone: float) -> void:
@@ -236,28 +261,19 @@ func _do(message: Dictionary, gone: float) -> void:
 		"music_loudness":
 			take.set_loudness(clampf(_number(message.get("loudness"), 100.0), 0.0, 100.0) / 100.0, how)
 		"music":
-			var name := str(message.get("music", ""))
-			name = name if name != "" else "none"
-			var after: bool = message.get("after") == true
-			var back: bool = message.get("back") == true
+			var name: String = message.music if message.get("music") is String and message.music != "" else "none"
+			var after: bool = is_same(message.get("after"), true)
+			var back: bool = is_same(message.get("back"), true)
 			if name == "radio":
-				# At the end of what plays, or at once.
-				_radio_after = after and not _is_lent
-				_lend(not _radio_after)
-			else:
-				# After a piece that was put in between, it goes on as before: also the player's radio.
-				_radio_after = back and (_radio_after or _is_lent)
-				_lend(false)
-			_quiet = 0.0
-			var e: Variant = _play.data.music.get(name)
-			_rests = maxf(_rests, _time(e.get("pause")) if e is Dictionary else 0.0)
+				# At the end of what plays, or at once. The mission's own music goes on unheard until something else is asked for.
+				_lends = "after" if after and _lends != "now" else "now"
+				take.lend(true, {"after": after})
+				return
+			if not back and _lends != "":
+				after = after and _lends != "now"    # nobody waits for the end of a track that isn't heard
+				_lends = ""
+				take.lend(false)
 			take.play(name, how.merged({"after": after, "back": back, "seed": absi(int(_number(message.get("seed"), 0.0))), "turn": clampi(int(_number(message.get("turn"), 0.0)), 0, 99)}))
-
-
-func _lend(on: bool) -> void:
-	if on != _is_lent:
-		_is_lent = on
-		take.lend(on)
 
 
 # All music of the mission, as Radio wants it.

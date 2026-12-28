@@ -1043,6 +1043,28 @@ func test_the_host_lacks_sounds() -> void:
 	is_true(has.said.back().m == "play_guest" and has.said.back().pack == theirs and gets.said.back().m == "play_guest", "and both follow")
 
 
+# A song of five minutes easily has more than may be sent.
+func test_a_song_too_large_to_send() -> void:
+	var hosts := home + "/singer/night_bridge"
+	copy(ProjectSettings.globalize_path("res://dev/tests/night_bridge"), hosts)
+	copy(ProjectSettings.globalize_path("res://test_scenarios/test_range/media"), hosts + "/media")
+	var song := FileAccess.open(hosts + "/media/calm.ogg", FileAccess.READ_WRITE)
+	song.seek(5 * 1024 * 1024); song.store_8(0); song.close()
+	var file := hosts + "/scenarios/bridge.json"
+	var s: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(file))
+	s["music"] = {"calm": {"files": ["media/calm.ogg", "media/tense.ogg"], "for": "battle"}}
+	put(file, JSON.stringify(s, "", false))
+	var h := hosted(hosts)
+	is_true(not h.room.view().advice.any(func(a): return a[0] == "together.advice.left_out"), "alone in the lobby there is nothing to say about it")
+	var g := computer(2, "Bo"); come_in(g, "Bo")
+	pass_time(6.0); g.room.taker.yes(); pass_time(20.0)
+	is_true(h.room.view().advice.has(["together.advice.left_out", {"count": 1, "first": "calm.ogg"}]), "the host hears what isn't sent: %s" % [h.room.view().advice])
+	is_true(g.room.taker.state == "ready" and FileAccess.file_exists(g.room.pack + "/media/tense.ogg") and not FileAccess.file_exists(g.room.pack + "/media/calm.ogg"), "everything else arrives, and is good without it: %s %s" % [g.room.taker.state, g.room.taker.why])
+	is_true(h.room.start() == "", "the host starts")
+	meeting.state = "ready"; g.room.match_open(); pass_time(1.0)
+	is_true(g.said.back().m == "play_guest", "and the other comes along")
+
+
 func test_without_steams_functions() -> void:
 	var h := computer(HOST, "Host"); h.lobby.api = null
 	h.room.open("res://dev/tests/night_bridge", "bridge"); come_in(h, "Ana")

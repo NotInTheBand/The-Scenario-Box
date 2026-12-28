@@ -6375,6 +6375,13 @@ func _change_of_mind() -> void:
 	var nodes: Control = w._mission_sheet.now()
 	ok("a long mission has all its triggers in the picture, as small as they may get", nodes._cards.size() == mission.ids("triggers").size() and nodes.zoom >= 0.3 and nodes.seen().intersects(nodes._whole()))
 	await t.shot("46-long-mission")
+	var frames: Array = nodes._folders.map(func(x: Dictionary) -> Rect2: return x.rect)
+	var over := 0
+	for i in frames.size():
+		for j in i:
+			over += int(frames[i].intersects(frames[j]))
+	var all: Vector2 = nodes._whole().size
+	ok("folders stand side by side, none on another, and fill a window: %s" % all, frames.size() > 2 and over == 0 and all.y < all.x * 1.5 and all.x < all.y * 3.0)
 	var cards: Array = nodes._cards.values()
 	ok("none lies on another", not cards.any(func(a: Dictionary) -> bool: return cards.any(func(b: Dictionary) -> bool: return a != b and Rect2(a.at, a.size).intersects(Rect2(b.at, b.size)))))
 	# Each folder has a frame of its own, and lines between two of them go wherever the other one lies.

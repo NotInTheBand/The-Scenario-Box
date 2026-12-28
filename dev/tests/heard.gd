@@ -285,6 +285,7 @@ func _mission() -> Dictionary:
 func test_a_whole_mission_asks_once_and_gives_the_radio_back() -> void:
 	there.asks = true
 	var screens := _screens()
+	check(screens.sound_door() != null and screens.sound_door() == screens.sound_door(), "all mods get the same door, so no two sounds have one number")
 	screens.begin_scenario(_mission())
 	same([there.takes.size(), there.take.state], [1, "asking"], "the radio is asked for once, and nobody answers for the player")
 	screens.show({"m": "ready"})

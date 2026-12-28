@@ -35,6 +35,8 @@ const COUNTS := ["men", "vehicles", "men_at_start", "vehicles_at_start", "men_lo
 const TOLD := ["text", "sub", "say", "title", "why"]         # texts for players in messages to the screens
 const MOST_SOUNDS := 100        # kept for those who come later
 const SOUND_OVER := 600.0       # seconds after which a sound that ends by itself is surely over
+const IN_THE_EAR := 3.0             # seconds for which `hears` stays true, as long as `shot_at`
+const MOST_NOISES := 12             # places of one sound at which it can be heard at once, the newest. Another sound never takes their room
 const POINT := 30.0             # radius of a point that is no place, in metres
 
 ## Goals for as long as it takes: whoever wins before the time is up has reached them.
@@ -1496,6 +1498,24 @@ func sounds_that_go_on() -> Array:
 	return _m.sounds.filter(func(x): return not _is_long_over(x))
 
 
+## What people on the battlefield can hear now: [{"sound", "place" or "at", "carries"}], the newest first. That is what `carries`, and
+## began a moment ago or goes on without end. The same one at the same place counts once. It never asks whether a player heard it, because that differs from screen to screen.
+func noises() -> Array:
+	var out := []
+	var places := {}        # sound -> [where it is heard], those without end apart from the others
+	for i in range(_m.sounds.size() - 1, -1, -1):
+		var one: Dictionary = _m.sounds[i]
+		var carries: float = s.get("sounds", {}).get(one.sound, {}).get("carries", 0.0)
+		if carries > 0.0 and (one.has("place") or one.has("at")) and one.starts <= _m.t and (_goes_on_for_ever(one) or _m.t - one.starts < IN_THE_EAR):
+			var there = one.get("place", one.get("at"))
+			var known: Array = places.get_or_add([one.sound, _goes_on_for_ever(one)], [])
+			if there in known or known.size() >= MOST_NOISES:
+				continue
+			known.append(there)
+			out.append({"sound": one.sound, "carries": carries, ("place" if one.has("place") else "at"): there})
+	return out
+
+
 func _step_stop_sound(_run, step) -> void:
 	var message := {"m": "sound_end", "sound": "" if step.stop_sound == "all" else step.stop_sound, "to": _ears(step.get("to", "everyone")), "fade": _time(step.get("fade", "0:02"))}
 	if step.has("at") and not _show_place(message, step.at):
@@ -1961,6 +1981,12 @@ func _judge(c: Dictionary, dice: Dictionary) -> Array:
 			var now = _is_shot_at(n)
 			shot = now if shot == null or now == true else shot
 		return [shot == true, shot, true]
+	if c.has("hears"):
+		var heard = null
+		for n in _all_under(c.hears):
+			var now = _hears(n, c.get("sound", "-"))
+			heard = now if heard == null or now == true else heard
+		return [heard == true, heard, true]
 	if c.has("low_ammo"):
 		var low = null
 		for n in _all_under(c.low_ammo):
@@ -2132,7 +2158,9 @@ func _it(c: Dictionary, dice: Dictionary) -> String:
 			var there := _all_under(c[word]).filter(func(n): return _m.groups[n]["is"] == "here")
 			var one := _first_of(there, func(n): return _strength(n) > 0)
 			return one if one != "" else _first_of(there, func(_n): return true)
-	for word in ["shot_at", "low_ammo", "captured", "wounded"]:
+	if c.has("hears") and _is_many(c.hears):
+		return _first_of(_all_under(c.hears), _hears.bind(c.get("sound", "-")))
+	for word in ["shot_at", "low_ammo", "captured", "wounded", "hears"]:
 		if c.has(word) and _is_many(c[word]):
 			return _first_of(_all_under(c[word]), _is_shot_at if word == "shot_at" else _is_low if word == "low_ammo" else _has_given_up)
 		if c.has(word):
@@ -2242,6 +2270,9 @@ func _asked_by(c, about: Dictionary, fill := {}) -> void:
 		if c.has("notices"):
 			for one in _questions(c):
 				about[_notice_key(one)] = true
+		if c.has("hears"):
+			for n in _all_under(c.hears):
+				about["hears %s %s" % [n, c.get("sound", "-")]] = true
 		for word in ["shot_at", "low_ammo", "captured"]:
 			if c.has(word):
 				for n in _all_under(c[word]):
@@ -2292,7 +2323,7 @@ static func _notice_key(c: Dictionary) -> String:
 
 
 static func _is_fact(key: String) -> bool:
-	return key.get_slice(" ", 0) in ["group", "inside", "side", "person", "notices", "shot_at", "low_ammo", "captured", "ruined"]
+	return key.get_slice(" ", 0) in ["group", "inside", "side", "person", "notices", "shot_at", "low_ammo", "captured", "ruined", "hears"]
 
 
 static func _has_times(c) -> bool:
@@ -2396,6 +2427,9 @@ func _watch() -> void:
 			one["kind"] = words[4]
 		elif words[0] == "ruined":
 			one = {"what": "ruined", "place": words[1]}
+		elif words[0] == "hears":
+			if words[2] != "-":
+				one["sound"] = words[2]
 		elif words.size() > 2:
 			one["place"] = words[2]
 		_watched[key] = _watches.size()
@@ -2522,7 +2556,7 @@ func _may_have_caused(when: Dictionary) -> Dictionary:
 		var c: Dictionary = open.pop_back()
 		for key in ["all", "any"]:
 			open.append_array(c.get(key, []))
-		for key in ["who", "gone", "half", "alive", "men", "vehicles", "arrived", "gave_up", "warned", "notices", "shot_at", "low_ammo", "captured", "wounded"]:
+		for key in ["who", "gone", "half", "alive", "men", "vehicles", "arrived", "gave_up", "warned", "notices", "shot_at", "low_ammo", "captured", "wounded", "hears"]:
 			if c.get(key) is String:
 				for n in _all_under(c[key]) if not _is_somebody(c[key]) else [_group_of(c[key])]:
 					it[n] = true
@@ -2547,7 +2581,7 @@ func _forget(group := "") -> void:
 			_wake(key)
 		return
 	for key in _known.keys():
-		if key in ["group " + group, "shot_at " + group, "captured " + group] or key.begins_with("inside %s " % group):
+		if key in ["group " + group, "shot_at " + group, "captured " + group] or key.begins_with("inside %s " % group) or key.begins_with("hears %s " % group):
 			_known.erase(key)
 	_wake("group " + group)
 
@@ -2595,6 +2629,10 @@ func _noticed(c: Dictionary):
 
 func _is_shot_at(n: String):
 	return _ask_fact("shot_at " + n, func(): return null)
+
+
+func _hears(n: String, sound: String):
+	return _ask_fact("hears %s %s" % [n, sound], func(): return null)
 
 
 func _is_low(n: String):
@@ -3432,7 +3470,7 @@ func _may_be(can: Dictionary, c: Dictionary) -> bool:
 	for word in ["gone", "half", "alive", "men", "vehicles", "arrived"]:
 		if c.has(word):
 			return _all_under(c[word]).any(func(n): return _m.groups.has(n) and _may_be_there(can, n))
-	for word in ["notices", "shot_at", "low_ammo", "captured"]:
+	for word in ["notices", "shot_at", "low_ammo", "captured", "hears"]:
 		if c.has(word):
 			return not _m.groups.has(c[word]) or _may_be_there(can, c[word])
 	if c.has("held") or c.has("vacant"):

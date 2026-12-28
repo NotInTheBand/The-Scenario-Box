@@ -101,6 +101,7 @@ What can be changed, and how far, is in [words.md](words.md#unit-types).
 | `music` | What plays in the background, see [Sound and pictures](#sound-and-pictures) |
 | `radio` | What the mission wishes of the player's radio, see [The player's radio](#the-players-radio) |
 | `sounds` | What the surroundings sound like, see [Sounds of the surroundings](#sounds-of-the-surroundings) |
+| `hear_from` | `own`: each player hears them as their character, see [Hearing as one's own character](#hearing-as-ones-own-character) |
 
 ## Difficulty
 
@@ -462,13 +463,25 @@ Steps, shots, a door, breaking glass: such sounds come from many places and at a
 ```
 
 - **What a kind fills in:** `loudness`, `reach` and `vary`, each only where the entry leaves it out. The kinds and their numbers are in [words.md](words.md#kinds-of-sounds).
-- **Never the same twice:** each time one of the `files` is played, and never the one from before if there are several. `"one": false` or `shuffle` plays all of them, as without a kind. `vary` makes each a little softer than the loudest, by up to so many percent. Its pitch never changes.
+- **Never the same twice:** each time one of the `files` is played, and never the one from before if there are several. `"one": false` or `shuffle` plays all of them, as without a kind. `vary` makes each up to so many percent softer, and up to so many higher or lower (never by more than a fifth lower or a quarter higher).
 - **Never too many:** of each kind only a few are heard at once. If there are more, the softest for this player goes. The same sound from the same spot in the same moment counts as one.
 - **Files that fit:** `box.gd -- even <pack folder>` cuts the silence off the files and makes them as loud as others of their kind. The editor does it by itself. It is written under `clips` in `pack.json`, so the files never change, and what stands there already stays (`--again` works it out anew). A file that something else plays, too, is left alone.
 - One that goes on until it is stopped, such as an engine with `repeat`, keeps its ends, or the loop would have a gap. Limits and changes don't count for it.
 - What a player hears differs with where they look. So no event may count on a sound having been heard.
 
 A sound without a `kind` is played as it always was.
+
+**Who in the battle hears it:** `carries` says how many metres from there people notice a sound, and the condition `{ "hears": "guards", "sound": "window" }` asks for it. The kind fills it in, and a sound without a kind can have it, too. It goes by the distance alone: walls and noise don't count, and whether a player heard it doesn't matter. The guards do nothing by themselves, that is what the event is for. The game's own soldiers and shots make no such sounds.
+
+### Hearing as one's own character
+
+`"hear_from": "own"` in the scenario: each player hears the sounds at places from where the person of their role stands, and no longer from where they look. That is the `person` of their [seat](#roles), or else the first in `people` of a group with that seat. Marks around this person show from which side a sound with a `kind` comes. Not tried in the real game yet (December 2026).
+
+- There are six signs: steps, a voice, a creature, something that breaks, a shot and an engine. Up to six marks stand there at once, and the same sign from the same side is one. The louder it arrives, the clearer the mark. The farther away, the wider, because then the side is less certain.
+- Whoever plays without sound sees the marks all the same. A mark shows where something is, also behind a wall, so give no `kind` to a sound that shouldn't give it away.
+- The setting "Hear from your character" (on at first) turns off both for a player: then the camera counts again and there are no marks. So nothing in a mission may depend on them.
+- While that person isn't there, or without one, the camera counts. On the PC of a joined player the person has to have a `sign` that they see, because otherwise that PC doesn't know where they are.
+- Other mods can use all of it: [sounds-for-mods.md](sounds-for-mods.md).
 
 ## Dry runs
 

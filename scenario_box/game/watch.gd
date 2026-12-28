@@ -29,6 +29,9 @@ var field
 var groups := {}                 # the battle's: name -> {men, vehicles, side, owner}
 var people := {}                 # the battle's: name -> man
 var place := Callable()          # name -> [middle, radius], or [] while it is nowhere
+var noises := Callable()         # what can be heard now: [{"sound", "at": Vector3, "far": metres}]
+var _heard := []
+var _heard_at := -1.0
 var counts := Callable()         # the battle's answers for "group" and "person"
 var ruined := Callable()          # whether the buildings in a place are down, or null
 var is_low := Callable()          # whether these men are short of ammunition
@@ -338,6 +341,8 @@ func _answer(q: Dictionary):
 			return _all_of(who).any(_shot_at)
 		"inside":
 			return inside(who, str(q.get("place", "")))
+		"hears":
+			return _hears(who, str(q.get("sound", "")))
 		"low_ammo":
 			return is_low.is_valid() and _all_of(who).any(func(n): return is_low.call(_men_of(n)))
 		"captured":
@@ -389,6 +394,29 @@ func _noticed(q: Dictionary, who: String) -> Dictionary:
 	if best == null:
 		return {"count": 0}
 	return {"count": ids.size(), "by": _group_of(by), "seen": best[GROUP], "at": [best[PLACE].x, best[PLACE].z]}
+
+
+# Somebody of them who can still fight is near enough to this sound, "" for any. What they do then is up to the story.
+func _hears(who: String, sound: String) -> bool:
+	if _heard_at != _clock:
+		_heard_at = _clock
+		_heard = noises.call() if noises.is_valid() else []
+	var wanted := _heard.filter(func(x: Dictionary) -> bool: return sound in ["", x.sound])
+	if wanted.is_empty():
+		return false
+	for n in _all_of(who):
+		for u in _ears_of(n):
+			var at := Vector2(u.global_position.x, u.global_position.z)
+			for x in wanted:
+				if at.distance_squared_to(Vector2(x.at.x, x.at.z)) <= x.far * x.far:
+					return true
+	return false
+
+
+# The men, and vehicles with a crew of their own: others that sit in one are among the men anyway.
+func _ears_of(n: String) -> Array:
+	var crewed: Array = field.able(groups[n].vehicles).filter(func(v): return field.crew_of(v) > 0) if groups.has(n) else []
+	return field.able(_men_of(n)) + crewed
 
 
 func _shot_at(n: String) -> bool:

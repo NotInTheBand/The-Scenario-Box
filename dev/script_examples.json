@@ -15,6 +15,7 @@
   "gave_up": "gave_up(\"column\")",
   "gone": "gone(\"guards\")",
   "half": "half(\"column\")",
+  "hears": "hears(\"guards\", \"window\")",
   "held": "held(\"east_command\", \"voss\")",
   "holds": "holds(\"bridge\", \"west\")",
   "is": "men(\"platoon\") > waves + 1",

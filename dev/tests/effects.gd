@@ -84,7 +84,7 @@ func message(n: int, starts: float, x := 0.0) -> Dictionary:
 
 
 func test_a_kind_fills_in() -> void:
-	check(entry() == {"files": ["a", "b", "c"], "kind": "steps", "loudness": kinds.steps.loudness, "reach": kinds.steps.reach, "vary": kinds.steps.vary, "one": true}, "all that is left out: %s" % entry())
+	check(entry() == {"files": ["a", "b", "c"], "kind": "steps", "loudness": kinds.steps.loudness, "reach": kinds.steps.reach, "vary": kinds.steps.vary, "carries": kinds.steps.carries, "one": true}, "all that is left out: %s" % entry())
 	check(entry({"loudness": 9, "one": false}).loudness == 9 and entry({"one": false}).one == false, "but never what the maker wrote")
 	check(entry({"shuffle": true}).one == false, "all of them, mixed, stay that")
 	for odd in [{"file": "a"}, {"file": "a", "kind": "nonsense"}, {"kind": 5}, {"kind": null}, "x", null, 7]:
@@ -147,6 +147,7 @@ func test_never_the_same_twice() -> void:
 		var last: Dictionary = made[1].played[-1]
 		check(last.sounds.size() == 1 and last.sounds[0] != before, "another one each time")
 		check(last.message.loudness <= 45.0 and last.message.loudness >= 45.0 * 0.92 - 0.01, "a little softer now and then: %s" % last.message.loudness)
+		check(absf(last.message.speed - 1.0) <= 0.08, "and a little higher or lower: %s" % last.message.speed)
 		before = last.sounds[0]
 		seen[before] = true
 		louds[last.message.loudness] = true
@@ -235,6 +236,95 @@ func test_the_rest_passes_through() -> void:
 	made[1].free()
 
 
+func test_who_hears_it() -> void:
+	var folder := "user://a_watch"
+	for part in ["media", "scenarios"]:
+		DirAccess.make_dir_recursive_absolute(folder.path_join(part))
+	FileAccess.open(folder.path_join("media/a.wav"), FileAccess.WRITE).store_buffer(tone(0.0, 0.3, 0.0, 0.5))
+	FileAccess.open(folder.path_join("pack.json"), FileAccess.WRITE).store_string(JSON.stringify({"format": 1, "name": "A watch", "scenarios": ["one"]}))
+	var s := {"format": 1, "title": "One", "seats": {"one": {"side": "west", "name": "One"}}, "map": {"code": "x"}, "sides": {"west": {"led_by": "players"}, "east": {"led_by": "ai"}}, "places": {"near": {"at": [30, 0], "radius": 10}, "far": {"at": [200, 0], "radius": 10}},
+		"groups": {"guards": {"side": "east", "units": ["rifles"], "at": [0, 0]}, "others": {"side": "east", "units": ["rifles"], "at": [900, 0]}},
+		"sounds": {"glass": {"file": "media/a.wav", "kind": "breaking"}, "horn": {"file": "media/a.wav", "kind": "alarm", "at": "far", "repeat": true}, "rain": {"file": "media/a.wav"}},
+		"events": {"play": {"when": {"after": "0:05"}, "do": [{"sound": "glass", "at": "far"}, {"wait": "0:10"}, {"sound": "glass", "at": "near"}, {"wait": "0:20"}, {"sound": "horn", "at": "near"}, {"wait": "0:20"}, {"stop_sound": "horn"}]},
+			"glass": {"when": {"hears": "guards", "sound": "glass"}, "do": []}, "any": {"when": {"hears": "east"}, "do": []}, "others": {"when": {"hears": "others"}, "do": []}, "rain": {"when": {"hears": "guards", "sound": "rain"}, "do": []}}}
+	FileAccess.open(folder.path_join("scenarios/one.json"), FileAccess.WRITE).store_string(JSON.stringify(s))
+	var reader: RefCounted = reader_script.new()
+	reader.words_list = reader.read_words("res://scenario_box/format/words.json")
+	reader.open(folder)
+	var checker: RefCounted = load("res://scenario_box/format/checker.gd").new()
+	checker.setup(reader, func(path): return load("res://scenario_box/" + path))
+	checker.check()
+	check(reader.found.filter(func(f): return str(f.where).ends_with(".when")).map(func(f): return [f.level, f.where]) == [["warning", "events.rain.when"]], "only what carries nowhere is named: %s" % [reader.found])
+	var dry: RefCounted = load("res://scenario_box/story/dry_run.gd").new()
+	var plan := {"scenario": "one", "seed": 1, "minutes": 2}
+	dry.begin(load("res://scenario_box/story/engine.gd").new(), reader.for_play("one", "", dry.before(plan)), plan, reader.words_list, reader.words)
+	var first := {}
+	var heard := []
+	while dry.t < 90.0:
+		dry.step()
+		for n in s.events:
+			if not first.has(n) and dry.engine._m.events[n].runs > 0:
+				first[n] = dry.t
+		heard.append(dry.engine.noises().size())
+	check(first.get("glass", 0.0) >= 15.0 and first.get("glass", 0.0) < 16.5, "glass close by, not far away: %s" % first)
+	check(first.has("any") and not first.has("others") and not first.has("rain"), "a side hears what one of its groups hears")
+	check(heard.max() == 1 and heard[-1] == 0, "nothing is left after it has ended")
+
+
+func test_none_takes_the_room_of_another() -> void:
+	var engine: Object = load("res://scenario_box/story/engine.gd").new()
+	engine.s = {"sounds": {"siren": {"repeat": true, "carries": 120.0}, "gun": {"carries": 60.0}, "glass": {"carries": 25.0}}}
+	engine._m = {"t": 100.0, "sounds": [{"sound": "siren", "place": "town", "starts": 1.0}, {"sound": "glass", "at": [5, 5], "starts": 97.5}]}
+	for i in 40:
+		engine._m.sounds.append({"sound": "gun", "place": "hill", "starts": 98.0 + i * 0.04})
+	check(engine.noises().map(func(x): return x.sound) == ["gun", "glass", "siren"], "a volley from one place is one: %s" % [engine.noises()])
+	for i in 40:
+		engine._m.sounds.append({"sound": "gun", "at": [i, 0], "starts": 99.0})
+	var now: Array = engine.noises()
+	check(now.size() == engine.MOST_NOISES + 2 and now.any(func(x): return x.sound == "siren") and now.any(func(x): return x.sound == "glass") and now[0].at == [39, 0], "and from many places the newest: %d" % now.size())
+
+
+func test_near_enough_in_the_battle() -> void:
+	var watch: Object = load("res://scenario_box/game/watch.gd").new()
+	var man := OurMan.new()
+	root.add_child(man)
+	var one := {"sound": "glass", "at": Vector3(24, 9, 0), "far": 25.0}
+	watch.field = OurField.new()
+	watch.noises = func(): return [one]
+	watch.groups = {"guards": {"side": "east", "men": [man], "vehicles": []}}
+	var ask := func(who: String, sound := "") -> bool:
+		watch._clock += 1.0
+		return watch._hears(who, sound)
+	check(ask.call("guards") and ask.call("east", "glass"), "24 of 25 metres, whatever the height")
+	check(not ask.call("guards", "horn") and not ask.call("west"), "another sound, and the other side")
+	one.at = Vector3(26, 0, 0)
+	check(not ask.call("guards"), "26 metres are too far")
+	one.at = Vector3.ZERO
+	man.dead = true
+	check(not ask.call("guards"), "the dead hear nothing")
+	watch.groups.guards.vehicles = [OurMan.new(), OurMan.new()]
+	check(ask.call("guards"), "a crew does")
+	watch.field.crews = 0
+	check(not ask.call("guards"), "an empty vehicle doesn't")
+	watch.groups.guards.vehicles.map(func(v): v.free())
+	watch.groups.guards.vehicles = []
+	man.dead = false
+	watch.noises = Callable()
+	check(not ask.call("guards"), "without sounds")
+	man.free()
+	if not watch is RefCounted: watch.free()
+
+
+class OurMan extends Node3D:
+	var dead := false
+
+
+class OurField extends RefCounted:
+	func able(units: Array) -> Array: return units.filter(func(u): return not u.dead)
+	var crews := 2
+	func crew_of(_v) -> int: return crews
+
+
 func test_a_mission() -> void:
 	var folder := "user://a_pack"
 	DirAccess.make_dir_recursive_absolute(folder.path_join("media"))
@@ -261,3 +351,11 @@ func test_a_mission() -> void:
 	var play: Dictionary = reader.for_play("one")
 	check(play.sounds.walk.loudness == kinds.steps.loudness and play.sounds.walk.vary == 12 and play.sounds.walk.one, "the battle gets it whole")
 	check(not reader.scenarios.one.sounds.walk.has("loudness"), "and the maker's own stays as it is")
+	for x in [["own", {"a": {"side": "west"}}, "seats.a", "warning"], ["own", {"a": {"side": "west", "person": "ann"}}, "seats.a", null], ["ann", {}, "hear_from", "error"], [["own"], {}, "hear_from", "error"], ["camera", {"a": {}}, "hear_from", null]]:
+		s["hear_from"] = x[0]
+		s["seats"] = x[1]
+		FileAccess.open(folder.path_join("scenarios/one.json"), FileAccess.WRITE).store_string(JSON.stringify(s))
+		reader.open(folder)
+		checker.check()
+		var got: Array = reader.found.filter(func(f): return str(f.where) == x[2] and (x[2] == "hear_from" or str(f.what if f.has("what") else f).contains("camera"))).map(func(f): return f.level)
+		check(got == ([] if x[3] == null else [x[3]]), "who hears: %s %s" % [x, got])

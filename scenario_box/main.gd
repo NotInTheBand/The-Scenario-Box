@@ -2,6 +2,7 @@ extends Node
 ## DefiladeSE starts this. It loads the parts of the mod and passes messages between them, nothing more.
 ## What the parts say to each other is in docs/messages.md of the repository.
 
+const SOUNDS_FOR_MODS := "scenario_box_sounds"      # the event with which another mod asks for the sounds of a mission
 const MINE := "user://scenario_box/mine"      # what the player builds
 const STUCK := 300.0       # seconds without a step while a battle loads, until we give up
 # What nobody needs before the main menu stands there. First what the Scenarios page asks for.
@@ -91,6 +92,7 @@ func _mod_init(the_api) -> void:
 	screens.know_manager(manager.version, manager.PAGE, manager.tips)
 	_use_settings()
 	radio.setup(api)
+	api.on(SOUNDS_FOR_MODS, _let_in)
 	# A moment later, because DefiladeSE notes only after that what it has switched off.
 	radio.came.connect(_tell_radio, CONNECT_DEFERRED)
 	radio.went.connect(_tell_radio, CONNECT_DEFERRED)
@@ -186,6 +188,12 @@ func _mod_unload() -> void:
 	radio.let_go()
 	# Not only in _exit_tree: on Reload Mods the new one of us opens the notes before the old one is freed.
 	diary.close()
+
+
+# Another mod asks for the sounds of the mission (screens/sound_door.gd).
+func _let_in(ask: Variant = null) -> void:
+	if ask is Dictionary and not ask.has("sounds"):
+		ask["sounds"] = screens.sound_door()
 
 
 func _load_parts() -> bool:

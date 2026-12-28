@@ -263,10 +263,7 @@ func _written() -> String:
 	if _open != "":
 		parts = {mission.part_of(_open): {mission.name_of(_open): mission.entry(_open)}}
 	if parts.has("own_steps"):
-		parts.own_steps = parts.own_steps.duplicate()
-		for n in parts.own_steps:
-			if parts.own_steps[n] is Dictionary and not parts.own_steps[n].has("blanks"):
-				parts.own_steps[n] = parts.own_steps[n].merged({"blanks": {}})
+		parts.own_steps = script.with_blanks(parts.own_steps)
 	return script.write(parts)
 
 

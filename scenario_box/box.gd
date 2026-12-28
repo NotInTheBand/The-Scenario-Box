@@ -233,6 +233,8 @@ func _script(home: String, reader, args: Array, reads: bool, as_json: bool) -> i
 			return 2
 		if args.is_empty():
 			print("-- %s\n" % n)
+		if s.get("own_steps") is Dictionary:
+			s = s.merged({"own_steps": script.with_blanks(s.own_steps)}, true)
 		print(script.write({"events": {args[1]: s.events[args[1]]}} if args.size() > 1 else s))
 	return 0
 

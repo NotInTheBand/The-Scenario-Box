@@ -1077,7 +1077,7 @@ func test_who_leaves_and_comes_back() -> void:
 		var before: int = p.shown("card").size()
 		p.e.hear({"m": "seat", "seat": seat, "state": state})
 		p.run(1)
-		return p.shown("card").slice(before).map(func(m): return [m.to, m.text, m.sub])
+		return p.shown("card").slice(before).map(func(m): return [m.to, p.e.filled(m.text, m.get("names", {})), p.e.filled(m.sub, m.get("names", {}))])
 	same(turn.call("three", "empty"), [], "at the start people come and go without a word")
 	turn.call("three", "player")
 	p.run(15)
@@ -1087,6 +1087,28 @@ func test_who_leaves_and_comes_back() -> void:
 	same(turn.call("four", "empty"), [["east", "Four has left the battle", "Their men leave with them."]], "left out")
 	same(turn.call("one", "empty"), [], "nobody is left on that side to hear it")
 	same(turn.call("two", "empty"), [["east", "Two has left the battle", "The AI leads their men now."]], "the AI")
+
+
+# A name can be the key of a text. Then only the player's own screen can say it, in their language, also for whoever joined.
+func test_a_seat_named_by_a_key() -> void:
+	var seats := {"three": {"side": "east", "name": "@mill.left", "if_empty": "two"}, "two": {"side": "east", "name": "@mill.right", "if_empty": "ai"}}
+	var who := {"type": "word", "words": ["ann", "ben"], "start": "ann"}
+	var p := versus({"seats": seats, "values": {"who": who}}, {"seats": {"one": "player", "two": "player", "three": "player"}}).run(15)
+	p.e.hear({"m": "seat", "seat": "three", "state": "empty"})
+	p.run(1)
+	p.e.hear({"m": "seat", "seat": "three", "state": "player"})
+	p.run(1)
+	var cards: Array = p.shown("card").filter(func(m): return m.text != "@mill.left")
+	same(cards.map(func(m): return [m.text, m.sub]), [["{_who} has left the battle", "Their men listen to {_other} now."], ["{_who} is back in the battle", "They lead their own men again."]], "the names stay out of the sentences")
+	same(cards.map(func(m): return m.names), [{"_who": "@mill.left", "_other": "@mill.right"}, {"_who": "@mill.left"}], "and come beside them")
+	var there: Dictionary = load(HOME + "online/story.gd").clean(JSON.parse_string(JSON.stringify(cards[0])))
+	same([there.text, there.sub, there.names], [cards[0].text, cards[0].sub, cards[0].names], "whoever joined gets all of it")
+	var names := {"@mill.left": "Left bank", "@mill.right": "Right bank"}
+	var dry = load(HOME + "story/dry_run.gd").new()
+	dry.engine = p.e
+	dry.s = p.e.s
+	dry._show(cards[0], {}, func(text): return names.get(text, text))
+	check(dry.told.any(func(x): return x.text.contains("Left bank has left the battle  /  Their men listen to Right bank now.")), "a dry run says them: %s" % [dry.told])
 
 
 func result(p: Play) -> Array:
@@ -2082,7 +2104,7 @@ func test_who_shares_their_men() -> void:
 	p.run(10)
 	same(leads.call(p), ["one", "two", "two", "three"], "from whoever has the most")
 	same([p.orders("owner")[-1].group, p.orders("owner")[-1].seat], ["a", "two"], "and the game hears of it")
-	check(p.shown("card").any(func(m): return m.text == "Two has nobody left" and m.sub == "Some of One's men listen to them now." and m.to == "west"), "their side reads it: %s" % [p.shown("card")])
+	check(p.shown("card").any(func(m): return p.e.filled(m.text, m.names) == "Two has nobody left" and p.e.filled(m.sub, m.names) == "Some of One's men listen to them now." and m.to == "west" and m.names == {"_who": "Two", "_other": "One"}), "their side reads it: %s" % [p.shown("card")])
 	p.f.men("a", 0)
 	p.run(40)
 	same(leads.call(p), ["one", "two", "two", "three"], "everybody keeps their last group")

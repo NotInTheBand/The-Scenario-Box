@@ -783,11 +783,14 @@ func show(message: Dictionary) -> bool:
 		return true
 	match kind:
 		"card":
-			var card := _words(message.get("text", ""), message.get("with"))
+			var names := {}                        # of seats, in a sentence of ours: each is a text of the scenario
+			for n in _table(message.get("names")):
+				names[n] = _words(message.names[n])
+			var card := _words(message.get("text", ""), names.merged(_table(message.get("with"))))
 			if _talk.covered:                      # its dark band would hide the battle from the host
 				_talk.show_notice(look.say("eye.card", {"text": card}), look.ACCENT, float(message.get("seconds", 5)))
 			else:
-				_talk.show_card(card, _words(message.get("sub", ""), message.get("with")), float(message.get("seconds", 5)))
+				_talk.show_card(card, _words(message.get("sub", ""), names.merged(_table(message.get("with")))), float(message.get("seconds", 5)))
 		"line":
 			_ready_voices([message.get("talk")], int(message.get("line", 1)))
 			var line := _line(message)

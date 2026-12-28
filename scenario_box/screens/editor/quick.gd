@@ -488,6 +488,9 @@ func _make_trigger(named: String, condition: Dictionary, step: Dictionary, befor
 	var out := [""]              # a function inside gets only copies of the plain variables outside
 	mission._as_one(say("do.add", {"what": say("one.trigger")}), func() -> void:
 		var when: Dictionary = before.call() if before.is_valid() else condition
+		# A time makes a poor name, so it is called after what its condition says, also once somebody changes that.
+		if when.size() == 1 and when.has("after"):
+			named = say("new.trigger_name")
 		if not when.is_empty():
 			out[0] = mission.add("events", {"name": named.left(1).to_upper() + named.substr(1), "when": when, "do": [step] if not step.is_empty() else []}, named))
 	if out[0] == "":

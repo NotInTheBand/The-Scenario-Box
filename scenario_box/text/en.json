@@ -3801,7 +3801,7 @@
   "map.dry.speak_there": "What does somebody say to {who} on the way, at about {at}?",
   "map.dry.speak_then": "What does somebody say at {at}?",
   "map.quick.on_the_way": "On the way",
-  "map.quick.speaks_there": "{who} hear it when they come through here. Drag the area to move it.",
+  "map.quick.speaks_there": "This is said when {who} comes through here. Drag the area to move it.",
   "map.quick.speaks_then": "They say it {at} after the start. Click the time to change it.",
   "map.dry.silence_more": "Nothing from {from} to {to}, either.",
   "map.problem.goal_not_waiting": "A trigger opens this goal, but players have it from the start. Let it wait for the trigger.",

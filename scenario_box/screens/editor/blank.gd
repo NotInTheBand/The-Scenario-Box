@@ -320,7 +320,8 @@ static func _fit(one: Array, word: Array) -> int:
 		return 0
 	if name.contains(word[0]):
 		return 1
-	if also.contains(" " + word[0]) or also.contains(" " + word[1]):
+	# What is left of a short word begins many others: "comes" isn't "command".
+	if also.contains(" " + word[0]) or (also.contains(" " + word[1]) if word[1].length() > 3 else Array(also.split(" ", false)).any(func(w: String) -> bool: return _stem(w) == word[1])):
 		return 2
 	return 3 if (str(one[2]) + also).to_lower().contains(word[0]) else 9
 

@@ -9442,6 +9442,8 @@ func _a_third_truck() -> void:
 	await t.key(KEY_ENTER)
 	await t._wait(0.3)
 	await t.write("tank comes")
+	await t._wait(0.1)
+	ok("and before anything that it could be ordered", w.blank._shown[0][0] is Dictionary and w.blank._shown[0][0].has("send"))
 	await t.key(KEY_ENTER)
 	await t._wait(0.4)
 	ok("who is sent by a trigger comes later", mission.ids("triggers").any(func(id: String) -> bool: return mission.entry(id).get("do") == [{"send": "old_tank"}]) and mission.entry("groups.old_tank").get("waits") == true)

@@ -5790,7 +5790,10 @@ func _sounds_go_along(trigger: String) -> void:
 	await t._wait(0.1)
 	ok("which are quiet in a pause", not w.sound.is_talking())
 	w.dry.play(true)
-	await t._wait(0.1)
+	for i in 100:                        # a busy computer takes a moment to begin, and says 0.0 until then
+		await t._wait(0.02)
+		if w.sound.voice_at() > 0.0:
+			break
 	ok("and then go on where they were: %.1f after %.1f s" % [w.sound.voice_at(), at], w.sound.is_noise() and absf(w.sound.voice_at() - at) < 0.35)
 	edits.set_part(["talking"], null)
 	w.leave_dry_run()

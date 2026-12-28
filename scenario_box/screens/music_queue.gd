@@ -36,6 +36,9 @@ func play(music: String, seed_ := 0, how_long := FADE, after := false, back := f
 	_waits.clear()
 	var before := now
 	var changed := _begin(asked)
+	if changed and back and is_same(_back, before) and not before.is_empty() and before.rests <= 0.0:
+		# While it gets softer it is still heard, so it goes on from where it was heard last.
+		before.at = fposmod(before.at + fade, before.long) if before.order.size() == 1 and not before.once and before.fade <= 0.0 and before.pause <= 0.0 else minf(before.at + fade, before.long)
 	# Two entries may name the same file. Then it isn't torn off to begin anew.
 	if changed and not now.is_empty() and not before.is_empty() and before.rests <= 0.0 and now.file == before.file and now.at == 0.0:
 		now.at = before.at
@@ -131,6 +134,11 @@ func turns_round() -> bool:
 ## Whether nothing is heard: nothing plays, or it is silent between two tracks.
 func is_silent() -> bool:
 	return now.is_empty() or now.rests > 0.0
+
+
+## The file that goes on after something short, "" if none does.
+func goes_on_later() -> String:
+	return _back.get("file", "")
 
 
 func waiting() -> Array:

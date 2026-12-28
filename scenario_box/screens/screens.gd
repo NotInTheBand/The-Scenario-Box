@@ -428,7 +428,7 @@ func begin_scenario(play: Dictionary) -> void:
 	music.queue = _scripts.music_queue.new()
 	music.sound = sound
 	add_child(music)
-	music.begin(_table(play.get("data")).get("music"), _sound)
+	music.begin(_table(play.get("data")).get("music"), _sound, _play.get("sound_seconds", Callable()))
 	_talk = _scripts.talk.new()
 	_talk.look = look
 	_talk.portrait_script = _scripts.portrait

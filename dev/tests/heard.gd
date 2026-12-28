@@ -1,0 +1,254 @@
+extends SceneTree
+## Tries the one door for sound (screens/heard.gd) and the players that hand lines and music to Radio (by_radio/sound.gd, music.gd and
+## media.gd), with a made-up Radio that only notes what it hears. The sounds around have their tries in radio.gd, the question in steer.gd.
+##   godot --headless --no-header --path . --script dev/tests/heard.gd
+
+var bad := 0
+var done := 0
+var door: RefCounted
+var there: MadeUpRadio
+var _scripts := {}
+
+
+class MadeUpDoor extends RefCounted:
+	signal came
+	signal went
+	signal unheard
+	var radio: RefCounted
+	func now() -> RefCounted: return radio
+
+
+class MadeUpSound extends RefCounted:
+	var what: Variant
+	var how := {}
+	func is_loading() -> bool: return false
+
+
+class MadeUpVoice extends RefCounted:
+	signal finished
+	var is_over := false
+	var place := -1.0                  # as long as it is being read
+	func is_playing() -> bool: return not is_over
+	func at() -> float: return place
+	func stop(_fade := 0.0) -> void:
+		if not is_over:
+			is_over = true
+			finished.emit()
+
+
+class MadeUpTake extends RefCounted:
+	signal changed
+	signal song_changed
+	var log := []
+	var asked := {}
+	var plays := {}
+	var is_read := true
+	func answer() -> String: return "yes"
+	func is_heard() -> bool: return true
+	func reply(_yes: bool) -> bool: return true
+	func widget(_how: String) -> bool: return true
+	func lend(_on: bool) -> bool: return true
+	func playing(_with_pauses := false) -> Dictionary: return plays if is_read else {}
+	func play(list: String, how: Dictionary) -> bool:
+		log.append(["play", list, how])
+		plays = {"list": list, "song": 0, "place": 0, "at": 0.0, "seconds": 9.0, "rests": 0.0} if asked.lists.get(list) is Dictionary else {}
+		return true
+	func next(_how: Dictionary) -> bool:
+		log.append(["next"])
+		return true
+	func set_loudness(value: float, _how: Dictionary) -> bool:
+		log.append(["loudness", value])
+		return true
+	func change_list(list: String, how: Dictionary) -> bool:
+		log.append(["change", list, how.songs.size()])
+		return true
+	func near_end(place: int, seconds: float) -> bool:
+		if is_read:
+			log.append(["near_end", place, seconds])
+		return is_read
+	func end() -> void: log.append(["end"])
+
+
+class MadeUpRadio extends RefCounted:
+	var loaded := []
+	var said := []
+	var tones := []
+	var volumes := {}
+	var take: MadeUpTake
+	func is_open() -> bool: return true
+	func volume(kind: String) -> float: return volumes.get(kind, 1.0)
+	func clock(_seconds: float) -> void: pass
+	func load_bytes(what: Variant, how: Dictionary) -> RefCounted:
+		var made := MadeUpSound.new()
+		made.what = what
+		made.how = how
+		loaded.append(made)
+		return made
+	func say(sound: RefCounted, how: Dictionary) -> RefCounted:
+		var made := MadeUpVoice.new()
+		said.append([sound, how, made])
+		return made
+	func chime(kind: String, _urgent := false) -> bool:
+		tones.append(kind)
+		return true
+	func take_over(what: Dictionary) -> RefCounted:
+		take = MadeUpTake.new()
+		take.asked = what
+		return take
+
+
+class MadeUpReader extends RefCounted:
+	var folder := "somewhere"
+	var clips := {}
+	func has_sound(file: String) -> bool: return file.begins_with("media/")
+	func clip(file: String) -> Dictionary: return clips.get(file, {})
+	func sound_seconds(_file: String) -> float: return 4.0
+	func bytes(file: String) -> PackedByteArray: return file.to_utf8_buffer()
+
+
+func check(ok: bool, what: String) -> void:
+	done += 1
+	if not ok:
+		bad += 1
+		print("  FAIL: ", what)
+
+
+func same(is_: Variant, should: Variant, what: String) -> void:
+	check(is_ == should, "%s: %s, not %s" % [what, is_, should])
+
+
+func _part(file: String) -> GDScript:
+	if not _scripts.has(file):
+		_scripts[file] = load("res://scenario_box/" + file)
+	return _scripts[file]
+
+
+func _initialize() -> void:
+	await process_frame
+	for name in get_method_list().map(func(m): return m.name).filter(func(n): return n.begins_with("test_")):
+		var before := bad
+		there = MadeUpRadio.new()
+		door = _part("screens/heard.gd").new()
+		door.load_part = _part
+		door.radio = MadeUpDoor.new()
+		door.radio.radio = there
+		door.by_radio = true
+		await call(name)
+		for child in root.get_children():
+			if child.has_meta("ours"):
+				child.free()
+		print("ok    " if bad == before else "FAIL  ", name.trim_prefix("test_").replace("_", " "))
+	print("%d checks, %d failed" % [done, bad])
+	quit(1 if bad > 0 else 0)
+
+
+func _in_the_tree(made: Node) -> Node:
+	made.set_meta("ours", true)
+	root.add_child(made)
+	return made
+
+
+func test_both_ways_have_the_same_functions() -> void:
+	# What only the Box's own players ask of each other. `voices_of` and the like only work something out and stay where they are.
+	var own_only := {"sound": ["not_for_music", "play_music", "looped", "gain_of"], "music": [], "around": ["nearness", "long", "gain_of", "looped"], "noises": ["voice_of", "voices_of", "times"], "chime": []}
+	for what in own_only:
+		var names := func(file: String) -> Array: return _part(file).get_script_method_list().map(func(m: Dictionary) -> String: return m.name).filter(func(n: String) -> bool: return not n.begins_with("_") and not n.begins_with("@"))
+		var there_too: Array = names.call("by_radio/%s.gd" % what)
+		var misses: Array = names.call("screens/%s.gd" % what).filter(func(n: String) -> bool: return not n in there_too and not n in own_only[what] and not n.begins_with("music_"))
+		same(misses, [], what)
+	door.by_radio = false
+	same([door.sound(), door.chime()].map(func(o: Object) -> String:
+		var from: String = o.get_script().resource_path.get_base_dir().get_file()
+		if o is Node:
+			o.free()
+		return from), ["screens", "screens"], "without the switch the Box plays by itself")
+
+
+func test_a_line() -> void:
+	var reader := MadeUpReader.new()
+	reader.clips["media/a.ogg"] = {"from": 1.5, "to": 5.0, "gain": 3.0}
+	var sound := _in_the_tree(door.sound())
+	var one: RefCounted = door.of(RefCounted.new()).sound(reader, "media/a.ogg")
+	check(door.of(RefCounted.new()).sound(reader, "elsewhere.ogg") == null, "what isn't in the pack is no sound")
+	check(sound.say_line(one, "radio", 0.5), "it is said")
+	var how: Dictionary = there.loaded[0].how
+	same([how.get("from"), how.get("to"), how.get("gain"), how.get("seconds")], [1.5, 5.0, 3.0, 4.0], "cut and as loud as the maker wants it")
+	check(there.loaded[0].what is Callable and there.loaded[0].what.call() == "media/a.ogg".to_utf8_buffer(), "Radio gets the bytes, never a path")
+	same([there.said[0][1].by, there.said[0][1].from], ["radio", 0.5], "over the radio, from where it would be by now")
+	same(sound.voice_at(), 2.0, "while it is being read, it stands where it is going to begin")
+	there.said[0][2].place = 1.0
+	same(sound.voice_at(), 2.5, "then it counts in the file")
+	var over := [0]
+	sound.line_over.connect(func() -> void: over[0] += 1)
+	sound.stop_line()
+	same([sound.is_talking(), over[0]], [false, 0], "stopped by us, it isn't over by itself")
+	sound.say_line(one)
+	there.said[1][2].stop()
+	same([sound.is_talking(), over[0], there.loaded.size()], [false, 1, 1], "at its end it says so, and nothing was read twice")
+	check(not sound.say_line(one, "near", 3.98), "what is nearly over isn't begun")
+
+
+func test_without_radio() -> void:
+	door.radio.radio = null
+	var reader := MadeUpReader.new()
+	var sound := _in_the_tree(door.sound())
+	var one: RefCounted = door.of(RefCounted.new()).sound(reader, "media/a.ogg")
+	check(not sound.say_line(one) and not sound.is_talking() and not sound.is_on("voices"), "nobody waits for a line that nobody says")
+	var music := _in_the_tree(door.music(sound))
+	music.begin({"calm": {"file": "media/calm.ogg"}}, func(_file: String) -> RefCounted: return one)
+	music.play("calm")
+	check(music.now().is_empty() and not music.can_play({"file": "media/calm.ogg"}), "and music is silent")
+	door.radio.radio = there
+	door.radio.came.emit()
+	same(music.now().get("name"), "calm", "when Radio comes, it plays what was asked for")
+	same(music.now().get("file"), "media/calm.ogg", "and says which file")
+
+
+func test_radio_goes_in_the_middle_of_a_line() -> void:
+	var sound := _in_the_tree(door.sound())
+	var over := [0]
+	sound.line_over.connect(func() -> void: over[0] += 1)
+	sound.say_line(door.of(RefCounted.new()).sound(MadeUpReader.new(), "media/a.ogg"))
+	door.radio.radio = null
+	door.radio.went.emit()
+	same([sound.is_talking(), over[0]], [false, 1], "the line is over, and the briefing goes on")
+
+
+func test_what_is_off() -> void:
+	there.volumes["voices"] = 0.0
+	var sound := _in_the_tree(door.sound())
+	same([sound.is_on("voices"), sound.is_on("music")], [false, true], "the player's volumes on the radio count")
+
+
+func test_music_in_the_editor() -> void:
+	var sound := _in_the_tree(door.sound())
+	var music := _in_the_tree(door.music(sound))
+	var media: RefCounted = door.of(RefCounted.new())
+	var all := {"queue": {"files": ["media/a.ogg", "media/b.ogg"], "fade": "0:02"}}
+	music.begin(all, func(file: String) -> RefCounted: return media.sound(MadeUpReader.new(), file))
+	there.take.is_read = false
+	music.play("queue", 0.0)
+	check(music.can_play(all.queue), "it can be played, although Radio still reads it")
+	music.to_the_change(1, 4.0)
+	await process_frame
+	check(not there.take.log.any(func(l: Array) -> bool: return l[0] == "near_end"), "nothing plays yet")
+	there.take.is_read = true
+	await process_frame
+	await process_frame
+	same(there.take.log.filter(func(l: Array) -> bool: return l[0] == "near_end"), [["near_end", 1, 4.0]], "then it goes to the end of the track, once")
+	music.changed({"files": ["media/b.ogg"]})
+	same(there.take.log.back(), ["change", "queue", 1], "what the maker changes is heard at once")
+	sound.let_go()
+	same([there.take.log.back(), music.now()], [["end"], {}], "whoever ends all sound ends the music, too")
+
+
+func test_a_piece_that_went_on_into_the_battle() -> void:
+	var sound := _in_the_tree(door.sound())
+	var music := _in_the_tree(door.music(sound))
+	var media: RefCounted = door.of(RefCounted.new())
+	music.begin({"calm": {"file": "media/a.ogg"}, "mixed": {"files": ["media/a.ogg", "media/b.ogg"], "shuffle": true}}, func(file: String) -> RefCounted: return media.sound(MadeUpReader.new(), file))
+	music.play("calm")
+	await create_timer(0.1).timeout
+	check(music.began_before("calm") > 0.05 and music.began_before("mixed") == 0.0, "it says since when it plays")
+	music.hear({"m": "music", "music": "mixed", "seed": 3})
+	same(music.began_before("calm"), 0.0, "until the story asks for another")

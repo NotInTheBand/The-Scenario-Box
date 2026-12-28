@@ -5449,6 +5449,8 @@ func _own_recordings() -> void:
 	ok("a soft voice with silence around it is evened out by itself", clip.get("gain", 0.0) > 3.0 and absf(clip.get("from", 0.0) - 0.74) < 0.05 and absf(clip.get("to", 9.0) - 1.98) < 0.05)
 	ok("what nobody says stays as it was", w.files.clip("media/wind.qoa") == {} and w.files.media().size() == before + 5)
 	ok("a line lasts as long as what is heard of it", absf(w.files.pack_reader().sound_seconds("media/gate_1.qoa") - 1.24) < 0.1)
+	ok("and a talk as long as its recordings", absf(w.leads.talk_seconds({"lines": [{"say": "Open the gate, and tell all of them to be quick about it.", "voice": "media/gate_1.qoa"}]}) - 1.54) < 0.1 \
+		and w.leads.talk_seconds({"lines": [{"say": "Go.", "voice": "media/gate_1.qoa", "talking": "text"}]}) == w.leads.talk_seconds({"lines": [{"say": "Go."}]}))
 	var tab: RefCounted = media.tab("files")
 	media.show_tab("files")
 	tab._open("media/gate_1.qoa")

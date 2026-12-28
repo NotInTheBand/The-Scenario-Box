@@ -116,7 +116,7 @@ func _fill_talks(some: Array) -> void:
 	var writes: bool = field != null and field.has_meta("was") and "text" in field and field.text != str(field.get_meta("was"))
 	some = [""] + some               # how people talk comes before all of them
 	for id in some:
-		var from := [sheet.talking.unused(), sheet.desk.edits.scenario.get("talking")].hash() if id == "" else [for_all, sheet.mission.entry(id), id in sheet.desk.chosen, sheet.window.found.filter(func(f: Dictionary) -> bool: return str(f.get("id", "")) == id)].hash()
+		var from := [sheet.talking.unused(), sheet.desk.edits.scenario.get("talking")].hash() if id == "" else [for_all, sheet.mission.entry(id), sheet.window.leads.talk_seconds(sheet.mission.entry(id)), id in sheet.desk.chosen, sheet.window.found.filter(func(f: Dictionary) -> bool: return str(f.get("id", "")) == id)].hash()
 		if _kept.has(id) and (_kept[id][0] == from and (_after.is_empty() or _after[0] != id) or writes and _kept[id][1].is_ancestor_of(field)):
 			stays[id] = _kept[id]
 		else:

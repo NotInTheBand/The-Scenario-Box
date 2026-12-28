@@ -37,6 +37,8 @@ var told := []              # {t, text}
 var _low := {}              # who is short of ammunition
 ## The same for a window that shows it: {t, text} and what it was about, for example "runs", "you", "order" or "line".
 var seen := []
+## Gets every message that the screens would get, for who wants to hear the run.
+var listener := Callable()
 var expected := {}
 var _by_plan := false       # what happens now stands in the plan
 var _walks := {}             # group -> {way, from, at, to}: where players take it
@@ -242,6 +244,8 @@ func step() -> void:
 		if note.event != "" and note.step == "" and note.text.begins_with("runs"):
 			_see({"runs": note.event})
 	for message in engine.for_screens():
+		if listener.is_valid():
+			listener.call(message)
 		_show(message, _answers, _words)
 	_tell_dropped(notes + _new_notes())       # an answer may have set off something at once
 	for message in orders:

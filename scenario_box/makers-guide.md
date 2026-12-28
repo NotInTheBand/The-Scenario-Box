@@ -420,6 +420,8 @@ Dry run, or F6, plays only the triggers, on the map and within seconds. An order
 
 Play it through does the players' part for you. It goes from goal to goal the straight way and tells whether the mission can come to a good end, and which triggers never ran. If one waited in an area, it says how far everybody passed from it. How the fight goes it can't know, so it only counts who meets whom. It also says when players hear and see nothing for minutes, and what happens to somebody who just stands there. Try it after every larger change. To go another way, pull a group on the map to where the player would take it.
 
+Choose 1× with sound to hear it as well: the voices, the music and the sounds around, at the pace of the battle. Move the map to hear a sound at a place from closer by or from far away.
+
 Save as a test keeps what happened. After every change the editor plays it again, and tells you when it comes out differently. Play from here begins the battle at this moment: groups stand where they are now, and whoever fell is gone. Use it to try the end of a long mission without its beginning. Nobody fights in a dry run, so it never says whether the battle can be won.
 
 ## Building with an AI assistant

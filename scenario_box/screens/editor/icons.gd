@@ -68,6 +68,7 @@ const SIGNS := {
 	"arrived": "tM 12,21.5 6.4,13.6 5.2,9.5 7,5 12,2.8 17,5 18.8,9.5 17.6,13.6z;S 12,21.5 6.4,13.6 5.2,9.5 7,5 12,2.8 17,5 18.8,9.5 17.6,13.6 12,21.5;M 9,9.4 11.3,11.7 15.2,7.6",
 	"notices": "tS 1.8,12 6,7.2 12,5.2 18,7.2 22.2,12 18,16.8 12,18.8 6,16.8 1.8,12;S 1.8,12 6,7.2 12,5.2 18,7.2 22.2,12 18,16.8 12,18.8 6,16.8 1.8,12;fD 12,12 3",
 	"fire": "tM 12,2.5 14.4,8.4 20.6,6.2 17.4,12 21.5,16.2 15.6,16 13.6,21.5 11,16.6 5,19.5 7,13.6 2.5,10.4 8.6,9.6z;M 12,2.5 14.4,8.4 20.6,6.2 17.4,12 21.5,16.2 15.6,16 13.6,21.5 11,16.6 5,19.5 7,13.6 2.5,10.4 8.6,9.6z",
+	"charge": "tR 2.5,11 14,9.5 1;R 2.5,11 14,9.5 1;M 7.2,11 7.2,20.5;M 11.8,11 11.8,20.5;S 9.5,11 10.4,6.6 13.6,5.6 16.6,7.4;M 19.4,2.6 19.4,5.4;M 21.8,7.6 19.6,7.6;M 16.4,3.4 17.4,5",
 	"smoke": "tS 7,18.6 3,16.4 3.6,11.4 8,9.8 11,6 16.4,5.6 20.4,9 20.8,14.4 17.4,18.6;S 7,18.6 3,16.4 3.6,11.4 8,9.8 11,6 16.4,5.6 20.4,9 20.8,14.4 17.4,18.6;M 7,18.6 17.4,18.6",
 	"mines": "tR 3,12.5 18,6 2.4;R 3,12.5 18,6 2.4;fR 8,8.4 8,3.2 1;M 12,8 12,5;M 6,5.6 4.4,3.6;M 18,5.6 19.6,3.6",
 	"wounded": "tR 3.5,3.5 17,17 3;R 3.5,3.5 17,17 3;fR 10.2,7 3.6,10 0.4;fR 7,10.2 10,3.6 0.4",
@@ -128,6 +129,10 @@ const WORDS := {
 		"captured": "surrender", "vacant": "posts", "held": "posts", "played": "seats", "called": "choice", "players": "seats", "started": "goals", "done": "goal_done", "failed": "goal_failed",
 		"said": "talks", "ran_out": "countdown", "chance": "dice", "not": "not", "all": "both", "any": "both"},
 }
+## Of the ready-made triggers (ready.gd), and of the goals that are offered.
+const READY := {"waves": "again", "ambush": "eye_off", "alarm": "notices", "help": "shield", "chance": "dice", "call_in": "choice", "shells": "fire", "smoke": "smoke", "clock": "countdown",
+	"rescue": "people", "charge": "charge", "exit": "enter", "all_gone": "gone", "opening": "talks", "question": "choice"}
+const GOALS := {"take": "country.starts", "hold": "shield", "reach": "arrived", "destroy": "gone", "keep_alive": "groups", "survive": "clock", "story": "triggers"}
 const HEADINGS := {"On the way": "clock", "People speak": "talks", "On the map": "areas", "Groups": "groups", "Goals": "goals", "Switches": "values", "Your own steps": "own", "Time": "clock",
 	"Places": "areas", "People": "people", "Players": "seats", "Talks": "talks", "Together": "both"}
 

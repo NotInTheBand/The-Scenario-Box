@@ -9059,7 +9059,13 @@ func _signs() -> void:
 			var under := str(w.tell.about(word, part).get("under", ""))
 			if not icons.has(icons.for_word(part, word, under)) or not (icons.WORDS[part].has(word) or icons.HEADINGS.has(under)):
 				without.append(word)
-	ok("every row, condition and step has a sign: %s" % [without], without.is_empty())
+	for name: String in w.ready_made.ALL:
+		if not icons.has(icons.READY.get(name, "")):
+			without.append(name)
+	ok("every row, condition, step and ready-made trigger has a sign: %s" % [without], without.is_empty())
+	w.ready_made.open()
+	await t.shot("signs-ready")
+	w._close_over()
 	var had: bool = w.look.art
 	for work in ["map", "mission"]:
 		w.set_work(work)

@@ -237,7 +237,7 @@ func _show() -> void:
 	both.add_child(shown)
 	var group := ButtonGroup.new()
 	for name in ALL:
-		var one: Button = parts.toggle(say(name), group)
+		var one: Button = parts.toggle(say(name), group, parts.icons.READY[name] if parts.icons != null and parts.icons.on() else "")
 		one.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		one.button_pressed = name == which
 		one.set_meta("ready", name)

@@ -2688,6 +2688,11 @@ func _dress_row(row: Button, id: String, deep: int) -> void:
 			sign.draw_rect(box, ink, false, 1.4))
 		row.add_child(sign)
 		left += 28
+	elif side != "" and id.begins_with("people.") and symbols.is_clear():
+		var figure: Control = parts.sign_of("people", ink)
+		figure.position = Vector2(left - 1, 5)
+		row.add_child(figure)
+		left += 24
 	elif side != "":
 		var spot := ColorRect.new()
 		spot.color = ink

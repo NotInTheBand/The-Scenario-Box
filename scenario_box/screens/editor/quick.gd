@@ -95,7 +95,7 @@ func ask_what_happens(near := _middle(), step := {}) -> void:
 	all.append([[], say("when.any_other"), "", say("goal.of.else")])
 	if not step.is_empty():
 		all = all.filter(func(one: Array) -> bool: return one[0].size() > 1)
-	all = window.parts.with_signs(all, "conditions", mission.tell, func(one: Array) -> Variant: return one[0][1] if one[0].size() > 1 else null)
+	all = window.parts.with_signs(all, "conditions", mission.tell, func(one: Array) -> Variant: return one[0][1] if one[0].size() > 1 else one[0][0] if one[0].size() == 1 else null)
 	window.blank.choose_from(near, all, say("when.search") if step.is_empty() else say("when.for_step"), func(what: Array) -> void:
 		if what.is_empty():
 			window.new_entry.call_deferred("triggers")
@@ -632,6 +632,8 @@ func ask_goal(near := _middle(), about := "", after := "", for_step := false, wh
 			return
 	var all := _all_goals(about, after, for_step, whose)
 	if not all.is_empty():
+		var icons: RefCounted = window.parts.icons
+		all = all.map(func(one: Array) -> Array: return window.parts.with_sign(one, icons.READY.get(one[0].get("ready"), icons.GOALS.get(one[0].get("do"), "goals"))))
 		window.blank.choose_from(near, all, say("goal.search"), _take_goal.bind(about != "", after, for_step, whose))
 
 

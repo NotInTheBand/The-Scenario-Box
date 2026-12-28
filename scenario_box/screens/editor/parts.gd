@@ -111,6 +111,9 @@ func toggle(text: String, group: ButtonGroup, sign := "", tip := "") -> Button:
 	made.add_theme_stylebox_override("normal", frame(Color.TRANSPARENT, Color.TRANSPARENT))
 	made.add_theme_stylebox_override("pressed", frame(Color(look.ACCENT, 0.16), Color(look.ACCENT, 0.75)))
 	made.add_theme_stylebox_override("hover_pressed", frame(Color(look.ACCENT, 0.22), look.ACCENT))
+	if sign != "" and text != "":
+		for state in ["normal", "pressed", "hover_pressed"]:          # these are new, so they need the room for the sign, too
+			made.get_theme_stylebox(state).content_margin_left = 38
 	return made
 
 
@@ -191,15 +194,23 @@ func with_signs(rows: Array, part: String, tell: RefCounted, find := Callable())
 		if one.size() > 4 and one[4] is Callable:
 			return one
 		var what: Variant = find.call(one) if find.is_valid() else one[0]
+		if what is String and icons.READY.has(what):
+			return with_sign(one, icons.READY[what])
 		var word: String = tell.word_of(what, part) if what is Dictionary else str(what) if what is String else ""
 		if word == "":
 			return one
-		var row: Array = one.duplicate()
-		while row.size() < 5:
-			row.append("")
-		var kind: String = icons.for_word(part, word, str(tell.about(word, part).get("under", "")))
-		row[4] = sign_of.bind(kind, look.SOFT)
-		return row)
+		return with_sign(one, icons.for_word(part, word, str(tell.about(word, part).get("under", "")))))
+
+
+## A row of a list with this sign in front.
+func with_sign(one: Array, kind: String) -> Array:
+	if icons == null or not icons.on() or (one.size() > 4 and one[4] is Callable):
+		return one
+	var row: Array = one.duplicate()
+	while row.size() < 5:
+		row.append("")
+	row[4] = sign_of.bind(kind, look.SOFT)
+	return row
 
 
 func _add_sign(made: Button, kind: String, beside_text: bool) -> void:

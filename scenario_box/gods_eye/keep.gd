@@ -222,7 +222,7 @@ func write(reader, scenario: String, live: Dictionary, state: Dictionary, how: S
 	if state.has("skirmish") and state.skirmish.code == "":
 		left.append("the map, because it is one of the game's own. Choose one in the editor")
 	if _without_media(made):
-		left.append("voices, music and pictures")
+		left.append("voices, music, sounds and pictures")
 	made = _mended(files, made, left)
 	var wrong: Array = files.to_play(made).wrong
 	if not wrong.is_empty():
@@ -250,10 +250,11 @@ static func _without_media(made: Dictionary) -> bool:
 	var had := false
 	for part in ["talks", "people", "seats", "briefing", "endings"]:
 		had = _mute(made.get(part)) or had
-	if made.erase("music"):
-		had = true
-		for part in ["events", "own_steps"]:
-			_silence(made.get(part))
+	for one in [["music", ["music", "next_track", "music_loudness"]], ["sounds", ["sound", "stop_sound"]]]:
+		if made.erase(one[0]):
+			had = true
+			for part in ["events", "own_steps"]:
+				_silence(made.get(part), one[1])
 	return had
 
 
@@ -270,15 +271,15 @@ static func _mute(x) -> bool:
 	return had
 
 
-# Takes out the steps that play music, wherever they stand.
-static func _silence(x) -> void:
+# Takes out the steps that play something, wherever they stand.
+static func _silence(x, words: Array) -> void:
 	if x is Array:
 		for i in range(x.size() - 1, -1, -1):
-			if x[i] is Dictionary and ["music", "next_track", "music_loudness"].any(func(word: String) -> bool: return x[i].has(word)):
+			if x[i] is Dictionary and words.any(func(w: String) -> bool: return x[i].has(w)):
 				x.remove_at(i)
 	if x is Array or x is Dictionary:
 		for one in x if x is Array else x.values():
-			_silence(one)
+			_silence(one, words)
 
 
 # What the checker refuses goes, one entry after the other: an event about somebody who is dead, for example.
@@ -587,7 +588,7 @@ static func _whose(x: Dictionary) -> Dictionary:
 static func _name_points(made: Dictionary, step) -> void:
 	if not step is Dictionary:
 		return
-	if step.has("send") or step.has("put"):        # these two say themselves where `at` is
+	if ["send", "put", "sound", "stop_sound"].any(func(w: String) -> bool: return step.has(w)):        # these say themselves where `at` is
 		if step.get("at") is Array:
 			step["at"] = _place_at(made, step.at, float(step.get("radius", 0.0)))
 	else:

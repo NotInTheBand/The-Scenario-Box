@@ -6,6 +6,7 @@ signal moved                         # in every frame in which something plays, 
 
 const FADE := 2.0
 const LONGEST_FADE := 60.0
+const LATE_FADE := 1.0               # for somebody who comes later. The maker's fades still count for when the tracks change
 
 var queue: RefCounted
 var sound: Node
@@ -130,14 +131,15 @@ func _catch_up() -> void:
 	made.all = queue.all
 	made.length = queue.length
 	var ago := -1.0
-	var fade := FADE
 	for message: Dictionary in _past:
 		var gone := clampf(_number(message.gone, 0.0), 0.0, 360000.0)
 		if ago > gone:
 			made.pass_by(ago - gone)
 		ago = gone
-		fade = clampf(_number(message.get("fade"), FADE), 0.0, LONGEST_FADE)
-		_do(message, made, fade)
+		if message.get("m") == "music_loudness":
+			sound.music_level(_number(message.get("loudness"), 100.0) / 100.0, LATE_FADE)
+		else:
+			_do(message, made, clampf(_number(message.get("fade"), FADE), 0.0, LONGEST_FADE))
 	made.pass_by(maxf(ago, 0.0))
 	_past.clear()
 	var before: Dictionary = queue.now
@@ -147,7 +149,7 @@ func _catch_up() -> void:
 		made.now.at = maxf(sound.music_at(), 0.0)
 		sound.music_turns(made.turns_round())
 		return
-	made.fade = fade
+	made.fade = LATE_FADE
 	_bring()
 
 

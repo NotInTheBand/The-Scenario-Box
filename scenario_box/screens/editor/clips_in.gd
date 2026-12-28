@@ -3,7 +3,6 @@ extends RefCounted
 ## line takes to say. One long recording is cut at its pauses. Here the maker listens and corrects that, before anything is written.
 ## What it works with is edit/which_clip.gd.
 
-const MOST_FILES := 200
 const MOST_BYTES := 100 * 1024 * 1024
 const MOST_SECONDS := 600.0
 
@@ -23,6 +22,7 @@ var _head: VBoxContainer
 var _scroll: ScrollContainer
 var _wrong := []
 var _paths := []
+var _looks := false                 # files are looked through right now
 
 
 func say(key: String, values := {}) -> String:
@@ -48,31 +48,41 @@ func takes(paths: Array) -> bool:
 	return true
 
 
+## They are looked through beside the window, one after the other. What comes meanwhile belongs to them.
 func open(paths: Array) -> void:
-	window._let_go()
-	window.toast(say("looking", {"count": paths.size()}), 30.0)
-	await window.get_tree().process_frame
-	await window.get_tree().process_frame
-	var media: GDScript = voices.window.scripts["format/media.gd"]
-	var got := []
-	_paths = paths
+	if _looks:
+		_paths.append_array(paths.filter(func(p: String) -> bool: return not p in _paths))
+		return
+	_looks = true
+	_paths = paths.duplicate()
 	_wrong = []
-	var kinds: GDScript = window.late.call("edit/take_in.gd")
-	var taker: RefCounted = voices.files.taker(paths.any(func(path: String) -> bool: return kinds.needs_m4a(path)))
-	for path: String in paths.slice(0, MOST_FILES):
-		# Beside the window: what a phone recorded can take seconds.
-		var made := {}
-		var job := WorkerThreadPool.add_task(func() -> void: made.merge(_read(path, media, taker)))
-		while not WorkerThreadPool.is_task_completed(job):
-			await window.get_tree().process_frame
-		WorkerThreadPool.wait_for_task_completion(job)
-		if made.get("why", "") != "":
-			_wrong.append("%s: %s" % [look.plain(path.get_file(), 60), made.why])
-		else:
-			got.append(made)
+	window._let_go()
+	var folder: String = voices.files.folder
+	var got := []
+	var i := 0
+	while i < _paths.size():
+		var path: String = _paths[i]
+		i += 1
+		window.toast(voices.media.say("clip.working", {"done": i, "count": _paths.size()}), 30.0)
+		var taker: RefCounted = voices.files.taker(window.late.call("edit/take_in.gd").needs_m4a(path))
+		var media: GDScript = window.scripts["format/media.gd"]
+		var out := {}
+		var id := WorkerThreadPool.add_task(func() -> void: out.merge(_read(path, taker, media)))
 		await window.get_tree().process_frame
-		if voices.sheet.desk.edits == null:
+		while not WorkerThreadPool.is_task_completed(id):
+			await window.get_tree().process_frame
+		WorkerThreadPool.wait_for_task_completion(id)
+		# Another mission may be open by now.
+		if voices.sheet.desk.edits == null or voices.files.folder != folder:
+			_looks = false
+			window._put_toast_away()
 			return
+		if out.why != "":
+			_wrong.append("%s: %s" % [look.plain(path.get_file(), 60), voices.media.say(out.why) if out.why.begins_with("media.") or out.why.begins_with("lines.") else out.why])
+		else:
+			out["voice"] = voices._lines.from_name(path).voice
+			got.append(out)
+	_looks = false
 	window._put_toast_away()
 	if got.is_empty():
 		window.ask_people(voices.media.say("media.not_added", {"count": _wrong.size()}), "\n".join(_wrong.slice(0, 6)), [[voices.media.say("close"), Callable()]])
@@ -85,25 +95,25 @@ func open(paths: Array) -> void:
 	_show()
 
 
-func _read(path: String, media: GDScript, taker: RefCounted) -> Dictionary:
+# Runs beside the window, so it touches neither window nor pack.
+static func _read(path: String, taker: RefCounted, media: GDScript) -> Dictionary:
 	var size := FileAccess.get_size(path) if FileAccess.file_exists(path) else 0
 	if size <= 0:
-		return {"why": voices.media.say("media.unreadable")}
+		return {"why": "media.unreadable"}
 	if size > MOST_BYTES:
-		return {"why": voices.media.say("media.too_large")}
-	# .m4a, .flac and the like are a .wav from here on, so they can be cut like one.
+		return {"why": "media.too_large"}
 	var x: Dictionary = taker.take(FileAccess.get_file_as_bytes(path))
 	if x.why != "":
-		return {"why": voices.media.say(x.why) if x.why.begins_with("media.") else x.why}
+		return {"why": x.why}
 	var stream: AudioStream = media.sound_from(x.data)
 	if stream == null:
-		return {"why": voices.media.say("media.cant_play")}
+		return {"why": "media.cant_play"}
 	if stream.get_length() > MOST_SECONDS:
-		return {"why": say("too_long")}
+		return {"why": "lines.in.too_long"}
 	var loud := PackedFloat32Array()
 	for db in media.loudness_over_time(stream):
 		loud.append(db_to_linear(db))
-	return {"name": path, "data": x.data, "kind": x.kind, "seconds": stream.get_length(), "voice": voices._lines.from_name(path).voice, "loud": loud}
+	return {"why": "", "name": path, "data": x.data, "kind": x.kind, "seconds": stream.get_length(), "loud": loud}
 
 
 # --- The window ----------------------------------------------------------------------------------
@@ -337,8 +347,7 @@ func take() -> void:
 	var to := []
 	var wrong := []
 	for r in _good_rows():
-		var c: Dictionary = clips.clips[r.clip]
-		var file: String = voices.files.add_clip("%s.%s" % [voices._lines.file_of(r.line), c.kind], clips.sound_of(r))
+		var file: String = voices.files.add_clip("%s.%s" % [voices._lines.file_of(r.line), clips.clips[r.clip].kind], clips.sound_of(r))
 		if file != "":
 			to.append([r.line, file])
 		else:

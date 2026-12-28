@@ -729,11 +729,50 @@ Plays an entry of `music` in place of the one before, or `none`. The next step d
 music("attack", 4)
 ```
 
-- **Not:** A `wait` as long as the music, to play the next one. **But:** `{"music": "night", "after": true}`, or several `files` in one entry.
+#### `sound`
+
+Plays an entry of `sounds`. The next step doesn't wait. If it already plays there without end, only its loudness changes.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `sound` | sound | The sound. |
+| `at`? | place | In place of its own `at`. It can play at several places. |
+| `loudness`? | number (1 to 100) | In percent, in place of its own. |
+| `delay`? | time (usually `"0:00"`) | How long until it begins. |
+| `fade`? | time (usually `"0:00"`) | How long it takes to reach its loudness. |
+| `to`? | hearer | Who hears it. Left out: everybody. |
+
+```json
+{"sound": "siren", "at": "town", "delay": "0:03"}
+```
+```lua
+sound("siren", "town", { delay = 3 })
+```
+
+- **Not:** The file in `sound`. **But:** The name of an entry in `sounds`.
+- **Not:** A thunderstorm made of ten steps `sound` and `wait`. **But:** One entry with `files`, `shuffle`, `repeat` and `pause`.
+
+#### `stop_sound`
+
+Ends a sound everywhere, or all of them.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `stop_sound` | sound or all | The sound, or `all`. |
+| `at`? | place | Only the one at this place. |
+| `fade`? | time (usually `"0:02"`) | How long it takes to fall silent. |
+| `to`? | hearer | For whom. Left out: for everybody. |
+
+```json
+{"stop_sound": "siren", "fade": "0:04"}
+```
+```lua
+stop_sound("siren", { fade = 4 })
+```
 
 #### `next_track`
 
-Goes on to the next track of the music that plays, or to what waits for the end of this one. A single file begins again. Nothing happens in silence.
+Goes on to the next track, or to what waits for the end of this one. A single file begins again.
 
 | | What goes in | Meaning |
 | --- | --- | --- |
@@ -750,7 +789,7 @@ next_track(true)
 
 #### `music_loudness`
 
-Makes the music softer or louder from now on, also what plays later. The player's own volume comes on top.
+Makes all music softer or louder from now on.
 
 | | What goes in | Meaning |
 | --- | --- | --- |
@@ -1661,6 +1700,8 @@ What goes into a field.
 | seat | The name of a seat, from `seats`. Roles are seats, too. |
 | stage | One of `stages`. |
 | music | The name of an entry in `music`, or `none`. |
+| sound | The name of an entry in `sounds`. |
+| sound or all | The name of an entry in `sounds`, or `all`. |
 | ending | `won`, `lost` or the name of one of `endings`. |
 | own step | The name of one of `own_steps`. |
 | condition | One condition, `{ ... }`. |
@@ -1807,6 +1848,28 @@ In `music`. The step `music` plays an entry, or `for` lets it begin by itself. O
 
 ```json
 {"night": {"file": "media/night.ogg", "for": ["briefing", "battle"], "loudness": 60}, "fight": {"files": ["media/drums.ogg", "media/brass.ogg", "media/low.ogg"], "shuffle": true, "fade": "0:03"}}
+```
+
+## Sounds
+
+In `sounds`: rain, a siren, distant guns. The step `sound` plays an entry, or `for` lets it begin by itself. The story has to be clear without them.
+
+| Field | What goes in | Meaning |
+| --- | --- | --- |
+| `file` | text | The sound file, such as `"media/rain.ogg"`. |
+| `files` | [text, ...] | Instead of `file`: up to 12, played one after the other. |
+| `shuffle` | yes no, usually `false` | With `files`: in a random order, never the same twice in a row. |
+| `one` | yes no, usually `false` | With `files`: only one of them each time, at random, such as for shots. |
+| `repeat` | yes no, usually `false` | `true`: from the front again, until a step stops it. A number: so many times. |
+| `pause` | time | Silence before the next one. |
+| `pause_up_to` | time | The longest silence. Then each is a random time between the two. |
+| `loudness` | number (1 to 100), usually `100` | In percent. |
+| `at` | place | Where it comes from. It is loudest inside of the place. Left out: heard everywhere. |
+| `reach` | number (10 to 2000), usually `200` | With a place: how many metres from its edge it is heard. |
+| `for` | ending | Begins by itself: `briefing`, `battle` (when the battle begins) or an ending. Several stand in a list. In a briefing and at the end it is heard without a place. |
+
+```json
+{"rain": {"file": "media/rain.ogg", "repeat": true, "for": ["briefing", "battle"], "loudness": 40}, "thunder": {"files": ["media/thunder_1.ogg", "media/thunder_2.ogg"], "shuffle": true, "repeat": true, "pause": "0:20", "pause_up_to": "0:50", "for": "battle"}, "siren": {"file": "media/siren.ogg", "at": "town", "reach": 400, "repeat": 3}}
 ```
 
 ## Ready-made steps
@@ -2039,6 +2102,9 @@ A scenario from a stranger mustn't freeze the game, so there are upper limits.
 | steps in list | 200 |
 | talks | 500 |
 | music | 20 |
+| sounds | 40 |
+| files in sound | 12 |
+| sound times | 100 |
 | tracks | 20 |
 | track fade | 20 |
 | track pause | 600 |

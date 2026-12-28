@@ -24,6 +24,11 @@ func fill(all: VBoxContainer) -> void:
 	all.add_child(media.look.paragraph(say("music.none_yet" if ids.is_empty() else "queue.about"), 4, 15 if ids.is_empty() else 14, media.look.SOFT))
 	for id in ids.slice(0, MOST_SHOWN):
 		_row(all, id)
+	if not ids.is_empty():
+		all.add_child(media.look.gap(6))
+		var fight: Button = media.parts.button(say("ready.fight_music") + " …", func() -> void: media.window.ready_made.open("fight_music"), "plus", say("ready.fight_music.about"))
+		fight.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		all.add_child(fight)
 
 
 func _row(all: VBoxContainer, id: String) -> void:
@@ -263,7 +268,7 @@ func play_button(id: String, text := "") -> Button:
 ## The whole queue, as it is heard in the battle. Once more stops it.
 func play(id: String) -> void:
 	var stops := id == _hears
-	stop()
+	media.hush()
 	if stops:
 		return
 	if player == null:

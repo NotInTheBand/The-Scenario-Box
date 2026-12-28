@@ -273,6 +273,7 @@ func _second_half() -> void:
 	await _roles()
 	await _unit_types()
 	await _sounds_and_faces()
+	await _sounds_around()
 	await _voices()
 	await _how_they_talk()
 	await _own_recordings()
@@ -5189,6 +5190,12 @@ func _how_they_talk() -> void:
 	await t._wait(0.1)
 	ok("a person gets noises of their own, and says something at once", mission.entry("people.riker").get("noise") == "robot" and w.sound.is_noise())
 	await t.shot("69b-a-person-and-their-noises")
+	mission.change("people.bird", {"noise": "robot", "noise_pitch": usual.pitch + 5})
+	await t._wait(0.1)
+	ok("two who sound almost alike are named", _texts(w._right).contains(say("talking.like", {"who": "Bird"})) and talking.sounds_like("bird") == "riker")
+	mission.change("people.bird", {"noise": "squeak"})
+	await t._wait(0.1)
+	ok("until one of them has another noise", talking.sounds_like("riker") == "" and not _texts(w._right).contains(say("talking.like", {"who": "Bird"})))
 	await t.push(say("talking.as_mission", {"how": say("talking.noises")}))
 	await _take(say("talking.text"))
 	await t._wait(0.1)
@@ -5321,6 +5328,83 @@ func _music_queue() -> void:
 
 
 ## Files from the maker's PC, by their names to their lines, and music with everything that can be set.
+func _sounds_around() -> void:
+	await _in_the_mission()
+	var from: String = t.box.path_join("../test_scenarios/test_range/media").simplify_path()
+	var pc: String = t.at.path_join("around")
+	DirAccess.make_dir_recursive_absolute(pc)
+	for n in ["Thunder 2.ogg", "thunder 1.ogg", "rain.ogg"]:
+		DirAccess.copy_absolute(from.path_join("low.ogg"), pc.path_join(n))
+	edits.set_part(["places"], {"church": {"at": [0, 0], "radius": 20, "name": "Church"}})
+	await layer("music")
+	var media: Control = sheet.media
+	await t.push(say("media.tab.around"))
+	var around: RefCounted = sheet.around
+	ok("sounds around have a tab of their own", media.open_tab == "around")
+	ok("the button for something new follows", w._list.find_children("*", "Button", true, false).any(func(b: Button) -> bool: return b.text == say("new.sounds")) and sheet._head.find_children("*", "Button", true, false).any(func(b: Button) -> bool: return b.text == say("new.sounds")))
+	ok("an empty one says what it is for", _texts(media).contains("Rain"))
+	if not w.files.is_mine():
+		w.save(func() -> void: pass)
+		await t._wait(0.3)
+	w.get_window().files_dropped.emit(PackedStringArray(["Thunder 2.ogg", "thunder 1.ogg", "rain.ogg"].map(func(n: String) -> String: return pc.path_join(n))))
+	await t._wait(0.2)
+	ok("files that are numbered become one sound", mission.entry("sounds.thunder") == {"files": ["media/thunder_1.ogg", "media/thunder_2.ogg"], "one": true} and mission.entry("sounds.rain") == {"file": "media/rain.ogg"})
+	edits.undo()
+	ok("in one step", mission.all_of("sounds").is_empty())
+	edits.redo()
+	ok("nothing plays them yet, and the tab says so", _texts(media).contains(say("music.never")))
+	desk.choose(["sounds.rain"])
+	await t._wait(0.1)
+	ok("the panel shows the one that is chosen", w._details.find_children("*", "Button", true, false).any(func(b: Button) -> bool: return b.text == "rain.ogg"))
+	await t.push(say("around.always"))
+	await t.push(say("music.at_battle"))
+	ok("it goes on from the start", mission.entry("sounds.rain").get("repeat") == true and mission.entry("sounds.rain").get("for") == "battle")
+	await t.push(say("around.everywhere"))
+	await _take("Church")
+	ok("it gets a place", mission.entry("sounds.rain").get("at") == "church")
+	ok("and says so", _texts(media).contains("Church"))
+	await t.shot("sounds_around")
+	await t.push(say("around.listen"))
+	await t._wait(0.2)
+	ok("one can listen to it", around._player != null and around._player.heard() == ["it"])
+	await t.push(say("around.stop"))
+	ok("and stop it", around._player.names().is_empty() and around._heard == "")
+	around.listen("sounds.thunder")
+	t.editor.step_aside()
+	ok("trying the battle ends it", around._player.names().is_empty())
+	t.editor.come_back()
+	desk.choose(["sounds.thunder"])
+	await t._wait(0.1)
+	await t.push(say("around.mixed"))
+	await t.shot("sounds_around_files")
+	ok("all of them, mixed", mission.entry("sounds.thunder").get("shuffle") == true and not mission.entry("sounds.thunder").has("one"))
+	await t.push(say("around.by_trigger"))
+	await _take(say("comes.after").left(1).to_upper() + say("comes.after").substr(1))
+	var made: String = desk.chosen[0] if not desk.chosen.is_empty() else ""
+	ok("a trigger plays it", made.begins_with("events.") and mission.entry(made).do == [{"sound": "thunder"}])
+	await escape(1)
+	edits.rename("sounds.thunder", "storm")
+	ok("which follows a new name", mission.entry(made).do == [{"sound": "storm"}])
+	ok("a step offers the sounds, and all of them to stop", mission.options("sound").map(func(o: Array) -> String: return o[0]) == ["storm", "rain"] and mission.options("sound_or_all")[0][0] == "all")
+	await layer("music")
+	await t.push(say("media.tab.around"))
+	await t._wait(0.5)
+	ok("the check has nothing against it", not w.found.any(func(f: Dictionary) -> bool: return str(f.get("id", "")).begins_with("sounds.")))
+	ok("every file knows what uses it", media.used_files().has("media/rain.ogg"))
+	await layer("areas")
+	w.place_here.put_sound(Vector2(60, 40))
+	await t._wait(0.1)
+	await _take("rain.ogg")
+	ok("a sound from a spot on the map brings its area, and the map stays", desk.chosen == ["places.rain"] and desk.layer == "areas" and mission.entry("places.rain").at == [60, 40])
+	ok("it is heard there from the start", mission.entry("sounds.rain_2") == {"file": "media/rain.ogg", "at": "rain", "repeat": true, "for": "battle"})
+	ok("the area names it", w._details.find_children("*", "Button", true, false).any(func(b: Button) -> bool: return b.text == mission.title("sounds.rain_2")))
+	w.view.fit(Rect2(-260, -260, 600, 600))
+	await t._wait(0.2)
+	await t.shot("sounds_around_map")
+	edits.undo()
+	ok("one step takes both back", mission.entry("places.rain") == null and mission.entry("sounds.rain_2") == null)
+
+
 ## Files are looked through beside the window.
 func _files_are_in() -> void:
 	while sheet.media.is_working():
@@ -5450,14 +5534,8 @@ func _own_recordings() -> void:
 	await t.push(say("clip.unused"))
 	ok("what nothing uses can be shown alone", not "gate_1.qoa" in rows.call() and "crowd_0.qoa" in rows.call())
 	await t.shot("64d-used-by-nothing")
-	var used: Dictionary = media.used_files()
-	var idle: int = w.files.media().filter(func(f: Dictionary) -> bool: return not used.has(f.file)).size()
-	count = w.files.media().size()
-	await t.push(say("clip.remove_all", {"count": idle}))
-	ok("it asks first", w._sheet != null and w.files.media().size() == count)
-	var away: Array = w._sheet.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.text == say("menu.remove"))
-	await t.click(away[0].get_global_rect().get_center())
-	ok("and deletes only these", w.files.media().size() == count - idle and w.files.media().all(func(f: Dictionary) -> bool: return used.has(f.file)))
+	for file in w.files.media().filter(func(f: Dictionary) -> bool: return f.file.contains("crowd")):
+		w.files.remove_media(file.file)
 	await t.push(say("clip.all"))
 	ok("nothing is hidden afterwards", "gate_1.qoa" in rows.call())
 	# With large text, everything still fits.
@@ -5637,8 +5715,10 @@ func _voices() -> void:
 	for i in [4, 0, 2]:
 		paths.append(pc.path_join("ElevenLabs_2026-12-27T18_4%d_00_George_pre_sp100_s50_sb75.wav" % i))
 		FileAccess.open(paths[-1], FileAccess.WRITE).store_buffer(_many_spoken([long[i]]))
-	w.get_window().files_dropped.emit(PackedStringArray(paths))
-	await t._wait(0.6)
+	# As a folder, and one of them once more while they are looked through.
+	w.get_window().files_dropped.emit(PackedStringArray([pc]))
+	w.get_window().files_dropped.emit(PackedStringArray([paths[1]]))
+	await _looked_at(voices)
 	ok("nothing is changed before the maker has seen it", w._sheet != null and voices.lines().all(func(l: Dictionary) -> bool: return l.voice == null) and w.files.media().is_empty())
 	await t.shot("69-which-clip")
 	ok("the voice is his", voices.clips_in.clips.by_voice == {"George": "hale"})
@@ -5652,6 +5732,9 @@ func _voices() -> void:
 	edits.undo()
 	ok("all of it is one step back", voices.lines().all(func(l: Dictionary) -> bool: return l.voice == null) and voices.noted().names == {})
 	edits.redo()
+	var tools: RefCounted = w.link.tools
+	var told: String = (await tools.use("read", {"ids": ["voices"]})).text
+	ok("an assistant can read which lines still need a clip", told.contains("road_2_copy") and told.contains("\"clip\":\"missing\"") and told.contains("\"clip\":\"there\""))
 	# A line that changes afterwards.
 	mission.put_in("talks.road", "lines.0.say", "The road is watched! Keep your heads down...")
 	media.fill()
@@ -5682,7 +5765,7 @@ func _voices() -> void:
 	FileAccess.open(one, FileAccess.WRITE).store_buffer(head + numbers + PackedByteArray([0, 0, 0, 0, 0, 0, 0, 0]) + plain)
 	voices._out = true
 	w.get_window().files_dropped.emit(PackedStringArray([one]))
-	await t._wait(0.6)
+	await _looked_at(voices)
 	ok("it is seen that it holds many lines", w._sheet != null and voices.clips_in.clips.together and voices.clips_in._good_rows().size() == 3)
 	await t.shot("69-one-long-one")
 	await t.push(say("lines.in.take", {"count": 3}))
@@ -5698,7 +5781,7 @@ func _voices() -> void:
 	w._fit_window()
 	media.fill()
 	w.get_window().files_dropped.emit(PackedStringArray(paths + [pc.path_join("broken.mp3")]))
-	await t._wait(0.8)
+	await _looked_at(voices)
 	await t.shot("69-large-letters")
 	ok("a file that is no sound is named", w._sheet != null and _texts(w._sheet).contains("broken.mp3"))
 	var room: Rect2 = Rect2(Vector2.ZERO, w._root.size)
@@ -5733,7 +5816,7 @@ func _voices() -> void:
 	await t._wait(0.1)
 	mission.put_in("talks.road", "lines.0.say", "This has changed once more.")
 	w.get_window().files_dropped.emit(PackedStringArray(songs.slice(2)))
-	await t._wait(0.6)
+	await _looked_at(voices)
 	ok("beside the lines it is asked", w._sheet != null)
 	await t.push(say("lines.in.no_voices"))
 	await t._wait(0.3)
@@ -5751,6 +5834,38 @@ func _voices() -> void:
 	w.get_window().files_dropped.emit(PackedStringArray([pc.path_join("evening.wav")]))
 	await t._wait(0.3)
 	ok("one sound with a name of its own just comes in", w._sheet == null and w.files.media().any(func(f: Dictionary) -> bool: return f.file == "media/evening.qoa"))
+	# A clip chosen by hand says what the line says now, wherever it is chosen, and undo takes both back.
+	var steps: Dictionary = edits.scenario.duplicate(true)
+	sheet.talking._choose_for(Rect2(100, 100, 30, 30), mission.entry("talks.road").lines[1], func(fields: Dictionary) -> void: mission.put_in("talks.road", "lines.1", sheet.talking.changed(mission.entry("talks.road").lines[1], fields)))
+	await t._wait(0.1)
+	w.blank._done.call("media/evening.qoa")
+	w.blank.close()
+	await t._wait(0.1)
+	ok("a clip chosen by hand is noted with what it says", voices.lines()[1].voice == "media/evening.qoa" and voices.noted().said.get("media/evening.qoa") == voices.lines()[1].text)
+	edits.undo()
+	ok("in one step", edits.scenario == steps)
+	voices._change(voices.lines()[1], {"talking": "text"})
+	ok("and here a line can be only read, too", voices._lines.state(voices.lines()[1], voices.noted().said) == "quiet")
+	edits.undo()
+	# What nobody uses any more can go in one step.
+	media.show_tab("files")
+	await t._wait(0.1)
+	var used: Dictionary = media.used_files()
+	var idle: int = w.files.media().filter(func(f: Dictionary) -> bool: return f.sound and not used.has(f.file)).size()
+	await t.shot("69-unused")
+	await t.push(say("clip.remove_unused", {"count": idle}))
+	ok("before old recordings go, it is asked", w._sheet != null and idle > 1)
+	await t.click(w._sheet.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.text == say("menu.remove"))[0].get_global_rect().get_center())
+	await t._wait(0.1)
+	var left: Array = w.files.media().map(func(f: Dictionary) -> String: return f.file)
+	ok("they go, and those in use stay: %s of %s" % [left, used.keys()], left.all(func(f: String) -> bool: return used.has(f)) and voices.lines().all(func(l: Dictionary) -> bool: return l.voice == null or l.voice in left))
+
+
+func _looked_at(voices: RefCounted) -> void:
+	await t._wait(0.1)
+	while voices.clips_in._looks:
+		await t._wait(0.05)
+	await t._wait(0.2)
 
 
 # A .wav that is loud for so many seconds each time, with pauses in between.
@@ -6929,6 +7044,7 @@ func _quick_ways() -> void:
 ## Every ready-made trigger, filled in and made: the checker finds nothing wrong with any of them, and a dry run goes through.
 func _ready_made() -> void:
 	await _in_the_mission()
+	mission.add("music", {"file": "media/march.ogg"}, "march")
 	await layer("groups")
 	await look(0, 0, 1.6)
 	var ready: RefCounted = w.ready_made
@@ -6965,7 +7081,7 @@ func _ready_made() -> void:
 	edits.undo()
 	await _waves_from_nothing(ready)
 	_names_and_words()
-	var usual := {"what": "Boats leave in", "groups": ["patrol", "reserve"], "group": "lookout", "place": "bridge", "who": "west", "person": "hale", "text": "Here they come!", "question": "Hold or go?", "first": "Hold", "second": "Go", "ending": "lost", "time": "2:00", "count": 1}
+	var usual := {"what": "Boats leave in", "groups": ["patrol", "reserve"], "group": "lookout", "place": "bridge", "who": "west", "person": "hale", "text": "Here they come!", "question": "Hold or go?", "first": "Hold", "second": "Go", "ending": "lost", "time": "2:00", "count": 1, "music": "march", "calm": "none"}
 	for name in ready.ALL:
 		desk.choose([])
 		ready.open(name)

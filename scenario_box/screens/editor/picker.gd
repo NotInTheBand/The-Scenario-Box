@@ -310,12 +310,17 @@ func _take() -> void:
 
 # --- What is shown -------------------------------------------------------------------------------
 
+# The settings come from the part that knows the game, in English.
+func _named(text: String) -> String:
+	return desk.called("setting." + text.to_lower().replace(" ", "_"), text)
+
+
 func _fill_settings() -> void:
 	parts.clear(_settings)
 	for row in rows:
 		var one: VBoxContainer = look.column(6)
-		one.add_child(look.heading(str(row.get("text", row.name))))
-		var choices: Array = row.get("choices", []).map(func(c: Dictionary) -> Array: return [c.value, str(c.text)])
+		one.add_child(look.heading(_named(str(row.get("text", row.name)))))
+		var choices: Array = row.get("choices", []).map(func(c: Dictionary) -> Array: return [c.value, _named(str(c.text))])
 		var made: Control = (parts.choice if choices.size() <= FEW else parts.chooser).call(choices, chosen.get(row.name), _choose.bind(row.name))
 		made.size_flags_horizontal = SIZE_FILL if choices.size() <= FEW else SIZE_SHRINK_BEGIN
 		one.add_child(made)

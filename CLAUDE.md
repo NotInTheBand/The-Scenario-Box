@@ -79,6 +79,7 @@ What to know before changing them:
 - `dev/tests/speed.gd` measures the engine with 400 men and 200 events. The aim is 0.1 ms a tick on average on a player's PC.
 - A word that isn't built yet has `"soon": true` in `words.json`: the checker refuses it and the guide keeps quiet about it. Take that away in the pull request that builds it. How an entry is written is in `docs/word-list.md`, and `dev/tests/words.gd` tests that each is explained in full.
 - A new word needs an entry in `words.json`, a `_step_...` function or a line in `_judge` in the engine, and a test. The checker and the page follow from the list.
+- The German of the word list stands in `text/de.json` under `words.<part>.<word>.<field>` (`language.gd`, `over`). It is only shown: checks, scripts and assistants always get the English list. A new word needs none, it is shown in English until somebody translates it.
 - `scenario_box/format/script.gd` turns events into a text like Lua and back (`docs/script.md`). It never runs anything. Whatever a scenario holds has to come back exactly as it was, and a test tries that with random events, so a new word needs nothing there.
 - A new class or enum of ours begins with `Our`. One with the name of a class of the game keeps its whole script from compiling, but only in there: the editor didn't open for that reason (real game, 27 December 2026). `dev/tests/own_names.gd` checks it. A private tool compares with the game's own list, run it after every update.
 - Don't use `class_name` or `preload`: DefiladeSE loads the scripts from text.

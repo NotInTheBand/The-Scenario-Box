@@ -118,6 +118,8 @@ var _naming := false
 func _by_itself(e: Dictionary) -> String:
 	_naming = true
 	var said: String = tell.plain(tell.condition(e.get("when"), "when"))
+	if said.strip_edges() != "":
+		said = tell.alone(said)
 	_naming = false
 	if said.contains("…") or said.strip_edges() == "":
 		return ""
@@ -474,7 +476,9 @@ static func _is_numbered(name: String, usual: String) -> bool:
 
 ## For texts: a unit's name as it is, and as it stands within a sentence.
 func unit_words(unit: Variant, many := false) -> Dictionary:
-	return _within(many_name(unit) if many else unit_name(unit))
+	var name := many_name(unit) if many else unit_name(unit)
+	# German writes every noun with a capital letter, also within a sentence.
+	return {"unit": name, "small": name} if look.language != null and look.language.now.begins_with("de") else _within(name)
 
 
 ## Several of one kind, such as three trucks.

@@ -404,10 +404,10 @@ func _start_and_picker() -> void:
 	await _picker_rests()
 	ok("the settings count", w._picker.seen.back().code.begins_with("W1") and w._picker.seen.size() >= 5)
 	var had: int = w._picker.seen.size()
-	await t.push("Autumn")
+	await t.push(say("setting.autumn"))
 	await _picker_rests()
 	ok("a changed setting brings a map by itself", w._picker.seen.size() == had + 1 and w._picker.seen.back().code.begins_with("A"))
-	await t.push("Winter")
+	await t.push(say("setting.winter"))
 	await _picker_rests()
 	t.game.fails = true
 	await t.push(say("pick.roll"))

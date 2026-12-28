@@ -1277,13 +1277,13 @@
     "reach": {
       "with": {"place": "place"},
       "may": {"group": "group", "share": "any|half|all"},
-      "says": "The group, or anyone of its side, is in the place.",
+      "says": "The group is in the place, or anyone of the goal's side.",
       "fields": {
         "place": "The place.",
         "group": "Who has to come. Left out: anybody of the goal's side, also somebody who is there already.",
-        "share": "`any` (one man, the usual), `half` or `all` of the group."
+        "share": "`any` (one man, the usual), `half` or `all` of the group. Without a group: of everybody whom the players lead at that moment, for `get everybody out`."
       },
-      "sentence": "{share|} {group|somebody} reaches {place}",
+      "sentence": ["{share} {group} reaches {place}", "{group} reaches {place}", "{share} the players' soldiers reach {place}", "somebody reaches {place}"],
       "menu": "Reach",
       "shown": {"share": {"any": "", "half": "half of", "all": "all of"}}
     },

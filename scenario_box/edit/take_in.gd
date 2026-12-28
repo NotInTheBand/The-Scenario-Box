@@ -24,11 +24,11 @@ var stopped := Callable()           # whether nobody waits for it any more: some
 var most_sound := 20 * 1024 * 1024  # bytes of a sound in a pack
 
 
-## A file from the maker's PC as it may lie in the pack: {"path", "why", "kind", "data", "evened"}. `why` is a sentence, or a key that
+## A file from the maker's PC as it may lie in the pack: {"path", "why", "kind", "data", "evened", "soft"}. `why` is a sentence, or a key that
 ## begins with "media.". `evened` is the entry for "clips" that would fit it if somebody speaks there. Touches nothing else, so
 ## several of these can run beside the window at once.
 func from_file(path: String) -> Dictionary:
-	var out := {"path": path, "why": "", "kind": "", "data": PackedByteArray(), "evened": {}}
+	var out := {"path": path, "why": "", "kind": "", "data": PackedByteArray(), "evened": {}, "soft": ""}
 	var ending := path.get_extension().to_lower()
 	var is_picture := ending in PICTURES
 	var size := FileAccess.get_size(path) if FileAccess.file_exists(path) else 0
@@ -65,6 +65,7 @@ func from_file(path: String) -> Dictionary:
 		var about := {}
 		var levels: PackedFloat32Array = media.loudness_over_time(stream, clips.STEP, about)
 		out.evened = clips.evened(levels, about.get("peak", 0.0), stream.get_length())
+		out.soft = clips.stays_soft(levels, about.get("peak", 0.0))
 	return out
 
 

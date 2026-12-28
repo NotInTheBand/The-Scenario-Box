@@ -10,6 +10,8 @@ const MOST := 12.0
 const BEFORE := 0.06                # seconds of silence that stay in front of the first word
 const AFTER := 0.18                 # and behind the last, where a word dies away
 const AT_AN_END := 15               # steps that tell how quiet it is there
+const TOO_SOFT := 3.5               # dB below the others that somebody notices
+const APART := 6.0                  # dB, so much softer all tracks may get for the sake of one
 const WORTH_IT := 0.12              # shorter silence stays
 
 
@@ -77,18 +79,30 @@ static func gain_for(levels: PackedFloat32Array, peak: float) -> float:
 	return snappedf(clampf(minf(WANTED - now, PEAK - peak), LEAST, MOST), 0.5)
 
 
+## Why a voice stays softer than the others even when it is evened out: "far", it was recorded too softly, "click", something loud
+## in it leaves no room, or "" if it is fine.
+static func stays_soft(levels: PackedFloat32Array, peak: float) -> String:
+	var now := average(levels)
+	var gain := gain_for(levels, peak)
+	if now <= -70.0 or WANTED - now - gain < TOO_SOFT:
+		return ""
+	return "far" if gain >= MOST else "click"
+
+
 ## By how many dB each of several pieces has to change so that all are about as loud as their middle, or a little less if one of
-## them would crackle there. `all`: [{"levels", "peak"}]. What is silent, or changes by less than anybody hears, gets 0.
+## them would crackle there. One that is very soft with a single loud moment stays softer, or it would take all others down with it. `all`: [{"levels", "peak"}]. What is silent, or changes by less than anybody hears, gets 0.
 static func alike(all: Array) -> Array:
 	var loud := all.map(func(x: Dictionary) -> float: return average(x.levels))
 	var heard := range(all.size()).filter(func(i: int) -> bool: return loud[i] > -70.0)
 	var wanted := 0.0
 	for i: int in heard:
 		wanted += loud[i] / heard.size()
+	var least := wanted - APART
 	for i: int in heard:
 		wanted = minf(wanted, loud[i] + PEAK - minf(all[i].peak, PEAK))
+	wanted = maxf(wanted, least)
 	return range(all.size()).map(func(i: int) -> float:
-		var gain := snappedf(clampf(wanted - loud[i], LEAST, MOST), 0.5) if i in heard else 0.0
+		var gain := snappedf(clampf(minf(wanted - loud[i], maxf(0.0, PEAK - all[i].peak)), LEAST, MOST), 0.5) if i in heard else 0.0
 		return gain if absf(gain) >= 1.0 else 0.0)
 
 

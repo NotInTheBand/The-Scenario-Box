@@ -45,7 +45,8 @@ const AUTUMN_V2 := 3                    # a fourth season for us, in Defilade 0.
 var field                       # field.gd
 var maker                       # country.gd
 var map_data                    # map_data.gd, for how much a map may have
-var own_land                    # edit/own_land.gd, the land for a new map with a size of its own. Null if there can't be one
+var _own_land                   # edit/own_land.gd, see `own_land`
+var _load := Callable()
 var asks_later := true          # so that the window can show that it is waiting
 
 var _waiting := {}              # kind of question -> the newest one
@@ -94,13 +95,7 @@ func setup(load_part: Callable, field_, map_data_ = null) -> bool:
 		_no_fields = _lost.bind(fields_script.NEEDS, fields_script.PARTS)
 		if missing_fields().is_empty():
 			fields = fields_script.new()
-	var land = load_part.call("edit/own_land.gd")
-	var checker = load_part.call("format/map_check.gd")
-	if land is GDScript and checker is GDScript and map_data != null and missing_size().is_empty():
-		own_land = land.new()
-		own_land.map_data = map_data
-		own_land.checker = checker.new()
-		own_land.checker.setup(map_data)
+	_load = load_part
 	return true
 
 
@@ -202,7 +197,7 @@ func rows(chosen: Dictionary) -> Array:
 		var size := {"name": "size", "text": "Size", "usual": 0, "choices": []}
 		for i in SETTINGS[0][3].size():
 			size.choices.append({"value": i, "text": SETTINGS[0][3][i]})
-		return [map_data.with_own_sizes(size), own_land.row("land", "Land", "own", [["own", "New land"], ["empty", "Empty land"]])] + own_land.rows(chosen.get("land") == "empty")
+		return [map_data.with_own_sizes(size), own_land().row("land", "Land", "own", [["own", "New land"], ["empty", "Empty land"]])] + own_land().rows(chosen.get("land") == "empty")
 	var now = _settings(chosen)
 	for r in SETTINGS:
 		if not _has(now, r):
@@ -218,14 +213,33 @@ func rows(chosen: Dictionary) -> Array:
 			choices.append({"value": AUTUMN_V2, "text": "Realistic autumn"})
 		if choices.size() > 1:
 			out.append({"name": r[0], "text": "Mountains" if r[0] == "hills" and maker.is_autumn_v2(now) else r[2], "choices": choices, "usual": r[4]})
-			if r[0] == "size" and own_land != null:
+			if r[0] == "size" and can_size():
 				map_data.with_own_sizes(out[-1])
 	return out
 
 
+## Makes the land for a new map with a size of its own. It is loaded when somebody first asks, because the game's start waits for
+## everything in `setup`, and only the editor needs this.
+func own_land() -> RefCounted:
+	if _own_land == null and can_size():
+		var land = _load.call("edit/own_land.gd")
+		var checker = _load.call("format/map_check.gd")
+		if land is GDScript and checker is GDScript:
+			_own_land = land.new()
+			_own_land.map_data = map_data
+			_own_land.checker = checker.new()
+			_own_land.checker.setup(map_data)
+	return _own_land
+
+
+## Can there be maps with a size of their own here?
+func can_size() -> bool:
+	return map_data != null and _load.is_valid() and missing_size().is_empty()
+
+
 ## Sizes that no code of the game has are numbers of metres from edge to edge.
 func is_own_size(chosen: Dictionary) -> bool:
-	return own_land != null and (chosen.get("size") is int or chosen.get("size") is float) and chosen.size > SETTINGS[0][3].size()
+	return (chosen.get("size") is int or chosen.get("size") is float) and chosen.size > SETTINGS[0][3].size() and own_land() != null
 
 
 ## The game lowers what doesn't fit, so ask for a lot and see what is left.
@@ -286,9 +300,9 @@ func roll(chosen: Dictionary, code := "") -> Dictionary:
 ## A map of another size than the game's own. The code only says which season it is, and all of the land is ours. The game tells
 ## which houses it would build in the towns. `like` is a land that only gets another season or light.
 func _roll_own(chosen: Dictionary, like: Dictionary) -> Dictionary:
-	var made: Dictionary = own_land.in_light(like, str(chosen.get("season", "W")), chosen.get("dusk") is int and chosen.dusk == 1) if not like.is_empty() else {}
+	var made: Dictionary = own_land().in_light(like, str(chosen.get("season", "W")), chosen.get("dusk") is int and chosen.dusk == 1) if not like.is_empty() else {}
 	if made.is_empty():
-		made = own_land.roll(chosen, map_data.size_in_range(int(chosen.size)), randi_range(1, MOST_SEED))
+		made = own_land().roll(chosen, map_data.size_in_range(int(chosen.size)), randi_range(1, MOST_SEED))
 	var s = theirs("world/map_gen.gd").from_code(made.code)
 	if s == null:
 		return _no("This version of Defilade can't have maps of this size.")

@@ -9,7 +9,7 @@ signal seen(map: Dictionary, survey: Dictionary)      # what a map looks like, f
 
 const NEEDS := {
 	"world/front_stage.gd": ["front", "stage"],
-	"world/arena.gd": ["next_plan"],
+	"world/arena.gd": ["next_plan", "is_rivers"],
 	"world/desert_river_battle.gd": ["disarm", "prepare"],
 	"world/water.gd": ["next_net"],
 	"core/load_slices.gd": ["slice_us"],
@@ -528,6 +528,9 @@ func _look() -> void:
 	theirs("world/water.gd").next_net = []
 	var g: Node = field.game()
 	stage.stage(g, g.cfg, "onemap", gen.active.seed, 0, 0.0)
+	# A code without rivers has told the game by now that this map needs no water. Ours may have some all the same.
+	if not theirs("world/water.gd").next_net.is_empty() or not maker.lakes.is_empty():
+		g.get("arena").is_rivers = true
 	if _half > 0.0:
 		_give_size(stage, g)
 

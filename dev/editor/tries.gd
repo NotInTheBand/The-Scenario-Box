@@ -8889,6 +8889,15 @@ func _the_old_guard() -> void:
 	ok("a unit of one's own has the sign of the one it was made from", mission.drawn("groups.guard").kind == "rifles")
 	ok("one man is one man", mission.options("unit").any(func(one: Array) -> bool: return one[0] == "medic" and one[2] == say("mission.one_man")))
 
+	mission.add("people", {"name": "Hale", "side": "west"}, "hale")
+	edits.set_part(["briefing"], [{"who": "hale", "say": "Hold the mill."}])
+	await layer("briefing")
+	await t.push(say("briefing.see"))
+	await t._wait(0.4)
+	ok("the briefing calls it by its name", shows("Old guard"))
+	await t.key(KEY_ESCAPE)
+	await t._wait(0.2)
+
 	mission.set_stages(["dig_in", "the_attack"])
 	await layer("triggers")
 	w.check()
@@ -8904,10 +8913,35 @@ func _the_old_guard() -> void:
 	var goes: Array = mission.ids("triggers")
 	ok("the trigger for it is made: %s" % [mission.all_of("events")], goes.size() == 1 and mission.entry(goes[0]).when.has("after") and mission.entry(goes[0]).do == [{"stage": "the_attack"}])
 	w.blank.close()
-	mission.change(goes[0], {"stage": "dig_in"})
+	mission.change(goes[0], {"stage": "dig_in", "when": {"after": "1:00"}})
 	desk.choose([])
 	await t._wait(0.3)
 	ok("the list says when a trigger listens", shows(mission.title(goes[0]) + "   ·   " + say("trigger.in_stage", {"stage": "Dig in"})))
+
+	# One more on hard comes with the one it is like, and has to be beaten, too.
+	mission.add("groups", {"name": "Wave", "side": "east", "owner": "ai", "units": ["rifles"], "at": [150, 0], "waits": true}, "wave")
+	mission.add("events", {"name": "Wave", "when": {"after": "0:20"}, "do": [{"send": "wave"}]}, "wave")
+	mission.add("goals", {"do": "destroy", "group": "wave", "text": "Beat them"}, "beat")
+	mission.add("events", {"name": "Beaten", "when": {"all": [{"gone": "wave"}, {"alive": "guard"}]}, "do": [{"end": "won"}]}, "beaten")
+	await layer("difficulty")
+	await t._wait(0.2)
+	await t.push(say("difficulty.one_more", {"level": mission.level_name("hard")}))
+	await t._wait(0.2)
+	ok("the enemy comes first on hard", w.blank.is_open() and w.blank._shown[0][0] == "groups.wave")
+	await t.key(KEY_ENTER)
+	await t._wait(0.3)
+	var more: Array = mission.ids("groups").filter(func(id: String) -> bool: return mission.entry(id).get("with") == {"difficulty": "hard"})
+	ok("one more is there on hard: %s" % [more], more.size() == 1 and mission.entry(more[0]).units == ["rifles"] and mission.entry(more[0]).waits)
+	var its_name: String = mission.name_of(more[0])
+	ok("it comes with the first", mission.entry("triggers.wave" if mission.entry("triggers.wave") != null else "events.wave").do == [{"send": "wave"}, {"send": its_name}])
+	var both: String = mission.lists().keys()[0]
+	ok("both have to be beaten: %s" % [mission.lists()], mission.lists()[both] == ["wave", its_name] and mission.entry("goals.beat").group == both and mission.all_of("events").beaten.when.all[0] == {"gone": both})
+	ok("the sheet names it", shows(mission.title(more[0])))
+	w.check()
+	ok("and nothing is wrong with that: %s" % [w.found.map(func(f: Dictionary) -> String: return f.raw)], not w.found.any(func(f: Dictionary) -> bool: return f.level == "error"))
+	await t.shot("67-one-more-on-hard")
+	edits.undo()
+	ok("one step takes it back", mission.lists().is_empty() and mission.all_of("groups").size() == 2)
 
 
 ## What a maker with only the guide needed for a mission with two roles, a choice, a commander and a counter.
@@ -9262,7 +9296,49 @@ func _a_convoy() -> void:
 	var arrow: Dictionary = mission.briefing()[-1]
 	ok("the first arrow leads from the players to where they meet it %s" % [arrow], arrow.get("to") == way[0] and arrow.has("from") and desk.map_data.point(mission.entry("places." + arrow.from).at) == Vector2(20, 90))
 	ok("and nothing is wrong with it", _wrong_with("briefing").is_empty())
+	await _a_third_truck()
 	await _trucks_to_a_town()
+
+
+## The starter with the trucks says "one is lost" and "both are through" by numbers. A third truck may not make them wrong.
+func _a_third_truck() -> void:
+	mission.add("groups", {"name": "Trucks", "side": "west", "owner": "story", "units": ["truck", "truck"], "at": [0, 200]}, "trucks")
+	mission.add("events", {"name": "One is lost", "when": {"any": [{"vehicles": "trucks", "at_most": 1}, {"gone": "trucks"}]}, "do": [{"order": "trucks", "do": "stop"}]}, "one_lost")
+	mission.add("events", {"name": "All are there", "when": {"vehicles": "trucks", "at_least": 2}, "do": [{"card": "Through"}]}, "all_there")
+	mission.add("events", {"name": "Somebody is", "when": {"vehicles": "trucks", "at_least": 1}, "do": [{"card": "One"}]}, "some")
+	await layer("groups")
+	desk.choose(["groups.trucks"])
+	await t._wait(0.2)
+	await t.push(say("group.add_unit"))
+	await t._wait(0.2)
+	ok("with a third truck, 'one is lost' and 'all of them' count three", mission.entry("events.one_lost").when.any[0].at_most == 2 and mission.entry("events.all_there").when.at_least == 3)
+	ok("another number is the maker's own", mission.entry("events.some").when.at_least == 1)
+	ok("and the maker hears of it: %s" % w._toast_text.text, "One is lost" in w._toast_text.text and "All are there" in w._toast_text.text and not "Somebody" in w._toast_text.text)
+	await t.key(KEY_Z, true)
+	ok("one step back takes back all of it", mission.entry("groups.trucks").units.size() == 2 and mission.entry("events.one_lost").when.any[0].at_most == 1 and mission.entry("events.all_there").when.at_least == 2)
+	# "A, and B or C": the button beside the condition writes it.
+	desk.choose(["events.one_lost"])
+	await t._wait(0.3)
+	mission.put_in("events.one_lost", "when", {"all": [{"after": "0:05"}, {"half": "trucks"}]})
+	await t._wait(0.3)
+	sheet._choose_step("when.all.1")
+	await t._wait(0.2)
+	await t.push(say("step.or_else"))
+	await t._wait(0.2)
+	await t.write("some time")
+	await t.key(KEY_ENTER)
+	await t._wait(0.4)
+	var both: Dictionary = mission.entry("events.one_lost").when
+	ok("'or something else' stands beside that one only: %s" % [both], both.get("all") is Array and both.all.size() == 2 and both.all[1].get("any") is Array and both.all[1].any.size() == 2 and both.all[1].any[0] == {"half": "trucks"})
+	await escape(2)
+	ok("a third goes beside them", mission.add_or("events.one_lost", "when.all.1.any.0", {"after": "9:00"}) == "when.all.1.any.1" and mission.entry("events.one_lost").when.all[1].any.size() == 3)
+	ok("beside one that is turned round, too", mission.put_in("events.some", "when", {"not": {"half": "trucks"}}) != false and mission.add_or("events.some", "when.not", {"after": "9:00"}) == "when.any.1" and mission.entry("events.some").when.any[0] == {"not": {"half": "trucks"}})
+	# Whoever is picked by chance and sent then doesn't wait for a wave any more.
+	mission.add("groups", {"name": "Spare", "side": "east", "owner": "story", "units": ["rifles"], "at": [200, 200], "waits": true}, "spare")
+	var ready: RefCounted = w.ready_made
+	ok("a group that nobody sends is offered", "spare" in ready._idle())
+	mission.add("events", {"name": "Pick", "when": {"after": "9:00"}, "do": [{"pick": ["spare"], "as": "chosen"}, {"send": "$chosen"}]}, "pick")
+	ok("and one that is picked by chance isn't", not "spare" in ready._idle())
 
 
 ## Trucks that go by themselves and have to arrive: put down, sent, and asked for, with the tool still in the hand.

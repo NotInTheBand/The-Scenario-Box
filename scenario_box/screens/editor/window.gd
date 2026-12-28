@@ -5030,6 +5030,9 @@ func _fill_lost(into: Control, lost: Array) -> void:
 			var scenario: Dictionary = files.take_kept(one.file)
 			if not scenario.is_empty():
 				work_on(scenario, false)
+				if not mission.all_of("groups").is_empty():
+					set_work("mission")
+				_fit_opened()
 				_take_scripts(one.file))
 		b.custom_minimum_size.y = 40
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT

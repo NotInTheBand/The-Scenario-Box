@@ -1858,6 +1858,39 @@ func test_goals() -> void:
 	same(p.screens.size(), before, "silent after the end")
 
 
+## "One more group on hard": the list with both of them is gone when those who are in this battle are.
+func test_one_more_on_hard() -> void:
+	for level in ["normal", "hard"]:
+		var p := play({"ends_by": "events", "levels": {"easy": {}, "normal": {}, "hard": {}}, "lists": {"both": ["wave", "more"]},
+			"groups": {"wave": {"side": "east", "units": ["rifles"], "at": "farm", "waits": true}, "more": {"side": "east", "units": ["rifles"], "at": "farm", "waits": true, "with": {"difficulty": "hard"}}},
+			"events": {"wave": {"when": {"after": "0:01"}, "do": [{"send": "wave"}, {"send": "more"}]}, "beaten": {"when": {"gone": "both"}, "do": [{"set": "warned", "to": true}]}}}, {"chosen": {"difficulty": level}})
+		p.run(3)
+		same(p.ran("beaten"), 0, "nobody has fallen yet, " + level)
+		p.f.men("wave", 0)
+		p.run(2)
+		same(p.ran("beaten"), 1 if level == "normal" else 0, "the first is gone, " + level)
+		p.f.men("more", 0)
+		p.run(2)
+		same(p.ran("beaten"), 1, "both are gone, " + level)
+
+
+## In the editor a run in which nobody does anything is cut short. A countdown that is running has its say all the same.
+func test_a_short_run_waits_for_the_clock() -> void:
+	for clock in [true, false]:
+		var r = opened(PACK)[0]
+		var s: Dictionary = r.for_play("bridge")
+		s.merge({"ends_by": "events", "goals": {}, "talks": {}, "values": {"left": {"type": "number", "start": 0}}, "events": {"up": {"when": {"ran_out": "left"}, "do": [{"end": "lost"}]}}}, true)
+		if clock:
+			s.events["go"] = {"when": {"after": "0:01"}, "do": [{"countdown": "left", "for": 180}]}
+		var dry = load(HOME + "story/dry_run.gd").new()
+		dry.begin(load(HOME + "story/engine.gd").new(), s, {"minutes": 1, "then": []}, r.words_list, r.words)
+		while dry.is_running() or dry.wait_for_clocks(600.0):
+			dry.step()
+		same(dry.engine.ended(), clock, "it ends by its clock")
+		check(dry.t > (180.0 if clock else 59.0) and dry.t < (185.0 if clock else 61.0), "and not much later: %s" % dry.t)
+		check(not dry.wait_for_clocks(600.0), "nothing more to wait for")
+
+
 ## "Get everybody out": without a group it asks about all whom the players lead then, and one man isn't enough.
 func test_everybody_has_to_be_there() -> void:
 	for share in ["any", "half", "all"]:

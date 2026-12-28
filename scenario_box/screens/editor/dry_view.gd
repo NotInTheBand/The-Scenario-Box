@@ -17,6 +17,8 @@ const MOST_ROWS := 120
 const MOST_WAITING := 8
 const FAR_ENOUGH := 60.0          # metres from where a silence began, so that an area there isn't entered at once
 
+## Up to here a run in which nobody does anything waits for a countdown, in seconds of battle.
+const LONGEST_IDLE := 3600.0
 var window: CanvasLayer
 var look: RefCounted:
 	get: return window.look
@@ -413,6 +415,8 @@ func _go_on_idle(until: int) -> void:
 		if Time.get_ticks_msec() >= until:
 			return
 		_idle.step()
+		if not _idle.is_running() and _idle.wait_for_clocks(LONGEST_IDLE):      # "Time is up" is how most of them end
+			continue
 	var result: String = window.late.call("story/review.gd").idle_result(_idle.s, _idle.engine.report(), _idle.seen)
 	_shows.insert(1, {"text": _say("idle_" + result, {"time": look.clock(_idle.t)}), "colour": look.WARN if result == "won" else look.SOFT})
 	_idle.finish()
@@ -890,7 +894,7 @@ func things(usual: Array) -> Array:
 			e["at"] = at.duplicate()
 			e["waits"] = false
 			e.erase("facing")
-		elif not e.has("at") or not e.waits or run != null and _tracks.has(n):
+		elif not e.has("at") or not e.waits or run != null and (_tracks.has(n) or run.engine.about_group(n).get("is") == "left_out"):
 			continue
 		var spot := Vector2i(Vector2(e.at[0], e.at[1]) / 3.0)
 		e["slot"] = crowd.get(spot, 0)

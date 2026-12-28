@@ -619,6 +619,17 @@ func add_condition(near: Rect2) -> void:
 		next_blank(spot))
 
 
+## Asks for a condition that is enough instead of the one at `spot`.
+func add_or(spot: String, near: Rect2) -> void:
+	var trigger := id
+	ask_word("conditions", near, func(entry: Dictionary) -> void:
+		window.filling(trigger)
+		var there: String = mission.add_or(trigger, spot, entry)
+		if there != "":
+			_choose_step(there)
+			next_blank(there))
+
+
 func _choose_step(spot: String) -> void:
 	desk.spots = [spot]
 	desk.chosen_changed.emit()
@@ -802,6 +813,7 @@ func open_step_menu(spot: String, at: Vector2) -> void:
 	var all := []
 	if condition:
 		all.append(["menu.not", func() -> void: turn_condition(spot)])
+		all.append(["menu.or_else", add_or.bind(spot, Rect2(at, Vector2.ZERO))])
 	else:
 		all.append(["menu.step_after", add_after.bind(spot)])
 		all.append(["menu.up", shift_step.bind(spot, -1)])

@@ -19,6 +19,7 @@ const ALL := {
 	"exit": {"who": ["who", "player"], "place": ["place", null], "ending": ["ending", "won"]},
 	"all_gone": {"groups": ["groups", null], "ending": ["ending", "won"]},
 	"fight_music": {"who": ["who", "player"], "music": ["music", null], "time": ["time", "0:20"], "calm": ["music", "none"]},
+	"warning": {"who": ["who", null], "place": ["place", null], "sound": ["sound", null]},
 	"opening": {"time": ["time", "0:03"], "person": ["person", null], "text": ["text", null]},
 	"question": {"time": ["time", "1:00"], "person": ["person", null], "text": ["text", null], "question": ["text", null], "first": ["text", null], "second": ["text", null]},
 }
@@ -128,6 +129,8 @@ func _begin(name: String) -> void:
 		values[blank] = usual
 	if name == "fight_music":
 		_music_for_both()
+	if name == "warning":
+		_warn_of_enemies(groups)
 	if name == "clock":
 		values["what"] = say("clock.left")
 	# An enemy who gets there, or players who are gone, is what loses a mission.
@@ -727,7 +730,7 @@ func _make_charge() -> void:
 	# The houses at its ends aren't what the charge is for.
 	var bridge: bool = desk.is_on_bridge("places." + values.place)
 	var falls: bool = not bridge and desk.has_building("places." + values.place)
-	var goal := {"do": "story", "text": say("charge.goal", what)}
+	var goal := {"do": "story", "text": say("charge.goal", what), "place": values.place}
 	if mission.led_by_players().size() > 1:
 		goal["side"] = side
 	var made: String = mission.name_of(mission.add("goals", goal, goal.text))
@@ -743,7 +746,7 @@ func _make_charge() -> void:
 
 # What is in the battle from its start is for the quiet, and of the others the one whose name says so is for the fight.
 func _music_for_both() -> void:
-	var all: Array = mission.ids("music").filter(func(id: String) -> bool: return mission.part_of(id) == "music").map(mission.name_of)      # sounds around stand in the same row
+	var all: Array = mission.ids_of("music").map(mission.name_of)
 	var quiet: Array = all.filter(func(n: String) -> bool: return JSON.stringify(mission.entry("music." + n).get("for")).contains("\"battle\""))
 	var others: Array = all.filter(func(n: String) -> bool: return not n in quiet)
 	if not quiet.is_empty():
@@ -754,6 +757,26 @@ func _music_for_both() -> void:
 	for id in desk.chosen:
 		if mission.part_of(id) == "music" and not mission.name_of(id) in quiet:
 			values["music"] = mission.name_of(id)
+
+
+func _warn_of_enemies(groups: Array) -> void:
+	var sides: Array = mission.ids("groups").map(mission.side_of).filter(mission.is_enemy)
+	values["who"] = groups[0] if groups.size() == 1 else (sides[0] if not sides.is_empty() else null)
+	var all: Array = mission.ids_of("sounds").map(mission.name_of)
+	var free: Array = all.filter(func(n: String) -> bool: return not mission.entry("sounds." + n).has("for"))
+	values["sound"] = free[0] if free.size() == 1 else null
+	for id in desk.chosen:
+		if mission.part_of(id) == "sounds":
+			values["sound"] = mission.name_of(id)
+
+
+# The wait at the end keeps somebody who walks along the edge from beginning it again and again.
+func _make_warning() -> void:
+	var there := {"enters": values.place, "who": values.who}
+	var id := _trigger(say("warning.name", {"what": mission.title("sounds." + values.sound), "where": mission.title("places." + values.place)}), there, [
+		{"sound": values.sound, "at": values.place}, {"while": there.duplicate(), "do": [{"wait_until": {"not": there.duplicate()}, "give_up": "5:00"}]}, {"stop_sound": values.sound, "at": values.place, "fade": "0:03"}, {"wait": "0:10"}])
+	if id != "":
+		mission.change("events." + id, {"repeat": {"rest": "0:01"}})
 
 
 # A lull doesn't end it: only after `time` without a shot at them.

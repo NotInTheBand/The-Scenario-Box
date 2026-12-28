@@ -44,7 +44,7 @@ New person makes somebody who can speak. To put them on the field alone, press P
 
 Choose size, season and how many towns there are, then press Roll a map until you like one. Realistic autumn, in newer versions of Defilade, comes with lakes and mountains. When you change a setting, a new map comes by itself. Above the map stands what it is good for, such as holding a bridge or an ambush on a road: press it to see where. The same stands beside your map later, on the right while nothing is chosen, and it changes with what you build. The maps you have seen stay in the row at the bottom, so you can go back to one, also when you come back to this page later. If you know the code of a map from the game, type it on the left.
 
-Day or dusk can be changed at any time, on the right while nothing is chosen, and no land moves. Dusk is as dark as it gets, and it stays like that for the whole battle: nobody can play a black night. Men see a little less far then, about a fifth, and tanks and snipers with thermal sights hardly notice it.
+Day or dusk can be changed at any time, on the right while nothing is chosen, under Map and under Mission, and no land moves. Dusk is as dark as it gets, and it stays like that for the whole battle: nobody can play a black night. Men see a little less far then, about a fifth, and tanks and snipers with thermal sights hardly notice it.
 
 What to look for:
 
@@ -167,7 +167,7 @@ A goal is what the player sees as their task. When all goals that are needed are
 
 | Take | Get into an area and have it to yourself. |
 | Hold | Keep an area for some time. |
-| Reach | Somebody has to get there. For a rescue or a convoy, say who. |
+| Reach | Somebody has to get there. For a rescue or a convoy, say who. For a way out, take Get everybody to a place: then all whom the players lead have to be there. |
 | Destroy | A group has to be gone. |
 | Survive | Stay alive for some time. |
 | Keep alive | A person or a group must not die. |
@@ -181,7 +181,7 @@ The quick way: choose an area, a group or a person on the map and press G. New g
 - Whoever has to be brought somewhere can be lost on the way. New goal puts a trigger beside such a goal that lets it fail then, and you can change what happens there.
 - If enemies come once a goal is reached, there has to be another goal after it. With the last one the mission is won, before anybody arrives.
 - If a choice of the players makes a goal pointless, take it away with the step Take a goal away. It leaves the list without a red cross and doesn't count.
-- Not needed to win makes a bonus. It is for players who want more, so don't tell them how.
+- Not needed to win makes a bonus. It is for players who want more, so don't tell them how. Several goals that belong together, such as those of a rescue, become one bonus at once: choose them with Ctrl and answer Needed to win with No.
 
 ## Triggers
 <!-- here: triggers -->
@@ -196,7 +196,7 @@ The quick way: choose a group, a person or an area on the map, press T, choose w
 
 To free one prisoner, click the map with the right mouse button and choose the soldiers of the player's side, then One person with a name. Press G and take the first line: Players have to free them and bring them to safety. Say where that is, and the goals and the trigger are made. Then put enemies beside them. Whoever is that near stays and guards them.
 
-A right click on a building offers a goal with it and what happens there. The small area for it comes by itself.
+A right click on a building offers a goal with it and what happens there. The small area for it comes by itself. Give it a name of your own, such as The radio house: the goal, the triggers and the button that the editor made follow it, and what you have worded yourself stays.
 
 For a raid, click an area, press G and choose that players have to blow it up. A button lets them set the charge, and it counts down while they run. If a building stands there, it comes down, and the goal also counts when a tank shoots it down. Without the button, choose that they have to destroy the buildings there. G on an enemy group makes an extra goal of staying unseen, and G on a group of the players one of losing nobody. Both count as done at the end if nothing went wrong.
 
@@ -204,7 +204,7 @@ To free a whole group, place them for the player's side and choose Wait for a tr
 
 With nothing chosen, T asks what happens in this mission. What fits it stands first: somebody speaks at the beginning, or when the enemy is noticed or has lost half. Choose one, then what to do. New trigger begins with the same list.
 
-Many missions need the same things: waves, an ambush, a clock, help that comes, artillery or smoke that players call for with a button. Ready-made has them as one sentence each. Choose the groups on the map, press T, fill in what is missing, and Make it. Without a choice it takes the groups that come later and that no trigger sends yet. For an ambush they are there from the start, hidden. If players have no goal yet, one that ends with a victory gives them one. The triggers it writes are like your own, so open them to see how it is done. Waves can grow later: place another group, choose Waves again, and it comes after the last one.
+Many missions need the same things: waves, an ambush, a clock, help that comes, a siren while enemies are somewhere, artillery or smoke that players call for with a button. Ready-made has them as one sentence each. Choose the groups on the map, press T, fill in what is missing, and Make it. Without a choice it takes the groups that come later and that no trigger sends yet. For an ambush they are there from the start, hidden. If players have no goal yet, one that ends with a victory gives them one. The triggers it writes are like your own, so open them to see how it is done. Waves can grow later: place another group, choose Waves again, and it comes after the last one.
 
 If no enemy is there yet, Waves places three new squads for you, on the enemy's side and out of sight where the map allows it. It also says when a goal to hold that place would end before the last wave comes, and makes it last longer if you like. If the mission has no goal yet, players get one: hold the place. The mission is lost once the attackers have it to themselves for 20 seconds, unless you choose "Nothing" there.
 
@@ -268,8 +268,8 @@ You use your own account there. The game connects to nobody: you copy a text, an
 - If a part has words too many or too few, move its beginning or its end to the next pause. If a line wasn't spoken at all, press its cross.
 - Nothing changes until you press the button at the bottom, and Ctrl+Z takes it back.
 - Many single clips work, too. Drop all of them at once, or the folder they lie in: they go to the lines in the order in which they were made.
-- Studio at ElevenLabs can give each paragraph a voice of its own. For that, choose Everybody and the older models, paste it there, set the voices, and download the whole chapter as one file.
-- For one new line later, copy again. Only what is missing or changed goes out.
+- Studio at ElevenLabs can (December 2026) give each paragraph a voice of its own. For that, choose Everybody and the older models, paste it there, set the voices, and download the whole chapter as one file.
+- For one new line later, copy again. Only what is missing or changed goes out. A line that you gave to somebody else counts as changed, because its clip has the other voice.
 - If a line didn't come out well, press the arrow in its row. It goes out with the next text, and the old clip is heard until the new one is there.
 - Look up what your plan allows before you share the mission. In December 2026 the free plan was only for things that earn nothing, and wanted "elevenlabs.io" in the title.
 
@@ -290,7 +290,7 @@ Copy as a table gives each line with who says it and the name its file should ge
 
 A phone is good enough. Speak close to it, in a room with curtains or clothes, and save each line as a file of its own. What phones and the Windows recorder save (.m4a) goes in as it is. Voice messages from a chat program are often .opus, or an .ogg with Opus inside: save those as .mp3 first, with a free program such as Audacity.
 
-- A recording that finds its line loses the silence in front and behind, and becomes about as loud as the others. The file itself never changes.
+- A recording that finds its line loses the silence in front and behind, and becomes about as loud as the others. If one was recorded far too softly, Files says so beside it: record that one again, closer to the microphone. The file itself never changes.
 - Edit beside a sound shows it from beginning to end. The loudspeaker of a line leads there, too. Pull the two lines to where it should begin and end, click to listen from there, and make it louder or softer with the slider. As recorded takes all of it back.
 - Record somebody on the radio plainly. The game makes it sound like a radio.
 - With many files, search for a name or for whoever uses it. "Used by nothing" shows only the rest. What you added last stands at the top.
@@ -302,8 +302,9 @@ A phone is good enough. Speak close to it, in a room with curtains or clothes, a
 A piece of music plays from a moment you choose, such as the start of the battle, or a trigger starts it with "Play music". "Let a trigger play it" makes that trigger for you: you only choose what has to happen. One piece plays at a time, and it gets softer while somebody speaks.
 
 - Add a track to a piece, and it becomes a queue: its tracks play one after the other, in your order or in another one each time. They can follow at once, blend into each other, or leave a pause. Quiet stretches do a mission good, so a pause of a minute or two is worth a try. If a queue begins once more, such as after a fight, it does so with its next track.
-- Listen plays the whole queue as the battle does. Next track saves you the wait until the end of a track, and "Listen to the change" plays its last seconds and what comes after them.
+- Listen plays the whole queue as the battle does. Next track saves you the wait until the end of a track, and "Listen to the change" plays its last seconds and what comes after them. What you change is heard at once, also while you listen.
 - Tracks from different places are rarely equally loud. "Make all tracks equally loud" turns them up or down, and leaves the files as they are.
+- Drop several files at once and they become one queue. If their names have numbers, they come in that order. If a file goes missing later, the problems name it. Players can still play the mission: the queue goes on with its next track.
 - "Music for a fight …" makes a trigger that changes the music when your players come under fire, and back once it has been quiet for a while.
 - "Play music" in a trigger changes the piece at once. With "after" it waits until the track that plays now is over, which sounds less abrupt. Several of these line up.
 - With "back" a short piece plays once, and then the one before goes on where it was. That is for a fanfare, or an alarm.
@@ -345,14 +346,14 @@ A role is a place for one player: who they are, which groups they lead, and what
 - **Play as this role** starts the battle with you in it, so you can try each side of a mission for several people by yourself.
 - For players against each other, open the settings of the mission and let a player lead the other side, too. It gets a role by itself. Then each side needs a goal, and a new goal asks whose it is. **Play it through** in the dry run shows for one side after the other that it can win.
 - Say what happens if nobody takes a role. Another player can lead its groups, the game's AI can, or they aren't there.
-- A choice asks what the player brings along. Under each answer you add the groups that are only there if it was picked.
+- A choice asks what the player brings along. Under each answer you add the groups that are only there if it was picked. **A new one, placed on the map** makes one right there. A trigger can ask for the answer, too.
 
 ## Posts
 <!-- here: posts -->
 
 A post is a command with an order of people. When the one who holds it is out, the next one takes over after a while. Under it stand the groups that wait for orders in the meantime, if you want that.
 
-Use one when the enemy should lose their head for a moment after the player has found their commander. Everybody who can hold a post has to be a soldier on the field.
+Use one when the enemy should lose their head for a moment after the player has found their commander. Everybody who can hold a post has to be a soldier on the field. **Add somebody** also offers one man of each squad: give him a name, and the squad has its officer. **When this…** says what happens when the post loses its holder, or when the next one takes over.
 
 ## The briefing
 <!-- here: briefing -->
@@ -372,6 +373,8 @@ The map shows the start of the player, the goals and the places that you name he
 
 Every mission can be won or lost, and there are words for both. Write your own, and say what became of the people in the story. New ending makes another one, which a trigger can choose: "Won, but the bridge is gone". What players read then can be written right beside the step that ends the battle.
 
+Press When it ends like this… beside an ending of your own, and say what has to happen. For a better victory with an extra goal, ask there for the last goal, open the trigger, and add the extra one under Add a condition. If both are done, players see your ending, and otherwise the usual one.
+
 With nothing chosen, the right side says whether the goals or a trigger end the mission, and what happens when the player has nobody left.
 
 ## Easy, normal and hard
@@ -388,10 +391,10 @@ Players pick the difficulty before the battle. Normal is what you built. What ea
 ## Several missions in a row
 <!-- here: campaign -->
 
-A campaign begins with the mission that is open. Add the next mission makes a second one, on the same map or on another, for the same players. Tick who is in it again: on the same map they come with their group. Under Campaign you see all of them, and Open takes you from one to the other.
+A campaign begins with the mission that is open. Add the next mission makes a second one, on the same map or on another, for the same players. Tick who is in it again: on the same map they come with their group, and the players' other groups can come, too. They stand where they began, so move them to where the story goes on. Under Campaign you see all of them, and Open takes you from one to the other.
 
 - Each ending leads somewhere: to another mission, to the same one again, or to the end. Another way makes it depend on an ending of your own or on what is remembered.
-- What is remembered goes from mission to mission. One mission sets "Bridge stands" with a trigger, and a later one asks it, like any switch of its own. A goal that isn't needed to win is quicker: press Whether it was reached, open the later mission, and choose with What it changes here what happens then, such as more soldiers.
+- What is remembered goes from mission to mission. One mission sets "Bridge stands" with a trigger, and a later one asks it, like any switch of its own. A goal that isn't needed to win is quicker: press Whether it was reached, open the later mission, and choose with What it changes here what happens then, such as more soldiers. That also works for a goal such as "Keep Anna alive", which holds until it fails.
 - Who stays dead has the people whose death counts. Whoever is ticked there and falls isn't in the missions after it.
 
 To try it, play the first mission with Play it or in the dry run. When it ends, you can go on with the next one, which knows what happened before. To try a later mission alone, open it and choose under Try it as if what is remembered and who is dead.
@@ -510,13 +513,16 @@ You have a mission. These make it a better one, the easiest first:
 4. **Somebody with a name.** A commander on the other side is worth more than twenty men.
 5. **A choice.** A talk can end with a question, and Then… beside each answer says what follows.
 
-The half-finished missions show the first four. Begin one and look at its triggers:
+The half-finished missions show the first four, and more. Begin one and look at its triggers:
 
 | Take the village | A counter-attack after the first goal |
 | Hold the crossroads | Waves, and an end by time |
 | Bring the trucks through | Vehicles on a route that stop and go on |
 | Bring them home | Men who join the player |
 | Find the commander | A named man, guards who notice, a switch |
+| Attack with a tank | A clock, shells, and a counter-attack |
+| As long as you can | Waves without an end, and a count of them |
+| A town for two | Two players against each other |
 
 Each scenario on the first page has a small map of where it happens. On your own, dots show the groups. A map of the game appears there once you have looked at it on this PC.
 
@@ -524,4 +530,4 @@ Beside each of your own scenarios are two small buttons. One makes a copy, to tr
 
 Above the missions of a campaign stands Copy all. It copies the whole campaign, with every mission, the ways between them, the people, the sounds and the dry runs. The copy lies under Yours at once, with a name of its own, and what you change there leaves the first one as it was. The button beside a single mission copies only that one, and it belongs to no campaign then.
 
-The Demo Missions are there to learn from. On the Scenarios page, choose one and press Open a copy in the editor. They also stand on the editor's first page. Your copy opens at its mission: click a group or a trigger to see how it's done, change something, and press Play it. The demo itself stays as it is. For a first look take The Quiet Road, which is the smallest.
+The Demo Missions are there to learn from. On the Scenarios page, choose one and press Open a copy in the editor. They also stand on the editor's first page. Your copy opens at its mission. On the right stands what the demo shows, with a few things to look at and one or two to change first: press one, and it is chosen, with what to notice about it. Next leads on, and the cross takes these hints away. Its triggers lie in folders, so you can see which belong together. Change something, and press Play it. The demo itself stays as it is. For a first look take The Quiet Road, which is the smallest.

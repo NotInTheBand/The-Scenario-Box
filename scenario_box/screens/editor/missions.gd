@@ -231,7 +231,7 @@ static func _usual_ways(to: String) -> Array:
 ## A new mission after the open one, or after the last one if that isn't part of it. It has the same sides, players and unit types,
 ## and the land if it is wanted. `along` are the people who are in it again. On the same land their groups come, too, and stand where
 ## they did. Gives the name of its scenario, or "" with a message.
-func add(title: String, same_map: bool, along := []) -> String:
+func add(title: String, same_map: bool, along := [], with_squads := false) -> String:
 	if not begin():
 		return ""
 	for person in along:
@@ -245,7 +245,7 @@ func add(title: String, same_map: bool, along := []) -> String:
 	for part in ["places", "groups", "goals", "events"]:
 		made[part] = {}
 	if same_map:
-		made.groups = _groups_with(along)
+		made.groups = _groups_with(along, with_squads)
 	var n: String = files.add_scenario(title, made)
 	if n == "":
 		window.toast(window.look.say("map.saved.failed"))
@@ -253,20 +253,29 @@ func add(title: String, same_map: bool, along := []) -> String:
 	return n if put_in(n) else ""
 
 
-# The groups of the open mission that these people are in, as they stood there at the start.
-func _groups_with(along: Array) -> Dictionary:
+# The groups of the open mission that these people are in, as they stood there at the start, and with `squads` all that players lead.
+func _groups_with(along: Array, squads: bool) -> Dictionary:
 	var out := {}
+	var led: Array = mission.led_by_players()
 	for id in mission.ids("groups"):
 		var e: Dictionary = mission.entry(id)
 		var some: Array = (e.people if e.get("people") is Array else []).filter(func(p: Variant) -> bool: return p in along)
 		var at: Variant = mission.stands(id)
-		if some.is_empty() or not at is Vector2:
+		if some.is_empty() and not (squads and e.has("seat") and mission.side_of(id) in led and not mission._yes(e.get("waits"))) or not at is Vector2:
 			continue
 		var kept := {}
 		for field in ["name", "side", "seat", "units", "facing"]:
 			if e.has(field):
 				kept[field] = e[field].duplicate(true) if e[field] is Array else e[field]
-		out[mission.name_of(id)] = kept.merged({"at": [roundi(at.x), roundi(at.y)], "people": some})
+		kept["at"] = [roundi(at.x), roundi(at.y)]
+		if not some.is_empty():
+			kept["people"] = some
+		# Whoever was a prisoner, or given to the player on the way, is one of theirs from now on.
+		if not kept.has("seat") and mission.side_of(id) in led and e.get("owner") != "story":
+			var seat: Variant = _table(mission.edits.scenario.get("seats")).keys().filter(func(s: String) -> bool: return mission.side_of("seats." + s) == mission.side_of(id)).front()
+			if seat != null:
+				kept["seat"] = seat
+		out[mission.name_of(id)] = kept
 	return out
 
 
@@ -485,7 +494,19 @@ func remember(value: String) -> void:
 
 func add_value(text: String, about: Dictionary) -> void:
 	var n := _free(mission.as_name(text, "value"), func(name: String) -> bool: return remembered().has(name) or mission.all_of("values").has(name))
-	change(func(now: Dictionary) -> void: now["remember"] = _table(now.get("remember")).merged({n: about}))
+	# "Bring Anna Voss home" can't be read back from "bring_anna_voss_home", so it is kept as it was written.
+	var whole: Dictionary = about if mission.readable(n) == text.strip_edges() else about.merged({"name": text.strip_edges()})
+	change(func(now: Dictionary) -> void: now["remember"] = _table(now.get("remember")).merged({n: whole}))
+
+
+## No longer remembered. A mission that still sets it or asks for it couldn't be played after that, so its name is said first.
+func forget(value: String) -> void:
+	var still: Array = in_order().filter(func(m: String) -> bool: return JSON.stringify(_scenario(m)).contains(JSON.stringify(value)))
+	if still.is_empty():
+		set_value(value, null)
+		return
+	window.ask_people(say("forget_ask", {"what": mission.title("values." + value)}), say("forget_text", {"missions": ", ".join(still.map(title_of))}),
+		[[say("forget_it"), set_value.bind(value, null)], [window._say("pick.cancel"), Callable()]])
 
 
 func set_value(value: String, about: Variant) -> void:
@@ -557,12 +578,22 @@ func remember_goal(id: String) -> void:
 	var goal: String = mission.name_of(id)
 	var text := _short(mission.title(id), 40)
 	var before: Array = remembered().keys()
-	add_value(text, {"type": "switch", "start": false})
+	# "Keep Anna alive" is only done when the battle is over, and no trigger runs after that. So it holds from the start, until it fails.
+	var lasts := _lasts(mission.entry(id))
+	add_value(text, {"type": "switch", "start": lasts})
 	var made: Array = remembered().keys().filter(func(v: String) -> bool: return not v in before)
 	if made.is_empty():
 		return
-	mission.add("events", {"name": text, "when": {"done": goal}, "do": [{"set": made[0], "to": true}]}, text)
+	mission._as_one(say("remembers"), func() -> void:
+		var event: String = mission.add("events", {"name": text, "when": {"failed" if lasts else "done": goal}, "do": [{"set": made[0], "to": not lasts}]}, text)
+		# Before all others: one that ends the mission in the same moment would leave no time for it.
+		if event != "":
+			mission.edits.sort_part("events", [mission.name_of(event)]))
 	window.toast(say("goal_kept", {"what": mission.title("values." + made[0])}), 7.0)
+
+
+func _lasts(goal: Variant) -> bool:
+	return goal is Dictionary and (goal.get("do") == "keep_alive" or mission._yes(goal.get("unless_failed")))
 
 
 ## Optional goals of the other missions before anybody remembers them: [[scenario, goal, its words], ...].
@@ -575,7 +606,7 @@ func goals_elsewhere() -> Array:
 		var goals := _table(from.get("goals"))
 		var events: Array = _table(from.get("events")).values()
 		for g in goals:
-			if goals[g] is Dictionary and mission._yes(goals[g].get("optional")) and not events.any(func(e: Variant) -> bool: return e is Dictionary and e.get("when") is Dictionary and parts.same(e.when, {"done": g})):
+			if goals[g] is Dictionary and mission._yes(goals[g].get("optional")) and not events.any(func(e: Variant) -> bool: return e is Dictionary and e.get("when") is Dictionary and (parts.same(e.when, {"done": g}) or parts.same(e.when, {"failed": g}) and _lasts(goals[g]))):
 				out.append([scenario_of(m), str(g), window.look.plain(files.words(goals[g].get("text", g)), 60)])
 	return out
 
@@ -592,7 +623,7 @@ func remember_there(scenario: String, goal: String) -> void:
 func kept_by(id: String) -> String:
 	for event in mission.ids("triggers"):
 		var e: Dictionary = mission.entry(event)
-		if e.get("when") is Dictionary and parts.same(e.when, {"done": mission.name_of(id)}) and e.get("do") is Array:
+		if e.get("when") is Dictionary and parts.same(e.when, {"failed" if _lasts(mission.entry(id)) else "done": mission.name_of(id)}) and e.get("do") is Array:
 			for step in e.do:
 				if step is Dictionary and step.get("set") is String and remembered().has(step.set):
 					return step.set

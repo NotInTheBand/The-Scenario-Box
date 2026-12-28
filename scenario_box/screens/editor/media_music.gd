@@ -20,7 +20,7 @@ func say(key: String, values := {}) -> String:
 
 func fill(all: VBoxContainer) -> void:
 	_bars.clear()
-	var ids: Array = media.mission.ids("music")
+	var ids: Array = media.mission.ids_of("music")
 	all.add_child(media.look.paragraph(say("music.none_yet" if ids.is_empty() else "queue.about"), 4, 15 if ids.is_empty() else 14, media.look.SOFT))
 	for id in ids.slice(0, MOST_SHOWN):
 		_row(all, id)
@@ -141,9 +141,9 @@ func came(files: Array) -> int:
 	var chosen: Array = media.sheet.desk.chosen
 	if chosen.size() == 1 and media.mission.part_of(chosen[0]) == "music":
 		var before := tracks(media.mission.entry(chosen[0])).size()
-		add_tracks(chosen[0], files)
+		add_tracks(chosen[0], _by_number(files))
 		return tracks(media.mission.entry(chosen[0])).size() - before
-	files = files.slice(0, most())
+	files = _by_number(files).slice(0, most())
 	var made := with_tracks(files)
 	for key in made.keys():
 		if made[key] == null:
@@ -154,6 +154,21 @@ func came(files: Array) -> int:
 		return 0
 	media.sheet.desk.choose([id])
 	return files.size()
+
+
+# Several files that all have a number at one end of their names come in that order. A window hands them over in any.
+static func _by_number(files: Array) -> Array:
+	var names := files.map(func(f: String) -> String: return f.get_file().get_basename())
+	if not names.all(func(n: String) -> bool: return n != "" and (n[0].is_valid_int() or n[-1].is_valid_int())):
+		return files
+	var out := files.duplicate()
+	out.sort_custom(func(a: String, b: String) -> bool: return a.naturalnocasecmp_to(b) < 0)
+	return out
+
+
+# What tells long names apart is mostly at their end, so it is the middle that goes.
+static func _short(name: String) -> String:
+	return name if name.length() <= 11 else name.left(3) + "…" + name.right(7)
 
 
 # --- The panel at the right ----------------------------------------------------------------------
@@ -209,7 +224,6 @@ func panel(details: Object, e: Dictionary) -> void:
 	details._yes_no(say("music.again" if all.size() < 2 else "queue.again"), not details.mission._yes(e.get("once")), func(on: bool) -> void: details._change({"once": null if on else true}))
 	details._all.add_child(look.paragraph(say("queue.by_step"), 6, 13, look.FAINT))
 	_tell()
-	follow(id)
 
 
 func _track(details: Object, id: String, all: Array, i: int) -> void:
@@ -218,7 +232,7 @@ func _track(details: Object, id: String, all: Array, i: int) -> void:
 	var row: HBoxContainer = look.row(2)
 	var hear: Button = media.play_button(all[i], media.mission.entry(id).get("loudness", 100))
 	row.add_child(hear)
-	var name_: Button = parts.button(("%d  " % (i + 1) if all.size() > 1 else "") + media.called(all[i]).get_basename(), Callable(), "", str(all[i]).get_file())
+	var name_: Button = parts.button(("%d  " % (i + 1) if all.size() > 1 else "") + _short(media.called(all[i]).get_basename()), Callable(), "", str(all[i]).get_file())
 	name_.clip_text = true
 	name_.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	name_.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -293,6 +307,9 @@ func play(id: String) -> void:
 		media.sheet.desk.tell(say("media.cant_play"))
 		return
 	_hears = id
+	var edits: Object = media.window.desk.edits          # another one for each mission
+	if not edits.changed.is_connected(_changed):
+		edits.changed.connect(_changed)
 	_show_anew()
 
 
@@ -325,14 +342,19 @@ func hears() -> String:
 	return _hears
 
 
-## What the maker changes is heard at once, as far as that makes sense: how loud it is.
-func follow(id: String) -> void:
-	if id == _hears and player != null:
-		var e: Variant = media.mission.entry(id)
-		if not e is Dictionary:
-			stop()
-		else:
-			player.loudness_now(e.get("loudness"))
+# What the maker changes is heard at once, also by undo, and what they delete is silent.
+func _follow() -> void:
+	if _hears == "" or player == null:
+		return
+	var e: Variant = media.mission.entry(_hears)
+	if e is Dictionary:
+		player.changed(e)
+	else:
+		stop()
+
+
+func _changed(_ids: Array) -> void:
+	_follow.call_deferred()              # several changes at once count as one
 
 
 func _moved() -> void:

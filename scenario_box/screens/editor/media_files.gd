@@ -6,6 +6,7 @@ extends RefCounted
 ## all missions of a pack share its files. "As recorded" takes it back.
 
 const MOST_SHOWN := 40                  # at first, and more with each press
+const CLIPS_MOST := 12.0                # dB. As loud as evening out makes anything, MOST in edit/clips.gd
 const FEW := 8                          # so many need no search
 const TOGETHER := 32 * 1024 * 1024      # what can be sent to joining players, as in send/parcel.gd
 
@@ -15,6 +16,7 @@ var all_in: VBoxContainer                # what the tab is made in
 var wave: OurWave                        # of the sound that is open
 
 var _finds := ""                        # only names with this in them, or what is used by such
+var _voices := []                       # the files in which somebody speaks, while the rows are made
 var newest := []                         # what was added last stands at the top
 var _unused_only := false
 var _shown := MOST_SHOWN
@@ -79,6 +81,7 @@ func fill(into: VBoxContainer) -> void:
 
 
 func _fill_lists() -> void:
+	_voices = voices()
 	parts.clear(_lists)
 	var used: Dictionary = media.used_files()
 	var all: Array = files.media()
@@ -155,6 +158,8 @@ func _row(f: Dictionary, by: Array) -> void:
 		warn = say("media.too_large_to_send", {"mb": int(files.most_to_send(f.kind) / 1048576)})
 		if f.kind == "wav":
 			warn += " " + say("clip.wav_is_large")
+	if warn == "" and is_sound and (is_open or files.clip(f.file).get("gain", 0.0) >= CLIPS_MOST) and f.file in _voices:
+		warn = _soft_words(f.file)
 	if warn != "":
 		words.add_child(look.paragraph(warn, 3, 13, look.WARN))
 	if is_sound and why == "":
@@ -167,6 +172,17 @@ func _row(f: Dictionary, by: Array) -> void:
 		row.add_child(remove)
 	if is_open:
 		_inside(inside, f)
+
+
+# Why this voice stays softer than the others, or "".
+func _soft_words(file: String) -> String:
+	var about := _heard_of(file)
+	var clips: GDScript = media.window.late.call("edit/clips.gd")
+	var soft: String = clips.stays_soft(about.levels, about.peak)
+	# Whoever made it louder by hand than it would be by itself has decided.
+	if soft == "" or files.clip(file).get("gain", 0.0) > clips.gain_for(about.levels, about.peak) + 0.25:
+		return ""
+	return say("clip.soft." + soft)
 
 
 # "trimmed, 3.5 dB louder"
@@ -244,7 +260,7 @@ func _inside(into: VBoxContainer, f: Dictionary) -> void:
 	ways.add_child(parts.button(say("clip.even"), func() -> void: _put(file, _evened_of(file)), "", say("clip.even_tip")))
 	if not clip.is_empty():
 		ways.add_child(parts.button(say("clip.as_recorded"), func() -> void: _put(file, {}), "undo", say("clip.as_recorded_tip")))
-	if clip.get("gain", 0.0) + about.peak > 0.5:
+	if clip.get("gain", 0.0) + _heard_of(file).peak > 0.5:
 		into.add_child(look.paragraph(say("clip.breaks_up"), 3, 13, look.WARN))
 
 
@@ -274,7 +290,7 @@ func _put(file: String, changes: Dictionary) -> void:
 	media.fill.call_deferred()
 
 
-## Loudness over time: {"levels", "peak", "seconds"}. Worked out once for each file.
+## Loudness over time: {"levels", "peak", "peaks", "seconds"}. Worked out once for each file.
 func levels_of(file: String) -> Dictionary:
 	var full: String = files.folder.path_join(file) if files.folder != "" else files.pack_reader().folder.path_join(file)
 	var key := "%s %d %d" % [full, FileAccess.get_size(full), FileAccess.get_modified_time(full)]
@@ -284,13 +300,20 @@ func levels_of(file: String) -> Dictionary:
 		var stream: AudioStream = files.media_reader.sound(files.pack_reader(), file)
 		var about := {}
 		var made: PackedFloat32Array = files.media_reader.loudness_over_time(stream, media.window.late.call("edit/clips.gd").STEP, about) if stream != null else PackedFloat32Array()
-		_levels[key] = {"levels": made, "peak": about.get("peak", 0.0), "seconds": stream.get_length() if stream != null else 0.0}
+		_levels[key] = {"levels": made, "peak": about.get("peak", 0.0), "peaks": about.get("peaks", PackedFloat32Array()), "seconds": stream.get_length() if stream != null else 0.0}
 	return _levels[key]
+
+
+# The same, only for what is left between the two lines: {"levels", "peak"}.
+func _heard_of(file: String) -> Dictionary:
+	var clip: Dictionary = files.clip(file)
+	var about := levels_of(file)
+	return media.window.late.call("edit/clips.gd").within(about, clip.get("from", 0.0), clip.get("to", about.seconds))
 
 
 func _evened_of(file: String) -> Dictionary:
 	var about := levels_of(file)
-	var made: Dictionary = media.window.late.call("edit/clips.gd").evened(about.levels, about.peak, about.seconds)
+	var made: Dictionary = media.window.late.call("edit/clips.gd").evened(about, about.seconds)
 	return {"gain": made.get("gain"), "from": made.get("from"), "to": made.get("to")}
 
 
@@ -308,9 +331,17 @@ func even_out(some: Array, quiet := false) -> void:
 			files.set_clips(changes)
 		media.window._wait_check = 0.0
 		if not quiet:
-			media.sheet.desk.tell(say("clip.evened", {"count": changes.size()}) if not changes.is_empty() else say("clip.even_already"))
+			media.sheet.desk.tell((say("clip.evened", {"count": changes.size()}) if not changes.is_empty() else say("clip.even_already")) + soft_ones(all.map(func(x: Dictionary) -> Array: return [x.path.get_file(), x.soft])))
 		if media.is_visible_in_tree():
 			media.fill())
+
+
+## What is said about those that stay soft: [[name of the file, "far"]].
+func soft_ones(all: Array) -> String:
+	var some := all.filter(func(one: Array) -> bool: return one[1] != "")
+	if some.is_empty():
+		return ""
+	return " " + say("clip.soft_ones", {"names": ", ".join(some.slice(0, 3).map(func(one: Array) -> String: return look.plain(one[0], 48))) + (" …" if some.size() > 3 else "")})
 
 
 ## Makes the tracks of a queue about as loud as each other, beginning and end stay. One file in a picture, because each takes a moment.
@@ -330,7 +361,7 @@ func make_alike(some: Array) -> void:
 		await media.get_tree().process_frame
 		if not is_instance_valid(media) or not media.is_inside_tree() or files.folder != folder:
 			return                       # closed meanwhile, or another mission is open
-		all.append(levels_of(file))
+		all.append(_heard_of(file))
 	var gains: Array = media.window.late.call("edit/clips.gd").alike(all)
 	var changes := {}
 	for i in paths.size():

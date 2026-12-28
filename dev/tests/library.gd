@@ -306,6 +306,40 @@ func test_remarks_hide_no_mistakes() -> void:
 		same(checked(to).stops("bridge").is_empty(), before, "damage %d, good behind 600 remarks" % i)
 
 
+## A sound or picture that is missing or damaged is a mistake for the maker, and everybody else plays without it. What isn't even
+## the name of one still stops the mission.
+func test_missing_files_stop_nobody() -> void:
+	var to := copied(PACKS[0], "pack")
+	var written = read(to + "/scenarios/bridge.json")
+	var with := func(music, voice, face) -> RefCounted:
+		var s = written.duplicate(true)
+		s["music"] = {"calm": {"files": ["media/gone.ogg", music], "for": "battle"}}
+		s["sounds"] = {"rain": {"file": "media/rain.wav", "for": "battle"}}
+		s["people"] = {"new_man": {"name": "Pvt. New", "side": "west", "picture": face}}
+		s["talks"]["lost"] = {"lines": [{"who": "hale", "say": "Hello.", "voice": voice}]}
+		put(to + "/scenarios/bridge.json", JSON.stringify(s))
+		return checked(to)
+	DirAccess.make_dir_recursive_absolute(to + "/media")
+	put(to + "/media/broken.ogg", "This is no sound.")
+	var got: RefCounted = with.call("media/broken.ogg", "media/hello.mp3", "media/new_man.png")
+	var named: Array = got.found.filter(func(f): return f.level == "error").map(func(f): return f.where)
+	named.sort()
+	same(named, ["music.calm.files[0]", "music.calm.files[1]", "people.new_man.picture", "sounds.rain.file", "talks.lost.lines[0].voice"], "the maker hears of each")
+	same(got.stops("bridge"), [], "and it can be played")
+	same(shown(to), {"bridge": false, "long_way": false}, "also from the page")
+	for odd in [7, null, {}, "", "media/calm", "media/calm.exe", "../calm.ogg", "media/../../calm.ogg", "/media/calm.ogg", "media/../calm.png"]:
+		check(not with.call(odd, "media/a.mp3", "media/a.png").stops("bridge").is_empty(), "music called %s stops it" % [odd])
+		check(not with.call("media/a.ogg", odd, "media/a.png").stops("bridge").is_empty(), "a voice called %s stops it" % [odd])
+		check(not with.call("media/a.ogg", "media/a.mp3", odd).stops("bridge").is_empty(), "a picture called %s stops it" % [odd])
+	check(not with.call("media/a.png", "media/a.mp3", "media/a.png").stops("bridge").is_empty(), "a picture is no music")
+	# Behind hundreds of missing sounds a real mistake still counts.
+	var s = written.duplicate(true)
+	s["talks"]["lost"] = {"lines": range(600).map(func(_i): return {"who": "hale", "say": "Hello.", "voice": "media/gone.ogg"})}
+	s["events"]["zz_broken"] = {"when": {"no_such_word": 1}, "do": [{"talk": 5}]}
+	put(to + "/scenarios/bridge.json", JSON.stringify(s))
+	check(not checked(to).stops("bridge").is_empty(), "broken behind 600 missing sounds")
+
+
 ## Files made to keep the page busy. Before the limits, most of these took from twenty seconds to more than a minute.
 func test_hostile_packs_are_quick() -> void:
 	var list := func(n: int, what: Callable) -> Array: return range(n).map(what)
@@ -474,6 +508,25 @@ func test_checked_beside_the_game() -> void:
 
 
 ## Open packs take a lot of memory, so only some stay open. Their entries stay.
+func test_checked_before_the_page_opens() -> void:
+	var lib = library()
+	var places := [{"folder": PACKS[0], "name": "Night Bridge"}, {"folder": "res://not_there", "name": "Nothing"}]
+	lib.prepare(places)
+	check(lib.is_busy(), "it begins before anybody asks for the list")
+	var until := Time.get_ticks_msec() + 60000
+	while lib.is_busy() and Time.get_ticks_msec() < until:
+		lib.tick()
+		OS.delay_msec(1)
+	lib.rest()
+	lib.patience = 0
+	check(not lib.entries(places, []).any(func(e): return e.has("checking")), "and then the page has everything at once")
+	lib = library()
+	lib.prepare(places)
+	lib.rest()
+	lib.tick()
+	check(not lib._known.values().any(func(k): return k.is == "now"), "a battle that begins meanwhile has the cores for itself")
+
+
 func test_not_every_pack_stays_open() -> void:
 	var places := []
 	for i in 4:
@@ -574,7 +627,9 @@ func quick(folder: String, what: String) -> void:
 
 func test_progress() -> void:
 	var lib := library()
+	check(not lib.has_played(), "nobody has played anything")
 	check(lib.remember("p", "a", "won", true, 90.0), "it is written down")
+	check(lib.has_played() and library().has_played(), "now somebody has, also in the next game")
 	check(lib.remember("p", "a", "lost", false, 10.0), "and again")
 	check(library().remember("p", "b", "won", true, 5.0), "by the next game, too")
 	var p = read(lib.progress_file)

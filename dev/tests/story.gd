@@ -832,6 +832,18 @@ func test_music_for_a_fight() -> void:
 		same(heard.call(), part[2], part[3])
 
 
+## The trigger that `_make_warning` in the editor's ready.gd makes.
+func test_a_siren_that_warns() -> void:
+	var there := {"enters": "hill", "who": "us"}
+	var p := play({"sounds": {"siren": {"file": "a.ogg", "repeat": true}}, "events": {"e": {"when": there, "repeat": {"rest": "0:01"}, "do": [
+		{"sound": "siren", "at": "hill"}, {"while": there, "do": [{"wait_until": {"not": there}, "give_up": "0:30"}]}, {"stop_sound": "siren", "at": "hill", "fade": "0:03"}, {"wait": "0:10"}]}}})
+	for part in [[false, 5, 0, 0, "nobody is there"], [true, 60, 1, 0, "one siren while they are there"], [false, 3, 1, 1, "it ends when they are gone"],
+			[true, 3, 1, 1, "back at once they don't start it again"], [true, 10, 2, 1, "but a little later"]]:
+		p.f.places["us hill"] = 3 if part[0] else 0
+		p.run(part[1])
+		same([p.shown("sound").size(), p.shown("sound_end").size()], [part[2], part[3]], part[4])
+
+
 func test_the_music_log_stays_small() -> void:
 	var p := play({"music": {"calm": {"files": ["a.ogg", "b.ogg"], "for": "battle"}}, "events": {"a": {"when": {"after": "0:01"}, "do": [{"repeat": [{"next_track": true}, {"music": "calm"}, {"music": "calm", "after": true}], "times": 100}]}}})
 	p.run(3)
@@ -2096,6 +2108,24 @@ func test_goals() -> void:
 	var before := p.screens.size()
 	p.run(2)
 	same(p.screens.size(), before, "silent after the end")
+
+
+## "Get everybody out": without a group it asks about all whom the players lead then, and one man isn't enough.
+func test_everybody_has_to_be_there() -> void:
+	for share in ["any", "half", "all"]:
+		var p := play({"ends_by": "events", "goals": {"out": {"do": "reach", "place": "hill", "share": share, "text": "Out"}}})
+		p.run(1)
+		var ours: Array = p.e.s.groups.keys().filter(func(n: String) -> bool: return p.e.s.groups[n].side == "west" and p.e.about_group(n).get("owner") == "player")
+		check(not ours.is_empty(), "somebody is led by the players")
+		p.f.places["west hill"] = 1
+		for n in ours:
+			p.f.places[n + " hill"] = 1 if n == ours[0] else 0
+		p.run(2)
+		same(p.e.report().goals.out, "done" if share == "any" else "open", "one man, %s of %s" % [share, ours])
+		for n in ours:
+			p.f.places[n + " hill"] = 100
+		p.run(2)
+		same(p.e.report().goals.out, "done", "all are there, " + share)
 
 
 ## "Hold the mill, or go home?" Nobody knows before whether the second goal will be there. So it doesn't hold up the victory

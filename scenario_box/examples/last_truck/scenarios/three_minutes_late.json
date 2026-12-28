@@ -1,6 +1,7 @@
 {
   "format": 1,
   "version": "0.1",
+  "desk": { "demo": "three_minutes_late" },
   "title": "@three_minutes_late.title",
   "about": "@three_minutes_late.about",
   "minutes": 13,
@@ -326,6 +327,7 @@
   },
   "events": {
     "trucks_line_up": {
+      "name": "As many trucks as came home",
       "folder": "Start",
       "when": { "after": "0:01" },
       "do": [
@@ -442,6 +444,7 @@
       "do": [{ "talk": "five_minutes" }]
     },
     "whistle": {
+      "name": "The train whistles, and waits",
       "folder": "The train's clock",
       "when": { "all": [{ "ran_out": "train_left" }, { "not": { "value": "long_way" } }] },
       "do": [
@@ -509,6 +512,7 @@
       ]
     },
     "block_falls": {
+      "name": "The wall on the short road",
       "folder": "The short road",
       "when": {
         "all": [

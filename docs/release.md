@@ -33,6 +33,16 @@ State: December 27, 2026. **Not ready.**
 - [ ] Each one starts, shows what it is there for, and comes to an end without a fault. Three were played to an end on December 27, as they were that day: *The Quiet Road*, *The Sallow Bridge* and *One More Trip*.
 - [x] The way from a won mission to the next one of the campaign (December 27).
 - [ ] Save in the middle and go on, with goals and talks as they were.
+- [ ] Two faults of December 24 were mended and have to be seen gone: countdowns ran out too early from the second battle on, and W, A, S, D, Q and E moved the camera behind the briefing.
+- [ ] "Start over" gives the same mission once more, and so does its fresh map.
+
+### What can be heard
+
+Noises, recordings, queues of music and sounds around were only measured until now (December 28). Nobody has listened to them.
+
+- [ ] A person has listened to `sound_demo` in the Test Range, in the game: everything is heard, voices are understood beside the rest and beside the game's own sounds, and nothing is unpleasant.
+- [ ] Sounds stop in the pause menu, after "Start over" and on the way to the main menu, as they should.
+- [ ] A maker drops recordings of their own onto the window in the game, and they arrive.
 
 ### What belongs to the player
 
@@ -50,22 +60,25 @@ One PC can show these, with one person alone in a private lobby. **Opening a lob
 - [ ] The game is ended by force in the middle of a match. After the next start the menu is there, and a mission can be played.
 - [ ] After each of these, the player's saves and their saved war are the same, byte for byte.
 - [ ] After each of these, a battle alone runs, and the game doesn't think it is still online. On December 24 it did. That was mended, but not tried again.
-- [ ] A lobby of the game's own, private, opens and starts a match as it does without the Box.
+- [ ] A lobby of the game's own, private, opens and starts a match as it does without the Box. With "Playing together (experimental)" switched off in Options, too.
 
 These need a second person with a PC and a Steam account of their own, so they stay untried unless there is such an evening. They don't hold 0.1.0 up, but the texts have to say that nobody has seen them:
 
 - Somebody joins, gets the scenario and plays to the end.
+- Somebody on the way in changes their mind: "Back to the lobby" is there until the map loads, and it works.
 - Somebody who joined leaves, or loses the connection, and goes back in.
 - The host leaves, or their game crashes, while somebody else is in the match: that person gets back to the menu.
+- The host ends the battle: whoever joined is back in the lobby and reads why.
 - The saves and the saved war of somebody who joined are as before.
 
 ### The release
 
-- [ ] The version of our mod manager that the Box and its guide speak of is out **before** the Box. 0.6.1 is out and installs makers' files. That it shows them as add-ons, and says when the Box is missing or too old, comes with the version after it.
-- [ ] The Box knows the number of its own page on Nexus Mods, because the texts for makers' pages lead there. So the page is begun, unseen, before the file is made.
+- [ ] Everything the Box says about our mod manager is true for the version that is out by then. For makers' files that is so: 0.6.1 installs them, and only the add-on label comes with 0.6.2. Each tip in `screens/tips.gd` still has to be compared with it.
+- [ ] The Box knows the number of its own page on Nexus Mods (`BOX_PAGE` in `scenario_box/share/packer.gd`), because the texts for makers' pages lead there. So the page is begun, unseen, before the file is made.
 - [ ] The format holds: every mission that works in 0.1.0 has to go on working after it.
 - [ ] `README.md`, `README-players.txt` and the page on Nexus Mods say what works and what was never tried, with pictures from the game.
 - [ ] The mark of this version of Defilade is in `TRIED` in `care/health.gd` ([after an update](after-an-update.md)).
+- [ ] Every sound, picture and font that isn't ours is named in `README.md` with its licence.
 - [ ] `python3 dev/check.py` and the checks on GitHub pass for the commit that goes out.
 - [ ] The file that is uploaded is, byte for byte, the one that was tried in the game. Our mod manager's safety check has looked at it, and what it says is true.
 - [ ] **The user has said yes to this release.**

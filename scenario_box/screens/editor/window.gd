@@ -79,6 +79,8 @@ func _as_shown(name: String) -> String:
 	for part in ["people", "groups", "places", "goals", "talks", "events", "values", "posts", "seats", "unit_types"]:
 		if desk.edits != null and mission.all_of(part).has(name):
 			return desk.title_of("%s.%s" % [part, name])
+	if desk.edits != null and name in mission.stages():
+		return mission.shown("stage", name)
 	return _say("field." + name) if look.words.has("map.field." + name) else name
 
 
@@ -139,6 +141,11 @@ var last_try: RefCounted:
 		if last_try == null:
 			last_try = _put_in("last_try")
 		return last_try
+var lesson: RefCounted:
+	get:
+		if lesson == null:
+			lesson = _put_in("lesson")
+		return lesson
 var leads: RefCounted
 var mend: RefCounted:
 	get:
@@ -1608,7 +1615,7 @@ func _save_now(then: Callable) -> void:
 			ask_people(_say("saved.too_much"), _say("saved.too_much_text", {"why": files.too_much}), [[_say("close"), Callable()]])
 		else:
 			# The Scenarios page refuses a mission with a mistake in it, so nobody is sent there for nothing.
-			var wrong := _mission_found().filter(func(f: Dictionary) -> bool: return f.level == "error")
+			var wrong := _mission_found().filter(func(f: Dictionary) -> bool: return f.level == "error" and not f.get("goes_on", false))
 			_mission_errors = wrong.size()
 			if wrong.is_empty():
 				toast(_say("saved.done"))
@@ -2117,7 +2124,7 @@ func _draw_tile(on: Control, which: String, kind: String) -> void:
 	on.draw_rect(paper, symbols.paper())
 	var middle := paper.get_center()
 	if which == "groups":
-		symbols.group(on, {"kind": kind, "side": desk.side}, middle, 0.35)
+		symbols.group(on, {"kind": mission.kind_of_unit(kind), "side": desk.side}, middle, 0.35)
 		return
 	var layer: String = "places" if which in ["areas", "routes"] else which
 	var entry: Dictionary = desk.map_data.fresh(layer, "path" if which == "routes" else kind, Vector2.ZERO)
@@ -2650,8 +2657,9 @@ func choose_thing(id: String, spot := "") -> void:
 		set_work("mission" if mission.part_of(id) != "" else "map")
 	stop_picking()
 	desk.choose([id])
-	if spot != "":
-		desk.spots = [spot]
+	# The trigger that is open already: from now on Del means all of it, no longer the step that was chosen in it.
+	if spot != "" or not desk.spots.is_empty():
+		desk.spots = [spot] if spot != "" else []
 		desk.chosen_changed.emit()
 	if not desk.has_sheet(desk.layer):
 		look_at_thing(id)
@@ -4469,6 +4477,9 @@ func _open_menu(at: Vector2, p: Vector2) -> void:
 			place_here.offer(add, Rect2(view.get_global_position() + at, Vector2.ZERO), p)
 		add.call("menu.all", "Ctrl+A", desk.choose_all)
 	elif desk.work == "mission" and mission.row_of(desk.thing_at(p, 9.0 / view.zoom)) in ["", "areas"] and not desk.is_outside(p):
+		# Whoever clicks a house in a town means the house, although the whole town is an area.
+		if not (desk.chosen.size() == 1 and desk.is_just_a_building(desk.chosen[0])):
+			place_here.offer_building(add, Rect2(view.get_global_position() + at, Vector2.ZERO), p)
 		add.call("menu.place_here", "", func() -> void:
 			desk.choose([])
 			_open_menu(at, p))
@@ -4979,7 +4990,10 @@ func _start_card(one: Dictionary, copy_: bool) -> Button:
 	text.offset_right = -10
 	text.add_child(look.paragraph(called, 1 if copy_ else 2, 16, look.INK, 560))
 	if copy_:
-		text.add_child(look.paragraph(one.about, 2, 13, look.FAINT))
+		# Here somebody looks for a thing to learn from. The story comes once it is open.
+		var shows: String = "page.demo." + str(one.name)
+		var words: String = look.say("page.demo_shows", {"what": look.say(shows)}) if look.words.has(shows) else one.about
+		text.add_child(look.paragraph(words, 2, 13, look.FAINT))
 	else:
 		text.add_child(look.paragraph(Time.get_datetime_string_from_unix_time(one.date + Time.get_time_zone_from_system().bias * 60, true).left(16), 1, 12, look.FAINT))
 	made.add_child(text)
@@ -5152,6 +5166,18 @@ func _take_map(code: String, survey: Dictionary) -> void:
 
 
 ## Daylight or dusk, from the panel of the map and from Ctrl+K.
+## Whether this map can be seen by day and at dusk.
+func has_light() -> bool:
+	return desk.map_data.in_light(str(_table(desk.edits.scenario.get("map")).get("code", "")), true) != ""
+
+
+## The choice between the two, for both sides of the editor.
+func light_row() -> Control:
+	var light: Control = parts.choice([[false, _say("light.day_short")], [true, _say("light.dusk_short")]], desk.map_data.is_dusk(str(_table(desk.edits.scenario.get("map")).get("code", ""))), set_dusk, true)
+	light.tooltip_text = _say("light.tip")
+	return parts.pair(_say("light.title"), light)
+
+
 func set_dusk(on: bool) -> void:
 	if not desk.set_dusk(on):
 		toast(_say("light.none"))
@@ -5226,7 +5252,7 @@ func _say_not_yet(text: String) -> void:
 	_problem_box.visible = true
 	var answers := [[_say("walk.stay"), Callable()]]
 	var step: String = first_steps.next()
-	var wrong := found.filter(func(f: Dictionary) -> bool: return f.level == "error")
+	var wrong := found.filter(func(f: Dictionary) -> bool: return f.level == "error" and not f.get("goes_on", false))
 	if step in first_steps.NEEDED:
 		# What stands in the way of a later step would only confuse here.
 		text = _say("problem.no_map") if step == "map" else _say("next.short", {"what": first_steps.called(step)}) + "\n\n" + first_steps.about(step)
@@ -5274,7 +5300,7 @@ func dry_run(test := "", back := {}) -> void:
 	if not dry.on:
 		_fill_top()
 		check()
-		var wrong := found.filter(func(f: Dictionary) -> bool: return f.level == "error")
+		var wrong := found.filter(func(f: Dictionary) -> bool: return f.level == "error" and not f.get("goes_on", false))
 		_say_not_yet(wrong[0].text if not wrong.is_empty() else "")
 		return
 	desk.choose([])

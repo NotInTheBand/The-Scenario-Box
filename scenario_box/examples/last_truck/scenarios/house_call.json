@@ -1,6 +1,7 @@
 {
   "format": 1,
   "version": "0.1",
+  "desk": { "demo": "house_call" },
   "title": "@house_call.title",
   "about": "@house_call.about",
   "minutes": 13,
@@ -331,6 +332,7 @@
       "do": [{ "talk": "overheard" }]
     },
     "smoke_orsa": {
+      "name": "Smoke at Orsa",
       "folder": "Buttons for the player",
       "when": {
         "all": [
@@ -345,6 +347,7 @@
       "do": [{ "use": "smoke_comes", "at": "orsa_west" }]
     },
     "smoke_school": {
+      "name": "Smoke at the school",
       "folder": "Buttons for the player",
       "when": {
         "all": [
@@ -438,6 +441,7 @@
       "note": "She comes out only now. Before, her guards would be shooting at somebody whom nothing can hurt"
     },
     "they_stay": {
+      "name": "They give the doctor time",
       "folder": "At the school, a choice",
       "when": { "value": "stay" },
       "do": [
@@ -466,6 +470,7 @@
       ]
     },
     "they_rush": {
+      "name": "They leave in a hurry",
       "folder": "At the school, a choice",
       "when": { "value": "rush" },
       "do": [
@@ -522,6 +527,7 @@
       "do": [{ "fail": "bring_out" }, { "end": "lost", "why": "@house_call.truck_stood" }]
     },
     "home": {
+      "name": "Home with the doctor",
       "folder": "Endings",
       "when": {
         "all": [

@@ -820,9 +820,9 @@ func show(message: Dictionary) -> bool:
 			var one := _table(_table(_table(_play.get("data")).get("sounds")).get(message.get("sound")))
 			effects.play(message, one, _sounds_of(one), _lengths_of(one))
 		"sound_moves":
-			around.move(message)
+			effects.move(message)
 		"sound_end":
-			around.end(message)
+			effects.end(message)
 		"ask":
 			_asked = message
 			_ask(message)

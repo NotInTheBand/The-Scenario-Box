@@ -19,7 +19,9 @@ class Heard:
 	func play(message: Dictionary, entry: Dictionary, sounds: Array, with_battle := true) -> void:
 		played.append({"message": message, "entry": entry, "sounds": sounds, "with_battle": with_battle})
 	func end(message: Dictionary) -> void:
-		ended.append(message.n)
+		ended.append(message.get("n", message.get("sound")))
+	func move(_message: Dictionary) -> void:
+		pass
 
 
 func check(ok: bool, what: String) -> void:
@@ -126,6 +128,12 @@ func test_which_files() -> void:
 	check(out.keys() == ["a", "b", "c"], "only those with a kind, each once: %s" % [out.keys()])
 	check(out.b.kind == "shot" and out.c.loops and not out.a.loops, "by the first that has it, and what goes on is known")
 	check(clips.with_kind(null, kinds).is_empty(), "nothing at all")
+	var twice: Dictionary = clips.with_kind({"horn": {"file": "a", "kind": "alarm"}, "siren": {"file": "a", "kind": "alarm", "repeat": true}}, kinds)
+	check(twice.a.loops and not twice.a.has("also"), "played once here and without end there, it keeps its ends")
+	var all := {"a": {"kind": "alarm", "level": -20.0, "loops": false}}
+	clips.both(all, twice)
+	clips.both(all, {"a": {"kind": "shot", "level": -16.0, "loops": false}})
+	check(all.a.loops and all.a.also and all.a.kind == "alarm", "the same across missions")
 
 
 func test_never_the_same_twice() -> void:
@@ -167,6 +175,40 @@ func test_not_too_many() -> void:
 	made[0].step(20.0)
 	check(made[0].play(message(53, 20.0, 29.0), entry(), [10], [3.0]), "and later there is room again")
 	check(made[0].play(message(54, 1.0, 1.0), entry(), [10], [3.0]) and made[1].played.size() == most + 3, "what was over before isn't played")
+	made[1].free()
+
+
+func test_steady_fire() -> void:
+	for vary in [0, 4, 10]:
+		var made := new_effects()
+		var last := 0.0
+		var hole := 0.0
+		for i in 100:
+			made[0].step(i * 0.1)
+			if made[0].play(message(i + 1, i * 0.1, 30.0), entry({"kind": "shot", "vary": vary}), [10, 20], [2.0, 2.0]):
+				hole = maxf(hole, i * 0.1 - last)
+				last = i * 0.1
+		check(hole < 0.25 and last > 9.7, "never silent for long, with %d%%: %.1f s, the last at %.1f" % [vary, hole, last])
+		made[1].free()
+
+
+func test_what_the_story_stops() -> void:
+	var made := new_effects()
+	var alarm := entry({"kind": "alarm"})
+	var most := int(kinds.alarm.at_once)
+	var said := func(n: int, more := {}) -> Dictionary: return message(n, made[0]._now).merged({"sound": "a%d" % n, "spot": [n * 10.0, 0.0, 0.0]}, true).merged(more, true)
+	for i in most:
+		made[0].play(said.call(i + 1), alarm, [10], [60.0])
+	check(made[0]._going.size() == most, "all of them are heard")
+	made[0].end({"m": "sound_end", "sound": "a1", "at": [5, 5]})
+	check(made[0]._going.size() == most, "at another place it goes on")
+	made[0].move({"m": "sound_moves", "n": 1, "spot": [300.0, 0.0, 0.0]})
+	check(made[0]._going[0].spot.x == 300.0 and made[0]._going[1].spot.x == 20.0, "one goes along with somebody")
+	made[0].end({"m": "sound_end", "sound": "a1", "fade": 2.0})
+	check(made[0]._going.size() == most - 1 and made[1].ended == ["a1", "a1"], "it makes room, and the player hears of both")
+	check(made[0].play(said.call(9, {"loudness": 5}), alarm, [10], [60.0]), "so even a soft one is heard")
+	made[0].end({"m": "sound_end", "sound": "", "fade": 0.0})
+	check(made[0]._going.is_empty(), "all of them")
 	made[1].free()
 
 

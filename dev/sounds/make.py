@@ -148,7 +148,7 @@ def fire(rng):
     for _ in range(170):                                          # crackling
         size = int(rng.uniform(0.004, 0.03) * RATE)
         crack = rng.normal(size=size) * np.exp(-np.arange(size) / size * 7)
-        drop_in(made, crack * rng.uniform(0.2, 1.0) ** 3 * 2.2, int(rng.integers(made.size)))
+        drop_in(made, crack * rng.uniform(0.2, 1.0) ** 3 * 0.9, int(rng.integers(made.size)))
     return made / np.max(np.abs(made)) * 0.6
 
 
@@ -178,6 +178,29 @@ def static(rng):
     return at_ease(made, 0.45)
 
 
+EVEN = -20.0       # LUFS: how loud each of them is, so that 100 % in the editor means the same for all
+KNEE, MOST = 0.45, 0.66      # above the one peaks are pressed together, and none gets over the other
+
+
+def loudness(sound):
+    """In LUFS, as ffmpeg measures it."""
+    said = subprocess.run(["ffmpeg", "-nostats", "-f", "s16le", "-ar", str(RATE), "-ac", "1", "-i", "-", "-af", "ebur128", "-f", "null", "-"],
+        input=(sound * 32767).astype("<i2").tobytes(), capture_output=True, check=True).stderr.decode()
+    return float(said.split("Summary:")[1].split("I:")[1].split()[0])
+
+
+def even(sound):
+    """As loud as the others. Every point is changed by itself, so what fits together at its ends still does."""
+    strong = MOST / np.max(np.abs(sound))
+    made = sound * strong
+    for _ in range(6):
+        strong *= 10 ** ((EVEN - loudness(made)) / 20)
+        size = np.abs(sound * strong)
+        size = np.where(size > KNEE, KNEE + (MOST - KNEE) * np.tanh((size - KNEE) / (MOST - KNEE)), size)
+        made = np.sign(sound) * size
+    return made
+
+
 ALL = {"rain": (rain, 1), "wind": (wind, 1), "crickets": (crickets, 1), "thunder": (thunder, 3), "guns": (guns, 3), "siren": (siren, 1), "bell": (bell, 1),
     "water": (water, 1), "fire": (fire, 1), "birds": (birds, 1), "static": (static, 2)}
 
@@ -189,7 +212,7 @@ def main():
     folder.mkdir(parents=True, exist_ok=True)
     for number, (name, (make, count)) in enumerate(ALL.items()):
         for i in range(count):
-            made = make(np.random.default_rng([number, i]))
+            made = even(make(np.random.default_rng([number, i])))
             path = folder / (name + ("_%d" % (i + 1) if count > 1 else "") + ".ogg")
             subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "s16le", "-ar", str(RATE), "-ac", "1", "-i", "-", "-map_metadata", "-1", "-fflags", "+bitexact",
                 "-flags:a", "+bitexact", "-c:a", "libvorbis", "-q:a", "1", str(path)], input=(made * 32767).astype("<i2").tobytes(), check=True)

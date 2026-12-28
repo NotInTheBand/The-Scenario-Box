@@ -20,7 +20,7 @@ func say(key: String, values := {}) -> String:
 
 func fill(all: VBoxContainer) -> void:
 	_bars.clear()
-	var ids: Array = media.mission.ids("music")
+	var ids: Array = media.mission.ids_of("music")
 	all.add_child(media.look.paragraph(say("music.none_yet" if ids.is_empty() else "queue.about"), 4, 15 if ids.is_empty() else 14, media.look.SOFT))
 	for id in ids.slice(0, MOST_SHOWN):
 		_row(all, id)

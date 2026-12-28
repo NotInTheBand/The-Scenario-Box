@@ -73,6 +73,7 @@ const SAID := [
 	["Nothing asks what was answered here, so it makes no difference.", "answers_unheard"],
 	["Exactly one choice needs \"otherwise\": true, for when nobody answers.", "no_usual"],
 	["Somebody speaks here, but there is no \"text\" to read for those who play without sound.", "only_voice"],
+	["There is no sound file %s in this pack.", "no_sound_file"],
 	["Nothing ever plays this music.", "music_never"],
 	["Nothing ever plays this sound.", "sound_never"],
 	["\"all\" means every sound. Give this another name.", "sound_all"],

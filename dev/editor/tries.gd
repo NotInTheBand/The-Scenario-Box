@@ -4853,7 +4853,12 @@ func _in_the_mission() -> void:
 	for part in _example():
 		edits.set_part([part], _example()[part])
 	w.set_work("mission")
-	w._mission_sheet.media.open_tab = "voices"         # the page keeps the tab that was open last
+	var media: Control = w._mission_sheet.media
+	media.open_tab = "voices"         # the page keeps the tab that was open last
+	var voices: RefCounted = media.tab("voices")
+	voices._out = false               # and what was being spoken: as long as that is open, new files are clips for lines
+	voices._who = ""
+	voices.again.clear()
 	await t._wait(0.3)
 	await layer("triggers")
 	await t._wait(0.1)
@@ -5271,7 +5276,11 @@ func _how_they_talk() -> void:
 	await t._wait(0.1)
 	ok("a person gets noises of their own, and says something at once", mission.entry("people.riker").get("noise") == "robot" and w.sound.is_noise())
 	await t.shot("69b-a-person-and-their-noises")
-	mission.change("people.bird", {"noise": "robot", "noise_pitch": usual.pitch + 5})
+	mission.change("people.bird", {"noise": "robot"})
+	await t._wait(0.1)
+	ok("whoever gets the same kind gets another pitch by themselves", talking.sounds_like("bird") == "" and talking.voice_of("bird").kind == "robot")
+	mission.change("people.riker", {"noise_pitch": usual.pitch})
+	mission.change("people.bird", {"noise_pitch": usual.pitch + 5})
 	await t._wait(0.1)
 	ok("two who sound almost alike are named", _texts(w._right).contains(say("talking.like", {"who": "Bird"})) and talking.sounds_like("bird") == "riker")
 	mission.change("people.bird", {"noise": "squeak"})
@@ -5313,6 +5322,7 @@ func _music_queue() -> void:
 	if not w.files.is_mine():
 		w.files.save(edits.scenario)
 	edits.set_part(["music"], {})
+	edits.set_part(["sounds"], {})             # they stand in the same row
 	await layer("music")
 	sheet.media.show_tab("music")
 	var media: Control = sheet.media
@@ -5324,7 +5334,7 @@ func _music_queue() -> void:
 	ok("three files dropped onto the music make one queue", mission.entry(id) == {"files": ["media/drums.ogg", "media/brass.ogg", "media/low_strings.ogg"]} and id == "music.drums")
 	w.get_window().files_dropped.emit(PackedStringArray([pc.path_join("alarm.ogg")]))
 	await _files_are_in()
-	ok("one more goes to the chosen one", music.tracks(mission.entry(id)).size() == 4 and mission.ids("music").size() == 1)
+	ok("one more goes to the chosen one", music.tracks(mission.entry(id)).size() == 4 and mission.ids("music").filter(func(one_: String) -> bool: return one_.begins_with("music.")).size() == 1)
 	edits.undo()
 	ok("which can be undone", music.tracks(mission.entry(id)).size() == 3)
 	await t._wait(0.2)
@@ -5390,8 +5400,17 @@ func _music_queue() -> void:
 	await t._wait(4.5)
 	ok("and how it goes over", w.sound.music_now() == "media/brass.ogg")
 	mission.change(id, {"fade": null, "loudness": 40})
-	await t._wait(0.5)
-	ok("a new loudness is heard at once", absf(w.sound.music_loudness_now() - 40.0) < 1.0)
+	ok("a new loudness is heard at once", await _until(func() -> bool: return absf(w.sound.music_loudness_now() - 40.0) < 1.0))
+	music.drop_track(id, music.tracks(mission.entry(id)).find(w.sound.music_now()))
+	await t._wait(0.2)
+	ok("a track that is taken out ends, and the next one begins", music.hears() == id and w.sound.music_now() in music.tracks(mission.entry(id)))
+	edits.undo()
+	mission.remove([id])
+	await t._wait(0.2)
+	ok("music that is deleted is silent", music.hears() == "" and w.sound.music_now() == "")
+	edits.undo()
+	desk.choose([id])
+	await t._wait(0.2)
 	var folder: String = w.files.folder
 	var brass: Dictionary = media.tab("files").levels_of("media/brass.ogg")
 	media.tab("files")._levels["%s %d %d" % [folder.path_join("media/drums.ogg"), FileAccess.get_size(folder.path_join("media/drums.ogg")), FileAccess.get_modified_time(folder.path_join("media/drums.ogg"))]] = \
@@ -6050,6 +6069,22 @@ func _voices() -> void:
 	await t.shot("69-changed")
 	await t.push(say("lines.still_fits"))
 	ok("or the maker says that it still fits", voices._lines.state(voices.lines()[0], voices.noted().said) == "there")
+	# Somebody else says it now, so its clip has the wrong voice.
+	var state_now := func() -> String: return voices._lines.state(voices.lines()[0], voices.noted().said)
+	var first: Dictionary = voices.lines()[0]
+	var from: String = first.who
+	edits.put_in("talks." + first.part[1], "lines.%d.who" % first.at, "orlov")
+	media.fill()
+	await t._wait(0.1)
+	ok("a line that somebody else says now counts as changed", state_now.call() == "changed" and voices.lines()[0].was == from and _texts(sheet).contains(say("clips_out.other_person", {"name": voices.who_says({"who": from})})))
+	await t.push(say("lines.still_fits"))
+	ok("that can be fine, too", state_now.call() == "there" and voices.noted().who[first.voice] == "orlov")
+	edits.rename("people.orlov", "orloff")
+	ok("another name for a person changes nothing", state_now.call() == "there" and voices.noted().who[first.voice] == "orloff")
+	edits.undo()
+	edits.undo()
+	edits.undo()
+	ok("back again", state_now.call() == "there" and voices.lines()[0].who == from)
 	# One long recording with all that is missing.
 	# As an .aiff, which stands for all kinds that are unpacked first.
 	var one: String = pc.path_join("orlov all.aiff")
@@ -6266,6 +6301,7 @@ func _voices_by_keys() -> void:
 		await t._wait(0.05)
 	voices._out = false
 	voices._who = ""
+	ok("one sound with a name of its own is no voice again", not voices.takes([pc.path_join("better.wav")]))
 	ok("it has the new clip, and waits no more", voices.lines()[0].voice != was.voice and voices._lines.state(voices.lines()[0], voices.noted().said) == "there")
 
 

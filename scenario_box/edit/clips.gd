@@ -15,19 +15,31 @@ const APART := 6.0                  # dB, so much softer all tracks may get for 
 const WORTH_IT := 0.12              # shorter silence stays
 
 
-## An entry for this recording: {"gain", "from", "to"}, each only if it changes something. `levels` comes from
-## `loudness_over_time` in media.gd with STEP, `peak` is the loudest moment in dB.
-static func evened(levels: PackedFloat32Array, peak: float, seconds: float) -> Dictionary:
+## An entry for this recording: {"gain", "from", "to"}, each only if it changes something. `about` has "levels",
+## "peak" and "peaks" from `loudness_over_time` in media.gd with STEP. Only what stays counts for how loud it gets: the click of
+## the button before the first word is cut off, so it may not keep the voice soft.
+static func evened(about: Dictionary, seconds: float) -> Dictionary:
 	var out := {}
-	var part := speech(levels, seconds)
+	var part := speech(about.levels, seconds)
+	var stays := within(about, part.x, part.y)
 	if part.x > 0.0:
 		out["from"] = snappedf(part.x, 0.01)
 	if part.y < seconds:
 		out["to"] = snappedf(part.y, 0.01)
-	var gain := gain_for(levels, peak)
+	var gain := gain_for(stays.levels, stays.peak)
 	if absf(gain) >= 1.0:
 		out["gain"] = gain
 	return out
+
+
+## What is heard of a recording between these two times: {"levels", "peak"}. Without "peaks" the loudest moment of all counts.
+static func within(about: Dictionary, from: float, to: float) -> Dictionary:
+	var first := maxi(0, floori(from / STEP + 0.001))
+	var last := ceili(to / STEP - 0.001)
+	var peaks: PackedFloat32Array = about.get("peaks", PackedFloat32Array()).slice(first, last)
+	if peaks.is_empty():
+		return {"levels": about.levels, "peak": about.peak}
+	return {"levels": about.levels.slice(first, last), "peak": Array(peaks).max()}
 
 
 ## Where somebody speaks: from x to y, in seconds. Everything if silence can't be told from the rest.

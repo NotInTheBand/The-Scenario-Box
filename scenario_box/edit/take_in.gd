@@ -64,8 +64,10 @@ func from_file(path: String) -> Dictionary:
 	if stream != null and stream.get_length() <= MOST_SPOKEN:
 		var about := {}
 		var levels: PackedFloat32Array = media.loudness_over_time(stream, clips.STEP, about)
-		out.evened = clips.evened(levels, about.get("peak", 0.0), stream.get_length())
-		out.soft = clips.stays_soft(levels, about.get("peak", 0.0))
+		var heard := {"levels": levels, "peak": about.get("peak", 0.0), "peaks": about.get("peaks", PackedFloat32Array())}
+		out.evened = clips.evened(heard, stream.get_length())
+		var stays: Dictionary = clips.within(heard, out.evened.get("from", 0.0), out.evened.get("to", stream.get_length()))
+		out.soft = clips.stays_soft(stays.levels, stays.peak)
 	return out
 
 

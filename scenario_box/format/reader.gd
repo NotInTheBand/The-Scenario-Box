@@ -100,15 +100,20 @@ func open(from: String) -> bool:
 	return true
 
 
-func say(level: String, file: String, where: String, text: String, near := "") -> void:
+## `goes_on`: a mistake for the maker that keeps nobody from playing, such as a sound or picture that is missing.
+func say(level: String, file: String, where: String, text: String, near := "", goes_on := false) -> void:
 	if found.is_empty():
 		_wrong_files = {}
-	# Remarks can't push out mistakes: every file with an error keeps one, or it would count as good.
-	if found.size() >= MOST_FOUND and (level != "error" or _wrong_files.has(file)):
+	# Remarks can't push out mistakes: every file with an error keeps one, or it would count as good. A mistake that keeps nobody
+	# from playing is like a remark here.
+	var stops := level == "error" and not goes_on
+	if found.size() >= MOST_FOUND and (not stops or _wrong_files.has(file)):
 		return
-	if level == "error":
+	if stops:
 		_wrong_files[file] = true
 	var f := {"level": level, "file": file, "where": where, "text": text}
+	if goes_on:
+		f["goes_on"] = true
 	if near != "":
 		f["near"] = near
 	found.append(f)
@@ -492,12 +497,22 @@ func line_seconds(line: Dictionary) -> float:
 	if voice > 0.0:
 		return voice + 0.3
 	var say_ = line.get("say", "")
-	var letters: int = say_.length() if not say_.begins_with("@") else 0
+	var letters: int = letters_of(say_) if not say_.begins_with("@") else 0
 	for table in texts.values() + [extra]:
 		var t = table.get(key_of(say_))
 		if t is String:
-			letters = maxi(letters, t.length())
+			letters = maxi(letters, letters_of(t))
 	return seconds_for(letters)
+
+
+## How many letters there are to read. A Chinese, Japanese or Korean sign takes as long as two, or such a line would be gone too soon.
+static func letters_of(text: String) -> int:
+	if text.to_utf8_buffer().size() < text.length() * 2:
+		return text.length()             # most texts, without a look at each letter
+	var signs := 0
+	for i in text.length():
+		signs += int(text.unicode_at(i) >= 0x3040 and text.unicode_at(i) <= 0xD7FF)
+	return text.length() + signs
 
 
 ## How long so many letters stay.

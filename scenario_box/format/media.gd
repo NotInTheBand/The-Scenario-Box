@@ -4,7 +4,7 @@ extends RefCounted
 ## through here first, and only one that is made as usual goes on. Nothing is loaded through the engine's own `load`.
 
 const PICTURE := 512                    # a face is shown much smaller than this
-const MOST_KEPT := 64 * 1024 * 1024     # sounds that stay in memory, all together
+const MOST_KEPT := 128 * 1024 * 1024    # sounds that stay in memory, all together: a queue of twenty songs. One that is read again as it begins holds up the battle for a moment
 const MOST_HEAD := 512 * 1024           # what stands before the sound itself: title, maker, how it is packed
 const MOST_SETUP := 64 * 1024           # the tables for unpacking. The usual programs stay below 10 KB
 const MOST_PARTS := 600000              # the pieces a sound is cut into. An hour has about 300,000

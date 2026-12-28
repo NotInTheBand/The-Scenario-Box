@@ -1,7 +1,7 @@
 extends CanvasLayer
 ## The briefing: what is known before the battle begins. The battlefield stands ready behind it and waits.
 ##
-## `briefing`: scenario (its title), cover (a Texture2D, or null), facts (one line, may be ""), plan (see plan.gd), lines: [{name, text, colour, spot, picture, soldier, by, voice}]
+## `briefing`: scenario (its title), facts (one line, may be ""), plan (see plan.gd), lines: [{name, text, colour, spot, picture, soldier, by, voice}]
 ##   (`picture` a Texture2D or null, `voice` a sound or null),
 ##   goals: [{text, optional}], troops: how the groups of this player are called, one text
 ## `reading`: it is only read, in a lobby. Then nothing begins from here.
@@ -39,20 +39,8 @@ func _ready() -> void:
 	var over: String = look.say("briefing.title")
 	if briefing.get("facts", "") != "":
 		over += "   ·   " + briefing.facts
-	var head: HBoxContainer = look.head(briefing.get("scenario", ""), over)
-	all.add_child(head)
+	all.add_child(look.head(briefing.get("scenario", ""), over))
 	all.add_child(look.gap(22))
-	if briefing.get("cover") != null:
-		# It stands on the upper edge of the sheet with the words, and takes no room from them.
-		var place: Control = look.gap(0, 190)
-		var stands: Control = look.stand(briefing.cover)
-		stands.set_anchors_preset(Control.PRESET_FULL_RECT)
-		stands.offset_left = -26               # beside the cut corner
-		stands.offset_right = -26
-		stands.offset_top = -36
-		stands.offset_bottom = 22
-		place.add_child(stands)
-		head.add_child(place)
 
 	var middle: HBoxContainer = look.row(48)
 	middle.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -79,7 +67,7 @@ func _ready() -> void:
 	var goals: Array = briefing.get("goals", [])
 	if not goals.is_empty():
 		_head(told, "briefing.goals")
-		for goal in goals:
+		for goal in look.main_first(goals):
 			var row: HBoxContainer = look.row(12)
 			row.add_child(look.mark("open", look.GOLD, 18))
 			var both: VBoxContainer = look.column(1)

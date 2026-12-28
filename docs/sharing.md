@@ -31,6 +31,7 @@ Copying the unpacked folder into `mods` works as before. If a scenario lies ther
 | Same id, another maker | They are probably two different ones: replace, or **Keep both**. The second gets `_2` behind its id |
 | Made with a newer Box | Only if something in it can't be played here. Then one line says so, instead of a list of mistakes |
 | Needs mods that aren't there | Which ones, with their pages if the maker wrote them down. It can be added all the same |
+| The Box's own download, dropped here to update it | How to update it. None of the missions inside are offered |
 | A normal mod, program code, a wrong archive, a damaged file | What it is, and what to do with it |
 
 **Remove** is on the page beside the scenario, after one question. It can be put back for 30 days. Progress stays, also through updates, because it is kept by the pack's id.
@@ -54,7 +55,7 @@ If the same id is in `mods` too, the one added here counts, unless the one in `m
 
 **Publish** in the editor: under the mission's name on the right, as soon as the mission can be played, or with Ctrl+K. It asks for the name, the maker, what it is about, a picture for the page, and the version. The first is 0.1. From the second time on the next version is suggested, and the window also asks what is new and for the number of the page on Nexus Mods. If something changed since the last time and the number didn't, it asks for a higher one. Whether the mission can be played yet is said at the top, and never stops anybody.
 
-Of a single mission, what it is about is the text on the Scenarios page. Of a pack with several it is the `description` in `mod.json`, because each mission has a text of its own.
+Of a single mission, what it is about is the text on the Scenarios page. Of a pack with several it is the `description` in `mod.json`, because each mission has a text of its own. While nothing stands there, the window proposes the campaign's own text, or else the one of the mission it begins with (`about_all` in `packer.gd`).
 
 Out come, side by side in `shared/`:
 

@@ -64,10 +64,10 @@ func is_busy() -> bool:
 ## True once, when the last of them has been played. That can be found out a picture later: the time for one may be over
 ## just as the last run ends.
 func go_on() -> bool:
-	var until := Time.get_ticks_msec() + budget
+	var until := Time.get_ticks_usec() + budget * 1000
 	while is_busy():
-		_a_little()
-		if Time.get_ticks_msec() >= until:
+		_a_little(until if budget > 0 else 0)
+		if Time.get_ticks_usec() >= until:
 			break
 	if is_busy() or not _untold:
 		return false
@@ -76,7 +76,9 @@ func go_on() -> bool:
 	return true
 
 
-func _a_little() -> void:
+# Not longer than `until`, if that isn't 0. In a large mission each step takes a thousandth of a second, and 20 of them in every picture
+# made the editor stutter for seconds after each change.
+func _a_little(until: int) -> void:
 	if _run == null:
 		_now = _waiting.pop_front()
 		var wrong := mistakes(plans[_now], _reader)
@@ -90,6 +92,8 @@ func _a_little() -> void:
 			_run = null
 			return
 		_run.step()
+		if until > 0 and Time.get_ticks_usec() >= until:
+			return
 
 
 func mistakes(plan: Dictionary, reader: RefCounted) -> Array:

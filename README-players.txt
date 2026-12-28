@@ -6,7 +6,8 @@ An unofficial community project, not made by the developer of Defilade.
 
 THIS IS AN EARLY VERSION. Parts of it were only tried outside the game so far.
 Playing together is EXPERIMENTAL. It was never tried with a second person, so a match may not start, may differ
-between you, or may break off. If something goes wrong, leave through the pause menu.
+between you, or may break off. If something goes wrong, leave through the pause menu. You can switch playing together
+off in Options. Everything alone works as before.
 If you got it from somewhere other than https://github.com/NotInTheBand/The-Scenario-Box or a page that is linked there,
 it isn't from us.
 
@@ -16,7 +17,14 @@ Install
 1. Install Defilade Script Extender (DefiladeSE): https://www.nexusmods.com/defilade/mods/3
 2. Copy the folder "scenario_box" from this download into the "mods" folder beside Defilade.exe.
    Inside of it has to be mod.json, not another folder called scenario_box.
+   To find that folder: in Steam, right-click Defilade, then Manage, then Browse local files.
 3. Start the game. The main menu has a new button, "Scenarios".
+
+With our mod manager, Defilade Mod Management, add this .zip there instead of step 2 and turn it on: new mods start
+turned off.
+
+No "Scenarios" button in the main menu? Then DefiladeSE isn't installed, the folder "scenario_box" isn't directly in
+"mods", or the mod is turned off.
 
 To update, delete the old "scenario_box" folder first, then copy the new one.
 Your own scenarios and your progress are kept elsewhere and stay.
@@ -27,7 +35,8 @@ To remove it, delete the folder. The game's own files are never changed.
 Make a mission
 --------------
 In the game, choose "Scenarios", then "Build your own". A guided first mission shows the way, and F1 opens the guide.
-"Play it" tries your mission at once and brings you back to the editor. "Publish" makes a mod of it, one .zip for Nexus Mods or a friend.
+"Play it" tries your mission at once and brings you back to the editor. "Publish" makes a mod of it: one .zip for a
+friend or for Nexus Mods, with the text for its page. You do the upload yourself.
 
 The missions that come with this download are Demo Missions. They show what can be built, and you can open a copy of
 each in the editor to see how it was made. The missions to come are yours.
@@ -36,7 +45,8 @@ each in the editor to see how it was made. The missions to come are yours.
 Scenarios from others
 ---------------------
 In the game, choose "Scenarios", then "Add a scenario", and pick the .zip you downloaded, or drop it onto the window.
-You update and remove it there, too. Or unpack it and copy its folder into "mods", beside scenario_box.
+You update and remove it there, too. Our mod manager, Defilade Mod Management, can install the same .zip as a mod.
+Or unpack it and copy its folder into "mods", beside scenario_box.
 It holds only text, sounds and pictures. If one comes with other files, such as .gd or .dll, it is more than a
 scenario: only use it if you trust who made it.
 

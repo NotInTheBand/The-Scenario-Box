@@ -1,6 +1,7 @@
 {
   "format": 1,
   "version": "0.1",
+  "desk": { "demo": "borrowed_tank" },
   "title": "@tank.title",
   "about": "@tank.about",
   "minutes": 10,
@@ -222,6 +223,7 @@
     },
     "last_minute": { "kind": "battle", "lines": [{ "who": "brann", "say": "@tank.last_minute.1", "by": "radio" }] },
     "farm_alone": { "kind": "story", "lines": [{ "who": "okoro", "say": "@tank.farm_taken.1", "by": "radio" }] },
+    "on_foot": { "kind": "chatter", "lines": [{ "who": "okoro", "say": "@tank.on_foot.1", "by": "near" }] },
     "digging": {
       "kind": "chatter",
       "lines": [{ "who": "okoro", "say": "@tank.digging.1", "by": "near" }, { "who": "brann", "say": "@tank.digging.2", "by": "radio" }]
@@ -273,6 +275,7 @@
   },
   "events": {
     "rockets_hide": {
+      "name": "The rocket team picks a place",
       "folder": "Start",
       "when": { "after": "0:01" },
       "do": [
@@ -410,6 +413,20 @@
         }
       ]
     },
+    "on_foot": {
+      "name": "Up the ridge without the tank",
+      "folder": "The attack",
+      "note": "Without the tank nobody else would say anything on the way up",
+      "when": {
+        "all": [
+          { "after": "0:55", "since": "farm_taken" },
+          { "not": { "done": "take_ridge" } },
+          { "vehicles": "marigold", "at_most": 0 },
+          { "value": "smokes", "at_least": 1 }
+        ]
+      },
+      "do": [{ "talk": "on_foot" }]
+    },
     "idle": {
       "folder": "Reminders",
       "when": {
@@ -478,11 +495,13 @@
       ]
     },
     "stays": {
+      "name": "The tank stays",
       "folder": "Keep the tank or send it home",
       "when": { "value": "tank_stays" },
       "do": [{ "if": { "vehicles": "marigold", "at_least": 1 }, "then": [{ "talk": "stays" }] }]
     },
     "goes": {
+      "name": "The tank goes home",
       "folder": "Keep the tank or send it home",
       "note": "The tank drives home around the mines, on the side without the rocket team, and leaves its rockets behind",
       "when": { "all": [{ "value": "tank_goes" }, { "vehicles": "marigold", "at_least": 1 }] },

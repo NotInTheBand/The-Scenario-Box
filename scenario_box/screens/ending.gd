@@ -7,7 +7,6 @@ extends CanvasLayer
 ##   decided: [{asked, name, text}], the questions of the story and what was answered, or missing,
 ##   played: [{side, side_name, role, who, me}], who had which role, and results: {side: "won" or "lost"} if they were against each other, or missing,
 ##   scores ([{counter, text, have, need}], the counters as they stood) or missing, over ({campaign, found, all, unseen}, `campaign_over` in library.gd) or missing,
-##   cover (a Texture2D of the mission) or missing,
 ##   next (title of the next mission) or missing, next_is ({about, facts, chapter} as on the page, each may be missing), anew (title of the mission where the campaign stands, if "next" takes it back to here) or missing, warning (about the saved war) or missing, may (false: the host decides),
 ##   above (what the host did in Gods Eye View, as lines) or missing, keep (true: it can be kept as a scenario),
 ##   saved (battle time of a save one can go on from) or missing,
@@ -15,6 +14,7 @@ extends CanvasLayer
 ##   together (true: played with others, so all ways lead back to the lobby), testing (true: it was started from the editor),
 ##   helped (true: the host changed the battle in Gods Eye View)
 
+const MOST_GOALS := 20
 const MOST_ABOVE := 8
 const MOST_DECIDED := 3
 
@@ -36,7 +36,6 @@ var _scores := {}             # counter -> the label with how it stands
 var _numbers: VBoxContainer
 var _next: PanelContainer      # what comes next
 var _keep_says: Label
-var _cover: Control            # the mission's picture beside the headline, or null
 
 
 func _ready() -> void:
@@ -58,18 +57,8 @@ func _ready() -> void:
 	middle.add_child(sheet)
 	var all: VBoxContainer = look.column()
 	sheet.add_child(all)
-	var says := all
-	if ending.get("cover") != null and look.big < 1.3:
-		# As high as the headline and the reason are together.
-		var beside: HBoxContainer = look.row(24)
-		all.add_child(beside)
-		says = look.column()
-		says.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		beside.add_child(says)
-		_cover = look.stand(ending.cover, Vector2(200, 0))
-		beside.add_child(_cover)
 	var top: HBoxContainer = look.row(14)
-	says.add_child(top)
+	all.add_child(top)
 	# An ending can be called anything, so whether it is a victory stands beside it.
 	var result: String = look.say("end.won" if won else "end.lost")
 	if str(ending.get("title", "")) != result and ending.get("title", "") != look.say("end.nobody"):
@@ -79,15 +68,15 @@ func _ready() -> void:
 	name_of.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	name_of.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(name_of)
-	says.add_child(look.gap(6))
+	all.add_child(look.gap(6))
 	var title: Label = look.paragraph(ending.get("title", ""), 2, 52, tone, 740)
-	says.add_child(title)
+	all.add_child(title)
 	if str(ending.get("why", "")) != "":
-		says.add_child(look.gap(6))
-		says.add_child(look.paragraph(ending.why, 4, 18, look.INK))
+		all.add_child(look.gap(6))
+		all.add_child(look.paragraph(ending.why, 4, 18, look.INK))
 	if ending.get("helped", false):
-		says.add_child(look.gap(8))
-		says.add_child(look.paragraph(look.say("end.helped" if ending.get("together", false) else "end.helped_alone"), 2, 15, look.SOFT))
+		all.add_child(look.gap(8))
+		all.add_child(look.paragraph(look.say("end.helped" if ending.get("together", false) else "end.helped_alone"), 2, 15, look.SOFT))
 	all.add_child(look.gap(28))
 	all.add_child(look.rule())
 	all.add_child(look.gap(24))
@@ -105,10 +94,11 @@ func _ready() -> void:
 	var goals: VBoxContainer = look.column(12)
 	goals.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	halves.add_child(goals)
-	var shown: Array = ending.get("goals", [])
+	# What decided the battle stands first, like during it. The list scrolls, so only a very long one is cut.
+	var shown: Array = look.main_first(ending.get("goals", []))
 	if not shown.is_empty():
 		goals.add_child(look.heading(look.say("goals.title")))
-	for goal in shown.slice(0, 7):
+	for goal in shown.slice(0, MOST_GOALS):
 		var row: HBoxContainer = look.row(12)
 		var tones := {done = look.GOOD, failed = look.THEIRS}
 		row.add_child(look.mark(goal.state, tones.get(goal.state, look.FAINT), 20))
@@ -120,8 +110,8 @@ func _ready() -> void:
 			both.add_child(look.label(look.say("goals.extra"), 13, look.FAINT))
 		row.add_child(both)
 		goals.add_child(row)
-	if shown.size() > 7:
-		goals.add_child(look.label(look.say("goals.more", {count = shown.size() - 7}), 14, look.FAINT))
+	if shown.size() > MOST_GOALS:
+		goals.add_child(look.label(look.say("goals.more", {count = shown.size() - MOST_GOALS}), 14, look.FAINT))
 
 	var numbers: VBoxContainer = look.column(12)
 	numbers.custom_minimum_size.x = 330
@@ -254,12 +244,6 @@ func _fit(sheet: Control, scroll: Control, inside: Control) -> void:
 		return
 	var rest := sheet.get_combined_minimum_size().y - scroll.custom_minimum_size.y
 	var room := get_viewport().get_visible_rect().size.y - 40.0 - rest
-	# Beside the picture the reason can need a line more. What there is to read goes first.
-	if room < inside.get_combined_minimum_size().y and _cover != null and _cover.visible:
-		_cover.hide()
-		sheet.reset_size()
-		_fit.call_deferred(sheet, scroll, inside)
-		return
 	# With a warning and much else there may be no room for the next mission. Then its button has the name.
 	if room < 80.0 and _next != null and _next.visible:
 		_next.hide()

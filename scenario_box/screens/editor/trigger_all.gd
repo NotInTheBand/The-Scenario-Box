@@ -125,8 +125,9 @@ func _row(id: String) -> Control:
 	row.custom_minimum_size.x = lines.room()
 	var words: VBoxContainer = look.column(1)
 	row.add_child(words)
-	var about: String = mission.about(id)
-	var title: Label = look.paragraph(mission.title(id) + (" (%s)" % about if about != "" else ""), 1, 15, look.INK if about == "" else look.SOFT, 600)
+	var is_off: bool = mission._yes(mission.entry(id).get("off"))
+	var about: String = say("mission.off") if is_off else say("trigger.in_stage", {"stage": mission.shown("stage", mission.entry(id).stage)}) if mission.entry(id).get("stage") is String else ""
+	var title: Label = look.paragraph(mission.title(id) + ("   ·   " + about if about != "" else ""), 1, 15, look.SOFT if is_off else look.INK, 600)
 	var ran: String = window.last_try.of(id)
 	if ran == "":
 		words.add_child(title)

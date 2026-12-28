@@ -29,18 +29,24 @@ func offer(add: Callable, near: Rect2, p: Vector2) -> void:
 			add.call(say("here.again", {"what": desk.kind_name(one[0], one[1]), "side": _side(one[2])}), "", _put.bind(one, p))
 	for side in desk.symbols.sides:
 		add.call(say("here.units", {"side": _side(side)}), "", _list.bind(near, _all_of_side(side), p))
-	var building: Dictionary = desk.building_at(p)
-	if not building.is_empty():
-		var what := {"what": desk.kind_name("buildings", str(building.get("kind", "house")))}
-		add.call(say("here.goal_building", what), "", _with_area.bind(building, func(id: String) -> void: window.quick.ask_goal(near, id)))
-		add.call(say("here.when_building", what), "", _with_area.bind(building, func(id: String) -> void:
-			desk.choose([id])
-			window.quick.when_this(near)))
+	offer_building(add, near, p)
 	add.call(say("here.area"), "", _put.bind(["areas", "", desk.side], p))
 	add.call(say("here.goal"), "", func() -> void:
 		var id: String = _put(["areas", "", desk.side], p)
 		if id != "":
 			window.quick.ask_goal(near, id))
+
+
+## What can be done with the building here, if there is one. Also in the menu of an area that it stands in.
+func offer_building(add: Callable, near: Rect2, p: Vector2) -> void:
+	var building: Dictionary = desk.building_at(p)
+	if building.is_empty():
+		return
+	var what := {"what": desk.kind_name("buildings", str(building.get("kind", "house")))}
+	add.call(say("here.goal_building", what), "", _with_area.bind(building, func(id: String) -> void: window.quick.ask_goal(near, id)))
+	add.call(say("here.when_building", what), "", _with_area.bind(building, func(id: String) -> void:
+		desk.choose([id])
+		window.quick.when_this(near)))
 
 
 func _with_area(building: Dictionary, go_on: Callable) -> void:

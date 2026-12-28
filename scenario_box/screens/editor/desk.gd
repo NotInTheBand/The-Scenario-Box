@@ -34,6 +34,7 @@ var detour: RefCounted           # edit/detour.gd: roads around a lake
 var by_road: RefCounted          # edit/by_road.gd: the way along the roads for vehicles
 var good_for: RefCounted         # edit/good_for.gd: what a map is good for
 var ways: RefCounted             # edit/ways.gd: round bends, and a road to a town
+var advice: RefCounted           # advice.gd: what the check says, in words for makers
 var roll_amount := "some"        # few, some or many of them
 ## How the tool for buildings works: "way" ("one", "street", "area"), and for many at once "sides", "gap" and "mixed".
 var many := {"way": "one", "sides": "both", "gap": "usual", "mixed": false, "road": false, "yard": "none"}
@@ -511,6 +512,11 @@ func house_at(p: Vector2) -> Dictionary:
 
 # --- Choosing ------------------------------------------------------------------------------------
 
+## `layer_changed` and `chosen_changed` often come together. While the first of the two is heard, this is true, so that a long sheet
+## isn't made twice in a row.
+var more_comes := false
+
+
 func choose(which: Array) -> void:
 	var now := which.filter(func(id: String) -> bool: return entry(id) != null)
 	if now == chosen:
@@ -522,7 +528,9 @@ func choose(which: Array) -> void:
 	spots = []
 	if not chosen.is_empty() and not chosen.any(func(id: String) -> bool: return row_of(id) == layer):
 		layer = row_of(chosen[0])
+		more_comes = true
 		layer_changed.emit()
+		more_comes = false
 	chosen_changed.emit()
 
 
@@ -647,7 +655,9 @@ func take_layer(which: String) -> void:
 	if tool.layer != "":
 		take_tool("", "")
 	if chosen.any(func(id: String) -> bool: return row_of(id) != which):
+		more_comes = true
 		choose([])
+		more_comes = false
 	layer_changed.emit()
 
 
@@ -1261,13 +1271,22 @@ func one_part() -> String:
 
 ## What the check says names things as the file does: "house_1". Here they are called as in the list, and in the maker's language.
 func in_names(text: String) -> String:
+	var better: Array = advice.on_land(text) if advice != null else []
+	if not better.is_empty():
+		for key in better[1]:
+			better[1][key] = _named_by_check(better[1][key])
+		return say("land_problem." + better[0], better[1])
 	var pieces: PackedStringArray = text.split("\"")
 	for i in range(1, pieces.size(), 2):
-		for which in NAMED_BY_CHECK:
-			if entry(which + "." + pieces[i]) is Dictionary:
-				pieces[i] = title_of(which + "." + pieces[i])
-				break
+		pieces[i] = _named_by_check(pieces[i])
 	return look.again("\"".join(pieces))
+
+
+func _named_by_check(name: String) -> String:
+	for which in NAMED_BY_CHECK:
+		if entry(which + "." + name) is Dictionary:
+			return title_of(which + "." + name)
+	return name
 
 const NAMED_BY_CHECK := ["buildings", "works", "props", "craters", "changes", "country.towns", "country.roads", "country.rivers", "country.lakes", "country.fords", "country.woods",
 	"country.fields", "country.plateaus", "country.hills", "country.starts", "places", "groups"]
@@ -1990,11 +2009,16 @@ func building_at(p: Vector2) -> Dictionary:
 	return house_at(p)
 
 
+## Whether this is an area so small that it stands for one building.
+func is_just_a_building(id: String) -> bool:
+	return mission.row_of(id) == "areas" and map_data.is_point(entry(id).get("at")) and map_data.width_of("places", entry(id)) <= AROUND_ONE * 2.0
+
+
 ## An area just around this building, the one that is there or a new one. Gives its id, "" with `edits.why` when there is no more room.
 func area_on_building(building: Dictionary) -> String:
 	var box: Rect2 = map_data.footprint(building)
 	for id in mission.ids("areas"):
-		if map_data.is_point(entry(id).get("at")) and map_data.width_of("places", entry(id)) <= AROUND_ONE * 2.0 and box.has_point(map_data.point(entry(id).at)):
+		if is_just_a_building(id) and box.has_point(map_data.point(entry(id).at)):
 			return id
 	var kind: String = kind_name("buildings", str(building.get("kind", "house")))
 	var town := town_at(box.get_center())

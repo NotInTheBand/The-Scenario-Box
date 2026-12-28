@@ -484,6 +484,12 @@ func brings_enemies(id: String) -> bool:
 	return mission.ids("groups").any(func(group: String) -> bool: return not mission.side_of(group) in led and _sends(mission.entry(id).get("do"), "send", mission.name_of(group), 0))
 
 
+## Whether this trigger has a group go or attack somewhere, which nobody sees if the mission is over at once.
+func makes_go(id: String) -> bool:
+	var steps: Variant = mission.entry(id).get("do")
+	return steps is Array and steps.any(func(one: Variant) -> bool: return one is Dictionary and one.has("order") and one.get("do") in ["move", "attack"])
+
+
 func _make_trigger(named: String, condition: Dictionary, step: Dictionary, before := Callable()) -> String:
 	var out := [""]              # a function inside gets only copies of the plain variables outside
 	mission._as_one(say("do.add", {"what": say("one.trigger")}), func() -> void:

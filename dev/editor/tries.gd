@@ -8764,6 +8764,22 @@ func _broken_silence() -> void:
 	await _until(func() -> bool: return w.found.any(func(f: Dictionary) -> bool: return f.get("id", "") == "endings.alive"), 5.0)
 	var lonely: Array = w.found.filter(func(f: Dictionary) -> bool: return f.get("id", "") == "endings.alive")
 	ok("it offers a trigger for it first", not lonely.is_empty() and w.mend.ways(lonely[0])[0][0] == say("ending.leads"))
+	# Whoever is ordered to go when the last goal is done has no time for it.
+	mission.change("events.at_last", {"when": {"done": "go"}, "do": [{"order": "squad", "do": "move", "place": "far"}]})
+	mission.put("events.too_soon", {"name": "Later", "when": {"after": "50:00"}, "do": [{"end": "lost"}]})
+	await t._wait(0.3)
+	w.dry_run()
+	await t._wait(0.3)
+	w.dry.play_through()
+	await _until(func() -> bool: return w.dry._ended, 20.0)
+	await t._wait(0.2)
+	var too_late: Array = w.dry._shows.filter(func(one: Dictionary) -> bool: return one.get("button", "") == say("goal.next"))
+	ok("it says that the battle is over by then: %s" % [w.dry._shows.map(func(one: Dictionary) -> String: return one.text)], too_late.size() == 1)
+	if too_late.size() == 1:
+		too_late[0].does.call()
+		await t._wait(0.3)
+		ok("and asks for the goal after it", w.blank.is_open() and not w.dry.visible)
+		w.blank.close()
 	# One goal about several enemies, with G.
 	var pair: Array = [w.desk.new_group("artillery", "east", Vector2(-300, 300)), w.desk.new_group("artillery", "east", Vector2(-300, 420))]
 	desk.choose(pair)

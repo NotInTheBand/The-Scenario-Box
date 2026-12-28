@@ -367,6 +367,14 @@ func _tell_outcome() -> void:
 				_warns = true
 				_shows.insert(1, {"text": _outcome, "colour": look.WARN, "id": "events." + str(one.runs)})
 				return
+	# Somebody is ordered to go as the last goal is done, and the battle is over in the same moment.
+	if report.ended and report.result == "won" and report.decided >= 0.0:
+		for one in run.seen:
+			var id := "events." + str(one.get("runs"))
+			var trigger: Variant = mission.entry(id) if one.has("runs") and one.t >= report.decided - 0.5 else null
+			if trigger is Dictionary and trigger.get("when") is Dictionary and trigger.when.get("done") is String and window.quick.makes_go(id):
+				_shows.insert(1, {"text": _say("through_too_late", {"trigger": mission.title(id)}), "colour": look.WARN, "id": id, "button": look.say("map.goal.next"), "does": _next_goal.bind(trigger.when.done)})
+				break
 	# Those that lose something are left alone on purpose.
 	var never: Array = report.never_ran.filter(func(n: String) -> bool: return _by_itself == null or not _by_itself.loses(n))
 	# One that everything was ready for, such as an answer just given, had only no time left.
@@ -388,6 +396,11 @@ func _tell_outcome() -> void:
 				var late: bool = report.ended and _was_coming(missed.place)
 				_shows.append({"text": _say("missed_late" if late else "missed", {"who": mission.shown("who", missed.who), "place": mission.title("places." + missed.place), "far": "%d m" % maxi(5, roundi(missed.far / 5.0) * 5)}),
 					"colour": look.WARN, "id": "places." + missed.place})
+
+
+func _next_goal(goal: String) -> void:
+	window.leave_dry_run()
+	window.quick.ask_goal_after.call_deferred("goals." + goal)
 
 
 # Whether somebody was still on their way there when it ended. Then the place is right and the time is short.

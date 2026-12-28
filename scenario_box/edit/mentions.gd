@@ -7,7 +7,7 @@ extends RefCounted
 ## in the text. A name that is a key, as in the answers to a question, has "key": true.
 ## Nothing here trusts the shape of the data.
 
-const PARTS_OF := {"who": ["groups", "sides", "people"], "hearer": ["sides", "seats"], "path": ["places"], "group_or_side": ["groups", "sides"], "person": ["people"]}
+const PARTS_OF := {"who": ["groups", "sides", "people"], "hearer": ["sides", "seats"], "path": ["places"], "group_or_side": ["groups", "sides"], "person": ["people"], "sound_or_all": ["sounds"]}
 const FIELDS := {
 	"seats": {"side": "side", "if_empty": "seat", "person": "person"},
 	"groups": {"side": "side", "at": "place", "people": "person", "seat": "seat", "rides": "group", "units": "unit"},
@@ -19,6 +19,7 @@ const FIELDS := {
 	"posts": {"side": "side", "held_by": "person", "leads": "group"},
 	"places": {"around": "who", "seen_by": "group"},
 	"music": {"for": "ending"},
+	"sounds": {"for": "ending", "at": "place"},
 }
 ## The same for a dry run, which lies in a file of its own.
 const IN_DRY_RUN := {"kill": ["groups"], "put": ["groups"], "walk": ["groups"], "to": ["places", "groups"], "place": ["places"], "notice": ["groups"], "what": ["groups"], "die": ["people"],

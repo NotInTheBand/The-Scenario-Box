@@ -150,6 +150,9 @@ def project(systems: dict, version: str) -> Path:
     # Pictures go in as they are, because the mod reads the files themselves. Godot would put only its own version of them in.
     for picture in (to / "scenario_box").rglob("*.png"):
         picture.with_name(picture.name + ".import").write_text('[remap]\n\nimporter="keep"\n', encoding="utf-8")
+    # Without this Godot turns sounds into something of its own, and the editor doesn't find the files that it copies for makers.
+    for sound in (to / "scenario_box").rglob("*.ogg"):
+        sound.with_name(sound.name + ".import").write_text('[remap]\n\nimporter="keep"\n', encoding="utf-8")
     settings = to / "project.godot"
     settings.write_text(settings.read_text(encoding="utf-8").replace("[application]\n", f'[application]\nconfig/version="{version}"\n', 1), encoding="utf-8")
     (to / "export_presets.cfg").write_text(presets(systems, version), encoding="utf-8")

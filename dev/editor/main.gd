@@ -65,7 +65,7 @@ func _ready() -> void:
 		if options.has("assistant"):
 			await _play_with_assistant()
 		return
-	get_tree().create_timer(600.0).timeout.connect(func() -> void:
+	get_tree().create_timer(600.0 if options.has("only") else 2400.0).timeout.connect(func() -> void:
 		print("FAILED  the tries stopped on the way")
 		_end(1))
 	await _wait(0.2)

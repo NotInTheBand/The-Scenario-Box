@@ -395,6 +395,12 @@ func _looks_right(path: String, kind: String) -> bool:
 			return wide > 0 and high > 0 and wide <= MOST_PIXELS and high <= MOST_PIXELS
 		"ogg":
 			return b.size() == 36 and b.slice(0, 4) == "OggS".to_ascii_buffer() and b.slice(29, 35) == "vorbis".to_ascii_buffer()
+		"mp3":
+			return b.size() == 36 and (b.slice(0, 3) == "ID3".to_ascii_buffer() or b[0] == 0xff and b[1] & 0xe0 == 0xe0)
+		"wav":
+			return b.size() == 36 and b.slice(0, 4) == "RIFF".to_ascii_buffer() and b.slice(8, 12) == "WAVE".to_ascii_buffer()
+		"qoa":
+			return b.size() == 36 and b.slice(0, 4) == "qoaf".to_ascii_buffer()
 	return true
 
 

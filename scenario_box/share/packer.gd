@@ -40,6 +40,8 @@ func look(reader) -> Dictionary:
 		hints.append("needs" if pages is Dictionary and card.needs.all(func(id): return pages.has(id)) else "needs_pages")
 	if reader.files.keys().any(func(f): return f.get_extension() != "json"):
 		hints.append("media")
+	if reader.found.any(func(f): return f.get("goes_on", false)):
+		hints.push_front("silent")
 	return {"stops": stopped, "all": maxi(reader.scenarios.size(), 1), "hints": hints}
 
 

@@ -97,14 +97,19 @@ func _show(line: Dictionary) -> void:
 	if not person is Dictionary:
 		person = {}
 	var text: String = mission.read(line.get("say", ""))
-	var long: float = line.seconds if line.get("seconds") is float else window.scripts["format/reader.gd"].seconds_for(text.length())
-	_until = _now + clampf(long, 0.5, 60.0)
+	var long: float = window._mission_sheet.talking.lasts(line, text)
+	_until = _now + clampf(long, 0.5, 180.0)
 	var files: RefCounted = window.files
+	var by: String = str(line.get("by", "radio"))
+	var at := PackedFloat32Array()
+	var talking: RefCounted = window._mission_sheet.talking
+	if talking.has_noises(line):
+		at = talking.play(line, window.look.plain(text, 600), _until - _now)
 	_screen.show_line({"talk": talk, "line": _at + 1, "name": mission.shown("person", who) if who is String else "", "text": window.look.plain(text, 600), "colour": window.look.OURS if person.get("side", "") in mission.led_by_players() else window.look.THEIRS,
-		"soldier": person.get("soldier") is bool and person.soldier, "picture": window.look.face(files.media_reader, files.pack_reader(), person.get("picture")), "by": str(line.get("by", "radio")), "seconds": _until - _now})
-	if line.get("voice") is String:
+		"soldier": person.get("soldier") is bool and person.soldier, "picture": window.look.face(files.media_reader, files.pack_reader(), person.get("picture")), "by": by, "at": at, "seconds": _until - _now})
+	if talking.is_used(line):
 		window.sound.volumes.voices = 100.0
-		window.sound.say_line(files.media_reader.sound(files.pack_reader(), line.voice), str(line.get("by", "radio")), 0.0, false)
+		window.sound.say_line(files.media_reader.sound(files.pack_reader(), line.voice), by, 0.0, false)
 
 
 # What follows an answer is in triggers, so it only says which.

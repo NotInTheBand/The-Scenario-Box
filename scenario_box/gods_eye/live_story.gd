@@ -557,6 +557,9 @@ func _as_written(s: Dictionary) -> Dictionary:
 	for talk in s.get("talks", {}).values():
 		for line in talk.get("lines", []):
 			line.erase("seconds")
+			line.erase("heard")
+	for line in s.get("briefing", []):
+		line.erase("heard")
 	var own: Dictionary = _source.scenarios[_name].get("own_steps", {})
 	for n in s.get("own_steps", {}).keys():
 		if not own.has(n):

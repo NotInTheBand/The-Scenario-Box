@@ -17,7 +17,7 @@ If you'd rather see a finished one first, play a Demo Mission on the Scenarios p
 
 If you don't know which one to take, do the first one once and use half-finished missions from then on. Changing something that works is quicker than starting from nothing, also for people who have built many.
 
-Ctrl+K opens one list with everything: tools, new things, pages and whatever is in your scenario. Type a few letters of what you want and press Enter. If you type what should happen in the mission, such as "explosion", it asks when. The first page, questions and this guide work without a mouse, too: Tab and the arrows lead on, Enter presses, Esc goes back. So does the flat map: take a tool with 1 to 9 or from Ctrl+K, move the cross with the arrows (Shift goes further), and Enter puts the thing down. A line gets a point with each Enter, and twice in one place ends it. F4 leads into the panels: first the one on the right, then the lists on the left, the tools above the map and the bar at the top. Tab and the arrows go on from there, and Esc leads back to the map.
+Ctrl+K opens one list with everything: tools, new things, pages and whatever is in your scenario. Type a few letters of what you want and press Enter. If you type what should happen in the mission, such as "explosion", it asks when. The first page, questions, "Sounds and faces" and this guide work without a mouse, too: Tab and the arrows lead on, Enter presses, Esc goes back. So does the flat map: take a tool with 1 to 9 or from Ctrl+K, move the cross with the arrows (Shift goes further), and Enter puts the thing down. A line gets a point with each Enter, and twice in one place ends it. F4 leads into the panels: first the one on the right, then the lists on the left, the tools above the map and the bar at the top. Tab and the arrows go on from there, and Esc leads back to the map.
 
 You can't break anything. Ctrl+Z takes back every change and shows you where it was, and work that you haven't saved is kept as a copy.
 
@@ -204,7 +204,7 @@ To free a whole group, place them for the player's side and choose Wait for a tr
 
 With nothing chosen, T asks what happens in this mission. What fits it stands first: somebody speaks at the beginning, or when the enemy is noticed or has lost half. Choose one, then what to do. New trigger begins with the same list.
 
-Many missions need the same things: waves, an ambush, a clock, help that comes, artillery or smoke that players call for with a button. Ready-made has them as one sentence each. Choose the groups on the map, press T, fill in what is missing, and Make it. Without a choice it takes the groups that come later and that no trigger sends yet. For an ambush they are there from the start, hidden. If players have no goal yet, one that ends with a victory gives them one. The triggers it writes are like your own, so open them to see how it is done. Waves can grow later: place another group, choose Waves again, and it comes after the last one.
+Many missions need the same things: waves, an ambush, a clock, help that comes, a siren while enemies are somewhere, artillery or smoke that players call for with a button. Ready-made has them as one sentence each. Choose the groups on the map, press T, fill in what is missing, and Make it. Without a choice it takes the groups that come later and that no trigger sends yet. For an ambush they are there from the start, hidden. If players have no goal yet, one that ends with a victory gives them one. The triggers it writes are like your own, so open them to see how it is done. Waves can grow later: place another group, choose Waves again, and it comes after the last one.
 
 If no enemy is there yet, Waves places three new squads for you, on the enemy's side and out of sight where the map allows it. It also says when a goal to hold that place would end before the last wave comes, and makes it last longer if you like. If the mission has no goal yet, players get one: hold the place. The mission is lost once the attackers have it to themselves for 20 seconds, unless you choose "Nothing" there.
 
@@ -252,12 +252,82 @@ The row Talks has all of them on one page. New talk begins with its first line, 
 
 Everything works without a recording, because every line can be read. Add voices last, when the lines no longer change.
 
-- Add files takes .ogg sounds and .png or .jpg pictures. You can also drop them onto the window.
-- Copy the lines to record gives a list with every line and the name its file should get. Drop the files onto the window, and each finds its line by itself, also if you put other lines in between meanwhile. If you change the first words of a line, choose its recording by hand.
+- Add files takes sounds (.ogg, .mp3, .wav, .m4a, .flac, .aiff) and pictures (.png, .jpg). You can also drop them onto the window, many at once.
+- The list at the top has every line, and says which have no clip yet and which were changed after they were recorded.
 - The loudspeaker beside a line chooses a recording by hand.
 - A person or a role gets a face in its panel on the right. Whoever has none is drawn: the figure comes from their name, so it is the same in talks, briefings and the lobby. "Capt." or "Sgt." in front of a name changes what they wear. **A face from the Scenario Box** in the same list has ready ones to choose from, also by a word such as "medic" or "old". The one you take is copied into your mission.
-- Music plays from a moment you choose, or a trigger starts it.
 - Use only what you made yourself or are allowed to share.
+
+### Voices from ElevenLabs or another program
+
+You use your own account there. The game connects to nobody: you copy a text, and bring back a file.
+
+- Press For ElevenLabs and others. The first person who still needs clips is chosen, and the number says how many. One voice speaks one text. Once their clips are in, the next person is chosen by itself.
+- Copy the text, paste it into Text to Speech there, choose a voice and make it in one go. The text asks for a long pause between two lines. Leave those in.
+- Download it as .mp3 or .wav and drop the file onto the editor. It is cut at the pauses, and you see each line with its part. Listen to those with a yellow edge first.
+- If the voice says "long pause" out loud, choose Older ElevenLabs models before you copy. The words are cut away if there are five lines or more.
+- If a part has words too many or too few, move its beginning or its end to the next pause. If a line wasn't spoken at all, press its cross.
+- Nothing changes until you press the button at the bottom, and Ctrl+Z takes it back.
+- Many single clips work, too. Drop all of them at once, or the folder they lie in: they go to the lines in the order in which they were made.
+- Studio at ElevenLabs can (December 2026) give each paragraph a voice of its own. For that, choose Everybody and the older models, paste it there, set the voices, and download the whole chapter as one file.
+- For one new line later, copy again. Only what is missing or changed goes out. A line that you gave to somebody else counts as changed, because its clip has the other voice.
+- If a line didn't come out well, press the arrow in its row. It goes out with the next text, and the old clip is heard until the new one is there.
+- Look up what your plan allows before you share the mission. In December 2026 the free plan was only for things that earn nothing, and wanted "elevenlabs.io" in the title.
+
+### Noises, like in an old game
+
+People can also talk in short noises while their text types itself. You need no files for that. Choose it at the top of Talks, for the whole mission:
+
+- Recordings: each line plays its recording, and one without is only read.
+- Noises: everybody makes noises.
+- Mixed: noises for every line that has no recording yet. That is also a good way to try a mission before you record it.
+- Only text: nothing is heard.
+
+Each person gets noises of their own by themselves, unlike those of the others. If you choose them yourself, the panel of a person says when somebody else sounds almost the same. There you can choose another noise and how high it is, and listen to it. A person can also talk in another way than the mission, such as a robot among people with real voices. The loudspeaker beside a line does the same for one line.
+
+### Recordings of your own
+
+Copy as a table gives each line with who says it and the name its file should get. A file with that name finds its line by itself, also if you put other lines in between meanwhile.
+
+A phone is good enough. Speak close to it, in a room with curtains or clothes, and save each line as a file of its own. What phones and the Windows recorder save (.m4a) goes in as it is. Voice messages from a chat program are often .opus, or an .ogg with Opus inside: save those as .mp3 first, with a free program such as Audacity.
+
+- A recording that finds its line loses the silence in front and behind, and becomes about as loud as the others. If one was recorded far too softly, Files says so beside it: record that one again, closer to the microphone. The file itself never changes.
+- Edit beside a sound shows it from beginning to end. The loudspeaker of a line leads there, too. Pull the two lines to where it should begin and end, click to listen from there, and make it louder or softer with the slider. As recorded takes all of it back.
+- Record somebody on the radio plainly. The game makes it sound like a radio.
+- With many files, search for a name or for whoever uses it. "Used by nothing" shows only the rest. What you added last stands at the top.
+- Lines that were recorded once more leave their older files behind. Delete … sounds that nothing uses, under Files, clears them away at once. With many files it is there once you press "Used by nothing".
+- Recordings that aren't .mp3 or .ogg become .qoa, a fifth of the size, and you hardly hear a difference. If the microphone was recorded for one ear only, it is heard in both. Size counts for friends who get the mission from you in the lobby: one sound can have 4 MB, all together 32 MB. That is about half an hour of recordings from a phone. What is larger stays behind, and they play without it. Whoever installs your mission has everything.
+
+### Music
+
+A piece of music plays from a moment you choose, such as the start of the battle, or a trigger starts it with "Play music". "Let a trigger play it" makes that trigger for you: you only choose what has to happen. One piece plays at a time, and it gets softer while somebody speaks.
+
+- Add a track to a piece, and it becomes a queue: its tracks play one after the other, in your order or in another one each time. They can follow at once, blend into each other, or leave a pause. Quiet stretches do a mission good, so a pause of a minute or two is worth a try. If a queue begins once more, such as after a fight, it does so with its next track.
+- Listen plays the whole queue as the battle does. Next track saves you the wait until the end of a track, and "Listen to the change" plays its last seconds and what comes after them. What you change is heard at once, also while you listen.
+- Tracks from different places are rarely equally loud. "Make all tracks equally loud" turns them up or down, and leaves the files as they are.
+- Drop several files at once and they become one queue. If their names have numbers, they come in that order. If a file goes missing later, the problems name it. Players can still play the mission: the queue goes on with its next track.
+- "Music for a fight …" makes a trigger that changes the music when your players come under fire, and back once it has been quiet for a while.
+- "Play music" in a trigger changes the piece at once. With "after" it waits until the track that plays now is over, which sounds less abrupt. Several of these line up.
+- With "back" a short piece plays once, and then the one before goes on where it was. That is for a fanfare, or an alarm.
+- "Loudness of the music" makes everything softer for a while, for example before an ambush.
+- A song of four minutes has less than 4 MB if it is saved with 128 kbit/s. Larger ones don't reach friends who get the mission from you in the lobby.
+- All players hear the same, also in another order each time. Whoever joins late or loads a save comes in at about the same place.
+
+### Sounds around
+
+Rain, birds, a siren in a town, guns far away: the tab **Sounds around** has what the world of your mission sounds like. Many can be heard at the same time, and none of them stops the music or a voice.
+
+1. Press **New sound** and choose a file, or drop files onto the tab. If you have none, take one of the ready-made ones further down in the list, such as rain, thunder, guns far away or a siren. They are copied into your mission, and you can share it with them. Files that are called alike but for a number, such as thunder_1 and thunder_2, become one sound.
+2. Say when it plays. Under **Plays by itself** you choose the briefing, the start of the battle or an ending. **Play it when something happens** makes a trigger for it.
+3. Say how often. Rain plays **until it is stopped**. A bell plays three times. With a **Silence** of 0:20 or up to 0:50, thunder comes when nobody expects it.
+4. Say where. **Everywhere** is right for weather. With an area, a sound comes from there and gets quieter with the distance.
+
+- The quickest way to a sound at a place is a right click on the map: **A sound from here…** makes the area, too. The dashed ring shows how far it is heard.
+- An area that goes along with a group takes its sound with it: a siren on a truck, a radio with a squad.
+- What counts is where the player looks, not where their soldiers are. Seen from high above, everything at a place gets quieter.
+- With several files, **A different one each time** keeps shots and barks from sounding all the same.
+- The steps **Play a sound** and **Stop a sound** are in the list of steps. The same sound can play at several places at once, and "Stop a sound" with an area ends only the one there.
+- A sound is only for the ears. Players can turn it down, so anything they have to know also needs words.
 
 ## Switches and counters
 <!-- here: values -->
@@ -362,6 +432,8 @@ Then let somebody else play it and watch without explaining anything. Nothing te
 Dry run, or F6, plays only the triggers, on the map and within seconds. An order takes as long as its way, and everybody goes around water and cliffs. If no road, bridge or ford leads across, the group stays where it is and the dry run tells you. Groups that the game's AI leads go for the nearest enemies. From a list or a trigger it opens where the mission takes place, and F shows the whole map. Next thing goes on until something happens. Click a group to let it notice somebody, lose men or arrive somewhere. What a player can call for has a button on the right while it can be pressed. The right side tells what each trigger did, and what the others still wait for.
 
 Play it through does the players' part for you. It goes from goal to goal the straight way and tells whether the mission can come to a good end, and which triggers never ran. If one waited in an area, it says how far everybody passed from it. How the fight goes it can't know, so it only counts who meets whom. It also says when players hear and see nothing for minutes, and what happens to somebody who just stands there. Try it after every larger change. To go another way, drag a group on the map to where the player would take it.
+
+Choose 1× with sound to hear it as well: the voices, the music and the sounds around, at the pace of the battle. Move the map to hear a sound at a place from closer by or from far away.
 
 Save as a test keeps what happened. After every change the editor plays it again, and tells you when it comes out differently. Play from here begins the battle at this moment: groups stand where they are now, and whoever fell is gone. Use it to try the end of a long mission without its beginning. Nobody fights in a dry run, so it never says whether the battle can be won.
 

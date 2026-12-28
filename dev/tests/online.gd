@@ -179,7 +179,7 @@ func check(folder: String, scenario: String, absent := []) -> String:
 	c.setup(r, func(p): return part(p))
 	c.check()
 	for f in r.found:
-		if f.level == "error": return f.text
+		if c.keeps_from_playing(f): return f.text
 	return "" if r.scenarios.has(scenario) else "no scenario"
 
 
@@ -1016,6 +1016,55 @@ func test_already_here() -> void:
 	is_true(g.room.taker.state == "ready" and g.room.pack == "res://dev/tests/night_bridge", "no question when it is installed already")
 
 
+# The host's copy lacks a recording and its music. One player has both files, another gets the pack from the host.
+func test_the_host_lacks_sounds() -> void:
+	var theirs := home + "/theirs/night_bridge"; var hosts := home + "/hosts/night_bridge"
+	copy(ProjectSettings.globalize_path("res://dev/tests/night_bridge"), theirs)
+	var file := theirs + "/scenarios/bridge.json"
+	var s: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(file))
+	s["music"] = {"calm": {"files": ["media/calm.ogg", "media/night.ogg"], "for": "battle"}}
+	s.talks["lost"] = {"lines": [{"who": "hale", "say": "Hello.", "voice": "media/hello.ogg"}]}
+	put(file, JSON.stringify(s, "", false))
+	copy(theirs, hosts)
+	copy(ProjectSettings.globalize_path("res://test_scenarios/test_range/media"), theirs + "/media")
+	var sound: String = Array(DirAccess.get_files_at(theirs + "/media")).filter(func(n): return n.ends_with(".ogg"))[0]
+	for n in ["calm", "night", "hello"]:
+		DirAccess.copy_absolute(theirs + "/media/" + sound, theirs + "/media/%s.ogg" % n)
+	var h := hosted(hosts)
+	var has := computer(2, "Bo"); has.packs = [theirs]; come_in(has, "Bo")
+	var gets := computer(3, "Cy"); come_in(gets, "Cy")
+	pass_time(6.0)
+	is_true(has.room.taker.state == "ready" and has.room.pack == theirs, "whoever has the sounds plays with their own copy: %s %s" % [has.room.taker.state, has.room.taker.why])
+	gets.room.taker.yes()
+	pass_time(10.0)
+	is_true(gets.room.taker.state == "ready" and gets.room.pack != "", "and the pack of the host is good without them: %s %s" % [gets.room.taker.state, gets.room.taker.why])
+	is_true(h.room.start() == "" and h.said.back().m == "play_host", "the host starts: %s" % [h.said])
+	meeting.state = "ready"; has.room.match_open(); gets.room.match_open(); pass_time(1.0)
+	is_true(has.said.back().m == "play_guest" and has.said.back().pack == theirs and gets.said.back().m == "play_guest", "and both follow")
+
+
+# A song of five minutes easily has more than may be sent.
+func test_a_song_too_large_to_send() -> void:
+	var hosts := home + "/singer/night_bridge"
+	copy(ProjectSettings.globalize_path("res://dev/tests/night_bridge"), hosts)
+	copy(ProjectSettings.globalize_path("res://test_scenarios/test_range/media"), hosts + "/media")
+	var song := FileAccess.open(hosts + "/media/calm.ogg", FileAccess.READ_WRITE)
+	song.seek(5 * 1024 * 1024); song.store_8(0); song.close()
+	var file := hosts + "/scenarios/bridge.json"
+	var s: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(file))
+	s["music"] = {"calm": {"files": ["media/calm.ogg", "media/tense.ogg"], "for": "battle"}}
+	put(file, JSON.stringify(s, "", false))
+	var h := hosted(hosts)
+	is_true(not h.room.view().advice.any(func(a): return a[0] == "together.advice.left_out"), "alone in the lobby there is nothing to say about it")
+	var g := computer(2, "Bo"); come_in(g, "Bo")
+	pass_time(6.0); g.room.taker.yes(); pass_time(20.0)
+	is_true(h.room.view().advice.has(["together.advice.left_out", {"count": 1, "first": "calm.ogg"}]), "the host hears what isn't sent: %s" % [h.room.view().advice])
+	is_true(g.room.taker.state == "ready" and FileAccess.file_exists(g.room.pack + "/media/tense.ogg") and not FileAccess.file_exists(g.room.pack + "/media/calm.ogg"), "everything else arrives, and is good without it: %s %s" % [g.room.taker.state, g.room.taker.why])
+	is_true(h.room.start() == "", "the host starts")
+	meeting.state = "ready"; g.room.match_open(); pass_time(1.0)
+	is_true(g.said.back().m == "play_guest", "and the other comes along")
+
+
 func test_without_steams_functions() -> void:
 	var h := computer(HOST, "Host"); h.lobby.api = null
 	h.room.open("res://dev/tests/night_bridge", "bridge"); come_in(h, "Ana")
@@ -1473,7 +1522,14 @@ func test_story_with_points() -> void:
 func test_story_with_sound() -> void:
 	var s = a_story()
 	is_true(s.clean({"m": "line", "talk": "a", "line": 1, "say": "x", "voice": "media/a.ogg"}).get("voice") == "media/a.ogg", "a line's recording")
+	var beeps := {"m": "line", "talk": "a", "line": 1, "say": "x", "seconds": 2.0, "gone": 3.5, "noises": true}
+	is_true(s.clean(beeps) == beeps and not s.clean(beeps.merged({"gone": INF}, true)).has("gone"), "or that it is said in noises, and how much of it is over")
 	is_true(s.clean({"m": "music", "music": "calm", "fade": 2.0, "file": "x"}) == {"m": "music", "music": "calm", "fade": 2.0}, "music")
+	var siren := {"m": "sound", "sound": "siren", "n": 3, "seed": 12, "starts": 4.5, "loudness": 40, "fade": 1.0, "place": "town", "radius": 20.0, "spot": [1.0, 2.0, 3.0]}
+	is_true(s.clean(siren.merged({"file": "x"})) == siren, "a sound of the surroundings, with where it comes from")
+	is_true(s.clean({"m": "sound_moves", "n": 3, "spot": [1, 2, 3], "x": 1}) == {"m": "sound_moves", "n": 3, "spot": [1, 2, 3]}, "and that it moves")
+	is_true(s.clean({"m": "sound_end", "sound": "", "fade": 2.0, "file": "x"}) == {"m": "sound_end", "sound": "", "fade": 2.0}, "and its end")
+	is_true(not s.clean({"m": "sound", "sound": "siren", "starts": INF}).has("starts"), "no such time")
 	for x in [7, ["a"], {"a": 1}, null]:
 		is_true(not s.clean({"m": "music", "music": x}).has("music"), "no such music: %s" % [x])
 	is_true(not s.clean({"m": "music", "music": "calm", "fade": NAN}).has("fade"), "no such time")

@@ -357,14 +357,16 @@ func _tell_outcome() -> void:
 	var review: GDScript = window.late.call("story/review.gd")
 	for one in review.passed_nobody(run.s, report, _tracks):
 		_shows.append({"text": _say("passed_nobody", {"who": mission.shown("who", one.group), "far": "%d m" % (roundi(one.far / 10.0) * 10)}), "colour": look.WARN, "id": "groups." + one.group})
+	var little: Array = review.little_time(run.s, report, func(n: String) -> bool: return _by_itself != null and _by_itself.loses(n))
+	if not little.is_empty():
+		var starts: Array = mission.ids("triggers").filter(func(id: String) -> bool: return JSON.stringify(mission.entry(id).get("do")).contains('"countdown":%s' % JSON.stringify(little[0])))
+		_shows.append({"text": _say("little_time", {"clock": mission.title("values." + little[0]), "left": look.clock(little[1])}), "colour": look.WARN, "id": starts[0] if not starts.is_empty() else "values." + little[0]})
 	var more := false
 	for q in review.silences(run.seen, plan, run.t):
 		_shows.append({"text": _say("silence_more" if more else "silence", {"from": look.clock(q.from), "to": look.clock(q.to)}), "colour": look.WARN, "at": q.from, "button": _say("speak"), "does": _break_silence.bind(q.from, q.to)})
 		more = true
 	for one in review.no_way(run.seen):
 		_shows.append({"text": _line(one), "colour": look.WARN, "at": one.t})
-	for n in review.left_open(run.s, report):
-		_shows.append({"text": _say("left_open", {"goal": mission.title("goals." + n)}), "colour": look.WARN, "id": "goals." + n})
 	_idle_plan = review.idle(plan)
 	# Long enough to see whether anything comes of it, and no longer.
 	_idle_plan["minutes"] = minf(float(_idle_plan.get("minutes", INF)), ceilf(run.t / 60.0) * 2.0 + 5.0)
@@ -378,6 +380,14 @@ func _tell_outcome() -> void:
 				_warns = true
 				_shows.insert(1, {"text": _outcome, "colour": look.WARN, "id": "events." + str(one.runs)})
 				return
+	# Somebody is ordered to go as the last goal is done, and the battle is over in the same moment.
+	if report.ended and report.result == "won" and report.decided >= 0.0:
+		for one in run.seen:
+			var id := "events." + str(one.get("runs"))
+			var trigger: Variant = mission.entry(id) if one.has("runs") and one.t >= report.decided - 0.5 else null
+			if trigger is Dictionary and trigger.get("when") is Dictionary and trigger.when.get("done") is String and window.quick.makes_go(id):
+				_shows.insert(1, {"text": _say("through_too_late", {"trigger": mission.title(id)}), "colour": look.WARN, "id": id, "button": look.say("map.goal.next"), "does": _next_goal.bind(trigger.when.done)})
+				break
 	# Those that lose something are left alone on purpose.
 	var never: Array = report.never_ran.filter(func(n: String) -> bool: return _by_itself == null or not _by_itself.loses(n))
 	# One that everything was ready for, such as an answer just given, had only no time left.
@@ -399,6 +409,11 @@ func _tell_outcome() -> void:
 				var late: bool = report.ended and _was_coming(missed.place)
 				_shows.append({"text": _say("missed_late" if late else "missed", {"who": mission.shown("who", missed.who), "place": mission.title("places." + missed.place), "far": "%d m" % maxi(5, roundi(missed.far / 5.0) * 5)}),
 					"colour": look.WARN, "id": "places." + missed.place})
+
+
+func _next_goal(goal: String) -> void:
+	window.leave_dry_run()
+	window.quick.ask_goal_after.call_deferred("goals." + goal)
 
 
 # Whether somebody was still on their way there when it ended. Then the place is right and the time is short.
@@ -644,6 +659,7 @@ func _take(what: Dictionary) -> void:
 		_rows[-1]["asked"] = what.talk
 	if what.has("end"):
 		_rows[-1]["end"] = true
+		_rows[-1]["still_open"] = window.late.call("story/review.gd").left_open(run.s, run.engine.report())
 
 
 # Whether this can come from the trigger of that row. A line of a talk that another trigger began, or a goal that players reached just
@@ -759,6 +775,26 @@ func let(x: Dictionary) -> void:
 func forget(x: Dictionary) -> void:
 	plan.then.erase(x)
 	_begin(run.t)
+
+
+# Which step of that row's trigger ends the mission, or -1 if it lies inside of another step.
+func _at_the_end(row: Dictionary) -> int:
+	var trigger: Variant = mission.entry(row.get("id", ""))
+	if trigger is Dictionary and trigger.get("do") is Array:
+		for i in trigger.do.size():
+			if trigger.do[i] is Dictionary and trigger.do[i].has("end"):
+				return i
+	return -1
+
+
+# Players win and still read a goal as open. So the trigger that ends the mission says first that it's done.
+func _finish_goal(row: Dictionary, goal: String) -> void:
+	var at := _at_the_end(row)
+	if at < 0:
+		return
+	var steps: Array = mission.entry(row.id).do.duplicate(true)
+	steps.insert(at, {"finish": goal})
+	mission.change(row.id, {"do": steps}, _say("finish_goal"))
 
 
 ## Back to the question, for another answer than the one in the plan, also after "Play it through".
@@ -1202,6 +1238,10 @@ func _row(row: Dictionary, is_last: bool) -> Control:
 		words.add_child(_words(row.title, look.SOFT if row.has("you") else look.INK, 480 if row.has("you") else 640))
 	for text in row.lines.slice(0, 30):
 		words.add_child(_words(text, look.INK if row.has("end") else look.SOFT, 640 if row.has("end") else 450))
+	for goal in row.get("still_open", []).slice(0, 3):
+		words.add_child(_words(_say("left_open", {"goal": mission.title("goals." + goal)}), look.WARN, 450))
+		if _at_the_end(row) >= 0:
+			words.add_child(parts.button(_say("finish_goal"), _finish_goal.bind(row, goal)))
 	if row.has("asked"):
 		words.add_child(parts.button(_say("ask_again"), ask_again.bind(row.asked, row.t)))
 	if row.has("you"):

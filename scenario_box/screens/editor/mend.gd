@@ -10,7 +10,7 @@ const FOR := {
 	"This goal waits, but no event ever starts it.": "_nobody_starts",
 	"An event starts this goal, but it is there from the start.": "_starts_at_once",
 	"No event starts this talk.": "_nobody_plays",
-	"No event leads to this ending.": "_take_out",
+	"No event leads to this ending.": "_no_way_there",
 	"There is no sound file \"": "_other_file",
 	"There is no picture \"": "_other_file",
 	"Nothing ever plays this music.": "_no_music_yet",
@@ -320,6 +320,11 @@ func _no_music_yet(f: Dictionary, _name: String) -> Array:
 func _take_out(f: Dictionary, _name: String) -> Array:
 	var id := str(f.get("id", ""))
 	return [[say("delete"), func() -> void: mission.remove([id])]] if _is_there(id) else []
+
+
+func _no_way_there(f: Dictionary, name: String) -> Array:
+	var id := str(f.get("id", ""))
+	return ([[window._say("ending.leads"), func() -> void: window.quick.ask_what_happens(window.quick._middle(), {"end": mission.name_of(id)})]] if _is_there(id) else []) + _take_out(f, name)
 
 
 func _turned_off(f: Dictionary, _name: String) -> Array:

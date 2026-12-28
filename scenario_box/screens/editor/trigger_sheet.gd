@@ -546,6 +546,14 @@ func ask_word(part: String, near: Rect2, done: Callable) -> void:
 			window.quick.take_condition(word, done)
 		else:
 			done.call(window.quick.with_time(fresh(word, part) if word is String else word, part)), to_do if is_new else Callable())
+	# Whoever writes a sentence there means that somebody says it.
+	if part == "steps":
+		window.blank.otherwise = func(text: String) -> Array:
+			if text.split(" ", false).size() < 3:
+				return []
+			return [say("steps.somebody_says", {"what": look.plain(text, 60)}), "", func() -> void:
+				mission._as_one(say("do.add", {"what": say("one.talk")}), func() -> void:
+					window.blank._begin_talk(text, func(talk: String) -> void: done.call({"talk": talk})))]
 
 
 # The word list has its headings in English.

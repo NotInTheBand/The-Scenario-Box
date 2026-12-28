@@ -44,6 +44,7 @@ func _init() -> void:
 		test_never_ours()
 		test_left_over()
 		test_walking()
+		test_little_time()
 	test_ambush()
 	test_missed()
 	test_led_by_the_story()
@@ -197,6 +198,17 @@ func test_stays_where_it_counts() -> void:
 
 # Two players against each other. It plays for one of them, so it never moves the other's men, and it doesn't leave the place that
 # it has to hold only because something else could still happen elsewhere.
+# A clock that leaves no time for a fight on the way.
+func test_little_time() -> void:
+	var review = load(HOME + "story/review.gd")
+	var s := {"events": {"up": {"when": {"any": [{"ran_out": "clock"}]}, "do": [{"end": "lost"}]}, "wave": {"when": {"ran_out": "next"}, "do": []}}}
+	var report := {"ended": true, "result": "won", "seconds": 500.0, "counting": ["next", "clock"], "values": {"clock": 35, "next": 5}}
+	var loses := func(n: String) -> bool: return n == "up"
+	check(review.little_time(s, report, loses) == ["clock", 35], "only the clock that loses the mission is short")
+	report["values"]["clock"] = 150
+	check(review.little_time(s, report, loses).is_empty(), "enough time says nothing")
+
+
 func test_two_players() -> void:
 	var s := small()
 	for side in s.sides:

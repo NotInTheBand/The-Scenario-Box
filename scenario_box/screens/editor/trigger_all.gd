@@ -161,6 +161,11 @@ func _row(id: String) -> Control:
 	row.add_child(words)
 	var is_off: bool = mission._yes(mission.entry(id).get("off"))
 	var about: String = say("mission.off") if is_off else say("trigger.in_stage", {"stage": mission.shown("stage", mission.entry(id).stage)}) if mission.entry(id).get("stage") is String else ""
+	var repeat: Variant = mission.entry(id).get("repeat")
+	if repeat is Dictionary:
+		var rest: String = str(repeat.rest) if repeat.get("rest") is String else ""
+		var often: String = say("trigger.up_to", {"count": int(repeat.most) if repeat.most is float else repeat.most}) if repeat.has("most") else say("trigger.again_after", {"time": rest}) if rest != "" else say("trigger.again")
+		about = often if about == "" else about + "   ·   " + often
 	var title: Label = look.paragraph(mission.title(id) + ("   ·   " + about if about != "" else ""), 1, 15, look.SOFT if is_off else look.INK, 600)
 	var ran: String = window.last_try.of(id)
 	if ran == "":

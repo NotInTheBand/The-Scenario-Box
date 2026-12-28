@@ -5742,6 +5742,14 @@ func _own_recordings() -> void:
 	await _files_are_in()
 	await _files_are_in()
 	ok("a folder, two files of one name and a second lot at once: all are in", w.files.media().size() == count + 3 and w._sheet == null)
+	# One that was recorded far too softly.
+	mission.change("talks.gate", {"lines": mission.entry("talks.gate").lines + [{"say": "Quietly."}]})
+	media.add_files([put.call("gate_5.wav", _wav_of_voice(maker, 0.008, 0.3, 0.3))])
+	await _files_are_in()
+	ok("a voice that stays too soft is named", w.files.clip("media/gate_5.qoa").get("gain") == 12.0 and _texts(sheet).contains(say("clip.soft.far")) and _texts(sheet).count(say("clip.soft.far")) == 1)
+	w.files.remove_media("media/gate_5.qoa")
+	edits.undo()
+	edits.undo()
 	# Two hundred at once, two seconds each.
 	count = w.files.media().size()
 	var some_at := pc.path_join("crowd")

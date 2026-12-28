@@ -341,7 +341,7 @@ func _add_next(into: VBoxContainer, title: String, what: Dictionary, lines: int)
 	if cover != null and lines > 1:
 		var beside: HBoxContainer = look.row(18)
 		sheet.add_child(beside)
-		beside.add_child(look.stand(cover, Vector2(92, 0)))
+		beside.add_child(look.stand(cover, Vector2(112, 0), Color(look.OURS, 0.42)))
 		all.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		beside.add_child(all)
 	else:

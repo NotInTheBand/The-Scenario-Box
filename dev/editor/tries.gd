@@ -8764,6 +8764,10 @@ func _broken_silence() -> void:
 	await _until(func() -> bool: return w.found.any(func(f: Dictionary) -> bool: return f.get("id", "") == "endings.alive"), 5.0)
 	var lonely: Array = w.found.filter(func(f: Dictionary) -> bool: return f.get("id", "") == "endings.alive")
 	ok("it offers a trigger for it first", not lonely.is_empty() and w.mend.ways(lonely[0])[0][0] == say("ending.leads"))
+	# An enemy truck doesn't go looking for a fight, a squad does.
+	var truck: String = w.desk.new_group("truck", "east", Vector2(300, 300))
+	var foes: String = w.desk.new_group("rifles", "east", Vector2(300, 380))
+	ok("an enemy truck stays where it is put", mission.acts(mission.entry(truck)) == "defend" and mission.acts(mission.entry(foes)) == "hunt")
 	ok("somebody can give up", w.quick.conditions_by_name().any(func(one: Array) -> bool: return one[0] == {"captured": "squad"} and "caught" in one[5]))
 
 

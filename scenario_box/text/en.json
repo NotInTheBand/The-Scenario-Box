@@ -1889,6 +1889,7 @@
   "map.acts.orders": "Follow an order",
   "map.acts.frozen": "Frozen",
   "map.acts.guards": "They guard {who}, so they stay and defend. What they do is on the right.",
+  "map.acts.no_fighters": "{who} stays where you put it, because it can't fight. What it does is on the right.",
   "map.acts.leaves": "{who} stands there now, but goes for the enemy and leaves. Players would find nobody.",
   "map.acts.keeps": "They stay and defend {place}. What they do is on the right.",
   "map.acts.let_stay": "Let them stay and defend",

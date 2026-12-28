@@ -1381,7 +1381,7 @@ func _process(seconds: float) -> void:
 		_wait_check -= seconds
 		if _wait_check < 0.0:
 			check()
-	# In pictures of their own: getting ready takes as long as the check itself.
+	# In pictures of their own, not in the one of the check.
 	elif _tests_late and _wait_check < 0.0 and not hand.busy() and not _is_pressing():
 		_tests_late = false
 		tests.start_again()

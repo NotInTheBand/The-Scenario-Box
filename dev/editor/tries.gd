@@ -7561,6 +7561,8 @@ func _dry_run() -> void:
 	var told := 0
 	for i in 5000:
 		told += int(w.tests.go_on())
+		if w.tests.is_getting_ready():
+			OS.delay_msec(1)
 	w.tests.budget = usual
 	ok("that all are played is told once, also when time runs out with the last one", told == 1 and not w.tests.results.riker_falls.is_empty())
 	w._go_to_problem(w.found.filter(func(f: Dictionary) -> bool: return f.has("test"))[0])

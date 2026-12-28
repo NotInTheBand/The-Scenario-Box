@@ -600,6 +600,8 @@ func _fill_page(wait := false) -> void:
 		_tell_radio()
 	screens.show_page(library.entries(_folders() + _received(), _running().keys(), wait),
 		"" if gone.is_empty() else "Defilade has changed, and The Scenario Box needs an update before it can start battles again. Look for a newer version where you got this one.")
+	if screens.saves_are_open():
+		screens.show_saves(library.all_saves(screens._entries))
 
 
 # Packs are checked beside the game (format/check_job.gd), and the page or window hears of each that is done.
@@ -877,6 +879,10 @@ func _said(message: Dictionary) -> void:
 			_fill_page()
 		"forget":
 			_forget(message)
+		"saves":
+			screens.show_saves(library.all_saves(screens._entries), [message.pack, message.scenario])
+		"save":
+			_save(message.get("new", false))
 		"build":
 			_open_editor()
 		"edit":
@@ -1167,11 +1173,12 @@ func _start(message: Dictionary) -> void:
 		store.played(from_others.key)
 	_playing["id"] = library.id_of(message.pack)
 	if message.m == "continue":
-		var note: Dictionary = saves.about(_playing.id, message.scenario)
+		var slot: String = message.get("slot", library.saved_in(_playing.id, message.scenario, _reader).get("slot", ""))
+		var note: Dictionary = saves.about(_playing.id, message.scenario, slot)
 		if note.is_empty():
 			return screens.show({"m": "problem", "pack": message.pack, "scenario": message.scenario, "text": "The saved battle isn't there any more."})
 		_playing.merge(note.start, true)
-		_playing["slot"] = saves.slot(_playing.id, message.scenario)
+		_playing["slot"] = slot
 		return battle.hear(_playing)
 	if not _playing.has("seat"):
 		_playing["seat"] = library.first_seat(_reader.scenarios[message.scenario])
@@ -1198,25 +1205,46 @@ func _pack_of(story: Dictionary) -> Dictionary:
 	return {"text": "The scenario isn't there any more."}
 
 
-# Only the saved battle goes. What was won stays.
+# Only the saved battle goes. What was won stays. Without a `slot` it is the one that the page shows.
 func _forget(message: Dictionary) -> void:
-	var id: String = library.id_of(message.pack)
 	if battle.is_ != battle.Is.IDLE:
 		return
-	if await battle.field.delete_saved(saves.folder, saves.slot(id, message.scenario)):
-		saves.forget_note(id, message.scenario)
+	var slot: String = message.get("slot", "")
+	for e in screens._entries if slot == "" else []:
+		if e.pack == message.pack and e.scenario == message.scenario:
+			slot = e.get("saved", {}).get("slot", "")
+	if not saves.is_slot(slot):
+		return
+	if await battle.field.delete_saved(saves.folder, slot):
+		saves.forget_note(slot)
 	else:
 		_note_error("The saved battle couldn't be deleted.")
 	if screens.page_is_open():
 		_show_page()
 
 
-# The save of the scenario being played, if one can go on from it.
+# Where the battle being played is saved: `new` takes a free place, otherwise the one it was saved in or loaded from last.
+func _save(new: bool) -> void:
+	var id: String = library.id_of(_playing.get("pack", ""))
+	var free: String = saves.free_slot(id, _playing.scenario)
+	var last: String = _saved_now().get("slot", "")
+	battle.hear({"m": "save", "slot": free if free != "" and (new or last == "") else last})
+
+
+# The save of the scenario being played, if one can go on from it: the one this battle was saved in or loaded from last, or else the
+# newest. `full`: there is no place for another one.
 func _saved_now() -> Dictionary:
 	if _playing.has("others") or _playing.has("test") or _playing.has("guest"):
 		return {}
-	var saved: Dictionary = library.saved_in(library.id_of(_playing.pack), _playing.scenario, _reader)
-	return {} if saved.get("changed", false) else saved
+	var id: String = library.id_of(_playing.pack)
+	var saved: Dictionary = library.saved_in(id, _playing.scenario, _reader)
+	if saved.is_empty():
+		return {}
+	for one in saved.all:
+		if one.slot == _playing.get("slot", "") and not one.changed:
+			saved.merge(one, true)
+	saved["full"] = saves.free_slot(id, _playing.scenario) == ""
+	return {} if saved.changed and not saved.full else saved
 
 
 func _told(message: Dictionary) -> void:
@@ -1244,6 +1272,10 @@ func _told(message: Dictionary) -> void:
 	match message.m:
 		"ready":
 			_next = {}                   # that of the battle before
+		"saved":
+			if message.good:
+				_playing["slot"] = message.slot
+				own["full"] = _saved_now().get("full", false)
 		"loading":
 			own = {"pack": _playing.get("pack", ""), "scenario": _playing.get("scenario", ""), "title": _title_now()}
 			# The checks are behind us: now the page can go.
@@ -1261,7 +1293,7 @@ func _told(message: Dictionary) -> void:
 			if not _playing.has("test"):
 				own = _remember(message)
 				var saved := _saved_now()
-				if not saved.is_empty():
+				if not saved.get("changed", true):
 					own["saved"] = saved.time
 			if _playing.has("others"):
 				own["played"] = online.room.who_played()
@@ -1336,7 +1368,7 @@ func _begin_screens(alone := true, host := true) -> void:
 		tracks.append_array(one.get("files", [one.get("file")]))
 	heard.of(media).prepare(_reader, tracks)          # now, while the player waits anyway
 	screens.begin_scenario({"pack": _playing.pack, "scenario": _playing.scenario, "data": data, "people": data.get("people", {}), "shared": _shared_people(_reader),
-		"seat": _playing.seat, "alone": alone, "host": host, "host_name": online.host_name(), "testing": _playing.has("test"), "level": str(_playing.get("chosen", {}).get("difficulty", "")), "may_save": battle.may_save if host else Callable(), "saved": _saved_now().get("time", -1.0), "words": _reader.words, "picture": _picture, "sound": func(file): return heard.of(media).sound(_reader, file), "sounds_soon": func(files): heard.soon(media, _reader, files), "sound_bytes": func(file): return _reader.bytes.bind(file), "sound_clip": func(file): return _reader.clip(file).merged({"seconds": _reader.sound_seconds(file)}),
+		"seat": _playing.seat, "alone": alone, "host": host, "host_name": online.host_name(), "testing": _playing.has("test"), "level": str(_playing.get("chosen", {}).get("difficulty", "")), "may_save": battle.may_save if host else Callable(), "saved": _saved_now().get("time", -1.0), "full": _saved_now().get("full", false), "words": _reader.words, "picture": _picture, "sound": func(file): return heard.of(media).sound(_reader, file), "sounds_soon": func(files): heard.soon(media, _reader, files), "sound_bytes": func(file): return _reader.bytes.bind(file), "sound_clip": func(file): return _reader.clip(file).merged({"seconds": _reader.sound_seconds(file)}),
 		"sound_seconds": func(file): return heard.of(media).seconds(_reader, file), "sound_kinds": _reader.words_list.get("sound_kinds", {}).get("of", {}), "units": _unit_names(), "plan": library.plan_of(library.id_of(_playing.pack) + "/" + _playing.scenario, data, _playing.seat, _reader.words, _roles_taken(alone)),
 		"where": battle.where if host else online.match_.where, "can_look": battle.field.can_look()})
 	if not alone:

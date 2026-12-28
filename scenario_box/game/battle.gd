@@ -207,7 +207,7 @@ func hear(message: Dictionary) -> void:
 		"continue":
 			go_on(message)
 		"save":
-			save()
+			save(str(message.get("slot", "")))
 		"begin":
 			if is_ == Is.READY:
 				_begin()
@@ -1154,9 +1154,10 @@ func may_save() -> bool:
 	return is_ == Is.RUNNING and not _adopted and not _saving and not _start.has("others") and _start.get("test") != true and field.can_save()
 
 
-## Saves the battle and its story in the one place this scenario has. The save before stays until the new one is safe.
-func save() -> void:
-	if not may_save():
+## Saves the battle and its story in one of the places this scenario has (`slot` in saves.gd). A save that is there already stays until
+## the new one is safe.
+func save(place: String) -> void:
+	if not may_save() or not saves.is_slot(place):
 		return told.emit({"m": "saved", "good": false, "text": "This battle can't be saved right now."})
 	_saving = true
 	var run := _run
@@ -1167,15 +1168,15 @@ func save() -> void:
 	var why := "The battle is over."
 	if run == _run and is_ == Is.RUNNING:
 		var story := _note_story()
-		why = await field.save(saves.folder, saves.slot(story.id, _s.name), story.title)
-		if why == "" and not saves.write_note(story.id, story):
+		why = await field.save(saves.folder, place, story.title)
+		if why == "" and not saves.write_note(story.id, story, place):
 			why = "The battle was saved, but not the note that the Scenarios page needs to find it. Is the disk full?"
 	if run == _run:
 		get_tree().paused = stood
 	_saving = false
 	if why != "":
 		log_line.emit(why)
-	told.emit({"m": "saved", "good": why == "", "text": why, "clock": _clock})
+	told.emit({"m": "saved", "good": why == "", "text": why, "clock": _clock, "slot": place})
 
 
 # Lays the story beside the battle, as it is now, and marks who is who. The game saves both together, so they always fit.

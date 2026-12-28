@@ -5,7 +5,8 @@ extends CanvasLayer
 signal again
 signal fresh       # the same, on a map that is built anew
 signal leave
-signal save
+## `new`: beside the saves there are, not in the place of the last one.
+signal save(new: bool)
 signal options
 
 ## Above the game's pause menu, below the pages that open from it.
@@ -15,7 +16,8 @@ var look: RefCounted
 ## `title`, `time` (battle time), `goals`: [{text, state, optional}], `said`: [{time, name, text, colour}],
 ## `alone`: only then this player may start over or leave from here. `testing`: it was started from the editor, so that is where it leads back.
 ## `new_map`: whoever starts over gets a new map in any case, because this battle was loaded.
-## `may_save`: this battle can be saved now. `saved`: the battle time of the save there is, or -1.
+## `may_save`: this battle can be saved now. `saved`: the battle time of the save that would be replaced, or -1.
+## `full`: there is no room for another save.
 var told := {}
 
 var _root: Control
@@ -61,9 +63,12 @@ func _fill_bar() -> void:
 	_button("pause.told", open)
 	if told.get("may_save", false):
 		if told.get("saved", -1.0) >= 0.0 and not _just_saved:
-			_button("pause.save", _ask.bind("pause.replace", look.say("pause.save_sure", {time = look.clock(told.saved)}), _save))
+			if told.get("full", false):
+				_button("pause.save", _ask.bind("pause.replace", look.say("pause.save_full", {time = look.clock(told.saved)}), _save.bind(false)))
+			else:
+				_button("pause.save", _ask.bind("pause.save_new", look.say("pause.save_where", {time = look.clock(told.saved)}), _save.bind(true), "pause.replace", _save.bind(false)))
 		else:
-			_button("pause.save", _save)
+			_button("pause.save", _save.bind(not _just_saved))
 	_button("page.options", func() -> void: options.emit())
 	if told.alone:
 		_button("pause.again", _ask.bind("pause.again", look.say("pause.again_sure"), again.emit) if told.get("new_map", false) else _ask.bind("pause.again", look.say("pause.again_ground"), again.emit, "pause.again_fresh", fresh.emit))
@@ -100,9 +105,9 @@ func _leave_question() -> String:
 	return "pause.leave_unsaved" if told.get("may_save", false) and not _just_saved else "pause.leave_sure"
 
 
-func _save() -> void:
+func _save(new: bool) -> void:
 	_say(look.say("pause.saving"), look.SOFT)
-	save.emit()
+	save.emit(new)
 
 
 ## What came of saving. `time`: of the save there is now, or -1.

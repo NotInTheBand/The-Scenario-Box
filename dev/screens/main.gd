@@ -211,6 +211,7 @@ func _menu_and_page() -> void:
 	await _finding()
 	await _checking()
 	await _saved_on_the_page()
+	await _saves()
 	await _into_the_editor()
 	await _manager()
 	await _notice()
@@ -280,6 +281,71 @@ func _saved_on_the_page() -> void:
 		await _key(key)
 	await _wait(0.1)
 	_check("a window with a line of text closes with Enter", screens._sheet == null)
+
+
+# All saves in one place.
+func _saves() -> void:
+	var list := _entries()
+	list[1].saved = {time = 760.0, changed = false, count = 3}
+	screens.show_page(list)
+	screens._page.choose(1)
+	await _shot("5e-page-saves-several")
+	_check("several saves are told", _reads(words["saved.several"].format({count = 3, time = "12:40"})))
+	said.clear()
+	await _press("saved.all")
+	_check("and lead to all of this one", said == [{m = "saves", pack = "box_examples", scenario = "ambush"}])
+	said.clear()
+	await _press("saves.button")
+	_check("the button at the top leads to all", said == [{m = "saves", pack = "", scenario = ""}])
+	var all := _saved_list(list)
+	screens.show_saves(all, ["", ""])
+	await _shot("5f-saves")
+	var page: CanvasLayer = screens._saves
+	_check("the saves take the place of the page", not screens._page.visible and not screens.page_is_in_front() and page._rows.size() == all.size())
+	said.clear()
+	await _key(KEY_DOWN)
+	await _key(KEY_DELETE)
+	_check("deleting asks first", said.is_empty() and _reads(words["saved.sure"]))
+	await _shot("5g-saves-delete")
+	await _key(KEY_ESCAPE)
+	_check("Escape is a no and leaves the page open", screens.saves_are_open() and not page._asks)
+	await _key(KEY_DELETE)
+	await _click(_button("received.yes", page).get_global_rect().get_center())
+	_check("a yes deletes this one", said == [{m = "forget", pack = all[1].pack, scenario = all[1].scenario, slot = all[1].slot}])
+	screens.show_saves(all.slice(0, 1) + all.slice(2))
+	await _wait(0.1)
+	_check("its neighbour is chosen then", page._rows.size() == all.size() - 1 and page._at == 1)
+	page._rows[-1].grab_focus()
+	await _shot("5h-saves-gone")
+	said.clear()
+	await _key(KEY_ENTER)
+	_check("one that can't go on isn't started", said.is_empty() and _button("saves.continue", page).disabled)
+	page._rows[0].grab_focus()
+	await _wait(0.1)
+	await _key(KEY_ENTER)
+	_check("Enter goes on", said == [{m = "continue", pack = all[0].pack, scenario = all[0].scenario, slot = all[0].slot}])
+	_check("and the page is there again", not screens.saves_are_open() and screens._page.visible)
+	screens.show_saves(all, ["box_examples", "ambush"])
+	await _shot("5i-saves-of-one")
+	_check("only those of one scenario at first", screens._saves._rows.size() == 2)
+	await _key(KEY_ESCAPE)
+	_check("Escape leads back", not screens.saves_are_open() and screens.page_is_open())
+	screens.show_saves([], [])
+	await _shot("5j-saves-none")
+	screens.close_page()
+	_check("nothing is left of it", not screens.saves_are_open())
+
+
+func _saved_list(list: Array) -> Array:
+	var now := Time.get_unix_time_from_system()
+	var out := []
+	for x in [[0, 1510.0, 0, {people = 3, says = "Day two, near the school. Four soldiers with you, fuel for one more trip."}], [1, 760.0, 3000, {level = "hard"}], [1, 272.0, 90000, {level = "normal"}],
+			[2, 60.0, 400000, {why = "The scenario was changed after this was saved, so its story can't go on from there."}],
+			[3, 95.0, 900000, {why = "The scenario isn't there any more."}]]:
+		var e: Dictionary = list[x[0]]
+		out.append({pack = e.pack, scenario = e.scenario, slot = "s%d" % out.size(), title = e.title, group = e.group, plan = e.plan, time = x[1], made = now - x[2], size = 23000000}.merged(x[3]))
+	out[0].size = 120000
+	return out
 
 
 # While packs are checked, the page is filled again and again. Only what says something new may be made anew.
@@ -872,7 +938,7 @@ func _saving(button_: Callable) -> void:
 	_check("leaving says that nothing was saved", _reads(words["pause.leave_unsaved"]))
 	await _click(button_.call("pause.play_on"))
 	await _click(button_.call("pause.save"))
-	_check("Save saves", said == [{m = "save"}] and _reads(words["pause.saving"]))
+	_check("Save saves", said == [{m = "save", new = true}] and _reads(words["pause.saving"]))
 	screens.show({m = "saved", good = true, clock = 520.0, text = ""})
 	await _shot("11n-pause-saved")
 	_check("and says so", _reads(words["pause.saved"].format({time = "8:40"})))
@@ -882,8 +948,17 @@ func _saving(button_: Callable) -> void:
 	await open_again.call()
 	await _click(button_.call("pause.save"))
 	await _shot("11o-pause-replace")
-	_check("a save isn't replaced without a question", said.is_empty() and _reads(words["pause.save_sure"].format({time = "8:40"})))
+	_check("a save isn't replaced without a question", said.is_empty() and _reads(words["pause.save_where"].format({time = "8:40"})))
+	_check("the question fits, too", fits.call())
+	await _click(button_.call("pause.save_new"))
+	_check("one more save", said == [{m = "save", new = true}])
+	screens.show({m = "saved", good = true, clock = 520.0, text = "", full = true})
+	await open_again.call()
+	await _click(button_.call("pause.save"))
+	await _shot("11o-pause-full")
+	_check("without room there is only the place of the last", said.is_empty() and button_.call("pause.save_new").x < 0 and fits.call())
 	await _click(button_.call("pause.replace"))
+	_check("and it is taken", said == [{m = "save", new = false}])
 	screens.show({m = "saved", good = false, clock = 530.0, text = "Defilade couldn't save it: %s." % "the disk is full ".repeat(20)})
 	await _shot("11p-pause-not-saved")
 	_check("the reason stays inside of the window", screens._pause._bar.get_parent().get_global_rect().size.x < get_viewport().get_visible_rect().size.x)
@@ -1469,8 +1544,8 @@ func _add_button(key: String) -> Button:
 	return null
 
 
-func _button(key: String) -> Button:
-	for b in screens._page.find_children("*", "Button", true, false):
+func _button(key: String, page: Node = null) -> Button:
+	for b in (page if page != null else screens._page).find_children("*", "Button", true, false):
 		if b.text == words[key].to_upper():
 			return b
 	return null

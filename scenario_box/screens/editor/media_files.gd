@@ -55,7 +55,7 @@ func fill(into: VBoxContainer) -> void:
 ## The files that somebody speaks in, in the open mission.
 func voices() -> Array:
 	var out := {}
-	for l in media.tab("voices").all_lines():
+	for l in media.tab("voices").lines():
 		if files.reader_script().is_sound(l.voice):
 			out[l.voice] = true
 	return out.keys().filter(func(file: String) -> bool: return files.why_not_media(file) == "" and FileAccess.file_exists(files.folder.path_join(file)))

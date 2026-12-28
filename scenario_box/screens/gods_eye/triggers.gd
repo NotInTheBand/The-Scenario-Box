@@ -668,7 +668,7 @@ func _fill_options(to: VBoxContainer) -> void:
 
 # Music, and numbers that are counted, have to be in the scenario.
 func _has_what_it_needs(word: String) -> bool:
-	if word == "music":
+	if word in ["music", "next_track", "music_loudness"]:
 		return not _of_the_scenario("music").is_empty()
 	return not word in NUMBERS_ONLY or _of_the_scenario("values").values().any(func(v) -> bool: return v is Dictionary and v.get("type") == "number")
 

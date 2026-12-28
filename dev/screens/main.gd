@@ -792,9 +792,14 @@ func _noises() -> void:
 	screens.tick(10.5)
 	await _wait(0.1)
 	var some := words.visible_ratio
-	_check("a line has noises while its letters come", sound.is_noise() and sound._voice.playing and some > 0.1 and some < 0.5)
-	_check("music would step back for it", sound._under < 1.0)
+	_check("a line has noises while its letters come", sound.is_noise() and sound._voice.playing and (some == 1.0 if screens.look.calm else some > 0.1 and some < 0.5))
+	_check("music would step back for it", sound._quiet > 0.0)
 	await _shot("27-line-with-noises")
+	var nods := range(20).map(func(i: int) -> float:
+		screens._talk.tick(10.5 + i * 0.05)
+		return screens._talk._line_at.face.nod)
+	_check("whoever talks nods with the words, but not without motion: %s" % [nods], nods.min() == 0.0 and (nods.max() == 0.0 if screens.look.calm else nods.max() > 0.5))
+	screens._talk.tick(10.5)
 	await _wait(0.4)
 	_check("they wait when the battle does", sound._voice.stream_paused and words.visible_ratio == some)
 	screens.tick(11.5)
@@ -822,7 +827,7 @@ func _sounds() -> void:
 	var channels := AudioServer.bus_count
 	var play := {
 		data = {title = "Can you hear me?", seats = {first = {side = "west"}}, music = {
-				calm = {"file": "media/calm.ogg", "for": "briefing", "loudness": 50}, tense = {file = "media/tense.ogg"}, last = {"file": "media/calm.ogg", "for": ["won"], "once": true}},
+				calm = {"file": "media/calm.ogg", "for": "briefing", "loudness": 50}, tense = {files = ["media/tense.ogg", "media/calm.ogg"]}, last = {"file": "media/calm.ogg", "for": ["won"], "once": true}},
 			briefing = [{say = "This is the only crossing for twenty kilometres.", who = "hale", voice = "media/low.ogg"}, {say = "And the farm?", who = "orlov", by = "radio", voice = "media/high.ogg"}, {say = "Leave it alone.", who = "hale"}],
 			endings = {won = {result = "won", text = "The convoy is across.", voice = "media/low.ogg"}}},
 		seat = "first", alone = true, plan = {}, units = {},
@@ -858,7 +863,7 @@ func _sounds() -> void:
 	screens.tick(1.1)
 	await _wait(0.2)
 	_check("a line with a recording is heard and read", sound.is_talking() and screens._talk._line_words.visible)
-	_check("music steps back for it", sound._under < 1.0)
+	_check("music steps back for it", sound._quiet > 0.0)
 	await _wait(0.4)
 	_check("it waits when the battle does", sound._voice.stream_paused and not sound._music.stream_paused)
 	screens.tick(1.2)
@@ -869,6 +874,11 @@ func _sounds() -> void:
 	screens.show(line.merged({voice = "media/gone.ogg"}, true))
 	_check("without its file a line is only read", not sound.is_talking() and screens._talk._line_words.visible)
 	screens.show({m = "line_end", talk = "a", line = 1, cut = true})
+	screens.show({m = "next_track", fade = 0.0})
+	_check("a track can be skipped", sound.music_now() == "media/calm.ogg")
+	screens.show({m = "music", music = "last", fade = 0.0, back = true})
+	screens.show({m = "music_loudness", loudness = 50.0, fade = 0.0})
+	_check("something short goes in between, and all of it is softer", screens.music.now().name == "last" and sound._level == 0.5)
 	screens.settings.put("subtitles", false)
 	screens.settings.put("voices", 75)
 	screens.show(line)

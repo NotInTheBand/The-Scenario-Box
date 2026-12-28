@@ -284,6 +284,15 @@ func test_two_lines_in_one_file() -> void:
 	same(c.rows.filter(func(r: Dictionary) -> bool: return r.clip == 0).map(func(r: Dictionary) -> String: return r.line.called), ["road_2", "road_4"], "and both have their part")
 
 
+func test_long_ogg_is_named() -> void:
+	var c := _clips()
+	c.take([_clip("all.ogg", 60.0).merged({"kind": "ogg"}, true)])
+	check(not c.together and c.cant_cut(), "a long recording that can't be cut is named")
+	c = _clips()
+	c.take([_clip("one.ogg", 2.0).merged({"kind": "ogg"}, true)])
+	check(not c.cant_cut(), "a short one is fine")
+
+
 func test_lines_that_fit_are_left_alone() -> void:
 	var some := _mission()
 	for i in 4:

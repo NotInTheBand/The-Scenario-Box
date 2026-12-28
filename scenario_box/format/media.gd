@@ -417,6 +417,38 @@ static func qoa_from(wav: PackedByteArray) -> PackedByteArray:
 	return AudioStreamWAV.load_from_buffer(wav, {"compress/mode": 2}).data
 
 
+## And back: a sound that `look_through` found good, as a .wav with 16 bits, for a program that works on sounds. Empty if it can't be
+## done. The engine leaves out the last few samples, less than a thousandth of a second.
+static func wav_from(b: PackedByteArray) -> PackedByteArray:
+	var x := look_through(b)
+	var stream := sound_from(b) if x.why == "" else null
+	if stream == null:
+		return PackedByteArray()
+	var player := stream.instantiate_playback()
+	var both: bool = x.channels == 2
+	var left := roundi(x.seconds * x.rate)
+	var samples := PackedByteArray()
+	samples.resize(left * (4 if both else 2))
+	var at := 0
+	player.start(0.0)
+	# As fast as makes it one sample for each of its own. The hair more keeps it from being rounded down.
+	var faster: float = AudioServer.get_mix_rate() / x.rate * 1.00001
+	player.mix_audio(faster, 2)                    # the engine is two samples late
+	while left > 0:
+		var some := player.mix_audio(faster, mini(left, 16384))
+		if some.is_empty():
+			break
+		for one in some:
+			samples.encode_s16(at, clampi(roundi(one.x * 32768.0), -32768, 32767))
+			if both:
+				samples.encode_s16(at + 2, clampi(roundi(one.y * 32768.0), -32768, 32767))
+				at += 2
+			at += 2
+		left -= some.size()
+	player.stop()
+	return wav_file(samples, x.rate, x.channels)
+
+
 static func _wav_from(x: Dictionary) -> AudioStreamWAV:
 	if x.bits != 16:
 		return AudioStreamWAV.load_from_buffer(x.data)      # turns it into 16 bits, quicker than we can. It gets our own numbers in front

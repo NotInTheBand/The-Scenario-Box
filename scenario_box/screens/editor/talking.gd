@@ -186,11 +186,11 @@ func _choose_for(near: Rect2, line: Dictionary, done: Callable) -> void:
 			fields["talking"] = null if usual in ["voices", "mixed"] else "voices"
 		elif line.get("talking") == "voices":
 			fields["talking"] = null
-		done.call(fields), true, rows, func(way: String) -> void:
+		done.call(fields), true, true, false, rows, func(way: String) -> void:
 			if way == ">":
 				play(line, mission.read(str(line.get("say", ""))))
 			else:
-				done.call({"talking": way if way != "" else null}), true)
+				done.call({"talking": way if way != "" else null}))
 
 
 ## A line with these fields changed, for `done` above.

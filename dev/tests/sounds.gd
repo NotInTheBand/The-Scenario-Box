@@ -303,6 +303,13 @@ func _packed_small() -> void:
 		var b: PackedByteArray = media.qoa_from(wav)
 		var x: Dictionary = media.look_through(b)
 		check(x.why == "" and x.kind == "qoa" and x.data == b and absf(x.seconds - 0.7) < 0.0001 and b.size() * 4.8 < wav.size(), "a .wav becomes a .qoa of a fifth: %d and %d" % [wav.size(), b.size()])
+		var back: PackedByteArray = media.wav_from(b)
+		var apart := 0.0
+		for i in range(44, mini(back.size(), wav.size()), 2):
+			apart += absf(back.decode_s16(i) - wav.decode_s16(i))
+		check(back.size() == wav.size() and media.look_through(back).kind == "wav" and apart / samples.size() * 2 < 300, "and a .wav again: %.0f of 32768 apart" % (apart / samples.size() * 2))
+		var same: PackedByteArray = media.wav_from(wav)
+		check(same.size() == wav.size() and range(44, wav.size() - 40, 2).all(func(i: int) -> bool: return absi(same.decode_s16(i) - wav.decode_s16(i)) < 2), "a .wav comes back as it is")
 		var made: AudioStream = media.sound_from(b)
 		var plain: AudioStream = media.sound_from(wav)
 		for from in [0.0, 0.31]:

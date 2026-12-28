@@ -21,6 +21,7 @@ const TEXTS := ["note", "card", "mark", "sub", "text", "why", "say", "called"]  
 const INNER := ["if", "repeat", "each", "while", "let", "return", "break", "aside"]
 const WATCHES := 2000           # questions to the game layer, beyond which blanks aren't followed any more
 const FOLLOWS := 50000         # how much work it may be to follow blanks, because they can multiply without end
+const MOST_MUSIC := 60           # what is kept about the music for those who come later
 const LOG := 4000               # entries kept
 const BARE := 20.0              # seconds without anybody to lead until others share their men, on a side that `shares`
 const COMING := 10.0            # seconds in which everybody comes into the battle, and nobody is told about it
@@ -364,8 +365,9 @@ func picture() -> Array:
 	for n in _m.calls:
 		list.append(_m.calls[n].duplicate(true))
 	list.append_array(_m.marks.duplicate(true))
+	# In the order in which it was asked. Whoever comes later goes through it, and is at the same track then.
 	for playing in _m.music:
-		list.append(playing.merged({"fade": 1.0}, true))
+		list.append(playing.merged({"fade": 1.0, "gone": snappedf(maxf(_m.t - playing.get("t", _m.t), 0.0), 0.01)}, true))
 	if _m.speaking != null and _m.speaking.has("shown"):
 		var line: Dictionary = _m.speaking.shown.duplicate(true)
 		line["seconds"] = maxf(0.0, _m.speaking.until - _m.t)
@@ -588,7 +590,7 @@ func _begin() -> void:
 		_show({"m": "stage", "stage": _m.stage})
 	for n in _part("music"):
 		if music_for(s, n, "battle"):
-			_play_music(n, "everyone", 0.0)
+			_keep_music({"m": "music", "to": "everyone", "music": n, "fade": 0.0})
 			break
 	for n in _m.groups:
 		if _m.groups[n]["is"] == "here":
@@ -1349,15 +1351,43 @@ func _step_card(_run, step) -> void:
 
 
 func _step_music(_run, step) -> void:
-	_play_music("" if step.music == "none" else step.music, step.get("to", "everyone"), _time(step.get("fade", "0:02")))
+	var message := {"m": "music", "to": step.get("to", "everyone"), "music": "" if step.music == "none" else step.music, "fade": _time(step.get("fade", "0:02"))}
+	for key in ["after", "back"]:
+		if step.get(key, false):
+			message[key] = true
+	_keep_music(message)
 
 
-## What plays now is kept for those who come later: one entry for everybody, and after it those for a side or a seat alone.
-func _play_music(n: String, to: String, fade: float) -> void:
-	var message := {"m": "music", "to": to, "music": n, "fade": fade}
+func _step_next_track(_run, step) -> void:
+	_keep_music({"m": "next_track", "to": step.get("to", "everyone"), "fade": _time(step.get("fade", "0:02"))})
+
+
+func _step_music_loudness(_run, step) -> void:
+	_keep_music({"m": "music_loudness", "to": step.get("to", "everyone"), "loudness": clampf(_number_of(step.music_loudness), 0.0, 100.0), "fade": _time(step.get("fade", "0:02"))})
+
+
+## Shows it, and keeps what matters for those who come later: how loud it is, and everything since the last music that began at once.
+func _keep_music(message: Dictionary) -> void:
+	if message.m == "music" and _part("music").get(message.music, {}).get("shuffle", false):
+		# Not from the dice of the story, or a mission would go another way because of its music.
+		message["seed"] = absi(hash("%s %s %s" % [message.music, _m.t, _dice.seed])) % 1000000
 	_show(message)
-	_m.music = [] if to == "everyone" else _m.music.filter(func(x): return x.to != to)
+	var over := func(x): return message.to in ["everyone", x.to] and (x.m == "music_loudness") == (message.m == "music_loudness")
+	var plain := func(x): return x.m == "music" and not x.has("after") and not x.has("back")
+	if message.m == "music_loudness":
+		_m.music = _m.music.filter(func(x): return not over.call(x))
+	elif plain.call(message):
+		# The same once more just goes on, so it still counts from when it began.
+		var before: Array = _m.music.filter(over)
+		var first: int = before.find_custom(plain)
+		if first >= 0 and before[first].to == message.to and before[first].music == message.music:
+			if plain.call(before[-1]):
+				return
+		else:
+			_m.music = _m.music.filter(func(x): return not over.call(x))
 	_m.music.append(message)
+	if _m.music.size() > MOST_MUSIC:
+		_m.music.remove_at(1)
 
 
 ## Whether a piece of music starts by itself at this moment: "briefing", "battle" or the name of an ending.

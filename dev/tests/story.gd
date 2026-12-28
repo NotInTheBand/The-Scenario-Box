@@ -464,6 +464,7 @@ func test_sounds_and_pictures() -> void:
 	check(o[1].found.any(func(f): return f.file == "media/b.png" and f.level == "error"), "a broken picture")
 	same(o[0].line_seconds({"say": "@x", "voice": "media/a.ogg"}), 5.3, "a line with a voice")
 	same(o[0].line_seconds({"say": "ten letter"}), 2.1, "a line without")
+	same([o[0].letters_of("桥上有两个人。"), o[0].letters_of("Двое на мосту."), o[0].letters_of("")], [13, 14, 0], "a sign takes as long to read as two letters")
 
 
 # --- Recordings and music

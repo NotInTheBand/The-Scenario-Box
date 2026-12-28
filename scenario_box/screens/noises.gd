@@ -120,7 +120,7 @@ static func times(text: String, seconds: float) -> PackedFloat32Array:
 	for i in text.length():
 		out[i] = at
 		var next := text[i + 1] if i + 1 < text.length() else ""
-		at += LETTER * (2.0 if _is_sign(text.unicode_at(i)) else 1.0)
+		at += LETTER * _takes(text.unicode_at(i))
 		# Of several in a row, such as "...", only the last one counts.
 		if next in [" ", "\n"] or text[i] in "。！？、，":
 			at += STOP if text[i] in ".!?…:。！？" else COMMA if text[i] in ",;–—、，" else 0.0
@@ -198,7 +198,7 @@ func _noises(text: String, when: PackedFloat32Array, apart: float, each_letter: 
 			continue
 		in_word += 1
 		var vowel: bool = _mouth_of.has(letter)
-		var sounds := each_letter or in_word == 1 or vowel and not last_vowel or _is_sign(code) or in_word % 3 == 1 and not _knows_vowels(code)
+		var sounds := each_letter or in_word == 1 or vowel and not last_vowel or _is_sign(code) or _is_digit(code) or in_word % 3 == 1 and not _knows_vowels(code)
 		last_vowel = vowel
 		if not sounds or not out.is_empty() and when[i] < out[-1].at + apart:
 			continue
@@ -224,6 +224,15 @@ static func _end_sentence(all: Array, from: int, sign_: String) -> void:
 
 static func _is_letter(letter: String, code: int) -> bool:
 	return code > 0x2E7F and code < 0xFF00 or letter.to_upper() != letter or letter >= "0" and letter <= "9" or code >= 0x590 and code < 0x2000
+
+
+# How many letters' time it takes to say this one, so that each sign and each digit has a noise of its own.
+static func _takes(code: int) -> float:
+	return 3.5 if _is_sign(code) else 3.0 if _is_digit(code) else 1.0
+
+
+static func _is_digit(code: int) -> bool:
+	return code >= 48 and code <= 57
 
 
 # One that stands for a whole syllable or word, as in Chinese, Japanese and Korean.

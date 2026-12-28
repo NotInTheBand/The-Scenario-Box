@@ -492,12 +492,22 @@ func line_seconds(line: Dictionary) -> float:
 	if voice > 0.0:
 		return voice + 0.3
 	var say_ = line.get("say", "")
-	var letters: int = say_.length() if not say_.begins_with("@") else 0
+	var letters: int = letters_of(say_) if not say_.begins_with("@") else 0
 	for table in texts.values() + [extra]:
 		var t = table.get(key_of(say_))
 		if t is String:
-			letters = maxi(letters, t.length())
+			letters = maxi(letters, letters_of(t))
 	return seconds_for(letters)
+
+
+## How many letters there are to read. A Chinese, Japanese or Korean sign takes as long as two, or such a line would be gone too soon.
+static func letters_of(text: String) -> int:
+	if text.to_utf8_buffer().size() < text.length() * 2:
+		return text.length()             # most texts, without a look at each letter
+	var signs := 0
+	for i in text.length():
+		signs += int(text.unicode_at(i) >= 0x3040 and text.unicode_at(i) <= 0xD7FF)
+	return text.length() + signs
 
 
 ## How long so many letters stay.

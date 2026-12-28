@@ -368,7 +368,7 @@ If two sides have `"led_by": "players"`, people play against each other. Nothing
 
 - `kind`: `story` waits its turn and is never dropped. `battle` goes before chatter and is dropped when it is 10 seconds late. `chatter` is only said when nobody else speaks, and is dropped otherwise.
 - `by`: `radio`, `near`, `shout` or `thought`.
-- One person speaks at a time. A line stays for the length of its recording, or for text alone 1.5 seconds and 0.06 for each letter.
+- One person speaks at a time. A line stays for the length of its recording, or for text alone 1.5 seconds and 0.06 for each letter. A Chinese, Japanese or Korean sign counts as two.
 - `asked` is a seat, or a side that votes. If nobody has this seat, whoever leads its groups is asked, as `if_empty` says. The same goes for everything else that is meant for one seat: talks, `card`, `mark`, `look`, `show` and `called`. `otherwise` marks the answer that counts when nobody chooses or it's a tie without the host.
 - A line's fixed name is its talk and number: `bridge_taken` 2.
 

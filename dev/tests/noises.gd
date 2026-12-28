@@ -118,10 +118,22 @@ func _people() -> void:
 		check(voice == noises.voice_of({}, who) and voice.kind in noises.USUAL, who + " always sounds the same")
 		heard[voice] = true
 	check(heard.size() >= 6, "eight people have at least six voices: %d" % heard.size())
+	_languages()
 	_all_apart()
 	check(noises.voice_of({"noise": "robot"}, "hale").kind == "robot", "the maker's choice goes first")
 	for strange in [{"noise": 7}, {"noise": "none"}, {"noise": null, "noise_pitch": "high"}, {"noise_pitch": []}]:
 		check(noises.voice_of(strange, "hale") == noises.voice_of({}, "hale"), "%s counts for nothing" % strange)
+
+
+# From every language about as many noises as somebody speaks syllables, whatever its letters are.
+func _languages() -> void:
+	var reader: GDScript = load(HOME + "format/reader.gd")
+	for x in [["Two on the bridge, one asleep by the truck.", 11], ["Dwóch na moście, jeden śpi przy ciężarówce.", 12], ["Двое на мосту, один спит у грузовика.", 13],
+			["桥上有两个人，一个在卡车旁边睡着了。", 16], ["橋の上に二人、一人はトラックのそばで寝ている。", 22], ["다리 위에 두 명, 한 명은 트럭 옆에서 자고 있다.", 18],
+			["اثنان على الجسر وواحد نائم بجانب الشاحنة.", 16], ["सड़क पर दो लोग सो रहे हैं।", 11], ["สองคนบนสะพาน คนหนึ่งหลับอยู่ข้างรถบรรทุก", 14], ["Grid 1240.", 5], ["Krk, vlk. Hmm!", 3]]:
+		var text: String = x[0]
+		var many: int = noises._noises(text, noises.times(text, reader.seconds_for(reader.letters_of(text))), 0.108, false).size()
+		check(many >= x[1] * 0.45 and many <= x[1] * 1.3, "%s: %d noises for %d syllables" % [text, many, x[1]])
 
 
 func _alike(all: Dictionary) -> int:

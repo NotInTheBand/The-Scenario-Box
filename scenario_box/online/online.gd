@@ -95,7 +95,7 @@ func setup(load_part: Callable, battle_: Node, words_list: Dictionary, store_, o
 		var r = job.reader
 		job.close()                 # `_job` keeps it until the next one
 		for f in r.found:
-			if f.level == "error" and (not f.file.begins_with("scenarios/") or f.file.get_file().get_basename() == scenario):
+			if f.level == "error" and not f.get("goes_on", false) and (not f.file.begins_with("scenarios/") or f.file.get_file().get_basename() == scenario):
 				return "%s: %s" % [f.file, f.text]
 		return "" if r.scenarios.has(scenario) else "the scenario isn't in it"
 	room.taker.stop_check = func() -> void:

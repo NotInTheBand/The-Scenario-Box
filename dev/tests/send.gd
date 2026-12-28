@@ -664,9 +664,13 @@ func test_sending_no_and_too_large() -> void:
 	is_true([c.SEND_DATA_FILES, c.SEND_MEDIA_FILES, c.SEND_DATA, c.SEND_MEDIA, c.SEND_EACH] == [parcel_gd.MOST_DATA_FILES, parcel_gd.MOST_MEDIA_FILES, parcel_gd.MOST_DATA, parcel_gd.MOST_MEDIA, parcel_gd.MOST_OF], "checker and sending have the same limits")
 	folder = big_pack(9, 4000, "7.2")
 	r = open_pack(folder)
-	is_true(told(folder).size() == 1 and "35.2 MB of voices" in told(folder)[0] and parcel_gd.why_not_send(r, parcel_gd.list_of(r, "bridge")) != "", "too much is a warning: %s" % [told(folder)])
+	is_true(told(folder).size() == 1 and "35.2 MB of voices" in told(folder)[0], "too much is a warning: %s" % [told(folder)])
+	var p: Dictionary = parcel_gd.list_of(r, "bridge")
+	is_true(parcel_gd.why_not_send(r, p) == "" and parcel_gd.left_out(r, "bridge") == ["media/v0.ogg"] and p.files.filter(func(f): return f[0].begins_with("media/")).size() == 8, "it goes out without as many as don't fit: %s" % [parcel_gd.left_out(r, "bridge")])
 	folder = big_pack(1, 5000, "7.3")
 	is_true(told(folder).size() == 1 and "media/v0.ogg has 4.9 MB" in told(folder)[0], "one that is too large: %s" % [told(folder)])
+	r = open_pack(folder); p = parcel_gd.list_of(r, "bridge")
+	is_true(parcel_gd.why_not_send(r, p) == "" and parcel_gd.left_out(r, "bridge") == ["media/v0.ogg"] and not p.files.any(func(f): return f[0].begins_with("media/")), "it stays at home, and the scenario goes out")
 
 
 func told(folder: String) -> Array:

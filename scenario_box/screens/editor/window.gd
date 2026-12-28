@@ -1759,6 +1759,8 @@ var _all_comes := false              # everything is about to be filled anyway
 ## What has no place on the map gets a sheet over it. The map keeps its place and size behind it.
 func _fill_mission(with_sheet := true) -> void:
 	var on: bool = desk.edits != null and not mode in ["loading", "dry"] and desk.has_sheet(desk.layer) and _pick.is_empty()
+	if _mission_sheet.visible and not on:
+		_mission_sheet.hush()            # nothing on the map could stop it
 	_mission_sheet.visible = on
 	_side_box.modulate.a = 0.0 if mode == "dry" else 1.0
 	_strip_box.visible = not mode in ["loading", "dry"] and not on and _panels.button_pressed

@@ -300,6 +300,8 @@ func _no_music_yet(f: Dictionary, _name: String) -> Array:
 	var media: GDScript = window._mission_sheet.media.get_script()
 	if not mission.all_of("music").values().any(func(e: Variant) -> bool: return e is Dictionary and "battle" in media.moments_of(e)):
 		out.push_front([say("sound_battle"), func() -> void: mission.change(id, {"for": "battle"})])
+	else:
+		out.push_front([window._say("ready.fight_music") + " …", func() -> void: window.ready_made.open.call_deferred("fight_music")])
 	return out
 
 

@@ -75,9 +75,9 @@
   "sides": { "west": { "led_by": "players" }, "east": { "led_by": "story" } },
   "seats": { "platoon": { "side": "west", "name": "@seat.platoon" } },
   "people": {
-    "okell": { "name": "@hold_your_fire.person.okell", "side": "west", "soldier": true, "skill": "veteran", "if_dead": "nobody" },
-    "hauke": { "name": "@hold_your_fire.person.hauke", "side": "east" },
-    "enemy": { "name": "@hold_your_fire.person.enemy", "side": "east" }
+    "okell": { "name": "@hold_your_fire.person.okell", "picture": "media/okell.png", "side": "west", "soldier": true, "skill": "veteran", "if_dead": "nobody" },
+    "hauke": { "name": "@hold_your_fire.person.hauke", "picture": "media/hauke.png", "side": "east" },
+    "enemy": { "name": "@hold_your_fire.person.enemy", "picture": "media/unknown.png", "side": "east" }
   },
   "places": {
     "post": { "at": [-50, 0], "radius": 45 },

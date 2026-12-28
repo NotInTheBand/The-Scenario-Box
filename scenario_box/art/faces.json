@@ -1,0 +1,27 @@
+{
+	"about": "The faces that makers can choose in the editor. Without this file they aren't offered.",
+	"faces": [
+		{"file": "examples/last_truck/media/voss.png", "name": "voss", "of": "west"},
+		{"file": "examples/last_truck/media/reyk.png", "name": "reyk", "of": "west"},
+		{"file": "examples/last_truck/media/lind.png", "name": "lind", "of": "west"},
+		{"file": "examples/last_truck/media/brandt.png", "name": "brandt", "of": "west"},
+		{"file": "examples/small_battles/media/okoro.png", "name": "okoro", "of": "west"},
+		{"file": "examples/small_battles/media/haven.png", "name": "haven", "of": "west"},
+		{"file": "examples/small_battles/media/lenz.png", "name": "lenz", "of": "west"},
+		{"file": "examples/small_battles/media/brann.png", "name": "brann", "of": "west"},
+		{"file": "examples/last_truck/media/maren.png", "name": "maren", "of": "west"},
+		{"file": "examples/last_truck/media/sima.png", "name": "sima", "of": "west"},
+		{"file": "examples/last_truck/media/ness.png", "name": "ness", "of": "west"},
+		{"file": "examples/last_truck/media/okell.png", "name": "okell", "of": "west"},
+		{"file": "examples/last_truck/media/unknown.png", "name": "unknown", "of": "east"},
+		{"file": "examples/small_battles/media/dorn.png", "name": "dorn", "of": "east"},
+		{"file": "examples/last_truck/media/hauke.png", "name": "hauke", "of": "east"},
+		{"file": "examples/last_truck/media/tarn.png", "name": "tarn", "of": "east"},
+		{"file": "examples/last_truck/media/strake.png", "name": "strake", "of": "east"},
+		{"file": "examples/last_truck/media/orlin.png", "name": "orlin", "of": "east"},
+		{"file": "examples/last_truck/media/east_guard.png", "name": "east_guard", "of": "east"},
+		{"file": "examples/last_truck/media/east_gunner.png", "name": "east_gunner", "of": "east"},
+		{"file": "examples/last_truck/media/east_depot.png", "name": "east_depot", "of": "east"},
+		{"file": "examples/small_battles/media/driver.png", "name": "driver", "of": "people"}
+	]
+}

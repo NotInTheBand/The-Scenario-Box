@@ -101,7 +101,7 @@ func _show(line: Dictionary) -> void:
 	_until = _now + clampf(long, 0.5, 60.0)
 	var files: RefCounted = window.files
 	_screen.show_line({"talk": talk, "line": _at + 1, "name": mission.shown("person", who) if who is String else "", "text": window.look.plain(text, 600), "colour": window.look.OURS if person.get("side", "") in mission.led_by_players() else window.look.THEIRS,
-		"soldier": person.get("soldier") is bool and person.soldier, "picture": files.media_reader.picture(files.pack_reader(), person.get("picture")), "by": str(line.get("by", "radio")), "seconds": _until - _now})
+		"soldier": person.get("soldier") is bool and person.soldier, "picture": window.look.face(files.media_reader, files.pack_reader(), person.get("picture")), "by": str(line.get("by", "radio")), "seconds": _until - _now})
 	if line.get("voice") is String:
 		window.sound.volumes.voices = 100.0
 		window.sound.say_line(files.media_reader.sound(files.pack_reader(), line.voice), str(line.get("by", "radio")), 0.0, false)

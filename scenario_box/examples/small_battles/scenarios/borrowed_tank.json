@@ -99,7 +99,7 @@
     "east": { "led_by": "story" }
   },
   "seats": { "leader": { "side": "west", "name": "@seat.leader" } },
-  "people": { "brann": { "name": "Sgt. Brann", "side": "west" } },
+  "people": { "brann": { "name": "Sgt. Brann", "picture": "media/brann.png", "side": "west" } },
   "places": {
     "start": { "at": [-235, 118], "radius": 30 },
     "tank_start": { "at": [-262, 126], "radius": 15 },

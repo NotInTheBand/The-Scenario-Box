@@ -102,7 +102,7 @@
   "seats": { "leader": { "side": "west", "name": "@seat.leader" } },
   "people": {
     "dorn": {
-      "name": "Lt. Dorn",
+      "name": "Lt. Dorn", "picture": "media/dorn.png",
       "side": "east",
       "soldier": true,
       "skill": "veteran",

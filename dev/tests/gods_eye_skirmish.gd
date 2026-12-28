@@ -408,10 +408,12 @@ func card() -> void:
 	for state in ["window", "held", "second", "second_old", "three", "changed"]:
 		c.show_state({"place": "menu", "state": state, "names": "Big Guns", "can": true})
 		check(texts(c).all(func(t): return not "eye." in t.to_lower() and not "{" in t), "words before a skirmish: %s" % state)
+	check(c.layer > 50, "it lies above the game's menu, which fills the window")
 	for state in ["far", "far_old"]:
 		c.show_state({"place": ""})
 		c.tell({"place": "far", "state": state, "names": "", "can": state == "far"})
 		check(texts(c).all(func(t): return not "eye." in t.to_lower() and not "{" in t), "words in the battle: %s" % state)
+	check(c.layer < 50, "in a battle it lies below the pages that open from the pause menu")
 	c.free()
 
 

@@ -8,6 +8,8 @@ extends CanvasLayer
 signal said(on: bool)
 signal chose(view: bool)               # alone: Gods Eye View, or the second program
 
+const LAYER := 51                    # above the game's main menu and lobby, which fill the window
+const LAYER_IN_BATTLE := 47          # below the pages that open from the pause menu
 const TOP := 114.0                   # below the button of our mod manager
 const WIDE := 320.0
 
@@ -24,7 +26,7 @@ var _back: Control                   # who had the focus before
 
 func setup(look_: RefCounted) -> void:
 	look = look_
-	layer = 47
+	layer = LAYER
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
 
@@ -35,6 +37,7 @@ func show_state(state: Dictionary) -> void:
 	if state == _state:
 		return
 	_state = state
+	layer = LAYER_IN_BATTLE if state.get("place") == "far" else LAYER
 	_build()
 
 

@@ -816,6 +816,16 @@ func _pause(data: Dictionary) -> void:
 				return b.get_global_rect().get_center()
 		return Vector2(-1, -1)
 	var bar_ := func() -> Rect2: return screens._pause._bar.get_parent().get_global_rect()
+	var button := Rect2(bar_.call().position + Vector2(-60, 4), Vector2(80, 26))
+	var room: float = bar_.call().position.x - 12.0
+	screens._pause.in_the_way = func() -> Rect2: return button
+	screens._pause._make_way()
+	await _wait(0.1)
+	_check("the bar goes aside for DefiladeSE's button, as far as there is room", bar_.call().position.x >= button.end.x or room < 28.0)
+	_check("and stays in the window", bar_.call().end.x <= get_viewport().get_visible_rect().size.x)
+	screens._pause.in_the_way = Callable()
+	screens._pause._make_way()
+	await _wait(0.1)
 	_check("the bar leaves the game's menu free", not bar.get_parent().get_global_rect().intersects(grey.get_global_rect()))
 	said.clear()
 	await _click(button_.call("pause.again"))
@@ -1767,6 +1777,16 @@ func _signs() -> void:
 	var orlov: Control = screens._signs._signs.orlov.sign
 	var foot := orlov.position + Vector2(orlov.size.x * 0.5 * orlov.scale.x, orlov.size.y)
 	_check("it points at the head", foot.distance_to(camera.unproject_position(Vector3(-9, 2.3, 4))) < 10.0)
+	# The game's own signs of units lie above ours, so ours make way.
+	var game_marks: Array[Rect2] = [Rect2(foot - Vector2(20, 26), Vector2(40, 28)), Rect2(foot - Vector2(30, 60), Vector2(40, 28)), Rect2(foot - Vector2(20, 500), Vector2(40, 28))]
+	screens._signs.marks = func() -> Array: return game_marks
+	await _wait(1.0)
+	var name_ := orlov.get_global_rect()
+	_check("a name makes way for the game's signs", game_marks.all(func(r: Rect2) -> bool: return not r.intersects(name_)))
+	_check("but only for those near it", name_.position.y > foot.y - 200.0)
+	screens._signs.marks = Callable()
+	await _wait(1.0)
+	_check("and comes back down", Vector2(orlov.position.x + orlov.size.x * 0.5 * orlov.scale.x, orlov.position.y + orlov.size.y).distance_to(foot) < 3.0)
 	screens.show({m = "sign", who = "riker", on = true, to = "west"})
 	screens.show({m = "sign", who = "riker", on = false, to = "everyone"})
 	spots.erase("voss")

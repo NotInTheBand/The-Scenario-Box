@@ -72,6 +72,8 @@ var _signs: CanvasLayer
 var _chime: RefCounted
 var _noises: RefCounted          # noises.gd, once somebody talks that way
 var signs_there := Callable()    # gives the Rect2 of signs that aren't ours, so that ours make way
+var marks_there := Callable()    # the same for the game's own signs of units
+var in_the_way := Callable()     # a Rect2: DefiladeSE's button, which lies above everything
 var eye_key := "F7"            # the key for Gods Eye View
 var _eye: CanvasLayer          # Gods Eye View with others: the sign, and the question
 var _looks := []                # places to look at, oldest first: {"id", "spot", "until"}
@@ -627,6 +629,7 @@ func begin_scenario(play: Dictionary) -> void:
 	_signs.look = look
 	_signs.where = play.get("where", Callable())
 	_signs.others = signs_there
+	_signs.marks = marks_there
 	_signs.goals_left = _talk.at_left
 	add_child(_signs)
 	_eye = _scripts.eye_sign.new()
@@ -719,6 +722,7 @@ func pause(open: bool) -> void:
 	goals.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.get("order", 0) < b.get("order", 0))
 	_pause = _scripts.pause.new()
 	_pause.look = look
+	_pause.in_the_way = in_the_way
 	_pause.told = {title = _words(_table(_play.get("data")).get("title", "")), time = _talk.now, goals = goals, said = _said_so_far, alone = _play.get("alone", true), testing = _play.get("testing", false)}
 	var may = _play.get("may_save")
 	_pause.told.may_save = may is Callable and may.is_valid() and may.call()

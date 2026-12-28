@@ -1230,7 +1230,10 @@ func _end(message: Dictionary) -> void:
 	# The recording belongs to the ending's own text. An event may have given another reason.
 	if declared.has("voice") and shown.why == _words(declared.get("text", "")):
 		sound.say_line(_sound(declared.voice), "near", 0.0, false)
-	music.play(_music_for([name, "won" if won else "lost"]), 1.5)
+	var closing := _music_for([name, "won" if won else "lost"])
+	music.play(closing, 1.5)
+	if closing == "":
+		steer.give_back()
 	around.end_all(true, 2.5)
 	_sound_around([name, "won" if won else "lost"])
 	if message.get("above") is Array:

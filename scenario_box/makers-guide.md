@@ -321,6 +321,7 @@ Players with the mod Defilade - Radio have a radio with music of their own. Your
 - Players hear your music at the volume they gave their radio, 40 of 100 at first.
 - So some hear your music and some don't. Everybody hears voices and sounds around. An alarm that matters belongs there, or on the screen, never into the music alone.
 - "Play music" with "The player's own radio" gives it back to them for a while, such as during a long quiet march. The next piece takes it over again.
+- On the closing screen they hear their own radio again, unless you chose a piece of music for that ending.
 - "Show or hide the radio" does that from a trigger. "Show and lock" leaves it on the screen, but without the button for the next song. A player who asks for the radio always gets it back.
 - A station of its own is one of your pieces of music, on the dial while the mission runs. It needs no question, because nobody hears it who doesn't turn to it. Give it a name, and a place on the dial if you like. If that place is taken, it stands beside it.
 - In "Play it" you are never asked, unless you told your radio to keep your music in every mission.

@@ -850,7 +850,7 @@ static func _along(way: Array, part: float) -> Array:
 func _flies(n: String) -> bool:
 	for u: String in s.groups[n].get("units", []):
 		var kind := u.get_slice(":", 0)
-		if not str(s.get("unit_types", {}).get(kind, {}).get("from", kind)) in FLYING:
+		if not str(s.get("unit_types", {}).get(kind, {}).get("unit", kind)) in FLYING:
 			return false
 	return groups[n].vehicles > 0
 

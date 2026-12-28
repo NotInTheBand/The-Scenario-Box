@@ -6,6 +6,7 @@ extends RefCounted
 ## A spot is the way to a value inside an entry, such as "do.1.then.0.place".
 
 ## The rows on the left, and the parts of the file they show. Areas and routes are both `places`.
+const BESIDE := 24.0                 # metres to the east and the south, for a copy of a group
 const PARTS := {
 	"groups": ["groups"], "areas": ["places"], "routes": ["places"], "triggers": ["events", "own_steps"], "people": ["people"],
 	"posts": ["posts"], "talks": ["talks"], "goals": ["goals"], "values": ["values"], "music": ["music"], "seats": ["seats"], "unit_types": ["unit_types"],
@@ -1239,6 +1240,66 @@ func set_picked_for(id: String, value: String, some: Array) -> void:
 	else:
 		with[value] = some[0] if some.size() == 1 else some
 	change(id, {"with": with if not with.is_empty() else null})
+
+
+## One more group like this one, only on some level. It comes and goes where the first one does: what sends or orders the first
+## does so with it, and who waits until the first is gone waits for both. Gives its id, or "".
+func one_more_on(id: String, level: String) -> String:
+	var name := name_of(id)
+	var e: Dictionary = entry(id).duplicate(true)
+	e["name"] = say("difficulty.one_more_called", {"what": title(id), "level": level_name(level)}).left(48)
+	e.erase("people")
+	var with: Dictionary = e["with"] if e.get("with") is Dictionary else {}
+	with["difficulty"] = level
+	e["with"] = with
+	if e.get("at") is Array and e.at.size() == 2:
+		e["at"] = [e.at[0] + BESIDE, e.at[1] + BESIDE]
+	var made := {"id": ""}
+	_as_one(say("do.add", {"what": say("one.group")}), func() -> void:
+		made.id = add("groups", e, str(e.name))
+		if made.id == "":
+			return
+		var more := name_of(made.id)
+		for n in lists():
+			if name in lists()[n]:
+				set_list(n, lists()[n] + [more])
+		var both := free_name("lists", say("difficulty.both", {"what": title(id)}))
+		var used := {}                      # a function inside gets only copies of the plain variables outside
+		for trigger in ids("triggers") + ids("own_steps"):
+			var now: Variant = _with_one_more(entry(trigger), name, more, both, used, 0)
+			if now != entry(trigger):
+				put(trigger, now)
+		for goal in ids("goals"):
+			if entry(goal).get("do") == "destroy" and entry(goal).get("group") == name:
+				used["list"] = true
+				change(goal, {"group": both})
+		if used.has("list"):
+			set_list(both, [name, more]))
+	return made.id
+
+
+static func _with_one_more(what: Variant, name: String, more: String, both: String, used: Dictionary, deep: int) -> Variant:
+	if deep > 24:
+		return what
+	if what is Array:
+		var out := []
+		for one in what:
+			out.append(_with_one_more(one, name, more, both, used, deep + 1))
+			for word in ["send", "order"]:
+				if one is Dictionary and one.get(word) is String and one[word] == name:
+					var again: Dictionary = one.duplicate(true)
+					again[word] = more
+					out.append(again)
+		return out
+	if not what is Dictionary:
+		return what
+	var now := {}
+	for key in what:
+		now[key] = _with_one_more(what[key], name, more, both, used, deep + 1)
+		if key is String and key == "gone" and what[key] is String and what[key] == name:
+			now[key] = both
+			used["list"] = true
+	return now
 
 
 ## A choice with its first answers, and the word that keeps what was picked. Gives its name inside the role, or "".

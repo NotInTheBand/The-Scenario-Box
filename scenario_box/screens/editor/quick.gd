@@ -456,6 +456,22 @@ func ask_when(late: String, near := _middle()) -> void:
 			window.toast(say("comes.made", {"who": called, "when": window.tell.plain(window.tell.condition(when, "when"))})))
 
 
+## Which group gets one more like it on this level. On easy the players' own come first, on hard the enemy's.
+func one_more_on(level: String, near := _middle()) -> void:
+	var led: Array = mission.led_by_players()
+	var there: Array = mission.ids("groups").filter(func(id: String) -> bool:
+		var with: Variant = mission.entry(id).get("with")
+		return not (with is Dictionary and with.has("difficulty")))
+	var ours := func(id: String) -> bool: return mission.side_of(id) in led
+	var first: Array = there.filter(func(id: String) -> bool: return ours.call(id) == (level == "easy"))
+	var all: Array = (first + there.filter(func(id: String) -> bool: return not id in first)).map(func(id: String) -> Array:
+		return [id, desk.title_of(id), mission.about(id), mission.title("sides." + mission.side_of(id))])
+	window.blank.choose_from(near, all, say("difficulty.like_whom"), func(id: String) -> void:
+		var made: String = mission.one_more_on(id, level)
+		if made != "":
+			window.toast(say("difficulty.one_more_made", {"who": desk.title_of(made), "level": mission.level_name(level)})))
+
+
 ## Whether this trigger brings somebody whom the players would have to fight.
 func brings_enemies(id: String) -> bool:
 	var led: Array = mission.led_by_players()

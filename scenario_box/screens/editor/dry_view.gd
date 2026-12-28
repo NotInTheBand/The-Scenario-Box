@@ -889,7 +889,7 @@ func things(usual: Array) -> Array:
 			e["at"] = at.duplicate()
 			e["waits"] = false
 			e.erase("facing")
-		elif not e.has("at") or not e.waits or run != null and _tracks.has(n):
+		elif not e.has("at") or not e.waits or run != null and (_tracks.has(n) or run.engine.about_group(n).get("is") == "left_out"):
 			continue
 		var spot := Vector2i(Vector2(e.at[0], e.at[1]) / 3.0)
 		e["slot"] = crowd.get(spot, 0)

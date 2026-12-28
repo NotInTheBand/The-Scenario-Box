@@ -8878,6 +8878,15 @@ func _the_old_guard() -> void:
 	ok("a unit of one's own has the sign of the one it was made from", mission.drawn("groups.guard").kind == "rifles")
 	ok("one man is one man", mission.options("unit").any(func(one: Array) -> bool: return one[0] == "medic" and one[2] == say("mission.one_man")))
 
+	mission.add("people", {"name": "Hale", "side": "west"}, "hale")
+	edits.set_part(["briefing"], [{"who": "hale", "say": "Hold the mill."}])
+	await layer("briefing")
+	await t.push(say("briefing.see"))
+	await t._wait(0.4)
+	ok("the briefing calls it by its name", shows("Old guard"))
+	await t.key(KEY_ESCAPE)
+	await t._wait(0.2)
+
 	mission.set_stages(["dig_in", "the_attack"])
 	await layer("triggers")
 	w.check()
@@ -8893,10 +8902,35 @@ func _the_old_guard() -> void:
 	var goes: Array = mission.ids("triggers")
 	ok("the trigger for it is made: %s" % [mission.all_of("events")], goes.size() == 1 and mission.entry(goes[0]).when.has("after") and mission.entry(goes[0]).do == [{"stage": "the_attack"}])
 	w.blank.close()
-	mission.change(goes[0], {"stage": "dig_in"})
+	mission.change(goes[0], {"stage": "dig_in", "when": {"after": "1:00"}})
 	desk.choose([])
 	await t._wait(0.3)
 	ok("the list says when a trigger listens", shows(mission.title(goes[0]) + "   ·   " + say("trigger.in_stage", {"stage": "Dig in"})))
+
+	# One more on hard comes with the one it is like, and has to be beaten, too.
+	mission.add("groups", {"name": "Wave", "side": "east", "owner": "ai", "units": ["rifles"], "at": [150, 0], "waits": true}, "wave")
+	mission.add("events", {"name": "Wave", "when": {"after": "0:20"}, "do": [{"send": "wave"}]}, "wave")
+	mission.add("goals", {"do": "destroy", "group": "wave", "text": "Beat them"}, "beat")
+	mission.add("events", {"name": "Beaten", "when": {"all": [{"gone": "wave"}, {"alive": "guard"}]}, "do": [{"end": "won"}]}, "beaten")
+	await layer("difficulty")
+	await t._wait(0.2)
+	await t.push(say("difficulty.one_more", {"level": mission.level_name("hard")}))
+	await t._wait(0.2)
+	ok("the enemy comes first on hard", w.blank.is_open() and w.blank._shown[0][0] == "groups.wave")
+	await t.key(KEY_ENTER)
+	await t._wait(0.3)
+	var more: Array = mission.ids("groups").filter(func(id: String) -> bool: return mission.entry(id).get("with") == {"difficulty": "hard"})
+	ok("one more is there on hard: %s" % [more], more.size() == 1 and mission.entry(more[0]).units == ["rifles"] and mission.entry(more[0]).waits)
+	var its_name: String = mission.name_of(more[0])
+	ok("it comes with the first", mission.entry("triggers.wave" if mission.entry("triggers.wave") != null else "events.wave").do == [{"send": "wave"}, {"send": its_name}])
+	var both: String = mission.lists().keys()[0]
+	ok("both have to be beaten: %s" % [mission.lists()], mission.lists()[both] == ["wave", its_name] and mission.entry("goals.beat").group == both and mission.all_of("events").beaten.when.all[0] == {"gone": both})
+	ok("the sheet names it", shows(mission.title(more[0])))
+	w.check()
+	ok("and nothing is wrong with that: %s" % [w.found.map(func(f: Dictionary) -> String: return f.raw)], not w.found.any(func(f: Dictionary) -> bool: return f.level == "error"))
+	await t.shot("67-one-more-on-hard")
+	edits.undo()
+	ok("one step takes it back", mission.lists().is_empty() and mission.all_of("groups").size() == 2)
 
 
 ## What a maker with only the guide needed for a mission with two roles, a choice, a commander and a counter.

@@ -1858,6 +1858,22 @@ func test_goals() -> void:
 	same(p.screens.size(), before, "silent after the end")
 
 
+## "One more group on hard": the list with both of them is gone when those who are in this battle are.
+func test_one_more_on_hard() -> void:
+	for level in ["normal", "hard"]:
+		var p := play({"ends_by": "events", "levels": {"easy": {}, "normal": {}, "hard": {}}, "lists": {"both": ["wave", "more"]},
+			"groups": {"wave": {"side": "east", "units": ["rifles"], "at": "farm", "waits": true}, "more": {"side": "east", "units": ["rifles"], "at": "farm", "waits": true, "with": {"difficulty": "hard"}}},
+			"events": {"wave": {"when": {"after": "0:01"}, "do": [{"send": "wave"}, {"send": "more"}]}, "beaten": {"when": {"gone": "both"}, "do": [{"set": "warned", "to": true}]}}}, {"chosen": {"difficulty": level}})
+		p.run(3)
+		same(p.ran("beaten"), 0, "nobody has fallen yet, " + level)
+		p.f.men("wave", 0)
+		p.run(2)
+		same(p.ran("beaten"), 1 if level == "normal" else 0, "the first is gone, " + level)
+		p.f.men("more", 0)
+		p.run(2)
+		same(p.ran("beaten"), 1, "both are gone, " + level)
+
+
 ## "Get everybody out": without a group it asks about all whom the players lead then, and one man isn't enough.
 func test_everybody_has_to_be_there() -> void:
 	for share in ["any", "half", "all"]:

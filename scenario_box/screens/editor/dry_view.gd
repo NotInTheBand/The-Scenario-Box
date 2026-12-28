@@ -348,6 +348,10 @@ func _tell_outcome() -> void:
 	var review: GDScript = window.late.call("story/review.gd")
 	for one in review.passed_nobody(run.s, report, _tracks):
 		_shows.append({"text": _say("passed_nobody", {"who": mission.shown("who", one.group), "far": "%d m" % (roundi(one.far / 10.0) * 10)}), "colour": look.WARN, "id": "groups." + one.group})
+	var little: Array = review.little_time(run.s, report, func(n: String) -> bool: return _by_itself != null and _by_itself.loses(n))
+	if not little.is_empty():
+		var starts: Array = mission.ids("triggers").filter(func(id: String) -> bool: return JSON.stringify(mission.entry(id).get("do")).contains('"countdown":%s' % JSON.stringify(little[0])))
+		_shows.append({"text": _say("little_time", {"clock": mission.title("values." + little[0]), "left": look.clock(little[1])}), "colour": look.WARN, "id": starts[0] if not starts.is_empty() else "values." + little[0]})
 	var more := false
 	for q in review.silences(run.seen, plan, run.t):
 		_shows.append({"text": _say("silence_more" if more else "silence", {"from": look.clock(q.from), "to": look.clock(q.to)}), "colour": look.WARN, "at": q.from, "button": _say("speak"), "does": _break_silence.bind(q.from, q.to)})

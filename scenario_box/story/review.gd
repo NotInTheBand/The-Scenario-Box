@@ -99,6 +99,31 @@ static func left_open(s: Dictionary, report: Dictionary) -> Array:
 			and not g.get("do") in LASTING)
 
 
+const SHORT := 0.2                      # of the time that the straight way took: with less than that left, a fight on the way is too much
+
+## A countdown that loses the mission and had hardly any time left when it was won. The straight way has no fight in it, so players
+## need far longer. [name of the value, seconds left], or [].
+static func little_time(s: Dictionary, report: Dictionary, loses: Callable) -> Array:
+	if not report.ended or report.result != "won":
+		return []
+	for n in s.get("events", {}):
+		var when: Variant = s.events[n].get("when")
+		for value in report.counting:
+			var left: Variant = report["values"].get(value)
+			if when is Dictionary and _asks_ran_out(when, value, 0) and loses.call(n) and (left is int or left is float) and left < report.seconds * SHORT:
+				return [value, left]
+	return []
+
+
+static func _asks_ran_out(when: Dictionary, value: String, deep: int) -> bool:
+	if when.get("ran_out") is String and when.ran_out == value:
+		return true
+	for key in ["all", "any"]:
+		if deep < 8 and when.get(key) is Array and when[key].any(func(one: Variant) -> bool: return one is Dictionary and _asks_ran_out(one, value, deep + 1)):
+			return true
+	return false
+
+
 ## A plan in which the players do nothing: nobody moves, answers or calls. What was picked before the battle stays.
 static func idle(plan: Dictionary) -> Dictionary:
 	var out := plan.duplicate(true)

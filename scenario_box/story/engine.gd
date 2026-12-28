@@ -3683,7 +3683,7 @@ func report() -> Dictionary:
 		"events": events, "never_ran": events.keys().filter(func(n): return events[n] == 0),
 		"expected": _m.expects.map(func(x): return {"event": x.event, "what": x.what, "at": snappedf(x.at, 0.1), "result": x.result}),
 		"decided": _m.verdict.at if _m.verdict != null else -1.0,       # when the goals had settled it, and only what they set off was still to come
-		"stopped": _m.stopped, "values": _m["values"].duplicate(), "remember": _m.remember.duplicate(), "people": _m.end.people.duplicate() if _m.end != null else {},
+		"stopped": _m.stopped, "values": _m["values"].duplicate(), "counting": _m.falling.keys(), "remember": _m.remember.duplicate(), "people": _m.end.people.duplicate() if _m.end != null else {},
 	}
 
 

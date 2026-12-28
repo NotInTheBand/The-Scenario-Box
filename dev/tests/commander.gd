@@ -542,6 +542,8 @@ func master() -> void:
 	check(yes("battle_look", {}, "looking at them").contains("ON THE WAY TO A PLAYER"), "it's told so")
 	yes("battle_change", {"actions": [{"a": "own", "who": ["e2"], "owner": "ai"}], "why": ""}, "those who ride in for the AI")
 	mode.units.rides = {}
+	yes("battle_fire", {"at": [0, 0], "kind": "smoke", "seconds": 60}, "smoke for as long as it goes")
+	check(ai.steps[-1].action.steps[0]["for"] == "1:00", "which is a whole minute")
 	yes("battle_fire", {"at": [0, 0], "kind": "explosion"}, "a shell")
 	no("battle_fire", {"at": [0, 0], "kind": "explosion"}, "one after the other")
 

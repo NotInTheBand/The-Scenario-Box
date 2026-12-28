@@ -875,7 +875,8 @@ func _fire(with: Dictionary) -> Dictionary:
 			return _no("\"size\" is small, medium or large.")
 		step["size"] = with.size
 	if kind != "explosion" and (with.get("seconds") is float or with.get("seconds") is int):
-		step["for"] = "0:%02d" % clampi(int(with.seconds), 5, 59)
+		var long := clampi(int(with.seconds), 5, 60)
+		step["for"] = "%d:%02d" % [long / 60, long % 60]
 	var done := _do([{"a": "do", "steps": [step]}], _text(with, "why"))
 	if done.ok and kind != "smoke":
 		_last_fire = mode.battle.time()

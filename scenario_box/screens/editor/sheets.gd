@@ -94,8 +94,8 @@ func _fill_now() -> void:
 	_told = _wrong_now()
 	_all.custom_minimum_size.x = _wide()
 	_all.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	if row == "talks" and not sheet.mission.ids(row).is_empty():
-		_fill_talks(sheet.mission.ids(row).slice(0, 100), opens)
+	if row in ["talks", "goals"] and not sheet.mission.ids(row).is_empty():
+		_fill_kept(sheet.mission.ids(row).slice(0, 100), _talk if row == "talks" else _goal, opens)
 		_scroll.set_deferred("scroll_vertical", before)
 		return
 	_kept = {}
@@ -108,14 +108,12 @@ func _fill_now() -> void:
 			_all.add_child(sheet.parts.nothing_yet(say(row + ".none"), [[say("new." + row), sheet.window.begin_entry.bind(row)]]))
 	if row == "endings":
 		_usual_endings()
-	if row == "goals":
-		_one_by_one(some.slice(0, 100), _goal, opens)
-	for id in some.slice(0, 100) if row != "goals" else []:
+	for id in some.slice(0, 100):
 		match row:
 			"posts": _simple(id, _holder_words(id), _post_words(id))
 			"endings": _simple(id, sheet.mission.read(sheet.mission.entry(id).text) if sheet.mission.entry(id).get("text") is String else say("ending.no_text"), sheet.mission.readable(sheet.mission.about(id)) + ("" if sheet.mission.name_of(id) in ["won", "lost"] else ". " + _used_words(id)))
 			"values": _simple(id, _value_words(id), _turned_and_asked(id))
-	if some.size() > 100 and row != "goals":
+	if some.size() > 100:
 		_more(some.size())
 	_scroll.set_deferred("scroll_vertical", before)
 
@@ -163,13 +161,17 @@ func _more(count: int) -> void:
 	_all.add_child(sheet.look.label(say("list.more", {"count": count - 100}), 14, sheet.look.FAINT))
 
 
-# A mission can have dozens of talks, and each is a panel of many parts. So only those are made anew for which something changed.
-func _fill_talks(some: Array, opens: bool) -> void:
+# A mission can have dozens of talks, and each is a panel of many parts. A goal has a row for every trigger that has to do with it. So
+# only those are made anew for which something changed.
+func _fill_kept(some: Array, make: Callable, opens: bool) -> void:
 	var s: Dictionary = sheet.desk.edits.scenario
 	var around := {}
 	for part in s:
-		if part != "talks":
+		if part != _shown:
 			around[part] = s[part]
+	# What the panel of one goal shows of the others: their names, their order, and which comes after which.
+	if _shown == "goals":
+		around["goals"] = some.map(func(id: String) -> Array: return [id, sheet.mission.title(id), sheet.mission.entry(id).get("after")])
 	var for_all := [around, sheet.mission.shared, sheet.look.px(100), sheet.window.files.media()].hash()
 	var stays := {}
 	# News can come while somebody writes. Their panel waits until the field is left, or the letters after it would be lost.
@@ -188,7 +190,7 @@ func _fill_talks(some: Array, opens: bool) -> void:
 	_kept = {}
 	_one_by_one(some, func(id: String) -> void:
 		if stays[id][1] == null:
-			_talk(id)
+			make.call(id)
 			stays[id][1] = _all.get_child(-1)
 		_kept[id] = stays[id]
 		if stays[id][1].get_index() != _kept.size() - 1:

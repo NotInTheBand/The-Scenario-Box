@@ -148,6 +148,11 @@ func is_name(text) -> bool:
 	return text is String and text.length() <= limit("name_letters", 48) and _name.search(text) != null
 
 
+## The id of a mod, as DefiladeSE knows it. Others than ours write them with large letters, too.
+static func is_mod_id(text) -> bool:
+	return text is String and text.length() <= 60 and RegEx.create_from_string("^[A-Za-z0-9][A-Za-z0-9_.-]*\\z").search(text) != null
+
+
 func limit(what: String, otherwise: int) -> int:
 	return int(words_list.get("limits", {}).get(what, otherwise))
 

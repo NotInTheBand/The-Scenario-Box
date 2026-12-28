@@ -96,6 +96,8 @@ func _mod_init(the_api) -> void:
 	radio.went.connect(_tell_radio, CONNECT_DEFERRED)
 	radio.unheard.connect(_tell_unheard, CONNECT_DEFERRED)
 	_connect_online()
+	battle.companions.wants_save.connect(func(): _save(false))
+	battle.companions.open(api)
 	battle.told.connect(_told)
 	battle.ticked.connect(screens.tick)
 	battle.log_line.connect(_note)
@@ -172,6 +174,7 @@ func _mod_unload() -> void:
 		eye.let_go()
 	online.let_go()
 	battle.let_go()
+	battle.companions.close()
 	walk.let_go()
 	photos.finish()
 	battle.maps.end()      # a map may have been on its way
@@ -1171,6 +1174,7 @@ func _start(message: Dictionary) -> void:
 			return screens.show({"m": "problem", "pack": message.pack, "scenario": message.scenario, "text": "The saved battle isn't there any more."})
 		_playing.merge(note.start, true)
 		_playing["slot"] = slot
+		_playing["notes"] = note.get("notes") == true
 		return battle.hear(_playing)
 	if not _playing.has("seat"):
 		_playing["seat"] = library.first_seat(_reader.scenarios[message.scenario])
@@ -1207,7 +1211,8 @@ func _forget(message: Dictionary) -> void:
 			slot = e.get("saved", {}).get("slot", "")
 	if not saves.is_slot(slot):
 		return
-	if await battle.field.delete_saved(saves.folder, slot):
+	if not DirAccess.dir_exists_absolute(saves.folder.path_join(slot)) or await battle.field.delete_saved(saves.folder, slot):
+		saves.forget_notes(slot)
 		saves.forget_note(slot)
 	else:
 		_note_error("The saved battle couldn't be deleted.")

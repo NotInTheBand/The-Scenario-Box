@@ -413,10 +413,10 @@ func _desk(desk) -> void:
 		spots += desk.nodes[id].size() if desk.nodes[id] is Dictionary else 1
 	if spots > r.limit("desk_positions", 2000) or desk.get("folded", []).size() > r.limit("desk_positions", 2000):
 		_say("error", "desk", "There are more than %d positions." % r.limit("desk_positions", 2000))
-	# What each clip said when it was made, and which voice each person had.
+	# What each clip said when it was made and who said it, and which voice each person had.
 	var voices = desk.get("voices", {})
-	if not voices is Dictionary or not voices.get("said", {}) is Dictionary or not voices.get("names", {}) is Dictionary:
-		_say("error", "desk.voices", "This has to be { \"said\": { ... }, \"names\": { ... } }. It can be left out.")
+	if not voices is Dictionary or ["said", "who", "names"].any(func(part): return not voices.get(part, {}) is Dictionary):
+		_say("error", "desk.voices", "This has to be { \"said\": { ... }, \"who\": { ... }, \"names\": { ... } }. It can be left out.")
 	elif voices.get("said", {}).size() + voices.get("names", {}).size() > r.limit("desk_positions", 2000):
 		_say("error", "desk.voices", "There are more than %d notes." % r.limit("desk_positions", 2000))
 

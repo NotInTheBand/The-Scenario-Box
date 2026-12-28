@@ -65,7 +65,8 @@ func test_changed_lines_are_noticed() -> void:
 	same(lines_gd.state(l.merged({"text": "Hold the ford."}, true), said), "changed", "another word is")
 	same(lines_gd.state(l, {}), "there", "one that came some other way is believed")
 	same(lines_gd.state(l.merged({"voice": null}, true), said), "missing", "none")
-	same(lines_gd.noted({"desk": {"voices": {"said": 4, "names": {"hale": "George", "x": 3}}}}), {"said": {}, "names": {"hale": "George"}}, "damaged notes")
+	same(lines_gd.noted({"desk": {"voices": {"said": 4, "names": {"hale": "George", "x": 3}}}}), {"said": {}, "who": {}, "names": {"hale": "George"}}, "damaged notes")
+	same(lines_gd.state(l.merged({"was": "hale"}, true), said), "changed", "somebody else says it now")
 	check(lines_gd.has_values("Only {left} of you?") and not lines_gd.has_values("No {} here"), "numbers of the battle")
 	same(lines_gd.spoken("[whispers] Go <break time=\"1s\" /> now [no end"), "Go now [no end", "directions aren't spoken")
 

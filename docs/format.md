@@ -98,6 +98,7 @@ What can be changed, and how far, is in [words.md](words.md#unit-types).
 | `briefing` | Before the battle: lines and drawings in order. A line with `look` gets a number, which also stands at that place on the map. The goals known from the start and what the player leads are added by themselves. The map shows only where their groups start, where these goals are, and what the briefing names. Shown to somebody who plays alone (not tried in the real game yet, December 2026) |
 | `endings`, `ends_by`, `wiped_out` | See below |
 | `music` | What plays in the background, see [Sound and pictures](#sound-and-pictures) |
+| `radio` | What the mission wishes of the player's radio, see [The player's radio](#the-players-radio) |
 | `sounds` | What the surroundings sound like, see [Sounds of the surroundings](#sounds-of-the-surroundings) |
 
 ## Difficulty
@@ -413,6 +414,22 @@ Everything to hear and see lies in `media/`. None of it was tried in the real ga
   `gain` is how much louder (or, below 0, softer) it gets, from -24 to 12 decibels, and counts wherever the sound is used. `from` and `to` are seconds of the file and cut off silence. They count for recordings, not for music. All three are optional. What makes no sense there is left out, and the maker gets a warning. The editor writes this by itself for recordings that come in.
 - **Files:** `.png` for pictures. Sounds are Ogg Vorbis (`.ogg`), `.mp3`, `.wav` or `.qoa` ([Quite OK Audio](https://qoaformat.org)), with one or two channels, up to 20 MB each. The ending has to fit what is inside: an Opus sound called `.ogg` doesn't work. A `.wav` holds plain samples with 8, 16, 24 or 32 bits, and is about ten times larger than an `.ogg` or `.mp3`. A `.qoa` is about a fifth of a `.wav`, in an open format that few programs for sounds know: `box.gd -- wav <pack folder> <folder>` turns those of a pack back into `.wav`, to work on them. The editor also takes `.m4a`, `.flac` and `.aiff`, and turns these and every `.wav` into a `.qoa`. For joining players, a sound may have 4 MB and a picture 2 MB, see [Sending it](#sending-it-to-joining-players).
 - **Only use what you may pass on:** your own recordings, or files whose licence allows it. Name the source in a `.txt` in the pack.
+
+### The player's radio
+
+Whoever has the mod Defilade - Radio hears music of their own. A mission can ask to play its music in its place. All of this may be left out:
+
+```json
+"radio": { "take_over": true, "hide_widget": false, "station": "night", "name": "Night watch", "dial": 54.5 }
+```
+
+- `take_over`: whether the mission's `music` may play there. Left out, a mission with music asks. With `false` nobody who has the radio hears its music.
+- `hide_widget`: the radio is off the screen from the beginning.
+- `station`: one entry of `music` that players find on their dial while the mission runs. `name` is at most 40 letters, and the mission's title without one. `dial` is a wish from 30 to 87.5 in steps of 0.5.
+- **From a trigger:** `{ "music": "radio" }` lets the player's own radio go on until the next music. `{ "radio_widget": "hidden" }` hides the radio, `"shown"` brings it back, `"locked"` shows it without the button for the next song. Both take `to`.
+- **The player decides.** They are asked once for all of it, no answer is a no, and they can take the radio back at any time. After a no only the music is silent. No condition can ask for the answer, because everybody in a match answers for themselves.
+
+Tried outside the game only (December 2026).
 
 ## Sounds of the surroundings
 

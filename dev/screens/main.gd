@@ -214,6 +214,7 @@ func _menu_and_page() -> void:
 	await _into_the_editor()
 	await _manager()
 	await _notice()
+	await _no_radio()
 	tester_menu.queue_free()
 
 
@@ -481,6 +482,40 @@ func _notice() -> void:
 	await _wait(0.1)
 	_check("and stays away", not _shows(told))
 	screens.close_page()
+
+
+# Defilade - Radio plays all our sound, and it can be missing, off, too old or broken.
+func _no_radio() -> void:
+	for trouble in ["missing", "off", "old", "broken"]:
+		screens.know_radio({"trouble": trouble, "version": "0.0.9", "address": "example.com/defilade-radio", "folder": "D:/Games/Defilade/mods"})
+		screens.show_page(_entries())
+		await _wait(0.1)
+		_check("the page says that Radio is " + trouble, _shows(words["radio.%s.line" % trouble]))
+		if trouble == "missing":
+			await _shot("5e-radio-line")
+		await _press("radio.what")
+		_check("and what to do about it", screens._no_radio != null and _reads(words["radio.%s.title" % trouble]))
+		await _shot("5e-radio-" + trouble)
+		await _key(KEY_ESCAPE)
+		_check("it closes, and the page is still there", screens._no_radio == null and screens.page_is_open())
+		screens.close_page()
+	screens.show_page(_entries())
+	await _press("radio.what")
+	screens.know_radio({})
+	await _wait(0.1)
+	_check("Radio comes: sheet and line go, and the page says so", screens._no_radio == null and not screens._page.before_all.visible and _shows(words["radio.back"]))
+	screens.know_radio({"trouble": "off"})
+	await _wait(0.1)
+	_check("it goes while the page is there", _shows(words["radio.off.line"]))
+	screens.close_page()
+	screens.show_page(_entries())
+	await _press("care.hide")
+	screens.close_page()
+	screens.show_page(_entries())
+	await _wait(0.1)
+	_check("hidden once, it stays away", not _shows(words["radio.off.line"]))
+	screens.close_page()
+	screens.know_radio({})
 
 
 func _manager() -> void:

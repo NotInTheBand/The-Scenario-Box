@@ -313,6 +313,17 @@ A piece of music plays from a moment you choose, such as the start of the battle
 - A song of five minutes reaches friends who get the mission from you in the lobby, even saved with 320 kbit/s. That is 12 MB, about a minute for each friend. The mission can start before it is there. A larger one doesn't reach them, and they play without it.
 - All players hear the same, also in another order each time. Whoever joins late or loads a save comes in at about the same place.
 
+### The player's radio
+
+Players with the mod Defilade - Radio have a radio with music of their own. Your mission may ask for it. What you wish stands at the end of the tab Music, and none of it has to be set: a mission with music asks by itself.
+
+- They are asked in the briefing, or by the radio if there is none, and only if the mission has music or hides the radio. Who says no, or nothing, keeps their own music. They can change their mind at any time.
+- So some hear your music and some don't. Everybody hears voices and sounds around. An alarm that matters belongs there, or on the screen, never into the music alone.
+- "Play music" with "The player's own radio" gives it back to them for a while, such as during a long quiet march. The next piece takes it over again.
+- "Show or hide the radio" does that from a trigger. "Show and lock" leaves it on the screen, but without the button for the next song. A player who asks for the radio always gets it back.
+- A station of its own is one of your pieces of music, on the dial while the mission runs. It needs no question, because nobody hears it who doesn't turn to it. Give it a name, and a place on the dial if you like. If that place is taken, it stands beside it.
+- In "Play it" you are never asked, unless you told your radio to keep your music in every mission.
+
 ### Sounds around
 
 Rain, birds, a siren in a town, guns far away: the tab **Sounds around** has what the world of your mission sounds like. Many can be heard at the same time, and none of them stops the music or a voice.

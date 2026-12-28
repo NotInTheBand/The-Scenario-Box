@@ -51,6 +51,7 @@ func _ready() -> void:
 	await _guest()
 	await _eye()
 	await _manager()
+	await _no_radio()
 	await _hostile()
 	await _eye_in_battle()
 	print("All tries passed." if failed == 0 else "%d tries failed." % failed)
@@ -643,6 +644,26 @@ func _scroll_to(id: String) -> void:
 	if up != null:
 		up.ensure_control_visible(b)
 		up.scroll_vertical = 100000
+
+
+# Nobody plays our sound on this PC. That concerns only this player.
+func _no_radio() -> void:
+	screens.close_together()
+	screens.know_radio({"trouble": "missing"})
+	screens.show_together(_entries())
+	await _wait(0.2)
+	var line: String = words["radio.lobby"].replace("{line}", words["radio.missing.line"])
+	_check("the lobby list says that Radio is missing", _shows(line))
+	await _shot("13-no-radio")
+	screens.know_radio({"trouble": "off"})
+	await _wait(0.1)
+	_check("or off", _shows(words["radio.lobby"].replace("{line}", words["radio.off.line"])))
+	screens.know_radio({})
+	await _wait(0.1)
+	_check("and when it is there", _shows(words["radio.back"]))
+	screens.close_together()
+	screens.show_together(_entries())
+	await _wait(0.2)
 
 
 # The sheet about our mod manager, over this window.

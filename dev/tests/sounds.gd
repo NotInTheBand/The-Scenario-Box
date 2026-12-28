@@ -48,6 +48,7 @@ func _initialize() -> void:
 	_packed_small()
 	_evened()
 	_clips_of_a_pack()
+	_in_a_zip()
 	_tracks_alike()
 	OS.remove_logger(catcher)
 	# The engine itself complains about some of the damaged ones, which is fine. Our own scripts mustn't.
@@ -221,6 +222,39 @@ func _at_random() -> void:
 				wrong += 1
 	check(through > 300 and through < 1500, "of 1,500 damaged files some get through, some don't: %d" % through)
 	check(wrong < 12, "their length is known beforehand: %d are off" % wrong)
+
+
+func _in_a_zip() -> void:
+	var takes: GDScript = load(HOME + "edit/take_in.gd")
+	var unzip: GDScript = load(HOME + "share/unzip.gd")
+	var taker = takes.new()
+	taker.media = media
+	taker.clips = load(HOME + "edit/clips.gd")
+	taker.unzip = unzip
+	var a: PackedByteArray = media.wav_file(tone(44100, 0.5), 44100, 1)
+	var to := "user://clips.zip"
+	var write := func(all: Dictionary) -> void:
+		var packer := ZIPPacker.new()
+		packer.open(to)
+		for n in all:
+			packer.start_file(n)
+			packer.write_file(all[n])
+			packer.close_file()
+		packer.close()
+	write.call({"b/clip_10.wav": a, "b/clip_2.wav": a, "__MACOSX/b/._clip_2.wav": a, "read me.txt": a})
+	var some: Array = takes.in_zip(to, unzip, 10)
+	check(some == [to + "/b/clip_2.wav", to + "/b/clip_10.wav"], "the sounds in a .zip, in their order: %s" % [some])
+	check(takes.in_zip(to, unzip, 1).size() == 1, "never more than asked for")
+	var x: Dictionary = taker.from_file(some[0])
+	check(x.why == "" and x.kind == "qoa" and x.path.get_file() == "clip_2.wav", "one comes out like a file: %s" % x.why)
+	check(taker.bytes_of(some[0], a.size() - 1).why == "media.too_large" and taker.bytes_of(to + "/no.wav", 9999).why == "media.unreadable", "too large, or not there")
+	check(taker.from_file(to).why == "media.zip", "one with nothing in it says so")
+	write.call({"pack.json": a, "media/a.wav": a})
+	check(takes.in_zip(to, unzip, 10).is_empty(), "a whole scenario isn't a bundle of clips")
+	var b := FileAccess.get_file_as_bytes(to)
+	FileAccess.open(to, FileAccess.WRITE).store_buffer(b.slice(0, b.size() / 2))
+	check(takes.in_zip(to, unzip, 10).is_empty() and taker.bytes_of(to + "/media/a.wav", 999999).why == "media.unreadable", "half a .zip does no harm")
+	DirAccess.remove_absolute(to)
 
 
 var m4a: GDScript = load(HOME + "edit/m4a.gd")
@@ -448,6 +482,9 @@ func _clips_of_a_pack() -> void:
 	var of_pack = media.new()
 	var made: AudioStream = of_pack.sound(reader, "media/a.wav")
 	check(made != null and made.get_meta("gain") == -3.5 and made.get_meta("from") == 0.5 and made.get_meta("to") == 1.75, "the sound knows it")
+	var ahead = load(HOME + "format/media.gd").new()
+	ahead.prepare(reader, ["media/a.wav", "media/b.mp3", "media/e.wav", "media/gone.wav", "media/a.wav", null])
+	check(ahead._sounds.size() == 3 and ahead._made.is_empty() and ["media/a.wav", "media/b.mp3"].all(func(f: String) -> bool: return ahead.sound(reader, f).get_length() == of_pack.sound(reader, f).get_length() and ahead.sound(reader, f).get_meta_list() == of_pack.sound(reader, f).get_meta_list()) and ahead.sound(reader, "media/e.wav") == null, "several made ready at once are the same: %s" % [ahead._sounds.keys()])
 	check(of_pack.sound(reader, "media/e.wav") == null and of_pack.sound(reader, "pack.json") == null and of_pack.sound(reader, 7) == null and of_pack.sound(reader, "media/gone.wav") == null, "and nothing else is one")
 	of_pack._sounds.clear()
 	check(of_pack.seconds(reader, "media/a.wav") == 1.25 and of_pack._sounds.is_empty(), "how long it is heard is known without reading it again")

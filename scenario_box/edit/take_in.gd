@@ -20,6 +20,7 @@ var media: GDScript                 # format/media.gd
 var clips: GDScript                 # edit/clips.gd, for `from_file`
 var m4a: GDScript                   # edit/m4a.gd with its `tables`, only if a file `needs_m4a`
 var m4a_tables: GDScript
+var unzip: GDScript                 # share/unzip.gd, for what lies in a .zip
 var stopped := Callable()           # whether nobody waits for it any more: some files take seconds
 var most_sound := 20 * 1024 * 1024  # bytes of a sound in a pack
 
@@ -31,16 +32,17 @@ func from_file(path: String) -> Dictionary:
 	var out := {"path": path, "why": "", "kind": "", "data": PackedByteArray(), "evened": {}, "soft": ""}
 	var ending := path.get_extension().to_lower()
 	var is_picture := ending in PICTURES
-	var size := FileAccess.get_size(path) if FileAccess.file_exists(path) else 0
-	if not is_picture and not ending in SOUNDS:
+	if ending == "zip":
+		out.why = "media.zip"        # one with something in it never comes here
+	elif not is_picture and not ending in SOUNDS:
 		out.why = "media.opus" if ending == "opus" else "media.other_kind"
-	elif size <= 0:
-		out.why = "media.unreadable"
-	elif size > (MOST_PICTURE if is_picture else MOST_BYTES):
-		out.why = "media.too_large"
 	if out.why != "":
 		return out
-	var b := FileAccess.get_file_as_bytes(path)
+	var file := bytes_of(path, MOST_PICTURE if is_picture else MOST_BYTES)
+	out.why = file.why
+	if out.why != "":
+		return out
+	var b: PackedByteArray = file.data
 	if is_picture:
 		var image: Image = media.image_from(b)
 		if image == null:
@@ -69,6 +71,37 @@ func from_file(path: String) -> Dictionary:
 		var stays: Dictionary = clips.within(heard, out.evened.get("from", 0.0), out.evened.get("to", stream.get_length()))
 		out.soft = clips.stays_soft(stays.levels, stays.peak)
 	return out
+
+
+## What is in a file on the PC, or in one of `in_zip`: {"why", "data"}.
+func bytes_of(path: String, most: int) -> Dictionary:
+	var end := path.to_lower().find(".zip/") + 4
+	var of_zip := end > 4 and not FileAccess.file_exists(path)
+	var size := 0
+	var zip: RefCounted = null
+	if of_zip:
+		zip = unzip.new()
+		size = zip.names.get(path.substr(end + 1), 0) if zip.open(path.left(end)) else 0
+	else:
+		# `get_size` says 0 for what lies inside the World Editor's program, as ready-made music does.
+		var there := FileAccess.open(path, FileAccess.READ)
+		size = there.get_length() if there != null else 0
+	if size <= 0 or size > most:
+		return {"why": "media.unreadable" if size <= 0 else "media.too_large", "data": PackedByteArray()}
+	var data: Variant = zip.bytes(path.substr(end + 1)) if of_zip else FileAccess.get_file_as_bytes(path)
+	return {"why": "", "data": data} if data is PackedByteArray else {"why": "media.unreadable", "data": PackedByteArray()}
+
+
+## The sounds and pictures in a .zip, each with a path that goes on inside of it: "/home/me/clips.zip/gate_1.mp3". A whole
+## scenario isn't a bundle of clips, so it has none.
+static func in_zip(path: String, reads: GDScript, most: int) -> Array:
+	var zip: RefCounted = reads.new()
+	if not zip.open(path) or zip.names.keys().any(func(n: String) -> bool: return n.get_file().to_lower() == "pack.json"):
+		return []
+	# A Mac adds files whose names begin with a dot.
+	var some: Array = zip.names.keys().filter(func(n: String) -> bool: return n.get_extension().to_lower() in SOUNDS + PICTURES and not n.get_file().begins_with("."))
+	some.sort_custom(func(a: String, b: String) -> bool: return a.naturalnocasecmp_to(b) < 0)
+	return some.slice(0, most).map(func(n: String) -> String: return path + "/" + n)
 
 
 ## Whether this one is unpacked by m4a.gd, which is large and not needed for anything else.

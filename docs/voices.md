@@ -9,7 +9,7 @@ How a maker gets the lines spoken, by a voice program such as ElevenLabs or by p
 1. **Sounds and faces** lists every line: talks, briefing, endings. Each says who speaks it and whether its clip is there, missing, or no longer says what the line says. A line that is heard as noises or is only read needs none (`talking` in [format.md](format.md)).
 2. **For ElevenLabs and others**: the first person who still waits for clips is chosen, then **Copy the text**. All their lines without a fitting clip go into the clipboard as one text, with a long pause between two lines. A long text comes in parts.
 3. In the program, on the maker's own account: paste, choose the voice, make it, download one file.
-4. Drop the file, or a folder with several, onto the editor. It is cut at the pauses, and a page shows each line with its part. The maker listens, moves a cut to the pause beside it if needed, and presses the button. Only then something is written, and one undo takes all of it back. Then the next person is chosen.
+4. Drop the file, or a folder or .zip with several, onto the editor. It is cut at the pauses, and a page shows each line with its part. The maker listens, moves a cut to the pause beside it if needed, and presses the button. Only then something is written, and one undo takes all of it back. Then the next person is chosen.
 
 So each person takes three things in the editor: copy, drop, press. All of it works without a mouse and in letters of 150% (`voices_by_keys` in `dev/editor`: 40 lines of three people, then ten changed lines).
 

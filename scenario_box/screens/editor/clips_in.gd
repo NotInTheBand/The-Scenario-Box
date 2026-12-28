@@ -96,12 +96,10 @@ func open(paths: Array) -> void:
 
 # Runs beside the window, so it touches neither window nor pack.
 static func _read(path: String, taker: RefCounted, media: GDScript) -> Dictionary:
-	var size := FileAccess.get_size(path) if FileAccess.file_exists(path) else 0
-	if size <= 0:
-		return {"why": "media.unreadable"}
-	if size > MOST_BYTES:
-		return {"why": "media.too_large"}
-	var x: Dictionary = taker.take(FileAccess.get_file_as_bytes(path))
+	var file: Dictionary = taker.bytes_of(path, MOST_BYTES)
+	if file.why != "":
+		return {"why": file.why}
+	var x: Dictionary = taker.take(file.data)
 	if x.why != "":
 		return {"why": x.why}
 	var stream: AudioStream = media.sound_from(x.data)

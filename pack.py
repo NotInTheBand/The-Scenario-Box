@@ -16,7 +16,7 @@ from pathlib import Path
 
 HOME = Path(__file__).resolve().parent
 MOD = HOME / "scenario_box"
-NOT_FOR_PLAYERS = {"README.md", "examples/README.md"}      # both are for people who work on the mod
+NOT_FOR_PLAYERS = {"README.md", "examples/README.md", "sounds/README.md"}      # all are for people who work on the mod
 KINDS = {".gd", ".json", ".md", ".ogg", ".mp3", ".wav", ".qoa", ".png"}
 
 sys.path.insert(0, str(HOME / "claude_helper"))

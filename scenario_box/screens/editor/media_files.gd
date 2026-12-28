@@ -8,7 +8,7 @@ extends RefCounted
 const MOST_SHOWN := 40                  # at first, and more with each press
 const CLIPS_MOST := 12.0                # dB. As loud as evening out makes anything, MOST in edit/clips.gd
 const FEW := 8                          # so many need no search
-const TOGETHER := 32 * 1024 * 1024      # what can be sent to joining players, as in send/parcel.gd
+const TOGETHER := 64 * 1024 * 1024      # what can be sent to joining players, as in send/parcel.gd
 
 var media: Control                      # media.gd, the sheet around this
 var opened := ""                        # the sound that is open

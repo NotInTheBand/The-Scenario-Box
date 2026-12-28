@@ -252,7 +252,9 @@ func know_radio(what: Dictionary) -> void:
 		return
 	close_no_radio()
 	_radio_hidden = false
-	if _together != null:
+	if _briefing != null:
+		_briefing.hear(_why_unheard())
+	elif _together != null:
 		if now == "":
 			_together.note(look.say("radio.back"), true)
 		_tell_lobby()
@@ -265,6 +267,10 @@ func know_radio(what: Dictionary) -> void:
 		if _page.before_all != null and _page.before_all.act != "":
 			_page.before_all.hide()
 		tell_page({"text": look.say("radio.back")} if now == "" else {"text": look.say("radio.%s.line" % now), "button": look.say("radio.what"), "does": show_no_radio})
+
+
+func _why_unheard() -> String:
+	return "" if _radio.is_empty() else look.say("radio.%s.line" % _radio.trouble)
 
 
 # In the lobby's own place for what isn't as it should be. Only this player reads it.
@@ -876,6 +882,7 @@ func eye_asked(why: String) -> void:
 func _show_briefing() -> void:
 	_remove(_briefing)
 	_briefing = _new_briefing(_briefing_of_play())
+	_briefing.unheard = _why_unheard()
 	if steer.may_choose():
 		_briefing.question = _scripts.radio_question.new()
 		_briefing.question.look = look
@@ -918,6 +925,7 @@ func read_briefing(play: Dictionary) -> void:
 func briefing_to_read(play: Dictionary) -> CanvasLayer:
 	_play = play
 	var made := _new_briefing(_briefing_of_play())
+	made.unheard = _why_unheard()
 	_play = {}
 	made.reading = true
 	return made

@@ -176,7 +176,7 @@ func _row(f: Dictionary, by: Array) -> void:
 
 # Why this voice stays softer than the others, or "".
 func _soft_words(file: String) -> String:
-	var about := levels_of(file)
+	var about := _heard_of(file)
 	var clips: GDScript = media.window.late.call("edit/clips.gd")
 	var soft: String = clips.stays_soft(about.levels, about.peak)
 	# Whoever made it louder by hand than it would be by itself has decided.
@@ -260,7 +260,7 @@ func _inside(into: VBoxContainer, f: Dictionary) -> void:
 	ways.add_child(parts.button(say("clip.even"), func() -> void: _put(file, _evened_of(file)), "", say("clip.even_tip")))
 	if not clip.is_empty():
 		ways.add_child(parts.button(say("clip.as_recorded"), func() -> void: _put(file, {}), "undo", say("clip.as_recorded_tip")))
-	if clip.get("gain", 0.0) + about.peak > 0.5:
+	if clip.get("gain", 0.0) + _heard_of(file).peak > 0.5:
 		into.add_child(look.paragraph(say("clip.breaks_up"), 3, 13, look.WARN))
 
 
@@ -290,7 +290,7 @@ func _put(file: String, changes: Dictionary) -> void:
 	media.fill.call_deferred()
 
 
-## Loudness over time: {"levels", "peak", "seconds"}. Worked out once for each file.
+## Loudness over time: {"levels", "peak", "peaks", "seconds"}. Worked out once for each file.
 func levels_of(file: String) -> Dictionary:
 	var full: String = files.folder.path_join(file) if files.folder != "" else files.pack_reader().folder.path_join(file)
 	var key := "%s %d %d" % [full, FileAccess.get_size(full), FileAccess.get_modified_time(full)]
@@ -300,13 +300,20 @@ func levels_of(file: String) -> Dictionary:
 		var stream: AudioStream = files.media_reader.sound(files.pack_reader(), file)
 		var about := {}
 		var made: PackedFloat32Array = files.media_reader.loudness_over_time(stream, media.window.late.call("edit/clips.gd").STEP, about) if stream != null else PackedFloat32Array()
-		_levels[key] = {"levels": made, "peak": about.get("peak", 0.0), "seconds": stream.get_length() if stream != null else 0.0}
+		_levels[key] = {"levels": made, "peak": about.get("peak", 0.0), "peaks": about.get("peaks", PackedFloat32Array()), "seconds": stream.get_length() if stream != null else 0.0}
 	return _levels[key]
+
+
+# The same, only for what is left between the two lines: {"levels", "peak"}.
+func _heard_of(file: String) -> Dictionary:
+	var clip: Dictionary = files.clip(file)
+	var about := levels_of(file)
+	return media.window.late.call("edit/clips.gd").within(about, clip.get("from", 0.0), clip.get("to", about.seconds))
 
 
 func _evened_of(file: String) -> Dictionary:
 	var about := levels_of(file)
-	var made: Dictionary = media.window.late.call("edit/clips.gd").evened(about.levels, about.peak, about.seconds)
+	var made: Dictionary = media.window.late.call("edit/clips.gd").evened(about, about.seconds)
 	return {"gain": made.get("gain"), "from": made.get("from"), "to": made.get("to")}
 
 
@@ -354,7 +361,7 @@ func make_alike(some: Array) -> void:
 		await media.get_tree().process_frame
 		if not is_instance_valid(media) or not media.is_inside_tree() or files.folder != folder:
 			return                       # closed meanwhile, or another mission is open
-		all.append(levels_of(file))
+		all.append(_heard_of(file))
 	var gains: Array = media.window.late.call("edit/clips.gd").alike(all)
 	var changes := {}
 	for i in paths.size():

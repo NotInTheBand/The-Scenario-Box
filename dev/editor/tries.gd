@@ -5276,7 +5276,11 @@ func _how_they_talk() -> void:
 	await t._wait(0.1)
 	ok("a person gets noises of their own, and says something at once", mission.entry("people.riker").get("noise") == "robot" and w.sound.is_noise())
 	await t.shot("69b-a-person-and-their-noises")
-	mission.change("people.bird", {"noise": "robot", "noise_pitch": usual.pitch + 5})
+	mission.change("people.bird", {"noise": "robot"})
+	await t._wait(0.1)
+	ok("whoever gets the same kind gets another pitch by themselves", talking.sounds_like("bird") == "" and talking.voice_of("bird").kind == "robot")
+	mission.change("people.riker", {"noise_pitch": usual.pitch})
+	mission.change("people.bird", {"noise_pitch": usual.pitch + 5})
 	await t._wait(0.1)
 	ok("two who sound almost alike are named", _texts(w._right).contains(say("talking.like", {"who": "Bird"})) and talking.sounds_like("bird") == "riker")
 	mission.change("people.bird", {"noise": "squeak"})
@@ -5330,7 +5334,7 @@ func _music_queue() -> void:
 	ok("three files dropped onto the music make one queue", mission.entry(id) == {"files": ["media/drums.ogg", "media/brass.ogg", "media/low_strings.ogg"]} and id == "music.drums")
 	w.get_window().files_dropped.emit(PackedStringArray([pc.path_join("alarm.ogg")]))
 	await _files_are_in()
-	ok("one more goes to the chosen one", music.tracks(mission.entry(id)).size() == 4 and mission.ids("music").size() == 1)
+	ok("one more goes to the chosen one", music.tracks(mission.entry(id)).size() == 4 and mission.ids("music").filter(func(one_: String) -> bool: return one_.begins_with("music.")).size() == 1)
 	edits.undo()
 	await _until(func() -> bool: w._wait_check = 0.0; return w.found.any(func(f: Dictionary) -> bool: return f.get("id") == id))
 	var ways: Array = w.found.filter(func(f: Dictionary) -> bool: return f.get("id") == id).map(func(f: Dictionary) -> Array: return w.mend.ways(f))[0]
@@ -5607,7 +5611,38 @@ func _ready_sounds() -> void:
 	await _take("siren")
 	await t._wait(0.3)
 	await t.shot("sounds_around_trigger")
-	ok("a new trigger gets one by typing alone: %s" % [mission.entry(desk.chosen[0])], mission.entry(desk.chosen[0]).get("do") == [{"sound": "siren"}] and mission.entry("sounds.siren") == {"file": "media/siren.ogg", "repeat": 3, "reach": 600})
+	ok("a new trigger gets one by typing alone: %s" % [mission.entry(desk.chosen[0])], mission.entry(desk.chosen[0]).get("do") == [{"sound": "siren"}] and mission.entry("sounds.siren") == {"file": "media/siren.ogg", "repeat": 3, "reach": 600, "loudness": 50})
+	await escape(3)
+	for part in ["sounds", "events"]:
+		edits.set_part([part], before[part])
+	# The ready-made trigger, in a mission without a free sound.
+	edits.set_part(["sounds"], {})
+	await layer("music")
+	await t.push(say("media.tab.around"))
+	await t.push(say("new.sounds"))
+	await _take(say("ready_sound.rain"))
+	desk.choose([])
+	await t._wait(0.1)
+	await t.push(say("ready.warning") + " …")
+	await t._wait(0.2)
+	var ready: RefCounted = w.ready_made
+	ok("a siren that warns is offered under Sounds around: %s" % [ready.values], ready.is_open() and ready.which == "warning" and mission.is_enemy(mission.side_of("groups." + str(ready.values.who)) if not ready.values.who in desk.symbols.sides else ready.values.who))
+	ready.values["place"] = mission.name_of(mission.ids("areas")[0])
+	ready._fill()
+	await t._wait(0.1)
+	await t.shot("sounds_around_warning")
+	await t.push(say("blank.sound"))
+	await t._wait(0.2)
+	await _take("siren")
+	await t._wait(0.3)
+	await _take("siren")
+	await t._wait(0.3)
+	ok("a new sound goes into its blank: %s" % [ready.values], ready.is_open() and ready.values.sound == "siren" and not ready._go.disabled)
+	await t.shot("sounds_around_warning_full")
+	await t.push(say("ready.go"))
+	await t._wait(0.6)
+	var warns: Array = mission.ids("triggers").filter(func(id: String) -> bool: return JSON.stringify(mission.entry(id).get("do")).contains("\"stop_sound\":\"siren\""))
+	ok("it is one trigger, without a mistake: %s %s" % [warns, w.found.filter(func(f: Dictionary) -> bool: return str(f.where).begins_with("events.")).map(func(f: Dictionary) -> String: return f.where + " " + f.text)], warns.size() == 1 and not w.found.any(func(f: Dictionary) -> bool: return str(f.where).begins_with(warns[0])))
 	await escape(3)
 	for part in ["sounds", "events"]:
 		edits.set_part([part], before[part])
@@ -6067,6 +6102,22 @@ func _voices() -> void:
 	await t.shot("69-changed")
 	await t.push(say("lines.still_fits"))
 	ok("or the maker says that it still fits", voices._lines.state(voices.lines()[0], voices.noted().said) == "there")
+	# Somebody else says it now, so its clip has the wrong voice.
+	var state_now := func() -> String: return voices._lines.state(voices.lines()[0], voices.noted().said)
+	var first: Dictionary = voices.lines()[0]
+	var from: String = first.who
+	edits.put_in("talks." + first.part[1], "lines.%d.who" % first.at, "orlov")
+	media.fill()
+	await t._wait(0.1)
+	ok("a line that somebody else says now counts as changed", state_now.call() == "changed" and voices.lines()[0].was == from and _texts(sheet).contains(say("clips_out.other_person", {"name": voices.who_says({"who": from})})))
+	await t.push(say("lines.still_fits"))
+	ok("that can be fine, too", state_now.call() == "there" and voices.noted().who[first.voice] == "orlov")
+	edits.rename("people.orlov", "orloff")
+	ok("another name for a person changes nothing", state_now.call() == "there" and voices.noted().who[first.voice] == "orloff")
+	edits.undo()
+	edits.undo()
+	edits.undo()
+	ok("back again", state_now.call() == "there" and voices.lines()[0].who == from)
 	# One long recording with all that is missing.
 	# As an .aiff, which stands for all kinds that are unpacked first.
 	var one: String = pc.path_join("orlov all.aiff")
@@ -6283,6 +6334,7 @@ func _voices_by_keys() -> void:
 		await t._wait(0.05)
 	voices._out = false
 	voices._who = ""
+	ok("one sound with a name of its own is no voice again", not voices.takes([pc.path_join("better.wav")]))
 	ok("it has the new clip, and waits no more", voices.lines()[0].voice != was.voice and voices._lines.state(voices.lines()[0], voices.noted().said) == "there")
 
 
@@ -7518,6 +7570,7 @@ func _quick_ways() -> void:
 func _ready_made() -> void:
 	await _in_the_mission()
 	mission.add("music", {"file": "media/march.ogg"}, "march")
+	mission.add("sounds", {"file": "media/horn.ogg", "repeat": true}, "horn")
 	await layer("groups")
 	await look(0, 0, 1.6)
 	var ready: RefCounted = w.ready_made
@@ -7554,7 +7607,7 @@ func _ready_made() -> void:
 	edits.undo()
 	await _waves_from_nothing(ready)
 	_names_and_words()
-	var usual := {"what": "Boats leave in", "groups": ["patrol", "reserve"], "group": "lookout", "place": "bridge", "who": "west", "person": "hale", "text": "Here they come!", "question": "Hold or go?", "first": "Hold", "second": "Go", "ending": "lost", "time": "2:00", "count": 1, "music": "march", "calm": "none"}
+	var usual := {"what": "Boats leave in", "groups": ["patrol", "reserve"], "group": "lookout", "place": "bridge", "who": "west", "person": "hale", "text": "Here they come!", "question": "Hold or go?", "first": "Hold", "second": "Go", "ending": "lost", "time": "2:00", "count": 1, "music": "march", "calm": "none", "sound": "horn"}
 	for name in ready.ALL:
 		desk.choose([])
 		ready.open(name)
@@ -7576,6 +7629,7 @@ func _ready_made() -> void:
 		edits.undo()
 	mission.add("groups", {"side": "east", "units": ["rifles"], "at": [30, 30], "name": "Raiders", "waits": true}, "raiders")
 	desk.choose([])
+	ok("music for a fight never takes a sound", ready.ALL.has("fight_music") and w.quick._music("").map(func(o: Array) -> Dictionary: return o[0]) == [{"music": "march"}, {"sound": "horn"}])
 	# Ctrl+K knows what should happen, too, and asks when.
 	w.anything.open()
 	w.blank._find.text = "explosion"

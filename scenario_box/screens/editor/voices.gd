@@ -160,7 +160,10 @@ func _line(all: VBoxContainer, l: Dictionary, said: Dictionary) -> void:
 		"quiet": words.add_child(look.paragraph(about + " · " + say("is_" + l.talking) + (" · " + say("not_played", {"file": look.plain(l.voice.get_file(), 48)}) if l.voice is String else ""), 2, 13, look.FAINT))
 		"changed":
 			words.add_child(look.paragraph(about + " · " + look.plain(l.voice.get_file(), 48), 2, 13, look.SOFT))
-			words.add_child(look.paragraph(say("is_changed", {"text": look.plain(said[l.voice], 160)}), 3, 13, look.WARN))
+			if _lines.says_else(l, said):
+				words.add_child(look.paragraph(say("is_changed", {"text": look.plain(said[l.voice], 160)}), 3, 13, look.WARN))
+			if l.was != "":
+				words.add_child(look.paragraph(media.say("clips_out.other_person", {"name": who_says({"who": l.was})}), 3, 13, look.WARN))
 		"again":
 			words.add_child(look.paragraph(about + " · " + look.plain(l.voice.get_file(), 48), 2, 13, look.SOFT))
 			words.add_child(look.paragraph(say("is_again"), 2, 13, look.WARN))
@@ -343,6 +346,7 @@ func give(to: Array, names := {}, text := "") -> void:
 				line["voice"] = one[1]
 				all.said[one[1]] = _lines.spoken(l.text).left(_lines.MOST_TEXT)
 			edits.set_part(l.part, whole)
+		_whose(all, to.map(func(one: Array) -> Variant: return one[1]))
 		for who in names:
 			all.names[who] = names[who]
 		_note(all))
@@ -357,6 +361,7 @@ func chosen(file: Variant, text: Variant, how: Callable) -> void:
 		how.call()
 		var all: Dictionary = noted()
 		all.said[file] = _lines.spoken(mission.read(text) if text is String else "").left(_lines.MOST_TEXT)
+		_whose(all, [file])
 		_note(all))
 
 
@@ -370,6 +375,19 @@ func note_voice(who: String, voice: String) -> void:
 		_note(all))
 
 
+# Notes who says these files now. If several people share one, it is nobody's in particular.
+func _whose(all: Dictionary, files_: Array) -> void:
+	var people := {}
+	for l in lines():
+		if l.voice is String:
+			people.get_or_add(l.voice, {})[l.who if l.who is String else ""] = true
+	for file in files_:
+		if file is String:
+			all.who.erase(file)
+			if people.get(file, {}).size() == 1 and people[file].keys()[0] != "":
+				all.who[file] = people[file].keys()[0]
+
+
 # Only what still belongs to something stays.
 func _note(all: Dictionary) -> void:
 	var edits: RefCounted = sheet.desk.edits
@@ -377,9 +395,10 @@ func _note(all: Dictionary) -> void:
 	for l in lines():
 		if l.voice is String:
 			used[l.voice] = true
-	for file in all.said.keys():
-		if not used.has(file):
-			all.said.erase(file)
+	for part in ["said", "who"]:
+		for file in all[part].keys():
+			if not used.has(file):
+				all[part].erase(file)
 	for part in all.keys():
 		if all[part].is_empty():
 			all.erase(part)

@@ -368,7 +368,7 @@ If two sides have `"led_by": "players"`, people play against each other. Nothing
 
 - `kind`: `story` waits its turn and is never dropped. `battle` goes before chatter and is dropped when it is 10 seconds late. `chatter` is only said when nobody else speaks, and is dropped otherwise.
 - `by`: `radio`, `near`, `shout` or `thought`.
-- One person speaks at a time. A line stays for the length of its recording, or for text alone 1.5 seconds and 0.06 for each letter.
+- One person speaks at a time. A line stays for the length of its recording, or for text alone 1.5 seconds and 0.06 for each letter. A Chinese, Japanese or Korean sign counts as two.
 - `asked` is a seat, or a side that votes. If nobody has this seat, whoever leads its groups is asked, as `if_empty` says. The same goes for everything else that is meant for one seat: talks, `card`, `mark`, `look`, `show` and `called`. `otherwise` marks the answer that counts when nobody chooses or it's a tie without the host.
 - A line's fixed name is its talk and number: `bridge_taken` 2.
 
@@ -395,7 +395,7 @@ Everything to hear and see lies in `media/`. None of it was tried in the real ga
   | `mixed` | The recording where there is one, noises everywhere else |
   | `text` | Nothing |
 
-  A person can have `"noise"` (`mumble`, `gruff`, `squeak`, `whisper`, `soft`, `blip`, `robot` or `teletype`) and `"noise_pitch"` (50 to 200, in percent). Left out, both are worked out from the person's short name, so that people differ and each always sounds the same. The Box makes the noises itself, so a pack needs no file for them. They don't change how long a line stays. If somebody else says the line because its speaker is dead, the noises are theirs.
+  A person can have `"noise"` (`mumble`, `gruff`, `squeak`, `whisper`, `soft`, `blip`, `robot` or `teletype`) and `"noise_pitch"` (50 to 200, in percent). Left out, both are worked out from the person's short name, and nobody gets noises like those of somebody else as long as there are others left, which is for sixteen people. People of the pack come first, so they sound the same in all its missions. The Box makes the noises itself, so a pack needs no file for them. They don't change how long a line stays. If somebody else says the line because its speaker is dead, the noises are theirs.
 - **In the briefing** the recordings play one after the other. The player can stop them or begin before the end.
 - **An ending** can have a `voice`, too, which reads its `text` aloud. It stays silent when the `end` step gave another `why`.
 - **Music:** `for` lets it begin by itself, for the `briefing`, the `battle` or an ending. The step `{ "music": "attack", "fade": "0:04" }` changes it, and `{ "music": "none" }` ends it. It begins again when it is over, unless it has `once`, and gets softer while somebody speaks. What plays in the battle ends with it.

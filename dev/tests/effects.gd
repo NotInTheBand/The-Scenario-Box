@@ -139,6 +139,7 @@ func test_never_the_same_twice() -> void:
 		var last: Dictionary = made[1].played[-1]
 		check(last.sounds.size() == 1 and last.sounds[0] != before, "another one each time")
 		check(last.message.loudness <= 45.0 and last.message.loudness >= 45.0 * 0.92 - 0.01, "a little softer now and then: %s" % last.message.loudness)
+		check(absf(last.message.speed - 1.0) <= 0.08, "and a little higher or lower: %s" % last.message.speed)
 		before = last.sounds[0]
 		seen[before] = true
 		louds[last.message.loudness] = true

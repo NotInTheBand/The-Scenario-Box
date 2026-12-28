@@ -462,7 +462,7 @@ Steps, shots, a door, breaking glass: such sounds come from many places and at a
 ```
 
 - **What a kind fills in:** `loudness`, `reach` and `vary`, each only where the entry leaves it out. The kinds and their numbers are in [words.md](words.md#kinds-of-sounds).
-- **Never the same twice:** each time one of the `files` is played, and never the one from before if there are several. `"one": false` or `shuffle` plays all of them, as without a kind. `vary` makes each a little softer than the loudest, by up to so many percent. Its pitch never changes.
+- **Never the same twice:** each time one of the `files` is played, and never the one from before if there are several. `"one": false` or `shuffle` plays all of them, as without a kind. `vary` makes each up to so many percent softer, and up to so many higher or lower (never by more than a fifth lower or a quarter higher).
 - **Never too many:** of each kind only a few are heard at once. If there are more, the softest for this player goes. The same sound from the same spot in the same moment counts as one.
 - **Files that fit:** `box.gd -- even <pack folder>` cuts the silence off the files and makes them as loud as others of their kind. The editor does it by itself. It is written under `clips` in `pack.json`, so the files never change, and what stands there already stays (`--again` works it out anew). A file that something else plays, too, is left alone.
 - One that goes on until it is stopped, such as an engine with `repeat`, keeps its ends, or the loop would have a gap. Limits and changes don't count for it.

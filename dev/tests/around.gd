@@ -204,6 +204,112 @@ func test_a_place() -> void:
 	a.free()
 
 
+func test_faster_and_slower() -> void:
+	var a := new_around()
+	var on := func(n: int) -> bool: return a._all.any(func(e: Dictionary) -> bool: return e.n == n)
+	a.step(0.0)
+	a.play(message({"n": 1, "starts": 0.0, "speed": 1.25}), {"repeat": 3}, [sound(1.0)])
+	a.play(message({"n": 2, "starts": 0.0, "speed": 0.8}), {}, [sound(1.0)])
+	a.play(message({"n": 3, "starts": 0.0, "speed": 9}), {"repeat": true}, [sound(1.0)])
+	a.play(message({"n": 4, "starts": 0.0, "speed": "x"}), {}, [sound(1.0)])
+	run(a, 0.0, 0.1)
+	check(a._all.map(func(e): return snappedf(e.player.pitch_scale, 0.01)) == [1.25, 0.8, 1.25, 1.0], "no faster or slower than that")
+	check(a._all.slice(0, 2).map(func(e): return snappedf(e.until, 0.01)) == [0.8, 1.25], "and over sooner or later")
+	run(a, 0.1, 1.1)
+	check(not on.call(4) and on.call(2) and on.call(1), "the usual one is over, the slow one isn't")
+	run(a, 1.1, 2.3)
+	check(on.call(1) and not on.call(2), "the fast one still has its third time to go")
+	run(a, 2.3, 2.5)
+	check(not on.call(1), "that is over after 2.4 s, not 3")
+	a.play(message({"n": 5, "starts": 0.5, "speed": 1.25}), {}, [sound(5.0)])
+	a.step(2.5)
+	a._process(0.05)
+	check(absf(a._all[-1].player.get_playback_position() - 2.5) < 0.1, "whoever comes 2 s late hears it from the right place: %s" % a._all[-1].player.get_playback_position())
+	a.free()
+
+
+# Somebody in the picture hears it, not the camera, and left and right are as on the screen.
+func test_heard_from_somebody() -> void:
+	var camera := Camera3D.new()
+	root.add_child(camera)
+	camera.current = true
+	var a := new_around()
+	var says := {"at": Vector3(500, 0, 300), "high": 0.0, "side": true, "wide": 15.0}
+	a.ear = func(): return says
+	a.step(1.0)
+	a.play(message({"at": "shot", "spot": [520.0, 0.0, 300.0]}), {"repeat": true}, [sound(1.0)])
+	var e: Dictionary = a._all[0]
+	# Whichever way the camera looks, also straight down, and whoever's ears Godot takes: where it is for those ears.
+	for ears in [null, Vector3(1, 2, 0)]:
+		var other: AudioListener3D = null
+		if ears != null:
+			other = AudioListener3D.new()
+			root.add_child(other)
+			other.rotation = ears
+			other.position = Vector3(3, 4, 5)
+			other.make_current()
+		for steep in [0.0, -60.0, -90.0]:
+			for turned in [[0.0, Vector3.RIGHT], [90.0, Vector3.BACK], [180.0, Vector3.LEFT], [-90.0, Vector3.FORWARD]]:
+				camera.rotation_degrees = Vector3(steep, turned[0], 0)
+				camera.position = Vector3(500, 40, 300) + camera.basis.z * 20.0
+				run(a, 1.0, 1.1)
+				var by: Node3D = other if other != null else camera
+				var there: Vector3 = (by.global_transform.affine_inverse() * e.player.global_position).normalized()
+				check(there.distance_to(turned[1]) < 0.01, "%s, camera %s: %s" % [ears, camera.rotation_degrees, there])
+		if other != null:
+			other.free()
+	check(is_equal_approx(e.player.panning_strength, a.ONE_SIDE / 0.5), "fully from one side: %s" % e.player.panning_strength)
+	check(is_equal_approx(e.now, 0.81), "as loud as it is 20 m away: %s" % e.now)
+	says.wide = 40.0
+	run(a, 1.1, 1.2)
+	check(is_equal_approx(e.player.panning_strength, a.ONE_SIDE), "half of it")
+	says.at.x = 520.0
+	run(a, 1.2, 1.3)
+	check(e.player.panning_strength == 0.0 and e.player.position.is_finite() and e.now == 1.0, "right where they stand it has no side")
+	# From one way of listening to the other, while it plays.
+	says.erase("side")
+	run(a, 1.3, 1.4)
+	check(e.player is AudioStreamPlayer, "without `side` none is heard")
+	says.side = true
+	run(a, 1.4, 1.5)
+	check(e.player is AudioStreamPlayer3D and e.beside, "and with it again")
+	check(e.player.get_playback_position() > 0.3, "it goes on where it was: %s" % e.player.get_playback_position())
+	camera.current = false
+	camera.free()
+	run(a, 1.5, 1.6)
+	check(e.player is AudioStreamPlayer, "without a camera it is heard all the same")
+	camera = Camera3D.new()
+	root.add_child(camera)
+	camera.current = true
+	camera.position = Vector3(500, 0, 300)
+	run(a, 1.6, 1.7)
+	check(e.beside, "and has a side with the next one")
+	a.ear = Callable()
+	run(a, 1.7, 1.8)
+	check(e.player is AudioStreamPlayer3D and not e.beside and e.player.position == Vector3(520, 0, 300) and is_equal_approx(e.player.panning_strength, 20.0 / 60.0), "the camera listens again")
+	says.erase("side")
+	a.ear = func(): return says
+	run(a, 1.8, 1.8)
+	a.step(1.8)
+	a._process(0.05)
+	check(e.player is AudioStreamPlayer, "from the camera to a place without `side`: none is heard at once")
+	a.ear = Callable()
+	a.step(1.8)
+	a._process(0.05)
+	check(e.player is AudioStreamPlayer3D and not e.beside, "and back")
+	for bad in [null, 4, {}, {"at": 3}, {"at": Vector3(NAN, 0, 0)}, {"at": Vector3.ZERO}]:
+		a.ear = func(): return bad
+		run(a, 1.8, 1.9)
+		check(a.heard().is_empty(), "nonsense is heard from nowhere: %s" % [bad])
+	for bad in [{"high": "x"}, {"side": 1}, {"side": true, "wide": "x"}, {"side": true, "wide": 0}, {"side": true, "wide": INF}, {"side": true, "wide": -3.0}]:
+		a.ear = func(): return {"at": Vector3(500, 0, 300)}.merged(bad)
+		run(a, 1.9, 2.0)
+		check(a.heard() == ["storm"] and (not e.beside or is_finite(e.player.panning_strength)), "a wrong value does no harm: %s" % [bad])
+	a.free()
+	camera.free()
+	await process_frame
+
+
 func test_it_goes_along() -> void:
 	var camera := Camera3D.new()
 	root.add_child(camera)

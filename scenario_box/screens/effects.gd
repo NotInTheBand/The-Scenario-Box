@@ -34,7 +34,8 @@ func play(message: Dictionary, entry: Dictionary, sounds: Array, lengths: Array,
 	var dice := RandomNumberGenerator.new()
 	dice.seed = int(_number(message.get("seed"), _number(message.get("n"), 0.0)))
 	var loud := clampf(_number(message.get("loudness"), _number(entry.get("loudness"), 100.0)), 0.0, 100.0) / 100.0
-	loud *= 1.0 - clampf(_number(entry.get("vary"), 0.0), 0.0, 30.0) / 100.0 * dice.randf()
+	var vary := clampf(_number(entry.get("vary"), 0.0), 0.0, 30.0) / 100.0
+	loud *= 1.0 - vary * dice.randf()
 	var name := str(message.get("sound", ""))
 	message = message.merged({"loudness": loud * 100.0}, true)
 	if not entry.get("one", false):          # all of its files, in their order or mixed, as the maker wants it
@@ -45,8 +46,11 @@ func play(message: Dictionary, entry: Dictionary, sounds: Array, lengths: Array,
 	var which: int = there[dice.randi() % there.size()]
 	if which == _last.get(name) and there.size() > 1:
 		which = there[(there.find(which) + 1) % there.size()]
+	var speed := clampf(1.0 + vary * dice.randf_range(-1.0, 1.0), 0.8, 1.25)        # higher and shorter, or lower and longer. around.gd takes no more
+	message["speed"] = speed
+	var length := _number(lengths[which], 0.0) / speed
 	var from := _number(message.get("starts"), _now)
-	var one := {"n": int(_number(message.get("n"), 0.0)), "name": name, "kind": entry.kind, "from": from, "until": from + _number(lengths[which], 0.0), "loud": loud,
+	var one := {"n": int(_number(message.get("n"), 0.0)), "name": name, "kind": entry.kind, "from": from, "until": from + length, "loud": loud,
 		"spot": _spot(message.get("spot")), "reach": clampf(_number(entry.get("reach"), 200.0), 1.0, 100000.0), "radius": maxf(_number(message.get("radius"), 0.0), 0.0)}
 	if one.until <= _now:
 		return true                          # over before this player came
@@ -58,7 +62,7 @@ func play(message: Dictionary, entry: Dictionary, sounds: Array, lengths: Array,
 	_going.append(one)
 	around.play(message, entry, [sounds[which]], with_battle)
 	if with_mark:
-		_mark(message, entry, _number(lengths[which], 0.0))
+		_mark(message, entry, length)
 	return true
 
 

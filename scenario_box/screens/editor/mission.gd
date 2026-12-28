@@ -154,7 +154,9 @@ func about(id: String) -> String:
 				return say("mission.waits")
 			return title("seats." + e.seat) if e.get("seat") is String else say("acts." + acts(e))
 		"events":
-			return say("mission.off") if _yes(e.get("off")) else ""
+			if _yes(e.get("off")):
+				return say("mission.off")
+			return "“%s”" % shown("stage", e.stage) if e.get("stage") is String else ""
 		"own_steps":
 			return say("mission.own_step")
 		"people":
@@ -362,13 +364,7 @@ func _unit(unit: Variant) -> Dictionary:
 
 ## What a unit is in the end: "truck", also for a type of the maker's own that was made from one.
 func kind_of_unit(unit: Variant) -> String:
-	var name := str(unit).get_slice(":", 0)
-	for i in 8:
-		var made: Variant = own_units.get(name)
-		if not made is Dictionary or not made.get("from") is String or made.from == name:
-			break
-		name = made.from
-	return name
+	return str(_unit(unit).get("unit", str(unit).get_slice(":", 0)))
 
 
 ## Whether players fight this side. Where people lead both, nobody is the enemy for everyone.
@@ -485,7 +481,7 @@ func drawn(id: String) -> Dictionary:
 		return e
 	var at: Variant = stands(id)
 	var units: Array = e.units if e.get("units") is Array else []
-	var made := {"kind": str(units[0]).get_slice(":", 0) if not units.is_empty() else "", "side": e.get("side"), "more": maxi(units.size() - 1, 0),
+	var made := {"kind": kind_of_unit(units[0]) if not units.is_empty() else "", "side": e.get("side"), "more": maxi(units.size() - 1, 0),
 		"waits": _yes(e.get("waits")), "star": e.get("people") is Array and e.people.any(func(p: Variant) -> bool: return not p in dead_before), "slot": 0, "rides": e.has("rides") and not e.has("at")}
 	if map_data._is_number(e.get("facing")):
 		made["facing"] = e.facing
@@ -518,6 +514,8 @@ func things(rows: Array) -> Array:
 func shown(kind: String, value: Variant) -> String:
 	var name := str(value)
 	match kind:
+		"stage":
+			return readable(name)
 		"time":
 			return look.clock(float(value)) if value is int or value is float else name.left(20)
 		"text":
@@ -608,7 +606,7 @@ func options(kind: String) -> Array:
 		"unit":
 			var units := all_units()
 			for n in units:
-				out.append([str(n), unit_name(n), say("mission.vehicle") if units[n].get("vehicle", false) else say("mission.men", {"count": men_in(n)}), say("under.box" if not own_units.has(n) else "under.made")])
+				out.append([str(n), unit_name(n), say("mission.vehicle") if units[n].get("vehicle", false) else say("mission.men" if men_in(n) != 1 else "mission.one_man", {"count": men_in(n)}), say("under.box" if not own_units.has(n) else "under.made")])
 		"talk": add.call("talks", " ")
 		"value":
 			add.call("values")

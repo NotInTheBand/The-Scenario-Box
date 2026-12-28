@@ -196,7 +196,9 @@ func _what_happens(id: String) -> Array:
 		"values":
 			if str(mission.value_of(name).get("type")) == "number":
 				all.append([{"value": name, "at_least": null}, say("when.number")])
-				all.append([{"ran_out": name}, say("when.ran_out")])
+				# Only what some trigger lets count down can run out. For a plain counter it would never come true.
+				if JSON.stringify(mission.all_of("events")).contains('"countdown":%s' % JSON.stringify(name)):
+					all.append([{"ran_out": name}, say("when.ran_out")])
 			elif str(mission.value_of(name).get("type")) == "word":
 				var words: Variant = mission.value_of(name).get("of")
 				for word in words.slice(0, MOST) if words is Array else []:
@@ -431,24 +433,27 @@ func _sends(what: Variant, word: String, name: String, deep: int) -> bool:
 	return deep < 12 and window.tell.inside(what).any(func(key: String) -> bool: return _sends(what.get(key), word, name, deep + 1))
 
 
-## "When do they come?" for a group or goal that comes later: the trigger for it is whole with one click, and the page stays.
+## "When do they come?" for a group, a goal or a stage that comes later: the trigger for it is whole with one click, and the
+## page stays.
 func ask_when(late: String, near := _middle()) -> void:
-	var goal: bool = mission.part_of(late) == "goals"
+	var part_of_late := late.get_slice(".", 0)          # a stage is only a name, so `part_of` doesn't know it
+	var word: String = {"goals": "start", "stages": "stage"}.get(part_of_late, "send")
+	var called: String = desk.title_of(late) if part_of_late != "stages" else mission.shown("stage", mission.name_of(late))
 	var all := [[{"after": null}, say("comes.after"), "", say("comes.time"), "", say("comes.also_time")]]
 	for part in ["goals", "areas", "groups", "talks", "people", "posts", "values"]:
 		for id in mission.ids(part).slice(0, MOST):
 			for one in _what_happens(id) if id != late else []:
 				if not one[0].has("near"):
 					all.append([one[0], say("when.of", {"who": desk.title_of(id), "what": one[1]}), "", say("layer." + part), "", look.words.get("map.also." + str(one[0].keys()[0]), "")])
-	window.blank.choose_from(near, all, say("comes.search" if not goal else "comes.search_goal"), func(when: Dictionary) -> void:
-		var named := (say("then.start", {"goal": desk.title_of(late)}) if goal else say("then.send", {"who": desk.title_of(late)})).left(48)
+	window.blank.choose_from(near, all, say({"goals": "comes.search_goal", "stages": "comes.search_stage"}.get(part_of_late, "comes.search")), func(when: Dictionary) -> void:
+		var named := say("then." + word, {"goal": called, "who": called, "stage": called}).left(48)
 		named = named.left(1).to_upper() + named.substr(1)
-		var step := {"start" if goal else "send": mission.name_of(late)}
+		var step := {word: mission.name_of(late)}
 		# What still has a blank is filled in at the trigger itself.
 		if when.values().has(null):
 			_new_trigger(named, when, step)
 		elif _make_trigger(named, when.duplicate(true), step) != "":
-			window.toast(say("comes.made", {"who": desk.title_of(late), "when": window.tell.plain(window.tell.condition(when, "when"))})))
+			window.toast(say("comes.made", {"who": called, "when": window.tell.plain(window.tell.condition(when, "when"))})))
 
 
 ## Whether this trigger brings somebody whom the players would have to fight.

@@ -1732,6 +1732,7 @@ What goes into a field.
 | temper | One of the tempers. |
 | sign | One of the signs. |
 | noise | One of the noises. |
+| sound kind | One of the kinds of sounds. |
 | talking | One of the ways to talk. |
 | people | A list of short names of people: `["riker", "voss"]`. |
 
@@ -1875,17 +1876,19 @@ In `sounds`: rain, a siren, distant guns. The step `sound` plays an entry, or `f
 | `file` | text | The sound file, such as `"media/rain.ogg"`. |
 | `files` | [text, ...] | Instead of `file`: up to 12, played one after the other. |
 | `shuffle` | yes no, usually `false` | With `files`: in a random order, never the same twice in a row. |
-| `one` | yes no, usually `false` | With `files`: only one of them each time, at random, such as for shots. |
+| `one` | yes no, usually `false` | With `files`: only one of them each time, at random, such as for shots. With a `kind` this is so by itself, unless `one` is `false` or there is `shuffle`. |
 | `repeat` | yes no, usually `false` | `true`: from the front again, until a step stops it. A number: so many times. |
 | `pause` | time | Silence before the next one. |
 | `pause_up_to` | time | The longest silence. Then each is a random time between the two. |
 | `loudness` | number (1 to 100), usually `100` | In percent. |
 | `at` | place | Where it comes from. It is loudest inside of the place. Left out: heard everywhere. |
 | `reach` | number (10 to 2000), usually `200` | With a place: how many metres from its edge it is heard. |
+| `kind` | sound kind | What sort of sound it is, such as `steps` or `shot`. It fills in `loudness`, `reach` and `vary` where they are left out, and keeps too many of them from playing at once. |
+| `vary` | number (0 to 30) | With a `kind`: by how many percent it differs each time, so that it doesn't sound like a machine. |
 | `for` | ending | Begins by itself: `briefing`, `battle` (when the battle begins) or an ending. Several stand in a list. In a briefing and at the end it is heard without a place. |
 
 ```json
-{"rain": {"file": "media/rain.ogg", "repeat": true, "for": ["briefing", "battle"], "loudness": 40}, "thunder": {"files": ["media/thunder_1.ogg", "media/thunder_2.ogg"], "shuffle": true, "repeat": true, "pause": "0:20", "pause_up_to": "0:50", "for": "battle"}, "siren": {"file": "media/siren.ogg", "at": "town", "reach": 400, "repeat": 3}}
+{"rain": {"file": "media/rain.ogg", "repeat": true, "for": ["briefing", "battle"], "loudness": 40}, "thunder": {"files": ["media/thunder_1.ogg", "media/thunder_2.ogg"], "shuffle": true, "repeat": true, "pause": "0:20", "pause_up_to": "0:50", "for": "battle"}, "siren": {"file": "media/siren.ogg", "at": "town", "reach": 400, "repeat": 3}, "window": {"files": ["media/glass_1.wav", "media/glass_2.wav"], "kind": "breaking", "at": "house"}}
 ```
 
 ## Ready-made steps
@@ -2085,6 +2088,23 @@ An example: `{"easy": {"ours": {"health": 150}}, "hard": {"theirs": {"accuracy":
 - A value of your own can't be called `difficulty`, and no step can change it.
 - `"hard": {}` changes nobody. That is right if only groups and events differ, with `"with": { "difficulty": "hard" }` and `{ "value": "difficulty", "equals": "hard" }`.
 - `says` tells the player who picks a level what is different there. It changes nothing by itself.
+
+## Kinds of sounds
+
+The `kind` of an entry in `sounds`. It fills in what the entry leaves out, so that sounds from many places fit together. The numbers are guesses until somebody has listened to them in the game.
+
+| `kind` | Meaning | `loudness` | `reach` | `vary` | Heard at once |
+| --- | --- | --- | --- | --- | --- |
+| `steps` | Somebody walks, runs or crawls. | 45 | 30 | 8 | 4 |
+| `voice` | A call, a scream, a murmur, without anything the story needs. | 80 | 60 | 0 | 4 |
+| `creature` | An animal, or something that isn't one. | 75 | 80 | 10 | 5 |
+| `door` | A door, a gate, a shutter. | 60 | 40 | 4 | 3 |
+| `thing` | Something falls, clicks or clatters. | 55 | 50 | 6 | 4 |
+| `breaking` | Glass, wood or a wall breaks. | 85 | 120 | 6 | 4 |
+| `shot` | A shot or a burst. | 100 | 600 | 4 | 6 |
+| `blast` | An explosion. | 100 | 1500 | 5 | 4 |
+| `engine` | A car, a generator, a machine. | 70 | 200 | 0 | 4 |
+| `alarm` | A siren, a horn, a bell, a car alarm. | 80 | 400 | 0 | 2 |
 
 ## Short lists
 

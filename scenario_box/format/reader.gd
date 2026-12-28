@@ -399,6 +399,8 @@ func for_play(scenario: String, campaign := "", before := {}) -> Dictionary:
 	for line in s.get("briefing", []):
 		if line.has("say"):
 			line["heard"] = talking_of(line, people.get(line.get("who")), s)
+	for n in s.get("sounds", {}):
+		s.sounds[n] = whole_sound(s.sounds[n], words_list.get("sound_kinds", {}).get("of", {}))
 	var units := units_for(s["unit_types"])
 	for g in s.get("groups", {}).values():
 		g["counted_in"] = "vehicles" if _only_vehicles(g, units) and own_men(g, people).is_empty() else "men"
@@ -489,6 +491,21 @@ static func talking_of(line: Variant, person: Variant = null, scenario: Variant 
 		if one is Dictionary and one.get("talking") is String and one.talking in ["voices", "noises", "mixed", "text"]:
 			return one.talking
 	return "voices"
+
+
+## An entry of `sounds` with all that its `kind` fills in. One without a kind stays as it is. The entry may be anything, because the
+## editor asks about damaged ones, too.
+static func whole_sound(entry: Variant, kinds: Dictionary) -> Variant:
+	var kind: Variant = kinds.get(entry.get("kind")) if entry is Dictionary and entry.get("kind") is String else null
+	if not kind is Dictionary:
+		return entry
+	var out: Dictionary = entry.duplicate(true)
+	for key in ["loudness", "reach", "vary"]:
+		if not out.has(key):
+			out[key] = kind[key]
+	if not out.has("one"):
+		out["one"] = not out.get("shuffle", false)
+	return out
 
 
 ## Whether a recording of this line would be played. A line of `for_play` has what counts for it in `heard`.

@@ -905,7 +905,7 @@ You can't record anything, so only name files that the maker has. Every text has
 - **Faces:** `"picture": "media/riker.png"` for a person.
 - **Music:** `"music": { "attack": { "file": "media/attack.ogg" }, "night": { "file": "media/night.ogg", "for": ["briefing", "battle"], "loudness": 60 } }`, and the step `{ "music": "attack" }`. `files` in place of `file` is a queue: `{ "files": ["media/a.ogg", "media/b.ogg"], "shuffle": true, "pause": "1:00" }`. The step takes `"after": true` (when this track is over) and `"back": true` (once, then the one before goes on).
 - **The player's radio:** some players have a mod that plays their own music, and they may say no to yours. So never tell anything by music alone. `{ "music": "radio" }` gives their radio back for a while. See `radio` below.
-- **Surroundings:** `"sounds": { "siren": { "file": "media/siren.ogg", "at": "town", "reach": 400, "repeat": 3 } }`, and the steps `sound` and `stop_sound`. For a storm take `files` with `"shuffle": true`, `"repeat": true`, `"pause": "0:20"`, `"pause_up_to": "0:50"`. `"one": true` plays one of them each time. `scenario_box/sounds/` has some to copy into `media/`.
+- **Surroundings:** `"sounds": { "siren": { "file": "media/siren.ogg", "at": "town", "reach": 400, "repeat": 3 } }`, and the steps `sound` and `stop_sound`. For a storm take `files` with `"shuffle": true`, `"repeat": true`, `"pause": "0:20"`, `"pause_up_to": "0:50"`. `"one": true` plays one of them each time. For steps, shots, doors and the like give a `kind`, see [Kinds of sounds](#kinds-of-sounds). `scenario_box/sounds/` has some to copy into `media/`.
 
 ## Roles
 
@@ -1239,6 +1239,23 @@ An example: `{"easy": {"ours": {"health": 150}}, "hard": {"theirs": {"accuracy":
 - A value of your own can't be called `difficulty`, and no step can change it.
 - `"hard": {}` changes nobody. That is right if only groups and events differ, with `"with": { "difficulty": "hard" }` and `{ "value": "difficulty", "equals": "hard" }`.
 - `says` tells the player who picks a level what is different there. It changes nothing by itself.
+
+### Kinds of sounds
+
+The `kind` of an entry in `sounds`. It fills in what the entry leaves out, so that sounds from many places fit together. The numbers are guesses until somebody has listened to them in the game.
+
+| `kind` | Meaning | `loudness` | `reach` | `vary` | Heard at once |
+| --- | --- | --- | --- | --- | --- |
+| `steps` | Somebody walks, runs or crawls. | 45 | 30 | 8 | 4 |
+| `voice` | A call, a scream, a murmur, without anything the story needs. | 80 | 60 | 0 | 4 |
+| `creature` | An animal, or something that isn't one. | 75 | 80 | 10 | 5 |
+| `door` | A door, a gate, a shutter. | 60 | 40 | 4 | 3 |
+| `thing` | Something falls, clicks or clatters. | 55 | 50 | 6 | 4 |
+| `breaking` | Glass, wood or a wall breaks. | 85 | 120 | 6 | 4 |
+| `shot` | A shot or a burst. | 100 | 600 | 4 | 6 |
+| `blast` | An explosion. | 100 | 1500 | 5 | 4 |
+| `engine` | A car, a generator, a machine. | 70 | 200 | 0 | 4 |
+| `alarm` | A siren, a horn, a bell, a car alarm. | 80 | 400 | 0 | 2 |
 
 ### Short lists
 

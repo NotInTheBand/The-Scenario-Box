@@ -7,8 +7,8 @@ extends Node
 
 signal said(message: Dictionary)
 
-const FILES := ["look", "around", "plan", "portrait", "page", "saves_page", "briefing", "pause", "talk", "ending", "saved_war", "sheet", "signs", "together", "roles", "eye_room", "eye_sign", "tips", "manager", "testing", "add", "options", "sound", "music", "music_queue", "notice", "chime", "noises", "heard", "no_radio", "steer", "radio_question"]
-const AT_ONCE := ["look", "heard", "sound", "around", "tips"]        # the rest is loaded when it is first shown, or by main.gd while the main menu stands there
+const FILES := ["look", "around", "plan", "portrait", "page", "saves_page", "briefing", "pause", "talk", "ending", "saved_war", "sheet", "signs", "together", "roles", "eye_room", "eye_sign", "tips", "manager", "testing", "add", "options", "sound", "music", "music_queue", "notice", "chime", "noises", "heard", "effects", "no_radio", "steer", "radio_question"]
+const AT_ONCE := ["look", "heard", "sound", "around", "effects", "tips"]        # the rest is loaded when it is first shown, or by main.gd while the main menu stands there
 
 
 ## The scripts of the single screens by name, `_scripts.page`, each loaded when somebody first asks for it.
@@ -42,6 +42,7 @@ var sound: Node
 var art_home := ""
 ## Plays what a scenario lets one hear of the surroundings.
 var around: Node
+var effects: RefCounted            # effects.gd: sounds with a kind go through it to `around`
 ## Says which track comes when (music.gd). There while something is played.
 var music: Node
 ## What a mission has to do with the player's radio, the mod Defilade - Radio (steer.gd). Tell it with `steer.use` whether that is there.
@@ -129,6 +130,9 @@ func setup(load_script: Callable, words: Dictionary) -> bool:
 		heard.radio.came.connect(_use_radio)
 		heard.radio.went.connect(_use_radio)
 	add_child(around)
+	effects = _scripts.effects.new()
+	effects.around = around
+	effects.ear = _listens
 	tips = _scripts.tips.new()
 	tips.setup(look, show_manager)
 	tips.wanted.connect(func(yes: bool) -> void: said.emit({m = "tips", on = yes}))
@@ -577,6 +581,7 @@ func tell_together(message: Dictionary) -> void:
 func begin_scenario(play: Dictionary) -> void:
 	end_scenario()
 	_play = play
+	effects.kinds = _table(play.get("sound_kinds"))
 	_now = 0.0
 	music = heard.music(sound)
 	add_child(music)
@@ -650,7 +655,9 @@ func end_scenario() -> void:
 	_asked = {}
 	var was_empty := _play.is_empty()
 	_play = {}
+	effects.kinds = {}
 	around.let_go()
+	effects.let_go()
 	_remove(music)
 	music = null
 	if not was_empty:
@@ -666,6 +673,7 @@ func tick(battle_time: float) -> void:
 			_waiting("")
 	sound.step(battle_time)
 	around.step(battle_time)
+	effects.step(battle_time)
 	if _talk != null:
 		_talk.tick(battle_time)
 	if _testing != null:
@@ -857,11 +865,11 @@ func show(message: Dictionary) -> bool:
 			steer.hear(message)
 		"sound":
 			var one := _table(_table(_table(_play.get("data")).get("sounds")).get(message.get("sound")))
-			around.play(message, one, _sounds_of(one))
+			effects.play(message, one, _sounds_of(one), _lengths_of(one))
 		"sound_moves":
-			around.move(message)
+			effects.move(message)
 		"sound_end":
-			around.end(message)
+			effects.end(message)
 		"ask":
 			_asked = message
 			_ask(message)
@@ -1613,6 +1621,18 @@ func _sound_around(moments: Array) -> void:
 func _sounds_of(entry: Dictionary) -> Array:
 	var files: Variant = entry.get("files", [entry.get("file")])
 	return files.map(_sound) if files is Array else []
+
+
+func _lengths_of(entry: Dictionary) -> Array:
+	var files: Variant = entry.get("files", [entry.get("file")])
+	var length: Variant = _play.get("sound_seconds")
+	return files.map(func(file: Variant) -> float: return float(length.call(file)) if length is Callable and length.is_valid() and file is String else 0.0) if files is Array else []
+
+
+# Where the sounds of the world are heard from on this screen. null without a battlefield.
+func _listens() -> Variant:
+	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
+	return {"at": camera.global_position, "high": 0.0} if camera != null else null
 
 
 static func _table(value: Variant) -> Dictionary:

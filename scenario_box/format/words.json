@@ -569,7 +569,7 @@
     "sound": {
       "takes": "sound",
       "may": {"at": "place", "loudness": "number", "delay": "time", "fade": "time", "to": "hearer"},
-      "says": "Plays an entry of `sounds`. The next step doesn't wait. If it already plays there without end, only its loudness changes.",
+      "says": "Plays a sound of the surroundings. The next step doesn't wait. If it already plays there without end, only its loudness changes.",
       "fields": {
         "sound": "The sound.",
         "at": "In place of its own `at`. It can play at several places.",

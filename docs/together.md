@@ -42,7 +42,7 @@ Short texts that Steam keeps with the lobby and with everybody in it. Strangers 
 | `sbx_id`, `sbx_scenario`, `sbx_title`, `sbx_print` | Pack, scenario, title, and the first 16 letters of the parcel's fingerprint. All scenarios of a pack have the same fingerprint |
 | `sbx_seats`, `sbx_kind` | How many can play (at most 3 for each side, whatever the number of roles), and `versus` or `together` |
 | `sbx_about`, `sbx_minutes` | First 300 letters about the scenario, and how long it takes, for the list |
-| `sbx_needs` | The mods the scenario needs, such as `winter:57,roads`, with the number of the page on Nexus Mods if it is known. At most 10 mods and 700 letters |
+| `sbx_needs` | The mods the scenario needs or plays with (`with_mods`), such as `winter:57,roads`, with the number of the page on Nexus Mods if it is known. At most 10 mods and 700 letters |
 | `sbx_roles` | For the list: `[["West", ["+Commander Riker", "-Tank platoon"]]]`, `+` for taken. Names cut at 24 letters, 1,500 in all |
 | `sbx_cast` | Who has which role, see below. Only this counts |
 | `sbx_pick` | `all`, or `host` when only the host gives out roles |

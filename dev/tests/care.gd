@@ -57,6 +57,7 @@ class Battle extends Node:
 
 class Online extends Node:
 	var lobby := Part.new()
+	var carrier := {"wire": Part.new()}
 
 var catcher := Catcher.new()
 var bad := 0
@@ -184,6 +185,7 @@ func test_what_an_update_switches_off() -> void:
 	var battle := Battle.new()
 	var online := Online.new()
 	online.lobby.field = battle.field
+	online.carrier.wire.field = battle.field
 	battle.field.scripts = {"a.gd": _made("func go(_a): pass"), "b.gd": _made("func look(_a, _b := 1): pass")}
 	battle.noticing.needs = {"b.gd": ["look"]}
 	battle.types.needs = {"b.gd": ["look", "dress"], "c.gd": ["x"]}

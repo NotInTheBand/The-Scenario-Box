@@ -20,6 +20,8 @@ var _is_id: Callable
 var _all := {}                       # id of a mod -> its object
 var _in := {}                        # those who heard that a battle is there -> their object
 var _next := 1                       # the next number for a man
+var _ready_now := {}                 # id -> true: it has said yes to this battle, so it may talk with the other computers
+var carrier                          # online/carrier.gd, while there can be a match
 
 
 func setup(battle_: Node) -> void:
@@ -42,6 +44,7 @@ func is_open() -> bool:
 func close() -> void:
 	left()
 	_all = {}
+	carrier = null                       # it knows us, too, and otherwise neither would ever go
 	battle = null
 	closed.emit()
 
@@ -71,6 +74,7 @@ func join(id: String, companion: Object) -> String:
 ## When it is switched off. A battle that runs goes on without it, but can't be saved any more.
 func leave(id: String) -> void:
 	_all.erase(id)
+	_ready_now.erase(id)
 	if _in.erase(id):
 		_note("\"%s\" is gone, and this scenario needs it." % id)
 
@@ -123,6 +127,33 @@ func is_running() -> bool:
 	return is_open() and battle._engine != null and not battle._adopted
 
 
+## To the same mod on another computer of the match. `who`: 0 is the host, the others have the numbers from `joined`. `sure`: it
+## arrives, and in order. False: nobody is there, or it is too large or too much for now.
+func send(id: String, who: int, bytes: PackedByteArray, sure := true) -> bool:
+	return is_open() and carrier != null and _ready_now.has(id) and carrier.send(id, who, bytes, sure)
+
+
+## Doesn't talk with them any more in this match: another version, say. They stay in the battle.
+func drop(id: String, who: int) -> void:
+	if is_open() and carrier != null and _ready_now.has(id):
+		carrier.drop(id, who)
+
+
+## In a match: the number that a man or vehicle has on every computer in it, also a guest's. 0 if it has none.
+func match_number(one) -> int:
+	return carrier.wire.number_of(one) if is_open() and carrier != null else 0
+
+
+## The man or vehicle with this number, or null. On a guest's computer he can come a moment later than his number.
+func by_match_number(number_: int) -> Object:
+	return carrier.wire.unit(number_) if is_open() and carrier != null else null
+
+
+## Those with whom a mod can talk now: [{"who", "seat", "name"}]. The names are for the screen only.
+func players(id: String) -> Array:
+	return carrier.players(id) if is_open() and carrier != null else []
+
+
 # --- For the battle ----------------------------------------------------------------------------
 
 ## The men and vehicles of a battle that was loaded: whoever comes later gets a number that nobody has.
@@ -142,6 +173,7 @@ func why_missing(s: Dictionary) -> String:
 func ready(s: Dictionary, about: Dictionary, states := {}) -> String:
 	var mods := wanted(s)
 	_in = {}
+	_ready_now = {}
 	for id in mods:
 		var one = _all.get(id)
 		if not _is_there(one):
@@ -154,7 +186,45 @@ func ready(s: Dictionary, about: Dictionary, states := {}) -> String:
 		var why = await _call(id, "battle_ready", [all])
 		if why is String and why != "":
 			return why.left(400)
+		if is_same(_in.get(id), one):
+			_ready_now[id] = true
 	return ""
+
+
+## In somebody else's battle: the story runs there, and here is only the screen. Gives a sentence for each that isn't part of it.
+func guest_ready(s: Dictionary, about: Dictionary) -> Array:
+	var out := []
+	var mods := wanted(s)
+	left()
+	for id in mods:
+		var one = _all.get(id)
+		if not _is_there(one):
+			out.append("This scenario plays with the mod \"%s\", which isn't there or is off. You won't see what it adds." % id)
+		elif one.has_method("guest_ready"):
+			_in[id] = one
+	for id in _in.keys():
+		var one = _in.get(id)
+		var all := about.duplicate(true)
+		all["data"] = mods[id].duplicate(true)
+		var why = await _call(id, "guest_ready", [all])
+		if not is_same(_in.get(id), one):    # out of the match meanwhile
+			return []
+		if why is String and why != "":
+			out.append(why.left(400))
+		else:
+			_ready_now[id] = true
+	return out
+
+
+## Whether it is here and has said yes to this battle.
+func can_talk(id: String) -> bool:
+	return _ready_now.has(id) and _is_there(_in.get(id))
+
+
+## From the other computers: `joined`, `came` or `gone`.
+func tell(id: String, what: String, with: Array) -> void:
+	if can_talk(id):
+		_call(id, what, with)
 
 
 func step(clock: float, passed: float) -> void:
@@ -169,8 +239,11 @@ func ended(message: Dictionary) -> void:
 
 ## On every way out of a battle, once for each that heard of it, also for one that refused it.
 func left() -> void:
+	if carrier != null and not _ready_now.is_empty():
+		carrier.end()                    # so that they hear `gone` before it is over
 	var were := _in
 	_in = {}
+	_ready_now = {}
 	_next = 1
 	for id in were:
 		if _is_there(were[id]) and were[id].has_method("battle_left"):

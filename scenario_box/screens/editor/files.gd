@@ -9,7 +9,7 @@ const MINE := "user://scenario_box/mine"
 const KEPT := "user://scenario_box/autosave"
 const MOST_KEPT := 8 * 1024 * 1024
 const SHARED := ["people", "unit_types"]      # what all scenarios of a pack have in common
-const MOST_FACE := 32 * 1024 * 1024     # bytes of a picture that comes in. It is made smaller before it is written
+const MEDIA := ["ogg", "mp3", "wav", "qoa", "png"]     # as in reader.gd
 const MOST_COPIED := 128 * 1024 * 1024  # sounds and pictures that go along into a copy
 const MOST_RAMPS := 12             # on one plateau, as map_check.gd has it
 
@@ -224,7 +224,7 @@ func copy_pack(of: String, title: String) -> String:
 	for part in ["scenarios", "campaigns", "pieces"]:
 		if from.pack.get(part, []) is Array and from.pack.get(part, []).size() != from.get(part).size():
 			return ""
-	var media: Array = from.files.keys().filter(func(path: String) -> bool: return path.get_extension() in ["ogg", "png"])
+	var media: Array = from.files.keys().filter(func(path: String) -> bool: return path.get_extension() in MEDIA)
 	if media.reduce(func(sum: int, path: String) -> int: return sum + from.files[path], 0) > MOST_COPIED:
 		why = "start.copy_too_large"
 		return ""
@@ -476,6 +476,16 @@ func _make_pack(scenario: Dictionary) -> bool:
 	if _reader != null and not _copy_media(scenario, pack.get("people"), to):
 		_take_down(to)
 		return false
+	var clips := {}
+	if _reader != null and _reader.pack.get("clips") is Dictionary:
+		for file in _reader.pack.clips:
+			if file.begins_with("media/") and _is_inside(to, file) and FileAccess.file_exists(to.path_join(file)) and not _reader.clip(file).is_empty():
+				clips[file] = _reader.clip(file)
+	if not clips.is_empty():
+		pack["clips"] = clips
+		if not _write(to, "pack.json", pack):
+			_take_down(to)
+			return false
 	why = ""
 	folder = to
 	name = free
@@ -513,7 +523,7 @@ func _copy_media(scenario: Dictionary, people_: Variant, to: String) -> bool:
 
 
 static func _named_in(value: Variant, into: Dictionary, deep: int) -> void:
-	if value is String and value.get_extension() in ["ogg", "png"]:
+	if value is String and value.get_extension() in MEDIA:
 		into[value] = true
 	elif deep < 12 and (value is Dictionary or value is Array):
 		for one in value.values() if value is Dictionary else value:
@@ -546,7 +556,7 @@ func _write(to: String, path: String, data: Dictionary) -> bool:
 
 
 func _write_bytes(to: String, path: String, bytes: PackedByteArray) -> bool:
-	if not _is_inside(to, path) or not path.get_extension() in ["ogg", "png"]:
+	if not _is_inside(to, path) or not path.get_extension() in MEDIA:
 		return false
 	var full := to.path_join(path)
 	DirAccess.make_dir_recursive_absolute(full.get_base_dir())
@@ -643,33 +653,38 @@ func look_again() -> void:
 	if folder == "":
 		return
 	media_reader.forget()
-	_not_media.clear()
 	var from := reader(folder)
 	if from != null:
 		_reader = from
 
 
-## Every sound and picture of the pack: [{file, kind, bytes, seconds, size}], by name.
+## Every sound and picture of the pack: [{file, kind, sound, bytes, seconds, size}], by name.
 func media() -> Array:
 	var out := []
 	if _reader == null:
 		return out
-	var all: Array = _reader.files.keys().filter(func(path: String) -> bool: return path.get_extension() in ["ogg", "png"])
-	all.sort()
+	var all: Array = _reader.files.keys().filter(func(path: String) -> bool: return path.get_extension() in MEDIA)
+	all.sort_custom(func(a: String, b: String) -> bool: return a.naturalnocasecmp_to(b) < 0)
 	for path in all:
 		var kind: String = path.get_extension()
-		out.append({"file": path, "kind": kind, "bytes": FileAccess.get_size(_reader.folder.path_join(path)),
-			"seconds": _reader.ogg_seconds(path) if kind == "ogg" else 0.0, "size": _reader.png_size(path) if kind == "png" else Vector2i.ZERO})
+		out.append({"file": path, "kind": kind, "sound": _reader.is_sound(path), "bytes": FileAccess.get_size(_reader.folder.path_join(path)),
+			"seconds": _reader.sound_seconds(path), "size": _reader.png_size(path) if kind == "png" else Vector2i.ZERO})
 	return out
 
 
-## Why a sound of the pack can't be played, in words, or "".
+func has_sound(path: Variant) -> bool:
+	return _reader != null and _reader.has_sound(path)
+
+
+## Why a sound of the pack can't be played, in words, or "". Looking takes a while, so it is done again only for a file that changed.
 func why_not_media(path: String) -> String:
-	if path.get_extension() != "ogg":
+	if not _reader.is_sound(path):
 		return ""
-	if not _not_media.has(path):
-		_not_media[path] = media_reader.why_no_sound(_reader.bytes(path))
-	return _not_media[path]
+	var file: String = _reader.folder.path_join(path)
+	var now := "%s %d %d" % [file, FileAccess.get_size(file), FileAccess.get_modified_time(file)]
+	if not _not_media.has(path) or _not_media[path][0] != now:
+		_not_media[path] = [now, media_reader.why_no_sound(_reader.bytes(path), path.get_extension())]
+	return _not_media[path][1]
 
 var _not_media := {}
 
@@ -687,8 +702,8 @@ func rest_of_pack() -> Dictionary:
 	return {"scenarios": others, "people": _reader.pack.get("people")}
 
 
-## What a file from the maker's PC will be called in the pack.
-static func media_name(path: String) -> String:
+## What a file from the maker's PC will be called in the pack. `kind` is what it is by now: a .wav becomes a .qoa.
+static func media_name(path: String, kind := "") -> String:
 	var plain := ""
 	for c in path.get_file().get_basename().to_lower().left(48):
 		plain += c if (c >= "a" and c <= "z") or (c >= "0" and c <= "9") else "_"
@@ -697,61 +712,98 @@ static func media_name(path: String) -> String:
 	plain = plain.trim_prefix("_").trim_suffix("_")
 	if plain == "" or plain in ["con", "prn", "aux", "nul"] or plain.length() == 4 and plain.left(3) in ["com", "lpt"]:
 		plain = ("file_" + plain).trim_suffix("_")
-	return "media/%s.%s" % [plain, "ogg" if path.get_extension().to_lower() == "ogg" else "png"]
+	if kind == "":
+		var ending := path.get_extension().to_lower()
+		kind = ending if ending in ["ogg", "mp3"] else "png" if ending in ["png", "jpg", "jpeg"] else "qoa"
+	return "media/%s.%s" % [plain, kind]
 
 
-## Is there a file with this name and something else in it?
-func is_other_media(path: String) -> bool:
-	var there := media_name(path)
-	if not FileAccess.file_exists(folder.path_join(there)):
-		return false
-	var bytes := _media_from(path)
-	return not bytes.is_empty() and FileAccess.get_file_as_bytes(folder.path_join(there)) != bytes
+## What `from_file` in edit/take_in.gd needs.
+func taker(with_m4a := false) -> RefCounted:
+	var made: RefCounted = load_part.call("edit/take_in.gd").new()
+	made.media = load_part.call("format/media.gd")
+	made.clips = load_part.call("edit/clips.gd")
+	made.most_sound = reader_script().MOST_SOUND
+	if with_m4a:
+		made.m4a = load_part.call("edit/m4a.gd")
+		made.m4a_tables = load_part.call("edit/m4a_tables.gd")
+	return made
 
 
-## Copies a sound or picture from the maker's PC into the pack. Gives its name there, or "" with `why`.
-func add_media(path: String, replace := false) -> String:
-	if not is_mine():
+## Is there a file with the name of this one and something else in it? `x` comes from `from_file`, or is made like that.
+func is_other_media(x: Dictionary) -> bool:
+	var there := folder.path_join(media_name(x.path, x.kind))
+	return x.why == "" and FileAccess.file_exists(there) and FileAccess.get_file_as_bytes(there) != x.data
+
+
+## Writes a sound or picture that came in into the pack. Gives its name there, or "" with `why`. What pack.json said about an older
+## file with this name goes, because it belonged to that one.
+func put_media(x: Dictionary, replace := false) -> String:
+	why = x.why
+	if why == "" and not is_mine():
 		why = "write"
+	if why != "":
 		return ""
-	var bytes := _media_from(path)
-	if bytes.is_empty():
-		return ""
-	var usual := media_name(path)
+	var usual := media_name(x.path, x.kind)
 	var to := usual
 	var i := 2
-	while not replace and FileAccess.file_exists(folder.path_join(to)) and FileAccess.get_file_as_bytes(folder.path_join(to)) != bytes:
+	while not replace and FileAccess.file_exists(folder.path_join(to)) and FileAccess.get_file_as_bytes(folder.path_join(to)) != x.data:
 		to = "%s_%d.%s" % [usual.get_basename(), i, usual.get_extension()]
 		i += 1
-	if not _write_bytes(folder, to, bytes):
+	if FileAccess.file_exists(folder.path_join(to)) and FileAccess.get_file_as_bytes(folder.path_join(to)) == x.data:
+		return to
+	if not _write_bytes(folder, to, x.data):
 		why = "media.not_written"
 		return ""
+	if not clip(to).is_empty():
+		set_clips({to: null})
 	return to
 
 
-# As it will lie in the pack, or nothing with `why`.
-func _media_from(path: String) -> PackedByteArray:
-	why = ""
-	var nothing := PackedByteArray()
-	var kind := path.get_extension().to_lower()
-	var size := FileAccess.get_size(path) if FileAccess.file_exists(path) else 0
-	if not kind in ["ogg", "png", "jpg", "jpeg"]:
-		why = "media.only_ogg"
-	elif size <= 0:
-		why = "media.unreadable"
-	elif kind == "ogg" and size > reader_script().MOST_OGG or size > MOST_FACE:
-		why = "media.too_large"
-	if why != "":
-		return nothing
-	var bytes := FileAccess.get_file_as_bytes(path)
-	if kind == "ogg":
-		why = media_reader.why_no_sound(bytes)
-		return bytes if why == "" else nothing
-	var image: Image = media_reader.image_from(bytes)
-	if image == null:
-		why = "media.no_picture"
-		return nothing
-	return media_reader.smaller(image).save_png_to_buffer()
+## Writes a sound that another part of the editor has made, such as a piece cut out of a longer one. As with `put_media`.
+func add_clip(called: String, bytes: PackedByteArray, replace := false) -> String:
+	var x: Dictionary = media_reader.look_through(bytes)
+	if x.why == "" and x.kind == "wav":
+		x.kind = "qoa"
+		x.data = media_reader.qoa_from(x.data)
+	if x.why == "" and x.data.size() > reader_script().MOST_SOUND:
+		x.why = "media.too_large"
+	return put_media({"path": called, "why": x.why, "kind": x.kind, "data": x.data}, replace)
+
+
+## How a sound of the pack is trimmed and evened out: {"gain", "from", "to"}, each only if it is there.
+func clip(file: String) -> Dictionary:
+	return _reader.clip(file) if _reader != null else {}
+
+
+## Changes that for some sounds, at once and in pack.json: {file: {"gain": 3.0, "from": null}}. What isn't named stays, null takes a
+## value away, and null in place of an entry takes all of it away.
+func set_clips(changes: Dictionary) -> bool:
+	var now := {}
+	var good := _change_file("pack.json", func(pack: Dictionary) -> void:
+		var all: Dictionary = pack.clips if pack.get("clips") is Dictionary else {}
+		for file in changes:
+			var one: Dictionary = all[file] if all.get(file) is Dictionary and changes[file] != null else {}
+			for key in changes[file] if changes[file] != null else {}:
+				if changes[file][key] == null:
+					one.erase(key)
+				else:
+					one[key] = snappedf(changes[file][key], 0.01)
+			if one.is_empty():
+				all.erase(file)
+			else:
+				all[file] = one
+		if all.is_empty():
+			pack.erase("clips")
+		else:
+			pack["clips"] = all
+		now.merge(all))
+	if good and _reader != null:
+		_reader.pack["clips"] = now
+		for file in changes:
+			_reader.forget_clip(file)
+			media_reader.forget_one(_reader, file)
+	return good
 
 
 func reader_script() -> GDScript:
@@ -759,9 +811,11 @@ func reader_script() -> GDScript:
 
 
 func remove_media(path: String) -> bool:
-	if not is_mine() or not _is_inside(folder, path) or not path.get_extension() in ["ogg", "png"]:
+	if not is_mine() or not _is_inside(folder, path) or not path.get_extension() in MEDIA:
 		return false
 	var good := DirAccess.remove_absolute(folder.path_join(path)) == OK
+	if good and not clip(path).is_empty():
+		set_clips({path: null})
 	look_again()
 	return good
 
@@ -1027,6 +1081,8 @@ func _reader_of(data: Dictionary) -> RefCounted:
 	if from != null:
 		made.folder = from.folder
 		made.files = from.files
+		if from.pack.get("clips") is Dictionary:
+			made.pack["clips"] = from.pack.clips
 	return made
 
 

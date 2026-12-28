@@ -9,13 +9,13 @@ extends RefCounted
 const BESIDE := 24.0                 # metres to the east and the south, for a copy of a group
 const PARTS := {
 	"groups": ["groups"], "areas": ["places"], "routes": ["places"], "triggers": ["events", "own_steps"], "people": ["people"],
-	"posts": ["posts"], "talks": ["talks"], "goals": ["goals"], "values": ["values"], "music": ["music"], "seats": ["seats"], "unit_types": ["unit_types"],
+	"posts": ["posts"], "talks": ["talks"], "goals": ["goals"], "values": ["values"], "music": ["music", "sounds"], "seats": ["seats"], "unit_types": ["unit_types"],
 	"briefing": [], "difficulty": [], "endings": ["endings"], "campaign": [],
 }
 const ON_MAP := ["areas", "routes", "groups"]
 const SHEETS := ["triggers", "posts", "talks", "music", "goals", "values", "seats", "unit_types", "briefing", "endings", "difficulty", "campaign"]
 const ALONE := ["briefing", "difficulty", "campaign"]      # sheets for one thing, without a list of entries
-const ONES := {"events": "trigger", "own_steps": "own_step", "groups": "group", "places": "area", "people": "person", "talks": "talk", "goals": "goal", "values": "value", "music": "music",
+const ONES := {"events": "trigger", "own_steps": "own_step", "groups": "group", "places": "area", "people": "person", "talks": "talk", "goals": "goal", "values": "value", "music": "music", "sounds": "sound",
 	"seats": "seat", "posts": "post", "unit_types": "unit_type", "endings": "ending"}
 ## These share their names in the file with each other, because orders and conditions only say "guard".
 const ONE_NAME := ["groups", "sides", "seats", "people", "lists"]
@@ -65,7 +65,7 @@ func row_of(id: String) -> String:
 	if part == "places":
 		var e: Variant = entry(id)
 		return "routes" if e is Dictionary and e.has("path") else "areas"
-	return "triggers" if part in ["events", "own_steps"] else part
+	return "triggers" if part in ["events", "own_steps"] else ("music" if part == "sounds" else part)
 
 
 func entry(id: String) -> Variant:
@@ -88,6 +88,11 @@ func ids(row: String) -> Array:
 			if entry(id) != null and (part != "places" or row_of(id) == row):
 				out.append(id)
 	return out
+
+
+## Only one part of a row, such as the music without the sounds around.
+func ids_of(part: String) -> Array:
+	return all_of(part).keys().map(func(n: Variant) -> String: return "%s.%s" % [part, n]).filter(func(id: String) -> bool: return entry(id) != null)
 
 
 ## What people read: its own name, or the one in the file, made readable.
@@ -602,8 +607,12 @@ func shown(kind: String, value: Variant) -> String:
 			return title({"person": "people", "own_step": "own_steps"}.get(kind, kind + "s") + "." + name)
 		"music":
 			return say("music.silence") if name == "none" else title("music." + name)
+		"sound", "sound_or_all":
+			return say("around.all") if name == "all" else title("sounds." + name)
 		"ending":
 			return {"won": say("mission.won"), "lost": say("mission.lost")}.get(name, title("endings." + name))
+		"noise", "talking":
+			return say(("talking.noise_" if kind == "noise" else "talking.") + name)
 	var key := "word." + name
 	var text := say(key) if name.is_valid_identifier() and name.length() < 30 else ""
 	return look.plain(name.replace("_", " "), 60) if text == "" or text.ends_with(key) else text
@@ -686,13 +695,17 @@ func options(kind: String) -> Array:
 		"music":
 			out.append(["none", say("music.silence"), ""])
 			add.call("music", " ")
+		"sound": add.call("sounds", " ")
+		"sound_or_all":
+			out.append(["all", say("around.all"), ""])
+			add.call("sounds", " ")
 		"ending":
 			out = [["won", say("mission.won"), ""], ["lost", say("mission.lost"), ""]]
 			for n in all_of("endings"):
 				if not n in ["won", "lost"]:
 					out.append([str(n), title("endings." + str(n)), ""])
 		"yes_no": out = [[true, say("yes"), ""], [false, say("no"), ""]]
-		"order", "owner", "size", "ink", "skill", "temper", "sign", "protection":
+		"order", "owner", "size", "ink", "skill", "temper", "sign", "protection", "noise", "talking":
 			var list: Variant = words.get(kind + "s", words.get(kind, {}))
 			for n in list if list is Dictionary else {}:
 				var means: Variant = list[n]

@@ -36,6 +36,14 @@ State: December 27, 2026. **Not ready.**
 - [ ] Two faults of December 24 were mended and have to be seen gone: countdowns ran out too early from the second battle on, and W, A, S, D, Q and E moved the camera behind the briefing.
 - [ ] "Start over" gives the same mission once more, and so does its fresh map.
 
+### What can be heard
+
+Noises, recordings, queues of music and sounds around were only measured until now (December 28). Nobody has listened to them.
+
+- [ ] A person has listened to `sound_demo` in the Test Range, in the game: everything is heard, voices are understood beside the rest and beside the game's own sounds, and nothing is unpleasant.
+- [ ] Sounds stop in the pause menu, after "Start over" and on the way to the main menu, as they should.
+- [ ] A maker drops recordings of their own onto the window in the game, and they arrive.
+
 ### What belongs to the player
 
 - [x] The player's own saves and their saved war are as before (December 24), and a normal battle afterwards is, too (December 27).

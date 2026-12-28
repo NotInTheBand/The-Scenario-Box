@@ -13,7 +13,7 @@ const ONLY_DRAWN := ["country.hills", "country.fields", "country.lakes", "countr
 ## These are drawn with a brush: a line, or one point, as wide as it says all around.
 const BRUSHED := ["country.hills", "country.lakes"]
 ## Everything else in a scenario that has entries with names. Only places, and groups with a spot of their own, lie on the map.
-const SCENARIO_LAYERS := ["places", "groups", "people", "events", "goals", "talks", "values", "own_steps", "sides", "seats", "endings", "unit_types", "posts", "music"]
+const SCENARIO_LAYERS := ["places", "groups", "people", "events", "goals", "talks", "values", "own_steps", "sides", "seats", "endings", "unit_types", "posts", "music", "sounds"]
 const LINES := ["points", "outline", "path"]
 const MINE_ROW := 3.6
 const FAR := 100000.0

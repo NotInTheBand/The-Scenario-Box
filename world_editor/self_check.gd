@@ -79,6 +79,7 @@ func _land_and_houses(edits: RefCounted) -> void:
 	_note("they stand in 3D", houses.size() > 5 and await _until(func() -> bool: return houses.all(func(id: String) -> bool: return main.land._parts.has(id))))
 	var piece: Dictionary = desk.pieces.read(w.home.path_join("pieces/walled_farm.json"))
 	_note("a ready-made farm placed", not desk.place_piece(piece.get("piece", {}), Vector2(-250, 170), 0, false).is_empty())
+	_note("a ready-made sound is in the program", FileAccess.file_exists(w.home.path_join("sounds/rain.ogg")))
 	desk.choose([])
 	eye.look(Vector2(-400, 20), 0, 230.0, -40.0)
 	await _picture("4-land-and-houses")

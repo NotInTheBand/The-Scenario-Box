@@ -712,19 +712,96 @@ wait_until(gone("guards"), 120)
 
 #### `music`
 
-Plays a piece of `music` in place of the one before, or `none`. The next step doesn't wait.
+Plays an entry of `music` in place of the one before, or `none`. The next step doesn't wait. If it plays already, it just goes on.
 
 | | What goes in | Meaning |
 | --- | --- | --- |
 | `music` | music | The name of the music, or `none` for silence. |
 | `fade`? | time (usually `"0:02"`) | How long the change takes. |
 | `to`? | hearer | Who hears it. Left out: everybody. |
+| `after`? | yes no (usually `false`) | Begins when the track that plays now is over. Several of them line up. |
+| `back`? | yes no (usually `false`) | Plays it once, then what played before goes on where it was. For a fanfare or an alarm. |
 
 ```json
 {"music": "attack", "fade": "0:04"}
 ```
 ```lua
 music("attack", 4)
+```
+
+#### `sound`
+
+Plays a sound of the surroundings. The next step doesn't wait. If it already plays there without end, only its loudness changes.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `sound` | sound | The sound. |
+| `at`? | place | In place of its own `at`. It can play at several places. |
+| `loudness`? | number (1 to 100) | In percent, in place of its own. |
+| `delay`? | time (usually `"0:00"`) | How long until it begins. |
+| `fade`? | time (usually `"0:00"`) | How long it takes to reach its loudness. |
+| `to`? | hearer | Who hears it. Left out: everybody. |
+
+```json
+{"sound": "siren", "at": "town", "delay": "0:03"}
+```
+```lua
+sound("siren", "town", { delay = 3 })
+```
+
+- **Not:** The file in `sound`. **But:** The name of an entry in `sounds`.
+- **Not:** A thunderstorm made of ten steps `sound` and `wait`. **But:** One entry with `files`, `shuffle`, `repeat` and `pause`.
+
+#### `stop_sound`
+
+Ends a sound everywhere, or all of them.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `stop_sound` | sound or all | The sound, or `all`. |
+| `at`? | place | Only the one at this place. |
+| `fade`? | time (usually `"0:02"`) | How long it takes to fall silent. |
+| `to`? | hearer | For whom. Left out: for everybody. |
+
+```json
+{"stop_sound": "siren", "fade": "0:04"}
+```
+```lua
+stop_sound("siren", { fade = 4 })
+```
+
+#### `next_track`
+
+Goes on to the next track, or to what waits for the end of this one. A single file begins again.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `next_track` | yes no | Always `true`. |
+| `fade`? | time (usually `"0:02"`) | How long the change takes. |
+| `to`? | hearer | Who hears it. Left out: everybody. |
+
+```json
+{"next_track": true}
+```
+```lua
+next_track(true)
+```
+
+#### `music_loudness`
+
+Makes all music softer or louder from now on.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `music_loudness` | number (0 to 100) | In percent: 100 is as usual, 0 silent. |
+| `fade`? | time (usually `"0:02"`) | How long the change takes. |
+| `to`? | hearer | Who hears it. Left out: everybody. |
+
+```json
+{"music_loudness": 40, "fade": "0:03"}
+```
+```lua
+music_loudness(40, 3)
 ```
 
 #### `event`
@@ -1623,6 +1700,8 @@ What goes into a field.
 | seat | The name of a seat, from `seats`. Roles are seats, too. |
 | stage | One of `stages`. |
 | music | The name of an entry in `music`, or `none`. |
+| sound | The name of an entry in `sounds`. |
+| sound or all | The name of an entry in `sounds`, or `all`. |
 | ending | `won`, `lost` or the name of one of `endings`. |
 | own step | The name of one of `own_steps`. |
 | condition | One condition, `{ ... }`. |
@@ -1636,6 +1715,8 @@ What goes into a field.
 | skill | One of the skills. |
 | temper | One of the tempers. |
 | sign | One of the signs. |
+| noise | One of the noises. |
+| talking | One of the ways to talk. |
 | people | A list of short names of people: `["riker", "voss"]`. |
 
 ## Sums
@@ -1683,6 +1764,9 @@ In `people`, of the pack or of one scenario. Someone who is only heard needs not
 | `class` | text | A unit type of your own or a word from the list of units: the first man of that type. Left out: one of the men in the group's `units`. |
 | `if_dead` | person | Who says their lines when they are dead: another person or `nobody`. `protected` is the old way of writing `"protected": "full"`. |
 | `voice` | text | Not used yet. The recording of a line stands in the line itself. |
+| `talking` | talking | How their lines are heard: noises like in an old game, recordings, or neither. Left out: as `talking` of the scenario says. One line can say something else. |
+| `noise` | noise | What their noises sound like. Left out: made from their short name, and unlike the others in the mission. |
+| `noise_pitch` | number (50 to 200) | How high their noises are, in percent of the usual. Left out: like `noise`. |
 | `picture` | text | Their face in talks and in the briefing, such as `"media/riker.png"`: upright, 512 pixels high is enough. Goes before `face`. |
 | `face` | number (0 to 9999) | Which drawn face they have in talks. Left out: made from their short name. Not built yet. |
 | `skill` | skill | How well they shoot, see and keep their head. Goes before the skill of their `class`. Left out: like the others of their group. |
@@ -1749,17 +1833,43 @@ In `places`. A place has `at` and `radius`, or `path`, or it moves.
 
 ## Music
 
-In `music`. The step `music` plays an entry, or `for` lets it begin by itself. One plays at a time, and it gets softer while somebody speaks.
+In `music`. The step `music` plays an entry, or `for` lets it begin by itself. One entry plays at a time, and it gets softer while somebody speaks. It has `file`, or `files` for a queue.
 
 | Field | What goes in | Meaning |
 | --- | --- | --- |
 | `file` | text | The sound file, such as `"media/night.ogg"`. |
+| `files` | [file, ...] | Instead of `file`: 1 to 20 files that play one after the other. |
+| `shuffle` | yes no, usually `false` | The files in another order each round, the same for all players. |
 | `loudness` | number (1 to 100), usually `100` | In percent. The player's own volume comes on top. |
-| `once` | yes no, usually `false` | Ends when it is over. Otherwise it begins again. |
+| `once` | yes no, usually `false` | Ends when it is over, with `files` after the last one. Otherwise it begins again. |
+| `fade` | time | How long one track goes over into the next, up to `"0:20"`. Left out: one directly after the other. |
+| `pause` | time | Silence between two tracks, up to `"10:00"`. Not together with `fade`. |
 | `for` | ending | Begins by itself: `briefing`, `battle` (when the battle begins) or an ending. Several stand in a list. An ending without music of its own takes that of `won` or `lost`. |
 
 ```json
-{"night": {"file": "media/night.ogg", "for": ["briefing", "battle"], "loudness": 60}}
+{"night": {"file": "media/night.ogg", "for": ["briefing", "battle"], "loudness": 60}, "fight": {"files": ["media/drums.ogg", "media/brass.ogg", "media/low.ogg"], "shuffle": true, "fade": "0:03"}}
+```
+
+## Sounds
+
+In `sounds`: rain, a siren, distant guns. The step `sound` plays an entry, or `for` lets it begin by itself. The story has to be clear without them.
+
+| Field | What goes in | Meaning |
+| --- | --- | --- |
+| `file` | text | The sound file, such as `"media/rain.ogg"`. |
+| `files` | [text, ...] | Instead of `file`: up to 12, played one after the other. |
+| `shuffle` | yes no, usually `false` | With `files`: in a random order, never the same twice in a row. |
+| `one` | yes no, usually `false` | With `files`: only one of them each time, at random, such as for shots. |
+| `repeat` | yes no, usually `false` | `true`: from the front again, until a step stops it. A number: so many times. |
+| `pause` | time | Silence before the next one. |
+| `pause_up_to` | time | The longest silence. Then each is a random time between the two. |
+| `loudness` | number (1 to 100), usually `100` | In percent. |
+| `at` | place | Where it comes from. It is loudest inside of the place. Left out: heard everywhere. |
+| `reach` | number (10 to 2000), usually `200` | With a place: how many metres from its edge it is heard. |
+| `for` | ending | Begins by itself: `briefing`, `battle` (when the battle begins) or an ending. Several stand in a list. In a briefing and at the end it is heard without a place. |
+
+```json
+{"rain": {"file": "media/rain.ogg", "repeat": true, "for": ["briefing", "battle"], "loudness": 40}, "thunder": {"files": ["media/thunder_1.ogg", "media/thunder_2.ogg"], "shuffle": true, "repeat": true, "pause": "0:20", "pause_up_to": "0:50", "for": "battle"}, "siren": {"file": "media/siren.ogg", "at": "town", "reach": 400, "repeat": 3}}
 ```
 
 ## Ready-made steps
@@ -1952,6 +2062,8 @@ An example: `{"easy": {"ours": {"health": 150}}, "hard": {"theirs": {"accuracy":
 - **Skill:** `green`: As new men are `trained`: Knows the basics `seasoned`: Has been in several fights `veteran`: Has seen nearly everything `elite`: The highest
 - **Temper:** `steady`: Keeps calm under fire. `cautious`: Stays back and in cover. `bold`: Goes forward early. `jumpy`: Shoots early and ducks for long. `patient`: Waits for a good shot.
 - **Sign:** `own_side`: Only their own side sees it. `when_noticed`: Their own side always sees it, the enemy while they have them in sight. `always`: Everybody sees it. `never`: Nobody does.
+- **How people talk, `talking`:** `voices`: The recording of a line is played. A line without one is only text. `noises`: Each line has noises, in time with its text. Recordings aren't used. `mixed`: The recording where there is one, and noises for every other line. `text`: Nothing is heard.
+- **Noise:** `mumble`: Somebody talks in an ordinary voice, without words. `gruff`: The same, deep and rough. `squeak`: The same, small and quick. `whisper`: The same, only breath. `soft`: Round, soft tones. `blip`: Short, hard tones, as from an old console. `robot`: A machine that talks, all on one note. `teletype`: Keys that strike paper.
 - **Owner of a group:** `story`: Does what the events order, and defends itself. `ai`: The game's AI leads it. `player`: The player whose seat it has. `frozen`: Doesn't move or react.
 - **Who leads a side, `led_by`:** `players`: People, by seat. `story`: The events. `ai`: The game's AI leads every group without another owner.
 - **What a scenario `needs`:** `bases`: Bases and buying. `fog`: Fog of war.
@@ -1990,6 +2102,12 @@ A scenario from a stranger mustn't freeze the game, so there are upper limits.
 | steps in list | 200 |
 | talks | 500 |
 | music | 20 |
+| sounds | 40 |
+| files in sound | 12 |
+| sound times | 100 |
+| tracks | 20 |
+| track fade | 20 |
+| track pause | 600 |
 | voice seconds | 180 |
 | lines in talk | 100 |
 | choices | 4 |

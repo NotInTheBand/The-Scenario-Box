@@ -15,7 +15,7 @@ const MOST_MADE := 40                # goals, people and the like that a host ma
 const STAYS := {"goal": "goal", "sign": "who", "counter": "counter", "call": "call"}
 const KINDS := {
 	"stage": {"stage": "text"}, "card": {"text": "text", "sub": "text", "seconds": "number"},
-	"line": {"talk": "text", "line": "number", "who": "text", "name": "text", "side": "text", "say": "text", "by": "text", "kind": "text", "seconds": "number", "look": "text", "voice": "text"},
+	"line": {"talk": "text", "line": "number", "who": "text", "name": "text", "side": "text", "say": "text", "by": "text", "kind": "text", "seconds": "number", "gone": "number", "look": "text", "voice": "text", "noises": "yes"},
 	"line_end": {"talk": "text", "line": "number", "cut": "yes"},
 	"ask": {"ask": "number", "talk": "text", "text": "text", "choices": "texts", "default": "number", "until": "number", "seats": "texts"},
 	"answered": {"ask": "number", "choice": "number", "by": "text"},
@@ -24,7 +24,11 @@ const KINDS := {
 	"counter": {"counter": "text", "state": "text", "text": "text", "have": "number", "need": "number", "unit": "text"},
 	"mark": {"mark": "number", "text": "text", "place": "text", "at": "point", "radius": "number", "ink": "text", "spot": "spot"},
 	"look": {"place": "text", "at": "point", "radius": "number", "text": "text", "spot": "spot"},
-	"music": {"music": "text", "fade": "number"},
+	"music": {"music": "text", "fade": "number", "seed": "number", "turn": "number", "after": "yes", "back": "yes", "gone": "number"},
+	"next_track": {"fade": "number", "gone": "number"}, "music_loudness": {"loudness": "number", "fade": "number", "gone": "number"},
+	"sound": {"sound": "text", "n": "number", "seed": "number", "starts": "number", "loudness": "number", "fade": "number", "place": "text", "at": "point", "radius": "number", "spot": "spot"},
+	"sound_moves": {"n": "number", "spot": "spot"},
+	"sound_end": {"sound": "text", "n": "number", "fade": "number", "place": "text", "at": "point"},
 	"sign": {"who": "text", "name": "text", "side": "text", "on": "yes", "soldier": "number"},
 	"end": {"result": "text", "results": "names", "ending": "text", "title": "text", "why": "text", "seconds": "number", "goals": "names", "people": "names", "losses": "losses", "above": "texts", "helped": "yes", "nobody_left": "text"},
 	"eye": {"on": "yes", "used": "yes"}, "reins": {"men": "units", "vehicles": "units"}, "eye_heard": {}, "eye_led": {"quiet": "yes"},

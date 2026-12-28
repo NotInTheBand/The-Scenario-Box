@@ -11,7 +11,10 @@ const FOR := {
 	"An event starts this goal, but it is there from the start.": "_starts_at_once",
 	"No event starts this talk.": "_nobody_plays",
 	"No event leads to this ending.": "_no_way_there",
-	"Nothing ever plays this music.": "_take_out",
+	"There is no sound file \"": "_other_file",
+	"There is no picture \"": "_other_file",
+	"Nothing ever plays this music.": "_no_music_yet",
+	"Nothing ever plays this sound.": "_nobody_hears",
 	"This event starts turned off, and nothing turns it on.": "_turned_off",
 	"so it goes there in its own way and may leave again.": "_ai_holds",
 	"may be dead by then. Say who speaks": "_may_be_dead",
@@ -283,6 +286,40 @@ func _who_sees(f: Dictionary, key: String) -> Array:
 	var into := (spot + "." if spot != "" else "") + key
 	return [[say("for_both"), func() -> void: mission.put_in(id, into, "everyone")]] \
 		+ mission.led_by_players().map(func(side: String) -> Array: return [say("for_one", {"side": mission.title("sides." + side)}), func() -> void: mission.put_in(id, into, side)])
+
+
+func _nobody_hears(f: Dictionary, _name: String) -> Array:
+	var id := str(f.get("id", ""))
+	return [[say("sound_battle"), func() -> void: mission.change(id, {"for": "battle"})],
+		[say("ask_when"), func() -> void: window._mission_sheet.around.play_when.call_deferred(id, window.quick._middle())]] if _is_there(id) else []
+
+
+# Wherever the mission names the one that is missing. A queue can do without it, too.
+func _other_file(f: Dictionary, file: String) -> Array:
+	if file == "":
+		return []
+	var media: Control = window._mission_sheet.media
+	var out := [[say("other_file"), func() -> void: media.choose_instead.call_deferred(file, window.quick._middle())]]
+	var id := str(f.get("id", ""))
+	var music: RefCounted = media.tab("music")
+	var at: int = music.tracks(mission.entry(id)).find(file) if mission.part_of(id) == "music" and _is_there(id) else -1
+	if at >= 0 and music.tracks(mission.entry(id)).size() > 1:
+		out.append([media.say("queue.drop"), func() -> void: music.drop_track(id, at)])
+	return out
+
+
+# Only one piece begins with the battle, so that is offered while it is free.
+func _no_music_yet(f: Dictionary, _name: String) -> Array:
+	var id := str(f.get("id", ""))
+	if not _is_there(id):
+		return []
+	var out := [[say("ask_when"), func() -> void: window.quick.ask_what_happens.call_deferred(window.quick._middle(), {"music": mission.name_of(id)})]]
+	var media: GDScript = window._mission_sheet.media.get_script()
+	if not mission.all_of("music").values().any(func(e: Variant) -> bool: return e is Dictionary and "battle" in media.moments_of(e)):
+		out.push_front([say("sound_battle"), func() -> void: mission.change(id, {"for": "battle"})])
+	else:
+		out.push_front([window._say("ready.fight_music") + " …", func() -> void: window.ready_made.open.call_deferred("fight_music")])
+	return out
 
 
 func _take_out(f: Dictionary, _name: String) -> Array:

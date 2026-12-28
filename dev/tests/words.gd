@@ -111,7 +111,7 @@ func test_orders_and_parts() -> void:
 		for f in words.parts[p].fields:
 			var x: Dictionary = words.parts[p].fields[f]
 			check(x.has("kind") and str(x.get("says", "")).ends_with("."), "%s.%s" % [p, f])
-	for k in ["protection", "skill", "temper", "sign"]:
+	for k in ["protection", "skill", "temper", "sign", "noise", "talking"]:
 		check(words.has(k + "s"), "no list for " + k)
 
 

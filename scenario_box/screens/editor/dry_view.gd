@@ -68,6 +68,7 @@ var _fell := {}              # group -> how many were lost, for the names on the
 var _waiting_known := -9.0
 var _asked := []             # [left end of a label, ...] while the line is drawn
 
+var _sound: Node              # plays what is heard, at the usual speed
 var _start: Button
 var _play: Button
 var _next: Button
@@ -120,7 +121,8 @@ func setup() -> void:
 	through.tooltip_text = _say("through_tip")
 	for b in [through, _start, _play, _next]:
 		row.add_child(b)
-	_speed = parts.choice(SPEEDS.map(func(n: int) -> Array: return [n, "%d×" % n]), speed, func(n: int) -> void: speed = n, true)
+	_speed = parts.choice(SPEEDS.map(func(n: int) -> Array: return [n, "%d×" % n if n > 1 else _say("heard")]), speed, func(n: int) -> void: speed = n, true)
+	_speed.get_child(0).tooltip_text = _say("heard_tip")
 	row.add_child(_speed)
 	_clock = look.label("0:00", 20, look.INK, 640)
 	_clock.custom_minimum_size.x = 76
@@ -208,6 +210,8 @@ func close() -> void:
 	visible = false
 	side.visible = false
 	play(false)
+	if _sound != null:
+		_sound.let_go()
 	if run != null:
 		run.finish()
 	run = null
@@ -287,6 +291,11 @@ func play(now: bool) -> void:
 	_play.text = _say("pause" if playing else "play")
 	if playing:
 		_next_from = -1
+		if _sound == null:
+			_sound = window.late.call("dry_sound").new()
+			_sound.window = window
+			_sound.dry = self
+			add_child(_sound)
 
 
 func to_start() -> void:

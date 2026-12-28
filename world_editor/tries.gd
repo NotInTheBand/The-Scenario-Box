@@ -37,12 +37,15 @@ func run(the_main: Node, folder: String) -> void:
 		var edits: RefCounted = main.editor.edits()
 		main.walk._eye.look(w.desk.map_data.point(edits.entry("groups.patrol").at), 0, 90.0)
 		await _side_by_side(edits, main.walk._eye)
+	elif main.options.get("only") == "music":
+		await _with_music()
 	else:
 		await _view()
 		await _new_land()
 		await _seen()
 		await _unknown()
 		await _damaged()
+		await _with_music()
 	for error in catcher.errors.slice(0, 12):
 		ok("script error: " + error, false)
 	print("All tries passed." if failed == 0 else "%d tries failed." % failed)
@@ -196,6 +199,31 @@ func _example() -> void:
 	await picture("5-play")
 	ok("Play it says how", w._sheet != null)
 	await press(w._say("close"))
+
+
+# Two tracks from the maker's PC. They come into the pack, are heard here, and are still there after opening it again.
+func _with_music() -> void:
+	w.open_file("res://example", "commander_riker", true)
+	await until(func() -> bool: return not w.desk.survey.is_empty())
+	var from: String = main.options.box.path_join("../test_scenarios/test_range/media").simplify_path()
+	w.set_work("mission")
+	w._layer_rows["music"].pressed.emit()
+	await wait(0.3)
+	var media: Control = w._mission_sheet.media
+	media.show_tab("music")
+	main.get_window().files_dropped.emit(PackedStringArray([from.path_join("calm.ogg"), from.path_join("tense.ogg")]))
+	ok("music for an example asks to save it first", w._sheet != null and await press(w._say("media.save")))
+	await until(func() -> bool: return not media.is_working() and not w.desk.chosen.is_empty())
+	var id: String = w.desk.chosen[0] if not w.desk.chosen.is_empty() else ""
+	var edits: RefCounted = main.editor.edits()
+	ok("two tracks become one piece", id != "" and edits.entry(id) == {"files": ["media/calm.ogg", "media/tense.ogg"]})
+	var sounds := func() -> Array: return main.find_children("*", "AudioStreamPlayer", true, false).filter(func(p: AudioStreamPlayer) -> bool: return p.playing)
+	await press(w._say("queue.play"))
+	ok("it can be heard here", await until(func() -> bool: return not sounds.call().is_empty(), 3.0))
+	await picture("16-music")
+	w.set_work("map")
+	await wait(0.5)
+	ok("and is silent once the sheet is left", sounds.call().is_empty())
 
 
 func _view() -> void:

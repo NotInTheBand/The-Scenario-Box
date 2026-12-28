@@ -54,6 +54,7 @@ func _in_our_words(text: String, names := false) -> String:
 		for key in values:
 			# Here "a" is a plain word such as "talk", also where a blank has the same name.
 			if key == "a" and better[0] in ["gone", "nothing_chosen"]:
+				values.a = desk.called("problem_kind." + str(values.a).replace(" ", "_"), values.a)
 				continue
 			# Several names, as in "place" or "along".
 			var pieces: PackedStringArray = values[key].split("\"")

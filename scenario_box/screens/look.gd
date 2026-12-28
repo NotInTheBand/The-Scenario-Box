@@ -142,6 +142,36 @@ func picture_box(called: String, size: Vector2) -> TextureRect:
 	return made
 
 
+## The cover of a mission that comes with the mod, or null. `pack` is its folder: a mission of somebody else can have the same
+## name, and has no cover.
+func cover(pack: Variant, scenario: Variant) -> Texture2D:
+	if art_home == "" or str(pack).simplify_path().get_base_dir() != art_home.get_base_dir().path_join("examples") or not str(scenario).is_valid_filename():
+		return null
+	return picture("pages/" + str(scenario))
+
+
+## A drawn picture that stands on the lower edge of its place, as large as fits in.
+func stand(texture: Texture2D, size := Vector2.ZERO) -> Control:
+	var made := OurStand.new()
+	made.texture = texture
+	made.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	made.custom_minimum_size = size
+	made.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return made
+
+
+class OurStand extends Control:
+	var texture: Texture2D
+
+	func _ready() -> void:
+		resized.connect(queue_redraw)
+
+	func _draw() -> void:
+		var whole := texture.get_size()
+		var drawn := whole * minf(size.x / whole.x, size.y / whole.y)
+		draw_texture_rect(texture, Rect2(Vector2((size.x - drawn.x) * 0.5, size.y - drawn.y), drawn), false)
+
+
 ## A size of text, or a height that holds text, as large as the player wants it. Titles are large already and grow less.
 func px(size: float) -> int:
 	return roundi(size + minf(size, 24.0) * (big - 1.0))
@@ -561,15 +591,17 @@ func head(title: String, over := "") -> HBoxContainer:
 
 
 ## What stands in the place of a list or a page when there is nothing to show: a picture, what is the case, and what to do.
-## Buttons and more can be added below. `busy`: it is still being looked for.
-func empty(title: String, text := "", busy := false, side := 132.0) -> VBoxContainer:
+## Buttons and more can be added below. `busy`: it is still being looked for. `drawn`: the picture for `picture`, if there is one.
+func empty(title: String, text := "", busy := false, side := 132.0, drawn := "") -> VBoxContainer:
 	var made := column(8)
 	made.alignment = BoxContainer.ALIGNMENT_CENTER
 	made.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	made.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var sign := box_sign(true)
-	sign.busy = busy
-	sign.custom_minimum_size = Vector2(side, side)
+	var sign: Control = picture_box(drawn, Vector2(side, side)) if drawn != "" else null
+	if sign == null:
+		sign = box_sign(true)
+		sign.busy = busy
+		sign.custom_minimum_size = Vector2(side, side)
 	sign.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	made.add_child(sign)
 	made.add_child(gap(6))

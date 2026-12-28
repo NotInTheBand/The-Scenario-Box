@@ -7,6 +7,7 @@ extends CanvasLayer
 ##   decided: [{asked, name, text}], the questions of the story and what was answered, or missing,
 ##   played: [{side, side_name, role, who, me}], who had which role, and results: {side: "won" or "lost"} if they were against each other, or missing,
 ##   scores ([{counter, text, have, need}], the counters as they stood) or missing, over ({campaign, found, all, unseen}, `campaign_over` in library.gd) or missing,
+##   cover (a Texture2D of the mission) or missing,
 ##   next (title of the next mission) or missing, next_is ({about, facts, chapter} as on the page, each may be missing), anew (title of the mission where the campaign stands, if "next" takes it back to here) or missing, warning (about the saved war) or missing, may (false: the host decides),
 ##   above (what the host did in Gods Eye View, as lines) or missing, keep (true: it can be kept as a scenario),
 ##   saved (battle time of a save one can go on from) or missing,
@@ -35,6 +36,7 @@ var _scores := {}             # counter -> the label with how it stands
 var _numbers: VBoxContainer
 var _next: PanelContainer      # what comes next
 var _keep_says: Label
+var _cover: Control            # the mission's picture beside the headline, or null
 
 
 func _ready() -> void:
@@ -56,8 +58,18 @@ func _ready() -> void:
 	middle.add_child(sheet)
 	var all: VBoxContainer = look.column()
 	sheet.add_child(all)
+	var says := all
+	if ending.get("cover") != null and look.big < 1.3:
+		# As high as the headline and the reason are together.
+		var beside: HBoxContainer = look.row(24)
+		all.add_child(beside)
+		says = look.column()
+		says.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		beside.add_child(says)
+		_cover = look.stand(ending.cover, Vector2(200, 0))
+		beside.add_child(_cover)
 	var top: HBoxContainer = look.row(14)
-	all.add_child(top)
+	says.add_child(top)
 	# An ending can be called anything, so whether it is a victory stands beside it.
 	var result: String = look.say("end.won" if won else "end.lost")
 	if str(ending.get("title", "")) != result and ending.get("title", "") != look.say("end.nobody"):
@@ -67,15 +79,15 @@ func _ready() -> void:
 	name_of.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	name_of.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(name_of)
-	all.add_child(look.gap(6))
+	says.add_child(look.gap(6))
 	var title: Label = look.paragraph(ending.get("title", ""), 2, 52, tone, 740)
-	all.add_child(title)
+	says.add_child(title)
 	if str(ending.get("why", "")) != "":
-		all.add_child(look.gap(6))
-		all.add_child(look.paragraph(ending.why, 4, 18, look.INK))
+		says.add_child(look.gap(6))
+		says.add_child(look.paragraph(ending.why, 4, 18, look.INK))
 	if ending.get("helped", false):
-		all.add_child(look.gap(8))
-		all.add_child(look.paragraph(look.say("end.helped" if ending.get("together", false) else "end.helped_alone"), 2, 15, look.SOFT))
+		says.add_child(look.gap(8))
+		says.add_child(look.paragraph(look.say("end.helped" if ending.get("together", false) else "end.helped_alone"), 2, 15, look.SOFT))
 	all.add_child(look.gap(28))
 	all.add_child(look.rule())
 	all.add_child(look.gap(24))
@@ -242,6 +254,12 @@ func _fit(sheet: Control, scroll: Control, inside: Control) -> void:
 		return
 	var rest := sheet.get_combined_minimum_size().y - scroll.custom_minimum_size.y
 	var room := get_viewport().get_visible_rect().size.y - 40.0 - rest
+	# Beside the picture the reason can need a line more. What there is to read goes first.
+	if room < inside.get_combined_minimum_size().y and _cover != null and _cover.visible:
+		_cover.hide()
+		sheet.reset_size()
+		_fit.call_deferred(sheet, scroll, inside)
+		return
 	# With a warning and much else there may be no room for the next mission. Then its button has the name.
 	if room < 80.0 and _next != null and _next.visible:
 		_next.hide()
@@ -319,7 +337,15 @@ func _add_next(into: VBoxContainer, title: String, what: Dictionary, lines: int)
 	into.add_child(sheet)
 	_next = sheet
 	var all: VBoxContainer = look.column(3)
-	sheet.add_child(all)
+	var cover: Texture2D = look.cover(what.get("pack", ""), what.get("scenario", ""))
+	if cover != null and lines > 1:
+		var beside: HBoxContainer = look.row(18)
+		sheet.add_child(beside)
+		beside.add_child(look.stand(cover, Vector2(92, 0)))
+		all.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		beside.add_child(all)
+	else:
+		sheet.add_child(all)
 	var chapter: Dictionary = what.get("chapter", {})
 	all.add_child(look.heading(look.say("end.next_mission", chapter) if not chapter.is_empty() else look.say("end.next_other"), look.ACCENT))
 	var head: HBoxContainer = look.row(14)

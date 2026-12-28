@@ -783,7 +783,7 @@ func _new_briefing(shown: Dictionary) -> CanvasLayer:
 func _briefing_of_play(heard := true) -> Dictionary:
 	var data := _table(_play.data)
 	var plan: Dictionary = _table(_play.get("plan")).duplicate()
-	var shown := {scenario = _words(data.get("title", "")), lines = [], goals = [], troops = _troops(), facts = "", plan = plan}
+	var shown := {scenario = _words(data.get("title", "")), cover = look.cover(_play.get("pack", ""), _play.get("scenario", "")), lines = [], goals = [], troops = _troops(), facts = "", plan = plan}
 	if int(data.get("minutes", 0)) > 0:
 		shown.facts = look.say("page.minutes", {count = int(data.minutes)})
 	plan.drawings = []
@@ -1037,6 +1037,7 @@ func _end(message: Dictionary) -> void:
 		shown.losses = {ours = _table(losses[side]), theirs = theirs}
 	if message.get("warning", "") != "":
 		shown.warning = str(message.warning)
+	shown.cover = look.cover(_play.get("pack", ""), _play.get("scenario", ""))
 	if message.get("record") is Dictionary:
 		shown.record = message.record
 	if str(message.get("next", "")) != "":

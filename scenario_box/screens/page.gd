@@ -532,6 +532,18 @@ func _sheet(entry: Dictionary) -> Control:
 	picture.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	# Large text needs the room more than the picture does.
 	picture.custom_minimum_size.y = 150 if look.big < 1.3 else 40
+	var cover: Texture2D = look.cover(entry.pack, entry.scenario)
+	if cover != null:
+		# The sketch says where, the cover what it will be like. Side by side, so that neither hides the other.
+		var beside: HBoxContainer = look.row(14)
+		beside.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		beside.custom_minimum_size.y = picture.custom_minimum_size.y
+		picture.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		beside.add_child(picture)
+		var stands: Control = look.stand(cover)
+		stands.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		beside.add_child(stands)
+		picture = beside
 	all.add_child(picture)
 	# With big text the lines about a save need its room, or "Back" would lie outside of a small window.
 	picture.visible = not _is_small() and not (entry.get("saved") is Dictionary and look.big > 1.2)
@@ -833,7 +845,7 @@ func _fill_received(into: HBoxContainer, words: String, one: String, does_one: C
 
 
 func _no_scenarios() -> Control:
-	var made: VBoxContainer = look.empty(look.say("page.empty"), look.say("page.empty_help"), false, 190.0 if look.big < 1.3 else 90.0)
+	var made: VBoxContainer = look.empty(look.say("page.empty"), look.say("page.empty_help"), false, 190.0 if look.big < 1.3 else 90.0, "pages/empty")
 	made.add_child(look.gap(12))
 	var ways: HFlowContainer = look.flow(14)
 	ways.alignment = FlowContainer.ALIGNMENT_CENTER

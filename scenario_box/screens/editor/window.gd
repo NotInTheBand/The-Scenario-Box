@@ -216,6 +216,7 @@ var script_text: RefCounted:
 		return script_text
 var blank: RefCounted
 var listen: Node                    # plays a talk as players see it
+var heard: RefCounted               # hands out everything that plays something, see screens/heard.gd
 var sound: Node                     # plays a file that the maker wants to hear
 var scripts := {}
 ## Gives a script that isn't loaded with the others, see LATE in editor.gd. The variables above that have a `get` ask for theirs.

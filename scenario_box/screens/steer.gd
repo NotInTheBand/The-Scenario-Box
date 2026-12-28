@@ -268,9 +268,20 @@ func _lists() -> Dictionary:
 	var all: Variant = _play.get("data", {}).get("music")
 	for name in all if all is Dictionary and _wishes.music else {}:
 		var e: Dictionary = all[name] if all[name] is Dictionary else {}
-		out[str(name)] = {"songs": files_of(e).map(_sound), "shuffle": is_same(e.get("shuffle"), true), "once": is_same(e.get("once"), true), "loudness": clampf(_number(e.get("loudness"), 100.0), 1.0, 100.0) / 100.0,
-			"fade": minf(_time(e.get("fade")), 60.0), "pause": minf(_time(e.get("pause")), 3600.0)}
+		out[str(name)] = _list_of(e)
 	return out
+
+
+func _list_of(e: Dictionary) -> Dictionary:
+	return {"songs": files_of(e).map(_sound), "shuffle": is_same(e.get("shuffle"), true), "once": is_same(e.get("once"), true), "loudness": clampf(_number(e.get("loudness"), 100.0), 1.0, 100.0) / 100.0,
+		"fade": minf(_time(e.get("fade")), 60.0), "pause": minf(_time(e.get("pause")), 3600.0)}
+
+
+## The maker changed an entry of the part `music`. If it plays, it goes on where it is.
+func change(name: String, entry: Dictionary) -> void:
+	_play.data.music[name] = entry
+	if take != null:
+		take.change_list(name, _list_of(entry))
 
 
 func _sound(file: String) -> Object:

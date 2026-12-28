@@ -39,7 +39,7 @@ func look() -> void:
 	if _radio != null and _radio.is_open():
 		return
 	_gone()
-	var ask := {"mod": api.mod_id, "version": SPEAKS, "needs": NEEDS.duplicate()}
+	var ask := {"api": api, "version": SPEAKS, "needs": NEEDS.duplicate()}
 	api.emit(CONNECT, ask)               # heard at once, so the answer is in it now
 	_why = str(ask.get("why", ""))
 	_version = str(ask.get("radio_version", "")).left(24)

@@ -109,7 +109,7 @@ func _show(line: Dictionary) -> void:
 		"soldier": person.get("soldier") is bool and person.soldier, "picture": window.look.face(files.media_reader, files.pack_reader(), person.get("picture")), "by": by, "at": at, "seconds": _until - _now})
 	if talking.is_used(line):
 		window.sound.volumes.voices = 100.0
-		window.sound.say_line(files.media_reader.sound(files.pack_reader(), line.voice), by, 0.0, false)
+		window.sound.say_line(window.heard.of(files.media_reader).sound(files.pack_reader(), line.voice), by, 0.0, false)
 
 
 # What follows an answer is in triggers, so it only says which.

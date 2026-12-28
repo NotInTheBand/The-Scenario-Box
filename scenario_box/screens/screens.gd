@@ -7,8 +7,8 @@ extends Node
 
 signal said(message: Dictionary)
 
-const FILES := ["look", "around", "plan", "portrait", "page", "briefing", "pause", "talk", "ending", "saved_war", "sheet", "signs", "together", "roles", "eye_room", "eye_sign", "tips", "manager", "testing", "add", "options", "sound", "music", "music_queue", "steer", "radio_question", "notice", "chime", "noises", "no_radio"]
-const AT_ONCE := ["look", "sound", "around", "tips"]        # the rest is loaded when it is first shown, or by main.gd while the main menu stands there
+const FILES := ["look", "around", "plan", "portrait", "page", "briefing", "pause", "talk", "ending", "saved_war", "sheet", "signs", "together", "roles", "eye_room", "eye_sign", "tips", "manager", "testing", "add", "options", "sound", "music", "music_queue", "notice", "chime", "noises", "heard", "no_radio", "steer", "radio_question"]
+const AT_ONCE := ["look", "heard", "sound", "around", "tips"]        # the rest is loaded when it is first shown, or by main.gd while the main menu stands there
 
 
 ## The scripts of the single screens by name, `_scripts.page`, each loaded when somebody first asks for it.
@@ -30,9 +30,12 @@ const LOOK_FOR := 20.0         # seconds of battle that a place to look at stays
 const SHOWS_FIELD := ["ready", "continued", "problem", "left", "end"]      # what takes the curtain away
 const COMES_IN := 0.3          # seconds until the briefing covers everything
 const MOST_LOOKS := 3
+const MOST_READY := 60         # recordings that Radio reads before the battle
 
 var last_look := 1.8          # how long the closing screen shows only its headline, in seconds
 var look: RefCounted
+## Hands out everything that plays something (heard.gd). Set it before `setup` to share it.
+var heard: RefCounted
 ## Plays recordings and music. `sound.use(...)` takes the player's settings.
 var sound: Node
 ## The folder with our own pictures. Set it before `setup`.
@@ -113,17 +116,25 @@ func setup(load_script: Callable, words: Dictionary) -> bool:
 	look = _scripts.look.new()
 	look.words = words
 	look.art_home = art_home
-	sound = _scripts.sound.new()
+	if heard == null:
+		heard = _scripts.heard.new()
+		heard.load_part = func(file: String) -> Variant: return load_script.call(file.trim_prefix("screens/"))
+	sound = heard.sound()
 	sound.line_over.connect(_line_was_heard)
 	add_child(sound)
-	around = _scripts.around.new()
-	around.bus = sound.CHANNELS.around
-	around.before = sound._make_channels
+	around = heard.around(sound)
+	if heard.by_radio and heard.radio != null:
+		heard.radio.came.connect(_use_radio)
+		heard.radio.went.connect(_use_radio)
 	add_child(around)
 	tips = _scripts.tips.new()
 	tips.setup(look, show_manager)
 	tips.wanted.connect(func(yes: bool) -> void: said.emit({m = "tips", on = yes}))
 	return true
+
+
+func _use_radio() -> void:
+	steer.use(heard.radio.now() if heard.radio != null else null)
 
 
 func use_settings(the_settings: RefCounted) -> void:
@@ -143,13 +154,13 @@ func use_settings(the_settings: RefCounted) -> void:
 # Also in the middle of a line: nobody is left with neither words nor voice.
 func _use_volumes() -> void:
 	sound.use({voices = settings.value("voices"), noises = settings.value("noises"), music = settings.value("music"), sounds = settings.value("sounds"), signals = settings.value("signals"), subtitles = settings.value("subtitles")})
-	if _talk != null and (sound.subtitles or sound.volumes.voices <= 0.0):
+	if _talk != null and (sound.subtitles or not sound.is_on("voices")):
 		_talk.show_words()
 
 
 func _sound_for(kind: String, urgent: bool) -> void:
 	if _chime == null:
-		_chime = _scripts.chime.new()
+		_chime = heard.chime()
 	sound.signal_with(_chime.of(kind), urgent)
 
 
@@ -219,7 +230,7 @@ func close_manager() -> void:
 
 ## Whether our sound goes through Defilade - Radio already, or still through players of our own.
 func plays_by_radio() -> bool:
-	return false
+	return heard.by_radio
 
 
 ## Whether Defilade - Radio plays what we want to be heard. {} if so, or else {"trouble", "version", "address", "folder"}, as in no_radio.gd.
@@ -508,11 +519,13 @@ func begin_scenario(play: Dictionary) -> void:
 	end_scenario()
 	_play = play
 	_now = 0.0
-	music = _scripts.music.new()
-	music.queue = _scripts.music_queue.new()
-	music.sound = sound
+	music = heard.music(sound)
 	add_child(music)
 	music.begin(_table(play.get("data")).get("music"), _sound, _play.get("sound_seconds", Callable()))
+	if heard.by_radio:                  # its music goes through this one
+		music.steer = steer
+		_use_radio()
+	_ready_voices(_table(_table(play.get("data")).get("talks")).keys(), 0)
 	steer.begin(play, _words(_table(play.get("data")).get("title", "")), _briefs())
 	_talk = _scripts.talk.new()
 	_talk.look = look
@@ -761,9 +774,10 @@ func show(message: Dictionary) -> bool:
 			else:
 				_talk.show_card(card, _words(message.get("sub", ""), message.get("with")), float(message.get("seconds", 5)))
 		"line":
+			_ready_voices([message.get("talk")], int(message.get("line", 1)))
 			var line := _line(message)
 			line.at = _times(message, line)
-			line.silent = _say_line(message, line) and not sound.subtitles and sound.volumes.voices > 0.0
+			line.silent = _say_line(message, line) and not sound.subtitles and sound.is_on("voices")
 			_talk.show_line(line)
 			_note_said(message, line.name, line.text, line.colour)
 		"line_end":
@@ -1411,9 +1425,10 @@ func _picture(file: Variant) -> Texture2D:
 	return read.call(file) as Texture2D if file is String and read is Callable and read.is_valid() else null
 
 
-func _sound(file: Variant) -> AudioStream:
+# What `heard.of` gives for this file: only to be handed on to whoever plays it.
+func _sound(file: Variant) -> RefCounted:
 	var read = _play.get("sound")
-	return read.call(file) as AudioStream if file is String and read is Callable and read.is_valid() else null
+	return read.call(file) as RefCounted if file is String and read is Callable and read.is_valid() else null
 
 
 # Whether there is something to hear. Who comes in the middle of a line begins in the middle of its recording.
@@ -1421,11 +1436,31 @@ func _say_line(message: Dictionary, line: Dictionary) -> bool:
 	var stream := _sound(message.get("voice"))
 	if stream == null:
 		sound.stop_line()
-		if message.get("noises") == true and sound.volumes.noises > 0.0:
+		if message.get("noises") == true and sound.is_on("noises"):
 			sound.say_noises(_noise_maker().line(line.text, _voice_of(_person(message), str(message.get("who", ""))), line.seconds, line.by), line.by, true, line.gone)
 		return false
 	var gone: float = sound.length_of(stream) - float(message.get("seconds", 0.0))
 	return sound.say_line(stream, str(message.get("by", "near")), gone if gone > 0.5 else 0.0)
+
+
+# The recordings that come next: the first one of each talk before the battle, and then always the two after the one that is heard.
+func _ready_voices(talks: Array, spoken: int) -> void:
+	var soon: Variant = _play.get("sounds_soon")
+	if not soon is Callable or not soon.is_valid():
+		return
+	var all := _table(_table(_play.get("data")).get("talks"))
+	var files := []
+	for talk in talks:
+		var lines: Variant = _table(all.get(talk)).get("lines")
+		for line in lines.slice(spoken, spoken + (2 if spoken > 0 else 1)) if lines is Array else []:
+			if _table(line).get("voice") is String:
+				files.append(line.voice)
+	if spoken == 0 and _table(_play.get("data")).get("briefing") is Array:
+		for line in _play.data.briefing:
+			if _table(line).get("voice") is String:
+				files.append(line.voice)
+	if not files.is_empty():
+		soon.call(files.slice(0, MOST_READY))
 
 
 # The letters come with the noises, also for somebody who has them turned off: without a sound the text keeps its own pace.
@@ -1437,7 +1472,7 @@ func _times(message: Dictionary, line: Dictionary) -> PackedFloat32Array:
 
 func _noise_maker() -> RefCounted:
 	if _noises == null:
-		_noises = _scripts.noises.new()
+		_noises = heard.noises()
 	return _noises
 
 
@@ -1451,7 +1486,7 @@ func _voice_of(person: Dictionary, who: String) -> Dictionary:
 
 # For a line that is perhaps never read aloud. Static, because in the editor the briefing outlives these screens.
 static func _noises_later(maker: RefCounted, voice: Dictionary, text: String, by: String) -> Callable:
-	return func() -> AudioStream: return maker.line(text, voice, INF, by)
+	return func() -> RefCounted: return maker.line(text, voice, INF, by)
 
 
 # The noises of everybody who will talk that way, before the first of them does. `_process` makes them.

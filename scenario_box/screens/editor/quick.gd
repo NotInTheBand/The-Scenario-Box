@@ -879,6 +879,12 @@ func _likely_goals(after: String, led: Array) -> Array:
 	var before: Variant = mission.entry("goals." + after) if after != "" else null
 	if before is Dictionary and before.get("do") in ["take", "reach"] and before.get("place") is String:
 		add.call({"do": "hold", "place": before.place}, say("goal.as.hold", {"what": mission.title("places." + before.place)}))
+	# Where their own men attack once that goal is reached.
+	for e in mission.all_of("events").values() if after != "" else []:
+		if e is Dictionary and e.get("when") is Dictionary and mission.same_text(e.when.get("done"), after) and e.get("do") is Array:
+			for step in e.do:
+				if step is Dictionary and step.get("order") is String and mission.same_text(step.get("do"), "attack") and step.get("place") is String and mission.side_of("groups." + step.order) in led:
+					add.call({"do": "take", "place": step.place}, say("goal.as.take", {"what": mission.title("places." + step.place)}))
 	# Whoever puts trucks there mostly wants them to arrive.
 	for id in mission.ids("groups"):
 		var units: Variant = mission.entry(id).get("units")

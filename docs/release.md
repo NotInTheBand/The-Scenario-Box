@@ -28,17 +28,17 @@ The order: a version of our mod manager with the page for Radio comes before the
 - [x] Pull back when nobody is shooting (December 27).
 - [ ] Pull back under fire: at once, all of them, to the place they were told.
 - [ ] Lie in wait: everybody hides, and nobody is seen before the trap closes. If some are found, only those get up. The second half was seen on December 27, the first not yet for every man.
-- [ ] An attack always comes to an end, so that a mission waiting for it goes on.
+- [x] An attack always comes to an end, so that a mission waiting for it goes on (December 28: the two attacks that had gone on for minutes ended).
 - [ ] A gun that was placed is manned.
 - [ ] Land the maker drew, with a road, a bridge, a trench and houses, is used by men and vehicles as it looks. Seen in parts only (December 25 and 26).
 
 ### The Demo Missions, in the game
 
-- [ ] Each one starts, shows what it is there for, and comes to an end without a fault. Three were played to an end on December 27, as they were that day: *The Quiet Road*, *The Sallow Bridge* and *One More Trip*. The seven of `seven_more` came in on December 28, and none of them was started in the game yet.
+- [ ] Each one starts, shows what it is there for, and comes to an end without a fault. Three were played to an end on December 27, as they were that day: *The Quiet Road*, *The Sallow Bridge* and *One More Trip*. The seven of `seven_more` started on December 28 and ran for a minute each, but nobody has played them to an end.
 - [x] The way from a won mission to the next one of the campaign (December 27).
-- [ ] Save in the middle and go on, with goals and talks as they were. Save a second time beside the first, and go on with each of them from the mission's page and from "Your saves".
+- [ ] Save in the middle and go on, with goals and talks as they were. Save a second time beside the first, and go on with each of them from the mission's page and from "Your saves". A program saved and went on several times on December 28, and the story went on. The two pages were not part of that.
 - [ ] Two faults of December 24 were mended and have to be seen gone: countdowns ran out too early from the second battle on, and W, A, S, D, Q and E moved the camera behind the briefing.
-- [ ] "Start over" gives the same mission once more, and so does its fresh map.
+- [x] "Start over" gives the same mission once more, and so does its fresh map (December 28).
 
 ### What can be heard
 
@@ -67,13 +67,13 @@ It may break, but nobody's saves or normal games may be harmed, and the way back
 One PC can show these, with one person alone in a private lobby. **Opening a lobby on Steam needs the user's yes each time.**
 
 - [x] A private lobby opens and can be left again (December 24).
-- [ ] A match starts, and the pause menu leads out of it, back to the lobby and to the main menu.
+- [ ] A match starts, and the pause menu leads out of it, back to the lobby and to the main menu. On December 28 a match with one person started, and both ways out worked, but a program chose them instead of pressing the buttons in the pause menu.
 - [ ] The host saves a match of a scenario in notes, and the lobby goes on from there, with the same people and with one fewer.
 - [ ] A mod that plays along talks between two computers (docs/companions.md, "Talking"), and the match runs as smoothly as without it.
-- [ ] The game is ended by force in the middle of a match. After the next start the menu is there, and a mission can be played.
-- [ ] After each of these, the player's saves and their saved war are the same, byte for byte.
-- [ ] After each of these, a battle alone runs, and the game doesn't think it is still online. On December 24 it did. That was mended, but not tried again.
-- [ ] A lobby of the game's own, private, opens and starts a match as it does without the Box. With "Playing together (experimental)" switched off in Options, too.
+- [x] The game is ended by force in the middle of a match. After the next start the menu is there, and a mission can be played (December 28, twice).
+- [ ] After each of these, the player's saves and their saved war are the same, byte for byte. So it was on December 28 after a match, after both ways out and after the end by force, with a made-up file in the place of a saved war. Open: a real one, and a match saved in notes.
+- [ ] After each of these, a battle alone runs, and the game doesn't think it is still online. On December 24 it did. That was mended, and on December 28 it was right after a match of a scenario, after both ways out and after the end by force. Open: a match saved in notes.
+- [ ] A lobby of the game's own, private, opens and starts a match as it does without the Box. With "Playing together (experimental)" switched off in Options, too. With it switched on, that worked on December 28.
 
 These need a second person with a PC and a Steam account of their own, so they stay untried unless there is such an evening. They don't hold 0.1.0 up, but the texts have to say that nobody has seen them:
 

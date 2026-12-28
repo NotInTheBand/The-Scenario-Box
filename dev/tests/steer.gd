@@ -54,8 +54,8 @@ class MadeUp extends RefCounted:
 		return true
 	func end() -> void: state = "over"
 	func reply(yes: bool) -> bool:
-		if keeps:
-			return false
+		if state != "asking":
+			return false                   # one answer for each question
 		state = "yes" if yes else "no"
 		changed.emit()
 		return true
@@ -179,10 +179,20 @@ func test_who_answers_and_how_long_it_counts() -> void:
 	s.close_question()
 	same([s.answer(), s.asks()], ["no", false], "no answer is a no")
 	s.begin(play(), "T")
-	same([s.answer(), radio.asked.own_question], ["no", true], "nobody is asked twice about the same mission")
-	radio.reply(true)
+	same([s.answer(), radio.asked.own_question, s.may_choose()], ["no", true, false], "nobody is asked twice about the same mission")
+	radio.state = "yes"
+	radio.changed.emit()
 	s.begin(play(), "T", true)
-	same(s.answer(), "yes", "what they changed on the radio counts")
+	same([s.answer(), s.may_choose()], ["yes", true], "what they changed on the radio counts, and the page shows it")
+	s.hear({"m": "music", "music": "calm"})
+	for yes: bool in [false, true, true, false]:
+		radio.log.clear()
+		s.decide(yes)
+		same([s.answer(), s.is_heard()], ["yes" if yes else "no", yes], "they can think again while the page is open")
+	same(radio.log.map(func(l: Array) -> String: return l[0]), ["widget", "play"], "and the music comes along, the station stays")
+	s.close_question()
+	s.decide(true)
+	same([s.answer(), s.may_choose()], ["no", false], "then it holds")
 	s.begin(play({}, {"scenario": "other"}), "T")
 	same([s.asks(), radio.asked.own_question], [true, false], "another mission asks, on the radio without a briefing")
 	s.begin(play({}, {"testing": true}), "T", true)
@@ -190,7 +200,7 @@ func test_who_answers_and_how_long_it_counts() -> void:
 	radio.keeps = true
 	s.begin(play({}, {"scenario": "third"}), "T", true)
 	s.decide(true)
-	same([s.answer(), s.asks()], ["no", false], "and never against their setting")
+	same([s.answer(), s.asks(), s.may_choose()], ["no", false, false], "and never against their setting")
 	s.begin(play({"music": {}}), "T", true)
 	same([s.take, s.asks()], [null, false], "without music nobody is asked")
 

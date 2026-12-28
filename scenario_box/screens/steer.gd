@@ -25,6 +25,7 @@ var _title := ""
 var _key := ""
 var _wishes := {}
 var _briefs := false                 # the question stands on our page, not on the radio
+var _is_ours := false                # Radio left the question to us, so the player may choose on our page
 var _said := {}                      # what the player answered since the game started, so that "start over" doesn't ask again
 var _sounds := {}                    # file -> Radio's sound, one for music and station together
 var _asked := []                     # [{message, when}]: since the last music that began at once
@@ -88,6 +89,11 @@ func asks() -> bool:
 	return answer() == "asking"
 
 
+## Whether the question belongs on the briefing. Not if Radio knows the answer: from the player's setting, or because they gave it there.
+func may_choose() -> bool:
+	return take != null and _briefs and _is_ours
+
+
 ## What the question is about, for its words: {music, hide}.
 func wishes() -> Dictionary:
 	return {"music": _wishes.get("music", false), "hide": _wishes.get("hide", false)}
@@ -99,7 +105,11 @@ func is_heard() -> bool:
 
 
 ## The player answered on our page, for this mission. "For every mission" stands only in Radio's own settings.
+## Radio takes one answer for each question. So whoever thinks again while the page is open is asked anew, and answers that.
 func decide(yes: bool) -> void:
+	if may_choose() and answer() == ("no" if yes else "yes"):
+		_end_take()
+		_take_over()
 	if take != null:
 		take.reply(yes)
 
@@ -146,32 +156,42 @@ func tick(seconds: float) -> void:
 func _ask() -> void:
 	if radio == null or not radio.is_open():
 		return
-	if _wishes.music or _wishes.hide:
-		take = radio.take_over({"title": _title, "music": _wishes.music, "hide_widget": _wishes.hide, "own_question": _briefs or _is_test() or _said.has(_key), "lists": _lists()})
-	if take != null:
-		take.changed.connect(_heard_answer)
-		if asks() and (_is_test() or _said.has(_key)):
-			decide(_is_test() or _said[_key])            # the maker pressed "Play it", or it was answered before
-		_show_widget()
-		for one in _asked:
-			_do(one.message, one.gone + (Time.get_ticks_msec() - one.when) / 1000.0)
+	_take_over()
+	if asks() and (_is_test() or _said.has(_key)):
+		decide(_is_test() or _said[_key])                # the maker pressed "Play it", or it was answered before
 	var s := station_of(_play.get("data"), _title, _play.get("words", Callable()))
 	if not s.is_empty():
 		s.songs = s.songs.map(_sound)
 		s["mission"] = _title
-		station = radio.add_station(s) if radio.has_method("add_station") else radio.add_playlist(s)
+		station = radio.add_station(s)
+
+
+func _take_over() -> void:
+	if _wishes.music or _wishes.hide:
+		take = radio.take_over({"title": _title, "music": _wishes.music, "hide_widget": _wishes.hide, "own_question": _briefs or _is_test() or _said.has(_key), "lists": _lists()})
+	if take != null:
+		take.changed.connect(_heard_answer)
+		_is_ours = asks()
+		_show_widget()
+		for one in _asked:
+			_do(one.message, one.gone + (Time.get_ticks_msec() - one.when) / 1000.0)
 
 
 func _let_go() -> void:
+	_end_take()
+	if station != null:
+		station.remove()
+	station = null
+	_sounds.clear()
+
+
+func _end_take() -> void:
 	if take != null:
 		if take.changed.is_connected(_heard_answer):
 			take.changed.disconnect(_heard_answer)
 		take.end()
-	if station != null:
-		station.remove()
 	take = null
-	station = null
-	_sounds.clear()
+	_is_ours = false
 	_is_lent = false
 	_radio_after = false
 

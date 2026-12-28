@@ -1115,7 +1115,7 @@ class MadeUpRadio extends RefCounted:
 	var asked := {}
 	func is_open() -> bool: return true
 	func load_bytes(_bytes: Variant, _how: Variant) -> RefCounted: return null
-	func add_playlist(what: Dictionary) -> RefCounted:
+	func add_station(what: Dictionary) -> RefCounted:
 		log.append(["station", what.name, what.dial])
 		return null
 	func take_over(what: Dictionary) -> RefCounted:
@@ -1171,7 +1171,13 @@ func _radio() -> void:
 	screens.begin_scenario(play)
 	screens.show({m = "ready"})
 	await _wait(0.1)
-	_check("the same mission doesn't ask twice", screens._briefing.question == null and ["reply", true] in radio.log)
+	ask = screens._briefing.question
+	_check("next time the same answer is chosen already", ask._yes.text.begins_with("✓") and ["reply", true] in radio.log)
+	ask._no.pressed.emit()
+	_check("and can be changed", ask._no.text.begins_with("✓") and not ask._yes.text.begins_with("✓") and radio.log.back() == ["reply", false])
+	screens.steer.use(null)
+	_check("without the radio there is nothing to ask", not ask.visible)
+	screens.steer.use(radio)
 	screens.end_scenario()
 	play.scenario = "other"
 	screens.begin_scenario(play)

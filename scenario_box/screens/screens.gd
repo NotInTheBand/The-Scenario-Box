@@ -852,7 +852,7 @@ func eye_asked(why: String) -> void:
 func _show_briefing() -> void:
 	_remove(_briefing)
 	_briefing = _new_briefing(_briefing_of_play())
-	if steer.asks():
+	if steer.may_choose():
 		_briefing.question = _scripts.radio_question.new()
 		_briefing.question.look = look
 		_briefing.question.steer = steer

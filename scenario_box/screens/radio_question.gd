@@ -1,12 +1,11 @@
 extends PanelContainer
 ## The question whether the mission's music may play in place of the player's radio, on the page of the briefing. Until the page is
-## closed they can choose anew. Nobody has to answer: no answer is a no.
+## closed they can choose anew, and what they chose last time is chosen already. Nobody has to answer: no answer is a no.
 
 var look: RefCounted
 var steer: RefCounted                # steer.gd
 var mission := ""                    # its name, ready to read
 
-var _said: Variant = null
 var _yes: Button
 var _no: Button
 var _under: Label
@@ -32,11 +31,11 @@ func _ready() -> void:
 		one.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		one.pressed.connect(_choose.bind(one == _yes))
 		both.add_child(one)
+	steer.changed.connect(_show)         # also when Radio goes, or the player answers there
 	_show()
 
 
 func _choose(yes: bool) -> void:
-	_said = yes
 	steer.decide(yes)
 	_show()
 
@@ -47,9 +46,11 @@ func close() -> void:
 
 
 func _show() -> void:
+	visible = steer.may_choose()
 	var wishes: Dictionary = steer.wishes()
+	var said: Variant = {"yes": true, "no": false}.get(steer.answer())
 	for one in [[_no, false, "radio.ask.no" if wishes.music else "radio.ask.no_hide"], [_yes, true, "radio.ask.yes"]]:
-		var on := is_same(_said, one[1])
+		var on := is_same(said, one[1])
 		one[0].text = ("✓  " if on else "") + look.say(one[2]).to_upper()
 		look.light_chip(one[0], on)
-	_under.text = look.say("radio.ask.under" if _said == null and wishes.music else "radio.ask.under_hide" if _said == null else "radio.ask.then_yes" if _said else "radio.ask.then_no")
+	_under.text = look.say("radio.ask.under" if said == null and wishes.music else "radio.ask.under_hide" if said == null else "radio.ask.then_yes" if said else "radio.ask.then_no")

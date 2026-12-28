@@ -14,6 +14,7 @@ extends CanvasLayer
 ##   together (true: played with others, so all ways lead back to the lobby), testing (true: it was started from the editor),
 ##   helped (true: the host changed the battle in Gods Eye View)
 
+const MOST_GOALS := 20
 const MOST_ABOVE := 8
 const MOST_DECIDED := 3
 
@@ -93,10 +94,12 @@ func _ready() -> void:
 	var goals: VBoxContainer = look.column(12)
 	goals.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	halves.add_child(goals)
-	var shown: Array = ending.get("goals", [])
+	# What decided the battle stands first, like during it. The list scrolls, so only a very long one is cut.
+	var shown: Array = ending.get("goals", []).filter(func(g): return not g.get("optional", false))
+	shown.append_array(ending.get("goals", []).filter(func(g): return g.get("optional", false)))
 	if not shown.is_empty():
 		goals.add_child(look.heading(look.say("goals.title")))
-	for goal in shown.slice(0, 7):
+	for goal in shown.slice(0, MOST_GOALS):
 		var row: HBoxContainer = look.row(12)
 		var tones := {done = look.GOOD, failed = look.THEIRS}
 		row.add_child(look.mark(goal.state, tones.get(goal.state, look.FAINT), 20))
@@ -108,8 +111,8 @@ func _ready() -> void:
 			both.add_child(look.label(look.say("goals.extra"), 13, look.FAINT))
 		row.add_child(both)
 		goals.add_child(row)
-	if shown.size() > 7:
-		goals.add_child(look.label(look.say("goals.more", {count = shown.size() - 7}), 14, look.FAINT))
+	if shown.size() > MOST_GOALS:
+		goals.add_child(look.label(look.say("goals.more", {count = shown.size() - MOST_GOALS}), 14, look.FAINT))
 
 	var numbers: VBoxContainer = look.column(12)
 	numbers.custom_minimum_size.x = 330

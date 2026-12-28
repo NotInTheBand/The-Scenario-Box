@@ -1144,6 +1144,7 @@
   "together.advice.waiting_one": "Einer hat das Szenario noch nicht. Wenn du jetzt startest, kommt es dort erst nach dem Match an.",
   "together.advice.after_match": "Du bekommst das Szenario, sobald dieses Match vorbei ist, und kannst beim nächsten mitspielen.",
   "together.advice.waiting": "{count} Spieler haben das Szenario noch nicht. Wenn du jetzt startest, bekommen sie es nach dem Match.",
+  "together.advice.sounds_coming": "Musik, Stimmen oder Bilder sind noch unterwegs zu: {names}. Wenn du jetzt startest, spielen sie ohne das, was fehlt.",
   "together.advice.no_box": "Ohne The Scenario Box können sie dem Szenario nicht folgen: {names}",
   "together.advice.no_seat": "Ohne Rolle: {names}",
   "together.advice.no_place": "Sie haben noch keinen Platz auf der Seite ihrer Rolle: {names}. Wenn du jetzt startest, kommen sie vielleicht nicht hinein.",

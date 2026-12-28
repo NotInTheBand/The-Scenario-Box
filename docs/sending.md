@@ -28,6 +28,8 @@ A player who joins without the host's scenario gets it from the host's computer,
 
 Compared by fingerprint, never by number: SHA-256 over the pack's id, the mods it needs, and name, size and SHA-256 of every `.json`. Voices and pictures aren't in it, because a match works without them.
 
+One sound may have 12 MB, which is a song of five minutes with 320 kbit/s, and all sounds and pictures together 64 MB. The player's computer asks for the scenario first and then for the smallest files, so that voices never wait for a song. The match can begin once the scenario is there. While something is still on its way, the host reads for whom, because nothing is sent during a match.
+
 So a sound or picture that is too large doesn't keep the scenario at home. `left_out` in `parcel.gd` says which ones stay behind: each that is over its own limit, then the largest until the rest fits. They aren't on the list, the host is told in the lobby, and the maker by the checker.
 
 ## Messages

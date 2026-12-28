@@ -1640,6 +1640,7 @@
   "together.advice.waiting_one": "One player doesn't have the scenario yet. If you start now, they get it after the match.",
   "together.advice.after_match": "You get the scenario once this match is over, and can join the next one.",
   "together.advice.waiting": "{count} players don't have the scenario yet. If you start now, they get it after the match.",
+  "together.advice.sounds_coming": "Music, voices or pictures are still on their way to {names}. If you start now, they play without what is missing.",
   "together.advice.no_box": "Without The Scenario Box they can't follow the scenario: {names}",
   "together.advice.no_seat": "Without a role: {names}",
   "together.advice.no_place": "They don't have a place on the side of their role yet: {names}. If you start now, they may not get in.",

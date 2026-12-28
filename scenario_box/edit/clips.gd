@@ -13,6 +13,8 @@ const AT_AN_END := 15               # steps that tell how quiet it is there
 const TOO_SOFT := 3.5               # dB below the others that somebody notices
 const APART := 6.0                  # dB, so much softer all tracks may get for the sake of one
 const WORTH_IT := 0.12              # shorter silence stays
+const FADES_AWAY := 0.05            # seconds that stay behind the end of a sound with a kind
+const SHORTEST := 0.12              # and so much of it always stays
 
 
 ## An entry for this recording: {"gain", "from", "to"}, each only if it changes something. `about` has "levels",
@@ -29,6 +31,61 @@ static func evened(about: Dictionary, seconds: float) -> Dictionary:
 	var gain := gain_for(stays.levels, stays.peak)
 	if absf(gain) >= 1.0:
 		out["gain"] = gain
+	return out
+
+
+## The same for a sound with a kind, such as a step or a shot: it begins at once, because it belongs to something that happens now,
+## and is about as loud as all others of its kind. `level` stands in words.json under `sound_kinds`. `loops`: one that goes on without
+## a gap keeps its ends.
+static func standard(about: Dictionary, seconds: float, level: float, loops := false) -> Dictionary:
+	var out := {}
+	var part := Vector2(0.0, seconds) if loops else sounding(about.levels, seconds)
+	var stays := within(about, part.x, part.y)
+	if part.x > 0.0:
+		out["from"] = snappedf(part.x, 0.01)
+	if seconds - part.y > 0.005:                  # a Vector2 rounds a little
+		out["to"] = snappedf(part.y, 0.01)
+	var gain := gain_for(stays.levels, stays.peak, level)
+	if absf(gain) >= 1.0:
+		out["gain"] = gain
+	return out
+
+
+## From where to where there is something to hear, in seconds, however short it is. Everything if it is silent.
+static func sounding(levels: PackedFloat32Array, seconds: float) -> Vector2:
+	var loudest: float = Array(levels).max() if not levels.is_empty() else -80.0
+	if loudest <= -60.0:
+		return Vector2(0.0, seconds)
+	var line := maxf(loudest - 40.0, -60.0)
+	var first := 0
+	while levels[first] < line:
+		first += 1
+	var last := levels.size() - 1
+	while levels[last] < line:
+		last -= 1
+	var from := maxf(0.0, (first - 1) * STEP)
+	var to := minf(seconds, (last + 1) * STEP + FADES_AWAY)
+	if to - from < SHORTEST:                      # pack.json allows no less
+		to = minf(seconds, from + SHORTEST)
+		from = maxf(0.0, to - SHORTEST)
+	return Vector2(from if from >= 0.02 else 0.0, to if seconds - to >= WORTH_IT else seconds)
+
+
+## Which sounds of a scenario have a kind: file -> {"kind", "level", "loops"}. One that two entries use goes by the first, and has
+## "also" if the other kind differs.
+static func with_kind(sounds: Variant, kinds: Dictionary) -> Dictionary:
+	var out := {}
+	for n in sounds if sounds is Dictionary else {}:
+		var e: Variant = sounds[n]
+		var kind: Variant = kinds.get(e.get("kind")) if e is Dictionary and e.get("kind") is String else null
+		if not kind is Dictionary:
+			continue
+		var files: Array = e.files if e.get("files") is Array else [e.get("file")]
+		for file in files:
+			if out.has(file) and out[file].kind != e.kind:
+				out[file]["also"] = true
+			elif file is String and file != "" and not out.has(file):
+				out[file] = {"kind": e.kind, "level": float(kind.level), "loops": files.size() == 1 and is_same(e.get("repeat"), true) and not e.has("pause") and not e.has("pause_up_to")}
 	return out
 
 
@@ -84,11 +141,11 @@ static func quiet_below(levels: PackedFloat32Array) -> float:
 
 
 ## By how many dB a recording has to change. Pauses don't count, or somebody who speaks slowly would get too loud.
-static func gain_for(levels: PackedFloat32Array, peak: float) -> float:
+static func gain_for(levels: PackedFloat32Array, peak: float, wanted := WANTED) -> float:
 	var now := average(levels)
 	if now <= -70.0:
 		return 0.0
-	return snappedf(clampf(minf(WANTED - now, PEAK - peak), LEAST, MOST), 0.5)
+	return snappedf(clampf(minf(wanted - now, PEAK - peak), LEAST, MOST), 0.5)
 
 
 ## Why a voice stays softer than the others even when it is evened out: "far", it was recorded too softly, "click", something loud

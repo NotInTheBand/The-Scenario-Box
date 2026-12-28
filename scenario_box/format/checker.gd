@@ -23,7 +23,7 @@ const PARTS := {
 	"own_steps": ["blanks", "do", "name", "folder"],
 	"endings": ["result", "title", "text", "side", "voice"],
 	"music": ["file", "files", "shuffle", "loudness", "once", "fade", "pause", "for"],
-	"sounds": ["file", "files", "shuffle", "one", "repeat", "pause", "pause_up_to", "loudness", "at", "reach", "for"],
+	"sounds": ["file", "files", "shuffle", "one", "repeat", "pause", "pause_up_to", "loudness", "at", "reach", "for", "kind", "vary"],
 	"people": PEOPLE,
 	"posts": ["side", "held_by", "takes", "leads", "while_vacant", "name"],
 }
@@ -1362,7 +1362,11 @@ func _sounds() -> void:
 		else:
 			for i in e.files.size():
 				_sound("%s.files[%d]" % [at, i], e.files[i])
-		for key in ["loudness", "reach"]:
+		if e.has("kind"):
+			_known(at + ".kind", e.kind, w.sound_kinds.of, "kind of sound")
+		elif e.has("vary"):
+			_say("warning", at + ".vary", "Without a \"kind\" this does nothing.")
+		for key in ["loudness", "reach", "vary"]:
 			if e.has(key) and (not _is_number(e[key]) or e[key] < about[key].least or e[key] > about[key].most):
 				_say("error", "%s.%s" % [at, key], "This is a number from %d to %d." % [about[key].least, about[key].most])
 		for key in ["shuffle", "one"]:

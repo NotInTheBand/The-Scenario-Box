@@ -1305,6 +1305,8 @@ func _sound(e: Dictionary) -> void:
 	var id := _id
 	_all.add_child(around.listen_button(id, true))
 	_sound_files(e, media, around)
+	_sound_kind(e, around)
+	var whole: Dictionary = around.whole(e)
 	var when: VBoxContainer = look.column(2)
 	var now: Array = media.moments_of(e)
 	for moment in ["briefing", "battle"] + mission.options("ending").slice(0, 12).map(func(o: Array) -> String: return o[0]):
@@ -1325,7 +1327,7 @@ func _sound(e: Dictionary) -> void:
 		_change({"repeat": {"once": null, "some": 3, "always": true}[now]} if now != "once" else {"repeat": null, "pause": null, "pause_up_to": null})))
 	if often == "some":
 		_all.add_child(parts.pair(say("around.how_many"), parts.number(float(again), 2, int(mission.words.limits.get("sound_times", 100)), 1, func(now: float) -> void: _change({"repeat": int(now)}))))
-	if often != "once" or around.files_of(e).size() > 1 and not mission._yes(e.get("one")):
+	if often != "once" or around.files_of(e).size() > 1 and not mission._yes(whole.get("one")):
 		_blank(say("around.pause"), "time", e.get("pause"), func(now: Variant) -> void: _change({"pause": now, "pause_up_to": null} if now == null or _shorter(e.get("pause_up_to"), now) else {"pause": now}), true, say("around.no_pause"))
 		if e.get("pause") is String or e.has("pause_up_to"):
 			_blank(say("around.pause_up_to"), "time", e.get("pause_up_to"), func(now: Variant) -> void:
@@ -1337,19 +1339,39 @@ func _sound(e: Dictionary) -> void:
 	_blank(say("around.where"), "place", e.get("at"), func(now: Variant) -> void: _change({"at": now} if now != null else {"at": null, "reach": null}), true, say("around.everywhere"))
 	if e.get("at") is String:
 		var reach: Dictionary = mission.words.parts.sounds.fields.reach
-		_all.add_child(parts.pair(say("around.reach"), parts.number(_number_or(e.get("reach"), REACH), reach.least, reach.most, 1, func(now: float) -> void: _change({"reach": int(now) if now != REACH else null})), "m"))
+		_all.add_child(parts.pair(say("around.reach"), parts.number(_number_or(whole.get("reach"), REACH), reach.least, reach.most, 1, func(now: float) -> void: _change({"reach": int(now) if now != around.usual(e, "reach", REACH) else null})), "m"))
 		_all.add_child(look.paragraph(say("around.about_reach"), 4, 13, look.FAINT))
-	_all.add_child(parts.pair(say("music.loudness"), parts.number(_number_or(e.get("loudness"), 100.0), 1, 100, 1, func(now: float) -> void: _change({"loudness": int(now) if now < 100 else null})), "%"))
+	_all.add_child(parts.pair(say("music.loudness"), parts.number(_number_or(whole.get("loudness"), 100.0), 1, 100, 1, func(now: float) -> void: _change({"loudness": int(now) if now != around.usual(e, "loudness", 100.0) else null})), "%"))
+	if whole.has("vary"):
+		var vary: Dictionary = mission.words.parts.sounds.fields.vary
+		_all.add_child(parts.pair(say("around.vary"), parts.number(_number_or(whole.vary, 0.0), vary.least, vary.most, 1, func(now: float) -> void: _change({"vary": int(now) if now != around.usual(e, "vary", 0.0) else null})), "%"))
 	_note(e)
 	_happens()
 	_buttons()
+
+
+# What sort of sound it is. That brings its files into the shape that all of this kind have.
+func _sound_kind(e: Dictionary, around: RefCounted) -> void:
+	var id := _id
+	var none := say("around.no_kind")
+	var known: bool = mission.words.sound_kinds.of.has(e.get("kind"))
+	_choose(say("around.kind"), mission.shown("sound_kind", e.kind) if known else none, not known, [[null, none, ""]] + mission.options("sound_kind"), func(now: Variant) -> void:
+		around.set_kind(id, now))
+	_all.add_child(look.paragraph(say("around.about_kind"), 5, 13, look.FAINT))
+	if known and window.files.is_mine():
+		var again: Button = parts.button(say("around.even"), func() -> void: around.fit(id, "", true), "", say("around.even_tip"))
+		again.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		_all.add_child(again)
 
 
 # One row for each file: listen, take another one, sooner or later, out.
 func _sound_files(e: Dictionary, media: Control, around: RefCounted) -> void:
 	var some: Array = around.files_of(e)
 	var made: VBoxContainer = look.column(4)
-	var put := func(all: Array) -> void: _change(around.as_files(all))
+	var id := _id
+	var put := func(all: Array) -> void:
+		_change(around.as_files(all))
+		around.fit.call_deferred(id)
 	for i in some.size():
 		var row: HBoxContainer = look.row(4)
 		row.add_child(media.play_button(some[i], e.get("loudness", 100)))
@@ -1383,9 +1405,9 @@ func _sound_files(e: Dictionary, media: Control, around: RefCounted) -> void:
 		made.add_child(add)
 	_tall(say("around.its_files") if some.size() > 1 else say("music.file"), made)
 	if some.size() > 1:
-		var how: String = "one" if mission._yes(e.get("one")) else ("mixed" if mission._yes(e.get("shuffle")) else "in_turn")
+		var how: String = "one" if mission._yes(around.whole(e).get("one")) else ("mixed" if mission._yes(e.get("shuffle")) else "in_turn")
 		_tall(say("around.which"), parts.choice(["one", "in_turn", "mixed"].map(func(o: String) -> Array: return [o, say("around." + o)]), how, func(now: String) -> void:
-			_change({"one": true if now == "one" else null, "shuffle": true if now == "mixed" else null})))
+			_change({"one": (null if e.has("kind") else true) if now == "one" else (false if now == "in_turn" and e.has("kind") else null), "shuffle": true if now == "mixed" else null})))
 
 
 static func _number_or(value: Variant, otherwise: float) -> float:

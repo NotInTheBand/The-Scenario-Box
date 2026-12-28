@@ -222,6 +222,7 @@ func came(some: Array) -> int:
 	if chosen != "":
 		var have := files_of(mission.entry(chosen))
 		mission.change(chosen, as_files((have + some.filter(func(f: String) -> bool: return not f in have)).slice(0, most)))
+		fit(chosen)
 		return 0
 	var made := []
 	mission._as_one(say("do.add", {"what": say("one.sound")}), func() -> void:
@@ -257,6 +258,87 @@ func play_when(id: String, near: Rect2) -> void:
 	window.quick.ask_what_happens(near, {"sound": mission.name_of(id)})
 
 
+# --- Sounds with a kind --------------------------------------------------------------------------
+
+func _kinds() -> Dictionary:
+	return mission.words.get("sound_kinds", {}).get("of", {})
+
+
+## An entry with all that its kind fills in.
+func whole(e: Dictionary) -> Dictionary:
+	return files.reader_script().whole_sound(e, _kinds())
+
+
+## What counts for this field when the entry leaves it out.
+func usual(e: Dictionary, field: String, otherwise: float) -> float:
+	return float(whole({"kind": e.get("kind")}).get(field, otherwise))
+
+
+func set_kind(id: String, kind: Variant) -> void:
+	var e: Dictionary = mission.entry(id)
+	var was := str(e.get("kind", ""))
+	var fields := {"kind": kind}
+	if kind == null:
+		fields["vary"] = null
+		if is_same(e.get("one"), false):         # only needed beside a kind
+			fields["one"] = null
+	elif is_same(e.get("one"), true):
+		fields["one"] = null                     # so by itself
+	mission.change(id, fields)
+	fit(id, was)
+
+
+## Cuts the files of a sound with a kind and makes them as loud as the others of it. What the maker set by hand stays, unless they ask
+## for it (`again`). `was`: the kind before, because what that one did may go. How a file is cut belongs to the file, so one that
+## something else uses, too, stays as it is.
+func fit(id: String, was := "", again := false) -> void:
+	var e: Variant = mission.entry(id)
+	if not e is Dictionary or not files.is_mine():
+		return
+	var clips: GDScript = window.late.call("edit/clips.gd")
+	var before: Dictionary = clips.with_kind({"it": e.merged({"kind": was}, true)}, _kinds())
+	var wanted: Dictionary = clips.with_kind({"it": e}, _kinds())
+	var folder: String = files.folder
+	var levels: RefCounted = media.tab("files")
+	var changes := {}
+	var shared := []
+	var used: Dictionary = media.used_files()
+	for file: String in files_of(e):
+		if files.why_not_media(file) != "" or not wanted.has(file) and not before.has(file):
+			continue
+		if used.get(file, []).size() > 1:
+			shared.append(look.plain(file.get_file(), 48))
+			continue
+		media.sheet.desk.tell(say("clip.working", {"done": changes.size(), "count": files_of(e).size()}))
+		await media.get_tree().process_frame
+		if not is_instance_valid(media) or not media.is_inside_tree() or files.folder != folder:
+			return                           # closed meanwhile, or another mission is open
+		var about: Dictionary = levels.levels_of(file)
+		if about.levels.is_empty():
+			continue
+		var has: Dictionary = files.clip(file)
+		var by_itself: bool = has.is_empty() or before.has(file) and _is_alike(has, clips.standard(about, about.seconds, before[file].level, before[file].loops))
+		if not again and not by_itself:
+			continue
+		var made: Dictionary = clips.standard(about, about.seconds, wanted[file].level, wanted[file].loops) if wanted.has(file) else {}
+		if not _is_alike(has, made):
+			changes[file] = null if made.is_empty() else {"gain": made.get("gain"), "from": made.get("from"), "to": made.get("to")}
+	if not changes.is_empty() and not files.set_clips(changes):
+		media.sheet.desk.tell(say("saved.failed"))
+		return
+	window._wait_check = 0.0
+	if not shared.is_empty():
+		media.sheet.desk.tell(say("around.shared", {"files": ", ".join(shared.slice(0, 3))}))
+	else:
+		media.sheet.desk.tell(say("clip.evened", {"count": changes.size()}) if not changes.is_empty() else say("clip.even_already"))
+	if media.is_visible_in_tree():
+		media.fill()
+
+
+static func _is_alike(a: Dictionary, b: Dictionary) -> bool:
+	return ["gain", "from", "to"].all(func(key: String) -> bool: return a.has(key) == b.has(key) and absf(a.get(key, 0.0) - b.get(key, 0.0)) < 0.02)
+
+
 # --- Listening -----------------------------------------------------------------------------------
 
 func listen_button(id: String, with_words: bool) -> Button:
@@ -289,7 +371,7 @@ func listen(id: String) -> void:
 		if "only_now" in _player:        # of the one that Radio plays
 			_player.only_now = true
 		_player.all_over.connect(stop)
-	var shown: Dictionary = e.duplicate()
+	var shown: Dictionary = whole(e).duplicate()
 	for key in ["pause", "pause_up_to"]:
 		if _player.seconds(e.get(key)) > LONGEST_PAUSE:
 			shown[key] = "0:%02d" % int(LONGEST_PAUSE)

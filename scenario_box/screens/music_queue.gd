@@ -64,6 +64,33 @@ func to_the_change(track: int, seconds: float) -> void:
 	now.at = maxf(left_now() - seconds, 0.0)
 
 
+## The maker changed the entry that plays. The track goes on where it is, in the order of now. Is it no longer among them, the one in its
+## place begins. True if something else plays now.
+func changed(entry: Dictionary) -> bool:
+	if now.is_empty():
+		return false
+	all[now.name] = entry
+	var made := _made(now.name, now.seed, 0)
+	if made.is_empty():
+		now = {}
+		return true
+	if ["files", "shuffle", "fade", "pause", "once"].all(func(key: String) -> bool: return made[key] == now[key]):
+		return false
+	var before := now
+	now = made
+	var same := range(made.order.size()).filter(func(i: int) -> bool: return made.files[made.order[i]] == before.file)
+	if same.is_empty():
+		now.i = mini(before.i, made.order.size() - 1)
+		_take(now)
+		return true
+	same.sort_custom(func(a: int, b: int) -> bool: return absi(a - before.i) < absi(b - before.i))
+	now.i = same[0]
+	_take(now)
+	now.at = before.at
+	now.rests = before.rests if made.pause > 0.0 else 0.0
+	return before.rests > 0.0 and now.rests <= 0.0
+
+
 ## Time goes by. True if something else plays now.
 func pass_by(seconds: float) -> bool:
 	var changed := false

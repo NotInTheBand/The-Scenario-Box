@@ -1615,7 +1615,7 @@ func _save_now(then: Callable) -> void:
 			ask_people(_say("saved.too_much"), _say("saved.too_much_text", {"why": files.too_much}), [[_say("close"), Callable()]])
 		else:
 			# The Scenarios page refuses a mission with a mistake in it, so nobody is sent there for nothing.
-			var wrong := _mission_found().filter(func(f: Dictionary) -> bool: return f.level == "error")
+			var wrong := _mission_found().filter(func(f: Dictionary) -> bool: return f.level == "error" and not f.get("goes_on", false))
 			_mission_errors = wrong.size()
 			if wrong.is_empty():
 				toast(_say("saved.done"))
@@ -5252,7 +5252,7 @@ func _say_not_yet(text: String) -> void:
 	_problem_box.visible = true
 	var answers := [[_say("walk.stay"), Callable()]]
 	var step: String = first_steps.next()
-	var wrong := found.filter(func(f: Dictionary) -> bool: return f.level == "error")
+	var wrong := found.filter(func(f: Dictionary) -> bool: return f.level == "error" and not f.get("goes_on", false))
 	if step in first_steps.NEEDED:
 		# What stands in the way of a later step would only confuse here.
 		text = _say("problem.no_map") if step == "map" else _say("next.short", {"what": first_steps.called(step)}) + "\n\n" + first_steps.about(step)
@@ -5300,7 +5300,7 @@ func dry_run(test := "", back := {}) -> void:
 	if not dry.on:
 		_fill_top()
 		check()
-		var wrong := found.filter(func(f: Dictionary) -> bool: return f.level == "error")
+		var wrong := found.filter(func(f: Dictionary) -> bool: return f.level == "error" and not f.get("goes_on", false))
 		_say_not_yet(wrong[0].text if not wrong.is_empty() else "")
 		return
 	desk.choose([])

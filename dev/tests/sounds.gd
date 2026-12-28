@@ -28,6 +28,9 @@ func _tracks_alike() -> void:
 	check(clips.alike([one.call(-10.0, -2.0), one.call(-20.0, -3.0)]) == [-8.0, 2.0], "but none so loud that it crackles")
 	check(clips.alike([one.call(-15.0, -3.0), one.call(-15.4, -3.0), one.call(-80.0, -80.0)]) == [0.0, 0.0, 0.0], "small differences and silence stay")
 	check(clips.alike([]) == [], "none at all")
+	check(clips.alike([one.call(-14.0, -2.0), one.call(-16.0, -3.0), one.call(-45.0, -1.0)]) == [-17.0, -15.0, 0.0], "one very soft track with a loud moment doesn't take the others down with it")
+	for x in [[-20.0, -5.0, ""], [-34.0, -14.0, ""], [-38.0, -20.0, "far"], [-34.0, -2.0, "click"], [-90.0, -90.0, ""]]:
+		check(clips.stays_soft(one.call(x[0], x[1]).levels, x[1]) == x[2], "a voice of %d dB with %d at its loudest: \"%s\"" % x)
 
 
 func _initialize() -> void:
@@ -370,11 +373,18 @@ func _evened() -> void:
 	levels[20] = -10.0
 	var part: Vector2 = clips.speech(levels, 4.73)
 	check(absf(part.x - 0.94) < 0.011 and absf(part.y - 3.91) < 0.011, "silence in front and behind goes, a click and a pause don't count: %s" % part)
-	var out: Dictionary = clips.evened(levels, -10.0, 4.73)
+	var out: Dictionary = clips.evened({"levels": levels, "peak": -10.0}, 4.73)
 	check(absf(clips.average(levels) + 27.5) < 0.6 and out.gain == 7.5, "a soft voice gets louder: %s" % out)
 	check(clips.gain_for(levels, -4.0) == 3.0, "but never so much that it breaks up")
 	for x in [[], range(300).map(func(_i): return -80.0), range(300).map(func(_i): return -20.0)]:
-		check(clips.evened(PackedFloat32Array(x), -18.0, x.size() / 100.0) == {}, "nothing to do for %d of the same" % x.size())
+		check(clips.evened({"levels": PackedFloat32Array(x), "peak": -18.0}, x.size() / 100.0) == {}, "nothing to do for %d of the same" % x.size())
+	# The click at 0.2 s is as loud as can be. It goes with the silence, so the voice gets as loud as without it.
+	var peaks := PackedFloat32Array(Array(levels).map(func(x: float) -> float: return x + 10.0))
+	peaks[20] = 0.0
+	var clicked: Dictionary = clips.evened({"levels": levels, "peak": 0.0, "peaks": peaks}, 4.73)
+	check(clicked.from == out.from and clicked.to == out.to and clicked.gain == 9.0, "a loud click that is cut off neither keeps a voice soft nor counts as one: %s" % clicked)
+	peaks[200] = 0.0
+	check(not clips.evened({"levels": levels, "peak": 0.0, "peaks": peaks}, 4.73).get("gain", 0.0) > 0.0, "one among the words does")
 	var noisy := levels.duplicate()
 	for i in noisy.size(): noisy[i] = maxf(noisy[i], -50.0)
 	check(clips.speech(noisy, 4.73).distance_to(part) < 0.02, "a room with a hum is told from a voice")

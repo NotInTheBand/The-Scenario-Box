@@ -10,22 +10,36 @@ const MOST := 12.0
 const BEFORE := 0.06                # seconds of silence that stay in front of the first word
 const AFTER := 0.18                 # and behind the last, where a word dies away
 const AT_AN_END := 15               # steps that tell how quiet it is there
+const TOO_SOFT := 3.5               # dB below the others that somebody notices
+const APART := 6.0                  # dB, so much softer all tracks may get for the sake of one
 const WORTH_IT := 0.12              # shorter silence stays
 
 
-## An entry for this recording: {"gain", "from", "to"}, each only if it changes something. `levels` comes from
-## `loudness_over_time` in media.gd with STEP, `peak` is the loudest moment in dB.
-static func evened(levels: PackedFloat32Array, peak: float, seconds: float) -> Dictionary:
+## An entry for this recording: {"gain", "from", "to"}, each only if it changes something. `about` has "levels",
+## "peak" and "peaks" from `loudness_over_time` in media.gd with STEP. Only what stays counts for how loud it gets: the click of
+## the button before the first word is cut off, so it may not keep the voice soft.
+static func evened(about: Dictionary, seconds: float) -> Dictionary:
 	var out := {}
-	var part := speech(levels, seconds)
+	var part := speech(about.levels, seconds)
+	var stays := within(about, part.x, part.y)
 	if part.x > 0.0:
 		out["from"] = snappedf(part.x, 0.01)
 	if part.y < seconds:
 		out["to"] = snappedf(part.y, 0.01)
-	var gain := gain_for(levels, peak)
+	var gain := gain_for(stays.levels, stays.peak)
 	if absf(gain) >= 1.0:
 		out["gain"] = gain
 	return out
+
+
+## What is heard of a recording between these two times: {"levels", "peak"}. Without "peaks" the loudest moment of all counts.
+static func within(about: Dictionary, from: float, to: float) -> Dictionary:
+	var first := maxi(0, floori(from / STEP + 0.001))
+	var last := ceili(to / STEP - 0.001)
+	var peaks: PackedFloat32Array = about.get("peaks", PackedFloat32Array()).slice(first, last)
+	if peaks.is_empty():
+		return {"levels": about.levels, "peak": about.peak}
+	return {"levels": about.levels.slice(first, last), "peak": Array(peaks).max()}
 
 
 ## Where somebody speaks: from x to y, in seconds. Everything if silence can't be told from the rest.
@@ -77,18 +91,30 @@ static func gain_for(levels: PackedFloat32Array, peak: float) -> float:
 	return snappedf(clampf(minf(WANTED - now, PEAK - peak), LEAST, MOST), 0.5)
 
 
+## Why a voice stays softer than the others even when it is evened out: "far", it was recorded too softly, "click", something loud
+## in it leaves no room, or "" if it is fine.
+static func stays_soft(levels: PackedFloat32Array, peak: float) -> String:
+	var now := average(levels)
+	var gain := gain_for(levels, peak)
+	if now <= -70.0 or WANTED - now - gain < TOO_SOFT:
+		return ""
+	return "far" if gain >= MOST else "click"
+
+
 ## By how many dB each of several pieces has to change so that all are about as loud as their middle, or a little less if one of
-## them would crackle there. `all`: [{"levels", "peak"}]. What is silent, or changes by less than anybody hears, gets 0.
+## them would crackle there. One that is very soft with a single loud moment stays softer, or it would take all others down with it. `all`: [{"levels", "peak"}]. What is silent, or changes by less than anybody hears, gets 0.
 static func alike(all: Array) -> Array:
 	var loud := all.map(func(x: Dictionary) -> float: return average(x.levels))
 	var heard := range(all.size()).filter(func(i: int) -> bool: return loud[i] > -70.0)
 	var wanted := 0.0
 	for i: int in heard:
 		wanted += loud[i] / heard.size()
+	var least := wanted - APART
 	for i: int in heard:
 		wanted = minf(wanted, loud[i] + PEAK - minf(all[i].peak, PEAK))
+	wanted = maxf(wanted, least)
 	return range(all.size()).map(func(i: int) -> float:
-		var gain := snappedf(clampf(wanted - loud[i], LEAST, MOST), 0.5) if i in heard else 0.0
+		var gain := snappedf(clampf(minf(wanted - loud[i], maxf(0.0, PEAK - all[i].peak)), LEAST, MOST), 0.5) if i in heard else 0.0
 		return gain if absf(gain) >= 1.0 else 0.0)
 
 

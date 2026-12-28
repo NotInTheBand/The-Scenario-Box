@@ -231,7 +231,13 @@ func errors() -> int:
 
 ## The errors that keep this scenario from being played: its own, and those outside of all scenarios. The page and the battle both ask this.
 func stops(scenario: String) -> Array:
-	return found.filter(func(f): return f.level == "error" and (scenario_of(f.file) in ["", scenario]))
+	return found.filter(func(f): return keeps_from_playing(f) and (scenario_of(f.file) in ["", scenario]))
+
+
+## Whether this finding is a mistake with which nobody may play. A sound or picture that is missing is one for the maker
+## only: the text of a voice is there, a queue goes on with its next track, and the rest is silence.
+static func keeps_from_playing(f: Dictionary) -> bool:
+	return f.level == "error" and not f.get("goes_on", false)
 
 
 ## The scenario that this file is, or "".
@@ -650,7 +656,7 @@ func _short(at: String, value, most: int) -> void:
 
 func _picture(at: String, value) -> void:
 	if not value in r.absent and not r.has_file(value, "png"):
-		_say("error", at + ".picture", "There is no picture %s in this pack." % JSON.stringify(value).left(80))
+		_say("error", at + ".picture", "There is no picture %s in this pack." % JSON.stringify(value).left(80), "", _may_be_missing(value, ["png"]))
 
 
 ## Several groups under one name, for conditions and for steps that go through them.
@@ -1229,18 +1235,24 @@ func _voice(at: String, file) -> void:
 		_say("error", at, "This recording is %d seconds long, at most %d. Cut it into several lines." % [r.sound_seconds(file), most])
 
 
+# Whatever has the plain name of a sound or picture may be missing. Anything else is a mistake that nothing after us expects.
+static func _may_be_missing(file, endings: Array) -> bool:
+	return file is String and file.begins_with("media/") and not ".." in file and file.get_extension() in endings
+
+
 func _sound(at: String, file) -> void:
 	if file in r.absent:
 		return
 	if not file is String or not file.get_extension() in r.SOUNDS or not r.files.has(file):
-		_say("error", at, "There is no sound file %s in this pack." % JSON.stringify(file).left(80), _near(file, r.files.keys()) if file is String else "")
+		_say("error", at, "There is no sound file %s in this pack." % JSON.stringify(file).left(80), _near(file, r.files.keys()) if file is String else "",
+			_may_be_missing(file, r.SOUNDS))
 	elif r.whole_seconds(file) <= 0.0:
-		_say("error", at, "This isn't an Ogg Vorbis sound." if file.get_extension() == "ogg" else "This isn't an .%s sound." % file.get_extension())
+		_say("error", at, "This isn't an Ogg Vorbis sound." if file.get_extension() == "ogg" else "This isn't an .%s sound." % file.get_extension(), "", true)
 	elif r.with_pieces:
 		# Reads the whole file, so only for the maker. A player hears nothing of a file that isn't fit, and the text is there.
 		var why: String = _media.why_no_sound(r.bytes(file), file.get_extension())
 		if why != "":
-			_say("error", at, why)
+			_say("error", at, why, "", true)
 
 
 # How a sound is trimmed and evened out. What is wrong here is left out when it plays, so these are only warnings, and only makers
@@ -2878,11 +2890,11 @@ func _as_set(list) -> Dictionary:
 	return all
 
 
-func _say(level: String, at: String, text: String, near := "") -> void:
+func _say(level: String, at: String, text: String, near := "", goes_on := false) -> void:
 	if _quiet:
 		return
 	var before: int = r.found.size()
-	r.say(level, _file, at, text, near)
+	r.say(level, _file, at, text, near, goes_on)
 	if r.found.size() > before and at.contains("["):       # the same way of naming a spot as in script.gd
 		r.found.back()["spot"] = at.replace("[", ".").replace("]", "")
 

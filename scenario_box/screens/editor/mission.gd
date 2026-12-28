@@ -420,7 +420,9 @@ static func _is_numbered(name: String, usual: String) -> bool:
 
 ## For texts: a unit's name as it is, and as it stands within a sentence.
 func unit_words(unit: Variant, many := false) -> Dictionary:
-	return _within(many_name(unit) if many else unit_name(unit))
+	var name := many_name(unit) if many else unit_name(unit)
+	# German writes every noun with a capital letter, also within a sentence.
+	return {"unit": name, "small": name} if look.language != null and look.language.now.begins_with("de") else _within(name)
 
 
 ## Several of one kind, such as three trucks.

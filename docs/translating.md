@@ -40,7 +40,7 @@ The same command works for the folder of the mod: `translate scenario_box de <fi
 - Leave room: buttons and lists have space for words about 40% longer than the English ones.
 - What the checker says about mistakes in a scenario, the sentences and units in the editor, and the words of the script exist only in English.
 
-There is German in `scenario_box/text/de.json`. Nobody whose first language is German has read it yet, so it calls itself "Deutsch (ungeprüft)" under Options, and says so in the line below. Whoever reads it through and corrects it can take both away. About two fifths of the editor's texts have no German yet (27 December 2026), and the same line says that the editor is only partly translated.
+There is German in `scenario_box/text/de.json`. Nobody whose first language is German has read it yet, so it calls itself "Deutsch (ungeprüft)" under Options, and says so in the line below. Whoever reads it through and corrects it can take both away. Every text has German since 28 December 2026. What comes new is shown in English until somebody translates it.
 
 **After changing an English text, look at its line in the other languages.** Correct it, or take it out so that the English shows. A translation that says something else than the original is worse than none.
 

@@ -217,7 +217,7 @@ func _with_verb(bits: Array, entry: Dictionary, spot: String) -> Array:
 	var verb := str(bits[2].text).trim_prefix(to).strip_edges()
 	if verb == "" or verb.contains(","):
 		return bits
-	return bits.slice(0, 2) + [{"text": to}, {"spot": spot + ".do", "field": "do", "kind": "order", "value": entry.do, "shown": verb}, {"text": " "}] + bits.slice(3)
+	return bits.slice(0, 2) + [{"text": to}, {"spot": spot + ".do", "field": "do", "kind": "order", "value": entry.do, "shown": verb}] + ([{"text": " "}] if bits.size() > 3 else []) + bits.slice(3)
 
 
 func _bits(patterns: Array, entry: Dictionary, spot: String, kinds: Dictionary, known: Dictionary, deep: int) -> Array:

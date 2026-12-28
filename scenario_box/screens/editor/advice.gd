@@ -33,6 +33,7 @@ const SAID := [
 	["\"%s\" may be dead by then. Say who speaks instead with \"if_dead\"; as it is, the line is left out.", "speaker_dead"],
 	["\"%s\" may be dead by then. Ask for \"not\" \"dead\" first, or protect them with \"protected\": \"full\".", "may_be_dead"],
 	["A group has between 1 and %d units.", "no_units"],
+	["Between 1 and %d people can hold a post, one after the other.", "post_people"],
 	["\"%s\" isn't a soldier. Add \"soldier\": true to the person.", "no_soldier"],
 	["This does nothing, because only a soldier is on the field. Add \"soldier\": true.", "only_a_voice"],
 	["Only somebody with \"soldier\": true has this. Otherwise it does nothing.", "only_a_voice"],

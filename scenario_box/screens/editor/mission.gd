@@ -6,6 +6,7 @@ extends RefCounted
 ## A spot is the way to a value inside an entry, such as "do.1.then.0.place".
 
 ## The rows on the left, and the parts of the file they show. Areas and routes are both `places`.
+const BESIDE := 24.0                 # metres to the east and the south, for a copy of a group
 const PARTS := {
 	"groups": ["groups"], "areas": ["places"], "routes": ["places"], "triggers": ["events", "own_steps"], "people": ["people"],
 	"posts": ["posts"], "talks": ["talks"], "goals": ["goals"], "values": ["values"], "music": ["music"], "seats": ["seats"], "unit_types": ["unit_types"],
@@ -389,7 +390,64 @@ func many_name(unit: Variant) -> String:
 func set_units(id: String, units: Array) -> bool:
 	var fields := {"units": units}
 	fields.merge(_name_with(id, units, str(entry(id).get("side", ""))))
-	return change(id, fields)
+	recounted = []
+	var was := how_many(id)
+	var done := {"well": false}
+	_as_one(say("do.change_one", {"what": title(id)}), func() -> void:
+		done.well = change(id, fields)
+		if done.well:
+			recounted = _count_anew(id, was, how_many(id)))
+	return done.well
+
+
+## Which triggers and goals `set_units` just changed, because they ask for all of the group or for one that is lost.
+var recounted: Array = []
+
+
+## How many men and vehicles a group begins with: {"men", "vehicles"}.
+func how_many(id: String) -> Dictionary:
+	var e: Variant = entry(id)
+	if not e is Dictionary:
+		return {"men": 0, "vehicles": 0}
+	var units: Array = e.units if e.get("units") is Array else []
+	var men := 0
+	for unit in units:
+		men += 0 if is_vehicle(unit) else men_in(unit)
+	for n in e.people if e.get("people") is Array else []:
+		var person: Variant = entry("people." + str(n))
+		men += int(person is Dictionary and person.has("class"))
+	return {"men": men, "vehicles": units.filter(is_vehicle).size()}
+
+
+# "At least 2 vehicles" of two trucks means all of them, and "at most 1" that one is lost. With three trucks both would be wrong
+# without a word. Every other number is the maker's own and stays.
+func _count_anew(id: String, was: Dictionary, now: Dictionary) -> Array:
+	var out := []
+	for what in ids("triggers") + ids("own_steps") + ids("goals"):
+		var before: Variant = entry(what)
+		var after: Variant = _counted(before, name_of(id), was, now, 0)
+		if after != before and put(what, after):
+			out.append(what)
+	return out
+
+
+static func _counted(what: Variant, name: String, was: Dictionary, now: Dictionary, deep: int) -> Variant:
+	if deep > 24:
+		return what
+	if what is Array:
+		return what.map(func(one: Variant) -> Variant: return _counted(one, name, was, now, deep + 1))
+	if not what is Dictionary:
+		return what
+	var out := {}
+	for key in what:
+		out[key] = _counted(what[key], name, was, now, deep + 1)
+	for kind in ["men", "vehicles"]:
+		if out.get(kind) is String and out[kind] == name and was[kind] > 1 and now[kind] > 1:
+			for ask in ["at_least", "at_most"]:
+				var less: int = int(ask == "at_most")
+				if (out.get(ask) is int or out.get(ask) is float) and is_equal_approx(out[ask], was[kind] - less):
+					out[ask] = now[kind] - less
+	return out
 
 
 # {"name": …} if a group with the editor's own name is called something else with these units on this side, or else {}.
@@ -991,6 +1049,21 @@ func add_condition(id: String, condition: Dictionary, must := false) -> String:
 	return "when.all.1"
 
 
+## A condition beside this one of which either is enough: "A, and B or C". Gives its spot.
+func add_or(id: String, spot: String, condition: Dictionary) -> String:
+	while last_of(parent_of(spot)) == "not" or last_of(spot) == "not":
+		spot = parent_of(spot)
+	var before: Variant = at_spot(entry(id), spot)
+	if before == null:
+		return ""
+	var list := parent_of(spot)
+	if last_of(list) == "any":
+		var at := int(last_of(spot)) + 1
+		return "%s.%d" % [list, at] if insert(id, list, at, [condition]) else ""
+	put_in(id, spot, {"any": [before, condition]})
+	return spot + ".any.1"
+
+
 ## Where the maker put the nodes of a trigger: {"do.1": [x, y]}.
 func nodes_of(id: String) -> Dictionary:
 	var desk: Variant = edits.scenario.get("desk")
@@ -1243,6 +1316,66 @@ func set_picked_for(id: String, value: String, some: Array) -> void:
 	else:
 		with[value] = some[0] if some.size() == 1 else some
 	change(id, {"with": with if not with.is_empty() else null})
+
+
+## One more group like this one, only on some level. It comes and goes where the first one does: what sends or orders the first
+## does so with it, and who waits until the first is gone waits for both. Gives its id, or "".
+func one_more_on(id: String, level: String) -> String:
+	var name := name_of(id)
+	var e: Dictionary = entry(id).duplicate(true)
+	e["name"] = say("difficulty.one_more_called", {"what": title(id), "level": level_name(level)}).left(48)
+	e.erase("people")
+	var with: Dictionary = e["with"] if e.get("with") is Dictionary else {}
+	with["difficulty"] = level
+	e["with"] = with
+	if e.get("at") is Array and e.at.size() == 2:
+		e["at"] = [e.at[0] + BESIDE, e.at[1] + BESIDE]
+	var made := {"id": ""}
+	_as_one(say("do.add", {"what": say("one.group")}), func() -> void:
+		made.id = add("groups", e, str(e.name))
+		if made.id == "":
+			return
+		var more := name_of(made.id)
+		for n in lists():
+			if name in lists()[n]:
+				set_list(n, lists()[n] + [more])
+		var both := free_name("lists", say("difficulty.both", {"what": title(id)}))
+		var used := {}                      # a function inside gets only copies of the plain variables outside
+		for trigger in ids("triggers") + ids("own_steps"):
+			var now: Variant = _with_one_more(entry(trigger), name, more, both, used, 0)
+			if now != entry(trigger):
+				put(trigger, now)
+		for goal in ids("goals"):
+			if entry(goal).get("do") == "destroy" and entry(goal).get("group") == name:
+				used["list"] = true
+				change(goal, {"group": both})
+		if used.has("list"):
+			set_list(both, [name, more]))
+	return made.id
+
+
+static func _with_one_more(what: Variant, name: String, more: String, both: String, used: Dictionary, deep: int) -> Variant:
+	if deep > 24:
+		return what
+	if what is Array:
+		var out := []
+		for one in what:
+			out.append(_with_one_more(one, name, more, both, used, deep + 1))
+			for word in ["send", "order"]:
+				if one is Dictionary and one.get(word) is String and one[word] == name:
+					var again: Dictionary = one.duplicate(true)
+					again[word] = more
+					out.append(again)
+		return out
+	if not what is Dictionary:
+		return what
+	var now := {}
+	for key in what:
+		now[key] = _with_one_more(what[key], name, more, both, used, deep + 1)
+		if key is String and key == "gone" and what[key] is String and what[key] == name:
+			now[key] = both
+			used["list"] = true
+	return now
 
 
 ## A choice with its first answers, and the word that keeps what was picked. Gives its name inside the role, or "".

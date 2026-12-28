@@ -28,9 +28,12 @@ var _own := false           # opened by a call of ours, not by begin()
 var _count := 0
 var _saved := 0             # the id of the step that was last when it was saved
 var _base := 0              # the id of the last step that was forgotten, because there were too many
+var _uses := {}             # id -> who names it, as mentions.gd says it. Only for the frame in which it was asked, and until something changes
+var _uses_from := -1        # that frame
 
 
 func setup(map_data, the_scenario: Dictionary) -> void:
+	_uses_from = -1
 	_data = map_data
 	scenario = the_scenario
 	_done = []
@@ -201,7 +204,15 @@ func _rename_list(old: String, name: String) -> String:
 
 ## Who names this one: [{"id", "spot"}], see mentions.gd.
 func used_by(id: String) -> Array:
-	return mentions.used_by(scenario, id) if mentions != null else []
+	if mentions == null:
+		return []
+	# A list asks for each of its entries, and going through the scenario anew each time took seconds with 70 talks.
+	if _uses_from != Engine.get_process_frames():
+		_uses_from = Engine.get_process_frames()
+		_uses = {}
+		for m: Dictionary in mentions.of(scenario):
+			_uses.get_or_add(m.to, []).append(m)
+	return _uses.get(id, []).duplicate()
 
 
 func _rename_mentions(id: String, name: String) -> Array:
@@ -949,6 +960,7 @@ func _has_at(path: Array) -> bool:
 
 
 func _set_at(path: Array, value, there := true, index := -1) -> void:
+	_uses_from = -1
 	var into = _get_at(path.slice(0, -1))
 	if not into is Dictionary:
 		return
@@ -970,6 +982,7 @@ func _names_at(path: Array):
 
 
 func _in_order(path: Array, names) -> void:
+	_uses_from = -1
 	var here = _get_at(path)
 	if not here is Dictionary or not names is Array or here.keys() == names:
 		return

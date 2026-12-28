@@ -18,6 +18,7 @@ var _drop := {}                    # where it would go
 var _mark: ColorRect
 var _map: Control
 var _shown := ""
+var _made_for := []                # how wide it was, and whether there was room for the small map
 var _every: RefCounted             # all triggers, while none is open
 
 
@@ -40,9 +41,12 @@ func _ready() -> void:
 	_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_mark.visible = false
 	add_child(_mark)
+	# When it is first shown its size changes right after it was filled. Only what depends on the width has to be made anew.
 	resized.connect(func() -> void:
 		if visible:
-			fill.call_deferred())
+			(func() -> void:
+				if _made_for != [room(), has_map()]:
+					fill()).call_deferred())
 
 
 func tools() -> Array:
@@ -67,8 +71,10 @@ func room() -> float:
 
 func fill() -> void:
 	# The window can change its size while this lies behind the map, and the trigger may be gone by then.
+	_made_for = []
 	if size.x < 10.0 or sheet.id != "" and sheet.mission.entry(sheet.id) == null:
 		return
+	_made_for = [room(), has_map()]
 	var before := _scroll.scroll_vertical if _shown == sheet.id else 0
 	_shown = sheet.id
 	sheet.parts.clear(_all)

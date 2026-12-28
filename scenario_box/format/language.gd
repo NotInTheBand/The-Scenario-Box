@@ -45,14 +45,22 @@ func setup(the_english: Dictionary, text_folder: String) -> void:
 ## The languages there are: code -> its name in itself.
 func all() -> Dictionary:
 	var out := {"en": str(english.get("language.name", "English"))}
+	for found in _files():
+		var name = read(found[1]).get("language.name")
+		if name is String and name != "" or not out.has(found[0]):
+			out[found[0]] = name.left(30) if name is String and name != "" else found[0]
+	return out
+
+
+# Every file with a translation of the Box: [[code, path]]. It reads none of them.
+func _files() -> Array:
+	var out := []
 	for place in [folder, own.path_join("box")]:
 		if DirAccess.dir_exists_absolute(place):
 			for file in Array(DirAccess.get_files_at(place)).slice(0, MOST_FILES):
 				var code: String = file.get_basename()
 				if file.get_extension() == "json" and is_code(code) and code != "en":
-					var name = read(place.path_join(file)).get("language.name")
-					if name is String and name != "" or not out.has(code):
-						out[code] = name.left(30) if name is String and name != "" else code
+					out.append([code, place.path_join(file)])
 	return out
 
 
@@ -60,9 +68,10 @@ static func is_code(text) -> bool:
 	return text is String and text.length() <= 12 and RegEx.create_from_string("^[a-z][a-z0-9_]*\\z").search(text) != null
 
 
-## Whether there is one for the player: what they have set, or else what the game speaks. `locale` is such as "pt_BR".
+## Whether there is one for the player: what they have set, or else what the game speaks. `locale` is such as "pt_BR". It runs at every
+## start, so it only looks which files there are.
 func pick(set_to: String, locale: String) -> String:
-	var there := all()
+	var there := ["en"] + _files().map(func(found: Array) -> String: return found[0])
 	if set_to != "auto" and there.has(set_to):
 		return set_to
 	for code in codes(locale):

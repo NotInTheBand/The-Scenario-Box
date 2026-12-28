@@ -44,6 +44,7 @@ var _ended := false
 var _by_itself: RefCounted     # while it plays the players' part, too
 var _outcome := ""
 var _won_after := {}           # side -> when it has won, played through
+var _of_through := []         # what "Play it through" let happen: a new press doesn't build upon it
 var _before_through := {}      # the plan as the maker had it, for the turn of the other side
 var _shows := []               # what the run shows about the mission: {text, colour, weight, id, at}
 var _idle: RefCounted           # a second run in which the players do nothing
@@ -295,6 +296,9 @@ func to_start() -> void:
 func play_through(whose := "") -> void:
 	play(false)
 	if whose == "":
+		# After a change in the mission or another choice, the last one's way would be in the way of this one.
+		plan.then = plan.then.filter(func(x: Dictionary) -> bool: return not _of_through.any(func(one: Dictionary) -> bool: return is_same(one, x)))
+		_of_through = []
 		_before_through = plan.duplicate(true)
 		_won_after = {}
 	elif not _before_through.is_empty():
@@ -534,7 +538,9 @@ func _step() -> void:
 		return
 	run.step()
 	if _by_itself != null:
+		var had: int = plan.then.size()
 		_by_itself.go_on(plan)
+		_of_through.append_array(plan.then.slice(had))
 	if run.t - _tracked >= TRACK_EVERY:
 		_tracked = run.t
 		for n in run.groups:
@@ -1284,7 +1290,7 @@ func why_in_words(w: Dictionary, is_over := false) -> Array:
 			text = look.say("map.last.waited", {"what": text.left(1).to_lower() + text.substr(1) if c.condition.has("after") else text})
 		var counts: bool = not is_over or ["after", "at_least", "at_most", "half"].any(func(key: String) -> bool: return c.condition.has(key))
 		if counts and c.has("have") and not c.have is Dictionary and not c.have is Array and not c.have is bool:
-			text += ". " + _say("was" if is_over else "now", {"have": look.clock(c.have) if c.condition.has("after") else mission.shown("", str(int(c.have)) if c.have is float and c.have == floorf(c.have) else c.have)})
+			text += ". " + _say("was" if is_over else "now", {"have": look.clock(c.have) if c.condition.has("after") else _holder(c.have) if c.condition.has("vacant") or c.condition.has("held") else mission.shown("", str(int(c.have)) if c.have is float and c.have == floorf(c.have) else c.have)})
 		out.append(text)
 	if out.is_empty() and w.has("held_needs"):
 		out.append(_say("held", {"now": look.clock(w.held), "needs": look.clock(w.held_needs)}))
@@ -1359,6 +1365,11 @@ func play_here() -> void:
 	window.play_it(str(plan.chosen.get("difficulty", "normal")), {"from": run.moment(), "chosen": plan.chosen.duplicate()})
 
 
+# Who has a post, by name.
+func _holder(who: Variant) -> String:
+	return mission.title("people." + str(who)) if mission.entry("people." + str(who)) != null else _say("post_empty")
+
+
 func _set_travel(text: String) -> void:
 	if text.strip_edges() == "":
 		plan["travel"] = "distance"
@@ -1378,7 +1389,8 @@ func _offer_picks(near: Rect2, picks: Array) -> void:
 	var all := []
 	for one in picks:
 		for word in one.of:
-			var ticked: bool = plan.chosen.get(one.value, "normal" if one.value == "difficulty" else null) == word
+			var usual: Variant = "normal" if one.value == "difficulty" else mission.value_of(one.value).get("start")
+			var ticked: bool = window.parts.same(plan.chosen.get(one.value, usual), word)
 			all.append([[one.value, str(word)], mission._called(one.of[word], str(word)), _say("picked") if ticked else "", one.name])
 	_choose(near, all, func(pick: Array) -> void:
 		plan.chosen[pick[0]] = pick[1]

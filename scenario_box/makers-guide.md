@@ -44,7 +44,7 @@ New person makes somebody who can speak. To put them on the field alone, press P
 
 Choose size, season and how many towns there are, then press Roll a map until you like one. Realistic autumn, in newer versions of Defilade, comes with lakes and mountains. When you change a setting, a new map comes by itself. Above the map stands what it is good for, such as holding a bridge or an ambush on a road: press it to see where. The same stands beside your map later, on the right while nothing is chosen, and it changes with what you build. The maps you have seen stay in the row at the bottom, so you can go back to one, also when you come back to this page later. If you know the code of a map from the game, type it on the left.
 
-Day or dusk can be changed at any time, on the right while nothing is chosen, and no land moves. Dusk is as dark as it gets, and it stays like that for the whole battle: nobody can play a black night. Men see a little less far then, about a fifth, and tanks and snipers with thermal sights hardly notice it.
+Day or dusk can be changed at any time, on the right while nothing is chosen, under Map and under Mission, and no land moves. Dusk is as dark as it gets, and it stays like that for the whole battle: nobody can play a black night. Men see a little less far then, about a fifth, and tanks and snipers with thermal sights hardly notice it.
 
 What to look for:
 
@@ -167,7 +167,7 @@ A goal is what the player sees as their task. When all goals that are needed are
 
 | Take | Get into an area and have it to yourself. |
 | Hold | Keep an area for some time. |
-| Reach | Somebody has to get there. For a rescue or a convoy, say who. |
+| Reach | Somebody has to get there. For a rescue or a convoy, say who. For a way out, take Get everybody to a place: then all whom the players lead have to be there. |
 | Destroy | A group has to be gone. |
 | Survive | Stay alive for some time. |
 | Keep alive | A person or a group must not die. |
@@ -181,7 +181,7 @@ The quick way: choose an area, a group or a person on the map and press G. New g
 - Whoever has to be brought somewhere can be lost on the way. New goal puts a trigger beside such a goal that lets it fail then, and you can change what happens there.
 - If enemies come once a goal is reached, there has to be another goal after it. With the last one the mission is won, before anybody arrives.
 - If a choice of the players makes a goal pointless, take it away with the step Take a goal away. It leaves the list without a red cross and doesn't count.
-- Not needed to win makes a bonus. It is for players who want more, so don't tell them how.
+- Not needed to win makes a bonus. It is for players who want more, so don't tell them how. Several goals that belong together, such as those of a rescue, become one bonus at once: choose them with Ctrl and answer Needed to win with No.
 
 ## Triggers
 <!-- here: triggers -->
@@ -196,7 +196,7 @@ The quick way: choose a group, a person or an area on the map, press T, choose w
 
 To free one prisoner, click the map with the right mouse button and choose the soldiers of the player's side, then One person with a name. Press G and take the first line: Players have to free them and bring them to safety. Say where that is, and the goals and the trigger are made. Then put enemies beside them. Whoever is that near stays and guards them.
 
-A right click on a building offers a goal with it and what happens there. The small area for it comes by itself.
+A right click on a building offers a goal with it and what happens there. The small area for it comes by itself. Give it a name of your own, such as The radio house: the goal, the triggers and the button that the editor made follow it, and what you have worded yourself stays.
 
 For a raid, click an area, press G and choose that players have to blow it up. A button lets them set the charge, and it counts down while they run. If a building stands there, it comes down, and the goal also counts when a tank shoots it down. Without the button, choose that they have to destroy the buildings there. G on an enemy group makes an extra goal of staying unseen, and G on a group of the players one of losing nobody. Both count as done at the end if nothing went wrong.
 
@@ -277,14 +277,14 @@ A role is a place for one player: who they are, which groups they lead, and what
 - **Play as this role** starts the battle with you in it, so you can try each side of a mission for several people by yourself.
 - For players against each other, open the settings of the mission and let a player lead the other side, too. It gets a role by itself. Then each side needs a goal, and a new goal asks whose it is. **Play it through** in the dry run shows for one side after the other that it can win.
 - Say what happens if nobody takes a role. Another player can lead its groups, the game's AI can, or they aren't there.
-- A choice asks what the player brings along. Under each answer you add the groups that are only there if it was picked.
+- A choice asks what the player brings along. Under each answer you add the groups that are only there if it was picked. **A new one, placed on the map** makes one right there. A trigger can ask for the answer, too.
 
 ## Posts
 <!-- here: posts -->
 
 A post is a command with an order of people. When the one who holds it is out, the next one takes over after a while. Under it stand the groups that wait for orders in the meantime, if you want that.
 
-Use one when the enemy should lose their head for a moment after the player has found their commander. Everybody who can hold a post has to be a soldier on the field.
+Use one when the enemy should lose their head for a moment after the player has found their commander. Everybody who can hold a post has to be a soldier on the field. **Add somebody** also offers one man of each squad: give him a name, and the squad has its officer. **When this…** says what happens when the post loses its holder, or when the next one takes over.
 
 ## The briefing
 <!-- here: briefing -->
@@ -304,6 +304,8 @@ The map shows the start of the player, the goals and the places that you name he
 
 Every mission can be won or lost, and there are words for both. Write your own, and say what became of the people in the story. New ending makes another one, which a trigger can choose: "Won, but the bridge is gone". What players read then can be written right beside the step that ends the battle.
 
+Press When it ends like this… beside an ending of your own, and say what has to happen. For a better victory with an extra goal, ask there for the last goal, open the trigger, and add the extra one under Add a condition. If both are done, players see your ending, and otherwise the usual one.
+
 With nothing chosen, the right side says whether the goals or a trigger end the mission, and what happens when the player has nobody left.
 
 ## Easy, normal and hard
@@ -320,10 +322,10 @@ Players pick the difficulty before the battle. Normal is what you built. What ea
 ## Several missions in a row
 <!-- here: campaign -->
 
-A campaign begins with the mission that is open. Add the next mission makes a second one, on the same map or on another, for the same players. Tick who is in it again: on the same map they come with their group. Under Campaign you see all of them, and Open takes you from one to the other.
+A campaign begins with the mission that is open. Add the next mission makes a second one, on the same map or on another, for the same players. Tick who is in it again: on the same map they come with their group, and the players' other groups can come, too. They stand where they began, so move them to where the story goes on. Under Campaign you see all of them, and Open takes you from one to the other.
 
 - Each ending leads somewhere: to another mission, to the same one again, or to the end. Another way makes it depend on an ending of your own or on what is remembered.
-- What is remembered goes from mission to mission. One mission sets "Bridge stands" with a trigger, and a later one asks it, like any switch of its own. A goal that isn't needed to win is quicker: press Whether it was reached, open the later mission, and choose with What it changes here what happens then, such as more soldiers.
+- What is remembered goes from mission to mission. One mission sets "Bridge stands" with a trigger, and a later one asks it, like any switch of its own. A goal that isn't needed to win is quicker: press Whether it was reached, open the later mission, and choose with What it changes here what happens then, such as more soldiers. That also works for a goal such as "Keep Anna alive", which holds until it fails.
 - Who stays dead has the people whose death counts. Whoever is ticked there and falls isn't in the missions after it.
 
 To try it, play the first mission with Play it or in the dry run. When it ends, you can go on with the next one, which knows what happened before. To try a later mission alone, open it and choose under Try it as if what is remembered and who is dead.
@@ -440,13 +442,16 @@ You have a mission. These make it a better one, the easiest first:
 4. **Somebody with a name.** A commander on the other side is worth more than twenty men.
 5. **A choice.** A talk can end with a question, and Then… beside each answer says what follows.
 
-The half-finished missions show the first four. Begin one and look at its triggers:
+The half-finished missions show the first four, and more. Begin one and look at its triggers:
 
 | Take the village | A counter-attack after the first goal |
 | Hold the crossroads | Waves, and an end by time |
 | Bring the trucks through | Vehicles on a route that stop and go on |
 | Bring them home | Men who join the player |
 | Find the commander | A named man, guards who notice, a switch |
+| Attack with a tank | A clock, shells, and a counter-attack |
+| As long as you can | Waves without an end, and a count of them |
+| A town for two | Two players against each other |
 
 Each scenario on the first page has a small map of where it happens. On your own, dots show the groups. A map of the game appears there once you have looked at it on this PC.
 
@@ -454,4 +459,4 @@ Beside each of your own scenarios are two small buttons. One makes a copy, to tr
 
 Above the missions of a campaign stands Copy all. It copies the whole campaign, with every mission, the ways between them, the people, the sounds and the dry runs. The copy lies under Yours at once, with a name of its own, and what you change there leaves the first one as it was. The button beside a single mission copies only that one, and it belongs to no campaign then.
 
-The Demo Missions are there to learn from. On the Scenarios page, choose one and press Open a copy in the editor. They also stand on the editor's first page. Your copy opens at its mission: click a group or a trigger to see how it's done, change something, and press Play it. The demo itself stays as it is. For a first look take The Quiet Road, which is the smallest.
+The Demo Missions are there to learn from. On the Scenarios page, choose one and press Open a copy in the editor. They also stand on the editor's first page. Your copy opens at its mission. On the right stands what the demo shows, with a few things to look at and one or two to change first: press one, and it is chosen, with what to notice about it. Next leads on, and the cross takes these hints away. Its triggers lie in folders, so you can see which belong together. Change something, and press Play it. The demo itself stays as it is. For a first look take The Quiet Road, which is the smallest.

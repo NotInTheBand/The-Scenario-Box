@@ -1,0 +1,82 @@
+{
+  "ambush": {
+    "look": ["groups.ambushers", "events.now", "events.ambushers_found", "events.reserve"],
+    "try": ["events.away", "groups.reserve"]
+  },
+  "last_stand": {
+    "look": ["events.first", "events.shells_north", "events.bell", "groups.relief"],
+    "try": ["values.shells", "talks.opening"]
+  },
+  "convoy": {
+    "look": ["groups.infantry", "events.contact", "places.road_to_town", "events.wait_here"],
+    "try": ["groups.raiders", "events.road_open"]
+  },
+  "borrowed_tank": {
+    "look": ["groups.marigold", "groups.hunters", "events.goes", "goals.tank_back"],
+    "try": ["events.opening", "groups.rockets"]
+  },
+  "he_knows_where": {
+    "look": ["events.hide_him", "events.listen", "events.gives_up"],
+    "try": ["groups.dorns", "events.opening"]
+  },
+  "one_more_trip": {
+    "look": ["events.truck_goes", "events.truck_there", "events.truck_back", "events.away"],
+    "try": ["groups.helpers", "groups.storm"]
+  },
+  "cold_engine": {
+    "look": ["groups.stranded", "talks.found", "events.loading", "events.patrol_comes"],
+    "try": ["groups.patrol"]
+  },
+  "sallow_bridge": {
+    "look": ["goals.man_north", "own_steps.truck_is_through", "talks.sima", "events.they_blow_it"],
+    "try": ["events.trucks_come", "groups.first_company"]
+  },
+  "last_truck": {
+    "look": ["events.column_two_calls", "talks.choice", "events.they_wait", "own_steps.mortars_fire"],
+    "try": ["values.shells", "groups.false_column"]
+  },
+  "radio_silence": {
+    "look": ["events.somebody_sees_them", "events.noise", "events.alarm", "events.he_is_caught"],
+    "try": ["groups.patrol", "groups.reserve"]
+  },
+  "house_call": {
+    "look": ["groups.ambulance", "events.village_clear", "events.smoke_school", "events.home"],
+    "try": ["values.smoke_left", "groups.pursuit"]
+  },
+  "three_minutes_late": {
+    "look": ["events.trucks_line_up", "talks.fork", "events.block_falls", "events.whistle"],
+    "try": ["events.opening", "groups.block"]
+  },
+  "their_frequency": {
+    "look": ["own_steps.charge", "events.voice_guns", "events.reserve_wakes", "events.one_is_left"],
+    "try": ["values.risk", "groups.reserve"]
+  },
+  "hold_your_fire": {
+    "look": ["events.who_is_here", "events.guns_fire", "events.somebody_calls", "events.last_attack"],
+    "try": ["values.guns_silent", "values.come_again"]
+  },
+  "until_morning": {
+    "look": ["events.night", "own_steps.warn", "own_steps.a_small_thing", "own_steps.drive_out"],
+    "try": ["groups.east_1", "places.west_way"]
+  },
+  "on_three": {
+    "look": ["events.seen_by_mast", "events.mast_by_mole", "events.on_three", "events.the_officer"],
+    "try": ["events.somebody_counts", "groups.mast_guards"]
+  },
+  "nine_loads": {
+    "look": ["events.truck_1_loads", "own_steps.signs", "events.more_time_is_asked", "events.the_bridge_goes_up"],
+    "try": ["events.second_attack"]
+  },
+  "three_bells": {
+    "look": ["events.points", "own_steps.ring", "events.west_men_early", "events.west_goes_on_without"],
+    "try": ["events.a_bell_counts_double", "groups.west_squad_4"]
+  },
+  "the_fox": {
+    "look": ["seats.fox", "own_steps.fox_signs", "events.somebody_was_seen", "events.fox_lies"],
+    "try": ["own_steps.close_the_roads", "groups.first_double"]
+  },
+  "three_lines": {
+    "look": ["own_steps.fight_for", "events.line_1_falls", "own_steps.next_line", "events.kit_calls"],
+    "try": ["events.second_try", "groups.gift_east_tank"]
+  }
+}

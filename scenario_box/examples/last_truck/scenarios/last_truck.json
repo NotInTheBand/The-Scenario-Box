@@ -1,6 +1,7 @@
 {
   "format": 1,
   "version": "0.1",
+  "desk": { "demo": "last_truck" },
   "title": "@last_truck.title",
   "about": "@last_truck.about",
   "minutes": 13,
@@ -318,6 +319,7 @@
   },
   "own_steps": {
     "mortars_fire": {
+      "name": "The mortars fire at a place",
       "folder": "Own steps",
       "blanks": { "at": "place" },
       "do": [
@@ -387,6 +389,7 @@
       "do": [{ "use": "mortars_fire", "at": "south_field" }]
     },
     "column_two_calls": {
+      "name": "Column Two calls, and lies",
       "folder": "A false friend",
       "when": { "any": [{ "all": [{ "after": "2:30" }, { "half": "scouts" }] }, { "after": "3:45" }] },
       "note": "The column gives itself away about a minute after it appears, before it reaches the farm",
@@ -428,6 +431,7 @@
       "do": [{ "set": "aboard", "to": 15 }, { "talk": "choice" }]
     },
     "they_wait": {
+      "name": "They wait for the last four",
       "folder": "Wait or leave, a choice",
       "when": { "value": "waiting" },
       "do": [
@@ -453,6 +457,7 @@
       ]
     },
     "they_leave": {
+      "name": "They leave now",
       "folder": "Wait or leave, a choice",
       "when": { "value": "leaving" },
       "do": [{ "talk": "we_go" }, { "set": "trucks_go", "to": true }]

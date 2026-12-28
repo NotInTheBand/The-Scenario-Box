@@ -61,6 +61,7 @@ func _fill_now() -> void:
 	if window.fill_helper_side(_all):
 		return
 	window.last_try.fill(_all)
+	window.lesson.fill(_all)
 	window.first_steps.fill(_all)
 	if desk.work == "mission":
 		mission_details.fill(_all)
@@ -128,10 +129,8 @@ func _map() -> void:
 	if window.view.half > 0.0:
 		_all.add_child(look.label(desk.say("info.size", {"km": "%.2f" % (window.view.half * 0.002)}), 13, look.SOFT))
 		_good_for()
-	if desk.map_data.in_light(code, true) != "":
-		var light: Control = parts.choice([[false, desk.say("light.day_short")], [true, desk.say("light.dusk_short")]], desk.map_data.is_dusk(code), window.set_dusk, true)
-		light.tooltip_text = desk.say("light.tip")
-		_all.add_child(parts.pair(desk.say("light.title"), light))
+	if window.has_light():
+		_all.add_child(window.light_row())
 	var row: HFlowContainer = look.flow(6)          # longer words stand below one another
 	row.add_child(parts.button(desk.say("info.other" if code != "" else "pick.title"), window.open_picker))
 	if code != "":

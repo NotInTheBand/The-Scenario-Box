@@ -221,6 +221,8 @@ func _mission() -> void:
 			_lists()
 		return _keys()
 	_all.add_child(parts.note(mission.read(s.get("about", "")), func(text: String) -> void: desk.edits.set_part(["about"], text if text != "" else null), say("mission.about"), 300))
+	if window.has_light():
+		_all.add_child(window.light_row())
 	var minutes: float = s.minutes if s.get("minutes") is float or s.get("minutes") is int else 20.0
 	_all.add_child(parts.pair(say("mission.minutes"), parts.number(minutes, 1, 600, 1, func(now: float) -> void: desk.edits.set_part(["minutes"], int(now)))))
 	var by_events: bool = s.get("ends_by") is String and s.ends_by == "events"
@@ -314,6 +316,8 @@ func _several() -> void:
 		_all.add_child(parts.button(say("lists.make"), func() -> void: _new_list(all_groups), "plus", say("lists.about")))
 	if desk.chosen.all(func(id: String) -> bool: return mission.row_of(id) == "triggers"):
 		_triggers_together()
+	if desk.chosen.all(func(id: String) -> bool: return mission.part_of(id) == "goals"):
+		_goals_together()
 	_all.add_child(look.gap(4))
 	if desk.chosen.all(func(id: String) -> bool: return mission.part_of(id) != "seats"):
 		_all.add_child(parts.button(say("menu.duplicate"), window.duplicate_chosen))
@@ -336,6 +340,12 @@ func _triggers_together() -> void:
 				_change_all(func(_e: Dictionary) -> Dictionary: return {"stage": to if to != "" else null})))
 	if window.same_for.can(desk.chosen):
 		_all.add_child(parts.button(say("same_for.open"), window.same_for.open, "plus", say("same_for.tip")))
+
+
+# Three goals that come together, such as those of a rescue, are often one bonus.
+func _goals_together() -> void:
+	_tall(say("goal.needed"), parts.choice([[true, say("yes")], [false, say("no")]], _in_common(func(e: Dictionary) -> Variant: return not mission._yes(e.get("optional"))), func(on: bool) -> void:
+		_change_all(func(_e: Dictionary) -> Dictionary: return {"optional": null} if on else {"optional": true, "once_open": null})))
 
 
 # What all chosen groups have alike, or null if they differ. `what` gives it for one of them.
@@ -526,7 +536,7 @@ func _group(e: Dictionary) -> void:
 	_buttons()
 
 
-# What brings a group that comes later. Without a trigger the question for it stands right here.
+# What brings a group or goal that comes later. Without a trigger the question for it stands right here.
 func _comes_when() -> void:
 	var by: Array = window.quick.senders_of(_id)
 	for id in by.slice(0, 3):
@@ -536,8 +546,8 @@ func _comes_when() -> void:
 		to.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		_tall(say("comes.when"), to)
 	if by.is_empty():
-		var group := _id
-		var ask: Button = blank.chip({"spot": "", "field": "", "kind": "when", "value": null}, func(chip: Button) -> void: window.quick.ask_when(group, chip.get_global_rect()), 14)
+		var late := _id
+		var ask: Button = blank.chip({"spot": "", "field": "", "kind": "when", "value": null}, func(chip: Button) -> void: window.quick.ask_when(late, chip.get_global_rect()), 14)
 		ask.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		ask.custom_minimum_size.y = 30
 		_pair(say("comes.when"), ask)
@@ -601,22 +611,28 @@ func _join(now: Array) -> void:
 
 
 func _new_person() -> void:
-	var group := _id
+	desk.take_tool("", "")          # the unit that was just placed: the next click means the person
+	mission._as_one(say("do.add", {"what": say("one.person")}), func() -> void:
+		var made := _person_in(_id, say("new.person_name"), say("one.person"))
+		if made != "":
+			desk.choose.call_deferred([made])
+			window._details.focus_name.call_deferred())
+
+
+# Makes one of this group's men somebody with a name. Gives the id, or "" when there is no more room.
+func _person_in(group: String, called: String, file_name: String) -> String:
 	var e: Dictionary = mission.entry(group)
 	var people: Array = e.people.duplicate() if e.get("people") is Array else []
-	var person := {"name": say("new.person_name"), "side": e.get("side"), "soldier": true}
+	var person := {"name": called, "side": e.get("side"), "soldier": true}
 	# Beside vehicles there is no man who could be the person, so one comes along.
 	if e.get("units") is Array and not e.units.is_empty() and e.units.all(mission.is_vehicle):
 		person["class"] = "rifles"
-	desk.take_tool("", "")          # the unit that was just placed: the next click means the person
-	mission._as_one(say("do.add", {"what": say("one.person")}), func() -> void:
-		var made: String = mission.add("people", person, say("one.person"))
-		if made == "":
-			desk.tell(desk.edits.why)
-			return
-		mission.change(group, {"people": people + [mission.name_of(made)]})
-		desk.choose.call_deferred([made])
-		window._details.focus_name.call_deferred())
+	var made: String = mission.add("people", person, file_name)
+	if made == "":
+		desk.tell(desk.edits.why)
+		return ""
+	mission.change(group, {"people": people + [mission.name_of(made)]})
+	return made
 
 
 ## An order with another word keeps only what still fits.
@@ -1282,6 +1298,8 @@ func _goal(e: Dictionary) -> void:
 	_tall(say("goal.needed"), parts.choice([["yes", say("yes")]] + ([["once", say("goal.once_open")]] if mission._yes(e.get("waits")) or mission._yes(e.get("once_open")) else []) + [["no", say("no")]],
 		"no" if mission._yes(e.get("optional")) else ("once" if mission._yes(e.get("once_open")) else "yes"), func(how: String) -> void: _change({"optional": true if how == "no" else null, "once_open": true if how == "once" else null})))
 	_tall(say("goal.opens"), parts.choice([[false, say("goal.at_start" if not e.get("after") is String else "goal.at_once_after")], [true, say("goal.by_trigger")]], mission._yes(e.get("waits")), func(on: bool) -> void: _change({"waits": true} if on else {"waits": null, "once_open": null})))
+	if mission._yes(e.get("waits")):
+		_comes_when()
 	if window.missions.is_there() and mission._yes(e.get("optional")):
 		var kept: String = window.missions.kept_by(_id)
 		if kept == "":
@@ -1405,6 +1423,9 @@ func _ending(e: Dictionary) -> void:
 	_tall(say("ending.voice"), voice)
 	if not usual:
 		_all.add_child(look.paragraph(say("ending.about"), 5, 13, look.FAINT))
+		var leads: Button = parts.button(say("ending.leads"), Callable(), "plus")
+		leads.pressed.connect(func() -> void: window.quick.ask_what_happens(leads.get_global_rect(), {"end": mission.name_of(_id)}))
+		_all.add_child(leads)
 	_note_free_buttons()
 
 
@@ -1477,6 +1498,7 @@ func _post(e: Dictionary) -> void:
 	_all.add_child(look.paragraph(say("post.about"), 5, 13, look.FAINT))
 	_tall(say("one.side"), parts.choice(window.side_choices(), e.get("side"), func(now: String) -> void: _change({"side": now})))
 	var held: Array = e.held_by if e.get("held_by") is Array else []
+	var post := _id
 	var made: VBoxContainer = look.column(4)
 	for i in mini(held.size(), 20):
 		var row: HBoxContainer = look.row(4)
@@ -1501,15 +1523,31 @@ func _post(e: Dictionary) -> void:
 		made.add_child(row)
 	var more: Button = parts.button(say("post.add"), Callable(), "plus")
 	var others: Array = mission.options("person").filter(func(o: Array) -> bool: return not o[0] in held and parts.same(mission.side_of("people." + str(o[0])), e.get("side")))
+	# Whoever makes a post mostly has only squads so far. So one of their men can become somebody with a name here.
+	var squads: Array = mission.ids("groups").filter(func(g: String) -> bool: return parts.same(mission.side_of(g), e.get("side"))).slice(0, 40)
+	others.append_array(squads.map(func(g: String) -> Array: return [g, say("post.one_of", {"who": mission.title(g)}), "", say("post.new_one")]))
 	more.disabled = others.is_empty() or held.size() >= int(mission.words.get("limits", {}).get("people_in_post", 6))
 	more.tooltip_text = say("post.no_people") if others.is_empty() else ""
-	more.pressed.connect(func() -> void: blank.choose_from(more.get_global_rect(), others, say("list.search"), func(now: String) -> void: mission.set_holders(_id, held + [now])))
+	more.pressed.connect(func() -> void: blank.choose_from(more.get_global_rect(), others, say("list.search"), func(now: String) -> void:
+		if mission.part_of(now) != "groups":
+			mission.set_holders(_id, held + [now])
+			return
+		window.ask_for_text(say("here.person_name"), "", say("ok"), func(called: String) -> void: _new_holder(post, now, called, held))))
 	made.add_child(more)
 	_tall(say("post.held_by"), made)
 	_blank(say("post.takes"), "time", e.get("takes"), func(now: Variant) -> void: _change({"takes": now}), true, "0:20")
 	_blank(say("post.leads"), "groups", e.get("leads"), func(now: Variant) -> void: _change({"leads": now if now is Array and not now.is_empty() else null}), true, say("post.no_groups"))
 	_tall(say("post.vacant"), parts.choice([["go_on", say("post.go_on")], ["hold", say("post.hold")]], e.get("while_vacant", "go_on"), func(now: String) -> void: _change({"while_vacant": now if now != "go_on" else null})))
 	_note_free_buttons()
+
+
+func _new_holder(post: String, group: String, called: String, held: Array) -> void:
+	if called.strip_edges() == "" or mission.entry(post) == null or mission.entry(group) == null:
+		return
+	mission._as_one(say("do.add", {"what": say("one.person")}), func() -> void:
+		var person := _person_in(group, called.strip_edges().left(48), called)
+		if person != "":
+			mission.set_holders(post, held + [mission.name_of(person)]))
 
 
 func _unit_type(e: Dictionary) -> void:

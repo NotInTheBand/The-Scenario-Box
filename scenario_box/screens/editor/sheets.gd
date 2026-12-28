@@ -282,6 +282,10 @@ func _panel(id: String, into: VBoxContainer = _all) -> VBoxContainer:
 	box.gui_input.connect(func(event: InputEvent) -> void:
 		if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
 			sheet.window._let_go()
+			# Several at once, as in the list on the left.
+			if event.button_index == MOUSE_BUTTON_LEFT and (event.ctrl_pressed or event.shift_pressed):
+				(sheet.window.choose_up_to if event.shift_pressed else sheet.desk.choose_also).call_deferred(id)
+				return
 			sheet.desk.choose.call_deferred([id])
 			if event.button_index == MOUSE_BUTTON_RIGHT:
 				sheet.window.open_entry_menu.call_deferred(box.get_global_transform() * event.position))

@@ -79,6 +79,11 @@ func say_line(stream: AudioStream, by := "near", from := 0.0, with_battle := tru
 	return true
 
 
+## How long a recording is, in seconds, without what "clips" cut off.
+static func heard_of(stream: AudioStream) -> float:
+	return minf(stream.get_meta("to", INF), stream.get_length()) - stream.get_meta("from", 0.0)
+
+
 ## The noises of a line (noises.gd), in place of a recording. After a pause they go on where the text is.
 func say_noises(stream: AudioStream, by := "near", with_battle := true) -> bool:
 	if volumes.noises <= 0.0 or not say_line(stream, "near", 0.0, with_battle):

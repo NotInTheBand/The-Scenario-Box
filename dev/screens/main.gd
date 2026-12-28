@@ -840,7 +840,12 @@ func _sounds() -> void:
 		seat = "first", alone = true, plan = {}, units = {},
 		people = {hale = {name = "Capt. Hale", side = "west", picture = "media/low.png"}, orlov = {name = "Sgt. Orlov", side = "west", soldier = true, picture = "media/high.png"}},
 		words = func(text: String) -> String: return text,
-		sound = func(file: String) -> AudioStream: return media.sound_from(FileAccess.get_file_as_bytes(files.path_join(file))),
+		sound = func(file: String) -> AudioStream:
+			var made: AudioStream = media.sound_from(FileAccess.get_file_as_bytes(files.path_join(file.replace("trimmed", "calm"))))
+			if made != null and file.contains("trimmed"):
+				made.set_meta("from", 2.0)
+				made.set_meta("to", 3.5)
+			return made,
 		picture = func(file: String) -> Texture2D: return ImageTexture.create_from_image(Image.load_from_file(files.path_join(file)))}
 	var sound: Node = screens.sound
 	screens.begin_scenario(play)
@@ -887,6 +892,12 @@ func _sounds() -> void:
 	_check("and goes on with it", not sound._voice.stream_paused)
 	screens.show({m = "line_end", talk = "a", line = 1, cut = true})
 	_check("a skipped line falls silent", not sound.is_talking())
+	screens.show(line.merged({voice = "media/trimmed.ogg", seconds = 1.8}, true))
+	_check("a trimmed recording begins where it was cut", sound.is_talking() and absf(sound.voice_at() - 2.0) < 0.1)
+	screens.show({m = "line_end", talk = "a", line = 1, cut = true})
+	screens.show(line.merged({voice = "media/trimmed.ogg", seconds = 0.7}, true))
+	_check("and whoever comes later hears the rest of what is left", sound.is_talking() and absf(sound.voice_at() - 2.8) < 0.1)
+	screens.show({m = "line_end", talk = "a", line = 1, cut = true})
 	screens.show(line.merged({voice = "media/gone.ogg"}, true))
 	_check("without its file a line is only read", not sound.is_talking() and screens._talk._line_words.visible)
 	screens.show({m = "line_end", talk = "a", line = 1, cut = true})
@@ -900,7 +911,7 @@ func _sounds() -> void:
 	screens.show(line)
 	_check("without subtitles its words stay away", sound.is_talking() and not screens._talk._line_words.visible)
 	await _shot("26-line-without-subtitles")
-	_check("but are kept under what was said", screens._said_so_far.size() == 3)
+	_check("but are kept under what was said", screens._said_so_far.size() == 5)
 	sound.stop_line()
 	sound.line_over.emit()
 	_check("and come back once it is over", screens._talk._line_words.visible)

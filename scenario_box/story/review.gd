@@ -12,7 +12,7 @@ const MOST_QUIET := 3            # the longest ones
 # What keeps players busy without a word: a fight, or somebody who has noticed them.
 const FIGHTS := ["lose", "kill", "wipe_out", "notice", "shot", "wound", "capture", "ruin"]
 const SHOWN := ["line", "card", "ask", "goal", "answered", "end"]
-const DONE := ["mark", "look", "show", "explode", "fire", "smoke", "collapse", "music"]
+const DONE := ["mark", "look", "show", "explode", "fire", "smoke", "collapse", "music", "next_track", "music_loudness"]
 
 
 ## [{from, to}] in seconds, the longest first: nothing said, shown or fought about. `plan` is what the run let happen.

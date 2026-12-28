@@ -27,6 +27,12 @@ var _said_at := 0.0                  # when they began, by the battle's clock
 var _music: AudioStreamPlayer        # the one that plays or comes
 var _file := ""
 var _quiet := 0.0                    # 0 to 1: how far the others have gone down for somebody who speaks
+var let_gone := 0                    # how often everything was stopped, so that music.gd doesn't take it for the end of a track
+var _part := Vector2(0.0, INF)       # what is heard of the file, in seconds: "clips" in pack.json can cut off its ends
+var _turns := false
+var _level := 1.0                    # what the story has made of the music's loudness
+var _level_to := 1.0
+var _level_speed := 0.0              # in a second
 var _chime: AudioStreamPlayer
 var _chimed := -10.0                 # when, in seconds of the computer's clock
 
@@ -118,18 +124,20 @@ func _line_is_over() -> void:
 
 # --- Music -------------------------------------------------------------------------------------------
 
-## In place of what plays now, or silence with null. The same `file` again just goes on. `loudness` from 1 to 100.
-func play_music(stream: AudioStream, file := "", loudness := 100.0, once := false, fade := 2.0) -> void:
-	if stream != null and _music != null and file == _file:
-		return
-	_file = file if stream != null else ""
+## In place of what plays now, or silence with null. `loudness` from 1 to 100. `turns`: round and round, without a gap.
+## `fade`: how long the change takes. `from`: seconds into it. Which file comes when is worked out in music.gd.
+func play_music(stream: AudioStream, file := "", loudness := 100.0, turns := false, fade := 2.0, from := 0.0) -> void:
 	if _music != null:
 		_fade(_music, SILENT, fade, true)
 		_music = null
+	_file = ""
 	if stream == null:
 		return
+	_file = file
 	_make_channels()
-	_music = _player(looped(stream) if not once else stream, CHANNELS.music)
+	_music = _player(stream.duplicate(), CHANNELS.music)       # its own, so that nobody else's begins to turn
+	_part = _part_of(stream)
+	music_turns(turns)
 	var mine := _music
 	_music.finished.connect(func() -> void:
 		if _music == mine:
@@ -137,8 +145,62 @@ func play_music(stream: AudioStream, file := "", loudness := 100.0, once := fals
 			_file = ""
 		_remove(mine))
 	_music.volume_linear = SILENT
-	_music.play()
+	_music.play(_part.x + from)
 	_fade(_music, clampf(loudness, 1.0, 100.0) / 100.0 * gain_of(stream), fade, false)
+
+
+## Whether what plays begins again by itself. Also while it plays.
+func music_turns(yes: bool) -> void:
+	_turns = yes
+	if _music == null:
+		return
+	var stream := _music.stream
+	if _is_cut():
+		yes = false                      # begins anew in `_process`, or the silence would be heard
+	if stream is AudioStreamWAV:
+		stream.loop_begin = 0
+		stream.loop_end = int(stream.get_length() * stream.mix_rate)
+		stream.loop_mode = AudioStreamWAV.LOOP_FORWARD if yes else AudioStreamWAV.LOOP_DISABLED
+	elif "loop" in stream:
+		stream.loop = yes
+
+
+## Seconds into the track, or -1 when it is over.
+func music_at() -> float:
+	return maxf(_music.get_playback_position() - _part.x, 0.0) if _music != null else -1.0
+
+
+## How long a sound is without what "clips" cut off, in seconds.
+static func length_of(stream: AudioStream) -> float:
+	var part := _part_of(stream)
+	return maxf(part.y - part.x, 0.0)
+
+
+static func _part_of(stream: AudioStream) -> Vector2:
+	return Vector2(stream.get_meta("from", 0.0), minf(stream.get_meta("to", INF), stream.get_length()))
+
+
+func _is_cut() -> bool:
+	return _music != null and (_part.x > 0.0 or _part.y < _music.stream.get_length())
+
+
+## How loud one track is, while it plays.
+func music_loudness(loudness: float, fade: float) -> void:
+	if _music != null:
+		_fade(_music, clampf(loudness, 1.0, 100.0) / 100.0 * gain_of(_music.stream), fade, false)
+
+
+func music_loudness_now() -> float:
+	return _music.volume_linear * 100.0 / gain_of(_music.stream) if _music != null else 0.0
+
+
+## How loud all of the scenario's music is for now, from 0 to 1. The player's own volume comes on top.
+func music_level(level: float, fade := 0.0) -> void:
+	_level_to = clampf(level, 0.0, 1.0)
+	_level_speed = absf(_level_to - _level) / fade if fade > 0.0 else 0.0
+	if _level_speed == 0.0:
+		_level = _level_to
+		_set_volumes()
 
 
 ## The file of the music that plays now, "" for none.
@@ -185,6 +247,9 @@ func signal_with(stream: AudioStream, urgent := false) -> void:
 # --- Both --------------------------------------------------------------------------------------------
 
 func _process(seconds: float) -> void:
+	if _level != _level_to:
+		_level = move_toward(_level, _level_to, seconds * _level_speed)
+		_set_volumes()
 	if _voice == null and _music == null and _quiet == 0.0:
 		return
 	_since_step += seconds
@@ -197,6 +262,14 @@ func _process(seconds: float) -> void:
 				_voice.seek(clampf(_battle_time - _said_at, 0.0, _voice.stream.get_length() - 0.01))
 		if not still and _voice_end < _voice.stream.get_length() and _voice.get_playback_position() >= _voice_end:
 			_line_is_over()
+	# A little before the end, because a picture can come too late for it.
+	if _is_cut() and _music.get_playback_position() >= _part.y - (0.03 if _turns else 0.0):
+		if _turns:
+			_music.seek(_part.x)
+		else:
+			_remove(_music)
+			_music = null
+			_file = ""
 	var wanted := 1.0 if _voice != null and not _held else 0.0
 	if _quiet != wanted:
 		_quiet = move_toward(_quiet, wanted, seconds * 3.3)
@@ -205,6 +278,7 @@ func _process(seconds: float) -> void:
 
 ## Stops everything and gives the game its list of channels back as it was. Waits for no later frame.
 func let_go() -> void:
+	let_gone += 1
 	for child in get_children():
 		_remove(child)
 	_voice = null
@@ -212,6 +286,8 @@ func let_go() -> void:
 	_chime = null
 	_file = ""
 	_quiet = 0.0
+	_level = 1.0
+	_level_to = 1.0
 	for name_ in CHANNELS.values():
 		var i := AudioServer.get_bus_index(name_)
 		if i > 0:
@@ -276,6 +352,6 @@ func _set_volumes() -> void:
 	for what in SETS:
 		var i := AudioServer.get_bus_index(CHANNELS[what])
 		if i > 0:
-			var now: float = volumes[SETS[what]] / 100.0 * lerpf(1.0, UNDER_VOICES.get(what, 1.0), _quiet)
+			var now: float = volumes[SETS[what]] / 100.0 * lerpf(1.0, UNDER_VOICES.get(what, 1.0), _quiet) * (_level if what == "music" else 1.0)
 			AudioServer.set_bus_mute(i, now <= 0.0)
 			AudioServer.set_bus_volume_linear(i, maxf(now, SILENT))

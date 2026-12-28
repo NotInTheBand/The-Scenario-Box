@@ -253,7 +253,6 @@ Everything works without a recording, because every line can be read. Add voices
 - The list at the top has every line, and says which have no clip yet and which were changed after they were recorded.
 - The loudspeaker beside a line chooses a recording by hand.
 - A person or a role gets a face in its panel on the right. Whoever has none is drawn: the figure comes from their name, so it is the same in talks, briefings and the lobby. "Capt." or "Sgt." in front of a name changes what they wear.
-- Music plays from a moment you choose, or a trigger starts it.
 - Use only what you made yourself or are allowed to share.
 
 ### Voices from ElevenLabs or another program
@@ -270,9 +269,17 @@ You use your own account there. The game connects to nobody: you copy a text, an
 - For one new line later, copy again. Only what is missing or changed goes out.
 - Look up what your plan allows before you share the mission. In December 2026 the free plan was only for things that earn nothing, and wanted "elevenlabs.io" in the title.
 
-### Voices from people
+### Recordings of your own
 
 Copy as a table gives each line with who says it and the name its file should get. A file with that name finds its line by itself, also if you put other lines in between meanwhile.
+
+A phone is good enough. Speak close to it, in a room with curtains or clothes, and save each line as a file of its own. What phones and the Windows recorder save (.m4a) goes in as it is.
+
+- A recording that finds its line loses the silence in front and behind, and becomes about as loud as the others. The file itself never changes.
+- Edit beside a sound shows it from beginning to end. Pull the two lines to where it should begin and end, click to listen from there, and make it louder or softer with the slider. As recorded takes all of it back.
+- Record somebody on the radio plainly. The game makes it sound like a radio.
+- Lines that were recorded once more leave their older files behind. Delete … sounds that nothing uses, under Files, clears them away at once.
+- Recordings that aren't .mp3 or .ogg become .qoa, a fifth of the size, and you hardly hear a difference. Size counts for friends who get the mission from you in the lobby: one sound can have 4 MB, all together 32 MB. That is about half an hour of recordings from a phone.
 
 ### Noises, like in an old game
 
@@ -285,15 +292,16 @@ People can also talk in short noises while their text types itself. You need no 
 
 Each person sounds different by themselves. In a person's panel you can choose another noise and how high it is, and listen to it. A person can also talk in another way than the mission, such as a robot among people with real voices. The loudspeaker beside a line does the same for one line.
 
-### Recordings of your own
+### Music
 
-A phone is good enough. Speak close to it, in a room with curtains or clothes, and save each line as a file of its own. What phones and the Windows recorder save (.m4a) goes in as it is.
+A piece of music plays from a moment you choose, such as the start of the battle, or a trigger starts it with "Play music". "Let a trigger play it" makes that trigger for you: you only choose what has to happen. One piece plays at a time, and it gets softer while somebody speaks.
 
-- A recording that finds its line loses the silence in front and behind, and becomes about as loud as the others. The file itself never changes.
-- Edit beside a sound shows it from beginning to end. Pull the two lines to where it should begin and end, click to listen from there, and make it louder or softer with the slider. As recorded takes all of it back.
-- Record somebody on the radio plainly. The game makes it sound like a radio.
-- Lines that were recorded once more leave their older files behind. Delete … sounds that nothing uses, under Files, clears them away at once.
-- Recordings that aren't .mp3 or .ogg become .qoa, a fifth of the size, and you hardly hear a difference. Size counts for friends who get the mission from you in the lobby: one sound can have 4 MB, all together 32 MB. That is about half an hour of recordings from a phone.
+- Add a track to a piece, and it becomes a queue: its tracks play one after the other, in your order or in another one each time. They can follow at once, blend into each other, or leave a pause. Quiet stretches do a mission good, so a pause of a minute or two is worth a try.
+- Listen plays the whole queue as the battle does. Next track saves you the wait until the end of a track.
+- "Play music" in a trigger changes the piece at once. With "after" it waits until the track that plays now is over, which sounds less abrupt. Several of these line up.
+- With "back" a short piece plays once, and then the one before goes on where it was. That is for a fanfare, or an alarm.
+- "Loudness of the music" makes everything softer for a while, for example before an ambush.
+- All players hear the same, also in another order each time. Whoever joins late or loads a save comes in at about the same place.
 
 ## Switches and counters
 <!-- here: values -->

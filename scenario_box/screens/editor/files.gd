@@ -742,6 +742,11 @@ func put_media(x: Dictionary, replace := false) -> String:
 ## Writes a sound that another part of the editor has made, such as a piece cut out of a longer one. As with `put_media`.
 func add_clip(called: String, bytes: PackedByteArray, replace := false) -> String:
 	var x: Dictionary = media_reader.look_through(bytes)
+	if x.why == "" and x.kind == "wav":
+		x.kind = "qoa"
+		x.data = media_reader.qoa_from(x.data)
+	if x.why == "" and x.data.size() > reader_script().MOST_SOUND:
+		x.why = "media.too_large"
 	return put_media({"path": called, "why": x.why, "kind": x.kind, "data": x.data}, replace)
 
 

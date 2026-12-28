@@ -42,6 +42,7 @@ Noises, recordings, queues of music and sounds around were only measured until n
 
 - [ ] A person has listened to `sound_demo` in the Test Range, in the game: everything is heard, voices are understood beside the rest and beside the game's own sounds, and nothing is unpleasant.
 - [ ] Sounds stop in the pause menu, after "Start over" and on the way to the main menu, as they should.
+- [ ] Decided whether 0.1.0 brings ready-made sounds. The ones made in code are out again. Files of the user go into `scenario_box/sounds`, named as its `README.md` says: `rain`, `wind`, `thunder`, `guns`, `birds`, `crickets`, `water`, `fire`, `siren`, `bell`, `static`, as `.ogg`, `.mp3`, `.wav` or `.qoa`, and `thunder_1`, `thunder_2` if there are several. The editor then offers them by itself. Without any, makers bring their own, and nothing is missing.
 - [ ] A maker drops recordings of their own onto the window in the game, and they arrive.
 
 ### What belongs to the player

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Makes the ready-made sounds that the editor offers (scenario_box/sounds), out of nothing but numbers: no recording, so nobody
-else has a say in them. The same script gives the same sounds, apart from what the encoder does.
+"""Makes the sounds with which the editor's ready-made ones are tried (dev/sounds/made), out of nothing but numbers: no recording, so nobody
+else has a say in them. The same script gives the same sounds, apart from what the encoder does. They are for tests only and don't go to players.
 
-    python3 dev/sounds/make.py scenario_box/sounds        needs numpy, and ffmpeg with libvorbis
+    python3 dev/sounds/make.py dev/sounds/made        needs numpy, and ffmpeg with libvorbis
 
 Rain, wind, water, fire, birds and crickets begin anew without a seam, because their noise is made of waves that fit into them a whole number of times.
 """

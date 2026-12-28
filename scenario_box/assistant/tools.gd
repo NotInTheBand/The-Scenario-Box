@@ -293,8 +293,9 @@ func _spoken() -> Array:
 # The sounds and pictures of the pack, for music, sounds around and faces. Only the maker brings some in, the ready-made ones, too.
 func _media() -> Array:
 	var all: Array = window.files.media()
-	var out := ["media: %d sounds and pictures of this mission's pack. Name them as they stand here. Only your person can add some, under Sounds and faces: their own files, or a ready-made one (%s) with New sound under Sounds around." % [
-		all.size(), ", ".join(window._mission_sheet.media.tab("around").READY.keys())]]
+	var ready: Array = window._mission_sheet.media.tab("around").ready_ones()
+	var out := ["media: %d sounds and pictures of this mission's pack. Name them as they stand here. Only your person can add some, under Sounds and faces: their own files%s." % [
+		all.size(), ", or a ready-made one (%s) with New sound under Sounds around" % ", ".join(ready) if not ready.is_empty() else ""]]
 	for f in all.slice(0, 400):
 		out.append("- %s%s" % [f.file, ", %.1f seconds" % f.seconds if f.sound else ", %d x %d" % [f.size.x, f.size.y]])
 	if all.size() > 400:

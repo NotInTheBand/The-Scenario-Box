@@ -317,7 +317,7 @@ A piece of music plays from a moment you choose, such as the start of the battle
 
 Rain, birds, a siren in a town, guns far away: the tab **Sounds around** has what the world of your mission sounds like. Many can be heard at the same time, and none of them stops the music or a voice.
 
-1. Press **New sound** and choose a file, or drop files onto the tab. If you have none, take one of the ready-made ones further down in the list, such as rain, thunder, guns far away or a siren. They are copied into your mission, and you can share it with them. Files that are called alike but for a number, such as thunder_1 and thunder_2, become one sound.
+1. Press **New sound** and choose a file, or drop files onto the tab. Files that are called alike but for a number, such as thunder_1 and thunder_2, become one sound.
 2. Say when it plays. Under **Plays by itself** you choose the briefing, the start of the battle or an ending. **Play it when something happens** makes a trigger for it.
 3. Say how often. Rain plays **until it is stopped**. A bell plays three times. With a **Silence** of 0:20 or up to 0:50, thunder comes when nobody expects it.
 4. Say where. **Everywhere** is right for weather. With an area, a sound comes from there and gets quieter with the distance.

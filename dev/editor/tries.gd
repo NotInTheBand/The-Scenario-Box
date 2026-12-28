@@ -6348,7 +6348,9 @@ func _change_of_mind() -> void:
 	await t.shot("46-long-mission")
 	var cards: Array = nodes._cards.values()
 	ok("none lies on another", not cards.any(func(a: Dictionary) -> bool: return cards.any(func(b: Dictionary) -> bool: return a != b and Rect2(a.at, a.size).intersects(Rect2(b.at, b.size)))))
-	ok("most lines lead to the right: circles can't", nodes._wires.filter(func(x: Dictionary) -> bool: return nodes._cards[x.from].at.x >= nodes._cards[x.to].at.x).size() * 4 < nodes._wires.size())
+	# Each folder has a frame of its own, and lines between two of them go wherever the other one lies.
+	var inside: Array = nodes._wires.filter(func(x: Dictionary) -> bool: return mission.folder(x.from) == mission.folder(x.to))
+	ok("most lines in a folder lead to the right: circles can't", not inside.is_empty() and inside.filter(func(x: Dictionary) -> bool: return nodes._cards[x.from].at.x >= nodes._cards[x.to].at.x).size() * 4 < inside.size())
 	w._mission_sheet.show_as("lines")
 	desk.choose(["events.column_two_calls"])
 	await t._wait(0.3)
@@ -7835,6 +7837,10 @@ func _why_it_was_lost(log: Array, report: Dictionary) -> void:
 func _long_mission() -> void:
 	print("--- a long mission")
 	w.open_file(t.box.path_join("examples/side_by_side"), "nine_loads", true)
+	# Its makers put everything into folders. Here that is still to be done.
+	for part in ["events", "own_steps"]:
+		for e: Dictionary in edits.scenario[part].values():
+			e.erase("folder")
 	await t._wait(0.5)
 	w.set_work("mission")
 	await t._wait(0.3)

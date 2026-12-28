@@ -54,6 +54,16 @@ func next(how_long := FADE) -> bool:
 	return true
 
 
+## To the last seconds of a track, from 0 in the order they play now, for whoever wants to hear how it goes on.
+func to_the_change(track: int, seconds: float) -> void:
+	if now.is_empty():
+		return
+	now.rests = 0.0
+	now.i = clampi(track, 0, now.order.size() - 1)
+	_take(now)
+	now.at = maxf(left_now() - seconds, 0.0)
+
+
 ## Time goes by. True if something else plays now.
 func pass_by(seconds: float) -> bool:
 	var changed := false

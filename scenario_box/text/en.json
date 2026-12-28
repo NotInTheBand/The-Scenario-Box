@@ -2213,6 +2213,8 @@
   "map.queue.over": "Blend",
   "map.queue.silence": "Pause",
   "map.queue.seconds": "How long",
+  "map.queue.change": "Listen to the change",
+  "map.queue.change_tip": "Plays the last seconds of a track, and what comes after it.",
   "map.queue.s": "s",
   "map.queue.again": "Begins again after the last track",
   "map.queue.by_step": "A trigger can start it, too, with “Play music”: at once, or when the track that plays is over. “Next track” and “Loudness of the music” change what plays.",

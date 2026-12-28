@@ -77,6 +77,14 @@ func loudness_now(loudness: Variant) -> void:
 			sound.music_loudness(queue.now.loudness, 0.1)
 
 
+## Plays from a few seconds before a track gives way to the next.
+func to_the_change(track: int, seconds := 4.0) -> void:
+	queue.to_the_change(track, seconds)
+	queue.fade = 0.2
+	if not queue.now.is_empty():
+		_bring()
+
+
 ## What plays, for whoever wants to show it: {} or {name, file, at, long, ...}.
 func now() -> Dictionary:
 	return queue.now

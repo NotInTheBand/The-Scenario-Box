@@ -84,6 +84,9 @@ func open(first := "") -> void:
 	_from = desk.chosen.duplicate()
 	_on_map = not window._mission_sheet.visible
 	wrong = ""
+	# The last one again, unless groups are chosen and it has no blank for them.
+	if first == "" and _from.any(func(id: String) -> bool: return mission.part_of(id) == "groups") and not ALL[which].has("groups") and not ALL[which].has("group"):
+		first = "waves"
 	_begin(first if first != "" else which)
 	_show()
 

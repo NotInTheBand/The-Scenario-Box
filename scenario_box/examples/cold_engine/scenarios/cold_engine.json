@@ -1,6 +1,7 @@
 {
   "format": 1,
   "version": "1.0",
+  "desk": { "demo": "cold_engine" },
   "note": "The way out runs west along one road, over a crossing about halfway to the truck. A wood south of the crossing hides whoever comes that way. The patrol comes from the north-west, behind hedges, or down the road from the village: it differs from start to start. On hard the patrol is on its way from the start, so somebody has to be at the truck before it.",
   "title": "@cold.title",
   "about": "@cold.about",
@@ -194,6 +195,7 @@
       ]
     },
     "carry": {
+      "name": "Ilva begins to carry",
       "folder": "Buttons for the player",
       "note": "Half of the loading beforehand, but somebody hears it",
       "off": true,
@@ -201,6 +203,7 @@
       "do": [{ "set": "carrying", "to": true }, { "talk": "carry" }]
     },
     "shells": {
+      "name": "Shells on the crossing",
       "folder": "Buttons for the player",
       "when": { "all": [{ "called": "@call.shells" }, { "value": "shells", "at_least": 1 }, { "not": { "value": "home" } }] },
       "do": [
@@ -211,6 +214,7 @@
       ]
     },
     "smoke": {
+      "name": "Smoke around the truck",
       "folder": "Buttons for the player",
       "when": { "all": [{ "called": "@call.smoke" }, { "value": "shells", "at_least": 1 }, { "not": { "value": "home" } }] },
       "do": [{ "set": "shells", "to": 0 }, { "talk": "smoke", "meanwhile": true }, { "wait": "0:06" }, { "smoke": "wreck", "for": "1:10" }]
@@ -228,6 +232,7 @@
       "do": [{ "hide": "to_patrol" }, { "if": { "not": { "done": "reach_truck" } }, "then": [{ "talk": "patrol_close" }] }]
     },
     "loading": {
+      "name": "They load the crates",
       "folder": "At the truck, a choice",
       "when": { "value": "load" },
       "do": [
@@ -239,6 +244,7 @@
       ]
     },
     "leaving": {
+      "name": "They leave the crates",
       "folder": "At the truck, a choice",
       "when": { "value": "leave" },
       "do": [{ "owner": "stranded", "to": "player" }, { "talk": "leaving" }]
@@ -266,6 +272,7 @@
       "do": [{ "set": "cargo", "to": false }, { "talk": "carrier_lost" }]
     },
     "hurry": {
+      "name": "The way home gets short",
       "folder": "The way home",
       "when": { "all": [{ "value": "to_closed", "at_most": 120, "at_least": 1 }, { "not": { "value": "home" } }] },
       "do": [{ "talk": "hurry" }]
@@ -276,11 +283,13 @@
       "do": [{ "finish": "bring_home" }, { "set": "home", "to": true }, { "hide": "to_closed" }]
     },
     "end_full": {
+      "name": "Home with the crates",
       "folder": "Endings",
       "when": { "all": [{ "value": "home" }, { "value": "cargo" }, { "not": { "dead": "ilva" } }, { "not": { "dead": "tomas" } }] },
       "do": [{ "finish": "save_crates" }, { "end": "full_load" }]
     },
     "end_empty": {
+      "name": "Home without the crates",
       "folder": "Endings",
       "when": {
         "all": [{ "value": "home" }, { "not": { "value": "cargo" } }, { "not": { "dead": "ilva" } }, { "not": { "dead": "tomas" } }]
@@ -288,6 +297,7 @@
       "do": [{ "fail": "save_crates" }, { "end": "empty_hands" }]
     },
     "end_one": {
+      "name": "Home with one of them",
       "folder": "Endings",
       "when": { "all": [{ "value": "home" }, { "any": [{ "dead": "ilva" }, { "dead": "tomas" }] }] },
       "do": [
@@ -312,11 +322,13 @@
       "do": [{ "fail": "reach_truck" }, { "fail": "bring_home" }, { "if": { "started": "save_crates" }, "then": [{ "fail": "save_crates" }] }, { "end": "lost", "why": "@end.late" }]
     },
     "one_dead": {
+      "name": "One of the two dies",
       "folder": "The way home",
       "when": { "any": [{ "dead": "ilva" }, { "dead": "tomas" }] },
       "do": [{ "fail": "everybody" }, { "if": { "alive": "stranded" }, "then": [{ "talk": "mourned" }] }]
     },
     "cards": {
+      "name": "A talk on the way",
       "folder": "What is said on the way",
       "when": { "all": [{ "after": "2:35" }, { "not": { "done": "reach_truck" } }, { "alive": "stranded" }] },
       "do": [{ "talk": "cards" }]
@@ -333,6 +345,7 @@
       "do": [{ "talk": "walking" }]
     },
     "waiting": {
+      "name": "Nobody goes anywhere",
       "folder": "What is said on the way",
       "when": { "all": [{ "after": "1:20" }, { "not": { "done": "reach_truck" } }, { "alive": "stranded" }] },
       "do": [{ "talk": "waiting" }]
@@ -343,6 +356,7 @@
       "do": [{ "talk": "halfway" }]
     },
     "stays_1": {
+      "name": "Reminder: go home",
       "folder": "The way home",
       "note": "For whoever stays to fight",
       "when": { "all": [{ "any": [{ "value": "cargo" }, { "value": "leave" }] }, { "not": { "value": "home" } }, { "alive": "stranded" }] },
@@ -350,6 +364,7 @@
       "do": [{ "talk": "stays_1" }]
     },
     "stays_2": {
+      "name": "Reminder: go home, again",
       "folder": "The way home",
       "when": { "all": [{ "any": [{ "value": "cargo" }, { "value": "leave" }] }, { "not": { "value": "home" } }, { "alive": "stranded" }] },
       "stays_true": "2:40",

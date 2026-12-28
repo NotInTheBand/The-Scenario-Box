@@ -3,6 +3,6 @@
   "name": "Cold Engine",
   "version": "1.0.0",
   "author": "The Scenario Box",
-  "description": "A short rescue mission for The Scenario Box.",
+  "description": "A Demo Mission for The Scenario Box: a short rescue.",
   "depends": ["scenario_box"]
 }

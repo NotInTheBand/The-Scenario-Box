@@ -2064,6 +2064,7 @@ func test_looking_ahead_has_a_limit() -> void:
 		"s7": {"do": range(200).map(func(k): return {"use": "s2", "a": "p%d" % k})}}
 	var long := {"s7": {"blanks": {"a": "number"}, "do": [{"wait_until": {"any": range(5000).map(func(_k): return {"alive": "us"})}, "give_up": "0:10"}]}}
 	# own steps, whether the battle goes on: what can't be told counts as possible
+	var slowness: float = load("res://dev/tests/pace.gd").slowness()
 	for x in [["same again", same_again, false], ["each different", each_different, true], ["long conditions", long, true]]:
 		var steps := range(200).map(func(k): return {"use": "s7", "a": k})
 		var p := play({"groups": {"more": {"side": "west", "units": ["mg"], "at": "farm", "seat": "two", "owner": "story"}},
@@ -2072,7 +2073,8 @@ func test_looking_ahead_has_a_limit() -> void:
 		var from := Time.get_ticks_usec()
 		p.e._what_can_happen()
 		var ms := (Time.get_ticks_usec() - from) / 1000.0
-		check(ms < 500.0, "%s took %.1f ms" % [x[0], ms])
+		# As in speed.gd: a computer that takes twice as long for everything may take twice as long here.
+		check(ms < 500.0 * maxf(1.0, slowness), "%s took %.1f ms" % [x[0], ms])
 		print("  %s: %.1f ms" % [x[0], ms])
 		check(p.run(20).e.ended() != x[2], x[0])
 

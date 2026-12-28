@@ -194,8 +194,9 @@ func _draw_places() -> void:
 		var wide: float = 42.0 * h.count if h.count <= MOST_SIGNS else 74.0
 		return Rect2(h.at - Vector2(wide, 28) * 0.5, Vector2(wide, 28)))
 	var numbers := _list(content.get("spots")).filter(func(name: Variant) -> bool: return spots.has(name))
+	var dot: float = look.px(14) * 0.86                # half as wide as the ring around a number
 	for name in numbers:
-		signs.append(Rect2(put.call(spots[name].at) - Vector2(13, clampf(spots[name].wide * scale_by, 14.0, 400.0) + 29.0), Vector2(26, 26)))
+		signs.append(Rect2(put.call(spots[name].at) - Vector2(dot + 1.0, clampf(spots[name].wide * scale_by, 14.0, 400.0) + 5.0 + dot * 2.0), Vector2.ONE * (dot * 2.0 + 2.0)))
 	signs = _apart(signs)
 	for n in here.size():
 		var count: int = here[n].count
@@ -203,15 +204,15 @@ func _draw_places() -> void:
 		for i in count if count <= MOST_SIGNS else 1:
 			_group(left + Vector2(i * 42.0, 0), here[n].own)
 		if count > MOST_SIGNS:
-			draw_string_outline(look.font(700), left + Vector2(22, 6), "×%d" % count, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 8, PAPER)
-			draw_string(look.font(700), left + Vector2(22, 6), "×%d" % count, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, look.OURS)
+			draw_string_outline(look.font(700), left + Vector2(22, 6), "×%d" % count, HORIZONTAL_ALIGNMENT_LEFT, -1, look.px(16), 8, PAPER)
+			draw_string(look.font(700), left + Vector2(22, 6), "×%d" % count, HORIZONTAL_ALIGNMENT_LEFT, -1, look.px(16), look.OURS)
 	for raw in _list(content.get("drawings")):
 		_drawing(_table(raw), spots, put, scale_by)
 	for i in numbers.size():
 		var at: Vector2 = signs[here.size() + i].get_center()
-		draw_circle(at, 12.0, Color(PAPER, 0.95), true, -1, true)
-		draw_arc(at, 12.0, 0, TAU, 28, look.GOLD, 1.6, true)
-		draw_string(look.font(700), at + Vector2(-12, 5), str(i + 1), HORIZONTAL_ALIGNMENT_CENTER, 24, 14, look.GOLD)
+		draw_circle(at, dot, Color(PAPER, 0.95), true, -1, true)
+		draw_arc(at, dot, 0, TAU, 28, look.GOLD, 1.6, true)
+		draw_string(look.font(700), at + Vector2(-dot, look.px(14) * 0.36), str(i + 1), HORIZONTAL_ALIGNMENT_CENTER, dot * 2.0, look.px(14), look.GOLD)
 	_names(names, spots, put, scale_by, signs)
 	if not here.is_empty():
 		_legend(here.any(func(h: Dictionary) -> bool: return h.own), here.any(func(h: Dictionary) -> bool: return not h.own),
@@ -298,9 +299,15 @@ func _drawing(what: Dictionary, spots: Dictionary, put: Callable, scale_by: floa
 	else:
 		return
 	if str(what.get("text", "")) != "":
-		var from := under + Vector2(-150, 28)
-		draw_string_outline(look.font(600), from, str(what.text).left(60), HORIZONTAL_ALIGNMENT_CENTER, 300, 15, 8, PAPER)
-		draw_string(look.font(600), from, str(what.text).left(60), HORIZONTAL_ALIGNMENT_CENTER, 300, 15, tone)
+		# Whole, and inside the picture, however large the player has the text.
+		var text := str(what.text).left(60)
+		var high: int = look.px(15)
+		var wide: float = look.font(600).get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, high).x
+		var from := under + Vector2(-wide * 0.5, 13 + high)
+		from.x = clampf(from.x, 6.0, maxf(size.x - wide - 6.0, 6.0))
+		from.y = minf(from.y, size.y - high * 0.4 - 4.0)
+		draw_string_outline(look.font(600), from, text, HORIZONTAL_ALIGNMENT_LEFT, -1, high, 8, PAPER)
+		draw_string(look.font(600), from, text, HORIZONTAL_ALIGNMENT_LEFT, -1, high, tone)
 
 
 # Signs of places that lie close together, moved until none covers another.

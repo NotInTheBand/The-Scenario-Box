@@ -318,6 +318,7 @@
   },
   "own_steps": {
     "mortars_fire": {
+      "folder": "Own steps",
       "blanks": { "at": "place" },
       "do": [
         { "set": "mortars_busy", "to": true },
@@ -331,8 +332,9 @@
     }
   },
   "events": {
-    "sappers_come_along": { "when": { "value": "engineers" }, "do": [{ "send": "sappers" }] },
+    "sappers_come_along": { "folder": "Start", "when": { "value": "engineers" }, "do": [{ "send": "sappers" }] },
     "opening": {
+      "folder": "Start",
       "when": { "after": "0:03" },
       "do": [
         { "if": { "not": { "dead": "lind" } }, "then": [{ "set": "lind_here", "to": true }] },
@@ -351,10 +353,12 @@
       ]
     },
     "first_attack": {
+      "folder": "The first attacks",
       "when": { "after": "1:30" },
       "do": [{ "send": "scouts" }, { "wait": "0:15" }, { "talk": "first_attack" }, { "look": "east_field", "text": "@brief.field" }]
     },
     "mortars_east": {
+      "folder": "Buttons for the player",
       "when": {
         "all": [
           { "called": "@call.east" },
@@ -369,6 +373,7 @@
       "note": "Two targets share the few strikes, so whoever spends them early has none for the last attack"
     },
     "mortars_south": {
+      "folder": "Buttons for the player",
       "when": {
         "all": [
           { "called": "@call.south" },
@@ -382,6 +387,7 @@
       "do": [{ "use": "mortars_fire", "at": "south_field" }]
     },
     "column_two_calls": {
+      "folder": "A false friend",
       "when": { "any": [{ "all": [{ "after": "2:30" }, { "half": "scouts" }] }, { "after": "3:45" }] },
       "note": "The column gives itself away about a minute after it appears, before it reaches the farm",
       "do": [
@@ -404,17 +410,25 @@
       ]
     },
     "south_road_shut": {
+      "folder": "The first attacks",
       "when": { "all": [{ "started": "stop_south" }, { "half": "false_column" }] },
       "do": [{ "finish": "stop_south" }, { "talk": "south_quiet" }, { "set": "south_shut", "to": true }]
     },
     "south_road_takes_long": {
+      "folder": "The first attacks",
       "when": { "all": [{ "started": "stop_south" }, { "not": { "done": "stop_south" } }] },
       "stays_true": "3:00",
       "note": "The story goes on even if the south road is still being fought over",
       "do": [{ "set": "south_shut", "to": true }]
     },
-    "voss_orders_leave": { "when": { "value": "south_shut" }, "stays_true": "0:20", "do": [{ "set": "aboard", "to": 15 }, { "talk": "choice" }] },
+    "voss_orders_leave": {
+      "folder": "Wait or leave, a choice",
+      "when": { "value": "south_shut" },
+      "stays_true": "0:20",
+      "do": [{ "set": "aboard", "to": 15 }, { "talk": "choice" }]
+    },
     "they_wait": {
+      "folder": "Wait or leave, a choice",
       "when": { "value": "waiting" },
       "do": [
         { "start": "last_four" },
@@ -439,10 +453,12 @@
       ]
     },
     "they_leave": {
+      "folder": "Wait or leave, a choice",
       "when": { "value": "leaving" },
       "do": [{ "talk": "we_go" }, { "set": "trucks_go", "to": true }]
     },
     "last_attack": {
+      "folder": "Wait or leave, a choice",
       "when": { "any": [{ "value": "waiting" }, { "value": "leaving" }] },
       "do": [
         { "if": { "value": "from_north" }, "then": [{ "send": "last_wave", "at": "north_east_start" }], "else": [{ "send": "last_wave" }] },
@@ -456,6 +472,7 @@
       ]
     },
     "armour_comes": {
+      "folder": "Wait or leave, a choice",
       "when": { "all": [{ "any": [{ "value": "waiting" }, { "value": "leaving" }] }, { "not": { "value": "bridge_blown" } }] },
       "note": "Only if the bridge was left standing in the first mission",
       "do": [
@@ -467,6 +484,7 @@
       ]
     },
     "trucks_roll": {
+      "folder": "The trucks",
       "when": { "value": "trucks_go" },
       "do": [
         { "finish": "hold_farm" },
@@ -485,6 +503,7 @@
       ]
     },
     "crossroads_clear": {
+      "folder": "The trucks",
       "when": { "all": [{ "started": "clear_crossroads" }, { "half": "cut_off" }, { "not": { "value": "road_open" } }] },
       "do": [
         { "finish": "clear_crossroads" },
@@ -496,15 +515,18 @@
       ]
     },
     "with_the_trucks": {
+      "folder": "The trucks",
       "when": { "all": [{ "value": "trucks_go" }, { "enters": "near_crossroads", "who": "lantern", "at_least": 4 }] },
       "do": [{ "set": "came_along", "to": true }]
     },
     "drivers_give_up": {
+      "folder": "Endings",
       "when": { "all": [{ "ran_out": "drivers_wait" }, { "not": { "value": "came_along" } }, { "not": { "value": "road_open" } }] },
       "note": "Nobody drives through that alone. So a platoon that never leaves the farm can't win by waiting",
       "do": [{ "fail": "clear_crossroads" }, { "hide": "drivers_wait" }, { "end": "lost", "why": "@end.drivers_alone" }]
     },
     "drivers_risk_it": {
+      "folder": "The trucks",
       "when": { "all": [{ "ran_out": "drivers_wait" }, { "value": "came_along" }, { "not": { "value": "road_open" } }] },
       "note": "Whoever at least came along gets the trucks through, also if the crossroads were never cleared",
       "do": [
@@ -517,31 +539,37 @@
       ]
     },
     "trucks_wait": {
+      "folder": "Reminders",
       "when": { "all": [{ "started": "clear_crossroads" }, { "not": { "value": "road_open" } }] },
       "stays_true": "1:45",
       "do": [{ "talk": "trucks_wait" }]
     },
     "trucks_wait_long": {
+      "folder": "Reminders",
       "when": { "all": [{ "started": "clear_crossroads" }, { "not": { "value": "road_open" } }, { "value": "drivers_wait", "at_most": 130 }] },
       "do": [{ "talk": "trucks_wait_long" }]
     },
     "drivers_soon": {
+      "folder": "Reminders",
       "when": { "all": [{ "started": "clear_crossroads" }, { "not": { "value": "road_open" } }, { "value": "drivers_wait", "at_most": 60 }] },
       "do": [
         { "if": { "value": "came_along" }, "then": [{ "talk": "drivers_soon" }], "else": [{ "talk": "drivers_alone" }] }
       ]
     },
     "trucks_stand": {
+      "folder": "The trucks",
       "when": { "all": [{ "value": "road_open" }, { "not": { "done": "trucks_out" } }] },
       "stays_true": "2:00",
       "note": "A truck stops when its driver is shot, until somebody else takes the wheel",
       "do": [{ "talk": "trucks_stand" }, { "countdown": "road_left", "for": "4:00" }, { "show": "road_left", "text": "@road_left", "like": "time" }]
     },
     "trucks_never_come": {
+      "folder": "Endings",
       "when": { "all": [{ "ran_out": "road_left" }, { "not": { "done": "trucks_out" } }] },
       "do": [{ "fail": "trucks_out" }, { "end": "lost", "why": "@end.trucks_stood" }]
     },
     "home_everyone": {
+      "folder": "Endings",
       "when": {
         "all": [
           { "enters": "west_exit", "who": "trucks", "share": "half" },
@@ -558,6 +586,7 @@
       ]
     },
     "home_truck_lost": {
+      "folder": "Endings",
       "when": {
         "all": [
           { "enters": "west_exit", "who": "trucks", "share": "half" },
@@ -574,6 +603,7 @@
       ]
     },
     "home_without_them": {
+      "folder": "Endings",
       "when": { "all": [{ "enters": "west_exit", "who": "trucks", "share": "half" }, { "value": "leaving" }] },
       "do": [
         { "finish": "trucks_out" },
@@ -584,15 +614,18 @@
       ]
     },
     "farm_lost": {
+      "folder": "Endings",
       "when": { "all": [{ "holds": "farm", "side": "east" }, { "not": { "value": "trucks_go" } }] },
       "stays_true": "0:30",
       "do": [{ "fail": "hold_farm" }, { "end": "lost", "why": "@end.farm_lost" }]
     },
     "trucks_lost": {
+      "folder": "Endings",
       "when": { "all": [{ "gone": "trucks" }, { "not": { "done": "trucks_out" } }] },
       "do": [{ "end": "lost", "why": "@end.trucks_lost" }]
     },
     "platoon_lost": {
+      "folder": "Endings",
       "when": {
         "all": [
           { "gone": "rifles_east" },
@@ -606,8 +639,16 @@
       "stays_true": "0:05",
       "do": [{ "fail": "keep_reyk" }, { "end": "lost", "why": "@end.platoon_lost" }]
     },
-    "lind_dies": { "when": { "all": [{ "value": "lind_here" }, { "dead": "lind" }] }, "do": [{ "talk": "lind_down" }] },
-    "sima_dies": { "when": { "all": [{ "value": "sima_here" }, { "dead": "sima" }] }, "do": [{ "talk": "sima_down" }] },
-    "reyk_dies": { "when": { "failed": "keep_reyk" }, "do": [{ "talk": "reyk_down" }] }
+    "lind_dies": {
+      "folder": "Somebody dies",
+      "when": { "all": [{ "value": "lind_here" }, { "dead": "lind" }] },
+      "do": [{ "talk": "lind_down" }]
+    },
+    "sima_dies": {
+      "folder": "Somebody dies",
+      "when": { "all": [{ "value": "sima_here" }, { "dead": "sima" }] },
+      "do": [{ "talk": "sima_down" }]
+    },
+    "reyk_dies": { "folder": "Somebody dies", "when": { "failed": "keep_reyk" }, "do": [{ "talk": "reyk_down" }] }
   }
 }

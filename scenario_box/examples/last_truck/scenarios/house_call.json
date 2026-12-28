@@ -281,6 +281,7 @@
   },
   "own_steps": {
     "smoke_comes": {
+      "folder": "Own steps",
       "blanks": { "at": "place" },
       "do": [
         { "set": "smoke_busy", "to": true },
@@ -293,6 +294,7 @@
       ]
     },
     "company_comes": {
+      "folder": "Own steps",
       "blanks": { "second_to": "place" },
       "do": [
         { "if": { "value": "armour_north" }, "then": [{ "send": "pursuit", "at": "north_road" }, { "send": "pursuit_2", "at": "east_road" }], "else": [{ "send": "pursuit" }, { "send": "pursuit_2" }] },
@@ -308,8 +310,9 @@
     }
   },
   "events": {
-    "sappers_come_along": { "when": { "value": "engineers" }, "do": [{ "send": "sappers" }] },
+    "sappers_come_along": { "folder": "Start", "when": { "value": "engineers" }, "do": [{ "send": "sappers" }] },
     "opening": {
+      "folder": "Start",
       "when": { "after": "0:03" },
       "do": [
         { "card": "@house_call.title", "sub": "@house_call.opening.sub" },
@@ -322,8 +325,13 @@
         { "talk": "opening" }
       ]
     },
-    "overheard": { "when": { "all": [{ "after": "0:55" }, { "not": { "done": "find_doctor" } }] }, "do": [{ "talk": "overheard" }] },
+    "overheard": {
+      "folder": "The way there",
+      "when": { "all": [{ "after": "0:55" }, { "not": { "done": "find_doctor" } }] },
+      "do": [{ "talk": "overheard" }]
+    },
     "smoke_orsa": {
+      "folder": "Buttons for the player",
       "when": {
         "all": [
           { "called": "@house_call.call.orsa" },
@@ -337,6 +345,7 @@
       "do": [{ "use": "smoke_comes", "at": "orsa_west" }]
     },
     "smoke_school": {
+      "folder": "Buttons for the player",
       "when": {
         "all": [
           { "called": "@house_call.call.school" },
@@ -350,34 +359,42 @@
       "do": [{ "use": "smoke_comes", "at": "school_yard" }]
     },
     "contact": {
+      "folder": "The way there",
       "when": { "any": [{ "notices": "east", "what": "west", "at_least": 2 }, { "shot_at": "lantern" }] },
       "do": [{ "talk": "contact" }]
     },
     "washing": {
+      "folder": "What is said meanwhile",
       "when": { "all": [{ "after": "2:15" }, { "not": { "value": "open_road" } }, { "not": { "done": "find_doctor" } }] },
       "do": [{ "talk": "washing" }]
     },
     "company_waits": {
+      "folder": "What is said meanwhile",
       "when": { "all": [{ "after": "4:45" }, { "not": { "value": "open_road" } }, { "not": { "done": "find_doctor" } }] },
       "do": [{ "talk": "company_waits" }]
     },
     "they_see_the_truck": {
+      "folder": "What is said meanwhile",
       "when": { "all": [{ "after": "7:20" }, { "not": { "value": "open_road" } }, { "not": { "done": "find_doctor" } }] },
       "do": [{ "talk": "they_see_the_truck" }]
     },
     "turn_round": {
+      "folder": "What is said meanwhile",
       "when": { "all": [{ "after": "10:10" }, { "not": { "value": "open_road" } }, { "not": { "done": "find_doctor" } }] },
       "do": [{ "talk": "turn_round" }]
     },
     "bandages": {
+      "folder": "What is said meanwhile",
       "when": { "all": [{ "after": "13:20" }, { "not": { "done": "find_doctor" } }] },
       "do": [{ "talk": "bandages" }]
     },
     "still_here": {
+      "folder": "Reminders",
       "when": { "all": [{ "after": "3:30" }, { "not": { "value": "open_road" } }, { "not": { "enters": "orsa", "who": "lantern" } }] },
       "do": [{ "talk": "still_here" }]
     },
     "still_here_later": {
+      "folder": "Reminders",
       "when": { "all": [{ "after": "15:00" }, { "not": { "done": "find_doctor" } }] },
       "do": [
         { "talk": "still_here_later" },
@@ -385,15 +402,25 @@
         { "show": "dark_left", "text": "@house_call.dark_left", "like": "time" }
       ]
     },
-    "getting_dark": { "when": { "all": [{ "value": "dark_left", "at_most": 330 }, { "not": { "done": "find_doctor" } }] }, "do": [{ "talk": "getting_dark" }] },
-    "nearly_dark": { "when": { "all": [{ "value": "dark_left", "at_most": 100 }, { "not": { "done": "find_doctor" } }] }, "do": [{ "talk": "nearly_dark" }] },
+    "getting_dark": {
+      "folder": "Reminders",
+      "when": { "all": [{ "value": "dark_left", "at_most": 330 }, { "not": { "done": "find_doctor" } }] },
+      "do": [{ "talk": "getting_dark" }]
+    },
+    "nearly_dark": {
+      "folder": "Reminders",
+      "when": { "all": [{ "value": "dark_left", "at_most": 100 }, { "not": { "done": "find_doctor" } }] },
+      "do": [{ "talk": "nearly_dark" }]
+    },
     "this_way": {
+      "folder": "The way there",
       "when": { "all": [{ "value": "open_road" }, { "not": { "done": "find_doctor" } }] },
       "stays_true": "1:30",
       "repeat": { "most": 2, "rest": "1:30" },
       "do": [{ "talk": "this_way" }]
     },
     "village_clear": {
+      "folder": "The way there",
       "when": { "all": [{ "half": "village_guard" }, { "men": "village_guard", "at_most": 4 }, { "not": { "value": "open_road" } }] },
       "stays_true": "0:05",
       "do": [
@@ -404,12 +431,14 @@
       ]
     },
     "doctor_found": {
+      "folder": "At the school, a choice",
       "when": { "all": [{ "enters": "school", "who": "lantern" }, { "half": "school_guard" }] },
       "stays_true": "0:04",
       "do": [{ "send": "doctor" }, { "finish": "find_doctor" }, { "countdown": "dark_left", "on": false }, { "hide": "dark_left" }, { "talk": "found" }],
       "note": "She comes out only now. Before, her guards would be shooting at somebody whom nothing can hurt"
     },
     "they_stay": {
+      "folder": "At the school, a choice",
       "when": { "value": "stay" },
       "do": [
         { "start": "give_time" },
@@ -437,6 +466,7 @@
       ]
     },
     "they_rush": {
+      "folder": "At the school, a choice",
       "when": { "value": "rush" },
       "do": [
         { "set": "truce", "to": false },
@@ -448,6 +478,7 @@
       ]
     },
     "load_up": {
+      "folder": "The truck home",
       "when": { "value": "rolling" },
       "do": [
         {
@@ -479,16 +510,19 @@
       "note": "The truck never leaves without the doctor. If it doesn't get to her, \"truck_never_comes\" ends the mission"
     },
     "truck_stands": {
+      "folder": "The truck home",
       "when": { "all": [{ "value": "rolling" }, { "not": { "done": "bring_out" } }] },
       "stays_true": "2:30",
       "note": "A truck stops when its driver is shot, until somebody else takes the wheel",
       "do": [{ "talk": "truck_stands" }, { "countdown": "road_left", "for": "5:00" }, { "show": "road_left", "text": "@road_left", "like": "time" }]
     },
     "truck_never_comes": {
+      "folder": "Endings",
       "when": { "all": [{ "ran_out": "road_left" }, { "not": { "done": "bring_out" } }] },
       "do": [{ "fail": "bring_out" }, { "end": "lost", "why": "@house_call.truck_stood" }]
     },
     "home": {
+      "folder": "Endings",
       "when": {
         "all": [
           { "started": "bring_out" },
@@ -507,33 +541,44 @@
         }
       ]
     },
-    "truck_lost": { "when": { "gone": "ambulance" }, "do": [{ "end": "lost", "why": "@house_call.truck_lost" }] },
+    "truck_lost": {
+      "folder": "Endings",
+      "when": { "gone": "ambulance" },
+      "do": [{ "end": "lost", "why": "@house_call.truck_lost" }]
+    },
     "nudge_1": {
+      "folder": "Reminders",
       "when": { "all": [{ "after": "6:00" }, { "not": { "done": "find_doctor" } }] },
       "do": [{ "talk": "nudge_1" }]
     },
     "nudge_2": {
+      "folder": "Reminders",
       "when": { "all": [{ "after": "8:40" }, { "not": { "done": "find_doctor" } }] },
       "do": [{ "talk": "nudge_2" }]
     },
     "nudge_3": {
+      "folder": "Reminders",
       "when": { "all": [{ "after": "11:40" }, { "not": { "done": "find_doctor" } }] },
       "do": [{ "talk": "nudge_3" }]
     },
     "nudge_4": {
+      "folder": "Reminders",
       "when": { "all": [{ "value": "dark_left", "at_most": 465 }, { "not": { "done": "find_doctor" } }] },
       "do": [{ "talk": "nudge_4" }]
     },
     "nudge_5": {
+      "folder": "Reminders",
       "when": { "all": [{ "value": "dark_left", "at_most": 215 }, { "not": { "done": "find_doctor" } }] },
       "do": [{ "talk": "nudge_5" }]
     },
     "platoon_lost": {
+      "folder": "Endings",
       "when": { "all": [{ "gone": "lantern" }, { "not": { "value": "rolling" } }] },
       "stays_true": "0:05",
       "do": [{ "fail": "keep_reyk" }, { "end": "lost", "why": "@house_call.platoon_lost" }]
     },
     "school_lost": {
+      "folder": "Endings",
       "when": {
         "all": [
           { "value": "stay" },
@@ -546,9 +591,21 @@
       "do": [{ "fail": "give_time" }, { "end": "lost", "why": "@house_call.school_lost" }],
       "note": "Dr. Brandt is in there as well, so \"holds\" would never come true"
     },
-    "too_late": { "when": { "all": [{ "ran_out": "dark_left" }, { "not": { "done": "find_doctor" } }] }, "do": [{ "fail": "find_doctor" }, { "end": "lost", "why": "@house_call.too_late" }] },
-    "lind_dies": { "when": { "all": [{ "value": "lind_here" }, { "dead": "lind" }] }, "do": [{ "talk": "lind_down" }] },
-    "sima_dies": { "when": { "all": [{ "value": "sima_here" }, { "dead": "sima" }] }, "do": [{ "talk": "sima_down" }] },
-    "reyk_dies": { "when": { "failed": "keep_reyk" }, "do": [{ "talk": "reyk_down" }] }
+    "too_late": {
+      "folder": "Endings",
+      "when": { "all": [{ "ran_out": "dark_left" }, { "not": { "done": "find_doctor" } }] },
+      "do": [{ "fail": "find_doctor" }, { "end": "lost", "why": "@house_call.too_late" }]
+    },
+    "lind_dies": {
+      "folder": "Somebody dies",
+      "when": { "all": [{ "value": "lind_here" }, { "dead": "lind" }] },
+      "do": [{ "talk": "lind_down" }]
+    },
+    "sima_dies": {
+      "folder": "Somebody dies",
+      "when": { "all": [{ "value": "sima_here" }, { "dead": "sima" }] },
+      "do": [{ "talk": "sima_down" }]
+    },
+    "reyk_dies": { "folder": "Somebody dies", "when": { "failed": "keep_reyk" }, "do": [{ "talk": "reyk_down" }] }
   }
 }

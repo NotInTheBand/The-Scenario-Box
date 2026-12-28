@@ -14,10 +14,10 @@ The planned layout, from the bottom up:
 | `screens/` | The Scenarios button and page, dialogue, goals, closing screen, and the map editor's window in `screens/editor/`. Shows what it is told and decides nothing. The editor changes a scenario only through `edit/` | Messages from `story/` |
 | `send/` | How a scenario gets from the host to a player who hasn't got it: the list with fingerprints, the messages, both sides, and where it is kept. See [`docs/sending.md`](../docs/sending.md) | `format/`. Only `steam_line.gd` knows Steam |
 | `share/` | A scenario as a file: making the .zip, reading one, versions, and what the player added, updated or removed. See [`docs/sharing.md`](../docs/sharing.md) | `format/`, `send/` for its checks |
-| `online/` | Playing together: what happens in our own lobbies, the story for everyone, comparing mods. Not tried in the game, and not for use yet | `send/` |
+| `online/` | Playing together: what happens in our own lobbies, the story for everyone, comparing mods. Experimental: never tried with a second person | `send/` |
 | `manager/` | The line to our mod manager, which may be there or not. See [`docs/manager.md`](../docs/manager.md) | Nothing else |
 | `care/` | Notes what is going on, notices a crash or an update of the game that broke something, and makes the report that players copy ([`docs/after-an-update.md`](../docs/after-an-update.md)) | The lists in `game/` |
-| `examples/` | Scenarios that come with the mod | |
+| `examples/` | The Demo Missions: made to learn from and to show what a scenario can do | |
 | `starters/` | Half-finished missions that a maker can begin from in the editor | |
 | `makers-guide.md` | How to build a mission in the editor, for people. The editor shows it at F1 | |
 | `assistant-guide.md` | How to write a scenario, for AI assistants and people. What can be drawn on its map is in `assistant-guide-maps.md` | |

@@ -55,6 +55,7 @@ var _calls_box: VBoxContainer
 var _rules: Array[Control] = []   # between numbers, goals and calls, where both sides are there
 var _calls := {}              # name -> the message
 var _call_buttons := {}
+var _offered := {}            # calls that were ready at least once. Before that, "Not now" would only puzzle a new player
 var _pressed_at := {}         # name -> when it was pressed, until the engine has answered
 var _counter_rows := {}
 var _goals := {}
@@ -234,6 +235,7 @@ func clear() -> void:
 		show_counter({counter = name, state = "gone"})
 	for name in _calls.keys():
 		show_call({call = name, state = "gone"})
+	_offered.clear()
 
 
 func tick(battle_time: float) -> void:
@@ -704,6 +706,8 @@ func show_call(offer: Dictionary) -> void:
 			_loosen()
 	else:
 		_calls[name] = offer
+		if offer.state != "busy":
+			_offered[name] = true
 		if not _call_buttons.has(name):
 			var made := _choice("", false, 3)
 			for state in ["hover", "pressed"]:
@@ -738,7 +742,7 @@ func _say_state(name: String) -> void:
 	var status: Label = button.get_child(0).get_child(1)
 	if status.text != words:
 		status.text = words
-	button.visible = _tight < 3 or offer.state != "busy"
+	button.visible = _offered.has(name) and (_tight < 3 or offer.state != "busy")
 	button.disabled = offer.state != "ready" or _pressed_at.has(name)
 	# Darker, but it can still be read: how long it takes matters most while it can't be pressed.
 	button.get_child(0).get_child(0).add_theme_color_override("font_color", look.FAINT if button.disabled else look.INK)
@@ -756,7 +760,7 @@ func _show_boxes() -> void:
 	_calls_box.visible = _call_buttons.values().any(func(b: Button) -> bool: return b.visible)
 	_rules[0].visible = _counters_list.visible and _goals_list.visible
 	_rules[1].visible = _calls_box.visible and (_counters_list.visible or _goals_list.visible)
-	_goals_box.visible = not covered and not (_goals.is_empty() and _counters.is_empty() and _calls.is_empty())
+	_goals_box.visible = not covered and not (_goals.is_empty() and _counters.is_empty() and not _calls_box.visible)
 	_goals_box.reset_size.call_deferred()
 
 
@@ -773,8 +777,8 @@ func _show_goals() -> void:
 	var open_ones := names.filter(func(name: String) -> bool: return _goals[name].state == "open")
 	var just := names.filter(func(name: String) -> bool: return _goals[name].state != "open" and fresh.call(name) and _tight == 0)
 	var apart: bool = _tight > 1 and open_ones.any(func(name: String) -> bool: return _goals[name].get("optional", false))
-	if apart:
-		open_ones = open_ones.filter(func(name: String) -> bool: return not _goals[name].get("optional", false)) + open_ones.filter(func(name: String) -> bool: return _goals[name].get("optional", false))
+	# What wins the battle stands above the extras, also when it came later.
+	open_ones = open_ones.filter(func(name: String) -> bool: return not _goals[name].get("optional", false)) + open_ones.filter(func(name: String) -> bool: return _goals[name].get("optional", false))
 	_goals_list.add_theme_constant_override("separation", 10 if _tight < 3 else 5)
 	_settles = INF
 	for name in names:

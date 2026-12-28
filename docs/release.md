@@ -52,13 +52,15 @@ One PC can show these, with one person alone in a private lobby. **Opening a lob
 - [ ] The game is ended by force in the middle of a match. After the next start the menu is there, and a mission can be played.
 - [ ] After each of these, the player's saves and their saved war are the same, byte for byte.
 - [ ] After each of these, a battle alone runs, and the game doesn't think it is still online. On December 24 it did. That was mended, but not tried again.
-- [ ] A lobby of the game's own, private, opens and starts a match as it does without the Box.
+- [ ] A lobby of the game's own, private, opens and starts a match as it does without the Box. With "Playing together (experimental)" switched off in Options, too.
 
 These need a second person with a PC and a Steam account of their own, so they stay untried unless there is such an evening. They don't hold 0.1.0 up, but the texts have to say that nobody has seen them:
 
 - Somebody joins, gets the scenario and plays to the end.
+- Somebody on the way in changes their mind: "Back to the lobby" is there until the map loads, and it works.
 - Somebody who joined leaves, or loses the connection, and goes back in.
 - The host leaves, or their game crashes, while somebody else is in the match: that person gets back to the menu.
+- The host ends the battle: whoever joined is back in the lobby and reads why.
 - The saves and the saved war of somebody who joined are as before.
 
 ### The release

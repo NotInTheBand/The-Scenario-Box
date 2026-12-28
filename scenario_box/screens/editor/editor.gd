@@ -99,6 +99,11 @@ func map_data() -> RefCounted:
 	return _map_data
 
 
+# The word list as the maker reads it. Checks, the script and an assistant go on with the English one.
+func _in_their_language() -> Dictionary:
+	return look.language.over(_words_list) if look.language != null else _words_list
+
+
 ## Does nothing if a file is missing: ask `load_all` first to tell the player.
 func open() -> void:
 	if window != null or not load_all():
@@ -127,12 +132,13 @@ func open() -> void:
 	files.mine = folders.get("mine", files.mine)
 	files.kept = folders.get("kept", files.kept)
 	var tell = _scripts["story/tell.gd"].new()
-	tell.setup(_words_list)
+	var list := _in_their_language()
+	tell.setup(list)
 	var links = _scripts["story/links.gd"].new()
 	links.setup(_words_list, tell)
 	var mission = _scripts.mission.new()
 	mission.look = look
-	mission.words = _words_list
+	mission.words = list
 	mission.tell = tell
 	mission.map_data = _map_data
 	tell.names = mission.shown

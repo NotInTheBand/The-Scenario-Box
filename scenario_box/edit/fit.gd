@@ -8,6 +8,7 @@ extends RefCounted
 
 const CELL := 20.0                # metres between two points of the fields
 const EDGE := 25.0                # so far from the edge of the map at least
+const ROOM := 40.0                # and so much farther if it can be, because a squad needs room around its spot
 const TURNS := 16
 const MOST_ANCHORS := 30
 const MOST_TRIED := 6             # so many good places are looked at closely
@@ -315,6 +316,7 @@ func _cost(spots: Array, middle: Vector2, anchor: Vector2, turned: float, mirror
 		if over > 0.0:
 			out += 500.0 + over * 5.0
 		else:
+			out += maxf(over + ROOM, 0.0) * 1.5
 			var i := _cell(p)
 			if _river[i] < 40.0:
 				out += 60.0

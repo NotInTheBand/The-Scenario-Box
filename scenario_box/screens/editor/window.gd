@@ -54,6 +54,7 @@ func _in_our_words(text: String, names := false) -> String:
 		for key in values:
 			# Here "a" is a plain word such as "talk", also where a blank has the same name.
 			if key == "a" and better[0] in ["gone", "nothing_chosen"]:
+				values.a = desk.called("problem_kind." + str(values.a).replace(" ", "_"), values.a)
 				continue
 			# Several names, as in "place" or "along".
 			var pieces: PackedStringArray = values[key].split("\"")
@@ -1067,9 +1068,10 @@ func work_on(scenario: Dictionary, saved: bool) -> void:
 	view.half = desk.map_data.half_of(_table(scenario.get("map")))
 	view.chosen = {}
 	_things_dirty = false
-	refresh_all()
-	if desk.work != "map":
-		set_work("map")
+	if desk.work != "map" and mode != "loading":
+		set_work("map")              # fills everything, so the list that was open isn't made for the new mission only to be put away
+	else:
+		refresh_all()
 	view.fit(_everything() if view.half <= 0.0 else view.whole(), 24.0)
 	_wait_check = 0.0
 	var code := str(scenario.get("map", {}).get("code", ""))
@@ -1382,7 +1384,7 @@ func _process(seconds: float) -> void:
 		_wait_check -= seconds
 		if _wait_check < 0.0:
 			check()
-	# In pictures of their own: getting ready takes as long as the check itself.
+	# In pictures of their own, not in the one of the check.
 	elif _tests_late and _wait_check < 0.0 and not hand.busy() and not _is_pressing():
 		_tests_late = false
 		tests.start_again()
@@ -2434,6 +2436,10 @@ func _let_flow(row: HFlowContainer, box: Control = _side_box) -> void:
 	var longest := 0.0
 	var line := 0.0
 	for child: Control in row.get_children():
+		# A sentence that is longer than the map is wide goes on in the next line.
+		if child is Label and child.get_combined_minimum_size().x > room:
+			child.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			child.custom_minimum_size.x = room
 		var wide: float = child.get_combined_minimum_size().x
 		line = wide if line == 0.0 or line + 14.0 + wide > room else line + 14.0 + wide
 		longest = maxf(longest, line)
@@ -4080,6 +4086,9 @@ func _key(event: InputEventKey, writing: bool) -> bool:
 	if event.keycode == KEY_G and not ctrl and desk.work == "mission" and (desk.chosen.is_empty() or desk.chosen.size() == 1 and quick.can_be_goal(desk.chosen[0])):
 		quick.ask_goal(quick._middle(), "" if desk.chosen.is_empty() else desk.chosen[0])
 		return true
+	if event.keycode == KEY_G and not ctrl and desk.work == "mission" and quick.can_destroy_all(desk.chosen):
+		quick.destroy_all(desk.chosen)
+		return true
 	if event.keycode == KEY_G and not ctrl and desk.work == "mission" and desk.chosen.size() == 1 and mission.part_of(desk.chosen[0]) == "goals":
 		quick.ask_goal_after(desk.chosen[0])
 		return true
@@ -4992,7 +5001,10 @@ func show_start() -> void:
 			rows.add_child(_start_row(one[1], one[2], begin.open.bind(one[0])))
 	if not _removed.is_empty():
 		var back: Button = parts.button(_say("start.back", {"what": look.plain(_removed.title, 40)}), func() -> void:
-			if not files.take_back(_removed.from, _removed.to):
+			if _removed.has("new"):
+				if not files.take_new_back(_removed.from, _removed.to):
+					toast(_say("start.not_removed"))
+			elif not files.take_back(_removed.from, _removed.to):
 				toast(_say("start.not_removed"))
 			elif _removed.edits != null and _removed.edits == desk.edits and files.folder == "":
 				_belongs_to(_removed.to)
@@ -5176,9 +5188,24 @@ func _fill_lost(into: Control, lost: Array) -> void:
 		b.clip_text = true
 		b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		b.add_theme_font_size_override("font_size", 15)
-		rows.add_child(b)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var line: HBoxContainer = look.row(6)
+		line.add_child(b)
+		if one.file != files.kept_file():
+			line.add_child(parts.button("", _remove_lost.bind(one), "trash", _say("start.remove_this")))
+		rows.add_child(line)
 	into.add_child(rows)
 	into.add_child(look.gap(10))
+
+
+# Nothing is asked, because one press brings it back.
+func _remove_lost(one: Dictionary) -> void:
+	var to: String = files.put_new_aside(one.file)
+	if to == "":
+		toast(_say("start.not_removed"))
+	else:
+		_removed = {"title": one.title, "from": to, "to": one.file, "new": true}
+	show_start()
 
 
 func _little_map(of: Dictionary, with_groups: bool) -> Control:

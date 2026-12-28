@@ -334,6 +334,7 @@ func _play(sound: Callable) -> Button:
 
 
 func _listen(bytes: PackedByteArray) -> void:
+	window.heard.wanted()
 	var stream: RefCounted = window.heard.from_bytes(bytes, window.scripts["format/media.gd"])
 	window.sound.volumes.voices = 100.0
 	if not window.sound.say_line(stream, "near", 0.0, false):

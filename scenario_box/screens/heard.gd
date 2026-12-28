@@ -79,6 +79,17 @@ func from_bytes(bytes: PackedByteArray, media: GDScript) -> RefCounted:
 	return load_part.call("by_radio/media.gd").from_bytes(bytes, media) if by_radio else media.sound_from(bytes)
 
 
+## Why nothing can be heard: "", or a word of game/radio.gd.
+func trouble() -> String:
+	return radio.trouble() if by_radio and radio != null else ""
+
+
+## Somebody wants to hear something, in the editor. Without the radio they are told why it stays silent.
+func wanted() -> void:
+	if by_radio and radio != null and radio.now() == null:
+		radio.miss()
+
+
 ## After a battle: the sounds of its pack don't have to wait for anybody.
 func forget() -> void:
 	_packs.clear()

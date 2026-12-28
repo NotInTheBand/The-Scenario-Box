@@ -338,6 +338,7 @@ func play(id: String) -> void:
 	media.hush()
 	if stops:
 		return
+	media.window.heard.wanted()
 	if player == null:
 		player = media.window.heard.music(media.window.sound)
 		player.moved.connect(_moved)

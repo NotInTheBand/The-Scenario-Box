@@ -10,6 +10,7 @@ const HIGH := 0.25               # of the metres that the map shows from top to 
 var window: CanvasLayer
 var dry: Control
 
+var _told := false               # once for each window is enough, whoever only reads along needs no sound
 var _run: RefCounted             # the one that is heard
 var _around: Node
 var _music: Node
@@ -50,6 +51,9 @@ func _begin(heard: RefCounted) -> void:
 	window._mission_sheet.media.hush()
 	var sound: Node = window.sound
 	sound.let_go()
+	if not _told:
+		_told = true
+		window.heard.wanted()
 	sound.use(sound.USUAL)      # as loud beside each other as for a player
 	if _around == null:
 		_around = window.heard.around(sound)

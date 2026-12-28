@@ -198,6 +198,7 @@ func play(file: Variant, loudness: Variant = 100) -> void:
 		sound.let_go()
 		return
 	_playing = str(file)
+	window.heard.wanted()
 	sound.volumes.voices = clampf(float(loudness), 1.0, 100.0) if loudness is float or loudness is int else 100.0
 	if not sound.say_line(window.heard.of(files.media_reader).sound(files.pack_reader(), file), "near", 0.0, false):
 		sheet.desk.tell(say("media.cant_play"))
@@ -206,6 +207,7 @@ func play(file: Variant, loudness: Variant = 100) -> void:
 ## The same from this second on, counted from where it begins to be heard.
 func play_from(file: String, at: float) -> void:
 	window.sound.let_go()
+	window.heard.wanted()
 	_playing = file
 	window.sound.volumes.voices = 100.0
 	window.sound.say_line(window.heard.of(files.media_reader).sound(files.pack_reader(), file), "near", at, false)

@@ -84,4 +84,49 @@ The door has:
 
 - In `"notes"` the host can save a match, and a lobby can go on from it ([together.md](together.md#saving-a-match-and-going-on-with-it)). `save` and `battle_ready` are only asked on the host's computer, because the story runs there.
 - `about.seats` has the roles with a player now, the host's first. They may be others than when it was saved, more or fewer. So keep in your state what belongs to which role, and cope with a role that is new or has nobody.
-- The Box doesn't carry messages of a companion between the computers yet. What the others have to see of your mod, your mod has to bring to them.
+- The story runs on the host's computer only. What the others have to see of your mod, your mod sends them.
+
+### Talking
+
+The host's part of your mod can talk with your part on each other computer. Guests talk with the host only, never with each other. Everybody needs your mod for that. Whoever joins without it is told so and plays on without what it adds.
+
+Your object can have these functions, too:
+
+| Function | When |
+| --- | --- |
+| `guest_ready(about) -> String` | On a guest's computer, in place of `battle_ready`: the map stands. Give `""`, or a sentence for the player why your mod isn't part of it. Then the match goes on without your mod there. It may wait (`await`). Without this function your mod isn't part of a guest's match |
+| `joined(who, seat, name)` | Both sides have said yes, so you can talk with them. `who` is 0 for the host. For the host the guests have numbers from 1 on, `seat` is their role and `name` what the screen may show. A guest gets `seat` as `""` |
+| `came(who, bytes)` | Something arrived |
+| `gone(who)` | They are out of the match, their mod is off, or they have another role now. Whoever comes back is `joined` anew, with a new `who` |
+
+On a guest's computer `battle_left` comes at the end as well, but never `battle_step`, `battle_ended` or `save`. `about` has `data`, `scenario`, `seat`, `seats`, `difficulty` and `players` there. `joined`, `came` and `gone` come between two pictures, never in the middle of `battle_step`, and also while the battle is paused.
+
+And the door has:
+
+| Function | Does |
+| --- | --- |
+| `send(id, who, bytes, sure = true) -> bool` | Sends a `PackedByteArray`. `sure`: it arrives, and in order. With `false` it may be lost, and nothing older ever comes after something newer: right for a picture that is sent again in a moment. `false` as the answer means that nothing was sent: nobody is there, or it is too much for now. Keep it and try again |
+| `drop(id, who)` | Doesn't talk with them any more in this match, for example because they have another version of your mod. They stay in the battle |
+| `players(id)` | Those you can talk with now: `[{"who", "seat", "name"}]` |
+| `match_number(man) -> int` | The number that a man or vehicle has on every computer of this match, 0 without one. The host sends it, a guest looks it up. It isn't the number of `number(man)`, and it means nothing in a save |
+| `by_match_number(n)` | The man or vehicle with that number, or null. On a guest's computer he can come a moment later than his number, so ask again |
+
+`id` is your mod's. An older Box doesn't have these functions, so ask `box.has_method("send")` first. `men`, `person` and `time` are for the host only, because a guest has no story.
+
+```gdscript
+func joined(who, _seat, _name):
+	box.send("my_mod", who, var_to_bytes({"version": 3}))
+
+func came(who, bytes):
+	var x = bytes_to_var(bytes)                 # never bytes_to_var_with_objects
+	if not x is Dictionary or not x.get("version") is int:
+		return
+	if x.version != 3:
+		box.drop("my_mod", who)
+```
+
+- **How much:** one message has at most 64 KB from the host and 8 KB from a guest. For each player there are 200 messages and 32 KB in a second for all mods together, and up to 1,000 messages and 256 KB at once after a quiet time. It goes over the same line as the match, so send as little as you can, and only what has changed.
+- **Don't trust it.** What comes in was made on somebody else's computer, which may run a changed mod. Look at the type, size and range of everything before you use it. Never let a guest decide what is true: they send what they would like to do, and the host looks whether they may.
+- **Don't send what a player mustn't see.** Whatever reaches their computer can be read there.
+- The game's own recording of a match also has what mods send. So send no names and nothing else that is private.
+- The Box checks from whom something comes, how large it is and how much comes. It doesn't look inside.

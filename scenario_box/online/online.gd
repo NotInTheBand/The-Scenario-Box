@@ -26,6 +26,7 @@ var room
 var story
 var eye                              # gods_eye.gd: Gods Eye View with others
 var match_                           # game/joined.gd
+var carrier                          # carrier.gd: what mods that play along say to each other
 var store
 var open_pack: Callable              # (folder) -> reader or null, with what may be missing in it
 var battle                           # battle.gd
@@ -43,12 +44,13 @@ var _ended := false                  # the story came to its end, so nobody wond
 var _why := ""                       # why it is over, for the window that opens afterwards
 var _stopped := false                # the host has had enough of waiting for the others
 var _here := false                   # the host knows that this computer is in the battle
+var _plays := {}                     # the scenario of somebody else's battle, until the mods that play along have heard of it
 
 
 ## `mine_with`: (id) -> folders of packs with it.
 func setup(load_part: Callable, battle_: Node, words_list: Dictionary, store_, open_pack_: Callable, mine_with: Callable, version: String) -> bool:
 	var parts := {}
-	for path in ["game/lobby.gd", "game/joined.gd", "online/room.gd", "online/cast.gd", "online/same.gd", "online/story.gd", "online/gods_eye.gd", "online/notes.gd", "send/parcel.gd", "send/letters.gd", "send/giver.gd",
+	for path in ["game/lobby.gd", "game/joined.gd", "online/room.gd", "online/cast.gd", "online/same.gd", "online/story.gd", "online/gods_eye.gd", "online/notes.gd", "online/carrier.gd", "game/wire.gd", "send/parcel.gd", "send/letters.gd", "send/giver.gd",
 			"send/taker.gd", "send/steam_line.gd", "gods_eye/agreement.gd", "gods_eye/rights.gd", "format/check_job.gd", "manager/link.gd"]:
 		parts[path] = load_part.call(path)
 		if not parts[path] is GDScript:
@@ -137,6 +139,14 @@ func setup(load_part: Callable, battle_: Node, words_list: Dictionary, store_, o
 		if not match_.hear(message):
 			show.emit(message))
 	story.answer.connect(to_engine.emit)
+	carrier = parts["online/carrier.gd"].new()
+	carrier.wire = parts["game/wire.gd"].new()
+	carrier.wire.field = battle.field
+	carrier.mods = battle.companions
+	carrier.present = story.present
+	carrier.name_of = func(id: int) -> String: return host_name() if id == 0 else room.name_of(id)
+	carrier.log_line = log_line.emit
+	battle.companions.carrier = carrier
 	lobby.entered.connect(func() -> void:
 		log_line.emit("In a lobby of The Scenario Box, as %s." % ("its host" if lobby.i_am_host() else "a guest"))
 		room.enter()
@@ -313,6 +323,7 @@ func begin_host(scenario: Dictionary, seats: Array) -> void:
 	story.begin(scenario)
 	eye.begin(scenario)
 	story.expected = seats.duplicate()
+	carrier.begin(battle.companions.wanted(scenario).keys(), false)
 
 
 ## Whether the host's battle may be set up: the others are in, or the game doesn't wait any longer.
@@ -350,6 +361,7 @@ func call_for(what: String) -> void:
 
 ## The host's battle is over, or didn't begin.
 func battle_over() -> void:
+	carrier.end()
 	story.end()
 	eye.end()
 	lobby.end_match()
@@ -364,6 +376,7 @@ func leave_match() -> void:
 ## The mod is being taken out while the game runs on: out of the match and out of our lobby.
 func let_go() -> void:
 	leave_match()
+	_no_mods()
 	lobby.end_match()
 	lobby.leave()
 	room.leave()
@@ -379,6 +392,7 @@ func _match_told(message: Dictionary) -> void:
 		message = message.duplicate()
 		message["why"] = _reason(message)
 		_why = ""
+		_no_mods()
 		story.end()
 		eye.end()
 		lobby.end_match()
@@ -438,9 +452,30 @@ func _room_said(message: Dictionary) -> void:
 			_ended = false
 			_quiet = false
 			_why = ""
+			_plays = s
 			match_.go(s, r.words)
 		"heard":
 			story.hear(message.from, message.message)
+
+
+# In somebody else's battle, once the map is as it should be. The mods over there have begun, or are about to.
+func _with_mods() -> void:
+	var s := _plays
+	_plays = {}
+	var ids: Array = battle.companions.wanted(s).keys()
+	if ids.is_empty():
+		return
+	carrier.begin(ids, true)
+	for text in await battle.companions.guest_ready(s, room.about_match()):
+		log_line.emit(text)
+		aside.emit(text)
+
+
+# Out of somebody else's battle. They hear first that nobody is there any more, then that it is over.
+func _no_mods() -> void:
+	_plays = {}
+	carrier.end()
+	battle.companions.left()
 
 
 func _left(why: String) -> void:
@@ -464,6 +499,9 @@ func _process(seconds: float) -> void:
 		eye.tick_host(seconds, story.present())
 	if is_guest():
 		eye.tick_guest(seconds)
+		if not _plays.is_empty() and match_.is_ready():
+			_with_mods()
+	carrier.tick(seconds)
 	if not is_in():
 		return
 	room.tick(seconds, is_playing())

@@ -256,6 +256,68 @@ func test_damaged_notes() -> void:
 		check(saves.read_notes(place).is_empty(), "refused: %s %s" % x)
 
 
+## What online/carrier.gd is for the door.
+class Carrier:
+	class Wire:
+		func number_of(one) -> int: return 8 if one != null else 0
+		func unit(n: int) -> Object: return self if n == 8 else null
+	var wire := Wire.new()
+	var did := []
+	func send(id: String, who: int, bytes: PackedByteArray, sure: bool) -> bool: did.append([id, who, bytes.size(), sure]); return true
+	func drop(id: String, who: int) -> void: did.append(["drop", id, who])
+	func players(_id: String) -> Array: return [{"who": 1, "seat": "a", "name": "A"}]
+	func end() -> void: did.append("end")
+
+
+class Guest extends RefCounted:
+	var heard := []
+	var no := ""
+	func guest_ready(about: Dictionary) -> String:
+		heard.append(about)
+		await Engine.get_main_loop().process_frame
+		return no
+	func came(who: int, bytes: PackedByteArray) -> void: heard.append([who, bytes])
+	func battle_left() -> void: heard.append("left")
+
+
+func test_talking() -> void:
+	var x := PackedByteArray([1])
+	var c := Carrier.new()
+	check(not box.send("zoo", 1, x) and box.players("zoo") == [] and box.match_number(c) == 0 and box.by_match_number(8) == null, "alone, nobody is there")
+	box.drop("zoo", 1)
+	box.carrier = c
+	var zoo := Guest.new()
+	var s := {"with_mods": {"zoo": {"rubles": 5}, "gone": {}, "friend": {}}}
+	box.join("zoo", zoo); box.join("friend", Friend.new())
+	check(not box.send("zoo", 1, x) and not box.can_talk("zoo"), "not before it has said yes")
+	var why: Array = await box.guest_ready(s, {"seat": "a"})
+	check(why.size() == 1 and "gone" in why[0] and zoo.heard == [{"seat": "a", "data": {"rubles": 5}}], "a guest's: %s %s" % [why, zoo.heard])
+	check(box.can_talk("zoo") and not box.can_talk("friend") and not box.can_talk("gone"), "who has no guest_ready doesn't play along at a guest's")
+	check(box.send("zoo", 0, x) and box.send("zoo", 0, x, false) and not box.send("friend", 0, x), "only who is ready")
+	box.drop("zoo", 3); box.drop("friend", 3)
+	check(c.did == [["zoo", 0, 1, true], ["zoo", 0, 1, false], ["drop", "zoo", 3]], "handed on: %s" % [c.did])
+	check(box.match_number(c) == 8 and box.by_match_number(8) == c.wire, "numbers for all computers")
+	box.tell("zoo", "came", [0, x]); box.tell("friend", "came", [0, x]); box.tell("zoo", "joined", [0, "", ""])
+	check(zoo.heard.slice(1) == [[0, x]], "heard, and nothing it doesn't have")
+	box.left()
+	check(c.did[-1] == "end" and zoo.heard[-1] == "left" and not box.can_talk("zoo") and not box.send("zoo", 0, x), "over")
+	zoo.no = "Another version."
+	check(await box.guest_ready(s, {}) == [why[0], "Another version."] and not box.can_talk("zoo"), "a no")
+	zoo.no = ""
+	var late := []
+	var wait := func() -> void: late.append(await box.guest_ready(s, {}))
+	wait.call()
+	box.left()
+	await process_frame
+	await process_frame
+	check(late == [[]] and not box.can_talk("zoo"), "out of the match before it answered")
+	await box.guest_ready(s, {})
+	box.leave("zoo")
+	check(not box.send("zoo", 0, x) and not box.can_talk("zoo"), "switched off")
+	box.close()
+	check(not box.send("zoo", 0, x) and box.players("zoo") == [], "closed")
+
+
 func test_the_checker() -> void:
 	for x in [[{}, 0], [{"with_mods": {"dead_end": {}}, "saved_as": "notes"}, 0], [{"saved_as": "battle"}, 0], [{"saved_as": "flash"}, 1], [{"saved_as": 5}, 1], [{"with_mods": []}, 1],
 			[{"with_mods": {"../x": {}}}, 1], [{"with_mods": {"a": 5}}, 1], [{"with_mods": {"a": {"b": "x".repeat(70000)}}}, 1], [{"with_mods": {"a": {"b": range(6000)}}}, 1],

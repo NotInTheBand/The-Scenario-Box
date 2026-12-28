@@ -164,7 +164,7 @@ func _marks() -> Dictionary:
 		seats += mini(n, cast.MOST_ON_A_SIDE)      # there may be more roles, but not more players
 	return {"sbx": RULES, "sbx_id": _parcel.id, "sbx_scenario": scenario, "sbx_title": _parcel.title, "sbx_print": _parcel.print.left(16), "sbx_seats": str(seats),
 		"sbx_kind": "versus" if sides.size() > 1 else "together", "sbx_about": parcels.shown(_reader.words(s.get("about", "")), ABOUT),
-		"sbx_minutes": str(int(s.get("minutes", 0))), "sbx_level": _level(), "sbx_saved": _saved_mark(), "sbx_needs": manager.needs_text(_parcel.needs, page_of)}
+		"sbx_minutes": str(int(s.get("minutes", 0))), "sbx_level": _level(), "sbx_saved": _saved_mark(), "sbx_needs": manager.needs_text(_parcel.needs + _plays_with().filter(func(n): return not n in _parcel.needs), page_of)}
 
 
 ## lobby.entered leads here.
@@ -1039,6 +1039,19 @@ func _my_version() -> String:
 	return ""
 
 
+# The mods that this scenario plays with (docs/companions.md).
+func _plays_with() -> Array:
+	var with_ = _reader.scenarios.get(scenario, {}).get("with_mods") if _reader != null else null
+	return with_.keys().slice(0, 8) if with_ is Dictionary else []
+
+
+## What mods that play along hear on a guest's computer about the match.
+func about_match() -> Dictionary:
+	var mine := seat_of(lobby.me())
+	var taken: Array = _roles.map(func(r): return r.seat).filter(func(n): return n != mine and cast.roles.get(n, {}).get("id", 0) != 0)
+	return {"scenario": scenario, "seat": mine, "seats": [mine] + taken, "difficulty": lobby.mark("sbx_level") if lobby.mark("sbx_level") in _levels() else "normal", "players": 1 + taken.size()}
+
+
 func _missing_mods(needs: Array) -> Array:
 	if not same.done:
 		return []
@@ -1109,6 +1122,9 @@ func _advice(v: Dictionary) -> Array:
 	var host_version: String = _people.get(lobby.host(), {}).get("version", "")
 	if role == "guest" and host_version != "" and host_version != box_version:
 		out.append(["together.advice.box_version", {"host": host_version, "mine": box_version}])
+	var gone := _missing_mods(_plays_with())
+	if not gone.is_empty():
+		out.append(["together.advice.no_mod", {"mods": ", ".join(gone)}])
 	if role == "host":
 		if _stopped != "":
 			out.append(["together.advice.not_sent", {"why": _stopped}])

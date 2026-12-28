@@ -235,9 +235,14 @@ func _keep(message: Dictionary) -> void:
 			_asked = _asked.filter(is_loudness)
 	_asked.append({"message": message, "when": Time.get_ticks_msec(), "gone": maxf(_number(message.get("gone"), 0.0), 0.0)})
 	if _asked.size() > MOST_ASKED:
-		# Never the piece with which it began, or a radio that comes later gets no music at all.
-		var began: int = _asked.find_custom(func(one: Dictionary) -> bool: return begins.call(one.message))
-		_asked.remove_at(began + 1)
+		# Never a loudness, nor the piece with which it began, or a radio that comes later gets no music at all.
+		var began := false
+		for i in _asked.size():
+			if not began and begins.call(_asked[i].message):
+				began = true
+			elif not is_loudness.call(_asked[i]):
+				_asked.remove_at(i)
+				break
 
 
 # Whether these are the same piece, or two with a file in common.

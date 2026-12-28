@@ -294,6 +294,11 @@ func test_what_a_later_radio_still_hears() -> void:
 	for i in 250:
 		s.hear({"m": "next_track"})
 	same([s._asked.size(), s._asked[0].message.m, s._asked[1].message.get("music")], [Steer.MOST_ASKED, "music_loudness", "calm"], "the piece with which it began stays, also behind a loudness")
+	s.hear({"m": "music", "music": "fight"})
+	s.hear({"m": "music_loudness", "loudness": 50})
+	for i in 250:
+		s.hear({"m": "next_track"})
+	same([s._asked.size(), s._asked[0].message.get("music"), s._asked[1].message.m], [Steer.MOST_ASKED, "fight", "music_loudness"], "and so does the loudness")
 	s.over()
 
 

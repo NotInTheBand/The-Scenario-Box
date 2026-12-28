@@ -286,6 +286,8 @@ func listen(id: String) -> void:
 	if _player == null:
 		_player = window.late.call("screens/around.gd").new()
 		media.add_child(_player)
+		if "only_now" in _player:        # of the one that Radio plays
+			_player.only_now = true
 		_player.all_over.connect(stop)
 	var shown: Dictionary = e.duplicate()
 	for key in ["pause", "pause_up_to"]:

@@ -23,7 +23,7 @@ const PARTS := {
 	"own_steps": ["blanks", "do", "name", "folder"],
 	"endings": ["result", "title", "text", "side", "voice"],
 	"music": ["file", "files", "shuffle", "loudness", "once", "fade", "pause", "for"],
-	"sounds": ["file", "files", "shuffle", "one", "repeat", "pause", "pause_up_to", "loudness", "at", "reach", "for", "kind", "vary"],
+	"sounds": ["file", "files", "shuffle", "one", "repeat", "pause", "pause_up_to", "loudness", "at", "reach", "for", "kind", "vary", "carries"],
 	"people": PEOPLE,
 	"posts": ["side", "held_by", "takes", "leads", "while_vacant", "name"],
 }
@@ -1377,7 +1377,7 @@ func _sounds() -> void:
 			_known(at + ".kind", e.kind, w.sound_kinds.of, "kind of sound")
 		elif e.has("vary"):
 			_say("warning", at + ".vary", "Without a \"kind\" this does nothing.")
-		for key in ["loudness", "reach", "vary"]:
+		for key in ["loudness", "reach", "vary", "carries"]:
 			if e.has(key) and (not _is_number(e[key]) or e[key] < about[key].least or e[key] > about[key].most):
 				_say("error", "%s.%s" % [at, key], "This is a number from %d to %d." % [about[key].least, about[key].most])
 		for key in ["shuffle", "one"]:
@@ -2079,10 +2079,14 @@ func _condition(at: String, c, deep: int) -> void:
 	if not _is_list_in(about, word, value):
 		_kind("%s.%s" % [at, word], about.takes, value)
 	_fields(at, c, about, [word], "condition")
-	if word in ["notices", "shot_at", "low_ammo", "captured", "wounded"] and value is String and not value.begins_with("$"):
+	if word in ["notices", "shot_at", "low_ammo", "captured", "wounded", "hears"] and value is String and not value.begins_with("$"):
 		_somebody[at] = value
 	if word == "notices":
 		_notices(at, c)
+	if word == "hears" and c.get("sound") is String and _part("sounds").has(c.sound):
+		var one := _entry(_part("sounds"), c.sound)
+		if not one.has("carries") and not one.has("kind"):
+			_say("warning", at, "Nobody hears \"%s\", because it has neither a \"kind\" nor \"carries\"." % c.sound)
 	if word == "held" and c.get("by") is String and _part("posts").has(value) and _part("posts")[value] is Dictionary:
 		var can = _part("posts")[value].get("held_by")
 		if can is Array and _people.has(c.by) and not c.by in can:

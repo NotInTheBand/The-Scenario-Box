@@ -448,6 +448,19 @@
       "under": "Groups",
       "menu": "A group has been warned"
     },
+    "hears": {
+      "takes": "who",
+      "lists": ["hears"],
+      "may": {"sound": "sound"},
+      "says": "Somebody of them is within `carries` of a sound at a place, for 3 seconds or while it repeats.",
+      "fields": {"hears": "A group, a side or a person.", "sound": "Left out: any."},
+      "wakes": "Usually within a quarter of a second.",
+      "example": {"hears": "guards", "sound": "window"},
+      "sentence": "{hears} hears {sound|a sound}",
+      "sentence_not": "{hears} doesn't hear {sound|a sound}",
+      "under": "Groups",
+      "menu": "Somebody hears a sound"
+    },
     "low_ammo": {
       "takes": "who",
       "lists": ["low_ammo"],
@@ -1465,15 +1478,16 @@
         "file": {"kind": "text", "says": "The sound file, such as `\"media/rain.ogg\"`."},
         "files": {"kind": "[text, ...]", "says": "Instead of `file`: up to 12, played one after the other."},
         "shuffle": {"kind": "yes_no", "says": "With `files`: in a random order, never the same twice in a row.", "usual": false},
-        "one": {"kind": "yes_no", "says": "With `files`: only one of them each time, at random, such as for shots. With a `kind` this is so by itself, unless `one` is `false` or there is `shuffle`.", "usual": false},
+        "one": {"kind": "yes_no", "says": "With `files`: only one of them each time, at random, such as for shots. Usual with a `kind`, unless there is `shuffle`.", "usual": false},
         "repeat": {"kind": "yes_no", "says": "`true`: from the front again, until a step stops it. A number: so many times.", "usual": false},
         "pause": {"kind": "time", "says": "Silence before the next one."},
         "pause_up_to": {"kind": "time", "says": "The longest silence. Then each is a random time between the two."},
         "loudness": {"kind": "number", "says": "In percent.", "least": 1, "most": 100, "usual": 100},
         "at": {"kind": "place", "says": "Where it comes from. It is loudest inside of the place. Left out: heard everywhere."},
         "reach": {"kind": "number", "says": "With a place: how many metres from its edge it is heard.", "least": 10, "most": 2000, "usual": 200},
-        "kind": {"kind": "sound_kind", "says": "What sort of sound it is, such as `steps` or `shot`. It fills in `loudness`, `reach` and `vary` where they are left out, and keeps too many of them from playing at once."},
+        "kind": {"kind": "sound_kind", "says": "Fills in `loudness`, `reach`, `vary` and `carries` where left out, and limits how many play at once."},
         "vary": {"kind": "number", "says": "With a `kind`: by how many percent it differs each time, so that it doesn't sound like a machine.", "least": 0, "most": 30},
+        "carries": {"kind": "number", "says": "Metres at which people hear it, for `hears`.", "least": 1, "most": 1000},
         "for": {"kind": "ending", "says": "Begins by itself: `briefing`, `battle` (when the battle begins) or an ending. Several stand in a list. In a briefing and at the end it is heard without a place."}
       },
       "example": {
@@ -1566,18 +1580,18 @@
     "text": "Nothing is heard."
   },
   "sound_kinds": {
-    "about": "The `kind` of an entry in `sounds`. It fills in what the entry leaves out. Nobody has listened to these numbers yet.",
+    "about": "The `kind` of an entry in `sounds`. It fills in what the entry leaves out.",
     "of": {
-      "steps": {"says": "Somebody walks, runs or crawls.", "loudness": 45, "reach": 30, "level": -26, "at_once": 4, "gap": 0.05, "vary": 8, "mark": "steps"},
-      "voice": {"says": "A call, a scream, a murmur, without anything the story needs.", "loudness": 80, "reach": 60, "level": -20, "at_once": 4, "gap": 0, "vary": 0, "mark": "voice"},
-      "creature": {"says": "An animal, or something that isn't one.", "loudness": 75, "reach": 80, "level": -20, "at_once": 5, "gap": 0.1, "vary": 10, "mark": "creature"},
-      "door": {"says": "A door, a gate, a shutter.", "loudness": 60, "reach": 40, "level": -22, "at_once": 3, "gap": 0.05, "vary": 4, "mark": "breaking"},
-      "thing": {"says": "Something falls, clicks or clatters.", "loudness": 55, "reach": 50, "level": -22, "at_once": 4, "gap": 0.05, "vary": 6, "mark": "breaking"},
-      "breaking": {"says": "Glass, wood or a wall breaks.", "loudness": 85, "reach": 120, "level": -18, "at_once": 4, "gap": 0.05, "vary": 6, "mark": "breaking"},
-      "shot": {"says": "A shot or a burst.", "loudness": 100, "reach": 600, "level": -16, "at_once": 6, "gap": 0.03, "vary": 4, "mark": "shot"},
-      "blast": {"says": "An explosion.", "loudness": 100, "reach": 1500, "level": -14, "at_once": 4, "gap": 0.05, "vary": 5, "mark": "shot"},
-      "engine": {"says": "A car, a generator, a machine.", "loudness": 70, "reach": 200, "level": -22, "at_once": 4, "gap": 0, "vary": 0, "mark": "engine"},
-      "alarm": {"says": "A siren, a horn, a bell, a car alarm.", "loudness": 80, "reach": 400, "level": -20, "at_once": 2, "gap": 0, "vary": 0, "mark": "engine"}
+      "steps": {"says": "Somebody walks, runs or crawls.", "loudness": 45, "reach": 30, "carries": 4, "level": -26, "at_once": 4, "gap": 0.05, "vary": 8, "mark": "steps"},
+      "voice": {"says": "A call or a scream, nothing that the story needs.", "loudness": 80, "reach": 60, "carries": 15, "level": -20, "at_once": 4, "gap": 0, "vary": 0, "mark": "voice"},
+      "creature": {"says": "An animal or a monster.", "loudness": 75, "reach": 80, "carries": 10, "level": -20, "at_once": 5, "gap": 0.1, "vary": 10, "mark": "creature"},
+      "door": {"says": "A door, a gate, a shutter.", "loudness": 60, "reach": 40, "carries": 8, "level": -22, "at_once": 3, "gap": 0.05, "vary": 4, "mark": "breaking"},
+      "thing": {"says": "Something falls or clatters.", "loudness": 55, "reach": 50, "carries": 8, "level": -22, "at_once": 4, "gap": 0.05, "vary": 6, "mark": "breaking"},
+      "breaking": {"says": "Glass, wood or a wall breaks.", "loudness": 85, "reach": 120, "carries": 25, "level": -18, "at_once": 4, "gap": 0.05, "vary": 6, "mark": "breaking"},
+      "shot": {"says": "A shot or a burst.", "loudness": 100, "reach": 600, "carries": 60, "level": -16, "at_once": 6, "gap": 0.03, "vary": 4, "mark": "shot"},
+      "blast": {"says": "An explosion.", "loudness": 100, "reach": 1500, "carries": 150, "level": -14, "at_once": 4, "gap": 0.05, "vary": 5, "mark": "shot"},
+      "engine": {"says": "A car, a generator.", "loudness": 70, "reach": 200, "carries": 40, "level": -22, "at_once": 4, "gap": 0, "vary": 0, "mark": "engine"},
+      "alarm": {"says": "A siren, a horn, a bell.", "loudness": 80, "reach": 400, "carries": 120, "level": -20, "at_once": 2, "gap": 0, "vary": 0, "mark": "engine"}
     }
   },
   "hear_from": {

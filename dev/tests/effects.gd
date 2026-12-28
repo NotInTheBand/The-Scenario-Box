@@ -82,7 +82,7 @@ func message(n: int, starts: float, x := 0.0) -> Dictionary:
 
 
 func test_a_kind_fills_in() -> void:
-	check(entry() == {"files": ["a", "b", "c"], "kind": "steps", "loudness": kinds.steps.loudness, "reach": kinds.steps.reach, "vary": kinds.steps.vary, "one": true}, "all that is left out: %s" % entry())
+	check(entry() == {"files": ["a", "b", "c"], "kind": "steps", "loudness": kinds.steps.loudness, "reach": kinds.steps.reach, "vary": kinds.steps.vary, "carries": kinds.steps.carries, "one": true}, "all that is left out: %s" % entry())
 	check(entry({"loudness": 9, "one": false}).loudness == 9 and entry({"one": false}).one == false, "but never what the maker wrote")
 	check(entry({"shuffle": true}).one == false, "all of them, mixed, stay that")
 	for odd in [{"file": "a"}, {"file": "a", "kind": "nonsense"}, {"kind": 5}, {"kind": null}, "x", null, 7]:
@@ -192,6 +192,75 @@ func test_the_rest_passes_through() -> void:
 	made[0].play(message(9, 1.0), entry({"one": false}), [10, 20], [1.0, 1.0])
 	check(made[1].played[-1].sounds == [10, 20], "all in turn stays that")
 	made[1].free()
+
+
+func test_who_hears_it() -> void:
+	var folder := "user://a_watch"
+	for part in ["media", "scenarios"]:
+		DirAccess.make_dir_recursive_absolute(folder.path_join(part))
+	FileAccess.open(folder.path_join("media/a.wav"), FileAccess.WRITE).store_buffer(tone(0.0, 0.3, 0.0, 0.5))
+	FileAccess.open(folder.path_join("pack.json"), FileAccess.WRITE).store_string(JSON.stringify({"format": 1, "name": "A watch", "scenarios": ["one"]}))
+	var s := {"format": 1, "title": "One", "seats": {"one": {"side": "west", "name": "One"}}, "map": {"code": "x"}, "sides": {"west": {"led_by": "players"}, "east": {"led_by": "ai"}}, "places": {"near": {"at": [30, 0], "radius": 10}, "far": {"at": [200, 0], "radius": 10}},
+		"groups": {"guards": {"side": "east", "units": ["rifles"], "at": [0, 0]}, "others": {"side": "east", "units": ["rifles"], "at": [900, 0]}},
+		"sounds": {"glass": {"file": "media/a.wav", "kind": "breaking"}, "horn": {"file": "media/a.wav", "kind": "alarm", "at": "far", "repeat": true}, "rain": {"file": "media/a.wav"}},
+		"events": {"play": {"when": {"after": "0:05"}, "do": [{"sound": "glass", "at": "far"}, {"wait": "0:10"}, {"sound": "glass", "at": "near"}, {"wait": "0:20"}, {"sound": "horn", "at": "near"}, {"wait": "0:20"}, {"stop_sound": "horn"}]},
+			"glass": {"when": {"hears": "guards", "sound": "glass"}, "do": []}, "any": {"when": {"hears": "east"}, "do": []}, "others": {"when": {"hears": "others"}, "do": []}, "rain": {"when": {"hears": "guards", "sound": "rain"}, "do": []}}}
+	FileAccess.open(folder.path_join("scenarios/one.json"), FileAccess.WRITE).store_string(JSON.stringify(s))
+	var reader: RefCounted = reader_script.new()
+	reader.words_list = reader.read_words("res://scenario_box/format/words.json")
+	reader.open(folder)
+	var checker: RefCounted = load("res://scenario_box/format/checker.gd").new()
+	checker.setup(reader, func(path): return load("res://scenario_box/" + path))
+	checker.check()
+	check(reader.found.filter(func(f): return str(f.where).ends_with(".when")).map(func(f): return [f.level, f.where]) == [["warning", "events.rain.when"]], "only what carries nowhere is named: %s" % [reader.found])
+	var dry: RefCounted = load("res://scenario_box/story/dry_run.gd").new()
+	var plan := {"scenario": "one", "seed": 1, "minutes": 2}
+	dry.begin(load("res://scenario_box/story/engine.gd").new(), reader.for_play("one", "", dry.before(plan)), plan, reader.words_list, reader.words)
+	var first := {}
+	var heard := []
+	while dry.t < 90.0:
+		dry.step()
+		for n in s.events:
+			if not first.has(n) and dry.engine._m.events[n].runs > 0:
+				first[n] = dry.t
+		heard.append(dry.engine.noises().size())
+	check(first.get("glass", 0.0) >= 15.0 and first.get("glass", 0.0) < 16.5, "glass close by, not far away: %s" % first)
+	check(first.has("any") and not first.has("others") and not first.has("rain"), "a side hears what one of its groups hears")
+	check(heard.max() == 1 and heard[-1] == 0, "nothing is left after it has ended")
+
+
+func test_near_enough_in_the_battle() -> void:
+	var watch: Object = load("res://scenario_box/game/watch.gd").new()
+	var man := OurMan.new()
+	root.add_child(man)
+	var one := {"sound": "glass", "at": Vector3(24, 9, 0), "far": 25.0}
+	watch.field = OurField.new()
+	watch.noises = func(): return [one]
+	watch.groups = {"guards": {"side": "east", "men": [man], "vehicles": []}}
+	var ask := func(who: String, sound := "") -> bool:
+		watch._clock += 1.0
+		return watch._hears(who, sound)
+	check(ask.call("guards") and ask.call("east", "glass"), "24 of 25 metres, whatever the height")
+	check(not ask.call("guards", "horn") and not ask.call("west"), "another sound, and the other side")
+	one.at = Vector3(26, 0, 0)
+	check(not ask.call("guards"), "26 metres are too far")
+	one.at = Vector3.ZERO
+	man.dead = true
+	check(not ask.call("guards"), "the dead hear nothing")
+	man.dead = false
+	watch.noises = Callable()
+	check(not ask.call("guards"), "without sounds")
+	man.free()
+	if not watch is RefCounted: watch.free()
+
+
+class OurMan extends Node3D:
+	var dead := false
+
+
+class OurField extends RefCounted:
+	func able(units: Array) -> Array: return units.filter(func(u): return not u.dead)
+	func crew_of(_v) -> int: return 2
 
 
 func test_a_mission() -> void:

@@ -160,8 +160,8 @@ def rest(words):
     out += [f"| `{n}` | {x['says']} | {code(d['usual'][n]) if n in d['usual'] else 'Nothing, ever'} |" for n, x in d["levels"].items()]
     out += ["", "An example: `" + json.dumps(d["example"]) + "`", "", *(f"- {m}" for m in d["mistakes"]), ""]
     s = words["sound_kinds"]
-    out += ["## Kinds of sounds", "", s["about"], "", "| `kind` | Meaning | `loudness` | `reach` | `vary` | Heard at once |", "| --- | --- | --- | --- | --- | --- |"]
-    out += [f"| `{n}` | {x['says']} | {x['loudness']} | {x['reach']} | {x['vary']} | {x['at_once']} |" for n, x in s["of"].items()] + [""]
+    out += ["## Kinds of sounds", "", s["about"], "", "| `kind` | Meaning | `loudness` | `reach` | `carries` | `vary` | Heard at once |", "| --- | --- | --- | --- | --- | --- | --- |"]
+    out += [f"| `{n}` | {x['says']} | {x['loudness']} | {x['reach']} | {x['carries']} | {x['vary']} | {x['at_once']} |" for n, x in s["of"].items()] + [""]
     out += ["## Short lists", ""]
     for title, part in (("Protection of a person", "protections"), ("Skill", "skills"), ("Temper", "tempers"), ("Sign", "signs"), ("How people talk, `talking`", "talkings"), ("Where sounds are heard from, `hear_from`", "hear_from"), ("Noise", "noises"), ("Owner of a group", "owners"), ("Who leads a side, `led_by`", "led_by"), ("What a scenario `needs`", "needs")):
         out.append(f"- **{title}:** " + " ".join(f"`{n}`: {s}" for n, s in words[part].items()))

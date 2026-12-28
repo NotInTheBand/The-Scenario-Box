@@ -29,6 +29,9 @@ var field
 var groups := {}                 # the battle's: name -> {men, vehicles, side, owner}
 var people := {}                 # the battle's: name -> man
 var place := Callable()          # name -> [middle, radius], or [] while it is nowhere
+var noises := Callable()         # what can be heard now: [{"sound", "at": Vector3, "far": metres}]
+var _heard := []
+var _heard_at := -1.0
 var counts := Callable()         # the battle's answers for "group" and "person"
 var ruined := Callable()          # whether the buildings in a place are down, or null
 var is_low := Callable()          # whether these men are short of ammunition
@@ -338,6 +341,8 @@ func _answer(q: Dictionary):
 			return _all_of(who).any(_shot_at)
 		"inside":
 			return inside(who, str(q.get("place", "")))
+		"hears":
+			return _hears(who, str(q.get("sound", "")))
 		"low_ammo":
 			return is_low.is_valid() and _all_of(who).any(func(n): return is_low.call(_men_of(n)))
 		"captured":
@@ -389,6 +394,17 @@ func _noticed(q: Dictionary, who: String) -> Dictionary:
 	if best == null:
 		return {"count": 0}
 	return {"count": ids.size(), "by": _group_of(by), "seen": best[GROUP], "at": [best[PLACE].x, best[PLACE].z]}
+
+
+# Somebody of them who can still fight is near enough to this sound, "" for any. What they do then is up to the story.
+func _hears(who: String, sound: String) -> bool:
+	if _heard_at != _clock:
+		_heard_at = _clock
+		_heard = noises.call() if noises.is_valid() else []
+	for x in _heard:
+		if sound in ["", x.sound] and _all_of(who).any(func(n): return near(n, x.at, x.far) > 0):
+			return true
+	return false
 
 
 func _shot_at(n: String) -> bool:

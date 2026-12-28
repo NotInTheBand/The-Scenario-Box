@@ -470,6 +470,8 @@ Steps, shots, a door, breaking glass: such sounds come from many places and at a
 
 A sound without a `kind` is played as it always was.
 
+**Who in the battle hears it:** `carries` says how many metres from there people notice a sound, and the condition `{ "hears": "guards", "sound": "window" }` asks for it. The kind fills it in, and a sound without a kind can have it, too. It goes by the distance alone: walls and noise don't count, and whether a player heard it doesn't matter. The guards do nothing by themselves, that is what the event is for. The game's own soldiers and shots make no such sounds.
+
 ### Hearing as one's own character
 
 `"hear_from": "own"` in the scenario: each player hears the sounds at places from where the person of their role stands, and no longer from where they look. That is the `person` of their [seat](#roles), or else the first in `people` of a group with that seat. Marks around this person show from which side a sound with a `kind` comes. Not tried in the real game yet (December 2026).

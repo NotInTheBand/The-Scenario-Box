@@ -696,6 +696,8 @@
   "map.problem.radio_unasked": "Nobody hears the music “{a}” on their radio, because the mission doesn't ask for it. Tick “The mission's music may play on their radio”.",
   "map.problem.radio_silent": "This mission has no music, so there is nothing to ask the player's radio for.",
   "map.problem.sound_never": "Nothing plays this sound. Choose when it plays, or let a trigger play it.",
+  "map.problem.sound_unheard": "Nobody in the battle can hear “{a}”. Choose what kind of sound it is, in the tab “Sounds around”.",
+  "map.problem.hear_from_nobody": "Whoever plays this role hears the battle from the camera, because no person belongs to it. Give the role a group with a named person.",
   "map.problem.sound_all": "This name means every sound. Give it another one.",
   "map.problem.sound_pause": "The longest silence is shorter than the shortest one.",
   "map.problem.music_twice": "{a} already plays then, so nobody will hear this one.",

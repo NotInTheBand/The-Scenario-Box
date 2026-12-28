@@ -495,7 +495,7 @@ static func whole_sound(entry: Variant, kinds: Dictionary) -> Variant:
 	if not kind is Dictionary:
 		return entry
 	var out: Dictionary = entry.duplicate(true)
-	for key in ["loudness", "reach", "vary"]:
+	for key in ["loudness", "reach", "vary", "carries"]:
 		if not out.has(key):
 			out[key] = kind[key]
 	if not out.has("one"):

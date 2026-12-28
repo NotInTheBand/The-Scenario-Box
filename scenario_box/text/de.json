@@ -735,6 +735,8 @@
   "map.problem.only_voice": "Hier gibt es nur eine Aufnahme. Schreib auf, was gesagt wird, für alle, die ohne Ton spielen.",
   "map.problem.music_never": "Nichts spielt diese Musik. Wähle, wann sie spielt, oder lass sie von einem Auslöser starten.",
   "map.problem.radio_unasked": "Die Musik „{a}“ hört niemand im Radio, weil die Mission nicht darum bittet. Setze den Haken bei der Musik der Mission.",
+  "map.problem.sound_unheard": "Niemand im Gefecht kann „{a}“ hören. Wähle im Reiter mit den Geräuschen, was für ein Geräusch es ist.",
+  "map.problem.hear_from_nobody": "Wer diese Rolle spielt, hört das Gefecht von der Kamera aus, weil keine Person zu ihr gehört. Gib der Rolle eine Gruppe mit einer Person, die einen Namen hat.",
   "map.problem.radio_silent": "Diese Mission hat keine Musik, also gibt es nichts, worum sie das Radio bitten könnte.",
   "map.problem.music_twice": "{a} spielt dann schon, also wird diese niemand hören.",
   "map.problem.value_too_early": "Spieler würden hier „{a}“ lesen, Buchstabe für Buchstabe: Zahlen werden erst eingesetzt, wenn das Gefecht läuft.",

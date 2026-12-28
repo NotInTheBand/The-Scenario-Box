@@ -438,6 +438,7 @@ func _start_and_picker() -> void:
 	await t._wait(0.3)
 	ok("the maps seen before are still there", w._picker.seen.size() == had and not w._picker._use.disabled)
 	w._picker.show_one(2)
+	await _picker_rests()
 	await t.push(say("pick.use"))
 	await _until(func() -> bool: return w._picker == null)
 	ok("the map is in the scenario", edits.scenario.map.code == "W2-MADE-UP-3" and edits.scenario.map.land.length() == 12 and w._picker == null)

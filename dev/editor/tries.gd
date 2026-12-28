@@ -5716,7 +5716,13 @@ func _sounds_go_along(trigger: String) -> void:
 	w.dry.play(true)
 	await t._wait(0.2)
 	ok("at 4 times the speed nothing is heard", w.dry._sound._run == null)
+	# At that speed it is soon at a question and stops there, on a slow computer before the button is pressed.
+	w.dry.to_start()
 	await t.push(say("dry.heard"))
+	w.dry._goal = 3.5
+	while w.dry._goal > 0.0:
+		await t._wait(0.05)
+	w.dry.play(true)
 	for i in 200:
 		await t._wait(0.05)
 		if w.dry._sound._around != null and not w.dry._sound._around.heard().is_empty():

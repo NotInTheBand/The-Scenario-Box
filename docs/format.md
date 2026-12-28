@@ -22,7 +22,7 @@ A pack that is copied into the `mods` folder while the game runs is meant to sho
 
 ### Sharing it as a download
 
-The editor's **Share it** makes a .zip of it, which players add in the game. `needs_box`, `pages` and `changes` in `pack.json` are for that: see [sharing.md](sharing.md).
+The editor's **Publish** makes a .zip of it, which players install like any mod, or add in the game. `needs_box`, `pages` and `changes` in `pack.json` are for that: see [sharing.md](sharing.md).
 
 ### Sending it to joining players
 
@@ -399,7 +399,7 @@ Everything to hear and see lies in `media/`. None of it was tried in the real ga
 - **In the briefing** the recordings play one after the other. The player can stop them or begin before the end.
 - **An ending** can have a `voice`, too, which reads its `text` aloud. It stays silent when the `end` step gave another `why`.
 - **Music:** `for` lets it begin by itself, for the `briefing`, the `battle` or an ending. The step `{ "music": "attack", "fade": "0:04" }` changes it, and `{ "music": "none" }` ends it. It begins again when it is over, unless it has `once`, and gets softer while somebody speaks. What plays in the battle ends with it.
-- **A queue:** `files` in place of `file`, 1 to 20 of them, which play one after the other and then from the start again. `shuffle` gives them another order each round, never the same track twice running, and the same for all players. Between two tracks there is nothing, a `fade` in which one goes over into the next (at most 20 seconds), or a `pause` (at most 10 minutes). A file that is missing on somebody's computer is left out there. `once` ends it after the last track.
+- **A queue:** `files` in place of `file`, 1 to 20 of them, which play one after the other and then from the start again. `shuffle` gives them another order each round, never the same track twice running, and the same for all players. Between two tracks there is nothing, a `fade` in which one goes over into the next (at most 20 seconds), or a `pause` (at most 10 minutes). A file that is missing on somebody's computer is left out there. `once` ends it after the last track. A queue that begins once more, such as after a fight, does so with its next track, unless it has `once`.
 - **Changing it from a trigger:** the step `music` changes at once. With `"after": true` it waits for the end of the track that plays, not of the whole queue, and several of them line up. With `"back": true` it plays once, and then what was there before goes on where it was. `{ "next_track": true }` goes on to the next one. `{ "music_loudness": 40 }` makes all music softer until another such step.
 - **Joining late and loading:** whoever comes later is at about the same place of the same track. Music goes on in a pause of the battle, so it can be off by as long as the pauses were.
 - **Faces:** `"picture": "media/orlov.png"` for a person or a [role](#roles). The frame is a little higher than wide, and what sticks out is cut off. 512 pixels are enough: larger ones are made smaller, and more than 2048 isn't allowed.
@@ -428,7 +428,7 @@ Rain, a siren in the town, guns behind the hills: many can play at the same time
 
 - **By itself or by an event:** `for` as for music. The step `{ "sound": "siren", "delay": "0:03" }` plays one, and the next step doesn't wait for it. `{ "stop_sound": "siren", "fade": "0:04" }` ends it, `{ "stop_sound": "all" }` ends everything.
 - **A queue:** `files` holds up to 12, played one after the other. `shuffle` mixes them, `one` plays only one of them each time, picked at random. `repeat` begins from the front again: `true` until it is stopped, or a number of times. `pause` is the silence between two, and with `pause_up_to` a random time between both. One file with `repeat` and no pause goes on without a gap, if the recording itself fits together at its ends.
-- **At a place:** with `at` it comes from there. It is loudest inside of the place and can't be heard any more `reach` metres away from its edge (200 unless you say otherwise). What counts is where the player looks, and from high above it is softer. `at` in the step goes before that of the entry, so one sound can play in several places. A place that moves counts where it is when the sound begins.
+- **At a place:** with `at` it comes from there. It is loudest inside of the place and can't be heard any more `reach` metres away from its edge (200 unless you say otherwise). What counts is where the player looks, and from high above it is softer. `at` in the step goes before that of the entry, so one sound can play in several places. From a place that goes along with somebody, the sound goes along, too.
 - **Louder and softer:** the step for a sound that is already going on without end at this place only changes its loudness: `{ "sound": "rain", "loudness": 90, "fade": "0:20" }`.
 - **In the battle's time:** delays and pauses go by the battle's clock, and everything waits while it stands still. After loading, and for somebody who joins late, it goes on where it is.
 - **The same for everybody:** what is random comes from one number that the host tells, so all players hear the same thunder. `to` lets only one side or seat hear it.

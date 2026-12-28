@@ -5,8 +5,14 @@ extends RefCounted
 ##
 ## Buttons of the editor take no focus, so that its keys go on working after a click. So one gets it only for as long as the
 ## keys are on it.
+##
+## F4 does the same for the panels of the editor itself: it leads from the map to the right one, the lists on the left, the tools
+## and the bar at the top, and back to the map.
 
 const SIDES := {KEY_LEFT: SIDE_LEFT, KEY_RIGHT: SIDE_RIGHT, KEY_UP: SIDE_TOP, KEY_DOWN: SIDE_BOTTOM}
+
+var part: Control            # the panel of the editor that has the keys, null for the map
+var _place := 0              # where they were in it: what they pressed may be built anew
 
 
 ## True if the key led somewhere. `over` is what lies on top.
@@ -42,9 +48,83 @@ func key(over: Control, event: InputEventKey) -> bool:
 	return true
 
 
+## The keys go on to the next of these panels, or back to the one before. After the last one they belong to the map again.
+func go_round(panels: Array, back := false) -> void:
+	var there := panels.filter(func(c: Control) -> bool: return c.is_visible_in_tree() and not in_reach(c).is_empty())
+	if back:
+		there.reverse()
+	var at := there.find(part) + 1
+	leave()
+	if at < there.size():
+		part = there[at]
+		_go(in_reach(part)[0])
+
+
+func leave() -> void:
+	if part != null and is_instance_valid(part):
+		var now: Control = part.get_viewport().gui_get_focus_owner()
+		if now != null and part.is_ancestor_of(now):
+			now.release_focus()
+	part = null
+	_place = 0
+
+
+## True if the key counts for the panel that has the keys. Enter and what is typed go on to the button or field that has them.
+func in_part(event: InputEventKey, writing: bool) -> bool:
+	if not part.is_visible_in_tree():
+		leave()
+		return false
+	var now: Control = part.get_viewport().gui_get_focus_owner()
+	var led: bool = event.keycode == KEY_TAB or SIDES.has(event.keycode)
+	if now == null and (led or event.keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]):
+		# What had them is gone. They go on from what stands there now.
+		var all := in_reach(part)
+		if not all.is_empty():
+			_go(all[mini(_place, all.size() - 1)])
+			if not (event.keycode == KEY_TAB):
+				return true
+	var good := key(part, event)
+	now = part.get_viewport().gui_get_focus_owner()
+	if now != null and part.is_ancestor_of(now):
+		_place = maxi(in_reach(part).find(now), 0)
+	return good or led and not writing
+
+
 ## Gives this one the focus without showing it, so that Enter presses it.
 func ready(button: Control, seen := false) -> void:
 	_take(button, not seen)
+
+
+## Makes something anew with `fill` while the keys are on a part of it. Afterwards they are on the same one, or on what stands in its
+## place now, or each press would send them back to the top.
+func keep(over: Control, fill: Callable) -> void:
+	var now: Control = over.get_viewport().gui_get_focus_owner() if over.is_inside_tree() else null
+	if now == null or not over.is_ancestor_of(now) or now is OptionButton and now.get_popup().visible:
+		fill.call()
+		return
+	var is_ := _sign(now)
+	var before := in_reach(over)
+	var at := before.find(now)
+	var like := before.slice(0, maxi(at, 0)).filter(func(c: Control) -> bool: return _sign(c) == is_).size()
+	var column: int = now.caret_column if now is LineEdit else 0
+	fill.call()
+	if at < 0 or over.get_viewport().gui_get_focus_owner() != null:
+		return
+	var after := in_reach(over)
+	if after.is_empty():
+		return
+	var same := after.filter(func(c: Control) -> bool: return _sign(c) == is_)
+	var from_end := before.size() - at
+	var place := at if at < from_end else after.size() - from_end      # what is near the foot stays near it
+	var to: Control = same[mini(like, same.size() - 1)] if not same.is_empty() else after[clampi(place, 0, after.size() - 1)]
+	_take(to, false)
+	if to is LineEdit:
+		to.caret_column = column
+
+
+# By which something is known again. What stands in a list of choices changes with the choice.
+func _sign(c: Control) -> Array:
+	return [c.get_class(), c.tooltip_text, c.text if c is Button and not c is OptionButton else ""]
 
 
 ## Everything in there that can be pressed or filled in, in the order in which it stands.

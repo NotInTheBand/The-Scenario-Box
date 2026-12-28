@@ -797,6 +797,25 @@ func test_music_queue() -> void:
 	same(twin.shown("music")[0].get("seed"), seed_, "the same battle has the same order")
 
 
+func test_music_begins_again_with_the_next_track() -> void:
+	var tune := {"music": {"calm": {"files": ["a.ogg", "b.ogg", "c.ogg"], "for": "battle"}, "tense": {"file": "b.ogg"}, "short": {"files": ["a.ogg", "b.ogg"], "once": true}, "mixed": {"files": ["a.ogg", "b.ogg"], "shuffle": true}}}
+	var p := play(tune.merged({"events": {"a": {"when": {"after": "0:01"}, "do": [{"music": "calm"}, {"music": "tense"}, {"music": "calm"}, {"music": "short"}, {"music": "mixed"}, {"music": "short"}, {"music": "mixed"}, {"music": "calm", "after": true}, {"music": "none"}, {"music": "calm"}]}}}))
+	p.run(4)
+	var kept = JSON.parse_string(JSON.stringify(p.e.save()))
+	var turns := func(all: Array, n: String): return all.filter(func(m): return m.music == n).map(func(m): return m.get("turn", 0))
+	var calm: Array = turns.call(p.shown("music"), "calm")
+	same(calm, [0, 0, 1, 2, 0], "what plays already just goes on, and after another music comes the next track")
+	same(["tense", "short", "mixed"].map(func(n): return turns.call(p.shown("music"), n)), [[0], [0, 0], [0, 0]], "a single file, what plays once and what is mixed have no turns")
+	var again := play(tune.merged({"events": {}}))
+	again.e.load_state(kept)
+	same(int(again.e.save().music_turns.calm), int(kept.music_turns.calm), "a saved battle knows it")
+	kept.music_turns = {"calm": "x", "tense": []}
+	again = play(tune.merged({"events": {"b": {"when": {"after": "0:06"}, "do": [{"music": "none"}, {"music": "calm"}]}}}))
+	again.e.load_state(kept)
+	again.run(8)
+	check(again.shown("music").size() > 0, "a damaged one breaks nothing")
+
+
 ## The trigger that `_make_fight_music` in the editor's ready.gd makes.
 func test_music_for_a_fight() -> void:
 	var shot := {"shot_at": "us"}
@@ -2267,6 +2286,7 @@ func test_looking_ahead_has_a_limit() -> void:
 		"s7": {"do": range(200).map(func(k): return {"use": "s2", "a": "p%d" % k})}}
 	var long := {"s7": {"blanks": {"a": "number"}, "do": [{"wait_until": {"any": range(5000).map(func(_k): return {"alive": "us"})}, "give_up": "0:10"}]}}
 	# own steps, whether the battle goes on: what can't be told counts as possible
+	var slowness: float = load("res://dev/tests/pace.gd").slowness()
 	for x in [["same again", same_again, false], ["each different", each_different, true], ["long conditions", long, true]]:
 		var steps := range(200).map(func(k): return {"use": "s7", "a": k})
 		var p := play({"groups": {"more": {"side": "west", "units": ["mg"], "at": "farm", "seat": "two", "owner": "story"}},
@@ -2275,7 +2295,8 @@ func test_looking_ahead_has_a_limit() -> void:
 		var from := Time.get_ticks_usec()
 		p.e._what_can_happen()
 		var ms := (Time.get_ticks_usec() - from) / 1000.0
-		check(ms < 500.0, "%s took %.1f ms" % [x[0], ms])
+		# As in speed.gd: a computer that takes twice as long for everything may take twice as long here.
+		check(ms < 500.0 * maxf(1.0, slowness), "%s took %.1f ms" % [x[0], ms])
 		print("  %s: %.1f ms" % [x[0], ms])
 		check(p.run(20).e.ended() != x[2], x[0])
 

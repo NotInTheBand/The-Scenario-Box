@@ -12,7 +12,7 @@ const STOP := 0.3
 const REST := 0.35            # seconds at the end of a line in which all of it stands there, at the least
 const BREATH := 0.3           # silence behind the last noise, before somebody else begins
 const LOUDEST := 0.7          # of what a sound can hold
-const EVEN := 0.2             # how loud each noise is on the whole
+const EVEN := 0.17            # how loud each noise is on the whole
 const MOST_KEPT := 600        # noises that are kept, about 4 KB each
 const AT_ONCE := 1500         # microseconds in a frame for making noises before they are needed
 
@@ -22,10 +22,10 @@ const KINDS := {
 	"blip": {"high": 392.0, "long": 0.05, "moves": 100, "mouths": 1},
 	"soft": {"high": 294.0, "long": 0.08, "moves": 100, "mouths": 2},
 	"mumble": {"high": 122.0, "long": 0.1, "moves": 80, "mouths": 5, "size": 1.0},
-	"gruff": {"high": 78.0, "long": 0.115, "moves": 60, "mouths": 5, "size": 0.86},
+	"gruff": {"high": 78.0, "long": 0.115, "moves": 60, "mouths": 5, "size": 0.86, "loud": 1.15},
 	"squeak": {"high": 400.0, "long": 0.065, "moves": 120, "mouths": 5, "size": 1.5},
 	"robot": {"high": 110.0, "long": 0.085, "moves": 0, "mouths": 5, "size": 1.0},
-	"teletype": {"high": 1900.0, "long": 0.04, "moves": 0, "mouths": 4, "loud": 1.6},
+	"teletype": {"high": 1900.0, "long": 0.04, "moves": 0, "mouths": 4, "loud": 2.5},
 	"whisper": {"high": 122.0, "long": 0.11, "moves": 0, "mouths": 5, "size": 1.1, "loud": 0.7},
 }
 ## For people without one of their own.

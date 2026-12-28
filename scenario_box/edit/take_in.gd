@@ -1,11 +1,12 @@
 extends RefCounted
 ## Turns a sound from the maker's PC into one that may lie in a pack: .ogg and .mp3 stay as they are, without titles and pictures
-## in an .mp3. Every .wav becomes a plain one with 16 bits. AIFF, FLAC, AAC (.m4a) and .wav of other kinds become a .wav, too,
+## in an .mp3. Every .wav becomes a plain one with 16 bits. AIFF, FLAC, .m4a (AAC and ALAC) and .wav of other kinds become a .wav, too,
 ## because the game can't play them. In the end `from_file` packs every .wav as a .qoa, which has a fifth of its size. Knows neither window nor game, and trusts nothing in the file: it can come from the internet.
 
 const MOST_RATE := 48000
-const MOST_FLAC := 10400000         # samples of all channels together: more doesn't fit into a pack as a .wav. Unpacking them takes seconds
-const TOO_LONG := "This sound is too long to be turned into a .wav here. Save it as .ogg or .mp3."
+const HARDLY := 100                  # of 32,768: what a socket without a microphone hums
+const MOST_FLAC := 32000000         # samples of all channels together: a song of five and a half minutes, which takes about 20 seconds
+const TOO_LONG := "This sound is too long to be unpacked here: at most five and a half minutes. Save it as .ogg or .mp3."
 const DAMAGED := "This sound file is damaged. Save it once more."
 const PACKED := "This .wav is packed in a way that the game can't play. Save it as plain PCM with 16 bits."
 
@@ -32,7 +33,7 @@ func from_file(path: String) -> Dictionary:
 	var is_picture := ending in PICTURES
 	var size := FileAccess.get_size(path) if FileAccess.file_exists(path) else 0
 	if not is_picture and not ending in SOUNDS:
-		out.why = "media.other_kind"
+		out.why = "media.opus" if ending == "opus" else "media.other_kind"
 	elif size <= 0:
 		out.why = "media.unreadable"
 	elif size > (MOST_PICTURE if is_picture else MOST_BYTES):
@@ -105,7 +106,7 @@ func take(b: PackedByteArray) -> Dictionary:
 	return out
 
 
-# 16 bits, no more samples a second than anybody hears, and one channel if both are the same.
+# 16 bits, no more samples a second than anybody hears, and one channel if there is only one voice.
 func _plain(x: Dictionary) -> PackedByteArray:
 	var samples: PackedByteArray = x.samples
 	var rate: int = x.rate
@@ -126,16 +127,27 @@ func _plain(x: Dictionary) -> PackedByteArray:
 	return media.wav_file(samples, rate, x.channels)
 
 
-# Many programs save a voice twice, once for each ear.
+# Many programs save a voice twice, once for each ear, or on one side only, when the microphone was in the first of two sockets.
+# Then players would hear it in one ear. {} for a sound that is different on both sides.
 static func _one_of_two(samples: PackedByteArray) -> PackedByteArray:
 	var both := samples.to_int32_array()
+	var left := 0
+	var right := 0
+	var apart := 0
+	for x in both:
+		var a := x << 48 >> 48
+		var b := x >> 16
+		left = maxi(left, absi(a))
+		right = maxi(right, absi(b))
+		apart = maxi(apart, absi(a - b))
+		if apart > HARDLY and left > HARDLY and right > HARDLY:
+			return PackedByteArray()
+	# One of the two is as good as silent, or both are as good as the same.
+	var from := 2 if right > left else 0
 	var out := PackedByteArray()
 	out.resize(both.size() * 2)
 	for i in both.size():
-		var x := both[i]
-		if (x & 0xffff) != (x >> 16 & 0xffff):
-			return PackedByteArray()
-		out.encode_u16(i * 2, x & 0xffff)
+		out.encode_u16(i * 2, samples.decode_u16(i * 4 + from))
 	return out
 
 

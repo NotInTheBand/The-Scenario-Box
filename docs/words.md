@@ -731,7 +731,7 @@ music("attack", 4)
 
 #### `sound`
 
-Plays an entry of `sounds`. The next step doesn't wait. If it already plays there without end, only its loudness changes.
+Plays a sound of the surroundings. The next step doesn't wait. If it already plays there without end, only its loudness changes.
 
 | | What goes in | Meaning |
 | --- | --- | --- |

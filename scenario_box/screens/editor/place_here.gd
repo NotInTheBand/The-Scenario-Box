@@ -48,12 +48,12 @@ func offer(add: Callable, near: Rect2, p: Vector2) -> void:
 ## A sound that comes from this spot: its file is chosen, and an area for it stands here. It goes on from the start, because
 ## whoever puts one down wants to hear it. The area stays chosen, so that the map stays in view.
 func put_sound(p: Vector2, place := "") -> void:
-	window._mission_sheet.around.ask_file(func(file: String) -> void:
+	window._mission_sheet.around.ask_files(func(some: Array, more: Dictionary) -> void:
 		mission._as_one(say("do.add", {"what": say("one.sound")}), func() -> void:
 			var at := place
 			if at == "":
-				at = mission.add("places", {"at": [roundi(p.x), roundi(p.y)], "radius": SOUND}, window._mission_sheet.around.named(file))
-			var id: String = window._mission_sheet.around.make([file], {"at": mission.name_of(at), "repeat": true, "for": "battle"}) if at != "" else ""
+				at = mission.add("places", {"at": [roundi(p.x), roundi(p.y)], "radius": SOUND}, window._mission_sheet.around.named(some[0]))
+			var id: String = window._mission_sheet.around.make(some, more.merged({"at": mission.name_of(at), "repeat": true, "for": "battle"}, true)) if at != "" else ""
 			if id != "":
 				if place == "":
 					mission.change(at, {"name": mission.title(id)})

@@ -49,7 +49,7 @@ The folder is `user://scenario_box/assistant`, which on Windows is `%APPDATA%\Go
 | Tool | |
 | --- | --- |
 | `look` | The mission in short, and what the maker means by "here": pins, what is chosen, the last click, what the map is good for, and whether it is dusk there |
-| `read` | Entries in full, triggers also as a [script](script.md). `voices` lists every line that can be recorded, and what its file has to be called ([voices.md](voices.md)) |
+| `read` | Entries in full, triggers also as a [script](script.md). `voices` lists every line that can be recorded, and what its file has to be called ([voices.md](voices.md)). `media` lists the sounds and pictures of the pack, with their lengths |
 | `ground` | What lies around a spot, how far one sees from it, what stands between two spots |
 | `picture` | The plan from above |
 | `change` | `put`, `set`, `drop`, `move`, `turn`, `rename` and `script`, all of a list or nothing, as one step. `build` lays a village, a row of trees or a field of craters, `ruin` and `clear` change the houses in an area, also those of the map |

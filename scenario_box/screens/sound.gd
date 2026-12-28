@@ -8,15 +8,16 @@ signal line_over                     # a recording has reached its end by itself
 
 const CHANNELS := {"voices": "ScenarioBoxVoices", "radio": "ScenarioBoxRadio", "noises": "ScenarioBoxNoises", "music": "ScenarioBoxMusic", "around": "ScenarioBoxAround", "signals": "ScenarioBoxSignals"}
 const SETS := {"music": "music", "voices": "voices", "noises": "noises", "around": "sounds", "signals": "signals"}     # channel -> the player's setting for it
-const UNDER_VOICES := {"music": 0.4, "around": 0.7}     # how loud these stay while somebody speaks
+const UNDER_VOICES := {"music": 0.4, "around": 0.5}     # how loud these stay while somebody speaks
 const FOR_NOISES := 0.8              # noises need no more than this part of it: nobody has to make out words in them
 const STAYS_DOWN := 1.2              # seconds until the others come back, or they would swell up between two lines
 const APART := 0.25                  # seconds that noises may be away from their text, when the battle runs slower or faster than the clock
 const STANDS_STILL := 0.3            # seconds without a step of the battle until a recording waits, too
 const SILENT := 0.0001
+const USUAL := {"voices": 100.0, "noises": 60.0, "music": 70.0, "sounds": 80.0, "signals": 25.0}      # what a player hears who has set nothing
 
 ## From the player's settings. One number from 0 to 100 for each name in SETS. Without `subtitles` a line's text goes while its recording plays.
-var volumes := {"voices": 100.0, "noises": 60.0, "music": 70.0, "sounds": 80.0, "signals": 25.0}
+var volumes := USUAL.duplicate()
 var subtitles := true
 
 var _voice: AudioStreamPlayer
@@ -372,6 +373,7 @@ func _make_channels() -> void:
 				cut.cutoff_hz = 380.0 if cut is AudioEffectHighPassFilter else 3400.0
 				cut.db = AudioEffectFilter.FILTER_12DB
 				AudioServer.add_bus_effect(i, cut)
+			AudioServer.set_bus_volume_db(i, 3.0)       # about what a voice loses by that
 	_set_volumes()
 
 

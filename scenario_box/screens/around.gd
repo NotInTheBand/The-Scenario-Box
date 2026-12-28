@@ -13,13 +13,14 @@ const STANDS_STILL := 0.3            # seconds without a step of the battle unti
 const TOO_QUIET := 0.004             # of full loudness
 const TAIL := 0.25                   # seconds in which one goes that the next one takes over from
 const SHORTEST := 0.1                # seconds from one file to the next, however short it is
-const STEPS := 5000                  # files that may be gone through in a frame, for whoever comes hours later
+const STEPS := 1500                  # files that may be gone through in a frame, by all together, for whoever comes hours later
 const HIGH_UP := 0.4                 # how much of the camera's height counts as distance
 const EVERY := 1.0                   # seconds of battle until it is told anew where a moving one is
 const TOO_FAR := 150.0               # metres in that time: it was set down somewhere else and doesn't glide there
 const TO_ONE_SIDE := 60.0            # metres from its edge at which a place is heard fully from one side
 
 var bus := "Master"
+var ear := Callable()                # where one listens, if no camera of this window looks: () -> {at, high}. Then no side is heard
 var before := Callable()             # called before something plays, to have the channel ready
 
 var _all := []
@@ -27,6 +28,7 @@ var _time := -1.0                    # of the battle
 var _own_time := 0.0                 # for a briefing and an ending, where no battle runs
 var _since_step := 0.0
 var _still := false
+var _steps := STEPS
 
 
 func _ready() -> void:
@@ -147,8 +149,9 @@ func _process(passed: float) -> void:
 	_since_step += passed
 	_own_time += passed
 	_still = _since_step > STANDS_STILL
-	var ear: Variant = _ear()
+	var from: Variant = ear.call() if ear.is_valid() else _ear()
 	var wanted := []
+	_steps = STEPS
 	for e: Dictionary in _all.duplicate():
 		var holds: bool = e.with_battle and _still and not e.ends
 		if e.player != null and e.player.stream_paused != holds:
@@ -172,9 +175,9 @@ func _process(passed: float) -> void:
 			continue
 		if e.spot != null and e.spot != e.there:
 			e.spot = e.spot.move_toward(e.there, e.speed_there * passed) if is_finite(e.speed_there) else e.there
-			if e.player != null:
+			if e.player is Node3D:
 				e.player.position = e.spot
-		e["now"] = e.loud * nearness(e, ear) if e.stream != null and now >= e.begins else 0.0
+		e["now"] = e.loud * nearness(e, from) if e.stream != null and now >= e.begins else 0.0
 		if e.now > TOO_QUIET:
 			wanted.append(e)
 		elif e.player != null:
@@ -189,15 +192,16 @@ func _process(passed: float) -> void:
 			_begin(e, _now(e.with_battle))
 		if e.player != null:
 			e.player.volume_linear = maxf(e.now * gain_of(e.stream), 0.0001)
-			if e.spot != null:
+			if e.player is Node3D:
 				e.player.panning_strength = clampf(e.away / TO_ONE_SIDE, 0.0, 1.0)
 
 
 # From one file to the next, until the one is found that plays now. False when it was the last.
 func _go_on(e: Dictionary, now: float) -> bool:
-	for i in STEPS:
-		if now < e.until:
-			return true
+	while now >= e.until:
+		if _steps <= 0:
+			return true                          # goes on with it in the next frame
+		_steps -= 1
 		if e.order.is_empty():
 			if e.rounds <= 0:
 				return false
@@ -240,7 +244,7 @@ func _begin(e: Dictionary, now: float) -> void:
 	if before.is_valid():
 		before.call()
 	var made: Node
-	if e.spot == null:
+	if e.spot == null or ear.is_valid():
 		made = AudioStreamPlayer.new()
 	else:
 		made = AudioStreamPlayer3D.new()         # only for the side it comes from. How loud it is, is worked out here
@@ -317,6 +321,8 @@ static func gain_of(stream: AudioStream) -> float:
 
 ## The same sound, but it begins anew by itself.
 static func looped(stream: AudioStream) -> AudioStream:
+	if stream.has_meta("looped"):
+		return stream.get_meta("looped")         # one copy for all who play it, because a recording can be large
 	var own: AudioStream = stream.duplicate()
 	if own is AudioStreamWAV:
 		own.loop_mode = AudioStreamWAV.LOOP_FORWARD
@@ -324,6 +330,7 @@ static func looped(stream: AudioStream) -> AudioStream:
 		own.loop_end = int(stream.get_length() * stream.mix_rate)
 	elif "loop" in own:
 		own.loop = true
+	stream.set_meta("looped", own)
 	return own
 
 

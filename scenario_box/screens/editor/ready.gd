@@ -743,7 +743,7 @@ func _make_charge() -> void:
 
 # What is in the battle from its start is for the quiet, and of the others the one whose name says so is for the fight.
 func _music_for_both() -> void:
-	var all: Array = mission.ids("music").map(mission.name_of)
+	var all: Array = mission.ids("music").filter(func(id: String) -> bool: return mission.part_of(id) == "music").map(mission.name_of)      # sounds around stand in the same row
 	var quiet: Array = all.filter(func(n: String) -> bool: return JSON.stringify(mission.entry("music." + n).get("for")).contains("\"battle\""))
 	var others: Array = all.filter(func(n: String) -> bool: return not n in quiet)
 	if not quiet.is_empty():

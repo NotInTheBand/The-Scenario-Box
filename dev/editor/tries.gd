@@ -7537,11 +7537,14 @@ func _quick_ways() -> void:
 ## Every ready-made trigger, filled in and made: the checker finds nothing wrong with any of them, and a dry run goes through.
 func _ready_made() -> void:
 	await _in_the_mission()
+	for part in ["music", "sounds"]:
+		edits.set_part([part], null)                    # what earlier tries left
 	mission.add("music", {"file": "media/march.ogg"}, "march")
 	mission.add("sounds", {"file": "media/horn.ogg", "repeat": true}, "horn")
 	await layer("groups")
 	await look(0, 0, 1.6)
 	var ready: RefCounted = w.ready_made
+	ready.which = "waves"                                # it offers the one that was used last
 	desk.choose(["groups.lookout", "groups.patrol", "groups.reserve"])
 	await t.key(KEY_T)
 	await t._wait(0.1)

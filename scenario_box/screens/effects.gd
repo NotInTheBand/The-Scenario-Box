@@ -13,6 +13,7 @@ var around: Node                     # screens/around.gd, or its twin
 var kinds := {}                      # name -> its entry in words.json
 ## Where one listens: () -> {"at": Vector3, "high": metres}, or null without a battlefield.
 var ear := Callable()
+var hearing: CanvasLayer             # hearing.gd, gets a mark for each that plays. null in the editor
 
 var _now := 0.0                      # of the battle
 var _going := []                     # [{"n", "name", "kind", "from", "until", "loud", "spot", "reach", "radius"}]
@@ -20,10 +21,12 @@ var _last := {}                      # name of a sound -> the file that was hear
 
 
 ## As in around.gd. `lengths`: how many seconds each of `sounds` is heard. False if it was one too many.
-func play(message: Dictionary, entry: Dictionary, sounds: Array, lengths: Array, with_battle := true) -> bool:
+func play(message: Dictionary, entry: Dictionary, sounds: Array, lengths: Array, with_battle := true, with_mark := true) -> bool:
 	var kind: Variant = kinds.get(entry.get("kind")) if entry.get("kind") is String else null
 	if not kind is Dictionary or entry.get("repeat", false) is not bool or entry.get("repeat", false) or not with_battle:
 		around.play(message, entry, sounds, with_battle)
+		if with_battle and with_mark:
+			_mark(message, entry, 0.0, true)
 		return true
 	var there := range(sounds.size()).filter(func(i: int) -> bool: return sounds[i] != null)
 	if there.is_empty():
@@ -36,6 +39,8 @@ func play(message: Dictionary, entry: Dictionary, sounds: Array, lengths: Array,
 	message = message.merged({"loudness": loud * 100.0}, true)
 	if not entry.get("one", false):          # all of its files, in their order or mixed, as the maker wants it
 		around.play(message, entry, sounds, with_battle)
+		if with_mark:
+			_mark(message, entry, _number(lengths.reduce(func(a: Variant, b: Variant) -> float: return float(a) + float(b), 0.0), 0.0))
 		return true
 	var which: int = there[dice.randi() % there.size()]
 	if which == _last.get(name) and there.size() > 1:
@@ -52,7 +57,14 @@ func play(message: Dictionary, entry: Dictionary, sounds: Array, lengths: Array,
 	_last[name] = which
 	_going.append(one)
 	around.play(message, entry, [sounds[which]], with_battle)
+	if with_mark:
+		_mark(message, entry, _number(lengths[which], 0.0))
 	return true
+
+
+func _mark(message: Dictionary, entry: Dictionary, length: float, goes_on := false) -> void:
+	if hearing != null:
+		hearing.add(message, entry, length, goes_on)
 
 
 ## What the battle's clock says now.

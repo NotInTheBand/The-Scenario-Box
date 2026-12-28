@@ -1241,7 +1241,7 @@ An example: `{"easy": {"ours": {"health": 150}}, "hard": {"theirs": {"accuracy":
 
 ### Kinds of sounds
 
-The `kind` of an entry in `sounds`. It fills in what the entry leaves out, so that sounds from many places fit together. The numbers are guesses until somebody has listened to them in the game.
+The `kind` of an entry in `sounds`. It fills in what the entry leaves out. Nobody has listened to these numbers yet.
 
 | `kind` | Meaning | `loudness` | `reach` | `vary` | Heard at once |
 | --- | --- | --- | --- | --- | --- |
@@ -1258,6 +1258,7 @@ The `kind` of an entry in `sounds`. It fills in what the entry leaves out, so th
 
 ### Short lists
 
+- **Where sounds are heard from, `hear_from`:** `camera`: From where the player looks, the usual. `own`: From the `person` of the player's seat, with marks around them for sounds with a `kind`. Players can switch it off.
 - **Owner of a group:** `story`: Does what the events order, and defends itself. `ai`: The game's AI leads it. `player`: The player whose seat it has. `frozen`: Doesn't move or react.
 - **Who leads a side, `led_by`:** `players`: People, by seat. `story`: The events. `ai`: The game's AI leads every group without another owner.
 - **What a scenario `needs`:** `bases`: Bases and buying. `fog`: Fog of war.

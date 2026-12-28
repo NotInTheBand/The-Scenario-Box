@@ -21,6 +21,7 @@ const ROWS := [
 	{"key": "noises", "of": [0, 20, 40, 60, 80, 100]},
 	{"key": "music", "of": [0, 25, 50, 70, 100]},
 	{"key": "sounds", "of": [0, 25, 50, 80, 100]},
+	{"key": "hear_from", "of": [true, false]},
 	{"key": "signals", "of": [0, 25, 50, 75, 100]},
 	{"key": "together", "of": [true, false]},
 	{"key": "eye_key", "of": ["auto", "F5", "F7", "F10", "Insert", "Home"]},

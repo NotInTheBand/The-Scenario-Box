@@ -59,9 +59,21 @@ func fill(all: VBoxContainer) -> void:
 	add.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	all.add_child(look.gap(4))
 	all.add_child(add)
+	_heard_from(all)
 	var warn: Button = parts.button(say("ready.warning") + " …", func() -> void: window.ready_made.open("warning"), "plus", say("ready.warning.about"))
 	warn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	all.add_child(warn)
+
+
+# From the camera, or as the player's own character.
+func _heard_from(all: VBoxContainer) -> void:
+	var own: bool = is_same(media.sheet.desk.edits.scenario.get("hear_from"), "own")
+	all.add_child(look.gap(6))
+	all.add_child(look.heading(say("around.heard_from")))
+	all.add_child(parts.choice([[false, say("around.from_camera")], [true, say("around.from_own")]], own, func(now: bool) -> void:
+		if now != own:
+			media.sheet.desk.edits.set_part(["hear_from"], "own" if now else null)))
+	all.add_child(look.paragraph(say("around.about_own"), 5, 14, look.SOFT))
 
 
 func tools() -> Array:

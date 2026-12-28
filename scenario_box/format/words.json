@@ -1566,19 +1566,23 @@
     "text": "Nothing is heard."
   },
   "sound_kinds": {
-    "about": "The `kind` of an entry in `sounds`. It fills in what the entry leaves out, so that sounds from many places fit together. The numbers are guesses until somebody has listened to them in the game.",
+    "about": "The `kind` of an entry in `sounds`. It fills in what the entry leaves out. Nobody has listened to these numbers yet.",
     "of": {
-      "steps": {"says": "Somebody walks, runs or crawls.", "loudness": 45, "reach": 30, "level": -26, "at_once": 4, "gap": 0.05, "vary": 8},
-      "voice": {"says": "A call, a scream, a murmur, without anything the story needs.", "loudness": 80, "reach": 60, "level": -20, "at_once": 4, "gap": 0, "vary": 0},
-      "creature": {"says": "An animal, or something that isn't one.", "loudness": 75, "reach": 80, "level": -20, "at_once": 5, "gap": 0.1, "vary": 10},
-      "door": {"says": "A door, a gate, a shutter.", "loudness": 60, "reach": 40, "level": -22, "at_once": 3, "gap": 0.05, "vary": 4},
-      "thing": {"says": "Something falls, clicks or clatters.", "loudness": 55, "reach": 50, "level": -22, "at_once": 4, "gap": 0.05, "vary": 6},
-      "breaking": {"says": "Glass, wood or a wall breaks.", "loudness": 85, "reach": 120, "level": -18, "at_once": 4, "gap": 0.05, "vary": 6},
-      "shot": {"says": "A shot or a burst.", "loudness": 100, "reach": 600, "level": -16, "at_once": 6, "gap": 0.03, "vary": 4},
-      "blast": {"says": "An explosion.", "loudness": 100, "reach": 1500, "level": -14, "at_once": 4, "gap": 0.05, "vary": 5},
-      "engine": {"says": "A car, a generator, a machine.", "loudness": 70, "reach": 200, "level": -22, "at_once": 4, "gap": 0, "vary": 0},
-      "alarm": {"says": "A siren, a horn, a bell, a car alarm.", "loudness": 80, "reach": 400, "level": -20, "at_once": 2, "gap": 0, "vary": 0}
+      "steps": {"says": "Somebody walks, runs or crawls.", "loudness": 45, "reach": 30, "level": -26, "at_once": 4, "gap": 0.05, "vary": 8, "mark": "steps"},
+      "voice": {"says": "A call, a scream, a murmur, without anything the story needs.", "loudness": 80, "reach": 60, "level": -20, "at_once": 4, "gap": 0, "vary": 0, "mark": "voice"},
+      "creature": {"says": "An animal, or something that isn't one.", "loudness": 75, "reach": 80, "level": -20, "at_once": 5, "gap": 0.1, "vary": 10, "mark": "creature"},
+      "door": {"says": "A door, a gate, a shutter.", "loudness": 60, "reach": 40, "level": -22, "at_once": 3, "gap": 0.05, "vary": 4, "mark": "breaking"},
+      "thing": {"says": "Something falls, clicks or clatters.", "loudness": 55, "reach": 50, "level": -22, "at_once": 4, "gap": 0.05, "vary": 6, "mark": "breaking"},
+      "breaking": {"says": "Glass, wood or a wall breaks.", "loudness": 85, "reach": 120, "level": -18, "at_once": 4, "gap": 0.05, "vary": 6, "mark": "breaking"},
+      "shot": {"says": "A shot or a burst.", "loudness": 100, "reach": 600, "level": -16, "at_once": 6, "gap": 0.03, "vary": 4, "mark": "shot"},
+      "blast": {"says": "An explosion.", "loudness": 100, "reach": 1500, "level": -14, "at_once": 4, "gap": 0.05, "vary": 5, "mark": "shot"},
+      "engine": {"says": "A car, a generator, a machine.", "loudness": 70, "reach": 200, "level": -22, "at_once": 4, "gap": 0, "vary": 0, "mark": "engine"},
+      "alarm": {"says": "A siren, a horn, a bell, a car alarm.", "loudness": 80, "reach": 400, "level": -20, "at_once": 2, "gap": 0, "vary": 0, "mark": "engine"}
     }
+  },
+  "hear_from": {
+    "camera": "From where the player looks, the usual.",
+    "own": "From the `person` of the player's seat, with marks around them for sounds with a `kind`. Players can switch it off."
   },
   "noises": {
     "mumble": "Somebody talks in an ordinary voice, without words.",

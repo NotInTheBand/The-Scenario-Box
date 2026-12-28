@@ -219,3 +219,11 @@ func test_a_mission() -> void:
 	var play: Dictionary = reader.for_play("one")
 	check(play.sounds.walk.loudness == kinds.steps.loudness and play.sounds.walk.vary == 12 and play.sounds.walk.one, "the battle gets it whole")
 	check(not reader.scenarios.one.sounds.walk.has("loudness"), "and the maker's own stays as it is")
+	for x in [["own", {"a": {"side": "west"}}, "seats.a", "warning"], ["own", {"a": {"side": "west", "person": "ann"}}, "seats.a", null], ["ann", {}, "hear_from", "error"], [["own"], {}, "hear_from", "error"], ["camera", {"a": {}}, "hear_from", null]]:
+		s["hear_from"] = x[0]
+		s["seats"] = x[1]
+		FileAccess.open(folder.path_join("scenarios/one.json"), FileAccess.WRITE).store_string(JSON.stringify(s))
+		reader.open(folder)
+		checker.check()
+		var got: Array = reader.found.filter(func(f): return str(f.where) == x[2] and (x[2] == "hear_from" or str(f.what if f.has("what") else f).contains("camera"))).map(func(f): return f.level)
+		check(got == ([] if x[3] == null else [x[3]]), "who hears: %s %s" % [x, got])

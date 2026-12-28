@@ -8,7 +8,7 @@ const TIME := "^\\d{1,3}:[0-5]\\d\\z"
 const COMMENT := "note"
 const PLACEHOLDER_MAPS := ["", "NOT-CHOSEN-YET"]
 const TOP := ["format", "version", "title", "about", "minutes", "tried_with", "needs", "map", "sides", "seats", "places", "groups", "values",
-	"goals", "talks", "events", "own_steps", "stages", "briefing", "endings", "ends_by", "wiped_out", "people", "unit_types", "posts", "lists", "desk", "join_late", "difficulty", "music", "sounds", "radio", "gods_eye", "talking"]
+	"goals", "talks", "events", "own_steps", "stages", "briefing", "endings", "ends_by", "wiped_out", "people", "unit_types", "posts", "lists", "desk", "join_late", "difficulty", "music", "sounds", "radio", "gods_eye", "talking", "hear_from"]
 const PEOPLE := ["name", "side", "soldier", "class", "voice", "talking", "noise", "noise_pitch", "picture", "if_dead", "face", "skill", "temper", "protected", "leader", "sign"]
 const ON_THE_FIELD := ["skill", "temper", "protected", "leader", "sign"]      # what only a soldier can have
 const PARTS := {
@@ -341,6 +341,8 @@ func _scenario(n: String) -> void:
 			_say("error", "tried_with", "This is a list of whole numbers.")
 	if _s.has("gods_eye"):
 		_gods_eye()
+	if _s.has("hear_from") and _known("hear_from", _s.hear_from, w.hear_from, "place to hear from") and _is(_s.hear_from, "own"):
+		_who_hears()
 	if _s.has("desk"):
 		_desk(_s.desk)
 	for need in _list(_s.get("needs", []), "needs"):
@@ -1344,6 +1346,15 @@ func _radio() -> void:
 
 
 ## What is heard around: every entry of `sounds`.
+# With `hear_from`, a role without a person hears from the camera.
+func _who_hears() -> void:
+	for n in _part("seats"):
+		var seat := _entry(_part("seats"), n)
+		var people := _part("groups").values().any(func(g): return g is Dictionary and _is(g.get("seat"), n) and g.get("people") is Array and not g.people.is_empty())
+		if not seat.has("person") and not people:
+			_say("warning", "seats.%s" % str(n).left(60), "Whoever has this role hears the battle from the camera, because no \"person\" belongs to it.")
+
+
 func _sounds() -> void:
 	var all := _part("sounds")
 	var about: Dictionary = w.parts.sounds.fields

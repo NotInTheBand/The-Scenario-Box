@@ -7,8 +7,8 @@ extends Node
 
 signal said(message: Dictionary)
 
-const FILES := ["look", "around", "plan", "portrait", "page", "briefing", "pause", "talk", "ending", "saved_war", "sheet", "signs", "together", "roles", "eye_room", "eye_sign", "tips", "manager", "testing", "add", "options", "sound", "music", "music_queue", "notice", "chime", "noises", "heard", "effects", "no_radio", "steer", "radio_question"]
-const AT_ONCE := ["look", "heard", "sound", "around", "effects", "tips"]        # the rest is loaded when it is first shown, or by main.gd while the main menu stands there
+const FILES := ["look", "around", "plan", "portrait", "page", "briefing", "pause", "talk", "ending", "saved_war", "sheet", "signs", "together", "roles", "eye_room", "eye_sign", "tips", "manager", "testing", "add", "options", "sound", "music", "music_queue", "notice", "chime", "noises", "heard", "effects", "hearing", "sound_door", "no_radio", "steer", "radio_question"]
+const AT_ONCE := ["look", "heard", "sound", "around", "effects", "hearing", "tips"]        # the rest is loaded when it is first shown, or by main.gd while the main menu stands there
 
 
 ## The scripts of the single screens by name, `_scripts.page`, each loaded when somebody first asks for it.
@@ -43,6 +43,7 @@ var art_home := ""
 ## Plays what a scenario lets one hear of the surroundings.
 var around: Node
 var effects: RefCounted            # effects.gd: sounds with a kind go through it to `around`
+var hearing: CanvasLayer           # hearing.gd: listening as one's own character, and the marks around them
 ## Says which track comes when (music.gd). There while something is played.
 var music: Node
 ## What a mission has to do with the player's radio, the mod Defilade - Radio (steer.gd). Tell it with `steer.use` whether that is there.
@@ -132,6 +133,11 @@ func setup(load_script: Callable, words: Dictionary) -> bool:
 	effects = _scripts.effects.new()
 	effects.around = around
 	effects.ear = _listens
+	hearing = _scripts.hearing.new()
+	hearing.look = look
+	hearing.around = around
+	effects.hearing = hearing
+	add_child(hearing)
 	tips = _scripts.tips.new()
 	tips.setup(look, show_manager)
 	tips.wanted.connect(func(yes: bool) -> void: said.emit({m = "tips", on = yes}))
@@ -148,11 +154,14 @@ func use_settings(the_settings: RefCounted) -> void:
 	settings.changed.connect(func(key: String) -> void:
 		look.follow(settings)
 		_use_volumes()
+		hearing.on = settings.value("hear_from")
+		use_ears()
 		# So that one hears how loud it is. A line that waits in a pause isn't lost for that.
 		if key == "signals":
 			_sound_for("new", true)
 		elif key == "noises" and not sound.is_talking():
 			sound.say_noises(_noise_maker().line(look.say("options.noises.sample"), {"kind": "mumble", "pitch": 100}, INF), "near", false))
+	hearing.on = settings.value("hear_from")
 	_use_volumes()
 
 
@@ -538,6 +547,10 @@ func begin_scenario(play: Dictionary) -> void:
 	end_scenario()
 	_play = play
 	effects.kinds = _table(play.get("sound_kinds"))
+	hearing.kinds = effects.kinds
+	hearing.where = play.get("where", Callable())
+	hearing.who = hearing.person_of(_table(play.get("data")), str(play.get("seat", "")))
+	use_ears()
 	_now = 0.0
 	music = heard.music(sound)
 	add_child(music)
@@ -614,6 +627,8 @@ func end_scenario() -> void:
 	effects.kinds = {}
 	around.let_go()
 	effects.let_go()
+	hearing.let_go()
+	use_ears()
 	_remove(music)
 	music = null
 	if not was_empty:
@@ -630,6 +645,7 @@ func tick(battle_time: float) -> void:
 	sound.step(battle_time)
 	around.step(battle_time)
 	effects.step(battle_time)
+	hearing.step(battle_time)
 	if _talk != null:
 		_talk.tick(battle_time)
 	if _testing != null:
@@ -821,6 +837,7 @@ func show(message: Dictionary) -> bool:
 			effects.play(message, one, _sounds_of(one), _lengths_of(one))
 		"sound_moves":
 			around.move(message)
+			hearing.move(message)
 		"sound_end":
 			around.end(message)
 		"ask":
@@ -1584,8 +1601,30 @@ func _lengths_of(entry: Dictionary) -> Array:
 
 # Where the sounds of the world are heard from on this screen. null without a battlefield.
 func _listens() -> Variant:
-	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
-	return {"at": camera.global_position, "high": 0.0} if camera != null else null
+	return hearing.ear()
+
+
+## The camera counts, unless the mission or a mod lets the player hear from their character.
+func use_ears() -> void:
+	var from: Callable = _listens if hearing.is_wanted() else Callable()
+	if around.ear != from:
+		around.ear = from
+
+
+## What another mod may do with the sounds of this mission (sound_door.gd). One for each who asks.
+func sound_door() -> RefCounted:
+	var made: RefCounted = _scripts.sound_door.new()
+	made.setup(self)
+	return made
+
+
+## An entry of `sounds` of the mission that runs, or null.
+func sound_entry(name: String) -> Variant:
+	return _table(_table(_play.get("data")).get("sounds")).get(name)
+
+
+func play_for_mod(message: Dictionary, entry: Dictionary, with_mark: bool) -> bool:
+	return _talk != null and effects.play(message.merged({"starts": _now}), entry, _sounds_of(entry), _lengths_of(entry), true, with_mark)
 
 
 static func _table(value: Variant) -> Dictionary:

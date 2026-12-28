@@ -5629,6 +5629,10 @@ func _sound_with_a_kind() -> void:
 	await _files_are_in()
 	var id: String = desk.chosen[0] if not desk.chosen.is_empty() else ""
 	var some: Array = mission.entry(id).get("files", [])
+	await t.push(say("around.from_own"))
+	ok("the mission can be heard as one's own character", edits.scenario.get("hear_from") == "own")
+	await t.push(say("around.from_camera"))
+	ok("or from the camera, as at first", not edits.scenario.has("hear_from"))
 	ok("two files are one sound without a kind: %s" % id, some.size() == 2 and not mission.entry(id).has("kind") and some.all(func(f: String) -> bool: return w.files.clip(f).is_empty()))
 	await t.push(say("around.no_kind"))
 	await _take(say("around.kind_shot"))

@@ -42,7 +42,7 @@ The order: a version of our mod manager with the page for Radio comes before the
 
 ### What can be heard
 
-The user has listened to a film of all of it (December 28) and likes the noises in which people talk. The music and the sounds around that we had made with small programs don't come with the mod. In the game nobody has heard anything yet. That goes for the kinds of sounds, too: how loud each is, how far it carries and how many are heard at once are guesses until somebody has listened.
+The user has listened to a film of all of it (December 28) and likes the noises in which people talk. The music and the sounds around that we had made with small programs don't come with the mod. In the game nobody has heard anything yet. That goes for the kinds of sounds, too: how loud each is, how far it carries and how many are heard at once are guesses until somebody has listened. Hearing from one's own character, and the marks around them, were tried outside the game only.
 
 - [ ] `PLAYS_BY_RADIO` in `screens/heard.gd` is on. The guide and the editor speak of the radio already, so no copy for players is made from `main` before that.
 - [ ] The sound code has moved to Defilade - Radio, and all of the Box's sound goes through it. This comes first. Whatever was tried with the Box's own sound before the move has to be tried again after it, so the points below count only then.

@@ -1711,6 +1711,7 @@ func _signs() -> void:
 	await _wait(0.1)
 	_check("a sign goes away", _signs_seen() == ["Capt. Hale", "Sgt. Orlov"])
 	await _places(camera)
+	await _heard_from_orlov()
 	screens.show({m = "end", result = "won", ending = "won", seconds = 5})
 	# Against each other: "won" for one side is "lost" for the other.
 	var mine: String = screens._side()
@@ -1724,6 +1725,31 @@ func _signs() -> void:
 	screens.end_scenario()
 	field.queue_free()
 	backdrop.show()
+
+
+# The battlefield as somebody in it hears it: marks around them for the sounds with a kind.
+func _heard_from_orlov() -> void:
+	var hearing: CanvasLayer = screens.hearing
+	_check("without the mission's wish nobody's ears count", not hearing.is_wanted() and not screens.around.ear.is_valid())
+	hearing.kinds = JSON.parse_string(FileAccess.get_file_as_string(box.path_join("format/words.json"))).sound_kinds.of
+	hearing.who = "orlov"
+	screens.use_ears()
+	_check("with it the sounds are heard from there", screens.around.ear.is_valid() and screens.around.ear.call().at == Vector3(-9, 0, 4))
+	screens.tick(100.0)
+	for x in [["shot", 60, -10, 600], ["steps", -8, 15, 30], ["voice", -24, -10, 60], ["breaking", -9, -18, 120], ["creature", -30, 8, 80], ["engine", 40, 60, 200]]:
+		hearing.add({"n": 0, "sound": x[0], "starts": 100.0, "loudness": 100, "spot": [x[1], 0, x[2]]}, {"kind": x[0], "reach": x[3]}, 20.0)
+	await _wait(0.1)
+	_check("a mark for each", hearing._page.marks.size() == 6)
+	_check("around the one who hears", hearing._page.middle.distance_to(get_viewport().get_camera_3d().unproject_position(Vector3(-9, 1, 4))) < 1.0)
+	await _shot("18d-marks")
+	screens.settings.put("hear_from", false)
+	await _wait(0.1)
+	_check("one switch turns off both", hearing._page.marks.is_empty() and not screens.around.ear.is_valid())
+	screens.settings.put("hear_from", true)
+	await _wait(0.1)
+	_check("and on again", not hearing._page.marks.is_empty() and screens.around.ear.is_valid())
+	hearing.who = ""
+	screens.use_ears()
 
 
 # Goals, words on the map and "look here", at the places that the game layer says.

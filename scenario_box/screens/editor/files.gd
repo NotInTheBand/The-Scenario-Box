@@ -725,6 +725,7 @@ func taker(with_m4a := false) -> RefCounted:
 	var made: RefCounted = load_part.call("edit/take_in.gd").new()
 	made.media = load_part.call("format/media.gd")
 	made.clips = load_part.call("edit/clips.gd")
+	made.unzip = load_part.call("share/unzip.gd")
 	made.most_sound = reader_script().MOST_SOUND
 	if with_m4a:
 		made.m4a = load_part.call("edit/m4a.gd")

@@ -252,7 +252,7 @@ The row Talks has all of them on one page. New talk begins with its first line, 
 
 Everything works without a recording, because every line can be read. Add voices last, when the lines no longer change.
 
-- Add files takes sounds (.ogg, .mp3, .wav, .m4a, .flac, .aiff) and pictures (.png, .jpg). You can also drop them onto the window, many at once.
+- Add files takes sounds (.ogg, .mp3, .wav, .m4a, .flac, .aiff) and pictures (.png, .jpg). You can also drop them onto the window, many at once, or a .zip with them.
 - The list at the top has every line, and says which have no clip yet and which were changed after they were recorded.
 - The loudspeaker beside a line chooses a recording by hand.
 - A person or a role gets a face in its panel on the right. Whoever has none is drawn: the figure comes from their name, so it is the same in talks, briefings and the lobby. "Capt." or "Sgt." in front of a name changes what they wear. **A face from the Scenario Box** in the same list has ready ones to choose from, also by a word such as "medic" or "old". The one you take is copied into your mission.
@@ -268,7 +268,7 @@ You use your own account there. The game connects to nobody: you copy a text, an
 - If the voice says "long pause" out loud, choose Older ElevenLabs models before you copy. The words are cut away if there are five lines or more.
 - If a part has words too many or too few, move its beginning or its end to the next pause. If a line wasn't spoken at all, press its cross.
 - Nothing changes until you press the button at the bottom, and Ctrl+Z takes it back.
-- Many single clips work, too. Drop all of them at once, or the folder they lie in: they go to the lines in the order in which they were made.
+- Many single clips work, too. Drop all of them at once, or the folder or .zip they lie in: they go to the lines in the order in which they were made.
 - Studio at ElevenLabs can (December 2026) give each paragraph a voice of its own. For that, choose Everybody and the older models, paste it there, set the voices, and download the whole chapter as one file.
 - For one new line later, copy again. Only what is missing or changed goes out. A line that you gave to somebody else counts as changed, because its clip has the other voice.
 - If a line didn't come out well, press the arrow in its row. It goes out with the next text, and the old clip is heard until the new one is there.
@@ -296,7 +296,7 @@ A phone is good enough. Speak close to it, in a room with curtains or clothes, a
 - Record somebody on the radio plainly. The game makes it sound like a radio.
 - With many files, search for a name or for whoever uses it. "Used by nothing" shows only the rest. What you added last stands at the top.
 - Lines that were recorded once more leave their older files behind. Delete … sounds that nothing uses, under Files, clears them away at once. With many files it is there once you press "Used by nothing".
-- Recordings that aren't .mp3 or .ogg become .qoa, a fifth of the size, and you hardly hear a difference. If the microphone was recorded for one ear only, it is heard in both. Size counts for friends who get the mission from you in the lobby: one sound can have 4 MB, all together 32 MB. That is about half an hour of recordings from a phone. What is larger stays behind, and they play without it. Whoever installs your mission has everything.
+- Recordings that aren't .mp3 or .ogg become .qoa, a fifth of the size, and you hardly hear a difference. If the microphone was recorded for one ear only, it is heard in both. Size counts for friends who get the mission from you in the lobby: one sound can have 12 MB, all together 64 MB. That is about half an hour of recordings from a phone. What is larger stays behind, and they play without it. Whoever installs your mission has everything.
 
 ### Music
 
@@ -310,14 +310,14 @@ A piece of music plays from a moment you choose, such as the start of the battle
 - "Play music" in a trigger changes the piece at once. With "after" it waits until the track that plays now is over, which sounds less abrupt. Several of these line up.
 - With "back" a short piece plays once, and then the one before goes on where it was. That is for a fanfare, or an alarm.
 - "Loudness of the music" makes everything softer for a while, for example before an ambush.
-- A song of four minutes has less than 4 MB if it is saved with 128 kbit/s. Larger ones don't reach friends who get the mission from you in the lobby.
+- A song of five minutes reaches friends who get the mission from you in the lobby, even saved with 320 kbit/s. That is 12 MB, about a minute for each friend. The mission can start before it is there. A larger one doesn't reach them, and they play without it.
 - All players hear the same, also in another order each time. Whoever joins late or loads a save comes in at about the same place.
 
 ### Sounds around
 
 Rain, birds, a siren in a town, guns far away: the tab **Sounds around** has what the world of your mission sounds like. Many can be heard at the same time, and none of them stops the music or a voice.
 
-1. Press **New sound** and choose a file, or drop files onto the tab. If you have none, take one of the ready-made ones further down in the list, such as rain, thunder, guns far away or a siren. They are copied into your mission, and you can share it with them. Files that are called alike but for a number, such as thunder_1 and thunder_2, become one sound.
+1. Press **New sound** and choose a file, or drop files onto the tab. Files that are called alike but for a number, such as thunder_1 and thunder_2, become one sound.
 2. Say when it plays. Under **Plays by itself** you choose the briefing, the start of the battle or an ending. **Play it when something happens** makes a trigger for it.
 3. Say how often. Rain plays **until it is stopped**. A bell plays three times. With a **Silence** of 0:20 or up to 0:50, thunder comes when nobody expects it.
 4. Say where. **Everywhere** is right for weather. With an area, a sound comes from there and gets quieter with the distance.

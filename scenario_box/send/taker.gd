@@ -207,7 +207,7 @@ func _begin() -> void:
 	_ask()
 
 
-# Asks for every file that isn't there yet. Data first: a match needs it, and it is small.
+# Asks for every file that isn't there yet. Data first: a match needs it, and it is small. Then the smallest, so that no voice waits for a song.
 func _ask() -> void:
 	_drop_open_file()
 	_wanted = []
@@ -218,6 +218,7 @@ func _ask() -> void:
 			(_wanted if f[0].get_extension() == "json" else media).append(i)
 	var only_media := _wanted.is_empty()
 	media_missing = not media.is_empty()
+	media.sort_custom(func(a: int, b: int) -> bool: return parcel.files[a][1] < parcel.files[b][1] or parcel.files[a][1] == parcel.files[b][1] and a < b)
 	if _yes.get(parcel.id, false):
 		_wanted.append_array(media)
 	_quiet = 0.0

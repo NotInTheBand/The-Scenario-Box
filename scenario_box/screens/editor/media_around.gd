@@ -6,20 +6,21 @@ extends RefCounted
 
 const MOST_SHOWN := 60
 const LONGEST_PAUSE := 2.0          # seconds, while a maker listens: nobody wants to wait for the next thunder
-## Sounds of our own for whoever has none (scenario_box/sounds, made by dev/sounds/make.py): how many files, and how each is played.
-# All of them are equally loud by numbers (`even` in dev/sounds/make.py), so `loudness` is what fits each beside the others.
+## Ready-made sounds for whoever has none, and how each is played. Only those are offered whose files lie in scenario_box/sounds,
+## where README.md says how they are called. There are none yet (December 2026).
+# `loudness` was chosen for the files in dev/sounds/made, which are equally loud by numbers. Look at it again for others.
 const READY := {
-	"rain": [1, {"repeat": true, "for": "battle", "loudness": 50}],
-	"wind": [1, {"repeat": true, "for": "battle", "loudness": 50}],
-	"thunder": [3, {"repeat": true, "for": "battle", "shuffle": true, "pause": "0:08", "pause_up_to": "0:30", "loudness": 70}],
-	"guns": [3, {"repeat": true, "for": "battle", "shuffle": true, "pause": "0:05", "pause_up_to": "0:25", "loudness": 60}],
-	"birds": [1, {"repeat": true, "for": "battle", "loudness": 40}],
-	"crickets": [1, {"repeat": true, "for": "battle", "loudness": 35}],
-	"water": [1, {"repeat": true, "for": "battle", "reach": 60, "loudness": 60}],
-	"fire": [1, {"repeat": true, "for": "battle", "reach": 60, "loudness": 60}],
-	"siren": [1, {"repeat": 3, "reach": 600, "loudness": 50}],
-	"bell": [1, {"repeat": 6, "reach": 400, "loudness": 60}],
-	"static": [2, {"one": true, "loudness": 50}],
+	"rain": {"repeat": true, "for": "battle", "loudness": 50},
+	"wind": {"repeat": true, "for": "battle", "loudness": 50},
+	"thunder": {"repeat": true, "for": "battle", "shuffle": true, "pause": "0:08", "pause_up_to": "0:30", "loudness": 70},
+	"guns": {"repeat": true, "for": "battle", "shuffle": true, "pause": "0:05", "pause_up_to": "0:25", "loudness": 60},
+	"birds": {"repeat": true, "for": "battle", "loudness": 40},
+	"crickets": {"repeat": true, "for": "battle", "loudness": 35},
+	"water": {"repeat": true, "for": "battle", "reach": 60, "loudness": 60},
+	"fire": {"repeat": true, "for": "battle", "reach": 60, "loudness": 60},
+	"siren": {"repeat": 3, "reach": 600, "loudness": 50},
+	"bell": {"repeat": 6, "reach": 400, "loudness": 60},
+	"static": {"one": true, "loudness": 50},
 }
 
 var media: Control                 # media.gd, the sheet
@@ -34,6 +35,8 @@ var window: CanvasLayer:
 var files: RefCounted:
 	get: return media.files
 
+var ready_in := "":                 # the folder with the ready-made ones
+	get: return ready_in if ready_in != "" else window.home.path_join("sounds")
 var _player: Node                   # screens/around.gd, made when somebody first listens
 var _heard := ""                    # the sound that a maker listens to
 var _buttons := []                  # those that say "listen" or "stop"
@@ -46,7 +49,7 @@ func say(key: String, values := {}) -> String:
 func fill(all: VBoxContainer) -> void:
 	var some := entries()
 	if some.is_empty():
-		all.add_child(parts.nothing_yet(say("around.none_yet"), [[say("new.sounds"), ask_new]]))
+		all.add_child(parts.nothing_yet(say("around.none_yet") + ("" if ready_ones().is_empty() else " " + say("around.some_ready")), [[say("new.sounds"), ask_new]]))
 		return
 	all.add_child(look.paragraph(say("around.about"), 5, 14, look.SOFT))
 	all.add_child(look.gap(4))
@@ -156,21 +159,34 @@ func ask_new(then := Callable()) -> void:
 
 ## `done` gets the files and, for a ready-made sound, the fields that go well with it.
 func ask_files(done: Callable) -> void:
-	var ready := READY.keys().map(func(n: String) -> Array: return [n, say("ready_sound." + n), say("ready_sound"), true])
+	var ready := ready_ones().map(func(n: String) -> Array: return [n, say("ready_sound." + n), say("ready_sound"), true])
 	media.choose(Rect2(window._root.size * 0.5 - Vector2(165, 200), Vector2.ZERO), "sound", null, func(file: Variant) -> void:
 		if file is String:
 			done.call([file], {}), true, false, false, ready, func(n: String) -> void: media.when_saved(func() -> void:
 				var some := _take_ready(n)
 				if not some.is_empty():
-					done.call(some, READY[n][1].duplicate())))
+					done.call(some, READY[n].duplicate())))
+
+
+## The names of the ready-made sounds that are there.
+func ready_ones() -> Array:
+	return READY.keys().filter(func(n: String) -> bool: return not _ready_files(n).is_empty())
+
+
+# rain.ogg, or thunder_1.ogg, thunder_2.ogg and so on.
+func _ready_files(n: String) -> Array:
+	var some := Array(DirAccess.get_files_at(ready_in)).filter(func(file: String) -> bool:
+		var called := file.get_basename()
+		return file.get_extension() in ["ogg", "mp3", "wav", "qoa"] and (called == n or called.begins_with(n + "_") and called.trim_prefix(n + "_").is_valid_int()))
+	some.sort_custom(func(a: String, b: String) -> bool: return a.naturalnocasecmp_to(b) < 0)
+	return some
 
 
 # Copies them into the pack, so that whoever gets the mission has them, too. [] with a word to the maker if that fails.
 func _take_ready(n: String) -> Array:
 	var some := []
-	for i in READY[n][0]:
-		var path: String = window.home.path_join("sounds/%s.ogg" % (n if READY[n][0] == 1 else "%s_%d" % [n, i + 1]))
-		var file: String = files.put_media({"path": path, "kind": "ogg", "data": FileAccess.get_file_as_bytes(path), "why": "" if FileAccess.file_exists(path) else "media.not_written"})
+	for from in _ready_files(n):
+		var file: String = files.add_clip(from, FileAccess.get_file_as_bytes(ready_in.path_join(from)))
 		if file == "":
 			window.desk.tell(say(files.why))
 			return []

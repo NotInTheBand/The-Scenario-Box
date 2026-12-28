@@ -1250,7 +1250,8 @@ func _unit_names() -> Dictionary:
 func _left(message: Dictionary) -> void:
 	screens.end_scenario()
 	# Whoever comes back from the end of a mission finds the next one of the campaign chosen, not the one they have just played.
-	if message.then in ["page", "menu"] and _next.has("campaign") and not _next.get("anew", false):
+	# The same goes for whoever begins the next one and leaves its briefing.
+	if not _next.is_empty() and (message.then == "next" or message.then in ["page", "menu"] and _next.has("campaign") and not _next.get("anew", false)):
 		screens.come_back_to(_next.pack, _next.scenario)
 	if message.then == "loaded":
 		# The player's own battle comes next. What isn't saved in the editor is kept.

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Tries the World Editor with a made-up Defilade in a temporary folder: python3 dev/world_editor.py [folder for pictures]
 
-With --only=beside at the end it tries only the flat map beside the 3D view, with --only=music only music from the maker's PC, with --only=rest everything but the first.
+With --only=beside at the end it tries only the flat map beside the 3D view, with --only=music only music from the maker's PC, with --only=sizes the narrowest and the widest map,
+with --only=rest everything but the first and the last of these.
 
 It needs a screen (or xvfb-run -a in front) and Godot 4.7.1, as "godot" or in the variable GODOT."""
 import os

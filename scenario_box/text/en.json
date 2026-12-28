@@ -658,6 +658,7 @@
   "map.problems.one": "1 problem",
   "map.problems.many": "{count} problems",
   "map.work.map": "Map",
+  "map.work.map.across": "Size of the map",
   "map.problems.title": "Problems",
   "map.problems.good": "Nothing is wrong with this map.",
   "map.problems.good_mission": "Nothing is wrong with this mission.",

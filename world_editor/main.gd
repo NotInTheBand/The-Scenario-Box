@@ -61,7 +61,9 @@ func start() -> bool:
 	editor = _part("screens/editor/editor.gd").new()
 	add_child(editor)
 	editor.home = box
-	editor.examples = ["res://example", box.path_join("examples/last_truck"), box.path_join("examples/cold_engine")]
+	# Our own first, then the campaign, then all other Demo Missions.
+	var packs := Array(DirAccess.get_directories_at(box.path_join("examples"))).filter(func(n: String) -> bool: return n != "last_truck" and FileAccess.file_exists(box.path_join("examples/%s/pack.json" % n)))
+	editor.examples = ["res://example", box.path_join("examples/last_truck")] + packs.map(func(n: String) -> String: return box.path_join("examples").path_join(n))
 	var folder: String = home.folder
 	editor.folders = {"mine": folder.path_join("mine"), "pieces": folder.path_join("pieces"), "assistant": folder.path_join("assistant"), "kept": own.path_join("scenario_box/autosave")}
 	if not editor.setup(_part, look, list) or not editor.load_all():
@@ -200,6 +202,7 @@ func _process(seconds: float) -> void:
 		return
 	if _land_changed:
 		land.build_land()
+		walk._eye.half = land.scenery.half           # the map may have another size now
 	if _land_changed or _people_changed:
 		land.show_people()
 	_land_changed = false

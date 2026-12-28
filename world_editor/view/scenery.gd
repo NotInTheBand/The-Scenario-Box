@@ -350,14 +350,18 @@ func _plant(survey: Dictionary) -> void:
 		bare.append(map_data.points_of("country.fields", field))
 	var spots := [[], []]
 	var inside := Rect2(-half, -half, half * 2.0, half * 2.0)
+	# A wide map may want more trees than there can be. Then every wood gets fewer, so that none stands without any.
+	var wanted := 0.0
+	for wood in survey.country.get("woods", {}).values():
+		wanted += _area(map_data.points_of("country.woods", wood)) / TREE_ROOM * _density(wood)
+	var share := minf(1.0, MOST_TREES * 0.97 / maxf(wanted, 1.0))
 	for wood in survey.country.get("woods", {}).values():
 		var line: PackedVector2Array = map_data.points_of("country.woods", wood)
 		if line.size() < 3:
 			continue
 		var box: Rect2 = map_data.bounds_of("country.woods", wood)
 		var near := ways.filter(func(w: PackedVector2Array) -> bool: return w.size() > 1 and map_data._around(w).grow(6.0).intersects(box))
-		var density := clampf(float(wood.get("density", 70.0)), 0.0, 100.0) / 100.0
-		for i in mini(int(box.get_area() / TREE_ROOM * density), MOST_TREES):
+		for i in mini(int(box.get_area() / TREE_ROOM * _density(wood) * share), MOST_TREES):
 			var p := box.position + Vector2(dice.randf(), dice.randf()) * box.size
 			if spots[0].size() + spots[1].size() < MOST_TREES and inside.has_point(p) and Geometry2D.is_point_in_polygon(p, line) \
 					and not bare.any(func(f: PackedVector2Array) -> bool: return Geometry2D.is_point_in_polygon(p, f)) \
@@ -378,6 +382,17 @@ func _plant(survey: Dictionary) -> void:
 		var made := MultiMeshInstance3D.new()
 		made.multimesh = many
 		add_child(made)
+
+
+static func _density(wood: Dictionary) -> float:
+	return clampf(float(wood.get("density", 70.0)), 0.0, 100.0) / 100.0
+
+
+static func _area(line: PackedVector2Array) -> float:
+	var twice := 0.0
+	for i in line.size():
+		twice += line[i - 1].cross(line[i])
+	return absf(twice) * 0.5
 
 
 ## Takes away the trees inside these outlines and rectangles. All others stand (again).

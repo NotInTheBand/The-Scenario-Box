@@ -39,6 +39,8 @@ func run(the_main: Node, folder: String) -> void:
 		await _side_by_side(edits, main.walk._eye)
 	elif main.options.get("only") == "music":
 		await _with_music()
+	elif main.options.get("only") == "sizes":
+		await _sizes()
 	else:
 		await _view()
 		await _new_land()
@@ -128,6 +130,8 @@ func press(text: String) -> bool:
 # --- What a maker does
 
 func _bring() -> void:
+	var packs := DirAccess.get_directories_at(main.box.path_join("examples"))
+	ok("all Demo Missions are offered", main.editor.examples.size() == packs.size() + 1)
 	ok("the folder of the game is found", main.home.game != "" and main.home.folder.begins_with(main.options.home))
 	ok("a mission from before is offered", w._sheet != null)
 	await picture("1-bring")
@@ -691,6 +695,103 @@ func _new_land() -> void:
 	w._changed([])
 	w.set_work("map")
 	await picture("10-new")
+
+
+# The narrowest and the widest map: made, looked at from everywhere, and one changed into the other.
+func _sizes() -> void:
+	var land: RefCounted = main.land
+	var data: RefCounted = main.editor.map_data()
+	for across in [800, 4000]:
+		var name := "%d m" % across
+		w.work_on(w.files.fresh(name), false)
+		await until(func() -> bool: return w._picker != null and w._picker._settings.get_child_count() > 5)
+		w._picker._choose(across, "size")
+		var began := Time.get_ticks_msec()
+		w._picker.roll()
+		ok(name + ": land is made", await until(func() -> bool: return not w._picker._use.disabled and w._picker.seen[w._picker.at].survey.get("across") == across, 40.0))
+		print("        made after %d ms" % (Time.get_ticks_msec() - began))
+		await picture("20-pick-%d" % across)
+		w._picker._take()
+		await wait(1.0)
+		var map: Dictionary = main.editor.edits().scenario.map
+		var half: float = data.half_of(map)
+		ok(name + ": it is in the mission", map.get("across") == across and absf(half * 2.0 - across) < 8.0)
+		ok(name + ": which our own checks like", w.found.all(func(f: Dictionary) -> bool: return f.level != "error"))
+		w.set_work("map")
+		await picture("21-map-%d" % across)
+		began = Time.get_ticks_msec()
+		w._start_walk()
+		ok(name + ": the 3D view opens", await until(func() -> bool: return w.mode == "walking", 60.0))
+		print("        3D after %d ms, %d trees" % [Time.get_ticks_msec() - began, land.scenery._trees.size()])
+		var eye: Camera3D = main.walk._eye
+		ok(name + ": it is as large as the map", land.scenery.half == half and eye.half == half)
+		var bare: Array = map.country.woods.values().filter(func(wood: Dictionary) -> bool:
+			var box: Rect2 = data.bounds_of("country.woods", wood).intersection(Rect2(-half, -half, half * 2.0, half * 2.0))
+			return box.get_area() > 6000.0 and land.scenery._trees_in(box).is_empty())
+		ok(name + ": trees stand in every wood (%d of %d are bare)" % [bare.size(), map.country.woods.size()], bare.is_empty())
+		eye.look(Vector2.ZERO, 0, 200.0)
+		await wait(1.0)
+		await picture("22-view-%d" % across)
+		eye.look(Vector2(half - 60.0, half - 60.0), 315, 300.0)
+		await wait(1.0)
+		await picture("23-corner-%d" % across)
+		eye.look(Vector2.ZERO, 0, 9000.0, -89.0)
+		await wait(1.0)
+		print("        highest ", eye.position)
+		await picture("24-above-%d" % across)
+		main.editor.said.emit({"m": "back"})
+		ok(name + ": and back to the map", await until(func() -> bool: return w.mode == "map" and not main.walk.is_open()))
+
+
+	# One mission, first as wide as can be and then as narrow as can be.
+	w.work_on(w.files.fresh("Resized"), false)
+	await until(func() -> bool: return w._picker != null and w._picker._settings.get_child_count() > 5)
+	w._picker.roll()
+	await until(func() -> bool: return not w._picker._use.disabled)
+	w._picker._take()
+	await wait(0.5)
+	var edits: RefCounted = main.editor.edits()
+	var towns: int = edits.scenario.map.country.towns.size()
+	w.resize.put(4000, true)
+	await wait(1.5)
+	ok("a map is made as wide as can be, with more land", edits.scenario.map.across == 4000 and edits.scenario.map.country.towns.size() > towns)
+	ok("and is shown that wide", w.desk.survey.get("across") == 4000 and w.view.whole().size.x > 3980.0)
+	ok("no name of a field stands in the list of problems", w.find_children("*", "Label", true, false).all(func(l: Label) -> bool: return not l.text.contains("map.across")))
+	await picture("25-wider")
+	w._start_walk()
+	await until(func() -> bool: return w.mode == "walking")
+	ok("in 3D, too", land.scenery.half > 1990.0)
+	w.undo()
+	ok("and there undo makes it small again", await until(func() -> bool: return land.scenery.half < 1000.0))
+	ok("the camera, too", main.walk._eye.half == land.scenery.half)
+	main.editor.said.emit({"m": "back"})
+	await until(func() -> bool: return w.mode == "map")
+	w.resize.put(800, true)
+	await wait(1.0)
+	ok("made as narrow as can be, it says what lies outside", w._toast_text.text != "")
+	await picture("26-narrower")
+	# A map from the game, full to the edge: as many houses as 25 towns can have.
+	var full: Dictionary = main.stand_in.own_land.make({"size": 4000, "season": "A", "dusk": 0, "towns": 2, "rivers": 1, "hills": 1, "woods": 2}, 5)
+	full.erase("own")
+	full.houses = []
+	for x in 100:
+		for y in 70:
+			full.houses.append({"at": [x * 38.0 - 1900.0, y * 54.0 - 1890.0], "size": [10, 8], "facing": 0, "kind": "house", "floors": 2})
+	full.code = "A3-FULL-1"
+	main.stand_in.atlas.keep({"code": "A3-FULL-1", "across": 4000, "country": full.country}, full)
+	edits.set_part(["map"], {"code": "A3-FULL-1", "across": 4000, "country": full.country})
+	w._changed([])
+	w.ask_survey()
+	ok("a full map from the game is taken whole", await until(func() -> bool: return w.desk.survey.get("houses", []).size() == 7000))
+	var began_at := Time.get_ticks_msec()
+	w._start_walk()
+	ok("and stands in 3D", await until(func() -> bool: return w.mode == "walking") and land.scenery.houses.size() == 7000)
+	print("        3D after %d ms" % (Time.get_ticks_msec() - began_at))
+	main.walk._eye.look(Vector2.ZERO, 0, 400.0)
+	await wait(1.0)
+	await picture("27-full")
+	main.editor.said.emit({"m": "back"})
+	await until(func() -> bool: return w.mode == "map")
 
 
 func _seen() -> void:

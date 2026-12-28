@@ -190,9 +190,9 @@ func test_bad_copies() -> void:
 		is_true(not atlas_script.sound(good.merged({"relief": relief})).has("relief"), "no heights in %s" % [str(relief).left(8)])
 	is_true(atlas_script.sound(good.merged({"relief": "AAAA"})).relief == "AAAA", "sound heights stay")
 	var many := good.duplicate(true)
-	many.houses = range(9000).map(func(i): return {"at": [i % 500, 0], "size": [5, 5]})
-	is_true(atlas_script.sound(many).houses.size() == 4000, "no more houses than a map can have")
-	put("maps/W1-A.json", " ".repeat(2 * 1024 * 1024 + 1))
+	many.houses = range(13000).map(func(i): return {"at": [i % 500, 0], "size": [5, 5]})
+	is_true(atlas_script.sound(many).houses.size() == 12000, "no more houses than a map can have")
+	put("maps/W1-A.json", " ".repeat(6 * 1024 * 1024 + 1))
 	is_true(a.of_code("W1-A") == {}, "a huge file isn't read")
 
 
@@ -254,6 +254,8 @@ func test_answers() -> void:
 	a.keep({"code": "W1-A"}, seen)
 	is_true(not s.survey_of({"code": "W1-A", "country": {"lakes": {"junk": 5}}}).country.lakes.has("junk"), "nor on a map that the game has shown")
 	var wider: Dictionary = s.survey_of({"code": "W1-A", "across": 2000})
+	var smaller: Dictionary = s.survey_of({"code": "W1-A", "across": 800})
+	is_true(["houses", "grounds", "bridges"].all(func(part): return smaller[part].all(func(e): return maxf(absf(e.at[0]), absf(e.at[1])) < smaller.half)), "or smaller, and then nothing of it lies outside")
 	is_true(absf(wider.half - 1000.0) < 4.0 and wider.houses.size() == seen.houses.size() and wider.country.towns.size() == seen.country.towns.size(), "a map from the game can be made larger")
 	is_true(s.rows({})[0].choices.size() == 3 and s.rows({"land": "seen"}).size() == 2, "a copy can be chosen")
 	is_true(s._roll({"code": "w1-a"}).code == "W1-A" and s._roll({"settings": {"land": "seen", "map": "W1-A"}}).code == "W1-A", "by its code and from the list")

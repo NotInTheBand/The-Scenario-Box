@@ -5,11 +5,12 @@ extends RefCounted
 
 const HOME := "user://scenario_box/maps"
 const RULES := 1
-const MOST_BYTES := 2 * 1024 * 1024
+const MOST_BYTES := 6 * 1024 * 1024
 const MOST_COPIES := 200                 # of maps, and as many of maps with drawn land. The oldest go first
 const FAR := 5000.0
-## How many entries a list may have. More than twice what the largest map has.
-const MOST := {"streets": 4000, "houses": 4000, "bridges": 200, "problems": 200, "grounds": 8000}
+## How many entries a list may have. The largest map of the game has less than half of what stood here for it, and one of 4 km
+## has room for three times its land.
+const MOST := {"streets": 12000, "houses": 12000, "bridges": 600, "problems": 200, "grounds": 24000}
 const MOST_RELIEF := 40000               # letters
 const LAYERS := ["towns", "roads", "rivers", "woods", "plateaus", "hills", "lakes", "fords", "fields", "starts"]
 const MOST_IN_LAYER := 1000

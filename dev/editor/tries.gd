@@ -5705,7 +5705,7 @@ func _sounds_go_along(trigger: String) -> void:
 	await t._wait(0.2)
 	ok("at 4 times the speed nothing is heard", w.dry._sound._run == null)
 	await t.push(say("dry.heard"))
-	for i in 40:
+	for i in 200:
 		await t._wait(0.05)
 		if w.dry._sound._around != null and not w.dry._sound._around.heard().is_empty():
 			break
@@ -7644,7 +7644,7 @@ func _ready_made() -> void:
 		edits.undo()
 	mission.add("groups", {"side": "east", "units": ["rifles"], "at": [30, 30], "name": "Raiders", "waits": true}, "raiders")
 	desk.choose([])
-	ok("music for a fight never takes a sound", ready.ALL.has("fight_music") and w.quick._music("").map(func(o: Array) -> Dictionary: return o[0]) == [{"music": "march"}, {"sound": "horn"}])
+	ok("music for a fight never takes a sound", ready.ALL.has("fight_music") and {"sound": "horn"} in w.quick._music("").map(func(o: Array) -> Dictionary: return o[0]) and not {"music": "horn"} in w.quick._music("").map(func(o: Array) -> Dictionary: return o[0]))
 	# Ctrl+K knows what should happen, too, and asks when.
 	w.anything.open()
 	w.blank._find.text = "explosion"

@@ -24,7 +24,7 @@ Every way through the player's half of the Box, step by step, for people who cha
    - Whoever plays such a scenario alone has all roles of a side. What those can bring stands above the main button, and a press on an answer goes on to the next.
    - With several roles, **With others** leads to the lobbies.
    - Arrows choose, Enter or a double click plays, Esc leads back.
-   - What was played last stands at the top as well, also if it was left before its end. If it isn't won yet, the page opens there. Whoever comes back from the end of a campaign's mission finds the next one chosen (`come_back_to` in `screens.gd`).
+   - What was played last stands at the top as well, also if it was left before its end. If it isn't won yet, the page opens there. Whoever comes back from the end of a campaign's mission finds the next one chosen (`come_back_to` in `screens.gd`), and so does whoever goes on to it and leaves its briefing.
    - How many missions of a campaign are won counts the steps of the way: where it forks, one of the two is enough.
    - The search looks for every word in name, description and mod. Ctrl+F leads there, Enter or Down to the list, Esc clears it.
    - With large text, Page Up and Page Down move what is said about a scenario, if it needs more room than there is.

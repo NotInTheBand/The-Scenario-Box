@@ -738,6 +738,12 @@ func _speak(reader) -> bool:
 	return true
 
 
+## Whether the player has ever come to the end of a scenario.
+func has_played() -> bool:
+	_read_progress()
+	return _progress.values().any(func(p: Dictionary) -> bool: return p.times > 0)
+
+
 func _read_progress() -> void:
 	var was: Dictionary = load_part.call("format/writer.gd").own(progress_file)
 	_progress = {}

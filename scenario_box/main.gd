@@ -445,7 +445,10 @@ func _add_eye() -> void:
 	eye_screen.covers_goals.connect(screens.cover_goals)
 	eye_screen.covers_top.connect(screens.top_is_taken)
 	eye_screen.keys_elsewhere = screens.answers_with_keys
-	eye.told.connect(eye_screen.show_message)
+	eye.told.connect(func(message: Dictionary) -> void:
+		# Whoever plays their first mission has enough to learn, so its key isn't named before they have seen an end.
+		if message.get("m") != "hint" or library.has_played():
+			eye_screen.show_message(message))
 
 
 # The switch in the lobby of a normal skirmish.
@@ -1321,7 +1324,8 @@ func _unit_names() -> Dictionary:
 func _left(message: Dictionary) -> void:
 	screens.end_scenario()
 	# Whoever comes back from the end of a mission finds the next one of the campaign chosen, not the one they have just played.
-	if message.then in ["page", "menu"] and _next.has("campaign") and not _next.get("anew", false):
+	# The same goes for whoever begins the next one and leaves its briefing.
+	if not _next.is_empty() and (message.then == "next" or message.then in ["page", "menu"] and _next.has("campaign") and not _next.get("anew", false)):
 		screens.come_back_to(_next.pack, _next.scenario)
 	if message.then == "loaded":
 		# The player's own battle comes next. What isn't saved in the editor is kept.

@@ -93,7 +93,15 @@ They are drawn on the ground. They aren't hollows, and give no cover.
 - A survey of such a map has `across`, too. Whether a survey belongs to a map is asked with `is_map_of`, because two sizes of one code are two maps.
 - One big city can't have a size of its own, because nothing can be drawn there.
 - `game/maps.gd` hands the size to the game before anything is built (`_give_size`). If an update took that away (`SIZE_NEEDS`), only these maps are off, with the reason.
-- Tried with the game's own map maker outside the game (December 2026), without its models. **Not tried in the real game:** how long one takes to load there, how many pictures a second it has, and how far soldiers find their way.
+- Tried once in the real game (0.1.277, 28 December 2026, one PC, solo in one program, 26 men and one carrier), all three maps in one start of the game:
+
+  | | 2,240 m | 3,000 m | 3,980 m |
+  | --- | --- | --- | --- |
+  | Seconds from Play to the briefing | 21 | 30 | 38 |
+  | Memory of the game after loading, GB | 6.5 | 8.0 | 9.6 |
+  | Pictures a second (60 was the limit set there) | 60 | 60 | 60 |
+
+  On the largest one a squad walked 300 m in 72 s, and a carrier drove 2.7 km to a bridge without a stop, and on to its goal. The land of that one was drawn in the scenario, the others were rolled. **Not tried:** many men, a match with others, a second program, a smaller PC, "Change its size" by hand in the game, and a normal skirmish afterwards.
 
 ### `country`: land of your own
 

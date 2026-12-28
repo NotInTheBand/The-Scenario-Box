@@ -935,7 +935,7 @@
   "map.size.across": "From edge to edge",
   "map.size.fill": "Put woods, towns and roads on new land",
   "map.size.range": "Type a number from {least} to {most}. Defilade can't have larger ones.",
-  "map.size.advice": "Larger than Defilade's own maps, which end at {km} km: {times} times the land. It takes at least that much longer to load, for everybody who plays, and nobody has played on one yet.",
+  "map.size.advice": "Larger than Defilade's own maps, which end at {km} km: {times} times the land. It takes longer to load, for everybody who plays. In one try, 4 km took 38 seconds instead of 21, and about 3 GB more memory.",
   "map.size.go": "Change the size",
   "map.size.step": "Change the map's size",
   "map.size.no_land": "The map has its new size. The new land stays empty, because the land from its code isn't known here.",

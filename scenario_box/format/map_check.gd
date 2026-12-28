@@ -935,7 +935,7 @@ func _size() -> void:
 	if not (_map.across is int or _map.across is float and _map.across == floorf(_map.across)) or _d.across_of(_map) == 0:
 		_say("error", "", "\"across\" is how wide the map is from edge to edge, in whole metres from %d to %d." % [size.least, size.most], "map.across")
 	elif _d.across_of(_map) > size.known:
-		_say("note", "", "This map is %.1f km across, and the largest map of Defilade itself is %.1f km. It takes longer to load, for everybody who plays it." % [_map.across / 1000.0, size.known / 1000.0], "map.across")
+		_say("note", "", "This map is %.1f km across, and the largest map of Defilade itself is %.1f km. It takes longer to load and more memory, for everybody who plays it." % [_map.across / 1000.0, size.known / 1000.0], "map.across")
 
 
 # Who waits for buildings to be down where none stand waits for ever, and nothing tells the maker. Only with a look at the

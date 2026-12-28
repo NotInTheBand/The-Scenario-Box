@@ -60,6 +60,7 @@ func run(part := "") -> void:
 	await _assistant()
 	await _letterbox_troubles()
 	await _another_map()
+	await _another_size()
 	await _lakes_by_itself()
 	await _roads_and_names()
 	await _gaps_and_ready()
@@ -2526,6 +2527,69 @@ func _lost_land() -> void:
 	var many: int = desk.ids("country.woods").size()
 	desk.add_line_with_tool(line)
 	ok("afterwards it is, with all that was there", many > 0 and edits.ids("country.woods").size() == many + 1)
+
+
+## Maps of a size that no code has: chosen for a new map, and given to the one that is open.
+func _another_size() -> void:
+	print("--- a size of its own")
+	w.work_on(w.files.fresh("Wide land"), false)
+	w._close_over()
+	edits.set_part(["map", "code"], "W2-MADE-UP-7")
+	await t._wait(1.2)
+	var town: String = desk.ids("country.towns")[0]
+	var at: Array = desk.entry(town).at.duplicate()
+	var before := JSON.stringify(edits.scenario)
+	var towns: int = desk.ids("country.towns").size()
+	w.resize.ask()
+	await t._wait(0.2)
+	ok("the sheet knows the size", w.resize.now() == 1452 and w._sheet.find_children("*", "LineEdit", true, false)[0].text == "1452")
+	var field: LineEdit = w._sheet.find_children("*", "LineEdit", true, false)[0]
+	field.text = "9 km"
+	field.text_changed.emit(field.text)
+	field.text_submitted.emit(field.text)
+	ok("what can't be is refused, with the reason", w._sheet != null and _says(w._sheet, say("size.range", {"least": 800, "most": 4000})))
+	field.text = "3.2 km"
+	field.text_changed.emit(field.text)
+	ok("a large one comes with advice", desk.size_advice(3200) != "" and _says(w._sheet, desk.size_advice(3200)))
+	await t.shot("size-sheet")
+	field.text_submitted.emit(field.text)
+	ok("the map is larger", w._sheet == null and edits.scenario.map.across == 3200 and absf(w.view.half - 1600.0) < 4.0)
+	ok("with more towns, and the old one where it was", desk.ids("country.towns").size() > towns and desk.entry(town).at == at)
+	var new_ones: Array = desk.ids("country.towns").slice(towns).map(func(id: String) -> Array: return desk.entry(id).at)
+	ok("all new ones are on new land", new_ones.all(func(p: Array) -> bool: return maxf(absf(p[0]), absf(p[1])) > 726.0))
+	await t._wait(1.6)
+	ok("its land is known again", w.view.survey.get("across") == 3200 and not w.view.stale)
+	ok("and nothing is wrong with it", w.found.filter(func(f: Dictionary) -> bool: return f.level != "note" and str(f.get("id", "")).begins_with("country")).is_empty())
+	w.view.fit(w.view.whole(), 24.0)
+	await t.shot("size-large")
+	edits.undo()
+	ok("one step back and it is as before", JSON.stringify(edits.scenario) == before and absf(w.view.half - 726.0) < 5.0)
+	await t._wait(1.2)
+	ok("with its land", not w.view.survey.has("across") and not w.view.stale)
+	w.resize.put(2600, false)
+	ok("new land can stay empty", edits.scenario.map.across == 2600 and desk.ids("country.towns").size() == towns)
+	w.resize.put(1452, false)
+	ok("the size of its code needs no word", not edits.scenario.map.has("across"))
+	w.resize.put(800, true)
+	ok("a smaller one says what lies outside", w._toast_text.text.contains(str(desk.things().filter(func(one: Array) -> bool: return w.resize.is_out(one, desk.map_data.half_across(800))).size())))
+	edits.undo()
+	w.open_picker()
+	await _picker_rests()
+	w._picker._choose(3000, "size")
+	await _picker_rests()
+	ok("a new map can be 3 km wide", w._picker.seen.back().survey.get("across") == 3000 and _says(w._picker, desk.size_advice(3000)))
+	w._picker._choose_typed("2,7 km", w._picker.rows.filter(func(r: Dictionary) -> bool: return r.name == "size")[0])
+	await _picker_rests()
+	ok("or whatever somebody types", w._picker.seen.back().survey.get("across") == 2700)
+	await t.shot("size-picker")
+	w._picker.show_one(w._picker.seen.size() - 1)
+	w._picker._use.pressed.emit()
+	await _until(func() -> bool: return w._picker == null)
+	ok("and it is in the scenario", edits.scenario.map.across == 2700 and edits.scenario.map.code.begins_with("W3") and absf(w.view.half - 1350.0) < 4.0)
+
+
+func _says(where: Node, text: String) -> bool:
+	return where.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text == text)
 
 
 # Another map can also come from undo or an assistant.

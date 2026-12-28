@@ -362,12 +362,62 @@ static func length_of(points: PackedVector2Array) -> float:
 ## Half the width of the map in metres, or 0 if it can't be told.
 func half_of(map: Dictionary, survey := {}) -> float:
 	var code = map.get("code")
-	var known: bool = _is_number(survey.get("half")) and survey.half > 0
+	if across_of(map) > 0:
+		return half_across(across_of(map))
+	var known: bool = _is_number(survey.get("half")) and survey.half > 0 and across_of(survey) == 0
 	# Another map may be in place already, while the survey of the one before is still the newest.
 	var by_code := _half_by_code(code)
 	if known and (by_code <= 0.0 or absf(by_code - survey.half) < 5.0 or not survey.get("code") is String or survey.code == code):
 		return survey.half
 	return by_code
+
+
+## The size that the maker chose for this map, in metres from edge to edge. 0 if it is the one of its code.
+func across_of(map: Dictionary) -> int:
+	var size: Dictionary = w.get("across", {})
+	var across = map.get("across")
+	return int(across) if _is_number(across) and across >= size.get("least", INF) and across <= size.get("most", 0) else 0
+
+
+## The row "Size" for a new map, with sizes that no code of the game has: their values are metres. The maker can also type one.
+func with_own_sizes(row: Dictionary) -> Dictionary:
+	for across in w.get("across", {}).get("usual", []):
+		row.choices.append({"value": int(across), "text": "%d km" % roundi(across / 1000.0)})
+	row["least"] = int(w.across.least)
+	row["most"] = int(w.across.most)
+	return row
+
+
+## The size nearest to what was asked for.
+func size_in_range(across: int) -> int:
+	return clampi(across, int(w.across.least), int(w.across.most))
+
+
+## What somebody typed for a size: "3000", "3000 m", "3.2 km" or only "3,2". In metres, 0 if it isn't a number.
+static func metres_from(text: String) -> int:
+	var plain := text.to_lower().replace(" ", "").replace(",", ".").trim_suffix("m")
+	var kilo := plain.ends_with("k")
+	plain = plain.trim_suffix("k")
+	if not plain.is_valid_float() or absf(plain.to_float()) > 100000.0:
+		return 0
+	var number := plain.to_float()
+	return roundi(number * 1000.0) if kilo or number < 20.0 else roundi(number)
+
+
+## Is there nothing left that would come from the map's code?
+func is_all_drawn(map: Dictionary) -> bool:
+	return map.get("country") is Dictionary and COUNTRY.all(func(n: String) -> bool: return "country." + n in ONLY_DRAWN or map.country.get(n) is Dictionary)
+
+
+## Half of such a map. Land comes in steps, so a map can end up
+## to 7 m narrower than its number says.
+static func half_across(across: int) -> float:
+	return 280.0 + floorf((across * 0.5 - 280.0) / 3.6 + 0.001) * 3.6
+
+
+## Is it the map that this survey shows? Its drawn land may be another by now.
+func is_map_of(survey: Dictionary, map: Dictionary) -> bool:
+	return str(survey.get("code", "")) == str(map.get("code", "")) and across_of(survey) == across_of(map)
 
 
 func _half_by_code(code: Variant) -> float:

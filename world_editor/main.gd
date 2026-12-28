@@ -73,7 +73,8 @@ func start() -> bool:
 	editor.makes_land = true
 	editor.photos = _part("format/photos.gd").new()
 	editor.photos.atlas = stand_in.atlas
-	stand_in.own_land = preload("res://own_land.gd").new()
+	stand_in.own_land = _part("edit/own_land.gd").new()
+	stand_in.own_land.map_data = editor.map_data()
 	stand_in.own_land.checker = _part("format/map_check.gd").new()
 	stand_in.own_land.checker.setup(editor.map_data())
 	stand_in.say = _say

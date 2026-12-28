@@ -80,9 +80,10 @@ func name_of(map: Dictionary) -> String:
 	if not map.get("code") is String or _code.search(map.code) == null:
 		return ""
 	var country: Variant = map.get("country")
-	if not country is Dictionary or country.is_empty():
+	var across: int = map_data.across_of(map)
+	if across == 0 and (not country is Dictionary or country.is_empty()):
 		return map.code + ".json"
-	return "%s_%s.json" % [map.code, map_data.fingerprint({"country": country})]
+	return "%s_%s.json" % [map.code, map_data.fingerprint({"country": country} if across == 0 else {"country": country, "half": across})]
 
 
 func is_name(name: String) -> bool:
@@ -144,9 +145,11 @@ static func _write(path: String, data: Dictionary) -> bool:
 ## The same survey with only what has the right shape and size. {} if it is of no use.
 static func sound(survey: Dictionary) -> Dictionary:
 	var half: Variant = survey.get("half")
-	if not survey.get("country") is Dictionary or not _is_number(half) or half < 100.0 or half > 2000.0:
+	if not survey.get("country") is Dictionary or not _is_number(half) or half < 100.0 or half > 2048.0:
 		return {}
 	var out := {"code": str(survey.get("code", "")).left(60), "game": str(survey.get("game", "")).left(20), "half": half, "country": {}}
+	if _is_number(survey.get("across")) and survey.across > 0:
+		out["across"] = int(survey.across)
 	for layer in LAYERS:
 		out.country[layer] = {}
 		var from: Variant = survey.country.get(layer)

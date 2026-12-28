@@ -41,7 +41,7 @@ const MOST_RAMPS := 12
 const MOST_WOODS := 480         # taken over from the game's own land, so that a maker can still add some
 const RELIEF := 96             # so many heights across the map
 const MOST_WOOD_POINTS := 13500 # of all of them, because the outlines of a scenario share one limit
-const FARTHEST := 1518.0        # metres from the middle: half of the largest map, and what may lie outside it
+const FARTHEST := 1518.0        # metres from the middle: half of the largest map that a code gives, and what may lie outside it
 const OUTSIDE := 400.0          # how far what is drawn may go on outside the map
 const MEET := 30.0              # a road joins another one if its end is this close to it
 const BRIDGE := 40.0            # water this close to a bridge is under it
@@ -81,6 +81,7 @@ var banks := []                 # rivers and lakes whose banks were chosen
 var fords := []                 # those of the land that was drawn last, for game/fords.gd
 var _mouths := {}                # drawn rivers that end wider or narrower than they begin: which one -> how wide
 var lakes := []                 # the same for lakes: [{line, half, marsh}]
+var half := 0.0                 # of a map with a size of its own. 0 if its code says how large it is
 var own := {}                   # the part "map" of the scenario: hills make room for what is built and dug
 var problems := []              # what couldn't be done as drawn: {"id", "text", "at"}
 
@@ -254,6 +255,18 @@ func draw(front, settings, country: Dictionary) -> void:
 	fords.append_array(_marshes(country.lakes if has.lakes else {}))
 	if has.hills or not fords.is_empty():
 		_hills(front, settings, country, o)
+
+
+## The map in the game's own numbers.
+func _rect(front) -> Rect2:
+	return Rect2(front.extent() * 0.5 - Vector2(half, half), Vector2(half, half) * 2.0) if half > 0.0 else front.map_rect()
+
+
+## Keeps how high the land is at every spot, for all of the map and what the game has around it.
+func _measure(heights, front) -> void:
+	var wide := maxf(front.extent().x, front.extent().y)
+	var more := maxf(0.0, half + 10.0 - wide * 0.5)
+	heights.build_raster_over(Vector2(-more, -more), wide + more * 2.0)
 
 
 ## Whether this is a map of "Realistic Autumn V2" (Defilade 0.1.275 and later). It gets lakes and mountains last, in the room
@@ -522,7 +535,7 @@ func _rivers(front, settings, rivers: Dictionary, o: Vector2) -> void:
 		net.index()
 		gen._net = net
 		if theirs.call("world/map_gen_look.gd").lowlands():
-			gen._lay_lowlands(front, settings, front.map_rect())
+			gen._lay_lowlands(front, settings, _rect(front))
 	front.set_meta(&"lowlands", gen._lowlands.duplicate())
 	front.river_net = gen._net
 
@@ -643,7 +656,7 @@ func _plateaus(front, plateaus: Dictionary, o: Vector2) -> void:
 		front.terraces = null
 		return
 	ts._finish()
-	ts.build_raster_over(Vector2.ZERO, maxf(front.extent().x, front.extent().y))
+	_measure(ts, front)
 	theirs.call("world/hill_sites.gd").lay(ts, front.nature.roads, front.seed)
 	if theirs.call("world/desert_map.gd").on:
 		ts.hamlets = theirs.call("world/desert_hamlets.gd").sites_for(ts, _keep(front, kinds), front.seed)
@@ -656,8 +669,8 @@ func _keep(front, kinds: GDScript):
 	var middle: int = one.centre_sector(front)
 	var k = kinds._Keep.new()
 	k.e = front.extent()
-	k.lo = front.map_rect().position
-	k.hi = front.map_rect().end
+	k.lo = _rect(front).position
+	k.hi = _rect(front).end
 	k.s = 1.0
 	k.city = front.centre_of(middle)
 	k.city_r = theirs.call("world/city_plan.gd").radius_for(one.half()) + kinds.CITY_PAD if front.is_city(middle) else 0.0
@@ -853,7 +866,7 @@ func _hills(front, settings, country: Dictionary, o: Vector2) -> void:
 		return
 	land.fords = fords
 	land.shape = ford_maker
-	land.build_raster_over(Vector2.ZERO, maxf(front.extent().x, front.extent().y))
+	_measure(land, front)
 	front.terraces = land
 
 
@@ -885,7 +898,7 @@ func survey(front, settings) -> Dictionary:
 				land.rivers["river_%d" % (i + 1)].merge({"width": snappedf(c.hw[0] * 2.0, 0.1), "mouth": snappedf(c.hw[-1] * 2.0, 0.1)}, true)
 		for x in front.river_net.crossings:
 			bridges.append({"at": to_list(x.at - o), "facing": facing(x.dir.orthogonal())})
-	var half: float = gen._map_rect_of(front, settings).size.x * 0.5
+	var half: float = self.half if self.half > 0.0 else gen._map_rect_of(front, settings).size.x * 0.5
 	var woods := []             # [size, what a scenario says about it]
 	for w in front.nature.woods:
 		var shapes: Array = [w.outline] if "outline" in w else _joined(w.outlines()).map(func(line): return _corners(line))

@@ -125,6 +125,8 @@ func _to_do() -> Array:
 	if desk.map_data.in_light(code, true) != "":
 		var dusk: bool = desk.map_data.is_dusk(code)
 		add.call(say("light.to_day" if dusk else "light.to_dusk"), "", window.set_dusk.bind(not dusk), say("any.also.light"))
+	if window.can_resize():
+		add.call(say("size.open"), "", window.resize.ask, say("any.also.size"))
 	add.call(say("menu.measure"), "N", window.measure, say("any.also.measure"))
 	add.call(say("foot.overview"), "", func() -> void: window.show_overview(not window._with_overview.button_pressed), say("any.also.overview"))
 	add.call(say("foot.panels"), "H", func() -> void: window.show_panels(not window._panels.button_pressed))

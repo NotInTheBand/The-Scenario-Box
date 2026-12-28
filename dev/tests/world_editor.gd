@@ -7,7 +7,7 @@ const LAYERS := ["towns", "roads", "rivers", "woods", "plateaus", "hills", "lake
 
 var map_data = load("res://scenario_box/format/map_data.gd").new()
 var checker = load("res://scenario_box/format/map_check.gd").new()
-var own_land = load("res://world_editor/own_land.gd").new()
+var own_land = load("res://scenario_box/edit/own_land.gd").new()
 var atlas_script: GDScript = load("res://scenario_box/format/atlas.gd")
 var home_script: GDScript = load("res://world_editor/home.gd")
 var at := ""
@@ -19,6 +19,7 @@ func _init() -> void:
 	map_data.setup(JSON.parse_string(FileAccess.get_file_as_string("res://scenario_box/format/words.json")))
 	checker.setup(map_data)
 	own_land.checker = checker
+	own_land.map_data = map_data
 	at = OS.get_temp_dir().path_join("world_editor_%d" % OS.get_process_id())
 	for m in get_method_list():
 		if m.name.begins_with("test_"):
@@ -93,6 +94,34 @@ func test_own_land() -> void:
 		is_true(found.filter(func(f): return f.level == "error").is_empty(), "the checks find no mistake in it: %s" % [found])
 		var empty: Dictionary = own_land.empty(settings(size), 3)
 		is_true(empty.country.towns.is_empty() and empty.country.starts.size() == 2, "empty land has only its starting places")
+
+
+func test_sizes_of_their_own() -> void:
+	for across in [800, 1800, 4000]:
+		var s: Dictionary = own_land.make(settings(across), across)
+		is_true(s.across == across and absf(s.half * 2.0 - across) < 7.3, "%d m from edge to edge: %s" % [across, s.half])
+		var map := {"code": s.code, "across": across, "country": s.country}
+		is_true(map_data.is_map_of(s, map) and map_data.half_of(map) == s.half, "scenario and survey agree")
+		var found: Array = checker.check({"map": map, "sides": {"west": {}, "east": {}}}, s)
+		is_true(found.filter(func(f): return f.level == "error").is_empty(), "%d m: no mistake in it: %s" % [across, found])
+	is_true(own_land.make(settings(4000), 5).country.towns.size() > own_land.make(settings(3), 5).country.towns.size(), "more land has more towns")
+
+
+func test_land_around_a_map() -> void:
+	for seed_ in 3:
+		var before: Dictionary = own_land.make(settings(2), seed_)
+		var map := {"code": before.code, "across": 3000, "country": before.country}
+		var was := JSON.stringify(before.country)
+		var now: Dictionary = own_land.around(before.country, map, before.half, map_data.half_of(map), seed_)
+		is_true(JSON.stringify(before.country) == was, "the land from before isn't touched")
+		for layer in ["towns", "roads", "woods", "plateaus", "starts"]:
+			is_true(before.country[layer].keys().all(func(n): return same(now[layer][n], before.country[layer][n])), "all %s stay as they were" % layer)
+		is_true(now.towns.size() > before.country.towns.size() and now.woods.size() > before.country.woods.size(), "there is more of it")
+		is_true(now.towns.keys().filter(func(n): return not before.country.towns.has(n)).all(func(n): return maxf(absf(now.towns[n].at[0]), absf(now.towns[n].at[1])) > before.half), "all of it outside")
+		is_true(now.rivers.values().all(func(r): return maxf(absf(r.points[0][0]), absf(r.points[0][1])) > map_data.half_of(map)), "rivers go on to the new edge")
+		map.country = now
+		var found: Array = checker.check({"map": map, "sides": {"west": {}, "east": {}}}, {})
+		is_true(found.filter(func(f): return f.level == "error").is_empty(), "no mistake in it: %s" % [found])
 
 
 # --- Copies of maps
@@ -194,6 +223,9 @@ func test_answers() -> void:
 	var made: Dictionary = s._roll({"settings": {}})
 	is_true(made.m == "rolled" and made.survey.own, "new land with the usual settings")
 	is_true(s._roll({"settings": {"land": "empty", "size": 3}}).survey.half > 1000, "empty land as large as asked for")
+	var wide: Dictionary = s._roll({"settings": {"size": 3000}})
+	is_true(wide.survey.across == 3000 and s.survey_of({"code": wide.code, "across": 3000, "country": wide.survey.country}).across == 3000, "or as wide as somebody types")
+	is_true(s._roll({"settings": {"size": 90000}}).survey.across == 4000, "but no wider than Defilade can have")
 	is_true(s._roll({"code": "w1-none"}).m == "problem", "a code that nobody here knows")
 	is_true(not s.survey_of({"code": made.code, "country": made.survey.country}).is_empty(), "land that is all drawn needs no copy")
 	is_true(s.survey_of({"code": "W1-A"}).is_empty() and s.survey_of({}).is_empty() and s.survey_of({"country": 5}).is_empty(), "otherwise it is unknown")
@@ -221,6 +253,8 @@ func test_answers() -> void:
 	var seen := from_game("W1-A")
 	a.keep({"code": "W1-A"}, seen)
 	is_true(not s.survey_of({"code": "W1-A", "country": {"lakes": {"junk": 5}}}).country.lakes.has("junk"), "nor on a map that the game has shown")
+	var wider: Dictionary = s.survey_of({"code": "W1-A", "across": 2000})
+	is_true(absf(wider.half - 1000.0) < 4.0 and wider.houses.size() == seen.houses.size() and wider.country.towns.size() == seen.country.towns.size(), "a map from the game can be made larger")
 	is_true(s.rows({})[0].choices.size() == 3 and s.rows({"land": "seen"}).size() == 2, "a copy can be chosen")
 	is_true(s._roll({"code": "w1-a"}).code == "W1-A" and s._roll({"settings": {"land": "seen", "map": "W1-A"}}).code == "W1-A", "by its code and from the list")
 	is_true(s.unseen_towns(s.survey_of({"code": "W1-A"})).is_empty(), "its houses are known")

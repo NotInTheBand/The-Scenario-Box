@@ -180,6 +180,14 @@ func take_survey(now: Dictionary) -> void:
 			code_land[n] = now.country[n]
 
 
+## What a size means for a map, in words. "" for one that Defilade's own maps have, too.
+func size_advice(across: int) -> String:
+	var known := float(map_data.w.across.known)
+	if across <= known:
+		return ""
+	return say("size.advice", {"times": ("%.1f" % pow(across / known, 2.0)).trim_suffix(".0"), "km": "%.1f" % (known / 1000.0)})
+
+
 ## Is it the same map, only at another time of day?
 func is_other_light(a: Variant, b: Variant) -> bool:
 	return map_data.in_light(a, false) != "" and map_data.in_light(a, false) == map_data.in_light(b, false)
@@ -486,14 +494,14 @@ func is_outside(p: Vector2) -> bool:
 	if not map is Dictionary:
 		return false
 	# A survey of the map that was here before says nothing about this one.
-	var half: float = map_data.half_of(map, survey if survey.get("code") == map.get("code") else {})
+	var half: float = map_data.half_of(map, survey if map_data.is_map_of(survey, map) else {})
 	return half > 0.0 and maxf(absf(p.x), absf(p.y)) >= half
 
 
 ## The nearest spot at which a line of this layer may have a point. Roads, rivers, woods and fields may go on past the edge.
 func kept_in(p: Vector2, layer: String) -> Vector2:
 	var map: Variant = edits.scenario.get("map")
-	var half: float = map_data.half_of(map, survey if survey.get("code") == map.get("code") else {}) if map is Dictionary else 0.0
+	var half: float = map_data.half_of(map, survey if map_data.is_map_of(survey, map) else {}) if map is Dictionary else 0.0
 	if half <= 0.0:
 		return p
 	if layer in ["country.roads", "country.rivers", "country.woods", "country.fields"]:

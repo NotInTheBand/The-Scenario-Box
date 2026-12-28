@@ -10,7 +10,10 @@ func survey(map: Dictionary) -> Dictionary:
 	var code: String = map.get("code", "")
 	_dice.seed = hash(code)
 	_half = {"1": 560.0, "2": 726.0, "3": 1118.0}.get(code.substr(1, 1), 726.0)
+	var code_half := _half
 	var land := _country()
+	if map.get("across") != null:                      # like the game: the land from the code stays as it is
+		_half = float(map.across) * 0.5
 	if code.get_slice("-", 2).contains("L2"):          # the kind of map that has lakes by itself
 		land.lakes = {"lake_1": {"kind": "lake", "points": [[-300, -500], [-200, -480]], "width": 80}, "lake_2": {"kind": "lake", "points": [[350, 520]], "width": 100}}
 	var drawn = map.get("country")
@@ -18,6 +21,8 @@ func survey(map: Dictionary) -> Dictionary:
 		for layer in drawn:
 			land[layer] = drawn[layer].duplicate(true)
 	var out := {"code": code, "game": "made up", "half": _half, "country": land, "streets": [], "houses": [], "bridges": [], "grounds": [], "relief": _relief(_dice.randf() * 9.0), "problems": []}
+	if _half != code_half:
+		out["across"] = int(map.across)
 	for name in land.towns:
 		_dice.seed = hash(code + str(name))
 		if _is_sound(land.towns[name]):

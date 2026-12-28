@@ -61,7 +61,8 @@ func find(map: Dictionary) -> Dictionary:
 	if name == "":
 		return {}
 	if not FileAccess.file_exists(_path(name)):
-		var others := _files().filter(func(f: Array) -> bool: return f[1].get_slice("_", 0).get_basename() == map.code)
+		var others := _files().filter(func(f: Array) -> bool: return f[1].get_slice("_", 0).get_basename() == map.code \
+			and atlas.map_data.across_of(atlas.of_name(f[1].get_basename() + ".json")) == atlas.map_data.across_of(map))
 		if others.is_empty():
 			return {}
 		name = others[0][1].get_basename() + ".json"

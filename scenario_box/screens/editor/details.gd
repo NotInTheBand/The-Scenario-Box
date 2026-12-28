@@ -133,6 +133,8 @@ func _map() -> void:
 		_all.add_child(window.light_row())
 	var row: HFlowContainer = look.flow(6)          # longer words stand below one another
 	row.add_child(parts.button(desk.say("info.other" if code != "" else "pick.title"), window.open_picker))
+	if window.can_resize():
+		row.add_child(parts.button(desk.say("size.open"), window.resize.ask, "", desk.say("size.open_tip")))
 	if code != "":
 		row.add_child(parts.button(desk.say("info.copy_code"), func() -> void:
 			DisplayServer.clipboard_set(code)

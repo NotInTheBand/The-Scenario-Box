@@ -27,6 +27,7 @@ It ends with "All tries passed." or names what failed, and the exit code says th
   - `ready_land` (the ready-made pieces of land)
   - `layers_and_details`
   - `looks` (the looks of the land, a picture of the battlefield with changed land over it, and height lines)
+  - `another_size` (a map of any width, new or already open)
   - `sight` (what lies open to a group or a trench)
   - `what_lies_below` (things on top of each other)
   - `problems`

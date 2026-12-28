@@ -382,7 +382,7 @@ func _process(seconds: float) -> void:
 	_next_look -= seconds
 	if _next_look <= 0.0:
 		_next_look = 0.5
-		radio.keep_room(true if (editor.is_open() and editor.window.visible) or walk.is_open() or (eye != null and eye.is_open()) else screens.room())
+		radio.keep_room(true if (editor.is_open() and editor.window.visible) or walk.is_open() or (eye != null and eye.is_inside()) else screens.room())
 		diary.doing(_going_on())
 	if battle.is_ == battle.Is.IDLE and not (online.is_going() and battle.field.menu_is_up()):
 		screens.nothing_loads()

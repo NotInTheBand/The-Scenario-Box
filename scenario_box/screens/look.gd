@@ -154,10 +154,12 @@ func cover(pack: Variant, scenario: Variant) -> Texture2D:
 	return picture("pages/" + str(scenario))
 
 
-## A drawn picture that stands on the lower edge of its place, as large as fits in.
-func stand(texture: Texture2D, size := Vector2.ZERO) -> Control:
+## A drawn picture that stands on the lower edge of its place, as large as fits in. A small one gets a lighter `ground`,
+## or a dark wood is only a dark patch there.
+func stand(texture: Texture2D, size := Vector2.ZERO, ground := Color.TRANSPARENT) -> Control:
 	var made := OurStand.new()
 	made.texture = texture
+	made.ground = ground
 	made.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	made.custom_minimum_size = size
 	made.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -166,11 +168,13 @@ func stand(texture: Texture2D, size := Vector2.ZERO) -> Control:
 
 class OurStand extends Control:
 	var texture: Texture2D
+	var ground := Color.TRANSPARENT
 
 	func _ready() -> void:
 		resized.connect(queue_redraw)
 
 	func _draw() -> void:
+		draw_rect(Rect2(Vector2.ZERO, size), ground)
 		var whole := texture.get_size()
 		var drawn := whole * minf(size.x / whole.x, size.y / whole.y)
 		draw_texture_rect(texture, Rect2(Vector2((size.x - drawn.x) * 0.5, size.y - drawn.y), drawn), false)

@@ -1,6 +1,7 @@
 {
   "format": 1,
   "version": "0.1",
+  "desk": { "demo": "the_fox" },
   "title": "@fox.title",
   "about": "@fox.about",
   "minutes": 14,
@@ -432,6 +433,7 @@
   },
   "events": {
     "opening": {
+      "name": "The start",
       "folder": "Start",
       "when": { "after": "0:02" },
       "do": [
@@ -504,6 +506,7 @@
       "do": [{ "talk": "wrong" }]
     },
     "somebody_was_seen": {
+      "name": "A rumour every 90 seconds",
       "folder": "What the hunters hear",
       "when": { "all": [{ "after": "1:30" }, { "not": { "dead": "fox" } }] },
       "repeat": { "rest": "1:30" },
@@ -538,6 +541,7 @@
       ]
     },
     "fox_lies": {
+      "name": "The fox spreads a lie",
       "folder": "Buttons for the players",
       "when": { "all": [{ "called": "@fox.call.lie", "to": "fox" }, { "after": "0:40" }, { "not": { "value": "false_report" } }] },
       "repeat": { "rest": "2:00", "most": 3 },
@@ -747,6 +751,7 @@
       "do": [{ "talk": "one_minute" }, { "talk": "one_minute_fox" }]
     },
     "he_is_out": {
+      "name": "The fox has got away",
       "folder": "Endings",
       "when": {
         "all": [

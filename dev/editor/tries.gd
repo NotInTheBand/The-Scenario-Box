@@ -311,6 +311,7 @@ func _own_missions() -> void:
 	await _ground_stays()
 	await _mended()
 	await _gone_mended()
+	await _lessons()
 	await _advised()
 	await _asked_on_the_page()
 	await _goal_after_goal()
@@ -9215,3 +9216,64 @@ func _every_thing_fits() -> void:
 	ok("the tools of every page are inside of the window: %s" % [out], out.is_empty())
 	w.look.larger = was
 	w._fit_window()
+
+
+## Each of our demos opens with what to look at and what to try, and every one of these leads to something that is there.
+func _lessons() -> void:
+	var lessons: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(t.box.path_join("examples/lessons.json")))
+	var with := {}
+	for pack in DirAccess.get_directories_at(t.box.path_join("examples")):
+		var folder: String = t.box.path_join("examples").path_join(pack)
+		for file in DirAccess.get_files_at(folder.path_join("scenarios")):
+			with[file.get_basename()] = folder
+	ok("every demo has a lesson", with.keys().all(func(n: String) -> bool: return lessons.has(n)) and with.size() == lessons.size())
+	for n: String in with:
+		w.open_file(with[n], n, true)
+		await t._wait(0.1)
+		ok(n + " knows which demo it was", w.lesson.demo() == n)
+		var ids: Array = lessons[n].look + lessons[n].try
+		var rows: Array = w.lesson._rows(n)
+		ok(n + ": everything it points to is there", rows.map(func(row: Dictionary) -> String: return row.id) == ids)
+		ok(n + ": and has its words, not longer than the panel shows", rows.all(func(row: Dictionary) -> bool: return not row.words.begins_with("map.") and row.words.length() <= 170))
+		ok(n + ": no words are left over", not t.look.words.has("map.lesson.%s.look%d" % [n, lessons[n].look.size() + 1]) and not t.look.words.has("map.lesson.%s.try%d" % [n, lessons[n].try.size() + 1]))
+		await t.shot("lesson-%s" % n)
+		for i in rows.size():
+			var there := _beside("%s: %s" % [w.lesson._kind(rows[i].id), w.mission.title(rows[i].id)] if i == 0 else say("lesson.next"))
+			ok(n + ": a button leads to " + rows[i].id, there != null)
+			if there == null:
+				break
+			there.pressed.emit()
+			await t._wait(0.05)
+			ok(n + ": then it is chosen, with what to notice", w.desk.chosen == [rows[i].id] and _reads(rows[i].words) and w._right.get_combined_minimum_size().x <= w.RIGHT + 0.5)
+		await t.shot("lesson-%s-last" % n)
+		_beside(say("lesson.back")).pressed.emit()
+		await t._wait(0.05)
+		ok(n + ": and back to the list", w.desk.chosen.is_empty() and _reads(say("lesson.title")))
+	# Hidden, taken back, and with something deleted that it names.
+	_beside(say("lesson.hide_tip")).pressed.emit()
+	await t._wait(0.05)
+	ok("hidden", not _reads(say("lesson.title")) and w.lesson.demo() == "")
+	edits.undo()
+	await t._wait(0.05)
+	ok("and back with undo", _reads(say("lesson.title")))
+	var of: String = w.lesson.demo()
+	var before: int = w.lesson._rows(of).size()
+	edits.set_part(lessons[of].try[-1].split("."), null)
+	await t._wait(0.05)
+	ok("what the maker deleted is left out", w.lesson._rows(of).size() == before - 1)
+	for wrong in [7, "", "../x", [], {}, null]:
+		edits.set_part(["desk", "demo"], wrong)
+		await t._wait(0.02)
+		ok("no lesson for %s" % str(wrong), w.lesson.demo() == "" and not _reads(say("lesson.title")))
+
+
+# A button in the panel on the right. A blank of a trigger may be called the same.
+func _beside(text: String) -> Button:
+	for button: Button in w._details.find_children("*", "Button", true, false):
+		if button.is_visible_in_tree() and (button.text == text or button.tooltip_text == text):
+			return button
+	return null
+
+
+func _reads(words: String) -> bool:
+	return w._details.find_children("*", "Label", true, false).any(func(label: Label) -> bool: return label.is_visible_in_tree() and label.text == words)

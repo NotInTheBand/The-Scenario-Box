@@ -1,6 +1,7 @@
 {
   "format": 1,
   "version": "0.1",
+  "desk": { "demo": "three_bells" },
   "title": "@bells.title",
   "about": "@bells.about",
   "minutes": 15,
@@ -620,6 +621,7 @@
       ]
     },
     "points": {
+      "name": "A point every five seconds",
       "folder": "Points",
       "when": { "after": "1:00" },
       "repeat": { "rest": "0:05" },
@@ -1159,6 +1161,7 @@
       ]
     },
     "west_goes_on_without": {
+      "name": "The AI leads the west",
       "folder": "A side without people",
       "when": { "all": [{ "after": "2:30" }, { "value": "west_led_by_ai" }] },
       "repeat": { "rest": "0:45" },
@@ -1215,6 +1218,7 @@
       ]
     },
     "east_goes_on_without": {
+      "name": "The AI leads the east",
       "folder": "A side without people",
       "when": { "all": [{ "after": "2:30" }, { "value": "east_led_by_ai" }] },
       "repeat": { "rest": "0:45" },
@@ -1362,6 +1366,7 @@
       ]
     },
     "west_men_early": {
+      "name": "The west buys a squad",
       "folder": "Buttons for the players",
       "note": "The next men now, for points. A second `send` does nothing, so nobody comes twice.",
       "when": {
@@ -1384,6 +1389,7 @@
       ]
     },
     "east_men_early": {
+      "name": "The east buys a squad",
       "folder": "Buttons for the players",
       "note": "The next men now, for points. A second `send` does nothing, so nobody comes twice.",
       "when": {
@@ -1420,6 +1426,7 @@
   },
   "own_steps": {
     "ring": {
+      "name": "Signs for a village",
       "folder": "Own steps",
       "blanks": { "at": "place", "for_side": "side", "other_side": "side", "ours": "text", "theirs": "text" },
       "do": [

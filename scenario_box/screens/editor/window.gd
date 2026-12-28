@@ -139,6 +139,11 @@ var last_try: RefCounted:
 		if last_try == null:
 			last_try = _put_in("last_try")
 		return last_try
+var lesson: RefCounted:
+	get:
+		if lesson == null:
+			lesson = _put_in("lesson")
+		return lesson
 var leads: RefCounted
 var mend: RefCounted:
 	get:
@@ -4925,7 +4930,10 @@ func _start_card(one: Dictionary, copy_: bool) -> Button:
 	text.offset_right = -10
 	text.add_child(look.paragraph(called, 1 if copy_ else 2, 16, look.INK, 560))
 	if copy_:
-		text.add_child(look.paragraph(one.about, 2, 13, look.FAINT))
+		# Here somebody looks for a thing to learn from. The story comes once it is open.
+		var shows: String = "page.demo." + str(one.name)
+		var words: String = look.say("page.demo_shows", {"what": look.say(shows)}) if look.words.has(shows) else one.about
+		text.add_child(look.paragraph(words, 2, 13, look.FAINT))
 	else:
 		text.add_child(look.paragraph(Time.get_datetime_string_from_unix_time(one.date + Time.get_time_zone_from_system().bias * 60, true).left(16), 1, 12, look.FAINT))
 	made.add_child(text)

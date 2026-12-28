@@ -28,6 +28,9 @@ func _tracks_alike() -> void:
 	check(clips.alike([one.call(-10.0, -2.0), one.call(-20.0, -3.0)]) == [-8.0, 2.0], "but none so loud that it crackles")
 	check(clips.alike([one.call(-15.0, -3.0), one.call(-15.4, -3.0), one.call(-80.0, -80.0)]) == [0.0, 0.0, 0.0], "small differences and silence stay")
 	check(clips.alike([]) == [], "none at all")
+	check(clips.alike([one.call(-14.0, -2.0), one.call(-16.0, -3.0), one.call(-45.0, -1.0)]) == [-17.0, -15.0, 0.0], "one very soft track with a loud moment doesn't take the others down with it")
+	for x in [[-20.0, -5.0, ""], [-34.0, -14.0, ""], [-38.0, -20.0, "far"], [-34.0, -2.0, "click"], [-90.0, -90.0, ""]]:
+		check(clips.stays_soft(one.call(x[0], x[1]).levels, x[1]) == x[2], "a voice of %d dB with %d at its loudest: \"%s\"" % x)
 
 
 func _initialize() -> void:

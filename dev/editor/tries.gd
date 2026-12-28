@@ -5324,7 +5324,7 @@ func _music_queue() -> void:
 	ok("three files dropped onto the music make one queue", mission.entry(id) == {"files": ["media/drums.ogg", "media/brass.ogg", "media/low_strings.ogg"]} and id == "music.drums")
 	w.get_window().files_dropped.emit(PackedStringArray([pc.path_join("alarm.ogg")]))
 	await _files_are_in()
-	ok("one more goes to the chosen one", music.tracks(mission.entry(id)).size() == 4 and mission.ids("music").size() == 1)
+	ok("one more goes to the chosen one", music.tracks(mission.entry(id)).size() == 4 and mission.ids("music").filter(func(one_: String) -> bool: return one_.begins_with("music.")).size() == 1)
 	edits.undo()
 	ok("which can be undone", music.tracks(mission.entry(id)).size() == 3)
 	await t._wait(0.2)

@@ -531,6 +531,7 @@ var _cliffs: Ground
 var _trenches: Ground       # fire trenches of the maker
 var _laid: Ground           # everything they dug or laid, only for has_room
 var _spans := {}            # bridges and causeways of the maker: name -> from one end to the other
+var _rounded: Ground         # the maker's rivers as the game rounds them, once somebody has asked for them
 var _carried_work := 0.0    # by the last `check`
 var _strewn: Ground         # and the small things, only for is_clear
 
@@ -575,6 +576,7 @@ func _things_together() -> void:
 		var r: Rect2 = _d.footprint(_good.buildings[n])
 		_houses.add(r, [r, "buildings." + n])
 	_spans = {}
+	_rounded = null
 	for n in _good.props:
 		if _d.about("props", _good.props[n]).get("crosses", false):
 			_spans[n] = _d.points_of("props", _good.props[n])
@@ -759,6 +761,31 @@ func _span(id: String, points: PackedVector2Array) -> void:
 		if bridge is Dictionary and _d.is_point(bridge.get("at")) and _d.distance_to_line(points, _d.point(bridge.at)) < 8.0:
 			_say("warning", id, "Another bridge is in the way of this, so it is left out.")
 			break
+	if not _survey.has("bridges") and _has_road_bridge(points):
+		_say("warning", id, "A road crosses the river here and gets a bridge by itself, so this is left out.")
+
+
+# Where a road crosses a river, there is going to be a bridge. Only asked while nobody knows what the map looks like, because a
+# survey names all bridges, and also knows which the game leaves out.
+func _has_road_bridge(line: PackedVector2Array) -> bool:
+	if not _d.is_drawn(_map, "roads") or not _d.is_drawn(_map, "rivers"):
+		return false
+	if _rounded == null:
+		_rounded = Ground.new()
+		for river in _all_of("rivers").values():
+			var course: PackedVector2Array = _d.points_of("country.rivers", river)
+			_rounded.add_line(_d.fords.soft(course) if _d.fords != null else course, 1.0, "")
+	var area := Rect2(line[0], Vector2.ZERO).expand(line[1]).grow(8.0)
+	var roads := _roads.at(area)
+	for w in _rounded.at(area) if not roads.is_empty() else []:
+		_rounded.spent += roads.size()
+		if _rounded.spent > Ground.PATIENCE:       # a stranger's file may have thousands of both in one spot
+			return false
+		for r in roads:
+			var at = Geometry2D.segment_intersects_segment(r[0], r[1], w[0], w[1])
+			if at != null and _d.distance_to_line(line, at) < 8.0:
+				return true
+	return false
 
 
 func _work(n: String, e: Dictionary) -> void:

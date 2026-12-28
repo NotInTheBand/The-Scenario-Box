@@ -209,6 +209,8 @@
   "options.together.about": "Aus: The Scenario Box hält sich von den Lobbys des Spiels fern. Allein geht alles wie vorher. Bist du gerade in einer Lobby, gilt es, sobald du sie verlässt.",
   "options.subtitles": "Untertitel",
   "options.subtitles.about": "Zeigt die Worte auch, während eine aufgenommene Stimme sie spricht.",
+  "options.loudness": "Wie laut alles ist",
+  "options.loudness.by_radio": "Das stellst du an deinem Radio ein: Drück auf seinen Lautstärkeknopf für deine Musik, Stimmen und Geräusche der Missionen. Die Geräusche des Spiels selbst bleiben, wie sie sind.",
   "options.voices": "Stimmen",
   "options.voices.about": "Wie laut aufgenommene Stimmen sind.",
   "options.voices.0": "Aus",

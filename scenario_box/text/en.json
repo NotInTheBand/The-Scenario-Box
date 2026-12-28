@@ -209,6 +209,8 @@
   "options.together.about": "Off: The Scenario Box stays away from the game's lobbies. Everything alone works as before. If you are in a lobby, it counts once you leave it.",
   "options.subtitles": "Subtitles",
   "options.subtitles.about": "Show the words also while a recorded voice says them.",
+  "options.loudness": "How loud everything is",
+  "options.loudness.by_radio": "You set that on your radio: press its volume knob for your music, mission voices and mission sounds. The game's own sounds stay as they are.",
   "options.voices": "Voices",
   "options.voices.about": "How loud recorded voices are.",
   "options.voices.0": "Off",

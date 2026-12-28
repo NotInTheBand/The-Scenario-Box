@@ -47,7 +47,7 @@ func _process(_seconds: float) -> void:
 	if _run.t >= _next_look:
 		_next_look = _run.t + _around.EVERY
 		for message in _run.engine.sounds_that_go_on():
-			_around.move(_with_spot(message))
+			_effects.move(_with_spot(message))
 
 
 func _begin(heard: RefCounted) -> void:
@@ -92,7 +92,7 @@ func _hear(message: Dictionary) -> void:
 			var streams := files.map(_stream)
 			_effects.play(_with_spot(message), entry, streams, streams.map(func(one: RefCounted) -> float: return window.sound.length_of(one) if one != null else 0.0))
 		"sound_end":
-			_around.end(message)
+			_effects.end(message)
 		"music", "next_track", "music_loudness":
 			_music.hear(message)
 		"line":

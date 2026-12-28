@@ -16,7 +16,7 @@ var ear := Callable()
 var hearing: CanvasLayer             # hearing.gd, gets a mark for each that plays. null in the editor
 
 var _now := 0.0                      # of the battle
-var _going := []                     # [{"n", "name", "kind", "from", "until", "loud", "spot", "reach", "radius"}]
+var _going := []                     # [{"n", "name", "where", "kind", "from", "until", "loud", "spot", "reach", "radius"}]
 var _last := {}                      # name of a sound -> the file that was heard last
 
 
@@ -50,7 +50,7 @@ func play(message: Dictionary, entry: Dictionary, sounds: Array, lengths: Array,
 	message["speed"] = speed
 	var length := _number(lengths[which], 0.0) / speed
 	var from := _number(message.get("starts"), _now)
-	var one := {"n": int(_number(message.get("n"), 0.0)), "name": name, "kind": entry.kind, "from": from, "until": from + length, "loud": loud,
+	var one := {"n": int(_number(message.get("n"), 0.0)), "name": name, "where": _where(message), "kind": entry.kind, "from": from, "until": from + length, "loud": loud,
 		"spot": _spot(message.get("spot")), "reach": clampf(_number(entry.get("reach"), 200.0), 1.0, 100000.0), "radius": maxf(_number(message.get("radius"), 0.0), 0.0)}
 	if one.until <= _now:
 		return true                          # over before this player came
@@ -71,6 +71,32 @@ func _mark(message: Dictionary, entry: Dictionary, length: float, goes_on := fal
 		hearing.add(message, entry, length, goes_on)
 
 
+## One goes along with somebody, as in around.gd.
+func move(message: Dictionary) -> void:
+	var spot: Variant = _spot(message.get("spot"))
+	for e: Dictionary in _going:
+		if e.n == int(_number(message.get("n"), 0.0)) and e.spot != null and spot != null:
+			e.spot = spot
+	around.move(message)
+	if hearing != null:
+		hearing.move(message)
+
+
+## The story ends some. What fades out makes room at once.
+func end(message: Dictionary) -> void:
+	_going = _going.filter(func(e: Dictionary) -> bool: return not is_meant(e, message))
+	around.end(message)
+	if hearing != null:
+		hearing.end(is_meant.bind(message))
+
+
+## Whether this message ends that sound, by the rules of `end` in around.gd.
+static func is_meant(e: Dictionary, message: Dictionary) -> bool:
+	if message.has("n") and int(_number(message.n, 0.0)) != e.n or not str(message.get("sound", "")) in ["", e.name]:
+		return false
+	return not (message.has("place") or message.has("at")) or _where(message) == e.where
+
+
 ## What the battle's clock says now.
 func step(battle_time: float) -> void:
 	if battle_time < _now:
@@ -84,7 +110,8 @@ func let_go() -> void:
 	_now = 0.0
 
 
-# With too many of its kind the softest has to go, here where this player listens. That may be the new one.
+# With too many of its kind one has to go: the one of which least is left to hear, here where this player listens. That may be the new
+# one. Of an old shot only its end is left, so steady fire never falls silent.
 func _has_room(one: Dictionary, kind: Dictionary) -> bool:
 	_going = _going.filter(func(e: Dictionary) -> bool: return e.until > _now)
 	var gap := _number(kind.get("gap"), 0.0)
@@ -97,15 +124,20 @@ func _has_room(one: Dictionary, kind: Dictionary) -> bool:
 			others.append(e)
 	if others.size() < int(_number(kind.get("at_once"), 4.0)):
 		return true
-	var softest: Dictionary = others[0]
+	var least: Dictionary = others[0]
 	for e: Dictionary in others:
-		if strength(e, from) < strength(softest, from):
-			softest = e
-	if strength(softest, from) >= strength(one, from) or softest.n <= 0:
+		if _left(e, from) < _left(least, from):
+			least = e
+	if _left(least, from) >= _left(one, from) or least.n <= 0:
 		return false
-	_going.erase(softest)
-	around.end({"n": softest.n, "sound": softest.name, "fade": LET_GO})
+	_going.erase(least)
+	around.end({"n": least.n, "sound": least.name, "fade": LET_GO})
 	return true
+
+
+# Its strength, less the longer it has been going on.
+func _left(e: Dictionary, from: Variant) -> float:
+	return strength(e, from) * clampf((e.until - _now) / maxf(e.until - e.from, 0.01), 0.0, 1.0)
 
 
 ## How much of a sound arrives where one listens, from 0 to 1, as around.gd works it out.
@@ -119,6 +151,11 @@ static func strength(e: Dictionary, from: Variant) -> float:
 
 static func _is_near(a: Variant, b: Variant) -> bool:
 	return a == b if a == null or b == null else a.distance_to(b) < SAME_SPOT
+
+
+# The place in a message, as around.gd compares it.
+static func _where(message: Dictionary) -> String:
+	return str(message.place) if message.has("place") else (str(message.at) if message.has("at") else "")
 
 
 static func _spot(value: Variant) -> Variant:

@@ -82,11 +82,21 @@ static func with_kind(sounds: Variant, kinds: Dictionary) -> Dictionary:
 			continue
 		var files: Array = e.files if e.get("files") is Array else [e.get("file")]
 		for file in files:
-			if out.has(file) and out[file].kind != e.kind:
-				out[file]["also"] = true
-			elif file is String and file != "" and not out.has(file):
-				out[file] = {"kind": e.kind, "level": float(kind.level), "loops": files.size() == 1 and is_same(e.get("repeat"), true) and not e.has("pause") and not e.has("pause_up_to")}
+			if file is String and file != "":
+				var loops: bool = files.size() == 1 and is_same(e.get("repeat"), true) and not e.has("pause") and not e.has("pause_up_to")
+				both(out, {file: {"kind": e.kind, "level": float(kind.level), "loops": loops}})
 	return out
+
+
+## Adds what `more` says of files to `all`, both as from `with_kind`. A file that goes on without a gap anywhere keeps its ends everywhere.
+static func both(all: Dictionary, more: Dictionary) -> void:
+	for file in more:
+		if not all.has(file):
+			all[file] = more[file]
+			continue
+		all[file].loops = all[file].loops or more[file].loops
+		if all[file].kind != more[file].kind or more[file].has("also"):
+			all[file]["also"] = true
 
 
 ## What is heard of a recording between these two times: {"levels", "peak"}. Without "peaks" the loudest moment of all counts.

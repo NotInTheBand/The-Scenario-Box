@@ -345,11 +345,7 @@ func _even(home: String, reader, again: bool) -> int:
 	var all := {}
 	var elsewhere := JSON.stringify([reader.campaigns, reader.pack.get("people")])
 	for n in reader.scenarios:
-		var here: Dictionary = clips.with_kind(reader.scenarios[n].get("sounds"), reader.words_list.sound_kinds.of)
-		for file in here:
-			if all.has(file) and all[file].kind != here[file].kind:
-				all[file]["also"] = true
-		all.merge(here)
+		clips.both(all, clips.with_kind(reader.scenarios[n].get("sounds"), reader.words_list.sound_kinds.of))
 		# How a sound is cut belongs to the file. So one that is also a voice, music, or a sound without a kind stays as it is.
 		var rest: Dictionary = reader.scenarios[n].duplicate()
 		var others: Dictionary = rest.sounds if rest.get("sounds") is Dictionary else {}

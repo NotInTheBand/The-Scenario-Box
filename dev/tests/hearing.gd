@@ -151,6 +151,24 @@ func test_how_long() -> void:
 	made.free()
 
 
+func test_what_the_story_stops() -> void:
+	var made := new_hearing()
+	var effects: RefCounted = load("res://scenario_box/screens/effects.gd").new()
+	var player: Node = load("res://scenario_box/screens/around.gd").new()
+	effects.around = player
+	effects.hearing = made
+	for i in 3:
+		made.add(sound(10.0 * (i + 1), 0.0, {"n": i + 1, "sound": "siren", "place": "abc"[i]}), {"kind": "alarm", "reach": 400}, 30.0)
+	effects.move({"n": 2, "spot": [0.0, 0.0, 50.0]})
+	check(made._all[1].spot == Vector3(0, 0, 50), "a mark goes along")
+	effects.end({"sound": "siren", "place": "a"})
+	check(made._all.map(func(e): return e.n) == [2, 3], "only the one at that place: %s" % [made._all])
+	effects.end({"sound": ""})
+	check(made._all.is_empty(), "and all of them")
+	player.free()
+	made.free()
+
+
 func test_not_too_many() -> void:
 	var made := new_hearing()
 	for i in 40:

@@ -28,7 +28,7 @@ var on := true
 ## Another place than that of `who`, from a mod: () -> Vector3 or null.
 var instead := Callable()
 
-var _all := []                       # [{"n", "name", "sign", "spot", "loud", "reach", "radius", "from", "holds", "goes_on"}]
+var _all := []                       # [{"n", "name", "where", "sign", "spot", "loud", "reach", "radius", "from", "holds", "goes_on"}]
 var _time := 0.0                     # of the battle
 var _since_step := 0.0
 var _page: OurMarks
@@ -94,14 +94,14 @@ func add(message: Dictionary, entry: Dictionary, length: float, goes_on := false
 	if not kind is Dictionary or not at is Array or at.size() != 3 or not at.all(func(x: Variant) -> bool: return (x is float or x is int) and is_finite(x)):
 		return
 	mark(str(kind.get("mark", "")), Vector3(at[0], at[1], at[2]), clampf(float(message.get("loudness", 100.0)), 0.0, 100.0) / 100.0, clampf(float(entry.get("reach", 200.0)), 1.0, 100000.0),
-		{"n": int(message.get("n", 0)), "name": str(message.get("sound", "")), "radius": maxf(float(message.get("radius", 0.0)), 0.0), "from": maxf(float(message.get("starts", _time)), _time - 1.0), "holds": length, "goes_on": goes_on})
+		{"n": int(message.get("n", 0)), "name": str(message.get("sound", "")), "where": str(message.get("place", message.get("at", ""))), "radius": maxf(float(message.get("radius", 0.0)), 0.0), "from": maxf(float(message.get("starts", _time)), _time - 1.0), "holds": length, "goes_on": goes_on})
 
 
 ## Only the mark. `loud`: from 0 to 1.
 func mark(sign: String, at: Vector3, loud: float, reach: float, more := {}) -> void:
 	if not sign in OurMarks.SIGNS or not is_wanted():
 		return
-	var made := {"n": 0, "name": "", "sign": sign, "spot": at, "loud": clampf(loud, 0.0, 1.0), "reach": maxf(reach, 1.0), "radius": 0.0, "from": _time, "holds": 0.0, "goes_on": false}
+	var made := {"n": 0, "name": "", "where": "", "sign": sign, "spot": at, "loud": clampf(loud, 0.0, 1.0), "reach": maxf(reach, 1.0), "radius": 0.0, "from": _time, "holds": 0.0, "goes_on": false}
 	made.merge(more, true)
 	made.holds = clampf(made.holds, LEAST, 30.0)
 	if made.n > 0:
@@ -117,6 +117,11 @@ func move(message: Dictionary) -> void:
 	for e: Dictionary in _all:
 		if e.n > 0 and e.n == int(message.get("n", 0)) and at is Array and at.size() == 3:
 			e.spot = Vector3(at[0], at[1], at[2])
+
+
+## The story ends some. `is_meant`: whether that is one of them.
+func end(is_meant: Callable) -> void:
+	_all = _all.filter(func(e: Dictionary) -> bool: return e.n <= 0 or not is_meant.call(e))
 
 
 func step(battle_time: float) -> void:

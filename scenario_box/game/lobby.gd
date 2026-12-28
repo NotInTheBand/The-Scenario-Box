@@ -48,6 +48,7 @@ var _started := false                # the match was started here
 var _connected := false              # the match connection of this computer is one of ours, or on its way
 var _before := {}                    # what the start of a match changed in the game's session: name -> as it was
 var _joining := false
+var _join_wait := 0.0             # seconds until Steam should have answered
 var _look_again := 0.0
 var _checked := false
 
@@ -89,11 +90,29 @@ func ready_to_use() -> bool:
 	_lb = lb
 	_link = lb.link
 	_lb.changed.connect(_look)
-	_lb.failed.connect(func(why: String) -> void:
-		if not _opening.is_empty() or ours != 0 or _joining:
-			_joining = false
-			failed.emit(why))
+	_lb.failed.connect(_game_failed)
 	return _link.on
+
+
+func _game_failed(why: String) -> void:
+	if not _opening.is_empty() or ours != 0 or _joining:
+		_joining = false
+		failed.emit(why)
+
+
+## Lets go of the game's lobby altogether, and looks for none any more. Not while one of ours is open or on its way: false.
+func rest() -> bool:
+	if ours != 0 or not _opening.is_empty() or _late or _joining:
+		return false
+	set_process(false)
+	_checked = false
+	_give_back()
+	if _lb != null and is_instance_valid(_lb):
+		_lb.changed.disconnect(_look)
+		_lb.failed.disconnect(_game_failed)
+	_lb = null
+	_link = null
+	return true
 
 
 # --- Finding, opening, joining, leaving ----------------------------------------------------------
@@ -187,6 +206,7 @@ func join(id: int) -> void:
 		failed.emit(why)
 		return
 	_joining = true
+	_join_wait = NO_ANSWER
 	_lb.join(id)
 
 
@@ -465,7 +485,33 @@ func go_in() -> void:
 	if ours == 0 or i_am_host() or not _lb.joinable_now():
 		return
 	_connected = true
+	var s = field.script("core/net.gd").session
+	if s != null and "last_reason" in s:
+		s.last_reason = ""           # an older one would be told as the reason of this match
 	field.game().net_game._lobby_ready()
+
+
+## Those who joined: whether there is a connection to the host's match, or one is being made.
+func is_linked() -> bool:
+	return field.script("core/net.gd").is_client() == true
+
+
+## Why the connection of the last match ended, in the words of the game or the host, or "". Not if this player left.
+## Can come from another computer, so whoever shows it cleans it first.
+func why_ended() -> String:
+	var s = field.script("core/net.gd").session
+	if s == null or not "last_reason" in s or not s.last_reason is String:
+		return ""
+	return "" if "my_name" in s and s.last_reason == "%s left the match." % s.my_name else s.last_reason
+
+
+# While our lobby is there, only our own code leads into its match: the story, the houses and the copy of the saved war
+# belong to it. A connection from elsewhere is closed, and the player reads which way works.
+func _only_our_way() -> void:
+	if ours == 0 or _connected or i_am_host() or not is_linked():
+		return
+	field.script("core/net.gd").session.stop("The match is over.")
+	failed.emit("Use \"Join the battle\" in The Scenario Box. The game's own way in doesn't bring the scenario along.")
 
 
 # --- Holding back and giving back --------------------------------------------------------------------
@@ -487,6 +533,12 @@ func _give_back() -> void:
 
 
 func _process(seconds: float) -> void:
+	_only_our_way()
+	if _joining:
+		_join_wait -= seconds
+		if _join_wait <= 0.0:
+			_joining = false
+			failed.emit("Steam doesn't answer. Try again in a moment.")
 	# Somebody may be invited before our menu was ever opened.
 	if _lb == null:
 		_look_again -= seconds

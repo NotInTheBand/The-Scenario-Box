@@ -252,6 +252,8 @@ func _use_settings() -> void:
 				library._speak(_reader)
 			if screens.page_is_open():
 				screens.take_entries(library.entries(_folders() + _received(), _running().keys()))
+		if key == "together":
+			online.use(settings.value("together"))
 		if key == "reading":
 			battle.hear({"m": "pace", "times": _pace()}))
 
@@ -303,7 +305,7 @@ func _process(seconds: float) -> void:
 	if _next_look <= 0.0:
 		_next_look = 0.5
 		diary.doing(_going_on())
-	if battle.is_ == battle.Is.IDLE:
+	if battle.is_ == battle.Is.IDLE and not (online.is_going() and battle.field.menu_is_up()):
 		screens.nothing_loads()
 	_no_step = _no_step + minf(seconds, 1.0) if battle.is_ == battle.Is.LOADING else 0.0
 	if _no_step > STUCK:
@@ -1260,6 +1262,9 @@ func _left(message: Dictionary) -> void:
 		online.battle_over()
 		if message.then in ["page", "together"] or online.is_in():
 			_open_together()
+			var why: String = online.last_words()
+			if why != "":
+				screens.tell_together({"m": "note", "text": why})
 	elif message.then == "page":
 		menu.open()
 	elif message.then == "saved":
@@ -1306,7 +1311,10 @@ func _connect_online() -> void:
 	online.joined.connect(_joined)
 	online.show.connect(func(message: Dictionary) -> void: screens.show(message))
 	online.clock.connect(screens.tick)
+	online.aside.connect(func(text: String) -> void: screens.tell_briefly(screens.look.again(text), 8.0))
+	online.silent.connect(func(on: bool) -> void: screens.tell_briefly(screens.look.say("together.trouble.silent" if on else "together.trouble.back", {"host": online.host_name()}), 10.0 if on else 4.0))
 	online.to_engine.connect(battle.hear)
+	online.use(settings.value("together"))
 	battle.others_in = online.may_go_on
 	battle.others_lost = online.broke_off
 	add_child(online)
@@ -1358,6 +1366,7 @@ func _joined(message: Dictionary) -> void:
 			_playing = {"pack": message.pack, "scenario": message.scenario, "seat": message.seat, "guest": true}
 		"loading":
 			screens.close_together()
+			screens.show(message.merged({"title": _title_now(), "host": online.host_name()}))
 		"in":
 			_begin_screens(false, false)
 			screens.show({"m": "loading", "part": "host"})
@@ -1366,10 +1375,12 @@ func _joined(message: Dictionary) -> void:
 			screens.show(message)
 			_playing = {}
 			_open_together()
+			if message.why != "":
+				screens.tell_together({"m": "note", "text": message.why})
 		"problem":
 			_playing = {}
 			_open_together()
-			screens.tell_together({"m": "note", "text": message.text})
+			screens.tell_together({"m": "note", "text": message.why})
 			if message.has("warning"):
 				screens.show({"m": "left", "warning": message.warning})
 

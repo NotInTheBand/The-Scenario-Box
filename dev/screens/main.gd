@@ -484,6 +484,13 @@ func _battle() -> void:
 		_check("a word while waiting: " + part, _waits() == words["wait." + part])
 		if part in ["players", "works"]:
 			await _shot("5d-waiting" if part == "players" else "5d-curtain")
+	screens.show({m = "loading", part = "join", share = 0.1, title = "The Crossing", host = "Ana"})
+	_check("on the way to a host there is a way back", _waits() == words["wait.join"].format({host = "Ana"}) and screens._curtain.find_children("*", "Button", true, false).size() == 1)
+	await _shot("5d-join")
+	said.clear()
+	screens._curtain.find_children("*", "Button", true, false)[0].pressed.emit()
+	_check("and it says so", said == [{"m": "leave"}])
+	screens.nothing_loads()
 	screens.show({m = "loading", part = "map", share = 0.1})
 	_check("a guest and the walk view have the game's own picture while a map loads", _waits() == "")
 	screens.show({m = "loading", part = "map", share = 0.1, hides = true})

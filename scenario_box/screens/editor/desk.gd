@@ -1753,6 +1753,8 @@ func place_at(p: Vector2) -> String:
 	return mission.title(area) if area != "" else town_at(p)
 
 
+const NO_FIGHTERS := ["truck", "medic"]                 # of the enemy they stay where they are put until somebody orders them elsewhere
+
 # A group is called after its unit, with a number from the second one on. One that players have to fight says so, because the
 # first squad of the enemy would be "Rifle squad 2" otherwise.
 func _add_to_mission(made: Dictionary) -> String:
@@ -1769,6 +1771,9 @@ func _add_to_mission(made: Dictionary) -> String:
 		if whom != "":
 			mission.change(id, {"owner": "story", "order": hold_there(id)})
 			tell(say("acts.guards", {"who": mission.title(whom)}))
+		elif tool.kind in NO_FIGHTERS:
+			mission.change(id, {"owner": "story", "order": hold_there(id)})
+			tell(say("acts.no_fighters", {"who": mission.title(id)}))
 		else:
 			_keep_place(id)
 	return id

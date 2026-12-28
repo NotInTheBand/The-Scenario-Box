@@ -6,7 +6,8 @@ extends RefCounted
 ## Defilade - Radio. Both have the same functions, so that nobody who plays something has to know which it is. What `of` gives for a
 ## file is a sound to hand on, and nothing else: with Radio it isn't one of the engine's.
 
-const PLAYS_BY_RADIO := false        # until the real game has shown that everything sounds the same
+## Off until the real game has shown that everything sounds the same. Together with it, `"requires": ["defilade_radio"]` goes into mod.json.
+const PLAYS_BY_RADIO := false
 
 var by_radio := PLAYS_BY_RADIO       # set it before somebody asks for a player
 ## game/radio.gd: `now()` gives Radio's object or null, the signals `came` and `went` say when that changes. Only for `by_radio`.

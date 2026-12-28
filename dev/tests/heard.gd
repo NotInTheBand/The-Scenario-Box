@@ -16,6 +16,7 @@ class MadeUpDoor extends RefCounted:
 	signal unheard
 	var radio: RefCounted
 	func now() -> RefCounted: return radio
+	func miss() -> void: unheard.emit()
 
 
 class MadeUpSound extends RefCounted:
@@ -40,12 +41,19 @@ class MadeUpTake extends RefCounted:
 	signal changed
 	signal song_changed
 	var log := []
+	var state := "yes"
 	var asked := {}
 	var plays := {}
 	var is_read := true
-	func answer() -> String: return "yes"
-	func is_heard() -> bool: return true
-	func reply(_yes: bool) -> bool: return true
+	func answer() -> String: return state
+	func is_heard() -> bool: return state == "yes"
+	func reply(yes: bool) -> bool:
+		if state != "asking":
+			return false
+		log.append(["reply", yes])
+		state = "yes" if yes else "no"
+		changed.emit()
+		return true
 	func widget(_how: String) -> bool: return true
 	func lend(_on: bool) -> bool: return true
 	func playing(_with_pauses := false) -> Dictionary: return plays if is_read else {}
@@ -66,7 +74,9 @@ class MadeUpTake extends RefCounted:
 		if is_read:
 			log.append(["near_end", place, seconds])
 		return is_read
-	func end() -> void: log.append(["end"])
+	func end() -> void:
+		state = "over"
+		log.append(["end"])
 
 
 class MadeUpRadio extends RefCounted:
@@ -75,6 +85,11 @@ class MadeUpRadio extends RefCounted:
 	var tones := []
 	var volumes := {}
 	var take: MadeUpTake
+	var takes := []
+	var asks := false                  # the player has to answer
+	func listen_from(_where := Callable()) -> void: pass
+	func prepare_noises(_what: Variant) -> void: pass
+	func add_station(_what: Dictionary) -> RefCounted: return null
 	func is_open() -> bool: return true
 	func volume(kind: String) -> float: return volumes.get(kind, 1.0)
 	func clock(_seconds: float) -> void: pass
@@ -94,6 +109,8 @@ class MadeUpRadio extends RefCounted:
 	func take_over(what: Dictionary) -> RefCounted:
 		take = MadeUpTake.new()
 		take.asked = what
+		take.state = "asking" if asks else "yes"
+		takes.append(take)
 		return take
 
 
@@ -252,3 +269,48 @@ func test_a_piece_that_went_on_into_the_battle() -> void:
 	check(music.began_before("calm") > 0.05 and music.began_before("mixed") == 0.0, "it says since when it plays")
 	music.hear({"m": "music", "music": "mixed", "seed": 3})
 	same(music.began_before("calm"), 0.0, "until the story asks for another")
+
+
+func _screens() -> Node:
+	var made := _in_the_tree(_part("screens/screens.gd").new())
+	made.heard = door
+	made.setup(func(file: String) -> GDScript: return _part("screens/" + file), JSON.parse_string(FileAccess.get_file_as_string("res://scenario_box/text/en.json")))
+	return made
+
+
+func _mission() -> Dictionary:
+	return {"pack": "p", "scenario": "s", "seat": "first", "alone": true, "people": {}, "data": {"title": "Night", "seats": {"first": {"side": "west"}}, "briefing": [{"say": "Hold the bridge."}], "music": {"calm": {"file": "media/a.ogg", "for": ["briefing"]}}}}
+
+
+func test_a_whole_mission_asks_once_and_gives_the_radio_back() -> void:
+	there.asks = true
+	var screens := _screens()
+	screens.begin_scenario(_mission())
+	same([there.takes.size(), there.take.state], [1, "asking"], "the radio is asked for once, and nobody answers for the player")
+	screens.show({"m": "ready"})
+	await create_timer(0.1).timeout
+	check(screens._briefing.question != null and screens._briefing.question.visible, "the question stands on the briefing")
+	check(there.take.log.any(func(l: Array) -> bool: return l[0] == "play" and l[1] == "calm"), "the music goes through the same hold on the radio")
+	screens._briefing.question._yes.pressed.emit()
+	same(there.take.state, "yes", "the player says yes")
+	screens.end_scenario()
+	same([there.takes.size(), there.take.state], [1, "over"], "afterwards the radio is the player's again")
+
+
+func test_radio_comes_while_the_briefing_is_read() -> void:
+	there.asks = true
+	door.radio.radio = null
+	var screens := _screens()
+	screens.begin_scenario(_mission())
+	screens.show({"m": "ready"})
+	await create_timer(0.1).timeout
+	check(not screens._briefing.question.visible, "without Radio there is nothing to choose")
+	door.radio.radio = there
+	door.radio.came.emit()
+	await process_frame
+	check(screens._briefing.question.visible and there.take.state == "asking", "it comes, and the player is asked")
+	screens._briefing._end(screens._briefing.begun)
+	await create_timer(0.6).timeout
+	same(there.take.state, "no", "whoever begins without an answer keeps their own radio")
+	screens.end_scenario()
+	same(there.takes.map(func(t: MadeUpTake) -> String: return t.state), ["over"], "nothing is held afterwards")

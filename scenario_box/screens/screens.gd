@@ -536,10 +536,10 @@ func begin_scenario(play: Dictionary) -> void:
 	_now = 0.0
 	music = heard.music(sound)
 	add_child(music)
-	music.begin(_table(play.get("data")).get("music"), _sound, _play.get("sound_seconds", Callable()))
-	if heard.by_radio:                  # its music goes through this one
+	if heard.by_radio:                  # its music goes through this one. Without it, it would take itself for the editor's, which asks nobody
 		music.steer = steer
 		_use_radio()
+	music.begin(_table(play.get("data")).get("music"), _sound, _play.get("sound_seconds", Callable()))
 	_ready_voices(_table(_table(play.get("data")).get("talks")).keys(), 0)
 	steer.begin(play, _words(_table(play.get("data")).get("title", "")), _briefs())
 	_talk = _scripts.talk.new()
@@ -883,7 +883,7 @@ func _show_briefing() -> void:
 	_remove(_briefing)
 	_briefing = _new_briefing(_briefing_of_play())
 	_briefing.unheard = _why_unheard()
-	if steer.may_choose():
+	if steer.wishes().values().has(true):        # out of sight as long as there is nothing to choose. Radio may come while they read
 		_briefing.question = _scripts.radio_question.new()
 		_briefing.question.look = look
 		_briefing.question.steer = steer

@@ -421,8 +421,10 @@ func _start_and_picker() -> void:
 	await t.push(say("pick.good." + good[0].what))
 	ok("and shows where", w._picker._around == good[0] and w._picker._view.seen().has_point(good[0].at))
 	await t.shot("2-picker-where")
-	await t.push(say("pick.good." + good[0].what))
-	ok("a second press shows the whole map again", w._picker._around.is_empty())
+	var shown_before: bool = w._picker._around == good[0]
+	var pressed: bool = await t.push(say("pick.good." + good[0].what))
+	# Failed once on GitHub's Windows and never when tried again on a slowed-down computer, so it says what it saw (December 2026).
+	ok("a second press shows the whole map again%s" % ("" if w._picker._around.is_empty() else ": %s" % [{"pressed": pressed, "shown before": shown_before, "around": w._picker._around, "at": w._picker.at, "rolls": w._picker._waiting}]), w._picker._around.is_empty())
 	had = w._picker.seen.size()
 	await t.push(say("pick.cancel"))
 	w.open_picker()

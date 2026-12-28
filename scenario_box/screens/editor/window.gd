@@ -978,6 +978,7 @@ func _make_right() -> Control:
 	leads = scripts.leads.new()
 	leads.window = self
 	advice = scripts.advice.new()
+	desk.advice = advice
 	missions = scripts.missions.new()
 	missions.window = self
 	begin = scripts.begin.new()

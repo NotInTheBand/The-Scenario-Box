@@ -7262,6 +7262,12 @@ func _rest_of_the_format() -> void:
 	await t._wait(0.3)
 	var lines: Array = mission.briefing()
 	ok("the briefing is written line by line", lines.size() == 2 and lines[0].say == "Hold the bridge." and lines[1].say == "They come from the east." and lines[0].who == lines[1].who)
+	# What the check said about the empty line stands above, and the lines move up once it is gone.
+	for _i in 50:
+		if not w.found.any(func(f: Dictionary) -> bool: return str(f.get("where", "")).begins_with("briefing")):
+			break
+		await t._wait(0.1)
+	await t._wait(0.1)
 	var last: Control = sheet.now().find_children("*", "TextEdit", true, false)[1]
 	await t.click(last.get_global_rect().get_center())
 	await t.key(KEY_ENTER)

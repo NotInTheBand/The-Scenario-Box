@@ -423,7 +423,7 @@ func _start_and_picker() -> void:
 	ok("a refusal of the game is shown", w._picker._cover.visible and w._picker._note.text.begins_with("The game has changed") and w._picker._use.disabled)
 	t.game.fails = false
 	w._picker.show_one(2)
-	await t._wait(0.1)
+	await _picker_rests()
 	var good: Array = w._picker.seen[2].good.filter(func(one: Dictionary) -> bool: return one.has("at"))
 	ok("it says what the map is good for", not good.is_empty() and t.button(say("pick.good." + good[0].what)) != null)
 	await t.shot("2-picker")

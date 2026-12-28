@@ -1072,10 +1072,35 @@ func _step(e: Dictionary, spot: String) -> void:
 	_all.add_child(look.gap(4))
 	_heading(say("step.means"))
 	_all.add_child(look.paragraph(window.means(str(known.get("says", ""))), 10, 13, look.SOFT))
+	if part == "steps":
+		_on_the_radio(entry, word)
 	_wrong = look.column(4)
 	_all.add_child(_wrong)
 	_wrong_at = spot
 	show_problems()
+
+
+# What players notice of a step that steers their radio: those who let the mission have it, and those who keep their own music.
+func _on_the_radio(entry: Dictionary, word: String) -> void:
+	var yes := ""
+	var no := "nothing"
+	match word:
+		"music":
+			yes = {"none": "silence", "radio": "own"}.get(entry.get("music"), "plays")
+			no = "own"
+		"next_track":
+			yes = "next"
+		"music_loudness":
+			yes = "loudness"
+		"radio_widget":
+			yes = {"hidden": "hidden", "locked": "locked"}.get(entry.get("radio_widget"), "shown")
+	if yes == "":
+		return
+	for one in [["with_yes", yes], ["with_no", no]]:
+		var both: VBoxContainer = look.column(0)
+		both.add_child(look.label(say("radio." + one[0]), 13, look.INK))
+		both.add_child(look.paragraph(say("radio.notice." + one[1]), 3, 13, look.SOFT))
+		_all.add_child(both)
 
 
 # Only a battle with players on both sides asks who has won, and an ending of one's own has its words already.

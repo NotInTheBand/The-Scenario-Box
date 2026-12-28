@@ -6070,6 +6070,19 @@ func _the_players_radio() -> void:
 	edits.undo()
 	ok("undo brings it back", edits.scenario.radio.get("dial") == 60.5)
 	ok("a trigger can give the music back to the radio", mission.options("music").any(func(o: Array) -> bool: return o[0] == "radio") and mission.shown("music", "radio") == say("music.radio"))
+	var steers: String = mission.add("events", {"when": {"after": "0:10"}, "do": [{"music": "calm"}, {"radio_widget": "hidden"}, {"music": "radio"}]}, "Steers the radio")
+	for one in [["do.0", "plays", "own"], ["do.1", "hidden", "nothing"], ["do.2", "own", "own"]]:
+		w.choose_thing(steers, one[0])
+		await t._wait(0.2)
+		var read := w.find_children("*", "Label", true, false).filter(func(l: Label) -> bool: return l.is_visible_in_tree()).map(func(l: Label) -> String: return l.text)
+		ok("beside step %s stands what a yes and a no notice" % one[0], say("radio.notice." + one[1]) in read and say("radio.notice." + one[2]) in read)
+		if one[0] == "do.1":
+			await t.shot("radio-step")
+	w.choose_thing("music.watch")
+	desk.choose([])
+	await layer("music")
+	sheet.media.show_tab("music")
+	await t._wait(0.1)
 	for odd in [3, [], {"station": 4, "name": [], "dial": "x", "hide_widget": 1}, {"station": "gone"}]:
 		edits.set_part(["radio"], odd)
 		await t._wait(0.05)

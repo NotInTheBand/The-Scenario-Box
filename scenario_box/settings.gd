@@ -11,6 +11,7 @@ const MOST := 64 * 1024               # bytes of the file
 const KNOWN := {
 	"text_size": {"first": 100, "of": [100, 115, 130, 150]},          # percent
 	"contrast": {"first": false},
+	"side_shapes": {"first": false},                                  # signs of enemies differ from ours by their shape, too
 	"calm": {"first": false},                                         # nothing fades, glides or types itself
 	"language": {"first": "auto", "code": true},                      # "auto" is the game's, or the name of a file in text/
 	"reading": {"first": 100, "of": [100, 150, 200, 300]},            # percent of the time for lines and questions
@@ -28,6 +29,7 @@ const KNOWN := {
 	"eye_solo_two": {"first": false},                                 # DefiladeSE was on "always two" before the player chose Gods Eye View
 	"eye_favourites": {"first": [], "words": 24},                     # units that stand first there: at most this many short names
 	"eye_window": {"first": [], "numbers": 5},                         # where its second window was: x, y, width, height, and 1 if it was maximized
+	"together": {"first": true},                                      # playing together. Off: nothing of ours touches the game's lobby
 	"eye_fewer": {"first": false},                                     # from above, men far away are animated less often
 	"eye_key": {"first": "auto", "of": ["auto", "F5", "F7", "F10", "Insert", "Home"]},     # into Gods Eye View and out of it. "auto": one that no other mod has
 }

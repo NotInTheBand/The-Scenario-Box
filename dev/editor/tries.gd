@@ -61,6 +61,7 @@ func run(part := "") -> void:
 	await _roads_and_names()
 	await _gaps_and_ready()
 	await _aim_by_keys()
+	await _panels_by_keys()
 	await _names_apart()
 	await _houses_of_the_map()
 	await _many_houses()
@@ -2944,6 +2945,54 @@ func _gaps_and_ready() -> void:
 	w.files.drop_kept()
 
 
+## Everything around the map, reached with F4.
+func _panels_by_keys() -> void:
+	print("--- the panels without a mouse")
+	w.work_on(w.files.fresh("Panels"), false)
+	w._close_over()
+	edits.set_part(["map", "code"], "W1-MADE-UP-1")
+	await t._wait(1.2)
+	w.set_work("mission")
+	var a: String = w.mission.add("groups", {"side": "west", "units": ["rifles"], "at": [0, 0]}, "guard")
+	desk.choose([a])
+	await t._wait(0.3)
+	var focus := func() -> Control: return w.get_viewport().gui_get_focus_owner()
+	var inside := func(part: Control) -> bool: return focus.call() != null and part.is_ancestor_of(focus.call())
+	await t.key(KEY_F4)
+	ok("F4 leads into the panel on the right", inside.call(w._right) and w._hint.text == say("hint.by_keys"))
+	await t.shot("82-panel-by-keys")
+	var met := {}
+	for i in w.by_keys.in_reach(w._right).size():
+		met[focus.call()] = true
+		await t.key(KEY_TAB)
+	ok("Tab goes to everything in there and stays", inside.call(w._right) and met.size() == w.by_keys.in_reach(w._right).size() and met.size() > 3)
+	var chosen: Array = desk.chosen.duplicate()
+	var was: PackedVector2Array = desk.points_of(a)
+	await t.key(KEY_DOWN)
+	ok("the arrows move the keys and not the group", inside.call(w._right) and desk.points_of(a) == was and desk.chosen == chosen)
+	await t.key(KEY_F4)
+	ok("again, and it's the lists on the left", inside.call(w._left))
+	var row: Button = w._left.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.is_visible_in_tree() and b.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text == say("layer.goals")))[0]
+	w.by_keys._go(row)
+	await t.key(KEY_ENTER)
+	await t._wait(0.3)
+	ok("Enter opens a page there", desk.layer == "goals")
+	await t.key(KEY_DOWN)
+	ok("and the keys stay in the list", inside.call(w._left))
+	await t.key(KEY_F4, false, true)
+	ok("with Shift back to the right one", inside.call(w._right))
+	await t.key(KEY_ESCAPE)
+	ok("Esc gives the keys back to the map", focus.call() == null and w.by_keys.part == null and w._hint.text != say("hint.by_keys"))
+	for i in 8:
+		await t.key(KEY_F4)
+		if w.by_keys.part == null:
+			break
+	ok("after the last panel comes the map again", w.by_keys.part == null and focus.call() == null)
+	await t.key(KEY_F4)
+	await t.click(on(80, 80))
+	ok("a click with the mouse ends it, too", w.by_keys.part == null)
+
+
 func _aim_by_keys() -> void:
 	print("--- on the map without a mouse")
 	w.work_on(w.files.fresh("By keys"), false)
@@ -4068,7 +4117,7 @@ func _first_steps() -> void:
 	await _share()
 
 
-## "Share it": the questions, the file, and a second version of it.
+## "Publish": the questions, the file, and a second version of it.
 func _share() -> void:
 	var id: String = w.files.folder.get_file()
 	edits.set_part(["about"], null)
@@ -4084,16 +4133,34 @@ func _share() -> void:
 	await t.key(KEY_ENTER)
 	ok("Enter goes on to what is still empty", share._fields.what.has_focus() and not DirAccess.dir_exists_absolute(share.folder()))
 	share._fields.what.text = "Hold the ford until help comes."
-	ok("a friend's file needs neither number nor page: they are folded away", not share._fields.version.is_visible_in_tree() and not share._fields.page.is_visible_in_tree())
+	ok("nobody is asked for a page before there is one", not share._fields.has("page") and share._fields.version.text == "0.1")
+	var photo := OS.get_user_data_dir().path_join("photo.jpg")
+	FileAccess.open(photo, FileAccess.WRITE).store_string("no picture")
+	ok("what isn't a picture is said to be none", not share.take_picture(photo) and share._warn.text == say("share.why.picture") and not share.has_picture())
+	Image.create(3000, 1500, false, Image.FORMAT_RGB8).save_jpg(photo)
+	ok("a picture for the page is taken over", share.take_picture(photo) and not share._warn.visible and share._picture_name.text == say("share.picture.there"))
 	share._fields.version.text = "soon"
 	await t.push(say("share.make"))
-	ok("a version is numbers", share._warn.text == say("share.why.version") and share._fields.version.is_visible_in_tree())
+	ok("a version is numbers", share._warn.text == say("share.why.version") and share._fields.version.has_focus())
 	share._fields.version.text = "0.1"
 	await t.push(say("share.make"))
 	await t._wait(0.1)
 	await t.shot("share-2")
 	var zip: String = share.folder().path_join(id + "-0.1.zip")
 	ok("the file is there, and the text for its page beside it", FileAccess.file_exists(zip) and FileAccess.get_file_as_string(zip.get_basename() + "-page.txt").contains("Hold the ford until help comes."))
+	ok("so is the picture, not larger than a page needs", Image.load_from_file(zip.get_basename() + ".png").get_size() == Vector2i(1920, 960) and not _names_in_zip(zip).any(func(n: String) -> bool: return n.ends_with(".png")))
+	ok("lists of mods say what it is about, too", JSON.parse_string(FileAccess.get_file_as_string(w.files.folder.path_join("mod.json"))).description == "Hold the ford until help comes.")
+	var was: float = w.look.larger
+	w.look.larger = 1.5
+	w._fit_window()
+	await t._wait(0.2)
+	var foot: Control = w._sheet.find_children("*", "Button", true, false).back()
+	ok("with large text all of it can be reached: %s in %s" % [foot.get_global_rect(), w._root.size], foot.text == say("close") and Rect2(Vector2.ZERO, w._root.size).encloses(foot.get_global_rect()))
+	await t.shot("share-large")
+	w.look.larger = was
+	w._fit_window()
+	await t._wait(0.1)
+	ok("the steps lead to a new page", w._sheet.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text == say("share.step.begin")))
 	ok("what it is about was written right there", edits.scenario.get("about") == "Hold the ford until help comes." and w.is_saved())
 	await t.push(say("share.copy_letter"))
 	ok("what a friend has to do can be sent along", w._toast_text.text == say("share.letter_copied"))
@@ -4112,8 +4179,12 @@ func _share() -> void:
 	ok("the old number isn't taken again", share._warn.visible and share._warn.text.contains("0.2"))
 	share._fields.version.text = "0.2"
 	share._fields.news.text = "Shorter."
+	share._fields.page.text = "321"
 	share._take()
 	pack = JSON.parse_string(FileAccess.get_file_as_string(w.files.folder.path_join("pack.json")))
+	ok("with a page the steps lead there", w._sheet.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text.contains("mods/321")) and pack.pages == {id: 321.0})
+	await t._wait(0.1)
+	await t.shot("share-4")
 	ok("what is new is in the file", FileAccess.file_exists(share.folder().path_join(id + "-0.2.zip")) and pack.changes == {"0.2": "Shorter."})
 	w._drop_sheet()
 	w.share_it()
@@ -4122,6 +4193,11 @@ func _share() -> void:
 	w._drop_sheet()
 	await t.key(KEY_S, true)
 	ok("saving still works afterwards", w.is_saved() and not w.files.is_changed_outside())
+
+
+func _names_in_zip(path: String) -> Array:
+	var zip := ZIPReader.new()
+	return Array(zip.get_files()) if zip.open(path) == OK else ["?.png"]
 
 
 ## The list of what comes next, followed from an empty mission to "Play it", and back from the battle.
@@ -6928,7 +7004,9 @@ func _change_of_mind() -> void:
 	await t.shot("46-long-mission")
 	var cards: Array = nodes._cards.values()
 	ok("none lies on another", not cards.any(func(a: Dictionary) -> bool: return cards.any(func(b: Dictionary) -> bool: return a != b and Rect2(a.at, a.size).intersects(Rect2(b.at, b.size)))))
-	ok("most lines lead to the right: circles can't", nodes._wires.filter(func(x: Dictionary) -> bool: return nodes._cards[x.from].at.x >= nodes._cards[x.to].at.x).size() * 4 < nodes._wires.size())
+	# Each folder has a frame of its own, and lines between two of them go wherever the other one lies.
+	var inside: Array = nodes._wires.filter(func(x: Dictionary) -> bool: return mission.folder(x.from) == mission.folder(x.to))
+	ok("most lines in a folder lead to the right: circles can't", not inside.is_empty() and inside.filter(func(x: Dictionary) -> bool: return nodes._cards[x.from].at.x >= nodes._cards[x.to].at.x).size() * 4 < inside.size())
 	w._mission_sheet.show_as("lines")
 	desk.choose(["events.column_two_calls"])
 	await t._wait(0.3)
@@ -8416,6 +8494,10 @@ func _why_it_was_lost(log: Array, report: Dictionary) -> void:
 func _long_mission() -> void:
 	print("--- a long mission")
 	w.open_file(t.box.path_join("examples/side_by_side"), "nine_loads", true)
+	# Its makers put everything into folders. Here that is still to be done.
+	for part in ["events", "own_steps"]:
+		for e: Dictionary in edits.scenario[part].values():
+			e.erase("folder")
 	await t._wait(0.5)
 	w.set_work("mission")
 	await t._wait(0.3)

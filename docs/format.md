@@ -22,7 +22,7 @@ A pack that is copied into the `mods` folder while the game runs is meant to sho
 
 ### Sharing it as a download
 
-The editor's **Share it** makes a .zip of it, which players add in the game. `needs_box`, `pages` and `changes` in `pack.json` are for that: see [sharing.md](sharing.md).
+The editor's **Publish** makes a .zip of it, which players install like any mod, or add in the game. `needs_box`, `pages` and `changes` in `pack.json` are for that: see [sharing.md](sharing.md).
 
 ### Sending it to joining players
 

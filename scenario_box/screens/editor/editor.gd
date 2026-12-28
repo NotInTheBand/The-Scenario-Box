@@ -100,6 +100,7 @@ func open() -> void:
 	parts.look = look
 	var symbols = _scripts.symbols.new()
 	symbols.map_data = _map_data
+	symbols.shapes = look.shapes
 	var writer = _scripts["format/writer.gd"].new()
 	var pieces = _scripts["format/pieces.gd"].new()
 	var checker = _scripts["format/map_check.gd"].new()
@@ -198,6 +199,12 @@ func open() -> void:
 		close()
 		closed.emit())
 	add_child(window)
+
+
+## This scenario, as if it had been pressed on the editor's first page. With `copy` it stays as it is, and a new one is opened.
+func open_file(folder: String, scenario: String, copy: bool) -> void:
+	if window != null:
+		window.open_file(folder, scenario, copy)
 
 
 ## A battle is tried. The window stays as it is behind it, and hears and shows nothing until `come_back`.

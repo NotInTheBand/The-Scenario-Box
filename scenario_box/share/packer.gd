@@ -4,6 +4,9 @@ extends RefCounted
 
 const LEFT_OUT := ["dry"]                   # only for the maker
 const HOW_TO := "HOW TO INSTALL.txt"
+const BOX_PAGE := 0                         # The Scenario Box's own page on Nexus Mods. 0 until there is one
+const MANAGER := "Defilade Mod Management"
+const MANAGER_PAGE := 208
 const SHORT := 250                          # letters of the short description on the page
 
 var load_part: Callable
@@ -133,11 +136,14 @@ func _no(what: String) -> String:
 func how_to(reader, id: String) -> String:
 	var card: Dictionary = load_part.call("share/shelf.gd").card(reader.folder)
 	var out := "%s%s%s\nFor The Scenario Box, a mod for Defilade.\n\n" % [card.name if card.name != "" else id, " " + card.version if card.version != "" else "", ", by " + card.author if card.author != "" else ""]
-	out += "You need Defilade, DefiladeSE (%s) and The Scenario Box" % _address(3)
+	out += "You need Defilade, DefiladeSE (%s) and The Scenario Box%s" % [_address(3), " (%s)" % _address(BOX_PAGE) if BOX_PAGE > 0 else ""]
 	for need in card.needs:
 		out += ", and the mod \"%s\"" % need
-	out += ".\n\nThe easy way: in the game, open Scenarios, press \"Add a scenario\" and choose the .zip. You don't have to unpack it.\n"
-	out += "By hand: unpack the .zip and put the folder \"%s\" into Defilade's folder \"mods\", next to \"scenario_box\".\n" % id
+	out += ".\n\nThere are three ways. One is enough.\n\n"
+	out += "With %s (%s): drop the .zip onto its window, turn it on and press Play. You don't have to unpack it.\n" % [MANAGER, _address(MANAGER_PAGE)]
+	out += "In the game: open Scenarios, press \"Add a scenario\" and choose the .zip.\n"
+	out += "By hand: unpack the .zip and put the folder \"%s\" into Defilade's folder \"mods\", next to \"scenario_box\".\n\n" % id
+	out += "You then find it in the game's main menu, under Scenarios.\n"
 	return out
 
 
@@ -156,19 +162,23 @@ func page(reader) -> Dictionary:
 		about.append({"title": _line(reader.words(s.get("title", n))), "about": _plain(reader.words(s.get("about", ""))), "facts": _facts(s)})
 	var first: String = about[0].about if not about.is_empty() else ""
 	var out := "[b]%s[/b]\n\n" % _line(name)
+	if about.size() > 1 and card.about != "":
+		first = _plain(card.about)
+		out += first + "\n\n"
 	if about.size() == 1:
 		out += "%s\n\n%s" % [first, about[0].facts + "\n\n" if about[0].facts != "" else ""]
 	else:
 		for one in about:
 			out += "[b]%s[/b]\n%s%s\n\n" % [one.title, one.about, "\n" + one.facts if one.facts != "" else ""]
-	out += "[size=4][b]What you need[/b][/size]\n[list]\n[*]Defilade on Steam\n[*][url=https://www.%s]Defilade Script Extender (DefiladeSE)[/url]\n[*]The Scenario Box\n" % _address(3)
+	out += "[size=4][b]What you need[/b][/size]\n[list]\n[*]Defilade on Steam\n[*][url=https://www.%s]Defilade Script Extender (DefiladeSE)[/url]\n[*]%s\n" % [_address(3), "[url=https://www.%s]The Scenario Box[/url]" % _address(BOX_PAGE) if BOX_PAGE > 0 else "The Scenario Box"]
 	var library: GDScript = load_part.call("format/library.gd")
 	for need in card.needs:
 		var number: int = library.page_number(reader, need)
 		out += "[*][url=https://www.%s]%s[/url]\n" % [_address(number), _line(need)] if number > 0 else "[*]%s\n" % _line(need)
-	out += "[/list]\n[size=4][b]How to install[/b][/size]\n[list=1]\n[*]Download the file. You don't have to unpack it.\n"
-	out += "[*]In the game, open [b]Scenarios[/b], press [b]Add a scenario[/b] and choose the file.\n[/list]\n"
-	out += "Or by hand: unpack the file and put the folder [b]%s[/b] into Defilade's folder [b]mods[/b].\n\n" % id
+	out += "[/list]\n[size=4][b]How to install[/b][/size]\nYou don't have to unpack the file. Either way, you then find it in the main menu, under Scenarios.\n\n"
+	out += "[b]With [url=https://www.%s]%s[/url][/b]\n[list=1]\n[*]Drop the file onto its window, or press [b]Add mods[/b] there.\n[*]Turn it on and press [b]Play[/b].\n[/list]\n" % [_address(MANAGER_PAGE), MANAGER]
+	out += "[b]In the game[/b]\n[list=1]\n[*]Open [b]Scenarios[/b] and press [b]Add a scenario[/b].\n[*]Choose the file.\n[/list]\n"
+	out += "[b]By hand[/b]\nUnpack the file and put the folder [b]%s[/b] into Defilade's folder [b]mods[/b].\n\n" % id
 	out += "To update, add the new file the same way. Your progress stays.\n\n"
 	out += "This scenario holds only data: text%s. No program code.\n" % (", sounds and pictures" if reader.files.keys().any(func(f): return f.get_extension() != "json") else "")
 	var shelf = load_part.call("share/shelf.gd").new()
@@ -202,6 +212,11 @@ static func _plain(text: String) -> String:
 
 static func _line(text: String) -> String:
 	return _plain(text).replace("\n", " ")
+
+
+## One line for places with little room: the page's short description and mod.json.
+static func short_of(text: String) -> String:
+	return _short(text)
 
 
 static func _short(text: String) -> String:

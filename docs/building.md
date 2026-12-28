@@ -15,11 +15,11 @@ Main menu, **Scenarios**, **Build your own**.
 | Their first mission | Show me how | The guided first mission, see below |
 | Something new | New scenario, a name, and how to begin: empty, with every step shown, or from one of eight half-finished missions | The map picker |
 | To make another like it, or clear up | The two small buttons beside one of "Yours" | A copy with a name of its own, written when it is saved. Or it leaves the list: its folder moves to `removed`, beside `mine`, and nothing is deleted. One press brings it back as long as the editor is open |
-| A whole campaign once more, their own or the example | "Copy all" beside its name, in either list | A copy with all missions, the ways between them, people, words, sounds and dry runs, written at once under "Yours". If one of its files can't be read, nothing is copied and they are told |
-| To go on | One of "Yours", the latest first | The editor. If there is newer work that was never saved, they are asked which one they want |
-| To learn from an example | One of "Open a copy of an example" | A copy, open at its mission with the groups on the map. The example stays as it is |
+| A whole campaign once more, their own or the demo | "Copy all" beside its name, in either list | A copy with all missions, the ways between them, people, words, sounds and dry runs, written at once under "Yours". If one of its files can't be read, nothing is copied and they are told |
+| To go on | One of "Yours", the latest first, or "Open in the editor" beside it on the Scenarios page | The editor. If there is newer work that was never saved, they are asked which one they want |
+| To learn from a Demo Mission | On the Scenarios page "Open a copy in the editor" beside it, or in the editor one of "Open a copy of a Demo Mission" | A copy, open at its mission with the groups on the map. The demo stays as it is |
 
-Under each example stands what it is about. **Read the guide** opens the maker's guide.
+Under each demo stands what it is about. **Read the guide** opens the maker's guide.
 
 A **half-finished mission** (`scenario_box/starters/`) can be played as soon as it has a map: choosing one puts its groups, areas and routes on fitting ground, all turned and moved together, towns to a town and convoys along a road ([`edit/fit.gd`](../scenario_box/edit/fit.gd)). One Ctrl+Z takes back the map and all of that. If a mission that already stands on a map gets another one, the editor asks whether things should find new places or stay.
 
@@ -160,10 +160,10 @@ A try doesn't count as progress on the Scenarios page.
 
 **Still open:** every try loads the map again, also if only a trigger was changed. A try always begins at the start, so a late part of a long mission takes long to reach.
 
-## 9. Share
+## 9. Publish
 
-With nothing chosen on the mission side, **Share it** stands under the mission's name once it can be played. It asks for name and maker, for what it is about if that is missing, and from the second time on for the version and what is new. It makes one .zip with a text for Nexus Mods beside it, and has words ready for a friend who gets the file. Players add that .zip in the game ([sharing.md](sharing.md)). In a lobby nobody has to do that, because the host sends the scenario ([sending.md](sending.md)). The mod's name follows the title, unless the maker wrote another one.
+With nothing chosen on the mission side, **Publish** stands under the mission's name once it can be played. It asks for name, maker, what it is about, a picture and the version, and from the second time on for what is new and the number of its page. It makes a mod out of the mission, one .zip, and then goes through the upload to Nexus Mods step by step, with the text for the page ready to be copied. Players install it with a mod manager, add it in the game, or unpack it by hand ([sharing.md](sharing.md)). In a lobby nobody has to do that, because the host sends the scenario ([sending.md](sending.md)). The mod's name follows the title, unless the maker wrote another one.
 
 The Box opens nothing itself, because mod checks rightly ask about calls that can start programs. So paths are copied, to paste into the file manager.
 
-**Still open:** the maker has to make the page and its pictures themselves.
+**Still open:** the maker uploads it and takes the pictures themselves, and nobody has published a mission this way yet (December 2026).

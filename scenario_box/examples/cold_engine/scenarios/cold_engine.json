@@ -152,6 +152,7 @@
   ],
   "events": {
     "opening": {
+      "folder": "Start",
       "when": { "after": "0:03" },
       "do": [
         { "card": "@cold.title", "sub": "@cold.time" },
@@ -167,8 +168,13 @@
         { "event": "carry", "on": true }
       ]
     },
-    "at_the_truck": { "when": { "done": "reach_truck" }, "do": [{ "event": "carry", "on": false }, { "talk": "found" }] },
+    "at_the_truck": {
+      "folder": "At the truck, a choice",
+      "when": { "done": "reach_truck" },
+      "do": [{ "event": "carry", "on": false }, { "talk": "found" }]
+    },
     "patrol_comes": {
+      "folder": "The patrol",
       "note": "Also comes by itself when the player takes too long.",
       "when": {
         "any": [
@@ -188,12 +194,14 @@
       ]
     },
     "carry": {
+      "folder": "Buttons for the player",
       "note": "Half of the loading beforehand, but somebody hears it",
       "off": true,
       "when": { "all": [{ "called": "@call.carry" }, { "alive": "stranded" }, { "not": { "done": "reach_truck" } }] },
       "do": [{ "set": "carrying", "to": true }, { "talk": "carry" }]
     },
     "shells": {
+      "folder": "Buttons for the player",
       "when": { "all": [{ "called": "@call.shells" }, { "value": "shells", "at_least": 1 }, { "not": { "value": "home" } }] },
       "do": [
         { "set": "shells", "to": 0 },
@@ -203,20 +211,24 @@
       ]
     },
     "smoke": {
+      "folder": "Buttons for the player",
       "when": { "all": [{ "called": "@call.smoke" }, { "value": "shells", "at_least": 1 }, { "not": { "value": "home" } }] },
       "do": [{ "set": "shells", "to": 0 }, { "talk": "smoke", "meanwhile": true }, { "wait": "0:06" }, { "smoke": "wreck", "for": "1:10" }]
     },
     "no_more_shells": {
+      "folder": "Buttons for the player",
       "note": "A button is only there while it is of use",
       "when": { "all": [{ "after": "0:10" }, { "value": "shells", "at_most": 0 }] },
       "do": [{ "event": "shells", "on": false }, { "event": "smoke", "on": false }]
     },
     "patrol_close": {
+      "folder": "The patrol",
       "note": "Only on hard",
       "when": { "all": [{ "value": "difficulty", "equals": "hard" }, { "ran_out": "to_patrol" }] },
       "do": [{ "hide": "to_patrol" }, { "if": { "not": { "done": "reach_truck" } }, "then": [{ "talk": "patrol_close" }] }]
     },
     "loading": {
+      "folder": "At the truck, a choice",
       "when": { "value": "load" },
       "do": [
         { "start": "save_crates" },
@@ -226,44 +238,57 @@
         { "if": { "vehicles": "carrier", "at_least": 1 }, "then": [{ "set": "cargo", "to": true }, { "talk": "loaded" }] }
       ]
     },
-    "leaving": { "when": { "value": "leave" }, "do": [{ "owner": "stranded", "to": "player" }, { "talk": "leaving" }] },
+    "leaving": {
+      "folder": "At the truck, a choice",
+      "when": { "value": "leave" },
+      "do": [{ "owner": "stranded", "to": "player" }, { "talk": "leaving" }]
+    },
     "cut_off": {
+      "folder": "The patrol",
       "note": "Who leaves at once gets the patrol across the road home instead of at the truck.",
       "when": { "all": [{ "value": "leave" }, { "alive": "patrol" }] },
       "stays_true": "0:10",
       "do": [{ "order": "patrol", "do": "attack", "place": "crossing" }, { "talk": "cut_off" }]
     },
     "patrol_at_wreck": {
+      "folder": "The patrol",
       "when": { "all": [{ "value": "load" }, { "enters": "wreck", "who": "patrol" }] },
       "do": [{ "owner": "patrol", "to": "ai", "place": "wreck" }]
     },
     "patrol_at_crossing": {
+      "folder": "The patrol",
       "when": { "all": [{ "value": "leave" }, { "enters": "crossing", "who": "patrol" }] },
       "do": [{ "owner": "patrol", "to": "ai", "place": "crossing" }]
     },
     "carrier_lost": {
+      "folder": "The patrol",
       "when": { "not": { "vehicles": "carrier", "at_least": 1 } },
       "do": [{ "set": "cargo", "to": false }, { "talk": "carrier_lost" }]
     },
     "hurry": {
+      "folder": "The way home",
       "when": { "all": [{ "value": "to_closed", "at_most": 120, "at_least": 1 }, { "not": { "value": "home" } }] },
       "do": [{ "talk": "hurry" }]
     },
     "back_home": {
+      "folder": "The way home",
       "when": { "enters": "home", "who": "stranded", "share": "all" },
       "do": [{ "finish": "bring_home" }, { "set": "home", "to": true }, { "hide": "to_closed" }]
     },
     "end_full": {
+      "folder": "Endings",
       "when": { "all": [{ "value": "home" }, { "value": "cargo" }, { "not": { "dead": "ilva" } }, { "not": { "dead": "tomas" } }] },
       "do": [{ "finish": "save_crates" }, { "end": "full_load" }]
     },
     "end_empty": {
+      "folder": "Endings",
       "when": {
         "all": [{ "value": "home" }, { "not": { "value": "cargo" } }, { "not": { "dead": "ilva" } }, { "not": { "dead": "tomas" } }]
       },
       "do": [{ "fail": "save_crates" }, { "end": "empty_hands" }]
     },
     "end_one": {
+      "folder": "Endings",
       "when": { "all": [{ "value": "home" }, { "any": [{ "dead": "ilva" }, { "dead": "tomas" }] }] },
       "do": [
         { "if": { "value": "cargo" }, "then": [{ "finish": "save_crates" }], "else": [{ "fail": "save_crates" }] },
@@ -271,50 +296,61 @@
       ]
     },
     "squad_gone": {
+      "folder": "Endings",
       "note": "The mission would end by itself too, but without saying why.",
       "when": { "all": [{ "gone": "squad" }, { "not": { "done": "reach_truck" } }] },
       "do": [{ "fail": "reach_truck" }, { "end": "lost", "why": "@end.squad" }]
     },
     "both_dead": {
+      "folder": "Endings",
       "when": { "all": [{ "gone": "stranded" }, { "not": { "value": "home" } }] },
       "do": [{ "fail": "reach_truck" }, { "fail": "bring_home" }, { "if": { "started": "save_crates" }, "then": [{ "fail": "save_crates" }] }, { "end": "lost", "why": "@end.dead" }]
     },
     "too_late": {
+      "folder": "Endings",
       "when": { "all": [{ "ran_out": "to_closed" }, { "not": { "value": "home" } }] },
       "do": [{ "fail": "reach_truck" }, { "fail": "bring_home" }, { "if": { "started": "save_crates" }, "then": [{ "fail": "save_crates" }] }, { "end": "lost", "why": "@end.late" }]
     },
     "one_dead": {
+      "folder": "The way home",
       "when": { "any": [{ "dead": "ilva" }, { "dead": "tomas" }] },
       "do": [{ "fail": "everybody" }, { "if": { "alive": "stranded" }, "then": [{ "talk": "mourned" }] }]
     },
     "cards": {
+      "folder": "What is said on the way",
       "when": { "all": [{ "after": "2:35" }, { "not": { "done": "reach_truck" } }, { "alive": "stranded" }] },
       "do": [{ "talk": "cards" }]
     },
     "still_home": {
+      "folder": "What is said on the way",
       "note": "For whoever hasn't left yet, or got stuck",
       "when": { "all": [{ "after": "4:10" }, { "not": { "done": "reach_truck" } }, { "alive": "stranded" }] },
       "do": [{ "talk": "still_home" }]
     },
     "walking": {
+      "folder": "What is said on the way",
       "when": { "all": [{ "after": "5:40" }, { "not": { "done": "reach_truck" } }, { "alive": "stranded" }] },
       "do": [{ "talk": "walking" }]
     },
     "waiting": {
+      "folder": "What is said on the way",
       "when": { "all": [{ "after": "1:20" }, { "not": { "done": "reach_truck" } }, { "alive": "stranded" }] },
       "do": [{ "talk": "waiting" }]
     },
     "halfway": {
+      "folder": "The way home",
       "when": { "all": [{ "done": "reach_truck" }, { "enters": "crossing", "who": "stranded" }] },
       "do": [{ "talk": "halfway" }]
     },
     "stays_1": {
+      "folder": "The way home",
       "note": "For whoever stays to fight",
       "when": { "all": [{ "any": [{ "value": "cargo" }, { "value": "leave" }] }, { "not": { "value": "home" } }, { "alive": "stranded" }] },
       "stays_true": "1:15",
       "do": [{ "talk": "stays_1" }]
     },
     "stays_2": {
+      "folder": "The way home",
       "when": { "all": [{ "any": [{ "value": "cargo" }, { "value": "leave" }] }, { "not": { "value": "home" } }, { "alive": "stranded" }] },
       "stays_true": "2:40",
       "do": [{ "talk": "stays_2" }]

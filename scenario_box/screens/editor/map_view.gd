@@ -569,8 +569,12 @@ func _draw_small(on: Control, thing: Array, to: Transform2D) -> void:
 	var at: Vector2 = to * line[0]
 	if chosen.has(thing[0]):
 		on.draw_circle(at, 6.0, symbols.CHOSEN, true, -1.0, true)
+	if thing[1] == "groups":
+		symbols.dot_edge(on, at, 2.8, 0.8, thing[2].get("side"), Color.WHITE)
+		symbols.dot(on, at, 2.8, thing[2].get("side"))
+		return
 	on.draw_circle(at, 3.6, Color.WHITE, true, -1.0, true)
-	on.draw_circle(at, 2.8, symbols.side_colour(thing[2].get("side")) if thing[1] == "groups" else symbols.INK, true, -1.0, true)
+	on.draw_circle(at, 2.8, symbols.INK, true, -1.0, true)
 
 
 func _is_seen(thing: Array, view: Rect2) -> bool:

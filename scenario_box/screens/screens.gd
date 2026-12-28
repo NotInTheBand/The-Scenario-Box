@@ -873,6 +873,7 @@ func _show_briefing() -> void:
 		_briefing.question.steer = steer
 		_briefing.question.mission = _briefing.briefing.scenario
 	_briefing.begun.connect(func() -> void:
+		steer.close_question(_briefing.question != null)
 		_remove(_briefing)
 		_briefing = null
 		sound.stop_line()

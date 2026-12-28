@@ -111,11 +111,17 @@ func decide(yes: bool) -> void:
 		take.reply(yes)
 
 
-## The page with the question is closed. No answer is a no, and the radio can still be given at any time.
-func close_question() -> void:
+## The page is closed. No answer is a no, and the radio can still be given at any time. If the page had no question on it
+## (`stood_there`), because Radio wasn't there yet when it opened, Radio asks.
+func close_question(stood_there := true) -> void:
 	_briefs = false
-	if asks():
+	if not asks():
+		return
+	if stood_there:
 		decide(false)
+	else:
+		_end_take()
+		_take_over()
 
 
 ## What belongs to no message: the briefing and the closing screen. "" for silence.

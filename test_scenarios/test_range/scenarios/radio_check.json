@@ -1,0 +1,60 @@
+{
+  "format": 1,
+  "version": "0.1",
+  "title": "@radio.title",
+  "about": "@radio.about",
+  "minutes": 1,
+  "tried_with": [],
+  "needs": [],
+  "note": "For the mod Defilade - Radio. Play it three times: let the mission have the radio, keep your own music, and take the radio back in the middle. Without that mod it is silent. The music is made up for tests.",
+  "map": { "code": "W3-0C7T-R0H0W2-F-3PWJI", "game": "0.1.261" },
+  "sides": { "west": { "led_by": "story" }, "east": { "led_by": "story" } },
+  "seats": { "watcher": { "side": "west", "name": "@seat.watcher" } },
+  "people": { "low": { "name": "@sound.low", "side": "west", "picture": "media/low.png" } },
+  "places": { "west_end": { "at": [42, -368], "radius": 15 } },
+  "groups": { "watcher_man": { "side": "west", "units": ["rifles:1"], "at": "west_end", "seat": "watcher", "owner": "frozen" } },
+  "radio": { "station": "both", "name": "@radio.station", "dial": 60.5 },
+  "music": {
+    "calm": { "file": "media/calm.ogg", "for": ["briefing", "battle"], "loudness": 60 },
+    "tense": { "file": "media/tense.ogg", "loudness": 80 },
+    "both": { "files": ["media/calm.ogg", "media/tense.ogg"], "pause": "0:02" }
+  },
+  "briefing": [
+    { "who": "low", "say": "@radio.brief.1", "look": "west_end" },
+    { "who": "low", "say": "@radio.brief.2" }
+  ],
+  "talks": {
+    "begins": { "lines": [{ "who": "low", "say": "@radio.begins", "by": "near" }] },
+    "hidden": { "lines": [{ "who": "low", "say": "@radio.hidden", "by": "near" }] },
+    "locked": { "lines": [{ "who": "low", "say": "@radio.locked", "by": "near" }] },
+    "yours": { "lines": [{ "who": "low", "say": "@radio.yours", "by": "near" }] },
+    "between": { "lines": [{ "who": "low", "say": "@radio.between", "by": "near" }] },
+    "softer": { "lines": [{ "who": "low", "say": "@radio.softer", "by": "near" }] }
+  },
+  "endings": { "won": { "text": "@radio.done" } },
+  "ends_by": "events",
+  "wiped_out": "goes_on",
+  "events": {
+    "steers": {
+      "when": { "after": "0:03" },
+      "do": [
+        { "talk": "begins" },
+        { "radio_widget": "hidden" },
+        { "talk": "hidden" },
+        { "radio_widget": "locked" },
+        { "music": "tense", "fade": "0:03" },
+        { "talk": "locked" },
+        { "music": "radio" },
+        { "radio_widget": "shown" },
+        { "talk": "yours" },
+        { "music": "tense", "back": true, "fade": "0:00" },
+        { "talk": "between" },
+        { "wait": "0:08" },
+        { "music": "calm", "fade": "0:03" },
+        { "music_loudness": 40, "fade": "0:03" },
+        { "talk": "softer" },
+        { "end": "won" }
+      ]
+    }
+  }
+}

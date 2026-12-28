@@ -40,11 +40,6 @@ func _choose(yes: bool) -> void:
 	_show()
 
 
-## The page is closed and the mission begins.
-func close() -> void:
-	steer.close_question()
-
-
 func _show() -> void:
 	visible = steer.may_choose()
 	var wishes: Dictionary = steer.wishes()

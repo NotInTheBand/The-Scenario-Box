@@ -204,8 +204,6 @@ func _line(line: Dictionary, numbered: bool, goes_on: bool) -> Control:
 func _end(how: Signal) -> void:
 	if not _done:
 		_done = true
-		if question != null and how == begun:         # whoever goes back is asked again next time
-			question.close()
 		how.emit()
 
 

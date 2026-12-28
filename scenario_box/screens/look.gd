@@ -606,6 +606,12 @@ func group(text: String) -> Label:
 	return made
 
 
+## Goals the way every list has them: what wins the battle first, then the extras, both in the maker's order.
+func main_first(goals: Array) -> Array:
+	return goals.filter(func(goal: Dictionary) -> bool: return not goal.get("optional", false)) \
+		+ goals.filter(func(goal: Dictionary) -> bool: return goal.get("optional", false))
+
+
 ## A small sign on the upper edge of a button. It takes no room and stays clear of the button's own words.
 func badge(text: String) -> PanelContainer:
 	var made := PanelContainer.new()

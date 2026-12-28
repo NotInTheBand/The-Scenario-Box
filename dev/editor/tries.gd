@@ -5790,6 +5790,7 @@ func _own_recordings() -> void:
 	var some := [put.call("gate_1.wav", _wav_of_voice(maker, 0.05, 0.8, 1.2)), put.call("gate_2.mp3", FileAccess.get_file_as_bytes(tests.path_join("low.mp3"))),
 		put.call("gate_3.flac", FileAccess.get_file_as_bytes(tests.path_join("low.flac"))),
 		put.call("gate_4.m4a", FileAccess.get_file_as_bytes(tests.path_join("two.m4a"))), put.call("wind.wav", _wav_of_voice(maker, 0.05, 0.5, 0.5))]
+	media.tab("voices").again = {"another_1": "media/another_1.ogg"}       # marked in another mission, where it still counts
 	media.add_files(some)
 	ok("the window goes on while files are looked through", media.is_working())
 	await _files_are_in()

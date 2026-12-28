@@ -197,15 +197,16 @@ func _can_be_sent() -> void:
 
 func _too_much(what: String, paths: Array, most_files: int, most: int) -> void:
 	var sum := 0
+	var without := " They play without the largest." if most == SEND_MEDIA else ""      # as `left_out` in send/parcel.gd does it
 	for path in paths:
 		sum += r.files[path]
 		var each: int = SEND_EACH[path.get_extension()]
 		if r.files[path] > each:
-			_say("warning", "", "Too large to send to joining players: %s has %.1f MB, at most %d." % [path, r.files[path] / 1048576.0, each / 1048576])
+			_say("warning", "", "Too large to send to joining players: %s has %.1f MB, at most %d.%s" % [path, r.files[path] / 1048576.0, each / 1048576, "" if path.get_extension() == "json" else " They play without it."])
 	if sum > most:
-		_say("warning", "", "Too large to send to joining players: %.1f MB of %s, at most %d." % [sum / 1048576.0, what, most / 1048576])
+		_say("warning", "", "Too large to send to joining players: %.1f MB of %s, at most %d.%s" % [sum / 1048576.0, what, most / 1048576, without])
 	if paths.size() > most_files:
-		_say("warning", "", "Too much to send to joining players: %d %s, at most %d." % [paths.size(), what, most_files])
+		_say("warning", "", "Too much to send to joining players: %d %s, at most %d.%s" % [paths.size(), what, most_files, without])
 
 
 func _media_in(x, named: Dictionary) -> void:

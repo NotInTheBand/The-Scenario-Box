@@ -223,8 +223,8 @@ func test_nothing_is_missing() -> void:
 			if file.ends_with(".gd"):
 				for m in asks.search_all(FileAccess.get_file_as_string(folder.path_join(file))):
 					check(ends.has(m.get_string(1)), "%s asks for \"%s\", which en.json hasn't got" % [file, m.get_string(1)])
-	# What stands under "words." belongs to the word list, not to en.json, and another test looks at it.
 	for key in JSON.parse_string(FileAccess.get_file_as_string(HOME + "text/de.json")):
+		# What begins with "words." belongs to the word list, and `test_ours` looks at that.
 		check(key == "language" or key.begins_with("words.") or english.has(key), "de.json has %s, which en.json hasn't got any more" % key)
 
 

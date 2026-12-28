@@ -233,6 +233,7 @@ func _land_below() -> Control:
 	made.hills_script = parts.hills
 	made.symbols = parts.symbols.new()
 	made.symbols.map_data = made.map_data
+	made.symbols.shapes = screens.look.shapes
 	made.find = atlas.find
 	return made
 

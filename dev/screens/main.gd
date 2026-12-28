@@ -34,6 +34,7 @@ func _ready() -> void:
 	settings.put("text_size", int(options.get("text", "100")))
 	settings.put("contrast", options.has("contrast"))
 	settings.put("calm", options.has("calm"))
+	settings.put("side_shapes", options.has("shapes"))
 	screens.use_settings(settings)
 	var map_data: RefCounted = _script("format/map_data.gd").new()
 	map_data.setup(JSON.parse_string(FileAccess.get_file_as_string(box.path_join("format/words.json"))))
@@ -1602,6 +1603,9 @@ func _shot(name: String) -> void:
 	var out := _outside(screens)
 	if not out.is_empty():
 		_check("%s: nothing sticks out of the window: %s" % [name, ", ".join(out)], false)
+	var far := _not_by_key(screens)
+	if not far.is_empty():
+		_check("%s: the keys reach every button: %s" % [name, ", ".join(far)], false)
 	if options.has("shots"):
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(options.shots.path_join(name + ".png"))
@@ -1619,6 +1623,34 @@ static func _outside(all: Node) -> Array:
 			above = above.get_parent()
 		if above == null and not window.encloses(part.get_global_rect()):
 			out.append(part.text if part is Button else "a panel %s" % part.get_global_rect())
+	return out
+
+
+# The buttons beside the one with the keys that can be pressed, but that neither Tab nor the arrows lead to from where the keys are.
+static func _not_by_key(all: Node) -> Array:
+	var now: Control = all.get_viewport().gui_get_focus_owner()
+	if now == null:
+		return []            # the keys belong to the battle
+	# What lies directly on a layer. A sheet that covers the window keeps the keys away from what is below it, and has to.
+	var piece := func(part: Node) -> Node:
+		while part.get_parent() != null and not part.get_parent() is CanvasLayer:
+			part = part.get_parent()
+		return part
+	var found := {now: true}
+	var next := [now]
+	while not next.is_empty():
+		var at: Control = next.pop_back()
+		var ways := [at.find_next_valid_focus(), at.find_prev_valid_focus()]
+		for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+			ways.append(at.find_valid_focus_neighbor(side))
+		for to in ways:
+			if to != null and not found.has(to):
+				found[to] = true
+				next.append(to)
+	var out := []
+	for part in all.find_children("*", "BaseButton", true, false):
+		if part.is_visible_in_tree() and not part.disabled and part.get_viewport() == now.get_viewport() and piece.call(part) == piece.call(now) and not found.has(part):
+			out.append(str(part.get("text")) if str(part.get("text")) != "" else str(part.get_path()))
 	return out
 
 

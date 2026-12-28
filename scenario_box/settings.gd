@@ -11,6 +11,7 @@ const MOST := 64 * 1024               # bytes of the file
 const KNOWN := {
 	"text_size": {"first": 100, "of": [100, 115, 130, 150]},          # percent
 	"contrast": {"first": false},
+	"side_shapes": {"first": false},                                  # signs of enemies differ from ours by their shape, too
 	"calm": {"first": false},                                         # nothing fades, glides or types itself
 	"language": {"first": "auto", "code": true},                      # "auto" is the game's, or the name of a file in text/
 	"reading": {"first": 100, "of": [100, 150, 200, 300]},            # percent of the time for lines and questions

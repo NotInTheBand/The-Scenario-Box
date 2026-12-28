@@ -42,6 +42,7 @@ func _ready() -> void:
 		look.language = language
 	look.larger = float(options.get("text", "100")) / 100.0
 	look.strong = options.has("contrast")
+	look.shapes = options.has("shapes")
 	for colour in look.STRONG if look.strong else {}:
 		look.set(colour, look.STRONG[colour])
 	game = preload("res://made_up_game.gd").new()

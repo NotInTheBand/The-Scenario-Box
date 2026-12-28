@@ -309,7 +309,6 @@ static func _where(message: Dictionary) -> String:
 	return str(message.place) if message.has("place") else (str(message.at) if message.has("at") else "")
 
 
-## How long it plays, without what "clips" in pack.json cut off (media.gd puts that on the sound).
 static func _not_for_music(stream: AudioStream) -> AudioStream:
 	if stream.has_meta("in_music"):              # it may turn round for ever there. As in sound.gd
 		stream = stream.duplicate()
@@ -318,6 +317,7 @@ static func _not_for_music(stream: AudioStream) -> AudioStream:
 	return stream
 
 
+## How long it plays, without what "clips" in pack.json cut off (media.gd puts that on the sound).
 static func long(stream: AudioStream) -> float:
 	return minf(stream.get_meta("to", INF), stream.get_length()) - stream.get_meta("from", 0.0)
 

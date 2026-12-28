@@ -5707,6 +5707,7 @@ func _sounds_go_along(trigger: String) -> void:
 	mission.change("sounds.storm", {"repeat": true})
 	mission.change("events.storm", {"do": [{"sound": "storm"}, {"music": "calm"}]})
 	edits.set_part(["music"], {"calm": {"file": "media/rain.ogg"}})
+	edits.set_part(["talks", "hello", "then_ask"], null)         # a dry run waits at a question, and a slow computer gets there before we listen
 	await t._wait(0.2)
 	w.dry.to_start()
 	w.dry._goal = 3.5

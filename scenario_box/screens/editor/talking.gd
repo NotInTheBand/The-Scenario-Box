@@ -118,7 +118,7 @@ func for_person(panel: Object, who: String) -> void:
 	var ways := WAYS.map(func(way: String) -> Array: return [way, say("talking." + way), ""])
 	panel._choose(say("talking.person"), say("talking." + own) if own in WAYS else as_all, not own in WAYS, [[null, as_all, ""]] + ways,
 		func(to: Variant) -> void: panel._change({"talking": to}))
-	if not of_line({"who": who}) in ["noises", "mixed"] and not e.has("noise") and not e.has("noise_pitch") and not _lines().any(func(line: Dictionary) -> bool: return line.get("who") == who and has_noises(line)):
+	if not of_line({"who": who}) in ["noises", "mixed"] and not e.has("noise") and not e.has("noise_pitch") and not _lines().any(func(line: Dictionary) -> bool: return line.get("who") is String and line.who == who and has_noises(line)):
 		return
 	var by_itself: Dictionary = _noises().voice_of({}, who)
 	var now := voice_of(who)

@@ -1888,7 +1888,7 @@
   "map.also.repeat": "repeat loop for times again every",
   "map.also.while": "while loop",
   "map.also.each": "each loop for every",
-  "map.also.sound": "sound noise effect ambience environment surroundings background rain wind siren birds thunder explosion audio sfx",
+  "map.also.sound": "sound noise effect ambience environment surroundings background rain wind siren birds thunder audio sfx",
   "map.also.stop_sound": "stop sound silence quiet end ambience",
   "map.also.music": "music sound song play silence track queue playlist",
   "map.also.next_track": "music next track skip song queue playlist",

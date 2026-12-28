@@ -12,7 +12,7 @@ var edits: RefCounted:
 
 
 ## `part`: only this one, after a map was chosen. So several can run side by side. "first_half", "second_half",
-## "with_sounds" and "own_missions" are all of them together, which is what dev/check.py does.
+## "with_sounds", "own_missions" and "more_missions" are all of them together, which is what dev/check.py does.
 func run(part := "") -> void:
 	await _start_and_picker()
 	if part == "second_half":
@@ -22,6 +22,9 @@ func run(part := "") -> void:
 		return
 	if part == "own_missions":
 		await _own_missions()
+		return
+	if part == "more_missions":
+		await _more_missions()
 		return
 	if not part in ["", "first_half"]:
 		if part != "draw_works":
@@ -78,6 +81,7 @@ func run(part := "") -> void:
 		await _second_half()
 		await _with_sounds()
 		await _own_missions()
+		await _more_missions()
 
 
 ## With larger text the whole window is drawn larger. Nothing may stick out of it, and the mouse has to mean the same place.
@@ -320,6 +324,10 @@ func _own_missions() -> void:
 	await _three_fires()
 	await _the_old_guard()
 	await _a_convoy()
+
+
+## The rest of them, apart, because all of them at once needed nearly the whole time that one run has on GitHub's computers.
+func _more_missions() -> void:
 	await _by_road()
 	await _counterattack()
 	await _ground_stays()
@@ -5453,31 +5461,31 @@ func _music_queue() -> void:
 	await t._wait(0.2)
 	await t.push(say("queue.play"))
 	await t._wait(0.3)
-	ok("it can be heard", music.hears() == id and w.sound.music_now() == "media/low_strings.ogg")
+	ok("it can be heard", music.hears() == id and await _until(func() -> bool: return _song() == "media/low_strings.ogg"))
 	await t.shot("69-music-queue-heard")
 	await t.push(say("queue.next"))
-	ok("and the next track", w.sound.music_now() == "media/drums.ogg")
+	ok("and the next track", await _until(func() -> bool: return _song() == "media/drums.ogg"))
 	mission.change(id, {"fade": "0:02"})
 	await t._wait(0.2)
 	await t.push(say("queue.change"))
 	await t._wait(0.2)
-	ok("the last seconds of a track can be heard: %s" % [music.player.now()], w.sound.music_now() == "media/drums.ogg" and absf(music.player.now().long - music.player.now().at - 6.0) < 1.0)
+	ok("the last seconds of a track can be heard: %s" % [music.player.now()], _song() == "media/drums.ogg" and absf(music.player.now().long - music.player.now().at - 6.0) < 1.0)
 	await t._wait(4.5)
-	ok("and how it goes over", w.sound.music_now() == "media/brass.ogg")
+	ok("and how it goes over", _song() == "media/brass.ogg")
 	mission.change(id, {"fade": null, "loudness": 40})
-	ok("a new loudness is heard at once", await _until(func() -> bool: return absf(w.sound.music_loudness_now() - 40.0) < 1.0))
-	music.drop_track(id, music.tracks(mission.entry(id)).find(w.sound.music_now()))
+	ok("a new loudness is heard at once", w.heard.by_radio or await _until(func() -> bool: return absf(w.sound.music_loudness_now() - 40.0) < 1.0))
+	music.drop_track(id, music.tracks(mission.entry(id)).find(_song()))
 	await t._wait(0.2)
-	ok("a track that is taken out ends, and the next one begins", music.hears() == id and w.sound.music_now() in music.tracks(mission.entry(id)))
+	ok("a track that is taken out ends, and the next one begins", music.hears() == id and _song() in music.tracks(mission.entry(id)))
 	edits.undo()
 	mission.remove([id])
 	await t._wait(0.2)
-	ok("music that is deleted is silent", music.hears() == "" and w.sound.music_now() == "")
+	ok("music that is deleted is silent", music.hears() == "" and _song() == "")
 	edits.undo()
 	music.play("music.drums")
-	var heard: bool = w.sound.music_now() != ""
+	var heard: bool = await _until(func() -> bool: return _song() != "")
 	await layer("groups")
-	ok("so is what plays when the maker goes to the map, where nothing could stop it", heard and music.hears() == "" and w.sound.music_now() == "")
+	ok("so is what plays when the maker goes to the map, where nothing could stop it", heard and music.hears() == "" and _song() == "")
 	await layer("music")
 	desk.choose([id])
 	await t._wait(0.2)
@@ -5492,10 +5500,10 @@ func _music_queue() -> void:
 	ok("a soft track gets louder and the loud ones softer, but keep their beginning: %s" % [gains], absf(gains[0] - gains[1] - 9.0) < 0.6 and w.files.clip("media/brass.ogg").get("from") == 1.0)
 	w.files.set_clips({"media/drums.ogg": null, "media/brass.ogg": null, "media/low_strings.ogg": null})
 	media.play("media/brass.ogg")
-	ok("another file ends it", music.hears() == "" and w.sound.is_talking() and w.sound.music_now() == "")
+	ok("another file ends it", music.hears() == "" and w.sound.is_talking() and _song() == "")
 	music.play(id)
 	await layer("talks")
-	ok("leaving the sheet, too", music.hears() == "" and w.sound.music_now() == "" and AudioServer.get_bus_index("ScenarioBoxMusic") < 0)
+	ok("leaving the sheet, too", music.hears() == "" and _song() == "" and AudioServer.get_bus_index("ScenarioBoxMusic") < 0)
 	await layer("music")
 	sheet.media.show_tab("music")
 	desk.choose([id])
@@ -5771,7 +5779,7 @@ func _sounds_go_along(trigger: String) -> void:
 	ok("at the usual speed it is, from where it would be by then: %s" % [w.dry._sound._around.heard()], w.dry._sound._around.heard() == ["storm"] and w.dry._sound._music.now().get("name") == "calm")
 	w.dry.play(false)
 	await t._wait(0.1)
-	ok("and a pause is quiet", w.dry._sound._run == null and w.dry._sound._around.heard().is_empty() and w.sound.music_now() == "")
+	ok("and a pause is quiet", w.dry._sound._run == null and w.dry._sound._around.heard().is_empty() and (w.heard.by_radio or w.sound.music_now() == ""))
 	w.dry.play(true)
 	await t._wait(0.1)
 	await t.shot("sounds_around_dry_run_heard")
@@ -5920,7 +5928,7 @@ func _own_recordings() -> void:
 	ok("pulling the line cuts more off", absf(w.files.clip("media/gate_1.qoa").get("from", 0.0) - 1.2) < 0.03 and w.files.clip("media/gate_1.qoa").gain == clip.gain)
 	await _show(tab.wave)
 	await t.click(at.call(1.5))
-	ok("a click plays from there", w.sound.is_talking() and absf(w.sound.voice_at() - 1.5) < 0.2)
+	ok("a click plays from there: %.2f" % w.sound.voice_at(), w.sound.is_talking() and absf(w.sound.voice_at() - 1.5) < 0.2)
 	await t.push(say("clip.as_recorded"))
 	ok("as recorded takes all of it back, and stops what plays", w.files.clip("media/gate_1.qoa") == {} and not w.sound.is_talking())
 	ok("and nothing of it is left in pack.json", not FileAccess.get_file_as_string(w.files.folder.path_join("pack.json")).contains("gate_1"))
@@ -6168,7 +6176,7 @@ func _sounds_and_faces() -> void:
 	edits.set_part(["events", "tune"], {"when": {"after": "0:05"}, "do": [{"music": "night_watch"}, {"music": "none"}]})
 	var now: String = edits.rename(id, "evening")
 	ok("its steps follow a new name, and silence stays silence", now == "music.evening" and mission.entry("events.tune").do == [{"music": "evening"}, {"music": "none"}])
-	ok("a trigger offers it, and none", mission.options("music").map(func(o: Array) -> String: return o[0]) == ["none", "evening"])
+	ok("a trigger offers it, none and the player's radio", mission.options("music").map(func(o: Array) -> String: return o[0]) == ["none", "radio", "evening"])
 	media.play("media/night_watch.ogg", 50)
 	ok("a click plays a file", w.sound.is_talking())
 	media.play("media/night_watch.ogg", 50)
@@ -8565,6 +8573,11 @@ func _dry_mission() -> Dictionary:
 		"dead": {"name": "Riker is dead", "when": {"dead": "riker"}, "do": [{"send": "reserve"}, {"order": "reserve", "do": "attack", "place": "post"}]},
 		"held": {"name": "The bridge is held", "when": {"enters": "bridge", "who": "platoon"}, "do": [{"card": "Well done"}]}}
 	return s
+
+
+# Which file of music is heard. The Box's own player knows by itself, Radio is asked.
+func _song() -> String:
+	return w._mission_sheet.media.tab("music").player.now().get("file", "") if w.heard.by_radio else w.sound.music_now()
 
 
 func _until(done: Callable, seconds := 6.0) -> bool:

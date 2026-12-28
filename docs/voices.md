@@ -15,6 +15,8 @@ So each person takes three things in the editor: copy, drop, press. All of it wo
 
 ElevenLabs' Studio can give each paragraph its own voice and saves a chapter as one file, so there **Everybody** can go out at once. Its breaks last 3 seconds at most.
 
+A line that has a clip can wait for **another take** (the arrow in its row, `again` in `voices.gd`). It goes out with the next text like a missing one and keeps its clip meanwhile. That is only remembered until the editor closes. If as many clips come back as the last text had lines, they are for these (`_same_number` in `edit/which_clip.gd`).
+
 Single clips work the same way, many at once. For people who record themselves, **Copy as a table** has each line with who says it and the name its file needs.
 
 The same list as a command: `box.gd -- lines <pack folder> [scenario] [--json]`.

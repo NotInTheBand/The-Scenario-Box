@@ -42,7 +42,7 @@ func takes(paths: Array) -> bool:
 	if strange.is_empty():
 		return false
 	var theirs := strange.filter(func(p: String) -> bool: return voices._lines.from_name(p).at != "")
-	if theirs.is_empty() and strange.size() < 2 and not voices._out:
+	if theirs.is_empty() and strange.size() < 2 and not voices._out and voices.again.is_empty():
 		return false                 # one sound with a name of its own is music, or something for later
 	open(sounds)
 	return true
@@ -189,11 +189,11 @@ func _fill_now() -> void:
 		_head.add_child(look.paragraph(say("no_pauses"), 4, 14, look.WARN))
 	if clips.cant_cut():
 		_head.add_child(look.paragraph(say("cant_cut"), 3, 14, look.WARN))
-	if clips.together and not clips.only.is_empty():
+	if not clips.only.is_empty():
 		var note: HFlowContainer = look.flow(10)
-		var told_: Label = look.paragraph(say("one_text", {"count": clips.rows.size()}), 2, 14, look.SOFT, 300)
+		var told_: Label = look.paragraph(say("one_text" if clips.together else "last_text", {"count": clips.rows.size()}), 2, 14, look.SOFT, 300)
 		note.add_child(told_)
-		note.add_child(parts.button(say("all_theirs"), func() -> void:
+		note.add_child(parts.button(say("all_theirs" if clips.together else "all_waiting"), func() -> void:
 			clips.take_all()
 			_from_the_top()))
 		_head.add_child(note)

@@ -74,7 +74,19 @@ func set_together(yes: bool) -> void:
 	left_out = {}
 	if together:
 		_which_text()
+	else:
+		_same_number()
 	settle()
+
+
+# As many clips as the last text had lines: they are for these, although others wait, too.
+func _same_number() -> void:
+	if texts.is_empty() or not by_voice.values().all(func(who: String) -> bool: return who in ["", texts[-1].who]):
+		return
+	var sent := open_lines("").filter(func(l: Dictionary) -> bool: return l.called in texts[-1].lines)
+	if sent.size() == clips.size() and sent.size() < open_lines(by_voice.values()[0] if by_voice.size() == 1 else "").size():
+		for l in sent:
+			only[l.called] = true
 
 
 # Whose lines are in these recordings, and which of them? A person with many lines gets several texts, and a recording holds one of

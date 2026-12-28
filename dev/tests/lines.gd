@@ -307,6 +307,23 @@ func test_only_what_this_mission_says() -> void:
 	check(c.texts.is_empty() and c.asked_for == "", "and nothing went out")
 
 
+func test_another_take() -> void:
+	var l := {"called": "road_1", "text": "Down.", "voice": "media/x.qoa", "again": true}
+	same(lines_gd.state(l, {}), "again", "a line can wait for another take")
+	check(lines_gd.waits("again"), "and goes out with the text")
+	same(lines_gd.state(l, {"media/x.qoa": "Up."}), "changed", "what changed says so first")
+	same(lines_gd.state(l.merged({"voice": null}, true), {}), "missing", "without a clip there is nothing to keep")
+	# Others wait, too, and one of them would fit better. The one that was copied last gets the clip.
+	var some := _mission()
+	var last: Dictionary = some[-1]
+	var c := _clips({}, some)
+	c.went_out([{"who": last.who, "lines": {last.called: lines_gd.as_said(last.text)}}])
+	c.take([_clip("take.mp3", lines_gd.seconds_for(some[0].text))])
+	same(c.rows.map(func(r: Dictionary) -> String: return r.line.called), [last.called], "one clip after one copied line goes there")
+	c.take_all()
+	check(c.rows.size() > 1, "or to another, if the maker says so")
+
+
 func test_long_ogg_is_named() -> void:
 	var c := _clips()
 	c.take([_clip("all.ogg", 60.0).merged({"kind": "ogg"}, true)])

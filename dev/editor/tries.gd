@@ -5922,6 +5922,25 @@ func _voices_by_keys() -> void:
 	w._give_sharpness_back()
 	w.look.larger = 1.0
 	w._fit_window()
+	# One of them didn't come out well.
+	voices._out = false
+	voices._who = ""
+	media.fill()
+	await t._wait(0.1)
+	var was: Dictionary = voices.lines()[0]
+	await t.push(say("lines.another_take"))
+	ok("a line can wait for another take", voices._lines.state(voices.lines()[0], voices.noted().said) == "again")
+	await t.shot("69-another-take")
+	await t.push(say("lines.program"))
+	await t._wait(0.1)
+	await t.push(say("lines.copy"))
+	await _bring(voices, pc.path_join("better.wav"), [was])
+	ok("only that one is asked for", w._sheet != null and voices.clips_in.clips.rows.map(func(r: Dictionary) -> String: return r.line.called) == [was.called])
+	await t.key(KEY_ENTER)
+	await t._wait(0.3)
+	while media.is_working():
+		await t._wait(0.05)
+	ok("it has the new clip, and waits no more", voices.lines()[0].voice != was.voice and voices._lines.state(voices.lines()[0], voices.noted().said) == "there")
 
 
 var _presses := 0

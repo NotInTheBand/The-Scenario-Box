@@ -4775,6 +4775,7 @@ func _in_the_mission() -> void:
 	w.set_work("mission")
 	await t._wait(0.3)
 	await layer("triggers")
+	sheet.media.open_tab = "voices"        # an earlier try may have left another one, and files go to the one that is open
 	await t._wait(0.1)
 
 
@@ -5664,13 +5665,14 @@ func _sounds_and_faces() -> void:
 ## Clips from a voice program, whose names say nothing about our lines: one for each line, and one long one with all of them.
 func _voices() -> void:
 	await _in_the_mission()
-	var pc: String = t.at.path_join("strange")
+	var pc: String = t.at.path_join("clips")
 	DirAccess.make_dir_recursive_absolute(pc)
 	edits.set_part(["people"], {"hale": {"name": "Capt. Hale", "side": "west"}, "orlov": {"name": "Orlov", "side": "west"}})
 	var texts := ["The road is watched. Keep your heads down.", "Copy.", "How many do you see?", "Two trucks and a dozen men, maybe more behind the barn.", "Then we wait for dark.", "And if they move before that?"]
 	var long := [2.9, 0.5, 1.4, 3.6, 1.5, 2.0]
 	edits.set_part(["talks"], {"road": {"lines": range(6).map(func(i: int) -> Dictionary: return {"who": "hale" if i % 2 == 0 else "orlov", "say": texts[i]})}})
 	edits.set_part(["briefing"], [])
+	edits.set_part(["endings"], {})
 	await layer("music")
 	var media: Control = sheet.media
 	var voices: RefCounted = media.tab("voices")

@@ -862,18 +862,11 @@ func _as_long_as(never: Dictionary, text: String) -> Dictionary:
 
 # When one of this group is lost, {} if there is only one or nobody can tell how many they are.
 func _lost_one(id: String) -> Dictionary:
-	var e: Dictionary = mission.entry(id)
-	var units: Array = e.units if e.get("units") is Array else []
-	var vehicles: int = units.filter(mission.is_vehicle).size()
-	if vehicles > 0:      # a single one is what "keep alive" asks about
-		return {"vehicles": mission.name_of(id), "at_most": vehicles - 1} if vehicles > 1 else {}
-	var men := 0
-	for unit in units:
-		men += mission.men_in(unit)
-	for n in e.people if e.get("people") is Array else []:
-		var person: Variant = mission.entry("people." + str(n))
-		men += int(person is Dictionary and person.has("class"))
-	return {"men": mission.name_of(id), "at_most": men - 1} if men > 1 else {}
+	var many: Dictionary = mission.how_many(id)
+	for kind in ["vehicles", "men"]:
+		if many[kind] > 0:      # a single one is what "keep alive" asks about
+			return {kind: mission.name_of(id), "at_most": many[kind] - 1} if many[kind] > 1 else {}
+	return {}
 
 
 ## What a goal says by itself, from what it asks for.

@@ -1733,6 +1733,8 @@
   "map.group.men": "Men in it",
   "map.group.men_short": "men",
   "map.group.add_unit": "Another unit",
+  "map.group.counted": "What asks for all of them, or for one that is lost, has the new number now: {what}.",
+  "map.group.counted_one": "“{what}”",
   "map.group.acts": "What they do",
   "map.group.players": "Players can command it",
   "map.group.players.always": "Always",

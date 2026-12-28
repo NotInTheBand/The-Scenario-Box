@@ -388,7 +388,64 @@ func many_name(unit: Variant) -> String:
 func set_units(id: String, units: Array) -> bool:
 	var fields := {"units": units}
 	fields.merge(_name_with(id, units, str(entry(id).get("side", ""))))
-	return change(id, fields)
+	recounted = []
+	var was := how_many(id)
+	var done := {"well": false}
+	_as_one(say("do.change_one", {"what": title(id)}), func() -> void:
+		done.well = change(id, fields)
+		if done.well:
+			recounted = _count_anew(id, was, how_many(id)))
+	return done.well
+
+
+## Which triggers and goals `set_units` just changed, because they ask for all of the group or for one that is lost.
+var recounted: Array = []
+
+
+## How many men and vehicles a group begins with: {"men", "vehicles"}.
+func how_many(id: String) -> Dictionary:
+	var e: Variant = entry(id)
+	if not e is Dictionary:
+		return {"men": 0, "vehicles": 0}
+	var units: Array = e.units if e.get("units") is Array else []
+	var men := 0
+	for unit in units:
+		men += 0 if is_vehicle(unit) else men_in(unit)
+	for n in e.people if e.get("people") is Array else []:
+		var person: Variant = entry("people." + str(n))
+		men += int(person is Dictionary and person.has("class"))
+	return {"men": men, "vehicles": units.filter(is_vehicle).size()}
+
+
+# "At least 2 vehicles" of two trucks means all of them, and "at most 1" that one is lost. With three trucks both would be wrong
+# without a word. Every other number is the maker's own and stays.
+func _count_anew(id: String, was: Dictionary, now: Dictionary) -> Array:
+	var out := []
+	for what in ids("triggers") + ids("own_steps") + ids("goals"):
+		var before: Variant = entry(what)
+		var after: Variant = _counted(before, name_of(id), was, now, 0)
+		if after != before and put(what, after):
+			out.append(what)
+	return out
+
+
+static func _counted(what: Variant, name: String, was: Dictionary, now: Dictionary, deep: int) -> Variant:
+	if deep > 24:
+		return what
+	if what is Array:
+		return what.map(func(one: Variant) -> Variant: return _counted(one, name, was, now, deep + 1))
+	if not what is Dictionary:
+		return what
+	var out := {}
+	for key in what:
+		out[key] = _counted(what[key], name, was, now, deep + 1)
+	for kind in ["men", "vehicles"]:
+		if out.get(kind) is String and out[kind] == name and was[kind] > 1 and now[kind] > 1:
+			for ask in ["at_least", "at_most"]:
+				var less: int = int(ask == "at_most")
+				if (out.get(ask) is int or out.get(ask) is float) and is_equal_approx(out[ask], was[kind] - less):
+					out[ask] = now[kind] - less
+	return out
 
 
 # {"name": …} if a group with the editor's own name is called something else with these units on this side, or else {}.

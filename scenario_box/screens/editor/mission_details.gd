@@ -592,6 +592,9 @@ func _new_units(units: Array) -> void:
 		desk.tell(say("hint.locked"))
 	else:
 		mission.set_units(_id, units)
+		if not mission.recounted.is_empty():
+			var names: Array = mission.recounted.slice(0, 3).map(func(id: String) -> String: return say("group.counted_one", {"what": mission.title(id)}))
+			window.toast(say("group.counted", {"what": ", ".join(names)}), 8.0)
 
 
 # Whoever joins this group leaves the one before, and is a soldier from now on.

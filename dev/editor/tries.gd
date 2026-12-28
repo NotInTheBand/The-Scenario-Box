@@ -9285,7 +9285,26 @@ func _a_convoy() -> void:
 	var arrow: Dictionary = mission.briefing()[-1]
 	ok("the first arrow leads from the players to where they meet it %s" % [arrow], arrow.get("to") == way[0] and arrow.has("from") and desk.map_data.point(mission.entry("places." + arrow.from).at) == Vector2(20, 90))
 	ok("and nothing is wrong with it", _wrong_with("briefing").is_empty())
+	await _a_third_truck()
 	await _trucks_to_a_town()
+
+
+## The starter with the trucks says "one is lost" and "both are through" by numbers. A third truck may not make them wrong.
+func _a_third_truck() -> void:
+	mission.add("groups", {"name": "Trucks", "side": "west", "owner": "story", "units": ["truck", "truck"], "at": [0, 200]}, "trucks")
+	mission.add("events", {"name": "One is lost", "when": {"any": [{"vehicles": "trucks", "at_most": 1}, {"gone": "trucks"}]}, "do": [{"order": "trucks", "do": "stop"}]}, "one_lost")
+	mission.add("events", {"name": "All are there", "when": {"vehicles": "trucks", "at_least": 2}, "do": [{"card": "Through"}]}, "all_there")
+	mission.add("events", {"name": "Somebody is", "when": {"vehicles": "trucks", "at_least": 1}, "do": [{"card": "One"}]}, "some")
+	await layer("groups")
+	desk.choose(["groups.trucks"])
+	await t._wait(0.2)
+	await t.push(say("group.add_unit"))
+	await t._wait(0.2)
+	ok("with a third truck, 'one is lost' and 'all of them' count three", mission.entry("events.one_lost").when.any[0].at_most == 2 and mission.entry("events.all_there").when.at_least == 3)
+	ok("another number is the maker's own", mission.entry("events.some").when.at_least == 1)
+	ok("and the maker hears of it: %s" % w._toast_text.text, "One is lost" in w._toast_text.text and "All are there" in w._toast_text.text and not "Somebody" in w._toast_text.text)
+	await t.key(KEY_Z, true)
+	ok("one step back takes back all of it", mission.entry("groups.trucks").units.size() == 2 and mission.entry("events.one_lost").when.any[0].at_most == 1 and mission.entry("events.all_there").when.at_least == 2)
 
 
 ## Trucks that go by themselves and have to arrive: put down, sent, and asked for, with the tool still in the hand.

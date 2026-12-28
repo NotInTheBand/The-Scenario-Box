@@ -82,8 +82,10 @@ func bytes_of(path: String, most: int) -> Dictionary:
 	if of_zip:
 		zip = unzip.new()
 		size = zip.names.get(path.substr(end + 1), 0) if zip.open(path.left(end)) else 0
-	elif FileAccess.file_exists(path):
-		size = FileAccess.get_size(path)
+	else:
+		# `get_size` says 0 for what lies inside the World Editor's program, as ready-made music does.
+		var there := FileAccess.open(path, FileAccess.READ)
+		size = there.get_length() if there != null else 0
 	if size <= 0 or size > most:
 		return {"why": "media.unreadable" if size <= 0 else "media.too_large", "data": PackedByteArray()}
 	var data: Variant = zip.bytes(path.substr(end + 1)) if of_zip else FileAccess.get_file_as_bytes(path)

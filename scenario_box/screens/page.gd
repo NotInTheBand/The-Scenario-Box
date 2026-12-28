@@ -553,7 +553,8 @@ func _sheet(entry: Dictionary) -> Control:
 	picture.custom_minimum_size.y = 90 if look.big < 1.3 else 40
 	all.add_child(picture)
 	# With big text the lines about a save need its room, or "Back" would lie outside of a small window.
-	picture.visible = not _is_small() and not (entry.get("saved") is Dictionary and look.big > 1.2)
+	# The same goes for a line above the list, which would leave two lines of what is said about the scenario.
+	picture.visible = not _is_small() and not (look.big > 1.2 and (entry.get("saved") is Dictionary or before_all != null and before_all.visible))
 
 	var frame := MarginContainer.new()
 	for side in ["left", "right"]:

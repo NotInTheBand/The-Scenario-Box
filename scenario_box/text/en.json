@@ -2090,6 +2090,7 @@
   "map.also.raise_alarm": "alarm alert warn reinforcements",
   "map.also.fall_back": "retreat withdraw flee",
   "map.also.take_a_look": "scout search investigate look recon",
+  "map.steps.somebody_says": "Somebody says “{what}”",
   "map.steps.order": "Order a group: {what}",
   "map.steps.orders": "Orders",
   "map.blank.then": "Then: {what}",

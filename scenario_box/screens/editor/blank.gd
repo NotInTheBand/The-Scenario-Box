@@ -386,10 +386,16 @@ func _fill() -> void:
 				_shown.append([{NEW: how}, say("blank.new_ending_" + how, {"text": text}), ""])
 		else:
 			_shown.append([{NEW: ""}, say("blank.new_" + _kind, {"text": text}), ""])
+	var closest: bool = not fits[1] and not found.is_empty() and _shown.size() == found.size()
+	# A whole sentence of which only some words fit may be something else altogether.
+	if closest and wanted.split(" ", false).size() > 2 and _kind == "list" and otherwise.is_valid():
+		var instead: Array = otherwise.call(_find.text.strip_edges())
+		if not instead.is_empty():
+			_shown.append([{OTHERWISE: instead[2]}, instead[0], instead[1]])
 	_at = clampi(_at, 0, maxi(_shown.size() - 1, 0))
 	var under := ""
 	var chosen: Control = null
-	if not fits[1] and not found.is_empty() and _shown.size() == found.size():
+	if closest:
 		_rows.add_child(parts.padded(look.paragraph(say("blank.closest"), 2, 13, look.FAINT), 8, 6))
 	for i in _shown.size():
 		var one: Array = _shown[i]

@@ -8798,6 +8798,21 @@ func _broken_silence() -> void:
 	var post: String = str(mission.entry(pair[0]).order.get("place"))
 	ok("players don't read the editor's name for a position: %s" % mission.title("places." + post), mission.title("places." + post) != say("acts.post", {"who": mission.title(pair[0])}) or w.quick.text_for({"do": "take", "place": post}) == say("goal.as.take", {"what": say("goal.a_position")}) and not mission.title("places." + post) in w.quick.text_for({"do": "destroy", "group": mission.name_of(pair[0])}))
 	ok("whoever stays can't arrive", not w.quick._all_goals(pair[0]).any(func(one: Array) -> bool: return one[0].has("never") and one[0].never.has("enters")))
+	# A sentence written where a step is asked for is what somebody says.
+	var talks: int = mission.all_of("talks").size()
+	desk.choose(["events.at_last"])
+	await t._wait(0.3)
+	w._mission_sheet.ask_word("steps", Rect2(400, 200, 0, 0), func(entry: Dictionary) -> void:
+		mission.insert("events.at_last", "do", 1, [entry]))
+	w.blank._find.text = "The guns are silent. We are coming."
+	w.blank._fill()
+	ok("the sentence is offered as a talk: %s" % [w.blank._shown.map(func(one: Array) -> String: return one[1])], w.blank._shown.any(func(one: Array) -> bool: return one[0] is Dictionary and one[0].has(w.blank.OTHERWISE)))
+	w.blank._at = w.blank._shown.size() - 1
+	w.blank._take()
+	await t._wait(0.2)
+	ok("and is said there: %s" % [mission.entry("events.at_last").do], mission.all_of("talks").size() == talks + 1 and mission.entry("events.at_last").do[1].has("talk"))
+	edits.undo()
+	ok("one step takes it back", mission.all_of("talks").size() == talks and mission.entry("events.at_last").do.size() == 1)
 	# An enemy truck doesn't go looking for a fight, a squad does.
 	var truck: String = w.desk.new_group("truck", "east", Vector2(300, 300))
 	var foes: String = w.desk.new_group("rifles", "east", Vector2(300, 380))

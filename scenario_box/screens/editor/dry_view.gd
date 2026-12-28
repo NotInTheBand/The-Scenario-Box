@@ -55,6 +55,7 @@ var _tracks := {}
 var _times := {}                 # when each group was at the points of its track
 var _tracked := 0.0
 var _rows := []              # {t, title, id, you, lines}
+var _boxes := []             # those of them that are on the screen: {row, lines (how many), last, box}
 var _read_to := 0
 var _question := {}
 var _asked_again := ""             # the talk whose question is to stop the clock, although it is on its way to a time
@@ -1087,11 +1088,17 @@ func _time_input(event: InputEvent) -> void:
 # --- Filling the sides ---------------------------------------------------------------------------
 
 var _drawn := []
+var _filled := -1000          # when that was, by the clock of the computer
 
 func _fill() -> void:
 	if run == null:
 		return
 	_clock.text = look.clock(run.t)
+	# On the way to a time, showing it ten times a second is enough to follow, and the rest of the time goes into the run. At the end
+	# everything is shown.
+	if is_working() and Time.get_ticks_msec() - _filled < 100:
+		return
+	_filled = Time.get_ticks_msec()
 	_next.disabled = _ended
 	for b in _let:
 		b.disabled = _ended
@@ -1111,12 +1118,33 @@ func _fill() -> void:
 		_fill_waiting()
 
 
+# Only what is new or has changed is made. While a run goes on as fast as it can, all 120 for each that came took longer than the run.
 func _fill_rows() -> void:
-	parts.clear(_happened)
+	var shown: Array = _rows.slice(-MOST_ROWS)
+	var had := _boxes
+	_boxes = []
+	var from := 0
+	while from < had.size() and not (shown.size() > 0 and is_same(had[from].row, shown[0])):
+		from += 1
+	for i in shown.size():
+		var old: Dictionary = had[from + i] if from + i < had.size() else {}
+		var is_last := i == shown.size() - 1
+		if old.is_empty() or not is_same(old.row, shown[i]) or old.lines != shown[i].lines.size() or old.last != is_last:
+			old = {"row": shown[i], "lines": shown[i].lines.size(), "last": is_last, "box": _row(shown[i], is_last)}
+		_boxes.append(old)
+	var keep := _boxes.map(func(one: Dictionary) -> Control: return one.box)
+	for child in _happened.get_children():
+		if not child in keep:
+			_happened.remove_child(child)
+			child.queue_free()
+	for i in keep.size():
+		if keep[i].get_parent() == null:
+			_happened.add_child(keep[i])
+			_happened.move_child(keep[i], i)
 	if _rows.size() > MOST_ROWS:
-		_happened.add_child(parts.padded(look.label(_say("earlier", {"count": _rows.size() - MOST_ROWS}), 13, look.FAINT), 8, 4))
-	for row in _rows.slice(-MOST_ROWS):
-		_happened.add_child(_row(row, is_same(row, _rows[-1])))
+		var earlier: Control = parts.padded(look.label(_say("earlier", {"count": _rows.size() - MOST_ROWS}), 13, look.FAINT), 8, 4)
+		_happened.add_child(earlier)
+		_happened.move_child(earlier, 0)
 	if _rows.is_empty():
 		_happened.add_child(parts.padded(look.paragraph(_say("nothing_yet"), 3, 13, look.FAINT), 8, 4))
 	_to_last.call_deferred()

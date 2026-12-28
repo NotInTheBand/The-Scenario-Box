@@ -5,13 +5,19 @@ extends RefCounted
 ## The file itself never changes. What is set here stands under "clips" in pack.json, at once and not as a part of undo, because
 ## all missions of a pack share its files. "As recorded" takes it back.
 
-const MOST_SHOWN := 200
+const MOST_SHOWN := 40                  # at first, and more with each press
+const FEW := 8                          # so many need no search
 const TOGETHER := 32 * 1024 * 1024      # what can be sent to joining players, as in send/parcel.gd
 
 var media: Control                      # media.gd, the sheet around this
 var opened := ""                        # the sound that is open
 var all_in: VBoxContainer                # what the tab is made in
 var wave: OurWave                        # of the sound that is open
+
+var _finds := ""                        # only names with this in them, or what is used by such
+var _unused_only := false
+var _shown := MOST_SHOWN
+var _lists: VBoxContainer               # the rows, which follow while somebody types
 
 var _levels := {}                       # file and date -> {"levels", "peak", "seconds"}
 
@@ -50,11 +56,51 @@ func fill(into: VBoxContainer) -> void:
 		var clear: Button = parts.button(say("clip.remove_unused", {"count": idle.size()}), ask_remove_unused, "trash", say("clip.remove_unused_tip"))
 		clear.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		all_in.add_child(clear)
-	_rows(sounds, used)
-	all_in.add_child(look.gap(12))
-	all_in.add_child(look.heading(say("media.faces")))
-	all_in.add_child(look.paragraph(say("media.about_faces"), 5, 14, look.SOFT))
-	_rows(all.filter(func(f: Dictionary) -> bool: return not f.sound), used)
+	if all.size() > FEW or _finds != "" or _unused_only:
+		var row: HFlowContainer = look.flow(10)
+		all_in.add_child(row)
+		var find: LineEdit = parts.field(_finds, Callable(), say("clip.find"), 60)
+		find.size_flags_horizontal = Control.SIZE_FILL
+		find.custom_minimum_size.x = 260
+		find.text_changed.connect(func(now: String) -> void:
+			_finds = now
+			_shown = MOST_SHOWN
+			_fill_lists())
+		row.add_child(find)
+		row.add_child(parts.choice([[false, say("clip.all")], [true, say("clip.unused")]], _unused_only, func(now: Variant) -> void:
+			_unused_only = now
+			_shown = MOST_SHOWN
+			media.fill.call_deferred(), true))
+	_lists = look.column(int(all_in.get_theme_constant("separation")))
+	all_in.add_child(_lists)
+	_fill_lists()
+
+
+func _fill_lists() -> void:
+	parts.clear(_lists)
+	var used: Dictionary = media.used_files()
+	var all: Array = files.media()
+	var some := all.filter(func(f: Dictionary) -> bool: return _is_wanted(f, used))
+	var is_part := some.size() < all.size()
+	if is_part and some.is_empty():
+		_lists.add_child(look.paragraph(say("clip.none_like_it"), 2, 14, look.FAINT))
+		return
+	_rows(some.filter(func(f: Dictionary) -> bool: return f.sound), used, is_part)
+	var faces := some.filter(func(f: Dictionary) -> bool: return not f.sound)
+	if is_part and faces.is_empty():
+		return
+	_lists.add_child(look.gap(12))
+	_lists.add_child(look.heading(say("media.faces")))
+	_lists.add_child(look.paragraph(say("media.about_faces"), 5, 14, look.SOFT))
+	_rows(faces, used)
+
+
+func _is_wanted(f: Dictionary, used: Dictionary) -> bool:
+	var by: Array = used.get(f.file, [])
+	if _unused_only and not by.is_empty():
+		return false
+	var what := _finds.strip_edges().to_lower()
+	return what == "" or f.file.get_file().to_lower().contains(what) or by.any(func(one: Variant) -> bool: return str(one).to_lower().contains(what))
 
 
 ## The files that somebody speaks in, in the open mission.
@@ -66,20 +112,24 @@ func voices() -> Array:
 	return out.keys().filter(func(file: String) -> bool: return files.why_not_media(file) == "" and FileAccess.file_exists(files.folder.path_join(file)))
 
 
-func _rows(all: Array, used: Dictionary) -> void:
-	if all.is_empty():
-		all_in.add_child(look.paragraph(say("media.none"), 2, 14, look.FAINT))
-	for f in all.slice(0, MOST_SHOWN):
+func _rows(all: Array, used: Dictionary, is_part := false) -> void:
+	if all.is_empty() and not is_part:
+		_lists.add_child(look.paragraph(say("media.none"), 2, 14, look.FAINT))
+	for f in all.slice(0, _shown):
 		_row(f, used.get(f.file, []))
-	if all.size() > MOST_SHOWN:
-		all_in.add_child(look.label(say("list.more", {"count": all.size() - MOST_SHOWN}), 14, look.FAINT))
+	if all.size() > _shown:
+		var more: Button = parts.button(say("clip.more", {"count": mini(MOST_SHOWN * 2, all.size() - _shown), "all": all.size()}), func() -> void:
+			_shown += MOST_SHOWN * 2
+			_fill_lists.call_deferred())
+		more.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		_lists.add_child(more)
 
 
 func _row(f: Dictionary, by: Array) -> void:
 	var is_sound: bool = f.sound
 	var why: String = files.why_not_media(f.file)
 	var is_open: bool = is_sound and f.file == opened and why == ""
-	var row: HBoxContainer = media.panel(all_in, is_open)
+	var row: HBoxContainer = media.panel(_lists, is_open)
 	var inside: VBoxContainer = look.column(8)
 	var box: Control = row.get_parent()
 	box.remove_child(row)
@@ -128,6 +178,14 @@ func _open(file: String) -> void:
 	window_quiet()
 	opened = file
 	media.fill()
+
+
+## The next time the tab is made, it has only this one, open. Emptying the search field brings the others back.
+func open_alone(file: String) -> void:
+	window_quiet()
+	opened = file
+	_unused_only = false
+	_finds = file.get_file() if files.media().size() > FEW else ""
 
 
 func window_quiet() -> void:

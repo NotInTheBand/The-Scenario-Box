@@ -1,14 +1,15 @@
 extends RefCounted
-## Unpacks what phones and the recorder of Windows save: .m4a with AAC sound (the usual "low complexity" kind), or .aac. The game
-## can't play these, so they become a .wav. Everything in the file may be wrong, so every length has a limit.
+## Unpacks what phones and the recorder of Windows save: .m4a with AAC sound (the usual "low complexity" kind), or .aac, and .m4a
+## with ALAC, which iPhones save as "Lossless". The game can't play these, so they become a .wav. Everything in the file may be
+## wrong, so every length has a limit.
 ##
 ## About a tenth of a second for a second of sound, so it runs beside the window.
 
-const MOST_SECONDS := 300
+const MOST_SECONDS := 330
 const MOST_PIECES := 16000                # each has 1024 samples
 const OTHER := "This .m4a is packed in a way that can't be read here. Save it as .mp3 or .wav."
 const DAMAGED := "This sound file is damaged. Save it once more."
-const TOO_LONG := "This .m4a is too long to be unpacked here: at most five minutes. Save it as .mp3."
+const TOO_LONG := "This .m4a is too long to be unpacked here: at most five and a half minutes. Save it as .mp3."
 
 const LONG_ONLY := 0
 const LONG_START := 1
@@ -36,6 +37,9 @@ var _end := 0
 var _rate := 0
 var _row := 0                             # of the tables
 var _channels := 0
+var _in_piece := 1024                     # samples
+var _is_alac := false
+var _alac := PackedInt32Array()           # how it was packed: bits, how fast its memory changes, how it begins, most bits at once
 var _long := PackedInt32Array()
 var _short := PackedInt32Array()
 var _words := []                          # for each table: which word begins with these bits
@@ -53,16 +57,18 @@ func unpack(b: PackedByteArray) -> Dictionary:
 	var from := _pieces_of_m4a(b) if b.size() > 12 and b.slice(4, 8).get_string_from_ascii() == "ftyp" else _pieces_of_aac(b)
 	if from.why != "":
 		return from
-	if from.at.size() > MOST_PIECES or from.at.size() * 1024.0 / _rate > MOST_SECONDS + 1:
+	if from.at.size() > MOST_PIECES or from.at.size() * float(_in_piece) / _rate > MOST_SECONDS + 1:
 		return {"why": TOO_LONG}
-	_prepare()
+	if not _is_alac:
+		_prepare()
 	var out := []
 	for c in _channels:
 		out.append(PackedFloat32Array())
 	for i in from.at.size():
 		if stopped.is_valid() and stopped.call():
 			return {"why": DAMAGED}
-		var made := _piece(b.slice(from.at[i], from.at[i] + from.sizes[i]))
+		var data := b.slice(from.at[i], from.at[i] + from.sizes[i])
+		var made := _alac_piece(data) if _is_alac else _piece(data)
 		if made.is_empty():
 			return {"why": DAMAGED if _wrong == "" else _wrong}
 		for c in _channels:
@@ -170,6 +176,8 @@ func _pieces_of_m4a(b: PackedByteArray) -> Dictionary:
 			return {"why": OTHER}
 		if not _kind_of(b.slice(lists.stsd[0], mini(lists.stsd[1], lists.stsd[0] + 4096))):
 			return {"why": OTHER}
+		if movie.has("mvex"):
+			return {"why": OTHER}                   # saved bit by bit, as for the internet: the list of pieces isn't here
 		var out := _places(b, lists)
 		if out.why == "" and track.has("edts") and movie.has("mvhd"):
 			_what_is_heard(b, track, movie, inside, out)
@@ -177,8 +185,10 @@ func _pieces_of_m4a(b: PackedByteArray) -> Dictionary:
 	return {"why": "There is no sound in this file."}
 
 
-# What kind of sound it is. Only AAC in its usual form goes on.
+# What kind of sound it is. Only ALAC, and AAC in its usual form, go on.
 func _kind_of(b: PackedByteArray) -> bool:
+	if b.size() >= 60 and b.slice(12, 16).get_string_from_ascii() == "alac":
+		return _kind_of_alac(b)
 	if b.size() < 60 or b.slice(12, 16).get_string_from_ascii() != "mp4a":
 		return false
 	var at := 16
@@ -239,7 +249,7 @@ func _places(b: PackedByteArray, lists: Dictionary) -> Dictionary:
 			if spots.size() >= count:
 				break
 			var size := same if same > 0 else _u32(b, at + 12 + spots.size() * 4)
-			if size < 1 or size > 8192 or spot + size > b.size():
+			if size < 1 or size > (_in_piece * 8 + 64 if _is_alac else 8192) or spot + size > b.size():
 				return {"why": DAMAGED}
 			spots.append(spot)
 			sizes.append(size)
@@ -260,6 +270,203 @@ func _what_is_heard(b: PackedByteArray, track: Dictionary, movie: Dictionary, in
 		out["first"] = first * _rate / a_second
 	if a_movie_second > 0 and long > 0 and long < 0x7fffffff:
 		out["count"] = int(ceil(float(long) * _rate / a_movie_second))
+
+
+# --- ALAC ----------------------------------------------------------------------------------------------
+
+func _kind_of_alac(b: PackedByteArray) -> bool:
+	for at in range(40, b.size() - 31):
+		if b[at] != 97 or _u32(b, at) != 0x616c6163 or _u32(b, at - 4) < 36:
+			continue
+		at += 8
+		_in_piece = _u32(b, at)
+		_alac = PackedInt32Array([b[at + 5], b[at + 6], b[at + 7], b[at + 8]])
+		_channels = b[at + 9]
+		_rate = _u32(b, at + 20)
+		_is_alac = true
+		return _in_piece >= 64 and _in_piece <= 16384 and _alac[0] in [16, 20, 24] and _alac[3] >= 1 and _alac[3] <= 24 and _channels in [1, 2] and _rate >= 8000 and _rate <= 96000
+	return false
+
+
+# One piece of all channels, with the loudness of 16 bits. [] if it is damaged.
+func _alac_piece(b: PackedByteArray) -> Array:
+	_begin(b)
+	var kind := _read(3)
+	if kind != _channels - 1:
+		return []
+	_at += 4 + 12
+	var has_count := _read(1)
+	var small := _read(2) * 8                 # the lowest bits, which stand by themselves
+	var is_plain := _read(1)
+	var count := _read(32) if has_count else _in_piece
+	if count < 1 or count > _in_piece:
+		return []
+	var all: Array[PackedInt64Array] = []
+	if is_plain:
+		if _at + count * _channels * _alac[0] > _end:
+			return []
+		small = 0
+		for c in _channels:
+			var one := PackedInt64Array()
+			one.resize(count)
+			all.append(one)
+		for i in count:
+			for one in all:
+				one[i] = _signed(_alac[0])
+	else:
+		var bits := _alac[0] - small + _channels - 1
+		var shift := _read(8)
+		var share := _read(8)
+		var ways := []
+		for c in _channels:
+			var way := {"kind": _read(4), "down": _read(4), "change": _read(3), "weights": PackedInt64Array()}
+			for i in _read(5):
+				way.weights.append(_signed(16))
+			way.weights.reverse()
+			ways.append(way)
+		if bits < 2 or shift > 31 or _at + small * count * _channels > _end:
+			return []
+		var lowest := _at
+		_at += small * count * _channels
+		for way in ways:
+			var one := _alac_rest(count, bits, way.change * _alac[1] / 4)
+			if one.is_empty():
+				return []
+			if way.kind == 15:
+				_alac_follow(one, bits, PackedInt64Array(), 0, true)
+			elif way.kind != 0:
+				return []
+			_alac_follow(one, bits, way.weights, way.down, false)
+			all.append(one)
+		if _channels == 2 and share != 0:
+			var x := all[0]
+			var y := all[1]
+			for i in count:
+				var side := y[i]
+				var left := x[i] - (side * share >> shift)
+				x[i] = left + side
+				y[i] = left
+		if small > 0 and _alac[0] - small < 16:
+			_at = lowest
+			for i in count:
+				for one in all:
+					one[i] = one[i] << small | _read(small)
+			small = 0
+	var out := []
+	var by := 1.0 / (1 << (_alac[0] - small - 16))
+	for one in all:
+		var made := PackedFloat32Array()
+		made.resize(count)
+		for i in count:
+			made[i] = one[i] * by
+		out.append(made)
+	return out
+
+
+func _signed(n: int) -> int:
+	var x := _read(n)
+	return x - (1 << n) if x >> (n - 1) else x
+
+
+# What the guess was off by, for each sample. Small numbers take few bits, and how few follows from the numbers before.
+func _alac_rest(count: int, bits: int, change: int) -> PackedInt64Array:
+	var out := PackedInt64Array()
+	out.resize(count)
+	var memory := _alac[2]
+	var most := _alac[3]
+	var one_more := 0
+	var i := 0
+	while i < count:
+		if _at >= _end:
+			return PackedInt64Array()
+		var x := _alac_number(mini(_highest((memory >> 9) + 3), most), bits) + one_more
+		one_more = 0
+		out[i] = -(x + 1 >> 1) if x & 1 else x >> 1
+		memory = 0xffff if x > 0xffff else memory + x * change - (memory * change >> 9)
+		i += 1
+		if memory < 128 and i < count:
+			# Silence: how many zeros follow.
+			var zeros := _alac_number(mini(7 - _highest(memory) + (memory + 16 >> 6), most), 16)
+			if zeros > count - i:
+				return PackedInt64Array()
+			i += zeros
+			one_more = 1 if zeros <= 0xffff else 0
+			memory = 0
+	return out
+
+
+func _alac_number(few: int, bits: int) -> int:
+	var i := _at >> 5
+	var next := ((_w[i] << 32) | (_w[i + 1] & 0xffffffff)) << (_at & 31)      # at least 32 good bits, at the top
+	var ones := 0
+	while next < 0 and ones < 9:
+		next <<= 1
+		ones += 1
+	if ones == 9:
+		_at += 9
+		return _read(bits)
+	_at += ones + 1
+	if few == 1:
+		return ones
+	var more := next << 1 >> (64 - few) & ((1 << few) - 1)
+	if more > 1:
+		_at += few
+		return (ones << few) - ones + more - 1
+	_at += few - 1
+	return (ones << few) - ones
+
+
+static func _highest(x: int) -> int:
+	var out := 0
+	while x > 1:
+		x >>= 1
+		out += 1
+	return out
+
+
+# From what was off to the samples: each is guessed from those before it, and the weights learn from every mistake.
+static func _alac_follow(x: PackedInt64Array, bits: int, w: PackedInt64Array, down: int, only_add: bool) -> void:
+	var count := x.size()
+	var order := w.size()
+	var half := 1 << (bits - 1)
+	var whole := (1 << bits) - 1
+	if order == 0 and not only_add:
+		return
+	for i in range(1, count if only_add or order == 31 else mini(order + 1, count)):
+		x[i] = (x[i - 1] + x[i] + half & whole) - half
+	if only_add or order == 31:
+		return
+	var round_ := 1 << (down - 1) if down > 0 else 0
+	for i in range(order + 1, count):
+		var from := i - order
+		var base := x[from - 1]
+		var off := x[i]
+		var sum := round_
+		for j in order:
+			sum += (x[from + j] - base) * w[j]
+		x[i] = ((sum >> down) + base + off + half & whole) - half
+		if off > 0:
+			for j in order:
+				var d := base - x[from + j]
+				if d > 0:
+					w[j] -= 1
+					off -= (d >> down) * (j + 1)
+				elif d < 0:
+					w[j] += 1
+					off -= (-d >> down) * (j + 1)
+				if off <= 0:
+					break
+		elif off < 0:
+			for j in order:
+				var d := base - x[from + j]
+				if d > 0:
+					w[j] += 1
+					off -= (-d >> down) * (j + 1)
+				elif d < 0:
+					w[j] -= 1
+					off -= (d >> down) * (j + 1)
+				if off >= 0:
+					break
 
 
 # --- Bits ----------------------------------------------------------------------------------------------

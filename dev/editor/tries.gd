@@ -5523,9 +5523,39 @@ func _own_recordings() -> void:
 	ok("two hundred files come in at once", w.files.media().size() == count + 200)
 	print("        it took %d ms, the longest picture meanwhile %d ms" % [Time.get_ticks_msec() - began, longest])
 	await t.shot("64c-many-recordings")
+	var rows := func() -> Array: return tab._lists.find_children("*", "Label", true, false).filter(func(l: Label) -> bool: return l.text.get_extension() in media.MEDIA).map(func(l: Label) -> String: return l.text)
+	ok("a long list shows its beginning", rows.call().size() < 60 and t.button(say("clip.more", {"count": 80, "all": w.files.media().filter(func(f: Dictionary) -> bool: return f.sound).size()})) != null)
+	var find: LineEdit = tab.all_in.find_children("*", "LineEdit", true, false)[0]
+	find.grab_focus()
+	await t.write("d_19")
+	ok("typing finds a file, and the field keeps the keys", rows.call() == ["crowd_19.qoa"] + range(190, 200).map(func(i: int) -> String: return "crowd_%d.qoa" % i) and find.has_focus())
+	find.text = ""
+	find.text_changed.emit("")
+	await t.push(say("clip.unused"))
+	ok("what nothing uses can be shown alone", not "gate_1.qoa" in rows.call() and "crowd_0.qoa" in rows.call())
+	await t.shot("64d-used-by-nothing")
 	for file in w.files.media().filter(func(f: Dictionary) -> bool: return f.file.contains("crowd")):
 		w.files.remove_media(file.file)
-	media.fill()
+	await t.push(say("clip.all"))
+	ok("nothing is hidden afterwards", "gate_1.qoa" in rows.call())
+	# From a line to its recording.
+	await layer("talks")
+	media.choose(Rect2(600, 300, 30, 30), "sound", "media/gate_3.qoa", func(_x: Variant) -> void: pass)
+	await t._wait(0.1)
+	await t.write(say("clip.change").left(6))
+	await t.key(KEY_ENTER)
+	await t._wait(0.2)
+	ok("from a line one gets to its recording", media.is_visible_in_tree() and media.open_tab == "files" and tab.opened == "media/gate_3.qoa" and is_instance_valid(tab.wave) and tab.wave.is_visible_in_tree())
+	await t.shot("64f-from-a-line")
+	# With large text, everything still fits.
+	w.look.larger = 1.5
+	w._fit_window()
+	tab._open("media/gate_1.qoa")
+	await t._wait(0.3)
+	ok("with larger text nothing sticks out", _sticking_out(sheet, sheet).is_empty())
+	await t.shot("64e-larger-text")
+	w.look.larger = 1.0
+	w._fit_window()
 
 
 # Rolls until this can be seen.

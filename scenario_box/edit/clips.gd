@@ -9,6 +9,7 @@ const LEAST := -24.0
 const MOST := 12.0
 const BEFORE := 0.06                # seconds of silence that stay in front of the first word
 const AFTER := 0.18                 # and behind the last, where a word dies away
+const AT_AN_END := 15               # steps that tell how quiet it is there
 const WORTH_IT := 0.12              # shorter silence stays
 
 
@@ -59,6 +60,12 @@ static func quiet_below(levels: PackedFloat32Array) -> float:
 	if loud < -60.0:
 		return -80.0
 	var room := sorted[int((sorted.size() - 1) * 0.05)]
+	# Between words there can be less than before the first: some programs cut a pause out altogether. So the ends count, too, as
+	# far as nobody speaks there.
+	for end in [levels.slice(0, AT_AN_END), levels.slice(-AT_AN_END)]:
+		end.sort()
+		if end[end.size() / 2] < loud - 18.0:
+			room = maxf(room, end[end.size() / 2])
 	return minf(maxf(clampf(loud - 35.0, -60.0, -30.0), room + 6.0), loud - 12.0)
 
 

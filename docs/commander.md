@@ -2,7 +2,7 @@
 
 In [Gods Eye View](gods-eye.md) the host can let an AI program on their PC command in the running battle: Claude, ChatGPT, or any other that speaks MCP or can write files. It leads a side, or is the game master, does what the host wants, and keeps the battle going until the host stops it.
 
-**Tried in December 2026 in the real game on Windows**, with a made-up program in place of a real AI. In a battle of 16 to 20 men it was answered within 0.2 seconds, also with the keyboard in another window and with the game minimised, and the battle went on at full speed. The men went where it sent them, the game's AI took over after 90 seconds of silence, Stop reached it, and the helper program found the battle. With 200 men against 200, one order to all 25 groups was answered in 0.1 seconds, and the battle kept its full speed, too. In two heavy fights of the same size, in which about 200 men fell, that stayed so ([more](#how-well-it-leads)). Not tried: a real AI program, others in the match.
+**Tried in December 2026 in the real game on Windows**, with a made-up program in place of a real AI. In a battle of 16 to 20 men it was answered within 0.2 seconds, also with the keyboard in another window and with the game minimised, and the battle went on at full speed. The men went where it sent them, the game's AI took over after 90 seconds of silence, Stop reached it, and the helper program found the battle. With 200 men against 200, one order to all 25 groups was answered in 0.1 seconds, and the battle kept its full speed, too. In two heavy fights that began with about 100 men on each side, and in which more than 200 fell with the reinforcements, that stayed so ([more](#what-makes-a-battle-believable)). Not tried: a real AI program, others in the match.
 
 ## What everything follows from
 
@@ -79,7 +79,7 @@ What they showed and what became of it:
 - **To win, it isn't better than the AI of a side in the Box.** With equal sides it beat that in 4 of 6 battles. That AI on both sides ended with the same side ahead in 6 of 8. So it is good for a battle with a story, not as the harder opponent.
 - Whether a mortar team fires on `attack`, and how much smoke helps, only the real game can show.
 
-**Twice in the real game** (December 2026, solo, 200 men, 10 minutes, a script instead of an AI program): 106 men of its side fell and 98 of the other, the second time 121 and 99. It answered within 0.2 seconds, and the battle ran at full speed. What the first one showed and what was mended before the second:
+**Twice in the real game** (December 2026, solo, about 100 men on each side and reinforcements, 10 minutes, a script instead of an AI program): 106 men of its side fell and 98 of the other, the second time 121 and 99. It answered within 0.2 seconds, and the battle ran at full speed. What the first one showed and what was mended before the second:
 
 - **Groups counted as on their way for minutes though they were there.** Two stood 10 and 14 metres from their spot, shooting, and spread out too far for half of them to be within 12. Now whoever comes no nearer for half a minute and is that close has arrived (`ALMOST` in `battle.gd`).
 - **A `move` stops where it meets the enemy,** and lies there. The tools now say so, and the commander hears of it after 45 seconds instead of 120, with who holds them up.

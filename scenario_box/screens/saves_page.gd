@@ -234,30 +234,39 @@ func _sheet(entry: Dictionary) -> Control:
 	for fact in facts:
 		side.add_child(look.paragraph(fact, 2, 15, look.INK))
 
-	var foot: HBoxContainer = look.row(20)
+	var sure: Label = look.paragraph(look.say("saved.sure"), 2, 15, look.WARN)
+	sure.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	under.add_child(sure)
+	_detail.set_meta("sure", sure)
+	# In large text three long buttons need two lines.
+	var foot: HFlowContainer = look.flow(20 if look.big < 1.3 else 10)
+	foot.alignment = FlowContainer.ALIGNMENT_END
 	under.add_child(foot)
 	_fill_foot(foot, entry)
 	return sheet
 
 
-# "No" lies where "Delete" was, so a double click does no harm, and Continue never changes its place.
-func _fill_foot(foot: HBoxContainer, entry: Dictionary) -> void:
+# "No" lies where "Delete" was and is as wide, so a double click does no harm. What is right of it stays.
+func _fill_foot(foot: HFlowContainer, entry: Dictionary) -> void:
+	var wide := 0.0
+	if _asks and _detail.has_meta("delete") and is_instance_valid(_detail.get_meta("delete")):
+		wide = _detail.get_meta("delete").size.x
 	_empty(foot)
-	var words: Label = look.paragraph(look.say("saved.sure") if _asks else "", 2, 15, look.WARN)
-	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	foot.add_child(words)
+	_detail.get_meta("sure").visible = _asks
 	if _asks:
 		var yes: Button = look.button(look.say("received.yes"))
 		yes.pressed.connect(func() -> void: forget.emit(entry))
 		foot.add_child(yes)
 	var no: Button = look.button(look.say("received.no" if _asks else "saved.delete"))
 	no.pressed.connect(_ask.bind(not _asks))
+	no.custom_minimum_size.x = maxf(no.custom_minimum_size.x, wide)
 	foot.add_child(no)
 	if _asks:
 		no.grab_focus.call_deferred()
+	else:
+		_detail.set_meta("delete", no)
 	var both: bool = entry.get("for_lobby", false) and not entry.has("why")
-	if both and not _asks:
+	if both:
 		var with_: Button = look.button(look.say("saves.with_others"))
 		with_.disabled = blocked != ""
 		with_.pressed.connect(func() -> void: with_others.emit(entry))

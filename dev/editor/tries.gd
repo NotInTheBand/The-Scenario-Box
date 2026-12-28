@@ -5390,6 +5390,16 @@ func _sounds_around() -> void:
 	t.editor.step_aside()
 	ok("trying the battle ends it", around._player.names().is_empty())
 	t.editor.come_back()
+	var was: float = w.look.larger
+	w.look.larger = 1.5
+	w._fit_window()
+	await t._wait(0.3)
+	var out := _sticking_out(sheet, sheet)
+	ok("at 150%% the tab fits, with its panel: %d, %s" % [w._right.get_combined_minimum_size().x, out], w._right.get_combined_minimum_size().x <= w.RIGHT + 0.5 and out.is_empty())
+	await t.shot("sounds_around_large")
+	w.look.larger = was
+	w._fit_window()
+	await t._wait(0.2)
 	desk.choose(["sounds.thunder"])
 	await t._wait(0.1)
 	await t.push(say("around.mixed"))

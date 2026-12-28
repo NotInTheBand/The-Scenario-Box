@@ -59,12 +59,19 @@ func setup(load_part: Callable, the_look: RefCounted, words_list: Dictionary) ->
 func load_all() -> bool:
 	if _is_loaded:
 		return true
-	for file in FILES:
-		_scripts[file] = _load.call("screens/editor/%s.gd" % file)
-	for path in OTHERS:
-		_scripts[path] = _load.call(path)
+	while load_next():
+		pass
 	_is_loaded = _scripts.values().all(func(s: Variant) -> bool: return s is GDScript)
 	return _is_loaded
+
+
+## Loads one more of the parts that the editor needs when it opens. False if all are there.
+func load_next() -> bool:
+	for file in FILES + OTHERS if not _is_loaded and _load.is_valid() else []:
+		if not _scripts.has(file):
+			_scripts[file] = _load.call(file if file.contains("/") else "screens/editor/%s.gd" % file)
+			return true
+	return false
 
 
 ## A part from `LATE`. Null if its file is missing or broken.

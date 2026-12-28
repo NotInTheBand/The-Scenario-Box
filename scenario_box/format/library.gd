@@ -48,7 +48,7 @@ func entries(folders: Array, installed: Array, wait := true) -> Array:
 	for place in there:
 		_look_at(place)
 	var until := Time.get_ticks_msec() + patience
-	while wait and _is_busy() and Time.get_ticks_msec() < until:
+	while wait and is_busy() and Time.get_ticks_msec() < until:
 		if not tick():
 			OS.delay_msec(1)
 	var packs := there.map(func(place): return _pack(place, installed))
@@ -91,6 +91,14 @@ func tick() -> bool:
 		_known[next].job = load_part.call("format/check_job.gd").new()
 		_known[next].job.begin(next, _known[next].absent, words_list, load_part)
 	return news
+
+
+## Checks these packs before anybody asks for the list, unless `rest` is said. `tick` goes on with it.
+func prepare(folders: Array) -> void:
+	_rests = false
+	for place in folders:
+		if FileAccess.file_exists(place.folder.path_join("pack.json")):
+			_look_at(place)
 
 
 ## The finished check of a pack (check_job.gd), if its files are still the same, or null. `place` as in `entries`.
@@ -138,7 +146,8 @@ func rest(all := false) -> void:
 			k.is = "waits"
 
 
-func _is_busy() -> bool:
+## Whether a check is going on or waits for its turn.
+func is_busy() -> bool:
 	return _known.values().any(func(k): return k.is == "now" or k.is == "waits")
 
 

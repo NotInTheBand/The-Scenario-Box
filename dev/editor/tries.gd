@@ -9044,6 +9044,7 @@ func _the_old_guard() -> void:
 	mission.add("events", {"name": "Wave", "when": {"after": "0:20"}, "do": [{"send": "wave"}]}, "wave")
 	mission.add("goals", {"do": "destroy", "group": "wave", "text": "Beat them"}, "beat")
 	mission.add("events", {"name": "Beaten", "when": {"all": [{"gone": "wave"}, {"alive": "guard"}]}, "do": [{"end": "won"}]}, "beaten")
+	mission.add("events", {"name": "Found", "when": {"any": [{"notices": "wave", "what": "guard"}, {"notices": "guard", "what": "wave"}, {"shot_at": "wave"}]}, "do": [{"card": "Found"}]}, "found")
 	await layer("difficulty")
 	await t._wait(0.2)
 	await t.push(say("difficulty.one_more", {"level": mission.level_name("hard")}))
@@ -9057,6 +9058,7 @@ func _the_old_guard() -> void:
 	ok("it comes with the first", mission.entry("triggers.wave" if mission.entry("triggers.wave") != null else "events.wave").do == [{"send": "wave"}, {"send": its_name}])
 	var both: String = mission.lists().keys()[0]
 	ok("both have to be beaten: %s" % [mission.lists()], mission.lists()[both] == ["wave", its_name] and mission.entry("goals.beat").group == both and mission.all_of("events").beaten.when.all[0] == {"gone": both})
+	ok("what one of them notices or suffers counts like that of the first", mission.all_of("events").found.when.any == [{"notices": both, "what": "guard"}, {"notices": "guard", "what": both}, {"shot_at": both}])
 	ok("the sheet names it", shows(mission.title(more[0])))
 	w.check()
 	ok("and nothing is wrong with that: %s" % [w.found.map(func(f: Dictionary) -> String: return f.raw)], not w.found.any(func(f: Dictionary) -> bool: return f.level == "error"))

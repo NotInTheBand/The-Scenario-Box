@@ -317,7 +317,7 @@ Players pick the difficulty before the battle. Normal is what you built. What ea
 - My own lets you change the numbers. 100 percent changes nothing.
 - Below each level you can write one sentence that the player reads before choosing, such as "A second truck comes". Leave it empty and the player reads ours.
 - Only normal takes the choice away.
-- One more group on Hard is often better than higher numbers. Choose which group it is like: it comes with that one, and whoever waits until that one is gone waits for both. Then move it on the map or change its units. For any other group, choose on the right on which levels it is there.
+- One more group on Hard is often better than higher numbers. Choose which group it is like: it comes with that one, and whoever waits until that one is gone waits for both. If the first is a guard whose shout raises the alarm, so is the new one. Then move it on the map or change its units. For any other group, choose on the right on which levels it is there.
 - In the dry run, What players picked has the levels, too.
 - Play it: Hard starts the mission on that level.
 

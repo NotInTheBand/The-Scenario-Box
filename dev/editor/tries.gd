@@ -8788,6 +8788,8 @@ func _broken_silence() -> void:
 	await t._wait(0.2)
 	var all_of_them: Array = mission.all_of("goals").values().filter(func(g: Dictionary) -> bool: return g.do == "destroy")
 	ok("one goal for both: %s %s" % [all_of_them, mission.lists()], all_of_them.size() == 1 and mission.lists().get(all_of_them[0].group) == pair.map(mission.name_of) and not w.found.any(func(f: Dictionary) -> bool: return f.level == "error"))
+	var by_name: Array = w.quick.conditions_by_name().map(func(one: Array) -> Dictionary: return one[0])
+	ok("conditions can ask for all of them", by_name.has({"gone": mission.lists().keys()[0]}) and by_name.has({"alive": mission.lists().keys()[0]}))
 	edits.undo()
 	ok("one step takes both back", mission.lists().is_empty() and mission.all_of("goals").size() == 1)
 	mission.change(pair[0], {"owner": "story", "order": desk.hold_there(pair[0])})

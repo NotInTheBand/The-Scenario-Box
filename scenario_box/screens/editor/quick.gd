@@ -89,7 +89,8 @@ func ask_what_happens(near := _middle(), step := {}) -> void:
 		var when: Dictionary = one[0].duplicate()
 		var id: String = str(when.get("of", ""))
 		when.erase("of")
-		if not all.any(func(o: Array) -> bool: return o[1] == one[1]):
+		# Whoever is there is so from the start, so nothing begins with that.
+		if not when.has("alive") and not all.any(func(o: Array) -> bool: return o[1] == one[1]):
 			all.append([[id, when, one[1]], one[1], "", one[3], "", one[5]])
 	all.append([[], say("when.any_other"), "", say("goal.of.else")])
 	if not step.is_empty():
@@ -354,6 +355,12 @@ func conditions_by_name() -> Array:
 			for one in _what_happens(id):
 				var entry: Dictionary = one[0] if not one[0].has("near") else one[0].merged({"of": id})
 				out.append([entry, say("when.of", {"who": desk.title_of(id), "what": one[1]}), "", say("then.by_name"), "", look.words.get("map.also." + ("enters" if one[0].has("near") else str(one[0].keys()[0])), "")])
+	# Groups under one name, and who is still there: "as long as the guns stand".
+	var several: Array = mission.lists().keys().slice(0, MOST).map(func(n: String) -> Array: return [n, mission.readable(n)])
+	for one in several:
+		out.append([{"gone": one[0]}, say("when.of", {"who": one[1], "what": say("when.gone")}), "", say("then.by_name"), "", look.words.get("map.also.gone", "")])
+	for one in several + mission.ids("groups").slice(0, MOST).map(func(id: String) -> Array: return [mission.name_of(id), desk.title_of(id)]):
+		out.append([{"alive": one[0]}, say("when.of", {"who": one[1], "what": say("when.alive")}), "", say("then.by_name"), "", look.words.get("map.also.alive", "")])
 	# "Our squad reaches Mill", for as many as a list can hold.
 	for id in mission.ids("groups").slice(0, 24):
 		for place in mission.ids("areas").slice(0, 12):

@@ -318,6 +318,7 @@ A piece of music plays from a moment you choose, such as the start of the battle
 Players with the mod Defilade - Radio have a radio with music of their own. Your mission may ask for it. What you wish stands at the end of the tab Music, and none of it has to be set: a mission with music asks by itself.
 
 - They are asked in the briefing, or by the radio if there is none, and only if the mission has music or hides the radio. Who says no, or nothing, keeps their own music. They can change their mind at any time.
+- Players hear your music at the volume they gave their radio, 40 of 100 at first.
 - So some hear your music and some don't. Everybody hears voices and sounds around. An alarm that matters belongs there, or on the screen, never into the music alone.
 - "Play music" with "The player's own radio" gives it back to them for a while, such as during a long quiet march. The next piece takes it over again.
 - "Show or hide the radio" does that from a trigger. "Show and lock" leaves it on the screen, but without the button for the next song. A player who asks for the radio always gets it back.

@@ -110,7 +110,7 @@ func fill(all: VBoxContainer) -> void:
 	if shown.is_empty():
 		all.add_child(look.paragraph(say("none_here"), 2, 14, look.FAINT))
 	if shown.size() > _rows:
-		var more: Button = parts.button(say("more", {"count": mini(shown.size() - _rows, AT_ONCE)}), func() -> void:
+		var more: Button = parts.button(say("show_more", {"count": mini(shown.size() - _rows, AT_ONCE)}), func() -> void:
 			_rows += AT_ONCE
 			media.fill())
 		more.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN

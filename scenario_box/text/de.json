@@ -2520,7 +2520,6 @@
   "map.dry.silence_more": "Auch von {from} bis {to} nichts.",
   "map.problem.goal_not_waiting": "Ein Auslöser öffnet dieses Ziel, aber die Spieler haben es schon von Anfang an. Lass es auf den Auslöser warten.",
   "map.mend.goal_waits": "Warten lassen",
-  "map.goal.made_optional": "Neues Ziel: {goal}. Zum Sieg ist es nicht nötig, weil die Spieler auch anders antworten können. Alles dazu steht unter Ziele.",
   "map.talk.new_speaker": "Neue Person…",
   "map.ready.question": "Eine Frage an die Spieler",
   "map.ready.question.says": "Nach {time} sagt {person}: {text} Dann werden die Spieler gefragt: {question} Sie antworten {first} oder {second}.",

@@ -5506,7 +5506,36 @@ func _sounds_around() -> void:
 	await t.shot("sounds_around_map")
 	edits.undo()
 	ok("one step takes both back", mission.entry("places.rain") == null and mission.entry("sounds.rain_2") == null)
+	await _ready_sounds()
 	await _sounds_go_along(made)
+
+
+# Whoever has no sounds of their own takes one of ours.
+func _ready_sounds() -> void:
+	await layer("music")
+	await t.push(say("media.tab.around"))
+	var before: Dictionary = edits.scenario.duplicate(true)
+	await t.push(say("new.sounds"))
+	await t._wait(0.1)
+	await t.shot("sounds_around_ready")
+	await _take(say("ready_sound.guns"))
+	var made: Variant = mission.entry("sounds.guns")
+	ok("a ready-made sound comes with its files, and plays by itself: %s" % [made], made is Dictionary and made.files.size() == 3 and made.shuffle == true and made.get("for") == "battle")
+	var around: RefCounted = sheet.around
+	for n in around.READY:
+		var some: Array = around._take_ready(n)
+		ok("%s is there, with a name and sound" % n, some.size() == around.READY[n][0] and w.look.words.has("map.ready_sound." + n) and some.all(func(f: String) -> bool: return w.files.why_not_media(f) == ""))
+		around.make(some, around.READY[n][1].duplicate())
+	await t._wait(0.6)
+	var said: Array = w.found.filter(func(f: Dictionary) -> bool: return str(f.get("id", "")).begins_with("sounds."))
+	ok("the check has nothing against them but that some play nowhere yet: %s" % [said.map(func(f: Dictionary) -> String: return f.id + " " + f.text)], said.all(func(f: Dictionary) -> bool: return f.level != "error"))
+	edits.set_part(["sounds"], before.sounds)
+	await layer("areas")
+	w.place_here.put_sound(Vector2(-60, 40))
+	await t._wait(0.1)
+	await _take(say("ready_sound.fire"))
+	ok("one can be put on the map: %s" % [mission.entry("sounds.fire")], mission.entry("places.fire") != null and mission.entry("sounds.fire").get("at") == "fire" and mission.entry("sounds.fire").reach == 60)
+	edits.undo()
 
 
 # Copied, played in a dry run, and taken away again.

@@ -257,29 +257,13 @@ func _may_order(n: String, who, role: String, side: String) -> bool:
 	return side != "" and g.get("side") == side and _mode.battle.about(n).get("owner") == "player" and seat in ["", _mode.desk.seat_of(who)]
 
 
-# Where an action happens. An order is about where it leads, everything else about where it is done.
-func _spots(one: Dictionary) -> Array:
+# Where something is brought, set down or thrown. Everything else may be done anywhere.
+static func _spots(one: Dictionary) -> Array:
 	if one.a == "do":
 		for v in one.steps[0].values():
 			if v is Array and v.size() == 2:
 				return [Vector2(v[0], v[1])]
-	if one.get("at") is Array:
-		return [Vector2(one.at[0], one.at[1])]
-	if one.a == "say":
-		return []
-	var at := Vector3.INF
-	if one.get("place") is String:
-		at = _mode.battle.place_at(one.place)
-	elif one.get("near") is String:
-		at = _middle([one.near])
-	if at.is_finite():
-		return [Vector2(at.x, at.z)]
-	return one.get("who", []).map(func(n): return _middle([n])).filter(func(v): return v.is_finite()).map(func(v): return Vector2(v.x, v.z))
-
-
-func _middle(who: Array) -> Vector3:
-	var there: Array = _mode.units.things(who)
-	return _mode.battle.field.average(there) if not there.is_empty() else Vector3.INF
+	return [Vector2(one.at[0], one.at[1])] if one.a in BRINGS + ["put"] else []
 
 
 func _places_at(spot: Vector2) -> Array:

@@ -167,6 +167,8 @@ func limits_where() -> void:
 	check(battle.s.groups[mine].owner == "story" and battle.s.groups[theirs].owner == "player" and battle.s.groups[theirs].seat == "boss", "whose they are goes by the place")
 	check(act(2, squad([200, 0]).merged({"owner": "ai"})).ok and battle.s.groups.values()[-1].owner == "player", "and not by what the window says")
 	check(left() == [0, 50], "three paid")
+	battle.s.seats.god.gods_eye.can.well["places"] = ["farm"]
+	check(act(2, {"a": "heal", "who": ["alpha"]}).ok, "healing works anywhere")
 
 
 func limits_uses_and_waits() -> void:

@@ -3474,6 +3474,11 @@ func _what_can_happen() -> Dictionary:
 	_walked.clear()
 	for n in _m.falling:
 		can["add " + n] = true
+	# What Gods Eye View pays with, if it has limits (docs/gods-eye.md). It goes down and comes back without any step that says so.
+	for one in [s] + _part("seats").values():
+		if one.get("gods_eye") is Dictionary:
+			for n in one.gods_eye.get("resources", {}):
+				can["add " + n] = true
 	for run in _m.runs:
 		_add_steps(can, _events_[run.event].do, {}, true)
 	var before := -1

@@ -1878,7 +1878,6 @@
     },
     "example": ["units", "messages"],
     "limits": {
-      "soon": true,
       "about": "Instead of `\"yes\"` or a list, `gods_eye` can be an object with limits, in a scenario or in a role. Whoever has it can do only what stands under `can`, for the price that stands there. Everything else isn't shown. Looking around is always possible. In a scenario the limits are for everybody together who has Gods Eye View without a role for it.",
       "resources": {
         "about": "`resources`: what can run out, at most 4. The name of each is a number in `values`, with `least` 0: its `start` is there at first, and its `most` is all that can be had at once. So steps give and take with `add`, conditions ask for it, and texts show it.",

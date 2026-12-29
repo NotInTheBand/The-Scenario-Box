@@ -1231,46 +1231,7 @@ Gods Eye View: whoever plays alone, or the host of a lobby, can change the runni
 
 An example: `"gods_eye": ["units", "messages"]`
 
-### Difficulty
-
-The player, in a lobby the host, picks one of three levels. Every scenario has them, and a value `difficulty` that tells which it is. `difficulty` in a scenario says what easy and hard change, in percent, for `ours` (the side that players lead) and `theirs`: every field of a unit type that is a percentage. A level that isn't there changes what `usual` says. `normal` is the battle as made. `begins` names the first choice. `"difficulty": "none"` leaves only normal, and so do players on both sides.
-
-| Level | Meaning | What it changes by itself |
-| --- | --- | --- |
-| `easy` | Our side takes more, and the enemy shoots worse and reacts later | `{"ours": {"health": 130, "nerve": 130}, "theirs": {"accuracy": 75, "reaction": 75}}` |
-| `normal` | The battle as its maker built it | Nothing, ever |
-| `hard` | The enemy shoots better, reacts faster and holds out longer | `{"theirs": {"accuracy": 130, "reaction": 130, "nerve": 120}}` |
-
-An example: `{"easy": {"ours": {"health": 150}}, "hard": {"theirs": {"accuracy": 140, "health": 120}}, "says": {"hard": "Their guns are better, and a second truck comes"}}`
-
-- A value of your own can't be called `difficulty`, and no step can change it.
-- `"hard": {}` changes nobody. That is right if only groups and events differ, with `"with": { "difficulty": "hard" }` and `{ "value": "difficulty", "equals": "hard" }`.
-- `says` tells the player what is different on a level. It changes nothing by itself.
-
-### Kinds of sounds
-
-The `kind` of an entry in `sounds`. It fills in what the entry leaves out.
-
-| `kind` | Meaning | `loudness` | `reach` | `carries` | `vary` | Heard at once |
-| --- | --- | --- | --- | --- | --- | --- |
-| `steps` | Somebody walks, runs or crawls. | 45 | 30 | 4 | 8 | 4 |
-| `voice` | A call or a scream, nothing that the story needs. | 80 | 60 | 15 | 0 | 4 |
-| `creature` | An animal or a monster. | 75 | 80 | 10 | 10 | 5 |
-| `door` | A door, a gate, a shutter. | 60 | 40 | 8 | 4 | 3 |
-| `thing` | Something falls or clatters. | 55 | 50 | 8 | 6 | 4 |
-| `breaking` | Glass, wood or a wall breaks. | 85 | 120 | 25 | 6 | 4 |
-| `shot` | A shot or a burst. | 100 | 600 | 60 | 4 | 6 |
-| `blast` | An explosion. | 100 | 1500 | 150 | 5 | 4 |
-| `engine` | A car, a generator. | 70 | 200 | 40 | 0 | 4 |
-| `alarm` | A siren, a horn, a bell. | 80 | 400 | 120 | 0 | 2 |
-
-### Short lists
-
-- **Where sounds are heard from, `hear_from`:** `camera`: From where the player looks, the usual. `own`: From the `person` of the player's seat, with marks around them for sounds with a `kind`. Players can switch it off.
-- **Owner of a group:** `story`: Does what the events order, and defends itself. `ai`: The game's AI leads it. `player`: The player whose seat it has. `frozen`: Doesn't move or react.
-- **Who leads a side, `led_by`:** `players`: People, by seat. `story`: The events. `ai`: The game's AI leads every group without another owner.
-- **What a scenario `needs`:** `bases`: Bases and buying. `fog`: Fog of war.
-- **Sizes:** small, medium, large. **Inks:** blue, red, black.
+#
 
 ### Limits
 

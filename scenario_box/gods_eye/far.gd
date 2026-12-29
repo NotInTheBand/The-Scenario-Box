@@ -26,7 +26,7 @@ const AGAIN_WITHIN := 10.0                # that long a second press takes a ste
 const HERE_NOW := ["units", "control"]    # what this window can do so far. The rest needs the mission, see `story`
 
 var way                                   # online/way_window.gd
-var battle: Battle                        # these three answer what the screens ask past the door
+var battle: OurBattle                        # these three answer what the screens ask past the door
 var units: Units
 var story = null                          # triggers come later
 var field: RefCounted                     # game/field.gd of this window
@@ -77,10 +77,10 @@ func setup(way_, field_: RefCounted, land, load_part_: Callable, words_list_: Di
 	if _pieces == null or _actions == null or parcel == null:
 		return false
 	_shown = parcel.shown
-	battle = Battle.new()
+	battle = OurBattle.new()
 	battle.far = self
 	battle.land = land
-	units = Units.new()
+	units = OurUnits.new()
 	units.far = self
 	var sets = load_part.call("gods_eye/units.gd")
 	units.all_sets = sets.SETS if sets is GDScript else {}
@@ -570,7 +570,7 @@ func _notification(what: int) -> void:
 # --- What stands for the battle -------------------------------------------------------------------
 
 ## What the 3D view and the screens ask of game/battle.gd.
-class Battle extends RefCounted:
+class OurBattle extends RefCounted:
 	var far
 	var land
 	var _teams: Dictionary:
@@ -591,7 +591,7 @@ class Battle extends RefCounted:
 
 
 ## What they ask of gods_eye/units.gd.
-class Units extends RefCounted:
+class OurUnits extends RefCounted:
 	const GROUP := &"scenario_group"          # the mark by which the 3D view knows whose man somebody is
 	var far
 	var groups := {}                          # name -> as `group_of` in battle.gd

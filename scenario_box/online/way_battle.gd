@@ -28,10 +28,12 @@ signal went(who: int)                # nobody can say more: without `left` befor
 var line_script: GDScript            # way_line.gd
 var wire                             # game/wire.gd or one like it, null without a cable
 var who_is: Callable                 # (id, own: bool) -> {"seat", "side", "name", "leader"}, or {} for somebody who isn't in the battle
+var word := ""                       # if there is one, whoever `who_is` calls the leader has to begin with it (`word` in way_window.gd)
 var log_line := Callable()
 var clock := func() -> float: return Time.get_ticks_msec() / 1000.0      # real time, because a battle can run slower or faster
 
 var _on := false
+var _refused := false
 var _battle := 0                     # another number for each battle
 var _doors := {}                     # part -> Callable
 var _ears := {}
@@ -430,7 +432,13 @@ func _hello(peer: int, b: PackedByteArray) -> void:
 		no[line_script.HEAD] = SPEAKS
 		return wire.send(peer, no, true)
 	var id: int = here[peer]
-	if who_is.call(id, false).is_empty():        # not in the battle yet. They ask again
+	var they: Dictionary = who_is.call(id, false)
+	if they.is_empty():                          # not in the battle yet. They ask again
+		return
+	if word != "" and they.get("leader") == true and b.slice(line_script.HEAD + 1).hex_encode() != word:
+		if not _refused:
+			_refused = true
+			_note("Somebody wanted to be the player's window and didn't know the word for this battle. They aren't let in.")
 		return
 	var one := _one(peer, id)
 	if not _lines.has(peer) or _lines[peer].line.number != number:

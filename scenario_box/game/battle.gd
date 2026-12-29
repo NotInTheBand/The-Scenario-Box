@@ -85,6 +85,7 @@ var _is_second := false          # this is that program
 var _far: Node                   # second_window.gd, once a battle ran in a second program
 var _then := ""                  # what comes after leaving it
 var _more_to_play := {}          # a start that comes after leaving it
+var _word := ""
 var match_begins := Callable()       # with others: () -> second_match.gd for a battle in a second program, from online.gd
 var _match                           # the last one of these
 var others_in := Callable()      # with others: whether everybody is in, or nobody waits any longer
@@ -307,7 +308,8 @@ func start(message: Dictionary) -> void:
 	var away := [false]
 	var elsewhere := Callable()
 	if _may_be_apart():
-		var hand := {"start": _plain_start()}
+		_word = Crypto.new().generate_random_bytes(8).hex_encode()          # for this battle only, see way_battle.gd
+		var hand := {"start": _plain_start(), "word": _word}
 		var others = _start.get("others")
 		var there = match_begins.call() if others is Array else null
 		if there != null:
@@ -383,6 +385,7 @@ func _go_apart() -> void:
 	_then = ""
 	_more_to_play = {}
 	_paused = get_tree().paused
+	_far.word = _word
 	_far.begin(_s, second, _match if _start.get("others") is Array else null)
 	field.is_guest()
 	for message in _seats:               # somebody came or went meanwhile

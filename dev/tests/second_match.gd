@@ -7,6 +7,8 @@ const HOME := "res://scenario_box/"
 const HOST := 76561198000000001          # as long as a real one, because that is where whole numbers get lost
 const FRIEND := 76561198000000002
 
+const WORD := "00112233445566ff"
+
 class Catcher extends Logger:
 	var errors := []
 	func _log_error(_f, file, line, code, rationale, _e, _t, _b) -> void:
@@ -151,6 +153,7 @@ func _match() -> void:
 	mouth.setup(_load, func(): return b)
 	var here: Node = _load("online/second_window.gd").new()
 	here.guest = Guest.new()
+	here.word = WORD
 	here.listen(mouth)
 	here.log_line = func(text: String) -> void: print("  note: " + text)
 	var told := []
@@ -168,7 +171,7 @@ func _match() -> void:
 			here._process(0.05)
 			friend.tick(0.05)
 			net.arrive()
-	there.prepare({"start": {"seat": "boss", "others": ["mate"]}, "people": given, "me": str(HOST)})
+	there.prepare({"word": WORD, "start": {"seat": "boss", "others": ["mate"]}, "people": given, "me": str(HOST)})
 	_is(battle.second.team_of.call(FRIEND) == 1 and battle.second.team_of.call(HOST) == 0 and battle.second.team_of.call(3) == -1, "everybody gets the side of their role, a stranger none")
 	battle.second.window = true
 	here.begin({}, null, box)

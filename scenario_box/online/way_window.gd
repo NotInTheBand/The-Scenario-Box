@@ -34,6 +34,8 @@ var _knock := 0.0
 var _heard := []                     # packets since the last tick
 var _of := 0                         # the number of the battle, 0 before the first welcome
 var _token := PackedByteArray()
+var _had_word := false
+var word := ""                       # 8 bytes as text: what the battle in a second program wants to hear from its own window. "" for any other
 var _count := 0
 var _open := {}                      # n -> {"what", "with", "done", "age", "sent", "busy", "at"}. `sent`: its number on the line, 0 before that
 var _sent := 0                       # counts those. Something that is tried again gets a new one, so the order stays
@@ -51,6 +53,10 @@ var _shut := {}                      # boards that we may not see
 
 
 func _init() -> void:
+	_make_token()
+
+
+func _make_token() -> void:
 	_token.resize(8)
 	_token.encode_u32(0, randi())
 	_token.encode_u32(4, randi())
@@ -59,6 +65,11 @@ func _init() -> void:
 ## `battle`: way_battle.gd if it is in this process. Otherwise the wire leads there.
 func begin(battle = null) -> void:
 	end()
+	if word.length() == 16:
+		_token = word.hex_decode()
+	elif _had_word:                      # that one was for its battle alone
+		_make_token()
+	_had_word = word.length() == 16
 	_battle = battle
 	_on = true
 	_knock = 0.0

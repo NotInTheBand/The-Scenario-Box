@@ -5,7 +5,6 @@ extends Node
 ## that one is told what battle.gd says: it passes on to each of them what is for them (second_match.gd).
 
 const FROM_WINDOW := ["begin", "save", "answer", "skip", "call", "pace", "music_ran", "seat"]     # what battle.gd may hear from there
-const LONG := 330.0                  # seconds for the map and the window, before it is given up
 const CLOCK := 0.1                   # seconds between two words about the time
 
 var battle                           # battle.gd
@@ -23,7 +22,6 @@ var _here := false                   # the window is there, and the battle has b
 var _begun := false                  # and everybody else is in, or isn't waited for any longer
 var _kept := []                      # what was said before the window was there
 var _waits := false
-var _waited := 0.0
 var _next := 0.0
 var _may_save := false
 var _said := []                      # what the window's pause page shows of the talks, for a save
@@ -44,7 +42,8 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
 
-# Alone, whoever is connected to this program is its one window: the game lets nobody else in.
+# Alone, whoever is connected to this program is its one window. The game listens to this PC alone, and the way takes nobody for it who
+# doesn't know the word for this battle (`word` in way_battle.gd). If none ever comes, the game ends this program after four minutes.
 func _who_is(id, own: bool) -> Dictionary:
 	if match_ != null:
 		return match_.who_is(id, own)
@@ -60,6 +59,10 @@ func battle_begins(way_, _scenario: Dictionary) -> void:
 
 ## Before the game loads the map: what the window handed over (second.gd).
 func prepare(hand: Dictionary) -> void:
+	# Without the word for this battle nobody is its window, also not if there is none.
+	way.word = str(hand.get("word", ""))
+	if way.word.length() != 16:
+		way.word = "none"
 	_start = hand.get("start", {}) if hand.get("start") is Dictionary else {}
 	if match_ != null and hand.get("people") is Dictionary:
 		match_.take(hand.people)

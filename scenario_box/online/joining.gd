@@ -56,8 +56,10 @@ func begin_battle(scenario: Dictionary, who_is: Callable, own_window := true) ->
 
 
 ## The battle is in another process: a friend's, or the second program beside this one.
-func begin_window(scenario: Dictionary) -> void:
+## `word`: only for the battle in the second program, which takes nobody else for its window.
+func begin_window(scenario: Dictionary, word := "") -> void:
 	end()
+	window.word = word
 	window.wire = _new_wire.call()
 	_begin_window(scenario, null)
 

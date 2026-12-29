@@ -162,7 +162,8 @@ func _marks() -> Dictionary:
 	var s: Dictionary = _reader.scenarios[scenario]
 	var sides := {}
 	for seat in s.get("seats", {}).values():
-		sides[seat.get("side", "")] = true
+		if seat.get("side", "") != "":
+			sides[seat.side] = true
 	var seats := mini(s.get("seats", {}).size(), cast.MOST_PLAYERS)      # there may be more roles, but not more players
 	return {"sbx": RULES, "sbx_id": _parcel.id, "sbx_scenario": scenario, "sbx_title": _parcel.title, "sbx_print": _parcel.print.left(16), "sbx_seats": str(seats),
 		"sbx_kind": "versus" if sides.size() > 1 else "together", "sbx_about": parcels.shown(_reader.words(s.get("about", "")), ABOUT),
@@ -588,7 +589,7 @@ func _in_words(s: Dictionary) -> Array:
 	var types: Dictionary = _reader.pack.get("unit_types", {}).merged(s.get("unit_types", {}), true) if _reader != null else {}
 	for n in s.get("seats", {}):
 		var x: Dictionary = s.seats[n]
-		var one := {"seat": n, "side": str(x.get("side", "")), "side_name": parcels.shown(str(x.get("side", "")).capitalize(), 30), "about": [], "choices": [], "empty": "other",
+		var one := {"seat": n, "side": str(x.get("side", "")), "side_name": parcels.shown(str(x.get("side", "")).capitalize(), 30), "about": [], "choices": [], "empty": "above" if x.get("side", "") == "" else "other",
 			"picture": "", "face": false, "unit": ""}
 		for key in ["name", "kind", "troops", "wins", "strong", "weak"]:
 			one[key] = _reader.words(x.get(key, "")).left(MOST_READ)
@@ -684,7 +685,7 @@ func pick_by_host(yes: bool) -> void:
 # The side of a role counts (`team_for`), not the game's own seat. But the game's own pages show its seats, so everyone's Box
 # takes a free one on the side of their role while there is one: the game has three on each side.
 func _sit() -> void:
-	if running or not _people.has(lobby.me()) or _is_in_place(lobby.me()) or cast.role_of(lobby.me()) == "":
+	if running or not _people.has(lobby.me()) or _is_in_place(lobby.me()) or cast.side_of(cast.role_of(lobby.me())) == "":
 		return
 	var taken: Array = _people.values().map(func(p): return p.seat)
 	for seat in lobby.seats():
@@ -702,7 +703,7 @@ func _is_in_place(id: int) -> bool:
 ## The side on which the game has to have this person in the match, from 0 on. Their role decides, whatever seat the game gave them.
 func team_for(id: int) -> int:
 	var role_: String = cast.role_of(id)
-	return cast.team_of(role_) if role_ != "" else cast.team_to_watch(_team(_people.get(id, {}).get("seat", "")))
+	return cast.team_of(role_) if cast.side_of(role_) != "" else cast.team_to_watch(_team(_people.get(id, {}).get("seat", "")))
 
 
 static func _team(game_seat: String) -> int:
@@ -746,12 +747,13 @@ func _host_plays() -> Dictionary:
 		return {"how": "against", "side": eye.side_in_question(), "side_name": parcels.shown(eye.side_in_question().capitalize(), 30)}
 	var sides := {}
 	for r in _roles:
-		sides[r.side] = r.side_name
+		if r.side != "":
+			sides[r.side] = r.side_name
 	var mine: String = seat_of(lobby.host())
 	for r in _roles:
-		if r.seat == mine and sides.size() > 1 and (role == "host" or eye.on().is_empty()):
+		if r.seat == mine and r.side != "" and sides.size() > 1 and (role == "host" or eye.on().is_empty()):
 			return {"how": "against", "side": r.side, "side_name": r.side_name}
-	return {"how": "above" if mine == "" and not _roles.is_empty() else "with", "side": "", "side_name": ""}
+	return {"how": "above" if (mine == "" or cast.side_of(mine) == "") and not _roles.is_empty() else "with", "side": "", "side_name": ""}
 
 
 func _look_at_eye() -> void:

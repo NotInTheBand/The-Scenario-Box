@@ -1455,6 +1455,35 @@ func test_roles_from_above() -> void:
 	check(not o[0].found.any(func(f): return f.where.begins_with("seats") or f.where.begins_with("sides")), "alone in a battle to watch: %s" % [o[0].found.map(func(f): return [f.where, f.text])])
 
 
+# Somebody who leads only from above is on no side: they decide nothing for those who play, lose nothing and win nothing.
+func test_who_leads_from_above_in_a_battle() -> void:
+	var god := {"seats": {"god": {"side": "", "name": "God", "gods_eye": "yes"}}}
+	var all := {"seats": {"one": "player", "two": "player", "god": "player"}, "host": "god"}
+	var p := play(ask("everyone").merged(god), all).run(5)
+	same(p.shown("ask")[0].seats, ["one", "two"], "a question to everyone is for those with a side")
+	p = play(ask("god").merged(god), all).run(5)
+	same(p.shown("ask")[0].seats, ["god"], "unless they are asked by name")
+	var alone := {"seats": {"one": "empty", "two": "empty", "god": "player"}, "host": "god"}
+	p = play(ask("everyone").merged(god), alone).run(5)
+	same(p.shown("ask")[0].seats, ["god"], "or nobody else is there")
+	var nobody := {"us": {"side": "west", "units": ["rifles"], "at": "farm", "owner": "player"}}
+	p = play({"groups": nobody}.merged(god), alone).run(3)
+	check(p.orders("owner").filter(func(m): return m.group == "us").all(func(m): return m.who != "player"), "men of a side without players aren't theirs: %s" % [p.orders("owner")])
+	p.f.men("us", 0); p.f.men("more", 0); p.run(20)
+	same(p.shown("end").size(), 0, "with nobody but them no side is wiped out")
+	p = play(god, all).run(3)
+	p.f.men("us", 0); p.f.men("more", 0); p.run(20)
+	same(p.shown("end").map(func(m): return [m.result, m.has("nobody_left")]), [["lost", true]], "with others it's lost as always")
+	check(not p.shown("end")[0].get("results", {}).has(""), "and no result for no side")
+	p = play(god, all).run(30)
+	var before: int = p.shown("card").size()
+	p.e.hear({"m": "seat", "seat": "god", "state": "empty"}); p.run(2)
+	same(p.shown("card").size(), before, "nobody hears that their men have a new leader")
+	# A battle to watch: no side is led by people.
+	p = play({"sides": {"west": {"led_by": "ai"}, "east": {"led_by": "ai"}}, "events": {"e": {"when": {"after": "0:05"}, "do": [{"end": "won"}]}}}.merged(god), alone).run(10)
+	same(p.shown("end").size(), 1, "a battle between two AIs begins and ends")
+
+
 # Checks with one thing changed. Gives the scenario as it was, to put back.
 func _changed(reader, spot: String, value, n := "ridge") -> Dictionary:
 	var before: Dictionary = reader.scenarios[n]

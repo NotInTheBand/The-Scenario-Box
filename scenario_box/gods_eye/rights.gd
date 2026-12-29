@@ -26,6 +26,12 @@ static func allowed(scenario: Dictionary) -> Array:
 	return PARTS.duplicate() if said is String and said == "yes" else []
 
 
+## What a role has by itself (`gods_eye` in `seats`), whatever the scenario lets the host do. Mostly nothing.
+static func of_role(scenario: Dictionary, seat: String) -> Array:
+	var role = scenario.get("seats", {}).get(seat, {})
+	return allowed(role) if role is Dictionary and role.has("gods_eye") else []
+
+
 ## {"on", "why": for the player if it is off, "may": parts, "alone", "can_ask": the others could be asked now, "commander": an
 ## AI program may lead units, too, "can_ask_commander": the others could be asked about that}
 func now() -> Dictionary:
@@ -42,7 +48,8 @@ func now() -> Dictionary:
 	if scenario.is_empty():
 		out.why = "Gods Eye View works in a running scenario."
 		return out
-	var may := allowed(scenario)
+	var of_mine := of_role(scenario, _mode.battle.own_seat()) if _mode != null and _mode.battle.has_method("own_seat") else []
+	var may := allowed(scenario) if of_mine.is_empty() else of_mine
 	var agreed := true
 	var can_ask := false
 	if online != null and online.is_playing():

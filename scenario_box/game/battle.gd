@@ -718,7 +718,7 @@ func _look_at_own() -> void:
 	var all := _groups.keys().filter(func(n: String) -> bool: return _groups[n].side == side or side == "" and may_lead(n, seat))
 	# Those of others, or that the player only finds later, count only if there is nobody else.
 	var own := all.filter(func(n: String) -> bool: return may_lead(n, seat) or seat != "" and _groups[n].seat == seat)
-	for some in [own, all]:
+	for some in [own, all, _groups.keys() if side == "" else []]:
 		var units := []
 		for n in some:
 			units.append_array(field.able(_units(n)))
@@ -1749,8 +1749,8 @@ func _may_lead(u) -> bool:
 ## So a host without a role, who only leads from above, can't take anybody's units in their own view.
 func may_lead(n: String, seat: String) -> bool:
 	var g: Dictionary = _groups[n]
-	if not _open_to_players(g):
-		return false
+	if not _open_to_players(g) or _s.get("seats", {}).get(seat, {}).get("side") == "":
+		return false                       # a role on no side leads only from above
 	return g.seat in ["", seat] or not _start.has("others")
 
 

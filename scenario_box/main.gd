@@ -47,6 +47,7 @@ var _parts := {}
 var _playing := {}         # the entry that is being played
 var _next := {}                   # where "Next" on the closing screen leads, from `next_mission` in library.gd
 var _reader: RefCounted
+var _to_above := false     # the battle that comes begins in Gods Eye View
 var _to_start := {}        # the start that waits until its pack is checked
 var _to_choose := []       # pack and scenario that the manager asked for, until they are in the list
 var _unknown := {}
@@ -407,6 +408,8 @@ func _process(seconds: float) -> void:
 	if _next_wish <= 0.0:
 		_next_wish = 1.0
 		_hear_manager()
+	if _to_above and battle.is_ == battle.Is.RUNNING and eye != null and eye.rights != null:
+		_go_above()
 	if screens.together_is_open() and menu.menu_is_back():
 		screens.close_together()
 	if screens.page_is_open() and menu.menu_is_back():
@@ -1208,7 +1211,7 @@ func _start(message: Dictionary) -> void:
 		_playing["slot"] = slot
 		_playing["notes"] = note.get("notes") == true
 		return battle.hear(_playing)
-	if not _playing.has("seat"):
+	if not _reader.scenarios[message.scenario].get("seats", {}).has(_playing.get("seat")):
 		_playing["seat"] = library.first_seat(_reader.scenarios[message.scenario])
 	if not _playing.has("others") and not _playing.has("campaign"):
 		_playing.merge(library.campaign().start_of(library.id_of(message.pack), _reader, message.scenario))
@@ -1360,6 +1363,9 @@ func _told(message: Dictionary) -> void:
 		"problem":
 			_problem(message)
 			return
+	if message.m in ["ready", "continued"]:
+		var role: Dictionary = battle.scenario().get("seats", {}).get(str(_playing.get("seat", "")), {})
+		_to_above = not _playing.has("guest") and role.has("gods_eye") and role.get("side", "") == ""
 	if message.m == "end" and _was_helped():
 		message = message.merged({"helped": true})
 	if not online.pass_on(message, str(_playing.get("seat", "")), battle.scenario().get("seats", {})):
@@ -1367,6 +1373,15 @@ func _told(message: Dictionary) -> void:
 	if not screens.show(message.merged(own)) and not _unknown.has(message.m):
 		_unknown[message.m] = true
 		_note("The screens don't know the message \"%s\"." % message.m)
+
+
+# Whoever has a role that is on no side has nothing else to do in the battle, so it begins up there.
+func _go_above() -> void:
+	_to_above = false
+	if not eye.is_open() and eye.rights.now().on:
+		var why: String = eye.open()
+		if why != "":
+			screens.tell_briefly(why)
 
 
 func _was_helped() -> bool:

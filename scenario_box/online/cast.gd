@@ -44,14 +44,23 @@ func role_of(id: int) -> String:
 	return ""
 
 
+func side_of(role: String) -> String:
+	return str(_seats.get(role, {}).get("side", ""))
+
+
+# The role that its maker meant for the host. Somebody else has it only if the host gives it to them.
+func _is_hosts(role: String) -> bool:
+	return is_same(_seats.get(role, {}).get("host"), true)
+
+
 func team_of(role: String) -> int:
 	return _teams.get(str(_seats.get(role, {}).get("side", "")), 0)
 
 
 ## The side on which somebody without a role watches: `wished` if somebody plays there, otherwise the first where somebody does.
-## Never one that the AI leads, because the game would take it for a person's.
+## Never one that the AI leads, because the game would take it for a person's. Also for a role that is on no side.
 func team_to_watch(wished: int) -> int:
-	var played := roles.keys().map(team_of)
+	var played := roles.keys().filter(func(n): return side_of(n) != "").map(team_of)
 	return wished if wished in played else played[0] if not played.is_empty() else 0
 
 
@@ -127,34 +136,43 @@ func look(people: Dictionary, host: int, time: float) -> void:
 		if text != _seen.get(id, "") and time >= _next.get(id, 0.0):
 			_seen[id] = text
 			_next[id] = time + REST
-			_take(id, read_wish(text), may_pick(id, host))
+			_take(id, read_wish(text), may_pick(id, host), id == host)
 		# Nobody has to pick anything to play. But whom the host left without a role stays so.
 		if role_of(id) == "" and not _without.has(id) and (not by_host or id == host):
-			var free := _first_free()
+			var free := _first_free(id == host)
 			if free != "":
 				_put(free, id, {})
 
 
-# On the side with the fewest people, so that two who come to play against each other don't end up together.
-func _first_free() -> String:
+# On the side with the fewest people, so that two who come to play against each other don't end up together. The host's own role
+# goes to nobody else, and one that is on no side comes last.
+func _first_free(is_host: bool) -> String:
 	var best := ""
 	var least := MOST_PLAYERS
 	for n in _seats:
+		if _is_hosts(n) and not roles.has(n) and is_host:
+			return n
+	for n in _seats:
+		if _is_hosts(n) or side_of(n) == "":
+			continue
 		var there := roles.keys().filter(func(r): return team_of(r) == team_of(n)).size()
 		if not roles.has(n) and there < least:
 			best = n
 			least = there
+	for n in _seats if best == "" else {}:
+		if side_of(n) == "" and not _is_hosts(n) and not roles.has(n) and has_room(n):
+			return n
 	return best
 
 
-func _take(id: int, w: Dictionary, may: bool) -> void:
+func _take(id: int, w: Dictionary, may: bool, is_host: bool) -> void:
 	if w.is_empty():
 		return
 	var now := role_of(id)
 	if now == w.role:
 		if not roles[now].set:
 			roles[now].picks = w.picks
-	elif may and not roles.has(w.role) and has_room(w.role, id):
+	elif may and (is_host or not _is_hosts(w.role)) and not roles.has(w.role) and has_room(w.role, id):
 		roles.erase(now)
 		_put(w.role, id, w.picks)
 
@@ -184,7 +202,7 @@ func give(id: int, role: String) -> bool:
 	elif other != 0:
 		# They stay with their side if it has another role. If not, `look` finds one.
 		for n in _seats:
-			if not roles.has(n) and team_of(n) == team_of(role) and has_room(n):
+			if not roles.has(n) and side_of(n) == side_of(role) and has_room(n) and not _is_hosts(n):
 				_put(n, other, {})
 				break
 	return true
@@ -194,7 +212,7 @@ func give(id: int, role: String) -> bool:
 ## nobody to change with.
 func turns() -> String:
 	var there := _by_side().filter(func(some): return not some.is_empty())
-	if roles.size() < 2:
+	if there.reduce(func(sum, some): return sum + some.size(), 0) < 2:
 		return ""
 	return "sides" if _by_side().size() > 1 and there.all(func(some): return some.size() == there[0].size()) else "roles"
 
@@ -221,19 +239,24 @@ func turn() -> void:
 			to[old[ring[i]].id] = ring[(i + 1) % ring.size()]
 	if to.is_empty():
 		return
-	roles = {}
+	roles = roles.duplicate()
+	for n in old:
+		if to.has(old[n].id):
+			roles.erase(n)                 # the others don't turn: see `_by_side`
 	for id in to:
 		_put(to[id], id, old.get(to[id], {}).get("picks", {}))
 
 
-# The roles that somebody has, or `all`, for each side that has any roles, in the order of the scenario.
+# The roles that somebody has, or `all`, for each side that has any roles, in the order of the scenario. The host's own role and
+# those on no side aren't among them, so they stay with whoever has them when the others change.
 func _by_side(all := false) -> Array:
 	var teams := []
-	for n in _seats:
+	var turning := _seats.keys().filter(func(n): return side_of(n) != "" and not _is_hosts(n))
+	for n in turning:
 		if not team_of(n) in teams:
 			teams.append(team_of(n))
 	teams.sort()
-	return teams.map(func(team): return _seats.keys().filter(func(n): return team_of(n) == team and (all or roles.has(n))))
+	return teams.map(func(team): return turning.filter(func(n): return team_of(n) == team and (all or roles.has(n))))
 
 
 ## The host picks something inside of somebody's role.

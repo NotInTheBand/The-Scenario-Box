@@ -239,6 +239,10 @@ func limits_each_minute() -> void:
 	for i in 60:
 		battle.go_on(0.5)
 	check(left() == [24, 65], "half a minute: %s" % [left()])
+	battle.s["gods_eye"] = LIMITS
+	for i in 60:
+		battle.go_on(0.5)
+	check(left() == [24, 80], "a second one with the same resource doesn't make it faster: %s" % [left()])
 	engine.v.supplies = 99.0
 	for i in 60:
 		battle.go_on(0.5)

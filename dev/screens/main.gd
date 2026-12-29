@@ -232,6 +232,7 @@ func _menu_and_page() -> void:
 	await _manager()
 	await _notice()
 	await _no_radio()
+	await _no_dismount()
 	tester_menu.queue_free()
 
 
@@ -611,6 +612,32 @@ func _no_radio() -> void:
 	_check("hidden once, it stays away", not _shows(words["radio.off.line"]))
 	screens.close_page()
 	screens.know_radio({})
+
+
+func _no_dismount() -> void:
+	for trouble in ["missing", "off", "broken"]:
+		screens.know_dismount({"trouble": trouble, "version": "0.1.0", "address": "", "folder": "D:/Games/Defilade/mods"})
+		screens.show_page(_entries())
+		await _wait(0.1)
+		_check("the page says that Dismount is " + trouble, _shows(words["dismount.%s.line" % trouble]))
+		if trouble == "missing":
+			await _shot("5e-dismount-line")
+		await _press("radio.what")
+		_check("and what to do about that", screens._no_radio != null and _reads(words["dismount.%s.title" % trouble]))
+		await _shot("5e-dismount-" + trouble)
+		await _key(KEY_ESCAPE)
+		screens.close_page()
+	screens.know_radio({"trouble": "off"})
+	screens.show_page(_entries())
+	await _wait(0.1)
+	_check("without both, Radio is named first", _shows(words["radio.off.line"]) and not _shows(words["dismount.broken.line"]))
+	screens.close_page()
+	screens.know_radio({})
+	screens.show_page(_entries())
+	screens.know_dismount({})
+	await _wait(0.1)
+	_check("Dismount comes: the line goes, and the page says so", not screens._page.before_all.visible and _shows(words["dismount.back"]))
+	screens.close_page()
 
 
 func _manager() -> void:
@@ -1149,6 +1176,16 @@ func _sounds() -> void:
 	await _shot("25b-briefing-unheard")
 	screens.know_radio({})
 	await _wait(0.1)
+	screens.know_dismount({"trouble": "missing"})
+	_check("without Dismount a mission that doesn't use it says nothing", not screens._briefing._lack.visible)
+	screens.know_dismount({})
+	play.data.dismount = true
+	screens.know_dismount({"trouble": "missing"})
+	await _wait(0.1)
+	_check("one that uses it does", screens._briefing._lack.visible and _reads(words["dismount.missing.mission"]))
+	await _shot("25c-briefing-without-dismount")
+	screens.know_dismount({})
+	_check("until it comes", not screens._briefing._lack.visible)
 	_check("with it again it does", not _reads(words["radio.off.line"]) and screens._briefing._listen.visible)
 	screens._briefing._listen.pressed.emit()
 	await _key(KEY_ENTER)

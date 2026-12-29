@@ -140,6 +140,11 @@ def page(words):
     return "\n".join(out) + "\n"
 
 
+# In the guide for assistants one line in its table of fields says it, because there is little room.
+def vehicle_part(words):
+    return ["## Who sits in a vehicle", "", words["dismount"]["about"], ""]
+
+
 def rest(words):
     out = ["## Goals", "", "The `do` of a goal.", "", "| Word | Meaning | Also in it |", "| --- | --- | --- |"]
     out += [r.rsplit("|", 2)[0] + "|" for r in rows(words["goals"])]
@@ -152,6 +157,7 @@ def rest(words):
     out += ["## The player's radio", "", r["about"], "", "| Field in `radio` | It can be | Meaning |", "| --- | --- | --- |"]
     out += [f"| `{n}`? | {f['kind'].replace('_', ' ')}{', {} to {}'.format(f['least'], f['most']) if 'least' in f else ''} | {f['says']} |" for n, f in r["fields"].items()]
     out += ["", "An example: `\"radio\": " + json.dumps(r["example"]) + "`", ""]
+    out += vehicle_part(words)
     e = words["gods_eye"]
     out += ["## Gods Eye View", "", e["about"], "", "| Part | What the host can do with it |", "| --- | --- |", *(f"| `{n}` | {x['says']} |" for n, x in e["parts"].items())]
     out += ["", "An example: `\"gods_eye\": " + json.dumps(e["example"]) + "`", ""]

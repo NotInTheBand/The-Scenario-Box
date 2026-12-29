@@ -78,9 +78,9 @@ func _mod_init(the_api) -> void:
 	api = the_api
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	set_process(false)
-	# The game may run a battle in a second process without a window. There is nothing to do for us there.
+	# The game may run a battle in a second process without a window. We have something to do there only if it's a battle of ours.
 	if DisplayServer.get_name() == "headless" and not OS.has_environment("SCENARIO_BOX_TEST"):
-		return
+		return _run_second()
 	if not _load_parts():
 		api.log_error("A part of The Scenario Box is missing or broken. Install it again.")
 		_say_broken()
@@ -111,6 +111,10 @@ func _mod_init(the_api) -> void:
 			return "Go back from the map to the editor first."
 		return "Leave the lobby or match first." if not _playing.has("others") and (_online() or api.is_in_match()) else ""
 	battle.pack_of = _pack_of
+	# One program is what everybody gets for now. The switch is only for tests.
+	var solo: RefCounted = _part("gods_eye/solo.gd").new()
+	solo.setup(null, api, null)
+	battle.wants_second = func() -> bool: return _part("online/way_switch.gd").ON and solo.keeps_here() == ""
 	battle.said_so_far = screens.said_so_far
 	battle.music_began = screens.music_began
 	walk.may_start = _why_no_walk
@@ -131,6 +135,48 @@ func _mod_init(the_api) -> void:
 	api.get_tree().root.files_dropped.connect(_dropped)
 	health.setup(battle, online)          # and once more with Gods Eye View, see `_finish_eye`
 	set_process(true)
+
+
+# In the second program: the battle of a scenario, and nothing of ours that needs a window (docs/second-program.md).
+func _run_second() -> void:
+	if not OS.has_environment("DEFILADE_BATTLE"):
+		return
+	var starter: GDScript = _part("game/second.gd")
+	if starter.is_early():
+		# The game stands still until it knows what for, and builds the map right after that. The first thing it adds to the tree
+		# is our moment.
+		if _part("online/way_switch.gd").ON:
+			api.get_tree().node_added.connect(_look_what_for)
+		return
+	_begin_second(starter.handed())
+
+
+func _look_what_for(_node: Node) -> void:
+	var starter: GDScript = _part("game/second.gd")
+	if not starter.is_early():
+		api.get_tree().node_added.disconnect(_look_what_for)
+		_begin_second(starter.handed())
+
+
+func _begin_second(hand: Dictionary) -> void:
+	if hand.is_empty():
+		return
+	words_list = api.load_json("format/words.json", {})
+	words_list["box_version"] = str(api.load_json("mod.json", {}).get("version", ""))
+	battle = _part("game/battle.gd").new()
+	if not battle.setup(_part, words_list, api.get_game, api.get_tree()):
+		return api.log_error("A part of The Scenario Box is missing or broken. Install it again.")
+	battle.log_line.connect(func(text: String) -> void: api.log_info(text))
+	var there: Node = _part("online/second_battle.gd").new()
+	var way: RefCounted = _part("online/way_battle.gd").new()
+	way.line_script = _part("online/way_line.gd")
+	var wire: RefCounted = _part("game/wire.gd").new()
+	wire.kind = wire.WAY
+	wire.field = battle.field
+	there.setup(battle, way, wire)
+	add_child(battle)
+	add_child(there)
+	there.prepare(hand)
 
 
 # Without all of its files there is no button and no page, so the reason has to stand in the main menu itself. No part of ours
@@ -406,6 +452,7 @@ func _process(seconds: float) -> void:
 		_next_look = 0.5
 		radio.keep_room(true if (editor.is_open() and editor.window.visible) or walk.is_open() or (_above() != null and _above().is_inside()) else screens.room())
 		diary.doing(_going_on())
+		_keep_second_ahead()
 	if battle.is_ == battle.Is.IDLE and not (online.is_going() and battle.field.menu_is_up()):
 		screens.nothing_loads()
 	_no_step = _no_step + minf(seconds, 1.0) if battle.is_ == battle.Is.LOADING else 0.0
@@ -425,6 +472,14 @@ func _process(seconds: float) -> void:
 	# The game brought its menu back by itself, for example for an invitation. What isn't saved is kept.
 	if editor.is_open() and not walk.is_open() and battle.is_ == battle.Is.IDLE and menu.menu_is_back():
 		editor.close()
+
+
+# While somebody looks at the Scenarios page, the second program gets ready (docs/second-program.md).
+func _keep_second_ahead() -> void:
+	if (screens.page_is_open() and not editor.is_open() and not _online() or battle.is_ == battle.Is.LOADING) and battle.wants_second.call():
+		battle.second.keep_ahead()
+	else:
+		battle.second.forget_ahead()
 
 
 # An invitation can lead straight into a match, without the menu in between. Nothing of ours may lie over it.

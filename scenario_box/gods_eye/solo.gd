@@ -45,6 +45,21 @@ func look(works: bool) -> Dictionary:
 	return {"state": "window", "names": "", "can": can}
 
 
+## What keeps the battle of a scenario in this window: "" for nothing, or the reason, for our notes. The player's choice in
+## DefiladeSE counts, and so does another mod that hasn't said that it copes with a second program. The one for the Box itself is
+## about Gods Eye View in a skirmish, so it doesn't count here.
+func keeps_here() -> String:
+	if not can_choose():
+		return "This DefiladeSE or this game has no second program to choose."
+	var mode: String = _api.get_se().get_battle_process_mode()
+	if mode == "two":
+		return ""
+	if mode == "one":
+		return "The player chose one program in DefiladeSE."
+	var names := _others(true)
+	return "" if names.is_empty() else "These mods keep it in one program: " + ", ".join(names)
+
+
 ## The player's choice for all skirmishes alone from now on: with Gods Eye View, or in the second program.
 func choose(view: bool) -> void:
 	if not can_choose():
@@ -71,9 +86,9 @@ func choose(view: bool) -> void:
 
 
 # Who else keeps the battle in this window, by the names that players know.
-func _others() -> Array:
+func _others(but_packs := false) -> Array:
 	var se = _api.get_se()
-	return se.get_mods_needing_one_process().filter(func(id) -> bool: return str(id) != _api.mod_id).map(func(id) -> String:
+	return se.get_mods_needing_one_process().filter(func(id) -> bool: return str(id) != _api.mod_id and not (but_packs and _is_only_a_pack(str(id)))).map(func(id) -> String:
 		var about = _mod(str(id)).get("manifest")
 		var name_ = about.get("name") if about is Dictionary else null
 		return (name_ if name_ is String and name_ != "" else str(id)).left(40))

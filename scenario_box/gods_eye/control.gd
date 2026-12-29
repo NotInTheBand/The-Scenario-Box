@@ -545,7 +545,7 @@ func _hand_to(n: String, to: String, order := {}, seat := "", lend := false) -> 
 	if to == "player":
 		if not _is_led_by_people(_side_of(n)):
 			return "Nobody plays on the side of \"%s\"." % _title(n)
-		if seat != "" and mode.battle.scenario().seats[seat].side != _side_of(n):
+		if seat != "" and mode.battle.scenario().seats[seat].get("side", "") != _side_of(n):
 			return "\"%s\" is on another side than this player." % _title(n)
 		if seat == "":
 			seat = _seat_needed(n, now)

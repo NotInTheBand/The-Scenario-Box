@@ -13,6 +13,7 @@ signal changed                                  # somebody did something: the bo
 
 var mode                                  # gods_eye/mode.gd
 var history
+var gate                                 # gate.gd: what other windows may ask for. Without it only the one at the battle can do anything
 var log := []                             # {"t", "text"}: what everybody with the mode reads
 var acting = OWN                          # who is changing something at this moment
 var name_of: Callable                     # (who) -> name. This and the next two can be set. By themselves they say what the way says
@@ -32,6 +33,13 @@ var _asked := {}                          # who -> the step about which they wer
 func setup(mode_, actions: GDScript, history_) -> void:
 	mode = mode_
 	_actions = actions
+	var gate_script = mode.load_part.call("gods_eye/gate.gd")
+	if gate_script != null:
+		gate = gate_script.new()
+		var parcel = mode.load_part.call("send/parcel.gd")
+		if parcel != null:
+			clean = parcel.shown
+		gate.setup(actions, clean, mode.battle.scenario)
 	history = history_
 	var people := _people              # and not `self`, or it would hold itself for ever
 	name_of = func(who: int) -> String: return str(people.get(who, {}).get("name", "Player %d" % (who + 1)))
@@ -50,8 +58,16 @@ static func _newest(one: String, m) -> String:
 	return m.units.hand.newest(one) if m.units != null and m.units.get("hand") != null else one
 
 
+## In each step of the battle.
+func tick(seconds: float) -> void:
+	if gate != null:
+		gate.tick(seconds)
+
+
 ## A new battle.
 func begin() -> void:
+	if gate != null:
+		gate.begin()
 	history.begin()
 	_asked = {}
 	_without = {}
@@ -104,8 +120,27 @@ func _met(who: Dictionary) -> void:
 # --- Requests from a window ----------------------------------------------------------------------
 
 ## A request, as another window sends it: "in", "out", "act", "undo", "redo", "take_back", "fits", "idle", "why_not". Everything in
-## `with` may be anything. Always an answer: {"ok": true, ...} or {"ok": false, "code", "why"}.
+## `with` may be anything. Always an answer: {"ok": true, ...} or {"ok": false, "code", "why"}. What it cost the battle comes out of
+## the purse of whoever asked (gate.gd), also if it was refused.
 func hear(who: int, what: String, with: Dictionary) -> Dictionary:
+	if who == OWN:
+		return _hear(who, what, with)
+	if gate == null:
+		return _no("Only the host can use Gods Eye View in this battle.", "not_yours")
+	if not what in ["in", "out"] and not is_leader.call(who) and gate.left(who) <= 0.0:
+		return _no("The battle is still busy with what you asked for. Try again in a moment.", "busy")
+	var from := Time.get_ticks_usec()
+	var out := _hear(who, what, with)
+	gate.took(_person(who), (Time.get_ticks_usec() - from) / 1000000.0)
+	return out
+
+
+# As the gate wants to know them.
+func _person(who: int) -> Dictionary:
+	return {"who": who, "seat": seat_of(who), "side": side_of(who), "leader": is_leader.call(who)}
+
+
+func _hear(who: int, what: String, with: Dictionary) -> Dictionary:
 	if what == "out":
 		go_out(who)
 		return {"ok": true}
@@ -126,12 +161,10 @@ func hear(who: int, what: String, with: Dictionary) -> Dictionary:
 	match what:
 		"act":
 			var action = with.get("action")
-			var wrong: String = _actions.wrong(action)
-			if wrong == "" and who != OWN:
-				wrong = _actions.not_from_outside(action, mode.battle.scenario())
-			if wrong != "":
-				return _no(wrong, "wrong")
-			return _outside(act(who, action if who == OWN else _taken_in(action)))
+			if who == OWN:
+				return _outside(act(who, action)) if action is Dictionary else _no("There is no such action.", "wrong")
+			var said: Dictionary = gate.look(_person(who), action, may.may)
+			return _outside(act(who, _taken_in(said.action))) if said.ok else said
 		"undo", "redo":
 			return _outside(turn(who, what == "redo", _whole(with.get("step")), with.get("anyway") == true))
 		"take_back":
@@ -168,7 +201,7 @@ static func _outside(done: Dictionary) -> Dictionary:
 	return out
 
 
-# The numbers that are the same everywhere become the battle's own, and texts lose what nobody can see.
+# The numbers that are the same everywhere become the battle's own. Only after the gate, which lets none of those through.
 func _taken_in(x, key := ""):
 	if x is Dictionary:
 		var out := {}
@@ -177,12 +210,10 @@ func _taken_in(x, key := ""):
 		return out
 	if x is Array:
 		return x.map(func(v): return _taken_in(v, key))
-	if x is String and x.begins_with("@") and key in ["who", "vehicle"]:
+	if x is String and x.begins_with("@") and key in ["who", "vehicle", "near"]:
 		var number: String = x.substr(1)
 		var one = by_number.call(int(number)) if number.is_valid_int() and number.length() < 10 else null
 		return mode.units.hand.number(one) if is_instance_valid(one) and mode.units != null else "#0"
-	if x is String and not key in ["who", "vehicle", "units"]:
-		return clean.call(x, 600)
 	return x
 
 

@@ -126,36 +126,6 @@ static func _rights_of(steps: Array) -> Array:
 	return out.keys()
 
 
-## Only undo uses these. A window that sends one could write over what somebody else has made.
-const INSIDE := {"place": ["name", "was", "people"], "arrive": ["gone", "names", "were"], "put": ["back"], "board": ["again"], "person": ["person"], "split": ["name"], "unqueue": ["back"], "own": ["order"]}
-## And these only the player at the battle itself does: one writes a file there, the other holds up everybody.
-const ONLY_THERE := ["keep", "time"]
-const NEW := "new_"               # how a window calls what it brings along. The battle gives it a name of its own
-const MADE := {"trigger": ["events", "event"], "place_mark": ["places", "place"], "goal": ["goals", "goal"]}
-
-
-## Why an action that `wrong` lets through can't come from another window. "" if it can.
-static func not_from_outside(action: Dictionary, scenario: Dictionary) -> String:
-	if action.a == "many":
-		for x in action.actions:
-			var why := not_from_outside(x, scenario)
-			if why != "":
-				return why
-		return ""
-	if action.a in ONLY_THERE:
-		return "Only the host can do that."
-	for key in INSIDE.get(action.a, []):
-		if action.has(key):
-			return "\"%s\" in \"%s\" isn't for others to say." % [key, action.a]
-	if MADE.has(action.a) and action.has("name") and not scenario.get(MADE[action.a][0], {}).has(action.name):
-		return "This isn't there any more."
-	for part in action.get("with", {}):
-		for n in action["with"][part]:
-			if not n.begins_with(NEW):
-				return "What comes along has to be called \"%s...\"." % NEW
-	return ""
-
-
 static func is_list(v) -> bool:
 	return _fits(v, "units")
 

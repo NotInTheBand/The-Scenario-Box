@@ -797,7 +797,7 @@ func _owner_for(side: String) -> String:
 	match battle.scenario().sides[side].get("led_by"):
 		"ai":
 			return "ai"
-		"players" when battle.scenario().get("seats", {}).values().any(func(x): return x.side == side):
+		"players" when battle.scenario().get("seats", {}).values().any(func(x): return x.get("side", "") == side):
 			return "player"
 	return "story"
 
@@ -814,7 +814,7 @@ func seat_for(side: String, wanted := "") -> String:
 	var seats: Dictionary = battle.scenario().get("seats", {})
 	var own: String = str(battle._start.get("seat", "")) if mode.get("desk") == null else mode.desk.seat_of(mode.desk.acting)
 	for n in [wanted, own, str(battle._start.get("seat", ""))] + battle._start.get("others", []) + seats.keys():
-		if seats.has(n) and seats[n].side == side:
+		if seats.has(n) and seats[n].get("side", "") == side:
 			return n
 	return ""
 

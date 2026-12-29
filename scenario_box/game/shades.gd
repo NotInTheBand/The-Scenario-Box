@@ -62,7 +62,7 @@ func tick(seconds: float, is_theirs: Callable) -> void:
 			_undress(x)
 	for x in now:
 		if not _dressed.has(x):
-			var frame := Frame.new()
+			var frame := OurFrame.new()
 			frame.setup(now[x], colour)
 			x.add_child(frame)
 			x.self_modulate = colour
@@ -143,7 +143,7 @@ func _on_the_map(g) -> void:
 	if not is_instance_valid(_dots) or _dots.get_parent() != map._layers[which]:
 		if is_instance_valid(_dots):
 			_dots.queue_free()
-		_dots = Dots.new()
+		_dots = OurDots.new()
 		_dots.map = map
 		map._layers[which].add_child(_dots)
 	_dots.colour = colour
@@ -157,7 +157,7 @@ func _nobody_in(squad) -> bool:
 
 
 ## So that the colour isn't the only sign of it.
-class Frame extends Node2D:
+class OurFrame extends Node2D:
 	var _around := Rect2()
 	var _colour := Color.WHITE
 
@@ -170,7 +170,7 @@ class Frame extends Node2D:
 
 
 ## Lies over the game's own points for these units, as large as they are.
-class Dots extends Control:
+class OurDots extends Control:
 	var map
 	var colour := Color.WHITE
 	var squads := []

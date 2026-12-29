@@ -38,6 +38,7 @@ If the second program breaks down in the middle, the window goes back to the mai
 
 - A pause is the game's own: the window stands still, and the game has the battle stand still, too.
 - Such a battle is saved in notes only (`docs/messages.md`, "A save"), written by the second program. It goes on in either way.
+- "Again" always starts a new second program. Clearing the same ground over there ends the match for the window (seen outside the game).
 - The game asks the window to join before the map stands there. So `begin` waits until the window is really in.
 - A program that the game started ahead of time is sent away first. It has read its mods before there was a scenario.
 - Houses that a scenario adds or takes away are changed by each program for itself, as in a match with others.

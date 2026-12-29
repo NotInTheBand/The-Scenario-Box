@@ -3,7 +3,7 @@ extends Node
 ## and what they press back (docs/second-program.md), over the way between windows and the battle (docs/way.md).
 ## There is one window, and it may do everything, because it is the player's own.
 
-const FROM_WINDOW := ["begin", "save", "again", "answer", "skip", "call", "pace"]     # what battle.gd may hear from there
+const FROM_WINDOW := ["begin", "save", "answer", "skip", "call", "pace"]     # what battle.gd may hear from there
 const LONG := 330.0                  # seconds for the map and the window, before it is given up
 const CLOCK := 0.1                   # seconds between two words about the time
 

@@ -335,6 +335,14 @@ What to know before changing them:
 
 - `gods_eye/keep.gd` notes what the host does from above (`did`), tells it as a diary, and writes it as a scenario of the host's own: from the start again, or from this moment on. It saves through the editor's `files.gd` (`copy_of`) and never writes over a file. Whatever the checker refuses in the result is left out and named to the player. After a change run `dev/tests/gods_eye_keep.gd`. A new kind of action needs its place in `_replay`, or a kept scenario misses it.
 
+## A battle in a second program
+
+- `docs/second-program.md` says how it goes. Keep it true. Not switched on: only tests may set `ON` in `online/way_switch.gd`.
+- `game/second.gd` is the only file that knows the game's starter for it. Whatever it can't do means one program, never a refusal.
+- In the window `battle.gd` is `APART` then, and there is no engine and no group in it. So a new question that `main.gd` or a screen asks `battle.gd` needs an answer for `APART`, and a new message from a screen its line in `_hear_apart` and in `FROM_WINDOW` in `online/second_battle.gd`.
+- `main.gd` in the second program loads only what a battle needs (`_run_second`). Nothing there may write the player's settings, notes or progress: the window does that.
+- After a change run `dev/tests/second.gd`, and ask for the whole missions in two programs, which run outside the repository. Not tried in the real game yet (December 2026).
+
 ## Playing together
 
 - `docs/together.md` has the rules, marks, messages and the way through a match. Keep it true.

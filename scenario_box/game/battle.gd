@@ -372,15 +372,11 @@ func _hear_apart(message: Dictionary) -> void:
 		"again":
 			if message.has("level"):
 				_start["chosen"] = _picked().merged({"difficulty": message.level}, true)
-			if message.get("fresh") == true:
-				_more_to_play = _start.merged({"m": "start", "same_war": true}, true)
-				_more_to_play.erase("slot")
-				_more_to_play.erase("notes")
-				return _leave_apart("again")
-			field.close_pause_menu()
-			get_tree().paused = false
-			_keys.end()
-			_far.hear(message)
+			# Always from the map on. Clearing the same ground over there ends the match, and the window would be out of it.
+			_more_to_play = _start.merged({"m": "start", "same_war": true}, true)
+			_more_to_play.erase("slot")
+			_more_to_play.erase("notes")
+			_leave_apart("again")
 		"begin":
 			_keys.end()
 			_far.hear(message)

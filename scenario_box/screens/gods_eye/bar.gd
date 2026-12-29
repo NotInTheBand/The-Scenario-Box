@@ -269,6 +269,7 @@ func _build(picture: Dictionary) -> void:
 		var one: HBoxContainer = look.row(6)
 		one.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		words = look.label(look.say("eye.meanwhile"), 13, look.FAINT)
+		words.set_meta("side", true)       # made anew with every picture, like the others with a mark
 		one.add_child(words)
 		var whole: Dictionary = picture.get("sides", {}).get(kit.own_side(), {})
 		one.add_child(_meanwhile(str(picture.get("meanwhile", "go_on")), whole.get("ai", false) == true))

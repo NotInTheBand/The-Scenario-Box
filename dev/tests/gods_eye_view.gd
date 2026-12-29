@@ -87,6 +87,8 @@ class Battle extends Node:
 
 
 class Mode extends Node:
+	var own := ""
+	var own_side := func() -> String: return own
 	var battle := Battle.new()
 	var field: RefCounted
 	var units = null
@@ -116,6 +118,13 @@ func _initialize() -> void:
 	view = load(HOME + "game/live_view.gd").new()
 	mode.add_child(view)
 	_check("it is ready", view.setup(mode) and view.missing().is_empty())
+	mode.own = "east"
+	_check("whoever leads the second side of a scenario still sees their own men in our colour", view._own_first() == ["east", "west"])
+	mode.own = ""
+	_check("and without a team the order of the scenario stays", view._own_first() == ["west", "east"])
+	view._picture = {"seats": {"god": {}, "first": {"side": "west", "here": false}, "second": {"side": "east"}}}
+	_check("or the side comes first that somebody here plays", view._own_first() == ["east", "west"])
+	view._picture = {}
 	view.said.connect(func(m): said.append(m))
 
 	_check("it opens", view.open() == "" and view._eye.current)
@@ -132,15 +141,6 @@ func _initialize() -> void:
 	_check("the right button", _last("clicked").button == "right")
 	_drag(_on(Vector3(-6, 0, -6)), _on(Vector3(30, 0, 8)))
 	_check("a frame holds one group", _last("boxed").who == ["alpha"])
-
-	# One's own side is blue in the 3D view and in the panel alike.
-	var kit = load(HOME + "screens/gods_eye/kit.gd").new()
-	var both := {"east": {}, "west": {}}
-	for now in [{"own_side": "west"}, {"own_side": "east"}, {"own_side": "", "seats": {"god": {}, "a": {"side": "east", "here": false}, "b": {"side": "west"}}}, {"own_side": "", "seats": {"god": {}}}, {"own_side": ""}]:
-		now.sides = both
-		kit.set("picture", now)
-		view._symbols.sides = view.sides_from(now)
-		_check("the same side is blue " + str(now.get("own_side")), view._symbols.sides.size() == 2 and view._symbols.sides[0] == kit.own_side() and view._symbols.side_colour(kit.own_side()) == view._symbols.BLUE)
 
 	view.hear({"m": "chosen", "who": ["alpha"]})
 	said.clear()

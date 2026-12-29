@@ -2153,7 +2153,7 @@ Instead of `"yes"` or a list, `gods_eye` can be an object with limits, in a scen
 | `do` | bring or order or move or heal or refill or remove or smoke or explode or fire or lay_mines or say | What it is. |
 | `name` | text | What stands on the button. Left out: the usual name. |
 | `costs` | {value: number} | What it costs, in one or several resources. Left out: nothing. |
-| `for_each` | time or man or vehicle, usually `"time"` | What the price is for: each time, or each man or vehicle that is brought or helped. For `bring`, a time is one squad or vehicle. |
+| `for_each` | time or man or vehicle, usually `"time"` | What the price is for: each time, or each man or vehicle that is brought or helped. For `bring`, a time is one squad or vehicle. A vehicle costs as much as one man where the price is for each man, and the other way round, so that nothing is free by mistake. |
 | `most` | number, 1 to 1000 | So many times in the battle. Left out: as often as wanted. |
 | `rest` | time | The wait after each time. Left out: none. |
 | `places` | [place, ...] | Only inside of one of these places. Left out: anywhere. |
@@ -2170,8 +2170,8 @@ Instead of `"yes"` or a list, `gods_eye` can be an object with limits, in a scen
 | `bring` | Bring in men and vehicles. | `for_each`, `places`, `enemy_at_least`, `units`, `side`, `led_by` |
 | `order` | Give orders. | `for_each`, `side` |
 | `move` | Set somebody down somewhere else. | `for_each`, `places`, `enemy_at_least`, `side` |
-| `heal` | Heal somebody. | `for_each`, `side` |
-| `refill` | Fill up ammunition. | `for_each`, `side` |
+| `heal` | Heal somebody. Their magazines are full again, too. | `for_each`, `side` |
+| `refill` | Bring new men and vehicles for those a group has lost. A price for each man or vehicle counts those who come. | `for_each`, `side` |
 | `remove` | Take somebody off the field. | `for_each`, `side` |
 | `smoke` | Smoke at a spot. | `places`, `enemy_at_least`, `for` |
 | `explode` | An explosion at a spot. | `places`, `enemy_at_least`, `size` |

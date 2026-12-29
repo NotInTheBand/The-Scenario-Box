@@ -442,6 +442,8 @@ What can be done has one entry for each kind of help. The same kind can stand th
 - Enemies at least keeps new men from appearing in the middle of a fight.
 - Who leads them decides whose the new men are: whoever sent them, the AI, or another role, for each area by itself.
 
+If help may still come after the last soldier of the players has fallen, choose It goes on under When the players have nobody left, with nothing chosen. Then a trigger has to say when the mission is lost.
+
 A help that isn't in the list is a button of your own: a trigger that waits for a call from this role, takes the price away and does the rest.
 
 ## Easy, normal and hard
@@ -497,7 +499,7 @@ Then let somebody else play it and watch without explaining anything. Nothing te
 
 ### Without the battle
 
-Dry run, or F6, plays only the triggers, on the map and within seconds. An order takes as long as its way, and everybody goes around water and cliffs. If no road, bridge or ford leads across, the group stays where it is and the dry run tells you. Groups that the game's AI leads go for the nearest enemies. From a list or a trigger it opens where the mission takes place, and F shows the whole map. Next thing goes on until something happens. Click a group to let it notice somebody, lose men or arrive somewhere. What a player can call for has a button on the right while it can be pressed. The right side tells what each trigger did, and what the others still wait for.
+Dry run, or F6, plays only the triggers, on the map and within seconds. An order takes as long as its way, and everybody goes around water and cliffs. If no road, bridge or ford leads across, the group stays where it is and the dry run tells you. Groups that the game's AI leads go for the nearest enemies. From a list or a trigger it opens where the mission takes place, and F shows the whole map. Next thing goes on until something happens. Click a group to let it notice somebody, lose men or arrive somewhere. What a player can call for has a button on the right while it can be pressed. If somebody above has limits, their buttons stand there, too, with what is left and how long the next one takes. Press one, choose who and where, and the dry run pays for it. The right side tells what each trigger did, and what the others still wait for.
 
 Play it through does the players' part for you. It goes from goal to goal the straight way and tells whether the mission can come to a good end, and which triggers never ran. If one waited in an area, it says how far everybody passed from it. If a goal is still open when players have won, it stands below the ending in every dry run, with a button that mends it. It also says when a clock leaves hardly any time for a fight. How the fight goes it can't know, so it only counts who meets whom. It also says when players hear and see nothing for minutes, and what happens to somebody who just stands there. Try it after every larger change. To go another way, drag a group on the map to where the player would take it.
 

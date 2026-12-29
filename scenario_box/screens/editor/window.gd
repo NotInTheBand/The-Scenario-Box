@@ -3702,7 +3702,7 @@ func _fill_hint() -> void:
 func _name_on_map(id: String) -> String:
 	var entry = desk.entry(id)
 	if not entry is Dictionary:
-		return ""
+		return dry.name_of(id, "") if mode == "dry" and desk.layer_of(id) == "groups" else ""        # somebody above brought them in
 	if desk.layer_of(id) == "country.starts":
 		return str(entry.get("side", "")).replace("_", " ").capitalize()
 	if desk.layer_of(id) == "country.hills":

@@ -263,11 +263,14 @@ func _build(picture: Dictionary) -> void:
 		one.tooltip_text = look.say("eye.others.heavy.tip")
 		one.set_meta("room", true)
 		_strengths.add_child(one)
+	var words: Label = null
 	# In the second window it says nothing new, and room is scarce there. Without a team there is nothing to say.
 	if kit.why_not("control") == "" and kit.may("side_ai") and not flat and kit.has_team():
 		var one: HBoxContainer = look.row(6)
 		one.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		one.add_child(look.label(look.say("eye.meanwhile"), 13, look.FAINT))
+		words = look.label(look.say("eye.meanwhile"), 13, look.FAINT)
+		words.set_meta("side", true)       # made anew with every picture, like the others with a mark
+		one.add_child(words)
 		var whole: Dictionary = picture.get("sides", {}).get(kit.own_side(), {})
 		one.add_child(_meanwhile(str(picture.get("meanwhile", "go_on")), whole.get("ai", false) == true))
 		_strengths.add_child(one)
@@ -282,6 +285,8 @@ func _build(picture: Dictionary) -> void:
 				_can_go.push_front(one)
 		elif one.has_meta("side"):         # last of all, before a way out would fall off the window
 			_can_go.push_back(one)
+	if words != null:                      # "Undo" is worth more than these words, and the button beside them has a tip
+		_can_go.insert(_can_go.find(_undo), words)
 	_fit_top()
 
 

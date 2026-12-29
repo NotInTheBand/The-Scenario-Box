@@ -38,6 +38,13 @@ func _init() -> void:
 			print("      ", f.text)
 		most = maxi(most, made.size())
 	_ok("the checks have nothing against any of them", complaints == 0 and most > 8)
+	# Two throws that laid a high, narrow hill across the road, which cut it down to half.
+	for how_many in [["many", 160, 12], ["few", 40, 67]]:
+		var over: Array = rolling.roll(map, survey, {"seed": how_many[2], "amount": how_many[0], "width": how_many[1], "height": 30, "top": 0, "most": 60})
+		var laid := {}
+		for i in over.size():
+			laid["hill_%d" % i] = over[i]
+		_ok("a hill across a road is only as high as the road lets it be (%d)" % over.size(), not over.is_empty() and check.check({"map": {"code": "W1-A", "country": {"hills": laid}}}, survey).all(func(f): return not "hills" in str(f.get("id"))))
 	var full := map.merged({"country": {"hills": {"a": {"kind": "hill", "points": [[-500, -300], [500, -300]], "width": 500, "height": 10}, "b": {"kind": "hill", "points": [[-500, 300], [500, 300]], "width": 500, "height": 10}}}})
 	_ok("they keep off hills that are there", rolling.roll(full, survey, how).all(func(e): return e.points.all(func(p): return absf(absf(p[1]) - 300.0) > 160.0)))
 	_ok("no map, no hills", rolling.roll({}, {}, how).is_empty())

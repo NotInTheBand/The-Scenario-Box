@@ -24,7 +24,7 @@ const FIELDS := {
 }
 ## The same for a dry run, which lies in a file of its own.
 const IN_DRY_RUN := {"kill": ["groups"], "put": ["groups"], "walk": ["groups"], "to": ["places", "groups"], "place": ["places"], "notice": ["groups"], "what": ["groups"], "die": ["people"],
-	"wound": ["people"], "capture": ["people", "groups"], "shoot_at": ["people", "groups"], "call": ["events"], "run_low": ["people", "groups"], "ruin": ["places"]}
+	"wound": ["people"], "capture": ["people", "groups"], "shoot_at": ["people", "groups"], "call": ["events"], "run_low": ["people", "groups"], "ruin": ["places"], "group": ["groups"], "by": ["seats"], "side": ["sides"]}
 const EXPECTED := {"ending": "endings", "ran": "events", "never": "events", "done": "goals", "failed": "goals", "winner": "sides", "achieved": "achievements"}
 const LINE := {"who": "person", "say": "text", "look": "place", "from": "place", "to": "place", "at": "place"}
 const MOST_DEEP := 24
@@ -170,6 +170,8 @@ static func renamed_in_dry_run(plan: Dictionary, part: String, old: String, new:
 			for f in IN_DRY_RUN:
 				if part in IN_DRY_RUN[f] and x.get(f) is String and x[f] == old:
 					x[f] = new
+			if part == "unit_types" and x.get("units") is Array:          # "scouts:4" are four of them
+				x["units"] = x.units.map(func(u: Variant) -> Variant: return new + u.substr(old.length()) if u is String and u.get_slice(":", 0) == old else u)
 	if part == "people" and out.get("gone") is Array:
 		out["gone"] = out.gone.map(func(n: Variant) -> Variant: return new if n is String and n == old else n)
 	if out.get("expect") is Dictionary:

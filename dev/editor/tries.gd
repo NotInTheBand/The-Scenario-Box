@@ -1038,10 +1038,16 @@ func _pulled_larger() -> void:
 	edits.undo()
 	await t.push("With craters")
 	var holes: int = edits.ids("craters").size()
-	desk.change_houses_in(area)
+	var struck := 0              # dice decide which houses and how many craters, so one time alone says little
+	var made := 0
+	for lap in 5:
+		if lap > 0:
+			edits.undo()
+			desk._look_of = randi_range(1, 999999)
+		desk.change_houses_in(area)
+		struck += edits.ids("changes").size() - before
+		made += edits.ids("craters").size() - holes
 	await look(h.x, h.y, 5.0)
-	var struck: int = edits.ids("changes").size() - before
-	var made: int = edits.ids("craters").size() - holes
 	ok("with craters around them: %d beside %d houses" % [made, struck], made >= struck and made <= struck * 3)
 	ok("none in a house: %s" % [edits.ids("craters").map(func(id: String) -> String: return desk.trouble_with("craters", edits.entry(id))).filter(func(x: String) -> bool: return x != "")],
 		edits.ids("craters").all(func(id: String) -> bool: return desk.trouble_with("craters", edits.entry(id)) == ""))
@@ -1533,7 +1539,11 @@ func _hills() -> void:
 	await t._wait(0.3)
 	w.hills.finish()
 	await t.shot("14-rolled")
-	ok("and none is a problem", not w.found.any(func(f: Dictionary) -> bool: return str(f.get("id", "")).begins_with("country.hills")))
+	w.check()                    # on a slow computer it may not have come to it yet
+	var against: Array = w.found.filter(func(f: Dictionary) -> bool: return str(f.get("id", "")).begins_with("country.hills"))
+	for f: Dictionary in against:
+		print("        ", f.raw, " ", edits.entry(f.id))
+	ok("and none is a problem", against.is_empty())
 	edits.change(rolled[0], {"height": 9.5})
 	var others: Array = desk.ids("country.hills").slice(1).map(func(id: String) -> Array: return points(id))
 	await t.push("Many")
@@ -6194,8 +6204,10 @@ func _own_recordings() -> void:
 	await t._wait(0.1)
 	ok("pulling the line cuts more off", absf(w.files.clip("media/gate_1.qoa").get("from", 0.0) - 1.2) < 0.03 and w.files.clip("media/gate_1.qoa").gain == clip.gain)
 	await _show(tab.wave)
+	var pressed := Time.get_ticks_msec()
 	await t.click(at.call(1.5))
-	ok("a click plays from there: %.2f" % w.sound.voice_at(), w.sound.is_talking() and absf(w.sound.voice_at() - 1.5) < 0.2)
+	var since := (Time.get_ticks_msec() - pressed) / 1000.0           # it plays on meanwhile, and a slow computer takes long for a click
+	ok("a click plays from there: %.2f, looked at after %.2f s" % [w.sound.voice_at(), since], w.sound.is_talking() and w.sound.voice_at() > 1.3 and w.sound.voice_at() < 1.7 + since)
 	await t.push(say("clip.as_recorded"))
 	ok("as recorded takes all of it back, and stops what plays", w.files.clip("media/gate_1.qoa") == {} and not w.sound.is_talking())
 	ok("and nothing of it is left in pack.json", not FileAccess.get_file_as_string(w.files.folder.path_join("pack.json")).contains("gate_1"))
@@ -9321,8 +9333,81 @@ func _dry_buildings() -> void:
 	await t.key(KEY_ESCAPE)
 
 
+## Limits in Gods Eye View: the maker sees what somebody above can afford and when, and lets them do it.
+func _dry_above() -> void:
+	mission.words.gods_eye.limits.erase("soon")
+	await escape(3)
+	w._close_picker()
+	var s := _dry_mission()
+	s["gods_eye"] = "no"
+	s["values"] = s.get("values", {}).merged({"supplies": {"type": "number", "start": 20, "least": 0, "most": 40}})
+	s["seats"] = s.get("seats", {}).merged({"above": {"name": "Somebody up there", "gods_eye": {"resources": {"supplies": {"name": "Supplies", "each_minute": 10}}, "can": {
+		"squads": {"do": "bring", "units": ["rifles", "mg"], "side": "west", "costs": {"supplies": 2}, "for_each": "man", "led_by": "ai"},
+		"smoke": {"do": "smoke", "for": "0:25", "costs": {"supplies": 2}, "most": 2, "rest": "1:00"}, "well": {"do": "heal", "side": "west"}}}}})
+	w.work_on(s, false)
+	await t._wait(0.6)
+	var errors: Array = w._mission_found().filter(func(f: Dictionary) -> bool: return f.level == "error")
+	ok("the mission with limits has no mistake %s" % [errors], errors.is_empty())
+	await t.key(KEY_F6)
+	await t._wait(0.2)
+	var dry: Control = w.dry
+	dry.go_to(2.0)
+	await _until(func() -> bool: return not dry.is_working())
+	await t._wait(0.3)
+	var there := func(entry: String) -> Button: return dry._above_box.find_child("above_" + entry, true, false)
+	ok("what somebody above has stands beside the run", there.call("squads") != null and there.call("smoke") != null and there.call("well") != null)
+	await t.shot("71-dry-above")
+	await t.click(there.call("squads").get_global_rect().get_center())
+	await t._wait(0.2)
+	await t.write("Rifle")
+	await t.key(KEY_ENTER)
+	await t._wait(0.2)
+	await t.write("spot")
+	await t.key(KEY_ENTER)
+	await t._wait(0.3)
+	ok("a spot on the map can be clicked", dry.above.is_aiming())
+	await t.shot("71-dry-above-aim")
+	await t.click(on(100, -60))
+	await _until(func() -> bool: return not dry.is_working())
+	await t._wait(0.3)
+	var x: Dictionary = dry.plan.then.back() if not dry.plan.then.is_empty() else {}
+	ok("it goes into the plan: %s" % [x], x.get("above") == "squads" and x.get("by") == "above" and x.get("units") == ["rifles"] and x.has("place") and x.get("as") == "squads_1")
+	ok("they are on the map, under a name", w.view.things.call().any(func(thing: Array) -> bool: return thing[0] == "groups.squads_1") and w._name_on_map("groups.squads_1") == "Rifle squad 1")
+	ok("it is paid, and the next one can't be yet: %s" % there.call("squads").tooltip_text, dry.run.engine.value("supplies") == 4 and there.call("squads").disabled)
+	await t.shot("72-dry-above-paid")
+	dry.go_to(40.0)
+	await _until(func() -> bool: return not dry.is_working())
+	await t._wait(0.3)
+	ok("later it can be paid again", not there.call("squads").disabled)
+	dry.above.press("above", "smoke", Rect2(0, 0, 10, 10))
+	await t._wait(0.2)
+	await t.write("Bridge")
+	await t.key(KEY_ENTER)
+	await _until(func() -> bool: return not dry.is_working())
+	await t._wait(0.3)
+	ok("smoke, too, and then it has to wait", dry.plan.then.size() == 2 and there.call("smoke").disabled)
+	await t.shot("73-dry-above-waits")
+	var why := ""
+	dry.above._let({"above": "smoke", "by": "above", "place": "bridge"})
+	why = w._toast_text.text
+	ok("what can't be done only says why: %s" % why, dry.plan.then.size() == 2 and why.contains("Ready again"))
+	dry._keep_as("from_above")
+	ok("it is kept with the dry run", w.tests.plans.from_above.then.size() == 2 and w.tests.plans.from_above.then[0].units == ["rifles"])
+	w.tests.start_again()
+	ok("and comes out the same: %s" % [w.tests.results], await _until(func() -> bool: return not w._tests_late and not w.tests.is_busy()) and w.tests.results.get("from_above") == [])
+	dry.let({"kill": "squads_1", "leave": 3})
+	await _until(func() -> bool: return not dry.is_working())
+	ok("those who came can fall like all others", dry.run.groups.squads_1.men == 3 and w._name_on_map("groups.squads_1").contains("3 left"))
+	dry.forget(dry.plan.then[0])
+	await _until(func() -> bool: return not dry.is_working())
+	ok("whoever doesn't come takes along what was said about them", dry.plan.then.size() == 1 and not dry.run.groups.has("squads_1"))
+	await t.key(KEY_ESCAPE)
+	w.tests.drop("from_above")
+
+
 func _dry_calls() -> void:
 	await _dry_buildings()
+	await _dry_above()
 	await escape(3)
 	w._close_picker()
 	var s := _dry_mission()

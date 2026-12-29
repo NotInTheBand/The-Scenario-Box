@@ -1110,17 +1110,30 @@ func act_refill(a: Dictionary) -> Dictionary:
 	if why != "":
 		return _no(why)
 	var new := []
+	var came := {"vehicles": 0}
 	for n in lost:
 		var g: Dictionary = battle._groups[n]
 		for x in hand.bring_back(lost[n], g.team, battle.scenario().get("unit_types", {})):
 			(g.men if field.is_man(x[0]) else g.vehicles).append(x[0])
+			came.vehicles += 0 if field.is_man(x[0]) else 1
 			x[0].set_meta(&"scenario_group", n)
 			x[0].set_meta(LATER, true)
 			new.append(hand.number(x[0]))
 		_go_on(n, true)
 	if new.is_empty():
 		return _no("Nobody found room there.")
-	return _yes("%d came for those who were lost" % new.size(), [{"a": "remove", "who": new}])
+	return _yes("%d came for those who were lost" % new.size(), [{"a": "remove", "who": new}]).merged({"came": {"men": new.size() - came.vehicles, "vehicles": came.vehicles}})
+
+
+## How many are missing in the groups of these, each group once. `act_refill` brings that many at most.
+func lost(who: Array) -> Dictionary:
+	var out := {"men": 0, "vehicles": 0}
+	for n in _by_group(who):
+		if battle._groups.has(n):
+			var gone := _lost(n)
+			out.men += gone.men.size()
+			out.vehicles += gone.vehicles.size()
+	return out
 
 
 # Who is missing of what the group's "units" say, as `bring_back` wants it. They come beside the others.

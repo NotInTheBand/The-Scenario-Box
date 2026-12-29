@@ -27,7 +27,7 @@ var carrier                          # online/carrier.gd, while there can be a m
 func setup(battle_: Node) -> void:
 	battle = battle_
 	_saves = battle.saves
-	_is_id = battle.load_part.call("format/reader.gd").is_mod_id
+	_is_id = func(id) -> bool: return battle.load_part.call("format/reader.gd").is_mod_id(id)       # nobody needs the reader before the main menu
 
 
 ## From now on other mods find us, those that are there already and those that come later.

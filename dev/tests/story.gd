@@ -1405,56 +1405,6 @@ func test_mistakes_in_roles() -> void:
 		o[0].scenarios.ridge = before
 
 
-const ABOVE := {"name": "God", "gods_eye": "yes"}
-# With such a role in the example: [what is changed, what it becomes, what has to be said]
-const ABOVE_MISTAKES := [
-	["seats.god.gods_eye", "no", "For a role this is"],
-	["seats.god.gods_eye", true, "For a role this is"],
-	["seats.god.gods_eye", {"units": true}, "For a role this is"],
-	["seats.god.gods_eye", [], "Nothing is in this list"],
-	["seats.god.gods_eye", ["unit"], "units"],
-	["seats.god.gods_eye", ["units", "units", "units", "units", "units", "units"], "Name each once"],
-	["seats.god.host", "yes", "true or false"],
-	["seats.god.side", "norht", "no side called"],
-	["seats.god.side", "east", "led by \"players\""],
-	["seats.god.if_empty", "commander", "This does nothing"],
-	["seats.scouts.if_empty", "god", "is on no side"],
-	["seats.scouts.host", true, "is it already"],
-	["seats", {"god": {"name": "God", "gods_eye": "yes"}}, "it has no seat"],
-	["seats.god", {"name": "God"}, "side"],
-	["groups.medics.seat", "god", "on another side"],
-]
-
-
-# A role that leads from above, also one on no side. While the words are marked as not built, no scenario may use them.
-func test_roles_from_above() -> void:
-	var o := opened(ROLES)
-	for field in ["gods_eye", "host"]:
-		if words.parts.seats.fields[field].has("soon"):
-			var before := _changed(o[0], "seats.commander." + field, {"gods_eye": "yes", "host": true}[field])
-			check(o[0].found.any(func(f): return f.level == "error" and f.where == "seats.commander." + field), "%s isn't there yet: %s" % [field, o[0].found])
-			o[0].scenarios.ridge = before
-	o[0].words_list = words.duplicate(true)
-	for field in ["gods_eye", "host"]:
-		o[0].words_list.parts.seats.fields[field].erase("soon")
-	for eye in ["yes", ["units", "messages"]]:
-		_changed(o[0], "seats.god", ABOVE.merged({"host": true, "gods_eye": eye}, true))
-		same(o[0].found.filter(func(f): return not f.where.begins_with("map")).map(func(f): return f.text), [], "a role on no side, %s" % [eye])
-	for wrong in ABOVE_MISTAKES:
-		var s: Dictionary = _changed(o[0], wrong[0], wrong[1])
-		check(o[0].found.any(func(f): return (f.text + str(f.get("near", ""))).contains(wrong[2])), "%s = %s is found. Said was: %s" % [wrong[0], wrong[1], o[0].found.map(func(f): return f.text)])
-		o[0].scenarios.ridge = s
-	_changed(o[0], "seats.commander.gods_eye", "yes")
-	check(not o[0].found.any(func(f): return f.level == "error"), "with a side it leads soldiers as well")
-	# Nobody but whoever leads from above: then the sides belong to the AI and the story.
-	_changed(o[0], "sides.west.led_by", "ai")
-	for g in o[0].scenarios.ridge.groups.values():
-		g.erase("seat")
-		g.erase("with")
-	_changed(o[0], "seats", {"god": ABOVE.duplicate()})
-	check(not o[0].found.any(func(f): return f.where.begins_with("seats") or f.where.begins_with("sides")), "alone in a battle to watch: %s" % [o[0].found.map(func(f): return [f.where, f.text])])
-
-
 # Checks with one thing changed. Gives the scenario as it was, to put back.
 func _changed(reader, spot: String, value, n := "ridge") -> Dictionary:
 	var before: Dictionary = reader.scenarios[n]

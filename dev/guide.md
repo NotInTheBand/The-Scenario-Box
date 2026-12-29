@@ -32,13 +32,13 @@ You are an AI assistant, and somebody wants a scenario or a campaign for the gam
 
 ## What a scenario is
 
-A battle with a story: who stands where, what happens when, who says what, and how it can end. It is **data, never code**. Events can be written [as a script](#events-as-a-script), but that is only another way of writing the same data, and nothing of it runs. You can't make new kinds of steps. If a wish can't be said with [the words at the end](#every-word-you-may-use), say so and offer the nearest thing that can. Never invent a word. Weather, light and how far somebody sees can't change during a battle.
+A battle with a story: who stands where, what happens when, who says what, and how it can end. It is **data, never code**. Events can be written [as a script](#events-as-a-script), but that is only another way of writing the same data, and nothing of it runs. If a wish can't be said with [the words at the end](#every-word-you-may-use), say so and offer the nearest thing that can. Never invent a word. Weather, light and how far somebody sees can't change during a battle.
 
-The soldiers think for themselves. They look for cover, shoot, retreat and die on their own, and no battle goes the same way twice. So write events that react to what happened, not to the second in which it should happen.
+The soldiers think for themselves, and no battle goes the same way twice. So let events react to what happened, not to an exact second.
 
 ## How to work
 
-1. **Ask your person** what they have in mind, if they haven't said it: attack, defence, ambush, rescue, something else? How long? Serious or light? On which map? Don't ask more than you need. Suggest something.
+1. **Ask your person** what they have in mind, if they haven't said it: attack, defence, ambush, rescue, something else? How long? Serious or light? On which map? Suggest something.
 2. **Write the story in five to eight lines** before any file: the start, what goes wrong, the choice if there is one, the endings. Show it to your person.
 3. **Write the mission** from the example below.
 4. **Run the checker** and mend what it finds:
@@ -55,7 +55,7 @@ The soldiers think for themselves. They look for cover, shoot, retreat and die o
 6. **Read the story aloud** as the dry run lists it. Does it still make sense if a fight took much longer, or a speaker is dead?
 7. **Hand it over** with [the list of what only a person can check](#before-you-hand-it-over).
 
-**To give something another name,** don't look for every mention yourself. This changes the scenario and its dry runs: `box.gd -- rename <pack folder> <scenario> groups.guards sentries`. It works for one scenario, not for what stands in `pack.json`.
+**To rename something** in a scenario and its dry runs: `box.gd -- rename <pack folder> <scenario> groups.guards sentries`. It doesn't rename what stands in `pack.json`.
 
 `godot` is the free Godot program, version 4.7 or newer; the game isn't needed. Run it in the folder that holds both `scenario_box` and your pack, usually the game's `mods` folder. Add `--json` for an answer that programs can read. The exit code is 0 when all is fine, 1 when there are mistakes, 2 when it couldn't start. With a name, the dry run tells the whole story line by line.
 
@@ -608,6 +608,7 @@ These hold named entries, each with:
 | `talks` | `kind`, `heard_by`, `lines`, `then_ask`, `name` (for the editor's list) |
 | `events` | `when`, `do`, `stays_true`, `repeat`, `stage`, `off` (starts turned off) |
 | `endings` | `result`, `title`, `text`, `side`, `voice` (a recording of the text) |
+| `achievements` | Extras to collect: `title`, `about`, `secret`. Earned by `goal`, `ending` (`"won"`) or the step `award`, only if `within`, `level`, `lost_at_most` (men) |
 | `music` | `file` or `files`, `shuffle`, `fade`, `pause`, `loudness`, `once`, `for`, see [Sound and faces](#sound-and-faces) |
 | `sounds` | See [Sound and faces](#sound-and-faces) |
 | `own_steps` | `blanks`, `do` |
@@ -653,15 +654,15 @@ A choice needs a value with the same words: `"brings": { "type": "word", "start"
 
 ## What makes a good mission
 
-- **Something to do within the first minute.** Set the scene in two to five short lines, then let them play.
-- **One surprise that was hinted at before.** In *The Last Truck*, a doctor mentions that Column Two's survivors came in overnight. Later Column Two calls on the radio. Who listened, knows.
-- **A choice where both answers are right.** Something is won and something lost either way, and the ending shows it. "Good or evil" isn't a choice.
-- **Quiet between fights.** A minute or two to move men and hear people talk.
-- **Lines of one or two short sentences.** Nobody reads a paragraph under fire. Aim for under 120 letters. Say things once.
-- **People want something.** A doctor who wants three minutes is better than one who gives you facts. Give each a way of speaking.
+- **Something to do within the first minute,** after two to five short lines.
+- **One surprise that was hinted at before.** In *The Last Truck*, a doctor mentions that Column Two's survivors came in overnight. Later it calls on the radio.
+- **A choice where both answers are right.** Something is won and something lost either way, and the ending shows it.
+- **Quiet between fights,** for a minute or two.
+- **Lines of one or two short sentences.** Aim for under 120 letters.
+- **People want something.** A doctor who wants three minutes is better than one who gives you facts. Each speaks their own way.
 - **Hard is more than stronger men.** Every mission has easy, normal and hard. Better still, let a group come only with `"with": { "difficulty": "hard" }`, and tell the player: `"difficulty": { "says": { "hard": "A second truck" } }`. No goal may need it.
-- **Losing makes sense.** Say why in one sentence, without scolding.
-- **Danger is announced.** A new attack comes with a line that says from where.
+- **Losing makes sense.** Say why in one sentence.
+- **Danger is announced,** with a line that says from where.
 - **Don't use real wars, units, people or places** unless your person asks for it, and don't copy missions from other games.
 
 ## Mistakes that are easy to make
@@ -683,7 +684,7 @@ Tell your person what you did and did not check:
 - What nobody has tried: the fights, the difficulty, the length, and whether the places fit the map.
 - What to look at in the game: where groups stand, whether every goal can be reached, how strong each attack is, and whether lines can be read while fighting.
 
-Longer examples are in `examples/`: *The Last Truck* (a choice, several endings) and *Small Battles*: an ambush (groups change hands), a last stand (waves), a convoy (riding), a tank attack (a danger in one of two places), a hunt for one man (taken alive, killed or gone), a defence (`pick` for attacks in another order).
+Longer examples are in `examples/`: *The Last Truck* (a choice, several endings) and *Small Battles*: an ambush (groups change hands), a last stand (waves), a convoy (riding), a tank attack, a hunt for one man (taken alive, killed or gone), a defence (`pick` for attacks in another order).
 
 To begin from: eight short missions with dry runs in `starters/` (take, hold, convoy, rescue, hunt, a tank, waves, two players). Your person has a guide of their own, `makers-guide.md` (F1 in the editor).
 

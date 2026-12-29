@@ -238,7 +238,7 @@
           },
           "expect": {
             "type": "object",
-            "description": "{\"ran\": [events], \"never\": [events], \"done\": [goals], \"failed\": [goals], \"ending\": name}"
+            "description": "{\"ran\": [events], \"never\": [events], \"done\": [goals], \"failed\": [goals], \"achieved\": [achievements], \"ending\": name}"
           },
           "minutes": {
             "type": "number"

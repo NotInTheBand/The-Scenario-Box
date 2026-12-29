@@ -21,7 +21,8 @@ const BOARD_PART := 6 * 1024         # bytes of a board in one message, roughly.
 const MOST_TOGETHER := 4000          # packets of one window from one frame to the next
 
 signal came(who: int)                # a window is there
-signal went(who: int)
+signal left(who: int)                # they went by their own will, so nobody has to wait for them. `went` follows
+signal went(who: int)                # nobody can say more: without `left` before it the line broke, or their game did
 
 var line_script: GDScript            # way_line.gd
 var wire                             # game/wire.gd or one like it, null without a cable
@@ -119,7 +120,7 @@ func join(token: String) -> RefCounted:
 ## The window in this process has gone.
 func part_with(line: RefCounted) -> void:
 	if _lines.has(0) and _lines[0].line._near != null and _lines[0].line._near.get_ref() == line:
-		_lose(0)
+		_lose(0, true)
 
 
 ## The number of this battle, by which a window knows whether it is still the same.
@@ -311,7 +312,7 @@ func _who(key: String) -> Dictionary:
 	return {} if is_.is_empty() else {"who": k.who, "seat": str(is_.get("seat", "")), "side": str(is_.get("side", "")), "name": str(is_.get("name", "")), "leader": is_.get("leader", false) == true, "own": k.own}
 
 
-func _lose(peer: int) -> void:
+func _lose(peer: int, by_will := false) -> void:
 	if not _lines.has(peer):
 		return
 	var k: Dictionary = _known[_lines[peer].key]
@@ -321,6 +322,8 @@ func _lose(peer: int) -> void:
 		_limits[k.one].since = 0.0
 	_lines.erase(peer)
 	if not _lines.values().any(func(l): return _known[l.key].who == who):
+		if by_will:
+			left.emit(who)
 		went.emit(who)
 
 
@@ -400,7 +403,7 @@ func _packet(peer: int, b: PackedByteArray) -> void:
 	if not _lines.has(peer) or b.decode_u32(1) != _lines[peer].line.number:
 		return
 	if b[0] == line_script.BYE:
-		return _lose(peer)
+		return _lose(peer, true)
 	var l: Dictionary = _lines[peer]
 	for x in l.line.hear(b):
 		_hear(peer, x[1])

@@ -56,6 +56,8 @@ An answer is `{"ok": true, ...}` or `{"ok": false, "code", "why"}`. `why` is for
 - **Busy is asked once more.** If a door answers `busy`, it has done nothing. The window tries again after a second, and what was asked meanwhile waits behind it. Whoever asked hears `busy` only if that fails too, or if a newer request has gone through already. So no screen needs to do this itself.
 - **Answers and news don't stand behind boards.** So an answer can be there before the board shows it: ask `has_in`.
 - **One limit for each player,** 48 KB a second for all of ours together. Answers and news go first, then what mods send (`carrier.gd` tells `spent`), and boards get the rest, but at least 4 KB. If the line itself is slow, boards give way by themselves.
+- **After a break the boards stand as they were** until all of the new ones is here. Then `board_changed` comes once and names everything that is different, also what is gone.
+- **Leaving isn't dropping out.** `left(who)` comes before `went(who)` if a window went by its own will (`end`). `went` alone means that the line broke, or the game.
 - **News reach whoever is there.** Whoever comes later, or was away, gets the boards. So what stays belongs on a board.
 - **Everything comes as out of a file:** whole numbers as 5.0, also for the window beside the battle. Only plain data gets through (`is_plain`).
 

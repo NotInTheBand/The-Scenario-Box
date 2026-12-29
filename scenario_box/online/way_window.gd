@@ -44,6 +44,7 @@ var _down := 0.0                     # seconds without a line
 var _wants := {}
 var _cares := {}                     # board -> keys
 var _boards := {}
+var _coming := {}                    # those that come anew after a break. The old ones stand until all of it is here
 var _in := {}                        # board -> [last request that is in it, those before it that aren't]
 var _shut := {}                      # boards that we may not see
 
@@ -107,6 +108,7 @@ func want(board: String, on := true) -> void:
 		_wants.erase(board)
 		_cares.erase(board)
 		_boards.erase(board)
+		_coming.erase(board)
 		_in.erase(board)
 		_shut.erase(board)
 	if _line != null:
@@ -123,7 +125,7 @@ func care(board: String, keys: Array) -> void:
 		_line.put(line_script.FIRST, {"m": "care", "board": board, "keys": now})
 
 
-## Everything on it, as last heard. Only for reading.
+## Everything on it, as last heard, also while the line is broken and until all of it has come again. Only for reading.
 func board(name: String) -> Dictionary:
 	return _boards.get(name, {})
 
@@ -273,7 +275,9 @@ func _opened(battle: int) -> void:
 				_finish(n, _no("over", "The battle is over."))
 	_of = battle
 	_down = 0.0
-	_boards = {}
+	_coming = {}
+	for board_ in _boards:
+		_coming[board_] = {}
 	_in = {}
 	_shut = {}
 	for board_ in _wants:
@@ -366,7 +370,7 @@ func _hear_board(message: Dictionary) -> void:
 	var name = message.get("board")
 	if not name is String or not _wants.has(name):
 		return
-	var now: Dictionary = _boards.get_or_add(name, {})
+	var now: Dictionary = _coming[name] if _coming.has(name) else _boards.get_or_add(name, {})
 	var keys := {}
 	var out = message.get("out", [])
 	for key in out if out is Array else []:
@@ -392,6 +396,19 @@ func _hear_board(message: Dictionary) -> void:
 		_shut[name] = true
 	else:
 		_shut.erase(name)
+	if _coming.has(name):
+		if not _in.has(name):
+			return
+		var old: Dictionary = _boards[name]
+		_boards[name] = now
+		_coming.erase(name)
+		keys = {}
+		for key in old:
+			if not now.has(key) or typeof(now[key]) != typeof(old[key]) or now[key] != old[key]:
+				keys[key] = true
+		for key in now:
+			if not old.has(key):
+				keys[key] = true
 	board_changed.emit(name, keys.keys())
 
 
@@ -426,6 +443,7 @@ func _over(why: String) -> void:
 	_heard = []
 	_of = 0
 	_boards = {}
+	_coming = {}
 	_in = {}
 	_shut = {}
 	_rest = 0.0

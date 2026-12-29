@@ -225,6 +225,7 @@ func _menu_and_page() -> void:
 	_check("once it can, that is gone", not screens._page._blocked.visible and not _button("page.play").disabled)
 	screens.close_page()
 	await _finding()
+	await _folders()
 	await _checking()
 	await _saved_on_the_page()
 	await _saves()
@@ -245,8 +246,8 @@ func _into_the_editor() -> void:
 		list[i]["ours" if i > 0 else "mine"] = true
 	screens.show_page(list)
 	await _wait(0.1)
-	var heads: Array = screens._page._list.get_children().filter(func(c: Node) -> bool: return c is Label and c.text == words["page.demos"])
-	_check("the demos have one heading, below what is the player's own", heads.size() == 1 and heads[0].get_index() > screens._page._rows[0].get_index())
+	var page = screens._page
+	_check("ours lie in one folder, below the player's own", page._heads.keys() == ["mine", "ours"] and page._heads.ours.get_index() > page._heads.mine.get_index() and words["page.demos"] in _under(page._heads.ours))
 	screens._page.choose(1)
 	await _wait(0.1)
 	said.clear()
@@ -331,6 +332,28 @@ func _saved_on_the_page() -> void:
 	said.clear()
 	await _press("page.from_start")
 	_check("the other button begins anew", said == [{m = "start", pack = "box_examples", scenario = "ambush"}])
+	list[1].progress = {won = true, best = 300.0, times = 2, endings = []}
+	list[1].saved.before_win = true
+	screens.show_page(list)
+	await _wait(0.1)
+	screens._page.choose(1)
+	await _shot("5b-page-saved-won")
+	screens._page.take_focus()
+	said.clear()
+	await _key(KEY_ENTER)
+	_check("won since the save, Enter plays it again", said == [{m = "start", pack = "box_examples", scenario = "ambush"}] and _reads(words["page.again"]))
+	said.clear()
+	for b in screens._page.find_children("*", "Button", true, false):
+		if b.text == words["page.continue"].format({time = "4:32"}).to_upper():
+			await _click(b.get_global_rect().get_center())
+			break
+	await _wait(0.1)
+	_check("and the save can still go on", said == [{m = "continue", pack = "box_examples", scenario = "ambush"}])
+	list[1].erase("progress")
+	list[1].saved.erase("before_win")
+	screens.show_page(list)
+	await _wait(0.1)
+	screens._page.choose(1)
 	said.clear()
 	await _press("saved.delete")
 	_check("deleting asks first", said.is_empty() and _reads(words["saved.sure"]))
@@ -458,7 +481,7 @@ func _filled_again(page: CanvasLayer, many: Array) -> void:
 		page._touched = false
 		screens.show_page(some)
 		var fresh = page.get_script().new()
-		for what in ["look", "plan_script", "land", "tips", "entries"]:
+		for what in ["look", "plan_script", "land", "tips", "entries", "folders_open"]:
 			fresh.set(what, page.get(what))
 		page.get_parent().add_child(fresh)
 		var good: bool = says.call(page) == says.call(fresh) and page._shown == fresh._shown and page._rows.map(func(r: Button) -> int: return r.get_index()) == fresh._rows.map(func(r: Button) -> int: return r.get_index())
@@ -473,6 +496,89 @@ func _filled_again(page: CanvasLayer, many: Array) -> void:
 	await _wait(0.1)
 
 
+# The small line in a folder of the list.
+func _under(head: Button) -> String:
+	return head.find_children("*", "Label", true, false)[1].text
+
+
+# One folder for ours, one for the player's own, and one for each maker.
+func _folders() -> void:
+	var by := func(pack: String, name: String, title: String, who: String, more := {}) -> Dictionary:
+		return {pack = pack, scenario = title.to_snake_case(), group = name, title = title, about = "", by = who, version = "1.0", minutes = 10, players = [1], plan = {id = title}}.merged(more)
+	var list := [
+		by.call("own", words["page.yours"], "Hill 60", "", {mine = true}),
+		by.call("winter", "Winter Pack", "First Snow", "bert"),
+		by.call("winter", "Winter Pack", "Thaw", "bert"),
+		by.call("river", "River Pack", "The Ford", "Ann", {progress = {won = true, times = 1, best = 60.0}}),
+		by.call("coast", "The Coast", "The Coast", "ANN "),
+		by.call("fake", "Not Ours", "Not Ours", "The Scenario Box"),
+		by.call("nobody", "Lost Pack", "Lost", ""),
+		by.call("user://received/1/x", words["page.received"], "Night March", "", {received = {keep = false, days = 9}}),
+		by.call("demo", "Small Battles", "Ambush", "", {ours = true}),
+		by.call("demo", "Small Battles", "Convoy", "", {ours = true}),
+	]
+	screens._last = []
+	screens._folders_open.clear()
+	screens.show_page(list.duplicate(true))
+	await _wait(0.1)
+	var page = screens._page
+	var titles := func() -> Array: return screens._page._shown.map(func(i: int) -> String: return screens._page.entries[i].title)
+	_check("own first, then by maker, ours last", page._heads.keys() == ["mine", "by ann", "by bert", "by the scenario box", "unknown", "received", "ours"])
+	_check("only the folder it begins in is open", titles.call() == ["Hill 60"] and page._rows[0].has_focus())
+	_check("a maker's name in other letters is the same maker, and what was won is counted", _under(page._heads["by ann"]) == words["folder.won"].format({count = 2, won = 1}))
+	await _shot("2f-page-folders")
+	await _key(KEY_DOWN)
+	_check("the arrows stop at folders", page._heads["by ann"].has_focus() and page._chosen == 0)
+	said.clear()
+	await _key(KEY_ENTER)
+	_check("Enter opens one, stays there and starts nothing", titles.call() == ["Hill 60", "The Ford", "The Coast"] and page._heads["by ann"].has_focus() and said.is_empty())
+	await _key(KEY_DOWN)
+	_check("down leads into it", page.entries[page._chosen].title == "The Ford" and page._rows[1].has_focus())
+	await _key(KEY_LEFT)
+	_check("left leads back to it", page._heads["by ann"].has_focus())
+	await _key(KEY_LEFT)
+	await _wait(0.1)
+	_check("and closes it. What was chosen stays at the right", titles.call() == ["Hill 60"] and page._heads["by ann"].has_focus() and page.entries[page._chosen].title == "The Ford" and _shows("The Ford"))
+	screens.show_page(list.duplicate(true))
+	await _wait(0.1)
+	_check("a list that comes anew leaves it closed", titles.call() == ["Hill 60"] and page._heads["by ann"].has_focus() and page.entries[page._chosen].title == "The Ford")
+	await _key(KEY_RIGHT)
+	_check("right opens it", titles.call() == ["Hill 60", "The Ford", "The Coast"])
+	await _key(KEY_LEFT)
+	await _click(page._heads["by bert"].get_global_rect().get_center())
+	await _wait(0.1)
+	_check("a click opens one as well", titles.call() == ["Hill 60", "First Snow", "Thaw"])
+	await _shot("2g-page-folder-open")
+	page._search.text = "ann"
+	page.fill()
+	_check("a maker can be searched, and the folder is open", titles.call() == ["The Ford", "The Coast"] and page._heads.keys() == ["by ann"])
+	page._heads["by ann"].pressed.emit()
+	_check("also there it can be closed", page._rows.is_empty() and page._heads.size() == 1)
+	page._search.text = "convoy"
+	page.fill()
+	_check("and what is searched next is seen", titles.call() == ["Convoy"])
+	page._search.text = ""
+	page.fill()
+	_check("what was found stays in sight", "Convoy" in titles.call() and page.entries[page._chosen].title == "Convoy" and page._at >= 0)
+	screens.choose("nobody", "lost")
+	_check("one in a closed folder can be chosen from outside", page.entries[page._chosen].title == "Lost" and page._at >= 0)
+	screens.close_page()
+	screens.show_page(list.duplicate(true))
+	await _wait(0.1)
+	_check("the next time the same folders are open", "First Snow" in titles.call() and not "The Ford" in titles.call())
+	screens.close_page()
+	screens._last = []
+	screens._folders_open.clear()
+	list[4]["progress"] = {won = false, times = 1, last = 50.0}
+	screens.show_page(list)
+	await _wait(0.1)
+	_check("after a battle the last one stands at the top, and all folders are closed", screens._page._rows.size() == 1 and screens._page._chosen == 4)
+	await _shot("2h-page-folders-last")
+	screens.close_page()
+	screens._last = []
+	screens._folders_open.clear()
+
+
 # Search, filters and what was played last.
 func _finding() -> void:
 	var many := _entries()
@@ -481,6 +587,7 @@ func _finding() -> void:
 	many[2].progress["last"] = 200.0
 	many.append({pack = "own", scenario = "hill", group = "Made by you", title = "Hill 60", about = "", mine = true})
 	screens._last = []
+	screens._folders_open.merge({mine = true, unknown = true}, true)
 	screens.show_page(many)
 	await _wait(0.1)
 	var page = screens._page
@@ -491,8 +598,9 @@ func _finding() -> void:
 				b.pressed.emit()
 	_check("what was played last comes first and is chosen", titles.call()[0] == "Last stand" and titles.call().size() == 7 and page._at == 0 and page._rows[0].has_focus())
 	await _shot("2b-page-last")
+	page._heads.unknown.grab_focus()
 	await _key(KEY_DOWN)
-	_check("down goes on to the next row", page._at == 1 and page._chosen == 0)
+	_check("down goes on to the next row", page._chosen == 0 and page._rows[page._at].has_focus())
 	await _key(KEY_F, 0, true)
 	_check("Ctrl+F leads to the search", page._search.has_focus())
 	_check("the list still shows which one is chosen", page._rows[page._at].get_theme_stylebox("normal").border_width_left > 0 and page._rows.filter(func(r: Button) -> bool: return r.get_theme_stylebox("normal").border_width_left > 0).size() == 1)
@@ -519,7 +627,7 @@ func _finding() -> void:
 	filter.call("several")
 	_check("for several", titles.call() == ["The Crossing"])
 	filter.call("new")
-	_check("new", titles.call() == ["The Crossing", "Convoy", "Night Bridge", "Hill 60"])
+	_check("new", titles.call() == ["Hill 60", "The Crossing", "Convoy", "Night Bridge"])
 	screens.choose("box_examples", "ambush")
 	_check("one that a filter hides can be chosen from outside", page._chosen == 1 and page._filter == "all")
 	await _key(KEY_F, 0, true)
@@ -2170,9 +2278,20 @@ func _reads(text: String) -> bool:
 
 
 # Whether every button that can be seen lies inside of the window.
+# What lies in a list that scrolls may be above or below what can be seen of it. Then the list has to be in the window, and the button not too wide.
 func _in_window(what: Node) -> bool:
+	var window := get_viewport().get_visible_rect()
 	return what.find_children("*", "Button", true, false).all(func(b: Control) -> bool:
-		return not b.is_visible_in_tree() or get_viewport().get_visible_rect().encloses(b.get_global_rect().grow(-1.0)))
+		if not b.is_visible_in_tree():
+			return true
+		var place := b.get_global_rect().grow(-1.0)
+		var over := b.get_parent()
+		while over != what and not over is ScrollContainer:
+			over = over.get_parent()
+		if over is ScrollContainer:
+			var list: Rect2 = over.get_global_rect().grow(-1.0)
+			return window.encloses(list) and place.position.x >= window.position.x and place.end.x <= window.end.x
+		return window.encloses(place))
 
 
 func _first_choice() -> Vector2:

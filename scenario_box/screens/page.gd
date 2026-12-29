@@ -26,7 +26,7 @@ extends CanvasLayer
 ##   aims               the goals that are known before the battle: [{text, optional}], may be missing
 ##   chapter            {campaign (title), number, of}: which mission of a campaign it is. May be missing
 ##   mine               the player made it, may be missing
-##   version, by        which version it is, and who made it. May be missing or ""
+##   version, by        which version it is, and who made it. May be missing or "". The list has a folder for each maker (`_folder_of`)
 ##   page               the number of its page on Nexus Mods, 0 or missing if nobody knows
 ##   added              {before}: the player added it here, so it can be removed here. `before`: the version it replaced, or ""
 ##   received           {keep, days}: it came from another player and goes away in so many days, unless it is kept. Missing for all others
@@ -76,6 +76,8 @@ var blocked := ""
 
 ## What just happened, at the top of the page: {"text", "button", "does"}. `button` is a key and `does` what it is for, both may be missing.
 var notice := {}
+## Which folders the player has opened or closed: key of `_folder_of` -> bool. Whoever makes the page may keep it for the next one.
+var folders_open := {}
 var level := "normal"        # the difficulty that is chosen for the entry that is shown
 var level_of := Callable()   # (entry) -> its level
 
@@ -95,6 +97,12 @@ var _chips: HFlowContainer
 var _filter := "all"
 var _rows: Array[Button] = []
 var _shown: Array[int] = []  # for each row, which of `entries` it is. The one played last has two rows
+var _heads := {}             # key of a folder in the list -> its button
+var _narrowed := false       # whether a search or a filter leaves some out
+var _narrowed_by := []
+var _shut := {}              # folders that were closed since then. There all others are open, because the player looks for something
+var _has_top := false        # whether the first row is the one played last
+var _opened_for := ""        # the folder that was opened only because the page began in it
 var _in_list := {}           # what `_list` holds: what a part of it says -> the parts that say it. `fill` makes only what is new
 var _from_before := {}       # the same during `fill`, for what wasn't used again yet
 var _so_far := 0             # and how many parts are in their place
@@ -228,9 +236,13 @@ func fill() -> void:
 	if not _touched and _chosen >= 0:
 		_chosen = -1
 		_chosen_name = []
+	if not _touched:
+		folders_open.erase(_opened_for)
+		_opened_for = ""
 	var before := _chosen
-	var row_before := _at
+	var was_at_top := _at == 0 and _has_top
 	var name_before := _chosen_name
+	var head_before = _heads.find_key(get_viewport().gui_get_focus_owner()) if is_inside_tree() else null
 	if _at >= 0 and _at < _rows.size():
 		look.choose_row(_rows[_at], false)
 	_from_before = _in_list
@@ -238,8 +250,10 @@ func fill() -> void:
 	_so_far = 0
 	_rows.clear()
 	_shown.clear()
+	_heads.clear()
 	_chosen = -1
 	_at = -1
+	_has_top = false
 	_middle.visible = not entries.is_empty()
 	_nothing.visible = entries.is_empty()
 	_keys.text = look.say("page.keys_empty" if entries.is_empty() else "page.keys")
@@ -253,57 +267,163 @@ func fill() -> void:
 		tips.rest(_tip, true)
 		_nothing.get_meta("first").grab_focus.call_deferred()
 		return
-	var last := _played_last()
-	if last >= 0 and entries.size() > 1 and _filter == "all" and _words().is_empty():
+	var was_narrowed := _narrowed
+	_narrowed = _filter != "all" or not _words().is_empty()
+	if _narrowed_by != [_filter, _words()]:
+		_narrowed_by = [_filter, _words()]
+		_shut = {}
+	var last := -1 if _narrowed or entries.size() < 2 else _played_last()
+	var folders := _in_folders()
+	if folders.is_empty():
+		_drop_the_rest()
+		_show_nothing_found()
+		return
+	var order := [last] if last >= 0 else []
+	for folder: Dictionary in folders:
+		order.append_array(folder.has)
+	var chosen := _same_in(order, name_before)
+	var stays := chosen >= 0 and before >= 0 and not was_narrowed
+	if chosen < 0:
+		chosen = clampi(before, 0, entries.size() - 1) if before >= 0 and not _narrowed else _to_begin_with(order)
+	# Only a folder that the player closed over the chosen one stays closed.
+	if not _narrowed and not stays and chosen != last:
+		var key := _folder_of(entries[chosen])
+		if not _is_open(key, folders.size()):
+			folders_open[key] = true
+			if not _touched:
+				_opened_for = key
+	if last >= 0:
+		_has_top = true
 		_put_heading(look.say("page.campaign" if _goes_on(entries[last]) else "page.last"))
 		_add_row(last)
 		_put_gap(20)
-	var group = null
-	var in_demos := false
+	for folder: Dictionary in folders:
+		_add_folder(folder, _is_open(folder.key, folders.size()))
+	_drop_the_rest()
+	var row := _shown.find(chosen)
+	if row == 0 and _has_top and stays and not was_at_top:
+		row = maxi(0, _shown.rfind(chosen))
+	if head_before != null and _heads.has(head_before):
+		_heads[head_before].grab_focus()
+	if row >= 0:
+		_choose_row(row)
+	else:
+		_show(chosen)
+
+
+# The one that was chosen before, or -1. In the place of a pack that is checked now stands its first scenario.
+func _same_in(order: Array, was: Array) -> int:
+	var first := -1
+	for i: int in order if not was.is_empty() else []:
+		if [entries[i].pack, entries[i].scenario] == was:
+			return i
+		if first < 0 and was[1] == "" and entries[i].pack == was[0]:
+			first = i
+	return first
+
+
+func _to_begin_with(order: Array) -> int:
+	for i: int in order:
+		if not entries[i].has("checking") and (entries[i].has("campaign") or not _progress(entries[i]).get("won", false)):
+			return i
+	return order[0]
+
+
+## Whose folder it lies in. Ours is known by where it lies, never by a name that anybody can write into a file.
+func _folder_of(entry: Dictionary) -> String:
+	if entry.get("ours", false):
+		return "ours"
+	if entry.get("mine", false):
+		return "mine"
+	var by := _maker(entry)
+	return "by " + by.to_lower() if by != "" else "received" if entry.get("received") is Dictionary else "unknown"
+
+
+func _maker(entry: Dictionary) -> String:
+	return look.plain(entry.get("by", ""), 60).strip_edges()
+
+
+func _name_of_folder(entry: Dictionary) -> String:
+	var key := _folder_of(entry)
+	return _maker(entry) if key.begins_with("by ") else look.say({mine = "page.yours", received = "page.received"}.get(key, "folder." + key))
+
+
+# What is to be shown: [{key, name, has: [which of `entries`]}]. First the player's own, then the makers by their names, and ours last, as
+# there are many of them. While somebody searches, those with the words in a name come first, in the list and in each folder.
+func _in_folders() -> Array:
 	var found := range(entries.size()).filter(func(i: int) -> bool: return _fits(entries[i], _filter) and _is_found(entries[i]))
-	if not _words().is_empty():
+	var searches := not _words().is_empty()
+	if searches:
 		found = found.filter(func(i: int) -> bool: return _is_named(entries[i])) + found.filter(func(i: int) -> bool: return not _is_named(entries[i]))
+	var by_key := {}
 	for i: int in found:
-		var entry: Dictionary = entries[i]
-		if entry.get("group", "") != group:
+		var key := _folder_of(entries[i])
+		if not by_key.has(key):
+			by_key[key] = {key = key, name = _name_of_folder(entries[i]), has = []}
+		by_key[key].has.append(i)
+	var out := by_key.values()
+	if not searches:
+		var place := func(folder: Dictionary) -> int: return ["mine", "", "unknown", "received", "ours"].find("" if folder.key.begins_with("by ") else folder.key)
+		out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			var at := [place.call(a), place.call(b)]
+			return at[0] < at[1] if at[0] != at[1] else a.name.naturalnocasecmp_to(b.name) < 0)
+	return out
+
+
+# A single folder is open from the start: there is nothing to choose between.
+func _is_open(key: String, count: int) -> bool:
+	return not _shut.has(key) if _narrowed else folders_open.get(key, count == 1)
+
+
+func _turn_folder(key: String, open: bool) -> void:
+	_touched = true
+	if not _narrowed:
+		folders_open[key] = open
+	elif open:
+		_shut.erase(key)
+	else:
+		_shut[key] = true
+	fill()
+
+
+func _add_folder(folder: Dictionary, open: bool) -> void:
+	var all: Array = folder.has
+	var won := all.filter(func(i: int) -> bool: return _progress(entries[i]).get("won", false)).size()
+	var under: String = look.say("folder.one" if all.size() == 1 else "folder.count", {count = all.size()})
+	if won > 0:
+		under = look.say("folder.won", {count = all.size(), won = won})
+	if folder.key == "ours":
+		under = look.say("page.demos") + "   ·   " + under
+	var head: Button = _put(["folder", folder.key, folder.name, under, open], _head.bind(folder.key, folder.name, under, open))
+	_heads[folder.key] = head
+	_put_gap(6)
+	if not open:
+		return
+	if folder.key == "ours":
+		var words: String = look.say("page.demos_about")
+		_put(["demos", words], func() -> Control: return look.paragraph(words, 5, 14, look.SOFT))
+		_put_gap(10)
+	# The name of a mod says something new only where a mod has several, or where it isn't the name of the folder.
+	var groups := all.map(func(i: int) -> String: return entries[i].get("group", ""))
+	var headings := all.any(func(i: int) -> bool: return entries[i].has("chapter")) \
+		or groups.any(func(group: String) -> bool: return group != folder.name and groups.count(group) > 1)
+	var group = null
+	for i: int in all:
+		if headings and entries[i].get("group", "") != group:
 			if group != null:
-				_put_gap(20)
-			group = entry.get("group", "")
-			if entry.get("ours", false) and not in_demos:
-				in_demos = true
-				_add_demo_head()
+				_put_gap(14)
+			group = entries[i].get("group", "")
 			_put_heading(_name_of_group(i))
 		_add_row(i)
-	_drop_the_rest()
-	if _rows.is_empty():
-		_show_nothing_found()
-		return
-	var same := -1
-	var unfinished := -1
-	for row in _rows.size():
-		var entry: Dictionary = entries[_shown[row]]
-		if [entry.pack, entry.scenario] == name_before and (same < 0 or row == row_before):
-			same = row
-		# In the place of a pack that is checked now stands its first scenario.
-		if same < 0 and not name_before.is_empty() and name_before[1] == "" and entry.pack == name_before[0]:
-			same = row
-		if unfinished < 0 and not entry.has("checking") and (entry.has("campaign") or not _progress(entry).get("won", false)):
-			unfinished = row
-	if same >= 0:
-		_choose_row(same)
-	elif before >= 0 and _filter == "all" and _words().is_empty():
-		_choose_row(maxi(0, _shown.rfind(clampi(before, 0, entries.size() - 1))))
-	else:
-		_choose_row(maxi(0, unfinished))
-
-
-# Ours are there to learn from. The heading says so once, above all of them.
-func _add_demo_head() -> void:
-	var words := [look.say("page.demos"), look.say("page.demos_about")]
-	_put(["demos", words[0]], func() -> Control: return look.paragraph(words[0], 2, 19, look.INK, 600))
-	_put_gap(4)
-	_put(["demos", words[1]], func() -> Control: return look.paragraph(words[1], 5, 14, look.SOFT))
 	_put_gap(14)
+
+
+func _head(key: String, title: String, under: String, open: bool) -> Button:
+	var made: Button = look.folder_row(title, under, open)
+	made.set_meta("folder", key)
+	made.set_meta("open", open)
+	made.pressed.connect(func() -> void: _turn_folder(key, not open))
+	return made
 
 
 # The next part of the list. One that says the same was perhaps there before, and then it only comes to its new place: with hundreds of
@@ -408,7 +528,7 @@ func _is_named(entry: Dictionary) -> bool:
 
 # Every word has to be in there somewhere, in any order.
 func _is_found(entry: Dictionary) -> bool:
-	var text := ("%s\n%s\n%s" % [entry.title, entry.get("about", ""), entry.get("group", "")]).to_lower()
+	var text := ("%s\n%s\n%s\n%s" % [entry.title, entry.get("about", ""), entry.get("group", ""), _name_of_folder(entry)]).to_lower()
 	for word in _words():
 		if not word in text:
 			return false
@@ -529,6 +649,11 @@ static func _is_saved(entry: Dictionary) -> bool:
 	return entry.get("saved") is Dictionary and not entry.saved.get("changed", false)
 
 
+# Whether going on with it is what the player most likely wants. After a victory it is the mission from its start.
+static func _goes_on_first(entry: Dictionary) -> bool:
+	return _is_saved(entry) and not entry.saved.get("before_win", false)
+
+
 static func _progress(entry: Dictionary) -> Dictionary:
 	var progress = entry.get("progress")
 	return progress if progress is Dictionary else {}
@@ -546,7 +671,12 @@ func choose(i: int) -> void:
 		return
 	_touched = true
 	if not i in _shown:
-		_show_all()
+		_chosen = i
+		_chosen_name = [entries[i].pack, entries[i].scenario]
+		_filter = "all"
+		_search.text = ""
+		folders_open[_folder_of(entries[i])] = true
+		fill()
 	_choose_row(_shown.find(i))
 
 
@@ -557,10 +687,14 @@ func _choose_row(row: int) -> void:
 		look.choose_row(_rows[_at], false)
 	look.choose_row(_rows[row], true)
 	_at = row
-	# Whoever is writing in the search goes on writing.
-	if not _rows[row].has_focus() and not _search.has_focus():
+	# Whoever is writing in the search goes on writing, and whoever opens a folder stays there.
+	if not _rows[row].has_focus() and not _search.has_focus() and not _heads.values().any(func(head: Button) -> bool: return head.has_focus()):
 		_focus.call_deferred(_rows[row])
-	var i := _shown[row]
+	_show(_shown[row])
+
+
+# At the right. Its row may lie in a closed folder.
+func _show(i: int) -> void:
 	if i == _chosen:
 		return
 	_chosen = i
@@ -712,10 +846,10 @@ func _sheet(entry: Dictionary) -> Control:
 		saved.add_child(about_it)
 		_add_saved(about_it, entry)
 		if _is_saved(entry):
-			var on: Button = look.button(look.say("page.continue", {time = look.clock(entry.saved.time)}), true)
+			var on: Button = look.button(look.say("page.continue", {time = look.clock(entry.saved.time)}), _goes_on_first(entry))
 			on.disabled = stopped
 			on.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			on.pressed.connect(_play)
+			on.pressed.connect(_play.bind(false, false, true))
 			saved.add_child(on)
 	if entry.get("added") is Dictionary:
 		var own: HBoxContainer = look.row(12)
@@ -729,7 +863,7 @@ func _sheet(entry: Dictionary) -> Control:
 
 	if not (entry.get("lacks", []) as Array).is_empty() and not _is_small() and (look.big < 1.3 or notice.is_empty() and before_all == null):
 		under.add_child(tips.line("needs"))
-	if not stopped and not entry.has("checking") and not _is_saved(entry) and not (entry.get("brings", []) as Array).is_empty():
+	if not stopped and not entry.has("checking") and not _goes_on_first(entry) and not (entry.get("brings", []) as Array).is_empty():
 		_add_brings(under, entry)
 	var foot: HBoxContainer = look.row(20)
 	under.add_child(foot)
@@ -748,7 +882,7 @@ func _sheet(entry: Dictionary) -> Control:
 	foot.add_child(about_mods)
 	var won: bool = _progress(entry).get("won", false)
 	var checks: bool = entry.has("checking")
-	var go: Button = look.button(look.say(("page.check" if entry.checking == "stopped" else "page.check_not") if checks else "page.from_start" if _is_saved(entry) else ("page.alone_play" if entry.has("ai_leads") else "page.alone") if _needs_others(entry) else "page.go_on" if entry.has("campaign") and won else "page.again" if won else "page.play"), entry.checking == "stopped" if checks else not _is_saved(entry) and not _needs_others(entry))
+	var go: Button = look.button(look.say(("page.check" if entry.checking == "stopped" else "page.check_not") if checks else "page.from_start" if _goes_on_first(entry) else ("page.alone_play" if entry.has("ai_leads") else "page.alone") if _needs_others(entry) else "page.go_on" if entry.has("campaign") and won else "page.again" if won else "page.play"), entry.checking == "stopped" if checks else not _goes_on_first(entry) and not _needs_others(entry))
 	go.custom_minimum_size.x = 170
 	go.disabled = not checks and stopped
 	go.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -1022,13 +1156,13 @@ func picks(pack: String, scenario: String) -> Dictionary:
 
 
 # On with the saved battle if there is one, unless it is to be from the start. Enter and a double click do what the main button does.
-func _play(from_start := false, alone := false) -> void:
+func _play(from_start := false, alone := false, from_save := false) -> void:
 	if _chosen < 0:
 		return
 	var entry: Dictionary = entries[_chosen]
 	if blocked == "" and (entry.get("problems", []) as Array).is_empty():
 		entry.erase("stopped")
-		if _is_saved(entry) and not from_start:
+		if from_save or _goes_on_first(entry) and not from_start:
 			go_on.emit(entry.pack, entry.scenario)
 		elif _needs_others(entry) and not alone:
 			together.emit()
@@ -1073,6 +1207,8 @@ func _input(event: InputEvent) -> void:
 			_step(-1)
 		KEY_DOWN, KEY_S:
 			_step(1)
+		KEY_LEFT, KEY_RIGHT:
+			used = _fold(event.keycode == KEY_RIGHT)
 		KEY_PAGEUP, KEY_PAGEDOWN:
 			if is_instance_valid(_story):
 				_story.scroll_vertical += int(_story.size.y * (0.8 if event.keycode == KEY_PAGEDOWN else -0.8))
@@ -1090,16 +1226,40 @@ func _input(event: InputEvent) -> void:
 func take_focus() -> void:
 	if _at >= 0 and _at < _rows.size():
 		_rows[_at].grab_focus()
+	elif not _heads.is_empty():
+		_heads.get(_folder_of(entries[_chosen]) if _chosen >= 0 else "", _heads.values()[0]).grab_focus()
 
 
 # To the list, or to the button that shows everything if nothing was found.
 func _leave_search() -> void:
-	if _rows.is_empty():
+	if _heads.is_empty():
 		_list.get_child(-1).grab_focus()
 	else:
 		take_focus()
 
 
+# Left on a row leads to its folder, left and right there close and open it. False if the key means nothing here.
+func _fold(open: bool) -> bool:
+	var has_it := get_viewport().gui_get_focus_owner()
+	var key = _heads.find_key(has_it)
+	if key != null:
+		if has_it.get_meta("open") == open:
+			return false
+		_turn_folder(key, open)
+		return true
+	if open or _at < 0 or has_it != _rows[_at] or _at == 0 and _has_top:
+		return false
+	_heads[_folder_of(entries[_shown[_at]])].grab_focus()
+	return true
+
+
+# Rows and folders, one after the other as they stand in the list.
 func _step(by: int) -> void:
-	if not _rows.is_empty():
-		_rows[wrapi(_at + by, 0, _rows.size())].grab_focus()
+	var stops: Array = _rows + _heads.values()
+	if stops.is_empty():
+		return
+	stops.sort_custom(func(a: Button, b: Button) -> bool: return a.get_index() < b.get_index())
+	var from := stops.find(get_viewport().gui_get_focus_owner())
+	if from < 0:
+		from = stops.find(_rows[_at] if _at >= 0 else _heads.get(_folder_of(entries[_chosen])))
+	stops[wrapi(from + by, 0, stops.size())].grab_focus()

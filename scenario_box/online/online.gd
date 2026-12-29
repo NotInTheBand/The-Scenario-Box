@@ -51,7 +51,7 @@ var _plays := {}                     # the scenario of somebody else's battle, u
 func setup(load_part: Callable, battle_: Node, words_list: Dictionary, store_, open_pack_: Callable, mine_with: Callable, version: String) -> bool:
 	var parts := {}
 	for path in ["game/lobby.gd", "game/joined.gd", "online/room.gd", "online/cast.gd", "online/same.gd", "online/story.gd", "online/gods_eye.gd", "online/notes.gd", "online/carrier.gd", "game/wire.gd", "send/parcel.gd", "send/letters.gd", "send/giver.gd",
-			"send/taker.gd", "send/steam_line.gd", "gods_eye/agreement.gd", "gods_eye/rights.gd", "format/check_job.gd", "manager/link.gd"]:
+			"send/taker.gd", "send/steam_line.gd", "gods_eye/agreement.gd", "gods_eye/rights.gd", "manager/link.gd"]:
 		parts[path] = load_part.call(path)
 		if not parts[path] is GDScript:
 			return false
@@ -88,7 +88,7 @@ func setup(load_part: Callable, battle_: Node, words_list: Dictionary, store_, o
 	room.taker.check = func(folder: String, scenario: String, absent: Array) -> String:
 		# Whoever asks anew doesn't need the answer from before.
 		room.taker.stop_check.call()
-		var job = parts["format/check_job.gd"].new()
+		var job = load_part.call("format/check_job.gd").new()
 		_job = job
 		job.begin(folder, absent, words_list, load_part)
 		while not job.is_done():

@@ -45,6 +45,8 @@ var _why := ""                       # why it is over, for the window that opens
 var _stopped := false                # the host has had enough of waiting for the others
 var _here := false                   # the host knows that this computer is in the battle
 var person_of: Callable              # (the battle's number for somebody) -> how the lobby knows them, 0 for nobody
+var number_in_battle: Callable       # the other way round: (how the lobby knows them) -> the battle's number, below 1 for nobody
+var _eye_mode: Node                  # gods_eye/mode.gd of this computer
 var _plays := {}                     # the scenario of somebody else's battle, until the mods that play along have heard of it
 
 
@@ -293,6 +295,8 @@ func hear(message: Dictionary) -> void:
 				room.give_eye_to_role(str(message.seat), message.get("on") == true)
 			else:
 				var not_now: String = room.give_eye(int(message.get("number", -1)), message.get("on") == true)
+				if message.get("on") != true and is_playing():
+					_eye_is_lost(room.id_of(int(message.get("number", -1))))
 				if not_now != "":
 					window.emit({"m": "note", "text": not_now})
 		"eye_answer":
@@ -325,9 +329,46 @@ func watch(mode: Node) -> void:
 	mode.mute = eye.mute
 	eye.agreed = func() -> bool: return is_host() and room.eye_is_on()
 	eye.called.connect(mode.hear_call)
-	mode.showed.connect(func(on: bool) -> void: eye.showed(on, mode.used))
+	_eye_mode = mode
+	mode.showed.connect(_eye_showed)
 	if battle.has_signal("reins_changed"):
 		battle.connect("reins_changed", eye.look_soon)
+
+
+# The desk of the battle (gods_eye/battle_desk.gd), which does what people at other windows ask for. null while nobody but the
+# host can have the mode.
+func _desk():
+	return _eye_mode.get("desk") if is_instance_valid(_eye_mode) else null
+
+
+# Somebody went up or came down, whoever it was. The sign names them.
+func _eye_showed(on: bool) -> void:
+	var desk = _desk()
+	if desk == null or not number_in_battle.is_valid():
+		return eye.showed(on, _eye_mode.used)
+	eye.showed(_eye_mode.is_open(), _eye_mode.used)
+	for id in story.present():
+		var who: int = number_in_battle.call(id)
+		if who > 0:
+			eye.showed_for(id, desk.is_in(who), false)
+
+
+# The host has taken it from somebody: their view closes at once, and what they led goes back. Without this the desk would find
+# out by itself a few seconds later.
+func _eye_is_lost(id: int) -> void:
+	var desk = _desk()
+	var who: int = number_in_battle.call(id) if id > 0 and number_in_battle.is_valid() else 0
+	if desk != null and who > 0:
+		desk.lost(who, "The host has taken Gods Eye View back for now.")
+
+
+## For the closing screen: the names of all who changed the battle from above. [] if it was nobody but the host.
+func helped_by() -> Array:
+	var desk = _desk()
+	var who: Array = desk.changed_by.keys() if desk != null and desk.get("changed_by") is Dictionary else []
+	if not who.any(func(w): return w > 0):
+		return []
+	return who.map(func(w): return room.parcels.shown(eye.host_name.call() if w == 0 else desk.name_of.call(w), 40)).slice(0, 8)
 
 
 # --- Battle ---------------------------------------------------------------------------------------------------------

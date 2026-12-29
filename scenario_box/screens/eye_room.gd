@@ -191,7 +191,11 @@ func guest(box: Control, v: Dictionary) -> void:
 	if eye.mine != "" and v.ready and not eye.holds:
 		all.add_child(look.paragraph(look.say("together.eye.they_said_yes" if they and eye.mine == "yes" else "together.eye.said_" + eye.mine, {"host": host_name, "names": names(look, named)}), 6, 15, look.INK))
 		return
-	all.add_child(look.paragraph(look.say(("together.eye.they_run" if they else "together.eye.runs") if eye.holds else "together.eye.they_would" if they else "together.eye.would", {"host": host_name, "names": names(look, named)}), 6, 16, look.INK))
+	var own := they and others.size() < named.size()
+	if own and others.is_empty():
+		all.add_child(look.paragraph(look.say("together.above.you_can"), 6, 16, look.INK))
+	else:
+		all.add_child(look.paragraph(look.say(("together.eye.they_run" if they else "together.eye.runs") if eye.holds else "together.eye.they_would" if they else "together.eye.would", {"host": host_name, "names": names(look, others)}), 6, 16, look.INK))
 	if eye.get("again", false) and not eye.holds:
 		all.add_child(look.gap(4))
 		all.add_child(look.paragraph(look.say("together.eye.again"), 6, 14, look.WARN))
@@ -202,7 +206,8 @@ func guest(box: Control, v: Dictionary) -> void:
 	list(look, all, eye.on)
 	all.add_child(look.gap(6))
 	if they:
-		all.add_child(look.paragraph(look.say("together.eye.they_see", {"names": names(look, named)}), 6, 14, look.SOFT))
+		if not others.is_empty():
+			all.add_child(look.paragraph(look.say("together.eye.they_see", {"names": names(look, others)}), 6, 14, look.SOFT))
 		instead(look, all, eye, host_name)
 	else:
 		all.add_child(plays(look, eye, host_name))

@@ -725,6 +725,7 @@ func test_a_random_evening() -> void:
 		_go(STEP)
 	for n in net:
 		net[n].works = true; net[n].drops = 0.0; net[n].speed = 0.0
+	_go(10.0)                            # some reach the door only now
 	for t in tries: battle.answer(t, {"ok": true})
 	_go(40.0)
 	_check("each has one answer, of %d" % all.size(), all.values().all(func(n): return n == 1))
@@ -745,6 +746,56 @@ func test_too_much() -> void:
 	var got := _ask(good, "eye.act")
 	_go(1.0)
 	_check("some are done, the rest are busy, and the other window notices nothing: %s" % codes, codes.get("busy", 0) > 100 and codes.get("no", 0) >= 40 and got.size() == 1)
+
+
+func test_hello_again_and_again() -> void:
+	# Found by our own attacker: each new token once had all limits anew. With an id, and without one as in a match by address.
+	for id in [76, 0]:
+		_anew()
+		people[-1] = {"seat": "god", "side": "blue", "name": "x"}
+		battle.who_is = func(id_: int, own: bool) -> Dictionary: return people.get(0 if own else -1 if id_ == 0 else id_, {})
+		_far(501, id).end()
+		windows.clear()
+		if id == 0: people[0] = {"seat": "lead", "side": "blue", "name": "Host", "leader": true}
+		for i in 300: things["g%d" % i] = {"men": 8, "text": "x".repeat(300)}
+		var wire = net[501]
+		wire.open(func(_p, _b): pass)
+		var came := [0]
+		var count := func(_w): came[0] += 1
+		battle.came.connect(count)
+		var before: int = net[1].sent
+		for i in 400:
+			var line = S.line.new()
+			line.number = 1000 + i
+			line.send = func(b, sure): wire.send(1, b, sure)
+			var hello: PackedByteArray = S.line.head(S.line.HELLO, line.number, S.line.HEAD + 9)
+			hello[S.line.HEAD] = S.battle.SPEAKS
+			hello.encode_u32(S.line.HEAD + 1, i)
+			wire.send(1, hello, true)
+			line.put(0, {"m": "want", "board": "eye", "on": true})
+			for n in 40: line.put(0, {"m": "ask", "n": n + 1, "got": 0, "what": "eye.later", "with": {}})
+			line.tick(0.01)
+			_go(STEP)
+		var kb: float = (net[1].sent - before) / 1024.0
+		print("  400 hellos in 20 s: %d lines, %d records, %d requests, %.0f KB" % [came[0], battle._known.size(), did.size(), kb])
+		_check("one line a second", came[0] <= 21 and battle._known.size() <= 4)
+		_check("64 open requests for the player", did.size() <= 64 * 4)
+		_check("not more bytes than for others", kb < 96 + 48 * 20)
+
+
+func test_a_number_and_its_person() -> void:
+	var a = _far(501, 76)
+	people[77] = {"seat": "god", "side": "red", "name": "y"}
+	_go(1.5)
+	_check("there and back", battle.person(1) == 76 and battle.number_of(76) == 1)
+	_check("somebody whose window isn't there yet has a number already", battle.number_of(77) == 2 and battle.person(2) == 0)
+	_far(502, 77)
+	_go(1.5)
+	_check("and keeps it", battle.windows().has(2) and battle.person(2) == 77)
+	net[501].cut(); a.end()
+	_go(0.5)
+	_check("gone", battle.person(1) == 0 and battle.number_of(76) == 1)
+	_check("nobody", battle.person(0) == 0 and battle.person(9) == 0 and battle.number_of(0) == -1 and battle.number_of(5) == -1)
 
 
 func test_people_take_turns() -> void:

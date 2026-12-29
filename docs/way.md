@@ -38,6 +38,7 @@ way.put_board("eye", {"from": func(who) -> Dictionary, "may": func(who) -> bool,
 way.look_soon("eye")                                   # something has changed
 way.tell(to, "eye.called", {...})   way.hint(to, ...)  # `to`: a number, {"seat": ...}, {"side": ...} or "everyone"
 way.windows() -> {number: who}
+way.person(who) -> id    way.number_of(id) -> who      # to and from the ids that `who_is` knows. 0 and -1: nobody
 way.no("gone", "That unit isn't there any more.")      # an answer that says no
 ```
 
@@ -64,6 +65,8 @@ An answer is `{"ok": true, ...}` or `{"ok": false, "code", "why"}`. `why` is for
 - **It doesn't count how much work somebody makes.** A door does that and answers `busy`. The way only limits bytes, and how many requests wait.
 - **It doesn't look into messages.** Whatever a door, a board or news brings comes from another computer, for a window, too. Look at type and range first, and show text only through `parcel.shown`.
 - Whatever reaches a window can be read there. So `may` and `from` of a board decide what somebody knows.
+
+All limits belong to the player, not to a window or a line, so nobody gets past them by beginning anew. A player gets one new line a second at most.
 
 Whoever sends what our windows never send isn't heard any more in this battle. How much one may send stands at the top of each file. The numbers are guesses, made without a real line.
 

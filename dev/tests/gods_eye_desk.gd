@@ -250,6 +250,35 @@ func test_losing_it() -> void:
 	check(ask(4, "undo").code == "not_yours" and battle.s.groups.alpha["do"] == "x", "a right that ended counts for taking back, too")
 
 
+# Whoever only dropped out finds what they led as they left it, for as long as `waits` says so.
+func test_dropping_out() -> void:
+	act(1, order("alpha", "a"))
+	control.who_held = [1, 2]
+	var away := [1, 2]
+	d.waits = func(who: int) -> bool: return who in away
+	rights.of.erase(1)
+	rights.of.erase(2)
+	for i in 8:
+		battle.go_on(1.1)
+	check(control.given.is_empty() and not d.is_in(1) and act(1, SQUAD).code == "not_yours", "nothing goes back, and they can do nothing meanwhile")
+	rights.of[1] = EVERYTHING
+	away.erase(1)
+	for i in 4:
+		battle.go_on(1.1)
+	check(control.given.is_empty() and ask(1, "in").ok, "back again: still theirs")
+	away.clear()
+	d.lost(2, "Ben has left.")
+	check(control.given == [2], "not back in time: it goes back")
+	control.given.clear()
+	control.who_held = [1]
+	rights.of.erase(1)
+	battle.go_on(1.1)
+	battle.go_on(1.1)
+	check(control.given.is_empty(), "the looks count from the beginning")
+	battle.go_on(1.1)
+	check(control.given == [1], "nobody waits for a right that was taken away")
+
+
 # The host gives it away and has none themselves.
 func test_without_the_host() -> void:
 	m.close()

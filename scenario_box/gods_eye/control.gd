@@ -998,7 +998,8 @@ func _groups_in(action: Dictionary) -> Dictionary:
 			if not x in who:
 				who.append(x)
 		else:
-			return {"why": "\"%s\" isn't there any more." % str(x).left(40)}
+			# A person never reads the name behind it. An AI program knows its groups by nothing else.
+			return {"why": "\"%s\" isn't there any more." % str(x).left(40) if mode.desk != null and mode.desk.acting is String else "This group isn't there any more."}
 	if who.size() + single.size() > MOST_AT_ONCE:
 		return {"why": "That are too many at once."}
 	var made := []

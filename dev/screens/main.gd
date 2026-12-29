@@ -1929,12 +1929,29 @@ func _signs() -> void:
 	screens._play.seat = "above"
 	screens._play.alone = false
 	screens.show({m = "end", result = "won", ending = "won", results = {mine: "won"}, seconds = 5, goals = {}, helped = true, helped_by = ["Mira", "Ben"]})
-	_check("nothing is won or lost for somebody without a side", screens._ending.ending.result == "over" and screens._ending.ending.why == screens.look.say("end.side_won", {side = mine.capitalize()}))
+	_check("nothing is won or lost for somebody without a side", screens._ending.ending.result == "over" and screens._ending.ending.why == screens.look.say("end.players_won"))
 	_check("and who changed the battle", screens._ending.ending.together and _reads(screens.look.say("end.helped_by", {names = "Mira, Ben"})))
 	await _wait(screens._ending.last_look + 1.0)
 	await _shot("19-no-side")
 	screens.show({m = "end", result = "lost", ending = "lost", results = {mine: "lost"}, seconds = 5, goals = {}})
-	_check("they hear who has lost, too", screens._ending.ending.why == screens.look.say("end.side_lost", {side = mine.capitalize()}))
+	_check("they hear who has lost, too", screens._ending.ending.why == screens.look.say("end.players_lost"))
+	# Where people play against each other: the side as the maker calls it, everybody's goals, and themselves apart from both.
+	var data: Dictionary = screens._play.data
+	var before := {"sides": data.get("sides"), "goals": data.get("goals")}
+	data.sides = {mine: {"led_by": "players", "name": "The Watch"}, "other": {"led_by": "players"}}
+	data.goals = {"take": {"side": mine, "text": "Take the bridge"}, "keep": {"side": "other", "text": "Keep the bridge"}, "secret": {"side": "other", "text": "A secret"}}
+	screens.show({m = "end", result = "won", ending = "won", results = {mine: "won", "other": "lost"}, seconds = 5, goals = {"take": "done", "keep": "failed"},
+		played = [{"who": "Mira", "me": false, "side": mine, "side_name": "The Watch", "role": "Squad"}, {"who": "Ben", "me": false, "side": "other", "side_name": "Other", "role": "Squad"}, {"who": "Tariq", "me": true, "side": "", "side_name": "", "role": "The storm"}]})
+	_check("they read the side's own name", screens._ending.ending.why == screens.look.say("end.side_won", {side = "The Watch"}))
+	_check("and the goals of all sides, but no secret ones", screens._ending.ending.goals.map(func(g: Dictionary) -> String: return g.text) == ["Take the bridge", "Keep the bridge"])
+	_check("and stand apart in the list", _reads(screens.look.say("end.from_above")))
+	await _wait(screens._ending.last_look + 1.0)
+	await _shot("19-no-side-of-two")
+	for key in before:
+		if before[key] == null:
+			data.erase(key)
+		else:
+			data[key] = before[key]
 	screens._play.seat = seat
 	screens._play.alone = true
 	screens._play.data.seats.erase("above")

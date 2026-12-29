@@ -8,6 +8,7 @@ signal leave
 ## `new`: beside the saves there are, not in the place of the last one.
 signal save(new: bool)
 signal options
+signal eye                    # who has Gods Eye View in this match
 
 ## Above the game's pause menu, below the pages that open from it.
 const LAYER := 47
@@ -76,6 +77,8 @@ func _fill_bar() -> void:
 				_button("pause.save", _ask.bind("pause.save_new", look.say("pause.save_where", {time = look.clock(told.saved)}), _save.bind(true), "pause.replace", _save.bind(false)))
 		else:
 			_button("pause.save", _save.bind(not _just_saved))
+	if told.get("eye", false):
+		_button("together.eye.title", func() -> void: eye.emit())
 	_button("page.options", func() -> void: options.emit())
 	if told.alone:
 		_button("pause.again", _ask.bind("pause.again", look.say("pause.again_sure"), again.emit) if told.get("new_map", false) else _ask.bind("pause.again", look.say("pause.again_ground"), again.emit, "pause.again_fresh", fresh.emit))

@@ -1479,6 +1479,10 @@ func test_who_leads_from_above_in_a_battle() -> void:
 	var before: int = p.shown("card").size()
 	p.e.hear({"m": "seat", "seat": "god", "state": "empty"}); p.run(2)
 	same(p.shown("card").size(), before, "nobody hears that their men have a new leader")
+	p = play({"talks": {"t": {"lines": [line("ann", 30.0)]}}, "events": {"e": {"when": {"after": "0:01"}, "do": [{"talk": "t"}, {"card": "x"}]}}}.merged(god), {"seats": {"one": "player", "god": "player"}}).run(3)
+	p.e.hear({"m": "skip", "talk": "t", "line": 1}); p.run(2)
+	same(p.shown("card").size(), 1, "the only one with soldiers skips what is said without asking them")
+	same(play({"seats": {"god": god.seats.god, "one": base().seats.one}}).e.save().seats.find_key("player") != "god", true, "nobody is taken for them by mistake")
 	# A battle to watch: no side is led by people.
 	p = play({"sides": {"west": {"led_by": "ai"}, "east": {"led_by": "ai"}}, "events": {"e": {"when": {"after": "0:05"}, "do": [{"end": "won"}]}}}.merged(god), alone).run(10)
 	same(p.shown("end").size(), 1, "a battle between two AIs begins and ends")

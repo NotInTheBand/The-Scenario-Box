@@ -133,7 +133,7 @@ class Others extends RefCounted:
 	var playing := true
 	var there := {"why": "", "can_ask": false, "may": ["units", "control", "triggers", "effects", "messages"]}
 	func is_playing() -> bool: return playing
-	func eye_rights() -> Dictionary: return there
+	func eye_rights(_who := 0) -> Dictionary: return there
 
 
 class Skirmish extends RefCounted:

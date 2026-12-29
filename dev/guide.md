@@ -648,7 +648,7 @@ A seat is a player's role: a character, a class, a faction. Give each something 
 
 A choice needs a value with the same words: `"brings": { "type": "word", "start": "medic", "of": ["medic", "sappers"] }`. A group with `"with": { "brings": "sappers" }` is only there after that answer, and events ask with `{ "value": "brings", "equals": "sappers" }`. No goal may need such a group.
 
-**A game master:** `"god": { "name": "Game master", "gods_eye": "yes", "host": true }`, without a `side`, has only Gods Eye View.
+**A game master** has no `side`: `"god": { "name": "God", "gods_eye": "yes", "host": true }`.
 
 **Against each other:** 2 to 6 sides with `"led_by": "players"`. Each goal and `end` then needs a `"side"`. A side wins once its goals are done, or as the last one left: who fails or has no men is out. Give `card`, `mark` and `look` a `"to"`, talks `heard_by`, questions `asked`, or enemies see them.
 

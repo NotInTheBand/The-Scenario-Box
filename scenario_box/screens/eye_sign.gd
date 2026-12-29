@@ -31,6 +31,11 @@ var _asked := {}                     # what the lobby said about it as it was pu
 var _had := false                    # they have agreed to what this battle has, or had
 var _took_back := false              # they have taken it back since, and can give it again
 var _agreed := false                 # this player has said yes, and the match has it
+var _names := []                     # who is up there, if it isn't the host alone
+var _now := {}                       # `eye` of the lobby, as last heard
+var _leads := false                  # the host sits here
+var _has := false                    # this player, who joined, has it themselves
+var _for := ""                       # the names of those for whom the host has asked
 
 
 func _ready() -> void:
@@ -42,24 +47,37 @@ func _ready() -> void:
 	add_child(_root)
 
 
-## The host has gone up, or has come back.
-func show_sign(on: bool) -> void:
+## The host has gone up, or has come back. `names`: of all who are there, if it isn't the host alone.
+func show_sign(on: bool, names := []) -> void:
 	_on = on
+	_names = names.map(func(n): return look.plain(n, 40))
 	if _state == "":
 		_fill()
 
 
 ## `eye`: as in the view of the lobby (room.gd). What to do about it depends on who sits here.
 func news(eye: Dictionary, is_host: bool) -> void:
+	var changed: bool = _now.get("who") != eye.get("who") or _now.get("in_match") != eye.in_match
+	_now = eye
+	_leads = is_host
 	if is_host:
+		if _state == "list" and changed:
+			_fill()
 		if eye.in_match == "asked":
+			_for = ", ".join(_new_ones(eye).map(func(w): return look.plain(w.name, 40)))
 			_commander = "commander" in eye.on
+		elif _state == "waiting" and _for != "":
+			var got: bool = eye.in_match == "on" and _for == ", ".join(eye.who.filter(func(w): return w.on and look.plain(w.name, 40) in _for.split(", ")).map(func(w): return look.plain(w.name, 40)))
+			_say(look.say("eye_sign.person_yes" if got else "eye_sign.person_no", {"names": _for}), look.GOOD if got else look.WARN)
+			_for = ""
 		elif _state == "waiting" and _commander and eye.in_match == "on":
 			var led: bool = "commander" in eye.on
 			_say(look.say("eye_sign.commander_yes" if led else "eye_sign.commander_no"), look.GOOD if led else look.WARN)
 		elif _state == "waiting":
 			_say(look.say("eye_sign.all_agree", {"key": key_name}) if eye.in_match == "on" else look.say("eye_sign.not_all"), look.GOOD if eye.in_match == "on" else look.WARN)
 		return
+	var had := _has
+	_has = eye.in_match in ["on", "asked"] and (eye.in_match == "on" or eye.get("more", false)) and eye.get("who", []).any(func(w): return w.me and w.on)
 	var before := _agreed
 	_agreed = eye.in_match == "on" and eye.mine == "yes"
 	_had = (_had or _agreed) and eye.in_match != "asked"         # a new question is another matter
@@ -78,6 +96,21 @@ func news(eye: Dictionary, is_host: bool) -> void:
 	elif _state == "asked":
 		_state = ""
 		_fill()
+	if had != _has and _state in ["", "note"]:
+		_say(look.say("eye.got" if _has else "eye.lost" if eye.in_match == "on" else "eye.lost.yes", {"who": host, "key": key_name}), look.GOOD if _has else look.WARN)
+
+
+# Those who would have it now and didn't before.
+func _new_ones(eye: Dictionary) -> Array:
+	return eye.get("who", []).filter(func(w): return w.named and not w.on) if eye.get("more", false) else []
+
+
+## From the bar of the pause: the host sees who has it and can change that, everybody else what they agreed to.
+func card() -> void:
+	_state = "list" if _leads else "asked" if _state == "asked" else "again" if _took_back else "mine" if _agreed else "off"
+	if _state == "off":
+		return _say(look.say("eye_sign.off"), look.SOFT)
+	_fill("", Color.TRANSPARENT, _asked if _state == "asked" else {})
 
 
 ## The host pressed the key, but nobody was asked in the lobby.
@@ -118,6 +151,7 @@ func _fill(text := "", tone := Color.TRANSPARENT, eye := {}) -> void:
 		_box = null
 	if not _state in ["offer", "note", "mine", "again"]:
 		_turn += 1
+	var they: bool = not room.only_host(_now)
 	if _state == "" and not _on:
 		high = 0.0
 		return
@@ -137,7 +171,7 @@ func _fill(text := "", tone := Color.TRANSPARENT, eye := {}) -> void:
 		drawn.custom_minimum_size = Vector2(look.px(24), look.px(16))
 		drawn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		line.add_child(drawn)
-		line.add_child(look.label(look.say("eye_sign.on_key" if _agreed else "eye_sign.on", {"host": host, "key": key_name}), 14, look.INK, 560))
+		line.add_child(look.label(look.say("eye_sign.on_one" if _names.size() == 1 else "eye_sign.on_more", {"names": ", ".join(_names)}) if not _names.is_empty() else look.say("eye_sign.on_key" if _agreed and not _has else "eye_sign.on", {"host": host, "key": key_name}), 14, look.INK, 560))
 	else:
 		# Wider with large text, so that what is said meanwhile still has room below it.
 		pane.custom_minimum_size.x = 560 * look.big
@@ -147,28 +181,52 @@ func _fill(text := "", tone := Color.TRANSPARENT, eye := {}) -> void:
 		all.add_child(look.gap(4))
 		match _state:
 			"asked":
-				all.add_child(look.paragraph(look.say("eye_sign.ask_more" if eye.get("more", false) else "eye_sign.ask", {"host": host}), 6, 17, look.INK, 560))
+				var new_ones := _new_ones(eye)
+				all.add_child(look.paragraph(look.say("eye_sign.ask_person" if not new_ones.is_empty() else "eye_sign.ask_more" if eye.get("more", false) else "eye_sign.ask_they" if they else "eye_sign.ask", {"host": host, "names": room.names(look, new_ones if not new_ones.is_empty() else eye.get("who", []).filter(func(w): return w.named))}), 6, 17, look.INK, 560))
 				all.add_child(look.gap(4))
 				var about := _what_scrolls(pane, all)
-				if eye.get("more", false):
+				if not new_ones.is_empty():
+					room.people(look, about, new_ones)
+					about.add_child(look.gap(4))
+					about.add_child(look.paragraph(look.say("together.eye.they_see", {"names": room.names(look, new_ones if not new_ones.is_empty() else eye.who.filter(func(w): return w.named))}), 6, 14, look.SOFT))
+				elif eye.get("more", false):
 					# In full only what they would add, or the buttons end up below the window. The rest is there for those who
 					# have only just come.
 					room.list(look, about, ["commander"])
 					about.add_child(look.gap(4))
 					about.add_child(look.paragraph(look.say("eye_sign.as_before", {"host": host, "parts": ", ".join(eye.on.filter(func(p): return p != "commander").map(func(p): return look.say("together.eye.part." + p)))}), 6, 14, look.SOFT))
 				else:
+					if they:
+						room.people(look, about, eye.who.filter(func(w): return w.named), eye.on)
+						about.add_child(look.gap(6))
 					room.list(look, about, eye.on)
 				about.add_child(look.gap(6))
-				about.add_child(room.plays(look, eye, host))
+				if not they:
+					about.add_child(room.plays(look, eye, host))
+				elif new_ones.is_empty():
+					about.add_child(look.paragraph(look.say("together.eye.they_see", {"names": room.names(look, new_ones if not new_ones.is_empty() else eye.who.filter(func(w): return w.named))}), 6, 14, look.SOFT))
+					room.instead(look, about, eye, host)
 				about.add_child(look.gap(6))
 				about.add_child(look.paragraph(look.say("eye_sign.silence_more" if eye.get("more", false) else "eye_sign.silence"), 6, 13, look.FAINT))
 				_answers(all, [["eye_yes", look.say("eye_sign.yes", {"key": key_name}), {"m": "eye_answer", "yes": true}], ["eye_no", look.say("eye_sign.no", {"key": key_name}), {"m": "eye_answer", "yes": false}]])
 			"mine":
-				all.add_child(look.paragraph(look.say("eye_sign.agreed", {"host": host}), 6, 15, look.INK))
+				all.add_child(look.paragraph(look.say("eye_sign.they_agreed" if they else "eye_sign.agreed", {"host": host, "names": ", ".join(_now.get("who", []).filter(func(w): return w.on).map(func(w): return look.plain(w.name, 40)))}), 6, 15, look.INK))
 				_answers(all, [["eye_call", look.say("eye_sign.call", {"host": host, "key": key_name}), {"m": "eye_call"}], ["eye_keep", look.say("eye_sign.keep"), {}], ["eye_no", look.say("eye_sign.take_back", {"key": key_name}), {"m": "eye_answer", "yes": false}]])
 			"again":
-				all.add_child(look.paragraph(look.say("eye_sign.taken_back", {"host": host, "key": key_name}), 6, 15, look.INK))
+				all.add_child(look.paragraph(look.say("eye_sign.they_taken_back" if they else "eye_sign.taken_back", {"host": host, "key": key_name}), 6, 15, look.INK))
 				_answers(all, [["eye_yes", look.say("eye_sign.again", {"key": key_name}), {"m": "eye_answer", "yes": true}], ["eye_keep", look.say("eye_sign.keep"), {}]])
+			"list":
+				all.add_child(look.paragraph(look.say("eye_sign.list"), 6, 15, look.INK))
+				all.add_child(look.gap(8))
+				var names: HFlowContainer = look.flow()
+				all.add_child(names)
+				for w in _now.get("who", []):
+					var made: Button = look.chip(room.called(look, w), w.on)
+					made.set_meta("id", "eye_who_%d" % w.number)
+					made.focus_mode = Control.FOCUS_NONE
+					made.pressed.connect(func() -> void: said.emit({"m": "eye_who", "number": w.number, "on": not w.on}))
+					names.add_child(made)
+				_answers(all, [["eye_keep", look.say("eye_sign.keep"), {}]])
 			"offer":
 				all.add_child(look.paragraph(text, 6, 15, look.INK))
 				_answers(all, [["eye_ask", look.say("eye_sign.ask_now", {"key": key_name}), {"m": "eye_ask"}]])
@@ -231,6 +289,9 @@ func _answer(message: Dictionary) -> void:
 
 func _input(event: InputEvent) -> void:
 	if not _state in ["asked", "offer", "mine", "again"] and not _agreed and not _took_back or not event is InputEventKey or not event.pressed or event.echo or OS.get_keycode_string(event.keycode) != key_name:
+		return
+	# Whoever has it themselves needs the key for that. What they agreed to is in the pause.
+	if _has and not _state in ["asked", "mine", "again"]:
 		return
 	if get_parent().get("_pause") != null or get_parent().get("_options") != null:
 		return

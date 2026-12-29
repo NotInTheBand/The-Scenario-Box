@@ -167,7 +167,8 @@ func setup(scenario: Dictionary, facts_, start := {}) -> void:
 		_m.seats[n] = seats.get(n, "empty")
 	_m["host"] = start.get("host")
 	if not _m.seats.values().has("player") and not _m.seats.is_empty():
-		_m.seats[_m.seats.keys()[0]] = "player"
+		var on_a_side: Array = _m.seats.keys().filter(func(n): return s.seats[n].side != "")
+		_m.seats[(on_a_side + _m.seats.keys())[0]] = "player"
 	_never_sleep = start.get("never_sleep", false)
 	_lay_to_sleep()
 	_watch()
@@ -531,7 +532,7 @@ func _take(message: Dictionary) -> void:
 			_call(message)
 		"skip":
 			var now = _m.speaking
-			if now != null and message.get("talk") == now.talk and int(message.get("line", 0)) == now.line and _m.seats.values().count("player") <= 1:
+			if now != null and message.get("talk") == now.talk and int(message.get("line", 0)) == now.line and _m.seats.keys().filter(func(n): return _m.seats[n] == "player" and s.seats[n].side != "").size() <= 1:
 				now.until = _m.t
 				now["cut"] = true
 		_:

@@ -1812,7 +1812,7 @@ In `people`, of the pack or of one scenario. Someone who is only heard needs not
 
 ## Seats
 
-In `seats` of a scenario. A seat is a role that a player takes in the lobby: a character, a class, a faction. Only `side` and `name` are needed, or `name` and `gods_eye` for a role that only leads from above. Most of the rest is what players read before they take it. A group belongs to a role with `"seat": "riker"`, and a role can have several groups.
+In `seats` of a scenario. A seat is a role that a player takes in the lobby: a character, a class, a faction. Only `side` and `name` are needed, or `name` and `gods_eye`. The rest is what players read before they take it. A group belongs to a role with `"seat": "riker"`, and a role can have several groups.
 
 | Field | What goes in | Meaning |
 | --- | --- | --- |

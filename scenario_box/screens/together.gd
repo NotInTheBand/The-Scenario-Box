@@ -581,7 +581,7 @@ func _fill_room() -> void:
 	if not guests.is_empty() and not v.running:
 		counts.append(look.say("together.all_ready") if late.is_empty() else look.say("together.waits_you") if late.any(func(p): return p.me) else look.say("together.waits_one" if late.size() == 1 else "together.waits_more", {"name": late[0].name, "count": late.size() - 1}))
 	_parts.corner[0].text = "   ·   ".join(counts)
-	_put("people", [v.people, v.seats, v.running, v.may_pick, v.role, v.eye.on.is_empty(), roles.chosen], func(box: Control) -> void: _people(box, v))
+	_put("people", [v.people, v.seats, v.running, v.may_pick, v.role, v.eye.on.is_empty(), v.eye.get("who", []), roles.chosen], func(box: Control) -> void: _people(box, v))
 	_put("briefing", v.get("can_brief", false), func(box: Control) -> void:
 		if v.get("can_brief", false):
 			var read: Button = look.button(look.say("together.briefing"))
@@ -598,9 +598,9 @@ func _fill_room() -> void:
 	_put("answers", asked, func(box: Control) -> void: _answers(box, asked))
 	# A new question may not hide above what was being read: whoever agrees has to have seen it.
 	var asks: bool = v.role == "guest" and not v.eye.on.is_empty() and (v.eye.mine == "" or v.eye.holds)
-	if asks and _eye_seen != [v.eye.on, v.eye.plays]:
+	if asks and _eye_seen != [v.eye.on, v.eye.plays, v.eye.get("who", [])]:
 		(func() -> void: _parts.side[0].get_parent().scroll_vertical = 0).call_deferred()
-	_eye_seen = [v.eye.on, v.eye.plays] if asks else []
+	_eye_seen = [v.eye.on, v.eye.plays, v.eye.get("who", [])] if asks else []
 	# Without the scenario nobody can play along, so getting it comes first.
 	var fetches: bool = str(v.question.get("state", "")) in ["offered", "no", "lost", "missing", "refused", "checking"]
 	_put("go", [v.role, v.ready, v.running, v.state, v.can_go_in, v.eye, v.door, fetches, late.is_empty()], func(box: Control) -> void:
@@ -649,7 +649,11 @@ func _people(box: Control, v: Dictionary) -> void:
 	box.add_theme_constant_override("separation", 4)
 	var seated := {}
 	var side := ""
-	for s in v.seats:
+	var above: Array = v.seats.filter(func(s): return s.get("above", false))
+	if not above.is_empty():
+		box.add_child(look.gap(8))
+		box.add_child(look.group(look.say("together.above")))
+	for s in above + v.seats.filter(func(s): return not s.get("above", false)):
 		if s.side != side:
 			side = s.side
 			box.add_child(look.gap(8))
@@ -768,7 +772,7 @@ func _fill_person() -> void:
 	if who.is_empty() or _view.running or _view.role != "host":
 		close_person()
 		return
-	_put("person", [who, _view.seats, _view.can_remove, _removing], func(box: Control) -> void: roles.change(box, _view, who, _removing == _person))
+	_put("person", [who, _view.seats, _view.can_remove, _removing, _view.eye], func(box: Control) -> void: roles.change(box, _view, who, _removing == _person))
 	# As high as it needs, as long as that fits into the window.
 	var scroll: ScrollContainer = _parts.person[0].get_parent()
 	var need: Vector2 = _parts.person[0].get_combined_minimum_size()

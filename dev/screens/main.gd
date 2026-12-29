@@ -1559,7 +1559,43 @@ func _role_from_above() -> void:
 		_check("what the players earn is theirs, as %s" % seat, ["everyone", "west", "first", "god", ""].filter(screens.is_mine) == (["god"] if seat == "god" else ["everyone", "west", "first"]))
 		_check("the first side of the players looks like one's own, as %s" % seat, screens._colour("west") == screens.look.OURS and screens._colour("east") != screens.look.OURS)
 		_check("signs of the other side, as %s" % seat, screens._signs._signs.is_empty() == (seat == "first"))
+		await _story_from_above(seat)
 		screens.end_scenario()
+
+
+# From above, the numbers and calls of a role made for it stay in sight, and what is said to it isn't said to "the players".
+func _story_from_above(seat: String) -> void:
+	var talk: Node = screens._talk
+	var made_for_it := seat == "god"
+	screens.show({m = "goal", t = 1, goal = "take", state = "open", text = "Take the bridge"})
+	screens.show({m = "counter", counter = "left", state = "open", text = "Until the fog lifts", have = 95, unit = "seconds"})
+	screens.show({m = "call", call = "smoke", state = "ready", text = "Smoke on the bridge", left = 2})
+	screens.cover_goals(true)
+	screens.show({m = "card", text = "You decide", sub = "How hard it gets", to = seat, seconds = 5.0})
+	await _wait(0.1)
+	_check("from above, numbers and calls are there only for a role made for it, as %s" % seat, talk._goals_box.visible == made_for_it and talk._calls_box.visible)
+	_check("the goals aren't, as %s" % seat, not talk._goals_list.visible)
+	_check("a title for this role alone is said as it is, as %s" % seat, (screens.look.say("eye.card", {text = "You decide"}) in _words_in(talk._notice)) != made_for_it)
+	if made_for_it:
+		var before: float = screens.reaches_from_above()
+		screens.right_is_taken(200.0)
+		_check("they make way for whoever is chosen", talk._goals_box.offset_top == 212.0 and screens.reaches_from_above() > before)
+		screens.right_is_taken(screens.get_viewport().get_visible_rect().size.y - 60.0)
+		_check("and go where there is no room", not talk._goals_box.visible and screens.reaches_from_above() == 0.0)
+		screens.right_is_taken(0.0)
+		await _shot("20-role-from-above")
+	screens.cover_goals(false)
+	await _wait(0.1)
+	_check("back below, all is where it was, as %s" % seat, talk._goals_box.visible and talk._goals_list.visible and talk._goals_box.offset_top == talk.GOALS_TOP)
+	if made_for_it:
+		for i in 5:
+			screens.show({m = "call", call = "more%d" % i, state = "ready", text = "Get the wounded up, new ammunition"})
+		await _wait(0.3)
+		_check("with many calls the last one is still in the window", talk._goals_box.get_global_rect().end.y <= get_viewport().get_visible_rect().size.y)
+
+
+func _words_in(box: Node) -> Array:
+	return box.find_children("*", "Label", true, false).map(func(label: Label) -> String: return label.text) if box != null else []
 
 
 # A battle that the maker started from the editor: a bar with the way back, also at the end.

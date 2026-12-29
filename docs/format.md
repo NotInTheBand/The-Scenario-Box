@@ -223,6 +223,7 @@ Tried outside the game only (December 2026).
 - With a `side` and `gods_eye` it is both: a role with soldiers that can also change the battle.
 - **`"host": true`** is for the role that belongs to the host of a lobby. They get it first, and others only if the host gives it to them. One role at most. It doesn't need `gods_eye`.
 - Alone, the player picks on the page as whom they play: as the first role with a side, or as one with `gods_eye`.
+- Their numbers and `called` triggers stay in sight while they look from above, at the right below the bar. The list of goals is there only in **Just watch**.
 - With others nothing changes about the question: Gods Eye View is only on if everybody has agreed.
 
 ## Values

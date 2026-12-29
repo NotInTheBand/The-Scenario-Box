@@ -595,6 +595,8 @@ func _screen_for(mode: Node) -> Node:
 	out.covers_goals.connect(screens.cover_goals)
 	out.wants_list.connect(func() -> void: _said({"m": "eye_card"}))
 	out.covers_top.connect(screens.top_is_taken)
+	out.covers_right.connect(screens.right_is_taken)
+	out.story_reaches = screens.reaches_from_above
 	out.keys_elsewhere = screens.answers_with_keys
 	return out
 

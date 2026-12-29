@@ -379,8 +379,7 @@
         "units",
         "control",
         "messages"
-      ],
-      "host": true
+      ]
     }
   },
   "values": {
@@ -751,6 +750,18 @@
           "to": "god"
         },
         {
+          "talk": "opening"
+        }
+      ]
+    },
+    "the_way": {
+      "folder": "Start",
+      "note": "The card for God first, then where they will walk",
+      "when": {
+        "after": "0:12"
+      },
+      "do": [
+        {
           "mark": "@up.mark.first",
           "place": "mill",
           "to": "god"
@@ -764,9 +775,6 @@
           "mark": "@up.mark.last",
           "place": "chapel",
           "to": "god"
-        },
-        {
-          "talk": "opening"
         }
       ]
     },
@@ -1019,7 +1027,7 @@
     },
     "too_quiet": {
       "folder": "God's buttons",
-      "note": "A nudge for a God who only watches. The four at the chapel don't count",
+      "note": "A nudge for a God who only watches. The four at the chapel don't count, and there is a button to press as long as the car hasn't been sent",
       "when": {
         "all": [
           {
@@ -1034,7 +1042,8 @@
           },
           {
             "not": {
-              "alive": "car"
+              "after": "0:01",
+              "since": "god_car"
             }
           },
           {

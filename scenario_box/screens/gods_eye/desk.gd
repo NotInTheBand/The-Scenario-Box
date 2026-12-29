@@ -44,6 +44,7 @@ var _did_left := 0.0
 var _did_good := false
 var _help: Control
 var _command: Control                  # the sheet for the AI commander, which is then `_help`, too
+var _story_reaches := 0.0              # as told by the panel, when we last looked
 var _calls: Control                    # players who ask the host to look
 var _first: Control                    # the first steps, for a host who is new here
 var _tidy: PanelContainer              # the question whether those with nothing to do may go
@@ -281,6 +282,8 @@ func show_picture(now: Dictionary) -> void:
 	bar.fill(now)
 	chosen.fill(now)
 	_calls.show_calls(now.get("others") if now.get("others") is Dictionary else {})
+	if _first != null and panel.story_reaches.is_valid() and panel.story_reaches.call() != _story_reaches:
+		_room_for_first()
 	_did_undo.visible = _can_undo()
 	if not hand.chosen.is_empty() and _did.visible and _did_label.text == kit.told(look.say("eye.need_chosen")):
 		_did.hide()          # they have done what it asks for
@@ -518,8 +521,11 @@ func _next_step(chosen_ones: bool) -> String:
 
 # The first steps make way for the chosen ones, and come back when there is room.
 func _room_for_first() -> void:
+	if not flat:
+		panel.covers_right.emit(chosen.lowest())
 	if _first != null:
-		var room: float = size.y - GAP * 2.0 - chosen.lowest()
+		_story_reaches = panel.story_reaches.call() if panel.story_reaches.is_valid() else 0.0
+		var room: float = size.y - GAP * 2.0 - maxf(chosen.lowest(), _story_reaches)
 		_first.small = room <= maxf(_first.high, 1.0)
 		_first.visible = room > _first.get_combined_minimum_size().y
 	if _corner != null:

@@ -476,6 +476,31 @@ func test_nothing_waits_that_is_there_already() -> void:
 	same(s.waiting([mods]), [], "the Box's own download")
 
 
+## A folder in mods can be called anything. An update went to a place of the same name then, where nobody ever looked.
+func test_a_folder_in_mods_with_another_name() -> void:
+	for name in ["camp-0.5", "Camp", "camp (1)"]:
+		var s := shelf()
+		remove(HERE + "/box")
+		remove(HERE + "/mods")
+		var there: String = HERE + "/mods/" + name
+		copy(made("camp", "0.5"), there)
+		var from_mods := [{"folder": there, "name": "Camp"}]
+		var pack: Dictionary = s.look([zipped(made("camp", "0.6"))], from_mods, []).packs[0]
+		same(pack.change, "newer", "an update of the one in \"%s\"" % name)
+		same(s.add(pack), HERE + "/box/added/camp", "it lies where it is found")
+		same(s.places(from_mods).map(func(p): return p.folder), [HERE + "/box/added/camp"], "and it is the only one on the page")
+		same(s.look([zipped(made("camp", "0.6"))], from_mods, []).packs[0].change, "same", "then it is there")
+		change(there + "/mod.json", {"version": "0.7"})
+		same(s.places(from_mods).map(func(p): return p.folder), [there], "a newer one in mods counts, as always")
+		# Somebody else's with the same id stays where it is.
+		change(there + "/mod.json", {"version": "0.5"})
+		s.remove("camp")
+		s.add(s.look([zipped(made("camp", "0.1", "Bob"))], [], []).packs[0])
+		same(s.places(from_mods).size(), 2, "two makers, two scenarios")
+		s.add(s.look([zipped(made("camp", "0.6"))], from_mods, []).packs[0])
+		same([s.card(HERE + "/box/added/camp").author, s.card(HERE + "/box/added/camp_2").version, s.places(from_mods).size()], ["Bob", "0.6", 2], "the update goes beside Bob's")
+
+
 func test_what_is_missing_or_too_new() -> void:
 	var s := shelf()
 	var folder := made("camp", "0.3", "Ann", {"needs_box": "99.0", "pages": {"winter": 57}})

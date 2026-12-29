@@ -81,7 +81,7 @@ func places(from_mods: Array) -> Array:
 		added[id] = card("%s/added/%s" % [home, id])
 	var out := []
 	for place in from_mods:
-		var id: String = place.folder.trim_suffix("/").get_file()
+		var id := _twin_of(place.folder, added)
 		if added.has(id) and FileAccess.file_exists(place.folder.path_join("pack.json")):
 			if versions.compare(card(place.folder).version, added[id].version) <= 0:
 				continue
@@ -90,6 +90,19 @@ func places(from_mods: Array) -> Array:
 	for id in added:
 		out.append({"folder": "%s/added/%s" % [home, id], "name": added[id].name if added[id].name != "" else id, "added": {"before": before(id)}})
 	return out
+
+
+# Under which id the same scenario would lie among the added ones. A folder in mods may have a name that we can't give, such as camp-0.3.
+# Then its mod.json says it, and the maker has to be the same.
+func _twin_of(folder: String, added: Dictionary) -> String:
+	var at: String = folder.trim_suffix("/").get_file()
+	if load_part.call("send/parcel.gd").is_name(at):
+		return at
+	var c := card(folder)
+	for id in added:
+		if added[id].id == c.id and added[id].author.to_lower() == c.author.to_lower():
+			return id
+	return ""
 
 
 ## The version before this one, or "" if there is none. "?" if it doesn't say.
@@ -444,7 +457,7 @@ func _judge(pack: Dictionary, job: RefCounted) -> void:
 	if old.is_empty():
 		return
 	pack["had"] = {"version": old.version, "author": old.author, "place": old.place}
-	pack["to"] = old.at
+	pack["to"] = old.at if load_part.call("send/parcel.gd").is_name(old.at) else pack.id if not _is_taken(pack.id, "") else _name_beside(pack.id, "")
 	var way: int = versions.compare(pack.version, old.version)
 	if print_of(old.folder) == print_of(pack.folder):
 		pack.change = "same"
@@ -512,15 +525,19 @@ static func _prints(folder: String, inside: String, lines: Array, deep: int) -> 
 func add(pack: Dictionary, beside := false) -> String:
 	var id: String = pack.id
 	if beside:
-		var i := 2
-		while _is_taken("%s_%d" % [pack.id.left(44), i], pack.get("to", "")):
-			i += 1
-		id = "%s_%d" % [pack.id.left(44), i]
+		id = _name_beside(pack.id, pack.get("to", ""))
 	elif pack.has("to"):
 		id = pack.to
 	if not str(pack.folder).begins_with(home + "/adding/"):
 		return ""
 	return "%s/added/%s" % [home, id] if _swap_in(pack.folder, id) else ""
+
+
+func _name_beside(id: String, other: String) -> String:
+	var i := 2
+	while _is_taken("%s_%d" % [id.left(44), i], other):
+		i += 1
+	return "%s_%d" % [id.left(44), i]
 
 
 func _is_taken(id: String, other: String) -> bool:

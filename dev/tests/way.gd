@@ -26,6 +26,7 @@ class Wire extends RefCounted:
 	var luck: RandomNumberGenerator
 	var sent := 0
 	var busy := 0.0                  # until when this end is still sending
+	var behind := {}                 # peer -> seconds that wait for them, or what a game would do to it
 	var on_way := []                 # [when it is there, from, bytes], in order
 	func open(f: Callable) -> String:
 		if not works: return "There is no match."
@@ -40,6 +41,7 @@ class Wire extends RefCounted:
 		for n in all:
 			if n != 1 and all[n].works: out[n] = ids[n]
 		return out
+	func waits(peer: int) -> float: return behind.get(peer, -1.0)
 	func send(peer: int, bytes: PackedByteArray, sure: bool) -> void:
 		if not is_open() or not all.has(peer): return
 		sent += bytes.size()
@@ -710,7 +712,7 @@ func test_one_limit_for_all() -> void:
 			_go(STEP)
 		kb[mods] = (net[1].sent - at) / 1024.0 / (400 * STEP)
 	print("  the way sends %.1f KB a second, %.1f beside 26 KB of mods, %.1f beside 60 KB" % [kb[0], kb[26], kb[60]])
-	_check("48 in all: %s" % kb, kb[0] > 30 and kb[0] < 49 and kb[26] > 18 and kb[26] < 23 and kb[60] > 3 and kb[60] < 5)
+	_check("32 in all: %s" % kb, kb[0] > 22 and kb[0] < 34 and kb[26] > 4 and kb[26] < 8 and kb[60] > 3 and kb[60] < 5)
 	var from := Wire.clock
 	var got := _ask(w, "eye.x")
 	while got.is_empty() and Wire.clock < from + 20.0: _go(STEP)
@@ -851,7 +853,119 @@ func test_hello_again_and_again() -> void:
 		print("  400 hellos in 20 s: %d lines, %d records, %d requests, %.0f KB" % [came[0], battle._known.size(), did.size(), kb])
 		_check("one line a second", came[0] <= 21 and battle._known.size() <= 4)
 		_check("64 open requests for the player", did.size() <= 64 * 4)
-		_check("not more bytes than for others", kb < 96 + 48 * 20)
+		_check("not more bytes than for others", kb < 96 + 48 * 20)      # it was 346
+
+
+# KB a second to everybody together, while a large board changes all the time.
+func _kb(seconds: float) -> float:
+	var at: int = net[1].sent
+	for i in roundi(seconds / STEP):
+		if i % 4 == 0:
+			for t in things.values(): t.why = "%d" % luck.randi() + "x".repeat(100)
+		_go(STEP)
+	return (net[1].sent - at) / 1024.0 / seconds
+
+
+func test_all_friends_together() -> void:
+	for i in 300: things["g%d" % i] = {"men": 8, "why": ""}
+	for i in 5:
+		var w = _far(501 + i, 80 + i)
+		w.want("eye")
+	_kb(20.0)
+	var kb := _kb(10.0)
+	print("  five friends: %.1f KB a second together" % kb)
+	_check("96 for five friends", kb > 70 and kb < 98)
+
+
+func test_boards_make_way_for_the_match() -> void:
+	var w = _far(501, 76)
+	for i in 300: things["g%d" % i] = {"men": 8, "why": ""}
+	w.want("eye")
+	_kb(12.0)
+	var free := _kb(5.0)
+	net[1].behind[1] = 0.0               # somebody else's number
+	net[1].behind[501] = 0.12
+	_kb(2.0)
+	var short := _kb(6.0)
+	var got := _ask(w, "eye.act", {"name": "now"})
+	_go(0.3)
+	_check("answers go on", got.size() == 1 and got[0].ok)
+	net[1].behind[501] = 0.0
+	var soon := _kb(2.0)
+	var later := []
+	for i in 6: later.append(snappedf(_kb(2.0), 0.1))
+	_check("a field that was set as `t.why` arrives", w.board("eye").a.why != "")
+	var kb_ := 0.0
+	print("  boards: %.1f KB a second, %.1f while the match is short of line, then %.1f, %s" % [free, short, soon, later])
+	_check("they make way", free > 22 and short > 2.5 and short < 5.5)
+	_check("and come back slowly, not at once", soon < 12 and later[0] < 20 and later[5] > 22)
+	# It is empty in between, so the match gets all it wants
+	for i in 400:
+		net[1].behind[501] = 0.05 if i % 3 else 0.0
+		_go(STEP)
+	_check("a queue that empties in between is none", not battle._lines[501].line.makes_way())
+	net[1].behind[501] = 0.2
+	_go(1.0)
+	_check("and makes way again", battle._lines[501].line.makes_way())
+	# A screen that has just been opened doesn't wait. Whoever opens it again and again doesn't get more by that.
+	for t in things.values(): t.why = "x"
+	_go(12.0)
+	w.want("eye", false); _go(0.5)
+	w.want("eye")
+	var from := Wire.clock
+	while not w.has_board("eye") and Wire.clock < from + 20.0: _go(STEP)
+	_check("a new board comes at once: %.2f s" % (Wire.clock - from), Wire.clock - from < 1.5 and battle._lines[501].line.makes_way())
+	var at: int = net[1].sent
+	for i in 60:
+		w.want("eye", false); _go(0.25)
+		w.want("eye"); _go(0.25)
+	kb_ = (net[1].sent - at) / 1024.0
+	print("  a board opened in %.2f s; opened 60 times in 30 s: %.0f KB" % [Wire.clock - from - 30.0, kb_])
+	_check("not again and again", kb_ < 48 + 30 * 6)
+	# Whoever comes back over a new line doesn't get more by that
+	net[501].cut(); _go(0.3)
+	net[501].works = true
+	_go(2.5)
+	_check("also with a new line", battle._lines.has(501) and battle._lines[501].line.makes_way())
+	net[1].behind.erase(501)
+	_kb(12.0)
+	_check("nobody can tell: as before", not battle._lines[501].line.makes_way())
+
+
+class Count extends RefCounted:
+	static var on = true
+	static var rate = 200000
+	static var _book = {}
+
+
+class Field extends RefCounted:
+	var there := true
+	func missing(_a, _b, _c) -> Array: return [] if there else ["x"]
+	func script(_path: String): return Count
+
+
+func test_what_the_game_counts() -> void:
+	var s: GDScript = load(HOME + "game/wire.gd")
+	var made := GDScript.new()
+	made.source_code = s.source_code + "\nvar open_ := true\n"
+	made.source_code = made.source_code.replace("func is_open() -> bool:\n", "func is_open() -> bool:\n\tif open_: return true\n")
+	made.reload()
+	var w = made.new()
+	w.field = Field.new()
+	var now := Time.get_ticks_msec()
+	Count._book = {5: [100000, now, 0, false], 6: [100000, now - 400, 0, false], 7: [1000, now - 9000, 0], 8: "x", 9: [], 10: ["a", {}], 11: [1, null]}
+	var all := range(4, 12).map(func(n): return w.waits(n))
+	_check("half a second, less with the time, never below nothing: %s" % [all], all[1] > 0.3 and all[1] <= 0.5 and all[2] <= 0.1 and all[2] >= 0.0 and all[3] == 0.0)
+	_check("and whatever isn't as expected can't be told", [all[0], all[4], all[5], all[6], all[7]].all(func(x): return x < 0.0))
+	for bad_ in [["on", false], ["on", null], ["on", "x"], ["rate", 0], ["rate", "x"], ["_book", 5]]:
+		var was = Count[bad_[0]]
+		Count[bad_[0]] = bad_[1]
+		_check("%s" % [bad_], w.waits(5) < 0.0)
+		Count[bad_[0]] = was
+	var older = made.new()
+	older.field = Field.new()
+	older.field.there = false
+	_check("an older game", older.waits(5) < 0.0)
 
 
 func test_a_number_and_its_person() -> void:

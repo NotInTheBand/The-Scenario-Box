@@ -6097,8 +6097,10 @@ func _own_recordings() -> void:
 	await t._wait(0.1)
 	ok("pulling the line cuts more off", absf(w.files.clip("media/gate_1.qoa").get("from", 0.0) - 1.2) < 0.03 and w.files.clip("media/gate_1.qoa").gain == clip.gain)
 	await _show(tab.wave)
+	var pressed := Time.get_ticks_msec()
 	await t.click(at.call(1.5))
-	ok("a click plays from there: %.2f" % w.sound.voice_at(), w.sound.is_talking() and absf(w.sound.voice_at() - 1.5) < 0.2)
+	var since := (Time.get_ticks_msec() - pressed) / 1000.0           # it plays on meanwhile, and a slow computer takes long for a click
+	ok("a click plays from there: %.2f, looked at after %.2f s" % [w.sound.voice_at(), since], w.sound.is_talking() and w.sound.voice_at() > 1.3 and w.sound.voice_at() < 1.7 + since)
 	await t.push(say("clip.as_recorded"))
 	ok("as recorded takes all of it back, and stops what plays", w.files.clip("media/gate_1.qoa") == {} and not w.sound.is_talking())
 	ok("and nothing of it is left in pack.json", not FileAccess.get_file_as_string(w.files.folder.path_join("pack.json")).contains("gate_1"))

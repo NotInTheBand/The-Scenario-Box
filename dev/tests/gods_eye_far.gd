@@ -189,7 +189,7 @@ func _there_and_back() -> void:
 				if field != "people" and now[part][n].get(field) != was[part][n][field] and not (field == "left" and absf(now.events[n].left - 12.0) <= 1.0):
 					wrong.append("%s.%s.%s: %s, was %s" % [part, n, field, now[part][n].get(field), was[part][n][field]])
 	for w in wrong: print("  ", w)
-	check("a picture comes through whole", wrong.is_empty() and now.log[0].text == "Placed: Tank" and now.limits == was.limits and now.own_side == "west" and now.time == 95.0)
+	check("a picture comes through whole", wrong.is_empty() and now.log[0].text == "Placed: Tank" and now.limits == was.limits and now.time == 95.0)
 	check("whole numbers stay whole", now.groups.group_0.men is int and now.groups.group_0.ids == [1, 2, 3] and now.groups.group_0.ids[0] is int)
 	check("the sides are counted here", now.sides.west.men == 14 and now.sides.east.men == 7 and now.sides.east.ai)
 	check("a person has the number of the match", now.groups.group_0.people == {"#55": "Riker"})
@@ -392,7 +392,7 @@ func _a_match() -> void:
 	said.clear()
 	panel.say_on({"m": "act", "action": place})
 	go(0.3)
-	check("a moment isn't worth a word", last("waits").is_empty())
+	check("a moment isn't worth a word", last("waits").count == 0 and last("waits").of.size() == 1)
 	go(0.3)
 	check("then it says that something waits", last("waits").count == 1 and not last("waits").slow and last("waits").of[0].action.at == [20.0, 30.0])
 	go(5.0)

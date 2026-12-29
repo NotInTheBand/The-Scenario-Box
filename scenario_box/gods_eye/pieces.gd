@@ -1,7 +1,7 @@
 extends RefCounted
 ## The picture of a battle (`picture` in mode.gd) for a window that doesn't hold the battle: `cut` makes entries for the board
 ## "eye" of it, {key: {field: value}}, and `one` and `join` put a picture together again there. It knows no battle and no line.
-## What a window finds out by itself isn't sent: where groups are, and how many a side has.
+## What a window finds out by itself isn't sent: where groups are, how many a side has, and which side is its own.
 ## What comes in was made by another computer, so `one` lets through only what has the right shape.
 
 const FORM := 1                      # goes up when an older Box couldn't read it any more
@@ -19,7 +19,7 @@ const FIELDS := {
 	"goals": {"text": "text", "state": "name", "side": "name", "by_host": "yes", "ends": "ends"},
 	"sides": {"ai": "yes", "aim": "name", "led_by": "name"},
 	"seats": {"title": "text", "side": "name", "here": "yes"},
-	"all": {"form": "count", "own_side": "name", "skirmish": "yes", "paused": "yes", "men": "counts", "vehicles": "counts", "here": "count", "late": "texts", "heavy": "yes", "off": "texts_by_name", "no_types": "text"},
+	"all": {"form": "count", "skirmish": "yes", "paused": "yes", "men": "counts", "vehicles": "counts", "here": "count", "late": "texts", "heavy": "yes", "off": "texts_by_name", "no_types": "text"},
 	"now": {"time": "number"},
 	"log": {"lines": "lines"},
 }
@@ -74,7 +74,7 @@ static func cut(picture: Dictionary, more := {}) -> Dictionary:
 			out["%s.%s" % [part, n]] = to
 	var others: Dictionary = picture.get("others", {})
 	var limits: Dictionary = picture.get("limits", {})
-	out["all"] = {"form": FORM, "own_side": picture.get("own_side", ""), "skirmish": picture.get("skirmish", false), "paused": picture.get("paused", false), "men": limits.get("men", []), "vehicles": limits.get("vehicles", []),
+	out["all"] = {"form": FORM, "skirmish": picture.get("skirmish", false), "paused": picture.get("paused", false), "men": limits.get("men", []), "vehicles": limits.get("vehicles", []),
 		"here": others.get("here", 0), "late": others.get("late", []), "heavy": others.get("heavy", false), "off": picture.get("off", {}), "no_types": _why_no_types(picture.get("kinds", []))}
 	out["now"] = {"time": floorf(time)}
 	out["log"] = {"lines": picture.get("log", []).map(func(l: Dictionary) -> Dictionary: return {"t": floorf(l.get("t", 0.0)), "text": l.get("text", "")})}
@@ -133,7 +133,7 @@ static func join(parts: Dictionary, place_of: Callable) -> Dictionary:
 		if e.has("until"):
 			e["left"] = maxf(0.0, e.until - out.time)
 			e.erase("until")
-	out.merge({"own_side": whole.get("own_side", ""), "skirmish": whole.get("skirmish", false), "paused": whole.get("paused", false), "off": whole.get("off", {}), "log": parts.get("log", {}).get("", {}).get("lines", []), "limits": {},
+	out.merge({"skirmish": whole.get("skirmish", false), "paused": whole.get("paused", false), "off": whole.get("off", {}), "log": parts.get("log", {}).get("", {}).get("lines", []), "limits": {},
 		"others": {"here": whole.get("here", 0), "late": whole.get("late", []), "heavy": whole.get("heavy", false), "calls": [], "muted": []}})
 	for what in ["men", "vehicles"]:
 		if whole.get(what, []).size() == 3:

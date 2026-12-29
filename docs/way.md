@@ -10,7 +10,7 @@ One computer has the battle. What a player sees and presses is a **window**: bes
 | `online/way_window.gd` | A window's end: `ask`, `want`, `board` |
 | `online/way_line.gd` | One line between them: pieces, order, how much is on its way. Nobody else needs it |
 | `online/way_switch.gd` | `ON`, off. The only switch for all that uses the way |
-| `game/wire.gd` | The cable: the game's own connection of a match, with a `kind` of its own (`WAY`) |
+| `game/wire.gd` | The cable: the game's own connection of a match, with a `kind` of its own (`WAY`). That comes when the way is used, not before |
 
 They know neither the game nor Steam, except the cable.
 
@@ -49,13 +49,13 @@ An answer is `{"ok": true, ...}` or `{"ok": false, "code", "why"}`. `why` is for
 ## What holds
 
 - **Requests of one window are done in the order in which they were asked,** between two steps of the battle and also in a pause. If more comes than a frame can do, people take turns.
-- **Never twice.** After a break the window asks again under the old numbers, and the battle repeats its answer. One that is older than 5 seconds by then isn't done any more.
+- **Never twice.** After a break the window asks again under the old numbers, and the battle repeats its answer. One that is older than 5 seconds by then isn't done any more, also if the line only stood still and never broke.
 - **Always one answer,** also when the line breaks (after 30 seconds at the latest) or the battle ends.
 - **Boards show the newest state, not each one in between.** Only what changed is sent. On a slow line there are fewer, and none is made before the last one is out, so nothing old waits anywhere.
 - **A large board comes in parts,** first what the window cares for, then the rest in turn. `has_board` and `has_in` say yes only once all of it is there.
 - **Busy is asked once more.** If a door answers `busy`, it has done nothing. The window tries again after a second, and what was asked meanwhile waits behind it. Whoever asked hears `busy` only if that fails too, or if a newer request has gone through already. So no screen needs to do this itself.
 - **Answers and news don't stand behind boards.** So an answer can be there before the board shows it: ask `has_in`.
-- **One limit for each player,** 48 KB a second for all of ours together. Answers and news go first, then what mods send (`carrier.gd` tells `spent`), and boards get the rest, but at least 4 KB. If the line itself is slow, boards give way by themselves.
+- **One limit for each player,** 48 KB a second for all of ours together. Answers and news go first, then what mods send (`carrier.gd` has to tell `spent`, once the way is used), and boards get the rest, but at least 4 KB. If the line itself is slow, boards give way by themselves.
 - **After a break the boards stand as they were** until all of the new ones is here. Then `board_changed` comes once and names everything that is different, also what is gone.
 - **Leaving isn't dropping out.** `left(who)` comes before `went(who)` if a window went by its own will (`end`). `went` alone means that the line broke, or the game.
 - **News reach whoever is there.** Whoever comes later, or was away, gets the boards. So what stays belongs on a board.
@@ -65,7 +65,7 @@ An answer is `{"ok": true, ...}` or `{"ok": false, "code", "why"}`. `why` is for
 
 - **It doesn't ask whether somebody may do something.** Each door does, for each request, at the moment when it is done.
 - **It doesn't count how much work somebody makes.** A door does that and answers `busy`. The way only limits bytes, and how many requests wait.
-- **It doesn't look into messages.** Whatever a door, a board or news brings comes from another computer, for a window, too. Look at type and range first, and show text only through `parcel.shown`.
+- **It doesn't look into messages.** Whatever a door, a board or news brings comes from another computer, for a window, too. Look at type and range first (of an answer only `ok`, `code` and `why` are sure to be what they should), and show text only through `parcel.shown`.
 - Whatever reaches a window can be read there. So `may` and `from` of a board decide what somebody knows.
 
 All limits belong to the player, not to a window or a line, so nobody gets past them by beginning anew. A player gets one new line a second at most.

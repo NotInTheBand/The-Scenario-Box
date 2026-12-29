@@ -33,6 +33,7 @@ var _had := false                    # they have agreed to what this battle has,
 var _took_back := false              # they have taken it back since, and can give it again
 var _agreed := false                 # this player has said yes, and the match has it
 var _above := false                  # the panels of Gods Eye View are open in this window
+var _came_down := -10000              # when they left it
 var _names := []                     # who is up there, if it isn't the host alone
 var _now := {}                       # `eye` of the lobby, as last heard
 var _leads := false                  # the host sits here
@@ -98,6 +99,9 @@ func news(eye: Dictionary, is_host: bool) -> void:
 	elif _state == "asked":
 		_state = ""
 		_fill()
+	# Whoever is up there at that moment reads it on the panel that closes (`_eye_is_lost` in online.gd), and not twice.
+	if had and not _has and (_above or Time.get_ticks_msec() - _came_down < 3000):
+		return
 	if had != _has and _state in ["", "note"]:
 		_say(look.say("eye.got" if _has else "eye.lost" if eye.in_match == "on" else "eye.lost.yes", {"who": host, "key": key_name}), look.GOOD if _has else look.WARN)
 
@@ -115,6 +119,7 @@ func between_panels(yes: bool) -> void:
 	if _above == yes:
 		return
 	_above = yes
+	_came_down = -10000 if yes else Time.get_ticks_msec()
 	if yes:
 		opened()
 	if _state == "":

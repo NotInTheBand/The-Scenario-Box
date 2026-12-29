@@ -127,7 +127,8 @@ class FakeLobby:
 	func set_places(places_): places = places_
 	var waited := -1
 	var team_for := Callable()
-	func start_match(others, team_for_): waited = others; team_for = team_for_; m.state = "starting"; return ""
+	var sides := 0
+	func start_match(others, team_for_, sides_ := 2): sides = sides_; waited = others; team_for = team_for_; m.state = "starting"; return ""
 	func reopen(): m.state = "open"
 
 
@@ -401,6 +402,24 @@ func test_another_round_the_other_way_round() -> void:
 	is_true(now.call() == {"b1": 1, "b2": 2}, "two against the AI go over together: %s" % [now.call()])
 	put.call({"a1": 1}); cast.turn()
 	is_true(cast.turns() == "" and now.call() == {"a1": 1}, "nobody to change with")
+	# Four sides with two roles each.
+	full.clear()
+	for n in ["a1", "a2", "b1", "b2", "c1", "c2", "d1", "d2"]:
+		full[n] = {"side": n[0], "name": n}
+	put = func(who: Dictionary) -> void:
+		cast.begin({"seats": full}, {"a": 0, "b": 1, "c": 2, "d": 3}, "x")
+		for n in who:
+			cast._put(n, who[n], {})
+	put.call({"a1": 1, "b1": 2, "c1": 3, "d1": 4})
+	been = {}
+	for i in 4:
+		been[now.call().a1] = true
+		cast.turn()
+	is_true(been.size() == 4 and now.call() == {"a1": 1, "b1": 2, "c1": 3, "d1": 4}, "everyone for themselves: each has been everywhere: %s" % [now.call()])
+	put.call({"a1": 1, "a2": 2, "c1": 3, "c2": 4}); cast.turn()
+	is_true(now.call() == {"b1": 1, "b2": 2, "d1": 3, "d2": 4}, "two teams of four go on to the next side: %s" % [now.call()])
+	put.call({"a1": 1, "b1": 2, "b2": 3}); cast.turn()
+	is_true(now.call().size() == 3 and now.call() == {"a1": 3, "b1": 1, "b2": 2}, "uneven: from role to role: %s" % [now.call()])
 
 
 func test_how_difficult() -> void:

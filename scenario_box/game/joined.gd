@@ -51,6 +51,7 @@ func go(scenario: Dictionary, say: Callable) -> void:
 	if why != "":
 		return _no(why)
 	is_ = Is.GOING
+	field.note_menu()
 	_run += 1
 	_builds = false
 	_map = land.for_guest(scenario.map) if scenario.get("map") is Dictionary else {}
@@ -128,6 +129,8 @@ func _process(seconds: float) -> void:
 			told.emit(_with_war({"m": "problem", "text": "The match of the host couldn't be joined. You can try it again.", "why": why}))
 	elif is_ == Is.IN and field.menu_is_up():
 		_over(lobby.why_ended())
+	elif is_ == Is.IDLE:
+		field.menu_as_before()
 
 
 # The game has compared the maps by now, as they were before anybody changed them.

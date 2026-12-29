@@ -33,7 +33,7 @@ var page_of: Callable                 # (id of a mod) -> its page on Nexus Mods,
 var again := func(text): return text  # the player's language for what words.json says in English
 var open_pack: Callable               # (folder) -> reader, or null
 var mine_with: Callable               # (id) -> [folder] of packs on this computer with this id
-var sides_of: Callable                # (scenario's sides) -> {side: 0 or 1}
+var sides_of: Callable                # (scenario's sides) -> {side: its number in the game}
 var box_version := ""
 
 var role := ""                        # "", host, guest
@@ -697,7 +697,7 @@ func _is_in_place(id: int) -> bool:
 	return role_ != "" and _team(_people[id].seat) == cast.team_of(role_)
 
 
-## The side on which the game has to have this person in the match, 0 or 1. Their role decides, whatever seat the game gave them.
+## The side on which the game has to have this person in the match, from 0 on. Their role decides, whatever seat the game gave them.
 func team_for(id: int) -> int:
 	var role_: String = cast.role_of(id)
 	return cast.team_of(role_) if role_ != "" else cast.team_to_watch(_team(_people.get(id, {}).get("seat", "")))
@@ -832,7 +832,7 @@ func start() -> String:
 	eye.plays_for(_host_plays().side)  # a role from this very moment counts, too
 	eye.settle(_going_in())
 	_close_line()                      # before the game begins with its own connections. If it doesn't, _look opens it again
-	var why: String = lobby.start_match(others_.size(), team_for)
+	var why: String = lobby.start_match(others_.size(), team_for, now.scenarios[scenario].get("sides", {}).size())
 	if why != "":
 		eye.end_match()
 		return why
@@ -1097,7 +1097,7 @@ func _mods_view() -> Dictionary:
 
 
 # Keys of texts with their values, most important first. Nothing here stops anybody.
-# If people lead both sides: the ones whose every role would be left out now. The other side would win at once.
+# If people lead several sides: the ones whose every role would be left out now. They would be out at once.
 func _sides_with_nobody() -> Array:
 	var s: Dictionary = _reader.scenarios[scenario] if _reader != null and _reader.scenarios.has(scenario) else {}
 	var seats: Dictionary = s.get("seats", {})

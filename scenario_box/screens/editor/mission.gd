@@ -256,6 +256,51 @@ func waits_for_help(id: String) -> bool:
 		and e.get("people") is Array and not e.people.is_empty()
 
 
+const MORE_SIDES := ["north", "south", "fifth", "sixth"]      # what a new side is called to begin with
+
+
+## Whether one more side fits in: the game fights with six at most.
+func may_add_side() -> bool:
+	return all_of("sides").size() < int(words.get("limits", {}).get("sides", 6))
+
+
+## A new side, led by a player with a role of their own where players are against each other already, otherwise by the AI.
+func add_side() -> String:
+	var here: Dictionary = all_of("sides")
+	var name := ""
+	for n in ["west", "east"] + MORE_SIDES:
+		if name == "" and not here.has(n) and not all_of("groups").has(n) and not all_of("seats").has(n):
+			name = n
+	if name == "" or not may_add_side():
+		return ""
+	_as_one(say("mission.add_side"), func() -> void:
+		var against: bool = led_by_players().size() > 1
+		edits.set_part(["sides", name], {"led_by": "ai"})
+		if against:
+			lead_side(name, "players"))
+	return name
+
+
+## Why a side can't be taken out, "" if it can. What belongs to it would have nowhere to go.
+func why_keep_side(side: String) -> String:
+	if all_of("sides").size() < 2:
+		return say("mission.last_side")
+	var roles: int = ids("seats").filter(func(id: String) -> bool: return side_of(id) == side).size()
+	var uses: int = used_by("sides." + side).filter(func(one: Dictionary) -> bool: return not str(one.id).begins_with("seats.")).size()
+	if side in led_by_players() and led_by_players().size() == 1:
+		return say("mission.only_players")
+	return say("mission.side_used", {"side": title("sides." + side), "count": uses}) if uses > 0 or roles > 1 else ""
+
+
+func drop_side(side: String) -> void:
+	if why_keep_side(side) != "":
+		return
+	_as_one(say("mission.drop_side", {"side": title("sides." + side)}), func() -> void:
+		if side in led_by_players():
+			lead_side(side, "ai")
+		edits.set_part(["sides", side], null))
+
+
 ## Who leads a side, with all that has to follow: a role for players and the groups they get, and whose the goals are. Says in
 ## words what else has changed, "" for nothing.
 func lead_side(side: String, by: String) -> String:

@@ -444,7 +444,7 @@ Gives the player something to call for, such as smoke or help, and is true at th
 | | What goes in | Meaning |
 | --- | --- | --- |
 | `called` | text | What stands on the button, such as `"@well.smoke"`. |
-| `to`? | hearer | Who can press it. Left out: the players' side, and if people lead two sides, both. |
+| `to`? | hearer | Who can press it. Left out: every side that players lead. |
 
 ```json
 {"called": "@well.smoke"}
@@ -912,7 +912,7 @@ The battle is over.
 | --- | --- | --- |
 | `end` | ending | `won`, `lost` or one of your `endings`. |
 | `why`? | text | One sentence for the closing screen. |
-| `side`? | side | Only if people lead two sides: whose ending this is. The other side gets the opposite. `lost` without it: nobody wins. |
+| `side`? | side | Only if people lead several sides: whose ending this is. The others get the opposite. `lost` without it: nobody wins. With more than two sides, `lost` only puts this one out while two others are left. |
 
 ```json
 {"end": "won_at_a_price", "why": "@end.price"}
@@ -1104,7 +1104,7 @@ Words on the map that stay. New ones at the same place, for the same people, tak
 | `mark` | text | The words. |
 | `place` | place | Where. |
 | `ink`? | ink (usually `"blue"`) | `blue` (the usual), `red` or `black`. |
-| `to`? | hearer | Who sees it. Left out: the players' side, and if people lead two sides, both. |
+| `to`? | hearer | Who sees it. Left out: every side that players lead. |
 
 ```json
 {"mark": "@mark.column", "place": "ridge", "ink": "red"}
@@ -1121,7 +1121,7 @@ A marker, and a key to look there. The camera stays with the player.
 | --- | --- | --- |
 | `look` | place | The place. |
 | `text`? | text | A few words at the marker. |
-| `to`? | hearer | Who sees it. Left out: the players' side, and if people lead two sides, both. |
+| `to`? | hearer | Who sees it. Left out: every side that players lead. |
 
 ```json
 {"look": "ridge"}
@@ -1225,7 +1225,7 @@ Shows a number beside the goals until `hide`, and keeps it up to date.
 | `text` | text | What stands beside it, such as `"@well.time_left"`. |
 | `like`? | `number` or `time` (usually `"number"`) | `number` (the usual) or `time`, for seconds as minutes and seconds. |
 | `of`? | number (1 to 1000000) | How much it can be at most, for "3 of 12". |
-| `to`? | hearer | Who sees it. Left out: the players' side, and if people lead two sides, both. |
+| `to`? | hearer | Who sees it. Left out: every side that players lead. |
 
 ```json
 {"show": "time_left", "text": "@well.time_left", "like": "time"}
@@ -2154,6 +2154,7 @@ A scenario from a stranger mustn't freeze the game, so there are upper limits.
 | with mods | 8 |
 | mod data kb | 64 |
 | mod data values | 5000 |
+| sides | 6 |
 | seats | 12 |
 | kind letters | 24 |
 | role letters | 300 |

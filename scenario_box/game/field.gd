@@ -64,6 +64,8 @@ const SAVE_NEEDS := {
 ## After a war of the player's the game may go on saving it for a moment, in a second program. Without this nobody waits for that.
 const WAR_NEEDS := {"core/solo_split.gd": ["saving_war"]}
 const WAR_SAVED := 25.0          # seconds, then it isn't coming any more
+## What only a battle with more than two sides needs. The game's own skirmishes have up to six.
+const SIDES_NEEDS := {"core/match_config.gd": ["factions", "third_side"], "core/game.gd": ["three_sides_on"]}
 const KEY_NEEDS := {"core/save_ids.gd": ["key_of", "_stamp"]}
 const FOG_NEEDS := {"ui/fog_shroud.gd": ["_img", "settle", "restore_found"]}
 const STORY := &"scenario_story"        # the story, on what the game saves with the battle
@@ -136,6 +138,7 @@ const SENT_TO := &"scenario_attack"    # on an order to attack that is ours: whe
 var get_game: Callable
 var tree: SceneTree
 var factions := [0, 1]
+var _three_before = null         # whether the player had three sides in the menu for skirmishes, null if nothing was noted
 
 var used := {}            # path -> {name: true}: everything that `missing` was asked for, for care/health.gd
 var _scripts := {}
@@ -227,10 +230,16 @@ func knows_code(code: String) -> bool:
 	return script("world/map_gen.gd").from_code(code) != null
 
 
-## Loads the ground. False if the game didn't get there.
-func start(code: String, words: String, first := 0, second := 1) -> bool:
+## Whether a battle can have more than two sides. The game knows that from its own skirmishes, up to six.
+func missing_more_sides() -> Array:
+	var lost := missing(SIDES_NEEDS, {}, [])
+	return lost if not lost.is_empty() or script("core/game.gd").three_sides_on else ["more than two sides are switched off"]
+
+
+## Loads the ground. False if the game didn't get there. `more`: the armies of the third side and those after it.
+func start(code: String, words: String, first := 0, second := 1, more := []) -> bool:
 	var g := game()
-	factions = [first, second]
+	factions = [first, second] + more
 	var c = script("core/match_config.gd").new()
 	c.mode = BATTLE
 	c.auto_battle = true
@@ -238,12 +247,18 @@ func start(code: String, words: String, first := 0, second := 1) -> bool:
 	c.mapgen = code
 	script("modes/sandbox_ground.gd").configure(c, GROUND, 0)
 	c.set_factions(first, second)
+	if not more.is_empty():
+		c.factions = factions.duplicate()
+		c.teams = factions.size()
+		c.third_side = true
 	c.sandbox_armies = _no_armies()
 	c.graphics = g.cfg.graphics
 	c.fps_cap = g.cfg.fps_cap
 	script("modes/sandbox_goals.gd").mark_mine(c)
 	g._menu_backdrop = false
 	if is_instance_valid(g.tester_menu):
+		if not more.is_empty():
+			note_menu()
 		g.tester_menu.queue_free()
 	g.tester_menu = null
 	if g.hud != null:
@@ -307,7 +322,7 @@ func is_open() -> bool:
 
 func _no_armies() -> Array:
 	var army := script("core/army.gd")
-	return [army.new(), army.new()]
+	return factions.map(func(_f): return army.new())
 
 
 ## Hides the game's tools for placing units, with their keys.
@@ -514,7 +529,7 @@ func begin() -> bool:
 	var g := game()
 	for t in g.cfg.teams:
 		if g.cfg.sandbox_spawn(t) == Vector3.INF:
-			g.cfg.set_sandbox_spawn(t, Vector3(60.0 if t else -60.0, 0.0, 0.0))
+			g.cfg.set_sandbox_spawn(t, Vector3.LEFT.rotated(Vector3.UP, TAU * t / g.cfg.teams) * 60.0)
 		script("modes/sandbox_goals.gd").set_kind(g.cfg, t, STAY)
 	g.sandbox.start()
 	hide_tools()
@@ -1763,6 +1778,8 @@ func not_loaded() -> String:
 func take_loaded() -> Array:
 	_let_go()
 	_ours = game().sandbox
+	if game().cfg.get("factions") is Array and game().cfg.factions.size() > 1:
+		factions = Array(game().cfg.factions)
 	own_ending(true)
 	hide_tools()
 	return there(Array(game().soldiers) + Array(game().vehicles))
@@ -1838,6 +1855,20 @@ func war_saved() -> void:
 	var until := Time.get_ticks_msec() + int(WAR_SAVED * 1000.0)
 	while saves_a_war() and Time.get_ticks_msec() < until:
 		await tree.process_frame
+
+
+## A battle with more than two sides leaves the menu for skirmishes on "three sides". So we note what the player had there
+## before a battle, and put it back once the menu is there again.
+func note_menu() -> void:
+	var g := game()
+	if g != null and is_instance_valid(g.tester_menu) and "three_sides" in g.tester_menu:
+		_three_before = g.tester_menu.three_sides
+
+
+func menu_as_before() -> void:
+	if _three_before != null and menu_is_up():
+		game().tester_menu.three_sides = _three_before
+		_three_before = null
 
 
 func menu_is_up() -> bool:

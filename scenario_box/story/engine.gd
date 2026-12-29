@@ -64,7 +64,7 @@ var _work := 0
 var _walked := {}               # own steps gone through in this round of it, and whether they come to their end
 var _ahead := 0                 # parts this look ahead may still go through
 var _order_of_events := []
-var _led := []                  # the sides that people lead, one or two
+var _led := []                  # the sides that people lead, up to six
 var _players := ""              # the first of them: whose goals count if a goal doesn't say
 var _events_ := {}              # events and own steps, made ready: sums read, comments out
 var _own_steps_ := {}
@@ -138,6 +138,7 @@ func setup(scenario: Dictionary, facts_, start := {}) -> void:
 		"falling": {}, "ran_out": {}, "counters": {}, "calls": {}, "called": {}, "pace": 1.0, "music": [], "music_turns": {}, "widget": [], "sounds": [], "sound": 0,
 		"live": {"in": {}, "out": {}, "sums": {}, "now": {}, "count": 0}}
 	_set_pace(start.get("pace", 1.0))
+	_m["out"] = {}                       # side -> when it was out, with more than two sides that people lead
 	for side in _led:
 		_m.left[side] = {"led": false, "wiped": -1.0, "quiet": 0.0, "hope": false, "hope_at": -1.0}
 	for n in _part("posts"):
@@ -648,6 +649,9 @@ func _settle(n: String) -> void:
 
 
 func _own(n: String, who: String, place = "", seat := "", lend := false) -> void:
+	if who == "player" and _side_is_out(s.groups[n].side):
+		who = "ai"
+		seat = ""
 	_m.groups[n].owner = who
 	_m.groups[n]["aim"] = place
 	if who == "player":
@@ -667,6 +671,9 @@ func _own(n: String, who: String, place = "", seat := "", lend := false) -> void
 # To the player of its seat, or whoever stands in for an empty one.
 func _give_to_player(n: String) -> void:
 	var seat := _who_has(_seat_of_group(n))
+	if _side_is_out(s.groups[n].side):
+		_own(n, "ai")
+		return
 	if seat == "leave_out" and not s.seats.has(seat):
 		_note("", "", "Nobody has the seat \"%s\", so \"%s\" is left out." % [_seat_of_group(n), n])
 		_remove(n)
@@ -714,7 +721,7 @@ func _share_men() -> void:
 		return
 	_m["share_at"] = _m.t + 2.0
 	for side in s.sides:
-		if s.sides[side].get("shares") != true or _playing(side) == 0:
+		if s.sides[side].get("shares") != true or _playing(side) == 0 or _side_is_out(side):
 			continue
 		var with := {}                     # who leads them now, "" for the AI -> groups with somebody left
 		var had := {}
@@ -776,7 +783,7 @@ func _seat_names(who: String, other := "") -> Dictionary:
 # Somebody left in the middle, or came back: the others on that side hear who leads those men now.
 func _tell_of_seat(seat: String) -> void:
 	var side: String = s.seats[seat].side
-	if _m.end != null or _m.t < COMING or _playing(side) == 0:
+	if _m.end != null or _m.t < COMING or _playing(side) == 0 or _side_is_out(side):
 		return                             # at the start everybody comes in one after the other
 	var who: String = s.seats[seat].get("name", seat)
 	var message := {"m": "card", "text": "%s has left the battle" % "{_who}", "sub": "The AI leads their men now.", "names": _seat_names(seat), "seconds": 6.0 * _pace(), "to": side}
@@ -3037,7 +3044,7 @@ func _call(message: Dictionary) -> void:
 
 # --- Goals and the end
 
-## Whether people lead two sides, and so play against each other.
+## Whether people lead more than one side, and so play against each other.
 func _against() -> bool:
 	return _led.size() > 1
 
@@ -3240,19 +3247,23 @@ func _verdict() -> void:
 	if s.get("ends_by", "goals") != "goals":
 		return
 	if _m.verdict == null:
-		var says := {}
-		for side in _led:
-			says[side] = _goals_say(side)
+		var says := _all_say()
 		if says.values().all(func(x): return x == ""):
 			return
-		var verdict := {"result": says[_players], "side": _players, "at": _m.t}
+		var verdict := {"result": says.get(_players, ""), "side": _players, "at": _m.t}
 		if _against():
-			verdict.merge(_who_wins(says), true)
+			var how := _who_wins(says)
+			if how.is_empty():
+				for side in says:
+					if says[side] == "lost":
+						_put_out(side, false)
+				return
+			verdict.merge(how, true)
 		_m.verdict = verdict
 		_note("", "", "The goals say: %s. What this set off is finished first." % _told_result(verdict.result, verdict.side))
 		return
 	# A goal that counts once it is open was opened by what this set off, such as an answer: the mission goes on.
-	if _m.verdict.result == "won" and _goals_say(_m.verdict.side) == "" and not (_against() and _goals_say(_other(_m.verdict.side)) == "lost") \
+	if _m.verdict.result == "won" and _goals_say(_m.verdict.side) == "" and not (_against() and _still_in().all(func(side): return side == _m.verdict.side or _goals_say(side) == "lost")) \
 		and _m.goals.keys().any(func(n): return _m.goals[n].state == "open" and s.goals[n].get("once_open") == true and _side_of_goal(n) == _m.verdict.side):
 		_m.verdict = null
 		_note("", "", "A goal that counts was opened, so the mission goes on.")
@@ -3289,20 +3300,49 @@ func _goals_say(side: String) -> String:
 	return "won" if guards.size() < counted.size() and counted.all(func(n): return n in guards or _m.goals[n].state == "done") else ""
 
 
-## Between two sides: whoever did all of their goals wins, or whoever is left when the other side has failed.
-## If that is true of both or of neither at the same moment, nobody wins.
+func _all_say() -> Dictionary:
+	var says := {}
+	for side in _still_in() if _against() else _led:
+		says[side] = _goals_say(side)
+	return says
+
+
+## The sides that people lead and that aren't out. Between two sides both of them, until the end.
+func _still_in() -> Array:
+	return _led.filter(func(side): return not _side_is_out(side))
+
+
+func _side_is_out(side: String) -> bool:
+	return _m.get("out", {}).has(side)
+
+
+## Between sides that people lead: whoever did all of their goals wins, or whoever is left when all others have failed.
+## If several get there at the same moment, or nobody is left, nobody wins. {} if some have failed and others fight on.
 func _who_wins(says: Dictionary) -> Dictionary:
-	for how in ["won", "lost"]:
-		var these: Array = says.keys().filter(func(side): return says[side] == how)
-		if these.size() == 1:
-			return {"result": "won", "side": these[0] if how == "won" else _other(these[0])}
-		if these.size() > 1:
-			break
-	return {"result": "lost", "side": ""}
+	var won: Array = says.keys().filter(func(side): return says[side] == "won")
+	if won.size() == 1:
+		return {"result": "won", "side": won[0]}
+	var left: Array = says.keys().filter(func(side): return says[side] != "lost")
+	if won.is_empty() and left.size() > 1:
+		return {}
+	return {"result": "won", "side": left[0]} if won.is_empty() and left.size() == 1 else {"result": "lost", "side": ""}
 
 
-func _other(side: String) -> String:
-	return _led[1] if side == _led[0] else _led[0]
+## With more than two sides that people lead: this one has lost, and the others fight on. Its men belong to the AI from now
+## on, and whoever led them watches.
+func _put_out(side: String, nobody_left: bool) -> void:
+	_m.get_or_add("out", {})[side] = _m.t
+	_note("", "", "%s is out. The others fight on." % side)
+	for n in _m.goals:
+		if _side_of_goal(n) == side and s.goals[n].get("optional", false) != true and _m.goals[n].state == "open":
+			_close(n, "failed")
+	for n in _m.groups:
+		if s.groups[n].side == side and _m.groups[n].owner == "player":
+			_own(n, "ai")
+	_show({"m": "card", "text": "You are out", "sub": "You have nobody left. The others fight on, and you can watch." if nobody_left \
+		else "A goal of yours has failed. The others fight on, and you can watch.", "seconds": 9.0 * _pace(), "to": side})
+	for other in _still_in():
+		_show({"m": "card", "text": "%s is out" % "{_who}", "sub": "", "names": {"_who": s.sides[side].get("name", side)}, "seconds": 5.0 * _pace(), "to": other})
 
 
 func _told_result(result: String, side: String) -> String:
@@ -3311,22 +3351,27 @@ func _told_result(result: String, side: String) -> String:
 	return "nobody has won" if side == "" else "%s has %s" % [side, result]
 
 
-## Whoever has nobody left to lead has lost. If that is true of both sides, nobody wins.
+## Whoever has nobody left to lead has lost. If that is true of all sides, nobody wins.
 func _wiped_out() -> void:
 	if _m.end != null or s.get("wiped_out", "lost") != "lost" or _m.verdict != null:
 		return
-	var over := _led.filter(_is_wiped_out)
+	var over := _still_in().filter(_is_wiped_out)
+	var left := _still_in().filter(func(side): return not side in over)
 	if over.is_empty():
 		return
 	if not _against():
 		_note("", "", "No player has anyone left to lead, and nobody is still to come.")
 		_end("lost", "lost", "", "", "everyone")
-	elif _led.all(func(side): return _m.left[side].wiped >= 0.0):
+	elif _still_in().all(func(side): return _m.left[side].wiped >= 0.0):
 		_note("", "", "Nobody has anyone left to lead, and nobody is still to come.")
 		_end("lost", "lost", "", "", "everyone")
 	else:
-		_note("", "", "No player of %s has anyone left to lead, and nobody is still to come." % over[0])
-		_end("won", "won", "", _other(over[0]), over[0])
+		_note("", "", "No player of %s has anyone left to lead, and nobody is still to come." % " or ".join(over))
+		if left.size() == 1:
+			_end("won", "won", "", left[0], over[0])
+		else:
+			for side in over:
+				_put_out(side, true)
 
 
 ## Whether nobody of this side has had anyone left for long enough.
@@ -3609,17 +3654,24 @@ static func _add_value(can: Dictionary, n: String, to) -> void:
 		can["set %s %d" % [n, known.size()]] = true          # so that a new one counts as something new
 
 
-## `side` is the one that has this result. The other side that people lead, if there is one, has the opposite.
-## Without a side nobody wins, if there are two.
+## `side` is the one that has this result. The others that people lead, if there are any, have the opposite.
+## Without a side nobody wins, if there are several. With more than two, a side that has lost is only out as long as at least
+## two others are left.
 ## `nobody_left`: the side that lost because it has nobody left, or "everyone". The screens say so if the ending has no text.
 func _end(ending: String, result: String, why: String, side := "", nobody_left := "") -> void:
 	if _m.end != null:
 		return
+	if _against() and result == "lost" and side in _led:
+		var left := _still_in().filter(func(one): return one != side)
+		if left.size() > 1:
+			if side in _still_in():
+				_put_out(side, false)
+			return
 	var results := {}
 	for one in _led:
 		results[one] = result
 		if _against():
-			results[one] = "lost" if not side in _led else result if side == one else ("won" if result == "lost" else "lost")
+			results[one] = "lost" if not side in _led or not one in _still_in() else result if side == one else ("won" if result == "lost" else "lost")
 	if _against():
 		result = results[_players]
 	for n in _m.goals:
@@ -3649,9 +3701,9 @@ func _end(ending: String, result: String, why: String, side := "", nobody_left :
 			var how_it_ended = results.get(s.goals[n].get("side", _players))
 			if goals[n] == "open" and how_it_ended == "lost":
 				goals[n] = "failed"
-			elif goals[n] == "open" and how_it_ended == "won" and s.goals[n].get("do") in LASTING:
+			elif goals[n] == "open" and how_it_ended == "won" and (s.goals[n].get("do") in LASTING or _led.size() > 2 and s.goals[n].get("do") == "story"):
 				goals[n] = "done"
-	# Between two sides, "won" is "lost" for the other. So each screen looks up the text of its own ending.
+	# Between sides that people lead, "won" is "lost" for the others. So each screen looks up the text of its own ending.
 	var shared: bool = not _against() or not ending in ["won", "lost"]
 	if why == "" and shared:
 		why = about.get("text", "")
@@ -4168,17 +4220,17 @@ func goal_states() -> Dictionary:
 	return out
 
 
-## How the battle would end if this goal were settled now: "won", "lost", "over" between two sides, or "" if it goes on.
+## How the battle would end if this goal were settled now: "won", "lost", "over" between several sides, or "" if it goes on.
 func would_end(n: String, state: String) -> String:
 	if s.get("ends_by", "goals") != "goals" or _m.verdict != null or _m.end != null or not _m.goals.has(n):
 		return ""
 	var was: String = _m.goals[n].state
 	_m.goals[n].state = state
-	var says: Array = _led.map(func(side: String) -> String: return _goals_say(side))
+	var says := _all_say()
 	_m.goals[n].state = was
-	if says.all(func(x: String) -> bool: return x == ""):
+	if says.values().all(func(x: String) -> bool: return x == "") or _against() and _who_wins(says).is_empty():
 		return ""
-	return "over" if _against() else str(says[0])
+	return "over" if _against() else str(says.values()[0])
 
 
 ## Whether nobody in the battle has met it yet: a group that hasn't come, a goal that nobody has seen. True for what can't be met.

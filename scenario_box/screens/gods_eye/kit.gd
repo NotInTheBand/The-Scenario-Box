@@ -113,7 +113,7 @@ func is_led(side: String) -> bool:
 
 
 func side_colour(side: String) -> Color:
-	return look.OURS if side == own_side() else look.THEIRS
+	return look.side_colour(side, own_side(), picture.get("sides", {}).keys())
 
 
 func side_name(side: String) -> String:

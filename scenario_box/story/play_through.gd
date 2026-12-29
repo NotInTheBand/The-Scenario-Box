@@ -232,8 +232,20 @@ func _for_goal(n: String, deep: int) -> Dictionary:
 		"destroy":
 			return _first(_under(g.get("group", "")).map(func(one: String) -> Callable: return _kill.bind(one, 0)))
 		"story":
+			if not _leads_to.has(n):
+				return _first(_rivals().map(func(one: String) -> Callable: return _kill.bind(one, 0)))
 			return _first(_leads_to.get(n, []).map(func(e: String) -> Callable: return _for_event.bind(e, deep + 1)))
 	return {}
+
+
+# With more than two sides that people lead, the last one left wins: the groups of the others, one side after the other.
+func _rivals() -> Array:
+	var sides: Dictionary = _run.s.get("sides", {})
+	var led := sides.keys().filter(func(n: String) -> bool: return sides[n].get("led_by") == "players")
+	var out := []
+	for one in led if led.size() > 2 else []:
+		out.append_array(_run.s.groups.keys().filter(func(n: String) -> bool: return one != side and _run.s.groups[n].side == one))
+	return out
 
 
 # --- Triggers ------------------------------------------------------------------------------------

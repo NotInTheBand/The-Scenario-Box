@@ -52,7 +52,7 @@ var _join_wait := 0.0             # seconds until Steam should have answered
 var _look_again := 0.0
 var _checked := false
 var _places := 0                     # how many our lobby holds
-var _team_for := Callable()          # during a match of ours, on the host: (Steam number) -> 0 or 1
+var _team_for := Callable()          # during a match of ours, on the host: (Steam number) -> number of the side
 var _sides := []                     # and on which sides people play
 
 
@@ -413,9 +413,9 @@ func _build() -> String:
 
 ## The host, before the map is loaded. "" if the game agrees, otherwise its reason. Once the map stands, the game opens it
 ## for the others and waits until `others` of them are in, two minutes at most.
-## `team_for`: (Steam number) -> the side on which somebody plays, 0 or 1. It counts for whoever comes later, too, and not
+## `team_for`: (Steam number) -> the side on which somebody plays, from 0 on, of `sides`. It counts for whoever comes later, too, and not
 ## the seat in the game's lobby, of which there are only three on a side.
-func start_match(others: int, team_for: Callable) -> String:
+func start_match(others: int, team_for: Callable, sides := 2) -> String:
 	if not i_am_host():
 		return "Only the host starts."
 	var why: String = _lb.can_start()
@@ -431,14 +431,16 @@ func start_match(others: int, team_for: Callable) -> String:
 	for n in ["my_team", "my_force", "human_sides", "side_forces", "host_versus"]:
 		_before[n] = s.get(n).duplicate() if s.get(n) is Array else s.get(n)
 	_team_for = team_for
-	_sides = [false, false]
+	_sides = []
+	_sides.resize(maxi(sides, 2))
+	_sides.fill(false)
 	for id in _lb.members:
 		_sides[team_for.call(int(id))] = true
 	s.my_team = team_for.call(me())
 	s.my_force = 0
 	s.human_sides = _sides.duplicate()
-	s.side_forces = [1, 1]
-	s.host_versus = _sides[0] and _sides[1]
+	s.side_forces = _sides.map(func(_yes): return 1)
+	s.host_versus = _sides.count(true) > 1
 	s.peers_changed.connect(_put_on_their_sides)
 	net._lobby_seats_wanted = others
 	net._lobby_host_pending = true

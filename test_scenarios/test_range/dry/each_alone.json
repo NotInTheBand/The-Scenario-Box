@@ -1,0 +1,32 @@
+{
+  "scenario": "each_alone",
+  "seed": 1,
+  "minutes": 7,
+  "travel": "0:40",
+  "then": [
+    {
+      "at": "0:20",
+      "kill": "men_east"
+    },
+    {
+      "at": "0:40",
+      "kill": "men_north"
+    },
+    {
+      "at": "1:00",
+      "kill": "men_south"
+    },
+    {
+      "at": "1:20",
+      "kill": "men_fifth"
+    },
+    {
+      "at": "1:40",
+      "kill": "men_sixth"
+    }
+  ],
+  "expect": {
+    "ending": "won",
+    "winner": "west"
+  }
+}

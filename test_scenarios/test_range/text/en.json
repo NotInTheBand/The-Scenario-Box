@@ -40,5 +40,15 @@
   "radio.yours": "Now your own music goes on where it stopped, and you can skip again.",
   "radio.between": "One piece of the mission in between. After it your own music comes back by itself.",
   "radio.softer": "The first music again, and softer. The volume on the radio stays where you set it.",
-  "radio.done": "That was everything. Your radio is yours again, and the station is gone from the dial."
+  "radio.done": "That was everything. Your radio is yours again, and the station is gone from the dial.",
+  "alone.title": "Each Alone",
+  "alone.about": "Six sides in a ring, each against all others: for up to six people who play everyone for themselves. Alone you lead one of them, and the AI the rest. Whoever has nobody left is out and watches, and the last one left wins.",
+  "alone.goal": "Be the last one left",
+  "alone.done": "Time is up, and several are left. Nobody wins.",
+  "alone.side.west": "West",
+  "alone.side.east": "East",
+  "alone.side.north": "North",
+  "alone.side.south": "South",
+  "alone.side.fifth": "Fifth",
+  "alone.side.sixth": "Sixth"
 }

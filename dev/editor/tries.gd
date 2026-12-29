@@ -7518,6 +7518,35 @@ func _against_each_other() -> void:
 	edits.undo()
 	edits.undo()
 	ok("each of these is one step", JSON.stringify(edits.scenario) == before)
+	# Everyone for themselves: sides are added in the settings of the mission.
+	mission.lead_side("east", "players")
+	desk.choose([])
+	w._details.mission_details.settings_open = true
+	w._details.fill()
+	await t._wait(0.3)
+	var two := JSON.stringify(edits.scenario)
+	await t.push(say("mission.add_side"))
+	await t._wait(0.3)
+	ok("a third side comes with a player: %s" % [mission.led_by_players()], mission.led_by_players() == ["west", "east", "north"] and mission.first_seat("north") != "")
+	ok("it has a colour of its own", w.symbols.side_colour("north") != w.symbols.side_colour("east") and w.symbols.side_colour("north") != w.symbols.side_colour("west"))
+	await t.shot("42-three-sides")
+	w.undo()
+	ok("in one step back", JSON.stringify(edits.scenario) == two)
+	while mission.may_add_side():
+		mission.add_side()
+	ok("six at most", mission.all_of("sides").size() == 6 and mission.add_side() == "")
+	for n in mission.all_of("sides"):
+		if not mission.used_by("sides." + n).any(func(one: Dictionary) -> bool: return str(one.id).begins_with("groups.")):
+			mission.add("groups", {"units": ["rifles"], "side": n, "seat": mission.first_seat(n), "at": [0, 60 * mission.all_of("sides").keys().find(n)]}, "")
+	ok("and it can be played: %s" % [w.files.to_play(edits.scenario).wrong], w.files.to_play(edits.scenario).wrong.is_empty())
+	ok("a side with a group stays", mission.why_keep_side("north") != "")
+	mission.lead_side("north", "ai")
+	for id in mission.ids("groups"):
+		if mission.side_of(id) == "north":
+			edits.set_part(["groups", mission.name_of(id)], null)
+	ok("without one it can go: %s" % mission.why_keep_side("north"), mission.why_keep_side("north") == "")
+	mission.drop_side("north")
+	ok("and is gone", not mission.all_of("sides").has("north") and w.files.to_play(edits.scenario).wrong.is_empty())
 	await escape(3)
 
 
@@ -9395,7 +9424,7 @@ func _for_the_other_side() -> void:
 	w._wait_check = 0.0
 	await t._wait(0.6)
 	for one in [["events.seen_by_both", 0, "everyone"], ["talks.listen", 2, "east"]]:
-		var found: Array = w.found.filter(func(f: Dictionary) -> bool: return f.get("id") == one[0] and str(f.get("raw")).contains("Both sides get this"))
+		var found: Array = w.found.filter(func(f: Dictionary) -> bool: return f.get("id") == one[0] and str(f.get("raw")).contains("Every side gets this"))
 		ok("a way out is offered for %s" % one[0], found.size() == 1 and w.mend.ways(found[0]).size() == 3)
 		if found.size() == 1:
 			w.mend.ways(found[0])[one[1]][1].call()

@@ -637,7 +637,7 @@ Name only files the maker has. Texts must do without sound.
 
 ## Roles
 
-A seat is a player's role: a character, a class, a faction. Give each something only it can do. At most 10 people play, on one side or two, other roles go to `if_empty` (`"ai"`, `"leave_out"`, another seat).
+A seat is a player's role: a character, a class, a faction. Give each something only it can do. At most 10 people play, on any sides, other roles go to `if_empty` (`"ai"`, `"leave_out"`, another seat).
 
 ```json
 "seats": { "riker": { "side": "west", "name": "Cmdr. Riker", "kind": "Character", "about": ["He lost this ridge last winter."], "person": "riker",
@@ -647,7 +647,7 @@ A seat is a player's role: a character, a class, a faction. Give each something 
 
 A choice needs a value with the same words: `"brings": { "type": "word", "start": "medic", "of": ["medic", "sappers"] }`. A group with `"with": { "brings": "sappers" }` is only there after that answer, and events ask with `{ "value": "brings", "equals": "sappers" }`. No goal may need such a group.
 
-**Against each other:** two sides with `"led_by": "players"`. Each goal then needs a `"side"`, and `end` too. A side wins once its goals are done, or the other fails or has nobody left. Give `card`, `mark` and `look` a `"to"`, talks `heard_by`, questions `asked`, or the enemy sees them.
+**Against each other:** 2 to 6 sides with `"led_by": "players"`. Each goal and `end` then needs a `"side"`. A side wins once its goals are done, or as the last one left: who fails or has no men is out. Give `card`, `mark` and `look` a `"to"`, talks `heard_by`, questions `asked`, or enemies see them.
 
 ## What makes a good mission
 

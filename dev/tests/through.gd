@@ -50,6 +50,7 @@ func _init() -> void:
 	test_led_by_the_story()
 	test_stays_where_it_counts()
 	test_two_players()
+	test_the_last_one_left()
 	print("%d checks, %d wrong" % [checks, wrong])
 	quit(1 if wrong > 0 else 0)
 
@@ -225,6 +226,21 @@ func test_two_players() -> void:
 		var walks: Array = got.plan.then.filter(func(x): return x.has("walk"))
 		check(got.report.winner == side, "%s can win: %s" % [side, got.report])
 		check(walks.size() == 1 and s.groups[walks[0].walk].side == side, "and only moves its own, once: %s" % [walks])
+
+
+func test_the_last_one_left() -> void:
+	var s := small()
+	s.sides["north"] = {}
+	s.places["camp"] = {"at": [-150, 100], "radius": 40}
+	s.groups["northern"] = {"side": "north", "units": ["rifles"], "at": "camp"}
+	s.goals = {}
+	s.events = {}
+	for side in s.sides:
+		s.sides[side] = {"led_by": "players"}
+		s.goals["last_" + side] = {"side": side, "do": "story", "text": "Be the last one left"}
+	for side in s.sides:
+		var got := play(s, {}, func(text): return text, true, side)
+		check(got.report.winner == side, "%s can be the last one left: %s" % [side, got.report])
 
 
 func check(good: bool, what: String) -> void:

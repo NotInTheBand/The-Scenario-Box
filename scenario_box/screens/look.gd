@@ -16,6 +16,8 @@ var ACCENT := Color(0.435, 0.69, 1.0)
 var ON_ACCENT := Color(0.043, 0.102, 0.173)
 var OURS := Color(0.55, 0.72, 0.98)
 var THEIRS := Color(0.95, 0.5, 0.44)
+## For a third side and those after it. The player's own is always OURS, and the first of the others THEIRS.
+var MORE := [Color(0.62, 0.82, 0.46), Color(0.95, 0.76, 0.36), Color(0.78, 0.62, 0.95), Color(0.42, 0.82, 0.8)]
 var GOOD := Color(0.55, 0.8, 0.6)
 var WARN := Color(0.95, 0.66, 0.36)
 var LINE := Color(1, 1, 1, 0.12)
@@ -53,6 +55,14 @@ var _base: Font
 var _fonts := {}
 var _signs: SystemFont
 var _tag := {}
+
+
+## The colour of a side for a player of `own`. `sides`: all of the battle, in the order of the scenario.
+func side_colour(side: String, own: String, sides: Array) -> Color:
+	if side == own:
+		return OURS
+	var i: int = sides.filter(func(n): return str(n) != own).find(side)
+	return THEIRS if i < 1 else (MORE[(i - 1) % MORE.size()] as Color).lightened(0.25 if strong else 0.0)
 
 
 func _init() -> void:

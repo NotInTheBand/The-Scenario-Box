@@ -16,6 +16,7 @@ const ROAD_EDGE := Color("85775c")
 const HOUSE := Color("8b7d6e")
 const BLUE := Color("1d4f91")
 const RED := Color("a83226")
+const MORE := [Color("3f7a2c"), Color("9a6a00"), Color("6f3f9c"), Color("12706e")]       # a third side and those after it
 const CHOSEN := Color("ff7a1a")
 
 # The land as Defilade's own small maps show it, in winter, autumn and the desert. The colours are ours, picked by eye.
@@ -64,12 +65,12 @@ func side_colour(side: Variant) -> Color:
 	var i := -1
 	if side is String:
 		i = ["own", "enemy"].find(side) if side in ["own", "enemy"] and not side in sides else sides.find(side)
-	return INK if i < 0 else (BLUE if i == 0 else RED)
+	return INK if i < 0 else BLUE if i == 0 else RED if i == 1 else MORE[(i - 2) % MORE.size()]
 
 
 ## Does this side have a shape of its own? Never without the player's wish.
 func is_pointed(side: Variant) -> bool:
-	return shapes and side_colour(side) == RED
+	return shapes and not side_colour(side) in [BLUE, INK]
 
 
 ## Somebody seen from so far away that only a dot is left.

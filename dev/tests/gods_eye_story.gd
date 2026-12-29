@@ -786,6 +786,10 @@ func test_ready_made_ones_everywhere() -> void:
 						var at: PackedStringArray = spot.split(".")
 						(draft.when if at[0] == "when" else draft.do[int(at[1])])[at[-1]] = {"called": "Flare %s %s" % [g, id], "say": "Hi", "goal": "Go"}.get(at[-1], [20, 30, 15])
 					var did := act(o, quick.action(draft, {g: {"owner": "player"}}, "", ["west"]))
+					# A mission whose own buttons fill all the room gets no more of them.
+					if str(did.get("why", "")).contains("wait for a call"):
+						check(s.events.values().filter(func(e): return JSON.stringify(e.get("when")).contains("\"called\"")).size() == 6, "%s has no room for a button" % file)
+						continue
 					check(did.ok, "%s/%s, %s for %s: %s" % [pack.get_file(), file, id, g, did.get("why", "")])
 					if did.ok:
 						var e: Dictionary = o[0].events()[did.made[0]]

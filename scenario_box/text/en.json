@@ -4983,6 +4983,7 @@
   "map.campaign.if_replaced": "A nameless soldier takes their place",
   "map.layer.difficulty": "Difficulty",
   "map.head.difficulty": "Difficulty",
+  "map.head.limits": "Limits from above",
   "map.hint.difficulty": "In percent, 100 changes nothing.",
   "map.mission.gods_eye.limits": "With limits",
   "map.seats.eye_limits": "Can do from above, with limits: {what}",
@@ -5328,6 +5329,6 @@
   "map.lesson.somebody_up_there.look3": "A shell that only frightens: it always falls into the open field, about 80 m from the road.",
   "map.lesson.somebody_up_there.look4": "A God who only watches gets a nudge. So does a player in your own mission if they don't know what to do.",
   "map.lesson.somebody_up_there.try1": "The armoured car can come from the mill on. Let it wait until the wood.",
-  "map.lesson.somebody_up_there.try2": "Give God more or fewer parts of Gods Eye View, or a second role from above that only sends messages.",
+  "map.lesson.somebody_up_there.try2": "The last four men come out at the chapel. Make them more or fewer, and see how many of Arden's people still reach the bell.",
   "page.demo.somebody_up_there": "a role that leads from above, buttons that change with the way, an ending that says how close it was"
 }

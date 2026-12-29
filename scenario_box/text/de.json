@@ -4489,6 +4489,7 @@
   "map.campaign.if_replaced": "Ein namenloser Soldat rückt nach",
   "map.layer.difficulty": "Schwierigkeit",
   "map.head.difficulty": "Schwierigkeit",
+  "map.head.limits": "Grenzen von oben",
   "map.hint.difficulty": "In Prozent, 100 ändert nichts.",
   "map.mission.gods_eye.limits": "Mit Grenzen",
   "map.seats.eye_limits": "Kann von oben, mit Grenzen: {what}",
@@ -5669,6 +5670,6 @@
   "map.lesson.somebody_up_there.look3": "Eine Granate, die nur erschreckt: Sie fällt immer ins offene Feld, etwa 80 m neben der Straße.",
   "map.lesson.somebody_up_there.look4": "Ein Gott, der nur zusieht, bekommt einen Hinweis. Das hilft auch Spielern in deiner eigenen Mission, die nicht weiterwissen.",
   "map.lesson.somebody_up_there.try1": "Der Panzerwagen kann ab der Mühle kommen. Lass ihn bis zum Wald warten.",
-  "map.lesson.somebody_up_there.try2": "Gib Gott mehr oder weniger Teile von Gods Eye View, oder eine zweite Rolle von oben, die nur Nachrichten schickt.",
+  "map.lesson.somebody_up_there.try2": "Die letzten vier Männer kommen an der Kapelle. Mach mehr oder weniger daraus und sieh, wie viele von Ardens Leuten die Glocke noch erreichen.",
   "page.demo.somebody_up_there": "eine Rolle, die von oben führt, Knöpfe, die mit dem Weg wechseln, ein Ende, das sagt, wie knapp es war"
 }

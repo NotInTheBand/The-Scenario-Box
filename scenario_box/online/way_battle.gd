@@ -11,6 +11,7 @@ const MOST_RECORDS := 3              # windows of one player that are remembered
 const NEW_LINE := 1.0                # seconds from one new line of a player to the next
 const MOST_KEPT := 200               # answers that are kept in case the line breaks
 const SILENT := 60.0                 # seconds after which a door that wanted to answer later has had its chance
+const LATE := 5.0                    # a request that was longer on its way than others by this much isn't done any more
 const FORGET := 300.0                # seconds after which a window that went is forgotten
 const LONG := 8000                   # microseconds for requests in one frame. The rest waits, and then people take turns
 const FROM_WINDOW := 64 * 1024       # bytes of one request
@@ -21,12 +22,14 @@ const BOARD_PART := 6 * 1024         # bytes of a board in one message, roughly.
 const MOST_TOGETHER := 4000          # packets of one window from one frame to the next
 
 signal came(who: int)                # a window is there
-signal went(who: int)
+signal left(who: int)                # they went by their own will, so nobody has to wait for them. `went` follows
+signal went(who: int)                # nobody can say more: without `left` before it the line broke, or their game did
 
 var line_script: GDScript            # way_line.gd
 var wire                             # game/wire.gd or one like it, null without a cable
 var who_is: Callable                 # (id, own: bool) -> {"seat", "side", "name", "leader"}, or {} for somebody who isn't in the battle
 var log_line := Callable()
+var clock := func() -> float: return Time.get_ticks_msec() / 1000.0      # real time, because a battle can run slower or faster
 
 var _on := false
 var _battle := 0                     # another number for each battle
@@ -34,7 +37,7 @@ var _doors := {}                     # part -> Callable
 var _ears := {}
 var _boards := {}                    # name -> {"from", "may", "every"}
 var _lines := {}                     # peer -> {"line", "key", "wants": {board: {"due", "sent", "n", "but", "may", "care", "round"}}}. Our own window has 0
-var _known := {}                     # key -> {"who", "id", "own", "last", "open": {n: seconds}, "answers": {n: answer}, "one", "away", "queue": [[order, n, what, with]]}
+var _known := {}                     # key -> {"who", "id", "own", "last", "open": {n: seconds}, "answers": {n: answer}, "one", "least", "away", "queue": [[order, n, what, with]]}
 var _limits := {}                    # one -> {"hints", "wait", "left", "since", "turn", "late", "gone"}. For a player, however many windows or lines they begin
 var _numbers := {}                   # id or key -> number of the person. The window in this process has 0
 var _next := 1
@@ -119,7 +122,7 @@ func join(token: String) -> RefCounted:
 ## The window in this process has gone.
 func part_with(line: RefCounted) -> void:
 	if _lines.has(0) and _lines[0].line._near != null and _lines[0].line._near.get_ref() == line:
-		_lose(0)
+		_lose(0, true)
 
 
 ## The number of this battle, by which a window knows whether it is still the same.
@@ -289,7 +292,7 @@ func _know(id: int, token: String, own: bool, one: int) -> void:
 	var person = id if id != 0 else key       # whoever starts the game anew keeps the number
 	if own:
 		_numbers[person] = 0
-	_known[key] = {"who": _number(person), "id": id, "own": own, "last": 0, "open": {}, "answers": {}, "one": one, "away": 0.0, "queue": []}
+	_known[key] = {"who": _number(person), "id": id, "own": own, "last": 0, "open": {}, "answers": {}, "one": one, "least": INF, "away": 0.0, "queue": []}
 
 
 func _number(person_) -> int:
@@ -311,7 +314,7 @@ func _who(key: String) -> Dictionary:
 	return {} if is_.is_empty() else {"who": k.who, "seat": str(is_.get("seat", "")), "side": str(is_.get("side", "")), "name": str(is_.get("name", "")), "leader": is_.get("leader", false) == true, "own": k.own}
 
 
-func _lose(peer: int) -> void:
+func _lose(peer: int, by_will := false) -> void:
 	if not _lines.has(peer):
 		return
 	var k: Dictionary = _known[_lines[peer].key]
@@ -321,6 +324,8 @@ func _lose(peer: int) -> void:
 		_limits[k.one].since = 0.0
 	_lines.erase(peer)
 	if not _lines.values().any(func(l): return _known[l.key].who == who):
+		if by_will:
+			left.emit(who)
 		went.emit(who)
 
 
@@ -400,7 +405,7 @@ func _packet(peer: int, b: PackedByteArray) -> void:
 	if not _lines.has(peer) or b.decode_u32(1) != _lines[peer].line.number:
 		return
 	if b[0] == line_script.BYE:
-		return _lose(peer)
+		return _lose(peer, true)
 	var l: Dictionary = _lines[peer]
 	for x in l.line.hear(b):
 		_hear(peer, x[1])
@@ -454,13 +459,15 @@ func _hear(peer: int, message: Dictionary) -> void:
 		return
 	var l: Dictionary = _lines[peer]
 	match message.get("m"):
+		"here":
+			_late(l.key, message)
 		"ask":
 			_asked(l.key, message)
 		"want":
 			var board = message.get("board")
 			if not board is String or board.length() > 80:
 				return
-			if message.get("on") != true:
+			if not (message.get("on") is bool and message.on):
 				l.wants.erase(board)
 			elif not l.wants.has(board) and l.wants.size() < MOST_WANTS:
 				l.wants[board] = {"due": 0.0, "sent": {}, "n": -1, "but": [], "may": null, "care": [], "round": {}}
@@ -499,7 +506,9 @@ func _asked(key: String, message: Dictionary) -> void:
 	if n <= k.last:
 		return _reply(key, n, no("lost", "The connection broke. Look whether it was done."))
 	k.last = n
-	if message.get("old") == true:           # it never came here, and now it is too late for it
+	if _late(key, message):
+		return _reply(key, n, no("lost", "This took too long to arrive, so it wasn't done."))
+	if message.get("old") is bool and message.old:           # it never came here, and now it is too late for it
 		return _reply(key, n, no("lost", "The connection broke, so this wasn't done."))
 	var open: int = _limits[k.one].gone.size()
 	for other in _known.values():
@@ -514,6 +523,18 @@ func _asked(key: String, message: Dictionary) -> void:
 	k.open[n] = 0.0
 	_order += 1
 	k.queue.append([_order, n, what, with])
+
+
+# A line can stand still for a while without breaking. Each window says what its own clock shows, and the smallest difference to ours
+# so far is how it is when nothing is held up. A wrong clock harms only whoever sends it.
+func _late(key: String, message: Dictionary) -> bool:
+	var at = message.get("at")
+	if not (at is float or at is int) or not is_finite(at):
+		return false
+	var k: Dictionary = _known[key]
+	var gap: float = clock.call() - at
+	k.least = minf(k.least, gap)
+	return gap - k.least > LATE
 
 
 # Who they are and what they may do is asked now, not when the request came in.

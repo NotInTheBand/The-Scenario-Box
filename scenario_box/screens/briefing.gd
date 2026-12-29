@@ -3,7 +3,8 @@ extends CanvasLayer
 ##
 ## `briefing`: scenario (its title), facts (one line, may be ""), plan (see plan.gd), lines: [{name, text, colour, spot, picture, soldier, by, voice, noises}]
 ##   (`picture` a Texture2D or null, `voice` a sound or null, `noises` a Callable that gives one, or null),
-##   goals: [{text, optional}], troops: how the groups of this player are called, one text
+##   goals: [{text, optional}], troops: how the groups of this player are called, one text,
+##   wins: what somebody on no side is there for
 ## `reading`: it is only read, in a lobby. Then nothing begins from here.
 
 signal begun
@@ -95,6 +96,9 @@ func _ready() -> void:
 	if briefing.get("troops", "") != "":
 		_head(told, "briefing.troops")
 		told.add_child(look.paragraph(briefing.troops, 10, 16))
+	if briefing.get("wins", "") != "":
+		_head(told, "together.role.wins")
+		told.add_child(look.paragraph(briefing.wins, 10, 16))
 
 	all.add_child(look.gap(24))
 	var foot: HBoxContainer = look.row(24)

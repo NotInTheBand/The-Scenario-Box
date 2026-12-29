@@ -1,0 +1,63 @@
+{
+  "scenario": "somebody_up_there",
+  "seed": 1,
+  "minutes": 12,
+  "travel": "distance",
+  "note": "One squad falls, the other rings the bell",
+  "seats": {
+    "first": "player",
+    "second": "player",
+    "god": "player"
+  },
+  "then": [
+    {
+      "at": "0:15",
+      "walk": "holts",
+      "to": "mill"
+    },
+    {
+      "at": "0:15",
+      "walk": "rockets",
+      "to": "mill"
+    },
+    {
+      "at": "0:40",
+      "call": "god_mill"
+    },
+    {
+      "at": "1:20",
+      "kill": "rockets"
+    },
+    {
+      "at": "1:30",
+      "kill": "mill_men"
+    },
+    {
+      "at": "1:45",
+      "walk": "holts",
+      "to": "wood"
+    },
+    {
+      "at": "1:50",
+      "walk": "rockets",
+      "to": "wood"
+    },
+    {
+      "at": "3:00",
+      "walk": "holts",
+      "to": "chapel"
+    },
+    {
+      "at": "3:05",
+      "walk": "rockets",
+      "to": "chapel"
+    },
+    {
+      "at": "4:00",
+      "kill": "guard"
+    }
+  ],
+  "expect": {
+    "ending": "close"
+  }
+}

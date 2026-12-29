@@ -1,0 +1,19 @@
+{
+  "scenario": "somebody_up_there",
+  "seed": 1,
+  "minutes": 12,
+  "travel": "distance",
+  "note": "The players do nothing at all",
+  "seats": {
+    "first": "player",
+    "second": "player",
+    "god": "player"
+  },
+  "then": [],
+  "expect": {
+    "ending": "late",
+    "failed": [
+      "ring"
+    ]
+  }
+}

@@ -1,0 +1,109 @@
+{
+  "scenario": "somebody_up_there",
+  "seed": 1,
+  "minutes": 12,
+  "travel": "distance",
+  "note": "A God who presses everything, and half of them get there",
+  "seats": {
+    "first": "player",
+    "second": "player",
+    "god": "player"
+  },
+  "then": [
+    {
+      "at": "0:15",
+      "walk": "holts",
+      "to": "mill"
+    },
+    {
+      "at": "0:15",
+      "walk": "rockets",
+      "to": "mill"
+    },
+    {
+      "at": "0:40",
+      "call": "god_mill"
+    },
+    {
+      "at": "1:20",
+      "kill": "mill_men"
+    },
+    {
+      "at": "1:20",
+      "kill": "holts",
+      "leave": 5
+    },
+    {
+      "at": "1:45",
+      "walk": "holts",
+      "to": "wood"
+    },
+    {
+      "at": "1:50",
+      "walk": "rockets",
+      "to": "wood"
+    },
+    {
+      "at": "1:55",
+      "call": "god_wood"
+    },
+    {
+      "at": "2:30",
+      "kill": "rockets",
+      "leave": 4
+    },
+    {
+      "at": "2:35",
+      "call": "god_smoke"
+    },
+    {
+      "at": "2:40",
+      "call": "god_bandages"
+    },
+    {
+      "at": "2:50",
+      "kill": "wood_men"
+    },
+    {
+      "at": "3:00",
+      "walk": "holts",
+      "to": "chapel"
+    },
+    {
+      "at": "3:00",
+      "call": "god_car"
+    },
+    {
+      "at": "3:05",
+      "walk": "rockets",
+      "to": "chapel"
+    },
+    {
+      "at": "3:50",
+      "kill": "car"
+    },
+    {
+      "at": "4:00",
+      "kill": "guard"
+    },
+    {
+      "at": "4:05",
+      "kill": "holts",
+      "leave": 3
+    }
+  ],
+  "expect": {
+    "ending": "close",
+    "achieved": [
+      "good_story"
+    ],
+    "done": [
+      "ring"
+    ],
+    "never": [
+      "story_mill",
+      "story_wood",
+      "too_quiet"
+    ]
+  }
+}

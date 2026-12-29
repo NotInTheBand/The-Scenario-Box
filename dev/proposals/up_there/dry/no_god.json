@@ -1,0 +1,73 @@
+{
+  "scenario": "somebody_up_there",
+  "seed": 1,
+  "minutes": 12,
+  "travel": "distance",
+  "note": "Nobody has the role: the story sends its own trouble",
+  "seats": {
+    "first": "player",
+    "second": "player",
+    "god": "empty"
+  },
+  "then": [
+    {
+      "at": "0:15",
+      "walk": "holts",
+      "to": "mill"
+    },
+    {
+      "at": "0:15",
+      "walk": "rockets",
+      "to": "mill"
+    },
+    {
+      "at": "1:30",
+      "kill": "mill_men"
+    },
+    {
+      "at": "1:45",
+      "walk": "holts",
+      "to": "wood"
+    },
+    {
+      "at": "1:50",
+      "walk": "rockets",
+      "to": "wood"
+    },
+    {
+      "at": "2:50",
+      "kill": "wood_men"
+    },
+    {
+      "at": "3:00",
+      "walk": "holts",
+      "to": "chapel"
+    },
+    {
+      "at": "3:05",
+      "walk": "rockets",
+      "to": "chapel"
+    },
+    {
+      "at": "4:10",
+      "kill": "car"
+    },
+    {
+      "at": "4:10",
+      "kill": "guard"
+    }
+  ],
+  "expect": {
+    "ending": "walk",
+    "ran": [
+      "story_mill",
+      "story_wood",
+      "story_car"
+    ],
+    "never": [
+      "too_quiet",
+      "story_bandages",
+      "ai_walks"
+    ]
+  }
+}

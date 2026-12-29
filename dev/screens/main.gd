@@ -1557,6 +1557,7 @@ func _role_from_above() -> void:
 		screens.begin_scenario({data = data, people = {}, seat = seat, alone = true})
 		screens.show({m = "sign", who = "ben", name = "Ben", on = true, to = "east"})
 		_check("what the players earn is theirs, as %s" % seat, ["everyone", "west", "first", "god", ""].filter(screens.is_mine) == (["god"] if seat == "god" else ["everyone", "west", "first"]))
+		_check("the first side of the players looks like one's own, as %s" % seat, screens._colour("west") == screens.look.OURS and screens._colour("east") != screens.look.OURS)
 		_check("signs of the other side, as %s" % seat, screens._signs._signs.is_empty() == (seat == "first"))
 		screens.end_scenario()
 

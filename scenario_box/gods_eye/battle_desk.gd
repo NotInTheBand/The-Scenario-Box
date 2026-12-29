@@ -332,7 +332,7 @@ func act(who, action: Dictionary) -> Dictionary:
 	for right in _actions.rights_for(action):
 		if not right in may.may:
 			return _no("This battle doesn't allow that.", "not_yours")
-	if _is_off_the_map(action):
+	if not who is String and who != OWN and _is_off_the_map(action):     # the window at the battle and its helpers get the nearest place, as ever
 		return _no("This place is outside of the map.")
 	if not who is String:
 		_asked.erase(who)

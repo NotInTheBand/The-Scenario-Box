@@ -171,7 +171,7 @@ func open() -> String:
 		_look.follow(mode.settings)
 		_symbols.shapes = _look.shapes
 	_look.art_home = mode.home.path_join("art") if mode.home != "" else ""
-	_symbols.sides = mode.battle.scenario().get("sides", {}).keys()
+	_symbols.sides = _own_first()
 	var was: Dictionary = _aside.looked()
 	# Back to where the host was up here, unless they have gone to another place with their team since.
 	if not _kept.is_empty() and is_same(_kept_for, g.arena) and was.at.distance_to(_left_at) < maxf(was.wide * 0.5, 30.0):
@@ -334,7 +334,7 @@ func hear(message: Dictionary) -> void:
 	match message.get("m"):
 		"picture":
 			_picture = message.picture
-			_symbols.sides = sides_from(_picture)
+			_symbols.sides = _own_first()
 			_singles.clear()
 			_still = []
 			if message.get("anew", true):
@@ -618,19 +618,6 @@ func _side_in_hand() -> String:
 		if g.has("side"):
 			return str(g.side)
 	return ""
-
-
-## The sides, one's own first, so that it is blue here as in the panel. Without a team it's the first that somebody plays:
-## the same answer as `own_side` in screens/gods_eye/kit.gd, and a test compares them.
-static func sides_from(picture: Dictionary) -> Array:
-	var all: Array = picture.get("sides", {}).keys()
-	var own := str(picture.get("own_side", ""))
-	if not own in all:
-		for s in picture.get("seats", {}).values():
-			if s.get("here", true) and s.get("side", "") in all:
-				own = s.side
-				break
-	return ([own] if own in all else []) + all.filter(func(s) -> bool: return s != own)
 
 
 # Would a player of another side see something appear there?
@@ -1149,3 +1136,17 @@ func _title(units: Array) -> String:
 	if own.has("name"):
 		return str(mode.battle.words(own.name))
 	return str(mode.words_list.get("units", {}).get(_kind(units[0]), {}).get("says", _kind(units[0]).capitalize()))
+
+
+## The sides of the battle, that of whoever sits here first: the first one gets our own colour. Without a team it is the first
+## one that people lead, as in the panels (kit.gd, own_side). The picture knows it best: a role may leave its side out in the scenario.
+func _own_first() -> Array:
+	var s: Dictionary = mode.battle.scenario()
+	var all: Array = s.get("sides", {}).keys()
+	var own := str(mode.own_side.call())
+	if own == "":
+		for seat in _picture.get("seats", s.get("seats", {})).values():
+			if seat.get("here", true) and str(seat.get("side", "")) in all:
+				own = str(seat.side)
+				break
+	return [own] + all.filter(func(n) -> bool: return str(n) != own) if own in all else all

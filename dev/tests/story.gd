@@ -4418,3 +4418,11 @@ func test_sums_in_goals_and_first_orders() -> void:
 	same(p.orders("order")[0].seconds, 10.0, "and the first order how long they look around")
 	p.e._set_value("n", 3)
 	same(p.run(20).e.report().result, "won", "it keeps the time it began with")
+
+
+func test_a_time_goes_into_a_number() -> void:
+	var p := steps([{"use": "clock", "long": "1:30"}], {"values": {"left": {"type": "number", "start": 5}},
+		"own_steps": {"clock": {"blanks": {"long": "time"}, "do": [{"set": "left", "to": "$long"}, {"card": "x", "for": "$long"}, {"if": {"value": "left", "at_least": "$long"}, "then": [{"add": "left", "by": "=long"}]}]}}})
+	p.run(2)
+	same(p.e.report()["values"].left, 180, "a time is a number of seconds")
+	same(p.shown("card")[0].seconds, 90.0, "and stays a time where one is wanted")

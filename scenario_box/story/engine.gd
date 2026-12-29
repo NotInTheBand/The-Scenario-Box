@@ -1916,8 +1916,9 @@ func _step_use(run, step) -> void:
 	for cause in ["it", "seen", "seen_at"]:
 		if run.stack.back().fill.has(cause):
 			fill[cause] = run.stack.back().fill[cause]
-	for b in s.own_steps[step.use].get("blanks", {}):
-		fill[b] = step[b]
+	var blanks: Dictionary = s.own_steps[step.use].get("blanks", {})
+	for b in blanks:         # a time in seconds, because it may go into a number as well
+		fill[b] = _tidy(_time(step[b])) if blanks[b] == "time" else step[b]
 	run.stack.append({"own": step.use, "in": [], "pc": 0, "fill": fill})
 
 

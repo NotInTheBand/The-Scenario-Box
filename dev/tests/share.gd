@@ -516,6 +516,15 @@ func test_a_failed_update_changes_nothing() -> void:
 	same([s.add(next), s.ids(), s.before("camp")], ["", [], "0.2"], "what was removed doesn't come back by itself")
 
 
+## A damaged download and its fresh one, dropped together.
+func test_nothing_of_a_damaged_one_gets_into_a_good_one() -> void:
+	raw_zip(HERE + "/broken.zip", plain_pack() + [["camp/text/old.json", "{}"], ["camp/text/x.json", "{}", {"crc": 5}]])
+	raw_zip(HERE + "/good.zip", plain_pack())
+	var found: Dictionary = shelf().look([HERE + "/broken.zip", HERE + "/good.zip"], [], [])
+	same([found.wrong.map(func(w): return w.why), found.packs.size()], [["damaged"], 1], "one is damaged, the other is good")
+	check(not FileAccess.file_exists(found.packs[0].folder + "/text/old.json"), "and holds only its own files")
+
+
 func test_what_is_missing_or_too_new() -> void:
 	var s := shelf()
 	var folder := made("camp", "0.3", "Ann", {"needs_box": "99.0", "pages": {"winter": 57}})

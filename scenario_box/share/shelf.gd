@@ -261,7 +261,7 @@ func _unpacked(paths: Array) -> Dictionary:
 			if out.packs.size() >= MOST_PACKS or tried > MOST_TRIED:
 				out.wrong.append(_wrong(path, "too_many"))
 				break
-			var pack := _stage(from, root, str(path), "%d/%d" % [_turn, out.packs.size()])
+			var pack := _stage(from, root, str(path), "%d/%d" % [_turn, tried])
 			if pack.has("why"):
 				out.wrong.append(_wrong(path, pack.why, pack.get("with", {})))
 				continue

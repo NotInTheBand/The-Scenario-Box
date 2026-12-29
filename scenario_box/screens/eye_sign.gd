@@ -197,7 +197,7 @@ func _fill(text := "", tone := Color.TRANSPARENT, eye := {}) -> void:
 		high = 0.0
 		return
 	var small := _state == ""
-	var pane: PanelContainer = look.pane(9 if small else 18, look.ACCENT if tone.a == 0.0 else tone, Color(look.GLASS, 0.8))
+	var pane: PanelContainer = look.pane(9 if small else 18, look.ACCENT if tone.a == 0.0 else tone, Color(look.GLASS, 0.8 if small else 0.97))          # the title of a mission may stand right behind a card
 	pane.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	pane.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	pane.offset_top = TOP

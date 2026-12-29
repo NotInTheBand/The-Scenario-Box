@@ -322,6 +322,7 @@ func _lose(peer: int, by_will := false) -> void:
 	if peer != 0:
 		_limits[k.one].left = _lines[peer].line.left()
 		_limits[k.one].since = 0.0
+	by_will = by_will or _lines[peer].has("bye")
 	_lines.erase(peer)
 	if not _lines.values().any(func(l): return _known[l.key].who == who):
 		if by_will:
@@ -356,6 +357,9 @@ func _came(peer: int, bytes: PackedByteArray) -> void:
 		return
 	_heap[peer] = _heap.get(peer, 0) + 1
 	_waiting.append([peer, bytes])
+	# They can be out of the match before this is read, and then it would look as if they had dropped out.
+	if bytes[0] == line_script.BYE and _lines.has(peer) and bytes.decode_u32(1) == _lines[peer].line.number:
+		_lines[peer]["bye"] = true
 
 
 func _read() -> void:

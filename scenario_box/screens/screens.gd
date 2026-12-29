@@ -688,6 +688,7 @@ func begin_scenario(play: Dictionary) -> void:
 	_talk.look = look
 	_talk.portrait_script = _scripts.portrait
 	_talk.at_left = play.get("builds", false)
+	_talk.from_above = _table(_table(_table(play.get("data")).get("seats")).get(play.get("seat", ""))).has("gods_eye")
 	if play.get("alone", true) and _table(play.get("data")).get("briefing") is Array:
 		_talk.read_before = _briefing_of_play(false).goals.map(func(goal: Dictionary) -> String: return goal.text)
 	_talk.news.connect(func(kind: String) -> void: _sound_for(kind, kind == "ask"))
@@ -943,7 +944,10 @@ func show(message: Dictionary) -> bool:
 			for n in _table(message.get("names")):
 				names[n] = _words(message.names[n])
 			var card := _words(message.get("text", ""), names.merged(_table(message.get("with"))))
-			if _talk.covered:                      # its dark band would hide the battle from the host
+			if _talk.covered and str(message.get("to", "")) == str(_play.get("seat", "")) and _side() == "":      # meant for them
+				var sub := _words(message.get("sub", ""), names.merged(_table(message.get("with"))))
+				_talk.show_notice(card if sub == "" else card + "\n" + sub, look.ACCENT, float(message.get("seconds", 5)))
+			elif _talk.covered:                    # its dark band would hide the battle from the host
 				_talk.show_notice(look.say("eye.card", {"text": card}), look.ACCENT, float(message.get("seconds", 5)))
 			else:
 				_talk.show_card(card, _words(message.get("sub", ""), names.merged(_table(message.get("with")))), float(message.get("seconds", 5)))
@@ -1880,8 +1884,22 @@ func _notes_below() -> void:
 		_talk.below = maxf(_eye.high if _eye != null else 0.0, maxf(_taken, bar) - _talk.NOTICE_TOP)
 
 
-## While somebody looks from above (Gods Eye View), the goals would lie over the battle.
+## Down to where the numbers and calls of this player's role reach while they look from above.
+func reaches_from_above() -> float:
+	return _talk.reaches_from_above() if _talk != null else 0.0
+
+
+## How far down the right side is taken by whoever is chosen from above.
+func right_is_taken(to: float) -> void:
+	if _talk != null:
+		_talk.right_taken = to
+
+
+## While somebody looks from above (Gods Eye View), the goals would lie over the battle. A role that was made for it keeps its numbers
+## and calls.
 func cover_goals(yes: bool) -> void:
+	if not yes:
+		right_is_taken(0.0)
 	if _eye != null:
 		_eye.between_panels(yes)
 	if _talk != null and _talk.covered != yes:

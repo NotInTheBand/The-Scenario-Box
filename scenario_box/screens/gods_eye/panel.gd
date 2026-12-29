@@ -6,6 +6,7 @@ extends CanvasLayer
 ## flat map in a window of its own, for a second monitor (second.gd). That window can also stay while the host leads their
 ## team. Both share one hand (hand.gd), so what is taken in one window can be put down in the other.
 
+signal covers_right(to: float)         # how far down whoever is chosen reaches at the right, 0 for nobody
 signal covers_goals(yes: bool)         # the host is in the view from above, so the players' list of goals is in the way
 signal covers_top(down_to: float)      # how far down something of ours stands at the top of the middle, or 0
 signal said(message: Dictionary)       # for mode.hear: act, chosen, hold, go, keys, hands, meanwhile, inside, window, close
@@ -15,6 +16,8 @@ const TOP := 70.0                      # where a single line stands
 ## These can't be taken back, so the line about them offers no undo: it would take back something else.
 const FOR_GOOD := ["do", "say", "heal", "kill", "run", "time", "keep"]
 
+## Down to where the numbers and calls of a role from above reach at the right, 0 without any.
+var story_reaches := Callable()
 var look: RefCounted
 var settings: RefCounted               # settings.gd, or null
 var keys_elsewhere := Callable()       # says whether the arrows, Enter and Escape belong to a question of the story

@@ -13,15 +13,25 @@ var game := ""                  # Defilade's folder, "" if there is none
 var folder := ""                # where our missions, pieces and maps lie
 
 
+## `given` is Defilade's folder, if whoever started us knows it: our mod manager (docs/manager.md).
 ## `system` and `around` (name -> value of an environment variable) are given by the tries.
-func look(own: String, system := OS.get_name(), around := Callable()) -> void:
+func look(own: String, system := OS.get_name(), around := Callable(), given := "") -> void:
 	game = ""
 	var env := around if around.is_valid() else func(n: String) -> String: return OS.get_environment(n)
-	for place in places(system, env):
+	given = given.replace("\\", "/").simplify_path()
+	for place in ([given] if given.ends_with("/" + INSIDE) else []) + places(system, env):
 		if DirAccess.dir_exists_absolute(place):
 			game = place
 			break
 	folder = (game if game != "" else own).path_join("scenario_box")
+
+
+## Where this pack lies in the maker's own missions, or "" if it is somebody else's.
+func own_pack(pack: String, system := OS.get_name()) -> String:
+	var mine := folder.path_join("mine")
+	var from := pack.replace("\\", "/").simplify_path()
+	var same := from.get_base_dir() == mine or system == "Windows" and from.get_base_dir().to_lower() == mine.to_lower()
+	return mine.path_join(from.get_file()) if same else ""
 
 
 static func places(system: String, env: Callable) -> Array:

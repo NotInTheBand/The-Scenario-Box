@@ -14,6 +14,8 @@ The code is in [`world_editor/`](../world_editor/), a small Godot project. The m
 4. **Look in 3D** shows the land, works, buildings and people in plain shapes of our own. Choosing, placing, moving and turning things works as in the game's walk view, and so does undo.
 5. **Play it** says how to play the mission in Defilade, and offers to save first.
 
+Our mod manager can start the program with a scenario (docs/manager.md, "The World Editor"). Then it opens at once, and the page "Build" comes when the maker goes back.
+
 If Defilade comes to the PC later, the program offers to copy the missions made before into the game's folder. The old ones stay.
 
 ## Where things lie
@@ -57,7 +59,7 @@ python3 dev/world_editor.py [folder for pictures]        # the whole program, wi
 godot --path world_editor -- --box=$PWD/scenario_box --home=/nowhere --own=<folder>        # use it yourself
 ```
 
-`--home` stands in for the user's folder, so that no real missions are touched. `dev/check.py` runs the first two. `--only=sizes` behind the second tries the narrowest and the widest map (800 and 4,000 m), in every view, and changes one into the other.
+`--only=manager` behind the second tries being started by our mod manager. `--home` stands in for the user's folder, so that no real missions are touched. `dev/check.py` runs the first two. `--only=sizes` behind the second tries the narrowest and the widest map (800 and 4,000 m), in every view, and changes one into the other.
 
 ## Making the downloads
 

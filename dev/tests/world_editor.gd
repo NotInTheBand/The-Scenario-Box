@@ -310,6 +310,26 @@ func test_finding_the_game() -> void:
 	is_true(h.game == "", "no home, no game")
 
 
+# Our mod manager says which folder it means, and the program has to save where the manager looks.
+func test_started_by_the_manager() -> void:
+	var inside: String = home_script.INSIDE
+	for n in ["first", "other = disk"]:
+		DirAccess.make_dir_recursive_absolute(at.path_join(n).path_join(inside))
+	var first := env({"APPDATA": at.path_join("first")})
+	var other := at.path_join("other = disk").path_join(inside)
+	var h = home_script.new()
+	h.look(at.path_join("own"), "Windows", first, other.replace("/", "\\"))
+	is_true(h.game == other, "the manager's folder comes first")
+	for wrong in ["", at.path_join("own"), at.path_join("gone").path_join(inside), at.path_join("own/../../x")]:
+		h.look(at.path_join("own"), "Windows", first, wrong)
+		is_true(h.game == at.path_join("first").path_join(inside), "and any other folder is left alone: " + wrong)
+	h.look(at.path_join("own"), "Windows", first, other)
+	var mine := other.path_join("scenario_box/mine")
+	for t in [[mine.path_join("night"), "Windows", "night"], [mine.to_upper().replace("/", "\\") + "\\night\\", "Windows", "night"], [mine.to_upper().path_join("night"), "Linux", ""],
+			[mine, "Windows", ""], [mine.path_join("../added/night"), "Windows", ""], [mine.path_join("a/b"), "Windows", ""], ["C:/Defilade/mods/night", "Windows", ""]]:
+		is_true(h.own_pack(t[0], t[1]) == (mine.path_join(t[2]) if t[2] != "" else ""), "one's own or a stranger's: %s" % [t])
+
+
 func test_bringing_missions() -> void:
 	put("own/scenario_box/mine/one/pack.json", "{}")
 	put("own/scenario_box/mine/one/scenarios/a.json", "{}")

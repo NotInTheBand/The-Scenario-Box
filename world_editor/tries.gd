@@ -28,6 +28,10 @@ func run(the_main: Node, folder: String) -> void:
 	if main.options.has("how-to"):
 		await _how_to()
 		return main.get_tree().quit(0 if catcher.errors.is_empty() else 1)
+	if main.options.get("only") == "manager":
+		await _from_manager()
+		print("All tries passed." if failed == 0 and catcher.errors.is_empty() else "Tries failed: %s" % [catcher.errors])
+		return main.get_tree().quit(1 if failed > 0 or not catcher.errors.is_empty() else 0)
 	await _bring()
 	await _first_time()
 	await _example()
@@ -125,6 +129,25 @@ func press(text: String) -> bool:
 			await wait(0.1)
 			return true
 	return false
+
+
+# Our mod manager started the program with a scenario (dev/world_editor.py, --only=manager).
+func _from_manager() -> void:
+	var pack: String = main.options.pack
+	var mine: bool = pack.get_base_dir().get_file() == "mine"
+	if main.options.scenario == "gone":
+		ok("a scenario that is gone is named as such", w._sheet != null and w.desk.edits == null)
+		await picture("gone")
+		return
+	ok("the scenario is open", w.desk.edits != null and w._sheet == null)
+	ok("one's own is worked on itself, a stranger's as a copy", w.files.is_mine() == mine and w._is_copy == not mine)
+	await wait(0.3)
+	ok("the map fills its place", w.view.whole().size.y * w.view.zoom > w.view.size.y * 0.7)
+	w.desk.edits.add("groups", {"side": "west", "units": ["rifles:8"], "at": [-250, 60]})
+	await picture("mine" if mine else "copy")
+	w.save()
+	ok("it is saved where the manager looks", w.is_saved() and w.files.folder.begins_with(main.options.data + "/scenario_box/mine/"))
+	ok("and a stranger's file stays as it was", mine or w.files.folder != pack)
 
 
 # --- What a maker does

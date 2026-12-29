@@ -1358,6 +1358,7 @@
   "map.next.hide": "Hide this list",
   "map.next.show": "Show what comes next",
   "map.open.broken": "This scenario can't be opened",
+  "map.open.gone": "It isn't there any more, or its files can't be read.",
   "map.kept.title": "There is newer work that wasn't saved",
   "map.kept.text": "The editor kept a copy when it was last open. Do you want to go on with that, or with the version you saved?",
   "map.kept.text_both": "The editor kept a copy that was never saved, and the file was changed after that. Which one do you want to go on with?",

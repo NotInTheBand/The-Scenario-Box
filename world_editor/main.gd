@@ -25,12 +25,13 @@ func _ready() -> void:
 	set_process(false)
 	get_window().min_size = Vector2i(1024, 600)
 	for part in OS.get_cmdline_user_args():
-		options[part.get_slice("=", 0).trim_prefix("--")] = part.get_slice("=", 1)
+		var both := part.split("=", true, 1)            # a folder can have another "=" in its name
+		options[both[0].trim_prefix("--")] = both[1] if both.size() > 1 else ""
 	if options.has("box"):
 		box = options.box
 	own = options.get("own", OS.get_user_data_dir())
 	# With --home the game's folder is a made-up one, or missing. The tries use it.
-	home.look(own, OS.get_name(), Callable() if not options.has("home") else func(n: String) -> String: return options.home if n in ["HOME", "APPDATA"] else "")
+	home.look(own, OS.get_name(), Callable() if not options.has("home") else func(n: String) -> String: return options.home if n in ["HOME", "APPDATA"] else "", options.get("data", ""))
 	if not start():
 		OS.alert("A part of the World Editor is missing or broken. Download it again.", "World Editor")
 		return get_tree().quit(1)
@@ -40,7 +41,10 @@ func _ready() -> void:
 		_tries = preload("res://self_check.gd").new()
 		_tries.run(self, options.check)
 		return
-	_offer_to_bring()
+	if options.has("pack"):
+		await _open_wanted(options.pack, options.get("scenario", ""))
+	else:
+		_offer_to_bring()
 	if options.has("try") and ResourceLoader.exists("res://tries.gd"):
 		_tries = load("res://tries.gd").new()
 		_tries.run(self, options.try)
@@ -146,6 +150,15 @@ func _offer_to_bring() -> void:
 			if not lost.is_empty():
 				editor.window.toast(_say("bring.lost", {"what": ", ".join(lost)}), 10.0)],
 		[_say("bring.no"), Callable()]])
+
+
+# Our mod manager starts us with a scenario. One of the maker's own opens as it is, any other as a copy.
+func _open_wanted(pack: String, scenario: String) -> void:
+	# The map is made as large as its place, which it only has once the window was drawn.
+	for i in 3:
+		await get_tree().process_frame
+	var mine: String = home.own_pack(pack)
+	editor.open_file(mine if mine != "" else pack.replace("\\", "/").simplify_path(), scenario, mine == "")
 
 
 func _how_to_play() -> void:

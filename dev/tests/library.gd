@@ -650,6 +650,24 @@ func test_progress() -> void:
 	check(p["p/a"].last >= p["p/c"].last and p["p/c"].last > 0.0, "which was played last")
 
 
+func test_achievements() -> void:
+	var lib := library()
+	var reader = lib.reader_for(HOME.replace("scenario_box/", "") + "dev/tests/night_bridge")
+	reader.scenarios.bridge["achievements"] = {"a": {"title": "A", "about": "How"}, "b": {"title": "B", "about": "Hidden", "secret": true}, "c": {"title": "C"}}
+	same([lib.earn("p", "bridge", reader, "b"), lib.earn("p", "bridge", reader, "b"), lib.earn("p", "bridge", reader, "x"), lib.earn("p", "nowhere", reader, "a")], ["new", "", "", ""], "written down once, and only what there is")
+	check(lib.remember("p", "bridge", "won", true, 90.0), "the end comes later")
+	var p = read(lib.progress_file)["p/bridge"]
+	check(p.earned.keys() == ["b"] and p.earned.b > 0.0 and p.times == 1.0 and p.won, "both are kept")
+	same(library().earn("p", "bridge", reader, "b"), "", "also in the next game")
+	var s: Dictionary = reader.scenarios.bridge
+	same(lib._achievements(s, reader, {}).map(func(a): return [a.title, a.about, a.earned, a.secret]), [["A", "How", false, false], ["", "", false, true], ["C", "", false, false]], "a secret one says nothing")
+	same(lib._achievements(s, reader, p.earned).map(func(a): return [a.title, a.earned]), [["B", true], ["A", false], ["C", false]], "until it is earned, and then it comes first")
+	for damaged in [[], "x", {"a": 3, "b": {"title": [1], "secret": {}}}]:
+		check(lib._achievements({"achievements": damaged}, reader, {}).size() <= 1, "a damaged one breaks nothing")
+	FileAccess.open(lib.progress_file, FileAccess.WRITE).store_string(JSON.stringify({"p/bridge": {"times": 1.0, "won": true, "best": 9.0, "endings": [], "earned": ["b"]}}))
+	same(library().earn("p", "bridge", reader, "b"), "new", "a damaged list is empty")
+
+
 # A battle saved in the middle: the text of its story, the note for the page, and whether the scenario still fits.
 func test_saves() -> void:
 	var saves = load(HOME + "format/saves.gd").new()

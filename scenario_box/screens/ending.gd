@@ -1,7 +1,7 @@
 extends CanvasLayer
 ## The closing screen: how it ended and why, the goals, the numbers, and where to go next.
 ##
-## `ending`: result ("won" or "lost"), title, why, scenario (its title), seconds,
+## `ending`: result ("won", "lost", or "over" for somebody who plays for no side), title, why, scenario (its title), seconds,
 ##   goals: [{text, state, optional}], losses: {ours: {men, vehicles}, theirs: {...}} or missing,
 ##   record: {best, before, new_best, endings: [{title, seen, new}]} or missing (`record` in library.gd),
 ##   decided: [{asked, name, text}], the questions of the story and what was answered, or missing,
@@ -12,7 +12,7 @@ extends CanvasLayer
 ##   saved (battle time of a save one can go on from) or missing,
 ##   easier ("easy" or "normal", to try the lost mission again on) or missing, easier_says (what is different there),
 ##   together (true: played with others, so all ways lead back to the lobby, for the host perhaps with the next one chosen), testing (true: it was started from the editor),
-##   helped (true: the host changed the battle in Gods Eye View)
+##   helped (true: the battle was changed in Gods Eye View), helped_by (names of those who did) or missing
 
 const MOST_GOALS := 20
 const MOST_ABOVE := 8
@@ -51,7 +51,7 @@ func _ready() -> void:
 	root.add_child(middle)
 
 	var won: bool = ending.get("result") == "won"
-	var tone: Color = look.GOLD if won else look.THEIRS
+	var tone: Color = look.GOLD if won else look.INK if ending.get("result") == "over" else look.THEIRS
 	var sheet: PanelContainer = look.pane(44, tone, Color(look.GLASS, 0.94))
 	sheet.custom_minimum_size.x = 980
 	middle.add_child(sheet)
@@ -61,7 +61,7 @@ func _ready() -> void:
 	all.add_child(top)
 	# An ending can be called anything, so whether it is a victory stands beside it.
 	var result: String = look.say("end.won" if won else "end.lost")
-	if str(ending.get("title", "")) != result and ending.get("title", "") != look.say("end.nobody"):
+	if ending.get("result") != "over" and str(ending.get("title", "")) != result and ending.get("title", "") != look.say("end.nobody"):
 		top.add_child(look.heading(result, tone))
 		top.add_child(look.heading("·", look.FAINT))
 	var name_of: Label = look.heading(ending.get("scenario", ""), look.SOFT)
@@ -76,7 +76,11 @@ func _ready() -> void:
 		all.add_child(look.paragraph(ending.why, 4, 18, look.INK))
 	if ending.get("helped", false):
 		all.add_child(look.gap(8))
-		all.add_child(look.paragraph(look.say("end.helped" if ending.get("together", false) else "end.helped_alone"), 2, 15, look.SOFT))
+		var names: Array = ending.get("helped_by", [])
+		var says: String = look.say("end.helped_alone")
+		if ending.get("together", false):
+			says = look.say("end.helped") if names.is_empty() else look.say("end.helped_by", {names = ", ".join(names)})
+		all.add_child(look.paragraph(says, 2, 15, look.SOFT))
 	all.add_child(look.gap(28))
 	all.add_child(look.rule())
 	all.add_child(look.gap(24))

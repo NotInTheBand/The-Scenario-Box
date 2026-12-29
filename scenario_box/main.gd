@@ -1340,7 +1340,7 @@ func _told(message: Dictionary) -> void:
 				_begin_screens(not _playing.has("others"))
 		"end":
 			# A try from the editor is no progress. The closing screen comes all the same.
-			if not _playing.has("test"):
+			if not _playing.has("test") and not screens.on_no_side():      # nothing was won or lost for them
 				own = _remember(message)
 				var saved := _saved_now()
 				if not saved.get("changed", true) and not _playing.has("others"):
@@ -1348,7 +1348,7 @@ func _told(message: Dictionary) -> void:
 			if _playing.has("others"):
 				own["played"] = online.room.who_played()
 				# After a victory there is nothing to go on with. After a defeat the lobby offers the save once more.
-				if screens.how_it_ended(message)[1]:
+				if message.get("result") == "won" if screens.on_no_side() else screens.how_it_ended(message)[1]:
 					online.room.saved_in("")
 			# Everybody reads what the host changed from above. Only the host can keep it.
 			if eye != null and eye.keep != null and eye.keep.has_work():

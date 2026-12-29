@@ -1859,6 +1859,21 @@ func _signs() -> void:
 		_check("the end for this side: %s" % str(x[1]), screens.how_it_ended(x[0]) == x[1])
 	await _wait(0.1)
 	_check("at the end all go", screens._signs == null)
+	# Somebody without a side.
+	var seat: String = screens._play.seat
+	screens._play.data.seats["above"] = {"name": "The storm"}
+	screens._play.seat = "above"
+	screens._play.alone = false
+	screens.show({m = "end", result = "won", ending = "won", results = {mine: "won"}, seconds = 5, goals = {}, helped = true, helped_by = ["Mira", "Ben"]})
+	_check("nothing is won or lost for somebody without a side", screens._ending.ending.result == "over" and screens._ending.ending.why == screens.look.say("end.side_won", {side = mine.capitalize()}))
+	_check("and who changed the battle", screens._ending.ending.together and _reads(screens.look.say("end.helped_by", {names = "Mira, Ben"})))
+	await _wait(screens._ending.last_look + 1.0)
+	await _shot("19-no-side")
+	screens.show({m = "end", result = "lost", ending = "lost", results = {mine: "lost"}, seconds = 5, goals = {}})
+	_check("they hear who has lost, too", screens._ending.ending.why == screens.look.say("end.side_lost", {side = mine.capitalize()}))
+	screens._play.seat = seat
+	screens._play.alone = true
+	screens._play.data.seats.erase("above")
 	screens.show({m = "end", result = "lost", ending = "lost", results = {mine: "lost", "other": "lost"}, seconds = 5, goals = {}})
 	await _shot("19-nobody-wins")
 	screens.end_scenario()

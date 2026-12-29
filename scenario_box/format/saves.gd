@@ -196,7 +196,7 @@ func read_notes(place: String) -> Dictionary:
 		return {}
 	if story.version != VERSION:
 		return story
-	if not NOTES.keys().all(func(n): return typeof(story.get(n)) == NOTES[n]) or not _is_start(story.start) or not _are_states(story.states) or not _is_from(story.from):
+	if not NOTES.keys().all(func(n): return typeof(story.get(n)) == NOTES[n]) or not _is_start(story.start) or not _are_states(story.states) or not _is_from(story.from) or not story.get("above", {}) is Dictionary:
 		return {}
 	_only_ours(story.start)
 	return story

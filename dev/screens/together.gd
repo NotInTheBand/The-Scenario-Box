@@ -387,17 +387,6 @@ func _roles_of_mine() -> void:
 	screens.tell_together({"m": "room", "view": v})
 	await _wait(0.1)
 	_check("a full side", _button("sit_clans") == null and _shows(words["together.full"]))
-	v = v.duplicate(true)
-	v.seats[4].full = false
-	v.seats.append(_roles("guest")[4].merged({"seat": "god", "name": "Game master", "kind": "", "side": "", "side_name": "", "unit": "", "empty": "above", "about": ["You lead nobody. You decide what the others meet."]}, true))
-	screens.tell_together({"m": "room", "view": v})
-	await _wait(0.1)
-	_check("a role on no side stands by itself", _shows(words["together.from_above"].to_upper()) or _shows(words["together.from_above"]))
-	said.clear()
-	_press_on("role_god")
-	await _shot("8e-from-above")
-	_press_on("sit_god")
-	_check("and can be taken", said.any(func(m): return m.m == "sit" and m.seat == "god"))
 
 
 func _guest() -> void:

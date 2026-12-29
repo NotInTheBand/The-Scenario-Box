@@ -1816,7 +1816,7 @@ In `seats` of a scenario. A seat is a role that a player takes in the lobby: a c
 
 | Field | What goes in | Meaning |
 | --- | --- | --- |
-| `side` | side | Which side the role is on. It has to be led by `players`. All roles may be on one side. At most 10 people play in a match, and `if_empty` says what happens to the other roles. Left out, only together with `gods_eye`: a role without soldiers that is on no side, like a game master. It has no goals of its own, and the battle is won or lost without it. |
+| `side` | side | Which side the role is on. It has to be led by `players`. All roles may be on one side. At most 10 people play in a match, and `if_empty` says what happens to the other roles. Left out, only together with `gods_eye`: a role without soldiers that is on no side, like a game master. The battle is won or lost without it. |
 | `name` | text | The name of the role. |
 | `kind` | text | What sort of role it is, in a word of your own: character, class, faction. Up to 24 letters. Only shown. |
 | `about` | text | Who they are and what they are here for. A text, or a list of up to 6 texts, one for each paragraph. Everybody can read the texts of all roles, so don't put a secret here. |

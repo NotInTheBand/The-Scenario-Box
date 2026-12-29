@@ -321,52 +321,6 @@ func test_picking_a_role() -> void:
 	is_true(h.room.seat_of(HOST) == "voss", "the roles stay for another round")
 
 
-# A role that is the host's, and one that leads only from above, on no side.
-func test_roles_from_above() -> void:
-	var god := {"name": "God", "gods_eye": "yes", "host": true}
-	var h: Computer = above({"god": god, "voss": {"side": "east", "name": "Colonel Voss"}})
-	var g: Computer = all[2]
-	is_true(h.room.seat_of(HOST) == "god" and g.room.seat_of(HOST) == "god", "the host gets the role that is theirs: %s" % [h.room.cast.roles.keys()])
-	is_true(h.room.seat_of(2) != "god" and h.room.seat_of(2) != "", "and the guest another")
-	is_true(role_in(g, "god").side == "" and role_in(g, "god").empty == "above", "everybody reads that it is on no side: %s" % [role_in(g, "god")])
-	is_true(h.room.team_for(HOST) in [0, 1] and h.room.team_for(HOST) == h.room.team_for(2), "the game has the host on a side where somebody plays")
-	is_true(h.room.view().host_plays.how == "above" if h.room.view().has("host_plays") else h.room._host_plays().how == "above", "they lead from above")
-	h.room.sit("commander"); pass_time(2.0)
-	g.room.sit("god"); pass_time(2.0)
-	is_true(h.room.seat_of(2) != "god", "a guest can't take it by themselves")
-	is_true(h.room.cast.give(2, "god") and h.room.cast.role_of(2) == "god", "but the host can give it to them")
-	h = above({"god": {"name": "God", "gods_eye": "yes"}, "voss": {"side": "east", "name": "Colonel Voss"}}, ["Oskar", "Bo"])
-	is_true(not h.room.cast.roles.has("god"), "one that is nobody's in particular is left for whoever wants it: %s" % [h.room.cast.roles.keys()])
-	all[2].room.sit("god"); pass_time(2.0)
-	is_true(h.room.seat_of(2) == "god", "and a guest may")
-	h.room.cast.turn()
-	is_true(h.room.cast.role_of(2) == "god" and h.room.cast.role_of(HOST) != "", "when the others change roles, it stays")
-	is_true(meeting.data.sbx_kind == "versus" and h.room.cast.turns() != "", "two sides, not three")
-	# What they hear of a battle.
-	var story = part("online/story.gd").new()
-	story.sides = {"commander": "west", "voss": "east", "god": ""}
-	is_true(story.is_for({"to": "west"}, "god") and story.is_for({"to": "east"}, "god") and story.is_for({}, "god") and not story.is_for({"to": "voss"}, "god"), "what each side hears, but nothing for one role")
-	is_true(not story.is_for({"to": "east"}, "commander") and not story.is_for({"to": "west"}, ""), "nobody else hears more than before")
-
-
-# The example with these roles more, and somebody who comes in.
-func above(more: Dictionary, names := ["Oskar"]) -> Computer:
-	var folder := home + "/above/roles"
-	copy(ProjectSettings.globalize_path("res://dev/tests/roles"), folder)
-	var file := folder + "/scenarios/ridge.json"
-	var s: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(file))
-	s.seats.merge(more)
-	s.sides.east["led_by"] = "players"
-	s.goals.take_ridge["side"] = "west"
-	put(file, JSON.stringify(s, "", false))
-	all.clear(); meeting = Meeting.new()
-	var h := computer(HOST, "Host")
-	h.room.open(folder, "ridge"); come_in(h, "Mira"); pass_time(0.2)
-	for i in names.size():
-		var g := computer(i + 2, names[i]); g.packs = [folder]; come_in(g, names[i]); pass_time(6.0)
-	return h
-
-
 # The host opens a lobby from a save. What a save is, only main.gd knows: here it is made up.
 func test_from_a_save() -> void:
 	var all_ := ridge(["Oskar"], {"tanks": {"side": "west", "name": "Tank platoon", "if_empty": "leave_out"}})

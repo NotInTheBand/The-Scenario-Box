@@ -648,12 +648,12 @@ func _fill_room() -> void:
 func _people(box: Control, v: Dictionary) -> void:
 	box.add_theme_constant_override("separation", 4)
 	var seated := {}
-	var side = null
+	var side := ""
 	for s in v.seats:
 		if s.side != side:
 			side = s.side
 			box.add_child(look.gap(8))
-			box.add_child(look.group(s.side_name if s.side_name != "" else look.say("together.from_above")))
+			box.add_child(look.group(s.side_name))
 		var who := {}
 		for p in v.people:
 			if p.seat == s.seat:

@@ -409,9 +409,9 @@ func face(s: Dictionary, v: Dictionary, side: float) -> Control:
 	var ours: String = mine(v).get("side", v.seats[0].side if not v.seats.is_empty() else "")
 	var sides := []
 	for one in v.seats:
-		if one.side != "" and not one.side in sides:
+		if not one.side in sides:
 			sides.append(one.side)
-	var tone: Color = look.side_colour(s.side, ours, sides) if s.side != "" else look.SOFT
+	var tone: Color = look.side_colour(s.side, ours, sides)
 	var seen: Texture2D = _picture(s.picture)
 	var made: Control
 	if seen != null or s.face:
@@ -438,8 +438,7 @@ func _picture(file: String) -> Texture2D:
 
 
 func _kind_and_side(s: Dictionary) -> String:
-	var side: String = s.side_name if s.side != "" else look.say("together.from_above")
-	return side if s.kind == "" else "%s  ·  %s" % [s.kind, side]
+	return s.side_name if s.kind == "" else "%s  ·  %s" % [s.kind, s.side_name]
 
 
 func _two(first: String, big: int, colour: Color, second: String, colour2: Color, wide := 0.0) -> Control:

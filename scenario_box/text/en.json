@@ -1710,8 +1710,6 @@
   "together.wish": "I'd like this one",
   "together.would_like": "Would like {role}",
   "together.kept": "Given by you",
-  "together.from_above": "Only from above",
-  "together.empty.above": "The battle goes on without it",
   "together.empty.ai": "The AI plays it if nobody does",
   "together.empty.leave_out": "Left out if nobody plays it",
   "together.empty.other": "Another player gets its troops if nobody plays it",

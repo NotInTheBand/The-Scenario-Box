@@ -660,8 +660,7 @@ func window_begins(_way, scenario: Dictionary) -> void:
 	if not _is_far():                      # the host's own window has the mode itself
 		return
 	far_eye.begin(scenario)
-	var role: Dictionary = scenario.get("seats", {}).get(str(_playing.get("seat", "")), {})
-	if role.has("gods_eye") and str(role.get("side", "")) == "" and _playing.has("guest"):
+	if _playing.has("guest") and online.room.cast.only_from_above(scenario, str(_playing.get("seat", ""))):
 		_rise_once_in(scenario)
 
 

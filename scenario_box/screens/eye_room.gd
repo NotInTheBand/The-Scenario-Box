@@ -230,7 +230,7 @@ func guest(box: Control, v: Dictionary) -> void:
 	all.add_child(look.gap(4))
 	if they and others.size() < named.size():
 		# Whoever has it themselves isn't asked about it like about a stranger.
-		var alone: bool = mine.get("above", false)
+		var alone: bool = mine.get("only_above", mine.get("above", false))
 		all.add_child(look.paragraph(look.say("together.above.yours" if alone else "together.above.yours.team", {"key": key_name}), 6, 16, look.INK))
 		if eye.get("refused", false):
 			all.add_child(look.gap(4))

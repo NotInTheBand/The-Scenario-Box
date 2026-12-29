@@ -531,8 +531,20 @@ func _add_far_eye() -> void:
 
 # From online/joining.gd: this window belongs to a battle now, and doesn't any more.
 func window_begins(_way, scenario: Dictionary) -> void:
-	if _playing.has("guest"):              # the host's own window has the mode itself
-		far_eye.begin(scenario)
+	if not _playing.has("guest"):          # the host's own window has the mode itself
+		return
+	far_eye.begin(scenario)
+	var role: Dictionary = scenario.get("seats", {}).get(str(_playing.get("seat", "")), {})
+	if role.has("gods_eye") and str(role.get("side", "")) == "":
+		_rise_once_in(scenario)
+
+
+# Whoever leads nobody has nothing to do on the ground, so their view opens by itself, as soon as this window is in the battle.
+func _rise_once_in(scenario: Dictionary) -> void:
+	while far_eye != null and is_same(far_eye._scenario, scenario):
+		if online.match_.is_ready() and far_eye.is_near():
+			return far_eye.open_by_itself()
+		await get_tree().process_frame
 
 
 func window_ends(why: String) -> void:

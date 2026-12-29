@@ -220,10 +220,19 @@ func agreed_to() -> String:
 	return lobby.mark("sbx_eye_was").left(MOST) if is_more() else question()
 
 
-## What this person, 0 for the host, may do in the battle at this moment, if `why_not` has nothing against it.
-func granted(id := 0) -> Array:
+## What this person, 0 for the host, may do in the battle at this moment, if `why_not` has nothing against it. `here`: as there.
+func granted(id := 0, here := {}) -> Array:
 	id = id if id != 0 else lobby.host()
+	if stands_in(here, id):
+		return read(agreed_to()).filter(func(p): return p != COMMANDER)
 	return who(agreed_to()).get(id, {}).get("parts", []) if not id in taken() else []
+
+
+## Whether the host does it for others: everybody agreed to those, not to the host, and none of them is in the battle. The
+## question says so, which makes a yes to them one to this, too.
+func stands_in(here: Dictionary, id := 0) -> bool:
+	var named := who(agreed_to())
+	return (id == 0 or id == lobby.host()) and not named.is_empty() and not named.has(lobby.host()) and not named.keys().any(func(x): return here.has(x))
 
 
 ## The side the host plays for against others, as the question names it, or "".
@@ -418,6 +427,8 @@ func why_not(here: Dictionary, id := 0) -> String:
 	if why != "":
 		return why
 	id = id if id != 0 else lobby.host()
+	if stands_in(here, id):
+		return ""
 	if not who(agreed_to()).has(id) or id in taken():
 		return "You have given Gods Eye View away in this battle." if id == lobby.host() else "The host has taken Gods Eye View back for now." if id in taken() else "The host hasn't given you Gods Eye View."
 	return ""

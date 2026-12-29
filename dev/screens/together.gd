@@ -515,6 +515,7 @@ func _eye() -> void:
 	_press_on("eye_units")
 	_check("the last part stays", said == [{"m": "eye_parts", "parts": ["units"]}] and _shows(words["together.eye.all_agree"]) and _shows_button(words["together.start_anyway"]))
 	v = v.duplicate(true)
+	await _eye_for_others(v)
 	v.eye.on = []
 	v.eye.may = []
 	screens.tell_together({"m": "room", "view": v})
@@ -552,6 +553,78 @@ func _eye() -> void:
 	_press_on("eye_agree")
 	_check("whoever comes later is asked first", said == [{"m": "eye_answer", "yes": true, "to": "3.truck"}] and _button("go_in") == null)
 	screens.tell_together({"m": "out", "text": ""})
+
+
+func _has_it(number: int, name_: String, more := {}) -> Dictionary:
+	return {"number": number, "name": name_, "me": false, "host": false, "on": true, "named": true, "parts": ["units", "control"], "how": "with", "side_name": ""}.merged(more, true)
+
+
+# The host gives it to players and roles. Only there once joined players can use it.
+func _eye_for_others(before: Dictionary) -> void:
+	var v := before.duplicate(true)
+	v.eye.merge({"others_too": true, "switched": true, "wants": ["units", "control"], "on": ["units", "control"], "roles": [{"seat": "god", "name": "God", "on": false, "maker": true}, {"seat": "truck", "name": "Truck crew", "on": false, "maker": false}],
+		"who": [_has_it(0, "Mira", {"me": true, "host": true, "named": false, "on": false}), _has_it(1, "Oskar", {"how": "against", "side_name": "East"}), _has_it(2, "Tariq", {"named": false, "on": false})]}, true)
+	screens.tell_together({"m": "room", "view": v})
+	await _wait(0.1)
+	_scroll_to("eye_who_0")
+	await _shot("22c-eye-for-others")
+	_nothing_cut()
+	said.clear()
+	for id in ["eye_who_0", "eye_who_1", "eye_role_truck"]: _press_on(id)
+	_check("the host gives it to somebody, takes it back, or marks a role", said == [{"m": "eye_who", "number": 0, "on": true}, {"m": "eye_who", "number": 1, "on": false}, {"m": "eye_who", "seat": "truck", "on": true}])
+	_check("and reads what matters", _shows("Oskar also plays for East") and _shows("In this scenario it comes with a role: God") and _shows(words["together.above.has"]) and _button("eye_role_god") == null)
+	v = v.duplicate(true)
+	v.eye.on = []
+	for w in v.eye.who: w.named = false
+	screens.tell_together({"m": "room", "view": v})
+	await _wait(0.1)
+	_check("switched on, but nobody has it yet", _shows(words["together.eye.nobody"]) and _button("eye_units") != null and not _shows(words["together.eye.all_agree"]))
+	v = _view("guest")
+	v.eye.merge({"on": ["units", "control"], "question": "5.truck", "who": [_has_it(1, "Oskar", {"me": true}), _has_it(2, "Tariq", {"how": "against", "side_name": "East", "parts": ["units"]})]}, true)
+	screens.tell_together({"m": "room", "view": v})
+	await _shot("23b-eye-guest-others")
+	_nothing_cut()
+	_check("a guest reads who would have it, and what", _shows("Oskar, Tariq would like to use it.") and _shows("Oskar (you)") and _shows("Tariq also plays for East") and _shows("Mira can do it instead") and not _shows("Mira would like"))
+	_check("and that they would have it themselves", _shows("You will have Gods Eye View in this battle, beside your own team."))
+	v = v.duplicate(true)
+	for s in v.seats: s.mine = false
+	v.seats.append(v.seats[1].merged({"seat": "god", "name": "God", "side": "", "side_name": "", "above": true, "eye": ["units", "messages"], "empty": "above", "mine": true, "free": false, "who": "Oskar", "troops": "", "wins": "", "choices": [], "face": false, "unit": ""}, true))
+	v.people[1].seat = "god"
+	v.eye.who = [_has_it(1, "Oskar", {"me": true, "how": "above"})]
+	v.eye.refused = true
+	screens.tell_together({"m": "room", "view": v})
+	await _shot("23c-eye-guest-above")
+	_nothing_cut()
+	_check("a role from above stands first, and says what it is for", _shows(words["together.above"]) and _shows(words["together.above.wins"]) and _shows("From above you can: ") and _shows("As God you could only watch."))
+	screens.tell_together({"m": "room", "view": before})
+
+
+# The same in the battle.
+func _eye_for_others_in_battle(none: Dictionary) -> void:
+	var who := [_has_it(1, "Oskar", {"me": true, "on": false}), _has_it(0, "Mira", {"host": true})]
+	var eye := none.merged({"on": ["units", "control"], "question": "6.truck", "others_too": true, "in_match": "asked", "more": true, "who": who, "mine": ""}, true)
+	screens.tell_eye(eye, false)
+	await _shot("33-eye-asked-person")
+	_nothing_cut()
+	_check("asked about somebody new", _shows("Mira would like to give Gods Eye View to Oskar, too.") and _shows("Oskar (you)") and _shows(words["eye_sign.silence_more"]))
+	said.clear()
+	_press_on("eye_yes")
+	_check("with a yes to just that", said == [{"m": "eye_answer", "yes": true, "to": "6.truck"}])
+	eye = eye.merged({"in_match": "on", "more": false, "mine": "yes", "who": [_has_it(1, "Oskar", {"me": true}), who[1]]}, true)
+	screens.tell_eye(eye, false)
+	await _wait(0.1)
+	_check("they read that they have it", _shows("Mira has given you Gods Eye View."))
+	screens.show({"m": "eye", "on": true, "used": true, "names": ["Oskar", "Mira"]})
+	screens._eye.card()
+	await _shot("34-eye-card-others")
+	_check("and can look at what they agreed to", _shows("You agreed to Gods Eye View for: Oskar, Mira") and _button("eye_no") != null)
+	_press_on("eye_keep")
+	await _wait(0.1)
+	_check("the sign has the names", _shows("Oskar, Mira are looking from above"))
+	screens.tell_eye(eye.merged({"who": [_has_it(1, "Oskar", {"me": true, "on": false}), who[1]]}, true), false)
+	await _wait(0.1)
+	_check("taken back, they read that, too", _shows("Mira has taken Gods Eye View back."))
+	screens.show({"m": "eye", "on": false, "used": true})
 
 
 # The sign and the question over a battle.
@@ -642,6 +715,7 @@ func _eye_in_battle() -> void:
 	_check("asked for an AI on top, and what a no means", _shows(words["eye_sign.ask_more"].format({"host": "Mira"})) and _shows(words["together.eye.does.commander"]) and _shows(words["eye_sign.silence_more"]) and _shows(words["together.eye.part.triggers"]))
 	_press_on("eye_no")
 	screens.tell_eye(on, false)
+	await _eye_for_others_in_battle(none)
 	screens.end_scenario()
 	screens.begin_scenario({"data": {"title": "The last truck"}, "people": {}, "seat": "escort", "alone": false, "host": true, "host_name": "Mira"})
 	screens.offer_eye("Gods Eye View wasn't switched on in the lobby.")
@@ -662,6 +736,25 @@ func _eye_in_battle() -> void:
 		screens.tell_eye(ai.merged({"in_match": "on", "more": false, "on": ai.on if led else on.on}, true), true)
 		await _wait(0.1)
 		_check("what came of asking for an AI", _shows(words["eye_sign.commander_yes" if led else "eye_sign.commander_no"]))
+	var list := none.merged({"on": ["units", "control"], "others_too": true, "in_match": "on", "who": [_has_it(0, "Mira", {"me": true, "host": true}), _has_it(1, "Oskar"), _has_it(2, "Tariq", {"on": false, "named": false})]}, true)
+	screens.tell_eye(list, true)
+	screens._eye.card()
+	await _shot("35-eye-list-in-battle")
+	_nothing_cut()
+	said.clear()
+	_press_on("eye_who_1")
+	_check("the host takes it back in the middle of a battle", said == [{"m": "eye_who", "number": 1, "on": false}])
+	_press_on("eye_who_2")
+	screens.eye_asked("")
+	screens.tell_eye(list.merged({"in_match": "asked", "more": true, "who": [list.who[0], list.who[1], _has_it(2, "Tariq", {"on": false})]}, true), true)
+	screens.tell_eye(list.merged({"who": [list.who[0], list.who[1], _has_it(2, "Tariq")]}, true), true)
+	await _wait(0.1)
+	_check("and hears whether all agreed to somebody new", _shows("Gods Eye View is there for: Tariq"))
+	screens.eye_asked("")
+	screens.tell_eye(list.merged({"in_match": "asked", "more": true, "who": [list.who[0], list.who[1], _has_it(2, "Tariq", {"on": false})]}, true), true)
+	screens.tell_eye(list, true)
+	await _wait(0.1)
+	_check("or didn't", _shows(words["eye_sign.person_no"]))
 	screens.end_scenario()
 
 

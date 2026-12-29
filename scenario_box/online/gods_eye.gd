@@ -22,10 +22,12 @@ var story                            # online/story.gd
 var battle                           # game/battle.gd
 var late_of := Callable()            # (id) -> seconds for which something has been on its way to them
 var name_of := Callable()            # (id) -> name
+var host_name := func() -> String: return ""
 var number_of := Callable()          # (id) -> the number that a screen gets instead of Steam's
 var agreed := func() -> bool: return false     # on the host: whether this match has the mode now
 
 var _on := false                     # the host is in there now
+var _up := {}                        # id -> true: who else is
 var _used := false
 var _ever := false                   # the others have heard of it in this battle
 var _written := {}                   # places and people as everybody has them in their file
@@ -49,6 +51,7 @@ func begin(scenario: Dictionary) -> void:
 
 func end() -> void:
 	_on = false
+	_up = {}
 	_used = false
 	_ever = false
 	_written = {}
@@ -79,8 +82,26 @@ func showed(on: bool, used: bool) -> void:
 		story.pass_on(_sign())
 
 
+## The same for somebody who joined.
+func showed_for(id: int, on: bool, used: bool) -> void:
+	if _up.has(id) == on and _used == (used or _used):
+		return
+	if on:
+		_up[id] = true
+	else:
+		_up.erase(id)
+	_used = used or _used
+	_ever = true
+	if story.tells():
+		story.pass_on(_sign())
+
+
+# The names are only there if it isn't the host alone.
 func _sign() -> Dictionary:
-	return {"m": "eye", "to": "everyone", "on": _on, "used": _used}
+	var out := {"m": "eye", "to": "everyone", "on": _on or not _up.is_empty(), "used": _used}
+	if not _up.is_empty():
+		out["names"] = ([host_name.call()] if _on else []) + _up.keys().map(func(id): return name_of.call(id))
+	return out
 
 
 ## What belongs to the whole picture for somebody who has just come in.
@@ -93,6 +114,9 @@ func whole(id: int) -> Array:
 ## `here`: id -> seat of everybody in the battle.
 func tick_host(seconds: float, here: Dictionary) -> void:
 	_pass(seconds)
+	for id in _up.keys():
+		if not here.has(id):
+			showed_for(id, false, _used)
 	for id in _calls.keys():
 		_calls[id].ago += seconds
 		if _calls[id].ago > CALL_STAYS or not here.has(id):

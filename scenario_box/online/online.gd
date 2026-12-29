@@ -130,6 +130,7 @@ func setup(load_part: Callable, battle_: Node, words_list: Dictionary, store_, o
 	eye.battle = battle
 	eye.late_of = room.notes.waits
 	eye.name_of = room.name_of
+	eye.host_name = room.host_name
 	eye.number_of = room.number_of
 	story.calls.connect(eye.hear_call)
 	story.dress = eye.dress

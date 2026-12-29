@@ -122,6 +122,9 @@ func _initialize() -> void:
 	_check("whoever leads the second side of a scenario still sees their own men in our colour", view._own_first() == ["east", "west"])
 	mode.own = ""
 	_check("and without a team the order of the scenario stays", view._own_first() == ["west", "east"])
+	view._picture = {"seats": {"god": {}, "first": {"side": "west", "here": false}, "second": {"side": "east"}}}
+	_check("or the side comes first that somebody here plays", view._own_first() == ["east", "west"])
+	view._picture = {}
 	view.said.connect(func(m): said.append(m))
 
 	_check("it opens", view.open() == "" and view._eye.current)

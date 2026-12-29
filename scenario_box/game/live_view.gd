@@ -334,6 +334,7 @@ func hear(message: Dictionary) -> void:
 	match message.get("m"):
 		"picture":
 			_picture = message.picture
+			_symbols.sides = _own_first()
 			_singles.clear()
 			_still = []
 			if message.get("anew", true):
@@ -1138,14 +1139,14 @@ func _title(units: Array) -> String:
 
 
 ## The sides of the battle, that of whoever sits here first: the first one gets our own colour. Without a team it is the first
-## one that people lead, as in the panels (kit.gd, own_side).
+## one that people lead, as in the panels (kit.gd, own_side). The picture knows it best: a role may leave its side out in the scenario.
 func _own_first() -> Array:
 	var s: Dictionary = mode.battle.scenario()
 	var all: Array = s.get("sides", {}).keys()
 	var own := str(mode.own_side.call())
 	if own == "":
-		for seat in s.get("seats", {}).values():
-			if str(seat.get("side", "")) in all:
+		for seat in _picture.get("seats", s.get("seats", {})).values():
+			if seat.get("here", true) and str(seat.get("side", "")) in all:
 				own = str(seat.side)
 				break
 	return [own] + all.filter(func(n) -> bool: return str(n) != own) if own in all else all

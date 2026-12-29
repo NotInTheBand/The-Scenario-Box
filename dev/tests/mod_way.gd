@@ -83,7 +83,7 @@ class Shop extends RefCounted:
 				has[who.seat].erase(thing); has[to].append(thing)
 				purse[to] -= int(price); purse[who.seat] += int(price)
 				way.look_soon(ID, "purse")
-				way.tell(ID, to, "bought", {"thing": thing})
+				way.tell(ID, {"seat": to}, "bought", {"thing": thing})
 				return {"ok": true}
 			"later":
 				tickets.append(ticket)
@@ -369,7 +369,10 @@ func test_boards() -> void:
 		x[1].want(ID, "till")
 		x[1].want(ID, "purse")
 	_go()
-	_check("only the leader sees the till", sides[0][1].board(ID, "till") == {"till": {"all": 155}} and sides[1][1].board(ID, "till").is_empty())
+	_check("only the leader sees the till: %s" % [sides.map(func(x): return x[1].board(ID, "till"))], sides[0][1].board(ID, "till") == {"till": {"all": 155.0}} and sides[1][1].board(ID, "till").is_empty())
+	_check("whether all of it has come", sides[1][1].has_board(ID, "purse") and not sides[1][1].has_board(ID, "nothing"))
+	sides[1][1].care(ID, "purse", ["mine", 5])
+	sides[1][1].care("other", "purse", ["mine"])
 	_check("each their own purse", sides[1][1].board(ID, "purse").mine.money == 50 and sides[2][1].board(ID, "purse").mine.money == 5)
 	sides[2][1].want(ID, "purse", false)
 	_go()

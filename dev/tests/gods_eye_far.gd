@@ -13,6 +13,7 @@ var pieces: GDScript = load(HOME + "gods_eye/pieces.gd")
 var shown: Callable = load(HOME + "send/parcel.gd").shown
 var words: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(HOME + "format/words.json"))
 var said := []
+var stands_still := false
 
 
 ## The calls of online/way_window.gd, with a battle at the other end. Everything goes through JSON, as on a real line.
@@ -341,7 +342,7 @@ func _a_match() -> void:
 	go(1.8)
 	check("after a while it says that this window is behind", last("waits").get("behind") == true)
 	lag = {}
-	go(0.3)
+	go(0.6)
 	check("until they are there", last("waits").behind == false)
 	check("they are found when they come", last("picture").picture.groups.eye_group_1.at == [20.5, 30.0])
 	panel.say_on({"m": "act", "action": place.merged({"at": [50.0, 0.0]}, true)})
@@ -417,6 +418,14 @@ func _a_match() -> void:
 	go(4.0)
 
 	# It breaks
+	stands_still = true
+	go(2.0)
+	check("a moment without news isn't worth a word", not last("waits").get("behind", false))
+	go(1.5)
+	check("after that it says that the picture is old", last("waits").behind and panel.desk._waits.visible)
+	stands_still = false
+	go(1.5)
+	check("until news come again", not last("waits").behind and not panel.desk._waits.visible)
 	panel.say_on({"m": "act", "action": place})
 	way.break_it()
 	go(0.1)
@@ -684,6 +693,7 @@ func _over_the_real_way() -> void:
 
 func go(seconds: float) -> void:
 	for i in roundi(seconds / STEP):
+		if not stands_still: battle.picture.time += STEP
 		way.tick(STEP)
 		if far.is_processing(): far._process(STEP)
 

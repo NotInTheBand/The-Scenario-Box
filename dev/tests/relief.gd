@@ -149,10 +149,11 @@ func _long_lines() -> void:
 	_ok("a few long roads are no trouble (%d ms)" % (Time.get_ticks_msec() - began), r.left_out == 0 and r._spent < 600000 and Time.get_ticks_msec() - began < 1500)
 	for what in ["roads", "rivers", "streets", "works"]:
 		var lines: Dictionary = across.call(80, 63)
+		var slow := maxf(1.0, load("res://dev/tests/pace.gd").slowness())          # each time anew: a shared computer changes its speed within seconds
 		began = Time.get_ticks_msec()
 		r = _of(hill, {what: lines} if what in ["roads", "rivers"] else {}, {"streets": lines.values()} if what == "streets" else {}, {"works": lines} if what == "works" else {})
 		var took := Time.get_ticks_msec() - began
-		_ok("far too many long %s end in time (%d ms)" % [what, took], took < 6000 and r._spent < 4100000 and (r.left_out > 0) == (r.width == 0))
+		_ok("far too many long %s end in time (%d ms, limit %d)" % [what, took, 6000 * slow], took < 6000 * slow and r._spent < 4100000 and (r.left_out > 0) == (r.width == 0))
 	var data = load(HOME + "format/map_data.gd").new()
 	data.setup(JSON.parse_string(FileAccess.get_file_as_string(HOME + "format/words.json")))
 	data.relief = relief

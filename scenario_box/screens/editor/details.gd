@@ -81,7 +81,7 @@ func to_top() -> void:
 
 ## Puts the cursor into the name of what is chosen.
 func focus_name() -> void:
-	var field: LineEdit = mission_details.name_field if desk.work == "mission" else name_field
+	var field = mission_details.name_field if desk.work == "mission" else name_field
 	if field != null and is_instance_valid(field) and field.is_inside_tree():
 		field.grab_focus()
 		field.select_all()

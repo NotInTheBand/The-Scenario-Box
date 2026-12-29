@@ -108,6 +108,7 @@ var _wait_from := -1.0
 var _curtain: CanvasLayer     # from Play to the briefing, wherever the game has no picture of its own
 var _entries := []
 ## Pack and scenario that were chosen on the page last. It is there again when the page comes back, and in "Open a lobby".
+var _folders_open := {}        # on the page, kept until the game closes
 var _last := []
 ## What is being played: `pack`, `scenario`, `data` (the scenario file), `people`, `seat`, `alone`,
 ## `words` (Callable: "@text" to words), `picture` (Callable: file name to Texture2D or null),
@@ -373,6 +374,7 @@ func show_page(entries: Array, blocked := "") -> void:
 		_page.before_all = _make_notice()
 		_page.entries = entries
 		_page._chosen_name = _last
+		_page.folders_open = _folders_open
 		_page.blocked = blocked
 		_page.closed.connect(func() -> void: said.emit({m = "page_closed"}))
 		_page.together.connect(func() -> void: said.emit({m = "together"}))
@@ -779,6 +781,13 @@ func tick(battle_time: float) -> void:
 	_now = battle_time
 	while not _looks.is_empty() and _looks[0].until <= battle_time:
 		_drop_look()
+
+
+## The wheel at B lies below the list of goals, so that one goes away while they would share a place. `main.gd` says it in every frame:
+## x and y of its middle, z how far it reaches.
+func make_way(wheel: Vector3) -> void:
+	if _talk != null:
+		_talk.make_way(wheel)
 
 
 ## Whether the game's own pause menu is open. `main.gd` says it in every frame.

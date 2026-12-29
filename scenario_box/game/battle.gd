@@ -290,6 +290,8 @@ func start(message: Dictionary) -> void:
 		return
 	# Those who join build the same map and compare it with ours. So nothing is put on it before they are in.
 	if _start.get("others") is Array:
+		if run == _run and field.is_open() and not field.only_we_place():
+			log_line.emit("This version of the game is different where units are placed, so the story couldn't keep that to itself.")
 		told.emit({"m": "loading", "part": "players", "share": 0.5})
 		while run == _run and field.is_open() and not others_in.call():
 			var lost: String = others_lost.call() if others_lost.is_valid() else ""

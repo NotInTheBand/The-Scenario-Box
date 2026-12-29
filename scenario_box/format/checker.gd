@@ -8,12 +8,12 @@ const TIME := "^\\d{1,3}:[0-5]\\d\\z"
 const COMMENT := "note"
 const PLACEHOLDER_MAPS := ["", "NOT-CHOSEN-YET"]
 const TOP := ["format", "version", "title", "about", "minutes", "tried_with", "needs", "map", "sides", "seats", "places", "groups", "values",
-	"goals", "talks", "events", "own_steps", "stages", "briefing", "endings", "ends_by", "wiped_out", "people", "unit_types", "posts", "lists", "desk", "join_late", "difficulty", "music", "sounds", "radio", "gods_eye", "talking", "hear_from", "dismount", "with_mods", "saved_as", "next", "colours", "achievements"]
+	"goals", "talks", "events", "own_steps", "stages", "briefing", "endings", "ends_by", "wiped_out", "people", "unit_types", "posts", "lists", "desk", "join_late", "difficulty", "music", "sounds", "radio", "gods_eye", "talking", "hear_from", "dismount", "with_mods", "saved_as", "next", "colours", "losses", "achievements"]
 const PEOPLE := ["name", "side", "soldier", "class", "voice", "talking", "noise", "noise_pitch", "picture", "if_dead", "face", "skill", "temper", "protected", "leader", "sign"]
 const ON_THE_FIELD := ["skill", "temper", "protected", "leader", "sign"]      # what only a soldier can have
 const PARTS := {
 	"sides": ["led_by", "name", "shares"],
-	"seats": ["side", "name", "if_empty", "kind", "about", "person", "picture", "troops", "wins", "strong", "weak", "choices", "gods_eye", "host", "join_late"],
+	"seats": ["side", "name", "if_empty", "kind", "about", "person", "picture", "troops", "wins", "strong", "weak", "choices", "join_late"],
 	"places": ["at", "radius", "path", "name", "around", "seen_by"],
 	"groups": ["side", "units", "at", "people", "seat", "owner", "order", "waits", "rides", "name", "facing", "with", "players", "prisoner"],
 	"values": ["type", "start", "least", "most", "of"],
@@ -348,6 +348,8 @@ func _scenario(n: String) -> void:
 		_say("error", "saved_as", "This is \"battle\" or \"notes\".")
 	if _s.has("colours") and not _is(_s.colours, "by_side"):
 		_say("error", "colours", "This is \"by_side\", or it is left out.")
+	if _s.has("losses"):
+		_yes_no("losses", _s.losses)
 	if _s.has("next"):
 		_goes_on(n)
 	if _s.has("hear_from") and _known("hear_from", _s.hear_from, w.hear_from, "place to hear from") and _is(_s.hear_from, "own"):
@@ -470,36 +472,22 @@ func _sides_and_seats() -> void:
 	var seats := _part("seats")
 	if seats.is_empty():
 		_say("error", "seats", "There is no seat, so nobody could play.")
-	var hosts := []
 	for n in seats:
 		var at := "seats.%s" % n
 		var seat := _entry(seats, n)
-		var above: bool = seat.has("gods_eye") and not seat.has("side")       # leads nobody, only from above
-		if not above and _known(at, seat.get("side"), sides, "side") and not _led.is_empty() and not _is(_entry(sides, seat.side).get("led_by"), "players"):
+		if _known(at, seat.get("side"), sides, "side") and not _led.is_empty() and not _is(_entry(sides, seat.side).get("led_by"), "players"):
 			_say("error", at, "A seat has to be on a side that is led by \"players\".")
 		_text(at, seat.get("name"))
 		if _part("groups").has(n) or n == "everyone":
 			_say("error", at, "A seat can't have the same name as a group, nor be called \"everyone\".")
 		if seat.has("if_empty") and not seat.if_empty in ["ai", "leave_out"]:
-			if _known(at + ".if_empty", seat.if_empty, seats, "seat") and not _entry(seats, seat.if_empty).has("side") and _entry(seats, seat.if_empty).has("gods_eye"):
-				_say("error", at + ".if_empty", "\"%s\" is on no side, so it can't take over anybody's groups." % seat.if_empty)
-		if above and seat.has("if_empty"):
-			_say("warning", at + ".if_empty", "This does nothing, because the role has no groups that somebody could take over.")
-		if seat.has("gods_eye") and not _not_yet(at + ".gods_eye", w.parts.seats.fields.gods_eye, "gods_eye"):
-			_eye_of_role(at + ".gods_eye", seat.gods_eye)
-		if seat.has("host") and not _not_yet(at + ".host", w.parts.seats.fields.host, "host"):
-			_yes_no(at + ".host", seat.host)
-			if _is(seat.host, true):
-				hosts.append(n)
-		if not seat.has("gods_eye") and not _part("groups").values().any(func(g): return g is Dictionary and _is(g.get("seat"), n)) and not _led.is_empty():
+			_known(at + ".if_empty", seat.if_empty, seats, "seat")
+		if not _part("groups").values().any(func(g): return g is Dictionary and _is(g.get("seat"), n)) and not _led.is_empty():
 			_say("warning", at, "This seat has no group, so its player has nobody to lead.")
 		_role(at, seat)
-	if hosts.size() > 1:
-		_say("error", "seats.%s.host" % hosts[1], "Only one role can be the host's, and \"%s\" is it already." % hosts[0])
-	var no_side: bool = not seats.is_empty() and seats.keys().all(func(m): return not _entry(seats, m).has("side"))
 	for n in sides:
 		var here := seats.keys().filter(func(m): return _is(_entry(seats, m).get("side"), n)).size()
-		if here == 0 and (_against() or no_side) and n in _led:
+		if here == 0 and _against() and n in _led:
 			_say("error", "sides.%s" % n, "This side is led by \"players\", but it has no seat.")
 	if _s.has("join_late"):
 		_not_yet("join_late", w.parts.seats.fields.join_late, "join_late")
@@ -558,24 +546,12 @@ func _gods_eye() -> void:
 	if not _s.gods_eye is Array:
 		_say("error", "gods_eye", "This is \"yes\", \"no\", or a list of what is allowed, as in %s." % JSON.stringify(w.gods_eye.example))
 		return
-	_eye_parts("gods_eye", _s.gods_eye, "Nothing is in this list. If Gods Eye View shouldn't be there, write \"no\".")
-
-
-# A role without it just doesn't name it. So there is no "no" here.
-func _eye_of_role(at: String, eye) -> void:
-	if eye is Array:
-		_eye_parts(at, eye, "Nothing is in this list. Leave out \"gods_eye\" if the role shouldn't have Gods Eye View.")
-	elif not _is(eye, "yes"):
-		_say("error", at, "For a role this is \"yes\" or a list of what it may do, as in %s." % JSON.stringify(w.gods_eye.example))
-
-
-func _eye_parts(at: String, eye: Array, if_empty: String) -> void:
-	if eye.is_empty():
-		_say("error", at, if_empty)
-	for i in mini(eye.size(), w.gods_eye.parts.size() + 1):
-		_known("%s[%d]" % [at, i], eye[i], w.gods_eye.parts, "part of Gods Eye View")
-	if eye.size() > w.gods_eye.parts.size():
-		_say("error", at, "There are only %d parts. Name each once." % w.gods_eye.parts.size())
+	if _s.gods_eye.is_empty():
+		_say("error", "gods_eye", "Nothing is in this list. If Gods Eye View shouldn't be there, write \"no\".")
+	for i in mini(_s.gods_eye.size(), w.gods_eye.parts.size() + 1):
+		_known("gods_eye[%d]" % i, _s.gods_eye[i], w.gods_eye.parts, "part of Gods Eye View")
+	if _s.gods_eye.size() > w.gods_eye.parts.size():
+		_say("error", "gods_eye", "There are only %d parts. Name each once." % w.gods_eye.parts.size())
 
 
 ## What each level changes, for our side and for theirs.
@@ -1444,7 +1420,7 @@ func _who_hears() -> void:
 	for n in _part("seats"):
 		var seat := _entry(_part("seats"), n)
 		var people := _part("groups").values().any(func(g): return g is Dictionary and _is(g.get("seat"), n) and g.get("people") is Array and not g.people.is_empty())
-		if seat.has("side") and not seat.has("person") and not people:
+		if not seat.has("person") and not people:
 			_say("warning", "seats.%s" % str(n).left(60), "Whoever has this role hears the battle from the camera, because no \"person\" belongs to it.")
 
 

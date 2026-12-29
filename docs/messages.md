@@ -166,7 +166,7 @@ Deaths aren't reported one by one. The engine sees them in `facts`.
 | `sound_end` | `sound` (`""` for all), `fade`, perhaps `n`, `place` or `at` | Ends those that all of it fits |
 | `mark` | `mark` (a number), `text`, `place` (or a point: `at` with `radius`), `ink` | Words that stay on the map. The same number again brings new words in place of the old ones |
 | `look` | `place` (or a point: `at` with `radius`), `text` | A marker for 20 seconds, and F5 to look there. The camera stays with the player |
-| `end` | `result`, `results`, `ending`, `title`, `why`, `seconds`, `goals` (name and state), `people` (name and how they are), `remember`, `losses`: `{"west": {"men": 6, "vehicles": 0}}` | For the closing screen and the campaign. Groups that were removed aren't losses |
+| `end` | `result`, `results`, `ending`, `title`, `why`, `seconds`, `goals` (name and state), `people` (name and how they are), `remember`, `losses`: `{"west": {"men": 6, "vehicles": 0}}` | For the closing screen and the campaign. Groups that were removed aren't losses. `losses` is `{}` in a scenario that says `"losses": false` |
 | `achievement` | `achievement`, `for`: `"everyone"`, a side or a seat, `text`, `sub` | Somebody earned one of the [achievements](format.md#achievements). Between sides only the side of whoever earned it hears of it. Each computer notes it for its own player (`earn` in `format/library.gd`), and not in a try from the editor. `end` has all that were earned under `achieved`, each with who has it: `{"old_well": "everyone"}` |
 | `trouble` | `text`, `event`, `only` | The engine stopped events, for example because of an endless loop. The battle goes on. `only`: just this event, which the host made during the battle, and only the host is told |
 

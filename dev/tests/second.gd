@@ -1,0 +1,212 @@
+extends SceneTree
+# Tests of a battle in a second program (docs/second-program.md): what the two halves say to each other, over a made-up line and
+# without the game. Needs only Godot:
+#   godot --headless --no-header --path . --script dev/tests/second.gd
+
+const HOME := "res://scenario_box/"
+
+class Catcher extends Logger:
+	var errors := []
+	func _log_error(_f, file, line, code, rationale, _e, _t, _b) -> void:
+		errors.append("%s:%d %s %s" % [file, line, code, rationale])
+
+## One end of the match. The battle is 1, the window 2.
+class Wire extends RefCounted:
+	var other
+	var me := 1
+	var heard := Callable()
+	var works := true
+	var on_way := []
+	func open(f: Callable) -> String:
+		heard = f
+		return "" if works else "There is no match."
+	func is_open() -> bool: return works and heard.is_valid()
+	func close() -> void: heard = Callable()
+	func peers() -> Dictionary: return {other.me: 0} if works and other.works else {}
+	func send(_peer: int, bytes: PackedByteArray, _sure: bool) -> void:
+		if is_open(): other.on_way.append(bytes)
+	func arrive() -> void:
+		var now := on_way
+		on_way = []
+		for bytes in now:
+			if is_open(): heard.call(other.me, bytes)
+
+## The game's starter in the second program.
+class Starter extends RefCounted:
+	var window := false
+	func window_is_in() -> bool: return window
+
+## battle.gd over there: it notes what it hears.
+class Battle extends Node:
+	signal told(message: Dictionary)
+	signal ticked(time: float)
+	var second := Starter.new()
+	var said_so_far := Callable()
+	var music_began := Callable()
+	var log_line := Callable()
+	var heard := []
+	var begun := 0
+	var reads := true
+	var saves := false
+	func prepare_second(_start: Dictionary) -> bool:
+		if not reads: told.emit({"m": "problem", "text": "This scenario has mistakes.", "found": []})
+		return reads
+	func begin_second() -> void:
+		begun += 1
+		told.emit({"m": "loading", "part": "works", "share": 0.6})
+		told.emit({"m": "ready"})
+	func hear(message: Dictionary) -> void: heard.append(message)
+	func may_save() -> bool: return saves
+	func scenario() -> Dictionary: return {"seats": {"boss": {"side": "blue"}}}
+
+## The window as a guest (game/joined.gd).
+class Guest extends Node:
+	var in_story := []
+	func hear(message: Dictionary) -> bool: return message.m == "ruins"
+	func where(what: String, n: String): return [what, n]
+	func leave() -> void: pass
+
+var _failed := 0
+var _catcher := Catcher.new()
+
+
+func _load(path: String) -> GDScript:
+	var s := GDScript.new()
+	s.source_code = FileAccess.get_file_as_string(HOME + path)
+	return s if s.reload() == OK else null
+
+
+func _init() -> void:
+	OS.add_logger(_catcher)
+	for test in ["_talk", "_early", "_strange", "_silent"]:
+		var had := _catcher.errors.size()
+		call(test)
+		for e in _catcher.errors.slice(had):
+			_is(false, "%s: %s" % [test, e])
+	print("All passed." if _failed == 0 else "%d failed." % _failed)
+	quit(0 if _failed == 0 else 1)
+
+
+func _is(good: bool, what: String) -> void:
+	if not good:
+		_failed += 1
+		print("FAILED: " + what)
+
+
+# Both halves. {"battle", "there", "here", "told", "ticks", "wires"}
+func _pair(reads := true) -> Dictionary:
+	var a := Wire.new()
+	var b := Wire.new()
+	b.me = 2
+	a.other = b
+	b.other = a
+	var line := _load("online/way_line.gd")
+	var battle := Battle.new()
+	battle.reads = reads
+	var there: Node = _load("online/second_battle.gd").new()
+	var ears: RefCounted = _load("online/way_battle.gd").new()
+	ears.line_script = line
+	there.setup(battle, ears, a)
+	var here: Node = _load("online/second_window.gd").new()
+	here.guest = Guest.new()
+	here.way = _load("online/way_window.gd").new()
+	here.way.line_script = line
+	here.way.wire = b
+	here.listen()
+	here.log_line = func(text: String) -> void: print("  note: " + text)
+	var out := {"battle": battle, "there": there, "here": here, "told": [], "ticks": [], "wires": [a, b]}
+	here.told.connect(func(m): out.told.append(m))
+	here.ticked.connect(func(t): out.ticks.append(t))
+	return out
+
+
+func _run(p: Dictionary, seconds := 2.0) -> void:
+	for i in int(seconds / 0.05):
+		p.there._process(0.05)
+		p.here._process(0.05)
+		for w in p.wires:
+			w.arrive()
+
+
+func _drop(p: Dictionary) -> void:
+	p.here.guest.free()
+	for n in ["battle", "there", "here"]:
+		p[n].free()
+	p.wires[0].other = null
+
+
+func _kinds(p: Dictionary) -> Array:
+	return p.told.map(func(m): return m.m)
+
+
+# From the start to the end, as main.gd would go through it.
+func _talk() -> void:
+	var p := _pair()
+	p.there.prepare({"start": {"seat": "boss", "pack": "x", "scenario": "y"}})
+	_run(p)
+	_is(p.battle.begun == 0, "nothing is placed before the window is in")
+	p.battle.second.window = true
+	p.here.start()
+	_run(p)
+	_is(p.battle.begun == 1 and _kinds(p) == ["loading", "ready"], "the window hears how it is set up, from the beginning: %s" % [_kinds(p)])
+	p.here.hear({"m": "begin"})
+	_run(p, 0.5)
+	_is(p.battle.heard == [{"m": "begin"}], "the briefing's button arrives once: %s" % [p.battle.heard])
+	p.battle.saves = true
+	for i in 30:
+		p.battle.ticked.emit(i * 0.1)
+		_run(p, 0.1)
+	_is(p.ticks.size() > 20 and p.here.may_save, "battle time, and that it may be saved: %d, %s" % [p.ticks.size(), p.here.may_save])
+	p.told.clear()
+	p.battle.told.emit({"m": "goal", "goal": "bridge", "state": "open", "have": 1, "need": 3, "with": {"name": &"Quill"}, "spot": Vector3(1, 2, 3)})
+	p.battle.told.emit({"m": "paused", "on": true})
+	p.battle.told.emit({"m": "ruins", "fell": "{}"})
+	p.battle.told.emit({"m": "line", "say": "Grüße"})
+	_run(p, 0.5)
+	_is(_kinds(p) == ["goal", "line"], "a goal and a line, in order. The pause and what is for the land don't reach the screens: %s" % [_kinds(p)])
+	_is(p.told[0].spot == [1.0, 2.0, 3.0] and p.told[0]["with"] == {"name": "Quill"} and p.told[1].say == "Grüße", "nothing is lost on the way: %s" % [p.told])
+	p.here.hear({"m": "save", "slot": "2"}, {"said": [{"time": 1.0, "name": "A", "text": "b", "colour": Color.RED}]})
+	_run(p, 0.5)
+	_is(p.battle.heard[-1].m == "save", "the save arrives")
+	var said: Array = p.battle.said_so_far.call()
+	_is(said.size() == 1 and said[0].get("colour") is Color, "with what was said so far, in its shape for a save: %s" % [said])
+	_drop(p)
+
+
+# The scenario can't be read over there: the reason waits until somebody can hear it.
+func _early() -> void:
+	var p := _pair(false)
+	p.there.prepare({"start": {}})
+	_run(p)
+	p.battle.second.window = true
+	p.here.start()
+	_run(p)
+	_is(p.battle.begun == 0 and _kinds(p) == ["problem"], "the reason arrives, and nothing is set up: %s" % [_kinds(p)])
+	_drop(p)
+
+
+# Only what the battle knows from its own window gets through.
+func _strange() -> void:
+	var p := _pair()
+	p.there.prepare({"start": {"seat": "boss"}})
+	p.battle.second.window = true
+	p.here.start()
+	_run(p)
+	var answers := []
+	for with in [{}, {"message": "begin"}, {"message": {"m": "start"}}, {"message": {"m": 5}}, {"message": {"m": "leave"}}]:
+		p.here.way.ask("battle.hear", with, func(a): answers.append(a.get("ok")))
+	p.here.way.ask("battle.other", {}, func(a): answers.append(a.get("ok")))
+	_run(p)
+	_is(answers == [false, false, false, false, false, false] and p.battle.heard.is_empty(), "nothing strange reaches the battle: %s, %s" % [answers, p.battle.heard])
+	_drop(p)
+
+
+# A second program that never says a word.
+func _silent() -> void:
+	var p := _pair()
+	p.here.start()
+	_run(p, 40.0)
+	_is(p.told.is_empty(), "it gets its time")
+	_run(p, 30.0)
+	_is(_kinds(p) == ["problem"], "then it is given up, once: %s" % [_kinds(p)])
+	_drop(p)

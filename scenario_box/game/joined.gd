@@ -1,5 +1,6 @@
 extends Node
 ## A battle on somebody else's computer, seen from here: into the host's match by the game's own way, and out again.
+## Or a battle of this player's own in a second program on this computer (second.gd): `take` in place of `go`.
 ## The game brings the map, the units and what they do. Of ours there are only a drawn map, which has to be the same on
 ## both sides, the houses that the scenario adds or takes away, the fog of war, the copy of the saved war, and what the screens show, which comes from the host (online/story.gd).
 
@@ -19,6 +20,7 @@ var war
 var maps
 var land                              # land.gd: every computer changes the houses for itself, the game sends the rest
 var lobby                            # lobby.gd
+var second                           # second.gd while the battle is in a second program, otherwise null
 var is_ := Is.IDLE
 
 var _wait := 0.0
@@ -43,7 +45,7 @@ func go(scenario: Dictionary, say: Callable) -> void:
 		return _no("A match can only be joined from the main menu.")
 	if not war.remember():
 		return _no("Your saved war couldn't be copied first, so nothing was started.")
-	_fog = scenario.get("needs") is Array and "fog" in scenario.needs
+	_fog = _has_fog(scenario)
 	if _fog and not field.missing(FOG_NEEDS, {}, []).is_empty():
 		# Without it this player would see everything, and the others wouldn't.
 		return _no("This scenario needs fog of war, and this version of Defilade has changed, so The Scenario Box can't draw it. An update of the mod is needed.")
@@ -52,6 +54,33 @@ func go(scenario: Dictionary, say: Callable) -> void:
 		return _no(why)
 	is_ = Is.GOING
 	field.note_menu()
+	_begin(scenario)
+	_wait = PATIENCE
+	_linked = false
+	field.own_ending(true)
+	told.emit({"m": "loading", "part": "join", "share": 0.1})
+	lobby.go_in()
+
+
+## The battle of this player's own scenario, which runs in a second program. The map stands here already, and the saved war was copied.
+func take(scenario: Dictionary, second_) -> void:
+	if is_ != Is.IDLE:
+		return
+	second = second_
+	_fog = _has_fog(scenario) and field.missing(FOG_NEEDS, {}, []).is_empty()
+	_begin(scenario)
+	is_ = Is.GOING
+	if second.is_in():
+		_get_in(true)
+	else:
+		_not_in("The battle's own program couldn't be reached. You can try it again.")
+
+
+func _has_fog(scenario: Dictionary) -> bool:
+	return scenario.get("needs") is Array and "fog" in scenario.needs
+
+
+func _begin(scenario: Dictionary) -> void:
 	_run += 1
 	_builds = false
 	_map = land.for_guest(scenario.map) if scenario.get("map") is Dictionary else {}
@@ -59,11 +88,6 @@ func go(scenario: Dictionary, say: Callable) -> void:
 	_finds = field.missing(NEEDS, {}, []).is_empty()
 	if not _finds:
 		log_line.emit("Names above people of the story can't be shown here. This version of the game lacks what they need.")
-	_wait = PATIENCE
-	_linked = false
-	field.own_ending(true)
-	told.emit({"m": "loading", "part": "join", "share": 0.1})
-	lobby.go_in()
 
 
 func leave() -> void:
@@ -109,28 +133,40 @@ func _process(seconds: float) -> void:
 		var linked: bool = lobby.is_linked()
 		_linked = _linked or linked
 		if lobby.is_in():
-			is_ = Is.IN
-			field.hide_tools()
-			if _fog:
-				field.fog_on()
 			# On other land than the host's, the game itself says so and doesn't let anybody in.
-			if not maps.end():
-				log_line.emit("The drawn land of this map wasn't built here.")
-			_builds = land.has_work(_map)
-			told.emit({"m": "in"})
-			if _builds:
-				_build()
+			_get_in(maps.end())
 		# A map that is being built is never left in the middle, as long as the way to the host holds.
 		elif _wait <= 0.0 or lobby.ours == 0 and field.menu_is_up() or not linked and (_linked or _wait < PATIENCE - LINKS):
-			var why: String = lobby.why_ended()
-			_give_back()
-			if not field.menu_is_up():
-				field.leave()
-			told.emit(_with_war({"m": "problem", "text": "The match of the host couldn't be joined. You can try it again.", "why": why}))
+			_not_in("The match of the host couldn't be joined. You can try it again.")
 	elif is_ == Is.IN and field.menu_is_up():
-		_over(lobby.why_ended())
+		_over(_why_ended())
 	elif is_ == Is.IDLE:
 		field.menu_as_before()
+
+
+func _get_in(built: bool) -> void:
+	is_ = Is.IN
+	field.hide_tools()
+	if _fog:
+		field.fog_on()
+	if not built:
+		log_line.emit("The drawn land of this map wasn't built here.")
+	_builds = land.has_work(_map)
+	told.emit({"m": "in"})
+	if _builds:
+		_build()
+
+
+func _not_in(text: String) -> void:
+	var why := _why_ended()
+	_give_back()
+	if not field.menu_is_up():
+		field.leave()
+	told.emit(_with_war({"m": "problem", "text": text, "why": why}))
+
+
+func _why_ended() -> String:
+	return lobby.why_ended() if second == null else second.last_words()
 
 
 # The game has compared the maps by now, as they were before anybody changed them.
@@ -165,6 +201,7 @@ func _with_war(message: Dictionary) -> Dictionary:
 
 func _give_back() -> void:
 	is_ = Is.IDLE
+	second = null
 	_soldiers = {}
 	_map = {}
 	_builds = false

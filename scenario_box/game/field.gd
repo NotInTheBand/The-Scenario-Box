@@ -248,7 +248,8 @@ func missing_more_sides() -> Array:
 
 
 ## Loads the ground. False if the game didn't get there. `more`: the armies of the third side and those after it.
-func start(code: String, words: String, first := 0, second := 1, more := []) -> bool:
+## `elsewhere` (settings, picture) -> bool may have another program build it. True: the window is there as a guest, see second.gd.
+func start(code: String, words: String, first := 0, second := 1, more := [], elsewhere := Callable()) -> bool:
 	var g := game()
 	factions = [first, second] + more
 	var c = script("core/match_config.gd").new()
@@ -276,10 +277,14 @@ func start(code: String, words: String, first := 0, second := 1, more := []) -> 
 		g.hud.ui_on = true
 	var card = g._show_loading(words)
 	await frames(2)
-	await script("core/load_slices.gd").build(g, c)
-	await g._settle_first_frames()
+	var away: bool = elsewhere.is_valid() and await elsewhere.call(c, card)
+	if not away:
+		await script("core/load_slices.gd").build(g, c)
+		await g._settle_first_frames()
 	if is_instance_valid(card):
 		card.queue_free()
+	if away:
+		return true
 	_ours = g.sandbox
 	if not is_open():
 		return false
@@ -337,6 +342,15 @@ func colour_wheel() -> void:
 
 static func _is_black(c) -> bool:
 	return c is Color and c.r == 0.0 and c.g == 0.0 and c.b == 0.0
+
+
+## In the second program the game itself has loaded the ground for a battle of ours (second.gd).
+func take_ground(first: int, second: int, more := []) -> bool:
+	factions = [first, second] + more
+	_ours = game().sandbox
+	own_ending(true)
+	hide_tools()
+	return is_open()
 
 
 ## In the battle of a host, on another computer. Nothing here was started by us, but its ground is ours to build on.

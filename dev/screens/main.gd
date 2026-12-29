@@ -1073,6 +1073,19 @@ func _pause(data: Dictionary) -> void:
 	_check("the question fits into the window", get_viewport().get_visible_rect().encloses(bar_.call()))
 	await _click(button_.call("pause.again_fresh"))
 	_check("or on a fresh map", said == [{m = "again", fresh = true}])
+	for why in ["down", "loaded"]:
+		screens._play.needs_map = func() -> String: return why
+		screens.pause(false)
+		screens.pause(true)
+		await _wait(0.1)
+		said.clear()
+		await _click(button_.call("pause.again"))
+		_check("where the map has to be new (%s), the question says so" % why, _reads(screens.look.say("pause.again_" + why)) and button_.call("pause.again_fresh").x < 0)
+		_check("and still fits into the window", get_viewport().get_visible_rect().encloses(bar_.call()))
+		await _shot("11k2-pause-new-map-" + why)
+		await _click(button_.call("pause.again"))
+		_check("and one button does it", said == [{m = "again"}])
+	screens._play.erase("needs_map")
 	screens._play.data.briefing = [{who = "hale", say = "Take the bridge before the fog lifts, and hold it."}]
 	screens.pause(false)
 	screens.pause(true)
@@ -1124,6 +1137,26 @@ func _pause(data: Dictionary) -> void:
 	_play_level("easy")
 	screens.show({m = "end", result = "lost", ending = "lost", seconds = 500})
 	_check("nothing is easier than easy", not screens._ending.ending.has("easier"))
+	# A new map beside the quick way, with the most buttons there can be.
+	_play_level("normal")
+	screens._play.needs_map = func() -> String: return ""
+	screens.show({m = "end", result = "lost", ending = "lost", seconds = 500, saved = 272.0})
+	await _wait(0.6)
+	await _shot("11s-lost-new-map")
+	said.clear()
+	var newer: Button = screens._ending._buttons[2]          # right after "Play again"
+	_check("the closing screen offers a new map", newer.text == screens.look.say("pause.again_fresh").to_upper())
+	_check("and all buttons are in the window", screens._ending._buttons.all(func(b: Button) -> bool: return get_viewport().get_visible_rect().encloses(b.get_global_rect())))
+	newer.pressed.emit()
+	_check("which starts over on it", said == [{m = "again", fresh = true}])
+	screens.show({m = "loading", part = "works", share = 0.6, why = "wish", title = "Ambush"})
+	_check("and the loading screen says why it takes longer", screens._curtain.get_meta("words").text.begins_with(screens.look.say("wait.fresh_wish")))
+	await _shot("11t-loading-new-map")
+	screens.show({m = "left", then = "again"})
+	screens._play.needs_map = func() -> String: return "down"
+	screens.show({m = "end", result = "lost", ending = "lost", seconds = 500})
+	_check("no choice where the map has to be new anyway", not screens._ending.ending.fresh)
+	screens._play.erase("needs_map")
 	screens.show({m = "end", result = "won", ending = "won", seconds = 500, saved = 272.0})
 	_check("after a victory it isn't offered", not screens._ending.ending.has("saved"))
 	screens.show({m = "end", result = "lost", ending = "lost", seconds = 500, nobody_left = "everyone"})

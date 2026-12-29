@@ -18,7 +18,7 @@ const LOWEST := 40.0        # a button that ends further down than this isn't wo
 var look: RefCounted
 ## `title`, `time` (battle time), `goals`: [{text, state, optional}], `said`: [{time, name, text, colour}],
 ## `alone`: only then this player may start over or leave from here. `testing`: it was started from the editor, so that is where it leads back.
-## `new_map`: whoever starts over gets a new map in any case, because this battle was loaded.
+## `new_map`: "loaded" or "down" if whoever starts over gets a new map in any case, because this battle was loaded or something the story needs was destroyed. Or "".
 ## `may_save`: this battle can be saved now. `saved`: the battle time of the save that would be replaced, or -1.
 ## `full`: there is no room for another save.
 var told := {}
@@ -81,7 +81,7 @@ func _fill_bar() -> void:
 		_button("together.eye.title", func() -> void: eye.emit())
 	_button("page.options", func() -> void: options.emit())
 	if told.alone:
-		_button("pause.again", _ask.bind("pause.again", look.say("pause.again_sure"), again.emit) if told.get("new_map", false) else _ask.bind("pause.again", look.say("pause.again_ground"), again.emit, "pause.again_fresh", fresh.emit))
+		_button("pause.again", _ask.bind("pause.again", look.say("pause.again_" + told.new_map), again.emit) if told.get("new_map", "") != "" else _ask.bind("pause.again", look.say("pause.again_ground"), again.emit, "pause.again_fresh", fresh.emit))
 		_button("testing.back" if told.get("testing", false) else "pause.leave", _ask.bind("pause.leave_yes", look.say(_leave_question()), leave.emit))
 	_fit(name, true)
 

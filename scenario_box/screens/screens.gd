@@ -821,7 +821,7 @@ func pause(open: bool) -> void:
 	_pause.told.full = _play.get("full", false)
 	_pause.save.connect(func(new: bool) -> void: said.emit({m = "save", new = new}))
 	_pause.told.briefing = _briefing_of_play(false).lines if _play.get("data") is Dictionary else []
-	_pause.told.new_map = _play.get("loaded", false)
+	_pause.told.new_map = _needs_map()
 	_pause.again.connect(func() -> void: said.emit({m = "again"}))
 	_pause.fresh.connect(func() -> void: said.emit({m = "again", fresh = true}))
 	_pause.leave.connect(func() -> void: said.emit({m = "leave", then = "editor" if _play.get("testing", false) else "page"}))
@@ -829,6 +829,12 @@ func pause(open: bool) -> void:
 	_pause.told.eye = _eye != null and _eye._now.get("others_too", false)
 	_pause.eye.connect(func() -> void: said.emit({m = "eye_card"}))
 	add_child(_pause)
+
+
+# Why starting over builds the map anew: "loaded", "down" or "".
+func _needs_map() -> String:
+	var ask = _play.get("needs_map")
+	return str(ask.call()) if ask is Callable and ask.is_valid() else "loaded" if _play.get("loaded", false) else ""
 
 
 ## How long a piece of music has gone on from the briefing into the battle, in seconds.
@@ -939,7 +945,7 @@ func show(message: Dictionary) -> bool:
 	if kind == "loading":
 		var part := str(message.get("part", ""))
 		var covers: bool = part in ["works", "placing", "join"] or part == "map" and message.get("hides") == true or part == "checking" and (_page != null or _together != null)
-		_waiting("wait." + part if not covers and part != "map" and look.words.has("wait." + part) else "")
+		_waiting("wait." + part if not covers and part != "map" and look.words.has("wait." + part) else "", _why_longer(message))
 		if part != "second":                 # that one is only a word, over whatever is there
 			_draw_curtain(message if covers else {})
 		return true
@@ -1542,6 +1548,7 @@ func _end(message: Dictionary) -> void:
 		shown.easier_says = _words(_table(_table(_table(_play.data).get("difficulty")).get("says")).get(levels[lower], ""))
 		if shown.easier_says == "":
 			shown.easier_says = look.say("level.%s_help" % levels[lower])
+	shown.fresh = _play.get("alone", true) and _play.has("needs_map") and _needs_map() == ""
 	_talk.clear()
 	_remove(_signs)
 	_signs = null
@@ -1559,7 +1566,7 @@ func _end(message: Dictionary) -> void:
 		if what == "lobby":
 			what = "page"             # with others, main.gd opens the lobby in its place
 		var goes: bool = what in ["page", "menu", "next", "editor", "saved"]
-		said.emit({m = "leave", then = what} if goes else {m = "again", level = str(_ending.ending.easier)} if what == "easier" else {m = what}))
+		said.emit({m = "leave", then = what} if goes else {m = "again", level = str(_ending.ending.easier)} if what == "easier" else {m = "again", fresh = true} if what == "fresh" else {m = what}))
 	_ending.keep.connect(func() -> void: said.emit({m = "keep_work"}))
 	add_child(_ending)
 
@@ -1613,7 +1620,7 @@ func _problem(message: Dictionary) -> bool:
 
 
 ## One line at the top while there is nothing else to see. `key` in text/en.json, "" takes it away.
-func _waiting(key: String) -> void:
+func _waiting(key: String, before := "") -> void:
 	_remove(_wait)
 	_wait = null
 	_wait_from = -1.0
@@ -1628,7 +1635,7 @@ func _waiting(key: String) -> void:
 	pane.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	pane.offset_top = 108
 	pane.custom_minimum_size.x = 420 * (1.0 + (look.big - 1.0) * 0.6)
-	var words: Label = look.paragraph(look.say(key), 3, 15, look.INK, 500)
+	var words: Label = look.paragraph(before + look.say(key), 6, 15, look.INK, 500)
 	if key == "wait.players":
 		var all: VBoxContainer = look.column(10)
 		all.add_child(words)
@@ -1687,9 +1694,15 @@ func _draw_curtain(message: Dictionary) -> void:
 			all.add_child(look.gap(6))
 			all.add_child(_way_back())
 		add_child(_curtain)
-	_curtain.get_meta("words").text = look.say("wait." + str(message.part), {"host": look.plain(message.get("host", ""), 40)})
+	_curtain.get_meta("words").text = _why_longer(message) + look.say("wait." + str(message.part), {"host": look.plain(message.get("host", ""), 40)})
 	_curtain.get_meta("bar").set_meta("share", clampf(float(message.get("share", 0.0)), 0.04, 1.0))
 	_curtain.get_meta("bar").queue_redraw()
+
+
+# Starting over on a new map takes longer than on the ground that is there, so the player reads why.
+func _why_longer(message: Dictionary) -> String:
+	var why := "wait.fresh_" + str(message.get("why", ""))
+	return look.say(why) + "\n" if look.words.has(why) else ""
 
 
 func _briefs() -> bool:

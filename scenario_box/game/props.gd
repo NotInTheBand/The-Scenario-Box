@@ -701,6 +701,7 @@ func _cross(b: Dictionary, entry: Dictionary, height: Callable) -> String:
 			if arena._lip_mat != null and arena.field != null:
 				arena.field.apply_to(arena._lip_mat)
 		made.set_ground_material(arena._bank_mat, arena._lip_mat)
+	made.set_meta(&"scenario_box_rebuilt", true)     # buildings.gd: whatever hits it, the next battle finds a whole one
 	arena.bridges.append(made)
 	b.strips = Array(made.footprint_rects())
 	b.trees = []

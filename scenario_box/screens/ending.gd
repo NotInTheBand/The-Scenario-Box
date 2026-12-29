@@ -167,7 +167,7 @@ func _ready() -> void:
 		easier.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		all.add_child(easier)
 		all.add_child(look.gap(12))
-	var foot: Container = look.flow(12) if ending.has("easier") else look.row(12)          # large and long words may need two rows for so many
+	var foot: Container = look.flow(12) if ending.has("easier") or ending.get("fresh", false) else look.row(12)          # large and long words may need two rows for so many
 	# The main button stands at the right, where Play and Begin are, too. The first in the list is the main one.
 	foot.alignment = BoxContainer.ALIGNMENT_END if foot is BoxContainer else FlowContainer.ALIGNMENT_END
 	all.add_child(foot)
@@ -187,6 +187,8 @@ func _ready() -> void:
 		choices = ["next", "lobby"] if ending.has("next") else ["lobby"]
 	elif ending.get("testing", false):
 		choices = ["editor", "again"]
+	if ending.get("fresh", false) and "again" in choices:
+		choices.insert(choices.find("again") + 1, "fresh")
 	for i in choices.size():
 		var words: String = look.say("end." + choices[i])
 		if choices[i] == "next":
@@ -196,6 +198,8 @@ func _ready() -> void:
 			words = look.say("end.saved", {time = look.clock(ending.saved)})
 		elif choices[i] == "easier":
 			words = look.say("end.easier_" + ending.easier)
+		elif choices[i] == "fresh":
+			words = look.say("pause.again_fresh")
 		var made: Button = look.button(words, i == 0)
 		made.pressed.connect(func() -> void:
 			for b in _buttons:

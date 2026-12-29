@@ -136,6 +136,7 @@ var _begun := false
 var _paused := false
 var _adopted := false            # a skirmish that we didn't start
 var _next_look := 0.0            # for whoever came into it since
+var _to_fall := []               # places whose buildings the story brings down or asks about, and blanks of own steps
 var _loaded := false             # this battle was loaded, so its ground isn't as the map code makes it
 var _given := {}                 # after loading: ids of orders that are under way already
 var _hearing := false            # the game loads a saved battle
@@ -298,14 +299,14 @@ func start(message: Dictionary) -> void:
 	_start = message.duplicate(true)
 	report = {}
 	_seats = []
-	told.emit({"m": "loading", "part": "checking", "share": 0.0})
+	told.emit({"m": "loading", "part": "checking", "share": 0.0, "why": _why_map()})
 	if not _check() or not _take_notes(message):
 		return
 	if not await _war_is_saved(run):
 		return
 	if not war.remember(message.get("same_war") == true):
 		return _problem("Your saved war couldn't be copied first, so nothing was started.")
-	told.emit({"m": "loading", "part": "map", "share": 0.1})
+	told.emit({"m": "loading", "part": "map", "share": 0.1, "why": _why_map()})
 	var words: String = _reader.words(_s.get("title", "")).left(80)
 	var away := [false]
 	var elsewhere := Callable()
@@ -740,8 +741,8 @@ func _take_level() -> void:
 # From empty ground to "ready".
 func _set_up(run: int) -> void:
 	_bring_in(_noted.from.engine.get("live", {}) if not _noted.is_empty() else {})
-	told.emit({"m": "loading", "part": "works", "share": 0.6})
-	var changed: Array = await land.lay(_s.map, _teams, func(share): told.emit({"m": "loading", "part": "works", "share": 0.6 + 0.2 * share}))
+	told.emit({"m": "loading", "part": "works", "share": 0.6, "why": _why_map()})
+	var changed: Array = await land.lay(_s.map, _teams, func(share): told.emit({"m": "loading", "part": "works", "share": 0.6 + 0.2 * share, "why": _why_map()}))
 	if run != _run:
 		return
 	if not field.is_open():
@@ -751,7 +752,9 @@ func _set_up(run: int) -> void:
 	for x in changed:
 		if x.why != "":
 			log_line.emit("map.%s: %s" % [x.id, x.why])
-	told.emit({"m": "loading", "part": "placing", "share": 0.8})
+	buildings.look_at_new_map()
+	_to_fall = _named_to_fall(_written, {}).keys()
+	told.emit({"m": "loading", "part": "placing", "share": 0.8, "why": _why_map()})
 	_empty_field()
 	var short := []
 	var engine_script = load_part.call("story/engine.gd")
@@ -3025,10 +3028,44 @@ static func winner_of(message: Dictionary, teams: Dictionary) -> int:
 	return teams.get(won, -1)
 
 
+## Why a new beginning can't have the ground that is there: "loaded", because nobody can tell what a loaded battle did to it,
+## "down", because something that the story needs was destroyed, or "" if it can.
+func again_needs_map() -> String:
+	if _loaded:
+		return "loaded"
+	if is_ == Is.IDLE or not _written.has("places"):
+		return ""
+	var falls := []
+	for place in _to_fall:
+		if not _written.places.has(place) or _moves(place):
+			falls.append(null)
+		else:
+			falls.append(_spot_of(place))
+	var places := []
+	for place in _written.places:
+		if not _moves(place) and not _area(place).is_empty():
+			places.append(_area(place))
+	return "down" if buildings.lost_since(falls, places) else ""
+
+
+# The places whose buildings the story brings down or asks about, as keys. A blank of an own step is no place that is known.
+func _named_to_fall(part: Variant, out: Dictionary) -> Dictionary:
+	if part is Dictionary:
+		for word in BUILDING_WORDS:
+			if part.get(word) is String:
+				out[part[word]] = true
+	if part is Dictionary or part is Array:
+		for inner in (part.values() if part is Dictionary else part):
+			_named_to_fall(inner, out)
+	return out
+
+
 # The same scenario from the start, on the ground that is already there.
 func _again(fresh := false) -> void:
-	if _loaded or fresh:
-		return _again_from_the_map()
+	var why := again_needs_map()
+	if why != "" or fresh:
+		return _again_from_the_map(why if why != "" else "wish")
+	_start.erase("why_map")
 	is_ = Is.LOADING
 	field.close_pause_menu()
 	_run += 1
@@ -3048,8 +3085,9 @@ func _again(fresh := false) -> void:
 
 
 # Craters go, and what was destroyed stands again. After loading it's the only way, because nobody can tell what the battle did to the ground.
-func _again_from_the_map() -> void:
+func _again_from_the_map(why: String) -> void:
 	var message := _start.duplicate()
+	message["why_map"] = why
 	message.erase("slot")
 	message.erase("notes")
 	message["m"] = "start"
@@ -3057,6 +3095,11 @@ func _again_from_the_map() -> void:
 	await _leave("again")
 	if is_ == Is.IDLE:
 		start(message)
+
+
+# For the loading screen: why a new beginning takes this long. Empty for any other start.
+func _why_map() -> String:
+	return str(_start.get("why_map", ""))
 
 
 func _leave(then: String) -> void:

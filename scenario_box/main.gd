@@ -244,8 +244,8 @@ func _begin_second(hand: Dictionary) -> void:
 			return wire):
 		return api.log_error("A part of The Scenario Box is missing or broken. Install it again.")
 	there.setup(battle, joining)
-	if not _let_mods_in(joining, there):
-		return api.log_error("A part of The Scenario Box is missing or broken. Install it again.")
+	if not _let_mods_in(joining, there):       # whoever needs one hears that it isn't there, everybody else can play
+		api.log_error("A part of The Scenario Box is missing or broken, the one for mods that play along. Install it again.")
 	there.signs = _part("online/gods_eye.gd").new()
 	there.signs.battle = battle
 	if hand.get("people") is Dictionary:       # with others

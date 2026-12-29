@@ -448,9 +448,11 @@ func _far_told(message: Dictionary) -> void:
 				get_tree().paused = false
 			_mods_beside()
 		"mod_saves":               # a mod over there reached a point at which it wants that
-			return companions.wants_save.emit()
+			companions.wants_save.emit()
+			return
 		"mod_goes":
-			return companions.wants_to_go.emit(message.to)
+			companions.wants_to_go.emit(message.to)
+			return
 		"problem":
 			# It couldn't be set up over there. The window goes back to the menu first, as in `_give_up`.
 			_more_to_play = {"m": "problem", "text": message.get("text", ""), "found": message.get("found", [])}

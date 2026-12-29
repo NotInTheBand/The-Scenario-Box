@@ -31,8 +31,7 @@ var way                              # mod_way.gd, while the way between windows
 func setup(battle_: Node) -> void:
 	battle = battle_
 	_saves = battle.saves
-	# The reader is large and comes later, so it is asked for when somebody joins.
-	_is_id = func(id) -> bool: return battle.load_part.call("format/reader.gd").is_mod_id(id)
+	_is_id = func(id) -> bool: return battle.load_part.call("format/reader.gd").is_mod_id(id)       # nobody needs the reader before the main menu
 
 
 ## From now on other mods find us, those that are there already and those that come later.

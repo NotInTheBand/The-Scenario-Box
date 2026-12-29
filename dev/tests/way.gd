@@ -1034,7 +1034,7 @@ func test_only_the_window_beside() -> void:
 	for i in 40:
 		_knock(503, "0011223344556677", [S.line.new_secret(), seal.hex_decode(), PackedByteArray(), secret.slice(1), secret + secret][i % 5])
 		_go(0.1)
-	_check("strangers get nowhere: %s" % [notes], battle.windows().is_empty() and battle._known.is_empty() and notes.filter(func(t): return "refused" in t).size() == 1)
+	_check("strangers get nowhere: %s" % [notes], battle.windows().is_empty() and battle._known.is_empty() and notes.filter(func(t): return "knocked" in t).size() == 1)
 	w.begin(null, true)
 	_go(1.5)
 	var me: Dictionary = battle.windows().values()[0] if battle.windows().size() == 1 else {}
@@ -1193,7 +1193,7 @@ func test_friend_and_own_window_in_a_second_program() -> void:
 	_knock(502, friend._token.hex_encode(), w._secret)      # the friend's connection with the host's secret: still only the friend, and not proven
 	_go(1.0)
 	_check("the leader stays one", battle.windows().values().filter(func(x): return x.leader).size() == 1)
-	_check("nobody was taken for a stranger: %s" % [notes], not notes.any(func(t): return "refused" in t))
+	_check("nobody was taken for a stranger: %s" % [notes], not notes.any(func(t): return "refused" in t or "knocked" in t))
 
 
 func test_out_of_the_list_for_a_moment() -> void:

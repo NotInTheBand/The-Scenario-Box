@@ -715,7 +715,7 @@ func _begin() -> void:
 func _look_at_own() -> void:
 	var seat := own_seat()
 	var side: String = _s.get("seats", {}).get(seat, {}).get("side", "")
-	var all := _groups.keys().filter(func(n: String) -> bool: return _groups[n].side == side or side == "" and may_lead(n, seat))
+	var all := _groups.keys().filter(func(n: String) -> bool: return _groups[n].side == side or side == "" and (is_above(seat) or may_lead(n, seat)))
 	# Those of others, or that the player only finds later, count only if there is nobody else.
 	var own := all.filter(func(n: String) -> bool: return may_lead(n, seat) or seat != "" and _groups[n].seat == seat)
 	for some in [own, all]:
@@ -896,6 +896,12 @@ func _spot_of(place: String) -> Array:
 # The same, for asking who is inside. Nobody is inside a path.
 func _area(place: String) -> Array:
 	return [] if _s.places.get(place, {}).has("path") else _spot_of(place)
+
+
+## Whether a spot lies in a place of the mission.
+func is_at(place: String, spot: Vector2) -> bool:
+	var area := _area(place)
+	return not area.is_empty() and spot.distance_to(Vector2(area[0].x, area[0].z)) <= area[1]
 
 
 func _moves(place: String) -> bool:
@@ -1639,7 +1645,7 @@ func _process(seconds: float) -> void:
 		return
 	if is_ == Is.READY:
 		return
-	if _engine != null and _s.get("colours") != "by_side":
+	if _engine != null and _s.get("colours") != "by_side" and not is_above(own_seat()):
 		shades.tick(seconds, func(u) -> bool: return not may_choose(u))
 	if get_tree().paused != _paused:
 		_paused = get_tree().paused
@@ -1755,9 +1761,14 @@ func may_choose(u) -> bool:
 ## So a host without a role, who only leads from above, can't take anybody's units in their own view.
 func may_lead(n: String, seat: String) -> bool:
 	var g: Dictionary = _groups[n]
-	if not _open_to_players(g):
+	if not _open_to_players(g) or is_above(seat):
 		return false
 	return g.seat in ["", seat] or not _start.has("others")
+
+
+## A role that belongs to no side, such as one made for Gods Eye View: whoever has it leads nobody in the ordinary way.
+func is_above(seat: String) -> bool:
+	return _s.get("seats", {}).has(seat) and str(_s.seats[seat].get("side", "")) == ""
 
 
 static func _open_to_players(g: Dictionary) -> bool:

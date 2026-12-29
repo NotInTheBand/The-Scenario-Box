@@ -293,6 +293,8 @@ func _steer(action: Dictionary) -> Dictionary:
 	if not _is_ready():
 		return _no_battle()
 	var n: String = action.event
+	if not events_of_the_scenario().has(n):
+		return {"ok": false, "why": "This trigger isn't there any more."}
 	var said := _title("events." + n)
 	var on := _is_on(n)
 	match action.a:

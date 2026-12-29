@@ -1102,7 +1102,7 @@ func _change_added(what: String, folder: String) -> void:
 # Scenarios that somebody put into the mods folder without unpacking them, or one folder too deep.
 func _waiting() -> Array:
 	var dirs = api.get_se().get("mod_search_dirs")
-	return shelf.waiting(dirs) if dirs is Array else []
+	return shelf.waiting(dirs, _from_mods()) if dirs is Array else []
 
 
 func _tell_waiting() -> void:

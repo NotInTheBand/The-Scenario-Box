@@ -457,6 +457,25 @@ func test_with_the_mods_folder() -> void:
 	same(s.waiting([mods]), [], "then nothing waits any more")
 
 
+## Whoever unpacks by hand often leaves the .zip beside the folder. That was told at every opening of the page, for ever.
+func test_nothing_waits_that_is_there_already() -> void:
+	var s := shelf()
+	var mods := HERE + "/mods"
+	copy(made("camp", "0.5"), mods + "/camp")
+	var from_mods := [{"folder": mods + "/camp", "name": "Camp"}]
+	DirAccess.copy_absolute(zipped(made("camp", "0.5")), mods + "/camp-0.5.zip")
+	same(s.waiting([mods], from_mods), [], "a .zip beside its own unpacked folder")
+	same(s.waiting([mods]), [mods + "/camp-0.5.zip"], "without the folder it waits")
+	DirAccess.copy_absolute(zipped(made("camp", "0.6")), mods + "/camp-0.6.zip")
+	same(s.waiting([mods], from_mods), [mods + "/camp-0.6.zip"], "and so does a newer one")
+	copy(made("hill", "0.1"), mods + "/hill-0.1/hill")
+	same(s.waiting([mods], from_mods + [{"folder": mods + "/hill-0.1/hill", "name": "Hill"}]), [mods + "/camp-0.6.zip"], "one that works although it lies too deep")
+	remove(mods)
+	DirAccess.make_dir_recursive_absolute(mods)
+	raw_zip(mods + "/The Scenario Box.zip", [["scenario_box/mod.json", "{\"id\": \"scenario_box\"}"], ["scenario_box/main.gd", "x"]] + plain_pack("night", "scenario_box/examples/night/"))
+	same(s.waiting([mods]), [], "the Box's own download")
+
+
 func test_what_is_missing_or_too_new() -> void:
 	var s := shelf()
 	var folder := made("camp", "0.3", "Ann", {"needs_box": "99.0", "pages": {"winter": 57}})

@@ -107,7 +107,9 @@ func is_added(folder: String) -> bool:
 
 
 ## Scenarios in the mods folders that don't work there yet: still packed, or one folder too deep. Gives their paths.
-func waiting(dirs: Array) -> Array:
+## `from_mods` as in `places`: whoever unpacks a .zip by hand often leaves it lying beside the folder, and nothing waits then.
+func waiting(dirs: Array, from_mods := []) -> Array:
+	var here_already := places(from_mods).map(func(place): return card(place.folder).merged({"at": place.folder.trim_suffix("/").get_file()}))
 	var out := []
 	var looked := 0
 	for d in dirs:
@@ -117,7 +119,7 @@ func waiting(dirs: Array) -> Array:
 		for n in dir.get_files():
 			if n.get_extension().to_lower() == "zip" and looked < MOST_WAITING:
 				looked += 1
-				if _is_scenario_zip(str(d).path_join(n)):
+				if _is_scenario_zip(str(d).path_join(n), here_already):
 					out.append(str(d).path_join(n))
 		for n in dir.get_directories():
 			var here: String = str(d).path_join(n)
@@ -125,18 +127,19 @@ func waiting(dirs: Array) -> Array:
 				continue
 			for inside in Array(DirAccess.get_directories_at(here)).slice(0, MOST_WAITING):
 				var one := here.path_join(inside)
-				if FileAccess.file_exists(one.path_join("pack.json")) and FileAccess.file_exists(one.path_join("mod.json")) and not _is_here(card(one)):
+				if FileAccess.file_exists(one.path_join("pack.json")) and FileAccess.file_exists(one.path_join("mod.json")) and not _is_here(card(one), here_already):
 					out.append(one)
 	return out
 
 
 # Looks only at the list and the one small file, and only again when the .zip was changed.
-func _is_scenario_zip(path: String) -> bool:
+func _is_scenario_zip(path: String, here_already: Array) -> bool:
 	var when := FileAccess.get_modified_time(path)
 	if _waiting_known.get(path, [0])[0] != when:
 		var cards := []
 		var zip = load_part.call("share/unzip.gd").new()
-		if zip.open(path):
+		# The packs inside of the Box's own download came with it.
+		if zip.open(path) and _box_in({"names": zip.names, "read": zip.bytes}) == "none":
 			for n in zip.names:
 				var mod: String = n.get_base_dir().path_join("mod.json")
 				if n.get_file() == "pack.json" and zip.names.get(mod, MOST_CARD + 1) <= MOST_CARD:
@@ -147,13 +150,12 @@ func _is_scenario_zip(path: String) -> bool:
 						break
 			zip.close()
 		_waiting_known[path] = [when, cards]
-	return _waiting_known[path][1].any(func(c): return not _is_here(c))
+	return _waiting_known[path][1].any(func(c): return not _is_here(c, here_already))
 
 
-func _is_here(c: Dictionary) -> bool:
-	return ids().any(func(id):
-		var has := card("%s/added/%s" % [home, id])
-		return (has.id == c.id or id == c.id) and load_part.call("share/versions.gd").compare(c.version, has.version) <= 0)
+func _is_here(c: Dictionary, here_already: Array) -> bool:
+	return here_already.any(func(has):
+		return (has.id == c.id or has.at == c.id) and load_part.call("share/versions.gd").compare(c.version, has.version) <= 0)
 
 
 # --- Looking at something new

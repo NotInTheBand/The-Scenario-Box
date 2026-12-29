@@ -120,7 +120,7 @@ func _two_processes() -> void:
 	_check("the friend's window begins, and no battle: %s" % [here.heard], here.heard == ["window far"] and not guest.battle.is_on())
 	var said := _ask(guest, "try.this", [host, guest])
 	_check("their request arrives with their number: %s" % [said], said.get("text") == "1 Ben try.this")
-	_check("the number leads back to the person", host.person(1, [700]) == 700 and host.person(2, [700]) == 0)
+	_check("the number leads back to the person", host.person(1) == 700 and host.person(2) == 0)
 	host.end()
 	for i in 5:
 		guest.tick(0.05)

@@ -9,6 +9,8 @@ var _mode                            # gods_eye/mode.gd
 var _desk
 var _gate
 var _pieces: GDScript
+var _absent                          # absent.gd: how long somebody who dropped out is waited for
+var _clock := 0.0                    # of the battle, at the last frame
 var _way                             # way_battle.gd
 
 
@@ -19,10 +21,15 @@ func setup(mode, load_part: Callable) -> bool:
 	var gate = load_part.call("gods_eye/gate.gd")
 	var parcel = load_part.call("send/parcel.gd")
 	var actions = load_part.call("gods_eye/actions.gd")
-	if _pieces == null or gate == null or parcel == null or actions == null:
+	var absent = load_part.call("gods_eye/absent.gd")
+	if _pieces == null or gate == null or absent == null or parcel == null or actions == null:
 		return false
 	_gate = gate.new()
 	_gate.setup(actions, parcel.shown, mode.battle.scenario)
+	_absent = absent.new()
+	_absent.lost.connect(_lost)
+	if "waits" in _desk:
+		_desk.waits = _absent.waits
 	_desk.clean = parcel.shown
 	_desk.told.connect(_told)
 	_desk.changed.connect(_changed)
@@ -32,6 +39,10 @@ func setup(mode, load_part: Callable) -> bool:
 func battle_begins(way, _scenario: Dictionary) -> void:
 	_way = way
 	_gate.begin()
+	_absent.begin()
+	_clock = _mode.battle.time()
+	way.went.connect(_absent.went)
+	way.came.connect(_absent.came)
 	_desk.by_number = func(number: int): return way.wire.unit(number) if way.wire != null else null
 	way.door("eye", _hear)
 	way.put_board("eye", {"from": _board, "may": _desk.may, "every": 0.25})
@@ -41,13 +52,19 @@ func battle_begins(way, _scenario: Dictionary) -> void:
 
 func battle_ends() -> void:
 	_desk.all_out()
+	_way.went.disconnect(_absent.went)
+	_way.came.disconnect(_absent.came)
 	_way = null
 
 
 ## In every frame.
 func tick(seconds: float) -> void:
-	if _way != null:
-		_gate.tick(seconds)
+	if _way == null:
+		return
+	_gate.tick(seconds)
+	var now: float = _mode.battle.time()
+	_absent.tick(now - _clock)           # stands still in a pause
+	_clock = now
 
 
 # Our own window is the leader's or isn't there, and pays nothing. Everybody else has a purse of the battle's time.
@@ -114,6 +131,10 @@ func _mine(who: Dictionary) -> Dictionary:
 func _told(who: int, message: Dictionary) -> void:
 	if _way != null:
 		_way.tell(who, "eye." + str(message.m), message)
+
+
+func _lost(who: int) -> void:
+	_desk.lost(who, "You were away for too long.")
 
 
 func _changed() -> void:

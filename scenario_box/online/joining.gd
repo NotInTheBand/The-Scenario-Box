@@ -107,13 +107,5 @@ func tick(seconds: float) -> void:
 
 
 ## How somebody is known outside of the way (their id in `who_is`), by their number in the battle. 0 for nobody.
-func person(who: int, ids: Array) -> int:
-	if battle == null:
-		return 0
-	if battle.has_method("person"):
-		return battle.person(who)
-	var there: Dictionary = battle.windows().get(who, {})           # until way_battle.gd can say it itself. Two without a role look the same
-	for id in ids:
-		if there.get("seat", "") != "" and battle.who_is.call(id, false).get("seat") == there.seat:
-			return id
-	return 0
+func person(who: int) -> int:
+	return battle.person(who) if battle != null else 0

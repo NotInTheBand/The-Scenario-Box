@@ -182,7 +182,8 @@ func _add_way(load_part: Callable, wire: GDScript) -> bool:
 		return false
 	made.log_line = log_line.emit
 	joining = made
-	person_of = func(who: int) -> int: return joining.person(who, story.present().keys()) if joining != null else 0
+	carrier.spent = made.battle.spent    # one limit for all that is ours, mods included
+	person_of = func(who: int) -> int: return joining.person(who) if joining != null else 0
 	return true
 
 

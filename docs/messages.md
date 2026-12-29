@@ -214,7 +214,7 @@ The engine has no part in these.
 
 | Screens say | | Game layer says | |
 | --- | --- | --- | --- |
-| `start` | `pack`, `scenario`, `seat`, perhaps `chosen` (what was picked inside of the roles, as value and word, and `difficulty`), and for tests `stage`, `seed`, `test`. `main.gd` adds `reader`: the pack as it was checked, so that nothing is read a second time. From the editor that is the open scenario, which may not be in a file | `loading` | `part`: `"checking"`, `"map"`, `"players"` (with others: waiting for them), `"works"`, `"placing"`; `share` from 0 to 1 |
+| `start` | `pack`, `scenario`, `seat`, perhaps `chosen` (what was picked inside of the roles, as value and word, and `difficulty`), and for tests `stage`, `seed`, `test`. `main.gd` adds `reader`: the pack as it was checked, so that nothing is read a second time. From the editor that is the open scenario, which may not be in a file | `loading` | `part`: `"checking"`, `"map"`, `"players"` (with others: waiting for them), `"second"` (a second program starts first), `"works"`, `"placing"`; `share` from 0 to 1 |
 | `begin` | The briefing was read. The clock starts when all are ready | `ready` | Everything stands still. Show the briefing, which is in the scenario |
 | `pause` | `on` | `paused` | `on` |
 | `again` | The same scenario from the start, on the same ground. With `fresh: true` the map is built anew first. With `level` (`"easy"`, `"normal"`) on another difficulty | `left` | Everything is cleaned up. Show the page that `leave` or `again` asked for |

@@ -100,6 +100,13 @@ func news(eye: Dictionary, is_host: bool) -> void:
 		_say(look.say("eye.got" if _has else "eye.lost" if eye.in_match == "on" else "eye.lost.yes", {"who": host, "key": key_name}), look.GOOD if _has else look.WARN)
 
 
+## They have opened it, so nobody has to tell them any more that they can.
+func opened() -> void:
+	if _state == "note" and _has:
+		_state = ""
+		_fill()
+
+
 # Those who would have it now and didn't before.
 func _new_ones(eye: Dictionary) -> Array:
 	return eye.get("who", []).filter(func(w): return w.named and not w.on) if eye.get("more", false) else []

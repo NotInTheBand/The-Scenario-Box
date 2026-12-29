@@ -1403,6 +1403,8 @@ func _told(message: Dictionary) -> void:
 			return
 	if message.m == "end" and _was_helped():
 		message = message.merged({"helped": true})
+		if online != null and online.is_playing() and not online.helped_by().is_empty():
+			message["helped_by"] = online.helped_by()
 	if not online.pass_on(message, str(_playing.get("seat", "")), battle.scenario().get("seats", {})):
 		return
 	if not screens.show(message.merged(own)) and not _unknown.has(message.m):

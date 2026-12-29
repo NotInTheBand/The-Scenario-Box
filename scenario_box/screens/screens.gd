@@ -1001,6 +1001,12 @@ func offer_eye(why: String) -> void:
 		_eye.offer(why)
 
 
+## This player has opened it in somebody else's match.
+func eye_opened() -> void:
+	if _eye != null:
+		_eye.opened()
+
+
 ## Who has it in this match: for the host to change, for the others what they agreed to.
 func eye_card() -> void:
 	if _eye != null:

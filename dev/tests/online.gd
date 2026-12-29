@@ -975,6 +975,13 @@ func test_eye_for_a_player() -> void:
 
 
 func test_eye_for_a_role() -> void:
+	# The checker still refuses a word that isn't built to its end ("soon"). Here it counts already, only in this test.
+	var word: Dictionary = words.parts.seats.fields.get("gods_eye", {}); var soon = word.get("soon"); word.erase("soon")
+	_eye_for_a_role()
+	if soon != null: word["soon"] = soon
+
+
+func _eye_for_a_role() -> void:
 	var god := {"god": {"side": "west", "name": "God", "gods_eye": ["units", "messages"]}, "voss": {"side": "east", "name": "Colonel Voss"}}
 	var all_ := ridge(["Oskar", "Ines"], god); var h: Computer = all_[0]; var o: Computer = all_[1]; var i: Computer = all_[2]
 	for c in all_: c.room.eye_role = part("gods_eye/rights.gd").of_role
@@ -1037,6 +1044,57 @@ func test_eye_role_from_above() -> void:
 	eye.begin(god, "a"); eye.tick_guest(0.1); var below: int = eye.battle.shades.looks
 	eye.begin(god, "god"); eye.tick_guest(0.1)
 	is_true(below == 1 and eye.battle.shades.looks == 1, "from above no unit has the colour of somebody else's")
+
+
+# With the desk of a battle that others use, too: who is up there, who changed something, and from whom it is taken.
+func test_eye_desk_of_others() -> void:
+	var o: Node = part("online/online.gd").new(); var mode := ModeWithDesk.new()
+	var signs := []
+	o.room = {"parcels": part("send/parcel.gd")}
+	o.story = StoryNoted.new(); o.story.signs = signs
+	o.eye = part("online/gods_eye.gd").new(); o.eye.story = o.story
+	o.eye.host_name = func() -> String: return "Mira"
+	o.eye.name_of = func(id: int) -> String: return {22: "Oskar", 33: "Tariq"}[id]
+	o._eye_mode = mode
+	o._eye_showed(true)
+	is_true(signs.back().on and not signs.back().has("names"), "without a way to know people it is the host, as today")
+	mode.open = false; o.number_in_battle = func(id: int) -> int: return {22: 1, 33: -1}[id]
+	mode.desk.up = [1]; o._eye_showed(true)
+	is_true(signs.back().get("names") == ["Oskar"], "a friend is up there, and the host isn't: %s" % [signs.back()])
+	is_true(o.helped_by().is_empty(), "nobody has changed anything yet")
+	mode.desk.changed_by = {0: true}
+	is_true(o.helped_by().is_empty(), "the host alone is named as before")
+	mode.desk.changed_by = {0: true, 1: true}
+	is_true(o.helped_by() == ["Mira", "Player 1"], "all who changed something: %s" % [o.helped_by()])
+	mode.desk.up = []; o._eye_showed(false)
+	is_true(not signs.back().on, "and down again")
+	o._eye_is_lost(33); o._eye_is_lost(0); o._eye_is_lost(22)
+	is_true(mode.desk.gone == [1], "only whoever is in the battle loses what they led: %s" % [mode.desk.gone])
+	mode.free(); is_true(o.helped_by().is_empty(), "nor does it trip when the mode is gone")
+	o.free()
+
+
+class ModeWithDesk extends Node:
+	var open := true
+	var used := false
+	var desk := DeskNoted.new()
+	func is_open() -> bool: return open
+
+
+class DeskNoted extends RefCounted:
+	var up := []
+	var gone := []
+	var changed_by := {}
+	var name_of := func(who: int) -> String: return "Player %d" % who
+	func is_in(who: int) -> bool: return who in up
+	func lost(who: int, _why := "") -> void: gone.append(who)
+
+
+class StoryNoted extends RefCounted:
+	var signs := []
+	func tells() -> bool: return true
+	func present() -> Dictionary: return {22: "a", 33: "b"}
+	func pass_on(message: Dictionary) -> void: signs.append(message)
 
 
 class ShadesNoted extends RefCounted:

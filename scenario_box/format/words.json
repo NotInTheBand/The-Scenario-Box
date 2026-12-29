@@ -1430,6 +1430,8 @@
         "weak": {"kind": "text", "says": "What the player has to watch out for. Up to 300 letters."},
         "if_empty": {"kind": "ai|leave_out|seat", "says": "When nobody has the role: `ai` leads its groups, `leave_out` takes them out, or another role gets them. Left out: the player on the side whose role has the fewest groups gets them."},
         "choices": {"kind": "{name: choice}", "says": "Up to 3 things the player picks inside of the role. Each has a `name`, a `value` of the type `word` that gets the answer before the battle, and `of`: the same words as in the value, each with a `name` and perhaps `about`. What the value has as `start` counts when nothing is picked. A group with `\"with\": {\"brings\": \"medic\"}` is only there after that answer, and events can ask for the value."},
+        "gods_eye": {"kind": "yes|[part, ...]", "says": "Whoever has this role changes the running battle in Gods Eye View: `\"yes\"`, or a list of parts as in [Gods Eye View](#gods-eye-view). For them it goes before `gods_eye` of the scenario, so `\"gods_eye\": \"no\"` there and a role with it here gives it to this role alone.", "soon": true},
+        "host": {"kind": "yes_no", "says": "The role is meant for the host of a lobby: they get it first, and the others only from them. At most one role.", "usual": false, "soon": true},
         "join_late": {"kind": "never|back|free", "says": "Who may come in once the battle runs.", "soon": true}
       },
       "example": {"riker": {"side": "west", "name": "Commander Riker", "kind": "Character", "about": "He held this ridge last winter and lost it.", "troops": "Two rifle squads and what he brings", "strong": "Holding ground", "weak": "Armour", "if_empty": "ai",

@@ -614,6 +614,7 @@ func _eye_for_others_in_battle(none: Dictionary) -> void:
 	_nothing_cut()
 	_check("asked about somebody new", _shows("Mira would like to give Gods Eye View to Oskar, too.") and _shows("Oskar (you)") and _shows(words["eye_sign.silence_more"]))
 	said.clear()
+	screens._eye._asked_at -= 2000          # they have had time to read it
 	_press_on("eye_yes")
 	_check("with a yes to just that", said == [{"m": "eye_answer", "yes": true, "to": "6.truck"}])
 	eye = eye.merged({"in_match": "on", "more": false, "mine": "yes", "who": [_has_it(1, "Oskar", {"me": true}), who[1]]}, true)
@@ -691,6 +692,11 @@ func _eye_in_battle() -> void:
 	_nothing_cut()
 	_check("asked in the middle of a battle, with what it is about", _shows("Mira would like to change this battle from above.") and _shows(words["together.eye.does.units"]) and _shows("Mira also plays for East") and get_viewport().gui_get_focus_owner() == null)
 	said.clear()
+	screens._eye._asked_at = Time.get_ticks_msec()
+	await _key(KEY_F7)
+	_press_on("eye_yes")
+	_check("a press in the first second isn't an answer", said.is_empty() and _button("eye_yes") != null)
+	screens._eye._asked_at -= 2000          # they have had time to read it
 	await _key(KEY_F7)
 	_check("the key says yes, once", said == [{"m": "eye_answer", "yes": true, "to": "4.truck"}] and _button("eye_yes") == null)
 	screens.tell_eye(asked.merged({"mine": "yes"}, true), false)
@@ -738,6 +744,7 @@ func _eye_in_battle() -> void:
 	_press_on("eye_keep")
 	screens.tell_eye(asked, false)
 	said.clear()
+	screens._eye._asked_at -= 2000          # they have had time to read it
 	_press_on("eye_no")
 	_check("or no", said == [{"m": "eye_answer", "yes": false}])
 	screens.tell_eye(on, false)
@@ -746,6 +753,7 @@ func _eye_in_battle() -> void:
 	await _shot("32-eye-asked-ai")
 	_nothing_cut()
 	_check("asked for an AI on top, and what a no means", _shows(words["eye_sign.ask_more"].format({"host": "Mira"})) and _shows(words["together.eye.does.commander"]) and _shows(words["eye_sign.silence_more"]) and _shows(words["together.eye.part.triggers"]))
+	screens._eye._asked_at -= 2000          # they have had time to read it
 	_press_on("eye_no")
 	screens.tell_eye(on, false)
 	await _eye_for_others_in_battle(none)

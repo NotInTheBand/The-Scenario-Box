@@ -835,8 +835,9 @@ func test_eye_a_friend_right_after_a_yes() -> void:
 	h.room.start(); meeting.state = "ready"; o.room.match_open(); pass_time(2.0)
 	is_true(h.room.ask_eye([]) == "", "the host asks in the battle"); pass_time(1.0)
 	o.room.answer_eye(true); pass_time(1.0)
-	is_true(told_why(h) == "", "everybody said yes")
-	is_true(h.room.give_eye(number_in(h, "Oskar"), true) == "", "a friend can be named at once"); pass_time(1.0)
+	is_true(told_why(h) == "" and h.room.give_eye(number_in(h, "Oskar"), true) != "", "everybody said yes, and nobody is asked twice in a breath")
+	pass_time(6.0)
+	is_true(h.room.give_eye(number_in(h, "Oskar"), true) == "", "a friend can be named soon"); pass_time(1.0)
 	is_true(o.room.view().eye.in_match == "asked" and o.room.view().eye.mine == "", "and is asked about")
 	o.room.answer_eye(false); pass_time(1.0)
 	is_true(told_why(h) == "" and h.room.give_eye(number_in(h, "Oskar"), true) != "", "after a no the host has to wait, and keeps what they had")
@@ -1061,6 +1062,18 @@ func test_eye_goes_on_to_the_next_map() -> void:
 	is_true(h.room.eye.answer_of(2) == "yes", "from there on again")
 	h.room.give_eye(number_in(h, "Mira"), false); h.room.want_eye(["units"]); pass_time(1.0)
 	is_true("valley" in meeting.data.sbx_eye and h.room.eye.answer_of(2) == "", "what changes afterwards is asked for the new map: %s" % [meeting.data.sbx_eye])
+	# Somebody less needs no new yes, and what was taken stays taken. Whoever is new has said nothing yet, so it is off.
+	h.room.want_eye(["units", "control"]); h.room.give_eye(number_in(h, "Mira"), true); pass_time(1.0)
+	o.room.set_ready(true, true); pass_time(1.0)
+	asked = meeting.data.sbx_eye
+	h.room._eye_say[HOST] = false
+	on_to(h, folder, "valley", {HOST: h.room.seat_of(HOST), 2: h.room.seat_of(2)})
+	is_true(meeting.data.sbx_eye == asked and h.room.eye.answer_of(2) == "yes" and not eye_of(o, "Mira").on and eye_of(o, "Oskar").on, "somebody less needs no new yes")
+	on_to(h, folder, "ridge", {HOST: h.room.seat_of(HOST), 2: h.room.seat_of(2)}); pass_time(1.0)
+	is_true(not eye_of(o, "Mira").on and h.room.eye.answer_of(2) == "yes", "and what was taken stays taken on the map after it")
+	var i := computer(3, "Ines"); i.packs = [folder]; i.room.others_too = true; come_in(i, "Ines"); pass_time(4.0)
+	on_to(h, folder, "valley", {HOST: h.room.seat_of(HOST), 2: h.room.seat_of(2)}); pass_time(2.0)
+	is_true(h.room.eye.answer_of(3) == "" and h.room.eye.why_not({2: "Oskar", 3: "Ines"}, 2) != "", "somebody new has agreed to nothing, so it waits for them")
 	meeting.data.sbx_trip = "1"
 	is_true(o.room.view().travels, "the others read that it goes on by itself")
 

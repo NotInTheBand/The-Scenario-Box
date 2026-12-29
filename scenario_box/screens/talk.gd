@@ -27,6 +27,15 @@ const KEY := KEY_F6
 
 ## Whoever sits here has a role without a side, so the goals are those of the players. Set before the talk is on the screen.
 var theirs := false
+## How far up from the lower edge something else stands: the orders of Gods Eye View. What people say and ask stands above it.
+var taken_below := 0.0:
+	set(value):
+		if value != taken_below:
+			taken_below = value
+			if is_instance_valid(_bottom):
+				_bottom.offset_top = -_lift()
+				_bottom.offset_bottom = -_lift()
+				_make_room.call_deferred()
 ## Something else stands where the goals are: the panels of Gods Eye View, which have a list of the goals themselves.
 var covered := false:
 	set(value):
@@ -104,8 +113,8 @@ func _ready() -> void:
 	_bottom.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_bottom.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_bottom.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_bottom.offset_top = -LIFT
-	_bottom.offset_bottom = -LIFT
+	_bottom.offset_top = -_lift()
+	_bottom.offset_bottom = -_lift()
 	_bottom.custom_minimum_size.x = minf(WIDE * (1.0 + (look.big - 1.0) * 0.45), get_viewport().get_visible_rect().size.x - 40.0)
 	_bottom.minimum_size_changed.connect(func() -> void: _make_room.call_deferred())
 	_root.add_child(_bottom)
@@ -119,7 +128,7 @@ func _make_room() -> void:
 		return
 	_making_room = true
 	while is_inside_tree() and is_instance_valid(_line) and is_instance_valid(_ask):
-		var room := get_viewport().get_visible_rect().size.y - LIFT - 10.0
+		var room := get_viewport().get_visible_rect().size.y - _lift() - 10.0
 		if _bottom.get_combined_minimum_size().y <= room:
 			break
 		if _line_words.get_theme_font_size("font_size") > 15:
@@ -133,6 +142,10 @@ func _make_room() -> void:
 		await get_tree().process_frame
 		await get_tree().process_frame
 	_making_room = false
+
+
+func _lift() -> float:
+	return maxf(LIFT, taken_below)
 
 
 func _add_goals_box() -> void:
@@ -864,7 +877,7 @@ func places() -> Array[Rect2]:
 	if _most.has_area() and not covered:
 		out.append(_most)
 	var wide := _bottom.custom_minimum_size.x
-	out.append(Rect2((on.x - wide) / 2.0, on.y - LIFT - SPEAKS_HIGH, wide, SPEAKS_HIGH))
+	out.append(Rect2((on.x - wide) / 2.0, on.y - _lift() - SPEAKS_HIGH, wide, SPEAKS_HIGH))
 	return out
 
 

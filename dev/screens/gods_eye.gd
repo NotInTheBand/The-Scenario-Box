@@ -670,7 +670,13 @@ func _question() -> void:
 	await _wait(0.1)
 	_check("one that comes later is only a line", screens._talk._notice != null and screens._talk._notice.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text == "The players read: Two Sides") and screens._talk._card == null)
 	screens.show({"m": "ask", "ask": 1, "text": "Blow the bridge?", "choices": ["Yes", "No"], "default": 1, "until": 40.0, "seats": ["first"]})
+	panel.covers_bottom.connect(screens.bottom_is_taken)
+	panel.hand.choose(["alpha"])
+	await _wait(0.4)
+	var answers_at: Array = screens._talk._choices.map(func(b: Button) -> Rect2: return b.get_global_rect())
+	_check("the orders cover no answer", not panel.desk.bar._order_buttons.is_empty() and panel.desk.bar._order_buttons.all(func(b) -> bool: return answers_at.all(func(a: Rect2) -> bool: return not a.intersects(b.get_global_rect()))) and answers_at.all(func(a: Rect2) -> bool: return a.position.y > 0.0))
 	await _shot("12-question")
+	panel.hand.choose([])
 	var answers := []
 	screens.said.connect(func(m: Dictionary) -> void: answers.append(m))
 	var before := closed

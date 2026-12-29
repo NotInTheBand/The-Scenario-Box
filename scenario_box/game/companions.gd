@@ -196,7 +196,7 @@ func names() -> Dictionary:
 
 ## Whether requests and boards can be used in this battle.
 func has_way() -> bool:
-	return is_open() and way != null
+	return is_open() and way != null and way.has_an_end()
 
 
 ## In a window: asks the mod's `asked(who, verb, with, ticket)` where the battle is. `done(answer)` comes exactly once, never at once.

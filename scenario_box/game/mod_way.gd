@@ -129,6 +129,11 @@ func _say_soon() -> void:
 			one[0].call(one[1])
 
 
+## Whether the way has begun here, for the battle or for a window.
+func has_an_end() -> bool:
+	return battle != null or window != null
+
+
 ## In every frame, also while the battle is paused.
 func tick(seconds: float) -> void:
 	_say_soon()

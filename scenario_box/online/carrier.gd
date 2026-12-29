@@ -26,6 +26,7 @@ var wire                             # game/wire.gd
 var mods                             # game/companions.gd
 var present: Callable                # () -> {Steam number: seat}, who is in the battle, on the host
 var name_of: Callable                # (Steam number) -> name
+var names := Callable()              # () -> {seat: name}, everybody in the match
 var log_line := Callable()
 
 var _on := false

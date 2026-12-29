@@ -108,6 +108,7 @@ And the door has:
 | `send(id, who, bytes, sure = true) -> bool` | Sends a `PackedByteArray`. `sure`: it arrives, and in order. With `false` it may be lost, and nothing older ever comes after something newer: right for a picture that is sent again in a moment. `false` as the answer means that nothing was sent: nobody is there, or it is too much for now. Keep it and try again |
 | `drop(id, who)` | Doesn't talk with them any more in this match, for example because they have another version of your mod. They stay in the battle |
 | `players(id)` | Those you can talk with now: `[{"who", "seat", "name"}]` |
+| `names()` | Every role that somebody has in this match, your own player's too, with the name for the screen: `{"medic": "Kim"}`. The same on every computer, and `{}` alone. Whoever leaves is gone from it, so ask again when you draw. Never save or send these names |
 | `match_number(man) -> int` | The number that a man or vehicle has on every computer of this match, 0 without one. The host sends it, a guest looks it up. It isn't the number of `number(man)`, and it means nothing in a save |
 | `by_match_number(n)` | The man or vehicle with that number, or null. On a guest's computer he can come a moment later than his number, so ask again |
 

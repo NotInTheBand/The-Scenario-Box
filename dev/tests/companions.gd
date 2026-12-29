@@ -263,6 +263,7 @@ class Carrier:
 		func unit(n: int) -> Object: return self if n == 8 else null
 	var wire := Wire.new()
 	var did := []
+	var names := func() -> Dictionary: return {"a": "A", "b": "B"}
 	func send(id: String, who: int, bytes: PackedByteArray, sure: bool) -> bool: did.append([id, who, bytes.size(), sure]); return true
 	func drop(id: String, who: int) -> void: did.append(["drop", id, who])
 	func players(_id: String) -> Array: return [{"who": 1, "seat": "a", "name": "A"}]
@@ -283,7 +284,7 @@ class Guest extends RefCounted:
 func test_talking() -> void:
 	var x := PackedByteArray([1])
 	var c := Carrier.new()
-	check(not box.send("zoo", 1, x) and box.players("zoo") == [] and box.match_number(c) == 0 and box.by_match_number(8) == null, "alone, nobody is there")
+	check(not box.send("zoo", 1, x) and box.players("zoo") == [] and box.names() == {} and box.match_number(c) == 0 and box.by_match_number(8) == null, "alone, nobody is there")
 	box.drop("zoo", 1)
 	box.carrier = c
 	var zoo := Guest.new()
@@ -297,6 +298,9 @@ func test_talking() -> void:
 	box.drop("zoo", 3); box.drop("friend", 3)
 	check(c.did == [["zoo", 0, 1, true], ["zoo", 0, 1, false], ["drop", "zoo", 3]], "handed on: %s" % [c.did])
 	check(box.match_number(c) == 8 and box.by_match_number(8) == c.wire, "numbers for all computers")
+	check(box.names() == {"a": "A", "b": "B"}, "names of everybody")
+	c.names = Callable()
+	check(box.names() == {}, "no lobby, no names")
 	box.tell("zoo", "came", [0, x]); box.tell("friend", "came", [0, x]); box.tell("zoo", "joined", [0, "", ""])
 	check(zoo.heard.slice(1) == [[0, x]], "heard, and nothing it doesn't have")
 	box.left()

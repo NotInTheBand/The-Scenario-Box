@@ -5,5 +5,6 @@
 	"author": "NotInTheBand",
 	"description": "Build, play and share scenarios and campaigns. Adds Scenarios to the main menu.",
 	"entry": "main.gd",
+	"requires": ["dismount"],
 	"lobby_parts": {"gods_eye": {"name": "Gods Eye View", "kind": "host"}}
 }

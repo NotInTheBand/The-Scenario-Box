@@ -82,6 +82,7 @@ def short_list(words):
     rest = "\n".join(words_page.rest(words))
     rest = rest[:rest.index("## Limits")]
     rest = rest.replace("\n".join(words_page.map_part(words)), "")       # they are on the page about maps
+    rest = rest.replace("\n".join(words_page.vehicle_part(words)), "")   # one line in the table of fields says it
     rest = "\n".join(l for l in rest.split("\n") if not l.startswith(("- **Protection", "- **Skill", "- **Temper", "- **Sign:", "- **How people talk", "- **Noise:")))       # they stand with the people
     rest = rest.replace("\n## ", "\n### ").replace("## Goals", "### Goals", 1)
     if "unit_types" in words:

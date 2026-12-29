@@ -12,7 +12,7 @@ signal covers_bottom(up_to: float)     # the same at its lower edge
 signal wants_list()                    # the leader wants to see who has Gods Eye View
 signal said(message: Dictionary)       # for mode.hear: act, chosen, hold, go, keys, hands, meanwhile, inside, window, close
 
-const FILES := ["kit", "hand", "desk", "second", "bring", "here", "chosen", "tell", "bar", "help", "ground", "calls", "commander", "mission"]
+const FILES := ["kit", "hand", "desk", "second", "bring", "here", "chosen", "tell", "bar", "help", "ground", "calls", "commander", "mission", "allowance"]
 const TOP := 70.0                      # where a single line stands
 ## These can't be taken back, so the line about them offers no undo: it would take back something else.
 const FOR_GOOD := ["do", "say", "heal", "kill", "run", "time", "keep"]
@@ -38,6 +38,7 @@ var _why: Control                      # one line after it closed, or didn't ope
 var spots := []                       # places of a trigger that is being made
 var _memory := {}                      # what the host used last, for the next time in this game
 var _number := 0
+var _where := []                       # the places shown for what is in the hand
 var _land := {}
 var _for_good := {}                    # the numbers of such actions that are under way
 var _brings := {}                      # the numbers of actions that bring somebody in
@@ -124,6 +125,11 @@ func make_kit() -> RefCounted:
 	made.has_triggers = _scripts.triggers is GDScript
 	made.signs = load_part.call("screens/editor/symbols.gd").new()
 	made.signs.look = look
+	made.allowance = _scripts.allowance.new()
+	made.allowance.rules = load_part.call("gods_eye/limits.gd")
+	made.allowance.look = look
+	made.allowance.kind_name = made.kind_name
+	made.allowance.count_unit = made.count_unit
 	return made
 
 
@@ -214,6 +220,7 @@ func _close() -> void:
 	_for_good = {}
 	_brings = {}
 	_made = []
+	_where = []
 	_land = {}
 	_by = null
 	# These two hold each other.
@@ -273,6 +280,11 @@ func say_on(message: Dictionary, by: Control = null) -> void:
 		"choose":
 			hand.choose(message.who, message.get("more", false))
 		"act":
+			# What a mission doesn't give isn't asked for. The battle looks at it again in any case.
+			var no: Dictionary = _kit.allowance.check(message.action) if _kit != null else {}
+			var why: String = no.get("why", "") if no.get("why", "") != "" else no.get("where", "")
+			if why != "":
+				return _tell({"ok": false, "why": why})
 			_number += 1
 			if message.action.get("a") in ["place", "copy", "arrive"]:
 				_brings[_number] = message.action.a
@@ -361,11 +373,20 @@ func _show_all() -> void:
 		if _holds:
 			for d in _desks():
 				d.hand_is_full()
+	_show_where()
 	if picture.is_empty():
 		return
 	if desk != null:
 		desk.show_picture(picture)
 	_show_second_now()
+
+
+# Where a mission allows what is in the hand, as long as it is there.
+func _show_where() -> void:
+	var now: Array = _kit.allowance.places_for(hand.would(null))
+	if now != _where:
+		_where = now
+		say_on({"m": "spots", "of": now})
 
 
 func _show_second_now() -> void:
@@ -393,6 +414,12 @@ func _look_whether_it_fits() -> void:
 	var fits := {}
 	if hand.held.get("a") == "place" and hand.pointed.get("at") is Array and _kit.units != null and _kit.units.has_method("fits"):
 		fits = _kit.units.fits(hand.held.units, hand.held.side, hand.pointed.at)
+	if _kit.allowance.is_on() and not hand.held.is_empty():
+		var now: Dictionary = _kit.allowance.check(hand.would(hand.pointed.get("at")))
+		if now.why != "" or now.where != "":
+			fits = {"ok": false, "why": now.why if now.why != "" else now.where}
+		elif fits.get("ok", true):
+			fits["note"] = " ".join(PackedStringArray([str(fits.get("note", "")), _kit.allowance.costs(now)])).strip_edges()
 	var why := "" if fits.get("ok", true) else str(fits.get("why", ""))
 	var good: bool = fits.get("ok", true)
 	hand.note_here = str(fits.get("note", "")) if good else why

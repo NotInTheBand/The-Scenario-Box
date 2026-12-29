@@ -34,6 +34,9 @@ var _mission := {}                     # what the mission has for this player, a
 var _age := 0.0                        # seconds since it is there
 var _mission_in := 0.0                 # seconds until we look again
 var _numbers: VBoxContainer            # its numbers, below the tabs whatever is open, where there is room
+var _spend: VBoxContainer              # what the mission gives to spend, below the tabs whatever is open
+var _spent := []
+var _card: Control                     # says once that there is only so much
 var _did: PanelContainer
 var waits := {}                        # as in panel.gd
 var _waits: Label                      # what the battle still owes us, one line above what came of something
@@ -158,6 +161,10 @@ func _make_left() -> void:
 		row.add_child(b)
 		_tab_buttons[name_] = b
 	all.add_child(look.rule())
+	_spend = look.column(4)
+	_spend.set_meta("id", "limit.spend")
+	_spend.hide()
+	all.add_child(_spend)
 	_numbers = look.column(4)
 	all.add_child(_numbers)
 	_off = look.paragraph("", 6, 14, look.SOFT)
@@ -296,6 +303,7 @@ func show_picture(now: Dictionary) -> void:
 	_arrange()
 	bar.fill(now)
 	chosen.fill(now)
+	_show_limits()
 	_calls.show_calls(now.get("others") if now.get("others") is Dictionary else {})
 	_did_undo.visible = _can_undo()
 	if not hand.chosen.is_empty() and _did.visible and _did_label.text == kit.told(look.say("eye.need_chosen")):
@@ -427,14 +435,69 @@ func _show_mission() -> void:
 			_scripts.mission.show_number(_numbers.get_child(i), numbers[i])
 
 
+# With limits only the tabs that have something, and what there is to spend.
+func _show_limits() -> void:
+	var free: bool = kit.is_free()
+	if free and _spent.is_empty():
+		return
+	for one in [["bring", kit.may("place")], ["triggers", free], ["tell", free or kit.may("say") or not kit.allowance.effects().is_empty()]]:
+		_tab_buttons[one[0]].visible = one[1] and tabs.has(one[0])
+	if not _tab_buttons[_tab].visible:
+		for n in ["bring", "tell", "here"]:
+			if _tab_buttons[n].visible:
+				open_tab(n)
+				break
+	var all: Array = kit.allowance.resources()
+	_spend.visible = not all.is_empty() and _left.anchor_bottom > 0.0
+	var now := [free, all]
+	if now != _spent:
+		_spent = now
+		kit.clear(_spend)
+		for one in all:
+			_spend.add_child(_resource(one))
+	if not free and not flat and not _memory.has("saw_limits"):
+		_memory["saw_limits"] = true
+		_card = kit.sheet(look.GOLD)
+		_card.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		var row: HBoxContainer = look.row(14)
+		_card.add_child(row)
+		var words: Label = look.paragraph(look.say("eye.limit.card" if not all.is_empty() else "eye.limit.card.times"), 4, 15, look.INK, 520)
+		words.custom_minimum_size.x = maxf(160.0, minf(look.px(330), size.x + _high.offset_right - _high.offset_left - look.px(130)))
+		row.add_child(words)
+		var shut: Button = kit.button(look.say("eye.first.close"))
+		shut.set_meta("id", "limit.close")
+		shut.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		shut.pressed.connect(_card.queue_free)
+		row.add_child(shut)
+		_high.add_child(_card)
+
+
+func _resource(one: Dictionary) -> Control:
+	var row: HBoxContainer = look.row(8)
+	row.tooltip_text = look.say("eye.limit.left", {"what": one.title, "n": one.have})
+	row.add_child(kit.allowance.sign_box(one.sign, look.GOLD, 16))
+	var title: Label = look.label(one.title, 15, look.INK, 560)
+	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(title)
+	if one.back > 0.0:
+		var back: Label = look.label(look.say("eye.limit.back", {"n": int(one.back)}), 13, look.SOFT)
+		back.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(back)
+	row.add_child(look.label(str(one.have), 18, look.GOLD if one.have > 0 else look.WARN, 700))
+	return row
+
+
 # Only the open one is filled, so the others cost nothing.
 func _open_tab_now() -> void:
-	var why: String = kit.why_not(NEEDED.get(_tab, ""))
+	# With limits the tab also stands for shells and smoke alone.
+	var why: String = kit.why_not(NEEDED.get(_tab, "") if kit.is_free() or _tab != "tell" or kit.may("say") else "effects")
 	var folded: bool = _left.anchor_bottom == 0.0
 	_off.text = why
 	_off.visible = why != "" and not folded
 	for n in tabs:
 		tabs[n].visible = n == _tab and why == "" and not folded
+	_spend.visible = not _spent.is_empty() and not _spent[1].is_empty() and not folded
 	if tabs.has(_tab) and why == "" and not folded and not picture.is_empty():
 		tabs[_tab].fill(picture)
 

@@ -68,6 +68,7 @@ func _ready() -> void:
 	await _commander()
 	await _keys()
 	await _rights()
+	await _limits()
 	await _waits()
 	await _without_a_team()
 	await _hostile()
@@ -620,6 +621,86 @@ func _rights() -> void:
 	stage.picture.seats.second.side = "west"
 	stage.tell()
 	panel.hand.choose([])
+
+
+# What a mission lets its God spend. The numbers count as in gods_eye/limits.gd, and stage.pay stands in for the battle.
+func _limits() -> void:
+	var before: Dictionary = stage.picture.duplicate(true)
+	panel.hand.choose([])
+	stage.picture.own_side = ""
+	stage.picture.places = {"wall": {"at": [-60, 30], "radius": 22, "name": "Wall"}, "farm": {"at": [0, 60], "radius": 20, "name": "Farm"}}
+	stage.picture["allowance"] = {"limits": {"resources": {"infantry": {"name": "Infantry", "sign": "men"}, "supplies": {"name": "Supplies", "each_minute": 12}},
+		"can": {"squads": {"do": "bring", "units": ["rifles", "mg", "medic"], "side": "west", "costs": {"infantry": 1}, "for_each": "man", "places": ["wall", "farm"]},
+			"tank": {"do": "bring", "units": ["tank"], "side": "west", "costs": {"supplies": 40}, "most": 1}, "smoke": {"do": "smoke", "for": "0:25", "most": 2, "rest": "1:00"},
+			"guns": {"do": "fire", "name": "Guns of the fleet", "size": "large", "for": "0:20", "costs": {"supplies": 20}}, "heal": {"do": "heal", "side": "west", "costs": {"supplies": 5}}}},
+		"resources": {"infantry": 14.0, "supplies": 26.5}, "can": {"tank": {"left": 1, "ready_at": 0.0}, "smoke": {"left": 2, "ready_at": 0.0}}}
+	stage.tell()
+	await _wait(0.2)
+	_check("a card says once that there is only so much", _shows(words["eye.limit.card"]))
+	await _press("tab.bring")
+	await _shot("15-limits")
+	await _press("limit.close")
+	var bring: Control = panel.desk.tabs.bring
+	_check("what there is stands below the tabs", _shows("Infantry") and _shows("14") and _shows("26") and _shows("+12 a minute"))
+	_check("only what the mission has is offered", bring._tiles.map(func(t: Array) -> String: return t[1][0]) == ["rifles", "mg", "medic", "tank"] and bring.side == "west")
+	_check("without tabs, search and choices that lead nowhere", _button("tab.triggers") == null and not bring.search.visible and not _shows(words["eye.bring.leads"]) and _button("like.mg") == null)
+	await _press("bring.tank")
+	_check("what can't be paid says why, and when it can", panel.hand.held.is_empty() and _shows("You need 14 more Supplies. Enough in about 1:10."))
+	await _press("bring.rifles")
+	await _move(_spot(10, -40))
+	_check("the hand knows where it may go", not panel.hand.good and panel.desk.bar._hint.text.begins_with("Only here: Wall, Farm.") and stage.heard.any(func(m: Dictionary) -> bool: return m.m == "spots" and m.of.size() == 2))
+	var count: int = stage.picture.groups.size()
+	await _click(_spot(10, -40), true)
+	_check("and a click elsewhere asks for nothing", stage.picture.groups.size() == count and _shows("Only here: Wall, Farm."))
+	await _move(_spot(-60, 25))
+	_check("the price stands at the foot", panel.hand.good and panel.desk.bar._hint.text.begins_with("Costs 8 Infantry."))
+	await _shot("15b-limits-placing")
+	await _click(_spot(-60, 25))
+	await _wait(0.2)
+	_check("then less is left", stage.picture.groups.size() == count + 1 and _shows("6") and stage.heard[-1].m == "spots" or _shows("6"))
+	await _press("bring.rifles")
+	_check("something smaller is named", _shows("Infantry left: 6. Still possible: Machine gun team."))
+	await _press("tab.tell")
+	_check("no words to the players, no goals to end", not panel.desk.tabs.tell.text.is_visible_in_tree() and _button("finish.bridge") == null and _button("goal.new") == null and _button("effect.look") == null)
+	_check("effects say what is left of them", _button("limit.smoke").text == "Smoke   2 left" and _button("limit.guns").text == "Guns of the fleet   20 Supplies")
+	await _press("limit.smoke")
+	_check("the step is the maker's", panel.hand.held.steps == [{"smoke": "$here", "for": "0:25"}])
+	await _click(_spot(0, 0))
+	await _wait(0.4)
+	_check("the wait runs down on its button", _button("limit.smoke").text.begins_with("Smoke   0:5") or _button("limit.smoke").text == "Smoke   1:00")
+	await _press("limit.smoke")
+	_check("and says so when pressed", panel.hand.held.is_empty() and panel.desk._did_label.text.begins_with("Ready again in "))
+	await _shot("15c-limits-effects")
+	await _click(_group("alpha"))
+	_check("nobody is led who can't be", _button("trigger") == null and _button("lock") == null and _button("copy") == null and not panel.desk.bar._orders.visible)
+	_check("healing has its price", _button("heal").text.ends_with("5 Supplies"))
+	await _shot("15d-limits-chosen")
+	var asked: int = stage.heard.size()
+	await _click(_spot(-20, -20), false, MOUSE_BUTTON_RIGHT)
+	await _key(KEY_DELETE)
+	_check("nor by keys and mouse", stage.heard.slice(asked).all(func(m: Dictionary) -> bool: return m.m != "act"))
+	panel.desk.show_help()
+	await _wait(0.1)
+	_check("the list of keys has only those that work here", not _shows(words["eye.key.lock.does"]) and not _shows(words["eye.key.remove.does"]) and _shows(words["eye.key.place.does"]))
+	panel.desk.show_help()
+	panel.hand.choose([])
+	stage.picture.allowance.resources.infantry = 0.0
+	stage.picture.allowance.can.tank.left = 0
+	stage.tell()
+	await _press("tab.bring")
+	_check("nothing left says what still works", _shows("Nothing left to send. You can still look around and use: Smoke, Guns of the fleet, Heal."))
+	await _shot("15e-limits-nothing-left")
+	# A mission with a single thing, and without anything to spend.
+	stage.picture.allowance = {"limits": {"can": {"smoke": {"do": "smoke", "for": "0:25"}}}}
+	stage.tell()
+	await _wait(0.1)
+	_check("only its tabs are there", _button("tab.bring") == null and _button("tab.tell") != null and panel.desk._tab == "tell" and not panel.desk._spend.visible)
+	stage.picture = before
+	stage.tell()
+	await _wait(0.1)
+	_check("without limits everything is back", _button("tab.bring") != null and _button("tab.triggers") != null and not panel.desk._spend.visible)
+	await _press("tab.bring")
+	_check("and nothing has a price", bring.search.visible and bring._tiles.all(func(t: Array) -> bool: return t[2] == null))
 
 
 # A stranger's scenario brings the names.

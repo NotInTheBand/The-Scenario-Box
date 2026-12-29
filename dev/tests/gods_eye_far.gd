@@ -149,6 +149,7 @@ func _initialize() -> void:
 	await process_frame
 	_there_and_back()
 	_strange_boards()
+	_what_is_left()
 	_how_much()
 	await _a_match()
 	_what_the_mission_says()
@@ -243,6 +244,20 @@ func _strange_boards() -> void:
 	check("a name without an entry is nothing", pieces.one("groups", {}, shown).is_empty() and pieces.one("groups.", {}, shown).is_empty() and pieces.one("all.x", {}, shown).is_empty() and pieces.one("nonsense.x", {}, shown).is_empty())
 
 
+# What a mission lets a God spend, as the battle says it on the board. Another computer's numbers can be anything.
+func _what_is_left() -> void:
+	var limits := {"resources": {"men": {"name": "men.name", "sign": "men"}, "more": {}}, "can": {"squads": {"do": "bring", "costs": {"men": 1}}, "smoke": {"do": "smoke", "name": "smoke.name"}}}
+	var say := func(t) -> String: return "<%s>" % t
+	check("no limits, nothing in the picture", pieces.allowance({}, {"resources": {"men": 3}}, say).is_empty())
+	var a: Dictionary = pieces.allowance(limits, {"resources": {"men": 12.0, "gold": 99}, "can": {"smoke": {"left": 2, "ready_at": 61.5}, "nukes": {"left": 9}}}, say)
+	check("only what the mission has, in its words", a.resources == {"men": 12.0, "more": 0.0} and a.limits.resources.men.name == "<men.name>" and a.limits.can.smoke.name == "<smoke.name>")
+	check("uses and waits", a.can == {"squads": {}, "smoke": {"left": 2, "ready_at": 61.5}})
+	check("the scenario itself stays as it was", limits.resources.men.name == "men.name")
+	for bad in [{}, {"resources": [], "can": 7}, {"resources": {"men": "12"}, "can": {"smoke": "x"}}, {"resources": {"men": INF}, "can": {"smoke": {"left": NAN, "ready_at": []}}}, {"resources": {"men": null}, "can": {"smoke": {"left": 1e300, "ready_at": -INF}}}]:
+		var b: Dictionary = pieces.allowance(limits, bad, say)
+		check("nonsense is nothing left " + str(bad), b.resources.men == 0.0 and is_finite(b.can.smoke.get("ready_at", 0.0)) and b.can.smoke.get("left", 0) <= 100000)
+
+
 func _how_much() -> void:
 	var was := _some_picture(100)
 	var ids := {}
@@ -290,7 +305,7 @@ func _a_match() -> void:
 	far.unit = func(n: int): return people.get(n) if not lag.has(n) else null
 	far.told.connect(func(m: Dictionary) -> void: said.append(m))
 	root.add_child(far)
-	check("it is ready", far.setup(way, field, land, func(p: String): return load(HOME + p), words) and far.off.is_empty())
+	check("it is ready", far.setup(way, field, land, func(p: String): return load(HOME + p), words) and far.off.keys() == ["keep"])
 	var settings: RefCounted = load(HOME + "settings.gd").new()
 	settings.file = "user://gods_eye_far_settings.json"
 	settings.writer = load(HOME + "format/writer.gd")

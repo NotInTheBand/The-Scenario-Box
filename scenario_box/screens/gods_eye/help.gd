@@ -6,6 +6,8 @@ signal closed
 const KEYS := ["move", "look", "wheel", "choose", "box", "order", "queue", "orders", "place", "turn", "drag", "undo", "copy", "sets", "remove", "lock", "go", "fight", "around", "search", "corner", "second", "hide", "pause", "enter", "back"]
 ## The right without which a key does nothing. Those that both need aren't here.
 const NEEDS := {"order": "control", "queue": "control", "orders": "control", "lock": "control", "place": "units", "turn": "units", "drag": "units", "copy": "units", "remove": "units"}
+## And the action it does, which a mission with limits may not have.
+const ACTIONS := {"order": "order", "queue": "order", "orders": "order", "lock": "players", "place": "place", "turn": "turn", "drag": "put", "copy": "copy", "remove": "remove"}
 
 var kit: RefCounted
 var _list: ScrollContainer
@@ -53,7 +55,7 @@ func _fill() -> void:
 			_grid.remove_child(n)
 			n.queue_free()
 		_grid.columns = 4 if both else 2
-		var names := KEYS.filter(func(n: String) -> bool: return (n != "pause" or kit.picture.get("alone", false)) and kit.why_not(NEEDS.get(n, "")) == "")
+		var names := KEYS.filter(func(n: String) -> bool: return (n != "pause" or kit.picture.get("alone", false)) and kit.why_not(NEEDS.get(n, "")) == "" and (not ACTIONS.has(n) or kit.may(ACTIONS[n])))
 		var half := ceili(names.size() / 2.0)
 		for i in names.size() + names.size() % 2 if both else names.size():
 			var at: int = i / 2 + (half if i % 2 == 1 else 0) if both else i
@@ -139,9 +141,9 @@ class First extends PanelContainer:
 	func _plan() -> bool:
 		var now := ["look", "call"] if kit.can_call or _did.has("call") else ["look"]
 		for one in [["place", "units"], ["order", "control"]]:
-			if kit.why_not(one[1]) == "":
+			if kit.why_not(one[1]) == "" and kit.may(one[0]):
 				now.append(one[0])
-		if not now.has("order") and not (now.has("place") and now.has("call")) and kit.why_not("messages") == "":
+		if not now.has("order") and not (now.has("place") and now.has("call")) and kit.why_not("messages") == "" and kit.may("say"):
 			now.append("tell")
 		now.append("back")
 		var before := _planned

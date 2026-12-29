@@ -25,6 +25,7 @@ var _name: LineEdit                    # while a group can be given a name
 var _person: LineEdit                  # and one of its men
 var _killer: Button
 var _more := false                     # skill, name and the like are open
+var _priced := []                      # with limits: [button, action, its words, its tip]
 
 
 func _ready() -> void:
@@ -61,7 +62,7 @@ func fill(picture: Dictionary) -> void:
 		_built = []
 		return
 	var groups: Array = who.map(func(n: String) -> Dictionary: return all.get(n, {}))
-	var now := [who.duplicate(), groups.map(func(g: Dictionary) -> Array: return [g.get("side"), g.get("title"), g.get("units"), g.get("owner"), g.get("players", true), g.get("seat"), int(g.get("hurt", 0)) > 0, int(g.get("men", 0)) < int(g.get("men_at_start", 0)), int(g.get("vehicles", 0)) < int(g.get("vehicles_at_start", 0)), g.get("skill"), g.get("safe"), g.get("people")]), _more,
+	var now := [who.duplicate(), groups.map(func(g: Dictionary) -> Array: return [g.get("side"), g.get("title"), g.get("units"), g.get("owner"), g.get("players", true), g.get("seat"), int(g.get("hurt", 0)) > 0, int(g.get("men", 0)) < int(g.get("men_at_start", 0)), int(g.get("vehicles", 0)) < int(g.get("vehicles_at_start", 0)), g.get("skill"), g.get("safe"), g.get("people")]), _more, kit.is_free(),
 		picture.get("seats", {}), picture.get("rights", {}), picture.get("off", {})]
 	# Whoever is writing a name isn't interrupted because somebody was hit meanwhile.
 	var writes: bool = [_name, _person].any(func(f) -> bool: return is_instance_valid(f) and f.has_focus()) and not _built.is_empty() and _built[0] == who
@@ -82,6 +83,7 @@ func _build(groups: Array) -> void:
 	var look: RefCounted = kit.look
 	var who: Array = hand.chosen
 	kit.clear(_all)
+	_priced = []
 	var side = shared(groups, "side")
 	var head: HBoxContainer = look.row(10)
 	_all.add_child(head)
@@ -109,6 +111,8 @@ func _build(groups: Array) -> void:
 
 
 func _build_control(groups: Array, side) -> void:
+	if not kit.may("own"):
+		return
 	var look: RefCounted = kit.look
 	_all.add_child(look.rule())
 	var why: String = kit.why_not("control")
@@ -155,18 +159,20 @@ func _build_units(groups: Array) -> void:
 	for one in [["go", go_there, true], ["copy", copy, able], ["heal", _heal, able and hurt], ["refill", _refill, able and lost], ["remove", remove, able]]:
 		var b: Button = kit.button(look.say("eye.chosen." + one[0]), look.say("eye.chosen.%s.tip" % one[0]))
 		b.set_meta("id", one[0])
-		b.visible = one[0] != "refill" or kit.actions.has("refill")
+		b.visible = (one[0] != "refill" or kit.actions.has("refill")) and (one[0] == "go" or kit.may(one[0]))
+		if b.visible and one[0] != "go" and not kit.is_free():
+			_priced.append([b, one[0], b.text, b.tooltip_text])
 		b.disabled = not one[2]
 		b.pressed.connect(one[1])
 		row.add_child(b)
 		if one[0] == "remove":
 			_remove = b
-	if hand.chosen.size() > 1 and able and hand.chosen_sides().size() == 1:
+	if hand.chosen.size() > 1 and able and kit.may("join") and hand.chosen_sides().size() == 1:
 		var b: Button = kit.button(look.say("eye.chosen.join"), look.say("eye.chosen.join.tip"))
 		b.set_meta("id", "join")
 		b.pressed.connect(func() -> void: hand.act({"a": "join", "who": hand.chosen.duplicate()}))
 		row.add_child(b)
-	if able and kit.actions.has("change"):
+	if able and kit.may("change") and kit.actions.has("change"):
 		var b: Button = kit.button(look.say("eye.chosen.less" if _more else "eye.chosen.more"), look.say("eye.chosen.more.tip"), _more)
 		b.set_meta("id", "more")
 		b.pressed.connect(func() -> void:
@@ -250,6 +256,14 @@ func _refresh(groups: Array) -> void:
 		for n in g.people if g.get("people") is Dictionary else {}:
 			facts.append(look.plain(g.people[n], 40))
 	_strength.text = " · ".join(facts)
+	for one in _priced:
+		var bill: Dictionary = kit.allowance.check({"a": one[1], "who": hand.chosen})
+		var tag: String = kit.allowance.tag_of(bill)
+		var text: String = one[2] + ("   " + tag if tag != "" else "")
+		if one[0].text != text:
+			one[0].text = text
+		one[0].tooltip_text = bill.why if bill.why != "" else one[3]
+		one[0].add_theme_color_override("font_color", look.FAINT if bill.why != "" else look.INK)
 	var now := groups.map(func(g: Dictionary) -> Array: return [g.get("order"), g.get("queue"), g.get("owner"), g.get("why")])
 	if now == _was:
 		return
@@ -271,7 +285,7 @@ func _refresh(groups: Array) -> void:
 			_doing.add_child(_waiting(i, queue))
 		if more > 0:
 			_doing.add_child(look.label(look.say("eye.chosen.more_orders", {"count": more}), 13, look.FAINT))
-	if kit.why_not("control") != "":
+	if kit.why_not("control") != "" or not kit.may("order"):
 		return
 	var row: HFlowContainer = look.flow(5)
 	_doing.add_child(row)
@@ -300,7 +314,7 @@ func _waiting(i: int, queue: Array) -> Control:
 	what.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	what.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	row.add_child(what)
-	if kit.why_not("control") == "" and kit.actions.has("unqueue"):
+	if kit.why_not("control") == "" and kit.may("unqueue") and kit.actions.has("unqueue"):
 		var away: Button = kit.button("✕", kit.look.say("eye.chosen.unqueue"))
 		away.set_meta("id", "unqueue.%d" % i)
 		var behind := queue.size() - 1 - i
@@ -316,7 +330,7 @@ func go_there() -> void:
 
 
 func copy() -> void:
-	if kit.why_not("units") == "":
+	if kit.why_not("units") == "" and kit.may("copy"):
 		hand.take({"a": "copy", "who": hand.chosen.duplicate()})
 
 
@@ -343,13 +357,13 @@ func _refill() -> void:
 ## Players may lead them again if none may, or else none of them any more. Only on the side that players lead.
 func lock() -> void:
 	var groups: Array = hand.chosen.map(func(n: String) -> Dictionary: return kit.picture.get("groups", {}).get(n, {}))
-	if kit.why_not("control") == "" and hand.chosen_sides().all(kit.is_led):
+	if kit.why_not("control") == "" and kit.may("players") and hand.chosen_sides().all(kit.is_led):
 		hand.act({"a": "players", "who": hand.chosen.duplicate(), "on": shared(groups, "players", true) == false})
 
 
 ## Few are gone at once, because undo brings them back. Many ask first: a slip shouldn't empty half the battlefield.
 func remove() -> void:
-	if kit.why_not("units") != "":
+	if kit.why_not("units") != "" or not kit.may("remove"):
 		return
 	var men := 0
 	for n in hand.chosen:

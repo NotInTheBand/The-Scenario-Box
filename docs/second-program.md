@@ -23,7 +23,7 @@ Defilade can have a battle worked out in a second program, so that the window on
 
 ## If there is no second program
 
-Too little memory, another mod, the player's own choice, an update of the game: `begin` in `second.gd` says no, and the battle comes in the window. Nobody has to press anything, and a line in the notes says why.
+The player's own choice in DefiladeSE or another mod that hasn't said that it copes (`keeps_here` in `solo.gd`), too little memory, an update of the game: `begin` in `second.gd` says no or isn't asked, and the battle comes in the window. Nobody has to press anything, and a line in the notes says why.
 
 If the second program breaks down in the middle, the window goes back to the main menu and the player reads what happened.
 
@@ -40,5 +40,5 @@ If the second program breaks down in the middle, the window goes back to the mai
 - Such a battle is saved in notes only (`docs/messages.md`, "A save"), written by the second program. It goes on in either way.
 - "Again" always starts a new second program. Clearing the same ground over there ends the match for the window (seen outside the game).
 - The game asks the window to join before the map stands there. So `begin` waits until the window is really in.
-- A program that the game started ahead of time is sent away first. It has read its mods before there was a scenario.
+- **Loading.** Starting the second program takes about 20 seconds by itself (real game, December 2026), building the map there 5, and then the window builds it, too. So `keep_ahead` in `second.gd` has it start as soon as the Scenarios page opens, by the game's own way for its skirmish page. It waits there and gets the scenario when the player presses Play (`_look_what_for` in `main.gd`). If the player leaves the page, the game ends it.
 - Houses that a scenario adds or takes away are changed by each program for itself, as in a match with others.

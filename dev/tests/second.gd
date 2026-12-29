@@ -78,7 +78,7 @@ func _load(path: String) -> GDScript:
 
 func _init() -> void:
 	OS.add_logger(_catcher)
-	for test in ["_talk", "_early", "_strange", "_silent"]:
+	for test in ["_talk", "_early", "_strange", "_silent", "_ahead"]:
 		var had := _catcher.errors.size()
 		call(test)
 		for e in _catcher.errors.slice(had):
@@ -210,3 +210,72 @@ func _silent() -> void:
 	_run(p, 30.0)
 	_is(_kinds(p) == ["problem"], "then it is given up, once: %s" % [_kinds(p)])
 	_drop(p)
+
+
+# The game's own way to start a program ahead, as far as second.gd uses it.
+class Ahead extends RefCounted:
+	var pid := -1
+	var line = null
+	var _look := 0.0
+	var _from_ms := 0
+	var _set := {}
+	var enough := true
+	var now := {"quality": 1}
+	var starts := 0
+	var gone := []
+	var split: GDScript
+	var was_on := []
+	func _may() -> bool:
+		was_on.append(split.on)
+		return enough
+	func _start(_page: String) -> void:
+		starts += 1
+		pid = OS.get_process_id()
+		_from_ms = Time.get_ticks_msec()
+		_set = now
+	func let_go(why: String) -> void:
+		gone.append(why)
+		pid = -1
+	func settings(_game) -> Dictionary: return now
+
+class Field extends RefCounted:
+	var split: GDScript
+	func script(_path: String) -> GDScript: return split
+	func missing(_a, _b, _c) -> Array: return []
+	func game(): return null
+
+
+# The second program starts while the player is on the page, once, and waits.
+func _ahead() -> void:
+	var second: RefCounted = _load("game/second.gd").new()
+	var f := Field.new()
+	f.split = GDScript.new()
+	f.split.source_code = "extends RefCounted\nstatic var i = null\nstatic var on := false\nvar ahead\n"
+	f.split.reload()
+	f.split.i = f.split.new()
+	var a := Ahead.new()
+	a.split = f.split
+	f.split.i.ahead = a
+	second.field = f
+	second.runs = func(_pid: int) -> bool: return true
+	second.keep_ahead()
+	_is(a.starts == 1 and a._look > 1.0 and a.was_on == [true] and f.split.on == false, "one starts, and the game's own switch is as before: %s" % [a.was_on])
+	a._look = 0.0
+	second.keep_ahead()
+	_is(a.starts == 1 and a._look > 1.0, "it is kept while the page is open")
+	a.pid = -1                           # the battle took it
+	second.keep_ahead()
+	_is(a.starts == 1, "no second one for the same visit")
+	second.forget_ahead()
+	second.keep_ahead()
+	_is(a.starts == 2, "one more on the next visit")
+	a.now = {"quality": 2}
+	second.keep_ahead()
+	_is(a.gone.size() == 1, "changed settings: that one is of no use any more")
+	second.forget_ahead()
+	a.enough = false
+	second.keep_ahead()
+	_is(a.starts == 2 and a.pid == -1, "too little memory: none starts")
+	f.split.i.ahead = null
+	second.keep_ahead()                  # an older or newer game without it
+	f.split.i = null

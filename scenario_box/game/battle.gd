@@ -253,6 +253,10 @@ func hear(message: Dictionary) -> void:
 				text = "Your saved war couldn't be put back. The copy is in %s." % ProjectSettings.globalize_path(war.copies)
 			log_line.emit(text)
 			told.emit({"m": "war_back", "good": good, "text": text})
+		"music_ran":
+			for t: float in _music_since:
+				if absf(t - float(message.get("t", -1.0))) < 0.001:
+					_music_since[t] -= int(float(message.get("seconds", 0.0)) * 1000.0)
 		"seat":
 			# Somebody may come or go while the battle is still made ready. The engine hears it once it is there.
 			if _engine != null and is_ in [Is.READY, Is.RUNNING]:
@@ -410,6 +414,11 @@ func _far_told(message: Dictionary) -> void:
 			_more_to_play = {"m": "problem", "text": message.get("text", ""), "found": message.get("found", [])}
 			return _leave_apart("page")
 	told.emit(message)
+	# A piece may go on from the briefing. Only the window knows since when, and a save over there needs it.
+	if message.m == "music" and message.get("t") is float and message.t < 1.0 and music_began.is_valid():
+		var ran: float = music_began.call(str(message.get("music", "")))
+		if ran > 0.0:
+			_far.hear({"m": "music_ran", "t": message.t, "seconds": ran})
 
 
 # `why`: in the game's words, "" if the player left by a button of ours.

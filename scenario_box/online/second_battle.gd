@@ -3,7 +3,7 @@ extends Node
 ## and what they press back (docs/second-program.md), over the way between windows and the battle (docs/way.md).
 ## There is one window, and it may do everything, because it is the player's own.
 
-const FROM_WINDOW := ["begin", "save", "answer", "skip", "call", "pace"]     # what battle.gd may hear from there
+const FROM_WINDOW := ["begin", "save", "answer", "skip", "call", "pace", "music_ran"]     # what battle.gd may hear from there
 const LONG := 330.0                  # seconds for the map and the window, before it is given up
 const CLOCK := 0.1                   # seconds between two words about the time
 
@@ -19,7 +19,6 @@ var _waited := 0.0
 var _next := 0.0
 var _may_save := false
 var _said := []                      # what the window's pause page shows of the talks, for a save
-var _music := {}                     # piece -> seconds it had run when the briefing ended
 
 
 func setup(battle_, way_, wire) -> void:
@@ -33,7 +32,6 @@ func setup(battle_, way_, wire) -> void:
 	battle.told.connect(_told)
 	battle.ticked.connect(_ticked)
 	battle.said_so_far = func() -> Array: return _said
-	battle.music_began = func(piece: String) -> float: return float(_music.get(piece, 0.0))
 
 
 func _ready() -> void:
@@ -121,8 +119,6 @@ func _asked(who: Dictionary, what: String, with: Dictionary, _ticket) -> Diction
 				for x in _said:              # they came as text
 					if x.get("colour") is String:
 						x["colour"] = Color.from_string(x.colour, Color.WHITE)
-			if with.get("music") is Dictionary:
-				_music = with.music
 			battle.hear(message)
 			return {"ok": true}
 	return way.no("wrong", "The battle doesn't know this.")

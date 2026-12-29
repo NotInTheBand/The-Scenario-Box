@@ -8,9 +8,14 @@ const NEEDS := {"core/solo_split.gd": ["i", "begin", "joined", "child_pid"],
 	"core/net.gd": ["session", "is_client", "is_host", "clients", "stage", "last_reason"]}
 const MARK := "the_scenario_box"             # what we hand over lies under this name in the game's own note for the second program
 const NOTE := "DEFILADE_BATTLE"      # the game says there where that note is
+const EARLY := "DEFILADE_BATTLE_AHEAD"       # set in a program that was started before there was a battle for it
+const AHEAD := ["pid", "line", "_look", "_from_ms", "_set", "_may", "_start", "let_go", "settings"]     # what `keep_ahead` needs of the game
+const WAITS := 540.0                 # seconds that a program waits for a battle. The game itself gives up after 600
 const PATIENCE := 240.0              # seconds for the window to build the same map, once the battle is ready
 
 var field                            # field.gd
+var runs := OS.is_process_running    # (pid) -> bool, tests give another
+var _tried := false                  # one was started ahead already since the page opened
 var why_not := ""                    # why there is no second program, for the notes of the diary
 
 
@@ -22,6 +27,11 @@ static func handed() -> Dictionary:
 	var f := FileAccess.open(path, FileAccess.READ) if FileAccess.file_exists(path) else null
 	var note = f.get_var(false) if f != null else null
 	return note[MARK] if note is Dictionary and note.get(MARK) is Dictionary else {}
+
+
+## Whether this program was started ahead of time and doesn't know yet what for.
+static func is_early() -> bool:
+	return OS.get_environment(EARLY) != "" and OS.get_environment(NOTE) != "" and not FileAccess.file_exists(OS.get_environment(NOTE))
 
 
 func missing() -> Array:
@@ -41,10 +51,7 @@ func begin(c, picture, hand: Dictionary) -> bool:
 		why_not = "This version of the game lacks " + ", ".join(lost)
 		return false
 	var starter = field.script("core/solo_split.gd").i
-	# The game may have started a program ahead of time. That one has read its mods already, before there was a scenario.
-	var ahead = starter.get("ahead")
-	if ahead != null and ahead.has_method("let_go"):
-		ahead.let_go("a scenario begins")
+	# A program that waits already (`keep_ahead`) takes this battle, by the game's own way.
 	if not await starter.begin(c, picture, {MARK: hand}):
 		why_not = "The game didn't start a second program. Its own log says why."
 		return false
@@ -53,6 +60,41 @@ func begin(c, picture, hand: Dictionary) -> bool:
 	while is_linked() and not is_in() and Time.get_ticks_msec() < until:
 		await field.tree.process_frame
 	return true
+
+
+## Has the second program start while the player still reads our page: that takes 20 seconds of the loading (real game, December
+## 2026). The game does the same for its own pages and ends the program when nobody asks for it any more. So this is called again
+## and again, at least once a second, and simply not any more once the page is left. It starts one once for each time on the page.
+func keep_ahead() -> void:
+	if not missing().is_empty():
+		return
+	var split: GDScript = field.script("core/solo_split.gd")
+	var ahead = split.i.get("ahead")
+	if ahead == null or not AHEAD.all(func(n: String) -> bool: return n in ahead or ahead.has_method(n)):
+		return
+	if ahead.pid <= 0:
+		if _tried:
+			return
+		_tried = true
+		# DefiladeSE switches this off for the game's own battles while the Box is there. For ours it was asked before.
+		var was: bool = split.on
+		split.on = true
+		if ahead._may():                 # enough memory, and nothing else is going on
+			ahead._start("SCENARIOS")
+		split.on = was
+	if ahead.pid <= 0:
+		return
+	if not runs.call(ahead.pid) or ahead.settings(field.game()) != ahead._set or Time.get_ticks_msec() - ahead._from_ms > WAITS * 1000.0:
+		ahead.let_go("it can't be used for a scenario any more")
+		return
+	ahead._look = 2.0                    # the game doesn't know our page and would end it at its next look
+	if ahead.line != null:
+		ahead.line.hold()                # by this it knows that the window is still there
+
+
+## The page is left, or a battle has begun.
+func forget_ahead() -> void:
+	_tried = false
 
 
 ## Whether this window still has its battle, also while its map is being built.

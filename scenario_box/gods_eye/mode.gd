@@ -686,6 +686,10 @@ func picture(anew := true, who := 0) -> Dictionary:
 	var out := {"groups": {}, "events": {}, "places": s.get("places", {}).duplicate(true), "goals": {}, "sides": {}, "own_side": own_side.call() if own else desk.side_of(who), "kinds": [], "seats": {}, "limits": {},
 		"chosen": _chosen if own else [], "undo": steps.undo, "redo": steps.redo, "undo_step": steps.undo_step, "redo_step": steps.redo_step,
 		"paused": _paused, "alone": may.get("alone", false), "skirmish": battle.is_adopted(), "inside": _inside if own else true, "window": _window if own else false, "meanwhile": meanwhile if own else "go_on", "rights": may, "off": off, "time": battle.time(), "log": desk.log.slice(-20)}
+	if own and desk.counting != null:              # another window works it out from "eye.mine" (far.gd)
+		var limits: Dictionary = desk.counting.of(who)
+		if not limits.is_empty():
+			out["allowance"] = load_part.call("gods_eye/pieces.gd").allowance(limits, desk.counting.mine(who), battle.words)
 	for p in out.places.values():
 		if p.has("name"):
 			p.name = battle.words(p.name)          # a text of the scenario may stand for it

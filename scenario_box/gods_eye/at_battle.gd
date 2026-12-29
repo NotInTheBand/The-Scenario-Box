@@ -138,6 +138,7 @@ func _cut(picture: Dictionary) -> Dictionary:
 func _mine(who: Dictionary) -> Dictionary:
 	var mine: Dictionary = _desk.mine(who)
 	var out := {"rights": mine.rights.merged({"alone": false}), "undo": {}, "redo": {}}
+	out.rights["seat"] = _desk.seat_of(int(who.who))       # whose limits these are
 	for which in ["undo", "redo"]:
 		if int(mine.steps.get(which + "_step", 0)) > 0:
 			out[which] = {"text": mine.steps[which], "step": mine.steps[which + "_step"]}

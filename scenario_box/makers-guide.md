@@ -426,7 +426,7 @@ Players see it on the screen when they earn it, again when the battle is over, a
 
 Usually Gods Eye View is free: whoever has it can do as much as they like. With limits it becomes a game of its own: sixty men to send, and three places that call for them. Whoever has limits can do only what stands on this page, for the price that stands beside it. Looking around is always free.
 
-First choose for whom they are, at the top: the host, or a role that leads from above. If you have no such role yet, make one under Player roles with **Somebody who leads from above**. Limits for a role don't change what the host may do. If only this role should have Gods Eye View, press the button that says so.
+First choose for whom they are, at the top: the host, which is also whoever plays alone, or a role that leads from above. If you have no such role yet, make one under Player roles with **Somebody who leads from above**. Limits for a role don't change what the host may do. If only this role should have Gods Eye View, press the button that says so.
 
 Then begin with one of the ready-made sets, and change its numbers. Nobody has tried them in the game yet.
 

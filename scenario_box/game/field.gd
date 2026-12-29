@@ -157,6 +157,8 @@ const PUSHED := &"scenario_pushed"     # on a squad whose men have an order each
 const OWN_PLACE := 11.0          # metres around it in which each of them may look for cover
 const BESIDE := 4.0              # metres between their places
 const SENT_TO := &"scenario_attack"    # on an order to attack that is ours: where to
+## For `wheel_place`. Without them the goals stay where they are.
+const WHEEL_PLACE_NEEDS := {"ui/command.gd": ["_build_ring"], "ui/build_ring.gd": ["open", "_centre", "_r_out"]}
 ## For the wheel at B, see `colour_wheel`. Without them it stays as it is.
 const WHEEL_NEEDS := {"ui/build_ring.gd": ["_look_cols"], "ui/hud_look.gd": [], "ui/dossier.gd": []}
 ## Its colours: what each is for -> whose colour it is, that one's name, and how solid.
@@ -359,6 +361,19 @@ func colour_wheel() -> void:
 		var right = script(WHEEL[part][0]).get(WHEEL[part][1])
 		if right is Color and not _is_black(right):
 			colours[key] = right if WHEEL[part][2] < 0.0 else Color(right, WHEEL[part][2])
+
+
+## Where the wheel at B is open on the screen: x and y of its middle, z how far it reaches. z is 0 while there is none.
+func wheel_place() -> Vector3:
+	var g := game()
+	var command = g.get("command") if is_instance_valid(g) else null
+	if not is_instance_valid(command) or not _can(WHEEL_PLACE_NEEDS):
+		return Vector3.ZERO
+	var wheel = command.get("_build_ring")
+	if not is_instance_valid(wheel) or wheel.get("open") != true:
+		return Vector3.ZERO
+	var at: Vector2 = wheel.get_global_transform_with_canvas() * wheel.get("_centre")
+	return Vector3(at.x, at.y, float(wheel.get("_r_out")))
 
 
 static func _is_black(c) -> bool:
@@ -739,7 +754,7 @@ func _by_us(how: String, with: Array) -> Array:
 	return made
 
 
-## For a match with others: units come only from the story and from whoever may use Gods Eye View. Not
+## For a match with others, before the story places anybody: units come only from it and from whoever may use Gods Eye View. Not
 ## in a battle alone, because the game's own saves don't know this part. False if this version of the game has it differently.
 func only_we_place() -> bool:
 	var sb = _stage()
@@ -764,6 +779,9 @@ func only_we_place() -> bool:
 		if one.usage & PROPERTY_USAGE_SCRIPT_VARIABLE:
 			ours.set(one.name, sb.hand.get(one.name))
 	sb.hand = ours
+	for units in sb.units:          # the story hasn't placed anybody yet, so whoever stands there isn't from us
+		if not units.is_empty():
+			sb.hand.remove(units.duplicate())
 	return true
 
 
@@ -1754,6 +1772,7 @@ func clear() -> void:
 	_take_marks()
 	old.name = "SandboxGone"
 	old.queue_free()
+	var only_us: bool = old.get("hand") != null and old.hand.get("our_turn") is bool
 	g.sandbox = null
 	g.cfg.forget_sandbox_spawns()
 	g.cfg.sandbox_armies = _no_armies()
@@ -1770,6 +1789,8 @@ func clear() -> void:
 	sb.setup(g)
 	_give_save_key(sb, keys[0])
 	_give_save_key(sb.get("_marks"), keys[1])
+	if only_us:
+		only_we_place()
 	g._spawn_round()
 	hide_tools()
 	await frames(5)

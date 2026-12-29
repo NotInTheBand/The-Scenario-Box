@@ -10,10 +10,13 @@ func drop(_t: int, _card: Dictionary, _at: Vector3, n: int) -> Array: return ran
 func preset(_t: int, def: int, _at: Vector3) -> Array: return [def]
 func drop_rest(_t: int, _at: Vector3) -> Array: return left
 func scatter(_t: int, card: Dictionary, _c: Vector3, _r: float) -> Array: return [card]
+func remove(list: Array) -> void:
+	for x in list: sb.units[0].erase(x)
 """
 
 class Stage extends Node:
 	var hand
+	var units := [["early", "earlier"], []]
 
 var failed := 0
 
@@ -49,11 +52,13 @@ func _init() -> void:
 	ok("and we too", f._by_us("drop", [0, {}, Vector3.ZERO, 2]) == [0, 1])
 	ok("it goes in", f.only_we_place())
 	ok("what the game's own knew is still there", f.stage.hand.sb == f.stage and f.stage.hand.left == [7])
+	ok("whoever stood there before the story is gone", f.stage.units == [[], []])
 	ok("nobody else places anything", all(f.stage.hand).all(func(x): return x.is_empty()))
 	ok("we still do", f._by_us("drop", [0, {}, Vector3.ZERO, 2]) == [0, 1] and f._by_us("squad", [0, [4], Vector3.ZERO]) == [4])
 	ok("and nobody after us", all(f.stage.hand).all(func(x): return x.is_empty()))
 	var same = f.stage.hand
-	ok("a second time changes nothing", f.only_we_place() and is_same(f.stage.hand, same))
+	f.stage.units[0] = ["ours"]
+	ok("a second time changes nothing", f.only_we_place() and is_same(f.stage.hand, same) and f.stage.units[0] == ["ours"])
 
 	f._placer = null
 	f._scripts = {"modes/sandbox_hand.gd": made(HAND.replace("n: int", "n: int, _more: int"))}

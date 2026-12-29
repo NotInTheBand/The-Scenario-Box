@@ -77,6 +77,12 @@ class Men extends Units:
 			if a.has("players"): mode.battle.s.groups[n].merge({"owner": a.owner, "seat": a.get("seat", ""), "players": a.players})
 			of[n] = range(count(a.units).men).map(func(_i): return One.new())
 		return done
+	var missing := {"men": 7, "vehicles": 0}
+	var room := 100
+	func lost(_who: Array) -> Dictionary: return missing.duplicate()
+	func act_refill(_a: Dictionary) -> Dictionary:
+		if missing.men == 0: return {"ok": false, "why": "Nobody is missing."}
+		return {"ok": true, "undo": [], "text": "Came", "came": {"men": mini(room, missing.men), "vehicles": 0}}
 	func act_heal(_a: Dictionary) -> Dictionary: return {"ok": true, "undo": [{"a": "turn", "who": ["alpha"], "facing": 0}], "text": "Well again"}
 
 
@@ -86,7 +92,7 @@ class Story extends RefCounted:
 
 
 func _initialize() -> void:
-	for x in ["whose_pool", "standing_in", "prices", "a_price_for_the_others", "where", "uses_and_waits", "many", "taking_back", "orders", "each_minute", "saving", "a_helper", "without_limits"]:
+	for x in ["whose_pool", "standing_in", "prices", "a_price_for_the_others", "replacing_losses", "where", "uses_and_waits", "many", "taking_back", "orders", "each_minute", "saving", "a_helper", "without_limits"]:
 		await begin()
 		print(x.replace("_", " ") + ":")
 		call("limits_" + x)
@@ -183,6 +189,19 @@ func limits_a_price_for_the_others() -> void:
 	battle.s.seats.god.gods_eye.can.erase("tanks")
 	check(act(2, squad([1, 1], "tank")).ok and left() == [23, 50], "a tank isn't free where each man costs: %s" % [left()])
 	check(not act(2, {"a": "do", "steps": [{"smoke": ["a", "b"], "for": "0:25"}]}).ok, "smoke at no place")
+
+
+func limits_replacing_losses() -> void:
+	battle.s.seats.god.gods_eye.can["losses"] = {"do": "refill", "costs": {"infantry": 1}, "for_each": "man"}
+	men.of["alpha"] = [One.new()]
+	var ask_for := {"a": "refill", "who": ["alpha"]}
+	check(act(2, ask_for).ok and left() == [17, 50], "seven come and seven are paid, although one was left: %s" % [left()])
+	men.room = 3
+	check(act(2, ask_for).ok and left() == [14, 50], "only three found room")
+	engine.v.infantry = 6
+	check(not act(2, ask_for).ok and left() == [6, 50], "not more than there are")
+	men.missing.men = 0
+	check(act(2, ask_for).why == "Nobody is missing." and left() == [6, 50], "nobody missing costs nothing")
 
 
 func limits_where() -> void:

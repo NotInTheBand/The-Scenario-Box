@@ -77,7 +77,8 @@ static func each_minute(scenario: Dictionary) -> Dictionary:
 ## A line: {"entry", "times", "price", "at": [x, z] or null}. For `many` all of it together: all of it is done, or nothing.
 ## `own_side`: of the role, "" without one.
 ## `count`: (units) -> {"men", "vehicles"} or {"why"}, as in gods_eye/units.gd.
-## `about`: (who) -> {"men", "vehicles", "sides"}: how many the named ones are, and on which sides.
+## `about`: (who) -> {"men", "vehicles", "sides", "lost"}: how many the named ones are, and on which sides. `lost`: {"men", "vehicles"} that
+## are missing, which is what `refill` brings.
 static func bill(limits: Dictionary, action: Dictionary, own_side: String, count: Callable, about: Callable) -> Dictionary:
 	var out := {"why": "", "lines": [], "price": {}, "times": {}}
 	for one in action.actions if action.get("a") == "many" else [action]:
@@ -200,6 +201,8 @@ static func _lines(limits: Dictionary, action: Dictionary, own_side: String, cou
 				continue
 		# Turning somebody or shortening their list of orders is free. It goes with what is paid for.
 		var is_free := a in ["turn", "clear_queue", "unqueue"]
+		if a == "refill":                       # paid for those who come, not for those who are still there
+			whom = whom.get("lost", whom)
 		return [] if is_free else [{"entry": name, "times": 1, "price": price(limits, name, whom.men, whom.vehicles), "at": action.get("at")}]
 	return why
 

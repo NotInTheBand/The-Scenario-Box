@@ -272,7 +272,7 @@ Nothing that a guest sends leads to `act`. They can say `here`, answer a questio
 
 **Not switched on yet.** A scenario can say what may be done from above, what it costs, how often and where. Without that, nothing here counts, and `dev/tests/gods_eye_limits.gd` compares both.
 
-- `battle_desk.gd` asks `counting.look` right before it does something, after the rights, and says `did` right after it. A resource is an ordinary value of the mission, paid through the story engine. What fails costs nothing.
+- `battle_desk.gd` asks `counting.look` right before it does something, after the rights, and says `did` right after it. A resource is an ordinary value of the mission, paid through the story engine. What fails costs nothing. Replacing losses (`refill`) is paid for those who really come, not for those who are still there.
 - **Uses and waits belong to the role,** and to `""` for everybody who has the mode from the scenario, all together. Leaving, coming back or a new person in the role changes nothing, and a save keeps them. A host who stands in for somebody has the limits of that role (`seat` in what `rights.now` answers) and uses up what is left to it.
 - **`many` is done as a whole or not at all.** What nothing takes back (effects, messages, healing, filling up, taking away) therefore can't be in it.
 - **Taking back** gives the whole price back, but no use and no wait, and only in the first 10 seconds of battle, while all who came are as healthy as when they came and nobody has fired. Without the 10 seconds, a squad that only holds a place, a medic or a mortar would cost nothing. Nobody does it again for nothing, and what was set down, healed, filled up or taken away stays so.

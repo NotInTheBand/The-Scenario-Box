@@ -12,7 +12,7 @@ const NO := {
 const BRINGS := ["place", "arrive"]
 const ORDERS := ["order", "clear_queue", "unqueue"]
 const FINAL := ["do", "say", "heal", "refill", "remove"]      # nothing takes them back, so nothing may go wrong after them
-const VEHICLE_FOR := 20.0       # seconds. Whether a vehicle has fired can't be told, so it can be taken back only this long
+const BACK_FOR := 10.0          # seconds of battle in which they can be taken back: enough for a wrong click, too short to hold a place with them
 
 var _mode
 var _limits: GDScript
@@ -129,7 +129,7 @@ func did(looked: Dictionary, done: Dictionary) -> void:
 		done["undo"] = null
 	elif brings:
 		var hulls := _has_vehicles(all)          # and not the trucks that only bring somebody
-		done["paid"] = {"price": looked.bill.price, "marks": _mode.units.marks(done.get("made", []), hulls), "hulls": hulls, "until": now + VEHICLE_FOR if hulls else INF}
+		done["paid"] = {"price": looked.bill.price, "marks": _mode.units.marks(done.get("made", []), hulls), "hulls": hulls, "until": now + BACK_FOR}
 
 
 ## The number that the step got. Only these come back with what they cost.

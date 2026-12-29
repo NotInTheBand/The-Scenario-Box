@@ -797,15 +797,15 @@ func enemy_within(side: String, at: Vector3, metres: float) -> bool:
 	return battle._groups.keys().any(func(n): return battle._groups[n].side != side and field.able(battle._units(n)).any(func(u): return Vector2(u.global_position.x - at.x, u.global_position.z - at.z).length() < metres))
 
 
-## How healthy everybody is and how many rounds are left, to see whether somebody has been in a fight: {number: [health, rounds]}.
-## Rounds only of men. `hulls`: vehicles, too.
+## How healthy everybody is and what they have left to fire, to see whether somebody has been in a fight: {number: [...]}.
+## A vehicle says when it last fired. `hulls`: vehicles, too. What an update took away is null, before and after.
 func marks(who: Array, hulls: bool) -> Dictionary:
 	var out := {}
 	for u in things(who):
 		if field.is_man(u):
-			out[hand.number(u)] = [snappedf(hand.health(u), 0.001), battle.supplies.rounds(u)]
+			out[hand.number(u)] = [snappedf(hand.health(u), 0.001), battle.supplies.rounds(u), u.get("rockets"), u.get("grenades"), u.get("smokes")]
 		elif hulls:
-			out[hand.number(u)] = [snappedf(hand.health(u), 0.001)]
+			out[hand.number(u)] = [snappedf(hand.health(u), 0.001), u.get("fired_at")]
 	return out
 
 

@@ -86,7 +86,7 @@ class Story extends RefCounted:
 
 
 func _initialize() -> void:
-	for x in ["whose_pool", "standing_in", "prices", "where", "uses_and_waits", "many", "taking_back", "orders", "each_minute", "saving", "a_helper", "without_limits"]:
+	for x in ["whose_pool", "standing_in", "prices", "a_price_for_the_others", "where", "uses_and_waits", "many", "taking_back", "orders", "each_minute", "saving", "a_helper", "without_limits"]:
 		await begin()
 		print(x.replace("_", " ") + ":")
 		call("limits_" + x)
@@ -178,6 +178,13 @@ func limits_prices() -> void:
 	check(left() == [60, 50] and battle.s.groups.size() == 4, "and nothing changed")
 
 
+func limits_a_price_for_the_others() -> void:
+	battle.s.seats.god.gods_eye.can.squads.units = ["rifles", "tank"]
+	battle.s.seats.god.gods_eye.can.erase("tanks")
+	check(act(2, squad([1, 1], "tank")).ok and left() == [23, 50], "a tank isn't free where each man costs: %s" % [left()])
+	check(not act(2, {"a": "do", "steps": [{"smoke": ["a", "b"], "for": "0:25"}]}).ok, "smoke at no place")
+
+
 func limits_where() -> void:
 	check(act(2, squad([100, 0])).why == "Not here. It works only in: wall, farm.", "only in its places")
 	men.enemy = Vector3(20, 0, 0)
@@ -236,6 +243,11 @@ func limits_taking_back() -> void:
 	check(act(2, {"a": "heal", "who": ["alpha"]}).ok and left() == [0, 49], "healing costs")
 	var before: int = d.steps_of(2).undo_step
 	check(d.history.step(before).text != "Well again", "and can't be taken back")
+	engine.v.infantry = 8
+	n = act(2, squad()).made[0]
+	battle.go_on(10.5)
+	check(not ask(2, "undo").ok and left() == [0, 54], "whoever has only stood somewhere for a while stays, too: %s" % [left()])
+	engine.v.supplies = 49.0
 	check(act(2, squad([1, 1], "tank")).ok and left() == [0, 9], "a tank")
 	battle.go_on(21.0)
 	check(ask(2, "undo").why == "It's too late to take that back.", "that it hasn't fired can't be told for long")

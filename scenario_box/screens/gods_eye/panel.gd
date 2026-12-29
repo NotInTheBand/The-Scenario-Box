@@ -19,6 +19,7 @@ var look: RefCounted
 var settings: RefCounted               # settings.gd, or null
 var keys_elsewhere := Callable()       # says whether the arrows, Enter and Escape belong to a question of the story
 var load_part: Callable                # "screens/gods_eye/kit.gd" -> GDScript
+var waits := {}                       # what the battle hasn't answered yet, as far.gd says it
 var picture := {}
 var hand: RefCounted
 var desk: Control                      # over the battle in 3D, or null
@@ -131,6 +132,7 @@ func land() -> Dictionary:
 func make_desk(flat: bool) -> Control:
 	var made: Control = _scripts.desk.new()
 	made.panel = self
+	made.waits = waits
 	made.flat = flat
 	made.look = look
 	made.kit = make_kit()
@@ -201,6 +203,7 @@ func _close() -> void:
 	_show_desk(false)
 	_drop_line()
 	picture = {}
+	waits = {}
 	_for_good = {}
 	_brings = {}
 	_made = []
@@ -284,6 +287,11 @@ func say_on(message: Dictionary, by: Control = null) -> void:
 
 func hear(message: Dictionary) -> void:
 	match str(message.get("m", "")):
+		"waits":
+			# Only from a window without the battle (gods_eye/far.gd).
+			waits = message
+			for d in _desks():
+				d.show_waits(waits)
 		"picture":
 			picture = message.get("picture", message)
 			_kit.picture = picture

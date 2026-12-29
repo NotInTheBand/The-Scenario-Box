@@ -395,10 +395,18 @@ func _a_match() -> void:
 	check("a moment isn't worth a word", last("waits").count == 0 and last("waits").of.size() == 1)
 	go(0.3)
 	check("then it says that something waits", last("waits").count == 1 and not last("waits").slow and last("waits").of[0].action.at == [20.0, 30.0])
+	check("the screen says so", panel.desk._waits.visible and panel.desk._waits.text == look.words["eye.waits"])
+	check("and the view shows where it will stand", far.view._waits.size() == 1 and far.view._waits[0].at == [20.0, 30.0])
+	await process_frame
 	go(5.0)
-	check("and that the line is slow", last("waits").slow)
+	check("and that the line is slow", last("waits").slow and panel.desk._waits.text == "The connection is slow. Still on the way: 1")
 	go(6.0)
-	check("until it is done", last("waits").count == 0 and last("did").ok)
+	check("until it is done", last("waits").count == 0 and last("did").ok and not panel.desk._waits.visible and far.view._waits.is_empty())
+	panel.desk.show_tidy()
+	check("who could go is asked, not guessed", panel.desk._tidy == null)
+	go(8.0)
+	check("and shown when the battle has answered", panel.desk._tidy != null and panel.hand.chosen == ["bravo"])
+	panel.desk.end_tidy()
 	way.delay = 0.1
 	go(4.0)
 

@@ -4,10 +4,12 @@ extends RefCounted
 ## kind and leaves out what nobody has asked for, so nothing changes for anybody else.
 ## Only while a match of ours runs. `close` puts everything back.
 
-const KIND := 101                    # the game's own kinds end far below it. From 128 on a number means something else
+const KIND := 101                    # for mods. The game's own kinds end far below it. From 128 on a number means something else
+const WAY := 102                     # between windows and battle (online/way_battle.gd)
 const HOST := 1                      # the host's number in every match
 const NEEDS := {"core/net.gd": ["session", "handlers", "send", "clients", "is_host", "is_client", "stage"], "core/net_game.gd": ["id_of", "obj"], "vehicles/vehicle.gd": []}
 
+var kind := KIND                     # each user of this file has another one
 var field                            # field.gd, for the game's scripts
 var _heard: Callable                 # (peer, bytes)
 var _on: Object                      # the session that has our function
@@ -32,11 +34,11 @@ func open(heard: Callable) -> String:
 	var s = net.session
 	if not is_instance_valid(s) or not (net.is_host() or net.is_client()):
 		return "There is no match."
-	if KIND in net.get_script_constant_map().Msg.values() or s.handlers.has(KIND):
+	if kind in net.get_script_constant_map().Msg.values() or s.handlers.has(kind):
 		return "Something else uses our kind of message."
 	_heard = heard
 	_on = s
-	s.handlers[KIND] = _came
+	s.handlers[kind] = _came
 	return ""
 
 
@@ -45,8 +47,8 @@ func is_open() -> bool:
 
 
 func close() -> void:
-	if is_instance_valid(_on) and _on.handlers.get(KIND) == _came:
-		_on.handlers.erase(KIND)
+	if is_instance_valid(_on) and _on.handlers.get(kind) == _came:
+		_on.handlers.erase(kind)
 	_on = null
 	_heard = Callable()
 
@@ -71,7 +73,7 @@ func send(peer: int, bytes: PackedByteArray, sure: bool) -> void:
 	if not is_open():
 		return
 	var b := StreamPeerBuffer.new()
-	b.put_u8(KIND)
+	b.put_u8(kind)
 	b.put_data(bytes)
 	_on.send(b, peer, not sure)
 

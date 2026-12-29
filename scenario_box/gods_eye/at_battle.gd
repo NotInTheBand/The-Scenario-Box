@@ -4,6 +4,7 @@ extends RefCounted
 ## lies between their words and those of far.gd. Decides nothing itself.
 
 const AGE := 200                     # milliseconds for which a picture of the battle is good, if nobody did anything
+const ANEW := 1500                   # after once to twice as long, the entry of a group is made anew, also if nothing seems different
 
 var _mode                            # gods_eye/mode.gd
 var _desk
@@ -15,7 +16,7 @@ var _way                             # way_battle.gd
 var _shared := {}                    # the board "eye" as it was made last, and when
 var _made := 0
 var _is_old := true
-var _entries := {}                   # group -> [what the mode said about it, whether the mission needs it, its entry]
+var _entries := {}                   # group -> [what the mode said about it, whether the mission needs it, its entry, until when it is good]
 
 
 func setup(mode, load_part: Callable) -> bool:
@@ -108,16 +109,17 @@ func _board(who: Dictionary) -> Dictionary:
 	return _shared
 
 
-# The mode looks at a few groups in each frame and puts down something new only for those. The others' entries stay as they were.
+# Most groups are as they were a moment ago, so their entries are used again. But not for ever: one man may have taken another's place.
 func _cut(picture: Dictionary) -> Dictionary:
 	var units = _mode.units
 	var all: Dictionary = picture.groups
 	var ids := {}
 	var needed := []
 	var new := {}
+	var now := Time.get_ticks_msec()
 	for n in all:
 		var needs: bool = units.is_needed(n)
-		if _entries.has(n) and is_same(_entries[n][0], all[n]) and _entries[n][1] == needs:
+		if _entries.has(n) and _entries[n][3] > now and _entries[n][1] == needs and _entries[n][0] == all[n]:
 			continue
 		new[n] = all[n]
 		ids[n] = units.things([n]).map(_way.wire.number_of)
@@ -127,7 +129,7 @@ func _cut(picture: Dictionary) -> Dictionary:
 	var out: Dictionary = _pieces.cut(picture, {"ids": ids, "needed": needed, "number_of": _number})
 	var entries := {}
 	for n in all:
-		entries[n] = [all[n], n in needed, out["groups." + n]] if new.has(n) else _entries[n]
+		entries[n] = [all[n], n in needed, out["groups." + n], now + ANEW + randi() % ANEW] if new.has(n) else _entries[n]
 		out["groups." + n] = entries[n][2]
 	_entries = entries
 	return out

@@ -245,6 +245,7 @@ func _mission() -> void:
 	var by_events: bool = s.get("ends_by") is String and s.ends_by == "events"
 	_tall(say("mission.ends_by"), parts.choice([[false, say("mission.by_goals")], [true, say("mission.by_events")]], by_events, func(on: bool) -> void: desk.edits.set_part(["ends_by"], "events" if on else null)))
 	_tall(say("mission.wiped_out"), parts.choice([[false, say("mission.wiped_lost")], [true, say("mission.wiped_goes_on")]], parts.same(s.get("wiped_out"), "goes_on"), func(on: bool) -> void: desk.edits.set_part(["wiped_out"], "goes_on" if on else null)))
+	_yes_no(say("mission.losses"), not is_same(s.get("losses"), false), func(on: bool) -> void: desk.edits.set_part(["losses"], null if on else false), "mission.losses_shown", "mission.losses_hidden")
 	for n in mission.all_of("sides"):
 		var side: Variant = mission.all_of("sides")[n]
 		var led: Variant = side.get("led_by") if side is Dictionary else null

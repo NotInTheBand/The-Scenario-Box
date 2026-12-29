@@ -579,7 +579,7 @@ What is in `remember` is used in the missions like something in `values`. `to` i
 
 ## Every entry a file may have
 
-The checker mentions entries it doesn't know. All of these are in a scenario, at the top level:
+The checker mentions entries it doesn't know. These are in a scenario, at the top level:
 
 | Entry | What is in it |
 | --- | --- |
@@ -588,10 +588,11 @@ The checker mentions entries it doesn't know. All of these are in a scenario, at
 | `needs` | `["fog"]` or `["bases"]`, if it can't do without |
 | `map` | `code`, `game`, and perhaps `works`, `buildings`, `craters`, `changes`, `country`, see [Places and the map](#places-and-the-map) |
 | `difficulty` | What easy and hard change, or `"none"`, see [Difficulty](#difficulty) |
-| `next` | The scenario of this pack to offer after a victory |
-| `gods_eye` | `"no"` keeps the host from changing the battle from above, `["units", "messages"]` allows only that |
+| `next` | The scenario of this pack offered after a victory |
+| `gods_eye` | `"no"`: no changes from above by the host, `["units", "messages"]`: only that |
 | `dismount` | `true`: a window shows who sits in vehicles |
 | `ends_by`, `wiped_out` | See [Goals and endings](#goals-and-endings) |
+| `losses` | `false`: not shown at the end |
 | `stages`, `briefing` | Lists, see above |
 
 These hold named entries, each with:

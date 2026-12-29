@@ -169,7 +169,7 @@ func open() -> String:
 		_look.follow(mode.settings)
 		_symbols.shapes = _look.shapes
 	_look.art_home = mode.home.path_join("art") if mode.home != "" else ""
-	_symbols.sides = mode.battle.scenario().get("sides", {}).keys()
+	_symbols.sides = _own_first()
 	var was: Dictionary = _aside.looked()
 	# Back to where the host was up here, unless they have gone to another place with their team since.
 	if not _kept.is_empty() and is_same(_kept_for, g.arena) and was.at.distance_to(_left_at) < maxf(was.wide * 0.5, 30.0):
@@ -1108,3 +1108,17 @@ func _title(units: Array) -> String:
 	if own.has("name"):
 		return str(mode.battle.words(own.name))
 	return str(mode.words_list.get("units", {}).get(_kind(units[0]), {}).get("says", _kind(units[0]).capitalize()))
+
+
+## The sides of the battle, that of whoever sits here first: the first one gets our own colour. Without a team it is the first
+## one that people lead, as in the panels (kit.gd, own_side).
+func _own_first() -> Array:
+	var s: Dictionary = mode.battle.scenario()
+	var all: Array = s.get("sides", {}).keys()
+	var own := str(mode.own_side.call())
+	if own == "":
+		for seat in s.get("seats", {}).values():
+			if str(seat.get("side", "")) in all:
+				own = str(seat.side)
+				break
+	return [own] + all.filter(func(n) -> bool: return str(n) != own) if own in all else all

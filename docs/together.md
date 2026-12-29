@@ -12,6 +12,7 @@ Lobbies of our own for scenarios, apart from the game's normal ones. This page i
 - Everything runs on the host. The others get what to show and send back answers.
 - Somebody without the Box is never contacted, apart from one line in the lobby's own chat.
 - **Our own connection is never open during a match.** Steam tells the whole game about every connection, and whether one of ours could throw somebody out of a match isn't known. So the host closes it before the match starts, and everybody else as soon as the lobby says that it starts. It opens again 3 seconds after a match, and the host calls only those whose `sbx_line` says `1`.
+- In a match, units come only from the story and from whoever may use Gods Eye View: `only_we_place` in `field.gd`, from the moment the ground stands. After a change run `dev/tests/placing.gd`.
 
 ## Parts
 

@@ -20,6 +20,7 @@ const SLOW := 5.0
 const SEEN_WITHIN := 3.0                  # an answer waits that long for the picture that shows what it says
 const WHY_WITHIN := 1.0
 const BEHIND := 1.5                       # seconds after which somebody who is on the board and not in this window's game is missed
+const STILL := 2.5                        # the battle says its time once a second. After that long without, the picture is old
 const FITS_EVERY := 0.25
 const FITS_NEAR := 2.0                    # metres for which an answer about room still holds
 const ROOM_HOLDS := 1.0
@@ -39,16 +40,18 @@ var _paused := false                       # by us
 var home := ""
 var key := func() -> String: return ""
 var own_side := func() -> String: return _mine.get("side", "")      # the side of whoever sits here, "" without a team
+var own_seat := func() -> String: return _mine.get("seat", "")      # the role of whoever sits here, for its limits
 var number_of := func(_unit) -> int: return 0      # `number_of` and `unit` in game/wire.gd
 var unit := func(_number: int): return null
 var words := func(text) -> String: return str(text)     # `words` of the reader of this scenario
 var survey := func() -> Dictionary: return {}      # `survey_now` in game/maps.gd
 var view = null                           # game/live_view.gd
-var off := {}
+var off := {"keep": "Only whoever holds the battle can keep it as a scenario."}
 var meanwhile := "go_on"
 
 var _pieces: GDScript
 var _actions: GDScript
+var _limits: GDScript                     # gods_eye/limits.gd
 var _shown: Callable
 var _scenario := {}
 var _open := false
@@ -66,6 +69,7 @@ var _anew := false                        # somebody came into a group or left o
 var _again := {}                          # {"what", "step", "until"}: the step that a second press takes back all the same
 var _said_waiting := {}
 var _clock := 0.0
+var _new_at := 0.0                        # when the last news came from the battle
 var _comes_anew := false                  # the line is back, and the board not yet
 var _looks := false                       # the battle let us in, and we haven't said that we are out
 var _by_itself := -1.0                    # until when it tries to open without a key. -1: it doesn't
@@ -82,8 +86,9 @@ func setup(way_, field_: RefCounted, land, load_part_: Callable, words_list_: Di
 	words_list = words_list_
 	_pieces = load_part.call("gods_eye/pieces.gd")
 	_actions = load_part.call("gods_eye/actions.gd")
+	_limits = load_part.call("gods_eye/limits.gd")
 	var parcel = load_part.call("send/parcel.gd")
-	if _pieces == null or _actions == null or parcel == null:
+	if _pieces == null or _actions == null or _limits == null or parcel == null:
 		return false
 	_shown = parcel.shown
 	battle = OurBattle.new()
@@ -498,6 +503,7 @@ func _board_changed(board: String, keys: Array) -> void:
 	if board != "eye":
 		return
 	_ends = -1.0
+	_new_at = _clock
 	var now: Dictionary = way.board("eye")
 	if _comes_anew:                                   # after a break nobody says what went meanwhile
 		_comes_anew = false
@@ -536,10 +542,13 @@ func _hear_mine(now: Dictionary) -> void:
 				may.append(r)
 		_mine.merge({"on": rights.get("on") == true, "why": _text(rights.get("why")), "may": may, "alone": rights.get("alone") == true, "leader": rights.get("leader") == true}, true)
 		if rights.get("side") is String:
+			_mine["seat"] = rights.seat if rights.get("seat") is String and _scenario.get("seats", {}).has(rights.seat) else ""
 			_mine["side"] = rights.side if _scenario.get("sides", {}).has(rights.side) else ""
 		if not _mine.on:
 			_opens = ""
 			return close(_mine.why if _mine.why != "" else "Gods Eye View was taken back.")
+	if now.get("limits") is Dictionary:
+		_mine["spend"] = now.limits
 	for which in ["undo", "redo"]:
 		var step = now.get(which)
 		var number = step.get("step") if step is Dictionary else null
@@ -612,6 +621,9 @@ func _tell_picture(anew: bool) -> void:
 	_picture.merge({"own_side": own_side.call(), "chosen": _chosen, "undo": _mine.undo.get("text", ""), "redo": _mine.redo.get("text", ""), "alone": _mine.alone or _is_alone(), "paused": _paused, "inside": _inside, "window": _window, "meanwhile": meanwhile,
 		"rights": {"on": _mine.on, "why": _mine.why, "may": _mine.may, "alone": _mine.alone, "leader": _mine.get("leader", false)}, "kinds": units.cards()}, true)
 	_picture.off.merge(off)
+	var limits: Dictionary = _limits.of(_scenario, own_seat.call())
+	if not limits.is_empty():
+		_picture["allowance"] = _pieces.allowance(limits, _mine.get("spend", {}), words)
 	var message := {"m": "picture", "picture": _picture, "anew": anew}
 	told.emit(message)
 	_tell_view(message)
@@ -623,13 +635,18 @@ func _tell_picture(anew: bool) -> void:
 func _say_what_waits() -> void:
 	var late := _asked.values().filter(func(a: Dictionary) -> bool: return _clock - a.since > SOON)
 	var state: Dictionary = way.state()
-	var now := {"m": "waits", "count": late.size(), "slow": state.get("slow", false) == true or late.any(func(a: Dictionary) -> bool: return _clock - a.since > SLOW), "open": state.open, "behind": units.behind(),
+	var now := {"m": "waits", "count": late.size(), "slow": state.get("slow", false) == true or late.any(func(a: Dictionary) -> bool: return _clock - a.since > SLOW), "open": state.open, "behind": units.behind() or _is_old(),
 		"of": _asked.values().map(func(a: Dictionary) -> Dictionary: return {"n": a.n, "action": a.action})}
 	if now == _said_waiting or _said_waiting.is_empty() and _asked.is_empty() and state.open and not now.behind:
 		return
 	_said_waiting = now
 	told.emit(now)
 	_tell_view(now)
+
+
+# Nothing is asked for and the line hasn't broken yet, but nothing comes any more either.
+func _is_old() -> bool:
+	return _clock - _new_at > STILL and _parts.get("all", {}).get("", {}).get("paused", false) != true
 
 
 func _tell_view(message: Dictionary) -> void:

@@ -690,6 +690,8 @@ func begin_scenario(play: Dictionary) -> void:
 	_talk.look = look
 	_talk.portrait_script = _scripts.portrait
 	_talk.at_left = play.get("builds", false)
+	_talk.theirs = _side() == "" and _table(_table(play.get("data")).get("seats")).has(str(play.get("seat", "")))
+	_talk.from_above = _table(_table(_table(play.get("data")).get("seats")).get(play.get("seat", ""))).has("gods_eye")
 	if play.get("alone", true) and _table(play.get("data")).get("briefing") is Array:
 		_talk.read_before = _briefing_of_play(false).goals.map(func(goal: Dictionary) -> String: return goal.text)
 	_talk.news.connect(func(kind: String) -> void: _sound_for(kind, kind == "ask"))
@@ -864,6 +866,24 @@ func _note_said(message: Dictionary, name: String, text: String, colour: Color) 
 			_said_so_far.pop_front()
 
 
+## What was said while this window wasn't there: {t, say, and either who (name, side, with) or by and asked}. It takes the place of
+## what was heard here since the first of them.
+func was_said(lines: Array) -> void:
+	if lines.is_empty() or _play.is_empty():
+		return
+	_said_so_far = _said_so_far.filter(func(x: Dictionary) -> bool: return x.time < float(lines[0].t) - 0.01)
+	var open := _asked
+	for one in lines:
+		if one.has("by"):
+			_asked = {"ask": -1, "choices": [one.say], "text": one.get("asked", "")}
+			_note_answer({"ask": -1, "choice": 1, "by": one.by, "t": one.t})
+		else:
+			var line := _line(one)
+			_note_said(one, line.name, line.text, line.colour)
+	_asked = open
+	_goes_on = true                      # the line that is on the screen comes once more
+
+
 func _note_answer(message: Dictionary) -> void:
 	var choices: Array = _asked.get("choices") if _asked.get("choices") is Array else []
 	var choice := int(message.get("choice", 0))
@@ -881,6 +901,16 @@ func _note_answer(message: Dictionary) -> void:
 ## The player is choosing an answer with the keys.
 func answers_with_keys() -> bool:
 	return _talk != null and _talk.has_keys()
+
+
+## The numbers and calls of this player, for Gods Eye View, which lies over ours (talk.gd).
+func for_above() -> Dictionary:
+	return _talk.for_above() if _talk != null else {}
+
+
+func call_for(name: String) -> void:
+	if _talk != null:
+		_talk.call_for(name)
 
 
 ## One line for the player over the battle, for a few seconds.
@@ -946,10 +976,15 @@ func show(message: Dictionary) -> bool:
 			for n in _table(message.get("names")):
 				names[n] = _words(message.names[n])
 			var card := _words(message.get("text", ""), names.merged(_table(message.get("with"))))
-			if _talk.covered:                      # its dark band would hide the battle from the host
+			if _talk.covered and str(message.get("to", "")) == str(_play.get("seat", "")) and _side() == "":      # meant for them
+				var sub := _words(message.get("sub", ""), names.merged(_table(message.get("with"))))
+				_talk.show_notice(card if sub == "" else card + "\n" + sub, look.ACCENT, float(message.get("seconds", 5)))
+			elif _talk.covered:                    # its dark band would hide the battle from the host
 				_talk.show_notice(look.say("eye.card", {"text": card}), look.ACCENT, float(message.get("seconds", 5)))
 			else:
 				_talk.show_card(card, _words(message.get("sub", ""), names.merged(_table(message.get("with")))), float(message.get("seconds", 5)))
+				if _eye != null:
+					_eye.title_is_up(float(message.get("seconds", 5)))
 		"achievement":
 			_achieved(message)
 		"line":
@@ -1172,7 +1207,10 @@ func _new_briefing(shown: Dictionary) -> CanvasLayer:
 func _briefing_of_play(heard := true) -> Dictionary:
 	var data := _table(_play.data)
 	var plan: Dictionary = _table(_play.get("plan")).duplicate()
-	var shown := {scenario = _words(data.get("title", "")), lines = [], goals = [], troops = _troops(), facts = "", plan = plan}
+	var shown := {scenario = _words(data.get("title", "")), lines = [], goals = [], troops = _troops(), wins = "", facts = "", plan = plan}
+	if on_no_side():                       # they have no goals of their own, so what they are there for stands here
+		var role := _table(_table(data.get("seats")).get(_play.get("seat", "")))
+		shown.wins = _words(role.wins) if role.has("wins") else look.say("together.above.wins")
 	if int(data.get("minutes", 0)) > 0:
 		shown.facts = look.say("page.minutes", {count = int(data.minutes)})
 	plan.drawings = []
@@ -1678,7 +1716,12 @@ func _name_of_side(side: String) -> String:
 func _colour(side: Variant) -> Color:
 	if side == null or str(side) == "":
 		return look.SOFT
-	return look.side_colour(str(side), _side(), _table(_table(_play.get("data")).get("sides")).keys())
+	var sides := _table(_table(_play.get("data")).get("sides"))
+	var own := _side()
+	if own == "" and on_no_side():         # from above, those who are led by people look like one's own, as in Gods Eye View
+		var led := sides.keys().filter(func(n: Variant) -> bool: return _table(sides[n]).get("led_by") == "players")
+		own = str(led[0]) if not led.is_empty() else ""
+	return look.side_colour(str(side), own, sides.keys())
 
 
 ## `values` came with the message: what stands between { and } in its texts.
@@ -1875,8 +1918,16 @@ func _notes_below() -> void:
 		_talk.below = maxf(_eye.high if _eye != null else 0.0, maxf(_taken, bar) - _talk.NOTICE_TOP)
 
 
+## The same at the lower edge of the middle: what people say and ask makes way.
+func bottom_is_taken(up_to: float) -> void:
+	if _talk != null:
+		_talk.taken_below = up_to
+
+
 ## While somebody looks from above (Gods Eye View), the goals would lie over the battle.
 func cover_goals(yes: bool) -> void:
+	if _eye != null:
+		_eye.between_panels(yes)
 	if _talk != null and _talk.covered != yes:
 		_talk.covered = yes
 		_talk._show_boxes()

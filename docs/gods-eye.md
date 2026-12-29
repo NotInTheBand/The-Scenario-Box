@@ -17,6 +17,8 @@ The host presses a key and goes from leading their team to changing the running 
 | --- | --- |
 | `gods_eye/mode.gd` | In and out, the picture for the screen, and `act` for the window at the battle |
 | `gods_eye/battle_desk.gd` | The one door itself: rights, doing, taking back, the log. See "Several people" |
+| `gods_eye/limits.gd` | Where a scenario limits the mode: what an action costs, and whether it is allowed. For battle, screen and dry run |
+| `gods_eye/counting.gd` | What is left of those limits in this battle. See "Limits" |
 | `gods_eye/history.gd` | Who did what, what takes it back, and who has changed the same thing since |
 | `gods_eye/actions.gd` | The list of actions, their shape, and which right each needs. A trigger needs the rights of its steps, too, or shells would come through one where only triggers are allowed. Taking back brings one back without that |
 | `gods_eye/units.gd` | Placing, moving, healing, removing |
@@ -26,6 +28,7 @@ The host presses a key and goes from leading their team to changing the running 
 | `gods_eye/keep.gd` | Keeping what the host built as a scenario, and a diary of what they did |
 | `gods_eye/skirmish.gd` | Whether it may be used in a skirmish of the game's own, and the host's wish for it. See "A normal skirmish with others" |
 | `gods_eye/rights.gd` | Whether it may be used now, and for what |
+| `gods_eye/limits.gd` | With limits ([format.md](format.md#limits)): what an action falls under, what it costs and what is missing. For battle, screen and dry run alike. It counts nothing |
 | `gods_eye/agreement.gd` | With others: who has agreed ([together.md](together.md#gods-eye-view)) |
 | `assistant/commander.gd` | An AI program that commands for the host ([commander.md](commander.md)). Its steps come with a name in `by`, so they don't go into the host's Undo, and `attend` keeps the mode on while it works, whatever the screens show |
 | `gods_eye/pieces.gd`, `gods_eye/far.gd` | The same screens in a window that doesn't hold the battle. Not switched on, see "In a window without the battle" |
@@ -33,6 +36,8 @@ The host presses a key and goes from leading their team to changing the running 
 | `game/spare.gd` | Keeps the view from above quick |
 | `screens/gods_eye/panel.gd` | The screen |
 | `screens/gods_eye/triggers.gd` | Its Triggers tab |
+| `screens/gods_eye/mission.gd` | Its Mission tab: what the maker of the mission has for this player |
+| `screens/gods_eye/allowance.gd` | What a mission lets this player spend, in words: prices, what is left, why not now. See "Limits on the screen" |
 | `online/gods_eye.gd` | What the others in a match have to hear of it |
 
 A part that is missing, or misses something in the game (`missing()`), switches off only its own actions. `off` in the picture says why.
@@ -68,9 +73,23 @@ A part that is missing, or misses something in the game (`missing()`), switches 
 - "Tidy up" comes beside the number of men once it is yellow. It asks `units.idle()` when it is pressed, never by itself, and removes nobody without a yes.
 - Whoever was just placed or copied is chosen, unless more of it is still in the hand. A panel is never built anew while the mouse is pressed on it, or the button would be gone under the click.
 - While the host is in the view from above, the players' own list of goals is hidden (`covers_goals`). The host has it in the tab "Story".
+- What the mission's maker has for this player, its numbers and what can be called for, stands in the tab "Mission" (`mission.gd`), which is only there while there is any. It is open at first if there is something to call for. `for_above` in `talk.gd` says what stands there, and a press goes to the button beside the goals (`call_for`), so there is one way only. F6 leads to it. In a window with room the numbers stay below the tabs whatever is open.
 - What can be changed about the chosen ones (skill, name, ammunition, protection) is folded away under "More ...".
 - In a low window, or with large text, messages stand under the top bar instead of above the orders.
 - Favourites (`eye_favourites`) and the first steps (`eye_first_steps`) are kept in the player's settings, nothing else.
+
+### Limits on the screen
+
+A scenario can limit what somebody in the mode may do and spend (`gods_eye/limits.gd` has the rules). Without limits nothing on the screen is different.
+
+- The screens read `allowance` in the picture: `limits` with names in the player's words, `resources` (what is left) and `can` (for each entry the times left, -1 for any number, and `ready_at` in battle time). `allowance` in `pieces.gd` makes it, for the window at the battle and for any other.
+- `allowance.gd` in the screens is the only one that turns this into words. It asks `bill` and `lacks` of `limits.gd`, so a price on the screen is the price that the battle takes. **The battle decides,** and the screen only saves the player the way there.
+- What the mission doesn't have isn't shown: a unit, an effect, a tab, or a formation of more tanks than it ever gives. What it has but can't be paid now stays there, pale, and says why and when it can.
+- Below the tabs stands what is left. While something is in the hand, the ground shows where it may go.
+- With nothing left, the screen says so and what still works. Looking around always does.
+- Colour is never the only sign: a price that is too high also says what is missing.
+
+After a change run `gods_eye.tscn` in `dev/screens` with `--try`, and `dev/tests/gods_eye_far.gd`. Tried outside the game only (December 2026).
 
 ### The small map
 
@@ -283,13 +302,25 @@ For joined players to have the mode themselves, the lobby's part is built and sw
 - **Triggers** need the mission, and this window has only its own copy from the start. `OurStory` in `far.gd` answers what the tab asks of `live_story.gd`: from that copy, and from what `of_story` in `pieces.gd` adds to the board (`people`, `waiting`, and in each trigger from above the trigger itself and what was made for it, `with`). Why a trigger still waits comes as a request, once a second while its row is open.
 - Somebody calls: the calls stand on the board, and `eye.call_go` asks the battle where that is. Muting stays with the host.
 
+## Limits
+
+**Not switched on yet.** A scenario can say what may be done from above, what it costs, how often and where. Without that, nothing here counts, and `dev/tests/gods_eye_limits.gd` compares both.
+
+- `battle_desk.gd` asks `counting.look` right before it does something, after the rights, and says `did` right after it. A resource is an ordinary value of the mission, paid through the story engine. What fails costs nothing.
+- **Uses and waits belong to the role,** and to `""` for everybody who has the mode from the scenario, all together. Leaving, coming back or a new person in the role changes nothing, and a save keeps them. A host who stands in for somebody has the limits of that role (`seat` in what `rights.now` answers) and uses up what is left to it.
+- **`many` is done as a whole or not at all.** What nothing takes back (effects, messages, healing, filling up, taking away) therefore can't be in it.
+- **Taking back** gives the whole price back, but no use and no wait, and only while all who came are as healthy and have as many rounds as when they came. Whether a vehicle has fired can't be told, so it can go for 20 seconds. Nobody does it again for nothing, and what was set down, healed, filled up or taken away stays so.
+- **Orders** go only to those whom the role brought in for itself or told something before, and to the player's own men.
+- Whose a squad is, `led_by` decides, never the window. For somebody who leads no soldiers, "me" means that the story holds them until an order comes from above.
+- Tried in a made-up battle and in our stand-in for the game, not in the real one (December 2026).
+
 ## Several people
 
 **Not switched on. Nothing leads here from another window yet, so "host only" above is still true.** Tried in a made-up battle only (December 2026).
 
 `gods_eye/battle_desk.gd` lies beside the battle and does all changes, for whoever asks. It knows no line and no window: `hear(who, what, with)` gets a number that somebody else has made sure of, 0 for the window at the battle.
 
-- **Rights** are `rights.now(who)`, asked when something is done. Whoever loses them is out at once, and what they led goes back after three looks (`lost(who)`: at once). While `desk.waits` says that somebody has only just dropped out, it stays theirs. What they placed stays, and so do their steps, in case they come back.
+- **Rights** are `rights.now(who)`, asked when something is done. Whoever loses them is out at once, and what they led goes back after three looks (`lost(who)`: at once). While `desk.waits` says that somebody has only just dropped out, it stays theirs. What they placed stays, and so do their steps, in case they come back. A save knows no persons, so it names the seat of whoever led something. After loading it goes to whoever has that seat and may lead from above, or after 15 seconds back to its player.
 - **Everybody takes back their own steps.** If somebody else has changed the same thing since, the first answer says who (`since`), and nothing is done without `anyway` or a second press. It is never forbidden. `take_back` is for the leader of the battle: any step, from the list.
 - **No locks.** The later order counts, and a note about a group goes to whoever told it something last (`_by` in `control.gd`).
 - **From another window** every request goes through `gate.gd` first ([gods-eye-requests.md](gods-eye-requests.md)): no fields that only undo uses, no `keep`, no `time`, and no more of the battle's time than one's purse has. What takes a step back never leaves the battle.
@@ -299,6 +330,8 @@ For joined players to have the mode themselves, the lobby's part is built and sw
 `gods_eye/at_battle.gd` puts the desk on the way (`online/joining.gd`): door, both boards, and `absent.gd`, which waits for somebody who dropped out. It only turns the desk's words into those that `far.gd` expects, so a new field of the picture belongs into the desk and into `FIELDS`, not there.
 
 After a change run `dev/tests/gods_eye_desk.gd` and `dev/tests/gods_eye_history.gd` beside the others.
+
+After a change run `dev/tests/gods_eye_desk.gd`, `dev/tests/gods_eye_limits.gd` and `dev/tests/gods_eye_history.gd` beside the others.
 
 ## A normal skirmish with others
 

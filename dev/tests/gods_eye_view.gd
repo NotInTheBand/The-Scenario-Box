@@ -133,6 +133,15 @@ func _initialize() -> void:
 	_drag(_on(Vector3(-6, 0, -6)), _on(Vector3(30, 0, 8)))
 	_check("a frame holds one group", _last("boxed").who == ["alpha"])
 
+	# One's own side is blue in the 3D view and in the panel alike.
+	var kit = load(HOME + "screens/gods_eye/kit.gd").new()
+	var both := {"east": {}, "west": {}}
+	for now in [{"own_side": "west"}, {"own_side": "east"}, {"own_side": "", "seats": {"god": {}, "a": {"side": "east", "here": false}, "b": {"side": "west"}}}, {"own_side": "", "seats": {"god": {}}}, {"own_side": ""}]:
+		now.sides = both
+		kit.set("picture", now)
+		view._symbols.sides = view.sides_from(now)
+		_check("the same side is blue " + str(now.get("own_side")), view._symbols.sides.size() == 2 and view._symbols.sides[0] == kit.own_side() and view._symbols.side_colour(kit.own_side()) == view._symbols.BLUE)
+
 	view.hear({"m": "chosen", "who": ["alpha"]})
 	said.clear()
 	await _frames(1)

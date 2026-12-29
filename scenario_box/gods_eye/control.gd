@@ -602,6 +602,17 @@ func holders() -> Array:
 	return out.keys()
 
 
+## What one of them led is another's now.
+func hand_over(from: int, to: int) -> void:
+	for by in [_by, _side_by]:
+		for n in by.keys():
+			if by[n] == from:
+				if to == 0:
+					by.erase(n)
+				else:
+					by[n] = to
+
+
 ## This person can't change anything any more, and so can't take anything back either. So everybody leads again what they led
 ## before, the AI lets go of the sides that this person gave it, and what was still planned is off. What others said counts on.
 func give_back_from(who: int) -> void:
@@ -914,7 +925,16 @@ func after_put(who: Array) -> void:
 
 
 func save() -> Dictionary:
-	return {"of": _of, "ai": _ai, "side": _side, "by_hand": _by_hand, "taken": _taken, "clock": _clock}.duplicate(true)
+	return {"of": _of, "ai": _ai, "side": _side, "by_hand": _by_hand, "taken": _taken, "clock": _clock, "by": _seats_of(_by), "side_by": _seats_of(_side_by)}.duplicate(true)
+
+
+# Persons are others in the next match, so a save names the seats. The host needs no entry.
+func _seats_of(by: Dictionary) -> Dictionary:
+	var out := {}
+	for n in by:
+		if by[n] != 0:
+			out[n] = mode.desk.seat_of(by[n])
+	return out
 
 
 ## It may come from a file, which can hold anything. What doesn't have the right shape, or is about a group that isn't there,
@@ -929,6 +949,11 @@ func load_state(saved: Dictionary) -> void:
 		for n in had if had is Dictionary else {}:
 			if part[2].has(n) and part[3].call(had[n]):
 				get(part[0])[n] = had[n].duplicate(true) if had[n] is Dictionary else had[n]
+	for part in [[_by, "by", groups], [_side_by, "side_by", s.get("sides", {})]]:
+		var had = saved.get(part[1])
+		for n in had if had is Dictionary and mode.get("desk") != null else {}:
+			if part[2].has(n):
+				part[0][n] = mode.desk.whoever_has(had[n] if had[n] is String and s.get("seats", {}).has(had[n]) else "")
 	_clock = float(saved.clock) if saved.get("clock") is float else 0.0
 	for n in _of:
 		_of[n].id = int(_of[n].id)               # JSON has no whole numbers
@@ -998,7 +1023,8 @@ func _groups_in(action: Dictionary) -> Dictionary:
 			if not x in who:
 				who.append(x)
 		else:
-			return {"why": "\"%s\" isn't there any more." % str(x).left(40)}
+			# A person never reads the name behind it. An AI program knows its groups by nothing else.
+			return {"why": "\"%s\" isn't there any more." % str(x).left(40) if mode.desk != null and mode.desk.acting is String else "This group isn't there any more."}
 	if who.size() + single.size() > MOST_AT_ONCE:
 		return {"why": "That are too many at once."}
 	var made := []

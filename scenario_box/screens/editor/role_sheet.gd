@@ -14,6 +14,7 @@ var look: RefCounted:
 	get: return sheet.look
 
 var _scroll: ScrollContainer
+var _is_above := false                 # the role that is open leads nobody and has Gods Eye View
 var _all: VBoxContainer
 var _shown := "?"
 
@@ -155,6 +156,9 @@ func _led_by(seat: String) -> Array:
 
 func _eye_in_words(eye: Variant) -> String:
 	var known: Dictionary = mission.words.get("gods_eye", {}).get("parts", {})
+	if eye is Dictionary:
+		var can: Variant = eye.get("can")
+		return say("seats.eye_limits", {"what": ", ".join(can.values().filter(func(e: Variant) -> bool: return e is Dictionary and e.get("do") is String).map(func(e: Dictionary) -> String: return say("limits.do." + e["do"]) if mission.words.gods_eye.limits["do"].has(e["do"]) else e["do"])) if can is Dictionary else ""})
 	if not eye is Array:
 		return say("seats.eye_all")
 	return say("seats.eye_some", {"what": ", ".join(known.keys().filter(func(p: String) -> bool: return p in eye).map(func(p: String) -> String: return known[p].menu))})
@@ -178,6 +182,7 @@ func _role(id: String, e: Dictionary) -> void:
 	_all.add_child(look.gap(8))
 	_all.add_child(look.heading(say("seat.reads")))
 	_all.add_child(look.paragraph(say("seat.reads_about"), 3, 13, look.FAINT))
+	_is_above = mission.is_above(id)
 	var limits: Dictionary = mission.words.get("limits", {})
 	var said: Array = e.about if e.get("about") is Array else ([e.about] if e.has("about") else [])
 	var most := int(limits.get("paragraphs", 6))
@@ -205,7 +210,11 @@ func _text(name: String, text: String, most: int, lines: int, done: Callable, in
 	var made: VBoxContainer = look.column(4)
 	made.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	made.add_child(look.label(say("seat." + name), 14, look.SOFT))
-	var field: TextEdit = parts.area(text, done, say("seat.%s_hint" % name), most, lines)
+	# Somebody who leads from above has no soldiers and can't win, so the example is another one.
+	var hint := "seat.%s_hint" % name
+	if _is_above and name in ["about", "wins"]:
+		hint += "_above"
+	var field: TextEdit = parts.area(text, done, say(hint), most, lines)
 	field.name = name
 	made.add_child(field)
 	into.add_child(made)

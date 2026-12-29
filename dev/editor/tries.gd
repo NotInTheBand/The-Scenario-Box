@@ -168,6 +168,20 @@ func _without_a_mouse() -> void:
 	ok("after a click on the left no key is written into the search", desk.layer == w._layer_rows.keys()[1] and w.get_viewport().gui_get_focus_owner() == null)
 
 
+## The mod manager and the Scenarios page open a mission in the same moment as the editor, which has no sizes yet then.
+func _opened_at_once() -> void:
+	print("--- a mission opened together with the editor")
+	var one: Dictionary = w.files.in_folders(w.examples).filter(func(o: Dictionary) -> bool: return o.name.contains("last_truck"))[0]
+	t.editor.close()
+	await t._wait(0.2)
+	t.editor.open()
+	t.editor.open_file(one.folder, one.name, true)
+	await t._wait(0.8)
+	var all: Vector2 = w.view.whole().size * w.view.zoom
+	ok("its map fills the room there is: %s of %s" % [all.round(), w.view.size], minf(w.view.size.x - all.x, w.view.size.y - all.y) < 60.0 and minf(w.view.size.x - all.x, w.view.size.y - all.y) >= 0.0)
+	await t.shot("opened-at-once")
+
+
 func _pages_fit() -> void:
 	var all: Array = w.files.by_campaign(w.files.in_folders(w.examples)).filter(func(o: Dictionary) -> bool: return o.name in ["house_call", "three_minutes_late", "hold_your_fire"])
 	ok("missions that stand in for one another share a number: %s" % [all.map(func(o: Dictionary) -> String: return "%d %s" % [o.number, o.name])],
@@ -187,7 +201,7 @@ func _pages_fit() -> void:
 	w.set_work("mission")
 	desk.choose([])
 	var sheet: Control = w._mission_sheet
-	for layer in ["triggers", "posts", "talks", "music", "goals", "values", "seats", "briefing", "endings", "achievements", "difficulty", "campaign", "unit_types"]:
+	for layer in ["triggers", "posts", "talks", "music", "goals", "values", "seats", "briefing", "endings", "achievements", "difficulty", "limits", "campaign", "unit_types"]:
 		desk.take_layer(layer)
 		await t._wait(0.15)
 		var out := _sticking_out(sheet, sheet)
@@ -345,6 +359,7 @@ func _more_missions() -> void:
 	await _beginnings()
 	await _guided()
 	await _handbook()
+	await _opened_at_once()
 	await _pages_fit()
 	await _every_thing_fits()
 	await _signs()
@@ -5214,6 +5229,7 @@ func _strange_mission() -> void:
 	edits.set_part(["stages"], bad)
 	edits.set_part(["wiped_out"], [])
 	edits.set_part(["difficulty"], {"easy": {"ours": {"health": {}, "speed": "x", "none": null}, "theirs": 7}, "hard": {"ours": {"health": bad}}, "x": bad})
+	edits.set_part(["gods_eye"], {"resources": {"bad": 7, "one": {"name": bad, "sign": 3, "each_minute": "x"}}, "can": {"bad": [], "one": {"do": 3, "units": 4}, "two": {"do": "bring", "units": bad, "side": bad, "costs": {"one": "x"}, "places": bad, "led_by": {"x": 3}, "most": [], "rest": 5}, "three": {"do": "smoke", "for": {}, "size": 1, "places": 1, "led_by": [], "costs": []}}})
 	await t._wait(0.7)
 	for row in mission.PARTS:
 		await layer(row)
@@ -5356,6 +5372,65 @@ func _roles() -> void:
 	edits.undo()
 	ok("in one step", mission.choices().size() == 1 and mission.entry("groups.patrol").has("with"))
 	await _role_from_above(id)
+	await _limits_from_above()
+
+
+## Limits of Gods Eye View, from a role: a ready-made set, then changes by hand.
+func _limits_from_above() -> void:
+	mission.words.gods_eye.limits.erase("soon")
+	var god: String = mission.ids("seats").filter(mission.is_above)[0]
+	var before := JSON.stringify(edits.scenario)
+	await layer("seats")
+	desk.choose([god])
+	await t._wait(0.2)
+	await t.push(say("mission.gods_eye.limits"))
+	await t._wait(0.7)
+	var page: Control = sheet.now()
+	ok("the page for limits opens for that role", desk.layer == "limits" and page.whose == mission.name_of(god) and shows(say("limits.ready.infantry.about")))
+	for which in ["helps", "supplies", "infantry"]:
+		await t.click(_named("ready_" + which).get_global_rect().get_center())
+		await t._wait(0.7)
+		ok("ready-made, %s: %s" % [which, _wrong_with("seats")], mission.entry(god).gods_eye.can.size() == {"helps": 3, "supplies": 4, "infantry": 2}[which] and _wrong_with("seats").is_empty() and _wrong_with("values").is_empty())
+		if which != "infantry":
+			edits.undo()
+			await t._wait(0.7)
+	ok("one step back takes all of it", edits.scenario["values"].infantry == {"type": "number", "start": 60, "least": 0, "most": 60})
+	ok("it says that the host isn't limited", _named("only_they") != null)
+	await t.click(_named("only_they").get_global_rect().get_center())
+	await t._wait(0.7)
+	ok("and one click changes that", edits.scenario.get("gods_eye") == "no" and _named("only_they") == null)
+	var into := func(name: String, text: String) -> void:
+		await t.click(_named(name).get_global_rect().get_center())
+		await t.key(KEY_A, true)
+		await t.write(text)
+		await t.key(KEY_ENTER)
+		await t._wait(0.7)
+	await into.call("start_infantry", "80")
+	ok("more at the start than there can be moves the most, too: %s" % [edits.scenario["values"].infantry], edits.scenario["values"].infantry.start == 80 and edits.scenario["values"].infantry.most == 80)
+	await into.call("most_squads", "5")
+	await into.call("rest_squads", "90")
+	ok("how many times, and the wait: %s" % [mission.entry(god).gods_eye.can.squads], mission.entry(god).gods_eye.can.squads.most == 5 and mission.entry(god).gods_eye.can.squads.rest == "1:30")
+	page.add_help("smoke")
+	page.add_help("bring")
+	await t._wait(0.7)
+	var can: Dictionary = mission.entry(god).gods_eye.can
+	ok("a second one brings what the first doesn't: %s %s" % [can.bring, _wrong_with("seats")], not can.bring.units[0] in can.squads.units and can.bring.side == can.squads.side and _wrong_with("seats").is_empty())
+	await t.shot("60-limits")
+	var out := _sticking_out(sheet, sheet)
+	ok("nothing sticks out: %s" % [out], out.is_empty())
+	edits.rename("values.infantry", "men_left")
+	await t._wait(0.1)
+	ok("another name of the number is followed", mission.entry(god).gods_eye.resources.has("men_left") and mission.entry(god).gods_eye.can.squads.costs == {"men_left": 1})
+	page._drop_resource("men_left")
+	ok("a resource goes with its prices and its number", mission.entry("values.men_left") == null and not mission.entry(god).gods_eye.can.squads.has("costs"))
+	await t.push(say("limits.off"))
+	ok("and without limits all is free again", mission.entry(god).gods_eye == "yes")
+	page.show_for("")
+	await t.push(say("limits.ready.helps"))
+	ok("the same for the scenario", edits.scenario.gods_eye.can.keys() == ["fire", "smoke", "heal"])
+	while JSON.stringify(edits.scenario) != before and edits.can_undo():
+		edits.undo()
+	ok("everything can be taken back", JSON.stringify(edits.scenario) == before)
 
 
 ## A role on no side, which only leads from above, and one that is the host's.
@@ -5368,6 +5443,7 @@ func _role_from_above(other: String) -> void:
 	var god: String = desk.chosen[0] if not desk.chosen.is_empty() else ""
 	ok("one button makes a role from above: %s" % [mission.entry(god)], mission.is_above(god) and mission.entry(god).gods_eye == "yes" and mission.about(god) == say("seat.above_small"))
 	ok("nothing is wrong with it: %s" % [w.found.filter(func(f: Dictionary) -> bool: return str(f.get("id", "")) == god)], not w.found.any(func(f: Dictionary) -> bool: return str(f.get("id", "")) == god))
+	ok("the examples in grey are ones for somebody from above", w.find_children("about", "TextEdit", true, false).any(func(field: TextEdit) -> bool: return field.placeholder_text == say("seat.about_hint_above")))
 	await t.shot("61-role-from-above")
 	await t.push(say("mission.gods_eye.some"))
 	await t._wait(0.2)
@@ -5451,9 +5527,13 @@ func _how_they_talk() -> void:
 	await t._wait(0.1)
 	var usual: Dictionary = talking.voice_of("riker")
 	await t.push(say("talking.by_itself", {"how": mission.shown("noise", usual.kind)}))
+	var spoke := [false]                 # noted when it begins: on a busy computer the few words are over before we look
+	var listens := func(_n: Node) -> void: spoke[0] = true
+	w.sound.child_entered_tree.connect(listens)
 	await _take(say("talking.noise_robot"))
 	await t._wait(0.1)
-	ok("a person gets noises of their own, and says something at once", mission.entry("people.riker").get("noise") == "robot" and w.sound.is_noise())
+	w.sound.child_entered_tree.disconnect(listens)
+	ok("a person gets noises of their own, and says something at once", mission.entry("people.riker").get("noise") == "robot" and spoke[0])
 	await t.shot("69b-a-person-and-their-noises")
 	mission.change("people.bird", {"noise": "robot"})
 	await t._wait(0.1)

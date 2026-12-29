@@ -2876,6 +2876,11 @@ func _stop_or_go_on(post: Dictionary, leads: Array) -> void:
 
 # --- Values
 
+## What a value of the mission is now, null if there is none of this name.
+func value(n: String):
+	return _value(n)
+
+
 func _value(n: String):
 	return _m["values"][n] if _m["values"].has(n) else _m.remember.get(n)
 
@@ -3375,7 +3380,7 @@ func _told_result(result: String, side: String) -> String:
 # Whether nobody is there but players without a side. They have no men to lose and can bring in new ones, so the battle goes on.
 func _only_from_above() -> bool:
 	var there: Array = _m.seats.keys().filter(func(n): return _m.seats[n] == "player")
-	return not there.is_empty() and there.all(func(n): return s.seats[n].side == "")
+	return not there.is_empty() and there.all(func(n): return s.get("seats", {}).get(n, {}).get("side", "none") == "")
 
 
 ## Whoever has nobody left to lead has lost. If that is true of all sides, nobody wins.
@@ -3469,6 +3474,11 @@ func _what_can_happen() -> Dictionary:
 	_walked.clear()
 	for n in _m.falling:
 		can["add " + n] = true
+	# What Gods Eye View pays with, if it has limits (docs/gods-eye.md). It goes down and comes back without any step that says so.
+	for one in [s] + _part("seats").values():
+		if one.get("gods_eye") is Dictionary:
+			for n in one.gods_eye.get("resources", {}):
+				can["add " + n] = true
 	for run in _m.runs:
 		_add_steps(can, _events_[run.event].do, {}, true)
 	var before := -1

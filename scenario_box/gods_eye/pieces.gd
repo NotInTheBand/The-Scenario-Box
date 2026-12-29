@@ -47,6 +47,32 @@ const MOST_IN_ONE := 600                  # values in one trigger
 const NOTHING := ["", 0, 0.0, false, [], {}, null]
 
 
+## `allowance` of a picture (screens/gods_eye/allowance.gd): the limits, with their names in the player's words, and what is left
+## now. {} without limits, and then the picture needs none. `now`: {"resources": {name: number}, "can": {entry: {"left", "ready_at"}}}, also from another
+## computer. `words`: (text) -> text, of the reader of this scenario.
+static func allowance(limits: Dictionary, now: Dictionary, words: Callable) -> Dictionary:
+	if limits.is_empty():
+		return {}
+	var named := limits.duplicate(true)
+	for part in ["resources", "can"]:
+		for one in named.get(part, {}).values():
+			if one.has("name"):
+				one["name"] = words.call(one.name)
+	var out := {"limits": named, "resources": {}, "can": {}}
+	var has = now.get("resources")
+	for n in named.get("resources", {}):
+		out.resources[n] = _finite(has.get(n)) if has is Dictionary else 0.0
+	var can = now.get("can")
+	for n in named.get("can", {}):
+		var one = can.get(n) if can is Dictionary else null
+		out.can[n] = {"left": int(clampf(_finite(one.get("left"), -1.0), -1.0, 100000.0)), "ready_at": _finite(one.get("ready_at"))} if one is Dictionary else {}
+	return out
+
+
+static func _finite(value, otherwise := 0.0) -> float:
+	return float(value) if (value is int or value is float) and is_finite(value) else otherwise
+
+
 ## `more`: "ids": {group: the match numbers of its men and vehicles}, "needed": [groups that the mission names],
 ## "number_of": ("#412") -> the match number of that man or 0, and what `of_story` gives.
 static func cut(picture: Dictionary, more := {}) -> Dictionary:

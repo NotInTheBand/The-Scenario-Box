@@ -1430,7 +1430,7 @@
         "weak": {"kind": "text", "says": "What the player has to watch out for. Up to 300 letters."},
         "if_empty": {"kind": "ai|leave_out|seat", "says": "When nobody has the role: `ai` leads its groups, `leave_out` takes them out, or another role gets them. Left out: the player on the side whose role has the fewest groups gets them."},
         "choices": {"kind": "{name: choice}", "says": "Up to 3 things the player picks inside of the role. Each has a `name`, a `value` of the type `word` that gets the answer before the battle, and `of`: the same words as in the value, each with a `name` and perhaps `about`. What the value has as `start` counts when nothing is picked. A group with `\"with\": {\"brings\": \"medic\"}` is only there after that answer, and events can ask for the value."},
-        "gods_eye": {"kind": "yes|[part, ...]", "says": "Whoever has this role changes the running battle in Gods Eye View: `\"yes\"`, or a list of parts as in [Gods Eye View](#gods-eye-view). It goes before `gods_eye` of the scenario: with `\"no\"` there, only this role has it."},
+        "gods_eye": {"kind": "yes|[part, ...]|limits", "says": "Whoever has this role changes the running battle in Gods Eye View: `\"yes\"`, a list of parts, or limits, as in [Gods Eye View](#gods-eye-view). It goes before `gods_eye` of the scenario: with `\"no\"` there, only this role has it."},
         "host": {"kind": "yes_no", "says": "The role is meant for the host of a lobby: they get it first, and the others only from them. At most one role.", "usual": false},
         "join_late": {"kind": "never|back|free", "says": "Who may come in once the battle runs.", "soon": true}
       },
@@ -1824,6 +1824,9 @@
     "line_points": 64,
     "line_metres": 1000,
     "map_points": 16000,
+    "eye_resources": 4,
+    "eye_helps": 12,
+    "eye_units": 80,
     "towns": 25,
     "roads": 80,
     "rivers": 4,
@@ -1873,7 +1876,57 @@
       "effects": { "menu": "Effects", "says": "Shells, smoke, fire and explosions" },
       "messages": { "menu": "Messages", "says": "Messages, goals and marks for the players" }
     },
-    "example": ["units", "messages"]
+    "example": ["units", "messages"],
+    "limits": {
+      "about": "Instead of `\"yes\"` or a list, `gods_eye` can be an object with limits, in a scenario or in a role. Whoever has it can do only what stands under `can`, for the price that stands there. Everything else isn't shown. Looking around is always possible. In a scenario the limits are for everybody together who has Gods Eye View without a role for it.",
+      "resources": {
+        "about": "`resources`: what can run out, at most 4. The name of each is a number in `values`, with `least` 0: its `start` is there at first, and its `most` is all that can be had at once. So steps give and take with `add`, conditions ask for it, and texts show it.",
+        "fields": {
+          "name": { "kind": "text", "says": "What it is called on the screen." },
+          "sign": { "kind": "men|supplies|shells|star", "says": "The sign beside it.", "usual": "supplies" },
+          "each_minute": { "kind": "number", "says": "So many come back in each minute of battle, spread evenly.", "usual": 0, "least": 0, "most": 1000 }
+        }
+      },
+      "can": {
+        "about": "`can`: what may be done, at most 12 entries, each with a name of your own. Two entries may do the same for different units or sides, so that a squad costs 10 and a tank 40.",
+        "fields": {
+          "do": { "kind": "bring|order|move|heal|refill|remove|smoke|explode|fire|lay_mines|say", "says": "What it is." },
+          "name": { "kind": "text", "says": "What stands on the button. Left out: the usual name." },
+          "costs": { "kind": "{value: number}", "says": "What it costs, in one or several resources. Left out: nothing." },
+          "for_each": { "kind": "time|man|vehicle", "says": "What the price is for: each time, or each man or vehicle that is brought or helped. For `bring`, a time is one squad or vehicle.", "usual": "time" },
+          "most": { "kind": "number", "says": "So many times in the battle. Left out: as often as wanted.", "least": 1, "most": 1000 },
+          "rest": { "kind": "time", "says": "The wait after each time. Left out: none." },
+          "places": { "kind": "[place, ...]", "says": "Only inside of one of these places. Left out: anywhere." },
+          "enemy_at_least": { "kind": "number", "says": "Not closer than so many metres to an enemy.", "usual": 0, "least": 0, "most": 500 },
+          "units": { "kind": "[unit, ...]", "says": "Which units, also unit types of your own. Has to be there for `bring`." },
+          "side": { "kind": "side|[side, ...]", "says": "Whose units or mines. Left out: the role's own side. A role without a side has to say it for `bring` and `lay_mines`, and may otherwise do it with every side." },
+          "led_by": { "kind": "me|ai|seat|{place: me|ai|seat}", "says": "To whom they belong once they are there. A table names each of `places`.", "usual": "me" },
+          "size": { "kind": "size", "says": "How large it is. The player can't change it.", "usual": "medium" },
+          "for": { "kind": "time", "says": "How long it lasts. The player can't change it." },
+          "count": { "kind": "number", "says": "How many mines.", "usual": 12, "least": 1, "most": 60 }
+        }
+      },
+      "do": {
+        "bring": { "says": "Bring in men and vehicles.", "may": ["for_each", "places", "enemy_at_least", "units", "side", "led_by"] },
+        "order": { "says": "Give orders.", "may": ["for_each", "side"] },
+        "move": { "says": "Set somebody down somewhere else.", "may": ["for_each", "places", "enemy_at_least", "side"] },
+        "heal": { "says": "Heal somebody.", "may": ["for_each", "side"] },
+        "refill": { "says": "Fill up ammunition.", "may": ["for_each", "side"] },
+        "remove": { "says": "Take somebody off the field.", "may": ["for_each", "side"] },
+        "smoke": { "says": "Smoke at a spot.", "may": ["places", "enemy_at_least", "for"] },
+        "explode": { "says": "An explosion at a spot.", "may": ["places", "enemy_at_least", "size"] },
+        "fire": { "says": "Artillery on a spot.", "may": ["places", "enemy_at_least", "size", "for"] },
+        "lay_mines": { "says": "Mines around a spot.", "may": ["places", "enemy_at_least", "side", "count"] },
+        "say": { "says": "Write to the players.", "may": [] }
+      },
+      "example": {
+        "resources": { "infantry": { "name": "Infantry", "sign": "men" } },
+        "can": {
+          "squads": { "do": "bring", "units": ["rifles", "mg"], "side": "west", "costs": { "infantry": 1 }, "for_each": "man", "enemy_at_least": 30 },
+          "smoke": { "do": "smoke", "for": "0:25", "most": 2, "rest": "1:00" }
+        }
+      }
+    }
   },
   "difficulty": {
     "about": "The player, in a lobby the host, picks one of three levels. Every scenario has them, and a value `difficulty` that tells which it is. `difficulty` in a scenario says what easy and hard change, in percent, for `ours` (the side that players lead) and `theirs`: every field of a unit type that is a percentage. A level that isn't there changes what `usual` says. `normal` is the battle as made. `begins` names the first choice. `\"difficulty\": \"none\"` leaves only normal, and so do players on both sides.",

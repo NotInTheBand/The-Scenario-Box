@@ -221,11 +221,11 @@ func fill(picture: Dictionary) -> void:
 		var what := str(picture.get(one[1], ""))
 		one[0].disabled = what == ""
 		one[0].tooltip_text = look.say("eye.%s.tip" % one[1]) if what == "" else "%s: %s" % [look.say("eye.%s.tip" % one[1]), look.plain(what, 100)]
-	var now := [picture.get("sides", {}), picture.get("limits", {}), picture.get("meanwhile", "go_on"), kit.own_side(), picture.get("rights", {}), _heavy(picture), kit.has_team()]
+	var now := [picture.get("sides", {}), picture.get("limits", {}), picture.get("meanwhile", "go_on"), kit.own_side(), picture.get("rights", {}), _heavy(picture), kit.has_team(), kit.is_free()]
 	if now != _built:
 		_built = now.duplicate(true)
 		_build(picture)
-	_orders.visible = not hand.chosen.is_empty() and kit.why_not("control") == ""
+	_orders.visible = not hand.chosen.is_empty() and kit.why_not("control") == "" and kit.may("order")
 	for i in ORDERS.size():
 		kit.light_chip(_order_buttons[i], hand.held.get("a") == "order" and hand.held.get("do") == ORDERS[i])
 	show_pointed()
@@ -264,14 +264,14 @@ func _build(picture: Dictionary) -> void:
 		one.set_meta("room", true)
 		_strengths.add_child(one)
 	# In the second window it says nothing new, and room is scarce there. Without a team there is nothing to say.
-	if kit.why_not("control") == "" and not flat and kit.has_team():
+	if kit.why_not("control") == "" and kit.may("side_ai") and not flat and kit.has_team():
 		var one: HBoxContainer = look.row(6)
 		one.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		one.add_child(look.label(look.say("eye.meanwhile"), 13, look.FAINT))
 		var whole: Dictionary = picture.get("sides", {}).get(kit.own_side(), {})
 		one.add_child(_meanwhile(str(picture.get("meanwhile", "go_on")), whole.get("ai", false) == true))
 		_strengths.add_child(one)
-	_tidy.visible = not flat and _heavy_here(picture) and kit.why_not("units") == "" and kit.units != null and kit.units.has_method("idle")
+	_tidy.visible = not flat and _heavy_here(picture) and kit.why_not("units") == "" and kit.may("remove") and kit.units != null and kit.units.has_method("idle")
 	_can_go = _can_go.filter(func(c) -> bool: return is_instance_valid(c) and not c.is_queued_for_deletion() and not c.has_meta("room") and not c.has_meta("side"))
 	for one in _strengths.get_children():
 		if one.has_meta("room"):
@@ -318,7 +318,7 @@ func show_pointed() -> void:
 		return
 	var seen: bool = hand.pointed.get("seen", false) and hand.held.get("a") in ["place", "copy"]
 	var text := hint()
-	if hand.note_here != "" and hand.held.get("a") == "place":
+	if hand.note_here != "" and (hand.held.get("a") == "place" or not kit.is_free()):
 		text = kit.look.plain(hand.note_here, 160) + "   " + text
 	if seen:
 		text = kit.look.say("eye.hint.seen") + "  " + text
@@ -358,9 +358,15 @@ func hint() -> String:
 		var g: Dictionary = kit.picture.groups[who[0]]
 		about = " · ".join(PackedStringArray([kit.group_name(who[0]), kit.side_name(str(g.get("side", ""))), kit.strength(g), kit.doing(g)]))
 	if hand.chosen.is_empty():
-		return about if about != "" else look.say("eye.hint.none")
-	if kit.why_not("control") != "":
-		return about if about != "" else look.say("eye.hint.chosen_only")
+		var next: String = kit.next_step.call(false) if kit.next_step.is_valid() else ""
+		return about if about != "" else next if next != "" else look.say("eye.hint.none")
+	if kit.why_not("control") != "" or not kit.may("order"):
+		return about if about != "" else look.say("eye.hint.chosen_only" if kit.may("put") and kit.may("remove") else "eye.hint.none")
 	var order: Dictionary = hand.order_at(on)
+	if about == "" and kit.next_step.is_valid() and kit.next_step.call(true) != "":
+		return kit.next_step.call(true)
 	var would: String = look.say("eye.hint.right", {"what": kit.order_name(order)}) if not order.is_empty() else look.say("eye.hint.chosen")
+	if not order.is_empty() and not kit.is_free():
+		var price: Dictionary = kit.allowance.check({"a": "order", "who": hand.chosen, "do": "move"})
+		would = "  ".join(PackedStringArray([would, price.why if price.why != "" else kit.allowance.costs(price)])).strip_edges()
 	return about + "   |   " + would if about != "" else would

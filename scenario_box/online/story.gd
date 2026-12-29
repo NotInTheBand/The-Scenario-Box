@@ -47,6 +47,7 @@ var seat_of: Callable                # (id) -> seat, "" for none
 var dress := func(message: Dictionary) -> Dictionary: return message      # fills in what the others don't have in their file
 var more := func(_id: int) -> Array: return []                             # belongs to the whole picture besides the engine's
 var sides := {}                      # seat -> side
+var by_way := false                  # on the host: the story itself goes over the way (story_road.gd), and here only what concerns Gods Eye View
 var host := 0                        # on a guest
 var expected := []                   # seats whose players should be here soon, on the host
 
@@ -73,6 +74,7 @@ func end() -> void:
 	host = 0
 	sides = {}
 	expected = []
+	by_way = false
 	_here = {}
 	_signs = {}
 	_known = {"goal": {}, "sign": {}}
@@ -102,6 +104,8 @@ func pass_on(message: Dictionary) -> void:
 	if message.get("m") == "continued":
 		_begins = float(message.get("clock", 0.0))
 	if not _running or host != 0 or not KINDS.has(message.get("m")):
+		return
+	if by_way and message.m != "eye":
 		return
 	if message.m == "sign":
 		if message.get("on") == true:
@@ -158,7 +162,7 @@ func tick_host(seconds: float, time: float, present: Array) -> void:
 
 
 func _leave_seat(seat: String) -> void:
-	if seat != "" and not _here.values().any(func(g): return g.seat == seat):
+	if seat != "" and not by_way and not _here.values().any(func(g): return g.seat == seat):
 		answer.emit({"m": "seat", "seat": seat, "state": "empty"})
 
 
@@ -179,7 +183,7 @@ func _whole(id: int) -> void:
 	var g: Dictionary = _here[id]
 	var now := []
 	var stays := {}
-	for message in picture.call() + _signs.values() + more.call(id):
+	for message in ([] if by_way else picture.call() + _signs.values()) + more.call(id):
 		if is_for(message, g.seat):
 			var show := clean(dress.call(message))
 			if show.get("m") == "mark":          # on the map already, so nobody has to be told
@@ -246,7 +250,7 @@ func hear(from: int, d: Dictionary) -> void:
 			if before != g.seat:
 				_leave_seat(before)
 			expected.erase(g.seat)
-			if g.seat != "":
+			if g.seat != "" and not by_way:
 				answer.emit({"m": "seat", "seat": g.seat, "state": "player"})
 			_whole(from)
 		"choice":

@@ -547,7 +547,7 @@ func act_arrive(a: Dictionary) -> Dictionary:
 	var car := {"side": side, "units": cars, "at": from, "facing": looks, "waits": true, "owner": owner}
 	var men := {"side": side, "units": _spelled(a.units), "at": from, "facing": looks, "rides": cars_name, "waits": true, "owner": owner}
 	for entry in [car, men] if not alone else [car]:
-		_seat(entry, "")
+		_seat(entry, str(a.get("seat", "")))
 		entry["owner"] = "story"             # nobody else drives them until they are there
 	why = _send(cars_name, car)
 	if why == "" and not alone:
@@ -790,6 +790,23 @@ func _nearest_enemy(side: String, at: Vector3) -> Vector3:
 			if best == Vector3.INF or there.distance_squared_to(at) < best.distance_squared_to(at):
 				best = there
 	return best
+
+
+## Whether somebody of another side who can fight is nearer than this.
+func enemy_within(side: String, at: Vector3, metres: float) -> bool:
+	return battle._groups.keys().any(func(n): return battle._groups[n].side != side and field.able(battle._units(n)).any(func(u): return Vector2(u.global_position.x - at.x, u.global_position.z - at.z).length() < metres))
+
+
+## How healthy everybody is and how many rounds are left, to see whether somebody has been in a fight: {number: [health, rounds]}.
+## Rounds only of men. `hulls`: vehicles, too.
+func marks(who: Array, hulls: bool) -> Dictionary:
+	var out := {}
+	for u in things(who):
+		if field.is_man(u):
+			out[hand.number(u)] = [snappedf(hand.health(u), 0.001), battle.supplies.rounds(u)]
+		elif hulls:
+			out[hand.number(u)] = [snappedf(hand.health(u), 0.001)]
+	return out
 
 
 # Who leads a new group if the host doesn't say: whoever leads the others of its side.

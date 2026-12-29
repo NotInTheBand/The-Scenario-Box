@@ -19,7 +19,7 @@ const GROUPS := {
 	"mission": [
 		["group.upon", ["groups", "areas", "routes"]],
 		["group.story", ["triggers", "people", "posts", "talks", "music", "goals", "values", "seats", "unit_types"]],
-		["group.around", ["briefing", "endings", "achievements", "difficulty", "campaign"]],
+		["group.around", ["briefing", "endings", "achievements", "difficulty", "limits", "campaign"]],
 	],
 }
 # What the pack's checker says, with the place for a click: "events.alarm" and "do.1.place". What it says about the map is
@@ -108,7 +108,7 @@ func _as_field(name: String) -> String:
 
 ## Where to look for something that is no single thing on the left.
 const WHERE_ELSE := {"seats": "seats", "posts": "posts", "unit_types": "unit_types", "events": "triggers", "stages": "triggers", "goals": "goals", "people": "people", "talks": "talks", "music": "music", "sounds": "music", "radio": "music", "values": "values", "groups": "groups",
-	"briefing": "briefing", "difficulty": "difficulty", "endings": "endings", "achievements": "achievements", "lists": "groups"}
+	"briefing": "briefing", "difficulty": "difficulty", "gods_eye": "limits", "endings": "endings", "achievements": "achievements", "lists": "groups"}
 
 const LEVELS := ["error", "warning", "note"]
 const MOST_ROWS := 150
@@ -1192,13 +1192,21 @@ func _open_now(folder: String, name: String, copy: bool, kept := {}) -> bool:
 	return true
 
 
-# The tools above the map can take one more row than before. So all of it is shown once they have their place.
+# The tools above the map can take one more row than before, and a window that was only just made has no sizes at all yet,
+# such as when the mod manager opens a mission. So all of it is shown once everything has its place.
 func _fit_opened() -> void:
-	var was := _ground()
-	for i in 2:
+	# Where the maker looks, without what the map moved by itself as its place changed.
+	var looks := func() -> Vector3: return Vector3(view.centre.x - view.gone_along.x, view.centre.y - view.gone_along.y, view.zoom)
+	var was: Vector3 = looks.call()
+	var fitted := Vector2.ZERO
+	for i in 6:
 		await get_tree().process_frame
-	if mode == "map" and not is_in_3d() and not _is_pressing() and view.half > 0.0 and _ground().is_equal_approx(was):
-		view.fit(view.whole(), 24.0)
+		if mode != "map" or is_in_3d() or _is_pressing() or view.half <= 0.0 or not was.is_equal_approx(looks.call()):
+			return
+		if i > 0 and view.size != fitted:
+			view.fit(view.whole(), 24.0)
+			fitted = view.size
+			was = looks.call()
 
 
 # What the maker had begun to write as a script, and their dry runs, from a safety copy.

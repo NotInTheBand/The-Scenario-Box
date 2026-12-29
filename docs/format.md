@@ -150,10 +150,39 @@ Whoever plays alone, or the host of a lobby, can change the running battle from 
 "gods_eye": ["units", "messages"]
 ```
 
-- `"no"` forbids it, for example because a surprise or a puzzle would be spoiled. A list allows only these parts, which are in [words.md](words.md#gods-eye-view).
+- `"no"` forbids it, for example because a surprise or a puzzle would be spoiled. A list allows only these parts, which are in [words.md](words.md#gods-eye-view). [Limits](#limits) allow single things for a price.
 - It is about fairness, not a lock: whoever has the file can change it.
 - A role can have a `gods_eye` of its own: see [Roles that lead from above](#roles-that-lead-from-above).
 - In a lobby it stays off until the host switches it on, and nobody is in such a battle without having agreed: see [together.md](together.md#gods-eye-view).
+
+### Limits
+
+For missions in which leading from above is the game itself: only so many men, only so many shells. In place of `"yes"` or a list stands an object, in the scenario or in a role.
+
+```json
+"values": { "infantry": { "type": "number", "start": 60, "least": 0, "most": 60 } },
+"gods_eye": "no",
+"seats": {
+  "first": { "side": "west", "name": "First Squad" },
+  "above": { "name": "Somebody up there", "gods_eye": {
+    "resources": { "infantry": { "name": "Infantry", "sign": "men" } },
+    "can": {
+      "squads": { "do": "bring", "units": ["rifles", "mg"], "side": "west", "costs": { "infantry": 1 }, "for_each": "man",
+                  "places": ["wall", "farm"], "led_by": { "wall": "first", "farm": "ai" }, "enemy_at_least": 30 },
+      "smoke":  { "do": "smoke", "for": "0:25", "most": 2, "rest": "1:00" }
+    }
+  } }
+}
+```
+
+- **Only what stands under `can` is there.** The rest isn't shown, and is refused. Looking around is always possible. All fields are in [words.md](words.md#limits).
+- **A resource is a number of the scenario** with `least` 0. So `add` gives and takes, `{ "is": "=infantry < 10" }` asks, `{infantry}` stands in texts, and a save keeps it. `each_minute` goes by battle time and stands still in a pause. If two roles name the same resource, it is one number for both and comes back once; the larger `each_minute` counts.
+- **Orders** (`"do": "order"`) go only to those who were brought in for this role, to whoever it has given an order before, and to the player's own men.
+- **Limits in a role are that role's own,** also what it has used up. Limits in the scenario are one pool for everybody who has Gods Eye View without a role for it.
+- **A role with limits doesn't take the free Gods Eye View from the host.** Write `"gods_eye": "no"` in the scenario if nobody else should have it.
+- **Taking back** gives back what was paid.
+- **A help of your own** needs no word here: a `called` event for this role, with a condition such as `=supplies >= 20`, and `add` with -20 as its first step.
+- **Harder or easier:** `set` the number at the start, by the value `difficulty`.
 
 ## Who may give orders
 
@@ -217,12 +246,13 @@ Tried outside the game only (December 2026).
 }
 ```
 
-- **`gods_eye`** in a role gives Gods Eye View to whoever has it: `"yes"`, or a list of parts. For them it goes before `gods_eye` of the scenario. So here nobody else has it, not even a host in another role.
-- **Without a `side`** the role leads nobody. That works only together with `gods_eye`. No group can have it as its `seat`, and no `if_empty` can name it. The battle begins for its player in Gods Eye View.
+- **`gods_eye`** in a role gives Gods Eye View to whoever has it: `"yes"`, a list of parts, or [limits](#limits). For them it goes before `gods_eye` of the scenario. So here nobody else has it, not even a host in another role.
+- **Without a `side`** the role leads nobody. That works only together with `gods_eye`. No group can have it as its `seat`, and no `if_empty` can name it. The battle begins for its player in Gods Eye View, as it does for whoever has a side but nobody of their own to lead there.
 - It counts for nothing on the field: it neither wins nor loses, and nobody waits for it. A question to `everyone` goes to those with a side, unless nobody else is there. The closing screen says who won. An achievement for everyone or for a side isn't theirs, only one that is given to this role. If only such roles are played, no side loses because nobody of it is left, and groups of the players are led by the AI.
 - With a `side` and `gods_eye` it is both: a role with soldiers that can also change the battle.
 - **`"host": true`** is for the role that belongs to the host of a lobby. They get it first, and others only if the host gives it to them. One role at most. It doesn't need `gods_eye`.
 - Alone, the player picks on the page as whom they play: as the first role with a side, or as one with `gods_eye`.
+- While they look from above, their numbers and `called` triggers stand under **Mission** in the panel at the left.
 - With others nothing changes about the question: Gods Eye View is only on if everybody has agreed.
 
 ## Values

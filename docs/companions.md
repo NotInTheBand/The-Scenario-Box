@@ -127,6 +127,8 @@ func came(who, bytes):
 ```
 
 - **How much:** one message has at most 64 KB from the host and 8 KB from a guest. For each player there are 200 messages and 32 KB in a second for all mods together, and up to 1,000 messages and 256 KB at once after a quiet time. It goes over the same line as the match, so send as little as you can, and only what has changed.
+- **32 KB is the most, not a promise.** The line doesn't grow with it: what your mod sends, the match itself may lack, and your messages don't make way for it. In a try with made-up lines, a mod that sent 26 KB a second to each friend cost a large battle (about 265 men) 8 to 11 of 100 of the match's own updates, so men move less smoothly there. In a small battle (about 100 men) nothing was noticed. That was one run outside the game, never over a real line. So stay far below it in large battles: send what is near a player often, what is far away seldom, and nothing new while something old still waits.
+- **Once the way between windows and battle is switched on** (it isn't yet), everything of the Box and all mods shares 32 KB a second for each friend and 96 for all friends together, so 24 each with four. A mod that fills its door then leaves nothing for others, and may have to wait itself.
 - **Don't trust it.** What comes in was made on somebody else's computer, which may run a changed mod. Look at the type, size and range of everything before you use it. Never let a guest decide what is true: they send what they would like to do, and the host looks whether they may.
 - **Don't send what a player mustn't see.** Whatever reaches their computer can be read there.
 - The game's own recording of a match also has what mods send. So send no names and nothing else that is private.

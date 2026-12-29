@@ -151,6 +151,7 @@ class View extends Node:
 class Mode extends RefCounted:
 	var battle := Battle.new()
 	var skirmish
+	var desk
 	var nobody_else := true
 	var alone := func() -> bool: return nobody_else
 
@@ -188,6 +189,21 @@ func rights() -> void:
 	s.erase("gods_eye")
 	others.there = {"why": "Not all agreed.", "can_ask": true, "may": []}
 	check(not r.now().on and r.now().why == "Not all agreed." and r.now().can_ask, "somebody didn't, and can be asked")
+	s["gods_eye"] = {"can": {"smoke": {"do": "smoke"}, "squads": {"do": "bring", "units": ["rifles"]}}}
+	others.there = {"why": "", "can_ask": false, "may": r.PARTS, "seat": "a"}
+	check(not r.now().on, "limits, without the file for them")
+	r.limits = load(HOME + "gods_eye/limits.gd")
+	check(not r.now().on and r.now().why != "", "or without anybody who counts")
+	mode.desk = {"counting": self}
+	check(r.now().on and r.now().may == ["units", "effects"] and r.now().seat == "a", "somebody counts: only the parts that they need")
+	s["seats"] = {"a": {"gods_eye": "yes"}, "b": {"gods_eye": {"can": {"x": {"do": "say"}}}}}
+	mode.desk = null
+	check(r.now().on, "a role of its own without limits has none")
+	r.online = null; mode.nobody_else = true; mode.battle.mine = "b"
+	check(not r.now().on, "alone they count as well")
+	mode.desk = {"counting": self}
+	check(r.now().on and r.now().may == ["messages"] and r.now().seat == "b", "those of one's own role")
+	s.erase("gods_eye"); s.erase("seats"); others.there = {"why": "Not all agreed.", "can_ask": true, "may": []}; r.online = others; mode.nobody_else = false; mode.battle.mine = ""
 	mode.skirmish = Skirmish.new()
 	check(not r.now().on and r.now().why == mode.skirmish.no and r.now().may.is_empty(), "a normal skirmish has its own answer")
 	mode.skirmish.no = ""

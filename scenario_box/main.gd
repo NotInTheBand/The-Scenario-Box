@@ -7,7 +7,7 @@ const MINE := "user://scenario_box/mine"      # what the player builds
 const STUCK := 300.0       # seconds without a step while a battle loads, until we give up
 # What nobody needs before the main menu stands there. First what the Scenarios page asks for.
 const LATER := ["format/reader.gd", "format/checker.gd", "format/map_check.gd", "format/script.gd", "format/check_job.gd", "format/relief.gd", "format/fords.gd", "format/pieces.gd", "story/engine.gd",
-	"share/versions.gd", "share/unzip.gd", "share/packer.gd", "game/dismount.gd", "game/surface.gd"]
+	"share/shelf.gd", "share/versions.gd", "share/unzip.gd", "share/packer.gd", "game/dismount.gd", "game/surface.gd"]
 # What Gods Eye View consists of, apart from everything in the folders `EYE_IN`. It is half of what the mod loads, and nobody can open it
 # at the main menu. One that is missing here still works, but then it is loaded together with others in one picture.
 const EYE := ["story/tell.gd", "edit/mentions.gd", "game/normal.gd", "game/live_view.gd", "game/marks.gd", "game/tags.gd", "game/spare.gd", "screens/editor/symbols.gd",
@@ -15,7 +15,7 @@ const EYE := ["story/tell.gd", "edit/mentions.gd", "game/normal.gd", "game/live_
 const EYE_IN := ["gods_eye", "screens/gods_eye"]
 const LOADS_FOR := 6        # milliseconds in a picture, for what is loaded at the main menu
 const IDLE_FOR := 1.0       # seconds without mouse or keys on the page, until the editor's parts are loaded ahead
-const OPENS_FOR := 20.0     # seconds that Gods Eye View is tried by itself, for a role on no side
+const OPENS_FOR := 20.0     # seconds that Gods Eye View is tried by itself, for a role from above that leads nobody
 const KEY := KEY_F7        # opens the page when the button can't be put into the menu
 
 var api
@@ -28,7 +28,10 @@ var library: RefCounted
 var online: Node           # playing together
 var saves: RefCounted      # battles saved in the middle
 var store: RefCounted      # what came from other players
-var shelf: RefCounted      # what the player added from a file
+var shelf: RefCounted:     # what the player added from a file; made when somebody first asks for it
+	get:
+		return _shelf if _shelf != null else _make_shelf()
+var _shelf: RefCounted
 var settings: RefCounted   # what the player has set
 var language      # format/language.gd: our own words, in the player's language
 var eye: Node              # Gods Eye View: the host changes the running battle
@@ -307,7 +310,7 @@ func _load_parts() -> bool:
 	var words = api.load_json("text/en.json", {})
 	for path in ["screens/screens.gd", "game/battle.gd", "game/walk.gd", "game/main_menu.gd", "format/library.gd", "format/saves.gd", "format/map_data.gd",
 			"screens/editor/editor.gd", "send/parcel.gd", "send/store.gd", "online/online.gd", "manager/link.gd", "settings.gd", "format/writer.gd", "format/atlas.gd", "format/photos.gd",
-			"format/media.gd", "format/language.gd", "share/shelf.gd", "care/diary.gd", "care/health.gd", "game/radio.gd"]:
+			"format/media.gd", "format/language.gd", "care/diary.gd", "care/health.gd", "game/radio.gd"]:
 		if _part(path) == null:
 			return false
 	_later = LATER + _part("screens/screens.gd").FILES.map(func(file: String) -> String: return "screens/%s.gd" % file)
@@ -352,10 +355,6 @@ func _load_parts() -> bool:
 	settings.open()
 	store.parcels = _part("send/parcel.gd")
 	words_list["box_version"] = str(api.load_json("mod.json", {}).get("version", ""))
-	shelf = _part("share/shelf.gd").new()
-	shelf.load_part = _part
-	shelf.words_list = words_list
-	shelf.ours = Array(DirAccess.get_directories_at(api.mod_dir.path_join("examples")))
 	library.load_part = _part
 	library.words_list = words_list
 	language = _part("format/language.gd").new()
@@ -418,7 +417,17 @@ func _speak() -> void:
 	language.use(language.pick(settings.value("language"), locale))
 	# A scenario may speak a language that the Box doesn't.
 	library.language = language.codes(locale)[0] if settings.value("language") == "auto" else settings.value("language")
-	shelf.language = library.language
+	if _shelf != null:
+		_shelf.language = library.language
+
+
+func _make_shelf() -> RefCounted:
+	_shelf = _part("share/shelf.gd").new()
+	_shelf.load_part = _part
+	_shelf.words_list = words_list
+	_shelf.ours = Array(DirAccess.get_directories_at(api.mod_dir.path_join("examples")))
+	_shelf.language = library.language
+	return _shelf
 
 
 # How much longer lines and questions stay than the maker thought.
@@ -605,6 +614,9 @@ func _screen_for(mode: Node) -> Node:
 	out.wants_list.connect(func() -> void: _said({"m": "eye_card"}))
 	out.covers_top.connect(screens.top_is_taken)
 	out.keys_elsewhere = screens.answers_with_keys
+	out.covers_bottom.connect(screens.bottom_is_taken)
+	out.calls_for = screens.call_for
+	out.mission = screens.for_above
 	return out
 
 
@@ -1602,7 +1614,7 @@ func _told(message: Dictionary) -> void:
 			return
 	if message.m in ["ready", "continued"]:
 		var role: Dictionary = battle.scenario().get("seats", {}).get(str(_playing.get("seat", "")), {})
-		_to_above = OPENS_FOR if not _playing.has("guest") and role.has("gods_eye") and str(role.get("side", "")) == "" else 0.0
+		_to_above = OPENS_FOR if not _playing.has("guest") and role.has("gods_eye") and battle.leads_nobody(str(_playing.get("seat", ""))) else 0.0
 	if message.m == "end" and _was_helped():
 		message = message.merged({"helped": true})
 		if online != null and online.is_playing() and not online.helped_by().is_empty():
@@ -1614,7 +1626,7 @@ func _told(message: Dictionary) -> void:
 		_note("The screens don't know the message \"%s\"." % message.m)
 
 
-# Whoever has a role that is on no side has nothing else to do in the battle, so it begins up there. What keeps it from
+# Whoever has a role from above and leads nobody has nothing else to do in the battle, so it begins up there. What keeps it from
 # opening is only said if it goes on, and a key press goes first, as `open_by_itself` in gods_eye/far.gd does for a joined window.
 func _go_above(seconds: float) -> void:
 	var before := _to_above
@@ -1823,6 +1835,7 @@ func _connect_online() -> void:
 	online.joined.connect(_joined)
 	online.show.connect(func(message: Dictionary) -> void: screens.show(message.merged(_earned(message)) if message.get("m") == "achievement" else message))
 	online.clock.connect(screens.tick)
+	online.said_before.connect(screens.was_said)
 	online.aside.connect(func(text: String) -> void: screens.tell_briefly(screens.look.again(text), 8.0))
 	online.silent.connect(func(on: bool) -> void: screens.tell_briefly(screens.look.say("together.trouble.silent" if on else "together.trouble.back", {"host": online.host_name()}), 10.0 if on else 4.0))
 	online.to_engine.connect(battle.hear)
@@ -1882,6 +1895,8 @@ func _joined(message: Dictionary) -> void:
 		"in":
 			_begin_screens(false, false)
 			screens.show({"m": "loading", "part": "host"})
+			if message.get("seat", _playing.get("seat", "")) == "" and not online.room.view().seats.is_empty() and online.room.eye_rights().why != "":
+				screens.tell_briefly(screens.look.say("together.watching"), 12.0)
 		"left":
 			screens.end_scenario()
 			screens.show(message)

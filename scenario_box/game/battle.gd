@@ -336,6 +336,8 @@ func start(message: Dictionary) -> void:
 		return
 	# Those who join build the same map and compare it with ours. So nothing is put on it before they are in.
 	if _start.get("others") is Array:
+		if run == _run and field.is_open() and not field.only_we_place():
+			log_line.emit("This version of the game is different where units are placed, so the story couldn't keep that to itself.")
 		told.emit({"m": "loading", "part": "players", "share": 0.5})
 		while run == _run and field.is_open() and not others_in.call():
 			var lost: String = others_lost.call() if others_lost.is_valid() else ""
@@ -1132,6 +1134,12 @@ func _spot_of(place: String) -> Array:
 # The same, for asking who is inside. Nobody is inside a path.
 func _area(place: String) -> Array:
 	return [] if _s.places.get(place, {}).has("path") else _spot_of(place)
+
+
+## Whether a spot lies in a place of the mission.
+func is_at(place: String, spot: Vector2) -> bool:
+	var area := _area(place)
+	return not area.is_empty() and spot.distance_to(Vector2(area[0].x, area[0].z)) <= area[1]
 
 
 func _moves(place: String) -> bool:
@@ -2019,6 +2027,15 @@ func may_lead(n: String, seat: String) -> bool:
 ## A role that belongs to no side, such as one made for Gods Eye View: whoever has it leads nobody in the ordinary way.
 func is_above(seat: String) -> bool:
 	return _s.get("seats", {}).has(seat) and str(_s.seats[seat].get("side", "")) == ""
+
+
+## Whether nobody on the field, or still to come, is this seat's to lead. Without a side that is always so.
+func leads_nobody(seat: String) -> bool:
+	var side := str(_s.get("seats", {}).get(seat, {}).get("side", ""))
+	for n in _groups:
+		if side != "" and _groups[n].side == side and _open_to_players(_groups[n]) and _groups[n].seat in ["", seat]:
+			return false
+	return true
 
 
 static func _open_to_players(g: Dictionary) -> bool:

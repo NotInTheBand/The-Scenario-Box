@@ -12,7 +12,7 @@ signal renamed(part: String, from: String, to: String)
 
 const MOST_STEPS := 200
 const ONE_NAME := ["groups", "sides", "seats", "people", "lists"]
-const WHOLE := ["briefing", "lists", "radio"]      # parts that mentions.gd names as a whole
+const WHOLE := ["briefing", "lists", "radio", "gods_eye"]      # parts that mentions.gd names as a whole
 
 var scenario := {}
 var why := ""               # why the last call did nothing

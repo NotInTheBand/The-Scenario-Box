@@ -559,6 +559,20 @@ func test_leaving_and_dropping_out() -> void:
 	_go(0.3)
 	_check("who left and who dropped out: %s" % [said], said == ["went 1", "left 2", "went 2", "left 0", "went 0"])
 	a.end()
+	# The last word and the end of the connection can come in the same frame. A last word of an older line doesn't count.
+	for old in [false, true]:
+		said.clear()
+		var d = _far(503, 78)
+		_go(1.5)
+		if old:
+			battle._came(503, S.line.head(S.line.BYE, d._line.number + 1, S.line.HEAD))
+		else:
+			d.end()
+			Wire.clock += 0.1
+			net[1].arrive()
+		net[503].works = false
+		battle.tick(STEP)
+		_check("in the same frame: %s" % [said], said == (["went 3"] if old else ["left 3", "went 3"]))
 
 
 func test_old_requests_arent_done_late() -> void:

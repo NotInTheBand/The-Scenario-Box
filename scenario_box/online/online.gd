@@ -11,6 +11,7 @@ signal to_engine(message: Dictionary)
 signal arrived                       # in a lobby of ours, also by an invitation
 signal log_line(text: String)
 signal aside(text: String)           # something the player should know in the middle of a battle
+signal said_before(lines: Array)     # what was said in the host's battle while this player wasn't there
 signal silent(on: bool)              # the host's story has fallen silent, or goes on
 
 const SHOW_EVERY := 0.25
@@ -46,6 +47,7 @@ var _why := ""                       # why it is over, for the window that opens
 var _stopped := false                # the host has had enough of waiting for the others
 var _here := false                   # the host knows that this computer is in the battle
 var joining                          # joining.gd: the way between windows and battle, null while its switch is off
+var road                             # story_road.gd: the story over that way, null while it goes through the notes
 var person_of: Callable              # (the battle's number for somebody) -> how the lobby knows them, 0 for nobody
 var number_in_battle: Callable       # the other way round: (how the lobby knows them) -> the battle's number, below 1 for nobody
 var _eye_mode: Node                  # gods_eye/mode.gd of this computer
@@ -57,7 +59,7 @@ var _guest_in := {}                  # the same, for as long as we are in there
 func setup(load_part: Callable, battle_: Node, words_list: Dictionary, store_, open_pack_: Callable, mine_with: Callable, version: String) -> bool:
 	var parts := {}
 	for path in ["game/lobby.gd", "game/joined.gd", "online/room.gd", "online/cast.gd", "online/same.gd", "online/story.gd", "online/gods_eye.gd", "online/notes.gd", "online/carrier.gd", "game/wire.gd", "send/parcel.gd", "send/letters.gd", "send/giver.gd",
-			"send/taker.gd", "send/steam_line.gd", "gods_eye/agreement.gd", "gods_eye/rights.gd", "online/way_switch.gd", "format/check_job.gd", "manager/link.gd"]:
+			"send/taker.gd", "send/steam_line.gd", "gods_eye/agreement.gd", "gods_eye/rights.gd", "gods_eye/limits.gd", "online/way_switch.gd", "format/check_job.gd", "manager/link.gd"]:
 		parts[path] = load_part.call(path)
 		if not parts[path] is GDScript:
 			return false
@@ -118,6 +120,8 @@ func setup(load_part: Callable, battle_: Node, words_list: Dictionary, store_, o
 	room.eye.known = parts["gods_eye/rights.gd"].PARTS
 	room.eye_of = parts["gods_eye/rights.gd"].allowed
 	room.eye_role = parts["gods_eye/rights.gd"].of_role
+	parts["gods_eye/rights.gd"].limits = parts["gods_eye/limits.gd"]
+	room.eye_limits = parts["gods_eye/rights.gd"].told
 	room.others_too = parts["online/way_switch.gd"].ON
 	room.manager = parts["manager/link.gd"]
 	room.page_of = func(id: String) -> int: return page_of.call(id)
@@ -140,13 +144,7 @@ func setup(load_part: Callable, battle_: Node, words_list: Dictionary, store_, o
 	story.calls.connect(eye.hear_call)
 	story.dress = eye.dress
 	story.more = eye.whole
-	story.show.connect(func(message: Dictionary) -> void:
-		if eye.hear(message):
-			return
-		if message.get("m") == "end":
-			_ended = true
-		if not match_.hear(message):
-			show.emit(message))
+	story.show.connect(_story_shows)
 	story.answer.connect(to_engine.emit)
 	carrier = parts["online/carrier.gd"].new()
 	carrier.wire = parts["game/wire.gd"].new()
@@ -171,6 +169,16 @@ func setup(load_part: Callable, battle_: Node, words_list: Dictionary, store_, o
 	return true
 
 
+# What the host's story has for the screens here.
+func _story_shows(message: Dictionary) -> void:
+	if eye.hear(message):
+		return
+	if message.get("m") == "end":
+		_ended = true
+	if not match_.hear(message):
+		show.emit(message)
+
+
 # The way between the windows and the battle, for whatever uses it in a match (joining.gd).
 func _add_way(load_part: Callable, wire: GDScript) -> bool:
 	var script = load_part.call("online/joining.gd")
@@ -193,6 +201,19 @@ func _add_way(load_part: Callable, wire: GDScript) -> bool:
 		their_way.log_line = log_line.emit
 		battle.companions.way = their_way
 		made.add(their_way)
+	if load_part.call("online/way_switch.gd").STORY:
+		var script_ = load_part.call("online/story_road.gd")
+		var made_ = script_.new() if script_ is GDScript else null
+		if made_ == null or not made_.setup(load_part, story.get_script()):
+			return false
+		made_.story = story
+		made_.time = battle.time
+		made_.to_engine.connect(to_engine.emit)
+		made_.show.connect(_story_shows)
+		made_.said_before.connect(said_before.emit)
+		made_.refused.connect(aside.emit)
+		made.add(made_)
+		road = made_
 	battle.alone_begins = _begin_alone
 	battle.alone_ends = _end_alone
 	carrier.spent = made.battle.spent    # one limit for all that is ours, mods included
@@ -454,7 +475,7 @@ func _eye_is_lost(id: int) -> void:
 	var desk = _desk()
 	var who: int = number_in_battle.call(id) if id > 0 and number_in_battle.is_valid() else 0
 	if desk != null and who > 0:
-		desk.lost(who, "The host has taken Gods Eye View back for now.")
+		desk.lost(who, "The host has taken Gods Eye View back for now. What you placed stays.")
 
 
 ## For the closing screen: the names of all who changed the battle from above. [] if it was nobody but the host.
@@ -504,14 +525,20 @@ func pass_on(message: Dictionary, seat: String, seats: Dictionary) -> bool:
 	if not story.tells():
 		return story.is_for_side(message, seats, seat)
 	story.pass_on(message)
+	if road != null:
+		road.pass_on(message)
 	return story.is_for(message, seat)
 
 
 func choose(ask: int, choice: int) -> void:
+	if road != null and road.hears():
+		return road.window.choose(ask, choice)
 	story.choose(ask, choice)
 
 
 func call_for(what: String) -> void:
+	if road != null and road.hears():
+		return road.window.call_for(what)
 	story.call_for(what)
 
 
@@ -545,6 +572,7 @@ func let_go() -> void:
 	if joining != null:
 		joining.let_go()
 		joining = null
+		road = null
 	lobby.end_match()
 	lobby.leave()
 	room.leave()

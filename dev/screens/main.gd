@@ -1557,8 +1557,34 @@ func _role_from_above() -> void:
 		screens.begin_scenario({data = data, people = {}, seat = seat, alone = true})
 		screens.show({m = "sign", who = "ben", name = "Ben", on = true, to = "east"})
 		_check("what the players earn is theirs, as %s" % seat, ["everyone", "west", "first", "god", ""].filter(screens.is_mine) == (["god"] if seat == "god" else ["everyone", "west", "first"]))
+		_check("the first side of the players looks like one's own, as %s" % seat, screens._colour("west") == screens.look.OURS and screens._colour("east") != screens.look.OURS)
 		_check("signs of the other side, as %s" % seat, screens._signs._signs.is_empty() == (seat == "first"))
+		await _story_from_above(seat)
 		screens.end_scenario()
+
+
+# What is said to a role from above isn't said to "the players", and many calls fit in the window while it just watches.
+func _story_from_above(seat: String) -> void:
+	var talk: Node = screens._talk
+	var made_for_it := seat == "god"
+	screens.show({m = "counter", counter = "left", state = "open", text = "Until the fog lifts", have = 95, unit = "seconds"})
+	screens.cover_goals(true)
+	screens.show({m = "card", text = "You decide", sub = "How hard it gets", to = seat, seconds = 5.0})
+	await _wait(0.1)
+	_check("a title for this role alone is said as it is, as %s" % seat, (screens.look.say("eye.card", {text = "You decide"}) in _words_in(talk._notice)) != made_for_it)
+	screens.cover_goals(false)
+	await _wait(0.1)
+	_check("the numbers stand where they always do, as %s" % seat, talk._goals_box.visible and talk._goals_box.offset_top == talk.GOALS_TOP)
+	if made_for_it:
+		for i in 6:
+			screens.show({m = "call", call = "more%d" % i, state = "ready", text = "Get the wounded up, new ammunition"})
+		await _wait(0.3)
+		_check("with many calls the last one is still in the window", talk._goals_box.get_global_rect().end.y <= get_viewport().get_visible_rect().size.y)
+		await _shot("20-role-from-above")
+
+
+func _words_in(box: Node) -> Array:
+	return box.find_children("*", "Label", true, false).map(func(label: Label) -> String: return label.text) if box != null else []
 
 
 # A battle that the maker started from the editor: a bar with the way back, also at the end.

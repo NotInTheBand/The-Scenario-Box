@@ -1,0 +1,38 @@
+{
+  "scenario": "somebody_up_there",
+  "seed": 1,
+  "minutes": 12,
+  "travel": "distance",
+  "note": "Only God is played: the AI leads both squads up the road",
+  "seats": {
+    "first": "empty",
+    "second": "empty",
+    "god": "player"
+  },
+  "then": [
+    {
+      "at": "0:40",
+      "call": "god_ahead"
+    },
+    {
+      "at": "1:40",
+      "kill": "mill_men"
+    },
+    {
+      "at": "1:41",
+      "kill": "rockets",
+      "leave": 6
+    },
+    {
+      "at": "4:20",
+      "kill": "guard"
+    }
+  ],
+  "expect": {
+    "ran": [
+      "ai_walks",
+      "rings"
+    ],
+    "ending": "through"
+  }
+}

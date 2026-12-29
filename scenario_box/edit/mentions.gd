@@ -3,7 +3,7 @@ extends RefCounted
 ## For renaming something everywhere, and for "what uses this?". What a word takes comes from words.json.
 ##
 ## of(scenario) gives [{"id": "events.alarm", "spot": "do.0.place", "to": "places.mill"}, ...]. `id` is the entry that names
-## something, or "briefing", "lists" or "radio" as a whole. A name inside a sum such as "=men(\"guard\") > 3" or a text such as "Wave {waves}" also has "from" and "letters", where it stands
+## something, or "briefing", "lists", "radio" or "gods_eye" as a whole. A name inside a sum such as "=men(\"guard\") > 3" or a text such as "Wave {waves}" also has "from" and "letters", where it stands
 ## in the text. A name that is a key, as in the answers to a question, has "key": true.
 ## Nothing here trusts the shape of the data.
 
@@ -64,6 +64,8 @@ func of(scenario: Dictionary) -> Array:
 			_see("group", lists[n], str(n), 0)
 	_id = "radio"
 	_fields({"station": "music", "name": "text"}, scenario.get("radio"), "")
+	_id = "gods_eye"
+	_limits(scenario.get("gods_eye"), "")
 	var out := _out
 	_s = {}
 	_out = []
@@ -79,6 +81,7 @@ func _entry(part: String, e: Dictionary) -> void:
 	_fields(FIELDS.get(part, {"side": "side"} if not part in _data.SCENARIO_LAYERS else {}), e, "")
 	match part:
 		"seats":
+			_limits(e.get("gods_eye"), "gods_eye.")
 			var choices = e.get("choices")
 			for n in choices if choices is Dictionary else {}:
 				_fields({"value": "value"}, choices[n], "choices.%s" % n)
@@ -94,6 +97,32 @@ func _entry(part: String, e: Dictionary) -> void:
 			_steps(e.get("do"), "do", 0)
 		"talks":
 			_lines(e)
+
+
+## Limits of Gods Eye View, in the scenario or a role: what is paid with are numbers of the scenario.
+func _limits(eye: Variant, at: String) -> void:
+	var there := func(from: Variant, field: String) -> Dictionary: return from[field] if from is Dictionary and from.get(field) is Dictionary else {}
+	var resources: Dictionary = there.call(eye, "resources")
+	for n in resources:
+		_out.append({"id": _id, "spot": "%sresources.%s" % [at, n], "to": "values." + str(n), "key": true})
+		_fields({"name": "text"}, resources[n], "%sresources.%s" % [at, n])
+	var can: Dictionary = there.call(eye, "can")
+	for n in can:
+		var spot := "%scan.%s" % [at, n]
+		_fields({"name": "text", "places": "place", "units": "unit", "side": "side"}, can[n], spot)
+		for x in there.call(can[n], "costs"):
+			_out.append({"id": _id, "spot": "%s.costs.%s" % [spot, x], "to": "values." + str(x), "key": true})
+		var led_by: Variant = can[n].get("led_by") if can[n] is Dictionary else null
+		for place in led_by if led_by is Dictionary else {}:
+			_out.append({"id": _id, "spot": "%s.led_by.%s" % [spot, place], "to": "places." + str(place), "key": true})
+			if not _is_no_seat(led_by[place]):
+				_see("seat", led_by[place], "%s.led_by.%s" % [spot, place], 0)
+		if led_by is String and not _is_no_seat(led_by):
+			_see("seat", led_by, spot + ".led_by", 0)
+
+
+static func _is_no_seat(who: Variant) -> bool:
+	return not who is String or who in ["me", "ai"]
 
 
 func _lines(e: Dictionary) -> void:

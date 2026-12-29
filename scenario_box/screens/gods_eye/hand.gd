@@ -91,6 +91,18 @@ func turn(degrees: float) -> void:
 		take(now)
 
 
+## What a click at this point would do with what is in the hand, to ask beforehand what it costs. `at`: null for no point yet.
+func would(at) -> Dictionary:
+	if held.is_empty() or held.a == "pick":
+		return {}
+	var out: Dictionary = _with_point(held, at) if at is Array else held.duplicate(true)
+	if at is Array and out.a != "do":
+		out["at"] = at
+	for key in ["title", "rides", "now"]:
+		out.erase(key)
+	return out
+
+
 func act(action: Dictionary) -> void:
 	said.emit({"m": "act", "action": action})
 
@@ -183,7 +195,7 @@ func _has_men() -> bool:
 
 func _order_by_click(m: Dictionary) -> void:
 	var order := order_at(m)
-	if order.is_empty() or kit.why_not("control") != "":
+	if order.is_empty() or kit.why_not("control") != "" or not kit.may("order"):
 		return
 	_give(order, chosen, m.get("shift", false))
 
@@ -260,7 +272,7 @@ func _with_point(value, at: Array):
 
 func _dragged(m: Dictionary) -> void:
 	var who := names(m.get("who"))
-	if who.is_empty() or kit.why_not("units") != "":
+	if who.is_empty() or kit.why_not("units") != "" or not kit.may("put"):
 		return
 	if m.get("at") is Array:
 		act({"a": "put", "who": who, "at": m.at})

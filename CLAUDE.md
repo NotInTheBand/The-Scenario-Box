@@ -6,6 +6,8 @@ A framework mod for the Steam game Defilade: build, test, play and share scenari
 
 GitHub (`NotInTheBand/The-Scenario-Box`, branch `main`) is the source of truth. Work on a branch and open a pull request.
 
+**0.1.0 is made from `main`,** which is the only line (the user's decision, December 29, 2026). So the networked work (Gods Eye View for joined players, scenarios in a second process) stays outside `main` until 0.1.0 is out wherever it changes files that today's missions use. Parts of it that touch none of them may go in, not switched on.
+
 ## This repository is public
 
 Never commit any of these, or put them in an issue or pull request:
@@ -310,7 +312,7 @@ What to know before changing them:
 - With others it needs a yes from everybody in the battle (`gods_eye/agreement.gd`, `docs/together.md`). An answer counts only for exactly what was asked, so whatever changes what the host may do has to be a new question. No match is refused over it: it is only off.
 - Who may order a group is asked in one place, `may_lead` in `battle.gd`. `game/reins.gd` only reads what units were told. It runs in every frame, so measure it after a change. Whatever gives a group to somebody else goes through the step `owner`, never straight to the game, or engine, queue and screen disagree.
 - **Colours** (`game/shades.gd`, the user's wish of 29 December 2026): what a player can't lead on their own side has a friendly colour and a frame, on each computer for itself. It asks `may_lead` on the host and the list from `not_theirs` on the others, and changes only pictures: never a unit's own fields, which the game's rules read. After a change run `dev/tests/shades.gd`. Not tried in the real game yet.
-- After a change run `dev/tests/gods_eye.gd`, `gods_eye_desk.gd`, `gods_eye_history.gd`, `gods_eye_control.gd`, `gods_eye_story.gd`, `live.gd`, `gods_eye_view.gd`, `gods_eye_skirmish.gd` and `dev/tests/online.gd -- eye`, and for the lobby's part `dev/tests/online.gd` and `together.tscn`. Not tried in the real game yet (December 2026).
+- After a change run `dev/tests/gods_eye.gd`, `gods_eye_desk.gd`, `gods_eye_limits.gd`, `gods_eye_history.gd`, `gods_eye_control.gd`, `gods_eye_story.gd`, `live.gd`, `gods_eye_view.gd`, `gods_eye_skirmish.gd` and `dev/tests/online.gd -- eye`, and for the lobby's part `dev/tests/online.gd` and `together.tscn`. Not tried in the real game yet (December 2026).
 
 ## Sending a scenario to joining players
 
@@ -357,7 +359,7 @@ What to know before changing them:
 - **Only the host decides who has which role** (`online/cast.gd`). A player's Box writes a wish and reads the outcome. `seat_of` in `room.gd` is the one answer to who has which, and it has to stay the same for a whole match. Whatever comes from another computer is checked against the scenario in `read` and `read_wish`.
 - **There is no number of people for a side,** only `MOST_PLAYERS` in `cast.gd` for a match (four together, seven against one). The role decides the side: `team_for` in `room.gd` says it, `_put_on_their_sides` in `game/lobby.gd` tells the game. So never read somebody's side from the game's lobby seat. Scenarios are custom games, and sides are only one way to play them (the user, 28 December 2026).
 - **Up to six sides, each against all others** (`limits.sides`), because the game carries no more. With more than two, `field.gd` also needs `SIDES_NEEDS`, and `menu_as_before` has to give the game's menu back afterwards. After a change run `dev/tests/story.gd -- side`, `dev/tests/online.gd` and a match with three sides outside the repository. In the real game it worked with one person: six sides, and one against three of the AI (December 28). With several people it wasn't tried there. The game's small map shows only enemies that one's own men have spotted, all in red.
-- **Not switched on yet:** `online/story_battle.gd` and `story_window.gd` bring the story to any window, also from a battle in another program (`docs/networked-story.md`). Whatever the engine or `battle.gd` newly says to the screens has to come through both ways: run `dev/tests/windows.gd`, which plays every mission and compares.
+- **Not switched on yet:** `online/story_battle.gd` and `story_window.gd` bring the story to any window, also from a battle in another program (`docs/networked-story.md`). `story_road.gd` uses them in a match in place of the notes while `STORY` in `way_switch.gd` is on, which only tests do. Whatever the engine or `battle.gd` newly says to the screens has to come through both ways: run `dev/tests/windows.gd`, which plays every mission and compares.
 - `room.gd`, `cast.gd`, `story.gd`, `notes.gd` and `same.gd` know neither the game nor Steam. Every text and value from another computer goes through `parcel.shown`, `story.clean` or `same.read` first. A new message for the screens needs an entry in `KINDS`, or the others don't get it.
 - The window gets a whole `view` at a time and builds only what has changed, so that news about others takes nobody's focus or text away.
 - After a change run `dev/tests/online.gd` and `godot --path dev/screens together.tscn`. Hosting and joining with the whole mod is tried outside the repository, because it needs a stand-in for the game's lobby. Not tried with the real Steam or game yet (December 2026).

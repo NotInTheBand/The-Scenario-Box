@@ -85,6 +85,8 @@ var _is_second := false          # this is that program
 var _far: Node                   # second_window.gd, once a battle ran in a second program
 var _then := ""                  # what comes after leaving it
 var _more_to_play := {}          # a start that comes after leaving it
+var match_begins := Callable()       # with others: () -> second_match.gd for a battle in a second program, from online.gd
+var _match                           # the last one of these
 var others_in := Callable()      # with others: whether everybody is in, or nobody waits any longer
 var others_lost := Callable()    # with others: why nobody can come in any more, or ""
 var saves                        # saves.gd: the story as a text, and where our saves are
@@ -306,10 +308,16 @@ func start(message: Dictionary) -> void:
 	var elsewhere := Callable()
 	if _may_be_apart():
 		var hand := {"start": _plain_start()}
+		var others = _start.get("others")
+		var there = match_begins.call() if others is Array else null
+		if there != null:
+			_match = there
+			hand["people"] = there.list.call()
+			hand["me"] = there.me
 		elsewhere = func(c, picture) -> bool:
 			if not second.waits():
 				told.emit({"m": "loading", "part": "second", "share": 0.1})
-			away[0] = await second.begin(c, picture, hand)
+			away[0] = await (second.begin(c, picture, hand) if there == null else second.begin_match(c, picture, hand, others.size() + 1))
 			if not away[0]:
 				log_line.emit("This battle runs in the window. " + second.why_not)
 			return away[0]
@@ -339,7 +347,9 @@ func start(message: Dictionary) -> void:
 
 # Whether this battle can run in a program of its own. If not, it comes in the window like any other, and nobody has to ask why.
 func _may_be_apart() -> bool:
-	if not wants_second.is_valid() or not wants_second.call() or _start.get("others") is Array or _start.get("test") == true:
+	if not wants_second.is_valid() or not wants_second.call() or _start.get("test") == true:
+		return false
+	if _start.get("others") is Array and not (match_begins.is_valid() and second.missing_match().is_empty()):
 		return false
 	var who: String = companions.who_needs_one_program(_s)
 	if who != "":
@@ -373,8 +383,15 @@ func _go_apart() -> void:
 	_then = ""
 	_more_to_play = {}
 	_paused = get_tree().paused
-	_far.begin(_s, second)
+	_far.begin(_s, second, _match if _start.get("others") is Array else null)
 	field.is_guest()
+	for message in _seats:               # somebody came or went meanwhile
+		_far.hear(message)
+	_seats = []
+	var lost: String = others_lost.call() if _start.get("others") is Array and others_lost.is_valid() else ""
+	if lost != "":                       # the player has stopped waiting, or the lobby is gone
+		_more_to_play = {"m": "problem", "text": lost}
+		_leave_apart("page")
 
 
 # What the player presses, while the battle is over there.
@@ -397,7 +414,7 @@ func _hear_apart(message: Dictionary) -> void:
 			_far.hear(message)
 		"save":
 			_far.hear(message, {"said": said_so_far.call() if said_so_far.is_valid() else []})
-		"answer", "skip", "call", "pace":
+		"answer", "skip", "call", "pace", "seat":
 			_far.hear(message)
 
 
@@ -888,10 +905,14 @@ func _engine_start() -> Dictionary:
 
 ## Battle time, and what an empty screen has to show now, for somebody who joins.
 func time() -> float:
+	if is_ == Is.APART:
+		return _far.time
 	return _clock if is_ == Is.RUNNING else 0.0
 
 
 func picture() -> Array:
+	if is_ == Is.APART:
+		return _match.picture() if _match != null else []
 	if _engine == null:
 		return []
 	var all: Array = _engine.picture().map(_with_spot).map(_by_the_clock)
@@ -1444,7 +1465,7 @@ func may_save() -> bool:
 
 # Whether this scenario is saved without the game's own saves.
 func _in_notes() -> bool:
-	return _written.get("saved_as", "battle") == "notes" or _is_second        # the game saves no battle of a second program for us
+	return _written.get("saved_as", "battle") == "notes" or _is_second and not _start.has("others")        # the game saves no battle of a second program for us
 
 
 ## Saves the battle and its story in one of the places this scenario has (`slot` in saves.gd). A save that is there already stays until
@@ -2002,6 +2023,8 @@ static func _open_to_players(g: Dictionary) -> bool:
 
 ## For somebody who joined: the numbers of the men and vehicles on their side that aren't theirs to lead, for `keep_off` in reins.gd.
 func not_theirs(seat: String) -> Dictionary:
+	if is_ == Is.APART:
+		return _match.not_theirs(seat) if _match != null else {"men": [], "vehicles": []}
 	var side: String = _s.get("seats", {}).get(seat, {}).get("side", "")
 	var units := []
 	for n in _groups:
@@ -2014,6 +2037,8 @@ func not_theirs(seat: String) -> Dictionary:
 
 ## The groups of this seat that the story or the host leads for now, and whether each holds its fire.
 func borrowed(seat: String) -> Dictionary:
+	if is_ == Is.APART:
+		return _match.borrowed(seat) if _match != null else {}
 	var side: String = _s.get("seats", {}).get(seat, {}).get("side", "")
 	var out := {}
 	for n in _groups:

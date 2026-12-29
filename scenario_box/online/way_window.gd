@@ -27,7 +27,7 @@ var log_line := Callable()
 var clock := func() -> float: return Time.get_ticks_msec() / 1000.0
 
 var _battle                          # way_battle.gd in this process, or null
-var _on := false
+var _on := false                     # `is_on`
 var _line                            # null while there is none
 var _fresh := 0                      # the number we knock with
 var _knock := 0.0
@@ -78,6 +78,10 @@ func end() -> void:
 		wire.close()
 	_battle = null
 	_over("")
+
+
+func is_on() -> bool:
+	return _on
 
 
 ## Asks the battle for something. `done` gets the answer, exactly once and never before this function is through.

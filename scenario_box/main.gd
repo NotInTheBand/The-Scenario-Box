@@ -175,7 +175,15 @@ func _add_second_eye(joining: RefCounted, there: Node) -> void:
 		eye.queue_free()
 		eye = null
 		return
-	eye.rights.one_window = true
+	eye.rights.one_window = there.match_ == null
+	if there.match_ != null:
+		eye.alone = func() -> bool: return false
+		eye.rights.online = there.match_
+		eye.others = there.match_.others.bind(there.signs.HEAVY)
+		eye.take_call = there.match_.take_call
+		eye.mute = there.match_.mute
+		there.match_.eye = eye
+	there.eye = eye
 	eye.log_line.connect(func(text: String) -> void: api.log_info(text))
 	battle.above = eye.save
 	there.was_helped = func() -> bool: return eye.used
@@ -208,6 +216,13 @@ func _begin_second(hand: Dictionary) -> void:
 			return wire):
 		return api.log_error("A part of The Scenario Box is missing or broken. Install it again.")
 	there.setup(battle, joining)
+	there.signs = _part("online/gods_eye.gd").new()
+	there.signs.battle = battle
+	if hand.get("people") is Dictionary:       # with others
+		there.match_ = _part("online/second_match.gd").new()
+		there.match_.battle = battle
+		there.match_.signs = there.signs
+		there.match_.way = joining.battle
 	add_child(battle)
 	_add_second_eye(joining, there)
 	add_child(there)
@@ -605,7 +620,7 @@ func _add_far_eye() -> void:
 	var way = online.joining.window
 	far_eye = script.new()
 	far_eye.settings = settings
-	far_eye.alone = func() -> bool: return battle.is_ == battle.Is.APART
+	far_eye.alone = func() -> bool: return battle.is_ == battle.Is.APART and not _playing.has("others")
 	far_eye.home = api.mod_dir
 	far_eye.key = _eye_key
 	far_eye.number_of = func(unit) -> int: return way.wire.number_of(unit) if way.wire != null else 0

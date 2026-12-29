@@ -1,9 +1,10 @@
 extends Node
 ## In the second program: the battle of a scenario without a window of its own. It carries what battle.gd says to the player's window
 ## and what they press back (docs/second-program.md), over the way between windows and the battle (docs/way.md).
-## There is one window, and it may do everything, because it is the player's own.
+## There is one window that may do everything, because it is the player's own. In a match the others' windows are there, too, and only
+## that one is told what battle.gd says: it passes on to each of them what is for them (second_match.gd).
 
-const FROM_WINDOW := ["begin", "save", "answer", "skip", "call", "pace", "music_ran"]     # what battle.gd may hear from there
+const FROM_WINDOW := ["begin", "save", "answer", "skip", "call", "pace", "music_ran", "seat"]     # what battle.gd may hear from there
 const LONG := 330.0                  # seconds for the map and the window, before it is given up
 const CLOCK := 0.1                   # seconds between two words about the time
 
@@ -11,12 +12,17 @@ var battle                           # battle.gd
 var joining                          # joining.gd: begins the way and everything that uses it
 var way                              # its way_battle.gd
 var log_line := Callable()
+var match_                           # second_match.gd in a match with others, otherwise null
+var eye                              # gods_eye/mode.gd over here, or null
+var signs                            # online/gods_eye.gd: puts into a message what isn't in the files of the others
 var was_helped := Callable()         # whether something was changed from above
 
 var _start := {}
 var _good := false                   # the scenario could be read
 var _here := false                   # the window is there, and the battle has begun to be set up
+var _begun := false                  # and everybody else is in, or isn't waited for any longer
 var _kept := []                      # what was said before the window was there
+var _waits := false
 var _waited := 0.0
 var _next := 0.0
 var _may_save := false
@@ -38,19 +44,25 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
 
-# Whoever is connected to this program is its one window: the game lets nobody else in.
-func _who_is(_id, own: bool) -> Dictionary:
+# Alone, whoever is connected to this program is its one window: the game lets nobody else in.
+func _who_is(id, own: bool) -> Dictionary:
+	if match_ != null:
+		return match_.who_is(id, own)
 	return {} if own else {"seat": str(_start.get("seat", "")), "side": _side(), "name": "", "leader": true}
 
 
 ## From joining.gd.
 func battle_begins(way_, _scenario: Dictionary) -> void:
 	way_.door("battle", _asked)
+	if match_ != null:
+		match_.begin_battle(way_, null)
 
 
 ## Before the game loads the map: what the window handed over (second.gd).
 func prepare(hand: Dictionary) -> void:
 	_start = hand.get("start", {}) if hand.get("start") is Dictionary else {}
+	if match_ != null and hand.get("people") is Dictionary:
+		match_.take(hand.people)
 	_good = battle.prepare_second(_start)
 	set_process(true)
 
@@ -61,31 +73,57 @@ func _side() -> String:
 
 func _process(seconds: float) -> void:
 	joining.tick(seconds)
-	if _here or not battle.second.window_is_in():
+	if not _here and battle.second.window_is_in():
+		_here = true
+		if signs != null:
+			signs.begin(battle.scenario())
+		joining.begin_battle(battle.scenario(), _who_is, false)
+	if not _here:
 		return
-	_here = true
-	joining.begin_battle(battle.scenario(), _who_is, false)
-	if _good:
-		battle.begin_second()
+	if match_ != null:
+		if not _begun and not battle.second.others_are_in():
+			if not _waits:
+				_waits = true
+				_told({"m": "loading", "part": "players", "share": 0.5})
+			return
+		match_.tick_battle(seconds)
+	if not _begun:
+		_begun = true
+		if _good:
+			battle.begin_second()
 
 
 # A line to the window stands, for the first time or once more.
 func _came(who: int) -> void:
+	if who != _window():
+		return
 	for message in _kept:
 		way.tell(who, "battle.told", message)
 	_kept = []
 
 
+# The number of the player's own window, 0 while it isn't there.
+func _window() -> int:
+	var all: Dictionary = way.windows()
+	for who in all:
+		if all[who].get("leader") == true:
+			return who
+	return 0
+
+
 func _told(message: Dictionary) -> void:
 	if message.get("m") == "paused":
 		return                         # the window knows it before we do
+	if signs != null:
+		message = signs.dress(message)
 	message = _plain(message)
 	if message.get("m") == "end" and was_helped.is_valid() and was_helped.call():
 		message["helped"] = true
-	if way.windows().is_empty():
+	var who := _window()
+	if who == 0:
 		_kept.append(message)
 	else:
-		way.tell("everyone", "battle.told", message)
+		way.tell(who, "battle.told", message)
 
 
 # Colours and points of the engine don't go over the way as they are. Nothing that a screen reads has any, but a list in a save may.
@@ -112,7 +150,7 @@ static func _plain(v: Variant) -> Variant:
 func _ticked(time: float) -> void:
 	if time >= _next or time < _next - 1.0:
 		_next = time + CLOCK
-		way.hint("everyone", "battle.clock", {"time": time})
+		way.hint(_window(), "battle.clock", {"time": time})
 		if battle.may_save() != _may_save:
 			_may_save = not _may_save
 			_told({"m": "may_save", "yes": _may_save})
@@ -122,6 +160,14 @@ func _asked(who: Dictionary, what: String, with: Dictionary, _ticket) -> Diction
 	if who.get("leader") != true:
 		return way.no("not_yours", "Only the player at this battle's own window can do that.")
 	match what:
+		"battle.people":
+			if match_ != null:
+				match_.take(with)
+			return {"ok": true}
+		"battle.called":
+			if eye != null:
+				eye.hear_call(with)
+			return {"ok": true}
 		"battle.hear":
 			var message = with.get("message")
 			if not message is Dictionary or not message.get("m") in FROM_WINDOW:

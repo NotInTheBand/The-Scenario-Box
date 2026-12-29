@@ -612,7 +612,7 @@ func show_notice(text: String, colour: Color, seconds := 8.0) -> void:
 
 # With large text there is less room between the two panels of Gods Eye View.
 func _notice_wide() -> float:
-	var wide := 420 * (1.0 + (look.big - 1.0) * 0.6)
+	var wide: float = 420 * (1.0 + (look.big - 1.0) * 0.6)
 	return minf(wide, maxf(_root.size.x - 2.0 * (PANEL_WIDE * (1.0 + (look.big - 1.0) * 0.45) + 24.0), 200.0)) if covered else wide
 
 

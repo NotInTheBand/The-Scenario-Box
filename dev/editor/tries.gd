@@ -187,7 +187,7 @@ func _pages_fit() -> void:
 	w.set_work("mission")
 	desk.choose([])
 	var sheet: Control = w._mission_sheet
-	for layer in ["triggers", "posts", "talks", "music", "goals", "values", "seats", "briefing", "endings", "difficulty", "campaign", "unit_types"]:
+	for layer in ["triggers", "posts", "talks", "music", "goals", "values", "seats", "briefing", "endings", "achievements", "difficulty", "campaign", "unit_types"]:
 		desk.take_layer(layer)
 		await t._wait(0.15)
 		var out := _sticking_out(sheet, sheet)
@@ -279,6 +279,7 @@ func _second_half() -> void:
 	await _side_by_side()
 	await _roles()
 	await _unit_types()
+	await _achievements()
 	await _posts_and_orders()
 	await _quick_ways()
 	await _ready_made()
@@ -5178,7 +5179,7 @@ func _many_triggers() -> void:
 func _strange_mission() -> void:
 	var before := JSON.stringify(edits.scenario)
 	var bad := [null, true, 7, "x", [], {}, [[]], [null, 3], {"a": null}, "[b]bold[/b]\n\u202e", {"all": [{"any": 3}]}, {"not": {"not": {"not": null}}}]
-	for part in ["groups", "places", "events", "own_steps", "people", "talks", "goals", "values", "music", "seats", "posts", "unit_types", "endings", "lists"]:
+	for part in ["groups", "places", "events", "own_steps", "people", "talks", "goals", "values", "music", "seats", "posts", "unit_types", "endings", "achievements", "lists"]:
 		var made := {}
 		for i in bad.size():
 			made["bad_%d" % i] = bad[i]
@@ -6798,6 +6799,59 @@ func _unit_types() -> void:
 	mission.change("people.riker", {"class": "tough"})
 	await t._wait(0.5)
 	ok("a person can be of such a type", t.button("Tough") != null and not w.found.any(func(f: Dictionary) -> bool: return f.level == "error" and str(f.where).begins_with("people")))
+
+
+## Extras for players: by an ending, by a goal and by a trigger, and what happens when something of that is deleted.
+func _achievements() -> void:
+	await _in_the_mission()
+	await escape(3)
+	edits.set_part(["achievements"], null)
+	await layer("achievements")
+	ok("an empty row says what achievements are", shows(say("achievements.none")))
+	await t.push(say("new.achievements"))
+	await _answer_with("Everybody comes home")
+	var id: String = desk.chosen[0]
+	ok("a new one comes with winning", mission.entry(id) == {"title": "Everybody comes home", "ending": "won"} and mission.title(id) == "Everybody comes home")
+	mission.change(id, {"about": "Win without losing a man.", "lost_at_most": 0, "within": "20:00", "level": "hard"})
+	await t._wait(0.5)
+	ok("the row says how it is earned: %s" % sheet.now()._earned_words(id), sheet.now()._earned_words(id).contains("20:00") and sheet.now()._earned_words(id).contains(say("achievement.lost_none")))
+	ok("nothing is wrong with it %s" % [_wrong_with("achievements")], _wrong_with("achievements").is_empty())
+	await t.shot("63-achievements")
+	var goal: String = mission.name_of(mission.add("goals", {"do": "survive", "for": "5:00", "text": "Hold out"}, "hold out"))
+	mission.change(id, {"goal": goal, "ending": null})
+	await t._wait(0.1)
+	await t.push(say("achievement.leads"))
+	await _take("Hold out")
+	await t._wait(0.2)
+	var gives := func(one: String) -> bool: return JSON.stringify(mission.entry(one).get("do")).contains(JSON.stringify({"award": mission.name_of(id)}))
+	ok("the button makes a trigger that awards it", mission.ids("triggers").any(gives))
+	await escape(3)
+	w._close_picker()
+	await layer("achievements")
+	desk.choose([])
+
+	var well: String = mission.add("achievements", {"title": "The old well", "about": "Find the well.", "secret": true}, "old well")
+	await t._wait(0.6)
+	var asks := func() -> bool: return w.found.any(func(f: Dictionary) -> bool: return str(f.get("id", "")) == well)
+	ok("one that nothing gives is named", asks.call())
+	var by: String = mission.add("events", {"name": "At the well", "when": {"after": "1:00"}, "do": [{"award": mission.name_of(well)}]}, "at the well")
+	await t._wait(0.6)
+	ok("a trigger gives it, and nothing is left to say", not asks.call() and sheet.now()._earned_words(well).contains("At the well"))
+	desk.choose([well])
+	await t._wait(0.2)
+	ok("its panel shows that trigger, and says that only a trigger gives it", shows(say("achievement.only_trigger")))
+	await t.shot("63-achievement-by-trigger")
+	ok("lists offer both", mission.options("achievement").size() == 2)
+
+	var text: String = w.carry.text_of([by])
+	ok("a copied trigger takes its achievement along", text.contains("The old well"))
+	var with_goal: Dictionary = w.scripts.with_it.new().plan(edits.scenario, ["goals." + goal], edits.mentions, desk.map_data)
+	ok("what needs a deleted goal goes with it", id in with_goal.gone and not well in with_goal.gone)
+	desk.choose([])
+	for one in mission.ids("triggers").filter(gives) + [by]:
+		edits.set_part([one.get_slice(".", 0), mission.name_of(one)], null)
+	edits.set_part(["achievements"], null)
+	await t._wait(0.2)
 
 
 ## A command that is handed on, and orders given with the right mouse button.

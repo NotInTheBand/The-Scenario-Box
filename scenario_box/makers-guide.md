@@ -400,6 +400,24 @@ Press When it ends like this… beside an ending of your own, and say what has t
 
 With nothing chosen, the right side says whether the goals or a trigger end the mission, and what happens when the player has nobody left.
 
+## Achievements
+<!-- here: achievements -->
+
+Achievements are extras for players to collect, such as "Win without losing a man". A mission needs none, and they never decide who wins. They are yours alone and have nothing to do with the ones on Steam.
+
+New achievement makes one that comes with winning. On the right you choose what it takes:
+
+- With the goal: players earn it when that goal is done. An extra goal that isn't needed to win suits this well.
+- With the ending: players earn it when the battle ends like that. If you choose a goal, too, it takes both.
+- Earned when this happens… makes a trigger that awards it, for anything else: somebody finds the old well, or a prisoner is alive after an hour.
+- Only if adds limits: done within a time, with few men lost, or on a harder level.
+
+Write in one sentence what to do for it. If it is Secret, players only see that there is one more, until they have it.
+
+Everybody who plays together on a side earns it together. Between sides, only the side that did it gets it. In a trigger you can give it to one side or one role.
+
+Players see it on the screen when they earn it, again when the battle is over, and at any time on the Scenarios page. Playing from the editor earns nothing, so you can try as often as you like.
+
 ## Easy, normal and hard
 <!-- here: difficulty -->
 

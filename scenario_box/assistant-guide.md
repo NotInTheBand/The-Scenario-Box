@@ -29,13 +29,13 @@ You are an AI assistant, and somebody wants a scenario or a campaign for the gam
 
 ## What a scenario is
 
-A battle with a story: who stands where, what happens when, who says what, and how it can end. It is **data, never code**. Events can be written [as a script](#events-as-a-script), but that is only another way of writing the same data, and nothing of it runs. You can't make new kinds of steps. If a wish can't be said with [the words at the end](#every-word-you-may-use), say so and offer the nearest thing that can. Never invent a word. Weather, light and how far somebody sees can't change during a battle.
+A battle with a story: who stands where, what happens when, who says what, and how it can end. It is **data, never code**. Events can be written [as a script](#events-as-a-script), but that is only another way of writing the same data, and nothing of it runs. If a wish can't be said with [the words at the end](#every-word-you-may-use), say so and offer the nearest thing that can. Never invent a word. Weather, light and how far somebody sees can't change during a battle.
 
-The soldiers think for themselves. They look for cover, shoot, retreat and die on their own, and no battle goes the same way twice. So write events that react to what happened, not to the second in which it should happen.
+The soldiers think for themselves, and no battle goes the same way twice. So let events react to what happened, not to an exact second.
 
 ## How to work
 
-1. **Ask your person** what they have in mind, if they haven't said it: attack, defence, ambush, rescue, something else? How long? Serious or light? On which map? Don't ask more than you need. Suggest something.
+1. **Ask your person** what they have in mind, if they haven't said it: attack, defence, ambush, rescue, something else? How long? Serious or light? On which map? Suggest something.
 2. **Write the story in five to eight lines** before any file: the start, what goes wrong, the choice if there is one, the endings. Show it to your person.
 3. **Write the mission** from the example below.
 4. **Run the checker** and mend what it finds:
@@ -52,7 +52,7 @@ The soldiers think for themselves. They look for cover, shoot, retreat and die o
 6. **Read the story aloud** as the dry run lists it. Does it still make sense if a fight took much longer, or a speaker is dead?
 7. **Hand it over** with [the list of what only a person can check](#before-you-hand-it-over).
 
-**To give something another name,** don't look for every mention yourself. This changes the scenario and its dry runs: `box.gd -- rename <pack folder> <scenario> groups.guards sentries`. It works for one scenario, not for what stands in `pack.json`.
+**To rename something** in a scenario and its dry runs: `box.gd -- rename <pack folder> <scenario> groups.guards sentries`. It doesn't rename what stands in `pack.json`.
 
 `godot` is the free Godot program, version 4.7 or newer; the game isn't needed. Run it in the folder that holds both `scenario_box` and your pack, usually the game's `mods` folder. Add `--json` for an answer that programs can read. The exit code is 0 when all is fine, 1 when there are mistakes, 2 when it couldn't start. With a name, the dry run tells the whole story line by line.
 
@@ -884,6 +884,7 @@ These hold named entries, each with:
 | `talks` | `kind`, `heard_by`, `lines`, `then_ask`, `name` (for the editor's list) |
 | `events` | `when`, `do`, `stays_true`, `repeat`, `stage`, `off` (starts turned off) |
 | `endings` | `result`, `title`, `text`, `side`, `voice` (a recording of the text) |
+| `achievements` | Extras to collect: `title`, `about`, `secret`. Earned by `goal`, `ending` (`"won"`) or the step `award`, only if `within`, `level`, `lost_at_most` (men) |
 | `music` | `file` or `files`, `shuffle`, `fade`, `pause`, `loudness`, `once`, `for`, see [Sound and faces](#sound-and-faces) |
 | `sounds` | See [Sound and faces](#sound-and-faces) |
 | `own_steps` | `blanks`, `do` |
@@ -923,15 +924,15 @@ A choice needs a value with the same words: `"brings": { "type": "word", "start"
 
 ## What makes a good mission
 
-- **Something to do within the first minute.** Set the scene in two to five short lines, then let them play.
-- **One surprise that was hinted at before.** In *The Last Truck*, a doctor mentions that Column Two's survivors came in overnight. Later Column Two calls on the radio. Who listened, knows.
-- **A choice where both answers are right.** Something is won and something lost either way, and the ending shows it. "Good or evil" isn't a choice.
-- **Quiet between fights.** A minute or two to move men and hear people talk.
-- **Lines of one or two short sentences.** Nobody reads a paragraph under fire. Aim for under 120 letters. Say things once.
-- **People want something.** A doctor who wants three minutes is better than one who gives you facts. Give each a way of speaking.
+- **Something to do within the first minute,** after two to five short lines.
+- **One surprise that was hinted at before.** In *The Last Truck*, a doctor mentions that Column Two's survivors came in overnight. Later it calls on the radio.
+- **A choice where both answers are right.** Something is won and something lost either way, and the ending shows it.
+- **Quiet between fights,** for a minute or two.
+- **Lines of one or two short sentences.** Aim for under 120 letters.
+- **People want something.** A doctor who wants three minutes is better than one who gives you facts. Each speaks their own way.
 - **Hard is more than stronger men.** Every mission has easy, normal and hard. Better still, let a group come only with `"with": { "difficulty": "hard" }`, and tell the player: `"difficulty": { "says": { "hard": "A second truck" } }`. No goal may need it.
-- **Losing makes sense.** Say why in one sentence, without scolding.
-- **Danger is announced.** A new attack comes with a line that says from where.
+- **Losing makes sense.** Say why in one sentence.
+- **Danger is announced,** with a line that says from where.
 - **Don't use real wars, units, people or places** unless your person asks for it, and don't copy missions from other games.
 
 ## Mistakes that are easy to make
@@ -953,7 +954,7 @@ Tell your person what you did and did not check:
 - What nobody has tried: the fights, the difficulty, the length, and whether the places fit the map.
 - What to look at in the game: where groups stand, whether every goal can be reached, how strong each attack is, and whether lines can be read while fighting.
 
-Longer examples are in `examples/`: *The Last Truck* (a choice, several endings) and *Small Battles*: an ambush (groups change hands), a last stand (waves), a convoy (riding), a tank attack (a danger in one of two places), a hunt for one man (taken alive, killed or gone), a defence (`pick` for attacks in another order).
+Longer examples are in `examples/`: *The Last Truck* (a choice, several endings) and *Small Battles*: an ambush (groups change hands), a last stand (waves), a convoy (riding), a tank attack, a hunt for one man (taken alive, killed or gone), a defence (`pick` for attacks in another order).
 
 To begin from: eight short missions with dry runs in `starters/` (take, hold, convoy, rescue, hunt, a tank, waves, two players). Your person has a guide of their own, `makers-guide.md` (F1 in the editor).
 
@@ -1034,6 +1035,7 @@ For `do`. `"meanwhile": true` lets the next step begin without waiting for this 
 - **`finish`** (goal) Players see the goal ticked off. Does nothing if it is done or has failed already. `finish("warn_hale")`
 - **`fail`** (goal) Players see the goal crossed out. Does nothing if it is done or has failed already. `fail("warn_hale")`
 - **`drop`** (goal) Takes away a goal that no longer matters. It counts neither as done nor as failed, nor do goals that only wait for it. Does nothing if it is done or has failed already. `drop("warn_hale")`
+- **`award`** (achievement, `to`? (hearer)) Players earn an achievement. Does nothing for those who have it from this battle already. `within`, `level` and `lost_at_most` of the achievement count here, too. `award("old_well")`
 - **`countdown`** (value, `for`? (time), `on`? (yes no)) A number counts down by one each second until it is 0. The steps after it go on at once. `ran_out` says when it is over, and `show` puts it on the screen. `countdown("time_left", 300)`
 - **`show`** (value, `text` (text), `like`? (number or time), `of`? (number: 1 to 1000000), `to`? (hearer)) Shows a number beside the goals until `hide`, and keeps it up to date. `show("time_left", "@well.time_left", "time")`
 - **`hide`** (value) Takes a number off the screen that `show` put there. It goes on counting. `hide("time_left")`
@@ -1084,6 +1086,7 @@ For `do`. `"meanwhile": true` lets the next step begin without waiting for this 
 - sum: Text that begins with `=`, see Sums.
 - name: A name of your own for a result, in small letters. Used later with `$` before it.
 - value: The name of a switch, number or word, from `values` or the campaign's `remember`.
+- achievement: The name of one of `achievements`.
 - seat: The name of a seat, from `seats`. Roles are seats, too.
 - music: The name of an entry in `music`, or `none`, or `radio`.
 - sound: The name of an entry in `sounds`.
@@ -1268,7 +1271,7 @@ The `kind` of an entry in `sounds`. It fills in what the entry leaves out.
 
 ### Limits
 
-At most: file kb 2048, missions 200, sides 6, seats 12, kind letters 24, role letters 300, paragraphs 6, choices in role 3, answers in choice 6, text letters 600, level letters 90, name letters 48, groups 200, units in group 40, men 600, places 300, path points 100, events 1000, stages 100, blanks 200, steps in list 200, talks 500, music 20, sounds 40, files in sound 12, sound times 100, tracks 20, track fade 20, track pause 600, voice seconds 180, lines in talk 100, choices 4, calls 6, own step depth 8, condition depth 12, values 300, goals 60, steps in moment 500, events in moment 256, waiting 256, step depth 8, times 100, while rounds 1000, groups in list 40, lists 60, sum letters 1000, people on field 40, posts 20, people in post 6, unit types 60, men in type 12.
+At most: file kb 2048, missions 200, sides 6, seats 12, kind letters 24, role letters 300, paragraphs 6, choices in role 3, answers in choice 6, text letters 600, level letters 90, name letters 48, groups 200, units in group 40, men 600, places 300, path points 100, events 1000, stages 100, blanks 200, steps in list 200, talks 500, music 20, sounds 40, files in sound 12, sound times 100, tracks 20, track fade 20, track pause 600, voice seconds 180, lines in talk 100, choices 4, calls 6, own step depth 8, condition depth 12, values 300, goals 60, steps in moment 500, events in moment 256, waiting 256, step depth 8, times 100, while rounds 1000, groups in list 40, lists 60, sum letters 1000, people on field 40, posts 20, achievements 50, people in post 6, unit types 60, men in type 12.
 
 ### Often written wrongly
 

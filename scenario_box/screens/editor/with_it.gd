@@ -22,6 +22,8 @@ func plan(scenario: Dictionary, ids: Array, mentions: RefCounted, map_data: RefC
 			match part:
 				"goals":
 					goes = m.spot in ["group", "place", "person"]
+				"achievements":
+					goes = m.spot in ["goal", "ending"]
 				"places":
 					goes = m.spot in ["around", "seen_by"]
 				"events", "own_steps":

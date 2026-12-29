@@ -1436,7 +1436,7 @@
         "choices": {"brings": {"name": "Riker brings", "value": "brings", "of": {"medic": {"name": "A second medic"}, "engineers": {"name": "Engineers", "about": "They clear wire and mines."}}}}}}
     },
     "achievements": {
-      "about": "In `achievements` of a scenario. An extra for players to collect. The Box shows it when it is earned and keeps it on the player's PC. It never decides the battle, and it has nothing to do with Steam's achievements.",
+      "about": "In `achievements` of a scenario. Extras for players to collect, earned by a goal, an ending or the step `award`. They decide nothing and aren't Steam's.",
       "fields": {
         "title": {"kind": "text", "says": "What it is called."},
         "about": {"kind": "text", "says": "What to do for it, in one sentence."},

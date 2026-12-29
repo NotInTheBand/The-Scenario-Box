@@ -873,6 +873,12 @@ func _in_it() -> Dictionary:
 	return out
 
 
+## The host's battle goes on. `now`: its own time.
+func battle_goes_on(now: float) -> void:
+	if role == "host" and running:
+		eye.passes(now, _in_it(), _people.keys())
+
+
 ## For gods_eye/rights.gd, during a match. `who`: Steam number, 0 for whoever sits here. On the host it is asked for each
 ## request, so somebody who isn't in the battle, or from whom it was taken a moment ago, gets nothing.
 func eye_rights(who := 0) -> Dictionary:

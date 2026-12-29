@@ -15,6 +15,7 @@ const AGAIN := 120.0                 # seconds until the host may ask once more 
 const TIMES := 3                     # how often the host may ask in one battle
 const COMMANDER := "commander"       # an AI program of the host's leads, too. Never part of "all of it": the host switches it on by itself
 const COMMANDER_NEEDS := ["units", "control"]
+const ALONE := 15.0                  # seconds of battle without any of those who have it, until the host may do it for them
 const ANSWER := 60.0                 # seconds that everybody has for an answer in the battle
 
 var lobby                            # game/lobby.gd
@@ -31,6 +32,8 @@ var _in_roles := []                  # what roles of this scenario have by thems
 var _by_itself := false              # switched on only because of such a role
 var _count := 0                      # rises with every question
 var _wait := 0.0
+var _alone := 0.0                    # seconds of battle since one of them was last there, or since it began. Only on the host
+var _clock := 0.0                    # the battle's time when that was counted
 var _given_up := false               # it was on in this battle, until somebody took back their yes
 var _asked := 0                      # how often in this battle
 var _before := ""                    # the question that all had agreed to, while the host asks for more in the battle
@@ -229,10 +232,11 @@ func granted(id := 0, here := {}) -> Array:
 
 
 ## Whether the host does it for others: everybody agreed to those, not to the host, and none of them is in the battle. The
-## question says so, which makes a yes to them one to this, too.
+## question says so, which makes a yes to them one to this, too. Only after a while: they may still be loading, or their line
+## may have broken for a moment, and a host who plays against others would see everybody meanwhile.
 func stands_in(here: Dictionary, id := 0) -> bool:
 	var named := who(agreed_to())
-	return (id == 0 or id == lobby.host()) and not named.is_empty() and not named.has(lobby.host()) and not named.keys().any(func(x): return here.has(x))
+	return _alone >= ALONE and (id == 0 or id == lobby.host()) and not named.is_empty() and not named.has(lobby.host()) and not named.keys().any(func(x): return here.has(x))
 
 
 ## The side the host plays for against others, as the question names it, or "".
@@ -306,12 +310,28 @@ func settle(going: Dictionary) -> void:
 	refused_by = going.keys().filter(func(id): return answer_of(id) != "yes").map(func(id): return going[id])
 	_wait = 0.0
 	_asked = 0
+	_alone = 0.0
 	_forget_before()
 	_given_up = false
 	lobby.set_mark("sbx_eye_on", "" if on().is_empty() else "1" if refused_by.is_empty() else "0")
 
 
+## The battle goes on. `now`: its own time, so a pause doesn't count. `here`: as in `look`. `in_lobby`: ids of those who are
+## still in the lobby. Whoever has left that isn't coming back by themselves, so they aren't waited for.
+func passes(now: float, here: Dictionary, in_lobby: Array) -> void:
+	var on_ := clampf(now - _clock, 0.0, 1.0)      # loading a battle sets its clock
+	_clock = now
+	var named := who(agreed_to()).keys()
+	if named.any(func(id): return here.has(id)):
+		_alone = 0.0
+	elif not named.any(func(id): return id in in_lobby):
+		_alone = ALONE
+	else:
+		_alone += on_
+
+
 func end_match() -> void:
+	_alone = 0.0
 	_forget_before()
 	_given_up = false
 	refused_by = []

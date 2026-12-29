@@ -7,7 +7,7 @@ const MINE := "user://scenario_box/mine"      # what the player builds
 const STUCK := 300.0       # seconds without a step while a battle loads, until we give up
 # What nobody needs before the main menu stands there. First what the Scenarios page asks for.
 const LATER := ["format/reader.gd", "format/checker.gd", "format/map_check.gd", "format/script.gd", "format/check_job.gd", "format/relief.gd", "format/fords.gd", "format/pieces.gd", "story/engine.gd",
-	"share/versions.gd", "share/unzip.gd", "share/packer.gd"]
+	"share/versions.gd", "share/unzip.gd", "share/packer.gd", "game/dismount.gd"]
 # What Gods Eye View consists of, apart from everything in the folders `EYE_IN`. It is half of what the mod loads, and nobody can open it
 # at the main menu. One that is missing here still works, but then it is loaded together with others in one picture.
 const EYE := ["story/tell.gd", "edit/mentions.gd", "game/normal.gd", "game/live_view.gd", "game/marks.gd", "game/tags.gd", "game/spare.gd", "screens/editor/symbols.gd",
@@ -35,6 +35,7 @@ var eye_screen: Node       # its screen
 var eye_card: Node         # its switch in the lobby of a normal skirmish
 var diary: RefCounted      # what is going on, for a report after a crash
 var health: RefCounted     # which parts an update of the game has switched off
+var dismount: RefCounted   # the line to Dismount, whose window a scenario can switch on. Null until `_ask_dismount`
 var radio: RefCounted      # the line to Defilade - Radio, which plays all our sound, and may not be there
 var manager: RefCounted    # the line to our mod manager, which may not be there
 var photos: RefCounted     # and pictures of them from above
@@ -187,6 +188,8 @@ func _mod_unload() -> void:
 	screens.close_together()
 	menu.let_go()
 	radio.let_go()
+	if dismount != null:
+		dismount.let_go()
 	# Not only in _exit_tree: on Reload Mods the new one of us opens the notes before the old one is freed.
 	diary.close()
 
@@ -388,6 +391,7 @@ func _online() -> bool:
 
 func _process(seconds: float) -> void:
 	_make_room()
+	_keep_dismount()
 	screens.pause(battle.field.pause_menu_is_open())
 	_go_on_checking()
 	_go_on_looking()
@@ -618,6 +622,7 @@ func _fill_page(wait := false) -> void:
 	if not screens.page_is_open():
 		screens.tell_notice(_notice(gone.is_empty()))
 		_tell_radio()
+		_tell_dismount()
 	screens.show_page(library.entries(_folders() + _received(), _running().keys(), wait),
 		"" if gone.is_empty() else "Defilade has changed, and The Scenario Box needs an update before it can start battles again. Look for a newer version where you got this one.")
 	if screens.saves_are_open():
@@ -681,6 +686,39 @@ func _tell_radio() -> void:
 	if trouble == "no_screen":
 		trouble = ""
 	screens.know_radio({} if trouble == "" else {"trouble": trouble, "version": radio.version(), "address": radio.PAGE, "folder": api.mod_dir.trim_suffix("/").get_base_dir()})
+
+
+# Whether Dismount is there, for the page and the briefing. Nobody is kept from playing without it.
+func _tell_dismount() -> void:
+	if not _ask_dismount():
+		return
+	var trouble: String = dismount.trouble()
+	screens.know_dismount({} if trouble == "" else {"trouble": trouble, "version": dismount.version(), "address": dismount.PAGE, "folder": api.mod_dir.trim_suffix("/").get_base_dir()})
+
+
+# Nobody needs it before the page or a battle, so the main menu doesn't wait for it.
+func _ask_dismount() -> bool:
+	if dismount == null and _part("game/dismount.gd") != null:
+		dismount = _part("game/dismount.gd").new()
+		dismount.setup(api)
+		dismount.changed.connect(_tell_dismount, CONNECT_DEFERRED)
+	return dismount != null
+
+
+# In every frame, by what goes on now, so that no way out of a battle can forget to give it back.
+func _keep_dismount() -> void:
+	if not walk.is_open() and battle.is_ == battle.Is.IDLE and online.match_.is_ == online.match_.Is.IDLE:
+		if dismount != null:
+			dismount.let_go()
+		return
+	if not _ask_dismount():
+		return
+	if walk.is_open():                     # the game counts that as a match, but nobody is there to get out
+		dismount.keep(true)
+	elif battle.is_ != battle.Is.IDLE:
+		dismount.keep(not battle.has_dismount(), battle.may_choose)
+	else:
+		dismount.keep(not online.match_.has_dismount, online.eye.may_choose)
 
 
 # Somebody in the editor wants to listen to something, and nobody plays it.
@@ -779,6 +817,7 @@ func _report() -> String:
 		["System", "%s, %s, %d cores, %s" % [OS.get_name(), OS.get_processor_name(), OS.get_processor_count(), card]],
 		["Language", TranslationServer.get_locale()],
 		["Defilade - Radio", "%s %s" % [radio.version(), radio.trouble()]],
+		["Dismount", "%s %s" % [dismount.version(), dismount.trouble()] if _ask_dismount() else ""],
 		["Mark of the game", health.mark()],
 		["Off in this version", "; ".join(off.keys().map(func(p): return "%s (%s)" % [p, ", ".join(off[p])]))],
 		["Other mods", ", ".join(mods.keys().filter(func(id): return id != api.mod_id).map(func(id): return "%s %s" % [id, mods[id].manifest.get("version", "")]))],

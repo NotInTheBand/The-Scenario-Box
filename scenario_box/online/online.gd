@@ -522,6 +522,7 @@ func _process(seconds: float) -> void:
 	room.tick(seconds, is_playing())
 	if is_playing() and is_host():
 		room.notes.set_time(battle.time())
+		room.battle_goes_on(battle.time())
 	elif is_guest():
 		if not _here and match_.is_ready():
 			_here = story.here()

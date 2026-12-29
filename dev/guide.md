@@ -589,7 +589,8 @@ The checker mentions entries it doesn't know. All of these are in a scenario, at
 | `map` | `code`, `game`, and perhaps `works`, `buildings`, `craters`, `changes`, `country`, see [Places and the map](#places-and-the-map) |
 | `difficulty` | What easy and hard change, or `"none"`, see [Difficulty](#difficulty) |
 | `next` | The scenario of this pack to offer after a victory |
-| `gods_eye` | `"no"` keeps the host from changing the running battle from above, a list such as `["units", "messages"]` allows only that. Leave it out unless the mission needs it |
+| `gods_eye` | `"no"` keeps the host from changing the battle from above, `["units", "messages"]` allows only that |
+| `dismount` | `true`: a window shows who sits in vehicles |
 | `ends_by`, `wiped_out` | See [Goals and endings](#goals-and-endings) |
 | `stages`, `briefing` | Lists, see above |
 

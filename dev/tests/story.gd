@@ -1609,6 +1609,16 @@ func test_gods_eye() -> void:
 		same(rights.allowed(o[0].scenarios.ridge), x[1], "%s allows" % [x[0]])
 
 
+func test_dismount() -> void:
+	for x in [[null, true], [true, true], [false, true], ["yes", false], [1, false], [[true], false], [{}, false]]:
+		var o := opened(ROLES)
+		if x[0] != null:
+			o[0].scenarios.ridge["dismount"] = x[0]
+		_changed(o[0], "minutes", 5)
+		var found: Array = o[0].found.filter(func(f): return f.level == "error").map(func(f): return f.text)
+		check(found.is_empty() == x[1], "dismount %s in a scenario: %s" % [x[0], found])
+
+
 func test_the_dry_run_knows_choices() -> void:
 	var reader = opened(ROLES)[0]
 	var dry = load(HOME + "story/dry_run.gd")

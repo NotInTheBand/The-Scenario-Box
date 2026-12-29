@@ -1,6 +1,6 @@
 # A battle in a program of its own
 
-**Not switched on (December 2026).** Only tests turn it on (`ON` in `online/way_switch.gd`), and whole missions were only tried outside the game. In the real game a small probe showed on Windows that Defilade 0.1.277 does run a scenario's battle in a second program. One program stays what everybody gets. This page is for people who change this part.
+**Not switched on (December 2026).** Only tests turn it on (`ON` in `online/way_switch.gd`), and matches with others were only tried outside the game. Whole missions for one player ran in the real game on 29 December 2026 (0.1.277, Windows, nobody at the keyboard): playing, Gods Eye View, saving, going on, leaving, and a second program that breaks down. One program stays what everybody gets. This page is for people who change this part.
 
 Defilade can have a battle worked out in a second program, so that the window only has to draw. For a scenario we ask for the same, by the game's own way. The picture gets smoother then. The battle itself gets no faster.
 
@@ -36,7 +36,7 @@ If the second program breaks down in the middle, the window goes back to the mai
 ## What stays in one program for now
 
 - Tries from the editor, because what is open there may not be in a file yet
-- Scenarios with mods that play along. `who_needs_one_program` in `companions.gd` names the one that needs it, and our notes say so. One that can do without a window stays in one program, too, until the way over there is handed to it
+- Scenarios with mods that play along. `who_needs_one_program` in `companions.gd` names the one that needs it, and our notes say so. It needs `can_be_apart` and, as every mod with code, `"battle_process": "works"` in its `mod.json` (`docs/companions.md`, "In a program of its own"). With others in the match it stays in one program always
 - From Gods Eye View: an AI commander, and keeping what was built as a scenario of one's own
 
 ## Gods Eye View
@@ -48,12 +48,13 @@ It works like the one of a player who joined a match: the window asks (`gods_eye
 The host's battle can run in a second program beside the host's window (`match_begins`, `missing_match` and `begin_match`). The others see no difference: they join the battle's program by the game's own way and use the same way as always.
 
 - Only the host's window is in the lobby. So it says who is in the match, with which role and whose Gods Eye View it is (`battle.people`), whenever something changes and once a second. If that list is older than 5 seconds, only the host's own window counts.
+- Whoever is connected says themselves which friend they are. So a friend's window has to show it, by a mark in the lobby that only this player can set (`docs/way.md`).
 - What the battle says goes to the host's window alone, and that passes on to each of them what is for them, as with one program.
 - The groups are placed once everybody is in, or the game stops waiting for them.
 - No second program waits while a lobby is open, so loading takes longest here.
 - If the second program breaks down, the match is over for everybody, and the host reads why.
 
-Tried with made-up ends only (`dev/tests/second_match.gd`), not with the game's own scripts and not in the real game (December 2026).
+Tried outside the game with three real programs on one PC and a made-up Steam (host, battle, a friend): lobby, start, both with their goals, an order by the friend, going out and in again, a second program that breaks down, the end. Not with the real Steam, and not in the real game (December 2026).
 
 ## Who gets in, and when it ends
 
@@ -66,5 +67,5 @@ Tried with made-up ends only (`dev/tests/second_match.gd`), not with the game's 
 - Such a battle is saved in notes only (`docs/messages.md`, "A save"), written by the second program. It goes on in either way.
 - "Again" always starts a new second program. While one starts that nobody had waiting, the player reads that this takes longer (`wait.second`). Clearing the same ground over there ends the match for the window (seen outside the game).
 - The game asks the window to join before the map stands there. So `begin` waits until the window is really in.
-- **Loading.** Starting the second program takes about 20 seconds by itself (real game, December 2026), building the map there 5, and then the window builds it, too. So `keep_ahead` in `second.gd` has it start as soon as the Scenarios page opens, by the game's own way for its skirmish page. It waits there and gets the scenario when the player presses Play (`_look_what_for` in `main.gd`). If the player leaves the page, the game ends it, and it ends by itself if the window's program is gone.
+- **Loading.** Starting the second program takes about 20 seconds by itself (real game, December 2026), building the map there 5 to 13, and then the window builds it, too. Three missions took 23, 30 and 42 seconds against 13 to 16 with one program, and "Play again" 39 against 1, because it starts a program anew. So `keep_ahead` in `second.gd` has it start as soon as the Scenarios page opens, by the game's own way for its skirmish page. It waits there and gets the scenario when the player presses Play (`_look_what_for` in `main.gd`). If the player leaves the page, the game ends it, and it ends by itself if the window's program is gone.
 - Houses that a scenario adds or takes away are changed by each program for itself, as in a match with others.

@@ -15,6 +15,7 @@ signal said_before(lines: Array)     # what was said in the host's battle while 
 signal silent(on: bool)              # the host's story has fallen silent, or goes on
 
 const SHOW_EVERY := 0.25
+const SEAL := "sbx_way"              # a mark beside each player: by this a battle in a second program knows their window (docs/way.md)
 const SILENCE := 30.0                # seconds without a word from the host until the player hears of it
 const SILENT := 12.0                 # the host tells its battle time at least every 10 seconds
 
@@ -192,6 +193,9 @@ func _add_way(load_part: Callable, wire: GDScript) -> bool:
 			return w):
 		return false
 	made.log_line = log_line.emit
+	made.window.show_seal = func(seal: String) -> void:
+		if is_guest():
+			lobby.set_my_mark(SEAL, seal)
 	joining = made
 	var mods = load_part.call("game/mod_way.gd")
 	if mods is GDScript:                 # other mods use the way through their door
@@ -254,7 +258,7 @@ func _who_is_in() -> Dictionary:
 		var own: bool = id == lobby.me()
 		var seat: String = room.seat_of(id)
 		people[str(id)] = {"seat": seat, "side": str(sides.get(seat, {}).get("side", "")), "name": room.parcels.shown(room.name_of(id), 40), "team": room.team_for(id),
-			"in": own or there.has(id), "leader": own, "eye": room.eye_rights(id)}
+			"in": own or there.has(id), "leader": own, "eye": room.eye_rights(id), "seal": "" if own else lobby.mark_of(id, SEAL).left(64)}
 	return {"people": people, "calls": eye.others(0)}
 
 
@@ -684,6 +688,8 @@ func _no_way(why := "") -> void:
 	_guest_in = {}
 	if joining != null:
 		joining.end(why)
+		if lobby.mark_of(lobby.me(), SEAL) != "":
+			lobby.set_my_mark(SEAL, "")
 
 
 func _left(why: String) -> void:

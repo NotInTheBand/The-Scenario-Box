@@ -68,7 +68,7 @@ func begin(c, picture, hand: Dictionary) -> bool:
 	var starter = field.script("core/solo_split.gd").i
 	# A program that waits already (`keep_ahead`) takes this battle, by the game's own way.
 	if not await starter.begin(c, picture, {MARK: hand}):
-		why_not = "The game didn't start a second program. Its own log says why."
+		why_not = "The second program didn't come up, or it ended too early. The game's own log says why."
 		return false
 	await _get_in()
 	return true

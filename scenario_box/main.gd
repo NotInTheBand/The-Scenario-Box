@@ -158,6 +158,27 @@ func _run_second() -> void:
 	_begin_second(starter.handed())
 
 
+# Other mods that play along find our door over here as in the window, and have their part in the battle.
+func _let_mods_in(joining: RefCounted, there: Node) -> bool:
+	var way: GDScript = _part("game/mod_way.gd")
+	var carrier: GDScript = _part("online/carrier.gd")
+	if way == null or carrier == null:
+		return false
+	var theirs: RefCounted = way.new()
+	theirs.object_of = battle.companions.taking_part
+	theirs.why_not = battle.saves.why_not_plain
+	theirs.log_line = battle.log_line.emit
+	battle.companions.way = theirs
+	joining.add(theirs)
+	var line: RefCounted = _part("game/wire.gd").new()
+	line.field = battle.field
+	var carries: RefCounted = carrier.new()
+	carries.log_line = battle.log_line.emit
+	there.let_mods_in(carries, line)
+	battle.companions.open(api)
+	return true
+
+
 # Gods Eye View beside the battle, for the player's window (gods_eye/far.gd). Without it everything else works.
 func _add_second_eye(joining: RefCounted, there: Node) -> void:
 	var mode := _part("gods_eye/mode.gd")
@@ -223,6 +244,8 @@ func _begin_second(hand: Dictionary) -> void:
 			return wire):
 		return api.log_error("A part of The Scenario Box is missing or broken. Install it again.")
 	there.setup(battle, joining)
+	if not _let_mods_in(joining, there):
+		return api.log_error("A part of The Scenario Box is missing or broken. Install it again.")
 	there.signs = _part("online/gods_eye.gd").new()
 	there.signs.battle = battle
 	if hand.get("people") is Dictionary:       # with others

@@ -29,7 +29,7 @@ var _facts := {}
 var battle                           # battle.gd
 var eye                              # gods_eye/mode.gd, null without it
 var signs                            # online/gods_eye.gd, only for what the others don't have in their files
-var people := {}                     # number as text -> {"seat", "side", "name", "team", "in", "leader", "eye"}
+var people := {}                     # number as text -> {"seat", "side", "name", "team", "in", "leader", "eye", "seal"}
 var _calls := {}
 var _age := 0.0
 var _turn := 0
@@ -136,12 +136,12 @@ func _team_of(id: int) -> int:
 	return int(people.get(str(id), {}).get("team", -1))
 
 
-## For way_battle.gd.
+## For way_battle.gd. Over here nobody can ask Steam who somebody is. So each friend has a seal, "" until theirs has come.
 func who_is(id: int, own: bool) -> Dictionary:
 	var one: Dictionary = people.get(str(id), {})
 	if own or one.is_empty() or one.get("in") != true or _age > OLD and one.get("leader") != true:
 		return {}
-	return {"seat": str(one.get("seat", "")), "side": str(one.get("side", "")), "name": str(one.get("name", "")), "leader": one.get("leader") == true}
+	return {"seat": str(one.get("seat", "")), "side": str(one.get("side", "")), "name": str(one.get("name", "")), "leader": one.get("leader") == true, "seal": str(one.get("seal", ""))}
 
 
 ## The same two that online.gd has, for gods_eye/rights.gd. Nobody sits at this program, so 0 is the player at its window.

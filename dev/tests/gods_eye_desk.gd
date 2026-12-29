@@ -306,6 +306,7 @@ func test_around_it() -> void:
 		var no := act(1, SQUAD.merged({"at": at}, true))
 		check(not no.ok and no.why.contains("outside"), "outside of the map: %s" % [no.why])
 	check(not act(1, {"a": "many", "actions": [SQUAD, SQUAD.merged({"at": [5000, 0]}, true)]}).ok and act(1, SQUAD.merged({"at": [998, -998]}, true)).ok, "also among several, but not at the edge")
+	check(act(0, SQUAD.merged({"at": [5000, 0]}, true)).ok, "the host as before")
 	var closed := []
 	m.told.connect(func(x): if x.m == "closed": closed.append(x))
 	m.own_side = func() -> String: return ""

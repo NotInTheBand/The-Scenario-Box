@@ -1599,12 +1599,6 @@ func _side() -> String:
 	return str(_table(_table(_table(_play.get("data")).get("seats")).get(_play.get("seat", ""))).get("side", ""))
 
 
-# Whether this player has a role that is on no side and leads only from above.
-func _is_above() -> bool:
-	var seat := str(_play.get("seat", ""))
-	return seat != "" and _side() == "" and _table(_table(_play.get("data")).get("seats")).has(seat)
-
-
 # As the maker calls it.
 func _name_of_side(side: String) -> String:
 	var called := _words(_table(_table(_table(_play.get("data")).get("sides")).get(side)).get("name", ""))

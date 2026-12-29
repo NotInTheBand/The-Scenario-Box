@@ -573,6 +573,7 @@ func test_near_another_unit() -> void:
 	got = act({"a": "order", "who": ["c", "told"], "do": "hold", "near": "told"})
 	same([got.ok, b.orders.c.place, b.orders.get("told", {}).get("place") != "eye_near_told"], [true, "eye_near_told", true], "the others stay with the one of them that was clicked")
 	undo(got)
+	same(c.act_order({"who": ["eye_group_9"], "do": "stop"}).why, "This group isn't there any more.", "nobody reads the name behind it")
 	for a in [{"do": "hold", "near": "c"}, {"do": "patrol", "near": "a"}, {"do": "attack", "near": "nobody"}]:
 		check(not c.act_order({"a": "order", "who": ["c"]}.merged(a)).ok, str(a))
 

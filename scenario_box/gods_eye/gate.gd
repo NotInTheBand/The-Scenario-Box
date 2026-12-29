@@ -148,7 +148,7 @@ func _inner(x: Dictionary) -> String:
 			return "Single men are named by their number in the match."
 	var now: Dictionary = scenario.call()
 	if LOOSE.has(x.a) and str(x.get("name", "")) != "" and not now.get(LOOSE[x.a][0], {}).has(x.name):
-		return "\"%s\" isn't there any more." % x.name.left(40)
+		return "This %s isn't there any more." % {"events": "trigger", "goals": "goal", "places": "place"}[LOOSE[x.a][0]]
 	# What a trigger brings along is new, or was brought along before. It never changes what the mission has.
 	for part in x.get("with", {}):
 		for n in x["with"][part]:

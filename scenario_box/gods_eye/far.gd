@@ -27,7 +27,7 @@ const HERE_NOW := ["units", "control"]    # what this window can do so far. The 
 
 var way                                   # online/way_window.gd
 var battle: OurBattle                        # these three answer what the screens ask past the door
-var units: Units
+var units: OurUnits
 var story = null                          # triggers come later
 var field: RefCounted                     # game/field.gd of this window
 var load_part: Callable

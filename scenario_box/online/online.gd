@@ -145,6 +145,7 @@ func setup(load_part: Callable, battle_: Node, words_list: Dictionary, store_, o
 	carrier.mods = battle.companions
 	carrier.present = story.present
 	carrier.name_of = func(id: int) -> String: return host_name() if id == 0 else room.name_of(id)
+	carrier.names = room.names
 	carrier.log_line = log_line.emit
 	battle.companions.carrier = carrier
 	lobby.entered.connect(func() -> void:

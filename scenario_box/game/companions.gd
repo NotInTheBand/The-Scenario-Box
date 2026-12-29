@@ -154,6 +154,11 @@ func players(id: String) -> Array:
 	return carrier.players(id) if is_open() and carrier != null else []
 
 
+## In a match, on every computer: the roles that somebody has now, our own too -> what the screen may call them. {} alone.
+func names() -> Dictionary:
+	return carrier.names.call() if is_open() and carrier != null and carrier.names.is_valid() else {}
+
+
 # --- For the battle ----------------------------------------------------------------------------
 
 ## The men and vehicles of a battle that was loaded: whoever comes later gets a number that nobody has.

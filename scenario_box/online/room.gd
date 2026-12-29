@@ -957,6 +957,16 @@ func name_of(id: int) -> String:
 	return str(_people.get(id, {}).get("name", "?"))
 
 
+## In a match: each role that somebody has -> what the screen may call them. The same on every computer.
+func names() -> Dictionary:
+	var out := {}
+	for r in _roles if running else []:
+		var id: int = cast.roles.get(r.seat, {}).get("id", 0)
+		if _people.has(id):
+			out[r.seat] = name_of(id)
+	return out
+
+
 # The window never sees a Steam number. This one stays with a person, so that a click never means somebody else.
 func number_of(id: int) -> int:
 	if not _numbers.has(id):

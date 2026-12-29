@@ -47,6 +47,7 @@ class Battle extends Node:
 	var heard := []
 	var begun := 0
 	var reads := true
+	var stuck := false
 	var saves := false
 	func prepare_second(_start: Dictionary) -> bool:
 		if not reads: told.emit({"m": "problem", "text": "This scenario has mistakes.", "found": []})
@@ -54,7 +55,7 @@ class Battle extends Node:
 	func begin_second() -> void:
 		begun += 1
 		told.emit({"m": "loading", "part": "works", "share": 0.6})
-		told.emit({"m": "ready"})
+		if not stuck: told.emit({"m": "ready"})
 	func hear(message: Dictionary) -> void: heard.append(message)
 	func may_save() -> bool: return saves
 	func scenario() -> Dictionary: return {"seats": {"boss": {"side": "blue"}}}
@@ -78,7 +79,7 @@ func _load(path: String) -> GDScript:
 
 func _init() -> void:
 	OS.add_logger(_catcher)
-	for test in ["_talk", "_early", "_strange", "_silent", "_ahead"]:
+	for test in ["_talk", "_stranger", "_early", "_strange", "_silent", "_stuck", "_ahead"]:
 		var had := _catcher.errors.size()
 		call(test)
 		for e in _catcher.errors.slice(had):
@@ -143,7 +144,7 @@ func _kinds(p: Dictionary) -> Array:
 # From the start to the end, as main.gd would go through it.
 func _talk() -> void:
 	var p := _pair()
-	p.there.prepare({"start": {"seat": "boss", "pack": "x", "scenario": "y"}})
+	p.there.prepare({"seal": p.here.way.seal(), "start": {"seat": "boss", "pack": "x", "scenario": "y"}})
 	_run(p)
 	_is(p.battle.begun == 0, "nothing is placed before the window is in")
 	p.battle.second.window = true
@@ -177,7 +178,7 @@ func _talk() -> void:
 # The scenario can't be read over there: the reason waits until somebody can hear it.
 func _early() -> void:
 	var p := _pair(false)
-	p.there.prepare({"start": {}})
+	p.there.prepare({"seal": p.here.way.seal(), "start": {}})
 	_run(p)
 	p.battle.second.window = true
 	p.here.start()
@@ -189,7 +190,7 @@ func _early() -> void:
 # Only what the battle knows from its own window gets through.
 func _strange() -> void:
 	var p := _pair()
-	p.there.prepare({"start": {"seat": "boss"}})
+	p.there.prepare({"seal": p.here.way.seal(), "start": {"seat": "boss"}})
 	p.battle.second.window = true
 	p.here.start()
 	_run(p)
@@ -199,6 +200,55 @@ func _strange() -> void:
 	p.here.way.ask("battle.other", {}, func(a): answers.append(a.get("ok")))
 	_run(p)
 	_is(answers == [false, false, false, false, false, false] and p.battle.heard.is_empty(), "nothing strange reaches the battle: %s, %s" % [answers, p.battle.heard])
+	_drop(p)
+
+
+# Another program on this PC that doesn't know the word for this battle, before the player's window and after it.
+func _stranger() -> void:
+	var p := _pair()
+	p.there.prepare({"seal": p.here.way.seal(), "start": {"seat": "boss"}})
+	p.battle.second.window = true
+	p.here._on = true
+	p.here.joining.begin_window({})      # as a friend's window begins
+	_run(p, 5.0)
+	_is(p.told.is_empty() and p.there.way.windows().is_empty() and p.battle.begun == 0, "without the secret nobody is let in, and nothing begins: %s" % [p.told])
+	var right: PackedByteArray = p.here.way._secret
+	p.here.way.seal()                    # another secret than the battle has the seal of
+	p.here.start()
+	_run(p, 5.0)
+	_is(p.told.is_empty() and p.there.way.windows().is_empty(), "nor with a wrong one")
+	p.here.way._secret = right
+	p.here.start()
+	_run(p, 5.0)
+	_is(_kinds(p) == ["loading", "ready"], "the player's own window is, and hears everything: %s" % [_kinds(p)])
+	var alone := []
+	p.there.left_alone.connect(func(): alone.append(1))
+	p.here.joining.end()
+	_run(p, 200.0)
+	_is(alone.is_empty(), "without its window the battle waits a while")
+	_run(p, 100.0)
+	_is(alone.size() == 1, "then its program ends: %s" % [alone])
+	_drop(p)
+	p = _pair()
+	p.there.prepare({"start": {"seat": "boss"}})             # handed over without one
+	p.battle.second.window = true
+	p.here.start()
+	_run(p, 5.0)
+	_is(p.told.is_empty(), "no seal at all lets nobody in either")
+	_drop(p)
+
+
+# It says that it loads, and then nothing more.
+func _stuck() -> void:
+	var p := _pair()
+	p.there.prepare({"seal": p.here.way.seal(), "start": {}})
+	p.battle.second.window = true
+	p.battle.stuck = true
+	p.here.start()
+	_run(p, 200.0)
+	_is(_kinds(p) == ["loading"], "it gets its time: %s" % [_kinds(p)])
+	_run(p, 200.0)
+	_is(_kinds(p) == ["loading", "problem"], "but not for ever: %s" % [_kinds(p)])
 	_drop(p)
 
 

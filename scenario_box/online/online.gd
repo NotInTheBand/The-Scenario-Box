@@ -27,6 +27,7 @@ var room
 var story
 var eye                              # gods_eye.gd: Gods Eye View with others
 var match_                           # game/joined.gd
+var second_match                     # second_match.gd: the host's battle runs in a second program. null if it runs here
 var carrier                          # carrier.gd: what mods that play along say to each other
 var store
 var open_pack: Callable              # (folder) -> reader or null, with what may be missing in it
@@ -216,6 +217,15 @@ func _add_way(load_part: Callable, wire: GDScript) -> bool:
 	carrier.spent = made.battle.spent    # one limit for all that is ours, mods included
 	person_of = func(who: int) -> int: return joining.person(who) if joining != null else 0
 	number_in_battle = func(id: int) -> int: return joining.battle.number_of(id) if joining != null else -1
+	var apart = load_part.call("online/second_match.gd")
+	if apart is GDScript:                # without it such a battle runs in the window
+		battle.match_begins = func() -> RefCounted:
+			second_match = apart.new()
+			second_match.signs = eye
+			second_match.me = str(lobby.me())
+			second_match.list = _who_is_in
+			second_match.called.connect(_called_over_there)
+			return second_match
 	return true
 
 
@@ -231,6 +241,27 @@ func _begin_alone(scenario: Dictionary) -> void:
 func _end_alone() -> void:
 	if joining != null:
 		joining.end()
+
+
+# For a battle in a second program: everybody in the lobby, whether they are in the battle, and what they may do from above.
+func _who_is_in() -> Dictionary:
+	var there: Dictionary = story.present()
+	var sides: Dictionary = battle.scenario().get("seats", {})
+	var people := {}
+	for id in [lobby.me()] + room.others():
+		var own: bool = id == lobby.me()
+		var seat: String = room.seat_of(id)
+		people[str(id)] = {"seat": seat, "side": str(sides.get(seat, {}).get("side", "")), "name": room.parcels.shown(room.name_of(id), 40), "team": room.team_for(id),
+			"in": own or there.has(id), "leader": own, "eye": room.eye_rights(id)}
+	return {"people": people, "calls": eye.others(0)}
+
+
+# Somebody with Gods Eye View over there looks after a call, or wants no more of them.
+func _called_over_there(message: Dictionary) -> void:
+	if message.get("do") == "take":
+		eye.take_call(int(message.get("who", -1)), room.parcels.shown(str(message.get("by", "")), 40))
+	elif message.get("do") == "mute":
+		eye.mute(int(message.get("who", -1)), message.get("on") == true)
 
 
 # Who somebody in our match is, for the way. {} for those who aren't in the battle (yet).
@@ -405,7 +436,11 @@ func watch(mode: Node) -> void:
 	mode.take_call = eye.take_call
 	mode.mute = eye.mute
 	eye.agreed = func() -> bool: return is_host() and room.eye_is_on()
-	eye.called.connect(mode.hear_call)
+	eye.called.connect(func(message: Dictionary) -> void:
+		if is_apart():
+			joining.window.ask("battle.called", message)
+		else:
+			mode.hear_call(message))
 	_eye_mode = mode
 	mode.showed.connect(_eye_showed)
 	if battle.has_signal("reins_changed"):
@@ -421,6 +456,8 @@ func _desk():
 # Somebody went up or came down, whoever it was. The sign names them.
 func _eye_showed(on: bool) -> void:
 	var desk = _desk()
+	if is_apart():                       # the battle over there says it, see `_process`
+		return
 	if desk == null or not number_in_battle.is_valid():
 		return eye.showed(on, _eye_mode.used)
 	eye.showed(_eye_mode.is_open(), _eye_mode.used)
@@ -441,6 +478,9 @@ func _eye_is_lost(id: int) -> void:
 
 ## For the closing screen: the names of all who changed the battle from above. [] if it was nobody but the host.
 func helped_by() -> Array:
+	if is_apart():
+		var them: Array = second_match.changed_by()
+		return them.map(func(id: int) -> String: return room.parcels.shown(eye.host_name.call() if id == lobby.me() else room.name_of(id), 40)).slice(0, 8) if them.any(func(id: int) -> bool: return id != lobby.me()) else []
 	var desk = _desk()
 	var who: Array = desk.changed_by.keys() if desk != null and desk.get("changed_by") is Dictionary else []
 	if not who.any(func(w): return w > 0):
@@ -500,9 +540,15 @@ func call_for(what: String) -> void:
 	story.call_for(what)
 
 
+## Whether the host's battle runs in a second program.
+func is_apart() -> bool:
+	return second_match != null and battle.is_ == battle.Is.APART
+
+
 ## The host's battle is over, or didn't begin.
 func battle_over() -> void:
 	_no_way()
+	second_match = null
 	carrier.end()
 	story.end()
 	eye.end()
@@ -657,6 +703,11 @@ func _process(seconds: float) -> void:
 	if story.tells():
 		story.tick_host(seconds, battle.time(), room.in_battle() if is_playing() else [])
 		eye.tick_host(seconds, story.present())
+		if is_apart():
+			var up: Array = second_match.up()
+			eye.showed(lobby.me() in up, second_match.used())
+			for id in story.present():
+				eye.showed_for(id, id in up, false)
 	if is_guest():
 		eye.tick_guest(seconds)
 		if not _plays.is_empty() and match_.is_ready():

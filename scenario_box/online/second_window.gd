@@ -8,6 +8,7 @@ signal ticked(battle_time: float)
 signal left(why: String)             # the battle is over for this window. "" if the player left
 
 const SILENCE := 60.0                # seconds until a battle that says nothing at all is given up
+const PATIENCE := 330.0              # and until one is that said something, but isn't ready. The game waits four minutes for others
 
 var guest                            # joined.gd
 var joining                          # joining.gd: the way there, and everybody else who uses it
@@ -15,10 +16,13 @@ var way                              # its way_window.gd
 var field
 var log_line := Callable()
 var may_save := false
+var match_                           # second_match.gd in a match with others, otherwise null
+var time := 0.0                      # battle time, as it was last heard
 
 var _on := false
 var _scenario := {}
-var _silent := 0.0                   # seconds without a word of it at the beginning, -1 once there was one
+var _silent := 0.0                   # seconds without a word of it at the beginning, -1 once it is ready
+var _spoke := false
 var _ours := false                   # we said ourselves that it's over
 
 
@@ -45,6 +49,7 @@ func listen(joining_) -> void:
 	way.news.connect(_news)
 	way.hinted.connect(func(what: String, with: Dictionary) -> void:
 		if _on and what == "battle.clock" and with.get("time") is float:
+			time = with.time
 			ticked.emit(with.time))
 
 
@@ -52,9 +57,11 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
 
-## The game has brought the window into the battle, and the map stands.
-func begin(scenario: Dictionary, second) -> void:
+## The game has brought the window into the battle, and the map stands. `with_others`: second_match.gd, if it is a match.
+func begin(scenario: Dictionary, second, with_others = null) -> void:
 	_on = true
+	time = 0.0
+	match_ = with_others
 	_ours = false
 	_scenario = scenario
 	guest.take(scenario, second)
@@ -65,7 +72,10 @@ func start() -> void:
 	_on = true
 	may_save = false
 	_silent = 0.0
-	joining.begin_window(_scenario)
+	_spoke = false
+	joining.begin_window(_scenario, true)
+	if match_ != null:
+		match_.begin_window(way)
 
 
 func is_on() -> bool:
@@ -103,9 +113,11 @@ func where(what: String, n: String):
 func _process(seconds: float) -> void:
 	if not _on:
 		return
+	if match_ != null and way.is_on():
+		match_.tick_window(seconds)
 	if _silent >= 0.0 and _on:
 		_silent += minf(seconds, 1.0)
-		if _silent > SILENCE:
+		if _silent > (PATIENCE if _spoke else SILENCE):
 			_silent = -1.0
 			told.emit({"m": "problem", "text": "The program of this battle doesn't answer. Try it again."})
 
@@ -124,8 +136,15 @@ func _guest_told(message: Dictionary) -> void:
 func _news(what: String, with: Dictionary) -> void:
 	if what != "battle.told" or not _on or not with.get("m") is String:
 		return
-	_silent = -1.0
+	_spoke = true
+	if with.m == "loading":                # it gets on
+		_silent = 0.0
+	if with.m in ["ready", "continued", "problem"]:
+		_silent = -1.0
 	if with.m == "may_save":
 		may_save = with.get("yes") == true
-	elif not guest.hear(with):
+		return
+	if match_ != null and match_.hear(with):
+		return
+	if not guest.hear(with):
 		told.emit(with)

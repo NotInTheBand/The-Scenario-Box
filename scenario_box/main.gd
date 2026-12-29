@@ -492,10 +492,15 @@ func _screen_for(mode: Node) -> Node:
 	return out
 
 
-# Gods Eye View for a window that doesn't hold the battle. Only with the way between windows and battle (online/joining.gd).
+# Gods Eye View for windows that don't hold the battle: what such a window asks, and this one if it is one. Only with the way between windows and battle (online/joining.gd).
 func _add_far_eye() -> void:
 	if online.joining == null or eye == null:
 		return
+	var here := _part("gods_eye/at_battle.gd")
+	if here != null and eye.rights != null:
+		var part = here.new()
+		if part.setup(eye, _part):
+			online.joining.add(part)
 	var script := _part("gods_eye/far.gd")
 	if script == null:
 		return

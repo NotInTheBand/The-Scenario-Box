@@ -294,6 +294,8 @@ For joined players to have the mode themselves, the lobby's part is built and sw
 - `mode.act(action, "AI commander")` stays as it was: a helper of the host, with steps of its own.
 - `mode.picture(true, who)` is the picture for one person. Only rights, side, undo and redo differ.
 
+`gods_eye/at_battle.gd` puts the desk on the way (`online/joining.gd`): door, both boards, and `gate.gd` in front, which looks at every request from another window and counts what it costs the battle. It only turns the desk's words into those that `far.gd` expects, so a new field of the picture belongs into the desk and into `FIELDS`, not there.
+
 After a change run `dev/tests/gods_eye_desk.gd` and `dev/tests/gods_eye_history.gd` beside the others.
 
 ## A normal skirmish with others

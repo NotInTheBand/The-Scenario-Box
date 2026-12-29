@@ -975,6 +975,13 @@ func test_eye_for_a_player() -> void:
 
 
 func test_eye_for_a_role() -> void:
+	# The checker still refuses a word that isn't built to its end ("soon"). Here it counts already, only in this test.
+	var word: Dictionary = words.parts.seats.fields.gods_eye; var soon = word.get("soon"); word.erase("soon")
+	_eye_for_a_role()
+	if soon != null: word["soon"] = soon
+
+
+func _eye_for_a_role() -> void:
 	var god := {"god": {"side": "west", "name": "God", "gods_eye": ["units", "messages"]}, "voss": {"side": "east", "name": "Colonel Voss"}}
 	var all_ := ridge(["Oskar", "Ines"], god); var h: Computer = all_[0]; var o: Computer = all_[1]; var i: Computer = all_[2]
 	for c in all_: c.room.eye_role = part("gods_eye/rights.gd").of_role

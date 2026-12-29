@@ -2,11 +2,12 @@ extends RefCounted
 ## Begins and ends the way between windows and battle (docs/way.md) and everything that uses it. Only while the switch in way_switch.gd is on.
 ## One of these for each process, whether the battle is here, at a friend's, or in a second program. Knows neither the game nor Steam.
 ##
-## A part that uses the way adds itself once with `add`, and gets what it has of these four:
+## A part that uses the way adds itself once with `add`, and gets what it has of these:
 ##   battle_begins(way, scenario)   the battle is in this process: doors and boards go in here. `way` is way_battle.gd
 ##   battle_ends()
 ##   window_begins(way, scenario)   this window belongs to a battle, wherever that is. `way` is way_window.gd
 ##   window_ends(why)
+##   tick(seconds)                  in every frame, whether there is a battle or not, before the way itself
 ## Each end comes exactly once for each beginning, on every way out, and while the line may still stand.
 
 var battle                           # way_battle.gd, always the same one
@@ -96,6 +97,9 @@ func let_go() -> void:
 
 ## In every frame, also while the battle is paused.
 func tick(seconds: float) -> void:
+	for part in _parts:
+		if part.has_method("tick"):
+			part.tick(seconds)
 	if battle != null:
 		battle.tick(seconds)
 	if window != null:               # one of the parts may have ended all of it just now

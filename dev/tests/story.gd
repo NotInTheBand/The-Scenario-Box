@@ -1699,7 +1699,7 @@ const LIMITS_WRONG := [
 	["resources.gold", {"name": "Gold"}, "no value called \"gold\""], ["resources.men_left.name", null, "Text is missing"], ["resources.men_left.sign", "gold", "no sign called"],
 	["resources.men_left.each_minute", -1, "from 0 to 1000"], ["resources.men_left.each_minute", "5", "has to be a number"], ["resources.men_left", 3, "an entry with { }"],
 	["can.squads.do", "kill", "no kind of help"], ["can.squads.do", null, "missing"], ["can.squads.costs.gold", 1, "no resource called"], ["can.squads.costs.men_left", 61, "Nobody can ever pay"],
-	["can.squads.costs.men_left", 1.5, "whole number"], ["can.squads.costs.men_left", -1, "whole number"], ["can.squads.costs", [], "entries with names"], ["can.squads.for_each", "squad", "no way to count"],
+	["can.squads.costs.men_left", 1.5, "whole number"], ["can.squads.costs.men_left", -1, "whole number"], ["can.squads.costs", [], "entries with names"], ["can.squads.for_each", "squad", "no way to count"], ["can.squads.for_each", "vehicle", "is a squad on foot"], ["can.squads.units", ["rifles", "truck"], "is a vehicle, so it costs"],
 	["can.squads.most", 0, "from 1 to 1000"], ["can.squads.most", 1.5, "whole number"], ["can.squads.rest", 60, "minutes and seconds"], ["can.squads.places", ["moon"], "no place called"],
 	["can.squads.places", [], "Nothing is in this list"], ["can.squads.places", null, "goes by \"places\""], ["can.squads.enemy_at_least", 501, "from 0 to 500"], ["can.squads.units", ["rifels"], "no unit called"],
 	["can.squads.units", null, "which units"], ["can.squads.units", "rifles", "has to be a list"], ["can.squads.side", null, "on no side"], ["can.squads.side", "moon", "no side called"],

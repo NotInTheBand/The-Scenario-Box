@@ -79,6 +79,7 @@ func test_what_it_costs() -> void:
 	var many := _bill({"a": "many", "actions": [_place(["rifles"]), _place(["mg"]), {"a": "heal", "who": ["west_1"]}]})
 	same([many.price, many.times], [{"infantry": 12, "supplies": 10}, {"squads": 2, "well": 1}], "several at once are paid together")
 	same(limits.price(L, "squads", 8), {"infantry": 8}, "the price before the click")
+	same(limits.price(L, "squads", 0, 1), {"infantry": 1}, "a vehicle isn't free where each man costs")
 
 
 func test_what_is_refused() -> void:
@@ -99,6 +100,7 @@ func test_what_is_refused() -> void:
 			[{"a": "do", "steps": [{"smoke": "farm", "for": "0:25"}]}, "extras", "a name instead of a spot"],
 			[{"a": "do", "steps": [{"smoke": [0, 0], "for": "0:25"}], "with": {"places": {}}}, "not_here", "something brought along"],
 			[{"a": "do", "steps": [{"if": {"after": 1}, "then": [{"smoke": [0, 0]}]}]}, "not_here", "a step inside of another"],
+			[{"a": "do", "steps": [{"smoke": ["a", "b"], "for": "0:25"}]}, "extras", "a spot of words"],
 			[{"a": "do", "steps": []}, "not_here", "no step"],
 			[{"a": "many", "actions": [_place(["rifles"]), {"a": "remove", "who": ["east_1"]}]}, "not_here", "several, and one isn't allowed"]]:
 		var got := _bill(x[0])

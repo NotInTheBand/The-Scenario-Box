@@ -1395,6 +1395,8 @@ func _told(message: Dictionary) -> void:
 				message = message.duplicate()
 				message["above"] = eye.keep.lines()
 				own["keep"] = true
+		"achievement":
+			own = _earned(message)
 		"left":
 			_left(message)
 		"problem":
@@ -1435,6 +1437,16 @@ func _remember(message: Dictionary) -> Dictionary:
 	if not _playing.has("others"):
 		own.merge(_keep_campaign(id, mine, message.get("remember", {}), message.get("people", {})))
 	return own
+
+
+# Writes an achievement down if it is this player's. Everybody keeps their own, also in a match that somebody else hosts.
+func _earned(message: Dictionary) -> Dictionary:
+	if _playing.has("test") or _reader == null or not _playing.has("scenario") or not screens.is_mine(message.get("for")):
+		return {}
+	var how: String = library.earn(library.id_of(_playing.pack), _playing.scenario, _reader, str(message.get("achievement")))
+	if how == "failed":
+		_note_error("Your progress couldn't be saved. Is the disk full? What was saved before is still there.")
+	return {"new": true} if how == "new" else {}
 
 
 # How far the campaign has come. Gives what the closing screen has to say about it.
@@ -1591,7 +1603,7 @@ func _connect_online() -> void:
 			_open_together())
 	online.start.connect(_start_together)
 	online.joined.connect(_joined)
-	online.show.connect(func(message: Dictionary) -> void: screens.show(message))
+	online.show.connect(func(message: Dictionary) -> void: screens.show(message.merged(_earned(message)) if message.get("m") == "achievement" else message))
 	online.clock.connect(screens.tick)
 	online.aside.connect(func(text: String) -> void: screens.tell_briefly(screens.look.again(text), 8.0))
 	online.silent.connect(func(on: bool) -> void: screens.tell_briefly(screens.look.say("together.trouble.silent" if on else "together.trouble.back", {"host": online.host_name()}), 10.0 if on else 4.0))

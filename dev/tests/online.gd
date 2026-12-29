@@ -1749,6 +1749,16 @@ func test_story_with_points() -> void:
 			is_true(not s.clean({"m": kind, "spot": spot}).has("spot"), "no such spot: %s" % [spot])
 
 
+# Each computer notes what its own player has earned, so it has to hear which one, and for whom.
+func test_story_with_achievements() -> void:
+	var s = a_story()
+	var one := {"m": "achievement", "achievement": "old_well", "for": "west", "text": "@well", "sub": "@well_how"}
+	is_true(s.clean(one.merged({"new": true, "file": "x"})) == one, "an achievement, and nothing that only its own computer may say")
+	is_true(s.clean({"m": "end", "achieved": {"old_well": "west one"}}).get("achieved") == {"old_well": "west one"}, "the end has all of them")
+	for odd in [["old_well"], {"old_well": 1}, {"old_well": ["west"]}, "x"]:
+		is_true(not s.clean({"m": "end", "achieved": odd}).has("achieved"), "no such list: %s" % [odd])
+
+
 # A guest hears the same, from files of their own. Only names go over the line.
 func test_story_with_sound() -> void:
 	var s = a_story()

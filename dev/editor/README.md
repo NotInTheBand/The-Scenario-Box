@@ -52,6 +52,7 @@ It ends with "All tries passed." or names what failed, and the exit code says th
   - `aim_by_keys` (a cross on the map, led by the arrow keys)
   - `panels_by_keys` (F4 leads into the panels, Tab and the arrows through them)
   - `never_stuck` (what goes wrong for somebody who builds for the first time: a click beside the map, playing too early, a goal that can't be reached)
+  - `achievements` (extras for players: by an ending, by a goal and by a trigger)
   - `signs` (every row, condition and step has a sign, and the old look without pictures; with `--shots` one picture of each row)
   - `views` (one trigger as sentences, nodes and script)
   - `writing_a_script` (text that isn't finished, or was changed elsewhere meanwhile)

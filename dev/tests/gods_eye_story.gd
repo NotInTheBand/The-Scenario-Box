@@ -808,3 +808,18 @@ func test_triggers_that_name_each_other() -> void:
 	check(title.contains("9:00") and title.length() < 70, title)
 	check(Time.get_ticks_msec() - start < 1000, "it took %d ms" % (Time.get_ticks_msec() - start))
 	check(o[0]._tell.event(o[0]._raw.events.round_a).then.length() < 2000, "and the whole trigger")
+
+
+## The host builds for a long time in one pause and saves there.
+func test_a_long_pause_can_be_saved() -> void:
+	var o := begun()
+	for i in 201:                          # the battle's clock stands still
+		if o[0].do([{"card": "x"}]) != "":
+			check(false, "refused")
+			return
+		o[1].story.tick(0.0)               # as `nudge` in battle.gd does
+	var state: Dictionary = JSON.parse_string(JSON.stringify(o[1].story.save()))
+	var fresh := begun()
+	var story = part("gods_eye/live_story.gd").new()
+	story.start(part, fresh[1], words)
+	same(story.check_saved(state.live, fresh[1].live_source())[1], "", "a good save")

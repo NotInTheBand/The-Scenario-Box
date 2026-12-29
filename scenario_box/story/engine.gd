@@ -4205,6 +4205,7 @@ func live_do(steps: Array, _by := "host", sums := {}) -> String:
 	if why != "":
 		return why
 	_hear_now()
+	_live_over()                         # in a pause no lap does it, and a save takes only so many
 	if not sums.is_empty():
 		_live_own_copy()
 		s.sums.merge(sums, true)

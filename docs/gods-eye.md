@@ -15,7 +15,9 @@ The host presses a key and goes from leading their team to changing the running 
 
 | File | |
 | --- | --- |
-| `gods_eye/mode.gd` | In and out, `act`, taking back, the picture for the screen |
+| `gods_eye/mode.gd` | In and out, the picture for the screen, and `act` for the window at the battle |
+| `gods_eye/battle_desk.gd` | The one door itself: rights, doing, taking back, the log. See "Several people" |
+| `gods_eye/history.gd` | Who did what, what takes it back, and who has changed the same thing since |
 | `gods_eye/actions.gd` | The list of actions, their shape, and which right each needs. A trigger needs the rights of its steps, too, or shells would come through one where only triggers are allowed. Taking back brings one back without that |
 | `gods_eye/units.gd` | Placing, moving, healing, removing |
 | `gods_eye/control.gd` | Orders, queues, who leads whom, the host's own team meanwhile |
@@ -278,6 +280,21 @@ For joined players to have the mode themselves, the lobby's part is built and sw
 - **Undo** names the step that stands on the button. If somebody has changed the same thing since, the battle says so, and a second press within 10 seconds takes it back all the same.
 - Whatever comes in was made by another computer. `one` in `pieces.gd` lets through only fields it knows, in their shape. A new field of the picture needs its line in `FIELDS`, or it doesn't cross.
 - So far only units and orders. Triggers need the mission itself, which this window has only as it was at the start (`HERE_NOW`).
+
+## Several people
+
+**Not switched on. Nothing leads here from another window yet, so "host only" above is still true.** Tried in a made-up battle only (December 2026).
+
+`gods_eye/battle_desk.gd` lies beside the battle and does all changes, for whoever asks. It knows no line and no window: `hear(who, what, with)` gets a number that somebody else has made sure of, 0 for the window at the battle.
+
+- **Rights** are `rights.now(who)`, asked when something is done. Whoever loses them is out at once, and what they led goes back after three looks (`lost(who)`: at once). What they placed stays, and so do their steps, in case they come back.
+- **Everybody takes back their own steps.** If somebody else has changed the same thing since, the first answer says who (`since`), and nothing is done without `anyway` or a second press. It is never forbidden. `take_back` is for the leader of the battle: any step, from the list.
+- **No locks.** The later order counts, and a note about a group goes to whoever told it something last (`_by` in `control.gd`).
+- **From another window** come no fields that only undo uses, no `keep` and no `time` (`not_from_outside` in `actions.gd`). A new field of that kind belongs into `INSIDE` there. What takes a step back never leaves the battle.
+- `mode.act(action, "AI commander")` stays as it was: a helper of the host, with steps of its own.
+- `mode.picture(true, who)` is the picture for one person. Only rights, side, undo and redo differ.
+
+After a change run `dev/tests/gods_eye_desk.gd` and `dev/tests/gods_eye_history.gd` beside the others.
 
 ## A normal skirmish with others
 

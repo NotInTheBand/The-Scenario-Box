@@ -293,7 +293,7 @@ What to know before changing them:
 ## Gods Eye View
 
 - The host changes the running battle from above. `docs/gods-eye.md` says how; keep it true.
-- `act` in `gods_eye/mode.gd` is the only door for changes. A new action needs its line in `actions.gd` with the right it needs, `act_<name>` in its part, and an `undo` made of other actions, or `null`.
+- `act` in `gods_eye/battle_desk.gd` is the only door for changes (`act` in `mode.gd` leads there). A new action needs its line in `actions.gd` with the right it needs, `act_<name>` in its part, and an `undo` made of other actions, or `null`.
 - Nothing from another player may ever become an action, and `rights.now()` is asked anew each time, never remembered.
 - `gods_eye/gate.gd` (docs/gods-eye-requests.md) is what will look at requests from other windows. Nothing uses it yet (December 2026). A new field or action needs a decision there. After a change run `dev/tests/gate.gd`.
 - Whoever adds, changes or takes out a group, place, trigger, goal or message goes through `gods_eye/live_story.gd` (`add`, `take_out`, `add_all`, `do`). It checks the whole scenario with the Box's checker first, because the engine trusts what it gets. Then `live_parts` in `battle.gd` hears of it, then the engine's section "Live". Never write into `scenario()`.
@@ -309,7 +309,7 @@ What to know before changing them:
 - With others it needs a yes from everybody in the battle (`gods_eye/agreement.gd`, `docs/together.md`). An answer counts only for exactly what was asked, so whatever changes what the host may do has to be a new question. No match is refused over it: it is only off.
 - Who may order a group is asked in one place, `may_lead` in `battle.gd`. `game/reins.gd` only reads what units were told. It runs in every frame, so measure it after a change. Whatever gives a group to somebody else goes through the step `owner`, never straight to the game, or engine, queue and screen disagree.
 - **Colours** (`game/shades.gd`, the user's wish of 29 December 2026): what a player can't lead on their own side has a friendly colour and a frame, on each computer for itself. It asks `may_lead` on the host and the list from `not_theirs` on the others, and changes only pictures: never a unit's own fields, which the game's rules read. After a change run `dev/tests/shades.gd`. Not tried in the real game yet.
-- After a change run `dev/tests/gods_eye.gd`, `gods_eye_control.gd`, `gods_eye_story.gd`, `live.gd`, `gods_eye_view.gd`, `gods_eye_skirmish.gd` and `dev/tests/online.gd -- eye`, and for the lobby's part `dev/tests/online.gd` and `together.tscn`. Not tried in the real game yet (December 2026).
+- After a change run `dev/tests/gods_eye.gd`, `gods_eye_desk.gd`, `gods_eye_history.gd`, `gods_eye_control.gd`, `gods_eye_story.gd`, `live.gd`, `gods_eye_view.gd`, `gods_eye_skirmish.gd` and `dev/tests/online.gd -- eye`, and for the lobby's part `dev/tests/online.gd` and `together.tscn`. Not tried in the real game yet (December 2026).
 
 ## Sending a scenario to joining players
 

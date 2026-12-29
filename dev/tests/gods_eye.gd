@@ -108,7 +108,7 @@ func shapes() -> void:
 			good.merged({"units": "rifles"}, true), good.merged({"units": [1]}, true), good.merged({"side": ""}, true), good.merged({"odd": 1}), good.merged({"owner": "me"}),
 			{"a": "remove", "who": []}, {"a": "remove", "who": "x"}, {"a": "remove", "who": range(999).map(str)}, {"a": "do", "steps": [1]}, {"a": "do", "steps": []},
 			{"a": "trigger", "event": {"x": Vector2.ONE}}, {"a": "trigger", "event": {1: 2}}, {"a": "trigger", "event": {"x": range(6000)}},
-			{"a": "many", "actions": [good, {"a": "fly"}]}, {"a": "many", "actions": [{"a": "many", "actions": [good]}]}, {"a": "time", "paused": 1}]:
+			{"a": "many", "actions": [good, {"a": "fly"}]}, {"a": "many", "actions": [{"a": "many", "actions": [good]}]}, {"a": "time", "paused": 1}, good.merged({"facing": 1e300})]:
 		check(a.wrong(x) != "", "refused: " + str(x).left(70))
 	var deep := {}
 	for i in 60:
@@ -196,7 +196,7 @@ func the_way() -> void:
 	m.told.connect(func(x): heard.append(x))
 	root.add_child(m)
 	await process_frame
-	check(m.setup(func(path): return load(HOME + path) if path == "gods_eye/actions.gd" else null, battle, {}), "it starts without its other parts")
+	check(m.setup(func(path): return load(HOME + path) if path in ["gods_eye/actions.gd", "gods_eye/battle_desk.gd", "gods_eye/history.gd"] else null, battle, {}), "it starts without its other parts")
 	m.off.clear()
 	m.units = Units.new()
 	m.units.setup(m)

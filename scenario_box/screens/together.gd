@@ -593,7 +593,7 @@ func _fill_room() -> void:
 			var line: Label = look.label("%s:  %s" % [l[0], l[1]], 15, look.SOFT)
 			line.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 			box.add_child(line))
-	_put("side", [v.about, v.question, v.advice, v.mods, v.door, v.can_media, v.role, v.seats, v.given, v.by_host, v.may_pick, v.running, v.levels, v.level, v.eye, v.ready, v.get("saved", {}), roles.state()], func(box: Control) -> void: _side_of_room(box, v))
+	_put("side", [v.about, v.question, v.advice, v.mods, v.door, v.can_media, v.role, v.seats, v.given, v.by_host, v.may_pick, v.running, v.levels, v.level, v.eye, v.ready, v.get("saved", {}), v.get("travels", false), roles.state()], func(box: Control) -> void: _side_of_room(box, v))
 	var asked: Dictionary = {} if v.door else v.question
 	_put("answers", asked, func(box: Control) -> void: _answers(box, asked))
 	# A new question may not hide above what was being read: whoever agrees has to have seen it.
@@ -824,6 +824,9 @@ func _side_of_room(box: Control, v: Dictionary) -> void:
 	if v.door:
 		_say_with(box, "together.door", look.WARN, [["together.game_page", {"m": "game_page"}, true]])
 		return
+	if v.get("travels", false) and not v.running:
+		box.add_child(look.paragraph(look.say("together.travels", {"title": v.title}), 5, 16, look.ACCENT))
+		box.add_child(look.gap(14))
 	if v.role == "guest":
 		eye.guest(box, v)
 	if not v.get("saved", {}).is_empty() and not v.running:

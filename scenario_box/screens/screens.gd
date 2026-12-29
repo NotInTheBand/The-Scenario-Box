@@ -1882,6 +1882,8 @@ func _notes_below() -> void:
 
 ## While somebody looks from above (Gods Eye View), the goals would lie over the battle.
 func cover_goals(yes: bool) -> void:
+	if _eye != null:
+		_eye.between_panels(yes)
 	if _talk != null and _talk.covered != yes:
 		_talk.covered = yes
 		_talk._show_boxes()

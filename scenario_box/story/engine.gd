@@ -2312,6 +2312,8 @@ func _asked_by(c, about: Dictionary, fill := {}) -> void:
 				about["%s %s %s" % ["side" if s.sides.has(n) and not _m.groups.has(n) else "inside", n, c.enters]] = true
 				if s.sides.has(n) and _goes_with(c.enters) != "":
 					about["inside %s %s" % [_goes_with(c.enters), c.enters]] = true
+					if s.groups[_goes_with(c.enters)].get("counted_in") == "vehicles":
+						about["group " + _goes_with(c.enters)] = true
 				if _m.groups.has(n):
 					about["group " + n] = true
 		if c.has("holds"):
@@ -2808,7 +2810,17 @@ func _side_inside(side: String, place: String) -> int:
 ## "West is around Tomas" asks for others, also when Tomas is of West.
 func _side_near(side: String, place: String) -> int:
 	var own := _goes_with(place)
-	return maxi(0, _side_inside(side, place) - (_inside(own, place) if own != "" and s.groups[own].side == side else 0))
+	return maxi(0, _side_inside(side, place) - (_men_inside(own, place) if own != "" and s.groups[own].side == side else 0))
+
+
+## The same as `_inside`, but always in men, as a side is counted. Of a group that is counted in vehicles the game layer
+## tells only how many vehicles are in the place, so as large a part of their crews counts.
+func _men_inside(n: String, place: String) -> int:
+	var there := _inside(n, place)
+	if there == 0 or s.groups[n].get("counted_in") != "vehicles":
+		return there
+	var f = _group(n)
+	return ceili(float(f.get("men", 0)) * there / maxi(there, int(f.get("vehicles", 0)))) if f != null else there
 
 
 ## The group that a place goes along with, also as the group of a person. "" for places that don't.

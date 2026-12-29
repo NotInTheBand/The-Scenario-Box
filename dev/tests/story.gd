@@ -4443,3 +4443,23 @@ func test_it_is_who_gave_up_this_time() -> void:
 	p.e.hear({"m": "failed", "id": given[1].id, "why": "stuck"})
 	p.run(6)
 	same(p.orders("order").slice(2).map(func(m): return m.group), ["others"], "the others get their order, once")
+
+
+# "West is around our tank" asks for others of West. A side is counted in men, crews included, and a group with only
+# vehicles in vehicles, so its own crew may not be left over.
+func test_a_tank_doesnt_come_near_itself() -> void:
+	for watching in [false, true]:
+		var p := play({"places": {"near": {"around": "us", "radius": 30}}, "groups": {"us": {"side": "west", "units": ["tank"], "at": "farm", "seat": "one", "counted_in": "vehicles"}},
+			"events": {"side": {"when": {"enters": "near", "who": "west"}, "do": [{"owner": "$it", "to": "ai"}]}},
+			"goals": {"meet": {"do": "reach", "place": "near", "text": "x"}}}, {}, watching)
+		p.f.groups["us"] = {"men": 3, "vehicles": 1, "men_at_start": 3, "vehicles_at_start": 1}
+		p.f.places["us near"] = 1
+		p.f.places["west near"] = 3
+		if watching: p.f.tell()
+		p.run(2)
+		same([p.ran("side"), p.e.report().goals.meet], [0, "open"], "only its own crew is there")
+		p.f.places["more near"] = 1
+		p.f.places["west near"] = 4
+		if watching: p.f.tell()
+		p.run(2)
+		same([p.ran("side"), p.e.report().goals.meet, p.orders("owner").map(func(m): return m.group).slice(-1)], [1, "done", ["more"]], "one man of another group comes")

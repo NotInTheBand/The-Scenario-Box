@@ -319,6 +319,7 @@
   "wait.players": "Waiting for the others to load the map. It takes two minutes at most.",
   "wait.works": "Getting the battlefield ready ...",
   "wait.map": "Loading the map ...",
+  "wait.second": "The second program for this battle starts first. That takes longer than in one program.",
   "wait.placing": "Placing the troops ...",
   "wait.host": "The host is getting the battle ready ...",
   "wait.join": "Going into the battle of {host} ...",

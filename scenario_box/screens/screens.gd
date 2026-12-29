@@ -901,7 +901,8 @@ func show(message: Dictionary) -> bool:
 		var part := str(message.get("part", ""))
 		var covers: bool = part in ["works", "placing", "join"] or part == "map" and message.get("hides") == true or part == "checking" and (_page != null or _together != null)
 		_waiting("wait." + part if not covers and part != "map" and look.words.has("wait." + part) else "")
-		_draw_curtain(message if covers else {})
+		if part != "second":                 # that one is only a word, over whatever is there
+			_draw_curtain(message if covers else {})
 		return true
 	if not kind in ["paused", "war_back"]:
 		_waiting("")

@@ -41,6 +41,13 @@ func missing() -> Array:
 	return out
 
 
+## Whether a program that was started ahead is up and only waits for its battle. Without one, starting it is most of the loading.
+func waits() -> bool:
+	var starter = field.script("core/solo_split.gd")
+	var ahead = starter.i.ahead if starter != null and missing().is_empty() else null
+	return ahead != null and "pid" in ahead and ahead.pid > 0 and ahead.get("_up") == true
+
+
 ## In place of building the map in the window. `c`: the game's settings of the battle, `picture`: its loading picture, `hand`: plain data for `handed`.
 ## True once the window is in the battle. After false nothing has happened, and the map can be built here.
 ## `broke_off` in the answer of `is_in` tells whether it got in after all.

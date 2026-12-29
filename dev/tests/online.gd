@@ -676,6 +676,23 @@ func test_late_with_the_scenario() -> void:
 	is_true(g.said.back().get("m") == "play_guest" and g.said.back().scenario == "bridge" and no_line(g) and no_line(h), "who has it already comes into the running match, without a connection of ours")
 
 
+# Whoever is in the lobby while the match runs without them picks a role for the next one.
+func test_a_role_for_after_the_match() -> void:
+	var all_ := ridge(["Oskar"], {"voss": {"side": "east", "name": "Colonel Voss"}}); var h: Computer = all_[0]
+	is_true(not all_[1].room.view().begun and not h.room.view().begun, "nothing has begun")
+	h.room.want_eye(["units"]); pass_time(1.0)
+	all_[1].room.set_ready(true, true); pass_time(1.0)
+	h.room.start(); meeting.state = "ready"; all_[1].room.match_open(); pass_time(2.0)
+	var i := computer(3, "Ines"); i.packs = [home + "/ridge/roles"]; come_in(i, "Ines"); i.room.match_open(); pass_time(3.0)
+	is_true(i.room.view().begun and not i.room.running and not h.room.view().begun and not all_[1].room.view().begun, "whoever still has to answer reads that it has begun: %s" % [i.said])
+	var free: Array = i.room.view().seats.filter(func(s): return s.free and not s.full)
+	is_true(not free.is_empty(), "with a role left")
+	i.room.sit(free[0].seat); pass_time(2.0)
+	is_true(i.room.seat_of(3) == "", "it isn't theirs in this match")
+	h.room.match_over(); all_[1].room.match_over(); meeting.state = "open"; pass_time(4.0)
+	is_true(i.room.seat_of(3) == free[0].seat and not i.room.view().begun, "but after it: %s" % [i.room.seat_of(3)])
+
+
 # They have it only from this host. After a crash of the game the lobby is new for them, and nothing can be sent.
 func test_back_with_what_was_received() -> void:
 	var h := hosted()

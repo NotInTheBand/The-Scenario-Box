@@ -19,10 +19,19 @@ const NEWS_FOR := 5.0                  # how long a new goal, or one that is don
 const FRESH_FOR := 12.0                # how long it is marked in the list. After that, what is done is only counted
 const SOON := 30.0                     # a countdown that has less left than this
 const GOALS_TOP := 292.0
+const PANEL_WIDE := 316.0              # `WIDE` in gods_eye/desk.gd
 ## Answers a question or skips a line without the mouse. The game uses F3, F4, F8 and F11, and the player may use any other for the battle.
 const KEY := KEY_F6
 
-var covered := false                   # something else stands where the goals are
+## Something else stands where the goals are: the panels of Gods Eye View, which have a list of the goals themselves.
+var covered := false:
+	set(value):
+		covered = value
+		if value and is_instance_valid(_told):
+			_drop(_told)
+			_told = null
+		if is_instance_valid(_notice):
+			_notice.custom_minimum_size.x = _notice_wide()
 var at_left := false                   # the goals stand at the left, because the game's build panel is at the right (a skirmish)
 var look: RefCounted
 var portrait_script: GDScript
@@ -592,13 +601,19 @@ func show_notice(text: String, colour: Color, seconds := 8.0) -> void:
 	_notice.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_notice.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_notice.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_notice.custom_minimum_size.x = 420 * (1.0 + (look.big - 1.0) * 0.6)
+	_notice.custom_minimum_size.x = _notice_wide()
 	_notice.add_child(look.paragraph(text, 4, 15, look.INK, 500))
 	_root.add_child(_notice)
 	_put_notice()
 	_notice.resized.connect(_put_notice)
 	_appear(_notice)
 	look.leave(_notice, seconds * look.pace)
+
+
+# With large text there is less room between the two panels of Gods Eye View.
+func _notice_wide() -> float:
+	var wide := 420 * (1.0 + (look.big - 1.0) * 0.6)
+	return minf(wide, maxf(_root.size.x - 2.0 * (PANEL_WIDE * (1.0 + (look.big - 1.0) * 0.45) + 24.0), 200.0)) if covered else wide
 
 
 # Below what else is at the top, but never out of the window.

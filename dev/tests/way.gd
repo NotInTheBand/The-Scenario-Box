@@ -58,6 +58,29 @@ class Wire extends RefCounted:
 		on_way = []
 		all[1].on_way = all[1].on_way.filter(func(x): return x[1] != me)
 
+## The same over a real connection of the engine, inside this computer.
+class Cable extends RefCounted:
+	var peer := ENetMultiplayerPeer.new()
+	var heard := Callable()
+	var there := {}
+	func is_open() -> bool: return heard.is_valid()
+	func open(f: Callable) -> String:
+		heard = f
+		return ""
+	func close() -> void: heard = Callable()
+	func peers() -> Dictionary: return there
+	func send(to: int, bytes: PackedByteArray, sure: bool) -> void:
+		if not there.has(to): return
+		peer.set_target_peer(to)
+		peer.transfer_mode = MultiplayerPeer.TRANSFER_MODE_RELIABLE if sure else MultiplayerPeer.TRANSFER_MODE_UNRELIABLE_ORDERED
+		peer.put_packet(bytes)
+	func poll() -> void:
+		peer.poll()
+		while peer.get_available_packet_count() > 0:
+			var from := peer.get_packet_peer()
+			var b := peer.get_packet()
+			if heard.is_valid(): heard.call(from, b)
+
 var catcher := Catcher.new()
 var ran := 0
 var bad := 0
@@ -97,6 +120,8 @@ func _check(what: String, good: bool) -> void:
 
 
 func _anew() -> void:
+	if battle != null: battle.end()
+	for w in windows: w.end()
 	luck.seed = 7
 	Wire.clock = 0.0
 	net = {}
@@ -227,6 +252,39 @@ func test_later_answers() -> void:
 	_check("answered once: %s" % [late], late.size() == 1 and late[0].text == "at last" and w.has_in("eye", 1))
 
 
+func test_a_door_that_never_answers() -> void:
+	var w = _far(501, 76)
+	_go(1.5)
+	var got := _ask(w, "eye.later")
+	_go(50.0)
+	_check("a minute's time", got.is_empty())
+	_go(15.0)
+	_check("then the battle says so: %s" % [got], got.size() == 1 and got[0].code == "no")
+	battle.answer(tickets[0], {"ok": true})
+	_go()
+	_check("and not twice", got.size() == 1)
+
+
+func test_nothing_stays_behind() -> void:
+	var refs := _come_and_go()
+	net = {}; windows = []; tickets = []
+	battle = null
+	_check("all of it is gone: %s" % [refs.map(func(x): return x.get_ref() == null)], refs.all(func(x): return x.get_ref() == null))
+	_anew()
+
+
+# In a function of its own, because what it holds goes only when it is over.
+func _come_and_go() -> Array:
+	var w = _far(501, 76); var near = _near()
+	_go(1.5)
+	_ask(w, "eye.later"); _ask(near, "eye.later")
+	_go()
+	var refs := [weakref(battle), weakref(w), weakref(near), weakref(battle._lines[0].line), weakref(battle._lines[501].line), weakref(w._line)]
+	battle.end(); w.end(); near.end()
+	_go(0.1)
+	return refs
+
+
 func test_order() -> void:
 	var a = _far(501, 76); var b = _far(502, 77, "god", "red")
 	_go(1.5)
@@ -312,6 +370,99 @@ func test_boards() -> void:
 		_check(how + ": not wanted", w.board("eye").is_empty())
 
 
+func test_a_large_board_in_parts() -> void:
+	var w = _far(501, 76)
+	for i in 400: things["g%d" % i] = {"men": 8, "title": "Rifle squad %d" % i, "why": "x".repeat(40)}
+	net[1].speed = 8.0 * 1024
+	_go(1.5)
+	w.want("eye")
+	w.care("eye", ["g390", "g391"])
+	var early := false
+	var from := Wire.clock
+	while not w.has_board("eye") and Wire.clock < from + 60.0:
+		early = early or w.board("eye").has("g390") and not w.board("eye").has("g300")
+		_go(STEP)
+	_check("what somebody cares for comes first", early)
+	_check("whole only at the end: %d" % w.board("eye").size(), w.board("eye").size() == things.size())
+	# All of them change all the time. Those cared for are newer, but the others get their turn, too.
+	var n: int = w.ask("eye.act", {"name": "new"})
+	var seen := {}
+	var gap := {"g390": 0.0, "g100": 0.0}
+	var since := {"g390": Wire.clock, "g100": Wire.clock}
+	var was := {}
+	from = Wire.clock
+	var in_after := -1.0
+	while Wire.clock < from + 60.0:
+		for key in things: things[key].men = luck.randi_range(1, 9999)
+		_go(STEP)
+		for key in w.board("eye"):
+			if key in gap and w.board("eye")[key].men != was.get(key):
+				gap[key] = maxf(gap[key], Wire.clock - since[key])
+				since[key] = Wire.clock
+				was[key] = w.board("eye")[key].men
+			seen[key] = true
+		if in_after < 0.0 and w.has_in("eye", n): in_after = Wire.clock - from
+	print("  400 entries that all change, at 8 KB a second: cared for every %.1f s at most, the others every %.1f s; a request is in after %.1f s" % [gap.g390, gap.g100, in_after])
+	_check("cared for more often", gap.g390 < gap.g100 and gap.g390 < 4.0)
+	_check("the others get their turn, and the request is in", gap.g100 < 30.0 and in_after > 0.0 and w.board("eye").has("new"))
+	_go(20.0)
+	_check("right in the end", w.board("eye") == S.line.unpack(S.line.pack({"m": "x", "t": things})).t)
+
+
+func test_busy_is_tried_once_more() -> void:
+	for far in [true, false]:
+		_anew()
+		var how := "far" if far else "near"
+		var w = _far(501, 76) if far else _near()
+		w.want("eye")
+		_go(1.5)
+		var busy := [2]
+		var order := []
+		battle.door("eye", func(_who, what, with, _ticket):
+			if busy[0] > 0 and what != "eye.free":
+				busy[0] -= 1
+				return S.battle.no("busy", "Too much.")
+			order.append(int(with.get("i", 0)))
+			return {"ok": true})
+		var got := []
+		for i in 2: w.ask("eye.x", {"i": i}, func(a): got.append([i, a.ok]))
+		_go(0.4)
+		var n: int = w.ask("eye.x", {"i": 2}, func(a): got.append([2, a.ok]))
+		_check(how + ": nobody hears of it yet", got.is_empty() and not w.has_in("eye", 1) and not w.has_in("eye", n))
+		_go(1.5)
+		_check(how + ": all done, in order: %s %s" % [got, order], order == [0, 1, 2] and got == [[0, true], [1, true], [2, true]])
+		_check(how + ": and on the board", range(1, 4).all(func(x): return w.has_in("eye", x)))
+		busy[0] = 9
+		var twice := _ask(w, "eye.x")
+		_go(2.5)
+		_check(how + ": busy again: %s" % [twice], twice.size() == 1 and twice[0].code == "busy" and busy[0] == 7)
+		busy[0] = 1
+		order.clear()
+		var old := _ask(w, "eye.x", {"i": 5}); var newer := _ask(w, "eye.free", {"i": 6})
+		_go(2.0)
+		_check(how + ": never after a newer one: %s" % [order], order == [6] and old.size() == 1 and old[0].code == "busy" and newer[0].ok)
+
+
+func test_busy_when_the_line_breaks() -> void:
+	var w = _far(501, 76)
+	_go(1.5)
+	var busy := [1]
+	battle.door("eye", func(_who, _what, with, _ticket):
+		busy[0] -= 1
+		if busy[0] >= 0: return S.battle.no("busy", "Too much.")
+		did.append(int(with.i))
+		return {"ok": true})
+	var got := []
+	for i in 2:
+		w.ask("eye.x", {"i": i}, func(a): got.append(a.ok))
+		_go(0.4)
+	net[501].cut()
+	_go(1.0)
+	net[501].works = true
+	_go(2.0)
+	_check("both done once, in order: %s %s" % [did, got], did == [0, 1] and got == [true, true])
+
+
 func test_news_and_hints() -> void:
 	var a = _far(501, 76); var b = _far(502, 77, "medic", "red"); var c = _near()
 	var got := {}
@@ -321,7 +472,7 @@ func test_news_and_hints() -> void:
 		x[1].hinted.connect(func(what, with): got[x[0]].append(["hint", what, with]))
 	_go(1.5)
 	battle.tell("everyone", "eye.x", {"n": 1})
-	battle.tell("medic", "eye.seat"); battle.tell("blue", "eye.side"); battle.tell(0, "eye.own"); battle.tell(2, "eye.two"); battle.tell("", "eye.nobody")
+	battle.tell({"seat": "medic"}, "eye.seat"); battle.tell({"side": "blue"}, "eye.side"); battle.tell({"seat": "medic", "side": "blue"}, "eye.nobody"); battle.tell({}, "eye.nobody"); battle.tell("medic", "eye.nobody"); battle.tell(0, "eye.own"); battle.tell(2, "eye.two"); battle.tell("", "eye.nobody")
 	_go()
 	_check("to whom: %s" % got, got.a.map(func(x): return x[0]) == ["eye.x", "eye.side"] and got.b.map(func(x): return x[0]) == ["eye.x", "eye.seat", "eye.two"] and got.c.map(func(x): return x[0]) == ["eye.x", "eye.side", "eye.own"])
 	var ears := []
@@ -353,6 +504,7 @@ func test_the_line_breaks() -> void:
 	_go(1.5)
 	# It is done, but the answer gets lost.
 	var got := _ask(w, "eye.act", {"name": "c"})
+	w.tick(STEP)
 	Wire.clock += 0.1
 	net[1].arrive()
 	battle.tick(STEP)
@@ -371,11 +523,13 @@ func test_old_requests_arent_done_late() -> void:
 	var w = _far(501, 76)
 	_go(1.5)
 	var done := _ask(w, "eye.act", {"name": "c"})
+	w.tick(STEP)
 	Wire.clock += 0.1
 	net[1].arrive(); battle.tick(STEP)
 	net[501].on_way = []
 	var never := _ask(w, "eye.act", {"name": "never"})
 	net[501].cut()
+	w.tick(STEP)
 	var unsent := _ask(w, "eye.act", {"name": "unsent"})
 	_go(10.0)
 	_check("not sent, so it is sure: %s" % [unsent], unsent.size() == 1 and unsent[0].code == "lost" and done.is_empty() and never.is_empty())
@@ -469,6 +623,67 @@ func test_a_slow_line() -> void:
 	_check("the newest state is there", w.board("eye") == S.line.unpack(S.line.pack({"m": "x", "t": things})).t)
 
 
+func test_one_limit_for_all() -> void:
+	# Mods and news need more than there is. Boards still get a little, and all of ours stays below the limit.
+	var w = _far(501, 76)
+	for i in 300: things["g%d" % i] = {"men": 8, "why": "x".repeat(100)}
+	w.want("eye")
+	_go(1.5)
+	var kb := {}
+	for mods in [0, 26, 60]:
+		var at: int = net[1].sent
+		for i in 600:
+			for t in things.values(): t.men = luck.randi_range(1, 9999); t.why = "%d" % luck.randi() + "x".repeat(100)
+			battle.spent(501, int(mods * 1024 * STEP))
+			if i == 200: at = net[1].sent       # what was at hand is used up
+			_go(STEP)
+		kb[mods] = (net[1].sent - at) / 1024.0 / (400 * STEP)
+	print("  the way sends %.1f KB a second, %.1f beside 26 KB of mods, %.1f beside 60 KB" % [kb[0], kb[26], kb[60]])
+	_check("48 in all: %s" % kb, kb[0] > 30 and kb[0] < 49 and kb[26] > 18 and kb[26] < 23 and kb[60] > 3 and kb[60] < 5)
+	var from := Wire.clock
+	var got := _ask(w, "eye.x")
+	while got.is_empty() and Wire.clock < from + 20.0: _go(STEP)
+	print("  an answer after %.2f s then" % (Wire.clock - from))
+	_check("an answer comes all the same", got.size() == 1 and Wire.clock - from < 0.5)
+
+
+func test_a_real_connection() -> void:
+	var here := Cable.new(); var there := Cable.new()
+	var port := 0
+	for i in 20:
+		var one := 20000 + randi() % 30000
+		if here.peer.create_server(one, 4) == OK:
+			port = one
+			break
+	if port == 0 or there.peer.create_client("127.0.0.1", port) != OK:
+		print("  no connection can be opened here, so this part was left out")
+		return
+	here.peer.peer_connected.connect(func(n): here.there[n] = 76)
+	there.peer.peer_connected.connect(func(n): there.there[n] = 0)
+	battle.end()
+	battle.wire = here
+	battle.begin()
+	var w = _far(501, 76)
+	w.wire = there
+	w.want("eye")
+	for i in 600: things["g%d" % i] = {"men": 8, "title": "Größe %d" % i}
+	var go := func(until: Callable) -> bool:
+		for i in 1000:
+			here.poll(); there.poll()
+			battle.tick(0.01); w.tick(0.01)
+			if until.call(): return true
+			OS.delay_msec(2)
+		return false
+	_check("the board comes over", go.call(func(): return w.board("eye").size() == things.size()))
+	var got := []
+	for i in 30: w.ask("eye.act", {"name": "n%d" % i}, func(a): got.append(a.ok))
+	_check("so do the answers", go.call(func(): return got.size() == 30) and not false in got)
+	_check("all is on the board", go.call(func(): return w.has_in("eye", 30)) and w.board("eye").has("n29"))
+	battle.end()
+	_check("and the end", go.call(func(): return not w.state().open))
+	there.peer.close(); here.peer.close()
+
+
 func test_a_random_evening() -> void:
 	# Windows come and go, lines are slow, lose and break. At the end each request has exactly one answer, was done at most once,
 	# and every board is as things stand.
@@ -479,6 +694,9 @@ func test_a_random_evening() -> void:
 		var key := "%d %d" % [who.who, with.i]
 		twice[key] = twice.get(key, 0) + 1
 		things["g%d" % (int(with.i) % 20)] = {"by": who.who, "i": with.i}
+		if int(with.i) % 5 == 0 and luck.randf() < 0.5:
+			twice[key] -= 1
+			return S.battle.no("busy", "Too much.")
 		if int(with.i) % 7 == 0:
 			tries.append(ticket)
 			return null
@@ -486,6 +704,7 @@ func test_a_random_evening() -> void:
 	var far := [_far(501, 76), _far(502, 77), _far(503, 78)]
 	far.append(_near())
 	for w in far: w.want("eye")
+	far[0].care("eye", ["g3", "g4", "none"])
 	for i in 3000:
 		var w = far[luck.randi() % 4]
 		if luck.randf() < 0.3:
@@ -506,10 +725,11 @@ func test_a_random_evening() -> void:
 		_go(STEP)
 	for n in net:
 		net[n].works = true; net[n].drops = 0.0; net[n].speed = 0.0
+	_go(10.0)                            # some reach the door only now
 	for t in tries: battle.answer(t, {"ok": true})
 	_go(40.0)
 	_check("each has one answer, of %d" % all.size(), all.values().all(func(n): return n == 1))
-	_check("none was done twice, of %d" % twice.size(), twice.values().all(func(n): return n == 1) and twice.size() > all.size() / 2)
+	_check("none was done twice, of %d" % twice.size(), twice.values().all(func(n): return n <= 1) and twice.size() > all.size() / 2)
 	var right = S.line.unpack(S.line.pack({"m": "x", "t": things})).t
 	_check("all boards are right", far.all(func(w): return w.board("eye") == right))
 	_check("nobody was taken for a cheat: %s" % [notes], not notes.any(func(t): return "never sends" in t))
@@ -528,6 +748,74 @@ func test_too_much() -> void:
 	_check("some are done, the rest are busy, and the other window notices nothing: %s" % codes, codes.get("busy", 0) > 100 and codes.get("no", 0) >= 40 and got.size() == 1)
 
 
+func test_hello_again_and_again() -> void:
+	# Found by our own attacker: each new token once had all limits anew. With an id, and without one as in a match by address.
+	for id in [76, 0]:
+		_anew()
+		people[-1] = {"seat": "god", "side": "blue", "name": "x"}
+		battle.who_is = func(id_: int, own: bool) -> Dictionary: return people.get(0 if own else -1 if id_ == 0 else id_, {})
+		_far(501, id).end()
+		windows.clear()
+		if id == 0: people[0] = {"seat": "lead", "side": "blue", "name": "Host", "leader": true}
+		for i in 300: things["g%d" % i] = {"men": 8, "text": "x".repeat(300)}
+		var wire = net[501]
+		wire.open(func(_p, _b): pass)
+		var came := [0]
+		var count := func(_w): came[0] += 1
+		battle.came.connect(count)
+		var before: int = net[1].sent
+		for i in 400:
+			var line = S.line.new()
+			line.number = 1000 + i
+			line.send = func(b, sure): wire.send(1, b, sure)
+			var hello: PackedByteArray = S.line.head(S.line.HELLO, line.number, S.line.HEAD + 9)
+			hello[S.line.HEAD] = S.battle.SPEAKS
+			hello.encode_u32(S.line.HEAD + 1, i)
+			wire.send(1, hello, true)
+			line.put(0, {"m": "want", "board": "eye", "on": true})
+			for n in 40: line.put(0, {"m": "ask", "n": n + 1, "got": 0, "what": "eye.later", "with": {}})
+			line.tick(0.01)
+			_go(STEP)
+		var kb: float = (net[1].sent - before) / 1024.0
+		print("  400 hellos in 20 s: %d lines, %d records, %d requests, %.0f KB" % [came[0], battle._known.size(), did.size(), kb])
+		_check("one line a second", came[0] <= 21 and battle._known.size() <= 4)
+		_check("64 open requests for the player", did.size() <= 64 * 4)
+		_check("not more bytes than for others", kb < 96 + 48 * 20)
+
+
+func test_a_number_and_its_person() -> void:
+	var a = _far(501, 76)
+	people[77] = {"seat": "god", "side": "red", "name": "y"}
+	_go(1.5)
+	_check("there and back", battle.person(1) == 76 and battle.number_of(76) == 1)
+	_check("somebody whose window isn't there yet has a number already", battle.number_of(77) == 2 and battle.person(2) == 0)
+	_far(502, 77)
+	_go(1.5)
+	_check("and keeps it", battle.windows().has(2) and battle.person(2) == 77)
+	net[501].cut(); a.end()
+	_go(0.5)
+	_check("gone", battle.person(1) == 0 and battle.number_of(76) == 1)
+	_check("nobody", battle.person(0) == 0 and battle.person(9) == 0 and battle.number_of(0) == -1 and battle.number_of(5) == -1)
+
+
+func test_people_take_turns() -> void:
+	# One asks for forty things that take 5 ms each, another for one thing a moment later.
+	var a = _far(501, 76); var b = _far(502, 77)
+	_go(1.5)
+	battle.door("eye", func(who, _what, _with, _ticket):
+		did.append(who.who)
+		OS.delay_msec(5)
+		return {"ok": true})
+	for i in 40: a.ask("eye.x")
+	_go(0.2)
+	var before := did.size()
+	b.ask("eye.x")
+	_go(0.25)
+	_check("a few in each frame (%d), and the other one doesn't wait for all: %s" % [before, did.find(2) - before], before in range(1, 14) and did.find(2) >= before and did.find(2) - before <= 6)
+	_go(3.0)
+	_check("all are done", did.size() == 41)
+
+
 func test_nonsense() -> void:
 	var w = _far(501, 76); var good = _far(502, 77)
 	_go(1.5)
@@ -544,7 +832,7 @@ func test_nonsense() -> void:
 	var got := _ask(good, "eye.act")
 	_go()
 	_check("the other one plays on", got.size() == 1 and got[0].ok)
-	for text in ['{"m":"ask","n":1e99,"what":"eye.x","with":{}}', '{"m":"ask","n":-1}', '{"m":"ask","n":"1"}', '{"m":"ask","n":5,"what":5,"with":[]}', '{"m":"ask","n":6,"what":"eye.x"}', '{"m":"want","board":[],"on":true}', '{"m":"hint","what":{},"with":3}', '{"m":7}', '[]', '{"m":"answer","n":1}', '{"m":"board","board":"eye","n":1}', '{"m":"ask","n":7,"what":"eye.x","with":{},"got":[]}']:
+	for text in ['{"m":"ask","n":1e99,"what":"eye.x","with":{}}', '{"m":"ask","n":-1}', '{"m":"ask","n":"1"}', '{"m":"ask","n":5,"what":5,"with":[]}', '{"m":"ask","n":6,"what":"eye.x"}', '{"m":"want","board":[],"on":true}', '{"m":"care","board":[],"keys":5}', '{"m":"care","board":"eye","keys":[5,{}]}', '{"m":"hint","what":{},"with":3}', '{"m":7}', '[]', '{"m":"answer","n":1}', '{"m":"board","board":"eye","n":1}', '{"m":"ask","n":7,"what":"eye.x","with":{},"got":[]}']:
 		_anew()
 		_far(501, 76)
 		_go(1.5)
@@ -580,7 +868,7 @@ func test_a_hostile_battle() -> void:
 	_go(1.5)
 	var line = battle._lines[501].line
 	for x in [{"m": "board", "board": "eye", "n": 3, "set": [], "less": 5, "out": {"a": 1}, "but": "x"}, {"m": "board", "board": "eye", "n": 3, "set": {"a": 5}, "less": {"a": ["men"], "b": 7}, "out": [5, [], {}], "but": [[], "1", 4]},
-			{"m": "board", "board": "other", "n": 1, "set": {"x": 1}}, {"m": "board"}, {"m": "answer", "n": 99, "answer": {"ok": true}}, {"m": "answer", "n": [], "answer": 1}, {"m": "news", "what": 4}, {"m": "hint"}, {"m": "nothing"}]:
+			{"m": "board", "board": "other", "n": 1, "set": {"x": 1}}, {"m": "board"}, {"m": "answer", "n": 99, "answer": {"ok": true}}, {"m": "answer", "n": [], "answer": 1}, {"m": "news", "what": 4}, {"m": "answer", "n": 0, "answer": {"ok": true}}, {"m": "hint"}, {"m": "nothing"}]:
 		line.put(0, x)
 	_go()
 	_check("still there", w.state().open and w.board("other").is_empty())

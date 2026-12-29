@@ -5,17 +5,19 @@ extends RefCounted
 ## for is up to the door, each time. Knows neither the game nor Steam.
 
 const SPEAKS := 1                    # both ends need the same
-const ASKS := 20.0                   # requests in a second from one window
-const ASKS_AT_HAND := 40.0
-const HINTS := 40.0
-const EXTRA := 1.5                   # allowed beyond that, because they arrive in heaps
-const MOST_OPEN := 64                # requests of one window without an answer
+const HINTS := 40.0                  # in a second from one player
+const MOST_OPEN := 64                # requests of one player without an answer
+const MOST_RECORDS := 3              # windows of one player that are remembered
+const NEW_LINE := 1.0                # seconds from one new line of a player to the next
 const MOST_KEPT := 200               # answers that are kept in case the line breaks
+const SILENT := 60.0                 # seconds after which a door that wanted to answer later has had its chance
 const FORGET := 300.0                # seconds after which a window that went is forgotten
-const LONG := 8000                   # microseconds for requests in one frame. The rest has to wait for the next
+const LONG := 8000                   # microseconds for requests in one frame. The rest waits, and then people take turns
 const FROM_WINDOW := 64 * 1024       # bytes of one request
 const FROM_WINDOW_RATE := 32.0 * 1024
 const MOST_WANTS := 32
+const MOST_CARED := 64               # entries of a board that somebody may want first
+const BOARD_PART := 6 * 1024         # bytes of a board in one message, roughly. More goes in several
 const MOST_TOGETHER := 4000          # packets of one window from one frame to the next
 
 signal came(who: int)                # a window is there
@@ -31,13 +33,16 @@ var _battle := 0                     # another number for each battle
 var _doors := {}                     # part -> Callable
 var _ears := {}
 var _boards := {}                    # name -> {"from", "may", "every"}
-var _lines := {}                     # peer -> {"line", "key", "wants": {board: {"due", "sent", "n", "but", "may"}}}. Our own window has 0
-var _known := {}                     # key -> {"who", "id", "own", "last", "open": {n: true}, "answers": {n: answer}, "asks", "hints", "away"}
+var _lines := {}                     # peer -> {"line", "key", "wants": {board: {"due", "sent", "n", "but", "may", "care", "round"}}}. Our own window has 0
+var _known := {}                     # key -> {"who", "id", "own", "last", "open": {n: seconds}, "answers": {n: answer}, "one", "away", "queue": [[order, n, what, with]]}
+var _limits := {}                    # one -> {"hints", "wait", "left", "since", "turn", "late", "gone"}. For a player, however many windows or lines they begin
 var _numbers := {}                   # id or key -> number of the person. The window in this process has 0
 var _next := 1
 var _waiting := []                   # [peer, bytes or message]
 var _heap := {}
-var _barred := {}                    # id, or the peer of somebody without one -> true, for this battle
+var _order := 0                      # counts the requests as they come in
+var _turns := 0
+var _barred := {}                    # one -> true, for this battle
 var _said := {}                      # what was logged already
 var _why := ""
 
@@ -77,10 +82,13 @@ func end() -> void:
 	var gone := _lines.keys().map(func(p): return _known[_lines[p].key].who)
 	_lines = {}
 	_known = {}
+	_limits = {}
 	_numbers = {}
 	_next = 1
 	_waiting = []
 	_heap = {}
+	_order = 0
+	_turns = 0
 	_barred = {}
 	_said = {}
 	_why = ""
@@ -102,7 +110,7 @@ func join(token: String) -> RefCounted:
 	var here = line_script.new()
 	var there = line_script.new()
 	line_script.join(here, there)
-	_know(0, token, true)
+	_know(0, token, true, 0)
 	_lines[0] = {"line": here, "key": _key(0, token, true), "wants": {}}
 	came.emit(_known[_lines[0].key].who)
 	return there
@@ -131,6 +139,7 @@ func tick(seconds: float) -> void:
 			for message in _lines[0].line.handed():
 				_waiting.append([0, message])
 	_read()
+	_do_some()
 	if _on:
 		_show(seconds)
 	for peer in _lines.keys():
@@ -140,7 +149,7 @@ func tick(seconds: float) -> void:
 
 # --- News, hints and answers ------------------------------------------------------------------------
 
-## To somebody's number, a seat, a side or "everyone". What somebody who comes later has to know belongs on a board.
+## To somebody's number, {"seat": ...}, {"side": ...} or "everyone". What somebody who comes later has to know belongs on a board.
 func tell(to, what: String, with := {}) -> void:
 	for peer in _whom(to):
 		if not _lines[peer].line.put(line_script.FIRST, {"m": "news", "what": what, "with": with}):
@@ -162,6 +171,28 @@ func answer(ticket: Dictionary, what: Dictionary) -> void:
 		return
 	k.open.erase(ticket.n)
 	_reply(ticket.key, ticket.n, what)
+
+
+## The person behind a number, as `who_is` knows them. 0: they aren't there, or it is the battle's own window.
+func person(who: int) -> int:
+	for peer in _lines:
+		var k: Dictionary = _known[_lines[peer].key]
+		if k.who == who:
+			return k.id
+	return 0
+
+
+## And back. It stays the same for the whole battle, also while they are away. -1: they have never been in it.
+func number_of(id: int) -> int:
+	if id == 0 or not _on or not _numbers.has(id) and who_is.call(id, false).is_empty():
+		return -1
+	return _number(id)
+
+
+## Something of ours went to a player by another way (carrier.gd), so that all of it together stays below one limit.
+func spent(peer: int, bytes: int) -> void:
+	if peer != 0 and _lines.has(peer):
+		_lines[peer].line.spent(bytes)
 
 
 ## Everybody who is there: number -> who.
@@ -193,7 +224,7 @@ func line_of(who: int) -> Dictionary:
 func _whom(to) -> Array:
 	return _lines.keys().filter(func(peer) -> bool:
 		var w := _who(_lines[peer].key)
-		return not w.is_empty() and (to is String and to == "everyone" or to is int and to == w.who or to is String and to != "" and (to == w.seat or to == w.side)))
+		return not w.is_empty() and (to is String and to == "everyone" or to is int and to == w.who or to is Dictionary and not to.is_empty() and to.get("seat", w.seat) == w.seat and to.get("side", w.side) == w.side))
 
 
 # --- Who is there -----------------------------------------------------------------------------------
@@ -218,13 +249,22 @@ func _who_is_there(seconds: float) -> void:
 			_lose(peer)
 	for key in _known.keys():
 		var k: Dictionary = _known[key]
-		k.asks = minf(k.asks + ASKS * EXTRA * seconds, ASKS_AT_HAND * EXTRA)
-		k.hints = minf(k.hints + HINTS * seconds, HINTS)
+		for n in k.open.keys():
+			k.open[n] += seconds
+			if k.open[n] > SILENT and not k.queue.any(func(x): return x[1] == n):
+				k.open.erase(n)
+				_note("A door never answered. The request was given up.")
+				_reply(key, n, no("no", "The battle didn't answer. Look whether it was done."))
 		k.away += seconds
 		if k.away > FORGET:
 			_known.erase(key)
 	for peer in _lines:
 		_known[_lines[peer].key].away = 0.0
+	for l in _limits.values():
+		l.hints = minf(l.hints + HINTS * seconds, HINTS)
+		l.wait -= seconds
+		l.gone = l.gone.map(func(x): return x + seconds).filter(func(x): return x < SILENT)
+		l.since += seconds
 
 
 # A window that comes back in the same battle is known by its token, as long as it is the same person.
@@ -232,17 +272,36 @@ func _key(id: int, token: String, own: bool) -> String:
 	return "%s %d %s" % ["own" if own else "far", id, token]
 
 
-func _know(id: int, token: String, own: bool) -> void:
+# `one`: whose limits count, _one() of their peer.
+func _know(id: int, token: String, own: bool, one: int) -> void:
 	var key := _key(id, token, own)
+	if not _limits.has(one):
+		_limits[one] = {"hints": HINTS, "wait": 0.0, "left": [], "since": 0.0, "turn": 0, "late": false, "gone": []}
 	if _known.has(key):
+		_known[key].one = one
 		return
+	var theirs := _known.keys().filter(func(x): return _known[x].one == one and not _lines.values().any(func(l): return l.key == x))
+	theirs.sort_custom(func(a, b): return _known[a].away > _known[b].away)
+	while theirs.size() >= MOST_RECORDS:
+		var old: String = theirs.pop_front()      # what is still under way there goes on counting
+		_limits[one].gone.append_array(_known[old].open.values())
+		_known.erase(old)
 	var person = id if id != 0 else key       # whoever starts the game anew keeps the number
 	if own:
 		_numbers[person] = 0
-	elif not _numbers.has(person):
-		_numbers[person] = _next
+	_known[key] = {"who": _number(person), "id": id, "own": own, "last": 0, "open": {}, "answers": {}, "one": one, "away": 0.0, "queue": []}
+
+
+func _number(person_) -> int:
+	if not _numbers.has(person_):
+		_numbers[person_] = _next
 		_next += 1
-	_known[key] = {"who": _numbers[person], "id": id, "own": own, "last": 0, "open": {}, "answers": {}, "asks": ASKS_AT_HAND, "hints": HINTS, "away": 0.0}
+	return _numbers[person_]
+
+
+# Somebody without a number of their own, as in a match by address, is known by their connection. 0 is our own window.
+static func _one(peer: int, id: int) -> int:
+	return id if id != 0 else -peer
 
 
 # As it is now, because a role can change. {}: not in the battle any more.
@@ -255,7 +314,11 @@ func _who(key: String) -> Dictionary:
 func _lose(peer: int) -> void:
 	if not _lines.has(peer):
 		return
-	var who: int = _known[_lines[peer].key].who
+	var k: Dictionary = _known[_lines[peer].key]
+	var who: int = k.who
+	if peer != 0:
+		_limits[k.one].left = _lines[peer].line.left()
+		_limits[k.one].since = 0.0
 	_lines.erase(peer)
 	if not _lines.values().any(func(l): return _known[l.key].who == who):
 		went.emit(who)
@@ -265,8 +328,7 @@ func _lose(peer: int) -> void:
 func _break(peer: int) -> void:
 	var l = _lines[peer].line
 	if l.cheats:
-		var id: int = _known[_lines[peer].key].id
-		_barred[id if id != 0 else -peer] = true
+		_barred[_known[_lines[peer].key].one] = true
 		_note("A player's window sent something that ours never sends. It isn't heard any more in this battle. " + l.broken)
 		_say_bye(peer)
 	elif peer != 0 and wire.is_open():
@@ -292,23 +354,44 @@ func _came(peer: int, bytes: PackedByteArray) -> void:
 
 
 func _read() -> void:
-	var from := Time.get_ticks_usec()
 	var now := _waiting
 	_waiting = []
 	_heap = {}
-	for i in now.size():
-		if Time.get_ticks_usec() - from > LONG:
-			for one in now.slice(i):         # what came first stays first
-				_heap[one[0]] = _heap.get(one[0], 0) + 1
-			_waiting = now.slice(i) + _waiting
-			return
-		var peer: int = now[i][0]
-		if peer == 0:
-			_hear(0, now[i][1])
+	for x in now:
+		if x[0] == 0:
+			_hear(0, x[1])
 		else:
-			_packet(peer, now[i][1])
-		if not _on:                          # what was asked for has ended the battle
+			_packet(x[0], x[1])
+		if not _on:                          # a hint can end the battle, too
 			return
+
+
+# In the order in which they came. If there is more than one frame can do, whoever had their turn longest ago goes first, so
+# that nobody holds up the others with a heap of requests.
+func _do_some() -> void:
+	var from := Time.get_ticks_usec()
+	var behind := false
+	for l in _limits.values():
+		behind = behind or l.late
+	while _on:
+		var next := ""
+		for key in _known:
+			var k: Dictionary = _known[key]
+			if not k.queue.is_empty() and (next == "" or [_limits[k.one].turn if behind else 0, k.queue[0][0]] < [_limits[_known[next].one].turn if behind else 0, _known[next].queue[0][0]]):
+				next = key
+		if next == "":
+			break
+		_turns += 1
+		_limits[_known[next].one].turn = _turns
+		var one: Array = _known[next].queue.pop_front()
+		_do(next, one[1], one[2], one[3])
+		if Time.get_ticks_usec() - from > LONG:
+			break
+	for l in _limits.values():
+		l.late = false
+	for k in _known.values():
+		if not k.queue.is_empty():
+			_limits[k.one].late = true
 
 
 func _packet(peer: int, b: PackedByteArray) -> void:
@@ -328,7 +411,7 @@ func _packet(peer: int, b: PackedByteArray) -> void:
 # HELLO: which version, and a word that the window made up when it began.
 func _hello(peer: int, b: PackedByteArray) -> void:
 	var here: Dictionary = wire.peers()
-	if b.size() != line_script.HEAD + 9 or not here.has(peer) or _barred.has(here[peer] if here[peer] != 0 else -peer):
+	if b.size() != line_script.HEAD + 9 or not here.has(peer) or _barred.has(_one(peer, here[peer])):
 		return
 	var number := b.decode_u32(1)
 	if b[line_script.HEAD] != SPEAKS:
@@ -338,15 +421,21 @@ func _hello(peer: int, b: PackedByteArray) -> void:
 	var id: int = here[peer]
 	if who_is.call(id, false).is_empty():        # not in the battle yet. They ask again
 		return
+	var one := _one(peer, id)
 	if not _lines.has(peer) or _lines[peer].line.number != number:
+		if _limits.has(one) and _limits[one].wait > 0.0:       # they knock again after a second
+			return
 		_lose(peer)
 		var token := b.slice(line_script.HEAD + 1).hex_encode()
-		_know(id, token, false)
+		_know(id, token, false, one)
 		var line = line_script.new()
 		line.number = number
 		line.send = func(bytes: PackedByteArray, sure: bool) -> void: wire.send(peer, bytes, sure)
 		line.hears = FROM_WINDOW_RATE
 		line.most = [FROM_WINDOW, 0]
+		_limits[one].wait = NEW_LINE
+		if not _limits[one].left.is_empty():
+			line.go_on_with(_limits[one].left, _limits[one].since)
 		_lines[peer] = {"line": line, "key": _key(id, token, false), "wants": {}}
 		_welcome(peer, number)
 		came.emit(_known[_lines[peer].key].who)
@@ -374,13 +463,18 @@ func _hear(peer: int, message: Dictionary) -> void:
 			if message.get("on") != true:
 				l.wants.erase(board)
 			elif not l.wants.has(board) and l.wants.size() < MOST_WANTS:
-				l.wants[board] = {"due": 0.0, "sent": {}, "n": -1, "but": [], "may": null}
+				l.wants[board] = {"due": 0.0, "sent": {}, "n": -1, "but": [], "may": null, "care": [], "round": {}}
+		"care":
+			var board = message.get("board")
+			var keys = message.get("keys")
+			if board is String and l.wants.has(board) and keys is Array:
+				l.wants[board].care = keys.slice(0, MOST_CARED).filter(func(x): return x is String)
 		"hint":
-			var k: Dictionary = _known[l.key]
+			var limit: Dictionary = _limits[_known[l.key].one]
 			var what = message.get("what")
-			if not what is String or not message.get("with") is Dictionary or k.hints < 1.0:
+			if not what is String or not message.get("with") is Dictionary or limit.hints < 1.0:
 				return
-			k.hints -= 1.0
+			limit.hints -= 1.0
 			var who := _who(l.key)
 			var part: String = what.get_slice(".", 0)
 			if not who.is_empty() and _ears.has(part) and _ears[part].is_valid():
@@ -407,22 +501,33 @@ func _asked(key: String, message: Dictionary) -> void:
 	k.last = n
 	if message.get("old") == true:           # it never came here, and now it is too late for it
 		return _reply(key, n, no("lost", "The connection broke, so this wasn't done."))
-	k.asks -= 1.0
-	if k.asks < 0.0 or k.open.size() >= MOST_OPEN:
-		k.asks = maxf(k.asks, 0.0)
+	var open: int = _limits[k.one].gone.size()
+	for other in _known.values():
+		if other.one == k.one:
+			open += other.open.size()
+	if open >= MOST_OPEN:
 		return _reply(key, n, no("busy", "That was too much at once. Try it again."))
 	var what = message.get("what")
 	var with = message.get("with")
 	if not what is String or what.length() > 80 or not with is Dictionary:
 		return _reply(key, n, no("wrong", "This request has the wrong shape."))
-	var part: String = what.get_slice(".", 0)
+	k.open[n] = 0.0
+	_order += 1
+	k.queue.append([_order, n, what, with])
+
+
+# Who they are and what they may do is asked now, not when the request came in.
+func _do(key: String, n: int, what: String, with: Dictionary) -> void:
+	var k: Dictionary = _known[key]
+	var part := what.get_slice(".", 0)
 	if not _doors.has(part) or not _doors[part].is_valid():
+		k.open.erase(n)
 		return _reply(key, n, no("no_door", "This battle doesn't know \"%s\"." % what.left(40)))
 	var who := _who(key)
 	if who.is_empty():
+		k.open.erase(n)
 		return _reply(key, n, no("not_yours", "You aren't in this battle."))
 	var battle := _battle
-	k.open[n] = true
 	var said = _doors[part].call(who, what, with, {"battle": battle, "key": key, "n": n})
 	if not _on or _battle != battle or said == null:
 		return
@@ -487,10 +592,14 @@ func _show(seconds: float) -> void:
 			_send_board(l, turn, now, may)
 
 
-# Only what is different from what this window has.
+# Only what is different from what this window has. If that is much, it goes in several parts: first what the window cares for, then
+# the rest in turn. All that was different when a round began is through at its end, and only then the window hears which requests
+# are in it.
 func _send_board(l: Dictionary, board: String, now: Dictionary, may: bool) -> void:
 	var w: Dictionary = l.wants[board]
 	var k: Dictionary = _known[l.key]
+	if w.may != may:
+		w.round = {}
 	var set_ := {}
 	var less := {}                       # key -> fields that are gone
 	var out := []
@@ -520,17 +629,32 @@ func _send_board(l: Dictionary, board: String, now: Dictionary, may: bool) -> vo
 	var but: Array = k.open.keys()
 	if set_.is_empty() and less.is_empty() and out.is_empty() and w.n == k.last and w.but == but and w.may == may:
 		return
-	var message := {"m": "board", "board": board, "n": k.last}
-	for x in [["set", set_], ["less", less], ["out", out], ["but", but]]:
+	if w.round.is_empty():
+		w.round = {"n": k.last, "but": but, "keys": {}}
+		for key in set_:
+			w.round.keys[key] = true
+		for key in less:
+			w.round.keys[key] = true
+	var round_: Dictionary = w.round
+	_only_a_part(w.care, round_.keys, set_, less)
+	var whole: bool = round_.keys.is_empty()
+	var message := {"m": "board", "board": board}
+	if whole:
+		message["n"] = round_.n
+		w.round = {}
+	for x in [["set", set_], ["less", less], ["out", out], ["but", round_.but if whole else []]]:
 		if not x[1].is_empty():
 			message[x[0]] = x[1]
 	if not may:
 		message["may"] = false
 	if not l.line.put(line_script.BOARDS, message):
 		return _note("The board \"%s\" couldn't be sent: no plain data, or too much." % board)
-	w.n = k.last
-	w.but = but
 	w.may = may
+	if whole:
+		w.n = round_.n
+		w.but = round_.but
+	if not whole or w.n != k.last or w.but != but:
+		w.due = 0.0                      # the rest goes as soon as there is room
 	for key in out:
 		w.sent.erase(key)
 	for key in less:
@@ -541,6 +665,30 @@ func _send_board(l: Dictionary, board: String, now: Dictionary, may: bool) -> vo
 			w.sent[key].merge(set_[key], true)
 		else:
 			w.sent[key] = _own(set_[key])
+
+
+# Leaves in `set_` and `less` what goes now, and in `left` what of this round still has to.
+static func _only_a_part(care: Array, left: Dictionary, set_: Dictionary, less: Dictionary) -> void:
+	var first := {}
+	for key in care:
+		if set_.has(key) or less.has(key):
+			first[key] = true
+	var bytes := 0
+	var some := {}
+	for keys in [first, left]:
+		for key in keys:
+			if bytes >= BOARD_PART:
+				break
+			if not some.has(key) and (set_.has(key) or less.has(key)):
+				some[key] = true
+				bytes += 16 + var_to_bytes(set_.get(key)).size()
+	for key in left.keys():              # what isn't different any more needs nothing
+		if some.has(key) or not set_.has(key) and not less.has(key):
+			left.erase(key)
+	for from in [set_, less]:
+		for key in from.keys():
+			if not some.has(key):
+				from.erase(key)
 
 
 static func _own(v):

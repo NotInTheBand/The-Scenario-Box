@@ -117,6 +117,17 @@ func board(id: String, board_: String) -> Dictionary:
 	return window.board(_name(id, board_)) if window != null else {}
 
 
+## Whether all of it has come. A large one comes in parts.
+func has_board(id: String, board_: String) -> bool:
+	return window != null and window.has_board(_name(id, board_))
+
+
+## Which entries come first when the line is slow, at most 64, such as what is on the screen.
+func care(id: String, board_: String, keys: Array) -> void:
+	if window != null:
+		window.care(_name(id, board_), keys)
+
+
 ## Whether what a request did shows on this board already.
 func has_in(id: String, board_: String, n: int) -> bool:
 	return window != null and window.has_in(_name(id, board_), n)
@@ -146,7 +157,7 @@ func look_soon(id: String, board_: String, who := -1) -> void:
 		battle.look_soon(_name(id, board_), who)
 
 
-## Something that happened once. `to`: a number, a role, a side or "everyone". The mod's part in those windows hears `heard(what, with)`.
+## Something that happened once. `to`: a number, {"seat": ...}, {"side": ...} or "everyone". The mod's part in those windows hears `heard(what, with)`.
 func tell(id: String, to, what: String, with := {}) -> void:
 	var name := _name(id, what)
 	if battle != null and name != "":

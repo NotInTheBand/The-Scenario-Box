@@ -137,6 +137,7 @@ What to know before changing them:
 - `is_open` in `field.gd` is true only for the battle we started. The player can load one of their own from the pause menu, and our story must leave that alone.
 - `game/war.gd` copies the saved war before every scenario and compares it afterwards. Before that, `_war_is_saved` in `battle.gd` waits while the game still writes down a war the player just left. That was tried in a stand-in only (December 2026).
 - Artillery is thrown shell by shell when it is due, and `MOST_FIRES` in `battle.gd` limits how much of it there is at once. A new step that puts something on the field needs such an end, because a stranger's scenario may ask for it in every tick.
+- `colour_wheel` in `field.gd` gives the wheel at B its colours where they are plain black. It runs at every way into a battle and changes no colour that is there. After a change run `dev/tests/wheel.gd`. Not seen in the real game yet.
 - Whatever is switched in the game for a scenario has to be switched back in `give_back`, which also runs when the player leaves through the game's own menu.
 - The tries for this part run outside the repository, because they need a stand-in for the game. After a change here, ask for them or run them before the pull request.
 - `game/maps.gd` starts the map of a scenario, for battles and the walk view alike (`load_map`), and answers the map editor (`hear`, `told`): settings, a roll of the dice, a typed code, and what a map looks like. `game/country.gd` turns drawn towns, roads, rivers, woods, plateaus and starting places into land, and reads land back into a `survey`. Both look up what they need themselves, in `NEEDS`. If something is missing, only drawn maps are off.
@@ -225,6 +226,7 @@ What to know before changing them:
 - **Saving in the middle** (`docs/messages.md`, "A save"): the story lies as a text on the battle and is written anew in every pause (`_note_story` in `battle.gd`), because the game's own page can save at any time then. `format/saves.gd` makes and reads the text and has the notes for the page.
 - `game/companions.gd` is the door for other mods that play along (`with_mods`), and `docs/companions.md` its interface. Mods of others rely on it, so nothing in it may change its meaning: add, and raise `SPEAKS` only if something has to go. Whatever a companion gives is somebody else's: look at its type first. `left` has to be called on every way out, so it is in `_let_go_of_engine`.
 - **Mods that talk in a match:** `online/carrier.gd` carries what a mod's parts say to each other, and knows neither the game nor Steam. `game/wire.gd` is the only file that knows the game's connection for it. What comes in waits for the next `tick`, so no mod hears anything in the middle of the game's work. Nothing in there may look inside a message, and whatever comes from outside has a limit. The numbers of a line (`_turn`) never begin anew, or one side takes an old line for the new one. After a change run `dev/tests/carrier.gd` and `dev/tests/companions.gd`, and ask for the whole matches, which run outside the repository. Tried in a made-up game only (December 2026).
+- **The way between windows and the battle** (`online/way_*.gd`, `docs/way.md`): requests, answers and boards for any window. Nothing uses it while `ON` in `way_switch.gd` is false, and only tests may set that. After a change run `dev/tests/way.gd`.
 - `"saved_as": "notes"` saves without the game (`_write_notes`, `_take_notes` in `battle.gd`). What `_begin_in_the_middle` needs has to be in `_moment` there and in `moment` in `story/dry_run.gd`, and its shape in `FROM` in `format/saves.gd`. After a change run `dev/tests/companions.gd`.
 - **A match with others is saved in notes only,** by the host, and a lobby goes on from it: docs/together.md, "Saving a match and going on with it". `is_for_lobby` in `saves.gd` is the one answer to whether a save is for that. `load_state(saved, true)` keeps the seats of those who play now, so whatever the engine newly remembers about a seat has to be right for other people, too (`_seats_are_new`). `_saved` in `room.gd` is the save of the open lobby. After a change run `dev/tests/online.gd`, `dev/tests/story.gd -- others_go` and `together.tscn`.
 - A scenario has up to five saves (`PLACES` in `format/saves.gd`), and a save is known by its place, `slot`. `all_saves` in `library.gd` lists them for `screens/saves_page.gd`, which only shows and asks. Whatever saves, loads or deletes gets the `slot` from there, never a scenario alone. After a change run `dev/tests/library.gd` and `dev/screens` with `--only=saves` and `--only=saved_on_the_page`.
@@ -365,6 +367,18 @@ Our mod Defilade - Radio plays everything that is heard of the Box (the user's d
 - Once Radio has a page on Nexus Mods, its address goes into `PAGE` in `game/radio.gd`.
 - `dev/with_radio.gd` lets the editor's tries play through the real Radio, without the game: `godot --path dev/editor -- --only=music_queue --radio=<its folder defilade_radio>`.
 - After a change run `dev/tests/heard.gd` and `dev/tests/radio.gd`, and `dev/screens` with `--only=no_radio`. Nothing of it was tried in the real game yet (December 2026).
+
+## Dismount
+
+Our mod Dismount shows who sits in a vehicle and lets men out one by one. The Box requires it, and each scenario has a switch for it, `"dismount": true`, **off by default** (the user's decisions, 29 December 2026).
+
+- `game/dismount.gd` is the only file that knows Dismount. It asks through DefiladeSE's events and uses only what `docs/for-mods.md` in Dismount's repository promises.
+- `_keep_dismount` in `main.gd` says in every frame how it is to be: at rest in a scenario without the switch and in the walk view, only for what this player leads in one with it, and as the player has it outside of scenarios. Every way out ends there or in `let_go`.
+- Whose a vehicle or man is comes from `may_choose` in `battle.gd`, and for a joined player from the one in `online/gods_eye.gd`. Never answer that a second time.
+- **Never `depends` in `mod.json`,** always `requires`: DefiladeSE doesn't load a mod whose `depends` is missing, and then nobody would tell the player what is wrong. Radio goes into the same list later.
+- Without it everything can be played. `know_dismount` in `screens.gd` says what is missing, with the sheet of Radio (`no_radio.gd`, `of`).
+- Once it has a page on Nexus Mods, its address goes into `PAGE`.
+- After a change run `dev/tests/dismount.gd`, and `dev/screens` with `--only=no_dismount`. With `--door=<its folder dismount>` the test uses the real `door.gd`. Nothing of it was tried in the real game yet (December 2026).
 
 ## Our mod manager
 

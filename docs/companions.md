@@ -145,6 +145,19 @@ A battle can run in the program with the window, in a second program on the same
 
 In one program both halves are the same object. In two, the window beside the battle hears `guest_ready` like a guest's, with `about.leader` as `true`, and the battle's half gets `about.window` as `false`: it has nothing to draw on.
 
+### In a program of its own
+
+So far only a player alone can have that. A match with a mod that plays along keeps its battle in the host's program. For two programs your mod needs both `can_be_apart()` and `"battle_process": "works"` in its `mod.json`. The second is DefiladeSE's, counts for ordinary skirmishes as well, and is a promise: try both ways first. Without either, everything stays in one program and works as before.
+
+- **Your mod runs in both programs,** each with an object of its own that has joined. The two share nothing: what the battle's half knows, the window has to be told, by boards, news or `send`.
+- `battle_ready`, `battle_step`, `battle_ended`, `save` and `asked` come only over there. `guest_ready` comes only in the window, once `battle_ready` over there has given `""`. After it `joined(0, ...)` comes, and `send` and `came` work as with a friend: the window is a guest, the battle is the host.
+- In the window `men`, `person` and `number` give nothing, as at a friend's. Use `match_number` and `by_match_number`.
+- `save()` and `travel()` belong to the battle's half and work there. What is taken along may have at most 262,144 letters.
+- Such a battle is always saved in notes, whatever the scenario says: see "Saving".
+- "Again" and going on from a save start a new second program, so nothing of your half over there is left. The window's object stays and hears `battle_left`, then `guest_ready`.
+- **The second program ends without a word** when the player leaves, so don't count on `battle_left` there. If it breaks down, the window's half hears `gone` and `battle_left`, and the player reads what happened.
+- Write no settings and no progress of the player from over there, because the window's program has the same files open.
+
 ```gdscript
 # The battle's half
 func battle_ready(_about):

@@ -212,6 +212,14 @@ func spent(peer: int, bytes: int) -> void:
 		_lines[peer].line.spent(bytes)
 
 
+## The window beside this program, if this is a second one: its number in the match, 0 while it isn't there.
+func own_window() -> int:
+	for peer in _lines:
+		if _known[_lines[peer].key].beside:
+			return peer
+	return 0
+
+
 ## Everybody who is there: number -> who.
 func windows() -> Dictionary:
 	var out := {}

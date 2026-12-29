@@ -17,6 +17,7 @@ var log_line := Callable()
 var match_                           # second_match.gd in a match with others, otherwise null
 var eye                              # gods_eye/mode.gd over here, or null
 var signs                            # online/gods_eye.gd: puts into a message what isn't in the files of the others
+var carrier                          # carrier.gd: what mods that play along say to their part in the window, or null
 var was_helped := Callable()         # whether something was changed from above
 
 var _start := {}
@@ -68,6 +69,39 @@ func battle_begins(way_, _scenario: Dictionary) -> void:
 		match_.begin_battle(way_, null)
 
 
+## Other mods that play along have their part in the battle here, and theirs in the window over there. `carrier_`: for what they send
+## to each other. `line`: game/wire.gd, of which it gets only the player's own window. What only a window can do for them is asked of it.
+func let_mods_in(carrier_, line) -> void:
+	carrier = carrier_
+	carrier.wire = OurWindowOnly.new()
+	carrier.wire.line = line
+	carrier.wire.who = way.own_window
+	carrier.mods = battle.companions
+	carrier.present = func() -> Dictionary: return {0: str(_start.get("seat", ""))}
+	carrier.name_of = func(_id: int) -> String: return ""
+	battle.companions.carrier = carrier
+	battle.companions.wants_save.connect(func() -> void: _told({"m": "mod_saves"}))
+	battle.companions.wants_to_go.connect(func(to: Dictionary) -> void: _told({"m": "mod_goes", "to": to}))
+
+
+## The line to the one window that has shown the secret of this battle, whoever else has found this program.
+class OurWindowOnly extends RefCounted:
+	var line                             # game/wire.gd
+	var who: Callable                    # () -> its number in the match, 0 while it isn't there
+	func open(heard: Callable) -> String:
+		return line.open(func(peer: int, bytes: PackedByteArray) -> void:
+			if peer == who.call():
+				heard.call(peer, bytes))
+	func is_open() -> bool: return line.is_open()
+	func close() -> void: line.close()
+	func peers() -> Dictionary:
+		var own: int = who.call()
+		return {own: 0} if own != 0 and line.peers().has(own) else {}
+	func send(peer: int, bytes: PackedByteArray, sure: bool) -> void: line.send(peer, bytes, sure)
+	func number_of(one) -> int: return line.number_of(one)
+	func unit(number: int) -> Object: return line.unit(number)
+
+
 ## Before the game loads the map: what the window handed over (second.gd).
 func prepare(hand: Dictionary) -> void:
 	_seal = str(hand.get("seal", ""))    # without one nobody is its window
@@ -84,10 +118,14 @@ func _side() -> String:
 
 func _process(seconds: float) -> void:
 	joining.tick(seconds)
+	if carrier != null:
+		carrier.tick(seconds)
 	if not _here and battle.second.window_is_in():
 		_here = true
 		if signs != null:
 			signs.begin(battle.scenario())
+		if carrier != null:
+			carrier.begin(battle.companions.wanted(battle.scenario()).keys(), false)
 		joining.begin_battle(battle.scenario(), _who_is, false, {"seal": _seal, "who": _own_window})
 	if not _here:
 		return

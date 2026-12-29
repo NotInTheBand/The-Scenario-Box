@@ -33,7 +33,7 @@ class Battle extends Node:
 	func _units(n: String) -> Array: return _groups[n].men + _groups[n].vehicles
 	func time() -> float: return 12.0
 	func may_save() -> bool: return saving
-	func why_not_to(scenario: String) -> String: return "" if scenario == "map_2" else "There is no such map."
+	func why_not_to(scenario: String, _carry := {}) -> String: return "" if scenario == "map_2" else "There is no such map."
 
 ## A mod that plays along.
 class Friend extends RefCounted:

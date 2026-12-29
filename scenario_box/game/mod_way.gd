@@ -2,7 +2,7 @@ extends RefCounted
 ## The way between windows and battle (online/way_battle.gd, way_window.gd) for mods that play along (companions.gd). A mod's part in a
 ## window asks its own part in the battle and gets one answer, and reads what that part has put on boards. The Box puts `mod.<id>.` in
 ## front of every name, so no mod can speak for another one or for the Box. It also fetches from each window what belongs into a save.
-## Both ends are in here, because in one process the same object of a mod is both. Knows neither the game nor Steam. Used by nobody yet.
+## Both ends are in here, because in one process the same object of a mod is both. Knows neither the game nor Steam.
 
 const PART := "mod"
 const OURS := "mods"                 # requests of this file itself

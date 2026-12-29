@@ -135,7 +135,7 @@ func travel(id: String, scenario: String, carry := {}) -> String:
 		return "No battle is running in which \"%s\" plays along." % id.left(60)
 	if _going:
 		return "The way to another map has begun already."
-	var why: String = battle.why_not_to(scenario)
+	var why: String = battle.why_not_to(scenario, carry)
 	if why == "":
 		why = _saves.why_not_plain(carry)
 	if why == "":

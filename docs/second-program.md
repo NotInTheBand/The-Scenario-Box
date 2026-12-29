@@ -36,7 +36,7 @@ If the second program breaks down in the middle, the window goes back to the mai
 ## What stays in one program for now
 
 - Tries from the editor, because what is open there may not be in a file yet
-- Scenarios with mods that play along. `who_needs_one_program` in `companions.gd` names the one that needs it, and our notes say so. One that can do without a window stays in one program, too, until the way over there is handed to it
+- Scenarios with mods that play along. `who_needs_one_program` in `companions.gd` names the one that needs it, and our notes say so. It needs `can_be_apart` and, as every mod with code, `"battle_process": "works"` in its `mod.json` (`docs/companions.md`, "In a program of its own"). With others in the match it stays in one program always
 - From Gods Eye View: an AI commander, and keeping what was built as a scenario of one's own
 
 ## Gods Eye View

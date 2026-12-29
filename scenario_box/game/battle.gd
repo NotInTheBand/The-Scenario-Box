@@ -55,6 +55,7 @@ const SUPPLY_WORDS := ["low_ammo", "resupply", "revive"]
 const BUILDING_WORDS := ["ruined", "collapse"]
 const MINE_WORDS := ["lay_mines"]
 const PUT_WORDS := ["put"]
+const MOST_FAR := 256 * 1024         # letters that a mod may take along to the next map, if they have to go over the line to the window first
 const MOST_WAITED := 40            # triggers that never ran of which the maker hears why
 const PEOPLE_WORDS := ["skill", "temper", "leader", "protected", "sign", "protect", "surrender", "kill"]
 
@@ -361,8 +362,8 @@ func _may_be_apart() -> bool:
 	if who != "":
 		log_line.emit("The mod \"%s\" keeps this battle in one program." % who.left(40))
 		return false
-	# A mod that can do without a window isn't handed the way over there yet.
-	return _s.get("with_mods", {}).is_empty() and second.missing().is_empty()
+	# Only alone. In a match the mods talk with the others from the host's window, and nobody has moved that yet.
+	return (_s.get("with_mods", {}).is_empty() or not _start.get("others") is Array) and second.missing().is_empty()
 
 
 # What the second program needs to know. It reads the pack anew.
@@ -426,6 +427,7 @@ func _hear_apart(message: Dictionary) -> void:
 
 func _leave_apart(then: String) -> void:
 	_then = then
+	companions.left()                # while their parts over there can still hear it
 	field.close_pause_menu()
 	get_tree().paused = false
 	_far.leave()
@@ -439,10 +441,16 @@ func _far_told(message: Dictionary) -> void:
 			return field.look_at(Vector3(message.spot[0], message.spot[1], message.spot[2]))
 		"ready":
 			_keys.begin_hands(field)
+			_mods_beside()
 		"continued":               # out of a save: the player looks around first
 			get_tree().paused = true
 			if not field.open_pause_menu():
 				get_tree().paused = false
+			_mods_beside()
+		"mod_saves":               # a mod over there reached a point at which it wants that
+			return companions.wants_save.emit()
+		"mod_goes":
+			return companions.wants_to_go.emit(message.to)
 		"problem":
 			# It couldn't be set up over there. The window goes back to the menu first, as in `_give_up`.
 			_more_to_play = {"m": "problem", "text": message.get("text", ""), "found": message.get("found", [])}
@@ -455,10 +463,26 @@ func _far_told(message: Dictionary) -> void:
 			_far.hear({"m": "music_ran", "t": message.t, "seconds": ran})
 
 
+# Other mods have their part in the battle over there, and theirs in the window here, as in the window of somebody who joined a friend.
+# They hear of it once their part over there has said yes, so whatever they ask finds somebody.
+func _mods_beside() -> void:
+	var ids: Array = companions.wanted(_s).keys()
+	if ids.is_empty():
+		return
+	if companions.carrier != null:
+		companions.carrier.begin(ids, true)
+	var about := _about()
+	for other in ["carried", "clock"]:       # those are for the battle over there
+		about.erase(other)
+	for text in await companions.guest_ready(_s, about):
+		log_line.emit(text)
+
+
 # `why`: in the game's words, "" if the player left by a button of ours.
 func _far_left(why: String) -> void:
 	is_ = Is.LEAVING
 	_run += 1
+	companions.left()
 	_keys.end()
 	get_tree().paused = false
 	await _wait_for_menu()
@@ -763,15 +787,17 @@ func _way_alone() -> void:
 
 func _about() -> Dictionary:
 	return {"scenario": str(_start.get("scenario", "")), "seat": own_seat(), "seats": [own_seat()] + others_there(), "difficulty": str(_picked().get("difficulty", "normal")), "clock": _clock,
-		"players": 1 + (_start.others.size() if _start.get("others") is Array else 0), "test": _start.get("test") == true, "carried": _start.get("carry", {})}
+		"players": 1 + (_start.others.size() if _start.get("others") is Array else 0), "test": _start.get("test") == true, "window": not _is_second, "leader": true, "carried": _start.get("carry", {})}
 
 
 ## Why the battle can't go over to this scenario of the same pack, or "".
-func why_not_to(scenario_: String) -> String:
+func why_not_to(scenario_: String, carry := {}) -> String:
 	if is_ != Is.RUNNING or _adopted:
 		return "No battle of a scenario is running."
 	if _start.get("test") == true:
 		return "A try from the editor stays in its own scenario."
+	if _is_second and JSON.stringify(carry).length() > MOST_FAR:
+		return "It is too much to take along: at most %d letters from a battle in a program of its own." % MOST_FAR
 	return "" if _reader.scenarios.has(scenario_) else "This pack has no scenario \"%s\"." % scenario_.left(60)
 
 
@@ -3134,6 +3160,8 @@ func _give_up(text: String) -> void:
 	is_ = Is.LEAVING
 	_run += 1
 	_let_go_of_engine()
+	if _is_second:                   # the window has to hear why before the line to it is gone. Then it leaves, and that ends this program
+		return _problem(text)
 	land.give_back()
 	field.leave()
 	await _wait_for_menu()

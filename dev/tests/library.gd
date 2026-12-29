@@ -832,6 +832,27 @@ func test_no_best_time_after_losing() -> void:
 		same([all[0].progress.times, all[0].progress.get("best")], [2 if won else 1, 100.0 if won else null], "after a %s" % ("victory" if won else "defeat"))
 
 
+# A win with help from above counts, but its time is never a best one, on the closing screen or on the page.
+func test_helped_wins_have_no_best_time() -> void:
+	var pack := HOME.replace("scenario_box/", "") + "dev/tests/night_bridge"
+	var lib := library()
+	var reader = lib.reader_for(pack)
+	var shown := func() -> Array:
+		var on_page: Dictionary = library().entries([{"folder": pack, "name": "Night Bridge"}], []).filter(func(e): return e.scenario == "bridge")[0].progress
+		return [on_page.won, on_page.get("best")]
+	check(not lib.record("night_bridge", "bridge", reader, "won", true, 80.0, true).has("best"), "the first win, with help: no best time")
+	lib.remember("night_bridge", "bridge", "won", true, 80.0, "", true)
+	same(shown.call(), [true, null], "what the page says after it")
+	check(not lib.record("night_bridge", "bridge", reader, "lost", false, 50.0).has("best"), "nor is there one after the next defeat")
+	var own: Dictionary = lib.record("night_bridge", "bridge", reader, "won", true, 120.0)
+	same([own.get("best"), own.new_best, own.has("before")], [120.0, false, false], "the first win of one's own, although it is slower")
+	lib.remember("night_bridge", "bridge", "won", true, 120.0)
+	var again: Dictionary = lib.record("night_bridge", "bridge", reader, "won", true, 60.0, true)
+	same([again.get("best"), again.new_best], [120.0, false], "help doesn't beat it")
+	lib.remember("night_bridge", "bridge", "won", true, 60.0, "", true)
+	same(shown.call(), [true, 120.0], "and the page agrees")
+
+
 func test_next_mission() -> void:
 	var lib := library()
 	var pack := HOME.replace("scenario_box/", "") + "dev/tests/night_bridge"

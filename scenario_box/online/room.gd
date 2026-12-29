@@ -875,8 +875,8 @@ func eye_rights(who := 0) -> Dictionary:
 		var why := "Only the host can use Gods Eye View."
 		if others_too:
 			why = "They aren't in this battle." if role == "host" and not who in in_battle() else eye.why_not(_in_it() if role == "host" else {who: name_of(who)}, who)
-		return {"why": why, "may": eye.granted(who) if why == "" else [], "can_ask": false}
-	return {"why": eye.why_not(_in_it()), "may": eye.granted(), "can_ask": eye.in_match() in ["", "off"], "can_ask_more": eye.in_match() == "on"}
+		return {"why": why, "may": eye.granted(who) if why == "" else [], "of_role": _own_eye(seat_of(who)) if others_too else [], "can_ask": false}
+	return {"why": eye.why_not(_in_it()), "may": eye.granted(), "of_role": _own_eye(seat_of(who)) if others_too else [], "can_ask": eye.in_match() in ["", "off"], "can_ask_more": eye.in_match() == "on"}
 
 
 ## Whether this match has it now, whoever it is that uses it.

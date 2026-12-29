@@ -59,10 +59,11 @@ func now(who := 0) -> Dictionary:
 		out.alone = false
 		var there: Dictionary = online.eye_rights(who)
 		out.why = there.why
-		out.can_ask = there.can_ask and not may.is_empty()
+		out.can_ask = there.can_ask and not (may.is_empty() and there.get("of_role", []).is_empty())
 		agreed = "commander" in there.may
 		can_ask = not agreed and there.get("can_ask_more", false) and "units" in may and "control" in may
-		may = PARTS.filter(func(p): return p in there.may)      # a role can have more than the scenario lets the host do
+		var maker: Array = there.get("of_role", [])             # a role made for it can have more than the scenario lets the host do
+		may = (may if maker.is_empty() else maker).filter(func(p): return p in there.may)
 	elif who != 0:
 		out.why = "Nobody else is in this battle."
 	elif not alone.call():

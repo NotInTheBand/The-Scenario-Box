@@ -948,7 +948,7 @@ func test_eye_for_a_player() -> void:
 	is_true(eye_of(h, "Ines") != {} and not eye_of(h, "Ines").on, "the host sees who else could have it")
 	o.room.set_ready(true, true); i.room.set_ready(true, true); pass_time(1.0)
 	begin_all(all_)
-	is_true(h.room.eye_rights(2) == {"why": "", "may": ["units", "control"], "can_ask": false} and h.room.eye_rights(3).may == [] and h.room.eye_rights(3).why != "", "in the battle they have it, and nobody else: %s" % [h.room.eye_rights(3)])
+	is_true(h.room.eye_rights(2) == {"why": "", "may": ["units", "control"], "of_role": [], "can_ask": false} and h.room.eye_rights(3).may == [] and h.room.eye_rights(3).why != "", "in the battle they have it, and nobody else: %s" % [h.room.eye_rights(3)])
 	is_true(o.room.eye_rights().why == "" and i.room.eye_rights().why != "" and h.room.eye_rights(77).why != "", "their own window knows that, too")
 	h.room.give_eye(number_in(h, "Oskar"), false)
 	is_true(h.room.eye_rights(2).may == [] and "taken" in h.room.eye_rights(2).why, "taken back, it is gone at once"); pass_time(1.0)

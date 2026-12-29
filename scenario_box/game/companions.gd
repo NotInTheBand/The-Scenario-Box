@@ -6,6 +6,7 @@ extends RefCounted
 ## A companion is somebody else's code. It can be gone at any time, and it may answer with anything.
 
 signal closed                        # the Box is switched off or reloaded. A new door says HERE when it is back
+signal _gathered
 signal wants_save                    # a companion reached a point at which it wants the battle saved
 
 const CONNECT := "scenario_box_connect"
@@ -22,6 +23,7 @@ var _in := {}                        # those who heard that a battle is there ->
 var _next := 1                       # the next number for a man
 var _ready_now := {}                 # id -> true: it has said yes to this battle, so it may talk with the other computers
 var carrier                          # online/carrier.gd, while there can be a match
+var way                              # mod_way.gd, while the way between windows and battle is on. Whoever sets it calls its `tick`
 
 
 func setup(battle_: Node) -> void:
@@ -45,6 +47,7 @@ func close() -> void:
 	left()
 	_all = {}
 	carrier = null                       # it knows us, too, and otherwise neither would ever go
+	way = null
 	battle = null
 	closed.emit()
 
@@ -159,7 +162,92 @@ func names() -> Dictionary:
 	return carrier.names.call() if is_open() and carrier != null and carrier.names.is_valid() else {}
 
 
+# --- For companions: between a window and the battle -------------------------------------------
+# The window is where somebody sees and presses, the battle is where it is decided. They may be one program, two, or two computers, and
+# a mod doesn't have to know. Its part in a window asks, its part in the battle answers and shows things on boards.
+
+## Whether requests and boards can be used in this battle.
+func has_way() -> bool:
+	return is_open() and way != null
+
+
+## In a window: asks the mod's `asked(who, verb, with, ticket)` where the battle is. `done(answer)` comes exactly once, never at once.
+func ask(id: String, verb: String, with := {}, done := Callable()) -> void:
+	if has_way():
+		way.ask(id, verb, with, done)
+	elif done.is_valid():
+		done.call_deferred({"ok": false, "code": "no_door", "why": "Requests can't be used in this battle."})
+
+
+## In a window: keeps this board up to date here, or no longer.
+func want(id: String, board_: String, on := true) -> void:
+	if has_way():
+		way.want(id, board_, on)
+
+
+## In a window: what lies on the board, as last heard. {} if there is nothing.
+func board(id: String, board_: String) -> Dictionary:
+	return way.board(id, board_) if has_way() else {}
+
+
+## In the battle: a board of this mod. `about`: "from": (who) -> {key: {field: value}}, "may": (who) -> bool, "every": seconds.
+func put_board(id: String, board_: String, about: Dictionary) -> bool:
+	return has_way() and way.put_board(id, board_, about)
+
+
+## In the battle: something on the board has changed.
+func look_soon(id: String, board_: String) -> void:
+	if has_way():
+		way.look_soon(id, board_)
+
+
+## In the battle: something happened once. `to`: a number from `who`, a role, a side or "everyone". They hear `heard(what, with)`.
+func tell_all(id: String, to, what: String, with := {}) -> void:
+	if has_way():
+		way.tell(id, to, what, with)
+
+
+## In the battle: for an `asked` that gave null.
+func answer(ticket: Dictionary, said: Dictionary) -> void:
+	if has_way():
+		way.answer(ticket, said)
+
+
 # --- For the battle ----------------------------------------------------------------------------
+
+## The mod that keeps this scenario in one program, or "": it hasn't said that its part in the battle does without a window.
+func who_needs_one_program(s: Dictionary) -> String:
+	for id in wanted(s):
+		var one = _all.get(id)
+		if not _is_there(one) or not one.has_method("can_be_apart") or not is_same(one.can_be_apart(), true):
+			return id
+	return ""
+
+
+## What each window's part of a mod keeps, role -> {id: state}. Waits for them, two seconds at most.
+func window_parts() -> Dictionary:
+	if not has_way():
+		return {}
+	var got := []
+	way.gather(func(parts: Dictionary) -> void:
+		got.append(parts)
+		_gathered.emit())
+	while got.is_empty():
+		await _gathered
+	return got[0]
+
+
+# What this window had kept for the save from which the battle goes on.
+func _give_back() -> void:
+	if not has_way() or _ready_now.is_empty():
+		return
+	var asked_in := _in
+	way.fetch(func(parts: Dictionary) -> void:
+		if is_same(asked_in, _in):           # still the same battle
+			for id in parts:
+				if can_talk(id):
+					_call(id, "window_back", [parts[id]]))
+
 
 ## The men and vehicles of a battle that was loaded: whoever comes later gets a number that nobody has.
 func know(units: Array) -> void:
@@ -174,11 +262,13 @@ func why_missing(s: Dictionary) -> String:
 
 
 ## Everybody stands, and the clock hasn't begun. `states`: what each handed over for the save from which it goes on, or {}.
-## Gives why it can't begin, or "".
-func ready(s: Dictionary, about: Dictionary, states := {}) -> String:
+## `parts`: what their windows had kept (`window_parts`). Gives why it can't begin, or "".
+func ready(s: Dictionary, about: Dictionary, states := {}, parts := {}) -> String:
 	var mods := wanted(s)
 	_in = {}
 	_ready_now = {}
+	if way != null:
+		way.begin(mods.keys(), parts)
 	for id in mods:
 		var one = _all.get(id)
 		if not _is_there(one):
@@ -193,6 +283,7 @@ func ready(s: Dictionary, about: Dictionary, states := {}) -> String:
 			return why.left(400)
 		if is_same(_in.get(id), one):
 			_ready_now[id] = true
+	_give_back()
 	return ""
 
 
@@ -201,6 +292,8 @@ func guest_ready(s: Dictionary, about: Dictionary) -> Array:
 	var out := []
 	var mods := wanted(s)
 	left()
+	if way != null:
+		way.begin(mods.keys())
 	for id in mods:
 		var one = _all.get(id)
 		if not _is_there(one):
@@ -218,12 +311,18 @@ func guest_ready(s: Dictionary, about: Dictionary) -> Array:
 			out.append(why.left(400))
 		else:
 			_ready_now[id] = true
+	_give_back()
 	return out
 
 
 ## Whether it is here and has said yes to this battle.
 func can_talk(id: String) -> bool:
 	return _ready_now.has(id) and _is_there(_in.get(id))
+
+
+## The object of a mod that takes part in this battle, or null. For `object_of` in mod_way.gd.
+func taking_part(id: String) -> Object:
+	return _in[id] if can_talk(id) else null
 
 
 ## From the other computers: `joined`, `came` or `gone`.
@@ -246,6 +345,8 @@ func ended(message: Dictionary) -> void:
 func left() -> void:
 	if carrier != null and not _ready_now.is_empty():
 		carrier.end()                    # so that they hear `gone` before it is over
+	if way != null:
+		way.end()
 	var were := _in
 	_in = {}
 	_ready_now = {}

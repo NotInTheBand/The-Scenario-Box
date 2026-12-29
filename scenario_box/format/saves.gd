@@ -18,7 +18,7 @@ const PLACES := 5              # saves of one scenario. Each can take some 25 MB
 const MOST_SEATS := 64         # in a note
 const MOST_LISTED := 1000      # notes that are looked at for the list of all saves
 ## Besides PARTS a story may have "above": what Gods Eye View remembers (`save` in gods_eye/mode.gd), and "states": what other mods
-## handed over (`states` in game/companions.gd), id -> plain data.
+## handed over (`states` in game/companions.gd), id -> plain data. "windows" is what their windows kept, role -> {id: plain data}.
 ## What `start` said and a battle needs again.
 const START := ["scenario", "seat", "campaign", "mission", "remember", "chosen", "gone"]
 ## What a maker may change in a scenario without making a save useless: only words, and what is worked out from them.
@@ -170,6 +170,17 @@ static func _odd(x: Variant, at: String, deep: int, left: Array) -> String:
 
 static func _are_states(states: Variant) -> bool:
 	return states is Dictionary and states.keys().all(func(id): return id is String and states[id] is Dictionary)
+
+
+## What the windows of other mods had kept, without whatever is damaged: only how a window looked is lost with it.
+static func windows_of(story: Dictionary) -> Dictionary:
+	var out := {}
+	var windows = story.get("windows")
+	if windows is Dictionary:
+		for seat in windows:
+			if seat is String and _are_states(windows[seat]):
+				out[seat] = windows[seat]
+	return out
 
 
 # --- Saves in notes ----------------------------------------------------------------------------

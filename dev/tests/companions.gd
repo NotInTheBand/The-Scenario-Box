@@ -322,6 +322,85 @@ func test_talking() -> void:
 	check(not box.send("zoo", 0, x) and box.players("zoo") == [], "closed")
 
 
+## A mod with a half in the window and one in the battle.
+class Halves extends RefCounted:
+	var box
+	var back := []
+	var apart: Variant = true
+	func can_be_apart() -> Variant: return apart
+	func battle_ready(_about: Dictionary) -> String:
+		box.put_board("dead_end", "bags", {"from": func(who): return {"mine": {"seat": who.seat}}})
+		return ""
+	func asked(who: Dictionary, verb: String, _with: Dictionary, _ticket: Dictionary) -> Variant:
+		return {"ok": true, "verb": verb, "seat": who.seat}
+	func heard(what: String, with: Dictionary) -> void: back.append([what, with])
+	func window_save() -> Variant: return {"page": 3.5}
+	func window_back(kept: Dictionary) -> void: back.append(["back", kept])
+
+
+func test_window_and_battle() -> void:
+	var mod := Halves.new()
+	mod.box = box
+	box.join("dead_end", mod)
+	var s := {"with_mods": {"dead_end": {}}}
+	var got := []
+	check(not box.has_way() and not box.put_board("dead_end", "x", {}) and box.board("dead_end", "x") == {} and await box.window_parts() == {}, "without a way nothing happens")
+	box.ask("dead_end", "buy", {}, func(a): got.append(a))
+	check(got.is_empty(), "no answer in the middle")
+	await process_frame
+	check(got.size() == 1 and got[0].code == "no_door", "but a no")
+	var line = load(HOME + "online/way_line.gd")
+	var end = load(HOME + "online/way_battle.gd").new()
+	end.line_script = line
+	end.who_is = func(_id, _own): return {"seat": "medic", "side": "blue", "name": "Kim", "leader": true}
+	end.begin()
+	var window = load(HOME + "online/way_window.gd").new()
+	window.line_script = line
+	window.begin(end)
+	var way = load(HOME + "game/mod_way.gd").new()
+	way.battle = end
+	way.window = window
+	way.object_of = box.taking_part
+	way.why_not = saves.why_not_plain
+	box.way = way
+	var go := func() -> void:
+		for i in 20:
+			end.tick(0.05); window.tick(0.05); way.tick(0.05)
+	check(await box.ready(s, {}, {}, {"medic": {"dead_end": {"page": 2.5}}, "scout": {"dead_end": {"page": 9}}}) == "", "ready")
+	box.want("dead_end", "bags")
+	box.ask("dead_end", "buy", {}, func(a): got.append(a))
+	go.call()
+	check(got.size() == 2 and got[1] == {"ok": true, "verb": "buy", "seat": "medic"}, "asked and answered")
+	check(box.board("dead_end", "bags") == {"mine": {"seat": "medic"}}, "a board from battle_ready")
+	check(mod.back == [["back", {"page": 2.5}]], "the window gets back its own part, once: %s" % [mod.back])
+	box.tell_all("dead_end", "medic", "sold", {"n": 1.5})
+	go.call()
+	check(mod.back[-1] == ["sold", {"n": 1.5}], "news")
+	go.call_deferred()
+	var parts: Dictionary = await box.window_parts()
+	check(parts == {"medic": {"dead_end": {"page": 3.5}}, "scout": {"dead_end": {"page": 9}}}, "for the save, and who isn't there keeps theirs: %s" % [parts])
+	box.left()
+	box.ask("dead_end", "buy", {}, func(a): got.append(a))
+	go.call()
+	check(got.size() == 3 and got[2].code == "over", "after the battle")
+	check(box.who_needs_one_program(s) == "" and box.who_needs_one_program({}) == "", "it can be apart")
+	for x in [false, "yes", null, 1]:
+		mod.apart = x
+		check(box.who_needs_one_program(s) == "dead_end", "only a clear yes counts")
+	box.join("dead_end2", Friend.new())
+	check(box.who_needs_one_program({"with_mods": {"dead_end2": {}}}) == "dead_end2" and box.who_needs_one_program({"with_mods": {"gone": {}}}) == "gone", "whoever says nothing stays in one program")
+	box.close()
+	check(box.way == null, "closed")
+	mod.box = null
+	window.end()
+	end.end()
+
+
+func test_windows_in_a_save() -> void:
+	check(saves.windows_of({}) == {} and saves.windows_of({"windows": 5}) == {}, "older and damaged saves")
+	check(saves.windows_of({"windows": {"medic": {"a": {"x": 1}}, "scout": {"a": 3}, 4: {}, "lead": []}}) == {"medic": {"a": {"x": 1}}}, "only what is whole")
+
+
 func test_the_checker() -> void:
 	for x in [[{}, 0], [{"with_mods": {"dead_end": {}}, "saved_as": "notes"}, 0], [{"saved_as": "battle"}, 0], [{"saved_as": "flash"}, 1], [{"saved_as": 5}, 1], [{"colours": "by_side"}, 0], [{"colours": "red"}, 1], [{"colours": []}, 1], [{"with_mods": []}, 1],
 			[{"with_mods": {"../x": {}}}, 1], [{"with_mods": {"a": 5}}, 1], [{"with_mods": {"a": {"b": "x".repeat(70000)}}}, 1], [{"with_mods": {"a": {"b": range(6000)}}}, 1],

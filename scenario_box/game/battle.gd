@@ -126,6 +126,7 @@ var _loads := false              # because we asked for it
 var _held = null                 # while the player's own loading goes on: why the story can't, told once it is over
 var _saving := false
 var _noted := {}                 # the save in notes from which this battle goes on
+var _windows := {}                # what the windows of other mods had kept for the last save (`window_parts` in companions.gd)
 var _note_in := 0.0              # real seconds until the story is noted anew, because the host changed something in a pause. 0: it's up to date
 var _keys                        # aside.gd: the game's own keys rest while the briefing is read
 var _run := 0                    # rises with every start and every leave, so that a late step of an old one stops
@@ -521,7 +522,8 @@ func _set_up(run: int) -> void:
 	if not _noted.is_empty() and not _engine.is_whole(from.engine):
 		await _give_up("The story in this save is damaged.")
 		return
-	var why: String = await companions.ready(_s, _about(), _noted.get("states", {}))
+	_windows = saves.windows_of(_noted)
+	var why: String = await companions.ready(_s, _about(), _noted.get("states", {}), _windows)
 	if run != _run:
 		return
 	if why != "":
@@ -1245,7 +1247,10 @@ func save(place: String) -> void:
 		for i in 2:                  # so that everybody hears that the battle stands still
 			await get_tree().process_frame
 	var why := "The battle is over."
+	var windows: Dictionary = await companions.window_parts() if run == _run else {}
 	if run == _run and is_ == Is.RUNNING:
+		if companions.has_way():
+			_windows = windows
 		var handed: Dictionary = companions.states(_s)
 		if handed.why != "":
 			why = handed.why
@@ -1275,7 +1280,7 @@ func _write_notes(place: String, states: Dictionary) -> String:
 	if live is Dictionary and live.values().any(func(x): return (x is Dictionary or x is Array) and not x.is_empty()):
 		return "The battle was changed in Gods Eye View, and this scenario can't be saved with that."
 	return saves.write_notes({"id": str(_start.get("id", "")), "title": _reader.words(_s.get("title", _s.name)), "print": saves.print_of(_written), "start": _start_to_save(),
-		"clock": _clock, "from": _moment(engine), "states": states, "seats": engine.seats.keys().filter(func(n): return engine.seats[n] == "player")}, place)
+		"clock": _clock, "from": _moment(engine), "states": states, "windows": _windows, "seats": engine.seats.keys().filter(func(n): return engine.seats[n] == "player")}, place)
 
 
 # This moment in the shape that `moment` in story/dry_run.gd gives.
@@ -1323,6 +1328,8 @@ func _note_story(handed := {}) -> Dictionary:
 			story["lacks"] = handed.why
 		elif not handed.states.is_empty():
 			story["states"] = handed.states
+		if not _windows.is_empty():
+			story["windows"] = _windows
 		for p in _people:
 			if is_instance_valid(_people[p]):
 				_people[p].set_meta(&"scenario_person", p)
@@ -1559,7 +1566,8 @@ func _take_over(story: Dictionary) -> String:
 	if story.has("lacks"):
 		return str(story.lacks).left(400)
 	var run := _run
-	why = await companions.ready(_s, _about(), story.get("states", {}))
+	_windows = saves.windows_of(story)
+	why = await companions.ready(_s, _about(), story.get("states", {}), _windows)
 	if run != _run:
 		return ""                    # the player has left meanwhile
 	if why != "":

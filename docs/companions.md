@@ -131,3 +131,72 @@ func came(who, bytes):
 - **Don't send what a player mustn't see.** Whatever reaches their computer can be read there.
 - The game's own recording of a match also has what mods send. So send no names and nothing else that is private.
 - The Box checks from whom something comes, how large it is and how much comes. It doesn't look inside.
+
+## Between your window and the battle
+
+**Not switched on yet.** This comes with the update after 0.1.0. Until then `has_way()` is false or missing. Tried outside the game only (December 2026).
+
+A battle can run in the program with the window, in a second program on the same PC, or on a friend's PC. So that you needn't know which, split your mod in two halves:
+
+- **The battle's half** decides: who has what, what it costs, who may do it. It is the object that got `battle_ready`.
+- **The window's half** shows and asks. It draws only from boards and never changes anything itself, also at the host.
+
+In one program both halves are the same object. In two, the window beside the battle hears `guest_ready` like a guest's, with `about.leader` as `true`, and the battle's half gets `about.window` as `false`: it has nothing to draw on.
+
+```gdscript
+# The battle's half
+func battle_ready(_about):
+	box.put_board("my_mod", "bags", {"from": func(who): return {"mine": bags.get(who.seat, {})}})
+	return ""
+
+func asked(who, verb, with, _ticket):
+	if verb != "sell":
+		return {"ok": false, "code": "no", "why": "The shop doesn't know that."}
+	if not may_sell(who.seat, with.get("thing")):       # look at everything first, then change all of it or nothing
+		return {"ok": false, "code": "gone", "why": "You don't have that any more."}
+	sell(who.seat, with.thing)
+	return {"ok": true}
+
+# The window's half
+func show_bags():
+	box.want("my_mod", "bags")
+
+func board_changed(name, _keys):
+	if name == "bags":
+		draw_bags(box.board("my_mod", "bags").get("mine", {}))
+
+func press_sell(thing):
+	box.ask("my_mod", "sell", {"thing": thing}, func(said): if not said.ok: show_line(said.why))
+```
+
+The door has:
+
+| Function | Where | Does |
+| --- | --- | --- |
+| `has_way() -> bool` | both | Whether any of this can be used in this battle |
+| `ask(id, verb, with = {}, done)` | window | Asks the battle's half. `done(answer)` comes exactly once and never at once |
+| `want(id, board, on = true)` | window | Keeps a board up to date here, or no longer |
+| `board(id, board)` | window | What lies on it, as last heard. Only for reading |
+| `put_board(id, board, about)` | battle | `about.from(who)` gives what this person sees, `{key: {field: value}}`. `about.may(who)`: whether they may see it at all. `about.every`: seconds between two looks, 0.25 without it |
+| `look_soon(id, board)` | battle | Something on it has changed. Only what is different is sent |
+| `tell_all(id, to, what, with = {})` | battle | News: something that happened once, for example a shot. `to` is a number from `who.who`, a role, a side, or `"everyone"` |
+| `answer(ticket, said)` | battle | For an `asked` that gave `null` |
+
+And your object can have these functions:
+
+| Function | Where | When |
+| --- | --- | --- |
+| `asked(who, verb, with, ticket)` | battle | A window asks. Give an answer, or `null` and use `answer` later. It may wait (`await`) |
+| `board_changed(board, keys)` | window | A board you want has changed at these keys |
+| `heard(what, with)` | window | News |
+| `window_save() -> Dictionary` | window | What this window wants to have again after a save, such as which page was open. At most 48 KB. It has two seconds. Without it nothing is kept |
+| `window_back(kept)` | window | That, after going on from the save. It goes by the role, and nobody gets somebody else's |
+| `can_be_apart() -> bool` | both | Whether your mod is made for a battle in a program of its own. Without it the answer is no, and battles with your mod stay in one program. Everything works there, too |
+
+- **`who`** is made by the Box and can be believed: `who`, `seat`, `side`, `name`, `leader` and `own` (the window beside the battle). Everything in `with` is a stranger's word. Look at the type, size and range of each value.
+- **Answers** have `ok`. A no has a `code` for your program and a `why` for the player. The Box's own codes: `wrong`, `not_yours`, `gone`, `no`, `busy`, `no_door` (nobody answers this), `lost` (the line broke, look at your board whether it was done) and `over`.
+- **Nothing is done twice,** also if the line breaks in the middle. So do everything of one request within `asked`, a trade between two people for example: both sides of it, or none.
+- **Names** of requests, boards and news are of letters, digits and `_`, and together with the id of your mod at most 75 letters long.
+- **Plain data only,** and numbers come back as decimals: `3` arrives as `3.0`.
+- What somebody who comes later has to know belongs on a board, never in news.
+- `send` and `came` stay as they are, for whatever you want to pack yourself, such as places of many people twenty times a second.

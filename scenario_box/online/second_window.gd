@@ -10,24 +10,24 @@ signal left(why: String)             # the battle is over for this window. "" if
 const SILENCE := 60.0                # seconds until a battle that says nothing at all is given up
 
 var guest                            # joined.gd
-var way                              # way_window.gd
+var joining                          # joining.gd: the way there, and everybody else who uses it
+var way                              # its way_window.gd
 var field
 var log_line := Callable()
 var may_save := false
 
 var _on := false
+var _scenario := {}
 var _silent := 0.0                   # seconds without a word of it at the beginning, -1 once there was one
 var _ours := false                   # we said ourselves that it's over
 
 
-func setup(load_part: Callable, battle) -> bool:
-	var parts := {}
-	for path in ["game/joined.gd", "online/way_window.gd", "online/way_line.gd", "game/wire.gd"]:
-		parts[path] = load_part.call(path)
-		if not parts[path] is GDScript:
-			return false
+func setup(load_part: Callable, battle, joining_) -> bool:
+	var script = load_part.call("game/joined.gd")
+	if not script is GDScript or joining_ == null:
+		return false
 	field = battle.field
-	guest = parts["game/joined.gd"].new()
+	guest = script.new()
 	guest.field = field
 	guest.war = battle.war
 	guest.maps = battle.maps
@@ -35,19 +35,16 @@ func setup(load_part: Callable, battle) -> bool:
 	guest.told.connect(_guest_told)
 	guest.log_line.connect(battle.log_line.emit)
 	add_child(guest)
-	way = parts["online/way_window.gd"].new()
-	way.line_script = parts["online/way_line.gd"]
-	way.wire = parts["game/wire.gd"].new()
-	way.wire.kind = way.wire.WAY
-	way.wire.field = field
-	listen()
+	listen(joining_)
 	return true
 
 
-func listen() -> void:
+func listen(joining_) -> void:
+	joining = joining_
+	way = joining.window
 	way.news.connect(_news)
 	way.hinted.connect(func(what: String, with: Dictionary) -> void:
-		if what == "battle.clock" and with.get("time") is float:
+		if _on and what == "battle.clock" and with.get("time") is float:
 			ticked.emit(with.time))
 
 
@@ -59,6 +56,7 @@ func _ready() -> void:
 func begin(scenario: Dictionary, second) -> void:
 	_on = true
 	_ours = false
+	_scenario = scenario
 	guest.take(scenario, second)
 
 
@@ -67,7 +65,7 @@ func start() -> void:
 	_on = true
 	may_save = false
 	_silent = 0.0
-	way.begin()
+	joining.begin_window(_scenario)
 
 
 func is_on() -> bool:
@@ -105,7 +103,6 @@ func where(what: String, n: String):
 func _process(seconds: float) -> void:
 	if not _on:
 		return
-	way.tick(seconds)
 	if _silent >= 0.0 and _on:
 		_silent += minf(seconds, 1.0)
 		if _silent > SILENCE:
@@ -119,7 +116,8 @@ func _guest_told(message: Dictionary) -> void:
 			start()
 		"left", "problem":
 			_on = false
-			way.end()
+			_scenario = {}
+			joining.end("" if _ours else str(message.get("why", "")))
 			left.emit("" if _ours else str(message.get("why", "")))
 
 

@@ -186,6 +186,8 @@ func before() -> void:
 	check(s.solo.keeps_here().contains("player chose"), "\"Always one\" counts for scenarios, too")
 	se.mode = "auto"
 	se.own = {"scenario_box": "one"}
+	check(s.solo.keeps_here() != "", "one program is what everybody gets who hasn't chosen two")
+	kept.two_programs = true
 	check(s.solo.keeps_here() == "", "with nobody else, a scenario may go to a second program")
 	se.mods["loud"] = {"manifest": {"name": "Loud Mod"}, "dir": "res://nowhere"}
 	check(s.solo.keeps_here().contains("Loud Mod"), "a mod that hasn't said it copes keeps it here")

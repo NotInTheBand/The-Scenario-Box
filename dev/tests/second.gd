@@ -100,19 +100,17 @@ func _pair(reads := true) -> Dictionary:
 	b.me = 2
 	a.other = b
 	b.other = a
-	var line := _load("online/way_line.gd")
 	var battle := Battle.new()
 	battle.reads = reads
 	var there: Node = _load("online/second_battle.gd").new()
-	var ears: RefCounted = _load("online/way_battle.gd").new()
-	ears.line_script = line
-	there.setup(battle, ears, a)
+	var ears: RefCounted = _load("online/joining.gd").new()
+	ears.setup(_load, func(): return a)
+	there.setup(battle, ears)
 	var here: Node = _load("online/second_window.gd").new()
 	here.guest = Guest.new()
-	here.way = _load("online/way_window.gd").new()
-	here.way.line_script = line
-	here.way.wire = b
-	here.listen()
+	var mouth: RefCounted = _load("online/joining.gd").new()
+	mouth.setup(_load, func(): return b)
+	here.listen(mouth)
 	here.log_line = func(text: String) -> void: print("  note: " + text)
 	var out := {"battle": battle, "there": there, "here": here, "told": [], "ticks": [], "wires": [a, b]}
 	here.told.connect(func(m): out.told.append(m))
@@ -123,6 +121,7 @@ func _pair(reads := true) -> Dictionary:
 func _run(p: Dictionary, seconds := 2.0) -> void:
 	for i in int(seconds / 0.05):
 		p.there._process(0.05)
+		p.here.joining.tick(0.05)       # online.gd does it in the game
 		p.here._process(0.05)
 		for w in p.wires:
 			w.arrive()
@@ -130,6 +129,8 @@ func _run(p: Dictionary, seconds := 2.0) -> void:
 
 func _drop(p: Dictionary) -> void:
 	p.here.guest.free()
+	for n in ["there", "here"]:
+		p[n].joining.let_go()
 	for n in ["battle", "there", "here"]:
 		p[n].free()
 	p.wires[0].other = null

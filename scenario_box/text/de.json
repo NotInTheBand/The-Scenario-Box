@@ -207,6 +207,8 @@
   "options.eye_key.Home": "Pos1",
   "options.eye_fewer": "Gods Eye View: weniger Bewegungen",
   "options.eye_fewer.about": "Für große Gefechte auf langsameren PCs: Weit entfernte Soldaten bewegen Arme und Beine seltener, und das ist zu sehen. Wohin sie gehen und wie sie kämpfen, bleibt gleich.",
+  "options.two_programs": "Gefecht in einem zweiten Programm",
+  "options.two_programs.about": "Für Szenarien, die du allein spielst. Große Gefechte können flüssiger aussehen, aber das Laden dauert länger, und Defilade braucht mehr Arbeitsspeicher. Gods Eye View gibt es dann nicht.",
   "options.together": "Zusammen spielen (experimentell)",
   "options.together.about": "Aus: The Scenario Box hält sich von den Lobbys des Spiels fern. Allein geht alles wie vorher. Bist du gerade in einer Lobby, gilt es, sobald du sie verlässt.",
   "options.subtitles": "Untertitel",

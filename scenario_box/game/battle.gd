@@ -80,6 +80,7 @@ var types                        # types.gd: the scenario's own unit types
 var busy := Callable()           # gives a sentence while something else holds the game, or ""
 var wants_second := Callable()   # whether the player wants a battle in a program of its own. Without it: no
 var second                       # second.gd
+var joining := Callable()        # gives online/joining.gd, which begins the way between windows and battle, or null
 var _is_second := false          # this is that program
 var _far: Node                   # second_window.gd, once a battle ran in a second program
 var _then := ""                  # what comes after leaving it
@@ -349,7 +350,7 @@ func _plain_start() -> Dictionary:
 func _go_apart() -> void:
 	if _far == null:
 		_far = load_part.call("online/second_window.gd").new()
-		if not _far.setup(load_part, self):
+		if not _far.setup(load_part, self, joining.call() if joining.is_valid() else null):
 			_far = null
 			await _give_up("A part of The Scenario Box is missing or broken. Install it again.")
 			return

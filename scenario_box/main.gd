@@ -113,8 +113,10 @@ func _mod_init(the_api) -> void:
 	battle.pack_of = _pack_of
 	# One program is what everybody gets for now. The switch is only for tests.
 	var solo: RefCounted = _part("gods_eye/solo.gd").new()
-	solo.setup(null, api, null)
+	solo.setup(null, api, settings)
 	battle.wants_second = func() -> bool: return _part("online/way_switch.gd").ON and solo.keeps_here() == ""
+	screens.two_programs = func() -> bool: return _part("online/way_switch.gd").ON and solo.can_choose()
+	battle.joining = func(): return online.joining if online != null else null
 	battle.said_so_far = screens.said_so_far
 	battle.music_began = screens.music_began
 	walk.may_start = _why_no_walk
@@ -151,6 +153,33 @@ func _run_second() -> void:
 	_begin_second(starter.handed())
 
 
+# Gods Eye View beside the battle, for the player's window (gods_eye/far.gd). Without it everything else works.
+func _add_second_eye(joining: RefCounted, there: Node) -> void:
+	var mode := _part("gods_eye/mode.gd")
+	var here := _part("gods_eye/at_battle.gd")
+	if mode == null or here == null:
+		return
+	settings = _part("settings.gd").new()
+	settings.open()
+	eye = mode.new()
+	eye.without = ["view", "skirmish", "commander"]        # what the player sees, and what is chosen before a battle
+	eye.settings = settings
+	eye.home = api.mod_dir
+	eye.api = api
+	eye.own_side = there._side
+	add_child(eye)
+	var part: RefCounted = here.new()
+	if not eye.setup(_part, battle, words_list) or eye.rights == null or not part.setup(eye, _part):
+		eye.queue_free()
+		eye = null
+		return
+	eye.rights.one_window = true
+	eye.log_line.connect(func(text: String) -> void: api.log_info(text))
+	battle.above = eye.save
+	there.was_helped = func() -> bool: return eye.used
+	joining.add(part)
+
+
 func _look_what_for(_node: Node) -> void:
 	var starter: GDScript = _part("game/second.gd")
 	if not starter.is_early():
@@ -168,13 +197,17 @@ func _begin_second(hand: Dictionary) -> void:
 		return api.log_error("A part of The Scenario Box is missing or broken. Install it again.")
 	battle.log_line.connect(func(text: String) -> void: api.log_info(text))
 	var there: Node = _part("online/second_battle.gd").new()
-	var way: RefCounted = _part("online/way_battle.gd").new()
-	way.line_script = _part("online/way_line.gd")
-	var wire: RefCounted = _part("game/wire.gd").new()
-	wire.kind = wire.WAY
-	wire.field = battle.field
-	there.setup(battle, way, wire)
+	var joining: RefCounted = _part("online/joining.gd").new()
+	joining.log_line = battle.log_line.emit
+	if not joining.setup(_part, func() -> Object:
+			var wire = _part("game/wire.gd").new()
+			wire.kind = wire.WAY
+			wire.field = battle.field
+			return wire):
+		return api.log_error("A part of The Scenario Box is missing or broken. Install it again.")
+	there.setup(battle, joining)
 	add_child(battle)
+	_add_second_eye(joining, there)
 	add_child(there)
 	there.prepare(hand)
 
@@ -590,11 +623,11 @@ func _add_far_eye() -> void:
 
 # From online/joining.gd: this window belongs to a battle now, and doesn't any more.
 func window_begins(_way, scenario: Dictionary) -> void:
-	if not _playing.has("guest"):          # the host's own window has the mode itself
+	if not _is_far():                      # the host's own window has the mode itself
 		return
 	far_eye.begin(scenario)
 	var role: Dictionary = scenario.get("seats", {}).get(str(_playing.get("seat", "")), {})
-	if role.has("gods_eye") and str(role.get("side", "")) == "":
+	if role.has("gods_eye") and str(role.get("side", "")) == "" and _playing.has("guest"):
 		_rise_once_in(scenario)
 
 
@@ -610,9 +643,14 @@ func window_ends(why: String) -> void:
 	far_eye.end(why)
 
 
+# Whether the battle on the screen runs elsewhere: at a friend's, or in the second program.
+func _is_far() -> bool:
+	return _playing.has("guest") or battle.is_ == battle.Is.APART
+
+
 # Gods Eye View as this window has it at the moment, or null.
 func _above() -> Node:
-	return far_eye if far_eye != null and _playing.has("guest") else eye
+	return far_eye if far_eye != null and _is_far() else eye
 
 
 # The switch in the lobby of a normal skirmish.
@@ -658,7 +696,7 @@ func _input(event: InputEvent) -> void:
 	if eye_card != null and eye_card.is_there() and not get_viewport().gui_get_focus_owner() is LineEdit:
 		get_viewport().set_input_as_handled()
 		return eye_card.toggle()
-	if not eye.is_near() and not online.is_guest() or battle.field.pause_menu_is_open():
+	if not eye.is_near() and not online.is_guest() and battle.is_ != battle.Is.APART or battle.field.pause_menu_is_open():
 		return
 	var writes := get_viewport().gui_get_focus_owner()
 	if (writes is LineEdit or writes is TextEdit) and event.keycode in [KEY_HOME, KEY_INSERT]:
@@ -666,7 +704,9 @@ func _input(event: InputEvent) -> void:
 	if _playing.has("guest") and far_eye == null:
 		return screens.tell_briefly(screens.look.say("eye.only_host"))
 	get_viewport().set_input_as_handled()
-	if _playing.has("guest"):
+	if battle.is_ == battle.Is.APART and far_eye == null:
+		return
+	if _is_far():
 		return far_eye.toggle(event.shift_pressed)
 	if not eye.is_open() and eye.rights != null:
 		var may: Dictionary = eye.rights.now()
@@ -1134,6 +1174,9 @@ func _said(message: Dictionary) -> void:
 				_playing["chosen"] = _playing.get("chosen", {}).merged({"difficulty": message.level}, true)
 			if not _said_online(message):
 				battle.hear(message)
+			if message.m == "begin" and _to_above and battle.is_ == battle.Is.APART and far_eye != null:
+				_to_above = false
+				far_eye.open_by_itself()
 
 
 # --- Adding scenarios ------------------------------------------------------------------------------

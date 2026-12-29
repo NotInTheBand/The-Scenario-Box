@@ -8,8 +8,10 @@ const LONG := 330.0                  # seconds for the map and the window, befor
 const CLOCK := 0.1                   # seconds between two words about the time
 
 var battle                           # battle.gd
-var way                              # way_battle.gd
+var joining                          # joining.gd: begins the way and everything that uses it
+var way                              # its way_battle.gd
 var log_line := Callable()
+var was_helped := Callable()         # whether something was changed from above
 
 var _start := {}
 var _good := false                   # the scenario could be read
@@ -21,13 +23,11 @@ var _may_save := false
 var _said := []                      # what the window's pause page shows of the talks, for a save
 
 
-func setup(battle_, way_, wire) -> void:
+func setup(battle_, joining_) -> void:
 	battle = battle_
-	way = way_
-	way.wire = wire
-	# Whoever is connected to this program is its one window: the game lets nobody else in.
-	way.who_is = func(_id, own: bool) -> Dictionary: return {} if own else {"seat": str(_start.get("seat", "")), "side": _side(), "name": "", "leader": true}
-	way.door("battle", _asked)
+	joining = joining_
+	way = joining.battle
+	joining.add(self)
 	way.came.connect(_came)
 	battle.told.connect(_told)
 	battle.ticked.connect(_ticked)
@@ -36,6 +36,16 @@ func setup(battle_, way_, wire) -> void:
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+
+
+# Whoever is connected to this program is its one window: the game lets nobody else in.
+func _who_is(_id, own: bool) -> Dictionary:
+	return {} if own else {"seat": str(_start.get("seat", "")), "side": _side(), "name": "", "leader": true}
+
+
+## From joining.gd.
+func battle_begins(way_, _scenario: Dictionary) -> void:
+	way_.door("battle", _asked)
 
 
 ## Before the game loads the map: what the window handed over (second.gd).
@@ -50,11 +60,11 @@ func _side() -> String:
 
 
 func _process(seconds: float) -> void:
-	way.tick(seconds)
+	joining.tick(seconds)
 	if _here or not battle.second.window_is_in():
 		return
 	_here = true
-	way.begin()
+	joining.begin_battle(battle.scenario(), _who_is, false)
 	if _good:
 		battle.begin_second()
 
@@ -70,6 +80,8 @@ func _told(message: Dictionary) -> void:
 	if message.get("m") == "paused":
 		return                         # the window knows it before we do
 	message = _plain(message)
+	if message.get("m") == "end" and was_helped.is_valid() and was_helped.call():
+		message["helped"] = true
 	if way.windows().is_empty():
 		_kept.append(message)
 	else:

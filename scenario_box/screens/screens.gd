@@ -73,6 +73,7 @@ var _chime: RefCounted
 var _noises: RefCounted          # noises.gd, once somebody talks that way
 var signs_there := Callable()    # gives the Rect2 of signs that aren't ours, so that ours make way
 var marks_there := Callable()    # the same for the game's own signs of units
+var two_programs := Callable()    # whether the player can choose a second program for a battle (gods_eye/solo.gd)
 var in_the_way := Callable()     # a Rect2: DefiladeSE's button, which lies above everything
 var eye_key := "F7"            # the key for Gods Eye View
 var _eye: CanvasLayer          # Gods Eye View with others: the sign, and the question
@@ -193,6 +194,7 @@ func show_options() -> void:
 	_options.look = look
 	_options.settings = settings
 	_options.by_radio = plays_by_radio()
+	_options.two_programs = two_programs.is_valid() and two_programs.call()
 	_options.closed.connect(close_options)
 	_options.report.connect(func() -> void: said.emit({m = "copy_report"}))
 	add_child(_options)

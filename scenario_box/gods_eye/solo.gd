@@ -56,6 +56,8 @@ func keeps_here() -> String:
 		return ""
 	if mode == "one":
 		return "The player chose one program in DefiladeSE."
+	if settings == null or not settings.value("two_programs"):
+		return "One program is what everybody gets who hasn't chosen two."
 	var names := _others(true)
 	return "" if names.is_empty() else "These mods keep it in one program: " + ", ".join(names)
 

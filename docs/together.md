@@ -40,7 +40,7 @@ Short texts that Steam keeps with the lobby and with everybody in it. Strangers 
 | --- | --- |
 | `sbx` | Version of these rules, now `1` |
 | `sbx_id`, `sbx_scenario`, `sbx_title`, `sbx_print` | Pack, scenario, title, and the first 16 letters of the parcel's fingerprint. All scenarios of a pack have the same fingerprint |
-| `sbx_seats`, `sbx_kind` | How many can play (at most 3 for each side, whatever the number of roles), and `versus` or `together` |
+| `sbx_seats`, `sbx_kind` | How many can play (at most 10, whatever the number of roles), and `versus` or `together` |
 | `sbx_about`, `sbx_minutes` | First 300 letters about the scenario, and how long it takes, for the list |
 | `sbx_needs` | The mods the scenario needs or plays with (`with_mods`), such as `winter:57,roads`, with the number of the page on Nexus Mods if it is known. At most 10 mods and 700 letters |
 | `sbx_roles` | For the list: `[["West", ["+Commander Riker", "-Tank platoon"]]]`, `+` for taken. Names cut at 24 letters, 1,500 in all |
@@ -75,10 +75,10 @@ What a role is stands in [format.md](format.md#roles). Players only wish, and th
 - `sbx_cast`: `<the same>|riker=<Steam number>;brings=medic|...`. Behind the number, `!` means that the host gave the role, `*` that the host picked inside of it. `-=<Steam number>` is somebody whom the host left without a role. Everybody checks it against the scenario, because the host is a stranger, too.
 - Whoever comes in and has the Box gets the first free role, on the side with the fewest people, so that nobody has to pick anything and two people start against each other if both sides can be played. A free role goes to whoever wishes for it. A taken one stays with whoever has it, and the host sees the wish.
 - **The host has the last word.** They can give anybody any role (whoever has it gets the other one in exchange), pick inside of it, or leave somebody without one. That stays, whatever the player wishes, until the host lets them pick again or they leave. The player reads what they were given and what they had picked.
-- **Another round:** the host can turn the roles (`turn` in `cast.gd`). With as many people on both sides, or all on one, everybody goes over to the other side. Otherwise everybody gets the next role that somebody has, so that four who play one against three have each been the one after four rounds. With three on each side only the roles within a side turn, because the game has no free seat for the first who goes over. After a match the button stands on top of the host's panel, and whoever has got another role without picking it is told so.
-- Three people can play on a side. More roles are fine, and `if_empty` counts for those without a player.
+- **Another round:** the host can turn the roles (`turn` in `cast.gd`). With as many people on both sides, or all on one, everybody goes over to the other side. Otherwise everybody gets the next role that somebody has, so that four who play one against three have each been the one after four rounds. After a match the button stands on top of the host's panel, and whoever has got another role without picking it is told so.
+- **Up to 10 people play in a match** (`MOST_PLAYERS` in `cast.gd`, the only place for this number), all on one side or in any split. More roles are fine, and `if_empty` counts for those without a player. The lobby holds one more than the scenario has roles, because a host may lead from above without one, but at least 6 and at most 10 (`_places` in `room.gd`).
 - From the start of the match on, the cast stays as it is. So whoever comes back finds their role again, and another round begins with the same roles. Whoever comes in for the first time during a match has none.
-- The game knows nothing of roles. It has three seats a side, and everybody can take one only for themselves. So each Box looks for a free one on the side of its role until it has one (`_sit`). Whoever has none yet when the host starts isn't waited for, and the host is told before.
+- **The role decides the side, not the seat in the game's lobby.** Of those there are only three on each side. So at the start the host's Box says who plays where (`team_for` in `room.gd`), and puts everybody who comes in, also later, on the side of their role (`_put_on_their_sides` in `lobby.gd`). Whoever has no role watches on a side where somebody plays. Each Box still takes a free seat on the side of its role while there is one (`_sit`), so that the game's own pages look right as long as they can. With more than three on a side, the game's own lobby page shows some of them on the other side or without a seat. Only tried in a made-up game (December 2026).
 - `room.gd` hands what was picked to the battle as `chosen`.
 
 ## Gods Eye View
@@ -178,7 +178,7 @@ The window says `find`, `open` (`pack`, `scenario`, `kind`, `eye`: with Gods Eye
 
 ## What isn't there yet
 
-- More than three players a side. The game has no seats for them in this kind of match.
+- More than two sides that people lead, such as everyone for themselves.
 - Coming into a role that is empty or led by the AI while the match runs. `join_late` in a scenario is kept for that.
 - A block of flats that the scenario takes away moves the numbers of the blocks behind it. Whoever comes in late can see an old hit on the wrong block until then.
 - A joined player can choose only the groups they may lead, once the host's list has come (`eye` messages, [gods-eye.md](gods-eye.md)). Without the Box on their computer, or if an update of the game gets in the way, the host takes back orders to locked groups. Between two players of one side nothing takes an order back.

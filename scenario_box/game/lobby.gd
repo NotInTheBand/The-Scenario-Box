@@ -15,19 +15,19 @@ signal failed(why: String)           # opening or joining didn't work
 signal match_is_open                 # to those who joined: the host's map is up, `go_in` leads there
 
 const LABEL := "scenario_box"
-const MOST_SEATS := 6
 const MOST_LISTED := 100
 const NO_ANSWER := 20.0              # seconds until opening a lobby counts as failed
 const LOST := 60.0                   # after that, no answer will come any more
 const NEEDS := {
 	"core/net_lobby.gd": ["i", "link", "lobby", "owner_id", "seats", "members", "state", "lines", "changed", "starting", "ready_to_join", "failed", "_pending", "_on_created",
 		"_on_joined", "_making", "_quick_let_go", "_read_members", "_arbitrate", "set_map_word", "map_word", "take_seat", "seat_of", "set_ready", "is_ready", "can_start", "start",
-		"join", "leave", "invite", "say", "in_lobby", "i_am_owner", "name_of", "joinable_now", "reopen", "side_members", "mode", "side_of", "force_of"],
+		"join", "leave", "invite", "say", "in_lobby", "i_am_owner", "name_of", "joinable_now", "reopen"],
 	"core/steam_link.gd": ["api", "on", "my_id", "my_name", "lobby_created", "create_room", "ask_lobbies", "lobby_data", "set_lobby_data", "member_data", "set_member_data",
-		"member_count", "leave_lobby", "lobby_joined"],
+		"member_count", "leave_lobby", "lobby_joined", "set_member_limit"],
 	"core/lobby_door.gd": ["lets_sit", "at_door", "listed_lock", "listed_out", "kick", "kicked"],
 	"core/net_game.gd": ["_lobby_starting", "_lobby_ready", "_lobby_host_pending", "_lobby_seats_wanted", "_check_schema"],
-	"core/net.gd": ["session", "stop", "my_team", "my_force", "human_sides", "side_forces", "host_versus", "is_client", "is_host", "stage", "Stage"],
+	"core/net.gd": ["session", "stop", "my_team", "my_force", "human_sides", "side_forces", "host_versus", "is_client", "is_host", "stage", "Stage", "clients",
+		"peers_changed"],
 	"core/build_stamp.gd": ["label"],
 	"modes/sandbox_lobby.gd": ["WORD", "SEATS"],
 }
@@ -51,6 +51,9 @@ var _joining := false
 var _join_wait := 0.0             # seconds until Steam should have answered
 var _look_again := 0.0
 var _checked := false
+var _places := 0                     # how many our lobby holds
+var _team_for := Callable()          # during a match of ours, on the host: (Steam number) -> 0 or 1
+var _sides := []                     # and on which sides people play
 
 
 func _ready() -> void:
@@ -149,8 +152,8 @@ func why_not() -> String:
 	return ""
 
 
-## `marks`: what our lobby carries for others to read.
-func open(marks: Dictionary) -> void:
+## `marks`: what our lobby carries for others to read. `places`: how many it holds, the host included.
+func open(marks: Dictionary, places: int) -> void:
 	var why := why_not()
 	if why == "" and not _lb._quick_let_go():
 		why = "Leave the quick match first."
@@ -158,12 +161,13 @@ func open(marks: Dictionary) -> void:
 		failed.emit(why)
 		return
 	_opening = {"marks": marks}
+	_places = places
 	_wait = NO_ANSWER
 	_hold(_link.lobby_created, _lb._on_created)
 	_hold(_link.lobby_joined, _lb._on_joined)
 	_link.lobby_created.connect(_opened)
 	# Search finds this kind of lobby, but Steam shows friends no button for it. So nobody without the Box walks in by it.
-	_link.create_room(MOST_SEATS)
+	_link.create_room(places)
 
 
 func _opened(result: int, id: int) -> void:
@@ -194,6 +198,7 @@ func _opened(result: int, id: int) -> void:
 		failed.emit("The game didn't take the lobby.")
 		return
 	_lb.set_map_word(field.script("modes/sandbox_lobby.gd").WORD, true)
+	_link.set_member_limit(id, _places)      # the kind of game brings a number of its own
 	_link.set_member_data(id, "want", "w1")
 	_lb._read_members()
 	_lb._arbitrate()
@@ -337,6 +342,13 @@ func set_mark(key: String, value: String) -> void:
 		_link.set_lobby_data(ours, key, value)
 
 
+## The host: how many our lobby holds from now on. Nobody has to leave when it holds fewer than before.
+func set_places(places: int) -> void:
+	if i_am_host() and places != _places:
+		_places = places
+		_link.set_member_limit(ours, places)
+
+
 func mark_of(id: int, key: String) -> String:
 	return _link.member_data(ours, id, key) if ours != 0 else ""
 
@@ -401,7 +413,9 @@ func _build() -> String:
 
 ## The host, before the map is loaded. "" if the game agrees, otherwise its reason. Once the map stands, the game opens it
 ## for the others and waits until `others` of them are in, two minutes at most.
-func start_match(others: int) -> String:
+## `team_for`: (Steam number) -> the side on which somebody plays, 0 or 1. It counts for whoever comes later, too, and not
+## the seat in the game's lobby, of which there are only three on a side.
+func start_match(others: int, team_for: Callable) -> String:
 	if not i_am_host():
 		return "Only the host starts."
 	var why: String = _lb.can_start()
@@ -416,12 +430,16 @@ func start_match(others: int) -> String:
 	_connected = true
 	for n in ["my_team", "my_force", "human_sides", "side_forces", "host_versus"]:
 		_before[n] = s.get(n).duplicate() if s.get(n) is Array else s.get(n)
-	var seat: String = _lb.seat_of(me())
-	s.my_team = _lb.side_of(seat)
-	s.my_force = _lb.force_of(seat)
-	s.human_sides = [0, 1].map(func(side: int) -> bool: return _lb.side_members(side).size() > 0)
+	_team_for = team_for
+	_sides = [false, false]
+	for id in _lb.members:
+		_sides[team_for.call(int(id))] = true
+	s.my_team = team_for.call(me())
+	s.my_force = 0
+	s.human_sides = _sides.duplicate()
 	s.side_forces = [1, 1]
-	s.host_versus = _lb.mode() == "PvP"
+	s.host_versus = _sides[0] and _sides[1]
+	s.peers_changed.connect(_put_on_their_sides)
 	net._lobby_seats_wanted = others
 	net._lobby_host_pending = true
 	# Tells the others that the map is being built.
@@ -431,6 +449,22 @@ func start_match(others: int) -> String:
 		_started = false
 		end_match()
 	return why
+
+
+# Everybody who comes into the match plays on the side of their role. Whether they may come in at all is decided by the game
+# alone, and nothing here touches that.
+func _put_on_their_sides() -> void:
+	var s = field.script("core/net.gd").session
+	if not _team_for.is_valid() or s == null or not is_instance_valid(s):
+		return
+	for number in s.clients:
+		var one: Dictionary = s.clients[number]
+		var id := int(one.get("steam_id", 0))
+		if id != 0:
+			one["team"] = _team_for.call(id)
+			one["force"] = 0
+			_sides[one.team] = true
+	s.human_sides = _sides.duplicate()
 
 
 ## Those who joined: whether they are in the battle.
@@ -452,6 +486,7 @@ func end_match() -> void:
 	if not _connected:
 		return
 	_connected = false
+	_team_for = Callable()
 	var before := _before
 	_before = {}
 	if not before.is_empty() and field.game() != null:
@@ -462,6 +497,8 @@ func end_match() -> void:
 	var net: GDScript = field.script("core/net.gd")
 	if net == null or net.session == null or not is_instance_valid(net.session):
 		return
+	if net.session.peers_changed.is_connected(_put_on_their_sides):
+		net.session.peers_changed.disconnect(_put_on_their_sides)
 	if net.is_host() or net.is_client():
 		net.session.stop("The match is over.")
 	for n in before:

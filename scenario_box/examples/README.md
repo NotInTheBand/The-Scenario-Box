@@ -56,7 +56,7 @@ Sgt. Reyk, Cpl. Lind and Cpl. Sima stay dead if they die, and somebody else says
 
 ## For several players
 
-**Playing online with real people hasn't been tried yet.** Up to three people play on each side. Everybody picks a role in the lobby, and most roles have a choice of their own, such as a tank or two carriers. A role that nobody picks goes to another player of the same side, so each of these also starts with fewer people.
+**Playing online with real people hasn't been tried yet.** Everybody picks a role in the lobby, and most roles have a choice of their own, such as a tank or two carriers. A role that nobody picks goes to another player of the same side, so each of these also starts with fewer people.
 
 | Pack | What it is | Worth copying for |
 | --- | --- | --- |

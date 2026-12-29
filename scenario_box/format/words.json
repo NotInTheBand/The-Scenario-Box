@@ -1407,7 +1407,7 @@
     "seats": {
       "about": "In `seats` of a scenario. A seat is a role that a player takes in the lobby: a character, a class, a faction. Only `side` and `name` are needed. Everything else is what players read before they take it. A group belongs to a role with `\"seat\": \"riker\"`, and a role can have several groups.",
       "fields": {
-        "side": {"kind": "side", "says": "Which side the role is on. It has to be led by `players`. At most 6 roles on a side, and the game lets at most 3 people play on it. The others are left to `if_empty`."},
+        "side": {"kind": "side", "says": "Which side the role is on. It has to be led by `players`. All roles may be on one side. At most 10 people play in a match, and `if_empty` says what happens to the other roles."},
         "name": {"kind": "text", "says": "The name of the role."},
         "kind": {"kind": "text", "says": "What sort of role it is, in a word of your own: character, class, faction. Up to 24 letters. Only shown."},
         "about": {"kind": "text", "says": "Who they are and what they are here for. A text, or a list of up to 6 texts, one for each paragraph. Everybody can read the texts of all roles, so don't put a secret here."},
@@ -1746,7 +1746,6 @@
     "mod_data_kb": 64,
     "mod_data_values": 5000,
     "seats": 12,
-    "seats_on_side": 6,
     "kind_letters": 24,
     "role_letters": 300,
     "paragraphs": 6,

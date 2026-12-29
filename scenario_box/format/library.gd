@@ -4,7 +4,6 @@ extends RefCounted
 const MOST_MOD := 65536             # bytes of a mod.json
 const NOT_CHECKED := "It hasn't been checked yet, so nothing of it is used."
 const LEVELS := ["easy", "normal", "hard"]
-const MOST_ON_A_SIDE := 3              # the game has no more places
 const PROGRESS := "user://scenario_box/progress.json"
 const MOST_KEPT := 4 * 1024 * 1024      # bytes of the .json files of all packs that are kept open after their check. In memory they take many times that
 
@@ -530,7 +529,7 @@ func _tell_of_it(e: Dictionary, s: Dictionary, reader) -> void:
 	var roles := []
 	for seat in s.get("seats", {}).values():
 		var side := str(seat.get("side", ""))
-		on[side] = mini(on.get(side, 0) + 1, MOST_ON_A_SIDE)
+		on[side] = on.get(side, 0) + 1
 		var name: String = reader.words(seat.get("name", ""))
 		if name != "" and not roles.any(func(r): return r.name == name and r.side == side.capitalize()):
 			roles.append({"name": name, "side": side.capitalize(), "leads": reader.words(seat.get("troops", ""))})

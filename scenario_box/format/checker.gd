@@ -479,8 +479,6 @@ func _sides_and_seats() -> void:
 		_role(at, seat)
 	for n in sides:
 		var here := seats.keys().filter(func(m): return _is(_entry(seats, m).get("side"), n)).size()
-		if here > r.limit("seats_on_side", 6):
-			_say("error", "seats", "There are %d seats on the side \"%s\", at most %d." % [here, n, r.limit("seats_on_side", 6)])
 		if here == 0 and _against() and n in _led:
 			_say("error", "sides.%s" % n, "This side is led by \"players\", but it has no seat.")
 	if _s.has("join_late"):

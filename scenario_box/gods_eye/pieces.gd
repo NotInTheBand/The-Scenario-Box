@@ -39,11 +39,6 @@ const ALWAYS := {
 const NOTHING := ["", 0, 0.0, false, [], {}, null]
 
 
-## For the board: the picture with `more` in it.
-static func of(picture: Dictionary) -> Dictionary:
-	return cut(picture, picture.get("more", {}))
-
-
 ## `more`: "ids": {group: the match numbers of its men and vehicles}, "needed": [groups that the mission names],
 ## "number_of": ("#412") -> the match number of that man or 0.
 static func cut(picture: Dictionary, more := {}) -> Dictionary:

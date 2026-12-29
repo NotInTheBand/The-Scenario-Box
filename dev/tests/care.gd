@@ -48,11 +48,12 @@ class Battle extends Node:
 	var mines := Part.new()
 	var hand := Part.new()
 	var reins := Part.new()
+	var shades := Part.new()
 	var types := Part.new()
 	var land := Part.new()
 	var maps := Part.new()
 	func _init() -> void:
-		for part in [noticing, people, supplies, buildings, mines, hand, reins, types, land, maps]:
+		for part in [noticing, people, supplies, buildings, mines, hand, reins, shades, types, land, maps]:
 			part.field = field
 
 class Online extends Node:

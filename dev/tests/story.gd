@@ -4315,3 +4315,14 @@ func test_a_goal_that_cannot_fail_any_more() -> void:
 		p.f.men("us", 0)
 		p.f.men("more", 0)
 		same(p.run(15).shown("end").map(func(m): return m.ending), ["lost"], "\"%s\" can't fail any more" % n)
+
+
+## The step `may_lead` opens men to the players just as `owner` hands them over, so the players wait for it.
+func test_men_who_are_opened_later() -> void:
+	for step in [{"may_lead": "more", "on": true}, {"owner": "more", "to": "player"}]:
+		var p := play({"groups": {"more": {"side": "west", "units": ["mg"], "at": "farm", "seat": "two", "owner": "story"}}, "events": {"e": {"when": {"after": "0:40"}, "do": [step]}}}).run(3)
+		p.f.men("us", 0)
+		check(not p.run(60).e.ended(), "they can lead them later: %s" % [step])
+	var shut := play({"groups": {"more": {"side": "west", "units": ["mg"], "at": "farm", "seat": "two", "owner": "story"}}, "events": {"e": {"when": {"after": "0:40"}, "do": [{"may_lead": "more", "on": false}]}}}).run(3)
+	shut.f.men("us", 0)
+	check(shut.run(15).e.ended(), "not if the step shuts them")

@@ -3638,6 +3638,9 @@ func _add_steps(can: Dictionary, steps: Array, fill: Dictionary, under_way: bool
 		elif step.has("owner"):
 			if step.to == "player":
 				can["lead " + ("$" if step.owner.begins_with("$") else step.owner)] = true
+		elif step.has("may_lead"):
+			if step.on:
+				can["lead " + ("$" if step.may_lead.begins_with("$") else step.may_lead)] = true
 		elif step.has("warn"):
 			for n in step.warn:
 				can["warn " + ("$" if n.begins_with("$") else n)] = true

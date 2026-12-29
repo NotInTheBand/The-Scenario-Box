@@ -34,6 +34,8 @@ const AT_HAND := 96.0 * 1024         # bytes at once after a quiet time
 const BOARDS_LEAST := 4.0 * 1024      # bytes in a second that boards get, whatever else is sent
 const SHORT := 0.03                  # seconds. If never less than this waits for the other end, the match needs all of the line
 const LOOK := 0.5                    # seconds for which that has to be so
+const NEW := 48.0 * 1024             # bytes at once for a board that somebody has only just asked for, also while boards make way. A screen waits for it
+const NEW_AGAIN := 1024.0            # and as many of them come back in a second
 const RISE := 3.0 * 1024             # bytes in a second that boards get back for each second in which it isn't so
 
 var number := 0                      # both ends have the same, so that nothing from an older line counts
@@ -64,6 +66,9 @@ var _halved := -INF
 var _may := AT_HAND                  # bytes that may go now, after everything that went
 var _may_first := AT_HAND            # the same for the first lane, which waits for nothing but itself
 var _may_boards := 0.0               # for boards, although nothing is left
+var fresh := false                   # what goes to the boards' lane now belongs to such a board
+
+var _may_new := NEW
 var _boards_rate := INF              # bytes in a second for boards. Less than `rate` while the match is short of line, and for a while after
 var _least := INF                    # the least that waited since the last look
 var _looked := 0.0
@@ -152,7 +157,7 @@ func makes_way() -> bool:
 
 ## What may still go and come, for the next line of the same player. Otherwise each new line would have everything at hand again.
 func left() -> Array:
-	return [_may, _may_first, _may_boards, _may_hear, _boards_rate]
+	return [_may, _may_first, _may_boards, _may_hear, _boards_rate, _may_new]
 
 
 ## `seconds`: since the other line ended.
@@ -161,6 +166,7 @@ func go_on_with(left_: Array, seconds: float) -> void:
 	_may_first = minf(left_[1] + rate * seconds, AT_HAND)
 	_may_boards = minf(left_[2] + BOARDS_LEAST * seconds, BOARDS_LEAST)
 	_boards_rate = left_[4]
+	_may_new = minf(left_[5] + NEW_AGAIN * seconds, NEW)
 	_may_hear = clampf(left_[3] + hears * EXTRA * seconds, 0.0, AT_HAND * EXTRA)
 
 
@@ -188,13 +194,14 @@ func tick(seconds: float) -> void:
 	_may = minf(_may + rate * seconds, AT_HAND if not makes_way() else BOARDS_LEAST)      # or all that was saved up would go at once afterwards
 	_may_first = minf(_may_first + rate * seconds, AT_HAND)
 	_may_boards = minf(_may_boards + (_boards_rate if makes_way() and _may > 0.0 else BOARDS_LEAST) * seconds, BOARDS_LEAST)
+	_may_new = minf(_may_new + NEW_AGAIN * seconds, NEW)
 	_may_hear = minf(_may_hear + hears * EXTRA * seconds, AT_HAND * EXTRA)
 	for lane in [FIRST, BOARDS]:
 		if not _way[lane].is_empty() and quiet < HERE * 3.0 and _clock - _way[lane][0][2] > STUCK:
 			broken = "Something was lost on its way."
 			return
 		var most_on_way: float = ON_WAY if lane == FIRST else _room
-		while not _out[lane].is_empty() and (_may_first > 0.0 if lane == FIRST else maxf(_may if not makes_way() else 0.0, _may_boards) > 0.0) and (_way[lane].is_empty() or _way_bytes[lane] + _out[lane][0][0].size() <= most_on_way):
+		while not _out[lane].is_empty() and (_may_first > 0.0 if lane == FIRST else maxf(_may if not makes_way() else _may_new if fresh else 0.0, _may_boards) > 0.0) and (_way[lane].is_empty() or _way_bytes[lane] + _out[lane][0][0].size() <= most_on_way):
 			_send_piece(lane)
 	_said -= seconds
 	if _news or _said <= 0.0:
@@ -218,6 +225,8 @@ func _send_piece(lane: int) -> void:
 	_next[lane] += 1
 	if lane == FIRST:
 		_may_first -= size + PIECE_HEAD
+	elif makes_way() and fresh and _may_new > 0.0:
+		_may_new -= size + PIECE_HEAD
 	elif _may <= 0.0 or makes_way():
 		_may_boards -= size + PIECE_HEAD
 	spent(size + PIECE_HEAD)

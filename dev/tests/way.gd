@@ -895,6 +895,7 @@ func test_boards_make_way_for_the_match() -> void:
 	var later := []
 	for i in 6: later.append(snappedf(_kb(2.0), 0.1))
 	_check("a field that was set as `t.why` arrives", w.board("eye").a.why != "")
+	var kb_ := 0.0
 	print("  boards: %.1f KB a second, %.1f while the match is short of line, then %.1f, %s" % [free, short, soon, later])
 	_check("they make way", free > 22 and short > 2.5 and short < 5.5)
 	_check("and come back slowly, not at once", soon < 12 and later[0] < 20 and later[5] > 22)
@@ -906,6 +907,21 @@ func test_boards_make_way_for_the_match() -> void:
 	net[1].behind[501] = 0.2
 	_go(1.0)
 	_check("and makes way again", battle._lines[501].line.makes_way())
+	# A screen that has just been opened doesn't wait. Whoever opens it again and again doesn't get more by that.
+	for t in things.values(): t.why = "x"
+	_go(12.0)
+	w.want("eye", false); _go(0.5)
+	w.want("eye")
+	var from := Wire.clock
+	while not w.has_board("eye") and Wire.clock < from + 20.0: _go(STEP)
+	_check("a new board comes at once: %.2f s" % (Wire.clock - from), Wire.clock - from < 1.5 and battle._lines[501].line.makes_way())
+	var at: int = net[1].sent
+	for i in 60:
+		w.want("eye", false); _go(0.25)
+		w.want("eye"); _go(0.25)
+	kb_ = (net[1].sent - at) / 1024.0
+	print("  a board opened in %.2f s; opened 60 times in 30 s: %.0f KB" % [Wire.clock - from - 30.0, kb_])
+	_check("not again and again", kb_ < 48 + 30 * 6)
 	# Whoever comes back over a new line doesn't get more by that
 	net[501].cut(); _go(0.3)
 	net[501].works = true

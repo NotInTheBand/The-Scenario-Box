@@ -678,6 +678,7 @@ func _send_board(l: Dictionary, board: String, now: Dictionary, may: bool) -> vo
 			message[x[0]] = x[1]
 	if not may:
 		message["may"] = false
+	l.line.fresh = w.n < 0               # none of it was ever there in full
 	if not l.line.put(line_script.BOARDS, message):
 		return _note("The board \"%s\" couldn't be sent: no plain data, or too much." % board)
 	w.may = may

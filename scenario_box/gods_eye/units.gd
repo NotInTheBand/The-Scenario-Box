@@ -473,13 +473,13 @@ func act_place(a: Dictionary) -> Dictionary:
 	if entry.owner == "player" and battle.scenario().sides[side].get("led_by") != "players":
 		entry.owner = _owner_for(side)          # nobody plays there
 	for x in ["facing", "players"]:
-		if a.has(x):
+		if a.get(x) != null:
 			entry[x] = a[x]
 	if not entry.has("facing"):
 		var enemy := _nearest_enemy(side, Vector3(spot.at[0], 0.0, spot.at[1]))
 		if enemy != Vector3.INF:
 			entry["facing"] = roundi(fposmod(rad_to_deg(atan2(enemy.x - spot.at[0], spot.at[1] - enemy.z)), 360.0)) % 360
-	if mode.control != null and battle.scenario().sides[side].get("led_by") == "players" and not entry.has("players"):
+	if mode.control != null and battle.scenario().sides[side].get("led_by") == "players" and not a.has("players"):
 		entry["players"] = true
 	if a.get("order") is Dictionary:
 		entry["order"] = a.order

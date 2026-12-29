@@ -1213,6 +1213,12 @@ func test_eye_role_from_above() -> void:
 	god.seats.god.host = true; cast.others_above = true; cast.begin(god, {"west": 0, "east": 1}, "p")
 	cast.look({2: cast.wish("god", {}), 1: ""}, 1, 0.0)
 	is_true(not cast.roles.has("god") and cast.role_of(1) != "" and cast.role_of(2) != "", "one that is the host's is only offered to them: %s" % [cast.roles])
+	# Their view opens by itself only if nobody waits for their orders: with a side, that depends on whose the men are.
+	var held := {"seats": {"god": {"side": "west", "gods_eye": "yes"}, "a": {"side": "west"}, "up": {"gods_eye": "yes"}}, "groups": {"men": {"side": "west", "seat": "a"}, "help": {"side": "west", "owner": "story"}, "they": {"side": "east"}}}
+	is_true(cast.only_from_above(held, "god") and cast.only_from_above(held, "up") and not cast.only_from_above(held, "a"), "a God of the west whose men are all somebody else's is only up there")
+	for own in [{"seat": "god"}, {"owner": "player"}, {"owner": "ai", "players": true}]:
+		held.groups.own = {"side": "west"}.merged(own)
+		is_true(not cast.only_from_above(held, "god"), "but not with men to lead: %s" % own)
 	var eye: RefCounted = part("online/gods_eye.gd").new(); eye.battle = {"shades": ShadesNoted.new()}
 	eye.begin(god, "a"); eye.tick_guest(0.1); var below: int = eye.battle.shades.looks
 	eye.begin(god, "god"); eye.tick_guest(0.1)

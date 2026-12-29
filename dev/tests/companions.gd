@@ -446,7 +446,7 @@ func test_windows_in_a_save() -> void:
 
 
 func test_the_checker() -> void:
-	for x in [[{}, 0], [{"with_mods": {"dead_end": {}}, "saved_as": "notes"}, 0], [{"saved_as": "battle"}, 0], [{"saved_as": "flash"}, 1], [{"saved_as": 5}, 1], [{"colours": "by_side"}, 0], [{"colours": "red"}, 1], [{"colours": []}, 1], [{"with_mods": []}, 1],
+	for x in [[{}, 0], [{"with_mods": {"dead_end": {}}, "saved_as": "notes"}, 0], [{"saved_as": "battle"}, 0], [{"saved_as": "flash"}, 1], [{"saved_as": 5}, 1], [{"colours": "by_side"}, 0], [{"colours": "red"}, 1], [{"colours": []}, 1], [{"losses": false}, 0], [{"losses": true}, 0], [{"losses": "no"}, 1], [{"losses": 0}, 1], [{"with_mods": []}, 1],
 			[{"with_mods": {"../x": {}}}, 1], [{"with_mods": {"a": 5}}, 1], [{"with_mods": {"a": {"b": "x".repeat(70000)}}}, 1], [{"with_mods": {"a": {"b": range(6000)}}}, 1],
 			[{"with_mods": {"a": {}, "b": {}, "c": {}, "d": {}, "e": {}, "f": {}, "g": {}, "h": {}, "i": {}}}, 1]]:
 		var reader: RefCounted = load(HOME + "format/reader.gd").new()

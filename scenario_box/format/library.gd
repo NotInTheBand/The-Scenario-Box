@@ -291,7 +291,8 @@ func remember(id: String, scenario: String, ending: String, won: bool, seconds: 
 			if LEVELS.find(level) > LEVELS.find(p.get("level", "")):
 				p["level"] = level
 			p.best = seconds if not p.won or seconds < float(p.best) and not helped else float(p.best)
-			p.won = true)
+			p.won = true
+			p["won_at"] = p.last)
 
 
 ## An achievement, written down in the moment it is earned, so that it stays also if the battle is left. "new", "" if the player had
@@ -515,6 +516,9 @@ func _entry(place: Dictionary, n: String, s: Dictionary, reader, problems: Array
 	var saved := saved_in(id_of(place.folder), n, reader, has_mistakes)
 	if not saved.is_empty():
 		e["saved"] = saved
+		# Won since then, so hardly anybody wants to go on from there.
+		if p.get("won_at") is float and saved.all.all(func(one: Dictionary) -> bool: return one.made < p.won_at):
+			saved["before_win"] = true
 	return e
 
 
@@ -585,7 +589,8 @@ func _tell_of_it(e: Dictionary, s: Dictionary, reader) -> void:
 
 ## The battles of this scenario that were saved in the middle: {slot, time, changed, count, all}, or {}. The first three are of the
 ## newest one that can go on, or else of the newest. `changed`: the scenario isn't the same any more. `all`: [{slot, time, made, level,
-## changed, people, for_lobby}], the newest first. `for_lobby`: a lobby can be opened from it.
+## changed, people, for_lobby}], the newest first. `for_lobby`: a lobby can be opened from it. The list adds `before_win` if it was won
+## after the last of them.
 func saved_in(id: String, scenario: String, reader, has_mistakes := false) -> Dictionary:
 	var all := []
 	for note in saves.all_of(id, scenario) if saves != null else []:

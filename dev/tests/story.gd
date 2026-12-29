@@ -4476,3 +4476,15 @@ func test_a_side_or_a_person_in_a_blank_can_be_asked_about() -> void:
 		p.f.known = {"captured ben": true, "shot_at ben": true, "notices east ben seen any": {"count": 1, "by": "them", "seen": "us", "at": [1, 1]},
 			"notices east - seen any": {"count": 2, "by": "them", "seen": "us", "at": [1, 1]}}
 		same(marks(p.run(2)), ["captured", "shot", "sees", "sum"], str(way))
+
+
+# When no group set the event off, "it" is empty: not equal to a name, and not yes.
+func test_nobody_isnt_a_group_with_a_name() -> void:
+	var do := [{"if": {"is": "=it == \"us\""}, "then": [{"card": "us"}], "else": [{"card": "not us"}]}, {"if": {"is": "=seen ~= \"them\""}, "then": [{"card": "not them"}], "else": [{"card": "them"}]},
+		{"let": "who", "to": "$it"}, {"if": {"is": "=who"}, "then": [{"card": "somebody"}], "else": [{"card": "nobody"}]}, {"order": "$who", "do": "stop"}]
+	var late := {"any": [{"notices": "us", "what": "them"}, {"after": "0:01"}]}
+	var p := play({"events": {"e": ev(late, do)}}, {}, true)
+	same([marks(p.run(2)), p.orders("order").size()], [["not us", "not them", "nobody"], 0], "the time set it off")
+	p = play({"events": {"e": ev(late, do)}}, {}, true)
+	p.f.known["notices us them seen any"] = {"count": 1, "by": "us", "seen": "them", "at": [1, 1]}
+	same([marks(p.run(2)), p.orders("order").size()], [["us", "them", "somebody"], 1], "a group set it off")

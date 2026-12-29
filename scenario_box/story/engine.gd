@@ -1222,7 +1222,8 @@ func _steer(run: Dictionary, frame: Dictionary, step: Dictionary) -> void:
 		if _is(_fill(step["while"], frame.fill), run):
 			_go_into(run, frame, at, "do", {"while": true, "began": _m.t})
 	elif step.has("let"):
-		frame.fill[step["let"]] = _fill(step.to, frame.fill)
+		var to = _fill(step.to, frame.fill)
+		frame.fill[step["let"]] = "" if to is String and to.begins_with("$") else to      # "$it", and no group set the event off
 		_note(run.event, "let", "%s = %s" % [step["let"], str(frame.fill[step["let"]])])
 	elif step.has("return"):
 		while not run.stack.is_empty() and not run.stack.pop_back()["in"].is_empty():
@@ -1320,7 +1321,10 @@ func _work_out(e: Dictionary, fill: Dictionary):
 		"number", "text", "bool":
 			return e.v
 		"name":
-			return fill[e.v] if fill.has(e.v) else _value(e.v)
+			if fill.has(e.v):
+				return fill[e.v]
+			var known = _value(e.v)
+			return known if known != null else ""      # "it" or "seen", and no group set the event off
 		"minus":
 			return _tidy(-_number_of(_work_out(e.e, fill)))
 		"not":

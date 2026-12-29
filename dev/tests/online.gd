@@ -2348,6 +2348,14 @@ func test_eye_sign_and_reins() -> void:
 	is_true(not a.battle.reins.kept.is_empty() and a.seen.size() == 1, "and it is kept, without a word on the screen")
 	var told := []
 	a.eye.not_yours.connect(func(): told.append(1))
+	a.eye.chooses = func() -> bool: return false
+	a.battle.reins.chosen = true; run_eyes(e, 5.0)
+	is_true(told.is_empty(), "what the game chooses by itself says nothing: %d" % told.size())
+	a.eye.chooses = func() -> bool: return true
+	a.eye.looks_down = func() -> bool: return true
+	a.battle.reins.chosen = true; run_eyes(e, 5.0)
+	is_true(told.is_empty(), "nor a click in Gods Eye View: %d" % told.size())
+	a.eye.looks_down = func() -> bool: return false
 	a.battle.reins.chosen = true; run_eyes(e, 5.0)
 	is_true(told.size() == 1, "whoever clicks on them reads why, once: %d" % told.size())
 	e.battle.off.clear(); run_eyes(e, 3.0); a.battle.reins.kept.clear(); run_eyes(e, 1.0)

@@ -3,7 +3,7 @@ extends Control
 
 signal closed
 
-const KEYS := ["move", "look", "wheel", "choose", "box", "order", "queue", "orders", "place", "turn", "drag", "undo", "copy", "sets", "remove", "lock", "go", "fight", "around", "search", "corner", "second", "hide", "pause", "enter", "back"]
+const KEYS := ["move", "look", "wheel", "choose", "box", "order", "queue", "orders", "place", "turn", "drag", "undo", "copy", "sets", "remove", "lock", "go", "fight", "around", "search", "corner", "second", "hide", "pause", "enter", "chat", "back"]
 ## The right without which a key does nothing. Those that both need aren't here.
 const NEEDS := {"order": "control", "queue": "control", "orders": "control", "lock": "control", "place": "units", "turn": "units", "drag": "units", "copy": "units", "remove": "units"}
 ## And the action it does, which a mission with limits may not have.
@@ -55,7 +55,7 @@ func _fill() -> void:
 			_grid.remove_child(n)
 			n.queue_free()
 		_grid.columns = 4 if both else 2
-		var names := KEYS.filter(func(n: String) -> bool: return (n != "pause" or kit.picture.get("alone", false)) and kit.why_not(NEEDS.get(n, "")) == "" and (not ACTIONS.has(n) or kit.may(ACTIONS[n])))
+		var names := KEYS.filter(func(n: String) -> bool: return (n != "pause" or kit.picture.get("alone", false)) and (n != "chat" or not kit.picture.get("alone", true)) and kit.why_not(NEEDS.get(n, "")) == "" and (not ACTIONS.has(n) or kit.may(ACTIONS[n])))
 		var half := ceili(names.size() / 2.0)
 		for i in names.size() + names.size() % 2 if both else names.size():
 			var at: int = i / 2 + (half if i % 2 == 1 else 0) if both else i

@@ -121,6 +121,12 @@ func _two_processes() -> void:
 	var said := _ask(guest, "try.this", [host, guest])
 	_check("their request arrives with their number: %s" % [said], said.get("text") == "1 Ben try.this")
 	_check("the number leads back to the person", host.person(1) == 700 and host.person(2) == 0)
+	host.begin_battle({"name": "over there"}, func(_id, _own): return {}, false, {"seal": guest.window.seal(), "who": func(): return {"seat": "lead", "side": "blue", "name": "Own", "leader": true}})
+	guest.begin_window({"name": "over there"})
+	_check("without the secret nobody gets into a second program", _ask(guest, "try.this", [host, guest]) == {"answers": 0})
+	guest.begin_window({"name": "over there"}, true)
+	said = _ask(guest, "try.this", [host, guest])
+	_check("the player's own window does: %s" % [said], said.get("text") == "1 Own try.this")
 	host.end()
 	for i in 5:
 		guest.tick(0.05)

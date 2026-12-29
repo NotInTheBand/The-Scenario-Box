@@ -20,6 +20,7 @@ var signs                            # online/gods_eye.gd: puts into a message w
 var was_helped := Callable()         # whether something was changed from above
 
 var _start := {}
+var _seal := ""
 var _good := false                   # the scenario could be read
 var _without := 0.0
 var _here := false                   # the window is there, and the battle has begun to be set up
@@ -46,12 +47,18 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
 
-# Alone, whoever is connected to this program is its one window. The game listens to this PC alone, and the way takes nobody for it who
-# doesn't know the word for this battle (`word` in way_battle.gd). If none ever comes, the game ends this program after four minutes.
+# Everybody but the player's own window: the others in a match, and nobody without one.
 func _who_is(id, own: bool) -> Dictionary:
+	var one: Dictionary = match_.who_is(id, own) if match_ != null else {}
+	return {} if one.get("leader") == true else one
+
+
+# The player's own window. The way takes only the one for it that knows the secret behind the seal (docs/way.md). If it never comes, the
+# game ends this program after four minutes.
+func _own_window() -> Dictionary:
 	if match_ != null:
-		return match_.who_is(id, own)
-	return {} if own else {"seat": str(_start.get("seat", "")), "side": _side(), "name": "", "leader": true}
+		return match_.who_is(match_.leader(), false)
+	return {"seat": str(_start.get("seat", "")), "side": _side(), "name": "", "leader": true}
 
 
 ## From joining.gd.
@@ -63,10 +70,7 @@ func battle_begins(way_, _scenario: Dictionary) -> void:
 
 ## Before the game loads the map: what the window handed over (second.gd).
 func prepare(hand: Dictionary) -> void:
-	# Without the word for this battle nobody is its window, also not if there is none.
-	way.word = str(hand.get("word", ""))
-	if way.word.length() != 16:
-		way.word = "none"
+	_seal = str(hand.get("seal", ""))    # without one nobody is its window
 	_start = hand.get("start", {}) if hand.get("start") is Dictionary else {}
 	if match_ != null and hand.get("people") is Dictionary:
 		match_.take(hand.people)
@@ -84,7 +88,7 @@ func _process(seconds: float) -> void:
 		_here = true
 		if signs != null:
 			signs.begin(battle.scenario())
-		joining.begin_battle(battle.scenario(), _who_is, false)
+		joining.begin_battle(battle.scenario(), _who_is, false, {"seal": _seal, "who": _own_window})
 	if not _here:
 		return
 	# Nothing begins before the player's window has shown itself, and nothing goes on for ever without it.

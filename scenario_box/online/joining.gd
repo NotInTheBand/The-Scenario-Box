@@ -42,9 +42,11 @@ func add(part: Object) -> void:
 
 
 ## The battle is in this process. `who_is`: see way_battle.gd. `own_window`: the player sits here, too, and isn't in another program.
-func begin_battle(scenario: Dictionary, who_is: Callable, own_window := true) -> void:
+## `beside`: for a battle in a second program, by what it knows the player's own window: {"seal", "who"}, see way_battle.gd.
+func begin_battle(scenario: Dictionary, who_is: Callable, own_window := true, beside := {}) -> void:
 	end()
 	battle.who_is = who_is
+	battle.beside = beside
 	battle.wire = _new_wire.call()
 	battle.begin()
 	for part in _parts.duplicate():
@@ -56,16 +58,15 @@ func begin_battle(scenario: Dictionary, who_is: Callable, own_window := true) ->
 
 
 ## The battle is in another process: a friend's, or the second program beside this one.
-## `word`: only for the battle in the second program, which takes nobody else for its window.
-func begin_window(scenario: Dictionary, word := "") -> void:
+## `beside`: it is that second program, which got `window.seal()` and takes nobody else for its window.
+func begin_window(scenario: Dictionary, beside := false) -> void:
 	end()
-	window.word = word
 	window.wire = _new_wire.call()
-	_begin_window(scenario, null)
+	_begin_window(scenario, null, beside)
 
 
-func _begin_window(scenario: Dictionary, here) -> void:
-	window.begin(here)
+func _begin_window(scenario: Dictionary, here, beside := false) -> void:
+	window.begin(here, beside)
 	for part in _parts.duplicate():
 		if part.has_method("window_begins"):
 			_window_with.append(part)

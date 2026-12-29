@@ -16,7 +16,6 @@ var way                              # its way_window.gd
 var field
 var log_line := Callable()
 var may_save := false
-var word := ""                       # by this the battle knows its own window
 var match_                           # second_match.gd in a match with others, otherwise null
 var time := 0.0                      # battle time, as it was last heard
 
@@ -74,7 +73,7 @@ func start() -> void:
 	may_save = false
 	_silent = 0.0
 	_spoke = false
-	joining.begin_window(_scenario, word)
+	joining.begin_window(_scenario, true)
 	if match_ != null:
 		match_.begin_window(way)
 

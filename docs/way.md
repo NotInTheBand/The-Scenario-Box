@@ -10,7 +10,7 @@ One computer has the battle. What a player sees and presses is a **window**: bes
 | `online/way_window.gd` | A window's end: `ask`, `want`, `board` |
 | `online/way_line.gd` | One line between them: pieces, order, how much is on its way. Nobody else needs it |
 | `online/way_switch.gd` | `ON`, off. The only switch for all that uses the way |
-| `game/wire.gd` | The cable: the game's own connection of a match, with a `kind` of its own (`WAY`). That comes when the way is used, not before |
+| `game/wire.gd` | The cable: the game's own connection of a match, with a `kind` of its own (`WAY`) |
 
 They know neither the game nor Steam, except the cable.
 
@@ -55,11 +55,22 @@ An answer is `{"ok": true, ...}` or `{"ok": false, "code", "why"}`. `why` is for
 - **A large board comes in parts,** first what the window cares for, then the rest in turn. `has_board` and `has_in` say yes only once all of it is there.
 - **Busy is asked once more.** If a door answers `busy`, it has done nothing. The window tries again after a second, and what was asked meanwhile waits behind it. Whoever asked hears `busy` only if that fails too, or if a newer request has gone through already. So no screen needs to do this itself.
 - **Answers and news don't stand behind boards.** So an answer can be there before the board shows it: ask `has_in`.
-- **One limit for each player,** 48 KB a second for all of ours together. Answers and news go first, then what mods send (`carrier.gd` has to tell `spent`, once the way is used), and boards get the rest, but at least 4 KB. If the line itself is slow, boards give way by themselves.
+- **One limit for each player,** 32 KB a second for all of ours together, and 96 for all friends together (24 each with four). Answers and news go first, then what mods send (`carrier.gd` tells `spent`), and boards get the rest, but at least 4 KB. If the line itself is slow, boards give way by themselves.
+- **Boards make way for the match.** In large battles it leaves out pictures while too much waits for a player. As soon as always something waits for them, their boards go down to 4 KB a second, and come back slowly afterwards (`waits` in `way_line.gd`). A board that somebody has only just asked for still comes at once, up to 48 KB, because a screen waits for it. That is known from the game's own count (`waits` in `wire.gd`), which is only read. It doesn't notice a home line that is slower than the game takes it for, and nothing is known in versions without that count. Answers, news and what mods send don't make way.
 - **After a break the boards stand as they were** until all of the new ones is here. Then `board_changed` comes once and names everything that is different, also what is gone.
 - **Leaving isn't dropping out.** `left(who)` comes before `went(who)` if a window went by its own will (`end`). `went` alone means that the line broke, or the game.
 - **News reach whoever is there.** Whoever comes later, or was away, gets the boards. So what stays belongs on a board.
 - **Everything comes as out of a file:** whole numbers as 5.0, also for the window beside the battle. Only plain data gets through (`is_plain`).
+
+## The player's own window beside a second program
+
+The battle in a second program has to know which window is the player's own, because that one may decide everything.
+
+1. Before each start the window makes a secret (`seal` in `way_window.gd`). It stays in the window's memory. What is handed to the second program is only its seal, a SHA-256. Whoever reads that can do nothing with it.
+2. The window shows the secret with its first word (`begin(null, true)`). The battle compares it with the seal (`beside` in `way_battle.gd`) and asks `beside.who` who that is. Everybody else goes through `who_is`: friends as always, and nobody if it gives `{}`.
+3. The first window that knows the secret is the one for this battle. Another one is refused, also after the first has gone. The same window gets in again after a break.
+
+This keeps out whatever else connects to the second program. It can't keep out a program or mod that reads the memory of the game or changes its files: that one has the player's rights already.
 
 ## What it doesn't do
 

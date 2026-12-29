@@ -57,7 +57,7 @@ Tried with made-up ends only (`dev/tests/second_match.gd`), not with the game's 
 
 ## Who gets in, and when it ends
 
-- The second program listens on this PC only while somebody plays alone. For each battle the window makes a word by chance and hands it over. Whoever begins without it isn't the player's window, and nothing begins before that one is there. The word lies in the player's own folder meanwhile, so it keeps out programs that come by, not one that reads the player's files.
+- The second program listens on this PC only while somebody plays alone. For each battle the window makes a secret by chance, keeps it in its memory and hands over only a fingerprint (`docs/way.md`). Whoever doesn't know the secret isn't the player's window, and nothing begins before that one is there. That keeps out programs that come by, not one that reads the game's memory or changes its files.
 - Every wait ends: the window gives up after 60 seconds without a word and after 330 without getting on. A battle that waits on the page ends when the page is left, a lobby opens or the game closes. One without its window ends by itself after four minutes at most, or four and a half if something else is linked to it.
 
 ## Good to know

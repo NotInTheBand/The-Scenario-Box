@@ -5,8 +5,6 @@ extends SceneTree
 
 const HOME := "res://scenario_box/"
 
-const WORD := "00112233445566ff"
-
 class Catcher extends Logger:
 	var errors := []
 	func _log_error(_f, file, line, code, rationale, _e, _t, _b) -> void:
@@ -111,7 +109,6 @@ func _pair(reads := true) -> Dictionary:
 	there.setup(battle, ears)
 	var here: Node = _load("online/second_window.gd").new()
 	here.guest = Guest.new()
-	here.word = WORD
 	var mouth: RefCounted = _load("online/joining.gd").new()
 	mouth.setup(_load, func(): return b)
 	here.listen(mouth)
@@ -147,7 +144,7 @@ func _kinds(p: Dictionary) -> Array:
 # From the start to the end, as main.gd would go through it.
 func _talk() -> void:
 	var p := _pair()
-	p.there.prepare({"word": WORD, "start": {"seat": "boss", "pack": "x", "scenario": "y"}})
+	p.there.prepare({"seal": p.here.way.seal(), "start": {"seat": "boss", "pack": "x", "scenario": "y"}})
 	_run(p)
 	_is(p.battle.begun == 0, "nothing is placed before the window is in")
 	p.battle.second.window = true
@@ -181,7 +178,7 @@ func _talk() -> void:
 # The scenario can't be read over there: the reason waits until somebody can hear it.
 func _early() -> void:
 	var p := _pair(false)
-	p.there.prepare({"word": WORD, "start": {}})
+	p.there.prepare({"seal": p.here.way.seal(), "start": {}})
 	_run(p)
 	p.battle.second.window = true
 	p.here.start()
@@ -193,7 +190,7 @@ func _early() -> void:
 # Only what the battle knows from its own window gets through.
 func _strange() -> void:
 	var p := _pair()
-	p.there.prepare({"word": WORD, "start": {"seat": "boss"}})
+	p.there.prepare({"seal": p.here.way.seal(), "start": {"seat": "boss"}})
 	p.battle.second.window = true
 	p.here.start()
 	_run(p)
@@ -209,17 +206,18 @@ func _strange() -> void:
 # Another program on this PC that doesn't know the word for this battle, before the player's window and after it.
 func _stranger() -> void:
 	var p := _pair()
-	p.there.prepare({"word": WORD, "start": {"seat": "boss"}})
+	p.there.prepare({"seal": p.here.way.seal(), "start": {"seat": "boss"}})
 	p.battle.second.window = true
-	p.here.word = ""
-	p.here.start()
+	p.here._on = true
+	p.here.joining.begin_window({})      # as a friend's window begins
 	_run(p, 5.0)
-	_is(p.told.is_empty() and p.there.way.windows().is_empty() and p.battle.begun == 0, "without the word nobody is let in, and nothing begins: %s" % [p.told])
-	p.here.word = "ffffffffffffffff"
+	_is(p.told.is_empty() and p.there.way.windows().is_empty() and p.battle.begun == 0, "without the secret nobody is let in, and nothing begins: %s" % [p.told])
+	var right: PackedByteArray = p.here.way._secret
+	p.here.way.seal()                    # another secret than the battle has the seal of
 	p.here.start()
 	_run(p, 5.0)
 	_is(p.told.is_empty() and p.there.way.windows().is_empty(), "nor with a wrong one")
-	p.here.word = WORD
+	p.here.way._secret = right
 	p.here.start()
 	_run(p, 5.0)
 	_is(_kinds(p) == ["loading", "ready"], "the player's own window is, and hears everything: %s" % [_kinds(p)])
@@ -236,14 +234,14 @@ func _stranger() -> void:
 	p.battle.second.window = true
 	p.here.start()
 	_run(p, 5.0)
-	_is(p.told.is_empty(), "no word at all lets nobody in either")
+	_is(p.told.is_empty(), "no seal at all lets nobody in either")
 	_drop(p)
 
 
 # It says that it loads, and then nothing more.
 func _stuck() -> void:
 	var p := _pair()
-	p.there.prepare({"word": WORD, "start": {}})
+	p.there.prepare({"seal": p.here.way.seal(), "start": {}})
 	p.battle.second.window = true
 	p.battle.stuck = true
 	p.here.start()

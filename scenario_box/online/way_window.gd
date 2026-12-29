@@ -27,15 +27,15 @@ var log_line := Callable()
 var clock := func() -> float: return Time.get_ticks_msec() / 1000.0
 
 var _battle                          # way_battle.gd in this process, or null
-var _on := false                     # `is_on`
+var _on := false
 var _line                            # null while there is none
 var _fresh := 0                      # the number we knock with
 var _knock := 0.0
 var _heard := []                     # packets since the last tick
 var _of := 0                         # the number of the battle, 0 before the first welcome
 var _token := PackedByteArray()
-var _had_word := false
-var word := ""                       # 8 bytes as text: what the battle in a second program wants to hear from its own window. "" for any other
+var _secret := PackedByteArray()     # see `seal`
+var _beside := false
 var _count := 0
 var _open := {}                      # n -> {"what", "with", "done", "age", "sent", "busy", "at"}. `sent`: its number on the line, 0 before that
 var _sent := 0                       # counts those. Something that is tried again gets a new one, so the order stays
@@ -53,23 +53,23 @@ var _shut := {}                      # boards that we may not see
 
 
 func _init() -> void:
-	_make_token()
-
-
-func _make_token() -> void:
 	_token.resize(8)
 	_token.encode_u32(0, randi())
 	_token.encode_u32(4, randi())
 
 
+## Before a battle in a second program is started: a new secret, by which that program knows this window. It stays in here. What comes
+## back is only its seal, for `beside` in way_battle.gd: whoever reads that on its way can't make the secret from it.
+func seal() -> String:
+	_secret = line_script.new_secret()
+	return line_script.seal_of(_secret)
+
+
+## `beside`: the battle is in the second program that got our seal. Nobody else is ever shown the secret.
 ## `battle`: way_battle.gd if it is in this process. Otherwise the wire leads there.
-func begin(battle = null) -> void:
+func begin(battle = null, beside := false) -> void:
 	end()
-	if word.length() == 16:
-		_token = word.hex_decode()
-	elif _had_word:                      # that one was for its battle alone
-		_make_token()
-	_had_word = word.length() == 16
+	_beside = beside
 	_battle = battle
 	_on = true
 	_knock = 0.0
@@ -241,7 +241,7 @@ func _tick_far(seconds: float) -> void:
 				_fresh = randi() | 1
 			var b: PackedByteArray = line_script.head(line_script.HELLO, _fresh, line_script.HEAD + 1)
 			b[line_script.HEAD] = 1             # SPEAKS in way_battle.gd
-			wire.send(HOST, b + _token, true)
+			wire.send(HOST, b + _token + (_secret if _beside else PackedByteArray()), true)
 
 
 # In the middle of the game's own work. So it is only put down here.

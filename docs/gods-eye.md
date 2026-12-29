@@ -26,6 +26,7 @@ The host presses a key and goes from leading their team to changing the running 
 | `gods_eye/rights.gd` | Whether it may be used now, and for what |
 | `gods_eye/agreement.gd` | With others: who has agreed ([together.md](together.md#gods-eye-view)) |
 | `assistant/commander.gd` | An AI program that commands for the host ([commander.md](commander.md)). Its steps come with a name in `by`, so they don't go into the host's Undo, and `attend` keeps the mode on while it works, whatever the screens show |
+| `gods_eye/pieces.gd`, `gods_eye/far.gd` | The same screens in a window that doesn't hold the battle. Not switched on, see "In a window without the battle" |
 | `game/live_view.gd` | The camera and what is under the mouse |
 | `game/spare.gd` | Keeps the view from above quick |
 | `screens/gods_eye/panel.gd` | The screen |
@@ -262,6 +263,21 @@ Nothing that a guest sends leads to `act`. They can say `here`, answer a questio
 `mode.picture.others` tells the host who is in the battle, who hears the story late, and when there are so many units that a slow line could fall behind. It only advises.
 
 `dev/tests/gods_eye.gd` tries the door with a made-up battle, `dev/tests/online.gd -- eye` the way to the others with a made-up Steam. Never tried between two real computers (December 2026).
+
+## In a window without the battle
+
+**Not switched on, and tried only with a made-up battle and a made-up line** (`dev/tests/gods_eye_far.gd`, December 2026). It is there for joined players who get the mode, and for a battle in a second program. Until then everything above holds: only the host has the mode.
+
+- `far.gd` stands where `mode.gd` stands: the same `hear` and `told`, and the same names for what the screens ask past the door (`units`, `battle`, `field`). So panel and 3D view don't know the difference.
+- It decides nothing. An action goes to the battle as the request `eye.act`, and the battle checks all of it again. `far.gd` only looks beforehand at shape and rights, to save the player the way.
+- **What it knows comes from two boards.** `eye` is the picture, cut into entries by `cut` in `pieces.gd`: `groups.alpha`, `events.bell`, `places.bridge` and so on, with `all`, `now` and `log`. `eye.mine` has one's own: `rights`, and `undo` and `redo` as `{"text", "step"}`.
+- **Where units are isn't sent.** Every window of a match has all men and vehicles in its own game. An entry of a group has `ids`, their numbers in the match, and `find` in `far.gd` marks them with their group. Somebody who isn't there yet is found a moment later.
+- **A single man is `"#55"` in this window and `"@55"` on the way,** with the number of the match, because the window at the battle has numbers of its own behind `#`.
+- **Nothing is shown as done before it is.** The answer `ok` waits until the board shows what it says, at most 3 seconds. A refusal is said at once. `waits` tells screen and view what the battle hasn't answered after 0.4 s, whether the line is slow or gone, and whether this window's own game still lacks somebody.
+- **A broken line** leaves the mode open with what was known last. The way says of each request whether it was done, wasn't, or that nobody knows, and `far.gd` never sends one again by itself. The one exception is `busy`: then the battle did nothing, and it asks once more after a second.
+- **Undo** names the step that stands on the button. If somebody has changed the same thing since, the battle says so, and a second press within 10 seconds takes it back all the same.
+- Whatever comes in was made by another computer. `one` in `pieces.gd` lets through only fields it knows, in their shape. A new field of the picture needs its line in `FIELDS`, or it doesn't cross.
+- So far only units and orders. Triggers need the mission itself, which this window has only as it was at the start (`HERE_NOW`).
 
 ## A normal skirmish with others
 

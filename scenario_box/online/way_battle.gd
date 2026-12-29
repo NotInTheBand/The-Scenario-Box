@@ -30,6 +30,8 @@ signal went(who: int)                # nobody can say more: without `left` befor
 var line_script: GDScript            # way_line.gd
 var wire                             # game/wire.gd or one like it, null without a cable
 var who_is: Callable                 # (id, own: bool) -> {"seat", "side", "name", "leader"}, or {} for somebody who isn't in the battle
+var beside := {}                     # for a battle in a second program: {"seal": what `seal` in way_window.gd gave, "who": () -> as `who_is`}. Only
+                                     # the window that knows the secret behind the seal is that one, and there is one of them for a battle
 var log_line := Callable()
 var clock := func() -> float: return Time.get_ticks_msec() / 1000.0      # real time, because a battle can run slower or faster
 
@@ -47,6 +49,7 @@ var _waiting := []                   # [peer, bytes or message]
 var _heap := {}
 var _order := 0                      # counts the requests as they come in
 var _turns := 0
+var _beside_token := ""              # of the window beside this program, once it was there
 var _barred := {}                    # one -> true, for this battle
 var _said := {}                      # what was logged already
 var _why := ""
@@ -95,6 +98,7 @@ func end() -> void:
 	_order = 0
 	_turns = 0
 	_barred = {}
+	_beside_token = ""
 	_said = {}
 	_why = ""
 	if wire != null:
@@ -254,7 +258,7 @@ func _who_is_there(seconds: float) -> void:
 	var here: Dictionary = wire.peers() if wire != null and wire.is_open() else {}
 	for peer in _lines.keys():
 		var k: Dictionary = _known[_lines[peer].key]
-		if peer != 0 and here.get(peer) != k.id or who_is.call(k.id, k.own).is_empty():
+		if peer != 0 and here.get(peer) != k.id or _is(k).is_empty():
 			_lose(peer)
 	for key in _known.keys():
 		var k: Dictionary = _known[key]
@@ -277,13 +281,13 @@ func _who_is_there(seconds: float) -> void:
 
 
 # A window that comes back in the same battle is known by its token, as long as it is the same person.
-func _key(id: int, token: String, own: bool) -> String:
-	return "%s %d %s" % ["own" if own else "far", id, token]
+func _key(id: int, token: String, own: bool, near := false) -> String:
+	return "%s %d %s" % ["own" if own else "beside" if near else "far", id, token]
 
 
 # `one`: whose limits count, _one() of their peer.
-func _know(id: int, token: String, own: bool, one: int) -> void:
-	var key := _key(id, token, own)
+func _know(id: int, token: String, own: bool, one: int, near := false) -> void:
+	var key := _key(id, token, own, near)
 	if not _limits.has(one):
 		_limits[one] = {"hints": HINTS, "wait": 0.0, "left": [], "since": 0.0, "turn": 0, "late": false, "gone": []}
 	if _known.has(key):
@@ -298,7 +302,7 @@ func _know(id: int, token: String, own: bool, one: int) -> void:
 	var person = id if id != 0 else key       # whoever starts the game anew keeps the number
 	if own:
 		_numbers[person] = 0
-	_known[key] = {"who": _number(person), "id": id, "own": own, "last": 0, "open": {}, "answers": {}, "one": one, "least": INF, "away": 0.0, "queue": []}
+	_known[key] = {"who": _number(person), "id": id, "own": own, "beside": near, "last": 0, "open": {}, "answers": {}, "one": one, "least": INF, "away": 0.0, "queue": []}
 
 
 func _number(person_) -> int:
@@ -316,8 +320,12 @@ static func _one(peer: int, id: int) -> int:
 # As it is now, because a role can change. {}: not in the battle any more.
 func _who(key: String) -> Dictionary:
 	var k: Dictionary = _known[key]
-	var is_: Dictionary = who_is.call(k.id, k.own)
+	var is_ := _is(k)
 	return {} if is_.is_empty() else {"who": k.who, "seat": str(is_.get("seat", "")), "side": str(is_.get("side", "")), "name": str(is_.get("name", "")), "leader": is_.get("leader", false) == true, "own": k.own}
+
+
+func _is(k: Dictionary) -> Dictionary:
+	return beside.who.call() if k.beside else who_is.call(k.id, k.own)
 
 
 func _lose(peer: int, by_will := false) -> void:
@@ -412,7 +420,13 @@ func _do_some() -> void:
 func _packet(peer: int, b: PackedByteArray) -> void:
 	if b[0] == line_script.HELLO:
 		return _hello(peer, b)
-	if not _lines.has(peer) or b.decode_u32(1) != _lines[peer].line.number:
+	if not _lines.has(peer):
+		# Their line went while they didn't count as somebody in the battle. They hear it, or they would wait on it for ever.
+		var here: Dictionary = wire.peers()
+		if not b[0] in [line_script.BYE, line_script.NO] and here.has(peer) and not _barred.has(_one(peer, here[peer])) and (_beside_token != "" or not who_is.call(here[peer], false).is_empty()):
+			wire.send(peer, line_script.head(line_script.NO, b.decode_u32(1)), true)
+		return
+	if b.decode_u32(1) != _lines[peer].line.number:
 		return
 	if b[0] == line_script.BYE:
 		return _lose(peer, true)
@@ -423,10 +437,23 @@ func _packet(peer: int, b: PackedByteArray) -> void:
 			return
 
 
-# HELLO: which version, and a word that the window made up when it began.
+# Whether this is the player's own window, which has this battle in a second program: it knows the secret. Once it was there, no other
+# one gets in, whatever it knows. It may come back itself, also over a new connection.
+func _is_beside(peer: int, token: String, secret: PackedByteArray, here: Dictionary) -> bool:
+	if not beside.get("seal") is String or beside.seal == "" or line_script.seal_of(secret) != beside.seal:
+		_note("Somebody else than the player's own window tried to get into this battle. They were refused.")
+		return false
+	if _beside_token != "" and _beside_token != token:
+		_note("A second window tried to get into this battle. It was refused.")
+		return false
+	return not _lines.keys().any(func(p) -> bool: return p != peer and here.has(p) and _known[_lines[p].key].beside)
+
+
+# HELLO: which version, a word that the window made up when it began, and the secret if it is the one beside this program.
 func _hello(peer: int, b: PackedByteArray) -> void:
 	var here: Dictionary = wire.peers()
-	if b.size() != line_script.HEAD + 9 or not here.has(peer) or _barred.has(_one(peer, here[peer])):
+	var near: bool = b.size() == line_script.HEAD + 9 + line_script.SECRET
+	if b.size() != line_script.HEAD + 9 and not near or not here.has(peer) or _barred.has(_one(peer, here[peer])):
 		return
 	var number := b.decode_u32(1)
 	if b[line_script.HEAD] != SPEAKS:
@@ -434,15 +461,19 @@ func _hello(peer: int, b: PackedByteArray) -> void:
 		no[line_script.HEAD] = SPEAKS
 		return wire.send(peer, no, true)
 	var id: int = here[peer]
-	if who_is.call(id, false).is_empty():        # not in the battle yet. They ask again
+	var token := b.slice(line_script.HEAD + 1, line_script.HEAD + 9).hex_encode()
+	if near and not _is_beside(peer, token, b.slice(line_script.HEAD + 9), here):
+		return
+	if _is({"id": id, "own": false, "beside": near}).is_empty():        # not in the battle yet. They ask again
 		return
 	var one := _one(peer, id)
 	if not _lines.has(peer) or _lines[peer].line.number != number:
 		if _limits.has(one) and _limits[one].wait > 0.0:       # they knock again after a second
 			return
 		_lose(peer)
-		var token := b.slice(line_script.HEAD + 1).hex_encode()
-		_know(id, token, false, one)
+		if near:
+			_beside_token = token
+		_know(id, token, false, one, near)
 		var line = line_script.new()
 		line.number = number
 		line.send = func(bytes: PackedByteArray, sure: bool) -> void: wire.send(peer, bytes, sure)
@@ -451,7 +482,7 @@ func _hello(peer: int, b: PackedByteArray) -> void:
 		_limits[one].wait = NEW_LINE
 		if not _limits[one].left.is_empty():
 			line.go_on_with(_limits[one].left, _limits[one].since)
-		_lines[peer] = {"line": line, "key": _key(id, token, false), "wants": {}}
+		_lines[peer] = {"line": line, "key": _key(id, token, false, near), "wants": {}}
 		_welcome(peer, number)
 		came.emit(_known[_lines[peer].key].who)
 	else:

@@ -149,6 +149,8 @@ Set At the start to Comes later, and the group isn't there until a trigger sends
 
 A group can start inside a vehicle of another group: choose the men, click the vehicle with the right mouse button, and take Start in. The same is on the right, behind More about it. Choose several groups, with Shift or by dragging a frame around them, to change who leads them, how many men they have and their first order all at once. If triggers often speak of the same groups, choose them together and press Give them one name. Triggers can then ask about all of them at once.
 
+Do players lead vehicles with men in them? Then open the settings of the mission and turn on Show who sits in vehicles. Our mod Dismount gives them a window there with every seat, and a button for each man to get out. It is off until you turn it on, and it never shows a vehicle that the player doesn't lead. Whoever plays without that mod only lacks the window, so don't make a goal of it.
+
 ## Areas and routes
 <!-- here: areas, routes -->
 
@@ -368,6 +370,7 @@ A role is a place for one player: who they are, which groups they lead, and what
 - First give each role a group. Choose it under **Groups that this role leads**.
 - **Play as this role** starts the battle with you in it, so you can try each side of a mission for several people by yourself.
 - For players against each other, open the settings of the mission and let a player lead the other side, too. It gets a role by itself. Then each side needs a goal, and a new goal asks whose it is. **Play it through** in the dry run shows for one side after the other that it can win. What somebody says and what stands on the screen says for whom it is, and a button beside it answers that: for all, or only for one. **Add a side** in the same settings makes it three to six, each against all others, so also everyone for themselves. Whoever fails a goal or has nobody left is out and watches, and the last one left wins.
+- **Somebody who leads from above** makes a role for a game master: no soldiers and no side, only Gods Eye View. The battle is won or lost without them. On the right you say what they may change, and with **Meant for the host** whoever opens the lobby gets it first. Any other role can have Gods Eye View as well, beside its soldiers.
 - Say what happens if nobody takes a role. Another player can lead its groups, the game's AI can, or they aren't there.
 - A choice asks what the player brings along. Under each answer you add the groups that are only there if it was picked. **A new one, placed on the map** makes one right there. A trigger can ask for the answer, too.
 
@@ -399,6 +402,47 @@ Every mission can be won or lost, and there are words for both. Write your own, 
 Press When it ends like this… beside an ending of your own, and say what has to happen. For a better victory with an extra goal, ask there for the last goal, open the trigger, and add the extra one under Add a condition. If both are done, players see your ending, and otherwise the usual one.
 
 With nothing chosen, the right side says whether the goals or a trigger end the mission, and what happens when the player has nobody left.
+
+## Achievements
+<!-- here: achievements -->
+
+Achievements are extras for players to collect, such as "Win without losing a man". A mission needs none, and they never decide who wins. They are yours alone and have nothing to do with the ones on Steam.
+
+New achievement makes one that comes with winning. On the right you choose what it takes:
+
+- With the goal: players earn it when that goal is done. An extra goal that isn't needed to win suits this well.
+- With the ending: players earn it when the battle ends like that. If you choose a goal, too, it takes both.
+- Earned when this happens… makes a trigger that awards it, for anything else: somebody finds the old well, or a prisoner is alive after an hour.
+- Only if adds limits: done within a time, with few men lost, or on a harder level.
+
+Write in one sentence what to do for it. If it is Secret, players only see that there is one more, until they have it.
+
+Everybody who plays together on a side earns it together. Between sides, only the side that did it gets it. In a trigger you can give it to one side or one role.
+
+Players see it on the screen when they earn it, again when the battle is over, and at any time on the Scenarios page. Playing from the editor earns nothing, so you can try as often as you like.
+
+## Limits from above
+<!-- here: limits -->
+
+Usually Gods Eye View is free: whoever has it can do as much as they like. With limits it becomes a game of its own: sixty men to send, and three places that call for them. Whoever has limits can do only what stands on this page, for the price that stands beside it. Looking around is always free.
+
+First choose for whom they are, at the top: the host, which is also whoever plays alone, or a role that leads from above. If you have no such role yet, make one under Player roles with **Somebody who leads from above**. Limits for a role don't change what the host may do. If only this role should have Gods Eye View, press the button that says so.
+
+Then begin with one of the ready-made sets, and change its numbers. Nobody has tried them in the game yet.
+
+- **Only infantry, 60 men**: once all of them are sent, nobody else comes. That makes players careful.
+- **Supplies that come back**: a little more each minute, up to a limit. That makes them quick.
+- **A few strong helps**: artillery, smoke and healing, each a few times and with a wait after it.
+
+What it costs has the numbers that run out. They are ordinary values, so a trigger can add twenty men when a bridge is held, or ask whether fewer than ten are left, and a text can show the number.
+
+What can be done has one entry for each kind of help. The same kind can stand there twice, so that a squad costs 10 and a tank 40.
+
+- Only inside takes one or more areas. Without it players can set a squad down behind the enemy, and then nobody defends any more.
+- Enemies at least keeps new men from appearing in the middle of a fight.
+- Who leads them decides whose the new men are: whoever sent them, the AI, or another role, for each area by itself.
+
+A help that isn't in the list is a button of your own: a trigger that waits for a call from this role, takes the price away and does the rest.
 
 ## Easy, normal and hard
 <!-- here: difficulty -->

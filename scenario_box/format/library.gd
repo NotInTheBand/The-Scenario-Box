@@ -294,6 +294,18 @@ func remember(id: String, scenario: String, ending: String, won: bool, seconds: 
 			p.won = true)
 
 
+## An achievement, written down in the moment it is earned, so that it stays also if the battle is left. "new", "" if the player had
+## it already or the scenario has none of this name, or "failed" if it couldn't be written down.
+func earn(id: String, scenario: String, reader, achievement: String) -> String:
+	if not _part_of(reader.scenarios.get(scenario), "achievements").has(achievement):
+		return ""
+	_read_progress()
+	if _progress.get(id + "/" + scenario, {}).get("earned", {}).has(achievement):
+		return ""
+	var good := _change(id, scenario, func(p: Dictionary) -> void: p.get_or_add("earned", {})[achievement] = Time.get_unix_time_from_system())
+	return "new" if good else "failed"
+
+
 ## For the closing screen, asked before `remember`: {best, before, new_best, endings: [{title, seen, new}]}.
 ## `best` is missing if it was never won, `before` if it wasn't won before this battle.
 func record(id: String, scenario: String, reader, ending: String, won: bool, seconds: float, helped := false) -> Dictionary:
@@ -497,6 +509,9 @@ func _entry(place: Dictionary, n: String, s: Dictionary, reader, problems: Array
 		e["progress"] = {"level": str(p.get("level", "")), "won": p.won, "times": int(p.times), "last": float(p.last) if p.get("last") is float else 0.0, "endings": _endings(s, reader, p.endings)}
 		if p.won:                       # a time in which it was lost is no best time
 			e.progress["best"] = float(p.best)
+	var achievements := _achievements(s, reader, p.get("earned", {}))
+	if not achievements.is_empty():
+		e["achievements"] = achievements
 	var saved := saved_in(id_of(place.folder), n, reader, has_mistakes)
 	if not saved.is_empty():
 		e["saved"] = saved
@@ -547,15 +562,19 @@ func _tell_of_it(e: Dictionary, s: Dictionary, reader) -> void:
 	var roles := []
 	for seat in s.get("seats", {}).values():
 		var side := str(seat.get("side", ""))
-		on[side] = on.get(side, 0) + 1
+		if side != "":                    # who only leads from above plays against nobody
+			on[side] = on.get(side, 0) + 1
 		var name: String = reader.words(seat.get("name", ""))
 		if name != "" and not roles.any(func(r): return r.name == name and r.side == side.capitalize()):
 			roles.append({"name": name, "side": side.capitalize(), "leads": reader.words(seat.get("troops", ""))})
 	e["versus"] = on.size() > 1
 	if e.seats > 1:
 		e["roles"] = roles
-	if e.get("players", []).is_empty() and not on.is_empty():
-		e["players"] = [on.size(), on.values().reduce(func(a, b): return a + b)]
+	if e.get("players", []).is_empty() and e.seats > 0:
+		e["players"] = [maxi(1, on.size()), e.seats]
+	var as_whom := _alone_as(s)
+	if as_whom.size() > 1:
+		e["alone_as"] = as_whom.map(func(n): return {"seat": n, "name": reader.words(s.seats[n].get("name", n))})
 	if e.versus and _ai_leads(s, on.keys()):
 		e["ai_leads"] = true
 		e.players = [1] + e.players
@@ -673,9 +692,19 @@ static func _is_whole(s: Dictionary) -> bool:
 		and ["places", "groups", "goals", "seats", "endings"].all(func(k): return s.get(k, {}) is Dictionary and s.get(k, {}).values().all(func(x): return x is Dictionary))
 
 
-## The seat of somebody who plays alone, or "" if there is none.
+## The seat of somebody who plays alone, or "" if there is none. One that leads soldiers, if there is any.
 static func first_seat(s: Dictionary) -> String:
-	return s.get("seats", {}).keys()[0] if not s.get("seats", {}).is_empty() else ""
+	var seats: Dictionary = s.get("seats", {})
+	for n in seats:
+		if str(seats[n].get("side", "")) != "":
+			return n
+	return seats.keys()[0] if not seats.is_empty() else ""
+
+
+# As whom somebody alone can play: as the first role, which leads the whole side, or as one that leads from above.
+static func _alone_as(s: Dictionary) -> Array:
+	var first := first_seat(s)
+	return s.get("seats", {}).keys().filter(func(n: String) -> bool: return n == first or s.seats[n].has("gods_eye"))
 
 
 ## What the sketch of a scenario shows (screens/plan.gd). Only places that players may know before the battle: where they start,
@@ -789,6 +818,25 @@ func _endings(s: Dictionary, reader, seen: Array) -> Array:
 	return out
 
 
+## For the page: [{title, about, earned, secret}], those that were earned first. One that is a secret says nothing until then.
+func _achievements(s: Dictionary, reader, earned: Dictionary) -> Array:
+	var out := []
+	var all := _part_of(s, "achievements")
+	for n in all.keys().slice(0, reader.limit("achievements", 50)):
+		if not all[n] is Dictionary:
+			continue
+		var one := {"title": reader.words(all[n].get("title", n)), "about": reader.words(all[n].get("about", "")), "earned": earned.has(n), "secret": str(all[n].get("secret")) == "true"}
+		if one.secret and not one.earned:
+			one.title = ""
+			one.about = ""
+		out.append(one)
+	return out.filter(func(a: Dictionary) -> bool: return a.earned) + out.filter(func(a: Dictionary) -> bool: return not a.earned)
+
+
+static func _part_of(s: Variant, part: String) -> Dictionary:
+	return s[part] if s is Dictionary and s.get(part) is Dictionary else {}
+
+
 ## The mod.json in a folder, or {} if there is none, or none that can be used. It comes from a stranger like the rest of a pack.
 static func mod_in(folder: String) -> Dictionary:
 	var f := FileAccess.open(folder.path_join("mod.json"), FileAccess.READ)
@@ -823,4 +871,6 @@ func _read_progress() -> void:
 	for k in was.data:
 		var p = was.data[k]
 		if p is Dictionary and p.get("endings") is Array and typeof(p.get("won")) == TYPE_BOOL and p.get("times") is float and p.get("best") is float:
+			if p.has("earned") and not p.earned is Dictionary:
+				p.erase("earned")
 			_progress[k] = p

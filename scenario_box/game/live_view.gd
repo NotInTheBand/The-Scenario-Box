@@ -22,6 +22,7 @@ const CHOSEN := Color(1.0, 0.78, 0.25)
 const OVER := Color(1.0, 1.0, 1.0, 0.8)
 const NEW := Color(0.45, 0.9, 0.55)
 const BAD := Color(1.0, 0.35, 0.3)
+const WAITS := Color(0.95, 0.97, 1.0, 0.5)       # the battle hasn't said yet whether it may
 const GOES := Color(0.95, 0.97, 1.0, 0.85)
 const FIGHTS := Color(1.0, 0.5, 0.35, 0.9)
 const PLACE := Color(0.75, 0.85, 1.0, 0.45)
@@ -53,6 +54,7 @@ var _kept_for                    # the ground that this was on
 var _picture := {}
 var _chosen := []
 var _spots := []                 # places of a trigger that is being made: {"at", "radius", "says"}
+var _waits := []                 # actions on their way to a battle elsewhere (gods_eye/far.gd)
 var _hold := {}                  # the message "hold"
 var _keys := true
 var _mouse := Vector2.ZERO
@@ -219,6 +221,7 @@ func close(at_once := false) -> void:
 	_drag = {}
 	_let_go_of_mouse()
 	_picture = {}
+	_waits = []
 	_here = {}
 	var g = mode.field.game()
 	if is_instance_valid(g) and is_instance_valid(g.arena):
@@ -331,12 +334,15 @@ func hear(message: Dictionary) -> void:
 	match message.get("m"):
 		"picture":
 			_picture = message.picture
+			_symbols.sides = sides_from(_picture)
 			_singles.clear()
 			_still = []
 			if message.get("anew", true):
 				_look_who_is_here()
 		"chosen":
 			_chosen = message.get("who", []).duplicate()
+		"waits":
+			_waits = message.get("of", []).map(func(w: Dictionary) -> Dictionary: return w.action)
 		"spots":
 			_spots = message.get("of", [])
 		"hold":
@@ -612,6 +618,19 @@ func _side_in_hand() -> String:
 		if g.has("side"):
 			return str(g.side)
 	return ""
+
+
+## The sides, one's own first, so that it is blue here as in the panel. Without a team it's the first that somebody plays:
+## the same answer as `own_side` in screens/gods_eye/kit.gd, and a test compares them.
+static func sides_from(picture: Dictionary) -> Array:
+	var all: Array = picture.get("sides", {}).keys()
+	var own := str(picture.get("own_side", ""))
+	if not own in all:
+		for s in picture.get("seats", {}).values():
+			if s.get("here", true) and s.get("side", "") in all:
+				own = s.side
+				break
+	return ([own] if own in all else []) + all.filter(func(s) -> bool: return s != own)
 
 
 # Would a player of another side see something appear there?
@@ -914,6 +933,8 @@ func _draw() -> void:
 			var wide: float = _pixels(_echo.at, 22.0)
 			_marks.ring(_echo.at, wide * (0.75 if _look.calm else 1.0 - gone * 0.7), Color(NEW, 1.0 - gone * gone), 3.0)
 			_marks.ring(_echo.at, wide * 0.15, Color(NEW, 1.0 - gone * gone), 3.0)
+	for action in _waits:
+		_draw_waiting(action, rings)
 	_draw_hand(rings)
 	_ghosts.put(_shadow.team, _shadow.men, _shadow.hulls, _shadow.good)
 	_marks.rings(rings)
@@ -982,6 +1003,26 @@ func _points_of(o: Dictionary) -> PackedVector2Array:
 	return PackedVector2Array()
 
 
+# What somebody asked the battle for and it hasn't said yet. Pale and without a body, because it isn't there.
+func _draw_waiting(action: Dictionary, rings: Array) -> void:
+	if not _land.map_data.is_point(action.get("at")):
+		return
+	var at: Vector2 = _land.map_data.point(action.at)
+	match action.get("a"):
+		"place", "arrive":
+			var facing = action.get("facing")
+			var turned := deg_to_rad(float(facing)) if facing is float or facing is int else 0.0
+			for spot in _ghosts.formation(action.get("units", []), mode.words_list.get("units", {}), mode.unit_types()):
+				rings.append([_marks.on_ground(at + spot[0].rotated(turned)), spot[1], WAITS])
+		"put", "copy":
+			var units := _things(action.get("who", []))
+			var middle := _middle(units)
+			for u in units:
+				rings.append([_marks.on_ground(at + mode.field.flat(u.global_position) - middle), _wide(u), WAITS])
+		"order":
+			_marks.ring(at, _pixels(at, 12.0), WAITS, 2.0)
+
+
 # What the pointer carries: rings for the men, a circle for an area, an arrow for where it looks.
 func _draw_hand(rings: Array) -> void:
 	var at: Vector2 = _drag.at if _drag.get("what", "") == "aim" else _at
@@ -990,7 +1031,7 @@ func _draw_hand(rings: Array) -> void:
 		return
 	var good: bool = _hold.get("good", _fits.get("ok", true)) == true
 	var why := str(_hold.get("why", _fits.get("why", "")))
-	var colour := NEW if good else BAD
+	var colour := BAD if not good else WAITS if _fits.get("asks", false) else NEW
 	var action := _in_hand()
 	var facing = _drag.get("facing", action.get("facing"))
 	var turned := deg_to_rad(float(facing)) if facing is float or facing is int else 0.0

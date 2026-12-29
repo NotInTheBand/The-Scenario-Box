@@ -11,7 +11,7 @@ const MOST_SIZE := 5000          # values in one action, so that a pasted trigge
 ## "?" at the end of a kind: may be left out.
 const LIST := {
 	"place": {"part": "units", "may": "units", "with": {"units": "units", "side": "name", "at": "point", "facing": "number?", "owner": "owner?", "players": "bool?", "order": "data?", "name": "name?", "people": "data?", "seat": "name?", "was": "data?"}},
-	"arrive": {"part": "units", "may": "units", "with": {"units": "units", "side": "name", "at": "point", "by": "name?", "from": "point?", "stay": "bool?", "owner": "owner?", "gone": "who?", "names": "who?", "were": "who?"}},
+	"arrive": {"part": "units", "may": "units", "with": {"units": "units", "side": "name", "at": "point", "by": "name?", "from": "point?", "stay": "bool?", "owner": "owner?", "seat": "name?", "gone": "who?", "names": "who?", "were": "who?"}},
 	"put": {"part": "units", "may": "units", "with": {"who": "who", "at": "point", "facing": "number?", "back": "data?"}},
 	"turn": {"part": "units", "may": "units", "with": {"who": "who", "facing": "number"}},
 	"copy": {"part": "units", "may": "units", "with": {"who": "who", "at": "point"}},
@@ -126,6 +126,10 @@ static func _rights_of(steps: Array) -> Array:
 	return out.keys()
 
 
+static func is_list(v) -> bool:
+	return _fits(v, "units")
+
+
 static func is_point(v) -> bool:
 	return v is Array and v.size() == 2 and v.all(func(x): return _is_number(x) and absf(x) <= 100000.0)
 
@@ -141,7 +145,7 @@ static func _fits(v, kind: String) -> bool:
 		"text":
 			return v is String and v.length() <= 600
 		"number":
-			return _is_number(v)
+			return _is_number(v) and absf(v) <= 100000.0         # larger ones break the drawing
 		"bool":
 			return v is bool
 		"point":

@@ -8,8 +8,15 @@ var words_list := {}
 var unit_types := {}
 var units                              # gods_eye/units.gd, or null
 var signs: RefCounted                  # symbols.gd of the editor, which draws the units
-var picture := {}
+var picture := {}:
+	set(now):
+		picture = now
+		if allowance != null:
+			allowance.picture = now
+var allowance: RefCounted              # allowance.gd: what the mission lets this player spend
 var key := "F7"                        # leads in and out
+var can_call := false                  # the mission has something that this player can call for
+var next_step := Callable()              # of the first steps, for the line at the foot while their box has no room (desk.gd)
 var actions := {}                      # what the mode can do, by name
 var has_triggers := false              # that part is there
 
@@ -251,6 +258,26 @@ func why_not(right: String) -> String:
 		return look.plain(off, 200)
 	var may = picture.get("rights", {}).get("may")
 	return "" if not may is Array or right in may else look.say("eye.may_not." + right)
+
+
+## Whether this action exists for whoever looks from above. With limits only what the mission lists does, and the rest isn't shown.
+func may(action: String) -> bool:
+	return allowance == null or allowance.may(action)
+
+
+## No limits: everything that the rights allow.
+func is_free() -> bool:
+	return allowance == null or not allowance.is_on()
+
+
+## [men, vehicles] that "rifles:8" stands for, as `count` in gods_eye/units.gd.
+func count_unit(unit: String) -> Array:
+	var word := unit.get_slice(":", 0)
+	var number := int(unit.get_slice(":", 1)) if ":" in unit else 0
+	var one: Dictionary = words_list.get("units", {}).get(word, unit_types.get(word, {}))
+	if is_vehicle(word):
+		return [0, maxi(1, number)]
+	return [number if number > 0 else int(one.get("men", words_list.get("units", {}).get(sign_of(word), {}).get("men", 1))), 0]
 
 
 ## The sign of a unit in a small box, in the colour of its side.

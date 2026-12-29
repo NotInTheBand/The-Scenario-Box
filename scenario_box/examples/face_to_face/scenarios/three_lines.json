@@ -71,6 +71,7 @@
       "crates_2": { "kind": "crates", "at": [-246, 56], "seed": 2 }
     }
   },
+  "dismount": true,
   "sides": { "east": { "led_by": "players", "shares": true }, "west": { "led_by": "players", "shares": true } },
   "seats": {
     "storm": {

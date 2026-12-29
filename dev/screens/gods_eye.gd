@@ -5,6 +5,7 @@ extends Node
 
 const BOX := "../../scenario_box"
 
+var _asks_for_list := 0
 var options := {}
 var box := ""
 var words := {}
@@ -54,7 +55,7 @@ func _ready() -> void:
 	stage.tell()
 	if not options.has("try"):
 		return
-	get_tree().create_timer(120.0).timeout.connect(func() -> void:
+	get_tree().create_timer(150.0).timeout.connect(func() -> void:
 		print("FAILED  the tries stopped on the way")
 		get_tree().quit(1))
 	await _wait(0.3)
@@ -67,6 +68,8 @@ func _ready() -> void:
 	await _commander()
 	await _keys()
 	await _rights()
+	await _limits()
+	await _waits()
 	await _without_a_team()
 	await _hostile()
 	await _question()
@@ -136,6 +139,10 @@ func _choose_and_order() -> void:
 	_check("a right click with nobody chosen says what is missing", _shows("Click a unit first, then right click where it should go.") and stage.heard.slice(before_it).all(func(m): return m.m != "act"))
 	await _click(_group("bravo"))
 	_check("a click chooses", panel.hand.chosen == ["bravo"] and panel.desk.chosen.visible)
+	await _wait(0.4)
+	panel.desk._first.hide()               # as in a low window
+	panel.hand.pointed = {}
+	_check("without room for the first steps, the next one stands at the foot", panel.desk.bar.hint() == words["eye.first.next"].format({"step": words["eye.first.order"]}))
 	await _click(_spot(-5, 48), false, MOUSE_BUTTON_RIGHT)
 	_check("the right button sends them", stage.picture.groups.bravo.order.get("do") == "move")
 	_check("first steps are ticked", panel.desk._first._did.has("order") and panel.desk._first._did.has("place"))
@@ -496,6 +503,32 @@ func _tidy_up() -> void:
 	stage.tell()
 
 
+## In a window that doesn't hold the battle.
+func _waits() -> void:
+	_check("the list is only for whoever decides", _button("list") == null)
+	var had: Dictionary = stage.picture.get("rights", {})
+	var alone: bool = stage.picture.get("alone", false)
+	stage.picture.merge({"rights": had.merged({"leader": true}, true), "alone": false}, true)
+	stage.tell()
+	await _wait(0.1)
+	_asks_for_list = 0
+	panel.wants_list.connect(func() -> void: _asks_for_list += 1, CONNECT_ONE_SHOT)
+	await _press("list")
+	_check("who has it", _asks_for_list == 1)
+	await _shot("10f-leader")
+	stage.picture.merge({"rights": had, "alone": alone}, true)
+	stage.tell()
+	for one in [["eye.waits", {"count": 1}], ["eye.waits.slow", {"count": 3, "slow": true}], ["eye.waits.broken", {"open": false}], ["eye.waits.behind", {"behind": true}]]:
+		stage.told.emit({"m": "waits", "count": 0, "slow": false, "open": true, "behind": false, "of": []}.merged(one[1], true))
+		await _wait(0.1)
+		var line: Label = panel.desk._waits
+		_check("it says what it waits for: " + one[0], line.visible and line.text == words[one[0]].format(one[1]) and Rect2(Vector2.ZERO, panel.desk.size).encloses(line.get_global_rect()))
+		if one[0] == "eye.waits.slow":
+			await _shot("10e-waiting")
+	stage.told.emit({"m": "waits", "count": 0, "slow": false, "open": true, "behind": false, "of": []})
+	_check("and nothing when it doesn't", not panel.desk._waits.visible)
+
+
 ## Somebody who only looks from above: a role without soldiers, or a host without a role.
 func _without_a_team() -> void:
 	var before: Dictionary = stage.picture.duplicate(true)
@@ -509,6 +542,10 @@ func _without_a_team() -> void:
 	panel.desk.tabs.bring.side = ""
 	stage.tell()
 	_check("and a new unit has a side", panel.desk.tabs.bring.side == "west")
+	var chosen_before: String = panel.desk.tabs.bring.leads
+	panel.desk.tabs.bring.leads = ""
+	_check("and whoever brings it in leads it, without a team", panel.desk.tabs.bring._leader() == "story")
+	panel.desk.tabs.bring.leads = chosen_before
 	panel.desk._show_first()
 	stage.tell()
 	_check("the first steps are the four, with another way back", panel.desk._first.steps == ["look", "place", "order", "back"] and _shows(words["eye.first.watch"].format({"key": panel.desk.kit.key})))
@@ -586,6 +623,86 @@ func _rights() -> void:
 	panel.hand.choose([])
 
 
+# What a mission lets its God spend. The numbers count as in gods_eye/limits.gd, and stage.pay stands in for the battle.
+func _limits() -> void:
+	var before: Dictionary = stage.picture.duplicate(true)
+	panel.hand.choose([])
+	stage.picture.own_side = ""
+	stage.picture.places = {"wall": {"at": [-60, 30], "radius": 22, "name": "Wall"}, "farm": {"at": [0, 60], "radius": 20, "name": "Farm"}}
+	stage.picture["allowance"] = {"limits": {"resources": {"infantry": {"name": "Infantry", "sign": "men"}, "supplies": {"name": "Supplies", "each_minute": 12}},
+		"can": {"squads": {"do": "bring", "units": ["rifles", "mg", "medic"], "side": "west", "costs": {"infantry": 1}, "for_each": "man", "places": ["wall", "farm"]},
+			"tank": {"do": "bring", "units": ["tank"], "side": "west", "costs": {"supplies": 40}, "most": 1}, "smoke": {"do": "smoke", "for": "0:25", "most": 2, "rest": "1:00"},
+			"guns": {"do": "fire", "name": "Guns of the fleet", "size": "large", "for": "0:20", "costs": {"supplies": 20}}, "heal": {"do": "heal", "side": "west", "costs": {"supplies": 5}}}},
+		"resources": {"infantry": 14.0, "supplies": 26.5}, "can": {"tank": {"left": 1, "ready_at": 0.0}, "smoke": {"left": 2, "ready_at": 0.0}}}
+	stage.tell()
+	await _wait(0.2)
+	_check("a card says once that there is only so much", _shows(words["eye.limit.card"]))
+	await _press("tab.bring")
+	await _shot("15-limits")
+	await _press("limit.close")
+	var bring: Control = panel.desk.tabs.bring
+	_check("what there is stands below the tabs", _shows("Infantry") and _shows("14") and _shows("26") and _shows("+12 a minute"))
+	_check("only what the mission has is offered", bring._tiles.map(func(t: Array) -> String: return t[1][0]) == ["rifles", "mg", "medic", "tank"] and bring.side == "west")
+	_check("without tabs, search and choices that lead nowhere", _button("tab.triggers") == null and not bring.search.visible and not _shows(words["eye.bring.leads"]) and _button("like.mg") == null)
+	await _press("bring.tank")
+	_check("what can't be paid says why, and when it can", panel.hand.held.is_empty() and _shows("You need 14 more Supplies. Enough in about 1:10."))
+	await _press("bring.rifles")
+	await _move(_spot(10, -40))
+	_check("the hand knows where it may go", not panel.hand.good and panel.desk.bar._hint.text.begins_with("Only here: Wall, Farm.") and stage.heard.any(func(m: Dictionary) -> bool: return m.m == "spots" and m.of.size() == 2))
+	var count: int = stage.picture.groups.size()
+	await _click(_spot(10, -40), true)
+	_check("and a click elsewhere asks for nothing", stage.picture.groups.size() == count and _shows("Only here: Wall, Farm."))
+	await _move(_spot(-60, 25))
+	_check("the price stands at the foot", panel.hand.good and panel.desk.bar._hint.text.begins_with("Costs 8 Infantry."))
+	await _shot("15b-limits-placing")
+	await _click(_spot(-60, 25))
+	await _wait(0.2)
+	_check("then less is left", stage.picture.groups.size() == count + 1 and _shows("6") and stage.heard[-1].m == "spots" or _shows("6"))
+	await _press("bring.rifles")
+	_check("something smaller is named", _shows("Infantry left: 6. Still possible: Machine gun team."))
+	await _press("tab.tell")
+	_check("no words to the players, no goals to end", not panel.desk.tabs.tell.text.is_visible_in_tree() and _button("finish.bridge") == null and _button("goal.new") == null and _button("effect.look") == null)
+	_check("effects say what is left of them", _button("limit.smoke").text == "Smoke   2 left" and _button("limit.guns").text == "Guns of the fleet   20 Supplies")
+	await _press("limit.smoke")
+	_check("the step is the maker's", panel.hand.held.steps == [{"smoke": "$here", "for": "0:25"}])
+	await _click(_spot(0, 0))
+	await _wait(0.4)
+	_check("the wait runs down on its button", _button("limit.smoke").text.begins_with("Smoke   0:5") or _button("limit.smoke").text == "Smoke   1:00")
+	await _press("limit.smoke")
+	_check("and says so when pressed", panel.hand.held.is_empty() and panel.desk._did_label.text.begins_with("Ready again in "))
+	await _shot("15c-limits-effects")
+	await _click(_group("alpha"))
+	_check("nobody is led who can't be", _button("trigger") == null and _button("lock") == null and _button("copy") == null and not panel.desk.bar._orders.visible)
+	_check("healing has its price", _button("heal").text.ends_with("5 Supplies"))
+	await _shot("15d-limits-chosen")
+	var asked: int = stage.heard.size()
+	await _click(_spot(-20, -20), false, MOUSE_BUTTON_RIGHT)
+	await _key(KEY_DELETE)
+	_check("nor by keys and mouse", stage.heard.slice(asked).all(func(m: Dictionary) -> bool: return m.m != "act"))
+	panel.desk.show_help()
+	await _wait(0.1)
+	_check("the list of keys has only those that work here", not _shows(words["eye.key.lock.does"]) and not _shows(words["eye.key.remove.does"]) and _shows(words["eye.key.place.does"]))
+	panel.desk.show_help()
+	panel.hand.choose([])
+	stage.picture.allowance.resources.infantry = 0.0
+	stage.picture.allowance.can.tank.left = 0
+	stage.tell()
+	await _press("tab.bring")
+	_check("nothing left says what still works", _shows("Nothing left to send. You can still look around and use: Smoke, Guns of the fleet, Heal."))
+	await _shot("15e-limits-nothing-left")
+	# A mission with a single thing, and without anything to spend.
+	stage.picture.allowance = {"limits": {"can": {"smoke": {"do": "smoke", "for": "0:25"}}}}
+	stage.tell()
+	await _wait(0.1)
+	_check("only its tabs are there", _button("tab.bring") == null and _button("tab.tell") != null and panel.desk._tab == "tell" and not panel.desk._spend.visible)
+	stage.picture = before
+	stage.tell()
+	await _wait(0.1)
+	_check("without limits everything is back", _button("tab.bring") != null and _button("tab.triggers") != null and not panel.desk._spend.visible)
+	await _press("tab.bring")
+	_check("and nothing has a price", bring.search.visible and bring._tiles.all(func(t: Array) -> bool: return t[2] == null))
+
+
 # A stranger's scenario brings the names.
 func _hostile() -> void:
 	var g: Dictionary = stage.picture.groups.alpha
@@ -617,6 +734,9 @@ func _question() -> void:
 	move_child(screens, 0)
 	screens.use_settings(stage.settings)
 	panel.keys_elsewhere = screens.answers_with_keys
+	for seat in ["above", "first"]:
+		screens.begin_scenario({"data": {"title": "x", "seats": {"above": {"name": "Umpire"}, "first": {"side": "west"}}}, "people": {}, "seat": seat, "alone": false, "host": true})
+		_check("the goals are called theirs only for a role without a side: " + seat, screens._talk._goals_title.text.to_lower() == words["goals.theirs" if seat == "above" else "goals.title"].to_lower())
 	screens.begin_scenario({"data": {"title": "x", "goals": {"hold": {"text": "Hold the bridge"}}}, "people": {}, "seat": "first", "alone": false, "host": true})
 	screens.show({"m": "goal", "goal": "hold", "state": "open", "text": "Hold the bridge"})
 	screens.show({"m": "mark", "mark": 1, "text": "The convoy is at the mill"})
@@ -631,7 +751,13 @@ func _question() -> void:
 	await _wait(0.1)
 	_check("one that comes later is only a line", screens._talk._notice != null and screens._talk._notice.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text == "The players read: Two Sides") and screens._talk._card == null)
 	screens.show({"m": "ask", "ask": 1, "text": "Blow the bridge?", "choices": ["Yes", "No"], "default": 1, "until": 40.0, "seats": ["first"]})
+	panel.covers_bottom.connect(screens.bottom_is_taken)
+	panel.hand.choose(["alpha"])
+	await _wait(0.4)
+	var answers_at: Array = screens._talk._choices.map(func(b: Button) -> Rect2: return b.get_global_rect())
+	_check("the orders cover no answer", not panel.desk.bar._order_buttons.is_empty() and panel.desk.bar._order_buttons.all(func(b) -> bool: return answers_at.all(func(a: Rect2) -> bool: return not a.intersects(b.get_global_rect()))) and answers_at.all(func(a: Rect2) -> bool: return a.position.y > 0.0))
 	await _shot("12-question")
+	panel.hand.choose([])
 	var answers := []
 	screens.said.connect(func(m: Dictionary) -> void: answers.append(m))
 	var before := closed
@@ -643,8 +769,71 @@ func _question() -> void:
 	await _key(KEY_ENTER)
 	_check("the arrows and Enter answer it", answers.size() == 1 and answers[0].get("choice") == 2)
 	panel.desk._first.done.emit()
+	await _mission(screens, answers)
 	screens.queue_free()
 	panel.keys_elsewhere = Callable()
+
+
+# The mission's own numbers and buttons, which stand beside the goals everywhere else.
+func _mission(screens: Node, answers: Array) -> void:
+	await _wait(0.3)
+	screens._talk.close_ask()
+	_check("without numbers or buttons there is no tab for them", _button("tab.mission") == null)
+	panel.mission = screens.for_above
+	panel.calls_for = screens.call_for
+	panel._memory.erase("saw_mission")
+	panel.settings.put("eye_first_steps", true)
+	stage.told.emit({"m": "closed", "why": ""})
+	screens.show({"m": "counter", "counter": "fog", "state": "open", "text": "Until the fog lifts", "have": 521.0, "unit": "seconds"})
+	screens.show({"m": "counter", "counter": "feet", "state": "open", "text": "On their feet", "have": 14.0, "need": 19})
+	var all := {"mill": "Men at the mill", "wood": "Men in the wood", "car": "An armoured car for the chapel", "smoke": "Smoke to hide Holt's squad", "help": "Get the wounded up, new ammunition"}
+	for name in all:
+		screens.show({"m": "call", "call": name, "state": "ready", "text": all[name]}.merged({"left": 2} if name == "smoke" else {}))
+	stage.told.emit({"m": "opened"})
+	stage.tell()
+	await _wait(0.6)
+	_check("what the mission has for a player is open at first", panel.desk._tab == "mission" and _shows("Until the fog lifts") and _shows("8:41") and all.values().all(func(t: String) -> bool: return _shows(t)))
+	var window: Rect2 = get_viewport().get_visible_rect()
+	_check("all of its buttons are in the panel", all.keys().all(func(n: String) -> bool: return _button("mission." + n) != null and panel.desk._left.get_global_rect().encloses(_button("mission." + n).get_global_rect())))
+	_check("beside the first steps, which name them", panel.desk._first.steps.has("call") and panel.desk._first.visible and not panel.desk._first.get_global_rect().intersects(panel.desk._left.get_global_rect()) and window.encloses(panel.desk._first.get_global_rect()))
+	await _shot("12b-mission")
+	answers.clear()
+	await _press("mission.mill")
+	_check("a press calls for it, as beside the goals", answers.size() == 1 and answers[0].get("m") == "call" and answers[0].get("call") == "mill")
+	await _wait(0.1)
+	_check("and it can't be pressed twice", _button("mission.mill").disabled and panel.desk._first._did.has("call"))
+	screens.show({"m": "call", "call": "mill", "state": "gone"})
+	screens.show({"m": "call", "call": "wood", "state": "rests", "text": all.wood, "until": 60.0})
+	await _wait(0.4)
+	_check("one that is gone goes, one that rests says how long", _button("mission.mill") == null and _button("mission.wood").disabled and _shows("1:00"))
+	await _press("tab.bring")
+	await _wait(0.3)
+	var roomy: bool = window.size.y >= 640.0 * look.big
+	_check("the numbers stay in sight where there is room", _shows("On their feet") == roomy)
+	await _shot("12c-mission-bring-in")
+	await _key(KEY_F6)
+	await _wait(0.4)
+	_check("its key leads to the buttons", panel.desk._tab == "mission" and screens.answers_with_keys())
+	await _shot("12d-mission-keys")
+	await _key(KEY_ENTER)
+	_check("and Enter calls", answers.size() == 2 and answers[1].get("call") == "car")
+	panel.hand.choose(["alpha"])
+	await _wait(0.4)
+	await _shot("12e-mission-chosen")
+	await _press("tab.mission")
+	await _wait(0.4)
+	_check("a press on the tab brings them back beside whoever is chosen", _button("mission.smoke") != null)
+	panel.hand.choose([])
+	for name in all:
+		screens.show({"m": "call", "call": name, "state": "gone"})
+	for name in ["fog", "feet"]:
+		screens.show({"m": "counter", "counter": name, "state": "gone"})
+	await _wait(0.4)
+	_check("once nothing is left, the tab goes", _button("tab.mission") == null and panel.desk._tab == "bring")
+	panel.desk._first.done.emit()
+	await _press("tab.here")
+	panel.mission = Callable()
+	panel.calls_for = Callable()
 
 
 func _in_and_out() -> void:

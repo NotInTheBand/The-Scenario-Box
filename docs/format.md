@@ -88,6 +88,7 @@ What can be changed, and how far, is in [words.md](words.md#unit-types).
 | `unit_types` | Units of your own, see above |
 | `difficulty` | What easy and hard change, or `"none"`: see [Difficulty](#difficulty) |
 | `gods_eye` | What the host may do with Gods Eye View in this scenario: see [Gods Eye View](#gods-eye-view) |
+| `dismount` | `true`: players have the window of our mod Dismount in this scenario, for the vehicles they lead. Left out, the window and its key rest while it runs. See [words.md](words.md#who-sits-in-a-vehicle) |
 | `colours` | `"by_side"`: units that a player can't control look like their own. Left out, they have a friendly colour: see [Who may give orders](#who-may-give-orders) |
 | `with_mods`, `saved_as` | Other mods that play along, each with its own data, and how a battle is saved, `"battle"` or `"notes"`: see [companions.md](companions.md) |
 | `next` | Another scenario of this pack, by the name of its file: `"next": "the_mill"`. The closing screen offers it after a victory, also if it was won before. In a lobby it leads the host back there with that one chosen, and everybody stays together. In a campaign its own `next` goes first. Without it the next one of the pack that isn't won yet is offered |
@@ -100,6 +101,7 @@ What can be changed, and how far, is in [words.md](words.md#unit-types).
 | `stages` | Chapters. The first is where it begins. An event with a `stage` only listens during it |
 | `briefing` | Before the battle: lines and drawings in order. A line with `look` gets a number, which also stands at that place on the map. The goals known from the start and what the player leads are added by themselves. The map shows only where their groups start, where these goals are, and what the briefing names. Shown to somebody who plays alone (not tried in the real game yet, December 2026) |
 | `endings`, `ends_by`, `wiped_out` | See below |
+| `achievements` | Extras for players to collect, see [Achievements](#achievements) |
 | `music` | What plays in the background, see [Sound and pictures](#sound-and-pictures) |
 | `radio` | What the mission wishes of the player's radio, see [The player's radio](#the-players-radio) |
 | `sounds` | What the surroundings sound like, see [Sounds of the surroundings](#sounds-of-the-surroundings) |
@@ -121,6 +123,25 @@ The player picks easy, normal or hard before the battle, in a lobby the host. **
 - `"difficulty": "none"` means that there is only normal. The same goes for players against each other.
 - A dry run picks with `"chosen": { "difficulty": "hard" }`. Write one for each level on which other groups or events are there.
 
+## Achievements
+
+Extras for players to collect. They are optional, never decide a battle, and have nothing to do with Steam's achievements. Tried outside the real game only (December 2026).
+
+```json
+"achievements": {
+  "clean_hands": { "title": "Everybody comes home", "about": "Win without losing a man.", "ending": "won", "lost_at_most": 0 },
+  "fast_bridge": { "title": "Before breakfast", "about": "Take the bridge within ten minutes, on hard.", "goal": "bridge", "within": "10:00", "level": "hard" },
+  "old_well": { "title": "The old well", "about": "Find what lies in the well.", "secret": true }
+}
+```
+
+- **What gives it:** a `goal` when it is done, an `ending` (`won` is every victory, `lost` every defeat), or the step `{ "award": "old_well" }` in an event. With `goal` and `ending` it takes both, at the end.
+- **Limits:** `within` (time of the battle), `level` (this difficulty or a harder one) and `lost_at_most` (men of the side). They count at the moment it would be earned, also for `award`.
+- **`secret`:** until somebody has it, the page only says that there is one more.
+- **Who earns it:** everybody who plays on one side together. Between sides, a goal gives it to the side whose goal it is, and an ending to the sides that have won or lost by it. `award` gives it to everybody, or with `to` to one side or one role. Only those who earn it have it afterwards.
+- **What players see:** a line on the screen when it is earned, a list on the closing screen, and "Achievements 2 / 6" on the Scenarios page. Each player's own PC remembers it, by the name in the file, so a renamed one has to be earned anew. Trying a mission from the editor earns nothing. What the host changes with Gods Eye View doesn't take one away.
+- A scenario has at most 50.
+
 ## Gods Eye View
 
 Whoever plays alone, or the host of a lobby, can change the running battle from above. **Every scenario allows it without saying so.** Not tried in the real game yet (December 2026).
@@ -129,9 +150,39 @@ Whoever plays alone, or the host of a lobby, can change the running battle from 
 "gods_eye": ["units", "messages"]
 ```
 
-- `"no"` forbids it, for example because a surprise or a puzzle would be spoiled. A list allows only these parts, which are in [words.md](words.md#gods-eye-view).
+- `"no"` forbids it, for example because a surprise or a puzzle would be spoiled. A list allows only these parts, which are in [words.md](words.md#gods-eye-view). [Limits](#limits) allow single things for a price.
 - It is about fairness, not a lock: whoever has the file can change it.
+- A role can have a `gods_eye` of its own: see [Roles that lead from above](#roles-that-lead-from-above).
 - In a lobby it stays off until the host switches it on, and nobody is in such a battle without having agreed: see [together.md](together.md#gods-eye-view).
+
+### Limits
+
+For missions in which leading from above is the game itself: only so many men, only so many shells. In place of `"yes"` or a list stands an object, in the scenario or in a role.
+
+```json
+"values": { "infantry": { "type": "number", "start": 60, "least": 0, "most": 60 } },
+"gods_eye": "no",
+"seats": {
+  "first": { "side": "west", "name": "First Squad" },
+  "above": { "name": "Somebody up there", "gods_eye": {
+    "resources": { "infantry": { "name": "Infantry", "sign": "men" } },
+    "can": {
+      "squads": { "do": "bring", "units": ["rifles", "mg"], "side": "west", "costs": { "infantry": 1 }, "for_each": "man",
+                  "places": ["wall", "farm"], "led_by": { "wall": "first", "farm": "ai" }, "enemy_at_least": 30 },
+      "smoke":  { "do": "smoke", "for": "0:25", "most": 2, "rest": "1:00" }
+    }
+  } }
+}
+```
+
+- **Only what stands under `can` is there.** The rest isn't shown, and is refused. Looking around is always possible. All fields are in [words.md](words.md#limits).
+- **A resource is a number of the scenario** with `least` 0. So `add` gives and takes, `{ "is": "=infantry < 10" }` asks, `{infantry}` stands in texts, and a save keeps it. `each_minute` goes by battle time and stands still in a pause. If two roles name the same resource, it is one number for both and comes back once; the larger `each_minute` counts.
+- **Orders** (`"do": "order"`) go only to those who were brought in for this role, to whoever it has given an order before, and to the player's own men.
+- **Limits in a role are that role's own,** also what it has used up. Limits in the scenario are one pool for everybody who has Gods Eye View without a role for it.
+- **A role with limits doesn't take the free Gods Eye View from the host.** Write `"gods_eye": "no"` in the scenario if nobody else should have it.
+- **Taking back** gives back what was paid.
+- **A help of your own** needs no word here: a `called` event for this role, with a condition such as `=supplies >= 20`, and `add` with -20 as its first step.
+- **Harder or easier:** `set` the number at the start, by the value `difficulty`.
 
 ## Who may give orders
 
@@ -182,6 +233,27 @@ Every seat is a role: a character, a class, a faction, whatever the scenario nee
 - A dry run picks with `"chosen": { "brings": "engineers" }`. Without it, the start of each value counts.
 
 `dev/tests/roles` is a small example.
+
+### Roles that lead from above
+
+Tried outside the game only (December 2026).
+
+```json
+"gods_eye": "no",
+"seats": {
+  "riker": { "side": "west", "name": "Commander Riker" },
+  "god":   { "name": "Game master", "gods_eye": ["units", "messages"], "host": true }
+}
+```
+
+- **`gods_eye`** in a role gives Gods Eye View to whoever has it: `"yes"`, a list of parts, or [limits](#limits). For them it goes before `gods_eye` of the scenario. So here nobody else has it, not even a host in another role.
+- **Without a `side`** the role leads nobody. That works only together with `gods_eye`. No group can have it as its `seat`, and no `if_empty` can name it. The battle begins for its player in Gods Eye View, as it does for whoever has a side but nobody of their own to lead there.
+- It counts for nothing on the field: it neither wins nor loses, and nobody waits for it. A question to `everyone` goes to those with a side, unless nobody else is there. The closing screen says who won. An achievement for everyone or for a side isn't theirs, only one that is given to this role. If only such roles are played, no side loses because nobody of it is left, and groups of the players are led by the AI.
+- With a `side` and `gods_eye` it is both: a role with soldiers that can also change the battle.
+- **`"host": true`** is for the role that belongs to the host of a lobby. They get it first, and others only if the host gives it to them. One role at most. It doesn't need `gods_eye`.
+- Alone, the player picks on the page as whom they play: as the first role with a side, or as one with `gods_eye`.
+- While they look from above, their numbers and `called` triggers stand under **Mission** in the panel at the left.
+- With others nothing changes about the question: Gods Eye View is only on if everybody has agreed.
 
 ## Values
 
@@ -511,7 +583,7 @@ A sound without a `kind` is played as it always was.
 
 Nobody notices, shoots, gives up or calls for something by themselves either. For that there are `{ "at": "2:00", "notice": "lookout", "what": "platoon", "how": "seen", "count": 3 }` (`"how": "no"` when they lose sight), `{ "at": "2:10", "shoot_at": "orlov", "for": "0:05" }`, `{ "at": "3:00", "wound": "orlov" }` `{ "at": "3:10", "capture": "guards" }`, `{ "at": "3:30", "run_low": "platoon" }` (until a `resupply`), `{ "at": "3:40", "ruin": "depot" }` (the buildings in that place come down) and `{ "at": "4:00", "call": "smoke" }`, with the name of the event that waits for the call.
 
-A mission of a campaign can be tried with what happened before: `"remember": { "trucks_saved": 2 }` and `"gone": ["orlov"]`. Under `expect`, `remember` says what it has to leave behind.
+A mission of a campaign can be tried with what happened before: `"remember": { "trucks_saved": 2 }` and `"gone": ["orlov"]`. Under `expect`, `remember` says what it has to leave behind. `"achieved": ["clean_hands"]` names achievements that have to be earned by then.
 
 `{ "at": "1:00", "walk": "platoon", "to": "bridge" }` is somebody whom a player leads there, evenly at 2.5 metres in a second, vehicles at 7 (both guessed). `to` is a place, a group or `[x, z]`, and what they pass on the way counts. `put` sets them down there at once.
 

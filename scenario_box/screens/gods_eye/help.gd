@@ -6,6 +6,8 @@ signal closed
 const KEYS := ["move", "look", "wheel", "choose", "box", "order", "queue", "orders", "place", "turn", "drag", "undo", "copy", "sets", "remove", "lock", "go", "fight", "around", "search", "corner", "second", "hide", "pause", "enter", "back"]
 ## The right without which a key does nothing. Those that both need aren't here.
 const NEEDS := {"order": "control", "queue": "control", "orders": "control", "lock": "control", "place": "units", "turn": "units", "drag": "units", "copy": "units", "remove": "units"}
+## And the action it does, which a mission with limits may not have.
+const ACTIONS := {"order": "order", "queue": "order", "orders": "order", "lock": "players", "place": "place", "turn": "turn", "drag": "put", "copy": "copy", "remove": "remove"}
 
 var kit: RefCounted
 var _list: ScrollContainer
@@ -53,7 +55,7 @@ func _fill() -> void:
 			_grid.remove_child(n)
 			n.queue_free()
 		_grid.columns = 4 if both else 2
-		var names := KEYS.filter(func(n: String) -> bool: return (n != "pause" or kit.picture.get("alone", false)) and kit.why_not(NEEDS.get(n, "")) == "")
+		var names := KEYS.filter(func(n: String) -> bool: return (n != "pause" or kit.picture.get("alone", false)) and kit.why_not(NEEDS.get(n, "")) == "" and (not ACTIONS.has(n) or kit.may(ACTIONS[n])))
 		var half := ceili(names.size() / 2.0)
 		for i in names.size() + names.size() % 2 if both else names.size():
 			var at: int = i / 2 + (half if i % 2 == 1 else 0) if both else i
@@ -137,11 +139,11 @@ class First extends PanelContainer:
 
 	# True if it has changed. The rights are only known once the first picture is there, and may change later.
 	func _plan() -> bool:
-		var now := ["look"]
+		var now := ["look", "call"] if kit.can_call or _did.has("call") else ["look"]
 		for one in [["place", "units"], ["order", "control"]]:
-			if kit.why_not(one[1]) == "":
+			if kit.why_not(one[1]) == "" and kit.may(one[0]):
 				now.append(one[0])
-		if now.size() < 3 and kit.why_not("messages") == "":
+		if not now.has("order") and not (now.has("place") and now.has("call")) and kit.why_not("messages") == "" and kit.may("say"):
 			now.append("tell")
 		now.append("back")
 		var before := _planned
@@ -154,6 +156,10 @@ class First extends PanelContainer:
 			_tick(message.action.a)
 		elif message.m == "act" and message.action.get("a") == "say":
 			_tick("tell")
+
+	## Something of the mission's own was called for.
+	func called() -> void:
+		_tick("call")
 
 	func fill() -> void:
 		if _plan():
@@ -172,6 +178,14 @@ class First extends PanelContainer:
 	func nearly() -> bool:
 		return _did.size() == steps.size() - 1
 
+	## The next step as a line, or "". Whoever has chosen a unit reads what to do with it, whatever else is still open.
+	func next_in_words(chosen: bool) -> String:
+		var left := steps.filter(func(s: String) -> bool: return not _did.has(s) and (s == "order") == chosen)
+		return kit.look.say("eye.first.next", {"step": _words_of(left[0])}) if not left.is_empty() else ""
+
+	func _words_of(step: String) -> String:
+		return kit.look.say("eye.first." + ("watch" if step == "back" and not kit.has_team() else "place_tab" if step == "place" and steps.has("call") else step), {"key": kit.key})
+
 	func _tick(step: String) -> void:
 		if step in steps and not _did.has(step):
 			_did[step] = true
@@ -185,13 +199,13 @@ class First extends PanelContainer:
 		if _shut.get_parent() != _head:
 			_shut.reparent(_head, false)
 		kit.clear(_rows)
-		_title.text = look.say("eye.first.title" if steps.size() == 4 else "eye.first.title.few")
+		_title.text = look.say("eye.first.title" if steps.size() == 4 and not steps.has("call") else "eye.first.title.few")
 		for step in steps:
 			var row: HBoxContainer = look.row(10)
 			var mark: Control = look.mark("done" if _did.has(step) else "open", look.GOOD if _did.has(step) else look.FAINT, 16)
 			mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			row.add_child(mark)
-			var words: Label = look.paragraph(look.say("eye.first." + (step if step != "back" or kit.has_team() else "watch"), {"key": kit.key}), 5, 14, look.SOFT if _did.has(step) else look.INK)
+			var words: Label = look.paragraph(_words_of(step), 5, 14, look.SOFT if _did.has(step) else look.INK)
 			words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			row.add_child(words)
 			_rows.add_child(row)

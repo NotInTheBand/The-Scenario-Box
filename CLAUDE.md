@@ -6,6 +6,8 @@ A framework mod for the Steam game Defilade: build, test, play and share scenari
 
 GitHub (`NotInTheBand/The-Scenario-Box`, branch `main`) is the source of truth. Work on a branch and open a pull request.
 
+**0.1.0 is made from `main`,** which is the only line (the user's decision, December 29, 2026). So the networked work (Gods Eye View for joined players, scenarios in a second process) stays outside `main` until 0.1.0 is out wherever it changes files that today's missions use. Parts of it that touch none of them may go in, not switched on.
+
 ## This repository is public
 
 Never commit any of these, or put them in an issue or pull request:
@@ -71,6 +73,7 @@ What to know before changing them:
 - The game layer hears before the battle what it will be asked. So `_asked_by_steps` follows what every blank and result may stand for. A new way to name a group (like `each` or `nearest`) needs its place there, or `notices`, `shot_at` and `captured` never come true with it.
 - `_led` has the sides that people lead, one to six. What counts for one of them asks `_side_of_goal` or goes through `_led`; `_players` is only the first. `_against` is true with two or more. Whoever wins, `_end` works out `results` for all. With more than two a side can be `out` before the end (`_put_out`, `_still_in`); between two that is the end.
 - A group can be sent `anew`. `fell` in its state keeps how many were lost before, and `sent` the order that counts, because an answer to an older one may still come. What asks whether somebody may still come goes through `_may_come`. A field can't be called `again`: the script writes the `repeat` of an event that way.
+- **Achievements** (`achievements`, the user's wish of 29 December 2026) are the Box's own, never Steam's, and decide nothing. `_earn` in the engine is the one place that gives one, and `earn` in `format/library.gd` keeps it in the player's progress, by the name in the file. Each computer notes only what its own player earned (`_earned` in `main.gd`), and a try from the editor notes nothing. After a change run `story`, `library` and `online` in `dev/tests` for it, `--only=achievements` in `dev/screens` and in `dev/editor`. Not seen in the real game yet.
 - **Values in texts:** only the engine knows them, so `_with_values` puts those that a message needs into its `with`, and the screens and the dry run fill them in. A new field with text for players goes into `TOLD` in the engine, or its values stay as `{name}`. Countdowns fall in `_count_down`, and `_told_again` sends numbers and goals once more after a change.
 - **Calls** (`called`): `_offer_calls` works out once a lap which buttons are there, by judging the event as if the player had just pressed (`_presume`). A new condition that throws dice or changes something when asked has to keep quiet then.
 - `_all_under` gives the groups of a list or a side, `_all_in` only those of a list. A field that takes both has the kind `group_or_side`, and `lists` in `words.json`.
@@ -137,7 +140,7 @@ What to know before changing them:
 - `is_open` in `field.gd` is true only for the battle we started. The player can load one of their own from the pause menu, and our story must leave that alone.
 - `game/war.gd` copies the saved war before every scenario and compares it afterwards. Before that, `_war_is_saved` in `battle.gd` waits while the game still writes down a war the player just left. That was tried in a stand-in only (December 2026).
 - Artillery is thrown shell by shell when it is due, and `MOST_FIRES` in `battle.gd` limits how much of it there is at once. A new step that puts something on the field needs such an end, because a stranger's scenario may ask for it in every tick.
-- `colour_wheel` in `field.gd` gives the wheel at B its colours where they are plain black. It runs at every way into a battle and changes no colour that is there. After a change run `dev/tests/wheel.gd`. Not seen in the real game yet.
+- `colour_wheel` in `field.gd` gives the wheel at B its colours where they are plain black. It runs at every way into a battle and changes no colour that is there. Seen in the real game on 29 December 2026. `wheel_place` says where the wheel is open, and the list of goals goes away while it would lie over it (`make_way`), which wasn't tried there. After a change run `dev/tests/wheel.gd`, and `dev/screens` with `--only=signs`.
 - Whatever is switched in the game for a scenario has to be switched back in `give_back`, which also runs when the player leaves through the game's own menu.
 - The tries for this part run outside the repository, because they need a stand-in for the game. After a change here, ask for them or run them before the pull request.
 - `game/maps.gd` starts the map of a scenario, for battles and the walk view alike (`load_map`), and answers the map editor (`hear`, `told`): settings, a roll of the dice, a typed code, and what a map looks like. `game/country.gd` turns drawn towns, roads, rivers, woods, plateaus and starting places into land, and reads land back into a `survey`. Both look up what they need themselves, in `NEEDS`. If something is missing, only drawn maps are off.
@@ -226,6 +229,7 @@ What to know before changing them:
 - **Saving in the middle** (`docs/messages.md`, "A save"): the story lies as a text on the battle and is written anew in every pause (`_note_story` in `battle.gd`), because the game's own page can save at any time then. `format/saves.gd` makes and reads the text and has the notes for the page.
 - `game/companions.gd` is the door for other mods that play along (`with_mods`), and `docs/companions.md` its interface. Mods of others rely on it, so nothing in it may change its meaning: add, and raise `SPEAKS` only if something has to go. Whatever a companion gives is somebody else's: look at its type first. `left` has to be called on every way out, so it is in `_let_go_of_engine`.
 - **Mods that talk in a match:** `online/carrier.gd` carries what a mod's parts say to each other, and knows neither the game nor Steam. `game/wire.gd` is the only file that knows the game's connection for it. What comes in waits for the next `tick`, so no mod hears anything in the middle of the game's work. Nothing in there may look inside a message, and whatever comes from outside has a limit. The numbers of a line (`_turn`) never begin anew, or one side takes an old line for the new one. After a change run `dev/tests/carrier.gd` and `dev/tests/companions.gd`, and ask for the whole matches, which run outside the repository. Tried in a made-up game only (December 2026).
+- **The way between windows and the battle** (`online/way_*.gd`, `docs/way.md`): requests, answers and boards for any window. Nothing uses it while `ON` in `way_switch.gd` is false, and only tests may set that. After a change run `dev/tests/way.gd`.
 - `"saved_as": "notes"` saves without the game (`_write_notes`, `_take_notes` in `battle.gd`). What `_begin_in_the_middle` needs has to be in `_moment` there and in `moment` in `story/dry_run.gd`, and its shape in `FROM` in `format/saves.gd`. After a change run `dev/tests/companions.gd`.
 - **A match with others is saved in notes only,** by the host, and a lobby goes on from it: docs/together.md, "Saving a match and going on with it". `is_for_lobby` in `saves.gd` is the one answer to whether a save is for that. `load_state(saved, true)` keeps the seats of those who play now, so whatever the engine newly remembers about a seat has to be right for other people, too (`_seats_are_new`). `_saved` in `room.gd` is the save of the open lobby. After a change run `dev/tests/online.gd`, `dev/tests/story.gd -- others_go` and `together.tscn`.
 - A scenario has up to five saves (`PLACES` in `format/saves.gd`), and a save is known by its place, `slot`. `all_saves` in `library.gd` lists them for `screens/saves_page.gd`, which only shows and asks. Whatever saves, loads or deletes gets the `slot` from there, never a scenario alone. After a change run `dev/tests/library.gd` and `dev/screens` with `--only=saves` and `--only=saved_on_the_page`.
@@ -292,8 +296,9 @@ What to know before changing them:
 ## Gods Eye View
 
 - The host changes the running battle from above. `docs/gods-eye.md` says how; keep it true.
-- `act` in `gods_eye/mode.gd` is the only door for changes. A new action needs its line in `actions.gd` with the right it needs, `act_<name>` in its part, and an `undo` made of other actions, or `null`.
+- `act` in `gods_eye/battle_desk.gd` is the only door for changes (`act` in `mode.gd` leads there). A new action needs its line in `actions.gd` with the right it needs, `act_<name>` in its part, and an `undo` made of other actions, or `null`.
 - Nothing from another player may ever become an action, and `rights.now()` is asked anew each time, never remembered.
+- `gods_eye/gate.gd` (docs/gods-eye-requests.md) is what will look at requests from other windows. Nothing uses it yet (December 2026). A new field or action needs a decision there. After a change run `dev/tests/gate.gd`. The same goes for `absent.gd`, which says how long the men of somebody who dropped out wait (`dev/tests/absent.gd`).
 - Whoever adds, changes or takes out a group, place, trigger, goal or message goes through `gods_eye/live_story.gd` (`add`, `take_out`, `add_all`, `do`). It checks the whole scenario with the Box's checker first, because the engine trusts what it gets. Then `live_parts` in `battle.gd` hears of it, then the engine's section "Live". Never write into `scenario()`.
 - `_written` in `battle.gd` stays as the maker wrote it. In the engine, what was taken out stays in `s`, because steps and orders under way may name it; `scenario()` has only what is there.
 - Whatever `setup` in the engine works out from the scenario has to be worked out in `_live_ready` too, or a change during a battle doesn't count.
@@ -307,7 +312,7 @@ What to know before changing them:
 - With others it needs a yes from everybody in the battle (`gods_eye/agreement.gd`, `docs/together.md`). An answer counts only for exactly what was asked, so whatever changes what the host may do has to be a new question. No match is refused over it: it is only off.
 - Who may order a group is asked in one place, `may_lead` in `battle.gd`. `game/reins.gd` only reads what units were told. It runs in every frame, so measure it after a change. Whatever gives a group to somebody else goes through the step `owner`, never straight to the game, or engine, queue and screen disagree.
 - **Colours** (`game/shades.gd`, the user's wish of 29 December 2026): what a player can't lead on their own side has a friendly colour and a frame, on each computer for itself. It asks `may_lead` on the host and the list from `not_theirs` on the others, and changes only pictures: never a unit's own fields, which the game's rules read. After a change run `dev/tests/shades.gd`. Not tried in the real game yet.
-- After a change run `dev/tests/gods_eye.gd`, `gods_eye_control.gd`, `gods_eye_story.gd`, `live.gd`, `gods_eye_view.gd`, `gods_eye_skirmish.gd` and `dev/tests/online.gd -- eye`, and for the lobby's part `dev/tests/online.gd` and `together.tscn`. Not tried in the real game yet (December 2026).
+- After a change run `dev/tests/gods_eye.gd`, `gods_eye_desk.gd`, `gods_eye_limits.gd`, `gods_eye_history.gd`, `gods_eye_control.gd`, `gods_eye_story.gd`, `live.gd`, `gods_eye_view.gd`, `gods_eye_skirmish.gd` and `dev/tests/online.gd -- eye`, and for the lobby's part `dev/tests/online.gd` and `together.tscn`. Not tried in the real game yet (December 2026).
 
 ## Sending a scenario to joining players
 
@@ -334,6 +339,16 @@ What to know before changing them:
 
 - `gods_eye/keep.gd` notes what the host does from above (`did`), tells it as a diary, and writes it as a scenario of the host's own: from the start again, or from this moment on. It saves through the editor's `files.gd` (`copy_of`) and never writes over a file. Whatever the checker refuses in the result is left out and named to the player. After a change run `dev/tests/gods_eye_keep.gd`. A new kind of action needs its place in `_replay`, or a kept scenario misses it.
 
+## A battle in a second program
+
+- `docs/second-program.md` says how it goes. Keep it true. Not switched on: only tests may set `ON` in `online/way_switch.gd`.
+- `game/second.gd` is the only file that knows the game's starter for it. Whatever it can't do means one program, never a refusal.
+- In the window `battle.gd` is `APART` then, and there is no engine and no group in it. So a new question that `main.gd` or a screen asks `battle.gd` needs an answer for `APART`, and a new message from a screen its line in `_hear_apart` and in `FROM_WINDOW` in `online/second_battle.gd`.
+- `main.gd` in the second program loads only what a battle needs (`_run_second`). Nothing there may write the player's settings, notes or progress: the window does that.
+- Whoever needs the way there adds a part to `joining.gd`, in both programs. `_is_far` in `main.gd` says that the battle is elsewhere, also for a match at a friend's.
+- `online/second_match.gd` has both halves of a match with others. What `battle.gd` says over there goes to the host's window alone, never to everyone.
+- After a change run `dev/tests/second.gd` and `dev/tests/second_match.gd`, and ask for the whole missions in two programs, which run outside the repository. Not tried in the real game yet (December 2026).
+
 ## Playing together
 
 - `docs/together.md` has the rules, marks, messages and the way through a match. Keep it true.
@@ -344,6 +359,7 @@ What to know before changing them:
 - **Only the host decides who has which role** (`online/cast.gd`). A player's Box writes a wish and reads the outcome. `seat_of` in `room.gd` is the one answer to who has which, and it has to stay the same for a whole match. Whatever comes from another computer is checked against the scenario in `read` and `read_wish`.
 - **There is no number of people for a side,** only `MOST_PLAYERS` in `cast.gd` for a match (four together, seven against one). The role decides the side: `team_for` in `room.gd` says it, `_put_on_their_sides` in `game/lobby.gd` tells the game. So never read somebody's side from the game's lobby seat. Scenarios are custom games, and sides are only one way to play them (the user, 28 December 2026).
 - **Up to six sides, each against all others** (`limits.sides`), because the game carries no more. With more than two, `field.gd` also needs `SIDES_NEEDS`, and `menu_as_before` has to give the game's menu back afterwards. After a change run `dev/tests/story.gd -- side`, `dev/tests/online.gd` and a match with three sides outside the repository. In the real game it worked with one person: six sides, and one against three of the AI (December 28). With several people it wasn't tried there. The game's small map shows only enemies that one's own men have spotted, all in red.
+- **Not switched on yet:** `online/story_battle.gd` and `story_window.gd` bring the story to any window, also from a battle in another program (`docs/networked-story.md`). `story_road.gd` uses them in a match in place of the notes while `STORY` in `way_switch.gd` is on, which only tests do. Whatever the engine or `battle.gd` newly says to the screens has to come through both ways: run `dev/tests/windows.gd`, which plays every mission and compares.
 - `room.gd`, `cast.gd`, `story.gd`, `notes.gd` and `same.gd` know neither the game nor Steam. Every text and value from another computer goes through `parcel.shown`, `story.clean` or `same.read` first. A new message for the screens needs an entry in `KINDS`, or the others don't get it.
 - The window gets a whole `view` at a time and builds only what has changed, so that news about others takes nobody's focus or text away.
 - After a change run `dev/tests/online.gd` and `godot --path dev/screens together.tscn`. Hosting and joining with the whole mod is tried outside the repository, because it needs a stand-in for the game's lobby. Not tried with the real Steam or game yet (December 2026).
@@ -366,6 +382,18 @@ Our mod Defilade - Radio plays everything that is heard of the Box (the user's d
 - Once Radio has a page on Nexus Mods, its address goes into `PAGE` in `game/radio.gd`.
 - `dev/with_radio.gd` lets the editor's tries play through the real Radio, without the game: `godot --path dev/editor -- --only=music_queue --radio=<its folder defilade_radio>`.
 - After a change run `dev/tests/heard.gd` and `dev/tests/radio.gd`, and `dev/screens` with `--only=no_radio`. Nothing of it was tried in the real game yet (December 2026).
+
+## Dismount
+
+Our mod Dismount shows who sits in a vehicle and lets men out one by one. The Box requires it, and each scenario has a switch for it, `"dismount": true`, **off by default** (the user's decisions, 29 December 2026).
+
+- `game/dismount.gd` is the only file that knows Dismount. It asks through DefiladeSE's events and uses only what `docs/for-mods.md` in Dismount's repository promises.
+- `_keep_dismount` in `main.gd` says in every frame how it is to be: at rest in a scenario without the switch and in the walk view, only for what this player leads in one with it, and as the player has it outside of scenarios. Every way out ends there or in `let_go`.
+- Whose a vehicle or man is comes from `may_choose` in `battle.gd`, and for a joined player from the one in `online/gods_eye.gd`. Never answer that a second time.
+- **Never `depends` in `mod.json`,** always `requires`: DefiladeSE doesn't load a mod whose `depends` is missing, and then nobody would tell the player what is wrong. Radio goes into the same list later.
+- Without it everything can be played. `know_dismount` in `screens.gd` says what is missing, with the sheet of Radio (`no_radio.gd`, `of`).
+- Once it has a page on Nexus Mods, its address goes into `PAGE`.
+- After a change run `dev/tests/dismount.gd`, and `dev/screens` with `--only=no_dismount`. With `--door=<its folder dismount>` the test uses the real `door.gd`. Nothing of it was tried in the real game yet (December 2026).
 
 ## Our mod manager
 

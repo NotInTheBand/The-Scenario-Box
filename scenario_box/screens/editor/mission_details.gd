@@ -60,6 +60,7 @@ func fill(all: VBoxContainer) -> void:
 		"posts": _post(e)
 		"unit_types": _unit_type(e)
 		"endings": _ending(e)
+		"achievements": _achievement(e)
 
 
 # --- Rows ----------------------------------------------------------------------------------------
@@ -97,7 +98,7 @@ func _name(e: Dictionary, key := "name") -> void:
 			# Unless the click that ended the writing has chosen something else.
 			(func() -> void:
 				if desk.chosen in [[], [before]]:
-					desk.choose([now])).call_deferred(), "", 48 if key == "name" else 200)
+					desk.choose([now])).call_deferred(), "", 48 if key == "name" or mission.part_of(_id) == "achievements" else 200)
 	name_field.add_theme_font_override("font", look.font(600))
 	name_field.add_theme_font_size_override("font_size", 16)
 	name_field.tooltip_text = say("one.short_name", {"name": mission.name_of(_id)})
@@ -188,15 +189,52 @@ func _gods_eye(s: Dictionary) -> void:
 		return
 	var now: Variant = s.get("gods_eye", "yes")
 	var some: bool = now is Array
-	_tall(say("mission.gods_eye"), parts.choice([["yes", say("mission.gods_eye.yes")], ["some", say("mission.gods_eye.some")], ["no", say("mission.gods_eye.no")]], "some" if some else now, func(to: String) -> void:
-		if (to == "some") != some or not some and to != now:
+	_tall(say("mission.gods_eye"), parts.choice([["yes", say("mission.gods_eye.yes")], ["some", say("mission.gods_eye.some")], ["limits", say("mission.gods_eye.limits")], ["no", say("mission.gods_eye.no")]], "some" if some else "limits" if now is Dictionary else now, func(to: String) -> void:
+		if to == "limits":
+			_to_limits("")
+		elif (to == "some") != some or not some and to != now:
 			desk.edits.set_part(["gods_eye"], null if to == "yes" else to if to == "no" else parts_.keys())))
-	for one in parts_ if some else {}:
-		var check: Button = parts.check(parts_[one].menu, one in now, func(on: bool) -> void:
-			var next: Array = parts_.keys().filter(func(p): return p in now and p != one or on and p == one)
-			desk.edits.set_part(["gods_eye"], next if not next.is_empty() else "no"))
-		check.tooltip_text = parts_[one].says
+	_eye_parts(now if some else [], some, func(next: Array) -> void: desk.edits.set_part(["gods_eye"], next if not next.is_empty() else "no"))
+
+
+# They have a page of their own. Without any yet, it offers ready-made ones.
+func _to_limits(seat: String) -> void:
+	desk.choose([])
+	desk.take_layer("limits")
+	window._mission_sheet.page("limits").show_for(seat)
+
+
+func _eye_parts(now: Array, shown: bool, done: Callable) -> void:
+	var all: Dictionary = mission.words.gods_eye.parts
+	for one in all if shown else {}:
+		var check: Button = parts.check(all[one].menu, one in now, func(on: bool) -> void:
+			done.call(all.keys().filter(func(p: String) -> bool: return p in now and p != one or on and p == one)))
+		check.tooltip_text = all[one].says
 		_all.add_child(check)
+
+
+# Whether a role can change the battle from above. One on no side can do nothing else, so there it can't be off.
+func _eye_of_role(e: Dictionary, above: bool) -> void:
+	var now: Variant = e.get("gods_eye")
+	var is_now: String = "some" if now is Array else "limits" if now is Dictionary else "yes" if now != null else "no"
+	var ways := [["yes", say("mission.gods_eye.yes")], ["some", say("mission.gods_eye.some")], ["limits", say("mission.gods_eye.limits")]]
+	_tall(say("seat.gods_eye"), parts.choice(ways if above else [["no", say("mission.gods_eye.no")]] + ways, is_now, func(to: String) -> void:
+		if to == "limits":
+			_to_limits(mission.name_of(_id))
+		elif to != is_now:
+			_change({"gods_eye": mission.words.gods_eye.parts.keys() if to == "some" else to if to == "yes" else null})))
+	_eye_parts(now if now is Array else [], now is Array, func(next: Array) -> void:
+		if next.is_empty() and above:
+			window.toast(say("seat.eye_last"), 6.0)
+			window._details.fill.call_deferred()
+			return
+		_change({"gods_eye": next if not next.is_empty() else null}))
+	_yes_no(say("seat.host"), e.get("host") is bool and e.host, func(on: bool) -> void:
+		if desk.chosen_locked():
+			desk.tell(say("hint.locked"))
+		else:
+			mission.to_host(_id, on))
+	_all.add_child(look.paragraph(say("seat.host_about"), 4, 13, look.FAINT))
 
 
 # Which scenario of the pack the closing screen offers. A mission of a campaign has its ways there.
@@ -276,6 +314,8 @@ func _mission() -> void:
 		more.tooltip_text = say("mission.add_side_tip")
 		_all.add_child(more)
 	_gods_eye(s)
+	_yes_no(say("mission.dismount"), is_same(s.get("dismount"), true), func(on: bool) -> void: desk.edits.set_part(["dismount"], true if on else null), "on", "off")
+	_all.add_child(look.paragraph(say("mission.dismount_tip"), 5, 13, look.FAINT))
 	_tall(say("mission.colours"), parts.choice([[false, say("mission.colours.who")], [true, say("mission.colours.side")]], parts.same(s.get("colours"), "by_side"), func(on: bool) -> void: desk.edits.set_part(["colours"], "by_side" if on else null)))
 	_all.add_child(look.paragraph(say("mission.colours_tip"), 4, 13, look.FAINT))
 	_all.add_child(look.gap(4))
@@ -1638,6 +1678,28 @@ func _ending(e: Dictionary) -> void:
 	_note_free_buttons()
 
 
+## What it takes: a goal, an ending or a trigger, and limits on top of that.
+func _achievement(e: Dictionary) -> void:
+	_heading(say("one.achievement"))
+	_name(e, "title")
+	_tall(say("achievement.about"), parts.area(mission.read(e.about) if e.get("about") is String else "", func(text: String) -> void: _change({"about": text if text != "" else null}), say("achievement.about_hint"), 200, 3))
+	_yes_no(say("achievement.secret"), mission._yes(e.get("secret")), func(on: bool) -> void: _change({"secret": true if on else null}))
+	_all.add_child(look.paragraph(say("achievement.secret_about"), 3, 13, look.FAINT))
+	_heading(say("achievement.earned"))
+	_blank(say("achievement.goal"), "goal", e.get("goal"), func(now: Variant) -> void: _change({"goal": now}), true, say("achievement.no_goal"))
+	_blank(say("achievement.ending"), "ending", e.get("ending"), func(now: Variant) -> void: _change({"ending": now}), true, say("achievement.no_ending"))
+	if not e.has("goal") and not e.has("ending"):
+		_all.add_child(look.paragraph(say("achievement.only_trigger"), 3, 13, look.FAINT))
+	var leads: Button = parts.button(say("achievement.leads"), Callable(), "plus")
+	leads.pressed.connect(func() -> void: window.quick.ask_what_happens(leads.get_global_rect(), {"award": mission.name_of(_id)}))
+	_all.add_child(leads)
+	_heading(say("achievement.only_if"))
+	_blank(say("achievement.within"), "time", e.get("within"), func(now: Variant) -> void: _change({"within": now}), true, say("achievement.any_time"))
+	_blank(say("achievement.lost_at_most"), "number", e.get("lost_at_most"), func(now: Variant) -> void: _change({"lost_at_most": now}), true, say("achievement.any_losses"))
+	_tall(say("achievement.level"), parts.choice([[null, say("achievement.any_level")]] + ["normal", "hard"].map(func(l: String) -> Array: return [l, mission.level_name(l)]), e.get("level") if not parts.same(e.get("level"), "easy") else null, func(now: Variant) -> void: _change({"level": now})))
+	_note_free_buttons()
+
+
 func _talk(e: Dictionary) -> void:
 	_heading(say("one.talk"))
 	_short_name()
@@ -1670,13 +1732,20 @@ func _seat(e: Dictionary) -> void:
 	_name(e)
 	var sides: Array = mission.all_of("sides").keys()
 	var side: Variant = e.get("side")
-	_tall(say("one.side"), parts.choice(sides.map(func(n: String) -> Array: return [n, mission.title("sides." + n)]), side, func(now: String) -> void:
+	var above: bool = mission.is_above(_id)
+	_tall(say("one.side"), parts.choice(sides.map(func(n: String) -> Array: return [n, mission.title("sides." + n)]) + [["", say("seat.above")]], "" if above else side, func(now: String) -> void:
 		var told: String = mission.role_to(_id, now)
 		if told != "":
 			window.toast(told, 8.0)))
+	if above:
+		_all.add_child(look.paragraph(say("seat.above_about"), 6, 13, look.FAINT))
 	_all.add_child(parts.pair(say("seat.kind"), _short_field_of(e, "kind", 24, say("seat.kind_hint"))))
 	_blank(say("seat.person"), "person", e.get("person"), func(now: Variant) -> void: _change({"person": now}), true, say("seat.no_person"))
 	_face(e, say("seat.picture"))
+	_eye_of_role(e, above)
+	if above:
+		_all.add_child(look.paragraph(say("seat.limits"), 5, 13, look.FAINT))
+		return _note_free_buttons()
 	var seats := [["", say("seat.empty_other")], ["ai", say("seat.empty_ai")], ["leave_out", say("seat.empty_out")]]
 	for id in mission.ids("seats"):
 		if id != _id and parts.same(mission.entry(id).get("side"), side):

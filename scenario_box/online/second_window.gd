@@ -1,0 +1,150 @@
+extends Node
+## In the player's window, while their battle runs in a second program (docs/second-program.md). battle.gd has one of these then and
+## hands on what it is told, so the rest of the Box needn't know where a battle runs.
+## The window is a guest of the battle, like a player who joined a friend's (game/joined.gd), only that it may decide everything.
+
+signal told(message: Dictionary)     # what battle.gd says over there
+signal ticked(battle_time: float)
+signal left(why: String)             # the battle is over for this window. "" if the player left
+
+const SILENCE := 60.0                # seconds until a battle that says nothing at all is given up
+const PATIENCE := 330.0              # and until one is that said something, but isn't ready. The game waits four minutes for others
+
+var guest                            # joined.gd
+var joining                          # joining.gd: the way there, and everybody else who uses it
+var way                              # its way_window.gd
+var field
+var log_line := Callable()
+var may_save := false
+var match_                           # second_match.gd in a match with others, otherwise null
+var time := 0.0                      # battle time, as it was last heard
+
+var _on := false
+var _scenario := {}
+var _silent := 0.0                   # seconds without a word of it at the beginning, -1 once it is ready
+var _spoke := false
+var _ours := false                   # we said ourselves that it's over
+
+
+func setup(load_part: Callable, battle, joining_) -> bool:
+	var script = load_part.call("game/joined.gd")
+	if not script is GDScript or joining_ == null:
+		return false
+	field = battle.field
+	guest = script.new()
+	guest.field = field
+	guest.war = battle.war
+	guest.maps = battle.maps
+	guest.land = battle.land
+	guest.told.connect(_guest_told)
+	guest.log_line.connect(battle.log_line.emit)
+	add_child(guest)
+	listen(joining_)
+	return true
+
+
+func listen(joining_) -> void:
+	joining = joining_
+	way = joining.window
+	way.news.connect(_news)
+	way.hinted.connect(func(what: String, with: Dictionary) -> void:
+		if _on and what == "battle.clock" and with.get("time") is float:
+			time = with.time
+			ticked.emit(with.time))
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+
+
+## The game has brought the window into the battle, and the map stands. `with_others`: second_match.gd, if it is a match.
+func begin(scenario: Dictionary, second, with_others = null) -> void:
+	_on = true
+	time = 0.0
+	match_ = with_others
+	_ours = false
+	_scenario = scenario
+	guest.take(scenario, second)
+
+
+## The way to the battle.
+func start() -> void:
+	_on = true
+	may_save = false
+	_silent = 0.0
+	_spoke = false
+	joining.begin_window(_scenario, true)
+	if match_ != null:
+		match_.begin_window(way)
+
+
+func is_on() -> bool:
+	return _on
+
+
+func leave() -> void:
+	_ours = true
+	guest.leave()
+
+
+## For the battle over there, as `hear` in battle.gd. What it does about it comes back as something it tells.
+func hear(message: Dictionary, with := {}) -> void:
+	way.ask("battle.hear", _plain(with.merged({"message": message})), func(answer: Dictionary) -> void:
+		if answer.get("ok") != true and _on:
+			log_line.call("The battle didn't take \"%s\": %s" % [message.get("m"), answer.get("why", "")]))
+
+
+# Colours don't go over the way as they are.
+static func _plain(v: Variant) -> Variant:
+	if v is Dictionary:
+		var out := {}
+		for key in v:
+			out[str(key)] = _plain(v[key])
+		return out
+	if v is Array:
+		return v.map(_plain)
+	return v.to_html() if v is Color else v
+
+
+func where(what: String, n: String):
+	return guest.where(what, n)
+
+
+func _process(seconds: float) -> void:
+	if not _on:
+		return
+	if match_ != null and way.is_on():
+		match_.tick_window(seconds)
+	if _silent >= 0.0 and _on:
+		_silent += minf(seconds, 1.0)
+		if _silent > (PATIENCE if _spoke else SILENCE):
+			_silent = -1.0
+			told.emit({"m": "problem", "text": "The program of this battle doesn't answer. Try it again."})
+
+
+func _guest_told(message: Dictionary) -> void:
+	match message.m:
+		"in":
+			start()
+		"left", "problem":
+			_on = false
+			_scenario = {}
+			joining.end("" if _ours else str(message.get("why", "")))
+			left.emit("" if _ours else str(message.get("why", "")))
+
+
+func _news(what: String, with: Dictionary) -> void:
+	if what != "battle.told" or not _on or not with.get("m") is String:
+		return
+	_spoke = true
+	if with.m == "loading":                # it gets on
+		_silent = 0.0
+	if with.m in ["ready", "continued", "problem"]:
+		_silent = -1.0
+	if with.m == "may_save":
+		may_save = with.get("yes") == true
+		return
+	if match_ != null and match_.hear(with):
+		return
+	if not guest.hear(with):
+		told.emit(with)

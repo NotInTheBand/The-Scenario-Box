@@ -15,21 +15,22 @@ var search: LineEdit
 var side := ""
 var times := 1
 var rides := false                     # men come in vehicles from the edge of the map
-var leads := "player"                  # who leads what comes
+var leads := ""                        # who leads what comes, "" until it is chosen
 var memory := {}                       # outlives this screen: recent, times, leads
 var _recent := []
 var _sides: Container
 var _more: Container
 var _list: VBoxContainer
 var _built := []                       # what the tiles were made from
-var _tiles := []                       # [button, units]
+var _tiles := []                       # [button, units, and with limits: where its price stands, its words, what was shown]
+var _none: Label                       # with limits: nothing is left to send
 
 
 func _ready() -> void:
 	_recent = memory.get("recent", [])
 	times = memory.get("times", 1)
 	rides = memory.get("rides", false)
-	leads = memory.get("leads", "player")
+	leads = memory.get("leads", "")
 	add_theme_constant_override("separation", 10)
 	var look: RefCounted = kit.look
 	search = kit.search(look.say("eye.bring.search"), func(_t: String) -> void: _build())
@@ -37,6 +38,10 @@ func _ready() -> void:
 	add_child(search)
 	_sides = look.column(6)
 	add_child(_sides)
+	_none = look.paragraph("", 5, 14, look.WARN)
+	_none.set_meta("id", "limit.none")
+	_none.hide()
+	add_child(_none)
 	var scroll: ScrollContainer = look.scroll()
 	add_child(scroll)
 	_list = look.column(4)
@@ -47,15 +52,18 @@ func _ready() -> void:
 
 
 func fill(picture: Dictionary) -> void:
-	var sides: Array = picture.get("sides", {}).keys()
+	var sides: Array = kit.allowance.sides(picture.get("sides", {}).keys()) if not kit.is_free() else picture.get("sides", {}).keys()
 	if not side in sides:
-		side = kit.own_side()
+		side = kit.own_side() if sides.is_empty() or kit.own_side() in sides else sides[0]
 	var cards: Array = kit.kinds(side)
-	var now := [sides, side, cards, _likes()]
+	if not kit.is_free():
+		cards = cards.filter(func(c: Dictionary) -> bool: return kit.allowance.may_bring([c.unit], side))
+	var now := [sides, side, cards, _likes(), {} if kit.is_free() else kit.allowance.limits()]
 	if now != _built:
 		_built = now.duplicate(true)
 		_build()
 	_mark()
+	_show_prices()
 
 
 func _likes() -> Array:
@@ -68,16 +76,17 @@ func _choices() -> void:
 	var look: RefCounted = kit.look
 	kit.clear(_sides)
 	kit.clear(_more)
-	_sides.add_child(kit.choice(_built[0].map(func(s: String) -> Array: return [s, kit.side_name(s), look.say("eye.bring.side.tip")]), side, func(to: String) -> void:
-		side = to
-		_again()))
+	if _built[0].size() > 1 or kit.is_free():
+		_sides.add_child(kit.choice(_built[0].map(func(s: String) -> Array: return [s, kit.side_name(s), look.say("eye.bring.side.tip")]), side, func(to: String) -> void:
+			side = to
+			_again()))
 	_more.add_child(look.rule())
 	var how: HFlowContainer = kit.choice(TIMES.map(func(n: int) -> Array: return [n, "×%d" % n]), times, func(to: int) -> void:
 		times = to
 		memory["times"] = to
 		_again())
 	_more.add_child(_named(look.say("eye.bring.times"), how))
-	if kit.actions.has("arrive"):
+	if kit.actions.has("arrive") and kit.may("arrive"):
 		var b: Button = kit.check(look.say("eye.bring.rides"), rides, look.say("eye.bring.rides.tip"))
 		b.set_meta("id", "rides")
 		b.pressed.connect(func() -> void:
@@ -85,6 +94,8 @@ func _choices() -> void:
 			memory["rides"] = rides
 			_again())
 		_more.add_child(b)
+	if not kit.is_free():
+		return                             # the mission says whom they belong to
 	_more.add_child(_named(look.say("eye.bring.leads"), kit.choice(_leaders(), _leader(), func(to: String) -> void:
 		leads = to
 		memory["leads"] = to
@@ -108,7 +119,9 @@ func _leaders() -> Array:
 
 
 func _leader() -> String:
-	return leads if leads != "player" or kit.is_led(side) else "ai"
+	# Whoever has no soldiers of their own wants to lead what they bring in. Otherwise it is there for the players.
+	var who := leads if leads != "" else "player" if kit.has_team() else "story"
+	return who if who != "player" or kit.is_led(side) else "ai"
 
 
 # Something was changed: the tiles, and what is in the hand already.
@@ -126,6 +139,7 @@ func _build() -> void:
 	if _built.is_empty():
 		return
 	_choices()
+	search.visible = kit.is_free() or _built[2].size() > 8
 	kit.clear(_list)
 	_tiles = []
 	var look: RefCounted = kit.look
@@ -135,7 +149,7 @@ func _build() -> void:
 	var wanted := search.text.strip_edges()
 	if wanted != "":
 		var found: Array = all.values().filter(func(c: Dictionary) -> bool: return kit.fits(c.title + " " + c.unit, wanted))
-		for one in kit.sets():
+		for one in _sets():
 			if kit.fits(one.title, wanted):
 				_add_set(one)
 		for card in found:
@@ -143,18 +157,19 @@ func _build() -> void:
 		if _tiles.is_empty():
 			_list.add_child(look.paragraph(look.say("eye.bring.none", {"text": look.plain(wanted, 40)}), 3, 14, look.SOFT))
 		return
-	var first: Array = _likes().filter(func(u) -> bool: return all.has(u))
-	for u in _recent:
+	# What a mission allows is a short list, which needs neither favourites nor a search.
+	var first: Array = _likes().filter(func(u) -> bool: return all.has(u)) if kit.is_free() else []
+	for u in _recent if kit.is_free() else []:
 		if not u in first and all.has(u):
 			first.append(u)
 	_group("eye.bring.first", first.map(func(u: String) -> Dictionary: return all[u]))
 	_group("eye.bring.men", all.values().filter(func(c: Dictionary) -> bool: return not c.own and not c.vehicle))
 	_group("eye.bring.vehicles", all.values().filter(func(c: Dictionary) -> bool: return not c.own and c.vehicle))
 	_group("eye.bring.own", all.values().filter(func(c: Dictionary) -> bool: return c.own))
-	if not kit.sets().is_empty():
+	if not _sets().is_empty():
 		_list.add_child(look.gap(6))
 		_list.add_child(look.group(look.say("eye.bring.sets")))
-		for one in kit.sets():
+		for one in _sets():
 			_add_set(one)
 
 
@@ -199,13 +214,22 @@ func _tile(title: String, units: Array, sign_: String, off: String, like: String
 	words.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	inside.add_child(words)
 	made.pressed.connect(func() -> void:
-		if hand.held.get("a") == "place" and _is_held(units):
+		var why: String = kit.allowance.check(_one(units)).why if not kit.is_free() else ""
+		if why != "":
+			hand.note.emit(why)            # grey, but it says why to whoever presses
+		elif hand.held.get("a") == "place" and _is_held(units):
 			hand.take({})
 		else:
 			_take(units))
-	if like != "" and settings != null:
+	if like != "" and settings != null and kit.is_free():
 		row.add_child(_star(like))
-	_tiles.append([made, units])
+	var price: Control = null
+	if not kit.is_free():
+		price = look.row(8)
+		price.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		price.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		inside.add_child(price)
+	_tiles.append([made, units, price, words, null])
 
 
 func _star(unit: String) -> Button:
@@ -285,7 +309,7 @@ func _is_held(units: Array) -> bool:
 # Enter in the search takes the first one that was found.
 func _take_first() -> void:
 	for t in _tiles:
-		if not t[0].disabled:
+		if not t[0].disabled and (kit.is_free() or kit.allowance.check(_one(t[1])).why == ""):
 			search.release_focus()
 			_take(t[1])
 			return
@@ -295,3 +319,37 @@ func _mark() -> void:
 	var on: bool = hand.held.get("a") == "place"
 	for t in _tiles:
 		kit.choose_row(t[0], on and _is_held(t[1]))
+
+
+# Those of which every unit may come here.
+func _sets() -> Array:
+	return kit.sets() if kit.is_free() else kit.sets().filter(func(one: Dictionary) -> bool: return kit.allowance.may_bring(one.units, side) and not kit.allowance.is_too_many(one.units, side))
+
+
+func _one(units: Array) -> Dictionary:
+	return {"a": "place", "units": units, "side": side}
+
+
+# With limits: what each costs, how many are left, or how long to wait. Only words change, so nothing goes away under the mouse.
+func _show_prices() -> void:
+	var look: RefCounted = kit.look
+	var still = null if kit.is_free() else kit.allowance.nothing_left(kit.picture.get("sides", {}).keys())
+	_none.visible = still != null
+	if still != null:
+		_none.text = look.say("eye.limit.none") if still.is_empty() else look.say("eye.limit.none.still", {"list": ", ".join(PackedStringArray(still))})
+	for t in _tiles:
+		if t[2] == null:
+			continue
+		var bill: Dictionary = kit.allowance.check(_one(t[1]))
+		if bill == t[4]:
+			continue
+		t[4] = bill
+		kit.clear(t[2])
+		if bill.short != "" or bill.left >= 0:
+			var says: Label = look.label(bill.short if bill.short != "" else look.say("eye.limit.uses", {"n": bill.left}), 13, look.WARN if bill.short != "" else look.SOFT)
+			says.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			t[2].add_child(says)
+		if not bill.price.is_empty():
+			t[2].add_child(kit.allowance.price_box(bill.price, bill.why != ""))
+		t[3].add_theme_color_override("font_color", look.FAINT if bill.why != "" else look.INK)
+		t[0].tooltip_text = bill.why if bill.why != "" else "\n".join(PackedStringArray([look.say("eye.bring.tile.tip"), kit.allowance.costs(bill)])).strip_edges()

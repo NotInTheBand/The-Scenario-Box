@@ -3,7 +3,8 @@ extends CanvasLayer
 ##
 ## `briefing`: scenario (its title), facts (one line, may be ""), plan (see plan.gd), lines: [{name, text, colour, spot, picture, soldier, by, voice, noises}]
 ##   (`picture` a Texture2D or null, `voice` a sound or null, `noises` a Callable that gives one, or null),
-##   goals: [{text, optional}], troops: how the groups of this player are called, one text
+##   goals: [{text, optional}], troops: how the groups of this player are called, one text,
+##   wins: what somebody on no side is there for
 ## `reading`: it is only read, in a lobby. Then nothing begins from here.
 
 signal begun
@@ -18,6 +19,7 @@ var briefing := {}
 var reading := false
 var question: Control           # radio_question.gd if the mission asks for the radio, or null
 var unheard := ""                # why nothing can be heard, or "". Later on through `hear`
+var lack := ""                   # what this player lacks in the mission, or "". Later on through `tell_lack`
 var keys_say := "briefing.keys_read"    # what stands beside "Back" while it is only read
 
 var _go: Button
@@ -27,6 +29,7 @@ var _rows := []                      # the row of each line
 var _heard := -1                     # the line whose recording plays
 var _listen: Button
 var _why: Label
+var _lack: Label
 
 
 func _ready() -> void:
@@ -66,6 +69,9 @@ func _ready() -> void:
 		both_.add_child(question)
 	_why = look.paragraph("", 3, 14, look.WARN)
 	both_.add_child(_why)
+	_lack = look.paragraph("", 4, 14, look.WARN)
+	both_.add_child(_lack)
+	tell_lack(lack)
 	var told: VBoxContainer = look.column(10)
 	told.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_scroll.add_child(told)
@@ -90,6 +96,9 @@ func _ready() -> void:
 	if briefing.get("troops", "") != "":
 		_head(told, "briefing.troops")
 		told.add_child(look.paragraph(briefing.troops, 10, 16))
+	if briefing.get("wins", "") != "":
+		_head(told, "together.role.wins")
+		told.add_child(look.paragraph(briefing.wins, 10, 16))
 
 	all.add_child(look.gap(24))
 	var foot: HBoxContainer = look.row(24)
@@ -123,6 +132,12 @@ func _ready() -> void:
 	_go.pressed.connect(_end.bind(begun))
 	foot.add_child(_go)
 	_go.grab_focus.call_deferred()
+
+
+func tell_lack(text: String) -> void:
+	lack = text
+	_lack.text = text
+	_lack.visible = text != ""
 
 
 ## Whether anything can be heard: "", or why not. Then nobody is offered to be read to.

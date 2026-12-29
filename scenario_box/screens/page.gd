@@ -15,12 +15,14 @@ extends CanvasLayer
 ##   lacks              names of those of `mods` that aren't there or are off, may be missing
 ##   stopped            why it didn't start a moment ago, when it may well start now. Goes with the next try
 ##   progress           {won, times, best, last, endings: [{title, seen}]}, may be missing. `last`: when it was begun last
+##   achievements       [{title, about, earned, secret}], those that were earned first. A secret one has no text before. May be missing
 ##   saved              {slot, time, changed, count}: the newest battle saved in the middle that can go on, at `time`. `changed`: none can, because
 ##                      the scenario is another one since. `count`: how many saves there are, 1 if missing. May be missing
 ##   campaign           {title, last}: a campaign goes on with this one, since `last`. May be missing
 ##   seats              how many people it has places for
 ##   ours               it comes with the Box, may be missing
 ##   versus             whether they play against each other, may be missing
+##   alone_as           [{seat, name}], as whom somebody alone can play. Only if there are several
 ##   roles              names of the roles, if there are several. May be missing
 ##   aims               the goals that are known before the battle: [{text, optional}], may be missing
 ##   chapter            {campaign (title), number, of}: which mission of a campaign it is. May be missing
@@ -41,6 +43,8 @@ signal go_on(pack: String, scenario: String)
 signal forget(pack: String, scenario: String)
 ## All saves in one place. `pack` and `scenario`: only that one's at first, or "" for all.
 signal saves(pack: String, scenario: String)
+## All achievements of this entry.
+signal achievements(entry: Dictionary)
 ## The player wants to make a scenario of their own.
 signal build
 # This one in the editor: one of ours as a copy, one of the player's own as it is.
@@ -100,6 +104,7 @@ var _chosen := -1           # which of `entries`
 var _at := -1               # which row
 var _touched := false       # whether the player has done anything here yet
 var _brings := {}           # [pack, scenario] -> {value: answer}, what is taken along alone
+var _as := {}               # [pack, scenario] -> the role somebody alone plays, if they picked another than the first
 var _chosen_name := []      # pack and scenario, because `entries` may be new
 
 
@@ -679,6 +684,8 @@ func _sheet(entry: Dictionary) -> Control:
 			_add_aims(side, entry.aims)
 		else:
 			_add_progress(side, _progress(entry))
+		if not (entry.get("achievements", []) as Array).is_empty():
+			_add_achievements(side, entry)
 	else:
 		side.custom_minimum_size.x = 380
 		side.add_child(look.heading(look.say("page.problems"), look.WARN))
@@ -724,7 +731,7 @@ func _sheet(entry: Dictionary) -> Control:
 
 	if not (entry.get("lacks", []) as Array).is_empty() and not _is_small() and (look.big < 1.3 or notice.is_empty() and before_all == null):
 		under.add_child(tips.line("needs"))
-	if not stopped and not entry.has("checking") and not _is_saved(entry) and not (entry.get("brings", []) as Array).is_empty():
+	if not stopped and not entry.has("checking") and not _is_saved(entry) and (entry.has("brings") or entry.has("alone_as")):
 		_add_brings(under, entry)
 	var foot: HBoxContainer = look.row(20)
 	under.add_child(foot)
@@ -838,6 +845,17 @@ func _add_progress(into: VBoxContainer, progress: Dictionary) -> void:
 			name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			line.add_child(name)
 			into.add_child(line)
+
+
+# Only how many. What they are stands on a page of its own, because there can be many.
+func _add_achievements(into: VBoxContainer, entry: Dictionary) -> void:
+	var earned: int = entry.achievements.filter(func(a: Dictionary) -> bool: return a.earned).size()
+	if into.get_child_count() > 0:
+		into.add_child(look.gap(4))
+	var all: Button = look.chip(look.say("achievement.button", {earned = earned, all = entry.achievements.size()}))
+	all.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	all.pressed.connect(func() -> void: achievements.emit(entry))
+	into.add_child(all)
 
 
 # What one of our demos is there to show. Which words these are goes by the name of its file.
@@ -984,7 +1002,9 @@ func _add_brings(into: Control, entry: Dictionary) -> void:
 	var label: Label = look.label(look.say("page.brings"), 14, look.SOFT)
 	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	flow.add_child(label)
-	for c in entry.brings:
+	if entry.has("alone_as"):
+		flow.add_child(_as_whom(entry))
+	for c in entry.get("brings", []):
 		var at := func() -> int:
 			var now: String = picks(entry.pack, entry.scenario).get(c.value, c.now)
 			return maxi(0, c.of.find_custom(func(a: Dictionary) -> bool: return a.answer == now))
@@ -998,6 +1018,24 @@ func _add_brings(into: Control, entry: Dictionary) -> void:
 			_brings.get_or_add([entry.pack, entry.scenario], {})[c.value] = next.answer
 			made.text = words.call())
 		flow.add_child(made)
+
+
+# As one of those who fight, or as somebody who leads from above.
+func _as_whom(entry: Dictionary) -> Button:
+	var all: Array = entry.alone_as
+	var at := func() -> int: return maxi(0, all.find_custom(func(one: Dictionary) -> bool: return one.seat == seat_for(entry.pack, entry.scenario)))
+	var words := func() -> String: return look.say("page.alone_as", {name = all[at.call()].name}).to_upper() + "  ›"
+	var made: Button = look.chip(words.call())
+	made.set_meta("id", "alone_as")
+	made.pressed.connect(func() -> void:
+		_as[[entry.pack, entry.scenario]] = all[(at.call() + 1) % all.size()].seat
+		made.text = words.call())
+	return made
+
+
+## The role that was picked for a battle alone, or "": then it is the first one.
+func seat_for(pack: String, scenario: String) -> String:
+	return _as.get([pack, scenario], "")
 
 
 ## What was picked for a battle alone: value -> answer.

@@ -53,7 +53,9 @@ const SIGNS := {
 	"unit_types": "tR 2.5,9 14,9.5 0.8;R 2.5,9 14,9.5 0.8;M 2.5,18.5 16.5,9;M 19,3 19,9;M 16,6 22,6",
 	"briefing": "tR 4.5,4.5 15,16.5 1.6;R 4.5,4.5 15,16.5 1.6;fR 8.5,2.6 7,4 1;M 8,11 16,11;M 8,14.4 16,14.4;M 8,17.6 12.5,17.6",
 	"endings": "M 5,21.5 5,3;R 5,3.8 15,10.5 0.3;fR 5,3.8 5,5.25 0;fR 15,3.8 5,5.25 0;fR 10,9.05 5,5.25 0",
+	"achievements": "tC 12,9 6.5;C 12,9 6.5;M 8,14.2 6.5,21.5 12,18.4 17.5,21.5 16,14.2;fD 12,9 2.2",
 	"difficulty": "tA 12,16.5 9.5 180 360;A 12,16.5 9.5 180 360;M 2.5,16.5 5,16.5;M 19,16.5 21.5,16.5;M 12,7 12,9;M 12,16.5 16.4,11.4;fD 12,16.5 1.9",
+	"limits": "tM 2,12 7,6.4 12,4.8 17,6.4 22,12 17,17.6 12,19.2 7,17.6z;M 2,12 7,6.4 12,4.8 17,6.4 22,12 17,17.6 12,19.2 7,17.6z;C 12,12 3.4;fD 12,12 1.2",
 	"campaign": "tC 5.2,18 2.9;C 5.2,18 2.9;tC 12,6 2.9;C 12,6 2.9;tC 18.8,18 2.9;C 18.8,18 2.9;M 6.8,15.2 10.4,8.8;M 13.6,8.8 17.2,15.2",
 
 	# --- What a trigger waits for and does
@@ -123,7 +125,7 @@ const WORDS := {
 		"if": "branch", "repeat": "again", "each": "again", "while": "again", "return": "stop", "break": "stop", "aside": "branch", "talk": "talks", "card": "words", "mark": "arrived",
 		"look": "look", "explode": "fire", "fire": "fire", "collapse": "changes", "lay_mines": "mines", "smoke": "smoke", "show": "eye", "hide": "eye_off", "send": "send", "order": "order",
 		"owner": "hand_over", "may_lead": "hand_over", "put": "arrived", "remove": "gone", "kill": "gone", "warn": "notices", "protect": "shield", "resupply": "ammunition", "revive": "wounded",
-		"surrender": "surrender", "start": "goals", "finish": "goal_done", "fail": "goal_failed", "drop": "goal_failed", "countdown": "countdown", "use": "own",
+		"surrender": "surrender", "start": "goals", "finish": "goal_done", "fail": "goal_failed", "drop": "goal_failed", "countdown": "countdown", "award": "achievements", "use": "own",
 		"nearest": "look", "pick": "dice", "pick_place": "dice", "resume": "order"},
 	"conditions": {"after": "clock", "enters": "enter", "holds": "country.starts", "ruined": "changes", "gone": "gone", "half": "strength", "alive": "strength", "men": "strength", "vehicles": "strength",
 		"arrived": "arrived", "gave_up": "surrender", "notices": "notices", "shot_at": "fire", "hears": "sound", "warned": "notices", "low_ammo": "ammunition", "dead": "gone", "wounded": "wounded",

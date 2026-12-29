@@ -26,12 +26,14 @@ const ROWS := [
 	{"key": "together", "of": [true, false]},
 	{"key": "eye_key", "of": ["auto", "F5", "F7", "F10", "Insert", "Home"]},
 	{"key": "eye_fewer", "of": [false, true]},
+	{"key": "two_programs", "of": [false, true]},   # only with the switch in online/way_switch.gd
 ]
 
 const LOUDNESS := ["voices", "noises", "music", "sounds", "signals"]
 
 var look: RefCounted
 var settings: RefCounted
+var two_programs := false         # there is something to choose about the second program
 var by_radio := false             # Radio plays everything, so how loud it is stands there and nowhere else
 
 const EDGE := 40                  # above and below the sheet
@@ -78,6 +80,8 @@ func fill(at := "") -> void:
 	_all.minimum_size_changed.connect(func() -> void: _fit.call_deferred())
 	_scroll.add_child(_all)
 	for row in ROWS:
+		if row.key == "two_programs" and not two_programs:
+			continue
 		if row.key == "language":
 			# Nothing to choose as long as there is only one.
 			if look.language != null and look.language.all().size() > 1:

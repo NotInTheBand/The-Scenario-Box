@@ -10,13 +10,13 @@ const BESIDE := 24.0                 # metres to the east and the south, for a c
 const PARTS := {
 	"groups": ["groups"], "areas": ["places"], "routes": ["places"], "triggers": ["events", "own_steps"], "people": ["people"],
 	"posts": ["posts"], "talks": ["talks"], "goals": ["goals"], "values": ["values"], "music": ["music", "sounds"], "seats": ["seats"], "unit_types": ["unit_types"],
-	"briefing": [], "difficulty": [], "endings": ["endings"], "campaign": [],
+	"briefing": [], "difficulty": [], "limits": [], "endings": ["endings"], "achievements": ["achievements"], "campaign": [],
 }
 const ON_MAP := ["areas", "routes", "groups"]
-const SHEETS := ["triggers", "posts", "talks", "music", "goals", "values", "seats", "unit_types", "briefing", "endings", "difficulty", "campaign"]
-const ALONE := ["briefing", "difficulty", "campaign"]      # sheets for one thing, without a list of entries
+const SHEETS := ["triggers", "posts", "talks", "music", "goals", "values", "seats", "unit_types", "briefing", "endings", "achievements", "difficulty", "limits", "campaign"]
+const ALONE := ["briefing", "difficulty", "limits", "campaign"]      # sheets for one thing, without a list of entries
 const ONES := {"events": "trigger", "own_steps": "own_step", "groups": "group", "places": "area", "people": "person", "talks": "talk", "goals": "goal", "values": "value", "music": "music", "sounds": "sound",
-	"seats": "seat", "posts": "post", "unit_types": "unit_type", "endings": "ending"}
+	"seats": "seat", "posts": "post", "unit_types": "unit_type", "endings": "ending", "achievements": "achievement"}
 ## These share their names in the file with each other, because orders and conditions only say "guard".
 const ONE_NAME := ["groups", "sides", "seats", "people", "lists"]
 
@@ -106,7 +106,7 @@ func title(id: String) -> String:
 		e = shared.get(name_of(id)) if part_of(id) == "people" else all_of(id.get_slice(".", 0)).get(name_of(id))
 	if e == null and part_of(id) == "values":
 		e = remembered.get(name_of(id))
-	for key in {"goals": ["name", "text"], "endings": ["title"]}.get(part_of(id), ["name"]):
+	for key in {"goals": ["name", "text"], "endings": ["title"], "achievements": ["title"]}.get(part_of(id), ["name"]):
 		if e is Dictionary and e.get(key) is String and e[key] != "":
 			return look.plain(read(e[key]), 60)
 	if id.begins_with("values.answer_"):
@@ -181,7 +181,7 @@ func about(id: String) -> String:
 			# Numbers come out of a file as 180.0.
 			return String.num(e.start, 3).trim_suffix(".0") if e.get("start") is float else look.plain(readable(str(e.get("start", ""))), 20)
 		"seats":
-			return look.plain(read(e.kind), 24) if e.get("kind") is String else ""
+			return look.plain(read(e.kind), 24) if e.get("kind") is String else say("seat.above_small") if is_above(id) else ""
 		"posts":
 			var first: Variant = e.held_by[0] if e.get("held_by") is Array and not e.held_by.is_empty() else null
 			return title("people." + first) if first is String else ""
@@ -192,6 +192,8 @@ func about(id: String) -> String:
 			return title("sides." + e.side) if e.get("side") is String and led_by_players().size() > 1 else ""
 		"endings":
 			return shown("ending", e.result) if e.get("result") is String else ""
+		"achievements":
+			return say("achievement.is_secret") if _yes(e.get("secret")) else ""
 	return ""
 
 
@@ -343,11 +345,54 @@ func lead_side(side: String, by: String) -> String:
 	return " ".join(told)
 
 
-## Gives a role to another side. If nobody leads that one yet, this player does from now on. Says what else that changed.
+## Whether a role is on no side: it leads nobody and has only Gods Eye View.
+func is_above(id: String) -> bool:
+	var e: Variant = entry(id)
+	return e is Dictionary and part_of(id) == "seats" and e.has("gods_eye") and not e.has("side")
+
+
+## A role that leads only from above. For a mission of one's own that needs a game master.
+func add_above() -> String:
+	var there: Array = ids("seats").map(title)
+	var name: String = say("new.seat_above")
+	return add("seats", {"name": name if not name in there else new_seat_name(""), "gods_eye": "yes"}, name)
+
+
+## Only one role can be the host's, so another one loses it.
+func to_host(id: String, on: bool) -> void:
+	_as_one(say("do.change"), func() -> void:
+		for other in ids("seats"):
+			if other != id and on and entry(other).has("host"):
+				change(other, {"host": null})
+		change(id, {"host": true if on else null}))
+
+
+# Its groups go to another player on their side. A side that nobody plays any more belongs to the AI.
+func _role_above(id: String) -> String:
+	var told := [""]
+	_as_one(say("do.change"), func() -> void:
+		var was := side_of(id)
+		change(id, {"side": null, "if_empty": null, "gods_eye": entry(id).get("gods_eye", "yes")})
+		for other in ids("seats"):
+			if same_text(entry(other).get("if_empty"), name_of(id)):
+				change(other, {"if_empty": null})
+		var next := first_seat(was)
+		if next == "" and was in led_by_players():
+			told[0] = lead_side(was, "ai")
+		for g in ids("groups"):
+			if same_text(entry(g).get("seat"), name_of(id)):
+				change(g, {"seat": next if next != "" else null}))
+	return told[0]
+
+
+## Gives a role to another side, or to none with "". If nobody leads that one yet, this player does from now on. Says what else
+## that changed.
 func role_to(id: String, side: String) -> String:
 	var e: Variant = entry(id)
-	if not e is Dictionary or same_text(e.get("side"), side):
+	if not e is Dictionary or same_text(e.get("side"), side) or side == "" and is_above(id):
 		return ""
+	if side == "":
+		return _role_above(id)
 	var told := [""]
 	_as_one(say("do.change"), func() -> void:
 		# "Second player" was only a name to begin with, and says nothing about the first one over there.
@@ -653,7 +698,7 @@ func shown(kind: String, value: Variant) -> String:
 			return title("places." + name)
 		"unit":
 			return unit_name(value)
-		"group", "person", "goal", "talk", "value", "event", "own_step", "side", "seat", "post", "list":
+		"group", "person", "goal", "talk", "value", "event", "own_step", "side", "seat", "post", "list", "achievement":
 			return title({"person": "people", "own_step": "own_steps"}.get(kind, kind + "s") + "." + name)
 		"music":
 			return say("music.silence") if name == "none" else say("music.radio") if name == "radio" else title("music." + name)
@@ -722,6 +767,7 @@ func options(kind: String) -> Array:
 				if not all_of("people").has(n):
 					out.append([str(n), title("people." + str(n)), say("mission.shared")])
 		"goal": add.call("goals", " ")
+		"achievement": add.call("achievements", " ")
 		"seat": add.call("seats")
 		"post": add.call("posts")
 		"list":

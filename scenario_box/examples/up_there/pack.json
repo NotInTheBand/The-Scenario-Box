@@ -1,0 +1,28 @@
+{
+  "format": 1,
+  "needs_box": "0.1",
+  "languages": [
+    "en"
+  ],
+  "campaigns": [],
+  "scenarios": [
+    "somebody_up_there"
+  ],
+  "people": {
+    "arden": {
+      "name": "Sgt. Arden",
+      "side": "west",
+      "soldier": true,
+      "if_dead": "reyes"
+    },
+    "corrin": {
+      "name": "Old Corrin",
+      "side": "west"
+    },
+    "reyes": {
+      "name": "Cpl. Reyes",
+      "side": "west",
+      "soldier": true
+    }
+  }
+}

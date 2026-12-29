@@ -14,6 +14,8 @@ var how := "card"
 var size_ := "medium"
 var text: LineEdit
 var _words: VBoxContainer
+var _first: Control                    # the words and all that belongs to them
+var _priced := []                      # with limits: [button, action, entry]
 var _effects: VBoxContainer
 var _goals: VBoxContainer
 var _keep: VBoxContainer
@@ -37,6 +39,7 @@ func _ready() -> void:
 	scroll.add_child(all)
 	var first: VBoxContainer = look.column(7)
 	all.add_child(first)
+	_first = first
 	first.add_child(look.group(look.say("eye.tell.title")))
 	text = look.field(look.say("eye.tell.hint"), 200)
 	text.add_theme_font_size_override("font_size", look.px(14))
@@ -66,19 +69,21 @@ func _ready() -> void:
 func fill(picture: Dictionary) -> void:
 	_fill_others(picture)
 	_fill_log(picture.get("log", []))
+	_first.visible = kit.may("say")
 	var goals: Dictionary = picture.get("goals", {}) if picture.get("goals") is Dictionary else {}
 	var plain := {}
 	for g in goals:
 		plain[g] = [goals[g].get("text", g), goals[g].get("state", ""), goals[g].get("ends", {})]
 	var held: Array = hand.held.get("steps", []) if hand.held.get("a") == "do" else []
-	var now := [picture.get("sides", {}).keys(), picture.get("seats", {}), plain, held, picture.get("rights", {}), picture.get("off", {})]
+	var now := [picture.get("sides", {}).keys(), picture.get("seats", {}), plain, held, picture.get("rights", {}), picture.get("off", {}), {} if kit.is_free() else kit.allowance.limits()]
 	if now == _built:
-		return
+		return _refresh_prices()
 	_built = now.duplicate(true)
 	_fill_words()
 	_fill_effects(held)
 	_fill_goals(plain)
 	_fill_keep()
+	_refresh_prices()
 
 
 func _fill_words() -> void:
@@ -121,6 +126,9 @@ func send() -> void:
 func _fill_effects(held: Array) -> void:
 	var look: RefCounted = kit.look
 	kit.clear(_effects)
+	_priced = []
+	if not kit.is_free():
+		return _fill_few_effects(held)
 	_effects.add_child(look.group(look.say("eye.effects")))
 	if kit.why_not("effects") != "":
 		_effects.add_child(look.paragraph(kit.why_not("effects"), 4, 13, look.FAINT))
@@ -142,6 +150,54 @@ func _fill_effects(held: Array) -> void:
 	_effects.add_child(look.paragraph(look.say("eye.effects.about"), 3, 13, look.FAINT))
 
 
+# With limits: only what the mission has, as its maker wants it, with the price and what is left.
+func _fill_few_effects(held: Array) -> void:
+	var look: RefCounted = kit.look
+	var all: Array = kit.allowance.effects()
+	if all.is_empty():
+		return
+	_effects.add_child(look.group(look.say("eye.effects")))
+	for entry in all:
+		var action: Dictionary = kit.allowance.to_hold(entry)
+		var on: bool = not held.is_empty() and held == action.steps
+		var b: Button = kit.button(action.title, "", on)
+		b.set_meta("id", "limit." + entry)
+		b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		b.pressed.connect(func() -> void:
+			var why: String = kit.allowance.check(_somewhere(action)).why
+			if why != "":
+				hand.note.emit(why)
+			else:
+				hand.take({} if on else action))
+		_effects.add_child(b)
+		_priced.append([b, action, b.text, look.say("eye.effect.%s.tip" % action.steps[0].keys()[0])])
+	_effects.add_child(look.paragraph(look.say("eye.limit.effects.about"), 3, 13, look.FAINT))
+
+
+# The action with a point, which only matters for what it costs.
+func _somewhere(action: Dictionary) -> Dictionary:
+	var step: Dictionary = action.steps[0].duplicate()
+	for key in step:
+		if step[key] is String and step[key] == hand.HERE:
+			step[key] = [0.0, 0.0]
+	return {"a": "do", "steps": [step]}
+
+
+# What runs down and runs out. Only words change, so no button goes away under the mouse.
+func _refresh_prices() -> void:
+	for p in _priced:
+		var bill: Dictionary = kit.allowance.check(_somewhere(p[1]))
+		var tag: String = kit.allowance.tag_of(bill)
+		var text: String = p[2] + ("   " + tag if tag != "" else "")
+		if p[0].text != text:
+			p[0].text = text
+		p[0].tooltip_text = bill.why if bill.why != "" else p[3]
+		p[0].add_theme_color_override("font_color", kit.look.FAINT if bill.why != "" else kit.look.INK)
+	if not kit.is_free() and kit.may("say"):
+		var tag: String = kit.allowance.tag({"a": "say", "text": ""})
+		_send.text = kit.look.say("eye.tell.send") + ("   " + tag if tag != "" else "")
+
+
 func _effect(what: String) -> Dictionary:
 	var step := {what: hand.HERE}
 	if what in ["fire", "explode"]:
@@ -155,7 +211,7 @@ func _fill_goals(goals: Dictionary) -> void:
 	var writing := _new_goal != null and _new_goal.has_focus()
 	kit.clear(_goals)
 	_new_goal = null
-	var can_add: bool = kit.actions.has("goal") and kit.why_not("messages") == ""
+	var can_add: bool = kit.actions.has("goal") and kit.why_not("messages") == "" and kit.may("goal")
 	if goals.is_empty() and not can_add:
 		return
 	_goals.add_child(look.group(look.say("eye.goals")))
@@ -168,6 +224,8 @@ func _fill_goals(goals: Dictionary) -> void:
 		_goals.add_child(row)
 		if state in ["done", "failed"]:
 			row.add_child(look.label(look.say("eye.goal." + state), 13, look.GOOD if state == "done" else look.WARN))
+			continue
+		if not kit.is_free():
 			continue
 		for step: String in (["finish", "fail"] if state == "open" else ["start"]):
 			var b: Button = kit.button(look.say("eye.goal." + step), look.say("eye.goal.%s.tip" % step))

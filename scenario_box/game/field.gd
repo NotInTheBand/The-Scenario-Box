@@ -66,6 +66,26 @@ const WAR_NEEDS := {"core/solo_split.gd": ["saving_war"]}
 const WAR_SAVED := 25.0          # seconds, then it isn't coming any more
 ## What only a battle with more than two sides needs. The game's own skirmishes have up to six.
 const SIDES_NEEDS := {"core/match_config.gd": ["factions", "third_side"], "core/game.gd": ["three_sides_on"]}
+## In a match nobody but our own story may place units, see `only_we_place`.
+const PLACES := {"squad": 3, "drop": 4, "preset": 3, "drop_rest": 2, "scatter": 4}      # how much each is told
+const PLACER := """extends "%s"
+var our_turn := false
+
+func squad(t: int, picks: Array, at: Vector3) -> Array:
+	return super(t, picks, at) if our_turn else []
+
+func drop(t: int, card: Dictionary, at: Vector3, n: int) -> Array:
+	return super(t, card, at, n) if our_turn else []
+
+func preset(t: int, def: int, at: Vector3) -> Array:
+	return super(t, def, at) if our_turn else []
+
+func drop_rest(t: int, at: Vector3) -> Array:
+	return super(t, at) if our_turn else []
+
+func scatter(t: int, card: Dictionary, c: Vector3, r: float) -> Array:
+	return super(t, card, c, r) if our_turn else []
+"""
 const KEY_NEEDS := {"core/save_ids.gd": ["key_of", "_stamp"]}
 const FOG_NEEDS := {"ui/fog_shroud.gd": ["_img", "settle", "restore_found"]}
 const STORY := &"scenario_story"        # the story, on what the game saves with the battle
@@ -137,6 +157,8 @@ const PUSHED := &"scenario_pushed"     # on a squad whose men have an order each
 const OWN_PLACE := 11.0          # metres around it in which each of them may look for cover
 const BESIDE := 4.0              # metres between their places
 const SENT_TO := &"scenario_attack"    # on an order to attack that is ours: where to
+## For `wheel_place`. Without them the goals stay where they are.
+const WHEEL_PLACE_NEEDS := {"ui/command.gd": ["_build_ring"], "ui/build_ring.gd": ["open", "_centre", "_r_out"]}
 ## For the wheel at B, see `colour_wheel`. Without them it stays as it is.
 const WHEEL_NEEDS := {"ui/build_ring.gd": ["_look_cols"], "ui/hud_look.gd": [], "ui/dossier.gd": []}
 ## Its colours: what each is for -> whose colour it is, that one's name, and how solid.
@@ -158,6 +180,7 @@ var _generals := []
 var _back := {}           # squad's id -> {"at", "step", "since", "begun", "first", "asked"}: who is fighting their way back, see `fall_back`
 var _guest_on = null      # the ground of a match that somebody else hosts
 var _ours = null          # the battle we started. The player can load one of their own over it from the pause menu
+var _placer: GDScript     # PLACER, once it was needed
 var _lent = null          # in a skirmish that we took over: some of the sandbox's tools, which don't exist there. Units are placed another way
 var _ground = null        # and the ground of that skirmish
 var _marks = null         # what its tools draw on the ground. It doesn't lie inside of the battle, so it would stay
@@ -248,7 +271,8 @@ func missing_more_sides() -> Array:
 
 
 ## Loads the ground. False if the game didn't get there. `more`: the armies of the third side and those after it.
-func start(code: String, words: String, first := 0, second := 1, more := []) -> bool:
+## `elsewhere` (settings, picture) -> bool may have another program build it. True: the window is there as a guest, see second.gd.
+func start(code: String, words: String, first := 0, second := 1, more := [], elsewhere := Callable()) -> bool:
 	var g := game()
 	factions = [first, second] + more
 	var c = script("core/match_config.gd").new()
@@ -276,10 +300,14 @@ func start(code: String, words: String, first := 0, second := 1, more := []) -> 
 		g.hud.ui_on = true
 	var card = g._show_loading(words)
 	await frames(2)
-	await script("core/load_slices.gd").build(g, c)
-	await g._settle_first_frames()
+	var away: bool = elsewhere.is_valid() and await elsewhere.call(c, card)
+	if not away:
+		await script("core/load_slices.gd").build(g, c)
+		await g._settle_first_frames()
 	if is_instance_valid(card):
 		card.queue_free()
+	if away:
+		return true
 	_ours = g.sandbox
 	if not is_open():
 		return false
@@ -335,8 +363,30 @@ func colour_wheel() -> void:
 			colours[key] = right if WHEEL[part][2] < 0.0 else Color(right, WHEEL[part][2])
 
 
+## Where the wheel at B is open on the screen: x and y of its middle, z how far it reaches. z is 0 while there is none.
+func wheel_place() -> Vector3:
+	var g := game()
+	var command = g.get("command") if is_instance_valid(g) else null
+	if not is_instance_valid(command) or not _can(WHEEL_PLACE_NEEDS):
+		return Vector3.ZERO
+	var wheel = command.get("_build_ring")
+	if not is_instance_valid(wheel) or wheel.get("open") != true:
+		return Vector3.ZERO
+	var at: Vector2 = wheel.get_global_transform_with_canvas() * wheel.get("_centre")
+	return Vector3(at.x, at.y, float(wheel.get("_r_out")))
+
+
 static func _is_black(c) -> bool:
 	return c is Color and c.r == 0.0 and c.g == 0.0 and c.b == 0.0
+
+
+## In the second program the game itself has loaded the ground for a battle of ours (second.gd).
+func take_ground(first: int, second: int, more := []) -> bool:
+	factions = [first, second] + more
+	_ours = game().sandbox
+	own_ending(true)
+	hide_tools()
+	return is_open()
 
 
 ## In the battle of a host, on another computer. Nothing here was started by us, but its ground is ours to build on.
@@ -660,7 +710,7 @@ func place_squad(team: int, kinds: Array, at: Vector3) -> Array:
 		picks.append([{"kind": k, "hull": -1, "men": 1}, 1])
 		if BRINGS.has(k):
 			brought.append(BRINGS[k])
-	return _landed(_stage().hand.squad(team, picks, free_near(at, team)))
+	return _landed(_by_us("squad", [team, picks, free_near(at, team)]))
 
 
 ## `hull` is one of the names in HULLS, for either side. Without it, each side gets its own.
@@ -693,6 +743,48 @@ func word_for(number: int) -> String:
 	return "truck"
 
 
+func _by_us(how: String, with: Array) -> Array:
+	var hand = _stage().hand
+	var kept: bool = hand.get("our_turn") is bool
+	if kept:
+		hand.our_turn = true
+	var made: Array = hand.callv(how, with)
+	if kept:
+		hand.our_turn = false
+	return made
+
+
+## For a match with others, before the story places anybody: units come only from it and from whoever may use Gods Eye View. Not
+## in a battle alone, because the game's own saves don't know this part. False if this version of the game has it differently.
+func only_we_place() -> bool:
+	var sb = _stage()
+	var theirs := script("modes/sandbox_hand.gd")
+	if not is_instance_valid(sb) or sb.get("hand") == null or theirs == null:
+		return false
+	var know := {}
+	for one in theirs.get_script_method_list():
+		know[one.name] = one.args.size()
+	if not PLACES.keys().all(func(n: String) -> bool: return know.get(n) == PLACES[n]):
+		return false
+	if sb.hand.get("our_turn") is bool:
+		return true
+	if _placer == null:
+		_placer = GDScript.new()
+		_placer.source_code = PLACER % theirs.resource_path
+		if _placer.reload() != OK:
+			_placer = null
+			return false
+	var ours = _placer.new()
+	for one in sb.hand.get_property_list():          # it goes on from where the game's own was
+		if one.usage & PROPERTY_USAGE_SCRIPT_VARIABLE:
+			ours.set(one.name, sb.hand.get(one.name))
+	sb.hand = ours
+	for units in sb.units:          # the story hasn't placed anybody yet, so whoever stands there isn't from us
+		if not units.is_empty():
+			sb.hand.remove(units.duplicate())
+	return true
+
+
 ## False for a few kinds that can be in a battle, but can't be placed.
 func can_place(number: int) -> bool:
 	return _lent != null or asked_as(number) in script("core/army.gd").get_script_constant_map().get("HULL_KIND", [])
@@ -706,7 +798,7 @@ func place_hull(team: int, number: int, at: Vector3) -> Array:
 	var row := rows.find(asked_as(number))
 	if row < 0:
 		return []
-	return _landed(_stage().hand.drop(team, {"kind": 0, "hull": row, "men": 1}, free_near(at, team), 1))
+	return _landed(_by_us("drop", [team, {"kind": 0, "hull": row, "men": 1}, free_near(at, team), 1]))
 
 
 ## Before the fight the game keeps the sides apart. Later whoever sends somebody means the very place, also close to the enemy.
@@ -1614,7 +1706,9 @@ func _drop(at: Vector3, size: String) -> void:
 	var from := at + Vector3.UP * 60.0
 	var round_ = script({"small": "weapons/mortar_bomb.gd", "large": "weapons/heavy_artillery_shell.gd"}.get(size, "weapons/shell.gd")).new()
 	g.add_child(round_)
-	round_.launch(g, null, 1, from, Vector3.DOWN if size == "medium" else Vector3.DOWN * 60.0)
+	# A touch off the vertical: whatever points straight down can't be turned by an "up", and Godot warns of it in every picture.
+	var down := Vector3(0.005, -1.0, 0.0).normalized()
+	round_.launch(g, null, 1, from, down if size == "medium" else down * 60.0)
 
 
 func smoke(at: Vector3, radius: float) -> void:
@@ -1678,6 +1772,7 @@ func clear() -> void:
 	_take_marks()
 	old.name = "SandboxGone"
 	old.queue_free()
+	var only_us: bool = old.get("hand") != null and old.hand.get("our_turn") is bool
 	g.sandbox = null
 	g.cfg.forget_sandbox_spawns()
 	g.cfg.sandbox_armies = _no_armies()
@@ -1694,6 +1789,8 @@ func clear() -> void:
 	sb.setup(g)
 	_give_save_key(sb, keys[0])
 	_give_save_key(sb.get("_marks"), keys[1])
+	if only_us:
+		only_we_place()
 	g._spawn_round()
 	hide_tools()
 	await frames(5)

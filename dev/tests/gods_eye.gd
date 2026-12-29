@@ -19,6 +19,8 @@ class Battle extends Node:
 	var field := Field.new()
 	var s := {"sides": {"west": {"led_by": "players"}, "east": {"led_by": "ai"}}, "groups": {}, "seats": {"boss": {"side": "west", "name": "Boss"}}}
 	var nudged := 0
+	var mine := "boss"
+	func own_seat() -> String: return mine
 	func scenario() -> Dictionary: return s
 	func is_adopted() -> bool: return false
 	func engine(): return null
@@ -108,7 +110,7 @@ func shapes() -> void:
 			good.merged({"units": "rifles"}, true), good.merged({"units": [1]}, true), good.merged({"side": ""}, true), good.merged({"odd": 1}), good.merged({"owner": "me"}),
 			{"a": "remove", "who": []}, {"a": "remove", "who": "x"}, {"a": "remove", "who": range(999).map(str)}, {"a": "do", "steps": [1]}, {"a": "do", "steps": []},
 			{"a": "trigger", "event": {"x": Vector2.ONE}}, {"a": "trigger", "event": {1: 2}}, {"a": "trigger", "event": {"x": range(6000)}},
-			{"a": "many", "actions": [good, {"a": "fly"}]}, {"a": "many", "actions": [{"a": "many", "actions": [good]}]}, {"a": "time", "paused": 1}]:
+			{"a": "many", "actions": [good, {"a": "fly"}]}, {"a": "many", "actions": [{"a": "many", "actions": [good]}]}, {"a": "time", "paused": 1}, good.merged({"facing": 1e300})]:
 		check(a.wrong(x) != "", "refused: " + str(x).left(70))
 	var deep := {}
 	for i in 60:
@@ -131,7 +133,7 @@ class Others extends RefCounted:
 	var playing := true
 	var there := {"why": "", "can_ask": false, "may": ["units", "control", "triggers", "effects", "messages"]}
 	func is_playing() -> bool: return playing
-	func eye_rights() -> Dictionary: return there
+	func eye_rights(_who := 0) -> Dictionary: return there
 
 
 class Skirmish extends RefCounted:
@@ -149,6 +151,7 @@ class View extends Node:
 class Mode extends RefCounted:
 	var battle := Battle.new()
 	var skirmish
+	var desk
 	var nobody_else := true
 	var alone := func() -> bool: return nobody_else
 
@@ -163,7 +166,13 @@ func rights() -> void:
 	check(r.now().on and r.now().may == r.PARTS and r.now().alone and r.now().why == "", "alone all of it")
 	s["gods_eye"] = ["messages", "units", "tanks"]
 	check(r.now().may == ["units", "messages"], "or what the maker allows")
+	s.seats["god"] = {"side": "", "name": "God", "gods_eye": ["messages"]}
+	mode.battle.mine = "god"
+	check(r.now().may == ["messages"], "whoever has such a role gets what stands in the role")
 	s["gods_eye"] = "no"
+	check(r.now().on and r.now().may == ["messages"], "also where the scenario gives the host nothing")
+	s.seats.erase("god")
+	mode.battle.mine = ""
 	check(not r.now().on and r.now().may.is_empty() and r.now().why != "" and not r.now().can_ask, "or none of it")
 	s.erase("gods_eye")
 	mode.nobody_else = false
@@ -179,6 +188,21 @@ func rights() -> void:
 	s.erase("gods_eye")
 	others.there = {"why": "Not all agreed.", "can_ask": true, "may": []}
 	check(not r.now().on and r.now().why == "Not all agreed." and r.now().can_ask, "somebody didn't, and can be asked")
+	s["gods_eye"] = {"can": {"smoke": {"do": "smoke"}, "squads": {"do": "bring", "units": ["rifles"]}}}
+	others.there = {"why": "", "can_ask": false, "may": r.PARTS, "seat": "a"}
+	check(not r.now().on, "limits, without the file for them")
+	r.limits = load(HOME + "gods_eye/limits.gd")
+	check(not r.now().on and r.now().why != "", "or without anybody who counts")
+	mode.desk = {"counting": self}
+	check(r.now().on and r.now().may == ["units", "effects"] and r.now().seat == "a", "somebody counts: only the parts that they need")
+	s["seats"] = {"a": {"gods_eye": "yes"}, "b": {"gods_eye": {"can": {"x": {"do": "say"}}}}}
+	mode.desk = null
+	check(r.now().on, "a role of its own without limits has none")
+	r.online = null; mode.nobody_else = true; mode.battle.mine = "b"
+	check(not r.now().on, "alone they count as well")
+	mode.desk = {"counting": self}
+	check(r.now().on and r.now().may == ["messages"] and r.now().seat == "b", "those of one's own role")
+	s.erase("gods_eye"); s.erase("seats"); others.there = {"why": "Not all agreed.", "can_ask": true, "may": []}; r.online = others; mode.nobody_else = false; mode.battle.mine = ""
 	mode.skirmish = Skirmish.new()
 	check(not r.now().on and r.now().why == mode.skirmish.no and r.now().may.is_empty(), "a normal skirmish has its own answer")
 	mode.skirmish.no = ""
@@ -196,7 +220,7 @@ func the_way() -> void:
 	m.told.connect(func(x): heard.append(x))
 	root.add_child(m)
 	await process_frame
-	check(m.setup(func(path): return load(HOME + path) if path == "gods_eye/actions.gd" else null, battle, {}), "it starts without its other parts")
+	check(m.setup(func(path): return load(HOME + path) if path in ["gods_eye/actions.gd", "gods_eye/battle_desk.gd", "gods_eye/history.gd"] else null, battle, {}), "it starts without its other parts")
 	m.off.clear()
 	m.units = Units.new()
 	m.units.setup(m)

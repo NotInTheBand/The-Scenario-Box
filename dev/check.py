@@ -53,6 +53,8 @@ def every_check():
         name, at = path.stem, path.relative_to(HOME).as_posix()
         if name == "story":
             out += [Check("story", script(at, "-damaged"), 40), Check("story, damaged files", script(at, "damaged"), 170)]
+        elif name == "windows":
+            out += [Check(name, script(at, "test_")), Check("windows, over the way", script(at, "test_", "real")), Check("windows, every mission", script(at, "missions"), 90)]
         elif name != "pace":
             out.append(Check(name.replace("_", " "), script(at), slow.get(name, 7)))
     for pack in sorted(p.parent for p in HOME.rglob("pack.json") if "build" not in p.relative_to(HOME).parts):

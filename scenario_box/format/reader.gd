@@ -366,6 +366,9 @@ func for_play(scenario: String, campaign := "", before := {}) -> Dictionary:
 		return {}
 	var s: Dictionary = scenarios[scenario].duplicate(true)
 	s["name"] = scenario
+	for seat in s.get("seats", {}).values():
+		if not seat.has("side"):
+			seat["side"] = ""            # only from above, on no side. So nobody after this has to ask whether it is there
 	var people: Dictionary = pack.get("people", {}).duplicate(true)
 	people.merge(s.get("people", {}), true)
 	s["people"] = people

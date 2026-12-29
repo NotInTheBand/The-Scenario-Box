@@ -26,9 +26,13 @@ func is_low(men: Array) -> bool:
 	var full := 0.0
 	for m in men:
 		if is_instance_valid(m) and not (m.dead or m.downed or m.surrendered):
-			left += m.ammo + m.spare_mags * m.cls.mag_size
+			left += rounds(m)
 			full += m.cls.mags * m.cls.mag_size
 	return full > 0.0 and left < full * LOW
+
+
+func rounds(m) -> int:
+	return m.ammo + m.spare_mags * m.cls.mag_size if works else 0
 
 
 ## Everything the game itself would give them at a supply point. How many are there to take it.

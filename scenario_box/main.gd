@@ -7,7 +7,7 @@ const MINE := "user://scenario_box/mine"      # what the player builds
 const STUCK := 300.0       # seconds without a step while a battle loads, until we give up
 # What nobody needs before the main menu stands there. First what the Scenarios page asks for.
 const LATER := ["format/reader.gd", "format/checker.gd", "format/map_check.gd", "format/script.gd", "format/check_job.gd", "format/relief.gd", "format/fords.gd", "format/pieces.gd", "story/engine.gd",
-	"share/versions.gd", "share/unzip.gd", "share/packer.gd"]
+	"share/shelf.gd", "share/versions.gd", "share/unzip.gd", "share/packer.gd", "game/dismount.gd", "game/surface.gd"]
 # What Gods Eye View consists of, apart from everything in the folders `EYE_IN`. It is half of what the mod loads, and nobody can open it
 # at the main menu. One that is missing here still works, but then it is loaded together with others in one picture.
 const EYE := ["story/tell.gd", "edit/mentions.gd", "game/normal.gd", "game/live_view.gd", "game/marks.gd", "game/tags.gd", "game/spare.gd", "screens/editor/symbols.gd",
@@ -15,6 +15,7 @@ const EYE := ["story/tell.gd", "edit/mentions.gd", "game/normal.gd", "game/live_
 const EYE_IN := ["gods_eye", "screens/gods_eye"]
 const LOADS_FOR := 6        # milliseconds in a picture, for what is loaded at the main menu
 const IDLE_FOR := 1.0       # seconds without mouse or keys on the page, until the editor's parts are loaded ahead
+const OPENS_FOR := 20.0     # seconds that Gods Eye View is tried by itself, for a role from above that leads nobody
 const KEY := KEY_F7        # opens the page when the button can't be put into the menu
 
 var api
@@ -27,14 +28,19 @@ var library: RefCounted
 var online: Node           # playing together
 var saves: RefCounted      # battles saved in the middle
 var store: RefCounted      # what came from other players
-var shelf: RefCounted      # what the player added from a file
+var shelf: RefCounted:     # what the player added from a file; made when somebody first asks for it
+	get:
+		return _shelf if _shelf != null else _make_shelf()
+var _shelf: RefCounted
 var settings: RefCounted   # what the player has set
 var language      # format/language.gd: our own words, in the player's language
 var eye: Node              # Gods Eye View: the host changes the running battle
 var eye_screen: Node       # its screen
+var far_eye: Node          # the same in somebody else's battle (gods_eye/far.gd), null while the switch in online/way_switch.gd is off
 var eye_card: Node         # its switch in the lobby of a normal skirmish
 var diary: RefCounted      # what is going on, for a report after a crash
 var health: RefCounted     # which parts an update of the game has switched off
+var dismount: RefCounted   # the line to Dismount, whose window a scenario can switch on. Null until `_ask_dismount`
 var radio: RefCounted      # the line to Defilade - Radio, which plays all our sound, and may not be there
 var manager: RefCounted    # the line to our mod manager, which may not be there
 var photos: RefCounted     # and pictures of them from above
@@ -47,6 +53,7 @@ var _parts := {}
 var _playing := {}         # the entry that is being played
 var _next := {}                   # where "Next" on the closing screen leads, from `next_mission` in library.gd
 var _reader: RefCounted
+var _to_above := 0.0       # how many seconds longer it tries to open Gods Eye View by itself
 var _to_start := {}        # the start that waits until its pack is checked
 var _to_choose := []       # pack and scenario that the manager asked for, until they are in the list
 var _unknown := {}
@@ -75,9 +82,9 @@ func _mod_init(the_api) -> void:
 	api = the_api
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	set_process(false)
-	# The game may run a battle in a second process without a window. There is nothing to do for us there.
+	# The game may run a battle in a second process without a window. We have something to do there only if it's a battle of ours.
 	if DisplayServer.get_name() == "headless" and not OS.has_environment("SCENARIO_BOX_TEST"):
-		return
+		return _run_second()
 	if not _load_parts():
 		api.log_error("A part of The Scenario Box is missing or broken. Install it again.")
 		_say_broken()
@@ -99,6 +106,7 @@ func _mod_init(the_api) -> void:
 	radio.unheard.connect(_tell_unheard, CONNECT_DEFERRED)
 	_connect_online()
 	battle.companions.wants_save.connect(func(): _save(false))
+	battle.companions.wants_to_go.connect(_travel)
 	battle.companions.open(api)
 	battle.told.connect(_told)
 	battle.ticked.connect(screens.tick)
@@ -108,6 +116,12 @@ func _mod_init(the_api) -> void:
 			return "Go back from the map to the editor first."
 		return "Leave the lobby or match first." if not _playing.has("others") and (_online() or api.is_in_match()) else ""
 	battle.pack_of = _pack_of
+	# One program is what everybody gets for now. The switch is only for tests.
+	var solo: RefCounted = _part("gods_eye/solo.gd").new()
+	solo.setup(null, api, settings)
+	battle.wants_second = func() -> bool: return _part("online/way_switch.gd").ON and solo.keeps_here() == ""
+	screens.two_programs = func() -> bool: return _part("online/way_switch.gd").ON and solo.can_choose()
+	battle.joining = func(): return online.joining if online != null else null
 	battle.said_so_far = screens.said_so_far
 	battle.music_began = screens.music_began
 	walk.may_start = _why_no_walk
@@ -128,6 +142,97 @@ func _mod_init(the_api) -> void:
 	api.get_tree().root.files_dropped.connect(_dropped)
 	health.setup(battle, online)          # and once more with Gods Eye View, see `_finish_eye`
 	set_process(true)
+
+
+# In the second program: the battle of a scenario, and nothing of ours that needs a window (docs/second-program.md).
+func _run_second() -> void:
+	if not OS.has_environment("DEFILADE_BATTLE"):
+		return
+	var starter: GDScript = _part("game/second.gd")
+	if starter.is_early():
+		# The game stands still until it knows what for, and builds the map right after that. The first thing it adds to the tree
+		# is our moment.
+		if _part("online/way_switch.gd").ON:
+			api.get_tree().node_added.connect(_look_what_for)
+		return
+	_begin_second(starter.handed())
+
+
+# Gods Eye View beside the battle, for the player's window (gods_eye/far.gd). Without it everything else works.
+func _add_second_eye(joining: RefCounted, there: Node) -> void:
+	var mode := _part("gods_eye/mode.gd")
+	var here := _part("gods_eye/at_battle.gd")
+	if mode == null or here == null:
+		return
+	settings = _part("settings.gd").new()
+	settings.open()
+	eye = mode.new()
+	eye.without = ["view", "skirmish", "commander"]        # what the player sees, and what is chosen before a battle
+	eye.settings = settings
+	eye.home = api.mod_dir
+	eye.api = api
+	eye.own_side = there._side
+	add_child(eye)
+	var part: RefCounted = here.new()
+	if not eye.setup(_part, battle, words_list) or eye.rights == null or not part.setup(eye, _part):
+		eye.queue_free()
+		eye = null
+		return
+	eye.rights.one_window = there.match_ == null
+	if there.match_ != null:
+		eye.alone = func() -> bool: return false
+		eye.rights.online = there.match_
+		eye.others = there.match_.others.bind(there.signs.HEAVY)
+		eye.take_call = there.match_.take_call
+		eye.mute = there.match_.mute
+		there.match_.eye = eye
+	there.eye = eye
+	eye.log_line.connect(func(text: String) -> void: api.log_info(text))
+	battle.above = eye.save
+	there.was_helped = func() -> bool: return eye.used
+	joining.add(part)
+
+
+func _look_what_for(_node: Node) -> void:
+	var starter: GDScript = _part("game/second.gd")
+	if not starter.is_early():
+		api.get_tree().node_added.disconnect(_look_what_for)
+		_begin_second(starter.handed())
+
+
+func _begin_second(hand: Dictionary) -> void:
+	if hand.is_empty():
+		return
+	words_list = api.load_json("format/words.json", {})
+	words_list["box_version"] = str(api.load_json("mod.json", {}).get("version", ""))
+	battle = _part("game/battle.gd").new()
+	if not battle.setup(_part, words_list, api.get_game, api.get_tree()):
+		return api.log_error("A part of The Scenario Box is missing or broken. Install it again.")
+	battle.log_line.connect(func(text: String) -> void: api.log_info(text))
+	var there: Node = _part("online/second_battle.gd").new()
+	there.left_alone.connect(func() -> void:
+		_note("The player's window is gone and didn't come back, so this program ends.")
+		get_tree().quit())
+	var joining: RefCounted = _part("online/joining.gd").new()
+	joining.log_line = battle.log_line.emit
+	if not joining.setup(_part, func() -> Object:
+			var wire = _part("game/wire.gd").new()
+			wire.kind = wire.WAY
+			wire.field = battle.field
+			return wire):
+		return api.log_error("A part of The Scenario Box is missing or broken. Install it again.")
+	there.setup(battle, joining)
+	there.signs = _part("online/gods_eye.gd").new()
+	there.signs.battle = battle
+	if hand.get("people") is Dictionary:       # with others
+		there.match_ = _part("online/second_match.gd").new()
+		there.match_.battle = battle
+		there.match_.signs = there.signs
+		there.match_.way = joining.battle
+	add_child(battle)
+	_add_second_eye(joining, there)
+	add_child(there)
+	there.prepare(hand)
 
 
 # Without all of its files there is no button and no page, so the reason has to stand in the main menu itself. No part of ours
@@ -174,6 +279,8 @@ func _mod_unload() -> void:
 		api.get_tree().root.files_dropped.disconnect(_dropped)
 	if eye != null:
 		eye.let_go()
+	if far_eye != null:
+		far_eye.let_go()
 	online.let_go()
 	battle.let_go()
 	battle.companions.close()
@@ -186,6 +293,8 @@ func _mod_unload() -> void:
 	screens.close_together()
 	menu.let_go()
 	radio.let_go()
+	if dismount != null:
+		dismount.let_go()
 	# Not only in _exit_tree: on Reload Mods the new one of us opens the notes before the old one is freed.
 	diary.close()
 
@@ -201,7 +310,7 @@ func _load_parts() -> bool:
 	var words = api.load_json("text/en.json", {})
 	for path in ["screens/screens.gd", "game/battle.gd", "game/walk.gd", "game/main_menu.gd", "format/library.gd", "format/saves.gd", "format/map_data.gd",
 			"screens/editor/editor.gd", "send/parcel.gd", "send/store.gd", "online/online.gd", "manager/link.gd", "settings.gd", "format/writer.gd", "format/atlas.gd", "format/photos.gd",
-			"format/media.gd", "format/language.gd", "share/shelf.gd", "care/diary.gd", "care/health.gd", "game/radio.gd"]:
+			"format/media.gd", "format/language.gd", "care/diary.gd", "care/health.gd", "game/radio.gd"]:
 		if _part(path) == null:
 			return false
 	_later = LATER + _part("screens/screens.gd").FILES.map(func(file: String) -> String: return "screens/%s.gd" % file)
@@ -215,7 +324,7 @@ func _load_parts() -> bool:
 	screens = _part("screens/screens.gd").new()
 	screens.land = _land_below
 	screens.in_the_way = _mods_button
-	screens.marks_there = func() -> Array: return battle.field.marks_there() if eye == null or not eye.is_open() else []
+	screens.marks_there = func() -> Array: return battle.field.marks_there() if _above() == null or not _above().is_open() else []
 	heard = _part("screens/heard.gd").new()
 	heard.load_part = _part
 	radio = _part("game/radio.gd").new()
@@ -246,10 +355,6 @@ func _load_parts() -> bool:
 	settings.open()
 	store.parcels = _part("send/parcel.gd")
 	words_list["box_version"] = str(api.load_json("mod.json", {}).get("version", ""))
-	shelf = _part("share/shelf.gd").new()
-	shelf.load_part = _part
-	shelf.words_list = words_list
-	shelf.ours = Array(DirAccess.get_directories_at(api.mod_dir.path_join("examples")))
 	library.load_part = _part
 	library.words_list = words_list
 	language = _part("format/language.gd").new()
@@ -312,7 +417,17 @@ func _speak() -> void:
 	language.use(language.pick(settings.value("language"), locale))
 	# A scenario may speak a language that the Box doesn't.
 	library.language = language.codes(locale)[0] if settings.value("language") == "auto" else settings.value("language")
-	shelf.language = library.language
+	if _shelf != null:
+		_shelf.language = library.language
+
+
+func _make_shelf() -> RefCounted:
+	_shelf = _part("share/shelf.gd").new()
+	_shelf.load_part = _part
+	_shelf.words_list = words_list
+	_shelf.ours = Array(DirAccess.get_directories_at(api.mod_dir.path_join("examples")))
+	_shelf.language = library.language
+	return _shelf
 
 
 # How much longer lines and questions stay than the maker thought.
@@ -348,6 +463,7 @@ func _finish_eye() -> void:
 	_has_eye = true
 	_eye_later = []
 	_add_eye()
+	_add_far_eye()
 	_add_eye_card()
 	health.setup(battle, online, eye)
 
@@ -387,7 +503,9 @@ func _online() -> bool:
 
 func _process(seconds: float) -> void:
 	_make_room()
+	_keep_dismount()
 	screens.pause(battle.field.pause_menu_is_open())
+	screens.make_way(battle.field.wheel_place())
 	_go_on_checking()
 	_go_on_looking()
 	_load_later()
@@ -395,8 +513,9 @@ func _process(seconds: float) -> void:
 	_next_look -= seconds
 	if _next_look <= 0.0:
 		_next_look = 0.5
-		radio.keep_room(true if (editor.is_open() and editor.window.visible) or walk.is_open() or (eye != null and eye.is_inside()) else screens.room())
+		radio.keep_room(true if (editor.is_open() and editor.window.visible) or walk.is_open() or (_above() != null and _above().is_inside()) else screens.room())
 		diary.doing(_going_on())
+		_keep_second_ahead()
 	if battle.is_ == battle.Is.IDLE and not (online.is_going() and battle.field.menu_is_up()):
 		screens.nothing_loads()
 	_no_step = _no_step + minf(seconds, 1.0) if battle.is_ == battle.Is.LOADING else 0.0
@@ -407,6 +526,8 @@ func _process(seconds: float) -> void:
 	if _next_wish <= 0.0:
 		_next_wish = 1.0
 		_hear_manager()
+	if _to_above > 0.0 and battle.is_ == battle.Is.RUNNING and eye != null and eye.rights != null:
+		_go_above(seconds)
 	if screens.together_is_open() and menu.menu_is_back():
 		screens.close_together()
 	if screens.page_is_open() and menu.menu_is_back():
@@ -414,6 +535,14 @@ func _process(seconds: float) -> void:
 	# The game brought its menu back by itself, for example for an invitation. What isn't saved is kept.
 	if editor.is_open() and not walk.is_open() and battle.is_ == battle.Is.IDLE and menu.menu_is_back():
 		editor.close()
+
+
+# While somebody looks at the Scenarios page, the second program gets ready (docs/second-program.md).
+func _keep_second_ahead() -> void:
+	if (screens.page_is_open() and not editor.is_open() and not _online() or battle.is_ == battle.Is.LOADING) and battle.wants_second.call():
+		battle.second.keep_ahead()
+	else:
+		battle.second.forget_ahead()
 
 
 # An invitation can lead straight into a match, without the menu in between. Nothing of ours may lie over it.
@@ -464,21 +593,98 @@ func _add_eye() -> void:
 	eye.log_line.connect(_note)
 	online.watch(eye)
 	online.eye.not_yours.connect(func() -> void: screens.tell_briefly(screens.look.say("eye.not_yours")))
-	screens.signs_there = func() -> Array: return eye.view.signs_there() if eye != null and eye.view != null else []
-	var panel := _part("screens/gods_eye/panel.gd")
-	if panel == null:
+	screens.signs_there = func() -> Array: return _above().view.signs_there() if _above() != null and _above().view != null else []
+	eye_screen = _screen_for(eye)
+	if eye_screen == null:
 		return
-	eye_screen = panel.new()
-	add_child(eye_screen)
-	eye_screen.setup(eye, screens.look)
-	eye_screen.said.connect(eye.hear)
-	eye_screen.covers_goals.connect(screens.cover_goals)
-	eye_screen.covers_top.connect(screens.top_is_taken)
-	eye_screen.keys_elsewhere = screens.answers_with_keys
 	eye.told.connect(func(message: Dictionary) -> void:
 		# Whoever plays their first mission has enough to learn, so its key isn't named before they have seen an end.
 		if message.get("m") != "hint" or library.has_played():
 			eye_screen.show_message(message))
+
+
+func _screen_for(mode: Node) -> Node:
+	var panel := _part("screens/gods_eye/panel.gd")
+	if panel == null:
+		return null
+	var out: Node = panel.new()
+	add_child(out)
+	out.setup(mode, screens.look)
+	out.said.connect(mode.hear)
+	out.covers_goals.connect(screens.cover_goals)
+	out.wants_list.connect(func() -> void: _said({"m": "eye_card"}))
+	out.covers_top.connect(screens.top_is_taken)
+	out.keys_elsewhere = screens.answers_with_keys
+	out.covers_bottom.connect(screens.bottom_is_taken)
+	out.calls_for = screens.call_for
+	out.mission = screens.for_above
+	return out
+
+
+# Gods Eye View for windows that don't hold the battle: what such a window asks, and this one if it is one. Only with the way between windows and battle (online/joining.gd).
+func _add_far_eye() -> void:
+	if online.joining == null or eye == null:
+		return
+	var here := _part("gods_eye/at_battle.gd")
+	if here != null and eye.rights != null:
+		var part = here.new()
+		if part.setup(eye, _part):
+			online.joining.add(part)
+	var script := _part("gods_eye/far.gd")
+	if script == null:
+		return
+	var way = online.joining.window
+	far_eye = script.new()
+	far_eye.settings = settings
+	far_eye.alone = func() -> bool: return battle.is_ == battle.Is.APART and not _playing.has("others")
+	far_eye.home = api.mod_dir
+	far_eye.key = _eye_key
+	far_eye.number_of = func(unit) -> int: return way.wire.number_of(unit) if way.wire != null else 0
+	far_eye.unit = func(number: int): return way.wire.unit(number) if way.wire != null else null
+	far_eye.words = func(text) -> String: return _reader.words(text) if _reader != null else str(text)
+	far_eye.survey = battle.maps.survey_now
+	add_child(far_eye)
+	var screen: Node = _screen_for(far_eye) if far_eye.setup(way, battle.field, battle.land, _part, words_list) else null
+	if screen == null:
+		far_eye.queue_free()
+		far_eye = null
+		return
+	far_eye.log_line.connect(_note)
+	far_eye.told.connect(screen.show_message)
+	far_eye.showed.connect(func(on: bool) -> void: if on: screens.eye_opened())
+	online.joining.add(self)
+
+
+# From online/joining.gd: this window belongs to a battle now, and doesn't any more.
+func window_begins(_way, scenario: Dictionary) -> void:
+	if not _is_far():                      # the host's own window has the mode itself
+		return
+	far_eye.begin(scenario)
+	var role: Dictionary = scenario.get("seats", {}).get(str(_playing.get("seat", "")), {})
+	if role.has("gods_eye") and str(role.get("side", "")) == "" and _playing.has("guest"):
+		_rise_once_in(scenario)
+
+
+# Whoever leads nobody has nothing to do on the ground, so their view opens by itself, as soon as this window is in the battle.
+func _rise_once_in(scenario: Dictionary) -> void:
+	while far_eye != null and is_same(far_eye._scenario, scenario):
+		if online.match_.is_ready() and far_eye.is_near():
+			return far_eye.open_by_itself()
+		await get_tree().process_frame
+
+
+func window_ends(why: String) -> void:
+	far_eye.end(why)
+
+
+# Whether the battle on the screen runs elsewhere: at a friend's, or in the second program.
+func _is_far() -> bool:
+	return _playing.has("guest") or battle.is_ == battle.Is.APART
+
+
+# Gods Eye View as this window has it at the moment, or null.
+func _above() -> Node:
+	return far_eye if far_eye != null and _is_far() else eye
 
 
 # The switch in the lobby of a normal skirmish.
@@ -524,14 +730,18 @@ func _input(event: InputEvent) -> void:
 	if eye_card != null and eye_card.is_there() and not get_viewport().gui_get_focus_owner() is LineEdit:
 		get_viewport().set_input_as_handled()
 		return eye_card.toggle()
-	if not eye.is_near() and not online.is_guest() or battle.field.pause_menu_is_open():
+	if not eye.is_near() and not online.is_guest() and battle.is_ != battle.Is.APART or battle.field.pause_menu_is_open():
 		return
 	var writes := get_viewport().gui_get_focus_owner()
 	if (writes is LineEdit or writes is TextEdit) and event.keycode in [KEY_HOME, KEY_INSERT]:
 		return                             # these belong to the text
-	if _playing.has("guest"):
+	if _playing.has("guest") and far_eye == null:
 		return screens.tell_briefly(screens.look.say("eye.only_host"))
 	get_viewport().set_input_as_handled()
+	if battle.is_ == battle.Is.APART and far_eye == null:
+		return
+	if _is_far():
+		return far_eye.toggle(event.shift_pressed)
 	if not eye.is_open() and eye.rights != null:
 		var may: Dictionary = eye.rights.now()
 		if not may.on and may.get("can_ask", false):
@@ -539,6 +749,7 @@ func _input(event: InputEvent) -> void:
 			return
 	if not eye.is_open() and eye_card != null and eye.skirmish.is_far():
 		return eye_card.tell(eye.skirmish.look_far())
+	_to_above = 0.0
 	eye.toggle(event.shift_pressed)
 
 
@@ -615,6 +826,7 @@ func _fill_page(wait := false) -> void:
 	if not screens.page_is_open():
 		screens.tell_notice(_notice(gone.is_empty()))
 		_tell_radio()
+		_tell_dismount()
 	screens.show_page(library.entries(_folders() + _received(), _running().keys(), wait),
 		"" if gone.is_empty() else "Defilade has changed, and The Scenario Box needs an update before it can start battles again. Look for a newer version where you got this one.")
 	if screens.saves_are_open():
@@ -678,6 +890,39 @@ func _tell_radio() -> void:
 	if trouble == "no_screen":
 		trouble = ""
 	screens.know_radio({} if trouble == "" else {"trouble": trouble, "version": radio.version(), "address": radio.PAGE, "folder": api.mod_dir.trim_suffix("/").get_base_dir()})
+
+
+# Whether Dismount is there, for the page and the briefing. Nobody is kept from playing without it.
+func _tell_dismount() -> void:
+	if not _ask_dismount():
+		return
+	var trouble: String = dismount.trouble()
+	screens.know_dismount({} if trouble == "" else {"trouble": trouble, "version": dismount.version(), "address": dismount.PAGE, "folder": api.mod_dir.trim_suffix("/").get_base_dir()})
+
+
+# Nobody needs it before the page or a battle, so the main menu doesn't wait for it.
+func _ask_dismount() -> bool:
+	if dismount == null and _part("game/dismount.gd") != null:
+		dismount = _part("game/dismount.gd").new()
+		dismount.setup(api)
+		dismount.changed.connect(_tell_dismount, CONNECT_DEFERRED)
+	return dismount != null
+
+
+# In every frame, by what goes on now, so that no way out of a battle can forget to give it back.
+func _keep_dismount() -> void:
+	if not walk.is_open() and battle.is_ == battle.Is.IDLE and online.match_.is_ == online.match_.Is.IDLE:
+		if dismount != null:
+			dismount.let_go()
+		return
+	if not _ask_dismount():
+		return
+	if walk.is_open():                     # the game counts that as a match, but nobody is there to get out
+		dismount.keep(true)
+	elif battle.is_ != battle.Is.IDLE:
+		dismount.keep(not battle.has_dismount(), battle.may_choose)
+	else:
+		dismount.keep(not online.match_.has_dismount, online.eye.may_choose)
 
 
 # Somebody in the editor wants to listen to something, and nobody plays it.
@@ -776,6 +1021,7 @@ func _report() -> String:
 		["System", "%s, %s, %d cores, %s" % [OS.get_name(), OS.get_processor_name(), OS.get_processor_count(), card]],
 		["Language", TranslationServer.get_locale()],
 		["Defilade - Radio", "%s %s" % [radio.version(), radio.trouble()]],
+		["Dismount", "%s %s" % [dismount.version(), dismount.trouble()] if _ask_dismount() else ""],
 		["Mark of the game", health.mark()],
 		["Off in this version", "; ".join(off.keys().map(func(p): return "%s (%s)" % [p, ", ".join(off[p])]))],
 		["Other mods", ", ".join(mods.keys().filter(func(id): return id != api.mod_id).map(func(id): return "%s %s" % [id, mods[id].manifest.get("version", "")]))],
@@ -933,9 +1179,11 @@ func _said(message: Dictionary) -> void:
 			# The game's own page has the password and who may stay. Our button leads back here.
 			screens.close_together()
 			menu.give_back()
-		"find", "open", "choose", "join", "leave_lobby", "invite", "say", "sit", "cast", "level", "from_start", "who_picks", "ready_mark", "eye_parts", "eye_answer", "start_together", "go_in", "remove", "get", "get_not", "get_media", "compare_mods":
+		"find", "open", "choose", "join", "leave_lobby", "invite", "say", "sit", "cast", "level", "from_start", "who_picks", "ready_mark", "eye_parts", "eye_who", "eye_answer", "start_together", "go_in", "remove", "get", "get_not", "get_media", "compare_mods":
 			if message.m == "level":
 				_pick_level(online.room.pack, online.room.scenario, _reader_for(online.room.pack), message.level)
+			if message.m == "eye_who" and online.is_playing():
+				return _give_eye(message)
 			online.hear(message)
 		"add_ask":
 			screens.show_add(_waiting())
@@ -961,6 +1209,9 @@ func _said(message: Dictionary) -> void:
 				_playing["chosen"] = _playing.get("chosen", {}).merged({"difficulty": message.level}, true)
 			if not _said_online(message):
 				battle.hear(message)
+			if message.m == "begin" and _to_above and battle.is_ == battle.Is.APART and far_eye != null:
+				_to_above = false
+				far_eye.open_by_itself()
 
 
 # --- Adding scenarios ------------------------------------------------------------------------------
@@ -1208,7 +1459,7 @@ func _start(message: Dictionary) -> void:
 		_playing["slot"] = slot
 		_playing["notes"] = note.get("notes") == true
 		return battle.hear(_playing)
-	if not _playing.has("seat"):
+	if not _reader.scenarios[message.scenario].get("seats", {}).has(_playing.get("seat")):
 		_playing["seat"] = library.first_seat(_reader.scenarios[message.scenario])
 	if not _playing.has("others") and not _playing.has("campaign"):
 		_playing.merge(library.campaign().start_of(library.id_of(message.pack), _reader, message.scenario))
@@ -1340,7 +1591,7 @@ func _told(message: Dictionary) -> void:
 				_begin_screens(not _playing.has("others"))
 		"end":
 			# A try from the editor is no progress. The closing screen comes all the same.
-			if not _playing.has("test"):
+			if not _playing.has("test") and not screens.on_no_side():      # nothing was won or lost for them
 				own = _remember(message)
 				var saved := _saved_now()
 				if not saved.get("changed", true) and not _playing.has("others"):
@@ -1348,25 +1599,47 @@ func _told(message: Dictionary) -> void:
 			if _playing.has("others"):
 				own["played"] = online.room.who_played()
 				# After a victory there is nothing to go on with. After a defeat the lobby offers the save once more.
-				if screens.how_it_ended(message)[1]:
+				if message.get("result") == "won" if screens.on_no_side() else screens.how_it_ended(message)[1]:
 					online.room.saved_in("")
 			# Everybody reads what the host changed from above. Only the host can keep it.
 			if eye != null and eye.keep != null and eye.keep.has_work():
 				message = message.duplicate()
 				message["above"] = eye.keep.lines()
 				own["keep"] = true
+		"achievement":
+			own = _earned(message)
 		"left":
 			_left(message)
 		"problem":
 			_problem(message)
 			return
+	if message.m in ["ready", "continued"]:
+		var role: Dictionary = battle.scenario().get("seats", {}).get(str(_playing.get("seat", "")), {})
+		_to_above = OPENS_FOR if not _playing.has("guest") and role.has("gods_eye") and battle.leads_nobody(str(_playing.get("seat", ""))) else 0.0
 	if message.m == "end" and _was_helped():
 		message = message.merged({"helped": true})
+		if online != null and online.is_playing() and not online.helped_by().is_empty():
+			message["helped_by"] = online.helped_by()
 	if not online.pass_on(message, str(_playing.get("seat", "")), battle.scenario().get("seats", {})):
 		return
 	if not screens.show(message.merged(own)) and not _unknown.has(message.m):
 		_unknown[message.m] = true
 		_note("The screens don't know the message \"%s\"." % message.m)
+
+
+# Whoever has a role from above and leads nobody has nothing else to do in the battle, so it begins up there. What keeps it from
+# opening is only said if it goes on, and a key press goes first, as `open_by_itself` in gods_eye/far.gd does for a joined window.
+func _go_above(seconds: float) -> void:
+	var before := _to_above
+	_to_above -= seconds
+	if eye.is_open():
+		_to_above = 0.0
+	elif ceili(_to_above) < ceili(before) or before == OPENS_FOR:          # at once, then every second
+		var why: String = eye.open()
+		if why == "":
+			_to_above = 0.0
+		elif _to_above <= 0.0:
+			screens.tell_briefly(why)
 
 
 func _was_helped() -> bool:
@@ -1395,6 +1668,16 @@ func _remember(message: Dictionary) -> Dictionary:
 	if not _playing.has("others"):
 		own.merge(_keep_campaign(id, mine, message.get("remember", {}), message.get("people", {})))
 	return own
+
+
+# Writes an achievement down if it is this player's. Everybody keeps their own, also in a match that somebody else hosts.
+func _earned(message: Dictionary) -> Dictionary:
+	if _playing.has("test") or _reader == null or not _playing.has("scenario") or not screens.is_mine(message.get("for")):
+		return {}
+	var how: String = library.earn(library.id_of(_playing.pack), _playing.scenario, _reader, str(message.get("achievement")))
+	if how == "failed":
+		_note_error("Your progress couldn't be saved. Is the disk full? What was saved before is still there.")
+	return {"new": true} if how == "new" else {}
 
 
 # How far the campaign has come. Gives what the closing screen has to say about it.
@@ -1457,6 +1740,22 @@ func _unit_names() -> Dictionary:
 	return out
 
 
+# A mod that plays along leads on to another map: like "Next", without a closing screen.
+func _travel(to: Dictionary) -> void:
+	var along := {"carry": to.carry, "windows": to.windows}
+	_next = {"pack": _playing.pack, "scenario": to.scenario, "title": _reader.words(_reader.scenarios[to.scenario].get("title", to.scenario))}
+	if _playing.has("others"):
+		_next["along"] = along
+	else:
+		_next.merge(along)
+		if _reader.scenarios[to.scenario].get("seats", {}).has(_playing.get("seat", "")):
+			_next["seat"] = _playing.seat
+		var level: String = str(_playing.get("chosen", {}).get("difficulty", ""))
+		if level in _reader.levels(_reader.scenarios[to.scenario]):
+			_next["chosen"] = {"difficulty": level}
+	battle.hear({"m": "leave", "then": "next"})
+
+
 func _left(message: Dictionary) -> void:
 	screens.end_scenario()
 	heard.forget()
@@ -1481,7 +1780,10 @@ func _left(message: Dictionary) -> void:
 			_open_together()
 			# Everybody stays in the lobby, and the host has the next one chosen there.
 			if message.then == "next" and not _next.is_empty():
-				online.room.choose(_next.pack, _next.scenario)
+				if _next.has("along"):
+					online.room.travel(_next.pack, _next.scenario, _next.along)
+				else:
+					online.room.choose(_next.pack, _next.scenario)
 				online.show_again()
 			var why: String = online.last_words()
 			if why != "":
@@ -1532,8 +1834,9 @@ func _connect_online() -> void:
 			_open_together())
 	online.start.connect(_start_together)
 	online.joined.connect(_joined)
-	online.show.connect(func(message: Dictionary) -> void: screens.show(message))
+	online.show.connect(func(message: Dictionary) -> void: screens.show(message.merged(_earned(message)) if message.get("m") == "achievement" else message))
 	online.clock.connect(screens.tick)
+	online.said_before.connect(screens.was_said)
 	online.aside.connect(func(text: String) -> void: screens.tell_briefly(screens.look.again(text), 8.0))
 	online.silent.connect(func(on: bool) -> void: screens.tell_briefly(screens.look.say("together.trouble.silent" if on else "together.trouble.back", {"host": online.host_name()}), 10.0 if on else 4.0))
 	online.to_engine.connect(battle.hear)
@@ -1575,7 +1878,7 @@ func _start_together(message: Dictionary) -> void:
 			if not online.is_playing():
 				library.skip(message.pack)
 				return online.battle_over()
-	_start({"m": "start", "pack": message.pack, "scenario": message.scenario, "seat": message.seat, "others": message.seats, "chosen": message.chosen, "slot": message.slot})
+	_start({"m": "start", "pack": message.pack, "scenario": message.scenario, "seat": message.seat, "others": message.seats, "chosen": message.chosen, "slot": message.slot}.merged(message.get("along", {})))
 	if battle.is_ == battle.Is.IDLE:
 		return online.battle_over()
 	online.begin_host(_reader.for_play(message.scenario), message.seats)
@@ -1593,6 +1896,8 @@ func _joined(message: Dictionary) -> void:
 		"in":
 			_begin_screens(false, false)
 			screens.show({"m": "loading", "part": "host"})
+			if message.get("seat", _playing.get("seat", "")) == "" and not online.room.view().seats.is_empty() and online.room.eye_rights().why != "":
+				screens.tell_briefly(screens.look.say("together.watching"), 12.0)
 		"left":
 			screens.end_scenario()
 			screens.show(message)
@@ -1608,8 +1913,20 @@ func _joined(message: Dictionary) -> void:
 				screens.show({"m": "left", "warning": message.warning})
 
 
+# The host gives Gods Eye View to somebody in the middle of a battle, or takes it back. Only somebody new makes it a question.
+func _give_eye(message: Dictionary) -> void:
+	var asks: bool = online.room.eye.in_match() != "asked"
+	var why: String = online.room.give_eye(int(message.get("number", -1)), message.get("on") == true)
+	if why != "" or asks and online.room.eye.in_match() == "asked":
+		screens.eye_asked(why)
+
+
 # What a player does during a battle together. True if that settles it.
 func _said_online(message: Dictionary) -> bool:
+	if message.m == "eye_card":
+		battle.field.close_pause_menu()        # its menu would lie over the card
+		screens.eye_card()
+		return true
 	if _playing.has("guest"):
 		match message.m:
 			"answer":
@@ -1640,7 +1957,7 @@ func _said_online(message: Dictionary) -> bool:
 func _call_host() -> void:
 	var looks: Dictionary = _part("game/aside.gd").looks_now(battle.field.game())
 	var wait: int = online.eye.call_host([snappedf(looks.at.x, 1.0), snappedf(looks.at.y, 1.0)] if looks.has("at") else [])
-	screens.tell_briefly(screens.look.say("eye_sign.called" if wait == 0 else "eye_sign.called_just_now", {"host": screens.host_name(), "seconds": str(wait)}))
+	screens.tell_briefly(screens.look.say("eye_sign.called" if wait == 0 else "eye_sign.called_just_now", {"host": screens.who_hears(), "seconds": str(wait)}))
 
 
 # The page of a mod on Nexus Mods, if the manager noted it. 0 if not.

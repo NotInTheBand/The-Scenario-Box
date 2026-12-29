@@ -131,7 +131,8 @@ func setup(scenario: Dictionary, facts_, start := {}) -> void:
 	_sort_by_side()
 	_led = _part("sides").keys().filter(func(n): return s.sides[n].get("led_by") == "players")
 	if _led.is_empty() and not _part("seats").is_empty():
-		_led = [s.seats.values()[0].side]          # nobody leads: a battle to watch
+		# Nobody leads: a battle to watch. Whoever only leads from above is on no side, so then it counts for the first one.
+		_led = (s.seats.values().map(func(seat): return seat.side) + _part("sides").keys()).filter(func(n): return n != "").slice(0, 1)
 	_players = _led[0] if not _led.is_empty() else ""
 	_m = {"t": 0.0, "begun": false, "last": 0.0, "lap": 0.0, "next": 0, "goals_at": 0.0, "stage": "", "values": {}, "remember": {}, "events": {}, "groups": {}, "goals": {},
 		"seats": {}, "runs": [], "run": 0, "id": 0, "orders": {}, "queue": [], "speaking": null, "ask": null, "said": {}, "marks": [], "number": 0,
@@ -139,6 +140,7 @@ func setup(scenario: Dictionary, facts_, start := {}) -> void:
 		"falling": {}, "ran_out": {}, "counters": {}, "calls": {}, "called": {}, "pace": 1.0, "music": [], "music_turns": {}, "widget": [], "sounds": [], "sound": 0,
 		"live": {"in": {}, "out": {}, "sums": {}, "now": {}, "count": 0}}
 	_set_pace(start.get("pace", 1.0))
+	_m["achieved"] = {}                  # achievement -> who earned it: "everyone", or sides and seats
 	_m["out"] = {}                       # side -> when it was out, with more than two sides that people lead
 	for side in _led:
 		_m.left[side] = {"led": false, "wiped": -1.0, "quiet": 0.0, "hope": false, "hope_at": -1.0}
@@ -166,7 +168,8 @@ func setup(scenario: Dictionary, facts_, start := {}) -> void:
 		_m.seats[n] = seats.get(n, "empty")
 	_m["host"] = start.get("host")
 	if not _m.seats.values().has("player") and not _m.seats.is_empty():
-		_m.seats[_m.seats.keys()[0]] = "player"
+		var on_a_side: Array = _m.seats.keys().filter(func(n): return s.seats[n].side != "")
+		_m.seats[(on_a_side + _m.seats.keys())[0]] = "player"
 	_never_sleep = start.get("never_sleep", false)
 	_lay_to_sleep()
 	_watch()
@@ -509,8 +512,10 @@ func _take(message: Dictionary) -> void:
 					_tell_of_seat(message.seat)
 				_wake("seats")
 				_note("", "", "The seat \"%s\" is now %s." % [message.seat, "taken" if message.state == "player" else "empty"])
+				# Those of the whole side change hands, too, if only somebody without a side was there, or is left.
+				var above: bool = s.seats.values().any(func(x): return x.side == "")
 				for g in _m.groups:
-					if _seat_of_group(g) != "" and _m.groups[g].owner == "player" and _m.groups[g]["is"] == "here":
+					if (_seat_of_group(g) != "" or above) and _m.groups[g].owner == "player" and _m.groups[g]["is"] == "here":
 						_give_to_player(g)
 				# Whoever left can't answer any more, so nobody waits for them.
 				if _m.ask != null and not _m.ask.votes.is_empty():
@@ -528,7 +533,7 @@ func _take(message: Dictionary) -> void:
 			_call(message)
 		"skip":
 			var now = _m.speaking
-			if now != null and message.get("talk") == now.talk and int(message.get("line", 0)) == now.line and _m.seats.values().count("player") <= 1:
+			if now != null and message.get("talk") == now.talk and int(message.get("line", 0)) == now.line and _m.seats.keys().filter(func(n): return _m.seats[n] == "player" and s.seats[n].side != "").size() <= 1:
 				now.until = _m.t
 				now["cut"] = true
 		_:
@@ -679,7 +684,7 @@ func _give_to_player(n: String) -> void:
 		_note("", "", "Nobody has the seat \"%s\", so \"%s\" is left out." % [_seat_of_group(n), n])
 		_remove(n)
 		return
-	if seat == "" and _seat_of_group(n) == "" and _players_may(n):
+	if seat == "" and _seat_of_group(n) == "" and _players_may(n) and not _only_from_above():
 		_own(n, "player")                  # nobody's in particular, so everybody's on this side
 	elif seat == "":
 		_own(n, "ai")
@@ -784,8 +789,8 @@ func _seat_names(who: String, other := "") -> Dictionary:
 # Somebody left in the middle, or came back: the others on that side hear who leads those men now.
 func _tell_of_seat(seat: String) -> void:
 	var side: String = s.seats[seat].side
-	if _m.end != null or _m.t < COMING or _playing(side) == 0 or _side_is_out(side):
-		return                             # at the start everybody comes in one after the other
+	if _m.end != null or _m.t < COMING or _playing(side) == 0 or _side_is_out(side) or side == "":
+		return                             # at the start everybody comes in one after the other. Without a side nobody's men change hands
 	var who: String = s.seats[seat].get("name", seat)
 	var message := {"m": "card", "text": "%s has left the battle" % "{_who}", "sub": "The AI leads their men now.", "names": _seat_names(seat), "seconds": 6.0 * _pace(), "to": side}
 	if _m.seats[seat] == "player":
@@ -1816,6 +1821,10 @@ func _step_finish(_run, step) -> void:
 
 func _step_fail(_run, step) -> void:
 	_close(step.fail, "failed")
+
+
+func _step_award(_run, step) -> void:
+	_earn(step.award, _ears(step.get("to", "everyone")))
 
 
 ## Nobody has to do this goal any more. It counts for nothing from here on, neither as done nor as failed.
@@ -2867,6 +2876,11 @@ func _stop_or_go_on(post: Dictionary, leads: Array) -> void:
 
 # --- Values
 
+## What a value of the mission is now, null if there is none of this name.
+func value(n: String):
+	return _value(n)
+
+
 func _value(n: String):
 	return _m["values"][n] if _m["values"].has(n) else _m.remember.get(n)
 
@@ -3102,6 +3116,9 @@ func _close(n: String, state: String) -> void:
 	_note("", "goal", "\"%s\" is %s" % [n, state])
 	_show_goal(n)
 	if state == "done":
+		for a in _part("achievements"):
+			if s.achievements[a].get("goal") == n and not s.achievements[a].has("ending"):
+				_earn(a, _side_of_goal(n))
 		for other in _m.goals:
 			if s.goals[other].get("after") == n and _m.goals[other].state == "waits":
 				_open(other)
@@ -3360,9 +3377,15 @@ func _told_result(result: String, side: String) -> String:
 	return "nobody has won" if side == "" else "%s has %s" % [side, result]
 
 
+# Whether nobody is there but players without a side. They have no men to lose and can bring in new ones, so the battle goes on.
+func _only_from_above() -> bool:
+	var there: Array = _m.seats.keys().filter(func(n): return _m.seats[n] == "player")
+	return not there.is_empty() and there.all(func(n): return s.get("seats", {}).get(n, {}).get("side", "none") == "")
+
+
 ## Whoever has nobody left to lead has lost. If that is true of all sides, nobody wins.
 func _wiped_out() -> void:
-	if _m.end != null or s.get("wiped_out", "lost") != "lost" or _m.verdict != null:
+	if _m.end != null or s.get("wiped_out", "lost") != "lost" or _m.verdict != null or _only_from_above():
 		return
 	var over := _still_in().filter(_is_wiped_out)
 	var left := _still_in().filter(func(side): return not side in over)
@@ -3451,6 +3474,11 @@ func _what_can_happen() -> Dictionary:
 	_walked.clear()
 	for n in _m.falling:
 		can["add " + n] = true
+	# What Gods Eye View pays with, if it has limits (docs/gods-eye.md). It goes down and comes back without any step that says so.
+	for one in [s] + _part("seats").values():
+		if one.get("gods_eye") is Dictionary:
+			for n in one.gods_eye.get("resources", {}):
+				can["add " + n] = true
 	for run in _m.runs:
 		_add_steps(can, _events_[run.event].do, {}, true)
 	var before := -1
@@ -3712,6 +3740,7 @@ func _end(ending: String, result: String, why: String, side := "", nobody_left :
 				goals[n] = "failed"
 			elif goals[n] == "open" and how_it_ended == "won" and (s.goals[n].get("do") in LASTING or _led.size() > 2 and s.goals[n].get("do") == "story"):
 				goals[n] = "done"
+	_earned_by_ending(ending, results, goals)
 	# Between sides that people lead, "won" is "lost" for the others. So each screen looks up the text of its own ending.
 	var shared: bool = not _against() or not ending in ["won", "lost"]
 	if why == "" and shared:
@@ -3722,9 +3751,14 @@ func _end(ending: String, result: String, why: String, side := "", nobody_left :
 		message["title"] = about.title
 	if nobody_left != "":
 		message["nobody_left"] = nobody_left
+	for n in _m.achieved:
+		if not _m.achieved[n].is_empty():
+			message.get_or_add("achieved", {})[n] = " ".join(_m.achieved[n])
 	var with := {}                       # the closing screen looks up the texts of goals and endings itself
 	for n in goals:
 		with.merge(_values_in(s.goals[n].text))
+	for n in message.get("achieved", {}):
+		with.merge(_values_in(_part("achievements").get(n, {}).get("title")).merged(_values_in(_part("achievements").get(n, {}).get("about"))))
 	for one in s.get("endings", {}).values():
 		with.merge(_values_in(one.get("title")).merged(_values_in(one.get("text"))))
 	if not with.is_empty():
@@ -3742,6 +3776,59 @@ func _end(ending: String, result: String, why: String, side := "", nobody_left :
 static func _winner(results: Dictionary) -> String:
 	var won = results.find_key("won")
 	return won if won != null else ""
+
+
+# --- Achievements: extras for the players. They never decide anything
+
+## `to` is everyone, a side or a seat. Whoever has it from this battle already doesn't get it twice.
+func _earn(n: String, to: String) -> void:
+	var a: Dictionary = s.achievements[n]
+	if not _against() and to == _players:
+		to = "everyone"
+	for one in _led if to == "everyone" and _against() else [to]:
+		var had: Array = _m.achieved.get_or_add(n, [])
+		var side: String = s.seats[one].side if _part("seats").has(one) else _players if one == "everyone" else one
+		if "everyone" in had or side in had or one in had:
+			continue
+		var why := _why_not_earned(a, side)
+		if why != "":
+			_note("", "achievement", "\"%s\" isn't earned, because %s" % [n, why])
+			continue
+		had.append(one)
+		_note("", "achievement", "\"%s\" is earned%s" % [n, "" if one == "everyone" else " by " + one])
+		# Between sides the others only hear of it from whoever has it, or it would tell them what the enemy did.
+		var message := {"m": "achievement", "to": side if _against() else "everyone", "achievement": n, "for": one, "text": a.title}
+		if a.has("about"):
+			message["sub"] = a.about
+		_show(message)
+
+
+## "" if nothing stands in the way at this moment.
+func _why_not_earned(a: Dictionary, side: String) -> String:
+	if a.has("within") and _m.t > _time(a.within) + 0.001:
+		return "it took longer than %s." % a.within
+	var levels := ["easy", "normal", "hard"]
+	if a.has("level") and levels.find(_m["values"].get("difficulty", "normal")) < levels.find(a.level):
+		return "it needs a harder difficulty."
+	if a.has("lost_at_most") and _losses().get(side, {}).get("men", 0) > a.lost_at_most:
+		return "too many men were lost."
+	return ""
+
+
+## What comes with this ending. `goals` are as the closing screen shows them.
+func _earned_by_ending(ending: String, results: Dictionary, goals: Dictionary) -> void:
+	for n in _part("achievements"):
+		var a: Dictionary = s.achievements[n]
+		if a.has("goal") and (goals.get(a.goal) != "done" or not a.has("ending") and _m.goals[a.goal].state == "done") or not a.has("goal") and not a.has("ending"):
+			continue
+		for side in results:
+			if a.has("goal") and _against() and _side_of_goal(a.goal) != side:
+				continue
+			if a.has("ending"):
+				var own: String = s.get("endings", {}).get(a.ending, {}).get("result", "won")
+				if a.ending in ["won", "lost"] and results[side] != a.ending or not a.ending in ["won", "lost"] and (ending != a.ending or results[side] != own):
+					continue
+			_earn(n, side)
 
 
 func _losses() -> Dictionary:
@@ -3905,7 +3992,10 @@ func _ask(now: Dictionary) -> void:
 
 
 func _asked_seats(asked: String) -> Array:
-	return _m.seats.keys().filter(func(n): return _m.seats[n] == "player" and (asked in [n, s.seats[n].side, "everyone"]))
+	var there: Array = _m.seats.keys().filter(func(n): return _m.seats[n] == "player" and (asked in [n, s.seats[n].side, "everyone"]))
+	# Whoever only leads from above doesn't decide for those who play, unless they are asked by name or nobody else is there.
+	var on_a_side := there.filter(func(n): return s.seats[n].side != "")
+	return there if asked != "everyone" or on_a_side.is_empty() else on_a_side
 
 
 func _answer(message: Dictionary) -> void:
@@ -3976,7 +4066,7 @@ func report() -> Dictionary:
 		"events": events, "never_ran": events.keys().filter(func(n): return events[n] == 0),
 		"expected": _m.expects.map(func(x): return {"event": x.event, "what": x.what, "at": snappedf(x.at, 0.1), "result": x.result}),
 		"decided": _m.verdict.at if _m.verdict != null else -1.0,       # when the goals had settled it, and only what they set off was still to come
-		"stopped": _m.stopped, "values": _m["values"].duplicate(), "counting": _m.falling.keys(), "remember": _m.remember.duplicate(), "people": _m.end.people.duplicate() if _m.end != null else {},
+		"stopped": _m.stopped, "achieved": _m.achieved.keys().filter(func(n): return not _m.achieved[n].is_empty()), "values": _m["values"].duplicate(), "counting": _m.falling.keys(), "remember": _m.remember.duplicate(), "people": _m.end.people.duplicate() if _m.end != null else {},
 	}
 
 

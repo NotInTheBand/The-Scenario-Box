@@ -10,9 +10,6 @@ signal showed(on: bool)                   # the mode is in use, or no longer. Jo
 
 const PICTURE_EVERY := 0.25
 const ASK_EVERY := 1.0
-const MOST_BACK := 200                    # steps that can be taken back
-const MOST_LOG := 60
-const ENDS_RIDES := ["order", "own", "players", "board", "join", "split", "remove"]      # whoever is still riding in belongs to the host then
 const CALL_LEADS := 30.0                  # seconds of battle for which the key leads to whoever called
 ## The files of the mode. One that is missing, or misses something in the game, switches off only what it does.
 const PARTS := {"units": "gods_eye/units.gd", "control": "gods_eye/control.gd", "story": "gods_eye/live_story.gd", "rights": "gods_eye/rights.gd", "keep": "gods_eye/keep.gd", "skirmish": "gods_eye/skirmish.gd", "view": "game/live_view.gd", "commander": "assistant/commander.gd"}
@@ -42,16 +39,15 @@ var home := ""                            # the folder of the mod
 var view
 var used := false                         # in this battle, by at least one change
 var meanwhile := "go_on"                  # what the host's own team does: "go_on", "ai", "hold"
+var without := []                         # parts that this program has no use for
 var off := {}                             # part -> why it doesn't work
+var desk                                  # battle_desk.gd: every change goes through it, also those of people at other windows
 
 var _actions: GDScript
 var _open := false
 var _inside := false                      # the main screen shows the battle from above
 var _window := false                      # the map is open in a window of its own
 var _attended := false                    # an AI commander is at work, whatever the screens show
-var _back := []                           # {"text", "actions"}: what takes each step back, the last one at the end
-var _forth := []
-var _log := []
 var _chosen := []
 var _count := 0
 var _next_picture := 0.0
@@ -59,12 +55,10 @@ var _for_view := {}               # the picture that the 3D view gets in the nex
 var _next_ask := 0.0
 var _allowed := {}
 var _paused := false                      # by us
-var _busy := false
 var _triggers_at := -1.0            # the next look at the host's triggers; negative while the host isn't there
 var _ticked := 0.0
 var _next_look := 0.0
 var _call := {}                          # who called last while the mode was closed, and "until" when the key leads there
-var _without := 0                         # looks in a row at which the others didn't agree
 var _hint := false                        # the player hasn't been told yet that this exists
 var _covered := []                        # actions that give the host's own team back
 var _looked_at := {}                      # group -> what the picture says about it
@@ -79,9 +73,16 @@ func setup(load_part_: Callable, battle_: Node, words_list_: Dictionary) -> bool
 	field = battle.field
 	words_list = words_list_
 	_actions = load_part.call("gods_eye/actions.gd")
-	if _actions == null:
+	var desk_script = load_part.call("gods_eye/battle_desk.gd")
+	var history = load_part.call("gods_eye/history.gd")
+	if _actions == null or desk_script == null or history == null:
 		return false
+	desk = desk_script.new()
+	desk.setup(self, _actions, history.new())
 	for n in PARTS:
+		if n in without:
+			off[n] = "Not in this program."
+			continue
 		var script = load_part.call(PARTS[n])
 		if not script is GDScript:
 			off[n] = "This part isn't built yet."
@@ -135,6 +136,8 @@ func _battle_ticked(time: float) -> void:
 		control.tick(passed)
 		if units != null and not off.has("units"):
 			units.tick()
+	if passed > 0.0:
+		desk.tick(passed)
 		_look_for_a_no(passed)
 	_look_at_triggers(time)
 
@@ -157,13 +160,10 @@ func _look_at_triggers(time: float) -> void:
 # somebody who comes into the battle may only be counted as agreed after a look or two.
 func _look_for_a_no(passed: float) -> void:
 	_next_look -= passed
-	if _next_look > 0.0 or not control.holds_something():
+	if _next_look > 0.0:
 		return
 	_next_look = 1.0
-	_without = _without + 1 if not _rights().on else 0
-	if _without >= 3:
-		_without = 0
-		control.give_all_back()
+	desk.look_at_rights()
 
 
 # --- In and out --------------------------------------------------------------------------------
@@ -252,10 +252,19 @@ func hear_call(message: Dictionary) -> void:
 
 # `at`: where to, if the call has left the list meanwhile.
 func _go_to_call(who: int, stay := false, at := []) -> void:
-	at = take_call.call(who).get("at", at)
+	at = take(who).get("at", at)
 	if not at.is_empty() and not stay:
 		_tell_view({"m": "go", "at": at})
 	_next_picture = 0.0
+
+
+## Somebody looks after a player's call now: `by` is their name, "" for the host. {} if the call isn't there any more.
+func take(who: int, by := "") -> Dictionary:
+	var got: Dictionary = take_call.call(who, by) if take_call.get_argument_count() > 1 else take_call.call(who)
+	if not got.is_empty():
+		_next_picture = 0.0
+		desk.changed.emit()
+	return got
 
 
 # Back to leading the team, at once.
@@ -271,7 +280,7 @@ func _go_out() -> void:
 ## Back to leading the team. With the map in its own window the mode stays on, unless `all`.
 func leave(all := false) -> void:
 	if all or not (_window or _attended) or not _inside:
-		return close()
+		return close("", true)
 	_go_out()
 	told.emit({"m": "inside", "on": false})
 	_next_picture = 0.0
@@ -298,11 +307,12 @@ func attend(on: bool) -> String:
 
 
 ## The end of the mode. `why` is said to the player when it wasn't their own wish. Nothing here waits for a frame.
-func close(why := "") -> void:
+## `by_hand`: they left by themselves. Whoever leads no side then only watches, and hears how to come back up.
+func close(why := "", by_hand := false) -> void:
 	if not _open:
 		return
 	_open = false
-	set_process(false)
+	set_process(desk.anyone())
 	if _inside:
 		_go_out()
 	# Whoever closes it from the map's own window: that window can't say any more that it is gone.
@@ -311,8 +321,8 @@ func close(why := "") -> void:
 	_window = false
 	_attended = false
 	_chosen = []
-	showed.emit(false)
-	told.emit({"m": "closed", "why": why})
+	showed.emit(desk.anyone())
+	told.emit({"m": "closed", "why": why}.merged({"watch": true} if by_hand and own_side.call() == "" else {}))
 
 
 ## The key was pressed. With Shift it opens the map in its own window, or closes it.
@@ -342,11 +352,11 @@ func _battle_told(message: Dictionary) -> void:
 	match message.get("m"):
 		"end", "left", "problem", "released":
 			close("The battle is over." if message.m == "end" else "")
+			desk.all_out("The battle is over.")
 		"ready", "adopted", "continued":
 			close()
-			_back = []
-			_forth = []
-			_log = []
+			desk.all_out()
+			desk.begin()
 			_count = 0
 			used = false
 			_ticked = 0.0
@@ -368,6 +378,8 @@ func save() -> Dictionary:
 	for n in ["control", "keep", "story", "units"]:
 		if get(n) != null:
 			out[n] = get(n).save()
+	if desk.counting != null:
+		out["limits"] = desk.counting.save()
 	return out
 
 
@@ -381,6 +393,8 @@ func _load(saved: Dictionary) -> void:
 	for n in ["control", "keep", "story", "units"]:
 		if get(n) != null and saved.get(n) is Dictionary:
 			get(n).load_state(saved[n])
+	if desk.counting != null and saved.get("limits") is Dictionary:
+		desk.counting.load_state(saved.limits)
 
 
 func _look_for_missing() -> void:
@@ -444,44 +458,15 @@ func is_action(action: Dictionary) -> bool:
 
 
 ## Does one thing. {"ok": true, "made", "text"} or {"ok": false, "why"}.
-## `by` is who does it, if it isn't the host. It stands in the log, and Undo of the host leaves it alone: the answer holds in
-## `undo` what takes it back, for `take_back`.
+## `by` is a helper that does it for the host, such as an AI program. It stands in the log, and Undo of the host leaves it
+## alone: the answer holds in `undo` what takes it back, for `take_back`. Everybody else goes through battle_desk.gd.
 func act(action: Dictionary, by := "") -> Dictionary:
-	if not _open:
-		return _no("Gods Eye View isn't open.")
-	if _busy:                      # a part has to use its own functions, or taking back would lose track
-		return _no("Something else is being changed.")
-	var wrong: String = _actions.wrong(action)
-	if wrong != "":
-		return _no(wrong)
-	_allowed = _rights()
-	if not _allowed.on:
-		close(str(_allowed.get("why", "")))
-		return _no(str(_allowed.get("why", "")))
-	for right in _actions.rights_for(action):
-		if not right in _allowed.may:
-			return _no("This battle doesn't allow that.")
-	_busy = true
-	var done := _many(action) if action.a == "many" else _one(action)
-	_busy = false
-	if done.ok and battle.is_adopted() and skirmish != null:
-		_say_aloud(action)
-	_keep(done, _back if by == "" else [], by)
-	if done.ok or done.get("partly", false):
-		if by == "":
-			_forth = []
-			acted.emit(action)
-		_diary(action if done.ok else {"a": "many", "actions": action.actions.slice(0, done.good)}, done, by)
-	return done
+	return desk.act(desk.OWN if by == "" else by, action)
 
 
-## Takes back one step that somebody else than the host did: `undo` as `act` gave it, and what it was.
+## Takes back one step that a helper did: `undo` as `act` gave it, and what it was.
 func take_back(undo_: Array, text: String, action: Dictionary) -> Dictionary:
-	var step := [{"text": text, "actions": undo_}]
-	var done := _take_back(step, [], "Taken back: %s", "")
-	if done.ok and keep != null and not off.has("keep"):
-		keep.took_back(action)
-	return done
+	return desk.take_back(undo_, text, action)
 
 
 # In a skirmish the others have no screen of ours that could show it. Only what is for everybody, because everybody reads the chat.
@@ -496,172 +481,45 @@ func _diary(action: Dictionary, done: Dictionary, by := "") -> void:
 		keep.did(action, done, battle.time(), by)
 
 
-func _one(action: Dictionary) -> Dictionary:
-	if action.a == "time":
-		return _time(action.paused)
-	var n: String = _actions.LIST[action.a].part
-	if get(n) == null or off.has(n):
-		return _no(off.get(n, "This part isn't there."))
-	if action.a in ["order", "clear_queue", "unqueue", "own", "players"] and units != null and not off.has("units") and not off.has("control"):
-		var parts: Array = units.apart(action)
-		if not parts.is_empty():
-			return _both(parts)
-		var later = units.after_the_ride(action)
-		if later != null:
-			return later
-	var rides: Array = units.take_over(action.get("who", []) + [action.get("vehicle", "")]) if action.a in ENDS_RIDES and units != null and not off.has("units") else []
-	var done = get(n).call("act_" + action.a, action) if get(n).has_method("act_" + action.a) else null
-	if not rides.is_empty() and (not done is Dictionary or not done.get("ok", false)):
-		units.ride_on(rides)
-	if not done is Dictionary:
-		return _no("This doesn't work yet.")
-	if done.get("ok", false):
-		if not rides.is_empty():
-			done["ended"] = rides.map(func(x): return x[3])       # for a kept scenario
-		battle.nudge()
-		for x in action.get("who", []):
-			_touched[x] = true
-	return done
+## By the host's own hand, so what covers for their team leaves these alone.
+func touched(who: Array) -> void:
+	for x in who:
+		_touched[x] = true
 
 
-# The same for those who ride in and for the others. If the others can't do it, nobody does.
-func _both(parts: Array) -> Dictionary:
-	var done := _one(parts[-1])
-	if parts.size() == 1 or not done.get("ok", false):
-		return done
-	var more := _one(parts[0])
-	if not more.get("ok", false):
-		return done
-	for key in ["made", "undo", "ended"]:
-		if done.get(key) is Array or more.get(key) is Array:
-			done[key] = (more[key] if more.get(key) is Array else []) + (done[key] if done.get(key) is Array else [])
-	done["text"] = ". ".join([done.get("text", ""), more.get("text", "")].filter(func(x): return x != ""))
-	return done
+## Something was changed in this battle, whoever did it.
+func was_used() -> void:
+	if not used:
+		used = true
+		showed.emit(desk.anyone())
 
 
-# What came before a failure stays, and can be taken back like the whole.
-func _many(action: Dictionary) -> Dictionary:
-	var undo = []
-	var made := []
-	var ended := []
-	var good := 0
-	var why := ""
-	for x in action.actions:
-		var done := _one(x)
-		if not done.ok:
-			why = done.why
-			break
-		good += 1
-		made.append_array(done.get("made", []))
-		ended.append_array(done.get("ended", []))
-		if done.get("undo") is Array:
-			undo = done.undo + undo
-	if good == 0:
-		return _no(why)
-	return {"ok": why == "", "partly": why != "", "good": good, "why": why, "made": made, "undo": undo, "ended": ended, "text": action.get("text", "%d changes" % good)}
+## The screens hear of it at once and not with the next turn.
+func look_soon() -> void:
+	_next_picture = 0.0
+	_looked_at = {}
 
 
 func _no(why: String) -> Dictionary:
 	return {"ok": false, "why": why}
 
 
-# Writes down what was done, and in `where` how to take it back.
-func _keep(done: Dictionary, where: Array, by := "") -> void:
-	if not done.ok and not done.get("partly", false):
-		return
-	if done.get("text", "") != "":
-		if not used:
-			used = true
-			showed.emit(_open)
-		_log.append({"t": battle.time(), "text": done.text if by == "" else "%s: %s" % [by, done.text]})
-		_log = _log.slice(-MOST_LOG)
-	if done.get("undo") is Array and not done.undo.is_empty():
-		where.append({"text": done.get("text", ""), "actions": done.undo})
-		if where.size() > MOST_BACK:
-			where.pop_front()
-	_next_picture = 0.0
-
-
 ## Whether a change is under way. What the battle says meanwhile comes before the change is written down.
 func is_busy() -> bool:
-	return _busy
+	return desk.is_busy()
 
 
 func undo() -> Dictionary:
-	return _take_back(_back, _forth, "Taken back: %s", "undo")
+	return desk.turn(desk.OWN)
 
 
 func redo() -> Dictionary:
-	return _take_back(_forth, _back, "Done again: %s", "redo")
+	return desk.turn(desk.OWN, true)
 
 
-# What takes something back is made of the same actions, and says itself how it is taken back in turn.
-func _take_back(from: Array, to: Array, say: String, which: String) -> Dictionary:
-	if not _open or _busy:
-		return _no("Gods Eye View isn't open.")
-	if from.is_empty():
-		return _no("There is nothing to take back." if is_same(from, _back) else "There is nothing to do again.")
-	_allowed = _rights()
-	var step: Dictionary = from.back()
-	if not _allowed.on or step.actions.any(func(x): return _actions.rights_for(x, which != "redo").any(func(right): return not right in _allowed.may)):
-		return _no("This battle doesn't allow that.")
-	from.pop_back()
-	_busy = true
-	var turned := []
-	var made := []
-	var why := ""
-	var good := 0
-	var rest := []                    # what may work in a moment, and what builds on it
-	var answers := _one_by_one(step.actions)
-	for i in answers.size():
-		var done: Dictionary = answers[i]
-		if not done.ok and (done.get("later", false) or not rest.is_empty()):
-			rest.append(step.actions[i])
-		if done.ok:
-			good += 1
-			made.append_array(done.get("made", []))
-			if done.get("undo") is Array:
-				turned = done.undo + turned
-		else:
-			why = done.why if why == "" else why      # the battle went on, and some of it may be gone
-	_busy = false
-	_next_picture = 0.0
-	if not rest.is_empty() and not step.get("tried", false):
-		from.append({"text": step.text, "actions": rest, "tried": true})
-		if good == 0:
-			return _no("%s Make room and try it again." % why)
-	if good == 0:
-		return _no("That can't be taken back any more. " + why if is_same(from, _back) else why)
-	if not turned.is_empty():
-		to.append({"text": step.text, "actions": turned})
-	_log.append({"t": battle.time(), "text": say % step.text})
-	var all := {"ok": true, "why": why, "text": say % step.text, "made": made}
-	if which != "":
-		_diary({"a": which}, all)
-	return all
-
-
-# The answers of all of them. What only tells groups something goes in one go as far as it stands together.
-func _one_by_one(actions: Array) -> Array:
-	var out := []
-	var together := []
-	for x in actions + [null]:
-		if x != null and control != null and not off.has("control") and _actions.LIST[x.a].part == "control":
-			together.append(x)
-			continue
-		if not together.is_empty():
-			var now := together
-			out.append_array(control.at_once(func() -> Array: return now.map(_one)))
-			together = []
-		if x != null:
-			out.append(_one(x))
-	return out
-
-
-func _time(paused: bool) -> Dictionary:
-	if not _allowed.get("alone", false):
-		return _no("With other players the battle can't be paused.")
-	_pause(paused)
+## Only for somebody who is alone. The desk has asked for that.
+func pause(on: bool) -> Dictionary:
+	_pause(on)
 	return {"ok": true, "text": "", "undo": null}
 
 
@@ -731,7 +589,7 @@ func hear(message: Dictionary) -> void:
 func _set_window(on: bool) -> void:
 	_window = on
 	if not on and not _inside and not _attended:
-		return close()
+		return close("", true)
 	told.emit({"m": "window", "on": on})
 
 
@@ -756,7 +614,11 @@ func _answer(done: Dictionary, message: Dictionary) -> void:
 
 func _process(seconds: float) -> void:
 	if battle.is_ != battle.Is.RUNNING or not field.is_open():
-		return close()
+		close()
+		return desk.all_out("The battle is over.")
+	_look_at_some(seconds)
+	if not _open:                          # only others have it open, at their windows
+		return
 	_next_ask -= seconds
 	if _next_ask <= 0.0:
 		_next_ask = ASK_EVERY
@@ -768,7 +630,6 @@ func _process(seconds: float) -> void:
 	if not _for_view.is_empty():
 		_tell_view(_for_view)
 		_for_view = {}
-	_look_at_some(seconds)
 	_next_picture -= seconds
 	if _next_picture <= 0.0:
 		_tell_picture(false)
@@ -814,13 +675,21 @@ func _tell_picture(anew := true) -> void:
 # --- What there is -----------------------------------------------------------------------------
 
 ## Everything the screen shows, as plain data. Without `anew`, groups are as they were within the last quarter of a second.
-func picture(anew := true) -> Dictionary:
+## `who`: for whom, by their number (battle_desk.gd). Only what is one's own differs: rights, side, and what can be taken back.
+func picture(anew := true, who := 0) -> Dictionary:
 	var s: Dictionary = battle.scenario()
+	var own: bool = who == desk.OWN
+	var may: Dictionary = _allowed if own else desk.rights_of(who)
+	var steps: Dictionary = desk.steps_of(who)
 	if anew:
 		_looked_at = {}
-	var out := {"groups": {}, "events": {}, "places": s.get("places", {}).duplicate(true), "goals": {}, "sides": {}, "own_side": own_side.call(), "kinds": [], "seats": {}, "limits": {},
-		"chosen": _chosen, "undo": _back.back().text if not _back.is_empty() else "", "redo": _forth.back().text if not _forth.is_empty() else "",
-		"paused": _paused, "alone": _allowed.get("alone", false), "skirmish": battle.is_adopted(), "inside": _inside, "window": _window, "meanwhile": meanwhile, "rights": _allowed, "off": off, "time": battle.time(), "log": _log.slice(-20)}
+	var out := {"groups": {}, "events": {}, "places": s.get("places", {}).duplicate(true), "goals": {}, "sides": {}, "own_side": own_side.call() if own else desk.side_of(who), "kinds": [], "seats": {}, "limits": {},
+		"chosen": _chosen if own else [], "undo": steps.undo, "redo": steps.redo, "undo_step": steps.undo_step, "redo_step": steps.redo_step,
+		"paused": _paused, "alone": may.get("alone", false), "skirmish": battle.is_adopted(), "inside": _inside if own else true, "window": _window if own else false, "meanwhile": meanwhile if own else "go_on", "rights": may, "off": off, "time": battle.time(), "log": desk.log.slice(-20)}
+	if own and desk.counting != null:              # another window works it out from "eye.mine" (far.gd)
+		var limits: Dictionary = desk.counting.of(who)
+		if not limits.is_empty():
+			out["allowance"] = load_part.call("gods_eye/pieces.gd").allowance(limits, desk.counting.mine(who), battle.words)
 	for p in out.places.values():
 		if p.has("name"):
 			p.name = battle.words(p.name)          # a text of the scenario may stand for it
@@ -836,9 +705,11 @@ func picture(anew := true) -> Dictionary:
 		if out.sides.has(g.side):
 			out.sides[g.side].men += g.men
 			out.sides[g.side].vehicles += g.vehicles
-	if commander != null and not off.has("commander"):
+	if own and commander != null and not off.has("commander"):
 		out["commander"] = commander.state()
 	out["others"] = others.call(out.sides.values().reduce(func(sum, side): return sum + side.men + side.vehicles, 0))
+	if not own:
+		out.others.erase("muted")              # the host's own business
 	if units != null and not off.has("units"):
 		if anew or _kinds.is_empty():
 			_kinds = units.kinds()

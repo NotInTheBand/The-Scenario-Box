@@ -15,17 +15,42 @@ const WIDE := 640.0
 const SPEAKS_HIGH := 150.0             # a line of two or three rows with its face
 const NOTICE_TOP := 108.0
 const GOALS_WIDE := 300.0
+const LATER := {"extra": 1, "achievement": 2}     # news that lets others go first
 const NEWS_FOR := 5.0                  # how long a new goal, or one that is done, stands at the top
 const FRESH_FOR := 12.0                # how long it is marked in the list. After that, what is done is only counted
+const HIGHEST := 70.0                  # as far up as they go for somebody who leads from above
 const SOON := 30.0                     # a countdown that has less left than this
 const GOALS_TOP := 292.0
+const PANEL_WIDE := 316.0              # `WIDE` in gods_eye/desk.gd
 ## Answers a question or skips a line without the mouse. The game uses F3, F4, F8 and F11, and the player may use any other for the battle.
 const KEY := KEY_F6
 
-var covered := false                   # something else stands where the goals are
+## Whoever sits here has a role without a side, so the goals are those of the players. Set before the talk is on the screen.
+var theirs := false
+## How far up from the lower edge something else stands: the orders of Gods Eye View. What people say and ask stands above it.
+var taken_below := 0.0:
+	set(value):
+		if value != taken_below:
+			taken_below = value
+			if is_instance_valid(_bottom):
+				_bottom.offset_top = -_lift()
+				_bottom.offset_bottom = -_lift()
+				_make_room.call_deferred()
+## Something else stands where the goals are: the panels of Gods Eye View, which have a list of the goals themselves.
+var covered := false:
+	set(value):
+		covered = value
+		if value and is_instance_valid(_told):
+			_drop(_told)
+			_told = null
+		if is_instance_valid(_notice):
+			_notice.custom_minimum_size.x = _notice_wide()
+var _aside := false                    # the wheel at B is open where the goals are
 var at_left := false                   # the goals stand at the left, because the game's build panel is at the right (a skirmish)
 var look: RefCounted
 var portrait_script: GDScript
+## This player's role has Gods Eye View. Such a role often has many calls, so while they just watch these may stand higher.
+var from_above := false
 var now := 0.0
 ## Room at the top that something else takes. What is said there makes way at once.
 var below := 0.0:
@@ -66,7 +91,7 @@ var _changed := {}            # name of a goal -> when its state changed. Missin
 var _began := -1.0            # battle time of the first `tick`. Later than a few seconds, and a saved battle goes on
 var read_before := []         # the goals that stood in the briefing
 var _settles := INF           # when the list has to be made anew, because something isn't fresh any more
-var _news := []               # what is to be told at the top about goals: [kind, text, goal, state]
+var _news := []               # what is to be told at the top: [kind, text, goal, state], or ["achievement", title, "", "", about]
 var _told: PanelContainer
 var _told_before: PanelContainer      # still fading, or hidden
 var _told_until := 0.0
@@ -89,8 +114,8 @@ func _ready() -> void:
 	_bottom.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_bottom.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_bottom.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_bottom.offset_top = -LIFT
-	_bottom.offset_bottom = -LIFT
+	_bottom.offset_top = -_lift()
+	_bottom.offset_bottom = -_lift()
 	_bottom.custom_minimum_size.x = minf(WIDE * (1.0 + (look.big - 1.0) * 0.45), get_viewport().get_visible_rect().size.x - 40.0)
 	_bottom.minimum_size_changed.connect(func() -> void: _make_room.call_deferred())
 	_root.add_child(_bottom)
@@ -104,7 +129,7 @@ func _make_room() -> void:
 		return
 	_making_room = true
 	while is_inside_tree() and is_instance_valid(_line) and is_instance_valid(_ask):
-		var room := get_viewport().get_visible_rect().size.y - LIFT - 10.0
+		var room := get_viewport().get_visible_rect().size.y - _lift() - 10.0
 		if _bottom.get_combined_minimum_size().y <= room:
 			break
 		if _line_words.get_theme_font_size("font_size") > 15:
@@ -118,6 +143,10 @@ func _make_room() -> void:
 		await get_tree().process_frame
 		await get_tree().process_frame
 	_making_room = false
+
+
+func _lift() -> float:
+	return maxf(LIFT, taken_below)
 
 
 func _add_goals_box() -> void:
@@ -140,7 +169,7 @@ func _add_goals_box() -> void:
 	all.add_child(_counters_list)
 	_rules = [look.rule(), look.rule()]
 	all.add_child(_rules[0])
-	_goals_title = look.heading(look.say("goals.title"))
+	_goals_title = look.heading(look.say("goals.theirs" if theirs else "goals.title"))
 	all.add_child(_goals_title)
 	_goals_list = look.column(10)
 	all.add_child(_goals_list)
@@ -167,7 +196,7 @@ func _keep_in() -> void:
 		return
 	_keeping = true
 	while is_inside_tree() and is_instance_valid(_goals_box) and _tight < 5 and _goals_box.visible:
-		if _goals_box.get_combined_minimum_size().y <= get_viewport().get_visible_rect().size.y - GOALS_TOP - 10.0:
+		if _goals_box.get_combined_minimum_size().y <= get_viewport().get_visible_rect().size.y - (HIGHEST if from_above else GOALS_TOP) - 10.0:
 			break
 		_tight += 1
 		for name in _call_buttons:
@@ -592,13 +621,19 @@ func show_notice(text: String, colour: Color, seconds := 8.0) -> void:
 	_notice.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_notice.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_notice.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_notice.custom_minimum_size.x = 420 * (1.0 + (look.big - 1.0) * 0.6)
+	_notice.custom_minimum_size.x = _notice_wide()
 	_notice.add_child(look.paragraph(text, 4, 15, look.INK, 500))
 	_root.add_child(_notice)
 	_put_notice()
 	_notice.resized.connect(_put_notice)
 	_appear(_notice)
 	look.leave(_notice, seconds * look.pace)
+
+
+# With large text there is less room between the two panels of Gods Eye View.
+func _notice_wide() -> float:
+	var wide: float = 420 * (1.0 + (look.big - 1.0) * 0.6)
+	return minf(wide, maxf(_root.size.x - 2.0 * (PANEL_WIDE * (1.0 + (look.big - 1.0) * 0.45) + 24.0), 200.0)) if covered else wide
 
 
 # Below what else is at the top, but never out of the window.
@@ -639,6 +674,11 @@ func show_goal(goal: Dictionary) -> void:
 		row.create_tween().tween_property(row, "modulate", Color.WHITE, 2.5)
 
 
+## Something the player earned, at the top like news about goals, one after the other.
+func show_achievement(title: String, about: String) -> void:
+	_news.append(["achievement", title, "", "", about])
+
+
 static func _is_up(what) -> bool:
 	return is_instance_valid(what) and what.visible
 
@@ -650,11 +690,11 @@ func _tell_news() -> void:
 		_told_before = _told
 		_told = null
 	# Meanwhile it may be true no longer.
-	_news = _news.filter(func(one: Array) -> bool: return _goals.has(one[2]) and _goals[one[2]].state == one[3])
+	_news = _news.filter(func(one: Array) -> bool: return one[0] == "achievement" or _goals.has(one[2]) and _goals[one[2]].state == one[3])
 	if _news.is_empty() or covered or [_told, _card, _notice].any(_is_up):
 		return
 	# What has to be done comes before what may be done.
-	_news.sort_custom(func(a: Array, b: Array) -> bool: return a[0] != "extra" and b[0] == "extra")
+	_news.sort_custom(func(a: Array, b: Array) -> bool: return LATER.get(a[0], 0) < LATER.get(b[0], 0))
 	var kind: String = _news[0][0]
 	var tone: Color = {"done": look.GOOD, "failed": look.THEIRS}.get(kind, look.GOLD)
 	# Never one on the other.
@@ -668,13 +708,19 @@ func _tell_news() -> void:
 	_told.custom_minimum_size.x = 420 * (1.0 + (look.big - 1.0) * 0.6)
 	var all: VBoxContainer = look.column(6)
 	_told.add_child(all)
-	all.add_child(look.heading(look.say("goals.told_" + kind), tone))
+	all.add_child(look.heading(look.say("achievement.told" if kind == "achievement" else "goals.told_" + kind), tone))
 	var count := 0
-	while count < 3 and not _news.is_empty() and _news[0][0] == kind:
+	if kind == "achievement":                   # one at a time, because each says what it was for
+		var one: Array = _news.pop_at(_news.find_custom(func(x: Array) -> bool: return x[0] == kind))
+		all.add_child(look.paragraph(one[1], 2, 20, look.INK, 640))
+		if one[4] != "":
+			all.add_child(look.paragraph(one[4], 3, 15, look.SOFT))
+		count = 1
+	while kind != "achievement" and count < 3 and not _news.is_empty() and _news[0][0] == kind:
 		all.add_child(look.paragraph(_news.pop_front()[1], 3, 17, look.INK, 560))
 		count += 1
 	_root.add_child(_told)
-	news.emit("new" if kind == "extra" else kind)
+	news.emit({"extra": "new", "achievement": "done"}.get(kind, kind))
 	_told_until = now + (NEWS_FOR + 1.5 * (count - 1)) * look.pace
 	_appear(_told)
 
@@ -793,6 +839,31 @@ func _ready_calls() -> Array:
 	return _call_buttons.values().filter(func(b: Button) -> bool: return not b.disabled)
 
 
+## For Gods Eye View, which shows this player's numbers and calls in its own panel, because `covered` hides ours: {"numbers":
+## [{"text", "number", "share"}], "calls": [{"call", "text", "says", "ready", "lit"}], "key"}. `share` is -1 for a number without
+## an aim, `lit` is the one that the keys stand on, `key` the one that leads to them.
+func for_above() -> Dictionary:
+	var numbers := []
+	for child in _counters_list.get_children():
+		var name = _counter_rows.find_key(child)
+		if name != null and not child.is_queued_for_deletion():
+			numbers.append({"text": child.get_child(0).text, "number": child.get_child(1).text, "share": _share(_counters[name]) if _counters[name].has("need") else -1.0})
+	var calls := []
+	var ready := _ready_calls()
+	for name in _calls:
+		if _offered.has(name):
+			var words: Node = _call_buttons[name].get_child(0)
+			calls.append({"call": name, "text": words.get_child(0).text, "says": words.get_child(1).text, "ready": not _call_buttons[name].disabled,
+				"lit": _choices.is_empty() and _on >= 0 and _on == ready.find(_call_buttons[name])})
+	return {"numbers": numbers, "calls": calls, "key": OS.get_keycode_string(KEY)}
+
+
+## The player pressed this one there. It goes the way of our own button.
+func call_for(name: String) -> void:
+	if _call_buttons.has(name) and not _call_buttons[name].disabled:
+		_call_buttons[name].pressed.emit()
+
+
 ## Where goals, numbers and calls stand, and where somebody speaks or asks. What stands beside us has to leave these free. The list of
 ## goals comes and goes and changes its height all the time, so its place only ever grows, or whoever makes way would jump about.
 func places() -> Array[Rect2]:
@@ -807,8 +878,20 @@ func places() -> Array[Rect2]:
 	if _most.has_area() and not covered:
 		out.append(_most)
 	var wide := _bottom.custom_minimum_size.x
-	out.append(Rect2((on.x - wide) / 2.0, on.y - LIFT - SPEAKS_HIGH, wide, SPEAKS_HIGH))
+	out.append(Rect2((on.x - wide) / 2.0, on.y - _lift() - SPEAKS_HIGH, wide, SPEAKS_HIGH))
 	return out
+
+
+## See `make_way` in screens.gd.
+func make_way(wheel: Vector3) -> void:
+	var yes := false
+	if wheel.z > 0.0 and is_instance_valid(_goals_box):
+		var middle := Vector2(wheel.x, wheel.y)
+		var box := _goals_box.get_global_rect()
+		yes = middle.distance_to(middle.clamp(box.position, box.end)) < wheel.z
+	if yes != _aside:
+		_aside = yes
+		_show_boxes()
 
 
 func _show_boxes() -> void:
@@ -818,7 +901,9 @@ func _show_boxes() -> void:
 	_calls_box.visible = _call_buttons.values().any(func(b: Button) -> bool: return b.visible)
 	_rules[0].visible = _counters_list.visible and _goals_list.visible
 	_rules[1].visible = _calls_box.visible and (_counters_list.visible or _goals_list.visible)
-	_goals_box.visible = not covered and not (_goals.is_empty() and _counters.is_empty() and not _calls_box.visible)
+	_goals_box.visible = not covered and not _aside and not (_goals.is_empty() and _counters.is_empty() and not _calls_box.visible)
+	if from_above:
+		_goals_box.offset_top = clampf(_root.get_viewport_rect().size.y - 12.0 - _goals_box.get_combined_minimum_size().y, HIGHEST, GOALS_TOP)
 	_goals_box.reset_size.call_deferred()
 
 

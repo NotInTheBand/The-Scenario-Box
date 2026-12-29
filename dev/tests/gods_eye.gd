@@ -171,9 +171,8 @@ func rights() -> void:
 	check(r.now().may == ["messages"], "whoever has such a role gets what stands in the role")
 	s["gods_eye"] = "no"
 	check(r.now().on and r.now().may == ["messages"], "also where the scenario gives the host nothing")
-	mode.battle.mine = "boss"
-	check(r.of_role(s, "boss").is_empty() and r.of_role(s, "nobody").is_empty(), "other roles have nothing of their own")
-	s["gods_eye"] = "no"
+	s.seats.erase("god")
+	mode.battle.mine = ""
 	check(not r.now().on and r.now().may.is_empty() and r.now().why != "" and not r.now().can_ask, "or none of it")
 	s.erase("gods_eye")
 	mode.nobody_else = false

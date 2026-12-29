@@ -8,7 +8,7 @@ const TIME := "^\\d{1,3}:[0-5]\\d\\z"
 const COMMENT := "note"
 const PLACEHOLDER_MAPS := ["", "NOT-CHOSEN-YET"]
 const TOP := ["format", "version", "title", "about", "minutes", "tried_with", "needs", "map", "sides", "seats", "places", "groups", "values",
-	"goals", "talks", "events", "own_steps", "stages", "briefing", "endings", "ends_by", "wiped_out", "people", "unit_types", "posts", "lists", "desk", "join_late", "difficulty", "music", "sounds", "radio", "gods_eye", "talking", "hear_from", "with_mods", "saved_as", "next", "achievements"]
+	"goals", "talks", "events", "own_steps", "stages", "briefing", "endings", "ends_by", "wiped_out", "people", "unit_types", "posts", "lists", "desk", "join_late", "difficulty", "music", "sounds", "radio", "gods_eye", "talking", "hear_from", "with_mods", "saved_as", "next", "colours", "achievements"]
 const PEOPLE := ["name", "side", "soldier", "class", "voice", "talking", "noise", "noise_pitch", "picture", "if_dead", "face", "skill", "temper", "protected", "leader", "sign"]
 const ON_THE_FIELD := ["skill", "temper", "protected", "leader", "sign"]      # what only a soldier can have
 const PARTS := {
@@ -346,6 +346,8 @@ func _scenario(n: String) -> void:
 		_with_mods()
 	if _s.has("saved_as") and not (_s.saved_as is String and _s.saved_as in ["battle", "notes"]):
 		_say("error", "saved_as", "This is \"battle\" or \"notes\".")
+	if _s.has("colours") and not _is(_s.colours, "by_side"):
+		_say("error", "colours", "This is \"by_side\", or it is left out.")
 	if _s.has("next"):
 		_goes_on(n)
 	if _s.has("hear_from") and _known("hear_from", _s.hear_from, w.hear_from, "place to hear from") and _is(_s.hear_from, "own"):

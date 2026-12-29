@@ -277,6 +277,8 @@ func _mission() -> void:
 		more.tooltip_text = say("mission.add_side_tip")
 		_all.add_child(more)
 	_gods_eye(s)
+	_tall(say("mission.colours"), parts.choice([[false, say("mission.colours.who")], [true, say("mission.colours.side")]], parts.same(s.get("colours"), "by_side"), func(on: bool) -> void: desk.edits.set_part(["colours"], "by_side" if on else null)))
+	_all.add_child(look.paragraph(say("mission.colours_tip"), 4, 13, look.FAINT))
 	_all.add_child(look.gap(4))
 	if desk.layer == "groups":
 		_lists()

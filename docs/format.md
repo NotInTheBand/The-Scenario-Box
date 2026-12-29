@@ -88,6 +88,7 @@ What can be changed, and how far, is in [words.md](words.md#unit-types).
 | `unit_types` | Units of your own, see above |
 | `difficulty` | What easy and hard change, or `"none"`: see [Difficulty](#difficulty) |
 | `gods_eye` | What the host may do with Gods Eye View in this scenario: see [Gods Eye View](#gods-eye-view) |
+| `colours` | `"by_side"`: units that a player can't control look like their own. Left out, they have a friendly colour: see [Who may give orders](#who-may-give-orders) |
 | `with_mods`, `saved_as` | Other mods that play along, each with its own data, and how a battle is saved, `"battle"` or `"notes"`: see [companions.md](companions.md) |
 | `next` | Another scenario of this pack, by the name of its file: `"next": "the_mill"`. The closing screen offers it after a victory, also if it was won before. In a lobby it leads the host back there with that one chosen, and everybody stays together. In a campaign its own `next` goes first. Without it the next one of the pack that isn't won yet is offered |
 | `posts` | Commands that somebody takes over, see below |
@@ -163,6 +164,8 @@ Whoever plays alone, or the host of a lobby, can change the running battle from 
 | `false` | Nobody, even if its `owner` is `player`. An order that comes anyway is taken back within about half a second |
 
 The step `may_lead` changes it during the battle. That stays so for a group that is sent `anew`. `frozen` groups can't be chosen whatever it says. On a side that nobody plays it means nothing. Tried outside the game only (December 2026).
+
+**Colours.** A unit on the player's own side that they can't control at the moment has a friendly colour and a frame on its sign, in the list of units and on the small map. That is a friend's unit, one that the AI or the story leads, or one that is frozen. It changes within a second when control changes, and each player sees it from their own seat. The colour is yellow, the game's own for a second player, or another of the game's player colours if a side of the battle has nearly the same one. Units of other sides keep their side's colour, also frozen ones: there are no neutral units, so somebody who belongs to nobody has the colour of the side they are on. `"colours": "by_side"` in the scenario turns it off, for a mission in which players shouldn't be able to tell. Not tried in the real game yet (December 2026).
 
 ## Roles
 

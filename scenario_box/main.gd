@@ -505,6 +505,7 @@ func _process(seconds: float) -> void:
 	_make_room()
 	_keep_dismount()
 	screens.pause(battle.field.pause_menu_is_open())
+	screens.make_way(battle.field.wheel_place())
 	_go_on_checking()
 	_go_on_looking()
 	_load_later()

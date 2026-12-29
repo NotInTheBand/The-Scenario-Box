@@ -48,8 +48,8 @@ func _init() -> void:
 	f.stage.hand = f._scripts.values()[0].new()
 	f.stage.hand.sb = f.stage
 	f.stage.hand.left = [7]
-	ok("before, everybody could", all(f.stage.hand).all(func(x): return not x.is_empty()))
-	ok("and we too", f._by_us("drop", [0, {}, Vector3.ZERO, 2]) == [0, 1])
+	ok("the made-up part places units", all(f.stage.hand).all(func(x): return not x.is_empty()))
+	ok("and so do we", f._by_us("drop", [0, {}, Vector3.ZERO, 2]) == [0, 1])
 	ok("it goes in", f.only_we_place())
 	ok("what the game's own knew is still there", f.stage.hand.sb == f.stage and f.stage.hand.left == [7])
 	ok("whoever stood there before the story is gone", f.stage.units == [[], []])

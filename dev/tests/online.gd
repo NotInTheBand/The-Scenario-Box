@@ -675,6 +675,26 @@ func test_late_with_the_scenario() -> void:
 	is_true(g.said.back().get("m") == "play_guest" and g.said.back().scenario == "bridge" and no_line(g) and no_line(h), "who has it already comes into the running match, without a connection of ours")
 
 
+# They have it only from this host. After a crash of the game the lobby is new for them, and nothing can be sent.
+func test_back_with_what_was_received() -> void:
+	var h := hosted()
+	var g := computer(2, "Bo"); come_in(g, "Bo"); pass_time(5.0); g.room.taker.yes(); pass_time(10.0)
+	is_true(g.room.scenario == "bridge" and "/received/" in g.room.pack, "it came in the lobby: " + g.room.pack)
+	h.room.start(); meeting.state = "ready"; g.room.match_open(); pass_time(2.0)
+	is_true(g.said.back().get("m") == "play_guest", "and they play")
+	for changed in [false, true]:
+		g.room.leave(); meeting.members.erase(2); pass_time(2.0)
+		g = computer(2, "Bo")
+		if changed:
+			var file: String = g.room.taker.store.list()[0].folder + "/scenarios/bridge.json"
+			put(file, FileAccess.get_file_as_string(file) + "\n")
+		come_in(g, "Bo"); g.room.match_open(); pass_time(3.0)
+		if not changed:
+			is_true(not g.said.is_empty() and g.said.back().get("m") == "play_guest" and g.said.back().scenario == "bridge" and no_line(g), "and come back into the running match with it")
+		else:
+			is_true(not g.said.any(func(m): return m.get("m") == "play_guest"), "but not with one that was changed on the disk")
+
+
 signal checked_now(outcome: String)
 
 # The check of a big pack takes a while, and the match may begin meanwhile.
@@ -1698,6 +1718,16 @@ func test_story_with_points() -> void:
 		is_true(s.clean({"m": kind, "spot": [12.5, 3.0, -40]}).get("spot") == [12.5, 3.0, -40], kind + ": where it stands goes along")
 		for spot in [[1, 2], [1, 2, "3"], [NAN, 0, 0], "ridge"]:
 			is_true(not s.clean({"m": kind, "spot": spot}).has("spot"), "no such spot: %s" % [spot])
+
+
+# Each computer notes what its own player has earned, so it has to hear which one, and for whom.
+func test_story_with_achievements() -> void:
+	var s = a_story()
+	var one := {"m": "achievement", "achievement": "old_well", "for": "west", "text": "@well", "sub": "@well_how"}
+	is_true(s.clean(one.merged({"new": true, "file": "x"})) == one, "an achievement, and nothing that only its own computer may say")
+	is_true(s.clean({"m": "end", "achieved": {"old_well": "west one"}}).get("achieved") == {"old_well": "west one"}, "the end has all of them")
+	for odd in [["old_well"], {"old_well": 1}, {"old_well": ["west"]}, "x"]:
+		is_true(not s.clean({"m": "end", "achieved": odd}).has("achieved"), "no such list: %s" % [odd])
 
 
 # A guest hears the same, from files of their own. Only names go over the line.

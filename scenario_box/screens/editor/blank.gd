@@ -13,7 +13,7 @@ const COLOURS := {
 const EMPTY := Color(0.98, 0.7, 0.38)       # what is still missing: not red, because enemies are
 const ON_MAP := ["place", "path", "group", "groups", "group_or_side", "who", "person"]
 const NUMBERS := ["countdown", "show", "hide", "ran_out", "add"]      # words that take only values which are numbers
-const CAN_BE_NEW := {"value": "values", "talk": "talks", "goal": "goals", "ending": "endings", "person": "people", "sound": "sounds"}
+const CAN_BE_NEW := {"value": "values", "talk": "talks", "goal": "goals", "ending": "endings", "person": "people", "sound": "sounds", "achievement": "achievements"}
 const MOST := 60
 const ELSE := "elsewhere"
 const FEW := 3                     # so few rows leave room for those that answer another question
@@ -609,7 +609,9 @@ func _make_new(kind: String, at_once := false, how := "") -> void:
 		return
 	var made: Dictionary = {"value": {"type": "number", "start": 0} if _field in NUMBERS else {"type": "switch", "start": false}, "talk": {"kind": "story", "lines": []}, "goal": {"do": "story", "text": called if called != "" else say("new.goal_name")},
 		"person": {"name": called if called != "" else say("new.person_name"), "side": mission.led_by_players()[0] if not mission.led_by_players().is_empty() else window.desk.side},
-		"ending": {"result": how if how != "" else "won", "title": called if called != "" else say("new.ending_name")}}[kind]
+		"ending": {"result": how if how != "" else "won", "title": called if called != "" else say("new.ending_name")},
+		# Whoever chooses it in a trigger earns it by that trigger.
+		"achievement": {"title": called if called != "" else say("new.achievement_name")}}[kind]
 	var id: String = mission.add(CAN_BE_NEW[kind], made, called if called != "" else say("one." + kind))
 	if id == "":
 		window.toast(window.desk.edits.why)

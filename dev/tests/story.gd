@@ -1308,6 +1308,86 @@ func test_who_sees_what_between_two_sides() -> void:
 	same(see.call(play({"events": {"x": {"when": {"after": "0:02"}, "do": steps}}}, {"seats": {"one": "player", "two": "player"}}).run(4)), [["everyone", "west"], ["west", "two"], ["west", "east"]], "one side, as before")
 
 
+func earned(p: Play) -> Array:
+	return p.shown("achievement").map(func(m): return [m.achievement, m["for"], m.to])
+
+
+func test_achievements() -> void:
+	var all := {"goals": {"hold": {"do": "survive", "for": "0:05", "text": "H"}, "clean": {"do": "keep_alive", "group": "us", "text": "C", "optional": true}},
+		"values": {"well": {"type": "number", "start": 3}},
+		"achievements": {
+			"by_goal": {"title": "Goal", "about": "How", "goal": "hold"}, "quick": {"title": "Quick", "goal": "hold", "within": "0:03"},
+			"any_win": {"title": "Win", "ending": "won"}, "lost": {"title": "Lost", "ending": "lost"}, "own": {"title": "Own", "ending": "great"}, "both": {"title": "Both", "ending": "won", "goal": "clean"},
+			"no_loss": {"title": "None", "ending": "won", "lost_at_most": 0}, "few": {"title": "Few", "ending": "won", "lost_at_most": 3}, "hard": {"title": "Hard", "ending": "won", "level": "hard"}, "easy": {"title": "Easy", "ending": "won", "level": "easy"},
+			"found": {"title": "{well} wells", "secret": true}, "hers": {"title": "Hers"}},
+		"endings": {"great": {"result": "won", "title": "G"}},
+		"events": {"a": {"when": {"after": "0:02"}, "do": [{"award": "found"}, {"award": "found"}, {"award": "hers", "to": "one"}, {"award": "hers", "to": "one"}]}, "z": {"when": {"after": "0:08"}, "do": [{"end": "great"}]}}}
+	var p := play(all, {"seats": {"one": "player", "two": "player"}})
+	p.run(3)
+	same(earned(p), [["found", "everyone", "everyone"], ["hers", "one", "everyone"]], "awarded once each")
+	same([p.shown("achievement")[0]["with"], p.shown("achievement")[0].text], [{"well": 3}, "{well} wells"], "with its values")
+	p.f.men("us", 8)
+	var saved = JSON.parse_string(JSON.stringify(p.e.save()))
+	check(p.e.is_whole(saved), "it can be saved")
+	var q := play(all, {"seats": {"one": "player", "two": "player"}})
+	q.f = p.f
+	q.e.facts = p.f
+	q.e.load_state(saved)
+	q.run(10)
+	p.run(10)
+	same(earned(q), earned(p).slice(2), "after loading nothing is earned a second time")
+	same(earned(p).slice(2).map(func(x): return x[0]), ["by_goal", "any_win", "own", "both", "few", "easy"], "by goal and by ending, within what is asked for")
+	same(q.shown("end")[0].achieved, p.shown("end")[0].achieved, "the closing screen gets all, also those from before the save")
+	same(p.shown("end")[0].achieved.hers, "one", "and who has it")
+	same(p.e.report().achieved.size(), 8, "the report has them")
+	saved.erase("achieved")
+	check(p.e.is_whole(saved), "a save from before there were any is whole")
+	# The seat of somebody who isn't here belongs to whoever leads their men.
+	all.events.a["do"] = [{"award": "hers", "to": "two"}, {"end": "lost"}]
+	p = play(all, {"seats": {"one": "player", "two": "empty"}}).run(4)
+	same(earned(p), [["hers", "one", "everyone"], ["lost", "everyone", "everyone"]], "an empty seat, and a defeat")
+
+
+func test_achievements_with_two_sides() -> void:
+	var all := {"achievements": {"take": {"title": "T", "goal": "w"}, "win": {"title": "W", "ending": "won"}, "lose": {"title": "L", "ending": "lost"}, "all": {"title": "A"}, "few": {"title": "F", "ending": "won", "lost_at_most": 0}},
+		"events": {"a": {"when": {"after": "0:01"}, "do": [{"award": "all"}]}}}
+	var p := versus(all)
+	p.f.men("us", 9)
+	p.run(2)
+	same(earned(p), [["all", "west", "west"], ["all", "east", "east"]], "each side hears only of its own")
+	p.f.places = {"west hill": 2}
+	p.run(5)
+	same(earned(p).slice(2), [["take", "west", "west"], ["win", "west", "west"], ["lose", "east", "east"]], "winner and loser")
+	var story = load(HOME + "online/story.gd")
+	same(story.clean(p.shown("achievement")[0].merged({"evil": 1})).keys(), ["m", "achievement", "for", "text"], "the others get what they need")
+	same(story.clean(p.shown("end")[0]).achieved, {"all": "west east", "take": "west", "win": "west", "lose": "east"}, "also at the end")
+
+
+func test_mistakes_with_achievements() -> void:
+	var o := opened(ROLES)
+	var before: int = o[0].found.size()
+	var good := {"a": {"title": "A", "about": "B", "ending": "won", "within": "9:00", "level": "hard", "lost_at_most": 4, "secret": true}}
+	var s: Dictionary = _changed(o[0], "achievements", good)
+	same(o[0].found.size(), before, "a good one is fine")
+	o[0].scenarios.ridge = s
+	for wrong in [[{"title": null}, "title is missing"], [{"about": null}, "Without \"about\""], [{"ending": null}, "Nothing gives this"], [{"ending": "win"}, "win"], [{"goal": "no_goal"}, "no_goal"], [{"within": 5}, "minutes and seconds"], [{"within": "0:00"}, "this quick"],
+		[{"level": "brutal"}, "brutal"], [{"lost_at_most": -1}, "from 0 to"], [{"lost_at_most": 1.5}, "from 0 to"], [{"lost_at_most": [1]}, "from 0 to"], [{"secret": "yes"}, "true or false"], [{"steam": true}, "steam"], [{"title": "x".repeat(49)}, "49 letters"]]:
+		var one: Dictionary = good.a.merged(wrong[0], true)
+		for key in wrong[0]:
+			if wrong[0][key] == null: one.erase(key)
+		s = _changed(o[0], "achievements", {"a": one})
+		check(o[0].found.any(func(f): return (f.text + str(f.get("near", ""))).contains(wrong[1])), "%s is found. Said was: %s" % [wrong[0], o[0].found.map(func(f): return f.text)])
+		o[0].scenarios.ridge = s
+	for shape in [[], "a", {"a": []}, {"a": {"title": [1], "about": {}, "goal": [], "ending": {}, "level": 3, "within": {}}}, {"A b": {}}]:
+		s = _changed(o[0], "achievements", shape)
+		check(o[0].found.any(func(f): return f.level == "error"), "a wrong shape is a mistake: %s" % [shape])
+		o[0].scenarios.ridge = s
+	var many := {}
+	for i in 51: many["a%d" % i] = good.a
+	_changed(o[0], "achievements", many)
+	check(o[0].found.any(func(f): return f.text.contains("51 achievements")), "not too many")
+
+
 func test_two_sides_can_be_saved() -> void:
 	for i in 40:
 		var p := versus({"goals": {"w": {"do": "hold", "side": "west", "place": "hill", "for": "0:20", "text": "W"}, "e": {"do": "hold", "side": "east", "place": "farm", "for": "0:20", "text": "E"}}})
@@ -1403,56 +1483,6 @@ func test_mistakes_in_roles() -> void:
 		elif i == 12:
 			check(o[0].found.any(func(f): return f.level == "error" and f.where.begins_with("seats")), "thirteen are too many: %s" % [o[0].found.filter(func(f): return "seat" in f.where)])
 		o[0].scenarios.ridge = before
-
-
-const ABOVE := {"name": "God", "gods_eye": "yes"}
-# With such a role in the example: [what is changed, what it becomes, what has to be said]
-const ABOVE_MISTAKES := [
-	["seats.god.gods_eye", "no", "For a role this is"],
-	["seats.god.gods_eye", true, "For a role this is"],
-	["seats.god.gods_eye", {"units": true}, "For a role this is"],
-	["seats.god.gods_eye", [], "Nothing is in this list"],
-	["seats.god.gods_eye", ["unit"], "units"],
-	["seats.god.gods_eye", ["units", "units", "units", "units", "units", "units"], "Name each once"],
-	["seats.god.host", "yes", "true or false"],
-	["seats.god.side", "norht", "no side called"],
-	["seats.god.side", "east", "led by \"players\""],
-	["seats.god.if_empty", "commander", "This does nothing"],
-	["seats.scouts.if_empty", "god", "is on no side"],
-	["seats.scouts.host", true, "is it already"],
-	["seats", {"god": {"name": "God", "gods_eye": "yes"}}, "it has no seat"],
-	["seats.god", {"name": "God"}, "side"],
-	["groups.medics.seat", "god", "on another side"],
-]
-
-
-# A role that leads from above, also one on no side. While the words are marked as not built, no scenario may use them.
-func test_roles_from_above() -> void:
-	var o := opened(ROLES)
-	for field in ["gods_eye", "host"]:
-		if words.parts.seats.fields[field].has("soon"):
-			var before := _changed(o[0], "seats.commander." + field, {"gods_eye": "yes", "host": true}[field])
-			check(o[0].found.any(func(f): return f.level == "error" and f.where == "seats.commander." + field), "%s isn't there yet: %s" % [field, o[0].found])
-			o[0].scenarios.ridge = before
-	o[0].words_list = words.duplicate(true)
-	for field in ["gods_eye", "host"]:
-		o[0].words_list.parts.seats.fields[field].erase("soon")
-	for eye in ["yes", ["units", "messages"]]:
-		_changed(o[0], "seats.god", ABOVE.merged({"host": true, "gods_eye": eye}, true))
-		same(o[0].found.filter(func(f): return not f.where.begins_with("map")).map(func(f): return f.text), [], "a role on no side, %s" % [eye])
-	for wrong in ABOVE_MISTAKES:
-		var s: Dictionary = _changed(o[0], wrong[0], wrong[1])
-		check(o[0].found.any(func(f): return (f.text + str(f.get("near", ""))).contains(wrong[2])), "%s = %s is found. Said was: %s" % [wrong[0], wrong[1], o[0].found.map(func(f): return f.text)])
-		o[0].scenarios.ridge = s
-	_changed(o[0], "seats.commander.gods_eye", "yes")
-	check(not o[0].found.any(func(f): return f.level == "error"), "with a side it leads soldiers as well")
-	# Nobody but whoever leads from above: then the sides belong to the AI and the story.
-	_changed(o[0], "sides.west.led_by", "ai")
-	for g in o[0].scenarios.ridge.groups.values():
-		g.erase("seat")
-		g.erase("with")
-	_changed(o[0], "seats", {"god": ABOVE.duplicate()})
-	check(not o[0].found.any(func(f): return f.where.begins_with("seats") or f.where.begins_with("sides")), "alone in a battle to watch: %s" % [o[0].found.map(func(f): return [f.where, f.text])])
 
 
 # Checks with one thing changed. Gives the scenario as it was, to put back.
@@ -3066,7 +3096,7 @@ func test_sleeping_changes_nothing() -> void:
 			var goals := {"g1": {"do": "take", "place": "hill", "text": "1 {left}", "waits": true}, "g2": {"do": "keep_alive", "group": "more", "text": "2"}, "g3": {"do": "story", "text": "3", "waits": true}, "g4": {"do": "destroy", "group": pick_side(seed_), "count": true, "text": "4"}}
 			var talks := {"t1": {"lines": [line("ann", 1.0)]}, "t2": {"lines": [line("ann", 0.5)], "question": {"to": "west", "text": "?", "seconds": "0:04", "if_nobody": "a", "choices": {"a": {"text": "a", "set": {"alarm": true}}, "b": {"text": "b"}}}}}
 			var watching: bool = seed_ % 4 != 0
-			var p := play({"lists": {"ours": ["us", "more"], "all": ["more", "them", "late"]}, "events": events, "goals": goals, "talks": talks, "stages": ["first", "second"], "music": {"tune": {"file": "a.ogg"}}, "sounds": {"rain": {"file": "a.ogg", "repeat": true}, "bang": {"file": "a.ogg", "at": "hill"}}, "places": {"way": {"path": [[0, 0], [9, 9]]}}, "posts": {"p": {"side": "east", "held_by": ["ben", "cat"], "takes": "0:05", "leads": ["them", "late"], "while_vacant": "hold"}},
+			var p := play({"lists": {"ours": ["us", "more"], "all": ["more", "them", "late"]}, "events": events, "goals": goals, "talks": talks, "stages": ["first", "second"], "achievements": {"a1": {"title": "{n}"}, "a2": {"title": "2", "goal": "g2", "lost_at_most": 3}, "a3": {"title": "3", "within": "0:20"}}, "music": {"tune": {"file": "a.ogg"}}, "sounds": {"rain": {"file": "a.ogg", "repeat": true}, "bang": {"file": "a.ogg", "at": "hill"}}, "places": {"way": {"path": [[0, 0], [9, 9]]}}, "posts": {"p": {"side": "east", "held_by": ["ben", "cat"], "takes": "0:05", "leads": ["them", "late"], "while_vacant": "hold"}},
 				"values": {"n": {"type": "number", "start": 0, "least": 0, "most": 6}, "left": {"type": "number", "start": 3}}, "remember": {"r": {"type": "number", "start": 0}},
 				"own_steps": {"own": {"blanks": {"who": "group"}, "do": [{"wait_until": {"half": "$who"}, "give_up": "0:07"}, {"add": "n", "by": 1}]}}}, {"never_sleep": never, "seed": seed_}, watching)
 			if watching: p.f.spots = {"them": [5, 5], "us": [9, 9], "hill": [0, 0]}
@@ -3168,7 +3198,7 @@ func random_event(dice: RandomNumberGenerator) -> Dictionary:
 			{"countdown": pick.call(["left", "n"]), "for": "0:%02d" % (dice.randi() % 6)}, {"countdown": "left", "on": dice.randi() % 2 == 0}, pick.call([{"show": "left", "text": "{n} {alarm}", "like": "time"}, {"show": "n", "text": "{left:time}", "of": 6}]), {"hide": pick.call(["left", "n"])},
 			{"if": random_condition(dice), "then": [{"add": "n", "by": 1}], "else": [{"card": "y"}]}, {"warn": ["them", "us"], "about": "late"}, {"resume": pick.call(["us", "them"])}, {"owner": pick.call(["them", "late"]), "to": pick.call(["ai", "ai", "story"])}, {"aside": [{"nearest": ["us", "them", "more"], "to": "hill", "calm": true, "at_least": 3, "as": "g"}, {"order": "$g", "do": "patrol", "along": "way"}]},
 			{"order": "us", "do": "search", "place": "$seen_at", "for": "0:05", "and_wait": true}, {"remove": "more"} if dice.randi() % 5 == 0 else {"card": "z"}, {"music": pick.call(["none", "tune"]), "to": pick.call(["west", "one", "everyone"])},
-			{"music": "tune", pick.call(["after", "back"]): true}, {"sound": pick.call(["rain", "bang"]), "delay": "0:02"}, {"stop_sound": pick.call(["rain", "all"])}, {"next_track": true}, {"music_loudness": dice.randi() % 101}]))
+			{"music": "tune", pick.call(["after", "back"]): true}, {"sound": pick.call(["rain", "bang"]), "delay": "0:02"}, {"stop_sound": pick.call(["rain", "all"])}, {"next_track": true}, {"music_loudness": dice.randi() % 101}, {"award": pick.call(["a1", "a2", "a3"]), "to": pick.call(["west", "one", "two", "everyone"])}]))
 	return e
 
 

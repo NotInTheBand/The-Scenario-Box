@@ -306,6 +306,14 @@ func _a_match() -> void:
 	far.told.connect(func(m: Dictionary) -> void: said.append(m))
 	root.add_child(far)
 	check("it is ready", far.setup(way, field, land, func(p: String): return load(HOME + p), words) and far.off.keys() == ["keep"])
+	# A changed host can send anything where a yes or a no belongs.
+	var mine: Dictionary = far._mine.duplicate(true)
+	var n := 0
+	for bad in [[], {}, "true", 1, null]:
+		n += 1
+		far._hear_mine({"rights": {"on": bad, "alone": bad, "leader": bad, "why": "Reason %d" % n, "may": []}})
+		check("no yes comes out of " + str(bad), far._mine.why == "Reason %d" % n and [far._mine.on, far._mine.alone, far._mine.leader] == [false, false, false] and far._why_of({"ok": bad}) == "The battle didn't do that.")
+	far._mine = mine
 	var settings: RefCounted = load(HOME + "settings.gd").new()
 	settings.file = "user://gods_eye_far_settings.json"
 	settings.writer = load(HOME + "format/writer.gd")

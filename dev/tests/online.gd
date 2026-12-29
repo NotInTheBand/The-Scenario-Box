@@ -974,6 +974,51 @@ func test_eye_for_a_player() -> void:
 	is_true(eye_of(h, "Oskar").on and o.room.view().eye.mine == "yes", "it stays for the next round, and fewer people are no new question")
 
 
+# From one map to the next in the same pack: `travel` in room.gd does it in this order.
+func on_to(h: Computer, folder: String, to: String, roles: Dictionary) -> void:
+	h.room.eye.sets_out()
+	h.room.choose(folder, to)
+	for id in roles: h.room.cast.give(id, roles[id])
+	h.room._look()
+	h.room.eye.arrives()
+	pass_time(1.0)
+
+
+func test_eye_goes_on_to_the_next_map() -> void:
+	var all_ := ridge_for_all(["Oskar"], {"voss": {"side": "east", "name": "Colonel Voss"}}); var h: Computer = all_[0]; var o: Computer = all_[1]
+	var folder := home + "/ridge/roles"
+	var s: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(folder + "/scenarios/ridge.json"))
+	var pack: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(folder + "/pack.json"))
+	pack.scenarios = ["ridge", "valley", "closed"]; put(folder + "/pack.json", JSON.stringify(pack, "", false))
+	put(folder + "/scenarios/valley.json", JSON.stringify(s, "", false))
+	s.gods_eye = ["units"]; put(folder + "/scenarios/closed.json", JSON.stringify(s, "", false))
+	h.room.want_eye(["units", "control"]); h.room.give_eye(number_in(h, "Oskar"), true); pass_time(1.0)
+	o.room.set_ready(true, true); pass_time(1.0)
+	var asked: String = meeting.data.sbx_eye
+	var roles := {HOST: h.room.seat_of(HOST), 2: h.room.seat_of(2)}
+	is_true(o.room.view().eye.mine == "yes" and not o.room.view().travels, "a yes before the first map")
+	on_to(h, folder, "valley", roles)
+	is_true(h.room.scenario == "valley" and meeting.data.sbx_eye == asked and h.room.eye.answer_of(2) == "yes" and eye_of(o, "Oskar").on, "the same people with the same: the yes goes on")
+	pass_time(3.0)
+	is_true(meeting.data.sbx_eye == asked, "and stays")
+	on_to(h, folder, "closed", roles)
+	is_true(meeting.data.sbx_eye != asked and "closed" in meeting.data.sbx_eye and h.room.eye.answer_of(2) == "", "something else on that map is a new question: %s" % [meeting.data.sbx_eye])
+	o.room.set_ready(true, true); pass_time(1.0)
+	on_to(h, folder, "valley", {HOST: roles[2], 2: roles[HOST]})
+	is_true("valley" in meeting.data.sbx_eye and h.room.eye.answer_of(2) == "", "so are other sides")
+	o.room.set_ready(true, true); pass_time(1.0)
+	asked = meeting.data.sbx_eye
+	h.room.choose(folder, "ridge"); pass_time(1.0)
+	is_true(meeting.data.sbx_eye != asked and h.room.eye.answer_of(2) == "", "and a map that the host picks by hand")
+	o.room.set_ready(true, true); pass_time(1.0)
+	on_to(h, folder, "valley", {HOST: h.room.seat_of(HOST), 2: h.room.seat_of(2)})
+	is_true(h.room.eye.answer_of(2) == "yes", "from there on again")
+	h.room.give_eye(number_in(h, "Mira"), false); h.room.want_eye(["units"]); pass_time(1.0)
+	is_true("valley" in meeting.data.sbx_eye and h.room.eye.answer_of(2) == "", "what changes afterwards is asked for the new map: %s" % [meeting.data.sbx_eye])
+	meeting.data.sbx_trip = "1"
+	is_true(o.room.view().travels, "the others read that it goes on by itself")
+
+
 func test_eye_for_a_role() -> void:
 	# The checker still refuses a word that isn't built to its end ("soon"). Here it counts already, only in this test.
 	var word: Dictionary = words.parts.seats.fields.get("gods_eye", {}); var soon = word.get("soon"); word.erase("soon")

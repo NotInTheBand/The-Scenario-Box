@@ -25,6 +25,8 @@ var refused_by := []                 # why it is off in this match: names, for t
 
 var _wanted := []                    # what the host has switched on, also while a scenario forbids some of it
 var _of := ""                        # the scenario
+var _next_of := ""                   # the scenario since then, while an old yes goes on for it
+var _on_the_way := false             # between two maps: nothing is asked before everybody has their role again
 var _plays := ""                     # the side the host plays for, if there is somebody else's
 var _people = null                   # who should have it: id -> {"side", "role": what their role has by itself, [] if it says nothing}. null: only the host
 var _taken := {}                     # those of the question from whom the host took it. Only on the host
@@ -44,9 +46,15 @@ var _people_before = null            # and who should have it then
 ## With such a role the lobby begins with it switched on.
 func begin(may_: Array, scenario: String, in_roles := []) -> void:
 	may = may_
-	if scenario == _of:
+	if scenario == (_next_of if _next_of != "" else _of):
+		return
+	if _on_the_way and scenario != "":
+		_next_of = scenario
+		_in_roles = in_roles
 		return
 	_of = scenario
+	_next_of = ""
+	_on_the_way = false
 	_in_roles = in_roles
 	if _by_itself:
 		_wanted = []
@@ -61,6 +69,21 @@ func begin(may_: Array, scenario: String, in_roles := []) -> void:
 		_people = null
 		_taken = {}
 	else:
+		_ask()
+
+
+## The host, before a match goes on to another map of the same pack. Nothing is asked until `arrives`.
+func sets_out() -> void:
+	_on_the_way = in_match() == ""
+
+
+## Everybody has their role again. If the same people would have the same as before, word for word, everybody has agreed to that
+## already, and what they said goes on counting. Otherwise it's a new question.
+func arrives() -> void:
+	if not _on_the_way:
+		return
+	_on_the_way = false
+	if _next_of != "" and _in_words(_list()) != question().substr(question().find(".") + 1):
 		_ask()
 
 
@@ -95,6 +118,8 @@ func give_to(people: Dictionary, plays: String) -> void:
 
 
 func _look_anew() -> void:
+	if _on_the_way:
+		return
 	var now := _list()
 	if not now.is_empty() and _is_less(now, who(question())):
 		_taken = {}
@@ -157,6 +182,9 @@ func _of_these(all: Array, parts: Array) -> Array:
 
 
 func _ask() -> void:
+	if _next_of != "":
+		_of = _next_of
+		_next_of = ""
 	var list := _list()
 	if in_match() == "":
 		_taken = {}

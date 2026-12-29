@@ -9,6 +9,7 @@ signal said(message: Dictionary)
 signal grown(high: float)
 
 const TOP := 108.0
+const PANEL_WIDE := 316.0            # `WIDE` in gods_eye/desk.gd
 const STAY := 10.0                   # seconds for what only has to be read
 
 var look: RefCounted
@@ -31,6 +32,7 @@ var _asked := {}                     # what the lobby said about it as it was pu
 var _had := false                    # they have agreed to what this battle has, or had
 var _took_back := false              # they have taken it back since, and can give it again
 var _agreed := false                 # this player has said yes, and the match has it
+var _above := false                  # the panels of Gods Eye View are open in this window
 var _names := []                     # who is up there, if it isn't the host alone
 var _now := {}                       # `eye` of the lobby, as last heard
 var _leads := false                  # the host sits here
@@ -107,6 +109,32 @@ func opened() -> void:
 		_fill()
 
 
+## The panels of Gods Eye View are open in this window, or no longer. They say themselves who has it, so the sign rests, and a
+## card has less room between them.
+func between_panels(yes: bool) -> void:
+	if _above == yes:
+		return
+	_above = yes
+	if yes:
+		opened()
+	if _state == "":
+		_fill()
+	elif _box != null:
+		_place(_box)
+
+
+# Below what the game shows at the top, or below what Gods Eye View has just said there.
+func _place(pane: Control) -> void:
+	var wide: float = 560 * look.big          # wider with large text, so that what is said meanwhile still has room below it
+	if _above:
+		wide = minf(wide, maxf(_root.size.x - 2.0 * (PANEL_WIDE * (1.0 + (look.big - 1.0) * 0.45) + 24.0), 280.0))
+	pane.custom_minimum_size.x = wide
+	pane.offset_top = TOP + (look.px(34) if _above else 0.0)
+	pane.offset_bottom = pane.offset_top
+	pane.offset_left = -wide * 0.5
+	pane.offset_right = wide * 0.5
+
+
 ## Who hears a call: everybody who has the mode, or the host.
 func who_hears() -> String:
 	var them: Array = _now.get("who", []).filter(func(w): return w.on and not w.me)
@@ -165,7 +193,7 @@ func _fill(text := "", tone := Color.TRANSPARENT, eye := {}) -> void:
 	if not _state in ["offer", "note", "mine", "again"]:
 		_turn += 1
 	var they: bool = not room.only_host(_now)
-	if _state == "" and not _on:
+	if _state == "" and (not _on or _above):
 		high = 0.0
 		return
 	var small := _state == ""
@@ -186,8 +214,7 @@ func _fill(text := "", tone := Color.TRANSPARENT, eye := {}) -> void:
 		line.add_child(drawn)
 		line.add_child(look.label(look.say("eye_sign.on_one" if _names.size() == 1 else "eye_sign.on_more", {"names": ", ".join(_names)}) if not _names.is_empty() else look.say("eye_sign.on_key" if _agreed and not _has else "eye_sign.on", {"host": host, "key": key_name}), 14, look.INK, 560))
 	else:
-		# Wider with large text, so that what is said meanwhile still has room below it.
-		pane.custom_minimum_size.x = 560 * look.big
+		_place(pane)
 		var all: VBoxContainer = look.column()
 		pane.add_child(all)
 		all.add_child(look.heading(look.say("together.eye.title"), look.ACCENT))
@@ -224,7 +251,8 @@ func _fill(text := "", tone := Color.TRANSPARENT, eye := {}) -> void:
 				_answers(all, [["eye_yes", look.say("eye_sign.yes", {"key": key_name}), {"m": "eye_answer", "yes": true}], ["eye_no", look.say("eye_sign.no", {"key": key_name}), {"m": "eye_answer", "yes": false}]])
 			"mine":
 				all.add_child(look.paragraph(look.say("eye_sign.they_agreed" if they else "eye_sign.agreed", {"host": host, "names": ", ".join(_now.get("who", []).filter(func(w): return w.on).map(func(w): return look.plain(w.name, 40)))}), 6, 15, look.INK))
-				_answers(all, [["eye_call", look.say("eye_sign.call", {"host": who_hears(), "key": key_name}), {"m": "eye_call"}], ["eye_keep", look.say("eye_sign.keep"), {}], ["eye_no", look.say("eye_sign.take_back", {"key": key_name}), {"m": "eye_answer", "yes": false}]])
+				# Whoever has it themselves calls nobody: the key is theirs for going up.
+				_answers(all, ([["eye_call", look.say("eye_sign.call", {"host": who_hears(), "key": key_name}), {"m": "eye_call"}]] if not _has else []) + [["eye_keep", look.say("eye_sign.keep"), {}], ["eye_no", look.say("eye_sign.take_back", {"key": key_name}), {"m": "eye_answer", "yes": false}]])
 			"again":
 				all.add_child(look.paragraph(look.say("eye_sign.they_taken_back" if they else "eye_sign.taken_back", {"host": host, "key": key_name}), 6, 15, look.INK))
 				_answers(all, [["eye_yes", look.say("eye_sign.again", {"key": key_name}), {"m": "eye_answer", "yes": true}], ["eye_keep", look.say("eye_sign.keep"), {}]])
@@ -248,11 +276,11 @@ func _fill(text := "", tone := Color.TRANSPARENT, eye := {}) -> void:
 			"note":
 				all.add_child(look.paragraph(text, 6, 15, look.INK))
 	look.appear(pane)
-	high = pane.get_combined_minimum_size().y + 10.0
+	high = pane.get_combined_minimum_size().y + 10.0 + pane.offset_top - TOP
 	# Only once it is laid out are its texts as wide as they will be, and so as high.
 	pane.resized.connect(func() -> void:
 		if _box == pane:
-			high = pane.size.y + 10.0)
+			high = pane.size.y + 10.0 + pane.offset_top - TOP)
 
 
 # With large text all of it can be higher than the window. Then this part scrolls, so that the answers are always there.
@@ -264,7 +292,7 @@ func _what_scrolls(pane: Control, into: Control) -> VBoxContainer:
 	frame.add_child(inside)
 	var fit := func() -> void:
 		var others := pane.get_combined_minimum_size().y - frame.custom_minimum_size.y
-		var most: float = pane.get_viewport_rect().size.y - TOP - look.px(70) - others          # a message may come below it
+		var most: float = pane.get_viewport_rect().size.y - pane.offset_top - look.px(70) - others          # a message may come below it
 		frame.custom_minimum_size.y = minf(inside.get_combined_minimum_size().y, maxf(most, look.px(60)))
 		pane.reset_size()
 	inside.minimum_size_changed.connect(fit)
@@ -307,6 +335,8 @@ func _input(event: InputEvent) -> void:
 	if _has and not _state in ["asked", "mine", "again"]:
 		return
 	if get_parent().get("_pause") != null or get_parent().get("_options") != null:
+		return
+	if _has and _state == "mine" and not event.shift_pressed:
 		return
 	if (_state == "offer" or _took_back) and event.shift_pressed:
 		return

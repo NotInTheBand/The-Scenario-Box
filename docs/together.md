@@ -52,6 +52,7 @@ Short texts that Steam keeps with the lobby and with everybody in it. Strangers 
 | `sbx_eye_off` | From whom the host took it since that question: their numbers, with commas. It counts at once |
 | `sbx_eye_was` | While the host asks for more in the battle (`+`): the question that everybody had agreed to, which holds meanwhile |
 | `sbx_eye_on` | For this match: `1` on, `0` off, `?` while the host asks in the middle of it, `+` while they have it and ask for more. Empty before and after |
+| `sbx_trip` | `1` while a match is on its way to the next map by itself. The others read that |
 | `sbx_run` | A new word for each match, so that notes of an older one don't count |
 | `sbx_open` | `invited`: our list leaves it out. That hides it, but it is no lock. A password is one |
 
@@ -92,6 +93,7 @@ With it the host changes the running battle from above ([gods-eye.md](gods-eye.m
 - **An AI program that commands** (`commander`) is something of its own. It is never part of "all of it": the host switches it on by itself, it needs units and orders, and the question names it. `commander` in `rights.now()` says whether it may, and `rights.ask_commander()` asks in the battle.
 - The host can play a role meanwhile, or have none and lead only from above. Then all roles are for the others, who read that, too. So a mission for one can be played by two.
 - An answer belongs to one question. If the host switches on something else, takes another scenario, or plays for another side or none, that is a new one, and whoever was ready isn't any more and reads why they are asked again. Switching it off takes nothing from anybody. An answer carries the question that was on the screen (`to`), so a yes pressed in the very moment in which the host changes something counts for nothing, and they are asked again.
+- When a match goes on to another map of the same pack by itself, a yes goes on counting if the same people would have the same, word for word (`sets_out` and `arrives` in `agreement.gd`). The question keeps the name of the scenario it was asked for. Anything else is a new question, and the match goes on without the mode until all have agreed.
 - The host's computer settles it as the match starts: on, if everybody who goes along has said yes, otherwise off for this match. Somebody without the Box can't be asked, so it is off while they are there. The host reads all this before, with names, and the button says "Start without Gods Eye View".
 - **Somebody joins later.** If the match has it, they are asked in the lobby before they go in. If somebody turns up in the battle who hasn't agreed, it is off from that moment until they have or are gone.
 - **The host thinks of it in the middle of a battle.** The key for it offers to ask the others. They answer with that key, or with Shift and that key, and the battle goes on meanwhile. One no, or no answer within a minute, and it stays off. If the host has it already and asks for more, what was agreed to goes on meanwhile, and after a no, too.

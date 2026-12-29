@@ -547,25 +547,38 @@ func _is_taken(id: String, other: String) -> bool:
 # `from` takes the place of added/<id>, which goes to replaced/<id>.
 func _swap_in(from: String, id: String) -> bool:
 	var now := "%s/added/%s" % [home, id]
-	if DirAccess.dir_exists_absolute(now) and not _put_aside(id):
+	var was_here := DirAccess.dir_exists_absolute(now)
+	if was_here and not _put_aside(id):
 		return false
 	DirAccess.make_dir_recursive_absolute(home + "/added")
 	if DirAccess.rename_absolute(from, now) == OK:
 		return true
-	if DirAccess.dir_exists_absolute("%s/replaced/%s" % [home, id]) and not DirAccess.dir_exists_absolute(now):
-		DirAccess.rename_absolute("%s/replaced/%s" % [home, id], now)
+	if was_here and DirAccess.rename_absolute("%s/replaced/%s" % [home, id], now) == OK:
+		_undo_aside(id)
 	return false
 
 
+# The version before that one waits in adding/ until the next look, in case a program such as a virus scanner holds one of the folders.
 func _put_aside(id: String) -> bool:
-	_throw_away("replaced/" + id)
+	var before_it := "%s/replaced/%s" % [home, id]
+	_throw_away("adding/before/" + id)
+	DirAccess.make_dir_recursive_absolute(home + "/adding/before")
 	DirAccess.make_dir_recursive_absolute(home + "/replaced")
-	if DirAccess.rename_absolute("%s/added/%s" % [home, id], "%s/replaced/%s" % [home, id]) != OK:
+	if DirAccess.dir_exists_absolute(before_it) and DirAccess.rename_absolute(before_it, "%s/adding/before/%s" % [home, id]) != OK:
+		return false
+	if DirAccess.rename_absolute("%s/added/%s" % [home, id], before_it) != OK:
+		_undo_aside(id)
 		return false
 	var since := _since()
 	since[id] = Time.get_unix_time_from_system()
 	_write_since(since)
 	return true
+
+
+func _undo_aside(id: String) -> void:
+	var kept := "%s/adding/before/%s" % [home, id]
+	if DirAccess.dir_exists_absolute(kept):
+		DirAccess.rename_absolute(kept, "%s/replaced/%s" % [home, id])
 
 
 ## Off the shelf. `back` brings it back for some time.

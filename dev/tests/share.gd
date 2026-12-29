@@ -501,6 +501,21 @@ func test_a_folder_in_mods_with_another_name() -> void:
 		same([s.card(HERE + "/box/added/camp").author, s.card(HERE + "/box/added/camp_2").version, s.places(from_mods).size()], ["Bob", "0.6", 2], "the update goes beside Bob's")
 
 
+## "Nothing that you had was changed" has to be true when the disk says no.
+func test_a_failed_update_changes_nothing() -> void:
+	var s := shelf()
+	for v in ["0.1", "0.2"]:
+		s.add(s.look([zipped(made("camp", v))], [], []).packs[0])
+	var next: Dictionary = s.look([zipped(made("camp", "0.3"))], [], []).packs[0]
+	remove(next.folder)                                      # so that it can't be moved in
+	same(s.add(next), "", "it can't be added")
+	same([s.card(HERE + "/box/added/camp").version, s.before("camp")], ["0.2", "0.1"], "this one and the one before are as they were")
+	s.remove("camp")
+	next = s.look([zipped(made("camp", "0.3"))], [], []).packs[0]
+	remove(next.folder)
+	same([s.add(next), s.ids(), s.before("camp")], ["", [], "0.2"], "what was removed doesn't come back by itself")
+
+
 func test_what_is_missing_or_too_new() -> void:
 	var s := shelf()
 	var folder := made("camp", "0.3", "Ann", {"needs_box": "99.0", "pages": {"winter": 57}})

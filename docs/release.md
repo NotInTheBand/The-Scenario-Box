@@ -12,6 +12,8 @@ State: December 29, 2026. **Not ready, and it waits for Defilade - Radio and Dis
 
 **It needs our mod Dismount, too** (the user's decision, December 29). It shows who sits in a vehicle and lets men out one by one. Each scenario has a switch for it, off by default. Dismount isn't out yet, so it has to be released before the Box or together with it, in a version that has `door.gd`.
 
+**It is made from `main`** (the user's decision, December 29). Until it is out, the networked work stays outside `main` wherever it changes files that today's missions use.
+
 The order: a version of our mod manager with the page for Radio comes before the two or together with them, and Radio and 0.1.0 together. The Box and its sound work without the manager. Only adding one's own songs to the radio needs it.
 
 ## Has to be done

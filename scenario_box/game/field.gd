@@ -137,6 +137,14 @@ const PUSHED := &"scenario_pushed"     # on a squad whose men have an order each
 const OWN_PLACE := 11.0          # metres around it in which each of them may look for cover
 const BESIDE := 4.0              # metres between their places
 const SENT_TO := &"scenario_attack"    # on an order to attack that is ours: where to
+## For the wheel at B, see `colour_wheel`. Without them it stays as it is.
+const WHEEL_NEEDS := {"ui/build_ring.gd": ["_look_cols"], "ui/hud_look.gd": [], "ui/dossier.gd": []}
+## Its colours: what each is for -> whose colour it is, that one's name, and how solid.
+const WHEEL := {
+	"COL_BACK": ["ui/hud_look.gd", "SMOKE", -1.0], "COL_EDGE_HOT": ["ui/hud_look.gd", "GOLD", 0.95], "COL_CURRENT": ["ui/hud_look.gd", "GOLD", 0.85],
+	"COL_COST": ["ui/hud_look.gd", "GOLD", -1.0], "COL_TRAIN": ["ui/hud_look.gd", "GOLD", -1.0], "COL_TEXT": ["ui/dossier.gd", "INK", -1.0],
+	"COL_TEXT_DIM": ["ui/dossier.gd", "DIM", -1.0], "COL_NOTE": ["ui/dossier.gd", "DIM", -1.0], "COL_TEXT_POOR": ["ui/dossier.gd", "MUTE", -1.0],
+	"COL_TRAIN_HELD": ["ui/dossier.gd", "MUTE", -1.0], "COL_COST_POOR": ["ui/dossier.gd", "WARN", -1.0]}
 
 var get_game: Callable
 var tree: SceneTree
@@ -277,6 +285,7 @@ func start(code: String, words: String, first := 0, second := 1, more := []) -> 
 		return false
 	g._open_pause_menu()
 	own_ending(true)
+	colour_wheel()
 	hide_tools()
 	await frames(3)
 	return is_open()
@@ -308,9 +317,32 @@ func own_ending(ours: bool) -> void:
 	script("ui/match_end.gd").enabled = not ours
 
 
+## Gives the wheel at B its colours where they are plain black: a player saw a black disc with black words (real game, December
+## 2026). A colour that is there stays, and so does one that we can't find.
+func colour_wheel() -> void:
+	if not _can(WHEEL_NEEDS):
+		return
+	var wheel := script("ui/build_ring.gd")
+	var colours = wheel.get("_look_cols")
+	if not colours is Dictionary or colours.is_read_only():
+		return
+	for part in WHEEL:
+		var key = wheel.get(part)
+		if not key is Color or not _is_black(colours.get(key)):
+			continue
+		var right = script(WHEEL[part][0]).get(WHEEL[part][1])
+		if right is Color and not _is_black(right):
+			colours[key] = right if WHEEL[part][2] < 0.0 else Color(right, WHEEL[part][2])
+
+
+static func _is_black(c) -> bool:
+	return c is Color and c.r == 0.0 and c.g == 0.0 and c.b == 0.0
+
+
 ## In the battle of a host, on another computer. Nothing here was started by us, but its ground is ours to build on.
 func is_guest() -> void:
 	_guest_on = game().arena
+	colour_wheel()
 
 
 ## Whether our battle is still the one on the field.
@@ -1804,6 +1836,7 @@ func take_loaded() -> Array:
 	if game().cfg.get("factions") is Array and game().cfg.factions.size() > 1:
 		factions = Array(game().cfg.factions)
 	own_ending(true)
+	colour_wheel()
 	hide_tools()
 	return there(Array(game().soldiers) + Array(game().vehicles))
 

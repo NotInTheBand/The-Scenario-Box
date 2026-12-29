@@ -407,10 +407,10 @@ A group is one or more units that you name and order together. Every group has o
 | `ai` | The game's AI leads it towards the `place` you name |
 | `frozen` | Stands in the open, notices nobody and doesn't shoot back. With `"prisoner": true` hands up, nobody shoots |
 
-- **One seat may have several groups.** A group with a seat may start with another owner and come to the player later: `"seat": "leader", "owner": "story"`, then `{ "owner": "stranded", "to": "player" }`. That is how people are rescued.
-- **`"players": true`** lets all players of the side give the group orders, whoever leads it; their first one takes it over. `false`: nobody can. The step `may_lead` changes it.
+- **One seat may have several groups.** A group with a seat may start with another owner and come to the player later: `"seat": "leader", "owner": "story"`, then `{ "owner": "stranded", "to": "player" }`, as in a rescue.
+- **`"players": true`:** all players of the side can order the group, whoever leads it. The first takes it over. `false`: nobody. Step `may_lead` changes it. `"colours": "by_side"`: such units look like their own.
 - **An ambush of `frozen` men hides nobody.** They are shot from afar, and `notices` never comes true for them. Lay it with `"owner": "story"` and the order `{ "do": "hold", "place": "wood", "quiet": true }`, in a place with leafy trees, firs, walls or a trench: each man gets a hide of his own there, and a bare winter tree is none. Hand it over when `enters` says that the enemy is close, or when `shot_at` says that it was found.
-- **Whoever only drives past is gone in seconds.** Give the player time: let the column stop with `stop` and go on with `resume`.
+- **Whoever only drives past is gone in seconds.** Let the column stop with `stop` and go on with `resume`.
 - **A `truck` is armed:** the gun on its roof shoots at whoever it sees. A `frozen` one doesn't.
 - **Reinforcements** have `"waits": true`, and an event sends them. Place them out of sight, 250 metres away.
 - **Ask about a whole side** with its name instead of a group: `{ "men": "east", "at_most": 10 }`, or the goal `{ "do": "destroy", "group": "east", "count": true }`. It counts those who have come so far.

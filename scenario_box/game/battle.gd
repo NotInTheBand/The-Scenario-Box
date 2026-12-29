@@ -75,6 +75,7 @@ var _mines_lost := false         # it lays mines, but this version of the game d
 var _level_lost := false         # it should, but this version of the game doesn't allow it
 var speak: Callable              # lets a reader speak the player's language
 var reins                        # reins.gd: whether a player gave an order, and who may
+var shades                       # shades.gd: another colour for units that the player can't lead
 var types                        # types.gd: the scenario's own unit types
 var busy := Callable()           # gives a sentence while something else holds the game, or ""
 var others_in := Callable()      # with others: whether everybody is in, or nobody waits any longer
@@ -148,10 +149,11 @@ func setup(load_part_: Callable, words_list_: Dictionary, get_game: Callable, tr
 	var mines_script = load_part.call("game/minefields.gd")
 	var hand_script = load_part.call("game/hand_of_host.gd")
 	var reins_script = load_part.call("game/reins.gd")
+	var shades_script = load_part.call("game/shades.gd")
 	var saves_script = load_part.call("format/saves.gd")
 	var keys_script = load_part.call("game/aside.gd")
 	var companions_script = load_part.call("game/companions.gd")
-	if not [companions_script, keys_script, field_script, war_script, land_script, houses_script, props_script, data_script, maps_script, watch_script, types_script, people_script, reins_script, supplies_script, buildings_script, mines_script, hand_script, saves_script].all(func(x): return x is GDScript):
+	if not [companions_script, keys_script, field_script, war_script, land_script, houses_script, props_script, data_script, maps_script, watch_script, types_script, people_script, reins_script, shades_script, supplies_script, buildings_script, mines_script, hand_script, saves_script].all(func(x): return x is GDScript):
 		return false
 	_keys = keys_script.new()
 	saves = saves_script.new()
@@ -191,6 +193,8 @@ func setup(load_part_: Callable, words_list_: Dictionary, get_game: Callable, tr
 	land.setup(field, map_data, houses_script.new(), props_script.new())
 	reins = reins_script.new()
 	reins.setup(field)
+	shades = shades_script.new()
+	shades.setup(field)
 	types = types_script.new()
 	types.setup(field)
 	hand = hand_script.new()
@@ -1635,6 +1639,8 @@ func _process(seconds: float) -> void:
 		return
 	if is_ == Is.READY:
 		return
+	if _engine != null and _s.get("colours") != "by_side":
+		shades.tick(seconds, func(u) -> bool: return not may_choose(u))
 	if get_tree().paused != _paused:
 		_paused = get_tree().paused
 		# Whoever saves a battle lets it stand still first. So the story is ready before the game's own page can be opened.
@@ -2797,6 +2803,7 @@ func _all_left(then: String) -> void:
 
 func _let_go_of_engine() -> void:
 	_keys.end()
+	shades.let_go()
 	companions.left()
 	if _engine != null:
 		report = _engine.report()

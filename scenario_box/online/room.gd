@@ -11,6 +11,7 @@ const RULES := "1"                    # version of the marks and messages in doc
 const SETTLING := 6.0                 # seconds for the marks of somebody new to arrive
 const LOOK := 0.5                     # seconds between two looks at the lobby
 const FEWEST_PLACES := 6              # of a lobby, also for a scenario with fewer roles
+const TRIP := 60.0                    # seconds for which a match on its way to the next map waits for everybody
 const REST := 3.0                     # seconds after a match until our own connection may open again
 const MOST_WORDS := 200               # of a line in the chat that we show
 const MOST_READ := 600                # of each text about a role
@@ -51,6 +52,7 @@ var _left_out := []                    # its sounds and pictures that are too la
 var _next := 0.0
 var _line_open := false
 var _rest := 0.0
+var _trip := {}                       # the host, between two maps: {"left": seconds, "start": what the next battle gets, "tried": reason of the game}
 var _people := {}                     # id -> {"box", "seat", "ready", "state", "why", "mods"} from the last look
 var _numbers := {}                    # id -> number for the window
 var _greeted := {}
@@ -105,6 +107,7 @@ func open(folder: String, name_: String, kind := "everyone", with_eye := false, 
 func choose(folder: String, name_: String, slot := "") -> void:
 	if role != "host" or running:
 		return
+	_trip = {}
 	var why := _choose(folder, name_, slot)
 	if why != "":
 		said.emit({"m": "problem", "text": why})
@@ -115,6 +118,46 @@ func choose(folder: String, name_: String, slot := "") -> void:
 	lobby.set_places(_places())
 	giver.setup(_parcel)
 	_look()
+
+
+## The host: from one map to the next, both in the same pack. Everybody keeps their role if it is there, too. The match begins by
+## itself once everybody has come back, or after a minute without them: they can come in later. `start`: what goes along for the battle.
+func travel(folder: String, name_: String, start_: Dictionary) -> void:
+	if role != "host" or running:
+		return
+	var had: Dictionary = {}
+	for n in cast.roles:
+		had[n] = cast.roles[n].duplicate(true)
+	var by_host: bool = cast.by_host
+	choose(folder, name_)
+	if scenario != name_ or pack != folder:
+		return
+	for n in had:
+		if _people.has(had[n].id) and cast.role_of(had[n].id) != n and cast.give(had[n].id, n):
+			cast.keep(had[n].id, had[n].kept)
+	cast.by_host = by_host
+	_look()
+	_trip = {"left": TRIP, "start": start_, "tried": ""}
+
+
+func is_travelling() -> bool:
+	return _trip.get("left", 0.0) > 0.0
+
+
+# In every frame between two maps.
+func _travel_on(seconds: float) -> void:
+	if not is_travelling() or running or _rest > 0.0:
+		return
+	_trip.left -= seconds
+	var here := others().filter(func(id): return seat_of(id) != "" and _people[id].box)
+	if _trip.left > 0.0 and not here.all(func(id): return _people[id].state == "ready"):
+		return
+	var why := start()
+	if why == "":
+		return
+	_trip.tried = why
+	if _trip.left <= 0.0:                 # now the host presses Start, and what goes along is still there
+		said.emit({"m": "problem", "text": "The next map couldn't be started by itself. " + why})
 
 
 ## The host: from the start after all.
@@ -131,6 +174,8 @@ func saved_in(slot: String) -> void:
 
 
 func _go_on_from(slot: String) -> void:
+	if slot != "":
+		_trip = {}
 	_saved = saved_of.call(pack, scenario, slot) if slot != "" else {}
 	lobby.set_mark("sbx_saved", _saved_mark())
 	lobby.set_mark("sbx_level", _level())
@@ -229,6 +274,7 @@ func _forget() -> void:
 	scenario = ""
 	running = false
 	_saved = {}
+	_trip = {}
 	_reader = null
 	_people = {}
 	_since = {}
@@ -291,6 +337,7 @@ func tick(seconds: float, in_battle := false) -> void:
 			giver.tick(seconds)
 	if running:
 		notes.tick(seconds, others())
+	_travel_on(seconds)
 	_next -= seconds
 	if _next <= 0.0:
 		_next = LOOK
@@ -970,7 +1017,8 @@ func start() -> String:
 		return why
 	running = true
 	notes.begin_host()
-	said.emit({"m": "play_host", "pack": pack, "scenario": scenario, "seat": seat_of(lobby.me()), "seats": others_.map(seat_of), "chosen": cast.chosen() if _levels().is_empty() else cast.chosen().merged({"difficulty": level}), "slot": _saved.get("slot", "")})
+	said.emit({"m": "play_host", "pack": pack, "scenario": scenario, "seat": seat_of(lobby.me()), "seats": others_.map(seat_of), "chosen": cast.chosen() if _levels().is_empty() else cast.chosen().merged({"difficulty": level}), "slot": _saved.get("slot", ""), "along": _trip.get("start", {})})
+	_trip = {}
 	return ""
 
 

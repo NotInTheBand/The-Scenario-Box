@@ -39,6 +39,7 @@
  "steps": {
   "add": "waves = waves + 1",
   "aside": "if false then\n  smoke(\"ridge\")\nend",
+  "award": "award(\"old_well\")",
   "break": "break",
   "cancel": "cancel(\"countdown\")",
   "card": "card(\"@bridge.title\", \"@bridge.time\")",

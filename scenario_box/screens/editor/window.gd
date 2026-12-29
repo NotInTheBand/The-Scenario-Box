@@ -19,7 +19,7 @@ const GROUPS := {
 	"mission": [
 		["group.upon", ["groups", "areas", "routes"]],
 		["group.story", ["triggers", "people", "posts", "talks", "music", "goals", "values", "seats", "unit_types"]],
-		["group.around", ["briefing", "endings", "difficulty", "campaign"]],
+		["group.around", ["briefing", "endings", "achievements", "difficulty", "campaign"]],
 	],
 }
 # What the pack's checker says, with the place for a click: "events.alarm" and "do.1.place". What it says about the map is
@@ -77,7 +77,7 @@ func _in_our_words(text: String, names := false) -> String:
 
 
 func _as_shown(name: String) -> String:
-	for part in ["people", "groups", "places", "goals", "talks", "events", "values", "posts", "seats", "unit_types"]:
+	for part in ["people", "groups", "places", "goals", "talks", "events", "values", "posts", "seats", "unit_types", "achievements"]:
 		if desk.edits != null and mission.all_of(part).has(name):
 			return desk.title_of("%s.%s" % [part, name])
 	if desk.edits != null and name in mission.stages():
@@ -108,7 +108,7 @@ func _as_field(name: String) -> String:
 
 ## Where to look for something that is no single thing on the left.
 const WHERE_ELSE := {"seats": "seats", "posts": "posts", "unit_types": "unit_types", "events": "triggers", "stages": "triggers", "goals": "goals", "people": "people", "talks": "talks", "music": "music", "sounds": "music", "radio": "music", "values": "values", "groups": "groups",
-	"briefing": "briefing", "difficulty": "difficulty", "endings": "endings", "lists": "groups"}
+	"briefing": "briefing", "difficulty": "difficulty", "endings": "endings", "achievements": "achievements", "lists": "groups"}
 
 const LEVELS := ["error", "warning", "note"]
 const MOST_ROWS := 150
@@ -2828,6 +2828,9 @@ func new_entry(row: String) -> void:
 			called = made.name
 		"endings":
 			made = {"result": "won", "title": _say("new.ending_name")}
+			called = made.title
+		"achievements":
+			made = {"title": _say("new.achievement_name"), "ending": "won"}
 			called = made.title
 		"posts": made = {"name": _say("new.post_name"), "side": desk.side, "held_by": []}
 	var id: String = mission.add(mission.PARTS[row][0], made, called)

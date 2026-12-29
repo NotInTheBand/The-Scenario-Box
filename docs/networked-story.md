@@ -48,7 +48,7 @@ Who asks comes from the connection, never from the message. If an answer to a qu
 
 ## Before it is switched on
 
-- `battle.gd` has to pass its messages here, and `screens.gd` has to take `known`, `own_soldier` and `said_before`.
+- `battle.gd` has to pass its messages here, and `screens.gd` has to take `own_soldier` and `said_before`.
 - The sentences with which a request is refused need their places under `why.` in `text/en.json`.
 - It has to be seen between two real PCs. Until then matches stay with the notes.
 

@@ -153,8 +153,10 @@ func _left(who: int) -> void:
 	_going = who
 
 
-# Whoever only dropped out is waited for.
+# Whoever only dropped out is waited for. The window beside the battle goes only with the battle, and by then there is nothing to give back.
 func _went(who: int) -> void:
+	if who == 0:
+		return
 	_absent.went(who, who == _going)
 	_going = -1
 

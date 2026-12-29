@@ -53,6 +53,13 @@ const SAID := [
 	["No event ever fails this goal, so everybody reaches it.", "goal_never_fails"],
 	["No event leads to this ending.", "ending_never"],
 	["The players lose here because %s are over, and no \"countdown\" shows it.", "hidden_deadline"],
+	# Achievements
+	["The title is missing here.", "achievement_title"],
+	["Without \"about\" nobody reads what to do for this achievement.", "achievement_about"],
+	["No event ever finishes the goal \"%s\", so nobody earns this.", "achievement_goal"],
+	["Nobody can be this quick.", "achievement_time"],
+	["This mission can't be played on this difficulty, so nobody earns this.", "achievement_level"],
+	["Nothing gives this achievement. Say with which goal or ending it is earned, or award it in an event.", "achievement_never"],
 	# Triggers
 	["This event has no condition. Add \"when\".", "no_when"],
 	["Nothing happens here.", "no_step"],

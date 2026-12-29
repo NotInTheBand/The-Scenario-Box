@@ -7,7 +7,7 @@ extends Node
 
 signal said(message: Dictionary)
 
-const FILES := ["look", "around", "plan", "portrait", "page", "saves_page", "briefing", "pause", "talk", "ending", "saved_war", "sheet", "signs", "together", "roles", "eye_room", "eye_sign", "tips", "manager", "testing", "add", "options", "sound", "music", "music_queue", "notice", "chime", "noises", "heard", "effects", "hearing", "sound_door", "no_radio", "steer", "radio_question"]
+const FILES := ["look", "around", "plan", "portrait", "page", "saves_page", "achievements_page", "briefing", "pause", "talk", "ending", "saved_war", "sheet", "signs", "together", "roles", "eye_room", "eye_sign", "tips", "manager", "testing", "add", "options", "sound", "music", "music_queue", "notice", "chime", "noises", "heard", "effects", "hearing", "sound_door", "no_radio", "steer", "radio_question"]
 const AT_ONCE := ["look", "heard", "sound", "around", "effects", "hearing", "tips"]        # the rest is loaded when it is first shown, or by main.gd while the main menu stands there
 
 
@@ -65,6 +65,8 @@ var manager_page := ""
 
 var _scripts: Parts
 var _page: CanvasLayer
+var _achievements: CanvasLayer    # those of one scenario, over the page
+var _new_ones := {}           # achievement -> true: earned for the first time in this battle
 var _saves: CanvasLayer       # all saves in one place, over the page
 var _talk: CanvasLayer
 var _taken := 0.0                    # down to where the top of the middle is taken
@@ -388,6 +390,7 @@ func show_page(entries: Array, blocked := "") -> void:
 			said.emit({m = "continue", pack = pack, scenario = scenario}))
 		_page.forget.connect(func(pack: String, scenario: String) -> void:
 			said.emit({m = "forget", pack = pack, scenario = scenario}))
+		_page.achievements.connect(show_achievements)
 		_page.saves.connect(func(pack: String, scenario: String) -> void: said.emit({m = "saves", pack = pack, scenario = scenario}))
 		if settings != null:
 			_page.level_of = func(entry: Dictionary) -> String: return settings.level_for(entry.get("begins", ""), entry.get("which", ""))
@@ -487,6 +490,32 @@ func show_saves(entries: Array, only_of := []) -> void:
 	add_child(_saves)
 
 
+## The achievements of one entry of the page (achievements_page.gd), in the place of the page until it is closed.
+func show_achievements(entry: Dictionary) -> void:
+	if _page == null or _achievements != null:
+		return
+	close_manager()
+	close_add()
+	_achievements = _scripts.achievements_page.new()
+	_achievements.look = look
+	_achievements.entry = entry
+	_achievements.closed.connect(func() -> void:
+		close_achievements()
+		if _page != null:
+			_page.take_focus())
+	_page.hide()
+	add_child(_achievements)
+
+
+func close_achievements() -> void:
+	if _achievements == null:
+		return
+	_remove(_achievements)
+	_achievements = null
+	if _page != null:
+		_page.show()
+
+
 func saves_are_open() -> bool:
 	return _saves != null
 
@@ -533,6 +562,7 @@ func _make_notice() -> Control:
 
 func close_page() -> void:
 	close_saves()
+	close_achievements()
 	close_manager()
 	close_no_radio()
 	close_add()
@@ -569,7 +599,7 @@ func page_is_open() -> bool:
 
 ## Nothing of ours lies over the page.
 func page_is_in_front() -> bool:
-	return _page != null and _saves == null and _sheet == null and _manager == null and _no_radio == null and _add == null and _options == null
+	return _page != null and _saves == null and _achievements == null and _sheet == null and _manager == null and _no_radio == null and _add == null and _options == null
 
 
 ## The window for playing together (together.gd). `blocked`: why that isn't possible. `picture`: a file of
@@ -719,6 +749,7 @@ func end_scenario() -> void:
 	_said_so_far = []
 	_goes_on = false
 	_asked = {}
+	_new_ones = {}
 	var was_empty := _play.is_empty()
 	_play = {}
 	effects.kinds = {}
@@ -918,6 +949,8 @@ func show(message: Dictionary) -> bool:
 				_talk.show_notice(look.say("eye.card", {"text": card}), look.ACCENT, float(message.get("seconds", 5)))
 			else:
 				_talk.show_card(card, _words(message.get("sub", ""), names.merged(_table(message.get("with")))), float(message.get("seconds", 5)))
+		"achievement":
+			_achieved(message)
 		"line":
 			_ready_voices([message.get("talk")], int(message.get("line", 1)))
 			var line := _line(message)
@@ -983,6 +1016,39 @@ func show(message: Dictionary) -> bool:
 		_:
 			return false
 	return true
+
+
+## Whether something for everyone, a side or a seat is for this player. Whoever plays alone has every seat of their side.
+func is_mine(who: Variant) -> bool:
+	if not who is String or who == "":
+		return false
+	if on_no_side():                       # what the players do from below is theirs
+		return who == str(_play.get("seat", ""))
+	var seats := _table(_table(_play.get("data")).get("seats"))
+	return who in ["everyone", _side(), str(_play.get("seat", ""))] or _play.get("alone", true) and seats.has(who) and str(_table(seats[who]).get("side", "")) == _side()
+
+
+# Of others only a short word, because it isn't on this player's list. `new` is added by main.gd once it is written down.
+func _achieved(message: Dictionary) -> void:
+	var title := _words(message.get("text", ""), message.get("with"))
+	if is_mine(message.get("for")):
+		if message.get("new") == true:
+			_new_ones[str(message.get("achievement"))] = true
+		_talk.show_achievement(title, _words(message.get("sub", ""), message.get("with")))
+	elif message.get("for") is String and _table(_table(_play.get("data")).get("seats")).has(message["for"]):
+		tell_briefly(look.say("achievement.other", {"who": _words(_table(_play.data.seats[message["for"]]).get("name", "")), "what": title}))
+
+
+# For the closing screen. Those of the others in a match stay out of it.
+func _earned_here(message: Dictionary) -> Array:
+	var out := []
+	var known := _table(_table(_play.get("data")).get("achievements"))
+	var achieved := _table(message.get("achieved"))
+	for n in achieved:
+		var a := _table(known.get(n))
+		if not a.is_empty() and Array(str(achieved[n]).split(" ", false)).any(is_mine):
+			out.append({title = _words(a.get("title", ""), message.get("with")), about = _words(a.get("about", ""), message.get("with")), earned = true, new = _new_ones.has(n)})
+	return out
 
 
 func host_name() -> String:
@@ -1192,7 +1258,7 @@ func _line(message: Dictionary) -> Dictionary:
 # Without `to` it is meant for this player: whoever sent it has looked already.
 func _sign(message: Dictionary) -> void:
 	var to := str(message.get("to", ""))
-	if _signs == null or not (_is_above() or to in ["", "everyone", _side(), str(_play.get("seat", ""))]):
+	if _signs == null or not (on_no_side() or to in ["", "everyone", _side(), str(_play.get("seat", ""))]):
 		return
 	var who := str(message.get("who", ""))
 	if message.get("on") != true:
@@ -1222,6 +1288,7 @@ func _goal_sign(message: Dictionary) -> void:
 		_signs.take(id)
 
 
+const MOST_HELPERS := 8        # names on the closing screen
 const NAMES_FIRST := 6.0       # until then words on the map are the names of places, and nothing new
 
 # Words that stay on the map. They are also said once, because the place may be anywhere. Not at the beginning: there the
@@ -1236,7 +1303,7 @@ func _mark(message: Dictionary) -> void:
 		if _signs.says(id) == words:
 			return
 		_signs.put(id, words, ink, at)
-		if message.has("t") and float(message.t) < NAMES_FIRST:
+		if message.get("known") == true or message.has("t") and float(message.t) < NAMES_FIRST:
 			return
 	_talk.show_notice(words, ink)
 
@@ -1310,12 +1377,29 @@ func _counted(message: Dictionary) -> Dictionary:
 	return one
 
 
+## Whether the player at this computer plays for no side: they watch, or have a role without one. Nothing is won or lost for them.
+func on_no_side() -> bool:
+	var seats := _table(_table(_play.get("data")).get("seats"))
+	return _side() == "" and (seats.has(_play.get("seat", "")) or not _play.get("alone", true))
+
+
+# For them: who has won.
+func _who_won(message: Dictionary) -> String:
+	var results := _table(message.get("results"))
+	if results.size() < 2:                 # people lead one side only
+		return look.say("end.players_won" if message.get("result") == "won" else "end.players_lost")
+	for one in results:
+		if results[one] == "won":
+			return look.say("end.side_won", {side = _name_of_side(str(one))})
+	return look.say("end.nobody")
+
+
 ## [ending, whether it is won], for the player at this computer. Where people lead two sides, "won" for one is "lost" for the other.
 func how_it_ended(message: Dictionary) -> Array:
 	var name := str(message.get("ending", ""))
 	var results := _table(message.get("results"))
-	if _is_above():
-		return [name, false]               # neither won nor lost
+	if on_no_side():
+		return [name, false]
 	if results.size() < 2:
 		return [name, message.get("result") == "won"]
 	var mine := str(results.get(_side(), message.get("result")))
@@ -1330,35 +1414,39 @@ func _end(message: Dictionary) -> void:
 	var against: bool = _table(message.get("results")).size() > 1
 	var nobody: bool = against and not "won" in _table(message.results).values()
 	var declared := _table(_table(data.get("endings")).get(name))
+	var neither := on_no_side()
 	var goals := []
 	var states := _table(message.get("goals"))
 	var known := _table(data.get("goals"))
 	for goal in known:
 		# A goal the player never heard of stays a secret.
-		if states.has(goal) and (not against or _is_above() or str(_table(known[goal]).get("side", "")) == _side()):
+		if states.has(goal) and (not against or neither or str(_table(known[goal]).get("side", "")) == _side()):
 			goals.append({text = _words(_table(known[goal]).get("text", "")), state = str(states[goal]), optional = _table(known[goal]).get("optional", false) == true})
 	for goal in _talk._goals.values():
 		if not known.has(goal.goal) and states.has(goal.goal):
 			goals.append({text = goal.text, state = str(states[goal.goal]), optional = goal.optional})
 	var shown := {
-		result = "over" if _is_above() else "won" if won else "lost", scenario = _words(data.get("title", "")),
-		title = _words(declared.title, message.get("with")) if declared.has("title") else look.say("end.battle_over" if _is_above() else "end.won" if won else "end.nobody" if nobody else "end.lost"),
+		result = "over" if neither else "won" if won else "lost", scenario = _words(data.get("title", "")),
+		title = _words(declared.title, message.get("with")) if declared.has("title") else look.say("end.won" if won else "end.nobody" if nobody else "end.lost"),
 		why = _words(message.get("why") if message.get("why") else declared.get("text", ""), message.get("with")),
 		seconds = float(message.get("seconds", 0)), goals = goals, may = _play.get("host", true),
 		together = not _play.get("alone", true), testing = _play.get("testing", false),
 		helped = message.get("helped") == true,
 	}
+	if neither:
+		shown.title = look.say("end.over_for_all")
+		shown.why = "\n".join([_who_won(message), shown.why].filter(func(x: String) -> bool: return x != ""))
+	if message.get("helped_by") is Array:
+		shown.helped_by = message.helped_by.slice(0, MOST_HELPERS).map(func(x: Variant) -> String: return str(x).left(40))
 	var results := _table(message.get("results")) if against else {}
 	if message.get("played") is Array:
 		shown.played = message.played
 		shown.results = results
+	shown.achievements = _earned_here(message)
 	var losses := _table(message.get("losses"))
 	var side := _side()
-	if shown.why == "" and message.get("nobody_left", "") != "":
+	if shown.why == "" and not neither and message.get("nobody_left", "") != "":
 		shown.why = look.say("end.nobody_left" if message.nobody_left in [side, "everyone"] else "end.nobody_left_theirs")
-	if _is_above() and shown.why == "" and message.get("nobody_left", "") == "":
-		var by: Array = results.keys().filter(func(n: String) -> bool: return results[n] == "won")
-		shown.why = look.say("end.nobody") if against and by.is_empty() else look.say("end.side_won", {side = _name_of_side(by[0])}) if against else look.say("end.players_won" if message.get("result") == "won" else "end.players_lost")
 	if losses.has(side):
 		var theirs := {men = 0, vehicles = 0}
 		for other in losses:
@@ -1384,12 +1472,15 @@ func _end(message: Dictionary) -> void:
 	# The recording belongs to the ending's own text. An event may have given another reason.
 	if declared.has("voice") and shown.why == _words(declared.get("text", "")):
 		sound.say_line(_sound(declared.voice), "near", 0.0, false)
-	var closing := _music_for([name, "won" if won else "lost"])
+	var moments := [name, "won" if won else "lost"]
+	if neither:                      # neither a triumph nor a dirge
+		moments = moments.slice(0, 0 if name in ["won", "lost"] else 1)
+	var closing := _music_for(moments)
 	music.play(closing, 1.5)
 	if closing == "":
 		steer.give_back()
 	around.end_all(true, 2.5)
-	_sound_around([name, "won" if won else "lost"])
+	_sound_around(moments)
 	if message.get("above") is Array:
 		shown.above = message.above
 		shown.keep = message.get("keep", false) == true
@@ -1398,7 +1489,7 @@ func _end(message: Dictionary) -> void:
 	# "easy" comes before "normal", and that before "hard".
 	var levels: Array = _table(_table(_play.get("data")).get("levels")).keys()
 	var lower: int = levels.find(_play.get("level", "")) - 1
-	if not won and _play.get("alone", true) and lower >= 0 and levels[lower] in ["easy", "normal"]:
+	if not won and not neither and _play.get("alone", true) and lower >= 0 and levels[lower] in ["easy", "normal"]:
 		shown.easier = levels[lower]
 		shown.easier_says = _words(_table(_table(_table(_play.data).get("difficulty")).get("says")).get(levels[lower], ""))
 		if shown.easier_says == "":
@@ -1577,15 +1668,10 @@ func _side() -> String:
 	return str(_table(_table(_table(_play.get("data")).get("seats")).get(_play.get("seat", ""))).get("side", ""))
 
 
-# Whether this player has a role that is on no side and leads only from above.
-func _is_above() -> bool:
-	var seat := str(_play.get("seat", ""))
-	return seat != "" and _side() == "" and _table(_table(_play.get("data")).get("seats")).has(seat)
-
-
+# As the maker calls it.
 func _name_of_side(side: String) -> String:
-	var named: Variant = _table(_table(_table(_play.get("data")).get("sides")).get(side)).get("name")
-	return _words(named) if named != null else side.capitalize()
+	var called := _words(_table(_table(_table(_play.get("data")).get("sides")).get(side)).get("name", ""))
+	return called if called != "" else side.capitalize()
 
 
 func _colour(side: Variant) -> Color:

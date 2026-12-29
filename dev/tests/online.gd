@@ -1649,6 +1649,55 @@ func test_another_scenario_of_the_same_pack() -> void:
 		for c in all.values(): c.room.leave()
 
 
+## From one map to the next by itself, everybody in their role, with what goes along.
+func test_travelling() -> void:
+	var folder := home + "/night_bridge"
+	copy("res://dev/tests/night_bridge", folder)
+	var h := hosted(folder)
+	var g := computer(2, "Bo"); come_in(g, "Bo"); pass_time(5.0); g.room.taker.yes(); pass_time(8.0)
+	h.room.travel(folder, "long_way", {}); pass_time(20.0)
+	var first: Dictionary = h.said.back()
+	is_true(first.m == "play_host" and first.scenario == "long_way" and h.room.running, "it begins by itself: %s" % [first])
+	h.room.match_over(); g.room.match_over(); pass_time(1.0)
+	var roles := [h.room.seat_of(1), h.room.seat_of(2)]
+	h.room.cast.give(2, roles[0]); pass_time(1.0)
+	roles = [h.room.seat_of(1), h.room.seat_of(2)]
+	is_true(h.room.start() == "", "a match")
+	h.room.match_over(); g.room.match_over()
+	h.room.travel(folder, "long_way", {"carry": {"m": {"x": 1}}})
+	is_true(h.room.is_travelling() and not h.room.running, "on the way")
+	pass_time(1.0)
+	is_true(not h.room.running, "not before the lines are open again")
+	pass_time(8.0)
+	is_true(h.room.running and h.said.back().along == {"carry": {"m": {"x": 1}}} and not h.room.is_travelling(), "with what goes along: %s" % [h.said.back()])
+	is_true([h.room.seat_of(1), h.room.seat_of(2)] == roles, "everybody in their role: %s" % [roles])
+	h.room.match_over(); g.room.match_over(); pass_time(1.0)
+	is_true(h.room.start() == "" and h.said.back().along == {}, "only once")
+	h.room.match_over(); g.room.match_over()
+	h.room.travel(folder, "long_way", {"carry": {}}); h.room.choose(folder, "bridge"); pass_time(10.0)
+	is_true(not h.room.running and not h.room.is_travelling(), "the host chooses something else on the way")
+	h.room.travel(folder, "nothing", {"carry": {}}); pass_time(10.0)
+	is_true(not h.room.running and h.said.back().m == "problem", "a map that isn't there")
+	g.room.travel(folder, "long_way", {}); is_true(not g.room.is_travelling(), "only the host")
+	h.room.travel(folder, "long_way", {}); h.room.leave(); is_true(not h.room.is_travelling(), "nothing stays after the lobby")
+
+
+# Whoever isn't back after a minute is no reason to wait.
+func test_travelling_without_somebody() -> void:
+	var folder := home + "/night_bridge"
+	copy("res://dev/tests/night_bridge", folder)
+	var h := hosted(folder)
+	var g := computer(2, "Bo"); come_in(g, "Bo"); pass_time(5.0); g.room.taker.yes(); pass_time(8.0)
+	meeting.members[2].sbx_state = "checking"
+	g.room.lobby.set_my_mark("sbx_state", "checking")
+	h.room.travel(folder, "long_way", {})
+	h.room._people[2].state = "checking"
+	h.room._trip.left = 0.01
+	h.room._rest = 0.0
+	h.room._travel_on(0.02)
+	is_true(h.room.running and h.said.back().seats == [], "without them: %s" % [h.said.back()])
+
+
 func test_seat_for_another_scenario() -> void:
 	var folder := home + "/night_bridge"
 	copy("res://dev/tests/night_bridge", folder)
@@ -1911,6 +1960,16 @@ func test_story_with_points() -> void:
 		is_true(s.clean({"m": kind, "spot": [12.5, 3.0, -40]}).get("spot") == [12.5, 3.0, -40], kind + ": where it stands goes along")
 		for spot in [[1, 2], [1, 2, "3"], [NAN, 0, 0], "ridge"]:
 			is_true(not s.clean({"m": kind, "spot": spot}).has("spot"), "no such spot: %s" % [spot])
+
+
+# Each computer notes what its own player has earned, so it has to hear which one, and for whom.
+func test_story_with_achievements() -> void:
+	var s = a_story()
+	var one := {"m": "achievement", "achievement": "old_well", "for": "west", "text": "@well", "sub": "@well_how"}
+	is_true(s.clean(one.merged({"new": true, "file": "x"})) == one, "an achievement, and nothing that only its own computer may say")
+	is_true(s.clean({"m": "end", "achieved": {"old_well": "west one"}}).get("achieved") == {"old_well": "west one"}, "the end has all of them")
+	for odd in [["old_well"], {"old_well": 1}, {"old_well": ["west"]}, "x"]:
+		is_true(not s.clean({"m": "end", "achieved": odd}).has("achieved"), "no such list: %s" % [odd])
 
 
 # A guest hears the same, from files of their own. Only names go over the line.

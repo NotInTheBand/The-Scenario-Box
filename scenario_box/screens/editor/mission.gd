@@ -10,13 +10,13 @@ const BESIDE := 24.0                 # metres to the east and the south, for a c
 const PARTS := {
 	"groups": ["groups"], "areas": ["places"], "routes": ["places"], "triggers": ["events", "own_steps"], "people": ["people"],
 	"posts": ["posts"], "talks": ["talks"], "goals": ["goals"], "values": ["values"], "music": ["music", "sounds"], "seats": ["seats"], "unit_types": ["unit_types"],
-	"briefing": [], "difficulty": [], "endings": ["endings"], "campaign": [],
+	"briefing": [], "difficulty": [], "endings": ["endings"], "achievements": ["achievements"], "campaign": [],
 }
 const ON_MAP := ["areas", "routes", "groups"]
-const SHEETS := ["triggers", "posts", "talks", "music", "goals", "values", "seats", "unit_types", "briefing", "endings", "difficulty", "campaign"]
+const SHEETS := ["triggers", "posts", "talks", "music", "goals", "values", "seats", "unit_types", "briefing", "endings", "achievements", "difficulty", "campaign"]
 const ALONE := ["briefing", "difficulty", "campaign"]      # sheets for one thing, without a list of entries
 const ONES := {"events": "trigger", "own_steps": "own_step", "groups": "group", "places": "area", "people": "person", "talks": "talk", "goals": "goal", "values": "value", "music": "music", "sounds": "sound",
-	"seats": "seat", "posts": "post", "unit_types": "unit_type", "endings": "ending"}
+	"seats": "seat", "posts": "post", "unit_types": "unit_type", "endings": "ending", "achievements": "achievement"}
 ## These share their names in the file with each other, because orders and conditions only say "guard".
 const ONE_NAME := ["groups", "sides", "seats", "people", "lists"]
 
@@ -106,7 +106,7 @@ func title(id: String) -> String:
 		e = shared.get(name_of(id)) if part_of(id) == "people" else all_of(id.get_slice(".", 0)).get(name_of(id))
 	if e == null and part_of(id) == "values":
 		e = remembered.get(name_of(id))
-	for key in {"goals": ["name", "text"], "endings": ["title"]}.get(part_of(id), ["name"]):
+	for key in {"goals": ["name", "text"], "endings": ["title"], "achievements": ["title"]}.get(part_of(id), ["name"]):
 		if e is Dictionary and e.get(key) is String and e[key] != "":
 			return look.plain(read(e[key]), 60)
 	if id.begins_with("values.answer_"):
@@ -192,6 +192,8 @@ func about(id: String) -> String:
 			return title("sides." + e.side) if e.get("side") is String and led_by_players().size() > 1 else ""
 		"endings":
 			return shown("ending", e.result) if e.get("result") is String else ""
+		"achievements":
+			return say("achievement.is_secret") if _yes(e.get("secret")) else ""
 	return ""
 
 
@@ -696,7 +698,7 @@ func shown(kind: String, value: Variant) -> String:
 			return title("places." + name)
 		"unit":
 			return unit_name(value)
-		"group", "person", "goal", "talk", "value", "event", "own_step", "side", "seat", "post", "list":
+		"group", "person", "goal", "talk", "value", "event", "own_step", "side", "seat", "post", "list", "achievement":
 			return title({"person": "people", "own_step": "own_steps"}.get(kind, kind + "s") + "." + name)
 		"music":
 			return say("music.silence") if name == "none" else say("music.radio") if name == "radio" else title("music." + name)
@@ -765,6 +767,7 @@ func options(kind: String) -> Array:
 				if not all_of("people").has(n):
 					out.append([str(n), title("people." + str(n)), say("mission.shared")])
 		"goal": add.call("goals", " ")
+		"achievement": add.call("achievements", " ")
 		"seat": add.call("seats")
 		"post": add.call("posts")
 		"list":

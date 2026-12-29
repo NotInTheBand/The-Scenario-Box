@@ -1,9 +1,10 @@
 extends CanvasLayer
 ## The closing screen: how it ended and why, the goals, the numbers, and where to go next.
 ##
-## `ending`: result ("won", "lost", or "over" for whoever was on no side), title, why, scenario (its title), seconds,
+## `ending`: result ("won", "lost", or "over" for somebody who plays for no side), title, why, scenario (its title), seconds,
 ##   goals: [{text, state, optional}], losses: {ours: {men, vehicles}, theirs: {...}} or missing,
 ##   record: {best, before, new_best, endings: [{title, seen, new}]} or missing (`record` in library.gd),
+##   achievements: [{title, about, earned (true), new}], what this player earned in this battle, or missing,
 ##   decided: [{asked, name, text}], the questions of the story and what was answered, or missing,
 ##   played: [{side, side_name, role, who, me}], who had which role, and results: {side: "won" or "lost"} if they were against each other, or missing,
 ##   scores ([{counter, text, have, need}], the counters as they stood) or missing, over ({campaign, found, all, unseen}, `campaign_over` in library.gd) or missing,
@@ -12,7 +13,7 @@ extends CanvasLayer
 ##   saved (battle time of a save one can go on from) or missing,
 ##   easier ("easy" or "normal", to try the lost mission again on) or missing, easier_says (what is different there),
 ##   together (true: played with others, so all ways lead back to the lobby, for the host perhaps with the next one chosen), testing (true: it was started from the editor),
-##   helped (true: the host changed the battle in Gods Eye View)
+##   helped (true: the battle was changed in Gods Eye View), helped_by (names of those who did) or missing
 
 const MOST_GOALS := 20
 const MOST_ABOVE := 8
@@ -51,8 +52,7 @@ func _ready() -> void:
 	root.add_child(middle)
 
 	var won: bool = ending.get("result") == "won"
-	var over: bool = ending.get("result") == "over"          # for somebody who was on no side
-	var tone: Color = look.GOLD if won else look.INK if over else look.THEIRS
+	var tone: Color = look.GOLD if won else look.INK if ending.get("result") == "over" else look.THEIRS
 	var sheet: PanelContainer = look.pane(44, tone, Color(look.GLASS, 0.94))
 	sheet.custom_minimum_size.x = 980
 	middle.add_child(sheet)
@@ -61,8 +61,8 @@ func _ready() -> void:
 	var top: HBoxContainer = look.row(14)
 	all.add_child(top)
 	# An ending can be called anything, so whether it is a victory stands beside it.
-	var result: String = look.say("end.battle_over" if over else "end.won" if won else "end.lost")
-	if str(ending.get("title", "")) != result and ending.get("title", "") != look.say("end.nobody"):
+	var result: String = look.say("end.won" if won else "end.lost")
+	if ending.get("result") != "over" and str(ending.get("title", "")) != result and ending.get("title", "") != look.say("end.nobody"):
 		top.add_child(look.heading(result, tone))
 		top.add_child(look.heading("·", look.FAINT))
 	var name_of: Label = look.heading(ending.get("scenario", ""), look.SOFT)
@@ -77,7 +77,11 @@ func _ready() -> void:
 		all.add_child(look.paragraph(ending.why, 4, 18, look.INK))
 	if ending.get("helped", false):
 		all.add_child(look.gap(8))
-		all.add_child(look.paragraph(look.say("end.helped" if ending.get("together", false) else "end.helped_alone"), 2, 15, look.SOFT))
+		var names: Array = ending.get("helped_by", [])
+		var says: String = look.say("end.helped_alone")
+		if ending.get("together", false):
+			says = look.say("end.helped") if names.is_empty() else look.say("end.helped_by", {names = ", ".join(names)})
+		all.add_child(look.paragraph(says, 2, 15, look.SOFT))
 	all.add_child(look.gap(28))
 	all.add_child(look.rule())
 	all.add_child(look.gap(24))
@@ -131,6 +135,7 @@ func _ready() -> void:
 		if losses.has(side) and int(losses[side].get("vehicles", 0)) > 0:
 			_number(numbers, look.say("end.vehicles_" + side), str(int(losses[side].vehicles)))
 
+	_add_achievements(inside, ending.get("achievements", []))
 	_add_played(inside, ending.get("played", []))
 	_add_decided(inside, ending.get("decided", []))
 	_add_record(inside, ending.get("record", {}))
@@ -276,6 +281,23 @@ func _add_over(into: VBoxContainer, over: Dictionary) -> void:
 	into.add_child(look.gap(26))
 
 
+# Two beside each other, the new ones first.
+func _add_achievements(into: VBoxContainer, earned: Array) -> void:
+	if earned.is_empty():
+		return
+	into.add_child(look.gap(26))
+	into.add_child(look.heading(look.say("achievement.title")))
+	into.add_child(look.gap(10))
+	var grid := GridContainer.new()
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid.columns = 2 if look.big < 1.3 and earned.size() > 1 else 1
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 12)
+	into.add_child(grid)
+	for a in earned.filter(func(x: Dictionary) -> bool: return x.get("new", false)) + earned.filter(func(x: Dictionary) -> bool: return not x.get("new", false)):
+		grid.add_child(look.achievement(a))
+
+
 # Who had which role. Against each other, side by side, with who won.
 func _add_played(into: VBoxContainer, played: Array) -> void:
 	if played.size() < 2:
@@ -293,7 +315,7 @@ func _add_played(into: VBoxContainer, played: Array) -> void:
 			sides[one.side].size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			columns.add_child(sides[one.side])
 			if one.side == "":
-				sides[""].add_child(look.paragraph(look.say("together.above"), 1, 15, look.SOFT, 640))
+				sides[""].add_child(look.paragraph(look.say("end.from_above"), 1, 15, look.SOFT, 640))
 			elif results.size() > 1:
 				var won: bool = results.get(one.side) == "won"
 				sides[one.side].add_child(look.paragraph(one.side_name + "   ·   " + look.say("end.won" if won else "end.lost"), 1, 15, look.GOLD if won else look.SOFT, 640))

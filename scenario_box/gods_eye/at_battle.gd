@@ -3,6 +3,8 @@ extends RefCounted
 ## battle. The desk (battle_desk.gd) checks each request and does it. Here is only what
 ## lies between their words and those of far.gd. Decides nothing itself.
 
+const AGE := 200                     # milliseconds for which a picture of the battle is good, if nobody did anything
+
 var _mode                            # gods_eye/mode.gd
 var _desk
 var _pieces: GDScript
@@ -10,6 +12,10 @@ var _going := -1                     # says right now that they leave by their o
 var _absent                          # absent.gd: how long somebody who dropped out is waited for
 var _clock := 0.0                    # of the battle, at the last frame
 var _way                             # way_battle.gd
+var _shared := {}                    # the board "eye" as it was made last, and when
+var _made := 0
+var _is_old := true
+var _entries := {}                   # group -> [what the mode said about it, whether the mission needs it, its entry]
 
 
 func setup(mode, load_part: Callable) -> bool:
@@ -32,6 +38,8 @@ func setup(mode, load_part: Callable) -> bool:
 func battle_begins(way, _scenario: Dictionary) -> void:
 	_way = way
 	_absent.begin()
+	_shared = {}
+	_entries = {}
 	_clock = _mode.battle.time()
 	way.left.connect(_left)
 	way.went.connect(_went)
@@ -89,13 +97,40 @@ func _number(n: String) -> int:
 	return _way.wire.number_of(one[0]) if _way != null and _way.wire != null and not one.is_empty() else 0
 
 
+# The same for everybody who has the mode, and in a large battle it takes several milliseconds. So one is made for all of them,
+# anew after each change: the way tells a window which of its requests are in what it gets.
 func _board(who: Dictionary) -> Dictionary:
-	var picture: Dictionary = _desk.board(who)
+	var now := Time.get_ticks_msec()
+	if _shared.is_empty() or _is_old or now - _made >= AGE:
+		_shared = _cut(_desk.board(who))
+		_is_old = false
+		_made = now
+	return _shared
+
+
+# The mode looks at a few groups in each frame and puts down something new only for those. The others' entries stay as they were.
+func _cut(picture: Dictionary) -> Dictionary:
 	var units = _mode.units
+	var all: Dictionary = picture.groups
 	var ids := {}
-	for n in picture.groups:
+	var needed := []
+	var new := {}
+	for n in all:
+		var needs: bool = units.is_needed(n)
+		if _entries.has(n) and is_same(_entries[n][0], all[n]) and _entries[n][1] == needs:
+			continue
+		new[n] = all[n]
 		ids[n] = units.things([n]).map(_way.wire.number_of)
-	return _pieces.cut(picture, {"ids": ids, "needed": picture.groups.keys().filter(units.is_needed), "number_of": _number})
+		if needs:
+			needed.append(n)
+	picture.groups = new
+	var out: Dictionary = _pieces.cut(picture, {"ids": ids, "needed": needed, "number_of": _number})
+	var entries := {}
+	for n in all:
+		entries[n] = [all[n], n in needed, out["groups." + n]] if new.has(n) else _entries[n]
+		out["groups." + n] = entries[n][2]
+	_entries = entries
+	return out
 
 
 func _mine(who: Dictionary) -> Dictionary:
@@ -127,6 +162,7 @@ func _lost(who: int) -> void:
 
 
 func _changed() -> void:
+	_is_old = true
 	if _way != null:
 		_way.look_soon("eye")
 		_way.look_soon("eye.mine")

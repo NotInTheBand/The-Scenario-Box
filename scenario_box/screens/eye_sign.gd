@@ -252,7 +252,10 @@ func _fill(text := "", tone := Color.TRANSPARENT, eye := {}) -> void:
 				all.add_child(look.gap(4))
 				var about := _what_scrolls(pane, all)
 				if not new_ones.is_empty():
-					room.people(look, about, new_ones)
+					if new_ones.any(func(w): return w.get("limits") != null):
+						room.what(look, about, eye, new_ones)
+					else:
+						room.people(look, about, new_ones)
 					about.add_child(look.gap(4))
 					about.add_child(look.paragraph(look.say("together.eye.they_see", {"names": room.names(look, new_ones if not new_ones.is_empty() else eye.who.filter(func(w): return w.named))}), 6, 14, look.SOFT))
 				elif eye.get("more", false):
@@ -262,10 +265,7 @@ func _fill(text := "", tone := Color.TRANSPARENT, eye := {}) -> void:
 					about.add_child(look.gap(4))
 					about.add_child(look.paragraph(look.say("eye_sign.as_before", {"host": host, "parts": ", ".join(eye.on.filter(func(p): return p != "commander").map(func(p): return look.say("together.eye.part." + p)))}), 6, 14, look.SOFT))
 				else:
-					if they:
-						room.people(look, about, eye.who.filter(func(w): return w.named), eye.on)
-						about.add_child(look.gap(6))
-					room.list(look, about, eye.on)
+					room.what(look, about, eye, eye.get("who", []).filter(func(w): return w.named))
 				about.add_child(look.gap(6))
 				if not they:
 					about.add_child(room.plays(look, eye, host))

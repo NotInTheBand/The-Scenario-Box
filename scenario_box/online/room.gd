@@ -30,6 +30,7 @@ var cast                              # online/cast.gd: who has which role
 var eye                               # gods_eye/agreement.gd: who agrees to Gods Eye View
 var eye_of: Callable                  # (scenario) -> what it lets the host do with that
 var eye_role: Callable                # (scenario, role) -> what that role has of it by itself
+var eye_limits: Callable              # (scenario, role) -> the limits that count for it, as `told` in gods_eye/rights.gd
 var others_too := false               # whether players who joined can have it
 var manager                           # manager/link.gd, only for how a lobby names the mods it needs
 var page_of: Callable                 # (id of a mod) -> its page on Nexus Mods, or 0
@@ -834,13 +835,30 @@ func _who_has_eye() -> Dictionary:
 			continue
 		var own := _own_eye(seat_of(id))
 		if _eye_say.get(id, id == lobby.me() and _in_eye_roles().is_empty() or _eye_roles.has(seat_of(id)) or not own.is_empty()):
-			out[id] = {"side": _side_against(id), "role": own}
+			out[id] = {"side": _side_against(id), "role": own, "limits": _limits_of(id).get("print", "")}
 	return out
 
 
 # What a role has of it by itself.
 func _own_eye(seat: String) -> Array:
 	return eye_role.call(_reader.scenarios[scenario], seat) if seat != "" and eye_role.is_valid() and _reader != null and _reader.scenarios.has(scenario) else []
+
+
+# The limits that count for this person by what is known here: {} for none.
+func _limits_of(id: int) -> Dictionary:
+	return eye_limits.call(_reader.scenarios[scenario], seat_of(id)) if eye_limits.is_valid() and _reader != null and _reader.scenarios.has(scenario) else {}
+
+
+# For the screens: null for none, {} if there are some that can't be read here, because the scenario hasn't arrived or
+# the question is about others. Only what they may do goes in.
+func _limits_in_words(id: int, named: Dictionary):
+	if named.get("limits", "") == "":
+		return null
+	var all := _limits_of(id)
+	if all.get("print", "") != named.limits:
+		return {}
+	return {"have": all.have.map(func(h): return h.merged({"name": parcels.shown(_reader.words(h.name), 30)}, true)),
+		"do": all.do.filter(func(d): return d.part in named.parts).map(func(d): return d.merged({"name": parcels.shown(_reader.words(d.name), 40)}, true))}
 
 
 # What all roles together have of it by themselves. Nothing while only the host can have it.
@@ -867,7 +885,7 @@ func give_eye(number: int, on: bool) -> String:
 		return ""
 	_next = 0.0
 	if running and on and not eye.give_back(id):
-		var why: String = eye.ask_now([], {id: {"side": _side_against(id), "role": _own_eye(seat_of(id))}})
+		var why: String = eye.ask_now([], {id: {"side": _side_against(id), "role": _own_eye(seat_of(id)), "limits": _limits_of(id).get("print", "")}})
 		if why == "" and not id in _eye_asked:
 			_eye_asked.append(id)
 		return why
@@ -966,9 +984,27 @@ func eye_rights(who := 0) -> Dictionary:
 		var why := "Only the host can use Gods Eye View."
 		if others_too:
 			why = "They aren't in this battle." if role == "host" and not who in in_battle() else eye.why_not(_in_it() if role == "host" else {who: name_of(who)}, who)
-		return {"why": why, "may": eye.granted(who) if why == "" else [], "of_role": _own_eye(seat_of(who)) if others_too else [], "can_ask": false}
+			why = _other_limits(who) if why == "" and role == "host" else why
+		return {"why": why, "seat": seat_of(who), "may": eye.granted(who) if why == "" else [], "of_role": _own_eye(seat_of(who)) if others_too else [], "can_ask": false}
 	var here := _in_it()
-	return {"why": eye.why_not(here), "may": eye.granted(0, here), "of_role": eye.granted(0, here) if eye.stands_in(here) else _own_eye(seat_of(who)) if others_too else [], "can_ask": eye.in_match() in ["", "off"], "can_ask_more": eye.in_match() == "on"}
+	var in_place: bool = eye.stands_in(here)
+	var as_who := who
+	var may: Array = eye.granted(0, here)
+	if in_place:
+		# With the limits of whoever isn't there, or the host could do more than anybody has agreed to.
+		var named: Dictionary = eye.who(eye.agreed_to())
+		var limited := named.keys().filter(func(id): return named[id].limits != "")
+		as_who = limited[0] if not limited.is_empty() else named.keys()[0]
+		may = named[as_who].parts if not limited.is_empty() else may
+	var why_: String = eye.why_not(here)
+	why_ = _other_limits(as_who) if why_ == "" else why_
+	return {"why": why_, "seat": seat_of(as_who), "may": may, "of_role": may if in_place else _own_eye(seat_of(who)) if others_too else [], "can_ask": eye.in_match() in ["", "off"], "can_ask_more": eye.in_match() == "on"}
+
+
+# "" if the limits that count for them now are the ones that everybody agreed to.
+func _other_limits(id: int) -> String:
+	var agreed: Dictionary = eye.who(eye.agreed_to())
+	return "" if not agreed.has(id) or agreed[id].limits == _limits_of(id).get("print", "") else "Its limits aren't the ones that everybody agreed to."
 
 
 ## Whether this match has it now, whoever it is that uses it.
@@ -1014,7 +1050,7 @@ func _who_in_view() -> Array:
 		var side: String = named.get(id, {}).get("side", "")
 		var plays: Dictionary = _host_plays() if id == lobby.host() else {"how": "against" if side != "" else "above" if seat_of(id) == "" and not _roles.is_empty() or cast.is_above(seat_of(id)) else "with", "side_name": parcels.shown(side.capitalize(), 30)}
 		out.append({"number": number_of(id), "name": name_of(id), "me": id == lobby.me(), "host": id == lobby.host(), "on": counts.has(id) and not id in off, "named": named.has(id),
-			"parts": named.get(id, {}).get("parts", []), "how": plays.how, "side_name": plays.side_name, "role": _role_name(seat_of(id)) if seat_of(id) != "" else ""})
+			"parts": named.get(id, {}).get("parts", []), "limits": _limits_in_words(id, named.get(id, {})), "how": plays.how, "side_name": plays.side_name, "role": _role_name(seat_of(id)) if seat_of(id) != "" else ""})
 	return out
 
 

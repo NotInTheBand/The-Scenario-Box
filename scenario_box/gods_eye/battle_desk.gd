@@ -20,6 +20,7 @@ var name_of: Callable                     # (who) -> name. This and the next two
 var is_leader: Callable                   # (who) -> bool: decides what only one may, as the host of a match
 var seat_of_person: Callable              # (who) -> seat, for everybody but OWN
 var by_number := func(_number: int): return null                 # a number that is the same on every computer -> the man or vehicle
+var waits := func(_who: int): return false                         # whether what somebody led still waits for them, because their line has only just dropped (absent.gd)
 var clean := func(text: String, most: int) -> String: return text.left(most)      # parcel.shown
 
 var _actions: GDScript
@@ -259,6 +260,9 @@ func look_at_rights() -> void:
 			continue
 		if who != OWN:                       # the mode sees to that itself
 			go_out(who, str(may.get("why", "")))
+			if waits.call(who):              # they may be back in a moment. If not, `lost` comes.
+				_without.erase(who)
+				continue
 		_without[who] = _without.get(who, 0) + 1
 		if _without[who] >= 3:
 			_without.erase(who)

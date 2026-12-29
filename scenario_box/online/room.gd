@@ -1099,6 +1099,12 @@ func names() -> Dictionary:
 	return out
 
 
+## 0 for a number that nobody has.
+func id_of(number: int) -> int:
+	var id = _numbers.find_key(number)
+	return id if id != null else 0
+
+
 # The window never sees a Steam number. This one stays with a person, so that a click never means somebody else.
 func number_of(id: int) -> int:
 	if not _numbers.has(id):

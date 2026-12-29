@@ -970,7 +970,7 @@ func show(message: Dictionary) -> bool:
 		"eye":
 			_eye.show_sign(message.get("on") == true, message.get("names", []))
 		"eye_heard":
-			tell_briefly(look.say("eye_sign.heard", {"host": host_name()}))
+			tell_briefly(look.say("eye_sign.heard", {"host": look.plain(message.name, 40) if message.get("name") is String else host_name()}))
 		"eye_led":
 			tell_briefly(look.say("eye_sign.quiet" if message.get("quiet") == true else "eye_sign.led", {"host": host_name()}), 8.0)
 		"end":
@@ -999,6 +999,17 @@ func offer_eye(why: String) -> void:
 	if _eye != null:
 		_eye.key_name = eye_key
 		_eye.offer(why)
+
+
+## Who hears it when this player calls: names.
+func who_hears() -> String:
+	return _eye.who_hears() if _eye != null else ""
+
+
+## This player has opened it in somebody else's match.
+func eye_opened() -> void:
+	if _eye != null:
+		_eye.opened()
 
 
 ## Who has it in this match: for the host to change, for the others what they agreed to.

@@ -1899,6 +1899,7 @@
   "together.above.wins": "You don't win or lose. Make it a good battle for the others.",
   "together.above.yours": "You will have Gods Eye View in this battle. It opens by itself when the battle begins.",
   "together.above.yours.team": "You will have Gods Eye View in this battle, beside your own team. {key} opens it.",
+  "together.above.you_can": "During the battle you can change it from above, and see everybody:",
   "together.above.first": "New to it? Start any scenario alone and press {key}: nobody is watching there.",
   "together.above.free": "The only free role is {role}, who leads no soldiers and changes the battle from above. Take it if you like, or watch.",
   "together.above.no": "Not everybody wants Gods Eye View in this match. As {role} you could only watch. Take another role if you like.",

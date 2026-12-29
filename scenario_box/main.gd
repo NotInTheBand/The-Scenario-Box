@@ -529,6 +529,7 @@ func _add_far_eye() -> void:
 		return
 	far_eye.log_line.connect(_note)
 	far_eye.told.connect(screen.show_message)
+	far_eye.showed.connect(func(on: bool) -> void: if on: screens.eye_opened())
 	online.joining.add(self)
 
 
@@ -1482,6 +1483,8 @@ func _told(message: Dictionary) -> void:
 		_to_above = not _playing.has("guest") and role.has("gods_eye") and role.get("side", "") == ""
 	if message.m == "end" and _was_helped():
 		message = message.merged({"helped": true})
+		if online != null and online.is_playing() and not online.helped_by().is_empty():
+			message["helped_by"] = online.helped_by()
 	if not online.pass_on(message, str(_playing.get("seat", "")), battle.scenario().get("seats", {})):
 		return
 	if not screens.show(message.merged(own)) and not _unknown.has(message.m):
@@ -1781,7 +1784,7 @@ func _said_online(message: Dictionary) -> bool:
 func _call_host() -> void:
 	var looks: Dictionary = _part("game/aside.gd").looks_now(battle.field.game())
 	var wait: int = online.eye.call_host([snappedf(looks.at.x, 1.0), snappedf(looks.at.y, 1.0)] if looks.has("at") else [])
-	screens.tell_briefly(screens.look.say("eye_sign.called" if wait == 0 else "eye_sign.called_just_now", {"host": screens.host_name(), "seconds": str(wait)}))
+	screens.tell_briefly(screens.look.say("eye_sign.called" if wait == 0 else "eye_sign.called_just_now", {"host": screens.who_hears(), "seconds": str(wait)}))
 
 
 # The page of a mod on Nexus Mods, if the manager noted it. 0 if not.

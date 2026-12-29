@@ -100,6 +100,19 @@ func news(eye: Dictionary, is_host: bool) -> void:
 		_say(look.say("eye.got" if _has else "eye.lost" if eye.in_match == "on" else "eye.lost.yes", {"who": host, "key": key_name}), look.GOOD if _has else look.WARN)
 
 
+## They have opened it, so nobody has to tell them any more that they can.
+func opened() -> void:
+	if _state == "note" and _has:
+		_state = ""
+		_fill()
+
+
+## Who hears a call: everybody who has the mode, or the host.
+func who_hears() -> String:
+	var them: Array = _now.get("who", []).filter(func(w): return w.on and not w.me)
+	return ", ".join(them.map(func(w): return look.plain(w.name, 40))) if them.size() in [1, 2] else host
+
+
 # Those who would have it now and didn't before.
 func _new_ones(eye: Dictionary) -> Array:
 	return eye.get("who", []).filter(func(w): return w.named and not w.on) if eye.get("more", false) else []
@@ -211,7 +224,7 @@ func _fill(text := "", tone := Color.TRANSPARENT, eye := {}) -> void:
 				_answers(all, [["eye_yes", look.say("eye_sign.yes", {"key": key_name}), {"m": "eye_answer", "yes": true}], ["eye_no", look.say("eye_sign.no", {"key": key_name}), {"m": "eye_answer", "yes": false}]])
 			"mine":
 				all.add_child(look.paragraph(look.say("eye_sign.they_agreed" if they else "eye_sign.agreed", {"host": host, "names": ", ".join(_now.get("who", []).filter(func(w): return w.on).map(func(w): return look.plain(w.name, 40)))}), 6, 15, look.INK))
-				_answers(all, [["eye_call", look.say("eye_sign.call", {"host": host, "key": key_name}), {"m": "eye_call"}], ["eye_keep", look.say("eye_sign.keep"), {}], ["eye_no", look.say("eye_sign.take_back", {"key": key_name}), {"m": "eye_answer", "yes": false}]])
+				_answers(all, [["eye_call", look.say("eye_sign.call", {"host": who_hears(), "key": key_name}), {"m": "eye_call"}], ["eye_keep", look.say("eye_sign.keep"), {}], ["eye_no", look.say("eye_sign.take_back", {"key": key_name}), {"m": "eye_answer", "yes": false}]])
 			"again":
 				all.add_child(look.paragraph(look.say("eye_sign.they_taken_back" if they else "eye_sign.taken_back", {"host": host, "key": key_name}), 6, 15, look.INK))
 				_answers(all, [["eye_yes", look.say("eye_sign.again", {"key": key_name}), {"m": "eye_answer", "yes": true}], ["eye_keep", look.say("eye_sign.keep"), {}]])

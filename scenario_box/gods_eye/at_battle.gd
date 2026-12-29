@@ -6,6 +6,7 @@ extends RefCounted
 var _mode                            # gods_eye/mode.gd
 var _desk
 var _pieces: GDScript
+var _going := -1                     # says right now that they leave by their own will
 var _absent                          # absent.gd: how long somebody who dropped out is waited for
 var _clock := 0.0                    # of the battle, at the last frame
 var _way                             # way_battle.gd
@@ -32,7 +33,8 @@ func battle_begins(way, _scenario: Dictionary) -> void:
 	_way = way
 	_absent.begin()
 	_clock = _mode.battle.time()
-	way.went.connect(_absent.went)
+	way.left.connect(_left)
+	way.went.connect(_went)
 	way.came.connect(_absent.came)
 	_desk.by_number = func(number: int): return way.wire.unit(number) if way.wire != null else null
 	way.door("eye", _hear)
@@ -43,7 +45,8 @@ func battle_begins(way, _scenario: Dictionary) -> void:
 
 func battle_ends() -> void:
 	_desk.all_out()
-	_way.went.disconnect(_absent.went)
+	_way.left.disconnect(_left)
+	_way.went.disconnect(_went)
 	_way.came.disconnect(_absent.came)
 	_way = null
 
@@ -107,6 +110,16 @@ func _mine(who: Dictionary) -> Dictionary:
 func _told(who: int, message: Dictionary) -> void:
 	if _way != null:
 		_way.tell(who, "eye." + str(message.m), message)
+
+
+func _left(who: int) -> void:
+	_going = who
+
+
+# Whoever only dropped out is waited for.
+func _went(who: int) -> void:
+	_absent.went(who, who == _going)
+	_going = -1
 
 
 func _lost(who: int) -> void:

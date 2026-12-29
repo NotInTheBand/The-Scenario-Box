@@ -111,6 +111,8 @@ Built in December 2026 behind `ON` in `online/way_switch.gd`, which is off. Whil
 - **A role without a side** looks on from above. The game still needs a side for them: `team_to_watch` in `cast.gd` picks one on which somebody plays. Such a role is never handed out by itself. A player takes it, or the host gives it, and it doesn't turn when sides swap.
 - `rights.now(who)` answers for one person at that moment. `who` is the number that the way between the computers gives a person, 0 for whoever sits at the battle's own window. `person_of` in `online.gd` turns it into the person as the lobby knows them. A number that nobody has gets nothing.
 - The sign at the top names those who are up there, if it isn't the host alone (`names` in the message `eye`).
+- **A call** goes to everybody who has it. Whoever goes there first takes it (`take_call`, with their name), it leaves the list for all, and the player reads who is having a look (`name` in `eye_heard`).
+- When the host takes it from somebody, `online.gd` tells the battle's desk (`lost`), so their view closes at once and what they led goes back. `helped_by()` has the names for the closing screen.
 
 The marks can be written by whoever they belong to, so a changed Box of a host can use it without asking, just as a changed game could. The question is for honest people.
 

@@ -157,7 +157,7 @@ static func mistakes(plan: Dictionary, scenarios: Dictionary, everybody := {}) -
 			wrong.append("answers: the answer to \"%s\" is a number, from 1." % str(n))
 	var expect: Dictionary = plan.get("expect", {})
 	for key in expect:
-		if not key in ["ending", "ran", "never", "within", "done", "failed", "winner", "remember", "note"]:
+		if not key in ["ending", "ran", "never", "within", "done", "failed", "achieved", "winner", "remember", "note"]:
 			wrong.append("expect: \"%s\" isn't known here." % str(key))
 	if expect.has("winner") and not (expect.winner is String and (expect.winner == "nobody" or s_.get("sides", {}).has(expect.winner))):
 		wrong.append("expect: \"winner\" is a side, or \"nobody\".")
@@ -165,8 +165,8 @@ static func mistakes(plan: Dictionary, scenarios: Dictionary, everybody := {}) -
 		wrong.append("expect: \"remember\" has entries with names, inside { }.")
 	if expect.has("within") and not is_time.call(expect.within):
 		wrong.append("expect: \"within\" is a time.")
-	for key in ["ran", "never", "done", "failed"]:
-		var among := "events" if key in ["ran", "never"] else "goals"
+	for key in ["ran", "never", "done", "failed", "achieved"]:
+		var among := "events" if key in ["ran", "never"] else "achievements" if key == "achieved" else "goals"
 		if expect.has(key) and not expect[key] is Array:
 			wrong.append("expect: \"%s\" is a list." % key)
 			continue
@@ -995,6 +995,8 @@ func _show(m: Dictionary, answers: Dictionary, look_up: Callable) -> void:
 			if not now in _shown:
 				_shown.append(now)
 				_tell("GOAL%s %s: %s" % [_for_whom(m), m.state, words.call(m.text)], {"goal": m.goal, "state": m.state})
+		"achievement":
+			_tell("ACHIEVEMENT%s  %s%s" % ["" if m["for"] == "everyone" else " for " + m["for"], words.call(m.text), "  /  " + words.call(m.sub) if m.has("sub") else ""], {"does": {"award": m.achievement, "text": words.call(m.text)}})
 		"counter":
 			var now := [m.counter, m.state]
 			_shown = _shown.filter(func(x): return x[0] != m.counter or x[1] == m.state)
@@ -1106,6 +1108,9 @@ func _compare(report: Dictionary, expect: Dictionary) -> Array:
 		for n in expect.get(state, []):
 			if report.goals.get(n) != state:
 				wrong.append("The goal \"%s\" should be %s, and is: %s." % [n, state, report.goals.get(n)])
+	for n in expect.get("achieved", []):
+		if not n in report.achieved:
+			wrong.append("The achievement \"%s\" should be earned, and isn't." % n)
 	if expect.has("within") and report.seconds > _seconds(expect.within):
 		wrong.append("It should be over within %s, and took %d seconds." % [expect.within, report.seconds])
 	for x in report.expected:

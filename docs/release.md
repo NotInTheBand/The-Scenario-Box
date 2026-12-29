@@ -38,6 +38,7 @@ The order: a version of our mod manager with the page for Radio comes before the
 
 - [ ] Each one starts, shows what it is there for, and comes to an end without a fault. Three were played to an end on December 27, as they were that day: *The Quiet Road*, *The Sallow Bridge* and *One More Trip*. The seven of `seven_more` started on December 28 and ran for a minute each, but nobody has played them to an end.
 - [x] The way from a won mission to the next one of the campaign (December 27).
+- [ ] An achievement is shown when it is earned, stands on the closing screen, and is still there on the Scenarios page after the game was closed. Built on December 29, never seen in the game. No Demo Mission has one yet.
 - [ ] Save in the middle and go on, with goals and talks as they were. Save a second time beside the first, and go on with each of them from the mission's page and from "Your saves". A program saved and went on several times on December 28, and the story went on. The two pages were not part of that.
 - [ ] Two faults of December 24 were mended and have to be seen gone: countdowns ran out too early from the second battle on, and W, A, S, D, Q and E moved the camera behind the briefing.
 - [x] "Start over" gives the same mission once more, and so does its fresh map (December 28).
@@ -93,6 +94,8 @@ These need a second person with a PC and a Steam account of their own, so they s
 ### The release
 
 - [ ] Dismount is out, in a version with `door.gd`, and its address stands in `PAGE` in `scenario_box/game/dismount.gd`, in `README.md`, `README-players.txt` and on the page on Nexus Mods. Our mod manager reads `requires` in `mod.json` as needed, so it has to be able to say where Dismount is.
+- [ ] `scenario_box/mod.json` says where the mods it needs are, for our mod manager from 0.6.3 on: under `needed_mods`, the page number of Dismount and of Defilade - Radio on Nexus Mods (`"page": 123`), and as `version` the oldest one the Box works with. The format is in `docs/needed-mods.md` of the manager. Until the page is in there, players get a search for the name. Radio's entry comes with its line in `requires`.
+- [ ] A mission that "Publish" packs says the same about The Scenario Box, with `BOX_PAGE`, in `pages` of its `pack.json` or in `needed_mods` of its `mod.json`. Otherwise the manager only offers a search for the Box.
 - [ ] With Dismount in the game: in a mission with the switch on (*Cold Engine*) its window opens and lets a man out, in one with the switch off neither window nor key does anything, and after the mission it works in a normal battle as before. Once without Dismount: the line above the list, its steps, and the line on the briefing. Tried outside the game only (December 29).
 - [ ] The notice "The Scenario Box needs Defilade - Radio and Dismount" stands in a box near the top of `README.md`, `README-players.txt` and the page on Nexus Mods (the user's wish, December 28), without "isn't out yet" and without the line about test copies.
 - [ ] Defilade - Radio is finished, tried in the game, and goes out together with the Box. `README.md`, `README-players.txt`, the page on Nexus Mods and the pages that "Publish" writes for makers name it as needed, with its address.

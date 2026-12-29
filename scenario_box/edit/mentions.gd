@@ -14,6 +14,7 @@ const FIELDS := {
 	"goals": {"after": "goal", "heard_by": "hearer", "side": "side", "place": "place", "group": "group_or_side", "person": "person", "text": "text"},
 	"talks": {"heard_by": "hearer"},
 	"endings": {"side": "side", "title": "text", "text": "text"},
+	"achievements": {"goal": "goal", "ending": "ending", "title": "text", "about": "text"},
 	"people": {"side": "side", "if_dead": "person", "class": "unit"},
 	"unit_types": {"from": "unit"},
 	"posts": {"side": "side", "held_by": "person", "leads": "group"},
@@ -24,7 +25,7 @@ const FIELDS := {
 ## The same for a dry run, which lies in a file of its own.
 const IN_DRY_RUN := {"kill": ["groups"], "put": ["groups"], "walk": ["groups"], "to": ["places", "groups"], "place": ["places"], "notice": ["groups"], "what": ["groups"], "die": ["people"],
 	"wound": ["people"], "capture": ["people", "groups"], "shoot_at": ["people", "groups"], "call": ["events"], "run_low": ["people", "groups"], "ruin": ["places"]}
-const EXPECTED := {"ending": "endings", "ran": "events", "never": "events", "done": "goals", "failed": "goals", "winner": "sides"}
+const EXPECTED := {"ending": "endings", "ran": "events", "never": "events", "done": "goals", "failed": "goals", "winner": "sides", "achieved": "achievements"}
 const LINE := {"who": "person", "say": "text", "look": "place", "from": "place", "to": "place", "at": "place"}
 const MOST_DEEP := 24
 

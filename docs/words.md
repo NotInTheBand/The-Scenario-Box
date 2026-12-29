@@ -1611,6 +1611,22 @@ Takes away a goal that no longer matters. It counts neither as done nor as faile
 drop("warn_hale")
 ```
 
+#### `award`
+
+Players earn an achievement. Does nothing for those who have it from this battle already. `within`, `level` and `lost_at_most` of the achievement count here, too.
+
+| | What goes in | Meaning |
+| --- | --- | --- |
+| `award` | achievement | The achievement. |
+| `to`? | hearer | Who earns it. Left out: everybody. |
+
+```json
+{"award": "old_well"}
+```
+```lua
+award("old_well")
+```
+
 ### Switches
 
 #### `countdown`
@@ -1730,6 +1746,7 @@ What goes into a field.
 | value | The name of a switch, number or word, from `values` or the campaign's `remember`. |
 | event | The name of an event. |
 | goal | The name of a goal. |
+| achievement | The name of one of `achievements`. |
 | talk | The name of a talk. |
 | seat | The name of a seat, from `seats`. Roles are seats, too. |
 | stage | One of `stages`. |
@@ -1834,6 +1851,25 @@ In `seats` of a scenario. A seat is a role that a player takes in the lobby: a c
 
 ```json
 {"riker": {"side": "west", "name": "Commander Riker", "kind": "Character", "about": "He held this ridge last winter and lost it.", "troops": "Two rifle squads and what he brings", "strong": "Holding ground", "weak": "Armour", "if_empty": "ai", "choices": {"brings": {"name": "Riker brings", "value": "brings", "of": {"medic": {"name": "A second medic"}, "engineers": {"name": "Engineers", "about": "They clear wire and mines."}}}}}}
+```
+
+## Achievements
+
+In `achievements` of a scenario. Extras for players to collect, earned by a goal, an ending or the step `award`. They decide nothing and aren't Steam's.
+
+| Field | What goes in | Meaning |
+| --- | --- | --- |
+| `title` | text | What it is called. |
+| `about` | text | What to do for it, in one sentence. |
+| `secret` | yes no, usually `false` | Until somebody has it, the Scenarios page only says that there is a secret one. |
+| `goal` | goal | Earned when this goal is done, by the side whose goal it is. |
+| `ending` | ending | Earned with this ending. `won` is every ending that is won, `lost` every one that is lost. |
+| `within` | time | Only if it happens within this time of the battle. |
+| `level` | `easy` or `normal` or `hard` | Only on this difficulty or a harder one. |
+| `lost_at_most` | number | Only if the side has lost no more men than this until then. |
+
+```json
+{"clean_hands": {"title": "@bridge.all_home", "about": "@bridge.all_home_how", "ending": "won", "lost_at_most": 0}, "old_well": {"title": "@bridge.well", "about": "@bridge.well_how", "secret": true}}
 ```
 
 ## Posts
@@ -2229,6 +2265,7 @@ A scenario from a stranger mustn't freeze the game, so there are upper limits.
 | sum letters | 1000 |
 | people on field | 40 |
 | posts | 20 |
+| achievements | 50 |
 | people in post | 6 |
 | desk positions | 2000 |
 | unit types | 60 |

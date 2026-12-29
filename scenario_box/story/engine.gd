@@ -3557,7 +3557,7 @@ func _may_be(can: Dictionary, c: Dictionary) -> bool:
 	if c.has("called"):
 		return _m.seats.values().has("player")
 	if c.has("chance"):                  # asking for real would throw the dice
-		return c.chance > 0
+		return not _is_fixed(c) or c.chance > 0
 	if c.has("not") or not _is_fixed(c) or _judge(c, {})[0]:
 		return true
 	if c.has("after"):

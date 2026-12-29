@@ -4345,3 +4345,14 @@ func test_men_without_a_role_keep_players_in_the_battle() -> void:
 	var allies := play({"groups": {"more": more.merged({"owner": "story"}), "late": more.merged({"owner": "story", "waits": true})}, "events": {"e": {"when": {"after": "5:00"}, "do": [{"send": "late"}]}}}).run(5)
 	allies.f.men("us", 0)
 	same(allies.run(15).shown("end").map(func(m): return m.ending), ["lost"], "only the story's men are left")
+
+
+## A chance may be a sum. Whether it can still come true is asked without working it out.
+func test_a_chance_that_is_a_sum_can_still_come() -> void:
+	var p := play({"groups": {"late": {"side": "west", "units": ["rifles"], "at": "farm", "waits": true, "seat": "one"}}, "values": {"luck": {"type": "number", "start": 5}},
+		"events": {"help": {"when": {"all": [{"after": "0:40"}, {"chance": "=luck * 20"}]}, "do": [{"send": "late"}]}}})
+	p.f.men("us", 0)
+	p.f.men("more", 0)
+	check(not p.run(39).e.ended(), "somebody may still come")
+	p.run(5)
+	same(p.orders("send").size(), 1, "and they do")

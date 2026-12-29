@@ -1493,12 +1493,10 @@ func _role_from_above() -> void:
 	screens.close_page()
 	var data := {title = "The Crossing", sides = {west = {led_by = "players", name = "The Watch"}, east = {led_by = "players"}}, seats = {first = {side = "west", name = "One"}, god = {side = "", name = "Game master", gods_eye = "yes"}},
 		goals = {take = {side = "west", text = "Take the bridge"}, keep = {side = "east", text = "Keep the bridge"}}}
-	for x in [[{west = "won", east = "lost"}, "The Watch"], [{}, screens.look.say("end.players_won")]]:
-		screens.begin_scenario({data = data, people = {}, seat = "god", alone = true})
-		screens.show({m = "end", t = 412, result = "won", ending = "won", seconds = 412, goals = {take = "done", keep = "failed"}, results = x[0]})
-		await _wait(2.6)
-		_check("from above it is only over", screens._ending.ending.result == "over" and _reads(words["end.battle_over"]) and x[1] in screens._ending.ending.why)
-		await _shot("20-end-only-from-above-%d" % x[0].size())
+	for seat in ["god", "first"]:
+		screens.begin_scenario({data = data, people = {}, seat = seat, alone = true})
+		screens.show({m = "sign", who = "ben", name = "Ben", on = true, to = "east"})
+		_check("signs of the other side, as %s" % seat, screens._signs._signs.is_empty() == (seat == "first"))
 		screens.end_scenario()
 
 

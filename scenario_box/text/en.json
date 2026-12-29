@@ -1802,6 +1802,7 @@
   "together.person.no": "Doesn't want the scenario",
   "together.person.refused": "The scenario didn't work",
   "together.person.missing": "Doesn't have the scenario",
+  "together.travels": "On the way to {title}. It begins by itself once everybody is back, after a minute at the latest. Everybody keeps their role.",
   "together.door": "This lobby has a password. The game's own page asks for it. Afterwards, Scenarios in the main menu leads back to this lobby.",
   "together.question.offered": "Get this scenario?",
   "together.question.checking": "Checking the scenario",

@@ -567,6 +567,7 @@ func _look_at_roles() -> void:
 		cast.look(wishes, lobby.me(), _age)
 		_write_roles()
 		eye.give_to(_who_has_eye(), _host_plays().side)
+		lobby.set_mark("sbx_trip", "1" if _goes_on() else "")
 		return
 	cast.others_above = others_too
 	cast.by_host = lobby.mark("sbx_pick") == "host"
@@ -582,6 +583,11 @@ func _look_at_roles() -> void:
 		_moved = mine if _was[0] != "" and not (_chose and wished == mine) else ""
 		_chose = _chose and wished != mine
 	_was = [mine, kept]
+
+
+# Whether this match is on its way to the next map. The part for that (`travel`) comes with the door for mods.
+func _goes_on() -> bool:
+	return has_method("is_travelling") and call("is_travelling")
 
 
 func _write_roles() -> void:
@@ -1049,7 +1055,7 @@ func view() -> Dictionary:
 	if role == "":
 		return {}
 	var out := {"role": role, "title": parcels.shown(lobby.mark("sbx_title"), 80), "about": "", "can_brief": false, "invited": lobby.mark("sbx_open") == "invited",
-		"people": [], "seats": [], "lines": [], "advice": [], "question": {}, "door": lobby.at_the_door(), "running": running, "can_go_in": can_go_in(), "state": lobby.state(),
+		"people": [], "seats": [], "lines": [], "advice": [], "question": {}, "door": lobby.at_the_door(), "running": running, "can_go_in": can_go_in(), "state": lobby.state(), "travels": _goes_on() if role == "host" else lobby.mark("sbx_trip") == "1",
 		"ready": _ready, "can_media": false, "can_remove": role == "host" and not running and lobby.can_remove(), "mods": _mods_view(), "print": lobby.mark("sbx_print"), "saved": {}}
 	var time := _seconds(lobby.mark("sbx_saved"))
 	if time >= 0:

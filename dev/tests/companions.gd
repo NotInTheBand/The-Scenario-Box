@@ -33,6 +33,7 @@ class Battle extends Node:
 	func _units(n: String) -> Array: return _groups[n].men + _groups[n].vehicles
 	func time() -> float: return 12.0
 	func may_save() -> bool: return saving
+	func why_not_to(scenario: String) -> String: return "" if scenario == "map_2" else "There is no such map."
 
 ## A mod that plays along.
 class Friend extends RefCounted:
@@ -320,6 +321,123 @@ func test_talking() -> void:
 	check(not box.send("zoo", 0, x) and not box.can_talk("zoo"), "switched off")
 	box.close()
 	check(not box.send("zoo", 0, x) and box.players("zoo") == [], "closed")
+
+
+## A mod with a half in the window and one in the battle.
+class Halves extends RefCounted:
+	var box
+	var back := []
+	var apart: Variant = true
+	func can_be_apart() -> Variant: return apart
+	func battle_ready(_about: Dictionary) -> String:
+		box.put_board("dead_end", "bags", {"from": func(who): return {"mine": {"seat": who.seat}}})
+		return ""
+	func asked(who: Dictionary, verb: String, _with: Dictionary, _ticket: Dictionary) -> Variant:
+		return {"ok": true, "verb": verb, "seat": who.seat}
+	func heard(what: String, with: Dictionary) -> void: back.append([what, with])
+	func window_save() -> Variant: return {"page": 3.5}
+	func window_back(kept: Dictionary) -> void: back.append(["back", kept])
+
+
+func test_window_and_battle() -> void:
+	var mod := Halves.new()
+	mod.box = box
+	box.join("dead_end", mod)
+	var s := {"with_mods": {"dead_end": {}}}
+	var got := []
+	check(not box.has_way() and not box.put_board("dead_end", "x", {}) and box.board("dead_end", "x") == {} and await box.window_parts() == {}, "without a way nothing happens")
+	box.ask("dead_end", "buy", {}, func(a): got.append(a))
+	check(got.is_empty(), "no answer in the middle")
+	await process_frame
+	check(got.size() == 1 and got[0].code == "no_door", "but a no")
+	var line = load(HOME + "online/way_line.gd")
+	var end = load(HOME + "online/way_battle.gd").new()
+	end.line_script = line
+	end.who_is = func(_id, _own): return {"seat": "medic", "side": "blue", "name": "Kim", "leader": true}
+	end.begin()
+	var window = load(HOME + "online/way_window.gd").new()
+	window.line_script = line
+	window.begin(end)
+	var way = load(HOME + "game/mod_way.gd").new()
+	way.battle = end
+	way.window = window
+	way.object_of = box.taking_part
+	way.why_not = saves.why_not_plain
+	box.way = way
+	var go := func() -> void:
+		for i in 20:
+			end.tick(0.05); window.tick(0.05); way.tick(0.05)
+	check(await box.ready(s, {}, {}, {"medic": {"dead_end": {"page": 2.5}}, "scout": {"dead_end": {"page": 9}}}) == "", "ready")
+	box.want("dead_end", "bags")
+	box.ask("dead_end", "buy", {}, func(a): got.append(a))
+	go.call()
+	check(got.size() == 2 and got[1] == {"ok": true, "verb": "buy", "seat": "medic"}, "asked and answered")
+	check(box.board("dead_end", "bags") == {"mine": {"seat": "medic"}}, "a board from battle_ready")
+	check(mod.back == [["back", {"page": 2.5}]], "the window gets back its own part, once: %s" % [mod.back])
+	box.tell_all("dead_end", {"seat": "medic"}, "sold", {"n": 1.5})
+	go.call()
+	check(mod.back[-1] == ["sold", {"n": 1.5}], "news")
+	go.call_deferred()
+	var parts: Dictionary = await box.window_parts()
+	check(parts == {"medic": {"dead_end": {"page": 3.5}}, "scout": {"dead_end": {"page": 9}}}, "for the save, and who isn't there keeps theirs: %s" % [parts])
+	box.left()
+	box.ask("dead_end", "buy", {}, func(a): got.append(a))
+	go.call()
+	check(got.size() == 3 and got[2].code == "over", "after the battle")
+	check(box.who_needs_one_program(s) == "" and box.who_needs_one_program({}) == "", "it can be apart")
+	for x in [false, "yes", null, 1]:
+		mod.apart = x
+		check(box.who_needs_one_program(s) == "dead_end", "only a clear yes counts")
+	box.join("dead_end2", Friend.new())
+	check(box.who_needs_one_program({"with_mods": {"dead_end2": {}}}) == "dead_end2" and box.who_needs_one_program({"with_mods": {"gone": {}}}) == "gone", "whoever says nothing stays in one program")
+	box.close()
+	check(box.way == null, "closed")
+	mod.box = null
+	window.end()
+	end.end()
+
+
+func test_travelling() -> void:
+	var friend := Friend.new()
+	var other := Friend.new()
+	var s := {"with_mods": {"dead_end": {}, "quiet": {}}}
+	box.join("dead_end", friend)
+	box.join("quiet", other)
+	var went := []
+	box.wants_to_go.connect(func(to): went.append(to))
+	check(box.travel("dead_end", "map_2") != "", "not without a battle")
+	battle._engine = RefCounted.new()
+	check(box.travel("dead_end", "map_2") != "", "nor before it is ready")
+	check(await box.ready(s, {"carried": {"dead_end": {"echo": ["door"]}}}) == "", "ready")
+	check(friend.heard[-1][1].carried == {"echo": ["door"]} and other.heard[-1][1].carried == {}, "each gets its own from the map before")
+	check(box.travel("nobody", "map_2") != "" and box.travel("dead_end", "map_9") == "There is no such map." and box.travel("dead_end", "map_2", {"x": friend}) != "" and went.is_empty(), "what doesn't work")
+	var carry := {"echo": ["door", "car"]}
+	check(box.travel("dead_end", "map_2", carry) == "", "on the way")
+	check(went == [{"scenario": "map_2", "carry": {"dead_end": {"echo": ["door", "car"]}}, "windows": {}}], "what goes along: %s" % [went])
+	carry.echo.clear()
+	check(went[0].carry.dead_end.echo.size() == 2, "a copy")
+	check(box.travel("quiet", "map_2") != "", "only once")
+	box.left()
+	await box.ready(s, {})
+	check(box.travel("quiet", "map_2") == "" and went.size() == 2, "and from there again")
+
+
+func test_what_goes_along_in_a_save() -> void:
+	var one := story()
+	one.start["carry"] = {"dead_end": {"echo": [1, 2]}}
+	check(saves.write_notes(one, "0123456789abcdef") == "", "written")
+	check(saves.read_notes("0123456789abcdef").start.carry == {"dead_end": {"echo": [1, 2]}}, "read")
+	check(not FileAccess.get_file_as_string(HERE + "/0123456789abcdef.json").contains("echo"), "the page's note does without it")
+	one.start["carry"] = {"dead_end": 5}
+	saves.write_notes(one, "0123456789abcdef")
+	check(saves.read_notes("0123456789abcdef") == {}, "damaged")
+
+
+func test_windows_in_a_save() -> void:
+	var seats := {"medic": {}, "scout": {}, "lead": {}}
+	check(saves.windows_of({}, seats) == {} and saves.windows_of({"windows": 5}, seats) == {}, "older and damaged saves")
+	check(saves.windows_of({"windows": {"medic": {"a": {"x": 1}}, "scout": {"a": 3}, 4: {}, "lead": [], "gone": {"a": {}}}}, seats) == {"medic": {"a": {"x": 1}}}, "only what is whole, and only roles that there are")
+	check(saves.windows_of({"windows": {"medic": {"a": {"x": "x".repeat(600000)}}, "scout": {"a": {"x": "x".repeat(600000)}}}}, seats).keys() == ["medic"], "one limit for all together")
 
 
 func test_the_checker() -> void:

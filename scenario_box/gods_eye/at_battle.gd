@@ -126,7 +126,7 @@ func _cut(picture: Dictionary) -> Dictionary:
 		if needs:
 			needed.append(n)
 	picture.groups = new
-	var out: Dictionary = _pieces.cut(picture, {"ids": ids, "needed": needed, "number_of": _number})
+	var out: Dictionary = _pieces.cut(picture, {"ids": ids, "needed": needed, "number_of": _number}.merged(_pieces.of_story(_mode.story)))
 	var entries := {}
 	for n in all:
 		entries[n] = [all[n], n in needed, out["groups." + n], now + ANEW + randi() % ANEW] if new.has(n) else _entries[n]

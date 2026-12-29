@@ -12,6 +12,7 @@ const MOST := 900                    # letters of a mark that are read
 const MOST_PEOPLE := 10              # who can have it
 const LONG := 100                    # letters of a question that are kept as they are among the old ones
 const AGAIN := 120.0                 # seconds until the host may ask once more in the same battle
+const SOON := 5.0                    # the same after everybody said yes
 const TIMES := 3                     # how often the host may ask in one battle, without what everybody agreed to
 const COMMANDER := "commander"       # an AI program of the host's leads, too. Never part of "all of it": the host switches it on by itself
 const COMMANDER_NEEDS := ["units", "control"]
@@ -77,7 +78,7 @@ func sets_out() -> void:
 	_on_the_way = in_match() == ""
 
 
-## Everybody has their role again. If the same people would have the same as before, word for word, everybody has agreed to that
+## Everybody has their role again. If the same people would have the same as before, word for word, or fewer of them, everybody has agreed to that
 ## already, and what they said goes on counting. Otherwise it's a new question.
 func arrives() -> void:
 	if not _on_the_way:
@@ -447,8 +448,8 @@ func look(here: Dictionary) -> void:
 		return
 	elif here.keys().all(func(id): return answer_of(id) == "yes"):
 		refused_by = []
-		# Both limits are there so that nobody is pestered. Nobody was, so the host can name a friend right away.
-		_wait = 0.0
+		# Both limits are there so that nobody is pestered. Nobody was, so the host can name a friend soon.
+		_wait = SOON
 		_asked = maxi(_asked - 1, 0)
 		lobby.set_mark("sbx_eye_on", "1")      # before the old question goes, or the others would have nothing for a moment
 		_forget_before()

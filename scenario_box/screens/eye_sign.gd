@@ -10,6 +10,7 @@ signal grown(high: float)
 
 const TOP := 108.0
 const PANEL_WIDE := 316.0            # `WIDE` in gods_eye/desk.gd
+const READ_FIRST := 1000             # milliseconds in which a question takes no answer, so that no press meant for something else counts
 const STAY := 10.0                   # seconds for what only has to be read
 
 var look: RefCounted
@@ -30,6 +31,7 @@ var _turn := 0
 var _commander := false              # the host has asked whether an AI may command
 var _asked := {}                     # what the lobby said about it as it was put on the screen
 var _had := false                    # they have agreed to what this battle has, or had
+var _asked_at := 0                   # when the question came, in milliseconds
 var _took_back := false              # they have taken it back since, and can give it again
 var _agreed := false                 # this player has said yes, and the match has it
 var _above := false                  # the panels of Gods Eye View are open in this window
@@ -97,6 +99,7 @@ func news(eye: Dictionary, is_host: bool) -> void:
 	if eye.in_match == "asked" and eye.mine == "":
 		if _state != "asked":
 			_state = "asked"
+			_asked_at = Time.get_ticks_msec()
 			_fill("", Color.TRANSPARENT, eye)
 	elif _state == "asked":
 		_state = ""
@@ -337,6 +340,8 @@ func _answers(into: Control, answers: Array) -> void:
 
 
 func _answer(message: Dictionary) -> void:
+	if _state == "asked" and Time.get_ticks_msec() - _asked_at < READ_FIRST:
+		return
 	var before := _state
 	_state = ""
 	_fill()

@@ -20,6 +20,7 @@ const SLOW := 5.0
 const SEEN_WITHIN := 3.0                  # an answer waits that long for the picture that shows what it says
 const WHY_WITHIN := 1.0
 const BEHIND := 1.5                       # seconds after which somebody who is on the board and not in this window's game is missed
+const STILL := 2.5                        # the battle says its time once a second. After that long without, the picture is old
 const FITS_EVERY := 0.25
 const FITS_NEAR := 2.0                    # metres for which an answer about room still holds
 const ROOM_HOLDS := 1.0
@@ -64,6 +65,7 @@ var _anew := false                        # somebody came into a group or left o
 var _again := {}                          # {"what", "step", "until"}: the step that a second press takes back all the same
 var _said_waiting := {}
 var _clock := 0.0
+var _new_at := 0.0                        # when the last news came from the battle
 var _comes_anew := false                  # the line is back, and the board not yet
 var _looks := false                       # the battle let us in, and we haven't said that we are out
 var _by_itself := -1.0                    # until when it tries to open without a key. -1: it doesn't
@@ -479,6 +481,7 @@ func _board_changed(board: String, keys: Array) -> void:
 	if board != "eye":
 		return
 	_ends = -1.0
+	_new_at = _clock
 	var now: Dictionary = way.board("eye")
 	if _comes_anew:                                   # after a break nobody says what went meanwhile
 		_comes_anew = false
@@ -604,13 +607,18 @@ func _tell_picture(anew: bool) -> void:
 func _say_what_waits() -> void:
 	var late := _asked.values().filter(func(a: Dictionary) -> bool: return _clock - a.since > SOON)
 	var state: Dictionary = way.state()
-	var now := {"m": "waits", "count": late.size(), "slow": state.get("slow", false) == true or late.any(func(a: Dictionary) -> bool: return _clock - a.since > SLOW), "open": state.open, "behind": units.behind(),
+	var now := {"m": "waits", "count": late.size(), "slow": state.get("slow", false) == true or late.any(func(a: Dictionary) -> bool: return _clock - a.since > SLOW), "open": state.open, "behind": units.behind() or _is_old(),
 		"of": _asked.values().map(func(a: Dictionary) -> Dictionary: return {"n": a.n, "action": a.action})}
 	if now == _said_waiting or _said_waiting.is_empty() and _asked.is_empty() and state.open and not now.behind:
 		return
 	_said_waiting = now
 	told.emit(now)
 	_tell_view(now)
+
+
+# Nothing is asked for and the line hasn't broken yet, but nothing comes any more either.
+func _is_old() -> bool:
+	return _clock - _new_at > STILL and _parts.get("all", {}).get("", {}).get("paused", false) != true
 
 
 func _tell_view(message: Dictionary) -> void:

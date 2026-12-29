@@ -12,6 +12,7 @@ const GOT := 4
 const HINT := 5
 const BYE := 6
 const NO := 7
+const SHOW := 8                      # the battle to a friend's window: it has to show that it is that friend, see `show_seal` in way_window.gd
 const HEAD := 5
 const PIECE_HEAD := HEAD + 5         # and: lane, with 128 on the last piece of a message; number of the piece
 

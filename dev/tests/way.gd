@@ -1099,6 +1099,103 @@ func test_friends_beside_a_second_program() -> void:
 	_check("the own window notices nothing", b.size() == 1 and b[0].ok)
 
 
+func test_a_friend_shows_who_they_are() -> void:
+	# In one program nobody is asked.
+	var marks := {}
+	var w = _far(501, 76)
+	w.show_seal = func(seal: String): marks[76] = seal
+	_go(1.5)
+	_check("in one program nothing changes", marks.is_empty() and battle.windows().has(1) and not w._beside)
+	# In a second one the list comes from the host's window, and each friend has a seal in it. Here it takes two seconds.
+	_anew()
+	people[76] = {"seat": "god", "side": "red", "name": "Friend", "seal": ""}
+	var they = people[76]
+	var false_one = _far(503, 76); people[76] = they      # says that it is the friend, before they are there
+	var calls := [0]
+	false_one.show_seal = func(_seal): calls[0] += 1       # it has no way to set the friend's mark
+	false_one.want("eye")
+	var got := _ask(false_one, "eye.act", {"name": "x"})
+	_go(8.0)
+	_check("whoever only says so is asked, and nothing else: %s" % [got], battle.windows().is_empty() and battle._known.is_empty() and calls[0] > 2 and not false_one.has_board("eye") and got.size() == 1 and got[0].code == "lost" and did.is_empty())
+	w = _far(501, 76); people[76] = they
+	w.show_seal = func(seal: String): marks[76] = seal
+	var mine := _ask(w, "eye.act", {"name": "y"})
+	_go(2.0)
+	_check("the friend waits for the list", marks.has(76) and battle.windows().is_empty())
+	they.seal = marks[76]
+	_go(2.0)
+	_check("then they are in, alone: %s" % [mine], battle._lines.keys() == [501] and battle.windows().size() == 1 and mine.size() == 1 and mine[0].ok and did.size() == 1)
+	_check("the seal is no secret", not w._secret.hex_encode() in str(marks) and marks[76].length() == 64)
+	# With the seal, which everybody in the lobby can read, and with secrets of their own.
+	for secret in [marks[76].hex_decode(), S.line.new_secret(), PackedByteArray(), w._secret.slice(1)]:
+		_knock(503, "0011223344556677", secret)
+		_go(1.5)
+	_check("knowing the seal is no help", battle._lines.keys() == [501])
+	var before := did.size()
+	net[501].cut()
+	_go(1.0)
+	net.erase(501)
+	w.wire = _wire(504, 76)
+	mine = _ask(w, "eye.act", {"name": "z"})
+	_go(3.0)
+	_check("the friend comes back by themselves: %s" % [mine], battle._lines.keys() == [504] and battle.windows().has(1) and mine[0].ok and did.size() == before + 1)
+	# The next battle, and the mark of the last one is still there.
+	var old: String = marks[76]
+	battle.end(); battle.begin()
+	w.end(); w.begin()
+	_go(3.0)
+	_check("another secret for another battle", marks[76] != old and battle.windows().is_empty())
+	they.seal = marks[76]
+	_go(2.0)
+	_check("and in", battle.windows().size() == 1)
+	# Taken off the list: out, like everybody.
+	people.erase(76)
+	_go(0.5)
+	_check("out", battle._lines.is_empty())
+	# A window that can't set a mark isn't let in, and nothing waits for ever.
+	_anew()
+	w = _far(501, 76)
+	people[76]["seal"] = ""
+	mine = _ask(w, "eye.act")
+	_go(8.0)
+	_check("without a mark there is no line, and requests end: %s" % [mine], mine.size() == 1 and mine[0].code == "lost" and battle._lines.is_empty())
+	_check("it takes a while, so no note yet", notes.is_empty())
+	_go(30.0)
+	_check("then both ends say so, once: %s" % [notes], notes.size() == 2 and notes.any(func(t): return "can't show" in t) and notes.any(func(t): return "still doesn't know" in t))
+	w.show_seal = func(seal: String): people[76].seal = seal
+	_go(3.0)
+	_check("and it still works later", battle.windows().size() == 1)
+	# Out and in again: a new window, or the same one, with another secret.
+	var first: String = people[76].seal
+	w.end(); _go(1.0)
+	_check("out by themselves", battle.windows().is_empty())
+	w.begin(); _go(4.0)
+	_check("in again with a new secret", battle.windows().has(1) and people[76].seal != first)
+	net[501].cut(); net.erase(501); _go(1.0)
+	var they_: Dictionary = people[76]
+	w = _far(505, 76); people[76] = they_
+	first = they_.seal
+	w.show_seal = func(seal: String): they_.seal = seal
+	_go(4.0)
+	_check("the game was started anew: in with a new secret and the old number", battle.windows().has(1) and they_.seal != first)
+
+
+func test_friend_and_own_window_in_a_second_program() -> void:
+	var w = _second_program(true)
+	people[77]["seal"] = ""
+	w.begin(null, true)
+	var friend = _far(502, 77)
+	people[77] = {"seat": "god", "side": "red", "name": "Friend", "seal": ""}
+	friend.show_seal = func(seal: String): people[77].seal = seal
+	_go(4.0)
+	var all: Dictionary = battle.windows()
+	_check("both are in, one leads: %s" % [all], all.size() == 2 and all.values().filter(func(x): return x.leader).size() == 1)
+	_knock(502, friend._token.hex_encode(), w._secret)      # the friend's connection with the host's secret: still only the friend, and not proven
+	_go(1.0)
+	_check("the leader stays one", battle.windows().values().filter(func(x): return x.leader).size() == 1)
+	_check("nobody was taken for a stranger: %s" % [notes], not notes.any(func(t): return "refused" in t))
+
+
 func test_out_of_the_list_for_a_moment() -> void:
 	# The list of people came late once, and an idle friend's window then waited for ever.
 	var w = _far(501, 76)

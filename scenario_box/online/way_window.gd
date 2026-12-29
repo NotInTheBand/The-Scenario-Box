@@ -8,6 +8,7 @@ const AGAIN := 1.0                   # seconds until it knocks again
 const LATE := 5.0                    # an older request isn't done any more after the line broke
 const GIVE_UP := 30.0                # seconds without a line after which nobody can say what became of a request
 const LONG_WAIT := 1.5               # seconds after which a request counts as slow
+const SHOWS := 15.0                  # seconds after which it is worth a note that the battle still doesn't know who we are
 const REST := 1.0                    # seconds until something is tried again for which the battle was too busy
 const MOST_OPEN := 64
 const MOST_CARED := 64
@@ -23,6 +24,8 @@ signal hinted(what: String, with: Dictionary)
 
 var line_script: GDScript            # way_line.gd
 var wire                             # game/wire.gd or one like it, for a battle in another process
+var show_seal := Callable()          # (seal): puts it where only this player can, and where the host reads it. Called when a battle in a second
+                                     # program wants to know that this is really them, more than once if it takes a while
 var log_line := Callable()
 var clock := func() -> float: return Time.get_ticks_msec() / 1000.0
 
@@ -36,6 +39,7 @@ var _of := 0                         # the number of the battle, 0 before the fi
 var _token := PackedByteArray()
 var _secret := PackedByteArray()     # see `seal`
 var _beside := false
+var _asked := -1.0                   # since when the battle wants to know who we are. -1: it doesn't, -2: noted
 var _count := 0
 var _open := {}                      # n -> {"what", "with", "done", "age", "sent", "busy", "at"}. `sent`: its number on the line, 0 before that
 var _sent := 0                       # counts those. Something that is tried again gets a new one, so the order stays
@@ -70,6 +74,7 @@ func seal() -> String:
 func begin(battle = null, beside := false) -> void:
 	end()
 	_beside = beside
+	_asked = -1.0
 	_battle = battle
 	_on = true
 	_knock = 0.0
@@ -263,7 +268,20 @@ func _packet(b: PackedByteArray) -> void:
 			_line.most = [FROM_BATTLE, FROM_BATTLE]
 			_line.most_out = [64 * 1024, 0]
 			_fresh = 0
+			_asked = -1.0
 			_opened(b.decode_u32(line_script.HEAD))
+		elif b[0] == line_script.SHOW and b.size() == line_script.HEAD:
+			if _asked == -1.0:
+				_asked = clock.call()
+			elif _asked >= 0.0 and clock.call() - _asked > SHOWS:
+				_asked = -2.0
+				_note("The host's battle still doesn't know that this window is yours, so nothing goes over the way: no Gods Eye View. It keeps trying.")
+			if not show_seal.is_valid():
+				return
+			if not _beside:                          # one secret for each battle. It is shown from the next knock on
+				_beside = true
+				seal()
+			show_seal.call(line_script.seal_of(_secret))
 		elif b[0] == line_script.NO and b.size() == line_script.HEAD + 1:
 			_note("The host's Scenario Box speaks another version (%d)." % b[line_script.HEAD])
 			_over("The host has another version of The Scenario Box.")

@@ -14,6 +14,7 @@ const SILENT := 60.0                 # seconds after which a door that wanted to
 const LATE := 5.0                    # a request that was longer on its way than others by this much isn't done any more
 const FOR_ALL := 96.0 * 1024          # bytes in a second for all friends together, everything of ours
 const FOR_ONE := 32.0 * 1024          # and for each at most. A match with one friend is short of line just the same
+const SHOWS := 15.0                  # seconds after which somebody who doesn't show who they are is worth a note
 const FORGET := 300.0                # seconds after which a window that went is forgotten
 const LONG := 8000                   # microseconds for requests in one frame. The rest waits, and then people take turns
 const FROM_WINDOW := 64 * 1024       # bytes of one request
@@ -30,6 +31,7 @@ signal went(who: int)                # nobody can say more: without `left` befor
 var line_script: GDScript            # way_line.gd
 var wire                             # game/wire.gd or one like it, null without a cable
 var who_is: Callable                 # (id, own: bool) -> {"seat", "side", "name", "leader"}, or {} for somebody who isn't in the battle
+                                     # With "seal" in it, only a window that knows the secret behind it is theirs: for a second program, which can't ask Steam
 var beside := {}                     # for a battle in a second program: {"seal": what `seal` in way_window.gd gave, "who": () -> as `who_is`}. Only
                                      # the window that knows the secret behind the seal is that one, and there is one of them for a battle
 var log_line := Callable()
@@ -50,6 +52,7 @@ var _heap := {}
 var _order := 0                      # counts the requests as they come in
 var _turns := 0
 var _beside_token := ""              # of the window beside this program, once it was there
+var _asked_to_show := {}             # id -> since when
 var _barred := {}                    # one -> true, for this battle
 var _said := {}                      # what was logged already
 var _why := ""
@@ -99,6 +102,7 @@ func end() -> void:
 	_turns = 0
 	_barred = {}
 	_beside_token = ""
+	_asked_to_show = {}
 	_said = {}
 	_why = ""
 	if wire != null:
@@ -462,9 +466,19 @@ func _hello(peer: int, b: PackedByteArray) -> void:
 		return wire.send(peer, no, true)
 	var id: int = here[peer]
 	var token := b.slice(line_script.HEAD + 1, line_script.HEAD + 9).hex_encode()
-	if near and not _is_beside(peer, token, b.slice(line_script.HEAD + 9), here):
-		return
-	if _is({"id": id, "own": false, "beside": near}).is_empty():        # not in the battle yet. They ask again
+	var they: Dictionary = who_is.call(id, false)
+	if near and not they.get("seal") is String:
+		if not _is_beside(peer, token, b.slice(line_script.HEAD + 9), here):
+			return
+		they = _is({"id": id, "own": false, "beside": true})
+	elif they.get("seal") is String:             # a friend, or somebody who only says so
+		if not near or they.seal == "" or line_script.seal_of(b.slice(line_script.HEAD + 9)) != they.seal:
+			if clock.call() - _asked_to_show.get_or_add(id, clock.call()) > SHOWS:
+				_note("Somebody in this match can't show that they are who they say. Their window gets nothing over the way: no Gods Eye View. Either their Scenario Box is another version, or the lobby didn't pass their mark on.")
+			return wire.send(peer, line_script.head(line_script.SHOW, number), true)
+		_asked_to_show.erase(id)
+		near = false
+	if they.is_empty():                          # not in the battle yet. They ask again
 		return
 	var one := _one(peer, id)
 	if not _lines.has(peer) or _lines[peer].line.number != number:

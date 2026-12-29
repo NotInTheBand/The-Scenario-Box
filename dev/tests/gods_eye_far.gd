@@ -150,6 +150,7 @@ func _initialize() -> void:
 	_strange_boards()
 	_how_much()
 	await _a_match()
+	_what_the_mission_says()
 	if ResourceLoader.exists(HOME + "online/way_window.gd"):
 		_over_the_real_way()
 	print("%d checks, %d failed" % [ran, bad])
@@ -200,7 +201,7 @@ func _there_and_back() -> void:
 	check("the sides are counted here", now.sides.west.men == 14 and now.sides.east.men == 7 and now.sides.east.ai)
 	check("a person has the number of the match", now.groups.group_0.people == {"#55": "Riker"})
 	check("where groups are isn't sent", not pieces.cut(was)["groups.group_0"].has("at"))
-	check("nor what undo needs, or what a trigger is made of", not str(pieces.cut(was)).contains("undo") and not pieces.FIELDS.events.has("event"))
+	check("nor what undo needs", not str(pieces.cut(was)).contains("undo"))
 	# While nothing happens, only the time changes.
 	var one: Dictionary = pieces.cut(was)
 	was.time += 1.0
@@ -317,7 +318,7 @@ func _a_match() -> void:
 	check("then it does", far.is_open() and far.is_inside() and last("opened").inside and panel.desk != null)
 	var p: Dictionary = last("picture").picture
 	check("groups stand where this window's game has them", p.groups.alpha.at == [6.0, 0.0] and p.groups.bravo.at == [60.0, 0.0])
-	check("only what works here so far is allowed", p.rights.may == ["units", "control"])
+	check("what the battle allows is allowed here", p.rights.may == ["units", "control", "triggers"])
 	check("everybody has the mark of their group", people[1].get_meta(&"scenario_group") == "alpha" and far.units.names_of(people[5]) == ["bravo", "#5"])
 	check("the view finds single men", far.view._things(["#2"]) == [people[2]] and far.view._things(["alpha"]).size() == 4)
 	check("what can be placed, with the scenario's own", far.units.cards().any(func(c): return c.unit == "guard" and c.type) and far.units.sets().size() > 0)
@@ -491,6 +492,101 @@ func _a_match() -> void:
 	await process_frame
 	far.free()
 	field.g.free()
+
+
+# The real live_story.gd beside the real story engine, and what a window without them says to the same questions.
+func _what_the_mission_says() -> void:
+	var tests: GDScript = load("res://dev/tests/gods_eye_story.gd")
+	var get_part := func(path: String): return load(HOME + path)
+	var b = tests.Battle.new()
+	b.reader = load(HOME + "format/reader.gd").new()
+	b.reader.words_list = load(HOME + "format/reader.gd").read_words(HOME + "format/words.json")
+	b.reader.open(tests.PACK)
+	var checker = load(HOME + "format/checker.gd").new()
+	checker.setup(b.reader, get_part)
+	checker.check()
+	b.story = load(HOME + "story/engine.gd").new()
+	b.story.setup(b.reader.for_play("bridge"), b, {"seats": {"assault": "player"}})
+	b.story.hear({"m": "placed", "missing": []})
+	b.run(1.0)
+	var story = load(HOME + "gods_eye/live_story.gd").new()
+	story.start(get_part, b, b.reader.words_list)
+	var quick: GDScript = load(HOME + "gods_eye/quick.gd")
+	var about := {"them": ["guards"], "side": "east", "home": [30, 40], "at": [30, 40]}
+	var draft: Dictionary = quick.empty(about)
+	draft.when = {"enters": [40, 50, 25], "who": "platoon"}
+	draft["do"] = [{"bring": "rifles", "side": "east", "at": [10, 20], "do": "attack", "place": [40, 50, 25]}, {"say": "More of them!", "from": null}, {"goal": "Hold out", "side": "west"}]
+	var action: Dictionary = quick.action(draft, {})
+	var did: Dictionary = story.act_trigger(action)
+	check("a trigger from above, in the real story: " + str(did.get("why", "")), did.ok)
+	if not did.ok: return
+	var picture := _some_picture(0)
+	picture.events = story.events()
+	picture.goals = story.goals()
+	picture.places = story.scenario().places
+	picture.time = 20.0
+	picture.others.calls = [{"who": 2, "name": "Anna", "ago": 5.0, "at": Vector2(1, 2)}]
+	var board: Dictionary = JSON.parse_string(JSON.stringify(pieces.cut(picture, pieces.of_story(story))))
+	var one := [far_with(b.reader.for_play("bridge"), board)]
+	var there = one[0].story
+	var n: String = did.made.filter(func(x): return story.events().has(x))[0]
+	var plain := func(x): return JSON.parse_string(JSON.stringify(x))
+	check("the same people", plain.call(there.people()) == plain.call(story.people()) and not story.people().is_empty())
+	check("the same units that still wait", there.waiting_groups() == story.waiting_groups() and not story.waiting_groups().is_empty())
+	check("the same triggers", plain.call(there.events_of_the_scenario()) == plain.call(story.events_of_the_scenario()))
+	for part in ["places", "goals", "values", "music", "sounds", "talks", "seats"]:
+		var both := [there, story].map(func(x): return x.scenario().get(part, {}).keys().filter(func(k): return not k.begins_with("eye_")))
+		check("the same %s to choose from: %s" % [part, both], both[0] == both[1])
+	var here: Dictionary = quick.draft_of(story.events()[n].event, story.scenario(), 20.0)
+	check("changing a trigger from above begins with the same sentence", plain.call(quick.draft_of(there.far._parts.events[n].event, there.scenario(), 20.0)) == plain.call(here) and here.do[0].has("bring") and here.do[1].has("say") and here.do[2].has("goal"))
+	var call: Dictionary = pieces.join(there.far._parts, func(_x): return null).others
+	check("somebody calls", call.calls.size() == 1 and call.calls[0].name == "Anna" and call.calls[0].ago == 5.0 and call.calls[0].has("at") and not call.can_mute)
+	# Why not
+	var line = there.far.way
+	check("the reasons come later", there.why_not("pressure").is_empty() and line.asked == [["eye.why_not", {"event": "pressure"}]])
+	line.answer.call({"ok": true, "why_not": plain.call(story.why_not("pressure"))})
+	check("then they are the same", plain.call(there.why_not("pressure")) == plain.call(story.why_not("pressure").map(func(c): return {"text": c.text, "met": c.met, "have": float(c.have) if c.have != null else null, "need": float(c.need) if c.need != null else null})) and line.asked.size() == 1)
+	there.far._clock += 1.1
+	there.why_not("pressure")
+	line.answer.call({"ok": false, "code": "busy", "why": "x"})
+	check("a no leaves the last ones", there.why_not("pressure").size() > 0 and line.asked.size() == 2)
+	# Shapes that nobody agreed on
+	for bad_one in [{"event": 4}, {"event": {"when": 1, "do": []}}, {"event": {"when": {}, "do": [1]}}, {"with": 3}, {"with": {"groups": {"eye_1": {"units": []}}}}, {"with": {"talks": {"eye_1": {"lines": [3]}}}}, {"with": {"groups": {"guards": {"side": "east", "units": ["rifles"], "at": [1, 2]}}}}]:
+		var got: Array = pieces.one("events.eye_9", bad_one, shown)
+		check("left out: " + JSON.stringify(bad_one), not got[2].has("event") and got[2].get("with", {}).is_empty())
+	var deep = []
+	for i in 100: deep = [deep]
+	var much := []
+	for i in 200: much.append(range(200))
+	var held: Array = pieces.one("events.eye_9", {"event": {"when": {}, "do": [{"a": deep}, {"b": much}]}}, shown)
+	check("no end of data doesn't get in", JSON.stringify(held).length() < 100000)
+	there.far.free()
+	b.story = null             # they hold each other
+
+
+class Silent extends RefCounted:
+	var asked := []
+	var answer: Callable
+	func ask(what: String, with: Dictionary, done: Callable) -> int:
+		asked.append([what, with])
+		answer = done
+		return asked.size()
+	func state() -> Dictionary: return {"open": true}
+
+
+func far_with(scenario: Dictionary, board: Dictionary) -> Node:
+	var f = load(HOME + "gods_eye/far.gd").new()
+	f.way = Silent.new()
+	f._pieces = pieces
+	f._shown = shown
+	f._scenario = scenario
+	f.story = f.OurStory.new()
+	f.story.far = f
+	for key in board:
+		var one: Array = pieces.one(key, board[key], shown)
+		if not f._parts.has(one[0]): f._parts[one[0]] = {}
+		f._parts[one[0]][one[1]] = one[2]
+	return f
 
 
 # The same over online/way_*.gd, with a made-up cable, for two windows at once.

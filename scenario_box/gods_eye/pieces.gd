@@ -8,18 +8,20 @@ const FORM := 1                      # goes up when an older Box couldn't read i
 const FAR := 20000.0                 # metres
 const MOST_IDS := 700
 ## The parts of a picture with a name for each entry. On the board "groups.alpha".
-const NAMED := {"groups": 1000, "events": 1000, "places": 600, "goals": 300, "sides": 12, "seats": 64}
+const NAMED := {"groups": 1000, "events": 1000, "places": 600, "goals": 300, "sides": 12, "seats": 64, "people": 300, "waiting": 300}
 ## Every field with its kind. Whatever isn't here doesn't cross.
 const FIELDS := {
 	"groups": {"side": "name", "title": "text", "units": "names", "men": "count", "men_at_start": "count", "vehicles": "count", "vehicles_at_start": "count", "hurt": "count",
 		"skill": "name", "safe": "yes", "people": "people", "seat": "name", "owner": "name", "players": "yes", "order": "order", "queue": "queue", "ai_by": "name", "aim": "spot", "why": "text",
 		"sprung": "yes", "by_host": "yes", "needed": "yes", "ids": "ids"},
-	"events": {"name": "text", "when": "text", "then": "text", "on": "yes", "runs": "count", "most": "count", "running": "yes", "by_host": "yes", "state": "name", "why": "text", "until": "number"},
+	"events": {"name": "text", "when": "text", "then": "text", "on": "yes", "runs": "count", "most": "count", "running": "yes", "by_host": "yes", "state": "name", "why": "text", "until": "number", "event": "event", "with": "with"},
 	"places": {"at": "spot", "path": "spots", "radius": "number", "name": "text", "says": "text"},
 	"goals": {"text": "text", "state": "name", "side": "name", "by_host": "yes", "ends": "ends"},
 	"sides": {"ai": "yes", "aim": "name", "led_by": "name"},
 	"seats": {"title": "text", "side": "name", "here": "yes"},
-	"all": {"form": "count", "skirmish": "yes", "paused": "yes", "men": "counts", "vehicles": "counts", "here": "count", "late": "texts", "heavy": "yes", "off": "texts_by_name", "no_types": "text"},
+	"people": {"name": "text", "here": "yes"},
+	"waiting": {"name": "text"},
+	"all": {"form": "count", "skirmish": "yes", "paused": "yes", "men": "counts", "vehicles": "counts", "here": "count", "late": "texts", "heavy": "yes", "off": "texts_by_name", "no_types": "text", "calls": "calls"},
 	"now": {"time": "number"},
 	"log": {"lines": "lines"},
 }
@@ -34,18 +36,24 @@ const ALWAYS := {
 	"goals": {"text": "", "state": "open", "side": "", "by_host": false},
 	"sides": {"men": 0, "vehicles": 0, "ai": false, "aim": "", "led_by": "ai"},
 	"seats": {"title": "", "side": "", "here": false},
+	"people": {"name": "", "here": false},
+	"waiting": {"name": ""},
 }
+const CALL := {"who": "count", "name": "text", "role": "text", "at": "yes", "when": "number"}
+## What a trigger from above may name in the scenario, and what its sentence needs of it (quick.gd, `draft_of`).
+const NAMES_IN := ["groups", "talks", "goals", "places"]
+const MOST_IN_ONE := 600                  # values in one trigger
 ## Left out when it says nothing, so that five hundred groups stay small.
 const NOTHING := ["", 0, 0.0, false, [], {}, null]
 
 
 ## `more`: "ids": {group: the match numbers of its men and vehicles}, "needed": [groups that the mission names],
-## "number_of": ("#412") -> the match number of that man or 0.
+## "number_of": ("#412") -> the match number of that man or 0, and what `of_story` gives.
 static func cut(picture: Dictionary, more := {}) -> Dictionary:
 	var out := {}
 	var time := float(picture.get("time", 0.0))
 	for part in NAMED:
-		var all: Dictionary = picture.get(part, {})
+		var all: Dictionary = more.get(part, {}) if part in ["people", "waiting"] else picture.get(part, {})
 		for n in all:
 			var from: Dictionary = all[n]
 			var to := {}
@@ -65,6 +73,8 @@ static func cut(picture: Dictionary, more := {}) -> Dictionary:
 						to["until"] = snappedf(time + float(from.left), 0.5)
 					if from.get("on", true) == false:
 						to["on"] = false
+					if more.get("with", {}).has(n):
+						to["with"] = more["with"][n]
 				"places":
 					# "" says that nothing waits for this place any more. That isn't nothing.
 					if from.has("says"):
@@ -75,10 +85,46 @@ static func cut(picture: Dictionary, more := {}) -> Dictionary:
 	var others: Dictionary = picture.get("others", {})
 	var limits: Dictionary = picture.get("limits", {})
 	out["all"] = {"form": FORM, "skirmish": picture.get("skirmish", false), "paused": picture.get("paused", false), "men": limits.get("men", []), "vehicles": limits.get("vehicles", []),
-		"here": others.get("here", 0), "late": others.get("late", []), "heavy": others.get("heavy", false), "off": picture.get("off", {}), "no_types": _why_no_types(picture.get("kinds", []))}
+		"here": others.get("here", 0), "late": others.get("late", []), "heavy": others.get("heavy", false), "off": picture.get("off", {}), "no_types": _why_no_types(picture.get("kinds", [])),
+		"calls": others.get("calls", []).map(func(c: Dictionary) -> Dictionary: return {"who": c.who, "name": c.get("name", ""), "role": c.get("role", ""), "at": c.has("at"), "when": roundf(time - float(c.get("ago", 0.0)))})}
 	out["now"] = {"time": floorf(time)}
 	out["log"] = {"lines": picture.get("log", []).map(func(l: Dictionary) -> Dictionary: return {"t": floorf(l.get("t", 0.0)), "text": l.get("text", "")})}
 	return out.duplicate(true)
+
+
+## What the triggers of another window need to know of gods_eye/live_story.gd, for `more` of `cut`: who is in the story, who can
+## still be sent in, and for each trigger from above the entries of the scenario that were made for it.
+static func of_story(story) -> Dictionary:
+	if story == null:
+		return {}
+	var out := {"people": story.people(), "waiting": {}, "with": {}}
+	var waiting: Dictionary = story.waiting_groups()
+	for n in waiting:
+		out.waiting[n] = {"name": waiting[n]}
+	var all: Dictionary = story.state()
+	var events: Dictionary = story.events_of_the_scenario()
+	for n in events:
+		if not n.begins_with("eye_"):
+			continue
+		var named := {}
+		_made_from_above(events[n], named)
+		var with := {}
+		for part in NAMES_IN:
+			var there = all.get(part)
+			for one_ in named if there is Dictionary else {}:
+				if there.has(one_):
+					with.get_or_add(part, {})[one_] = there[one_]
+		if not with.is_empty():
+			out["with"][n] = with
+	return out
+
+
+static func _made_from_above(x, into: Dictionary) -> void:
+	if x is String and x.begins_with("eye_"):
+		into[x] = true
+	elif x is Array or x is Dictionary:
+		for v in x if x is Array else x.values():
+			_made_from_above(v, into)
 
 
 static func _with_match_numbers(people: Dictionary, number_of: Callable) -> Dictionary:
@@ -134,7 +180,12 @@ static func join(parts: Dictionary, place_of: Callable) -> Dictionary:
 			e["left"] = maxf(0.0, e.until - out.time)
 			e.erase("until")
 	out.merge({"skirmish": whole.get("skirmish", false), "paused": whole.get("paused", false), "off": whole.get("off", {}), "log": parts.get("log", {}).get("", {}).get("lines", []), "limits": {},
-		"others": {"here": whole.get("here", 0), "late": whole.get("late", []), "heavy": whole.get("heavy", false), "calls": [], "muted": []}})
+		"others": {"here": whole.get("here", 0), "late": whole.get("late", []), "heavy": whole.get("heavy", false), "calls": [], "muted": [], "can_mute": false}})
+	for c in whole.get("calls", []):
+		var call := {"who": c.get("who", 0), "name": c.get("name", ""), "role": c.get("role", ""), "ago": maxf(0.0, out.time - c.get("when", 0.0))}
+		if c.get("at", false):
+			call["at"] = null                    # there is a place, and the battle says where to whoever goes
+		out.others.calls.append(call)
 	for what in ["men", "vehicles"]:
 		if whole.get(what, []).size() == 3:
 			out.limits[what] = whole[what].duplicate()
@@ -170,6 +221,13 @@ static func like(v, kind: String, shown: Callable) -> Variant:
 			return like(v, "name" if v is String else "spot", shown)
 		"order":
 			return _fields(v, ORDER, shown) if v is Dictionary else null
+		"event":
+			var e = _plain(v, shown, [MOST_IN_ONE])
+			return e if e is Dictionary and e.get("when") is Dictionary and _are(e.get("do"), TYPE_DICTIONARY) else null
+		"with":
+			return _good_with(_plain(v, shown, [MOST_IN_ONE]))
+		"calls":
+			return v.filter(func(c) -> bool: return c is Dictionary).slice(0, 16).map(func(c: Dictionary) -> Dictionary: return _fields(c, CALL, shown)) if v is Array else null
 		"names", "texts", "spots", "counts", "queue", "ids":
 			var each: String = {"names": "name", "texts": "text", "spots": "spot", "queue": "order"}.get(kind, "count")
 			var out := []
@@ -217,3 +275,54 @@ static func _is_name(n) -> bool:
 		if c.unicode_at(0) < 32 or c.unicode_at(0) == 127:
 			return false
 	return true
+
+
+# Any plain data, with a limit on how much there is in all (`left`) and on how deep it goes.
+static func _plain(v, shown: Callable, left: Array, deep := 0) -> Variant:
+	left[0] -= 1
+	if left[0] < 0 or deep > 10:
+		return null
+	if v is bool or _is_number(v) and absf(v) <= 1e9:
+		return v
+	if v is String:
+		return shown.call(v, 400)
+	if v is Array:
+		return v.slice(0, 200).map(func(x): return _plain(x, shown, left, deep + 1))
+	if v is Dictionary:
+		var out := {}
+		for k in v.keys().slice(0, 200):
+			if _is_name(k):
+				out[k] = _plain(v[k], shown, left, deep + 1)
+		return out
+	return null
+
+
+static func _are(v, type: int) -> bool:
+	return v is Array and v.all(func(x) -> bool: return typeof(x) == type)
+
+
+# Only entries of the shape in which quick.gd reads them.
+static func _good_with(v) -> Variant:
+	if not v is Dictionary:
+		return null
+	var out := {}
+	for part in NAMES_IN:
+		var good := {}
+		for n in v[part] if v.get(part) is Dictionary else {}:
+			var one_ = v[part][n]
+			if not n.begins_with("eye_") or not one_ is Dictionary:
+				continue
+			match part:
+				"groups":
+					if not one_.get("side") is String or not _are(one_.get("units"), TYPE_STRING) or one_.units.is_empty() or not (one_.get("at") is String or one_.get("at") is Array) or not one_.get("players", true) is bool:
+						continue
+				"talks":
+					if not _are(one_.get("lines"), TYPE_DICTIONARY) or one_.lines.any(func(l: Dictionary) -> bool: return not l.get("who", "") is String):
+						continue
+				"goals":
+					if not one_.get("text", "") is String or not one_.get("side", "") is String:
+						continue
+			good[n] = one_
+		if not good.is_empty():
+			out[part] = good
+	return out

@@ -701,6 +701,8 @@ func _eye_help(at: String, e: Dictionary, seat: String, resources: Dictionary, t
 			if taken.get(key, name) != name:
 				_say("error", at + ".units", "\"%s\" is in \"%s\", too. Then nobody knows which price counts." % [unit, taken[key]])
 			taken[key] = name
+		if e.has("costs") and e.get("for_each") is String and e.for_each in ["man", "vehicle"] and (_units[unit].get("vehicle", false) == true) != (e.for_each == "vehicle"):
+			_say("remark", at + ".for_each", "The price is for each %s, and \"%s\" is a %s, so it costs as much as one. An entry of its own can give it another price." % [e.for_each, unit, "vehicle" if e.for_each == "man" else "squad on foot"])
 	if not e.has("led_by"):
 		return
 	if e.led_by is Dictionary:

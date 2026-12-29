@@ -1893,7 +1893,7 @@
           "do": { "kind": "bring|order|move|heal|refill|remove|smoke|explode|fire|lay_mines|say", "says": "What it is." },
           "name": { "kind": "text", "says": "What stands on the button. Left out: the usual name." },
           "costs": { "kind": "{value: number}", "says": "What it costs, in one or several resources. Left out: nothing." },
-          "for_each": { "kind": "time|man|vehicle", "says": "What the price is for: each time, or each man or vehicle that is brought or helped. For `bring`, a time is one squad or vehicle.", "usual": "time" },
+          "for_each": { "kind": "time|man|vehicle", "says": "What the price is for: each time, or each man or vehicle that is brought or helped. For `bring`, a time is one squad or vehicle. A vehicle costs as much as one man where the price is for each man, and the other way round, so that nothing is free by mistake.", "usual": "time" },
           "most": { "kind": "number", "says": "So many times in the battle. Left out: as often as wanted.", "least": 1, "most": 1000 },
           "rest": { "kind": "time", "says": "The wait after each time. Left out: none." },
           "places": { "kind": "[place, ...]", "says": "Only inside of one of these places. Left out: anywhere." },

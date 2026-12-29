@@ -1821,7 +1821,7 @@ func _process(seconds: float) -> void:
 	if is_ == Is.READY:
 		return
 	if _engine != null and _s.get("colours") != "by_side":
-		shades.tick(seconds, func(u) -> bool: return not _may_lead(u))
+		shades.tick(seconds, func(u) -> bool: return not may_choose(u))
 	if get_tree().paused != _paused:
 		_paused = get_tree().paused
 		# Whoever saves a battle lets it stand still first. So the story is ready before the game's own page can be opened.
@@ -1839,7 +1839,7 @@ func _process(seconds: float) -> void:
 		return
 	_listen_to_players()        # before the AI has another thought
 	field.step()
-	field.only_select(_may_lead)
+	field.only_select(may_choose)
 	var stepped := passed
 	if _adopted and now >= _next_look:
 		_next_look = now + 1.0
@@ -1919,7 +1919,13 @@ func _with_spot(message: Dictionary) -> Dictionary:
 	return out
 
 
-func _may_lead(u) -> bool:
+## Whether players have the window of our mod Dismount here (dismount.gd). A skirmish that we only joined is the player's own.
+func has_dismount() -> bool:
+	return _adopted or is_same(_s.get("dismount"), true)
+
+
+## Whether this player may choose the man or vehicle.
+func may_choose(u) -> bool:
 	var n = u.get_meta(&"scenario_group", "")
 	return not _groups.has(n) or may_lead(n, str(_start.get("seat", "")))
 

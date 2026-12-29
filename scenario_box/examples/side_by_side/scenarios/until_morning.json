@@ -117,6 +117,7 @@
       "bale_3": { "kind": "bale", "at": [260, 86], "seed": 3 }
     }
   },
+  "dismount": true,
   "sides": { "west": { "led_by": "players", "shares": true }, "east": { "led_by": "story" } },
   "seats": {
     "captain": {

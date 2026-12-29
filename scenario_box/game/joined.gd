@@ -23,6 +23,8 @@ var lobby                            # lobby.gd
 var second                           # second.gd while the battle is in a second program, otherwise null
 var is_ := Is.IDLE
 
+var has_dismount := false             # the scenario lets players have the window of our mod Dismount (dismount.gd)
+
 var _wait := 0.0
 var _linked := false                  # there was a connection to the host, so without one it has ended
 var _map := {}                        # what has to be built here, too (for_guest in land.gd)
@@ -53,6 +55,7 @@ func go(scenario: Dictionary, say: Callable) -> void:
 	if why != "":
 		return _no(why)
 	is_ = Is.GOING
+	has_dismount = is_same(scenario.get("dismount"), true)
 	field.note_menu()
 	_begin(scenario)
 	_wait = PATIENCE

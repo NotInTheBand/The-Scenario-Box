@@ -592,6 +592,7 @@
       }
     }
   },
+  "dismount": true,
   "sides": {
     "west": {
       "led_by": "players"

@@ -13,6 +13,7 @@ extends RefCounted
 var battle                           # way_battle.gd, always the same one
 var window                           # way_window.gd
 var log_line := Callable()
+var cost := 0                        # microseconds that the last frame took in here, for whoever measures
 
 var _new_wire: Callable              # () -> a wire of its own, game/wire.gd or one like it
 var _parts := []
@@ -97,6 +98,7 @@ func let_go() -> void:
 
 ## In every frame, also while the battle is paused.
 func tick(seconds: float) -> void:
+	var from := Time.get_ticks_usec()
 	for part in _parts:
 		if part.has_method("tick"):
 			part.tick(seconds)
@@ -104,6 +106,7 @@ func tick(seconds: float) -> void:
 		battle.tick(seconds)
 	if window != null:               # one of the parts may have ended all of it just now
 		window.tick(seconds)
+	cost = Time.get_ticks_usec() - from
 
 
 ## How somebody is known outside of the way (their id in `who_is`), by their number in the battle. 0 for nobody.

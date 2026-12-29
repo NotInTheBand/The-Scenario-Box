@@ -281,7 +281,7 @@ func began(id: String, scenario: String) -> bool:
 ## After a battle: how it ended.
 ## False if it couldn't be written down. What was there before is still there then.
 ## `level`: the difficulty, or "" if the scenario has only one.
-## `helped`: Gods Eye View was used. Such a win counts, but never beats an earlier time.
+## `helped`: Gods Eye View was used. Such a win counts, but its time is never a best one. `best` is 0 until there is one.
 func remember(id: String, scenario: String, ending: String, won: bool, seconds: float, level := "", helped := false) -> bool:
 	return _change(id, scenario, func(p: Dictionary) -> void:
 		p.times = int(p.times) + 1
@@ -290,7 +290,8 @@ func remember(id: String, scenario: String, ending: String, won: bool, seconds: 
 		if won:
 			if LEVELS.find(level) > LEVELS.find(p.get("level", "")):
 				p["level"] = level
-			p.best = seconds if not p.won or seconds < float(p.best) and not helped else float(p.best)
+			if not helped and (float(p.best) <= 0.0 or seconds < float(p.best)):
+				p.best = seconds
 			p.won = true
 			p["won_at"] = p.last)
 
@@ -308,17 +309,18 @@ func earn(id: String, scenario: String, reader, achievement: String) -> String:
 
 
 ## For the closing screen, asked before `remember`: {best, before, new_best, endings: [{title, seen, new}]}.
-## `best` is missing if it was never won, `before` if it wasn't won before this battle.
+## `best` is missing if it was never won without help from above, `before` if that wasn't so before this battle.
 func record(id: String, scenario: String, reader, ending: String, won: bool, seconds: float, helped := false) -> Dictionary:
 	_read_progress()
 	var p: Dictionary = _progress.get(id + "/" + scenario, {"won": false, "best": 0.0, "endings": []})
 	var out := {"new_best": false, "endings": []}
-	if p.won:
+	var had: bool = p.won and float(p.best) > 0.0
+	if had:
 		out["before"] = float(p.best)
 		out["best"] = float(p.best)
-	if won and not (helped and p.won):
-		out["new_best"] = p.won and seconds < float(p.best)
-		out["best"] = minf(seconds, float(p.best)) if p.won else seconds
+	if won and not helped:
+		out["new_best"] = had and seconds < float(p.best)
+		out["best"] = minf(seconds, float(p.best)) if had else seconds
 	var s: Dictionary = reader.scenarios.get(scenario, {})
 	var all := _endings(s, reader, p.endings + [ending])
 	var names: Array = s.get("endings", {}).keys()
@@ -508,7 +510,7 @@ func _entry(place: Dictionary, n: String, s: Dictionary, reader, problems: Array
 	var p: Dictionary = _progress.get(id_of(place.folder) + "/" + n, {})
 	if not p.is_empty():
 		e["progress"] = {"level": str(p.get("level", "")), "won": p.won, "times": int(p.times), "last": float(p.last) if p.get("last") is float else 0.0, "endings": _endings(s, reader, p.endings)}
-		if p.won:                       # a time in which it was lost is no best time
+		if p.won and float(p.best) > 0.0:     # neither a time in which it was lost is a best one, nor one with help from above
 			e.progress["best"] = float(p.best)
 	var achievements := _achievements(s, reader, p.get("earned", {}))
 	if not achievements.is_empty():

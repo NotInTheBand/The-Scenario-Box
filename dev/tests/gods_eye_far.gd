@@ -20,6 +20,7 @@ class Way extends RefCounted:
 	signal board_changed(board: String, keys: Array)
 	signal opened()
 	signal closed(why: String)
+	signal news(what: String, with: Dictionary)
 	var delay := 0.1
 	var battle: Fake
 	var is_open := true
@@ -97,6 +98,8 @@ class Fake extends RefCounted:
 	var on := true
 	var last := 0
 	var busy := 0
+	var side := "west"
+	var busy_in := 0
 	var steps := []
 	var picture := {}
 	var ids := {}
@@ -106,13 +109,16 @@ class Fake extends RefCounted:
 	func hear(what: String, with: Dictionary) -> Dictionary:
 		if not on: return {"ok": false, "code": "not_yours", "why": "Anna has the mode now."}
 		match what:
+			"eye.in" when busy_in > 0:
+				busy_in -= 1
+				return {"ok": false, "code": "busy", "why": "Still loading."}
 			"eye.in": return {"ok": true, "rights": rights()}
 			"eye.out": return {"ok": true}
 			"eye.fits": return {"ok": with.at[0] < 40.0, "code": "no", "why": "There is no room here.", "note": ""}
 			"eye.idle": return {"ok": true, "who": ["bravo", "nobody"], "men": 0, "vehicles": 1}
 			"eye.undo":
 				if steps.is_empty(): return {"ok": false, "code": "no", "why": "There is nothing to take back."}
-				if changed and with.get("anyway") != true: return {"ok": false, "code": "no", "since": "Anna", "why": "Anna has given it an order since. Press again to take it back all the same."}
+				if changed and with.get("anyway") != true: return {"ok": false, "code": "no", "since": [{"who": "Anna", "thing": "groups.eye_group_1", "what": "order"}], "why": "Anna has given it an order since. Press again to take it back all the same."}
 				var step: Array = steps.pop_back()
 				picture.groups.erase(step[1])
 				return {"ok": true, "text": "Taken back"}
@@ -130,10 +136,10 @@ class Fake extends RefCounted:
 					return {"ok": true, "text": "Placed: Rifle squad", "made": [n]}
 				return {"ok": true, "text": "Done"}
 		return {"ok": false, "code": "no_door"}
-	func rights() -> Dictionary: return {"on": on, "why": "" if on else "Anna has the mode now.", "may": may, "alone": false}
+	func rights() -> Dictionary: return {"on": on, "why": "" if on else "Anna has the mode now.", "may": may, "alone": false, "side": side}
 	func board(b: String) -> Dictionary:
 		if not on: return {"rights": rights()} if b == "eye.mine" else {}
-		if b == "eye.mine": return {"rights": rights(), "undo": {"text": steps[-1][0], "step": steps.size()} if not steps.is_empty() else {}, "redo": {}}
+		if b == "eye.mine": return {"rights": rights(), "steps": {"undo": steps[-1][0], "undo_step": steps.size(), "redo": "", "redo_step": 0} if not steps.is_empty() else {}}
 		return _pieces.cut(picture, {"ids": ids, "needed": ["bravo"], "number_of": func(n): return 4 if n == "#912" else 0})
 
 
@@ -298,7 +304,8 @@ func _a_match() -> void:
 
 	far.toggle()
 	check("no battle, no view", way.asked.is_empty())
-	far.begin({"sides": {"west": {"led_by": "players"}, "east": {"led_by": "ai"}}, "groups": {}, "unit_types": {"guard": {"says": "Guard", "men": 6}}})
+	var here := {"sides": {"west": {"led_by": "players"}, "east": {"led_by": "ai"}}, "groups": {}, "unit_types": {"guard": {"says": "Guard", "men": 6}}}
+	far.begin(here)
 	battle.on = false
 	far.toggle()
 	go(0.5)
@@ -359,17 +366,15 @@ func _a_match() -> void:
 	go(0.3)
 	check("who could go", idle.size() == 1 and idle[0].who == ["bravo"] and idle[0].vehicles == 1)
 
-	# The battle has no time
+	# The battle has no time. The way has asked twice by then
 	said.clear()
 	battle.busy = 1
 	asks = way.asked.size()
-	far.hear({"m": "act", "n": 94, "action": {"a": "heal", "who": ["alpha"]}})
-	go(1.8)
-	check("busy: it tries once more by itself", way.asked.size() == asks + 2 and said.filter(func(m): return m.m == "did").size() == 1 and last("did").ok and last("did").n == 94)
-	battle.busy = 2
 	far.hear({"m": "act", "n": 95, "action": {"a": "heal", "who": ["alpha"]}})
-	go(3.0)
-	check("and then says so", way.asked.size() == asks + 4 and last("did").why == "Try it again in a moment.")
+	go(1.8)
+	check("busy: it says so and doesn't ask again", way.asked.size() == asks + 1 and last("did").why == "Try it again in a moment.")
+	way.news.emit("eye.note", {"who": ["alpha", "nobody", 4], "text": "\"Alpha\" is losing people"})
+	check("news of a group", last("note").who == ["alpha"] and last("note").text.begins_with("\"Alpha"))
 
 	# Undo
 	battle.changed = true
@@ -395,10 +400,18 @@ func _a_match() -> void:
 	check("a moment isn't worth a word", last("waits").count == 0 and last("waits").of.size() == 1)
 	go(0.3)
 	check("then it says that something waits", last("waits").count == 1 and not last("waits").slow and last("waits").of[0].action.at == [20.0, 30.0])
+	check("the screen says so", panel.desk._waits.visible and panel.desk._waits.text == look.words["eye.waits"])
+	check("and the view shows where it will stand", far.view._waits.size() == 1 and far.view._waits[0].at == [20.0, 30.0])
+	await process_frame
 	go(5.0)
-	check("and that the line is slow", last("waits").slow)
+	check("and that the line is slow", last("waits").slow and panel.desk._waits.text == "The connection is slow. Still on the way: 1")
 	go(6.0)
-	check("until it is done", last("waits").count == 0 and last("did").ok)
+	check("until it is done", last("waits").count == 0 and last("did").ok and not panel.desk._waits.visible and far.view._waits.is_empty())
+	panel.desk.show_tidy()
+	check("who could go is asked, not guessed", panel.desk._tidy == null)
+	go(8.0)
+	check("and shown when the battle has answered", panel.desk._tidy != null and panel.hand.chosen == ["bravo"])
+	panel.desk.end_tidy()
 	way.delay = 0.1
 	go(4.0)
 
@@ -428,6 +441,49 @@ func _a_match() -> void:
 	check("pressed twice opens it once", far.is_open() and said.filter(func(m): return m.m == "opened").size() == 1)
 	far.end("The battle is over.")
 	check("the battle ends", last("closed").why == "The battle is over.")
+
+	# Somebody without soldiers: it opens by itself
+	battle.side = ""
+	far.begin(here)
+	said.clear()
+	far.view._went = {"who": null, "when": 0}
+	battle.busy_in = 2
+	far.open_by_itself()
+	go(0.6)
+	check("while somebody loads it waits without a word", not far.is_open() and last("refused").is_empty())
+	go(3.0)
+	check("then it opens, above the players' first group", far.is_inside() and last("opened").inside and far.view._went.who == "alpha")
+	panel.say_on({"m": "close"})
+	check("Escape leaves just watching, and it says how to come back", last("closed").watch and panel._why != null)
+	go(3.0)
+	check("it doesn't come back by itself", not far.is_open())
+	far.toggle()
+	far.view._went = {"who": null, "when": 0}
+	go(0.6)
+	check("the key brings it back, where it was", far.is_inside() and far.view._went.who == null)
+	way.news.emit("eye.closed", {"why": "Anna took it back."})
+	check("news that it is over", last("closed").why == "Anna took it back." and not far.is_open())
+	far.toggle()
+	go(0.6)
+	far.end("The battle is over.")
+	check("the end isn't watching", not last("closed").watch)
+	far.begin(here)
+	said.clear()
+	battle.busy_in = 100
+	far.open_by_itself()
+	go(1.0)
+	far.toggle()
+	far.toggle()
+	go(3.0)
+	check("a key press goes first", last("refused").why == "Still loading.")
+	battle.busy_in = 0
+	battle.on = false
+	said.clear()
+	far.open_by_itself()
+	go(3.0)
+	check("a no is said once", said.filter(func(m): return m.m == "refused").size() == 1 and not far.is_processing())
+	battle.on = true
+	far.end()
 	await process_frame
 	far.let_go()
 	DirAccess.remove_absolute(settings.file)

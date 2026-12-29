@@ -5,6 +5,7 @@ extends Node
 
 const BOX := "../../scenario_box"
 
+var _asks_for_list := 0
 var options := {}
 var box := ""
 var words := {}
@@ -67,6 +68,7 @@ func _ready() -> void:
 	await _commander()
 	await _keys()
 	await _rights()
+	await _waits()
 	await _without_a_team()
 	await _hostile()
 	await _question()
@@ -494,6 +496,32 @@ func _tidy_up() -> void:
 	stage.picture.limits.men = most
 	kit.units = had
 	stage.tell()
+
+
+## In a window that doesn't hold the battle.
+func _waits() -> void:
+	_check("the list is only for whoever decides", _button("list") == null)
+	var had: Dictionary = stage.picture.get("rights", {})
+	var alone: bool = stage.picture.get("alone", false)
+	stage.picture.merge({"rights": had.merged({"leader": true}, true), "alone": false}, true)
+	stage.tell()
+	await _wait(0.1)
+	_asks_for_list = 0
+	panel.wants_list.connect(func() -> void: _asks_for_list += 1, CONNECT_ONE_SHOT)
+	await _press("list")
+	_check("who has it", _asks_for_list == 1)
+	await _shot("10f-leader")
+	stage.picture.merge({"rights": had, "alone": alone}, true)
+	stage.tell()
+	for one in [["eye.waits", {"count": 1}], ["eye.waits.slow", {"count": 3, "slow": true}], ["eye.waits.broken", {"open": false}], ["eye.waits.behind", {"behind": true}]]:
+		stage.told.emit({"m": "waits", "count": 0, "slow": false, "open": true, "behind": false, "of": []}.merged(one[1], true))
+		await _wait(0.1)
+		var line: Label = panel.desk._waits
+		_check("it says what it waits for: " + one[0], line.visible and line.text == words[one[0]].format(one[1]) and Rect2(Vector2.ZERO, panel.desk.size).encloses(line.get_global_rect()))
+		if one[0] == "eye.waits.slow":
+			await _shot("10e-waiting")
+	stage.told.emit({"m": "waits", "count": 0, "slow": false, "open": true, "behind": false, "of": []})
+	_check("and nothing when it doesn't", not panel.desk._waits.visible)
 
 
 ## Somebody who only looks from above: a role without soldiers, or a host without a role.

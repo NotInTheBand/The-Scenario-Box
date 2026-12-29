@@ -276,10 +276,12 @@ For joined players to have the mode themselves, the lobby's part is built and sw
 - **Where units are isn't sent.** Every window of a match has all men and vehicles in its own game. An entry of a group has `ids`, their numbers in the match, and `find` in `far.gd` marks them with their group. Somebody who isn't there yet is found a moment later.
 - **A single man is `"#55"` in this window and `"@55"` on the way,** with the number of the match, because the window at the battle has numbers of its own behind `#`.
 - **Nothing is shown as done before it is.** The answer `ok` waits until the board shows what it says, at most 3 seconds. A refusal is said at once. `waits` tells screen and view at once what is on its way (`of`), and after 0.4 s how much of it is still waiting (`count`), whether the line is slow or gone, and whether this window's own game still lacks somebody.
-- **A broken line** leaves the mode open with what was known last. The way says of each request whether it was done, wasn't, or that nobody knows, and `far.gd` never sends one again by itself. The one exception is `busy`: then the battle did nothing, and it asks once more after a second.
+- **A broken line** leaves the mode open with what was known last. The way says of each request whether it was done, wasn't, or that nobody knows, and `far.gd` never sends one again by itself. The way itself asks once more after `busy`, so whoever reads it here has waited already.
 - **Undo** names the step that stands on the button. If somebody has changed the same thing since, the battle says so, and a second press within 10 seconds takes it back all the same.
 - Whatever comes in was made by another computer. `one` in `pieces.gd` lets through only fields it knows, in their shape. A new field of the picture needs its line in `FIELDS`, or it doesn't cross.
 - So far only units and orders. Triggers need the mission itself, which this window has only as it was at the start (`HERE_NOW`).
+
+For a role without soldiers, `open_by_itself()` is called once the briefing is over. It asks again for 20 s while somebody still loads, begins above the first group that players lead, and a key press goes first. Leaving it says `watch` in `closed`, and the panel tells how to come back up.
 
 ## Several people
 
@@ -294,7 +296,7 @@ For joined players to have the mode themselves, the lobby's part is built and sw
 - `mode.act(action, "AI commander")` stays as it was: a helper of the host, with steps of its own.
 - `mode.picture(true, who)` is the picture for one person. Only rights, side, undo and redo differ.
 
-`gods_eye/at_battle.gd` puts the desk on the way (`online/joining.gd`): door, both boards, and `gate.gd` in front, which looks at every request from another window and counts what it costs the battle. It only turns the desk's words into those that `far.gd` expects, so a new field of the picture belongs into the desk and into `FIELDS`, not there.
+`gods_eye/at_battle.gd` puts the desk on the way (`online/joining.gd`): door, both boards, and `absent.gd`, which waits for somebody who dropped out. It only turns the desk's words into those that `far.gd` expects, so a new field of the picture belongs into the desk and into `FIELDS`, not there.
 
 After a change run `dev/tests/gods_eye_desk.gd` and `dev/tests/gods_eye_history.gd` beside the others.
 

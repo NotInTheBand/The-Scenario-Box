@@ -30,6 +30,8 @@ var _tab := "bring"
 var _tab_buttons := {}
 var _off: Label
 var _did: PanelContainer
+var waits := {}                        # as in panel.gd
+var _waits: Label                      # what the battle still owes us, one line above what came of something
 var _high: VBoxContainer                # under the top bar
 var _corner: Control                   # overview.gd, the small map. null: not wanted
 var _ground: RefCounted                # and what is on it
@@ -202,6 +204,14 @@ func _make_bottom() -> void:
 	row.add_child(_did_go)
 	_did_go.hide()
 	low.add_child(bar.make_low())
+	_waits = look.paragraph("", 2, 14, look.SOFT, 560)
+	_waits.set_meta("id", "waits")
+	_waits.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_waits.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_waits.add_theme_color_override("font_outline_color", look.GLASS)
+	_waits.add_theme_constant_override("outline_size", 6)
+	_high.add_child(_waits)
+	show_waits(waits)
 
 
 func _fit() -> void:
@@ -304,6 +314,22 @@ func tell_did(message: Dictionary, for_good := false) -> void:
 	_did.show()
 
 
+## A window without the battle has to wait for it. Nothing here takes the hand away: whoever goes on, goes on.
+func show_waits(now: Dictionary) -> void:
+	waits = now
+	var many := int(now.get("count", 0))
+	var what := ""
+	if now.get("open", true) == false:
+		what = "eye.waits.broken"
+	elif many > 0:
+		what = "eye.waits.slow" if now.get("slow", false) else "eye.waits"
+	elif now.get("behind", false):
+		what = "eye.waits.behind"
+	_waits.visible = what != ""
+	_waits.text = look.say(what, {"count": many}) if what != "" else ""
+	_waits.add_theme_color_override("font_color", look.WARN if what in ["eye.waits.broken", "eye.waits.slow"] else look.INK)
+
+
 func _can_undo() -> bool:
 	return _did_good and str(picture.get("undo", "")) != ""
 
@@ -381,7 +407,16 @@ func leave() -> void:
 ## Who could go when the battle gets heavy. They are chosen, so that the host sees them, and nothing happens before a yes.
 func show_tidy() -> void:
 	end_tidy()
-	var idle: Dictionary = kit.units.idle()
+	# Somewhere else only the battle knows it, and answers a moment later.
+	if kit.units.has_method("ask_idle"):
+		kit.units.ask_idle(_ask_whether_to_tidy)
+	else:
+		_ask_whether_to_tidy(kit.units.idle())
+
+
+func _ask_whether_to_tidy(idle: Dictionary) -> void:
+	if not is_inside_tree() or _tidy != null or idle.get("ok", true) == false:
+		return
 	if idle.who.is_empty():
 		tell_did({"ok": false, "why": look.say("eye.tidy.nobody")})
 		return

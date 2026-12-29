@@ -8,6 +8,7 @@ extends CanvasLayer
 
 signal covers_goals(yes: bool)         # the host is in the view from above, so the players' list of goals is in the way
 signal covers_top(down_to: float)      # how far down something of ours stands at the top of the middle, or 0
+signal wants_list()                    # the leader wants to see who has Gods Eye View
 signal said(message: Dictionary)       # for mode.hear: act, chosen, hold, go, keys, hands, meanwhile, inside, window, close
 
 const FILES := ["kit", "hand", "desk", "second", "bring", "here", "chosen", "tell", "bar", "help", "ground", "calls", "commander"]
@@ -19,6 +20,7 @@ var look: RefCounted
 var settings: RefCounted               # settings.gd, or null
 var keys_elsewhere := Callable()       # says whether the arrows, Enter and Escape belong to a question of the story
 var load_part: Callable                # "screens/gods_eye/kit.gd" -> GDScript
+var waits := {}                       # what the battle hasn't answered yet, as far.gd says it
 var picture := {}
 var hand: RefCounted
 var desk: Control                      # over the battle in 3D, or null
@@ -72,6 +74,8 @@ func show_message(message: Dictionary) -> void:
 		"closed", "refused":
 			if message.m == "closed":
 				_close()
+				if message.get("watch", false):
+					_say_line(look.say("eye.watch.line", {"key": _mode.key.call()}), look.ACCENT)
 			if str(message.get("why", "")) != "":
 				_say_line(str(message.why), look.WARN)
 		"hint":
@@ -131,6 +135,7 @@ func land() -> Dictionary:
 func make_desk(flat: bool) -> Control:
 	var made: Control = _scripts.desk.new()
 	made.panel = self
+	made.waits = waits
 	made.flat = flat
 	made.look = look
 	made.kit = make_kit()
@@ -201,6 +206,7 @@ func _close() -> void:
 	_show_desk(false)
 	_drop_line()
 	picture = {}
+	waits = {}
 	_for_good = {}
 	_brings = {}
 	_made = []
@@ -249,6 +255,8 @@ func say_on(message: Dictionary, by: Control = null) -> void:
 	if by != null:
 		_by = by
 	match message.m:
+		"eye_list":
+			wants_list.emit()
 		"tool":
 			hand.take(message.action)
 		"spots":
@@ -284,6 +292,11 @@ func say_on(message: Dictionary, by: Control = null) -> void:
 
 func hear(message: Dictionary) -> void:
 	match str(message.get("m", "")):
+		"waits":
+			# Only from a window without the battle (gods_eye/far.gd).
+			waits = message
+			for d in _desks():
+				d.show_waits(waits)
 		"picture":
 			picture = message.get("picture", message)
 			_kit.picture = picture

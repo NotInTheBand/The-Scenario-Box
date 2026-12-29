@@ -718,7 +718,7 @@ func _look_at_own() -> void:
 	var all := _groups.keys().filter(func(n: String) -> bool: return _groups[n].side == side or side == "" and (is_above(seat) or may_lead(n, seat)))
 	# Those of others, or that the player only finds later, count only if there is nobody else.
 	var own := all.filter(func(n: String) -> bool: return may_lead(n, seat) or seat != "" and _groups[n].seat == seat)
-	for some in [own, all]:
+	for some in [own, all, _groups.keys() if side == "" else []]:
 		var units := []
 		for n in some:
 			units.append_array(field.able(_units(n)))

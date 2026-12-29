@@ -53,6 +53,9 @@ func now(who := 0) -> Dictionary:
 		out.why = "Gods Eye View works in a running scenario."
 		return out
 	var may := allowed(scenario)
+	if who == 0 and alone.call() and _mode != null and _mode.battle.has_method("own_seat"):
+		var mine := of_role(scenario, _mode.battle.own_seat())          # with others the lobby answers this, below
+		may = may if mine.is_empty() else mine
 	var agreed := true
 	var can_ask := false
 	if online != null and online.is_playing():

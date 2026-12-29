@@ -5354,6 +5354,48 @@ func _roles() -> void:
 	ok("a choice goes with the word that kept it", mission.choices().is_empty() and mission.entry("values." + choice.value) == null and not mission.entry("groups.patrol").has("with"))
 	edits.undo()
 	ok("in one step", mission.choices().size() == 1 and mission.entry("groups.patrol").has("with"))
+	await _role_from_above(id)
+
+
+## A role on no side, which only leads from above, and one that is the host's.
+func _role_from_above(other: String) -> void:
+	await layer("seats")
+	desk.choose([])
+	await t._wait(0.2)
+	await t.push(say("seats.add_above"))
+	await t._wait(0.7)
+	var god: String = desk.chosen[0] if not desk.chosen.is_empty() else ""
+	ok("one button makes a role from above: %s" % [mission.entry(god)], mission.is_above(god) and mission.entry(god).gods_eye == "yes" and mission.about(god) == say("seat.above_small"))
+	ok("nothing is wrong with it: %s" % [w.found.filter(func(f: Dictionary) -> bool: return str(f.get("id", "")) == god)], not w.found.any(func(f: Dictionary) -> bool: return str(f.get("id", "")) == god))
+	await t.shot("61-role-from-above")
+	await t.push(say("mission.gods_eye.some"))
+	await t._wait(0.2)
+	var parts: Array = mission.words.gods_eye.parts.keys()
+	ok("it can be held to some of it", mission.entry(god).gods_eye == parts)
+	for i in parts.size():
+		await t.push(mission.words.gods_eye.parts[parts[i]].menu)
+		await t._wait(0.1)
+	ok("but not to nothing", mission.entry(god).gods_eye == [parts[-1]])
+	mission.to_host(god, true)
+	mission.to_host(other, true)
+	ok("only one role is the host's", mission.entry(other).get("host") == true and not mission.entry(god).has("host"))
+	# From a side to none and back.
+	var led: Array = mission.ids("groups").filter(func(g: String) -> bool: return mission.entry(g).get("seat") == mission.name_of(other))
+	mission.change(god, {"gods_eye": "yes"})
+	mission.change("seats.first", {"if_empty": mission.name_of(other)})
+	var told: String = mission.role_to(other, "")
+	ok("a role that leaves its side leads nobody any more", not led.is_empty() and mission.is_above(other) and told == "" and led.all(func(g: String) -> bool: return mission.entry(g).get("seat") == "first") and not mission.entry("seats.first").has("if_empty"))
+	told = mission.role_to("seats.first", "")
+	ok("if nobody is left on a side, the AI leads it, and that is said", told != "" and mission.led_by_players().is_empty() and not mission.ids("groups").any(func(g: String) -> bool: return mission.entry(g).has("seat")))
+	await t._wait(0.7)
+	ok("no mistake comes of it: %s" % [w.found.filter(func(f: Dictionary) -> bool: return f.level == "error" and str(f.where).get_slice(".", 0) in ["seats", "sides", "groups"])], not w.found.any(func(f: Dictionary) -> bool: return f.level == "error" and str(f.where).get_slice(".", 0) in ["seats", "sides", "groups"]))
+	desk.choose([other])
+	await t._wait(0.2)
+	mission.role_to(other, "west")
+	await t._wait(0.2)
+	ok("and with a side it is a role as any other, which may keep its view", mission.side_of(other) == "west" and mission.entry(other).gods_eye == "yes" and mission.led_by_players() == ["west"])
+	for i in 4:
+		edits.undo()
 	desk.choose([])
 	await t._wait(0.1)
 	await t.shot("61-roles")

@@ -1,7 +1,7 @@
 extends CanvasLayer
 ## The closing screen: how it ended and why, the goals, the numbers, and where to go next.
 ##
-## `ending`: result ("won" or "lost"), title, why, scenario (its title), seconds,
+## `ending`: result ("won", "lost", or "over" for whoever was on no side), title, why, scenario (its title), seconds,
 ##   goals: [{text, state, optional}], losses: {ours: {men, vehicles}, theirs: {...}} or missing,
 ##   record: {best, before, new_best, endings: [{title, seen, new}]} or missing (`record` in library.gd),
 ##   decided: [{asked, name, text}], the questions of the story and what was answered, or missing,
@@ -51,7 +51,8 @@ func _ready() -> void:
 	root.add_child(middle)
 
 	var won: bool = ending.get("result") == "won"
-	var tone: Color = look.GOLD if won else look.THEIRS
+	var over: bool = ending.get("result") == "over"          # for somebody who was on no side
+	var tone: Color = look.GOLD if won else look.INK if over else look.THEIRS
 	var sheet: PanelContainer = look.pane(44, tone, Color(look.GLASS, 0.94))
 	sheet.custom_minimum_size.x = 980
 	middle.add_child(sheet)
@@ -60,7 +61,7 @@ func _ready() -> void:
 	var top: HBoxContainer = look.row(14)
 	all.add_child(top)
 	# An ending can be called anything, so whether it is a victory stands beside it.
-	var result: String = look.say("end.won" if won else "end.lost")
+	var result: String = look.say("end.battle_over" if over else "end.won" if won else "end.lost")
 	if str(ending.get("title", "")) != result and ending.get("title", "") != look.say("end.nobody"):
 		top.add_child(look.heading(result, tone))
 		top.add_child(look.heading("·", look.FAINT))
@@ -291,7 +292,9 @@ func _add_played(into: VBoxContainer, played: Array) -> void:
 			sides[one.side] = look.column(5)
 			sides[one.side].size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			columns.add_child(sides[one.side])
-			if results.size() > 1:
+			if one.side == "":
+				sides[""].add_child(look.paragraph(look.say("together.above"), 1, 15, look.SOFT, 640))
+			elif results.size() > 1:
 				var won: bool = results.get(one.side) == "won"
 				sides[one.side].add_child(look.paragraph(one.side_name + "   ·   " + look.say("end.won" if won else "end.lost"), 1, 15, look.GOLD if won else look.SOFT, 640))
 		var row: HBoxContainer = look.row(12)

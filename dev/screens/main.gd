@@ -87,6 +87,7 @@ func _tries() -> void:
 	await _noises()
 	await _radio()
 	await _signs()
+	await _role_from_above()
 	if not options.has("text"):
 		await _options()
 	await _hostile()
@@ -1470,6 +1471,34 @@ func _end_with_others(data: Dictionary) -> void:
 			said.clear()
 			await _key(KEY_ENTER)
 			_check("the host is offered the one that the scenario names, with everybody", _reads("The Mill") and screens._ending._buttons.size() == 2 and said == [{m = "leave", then = "next"}])
+		screens.end_scenario()
+
+
+# Somebody who leads only from above, on no side: picked on the page, and a closing screen that is neither won nor lost.
+func _role_from_above() -> void:
+	var list := _entries()
+	list[1].alone_as = [{seat = "first", name = "Commander"}, {seat = "god", name = "Game master"}]
+	screens.show_page(list)
+	await _wait(0.1)
+	screens._page.choose(1)
+	await _wait(0.1)
+	var chip: Button = screens._page.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.get_meta("id", "") == "alone_as")[0]
+	_check("the page says as whom one plays", "COMMANDER" in chip.text)
+	chip.pressed.emit()
+	await _shot("20-page-as-whom")
+	_check("and another can be picked: %s" % chip.text, "GAME MASTER" in chip.text)
+	said.clear()
+	screens._page.play.emit(list[1].pack, list[1].scenario)
+	_check("then the battle begins as them", said.size() == 1 and said[0].get("seat") == "god")
+	screens.close_page()
+	var data := {title = "The Crossing", sides = {west = {led_by = "players", name = "The Watch"}, east = {led_by = "players"}}, seats = {first = {side = "west", name = "One"}, god = {side = "", name = "Game master", gods_eye = "yes"}},
+		goals = {take = {side = "west", text = "Take the bridge"}, keep = {side = "east", text = "Keep the bridge"}}}
+	for x in [[{west = "won", east = "lost"}, "The Watch"], [{}, screens.look.say("end.players_won")]]:
+		screens.begin_scenario({data = data, people = {}, seat = "god", alone = true})
+		screens.show({m = "end", t = 412, result = "won", ending = "won", seconds = 412, goals = {take = "done", keep = "failed"}, results = x[0]})
+		await _wait(2.6)
+		_check("from above it is only over", screens._ending.ending.result == "over" and _reads(words["end.battle_over"]) and x[1] in screens._ending.ending.why)
+		await _shot("20-end-only-from-above-%d" % x[0].size())
 		screens.end_scenario()
 
 

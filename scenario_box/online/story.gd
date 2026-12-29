@@ -78,9 +78,12 @@ func end() -> void:
 	_made = {}
 
 
-## Whether somebody in this seat sees it. Without a seat they see only what is for everyone.
+## Whether somebody in this seat sees it. Without a seat they see only what is for everyone. A role that is on no side leads
+## from above, so it sees what any side sees, but nothing that is meant for one role.
 func is_for(message: Dictionary, seat: String) -> bool:
 	var to = message.get("to", "everyone")
+	if to is String and sides.get(seat) == "" and to in sides.values():
+		return true
 	return to == "everyone" or seat != "" and (to == seat or to == sides.get(seat))
 
 

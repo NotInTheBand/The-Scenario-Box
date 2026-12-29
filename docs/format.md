@@ -132,6 +132,7 @@ Whoever plays alone, or the host of a lobby, can change the running battle from 
 
 - `"no"` forbids it, for example because a surprise or a puzzle would be spoiled. A list allows only these parts, which are in [words.md](words.md#gods-eye-view).
 - It is about fairness, not a lock: whoever has the file can change it.
+- A role can have a `gods_eye` of its own: see [Roles that lead from above](#roles-that-lead-from-above).
 - In a lobby it stays off until the host switches it on, and nobody is in such a battle without having agreed: see [together.md](together.md#gods-eye-view).
 
 ## Who may give orders
@@ -183,6 +184,26 @@ Every seat is a role: a character, a class, a faction, whatever the scenario nee
 - A dry run picks with `"chosen": { "brings": "engineers" }`. Without it, the start of each value counts.
 
 `dev/tests/roles` is a small example.
+
+### Roles that lead from above
+
+Tried outside the game only (December 2026).
+
+```json
+"gods_eye": "no",
+"seats": {
+  "riker": { "side": "west", "name": "Commander Riker" },
+  "god":   { "name": "Game master", "gods_eye": ["units", "messages"], "host": true }
+}
+```
+
+- **`gods_eye`** in a role gives Gods Eye View to whoever has it: `"yes"`, or a list of parts. For them it goes before `gods_eye` of the scenario. So here nobody else has it, not even a host in another role.
+- **Without a `side`** the role leads nobody. That works only together with `gods_eye`. No group can have it as its `seat`, and no `if_empty` can name it. The battle begins for its player in Gods Eye View.
+- It counts for nothing on the field: it neither wins nor loses, and nobody waits for it. A question to `everyone` goes to those with a side, unless nobody else is there. The closing screen says who won. If only such roles are played, no side loses because nobody of it is left, and groups of the players are led by the AI.
+- With a `side` and `gods_eye` it is both: a role with soldiers that can also change the battle.
+- **`"host": true`** is for the role that belongs to the host of a lobby. They get it first, and others only if the host gives it to them. One role at most. It doesn't need `gods_eye`.
+- Alone, the player picks on the page as whom they play: as the first role with a side, or as one with `gods_eye`.
+- With others nothing changes about the question: Gods Eye View is only on if everybody has agreed.
 
 ## Values
 

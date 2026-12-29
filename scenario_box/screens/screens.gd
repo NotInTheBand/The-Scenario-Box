@@ -393,7 +393,7 @@ func show_page(entries: Array, blocked := "") -> void:
 		_page.check.connect(func(pack: String, yes: bool) -> void: said.emit({m = "check" if yes else "check_not", pack = pack}))
 		_page.play.connect(func(pack: String, scenario: String) -> void:
 			var picks: Dictionary = _page.picks(pack, scenario)
-			said.emit({m = "start", pack = pack, scenario = scenario}.merged({} if picks.is_empty() else {picks = picks})))
+			said.emit({m = "start", pack = pack, scenario = scenario}.merged({} if picks.is_empty() else {picks = picks}).merged({} if _page.seat_for(pack, scenario) == "" else {seat = _page.seat_for(pack, scenario)})))
 		add_child(_page)
 		return
 	# Why something didn't start is still true when the list comes anew.
@@ -1179,7 +1179,7 @@ func _line(message: Dictionary) -> Dictionary:
 # Without `to` it is meant for this player: whoever sent it has looked already.
 func _sign(message: Dictionary) -> void:
 	var to := str(message.get("to", ""))
-	if _signs == null or not to in ["", "everyone", _side(), str(_play.get("seat", ""))]:
+	if _signs == null or not (_is_above() or to in ["", "everyone", _side(), str(_play.get("seat", ""))]):
 		return
 	var who := str(message.get("who", ""))
 	if message.get("on") != true:
@@ -1301,6 +1301,8 @@ func _counted(message: Dictionary) -> Dictionary:
 func how_it_ended(message: Dictionary) -> Array:
 	var name := str(message.get("ending", ""))
 	var results := _table(message.get("results"))
+	if _is_above():
+		return [name, false]               # neither won nor lost
 	if results.size() < 2:
 		return [name, message.get("result") == "won"]
 	var mine := str(results.get(_side(), message.get("result")))
@@ -1320,14 +1322,14 @@ func _end(message: Dictionary) -> void:
 	var known := _table(data.get("goals"))
 	for goal in known:
 		# A goal the player never heard of stays a secret.
-		if states.has(goal) and (not against or str(_table(known[goal]).get("side", "")) == _side()):
+		if states.has(goal) and (not against or _is_above() or str(_table(known[goal]).get("side", "")) == _side()):
 			goals.append({text = _words(_table(known[goal]).get("text", "")), state = str(states[goal]), optional = _table(known[goal]).get("optional", false) == true})
 	for goal in _talk._goals.values():
 		if not known.has(goal.goal) and states.has(goal.goal):
 			goals.append({text = goal.text, state = str(states[goal.goal]), optional = goal.optional})
 	var shown := {
-		result = "won" if won else "lost", scenario = _words(data.get("title", "")),
-		title = _words(declared.title, message.get("with")) if declared.has("title") else look.say("end.won" if won else "end.nobody" if nobody else "end.lost"),
+		result = "over" if _is_above() else "won" if won else "lost", scenario = _words(data.get("title", "")),
+		title = _words(declared.title, message.get("with")) if declared.has("title") else look.say("end.battle_over" if _is_above() else "end.won" if won else "end.nobody" if nobody else "end.lost"),
 		why = _words(message.get("why") if message.get("why") else declared.get("text", ""), message.get("with")),
 		seconds = float(message.get("seconds", 0)), goals = goals, may = _play.get("host", true),
 		together = not _play.get("alone", true), testing = _play.get("testing", false),
@@ -1341,6 +1343,9 @@ func _end(message: Dictionary) -> void:
 	var side := _side()
 	if shown.why == "" and message.get("nobody_left", "") != "":
 		shown.why = look.say("end.nobody_left" if message.nobody_left in [side, "everyone"] else "end.nobody_left_theirs")
+	if _is_above() and shown.why == "" and message.get("nobody_left", "") == "":
+		var by: Array = results.keys().filter(func(n: String) -> bool: return results[n] == "won")
+		shown.why = look.say("end.nobody") if against and by.is_empty() else look.say("end.side_won", {side = _name_of_side(by[0])}) if against else look.say("end.players_won" if message.get("result") == "won" else "end.players_lost")
 	if losses.has(side):
 		var theirs := {men = 0, vehicles = 0}
 		for other in losses:
@@ -1557,6 +1562,17 @@ func nothing_loads() -> void:
 
 func _side() -> String:
 	return str(_table(_table(_table(_play.get("data")).get("seats")).get(_play.get("seat", ""))).get("side", ""))
+
+
+# Whether this player has a role that is on no side and leads only from above.
+func _is_above() -> bool:
+	var seat := str(_play.get("seat", ""))
+	return seat != "" and _side() == "" and _table(_table(_play.get("data")).get("seats")).has(seat)
+
+
+func _name_of_side(side: String) -> String:
+	var named: Variant = _table(_table(_table(_play.get("data")).get("sides")).get(side)).get("name")
+	return _words(named) if named != null else side.capitalize()
 
 
 func _colour(side: Variant) -> Color:

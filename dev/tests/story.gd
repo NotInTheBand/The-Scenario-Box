@@ -4356,3 +4356,26 @@ func test_a_chance_that_is_a_sum_can_still_come() -> void:
 	check(not p.run(39).e.ended(), "somebody may still come")
 	p.run(5)
 	same(p.orders("send").size(), 1, "and they do")
+
+
+func test_an_answered_order_isnt_given_again() -> void:
+	var change := {"events": {"e": {"when": {"after": "0:02"}, "do": [{"send": "late"}]}}}
+	var p := play(change)
+	while p.orders("send").is_empty() and p.e._m.t < 5.0:
+		p.run(0.05)
+	# They are on the field, and the engine hears of it with its next tick. That is where "On to the next thing" stops.
+	var kept: Dictionary = JSON.parse_string(JSON.stringify(p.e.save()))
+	check(kept.heard.any(func(m): return m.m == "done" and int(m.id) == int(p.orders("send")[0].id)), "the answer is on its way")
+	var q := play(change)
+	q.e.load_state(kept)
+	q.run(1)
+	same(q.orders("send"), [], "they came before it was saved, so they aren't sent once more")
+	same(q.e._m.groups.late["is"], "here", "and the story knows that they are there")
+	# One without an answer is still under way.
+	p = play(change)
+	p.answer_orders = false
+	p.run(3)
+	q = play(change)
+	q.e.load_state(JSON.parse_string(JSON.stringify(p.e.save())))
+	q.run(1)
+	same(q.orders("send").size(), 1, "an order under way is given again")

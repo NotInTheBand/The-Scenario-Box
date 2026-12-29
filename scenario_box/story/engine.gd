@@ -459,8 +459,14 @@ func load_state(saved: Dictionary, who_is_here := false) -> void:
 	_sleeps.clear()
 	_wake_all()
 	_game = []
+	# An order whose answer was already on its way when it was saved has been carried out.
+	var answered := {}
+	for message in _heard:
+		if message.get("m") in ["done", "failed"]:
+			answered[int(message.get("id", 0))] = true
 	for id in _m.orders:
-		_game.append(_m.orders[id].duplicate(true))
+		if not answered.has(int(id)):
+			_game.append(_m.orders[id].duplicate(true))
 	if others:
 		_seats_are_new()
 

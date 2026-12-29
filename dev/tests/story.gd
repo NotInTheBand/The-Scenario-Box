@@ -1765,6 +1765,7 @@ func test_limits_from_above() -> void:
 	_changed(o[0], "gods_eye", own)
 	same(o[0].found.filter(func(f): return f.where.begins_with("gods_eye")).map(func(f): return f.text), [], "limits of a scenario")
 	var rights = load(HOME + "gods_eye/rights.gd")
+	rights.limits = load(HOME + "gods_eye/limits.gd")
 	same(rights.allowed(o[0].scenarios.ridge), ["units", "effects"], "the parts that these need")
 	same(rights.of_role(o[0].scenarios.ridge, "god"), ["units", "effects"], "of a role, too")
 	# Every name in it is known by whoever renames something.

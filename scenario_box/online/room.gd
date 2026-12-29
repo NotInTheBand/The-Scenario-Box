@@ -29,6 +29,7 @@ var cast                              # online/cast.gd: who has which role
 var eye                               # gods_eye/agreement.gd: who agrees to Gods Eye View
 var eye_of: Callable                  # (scenario) -> what it lets the host do with that
 var eye_role: Callable                # (scenario, role) -> what that role has of it by itself
+var eye_limits: Callable              # (scenario, role) -> the limits that count for it, as `told` in gods_eye/rights.gd
 var others_too := false               # whether players who joined can have it
 var manager                           # manager/link.gd, only for how a lobby names the mods it needs
 var page_of: Callable                 # (id of a mod) -> its page on Nexus Mods, or 0
@@ -79,6 +80,7 @@ var _looks := false                   # one of my own packs is being checked
 var _looked_for := []                 # what my own packs were searched for last, and the one that was found
 var _match_open := false
 var _mods_seen := ""
+var _received_for := {}               # {"print", "folder"} of `_received_with`, looked up once for each scenario
 var _print_of := {}                   # id -> {folder: fingerprint} of my packs, for this lobby
 var _version_of := {}                 # folder -> its version in words
 var _mods_sent := {}
@@ -259,6 +261,7 @@ func _forget() -> void:
 	_match_open = false
 	_mods_seen = ""
 	_print_of = {}
+	_received_for = {}
 	_next = 0.0
 
 
@@ -398,17 +401,21 @@ func _look_at_mine() -> void:
 	# Without a connection nothing can come, but the right scenario may be here already.
 	if state == "" and not _line_open:
 		var own := _own_with(lobby.mark("sbx_print"))
+		if own == "":
+			own = _received_with(lobby.mark("sbx_print"))
 		if [wanted, own] != _looked_for:
 			_looked_for = [wanted, own]
 			_find_own(own)
 		state = "checking" if _looks else "ready" if scenario != "" else "missing"
 	elif state == "ready":
+		_received_for = {}             # it may have come just now
 		pack = taker.folder
 		scenario = taker.parcel.scenario
 	else:
 		pack = ""
 		scenario = ""
 		_looked_for = []
+		_received_for = {}
 		_looks = false
 	if pack == "":
 		_reader = null
@@ -433,6 +440,19 @@ func _own_with(short: String) -> String:
 	return ""
 
 
+# The same among what came from hosts, "" if it isn't there. Somebody who got it here and dropped out comes back with that.
+# Its files are read anew, because the folder's name alone proves nothing.
+func _received_with(short: String) -> String:
+	if _received_for.get("print") != short:
+		_received_for = {"print": short, "folder": ""}
+		for e in taker.store.list():
+			if e.key == short and e.id == lobby.mark("sbx_id"):
+				var r = open_pack.call(e.folder)
+				if r != null and not r.scenarios.is_empty() and parcels.list_of(r, r.scenarios.keys()[0]).print.left(16) == short:
+					_received_for.folder = e.folder
+	return _received_for.folder
+
+
 # Fingerprints of my packs with the id that the lobby names.
 func _own(id := "") -> Dictionary:
 	if id == "":
@@ -454,6 +474,7 @@ func _own(id := "") -> Dictionary:
 func look_anew() -> void:
 	if role == "guest" and view().question.get("state") == "missing":
 		_print_of = {}
+		_received_for = {}
 		_looked_for = []
 		_next = 0.0
 
@@ -507,6 +528,7 @@ func _hear_note(from: int, message: Dictionary) -> void:
 # My packs by fingerprint, for the taker. They may have changed since the last offer.
 func _have() -> Dictionary:
 	_print_of = {}
+	_received_for = {}
 	var have := {}
 	var own := _own()
 	for folder in own:
@@ -763,13 +785,30 @@ func _who_has_eye() -> Dictionary:
 			continue
 		var own := _own_eye(seat_of(id))
 		if _eye_say.get(id, id == lobby.me() and _in_eye_roles().is_empty() or _eye_roles.has(seat_of(id)) or not own.is_empty()):
-			out[id] = {"side": _side_against(id), "role": own}
+			out[id] = {"side": _side_against(id), "role": own, "limits": _limits_of(id).get("print", "")}
 	return out
 
 
 # What a role has of it by itself.
 func _own_eye(seat: String) -> Array:
 	return eye_role.call(_reader.scenarios[scenario], seat) if seat != "" and eye_role.is_valid() and _reader != null and _reader.scenarios.has(scenario) else []
+
+
+# The limits that count for this person by what is known here: {} for none.
+func _limits_of(id: int) -> Dictionary:
+	return eye_limits.call(_reader.scenarios[scenario], seat_of(id)) if eye_limits.is_valid() and _reader != null and _reader.scenarios.has(scenario) else {}
+
+
+# For the screens: null for none, {} if there are some that can't be read here, because the scenario hasn't arrived or
+# the question is about others. Only what they may do goes in.
+func _limits_in_words(id: int, named: Dictionary):
+	if named.get("limits", "") == "":
+		return null
+	var all := _limits_of(id)
+	if all.get("print", "") != named.limits:
+		return {}
+	return {"have": all.have.map(func(h): return h.merged({"name": parcels.shown(_reader.words(h.name), 30)}, true)),
+		"do": all.do.filter(func(d): return d.part in named.parts).map(func(d): return d.merged({"name": parcels.shown(_reader.words(d.name), 40)}, true))}
 
 
 # What all roles together have of it by themselves. Nothing while only the host can have it.
@@ -796,7 +835,7 @@ func give_eye(number: int, on: bool) -> String:
 		return ""
 	_next = 0.0
 	if running and on and not eye.give_back(id):
-		var why: String = eye.ask_now([], {id: {"side": _side_against(id), "role": _own_eye(seat_of(id))}})
+		var why: String = eye.ask_now([], {id: {"side": _side_against(id), "role": _own_eye(seat_of(id)), "limits": _limits_of(id).get("print", "")}})
 		if why == "" and not id in _eye_asked:
 			_eye_asked.append(id)
 		return why
@@ -895,9 +934,27 @@ func eye_rights(who := 0) -> Dictionary:
 		var why := "Only the host can use Gods Eye View."
 		if others_too:
 			why = "They aren't in this battle." if role == "host" and not who in in_battle() else eye.why_not(_in_it() if role == "host" else {who: name_of(who)}, who)
-		return {"why": why, "may": eye.granted(who) if why == "" else [], "of_role": _own_eye(seat_of(who)) if others_too else [], "can_ask": false}
+			why = _other_limits(who) if why == "" and role == "host" else why
+		return {"why": why, "seat": seat_of(who), "may": eye.granted(who) if why == "" else [], "of_role": _own_eye(seat_of(who)) if others_too else [], "can_ask": false}
 	var here := _in_it()
-	return {"why": eye.why_not(here), "may": eye.granted(0, here), "of_role": eye.granted(0, here) if eye.stands_in(here) else _own_eye(seat_of(who)) if others_too else [], "can_ask": eye.in_match() in ["", "off"], "can_ask_more": eye.in_match() == "on"}
+	var in_place: bool = eye.stands_in(here)
+	var as_who := who
+	var may: Array = eye.granted(0, here)
+	if in_place:
+		# With the limits of whoever isn't there, or the host could do more than anybody has agreed to.
+		var named: Dictionary = eye.who(eye.agreed_to())
+		var limited := named.keys().filter(func(id): return named[id].limits != "")
+		as_who = limited[0] if not limited.is_empty() else named.keys()[0]
+		may = named[as_who].parts if not limited.is_empty() else may
+	var why_: String = eye.why_not(here)
+	why_ = _other_limits(as_who) if why_ == "" else why_
+	return {"why": why_, "seat": seat_of(as_who), "may": may, "of_role": may if in_place else _own_eye(seat_of(who)) if others_too else [], "can_ask": eye.in_match() in ["", "off"], "can_ask_more": eye.in_match() == "on"}
+
+
+# "" if the limits that count for them now are the ones that everybody agreed to.
+func _other_limits(id: int) -> String:
+	var agreed: Dictionary = eye.who(eye.agreed_to())
+	return "" if not agreed.has(id) or agreed[id].limits == _limits_of(id).get("print", "") else "Its limits aren't the ones that everybody agreed to."
 
 
 ## Whether this match has it now, whoever it is that uses it.
@@ -943,7 +1000,7 @@ func _who_in_view() -> Array:
 		var side: String = named.get(id, {}).get("side", "")
 		var plays: Dictionary = _host_plays() if id == lobby.host() else {"how": "against" if side != "" else "above" if seat_of(id) == "" and not _roles.is_empty() or cast.is_above(seat_of(id)) else "with", "side_name": parcels.shown(side.capitalize(), 30)}
 		out.append({"number": number_of(id), "name": name_of(id), "me": id == lobby.me(), "host": id == lobby.host(), "on": counts.has(id) and not id in off, "named": named.has(id),
-			"parts": named.get(id, {}).get("parts", []), "how": plays.how, "side_name": plays.side_name})
+			"parts": named.get(id, {}).get("parts", []), "limits": _limits_in_words(id, named.get(id, {})), "how": plays.how, "side_name": plays.side_name, "role": _role_name(seat_of(id)) if seat_of(id) != "" else ""})
 	return out
 
 
@@ -1030,6 +1087,7 @@ func match_over() -> void:
 func listed(rows: Array) -> Array:
 	if role == "":
 		_print_of = {}
+		_received_for = {}
 	var out := []
 	for r in rows:
 		var m: Dictionary = r.marks
@@ -1070,7 +1128,7 @@ func view() -> Dictionary:
 		out.people.append(_person(id))
 	for r in _roles:
 		var id: int = cast.roles.get(r.seat, {}).get("id", 0)
-		out.seats.append(r.merged({"who": _people.get(id, {}).get("name", "?") if id != 0 else "", "number": number_of(id) if _people.has(id) else -1, "mine": id == lobby.me(), "free": id == 0,
+		out.seats.append(r.merged({"who": _people.get(id, {}).get("name", "?") if id != 0 else "", "number": number_of(id) if _people.has(id) else -1, "mine": id == lobby.me(), "free": id == 0, "for_host": cast.is_hosts(r.seat),
 			"full": not cast.has_room(r.seat, lobby.me()) or not cast.is_open_to(r.seat, lobby.me(), lobby.host()), "choices": r.choices if out.saved.is_empty() else [], "picks": cast.picks_of(r.seat), "kept": cast.roles.get(r.seat, {}).get("kept", false)}, true))
 	out.by_host = cast.by_host
 	out.eye = _eye_view()

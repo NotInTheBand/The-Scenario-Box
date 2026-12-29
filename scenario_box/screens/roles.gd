@@ -71,14 +71,14 @@ func row(v: Dictionary, s: Dictionary, who: Dictionary) -> Control:
 	# What one leads tells more than what kind of role it is.
 	line.add_child(_two(s.name, 18, look.INK, s.troops if s.troops != "" else s.kind, look.FAINT, 300))
 	if s.free:
-		line.add_child(_two(look.say("together.free"), 17, look.FAINT, look.say("together.empty." + s.empty), look.FAINT))
+		line.add_child(_two(look.say("together.free"), 17, look.FAINT, look.say("together.empty." + ("host" if s.get("for_host", false) else s.empty)), look.FAINT))
 		if can_have(v, s):
 			var get_: Button = look.button(look.say("together.sit" if v.may_pick else "together.wish"))
 			win._name(get_, "sit_" + s.seat)
 			get_.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			get_.pressed.connect(func() -> void: take(s))
 			line.add_child(get_)
-		elif not v.running:
+		elif not v.running and not s.get("for_host", false):
 			line.add_child(_middle(look.label(look.say("together.full"), 14, look.FAINT)))
 	else:
 		line.add_child(person(v, s, who))
@@ -191,6 +191,10 @@ func told(box: Control, v: Dictionary) -> void:
 		var free: Array = v.seats.filter(func(s): return can_have(v, s))
 		if free.size() == 1 and free[0].get("above", false):
 			text = look.say("together.above.free", {"role": look.plain(free[0].name, 40)})
+	elif v.role == "host" and not v.running and mine(v).is_empty():
+		var offered: Array = v.seats.filter(func(s): return s.free and s.get("for_host", false) and s.get("above", false))
+		if not offered.is_empty():
+			text = look.say("together.above.offered", {"role": look.plain(offered[0].name, 40)})
 	if text == "":
 		return
 	var back: PanelContainer = look.told()

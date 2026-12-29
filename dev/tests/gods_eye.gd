@@ -19,8 +19,8 @@ class Battle extends Node:
 	var field := Field.new()
 	var s := {"sides": {"west": {"led_by": "players"}, "east": {"led_by": "ai"}}, "groups": {}, "seats": {"boss": {"side": "west", "name": "Boss"}}}
 	var nudged := 0
-	var mine := "boss"
-	func own_seat() -> String: return mine
+	var seat := ""
+	func own_seat() -> String: return seat
 	func scenario() -> Dictionary: return s
 	func is_adopted() -> bool: return false
 	func engine(): return null
@@ -151,6 +151,7 @@ class View extends Node:
 class Mode extends RefCounted:
 	var battle := Battle.new()
 	var skirmish
+	var desk
 	var nobody_else := true
 	var alone := func() -> bool: return nobody_else
 
@@ -166,13 +167,12 @@ func rights() -> void:
 	s["gods_eye"] = ["messages", "units", "tanks"]
 	check(r.now().may == ["units", "messages"], "or what the maker allows")
 	s.seats["god"] = {"side": "", "name": "God", "gods_eye": ["messages"]}
-	mode.battle.mine = "god"
+	mode.battle.seat = "god"
 	check(r.now().may == ["messages"], "whoever has such a role gets what stands in the role")
 	s["gods_eye"] = "no"
 	check(r.now().on and r.now().may == ["messages"], "also where the scenario gives the host nothing")
-	mode.battle.mine = "boss"
-	check(r.of_role(s, "boss").is_empty() and r.of_role(s, "nobody").is_empty(), "other roles have nothing of their own")
-	s["gods_eye"] = "no"
+	s.seats.erase("god")
+	mode.battle.seat = ""
 	check(not r.now().on and r.now().may.is_empty() and r.now().why != "" and not r.now().can_ask, "or none of it")
 	s.erase("gods_eye")
 	mode.nobody_else = false
@@ -188,6 +188,21 @@ func rights() -> void:
 	s.erase("gods_eye")
 	others.there = {"why": "Not all agreed.", "can_ask": true, "may": []}
 	check(not r.now().on and r.now().why == "Not all agreed." and r.now().can_ask, "somebody didn't, and can be asked")
+	s["gods_eye"] = {"can": {"smoke": {"do": "smoke"}, "squads": {"do": "bring", "units": ["rifles"]}}}
+	others.there = {"why": "", "can_ask": false, "may": r.PARTS, "seat": "a"}
+	check(not r.now().on, "limits, without the file for them")
+	r.limits = load(HOME + "gods_eye/limits.gd")
+	check(not r.now().on and r.now().why != "", "or without anybody who counts")
+	mode.desk = {"counting": self}
+	check(r.now().on and r.now().may == ["units", "effects"] and r.now().seat == "a", "somebody counts: only the parts that they need")
+	s["seats"] = {"a": {"gods_eye": "yes"}, "b": {"gods_eye": {"can": {"x": {"do": "say"}}}}}
+	mode.desk = null
+	check(r.now().on, "a role of its own without limits has none")
+	r.online = null; mode.nobody_else = true; mode.battle.seat = "b"
+	check(not r.now().on, "alone they count as well")
+	mode.desk = {"counting": self}
+	check(r.now().on and r.now().may == ["messages"] and r.now().seat == "b", "those of one's own role")
+	s.erase("gods_eye"); s.erase("seats"); others.there = {"why": "Not all agreed.", "can_ask": true, "may": []}; r.online = others; mode.nobody_else = false; mode.battle.seat = ""
 	mode.skirmish = Skirmish.new()
 	check(not r.now().on and r.now().why == mode.skirmish.no and r.now().may.is_empty(), "a normal skirmish has its own answer")
 	mode.skirmish.no = ""

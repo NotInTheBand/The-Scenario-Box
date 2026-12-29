@@ -632,7 +632,7 @@ func _fill_room() -> void:
 			box.add_child(back)
 		else:
 			# Both answers stand side by side, and neither of them can be scrolled away.
-			if not v.eye.on.is_empty() and not v.ready:
+			if not v.eye.on.is_empty() and not v.ready and not eye.is_all_mine(v):
 				var without: Button = look.button(look.say("together.eye.ready_without"))
 				_name(without, "ready_without")
 				without.disabled = v.door

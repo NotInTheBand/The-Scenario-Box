@@ -10,6 +10,7 @@ signal grown(high: float)
 
 const TOP := 108.0
 const PANEL_WIDE := 316.0            # `WIDE` in gods_eye/desk.gd
+const READ_FIRST := 1000             # milliseconds in which a question takes no answer, so that no press meant for something else counts
 const STAY := 10.0                   # seconds for what only has to be read
 
 var look: RefCounted
@@ -30,9 +31,13 @@ var _turn := 0
 var _commander := false              # the host has asked whether an AI may command
 var _asked := {}                     # what the lobby said about it as it was put on the screen
 var _had := false                    # they have agreed to what this battle has, or had
+var _asked_at := 0                   # when the question came, in milliseconds
 var _took_back := false              # they have taken it back since, and can give it again
 var _agreed := false                 # this player has said yes, and the match has it
 var _above := false                  # the panels of Gods Eye View are open in this window
+var _quiet_until := 0                # that panel has the place of the sign until then
+var _came_down := -10000              # when they left it
+var _title_until := 0                # until when a mission's title has the middle, in milliseconds
 var _names := []                     # who is up there, if it isn't the host alone
 var _now := {}                       # `eye` of the lobby, as last heard
 var _leads := false                  # the host sits here
@@ -94,10 +99,17 @@ func news(eye: Dictionary, is_host: bool) -> void:
 	if eye.in_match == "asked" and eye.mine == "":
 		if _state != "asked":
 			_state = "asked"
+			_asked_at = Time.get_ticks_msec()
 			_fill("", Color.TRANSPARENT, eye)
 	elif _state == "asked":
 		_state = ""
 		_fill()
+	# Whoever is up there at that moment reads it on the panel that closes (`_eye_is_lost` in online.gd), and not twice.
+	if had and not _has and (_above or Time.get_ticks_msec() - _came_down < 3000):
+		_quiet_until = Time.get_ticks_msec() + 6000
+		_fill()
+		get_tree().create_timer(6.1).timeout.connect(_fill_sign)
+		return
 	if had != _has and _state in ["", "note"]:
 		_say(look.say("eye.got" if _has else "eye.lost" if eye.in_match == "on" else "eye.lost.yes", {"who": host, "key": key_name}), look.GOOD if _has else look.WARN)
 
@@ -115,12 +127,25 @@ func between_panels(yes: bool) -> void:
 	if _above == yes:
 		return
 	_above = yes
+	_came_down = -10000 if yes else Time.get_ticks_msec()
 	if yes:
 		opened()
 	if _state == "":
 		_fill()
 	elif _box != null:
 		_place(_box)
+
+
+## A mission shows its title for so long. The sign has to stay, so it goes below it meanwhile.
+func title_is_up(seconds: float) -> void:
+	_title_until = Time.get_ticks_msec() + int(maxf(seconds, 2.2) * 1000.0)
+	_fill_sign()
+	get_tree().create_timer(maxf(seconds, 2.2) + 0.1).timeout.connect(_fill_sign)
+
+
+func _fill_sign() -> void:
+	if is_inside_tree() and _state == "":
+		_fill()
 
 
 # Below what the game shows at the top, or below what Gods Eye View has just said there.
@@ -193,14 +218,15 @@ func _fill(text := "", tone := Color.TRANSPARENT, eye := {}) -> void:
 	if not _state in ["offer", "note", "mine", "again"]:
 		_turn += 1
 	var they: bool = not room.only_host(_now)
-	if _state == "" and (not _on or _above):
+	if _state == "" and (not _on or _above or Time.get_ticks_msec() < _quiet_until):
 		high = 0.0
 		return
 	var small := _state == ""
 	var pane: PanelContainer = look.pane(9 if small else 18, look.ACCENT if tone.a == 0.0 else tone, Color(look.GLASS, 0.8 if small else 0.97))          # the title of a mission may stand right behind a card
 	pane.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	pane.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	pane.offset_top = TOP
+	var titled := small and Time.get_ticks_msec() < _title_until
+	pane.offset_top = maxf(TOP, _root.size.y * 0.53) if titled else TOP          # below the title (`show_card` in talk.gd)
 	pane.mouse_filter = Control.MOUSE_FILTER_IGNORE if small else Control.MOUSE_FILTER_STOP
 	_box = pane
 	_root.add_child(pane)
@@ -212,7 +238,7 @@ func _fill(text := "", tone := Color.TRANSPARENT, eye := {}) -> void:
 		drawn.custom_minimum_size = Vector2(look.px(24), look.px(16))
 		drawn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		line.add_child(drawn)
-		line.add_child(look.label(look.say("eye_sign.on_one" if _names.size() == 1 else "eye_sign.on_more", {"names": ", ".join(_names)}) if not _names.is_empty() else look.say("eye_sign.on_key" if _agreed and not _has else "eye_sign.on", {"host": host, "key": key_name}), 14, look.INK, 560))
+		line.add_child(look.label(look.say(("eye_sign.on_one" if _names.size() == 1 else "eye_sign.on_more") + ("_key" if _agreed and not _has else ""), {"names": ", ".join(_names), "key": key_name}) if not _names.is_empty() else look.say("eye_sign.on_key" if _agreed and not _has else "eye_sign.on", {"host": host, "key": key_name}), 14, look.INK, 560))
 	else:
 		_place(pane)
 		var all: VBoxContainer = look.column()
@@ -226,7 +252,10 @@ func _fill(text := "", tone := Color.TRANSPARENT, eye := {}) -> void:
 				all.add_child(look.gap(4))
 				var about := _what_scrolls(pane, all)
 				if not new_ones.is_empty():
-					room.people(look, about, new_ones)
+					if new_ones.any(func(w): return w.get("limits") != null):
+						room.what(look, about, eye, new_ones)
+					else:
+						room.people(look, about, new_ones)
 					about.add_child(look.gap(4))
 					about.add_child(look.paragraph(look.say("together.eye.they_see", {"names": room.names(look, new_ones if not new_ones.is_empty() else eye.who.filter(func(w): return w.named))}), 6, 14, look.SOFT))
 				elif eye.get("more", false):
@@ -236,10 +265,7 @@ func _fill(text := "", tone := Color.TRANSPARENT, eye := {}) -> void:
 					about.add_child(look.gap(4))
 					about.add_child(look.paragraph(look.say("eye_sign.as_before", {"host": host, "parts": ", ".join(eye.on.filter(func(p): return p != "commander").map(func(p): return look.say("together.eye.part." + p)))}), 6, 14, look.SOFT))
 				else:
-					if they:
-						room.people(look, about, eye.who.filter(func(w): return w.named), eye.on)
-						about.add_child(look.gap(6))
-					room.list(look, about, eye.on)
+					room.what(look, about, eye, eye.get("who", []).filter(func(w): return w.named))
 				about.add_child(look.gap(6))
 				if not they:
 					about.add_child(room.plays(look, eye, host))
@@ -276,10 +302,10 @@ func _fill(text := "", tone := Color.TRANSPARENT, eye := {}) -> void:
 			"note":
 				all.add_child(look.paragraph(text, 6, 15, look.INK))
 	look.appear(pane)
-	high = pane.get_combined_minimum_size().y + 10.0 + pane.offset_top - TOP
+	high = 0.0 if titled else pane.get_combined_minimum_size().y + 10.0 + pane.offset_top - TOP
 	# Only once it is laid out are its texts as wide as they will be, and so as high.
 	pane.resized.connect(func() -> void:
-		if _box == pane:
+		if _box == pane and not titled:
 			high = pane.size.y + 10.0 + pane.offset_top - TOP)
 
 
@@ -314,6 +340,8 @@ func _answers(into: Control, answers: Array) -> void:
 
 
 func _answer(message: Dictionary) -> void:
+	if _state == "asked" and Time.get_ticks_msec() - _asked_at < READ_FIRST:
+		return
 	var before := _state
 	_state = ""
 	_fill()

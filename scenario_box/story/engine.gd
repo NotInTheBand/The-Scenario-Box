@@ -3577,7 +3577,8 @@ func _may_be(can: Dictionary, c: Dictionary) -> bool:
 	if c.has("done"):
 		return can.has("done " + c.done)
 	if c.has("failed"):
-		return s.goals[c.failed].do != "story" or can.has("fail " + c.failed)
+		# Only these two fail by themselves, and with more than two sides those of a side that is out.
+		return _m.goals[c.failed].state in ["waits", "open"] and (s.goals[c.failed].do in ["hold", "keep_alive"] or _led.size() > 2 or can.has("fail " + c.failed))
 	if c.has("said"):
 		return can.has("said " + c.said)
 	if c.has("ran_out"):

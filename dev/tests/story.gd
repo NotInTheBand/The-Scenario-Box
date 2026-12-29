@@ -4300,3 +4300,18 @@ func test_what_a_dead_side_can_still_do() -> void:
 	var q := play({"goals": {"all": {"do": "destroy", "group": "east", "text": "All"}}, "ends_by": "goals", "events": {"more": {"when": {"holds": "hill", "side": "east"}, "do": [{"send": "late"}]}}})
 	q.f.men("them", 0)
 	same(q.run(6).shown("end").map(func(m): return m.ending), ["won"], "dead men hold nothing, so nobody else comes")
+
+
+## A goal that is done, or that nothing can fail, brings nobody any more.
+func test_a_goal_that_cannot_fail_any_more() -> void:
+	var late := {"late": {"side": "west", "units": ["rifles"], "at": "farm", "waits": true, "seat": "one"}}
+	var goals := {"hold": {"do": "hold", "place": "hill", "for": "0:05", "text": "Hold"}, "go": {"do": "reach", "place": "farm", "text": "Go", "optional": true}, "home": {"do": "story", "text": "Home"}}
+	for n in ["hold", "go"]:
+		var p := play({"groups": late, "goals": goals, "ends_by": "goals", "events": {"help": {"when": {"failed": n}, "do": [{"send": "late"}]}, "home": {"when": {"enters": "farm", "who": "us"}, "do": [{"finish": "home"}]}}})
+		p.f.places = {"west hill": 5}
+		p.run(8)
+		same(p.e.goal_states().hold, "done", "it was held")
+		p.f.places = {}
+		p.f.men("us", 0)
+		p.f.men("more", 0)
+		same(p.run(15).shown("end").map(func(m): return m.ending), ["lost"], "\"%s\" can't fail any more" % n)

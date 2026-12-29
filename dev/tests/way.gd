@@ -136,6 +136,7 @@ func _anew() -> void:
 	battle.wire = _wire(1, 0)
 	battle.who_is = func(id: int, own: bool) -> Dictionary: return people.get(0 if own else id, {})
 	battle.log_line = notes.append
+	battle.clock = func() -> float: return Wire.clock
 	battle.door("eye", _eye)
 	battle.put_board("eye", {"from": func(_who): return things, "may": func(who): return who.seat != "blind", "every": 0.25})
 	battle.begin()
@@ -153,6 +154,7 @@ func _wire(number: int, id: int) -> Wire:
 func _far(number: int, id: int, seat := "god", side := "blue"):
 	var w = S.window.new()
 	w.line_script = S.line
+	w.clock = func() -> float: return 1000.0 + Wire.clock      # another computer, another clock
 	w.wire = _wire(number, id)
 	w.log_line = notes.append
 	people[id] = {"seat": seat, "side": side, "name": "Player %d" % id}
@@ -165,6 +167,7 @@ func _far(number: int, id: int, seat := "god", side := "blue"):
 func _near():
 	var w = S.window.new()
 	w.line_script = S.line
+	w.clock = battle.clock
 	windows.append(w)
 	w.begin(battle)
 	return w
@@ -519,6 +522,43 @@ func test_the_line_breaks() -> void:
 	_check("the board is whole", w.board("eye").size() == 4 and did[1][0].who == 1)
 
 
+func test_a_board_after_a_break() -> void:
+	for i in 200: things["g%d" % i] = {"men": 8, "why": "x".repeat(80)}
+	var w = _far(501, 76)
+	w.want("eye")
+	_go(3.0)
+	var changed := []
+	var least := [999]
+	w.board_changed.connect(func(_b, keys): keys.sort(); changed.append(keys))
+	net[501].cut()
+	_go(0.5)
+	things.erase("g7"); things.g8.men = 1; things["new"] = {"men": 2}; things.g9 = [1]; things.g10 = "x"
+	net[501].works = true
+	net[1].speed = 8.0 * 1024
+	for i in 200:
+		_go(STEP)
+		least[0] = mini(least[0], w.board("eye").size())
+	_check("never empty or half, %d at least" % least[0], least[0] >= 202)
+	_check("told once what is different: %s" % [changed], changed == [["g10", "g7", "g8", "g9", "new"]])
+	_check("and it is right", w.has_board("eye") and w.board("eye") == S.line.unpack(S.line.pack({"m": "x", "t": things})).t)
+
+
+func test_leaving_and_dropping_out() -> void:
+	var said := []
+	battle.left.connect(func(who): said.append("left %d" % who))
+	battle.went.connect(func(who): said.append("went %d" % who))
+	var a = _far(501, 76); var b = _far(502, 77); var c = _near()
+	_go(1.5)
+	net[501].cut()
+	_go(0.3)
+	b.end()
+	_go(0.3)
+	c.end()
+	_go(0.3)
+	_check("who left and who dropped out: %s" % [said], said == ["went 1", "left 2", "went 2", "left 0", "went 0"])
+	a.end()
+
+
 func test_old_requests_arent_done_late() -> void:
 	var w = _far(501, 76)
 	_go(1.5)
@@ -540,6 +580,23 @@ func test_old_requests_arent_done_late() -> void:
 	var again := _ask(w, "eye.act", {"name": "e"})
 	_go()
 	_check("it goes on", again.size() == 1 and again[0].ok)
+
+
+func test_a_line_that_stands_still() -> void:
+	# It never breaks, so the window can't know. What was held up for long isn't done, and what comes afterwards is.
+	var w = _far(501, 76)
+	_go(1.5)
+	for held in [3.0, 8.0]:
+		var got := _ask(w, "eye.act", {"name": "held %d" % held})
+		w.tick(STEP)
+		for x in net[1].on_way: x[0] += held
+		_go(held - 1.0)
+		_check("still on its way", got.is_empty())
+		_go(3.0)
+		_check("%d s: %s" % [held, got], got.size() == 1 and got[0].ok == (held < 5.0) and things.has("held %d" % held) == (held < 5.0) and (held < 5.0 or got[0].code == "lost"))
+	var next := _ask(w, "eye.act", {"name": "next"})
+	_go()
+	_check("and it goes on", next.size() == 1 and next[0].ok and things.has("next"))
 
 
 func test_never_back() -> void:
@@ -832,18 +889,18 @@ func test_nonsense() -> void:
 	var got := _ask(good, "eye.act")
 	_go()
 	_check("the other one plays on", got.size() == 1 and got[0].ok)
-	for text in ['{"m":"ask","n":1e99,"what":"eye.x","with":{}}', '{"m":"ask","n":-1}', '{"m":"ask","n":"1"}', '{"m":"ask","n":5,"what":5,"with":[]}', '{"m":"ask","n":6,"what":"eye.x"}', '{"m":"want","board":[],"on":true}', '{"m":"care","board":[],"keys":5}', '{"m":"care","board":"eye","keys":[5,{}]}', '{"m":"hint","what":{},"with":3}', '{"m":7}', '[]', '{"m":"answer","n":1}', '{"m":"board","board":"eye","n":1}', '{"m":"ask","n":7,"what":"eye.x","with":{},"got":[]}']:
+	for text in ['{"m":"ask","n":1e99,"what":"eye.x","with":{}}', '{"m":"ask","n":-1}', '{"m":"ask","n":"1"}', '{"m":"ask","n":5,"what":5,"with":[]}', '{"m":"ask","n":6,"what":"eye.x"}', '{"m":"want","board":[],"on":true}', '{"m":"want","board":"eye","on":"x"}', '{"m":"want","board":"eye","on":{}}', '{"m":"here","at":"x"}', '{"m":"here"}', '{"m":"ask","n":8,"what":"eye.x","with":{},"at":[],"old":"x"}', '{"m":"care","board":[],"keys":5}', '{"m":"care","board":"eye","keys":[5,{}]}', '{"m":"hint","what":{},"with":3}', '{"m":7}', '[]', '{"m":"answer","n":1}', '{"m":"board","board":"eye","n":1}', '{"m":"ask","n":7,"what":"eye.x","with":{},"got":[]}']:
 		_anew()
 		_far(501, 76)
 		_go(1.5)
-		_raw(501, windows[0]._line.number, 1, text)
+		_raw(501, windows[0]._line.number, battle._lines[501].line._got[0] + 1, text)
 		_go(0.3)
 	_check("no harm", true)
 	for text in ["{\"m\":\"" + "\\u0000\"}", "[".repeat(5000), "{\"m\":\"ä\"}", "x"]:
 		_anew()
 		var one = _far(501, 76)
 		_go(1.5)
-		_raw(501, one._line.number, 1, text)
+		_raw(501, one._line.number, battle._lines[501].line._got[0] + 1, text)
 		_go(3.0)
 		_check("isn't heard any more", not one.state().open and notes.any(func(t): return "never sends" in t))
 		net[501].cut()
@@ -872,6 +929,21 @@ func test_a_hostile_battle() -> void:
 		line.put(0, x)
 	_go()
 	_check("still there", w.state().open and w.board("other").is_empty())
+
+
+func test_answers_of_any_shape() -> void:
+	var w = _far(501, 76)
+	_go(1.5)
+	for x in [{"ok": false, "code": {}, "why": 5}, {"ok": false, "code": [1]}, {"ok": false}, {"ok": true, "code": 7.0, "why": null}, {"ok": false, "code": true, "why": "no"}]:
+		var got := _ask(w, "eye.later")
+		_go(0.3)
+		battle.answer(tickets[-1], x)
+		_go(0.3)
+		_check("it comes, with words: %s" % [got], got.size() == 1 and got[0].ok == x.ok and got[0].get("code", "") is String and got[0].get("why", "") is String and (x.ok or got[0].has("code") and got[0].has("why")))
+	w.want("eye")
+	for may in ["x", {}, [], 5, null]: battle._lines[501].line.put(0, {"m": "board", "board": "eye", "n": 1, "may": may})
+	_go()
+	_check("still there", w.state().open and w.may_see("eye"))
 
 
 func test_another_version() -> void:

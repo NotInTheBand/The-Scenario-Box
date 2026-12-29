@@ -1403,6 +1403,9 @@ func _briefing(data: Dictionary) -> void:
 	await _shot("11h-briefing")
 	var seen: Array = screens._briefing.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)
 	_check("the briefing waits for the player", said.is_empty() and _waits() == "")
+	# Captain Hale says the first two lines. The second one has the name and, where there is room for figures, the face as well.
+	var faces: int = screens._briefing._rows.filter(func(r: Control) -> bool: return r.get_children().any(func(c: Node) -> bool: return c.get_script() == screens._briefing.portrait_script)).size()
+	_check("every line shows who says it", seen.count("Capt. Hale") == 2 and faces == (3 if screens.look.big < 1.25 else 0))
 	_check("it says what they lead", "%s, Machine gun team, Bridge guard" % words["briefing.several"].format({count = 3, name = "Rifle squad"}) in seen)
 	screens._play.data.level = "easy"
 	_check("and on easy what is only there then", screens._troops().ends_with(", Tank"))

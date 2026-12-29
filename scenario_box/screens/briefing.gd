@@ -72,7 +72,7 @@ func _ready() -> void:
 	var lines: Array = briefing.get("lines", [])
 	var numbered := lines.any(func(line: Dictionary) -> bool: return line.spot > 0)
 	for i in lines.size():
-		_rows.append(_line(lines[i], numbered, i > 0 and lines[i].name == lines[i - 1].name))
+		_rows.append(_line(lines[i], numbered))
 		told.add_child(_rows[i])
 	var goals: Array = briefing.get("goals", [])
 	if not goals.is_empty():
@@ -180,7 +180,7 @@ func _head(into: Control, key: String) -> void:
 
 
 # `spot` is the number that stands at the place on the map, 0 for none.
-func _line(line: Dictionary, numbered: bool, goes_on: bool) -> Control:
+func _line(line: Dictionary, numbered: bool) -> Control:
 	var row: HBoxContainer = look.row(12)
 	if numbered:
 		var number: Label = look.label(str(line.spot) if line.spot > 0 else "", 15, look.GOLD, 700)
@@ -190,12 +190,12 @@ func _line(line: Dictionary, numbered: bool, goes_on: bool) -> Control:
 	var both: VBoxContainer = look.column(1)
 	both.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	# Drawn figures only where there is room for them. A face that the maker gave is always there.
+	# Every line has its face and name, also when the same person goes on: without them it looks as if a picture were missing.
 	if briefing.lines.any(func(l: Dictionary) -> bool: return l.get("picture") != null) or briefing.lines.size() <= 7 and look.big < 1.25 and briefing.lines.any(func(l: Dictionary) -> bool: return l.name != ""):
-		var face: Control = portrait_script.new() if not goes_on else Control.new()
-		if not goes_on:
-			face.look = look
-			face.person = {picture = line.get("picture"), colour = line.colour, soldier = line.get("soldier", false), radio = line.get("by") == "radio", called = line.name}
-		face.custom_minimum_size = Vector2(look.px(52), look.px(62) if not goes_on else 0)
+		var face: Control = portrait_script.new()
+		face.look = look
+		face.person = {picture = line.get("picture"), colour = line.colour, soldier = line.get("soldier", false), radio = line.get("by") == "radio", called = line.name}
+		face.custom_minimum_size = Vector2(look.px(52), look.px(62))
 		face.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		row.add_child(face)
 	# A bar beside the line that is heard, for those who can't tell its colour. The others have the room for it.
@@ -206,7 +206,7 @@ func _line(line: Dictionary, numbered: bool, goes_on: bool) -> Control:
 		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(bar)
 		row.set_meta("bar", bar)
-	if line.name != "" and not goes_on:
+	if line.name != "":
 		both.add_child(look.label(line.name, 13, line.colour, 640))
 	var words: Label = look.paragraph(line.text, 40, 16)
 	both.add_child(words)

@@ -987,9 +987,11 @@ func _said(message: Dictionary) -> void:
 			# The game's own page has the password and who may stay. Our button leads back here.
 			screens.close_together()
 			menu.give_back()
-		"find", "open", "choose", "join", "leave_lobby", "invite", "say", "sit", "cast", "level", "from_start", "who_picks", "ready_mark", "eye_parts", "eye_answer", "start_together", "go_in", "remove", "get", "get_not", "get_media", "compare_mods":
+		"find", "open", "choose", "join", "leave_lobby", "invite", "say", "sit", "cast", "level", "from_start", "who_picks", "ready_mark", "eye_parts", "eye_who", "eye_answer", "start_together", "go_in", "remove", "get", "get_not", "get_media", "compare_mods":
 			if message.m == "level":
 				_pick_level(online.room.pack, online.room.scenario, _reader_for(online.room.pack), message.level)
+			if message.m == "eye_who" and online.is_playing():
+				return _give_eye(message)
 			online.hear(message)
 		"add_ask":
 			screens.show_add(_waiting())
@@ -1418,6 +1420,8 @@ func _told(message: Dictionary) -> void:
 			return
 	if message.m == "end" and _was_helped():
 		message = message.merged({"helped": true})
+		if online != null and online.is_playing() and not online.helped_by().is_empty():
+			message["helped_by"] = online.helped_by()
 	if not online.pass_on(message, str(_playing.get("seat", "")), battle.scenario().get("seats", {})):
 		return
 	if not screens.show(message.merged(own)) and not _unknown.has(message.m):
@@ -1659,6 +1663,8 @@ func _joined(message: Dictionary) -> void:
 		"in":
 			_begin_screens(false, false)
 			screens.show({"m": "loading", "part": "host"})
+			if message.get("seat", _playing.get("seat", "")) == "" and not online.room.view().seats.is_empty() and online.room.eye_rights().why != "":
+				screens.tell_briefly(screens.look.say("together.watching"), 12.0)
 		"left":
 			screens.end_scenario()
 			screens.show(message)
@@ -1674,8 +1680,20 @@ func _joined(message: Dictionary) -> void:
 				screens.show({"m": "left", "warning": message.warning})
 
 
+# The host gives Gods Eye View to somebody in the middle of a battle, or takes it back. Only somebody new makes it a question.
+func _give_eye(message: Dictionary) -> void:
+	var asks: bool = online.room.eye.in_match() != "asked"
+	var why: String = online.room.give_eye(int(message.get("number", -1)), message.get("on") == true)
+	if why != "" or asks and online.room.eye.in_match() == "asked":
+		screens.eye_asked(why)
+
+
 # What a player does during a battle together. True if that settles it.
 func _said_online(message: Dictionary) -> bool:
+	if message.m == "eye_card":
+		battle.field.close_pause_menu()        # its menu would lie over the card
+		screens.eye_card()
+		return true
 	if _playing.has("guest"):
 		match message.m:
 			"answer":
@@ -1706,7 +1724,7 @@ func _said_online(message: Dictionary) -> bool:
 func _call_host() -> void:
 	var looks: Dictionary = _part("game/aside.gd").looks_now(battle.field.game())
 	var wait: int = online.eye.call_host([snappedf(looks.at.x, 1.0), snappedf(looks.at.y, 1.0)] if looks.has("at") else [])
-	screens.tell_briefly(screens.look.say("eye_sign.called" if wait == 0 else "eye_sign.called_just_now", {"host": screens.host_name(), "seconds": str(wait)}))
+	screens.tell_briefly(screens.look.say("eye_sign.called" if wait == 0 else "eye_sign.called_just_now", {"host": screens.who_hears(), "seconds": str(wait)}))
 
 
 # The page of a mod on Nexus Mods, if the manager noted it. 0 if not.

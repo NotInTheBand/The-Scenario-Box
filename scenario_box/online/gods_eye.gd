@@ -22,10 +22,12 @@ var story                            # online/story.gd
 var battle                           # game/battle.gd
 var late_of := Callable()            # (id) -> seconds for which something has been on its way to them
 var name_of := Callable()            # (id) -> name
+var host_name := func() -> String: return ""
 var number_of := Callable()          # (id) -> the number that a screen gets instead of Steam's
 var agreed := func() -> bool: return false     # on the host: whether this match has the mode now
 
 var _on := false                     # the host is in there now
+var _up := {}                        # id -> true: who else is
 var _used := false
 var _ever := false                   # the others have heard of it in this battle
 var _written := {}                   # places and people as everybody has them in their file
@@ -35,6 +37,7 @@ var _led := {}                       # id -> {"units", "wait": [seconds, seconds
 var _full := {}                      # id -> seconds for which more has been waiting for them than fits into a note
 var _said := 0.0                     # on a guest: seconds until they may read it again
 var _reins := {}                     # on a guest: {"men", "vehicles"}
+var _above := false                  # whoever sits here has a role without a side, so no unit is anybody else's to them
 var _theirs := {}                    # on a guest: number of a unit -> true, the same list for the colours
 var _calls := {}                     # on the host: id -> {"who", "name", "role", "at", "ago"}, only the last one of each
 var _called := {}                    # id -> seconds until they can call again. On a guest there is only 0, for themselves
@@ -42,13 +45,17 @@ var _muted := {}                     # id -> true, for this battle
 
 
 ## A battle begins. `scenario`: as in the file, the same for everybody.
-func begin(scenario: Dictionary) -> void:
+## `seat`: the role of whoever sits here, on a guest.
+func begin(scenario: Dictionary, seat := "") -> void:
+	var role: Dictionary = scenario.get("seats", {}).get(seat, {})
+	_above = role.has("gods_eye") and str(role.get("side", "")) == ""
 	end()
 	_written = {"places": scenario.get("places", {}).duplicate(true), "people": scenario.get("people", {}).duplicate(), "colours": scenario.get("colours")}
 
 
 func end() -> void:
 	_on = false
+	_up = {}
 	_used = false
 	_ever = false
 	_written = {}
@@ -79,8 +86,26 @@ func showed(on: bool, used: bool) -> void:
 		story.pass_on(_sign())
 
 
+## The same for somebody who joined.
+func showed_for(id: int, on: bool, used: bool) -> void:
+	if _up.has(id) == on and _used == (used or _used):
+		return
+	if on:
+		_up[id] = true
+	else:
+		_up.erase(id)
+	_used = used or _used
+	_ever = true
+	if story.tells():
+		story.pass_on(_sign())
+
+
+# The names are only there if it isn't the host alone.
 func _sign() -> Dictionary:
-	return {"m": "eye", "to": "everyone", "on": _on, "used": _used}
+	var out := {"m": "eye", "to": "everyone", "on": _on or not _up.is_empty(), "used": _used}
+	if not _up.is_empty():
+		out["names"] = ([host_name.call()] if _on else []) + _up.keys().map(func(id): return name_of.call(id))
+	return out
 
 
 ## What belongs to the whole picture for somebody who has just come in.
@@ -93,6 +118,9 @@ func whole(id: int) -> Array:
 ## `here`: id -> seat of everybody in the battle.
 func tick_host(seconds: float, here: Dictionary) -> void:
 	_pass(seconds)
+	for id in _up.keys():
+		if not here.has(id):
+			showed_for(id, false, _used)
 	for id in _calls.keys():
 		_calls[id].ago += seconds
 		if _calls[id].ago > CALL_STAYS or not here.has(id):
@@ -195,13 +223,14 @@ func hear_call(id: int, at: Array) -> void:
 	called.emit({"m": "called"}.merged(one))
 
 
-## The host looks after a call. The player reads that, and it leaves the list. Returns the call, or {}.
-func take_call(who: int) -> Dictionary:
+## Somebody who has the mode looks after a call. The player reads that, and it leaves the list for everybody who has the mode, so
+## that only one goes there. `by`: their name, if it isn't the host. Returns the call, or {} if somebody else was quicker.
+func take_call(who: int, by := "") -> Dictionary:
 	for id in _calls:
 		if _calls[id].who == who:
 			var one: Dictionary = _calls[id]
 			_calls.erase(id)
-			story.tell(id, {"m": "eye_heard"})
+			story.tell(id, {"m": "eye_heard"} if by == "" else {"m": "eye_heard", "name": by})
 			return one
 	return {}
 
@@ -241,7 +270,7 @@ func hear(message: Dictionary) -> bool:
 func tick_guest(seconds: float) -> void:
 	_pass(seconds)
 	_said -= seconds
-	if battle.get("shades") != null and _written.get("colours") != "by_side":
+	if not _above and battle.get("shades") != null and _written.get("colours") != "by_side":
 		battle.shades.tick(seconds, func(u) -> bool: return _theirs.has(battle.reins.number(u)))
 	if _reins.is_empty() or _reins.men.is_empty() and _reins.vehicles.is_empty():
 		return

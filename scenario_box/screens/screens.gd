@@ -822,6 +822,8 @@ func pause(open: bool) -> void:
 	_pause.fresh.connect(func() -> void: said.emit({m = "again", fresh = true}))
 	_pause.leave.connect(func() -> void: said.emit({m = "leave", then = "editor" if _play.get("testing", false) else "page"}))
 	_pause.options.connect(show_options)
+	_pause.told.eye = _eye != null and _eye._now.get("others_too", false)
+	_pause.eye.connect(func() -> void: said.emit({m = "eye_card"}))
 	add_child(_pause)
 
 
@@ -954,6 +956,8 @@ func show(message: Dictionary) -> bool:
 				_talk.show_notice(look.say("eye.card", {"text": card}), look.ACCENT, float(message.get("seconds", 5)))
 			else:
 				_talk.show_card(card, _words(message.get("sub", ""), names.merged(_table(message.get("with")))), float(message.get("seconds", 5)))
+				if _eye != null:
+					_eye.title_is_up(float(message.get("seconds", 5)))
 		"achievement":
 			_achieved(message)
 		"line":
@@ -1008,9 +1012,9 @@ func show(message: Dictionary) -> bool:
 		"trouble":
 			_talk.show_notice(look.say("talk.trouble", {what = str(message.get("text", ""))}), look.WARN)
 		"eye":
-			_eye.show_sign(message.get("on") == true)
+			_eye.show_sign(message.get("on") == true, message.get("names", []))
 		"eye_heard":
-			tell_briefly(look.say("eye_sign.heard", {"host": host_name()}))
+			tell_briefly(look.say("eye_sign.heard", {"host": look.plain(message.name, 40) if message.get("name") is String else host_name()}))
 		"eye_led":
 			tell_briefly(look.say("eye_sign.quiet" if message.get("quiet") == true else "eye_sign.led", {"host": host_name()}), 8.0)
 		"end":
@@ -1070,6 +1074,24 @@ func offer_eye(why: String) -> void:
 	if _eye != null:
 		_eye.key_name = eye_key
 		_eye.offer(why)
+
+
+## Who hears it when this player calls: names.
+func who_hears() -> String:
+	return _eye.who_hears() if _eye != null else ""
+
+
+## This player has opened it in somebody else's match.
+func eye_opened() -> void:
+	if _eye != null:
+		_eye.opened()
+
+
+## Who has it in this match: for the host to change, for the others what they agreed to.
+func eye_card() -> void:
+	if _eye != null:
+		_eye.key_name = eye_key
+		_eye.card()
 
 
 ## What came of asking: "" or why not.
@@ -1826,6 +1848,8 @@ func _notes_below() -> void:
 
 ## While somebody looks from above (Gods Eye View), the goals would lie over the battle.
 func cover_goals(yes: bool) -> void:
+	if _eye != null:
+		_eye.between_panels(yes)
 	if _talk != null and _talk.covered != yes:
 		_talk.covered = yes
 		_talk._show_boxes()

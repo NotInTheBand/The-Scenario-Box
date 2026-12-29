@@ -102,7 +102,7 @@
       "when": { "after": "0:03" },
       "do": [
         { "countdown": "time_left", "for": "14:00" },
-        { "show": "time_left", "text": "Until he leaves", "like": "time" },
+        { "show": "time_left", "text": "Varga leaves in", "like": "time" },
         { "talk": "opening" }
       ]
     },

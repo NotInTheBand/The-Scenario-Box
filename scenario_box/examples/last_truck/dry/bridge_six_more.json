@@ -19,7 +19,7 @@
   "expect": {
     "ending": "six_more",
     "remember": { "bridge_blown": false, "engineers": true },
-    "ran": ["they_fetch_them", "they_meet", "they_are_back"],
+    "ran": ["first_truck_is_out", "second_truck_is_out", "third_truck_is_out", "they_fetch_them", "they_meet", "they_are_back"],
     "never": ["they_blow_it", "sappers_lost", "nobody_comes"],
     "done": ["bring_sima", "keep_reyk"]
   }

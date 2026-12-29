@@ -1614,7 +1614,9 @@ func _drop(at: Vector3, size: String) -> void:
 	var from := at + Vector3.UP * 60.0
 	var round_ = script({"small": "weapons/mortar_bomb.gd", "large": "weapons/heavy_artillery_shell.gd"}.get(size, "weapons/shell.gd")).new()
 	g.add_child(round_)
-	round_.launch(g, null, 1, from, Vector3.DOWN if size == "medium" else Vector3.DOWN * 60.0)
+	# A touch off the vertical: whatever points straight down can't be turned by an "up", and Godot warns of it in every picture.
+	var down := Vector3(0.005, -1.0, 0.0).normalized()
+	round_.launch(g, null, 1, from, down if size == "medium" else down * 60.0)
 
 
 func smoke(at: Vector3, radius: float) -> void:

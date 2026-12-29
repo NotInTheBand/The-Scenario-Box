@@ -4463,3 +4463,16 @@ func test_a_tank_doesnt_come_near_itself() -> void:
 		if watching: p.f.tell()
 		p.run(2)
 		same([p.ran("side"), p.e.report().goals.meet, p.orders("owner").map(func(m): return m.group).slice(-1)], [1, "done", ["more"]], "one man of another group comes")
+
+
+# A blank of an own step may be a side or a person. What is asked about them has to be told to the game layer as well.
+func test_a_side_or_a_person_in_a_blank_can_be_asked_about() -> void:
+	var asks := {"asks": {"blanks": {"one": "person", "whole": "side"}, "do": [
+		{"if": {"captured": "$one"}, "then": [{"card": "captured"}]}, {"if": {"shot_at": "$one"}, "then": [{"card": "shot"}]},
+		{"if": {"notices": "$whole", "what": "$one"}, "then": [{"card": "sees"}]}, {"if": {"is": "=notices(whole) > 1"}, "then": [{"card": "sum"}]}]},
+		"through": {"blanks": {"who": "person", "side": "side"}, "do": [{"use": "asks", "one": "$who", "whole": "$side"}]}}
+	for way in [{"use": "asks", "one": "ben", "whole": "east"}, {"use": "through", "who": "ben", "side": "east"}]:
+		var p := play({"groups": {"us": {"side": "west", "units": ["rifles"], "at": "farm", "seat": "one", "people": ["ben"]}}, "own_steps": asks, "events": {"e": ev({"after": "0:01"}, [way])}}, {}, true)
+		p.f.known = {"captured ben": true, "shot_at ben": true, "notices east ben seen any": {"count": 1, "by": "them", "seen": "us", "at": [1, 1]},
+			"notices east - seen any": {"count": 2, "by": "them", "seen": "us", "at": [1, 1]}}
+		same(marks(p.run(2)), ["captured", "shot", "sees", "sum"], str(way))

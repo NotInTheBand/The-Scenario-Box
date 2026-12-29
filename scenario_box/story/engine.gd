@@ -2527,7 +2527,7 @@ func _asked_by_steps(steps: Array, about: Dictionary, can: Dictionary, seen: Dic
 				if can.has(cause):
 					blanks[cause] = can[cause]
 			for b in s.own_steps[step.use].get("blanks", {}):
-				blanks[b] = _may_be_groups([step[b]], can) if step[b] is String else []
+				blanks[b] = _may_stand_for(step[b], can)
 				_to_follow -= 1 + blanks[b].size()
 			if _to_follow <= 0:          # from here on every own step is looked through once more, without its blanks
 				_too_much_to_watch()
@@ -2602,6 +2602,17 @@ func _may_be_groups(names, can: Dictionary) -> Array:
 		for one in can.get(n.substr(1), []) if n.begins_with("$") else _all_under(n):
 			out[one] = true
 	return out.keys().filter(func(n): return _m.groups.has(n))
+
+
+## What is asked about when this stands in a blank of an own step: groups, or a side or person by its own name.
+func _may_stand_for(x, can: Dictionary) -> Array:
+	if not x is String:
+		return []
+	if x.begins_with("$"):
+		return can.get(x.substr(1), [])
+	if not _m.groups.has(x) and not _is_list(x) and (_part("sides").has(x) or _part("people").has(x)):
+		return [x]
+	return _may_be_groups([x], can)
 
 
 ## Every group that could be "$it" or "$seen" in an event with this condition.

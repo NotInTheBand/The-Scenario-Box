@@ -53,7 +53,7 @@ The host's battle can run in a second program beside the host's window (`match_b
 - No second program waits while a lobby is open, so loading takes longest here.
 - If the second program breaks down, the match is over for everybody, and the host reads why.
 
-Tried with made-up ends only (`dev/tests/second_match.gd`), not with the game's own scripts and not in the real game (December 2026).
+Tried outside the game with three real programs on one PC and a made-up Steam (host, battle, a friend): lobby, start, both with their goals, the end. Not with the real Steam, and not in the real game (December 2026).
 
 ## Who gets in, and when it ends
 

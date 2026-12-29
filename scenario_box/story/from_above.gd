@@ -220,10 +220,11 @@ func count(units: Array, run) -> Dictionary:
 
 
 func _about(who: Array, run) -> Dictionary:
-	var out := {"men": 0, "vehicles": 0, "sides": []}
+	var out := {"men": 0, "vehicles": 0, "sides": [], "lost": {"men": 0, "vehicles": 0}}
 	for n in who:
-		out.men += run.groups[n].men
-		out.vehicles += run.groups[n].vehicles
+		for kind in ["men", "vehicles"]:
+			out[kind] += run.groups[n][kind]
+			out.lost[kind] += maxi(run.groups[n][kind + "_at_start"] - run.groups[n][kind], 0)
 		out.sides.append(run.s.groups[n].side)
 	return out
 

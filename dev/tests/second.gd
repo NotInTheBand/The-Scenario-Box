@@ -89,7 +89,7 @@ func _load(path: String) -> GDScript:
 
 func _init() -> void:
 	OS.add_logger(_catcher)
-	for test in ["_talk", "_stranger", "_early", "_strange", "_silent", "_stuck", "_again", "_ahead"]:
+	for test in ["_talk", "_stranger", "_early", "_strange", "_silent", "_stuck", "_again", "_broken", "_ahead"]:
 		var had := _catcher.errors.size()
 		call(test)
 		for e in _catcher.errors.slice(had):
@@ -324,6 +324,37 @@ func _again() -> void:
 	_run(p, 30.0)
 	_is(slow[0] == 2, "whoever leaves doesn't get a new battle: %s" % [slow])
 	_drop(p)
+
+
+# The line breaks and comes back. What was on its way is lost with it, and has to come all the same, once and in order.
+func _broken() -> void:
+	for how in ["for a moment", "with news on its way", "for long"]:
+		var p := _pair()
+		p.there.prepare({"seal": p.here.way.seal(), "start": {"seat": "boss"}})
+		p.battle.second.window = true
+		p.here.start()
+		_run(p)
+		p.told.clear()
+		p.battle.told.emit({"m": "line", "say": "0"})
+		_run(p, 0.5)
+		p.battle.told.emit({"m": "line", "say": "1"})
+		if how != "for a moment":
+			p.there._process(0.05)
+			for w in p.wires:
+				w.on_way = []
+		for w in p.wires:
+			w.works = false
+		for i in 3:
+			p.battle.told.emit({"m": "line", "say": str(2 + i)})
+			_run(p, 20.0 if how == "for long" else 1.0)
+		for w in p.wires:
+			w.works = true
+		p.battle.told.emit({"m": "line", "say": "5"})
+		_run(p, 5.0)
+		p.battle.told.emit({"m": "end"})
+		_run(p, 1.0)
+		_is(p.told.map(func(m): return m.get("say", m.m)) == ["0", "1", "2", "3", "4", "5", "end"], "nothing is missing after the line was gone %s: %s" % [how, p.told])
+		_drop(p)
 
 
 # A second program that never says a word.

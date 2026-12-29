@@ -25,6 +25,9 @@ var _scenario := {}
 var _silent := 0.0                   # seconds without a word of it at the beginning, -1 once it is ready
 var _spoke := false
 var _anew := Callable()              # the battle was asked to begin anew: what to do if it doesn't
+var _n := 0                          # number of the last thing it told
+var _follows := false                # it has heard from which number on we need what it tells
+var _wait := 0.0                     # seconds until we say that once more
 var _ours := false                   # we said ourselves that it's over
 
 
@@ -49,6 +52,9 @@ func listen(joining_) -> void:
 	joining = joining_
 	way = joining.window
 	way.news.connect(_news)
+	way.opened.connect(func() -> void:
+		_follows = false
+		_wait = 0.0)
 	way.hinted.connect(func(what: String, with: Dictionary) -> void:
 		# While it is being set up, a time can only be a late one of the battle before.
 		if _on and what == "battle.clock" and _silent < 0.0 and with.get("time") is float:
@@ -77,6 +83,9 @@ func start() -> void:
 	_silent = 0.0
 	_spoke = false
 	_anew = Callable()
+	_n = 0
+	_follows = false
+	_wait = 0.0
 	joining.begin_window(_scenario, true)
 	if match_ != null:
 		match_.begin_window(way)
@@ -151,6 +160,11 @@ func _process(seconds: float) -> void:
 		return
 	if match_ != null and way.is_on():
 		match_.tick_window(seconds)
+	_wait -= seconds
+	if not _follows and _wait <= 0.0 and way.state().open:
+		_wait = 1.0
+		way.ask("battle.since", {"n": _n}, func(answer: Dictionary) -> void:
+			_follows = _follows or answer.get("ok") == true)
 	if _silent >= 0.0 and _on:
 		_silent += minf(seconds, 1.0)
 		if _anew.is_valid():
@@ -172,9 +186,13 @@ func _guest_told(message: Dictionary) -> void:
 			left.emit("" if _ours else str(message.get("why", "")))
 
 
-func _news(what: String, with: Dictionary) -> void:
-	if what != "battle.told" or not _on or not with.get("m") is String:
+func _news(what: String, all: Dictionary) -> void:
+	if what != "battle.told" or not _on or not all.get("told") is Dictionary or not (all.get("n") is int or all.get("n") is float):
 		return
+	var with: Dictionary = all.told
+	if all.n <= _n or not with.get("m") is String:     # it came already, before the line broke
+		return
+	_n = int(all.n)
 	if with.m == "left" and with.get("then") == "again":
 		_begin_anew()
 	elif _anew.is_valid():
